@@ -1,0 +1,24 @@
+{
+  "id": "TASK-0007",
+  "type": "task",
+  "status": "in-progress",
+  "title_en": "Guard dependency boundaries and consolidate repeated operations",
+  "title_zh": "守住依赖边界并合并重复操作",
+  "owner": "",
+  "issue": 0,
+  "created": "2026-12-13",
+  "updated": "2026-12-13",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": [
+    "TASK-0004",
+    "TASK-0005",
+    "SPIKE-0004",
+    "SPIKE-0005"
+  ],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}
