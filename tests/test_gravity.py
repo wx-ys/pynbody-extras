@@ -18,6 +18,61 @@ def particles():
     return pos, mass
 
 
+@pytest.mark.parametrize("quantity", ["potentials", "accelerations"])
+@pytest.mark.parametrize("at_targets", [False, True])
+def test_tree_methods_use_the_configured_tree(quantity, at_targets):
+    rng = np.random.default_rng(3)
+    pos = rng.normal(size=(64, 3))
+    solver = Gravity(pos, np.ones(len(pos)), leaf_capacity=63, multipole_order=1)
+    targets = rng.normal(size=(11, 3)) * 2 if at_targets else None
+    # A zero opening angle would hide a change in the tree's approximation.
+    if targets is None:
+        expected = getattr(solver.tree, f"compute_{quantity}")(0.7, 1)
+    else:
+        expected = getattr(solver.tree, f"{quantity}_at_points")(targets, 0.7, 1)
+    actual = getattr(solver, f"tree_{quantity}")(positions=targets, theta=0.7, threads=1)
+    np.testing.assert_array_equal(actual, expected)
+
+
+def test_default_tree_parameters_are_unchanged(particles):
+    solver = Gravity(*particles)
+    assert solver.get_tree(leaf_capacity=8, multipole_order=3, kernel=KernelKind.No) is solver.tree
+
+
+def test_get_tree_reuses_constructor_options_including_kernel(particles):
+    solver = Gravity(*particles, softening=0.1, kernel=KernelKind.Plummer, leaf_capacity=4, multipole_order=5)
+    cached = solver.tree
+    assert solver.get_tree() is cached
+    assert solver.get_tree(leaf_capacity=4) is cached
+    assert solver.get_tree(multipole_order=5) is cached
+    assert solver.get_tree(4, 5, KernelKind.Plummer) is cached
+    assert solver.get_tree(kernel=KernelKind.Spline) is not cached
+    assert solver.get_tree() is cached
+
+
+@pytest.mark.parametrize("quantity", ["potentials", "accelerations"])
+@pytest.mark.parametrize(
+    "overrides, expected_leaf, expected_order",
+    [
+        ({"leaf_capacity": 8}, 8, 5),
+        ({"multipole_order": 3}, 4, 3),
+        ({"multipole_order": 0}, 4, 0),
+        ({"leaf_capacity": 8, "multipole_order": 3}, 8, 3),
+    ],
+)
+def test_tree_options_override_independently_for_one_call(
+    particles, quantity, overrides, expected_leaf, expected_order
+):
+    solver = Gravity(*particles, leaf_capacity=4, multipole_order=5)
+    cached = solver.tree
+    reference = Gravity(*particles, leaf_capacity=expected_leaf, multipole_order=expected_order)
+    expected = getattr(reference.tree, f"compute_{quantity}")(0.7, 1)
+    evaluate = getattr(solver, f"tree_{quantity}")
+    np.testing.assert_array_equal(evaluate(theta=0.7, threads=1, **overrides), expected)
+    assert solver.tree is cached
+    np.testing.assert_array_equal(evaluate(theta=0.7, threads=1), getattr(cached, f"compute_{quantity}")(0.7, 1))
+
+
 def test_tree_accelerations_match_direct(particles):
     pos, mass = particles
     g = Gravity(pos, mass, leaf_capacity=8, multipole_order=2)

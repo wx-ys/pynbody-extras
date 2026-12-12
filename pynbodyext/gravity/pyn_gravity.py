@@ -6,7 +6,7 @@ from pynbody import units
 from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
-from .base import Gravity, KernelKind
+from .base import Gravity, KernelKind, TreeOptions
 
 
 def _coerce_softening(
@@ -40,8 +40,8 @@ def _prepare_gravity(
         sim["mass"],
         softening=soft,
         kernel=kernel,
-        leaf_capacity=options.get("leaf_capacity", 8),
-        multipole_order=options.get("multipole_order", 3),
+        leaf_capacity=options.get("leaf_capacity", TreeOptions.leaf_capacity),
+        multipole_order=options.get("multipole_order", TreeOptions.multipole_order),
     )
     if isinstance(positions, SimArray):
         positions = positions.in_units(sim["pos"].units)
