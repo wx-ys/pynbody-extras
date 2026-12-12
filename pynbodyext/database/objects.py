@@ -25,13 +25,21 @@ def input_locator(database_id: str, input_key: str) -> tuple[str, ...]:
     return (database_id, "input", input_key)
 
 
+def _input_name(row: DataObject) -> str:
+    parsed = parse_input_identity(row.signature)
+    if row.parent_id is not None:
+        return row.identity_key
+    return parsed.logical.timestep_id if parsed.logical else Path(parsed.signature[1]).name
+
+
 class Input:
     """A registered root or view. Reading results never loads particles."""
 
-    def __init__(self, database: Any, input_id: int) -> None:
+    def __init__(self, database: Any, input_id: int, *, _key: str | None = None) -> None:
         self._database = database
         self._input_id = input_id
-        self._key = database._repo.get_input(input_id).identity_key
+        # Collections already read the immutable key alongside the ID. Keep no ORM row.
+        self._key = database._repo.get_input(input_id).identity_key if _key is None else _key
 
     @property
     def input_id(self) -> int:
@@ -56,11 +64,7 @@ class Input:
 
     @property
     def name(self) -> str:
-        row = self._row
-        parsed = parse_input_identity(row.signature)
-        if row.parent_id is not None:
-            return row.identity_key
-        return parsed.logical.timestep_id if parsed.logical else Path(row.signature[1]).name
+        return _input_name(self._row)
 
     @property
     def results(self) -> Any:
@@ -146,7 +150,7 @@ class InputCollection:
         self._parent = parent
         self._simulation_id = simulation_id
 
-    def _rows(self) -> list[Any]:
+    def _rows(self) -> list[DataObject]:
         db = self._database
         db._check()
         stmt = select(DataObject).order_by(DataObject.id)
@@ -162,20 +166,21 @@ class InputCollection:
             return list(session.scalars(stmt))
 
     def __iter__(self) -> Any:
-        return iter([Input(self._database, row.id) for row in self._rows()])
+        return iter([Input(self._database, row.id, _key=row.identity_key) for row in self._rows()])
 
     def __len__(self) -> int:
         return len(self._rows())
 
     def __getitem__(self, key: str) -> Input:
-        items = list(self)
-        exact = [item for item in items if item.key == key]
-        found = exact or [item for item in items if item.name == key]
+        rows = self._rows()
+        exact = [row for row in rows if row.identity_key == key]
+        found = exact or [row for row in rows if _input_name(row) == key]
         if not found:
             raise KeyError(key)
         if len(found) != 1:
-            raise ValueError(f"ambiguous snapshot name {key!r}; select one of {[item.key for item in found]}")
-        return found[0]
+            raise ValueError(f"ambiguous snapshot name {key!r}; select one of {[row.identity_key for row in found]}")
+        row = found[0]
+        return Input(self._database, row.id, _key=row.identity_key)
 
     def __repr__(self) -> str:
         rows = self._rows()

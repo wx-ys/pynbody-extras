@@ -11,3 +11,9 @@ The original checkout retained 120 local file changes above 244b2af. Compared al
 Two failing decode-count cases. One untracked load now reads the spec once (was twice). A tracked run reads three times (was four), preserving fresh preflight, begin and finish validation. Both reuse the validated pair within one read. No cross-transaction cache. Checked all get_selection callers and detached-object behavior. The four ORM and selection suites passed 166 non-data tests.
 
 同一次查询保留已验证的定义和行，独立事务仍各自校验。普通加载解码两次降至一次，记录 Run 时四次降至三次。
+
+## 2026-12-12 · Metadata browsing
+
+The four-snapshot SQLite case took 18 SELECTs for a name, 9 for key iteration and 10 for an exact lookup. Each operation now takes one, preserving exact-key precedence, ambiguous names, simulation and parent filters. Handle properties still re-read live metadata. An explicit length hint can cause a separate read. Independent review checked detached fields and staging scope. Focused suites passed 116 tests with 3 optional skips and 1 deselection.
+
+集合查询直接复用已读的身份键。四条快照按名查询从 18 次降至 1 次，保留实时属性读取和名称冲突规则。
