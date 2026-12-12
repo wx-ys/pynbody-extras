@@ -47,7 +47,7 @@ def test_sparse_binning_only_materializes_coordinates_for_selected_pixels(monkey
     backend = powerbin.PowerBin
 
     def check_inputs(coordinates, capacity, *args, **kwargs):
-        # At handoff only the capacity map and boolean masks need dense storage.
+        # At handoff no pair of dense floating-point coordinate grids is needed.
         assert tracemalloc.get_traced_memory()[0] - baseline < 2 * value.nbytes
         expected = [(x + 0.5, y + 0.5) for y in range(3, 6) for x in range(7, 10)]
         np.testing.assert_array_equal(coordinates, expected)
@@ -67,6 +67,33 @@ def test_sparse_binning_only_materializes_coordinates_for_selected_pixels(monkey
     np.testing.assert_array_equal(result.mask, mask)
     np.testing.assert_array_equal(result.bin_count, [9])
     np.testing.assert_array_equal(result.bin_signal, [45.0])
+
+
+@pytest.mark.parametrize("with_noise", [False, True])
+def test_weighted_binning_survives_solver_mutation_of_capacity(monkeypatch, with_noise):
+    value = np.arange(35).reshape(5, 7)[:, ::-1]
+    signal = value.astype(float) + 1.0
+    signal.setflags(write=False)
+    noise = np.full(value.shape, 2.0) if with_noise else None
+    mask = np.zeros(value.shape, dtype=bool)
+    mask[1:4, 3:6] = True
+    original = signal[mask]
+    weights = (original / 2.0) ** 2 if with_noise else original
+    backend = powerbin.PowerBin
+
+    def partition(coordinates, capacity, *args, **kwargs):
+        result = backend(coordinates, capacity, *args, **kwargs)
+        capacity.fill(0.0)
+        return result
+
+    monkeypatch.setattr(powerbin, "PowerBin", partition)
+    result = adaptive_bin_map(value, signal, mask=mask, noise=noise, target_nbins=1, method="weighted")
+    np.testing.assert_array_equal(signal[mask], original)
+    np.testing.assert_array_equal(result.bin_signal, [original.sum()])
+    assert result.value.dtype == np.float64
+    np.testing.assert_allclose(result.value[mask], np.average(value[mask], weights=weights))
+    assert np.isnan(result.value[~mask]).all()
+    assert (result.bin_num[~mask] == -1).all()
 
 
 @pytest.mark.parametrize("method", ["mean", "median", "sum", "weighted"])

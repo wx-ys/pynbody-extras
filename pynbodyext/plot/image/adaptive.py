@@ -330,7 +330,7 @@ def adaptive_bin_map(
     if signals.shape != values.shape:
         raise ValueError(shape_hint(values.shape, signals.shape, name="signal"))
     if noise is None:
-        capacity = signals.copy()
+        capacity = signals
     else:
         noise_array = aligned_values(noise)
         if noise_array.shape != values.shape:
@@ -350,11 +350,13 @@ def adaptive_bin_map(
     if not valid.any():
         raise ValueError("No pixels left to bin; check mask, min_signal and the input maps.")
 
+    # Keep only selected capacities, ordered like the coordinates and values.
+    capacity = capacity[valid]
     target = _resolve_target(
         target_capacity=target_capacity,
         target_signal=target_signal,
         target_nbins=target_nbins,
-        total_capacity=float(capacity[valid].sum()),
+        total_capacity=float(capacity.sum()),
         has_noise=noise is not None,
     )
 
@@ -366,8 +368,9 @@ def adaptive_bin_map(
         # numpy warns.  The outcome is still well defined, so the warning is noise.
         warnings.filterwarnings("ignore", message="Degrees of freedom <= 0", category=RuntimeWarning)
         warnings.filterwarnings("ignore", message="invalid value encountered in scalar divide", category=RuntimeWarning)
+        # The solver can mutate its input. Keep the original weights for aggregation.
         binned = PowerBin(
-            coordinates, capacity[valid], target, pixelsize=1.0, verbose=verbose, regul=regul, maxiter=maxiter
+            coordinates, capacity.copy(), target, pixelsize=1.0, verbose=verbose, regul=regul, maxiter=maxiter
         )
     n_bins = int(binned.rbin.size)
     bin_num = np.asarray(binned.bin_num, dtype=int)
@@ -381,8 +384,9 @@ def adaptive_bin_map(
 
     painted_bins = np.full(values.shape, -1, dtype=int)
     painted_bins[valid] = bin_num
-    bin_value, bin_count = _aggregate(values[valid], bin_num, capacity[valid], n_bins, method)
-    painted = np.where(painted_bins >= 0, bin_value[np.clip(painted_bins, 0, None)], np.nan)
+    bin_value, bin_count = _aggregate(values[valid], bin_num, capacity, n_bins, method)
+    painted = np.full(values.shape, np.nan)
+    painted[valid] = bin_value[bin_num]
     return AdaptiveMap(
         image=ImageData(
             painted,
@@ -399,7 +403,7 @@ def adaptive_bin_map(
         bin_value=bin_value,
         bin_capacity=np.asarray(binned.bin_capacity, dtype=float),
         bin_count=bin_count,
-        bin_signal=np.bincount(bin_num, weights=signals[valid], minlength=n_bins),
+        bin_signal=np.bincount(bin_num, weights=capacity if noise is None else signals[valid], minlength=n_bins),
         xybin=xybin,
         rbin=np.asarray(binned.rbin, dtype=float) * cell_width,
         mask=valid,
