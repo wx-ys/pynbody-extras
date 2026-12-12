@@ -83,16 +83,12 @@ def main() -> None:
     if not work.ID_RE.fullmatch(args.item_id):
         raise SystemExit(f"refusing to archive: invalid work item ID {args.item_id!r}")
     folder = work.WORK / args.item_id
-    # The index already excludes done items. Validate the complete replacement
-    # before changing either ledger or removing the source directory.
-    try:
-        items = render_index.load_items()
-        content = render_index.render(items)
-    except (ValueError, KeyError) as exc:
-        raise SystemExit(f"refusing to archive: {exc}") from exc
-    meta = next((item for item in items if item["id"] == args.item_id), None)
-    if meta is None:
+    if not folder.is_dir():
         raise SystemExit(f"unknown work item: {folder}")
+    try:
+        meta = work.load_item(folder / "meta.json")
+    except ValueError as exc:
+        raise SystemExit(f"refusing to archive: {exc}") from exc
     if meta.get("status") != "done":
         raise SystemExit("refusing to archive: status must be 'done'")
 
@@ -125,6 +121,16 @@ def main() -> None:
         pr_link = f"[#{pr_number}]({base}/issues/{pr_number})"
     else:
         pr_link = "—"
+
+    # Git and history checks may take time. Read the queue immediately before
+    # writing, while we can still refuse an invalid index without losing data.
+    try:
+        items = render_index.load_items()
+        if meta not in items:
+            raise ValueError(f"{args.item_id} changed during archive checks")
+        content = render_index.render(items)
+    except (ValueError, KeyError) as exc:
+        raise SystemExit(f"refusing to archive: {exc}") from exc
 
     for path, chinese, title, details in (
         (en_path, False, meta.get("title_en", ""), details_en),

@@ -216,3 +216,32 @@ def test_allocator_refuses_to_create_an_unrepresentable_id(ledger: Path, tmp_pat
     result = run(tmp_path, "scripts/new_work_item.py", "--type", "task", "--title-en", "Work", "--title-zh", "任务")
     assert result.returncode == 1 and "TASK" in result.stderr, result.stdout + result.stderr
     assert not list((tmp_path / "docs/work").glob("TASK-*"))
+
+
+def test_archiving_does_not_restore_a_stale_queue_after_git_checks(ledger: Path, tmp_path: Path) -> None:
+    shutil.copyfile(ROOT / "pyproject.toml", tmp_path / "pyproject.toml")
+    result = run(tmp_path, "scripts/new_work_item.py", "--type", "task", "--title-en", "Work", "--title-zh", "任务")
+    assert result.returncode == 0, result.stderr
+    path = tmp_path / "docs/work/TASK-0001/meta.json"
+    meta = json.loads(path.read_text(encoding="utf-8"))
+    meta.update(status="done", completed="2026-11-12")
+    path.write_text(json.dumps(meta), encoding="utf-8")
+    script = """import json, shutil
+from scripts import archive_work_item as archive, render_index
+
+def archive_commit(folder):
+    other = shutil.copytree(folder, folder.with_name("TASK-0002"))
+    path = other / "meta.json"
+    item = json.loads(path.read_text(encoding="utf-8"))
+    item.update(id=other.name, status="draft", completed=None)
+    path.write_text(json.dumps(item), encoding="utf-8")
+    render_index.write_index(render_index.render(render_index.load_items()))
+    return "a" * 40
+
+archive.archive_commit = archive_commit
+archive.main()
+"""
+    saved = run(tmp_path, "-c", script, "--id", "TASK-0001")
+    assert saved.returncode == 0, saved.stderr
+    assert "TASK-0002" in (tmp_path / "docs/work/INDEX.md").read_text(encoding="utf-8")
+    assert run(tmp_path, "scripts/check_docs.py").returncode == 0
