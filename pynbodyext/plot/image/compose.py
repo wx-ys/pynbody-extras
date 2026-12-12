@@ -198,9 +198,7 @@ def create_map_mask(
     shape = _leading_shape(show_array)
     theta = np.radians(line_angle)
     n_y, n_x = shape
-    x = np.arange(n_x)
-    y = np.arange(n_y)
-    grid_x, grid_y = np.meshgrid(x, y)
+    grid_x, grid_y = np.meshgrid(np.arange(n_x), np.arange(n_y), sparse=True, copy=False)
     if center is None:
         centre_x, centre_y = (n_x - 1) / 2.0, (n_y - 1) / 2.0
     else:
@@ -253,11 +251,7 @@ def blend_images(image1: ArrayLike, image2: ArrayLike, mask: MaskLike) -> np.nda
     second = np.asarray(image2, dtype=float)
     if first.shape != second.shape:
         raise ValueError(f"image1 shape {first.shape} does not match image2 shape {second.shape}.")
-    weights = np.asarray(mask, dtype=float)
-    if weights.shape != first.shape[:2]:
-        raise ValueError(f"mask shape {weights.shape} does not match the image shape {first.shape}.")
-    if first.ndim > weights.ndim:
-        weights = weights[(...,) + (None,) * (first.ndim - weights.ndim)]
+    weights = _broadcast_weight(first, np.asarray(mask, dtype=float), name="mask")
     return weights * first + (1.0 - weights) * second
 
 
@@ -286,15 +280,14 @@ def blend_stack(images: Sequence[ArrayLike], weights: Sequence[ArrayLike]) -> np
     stacked = np.stack(
         [layer * _broadcast_weight(layer, weight) for layer, weight in zip(layers, weight_arrays, strict=True)]
     )
-    total = np.sum(weight_arrays, axis=0)
-    total = total[(...,) + (None,) * (layers[0].ndim - total.ndim)] if layers[0].ndim > total.ndim else total
+    total = _broadcast_weight(layers[0], np.sum(weight_arrays, axis=0))
     return np.divide(stacked.sum(axis=0), total, out=np.zeros_like(stacked[0]), where=total != 0.0)
 
 
-def _broadcast_weight(layer: np.ndarray, weight: np.ndarray) -> np.ndarray:
+def _broadcast_weight(layer: np.ndarray, weight: np.ndarray, *, name: str = "weight") -> np.ndarray:
     """Validate a layer/weight pair and return the weight broadcast over channels."""
     if layer.shape[:2] != weight.shape:
-        raise ValueError(f"weight shape {weight.shape} does not match the image shape {layer.shape}.")
+        raise ValueError(f"{name} shape {weight.shape} does not match the image shape {layer.shape}.")
     if layer.ndim > weight.ndim:
         return weight[(...,) + (None,) * (layer.ndim - weight.ndim)]
     return weight
@@ -345,21 +338,23 @@ def compose_maps(
     if first.shape != second.shape:
         raise ValueError(shape_hint(first.shape, second.shape, name="data2"))
     if mask is None:
-        weights = create_map_mask(first, line_angle=line_angle, width=width)[0]
+        weight1, weight2 = create_map_mask(first, line_angle=line_angle, width=width)
     else:
-        weights = np.asarray(mask, dtype=float)
-        if weights.shape != first.shape:
-            raise ValueError(f"mask shape {weights.shape} does not match the data shape {first.shape}.")
-        weights = np.clip(weights, 0.0, 1.0)
+        weight1 = np.asarray(mask, dtype=float)
+        if weight1.shape != first.shape:
+            raise ValueError(f"mask shape {weight1.shape} does not match the data shape {first.shape}.")
+        weight1 = np.clip(weight1, 0.0, 1.0)
+        weight2 = 1.0 - weight1
 
     rgba1 = as_map_style(style1).to_rgba(first)
     rgba2 = as_map_style(style2).to_rgba(second)
-    weight1 = weights[..., None]
-    alpha1 = rgba1[..., 3:4] * weight1
-    alpha2 = rgba2[..., 3:4] * (1.0 - weight1)
-    out_alpha = alpha1 + alpha2 * (1.0 - alpha1)
+    alpha1 = rgba1[..., 3:4] * weight1[..., None]
+    alpha2 = rgba2[..., 3:4] * weight2[..., None]
+    del weight1, weight2  # Release both full-size masks before allocating the RGB result.
+    uncovered = 1.0 - alpha1
+    out_alpha = alpha1 + alpha2 * uncovered
     color = np.divide(
-        rgba1[..., :3] * alpha1 + rgba2[..., :3] * alpha2 * (1.0 - alpha1),
+        rgba1[..., :3] * alpha1 + rgba2[..., :3] * alpha2 * uncovered,
         out_alpha,
         out=np.zeros_like(rgba1[..., :3]),
         where=out_alpha > 0.0,
