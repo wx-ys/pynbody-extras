@@ -35,3 +35,9 @@ SQLAlchemy events exposed nine implicit relationship loads across catalogue regi
 Three red cases counted 3/5/6 calls to as_image. After removing two wrappers and migrating composition and adaptive binning to aligned_values, the same cases count 2/2/4. Only plain, two-dimensional float ndarrays already in display orientation bypass conversion. An intermediate version changed error precedence for invalid signals without PowerBin. A regression covers that order. Independent review checked subclasses, masks and non-square arrays. All 532 focused cases passed.
 
 合成与自适应分箱统一使用 aligned_values。保留 BinsArray 的轴方向、遮罩、形状和异常顺序。
+
+## 2026-12-12 · Work-item tools
+
+Three regressions caught missed escaped pipes, duplicate rows and different language ordering. All four commands now use the same ID vocabulary, path discovery and table conventions. The checker preserves row order and multiplicity. Reviewed both CLI forms and intentionally different metadata error policies. Five tests passed, including real temporary archive writes with only Git queries stubbed. The actual work index also passed.
+
+四个命令共用编号、路径及表格规则。含竖线的标题不会漏记，重复行和顺序错位会触发验证错误。

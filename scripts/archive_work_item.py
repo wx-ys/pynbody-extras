@@ -9,18 +9,21 @@ import re
 import shutil
 import subprocess
 import sys
-from pathlib import Path
+from typing import TYPE_CHECKING
 
-ROOT = Path(__file__).resolve().parents[1]
-WORK = ROOT / "docs" / "work"
-HISTORY = ROOT / "docs" / "history"
-PYPROJECT = ROOT / "pyproject.toml"
-ID_RE = re.compile(r"\b(?:REQ|FEAT|BUG|TASK|SPIKE)-\d{4}\b")
-DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+if TYPE_CHECKING:
+    from pathlib import Path
+
+if __package__:
+    from . import work_items as work
+else:
+    import work_items as work
+
+PYPROJECT = work.ROOT / "pyproject.toml"
 
 
 def run_git(*args: str) -> str:
-    result = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True)
+    result = subprocess.run(["git", *args], check=False, cwd=work.ROOT, capture_output=True, text=True)
     if result.returncode != 0:
         raise SystemExit(f"git {' '.join(args)} failed: {result.stderr.strip()}")
     return result.stdout.strip()
@@ -68,7 +71,7 @@ def main() -> None:
     parser.add_argument("--id", required=True, dest="item_id")
     args = parser.parse_args()
 
-    folder = WORK / args.item_id
+    folder = work.WORK / args.item_id
     meta_path = folder / "meta.json"
     if not meta_path.is_file():
         raise SystemExit(f"unknown work item: {folder}")
@@ -78,27 +81,26 @@ def main() -> None:
         raise SystemExit("refusing to archive: status must be 'done'")
 
     completed = str(meta.get("completed") or "")
-    if not DATE_RE.fullmatch(completed):
+    if not work.DATE_RE.fullmatch(completed):
         raise SystemExit("refusing to archive: meta.completed must be YYYY-MM-DD")
     for filename in ("en.md", "zh-CN.md", "handoff.md"):
         if not (folder / filename).is_file():
             raise SystemExit(f"refusing to archive: {folder / filename} is missing")
 
-    dirty = run_git("status", "--porcelain", "--", str(folder.relative_to(ROOT)))
+    dirty = run_git("status", "--porcelain", "--", str(folder.relative_to(work.ROOT)))
     if dirty:
         raise SystemExit("refusing to archive: commit the completed work item first")
     head = run_git("rev-parse", "HEAD")
     run_git("cat-file", "-e", f"{head}:docs/work/{args.item_id}/meta.json")
 
-    for path in HISTORY.glob("*.md"):
+    for path in work.HISTORY.glob("*.md"):
         if path.name.startswith("README"):
             continue
         if re.search(rf"\b{re.escape(args.item_id)}\b", path.read_text(encoding="utf-8")):
             raise SystemExit(f"refusing to archive: {args.item_id} is already in {path}")
 
     month = completed[:7]
-    en_path = HISTORY / f"{month}.md"
-    zh_path = HISTORY / f"{month}.zh-CN.md"
+    en_path, zh_path = work.history_paths(month)
     base = repo_url()
     short = head[:7]
     commit_link = f"[{short}]({base}/commit/{head})"
@@ -113,26 +115,20 @@ def main() -> None:
     else:
         pr_link = "—"
 
-    title_en = str(meta.get("title_en", "")).replace("|", "\\|")
-    title_zh = str(meta.get("title_zh", "")).replace("|", "\\|")
-    en_row = (
-        f"| {completed} | {args.item_id} | {meta['type']} | {title_en} | "
-        f"{commit_link} | {details_en} | {pr_link} |"
-    )
-    zh_row = (
-        f"| {completed} | {args.item_id} | {meta['type']} | {title_zh} | "
-        f"{commit_link} | {details_zh} | {pr_link} |"
-    )
+    for path, chinese, title, details in (
+        (en_path, False, meta.get("title_en", ""), details_en),
+        (zh_path, True, meta.get("title_zh", ""), details_zh),
+    ):
+        row = work.table_row(completed, args.item_id, meta["type"], title, commit_link, details, pr_link)
+        append_row(path, row, month, chinese=chinese)
 
-    append_row(en_path, en_row, month, chinese=False)
-    append_row(zh_path, zh_row, month, chinese=True)
     shutil.rmtree(folder)
-    subprocess.run([sys.executable, str(ROOT / "scripts" / "render_index.py")], check=True, cwd=ROOT)
+    subprocess.run([sys.executable, str(work.ROOT / "scripts" / "render_index.py")], check=True, cwd=work.ROOT)
 
     print(f"archived {args.item_id} at {head}")
-    print(f"history: {en_path.relative_to(ROOT)}")
-    print(f"history: {zh_path.relative_to(ROOT)}")
-    print(f"deleted: {folder.relative_to(ROOT)}")
+    print(f"history: {en_path.relative_to(work.ROOT)}")
+    print(f"history: {zh_path.relative_to(work.ROOT)}")
+    print(f"deleted: {folder.relative_to(work.ROOT)}")
     print("review `git diff` and commit the history row plus the deletion.")
 
 
