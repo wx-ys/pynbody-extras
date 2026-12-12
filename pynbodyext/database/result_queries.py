@@ -336,15 +336,20 @@ def _output_observations(session: Session, version_ids: list[str]) -> dict[tuple
     }
 
 
-def _matches_context(session: Session, observation: Any, requested: Any) -> bool:
+def _matches_context(
+    session: Session, observation: OutputObservation | None, requested: Any, checked: dict[str, bool]
+) -> bool:
     if requested is None:
         return True
     if observation is None or not requested.complete:
         return False
     from .member_storage import read_context
 
-    actual = read_context(session, observation.context_json)
-    return actual.complete and actual == requested
+    text = observation.context_json
+    if text not in checked:
+        actual = read_context(session, text)
+        checked[text] = actual.complete and actual == requested
+    return checked[text]
 
 
 def _producer_locations(session: Session, namespace: str, observations: dict[Any, Any]) -> dict[str, tuple[Path, Path | None]]:
@@ -458,11 +463,14 @@ class ResultDiscovery:
                 if raw.to_json() in pending:
                     continue
                 pinned = SavedResultRef(namespace, raw)
+                # Sibling outputs and repeated uses can share a frame with large
+                # target selections. Keep only the verdict for this one receipt.
+                checked_contexts: dict[str, bool] = {}
                 for path, occurrence in paths:
                     if member is not None and (row.version_id, path) not in actual_uses:
                         continue
                     observed = observations.get((row.version_id, path))
-                    if not _matches_context(session, observed, context):
+                    if not _matches_context(session, observed, context, checked_contexts):
                         continue
                     if objects is not None:
                         locations = objects[row.identity_key]
