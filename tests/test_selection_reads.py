@@ -1,6 +1,7 @@
 """Exact input replay reads and verifies the referenced index block once."""
 
 import json
+from dataclasses import replace
 
 import pytest
 from sqlalchemy import event
@@ -14,6 +15,7 @@ from pynbodyext.database.database import encode_input
 from pynbodyext.database.models import InputInfo
 from pynbodyext.orm.models import DataObject, Selection
 from pynbodyext.orm.selections import SelectionSpec, descriptor_key
+from pynbodyext.properties import ParamSum
 
 
 @pytest.fixture
@@ -141,3 +143,78 @@ def test_materializing_validated_indices_needs_no_json_round_trip(view, monkeypa
     monkeypatch.setattr(SelectionSpec, "indices", unexpected_serialization)
     sim, _ = db._load(input_id)
     assert tuple(sim.get_index_list(sim.ancestor)) == desc.indices
+
+
+@pytest.fixture
+def halo(tmp_path):
+    sim = write_snapshot(tmp_path / "snapshot")
+    selected = sim[[2, 0, 2]]
+    selected._halo_number = 1
+    return selected
+
+
+def _change_halo_number(session, input_id, number):
+    info = session.get(InputInfo, input_id)
+    data = json.loads(info.description)
+    data["signature"][-2] = number
+    info.description = json.dumps(data)
+
+
+@pytest.mark.parametrize("operation", ["save", "fetch", "recover"])
+def test_halo_receipts_reject_an_equal_number_of_a_different_type(tmp_path, halo, operation):
+    result = ParamSum("mass").run(halo)
+    path = tmp_path / "db"
+    with pe.Database(path) as db:
+        with pytest.warns(UserWarning, match="replayable selection"):
+            ref = result.save(db)
+        selection = next(iter(db.snapshots["snapshot"].selections))
+        with db._repo.session() as session, session.begin():
+            _change_halo_number(session, selection.input_id, True)
+
+    with pe.Database(path) as db:
+        if operation == "save":
+            with pytest.raises(ValueError, match="replay description changed"):
+                result.save(db)
+        else:
+            with pytest.raises(ValueError, match="conflicts with registered identity"):
+                getattr(db, operation)(ref)
+        assert db.versions(ref) == [ref]
+
+
+def test_typed_halo_replay_preserves_aliases_and_rollback(tmp_path, halo):
+    logical = LogicalSnapshotIdentity("project", "simulation", "099")
+    desc = capture_input(halo, ConfiguredSnapshotIdentity({halo.ancestor.filename: logical}))
+    path = tmp_path / "db"
+    with pe.Database(path) as db:
+        pk = db._record_input(desc).id
+        assert db._record_input(replace(desc, location=str(tmp_path / "alias"))).id == pk
+        with db._repo.session() as session:
+            _change_halo_number(session, pk, 1.0)
+            session.flush()
+            with pytest.raises(ValueError, match="conflicts with registered identity"):
+                db._description_in(session, pk)
+
+    with pe.Database(path, read_only=True) as db:
+        assert type(db._description(pk).signature[-2]) is int
+
+
+def test_halo_replay_keeps_signed_float_zeros_equivalent(tmp_path, halo):
+    with pe.Database(tmp_path / "db") as db:
+        halo._halo_number = -0.0
+        pk = db._record_input(capture_input(halo)).id
+        halo._halo_number = 0.0
+        assert db._record_input(capture_input(halo)).id == pk
+        reloaded, _ = db._load(pk)
+        assert type(reloaded._halo_number) is float and reloaded._halo_number == 0.0
+
+
+def test_loaded_halo_identity_keeps_its_number_type(tmp_path, halo, monkeypatch):
+    desc = capture_input(halo)
+    with pe.Database(tmp_path / "db") as db:
+        db._record_input(desc)
+        loaded = db._repo.load_input(db.snapshots["snapshot"].input_id)
+        changed = (*desc.signature[:-2], 1.0, desc.signature[-1])
+        mismatched = replace(loaded, sim_identity=lambda sim: changed)
+        monkeypatch.setattr(db._repo, "load_input", lambda *a, **kw: mismatched)
+        with pytest.raises(ValueError, match="reloaded particle selection"):
+            db._load_description(desc)

@@ -397,8 +397,8 @@ class Database:
         stored, selection = decode_input(existing.description, session)
         if selection is not None and selection.id != selection_id:
             raise ValueError("particle selection points to a different index block")
-        # Registered logical locations may alias the same immutable input.
-        if replace(stored, location=desc.location) != desc:
+        # Locations can alias an input. Dataclass equality alone conflates halo IDs 1, True and 1.0.
+        if replace(stored, location=desc.location) != desc or sim_identity_key(stored.signature) != data.identity_key:
             raise ValueError("input replay description changed; register a new revision")
 
     def _record_exact_view(
@@ -452,7 +452,7 @@ class Database:
         validate_particle_space(desc)
         if parsed.root_signature != desc.root_signature:
             raise ValueError("invalid input replay description")
-        if data.signature != desc.signature:
+        if sim_identity_key(desc.signature) != data.identity_key:
             raise ValueError("input description conflicts with registered identity")
         if parsed.kind == "snapshot":
             if desc.indices is not None:
@@ -790,7 +790,7 @@ class Database:
             parsed = parse_input_identity(desc.signature)
             if parsed.kind == "halo":
                 sim._halo_number = desc.signature[-2]
-        if loaded.sim_identity(sim) != desc.signature:
+        if sim_identity_key(loaded.sim_identity(sim)) != sim_identity_key(desc.signature):
             raise ValueError("reloaded particle selection does not match its saved identity")
         return sim, loaded.sim_identity
 
