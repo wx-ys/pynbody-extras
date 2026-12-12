@@ -164,6 +164,31 @@ def test_filter_materialized_once_and_replay_uses_signature(env):
     assert loaded.sim.get_index_list(loaded.sim.ancestor).tolist() == [0, 1]
 
 
+@pytest.mark.parametrize("tracked", [False, True])
+def test_replay_decodes_selection_once_per_validation_boundary(env, monkeypatch, tracked):
+    _, repo, root, _ = env
+    monkeypatch.setattr(CountingFilter, "calls", 0)
+    chosen = repo.register_selection(root, orm.SelectionSpec.filter(CountingFilter()))
+    decode = orm.SelectionSpec.from_json
+    reads = []
+
+    def record(text):
+        reads.append(text)
+        return decode(text)
+
+    monkeypatch.setattr(orm.SelectionSpec, "from_json", staticmethod(record))
+    if tracked:
+        recorded = repo.run_selection(ParamSum("mass"), chosen.id, store_name="results")
+        assert recorded.result.value == 40
+        # Preflight, begin and finalization each check a fresh metadata row.
+        assert reads == [chosen.definition_json] * 3
+    else:
+        loaded = repo.load_selection(chosen.id)
+        assert loaded.sim.get_index_list(loaded.sim.ancestor).tolist() == [0, 2]
+        assert reads == [chosen.definition_json]
+    assert CountingFilter.calls == 2  # Registration and one replay.
+
+
 @pytest.mark.parametrize("mode", ["short", "2d"])
 def test_wrong_filter_mask_is_explicit_and_atomic(env, mode):
     _, repo, root, _ = env

@@ -88,10 +88,6 @@ def _selection_relations() -> tuple[Any, ...]:
     )
 
 
-def _selection_query() -> Any:
-    return select(Selection).options(*_selection_relations())
-
-
 def _catalogue_query() -> Any:
     return select(Catalogue).options(
         joinedload(Catalogue.root_input).joinedload(DataObject.timestep).joinedload(Timestep.simulation),
@@ -469,14 +465,19 @@ class AnalysisRepository:
             raise ValueError("selection descriptor conflicts with its definition or root particle count")
         return spec
 
-    def get_selection(self, selection_id: int) -> Selection:
-        """Return a validated detached definition with root/view hierarchy loaded."""
+    def _read_selection(self, selection_id: int) -> tuple[Selection, SelectionSpec]:
+        """Keep the validated spec with its row for this read only."""
+        query = select(Selection).options(*_selection_relations()).where(Selection.id == selection_id)
         with self.session() as session:
-            selection = session.scalar(_selection_query().where(Selection.id == selection_id))
+            selection = session.scalar(query)
             if selection is None:
                 raise KeyError(f"unknown selection {selection_id!r}")
-            self._validate_selection(selection)
-            return selection
+            return selection, self._validate_selection(selection)
+
+    def get_selection(self, selection_id: int) -> Selection:
+        """Return a validated detached definition with root/view hierarchy loaded."""
+        selection, _ = self._read_selection(selection_id)
+        return selection
 
     def _validate_loaded_root(self, loaded: LoadedInput) -> DataObject:
         from pynbody.snapshot import SimSnap
@@ -579,8 +580,7 @@ class AnalysisRepository:
         Count and index digest cannot detect arbitrary same-count data edits;
         callers maintain revisions or explicitly refresh affected calculations.
         """
-        selection = self.get_selection(selection_id)
-        spec = self._validate_selection(selection)
+        selection, spec = self._read_selection(selection_id)
         request = self._prepare_load(selection.root_input_id, location_id)
         return self._replay_selection(selection, spec, load_snapshot(*request))
 
@@ -602,8 +602,7 @@ class AnalysisRepository:
         """
         metadata = validate_execution_metadata(execution_metadata)
         backend = self._store(store_name)
-        selection = self.get_selection(selection_id)
-        spec = self._validate_selection(selection)
+        selection, spec = self._read_selection(selection_id)
         request = self._prepare_load(selection.root_input_id, location_id)
         recipe = self.register_recipe(calculator.to_signature())
         run = self.begin_run(
