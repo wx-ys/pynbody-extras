@@ -7,6 +7,8 @@ rather than a floating linear scale.
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
 import matplotlib
 
 matplotlib.use("Agg")
@@ -182,6 +184,47 @@ def test_image_keeps_an_explicit_norm_and_its_limits() -> None:
         assert artist.norm is norm
         assert artist.get_clim() == (-2, 6)
         assert artist.colorbar.ax.get_ylim() == pytest.approx((-2, 6))
+    finally:
+        plt.close(fig)
+
+
+@pytest.mark.parametrize("method", ["draw", "imshow", "pcolormesh"])
+@pytest.mark.parametrize(
+    "options",
+    [
+        {"norm": Normalize(-3, 4), "symmetric": True},
+        {"norm": LogNorm(1, 5)},
+        {"log": True, "vmin": 1, "vmax": 5},
+    ],
+)
+def test_fixed_colour_scales_do_not_scan_for_unused_limits(method, options) -> None:
+    source = ImageData(np.array([[-1.0, 2.0], [3.0, 8.0]]))
+    fig, ax = plt.subplots()
+    try:
+        # Only the package's scale selection is under test. Matplotlib still
+        # handles invalid pixels while drawing the image.
+        with patch("pynbodyext.plot.image.display.np", wraps=np) as arrays:
+            artist = getattr(source.display, method)(ax=ax, colorbar=True, **options)
+        arrays.isfinite.assert_not_called()
+        if "norm" in options:
+            assert artist.norm is options["norm"]
+        expected = (-3, 4) if "symmetric" in options else (1, 5)
+        assert artist.get_clim() == expected
+        assert artist.colorbar.ax.get_ylim() == pytest.approx(expected)
+    finally:
+        plt.close(fig)
+
+
+@pytest.mark.parametrize(
+    ("bounds", "expected"),
+    [({}, (2, 8)), ({"vmin": 1}, (1, 8)), ({"vmax": 9}, (2, 9))],
+)
+def test_log_scale_measures_only_missing_bounds_over_finite_positive_pixels(bounds, expected) -> None:
+    source = ImageData(np.array([[-1.0, 0.0, np.inf], [2.0, 8.0, np.nan]]))
+    fig, ax = plt.subplots()
+    try:
+        artist = source.display.draw(ax=ax, log=True, **bounds)
+        assert artist.get_clim() == expected
     finally:
         plt.close(fig)
 
