@@ -317,16 +317,16 @@ def adaptive_bin_map(
         )
     from powerbin import PowerBin
 
-    from .data import ImageData, as_image  # local import: data.py composes this module
+    from .data import ImageData  # local import: data.py composes this module
 
-    values = np.asarray(as_image(value).data, dtype=float)
-    signals = np.asarray(as_image(signal).data, dtype=float)
+    values = aligned_values(value)
+    signals = aligned_values(signal)
     if signals.shape != values.shape:
         raise ValueError(shape_hint(values.shape, signals.shape, name="signal"))
     if noise is None:
         capacity = signals.copy()
     else:
-        noise_array = np.asarray(as_image(noise).data, dtype=float)
+        noise_array = aligned_values(noise)
         if noise_array.shape != values.shape:
             raise ValueError(shape_hint(values.shape, noise_array.shape, name="noise"))
         if np.any(noise_array <= 0.0):
@@ -442,12 +442,8 @@ def adaptive_map_from_bins(
     kwargs.setdefault("label", value_image.label)
     kwargs.setdefault("units", value_image.units)
     if noise is not None:
-        kwargs.setdefault("noise", np.asarray(ImageData.from_bins(bins, noise).data, dtype=float))
-    return adaptive_bin_map(
-        np.asarray(value_image.data, dtype=float),
-        np.asarray(ImageData.from_bins(bins, signal).data, dtype=float),
-        **kwargs,
-    )
+        kwargs.setdefault("noise", aligned_values(ImageData.from_bins(bins, noise)))
+    return adaptive_bin_map(aligned_values(value_image), aligned_values(ImageData.from_bins(bins, signal)), **kwargs)
 
 
 @dataclass(frozen=True)
@@ -531,9 +527,9 @@ class AdaptiveOps(ImageOps):
             What comes back: the regions, their statistics and the painted map.
         """
         return adaptive_bin_map(
-            self.data,
-            _as_map_data(signal),
-            noise=None if noise is None else _as_map_data(noise),
+            self.image,
+            aligned_values(signal),
+            noise=None if noise is None else aligned_values(noise),
             target_capacity=target_capacity,
             target_signal=target_signal,
             target_nbins=target_nbins,
@@ -552,8 +548,3 @@ class AdaptiveOps(ImageOps):
             label=self.label,
             units=self.units,
         )
-
-
-def _as_map_data(value: MapLike) -> np.ndarray:
-    """Values of anything image-like, transposing a binned array on the way."""
-    return aligned_values(value)

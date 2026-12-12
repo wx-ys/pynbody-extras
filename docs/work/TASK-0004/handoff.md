@@ -29,3 +29,9 @@ The old adapters had two solver construction sites. Both now call _prepare_gravi
 SQLAlchemy events exposed nine implicit relationship loads across catalogue registration, selection registration and two Run paths. _input_relations now owns the hierarchy and only detached inputs and selections request locations. Four SELECT counts fell from 5/13/5/10 to 3/11/3/7. Existing get_input/get_catalogue/get_selection stayed at 2/1/3. Independent review and six suites, 250 passed with two external cases deselected.
 
 统一预取输入层级，四条写入路径共省去九次隐式查询，位置集合仍按需读取。
+
+## 2026-12-12 · Image orientation
+
+Three red cases counted 3/5/6 calls to as_image. After removing two wrappers and migrating composition and adaptive binning to aligned_values, the same cases count 2/2/4. Only plain, two-dimensional float ndarrays already in display orientation bypass conversion. An intermediate version changed error precedence for invalid signals without PowerBin. A regression covers that order. Independent review checked subclasses, masks and non-square arrays. All 532 focused cases passed.
+
+合成与自适应分箱统一使用 aligned_values。保留 BinsArray 的轴方向、遮罩、形状和异常顺序。

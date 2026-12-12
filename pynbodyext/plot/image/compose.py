@@ -49,6 +49,9 @@ if TYPE_CHECKING:
 
 __all__ = ["ComposeOps", "MapStyle", "blend_images", "blend_stack", "compose_maps", "create_map_mask", "imshow_compose"]
 
+_DEFAULT_LINE_ANGLE = 45.0
+_DEFAULT_WIDTH = 0.1
+
 
 @dataclass(frozen=True)
 class MapStyle:
@@ -149,8 +152,8 @@ def as_map_style(style: MapStyle | str | dict[str, Any] | None) -> MapStyle:
 
 def create_map_mask(
     show_array: ArrayLike | tuple[int, int],
-    line_angle: float = 45.0,
-    width: float = 0.1,
+    line_angle: float = _DEFAULT_LINE_ANGLE,
+    width: float = _DEFAULT_WIDTH,
     *,
     center: tuple[float, float] | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
@@ -304,8 +307,8 @@ def compose_maps(
     style1: MapStyle | str | dict[str, Any] | None = None,
     style2: MapStyle | str | dict[str, Any] | None = None,
     mask: MaskLike = None,
-    line_angle: float = 45.0,
-    width: float = 0.1,
+    line_angle: float = _DEFAULT_LINE_ANGLE,
+    width: float = _DEFAULT_WIDTH,
 ) -> np.ndarray:
     """Render two data maps with different colour maps and stitch them together.
 
@@ -337,8 +340,8 @@ def compose_maps(
     --------
     >>> composite = compose_maps(gas_density, dm_density, style1="inferno", style2="cividis")  # doctest: +SKIP
     """
-    first = _values(data1)
-    second = _values(data2)
+    first = aligned_values(data1)
+    second = aligned_values(data2)
     if first.shape != second.shape:
         raise ValueError(shape_hint(first.shape, second.shape, name="data2"))
     if mask is None:
@@ -404,8 +407,8 @@ def imshow_compose(
     import matplotlib.pyplot as plt
     from matplotlib.cm import ScalarMappable
 
-    first = _values(data1)
-    second = _values(data2)
+    first = aligned_values(data1)
+    second = aligned_values(data2)
     styles = (as_map_style(style1), as_map_style(style2))
     figsize = kwargs.pop("figsize", (6.0, 5.0))
     if ax is None:
@@ -437,8 +440,8 @@ class ComposeOps(ImageOps):
         style: MapStyle | str | dict[str, Any] | None = None,
         other_style: MapStyle | str | dict[str, Any] | None = None,
         mask: MaskLike = None,
-        line_angle: float = 45.0,
-        width: float = 0.1,
+        line_angle: float = _DEFAULT_LINE_ANGLE,
+        width: float = _DEFAULT_WIDTH,
     ) -> np.ndarray:
         """Stitch this image together with *other* into one RGBA array.
 
@@ -478,11 +481,21 @@ class ComposeOps(ImageOps):
             The array-level form.
         """
         return compose_maps(
-            self.data, _values(other), style1=style, style2=other_style, mask=mask, line_angle=line_angle, width=width
+            self.image,
+            aligned_values(other),
+            style1=style,
+            style2=other_style,
+            mask=mask,
+            line_angle=line_angle,
+            width=width,
         )
 
     def masks(
-        self, line_angle: float = 45.0, width: float = 0.1, *, center: tuple[float, float] | None = None
+        self,
+        line_angle: float = _DEFAULT_LINE_ANGLE,
+        width: float = _DEFAULT_WIDTH,
+        *,
+        center: tuple[float, float] | None = None,
     ) -> tuple[np.ndarray, np.ndarray]:
         """Split this image with two complementary soft masks.
 
@@ -574,8 +587,8 @@ class ComposeOps(ImageOps):
             The array-level form.
         """
         return imshow_compose(
-            self.data,
-            _values(other),
+            self.image,
+            aligned_values(other),
             ax=ax,
             extent=extent,
             colorbars=colorbars,
@@ -585,13 +598,3 @@ class ComposeOps(ImageOps):
             label2=label2,
             **kwargs,
         )
-
-
-def _values(value: MapLike) -> np.ndarray:
-    """Values of anything image-like — an ImageData, a binned array, or an array.
-
-    Binned arrays are transposed into image orientation on the way (see
-    :func:`~pynbodyext.plot.image.data.as_image`), so ``image.process.compose(bins.s[q])``
-    lines up instead of silently turning the map on its side.
-    """
-    return aligned_values(value)

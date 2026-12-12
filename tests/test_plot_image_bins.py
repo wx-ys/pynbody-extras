@@ -7,6 +7,8 @@ and the choice between ``imshow`` and ``pcolormesh``.
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
 import matplotlib
 import numpy as np
 import pynbody
@@ -177,6 +179,68 @@ def test_compose_accepts_a_binned_array_for_the_other_map() -> None:
     expected = velocity.process.compose(ImageData.from_bins(bins, "mass.sum"))
 
     np.testing.assert_allclose(composed, expected)
+
+
+@pytest.mark.parametrize("draw", [False, True])
+def test_compose_aligns_each_map_once_even_with_colorbars(draw: bool) -> None:
+    import matplotlib.pyplot as plt
+
+    from pynbodyext.plot.image import as_image
+
+    counts = make_bins(make_sim())["count"]
+    pixels = np.asarray(counts.grid).T
+    source = ImageData(np.zeros(pixels.shape, dtype=np.int16))
+    weights = np.full(pixels.shape, -1.0)
+    weights[0] = 2.0
+    style = {"cmap": "gray", "vmin": 0, "vmax": 32}
+    expected = matplotlib.colormaps["gray"](pixels / 32.0)
+    expected[0] = (0.0, 0.0, 0.0, 1.0)
+    options = {"mask": weights, "style": style, "other_style": style}
+    with patch("pynbodyext.plot.image.data.as_image", wraps=as_image) as align:
+        if draw:
+            fig, ax = plt.subplots()
+            try:
+                actual = source.process.compose.imshow(counts, ax=ax, **options).get_array()
+                assert len(fig.axes) == 3
+                for bar in fig.axes[1:]:
+                    np.testing.assert_allclose(bar.get_ylim(), (0, 32))
+            finally:
+                plt.close(fig)
+        else:
+            actual = source.process.compose(counts, **options)
+    assert actual.dtype == np.float64
+    np.testing.assert_allclose(actual, expected)
+    assert align.call_count == 2
+
+
+def test_adaptive_aligns_value_signal_noise_and_mask_once_each() -> None:
+    pytest.importorskip("powerbin")
+    from pynbodyext.plot.image import as_image
+
+    counts = make_bins(make_sim())["count"]
+    pixels = np.asarray(counts.grid).T
+    source = ImageData(np.arange(pixels.size, dtype=np.int16).reshape(pixels.shape))
+    noise = np.full(pixels.shape, 2.0, dtype=np.float32)
+    mask = counts > 10
+    with patch("pynbodyext.plot.image.data.as_image", wraps=as_image) as align:
+        result = source.process.adaptive.bin(counts, noise=noise, mask=mask, target_nbins=3)
+    np.testing.assert_array_equal(result.mask, pixels > 10)
+    assert result.bin_capacity.sum() == pytest.approx(((pixels[pixels > 10] / 2.0) ** 2).sum())
+    assert result.value.dtype == np.float64
+    assert align.call_count == 4
+    with pytest.raises(ValueError, match="noise.*transposed"):
+        source.process.adaptive.bin(counts, noise=noise.T, target_nbins=3)
+
+
+def test_adaptive_method_checks_map_inputs_before_the_optional_backend(monkeypatch: pytest.MonkeyPatch) -> None:
+    from pynbodyext.plot.image import adaptive
+
+    monkeypatch.setattr(adaptive, "POWERBIN_AVAILABLE", False)
+    source = ImageData(np.ones((3, 5)))
+    with pytest.raises(TypeError, match="as_image"):
+        source.process.adaptive.bin(np.arange(5), target_nbins=2)
+    with pytest.raises(ImportError, match="powerbin"):
+        source.process.adaptive.bin(source, target_nbins=2)
 
 
 def test_with_data_hints_at_a_transposed_grid() -> None:
