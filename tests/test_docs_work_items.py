@@ -101,3 +101,43 @@ archive.main()
     result = run(tmp_path, "scripts/check_docs.py")
     assert result.returncode == 0, result.stdout + result.stderr
     assert "0 work items, 1 archived" in result.stdout
+
+
+@pytest.mark.parametrize(
+    "malformed",
+    [row("TASK-0001", "a | b"), row("TASK-0001").replace(" | details", ""), row("TASK-0001").rstrip() + "|"],
+    ids=["extra", "missing", "empty-extra"],
+)
+def test_history_validates_the_column_count_in_both_ledgers(ledger: Path, tmp_path: Path, malformed: str) -> None:
+    for suffix in (".md", ".zh-CN.md"):
+        path = ledger / f"2026-11{suffix}"
+        path.write_text("Notes | Details\n\n" + malformed, encoding="utf-8")
+    result = run(tmp_path, "scripts/check_docs.py")
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "2026-11.md:3: expected 7 columns" in result.stdout
+    assert "2026-11.zh-CN.md:3: expected 7 columns" in result.stdout
+    assert "Notes" not in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("argument", "stored_id", "message"),
+    [("./TASK-0001", "TASK-0001", "invalid work item ID"), ("TASK-0001", "TASK-0002", "meta.id")],
+)
+def test_archive_checks_identity_before_git_or_writes(
+    ledger: Path, tmp_path: Path, argument: str, stored_id: str, message: str
+) -> None:
+    folder = tmp_path / "docs/work/TASK-0001"
+    shutil.copytree(tmp_path / "docs/work/_template", folder)
+    metadata = json.dumps({"id": stored_id, "status": "done", "completed": "2026-11-12"})
+    path = folder / "meta.json"
+    path.write_text(metadata, encoding="utf-8")
+    script = """from unittest.mock import Mock
+from scripts import archive_work_item as archive
+archive.run_git = Mock(side_effect=AssertionError("unexpected Git command"))
+archive.main()
+"""
+    result = run(tmp_path, "-c", script, "--id", argument)
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert message in result.stderr
+    assert path.read_text(encoding="utf-8") == metadata
+    assert not list(ledger.iterdir())

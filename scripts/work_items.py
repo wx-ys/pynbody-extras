@@ -45,4 +45,4 @@ def table_row(*values: object) -> str:
 
 def split_row(line: str) -> list[str]:
     """A pipe escaped by table_row() belongs to the title."""
-    return [part.strip() for part in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
+    return [part.strip() for part in re.split(r"(?<!\\)\|", line.strip().removeprefix("|").removesuffix("|"))]

@@ -67,3 +67,9 @@ The graph covers explicit import statements. It excludes arbitrary dynamic looku
 The initial cycle probes had no analyzer. The shared scanner now reports mutually reachable modules with --cycles and supports --eager for the startup check. Eighteen boundary tests pass. An independent exhaustive comparison against transitive closure covered all 65,536 directed four-vertex graphs, including self-edges and extra external imports. The inventory must shrink when a group disappears or splits. No production import direction changed.
 
 含函数内导入时现有八组同层循环。记录现状以防扩散，清理时须同步缩减清单。按启动模式检查无环。
+
+## 2026-12-12 · Archive boundaries
+
+Five additional red cases showed that malformed rows could disappear in both languages, and that a noncanonical or mismatched ID reached Git. Verify identity before invoking Git or writing anything. Report the path and line of malformed table rows. Reviewed archive input, metadata and output handling against the monthly ledger contract. All 10 CLI tests passed using temporary ledgers.
+
+两种语言同时损坏时也能定位错误行。归档前先核对规范编号和元数据，失败时保留原工作项。

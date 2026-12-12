@@ -24,11 +24,14 @@ RESOLUTIONS = {"fixed", "implemented", "wontfix", "duplicate", "obsolete"}
 def history_pairs(path: Path, errors: list[str]) -> list[tuple[str, str]]:
     """Preserve order and duplicate rows when checking the two ledgers."""
     found: list[tuple[str, str]] = []
-    for line in path.read_text(encoding="utf-8").splitlines():
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
         if not line.strip().startswith("|"):
             continue
         cells = work.split_row(line)
-        if len(cells) != 7 or cells[1] == "ID" or set(cells[0]) <= {"-", ":"}:
+        if len(cells) != 7:
+            errors.append(f"{path.name}:{number}: expected 7 columns, got {len(cells)}")
+            continue
+        if (cells[0] in {"Date", "日期"} and cells[1] == "ID") or all(re.fullmatch(r":?-+:?", cell) for cell in cells):
             continue
         date, item_id, item_type, _summary, commit, _details, _pr = cells
         if not work.DATE_RE.fullmatch(date):

@@ -66,17 +66,31 @@ def append_row(path: Path, row: str, month: str, *, chinese: bool) -> None:
     path.write_text(text + row + "\n", encoding="utf-8")
 
 
+def archive_commit(folder: Path) -> str:
+    """Verify that the current commit contains this clean work item."""
+    relative = folder.relative_to(work.ROOT)
+    if run_git("status", "--porcelain", "--", str(relative)):
+        raise SystemExit("refusing to archive: commit the completed work item first")
+    head = run_git("rev-parse", "HEAD")
+    run_git("cat-file", "-e", f"{head}:{relative.as_posix()}/meta.json")
+    return head
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--id", required=True, dest="item_id")
     args = parser.parse_args()
 
+    if not work.ID_RE.fullmatch(args.item_id):
+        raise SystemExit(f"refusing to archive: invalid work item ID {args.item_id!r}")
     folder = work.WORK / args.item_id
     meta_path = folder / "meta.json"
     if not meta_path.is_file():
         raise SystemExit(f"unknown work item: {folder}")
 
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    if meta.get("id") != args.item_id:
+        raise SystemExit(f"refusing to archive: meta.id does not match {args.item_id}")
     if meta.get("status") != "done":
         raise SystemExit("refusing to archive: status must be 'done'")
 
@@ -87,12 +101,7 @@ def main() -> None:
         if not (folder / filename).is_file():
             raise SystemExit(f"refusing to archive: {folder / filename} is missing")
 
-    dirty = run_git("status", "--porcelain", "--", str(folder.relative_to(work.ROOT)))
-    if dirty:
-        raise SystemExit("refusing to archive: commit the completed work item first")
-    head = run_git("rev-parse", "HEAD")
-    run_git("cat-file", "-e", f"{head}:docs/work/{args.item_id}/meta.json")
-
+    head = archive_commit(folder)
     for path in work.HISTORY.glob("*.md"):
         if path.name.startswith("README"):
             continue
