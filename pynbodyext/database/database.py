@@ -33,6 +33,7 @@ from pynbodyext.orm.loading import parse_input_identity
 from pynbodyext.orm.models import DataLocation, DataObject, Recipe, Selection
 from pynbodyext.orm.selections import SELECTION_SCHEMA, SelectionSpec, descriptor_key, materialize_indices
 
+from ._query_batch import key_batches
 from .member_models import StagedMemberInput
 from .member_storage import producer_source, publish_observations, stage_observations
 from .models import (
@@ -719,17 +720,16 @@ class Database:
         pending = {ref.cache_key: ref for ref in addresses}
         if not pending:
             return {}
-        keys = tuple(pending)
         current, versions = self._store._table, self._store._versions
         found = {}
         with self._engine.connect() as connection:
             # sqlite3 legacy transaction mode does not begin for SELECT.
             connection.exec_driver_sql("BEGIN")
-            for start in range(0, len(keys), 500):
+            for keys in key_batches(connection, pending):
                 rows = connection.execute(
                     select(current.c.record_key, current.c.version_id, versions.c.record_key.label("version_key"))
                     .select_from(current.outerjoin(versions, current.c.version_id == versions.c.version_id))
-                    .where(current.c.record_key.in_(keys[start : start + 500]))
+                    .where(current.c.record_key.in_(keys))
                 )
                 refs = {}
                 for row in rows:
@@ -740,8 +740,7 @@ class Database:
                     receipts = {ref.to_json(): key for key, ref in refs.items()}
                     operations = connection.execute(
                         select(SaveOperation.ref_json, SaveOperation.id).where(
-                            SaveOperation.completed.is_(False),
-                            SaveOperation.reused.is_(False),
+                            SaveOperation.pending_receipt(),
                             SaveOperation.ref_json.in_(receipts),
                         )
                     )

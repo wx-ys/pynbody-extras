@@ -17,6 +17,7 @@ from pynbodyext.core.calculate.store.identity import sim_identity_key
 from pynbodyext.orm import AnalysisRepository
 from pynbodyext.orm.models import DataObject, Selection
 
+from ._query_batch import key_batches
 from .member_models import OutputObservation, SelectionOrigin, SelectionUse, StagedMemberInput, StagedObservations
 from .models import DatabaseNamespace
 
@@ -270,8 +271,8 @@ def stage_observations(
 
 
 def publish_origins(session: Session, staged: dict[str, Any]) -> None:
-    if staged["input_ids"]:
-        session.execute(delete(StagedMemberInput).where(StagedMemberInput.input_id.in_(staged["input_ids"])))
+    for ids in key_batches(session.connection(), staged["input_ids"]):
+        session.execute(delete(StagedMemberInput).where(StagedMemberInput.input_id.in_(ids)))
     # Parent origins occur before their descendants. The PK is a digest of the full observation.
     for origin in staged["origins"]:
         session.execute(insert(SelectionOrigin).values(**origin).on_conflict_do_nothing(index_elements=["id"]))

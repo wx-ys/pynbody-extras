@@ -448,15 +448,7 @@ class ResultDiscovery:
             recipes = _selected_recipes(session, hashes, selection, reverse=member is not None)
             observations = _output_observations(session, [s.version_id for s in saved])
             producers = _producer_locations(session, namespace, observations) if objects is None else {}
-            pending = set(
-                session.scalars(
-                    select(SaveOperation.ref_json).where(
-                        SaveOperation.completed.is_(False),
-                        SaveOperation.reused.is_(False),
-                        SaveOperation.ref_json.is_not(None),
-                    )
-                )
-            )
+            pending = set(session.scalars(select(SaveOperation.ref_json).where(SaveOperation.pending_receipt())))
             hits = []
             for row in saved:
                 if row.calculator_signature_hash not in recipes:

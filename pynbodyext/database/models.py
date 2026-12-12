@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from sqlalchemy import Boolean, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from pynbodyext.orm.models import Catalogue, CatalogueObject, DataObject, Recipe, Run
+
+if TYPE_CHECKING:
+    from sqlalchemy import ColumnElement
 
 
 class Base(DeclarativeBase):
@@ -37,6 +42,11 @@ class SaveOperation(Base):
     ref_json: Mapped[str | None] = mapped_column(Text)
     reused: Mapped[bool] = mapped_column(Boolean, default=False)
     completed: Mapped[bool] = mapped_column(Boolean, default=False)
+
+    @classmethod
+    def pending_receipt(cls) -> ColumnElement[bool]:
+        """Unconfirmed writes hide their receipt. Reuse never hides an existing result."""
+        return cls.completed.is_(False) & cls.reused.is_(False) & cls.ref_json.is_not(None)
 
 
 class CatalogueBinding(Base):
