@@ -126,7 +126,6 @@ pre-commit 钩子用的是 `uv run mypy`；确认它与 `make typecheck`
 
 ## 结果
 
-## 待决问题
+锁定环境的 mypy 错误从 22 项降至零。剩余三项 SPH 失败由 PR #34 解决，PR #62 在 151 个模块上再次通过了 mypy 检查。
 
-- 用 `uv.lock` 里的版本和用户的 conda Python，错误数是否一样？钩子运行的是
-  `uv run mypy`。
+[PR #32](https://github.com/wx-ys/pynbody-extras/pull/32)

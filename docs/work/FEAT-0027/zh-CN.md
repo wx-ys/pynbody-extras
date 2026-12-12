@@ -16,3 +16,9 @@
 ## 范围和验证
 
 每次导入一个文件或一份列映射，仅复制拓扑。未计算物理质量比、跨快照粒子匹配或自动跨文件查找。内存开销随选中节点数增长。详见[验证记录](handoff.md)。
+
+## 结果
+
+移走源文件后只读查询仍能找回主分支及固定版本结果。真实 TNG 数据核对见 [TASK-0006](../TASK-0006/zh-CN.md)。
+
+[PR #61](https://github.com/wx-ys/pynbody-extras/pull/61) · [三平台验证](https://github.com/wx-ys/pynbody-extras/actions/runs/48963728298)

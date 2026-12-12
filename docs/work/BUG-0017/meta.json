@@ -1,16 +1,16 @@
 {
   "id": "BUG-0017",
   "type": "bug",
-  "status": "review",
+  "status": "done",
   "title_en": "Publish StudyTable files atomically on Windows without hard links",
   "title_zh": "在 Windows 上无需硬链接即可原子导出 StudyTable",
   "owner": "",
   "issue": 0,
   "created": "2026-12-12",
-  "updated": "2026-12-12",
-  "completed": null,
-  "resolution": null,
-  "pr": null,
+  "updated": "2026-12-13",
+  "completed": "2026-12-12",
+  "resolution": "fixed",
+  "pr": 61,
   "related": [
     "FEAT-0018"
   ],

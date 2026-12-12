@@ -46,8 +46,8 @@ reporting is outside this increment.
 
 ## Consequences and boundaries
 
-Follow the full [English contract](../work/FEAT-0008/en.md) and
-[中文合同](../work/FEAT-0008/zh-CN.md) and their acceptance matrices.
+Follow the full [English contract](https://github.com/wx-ys/pynbody-extras/blob/30d8098669518e78514a089fe3aa160aafa18af6/docs/work/FEAT-0008/en.md) and
+[中文合同](https://github.com/wx-ys/pynbody-extras/blob/30d8098669518e78514a089fe3aa160aafa18af6/docs/work/FEAT-0008/zh-CN.md) and their acceptance matrices.
 No additional executor, implicit binding, automatic history GC, legacy database
 migration or external publication is authorized by this decision. API failure
 semantics, typed identity and pinned references remain explicit. SQLite/Linux

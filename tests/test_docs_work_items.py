@@ -13,6 +13,22 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def test_work_index_only_lists_unfinished_items() -> None:
+    from scripts.render_index import render
+
+    def item(number: int, status: str) -> dict[str, object]:
+        return {"id": f"TASK-{number:04}", "type": "task", "status": status, "title_en": "Work", "title_zh": "任务"}
+
+    items = [item(i, state) for i, state in enumerate(("draft", "ready", "in-progress", "blocked", "review"), 1)]
+    closed = [item(6, "done"), item(7, "archived")]
+    index = render(items + closed)
+    for record in items:
+        assert f"| {record['id']} |" in index
+    for record in closed:
+        assert str(record["id"]) not in index
+    assert render(closed) == render([])
+
+
 def test_work_items_and_index_are_consistent() -> None:
     result = subprocess.run(
         [sys.executable, str(ROOT / "scripts" / "check_docs.py")], check=False, capture_output=True, text=True

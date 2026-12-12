@@ -224,6 +224,10 @@ halo = cat.halos[7]
 `db.set_default_catalogue(snap, cat.key)`。不同目录命名空间中的精确粒子选择，若
 输入身份一致，可以共享计算缓存。
 
+登记时逐个提交 halo。中途写入失败，其他连接仍能看到已经登记的 halo。使用相同的
+快照、目录名、版本和粒子归属重试，可以保留已有对象的 ID，继续登记剩余对象。
+同一版本的粒子归属发生冲突时会抛出 `ValueError`。
+
 `cat.subhalos` 和 `halo.subhalos` 展示已登记的 subhalo 元数据。重载 subhalo
 需要显式保存的粒子选择绑定。整数数组适配器不会推断 host 或 subhalo 归属。
 其他 halo finder 需要经过验证的适配器，库不会猜测其构造参数。
@@ -503,4 +507,8 @@ with db.particle_cache() as cache:
 
 ### 读取 Gadget 快照中的粒子族专属字段
 
-混合粒子快照可先取 `gas = snap.load().gas`，再读取 `gas["rho"]` 或 `gas["u"]`。`FamilyFilter("gas")` 用掩码选粒子，生成的通用视图仍可能向整个快照请求字段。使用 pynbody 2.8 读取小型 Gadget 样本时，这会触发 SPH 密度推导，读取内能时则报字段错误。开启和关闭粒子缓存都能复现。若需要文件中的气体密度，先检查原生气体数组，再选择统计方法。
+在混合快照上，`ParamSum("u").filter(FamilyFilter("gas"))` 和 `snap.load().gas["u"]` 读取同一个气体字段。单独的粒子族筛选及明确限定一个粒子族的交集都会保留原生字段读取方式。交集的两个条件仍在原父视图上求值。普通掩码、取反和并集不推断粒子族。是否启用粒子缓存不影响这些规则。
+
+族视图读取当前内存中的快照。在混合 Gadget 快照上，先取 `sim["rho"]` 可能生成全体粒子的 SPH 密度，遮住已存的气体密度。此时连 `sim.gas["rho"]` 都会读到全局推导值。如果根快照同时持有全局数组和同名的族数组，用 `FamilyFilter` 读取该字段会抛出 `ValueError`，本次计算结果不会入库。其他字段仍可读取。自定义加载器应返回未发生冲突的根快照。启用粒子缓存时也会检查副本的来源。比较两者时，请对同一数据库对象分别执行两次 `run`，各用 `mode="manual"`。即使在 `db.particle_cache()` 中，两次计算也有独立的工作视图。避免在同一个已加载快照或同一条 Pipeline 中混用这两种读取方式。确认结果后，对单独的气体计算使用 `mode="refresh"` 保存新版本。
+
+[FamilyFilter 版本 1](adr/0030-filter-family-views.md) 会改变包含它的配方签名。请使用新配方重算受影响的结果。`db.fetch(ref)` 会读回旧回执中保存的值，重建计算器描述时可能提示版本变化。`CalculatorBase.from_key(old_key)` 遇到版本不匹配会报错，重新执行时请构造当前版本的配方。已保存的别名和 Study 名称保留旧绑定，请为更新后的定义使用新名称。比较历史气体密度之前，先与 Gadget 文件中的原始字段核对。

@@ -61,3 +61,10 @@
 - Blockers: none.
 - Files: unchanged from the previous entry.
 - Env: macOS / Python 3.11.7 / mypy 1.19.0.
+
+## 2026-12-13 · Integration check
+
+- State: done
+- Done: [PR #32](https://github.com/wx-ys/pynbody-extras/pull/32) merged. The locked toolchain went from 22 mypy errors to zero. PR #34 addressed the three remaining SPH failures. PR #62 subsequently passed mypy across 151 modules.
+- Verification: Verification and the original failures are recorded above.
+- Next: Keep this record through the retention window.

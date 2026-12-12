@@ -17,7 +17,7 @@ from pynbody.filt import (
 from pynbody.snapshot import SimSnap
 from pynbody.units import UnitBase
 
-from pynbodyext.core.calculate import FilterBase, Param
+from pynbodyext.core.calculate import CalcRuntime, FilterBase, FilterResult, Param
 
 __all__ = [
     "Sphere",
@@ -74,9 +74,14 @@ class Sphere(VolumeFilter, _Sphere):
 
 @FilterBase.dataclass
 class FamilyFilter(FilterBase, _FamilyFilter):
-    """Family selection filter."""
+    """Select a family and expose its native fields to downstream measurements.
+
+    The public result remains a boolean mask. Intersections retain the family
+    constraint without evaluating either operand on a different input.
+    """
 
     signature_name = "pynbodyext.filters.FamilyFilter"
+    signature_version = 1
 
     family: Param[FamilyLike]
 
@@ -92,8 +97,11 @@ class FamilyFilter(FilterBase, _FamilyFilter):
         )
 
     def calculate(self, sim: SimSnap, params: Any = None) -> Any:
-        family = get_family(params.family, False)
-        return _FamilyFilter(family)(sim)
+        return _FamilyFilter(params.family)(sim)
+
+    def compute(self, runtime: CalcRuntime, params: Any) -> FilterResult:
+        mask = super().compute(runtime, params)
+        return FilterResult(mask=mask, source_sim=runtime.sim, family=get_family(params.family, False))
 
 
 @VolumeFilter.dataclass

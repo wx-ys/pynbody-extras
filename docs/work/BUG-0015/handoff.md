@@ -20,3 +20,10 @@
 ## 2026-12-12 — Workspace regression
 
 With the pinned Python 3.11 environment, `python -m pytest -q -m "not data" -rs` passed 2,073 tests. Seven pandas integrations were skipped. The six external-data cases could not run because the OSF dataset download timed out. The compatibility workflow also checks lint, package metadata and types on Ubuntu.
+
+## 2026-12-13 · Integration check
+
+- State: done
+- Done: [PR #61](https://github.com/wx-ys/pynbody-extras/pull/61) merged. All 115 Windows path and packaging tests passed. Foreign paths round-trip unchanged. Inspection rejects them before filesystem access.
+- Verification: [Windows, Ubuntu and macOS](https://github.com/wx-ys/pynbody-extras/actions/runs/48963728298) passed after merge. [TASK-0004](../TASK-0004/handoff.md) records the later 2,195-test Windows run with pandas and both OSF datasets.
+- Next: Keep this record through the retention window.

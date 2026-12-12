@@ -6,8 +6,9 @@ This directory is the shared record for work that crosses devices, sessions, or
 agents. A new contributor should be able to pick up a task without reading a
 chat log.
 
-For the current implementation review, revised V1 design and sequential agent
-tasks, start with [Design entry point](design/README.md).
+Use [Open work](work/INDEX.md) for outstanding tasks and [the design guide](design/README.md) for priorities.
+The index omits `done` and `archived`. Completed records remain in [work](work/) during retention.
+Find older results in [monthly history](history/README.md). All IDs stay reserved.
 
 ## Three records per work item
 

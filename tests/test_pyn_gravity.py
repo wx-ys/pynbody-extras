@@ -12,7 +12,7 @@ from pynbody.array import SimArray
 
 require_native()
 
-from pynbodyext.gravity import KernelKind, calculate_acceleration, calculate_potential, pyn_gravity
+from pynbodyext.gravity import Gravity, KernelKind, calculate_acceleration, calculate_potential, pyn_gravity
 
 
 def test_snapshot_adapter_has_one_solver_construction_site():
@@ -62,3 +62,18 @@ def test_snapshot_self_evaluation_and_unknown_method(point_mass, calculate, shap
     np.testing.assert_array_equal(np.asarray(calculate(point_mass, threads=1)), np.zeros(shape))
     with pytest.raises(ValueError, match="Unknown method: bogus"):
         calculate(point_mass, method="bogus")
+
+
+@pytest.mark.parametrize(
+    "calculate, quantity, power", [(calculate_potential, "potentials", 1), (calculate_acceleration, "accelerations", 2)]
+)
+def test_snapshot_tree_options_reach_the_native_solver(calculate, quantity, power):
+    sim = pynbody.new(dm=64)
+    sim["pos"] = SimArray(np.random.default_rng(3).normal(size=(64, 3)), "kpc")
+    sim["mass"] = SimArray(np.ones(64), "Msol")
+    options = {"leaf_capacity": 63, "multipole_order": 1}
+    reference = Gravity(sim["pos"], sim["mass"], **options).tree
+    native = getattr(reference, f"compute_{quantity}")(0.7, 1)
+    result = calculate(sim, method="tree", theta=0.7, threads=1, **options)
+    expected = native * (units.G * units.Msol / units.kpc**power).in_units(result.units)
+    np.testing.assert_allclose(np.asarray(result), expected, rtol=1e-12, atol=0)

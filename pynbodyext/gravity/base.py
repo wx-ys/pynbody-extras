@@ -178,8 +178,8 @@ class Gravity:
         masses: NDArray[np.float64],
         softening: NDArray[np.float64] | float | None = None,
         kernel: KernelKind = KernelKind.No,
-        leaf_capacity: int = 8,
-        multipole_order: int = 3,
+        leaf_capacity: int = TreeOptions.leaf_capacity,
+        multipole_order: int = TreeOptions.multipole_order,
     ) -> None:
         pos, mass = map(np.asarray, (positions, masses))
         if pos.ndim != 2 or pos.shape[1] != 3:
@@ -205,12 +205,27 @@ class Gravity:
         self.tree_options = TreeOptions(leaf_capacity, multipole_order, kernel=KernelKind(kernel))
         self._tree: None | _Octree = None  # Lazy initialization
 
-    def get_tree(self, leaf_capacity: int = 8, multipole_order: int = 3, kernel: KernelKind = KernelKind.No) -> _Octree:
-        """Return (and build if needed) the Octree for the requested options."""
-        options = TreeOptions(leaf_capacity, multipole_order, kernel=KernelKind(kernel))
-        if options == self.tree_options:
+    def get_tree(
+        self, leaf_capacity: int | None = None, multipole_order: int | None = None, kernel: KernelKind | None = None
+    ) -> _Octree:
+        """Return the cached Octree or build a tree with per-call overrides.
+
+        Each omitted or None option inherits its constructor value. A different
+        configuration leaves the cached tree and its defaults unchanged.
+        """
+        defaults = self.tree_options
+        options = TreeOptions(
+            leaf_capacity=defaults.leaf_capacity if leaf_capacity is None else leaf_capacity,
+            multipole_order=defaults.multipole_order if multipole_order is None else multipole_order,
+            kernel=defaults.kernel if kernel is None else KernelKind(kernel),
+        )
+        if options == defaults:
             return self.tree
-        logger.debug("Building new Octree with leaf_capacity=%d, multipole_order=%d", leaf_capacity, multipole_order)
+        logger.debug(
+            "Building new Octree with leaf_capacity=%d, multipole_order=%d",
+            options.leaf_capacity,
+            options.multipole_order,
+        )
         return _build_tree(self.pos, self.mass, self.softening, options)
 
     @property
@@ -315,8 +330,8 @@ class Gravity:
         positions: NDArray[np.float64] | None = None,
         theta: float = 0.7,
         threads: int = 0,
-        leaf_capacity: int = 8,
-        multipole_order: int = 3,
+        leaf_capacity: int | None = None,
+        multipole_order: int | None = None,
         kernel: KernelKind | None = None,
     ) -> NDArray[np.float64]:
         """Compute potentials using the TreeBH (Barnes–Hut) solver.
@@ -329,12 +344,12 @@ class Gravity:
             Opening angle; smaller is more accurate (typical 0.3–0.8).
         threads : int, optional
             Number of threads (0 uses all available).
-        leaf_capacity : int, optional
-            Octree leaf capacity for this call.
-        multipole_order : int, optional
-            Multipole expansion order for this call.
+        leaf_capacity : int or None, optional
+            Override the Octree leaf capacity. None uses the instance default.
+        multipole_order : int or None, optional
+            Override the multipole order. None uses the instance default.
         kernel : KernelKind or None, optional
-            Override kernel for this call.
+            Override the kernel. None uses the instance default.
 
         Returns
         -------
@@ -360,8 +375,7 @@ class Gravity:
 
         >>> pot_plum = g.tree_potentials(kernel=KernelKind.Plummer)
         """
-        k = self.tree_options.kernel if kernel is None else KernelKind(kernel)
-        tree = self.get_tree(leaf_capacity=leaf_capacity, multipole_order=multipole_order, kernel=k)
+        tree = self.get_tree(leaf_capacity=leaf_capacity, multipole_order=multipole_order, kernel=kernel)
         if positions is None:
             return tree.compute_potentials(theta, threads)
         pos = np.asarray(positions, dtype=np.float64)
@@ -373,8 +387,8 @@ class Gravity:
         positions: NDArray[np.float64] | None = None,
         theta: float = 0.7,
         threads: int = 0,
-        leaf_capacity: int = 8,
-        multipole_order: int = 3,
+        leaf_capacity: int | None = None,
+        multipole_order: int | None = None,
         kernel: KernelKind | None = None,
     ) -> NDArray[np.float64]:
         """Compute accelerations using the TreeBH (Barnes–Hut) solver.
@@ -387,12 +401,12 @@ class Gravity:
             Opening angle; smaller is more accurate.
         threads : int, optional
             Number of threads (0 uses all available).
-        leaf_capacity : int, optional
-            Octree leaf capacity for this call.
-        multipole_order : int, optional
-            Multipole expansion order for this call.
+        leaf_capacity : int or None, optional
+            Override the Octree leaf capacity. None uses the instance default.
+        multipole_order : int or None, optional
+            Override the multipole order. None uses the instance default.
         kernel : KernelKind or None, optional
-            Override kernel for this call.
+            Override the kernel. None uses the instance default.
 
         Returns
         -------
@@ -418,8 +432,7 @@ class Gravity:
 
         >>> acc_spline = g.tree_accelerations(kernel=KernelKind.Spline)
         """
-        k = self.tree_options.kernel if kernel is None else KernelKind(kernel)
-        tree = self.get_tree(leaf_capacity=leaf_capacity, multipole_order=multipole_order, kernel=k)
+        tree = self.get_tree(leaf_capacity=leaf_capacity, multipole_order=multipole_order, kernel=kernel)
         if positions is None:
             return tree.compute_accelerations(theta, threads)
         pos = np.asarray(positions, dtype=np.float64)

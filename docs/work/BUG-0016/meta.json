@@ -1,16 +1,16 @@
 {
   "id": "BUG-0016",
   "type": "bug",
-  "status": "review",
+  "status": "done",
   "title_en": "Use compiler-specific flags for the Windows native extension",
   "title_zh": "为 Windows 原生扩展选择适配编译器的参数",
   "owner": "",
   "issue": 0,
   "created": "2026-12-12",
-  "updated": "2026-12-12",
-  "completed": null,
-  "resolution": null,
-  "pr": null,
+  "updated": "2026-12-13",
+  "completed": "2026-12-12",
+  "resolution": "fixed",
+  "pr": 61,
   "related": [
     "BUG-0004",
     "TASK-0002"

@@ -1,16 +1,16 @@
 {
   "id": "FEAT-0026",
   "type": "feature",
-  "status": "review",
+  "status": "done",
   "title_en": "Compare exact particle memberships on one snapshot revision",
   "title_zh": "比较同一快照版本内的精确粒子集合",
   "owner": "",
   "issue": 0,
   "created": "2026-12-12",
-  "updated": "2026-12-12",
-  "completed": null,
-  "resolution": null,
-  "pr": null,
+  "updated": "2026-12-13",
+  "completed": "2026-12-12",
+  "resolution": "implemented",
+  "pr": 61,
   "related": [
     "FEAT-0020",
     "FEAT-0023"

@@ -42,3 +42,16 @@
   `tests/test_native_availability.py`, `tests/test_bins_vcirc.py`,
   `docs/work/BUG-0004/*`, `docs/work/BUG-0005/*`.
 - Env: Linux aarch64 VM / Python 3.10.12 (probe only).
+
+## 2026-12-13 · Integration check
+
+- State: in-progress
+- Done: [PR #31](https://github.com/wx-ys/pynbody-extras/pull/31) merged. Subprocess tests cover a missing and a broken extension, including the exception chain. The package layer tests passed. Only the full fast check in an environment without the extension needs confirmation.
+- Verification: See [native checks](../../../tests/test_native_availability.py) and the [native integration run](../TASK-0003/handoff.md).
+- Next: Run the Makefile check targets without a built extension and record the final pytest summary. The interrupted rerun has no final result.
+
+## 2026-12-13 · Verification
+
+- State: done
+- Done: Verified ModuleNotFoundError for the optional extension in an isolated export of `30d8098`. The pinned environment passed version sync, uv lock, Ruff, mypy (151 modules), docs and fast pytest (2,163 passed, 14 skipped, 8 deselected). The skips cover native-only checks and optional pandas. The installed extension case passed with PR #62.
+- Next: Retain the verification record until archival.

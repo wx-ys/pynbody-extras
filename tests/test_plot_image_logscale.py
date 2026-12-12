@@ -136,6 +136,72 @@ def test_contour_honours_explicit_levels_on_a_log_scale() -> None:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.parametrize("method", ["draw", "imshow", "pcolormesh"])
+@pytest.mark.parametrize(
+    ("options", "expected"),
+    [
+        ({"symmetric": True}, (-8, 8)),
+        ({"vmin": -3, "vmax": 4}, (-3, 4)),
+        ({"vmin": 0}, (0, 8)),
+        ({"vmax": 4, "symmetric": True}, (-1, 4)),
+        ({"norm": "linear", "symmetric": True}, (-8, 8)),
+    ],
+)
+def test_linear_image_limits_reach_artist_and_colour_bar(
+    method: str, options: dict[str, object], expected: tuple[float, float]
+) -> None:
+    source = ImageData(np.array([[-1.0, 2.0], [3.0, 8.0]]), extent=(0, 2, 0, 2))
+    fig, ax = plt.subplots()
+    try:
+        artist = getattr(source.display, method)(ax=ax, colorbar=True, **options)
+
+        assert artist.get_clim() == expected
+        assert artist.colorbar.ax.get_ylim() == pytest.approx(expected)
+    finally:
+        plt.close(fig)
+
+
+def test_symmetric_draw_uses_finite_pixels_on_an_uneven_grid() -> None:
+    source = ImageData(np.array([[-5.0, np.inf], [np.nan, 2.0]]), x_edges=[0, 1, 3], y_edges=[0, 1, 2])
+    fig, ax = plt.subplots()
+    try:
+        artist = source.display.draw(ax=ax, symmetric=True, colorbar="bottom")
+
+        assert artist.get_clim() == (-5, 5)
+        assert artist.colorbar.ax.get_xlim() == pytest.approx((-5, 5))
+    finally:
+        plt.close(fig)
+
+
+def test_image_keeps_an_explicit_norm_and_its_limits() -> None:
+    norm = Normalize(-2, 6)
+    fig, ax = plt.subplots()
+    try:
+        artist = density().display.draw(ax=ax, norm=norm, symmetric=True, vmin=-3, vmax=4, colorbar=True)
+
+        assert artist.norm is norm
+        assert artist.get_clim() == (-2, 6)
+        assert artist.colorbar.ax.get_ylim() == pytest.approx((-2, 6))
+    finally:
+        plt.close(fig)
+
+
+def test_linear_and_log_images_keep_independent_limits_on_one_axes() -> None:
+    source = ImageData(np.array([[-1.0, 2.0], [3.0, 8.0]]))
+    fig, ax = plt.subplots()
+    try:
+        linear = source.display.draw(ax=ax, vmin=-3, colorbar="left")
+        logged = source.display.draw(ax=ax, log=True, vmin=1, vmax=5, colorbar="right")
+
+        assert linear.get_clim() == (-3, 8)
+        assert linear.colorbar.ax.get_ylim() == pytest.approx((-3, 8))
+        assert logged.get_clim() == (1, 5)
+        assert logged.colorbar.ax.get_ylim() == pytest.approx((1, 5))
+        assert logged.colorbar.ax.get_yscale() == "log"
+    finally:
+        plt.close(fig)
+
+
 def test_imshow_can_use_a_log_norm() -> None:
     fig, ax = plt.subplots()
     try:

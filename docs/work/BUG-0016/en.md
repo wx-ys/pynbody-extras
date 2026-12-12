@@ -4,4 +4,10 @@
 
 Use the compiler type to choose build flags. MSVC uses `/O2 /utf-8` and probes `/openmp` only at compile time, with the normal linker. GCC and Clang keep their existing switches, including Homebrew libomp candidates on macOS. The probe now checks `_OPENMP` and passes a short relative source path. A failed probe or `PYNBODYEXT_OPENMP=0` retains the serial fallback.
 
-[Compiler contract tests](../../../tests/test_native_build_flags.py) cover MSVC, MinGW, Linux GCC-style flags and macOS libomp. On Windows x64, both serial and OpenMP builds imported with CPython 3.11.15 and passed the same 52 fast gravity, circular-velocity and SPH tests. The other platforms still need native runner results for this revision. [Verification details](handoff.md)
+[Compiler contract tests](../../../tests/test_native_build_flags.py) cover MSVC, MinGW, Linux GCC-style flags and macOS libomp. On Windows x64, both serial and OpenMP builds imported with CPython 3.11.15 and passed the same 52 fast gravity, circular-velocity and SPH tests. [Verification details](handoff.md)
+
+## Outcome
+
+Serial and OpenMP builds each passed 52 Windows tests. The installed native extension also imported on Ubuntu and macOS.
+
+[PR #61](https://github.com/wx-ys/pynbody-extras/pull/61) · [Platform checks](https://github.com/wx-ys/pynbody-extras/actions/runs/48963728298)

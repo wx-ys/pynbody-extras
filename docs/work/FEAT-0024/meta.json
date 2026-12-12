@@ -1,16 +1,16 @@
 {
   "id": "FEAT-0024",
   "type": "feature",
-  "status": "review",
+  "status": "done",
   "title_en": "Rebuild calculators from readable signature keys",
   "title_zh": "从可读签名键独立还原计算器",
   "owner": "",
   "issue": 0,
   "created": "2026-12-12",
-  "updated": "2026-12-12",
-  "completed": null,
-  "resolution": null,
-  "pr": null,
+  "updated": "2026-12-13",
+  "completed": "2026-12-12",
+  "resolution": "implemented",
+  "pr": 61,
   "related": [
     "BUG-0014",
     "FEAT-0025"

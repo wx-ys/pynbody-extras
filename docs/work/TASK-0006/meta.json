@@ -1,0 +1,22 @@
+{
+  "id": "TASK-0006",
+  "type": "task",
+  "status": "draft",
+  "title_en": "Validate a SubLink main branch and Study timeline on a TNG cutout",
+  "title_zh": "用真实 TNG 子树核对 SubLink 主分支和 Study 时间轴",
+  "owner": "",
+  "issue": 0,
+  "created": "2026-12-13",
+  "updated": "2026-12-13",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": [
+    "FEAT-0027",
+    "FEAT-0028"
+  ],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

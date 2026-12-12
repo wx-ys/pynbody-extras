@@ -16,9 +16,8 @@ Windows 本地盘符会被当成 URI 协议。文件 URI 在盘符前可能多�
 
 ## 验收标准
 
-带空格路径和文件 URI 可往返。来自另一平台的路径可以无访问地保存。保留原有检查与校验和契约。
-
-链接目标不存在时返回 `missing`，创建后返回 `available`。没有链接创建权限的 Windows 账户也要验证此行为。CI 在 Windows、Ubuntu 和 macOS 上依次验证不含 SQLAlchemy 的已安装核心包和含 SQLAlchemy 的完整工作区。有编译器的执行环境必须能导入原生扩展。
+- [x] 带空格路径和文件 URI 可往返。来自另一平台的路径可以无访问地保存。保留原有检查与校验和契约。
+- [x] 链接目标不存在时返回 `missing`，创建后返回 `available`。没有链接创建权限的 Windows 账户也要验证此行为。CI 在 Windows、Ubuntu 和 macOS 上依次验证不含 SQLAlchemy 的已安装核心包和含 SQLAlchemy 的完整工作区。有编译器的执行环境必须能导入原生扩展。
 
 ## 验证
 
@@ -26,4 +25,10 @@ Windows 本地盘符会被当成 URI 协议。文件 URI 在盘符前可能多�
 
 使用旧代码页的 Windows 用户可以先在当前 PowerShell 会话设置 `$env:PYTHONUTF8 = '1'`。隔离检查使用 `python -I -X utf8`，因为 `-I` 会忽略 Python 环境变量。
 
-[交接及验证限制](handoff.md)
+[交接与验证](handoff.md)
+
+## 结果
+
+Windows 上 115 项路径及打包测试全部通过。异平台路径可原样往返，检查时会在访问文件系统前拒绝该路径。
+
+[PR #61](https://github.com/wx-ys/pynbody-extras/pull/61) · [三平台验证](https://github.com/wx-ys/pynbody-extras/actions/runs/48963728298)

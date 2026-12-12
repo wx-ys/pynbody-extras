@@ -1,16 +1,16 @@
 {
   "id": "BUG-0015",
   "type": "bug",
-  "status": "review",
+  "status": "done",
   "title_en": "Round-trip local result paths across Windows and POSIX",
   "title_zh": "跨 Windows 和 POSIX 往返保存本地结果路径",
   "owner": "",
   "issue": 0,
   "created": "2026-12-12",
-  "updated": "2026-12-12",
-  "completed": null,
-  "resolution": null,
-  "pr": null,
+  "updated": "2026-12-13",
+  "completed": "2026-12-12",
+  "resolution": "fixed",
+  "pr": 61,
   "related": [
     "FEAT-0007",
     "TASK-0002"

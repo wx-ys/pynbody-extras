@@ -12,10 +12,16 @@
 
 ## 验收标准
 
-懒计算哈希保持不变。预计算与懒计算身份分开。重放时在原坐标系内测量。无论先查母样本还是先查子样本，计数都应与相应粒子集合一致。
+- [x] 懒计算哈希保持不变。预计算与懒计算身份分开。重放时在原坐标系内测量。无论先查母样本还是先查子样本，计数都应与相应粒子集合一致。
 
 ## 验证
 
 `python -m pytest -m "not data and not slow" tests/test_bin_signature.py tests/test_saved_bins.py tests/test_pipeline_branch_scopes.py`
 
-[交接及验证限制](handoff.md)
+[交接与验证](handoff.md)
+
+## 结果
+
+重放保留了变换后的和 `[1, 3]` 并恢复原始位置。两种查询顺序下，最后一格在根快照中均有两颗恒星，在父选择内有一颗。
+
+[PR #61](https://github.com/wx-ys/pynbody-extras/pull/61) · [三平台验证](https://github.com/wx-ys/pynbody-extras/actions/runs/48963728298)

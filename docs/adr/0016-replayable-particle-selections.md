@@ -21,12 +21,12 @@ Persist Selection rows with root_input_id, view_input_id, schema, definition_jso
 
 ## Approved family-order amendment — 2026-11-09
 
-The user explicitly approved proposal A: “首版遵循根的 family 块顺序，跨块重排明确拒绝（推荐）”. The original universal ordering promise is replaced by exact order and duplicate preservation within root family-block ordering. On `pynbody.new(dm=2, star=2)`, `[1,0,1,3,2,3]` is accepted unchanged; `[3,1,3,0]` and `[3,1]` fail explicitly without sorting or metadata writes. This follows the installed pynbody 2.8 IndexingViewMixin contiguous-family requirement; a new general view adapter is outside this increment. Replay encountering an incompatible family layout fails the already-created Run before analysis. See the [approved decision evidence](../work/FEAT-0010/family-order-decision.md). All descriptor, identity, context, location and receipt-recovery invariants remain in effect.
+The user explicitly approved proposal A: “首版遵循根的 family 块顺序，跨块重排明确拒绝（推荐）”. The original universal ordering promise is replaced by exact order and duplicate preservation within root family-block ordering. On `pynbody.new(dm=2, star=2)`, `[1,0,1,3,2,3]` is accepted unchanged; `[3,1,3,0]` and `[3,1]` fail explicitly without sorting or metadata writes. This follows the installed pynbody 2.8 IndexingViewMixin contiguous-family requirement; a new general view adapter is outside this increment. Replay encountering an incompatible family layout fails the already-created Run before analysis. See the [approved decision evidence](https://github.com/wx-ys/pynbody-extras/blob/30d8098669518e78514a089fe3aa160aafa18af6/docs/work/FEAT-0010/family-order-decision.md). All descriptor, identity, context, location and receipt-recovery invariants remain in effect.
 
 ## Consequences and boundaries
 
-Follow the full [English contract](../work/FEAT-0010/en.md) and
-[中文合同](../work/FEAT-0010/zh-CN.md) and their acceptance matrices.
+Follow the full [English contract](https://github.com/wx-ys/pynbody-extras/blob/30d8098669518e78514a089fe3aa160aafa18af6/docs/work/FEAT-0010/en.md) and
+[中文合同](https://github.com/wx-ys/pynbody-extras/blob/30d8098669518e78514a089fe3aa160aafa18af6/docs/work/FEAT-0010/zh-CN.md) and their acceptance matrices.
 No additional executor, implicit binding, automatic history GC, legacy database
 migration or external publication is authorized by this decision. API failure
 semantics, typed identity and pinned references remain explicit. SQLite/Linux

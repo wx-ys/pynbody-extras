@@ -73,6 +73,8 @@ the scale. Normal values, including subnormals, keep the existing nanmedian path
 
 ## Outcome
 
+[PR #35](https://github.com/wx-ys/pynbody-extras/pull/35)
+
 Constant mode now always uses the NaN-aware window path with explicit NaN
 padding. Before/after padding widths retain origin=0 alignment and the original
 shape for odd and even sizes. Empty inputs retain the original SciPy path;

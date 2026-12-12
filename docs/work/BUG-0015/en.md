@@ -16,9 +16,8 @@ Use POSIX names when comparing local sources with wheel and sdist entries. Keep 
 
 ## Acceptance criteria
 
-Local paths and file URIs with spaces round-trip. Foreign paths can be stored without access. The native inspection and checksum contracts still apply.
-
-An absent link target reports `missing` and becomes `available` once created, including on Windows accounts without link privileges. CI tests the installed core without SQLAlchemy, then the full workspace with SQLAlchemy on Windows, Ubuntu and macOS. Compiler-equipped runners must import the native extension.
+- [x] Local paths and file URIs with spaces round-trip. Foreign paths can be stored without access. The native inspection and checksum contracts still apply.
+- [x] An absent link target reports `missing` and becomes `available` once created, including on Windows accounts without link privileges. CI tests the installed core without SQLAlchemy, then the full workspace with SQLAlchemy on Windows, Ubuntu and macOS. Compiler-equipped runners must import the native extension.
 
 ## Verification
 
@@ -27,3 +26,9 @@ An absent link target reports `missing` and becomes `available` once created, in
 On Windows with a legacy code page, set `$env:PYTHONUTF8 = '1'` in the current PowerShell session before running Python. The isolated core check uses `python -I -X utf8` because `-I` ignores Python environment variables.
 
 [Handoff](handoff.md)
+
+## Outcome
+
+All 115 Windows path and packaging tests passed. Foreign paths round-trip unchanged. Inspection rejects them before filesystem access.
+
+[PR #61](https://github.com/wx-ys/pynbody-extras/pull/61) · [Platform checks](https://github.com/wx-ys/pynbody-extras/actions/runs/48963728298)

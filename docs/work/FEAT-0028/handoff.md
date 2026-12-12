@@ -12,3 +12,10 @@
 - Windows non-data run including packaging tests passed 2,094 tests with seven optional pandas skips. The additional cross-catalogue host regression was added after collection. The final focused suite including that case passed 140 tests, skipping only the pandas projection.
 - `python -m pytest -q tests/test_branch_study.py tests/test_study_batches.py tests/test_study_keys.py tests/test_study_preflight_scaling.py tests/test_database_study.py tests/test_study_table.py tests/test_database_trees.py tests/test_orm_catalogues.py tests/test_package_layers_contract.py tests/test_layering_contract.py`
 - Pinned Ruff, mypy, package version checks, the configured uv lock and bilingual documentation passed. The full run stopped after 80 passes at an OSF download timeout. The six external-data tests and Unix platform runs remain unverified.
+
+## 2026-12-13 · Integration check
+
+- State: done
+- Done: [PR #61](https://github.com/wx-ys/pynbody-extras/pull/61) merged. The example measured 6 and 3 solar masses, retaining the intervening unbound snapshot. Batches retained the original columns. [TASK-0006](../TASK-0006/en.md) covers real TNG membership.
+- Verification: [Windows, Ubuntu and macOS](https://github.com/wx-ys/pynbody-extras/actions/runs/48963728298) passed after merge. [TASK-0004](../TASK-0004/handoff.md) records the later 2,195-test Windows run with pandas and both OSF datasets.
+- Next: Keep this record through the retention window.

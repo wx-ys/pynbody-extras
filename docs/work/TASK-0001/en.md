@@ -132,7 +132,6 @@ Found on the way: `median_filter`'s pad widths are wrong for a non-square
 
 ## Outcome
 
-## Open questions
+The locked toolchain went from 22 mypy errors to zero. [PR #34](https://github.com/wx-ys/pynbody-extras/pull/34) addressed the remaining SPH failures. PR #62 subsequently passed mypy across 151 modules.
 
-- Is the error count the same with the versions in `uv.lock` and on the
-  user's conda Python? The hook runs `uv run mypy`.
+[PR #32](https://github.com/wx-ys/pynbody-extras/pull/32)

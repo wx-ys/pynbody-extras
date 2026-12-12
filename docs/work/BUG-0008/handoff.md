@@ -48,3 +48,10 @@
 - Independent follow-up review: 90 smooth tests passed; 1,056 mixed extreme/
   subnormal/NaN windows across four batch budgets exactly matched a longdouble
   median reference. Temporary windows stayed within the batch; no remaining findings.
+
+## 2026-12-13 · Integration check
+
+- State: done
+- Done: [PR #35](https://github.com/wx-ys/pynbody-extras/pull/35) merged. The constant boundary fix passed 140 focused tests and 919 tests in the full suite with one skip.
+- Verification: Verification and the original failures are recorded above.
+- Next: Keep this record through the retention window.

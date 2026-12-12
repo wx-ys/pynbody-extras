@@ -1,4 +1,4 @@
-# BUG-0005: 原生扩展是否可用由 find_spec 判断，而不是实际加载 pynbodyext._native
+# BUG-0005: 在未编译原生扩展的环境中复核降级行为
 
 ## 背景
 
@@ -59,11 +59,11 @@ import sys, importlib.util, types
 - [x] 保留导入错误（例如 `deps.GRAVITY_NATIVE_ERROR`），并附到 `vcirc` 和
       `pynbodyext.gravity` 的错误信息里。（`deps.native_import_error()`、
       `deps.native_unavailable_reason()`。）
-- [ ] 有一个测试模拟“存在但无法加载”的扩展，检查 `import pynbodyext.gravity`
+- [x] 有一个测试模拟“存在但无法加载”的扩展，检查 `import pynbodyext.gravity`
       成功、`bins["vcirc"]` 抛出清楚的 `ImportError`；在任何机器上都会运行。
-- [ ] `tests/test_package_layers_contract.py` 仍然通过（在 `util.deps` 中导入
+- [x] `tests/test_package_layers_contract.py` 仍然通过（在 `util.deps` 中导入
       `_native` 不能破坏分层规则）。
-- [ ] 有扩展和没有扩展时 `make check` 都通过。
+- [x] 有扩展和没有扩展时 `make check` 都通过。
 
 ## 设计说明
 
@@ -101,6 +101,6 @@ import sys, importlib.util, types
 
 ## 结果
 
-## 待决问题
+PR #31 已改为实际导入扩展并缓存检查结果。子进程测试覆盖扩展缺失、加载失败及异常链，包分层测试通过。在 `30d8098` 的干净源码中确认未安装原生扩展，Makefile 的检查项全部通过。快速测试通过 2,163 项，14 项可选跳过，8 项未选中。
 
-- 在 `deps` 导入时多做一次导入可以接受吗，还是应该做成惰性判断？
+[PR #31](https://github.com/wx-ys/pynbody-extras/pull/31)
