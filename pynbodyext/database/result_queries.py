@@ -460,6 +460,8 @@ class ResultDiscovery:
                     continue
                 recipe, paths = recipes[row.calculator_signature_hash]
                 raw = RecordRef(tuple(json.loads(row.identity_json)), recipe.hash, version_id=row.version_id)
+                if sim_identity_key(raw.sim_signature) != row.identity_key:
+                    raise ValueError("saved result input conflicts with registered identity")
                 if pending and not pending.isdisjoint(SaveOperation.receipt_texts(raw)):
                     continue
                 pinned = SavedResultRef(namespace, raw)

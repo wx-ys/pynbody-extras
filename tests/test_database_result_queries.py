@@ -427,3 +427,27 @@ def test_global_discovery_batches_composite_subhalo_host_keys(tmp_path, monkeypa
         monkeypatch.setattr(db._store.codec, "decode", forbidden)
         hits = db.results.where(calculator=ParamSum("mass"))
         assert [(hit.object_locator, hit.host_locator, hit.ref.record_ref) for hit in hits] == expected
+
+
+@pytest.mark.parametrize("replacement,error", [(["broken"], TypeError), (True, ValueError), (1.0, ValueError)])
+def test_discovery_checks_typed_input_before_exposing_a_receipt(tmp_path, replacement, error):
+    import json
+
+    from pynbodyext.orm.models import DataObject
+
+    sim = write_snapshot(tmp_path / "snap")
+    halo = sim[[2, 0, 2]]
+    halo._halo_number = 1
+    with pe.Database(tmp_path / "db") as db:
+        with pytest.warns(UserWarning, match="replayable selection"):
+            ref = ParamSum("mass").run(halo).save(db)
+        assert db.results.where().one().ref.record_ref == ref
+        selected = next(iter(db.snapshots["snap"].selections))
+        with db._repo.session() as session, session.begin():
+            row = session.get(DataObject, selected.input_id)
+            identity = json.loads(row.identity_json)
+            identity[-2] = replacement
+            row.identity_json = json.dumps(identity)
+        for options in ({}, {"ref": ref}):
+            with pytest.raises(error, match="simulation identity|registered identity"):
+                db.results.where(**options)
