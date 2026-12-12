@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import and_, create_engine, event, or_, select, update
 from sqlalchemy.engine import Engine
-from sqlalchemy.orm import Load, Session, joinedload, sessionmaker
+from sqlalchemy.orm import Load, Session, contains_eager, joinedload, sessionmaker
 
 from pynbodyext.core.calculate.result.signature import CalculatorSignature
 from pynbodyext.core.calculate.store import RESULT_STORE_SCHEMA, RecordRef, ResultStore
@@ -305,7 +305,7 @@ class AnalysisRepository:
         Scientific identity includes the root logical signature and all labels.
         An absent revision is part of this identity, not a SQL wildcard.
         """
-        with self.session() as session, session.begin():
+        with self._registration() as session:
             root = self._get_input_in(session, root_input_id)
             if root is None:
                 raise KeyError(f"unknown input {root_input_id!r}")
@@ -377,9 +377,21 @@ class AnalysisRepository:
         validate_kind(kind)
         key = typed_object_key(object_key)
         with self._registration() as session:
-            catalogue = session.scalar(_catalogue_query().where(Catalogue.id == catalogue_pk))
-            if catalogue is None:
+            # Keep the catalogue even on a first registration. Its hierarchy is
+            # shared with the existing object only within this write transaction.
+            stmt = (
+                _catalogue_query()
+                .add_columns(CatalogueObject)
+                .outerjoin(Catalogue.objects.and_(CatalogueObject.kind == kind, CatalogueObject.typed_object_key == key))
+                .options(contains_eager(CatalogueObject.catalogue))
+                .where(Catalogue.id == catalogue_pk)
+            )
+            if kind == "subhalo":
+                stmt = stmt.options(joinedload(CatalogueObject.host))
+            pair = session.execute(stmt).one_or_none()
+            if pair is None:
                 raise KeyError(f"unknown catalogue {catalogue_pk!r}")
+            catalogue, data = pair
             self._validate_catalogue(catalogue)
             if host_id is not None:
                 host = session.get(CatalogueObject, host_id)
@@ -387,13 +399,6 @@ class AnalysisRepository:
                     raise KeyError(f"unknown catalogue host {host_id!r}")
                 if kind != "subhalo" or host.kind != "halo" or host.catalogue_fk != catalogue_pk:
                     raise ValueError("subhalo host must be a halo in the same catalogue")
-            data = session.scalar(
-                _catalogue_object_query().where(
-                    CatalogueObject.catalogue_fk == catalogue_pk,
-                    CatalogueObject.kind == kind,
-                    CatalogueObject.typed_object_key == key,
-                )
-            )
             if data is None:
                 data = CatalogueObject(catalogue_fk=catalogue_pk, kind=kind, typed_object_key=key, host_id=host_id)
                 session.add(data)

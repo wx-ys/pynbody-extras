@@ -149,7 +149,7 @@ def register_catalogue(
     row = database._repo.register_catalogue(
         snapshot.input_id, name, finder="pynbody.halo.number_array.HaloNumberCatalogue", revision=revision
     )
-    with database._repo.session() as session, session.begin():
+    with database._repo._registration() as session:
         binding = session.get(CatalogueBinding, row.id)
         if binding is None:
             session.add(CatalogueBinding(catalogue_id=row.id, adapter_json=text))
