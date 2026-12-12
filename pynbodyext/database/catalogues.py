@@ -58,6 +58,18 @@ def _number(key: str) -> Any:
         raise ValueError("invalid stored catalogue ID") from exc
 
 
+def _keys_match_membership(keys: list[int], memberships: list[int], ignore: int | None) -> bool:
+    """Each non-ignored ID must occur once in keys, in any catalogue order."""
+    expected = set(memberships)
+    if ignore is not None:
+        expected.discard(ignore)
+    if len(keys) != len(expected):
+        return False
+    # With equal lengths a duplicate or unknown key leaves an ID uncovered.
+    expected.difference_update(keys)
+    return not expected
+
+
 def _adapter(database: Database, catalogue_id: int) -> dict[str, Any]:
     database._check()
     with database._repo.session() as session:
@@ -77,8 +89,7 @@ def _adapter(database: Database, catalogue_id: int) -> dict[str, Any]:
         or (data["ignore"] is not None and type(data["ignore"]) is not int)
     ):
         raise ValueError("invalid catalogue replay adapter")
-    expected = sorted(set(data["memberships"]) - {data["ignore"]})
-    if sorted(data["keys"]) != expected or len(set(data["keys"])) != len(data["keys"]):
+    if not _keys_match_membership(data["keys"], data["memberships"], data["ignore"]):
         raise ValueError("catalogue IDs conflict with captured membership")
     return data
 
@@ -86,20 +97,20 @@ def _adapter(database: Database, catalogue_id: int) -> dict[str, Any]:
 def _capture_catalogue(catalogue: HaloNumberCatalogue) -> tuple[str, list[int]]:
     """Return serialized adapter state and its ordered keys without materializing halos."""
     root = catalogue.base
-    memberships = np.asarray(root[catalogue._array])
-    if memberships.ndim != 1 or len(memberships) != len(root) or memberships.dtype.kind not in "iu":
+    numbers = np.asarray(root[catalogue._array])
+    if numbers.ndim != 1 or len(numbers) != len(root) or numbers.dtype.kind not in "iu":
         raise ValueError("catalogue adapter requires a one-dimensional integer membership array")
     keys = [int(number) for number in catalogue.keys()]
     ignore = None if catalogue._ignore is None else int(catalogue._ignore)
-    expected = sorted({int(number) for number in memberships} - {ignore})
-    if sorted(keys) != expected or len(set(keys)) != len(keys):
+    memberships = numbers.tolist()
+    if not _keys_match_membership(keys, memberships, ignore):
         raise ValueError("catalogue membership changed since its creation; construct a new catalogue and revision")
     text = json.dumps(
         {
             "schema": _SCHEMA,
             "array": catalogue._array,
             "ignore": ignore,
-            "memberships": [int(number) for number in memberships],
+            "memberships": memberships,
             "keys": keys,
         },
         sort_keys=True,

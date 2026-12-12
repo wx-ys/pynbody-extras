@@ -82,6 +82,24 @@ def test_automatic_catalogue_revision_uses_original_membership_bytes(env):
     assert cat._row.revision == hashlib.sha256(original.encode("utf-8")).hexdigest()
 
 
+@pytest.mark.parametrize("keys", [[5, 5], [5, 5, 8], [5], [5, 9], [5, 8, -1]])
+def test_capture_and_replay_reject_the_same_invalid_halo_ids(env, monkeypatch, keys):
+    import json
+
+    from pynbodyext.database.models import CatalogueBinding
+
+    db, snap, sim, catalogue = env
+    cat = db.register_catalogue(snap, catalogue, name="groups")
+    monkeypatch.setattr(catalogue, "keys", lambda: keys)
+    with pytest.raises(ValueError, match="membership changed since its creation"):
+        db.register_catalogue(snap, catalogue, name="invalid")
+    with db._repo.session() as session, session.begin():
+        binding = session.get(CatalogueBinding, cat.catalogue_id)
+        binding.adapter_json = json.dumps({**json.loads(binding.adapter_json), "keys": keys})
+    with pytest.raises(ValueError, match="IDs conflict with captured membership"):
+        cat.halos.register(5)
+
+
 @pytest.mark.parametrize("bind_particles", [False, True])
 def test_halo_registration_reads_membership_once_and_revalidates(env, bind_particles):
     from sqlalchemy import event
