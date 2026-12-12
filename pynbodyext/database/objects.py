@@ -203,12 +203,19 @@ class Results:
 
     def get(self, calculator_or_name: Any) -> Any:
         """Return the saved Result, or None if the exact result is absent."""
-        source = self._source
+        return self._lookup(self._source, calculator_or_name)
+
+    @staticmethod
+    def _lookup(
+        source: Input, calculator_or_name: Any, *, binding: tuple[int, SavedInput] | None = None
+    ) -> Any:
+        """Use a catalogue binding validated during this lookup only."""
         db = source._database
         db._check()
         if isinstance(calculator_or_name, str):
+            input_id = source.input_id if binding is None else binding[0]
             with db._repo.session() as session:
-                alias = session.get(ResultAlias, (source.input_id, calculator_or_name))
+                alias = session.get(ResultAlias, (input_id, calculator_or_name))
                 if alias is None:
                     return None
                 from pynbodyext.orm.models import Recipe
@@ -225,7 +232,7 @@ class Results:
                 if isinstance(calculator_or_name, CalculatorSignature)
                 else calculator_or_name.to_signature()
             )
-        desc = source._exact_description()
+        desc = source._exact_description() if binding is None else binding[1]
         record = db._read_current(desc, signature)
         return None if record is None else db._attach(record.to_result(db._store.codec), desc, signature)
 

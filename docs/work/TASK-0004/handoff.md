@@ -41,3 +41,9 @@ Three red cases counted 3/5/6 calls to as_image. After removing two wrappers and
 Three regressions caught missed escaped pipes, duplicate rows and different language ordering. All four commands now use the same ID vocabulary, path discovery and table conventions. The checker preserves row order and multiplicity. Reviewed both CLI forms and intentionally different metadata error policies. Five tests passed, including real temporary archive writes with only Git queries stubbed. The actual work index also passed.
 
 四个命令共用编号、路径及表格规则。含竖线的标题不会漏记，重复行和顺序错位会触发验证错误。
+
+## 2026-12-12 · Bound catalogue results
+
+The read counter caught two Selection block reads during one alias, signature or calculator lookup. Results now consumes the validated binding on that call only. A changed binding fails on the next call. Independent unbound inputs keep their own validation, including the second membership check for concurrent registration. Verified two catalogues sharing a result and rejection after tampering. Reviewed by a second reader, 94 focused tests passed with one optional skip. Rechecked the ordinary fallback with the catalogue suite.
+
+已绑定对象每次查结果只读一次成员索引，下一次仍检查损坏。未绑定目录的独立输入和并发登记校验保留。

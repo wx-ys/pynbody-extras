@@ -454,9 +454,9 @@ class _HaloResults:
 
     def get(self, key: Any) -> Any:
         """Read an exact saved result without materializing this object."""
-        source = self._halo._bound()
-        if source is not None:
-            return Results(source).get(key)
+        binding = self._halo._binding()
+        if binding is not None:
+            return Results._lookup(self._halo, key, binding=binding)
         if self._halo.kind != "halo":
             return None
         try:
@@ -465,6 +465,7 @@ class _HaloResults:
             return None
         db = self._halo._database
         source = db._registered_input(desc.signature)
+        # Adapter membership alone does not validate an independently registered input.
         return None if source is None else Results(source).get(key)
 
     def __len__(self) -> int:

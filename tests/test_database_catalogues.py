@@ -76,6 +76,40 @@ def test_unmaterialized_object_reopens_using_copied_membership(env, tmp_path):
         np.testing.assert_allclose(halo.load()['mass'], [3.])
 
 
+def test_halo_result_lookup_validates_membership_once_per_call(env):
+    from sqlalchemy import event
+
+    from pynbodyext.database.models import ObjectSelection
+    from pynbodyext.orm.models import Selection
+
+    db, snap, sim, catalogue = env
+    cat = db.register_catalogue(snap, catalogue, name="groups")
+    host = cat.halos[5]
+    sub = host.subhalos.register(42, particles=sim[[1, 0, 1]])
+    calc = ParamSum("mass")
+    saved = calc.run(sub)
+    saved.save(db, name="mass")
+    results = sub.results
+    db.bind_loader("default", lambda path: pytest.fail("lookup loaded particles"))
+    reads = []
+
+    @event.listens_for(db._engine, "before_cursor_execute")
+    def record(conn, cursor, statement, parameters, context, executemany):
+        if statement.startswith("SELECT") and Selection.__tablename__ in statement:
+            reads.append(statement)
+
+    for key in (calc, "mass", calc.to_signature()):
+        reads.clear()
+        assert results[key].store_ref == saved.store_ref
+        assert len(reads) == 1
+
+    # Handles must still validate the binding on the next call.
+    with db._repo.session() as session, session.begin():
+        session.get(ObjectSelection, sub.object_id).input_id = snap.input_id
+    with pytest.raises(ValueError, match="binding conflicts"):
+        results.get("mass")
+
+
 def test_catalogue_namespaces_and_default_are_explicit(env):
     db, snap, sim, first_cat = env
     first = db.register_catalogue(snap, first_cat, name='groups', revision='r1')
