@@ -17,3 +17,9 @@ Two failing decode-count cases. One untracked load now reads the spec once (was 
 The four-snapshot SQLite case took 18 SELECTs for a name, 9 for key iteration and 10 for an exact lookup. Each operation now takes one, preserving exact-key precedence, ambiguous names, simulation and parent filters. Handle properties still re-read live metadata. An explicit length hint can cause a separate read. Independent review checked detached fields and staging scope. Focused suites passed 116 tests with 3 optional skips and 1 deselection.
 
 集合查询直接复用已读的身份键。四条快照按名查询从 18 次降至 1 次，保留实时属性读取和名称冲突规则。
+
+## 2026-12-12 · Gravity
+
+The old adapters had two solver construction sites. Both now call _prepare_gravity for source arrays, softening, kernel, construction options and target conversion. Potential and acceleration retain separate dispatch and output units. Independent review and 62 focused passes. A local differential probe matched bytes, units and snapshot ownership for 120 combinations of algorithms, targets, softening and options. Native tree option precedence remains pending.
+
+加速度与势共用快照准备逻辑。120 组新旧对照的数值字节、单位和快照归属一致。树参数的优先级单独待审。

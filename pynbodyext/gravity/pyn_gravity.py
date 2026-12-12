@@ -26,6 +26,28 @@ def _coerce_softening(
     return np.asarray(softening, dtype=np.float64)
 
 
+def _prepare_gravity(
+    sim: SimSnap,
+    positions: NDArray[np.float64] | SimArray | None,
+    softening: NDArray[np.float64] | SimArray | float | None,
+    kernel: KernelKind,
+    options: dict[str, Any],
+) -> tuple[Gravity, NDArray[np.float64] | SimArray | None]:
+    """Build the solver and express all lengths in the source snapshot's position units."""
+    soft = _coerce_softening(sim, softening)
+    solver = Gravity(
+        sim["pos"],
+        sim["mass"],
+        softening=soft,
+        kernel=kernel,
+        leaf_capacity=options.get("leaf_capacity", 8),
+        multipole_order=options.get("multipole_order", 3),
+    )
+    if isinstance(positions, SimArray):
+        positions = positions.in_units(sim["pos"].units)
+    return solver, positions
+
+
 def calculate_potential(
     sim: SimSnap,
     positions: NDArray[np.float64] | SimArray | None = None,
@@ -90,22 +112,7 @@ def calculate_potential(
 
     >>> pot_soft = calculate_potential(sim, softening=0.01, kernel=KernelKind.Plummer, method="tree")
     """
-    leaf_capacity = kwargs.get("leaf_capacity", 8)
-    multipole_order = kwargs.get("multipole_order", 3)
-
-    soft = _coerce_softening(sim, softening)
-
-    grav_helper = Gravity(
-        sim["pos"],
-        sim["mass"],
-        softening=soft,
-        kernel=kernel,
-        leaf_capacity=leaf_capacity,
-        multipole_order=multipole_order,
-    )
-
-    if isinstance(positions, SimArray):
-        positions = positions.in_units(sim["pos"].units)
+    grav_helper, positions = _prepare_gravity(sim, positions, softening, kernel, kwargs)
 
     if method == "direct":
         pot = grav_helper.direct_potentials(positions, threads)
@@ -184,22 +191,7 @@ def calculate_acceleration(
 
     >>> acc_soft = calculate_acceleration(sim, softening=0.02, kernel=KernelKind.Spline, method="tree")
     """
-    leaf_capacity = kwargs.get("leaf_capacity", 8)
-    multipole_order = kwargs.get("multipole_order", 3)
-
-    soft = _coerce_softening(sim, softening)
-
-    grav_helper = Gravity(
-        sim["pos"],
-        sim["mass"],
-        softening=soft,
-        kernel=kernel,
-        leaf_capacity=leaf_capacity,
-        multipole_order=multipole_order,
-    )
-
-    if isinstance(positions, SimArray):
-        positions = positions.in_units(sim["pos"].units)
+    grav_helper, positions = _prepare_gravity(sim, positions, softening, kernel, kwargs)
 
     if method == "direct":
         acc = grav_helper.direct_accelerations(positions, threads)
