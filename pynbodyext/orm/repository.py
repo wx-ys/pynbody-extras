@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import and_, create_engine, event, or_, select, update
 from sqlalchemy.engine import Engine
-from sqlalchemy.orm import Session, joinedload, selectinload, sessionmaker
+from sqlalchemy.orm import Load, Session, joinedload, sessionmaker
 
 from pynbodyext.core.calculate.result.signature import CalculatorSignature
 from pynbodyext.core.calculate.store import RESULT_STORE_SCHEMA, RecordRef, ResultStore
@@ -66,10 +66,21 @@ def _foreign_keys(connection: Any, record: Any, proxy: Any) -> None:
         cursor.close()
 
 
+def _input_relations(*, locations: bool = False) -> tuple[Load, ...]:
+    """Load the identity hierarchy. Detached inputs and selections also need locations."""
+    load = Load(DataObject)
+    hierarchy = (
+        load.joinedload(DataObject.timestep).joinedload(Timestep.simulation),
+        load.joinedload(DataObject.parent),
+    )
+    if locations:
+        return (*hierarchy, load.selectinload(DataObject.locations))
+    return hierarchy
+
+
 def _run_query() -> Any:
     return select(Run).options(
-        joinedload(Run.input).joinedload(DataObject.timestep).joinedload(Timestep.simulation),
-        joinedload(Run.input).joinedload(DataObject.parent),
+        joinedload(Run.input).options(*_input_relations()),
         joinedload(Run.input_location),
         joinedload(Run.recipe),
         joinedload(Run.result_link),
@@ -77,31 +88,22 @@ def _run_query() -> Any:
     )
 
 
-def _selection_relations() -> tuple[Any, ...]:
+def _selection_relations() -> tuple[Load, ...]:
+    load = Load(Selection)
+    relations = _input_relations(locations=True)
     return (
-        joinedload(Selection.root_input).joinedload(DataObject.timestep).joinedload(Timestep.simulation),
-        joinedload(Selection.root_input).joinedload(DataObject.parent),
-        joinedload(Selection.root_input).selectinload(DataObject.locations),
-        joinedload(Selection.view_input).joinedload(DataObject.timestep).joinedload(Timestep.simulation),
-        joinedload(Selection.view_input).joinedload(DataObject.parent),
-        joinedload(Selection.view_input).selectinload(DataObject.locations),
+        load.joinedload(Selection.root_input).options(*relations),
+        load.joinedload(Selection.view_input).options(*relations),
     )
 
 
 def _catalogue_query() -> Any:
-    return select(Catalogue).options(
-        joinedload(Catalogue.root_input).joinedload(DataObject.timestep).joinedload(Timestep.simulation),
-        joinedload(Catalogue.root_input).joinedload(DataObject.parent),
-    )
+    return select(Catalogue).options(joinedload(Catalogue.root_input).options(*_input_relations()))
 
 
 def _catalogue_object_query() -> Any:
     return select(CatalogueObject).options(
-        joinedload(CatalogueObject.catalogue)
-        .joinedload(Catalogue.root_input)
-        .joinedload(DataObject.timestep)
-        .joinedload(Timestep.simulation),
-        joinedload(CatalogueObject.catalogue).joinedload(Catalogue.root_input).joinedload(DataObject.parent),
+        joinedload(CatalogueObject.catalogue).joinedload(Catalogue.root_input).options(*_input_relations()),
         joinedload(CatalogueObject.host),
     )
 
@@ -245,11 +247,7 @@ class AnalysisRepository:
             data = session.scalar(
                 select(DataObject)
                 .where(DataObject.id == input_id)
-                .options(
-                    joinedload(DataObject.timestep).joinedload(Timestep.simulation),
-                    joinedload(DataObject.parent),
-                    selectinload(DataObject.locations),
-                )
+                .options(*_input_relations(locations=True))
             )
             if data is None:
                 raise KeyError(f"unknown input {input_id!r}")
@@ -291,7 +289,7 @@ class AnalysisRepository:
         An absent revision is part of this identity, not a SQL wildcard.
         """
         with self.session() as session, session.begin():
-            root = session.get(DataObject, root_input_id)
+            root = session.get(DataObject, root_input_id, options=_input_relations())
             if root is None:
                 raise KeyError(f"unknown input {root_input_id!r}")
             signature = self._validate_input_metadata(root)
@@ -526,7 +524,7 @@ class AnalysisRepository:
             raise ValueError("materialized selection has an invalid view identity")
         key = descriptor_key(root.id, expected_count, spec)
         with self.session() as session, session.begin():
-            fresh_root = session.get(DataObject, root.id)
+            fresh_root = session.get(DataObject, root.id, options=_input_relations())
             if fresh_root is None or self._validate_input_metadata(fresh_root) != root.signature:
                 raise ValueError("selection root changed during registration")
             location = session.get(DataLocation, loaded_root.location.id)
@@ -707,7 +705,7 @@ class AnalysisRepository:
         self._store(store_name)
         run_id = str(uuid.uuid4())
         with self.session() as session, session.begin():
-            data = session.get(DataObject, input_id)
+            data = session.get(DataObject, input_id, options=_input_relations())
             if data is None or session.get(Recipe, recipe_hash) is None:
                 raise KeyError("input and recipe must be registered before beginning a run")
             location_owner = input_id

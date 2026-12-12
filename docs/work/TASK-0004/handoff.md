@@ -23,3 +23,9 @@ The four-snapshot SQLite case took 18 SELECTs for a name, 9 for key iteration an
 The old adapters had two solver construction sites. Both now call _prepare_gravity for source arrays, softening, kernel, construction options and target conversion. Potential and acceleration retain separate dispatch and output units. Independent review and 62 focused passes. A local differential probe matched bytes, units and snapshot ownership for 120 combinations of algorithms, targets, softening and options. Native tree option precedence remains pending.
 
 加速度与势共用快照准备逻辑。120 组新旧对照的数值字节、单位和快照归属一致。树参数的优先级单独待审。
+
+## 2026-12-12 · Input relationships
+
+SQLAlchemy events exposed nine implicit relationship loads across catalogue registration, selection registration and two Run paths. _input_relations now owns the hierarchy and only detached inputs and selections request locations. Four SELECT counts fell from 5/13/5/10 to 3/11/3/7. Existing get_input/get_catalogue/get_selection stayed at 2/1/3. Independent review and six suites, 250 passed with two external cases deselected.
+
+统一预取输入层级，四条写入路径共省去九次隐式查询，位置集合仍按需读取。

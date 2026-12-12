@@ -84,6 +84,50 @@ def test_full_relationship_chain_queries_and_reopen(environment):
     reopened.engine.dispose()
 
 
+def test_validation_loads_the_input_hierarchy_without_lazy_queries(environment):
+    tmp_path, store, path, identity, _ = environment
+    orm = api()
+    repo = orm.AnalysisRepository(
+        f"sqlite:///{tmp_path / 'metadata.sqlite'}", stores={"results": store}, loaders={"default": sim}
+    )
+    root = repo.register_input(identity, location=str(path))
+    recipe = repo.register_recipe(ParamSum("mass").to_signature())
+    loaded = repo.load_input(root.id)
+    lazy = []
+    locations = []
+
+    @sa.event.listens_for(repo._sessions, "do_orm_execute")
+    def observe(state):
+        if state.is_relationship_load:
+            if state.lazy_loaded_from is not None:
+                lazy.append(str(state.loader_strategy_path))
+            if state.bind_mapper.class_ is orm.DataLocation:
+                locations.append(str(state.loader_strategy_path))
+
+    try:
+        catalogue = repo.register_catalogue(root.id, "main", finder="finder")
+        run = repo.begin_run(root.id, recipe.hash, store_name="results")
+        for data in (catalogue.root_input, run.input):
+            assert data.timestep.simulation.logical_id == "simulation"
+            assert "locations" in sa.inspect(data).unloaded
+        assert not locations
+
+        chosen = repo.register_selection(loaded, orm.SelectionSpec.indices([1, 0]))
+        assert chosen.root_input.locations[0].id == loaded.location.id
+        assert chosen.view_input.locations == []
+        locations.clear()
+        tracked = repo.begin_run(
+            chosen.view_input_id, recipe.hash, store_name="results", selection_id=chosen.id,
+            input_location_id=loaded.location.id,
+        )
+        assert tracked.selection.root_input.locations[0].id == tracked.input_location.id
+        assert tracked.selection.view_input.locations == []
+        assert len(locations) <= 2  # Only the detached selection needs both collections.
+        assert not lazy
+    finally:
+        repo.engine.dispose()
+
+
 def test_registration_keeps_revisions_views_and_locations_separate(environment):
     env, orm = environment, api()
     repo = repository(env)
