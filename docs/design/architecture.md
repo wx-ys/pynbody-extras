@@ -1,6 +1,6 @@
 # Architecture and ownership / 架构与状态归属
 
-2026-12-12 · [TASK-0004](../work/TASK-0004/zh-CN.md) · [Decision record / 决策](../adr/0029-implementation-ownership.md) · [Contracts / 契约](../../CONTEXT.md)
+2026-12-13 · [TASK-0007](../work/TASK-0007/zh-CN.md) · [ADR-029](../adr/0029-implementation-ownership.md) · [ADR-031](../adr/0031-replay-and-display-boundaries.md) · [Contracts / 契约](../../CONTEXT.md)
 
 从一个科学问题进入代码库。要复现一张图，先固定输入身份、计算定义、结果版本和输出路径，再选择绘图样式。要重新测量，先确认粒子成员和坐标系，再由原有执行器运行。查询目录、摘要与拓扑时无需加载粒子。
 
@@ -51,12 +51,26 @@ python tests/import_graph.py --eager --cycles
 
 | Scan / 统计口径 | Python modules | Unique internal edges | Cyclic groups |
 | --- | ---: | ---: | ---: |
-| Startup / 启动时可执行的导入 | 151 | 466 | 0 |
-| Including function bodies / 包括函数内导入 | 151 | 562 | 8 |
+| Startup / 启动时可执行的导入 | 151 | 469 | 0 |
+| Including function bodies / 包括函数内导入 | 151 | 565 | 8 |
 
-[包边界测试](../../tests/test_package_layers_contract.py)维护包层级和八组延迟循环的精确成员。[计算器边界测试](../../tests/test_layering_contract.py)维护内部顺序。新增模块先确定归属。拆掉循环时在同一提交缩减清单。现有组分布在 bins、nodes、result 两组、runtime、database 两组和 plot.image，均在原有层内。记录存量不代表批准扩展。
+[包边界测试](../../tests/test_package_layers_contract.py)维护包层级、可选依赖和八组延迟循环内部的 84 条有向边。与 PR #63 相比，新增三条启动边，分别来自 Database、对象浏览和成员发布对同层 `database/_query_batch.py` 的复用。它们都不在循环内。[计算器边界测试](../../tests/test_layering_contract.py)维护内部顺序。新增模块先确定归属。拆掉循环时在同一提交缩减清单。现有组分布在 bins、nodes、result 两组、runtime、database 两组和 plot.image，均在原有层内。记录存量不代表批准扩展。
 
 The scanner resolves explicit Python imports, named children, the two known lazy names and ordinary `TYPE_CHECKING` guards. It conservatively scans both branches of unknown conditions. Dynamic attribute access, plugin callbacks, implicit package initialization and native symbol resolution need runtime tests. Cross-check imports in a fresh interpreter and both installations.
+
+## Parallel development / 并行开发
+
+Choose the owner below and give each worktree a distinct scope. Keep patches touching the same source file sequential. Check the work-item ID against the target branch before integrating. Rebuild the index from metadata after merging records. The allocator sees only its own checkout.
+
+以表中职责划分工作，而非按代码行数切分。一个工作树只安排一名写入者更新同一文件。合并时先核对目标分支的任务编号，再从元数据重新生成索引。不同 worktree 之间没有共享编号锁。
+
+| Change / 变更 | Write scope / 写入范围 | Check first / 优先验证 |
+| --- | --- | --- |
+| Run identity and historical replay / 运行身份与回放 | `database/database.py`, `models.py`, `result_queries.py` | `test_selection_reads.py`, `test_study_receipt_reads.py`, `test_database_result_queries.py` |
+| Query sizes / 查询规模 | `database/_query_batch.py` and the specific SQL caller | `test_database_bind_limits.py` |
+| Notebook or image / 卡片或图像 | `core/calculate/display.py` or `plot/image/` | `test_display_styles.py` or `test_plot_image_bins.py`, `test_plot_image_logscale.py`, `test_plot_image_compose.py` |
+| Parameter lifecycle / 参数生命周期 | `nodes/runtime_base.py` and role hooks | `test_calculate_params.py`, `test_pipeline_branch_scopes.py` |
+| Work queue / 任务管理 | `scripts/work_items.py`, command, work-item records | `test_docs_work_items.py`, `python scripts/check_docs.py` |
 
 ## Change map / 修改入口
 
@@ -92,12 +106,15 @@ Paths in the core rows are relative to `pynbodyext/core/calculate`. For parallel
 | 一次执行 | EvalEngine、节点依赖缓存、坐标变换和 Result 树 | 执行完毕按恢复策略清理。恢复失败会阻止继续运行其他分支 |
 | 活网格 | Bin 查询缓存、父选择路径与派生字段 | 改变测度时清理相关项。修改粒子后重算，SavedBins 不再访问粒子 |
 | 一次数据库操作 | 已校验 SelectionSpec、输入集合行、目录绑定、预取关系 | 仅在当前读取内复用。新请求和独立事务重新验证，句柄仅保留必要身份 |
+| 一次结果检索中的单个回执 | `ResultDiscovery._query` 仅保存完全相同的坐标系 JSON 对本次条件的匹配布尔值 | 换版本、换查询即丢弃，不保存已展开的粒子列表 |
+| 一次拼图绘制 | `imshow_compose` 为每层解析具名 norm，图层与对应色条共享实例 | 下一次绘制重新创建。显式传入的实例仍由调用者持有 |
 | 数据库实例 | ORM 绑定、数据库引擎、当前目录适配器、进程内 Study 绑定 | 重开后重新绑定。`db.particle_cache()` 仅串行保留一个根，按字段隔离，退出释放 |
 | 持久数据 | ORM 身份和关联、ResultStore 固定版本与当前指针、Study 定义和导出引用 | refresh 推进当前指针；旧回执仍可追溯。位置、修订与粒子成员分别校验 |
 
 ## Operations and trust / 运维和信任边界
 
 - Local Python library with notebook and matplotlib output. No HTTP service, account system, frontend framework or network retry layer. SQLite read-only mode, input ownership, database UUIDs and explicit loader registration constrain local operations. Recipe reconstruction and custom loaders require trusted project code.
+- SQLAlchemy 的直接依赖位于 ORM、Database 和延迟加载的 `sqlalchemy_store.py`。pandas 和 PowerBin 只在调用时导入。安装完整环境时同样检查这些约束。显式导入图不覆盖字符串驱动的插件加载。
 - `manual`、`auto`、`refresh` 由 Database 协调。发生写入确认异常时保留原始原因及回执，使用显式恢复。失败的加载不进入缓存。`Run`、结果摘要、trace/perf 和进程日志分别回答调用、数据内容、执行过程与本地输出问题。
 - `PYNBODYEXT_OPENMP` 与 `LIBOMP_PREFIX` 控制原生构建。`OMP_NUM_THREADS`、`MPLBACKEND`、`PYTHONUTF8` 是运行测试的环境设置。SQLAlchemy、PowerBin 与 pandas 分属不同可选能力。`uv.lock` 固定工作区依赖，禁止将本机路径或凭据写入结果配方。
 - 按模块跑定向用例，合并前执行 `make check`。数据或公共行为变更另跑 `make test-all`，原生实现另跑 `make cpp-test`。`benchmarks/` 与 ASV 负责性能趋势，查询次数和数值等价性由回归测试保障。GitHub Actions 的非数据 pytest 步骤覆盖这些架构检查。

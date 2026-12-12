@@ -14,8 +14,9 @@ Review the four P1 changes together. Check earlier gas measurements and nondefau
 | P1 | [BUG-0018](../work/BUG-0018/zh-CN.md) · Gravity / 引力树 | Capture effective tree parameters. 检查请求的叶容量和多极阶数是否实际生效。 |
 | P1 | [BUG-0020](../work/BUG-0020/zh-CN.md) · Color limits / 图像色限 | Check artist and color bar bounds together. 对照三种绘图入口的图元与色条。 |
 | P1 | [SPIKE-0003](../work/SPIKE-0003/zh-CN.md) · Catalogue writes / 目录写入 | Check partial commits and retry. 中断保留已登记对象，重试保持原有编号与顺序。 |
+| Review | [TASK-0007](../work/TASK-0007/zh-CN.md) · [ADR-031](../adr/0031-replay-and-display-boundaries.md) | Verify typed receipts, SQLite limits, notebook dispatch and image orientation. 核对带类型回执、SQLite 参数上限、卡片分发与图像方向。 |
 | Science | [TASK-0006](../work/TASK-0006/zh-CN.md) · TNG50 | Validate a real main branch before interpreting results. 选一棵已知子树，逐点核对主分支、缺测原因和固定版本。 |
-| P2 | [SPIKE-0004](../work/SPIKE-0004/zh-CN.md) · [TASK-0005](../work/TASK-0005/zh-CN.md) · [SPIKE-0005](../work/SPIKE-0005/zh-CN.md) | Review import cycles, HTML rendering and logical identity separately. 分别评审延迟导入循环、渲染分发和身份解析。 |
+| P2 | [SPIKE-0004](../work/SPIKE-0004/zh-CN.md) · [TASK-0005](../work/TASK-0005/zh-CN.md) · [SPIKE-0005](../work/SPIKE-0005/zh-CN.md) | Review the proposed runtime split and identity layout separately from the local HTML change. 运行时循环拆分和身份字段切分需分别决策。HTML 分发已在原模块内收敛，待评审。 |
 
 ## Implementation references / 实现依据
 
