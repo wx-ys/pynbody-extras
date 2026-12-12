@@ -5,91 +5,60 @@ This file covers everything else — the layers above the core, the two independ
 subsystems beside it, and the package root — so "may A import B?" has one answer
 for the whole repository.
 
-The order, lowest first::
-
-    log  <  root  <  util  <  plot  <  gravity  <  core  <  calculate  <  orm  <  filters  <  properties  <  transforms
+The declaration below orders layers from low to high.
 
 Notes a reader will want:
 
-- **``root`` is low, not high.**  ``pynbodyext/__init__.py`` only exports the logger
-  (and hosts the compiled ``_native``/``_rust`` modules), and ``gravity`` and
+- **``root`` is low, not high.**  ``pynbodyext/__init__.py`` exports the logger and two lazy public handles
+  (and hosts the compiled ``_native`` module), and ``gravity`` and
   ``bins`` reach into it for the extension — so it belongs underneath them.  The
   *facade* is ``pynbodyext.calculate``, the short public import path, and that is at
   the top of the core.
 - **``plot`` is low too.**  The image layer is generic 2-D-array work: it
   takes plain arrays, and the binning layer is one of its callers.  It names the
   calculator layer only under ``TYPE_CHECKING``, which this test does not count.
-- **A layer may import itself.**  Intra-layer cycles are cohesion, not disorder:
-  ``plot.image``'s ten modules and the core's own knot are inspected by their
-  respective tests, and neither is a layering problem.
+- **Imports inside a layer** may form cycles through deferred calls. The
+  explicit startup graph must remain acyclic even within a layer.
 - **Function-local imports are still imports.**  Reaching upward "only when called"
   is how the layers got tangled in the first place.  If a lower layer needs an
   upper one, move the module down (that is why ``plot`` sits below ``core``) or
   register a hook the way ``core/calculate/interfaces.py`` does.
 
-When this test fails, the answer is almost never an entry in ``_ALLOWED_UPWARD``.
+Only the two lazy package exports have ADR-backed upward edges.
 """
 
 from __future__ import annotations
 
 import pathlib
+from graphlib import TopologicalSorter
 
-from import_graph import runtime_importers, runtime_imports
+from import_graph import LAZY_EXPORTS, runtime_importers, runtime_imports
 
 import pynbodyext
 
-#: Package layers, lowest first.  A module may import from any layer at or below
-#: its own — never from one above.
-_ORDER = (
-    "log",
-    "root",
-    "util",
-    "plot",
-    "gravity",
-    "core",
-    "calculate",
-    "orm",  # ADR-009: associations depend on calculators; core never imports ORM
-    "filters",
-    "properties",
-    "transforms",
-    "database",  # ADR-020: user interface above ORM and calculators
-)
-
-#: ``(importer layer, imported layer)`` pairs that break the order and are known.
-#: Empty, and meant to stay that way: an entry here needs a reason and an ADR.
-_ALLOWED_UPWARD: frozenset[tuple[str, str]] = frozenset()
-
-#: Layer of a module, by its dotted name.  No default: a module that is not
-#: classified here fails ``test_every_module_belongs_to_a_declared_layer``, so a
-#: new subsystem cannot slip past the rule by being unknown.
-_LAYERS: dict[str, str] = {
+# Ordered by dependency. The package itself and its two non-public helpers
+# have explicit entries so an unknown subsystem never inherits the root layer.
+_LAYERS = {
     "pynbodyext.log": "log",
     "pynbodyext": "root",
     "pynbodyext._mypy_plugin": "root",
+    "pynbodyext._native": "root",
     "pynbodyext.util": "util",
     "pynbodyext.plot": "plot",
     "pynbodyext.gravity": "gravity",
     "pynbodyext.core": "core",
-    "pynbodyext.core.calculate": "core",
     "pynbodyext.calculate": "calculate",
     "pynbodyext.orm": "orm",
-    "pynbodyext.database": "database",
     "pynbodyext.filters": "filters",
     "pynbodyext.properties": "properties",
     "pynbodyext.transforms": "transforms",
+    "pynbodyext.database": "database",
 }
+_ORDER = tuple(dict.fromkeys(_LAYERS.values()))
 
 
 def _layer_of(module: str) -> str | None:
-    """The layer *module* belongs to, or None when it is not this package's."""
-    if module != "pynbodyext" and not module.startswith("pynbodyext."):
-        return None
-    best: tuple[int, str] | None = None
-    for prefix, layer in _LAYERS.items():
-        if module == prefix or module.startswith(f"{prefix}."):
-            if best is None or len(prefix) > best[0]:
-                best = (len(prefix), layer)
-    return best[1] if best is not None else None
+    return _LAYERS.get(".".join(module.split(".")[:2]))
 
 
 def _package_root() -> pathlib.Path:
@@ -111,14 +80,10 @@ def test_every_import_in_the_package_points_downwards() -> None:
             target = _layer_of(module)
             if target is None or target == source:
                 continue  # outside the package, or inside this layer
-            if source == "core" and target == "core":
-                continue  # the core's own order is test_layering_contract.py's job
             # ADR-020 and ADR-021 permit these lazy public exports.
-            if importer == "pynbodyext" and module in {"pynbodyext.database", "pynbodyext.core.calculate.study.table"}:
+            if importer == "pynbodyext" and module in LAZY_EXPORTS.values():
                 continue
             if _ORDER.index(target) > _ORDER.index(source):
-                if (source, target) in _ALLOWED_UPWARD:
-                    continue
                 violations.append(f"{importer} ({source}) -> {module} ({target})")
 
     assert violations == []
@@ -185,3 +150,77 @@ def test_the_scanner_resolves_relative_and_absolute_imports(tmp_path: pathlib.Pa
     assert module_name(init, package_root) == "pkg.a"
     assert package_name(init, package_root) == "pkg.a"
     assert runtime_imports(init, package_name(init, package_root)) == ["pkg.a.b"]
+
+
+def test_runtime_and_startup_scans_follow_executable_branches(tmp_path):
+    path = tmp_path / "sample.py"
+    path.write_text(
+        """from typing import TYPE_CHECKING
+import typing
+if TYPE_CHECKING:
+    import type_only
+else:
+    import actual
+if not typing.TYPE_CHECKING:
+    import on_startup
+else:
+    import also_type_only
+if ENABLE_TYPE_CHECKING_PLUGIN:
+    import plugin
+try:
+    import preferred
+except ImportError:
+    import fallback
+finally:
+    import cleanup
+class Provider:
+    import class_body
+    async def fetch(self):
+        import deferred
+""",
+        encoding="utf-8",
+    )
+    startup = ["typing", "typing", "actual", "on_startup", "plugin", "preferred", "fallback", "cleanup", "class_body"]
+    assert runtime_imports(path, "") == [*startup, "deferred"]
+    assert runtime_imports(path, "", eager_only=True) == startup
+
+
+def test_from_imports_distinguish_a_child_module_from_a_reexport(tmp_path):
+    package = tmp_path / "pkg"
+    package.mkdir()
+    (package / "__init__.py").touch()
+    (package / "child.py").touch()
+    (package / "public_value.py").touch()
+    (package / "other").mkdir()
+    (package / "other" / "__init__.py").touch()
+    (package / "user.py").write_text(
+        "from . import child as local\nfrom pkg import other, Public_Value\n", encoding="utf-8"
+    )
+    imports = runtime_importers(package, package_root=tmp_path)
+    assert imports["pkg.user"] == ["pkg.child", "pkg.other", "pkg"]
+
+
+def test_root_does_not_implicitly_admit_an_undeclared_subsystem():
+    assert _layer_of("pynbodyext.unreviewed.child") is None
+    assert _layer_of("pynbodyext._native") == "root"
+
+
+def test_eager_python_imports_are_acyclic_and_root_exports_stay_lazy():
+    repo = _package_root()
+    eager = runtime_importers(repo / "pynbodyext", package_root=repo, eager_only=True)
+    graph = {name: set(imports).intersection(eager) for name, imports in eager.items()}
+    assert graph["pynbodyext"] == {"pynbodyext.log"}
+    assert set(_importers()["pynbodyext"]).intersection(eager) == {"pynbodyext.log", *LAZY_EXPORTS.values()}
+    # CycleError reports the actual dependency path, including same-layer edges.
+    TopologicalSorter(graph).prepare()
+
+
+def test_lazy_root_names_cannot_hide_an_upward_import(tmp_path):
+    path = tmp_path / "consumer.py"
+    path.write_text("from pynbodyext import Database as DB, StudyTable, logger, _native\n", encoding="utf-8")
+    assert runtime_imports(path, "") == [
+        "pynbodyext.database",
+        "pynbodyext.core.calculate.study.table",
+        "pynbodyext",
+        "pynbodyext._native",
+    ]

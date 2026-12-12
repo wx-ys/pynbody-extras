@@ -53,3 +53,11 @@ The read counter caught two Selection block reads during one alias, signature or
 The compact template originally appeared three times. The palette factory now supplies fresh defaults for initialization and replacement. Stream updates use set_format. Direct imports, compact reset on set_color and empty palettes were checked against the previous implementation. All 96 differential strings matched. Reviewed the isolated logger fixture and formatter lifetime. Three new logger tests passed.
 
 统一颜色表与格式更新，兼容旧导入及颜色切换时恢复紧凑格式的行为。96 组输出逐字一致。
+
+## 2026-12-12 · Runtime import graph
+
+Red probes reproduced a missed runtime else, a parent-only edge for a named child, implicit assignment of unknown packages to root and an upward import hidden by lazy aliases. A Windows check also caught Database being mistaken for database.py. One case-sensitive scanner now covers both modes and all four boundary suites. Checked relative imports, class bodies, handlers, nested packages, TYPE_CHECKING, root exports, unknown layers and both dependency orders. Reviewed by two readers. All 16 boundary tests passed.
+
+The graph covers explicit import statements. It excludes arbitrary dynamic lookups, implicit parent initialization and plugin callbacks. On this snapshot the 151 Python modules have 466 distinct internal startup edges and 562 including deferred imports.
+
+导入检查统一解析子模块、惰性导出与运行时分支。启动时显式导入无环。动态属性、隐式父包初始化及插件回调不在静态覆盖范围。

@@ -21,7 +21,7 @@ import subprocess
 import sys
 
 import pynbodyext
-from import_graph import module_level_imports
+from import_graph import runtime_importers
 
 _HEAVY = ("matplotlib",)
 
@@ -46,9 +46,9 @@ def test_the_binning_layer_reaches_the_plot_layer_only_inside_functions() -> Non
     bins = package / "core" / "calculate" / "bins"
 
     offenders: list[str] = []
-    for path in sorted(bins.glob("*.py")):
-        relative = path.relative_to(package).as_posix()
-        for module in module_level_imports(path, "pynbodyext.core.calculate.bins"):
+    imports = runtime_importers(bins, package_root=package.parent, eager_only=True)
+    for importer, modules in imports.items():
+        for module in modules:
             if module == "pynbodyext.plot" or module.startswith("pynbodyext.plot."):
-                offenders.append(f"{relative}: {module}")
+                offenders.append(f"{importer}: {module}")
     assert offenders == []
