@@ -247,3 +247,16 @@ def test_deferred_cycles_do_not_spread():
     inventory = {frozenset(f"pynbodyext.{prefix}.{name}" for name in names.split()) for prefix, names in known}
     current = {frozenset(group) for group in cyclic_components(_importers())}
     assert current == inventory, "Remove stale entries after a cleanup. New or expanded cycles need review."
+
+
+def test_database_delegates_process_local_bindings_to_the_repository():
+    """Only the repository owns its store/loader dictionaries (ADR-009/010)."""
+    import ast
+
+    package = pathlib.Path(pynbodyext.__file__).parent
+    leaks = []
+    for path in (package / "database").rglob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Attribute) and node.attr in {"_stores", "_loaders"}:
+                leaks.append((path.name, node.lineno, node.attr))
+    assert not leaks, f"Bind through the repository instead of editing its registries: {leaks}"

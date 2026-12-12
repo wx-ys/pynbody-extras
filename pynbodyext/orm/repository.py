@@ -131,15 +131,13 @@ class AnalysisRepository:
         self.engine = url_or_engine if isinstance(url_or_engine, Engine) else create_engine(url_or_engine)
         if self.engine.dialect.name == "sqlite" and not event.contains(self.engine, "checkout", _foreign_keys):
             event.listen(self.engine, "checkout", _foreign_keys)
-        self._stores = dict(stores or {})
-        for name, store in self._stores.items():
-            _nonempty(name, "store_name")
-            if not isinstance(store, ResultStore):
-                raise TypeError("store bindings must implement ResultStore")
-        self._loaders = dict(loaders or {})
-        for name, loader in self._loaders.items():
+        self._stores: dict[str, ResultStore] = {}
+        for name, store in dict(stores or {}).items():
+            self._bind_store(name, store)
+        self._loaders: dict[str, SnapshotLoader] = {}
+        for name, loader in dict(loaders or {}).items():
             _nonempty(name, "loader_id")
-            if not callable(loader):
+            if not self._try_bind_loader(name, loader):
                 raise TypeError("loader bindings must be callable")
         self._sessions = sessionmaker(self.engine, expire_on_commit=False)
         if create:
@@ -156,6 +154,20 @@ class AnalysisRepository:
             if self.engine.dialect.name == "sqlite":
                 session.connection().exec_driver_sql("BEGIN IMMEDIATE")
             yield session
+
+    def _bind_store(self, name: str, store: ResultStore) -> None:
+        """Database installs its tracked store after the session factory exists."""
+        _nonempty(name, "store_name")
+        if not isinstance(store, ResultStore):
+            raise TypeError("store bindings must implement ResultStore")
+        self._stores[name] = store
+
+    def _try_bind_loader(self, name: str, loader: object) -> bool:
+        """Leave the prior binding intact for non-callables. Each API owns its name and error policy."""
+        if not callable(loader):
+            return False
+        self._loaders[name] = loader
+        return True
 
     def _store(self, name: str) -> ResultStore:
         _nonempty(name, "store_name")

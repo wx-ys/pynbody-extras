@@ -198,10 +198,10 @@ class Database:
                         insert(DatabaseNamespace).values(id=1, uuid=str(uuid.uuid4())).on_conflict_do_nothing()
                     )
             self._store = _TrackedStore(self._engine, self._repo.session, create=not read_only)
+            self._repo._bind_store("default", self._store)
         except BaseException:
             self._engine.dispose()
             raise
-        self._repo._stores["default"] = self._store
         self._catalogue_live: dict[int, Any] = {}
         self._particle_cache: ContextVar[ParticleCache | None] = ContextVar("particle_cache", default=None)
 
@@ -346,9 +346,9 @@ class Database:
     def bind_loader(self, name: str, loader: Any) -> None:
         """Bind trusted project code taking one local root path; rebind on reopen."""
         self._check()
-        if not isinstance(name, str) or not name.strip() or not callable(loader):
+        valid_name = isinstance(name, str) and bool(name.strip())
+        if not valid_name or not self._repo._try_bind_loader(name, loader):
             raise ValueError("loader requires a nonempty name and callable")
-        self._repo._loaders[name] = loader
 
     def _provider(self, sim: Any) -> Any:
         path = os.path.abspath(os.fspath(sim.ancestor.filename))

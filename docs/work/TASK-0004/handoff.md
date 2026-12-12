@@ -73,3 +73,9 @@ The initial cycle probes had no analyzer. The shared scanner now reports mutuall
 Five additional red cases showed that malformed rows could disappear in both languages, and that a noncanonical or mismatched ID reached Git. Verify identity before invoking Git or writing anything. Report the path and line of malformed table rows. Reviewed archive input, metadata and output handling against the monthly ledger contract. All 10 CLI tests passed using temporary ledgers.
 
 两种语言同时损坏时也能定位错误行。归档前先核对规范编号和元数据，失败时保留原工作项。
+
+## 2026-12-12 · Process-local bindings
+
+The AST guard found two direct dictionary accesses in Database. The repository now owns installation of both its constructor bindings and the Database bindings. Construction still copies the supplied mappings. Database retains its different name and exception policy. An intermediate TypeError conversion changed the exception for an unhashable str subclass. A failing test and independent old/new comparison verified the correction, including exception causes. Rejected replacements preserve the old binding and warm cache. The final focused run passed 64 tests plus mypy and Ruff.
+
+绑定字典由 AnalysisRepository 独占写入。保留构造参数复制、不同入口的校验、异常及重绑后的缓存检查。
