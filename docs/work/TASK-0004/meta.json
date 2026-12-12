@@ -1,0 +1,23 @@
+{
+  "id": "TASK-0004",
+  "type": "task",
+  "status": "in-progress",
+  "title_en": "Consolidate implementation ownership and enforce package boundaries",
+  "title_zh": "收敛实现职责并自动检查模块边界",
+  "owner": "",
+  "issue": 0,
+  "created": "2026-12-12",
+  "updated": "2026-12-12",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": [
+    "TASK-0003",
+    "FEAT-0010",
+    "FEAT-0029"
+  ],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}
