@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import tracemalloc
+
 import matplotlib
 import numpy as np
 import pytest
 
 from pynbodyext.plot.image.adaptive import AdaptiveMap, adaptive_bin_map, adaptive_map_from_bins
 
-pytest.importorskip("powerbin", reason="PowerBin is an optional dependency of the image layer")
+powerbin = pytest.importorskip("powerbin", reason="PowerBin is an optional dependency of the image layer")
 
 
 def blob_map(shape: tuple[int, int] = (40, 40)) -> tuple[np.ndarray, np.ndarray]:
@@ -33,6 +35,61 @@ def test_adaptive_bin_map_paints_every_pixel_with_its_bin_mean() -> None:
     np.testing.assert_allclose(result.bin_value, means)
     np.testing.assert_allclose(result.value[result.mask], means[result.bin_num[result.mask]])
     np.testing.assert_allclose(result.bin_count, counts)
+
+
+def test_sparse_binning_only_materializes_coordinates_for_selected_pixels(monkeypatch):
+    shape = (512, 768)
+    value = np.zeros(shape, order="F")
+    signal = np.ones_like(value)
+    mask = np.zeros(shape, dtype=bool)
+    mask[3:6, 7:10] = True
+    signal[mask] = np.arange(1, 10)
+    backend = powerbin.PowerBin
+
+    def check_inputs(coordinates, capacity, *args, **kwargs):
+        # At handoff only the capacity map and boolean masks need dense storage.
+        assert tracemalloc.get_traced_memory()[0] - baseline < 2 * value.nbytes
+        expected = [(x + 0.5, y + 0.5) for y in range(3, 6) for x in range(7, 10)]
+        np.testing.assert_array_equal(coordinates, expected)
+        np.testing.assert_array_equal(capacity, signal[mask])
+        return backend(coordinates, capacity, *args, **kwargs)
+
+    monkeypatch.setattr(powerbin, "PowerBin", check_inputs)
+    tracing = tracemalloc.is_tracing()
+    if not tracing:
+        tracemalloc.start()
+    try:
+        baseline = tracemalloc.get_traced_memory()[0]
+        result = adaptive_bin_map(value, signal, mask=mask, target_nbins=1)
+    finally:
+        if not tracing:
+            tracemalloc.stop()
+    np.testing.assert_array_equal(result.mask, mask)
+    np.testing.assert_array_equal(result.bin_count, [9])
+    np.testing.assert_array_equal(result.bin_signal, [45.0])
+
+
+@pytest.mark.parametrize("method", ["mean", "median", "sum", "weighted"])
+def test_adaptive_bin_map_counts_each_partition_once(monkeypatch, method):
+    value, signal = blob_map((20, 30))
+    backend, bincount = powerbin.PowerBin, np.bincount
+    counts = []
+
+    def record_count(indices, weights=None, minlength=0):
+        if weights is None:
+            counts.append(len(indices))
+        return bincount(indices, weights=weights, minlength=minlength)
+
+    def partition(*args, **kwargs):
+        partitioned = backend(*args, **kwargs)
+        # Exclude the optional solver's own work.
+        monkeypatch.setattr(np, "bincount", record_count)
+        return partitioned
+
+    monkeypatch.setattr(powerbin, "PowerBin", partition)
+    result = adaptive_bin_map(value, signal, target_nbins=4, method=method)
+    assert counts == [value.size]
+    np.testing.assert_array_equal(result.bin_count, bincount(result.bin_num[result.mask]))
 
 
 def test_adaptive_bin_map_equalises_signal_per_bin() -> None:

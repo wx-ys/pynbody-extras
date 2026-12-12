@@ -155,22 +155,25 @@ class AdaptiveMap(ImageDataView):
         return DisplayOps(self.image)
 
 
-def _aggregate(values: np.ndarray, bin_num: np.ndarray, weights: np.ndarray, n_bins: int, method: str) -> np.ndarray:
-    """Reduce the pixels of each bin to one value."""
+def _aggregate(
+    values: np.ndarray, bin_num: np.ndarray, weights: np.ndarray, n_bins: int, method: str
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return the value and pixel count of each bin."""
     counts = np.bincount(bin_num, minlength=n_bins)
-    if method == "sum":
-        return np.bincount(bin_num, weights=values, minlength=n_bins)
-    if method == "weighted":
-        return np.bincount(bin_num, weights=weights * values, minlength=n_bins) / np.bincount(
+    if method in ("mean", "sum"):
+        totals = np.bincount(bin_num, weights=values, minlength=n_bins)
+        reduced = totals / counts if method == "mean" else totals
+    elif method == "weighted":
+        reduced = np.bincount(bin_num, weights=weights * values, minlength=n_bins) / np.bincount(
             bin_num, weights=weights, minlength=n_bins
         )
-    if method == "mean":
-        return np.bincount(bin_num, weights=values, minlength=n_bins) / counts
-    order = np.argsort(bin_num, kind="stable")
-    starts = np.searchsorted(bin_num[order], np.arange(n_bins))
-    ends = np.append(starts[1:], len(order))
-    sorted_values = values[order]
-    return np.array([np.median(sorted_values[start:end]) for start, end in zip(starts, ends, strict=True)])
+    else:
+        order = np.argsort(bin_num, kind="stable")
+        starts = np.searchsorted(bin_num[order], np.arange(n_bins))
+        ends = np.append(starts[1:], len(order))
+        sorted_values = values[order]
+        reduced = np.array([np.median(sorted_values[start:end]) for start, end in zip(starts, ends, strict=True)])
+    return reduced, counts
 
 
 def _resolve_target(
@@ -208,16 +211,19 @@ def _resolve_target(
     return capacity
 
 
-def _cell_coordinates(shape: tuple[int, int]) -> tuple[np.ndarray, np.ndarray]:
-    """Centre of every grid cell, in cell units: ``0.5, 1.5, ...``.
+def _cell_coordinates(valid: np.ndarray) -> np.ndarray:
+    """Centres of selected cells in the same row-major order as boolean indexing.
 
     The power diagram is built in cell space rather than in the units of the
     axes, because the two axes need not be commensurable (``kpc`` against ``K``):
     in cell space a bin that looks round in the figure is round, whatever units
     the axes carry.
     """
-    rows, cols = np.indices(shape, dtype=float)
-    return cols + 0.5, rows + 0.5
+    rows, cols = np.nonzero(valid)
+    coordinates = np.empty((rows.size, 2), dtype=float)
+    np.add(cols, 0.5, out=coordinates[:, 0])
+    np.add(rows, 0.5, out=coordinates[:, 1])
+    return coordinates
 
 
 def _to_axis_units(cell_positions: np.ndarray, edges: np.ndarray | None, count: int) -> np.ndarray:
@@ -353,8 +359,7 @@ def adaptive_bin_map(
     )
 
     grid_x, grid_y = resolve_edges(values.shape, extent=extent, x_edges=x_edges, y_edges=y_edges)
-    x_coords, y_coords = _cell_coordinates(values.shape)
-    coordinates = np.column_stack([x_coords[valid], y_coords[valid]])
+    coordinates = _cell_coordinates(valid)
     with warnings.catch_warnings():
         # PowerBin reports the scatter of its bin capacities; with a single bin
         # (or when every bin holds one pixel) that scatter is undefined and
@@ -376,7 +381,7 @@ def adaptive_bin_map(
 
     painted_bins = np.full(values.shape, -1, dtype=int)
     painted_bins[valid] = bin_num
-    bin_value = _aggregate(values[valid], bin_num, capacity[valid], n_bins, method)
+    bin_value, bin_count = _aggregate(values[valid], bin_num, capacity[valid], n_bins, method)
     painted = np.where(painted_bins >= 0, bin_value[np.clip(painted_bins, 0, None)], np.nan)
     return AdaptiveMap(
         image=ImageData(
@@ -393,7 +398,7 @@ def adaptive_bin_map(
         bin_num=painted_bins,
         bin_value=bin_value,
         bin_capacity=np.asarray(binned.bin_capacity, dtype=float),
-        bin_count=np.bincount(bin_num, minlength=n_bins),
+        bin_count=bin_count,
         bin_signal=np.bincount(bin_num, weights=signals[valid], minlength=n_bins),
         xybin=xybin,
         rbin=np.asarray(binned.rbin, dtype=float) * cell_width,
