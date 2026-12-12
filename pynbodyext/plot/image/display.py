@@ -322,7 +322,8 @@ def draw_image(
         Draw on a logarithmic colour scale over the positive part of the data — the
         right choice for a map that spans decades, such as a density.
     vmin, vmax : float, optional
-        Limits for the logarithmic scale, when *log* is set.
+        Limits for the linear or logarithmic colour scale. A supplied linear
+        norm instance controls its own limits.
     **kwargs
         Forwarded to the chosen artist.
 
@@ -333,9 +334,17 @@ def draw_image(
     """
     uniform = edges_are_uniform(image.x_edges) and edges_are_uniform(image.y_edges)
     draw = draw_imshow if uniform else draw_pcolormesh
-    resolved, _ = resolve_norm(image.data, norm=norm, log=log, vmin=vmin, vmax=vmax)
     return draw(
-        image, ax=ax, colorbar=colorbar, colorbar_kwargs=colorbar_kwargs, aspect=aspect, norm=resolved, **kwargs
+        image,
+        ax=ax,
+        colorbar=colorbar,
+        colorbar_kwargs=colorbar_kwargs,
+        aspect=aspect,
+        norm=norm,
+        log=log,
+        vmin=vmin,
+        vmax=vmax,
+        **kwargs,
     )
 
 
@@ -374,7 +383,8 @@ def draw_imshow(
     log : bool, default: False
         Draw on a logarithmic colour scale over the positive part of the data.
     vmin, vmax : float, optional
-        Limits for the logarithmic scale, when *log* is set.
+        Limits for the linear or logarithmic colour scale. A supplied linear
+        norm instance controls its own limits.
     **kwargs
         Forwarded to ``matplotlib.axes.Axes.imshow``; ``extent`` defaults to the
         image's own and ``origin`` to ``"lower"``.
@@ -388,15 +398,13 @@ def draw_imshow(
 
     if not (edges_are_uniform(image.x_edges) and edges_are_uniform(image.y_edges)):
         raise ValueError("These bins are not evenly spaced; use pcolormesh() or draw() instead.")
+    resolved = _image_norm(image.data, norm=norm, log=log, vmin=vmin, vmax=vmax)
     figsize = kwargs.pop("figsize", (5.0, 5.0))
     if ax is None:
         _, ax = plt.subplots(figsize=figsize)
-    resolved, _ = resolve_norm(image.data, norm=norm, log=log, vmin=vmin, vmax=vmax)
-    if resolved is not None:
-        kwargs.setdefault("norm", resolved)
     kwargs.setdefault("origin", "lower")
     kwargs.setdefault("extent", image.extent)
-    artist = ax.imshow(image.data, **kwargs)
+    artist = ax.imshow(image.data, norm=resolved, **kwargs)
     _finish(ax, image, artist, colorbar, aspect, colorbar_kwargs)
     return artist
 
@@ -434,7 +442,8 @@ def draw_pcolormesh(
     log : bool, default: False
         Draw on a logarithmic colour scale over the positive part of the data.
     vmin, vmax : float, optional
-        Limits for the logarithmic scale, when *log* is set.
+        Limits for the linear or logarithmic colour scale. A supplied linear
+        norm instance controls its own limits.
     shading : str, default: "flat"
         Matplotlib shading mode; ``"flat"`` pairs the data with the given edges.
     **kwargs
@@ -447,16 +456,14 @@ def draw_pcolormesh(
     """
     import matplotlib.pyplot as plt
 
+    resolved = _image_norm(image.data, norm=norm, log=log, vmin=vmin, vmax=vmax)
     figsize = kwargs.pop("figsize", (5.0, 5.0))
     if ax is None:
         _, ax = plt.subplots(figsize=figsize)
-    resolved, _ = resolve_norm(image.data, norm=norm, log=log, vmin=vmin, vmax=vmax)
-    if resolved is not None:
-        kwargs.setdefault("norm", resolved)
     x_edges = image.x_edges if image.x_edges is not None else np.arange(image.shape[1] + 1, dtype=float)
     y_edges = image.y_edges if image.y_edges is not None else np.arange(image.shape[0] + 1, dtype=float)
     shading_mode = cast("Literal['flat', 'nearest', 'gouraud', 'auto'] | None", shading)
-    artist = ax.pcolormesh(x_edges, y_edges, image.data, shading=shading_mode, **kwargs)
+    artist = ax.pcolormesh(x_edges, y_edges, image.data, shading=shading_mode, norm=resolved, **kwargs)
     _finish(ax, image, artist, colorbar, aspect, colorbar_kwargs)
     return artist
 
@@ -538,10 +545,25 @@ def draw_contour(
     return artist
 
 
-def _symmetric_limits(data: np.ndarray, vmin: float | None, vmax: float | None) -> tuple[float, float]:
-    """Centre the colour scale on zero, unless the caller set the limits."""
-    limit = float(np.nanmax(np.abs(data))) if np.isfinite(data).any() else 0.0
-    return (vmin if vmin is not None else -limit), (vmax if vmax is not None else limit)
+def _image_norm(
+    data: np.ndarray, *, norm: Normalize | str | None, log: bool, vmin: float | None, vmax: float | None
+) -> Normalize | None:
+    """Let the artist autoscale any missing linear bound from its valid pixels."""
+    from matplotlib.colors import Normalize
+
+    if not log and (norm is None or norm == "linear") and (vmin is not None or vmax is not None):
+        return Normalize(vmin, vmax)
+    resolved, _ = resolve_norm(data, norm=norm, log=log, vmin=vmin, vmax=vmax)
+    return resolved
+
+
+def _symmetric_limits(data: np.ndarray, vmin: float | None, vmax: float | None) -> tuple[float | None, float | None]:
+    """Centre the colour scale on zero unless the caller set either limit."""
+    if vmin is not None or vmax is not None:
+        return vmin, vmax
+    finite = np.isfinite(data)
+    limit = max(-float(np.min(data, where=finite, initial=0)), float(np.max(data, where=finite, initial=0)))
+    return -limit, limit
 
 
 def positive_limits(data: ArrayLike, *, vmin: float | None = None, vmax: float | None = None) -> tuple[float, float]:
@@ -789,7 +811,8 @@ class DisplayOps(ImageOps):
             Draw on a logarithmic colour scale over the positive values — the right
             choice for a map that spans decades, such as a density.
         vmin, vmax : float, optional
-            Limits of the colour scale.
+            Limits for the linear or logarithmic scale. Setting either limit
+            disables symmetry. A linear norm instance controls its own limits.
         **kwargs
             Forwarded to the artist, e.g. ``cmap``; see
             :func:`~pynbodyext.plot.image.display.draw_image`.
@@ -858,7 +881,8 @@ class DisplayOps(ImageOps):
             Draw on a logarithmic colour scale over the positive values, for a map
             that spans decades.
         vmin, vmax : float, optional
-            Limits of the colour scale.
+            Limits for the linear or logarithmic scale. Setting either limit
+            disables symmetry. A linear norm instance controls its own limits.
         **kwargs
             Forwarded to ``matplotlib.axes.Axes.imshow``.  The image's own ``extent``
             and ``origin="lower"`` are supplied unless overridden.
@@ -933,7 +957,8 @@ class DisplayOps(ImageOps):
         log : bool, default: False
             Draw on a logarithmic colour scale over the positive values.
         vmin, vmax : float, optional
-            Limits of the colour scale.
+            Limits for the linear or logarithmic scale. Setting either limit
+            disables symmetry. A linear norm instance controls its own limits.
         shading : str, default: "flat"
             Matplotlib shading mode; ``"flat"`` pairs the data with the given edges.
         **kwargs
