@@ -460,7 +460,7 @@ class ResultDiscovery:
                     continue
                 recipe, paths = recipes[row.calculator_signature_hash]
                 raw = RecordRef(tuple(json.loads(row.identity_json)), recipe.hash, version_id=row.version_id)
-                if raw.to_json() in pending:
+                if pending and not pending.isdisjoint(SaveOperation.receipt_texts(raw)):
                     continue
                 pinned = SavedResultRef(namespace, raw)
                 # Sibling outputs and repeated uses can share a frame with large

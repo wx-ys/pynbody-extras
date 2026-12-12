@@ -2,11 +2,59 @@
 
 from __future__ import annotations
 
+import sqlite3
+from dataclasses import replace
+
 import pytest
+from sqlalchemy import event
 from test_database import write_snapshot
 
 import pynbodyext as pe
+from pynbodyext.database import DatabasePersistenceError
 from pynbodyext.properties import ParamSum
+
+
+@pytest.mark.parametrize("operation", ["where", "pinned", "get", "recover"])
+def test_pending_halo_receipt_uses_typed_identity_across_signed_zero(tmp_path, monkeypatch, operation):
+    sim = write_snapshot(tmp_path / "snap")
+    halo = sim[[2, 0, 2]]
+    calc = ParamSum("mass")
+
+    def fail(*args):
+        raise OSError("confirmation unavailable")
+
+    with pe.Database(tmp_path / "db") as db:
+        halo._halo_number = -0.0
+        with pytest.warns(UserWarning, match="replayable selection"):
+            first = calc.run(halo).save(db)
+        halo._halo_number = 0.0
+        with monkeypatch.context() as patch:
+            patch.setattr(db, "_finish_save", fail)
+            with pytest.warns(UserWarning, match="replayable selection"), pytest.raises(DatabasePersistenceError) as err:
+                calc.run(halo).save(db)
+        receipt = err.value.result_ref
+        other = replace(receipt, sim_signature=first.sim_signature)
+        assert other == receipt and other.to_json() != receipt.to_json()
+        assert db.results.where(ref=first).one().ref.record_ref == first
+        if operation == "where":
+            assert not db.results.where()
+        elif operation == "pinned":
+            assert not db.results.where(ref=receipt)
+        elif operation == "get":
+            selected = next(iter(db.snapshots["snap"].selections))
+            # One pointer expands to two JSON spellings, forcing separate SQL batches.
+            event.listen(db._engine, "checkout", lambda conn, *_: conn.setlimit(sqlite3.SQLITE_LIMIT_VARIABLE_NUMBER, 1))
+            with pytest.raises(DatabasePersistenceError) as blocked:
+                selected.results[calc]
+            assert blocked.value.operation_id == err.value.operation_id
+        else:
+            event.listen(db._engine, "checkout", lambda conn, *_: conn.setlimit(sqlite3.SQLITE_LIMIT_VARIABLE_NUMBER, 16))
+            for number in (0, False):
+                wrong = (*receipt.sim_signature[:-2], number, receipt.sim_signature[-1])
+                with pytest.raises(KeyError):
+                    db.recover(replace(receipt, sim_signature=wrong))
+            db.recover(other)
+            assert db.results.where().one().ref.record_ref == receipt
 
 
 def test_study_rechecks_current_after_preflight_and_validates_run_receipt_once(tmp_path, monkeypatch):

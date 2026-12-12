@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from sqlalchemy import Boolean, ForeignKey, String, Text, UniqueConstraint
@@ -11,6 +12,8 @@ from pynbodyext.orm.models import Catalogue, CatalogueObject, DataObject, Recipe
 
 if TYPE_CHECKING:
     from sqlalchemy import ColumnElement
+
+    from pynbodyext.core.calculate.store import RecordRef
 
 
 class Base(DeclarativeBase):
@@ -47,6 +50,21 @@ class SaveOperation(Base):
     def pending_receipt(cls) -> ColumnElement[bool]:
         """Unconfirmed writes hide their receipt. Reuse never hides an existing result."""
         return cls.completed.is_(False) & cls.reused.is_(False) & cls.ref_json.is_not(None)
+
+    @staticmethod
+    def receipt_texts(ref: RecordRef) -> tuple[str, ...]:
+        """Match historical JSON spellings of one typed Database receipt.
+
+        Only a halo number can be a float. JSON preserves the sign of zero
+        while RecordRef equality deliberately treats both signs as one ID.
+        """
+        text = ref.to_json()
+        signature = ref.sim_signature
+        if len(signature) >= 3 and signature[-3] == "halo" and type(signature[-2]) is float and signature[-2] == 0.0:
+            opposite = replace(ref, sim_signature=(*signature[:-2], -signature[-2], signature[-1]))
+            if opposite == ref:
+                return text, opposite.to_json()
+        return (text,)
 
 
 class CatalogueBinding(Base):

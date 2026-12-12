@@ -646,11 +646,12 @@ class Database:
         if ref.version_id is None:
             raise ValueError("recovery requires a pinned receipt")
         with self._repo.session() as session:
-            ops = list(session.scalars(select(SaveOperation).where(SaveOperation.ref_json == ref.to_json())))
-        if not ops:
+            receipts = SaveOperation.receipt_texts(ref)
+            ids = list(session.scalars(select(SaveOperation.id).where(SaveOperation.ref_json.in_(receipts))))
+        if not ids:
             raise KeyError("receipt has no registered save operation in this database")
-        for op in ops:
-            self._finish_save(op.id)
+        for operation_id in ids:
+            self._finish_save(operation_id)
 
     def _owned_ref(self, ref: RecordRef | SavedResultRef) -> RecordRef:
         if isinstance(ref, SavedResultRef):
@@ -736,16 +737,17 @@ class Database:
                     if row.record_key != row.version_key:
                         raise SignatureMismatchError("current cache pointer conflicts with its saved version")
                     refs[row.record_key] = replace(pending[row.record_key], version_id=row.version_id)
-                if refs:
-                    receipts = {ref.to_json(): key for key, ref in refs.items()}
+                receipts = {text: key for key, ref in refs.items() for text in SaveOperation.receipt_texts(ref)}
+                unfinished: dict[str, str] = {}
+                for texts in key_batches(connection, receipts):
                     operations = connection.execute(
                         select(SaveOperation.ref_json, SaveOperation.id).where(
                             SaveOperation.pending_receipt(),
-                            SaveOperation.ref_json.in_(receipts),
+                            SaveOperation.ref_json.in_(texts),
                         )
                     )
-                    unfinished = {receipts[row.ref_json]: row.id for row in operations}
-                    found.update({key: _CurrentResult(ref, unfinished.get(key)) for key, ref in refs.items()})
+                    unfinished.update((receipts[row.ref_json], row.id) for row in operations)
+                found.update({key: _CurrentResult(ref, unfinished.get(key)) for key, ref in refs.items()})
         return found
 
     def _read_version(self, ref: RecordRef, signature: CalculatorSignature) -> ResultRecord:
