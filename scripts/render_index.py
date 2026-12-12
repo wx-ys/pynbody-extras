@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import argparse
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING or __package__:
@@ -56,9 +58,20 @@ def check_index(content: str) -> None:
         raise ValueError("docs/work/INDEX.md is stale; run `make docs-index`")
 
 
-def write_index(content: str) -> None:
-    INDEX.write_text(content, encoding="utf-8")
-    print(INDEX)
+def write_index() -> None:
+    """Publish a complete file and retry once if the input changed during rendering."""
+    content = render(load_items())
+    with TemporaryDirectory(dir=INDEX.parent, prefix="_index-") as folder:
+        pending = Path(folder) / INDEX.name
+        for _ in range(2):
+            pending.write_text(content, encoding="utf-8")
+            pending.replace(INDEX)
+            latest = render(load_items())
+            if latest == content:
+                print(INDEX)
+                return
+            content = latest
+    raise ValueError("work items changed repeatedly during publication; rerun scripts/render_index.py")
 
 
 def main() -> None:
@@ -67,11 +80,10 @@ def main() -> None:
     args = parser.parse_args()
 
     try:
-        content = render(load_items())
         if args.check:
-            check_index(content)
+            check_index(render(load_items()))
         else:
-            write_index(content)
+            write_index()
     except (ValueError, KeyError) as exc:
         raise SystemExit(str(exc)) from exc
 

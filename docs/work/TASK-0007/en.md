@@ -21,7 +21,7 @@ The [decision record](../../adr/0031-replay-and-display-boundaries.md) compares 
 - The runtime hooks now own parameter preparation for all three node roles. Both notebook styles share block iteration and dispatch. The individual styles retain their markup and escaping rules.
 - Database operations size key batches on the caller's connection. Pending writes stay hidden until confirmation, including through the other spelling of floating zero. Typed identity checks reject conflicting records before replay or discovery. Stored bytes and schema are unchanged.
 - The image layer aligns typed masks once and fits each named color scale once per draw. Recheck earlier plots that used one-sided named log bounds, named composite color bars, or typed binned masks with generic deconvolution or compositing.
-- Work-item creation, validation and archiving share the same ID rules. Recheck the target branch when integrating concurrent worktrees.
+- Work-item creation, validation and archiving share the same ID rules. Index publication now reads the queue itself and checks it again after replacing the file. Archiving checks for a reopened item before modifying history. Recheck the target branch when integrating concurrent worktrees.
 
 ## Review queue
 

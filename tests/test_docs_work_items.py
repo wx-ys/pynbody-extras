@@ -218,7 +218,8 @@ def test_allocator_refuses_to_create_an_unrepresentable_id(ledger: Path, tmp_pat
     assert not list((tmp_path / "docs/work").glob("TASK-*"))
 
 
-def test_archiving_does_not_restore_a_stale_queue_after_git_checks(ledger: Path, tmp_path: Path) -> None:
+@pytest.mark.parametrize("stage", ["git", "render", "ledger", "reopen"])
+def test_archiving_does_not_restore_a_stale_queue_after_git_checks(ledger: Path, tmp_path: Path, stage: str) -> None:
     shutil.copyfile(ROOT / "pyproject.toml", tmp_path / "pyproject.toml")
     result = run(tmp_path, "scripts/new_work_item.py", "--type", "task", "--title-en", "Work", "--title-zh", "任务")
     assert result.returncode == 0, result.stderr
@@ -226,22 +227,56 @@ def test_archiving_does_not_restore_a_stale_queue_after_git_checks(ledger: Path,
     meta = json.loads(path.read_text(encoding="utf-8"))
     meta.update(status="done", completed="2026-11-12")
     path.write_text(json.dumps(meta), encoding="utf-8")
-    script = """import json, shutil
+    script = """import json, shutil, sys
 from scripts import archive_work_item as archive, render_index
 
-def archive_commit(folder):
+stage = sys.argv.pop(1)
+def publish_task(folder):
     other = shutil.copytree(folder, folder.with_name("TASK-0002"))
     path = other / "meta.json"
     item = json.loads(path.read_text(encoding="utf-8"))
     item.update(id=other.name, status="draft", completed=None)
     path.write_text(json.dumps(item), encoding="utf-8")
-    render_index.write_index(render_index.render(render_index.load_items()))
+    render_index.write_index()
+
+def archive_commit(folder):
+    if stage == "git":
+        publish_task(folder)
     return "a" * 40
 
+render = render_index.render
+def interleaved_render(items):
+    content = render(items)
+    render_index.render = render
+    folder = archive.work.WORK / "TASK-0001"
+    if stage == "reopen":
+        path = folder / "meta.json"
+        item = json.loads(path.read_text(encoding="utf-8"))
+        item.update(status="draft", completed=None)
+        path.write_text(json.dumps(item), encoding="utf-8")
+    else:
+        publish_task(folder)
+    return content
+
+if stage in ("render", "reopen"):
+    render_index.render = interleaved_render
+
+append = archive.append_row
+def append_row(*args, **kwargs):
+    append(*args, **kwargs)
+    if stage == "ledger" and kwargs["chinese"]:
+        publish_task(archive.work.WORK / "TASK-0001")
+
 archive.archive_commit = archive_commit
+archive.append_row = append_row
 archive.main()
 """
-    saved = run(tmp_path, "-c", script, "--id", "TASK-0001")
+    saved = run(tmp_path, "-c", script, stage, "--id", "TASK-0001")
+    if stage == "reopen":
+        assert saved.returncode == 1 and "changed" in saved.stderr, saved.stdout + saved.stderr
+        assert json.loads(path.read_text(encoding="utf-8"))["status"] == "draft"
+        assert not list(ledger.iterdir())
+        return
     assert saved.returncode == 0, saved.stderr
     assert "TASK-0002" in (tmp_path / "docs/work/INDEX.md").read_text(encoding="utf-8")
     assert run(tmp_path, "scripts/check_docs.py").returncode == 0

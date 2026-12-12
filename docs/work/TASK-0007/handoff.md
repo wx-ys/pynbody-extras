@@ -31,3 +31,10 @@ A separate syntax-tree scan found no remaining exact duplicate function bodies s
 - Version synchronization, `uv lock --check`, Ruff, mypy on all 151 package files, separate Ruff and mypy checks of the five edited scripts, `scripts/check_docs.py` and `git diff --check` passed.
 - Both quickstarts passed. A reopened database served stored snapshot, subset and halo results without loading particles. The three-node timeline kept the unbound catalogue at snapshot 97 between masses of 6 and 3 solar masses. Two manual pages gave one cache hit and one miss.
 - 待人工复核核心模块的局部清理。执行入口迁移和身份字段切分另列提案。示例使用合成数据，真实 TNG 子树的对照仍由 TASK-0006 跟踪。
+
+## 2026-12-13 · [PR #64](https://github.com/wx-ys/pynbody-extras/pull/64) review / 归档并发复核
+
+- Two additional red cases reproduced an older index overwriting a new record during rendering or ledger updates. A third reproduced an item reopening during publication and still being archived.
+- The writer reads its own inputs, replaces the complete index from a temporary sibling directory and compares against fresh metadata. It retries once and reports repeated changes. Publish before the history writes since completed items already have no index row. Verify the source again before archiving. All 20 work-item tests passed. Independent review confirmed the cases.
+- Five nested identity probes failed during ORM registration as required and three valid controls succeeded. The store permits recursive tuples, while Database inputs use scalar root fields and halo numbers. Twenty-one malformed-ID probes yielded handled errors. A real Git fixture retained only the open row after archive.
+- 并行工作树仍需协调编号。每个任务目录与同一对历史文件各由一名写入者负责。索引替换只保证单个文件完整，不能将两份历史文件和目录删除合并为一个事务。
