@@ -146,3 +146,39 @@ def test_parameter_specs_are_cached_per_class() -> None:
     assert "j" in names, f"subclass parameter lost to the base cache: {names}"
     assert "k" in names
     assert "move_all" in names
+
+
+def test_role_parameters_use_one_runtime_lifecycle(monkeypatch):
+    """Measure a transform on three particles while applying it to all six."""
+    from calculate_helpers import MassSum, RBelow, make_sim
+
+    from pynbodyext.core.calculate import FilterBase, PropertyBase
+
+    events = []
+
+    @TransformBase.dataclass
+    class Shift(TransformBase):
+        def build_handle(self, sim, target, params=None):
+            events.append(("apply", len(sim), len(target)))
+            return target.translate([1.0, 0.0, 0.0])
+
+    def observe(role):
+        prepare = role.prepare_params
+
+        def record(self, sim, values):
+            events.append((role.__name__, len(sim)))
+            return prepare(self, sim, values)
+
+        monkeypatch.setattr(role, "prepare_params", record)
+
+    roles = (FilterBase, PropertyBase, TransformBase)
+    for role in roles:
+        observe(role)
+
+    sim = make_sim()
+    value = MassSum().transform(Shift().measure_with(RBelow(3.0)))(sim)
+    assert value == 15.0
+    assert events == [("FilterBase", 6), ("TransformBase", 3), ("apply", 3, 6), ("PropertyBase", 6)]
+    # The retired per-role path bypasses prepare_resolved_params and the
+    # transform's measurement context. All custom roles use the hooks above.
+    assert not [role.__name__ for role in roles if hasattr(role, "_resolve_params_runtime")]

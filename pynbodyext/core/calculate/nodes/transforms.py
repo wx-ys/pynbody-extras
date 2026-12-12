@@ -278,10 +278,6 @@ class TransformBase(RuntimeCalculatorBase[TransformResult[HandleT], HandleT], Ge
         transform_runtime = cast("TransformRuntime", runtime)
         return self.prepare_params(transform_runtime.measure_sim, values)
 
-    def _resolve_params_runtime(self, ctx: ExecutionContext, input: NodeInput) -> Any:
-        values = self.resolve_dynamic_params(ctx, input)
-        return self.prepare_params(input.active_sim, values)
-
     def build_handle(self, sim: SimSnap, target: TransformTarget, params: Mapping[str, Any] | None = None) -> HandleT:
         """Apply the transform and return a handle."""
         raise NotImplementedError(

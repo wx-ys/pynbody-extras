@@ -157,11 +157,6 @@ class PropertyBase(RuntimeCalculatorBase[TProp, TProp], Generic[TProp], ABC):
         """Compute the property value through the transition runtime hook."""
         return self._calculate_runtime(runtime.sim, params, runtime.ctx, runtime.input)
 
-    def _resolve_params_runtime(self, ctx: ExecutionContext, input: NodeInput) -> Mapping[str, Any] | None:
-        sim = input.active_sim
-        values = self.resolve_dynamic_params(ctx, input)
-        return self.prepare_params(sim, values)
-
     @classmethod
     def as_property(cls, other: object | None) -> PropertyBase[Any]:
         """Coerce constants and calculators into property expression nodes."""
