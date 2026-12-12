@@ -31,7 +31,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from ._arrays import aligned_values, shape_hint, value_limits
+from ._arrays import aligned_mask, aligned_values, shape_hint, value_limits
 from .cmaps import as_norm, get_cmap, norm_from_stretch, to_rgba
 from .display import add_colorbar
 from .ops import ImageOps
@@ -459,7 +459,8 @@ class ComposeOps(ImageOps):
             How each map becomes colours; *style* describes this image.  A bare
             colour-map name is accepted, so ``style="inferno"`` is enough.
         mask : array_like, optional
-            Weight of this image in ``[0, 1]``; defaults to the soft line split.
+            Weight of this image in ``[0, 1]``, defaulting to the soft line split.
+            A binned weight map is oriented to match the image.
         line_angle : float, default: 45.0
             Angle of that split, in degrees (see :meth:`masks`).
         width : float, default: 0.1
@@ -487,7 +488,7 @@ class ComposeOps(ImageOps):
             aligned_values(other),
             style1=style,
             style2=other_style,
-            mask=mask,
+            mask=aligned_mask(mask),
             line_angle=line_angle,
             width=width,
         )
@@ -588,6 +589,8 @@ class ComposeOps(ImageOps):
         :func:`~pynbodyext.plot.image.compose.imshow_compose` :
             The array-level form.
         """
+        if "mask" in kwargs:
+            kwargs["mask"] = aligned_mask(kwargs["mask"])
         return imshow_compose(
             self.image,
             aligned_values(other),

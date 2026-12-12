@@ -21,6 +21,7 @@ __all__ = [
     "FWHM_PER_SIGMA",
     "as_2d",
     "as_pair",
+    "aligned_mask",
     "aligned_values",
     "bin_centers",
     "checked_edges",
@@ -139,6 +140,11 @@ def aligned_values(value: MapLike) -> np.ndarray:
     from .data import as_image  # local import: data.py imports this module
 
     return np.asarray(as_image(value).data, dtype=float)
+
+
+def aligned_mask(mask: MaskLike) -> np.ndarray | None:
+    """Orient a method's optional pixel mask, preserving fractional weights."""
+    return None if mask is None else aligned_values(mask)
 
 
 # ---------------------------------------------------------------------------

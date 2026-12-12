@@ -38,7 +38,7 @@ import numpy as np
 
 from pynbodyext.util.deps import POWERBIN_AVAILABLE
 
-from ._arrays import aligned_values, bin_centers, resolve_edges, shape_hint, typical_width
+from ._arrays import aligned_mask, aligned_values, bin_centers, resolve_edges, shape_hint, typical_width
 from .display import DisplayOps
 from .ops import ImageDataView, ImageOps
 
@@ -542,7 +542,7 @@ class AdaptiveOps(ImageOps):
             target_capacity=target_capacity,
             target_signal=target_signal,
             target_nbins=target_nbins,
-            mask=None if mask is None else aligned_values(mask),
+            mask=aligned_mask(mask),
             min_signal=min_signal,
             method=method,
             x_edges=self.x_edges,

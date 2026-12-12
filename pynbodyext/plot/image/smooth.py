@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING, Any, Literal
 import numpy as np
 from scipy import ndimage
 
-from ._arrays import aligned_values, as_2d, as_pair, masked_filter, resolve_sigma, validity_mask, value_limits
+from ._arrays import aligned_mask, as_2d, as_pair, masked_filter, resolve_sigma, validity_mask, value_limits
 from .ops import ImageOps
 
 if TYPE_CHECKING:
@@ -389,11 +389,6 @@ def _factor_pair(factor: int | tuple[int, int]) -> tuple[int, int]:
     return (pair, pair) if isinstance(pair, int) else pair
 
 
-def _mask(mask: MaskLike) -> np.ndarray | None:
-    """Bring a mask into image orientation, accepting a binned array as well."""
-    return None if mask is None else aligned_values(mask)
-
-
 @dataclass(frozen=True)
 class SmoothOps(ImageOps):
     """The smoothing family of an image: ``image.smooth.gaussian(fwhm=2)``.
@@ -457,7 +452,7 @@ class SmoothOps(ImageOps):
             fwhm=fwhm,
             truncate=truncate,
             mode=mode,
-            mask=_mask(mask),
+            mask=aligned_mask(mask),
             pixel_scale=self.kernel_scale(),
         )
         return self.image._derived(
@@ -491,7 +486,7 @@ class SmoothOps(ImageOps):
         --------
         :func:`~pynbodyext.plot.image.smooth.box_smooth` : the array-level form.
         """
-        smoothed = box_smooth(self.image.data, size, mode=mode, mask=_mask(mask))
+        smoothed = box_smooth(self.image.data, size, mode=mode, mask=aligned_mask(mask))
         return self.image._derived(smoothed, "box_smooth", {"size": size, "mode": mode, "mask": mask})
 
     def median(self, size: int | tuple[int, int] = 3, *, mode: str = "nearest", mask: MaskLike = None) -> ImageData:
@@ -526,7 +521,7 @@ class SmoothOps(ImageOps):
         --------
         :func:`~pynbodyext.plot.image.smooth.median_filter` : the array-level form.
         """
-        filtered = median_filter(self.image.data, size, mode=mode, mask=_mask(mask))
+        filtered = median_filter(self.image.data, size, mode=mode, mask=aligned_mask(mask))
         return self.image._derived(filtered, "median_filter", {"size": size, "mode": mode, "mask": mask})
 
     def downsample(self, factor: int | tuple[int, int] = 2, *, func: str = "mean") -> ImageData:
