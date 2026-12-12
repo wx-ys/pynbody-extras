@@ -626,9 +626,9 @@ def resolve_norm(
     """Work out the norm to draw *data* with, and its limits when it is logarithmic.
 
     ``norm=`` and ``log=True`` are two ways of saying the same thing and cannot be
-    combined.  ``log=True`` builds a ``LogNorm`` over the positive part of the data
-    (or over ``vmin``/``vmax`` when they are given); a ``LogNorm`` handed in through
-    ``norm=`` is recognised so that callers can compute geometric contour levels.
+    combined.  Both ``log=True`` and ``norm="log"`` use the positive part of the
+    data for each unspecified bound. A supplied ``LogNorm`` keeps its identity
+    so that several artists can share its scale.
 
     Returns
     -------
@@ -639,21 +639,20 @@ def resolve_norm(
     """
     from matplotlib.colors import LogNorm
 
-    norm = as_norm(norm)  # "log" and friends arrive as scale names, not instances
-    if norm is not None and log:
-        raise ValueError("Pass either 'norm' or log=True, not both: they describe the same scale twice.")
-    if norm is None and not log:
-        return None, None
-    if norm is None:
-        limits = positive_limits(data, vmin=vmin, vmax=vmax)
-        return LogNorm(vmin=limits[0], vmax=limits[1]), limits
+    supplied_instance = norm is not None and not isinstance(norm, str)
+    norm = as_norm(norm)
+    if log:
+        if norm is not None:
+            raise ValueError("Pass either 'norm' or log=True, not both: they describe the same scale twice.")
+        norm = as_norm("log")
     if isinstance(norm, LogNorm):
-        low = vmin if vmin is not None else norm.vmin
-        high = vmax if vmax is not None else norm.vmax
-        if low is None or high is None:
-            limits = positive_limits(data)
-        else:
-            limits = positive_limits(data, vmin=low, vmax=high)
+        if supplied_instance:
+            # Preserve the caller-owned norm's existing pairwise fallback.
+            vmin = vmin if vmin is not None else norm.vmin
+            vmax = vmax if vmax is not None else norm.vmax
+            if vmin is None or vmax is None:
+                vmin = vmax = None
+        limits = positive_limits(data, vmin=vmin, vmax=vmax)
         if norm.vmin is None or norm.vmax is None:  # colours and levels share one range
             norm.vmin, norm.vmax = limits
         return norm, limits

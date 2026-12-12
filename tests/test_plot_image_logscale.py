@@ -229,6 +229,28 @@ def test_log_scale_measures_only_missing_bounds_over_finite_positive_pixels(boun
         plt.close(fig)
 
 
+@pytest.mark.parametrize(("bounds", "expected"), [({"vmin": 1}, (1, 8)), ({"vmax": 10}, (2, 10))])
+def test_named_log_scale_preserves_one_bound_for_images_contours_and_bars(bounds, expected) -> None:
+    source = ImageData(np.array([[-1.0, 2.0], [3.0, 8.0]]))
+    fig, axes = plt.subplots(1, 3)
+    try:
+        image = source.display.draw(ax=axes[0], norm="log", colorbar=True, **bounds)
+        contour = source.display.contour(ax=axes[1], norm="log", levels=3, **bounds)
+        bar = add_colorbar(source, ax=axes[2], norm="log", **bounds)
+
+        assert image.get_clim() == expected
+        assert image.colorbar.ax.get_ylim() == pytest.approx(expected)
+        np.testing.assert_allclose(contour.levels, np.geomspace(*expected, 4))
+        assert bar.ax.get_ylim() == pytest.approx(expected)
+    finally:
+        plt.close(fig)
+
+
+def test_named_log_scale_rejects_nonpositive_explicit_lower_limit() -> None:
+    with pytest.raises(ValueError, match="0 < vmin"):
+        density().display.draw(norm="log", vmin=0)
+
+
 def test_linear_and_log_images_keep_independent_limits_on_one_axes() -> None:
     source = ImageData(np.array([[-1.0, 2.0], [3.0, 8.0]]))
     fig, ax = plt.subplots()
