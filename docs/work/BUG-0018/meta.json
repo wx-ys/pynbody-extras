@@ -1,16 +1,16 @@
 {
   "id": "BUG-0018",
   "type": "bug",
-  "status": "review",
+  "status": "done",
   "title_en": "Honor gravity tree parameters supplied by the caller",
   "title_zh": "让引力树使用调用者指定的参数",
   "owner": "",
   "issue": 0,
   "created": "2026-12-13",
   "updated": "2026-12-13",
-  "completed": null,
-  "resolution": null,
-  "pr": null,
+  "completed": "2026-12-13",
+  "resolution": "fixed",
+  "pr": 63,
   "related": [
     "TASK-0004"
   ],

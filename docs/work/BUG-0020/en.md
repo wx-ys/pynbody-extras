@@ -15,3 +15,5 @@ Use `ImageData(np.array([[-1., 2.], [3., 8.]]), extent=(0, 2, 0, 2))`. With `col
 ## Outcome
 
 Each drawing path resolves the scale once. A supplied linear Normalize instance controls its bounds. Otherwise explicit limits take precedence over symmetry. With just one bound the other follows the valid pixels. Symmetric mode uses the largest finite absolute value. The artist and its color bar share the same scale.
+
+[PR #63](https://github.com/wx-ys/pynbody-extras/pull/63) merged. The linear limit tests passed for artists and color bars. Named scales are tracked separately in [TASK-0007](../TASK-0007/en.md). [Verification](handoff.md)

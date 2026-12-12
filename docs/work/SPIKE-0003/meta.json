@@ -1,16 +1,16 @@
 {
   "id": "SPIKE-0003",
   "type": "spike",
-  "status": "review",
+  "status": "done",
   "title_en": "Choose the transaction boundary for bulk catalogue registration",
   "title_zh": "确定大目录批量登记的事务边界",
   "owner": "",
   "issue": 0,
   "created": "2026-12-13",
   "updated": "2026-12-13",
-  "completed": null,
-  "resolution": null,
-  "pr": null,
+  "completed": "2026-12-13",
+  "resolution": "implemented",
+  "pr": 63,
   "related": [
     "TASK-0004"
   ],

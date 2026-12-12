@@ -18,3 +18,5 @@ For a silent mismatch, change only the dark matter count to 128 in both header c
 ## Outcome
 
 [ADR-030](../../adr/0030-filter-family-views.md) records the approved native family view and signature version 1. The public mask, original selection order and duplicate members are preserved. Previous pinned receipts remain readable. The new signature prevents an automatic hit against earlier measurements. A read of an array held at both the root and the selected family raises `ValueError`. The failed result is never stored. The caller's root and unrelated fields remain available. Measure global and gas density on independent working views.
+
+[PR #63](https://github.com/wx-ys/pynbody-extras/pull/63) merged. The family-view, field-conflict and cache tests passed. [Verification](handoff.md)

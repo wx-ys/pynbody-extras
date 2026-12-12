@@ -4,19 +4,21 @@
 
 [Open work / 待办任务](../work/INDEX.md) · [History / 历史记录](../history/README.zh-CN.md)
 
-Review the four P1 changes together. Check earlier gas measurements and nondefault gravity runs before reusing their results. Then compare one real TNG50 branch with the source catalogue.
+Review the local changes and decide the two core proposals separately. Check a known TNG50 branch before interpreting a new timeline.
 
-优先复核四项 P1 修复。复用旧结果前，先核对气体字段与指定过非默认参数的引力计算。随后用一棵真实 TNG50 子树核对目录与主分支。
+先复核本轮改动，再分别决定两项核心提案。解释新时间轴之前，先对照一棵已知的 TNG50 子树。
 
 | Priority | Work item / 工作项 | Review focus / 复核重点 |
 | --- | --- | --- |
-| P1 | [BUG-0019](../work/BUG-0019/zh-CN.md) · Gas fields / 气体字段 | Compare the same gas particles with and without the filter. 核对同一批粒子的原生字段、单位和根索引，复测缓存命中。 |
-| P1 | [BUG-0018](../work/BUG-0018/zh-CN.md) · Gravity / 引力树 | Capture effective tree parameters. 检查请求的叶容量和多极阶数是否实际生效。 |
-| P1 | [BUG-0020](../work/BUG-0020/zh-CN.md) · Color limits / 图像色限 | Check artist and color bar bounds together. 对照三种绘图入口的图元与色条。 |
-| P1 | [SPIKE-0003](../work/SPIKE-0003/zh-CN.md) · Catalogue writes / 目录写入 | Check partial commits and retry. 中断保留已登记对象，重试保持原有编号与顺序。 |
 | Review | [TASK-0007](../work/TASK-0007/zh-CN.md) · [ADR-031](../adr/0031-replay-and-display-boundaries.md) | Verify typed receipts, SQLite limits, notebook dispatch and image orientation. 核对带类型回执、SQLite 参数上限、卡片分发与图像方向。 |
 | Science | [TASK-0006](../work/TASK-0006/zh-CN.md) · TNG50 | Validate a real main branch before interpreting results. 选一棵已知子树，逐点核对主分支、缺测原因和固定版本。 |
 | P2 | [SPIKE-0004](../work/SPIKE-0004/zh-CN.md) · [TASK-0005](../work/TASK-0005/zh-CN.md) · [SPIKE-0005](../work/SPIKE-0005/zh-CN.md) | Review the proposed runtime split and identity layout separately from the local HTML change. 运行时循环拆分和身份字段切分需分别决策。HTML 分发已在原模块内收敛，待评审。 |
+
+## Prior results / 既有结果
+
+[PR #63](https://github.com/wx-ys/pynbody-extras/pull/63) passed on Windows, Ubuntu and macOS. Recheck earlier [gas measurements](../work/BUG-0019/en.md) and [nondefault gravity runs](../work/BUG-0018/en.md) before reuse. The [linear color limits](../work/BUG-0020/en.md) and [catalogue retry policy](../work/SPIKE-0003/en.md) are also verified.
+
+PR #63 已通过三平台验证。复用历史结果前，先核对[气体字段](../work/BUG-0019/zh-CN.md)与[非默认引力参数](../work/BUG-0018/zh-CN.md)。[线性色限](../work/BUG-0020/zh-CN.md)与[目录写入重试](../work/SPIKE-0003/zh-CN.md)已验证。
 
 ## Implementation references / 实现依据
 
