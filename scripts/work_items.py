@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -18,10 +19,41 @@ DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 def active_metadata() -> Iterator[Path]:
-    """Leave invalid JSON handling to each command."""
-    for path in sorted(WORK.glob("*/meta.json")):
-        if not path.parent.name.startswith("_"):
+    """A numbered directory claims its ID even before meta.json is written."""
+    for folder in sorted(WORK.iterdir()):
+        if folder.name.startswith("_") or not folder.is_dir():
+            continue
+        path = folder / "meta.json"
+        if ID_RE.fullmatch(folder.name) or path.is_file():
             yield path
+
+
+def validate_identity(item_id: str, kind: object) -> None:
+    """Use the same ID/type contract for active records and both history ledgers."""
+    if not ID_RE.fullmatch(item_id):
+        raise ValueError(f"invalid id {item_id!r}")
+    if not isinstance(kind, str) or PREFIX.get(kind) != item_id.partition("-")[0]:
+        raise ValueError(f"invalid type {kind!r} for {item_id}")
+
+
+def read_metadata(path: Path) -> dict[str, Any]:
+    """Read the record even if the folder and metadata claim different IDs."""
+    meta = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(meta, dict):
+        raise ValueError("expected a JSON object")
+    return meta
+
+
+def load_item(path: Path) -> dict[str, Any]:
+    """Only verified identities may be published to the index or history."""
+    try:
+        meta = read_metadata(path)
+        if meta.get("id") != path.parent.name:
+            raise ValueError(f"meta.id {meta.get('id')!r} does not match {path.parent.name}")
+        validate_identity(meta["id"], meta.get("type"))
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"{path}: {exc}") from exc
+    return meta
 
 
 def history_paths(month: str) -> tuple[Path, Path]:

@@ -157,3 +157,62 @@ archive.main()
     assert message in result.stderr
     assert path.read_text(encoding="utf-8") == metadata
     assert not list(ledger.iterdir())
+
+
+def test_incomplete_folder_keeps_its_number_and_blocks_index_replacement(ledger: Path, tmp_path: Path) -> None:
+    work = tmp_path / "docs/work"
+    (work / "TASK-0007").mkdir()
+    index = work / "INDEX.md"
+    original = index.read_bytes()
+    checked = run(tmp_path, "scripts/check_docs.py")
+    assert checked.returncode == 1 and "TASK-0007" in checked.stdout and "meta.json" in checked.stdout
+    created = run(tmp_path, "scripts/new_work_item.py", "--type", "task", "--title-en", "Work", "--title-zh", "任务")
+    assert created.returncode == 0, created.stderr
+    assert Path(created.stdout.strip()).name == "TASK-0008"
+    rendered = run(tmp_path, "scripts/render_index.py")
+    assert rendered.returncode == 1 and "TASK-0007" in rendered.stderr
+    assert index.read_bytes() == original
+
+
+def test_archived_type_must_match_the_id_in_each_language(ledger: Path, tmp_path: Path) -> None:
+    (ledger / "2026-11.md").write_text(row("TASK-0001"), encoding="utf-8")
+    (ledger / "2026-11.zh-CN.md").write_text(row("TASK-0001").replace("| task |", "| bug |"), encoding="utf-8")
+    result = run(tmp_path, "scripts/check_docs.py")
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "2026-11.zh-CN.md" in result.stdout and "TASK-0001" in result.stdout and "bug" in result.stdout
+
+
+@pytest.mark.parametrize("defect", ["wrong-type", "incomplete-neighbour"])
+def test_invalid_identity_fails_before_history_or_index_writes(ledger: Path, tmp_path: Path, defect: str) -> None:
+    work = tmp_path / "docs/work"
+    shutil.copyfile(ROOT / "pyproject.toml", tmp_path / "pyproject.toml")
+    created = run(tmp_path, "scripts/new_work_item.py", "--type", "task", "--title-en", "Work", "--title-zh", "任务")
+    assert created.returncode == 0, created.stderr
+    path = work / "TASK-0001/meta.json"
+    meta = json.loads(path.read_text(encoding="utf-8"))
+    meta.update(status="done", completed="2026-11-12")
+    if defect == "wrong-type":
+        meta["type"] = "bug"
+        invalid = "TASK-0001"
+    else:
+        invalid = "TASK-0002"
+        (work / invalid).mkdir()
+    path.write_text(json.dumps(meta), encoding="utf-8")
+    index = (work / "INDEX.md").read_bytes()
+    script = """from scripts import archive_work_item as archive
+archive.run_git = lambda command, *args: "a" * 40 if command == "rev-parse" else ""
+archive.main()
+"""
+    result = run(tmp_path, "-c", script, "--id", "TASK-0001")
+    assert result.returncode == 1 and invalid in result.stderr, result.stdout + result.stderr
+    assert path.is_file() and not list(ledger.iterdir())
+    assert (work / "INDEX.md").read_bytes() == index
+    checked = run(tmp_path, "scripts/check_docs.py")
+    assert checked.returncode == 1 and invalid in checked.stdout
+
+
+def test_allocator_refuses_to_create_an_unrepresentable_id(ledger: Path, tmp_path: Path) -> None:
+    (ledger / "2026-11.zh-CN.md").write_text(row("TASK-9999"), encoding="utf-8")
+    result = run(tmp_path, "scripts/new_work_item.py", "--type", "task", "--title-en", "Work", "--title-zh", "任务")
+    assert result.returncode == 1 and "TASK" in result.stderr, result.stdout + result.stderr
+    assert not list((tmp_path / "docs/work").glob("TASK-*"))

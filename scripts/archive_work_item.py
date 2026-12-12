@@ -4,19 +4,18 @@
 from __future__ import annotations
 
 import argparse
-import json
 import re
 import shutil
 import subprocess
-import sys
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-if __package__:
-    from . import work_items as work
+if TYPE_CHECKING or __package__:
+    from . import render_index, work_items as work
 else:
+    import render_index
     import work_items as work
 
 PYPROJECT = work.ROOT / "pyproject.toml"
@@ -84,13 +83,16 @@ def main() -> None:
     if not work.ID_RE.fullmatch(args.item_id):
         raise SystemExit(f"refusing to archive: invalid work item ID {args.item_id!r}")
     folder = work.WORK / args.item_id
-    meta_path = folder / "meta.json"
-    if not meta_path.is_file():
+    # The index already excludes done items. Validate the complete replacement
+    # before changing either ledger or removing the source directory.
+    try:
+        items = render_index.load_items()
+        content = render_index.render(items)
+    except (ValueError, KeyError) as exc:
+        raise SystemExit(f"refusing to archive: {exc}") from exc
+    meta = next((item for item in items if item["id"] == args.item_id), None)
+    if meta is None:
         raise SystemExit(f"unknown work item: {folder}")
-
-    meta = json.loads(meta_path.read_text(encoding="utf-8"))
-    if meta.get("id") != args.item_id:
-        raise SystemExit(f"refusing to archive: meta.id does not match {args.item_id}")
     if meta.get("status") != "done":
         raise SystemExit("refusing to archive: status must be 'done'")
 
@@ -132,7 +134,7 @@ def main() -> None:
         append_row(path, row, month, chinese=chinese)
 
     shutil.rmtree(folder)
-    subprocess.run([sys.executable, str(work.ROOT / "scripts" / "render_index.py")], check=True, cwd=work.ROOT)
+    render_index.write_index(content)
 
     print(f"archived {args.item_id} at {head}")
     print(f"history: {en_path.relative_to(work.ROOT)}")
