@@ -8,5 +8,18 @@ Runtime, SampleTable and ORM read the logical snapshot v1 tuple layout. Compare 
 
 ## Acceptance and verification
 
-- [ ] Compare typed IDs, revisions, aliases, malformed inputs and pinned historical references. Document exact error boundaries and stable digests.
-- [ ] Identify the smallest shared rule. Separate domain validation in ValueCodec, Study export, frame replay and output lookup. Record a review proposal without migrating persisted data.
+- [x] Compare typed IDs, revisions, aliases, malformed inputs and pinned historical references. Document exact error boundaries and stable digests.
+- [x] Identify the smallest shared rule. Separate domain validation in ValueCodec, Study export, frame replay and output lookup. Record a review proposal without migrating persisted data.
+
+## Proposed boundary
+
+`runtime.logical_identity.LogicalSnapshotIdentity.signature` owns the seven-element root. Keep its tag, field order and root length together. If approved, expose just the structural split of root fields and suffix there. All three consumers must move together. A common strict validator would change two policies.
+
+| Reader | Preserved behavior |
+| --- | --- |
+| `runtime.persistence.capture_input` | A partial root uses the seven-field logical marker with a nondefault loader or falls back to session scope. No file verification. |
+| `sample._default_name` | Display JSON fields 2 through 6 and optional view suffix. A short tuple can display the basename `v1`, a numeric timestep can be printed and a malformed digest does not prevent a halo label. |
+| `orm.loading.parse_input_identity` | Reject incomplete roots, blank or non-string IDs, invalid revisions, non-normalized local paths, unsupported suffixes and digests other than 16 lowercase hexadecimal digits. Keep the original number type. |
+| Typed store and consumers | `sim_identity_key` separates int, float, bool and str and equates the two float zeros. ValueCodec owns values, Study cells check UUID, input and recipe, frame replay checks the root and count, output lookup checks the version and cache key. |
+
+Equivalent location aliases share an identity. Revision and loader changes select new keys, while pinned old receipts retain their values. No changes to historical JSON, row names, schemas or display fallback. The typed Database replay checks use ADR-006 independently of this proposal.
