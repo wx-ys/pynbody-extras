@@ -13,7 +13,7 @@ from pynbodyext.orm.loading import parse_input_identity
 from pynbodyext.orm.models import DataObject, Simulation as SimulationRow, Timestep
 
 from .member_models import StagedMemberInput
-from .models import InputInfo, ResultAlias, ResultSummary
+from .models import ResultAlias, ResultSummary
 
 if TYPE_CHECKING:
     from pynbodyext.core.calculate.interfaces import SavedInput
@@ -87,30 +87,13 @@ class Input:
 
         return Catalogues(self)
 
-    def _default_catalogue(self) -> Any:
-        db = self._database
-        db._check()
-        with db._repo.session() as session:
-            info = session.get(InputInfo, self.input_id)
-            default = None if info is None else info.default_catalogue_id
-        catalogues = list(self.catalogues)
-        if default is not None:
-            matches = [c for c in catalogues if c.catalogue_id == default]
-            if len(matches) == 1:
-                return matches[0]
-        if len(catalogues) == 1:
-            return catalogues[0]
-        if not catalogues:
-            raise KeyError("snapshot has no registered catalogues")
-        raise ValueError("ambiguous catalogue; select snap.catalogues[name] or set a default")
-
     @property
     def halos(self) -> Any:
-        return self._default_catalogue().halos
+        return self.catalogues._default().halos
 
     @property
     def subhalos(self) -> Any:
-        return self._default_catalogue().subhalos
+        return self.catalogues._default().subhalos
 
     def load(self, *, location_id: int | None = None) -> Any:
         """Reload the registered root or exact selection, preserving its units."""
@@ -138,7 +121,8 @@ class Input:
         return self
 
     def __repr__(self) -> str:
-        return f"<{self._row.kind} {self.name!r} key={self.key!r}>"
+        row = self._row
+        return f"<{row.kind} {_input_name(row)!r} key={self.key!r}>"
 
 
 class InputCollection:

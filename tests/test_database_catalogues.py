@@ -207,6 +207,50 @@ def test_catalogue_namespaces_and_default_are_explicit(env):
     assert snap.halos[5].key == second.halos[5].key
 
 
+@pytest.mark.parametrize("kind", ["halos", "subhalos"])
+def test_snapshot_catalogue_shortcuts_validate_one_inventory_per_lookup(env, monkeypatch, kind):
+    from unittest.mock import Mock
+
+    db, snap, sim, catalogue = env
+    read = Mock(wraps=db._repo.catalogues)
+    monkeypatch.setattr(db._repo, "catalogues", read)
+    with pytest.raises(KeyError, match="no registered catalogues"):
+        getattr(snap, kind)
+    assert read.call_count == 1
+
+    first = db.register_catalogue(snap, catalogue, name="first")
+    second = db.register_catalogue(snap, catalogue, name="second")
+    with pytest.raises(ValueError, match="ambiguous"):
+        getattr(snap, kind)
+    for cat in (second, first):
+        db.set_default_catalogue(snap, cat.key)
+        read.reset_mock()
+        assert getattr(snap, kind)._catalogue.catalogue_id == cat.catalogue_id
+        read.assert_called_once_with(snap.input_id)
+
+
+@pytest.mark.parametrize("target", ["snapshot", "halo"])
+def test_handle_repr_reads_one_live_metadata_row(env, monkeypatch, target):
+    from unittest.mock import Mock
+
+    db, snap, sim, catalogue = env
+    cat = db.register_catalogue(snap, catalogue, name="groups")
+    if target == "halo":
+        obj = cat.halos[5]
+        expected = f"<halo 5 catalogue='groups' key={obj.key!r}>"
+        method, row_id = "get_catalogue", cat.catalogue_id
+    else:
+        obj = snap
+        expected = f"<snapshot 'snapshot_099' key={snap.key!r}>"
+        method, row_id = "get_input", snap.input_id
+    read = Mock(wraps=getattr(db._repo, method))
+    monkeypatch.setattr(db._repo, method, read)
+    for _ in range(2):
+        read.reset_mock()
+        assert repr(obj) == expected
+        read.assert_called_once_with(row_id)
+
+
 def test_same_membership_can_share_exact_input_but_not_catalogue_handles(env):
     db, snap, sim, catalogue = env
     a = db.register_catalogue(snap, catalogue, name='a')

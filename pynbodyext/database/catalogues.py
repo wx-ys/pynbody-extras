@@ -30,7 +30,7 @@ from pynbodyext.orm.catalogues import typed_object_key
 from pynbodyext.orm.loading import parse_input_identity
 from pynbodyext.orm.models import Catalogue as CatalogueRow, CatalogueObject, DataObject
 
-from .models import CatalogueBinding, ObjectSelection
+from .models import CatalogueBinding, InputInfo, ObjectSelection
 from .objects import Input, Results
 
 if TYPE_CHECKING:
@@ -171,6 +171,23 @@ class Catalogues:
         db = self._snapshot._database
         db._check()
         return db._repo.catalogues(self._snapshot.input_id)
+
+    def _default(self) -> Catalogue:
+        """Resolve the preferred catalogue against one validated inventory."""
+        db = self._snapshot._database
+        db._check()
+        with db._repo.session() as session:
+            default = session.scalar(
+                select(InputInfo.default_catalogue_id).where(InputInfo.input_id == self._snapshot.input_id)
+            )
+        rows = self._rows()
+        if not rows:
+            raise KeyError("snapshot has no registered catalogues")
+        if len(rows) == 1:
+            return Catalogue(db, rows[0].id)
+        if default is not None and any(row.id == default for row in rows):
+            return Catalogue(db, default)
+        raise ValueError("ambiguous catalogue; select snap.catalogues[name] or set a default")
 
     def __iter__(self) -> Any:
         return iter([Catalogue(self._snapshot._database, row.id) for row in self._rows()])
@@ -502,7 +519,10 @@ class Halo(Input):
 
     @property
     def key(self) -> str:
-        return f"{self.catalogue.key}/{self.kind}/{typed_object_key(self.number)}"
+        return self._key_for(self.catalogue.key)
+
+    def _key_for(self, catalogue_key: str) -> str:
+        return f"{catalogue_key}/{self.kind}/{typed_object_key(self.number)}"
 
     @property
     def object_locator(self) -> tuple[str, ...]:
@@ -612,8 +632,8 @@ class Halo(Input):
         return self._materialized().load(location_id=location_id)
 
     def __repr__(self) -> str:
-        self._database._check()
-        return f"<{self.kind} {self.number!r} catalogue={self.catalogue.name!r} key={self.key!r}>"
+        row = self.catalogue._row
+        return f"<{self.kind} {self.number!r} catalogue={row.catalogue_id!r} key={self._key_for(row.identity_key)!r}>"
 
 
 def _bind_object(database: Database, object_id: int, input_id: int) -> None:
