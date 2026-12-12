@@ -26,7 +26,7 @@ what the colour bars are built from.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -69,10 +69,11 @@ class MapStyle:
         Value limits; default to the data range, or to *percentiles*.
     stretch : {"linear", "sqrt", "log", "asinh", "hist"}, default: "linear"
         Display stretch, see :func:`~pynbodyext.plot.image.smooth.normalize`.
-    norm : matplotlib.colors.Normalize, optional
+    norm : matplotlib.colors.Normalize or str, optional
         An explicit colour scale — a ``LogNorm`` for a map that spans decades, say.
-        Mutually exclusive with *stretch*: they describe the same scale, so give one
-        of them.
+        A scale name such as ``"log"`` creates a fresh norm for each map on each
+        draw. Pass a single norm instance to share limits across maps.
+        Mutually exclusive with a non-linear *stretch*.
     percentiles : (float, float), optional
         Percentiles used for whichever limit is not given, e.g. ``(1, 99)``.
     bad : color, optional
@@ -404,7 +405,13 @@ def imshow_compose(
 
     first = aligned_values(data1)
     second = aligned_values(data2)
-    styles = (as_map_style(style1), as_map_style(style2))
+    styles = [as_map_style(style1), as_map_style(style2)]
+    if colorbars:
+        # Matplotlib fits a named norm when colouring its layer. Reuse that
+        # fitted instance for the bar, without mutating a reusable style.
+        for index, style in enumerate(styles):
+            if isinstance(style.norm, str):
+                styles[index] = replace(style, norm=as_norm(style.norm))
     figsize = kwargs.pop("figsize", (6.0, 5.0))
     if ax is None:
         _, ax = plt.subplots(figsize=figsize)
