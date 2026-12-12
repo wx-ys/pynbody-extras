@@ -264,7 +264,10 @@ class Results:
             aliases = select(ResultAlias.calculator_hash, ResultAlias.name).where(
                 ResultAlias.input_id == self._source.input_id
             )
-            names = dict(matching_rows(session, aliases, ResultAlias.calculator_hash, hashes))
+            names = {
+                row.calculator_hash: row.name
+                for row in matching_rows(session, aliases, ResultAlias.calculator_hash, hashes)
+            }
         lines = []
         for row in rows:
             info = json.loads(row.summary_json) if row.summary_json is not None else {"type": "summary unavailable"}
