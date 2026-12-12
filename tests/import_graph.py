@@ -19,8 +19,11 @@ quick.
 from __future__ import annotations
 
 import ast
-from collections.abc import Collection
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Collection
 
 #: The package the helpers below resolve names against.
 PACKAGE = "pynbodyext"
@@ -139,13 +142,40 @@ def runtime_importers(root: Path, *, package_root: Path, eager_only: bool = Fals
     }
 
 
+def cyclic_components(imports: dict[str, list[str]]) -> list[tuple[str, ...]]:
+    """Group mutually reachable modules, ignoring external edges and acyclic singletons."""
+    # For this small graph an iterative walk per source avoids recursion and
+    # also distinguishes a self-import from an isolated vertex.
+    reachable = {}
+    for source, targets in imports.items():
+        seen: set[str] = set()
+        pending = targets.copy()
+        while pending:
+            target = pending.pop()
+            if target in imports and target not in seen:
+                seen.add(target)
+                pending.extend(imports[target])
+        reachable[source] = seen
+
+    groups = {
+        tuple(sorted(target for target in targets if source in reachable[target]))
+        for source, targets in reachable.items()
+        if source in targets
+    }
+    return sorted(groups)
+
+
 if __name__ == "__main__":
     import argparse
     import json
 
     parser = argparse.ArgumentParser(description="Print the package import graph as a JSON adjacency list.")
     parser.add_argument("--eager", action="store_true", help="Exclude function-local imports")
+    parser.add_argument("--cycles", action="store_true", help="List cyclic groups within the package")
     args = parser.parse_args()
     repo = Path(__file__).resolve().parents[1]
     edges = runtime_importers(repo / PACKAGE, package_root=repo, eager_only=args.eager)
-    print(json.dumps({source: sorted(set(targets)) for source, targets in edges.items()}, indent=2))
+    if args.cycles:
+        print(json.dumps(cyclic_components(edges), indent=2))
+    else:
+        print(json.dumps({source: sorted(set(targets)) for source, targets in edges.items()}, indent=2))

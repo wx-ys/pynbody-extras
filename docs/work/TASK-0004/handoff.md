@@ -61,3 +61,9 @@ Red probes reproduced a missed runtime else, a parent-only edge for a named chil
 The graph covers explicit import statements. It excludes arbitrary dynamic lookups, implicit parent initialization and plugin callbacks. On this snapshot the 151 Python modules have 466 distinct internal startup edges and 562 including deferred imports.
 
 导入检查统一解析子模块、惰性导出与运行时分支。启动时显式导入无环。动态属性、隐式父包初始化及插件回调不在静态覆盖范围。
+
+## 2026-12-12 · Deferred dependencies
+
+The initial cycle probes had no analyzer. The shared scanner now reports mutually reachable modules with --cycles and supports --eager for the startup check. Eighteen boundary tests pass. An independent exhaustive comparison against transitive closure covered all 65,536 directed four-vertex graphs, including self-edges and extra external imports. The inventory must shrink when a group disappears or splits. No production import direction changed.
+
+含函数内导入时现有八组同层循环。记录现状以防扩散，清理时须同步缩减清单。按启动模式检查无环。

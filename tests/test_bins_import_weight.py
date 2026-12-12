@@ -20,8 +20,9 @@ import pathlib
 import subprocess
 import sys
 
-import pynbodyext
 from import_graph import runtime_importers
+
+import pynbodyext
 
 _HEAVY = ("matplotlib",)
 
@@ -33,7 +34,7 @@ def test_the_calculator_import_stays_free_of_the_drawing_stack() -> None:
     )
     result = subprocess.run(
         [sys.executable, "-c", probe],
-        capture_output=True,
+        check=False, capture_output=True,
         text=True,
         cwd=pathlib.Path(pynbodyext.__file__).parent.parent,
     )

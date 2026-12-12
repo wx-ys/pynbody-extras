@@ -32,7 +32,7 @@ from __future__ import annotations
 import pathlib
 from graphlib import TopologicalSorter
 
-from import_graph import LAZY_EXPORTS, runtime_importers, runtime_imports
+from import_graph import LAZY_EXPORTS, cyclic_components, runtime_importers, runtime_imports
 
 import pynbodyext
 
@@ -224,3 +224,26 @@ def test_lazy_root_names_cannot_hide_an_upward_import(tmp_path):
         "pynbodyext",
         "pynbodyext._native",
     ]
+
+
+def test_cycles_are_mutually_reachable_not_just_downstream():
+    graph = {"a": ["b", "sys"], "b": ["a", "c"], "c": ["d"], "d": ["c"], "e": ["a"], "f": ["f"]}
+    assert cyclic_components(graph) == [("a", "b"), ("c", "d"), ("f",)]
+
+
+def test_deferred_cycles_do_not_spread():
+    # Debt inventory from PR #61. A group may shrink or split. In a cleanup
+    # commit also narrow its inventory so the old cycle cannot return.
+    known = [
+        ("core.calculate.bins", "archive axes extensions query registries result sph_render"),
+        ("core.calculate.nodes", "base declarative expr filters mixins properties recipes runtime_base"),
+        ("core.calculate.result", "query reports repr result views"),
+        ("core.calculate.result", "render signature"),
+        ("core.calculate.runtime", "engine persistence"),
+        ("database", "catalogues member_storage members objects result_queries"),
+        ("database", "database study trees"),
+        ("plot.image", "_arrays adaptive cmaps compose data display noise ops psf smooth"),
+    ]
+    inventory = {frozenset(f"pynbodyext.{prefix}.{name}" for name in names.split()) for prefix, names in known}
+    current = {frozenset(group) for group in cyclic_components(_importers())}
+    assert current == inventory, "Remove stale entries after a cleanup. New or expanded cycles need review."
