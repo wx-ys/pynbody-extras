@@ -180,3 +180,23 @@ def test_each_particle_request_reads_root_metadata_once_even_when_warm(sample, m
         root.load()
     assert len(loads) == 2
     assert reads == [root.input_id] * 3
+
+
+def test_rejected_rebinding_leaves_a_warm_particle_cache_intact(sample):
+    db, root, _, loads = sample
+    with db.particle_cache() as cache:
+        root.load()
+        for name, loader in [("default", None), (" ", pynbody.load), (42, pynbody.load)]:
+            with pytest.raises(ValueError, match="loader requires a nonempty name and callable"):
+                db.bind_loader(name, loader)
+        root.load()
+        assert (cache.misses, cache.hits, len(loads)) == (1, 1, 1)
+
+
+def test_loader_registry_does_not_translate_unrelated_type_errors(sample):
+    class UnhashableName(str):
+        __hash__ = None
+
+    db, *_ = sample
+    with pytest.raises(TypeError, match="unhashable"):
+        db.bind_loader(UnhashableName("default"), pynbody.load)

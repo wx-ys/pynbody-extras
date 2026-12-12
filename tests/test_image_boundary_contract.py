@@ -7,41 +7,30 @@ type-checking-only import costs nothing at run time, and the binning layer regis
 those names with :func:`pynbodyext.util._type.register_annotation_names` so that
 ``resolve_type_hints`` can resolve them.
 
-What must not come back is a runtime import: that is what made the two layers
-import each other.  If a genuinely new call site needs one, add it to the allow-list
-here and say why in the same commit.
-
-As of this writing the image layer has *no* run-time import of the calculator layer
-at all — even ``data.py`` (the sanctioned exception) only names the types under
-``TYPE_CHECKING``.
+The bridge in data.py is for annotations only. Like the other image modules
+it must never import the calculator at runtime.
 """
 
 from __future__ import annotations
 
 import pathlib
 
-from import_graph import package_name, runtime_imports
+from import_graph import runtime_importers
 
 import pynbodyext
-
-#: The one module allowed to import the calculator layer at run time.
-_ALLOWED = {"plot/image/data.py"}
 
 #: Modules whose import of ``pynbodyext.core.calculate`` is the violation.
 _CALCULATOR = "pynbodyext.core.calculate"
 
 
-def test_the_image_layer_only_imports_the_calculator_in_data_py() -> None:
+def test_the_image_layer_has_no_runtime_calculator_imports() -> None:
     package = pathlib.Path(pynbodyext.__file__).parent
     image_root = package / "plot"
     offenders: list[str] = []
-    for path in sorted(image_root.rglob("*.py")):
-        relative = path.relative_to(package).as_posix()
-        if relative in _ALLOWED:
-            continue
-        for module in runtime_imports(path, package_name(path, package.parent)):
+    for importer, modules in runtime_importers(image_root, package_root=package.parent).items():
+        for module in modules:
             if module == _CALCULATOR or module.startswith(f"{_CALCULATOR}."):
-                offenders.append(f"{relative}: {module}")
+                offenders.append(f"{importer}: {module}")
     assert offenders == []
 
 

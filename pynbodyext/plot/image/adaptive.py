@@ -155,22 +155,25 @@ class AdaptiveMap(ImageDataView):
         return DisplayOps(self.image)
 
 
-def _aggregate(values: np.ndarray, bin_num: np.ndarray, weights: np.ndarray, n_bins: int, method: str) -> np.ndarray:
-    """Reduce the pixels of each bin to one value."""
+def _aggregate(
+    values: np.ndarray, bin_num: np.ndarray, weights: np.ndarray, n_bins: int, method: str
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return the value and pixel count of each bin."""
     counts = np.bincount(bin_num, minlength=n_bins)
-    if method == "sum":
-        return np.bincount(bin_num, weights=values, minlength=n_bins)
-    if method == "weighted":
-        return np.bincount(bin_num, weights=weights * values, minlength=n_bins) / np.bincount(
+    if method in ("mean", "sum"):
+        totals = np.bincount(bin_num, weights=values, minlength=n_bins)
+        reduced = totals / counts if method == "mean" else totals
+    elif method == "weighted":
+        reduced = np.bincount(bin_num, weights=weights * values, minlength=n_bins) / np.bincount(
             bin_num, weights=weights, minlength=n_bins
         )
-    if method == "mean":
-        return np.bincount(bin_num, weights=values, minlength=n_bins) / counts
-    order = np.argsort(bin_num, kind="stable")
-    starts = np.searchsorted(bin_num[order], np.arange(n_bins))
-    ends = np.append(starts[1:], len(order))
-    sorted_values = values[order]
-    return np.array([np.median(sorted_values[start:end]) for start, end in zip(starts, ends, strict=True)])
+    else:
+        order = np.argsort(bin_num, kind="stable")
+        starts = np.searchsorted(bin_num[order], np.arange(n_bins))
+        ends = np.append(starts[1:], len(order))
+        sorted_values = values[order]
+        reduced = np.array([np.median(sorted_values[start:end]) for start, end in zip(starts, ends, strict=True)])
+    return reduced, counts
 
 
 def _resolve_target(
@@ -208,16 +211,19 @@ def _resolve_target(
     return capacity
 
 
-def _cell_coordinates(shape: tuple[int, int]) -> tuple[np.ndarray, np.ndarray]:
-    """Centre of every grid cell, in cell units: ``0.5, 1.5, ...``.
+def _cell_coordinates(valid: np.ndarray) -> np.ndarray:
+    """Centres of selected cells in the same row-major order as boolean indexing.
 
     The power diagram is built in cell space rather than in the units of the
     axes, because the two axes need not be commensurable (``kpc`` against ``K``):
     in cell space a bin that looks round in the figure is round, whatever units
     the axes carry.
     """
-    rows, cols = np.indices(shape, dtype=float)
-    return cols + 0.5, rows + 0.5
+    rows, cols = np.nonzero(valid)
+    coordinates = np.empty((rows.size, 2), dtype=float)
+    np.add(cols, 0.5, out=coordinates[:, 0])
+    np.add(rows, 0.5, out=coordinates[:, 1])
+    return coordinates
 
 
 def _to_axis_units(cell_positions: np.ndarray, edges: np.ndarray | None, count: int) -> np.ndarray:
@@ -317,16 +323,16 @@ def adaptive_bin_map(
         )
     from powerbin import PowerBin
 
-    from .data import ImageData, as_image  # local import: data.py composes this module
+    from .data import ImageData  # local import: data.py composes this module
 
-    values = np.asarray(as_image(value).data, dtype=float)
-    signals = np.asarray(as_image(signal).data, dtype=float)
+    values = aligned_values(value)
+    signals = aligned_values(signal)
     if signals.shape != values.shape:
         raise ValueError(shape_hint(values.shape, signals.shape, name="signal"))
     if noise is None:
-        capacity = signals.copy()
+        capacity = signals
     else:
-        noise_array = np.asarray(as_image(noise).data, dtype=float)
+        noise_array = aligned_values(noise)
         if noise_array.shape != values.shape:
             raise ValueError(shape_hint(values.shape, noise_array.shape, name="noise"))
         if np.any(noise_array <= 0.0):
@@ -344,25 +350,27 @@ def adaptive_bin_map(
     if not valid.any():
         raise ValueError("No pixels left to bin; check mask, min_signal and the input maps.")
 
+    # Keep only selected capacities, ordered like the coordinates and values.
+    capacity = capacity[valid]
     target = _resolve_target(
         target_capacity=target_capacity,
         target_signal=target_signal,
         target_nbins=target_nbins,
-        total_capacity=float(capacity[valid].sum()),
+        total_capacity=float(capacity.sum()),
         has_noise=noise is not None,
     )
 
     grid_x, grid_y = resolve_edges(values.shape, extent=extent, x_edges=x_edges, y_edges=y_edges)
-    x_coords, y_coords = _cell_coordinates(values.shape)
-    coordinates = np.column_stack([x_coords[valid], y_coords[valid]])
+    coordinates = _cell_coordinates(valid)
     with warnings.catch_warnings():
         # PowerBin reports the scatter of its bin capacities; with a single bin
         # (or when every bin holds one pixel) that scatter is undefined and
         # numpy warns.  The outcome is still well defined, so the warning is noise.
         warnings.filterwarnings("ignore", message="Degrees of freedom <= 0", category=RuntimeWarning)
         warnings.filterwarnings("ignore", message="invalid value encountered in scalar divide", category=RuntimeWarning)
+        # The solver can mutate its input. Keep the original weights for aggregation.
         binned = PowerBin(
-            coordinates, capacity[valid], target, pixelsize=1.0, verbose=verbose, regul=regul, maxiter=maxiter
+            coordinates, capacity.copy(), target, pixelsize=1.0, verbose=verbose, regul=regul, maxiter=maxiter
         )
     n_bins = int(binned.rbin.size)
     bin_num = np.asarray(binned.bin_num, dtype=int)
@@ -376,8 +384,9 @@ def adaptive_bin_map(
 
     painted_bins = np.full(values.shape, -1, dtype=int)
     painted_bins[valid] = bin_num
-    bin_value = _aggregate(values[valid], bin_num, capacity[valid], n_bins, method)
-    painted = np.where(painted_bins >= 0, bin_value[np.clip(painted_bins, 0, None)], np.nan)
+    bin_value, bin_count = _aggregate(values[valid], bin_num, capacity, n_bins, method)
+    painted = np.full(values.shape, np.nan)
+    painted[valid] = bin_value[bin_num]
     return AdaptiveMap(
         image=ImageData(
             painted,
@@ -393,8 +402,8 @@ def adaptive_bin_map(
         bin_num=painted_bins,
         bin_value=bin_value,
         bin_capacity=np.asarray(binned.bin_capacity, dtype=float),
-        bin_count=np.bincount(bin_num, minlength=n_bins),
-        bin_signal=np.bincount(bin_num, weights=signals[valid], minlength=n_bins),
+        bin_count=bin_count,
+        bin_signal=np.bincount(bin_num, weights=capacity if noise is None else signals[valid], minlength=n_bins),
         xybin=xybin,
         rbin=np.asarray(binned.rbin, dtype=float) * cell_width,
         mask=valid,
@@ -442,12 +451,8 @@ def adaptive_map_from_bins(
     kwargs.setdefault("label", value_image.label)
     kwargs.setdefault("units", value_image.units)
     if noise is not None:
-        kwargs.setdefault("noise", np.asarray(ImageData.from_bins(bins, noise).data, dtype=float))
-    return adaptive_bin_map(
-        np.asarray(value_image.data, dtype=float),
-        np.asarray(ImageData.from_bins(bins, signal).data, dtype=float),
-        **kwargs,
-    )
+        kwargs.setdefault("noise", aligned_values(ImageData.from_bins(bins, noise)))
+    return adaptive_bin_map(aligned_values(value_image), aligned_values(ImageData.from_bins(bins, signal)), **kwargs)
 
 
 @dataclass(frozen=True)
@@ -531,9 +536,9 @@ class AdaptiveOps(ImageOps):
             What comes back: the regions, their statistics and the painted map.
         """
         return adaptive_bin_map(
-            self.data,
-            _as_map_data(signal),
-            noise=None if noise is None else _as_map_data(noise),
+            self.image,
+            aligned_values(signal),
+            noise=None if noise is None else aligned_values(noise),
             target_capacity=target_capacity,
             target_signal=target_signal,
             target_nbins=target_nbins,
@@ -552,8 +557,3 @@ class AdaptiveOps(ImageOps):
             label=self.label,
             units=self.units,
         )
-
-
-def _as_map_data(value: MapLike) -> np.ndarray:
-    """Values of anything image-like, transposing a binned array on the way."""
-    return aligned_values(value)

@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import and_, create_engine, event, or_, select, update
 from sqlalchemy.engine import Engine
-from sqlalchemy.orm import Session, joinedload, selectinload, sessionmaker
+from sqlalchemy.orm import Load, Session, joinedload, sessionmaker
 
 from pynbodyext.core.calculate.result.signature import CalculatorSignature
 from pynbodyext.core.calculate.store import RESULT_STORE_SCHEMA, RecordRef, ResultStore
@@ -66,10 +66,21 @@ def _foreign_keys(connection: Any, record: Any, proxy: Any) -> None:
         cursor.close()
 
 
+def _input_relations(*, locations: bool = False) -> tuple[Load, ...]:
+    """Load the identity hierarchy. Detached inputs and selections also need locations."""
+    load = Load(DataObject)
+    hierarchy = (
+        load.joinedload(DataObject.timestep).joinedload(Timestep.simulation),
+        load.joinedload(DataObject.parent),
+    )
+    if locations:
+        return (*hierarchy, load.selectinload(DataObject.locations))
+    return hierarchy
+
+
 def _run_query() -> Any:
     return select(Run).options(
-        joinedload(Run.input).joinedload(DataObject.timestep).joinedload(Timestep.simulation),
-        joinedload(Run.input).joinedload(DataObject.parent),
+        joinedload(Run.input).options(*_input_relations()),
         joinedload(Run.input_location),
         joinedload(Run.recipe),
         joinedload(Run.result_link),
@@ -77,35 +88,22 @@ def _run_query() -> Any:
     )
 
 
-def _selection_relations() -> tuple[Any, ...]:
+def _selection_relations() -> tuple[Load, ...]:
+    load = Load(Selection)
+    relations = _input_relations(locations=True)
     return (
-        joinedload(Selection.root_input).joinedload(DataObject.timestep).joinedload(Timestep.simulation),
-        joinedload(Selection.root_input).joinedload(DataObject.parent),
-        joinedload(Selection.root_input).selectinload(DataObject.locations),
-        joinedload(Selection.view_input).joinedload(DataObject.timestep).joinedload(Timestep.simulation),
-        joinedload(Selection.view_input).joinedload(DataObject.parent),
-        joinedload(Selection.view_input).selectinload(DataObject.locations),
+        load.joinedload(Selection.root_input).options(*relations),
+        load.joinedload(Selection.view_input).options(*relations),
     )
-
-
-def _selection_query() -> Any:
-    return select(Selection).options(*_selection_relations())
 
 
 def _catalogue_query() -> Any:
-    return select(Catalogue).options(
-        joinedload(Catalogue.root_input).joinedload(DataObject.timestep).joinedload(Timestep.simulation),
-        joinedload(Catalogue.root_input).joinedload(DataObject.parent),
-    )
+    return select(Catalogue).options(joinedload(Catalogue.root_input).options(*_input_relations()))
 
 
 def _catalogue_object_query() -> Any:
     return select(CatalogueObject).options(
-        joinedload(CatalogueObject.catalogue)
-        .joinedload(Catalogue.root_input)
-        .joinedload(DataObject.timestep)
-        .joinedload(Timestep.simulation),
-        joinedload(CatalogueObject.catalogue).joinedload(Catalogue.root_input).joinedload(DataObject.parent),
+        joinedload(CatalogueObject.catalogue).joinedload(Catalogue.root_input).options(*_input_relations()),
         joinedload(CatalogueObject.host),
     )
 
@@ -133,15 +131,13 @@ class AnalysisRepository:
         self.engine = url_or_engine if isinstance(url_or_engine, Engine) else create_engine(url_or_engine)
         if self.engine.dialect.name == "sqlite" and not event.contains(self.engine, "checkout", _foreign_keys):
             event.listen(self.engine, "checkout", _foreign_keys)
-        self._stores = dict(stores or {})
-        for name, store in self._stores.items():
-            _nonempty(name, "store_name")
-            if not isinstance(store, ResultStore):
-                raise TypeError("store bindings must implement ResultStore")
-        self._loaders = dict(loaders or {})
-        for name, loader in self._loaders.items():
+        self._stores: dict[str, ResultStore] = {}
+        for name, store in dict(stores or {}).items():
+            self._bind_store(name, store)
+        self._loaders: dict[str, SnapshotLoader] = {}
+        for name, loader in dict(loaders or {}).items():
             _nonempty(name, "loader_id")
-            if not callable(loader):
+            if not self._try_bind_loader(name, loader):
                 raise TypeError("loader bindings must be callable")
         self._sessions = sessionmaker(self.engine, expire_on_commit=False)
         if create:
@@ -158,6 +154,20 @@ class AnalysisRepository:
             if self.engine.dialect.name == "sqlite":
                 session.connection().exec_driver_sql("BEGIN IMMEDIATE")
             yield session
+
+    def _bind_store(self, name: str, store: ResultStore) -> None:
+        """Database installs its tracked store after the session factory exists."""
+        _nonempty(name, "store_name")
+        if not isinstance(store, ResultStore):
+            raise TypeError("store bindings must implement ResultStore")
+        self._stores[name] = store
+
+    def _try_bind_loader(self, name: str, loader: object) -> bool:
+        """Leave the prior binding intact for non-callables. Each API owns its name and error policy."""
+        if not callable(loader):
+            return False
+        self._loaders[name] = loader
+        return True
 
     def _store(self, name: str) -> ResultStore:
         _nonempty(name, "store_name")
@@ -243,17 +253,18 @@ class AnalysisRepository:
                 raise ValueError("stored recipe conflicts with its hash")
             return recipe
 
+    @staticmethod
+    def _get_input_in(session: Session, input_id: int) -> DataObject | None:
+        """Read the input hierarchy in the caller's session without fetching locations."""
+        return session.get(DataObject, input_id, options=_input_relations())
+
     def get_input(self, input_id: int) -> DataObject:
         """Return detached input metadata with hierarchy, parent and locations loaded."""
         with self.session() as session:
             data = session.scalar(
                 select(DataObject)
                 .where(DataObject.id == input_id)
-                .options(
-                    joinedload(DataObject.timestep).joinedload(Timestep.simulation),
-                    joinedload(DataObject.parent),
-                    selectinload(DataObject.locations),
-                )
+                .options(*_input_relations(locations=True))
             )
             if data is None:
                 raise KeyError(f"unknown input {input_id!r}")
@@ -295,7 +306,7 @@ class AnalysisRepository:
         An absent revision is part of this identity, not a SQL wildcard.
         """
         with self.session() as session, session.begin():
-            root = session.get(DataObject, root_input_id)
+            root = self._get_input_in(session, root_input_id)
             if root is None:
                 raise KeyError(f"unknown input {root_input_id!r}")
             signature = self._validate_input_metadata(root)
@@ -469,14 +480,19 @@ class AnalysisRepository:
             raise ValueError("selection descriptor conflicts with its definition or root particle count")
         return spec
 
-    def get_selection(self, selection_id: int) -> Selection:
-        """Return a validated detached definition with root/view hierarchy loaded."""
+    def _read_selection(self, selection_id: int) -> tuple[Selection, SelectionSpec]:
+        """Keep the validated spec with its row for this read only."""
+        query = select(Selection).options(*_selection_relations()).where(Selection.id == selection_id)
         with self.session() as session:
-            selection = session.scalar(_selection_query().where(Selection.id == selection_id))
+            selection = session.scalar(query)
             if selection is None:
                 raise KeyError(f"unknown selection {selection_id!r}")
-            self._validate_selection(selection)
-            return selection
+            return selection, self._validate_selection(selection)
+
+    def get_selection(self, selection_id: int) -> Selection:
+        """Return a validated detached definition with root/view hierarchy loaded."""
+        selection, _ = self._read_selection(selection_id)
+        return selection
 
     def _validate_loaded_root(self, loaded: LoadedInput) -> DataObject:
         from pynbody.snapshot import SimSnap
@@ -525,7 +541,7 @@ class AnalysisRepository:
             raise ValueError("materialized selection has an invalid view identity")
         key = descriptor_key(root.id, expected_count, spec)
         with self.session() as session, session.begin():
-            fresh_root = session.get(DataObject, root.id)
+            fresh_root = self._get_input_in(session, root.id)
             if fresh_root is None or self._validate_input_metadata(fresh_root) != root.signature:
                 raise ValueError("selection root changed during registration")
             location = session.get(DataLocation, loaded_root.location.id)
@@ -579,8 +595,7 @@ class AnalysisRepository:
         Count and index digest cannot detect arbitrary same-count data edits;
         callers maintain revisions or explicitly refresh affected calculations.
         """
-        selection = self.get_selection(selection_id)
-        spec = self._validate_selection(selection)
+        selection, spec = self._read_selection(selection_id)
         request = self._prepare_load(selection.root_input_id, location_id)
         return self._replay_selection(selection, spec, load_snapshot(*request))
 
@@ -602,8 +617,7 @@ class AnalysisRepository:
         """
         metadata = validate_execution_metadata(execution_metadata)
         backend = self._store(store_name)
-        selection = self.get_selection(selection_id)
-        spec = self._validate_selection(selection)
+        selection, spec = self._read_selection(selection_id)
         request = self._prepare_load(selection.root_input_id, location_id)
         recipe = self.register_recipe(calculator.to_signature())
         run = self.begin_run(
@@ -708,7 +722,7 @@ class AnalysisRepository:
         self._store(store_name)
         run_id = str(uuid.uuid4())
         with self.session() as session, session.begin():
-            data = session.get(DataObject, input_id)
+            data = self._get_input_in(session, input_id)
             if data is None or session.get(Recipe, recipe_hash) is None:
                 raise KeyError("input and recipe must be registered before beginning a run")
             location_owner = input_id

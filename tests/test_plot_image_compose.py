@@ -33,6 +33,24 @@ def test_create_map_mask_returns_complementary_unit_masks() -> None:
     np.testing.assert_allclose(mask1 + mask2, 1.0)
 
 
+@pytest.mark.parametrize("width", [0.0, 0.35])
+def test_map_mask_keeps_pixel_coordinates_on_their_own_axes(monkeypatch, width):
+    shape = (13, 31)
+    meshgrid = np.meshgrid
+
+    def check_grid(*args, **kwargs):
+        coords = meshgrid(*args, **kwargs)
+        assert sum(axis.size for axis in coords) <= sum(shape)
+        return coords
+
+    monkeypatch.setattr(np, "meshgrid", check_grid)
+    left, right = create_map_mask(shape, line_angle=30, width=width, center=(8.0, 3.0))
+    assert left.shape == right.shape == shape
+    assert left[3, 8] == (0.0 if width == 0 else 0.5)
+    assert left[3, 0] == 0.0 and left[3, -1] == 1.0
+    np.testing.assert_array_equal(right, 1.0 - left)
+
+
 def test_create_map_mask_hard_split_is_binary() -> None:
     mask1, mask2 = create_map_mask(np.zeros((8, 8)), line_angle=45, width=0.0)
 
@@ -125,6 +143,12 @@ def test_blend_images_broadcasts_the_mask_over_colour_channels() -> None:
 def test_blend_images_rejects_mismatched_shapes() -> None:
     with pytest.raises(ValueError, match="shape"):
         blend_images(np.zeros((4, 4)), np.zeros((4, 5)), np.zeros((4, 4)))
+
+
+def test_blend_images_validates_the_mask_before_broadcasting():
+    layer = np.ones((2, 3, 4))
+    with pytest.raises(ValueError, match="mask shape .* does not match the image shape"):
+        blend_images(layer, layer, np.ones((2, 1)))
 
 
 def test_blend_stack_weights_each_layer() -> None:
@@ -304,9 +328,8 @@ def test_a_stretched_style_gets_a_truthful_colour_bar() -> None:
 
 
 def test_imshow_compose_uses_the_style_norm_for_its_colour_bars() -> None:
-    from matplotlib.colors import LogNorm
-
     import matplotlib.pyplot as plt
+    from matplotlib.colors import LogNorm
 
     first = gradient() + 1e-3
     second = gradient() + 1e-3

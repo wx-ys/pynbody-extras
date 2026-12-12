@@ -131,6 +131,11 @@ def aligned_values(value: MapLike) -> np.ndarray:
     that out — used by every method that takes a second map (a signal, a noise map,
     a mask, the other side of a composite).
     """
+    # A plain float image already has the required representation. Subclasses
+    # such as BinsArray can carry axis metadata and must still use as_image.
+    if type(value) is np.ndarray and value.ndim == 2 and value.dtype == float:
+        return value
+
     from .data import as_image  # local import: data.py imports this module
 
     return np.asarray(as_image(value).data, dtype=float)

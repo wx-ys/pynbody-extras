@@ -13,7 +13,7 @@ from pynbodyext.orm.loading import parse_input_identity
 from pynbodyext.orm.models import DataObject, Simulation as SimulationRow, Timestep
 
 from .member_models import StagedMemberInput
-from .models import InputInfo, ResultAlias, ResultSummary
+from .models import ResultAlias, ResultSummary
 
 if TYPE_CHECKING:
     from pynbodyext.core.calculate.interfaces import SavedInput
@@ -25,13 +25,21 @@ def input_locator(database_id: str, input_key: str) -> tuple[str, ...]:
     return (database_id, "input", input_key)
 
 
+def _input_name(row: DataObject) -> str:
+    parsed = parse_input_identity(row.signature)
+    if row.parent_id is not None:
+        return row.identity_key
+    return parsed.logical.timestep_id if parsed.logical else Path(parsed.signature[1]).name
+
+
 class Input:
     """A registered root or view. Reading results never loads particles."""
 
-    def __init__(self, database: Any, input_id: int) -> None:
+    def __init__(self, database: Any, input_id: int, *, _key: str | None = None) -> None:
         self._database = database
         self._input_id = input_id
-        self._key = database._repo.get_input(input_id).identity_key
+        # Collections already read the immutable key alongside the ID. Keep no ORM row.
+        self._key = database._repo.get_input(input_id).identity_key if _key is None else _key
 
     @property
     def input_id(self) -> int:
@@ -56,11 +64,7 @@ class Input:
 
     @property
     def name(self) -> str:
-        row = self._row
-        parsed = parse_input_identity(row.signature)
-        if row.parent_id is not None:
-            return row.identity_key
-        return parsed.logical.timestep_id if parsed.logical else Path(row.signature[1]).name
+        return _input_name(self._row)
 
     @property
     def results(self) -> Any:
@@ -83,30 +87,13 @@ class Input:
 
         return Catalogues(self)
 
-    def _default_catalogue(self) -> Any:
-        db = self._database
-        db._check()
-        with db._repo.session() as session:
-            info = session.get(InputInfo, self.input_id)
-            default = None if info is None else info.default_catalogue_id
-        catalogues = list(self.catalogues)
-        if default is not None:
-            matches = [c for c in catalogues if c.catalogue_id == default]
-            if len(matches) == 1:
-                return matches[0]
-        if len(catalogues) == 1:
-            return catalogues[0]
-        if not catalogues:
-            raise KeyError("snapshot has no registered catalogues")
-        raise ValueError("ambiguous catalogue; select snap.catalogues[name] or set a default")
-
     @property
     def halos(self) -> Any:
-        return self._default_catalogue().halos
+        return self.catalogues._default().halos
 
     @property
     def subhalos(self) -> Any:
-        return self._default_catalogue().subhalos
+        return self.catalogues._default().subhalos
 
     def load(self, *, location_id: int | None = None) -> Any:
         """Reload the registered root or exact selection, preserving its units."""
@@ -134,7 +121,8 @@ class Input:
         return self
 
     def __repr__(self) -> str:
-        return f"<{self._row.kind} {self.name!r} key={self.key!r}>"
+        row = self._row
+        return f"<{row.kind} {_input_name(row)!r} key={self.key!r}>"
 
 
 class InputCollection:
@@ -146,7 +134,7 @@ class InputCollection:
         self._parent = parent
         self._simulation_id = simulation_id
 
-    def _rows(self) -> list[Any]:
+    def _rows(self) -> list[DataObject]:
         db = self._database
         db._check()
         stmt = select(DataObject).order_by(DataObject.id)
@@ -162,20 +150,21 @@ class InputCollection:
             return list(session.scalars(stmt))
 
     def __iter__(self) -> Any:
-        return iter([Input(self._database, row.id) for row in self._rows()])
+        return iter([Input(self._database, row.id, _key=row.identity_key) for row in self._rows()])
 
     def __len__(self) -> int:
         return len(self._rows())
 
     def __getitem__(self, key: str) -> Input:
-        items = list(self)
-        exact = [item for item in items if item.key == key]
-        found = exact or [item for item in items if item.name == key]
+        rows = self._rows()
+        exact = [row for row in rows if row.identity_key == key]
+        found = exact or [row for row in rows if _input_name(row) == key]
         if not found:
             raise KeyError(key)
         if len(found) != 1:
-            raise ValueError(f"ambiguous snapshot name {key!r}; select one of {[item.key for item in found]}")
-        return found[0]
+            raise ValueError(f"ambiguous snapshot name {key!r}; select one of {[row.identity_key for row in found]}")
+        row = found[0]
+        return Input(self._database, row.id, _key=row.identity_key)
 
     def __repr__(self) -> str:
         rows = self._rows()
@@ -198,12 +187,19 @@ class Results:
 
     def get(self, calculator_or_name: Any) -> Any:
         """Return the saved Result, or None if the exact result is absent."""
-        source = self._source
+        return self._lookup(self._source, calculator_or_name)
+
+    @staticmethod
+    def _lookup(
+        source: Input, calculator_or_name: Any, *, binding: tuple[int, SavedInput] | None = None
+    ) -> Any:
+        """Use a catalogue binding validated during this lookup only."""
         db = source._database
         db._check()
         if isinstance(calculator_or_name, str):
+            input_id = source.input_id if binding is None else binding[0]
             with db._repo.session() as session:
-                alias = session.get(ResultAlias, (source.input_id, calculator_or_name))
+                alias = session.get(ResultAlias, (input_id, calculator_or_name))
                 if alias is None:
                     return None
                 from pynbodyext.orm.models import Recipe
@@ -220,7 +216,7 @@ class Results:
                 if isinstance(calculator_or_name, CalculatorSignature)
                 else calculator_or_name.to_signature()
             )
-        desc = source._exact_description()
+        desc = source._exact_description() if binding is None else binding[1]
         record = db._read_current(desc, signature)
         return None if record is None else db._attach(record.to_result(db._store.codec), desc, signature)
 

@@ -56,19 +56,11 @@ def _layer(relative_path: str) -> str | None:
     own layer (``nodes``, ``result``, …) and a top-level module is that module's
     name (``interfaces``, ``display``).
     """
-    parts = relative_path.split(".")
-    if parts[:3] != ["pynbodyext", "core", "calculate"]:
-        return None
-    if len(parts) == 3:
-        return ""  # the facade wires everything together
-    return parts[3]  # a subpackage (nodes/, result/, …) or a top-level module
-
-
-def _layer_of_module(module: str) -> str | None:
-    if not module.startswith(_PACKAGE):
-        return None
-    rest = module[len(_PACKAGE) :].lstrip(".")
-    return rest.split(".")[0] if rest else ""
+    if relative_path == _PACKAGE:
+        return ""
+    if relative_path.startswith(f"{_PACKAGE}."):
+        return relative_path.removeprefix(f"{_PACKAGE}.").partition(".")[0]
+    return None
 
 
 def test_every_import_in_the_calculator_core_points_downwards() -> None:
@@ -82,7 +74,7 @@ def test_every_import_in_the_calculator_core_points_downwards() -> None:
         if source_layer is None:
             continue
         for module in modules:
-            target_layer = _layer_of_module(module)
+            target_layer = _layer(module)
             if target_layer is None:
                 continue  # outside the core: covered by their own boundary tests
             if _ORDER.index(target_layer) > _ORDER.index(source_layer):

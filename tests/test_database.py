@@ -169,6 +169,43 @@ def test_alias_conflict_and_duplicate_names(sim, tmp_path):
             assert db.snapshots[snap.key].key == snap.key
 
 
+def test_input_browsing_uses_one_metadata_query_per_collection(sim, tmp_path):
+    from sqlalchemy import event
+
+    with pe.Database(tmp_path / "db") as db:
+        first = db.register(sim, simulation="box", snapshot="099")
+        second = db.register(sim, simulation="box", snapshot="098")
+        other = db.register(sim, simulation="other", snapshot="099")
+        # A displayed name can itself be another snapshot's exact key.
+        shadow = db.register(sim, simulation="other", snapshot=first.key)
+        member = first.members.register("dm")
+        scoped = db.simulations["box"].snapshots
+        db.bind_loader("default", lambda path: pytest.fail("particle IO during browsing"))
+        reads = []
+
+        @event.listens_for(db._engine, "before_cursor_execute")
+        def record(conn, cursor, statement, parameters, context, executemany):
+            if statement.startswith("SELECT"):
+                reads.append(statement)
+
+        assert db.snapshots["098"].key == second.key
+        assert len(reads) == 1
+        reads.clear()
+        assert [s.key for s in db.snapshots] == [first.key, second.key, other.key, shadow.key]
+        assert len(reads) == 1
+        reads.clear()
+        assert db.snapshots[first.key].input_id == first.input_id
+        assert scoped["099"].input_id == first.input_id
+        assert first.selections[member.key].input_id == member.input_id
+        assert len(reads) == 3
+        with pytest.raises(ValueError, match="ambiguous"):
+            db.snapshots["099"]
+        with pytest.raises(KeyError):
+            scoped[other.key]
+        with pytest.raises(KeyError):
+            second.selections[member.key]
+
+
 def test_missing_destination_unstable_inputs_and_closed_database(sim, tmp_path):
     res = CountMass().run(sim)
     with pytest.raises(ValueError, match='database|Database'):

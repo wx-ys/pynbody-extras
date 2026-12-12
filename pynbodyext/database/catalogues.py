@@ -30,7 +30,7 @@ from pynbodyext.orm.catalogues import typed_object_key
 from pynbodyext.orm.loading import parse_input_identity
 from pynbodyext.orm.models import Catalogue as CatalogueRow, CatalogueObject, DataObject
 
-from .models import CatalogueBinding, ObjectSelection
+from .models import CatalogueBinding, InputInfo, ObjectSelection
 from .objects import Input, Results
 
 if TYPE_CHECKING:
@@ -58,6 +58,18 @@ def _number(key: str) -> Any:
         raise ValueError("invalid stored catalogue ID") from exc
 
 
+def _keys_match_membership(keys: list[int], memberships: list[int], ignore: int | None) -> bool:
+    """Each non-ignored ID must occur once in keys, in any catalogue order."""
+    expected = set(memberships)
+    if ignore is not None:
+        expected.discard(ignore)
+    if len(keys) != len(expected):
+        return False
+    # With equal lengths a duplicate or unknown key leaves an ID uncovered.
+    expected.difference_update(keys)
+    return not expected
+
+
 def _adapter(database: Database, catalogue_id: int) -> dict[str, Any]:
     database._check()
     with database._repo.session() as session:
@@ -77,33 +89,33 @@ def _adapter(database: Database, catalogue_id: int) -> dict[str, Any]:
         or (data["ignore"] is not None and type(data["ignore"]) is not int)
     ):
         raise ValueError("invalid catalogue replay adapter")
-    expected = sorted(set(data["memberships"]) - {data["ignore"]})
-    if sorted(data["keys"]) != expected or len(set(data["keys"])) != len(data["keys"]):
+    if not _keys_match_membership(data["keys"], data["memberships"], data["ignore"]):
         raise ValueError("catalogue IDs conflict with captured membership")
     return data
 
 
-def _capture_catalogue(catalogue: HaloNumberCatalogue) -> str:
-    """Copy the qualified adapter state without materializing any halo."""
+def _capture_catalogue(catalogue: HaloNumberCatalogue) -> tuple[str, list[int]]:
+    """Return serialized adapter state and its ordered keys without materializing halos."""
     root = catalogue.base
-    memberships = np.asarray(root[catalogue._array])
-    if memberships.ndim != 1 or len(memberships) != len(root) or memberships.dtype.kind not in "iu":
+    numbers = np.asarray(root[catalogue._array])
+    if numbers.ndim != 1 or len(numbers) != len(root) or numbers.dtype.kind not in "iu":
         raise ValueError("catalogue adapter requires a one-dimensional integer membership array")
     keys = [int(number) for number in catalogue.keys()]
     ignore = None if catalogue._ignore is None else int(catalogue._ignore)
-    expected = sorted({int(number) for number in memberships} - {ignore})
-    if sorted(keys) != expected or len(set(keys)) != len(keys):
+    memberships = numbers.tolist()
+    if not _keys_match_membership(keys, memberships, ignore):
         raise ValueError("catalogue membership changed since its creation; construct a new catalogue and revision")
-    return json.dumps(
+    text = json.dumps(
         {
             "schema": _SCHEMA,
             "array": catalogue._array,
             "ignore": ignore,
-            "memberships": [int(number) for number in memberships],
+            "memberships": memberships,
             "keys": keys,
         },
         sort_keys=True,
     )
+    return text, keys
 
 
 def register_catalogue(
@@ -133,8 +145,7 @@ def register_catalogue(
     provider = ConfiguredSnapshotIdentity({root.filename: logical}) if logical else snapshot_identity
     if provider(root) != description.signature or len(root) != description.root_count:
         raise ValueError("catalogue root does not match registered snapshot")
-    text = _capture_catalogue(catalogue)
-    keys = json.loads(text)["keys"]
+    text, keys = _capture_catalogue(catalogue)
     row = database._repo.register_catalogue(
         snapshot.input_id, name, finder="pynbody.halo.number_array.HaloNumberCatalogue", revision=revision
     )
@@ -160,6 +171,23 @@ class Catalogues:
         db = self._snapshot._database
         db._check()
         return db._repo.catalogues(self._snapshot.input_id)
+
+    def _default(self) -> Catalogue:
+        """Resolve the preferred catalogue against one validated inventory."""
+        db = self._snapshot._database
+        db._check()
+        with db._repo.session() as session:
+            default = session.scalar(
+                select(InputInfo.default_catalogue_id).where(InputInfo.input_id == self._snapshot.input_id)
+            )
+        rows = self._rows()
+        if not rows:
+            raise KeyError("snapshot has no registered catalogues")
+        if len(rows) == 1:
+            return Catalogue(db, rows[0].id)
+        if default is not None and any(row.id == default for row in rows):
+            return Catalogue(db, default)
+        raise ValueError("ambiguous catalogue; select snap.catalogues[name] or set a default")
 
     def __iter__(self) -> Any:
         return iter([Catalogue(self._snapshot._database, row.id) for row in self._rows()])
@@ -336,9 +364,11 @@ class Halos:
                     raise ValueError("particle halo number differs from the catalogue number")
         if self._kind == "halo":
             with db._repo.session() as session:
-                has_adapter = session.get(CatalogueBinding, self._catalogue.catalogue_id) is not None
-            if has_adapter:
-                adapter = _adapter(db, self._catalogue.catalogue_id)
+                # Probe only the key. The separate replay check reads the full membership vector.
+                key = CatalogueBinding.catalogue_id
+                adapter_id = session.scalar(select(key).where(key == self._catalogue.catalogue_id))
+            if adapter_id is not None:
+                adapter = _adapter(db, adapter_id)
                 if type(number) is not int or number not in adapter["keys"]:
                     raise ValueError("halo number is absent from the registered catalogue revision")
                 if desc is not None:
@@ -454,9 +484,9 @@ class _HaloResults:
 
     def get(self, key: Any) -> Any:
         """Read an exact saved result without materializing this object."""
-        source = self._halo._bound()
-        if source is not None:
-            return Results(source).get(key)
+        binding = self._halo._binding()
+        if binding is not None:
+            return Results._lookup(self._halo, key, binding=binding)
         if self._halo.kind != "halo":
             return None
         try:
@@ -465,6 +495,7 @@ class _HaloResults:
             return None
         db = self._halo._database
         source = db._registered_input(desc.signature)
+        # Adapter membership alone does not validate an independently registered input.
         return None if source is None else Results(source).get(key)
 
     def __len__(self) -> int:
@@ -488,7 +519,10 @@ class Halo(Input):
 
     @property
     def key(self) -> str:
-        return f"{self.catalogue.key}/{self.kind}/{typed_object_key(self.number)}"
+        return self._key_for(self.catalogue.key)
+
+    def _key_for(self, catalogue_key: str) -> str:
+        return f"{catalogue_key}/{self.kind}/{typed_object_key(self.number)}"
 
     @property
     def object_locator(self) -> tuple[str, ...]:
@@ -598,8 +632,8 @@ class Halo(Input):
         return self._materialized().load(location_id=location_id)
 
     def __repr__(self) -> str:
-        self._database._check()
-        return f"<{self.kind} {self.number!r} catalogue={self.catalogue.name!r} key={self.key!r}>"
+        row = self.catalogue._row
+        return f"<{self.kind} {self.number!r} catalogue={row.catalogue_id!r} key={self._key_for(row.identity_key)!r}>"
 
 
 def _bind_object(database: Database, object_id: int, input_id: int) -> None:
@@ -662,7 +696,7 @@ def associate_saved_catalogue(database: Database, catalogue: Any, halo_number: A
         return True
     if type(catalogue) is not HaloNumberCatalogue:
         return False
-    text = _capture_catalogue(catalogue)
+    text = _capture_catalogue(catalogue)[0]
     revision = hashlib.sha256(text.encode("utf-8")).hexdigest()
     data = database._repo.get_input(input_id)
     if data.parent_id is None:

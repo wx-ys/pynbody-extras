@@ -6,10 +6,10 @@ the supplied V1 design, §21. Their identifiers are reserved; do not reuse them.
 | ID | Constraint / 约束 | Current implementation / 现状 |
 |---|---|---|
 | ADR-001 | ORM owns metadata/references; ResultStore owns payloads / 分离关系与载荷 | FEAT-0003 implements the first association chain |
-| ADR-002 | Adapt the existing Calculator DAG and EvalEngine / 渐进适配，不重写执行器 | Existing execution remains authoritative; public manifest is future work |
+| ADR-002 | Adapt the existing Calculator DAG and EvalEngine / 渐进适配，不重写执行器 | JobSpec uses the existing runner (ADR-017) |
 | ADR-003 | Explicit project logical identity, separate locations / 显式逻辑身份与位置解耦 | FEAT-0002, ADR-008 |
 | ADR-004 | No default full content hashing / 默认不做完整内容哈希 | Revision optional; manual refresh, no fingerprint service |
-| ADR-005 | Full default installation includes ORM; supported lightweight calculation path / 完整与轻量安装均有正式入口 | Still unresolved packaging mechanism; SQLAlchemy currently remains in `store` extra |
+| ADR-005 | Full default installation includes ORM; supported lightweight calculation path / 完整与轻量安装均有正式入口 | ADR-019 fixes full/core ownership and the optional core `store` extra |
 | [ADR-006](../adr/0006-typed-simulation-store-identity.md) | Typed simulation keys; no legacy migration / 类型化身份，无旧库迁移 | BUG-0009 |
 | [ADR-007](../adr/0007-immutable-result-versions.md) | Immutable saved versions and independent current cache / 固定历史版本与当前缓存分离 | FEAT-0001 |
 | [ADR-008](../adr/0008-configured-logical-snapshot-identity.md) | Optional revision and explicit loader identity / revision 可选、loader 语义由用户管理 | FEAT-0002 |
@@ -40,3 +40,16 @@ User explicitly approved the complete contract review packet and packaging names
 - [ADR-017](../adr/0017-root-input-job-manifests.md): Versioned root-input job manifests.
 - [ADR-018](../adr/0018-serial-recorded-studies.md): Serial studies through recorded runs.
 - [ADR-019](../adr/0019-full-core-distribution-ownership.md): approved full/core names and exclusive file ownership.
+
+
+## Database and calculator follow-ups / 数据库与计算器后续决策
+
+Status and scope live in the linked records. Review items do not imply approval for future changes.
+
+| Decision / 决策 | Record / 记录 |
+| --- | --- |
+| Database interface and studies / 数据库入口与研究 | [ADR-020](../adr/0020-database-user-interface.md), [ADR-021](../adr/0021-database-studies-and-detached-tables.md) |
+| Pipeline scopes, selections and discovery / 作用域、成员与检索 | [ADR-022](../adr/0022-pipeline-transform-scopes.md), [ADR-023](../adr/0023-selection-observations.md), [ADR-024](../adr/0024-saved-members-and-output-discovery.md) |
+| Replay, measurements and trees / 回放、分箱与树 | [ADR-025](../adr/0025-readable-keys-and-bin-values.md), [ADR-026](../adr/0026-particle-overlap-and-sublink.md) |
+| Timelines, batches and particle reuse / 时间轴、批次与粒子复用 | [ADR-027](../adr/0027-study-timeline-and-batches.md), [ADR-028](../adr/0028-particle-cache.md) |
+| Implementation ownership and checks / 实现归属与依赖检查 | [ADR-029](../adr/0029-implementation-ownership.md) |

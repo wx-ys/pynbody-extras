@@ -49,6 +49,83 @@ def test_register_and_browse_do_not_materialize_halos(env, monkeypatch):
     assert len(cat.subhalos) == 0
 
 
+def test_catalogue_registration_keeps_keys_without_decoding_memberships(env, monkeypatch):
+    from unittest.mock import Mock
+
+    import pynbodyext.database.catalogues as api
+    from pynbodyext.database.models import CatalogueBinding
+
+    db, snap, sim, catalogue = env
+    decoder = Mock(wraps=api.json)
+    monkeypatch.setattr(api, "json", decoder)
+    cat = db.register_catalogue(snap, catalogue, name="groups")
+    with db._repo.session() as session:
+        text = session.get(CatalogueBinding, cat.catalogue_id).adapter_json
+    assert text not in [call.args[0] for call in decoder.loads.call_args_list]
+    assert [halo.number for halo in cat.halos] == list(catalogue.keys())
+
+
+def test_automatic_catalogue_revision_uses_original_membership_bytes(env):
+    import hashlib
+
+    from pynbodyext.database.models import CatalogueBinding
+
+    db, snap, sim, catalogue = env
+    ParamSum("mass").run(catalogue[5]).save(db)
+    cat = snap.catalogues["HaloNumberCatalogue"]
+    original = (
+        '{"array": "grp", "ignore": -1, "keys": [5, 8], "memberships": [5, 5, 8, -1], '
+        '"schema": "pynbodyext.database.halo-number/v1"}'
+    )
+    with db._repo.session() as session:
+        assert session.get(CatalogueBinding, cat.catalogue_id).adapter_json == original
+    assert cat._row.revision == hashlib.sha256(original.encode("utf-8")).hexdigest()
+
+
+@pytest.mark.parametrize("keys", [[5, 5], [5, 5, 8], [5], [5, 9], [5, 8, -1]])
+def test_capture_and_replay_reject_the_same_invalid_halo_ids(env, monkeypatch, keys):
+    import json
+
+    from pynbodyext.database.models import CatalogueBinding
+
+    db, snap, sim, catalogue = env
+    cat = db.register_catalogue(snap, catalogue, name="groups")
+    monkeypatch.setattr(catalogue, "keys", lambda: keys)
+    with pytest.raises(ValueError, match="membership changed since its creation"):
+        db.register_catalogue(snap, catalogue, name="invalid")
+    with db._repo.session() as session, session.begin():
+        binding = session.get(CatalogueBinding, cat.catalogue_id)
+        binding.adapter_json = json.dumps({**json.loads(binding.adapter_json), "keys": keys})
+    with pytest.raises(ValueError, match="IDs conflict with captured membership"):
+        cat.halos.register(5)
+
+
+@pytest.mark.parametrize("bind_particles", [False, True])
+def test_halo_registration_reads_membership_once_and_revalidates(env, bind_particles):
+    from sqlalchemy import event
+
+    from pynbodyext.database.models import CatalogueBinding
+
+    db, snap, sim, catalogue = env
+    cat = db.register_catalogue(snap, catalogue, name="groups")
+    particles = sim[[0, 1]] if bind_particles else None
+    reads = []
+
+    @event.listens_for(db._engine, "before_cursor_execute")
+    def record(conn, cursor, statement, parameters, context, executemany):
+        if statement.startswith("SELECT") and "adapter_json" in statement:
+            reads.append(statement)
+
+    assert cat.halos.register(5, particles=particles).number == 5
+    assert len(reads) == 1
+    with db._repo.session() as session, session.begin():
+        session.get(CatalogueBinding, cat.catalogue_id).adapter_json = "{}"
+    reads.clear()
+    with pytest.raises(ValueError, match="invalid catalogue replay adapter"):
+        cat.halos.register(5, particles=particles)
+    assert len(reads) == 1
+
+
 def test_materialization_freezes_indices_and_reopens_without_catalogue(env, tmp_path):
     db, snap, sim, catalogue = env
     cat = db.register_catalogue(snap, catalogue, name='groups')
@@ -76,6 +153,40 @@ def test_unmaterialized_object_reopens_using_copied_membership(env, tmp_path):
         np.testing.assert_allclose(halo.load()['mass'], [3.])
 
 
+def test_halo_result_lookup_validates_membership_once_per_call(env):
+    from sqlalchemy import event
+
+    from pynbodyext.database.models import ObjectSelection
+    from pynbodyext.orm.models import Selection
+
+    db, snap, sim, catalogue = env
+    cat = db.register_catalogue(snap, catalogue, name="groups")
+    host = cat.halos[5]
+    sub = host.subhalos.register(42, particles=sim[[1, 0, 1]])
+    calc = ParamSum("mass")
+    saved = calc.run(sub)
+    saved.save(db, name="mass")
+    results = sub.results
+    db.bind_loader("default", lambda path: pytest.fail("lookup loaded particles"))
+    reads = []
+
+    @event.listens_for(db._engine, "before_cursor_execute")
+    def record(conn, cursor, statement, parameters, context, executemany):
+        if statement.startswith("SELECT") and Selection.__tablename__ in statement:
+            reads.append(statement)
+
+    for key in (calc, "mass", calc.to_signature()):
+        reads.clear()
+        assert results[key].store_ref == saved.store_ref
+        assert len(reads) == 1
+
+    # Handles must still validate the binding on the next call.
+    with db._repo.session() as session, session.begin():
+        session.get(ObjectSelection, sub.object_id).input_id = snap.input_id
+    with pytest.raises(ValueError, match="binding conflicts"):
+        results.get("mass")
+
+
 def test_catalogue_namespaces_and_default_are_explicit(env):
     db, snap, sim, first_cat = env
     first = db.register_catalogue(snap, first_cat, name='groups', revision='r1')
@@ -94,6 +205,50 @@ def test_catalogue_namespaces_and_default_are_explicit(env):
     assert a.store_ref != b.store_ref
     db.set_default_catalogue(snap, second.key)
     assert snap.halos[5].key == second.halos[5].key
+
+
+@pytest.mark.parametrize("kind", ["halos", "subhalos"])
+def test_snapshot_catalogue_shortcuts_validate_one_inventory_per_lookup(env, monkeypatch, kind):
+    from unittest.mock import Mock
+
+    db, snap, sim, catalogue = env
+    read = Mock(wraps=db._repo.catalogues)
+    monkeypatch.setattr(db._repo, "catalogues", read)
+    with pytest.raises(KeyError, match="no registered catalogues"):
+        getattr(snap, kind)
+    assert read.call_count == 1
+
+    first = db.register_catalogue(snap, catalogue, name="first")
+    second = db.register_catalogue(snap, catalogue, name="second")
+    with pytest.raises(ValueError, match="ambiguous"):
+        getattr(snap, kind)
+    for cat in (second, first):
+        db.set_default_catalogue(snap, cat.key)
+        read.reset_mock()
+        assert getattr(snap, kind)._catalogue.catalogue_id == cat.catalogue_id
+        read.assert_called_once_with(snap.input_id)
+
+
+@pytest.mark.parametrize("target", ["snapshot", "halo"])
+def test_handle_repr_reads_one_live_metadata_row(env, monkeypatch, target):
+    from unittest.mock import Mock
+
+    db, snap, sim, catalogue = env
+    cat = db.register_catalogue(snap, catalogue, name="groups")
+    if target == "halo":
+        obj = cat.halos[5]
+        expected = f"<halo 5 catalogue='groups' key={obj.key!r}>"
+        method, row_id = "get_catalogue", cat.catalogue_id
+    else:
+        obj = snap
+        expected = f"<snapshot 'snapshot_099' key={snap.key!r}>"
+        method, row_id = "get_input", snap.input_id
+    read = Mock(wraps=getattr(db._repo, method))
+    monkeypatch.setattr(db._repo, method, read)
+    for _ in range(2):
+        read.reset_mock()
+        assert repr(obj) == expected
+        read.assert_called_once_with(row_id)
 
 
 def test_same_membership_can_share_exact_input_but_not_catalogue_handles(env):

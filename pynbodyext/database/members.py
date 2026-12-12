@@ -87,9 +87,7 @@ class Member(Input):
     """An exact ordered particle sequence with one or more matching origins."""
 
     def __init__(self, db: Database, rows: Sequence[SelectionOrigin], key: str) -> None:
-        self._database = db
-        self._input_id = rows[0].member_input_id
-        self._key = key
+        super().__init__(db, rows[0].member_input_id, _key=key)
         self.origins = tuple(Origin(db, row) for row in rows)
 
     @property

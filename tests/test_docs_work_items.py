@@ -2,16 +2,142 @@
 
 from __future__ import annotations
 
+import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+
 
 def test_work_items_and_index_are_consistent() -> None:
-    root = Path(__file__).resolve().parents[1]
     result = subprocess.run(
-        [sys.executable, str(root / "scripts" / "check_docs.py")],
-        capture_output=True,
-        text=True,
+        [sys.executable, str(ROOT / "scripts" / "check_docs.py")], check=False, capture_output=True, text=True
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def run(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, "-X", "utf8", *args], check=False, cwd=root, capture_output=True, encoding="utf-8"
+    )
+
+
+@pytest.fixture
+def ledger(tmp_path: Path) -> Path:
+    shutil.copytree(ROOT / "scripts", tmp_path / "scripts", ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copytree(ROOT / "docs/work/_template", tmp_path / "docs/work/_template")
+    (tmp_path / "docs/history").mkdir()
+    assert run(tmp_path, "scripts/render_index.py").returncode == 0
+    return tmp_path / "docs/history"
+
+
+def row(item_id: str, title: str = "summary") -> str:
+    return f"| 2026-11-12 | {item_id} | task | {title} | [abc1234](/commit/abc1234) | details | — |\n"
+
+
+def test_work_item_numbers_and_titles_survive_bilingual_history(ledger: Path, tmp_path: Path) -> None:
+    for suffix in (".md", ".zh-CN.md"):
+        (ledger / f"2026-11{suffix}").write_text(row("TASK-0008", r"a \| b"), encoding="utf-8")
+    args = ("--type", "task", "--title-en", "one | two", "--title-zh", "甲 | 乙")
+    for command, expected in [
+        (("scripts/new_work_item.py",), "TASK-0009"),
+        (("-m", "scripts.new_work_item"), "TASK-0010"),
+    ]:
+        created = run(tmp_path, *command, *args)
+        assert created.returncode == 0, created.stderr
+        assert Path(created.stdout.strip()).name == expected
+    assert run(tmp_path, "-m", "scripts.render_index").returncode == 0
+    index = (tmp_path / "docs/work/INDEX.md").read_text(encoding="utf-8")
+    assert r"one \| two | 甲 \| 乙" in index
+    result = run(tmp_path, "-m", "scripts.check_docs")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "2 work items, 1 archived" in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("english", "chinese", "message"),
+    [
+        (("TASK-0001", "TASK-0002"), ("TASK-0002", "TASK-0001"), "do not match"),
+        (("TASK-0001", "TASK-0001"), ("TASK-0001", "TASK-0001"), "duplicate archived id"),
+    ],
+    ids=["reordered", "duplicate"],
+)
+def test_history_compares_rows_in_order_without_collapsing_duplicates(
+    ledger: Path, tmp_path: Path, english: tuple[str, ...], chinese: tuple[str, ...], message: str
+) -> None:
+    for suffix, ids in ((".md", english), (".zh-CN.md", chinese)):
+        (ledger / f"2026-11{suffix}").write_text("".join(row(i) for i in ids), encoding="utf-8")
+    result = run(tmp_path, "scripts/check_docs.py")
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert message in result.stdout
+
+
+def test_archive_round_trip_preserves_one_row_per_language(ledger: Path, tmp_path: Path) -> None:
+    shutil.copyfile(ROOT / "pyproject.toml", tmp_path / "pyproject.toml")
+    created = run(
+        tmp_path, "scripts/new_work_item.py", "--type", "task", "--title-en", "a | b\nc", "--title-zh", "甲 | 乙"
+    )
+    assert created.returncode == 0, created.stderr
+    path = tmp_path / "docs/work/TASK-0001/meta.json"
+    meta = json.loads(path.read_text(encoding="utf-8"))
+    meta.update(status="done", completed="2026-11-12")
+    path.write_text(json.dumps(meta), encoding="utf-8")
+
+    # Exercise the real writer and index rebuild in the fixture, without requiring a Git checkout.
+    script = """from pathlib import Path
+from scripts import archive_work_item as archive
+assert archive.work.ROOT == Path.cwd()
+archive.run_git = lambda command, *args: "a" * 40 if command == "rev-parse" else ""
+archive.main()
+"""
+    saved = run(tmp_path, "-c", script, "--id", "TASK-0001")
+    assert saved.returncode == 0, saved.stdout + saved.stderr
+    assert r"a \| b c" in (ledger / "2026-11.md").read_text(encoding="utf-8")
+    assert r"甲 \| 乙" in (ledger / "2026-11.zh-CN.md").read_text(encoding="utf-8")
+    result = run(tmp_path, "scripts/check_docs.py")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "0 work items, 1 archived" in result.stdout
+
+
+@pytest.mark.parametrize(
+    "malformed",
+    [row("TASK-0001", "a | b"), row("TASK-0001").replace(" | details", ""), row("TASK-0001").rstrip() + "|"],
+    ids=["extra", "missing", "empty-extra"],
+)
+def test_history_validates_the_column_count_in_both_ledgers(ledger: Path, tmp_path: Path, malformed: str) -> None:
+    for suffix in (".md", ".zh-CN.md"):
+        path = ledger / f"2026-11{suffix}"
+        path.write_text("Notes | Details\n\n" + malformed, encoding="utf-8")
+    result = run(tmp_path, "scripts/check_docs.py")
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "2026-11.md:3: expected 7 columns" in result.stdout
+    assert "2026-11.zh-CN.md:3: expected 7 columns" in result.stdout
+    assert "Notes" not in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("argument", "stored_id", "message"),
+    [("./TASK-0001", "TASK-0001", "invalid work item ID"), ("TASK-0001", "TASK-0002", "meta.id")],
+)
+def test_archive_checks_identity_before_git_or_writes(
+    ledger: Path, tmp_path: Path, argument: str, stored_id: str, message: str
+) -> None:
+    folder = tmp_path / "docs/work/TASK-0001"
+    shutil.copytree(tmp_path / "docs/work/_template", folder)
+    metadata = json.dumps({"id": stored_id, "status": "done", "completed": "2026-11-12"})
+    path = folder / "meta.json"
+    path.write_text(metadata, encoding="utf-8")
+    script = """from unittest.mock import Mock
+from scripts import archive_work_item as archive
+archive.run_git = Mock(side_effect=AssertionError("unexpected Git command"))
+archive.main()
+"""
+    result = run(tmp_path, "-c", script, "--id", argument)
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert message in result.stderr
+    assert path.read_text(encoding="utf-8") == metadata
+    assert not list(ledger.iterdir())

@@ -1,0 +1,64 @@
+"""Snapshot adapters share one solver preparation and preserve physical units."""
+
+import ast
+import inspect
+
+import numpy as np
+import pynbody
+import pytest
+from native_helpers import require_native
+from pynbody import units
+from pynbody.array import SimArray
+
+require_native()
+
+from pynbodyext.gravity import KernelKind, calculate_acceleration, calculate_potential, pyn_gravity
+
+
+def test_snapshot_adapter_has_one_solver_construction_site():
+    tree = ast.parse(inspect.getsource(pyn_gravity))
+    builds = [
+        node.lineno
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "Gravity"
+    ]
+    assert len(builds) == 1, f"Snapshot solver configuration is duplicated at lines {builds}"
+
+
+@pytest.fixture
+def point_mass():
+    sim = pynbody.new(dm=1)
+    sim["pos"] = SimArray(np.zeros((1, 3)), "kpc")
+    sim["mass"] = SimArray([1e10], "Msol")
+    return sim
+
+
+@pytest.mark.parametrize("method", ["direct", "tree"])
+def test_snapshot_targets_and_softening_use_the_source_length_unit(point_mass, method):
+    options = {
+        "positions": SimArray([[3000.0, 0.0, 0.0]], "pc"),
+        "softening": SimArray([4000.0], "pc"),
+        "kernel": KernelKind.Plummer,
+        "method": method,
+        "theta": 0.5,
+        "threads": 1,
+    }
+    potential = calculate_potential(point_mass, **options)
+    acceleration = calculate_acceleration(point_mass, **options)
+
+    # The Plummer radius is sqrt(3² + 4²) kpc.
+    assert potential.sim is acceleration.sim is point_mass
+    assert potential.units == units.Unit("km**2 s**-2")
+    assert acceleration.units == units.Unit("km s**-2")
+    gm = 1e10 * units.G * units.Msol
+    phi = -(gm / units.kpc).in_units(potential.units) / 5
+    ax = -(gm / units.kpc**2).in_units(acceleration.units) * 3 / 5**3
+    np.testing.assert_allclose(np.asarray(potential), [phi], atol=0)
+    np.testing.assert_allclose(np.asarray(acceleration), [[ax, 0.0, 0.0]], atol=0)
+
+
+@pytest.mark.parametrize("calculate,shape", [(calculate_potential, (1,)), (calculate_acceleration, (1, 3))])
+def test_snapshot_self_evaluation_and_unknown_method(point_mass, calculate, shape):
+    np.testing.assert_array_equal(np.asarray(calculate(point_mass, threads=1)), np.zeros(shape))
+    with pytest.raises(ValueError, match="Unknown method: bogus"):
+        calculate(point_mass, method="bogus")

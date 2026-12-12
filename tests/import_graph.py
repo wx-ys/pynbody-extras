@@ -19,21 +19,23 @@ quick.
 from __future__ import annotations
 
 import ast
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    import pathlib
+    from collections.abc import Collection
 
 #: The package the helpers below resolve names against.
 PACKAGE = "pynbodyext"
 
+# ADR-020 and ADR-021. Importing a lazy name invokes the package __getattr__.
+LAZY_EXPORTS = {
+    "pynbodyext.Database": "pynbodyext.database",
+    "pynbodyext.StudyTable": "pynbodyext.core.calculate.study.table",
+}
 
-def is_type_checking_block(node: ast.If) -> bool:
-    """Whether *node* is an ``if TYPE_CHECKING:`` block."""
-    return "TYPE_CHECKING" in ast.dump(node.test)
 
-
-def module_name(path: pathlib.Path, root: pathlib.Path) -> str:
+def module_name(path: Path, root: Path) -> str:
     """The dotted module name of *path*, where *root* holds the package.
 
     ``module_name(…/pynbodyext/core/calculate/display.py, repo)`` is
@@ -45,7 +47,7 @@ def module_name(path: pathlib.Path, root: pathlib.Path) -> str:
     return ".".join(parts)
 
 
-def package_name(path: pathlib.Path, root: pathlib.Path) -> str:
+def package_name(path: Path, root: Path) -> str:
     """The dotted package *path* lives in — what its relative imports resolve against.
 
     For a module it is the containing package; for an ``__init__.py`` it is the
@@ -71,58 +73,109 @@ def resolved_module(node: ast.ImportFrom, package: str) -> str:
     return ".".join([*base, node.module] if node.module else base)
 
 
-def runtime_imports(path: pathlib.Path, package: str) -> list[str]:
-    """Modules *path* imports at run time, skipping ``TYPE_CHECKING`` blocks."""
-    tree = ast.parse(path.read_text(encoding="utf-8"))
+def _type_guard(test: ast.expr) -> bool | None:
+    """Known truth at runtime. For unknown expressions inspect both branches."""
+    match test:
+        case ast.Name(id="TYPE_CHECKING") | ast.Attribute(value=ast.Name(id="typing"), attr="TYPE_CHECKING"):
+            return False
+        case ast.UnaryOp(op=ast.Not(), operand=operand):
+            value = _type_guard(operand)
+            return None if value is None else not value
+        case _:
+            return None
+
+
+def runtime_imports(
+    path: Path, package: str, *, eager_only: bool = False, modules: Collection[str] | None = None
+) -> list[str]:
+    """Scan executable branches, including class bodies and exception handlers."""
     found: list[str] = []
+    # Resolve names case-sensitively even on Windows (Database vs database.py).
+    if modules is None:
+        top = path.parents[package.count(".")]
+        modules = _sources(top, top.parent).keys() if package else ()
+
+    def target(base: str, name: str) -> str:
+        """Resolve named submodules locally, leaving ordinary attributes on their owner."""
+        child = f"{base}.{name}"
+        if child in LAZY_EXPORTS:
+            return LAZY_EXPORTS[child]
+        if child == "pynbodyext._native":
+            return child  # Compiled leaf, even on a machine without the extension.
+        return child if child in modules else base
 
     def visit(node: ast.AST) -> None:
-        for child in ast.iter_child_nodes(node):
-            if isinstance(child, ast.If) and is_type_checking_block(child):
-                continue  # annotations only: not a run-time dependency
-            if isinstance(child, ast.ImportFrom):
-                found.append(resolved_module(child, package))
-            elif isinstance(child, ast.Import):
-                found.extend(alias.name for alias in child.names)
-            visit(child)
-
-    visit(tree)
-    return found
-
-
-def module_level_imports(path: pathlib.Path, package: str) -> list[str]:
-    """Modules *path* imports at the top level of the module.
-
-    Function-local imports are not reported: they are the seam a lower layer uses
-    to reach an optional, heavy neighbour without paying for it at import time.
-    """
-    tree = ast.parse(path.read_text(encoding="utf-8"))
-    found: list[str] = []
-    for node in tree.body:
-        if isinstance(node, ast.If) and is_type_checking_block(node):
-            continue
+        if eager_only and isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            return
+        if isinstance(node, ast.If):
+            truth = _type_guard(node.test)
+            if truth is not None:
+                for statement in node.body if truth else node.orelse:
+                    visit(statement)
+                return
         if isinstance(node, ast.ImportFrom):
-            found.append(resolved_module(node, package))
+            base = resolved_module(node, package)
+            found.extend(dict.fromkeys(target(base, alias.name) for alias in node.names))
         elif isinstance(node, ast.Import):
             found.extend(alias.name for alias in node.names)
-        elif isinstance(node, ast.Try):
-            # ``try: import optional`` counts as a top-level import
-            for statement in node.body:
-                if isinstance(statement, ast.ImportFrom):
-                    found.append(resolved_module(statement, package))
-                elif isinstance(statement, ast.Import):
-                    found.extend(alias.name for alias in statement.names)
+        else:
+            for child_node in ast.iter_child_nodes(node):
+                visit(child_node)
+
+    visit(ast.parse(path.read_text(encoding="utf-8"), filename=str(path)))
     return found
 
 
-def runtime_importers(root: pathlib.Path, *, package_root: pathlib.Path) -> dict[str, list[str]]:
-    """Every ``*.py`` under *root*, mapped to the modules it imports at run time.
+def _sources(top: Path, package_root: Path) -> dict[str, Path]:
+    return {module_name(path, package_root): path for path in sorted(top.rglob("*.py"))}
 
-    *package_root* is the directory that holds the package.  Keys are dotted module
-    names, so a caller can name the layer of an importer and of an import the same
-    way.
-    """
-    out: dict[str, list[str]] = {}
-    for path in sorted(root.rglob("*.py")):
-        out[module_name(path, package_root)] = runtime_imports(path, package_name(path, package_root))
-    return out
+
+def runtime_importers(root: Path, *, package_root: Path, eager_only: bool = False) -> dict[str, list[str]]:
+    """Map each source under root to its imports, resolving children across the package."""
+    parts = root.relative_to(package_root).parts
+    top = package_root / parts[0] if parts else root
+    sources = _sources(top, package_root)
+    return {
+        name: runtime_imports(path, package_name(path, package_root), eager_only=eager_only, modules=sources.keys())
+        for name, path in sources.items()
+        if path.is_relative_to(root)
+    }
+
+
+def cyclic_components(imports: dict[str, list[str]]) -> list[tuple[str, ...]]:
+    """Group mutually reachable modules, ignoring external edges and acyclic singletons."""
+    # For this small graph an iterative walk per source avoids recursion and
+    # also distinguishes a self-import from an isolated vertex.
+    reachable = {}
+    for source, targets in imports.items():
+        seen: set[str] = set()
+        pending = targets.copy()
+        while pending:
+            target = pending.pop()
+            if target in imports and target not in seen:
+                seen.add(target)
+                pending.extend(imports[target])
+        reachable[source] = seen
+
+    groups = {
+        tuple(sorted(target for target in targets if source in reachable[target]))
+        for source, targets in reachable.items()
+        if source in targets
+    }
+    return sorted(groups)
+
+
+if __name__ == "__main__":
+    import argparse
+    import json
+
+    parser = argparse.ArgumentParser(description="Print the package import graph as a JSON adjacency list.")
+    parser.add_argument("--eager", action="store_true", help="Exclude function-local imports")
+    parser.add_argument("--cycles", action="store_true", help="List cyclic groups within the package")
+    args = parser.parse_args()
+    repo = Path(__file__).resolve().parents[1]
+    edges = runtime_importers(repo / PACKAGE, package_root=repo, eager_only=args.eager)
+    if args.cycles:
+        print(json.dumps(cyclic_components(edges), indent=2))
+    else:
+        print(json.dumps({source: sorted(set(targets)) for source, targets in edges.items()}, indent=2))

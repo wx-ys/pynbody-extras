@@ -7,10 +7,12 @@ from sqlalchemy import event
 from test_database import write_snapshot
 
 import pynbodyext as pe
+from pynbodyext.core.calculate.runtime.logical_identity import ConfiguredSnapshotIdentity, LogicalSnapshotIdentity
 from pynbodyext.core.calculate.runtime.persistence import capture_input
+from pynbodyext.core.calculate.runtime.sim_identity import snapshot_identity
 from pynbodyext.database.database import encode_input
 from pynbodyext.database.models import InputInfo
-from pynbodyext.orm.models import Selection
+from pynbodyext.orm.models import DataObject, Selection
 from pynbodyext.orm.selections import SelectionSpec, descriptor_key
 
 
@@ -20,6 +22,48 @@ def view(tmp_path):
     desc = capture_input(sim[[2, 0, 2]])
     with pe.Database(tmp_path / "db") as db:
         yield db, db._record_input(desc).id, desc
+
+
+@pytest.mark.parametrize("logical", [False, True])
+@pytest.mark.parametrize("kind", ["snapshot", "selection", "inline"])
+def test_description_reads_hierarchy_without_extra_relationship_queries(tmp_path, logical, kind):
+    sim = write_snapshot(tmp_path / "snapshot")
+    with pe.Database(tmp_path / "db") as db:
+        identity = LogicalSnapshotIdentity(db.project, "sim", "099")
+        provider = ConfiguredSnapshotIdentity({sim.filename: identity}) if logical else snapshot_identity
+        desc = capture_input(sim if kind == "snapshot" else sim[[2, 0, 2]], provider)
+        input_id = db._record_input(desc).id
+        if kind == "inline":
+            with db._repo.session() as session, session.begin():
+                session.get(InputInfo, input_id).description = encode_input(desc)
+
+        reads = []
+        with db._repo.session() as session:
+
+            @event.listens_for(session, "do_orm_execute")
+            def observe(state):
+                if state.is_relationship_load:
+                    reads.append(str(state.loader_strategy_path))
+
+            assert db._description_in(session, input_id) == desc
+        assert not reads
+
+
+def test_description_checks_replay_before_hierarchy_in_callers_transaction(view):
+    db, input_id, desc = view
+    with db._repo.session() as session:
+        info = session.get(InputInfo, input_id)
+        original = info.description
+        info.description = json.dumps({**json.loads(original), "indices_selection_id": 99999})
+        session.get(DataObject, input_id).kind = "snapshot"
+        session.flush()
+        with pytest.raises(ValueError, match="missing particle selection index block"):
+            db._description_in(session, input_id)
+        info.description = original
+        with pytest.raises(ValueError, match="stored input hierarchy conflicts"):
+            db._description_in(session, input_id)
+    # Closing the caller's session rolls back both changes.
+    assert db._description(input_id) == desc
 
 
 @pytest.mark.parametrize("inline", [False, True])
