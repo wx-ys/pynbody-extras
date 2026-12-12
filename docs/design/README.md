@@ -1,5 +1,7 @@
 # Design entry point / 设计入口
 
+[Architecture and ownership / 架构与状态归属](architecture.md) · [ADR-029 / 实现归属与依赖检查](../adr/0029-implementation-ownership.md) · [Review queue](../work/TASK-0004/en.md) · [待审任务](../work/TASK-0004/zh-CN.md)
+
 [Calculation, persistence and discovery](calculator-data-2026-12-12.md) · [计算、存储和查询](calculator-data-2026-12-12.zh-CN.md) · [SubLink](../adr/0026-particle-overlap-and-sublink.md) · [Study timelines and batches / 时间轴和批量分析](../adr/0027-study-timeline-and-batches.md)
 
 Particle membership and result discovery follow the reviewed November 19 design and its six acceptance stages. [English design](database-member-queries-2026-11-19.md) · [中文设计](database-member-queries-2026-11-19.zh-CN.md) · [实施计划与验收](2026-11-19-pipeline-membership-and-result-queries-plan.zh-CN.md)

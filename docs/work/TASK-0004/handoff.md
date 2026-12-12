@@ -79,3 +79,14 @@ Five additional red cases showed that malformed rows could disappear in both lan
 The AST guard found two direct dictionary accesses in Database. The repository now owns installation of both its constructor bindings and the Database bindings. Construction still copies the supplied mappings. Database retains its different name and exception policy. An intermediate TypeError conversion changed the exception for an unhashable str subclass. A failing test and independent old/new comparison verified the correction, including exception causes. Rejected replacements preserve the old binding and warm cache. The final focused run passed 64 tests plus mypy and Ruff.
 
 绑定字典由 AnalysisRepository 独占写入。保留构造参数复制、不同入口的校验、异常及重绑后的缓存检查。
+
+## 2026-12-12 · Integration and review
+
+- Verified all 264 target hunks from upstream commit 659bb75 against the isolated baseline. The 13 commits preceding this documentation update replayed cleanly using git am in a second worktree. The resulting Git tree ID matched exactly. Do not publish the local mirror commit.
+- Windows, CPython 3.11.15, pynbody 2.8.0 and the existing CPython 3.11 native binary. The original checkout and external data were untouched. No make or g++ on PATH. Used the project interpreter to execute the Makefile checks directly. No native sources changed.
+- Clean baseline fast run 2,114 passed. Final fast run 2,150 passed, seven optional pandas skips, eight deselected. The two slow distribution tests passed using cached build requirements in an isolated writable cache. The combined non-data run passed 2,152, with seven skips and six deselections. The existing empty ParamSum selection warning appeared on both versions.
+- Unfiltered pytest stopped after 80 passes because the OSF proxy timed out. Neither external data package was available. No fixture or marker was changed to hide this limitation.
+- Ruff with --no-fix, mypy (151 sources), sync_distribution_versions.py --check, uv lock --check, check_docs.py (52 active), whitespace and local documentation links were checked. The two quickstarts exercised reload, pinned history, a zero-load cache hit and a main branch with a missing middle point.
+- See [the queue](en.md) and [the ownership map](../../design/architecture.md) before starting a new batch. Changes to numerical semantics, core architecture, import direction or stored contracts await separate review.
+
+基线与上游合并内容逐块核对。仅使用基线之后的增量提交。两个独立工作树回放所得文件树一致。快速测试比基线多通过 36 项，另有 2 项打包通过。真实外部数据和 pandas 的覆盖仍待补齐。工作项留在 review。

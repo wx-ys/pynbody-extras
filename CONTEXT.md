@@ -32,8 +32,8 @@ or a new revision. No content fingerprint or particle archive is introduced.
 Database opts into `AnalysisRepository(..., allow_path_inputs=True)`. Path inputs
 have no invented Simulation/Timestep; direct repositories remain logical-only by
 default. Typed identities, ResultStore, ValueCodec and EvalEngine retain ownership.
-`database` is above ORM; core only knows dependency-free interfaces. The sole
-upward package export is the lazy root `Database` attribute (tested explicitly).
+`database` is above ORM; core only knows dependency-free interfaces. The package root
+exports `Database` and `StudyTable` lazily (ADR-020 and ADR-021).
 
 InputInfo captures reload facts, aliases bind full calculator hashes per input,
 and SaveOperation records exact receipts before payload writes for explicit
@@ -772,6 +772,10 @@ no exactly-once promise, parallel executor or cross-column DAG optimization
 
 ## Architecture invariants (each one is a test)
 
+[Architecture and ownership](docs/design/architecture.md) maps concepts to
+implementation sites, lifetimes and verification. Run `python tests/import_graph.py --cycles`
+for cyclic groups or use `python tests/import_graph.py --eager` for the explicit startup graph.
+
 These are the rules a change has to keep, and the test that says so.  When a rule
 gets in the way, change the rule deliberately and record the decision rather than
 working around it silently.
@@ -780,6 +784,8 @@ working around it silently.
 |-----------|------|
 | A `core/calculate` module imports only from the layers below it | `tests/test_layering_contract.py` |
 | Any package module imports only from its own layer or a lower one, and every module has a declared layer | `tests/test_package_layers_contract.py` |
+| Explicit startup imports are acyclic, and existing deferred import cycles cannot spread | `tests/test_package_layers_contract.py` |
+| AnalysisRepository owns store and loader dictionaries. Database delegates binding | `tests/test_package_layers_contract.py`, `tests/test_particle_cache.py` |
 | The image layer knows the calculator layer only in `plot/image/data.py`, and only for typing | `tests/test_image_boundary_contract.py` |
 | `bins/` reaches `pynbodyext.plot` only inside functions, so the calculator import stays matplotlib-free | `tests/test_bins_import_weight.py` |
 | Only `bins/_pynbody_render.py` calls `pynbody.sph._render`, against a pinned upstream signature | `tests/test_pynbody_render_contract.py` |
