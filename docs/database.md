@@ -247,6 +247,11 @@ Multiple catalogues or revisions require a full catalogue key or an explicit
 default: `db.set_default_catalogue(snap, cat.key)`. An exact particle selection
 can share cached results across catalogue namespaces when its identity matches.
 
+Registration commits each halo separately. If a later write fails, other
+connections can see the halos already registered. Retry with the same snapshot,
+catalogue name, revision and membership to reuse those object IDs and finish
+the list. A conflicting membership for that revision raises `ValueError`.
+
 `cat.subhalos` and `halo.subhalos` browse registered subhalo metadata. Reloading a
 subhalo requires an explicit saved selection binding. The number-array adapter
 does not infer hosts or subhalo memberships. Other halo finders need qualified
@@ -540,4 +545,8 @@ Pynbody copies accessed fields into independent working arrays before they can b
 
 ### Read a family-specific field from a Gadget snapshot
 
-For a mixed snapshot, use `gas = snap.load().gas` followed by `gas["rho"]` or `gas["u"]` to read the gas fields. A `FamilyFilter("gas")` selects particles by mask. The resulting generic view may still request a whole-snapshot field. With pynbody 2.8 on the small Gadget test file this triggered an SPH derivation for density and a missing-field error for internal energy, with and without particle caching. For a stored gas density, inspect the native gas array before choosing a statistic.
+For mixed snapshots, `ParamSum("u").filter(FamilyFilter("gas"))` reads the same family field as `snap.load().gas["u"]`. A standalone family filter and intersections that constrain a single family keep native field lookup. Both sides of an intersection still evaluate on the parent view. Plain masks, negations and unions make no family guarantee. Particle caching does not change these rules.
+
+A family view uses the current in-memory snapshot. On a mixed Gadget snapshot, evaluating `sim["rho"]` first can create a global SPH estimate that shadows the stored gas density even in `sim.gas["rho"]`. If the root holds both arrays, reading that field through `FamilyFilter` raises `ValueError` and prevents the failed result from being stored. Other fields remain available. A custom loader must supply a clean root. The same check covers its source when using the particle cache. To compare both densities, run the two measurements separately against the database handle, each with `mode="manual"`. This gives each calculation a fresh working view, including inside `db.particle_cache()`. Avoid combining these two lookups on the same live snapshot or in one Pipeline. Use `mode="refresh"` on the separate gas calculation to save a new version.
+
+[FamilyFilter version 1](adr/0030-filter-family-views.md) changes the signature of recipes that use it. Rerun affected calculations with the current recipe. `db.fetch(ref)` reads the saved value from an old receipt. You may see a version warning when the calculator description is rebuilt. `CalculatorBase.from_key(old_key)` rejects a version mismatch. Build the current recipe to run it again. Existing aliases and saved Study names retain their old bindings. Use new names for the revised definitions. Check old gas density results before comparing them with the stored Gadget field.

@@ -6,9 +6,13 @@ from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Generic, TypeVar
 
 import numpy as np
+from pynbody.snapshot.copy_on_access import CopyOnAccessSimSnap
+from pynbody.snapshot.subsnap import FamilySubSnap
 
 if TYPE_CHECKING:
     from weakref import ReferenceType
+
+    from pynbody.family import Family
 
     from pynbodyext.core.calculate.result.result import ResultNode, ValueSummary
 
@@ -16,6 +20,27 @@ if TYPE_CHECKING:
     from .transform_scope import PipelineTransformScope
 
 HandleT = TypeVar("HandleT")
+
+
+class _SelectedFamilyView(FamilySubSnap):
+    """Keep native family reads, but reject a global array hiding the requested field."""
+
+    def _get_array(self, name: str, index: Any = None, always_writable: bool = False) -> Any:
+        # Check at read time, including reads delegated by a further slice.
+        # A sibling calculation can populate a global array after selection.
+        root = self.ancestor
+        while True:
+            if name in root.family_keys(self._unifamily) and name in root.keys():
+                raise ValueError(
+                    f"Global field {name!r} shadows the stored {self._unifamily.name} field. "
+                    "Run the family measurement separately on a freshly loaded snapshot."
+                )
+            if not isinstance(root, CopyOnAccessSimSnap):
+                break
+            # A cache fork can copy the shadowing value without copying both
+            # names. Check its source as well, without triggering field loads.
+            root = root._copy_from.ancestor
+        return super()._get_array(name, index, always_writable)
 
 
 @dataclass(slots=True)
@@ -30,6 +55,7 @@ class FilterResult:
     source_sim: Any
     mask_summary: ValueSummary | None = None
     artifacts: dict[str, Any] = field(default_factory=dict)
+    family: Family | None = field(default=None, kw_only=True)
     _filtered_sim: Any = field(default=None, init=False, repr=False)
     _filtered_sim_ready: bool = field(default=False, init=False, repr=False)
 
@@ -72,7 +98,17 @@ class FilterResult:
             except TypeError:
                 mask = mask.astype(np.bool_)
 
-        self._filtered_sim = self.source_sim[mask]
+        if self.family is None:
+            self._filtered_sim = self.source_sim[mask]
+        else:
+            # Only explicit family constraints reach here, so the mask is a
+            # subset of this family. Avoid an extra indexed view for a full
+            # family. For a narrower selection keep the parent's order and
+            # duplicates before requesting pynbody's native field lookup.
+            view = _SelectedFamilyView(self.source_sim, self.family)
+            if len(view) != np.count_nonzero(mask):
+                view = _SelectedFamilyView(self.source_sim[mask], self.family)
+            self._filtered_sim = view
         self._filtered_sim_ready = True
         return self._filtered_sim
 

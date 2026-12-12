@@ -209,6 +209,8 @@ class FilterBase(RuntimeCalculatorBase[FilterResult, MaskArray], PynbodyFilter, 
         return self._build_mask_runtime(runtime.sim, params, runtime.ctx, runtime.input)
 
     def wrap_raw(self, runtime: CalcRuntime, computed: Any) -> FilterResult:
+        if isinstance(computed, FilterResult):
+            return computed
         mask = self.normalize_mask(runtime.sim, computed)
         return FilterResult(mask=mask, source_sim=runtime.sim)
 
@@ -275,7 +277,14 @@ class AndFilter(FilterBase):
         return {"left": self.left, "right": self.right}
 
     def _build_mask_runtime(self, sim: SimSnap, params: Any, ctx: ExecutionContext, input: NodeInput) -> Any:
-        return ctx.public_value(self.left, input, edge=("left",)) & ctx.public_value(self.right, input, edge=("right",))
+        left = ctx.raw_value(self.left, input, edge=("left",))
+        right = ctx.raw_value(self.right, input, edge=("right",))
+        # An intersection can only narrow an explicitly selected family. Never
+        # infer one from the particles that happen to match an arbitrary mask.
+        family = left.family if left.family is not None else right.family
+        if left.family is not None and right.family is not None and left.family != right.family:
+            family = None
+        return FilterResult(mask=left.mask & right.mask, source_sim=sim, family=family)
 
 
 class OrFilter(FilterBase):
