@@ -191,6 +191,54 @@ def _sample_card() -> Card:
     )
 
 
+def test_builtin_renderers_share_block_dispatch() -> None:
+    """Adding a block must take both built-in styles through the same dispatch."""
+    assert display.RichRenderer.block is display.SimpleRenderer.block
+    assert display.RichRenderer.blocks is display.SimpleRenderer.blocks
+
+
+def test_nested_custom_blocks_keep_escaping_and_drilldown_policy() -> None:
+    class Note(Pre):
+        pass
+
+    calls = []
+
+    def details() -> Note:
+        calls.append("body")
+        return Note("<script>hidden</script>")
+
+    card = Card(
+        "Notes",
+        blocks=[Section("Outer & inner", [Note("<img>"), Section.drilldown("Detail", "detail", details, open=True)])],
+    )
+    simple = card.html("simple")
+    assert calls == []
+    assert simple == (
+        "<h4>Notes</h4><h5>Outer &amp; inner</h5><pre>&lt;img&gt;</pre>"
+        "<p><strong>Details:</strong> <code>.detail</code></p>"
+    )
+
+    rich = card.html("rich")
+    assert calls == ["body"]
+    assert "<summary>Outer &amp; inner</summary>" in rich
+    assert "&lt;img&gt;" in rich
+    assert " open><summary>Detail</summary>" in rich
+    assert "&lt;script&gt;hidden&lt;/script&gt;" in rich
+    assert "<img>" not in rich and "<script>" not in rich
+
+
+@pytest.mark.parametrize("renderer", [display.RichRenderer, display.SimpleRenderer])
+def test_block_dispatch_respects_overrides_and_rejects_unknown_blocks(renderer) -> None:
+    class Custom(renderer):
+        def pre(self, block: Pre) -> str:
+            return super().pre(Pre(f"note: {block.text}"))
+
+    custom = Custom()
+    assert "note: &lt;body&gt;" in custom.blocks([Section("Nested", [Pre("<body>")])])
+    with pytest.raises(TypeError, match="unsupported card block"):
+        custom.block(object())
+
+
 def test_the_simple_card_inlines_sections_without_an_attribute() -> None:
     html = _sample_card().html("simple")
     assert "<h5>Inline</h5>" in html
