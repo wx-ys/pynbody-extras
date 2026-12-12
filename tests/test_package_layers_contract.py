@@ -319,3 +319,24 @@ def test_database_delegates_process_local_bindings_to_the_repository():
             if isinstance(node, ast.Attribute) and node.attr in {"_stores", "_loaders"}:
                 leaks.append((path.name, node.lineno, node.attr))
     assert not leaks, f"Bind through the repository instead of editing its registries: {leaks}"
+
+
+def test_optional_dependencies_stay_at_their_boundaries():
+    """ADR-019. Full CI has the extras installed, so misplaced imports can pass unnoticed."""
+    repo = _package_root()
+    eager = runtime_importers(repo / "pynbodyext", package_root=repo, eager_only=True)
+    violations = []
+    for source, imports in _importers().items():
+        for target in set(imports):
+            dependency = target.partition(".")[0]
+            if dependency in {"pandas", "powerbin"}:
+                allowed = target not in eager[source]
+            elif dependency == "sqlalchemy":
+                allowed = _layer_of(source) in {"orm", "database"} or (
+                    source == "pynbodyext.core.calculate.store.sqlalchemy_store" and target not in eager[source]
+                )
+            else:
+                continue
+            if not allowed:
+                violations.append(f"{source} -> {target}")
+    assert not violations, f"Unexpected optional imports: {sorted(violations)}"
