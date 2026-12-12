@@ -129,3 +129,10 @@ A four-particle snapshot with 1, 2 and 4 distinct halo IDs required 13, 16 and 2
 - After updating the records, 27 documentation and layer checks passed. All 199 local file links in the changed Markdown resolved. A separate Ruff comparison of the four test files in this pass found no new diagnostics. The catalogue test file retains the 114 pre-existing findings outside package lint.
 
 本轮已补齐上次缺失的外部数据与 pandas 验证。两套测试使用相同源码，未改项目依赖、公共导入、原生实现或存储格式。工作项保持 review，等待独立的跨平台验证与待确认事项决策。
+
+## 2026-12-13 · Integration check
+
+- State: done
+- Done: [PR #62](https://github.com/wx-ys/pynbody-extras/pull/62) merged. The [PR checks](https://github.com/wx-ys/pynbody-extras/actions/runs/48990432537) and [post-merge checks](https://github.com/wx-ys/pynbody-extras/actions/runs/48991651037) passed on Windows, Ubuntu and macOS. Hosted runs exclude external data. The Windows run above includes both official fixtures.
+- Verification: The separate follow-ups are linked in the review table. No new numerical or persistence policy was approved.
+- Next: Keep this record through the retention window.

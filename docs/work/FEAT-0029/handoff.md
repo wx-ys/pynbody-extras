@@ -12,3 +12,10 @@
 - The two quickstarts passed with `uv run --no-sync python`. The branch script loaded one root for two independent pages and retained its unbound middle snapshot. The focused cache, Gadget, selection, receipt and preflight checks passed 27 cases. Ruff, mypy, package versions, the uv lock, bilingual documentation and whitespace checks passed.
 
 - Final Windows run with `python -m pytest -q -m "not data" --tb=short -rs` passed 2,116 tests in 173 s. Seven optional pandas tests skipped. The existing empty-selection warning came from the result-query test. The unfiltered run stopped after 80 passes when the proxy timed out connecting to OSF. Six external-data tests and the Ubuntu and macOS CI jobs remain unverified.
+
+## 2026-12-13 · Integration check
+
+- State: done
+- Done: [PR #61](https://github.com/wx-ys/pynbody-extras/pull/61) merged. In the synthetic Tipsy example, loads fell from 20 to one and both columns agreed. [BUG-0019](../BUG-0019/en.md) covers gas fields through `FamilyFilter` with caching on or off.
+- Verification: [Windows, Ubuntu and macOS](https://github.com/wx-ys/pynbody-extras/actions/runs/48963728298) passed after merge. [TASK-0004](../TASK-0004/handoff.md) records the later 2,195-test Windows run with pandas and both OSF datasets.
+- Next: Keep this record through the retention window.

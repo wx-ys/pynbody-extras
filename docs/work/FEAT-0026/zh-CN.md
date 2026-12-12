@@ -15,3 +15,9 @@
 ## 验证
 
 [纯计算测试](../../../tests/test_particle_overlap.py) 覆盖重复索引、顺序、空选集、带类型身份和大规模隐式根快照。[数据库测试](../../../tests/test_database_overlap.py) 以只读模式重开数据库并禁止粒子加载，检查与宿主仅部分重叠的子晕，并拒绝已损坏的输入描述。[交接记录](handoff.md)
+
+## 结果
+
+12 项重叠测试通过。只读示例计算子晕与宿主两侧的重叠比例时没有加载粒子。
+
+[PR #61](https://github.com/wx-ys/pynbody-extras/pull/61) · [三平台验证](https://github.com/wx-ys/pynbody-extras/actions/runs/48963728298)

@@ -17,3 +17,10 @@
 
 - A clean non-editable `uv sync --frozen --package pynbodyext-core --no-default-groups --no-editable` ran in a temporary environment using cached packages. In isolated Python with UTF-8 enabled, no SQLAlchemy was present. The installed core passed the native probe, a SubLink merger and main branch query, and a round-trip of a sphere-filtered mass calculator.
 - The final fast suite passed 2,071 tests with seven optional pandas skips. Both non-data slow tests passed. The six external-data tests still need the OSF files. The full run exited during download. Ruff, mypy on 150 modules, distribution version checks, `uv lock --check` with the configured index and the bilingual docs check all passed.
+
+## 2026-12-13 · Integration check
+
+- State: done
+- Done: [PR #61](https://github.com/wx-ys/pynbody-extras/pull/61) merged. Read-only queries recovered the branch and a pinned result after removal of the source. [TASK-0006](../TASK-0006/en.md) covers the separate check against real TNG data.
+- Verification: [Windows, Ubuntu and macOS](https://github.com/wx-ys/pynbody-extras/actions/runs/48963728298) passed after merge. [TASK-0004](../TASK-0004/handoff.md) records the later 2,195-test Windows run with pandas and both OSF datasets.
+- Next: Keep this record through the retention window.

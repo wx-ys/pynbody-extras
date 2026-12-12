@@ -39,8 +39,8 @@ Selection reconstruction, catalogues, remote transport and skip-load cache reads
 remain separate work. Optional revision/manual refresh and no legacy migration
 remain accepted requirements. No new dependency or core reverse import.
 
-Full API, error cases and acceptance criteria: [EN](../work/FEAT-0004/en.md),
-[中文](../work/FEAT-0004/zh-CN.md).
+Full API, error cases and acceptance criteria: [EN](https://github.com/wx-ys/pynbody-extras/blob/30d8098669518e78514a089fe3aa160aafa18af6/docs/work/FEAT-0004/en.md),
+[中文](https://github.com/wx-ys/pynbody-extras/blob/30d8098669518e78514a089fe3aa160aafa18af6/docs/work/FEAT-0004/zh-CN.md).
 
 ## 中文摘要
 

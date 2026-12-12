@@ -1,0 +1,21 @@
+{
+  "id": "BUG-0020",
+  "type": "bug",
+  "status": "review",
+  "title_en": "Preserve linear color limits on artists and color bars",
+  "title_zh": "让线性色限同时作用于图元和色条",
+  "owner": "",
+  "issue": 0,
+  "created": "2026-12-13",
+  "updated": "2026-12-13",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": [
+    "TASK-0004"
+  ],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

@@ -1,19 +1,22 @@
 {
   "id": "BUG-0005",
   "type": "bug",
-  "status": "review",
-  "title_en": "Native availability is decided by find_spec, not by loading pynbodyext._native",
-  "title_zh": "原生扩展是否可用由 find_spec 判断，而不是实际加载 pynbodyext._native",
+  "status": "done",
+  "title_en": "Verify native fallback with no compiled extension",
+  "title_zh": "在未编译原生扩展的环境中复核降级行为",
   "owner": "Claude",
   "issue": 0,
   "created": "2026-10-20",
-  "updated": "2026-10-20",
-  "completed": null,
-  "resolution": null,
-  "pr": null,
+  "updated": "2026-12-13",
+  "completed": "2026-12-13",
+  "resolution": "fixed",
+  "pr": 31,
   "related": [
     "BUG-0003",
     "BUG-0004"
   ],
-  "locales": ["en", "zh-CN"]
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
 }

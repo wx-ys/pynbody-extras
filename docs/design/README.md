@@ -1,6 +1,25 @@
 # Design entry point / 设计入口
 
-[Architecture and ownership / 架构与状态归属](architecture.md) · [ADR-029 / 实现归属与依赖检查](../adr/0029-implementation-ownership.md) · [Review queue](../work/TASK-0004/en.md) · [待审任务](../work/TASK-0004/zh-CN.md)
+## Suggested order / 建议顺序
+
+[Open work / 待办任务](../work/INDEX.md) · [History / 历史记录](../history/README.zh-CN.md)
+
+Review the four P1 changes together. Check earlier gas measurements and nondefault gravity runs before reusing their results. Then compare one real TNG50 branch with the source catalogue.
+
+优先复核四项 P1 修复。复用旧结果前，先核对气体字段与指定过非默认参数的引力计算。随后用一棵真实 TNG50 子树核对目录与主分支。
+
+| Priority | Work item / 工作项 | Review focus / 复核重点 |
+| --- | --- | --- |
+| P1 | [BUG-0019](../work/BUG-0019/zh-CN.md) · Gas fields / 气体字段 | Compare the same gas particles with and without the filter. 核对同一批粒子的原生字段、单位和根索引，复测缓存命中。 |
+| P1 | [BUG-0018](../work/BUG-0018/zh-CN.md) · Gravity / 引力树 | Capture effective tree parameters. 检查请求的叶容量和多极阶数是否实际生效。 |
+| P1 | [BUG-0020](../work/BUG-0020/zh-CN.md) · Color limits / 图像色限 | Check artist and color bar bounds together. 对照三种绘图入口的图元与色条。 |
+| P1 | [SPIKE-0003](../work/SPIKE-0003/zh-CN.md) · Catalogue writes / 目录写入 | Check partial commits and retry. 中断保留已登记对象，重试保持原有编号与顺序。 |
+| Science | [TASK-0006](../work/TASK-0006/zh-CN.md) · TNG50 | Validate a real main branch before interpreting results. 选一棵已知子树，逐点核对主分支、缺测原因和固定版本。 |
+| P2 | [SPIKE-0004](../work/SPIKE-0004/zh-CN.md) · [TASK-0005](../work/TASK-0005/zh-CN.md) · [SPIKE-0005](../work/SPIKE-0005/zh-CN.md) | Review import cycles, HTML rendering and logical identity separately. 分别评审延迟导入循环、渲染分发和身份解析。 |
+
+## Implementation references / 实现依据
+
+[Architecture and ownership / 架构与状态归属](architecture.md) · [ADR-029 / 实现归属与依赖检查](../adr/0029-implementation-ownership.md) · [Review evidence](../work/TASK-0004/en.md) · [复核记录](../work/TASK-0004/zh-CN.md)
 
 [Calculation, persistence and discovery](calculator-data-2026-12-12.md) · [计算、存储和查询](calculator-data-2026-12-12.zh-CN.md) · [SubLink](../adr/0026-particle-overlap-and-sublink.md) · [Study timelines and batches / 时间轴和批量分析](../adr/0027-study-timeline-and-batches.md)
 
@@ -18,16 +37,16 @@ Implementation and verification / 实施与验证：[FEAT-0018](../work/FEAT-001
 [中文](database-ux-2026-11-14.zh-CN.md) ·
 [English](database-ux-2026-11-14.md) ·
 [ADR-020 (accepted / 已接受)](../adr/0020-database-user-interface.md).
-Implementation is authorized and tracked in FEAT-0013–0017.
-[User guide / 使用指南](../database.zh-CN.md). / 已授权实施，详见工作项与使用指南。
+PR #55 delivered FEAT-0013–0017.
+[User guide / 使用指南](../database.zh-CN.md). / PR #55 已合并，详见使用指南。
 
 **Integration update / 集成更新 — 2026-11-09:** All authorized increments are now merged; work items are done. See the [integration record](integration-2026-11-09.md) for actual PRs and verification. Earlier local-only statements below describe the recorded pre-integration checkpoint.
 
-Current review baseline: `5df15dd`, 2026-11-09.
+Historical V1 review baseline: `5df15dd`, 2026-11-09.
 
 - [Updated V1 design / 更新后的 V1 设计](v1-2026-11-09.md)
 - [Implementation review / 实现审查](review-2026-11-09.md)
-- [Sequential task handoff / 逐项实施入口](implementation-roadmap.md)
+- [Original V1 plan / V1 历史计划](implementation-roadmap.md)
 - [Established decision register / 既有决策索引](decisions.md)
 - [Implementation contract review / 后续接口确认](implementation-approval.md)
 - [Full/lightweight packaging proposal / 完整与轻量发行提案](packaging-decision.md)

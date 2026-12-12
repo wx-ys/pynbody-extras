@@ -14,3 +14,10 @@ Windows 与 SQLAlchemy 2.0.52 环境中，12 项功能测试全部通过，5 个
 
 The Windows export failures are resolved under BUG-0017. The non-data regression suite passed with SQLAlchemy 2.0.52, excluding seven optional pandas projections.
 Windows 导出问题已由 BUG-0017 修复。已在 SQLAlchemy 2.0.52 下复验，无外部数据的用例通过，七项可选 pandas 投影除外。
+
+## 2026-12-13 · Integration check
+
+- State: done
+- Done: [PR #61](https://github.com/wx-ys/pynbody-extras/pull/61) merged. The 12 overlap tests passed. The read-only host and subhalo comparison computed both fractions without loading particles.
+- Verification: [Windows, Ubuntu and macOS](https://github.com/wx-ys/pynbody-extras/actions/runs/48963728298) passed after merge. [TASK-0004](../TASK-0004/handoff.md) records the later 2,195-test Windows run with pandas and both OSF datasets.
+- Next: Keep this record through the retention window.

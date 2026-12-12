@@ -2,6 +2,8 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
+[Open work](../work/INDEX.md) · [November 2026](2026-11.md) · [October 2026](2026-10.md)
+
 This directory is the permanent, compact ledger of completed work items. It
 keeps `docs/work/` small without losing the decisions, acceptance criteria, or
 handoff notes: those stay in the commit that last contained the full item.

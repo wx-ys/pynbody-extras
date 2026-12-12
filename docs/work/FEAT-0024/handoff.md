@@ -11,3 +11,10 @@
 ## 2026-12-12 — Verified in the uv workspace
 
 The Windows rerun with CPython 3.11.15, SQLAlchemy 2.0.52 and pynbody 2.8.0 resolves the earlier missing database and local privilege failures. The non-data suite passed 2,073 tests, with seven pandas-dependent skips. Pinned Ruff and mypy passed. OSF access and runs on Ubuntu and macOS remain unverified. See [BUG-0015](../BUG-0015/handoff.md) and [BUG-0017](../BUG-0017/handoff.md).
+
+## 2026-12-13 · Integration check
+
+- State: done
+- Done: [PR #61](https://github.com/wx-ys/pynbody-extras/pull/61) merged. A fresh interpreter rebuilt a filtered mass sum with the original hash. Key lookup called no constructor.
+- Verification: [Windows, Ubuntu and macOS](https://github.com/wx-ys/pynbody-extras/actions/runs/48963728298) passed after merge. [TASK-0004](../TASK-0004/handoff.md) records the later 2,195-test Windows run with pandas and both OSF datasets.
+- Next: Keep this record through the retention window.

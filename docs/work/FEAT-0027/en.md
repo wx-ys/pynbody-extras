@@ -16,3 +16,9 @@ Trace a galaxy to earlier subhalos and their existing results, including after m
 ## Scope and evidence
 
 One HDF5 file or mapping per import. Only topology is copied. No physical mass ratio, cross-snapshot particle matching or automatic multi-file search. Memory scales with the selected nodes. See [verification](handoff.md).
+
+## Outcome
+
+Read-only queries recovered the branch and a pinned result after removal of the source. [TASK-0006](../TASK-0006/en.md) covers the separate check against real TNG data.
+
+[PR #61](https://github.com/wx-ys/pynbody-extras/pull/61) · [Platform checks](https://github.com/wx-ys/pynbody-extras/actions/runs/48963728298)

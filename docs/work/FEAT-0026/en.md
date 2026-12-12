@@ -15,3 +15,9 @@ The immutable result reports unique particle counts and their intersection. Each
 ## Verification
 
 [Pure tests](../../../tests/test_particle_overlap.py) cover duplicate indices, order, empty selections, typed identities and a large implicit root. [Database tests](../../../tests/test_database_overlap.py) reopen a read-only database with a forbidden particle loader, check a host with incomplete overlap and reject a damaged description. [Handoff](handoff.md)
+
+## Outcome
+
+The 12 overlap tests passed. The read-only host and subhalo comparison computed both fractions without loading particles.
+
+[PR #61](https://github.com/wx-ys/pynbody-extras/pull/61) · [Platform checks](https://github.com/wx-ys/pynbody-extras/actions/runs/48963728298)

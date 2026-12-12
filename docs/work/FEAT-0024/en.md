@@ -12,10 +12,16 @@ Expose calculator.signature_key and CalculatorBase.from_key. Keep the full signa
 
 ## Acceptance criteria
 
-A filtered sum replays in a fresh interpreter with trusted modules loaded. Preserve output order and nested parameters. Reject duplicate fields, unregistered types, changed versions and unreplayable parameters.
+- [x] A filtered sum replays in a fresh interpreter with trusted modules loaded. Preserve output order and nested parameters. Reject duplicate fields, unregistered types, changed versions and unreplayable parameters.
 
 ## Verification
 
 `python -m pytest -m "not data and not slow" tests/test_readable_keys.py tests/test_signature_roundtrip.py tests/test_signature_type_identity.py`
 
 [Handoff](handoff.md)
+
+## Outcome
+
+A fresh interpreter rebuilt a filtered mass sum with the original hash. Key lookup called no constructor.
+
+[PR #61](https://github.com/wx-ys/pynbody-extras/pull/61) · [Platform checks](https://github.com/wx-ys/pynbody-extras/actions/runs/48963728298)

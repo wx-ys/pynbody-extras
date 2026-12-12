@@ -1,0 +1,21 @@
+{
+  "id": "TASK-0005",
+  "type": "task",
+  "status": "draft",
+  "title_en": "Compare HTML renderer dispatch without changing output policies",
+  "title_zh": "对照 HTML 渲染分发逻辑并保留各自输出规则",
+  "owner": "",
+  "issue": 0,
+  "created": "2026-12-13",
+  "updated": "2026-12-13",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": [
+    "TASK-0004"
+  ],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

@@ -1,4 +1,4 @@
-# BUG-0005: Native availability is decided by find_spec, not by loading pynbodyext._native
+# BUG-0005: Verify native fallback with no compiled extension
 
 ## Context
 
@@ -62,12 +62,12 @@ import sys, importlib.util, types
 - [x] The import error is kept (e.g. `deps.GRAVITY_NATIVE_ERROR`) and
       appended to the `vcirc` and `pynbodyext.gravity` messages.
       (`deps.native_import_error()`, `deps.native_unavailable_reason()`.)
-- [ ] A test simulates a present-but-unloadable extension and checks that
+- [x] A test simulates a present-but-unloadable extension and checks that
       `import pynbodyext.gravity` succeeds and `bins["vcirc"]` raises the
       clear `ImportError`; it runs on every machine.
-- [ ] `tests/test_package_layers_contract.py` still passes (importing
+- [x] `tests/test_package_layers_contract.py` still passes (importing
       `_native` from `util.deps` must not break the layer rules).
-- [ ] `make check` passes with and without the extension.
+- [x] `make check` passes with and without the extension.
 
 ## Design notes
 
@@ -109,7 +109,6 @@ import sys, importlib.util, types
 
 ## Outcome
 
-## Open questions
+PR #31 merged the cached import check. Subprocess tests cover a missing and a broken extension, including the exception chain. The package layer tests passed. The clean source tree at `30d8098` passed the Makefile checks without a native binary. The fast suite passed 2,163 tests with 14 optional skips and 8 deselections.
 
-- Is the extra import at `deps` import time acceptable, or should the check
-  be lazy?
+[PR #31](https://github.com/wx-ys/pynbody-extras/pull/31)

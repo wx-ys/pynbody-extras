@@ -66,6 +66,8 @@ constant 模式每轴前方补 `k//2`、后方补 `k-1-k//2`，与 SciPy 默认 
 
 ## 结果
 
+[PR #35](https://github.com/wx-ys/pynbody-extras/pull/35)
+
 constant 模式现统一使用 NaN-aware 窗口路径并明确补 NaN。
 前后补边宽度在奇数和偶数窗口下均保持 origin=0 位置与原图形状。
 空输入保留原有 SciPy 路径；其他模式保持原有执行路径。

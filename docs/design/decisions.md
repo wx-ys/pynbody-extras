@@ -53,3 +53,4 @@ Status and scope live in the linked records. Review items do not imply approval 
 | Replay, measurements and trees / 回放、分箱与树 | [ADR-025](../adr/0025-readable-keys-and-bin-values.md), [ADR-026](../adr/0026-particle-overlap-and-sublink.md) |
 | Timelines, batches and particle reuse / 时间轴、批次与粒子复用 | [ADR-027](../adr/0027-study-timeline-and-batches.md), [ADR-028](../adr/0028-particle-cache.md) |
 | Implementation ownership and checks / 实现归属与依赖检查 | [ADR-029](../adr/0029-implementation-ownership.md) |
+| Native family fields and signature version / 原生粒子族字段与签名版本 | [ADR-030](../adr/0030-filter-family-views.md) |

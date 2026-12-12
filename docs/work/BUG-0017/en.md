@@ -15,3 +15,9 @@ table loads, and no temporary file remains. An interrupted write preserves the
 old file and reports the original error.
 
 [Verification](handoff.md)
+
+## Outcome
+
+All five Windows A26 tests passed after three initial failures. Concurrent writers produced one readable table. Failed writes preserved the original.
+
+[PR #61](https://github.com/wx-ys/pynbody-extras/pull/61) · [Platform checks](https://github.com/wx-ys/pynbody-extras/actions/runs/48963728298)

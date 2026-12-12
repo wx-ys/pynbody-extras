@@ -1,0 +1,22 @@
+{
+  "id": "BUG-0019",
+  "type": "bug",
+  "status": "review",
+  "title_en": "Check gas fields selected through FamilyFilter against the native gas view",
+  "title_zh": "核对 FamilyFilter 筛选后的气体字段与原生气体视图",
+  "owner": "",
+  "issue": 0,
+  "created": "2026-12-13",
+  "updated": "2026-12-13",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": [
+    "FEAT-0029",
+    "TASK-0004"
+  ],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

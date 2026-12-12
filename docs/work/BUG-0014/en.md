@@ -12,10 +12,16 @@ Keep ordered active queries in the constructor state, normalize string and seque
 
 ## Acceptance criteria
 
-The lazy hash stays unchanged. Eager and lazy hashes differ. Replay measures in the original frame. Both root-first and subset-first counts agree with their particle sets.
+- [x] The lazy hash stays unchanged. Eager and lazy hashes differ. Replay measures in the original frame. Both root-first and subset-first counts agree with their particle sets.
 
 ## Verification
 
 `python -m pytest -m "not data and not slow" tests/test_bin_signature.py tests/test_saved_bins.py tests/test_pipeline_branch_scopes.py`
 
 [Handoff](handoff.md)
+
+## Outcome
+
+Replay preserves the transformed sum `[1, 3]` and restores positions. The final bin contains two stars at the root and one in the parent selection in either query order.
+
+[PR #61](https://github.com/wx-ys/pynbody-extras/pull/61) · [Platform checks](https://github.com/wx-ys/pynbody-extras/actions/runs/48963728298)

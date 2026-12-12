@@ -52,18 +52,18 @@ SampleTable 固定引用、数组 codec、外部文件描述符、后处理器�
 
 | 顺序 | 工作项与验收入口 | 核心变化 |
 |---|---|---|
-| 1 | [BUG-0010](../work/BUG-0010/en.md) / [handoff](../work/BUG-0010/handoff.md) | object 数组形状、元素边界与单位 |
-| 2 | [BUG-0011](../work/BUG-0011/en.md) / [handoff](../work/BUG-0011/handoff.md) | structured 数组 NPY 往返及不可表示 dtype 拒绝 |
-| 3 | [BUG-0012](../work/BUG-0012/en.md) / [handoff](../work/BUG-0012/handoff.md) | 缓存补值清理旧错误 |
-| 4 | [FEAT-0005](../work/FEAT-0005/en.md) / [handoff](../work/FEAT-0005/handoff.md) | SampleTable 单元格固定版本引用 |
-| 5 | [FEAT-0006](../work/FEAT-0006/en.md) / [handoff](../work/FEAT-0006/handoff.md) | Run 环境与选中输入上下文 |
-| 6 | [FEAT-0007](../work/FEAT-0007/en.md) / [handoff](../work/FEAT-0007/handoff.md) | 显式本地外部文件描述符 |
-| 7 | [FEAT-0008](../work/FEAT-0008/en.md) / [handoff](../work/FEAT-0008/handoff.md) | 现有 DAG 上的 PostprocessorBase |
-| 8 | [FEAT-0009](../work/FEAT-0009/en.md) / [handoff](../work/FEAT-0009/handoff.md) | Catalogue / CatalogueObject 元数据 |
-| 9 | [FEAT-0010](../work/FEAT-0010/en.md) / [handoff](../work/FEAT-0010/handoff.md) | 根相对 Selection 重放与 Run 关联 |
-| 10 | [FEAT-0011](../work/FEAT-0011/en.md) / [handoff](../work/FEAT-0011/handoff.md) | 严格根输入 JobSpec JSON |
-| 11 | [FEAT-0012](../work/FEAT-0012/en.md) / [handoff](../work/FEAT-0012/handoff.md) | 串行 study 与可恢复证据 |
-| 12 | [SPIKE-0001](../work/SPIKE-0001/en.md) → [TASK-0002](../work/TASK-0002/en.md) / [handoff](../work/TASK-0002/handoff.md) | core/full 发行、真实安装/卸载矩阵 |
+| 1 | [BUG-0010](https://github.com/wx-ys/pynbody-extras/blob/30d8098669518e78514a089fe3aa160aafa18af6/docs/work/BUG-0010/en.md) / [handoff](https://github.com/wx-ys/pynbody-extras/blob/30d8098669518e78514a089fe3aa160aafa18af6/docs/work/BUG-0010/handoff.md) | object 数组形状、元素边界与单位 |
+| 2 | [BUG-0011](https://github.com/wx-ys/pynbody-extras/blob/30d8098669518e78514a089fe3aa160aafa18af6/docs/work/BUG-0011/en.md) / [handoff](https://github.com/wx-ys/pynbody-extras/blob/30d8098669518e78514a089fe3aa160aafa18af6/docs/work/BUG-0011/handoff.md) | structured 数组 NPY 往返及不可表示 dtype 拒绝 |
+| 3 | [BUG-0012](https://github.com/wx-ys/pynbody-extras/blob/30d8098669518e78514a089fe3aa160aafa18af6/docs/work/BUG-0012/en.md) / [handoff](https://github.com/wx-ys/pynbody-extras/blob/30d8098669518e78514a089fe3aa160aafa18af6/docs/work/BUG-0012/handoff.md) | 缓存补值清理旧错误 |
+| 4 | [FEAT-0005](https://github.com/wx-ys/pynbody-extras/blob/30d8098669518e78514a089fe3aa160aafa18af6/docs/work/FEAT-0005/en.md) / [handoff](https://github.com/wx-ys/pynbody-extras/blob/30d8098669518e78514a089fe3aa160aafa18af6/docs/work/FEAT-0005/handoff.md) | SampleTable 单元格固定版本引用 |
+| 5 | [FEAT-0006](https://github.com/wx-ys/pynbody-extras/blob/30d8098669518e78514a089fe3aa160aafa18af6/docs/work/FEAT-0006/en.md) / [handoff](https://github.com/wx-ys/pynbody-extras/blob/30d8098669518e78514a089fe3aa160aafa18af6/docs/work/FEAT-0006/handoff.md) | Run 环境与选中输入上下文 |
+| 6 | [FEAT-0007](https://github.com/wx-ys/pynbody-extras/blob/30d8098669518e78514a089fe3aa160aafa18af6/docs/work/FEAT-0007/en.md) / [handoff](https://github.com/wx-ys/pynbody-extras/blob/30d8098669518e78514a089fe3aa160aafa18af6/docs/work/FEAT-0007/handoff.md) | 显式本地外部文件描述符 |
+| 7 | [FEAT-0008](https://github.com/wx-ys/pynbody-extras/blob/30d8098669518e78514a089fe3aa160aafa18af6/docs/work/FEAT-0008/en.md) / [handoff](https://github.com/wx-ys/pynbody-extras/blob/30d8098669518e78514a089fe3aa160aafa18af6/docs/work/FEAT-0008/handoff.md) | 现有 DAG 上的 PostprocessorBase |
+| 8 | [FEAT-0009](https://github.com/wx-ys/pynbody-extras/blob/30d8098669518e78514a089fe3aa160aafa18af6/docs/work/FEAT-0009/en.md) / [handoff](https://github.com/wx-ys/pynbody-extras/blob/30d8098669518e78514a089fe3aa160aafa18af6/docs/work/FEAT-0009/handoff.md) | Catalogue / CatalogueObject 元数据 |
+| 9 | [FEAT-0010](https://github.com/wx-ys/pynbody-extras/blob/30d8098669518e78514a089fe3aa160aafa18af6/docs/work/FEAT-0010/en.md) / [handoff](https://github.com/wx-ys/pynbody-extras/blob/30d8098669518e78514a089fe3aa160aafa18af6/docs/work/FEAT-0010/handoff.md) | 根相对 Selection 重放与 Run 关联 |
+| 10 | [FEAT-0011](https://github.com/wx-ys/pynbody-extras/blob/30d8098669518e78514a089fe3aa160aafa18af6/docs/work/FEAT-0011/en.md) / [handoff](https://github.com/wx-ys/pynbody-extras/blob/30d8098669518e78514a089fe3aa160aafa18af6/docs/work/FEAT-0011/handoff.md) | 严格根输入 JobSpec JSON |
+| 11 | [FEAT-0012](https://github.com/wx-ys/pynbody-extras/blob/30d8098669518e78514a089fe3aa160aafa18af6/docs/work/FEAT-0012/en.md) / [handoff](https://github.com/wx-ys/pynbody-extras/blob/30d8098669518e78514a089fe3aa160aafa18af6/docs/work/FEAT-0012/handoff.md) | 串行 study 与可恢复证据 |
+| 12 | [SPIKE-0001](https://github.com/wx-ys/pynbody-extras/blob/30d8098669518e78514a089fe3aa160aafa18af6/docs/work/SPIKE-0001/en.md) → [TASK-0002](https://github.com/wx-ys/pynbody-extras/blob/30d8098669518e78514a089fe3aa160aafa18af6/docs/work/TASK-0002/en.md) / [handoff](https://github.com/wx-ys/pynbody-extras/blob/30d8098669518e78514a089fe3aa160aafa18af6/docs/work/TASK-0002/handoff.md) | core/full 发行、真实安装/卸载矩阵 |
 
 每组保留双语 spec、metadata、handoff、对应测试和 ADR-011–019。
 `CONTEXT.md`、公共 exports、ORM repository/models、codec、SampleTable 和
