@@ -77,6 +77,12 @@ Paths in the core rows are relative to `pynbodyext/core/calculate`. For parallel
 | 引力与原生扩展 | `gravity/pyn_gravity.py` 适配单位和快照，`gravity/base.py` 分派，`cpp/bindings/module.cpp` 连接 `cpp/gravity` 和 `cpp/image` | 直接求和、树近似和 SPH scatter 是不同算法。`test_pyn_gravity.py`、`cpp/gravity/tests/test_core.cpp` |
 | 配置、依赖与工具 | `log.py`、`util/deps.py`、`util/_type.py`，根 `pyproject.toml`、`setup.py`、`scripts/` | 版本由包根维护，full 元数据由同步脚本生成。工作项规则由 `scripts/work_items.py` 维护。`test_installation_contract.py`、`test_docs_work_items.py` |
 
+### Review shortcuts / 第二轮复核入口
+
+- 在调用方事务内回放输入时，使用 `AnalysisRepository._get_input_in` 加载身份层级。需要脱离会话使用位置列表时，使用 `get_input`。校验顺序与回滚用例见 [test_selection_reads.py](../../tests/test_selection_reads.py)。
+- 目录默认项由 `Catalogues._default` 选择。登记和重放共享 `_keys_match_membership`，各自保留格式检查和报错。原始编号、重复编号、修订字节与实时读取见 [test_database_catalogues.py](../../tests/test_database_catalogues.py)。
+- 分箱求解器可修改自己的输入。权重隔离与像素顺序见 [test_plot_image_adaptive.py](../../tests/test_plot_image_adaptive.py)。拼图权重的形状、互补关系和通道广播见 [test_plot_image_compose.py](../../tests/test_plot_image_compose.py)。
+
 ## State lifetime / 状态的生命周期
 
 | Lifetime | Owner / 持有者 | Invalidated or released / 刷新与释放 |

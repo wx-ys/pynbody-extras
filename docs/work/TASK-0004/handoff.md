@@ -90,3 +90,42 @@ The AST guard found two direct dictionary accesses in Database. The repository n
 - See [the queue](en.md) and [the ownership map](../../design/architecture.md) before starting a new batch. Changes to numerical semantics, core architecture, import direction or stored contracts await separate review.
 
 基线与上游合并内容逐块核对。仅使用基线之后的增量提交。两个独立工作树回放所得文件树一致。快速测试比基线多通过 36 项，另有 2 项打包通过。真实外部数据和 pandas 的覆盖仍待补齐。工作项留在 review。
+
+## 2026-12-12 · Second pass and upstream history
+
+Continue from `codex/architecture-review`. Its base is the actual PR #61 merge `659bb75`. The merge and the earlier mirror have identical tree IDs (`52a00e4ce40b71b4ca43597c5dfebaf002a04472`). Replaying the 14 earlier commits and seven follow-ups directly on the merge produced `35f9e20` with the expected tree `e23a55a653c9f2c5a39e353c5c9d0a3cd0ee692f`. The local mirror commit is absent from this branch. Do not combine the two histories.
+
+后续使用 `codex/architecture-review`。新分支在真实合并点上逐条回放了前一轮 14 个提交和第二轮 7 个改进，完整文件树核对一致。旧分支仅供对照，无须再次合入。
+
+### Catalogue and input reads / 目录与输入读取
+
+- `2dfd017` removed a JSON decode of the newly captured membership and reduced complete adapter reads from two to one for halo registration with and without supplied particles. The existence check still runs independently. A damaged adapter fails on the next call. The automatic revision test pins the previous bytes and SHA-256.
+- `1c69892` removed two sorts of 27,999 IDs in the capture probe. Capture and replay each apply the same rule with one local set. An initial two-set implementation increased peak memory when every particle had a distinct ID. The final rule removes covered IDs in place after checking cardinality. The test includes duplicate keys of equal length. Independent comparisons matched 160 serialization cases and 58,564 membership cases. For 300,000 synthetic integer entries the five-run median capture time fell from 65.36 to 31.71 ms on this machine.
+- `c5c9d77` fixed four failing call counts. Input and halo representations read one live row each. Both catalogue shortcuts validate the inventory once per call, including when empty. A change to the default is visible on the next call.
+- `35f9e20` fixed five cases of implicit relationship loading. For a path root, path selection, logical root and logical selection, SELECT counts changed from 2/5/4/7 to 2/4/2/4. Inline and referenced indices produced equal descriptions. Tests also check error precedence and caller rollback. The repository owns the read options, while each caller owns validation and error handling.
+
+保留精确的成员顺序、修订字节和事务边界。登记目录不再反解刚生成的 JSON。登记晕时只读一次完整成员字段。独立复审发现两个集合会增加高基数目录的内存开销，最终改为在一个集合中核对覆盖范围。选择回放复用当前会话的身份层级，仍能检测损坏和回滚。
+
+### Image processing / 图像处理
+
+- `6604515` and `1692c3c` removed dense coordinate arrays, a second per-bin count and unnecessary full-grid temporaries. Five initial regressions exposed memory and count costs. The second memory probe failed before sparse painting. A solver stub that overwrites its capacities verifies that weighted statistics and signal remain correct with and without noise.
+- Compared with `c2b3c21`, 32 real PowerBin combinations covered four statistics, non-square shapes, masks, noise, irregular axes and non-finite values. Eleven arrays matched byte for byte and both scalar statistics matched. With 9 selected pixels in a 512 × 768 grid, the median of three tracemalloc peaks fell from 18.76 to 6.39 MiB.
+- `5c3ad51` reduced coordinate storage from 806 to 44 elements in the 13 × 31 regression. A 512 × 1024 example reduced the traced mask peak from 28.02 to 20.01 MiB. Review caught a temporary regression in total RGBA peak, resolved by releasing both masks before allocating RGB. The final composition peak was 84.07 MiB compared with 88.08 MiB. All 213 comparisons of masks, blends and compositing matched byte for byte. These are local traced allocations, not process memory limits.
+
+分箱仅计算有效像素的坐标和回填值，每个分区只统计一次像素数。求解器可以改写自己的容量副本。32 组真实 PowerBin 对照和 213 组图像拼接对照一致。以上内存值均为特定样例的跟踪分配峰值。
+
+### Remaining decision / 尚待决定
+
+A four-particle snapshot with 1, 2 and 4 distinct halo IDs required 13, 16 and 22 SELECTs and 1, 2 and 4 immediate transactions, including on repeat registration. Batching these writes changes failure and retry semantics. The [review queue](en.md) records this separately from the completed read optimizations.
+
+目录写入仍按单个对象提交。按页或整批写入会改变部分失败时的可见结果，已加入[待确认任务池](zh-CN.md)。
+
+### Integrated verification / 集成验证
+
+- Windows with CPython 3.11.15, NumPy 2.3.5, SQLAlchemy 2.0.52, pynbody 2.8.0 and the existing native module. Used the Makefile commands directly because make was unavailable. Tested the same tree in two independent working directories.
+- `python -m pytest -q -m "not data and not slow" --tb=short -rs` in the project environment passed 2,180 cases in 257.51 s. Seven optional pandas cases skipped and eight cases were deselected.
+- The standard fixture downloaded the official Gadget and AREPO packages. All six data tests passed. With pandas 3.1.2 added only to a temporary import path, `python -m pytest -q -rs --tb=short` passed all 2,195 cases in 272.07 s, including the seven pandas cases and both slow builds. Both runs emitted the known empty-selection warning in the result-query test.
+- Package Ruff, mypy on 151 sources, distribution versions, uv lock, both quickstarts, the bilingual index and whitespace checks passed. The import graph still has 466 startup edges without cycles, 562 total internal edges and eight deferred cyclic groups. Hosted jobs for the new branch remain outstanding.
+- After updating the records, 27 documentation and layer checks passed. All 199 local file links in the changed Markdown resolved. A separate Ruff comparison of the four test files in this pass found no new diagnostics. The catalogue test file retains the 114 pre-existing findings outside package lint.
+
+本轮已补齐上次缺失的外部数据与 pandas 验证。两套测试使用相同源码，未改项目依赖、公共导入、原生实现或存储格式。工作项保持 review，等待独立的跨平台验证与待确认事项决策。

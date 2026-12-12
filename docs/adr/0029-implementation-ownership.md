@@ -19,6 +19,18 @@ This record covers local implementation choices within the existing layers. It g
 | Check architecture | Maintain hand-drawn edges, add an analyzer dependency, or reuse the existing test scanner | The same AST walk powers the package, calculator, image and startup checks and the printable graph. The cycle inventory is reviewed debt. Clearing a cycle also removes its inventory entry. |
 | Maintain work items | Four parsers, a new command framework, or one small shared module | `scripts/work_items.py` defines identities, file enumeration and table escaping. Existing CLI entry points keep distinct failure policies. |
 
+## Follow-up decisions / 第二轮取舍
+
+| Operation | Decision and trade-off |
+| --- | --- |
+| Validate a number catalogue | `_capture_catalogue` converts the integer vector once and returns its original key order alongside the serialized bytes. Capture and replay share `_keys_match_membership`. Equal cardinality and complete coverage check duplicates without sorting or keeping a second set. Each caller still owns its schema, error and revision checks. |
+| Read registered metadata | `Catalogues._default` checks the preferred ID against one validated inventory. Input and halo representations format one live row. An existence check projects the binding key, while a separate membership read still validates the payload. No state is retained between calls. |
+| Validate replay within a transaction | `AnalysisRepository._get_input_in` requests the hierarchy on a cache miss in the caller's Session. It leaves pending changes, rollback and the identity map under the caller's control. Detached reads continue to load locations. |
+| Prepare a partition | `_cell_coordinates` enumerates valid cells in the order used by boolean indexing. Pass the solver its own copy of the selected capacities. `_aggregate` returns both values and counts, and only selected pixels are painted. This keeps weighted results independent of solver mutations. |
+| Combine maps | `create_map_mask` broadcasts the coordinate axes and supplies both complementary weights. `_broadcast_weight` checks the leading shape for pairs and stacks. Alpha compositing retains its original order of operations. |
+
+目录登记与重放核对同一组编号，保留原顺序和修订哈希。已登记的对象每次重新取数，各次写事务保持独立。分箱只为有效像素创建坐标，求解器使用独立的容量副本。图像拼接共用权重广播规则，透明度仍按原顺序计算。
+
 ## Preserved distinctions / 必须保留的差异
 
 - The core package can calculate without SQLAlchemy. The full distribution only contributes metadata. Lazy public aliases are part of the API. The compiled extension and the fallback paths have different availability contracts.
