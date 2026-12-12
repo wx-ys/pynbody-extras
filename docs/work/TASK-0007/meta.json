@@ -1,7 +1,7 @@
 {
   "id": "TASK-0007",
   "type": "task",
-  "status": "in-progress",
+  "status": "review",
   "title_en": "Guard dependency boundaries and consolidate repeated operations",
   "title_zh": "守住依赖边界并合并重复操作",
   "owner": "",
