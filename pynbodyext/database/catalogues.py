@@ -83,8 +83,8 @@ def _adapter(database: Database, catalogue_id: int) -> dict[str, Any]:
     return data
 
 
-def _capture_catalogue(catalogue: HaloNumberCatalogue) -> str:
-    """Copy the qualified adapter state without materializing any halo."""
+def _capture_catalogue(catalogue: HaloNumberCatalogue) -> tuple[str, list[int]]:
+    """Return serialized adapter state and its ordered keys without materializing halos."""
     root = catalogue.base
     memberships = np.asarray(root[catalogue._array])
     if memberships.ndim != 1 or len(memberships) != len(root) or memberships.dtype.kind not in "iu":
@@ -94,7 +94,7 @@ def _capture_catalogue(catalogue: HaloNumberCatalogue) -> str:
     expected = sorted({int(number) for number in memberships} - {ignore})
     if sorted(keys) != expected or len(set(keys)) != len(keys):
         raise ValueError("catalogue membership changed since its creation; construct a new catalogue and revision")
-    return json.dumps(
+    text = json.dumps(
         {
             "schema": _SCHEMA,
             "array": catalogue._array,
@@ -104,6 +104,7 @@ def _capture_catalogue(catalogue: HaloNumberCatalogue) -> str:
         },
         sort_keys=True,
     )
+    return text, keys
 
 
 def register_catalogue(
@@ -133,8 +134,7 @@ def register_catalogue(
     provider = ConfiguredSnapshotIdentity({root.filename: logical}) if logical else snapshot_identity
     if provider(root) != description.signature or len(root) != description.root_count:
         raise ValueError("catalogue root does not match registered snapshot")
-    text = _capture_catalogue(catalogue)
-    keys = json.loads(text)["keys"]
+    text, keys = _capture_catalogue(catalogue)
     row = database._repo.register_catalogue(
         snapshot.input_id, name, finder="pynbody.halo.number_array.HaloNumberCatalogue", revision=revision
     )
@@ -336,9 +336,11 @@ class Halos:
                     raise ValueError("particle halo number differs from the catalogue number")
         if self._kind == "halo":
             with db._repo.session() as session:
-                has_adapter = session.get(CatalogueBinding, self._catalogue.catalogue_id) is not None
-            if has_adapter:
-                adapter = _adapter(db, self._catalogue.catalogue_id)
+                # Probe only the key. The separate replay check reads the full membership vector.
+                key = CatalogueBinding.catalogue_id
+                adapter_id = session.scalar(select(key).where(key == self._catalogue.catalogue_id))
+            if adapter_id is not None:
+                adapter = _adapter(db, adapter_id)
                 if type(number) is not int or number not in adapter["keys"]:
                     raise ValueError("halo number is absent from the registered catalogue revision")
                 if desc is not None:
@@ -663,7 +665,7 @@ def associate_saved_catalogue(database: Database, catalogue: Any, halo_number: A
         return True
     if type(catalogue) is not HaloNumberCatalogue:
         return False
-    text = _capture_catalogue(catalogue)
+    text = _capture_catalogue(catalogue)[0]
     revision = hashlib.sha256(text.encode("utf-8")).hexdigest()
     data = database._repo.get_input(input_id)
     if data.parent_id is None:

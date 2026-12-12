@@ -49,6 +49,65 @@ def test_register_and_browse_do_not_materialize_halos(env, monkeypatch):
     assert len(cat.subhalos) == 0
 
 
+def test_catalogue_registration_keeps_keys_without_decoding_memberships(env, monkeypatch):
+    from unittest.mock import Mock
+
+    import pynbodyext.database.catalogues as api
+    from pynbodyext.database.models import CatalogueBinding
+
+    db, snap, sim, catalogue = env
+    decoder = Mock(wraps=api.json)
+    monkeypatch.setattr(api, "json", decoder)
+    cat = db.register_catalogue(snap, catalogue, name="groups")
+    with db._repo.session() as session:
+        text = session.get(CatalogueBinding, cat.catalogue_id).adapter_json
+    assert text not in [call.args[0] for call in decoder.loads.call_args_list]
+    assert [halo.number for halo in cat.halos] == list(catalogue.keys())
+
+
+def test_automatic_catalogue_revision_uses_original_membership_bytes(env):
+    import hashlib
+
+    from pynbodyext.database.models import CatalogueBinding
+
+    db, snap, sim, catalogue = env
+    ParamSum("mass").run(catalogue[5]).save(db)
+    cat = snap.catalogues["HaloNumberCatalogue"]
+    original = (
+        '{"array": "grp", "ignore": -1, "keys": [5, 8], "memberships": [5, 5, 8, -1], '
+        '"schema": "pynbodyext.database.halo-number/v1"}'
+    )
+    with db._repo.session() as session:
+        assert session.get(CatalogueBinding, cat.catalogue_id).adapter_json == original
+    assert cat._row.revision == hashlib.sha256(original.encode("utf-8")).hexdigest()
+
+
+@pytest.mark.parametrize("bind_particles", [False, True])
+def test_halo_registration_reads_membership_once_and_revalidates(env, bind_particles):
+    from sqlalchemy import event
+
+    from pynbodyext.database.models import CatalogueBinding
+
+    db, snap, sim, catalogue = env
+    cat = db.register_catalogue(snap, catalogue, name="groups")
+    particles = sim[[0, 1]] if bind_particles else None
+    reads = []
+
+    @event.listens_for(db._engine, "before_cursor_execute")
+    def record(conn, cursor, statement, parameters, context, executemany):
+        if statement.startswith("SELECT") and "adapter_json" in statement:
+            reads.append(statement)
+
+    assert cat.halos.register(5, particles=particles).number == 5
+    assert len(reads) == 1
+    with db._repo.session() as session, session.begin():
+        session.get(CatalogueBinding, cat.catalogue_id).adapter_json = "{}"
+    reads.clear()
+    with pytest.raises(ValueError, match="invalid catalogue replay adapter"):
+        cat.halos.register(5, particles=particles)
+    assert len(reads) == 1
+
+
 def test_materialization_freezes_indices_and_reopens_without_catalogue(env, tmp_path):
     db, snap, sim, catalogue = env
     cat = db.register_catalogue(snap, catalogue, name='groups')
