@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import re
 import stat
 from dataclasses import dataclass
@@ -16,12 +15,15 @@ __all__ = ["ExternalFileRef", "ExternalFileInspection"]
 
 _SCHEMA = "pynbodyext.result.external-file-ref/v1"
 _FIELDS = {"schema", "uri", "media_type", "size_bytes", "sha256"}
+_DRIVE_PATH = re.compile(r"[A-Za-z]:[\\/]")
+_POSIX_PATH = re.compile(r"/(?![\\/])")  # Exclude UNC paths, even after URI decoding.
 
 
 def _local_path(uri: str) -> Path:
     if not isinstance(uri, str) or not uri.strip() or "\0" in uri:
         raise ValueError("uri must be a nonempty local absolute path or file URI")
-    if os.path.isabs(uri):
+    # Descriptors can travel between systems. Only inspect() needs a native path.
+    if _DRIVE_PATH.match(uri) or _POSIX_PATH.match(uri):
         return Path(uri)
     # urlsplit strips leading controls/spaces and embedded tabs/newlines. Reject
     # those URI spellings rather than silently inspecting a different location.
@@ -42,8 +44,10 @@ def _local_path(uri: str) -> Path:
         path = unquote(parsed.path, encoding="utf-8", errors="strict")
     except UnicodeDecodeError as exc:
         raise ValueError("file URI must contain valid UTF-8 percent escapes") from exc
-    if not os.path.isabs(path) or "\0" in path:
+    if not _POSIX_PATH.match(path) or "\0" in path:
         raise ValueError("file URI must describe an absolute local path")
+    if _DRIVE_PATH.match(path, 1):  # file:///D:/... and file://localhost/D:/...
+        path = path[1:]
     return Path(path)
 
 
@@ -78,7 +82,8 @@ class ExternalFileRef:
     ----------
     uri : str
         Absolute local path or absolute file URI with empty/localhost authority.
-        Original text is preserved; no existence check or symlink resolution occurs.
+        POSIX and Windows drive paths retain their original text on either
+        platform. Inspection requires a native absolute path. UNC paths are remote.
     media_type : str
         Nonempty caller-supplied media type; contents are not sniffed.
     size_bytes : int or None, default None
@@ -161,6 +166,8 @@ class ExternalFileRef:
         if type(verify_checksum) is not bool:
             raise ValueError("verify_checksum must be a bool")
         path = _local_path(self.uri)
+        if not path.is_absolute():
+            raise ValueError("cannot inspect a non-native absolute path on this platform")
         try:
             facts = path.stat()
             if not stat.S_ISREG(facts.st_mode):

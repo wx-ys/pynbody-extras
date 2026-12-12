@@ -252,10 +252,17 @@ class ResultRecord:
                 "finished_at": result.provenance.finished_at,
             }
 
+        value = codec.encode(result.value)
+        # FULL keeps a named view of each output. A grid already present in
+        # the root mapping needs only a reference, including in nested pipelines.
+        grids = {path[0] for path, _ in codec.bin_outputs(value) if path} if result.named else set()
         named: dict[str, dict[str, Any]] = {}
         for name, node in result.named.items():
             if node.record.stored_value and node.record.value is not None:
-                named[name] = codec.encode(node.record.value)
+                if name in grids and result.value.get(name) is node.record.value:
+                    named[name] = {"__kind": "root_item_v1"}
+                else:
+                    named[name] = codec.encode(node.record.value)
 
         return cls(
             schema=RESULT_STORE_SCHEMA,
@@ -263,7 +270,7 @@ class ResultRecord:
             calculator_signature_hash=hash_,
             calculator_signature_text=text,
             pretty_key=pretty_key,
-            value=codec.encode(result.value),
+            value=value,
             named=named or None,
             provenance=provenance,
             created_at=created_at if created_at is not None else time.time(),
@@ -282,10 +289,13 @@ class ResultRecord:
         value = codec.decode(self.value)
 
         named: dict[str, ResultNode] = {}
-        named_values: dict[str, Any] = {}
         for name, encoded in (self.named or {}).items():
-            decoded = codec.decode(encoded)
-            named_values[name] = decoded
+            if encoded == {"__kind": "root_item_v1"}:
+                if type(value) is not dict or name not in value:
+                    raise ValueError(f"missing named root output {name!r}")
+                decoded = value[name]
+            else:
+                decoded = codec.decode(encoded)
             named[name] = ResultNode(
                 node_id=f"stored:{name}",
                 kind=BuiltinKinds.CALCULATOR,
@@ -343,8 +353,8 @@ class ResultRecord:
     def to_json(self) -> str:
         """Serialize the whole record to a JSON string.
 
-        The ``value``/``named``/``provenance`` fields are already
-        codec-encoded and therefore JSON-safe; only the signature tuple needs a
+        Values are already encoded. Named grids shared with the root may
+        use a root_item_v1 reference. Only the signature tuple needs a
         scalar conversion.
         """
         return json.dumps(

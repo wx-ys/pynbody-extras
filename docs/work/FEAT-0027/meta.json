@@ -1,0 +1,22 @@
+{
+  "id": "FEAT-0027",
+  "type": "feature",
+  "status": "review",
+  "title_en": "Read and query versioned SubLink merger trees",
+  "title_zh": "读取与查询版本化的 SubLink 并合树",
+  "owner": "",
+  "issue": 0,
+  "created": "2026-12-12",
+  "updated": "2026-12-12",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": [
+    "FEAT-0023",
+    "FEAT-0026"
+  ],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

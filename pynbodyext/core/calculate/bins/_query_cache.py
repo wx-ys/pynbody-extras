@@ -16,8 +16,6 @@ if TYPE_CHECKING:
     from .arrays import BinsArray
 
 
-CacheKey = Any  # PipelineStatKey | DerivedKey | ApplyKey
-
 @dataclass(frozen=True)
 class PipelineStatKey:
     field: str
@@ -25,17 +23,37 @@ class PipelineStatKey:
     stat_key: str
     weight_token: Any
 
+    @property
+    def name(self) -> str:
+        base = ".".join((self.field, *self.transforms, self.stat_key))
+        return f"{base}@{self.weight_token}" if isinstance(self.weight_token, str) else base
+
+
 @dataclass(frozen=True)
 class DerivedKey:
     scope: str
     name: str
 
+
 @dataclass(frozen=True)
 class ApplyKey:
     query_token: Any
     name: str | None
-    empty: float
+    empty: float | None  # None represents a NaN fill, since NaN != NaN.
     vectorized: bool
+
+
+CacheKey = PipelineStatKey | DerivedKey | ApplyKey
+
+
+def unique_label(label: str, fields: dict[str, Any]) -> str:
+    name = label
+    i = 1
+    while name in fields:
+        i += 1
+        name = f"{label}#{i}"
+    return name
+
 
 class QueryCache:
     """Typed-key cache for resolved queries."""
@@ -55,6 +73,14 @@ class QueryCache:
 
     def keys(self) -> list[CacheKey]:
         return list(self._cache)
+
+    def materialized(self) -> dict[str, BinsArray]:
+        """Keep named statistics addressable even if an apply used the same label."""
+        fields: dict[str, BinsArray] = {}
+        for key, arr in sorted(self._cache.items(), key=lambda item: isinstance(item[0], ApplyKey)):
+            label = (arr.name or "apply") if isinstance(key, ApplyKey) else key.name
+            fields[unique_label(label, fields)] = arr
+        return fields
 
     def clear(self) -> None:
         self._cache.clear()
@@ -78,6 +104,7 @@ class QueryCache:
         for k in to_del:
             del self._cache[k]
         return len(to_del), names
+
 
 def _cache_key_for_stat(field: str, transforms: tuple[str, ...], stat_key: str, weight_token: Any) -> PipelineStatKey:
     return PipelineStatKey(field, transforms, stat_key, weight_token)

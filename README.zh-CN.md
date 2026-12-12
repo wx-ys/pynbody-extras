@@ -70,7 +70,15 @@ brew install libomp   # 会被自动找到；也可以设置 LIBOMP_PREFIX=/path
 
 设置 `PYNBODYEXT_OPENMP=0` 可强制单线程构建。构建时会打印实际使用的 OpenMP 配置。
 
-开发包：
+在仓库根目录使用 uv 即可安装 SQLAlchemy 和开发工具，PowerShell、Ubuntu 和 macOS 可使用同一组命令。若 Windows 默认编码为旧代码页，请先在当前 PowerShell 会话中执行 `$env:PYTHONUTF8 = "1"`，让 pynbody 2.8 正确读取 UTF-8 配置。无需额外的符号链接权限。
+
+```sh
+uv sync --frozen --all-packages --all-extras
+uv run --no-sync python -c "from pynbodyext import Database"
+uv run --no-sync python -m pytest -m "not data"
+```
+
+Ubuntu 或 macOS 上也可用 Make 开发。
 
 ```bash
 make setup      # uv 管理的 .venv（由 .python-version 固定）、全部 extras、git hooks
@@ -79,7 +87,6 @@ make test-all   # 全量测试；首次运行会下载约 1.1 GB 的 pynbody tes
 ```
 
 如果还没有 [uv](https://docs.astral.sh/uv/)，请先安装。
-`uv sync --locked --all-packages --all-extras` 安装两个开发成员及所有 extras；
 `make setup` 还会安装固定 Python 与 Git hooks。轻量 uv 源码环境使用
 `uv sync --locked --package pynbodyext-core --no-default-groups`，不请求 store extra。
 修改唯一版本源 `pynbodyext/__init__.py` 后，先运行

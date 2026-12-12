@@ -120,7 +120,7 @@ class StatPipeline:
 
         values, weights = self._particles(field, weight)
         out = self._reduce(terminal_stat, values, weights, transforms)
-        result = _wrap(self._owner, out, name=self._name(field, transforms, stat_key, query_key), field=field, mode=stat_key)
+        result = _wrap(self._owner, out, name=query_key or key.name, field=field, mode=stat_key)
         self._carry_units(result, values)
         self._cache.put(key, result)
         return result
@@ -176,13 +176,6 @@ class StatPipeline:
         return out
 
     @staticmethod
-    def _name(field: str, transforms: list[str], stat_key: str, query_key: str | None) -> str:
-        """The query spelling a caller asked for, or the one this statistic means."""
-        if query_key:
-            return query_key
-        return f"{field}.{'.'.join(transforms)}.{stat_key}" if transforms else f"{field}.{stat_key}"
-
-    @staticmethod
     def _carry_units(result: BinsArray, values: Any) -> None:
         """Give the answer the sampled array's units and snapshot, when it has any."""
         if isinstance(values, (SimArray, IndexedSimArray)):
@@ -201,6 +194,8 @@ class DensityResolver:
 
     @staticmethod
     def strip(key: str) -> str | None:
+        if key == "density":
+            return "mass"
         if key.endswith(DensityResolver._SUFFIX) and len(key) > len(DensityResolver._SUFFIX):
             base = key[: -len(DensityResolver._SUFFIX)]
             if base and not base.endswith("."):
@@ -214,9 +209,6 @@ class DensityResolver:
         return f"{base_field}.sum.density"
 
     def resolve(self, key: str, base_field: str) -> BinsArray:
-        if base_field == "density":
-            base_field = "mass"
-
         canonical_key = self.canonical(base_field)
         cache_key = DerivedKey("derived", canonical_key)
         cached = self._cache.get(cache_key)
@@ -232,7 +224,7 @@ class DensityResolver:
 
         measure = self._resolve_query("measure")
         # A unitless measure divides as a plain array, so the result has no NoUnit.
-        denominator = np.asarray(measure) if isinstance(getattr(measure, "units", None), NoUnit) else measure
+        denominator: np.ndarray = np.asarray(measure) if isinstance(getattr(measure, "units", None), NoUnit) else measure
 
         with np.errstate(divide="ignore", invalid="ignore"):
             result_arr = numerator / denominator
@@ -259,7 +251,7 @@ class ApplyComposer:
         vectorized: bool = False,
     ) -> BinsArray:
         model = self._model
-        cache_key = ApplyKey(callable_cache_token(query), name, empty, vectorized)
+        cache_key = ApplyKey(callable_cache_token(query), name, None if np.isnan(empty) else empty, vectorized)
         cached = self._cache.get(cache_key)
         if cached is not None:
             return cached
@@ -273,7 +265,7 @@ class ApplyComposer:
             if values.shape != (model.nbins,):
                 raise TypeError(f"Vectorized apply callable must return shape ({model.nbins},), got {values.shape}.")
         else:
-            values = self._value_nonvectorized(query)
+            values = self._value_nonvectorized(query, empty)
 
         result_name = str(name or getattr(query, "name", None) or getattr(query, "__name__", "apply"))
         result = _wrap(self._owner, values, name=result_name)
@@ -281,16 +273,16 @@ class ApplyComposer:
         self._diagnostics.record("apply", name=name, query=repr(query), vectorized=vectorized)
         return result
 
-    def _value_nonvectorized(self, query: Callable[[Any], Any] | CalculatorBase[Any, Any]) -> np.ndarray:
+    def _value_nonvectorized(self, query: Callable[[Any], Any] | CalculatorBase[Any, Any], empty: float) -> np.ndarray:
         if isinstance(query, CalculatorBase):
             parent = self._owner.root._eager_context
             if parent is not None:
-                return self._per_bin(scoped_bin_calculator(query, parent))
+                return self._per_bin(scoped_bin_calculator(query, parent), empty)
             with query.batch(_BATCH_RUN_OPTIONS) as run_one:
-                return self._per_bin(run_one)
-        return self._per_bin(query)
+                return self._per_bin(run_one, empty)
+        return self._per_bin(query, empty)
 
-    def _per_bin(self, run: Callable[[Any], Any]) -> np.ndarray:
+    def _per_bin(self, run: Callable[[Any], Any], empty: float) -> np.ndarray:
         """Call *run* once per non-empty bin; every output must have the same shape."""
         model = self._model
         assert model.bin_indptr is not None
@@ -308,6 +300,5 @@ class ApplyComposer:
             elif arr.shape != sample_shape:
                 raise TypeError(f"Inconsistent output shape from query: expected {sample_shape}, got {arr.shape}.")
             outputs[index] = arr
-        if sample_shape is None:
-            sample_shape = (0,)
-        return np.array([out if out is not None else np.full(sample_shape, np.nan) for out in outputs])
+        fill = np.full(sample_shape or (), empty)
+        return np.array([out if out is not None else fill for out in outputs])

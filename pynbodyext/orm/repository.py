@@ -404,13 +404,20 @@ class AnalysisRepository:
             return data
 
     def catalogue_objects(
-        self, catalogue_pk: int, *, kind: str | None = None, host_id: int | None = None,
+        self,
+        catalogue_pk: int,
+        *,
+        kind: str | None = None,
+        host_id: int | None = None,
         object_key: CatalogueObjectKey | None = None,
+        after_id: int | None = None,
+        limit: int | None = None,
     ) -> list[CatalogueObject]:
-        """List objects by primary key; None omits a kind/host filter.
+        """List validated objects in primary key order, optionally after a previous page.
 
-        Immediate relations match get_catalogue_object; collection navigation and
-        unhosted-only queries use a caller-owned session.
+        Pass the last row's primary key as `after_id`. A missing filter or limit
+        leaves that aspect unrestricted. Immediate relations match get_catalogue_object.
+        Collection navigation and unhosted-only queries use a caller-owned session.
         """
         stmt = (
             _catalogue_object_query().where(CatalogueObject.catalogue_fk == catalogue_pk).order_by(CatalogueObject.id)
@@ -422,6 +429,14 @@ class AnalysisRepository:
             stmt = stmt.where(CatalogueObject.host_id == host_id)
         if object_key is not None:
             stmt = stmt.where(CatalogueObject.typed_object_key == typed_object_key(object_key))
+        if after_id is not None:
+            if type(after_id) is not int:
+                raise ValueError("after_id must be an integer")
+            stmt = stmt.where(CatalogueObject.id > after_id)
+        if limit is not None:
+            if type(limit) is not int or limit < 0:
+                raise ValueError("limit must be a nonnegative integer")
+            stmt = stmt.limit(limit)
         with self.session() as session:
             rows = list(session.scalars(stmt))
             for data in rows:

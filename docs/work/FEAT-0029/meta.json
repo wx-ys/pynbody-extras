@@ -1,0 +1,24 @@
+{
+  "id": "FEAT-0029",
+  "type": "feature",
+  "status": "review",
+  "title_en": "Reuse validated snapshot data across isolated particle calculations",
+  "title_zh": "复用快照数据并隔离各次粒子计算",
+  "owner": "",
+  "issue": 0,
+  "created": "2026-12-12",
+  "updated": "2026-12-12",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": [
+    "FEAT-0010",
+    "FEAT-0017",
+    "FEAT-0018",
+    "FEAT-0028"
+  ],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

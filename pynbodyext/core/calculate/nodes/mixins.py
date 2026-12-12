@@ -185,6 +185,28 @@ class _CalculatorSignatureMixin(_CalculatorContract):
         """Return a short hash of the canonical calculator signature."""
         return self.to_signature().short_hash(length=length)
 
+    @property
+    def signature_key(self) -> str:
+        """A self-contained, readable recipe for registered, reconstructible calculators.
+
+        Use ``CalculatorBase.from_key(key)`` to replay it. Unsupported recipes
+        raise ValueError. The result store continues to use the full hash.
+        """
+        from .recipes import signature_key
+
+        return signature_key(cast("CalculatorBase", self))
+
+    @staticmethod
+    def from_key(key: str) -> CalculatorBase[Any, Any]:
+        """Rebuild a readable key after importing its trusted calculator classes.
+
+        This runs registered constructors. No database or signature catalog
+        is needed. A missing class or incompatible version raises ValueError.
+        """
+        from .recipes import from_key
+
+        return from_key(key)
+
     def to_signature(self, *, inline_array_bytes: int = 128) -> CalculatorSignature:
         """Return a structured signature that can reconstruct this calculator when possible."""
         from pynbodyext.core.calculate.result.signature import calculator_to_signature

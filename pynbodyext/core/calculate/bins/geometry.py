@@ -11,9 +11,8 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from .axes import BinAxis, BinMeasureResolver, axis_matches
-
 if TYPE_CHECKING:
+    from .axes import BinAxis, BinMeasureResolver
     from .model import BinResultModel
 
 
@@ -75,9 +74,3 @@ class BinGeometry:
                 np.unravel_index(np.arange(self._provider.nbins), self._provider.shape_bins, order="C")
             )
         return self._multi_index
-
-    def find_axis(self, aliases: set[str]) -> BinAxis:
-        for axis in self._provider.axes:
-            if axis_matches(axis, aliases):
-                return axis
-        raise KeyError(f"No axis matching {sorted(aliases)!r}.")

@@ -235,9 +235,14 @@ def register_signature_type(cls: type) -> None:
         _SIGNATURE_TYPES[name] = cls
 
 
+def registered_signature_type(name: str) -> type | None:
+    """Look up an explicitly registered type without importing any code."""
+    return _SIGNATURE_TYPES.get(name)
+
+
 def resolve_signature_type(name: str) -> Any:
     """Return the class a payload names: a registered name or alias, else an import path."""
-    registered = _SIGNATURE_TYPES.get(name)
+    registered = registered_signature_type(name)
     if registered is not None:
         return registered
     return import_object(name)

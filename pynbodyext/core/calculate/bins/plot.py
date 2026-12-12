@@ -75,7 +75,7 @@ class BinPlotMixin:
 
         x_axis = self.axes[x]
         x_values = np.asarray(x_axis.centers)
-        y_arr = np.asarray(self[y]).ravel()
+        y_arr: np.ndarray = np.asarray(self[y]).ravel()
 
         plot_kind = "plot" if kind is None else kind
         if plot_kind == "scatter":

@@ -3,8 +3,9 @@
 A calculator result value can be a scalar, a numpy array, a pynbody
 :class:`SimArray` carrying units, or an arbitrary nested structure built from
 those.  :class:`ValueCodec` turns such values into a self-describing,
-JSON-compatible ``dict`` so a store (in-memory, or a relational database in the
-future) can persist them without knowing about numpy or pynbody.
+JSON-compatible ``dict`` so in-memory and SQL stores can persist them without
+knowing about numpy or pynbody. Bin snapshots opt into lossless array compression
+and supply their shared coordinates and fields through the BinValue hook.
 
 Every encoded value is tagged with a ``"__kind"`` discriminator. Numeric arrays
 use raw C-contiguous bytes, dtype and shape; object arrays use shaped, flat
@@ -29,13 +30,18 @@ import io
 import json
 import math
 import pickle
-from typing import Any
+import zlib
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from pynbodyext.core.calculate.interfaces import make_node
 from pynbodyext.util.arrays import dtype_has_metadata
 
 from .external import ExternalFileRef
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 __all__ = ["ValueCodec"]
 
@@ -103,6 +109,17 @@ def _validate_structured_dtype(dtype: np.dtype[Any]) -> None:
         raise TypeError(f"structured dtype header cannot be represented losslessly: {exc}") from exc
 
 
+class BinValue:
+    """Nominal hook for live and detached grids. Never probe arbitrary objects for fields."""
+
+    def _bin_payload(self) -> dict[str, Any]:
+        raise NotImplementedError
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> BinValue:
+        """A Study cell copies measurements, never the live particle graph."""
+        return make_node("saved_bins", self._bin_payload())
+
+
 class ValueCodec:
     """Encode arbitrary result values to portable dicts and back.
 
@@ -130,9 +147,12 @@ class ValueCodec:
     during decoding rather than silently changing the key's identity.
     """
 
-    def __init__(self, *, raise_on_opaque: bool = True, portable_only: bool = False) -> None:
+    def __init__(
+        self, *, raise_on_opaque: bool = True, portable_only: bool = False, compress_arrays: bool = False
+    ) -> None:
         self.raise_on_opaque = raise_on_opaque
         self._portable_only = portable_only
+        self._compress_arrays = compress_arrays
 
     # ------------------------------------------------------------------
     # Public API
@@ -147,6 +167,17 @@ class ValueCodec:
         if not isinstance(data, dict):
             raise TypeError(f"encoded value must be a dict, got {type(data)!r}")
         return self._decode(data)
+
+    def bin_outputs(
+        self, data: dict[str, Any], path: tuple[str, ...] = ()
+    ) -> Iterator[tuple[tuple[str, ...], dict[str, Any]]]:
+        """Find encoded grids, including named Pipeline outputs, without decoding arrays."""
+        if data.get("__kind") == "dict":
+            for name, item in data["items"]:
+                if name["kind"] == "str":
+                    yield from self.bin_outputs(item, (*path, name["text"]))
+        elif data.get("__kind") == "bins_v1":
+            yield path, data
 
     def content_hash(self, value: Any) -> str:
         """Hash the encoded value; external-file hashes describe descriptors only."""
@@ -203,6 +234,9 @@ class ValueCodec:
         if isinstance(value, ExternalFileRef):
             return {"__kind": "external_file_ref_v1", "descriptor": value._to_payload()}
 
+        if isinstance(value, BinValue):
+            return {"__kind": "bins_v1", **value._bin_payload()}
+
         return self._encode_opaque(value)
 
     def _encode_array(self, value: np.ndarray) -> dict[str, Any]:
@@ -234,12 +268,16 @@ class ValueCodec:
                 payload["units"] = units
             return payload
 
-        contiguous = np.ascontiguousarray(value)
+        raw = np.ascontiguousarray(value).tobytes()
+        if self._compress_arrays and len(raw) >= 1024:
+            compressed = zlib.compress(raw, level=1)
+            if len(compressed) <= len(raw) * 7 // 8:
+                raw, kind = compressed, "array_zlib_v1"
         payload = {
             "__kind": kind,
             "dtype": str(value.dtype),
             "shape": list(value.shape),
-            "data_b64": _b64(contiguous.tobytes()),
+            "data_b64": _b64(raw),
         }
         if units is not None:
             payload["units"] = units
@@ -359,8 +397,10 @@ class ValueCodec:
             return tuple(items) if sequence == "tuple" else items
         if kind == "dict":
             return {self._decode_dict_key(k): self._decode(v) for k, v in data["items"]}
-        if kind in ("array", "sim_array"):
-            return self._decode_array(data, sim=kind == "sim_array")
+        if kind == "bins_v1":
+            return make_node("saved_bins", data)
+        if kind in ("array", "sim_array", "array_zlib_v1"):
+            return self._decode_array(data, sim=kind == "sim_array" or "units" in data)
         if kind == "array_objects_v2":
             return self._decode_object_array(data)
         if kind == "structured_array_v1":
@@ -413,9 +453,22 @@ class ValueCodec:
 
     def _decode_array(self, data: dict[str, Any], *, sim: bool) -> Any:
         dtype = np.dtype(data["dtype"])
-        raw = np.frombuffer(_unb64(data["data_b64"]), dtype=dtype)
         shape = tuple(int(s) for s in data["shape"])
-        arr = raw.reshape(shape).copy()  # detach from the immutable bytes buffer
+        if dtype.hasobject or any(s < 0 for s in shape):
+            raise ValueError("invalid array dtype or shape")
+        size = math.prod(shape) * dtype.itemsize
+        raw = _unb64(data["data_b64"])
+        if data["__kind"] == "array_zlib_v1":
+            stream = zlib.decompressobj()
+            try:
+                raw = stream.decompress(raw, size + 1)
+            except (zlib.error, OverflowError) as exc:
+                raise ValueError("invalid compressed array") from exc
+            if not stream.eof or stream.unused_data:
+                raise ValueError("invalid compressed array size or trailing data")
+        if len(raw) != size:
+            raise ValueError("array size does not match dtype and shape")
+        arr = np.frombuffer(raw, dtype=dtype).reshape(shape).copy()
         if sim:
             from pynbody.array import SimArray
 

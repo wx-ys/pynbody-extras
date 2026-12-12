@@ -19,18 +19,17 @@ OPENMP_ENV = "PYNBODYEXT_OPENMP"
 LIBOMP_PREFIX_ENV = "LIBOMP_PREFIX"
 
 _OPENMP_PROBE = """
+#ifndef _OPENMP
+#error OpenMP was not enabled
+#endif
 #include <omp.h>
 int main() {
     int n = 0;
 #pragma omp parallel reduction(+ : n)
-    n += 1;
+    { n += 1; }
     return (n > 0 && omp_get_max_threads() > 0) ? 0 : 1;
 }
 """
-
-
-# Without OpenMP the `#pragma omp` lines are ignored by design; do not warn about them.
-_SERIAL_ARGS = ["-Wno-unknown-pragmas"]
 
 
 def _libomp_prefixes() -> list[Path]:
@@ -53,8 +52,11 @@ def _libomp_prefixes() -> list[Path]:
     return seen
 
 
-def _openmp_candidates() -> list[tuple[str, list[str], list[str]]]:
+def _openmp_candidates(compiler_type: str) -> list[tuple[str, list[str], list[str]]]:
     """(label, compile args, link args) to try, most specific first."""
+    if compiler_type == "msvc":
+        # MSVC selects the OpenMP runtime at compile time.
+        return [("/openmp", ["/openmp"], [])]
     candidates: list[tuple[str, list[str], list[str]]] = []
     if sys.platform == "darwin":
         # Apple clang rejects a bare -fopenmp; it needs -Xpreprocessor and libomp.
@@ -72,11 +74,13 @@ def _openmp_candidates() -> list[tuple[str, list[str], list[str]]]:
 
 def _compiles_and_links(compiler, compile_args: list[str], link_args: list[str]) -> bool:
     """True if the build's own compiler can compile and link a small OpenMP program."""
-    with tempfile.TemporaryDirectory() as tmp:
-        source = Path(tmp) / "openmp_probe.cpp"
+    # setuptools mirrors the source path under output_dir. Keep both paths
+    # short to avoid duplicating a long Windows TEMP path (WinError 206).
+    with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
+        source = ROOT / Path(tmp).name / "openmp_probe.cpp"
         source.write_text(_OPENMP_PROBE)
         try:
-            objects = compiler.compile([str(source)], output_dir=tmp, extra_postargs=compile_args)
+            objects = compiler.compile([str(source)], output_dir=".", extra_postargs=compile_args)
             compiler.link_executable(objects, "openmp_probe", output_dir=tmp, extra_postargs=link_args)
         except Exception:
             return False
@@ -85,10 +89,12 @@ def _compiles_and_links(compiler, compile_args: list[str], link_args: list[str])
 
 def _openmp_flags(compiler) -> tuple[list[str], list[str]]:
     """Compile and link args for OpenMP, or the single-threaded args if it is unavailable."""
+    # MSVC rejects the GCC/Clang unknown-pragma switch with D8021.
+    serial_args = [] if compiler.compiler_type == "msvc" else ["-Wno-unknown-pragmas"]
     if os.environ.get(OPENMP_ENV, "").strip().lower() in {"0", "false", "no", "off"}:
         print(f"pynbodyext._native: {OPENMP_ENV}=0, building without OpenMP (single-threaded).", file=sys.stderr)
-        return _SERIAL_ARGS, []
-    for label, compile_args, link_args in _openmp_candidates():
+        return serial_args, []
+    for label, compile_args, link_args in _openmp_candidates(compiler.compiler_type):
         if _compiles_and_links(compiler, compile_args, link_args):
             print(f"pynbodyext._native: building with OpenMP ({label}).", file=sys.stderr)
             return compile_args, link_args
@@ -98,7 +104,7 @@ def _openmp_flags(compiler) -> tuple[list[str], list[str]]:
         f"this probe); building single-threaded, so gravity and SPH scatter use one core.{hint}",
         file=sys.stderr,
     )
-    return _SERIAL_ARGS, []
+    return serial_args, []
 
 
 class BuildExt(build_ext):
@@ -106,8 +112,10 @@ class BuildExt(build_ext):
 
     def build_extensions(self) -> None:
         compile_args, link_args = _openmp_flags(self.compiler)
+        # The C++ sources and pybind11 headers are UTF-8 on every system locale.
+        base_args = ["/O2", "/utf-8"] if self.compiler.compiler_type == "msvc" else ["-O2"]
         for ext in self.extensions:
-            ext.extra_compile_args = [*ext.extra_compile_args, *compile_args]
+            ext.extra_compile_args = [*ext.extra_compile_args, *base_args, *compile_args]
             ext.extra_link_args = [*ext.extra_link_args, *link_args]
         super().build_extensions()
 
@@ -117,7 +125,7 @@ class BuildExt(build_ext):
 # available, installation will fall back to the pure-Python package
 # without this extension (optional=True, matching the old Rust behavior).
 # OpenMP is added by BuildExt when the compiler supports it (Linux: -fopenmp;
-# macOS: Homebrew libomp); otherwise the extension is built single-threaded.
+# macOS: Homebrew libomp; MSVC: /openmp); otherwise it builds single-threaded.
 ext_modules = [
     Pybind11Extension(
         "pynbodyext._native",
@@ -130,7 +138,6 @@ ext_modules = [
         include_dirs=[str(ROOT / "cpp")],
         cxx_std=17,
         optional=True,
-        extra_compile_args=["-O2"],
     )
 ]
 

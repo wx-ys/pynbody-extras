@@ -1,6 +1,6 @@
 # 保存和复用计算结果
 
-[English](database.md) · [可运行示例](database_quickstart.py)
+[English](database.md) · [可运行示例](database_quickstart.py) · [主分支示例](branch_quickstart.py)
 
 用 Calculator 计算，用 Result 查看输出，用 Database 保存和查找。Database 在
 一个本地 SQLite 文件中保存结果和输入描述；粒子文件仍在原位置。
@@ -47,6 +47,67 @@ saved = snap.results[cc]
 冲突。展示名和短 hash 不决定缓存身份。能重建已登记计算器类型时，
 `saved.calculator` 返回可运行的计算器；否则返回 `None`，数值和已存 signature
 仍可查看。
+
+## 从可读键重建计算器，再查哪些对象算过它
+
+```python
+from pynbodyext.calculate import Bin1D, CalculatorBase
+from pynbodyext.filters import Sphere
+
+aperture = ParamSum("mass").filter(Sphere("30 kpc"))
+key = aperture.signature_key
+print(key)
+assert CalculatorBase.from_key(key).to_signature().hash == aperture.to_signature().hash
+matching = db.results.where(calculator=key)
+```
+
+在新进程中，先导入受信的计算器定义模块。键本身携带参数，无需原数据库或目录。
+存储仍用原有完整哈希。按键查元数据不会调用构造函数。匿名函数、只保留摘要的大数组、
+未注册类型或不匹配的版本会明确报错。自定义计算器应声明稳定的 `signature_name`，
+科学定义改变时更新 `signature_version`。
+
+## 分次保存同一条径向剖面
+
+先选定坐标系。下面假设粒子已经以目标天体为中心。每次显式保存都冻结查询缓存的当前内容。
+
+```python
+profile = Bin1D("r", vmin=0, vmax="30 kpc", nbins=30)
+run = profile.run(sim, mode="manual")
+mass = run.value["mass.sum"]
+v1 = run.save(db)
+density = run.value["density"]
+stars = run.value.star["count"]
+v2 = run.save(db)
+
+print(db.describe(v2)["grids"])
+assert db.fetch(v1).value.keys() == ["mass.sum"]
+grid = db.fetch(v2).value
+print(grid.keys(), grid.subsets["star"]["count"])
+grid.plot("r", "density")
+```
+
+同一个网格只写一组坐标，保存已算出的量和依赖量，例如计算密度时用到的壳层体积。
+用 `db.describe(ref)` 可以先查看字段和单位，再决定是否读取数组。`density` 和
+`mass.density` 指向同一份 `mass.sum.density`。子样本共用母坐标。旧版本中没有的量
+会抛出 `KeyError`，后一次保存不会向前补齐字段。对象和计算器相同时，各版本的字段仍可不同。
+
+自动缓存时，运行前用 `with_active` 指定所需字段。这样能在临时坐标变换撤销前完成测量。
+运行结束后才做的懒查询会使用那一刻的粒子坐标。
+
+```python
+x = Bin1D("x", vmin="-15 kpc", vmax="15 kpc", nbins=128)
+y = Bin1D("y", vmin="-15 kpc", vmax="15 kpc", nbins=128)
+image = (x @ y).with_active(["mass.sum", "count"])
+ref_map = image.run(snap).store_ref
+saved_map = db.fetch(ref_map).value
+saved_map.imshow("mass.sum", cmap="magma")
+saved_map.imshow("count", cmap="viridis")
+```
+
+缓存命中返回脱离粒子的 `SavedBins`。未声明预计算项且尚未查询时，自动保存可能只有坐标。
+手上还有实时结果时，继续查询后再次保存即可。只有存档时，可用手动模式重跑，
+也可用 `with_active` 明确声明所需字段。改变预计算列表或顺序会改变身份。旧签名没有
+记录的预计算项无法反推。参见[架构与批量分析说明](design/calculator-data-2026-12-12.zh-CN.md)。
 
 ## 让重复计算使用数据库
 
@@ -331,3 +392,115 @@ comparison = comparison.merge(host_mass, on="host_locator", how="left", validate
 成功测得零质量仍有结果引用，缺测格的引用为空。`membership_known` 独立描述目录是否有精确成员信息。关库后，已导出的 Study 表仍可独立打开并读取当时的数值。
 
 宿主与子晕的测量需要取自同一读时刻时，将它们的精确句柄和两个计算一起放入同一个 Study，调用 `collect(missing="keep")`。其他连接随后刷新数据库时，已成功的格子仍指向各自的固定版本。
+
+## 比较同一快照的粒子集合
+
+沿用上文已登记的子晕和宿主，直接比较保存的成员索引，无需加载粒子。
+
+```python
+overlap = sub.overlap(host)
+print(overlap.intersection_count, overlap.left_fraction, overlap.right_fraction)
+print(overlap.is_subset, overlap.same_sequence)
+```
+
+两个占比分别以子晕和宿主的去重粒子数为分母，分母为零时返回 `None`。只有 `same_sequence` 同时考虑顺序与重复。两端必须来自同一个打开的数据库、同一个根快照版本。成员未知时无法比较。宿主关系本身不能证明粒子包含关系。
+
+## 用 SubLink 追溯星系
+
+提供目标所在的单个 HDF5 文件，或 `illustris_python.sublink.loadTree` 返回的列映射。下例从快照 99 的 SubfindID 7 开始，请按实际目标选择文件和编号。
+
+```python
+from pynbodyext.core.sublink import SubLinkTree
+
+path = "tree_extended.0.hdf5"
+key = (99, 7)
+tree = SubLinkTree.read(path, root=key)
+print([node.key for node in tree.main_branch(key)])
+for descendant in tree.mergers(key):
+    print(descendant.key, [p.key for p in tree.progenitors(descendant.key)])
+```
+
+主分支包含起点，沿 `FirstProgenitorID` 向前追溯，允许跨越快照。这里的并合节点指主分支上有多个直接前驱的后代，未加质量比限制。`tree.ancestors(key)` 遍历所有早期分支。`tree.descendant(key)` 在真实终点返回 `None`。已知指针指向裁剪范围外时，沿该指针查询会抛出 `KeyError`。统计并合次数应使用完整子树，只下载主分支可能缺少次前驱。
+
+需要留存时，导入一次即可。已有目录时，可把各快照对应的确切目录版本绑定到树上。下例假定早期子晕已存有一条总质量结果。
+
+```python
+from pynbodyext.properties import ParamSum
+
+with pe.Database("analysis.sqlite") as db:
+    cats = {s: db.snapshots[str(s)].catalogues["groups"] for s in (99, 97)}
+    db.import_sublink(path, name="galaxy", revision="v1", root=key, catalogues=cats)
+
+with pe.Database("analysis.sqlite", read_only=True) as db:
+    tree = db.tree("galaxy", revision="v1")
+    previous = tree.object((97, 8))
+    print(tree.locate(previous).key)
+    hit = previous.results.where(calculator=ParamSum("mass").signature_key).one()
+    print(db.fetch(hit.ref).value)
+```
+
+`tree.root_key` 保存导入时指定的坐标，未裁剪时为 `None`。只研究拓扑时可省略 `catalogues`。查询未绑定快照或未登记的子晕会抛出 `KeyError`。重开数据库后无需访问 HDF5 或粒子文件即可追溯。树内指针使用 `SubhaloID`，目录中的整数编号应对应当时快照的 `SubfindID`。
+
+大文件建议指定 `root`。有 `LastProgenitorID` 时，先分块扫描两列编号，再切片读取目标子树。缺少该列时，会先为给定的全部拓扑建立索引，再选出祖先。重开时选中版本的节点会驻留内存。树表不复制粒子数组或目录物理量。详见 [ADR-026](adr/0026-particle-overlap-and-sublink.md)。
+
+## 沿主分支批量测量
+
+在完整开发环境的仓库根目录执行 `uv run --no-sync python docs/branch_quickstart.py`，即可体验自建数据的完整示例。下例沿用上一节已导入的树。导入时明确选过根节点便可省略 `root`，导入整份文件时需要指定起点。
+
+```python
+import pynbodyext as pe
+from pynbodyext.properties import ParamSum
+
+with pe.Database("analysis.sqlite") as db:
+    tree = db.tree("galaxy", revision="v1")
+    study = tree.study(root=(99, 7), calculations={"M": ParamSum("mass")})
+    study.save(name="mass-history")
+    table = study.run(errors="collect")
+    table.save("mass-history.json")
+
+history = pe.StudyTable.load("mass-history.json").timeline
+print(history.snap_nums, history.subfind_ids)
+print(history.column("M", units="Msol"))
+print(history.cell((97, 8), "M").status)
+```
+
+时间轴从起点沿 SubLink 向早期排列。快照号表示编号，转换为物理时间还需模拟的时间或红移元数据。每个实际节点保留一个位置，缺少目录也会占位。普通 Study 表和 `plan()` 只包含有精确输入的对象。
+
+| 节点情况 | `timeline.cell(key, "M")` 的含义 |
+| --- | --- |
+| 该快照未绑定目录 | `missing`，原因为 `unbound_catalogue` |
+| 目录中没有该整数编号的子晕 | `missing`，原因为 `unregistered_subhalo` |
+| 子晕已登记、粒子成员未知 | `missing`，原因为 `unknown_membership` |
+| 被表格筛选条件排除 | `missing`，原因为 `filtered_out` |
+| 有精确输入 | 原 Study 单元格，保留状态、固定结果引用和错误信息 |
+
+`timeline.column` 掩盖缺口和未成功的测量，实测零值仍为零。只看已有测量可调用 `study.collect(missing="keep")`，不会触发计算。在打开的库中用 `db.studies["mass-history"]` 取回当初固定的覆盖范围。补录新对象后重新调用 `tree.study`，用新名称保存扩展后的定义。普通研究的 `timeline` 为 `None`，既有文件仍可读取。
+
+## 大目录分批计算
+
+沿用打开的 `db` 和已登记子晕成员的目录 `cat`。每列可传计算器、完整签名或可读键。
+
+```python
+columns = {"M": ParamSum("mass").signature_key}
+with db.particle_cache() as cache:
+    for group in db.study_batches(objects=cat.subhalos, calculations=columns, batch_size=32):
+        page = group.run(errors="collect")
+        print(page.column("M", units="Msol"))
+    print(cache.hits, cache.misses)
+```
+
+直接传目录集合可按数据库主键分页，也可传入精确句柄或引用的迭代器。首次迭代固定计算列。每批为一个独立 Study，批内重复的精确输入会报错。跨批次不做全局去重，也没有跨页读快照。后来登记的对象可能出现在后续页。建议每批单独导出或用完后释放。普通目录中的未知成员需先登记或筛选样本，树的缺口策略只用于主分支。
+
+### 跨批次复用一个快照
+
+对同一快照做串行分析时，可以把循环放进 `with db.particle_cache()`。数据库句柄的 `.load()`、计算器执行和 Study 单元格共用这个开关。省略这个代码块时，每次请求粒子仍会调用加载器。直接传入计算器的内存模拟对象不经过此缓存。
+
+- `cache.hits` 统计根快照复用次数，`cache.misses` 统计加载器调用次数，含失败尝试。预检、收集和已有结果命中都不计数。所有结果都已存库时，两项可以同时为零。
+- `mode="refresh"` 会重算结果，仍可复用粒子。若下次需要重新加载，请先调用 `cache.clear()`。计数继续累计。切换快照、版本、数据副本或绑定的加载器会替换缓存。模拟数据发生科学意义上的变化时，要登记新版本。
+- 嵌套代码块各自保留一项。正常退出或异常退出时，缓存都会释放自己持有的引用。用户仍持有的视图可能继续引用母快照。请串行使用，期间保持输入文件和加载配置稳定。
+
+每次计算首次访问某个字段时，pynbody 会创建独立工作副本。即使子晕很小，也可能复制**整个母快照的该字段**。批次大小限制一起保留的结果数量，快照本身的内存需求仍需单独估算。若自定义加载器依赖每次调用的副作用，或计算器依赖特定快照类的自定义方法，建议保持默认方式。[可运行示例](branch_quickstart.py) 用两个单对象批次检查实际加载次数。
+
+### 读取 Gadget 快照中的粒子族专属字段
+
+混合粒子快照可先取 `gas = snap.load().gas`，再读取 `gas["rho"]` 或 `gas["u"]`。`FamilyFilter("gas")` 用掩码选粒子，生成的通用视图仍可能向整个快照请求字段。使用 pynbody 2.8 读取小型 Gadget 样本时，这会触发 SPH 密度推导，读取内能时则报字段错误。开启和关闭粒子缓存都能复现。若需要文件中的气体密度，先检查原生气体数组，再选择统计方法。

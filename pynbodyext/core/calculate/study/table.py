@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from pynbody import units as pynbody_units
 
+from pynbodyext.core._sublink_io import validate_key
 from pynbodyext.core.calculate.result.result import ErrorInfo
 from pynbodyext.core.calculate.store.codec import ValueCodec
 from pynbodyext.core.calculate.store.identity import sim_identity_key
@@ -22,6 +23,7 @@ from pynbodyext.core.calculate.store.identity import sim_identity_key
 from .definition import (
     ObjectRef,
     StudyDefinition,
+    Timeline,
     canonical_json,
     check_hash,
     check_name,
@@ -266,7 +268,8 @@ class StudyTable:
             raise ValueError("invalid Study capture times")
         signatures = self.calculations
         by_key = {obj.key: obj for obj in self._definition.objects}
-        if tuple(key for key in by_key if key in set(self._rows)) != self._rows:
+        shown = set(self._rows)
+        if tuple(key for key in by_key if key in shown) != self._rows:
             raise ValueError("invalid displayed Study rows")
         grid = {(key, label) for key in self._rows for label in signatures}
         if set(self._cells) != grid:
@@ -287,6 +290,14 @@ class StudyTable:
     @property
     def calculations(self) -> Mapping[str, CalculatorSignature]:
         return self._definition.calculations
+
+    @property
+    def timeline(self) -> TimelineView | None:
+        """Align the displayed rows to the full recorded branch, retaining gaps."""
+        axis = self._definition.timeline
+        if axis is None:
+            return None
+        return TimelineView(axis.project, axis.name, axis.revision, axis.points, self)
 
     def __iter__(self) -> Iterator[StudyRow]:
         return (StudyRow(self, obj) for obj in self.objects)
@@ -364,7 +375,7 @@ class StudyTable:
         mask = np.array([not cell.has_value for cell in cells], dtype=bool)
         data = np.zeros(len(cells), dtype=np.asarray(values).dtype)
         data[~mask] = values
-        projected = np.ma.array(data, mask=mask)
+        projected: Any = np.ma.array(data, mask=mask)
         projected.units = pynbody_units.Unit(units or next(iter(unit_labels))) if units or unit_labels else None
         return projected
 
@@ -415,6 +426,7 @@ class StudyTable:
     def save(self, path: str | os.PathLike[str], *, overwrite: bool = False) -> None:
         """Encode completely and atomically publish a portable JSON artifact."""
         target = Path(path)
+        labels = tuple(self.calculations)
         text = canonical_json(
             {
                 "schema": _SCHEMA,
@@ -427,25 +439,28 @@ class StudyTable:
                 "errors": self.errors,
                 "missing": self.missing,
                 "rows": self._rows,
-                "columns": tuple(self.calculations),
+                "columns": labels,
                 "cells": [
                     {"input_key": key, "label": label, **self._cells[key, label]._encode()}
                     for key in self._rows
-                    for label in self.calculations
+                    for label in labels
                 ],
             }
         )
-        with NamedTemporaryFile(mode="w", encoding="utf-8", dir=target.parent, delete=False) as temp:
-            staged = Path(temp.name)
-            try:
+        temp = NamedTemporaryFile(mode="w", encoding="utf-8", dir=target.parent, delete=False)
+        staged = Path(temp.name)
+        try:
+            with temp:
                 temp.write(text)
-                temp.close()
-                if overwrite:
-                    staged.replace(target)
-                else:
-                    os.link(staged, target)
-            finally:
-                staged.unlink(missing_ok=True)
+            if overwrite:
+                staged.replace(target)
+            elif os.name == "nt":
+                # Windows rename refuses existing targets atomically. POSIX rename replaces them.
+                staged.rename(target)
+            else:
+                os.link(staged, target)
+        finally:
+            staged.unlink(missing_ok=True)
 
     @classmethod
     def load(cls, path: str | os.PathLike[str]) -> StudyTable:
@@ -486,3 +501,38 @@ class StudyTable:
             tuple(data["rows"]),
             cells,
         )
+
+
+@dataclass(frozen=True, slots=True)
+class TimelineView(Timeline):
+    """A detached projection. Only actual Study cells can have receipts."""
+
+    _table: StudyTable
+
+    def _displayed(self) -> dict[int, str]:
+        shown = set(self._table._rows)
+        positions = (i for i, (_, _, reason) in enumerate(self.points) if reason is None)
+        return {
+            i: obj.key for i, obj in zip(positions, self._table._definition.objects, strict=True) if obj.key in shown
+        }
+
+    def cell(self, key: tuple[int, int], label: str) -> StudyCell:
+        """Inspect a measurement or the reason a recorded node has no measurement."""
+        validate_key(key)
+        if label not in self._table.calculations:
+            raise KeyError(label)
+        for i, (snap, number, reason) in enumerate(self.points):
+            if (snap, number) == key:
+                input_key = self._displayed().get(i)
+                if input_key is None:
+                    return StudyCell("missing", reason=reason or "filtered_out")
+                return self._table._cells[input_key, label]
+        raise KeyError(key)
+
+    def column(self, label: str, *, units: str | None = None) -> np.ma.MaskedArray:
+        """Return one scalar per branch point, masking gaps and unsuccessful cells."""
+        values = self._table.column(label, units=units)
+        result: Any = np.ma.array(np.zeros(len(self.points), dtype=values.dtype), mask=True)
+        result[list(self._displayed())] = values
+        result.units = getattr(values, "units", None)
+        return result

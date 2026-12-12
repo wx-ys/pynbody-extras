@@ -10,6 +10,7 @@ helpers (``has_axis``, ``has_axes``).
 from pynbodyext.util._type import register_annotation_names
 
 from .accessors import BinParticlesAccessor
+from .archive import SavedBins
 from .arrays import BinsArray
 from .axes import BIN_ALGORITHMS, BinAxis, BinAxisAccessor, has_axes, has_axis, register_bin_algorithm
 from .nodes import Bin1D, BinND
@@ -35,6 +36,7 @@ __all__ = [
     "BinAxis",
     "BinAxisAccessor",
     "BinNDResult",
+    "SavedBins",
     "SubBinNDResult",
     "BinsArray",
     "BinsResultEngine",

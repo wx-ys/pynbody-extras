@@ -13,6 +13,7 @@ license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = [
     "pynbody>=2.8.0",   # fixed non-cubic SPH grids (BUG-0002)
+    "h5py>=3.8.0",   # direct SubLink topology reads, also required by pynbody
     "matplotlib",
     ]
 classifiers = [

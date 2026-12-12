@@ -34,7 +34,11 @@ from .models import CatalogueBinding, ObjectSelection
 from .objects import Input, Results
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
+
     from sqlalchemy.orm import Session
+
+    from pynbodyext.core.calculate.interfaces import SavedInput
 
     from .database import Database
 
@@ -269,11 +273,25 @@ class Halos:
         with db._repo.session() as session:
             return int(session.scalar(select(func.count()).select_from(CatalogueObject).where(*self._conditions())))
 
-    def __iter__(self) -> Any:
+    def _page(self, *, after_id: int | None = None, limit: int | None = None) -> Iterator[Halo]:
         db = self._catalogue._database
         db._check()
-        rows = db._repo.catalogue_objects(self._catalogue.catalogue_id, kind=self._kind, host_id=self._host_id)
+        rows = db._repo.catalogue_objects(
+            self._catalogue.catalogue_id, kind=self._kind, host_id=self._host_id, after_id=after_id, limit=limit
+        )
         return (Halo(self._catalogue, row.id, _number(row.typed_object_key), kind=self._kind) for row in rows)
+
+    def __iter__(self) -> Iterator[Halo]:
+        return self._page()
+
+    def _iter_handles(self, page_size: int) -> Iterator[Halo]:
+        """Read ordered handles without keeping a session open across Study execution."""
+        after_id = None
+        while page := tuple(self._page(after_id=after_id, limit=page_size)):
+            yield from page
+            if len(page) < page_size:
+                return
+            after_id = page[-1].object_id
 
     def __getitem__(self, number: Any) -> Halo:
         typed_object_key(number)
@@ -301,11 +319,7 @@ class Halos:
             if isinstance(particles, Input):
                 if particles._database is not db:
                     raise ValueError("particle input belongs to another database")
-                desc = (
-                    particles._exact_description()
-                    if isinstance(particles, Halo)
-                    else db._description(particles.input_id)
-                )
+                desc = particles._exact_description()
             else:
                 logical = parse_input_identity(root.signature).logical
                 root_locations = db._repo.get_input(root.id).locations
@@ -508,10 +522,10 @@ class Halo(Input):
 
     @property
     def input_id(self) -> int:
-        bound = self._bound()
-        if bound is None:
+        binding = self._binding()
+        if binding is None:
             raise ValueError("halo has no exact input until its membership is materialized")
-        return bound.input_id
+        return binding[0]
 
     @property
     def subhalos(self) -> Halos:
@@ -522,6 +536,11 @@ class Halo(Input):
         return _HaloResults(self)
 
     def _bound(self) -> Input | None:
+        binding = self._binding()
+        return None if binding is None else Input(self._database, binding[0])
+
+    def _binding(self) -> tuple[int, SavedInput] | None:
+        """Read and validate a registered selection once, including its index block."""
         db = self._database
         db._check()
         with db._repo.session() as session:
@@ -541,13 +560,13 @@ class Halo(Input):
             )
         ):
             raise ValueError("catalogue object binding conflicts with its exact input")
-        return Input(db, input_id)
+        return input_id, desc
 
-    def _exact_description(self) -> Any:
+    def _exact_description(self) -> SavedInput:
         """Resolve captured membership without loading or registering particles."""
-        bound = self._bound()
-        if bound is not None:
-            return self._database._description(bound.input_id)
+        binding = self._binding()
+        if binding is not None:
+            return binding[1]
         if self.kind != "halo":
             raise NotImplementedError(
                 "subhalo has no explicit particle selection; number-array adapters do not infer one"

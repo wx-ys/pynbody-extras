@@ -446,8 +446,8 @@ class SphRender:
         own, identical either way, so it is passed through unchanged.
         """
         base = DensityResolver.strip(key)
-        if base is not None or key == "density":
-            return self._density(key, key if base is None else base)
+        if base is not None:
+            return self._density(key, base)
 
         spec = type(self._result)._extensions.get_derived_spec(self._result, key)
         if spec is None:
@@ -678,6 +678,12 @@ class SphRender:
 
 class BinSphRenderMixin:
     """Provides the :attr:`sph_render` view for :class:`~.result.BinNDResult`."""
+
+    def _measured_renders(self):
+        for (kernel, floor, wrap, smooth), view in self.__dict__.get("_sph_render_views", {}).items():
+            if view._renders:
+                label = kernel if isinstance(kernel, (str, type(None))) else type(kernel).__name__
+                yield f"sph(kernel={label},floor={floor},wrap={wrap},smooth={smooth})", view._renders
 
     @property
     def sph_render(self) -> SphRender:

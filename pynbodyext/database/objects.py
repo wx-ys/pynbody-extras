@@ -3,16 +3,21 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import func, inspect, select
 
 from pynbodyext.core.calculate.result.signature import CalculatorSignature
+from pynbodyext.core.calculate.runtime.persistence import particle_overlap
 from pynbodyext.orm.loading import parse_input_identity
 from pynbodyext.orm.models import DataObject, Simulation as SimulationRow, Timestep
 
 from .member_models import StagedMemberInput
 from .models import InputInfo, ResultAlias, ResultSummary
+
+if TYPE_CHECKING:
+    from pynbodyext.core.calculate.interfaces import SavedInput
+    from pynbodyext.core.calculate.runtime.persistence import ParticleOverlap
 
 
 def input_locator(database_id: str, input_key: str) -> tuple[str, ...]:
@@ -107,6 +112,24 @@ class Input:
         """Reload the registered root or exact selection, preserving its units."""
         return self._database._load(self.input_id, location_id=location_id)[0]
 
+    def _exact_description(self) -> SavedInput:
+        """Resolve the validated membership without loading or registering particles."""
+        return self._database._description(self.input_id)
+
+    def overlap(self, other: Input) -> ParticleOverlap:
+        """Compare distinct particles on one snapshot revision without loading either object.
+
+        The caller is the left side. Fractions with an empty denominator are
+        undefined (None). Only same_sequence also considers order and duplicates.
+        Unknown catalogue membership raises instead of implying an empty set.
+        """
+        if not isinstance(other, Input):
+            raise TypeError("particle overlap requires another database Input")
+        if other._database is not self._database:
+            raise ValueError("particle input belongs to another database")
+        left = self._exact_description()
+        return particle_overlap(left, left if self is other else other._exact_description())
+
     def _materialized(self) -> Input:
         return self
 
@@ -197,7 +220,7 @@ class Results:
                 if isinstance(calculator_or_name, CalculatorSignature)
                 else calculator_or_name.to_signature()
             )
-        desc = db._description(source.input_id)
+        desc = source._exact_description()
         record = db._read_current(desc, signature)
         return None if record is None else db._attach(record.to_result(db._store.codec), desc, signature)
 

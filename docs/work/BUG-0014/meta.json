@@ -1,0 +1,22 @@
+{
+  "id": "BUG-0014",
+  "type": "bug",
+  "status": "review",
+  "title_en": "Preserve eager bin measurements in calculator signatures",
+  "title_zh": "在计算器签名中保留分箱预计算项",
+  "owner": "",
+  "issue": 0,
+  "created": "2026-12-12",
+  "updated": "2026-12-12",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": [
+    "FEAT-0024",
+    "FEAT-0025"
+  ],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

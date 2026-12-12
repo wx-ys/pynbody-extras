@@ -64,19 +64,11 @@ class BinQueryService:
         return self._cache.num_cached
 
     def keys(self) -> list[str]:
-        keys: set[str] = set()
-        keys.update(self.property_keys())
-        for cache_key in self._cache.keys():
-            if isinstance(cache_key, PipelineStatKey):
-                base = (
-                    f"{cache_key.field}.{'.'.join(cache_key.transforms)}.{cache_key.stat_key}"
-                    if cache_key.transforms
-                    else f"{cache_key.field}.{cache_key.stat_key}"
-                )
-                keys.add(f"{base}@{cache_key.weight_token}" if isinstance(cache_key.weight_token, str) else base)
-            elif isinstance(cache_key, DerivedKey):
-                keys.add(cache_key.name)
-        return sorted(keys)
+        measured = (key.name for key in self._cache.keys() if isinstance(key, (PipelineStatKey, DerivedKey)))
+        return sorted(set(self.property_keys()).union(measured))
+
+    def materialized(self) -> dict[str, BinsArray]:
+        return self._cache.materialized()
 
     def property_keys(self) -> list[str]:
         return self._extensions.property_keys(self._owner)
@@ -91,8 +83,8 @@ class BinQueryService:
             return result
 
         density_base = self._density.strip(key)
-        if density_base is not None or key == "density":
-            return self._density.resolve(key, density_base if density_base is not None else key)
+        if density_base is not None:
+            return self._density.resolve(key, density_base)
 
         cache_key = DerivedKey(scope, key)
         cached = self._cache.get(cache_key)

@@ -1,6 +1,6 @@
 # Save and reuse calculations
 
-[中文](database.zh-CN.md) · [Runnable example](database_quickstart.py)
+[中文](database.zh-CN.md) · [Runnable example](database_quickstart.py) · [Main branch example](branch_quickstart.py)
 
 Use a calculator to compute, a Result to inspect the output, and a Database to
 save and find it. Database stores results and input descriptions in one local
@@ -52,6 +52,76 @@ different calculation raises a conflict. Display names and short hashes do not
 control cache identity. `saved.calculator` is a runnable calculator when its
 registered type can be reconstructed; otherwise it is `None`, while the value
 and stored signature remain available.
+
+## Replay a calculator and find its results
+
+```python
+from pynbodyext.calculate import Bin1D, CalculatorBase
+from pynbodyext.filters import Sphere
+
+aperture = ParamSum("mass").filter(Sphere("30 kpc"))
+key = aperture.signature_key
+print(key)
+assert CalculatorBase.from_key(key).to_signature().hash == aperture.to_signature().hash
+matching = db.results.where(calculator=key)
+```
+
+In a fresh process, import the packages defining the trusted calculator classes
+before replay. A key carries its parameters. It needs no previous database or
+catalog. The store uses the original full hash. Lookup by key reads metadata and
+does not run constructors. A lambda, a large array represented only by its digest,
+a missing class or a changed version prevents replay. Use a registered calculator
+with a stable `signature_name` and version changes for scientific changes.
+
+## Save a profile in stages
+
+Work in the intended coordinates first. Here the snapshot is already centered
+on the object of interest. Explicit saves take independent snapshots of the
+current query cache.
+
+```python
+profile = Bin1D("r", vmin=0, vmax="30 kpc", nbins=30)
+run = profile.run(sim, mode="manual")
+mass = run.value["mass.sum"]
+v1 = run.save(db)
+density = run.value["density"]
+stars = run.value.star["count"]
+v2 = run.save(db)
+
+print(db.describe(v2)["grids"])
+assert db.fetch(v1).value.keys() == ["mass.sum"]
+grid = db.fetch(v2).value
+print(grid.keys(), grid.subsets["star"]["count"])
+grid.plot("r", "density")
+```
+
+Each grid stores one set of axes and all measured fields, including dependencies
+such as the cell measure. Inspect the field units with `db.describe(ref)` before
+reading the arrays. `density` and `mass.density` both read `mass.sum.density`.
+Subsets share the grid. An unmeasured quantity raises `KeyError` in a saved
+version. A later save does not backfill earlier versions. Separate versions
+can contain different fields, even when the calculator and object match.
+
+For automatic caching, request the fields before execution. This also keeps
+measurements inside any temporary transform. A lazy query after the run sees
+the live particles in their current frame.
+
+```python
+x = Bin1D("x", vmin="-15 kpc", vmax="15 kpc", nbins=128)
+y = Bin1D("y", vmin="-15 kpc", vmax="15 kpc", nbins=128)
+image = (x @ y).with_active(["mass.sum", "count"])
+ref_map = image.run(snap).store_ref
+saved_map = db.fetch(ref_map).value
+saved_map.imshow("mass.sum", cmap="magma")
+saved_map.imshow("count", cmap="viridis")
+```
+
+A cache hit returns a detached `SavedBins`. An automatic save with no queries
+may contain axes alone. To add a field to a live run, query it and save again.
+To build a different set from particles, rerun in manual mode or declare it
+with `with_active`. Changing that ordered list changes the calculator identity.
+Old signatures without this list cannot reconstruct old eager measurements.
+See the [design and scaling notes](design/calculator-data-2026-12-12.md).
 
 ## Let repeated calculations use the database
 
@@ -359,3 +429,115 @@ comparison = comparison.merge(host_mass, on="host_locator", how="left", validate
 A zero-mass measurement has a valid receipt. A missing measurement leaves its receipt column empty. `membership_known` describes the available particle binding independently of either result. Fixed Study tables can reopen and display their captured values after the database closes.
 
 For host and subhalo measurements that must share one read time, put their exact handles and both calculations in one Study and call `collect(missing="keep")`. Each successful cell then retains its version even if another writer refreshes the database.
+
+## Compare particle membership
+
+For the registered subhalo and its host above, compare the saved indices without loading either snapshot.
+
+```python
+overlap = sub.overlap(host)
+print(overlap.intersection_count, overlap.left_fraction, overlap.right_fraction)
+print(overlap.is_subset, overlap.same_sequence)
+```
+
+The fractions use distinct particles in the subhalo and host respectively. An empty denominator gives `None`. Only `same_sequence` checks order and duplicates. Both handles must share an open database and the same root snapshot revision. An object without known membership cannot be compared. A catalogue host link alone does not establish containment.
+
+## Trace a galaxy with SubLink
+
+Supply the single HDF5 file containing the galaxy, or a column mapping from `illustris_python.sublink.loadTree`. This example uses SubfindID 7 at snapshot 99. Choose the file and ID for your own galaxy.
+
+```python
+from pynbodyext.core.sublink import SubLinkTree
+
+path = "tree_extended.0.hdf5"
+key = (99, 7)
+tree = SubLinkTree.read(path, root=key)
+print([node.key for node in tree.main_branch(key)])
+for descendant in tree.mergers(key):
+    print(descendant.key, [p.key for p in tree.progenitors(descendant.key)])
+```
+
+The branch includes the starting node and follows `FirstProgenitorID` even across skipped snapshots. A merger here is a main-branch descendant with multiple direct progenitors, with no mass-ratio cut. `tree.ancestors(key)` visits all earlier branches. `tree.descendant(key)` returns `None` at a terminal node. Following a known link outside a cutout raises `KeyError`. Use the complete subtree to count mergers. A main-branch cutout can omit secondary progenitors.
+
+To keep a version, import it once. If you have registered catalogues, bind the exact revisions for the corresponding snapshots. The example assumes the earlier subhalo has one saved total mass.
+
+```python
+from pynbodyext.properties import ParamSum
+
+with pe.Database("analysis.sqlite") as db:
+    cats = {s: db.snapshots[str(s)].catalogues["groups"] for s in (99, 97)}
+    db.import_sublink(path, name="galaxy", revision="v1", root=key, catalogues=cats)
+
+with pe.Database("analysis.sqlite", read_only=True) as db:
+    tree = db.tree("galaxy", revision="v1")
+    previous = tree.object((97, 8))
+    print(tree.locate(previous).key)
+    hit = previous.results.where(calculator=ParamSum("mass").signature_key).one()
+    print(db.fetch(hit.ref).value)
+```
+
+`tree.root_key` preserves the selected coordinates and is `None` for an unfiltered import. Omit `catalogues` for topology alone. Unbound snapshots and absent subhalos raise `KeyError` on object lookup. Reopening reads the stored links without accessing the HDF5 file or particles. Tree pointers use `SubhaloID`. The catalogue number must be the integer `SubfindID` for that snapshot.
+
+For large files, pass `root`. With `LastProgenitorID` the reader scans two ID columns in blocks, then slices the subtree. Without it, the reader indexes the supplied topology before selecting ancestors. Reopening holds the selected version in memory. Particle arrays and physical catalogue fields are excluded. See [ADR-026](adr/0026-particle-overlap-and-sublink.md).
+
+## Measure a main branch
+
+Run `uv run --no-sync python docs/branch_quickstart.py` from a full workspace for a self-contained example. The code below uses the imported tree from the preceding section. Omit `root` to start at the explicitly imported root. An unfiltered forest requires a starting key.
+
+```python
+import pynbodyext as pe
+from pynbodyext.properties import ParamSum
+
+with pe.Database("analysis.sqlite") as db:
+    tree = db.tree("galaxy", revision="v1")
+    study = tree.study(root=(99, 7), calculations={"M": ParamSum("mass")})
+    study.save(name="mass-history")
+    table = study.run(errors="collect")
+    table.save("mass-history.json")
+
+history = pe.StudyTable.load("mass-history.json").timeline
+print(history.snap_nums, history.subfind_ids)
+print(history.column("M", units="Msol"))
+print(history.cell((97, 8), "M").status)
+```
+
+The axis runs from the selected node to earlier snapshots in SubLink order. Snapshot numbers are identifiers. A physical time axis needs the simulation's own time or redshift metadata. The time series contains one point per actual node, even if a catalogue is missing. The normal Study table and `plan()` contain only exact inputs.
+
+| At a node | `timeline.cell(key, "M")` |
+| --- | --- |
+| No catalogue bound for its snapshot | `missing` with reason `unbound_catalogue` |
+| No subhalo with that integer ID | `missing` with reason `unregistered_subhalo` |
+| Subhalo exists without known particles | `missing` with reason `unknown_membership` |
+| Excluded by a table filter | `missing` with reason `filtered_out` |
+| Exact input | Original Study cell, including status, pinned reference and any error |
+
+`timeline.column` masks gaps and unsuccessful cells. A measured zero stays zero. Use `study.collect(missing="keep")` to read existing measurements without execution. With the database open, `db.studies["mass-history"]` returns the original frozen coverage. After adding new registrations, call `tree.study` again and choose a new name to save the expanded definition. Ordinary studies have `timeline is None`. Existing files remain readable.
+
+## Process a large catalogue in batches
+
+Use the open `db` and a catalogue `cat` with known subhalo membership. Each column accepts a calculator, a full signature or a readable key.
+
+```python
+columns = {"M": ParamSum("mass").signature_key}
+with db.particle_cache() as cache:
+    for group in db.study_batches(objects=cat.subhalos, calculations=columns, batch_size=32):
+        page = group.run(errors="collect")
+        print(page.column("M", units="Msol"))
+    print(cache.hits, cache.misses)
+```
+
+Pass the catalogue collection directly for keyset pagination. An iterable of exact handles or references also works. The first iteration freezes the columns. Each page is an independent Study. Duplicate exact inputs within a page raise an error. No global de-duplication or cross-page snapshot is assumed. New registrations may appear on later pages. Save each page separately or consume it before moving on. For a generic catalogue, unknown membership requires registration or prior sample selection. The branch-specific gap policy applies only to trees.
+
+### Reuse one snapshot across batches
+
+Use the optional `with db.particle_cache()` around serial work on the same snapshot. It applies to database handles, including `.load()`, calculator runs and Study cells. Without the block each particle request calls its loader as usual. Already loaded simulations passed directly to calculators bypass it.
+
+- `cache.hits` counts root reuses. `cache.misses` counts loader attempts, including failed ones. Planning, collecting and result hits use neither. A warm result cache can therefore give two zeros.
+- `mode="refresh"` recomputes the result and can reuse particles. Call `cache.clear()` to release the root and force a fresh load on the next particle request. Counts are cumulative. A change of snapshot, revision, replica or bound loader replaces the entry. Use a new revision for changed scientific data.
+- Each nested block has its own entry. Exit releases the cache's references even on error. A view you still hold can keep its source alive. Use serial calls with fixed inputs and loader settings.
+
+Pynbody copies accessed fields into independent working arrays before they can be modified. A copy can span **the entire root field**, even for a tiny subhalo. Batch size limits the number of results held together. It does not cap the memory needed for a snapshot. Leave caching off for a loader that needs per-call side effects or calculators that depend on custom snapshot methods. The [runnable example](branch_quickstart.py) checks the number of loads using two one-object pages.
+
+### Read a family-specific field from a Gadget snapshot
+
+For a mixed snapshot, use `gas = snap.load().gas` followed by `gas["rho"]` or `gas["u"]` to read the gas fields. A `FamilyFilter("gas")` selects particles by mask. The resulting generic view may still request a whole-snapshot field. With pynbody 2.8 on the small Gadget test file this triggered an SPH derivation for density and a missing-field error for internal energy, with and without particle caching. For a stored gas density, inspect the native gas array before choosing a statistic.

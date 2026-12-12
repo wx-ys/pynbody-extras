@@ -12,7 +12,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, ClassVar, TypeVar, cast
 
 from pynbodyext.core.calculate.nodes.base import CalculatorBase
-from pynbodyext.core.calculate.params.fields import Param, declarative_dependencies
+from pynbodyext.core.calculate.params.fields import Param, declarative_dependencies, record_init_value
 from pynbodyext.core.calculate.result.enums import BuiltinKinds, NodeKind
 
 from .axes import AxisPropertyFunc, BinAxis, register_bin_algorithm
@@ -30,8 +30,13 @@ if TYPE_CHECKING:
 TBinNode = TypeVar("TBinNode", bound="_BinNodeBase")
 
 
+def _active_keys(keys: Iterable[Any]) -> tuple[Any, ...]:
+    return (keys,) if isinstance(keys, str) else tuple(keys)
+
+
 class _BinNodeBase(CalculatorBase[BinNDResult, BinNDResult]):
     kind: ClassVar[NodeKind] = BuiltinKinds.BINND
+    active: tuple[Any, ...] = Param.static(default=(), kw_only=True)
 
     def _own_dependencies(self) -> list[CalculatorBase[Any, Any]]:
         raise NotImplementedError
@@ -165,12 +170,12 @@ class _BinNodeBase(CalculatorBase[BinNDResult, BinNDResult]):
 
     def declared_dependencies(self) -> list[CalculatorBase[Any, Any]]:
         deps = self._own_dependencies()
-        for key in getattr(self, "active", ()):
+        for key in self.active:
             if isinstance(key, CalculatorBase):
                 deps.append(key)
         return deps
 
-    def __matmul__(self, other: Bin1D | BinND) -> BinND:
+    def __matmul__(self, other: object) -> BinND:
         """Compose axes into an :class:`BinND` product (``@`` operator).
 
         Examples
@@ -179,14 +184,15 @@ class _BinNodeBase(CalculatorBase[BinNDResult, BinNDResult]):
         >>> bins(sim).shape_bins
         (3, 3)
         """
-        if isinstance(other, BinND):
-            return BinND((*self._axes_for_concat(), *other.axes_specs))
-        if isinstance(other, Bin1D):
-            return BinND((*self._axes_for_concat(), other))
+        if isinstance(other, (Bin1D, BinND)):
+            return BinND((*self._axes_for_concat(), *other._axes_for_concat()), active=(*self.active, *other.active))
         return NotImplemented
 
     def with_active(self: TBinNode, keys: Iterable[Any]) -> TBinNode:
-        """Mark queries that should be resolved (and cached) during the run.
+        """Replace the ordered queries measured in the run's coordinate frame.
+
+        These queries are part of the calculator signature. A later, lazy query
+        reads the live particles, which may already be back in their original frame.
 
         Parameters
         ----------
@@ -205,9 +211,7 @@ class _BinNodeBase(CalculatorBase[BinNDResult, BinNDResult]):
         >>> result.cache.report()["queries"] >= 1
         True
         """
-        cl = self._clone()
-        cl.active = tuple(keys)  # type: ignore[attr-defined]
-        return cl
+        return self._clone(active=_active_keys(keys))
 
     def public_value(self, value: BinNDResult) -> BinNDResult:
         return value
@@ -284,7 +288,8 @@ class Bin1D(_BinNodeBase):
     units: Any | None = Param.static(default=None, kw_only=True)
 
     def __post_init__(self) -> None:
-        self.active = ()
+        self.active = _active_keys(self.active)
+        record_init_value(self, "active", self.active)
 
     def _own_dependencies(self) -> list[CalculatorBase[Any, Any]]:
         return declarative_dependencies(self)
@@ -293,9 +298,7 @@ class Bin1D(_BinNodeBase):
         return (self,)
 
     def _as_binnd(self) -> BinND:
-        wrapper = BinND((self,))
-        wrapper.active = self.active
-        return wrapper
+        return BinND((self,))
 
     def execute(self, ctx: ExecutionContext, input: NodeInput) -> BinNDResult:
         return self._as_binnd().execute(ctx, input)
@@ -331,14 +334,15 @@ class BinND(_BinNodeBase):
     axes_specs: tuple[Bin1D, ...]
 
     def __post_init__(self) -> None:
-        if not isinstance(self.axes_specs, tuple):
-            self.axes_specs = tuple(self.axes_specs)  # type: ignore[unreachable]
+        self.axes_specs = tuple(self.axes_specs)
         if not self.axes_specs:
             raise ValueError("BinND requires at least one axis.")
-        inherited: list[Any] = []
-        for axis in self.axes_specs:
-            inherited.extend(axis.active)
-        self.active = tuple(inherited)
+        # A query belongs to the product grid. Keep just one copy in the
+        # constructor state, including for BinND((x.with_active(...), y)).
+        self.active = _active_keys(self.active) or tuple(key for axis in self.axes_specs for key in axis.active)
+        self.axes_specs = tuple(axis.with_active(()) if axis.active else axis for axis in self.axes_specs)
+        record_init_value(self, "active", self.active)
+        record_init_value(self, "axes_specs", self.axes_specs)
 
     def _own_dependencies(self) -> list[CalculatorBase[Any, Any]]:
         return list(self.axes_specs)

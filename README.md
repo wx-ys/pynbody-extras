@@ -79,7 +79,15 @@ brew install libomp   # found automatically; or set LIBOMP_PREFIX=/path/to/libom
 Set `PYNBODYEXT_OPENMP=0` to force a single-threaded build. The build prints
 which OpenMP setup it used.
 
-To develop the package:
+From the repository root, the same uv commands work in PowerShell, Ubuntu and macOS shells. They install SQLAlchemy and the development tools. If Windows uses a legacy code page, first run `$env:PYTHONUTF8 = "1"` in the current PowerShell session so pynbody 2.8 can read its UTF-8 configuration. These commands need no symlink privileges.
+
+```sh
+uv sync --frozen --all-packages --all-extras
+uv run --no-sync python -c "from pynbodyext import Database"
+uv run --no-sync python -m pytest -m "not data"
+```
+
+For development with Make on Ubuntu or macOS:
 
 ```bash
 make setup      # uv-managed .venv (pinned by .python-version), all extras, git hooks
@@ -88,8 +96,7 @@ make test-all   # full suite; downloads about 1.1 GB of pynbody testdata on firs
 ```
 
 Install [uv](https://docs.astral.sh/uv/) first if it is not already available.
-`uv sync --locked --all-packages --all-extras` installs both development members
-and all extras. `make setup` also installs the pinned Python and Git hooks. For a
+`make setup` also installs the pinned Python and Git hooks. For a
 lightweight uv checkout environment use
 `uv sync --locked --package pynbodyext-core --no-default-groups` without the store extra.
 After changing the sole version source in `pynbodyext/__init__.py`, run

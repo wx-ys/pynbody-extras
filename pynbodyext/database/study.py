@@ -13,6 +13,7 @@ from sqlalchemy.dialects.sqlite import insert
 from pynbodyext.core.calculate.interfaces import DATABASE_CONTEXT
 from pynbodyext.core.calculate.nodes.base import CalculatorBase
 from pynbodyext.core.calculate.nodes.parameter_state import parameters_changed
+from pynbodyext.core.calculate.nodes.recipes import validate_recipe_types
 from pynbodyext.core.calculate.result.result import ErrorInfo
 from pynbodyext.core.calculate.result.signature import (
     CalculatorSignature,
@@ -24,18 +25,19 @@ from pynbodyext.core.calculate.store.identity import sim_identity_key
 from pynbodyext.core.calculate.study.definition import (
     ObjectRef,
     StudyDefinition,
+    Timeline,
     canonical_json,
     check_name,
     unique_fields,
 )
 from pynbodyext.core.calculate.study.table import CellSelector, SavedResultRef, StudyCell, StudyTable
-from pynbodyext.orm.jobs import _trusted_payload
 from pynbodyext.orm.models import Catalogue as CatalogueRow, CatalogueObject, DataObject, Recipe
 
 from .catalogues import Catalogue, Halo, _number
 from .database import DatabasePersistenceError, _Invocation
 from .models import StudyDefinitionRow, StudyName
 from .objects import Input
+from .recipe_queries import signature_of
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
@@ -45,14 +47,8 @@ if TYPE_CHECKING:
     from .database import Database, _CurrentResult
 
 
-def _description(obj: Input) -> SavedInput:
-    if isinstance(obj, Halo):
-        return obj._exact_description()
-    return obj._database._description(obj.input_id)
-
-
 def _object_ref(db_id: str, obj: Input) -> ObjectRef:
-    desc = _description(obj)
+    desc = obj._exact_description()
     locator = (
         ("catalogue", obj.catalogue.key, obj.kind, sim_identity_key((obj.number,)))
         if isinstance(obj, Halo)
@@ -61,7 +57,7 @@ def _object_ref(db_id: str, obj: Input) -> ObjectRef:
     return ObjectRef(db_id, desc.signature, locator, obj.name)
 
 
-def _resolve(db: Database, db_id: str, ref: ObjectRef) -> Input:
+def _resolve(db: Database, db_id: str, ref: ObjectRef) -> tuple[Input, SavedInput]:
     if ref.database_id != db_id:
         raise ValueError("study reference belongs to another database")
     with db._repo.session() as session:
@@ -84,9 +80,10 @@ def _resolve(db: Database, db_id: str, ref: ObjectRef) -> Input:
             if row is None:
                 raise KeyError(f"study catalogue object is not registered: {ref.locator}")
             obj = Halo(Catalogue(db, row[1]), row[0], _number(typed_id), kind=kind)
-    if sim_identity_key(_description(obj).signature) != ref.key:
+    desc = obj._exact_description()
+    if sim_identity_key(desc.signature) != ref.key:
         raise ValueError("study locator no longer resolves to the exact input identity")
-    return obj
+    return obj, desc
 
 
 class _BindingChanged(ValueError):
@@ -171,7 +168,9 @@ class Study:
         cls,
         db: Database,
         objects: Iterable[Input | ObjectRef],
-        calculations: Mapping[str, CalculatorBase | CalculatorSignature],
+        calculations: Mapping[str, CalculatorBase | CalculatorSignature | str],
+        *,
+        timeline: Timeline | None = None,
     ) -> Study:
         database_id = db._study_namespace()
         refs = []
@@ -186,15 +185,20 @@ class Study:
         columns = []
         bindings = {}
         for label, calculator in calculations.items():
-            if isinstance(calculator, CalculatorSignature):
-                signature = calculator
+            if isinstance(calculator, (CalculatorSignature, str)):
+                signature = signature_of(calculator)
             elif isinstance(calculator, CalculatorBase):
                 signature = calculator_to_signature(calculator)
                 bindings[label] = calculator
             else:
-                raise TypeError("study calculations must be calculators or CalculatorSignature values")
+                raise TypeError("study calculations must be calculators, signatures or readable signature keys")
             columns.append((label, signature.to_json(full=True)))
-        return cls(db, StudyDefinition(database_id, tuple(refs), tuple(columns)), bindings)
+        return cls(db, StudyDefinition(database_id, tuple(refs), tuple(columns), timeline), bindings)
+
+    @property
+    def timeline(self) -> Timeline | None:
+        """The original ordered branch and gap reasons, if selected from a tree."""
+        return self._definition.timeline
 
     @property
     def objects(self) -> tuple[ObjectRef, ...]:
@@ -262,11 +266,13 @@ class Study:
             for label, sig_hash in hashes.items()
         }
 
-    def _sources(self) -> dict[str, tuple[Input, SavedInput]]:
+    def _sources(self, *, retain: set[str]) -> dict[str, tuple[Input, SavedInput]]:
+        """Validate every locator, retaining particle indices only for selected rows."""
         sources = {}
         for ref in self.objects:
-            obj = _resolve(self._database, self._definition.database_id, ref)
-            sources[ref.key] = obj, _description(obj)
+            source = _resolve(self._database, self._definition.database_id, ref)
+            if ref.key in retain:
+                sources[ref.key] = source
         return sources
 
     def _cache_refs(
@@ -279,11 +285,14 @@ class Study:
         pinned = self._database._current_refs(addresses.values())
         return {coordinate: pinned.get(ref.cache_key) for coordinate, ref in addresses.items()}
 
-    def _check_recipe(self, signature: CalculatorSignature) -> None:
+    def _check_recipe(self, label: str, signature: CalculatorSignature, checked: set[str]) -> None:
+        if label in checked:
+            return
         with self._database._repo.session() as session:
             row = session.get(Recipe, signature.hash)
             if row is not None and not CalculatorSignature.from_json(row.signature_text).same_identity(signature):
                 raise ValueError("registered recipe conflicts with Study signature")
+        checked.add(label)
 
     def _computable(
         self,
@@ -293,26 +302,25 @@ class Study:
         *,
         reconstruct: bool,
         calculators: dict[str, CalculatorBase],
+        ready_roots: set[str] | None = None,
     ) -> None:
         db = self._database
-        root = db._registered_input(desc.root_signature)
-        if root is None:
-            raise ValueError("input root is not registered")
-        db._repo._prepare_load(root.input_id, None)
+        root_key = sim_identity_key(desc.root_signature)
+        if ready_roots is None or root_key not in ready_roots:
+            db._repo._prepare_load(db._root_id(root_key), None)
+            if ready_roots is not None:
+                ready_roots.add(root_key)
         if label in self._bindings:
-            self._check_bindings({label: self._bindings[label]})
             calculators[label] = self._bindings[label]
         if label not in calculators:
             if not signature.constructible:
                 raise ValueError("nonconstructible calculator needs an exact live binding")
+            validate_recipe_types(signature)
             if reconstruct:
-                _trusted_payload(signature.as_dict(full=True), {})
                 calc = calculator_from_signature(signature)
                 if not isinstance(calc, CalculatorBase) or not calculator_to_signature(calc).same_identity(signature):
                     raise ValueError("reconstructed calculator does not match its frozen signature")
                 calculators[label] = calc
-            else:
-                _trusted_payload(signature.as_dict(full=True), {})
         calculator = calculators.get(label)
         if calculator is not None:
             _verify_signature(calculator, signature, label)
@@ -327,22 +335,26 @@ class Study:
         current = self._cache_refs(grid, signatures) if mode == "auto" else {}
         reasons = []
         refs = {obj.key: obj for obj in self.objects}
-        descriptions: dict[str, SavedInput] = {}
+        checked: set[str] = set()
+        ready_roots: set[str] = set()
+        previous_key = None
         for coordinate, selector in grid.items():
             key, label = coordinate
             try:
                 if mode != "manual":
                     self._database._check_write()
-                    self._check_recipe(signatures[label])
-                if key not in descriptions:
-                    source = _resolve(self._database, self._definition.database_id, refs[key])
-                    descriptions[key] = _description(source)
+                    self._check_recipe(label, signatures[label], checked)
+                if key != previous_key:
+                    _, desc = _resolve(self._database, self._definition.database_id, refs[key])
+                    previous_key = key
                 cached = current.get(coordinate)
                 if cached is not None:
                     cached.confirmed_ref()
                     action, reason = "reuse", "current saved version"
                 else:
-                    self._computable(label, signatures[label], descriptions[key], reconstruct=False, calculators={})
+                    self._computable(
+                        label, signatures[label], desc, reconstruct=False, calculators={}, ready_roots=ready_roots
+                    )
                     action, reason = "compute", "explicit recomputation" if mode != "auto" else "no current result"
             except (
                 KeyError,
@@ -384,7 +396,7 @@ class Study:
         if missing not in ("raise", "keep"):
             raise ValueError("missing must be raise or keep")
         started = time.time()
-        self._sources()
+        self._sources(retain=set())
         grid, signatures = self._grid(), self.calculations
         current = self._cache_refs(grid, signatures)
         outcomes = {}
@@ -432,17 +444,26 @@ class Study:
         db = self._database
         current = self._cache_refs(ordered, signatures) if mode == "auto" else {}
         calculators: dict[str, CalculatorBase] = {}
+        checked: set[str] = set()
+        ready_roots: set[str] = set()
         for coordinate in ordered:
             key, label = coordinate
             signature = signatures[label]
             if mode != "manual":
-                self._check_recipe(signature)
+                self._check_recipe(label, signature, checked)
             cached = current.get(coordinate)
             if cached is not None:
                 db._read_version(cached.confirmed_ref(), signature)
             else:
                 try:
-                    self._computable(label, signature, sources[key][1], reconstruct=True, calculators=calculators)
+                    self._computable(
+                        label,
+                        signature,
+                        sources[key][1],
+                        reconstruct=True,
+                        calculators=calculators,
+                        ready_roots=ready_roots,
+                    )
                 except (ValueError, TypeError, KeyError, ImportError) as exc:
                     raise ValueError(f"Study cell {label!r} is blocked for {key}: {exc}") from exc
         return calculators
@@ -471,7 +492,7 @@ class Study:
             return loaded, calculator, calculator._resolve_run_options(errors="raise")
 
         if label in self._bindings:
-            self._check_bindings({label: self._bindings[label]})
+            _verify_signature(self._bindings[label], signature, label)
         result = db._coordinate(desc, signature, mode, compute, source=source, invocation=invocation, prepare=prepare)
         return StudyCell(
             "succeeded", result.value, self._scoped_ref(result.store_ref), invocation.run_id, result.from_store
@@ -498,7 +519,7 @@ class Study:
 
         if not ordered:
             return report()
-        sources = self._sources()
+        sources = self._sources(retain={key for key, _ in ordered})
         calculators = self._preflight(ordered, mode, sources, signatures)
         for coordinate in ordered:
             selector = grid[coordinate]

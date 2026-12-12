@@ -10,13 +10,13 @@ import argparse
 import csv
 import email
 import hashlib
-from importlib import machinery
 import io
 import json
-from pathlib import Path
 import sys
 import tarfile
 import zipfile
+from importlib import machinery
+from pathlib import Path
 
 
 def full_wheel(path: Path) -> dict:
@@ -40,6 +40,24 @@ def full_wheel(path: Path) -> dict:
         return {"version": version, "files": names, "requirements": [str(r) for r in requirements]}
 
 
+def core_sdist(sdist: Path, source: Path) -> int:
+    """Validate sdist files using archive paths on every host OS."""
+    required = {
+        path.relative_to(source).as_posix() for path in (source / "cpp").rglob("*")
+        if path.suffix in {".cpp", ".h", ".hpp"}
+    }
+    with tarfile.open(sdist) as archive:
+        # A source distribution has one top-level name-version directory.
+        members = {name.partition("/")[2]: name for name in archive.getnames()}
+        assert required <= members.keys(), f"missing sdist inputs: {sorted(required - members.keys())}"
+        assert {"cpp/gravity/octree.hpp", "cpp/image/scatter.hpp"} <= members.keys()
+        css = "pynbodyext/core/calculate/display.css"
+        assert {css, "setup.py", "pyproject.toml", "README.md", "LICENSE"} <= members.keys()
+        assert b".pynbodyext-calc-card" in archive.extractfile(members[css]).read()
+        assert not any(n.endswith((".so", ".pyd")) or "/.venv/" in n or "/testdata/" in n for n in members.values())
+    return len(required)
+
+
 def pair(core: Path, full: Path, sdist: Path, source: Path) -> dict:
     from packaging.requirements import Requirement
 
@@ -51,7 +69,7 @@ def pair(core: Path, full: Path, sdist: Path, source: Path) -> dict:
         recorded = {r[0] for r in csv.reader(io.StringIO(wheel.read(record).decode()))}
         assert set(names) == recorded, "wheel RECORD does not cover its file inventory"
         imports = {n for n in names if n.startswith("pynbodyext/")}
-        source_files = {str(p.relative_to(source)) for p in (source / "pynbodyext").rglob("*.py")}
+        source_files = {p.relative_to(source).as_posix() for p in (source / "pynbodyext").rglob("*.py")}
         assert source_files <= imports, f"missing source modules: {sorted(source_files - imports)}"
         native = [n for n in imports if any(n.endswith(s) for s in machinery.EXTENSION_SUFFIXES)]
         assert native, "supported native artifact has no compiled extension"
@@ -63,14 +81,9 @@ def pair(core: Path, full: Path, sdist: Path, source: Path) -> dict:
         deps = [Requirement(r) for r in message.get_all("Requires-Dist", [])]
         assert not any(r.name.lower() == "sqlalchemy" and r.marker is None for r in deps)
         assert any(r.name.lower() == "sqlalchemy" and r.marker.evaluate({"extra": "store"}) for r in deps)
-    with tarfile.open(sdist) as archive:
-        members = {str(Path(*Path(n).parts[1:])) for n in archive.getnames()}
-        required = {str(p.relative_to(source)) for p in (source / "cpp").rglob("*") if p.suffix in {".cpp", ".h", ".hpp"}}
-        assert required <= members, f"missing sdist inputs: {sorted(required - members)}"
-        assert css in members
-        assert not any(n.endswith((".so", ".pyd")) or "/.venv/" in n or "/testdata/" in n for n in members)
+    native_inputs = core_sdist(sdist, source)
     return {"version": result["version"], "import_files": len(imports), "full_import_files": 0,
-            "overlap": [], "native": native, "sdist_native_inputs": len(required),
+            "overlap": [], "native": native, "sdist_native_inputs": native_inputs,
             "sha256": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (core, full, sdist)}}
 
 
@@ -82,8 +95,9 @@ def probe(mode: str, native_mode: str) -> dict:
 
     import numpy as np
     import pynbody
-    import pynbodyext
     from pynbody.array import SimArray
+
+    import pynbodyext
     from pynbodyext.properties import ParamSum
 
     package = Path(pynbodyext.__file__).resolve()

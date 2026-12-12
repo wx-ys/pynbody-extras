@@ -19,6 +19,9 @@ if TYPE_CHECKING:
     from .result import BinNDResult, SubBinNDResult
 
 
+SELECTOR_TYPES: tuple[type, ...] = (FilterBase, Filter, Family)
+
+
 def _is_sim_like(value: Any) -> bool:
     return isinstance(value, SimSnap)
 
@@ -26,10 +29,20 @@ def _is_sim_like(value: Any) -> bool:
 class BinSubresultStore:
     def __init__(self, owner: BinNDResult) -> None:
         self._owner = owner
-        self._cache: dict[Any, SubBinNDResult] = {}
+        self._path: tuple[str, ...] = ()
+        self._label = ""
+        self._cache: dict[tuple[str, ...], SubBinNDResult] = {}
 
     def values(self):
         return self._cache.values()
+
+    def measured_subsets(self):
+        """Expose paths relative to this grid without rereading particle indices."""
+        depth = len(self._path)
+        for path, sub in self._owner.root._subresults._cache.items():
+            if len(path) > depth and path[:depth] == self._path:
+                label = sub._subresults._label
+                yield label.removeprefix(self._label + "/") if depth else label, sub
 
     def count(self) -> int:
         root = self._owner.root
@@ -42,24 +55,22 @@ class BinSubresultStore:
             total += subresult.cache.num_cached
         return total
 
-    def get(self, subset: Any, *, cache_key: Any = None) -> SubBinNDResult:
-        owner = self._owner
-        if not owner.is_root:
-            return owner.root._subresults.get(subset, cache_key=cache_key)
-
-        key = cache_key if cache_key is not None else self.subset_cache_key(subset)
-        if key in self._cache:
-            return self._cache[key]
-
-        sub = self.spawn(subset)
-        self._cache[key] = sub
-        return sub
+    def get(self, subset: Any, *, token: str | None = None, label: str | None = None) -> SubBinNDResult:
+        cache = self._owner.root._subresults._cache
+        token = token or self.subset_cache_key(subset)
+        path = (*self._path, token)
+        if path not in cache:
+            sub = self.spawn(subset)
+            sub._subresults._path = path
+            sub._subresults._label = "/".join(filter(None, (self._label, label or token)))
+            cache[path] = sub
+        return cache[path]
 
     def spawn(self, subset: Any) -> SubBinNDResult:
         owner = self._owner
         return owner._calculator._executor().spawn_result(owner.root, subset)
 
-    def subset_cache_key(self, subset: Any) -> Any:
+    def subset_cache_key(self, subset: Any) -> str:
         root_sim = self._owner.root.sim
         if subset is root_sim:
             return "__root__"
@@ -70,7 +81,7 @@ class BinSubresultStore:
                 raise TypeError("SimSnap subset cannot be mapped to the root BinNDResult sim.") from exc
             # Hash bytes to keep the dict key O(1) in memory; SHA-1 collision risk is negligible.
             digest = hashlib.sha1(indices.tobytes()).hexdigest()
-            return ("indices", int(indices.shape[0]), digest)
+            return f"indices:{len(indices)}:{digest}"
         raise TypeError("SubBinNDResult requires a SimSnap subset that can be mapped to the root sim.")
 
     def from_key(self, key: Any) -> SubBinNDResult:
@@ -78,8 +89,9 @@ class BinSubresultStore:
         owner = self._owner
 
         if isinstance(key, FilterBase):
-            cache_key = ("filter", id(owner.sim), key.signature())
-            cached = owner.root._subresults._cache.get(cache_key)
+            signature = key.to_signature()
+            token = signature.hash
+            cached = owner.root._subresults._cache.get((*self._path, token))
             if cached is not None:
                 return cached
             context = owner.root._eager_context
@@ -90,19 +102,19 @@ class BinSubresultStore:
                 sub = owner.sim[np.where(mask)[0]]
             if not _is_sim_like(sub):
                 raise TypeError("FilterBase selector did not produce a SimSnap subset.")
-            return self.get(sub, cache_key=cache_key)
+            return self.get(sub, token=token, label=signature.pretty())
 
         if isinstance(key, Filter):
             sub = owner.sim[key]
             if not _is_sim_like(sub):
                 raise TypeError("Filter selector did not produce a SimSnap subset.")
-            return self.get(sub, cache_key=("pynfilter", repr(key)))
+            return self.get(sub)
 
         if isinstance(key, Family):
             sub = owner.sim[key]
             if not _is_sim_like(sub):
                 raise TypeError("Family selector did not produce a SimSnap subset.")
-            return self.get(sub, cache_key=("family", key.name))
+            return self.get(sub, token=key.name)
 
         # Generic: bool mask, arbitrary sim subscript, …
         if is_bool_array(key):
