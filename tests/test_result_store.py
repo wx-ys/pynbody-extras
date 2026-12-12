@@ -10,29 +10,16 @@ structured calculator signature.
 from __future__ import annotations
 
 import numpy as np
-import pynbody
+from calculate_helpers import MassSum, make_sim
 
 from pynbodyext.core.calculate import Param, Pipeline, PropertyBase
 from pynbodyext.core.calculate.result.signature import calculator_to_signature
 
 
-def make_sim() -> pynbody.SimSnap:
-    sim = pynbody.new(6)
-    sim["mass"] = np.arange(6.0)
-    sim["temp"] = np.arange(6.0) * 10.0
-    sim["r"] = np.arange(6.0)
-    return sim
-
-
-@PropertyBase.dataclass
-class MassSum(PropertyBase[float]):
-    def calculate(self, sim, params=None) -> float:
-        return float(sim["mass"].sum())
-
-
 def make_result():
     from pynbodyext.core.calculate import FilterBase
 
+    # Keep a function-local filter to exercise a recipe with a local qualified name.
     @FilterBase.dataclass
     class RBelow(FilterBase):
         radius: Param[float] = Param(field_name="r")

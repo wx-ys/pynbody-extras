@@ -10,47 +10,11 @@ from __future__ import annotations
 import warnings
 
 import numpy as np
-import pynbody
 import pytest
+from calculate_helpers import MassSum, RBelow, make_pipeline, make_sim
 
-from pynbodyext.core.calculate import FilterBase, Param, Pipeline, PropertyBase
+from pynbodyext.core.calculate import PropertyBase
 from pynbodyext.core.calculate.nodes import RuntimeCalculatorBase
-
-
-def make_sim() -> pynbody.SimSnap:
-    sim = pynbody.new(6)
-    sim["mass"] = np.arange(6.0)
-    sim["temp"] = np.arange(6.0) * 10.0
-    sim["r"] = np.arange(6.0)
-    return sim
-
-
-@PropertyBase.dataclass
-class MassSum(PropertyBase[float]):
-    def calculate(self, sim, params=None) -> float:
-        return float(sim["mass"].sum())
-
-
-@FilterBase.dataclass
-class RBelow(FilterBase):
-    radius: Param[float] = Param(field_name="r")
-
-    def calculate(self, sim, params=None) -> bool:
-        return sim["r"] < self.radius
-
-
-@PropertyBase.dataclass
-class TempMean(PropertyBase[float]):
-    def calculate(self, sim, params=None) -> float:
-        return float(sim["temp"].mean())
-
-
-def make_pipeline(root_name: str = "p") -> Pipeline:
-    shared = RBelow(5.0)
-    return Pipeline(
-        {"m": MassSum().filter(shared), "t": TempMean().filter(shared)},
-        name=root_name,
-    )
 
 
 def test_engine_computes_structured_signature_once_per_node(monkeypatch) -> None:
