@@ -253,6 +253,11 @@ class AnalysisRepository:
                 raise ValueError("stored recipe conflicts with its hash")
             return recipe
 
+    @staticmethod
+    def _get_input_in(session: Session, input_id: int) -> DataObject | None:
+        """Read the input hierarchy in the caller's session without fetching locations."""
+        return session.get(DataObject, input_id, options=_input_relations())
+
     def get_input(self, input_id: int) -> DataObject:
         """Return detached input metadata with hierarchy, parent and locations loaded."""
         with self.session() as session:
@@ -301,7 +306,7 @@ class AnalysisRepository:
         An absent revision is part of this identity, not a SQL wildcard.
         """
         with self.session() as session, session.begin():
-            root = session.get(DataObject, root_input_id, options=_input_relations())
+            root = self._get_input_in(session, root_input_id)
             if root is None:
                 raise KeyError(f"unknown input {root_input_id!r}")
             signature = self._validate_input_metadata(root)
@@ -536,7 +541,7 @@ class AnalysisRepository:
             raise ValueError("materialized selection has an invalid view identity")
         key = descriptor_key(root.id, expected_count, spec)
         with self.session() as session, session.begin():
-            fresh_root = session.get(DataObject, root.id, options=_input_relations())
+            fresh_root = self._get_input_in(session, root.id)
             if fresh_root is None or self._validate_input_metadata(fresh_root) != root.signature:
                 raise ValueError("selection root changed during registration")
             location = session.get(DataLocation, loaded_root.location.id)
@@ -717,7 +722,7 @@ class AnalysisRepository:
         self._store(store_name)
         run_id = str(uuid.uuid4())
         with self.session() as session, session.begin():
-            data = session.get(DataObject, input_id, options=_input_relations())
+            data = self._get_input_in(session, input_id)
             if data is None or session.get(Recipe, recipe_hash) is None:
                 raise KeyError("input and recipe must be registered before beginning a run")
             location_owner = input_id

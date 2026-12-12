@@ -442,7 +442,7 @@ class Database:
 
     def _description_in(self, session: Any, input_id: int) -> SavedInput:
         row = session.get(InputInfo, input_id)
-        data = session.get(DataObject, input_id)
+        data = self._repo._get_input_in(session, input_id)
         if row is None or data is None:
             raise ValueError("input has no reload description")
         desc, selection = decode_input(row.description, session)
