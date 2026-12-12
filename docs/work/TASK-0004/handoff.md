@@ -47,3 +47,9 @@ Three regressions caught missed escaped pipes, duplicate rows and different lang
 The read counter caught two Selection block reads during one alias, signature or calculator lookup. Results now consumes the validated binding on that call only. A changed binding fails on the next call. Independent unbound inputs keep their own validation, including the second membership check for concurrent registration. Verified two catalogues sharing a result and rejection after tampering. Reviewed by a second reader, 94 focused tests passed with one optional skip. Rechecked the ordinary fallback with the catalogue suite.
 
 已绑定对象每次查结果只读一次成员索引，下一次仍检查损坏。未绑定目录的独立输入和并发登记校验保留。
+
+## 2026-12-12 · Logger
+
+The compact template originally appeared three times. The palette factory now supplies fresh defaults for initialization and replacement. Stream updates use set_format. Direct imports, compact reset on set_color and empty palettes were checked against the previous implementation. All 96 differential strings matched. Reviewed the isolated logger fixture and formatter lifetime. Three new logger tests passed.
+
+统一颜色表与格式更新，兼容旧导入及颜色切换时恢复紧凑格式的行为。96 组输出逐字一致。

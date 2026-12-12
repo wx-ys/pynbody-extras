@@ -50,28 +50,27 @@ class Style:
     RESET_ALL = _Ansi.RESET
 
 
-# default format strings
-ufstring = "%(name)s: %(message)s"
-cfstring = "%(name)s: %(message)s"
 _formats = {
     "compact": "%(name)s: %(message)s",
     "level": "%(name)s [%(levelname)s]: %(message)s",
     "time": "%(name)s [%(levelname)s] %(asctime)s: %(message)s",
 }
+# Historical module-level names used by direct imports.
+ufstring = cfstring = _formats["compact"]
 
-# config holder to avoid rebinding module-level names (avoids `global` usage)
-_config = {
-    "colors_enabled": True  # None -> auto (detect TTY), True/False -> explicit
-}
 
-# color palette (mutable dict — we will mutate in-place to avoid `global`)
-_color_palette = {
-    logging.DEBUG: Fore.CYAN,
-    logging.INFO: Fore.GREEN,
-    logging.WARNING: Fore.YELLOW,
-    logging.ERROR: Fore.RED,
-    logging.CRITICAL: Fore.MAGENTA,
-}
+def _default_palette() -> dict[int, str]:
+    return {
+        logging.DEBUG: Fore.CYAN,
+        logging.INFO: Fore.GREEN,
+        logging.WARNING: Fore.YELLOW,
+        logging.ERROR: Fore.RED,
+        logging.CRITICAL: Fore.MAGENTA,
+    }
+
+
+_config = {"colors_enabled": True}
+_color_palette = _default_palette()
 
 
 class ColoredFormatter(BlankLineFormatter):
@@ -98,9 +97,7 @@ class ColoredFormatter(BlankLineFormatter):
         if not self._colors_on():
             return base
         color = _color_palette.get(record.levelno, "")
-        reset = Style.RESET_ALL if hasattr(Style, "RESET_ALL") else "\033[0m"
-        # color only the levelname inside the formatted string
-        # we color the whole formatted line for more visible effect
+        reset = getattr(Style, "RESET_ALL", _Ansi.RESET)
         return f"{color}{base}{reset}"
 
 
@@ -149,40 +146,25 @@ def setlevel(level: int | str = logging.INFO) -> None:
 
 def set_color(enabled: bool = True, palette: dict | None = None) -> None:
     """
-    Enable or disable colored output and optionally set a custom palette.
+    Set colors and restore the compact format on all stream handlers.
 
     Parameters
     ----------
     enabled : bool or None, optional
-        True to force colors on, False to force off,
-        None to auto-detect TTY (default None).
+        True (default) to force colors on, False to force off,
+        None to auto-detect TTY.
     palette : dict or None, optional
-        Optional mapping from logging level ints to color codes.
+        A nonempty mapping replaces previous overrides on top of the defaults.
         Color codes can come from `colorama.Fore` or raw ANSI strings.
     """
-    # mutate config dictionary instead of rebinding module variables
     _config["colors_enabled"] = enabled
 
     if palette:
-        # update palette in-place (avoids rebinding the module name)
         _color_palette.clear()
-        _color_palette.update(
-            {
-                logging.DEBUG: Fore.CYAN,
-                logging.INFO: Fore.GREEN,
-                logging.WARNING: Fore.YELLOW,
-                logging.ERROR: Fore.RED,
-                logging.CRITICAL: Fore.MAGENTA,
-            }
-        )
-        # then overlay provided palette entries
+        _color_palette.update(_default_palette())
         _color_palette.update(palette)
 
-    # update formatters on stream handlers
-    for h in logger.handlers:
-        if isinstance(h, logging.StreamHandler):
-            # replace with a ColoredFormatter respecting the current global flag
-            h.setFormatter(ColoredFormatter(ufstring))
+    set_format(fmt=ufstring)
 
 
 def set_format(style: str = "compact", fmt: str | None = None) -> None:
