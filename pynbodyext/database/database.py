@@ -8,18 +8,21 @@ import uuid
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import asdict, dataclass, replace
+from itertools import islice
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pynbody
 from sqlalchemy import create_engine, delete, inspect, select
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.engine import URL
 
+from pynbodyext.core.calculate.bins.archive import bin_summaries
 from pynbodyext.core.calculate.interfaces import DATABASE_CONTEXT, SavedInput, is_stable_sim_identity
+from pynbodyext.core.calculate.nodes.base import CalculatorBase
 from pynbodyext.core.calculate.result.signature import CalculatorSignature
 from pynbodyext.core.calculate.runtime.logical_identity import ConfiguredSnapshotIdentity, LogicalSnapshotIdentity
-from pynbodyext.core.calculate.runtime.persistence import capture_input, execute
+from pynbodyext.core.calculate.runtime.persistence import capture_input, execute, validate_particle_space
 from pynbodyext.core.calculate.runtime.sim_identity import particle_index_digest, snapshot_identity
 from pynbodyext.core.calculate.store import RecordRef, SQLAlchemyResultStore
 from pynbodyext.core.calculate.store.base import ResultRecord, SignatureMismatchError, _check_record
@@ -28,7 +31,7 @@ from pynbodyext.core.calculate.study.table import SavedResultRef
 from pynbodyext.orm import AnalysisRepository
 from pynbodyext.orm.loading import parse_input_identity
 from pynbodyext.orm.models import DataLocation, DataObject, Recipe, Selection
-from pynbodyext.orm.selections import SELECTION_SCHEMA, SelectionSpec, descriptor_key
+from pynbodyext.orm.selections import SELECTION_SCHEMA, SelectionSpec, descriptor_key, materialize_indices
 
 from .member_models import StagedMemberInput
 from .member_storage import producer_source, publish_observations, stage_observations
@@ -43,6 +46,17 @@ from .models import (
     StudyDefinitionRow,
     StudyName,
 )
+from .particle_cache import ParticleCache, isolated_root
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Iterator, Mapping
+
+    from pynbodyext.core.calculate.study.definition import ObjectRef
+
+    from .catalogues import Catalogue
+    from .objects import Input
+    from .study import Study
+    from .trees import StoredTree
 
 
 def encode_input(value: SavedInput, *, selection_id: int | None = None) -> str:
@@ -52,23 +66,41 @@ def encode_input(value: SavedInput, *, selection_id: int | None = None) -> str:
     return json.dumps(data, sort_keys=True)
 
 
-def decode_input(text: str, session: Any = None) -> SavedInput:
+def decode_input(text: str, session: Any) -> tuple[SavedInput, Selection | None]:
+    """Keep the referenced block so replay validates the exact row it consumed."""
     value = json.loads(text)
+    selection = None
     if "indices_selection_id" in value:
-        if session is None:
-            raise ValueError("reading an archived index block requires its database session")
-        selection = session.get(Selection, value.pop("indices_selection_id"))
-        if selection is None or value["indices"] is not None:
+        selection_id = value.pop("indices_selection_id")
+        if type(selection_id) is not int or value["indices"] is not None:
             raise ValueError("invalid index block in particle selection description")
+        selection = session.get(Selection, selection_id)
+        if selection is None:
+            raise ValueError("missing particle selection index block")
         spec = json.loads(selection.definition_json)
-        if spec.get("kind") != "indices" or selection.view_input.signature != tuple(value["signature"]):
-            raise ValueError("particle selection points to a different view")
+        if not isinstance(spec, dict) or spec.get("kind") != "indices" or not isinstance(spec.get("indices"), list):
+            raise ValueError("particle selection requires an exact index block")
         value["indices"] = spec["indices"]
     for key in ("signature", "root_signature", "unit_basis"):
         value[key] = tuple(value[key])
     if value["indices"] is not None:
         value["indices"] = tuple(value["indices"])
-    return SavedInput(**value)
+    return SavedInput(**value), selection
+
+
+def _value_summary(value: Any) -> dict[str, Any]:
+    return {
+        "type": type(value).__name__,
+        "shape": list(getattr(value, "shape_bins", getattr(value, "shape", ()))),
+        "units": str(getattr(value, "units", "")),
+    }
+
+
+def _record_summary(summary: dict[str, Any], record: ResultRecord) -> str:
+    summary.update(saved_at=record.created_at, calculator=record.pretty_key)
+    if grids := bin_summaries(record.value):
+        summary["grids"] = grids
+    return json.dumps(summary)
 
 
 class DatabasePersistenceError(RuntimeError):
@@ -107,9 +139,7 @@ class _TrackedStore(SQLAlchemyResultStore):
                 if op is None:
                     raise ValueError("missing save operation")
                 op.ref_json = record.ref.to_json()
-                summary = json.loads(op.summary_json)
-                summary.update(saved_at=record.created_at, calculator=record.pretty_key)
-                op.summary_json = json.dumps(summary)
+                op.summary_json = _record_summary(json.loads(op.summary_json), record)
         try:
             return super()._put(record)
         except Exception as exc:
@@ -173,6 +203,7 @@ class Database:
             raise
         self._repo._stores["default"] = self._store
         self._catalogue_live: dict[int, Any] = {}
+        self._particle_cache: ContextVar[ParticleCache | None] = ContextVar("particle_cache", default=None)
 
     def _check(self) -> None:
         if self._closed:
@@ -219,6 +250,32 @@ class Database:
 
         return Study.create(self, objects, calculations)
 
+    def study_batches(
+        self,
+        *,
+        objects: Iterable[Input | ObjectRef],
+        calculations: Mapping[str, CalculatorBase | CalculatorSignature | str],
+        batch_size: int,
+    ) -> Iterator[Study]:
+        """Yield independent studies in input order, consuming at most one batch at a time.
+
+        The first iteration freezes the columns. Exact inputs must be unique
+        within each batch. A catalogue is read one page at a time, so later
+        registrations can appear in subsequent pages.
+        """
+        from .catalogues import Halos
+
+        if type(batch_size) is not int or batch_size < 1:
+            raise ValueError("batch_size must be a positive integer")
+        columns = self.study(objects=(), calculations=calculations).calculations
+        bindings = {name: calc for name, calc in calculations.items() if isinstance(calc, CalculatorBase)}
+        if isinstance(objects, Halos):
+            objects = objects._iter_handles(batch_size)
+        rows = iter(objects)
+        while batch := tuple(islice(rows, batch_size)):
+            study = self.study(objects=batch, calculations=columns)
+            yield study.bind_calculators(bindings) if bindings else study
+
     def __enter__(self) -> Database:
         self._check()
         return self
@@ -230,7 +287,25 @@ class Database:
         """Release connections; already decoded Result values remain usable."""
         self._engine.dispose()
         self._catalogue_live.clear()
+        if (cache := self._particle_cache.get()) is not None:
+            cache.clear()
         self._closed = True
+
+    @contextmanager
+    def particle_cache(self) -> Iterator[ParticleCache]:
+        """Reuse one raw root across serial loads, each with independent working arrays.
+
+        Keep input files and loader settings fixed until clear() or scope exit.
+        Nested scopes are independent. Result reuse still follows the run mode.
+        """
+        self._check()
+        cache = ParticleCache()
+        token = self._particle_cache.set(cache)
+        try:
+            yield cache
+        finally:
+            self._particle_cache.reset(token)
+            cache.clear()
 
     @contextmanager
     def use(self, *, mode: str = "auto") -> Any:
@@ -317,8 +392,12 @@ class Database:
         if existing is None:
             session.add(InputInfo(input_id=data.id, description=encode_input(desc, selection_id=selection_id)))
             session.flush()
-        elif replace(decode_input(existing.description, session), location=desc.location) != desc:
-            # Registered logical locations may alias the same immutable input.
+            return
+        stored, selection = decode_input(existing.description, session)
+        if selection is not None and selection.id != selection_id:
+            raise ValueError("particle selection points to a different index block")
+        # Registered logical locations may alias the same immutable input.
+        if replace(stored, location=desc.location) != desc:
             raise ValueError("input replay description changed; register a new revision")
 
     def _record_exact_view(
@@ -329,8 +408,7 @@ class Database:
         kind = parse_input_identity(desc.signature).kind
         if kind not in ("halo", "subset") or particle_index_digest(desc.indices) != desc.signature[-1]:
             raise ValueError("particle selection digest conflicts with captured input")
-        if any(type(i) is not int or i < 0 or i >= desc.root_count for i in desc.indices):
-            raise ValueError("particle selection index outside the captured root")
+        validate_particle_space(desc)
         previous_input_id = None
         if staged:
             previous_input_id = session.scalar(
@@ -367,10 +445,11 @@ class Database:
         data = session.get(DataObject, input_id)
         if row is None or data is None:
             raise ValueError("input has no reload description")
-        desc = decode_input(row.description, session)
+        desc, selection = decode_input(row.description, session)
         self._repo._validate_input_metadata(data)
         parsed = parse_input_identity(desc.signature)
-        if parsed.root_signature != desc.root_signature or type(desc.root_count) is not int or desc.root_count < 0:
+        validate_particle_space(desc)
+        if parsed.root_signature != desc.root_signature:
             raise ValueError("invalid input replay description")
         if data.signature != desc.signature:
             raise ValueError("input description conflicts with registered identity")
@@ -378,7 +457,7 @@ class Database:
             if desc.indices is not None:
                 raise ValueError("root input cannot contain a particle selection")
         else:
-            if desc.indices is None or any(type(i) is not int or i < 0 or i >= desc.root_count for i in desc.indices):
+            if desc.indices is None:
                 raise ValueError("invalid particle selection indices")
             if particle_index_digest(desc.indices) != desc.signature[-1]:
                 raise ValueError("particle selection digest conflicts with input identity")
@@ -387,12 +466,20 @@ class Database:
             root_desc = self._description_in(session, data.parent_id)
             if root_desc.root_count != desc.root_count or root_desc.signature != desc.root_signature:
                 raise ValueError("selection root description conflicts with view")
-            spec = SelectionSpec.indices(list(desc.indices))
-            key = descriptor_key(
-                data.parent_id, desc.root_count, spec, view_signature=desc.signature if parsed.kind == "halo" else None
-            )
-            selection = session.scalar(select(Selection).where(Selection.descriptor_key == key))
-            if selection is None or selection.view_input_id != data.id:
+            if selection is None:
+                # Older descriptions stored inline indices without a Selection ID.
+                spec = SelectionSpec.indices(list(desc.indices))
+                key = descriptor_key(
+                    data.parent_id, desc.root_count, spec,
+                    view_signature=desc.signature if parsed.kind == "halo" else None,
+                )
+                selection = session.scalar(select(Selection).where(Selection.descriptor_key == key))
+            if (
+                selection is None
+                or selection.view_input_id != data.id
+                or selection.root_input_id != data.parent_id
+                or selection.expected_count != desc.root_count
+            ):
                 raise ValueError("input has no matching immutable Selection definition")
             self._repo._validate_selection(selection)
         return desc
@@ -453,13 +540,7 @@ class Database:
                     run_id=_run_id,
                     reused=False,
                     completed=False,
-                    summary_json=json.dumps(
-                        {
-                            "type": type(result.value).__name__,
-                            "shape": list(getattr(result.value, "shape", ())),
-                            "units": str(getattr(result.value, "units", "")),
-                        }
-                    ),
+                    summary_json=json.dumps(_value_summary(result.value)),
                 )
             )
             session.flush()
@@ -521,7 +602,8 @@ class Database:
                 raise ValueError("saved recipe metadata conflicts with operation")
         if ref.version_id is None or ref.cache_key != RecordRef(data.signature, signature.hash).cache_key:
             raise ValueError("saved receipt conflicts with input/recipe")
-        if ref not in self._store:
+        # finish_run validates the pinned version against the Run's store, including during recovery.
+        if op.run_id is None and ref not in self._store:
             raise KeyError("saved payload is absent")
         self._alias_check(data.id, op.name, signature)
         if op.run_id is not None:
@@ -599,15 +681,37 @@ class Database:
             raise ValueError("stored result has no calculator description")
         return self._attach(result, self._description(data.id), CalculatorSignature.from_json(signature_text))
 
+    def describe(self, ref: RecordRef | SavedResultRef) -> dict[str, Any]:
+        """Read one version's metadata, including grid axes and field units, without its payload."""
+        self._check()
+        ref = self._owned_ref(ref)
+        if ref.version_id is None:
+            raise ValueError("describe requires a pinned version reference")
+        with self._repo.session() as session:
+            summary = session.get(ResultSummary, ref.version_id)
+            if summary is None or RecordRef.from_json(summary.ref_json) != ref:
+                raise KeyError(f"no result summary for {ref.key!r}")
+            return json.loads(summary.summary_json)
+
     def versions(self, ref: RecordRef | SavedResultRef) -> list[RecordRef]:
         self._check()
         return self._store.list_versions(self._owned_ref(ref))
 
+    def _input_id(self, key: str) -> int | None:
+        with self._repo.session() as session:
+            return session.scalar(select(DataObject.id).where(DataObject.identity_key == key))
+
+    def _root_id(self, key: str) -> int:
+        # Preparing a load already retrieves and validates the root's full metadata.
+        pk = self._input_id(key)
+        if pk is None:
+            raise ValueError("input root is not registered")
+        return pk
+
     def _registered_input(self, signature: tuple[Any, ...]) -> Any:
         from .objects import Input
 
-        with self._repo.session() as session:
-            pk = session.scalar(select(DataObject.id).where(DataObject.identity_key == sim_identity_key(signature)))
+        pk = self._input_id(sim_identity_key(signature))
         return None if pk is None else Input(self, pk)
 
     def _current_refs(self, addresses: Any) -> dict[str, _CurrentResult]:
@@ -663,19 +767,27 @@ class Database:
         return self._load_description(desc, location_id=location_id)
 
     def _load_description(
-        self, desc: SavedInput, *, location_id: int | None = None, convert_units: bool = True
+        self, desc: SavedInput, *, location_id: int | None = None, for_frame: bool = False
     ) -> Any:
-        root = self._registered_input(desc.root_signature)
-        if root is None:
-            raise ValueError("input root is not registered")
-        loaded = self._repo.load_input(root.input_id, location_id=location_id)
+        root_id = self._root_id(sim_identity_key(desc.root_signature))
+        cache = self._particle_cache.get()
+        loaded = (
+            self._repo.load_input(root_id, location_id=location_id)
+            if cache is None
+            else cache._load(self._repo, root_id, location_id)
+        )
         if len(loaded.sim) != desc.root_count:
+            if cache is not None:
+                cache.clear()
             raise ValueError("loaded root particle count changed; use a new revision")
-        if convert_units and desc.unit_basis:
+        # Selection frame replay makes its own isolated root after validation.
+        if cache is not None and not for_frame:
+            loaded = replace(loaded, sim=isolated_root(loaded.sim))
+        if not for_frame and desc.unit_basis:
             loaded.sim.physical_units(distance=desc.unit_basis[0], velocity=desc.unit_basis[1], mass=desc.unit_basis[2])
         sim = loaded.sim
         if desc.indices is not None:
-            sim = SelectionSpec.indices(list(desc.indices)).materialize(loaded)
+            sim = materialize_indices(loaded.sim, desc.indices)
             parsed = parse_input_identity(desc.signature)
             if parsed.kind == "halo":
                 sim._halo_number = desc.signature[-2]
@@ -713,13 +825,12 @@ class Database:
         self._check()
         if mode != "manual":
             self._check_write()
-        from .catalogues import Halo
         from .objects import Input
 
         if isinstance(source, Input):
             if source._database is not self:
                 raise ValueError("input belongs to another database")
-            desc = source._exact_description() if isinstance(source, Halo) else self._description(source.input_id)
+            desc = source._exact_description()
 
             def compute() -> Any:
                 return self._load_description(desc), calculator, options
@@ -818,21 +929,33 @@ class Database:
                     run_id=run_id,
                     reused=True,
                     completed=False,
-                    summary_json=json.dumps(
-                        {
-                            "type": type(result.value).__name__,
-                            "shape": list(getattr(result.value, "shape", ())),
-                            "units": str(getattr(result.value, "units", "")),
-                            "calculator": signature.pretty(),
-                            "saved_at": record.created_at,
-                        }
-                    ),
+                    summary_json=_record_summary(_value_summary(result.value), record),
                 )
             )
         try:
             self._finish_save(op_id)
         except Exception as exc:
             raise DatabasePersistenceError(record.ref, op_id) from exc
+
+    def import_sublink(
+        self,
+        source: str | os.PathLike[str] | Mapping[str, Any],
+        *,
+        name: str,
+        revision: str,
+        root: tuple[int, int] | None = None,
+        catalogues: Mapping[int, Catalogue] | None = None,
+    ) -> StoredTree:
+        """Save SubLink topology and optional SnapNum-to-catalogue bindings as a new version."""
+        from .trees import import_sublink
+
+        return import_sublink(self, source, name=name, revision=revision, root=root, catalogues=catalogues)
+
+    def tree(self, name: str, *, revision: str) -> StoredTree:
+        """Open an exact tree revision without consulting the HDF5 or particle files."""
+        from .trees import load_tree
+
+        return load_tree(self, name, revision)
 
     def register_catalogue(self, snap: Any, catalogue: Any, *, name: str, revision: str | None = None) -> Any:
         from .catalogues import register_catalogue

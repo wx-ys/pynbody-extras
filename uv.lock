@@ -1213,6 +1213,7 @@ provides-extras = ["image", "store", "dev", "bench"]
 name = "pynbodyext-core"
 source = { editable = "." }
 dependencies = [
+    { name = "h5py" },
     { name = "matplotlib" },
     { name = "pynbody" },
 ]
@@ -1239,6 +1240,7 @@ store = [
 [package.metadata]
 requires-dist = [
     { name = "asv", marker = "extra == 'bench'", specifier = ">=0.6.4" },
+    { name = "h5py", specifier = ">=3.8.0" },
     { name = "matplotlib" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.17" },
     { name = "powerbin", marker = "extra == 'image'", specifier = ">=1.1" },

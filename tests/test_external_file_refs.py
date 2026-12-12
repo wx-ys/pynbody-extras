@@ -11,8 +11,7 @@ import numpy as np
 import pynbody
 import pytest
 
-from pynbodyext.core.calculate import Pipeline, PropertyBase
-from pynbodyext.core.calculate import store as store_api
+from pynbodyext.core.calculate import Pipeline, PropertyBase, store as store_api
 
 
 def test_external_file_ref_public_api():
@@ -43,6 +42,33 @@ def test_descriptor_json_without_existing_file(ref_type, tmp_path, size, digest)
 def test_local_path_descriptor_preserves_text(ref_type, uri):
     ref = ref_type(uri, "image/png")
     assert ref_type.from_json(ref.to_json()).uri == uri
+
+
+@pytest.mark.parametrize("uri", [
+    r"D:\SKIRT\run 03\图像.fits", "D:/SKIRT/run 03/image.fits",
+    "file:///D:/SKIRT/run%2003/image.fits", "file://localhost/D:/SKIRT/image.fits",
+    "/data/SKIRT/image.fits", "file:///data/SKIRT/image.fits",
+])
+def test_portable_descriptor_never_guesses_another_drive(ref_type, uri, monkeypatch):
+    codec = store_api.ValueCodec(portable_only=True)
+    ref = ref_type(uri, "image/fits")
+    restored = codec.decode(json.loads(json.dumps(codec.encode(ref))))
+    assert restored.uri == uri
+    if ("D:" in uri) != bool(Path.cwd().drive):
+        with monkeypatch.context() as patch:
+            patch.setattr(Path, "stat", lambda *args: pytest.fail("foreign descriptor reached the filesystem"))
+            with pytest.raises(ValueError, match="platform"):
+                restored.inspect()
+
+
+@pytest.mark.parametrize("uri", [
+    "D:relative.fits", r"\\server\share\image.fits", "//server/share/image.fits",
+    "file:////server/share/image.fits", "file://localhost/%5Cserver/share/image.fits",
+    "file://localhost/%2Fserver/share/image.fits", r"\\?\UNC\server\share\image.fits",
+])
+def test_external_file_reference_rejects_remote_and_drive_relative_paths(ref_type, uri):
+    with pytest.raises(ValueError):
+        ref_type(uri, "image/fits")
 
 
 @pytest.mark.parametrize("uri", ["map.png", "~/map.png", "file:map.png", "https://host/map.png",
@@ -96,14 +122,34 @@ def test_json_rejects_duplicates_and_malformed_text(ref_type):
             ref_type.from_json(text)
 
 
-def test_inspect_missing_directory_and_broken_symlink(ref_type, tmp_path):
+def test_inspect_missing_directory_and_broken_symlink(ref_type, tmp_path, monkeypatch):
     absent = ref_type(str(tmp_path / "absent"), "application/octet-stream")
     assert absent.inspect() == store_api.ExternalFileInspection("missing", "not_found")
     directory = ref_type(str(tmp_path), "application/octet-stream")
     assert directory.inspect() == store_api.ExternalFileInspection("changed", "not_regular_file")
     link = tmp_path / "broken"
-    link.symlink_to(tmp_path / "absent")
-    assert ref_type(str(link), "application/octet-stream").inspect().status == "missing"
+    target = tmp_path / "absent"
+    try:
+        link.symlink_to(target)
+    except OSError as exc:
+        if getattr(exc, "winerror", None) != 1314:
+            raise
+        # Windows denied link creation. Emulate only the OS's stat redirection,
+        # keeping the target and its transition from absent to present real.
+        stat = Path.stat
+
+        def follow_link(path, *, follow_symlinks=True):
+            if path == link:
+                assert follow_symlinks
+                return stat(target)
+            return stat(path, follow_symlinks=follow_symlinks)
+
+        monkeypatch.setattr(Path, "stat", follow_link)
+
+    ref = ref_type(str(link), "application/octet-stream")
+    assert ref.inspect() == store_api.ExternalFileInspection("missing", "not_found")
+    target.write_bytes(b"data")
+    assert ref.inspect() == store_api.ExternalFileInspection("available", "checksum_not_checked")
 
 
 @pytest.mark.parametrize("location", ["path", "file_uri", "localhost_uri"])

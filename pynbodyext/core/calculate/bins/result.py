@@ -14,15 +14,15 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, ClassVar, overload
 
 import numpy as np
-from pynbody.family import Family, get_family
-from pynbody.filt import Filter
+from pynbody.family import get_family
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.core.calculate.nodes.base import CalculatorBase
-from pynbodyext.core.calculate.nodes.filters import FilterBase
+from pynbodyext.core.calculate.store.codec import BinValue
 from pynbodyext.util.arrays import get_array
 
 from .accessors import BinParticlesAccessor
+from .archive import encode_bins
 from .axes import BinAxisAccessor, BinDerivedCondition, BinDerivedFunc, BinMeasureResolver, axis_matches
 from .extensions import BIN_RESULT_EXTENSIONS, BinExtensionRegistry
 from .geometry import BinGeometry
@@ -32,11 +32,15 @@ from .query import BinQueryService
 from .selectors import is_int_sequence
 from .sph_render import BinSphRenderMixin
 from .statistics import BinNDStatAccessor
-from .subresults import BinSubresultStore
+from .subresults import SELECTOR_TYPES, BinSubresultStore
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from pynbody.family import Family
+    from pynbody.filt import Filter
+
+    from pynbodyext.core.calculate.nodes.filters import FilterBase
     from pynbodyext.core.calculate.runtime.context import ExecutionContext
 
     from .arrays import BinsArray
@@ -150,7 +154,7 @@ class BinQueriesView:
         return self._owner._apply(query, name=name, empty=empty, vectorized=vectorized)
 
 
-class BinNDResult(BinPlotMixin, BinSphRenderMixin):
+class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue):
     """A binned (1-D / N-D) result over a simulation snapshot.
 
     Returned by calling :class:`~.nodes.Bin1D` or :class:`~.nodes.BinND` on a
@@ -358,14 +362,6 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin):
             raise RuntimeError("this binned result has no particle assignment")
         return mask
 
-    def _resolve_axis_measure(self, axis: BinAxis) -> np.ndarray:
-        """Return the effective per-bin measure for *axis*.
-
-        Delegates to :attr:`_measure_resolver`, which checks per-instance
-        overrides first, then the global :attr:`BinAxis.measure` property.
-        """
-        return self._geometry.axis_measure(axis)
-
     @property
     def cache(self) -> BinCacheView:
         """Cache / query diagnostics for this result."""
@@ -397,6 +393,16 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin):
 
     def _require_1d(self, name: str) -> None:
         self._geometry._require_1d(name)
+
+    def _measured_groups(self):
+        yield from self._measured_renders()
+        for name, sub in self._subresults.measured_subsets():
+            yield name, sub._query_service.materialized()
+            for renderer, fields in sub._measured_renders():
+                yield f"{name}/{renderer}", fields
+
+    def _bin_payload(self) -> dict[str, Any]:
+        return encode_bins(self.axes, self._query_service.materialized(), self._measured_groups())
 
     def families(self) -> Any:
         return self.sim.families()
@@ -434,8 +440,8 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin):
         """
         return BinQueriesView(self)
 
-    def get_subresult(self, subset: Any, *, _cache_key: Any = None) -> SubBinNDResult:
-        return self._subresults.get(subset, cache_key=_cache_key)
+    def get_subresult(self, subset: Any) -> SubBinNDResult:
+        return self._subresults.get(subset)
 
     @overload
     def __getitem__(self, key: str) -> BinsArray: ...
@@ -470,14 +476,12 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin):
             # Axis properties like "r.center" must be accessed via bins.axes["r"].center
             # String queries only handle: geometry/derived properties and pipeline stat queries
             return self._resolve_query(key)
-        if isinstance(key, (FilterBase, Filter, Family)):
+        if isinstance(key, SELECTOR_TYPES):
             # Selectors first: our filters are calculators, and pynbody's filters
             # are callable, so the calculator branch below would *apply* one per
             # bin instead of selecting a sub-result from it.
             return self._subresults.from_key(key)
-        if (isinstance(key, CalculatorBase) and not isinstance(key, FilterBase)) or (
-            callable(key) and not isinstance(key, (str, bytes))
-        ):
+        if isinstance(key, CalculatorBase) or (callable(key) and not isinstance(key, bytes)):
             return self._apply(key)
         if isinstance(key, tuple) or isinstance(key, (int, np.integer, slice)) or is_int_sequence(key):
             raise TypeError("Bin selectors must use bins.particles_at_bin[...], not BinNDResult.__getitem__.")
@@ -531,10 +535,7 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin):
             family = get_family(family_name)
         except Exception as exc:
             raise AttributeError(f"Family {family_name!r} not found.") from exc
-        sub = self.sim[family]
-        if not _is_sim_like(sub):
-            raise AttributeError(f"Family {family_name!r} selector did not produce a SimSnap subset.")
-        return self.get_subresult(sub, _cache_key=("family", family.name))
+        return self._subresults.from_key(family)
 
     def _resolve_query(self, key: str) -> BinsArray:
         # Shared-scope queries (axis/geometry) are computed once on the root and
@@ -546,31 +547,6 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin):
 
     def multi_index_array(self) -> np.ndarray:
         return self._geometry.multi_index_array()
-
-    def _find_axis(self, aliases: set[str]) -> BinAxis:
-        """Fetch an axis by a set of accepted aliases / prop names.
-
-        Parameters
-        ----------
-        aliases : set[str]
-            Accepted alias or prop strings for the desired axis.
-
-        Returns
-        -------
-        BinAxis
-            The matching axis.
-
-        Raises
-        ------
-        KeyError
-            If no axis matches ``aliases``.
-
-        Examples
-        --------
-        >>> bins.axes.find({"r"}).centers.tolist()
-        [1.0, 3.0, 5.0]
-        """
-        return self._geometry.find_axis(aliases)
 
     def _stat_pipeline(
         self,
@@ -861,8 +837,7 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin):
 
 
 class SubBinNDResult(BinNDResult):
-    def get_subresult(self, subset: Any, *, _cache_key: Any = None) -> SubBinNDResult:
-        return self.root.get_subresult(subset, _cache_key=_cache_key)
+    """A selection of particles on its root's grid."""
 
 
 def _has_family(name: str) -> Callable[[Any], bool]:
@@ -876,7 +851,7 @@ def _has_family(name: str) -> Callable[[Any], bool]:
 
 
 @BinNDResult.derived("measure", scope="geometry")
-def _bin_measure(bins: BinNDResult) -> np.ndarray:
+def _bin_measure(bins: BinResultModel) -> np.ndarray:
     """Per-bin physical measure — product of each axis's effective measure.
 
     Respects any per-instance overrides set via
@@ -885,16 +860,7 @@ def _bin_measure(bins: BinNDResult) -> np.ndarray:
     For a 1-D radial grid this is the shell volume; for a 1-D projected grid
     the annulus area; for a generic ND grid the product of per-axis measures.
     """
-    axes = bins.axes
-    if len(axes) == 1:
-        return bins._resolve_axis_measure(axes[0])
-    multi = bins.multi_index_array()
-    # Start from the first axis so that units are inherited correctly
-    # (e.g. kpc for a linear axis, kpc^2 for an annulus, kpc^3 for a shell).
-    result = bins._resolve_axis_measure(axes[0])[multi[:, 0]].copy()
-    for i in range(1, len(axes)):
-        result *= bins._resolve_axis_measure(axes[i])[multi[:, i]]
-    return result
+    return bins.measure
 
 
 @BinNDResult.derived("count", scope="particles")
@@ -1030,8 +996,8 @@ def gas_fraction(bins: BinNDResult) -> np.ndarray:
     """
     gas_mass_sum = bins.gas["mass.sum"]
     total_mass_sum = bins["mass.sum"]
-    numerator = np.nan_to_num(np.asarray(gas_mass_sum).ravel(), nan=0.0)
-    denominator = np.asarray(total_mass_sum).ravel()
+    numerator: np.ndarray = np.nan_to_num(np.asarray(gas_mass_sum).ravel(), nan=0.0)
+    denominator: np.ndarray = np.asarray(total_mass_sum).ravel()
     values = np.full(bins.nbins, np.nan, dtype=float)
     valid = np.isfinite(denominator) & (denominator != 0)
     with np.errstate(divide="ignore", invalid="ignore"):

@@ -13,6 +13,7 @@ if TYPE_CHECKING:
 
     from pynbodyext.plot.image.data import ImageData
 
+    from .archive import SavedBins
     from .result import BinNDResult
 
 
@@ -103,7 +104,7 @@ class BinsArray(SimArray):
 
     def __new__(
         cls,
-        bins: BinNDResult,
+        bins: BinNDResult | SavedBins,
         values: Any,
         *,
         name: str | None = None,
@@ -116,7 +117,7 @@ class BinsArray(SimArray):
         # Arrays of shape (nbins, *extra) are reshaped to (*shape_bins, *extra)
         # so that per-bin 2-D results (e.g. multi_index, cell_widths) work correctly.
         arr = np.asarray(values)
-        if arr.shape != shape_bins:
+        if arr.shape[: len(shape_bins)] != shape_bins:
             nbins = int(np.prod(shape_bins))
             if arr.ndim > 1 and arr.shape[0] == nbins:
                 arr = arr.reshape((*shape_bins, *arr.shape[1:]))
@@ -196,7 +197,7 @@ class BinsArray(SimArray):
         return converted
 
     @property
-    def bins(self) -> BinNDResult:
+    def bins(self) -> BinNDResult | SavedBins:
         return self._bins
 
     @property
@@ -241,7 +242,7 @@ class BinsArray(SimArray):
         """Return the values reshaped to the N-D bin grid."""
         return np.asarray(self).reshape(self._require_grid("grid").shape_bins)
 
-    def _require_grid(self, what: str) -> BinNDResult:
+    def _require_grid(self, what: str) -> BinNDResult | SavedBins:
         """The owning result, or a clear refusal if this is not a map any more.
 
         Slicing, reshaping or transposing a :class:`BinsArray` drops the grid (see
@@ -305,7 +306,7 @@ class BinsArray(SimArray):
         >>> mass_sum.reshape_bins()
         array([3.,  7., 11.])
         """
-        arr = np.asarray(self)
+        arr: np.ndarray = np.asarray(self)
         if copy:
             arr = arr.copy()
         return arr.reshape(self._require_grid("reshape_bins").shape_bins)
@@ -348,5 +349,5 @@ class BinsArray(SimArray):
         if ax is None:
             _, ax = plt.subplots()
         x = np.asarray(bins.centers)
-        y = np.asarray(self)
+        y: np.ndarray = np.asarray(self)
         return ax.plot(x, y, **kwargs)

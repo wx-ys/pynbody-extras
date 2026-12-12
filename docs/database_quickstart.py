@@ -19,9 +19,9 @@ import pynbodyext as pe
 from pynbodyext.properties import ParamSum
 
 
-def write_snapshot(directory: Path):
+def write_snapshot(directory: Path, number: int = 99):
     """Write a real file with explicit physical-unit metadata, then load it."""
-    path = directory / "snapshot_099"
+    path = directory / f"snapshot_{number:03d}"
     (directory / "units.param").write_text("dKpcUnit = 1\ndMsolUnit = 1\nbComove = 0\n", encoding="utf-8")
     sim = pynbody.new(dm=4)
     sim["pos"] = SimArray(np.arange(12.0).reshape(4, 3), "kpc")

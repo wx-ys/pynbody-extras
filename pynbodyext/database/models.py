@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from sqlalchemy import Boolean, ForeignKey, String, Text
+from sqlalchemy import Boolean, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from pynbodyext.orm.models import Catalogue, CatalogueObject, DataObject, Recipe, Run
@@ -88,3 +88,44 @@ class StudyName(Base):
     name: Mapped[str] = mapped_column(Text, primary_key=True)
     digest: Mapped[str] = mapped_column(ForeignKey(StudyDefinitionRow.digest))
     created_at: Mapped[float] = mapped_column()
+
+
+class TreeVersion(Base):
+    """One immutable import in the project's namespace."""
+
+    __tablename__ = "pynbodyext_database_trees"
+    __table_args__ = (UniqueConstraint("project", "name", "revision"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project: Mapped[str] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(Text)
+    revision: Mapped[str] = mapped_column(Text)
+    source: Mapped[str | None] = mapped_column(Text)
+    root_subhalo_id: Mapped[int | None]
+
+
+class TreeCatalogue(Base):
+    """A snapshot-local SubfindID is meaningful inside one catalogue revision."""
+
+    __tablename__ = "pynbodyext_database_tree_catalogues"
+    __table_args__ = (UniqueConstraint("version_id", "catalogue_id"),)
+
+    version_id: Mapped[int] = mapped_column(ForeignKey(TreeVersion.id), primary_key=True)
+    snap_num: Mapped[int] = mapped_column(primary_key=True)
+    catalogue_id: Mapped[int] = mapped_column(ForeignKey(Catalogue.id))
+
+
+class TreeNode(Base):
+    """Keep the original SubLink pointers, including links outside a cutout."""
+
+    __tablename__ = "pynbodyext_database_tree_nodes"
+    __table_args__ = (UniqueConstraint("version_id", "snap_num", "subfind_id"),)
+
+    version_id: Mapped[int] = mapped_column(ForeignKey(TreeVersion.id), primary_key=True)
+    subhalo_id: Mapped[int] = mapped_column(primary_key=True)
+    snap_num: Mapped[int]
+    subfind_id: Mapped[int]
+    descendant_id: Mapped[int]
+    first_progenitor_id: Mapped[int]
+    tree_id: Mapped[int | None]
+    next_progenitor_id: Mapped[int | None]

@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from pynbodyext.core.calculate.interfaces import signature_type_name
+from pynbodyext.core.calculate.nodes.recipes import signature_from_key
 from pynbodyext.core.calculate.result.signature import CalculatorSignature, _pipeline_output_values
 
 if TYPE_CHECKING:
@@ -15,6 +16,8 @@ Path = tuple[str, ...]
 
 
 def signature_of(value: Any) -> CalculatorSignature:
+    if isinstance(value, str):
+        return signature_from_key(value)
     return value if isinstance(value, CalculatorSignature) else value.to_signature()
 
 

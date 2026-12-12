@@ -9,6 +9,8 @@ from pynbody.array import SimArray
 
 from pynbodyext.core.calculate.store.identity import sim_identity_key
 
+from .particle_cache import isolated_root
+
 if TYPE_CHECKING:
     from pynbodyext.core.calculate.runtime.selection_observations import SelectionContext
 
@@ -33,16 +35,12 @@ def load_in_frame(
         or desc.unit_basis != context.unit_basis
     ):
         raise ValueError("selection frame does not match the saved root revision, count or unit convention")
-    selected, _ = database._load_description(desc, location_id=location_id, convert_units=False)
+    selected, _ = database._load_description(desc, location_id=location_id, for_frame=True)
     source = selected.ancestor
     if tuple((str(family), len(source[family])) for family in source.families()) != context.family_layout:
         raise ValueError("loaded root family layout differs from the recorded selection frame")
 
-    # A custom loader can return the same cached root to several callers.
-    # This pynbody snapshot keeps its own arrays and preserves root-relative indexing.
-    # A full slice also gives HDF-backed snapshots a string view name, which
-    # pynbody's copy-on-access constructor requires for its independent copy.
-    root = source[:].get_copy_on_access_simsnap()
+    root = isolated_root(source, for_frame=True)
     if context.unit_basis:
         distance, velocity, mass = context.unit_basis
         root.physical_units(distance=distance, velocity=velocity, mass=mass)

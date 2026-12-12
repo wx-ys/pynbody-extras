@@ -404,3 +404,27 @@ def test_recovery_rejects_corrupted_particle_description(sim, tmp_path, monkeypa
             info.description = json.dumps(desc)
         with pytest.raises(ValueError, match='selection|digest'):
             db.recover(ref)
+
+
+def test_bin_saves_pin_fields_and_do_not_need_particles_to_reopen(sim, tmp_path):
+    from pynbodyext.calculate import Bin1D, CalculatorBase
+
+    calc = Bin1D("r", edges=[0, 8, 20])
+    db_path = tmp_path / "bin.sqlite"
+    with pe.Database(db_path) as db:
+        result = calc.run(sim)
+        mass = result.value["mass.sum"].copy()
+        first = result.save(db, name="profile")
+        result.value["count"]
+        second = result.save(db, name="profile")
+    with pe.Database(db_path) as db:
+        assert db.versions(first) == [first, second]
+        assert db.fetch(first).value.keys() == ["mass.sum"]
+        assert list(db.describe(first)["grids"][0]["fields"]) == ["mass.sum"]
+        assert set(db.describe(second)["grids"][0]["fields"]) == {"count", "mass.sum"}
+        assert db.results.where(calculator=calc.signature_key).one().ref.record_ref == second
+        db.bind_loader("default", lambda path: pytest.fail("cache hit loaded particles"))
+        hit = CalculatorBase.from_key(calc.signature_key).run(db.snapshots["snapshot_099"])
+        assert hit.from_store and hit.store_ref == second
+        assert hit.value.keys() == ["count", "mass.sum"]
+        np.testing.assert_allclose(hit.value["mass.sum"].in_units("Msol"), mass.in_units("Msol"))

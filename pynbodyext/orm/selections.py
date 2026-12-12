@@ -154,17 +154,7 @@ class SelectionSpec:
         data = json.loads(self._text)
         root = loaded.sim
         if data["kind"] == "indices":
-            indices = data["indices"]
-            if any(index >= len(root) for index in indices):
-                raise ValueError("selection index is out of range for root particle count")
-            # Pynbody represents family membership as contiguous view slices.
-            # Check public family lengths in root appearance order without
-            # sorting or changing the caller's index sequence (ADR-016).
-            boundaries = np.cumsum([len(root[family]) for family in root.families()])
-            family_indices = np.searchsorted(boundaries, indices, side="right")
-            if np.any(np.diff(family_indices) < 0):
-                raise ValueError("selection indices must follow root family-block order; cross-block reordering is unsupported")
-            return root[np.asarray(indices, dtype=np.int64)]
+            return materialize_indices(root, data["indices"])
         if data["kind"] == "family":
             family = get_family(data["family"], create=False)
             if family not in root.families():
@@ -177,6 +167,22 @@ class SelectionSpec:
         if mask.dtype != np.bool_ or mask.ndim != 1 or len(mask) != len(root):
             raise ValueError("selection filter mask must be one-dimensional boolean with root particle count length")
         return root[mask]
+
+
+def materialize_indices(root: SimSnap, indices: list[int] | tuple[int, ...]) -> SimSnap:
+    """Build an exact view from decoded indices, preserving order and duplicates."""
+    count = len(root)
+    if any(type(i) is not int or not 0 <= i < count for i in indices):
+        raise ValueError("selection index is out of range for root particle count")
+    positions = np.asarray(indices, dtype=np.int64)
+    # Pynbody needs contiguous family slices in root order (ADR-016).
+    families = root.families()
+    if len(families) > 1:
+        boundaries = np.cumsum([len(root[family]) for family in families])
+        family_indices = np.searchsorted(boundaries, positions, side="right")
+        if np.any(np.diff(family_indices) < 0):
+            raise ValueError("selection indices must follow root family-block order; cross-block reordering is unsupported")
+    return root[positions]
 
 
 def descriptor_key(

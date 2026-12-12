@@ -133,8 +133,10 @@ class BinResultModel:
         """Return an integer array of per-particle bin indices."""
         return self._require_owner().multi_index_array()
 
-    def _resolve_axis_measure(self, axis: BinAxis) -> np.ndarray:
-        return self._require_owner()._resolve_axis_measure(axis)
+    @property
+    def measure(self) -> np.ndarray:
+        """Per-cell physical measure, including any axis overrides."""
+        return self._require_owner()._geometry.measure
 
     def families(self) -> Any:
         """Return the pynbody families present in this result's snapshot."""

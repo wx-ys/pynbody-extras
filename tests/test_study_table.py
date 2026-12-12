@@ -8,17 +8,19 @@ import shutil
 import subprocess
 import sys
 from collections import namedtuple
+from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
+from tempfile import NamedTemporaryFile
+from threading import Barrier
 
 import numpy as np
 import pytest
 from pynbody.array import SimArray
+from test_database import write_snapshot
 
 import pynbodyext as pe
 from pynbodyext.calculate import PropertyBase
 from pynbodyext.properties import ParamSum
-from test_database import write_snapshot
-
 
 Measurement = namedtuple("Measurement", ["value"])
 
@@ -139,6 +141,50 @@ def test_a26_atomic_export_with_explicit_overwrite(table_env, tmp_path):
     assert path.read_bytes() == b"original"
     good.save(path, overwrite=True)
     assert pe.StudyTable.load(path).cell(obj, "mass").value == 10
+
+
+def test_a26_concurrent_exports_publish_exactly_one_table(table_env, tmp_path):
+    db, obj = table_env
+    tables = [db.study(objects=[obj], calculations={label: ParamSum("mass")}).run() for label in ("a", "b")]
+    target = tmp_path / "exports" / "table.json"
+    target.parent.mkdir()
+    ready = Barrier(2)
+
+    def publish(table):
+        ready.wait(timeout=10)
+        try:
+            table.save(target)
+        except FileExistsError:
+            return None
+        return table.definition_id
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(publish, tables))
+    assert results.count(None) == 1
+    assert pe.StudyTable.load(target).definition_id in results
+    assert list(target.parent.iterdir()) == [target]
+
+
+def test_a26_failed_write_preserves_original_and_removes_temporary_file(table_env, tmp_path, monkeypatch):
+    db, obj = table_env
+    table = db.study(objects=[obj], calculations={"mass": ParamSum("mass")}).run()
+    target = tmp_path / "exports" / "table.json"
+    target.parent.mkdir()
+    target.write_bytes(b"original")
+
+    def fail_write(text):
+        raise OSError("write failed")
+
+    def broken_temp(**kwargs):
+        temp = NamedTemporaryFile(**kwargs)
+        temp.write = fail_write
+        return temp
+
+    monkeypatch.setattr("pynbodyext.core.calculate.study.table.NamedTemporaryFile", broken_temp)
+    with pytest.raises(OSError, match="write failed"):
+        table.save(target, overwrite=True)
+    assert target.read_bytes() == b"original"
+    assert list(target.parent.iterdir()) == [target]
 
 
 def test_a29_filter_and_projection_preserve_units_status_refs_and_order(table_env, tmp_path):

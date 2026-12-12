@@ -79,6 +79,28 @@ initialization. Metadata browsing and planning load no particle data. Manual
 Study computation creates no Run or stored value. Legacy SampleTable and
 ORM StudyReport keep their own contracts and schemas.
 
+### Study timelines and batches (ADR-027)
+
+`StoredTree.study` freezes the recorded main branch. An optional timeline in the
+v2 definition associates its available points in order with exact subhalo rows.
+Missing catalogues, missing subhalos and unknown particle membership are axis
+annotations. They never enter the cache grid. `StudyTable.timeline` projects
+the existing cells with their units, masks, errors and pinned refs. Ordinary
+v1 definitions retain their prior digest and schema.
+
+`Database.study_batches` consumes ordered rows one page at a time. Each page
+is an independent Study with the same frozen columns. Identity checks apply
+within a batch. Preflight may share verified metadata per call.
+
+### Scoped particle reuse (ADR-028)
+
+By default each particle request loads independently. A serial
+`with db.particle_cache()` retains one validated raw root across requests and
+batches. Each consumer gets independent copy-on-access arrays with the original
+root identity and particle order. A transformed selection frame retains its
+synthetic identity. Result hits never request particles. See
+[ADR-028](docs/adr/0028-particle-cache.md).
+
 ## Selection observations (ADR-023)
 
 An addressable particle calculation can return `Result.selection_observations`.
@@ -100,6 +122,34 @@ origins can point to one set. `Member.origin` selects its unique source,
 database-qualified pinned receipts. Catalogue inventories and result hits share
 `object_locator` and `host_locator` for joins across scientific objects.
 [ADR-024](docs/adr/0024-saved-members-and-output-discovery.md)
+
+## Replay and measured bin grids (ADR-025)
+
+- A calculator's `signature_key` is a versioned spelling of its canonical
+  signature. The full hash remains the only calculator part of a store key.
+  `nodes/recipes.py` owns registered-type validation for replay, jobs and
+  Study preflight. Metadata queries expand a key without constructing nodes.
+- Ordered eager queries belong to the grid recipe. Live bin caches are local
+  to the parent selection path. A saved grid is a snapshot of materialized
+  fields, including dependencies, at one pinned version.
+- `bins/archive.py` owns the shared grid and the field inventory.
+  `ValueCodec` owns the array representation. A `SavedBins` cannot load
+  particles or compute missing data. `Database.describe(ref)` reads the
+  stored summary only. No summary becomes a cache key.
+
+## Exact particle overlap and SubLink topology (ADR-026)
+
+- `Input.overlap` compares distinct root indices within a single database
+  and snapshot revision. Order and multiplicity enter only `same_sequence`.
+  Catalogue host links, particle overlap and temporal ancestry are independent.
+- `core/_sublink_io.py` reads topology columns. `core/sublink.py` validates
+  and traverses them without SQLAlchemy. SubhaloID is a pointer target.
+  (SnapNum, SubfindID) identifies a catalogue object within a tree version.
+  The first-progenitor link alone defines the main branch.
+- `database/trees.py` persists an immutable (project, name, revision) and its
+  optional per-snapshot catalogue bindings. Tree traversal requires no particles.
+  A missing target in a cutout raises KeyError when followed. A terminal
+  pointer is -1. Keep external links out of foreign-key constraints.
 
 ## Distribution ownership (ADR-019)
 
@@ -504,8 +554,8 @@ for intentional ORM writes. SQLite foreign keys/unique constraints are enforced.
 The repository does not scan all external store data or promise concurrency retries;
 concurrent registration may raise a uniqueness conflict. SQLite is tested; other
 SQL dialects need validation; conditional UPDATE RETURNING needs SQLite 3.35+.
-Complete particle-container hierarchy, RunStep and MergerTree models remain later
-increments.
+A complete particle-container hierarchy and RunStep remain later increments.
+Versioned SubLink trees live in the Database layer (ADR-026).
 
 `register_catalogue` / `get_catalogue` / `catalogues(root_input_id)` return detached
 catalogue metadata with root, root parent and root timestep/simulation loaded.

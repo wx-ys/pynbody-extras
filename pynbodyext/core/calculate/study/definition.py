@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
 DEFINITION_SCHEMA = "pynbodyext.database.study/v1"
+_TIMELINE_SCHEMA = "pynbodyext.database.study/v2"
 
 
 def unique_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -120,10 +121,52 @@ class ObjectRef:
 
 
 @dataclass(frozen=True, slots=True)
+class Timeline:
+    """Frozen SubLink coordinates. Only points without a gap correspond to Study rows."""
+
+    project: str
+    name: str
+    revision: str
+    points: tuple[tuple[int, int, str | None], ...]
+
+    def __post_init__(self) -> None:
+        for value in (self.project, self.name, self.revision):
+            check_name(value)
+        if not self.points:
+            raise ValueError("empty Study timeline")
+        previous = None
+        for snap, number, reason in self.points:
+            if type(snap) is not int or type(number) is not int or min(snap, number) < 0:
+                raise ValueError("invalid timeline coordinate")
+            if previous is not None and snap >= previous:
+                raise ValueError("timeline snapshots must be strictly decreasing")
+            if reason not in (None, "unbound_catalogue", "unregistered_subhalo", "unknown_membership"):
+                raise ValueError("invalid timeline gap reason")
+            previous = snap
+
+    @property
+    def snap_nums(self) -> tuple[int, ...]:
+        return tuple(snap for snap, _, _ in self.points)
+
+    @property
+    def subfind_ids(self) -> tuple[int, ...]:
+        return tuple(number for _, number, _ in self.points)
+
+    @classmethod
+    def from_dict(cls, data: Any) -> Timeline:
+        fields = json_object(data, "project name revision points")
+        points = fields["points"]
+        if type(points) is not list or any(type(p) is not list or len(p) != 3 for p in points):
+            raise ValueError("invalid timeline points")
+        return cls(fields["project"], fields["name"], fields["revision"], tuple((s, n, r) for s, n, r in points))
+
+
+@dataclass(frozen=True, slots=True)
 class StudyDefinition:
     database_id: str
     objects: tuple[ObjectRef, ...]
     columns: tuple[tuple[str, str], ...]
+    timeline: Timeline | None = None
 
     def __post_init__(self) -> None:
         check_uuid(self.database_id)
@@ -131,6 +174,13 @@ class StudyDefinition:
             raise ValueError("study object belongs to another database")
         if len({obj.key for obj in self.objects}) != len(self.objects):
             raise ValueError("duplicate exact study input")
+        if self.timeline is not None:
+            available = [n for _, n, reason in self.timeline.points if reason is None]
+            if len(available) != len(self.objects) or any(
+                obj.locator[2:] != ("subhalo", sim_identity_key((number,)))
+                for obj, number in zip(self.objects, available, strict=True)
+            ):
+                raise ValueError("timeline does not match the ordered Study subhalos")
         labels: set[str] = set()
         for label, text in self.columns:
             check_name(label)
@@ -146,7 +196,7 @@ class StudyDefinition:
         return MappingProxyType({label: CalculatorSignature.from_json(text) for label, text in self.columns})
 
     def as_dict(self) -> dict[str, Any]:
-        return {
+        data: dict[str, Any] = {
             "schema": DEFINITION_SCHEMA,
             "database_id": self.database_id,
             "objects": [obj.as_dict() for obj in self.objects],
@@ -156,14 +206,28 @@ class StudyDefinition:
             ],
         }
 
+        if self.timeline is not None:
+            axis = self.timeline
+            data["schema"] = _TIMELINE_SCHEMA
+            data["timeline"] = {
+                "project": axis.project,
+                "name": axis.name,
+                "revision": axis.revision,
+                "points": [list(point) for point in axis.points],
+            }
+        return data
+
     @property
     def id(self) -> str:
         return hashlib.sha256(canonical_json(self.as_dict()).encode()).hexdigest()
 
     @classmethod
     def from_dict(cls, data: Any) -> StudyDefinition:
-        data = json_object(data, "schema database_id objects columns")
-        if data["schema"] != DEFINITION_SCHEMA or any(type(data[axis]) is not list for axis in ("objects", "columns")):
+        has_axis = isinstance(data, dict) and data.get("schema") == _TIMELINE_SCHEMA
+        data = json_object(data, "schema database_id objects columns" + (" timeline" if has_axis else ""))
+        if not (has_axis or data["schema"] == DEFINITION_SCHEMA) or any(
+            type(data[axis]) is not list for axis in ("objects", "columns")
+        ):
             raise ValueError("unsupported or invalid Study definition")
         columns = []
         for item in data["columns"]:
@@ -178,4 +242,7 @@ class StudyDefinition:
             ):
                 raise ValueError("invalid Study calculator signature or hash")
             columns.append((entry["label"], signature.to_json(full=True)))
-        return cls(data["database_id"], tuple(ObjectRef.from_dict(obj) for obj in data["objects"]), tuple(columns))
+        timeline = Timeline.from_dict(data["timeline"]) if has_axis else None
+        return cls(
+            data["database_id"], tuple(ObjectRef.from_dict(obj) for obj in data["objects"]), tuple(columns), timeline
+        )

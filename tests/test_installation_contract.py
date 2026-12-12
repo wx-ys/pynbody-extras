@@ -2,29 +2,30 @@
 from __future__ import annotations
 
 import ast
-import email
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import sys
-import tarfile
 import tomllib
 import zipfile
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
-from packaging.requirements import Requirement
 import pytest
+from packaging.requirements import Requirement
+
+from scripts.check_installation_artifacts import core_sdist, full_wheel
 
 ROOT = Path(__file__).resolve().parents[1]
 EXTRAS = {"image", "store", "dev", "bench"}
 
 
 def metadata(path):
-    return tomllib.loads(path.read_text())
+    return tomllib.loads(path.read_text(encoding="utf-8"))
 
 
 def source_version(root=ROOT):
-    tree = ast.parse((root / "pynbodyext/__init__.py").read_text())
+    tree = ast.parse((root / "pynbodyext/__init__.py").read_text(encoding="utf-8"))
     return next(ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign)
                 and any(isinstance(t, ast.Name) and t.id == "__version__" for t in n.targets))
 
@@ -81,7 +82,7 @@ def test_version_synchronizer_detects_drift_and_updates_all_requirements(tmp_pat
     shutil.copyfile(ROOT / "packages/pynbodyext/pyproject.toml", member)
     args = [sys.executable, str(script), "--root", str(tmp_path)]
     before = member.read_bytes()
-    result = subprocess.run([*args, "--check"], capture_output=True, text=True)
+    result = subprocess.run([*args, "--check"], check=False, capture_output=True, text=True)
     assert result.returncode == 1 and "out of sync" in result.stderr
     assert member.read_bytes() == before
     subprocess.run(args, check=True)
@@ -93,6 +94,12 @@ def test_version_synchronizer_detects_drift_and_updates_all_requirements(tmp_pat
     subprocess.run(args, check=True)
     assert member.read_bytes() == after
     subprocess.run([*args, "--check"], check=True)
+
+
+def _build(source, output, kind, env):
+    subprocess.run(["uv", "build", "--" + kind, "--out-dir", str(output),
+                    "--default-index", "https://pypi.org/simple", str(source)], env=env, check=True)
+    return next(output.glob("*.tar.gz" if kind == "sdist" else "*.whl"))
 
 
 @pytest.fixture(scope="module")
@@ -109,57 +116,31 @@ def source_artifacts(tmp_path_factory):
         if (ROOT / name).exists():
             shutil.copytree(ROOT / name, source / name,
                             ignore=shutil.ignore_patterns("__pycache__", "*.so", "*.pyd", "*.egg-info", "build", "dist"))
-    env = {"PATH": os.environ["PATH"], "UV_CACHE_DIR": os.environ.get("UV_CACHE_DIR", str(stage / "uv-cache"))}
-    if "UV_OFFLINE" in os.environ:
-        env["UV_OFFLINE"] = os.environ["UV_OFFLINE"]
-    output = stage / "artifacts"
-    subprocess.run(["uv", "build", "--sdist", "--out-dir", str(output),
-                    "--default-index", "https://pypi.org/simple", str(source)], env=env, check=True,
-                   capture_output=True, text=True)
-    return source, output, env
+    # Windows process startup needs SystemRoot. Keep temp paths and the
+    # interpreter selected by uv, leaving build isolation to the PEP 517 frontend.
+    env = os.environ.copy()
+    env.setdefault("UV_CACHE_DIR", str(stage / "uv-cache"))
+    return source, _build(source, stage / "artifacts", "sdist", env), env
 
 
 @pytest.mark.slow
 def test_actual_core_sdist_contains_native_headers_and_css(source_artifacts):
-    source, output, _ = source_artifacts
-    with tarfile.open(next(output.glob("*.tar.gz"))) as archive:
-        files = {str(Path(*Path(n).parts[1:])) for n in archive.getnames()}
-        required = {str(p.relative_to(source)) for p in (source / "cpp").rglob("*")
-                    if p.suffix in {".h", ".hpp", ".cpp"}}
-        assert required <= files, f"sdist missing native inputs: {sorted(required - files)}"
-        assert {"cpp/gravity/octree.hpp", "cpp/image/scatter.hpp"} <= files
-        css = "pynbodyext/core/calculate/display.css"
-        assert {css, "setup.py", "pyproject.toml", "README.md", "LICENSE"} <= files
-        name = next(n for n in archive.getnames() if n.endswith("/" + css))
-        assert b".pynbodyext-calc-card" in archive.extractfile(name).read()
+    source, sdist, _ = source_artifacts
+    core_sdist(sdist, source)
 
 
 @pytest.mark.slow
-def test_full_sdist_rebuild_has_exact_portable_metadata_and_no_code(source_artifacts, tmp_path):
+def test_full_sdist_rebuild_has_exact_portable_metadata_and_no_code(source_artifacts):
     source, _, env = source_artifacts
     member = source / "packages/pynbodyext"
     assert member.is_dir(), "full member must exist"
-    subprocess.run(["uv", "build", "--sdist", "--out-dir", str(tmp_path / "sdist"),
-                    "--default-index", "https://pypi.org/simple", str(member)], env=env, check=True,
-                   capture_output=True, text=True)
-    sdist = next((tmp_path / "sdist").glob("*.tar.gz"))
-    subprocess.run(["uv", "build", "--wheel", "--out-dir", str(tmp_path / "wheel"),
-                    "--default-index", "https://pypi.org/simple", str(sdist)], env=env, check=True,
-                   capture_output=True, text=True)
-    with zipfile.ZipFile(next((tmp_path / "wheel").glob("*.whl"))) as wheel:
-        assert not any(n.startswith("pynbodyext/") for n in wheel.namelist())
-        msg = email.message_from_bytes(wheel.read(next(n for n in wheel.namelist() if n.endswith("/METADATA"))))
-        assert msg["Name"] == "pynbodyext" and msg["Version"] == source_version()
-        requirements = [Requirement(s) for s in msg.get_all("Requires-Dist")]
-        base = {str(r) for r in requirements if r.marker is None}
-        assert base == {f"pynbodyext-core=={source_version()}", "sqlalchemy>=2.0"}
-        for name in EXTRAS:
-            forwarded = [r for r in requirements if r.marker and r.marker.evaluate({"extra": name})]
-            assert len(forwarded) == 1
-            assert forwarded[0].name == "pynbodyext-core"
-            assert forwarded[0].extras == {name}
-            assert str(forwarded[0].specifier) == f"=={source_version()}"
-        assert all(r.url is None for r in requirements)
+    # uv unpacks the sdist below the output directory. Avoid pytest's long
+    # per-test directory names plus setuptools' nested Windows egg-info paths.
+    with TemporaryDirectory() as temp:
+        output = Path(temp)
+        sdist = _build(member, output, "sdist", env)
+        wheel = _build(sdist, output, "wheel", env)
+        assert full_wheel(wheel)["version"] == source_version()
 
 
 def test_artifact_checker_rejects_code_ownership_in_full_wheel(tmp_path):
@@ -169,15 +150,15 @@ def test_artifact_checker_rejects_code_ownership_in_full_wheel(tmp_path):
     with zipfile.ZipFile(bad, "w") as wheel:
         wheel.writestr("pynbodyext/__init__.py", "")
         wheel.writestr("pynbodyext-0.0.1.dist-info/METADATA", "Name: pynbodyext\nVersion: 0.0.1\n")
-    result = subprocess.run([sys.executable, str(script), "full-wheel", str(bad)], capture_output=True, text=True)
+    result = subprocess.run([sys.executable, str(script), "full-wheel", str(bad)], check=False, capture_output=True, text=True)
     assert result.returncode != 0
     assert "owns import files" in result.stderr
 
 
-@pytest.mark.parametrize('path', ['pyproject.toml', 'packages/pynbodyext/pyproject.toml'])
+@pytest.mark.parametrize("path", ["pyproject.toml", "packages/pynbodyext/pyproject.toml"])
 def test_build_backend_floor_supports_spdx_license_metadata(path):
     from packaging.version import Version
     data = metadata(ROOT / path)
-    requirement = next(Requirement(r) for r in data['build-system']['requires'] if Requirement(r).name == 'setuptools')
-    assert Version('77.0.0') in requirement.specifier
-    assert Version('76.0.0') not in requirement.specifier
+    requirement = next(Requirement(r) for r in data["build-system"]["requires"] if Requirement(r).name == "setuptools")
+    assert Version("77.0.0") in requirement.specifier
+    assert Version("76.0.0") not in requirement.specifier

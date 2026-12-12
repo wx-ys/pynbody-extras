@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import Any, overload
 
 import numpy as np
+from pynbody.array import SimArray
 
 # The edge algorithms live in their own module; re-exported because
 # ``bins.axes`` is the import path the bin nodes and ``bins`` use.
@@ -92,9 +93,10 @@ class BinAxisAccessor:
 
     def find(self, aliases: set[str]) -> BinAxis:
         """Return the axis matching any of *aliases* (alias or prop name)."""
-        if self._owner is None:
-            raise RuntimeError("BinAxisAccessor.find requires an owning BinNDResult.")
-        return self._owner._find_axis(aliases)
+        for axis in self._axes:
+            if axis_matches(axis, aliases):
+                return axis
+        raise KeyError(f"No axis matching {sorted(aliases)!r}.")
 
     def set_measure_type(self, alias: str, type_name: str | None) -> None:
         """Per-instance override: assign *type_name* to *alias*.
@@ -270,8 +272,11 @@ class BinAxis:
     def edges(self) -> np.ndarray:
         """Axis edges: a flat array when continuous, else ``(nbins, 2)`` bounds."""
         if self.is_continuous:
-            return np.concatenate((self.mins[:1], self.maxs))
-        return np.column_stack((np.asarray(self.mins), np.asarray(self.maxs)))
+            edges = np.concatenate((self.mins[:1], self.maxs))
+        else:
+            edges = np.column_stack((np.asarray(self.mins), np.asarray(self.maxs)))
+        units = getattr(self.mins, "units", None)
+        return SimArray(np.asarray(edges), units=units) if units is not None else edges
 
     @property
     def annulus_area(self) -> np.ndarray:
