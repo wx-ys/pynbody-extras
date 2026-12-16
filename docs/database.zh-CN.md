@@ -480,6 +480,49 @@ print(history.cell((97, 8), "M").status)
 
 `timeline.column` 掩盖缺口和未成功的测量，实测零值仍为零。只看已有测量可调用 `study.collect(missing="keep")`，不会触发计算。在打开的库中用 `db.studies["mass-history"]` 取回当初固定的覆盖范围。补录新对象后重新调用 `tree.study`，用新名称保存扩展后的定义。普通研究的 `timeline` 为 `None`，既有文件仍可读取。
 
+## 按红移比较两条时间轴
+
+读取两份已导出的主分支表，分别提供各自模拟的快照号到红移的映射。缺测节点也需要红移。
+下例的红移仅作示范，实际使用时请换成两次模拟的元数据。
+
+```python
+from pynbodyext import StudyTable
+
+a = StudyTable.load("history-A.json")
+b = StudyTable.load("history-B.json")
+paired = a.align_redshift(
+    b, redshifts={99: 0, 98: 0.04, 96: 0.5},
+    other_redshifts={80: 0, 77: 0.2, 75: 0.4}, max_delta_z=0.05,
+)
+mass_a, mass_b = paired.columns("M", units="Msol")
+for match, (left, right) in zip(paired.matches, paired.cells("M"), strict=True):
+    print(match.left, match.right, match.left_z, match.right_z, match.delta_z, right.reason)
+```
+
+结果按原顺序保留 A 的全部节点。99 和 98 都匹配到 B 的 80。96 的最近候选为 75，
+`delta_z = right_z - left_z = -0.1`，偏差绝对值超限，因此 `matched` 为假。
+右侧单元格的原因为 `outside_tolerance`，对应列值被掩盖，仍可查看候选坐标。
+省略容差时接受所有最近匹配，传零时只接受红移相等的匹配。
+
+红移必须有限且大于 −1。仅在已记录的节点中查找，距离相等时取 B 时间轴中靠前的节点。
+缺少测量值时仍按坐标匹配。匹配成功后，两边分别保留原表的状态、错误和固定结果引用。
+列名不同时可以使用 `paired.columns("M", "mass", units="Msol")`，请确认两列物理含义可比。
+
+### 绘制并合树
+
+```python
+from pynbodyext.plot.merger_tree import layout_merger_tree, plot_merger_tree
+
+layout = layout_merger_tree(tree, root=(99, 7))
+ax = plot_merger_tree(tree, root=(99, 7), labels=True)
+ax.figure.savefig("mergers.png")
+```
+
+传入 SubLinkTree 或已入库的树。导入时已指定根节点的树可省略 `root`。
+每个叶节点占一列，纵坐标为实际快照号，虚线表示连边跨过了快照。
+启用标签时显示 SubfindID。所需前驱在截取范围以外时抛出 `KeyError`。
+[可运行示例](galaxy_quickstart.py) 创建两棵树，并在关闭两个数据库后比较时间轴。
+
 ## 大目录分批计算
 
 沿用打开的 `db` 和已登记子晕成员的目录 `cat`。每列可传计算器、完整签名或可读键。
@@ -487,13 +530,17 @@ print(history.cell((97, 8), "M").status)
 ```python
 columns = {"M": ParamSum("mass").signature_key}
 with db.particle_cache() as cache:
-    for group in db.study_batches(objects=cat.subhalos, calculations=columns, batch_size=32):
+    for group in db.study_batches(objects=cat.subhalos, calculations=columns, batch_size=32, max_particles=500_000):
         page = group.run(errors="collect")
         print(page.column("M", units="Msol"))
     print(cache.hits, cache.misses)
 ```
 
 直接传目录集合可按数据库主键分页，也可传入精确句柄或引用的迭代器。首次迭代固定计算列。每批为一个独立 Study，批内重复的精确输入会报错。跨批次不做全局去重，也没有跨页读快照。后来登记的对象可能出现在后续页。建议每批单独导出或用完后释放。普通目录中的未知成员需先登记或筛选样本，树的缺口策略只用于主分支。
+
+省略 `max_particles` 时只按行数分批。设置正整数预算后，还会限制每批已登记的选区长度之和。
+重复索引逐次计数，完整快照按全部粒子计数。单个超限对象独占一批。规划时保持输入顺序，
+最多预读一个对象，只读取成员元数据。预算用于估计工作量，加载器仍可能分配完整快照的内存。
 
 ### 跨批次复用一个快照
 

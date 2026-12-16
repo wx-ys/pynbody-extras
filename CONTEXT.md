@@ -88,9 +88,16 @@ annotations. They never enter the cache grid. `StudyTable.timeline` projects
 the existing cells with their units, masks, errors and pinned refs. Ordinary
 v1 definitions retain their prior digest and schema.
 
-`Database.study_batches` consumes ordered rows one page at a time. Each page
-is an independent Study with the same frozen columns. Identity checks apply
-within a batch. Preflight may share verified metadata per call.
+`StudyTable.align_redshift` compares two detached timelines using explicit
+snapshot redshifts. Nearest neighbours may repeat. An out-of-tolerance pair
+keeps the candidate coordinates and masks the right measurement. The source
+definitions, recorded gaps and pinned references remain unchanged.
+
+`Database.study_batches` consumes ordered rows one page at a time. Each batch
+is an independent Study with the same frozen columns. An optional particle
+budget counts the registered indices or root length, with a single oversized
+object on its own. Identity checks apply within a batch. Preflight may share
+verified metadata per call.
 
 ### Scoped particle reuse (ADR-028)
 
@@ -817,7 +824,9 @@ object a caller normally holds.
   **view** — `SmoothOps`, `PsfOps`, `ComposeOps`, `AdaptiveOps` — reached as a
   property of `image.process`: `image.process.smooth.gaussian(fwhm=2)`,
   `image.process.psf.convolve(fwhm=3)`, `image.process.noise.poisson(...)`,
-  `image.process.compose(other)`, `image.process.adaptive.bin(signal)`.
+  `image.process.compose(other)`, `image.process.adaptive.bin(signal)`,
+  `image.process.morphology.gini(mask=segment)` and
+  `image.process.morphology.m20(mask=segment)`.
   Display is the other entry point: `image.display.normalize/to_rgba/draw/imshow/
   pcolormesh/contour/add_colorbar`. Every operation has exactly one spelling.
 - **`ImageDataView`** (`plot/image/ops.py`) — "an `ImageData` seen from one angle":
@@ -841,7 +850,7 @@ object a caller normally holds.
   **`ops`** (`tuple[ImageOp, ...]`, `ImageOp(name, params)`), which is what
   `repr(image)` summarises.
 - **Two entry points: `display` and `process`.** `ProcessOps` (in
-  `ops.py`, the module that also holds the views and the registry) exposes the five
+  `ops.py`, the module that also holds the views and the registry) exposes the six
   families that change or measure the values; `DisplayOps` exposes the seven
   operations that show them. So `dir(image)` is short and unambiguous —
   `image.process.smooth.gaussian(...)` versus `image.display.imshow(...)` — and

@@ -518,6 +518,56 @@ The axis runs from the selected node to earlier snapshots in SubLink order. Snap
 
 `timeline.column` masks gaps and unsuccessful cells. A measured zero stays zero. Use `study.collect(missing="keep")` to read existing measurements without execution. With the database open, `db.studies["mass-history"]` returns the original frozen coverage. After adding new registrations, call `tree.study` again and choose a new name to save the expanded definition. Ordinary studies have `timeline is None`. Existing files remain readable.
 
+## Compare two histories by redshift
+
+Load two exported branch tables. Each simulation supplies its own mapping from
+snapshot number to redshift, including snapshots with missing measurements.
+Replace the illustrative maps below with the metadata for your runs.
+
+```python
+from pynbodyext import StudyTable
+
+a = StudyTable.load("history-A.json")
+b = StudyTable.load("history-B.json")
+paired = a.align_redshift(
+    b, redshifts={99: 0, 98: 0.04, 96: 0.5},
+    other_redshifts={80: 0, 77: 0.2, 75: 0.4}, max_delta_z=0.05,
+)
+mass_a, mass_b = paired.columns("M", units="Msol")
+for match, (left, right) in zip(paired.matches, paired.cells("M"), strict=True):
+    print(match.left, match.right, match.left_z, match.right_z, match.delta_z, right.reason)
+```
+
+The comparison keeps every point in A in branch order. Both 99 and 98 select
+80 in B. The candidate for 96 is 75 with `delta_z = right_z - left_z = -0.1`.
+This exceeds the absolute tolerance, so `matched` is false. The right cell
+has reason `outside_tolerance` and its column value is masked. The candidate's
+coordinates remain available. Omit the tolerance for unrestricted nearest
+matches, or use zero for exact redshifts.
+
+Each redshift must be finite and greater than −1. Search only recorded points.
+Equal distances favour the first point on B's timeline. Matching uses the
+coordinates even if a measurement is missing. Accepted pairs retain each
+table's own status, errors and pinned receipts. Use `paired.columns("M", "mass", units="Msol")`
+for different labels. Check that your columns describe comparable observables.
+
+### Draw a merger tree
+
+```python
+from pynbodyext.plot.merger_tree import layout_merger_tree, plot_merger_tree
+
+layout = layout_merger_tree(tree, root=(99, 7))
+ax = plot_merger_tree(tree, root=(99, 7), labels=True)
+ax.figure.savefig("mergers.png")
+```
+
+Pass a SubLinkTree or a stored tree. A stored root can be used by omitting
+`root`. Each leaf gets one column. The vertical coordinate is the actual
+snapshot number, and dashed edges span skipped snapshots. Markers label
+SubfindID when requested. A required progenitor outside a cutout raises
+`KeyError`. The [runnable example](galaxy_quickstart.py) creates two trees
+and compares them after closing both databases.
+
 ## Process a large catalogue in batches
 
 Use the open `db` and a catalogue `cat` with known subhalo membership. Each column accepts a calculator, a full signature or a readable key.
@@ -525,13 +575,20 @@ Use the open `db` and a catalogue `cat` with known subhalo membership. Each colu
 ```python
 columns = {"M": ParamSum("mass").signature_key}
 with db.particle_cache() as cache:
-    for group in db.study_batches(objects=cat.subhalos, calculations=columns, batch_size=32):
+    for group in db.study_batches(objects=cat.subhalos, calculations=columns, batch_size=32, max_particles=500_000):
         page = group.run(errors="collect")
         print(page.column("M", units="Msol"))
     print(cache.hits, cache.misses)
 ```
 
-Pass the catalogue collection directly for keyset pagination. An iterable of exact handles or references also works. The first iteration freezes the columns. Each page is an independent Study. Duplicate exact inputs within a page raise an error. No global de-duplication or cross-page snapshot is assumed. New registrations may appear on later pages. Save each page separately or consume it before moving on. For a generic catalogue, unknown membership requires registration or prior sample selection. The branch-specific gap policy applies only to trees.
+Pass the catalogue collection directly for keyset pagination. An iterable of exact handles or references also works. The first iteration freezes the columns. Each batch is an independent Study. Duplicate exact inputs within a batch raise an error. No global de-duplication or cross-page snapshot is assumed. New registrations may appear on later pages. Save each batch separately or consume it before moving on. For a generic catalogue, unknown membership requires registration or prior sample selection. The branch-specific gap policy applies only to trees.
+
+Omit `max_particles` to batch by row count alone. A positive particle budget
+also bounds the sum of registered selection lengths, counting repeated indices
+and whole snapshots at full size. A single larger object occupies its own batch.
+The planner keeps input order, may look ahead one object, and reads membership
+metadata without loading particles. This budget estimates work. A loader can
+still allocate a full snapshot.
 
 ### Reuse one snapshot across batches
 
