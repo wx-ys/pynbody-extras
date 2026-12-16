@@ -160,6 +160,27 @@ One calculator can be reused inside another: `re**2` above is a
 calculator-valued input, resolved automatically at runtime, so you never order the
 computation by hand.
 
+### Shell flux and particle IDs
+
+For a snapshot already centred on the galaxy and in its rest frame, measure
+gas flowing out through a shell and look up particles by ID.
+
+```python
+from pynbodyext.filters import FamilyFilter
+from pynbodyext.properties import RadialMassFlux
+from pynbodyext.util.arrays import match_ids
+
+outflow = RadialMassFlux("9 kpc", "11 kpc", direction="outflow").filter(FamilyFilter("gas"))
+rate = outflow(sim)  # Msol/yr
+i, j = match_ids([42, 7, 18], [18, 99, 42, 18])
+assert i.tolist() == [2, 0, 2] and j.tolist() == [0, 2, 3]
+```
+
+The shell includes its inner edge and excludes its outer edge. Inflow is
+negative and outflow positive. The default `direction="net"` sums both.
+`match_ids` requires unique reference IDs and returns paired indices in query
+order, keeping repeats and omitting misses.
+
 ### Profiles
 
 `Bin1D` (and `BinND`, for a second axis) bins a snapshot's particles; the result
