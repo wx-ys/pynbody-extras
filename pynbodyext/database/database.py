@@ -8,7 +8,6 @@ import uuid
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import asdict, dataclass, replace
-from itertools import islice
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -19,7 +18,6 @@ from sqlalchemy.engine import URL
 
 from pynbodyext.core.calculate.bins.archive import bin_summaries
 from pynbodyext.core.calculate.interfaces import DATABASE_CONTEXT, SavedInput, is_stable_sim_identity
-from pynbodyext.core.calculate.nodes.base import CalculatorBase
 from pynbodyext.core.calculate.result.signature import CalculatorSignature
 from pynbodyext.core.calculate.runtime.logical_identity import ConfiguredSnapshotIdentity, LogicalSnapshotIdentity
 from pynbodyext.core.calculate.runtime.persistence import capture_input, execute, validate_particle_space
@@ -52,6 +50,7 @@ from .particle_cache import ParticleCache, isolated_root
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator, Mapping
 
+    from pynbodyext.core.calculate.nodes.base import CalculatorBase
     from pynbodyext.core.calculate.study.definition import ObjectRef
 
     from .catalogues import Catalogue
@@ -257,25 +256,29 @@ class Database:
         objects: Iterable[Input | ObjectRef],
         calculations: Mapping[str, CalculatorBase | CalculatorSignature | str],
         batch_size: int,
+        max_particles: int | None = None,
     ) -> Iterator[Study]:
-        """Yield independent studies in input order, consuming at most one batch at a time.
+        """Yield independent studies in input order with at most batch_size rows.
 
         The first iteration freezes the columns. Exact inputs must be unique
         within each batch. A catalogue is read one page at a time, so later
         registrations can appear in subsequent pages.
+
+        With max_particles, start a new batch before its selected particle
+        count would cross this budget. Count repeated indices each time.
+        A single oversized object forms its own batch. Planning may look
+        ahead one object and uses only registered membership metadata.
         """
         from .catalogues import Halos
 
         if type(batch_size) is not int or batch_size < 1:
             raise ValueError("batch_size must be a positive integer")
-        columns = self.study(objects=(), calculations=calculations).calculations
-        bindings = {name: calc for name, calc in calculations.items() if isinstance(calc, CalculatorBase)}
+        if max_particles is not None and (type(max_particles) is not int or max_particles < 1):
+            raise ValueError("max_particles must be a positive integer")
+        template = self.study(objects=(), calculations=calculations)
         if isinstance(objects, Halos):
             objects = objects._iter_handles(batch_size)
-        rows = iter(objects)
-        while batch := tuple(islice(rows, batch_size)):
-            study = self.study(objects=batch, calculations=columns)
-            yield study.bind_calculators(bindings) if bindings else study
+        yield from template._batches(objects, batch_size, max_particles)
 
     def __enter__(self) -> Database:
         self._check()

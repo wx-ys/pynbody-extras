@@ -1,0 +1,22 @@
+{
+  "id": "FEAT-0030",
+  "type": "feature",
+  "status": "review",
+  "title_en": "Measure radial mass flux and match particle IDs in query order",
+  "title_zh": "测量径向质量流率并按查询顺序匹配粒子 ID",
+  "owner": "",
+  "issue": 0,
+  "created": "2026-12-16",
+  "updated": "2026-12-16",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": [
+    "FEAT-0026",
+    "BUG-0019"
+  ],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

@@ -5,8 +5,10 @@ from __future__ import annotations
 import json
 import math
 import os
+from bisect import bisect_left
 from copy import deepcopy
 from dataclasses import asdict, dataclass
+from decimal import Decimal
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from types import MappingProxyType
@@ -299,6 +301,50 @@ class StudyTable:
             return None
         return TimelineView(axis.project, axis.name, axis.revision, axis.points, self)
 
+    def align_redshift(
+        self,
+        other: StudyTable,
+        *,
+        redshifts: Mapping[int, float],
+        other_redshifts: Mapping[int, float],
+        max_delta_z: float | None = None,
+    ) -> RedshiftAlignment:
+        """Pair each recorded branch point with the nearest redshift in another table.
+
+        Supply a snapshot-number to redshift mapping for each timeline, including
+        gaps. Redshifts must be finite and greater than -1. Extra snapshots are
+        ignored. Compare the decimal redshifts at their supplied precision.
+        A point in the other table can be used repeatedly. Ties favour
+        its first recorded point, regardless of the availability of measurements.
+
+        If the absolute redshift difference exceeds max_delta_z, retain the
+        nearest coordinates for inspection but mask the corresponding right
+        measurement. The left timeline always retains its original order.
+        """
+        left, right = self.timeline, other.timeline
+        if left is None or right is None:
+            raise ValueError("redshift alignment requires two Study tables with timelines")
+        if max_delta_z is not None:
+            max_delta_z = _finite_number(max_delta_z, "max_delta_z")
+            if max_delta_z < 0:
+                raise ValueError("max_delta_z must be nonnegative")
+        zs = _redshifts(left, redshifts)
+        other_zs = _redshifts(right, other_redshifts)
+        # For each distinct redshift keep the first point in timeline order.
+        first: dict[float, int] = {}
+        for index, z in enumerate(other_zs):
+            first.setdefault(z, index)
+        ordered = sorted(first)
+        matches = []
+        for (snap, number, _), z in zip(left.points, zs, strict=True):
+            pos = bisect_left(ordered, z)
+            candidates = ordered[max(0, pos - 1) : pos + 1]
+            nearest = min(candidates, key=lambda value: (abs(_delta_z(z, value)), first[value]))
+            target = right.points[first[nearest]]
+            accepted = max_delta_z is None or abs(_delta_z(z, nearest)) <= max_delta_z
+            matches.append(RedshiftMatch((snap, number), target[:2], z, nearest, accepted))
+        return RedshiftAlignment(left, right, tuple(matches))
+
     def __iter__(self) -> Iterator[StudyRow]:
         return (StudyRow(self, obj) for obj in self.objects)
 
@@ -536,3 +582,93 @@ class TimelineView(Timeline):
         result[list(self._displayed())] = values
         result.units = getattr(values, "units", None)
         return result
+
+    def _cells_for_label(self, label: str) -> dict[tuple[int, int], StudyCell]:
+        """Project a whole column of observations with one pass over the axis."""
+        if label not in self._table.calculations:
+            raise KeyError(label)
+        shown = self._displayed()
+        return {
+            (snap, number): self._table._cells[shown[i], label]
+            if i in shown
+            else StudyCell("missing", reason=reason or "filtered_out")
+            for i, (snap, number, reason) in enumerate(self.points)
+        }
+
+
+def _finite_number(value: float, name: str) -> float:
+    message = f"{name} must be a finite number"
+    if isinstance(value, (bool, np.timedelta64)) or not isinstance(value, (int, float, np.integer, np.floating)):
+        raise ValueError(message)
+    try:
+        number = float(value)
+    except OverflowError as exc:
+        raise ValueError(message) from exc
+    if not math.isfinite(number):
+        raise ValueError(message)
+    return number
+
+
+def _delta_z(left: float, right: float) -> float:
+    # Keep decimal snapshot spacings such as 0.3 - 0.2 and 0.4 - 0.3 tied.
+    return float(Decimal(str(right)) - Decimal(str(left)))
+
+
+def _redshifts(axis: Timeline, mapping: Mapping[int, float]) -> list[float]:
+    values = []
+    for snap in axis.snap_nums:
+        name = f"redshift for snapshot {snap}"
+        if snap not in mapping:
+            raise ValueError(f"missing {name}")
+        z = _finite_number(mapping[snap], name)
+        if z <= -1:
+            raise ValueError(f"{name} must be greater than -1")
+        values.append(z)
+    return values
+
+
+@dataclass(frozen=True, slots=True)
+class RedshiftMatch:
+    """Two recorded (SnapNum, SubfindID) keys, their redshifts and tolerance result."""
+
+    left: tuple[int, int]
+    right: tuple[int, int]
+    left_z: float
+    right_z: float
+    matched: bool
+
+    @property
+    def delta_z(self) -> float:
+        """Signed offset of the nearest right snapshot from the left snapshot."""
+        return _delta_z(self.left_z, self.right_z)
+
+
+@dataclass(frozen=True, slots=True)
+class RedshiftAlignment:
+    """A detached comparison of two original timelines in left-hand order."""
+
+    left: TimelineView
+    right: TimelineView
+    matches: tuple[RedshiftMatch, ...]
+
+    def cells(self, label: str, other_label: str | None = None) -> tuple[tuple[StudyCell, StudyCell], ...]:
+        """Pair cells with their original statuses and receipts, using label on both sides by default."""
+        a = self.left._cells_for_label(label)
+        b = self.right._cells_for_label(label if other_label is None else other_label)
+        return tuple(
+            (a[m.left], b[m.right] if m.matched else StudyCell("missing", reason="outside_tolerance"))
+            for m in self.matches
+        )
+
+    def columns(
+        self, label: str, other_label: str | None = None, *, units: str | None = None
+    ) -> tuple[np.ma.MaskedArray, np.ma.MaskedArray]:
+        """Return aligned scalar columns, optionally converting both to the same target units."""
+        a = self.left.column(label, units=units)
+        b = self.right.column(label if other_label is None else other_label, units=units)
+        indices = {(snap, number): i for i, (snap, number, _) in enumerate(self.right.points)}
+        aligned: Any = np.ma.array(np.zeros(len(self.matches), dtype=b.dtype), mask=True)
+        positions = [i for i, m in enumerate(self.matches) if m.matched]
+        aligned[positions] = b[[indices[self.matches[i].right] for i in positions]]
+        aligned.units = getattr(b, "units", None)
+        return a, aligned

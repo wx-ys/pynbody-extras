@@ -160,6 +160,72 @@ One calculator can be reused inside another: `re**2` above is a
 calculator-valued input, resolved automatically at runtime, so you never order the
 computation by hand.
 
+### Shell flux and particle IDs
+
+For a snapshot already centred on the galaxy and in its rest frame, measure
+gas flowing out through a shell and look up particles by ID.
+
+```python
+from pynbodyext.filters import FamilyFilter
+from pynbodyext.properties import RadialMassFlux
+from pynbodyext.util.arrays import match_ids
+
+outflow = RadialMassFlux("9 kpc", "11 kpc", direction="outflow").filter(FamilyFilter("gas"))
+rate = outflow(sim)  # Msol/yr
+i, j = match_ids([42, 7, 18], [18, 99, 42, 18])
+assert i.tolist() == [2, 0, 2] and j.tolist() == [0, 2, 3]
+```
+
+The shell includes its inner edge and excludes its outer edge. Inflow is
+negative and outflow positive. The default `direction="net"` sums both.
+`match_ids` requires unique reference IDs and returns paired indices in query
+order, keeping repeats and omitting misses.
+
+### Galaxy structure and evolution
+
+For a galaxy already centred on the origin, measure stellar inertia and
+its principal frame together. Choose the aperture before measuring.
+
+```python
+from pynbodyext.calculate import Pipeline
+from pynbodyext.filters import FamilyFilter
+from pynbodyext.properties import InertiaTensor, PrincipalAxes
+
+tensor = InertiaTensor().filter(FamilyFilter("star"))
+shape = Pipeline({"I": tensor, "frame": PrincipalAxes(source=tensor)})
+result = shape(sim)
+moments, axes = result["frame"]
+```
+
+Each particle contributes `m (|r|² Id − r rᵀ)` about the current origin.
+`result["I"]` and the ascending principal moments have units of M☉ kpc².
+Column `axes[:, i]` belongs to `moments[i]`. The axes form a right-handed
+orthonormal frame. Signs are arbitrary and axes in a degenerate subspace
+are non-unique. Apply any temporary centring transform to the whole pipeline.
+
+For a segmented galaxy image, supply linear flux per pixel. Set
+`surface_brightness=True` on either method to integrate over bin areas.
+
+```python
+import numpy as np
+from pynbodyext.plot.image import ImageData
+
+image = ImageData(np.array([[1, 0], [0, 3]]))
+segment = np.ones(image.shape, dtype=bool)
+stats = image.process.morphology
+print(stats.gini(mask=segment), stats.m20(mask=segment))  # 0.83333, -0.60206
+```
+
+True pixels with finite values enter the measurement. Gini uses absolute
+fluxes and requires two pixels. M20 requires nonnegative fluxes and uses
+pixel centres in compatible spatial units. It sums the brightest whole
+pixels to at least 20% of the flux, including ties. Zero total flux or a
+zero total second moment makes the respective measurement undefined.
+
+Run [the four-particle example](docs/galaxy_quickstart.py) to compare two
+[histories by redshift](docs/database.md#compare-two-histories-by-redshift),
+set a particle budget on batches and plot a SubLink merger tree.
+
 ### Profiles
 
 `Bin1D` (and `BinND`, for a second axis) bins a snapshot's particles; the result
