@@ -1,0 +1,22 @@
+{
+  "id": "TASK-0008",
+  "type": "task",
+  "status": "review",
+  "title_en": "Reduce SQLite setup costs and measure cross-platform CI time",
+  "title_zh": "降低 SQLite 建库开销并对比跨平台 CI 耗时",
+  "owner": "",
+  "issue": 0,
+  "created": "2026-12-17",
+  "updated": "2026-12-17",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": [
+    "SPIKE-0004",
+    "TASK-0007"
+  ],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

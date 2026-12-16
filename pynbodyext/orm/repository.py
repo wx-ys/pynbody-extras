@@ -23,6 +23,7 @@ from sqlalchemy.orm import Load, Session, contains_eager, joinedload, sessionmak
 from pynbodyext.core.calculate.result.signature import CalculatorSignature
 from pynbodyext.core.calculate.store import RESULT_STORE_SCHEMA, RecordRef, ResultStore
 from pynbodyext.core.calculate.store.identity import sim_identity_key
+from pynbodyext.core.calculate.store.sqlalchemy_store import _create_tables
 
 from .catalogues import CatalogueObjectKey, catalogue_identity_key, typed_object_key, validate_kind
 from .environment import execution_context_json, validate_execution_metadata
@@ -141,7 +142,8 @@ class AnalysisRepository:
                 raise TypeError("loader bindings must be callable")
         self._sessions = sessionmaker(self.engine, expire_on_commit=False)
         if create:
-            Base.metadata.create_all(self.engine)
+            with self.engine.begin() as connection:
+                _create_tables(connection, Base.metadata)
 
     def session(self) -> Session:
         """Open a caller-owned session; use a context manager and explicit commit."""

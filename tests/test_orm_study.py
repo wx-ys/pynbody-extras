@@ -28,10 +28,8 @@ def api():
 
 
 @pytest.fixture
-def env(tmp_path):
-    payload_url = f"sqlite:///{tmp_path / 'payload.sqlite'}"
-    metadata_url = f"sqlite:///{tmp_path / 'metadata.sqlite'}"
-    store = SQLAlchemyResultStore(payload_url)
+def env(tmp_path, metadata_url, payload_url):
+    store = SQLAlchemyResultStore(payload_url, create=False)
     calls, multiplier = [], [1]
 
     def loader(uri):
@@ -43,7 +41,7 @@ def env(tmp_path):
         sim._filename = uri
         return sim
 
-    repo = orm.AnalysisRepository(metadata_url, stores={"results": store}, loaders={"default": loader})
+    repo = orm.AnalysisRepository(metadata_url, stores={"results": store}, loaders={"default": loader}, create=False)
     identities = [LogicalSnapshotIdentity("project", "sim", str(i)) for i in (1, 2)]
     inputs = [repo.register_input(identity, location=str(tmp_path / f"snap{i}"))
               for i, identity in enumerate(identities, 1)]

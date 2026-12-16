@@ -27,11 +27,12 @@ from pynbodyext.core.calculate.runtime.sim_identity import particle_index_digest
 from pynbodyext.core.calculate.store import RecordRef, SQLAlchemyResultStore
 from pynbodyext.core.calculate.store.base import ResultRecord, SignatureMismatchError, _check_record
 from pynbodyext.core.calculate.store.identity import sim_identity_key
+from pynbodyext.core.calculate.store.sqlalchemy_store import _create_tables
 from pynbodyext.core.calculate.study.definition import ObjectRef  # noqa: TC001 - runtime study_batches annotations
 from pynbodyext.core.calculate.study.table import SavedResultRef
 from pynbodyext.orm import AnalysisRepository
 from pynbodyext.orm.loading import parse_input_identity
-from pynbodyext.orm.models import DataLocation, DataObject, Recipe, Selection
+from pynbodyext.orm.models import Base as OrmBase, DataLocation, DataObject, Recipe, Selection
 from pynbodyext.orm.selections import SELECTION_SCHEMA, SelectionSpec, descriptor_key, materialize_indices
 
 from ._query_batch import key_batches
@@ -136,8 +137,8 @@ class _CurrentResult:
 class _TrackedStore(SQLAlchemyResultStore):
     """Record the already-encoded receipt before the owning store commits bytes."""
 
-    def __init__(self, engine: Any, repo_session: Any, *, create: bool) -> None:
-        super().__init__(engine, create=create)
+    def __init__(self, engine: Any, repo_session: Any) -> None:
+        super().__init__(engine, create=False)
         self._session = repo_session
         self.pending: ContextVar[str | None] = ContextVar(f"save_{id(self)}", default=None)
 
@@ -199,15 +200,17 @@ class Database:
         self._engine = create_engine(url)
         try:
             self._repo = AnalysisRepository(
-                self._engine, allow_path_inputs=True, loaders={"default": pynbody.load}, create=not read_only
+                self._engine, allow_path_inputs=True, loaders={"default": pynbody.load}, create=False
             )
+            self._store = _TrackedStore(self._engine, self._repo.session)
             if not read_only:
-                Base.metadata.create_all(self._engine)
                 with self._engine.begin() as connection:
-                    connection.execute(
-                        insert(DatabaseNamespace).values(id=1, uuid=str(uuid.uuid4())).on_conflict_do_nothing()
-                    )
-            self._store = _TrackedStore(self._engine, self._repo.session, create=not read_only)
+                    _create_tables(connection, OrmBase.metadata, Base.metadata, self._store._metadata)
+                    namespace = select(DatabaseNamespace.id).where(DatabaseNamespace.id == 1)
+                    if connection.scalar(namespace) is None:
+                        connection.execute(
+                            insert(DatabaseNamespace).values(id=1, uuid=str(uuid.uuid4())).on_conflict_do_nothing()
+                        )
             self._repo._bind_store("default", self._store)
         except BaseException:
             self._engine.dispose()

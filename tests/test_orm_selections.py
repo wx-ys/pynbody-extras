@@ -50,14 +50,14 @@ class Explodes(PropertyBase):
 
 
 @pytest.fixture
-def env(tmp_path):
-    store = SQLAlchemyResultStore(f"sqlite:///{tmp_path / 'payload.sqlite'}")
+def env(tmp_path, metadata_url, payload_url):
+    store = SQLAlchemyResultStore(payload_url, create=False)
     repos = []
     identity = LogicalSnapshotIdentity("project", "sim", "099", revision="r1")
     path = tmp_path / "snap"
     def make(loader=snapshot):
         repo = orm.AnalysisRepository(
-            f"sqlite:///{tmp_path / 'metadata.sqlite'}", stores={"results": store}, loaders={"default": loader}
+            metadata_url, stores={"results": store}, loaders={"default": loader}, create=False
         )
         repos.append(repo)
         return repo

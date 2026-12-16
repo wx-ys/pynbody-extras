@@ -44,4 +44,15 @@ jobs:
           uv run --no-sync ruff check --no-fix pynbodyext
           uv run --no-sync python -m mypy pynbodyext
       - name: Test calculators, SQLite, packaging and native code
-        run: uv run --no-sync python -m pytest -m "not data" -q -rs
+        id: pytest
+        run: >-
+          uv run --no-sync python -m pytest -m "not data" -q -rs
+          --durations=30 --durations-min=0.2
+          --junitxml="${{ runner.temp }}/pytest-results.xml"
+      - name: Upload pytest results
+        if: ${{ !cancelled() && steps.pytest.outcome != 'skipped' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: pytest-${{ matrix.os }}
+          path: ${{ runner.temp }}/pytest-results.xml
+          if-no-files-found: error

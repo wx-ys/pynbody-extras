@@ -62,10 +62,14 @@ def test_grouped_members_keep_only_their_parents_and_unpinned_children(tmp_path)
     with pe.Database(tmp_path / "db") as db:
         snap = db.register(sim, simulation="box", snapshot="99")
         direct = snap.members.register("dm")
+        outputs = {}
         for i in range(8):
             shift = ShiftPosTo(np.array([float(i), 0.0, 0.0]))
-            ParamSum("mass").transform(shift).filter(FamilyFilter("dm")).run(snap)
+            outputs[f"mass_{i}"] = ParamSum("mass").transform(shift).filter(FamilyFilter("dm"))
+        Pipeline(outputs).run(snap)
         grouped = snap.members["dm"]
+        assert len(grouped.origins) == 9  # direct plus eight transformed origins exceed the bind limit
+        assert len(db.runs) == 1
         pinned = direct.members.register(MassBelow())
         unpinned = grouped.members.register(MassBelow())
         # Same parent input, but a filter outside this group.
