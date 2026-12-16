@@ -147,6 +147,25 @@ ParamContain(0.5, "r", "mass")<prop>
 一个 calculator 可以复用为另一个 calculator 的输入：上面的 `re**2` 是
 calculator 值输入，运行时自动解析，不需要手动安排计算顺序。
 
+### 球壳流率与粒子 ID
+
+在已对准星系中心并扣除系统速度的快照上，可以测量气体通过球壳向外流动的速率。
+下面还演示了如何按 ID 查找粒子。
+
+```python
+from pynbodyext.filters import FamilyFilter
+from pynbodyext.properties import RadialMassFlux
+from pynbodyext.util.arrays import match_ids
+
+outflow = RadialMassFlux("9 kpc", "11 kpc", direction="outflow").filter(FamilyFilter("gas"))
+rate = outflow(sim)  # Msol/yr
+i, j = match_ids([42, 7, 18], [18, 99, 42, 18])
+assert i.tolist() == [2, 0, 2] and j.tolist() == [0, 2, 3]
+```
+
+球壳包含内边界，排除外边界。流入为负，流出为正，默认的 `direction="net"` 将两者相加。
+`match_ids` 要求参考 ID 唯一，按查询顺序返回两侧索引，保留重复查询并跳过缺失项。
+
 ### Profile
 
 `Bin1D`（以及用于第二轴的 `BinND`）对 snapshot 的粒子分箱；结果按名称回答每个
