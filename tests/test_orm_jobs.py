@@ -70,8 +70,8 @@ def registry():
 
 
 @pytest.fixture
-def env(tmp_path):
-    store = SQLAlchemyResultStore(f"sqlite:///{tmp_path / 'payload.sqlite'}")
+def env(tmp_path, metadata_url, payload_url):
+    store = SQLAlchemyResultStore(payload_url, create=False)
     repos = []
     calls = []
     RegisteredTotal.calls = 0
@@ -80,7 +80,8 @@ def env(tmp_path):
         return snapshot(uri)
     def make(*, loaders=None, stores=None):
         repo = orm.AnalysisRepository(
-            f"sqlite:///{tmp_path / 'metadata.sqlite'}",
+            metadata_url,
+            create=False,
             stores={"results": store} if stores is None else stores,
             loaders={"default": loader} if loaders is None else loaders,
         )

@@ -26,12 +26,51 @@ from typing import TYPE_CHECKING, Any, cast
 from .base import RecordRef, ResultRecord, ResultStore, SignatureMismatchError, _record_key, _sig_text
 
 if TYPE_CHECKING:
-    from sqlalchemy.engine import Engine
+    from sqlalchemy import MetaData
+    from sqlalchemy.engine import Connection, Engine
 
 _IMPORT_ERROR = (
     "SQLAlchemy is required for SQLAlchemyResultStore. "
     "Install it with `pip install pynbodyext[store]` or `uv add --extra store pynbodyext`."
 )
+
+
+def _create_tables(connection: Connection, *schemas: MetaData) -> None:
+    """Create related tables inside the caller's transaction, including SQLite DDL."""
+    if connection.dialect.name == "sqlite":
+        from sqlite3 import Connection as SQLiteConnection
+
+        from sqlalchemy import inspect
+
+        # Avoid taking a writer lock for a normal reopen. If anything is
+        # missing, create_all checks again after we acquire the lock, since
+        # another opener may have finished building the schema meanwhile.
+        inspector = inspect(connection)
+        if not connection.get_execution_options().get("schema_translate_map"):
+            existing = set(inspector.get_table_names())
+            if all(schema.tables.keys() <= existing for schema in schemas):
+                return
+        # Use the dialect's own lookup for attached databases, views and
+        # names that differ only in case before requesting a write lock.
+        if all(
+            inspector.has_table(table.name, schema=connection.schema_for_object(table))
+            for schema in schemas
+            for table in schema.tables.values()
+        ):
+            return
+
+        # Legacy sqlite3 only begins automatically for DML. Respect a
+        # caller-supplied BEGIN hook or an explicitly autocommitting driver.
+        driver = connection.connection.driver_connection
+        if (
+            isinstance(driver, SQLiteConnection)
+            and not driver.in_transaction
+            and driver.isolation_level is not None
+            and getattr(driver, "autocommit", None) is not True
+        ):
+            connection.exec_driver_sql("BEGIN IMMEDIATE")
+    for schema in schemas:
+        schema.create_all(connection)
 
 
 class SQLAlchemyResultStore(ResultStore):
@@ -90,7 +129,8 @@ class SQLAlchemyResultStore(ResultStore):
             Column("version_id", String(36), nullable=False),
         )
         if create:
-            self._metadata.create_all(self.engine)
+            with self.engine.begin() as connection:
+                _create_tables(connection, self._metadata)
 
     def _put(self, record: ResultRecord) -> RecordRef:
         # Save the immutable version and replace the current cache pointer in

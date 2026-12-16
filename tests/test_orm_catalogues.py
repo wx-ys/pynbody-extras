@@ -15,8 +15,8 @@ from pynbodyext.core.calculate.store import InMemoryResultStore
 
 
 @pytest.fixture
-def repo(tmp_path):
-    repository = orm.AnalysisRepository(f"sqlite:///{tmp_path / 'catalogues.sqlite'}")
+def repo(metadata_url):
+    repository = orm.AnalysisRepository(metadata_url, create=False)
     yield repository
     repository.engine.dispose()
 

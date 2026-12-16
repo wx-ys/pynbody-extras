@@ -57,6 +57,44 @@ def _data_marked_tests_have_data(request):
         request.getfixturevalue("_test_data")
 
 
+@pytest.fixture(scope="session")
+def _metadata_schema(tmp_path_factory):
+    """Cache only empty schema bytes, never a live engine or a Database UUID."""
+    pytest.importorskip("sqlalchemy")
+    from pynbodyext.orm import AnalysisRepository
+
+    path = tmp_path_factory.mktemp("orm") / "metadata.sqlite"
+    repo = AnalysisRepository(f"sqlite:///{path}")
+    repo.engine.dispose()
+    return path.read_bytes()
+
+
+@pytest.fixture(scope="session")
+def _payload_schema(tmp_path_factory):
+    pytest.importorskip("sqlalchemy")
+    from pynbodyext.core.calculate.store import SQLAlchemyResultStore
+
+    path = tmp_path_factory.mktemp("store") / "payload.sqlite"
+    store = SQLAlchemyResultStore(f"sqlite:///{path}")
+    store.engine.dispose()
+    return path.read_bytes()
+
+
+@pytest.fixture
+def metadata_url(tmp_path, _metadata_schema):
+    """Give each ORM test its own writable file, including on parallel workers."""
+    path = tmp_path / "metadata.sqlite"
+    path.write_bytes(_metadata_schema)
+    return f"sqlite:///{path}"
+
+
+@pytest.fixture
+def payload_url(tmp_path, _payload_schema):
+    path = tmp_path / "payload.sqlite"
+    path.write_bytes(_payload_schema)
+    return f"sqlite:///{path}"
+
+
 @pytest.fixture(scope="function")
 def snap(_test_data):
     """
