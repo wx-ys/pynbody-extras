@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import copy
 import dataclasses
+from collections.abc import Mapping  # noqa: TC003 - inherited class annotations
 from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any, ClassVar, Generic, TypeVar, cast, overload
 
@@ -48,21 +49,21 @@ from pynbodyext.core.calculate.params import (
 from pynbodyext.core.calculate.params.fields import record_init_value
 from pynbodyext.core.calculate.result.enums import (
     BuiltinKinds,
+    CachePolicy,
     ErrorPolicy,
     RecordPolicy,
 )
+from pynbodyext.core.calculate.runtime.options import RunOptions  # noqa: TC001 - inherited class annotations
+from pynbodyext.core.calculate.runtime.scopes import ScopeSpec  # noqa: TC001 - inherited class annotations
 from pynbodyext.util._type import Self, TypeVarTuple, Unpack
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
-
-    from pynbodyext.core.calculate.result.enums import CachePolicy, NodeKind
+    from pynbodyext.core.calculate.result.enums import NodeKind
     from pynbodyext.core.calculate.result.result import Result
     from pynbodyext.core.calculate.result.signature import CalculatorSignature
     from pynbodyext.core.calculate.runtime.context import ExecutionContext
     from pynbodyext.core.calculate.runtime.input import NodeInput
-    from pynbodyext.core.calculate.runtime.options import RunOptionKwargs, RunOptions
-    from pynbodyext.core.calculate.runtime.scopes import ScopeSpec
+    from pynbodyext.core.calculate.runtime.options import RunOptionKwargs
     from pynbodyext.core.calculate.runtime.sim_identity import SimIdentityProvider
     from pynbodyext.core.calculate.store.base import ResultStore
     from pynbodyext.util._type import SingleElementArray, UnitLike

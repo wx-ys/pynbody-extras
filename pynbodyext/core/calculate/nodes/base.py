@@ -92,6 +92,7 @@ from __future__ import annotations
 
 import warnings
 from abc import ABC
+from collections.abc import Mapping  # noqa: TC003 - inherited class annotations
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -111,6 +112,7 @@ from pynbodyext.core.calculate.nodes.mixins import (
     _CalculatorRunMixin,
     _CalculatorSignatureMixin,
 )
+from pynbodyext.core.calculate.params import DynamicParamSpec  # noqa: TC001 - inherited class annotations
 from pynbodyext.core.calculate.params.fields import Param
 from pynbodyext.core.calculate.result.enums import (
     BuiltinKinds,
@@ -125,9 +127,8 @@ from pynbodyext.core.calculate.runtime.scopes import ScopeSpec
 from pynbodyext.util._type import TypeVarTuple, Unpack, dataclass_transform
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping
+    from collections.abc import Callable
 
-    from pynbodyext.core.calculate.params import DynamicParamSpec
     from pynbodyext.core.calculate.runtime.context import ExecutionContext
     from pynbodyext.core.calculate.runtime.engine import EvalEngine
     from pynbodyext.core.calculate.runtime.input import NodeInput

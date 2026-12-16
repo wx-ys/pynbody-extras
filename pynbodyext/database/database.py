@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import uuid
+from collections.abc import Iterable, Iterator, Mapping  # noqa: TC003 - runtime study_batches annotations
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import asdict, dataclass, replace
@@ -18,6 +19,7 @@ from sqlalchemy.engine import URL
 
 from pynbodyext.core.calculate.bins.archive import bin_summaries
 from pynbodyext.core.calculate.interfaces import DATABASE_CONTEXT, SavedInput, is_stable_sim_identity
+from pynbodyext.core.calculate.nodes.base import CalculatorBase  # noqa: TC001 - runtime study_batches annotations
 from pynbodyext.core.calculate.result.signature import CalculatorSignature
 from pynbodyext.core.calculate.runtime.logical_identity import ConfiguredSnapshotIdentity, LogicalSnapshotIdentity
 from pynbodyext.core.calculate.runtime.persistence import capture_input, execute, validate_particle_space
@@ -25,6 +27,7 @@ from pynbodyext.core.calculate.runtime.sim_identity import particle_index_digest
 from pynbodyext.core.calculate.store import RecordRef, SQLAlchemyResultStore
 from pynbodyext.core.calculate.store.base import ResultRecord, SignatureMismatchError, _check_record
 from pynbodyext.core.calculate.store.identity import sim_identity_key
+from pynbodyext.core.calculate.study.definition import ObjectRef  # noqa: TC001 - runtime study_batches annotations
 from pynbodyext.core.calculate.study.table import SavedResultRef
 from pynbodyext.orm import AnalysisRepository
 from pynbodyext.orm.loading import parse_input_identity
@@ -45,18 +48,25 @@ from .models import (
     StudyDefinitionRow,
     StudyName,
 )
+from .objects import Input
 from .particle_cache import ParticleCache, isolated_root
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Iterator, Mapping
-
-    from pynbodyext.core.calculate.nodes.base import CalculatorBase
-    from pynbodyext.core.calculate.study.definition import ObjectRef
-
     from .catalogues import Catalogue
-    from .objects import Input
     from .study import Study
     from .trees import StoredTree
+else:
+    from typing import ForwardRef
+
+    # study imports the database error types. Defer the reverse lookup until
+    # the caller asks for a Study or inspects the return type.
+    Study = ForwardRef("_study_type()")
+
+
+def _study_type() -> type[Study]:
+    from .study import Study
+
+    return Study
 
 
 def encode_input(value: SavedInput, *, selection_id: int | None = None) -> str:
@@ -246,9 +256,7 @@ class Database:
 
     def study(self, *, objects: Any, calculations: Any) -> Any:
         """Freeze an ordered grid of exact registered inputs and calculators."""
-        from .study import Study
-
-        return Study.create(self, objects, calculations)
+        return _study_type().create(self, objects, calculations)
 
     def study_batches(
         self,
@@ -498,8 +506,6 @@ class Database:
         logical = LogicalSnapshotIdentity(self.project, simulation, snapshot, revision, loader)
         provider = ConfiguredSnapshotIdentity({sim.filename: logical})
         data = self._record_input(capture_input(sim, provider))
-        from .objects import Input
-
         return Input(self, data.id)
 
     def _attach(self, result: Any, desc: SavedInput, signature: CalculatorSignature) -> Any:
@@ -714,8 +720,6 @@ class Database:
         return pk
 
     def _registered_input(self, signature: tuple[Any, ...]) -> Any:
-        from .objects import Input
-
         pk = self._input_id(sim_identity_key(signature))
         return None if pk is None else Input(self, pk)
 
@@ -829,8 +833,6 @@ class Database:
         self._check()
         if mode != "manual":
             self._check_write()
-        from .objects import Input
-
         if isinstance(source, Input):
             if source._database is not self:
                 raise ValueError("input belongs to another database")

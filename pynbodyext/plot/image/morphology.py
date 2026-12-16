@@ -9,13 +9,9 @@ resolutions require care.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
-from .data import as_image
+from ._types import MapLike, MaskLike  # noqa: TC001 - runtime morphology annotations
+from .data import ImageData, as_image  # noqa: F401 - MapLike and MaskLike reference ImageData
 from .ops import MorphologyOps
-
-if TYPE_CHECKING:
-    from ._types import MapLike, MaskLike
 
 __all__ = ["MorphologyOps", "gini", "m20"]
 

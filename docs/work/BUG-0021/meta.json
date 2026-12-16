@@ -1,0 +1,23 @@
+{
+  "id": "BUG-0021",
+  "type": "bug",
+  "status": "review",
+  "title_en": "Tolerate inertia roundoff and resolve deferred public annotations",
+  "title_zh": "容忍惯量矩阵舍入误差并支持公开接口的延迟类型解析",
+  "owner": "",
+  "issue": 0,
+  "created": "2026-12-16",
+  "updated": "2026-12-16",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": [
+    "FEAT-0030",
+    "FEAT-0031",
+    "TASK-0007"
+  ],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

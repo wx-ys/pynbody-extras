@@ -1,5 +1,7 @@
 """Physical inertia and the principal frame of a selected particle distribution."""
 
+from typing import get_type_hints
+
 import numpy as np
 import pynbody
 import pytest
@@ -11,6 +13,12 @@ from pynbodyext.core.calculate.store import InMemoryResultStore
 from pynbodyext.filters import FamilyFilter
 from pynbodyext.properties import InertiaTensor, PrincipalAxes
 from pynbodyext.transforms import ShiftPosTo
+
+
+def test_tensor_calculate_annotations_resolve_at_runtime():
+    hints = get_type_hints(InertiaTensor.calculate)
+    assert hints["sim"] is pynbody.snapshot.SimSnap
+    assert hints["return"] is SimArray
 
 
 @pytest.fixture
@@ -117,6 +125,51 @@ def test_mass_field_requires_one_mass_per_particle(particles):
 def test_axes_reject_invalid_source_matrices(matrix):
     with pytest.raises(ValueError, match="symmetric"):
         PrincipalAxes(source=InertiaTensor()).process(SimArray(matrix, "Msol kpc^2"))
+
+
+@pytest.mark.parametrize("dtype, scale", [(np.float32, 1e-24), (np.float64, 1e-200), (np.float64, 9e307)])
+def test_axes_average_roundoff_in_both_triangles_at_the_input_scale(dtype, scale):
+    matrix = np.diag(np.array([1, 1.5, 1.75], dtype=dtype)) * scale
+    noise = np.finfo(dtype).eps * scale
+    matrix[0, 1], matrix[1, 0] = noise, -noise
+    value = SimArray(matrix, "kg m^2")
+    original = matrix.copy()
+    with np.errstate(over="raise"):
+        moments, axes = PrincipalAxes(source=InertiaTensor()).process(value)
+    np.testing.assert_array_equal(value, original)
+    assert moments.units == value.units
+    np.testing.assert_allclose(moments, original.diagonal(), rtol=1e-14, atol=0)
+    np.testing.assert_array_equal(abs(axes), np.eye(3))
+
+
+def test_axes_reconstruct_the_symmetric_part_instead_of_either_triangle():
+    matrix = np.array([[2, 0.25, -0.5], [0.25, 2.5, 0.375], [-0.5, 0.375, 3]], dtype=np.float32)
+    matrix[0, 1] = np.nextafter(matrix[0, 1], np.float32(1))
+    expected = (matrix.astype(float) + matrix.T) / 2
+    moments, axes = PrincipalAxes(source=InertiaTensor()).process(SimArray(matrix, "Msol kpc^2"))
+    np.testing.assert_allclose(axes @ np.diag(moments) @ axes.T, expected, rtol=1e-13)
+
+
+def test_single_precision_skew_can_perturb_a_zero_principal_moment():
+    matrix = np.array([[1, 1, 0], [1, 1, 0], [0, 0, 2]], dtype=np.float32)
+    matrix[0, 1] = np.nextafter(np.float32(1), np.float32(2))
+    calc = PrincipalAxes(source=InertiaTensor())
+    moments, _ = calc.process(SimArray(matrix, "Msol kpc^2"))
+    np.testing.assert_allclose(moments, [0, 2, 2], rtol=1e-7)
+    matrix[0, 0] -= 1e-3
+    with pytest.raises(ValueError, match="negative"):
+        calc.process(SimArray(matrix, "Msol kpc^2"))
+
+
+def test_axes_reject_significant_skew_even_in_tiny_or_integer_matrices():
+    small = np.eye(3) * 1e-40
+    small[0, 1] = 1e-48
+    # A float64 cast would erase this mismatch.
+    large = np.eye(3, dtype=np.int64) * 2**54
+    large[0, 1], large[1, 0] = 2**53, 2**53 + 1
+    for matrix in (small, large):
+        with pytest.raises(ValueError, match="symmetric"):
+            PrincipalAxes(source=InertiaTensor()).process(SimArray(matrix, "kg m^2"))
 
 
 def test_axes_require_inertia_dimensions_and_preserve_compatible_units():

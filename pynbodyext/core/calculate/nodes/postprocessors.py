@@ -22,6 +22,8 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Any, Generic, TypeVar
 
+from pynbody.snapshot import SimSnap  # noqa: TC002 - public calculate annotation
+
 from pynbodyext.core.calculate.params.fields import Param, collect_param_specs
 from pynbodyext.core.calculate.result.enums import RevertPolicy
 
@@ -29,8 +31,6 @@ from .base import CalculatorBase
 from .properties import PropertyBase
 
 if TYPE_CHECKING:
-    from pynbody.snapshot import SimSnap
-
     from pynbodyext.core.calculate.runtime import ExecutionContext, NodeInput
 
 T = TypeVar("T")

@@ -1,16 +1,13 @@
 """Three-dimensional rotational inertia in the active particle frame."""
 
-from __future__ import annotations
-
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import numpy as np
 from pynbody.array import SimArray
+from pynbody.snapshot import SimSnap
 
-from pynbodyext.calculate import PostprocessorBase, PropertyBase
-
-if TYPE_CHECKING:
-    from pynbody.snapshot import SimSnap
+# The generated PrincipalAxes constructor inherits source's Param annotation.
+from pynbodyext.calculate import CalculatorBase, Param, PostprocessorBase, PropertyBase  # noqa: F401
 
 __all__ = ["InertiaTensor", "PrincipalAxes"]
 
@@ -70,6 +67,31 @@ class InertiaTensor(PropertyBase[SimArray]):
         return SimArray(inertia, "Msol kpc^2")
 
 
+def _symmetric_tensor(value: SimArray) -> tuple[np.ndarray, float]:
+    """Return the symmetric part and a bound on the eigenvalue perturbation."""
+    matrix = np.asarray(value)
+    error = "Expected a finite, real, symmetric 3 by 3 tensor."
+    if matrix.shape != (3, 3) or matrix.dtype.kind not in "iuf" or not np.isfinite(matrix).all():
+        raise ValueError(error)
+    # Compare integers before a potentially lossy conversion. This path also
+    # handles zero tensors without dividing by a vanishing scale.
+    if np.array_equal(matrix, matrix.T):
+        return matrix.astype(float, copy=False), 0.0
+    if matrix.dtype.kind != "f":
+        raise ValueError(error)
+    # Normalize before subtracting to avoid overflow for opposite signs.
+    scale = np.max(np.abs(matrix))
+    scaled = matrix / scale
+    skew = np.max(np.abs(scaled - scaled.T))
+    if skew > 8 * np.finfo(matrix.dtype).eps:
+        raise ValueError(error)
+    matrix = matrix.astype(float, copy=False)
+    half = matrix * 0.5
+    # Each row changes by at most two half-differences. Preserve equal
+    # entries exactly, including subnormal values on the diagonal.
+    return np.where(matrix == matrix.T, matrix, half + half.T), float(skew * scale)
+
+
 @PostprocessorBase.dataclass
 class PrincipalAxes(PostprocessorBase[tuple[SimArray, np.ndarray]]):
     """Diagonalize a three-dimensional inertia tensor.
@@ -78,7 +100,10 @@ class PrincipalAxes(PostprocessorBase[tuple[SimArray, np.ndarray]]):
     ----------
     source : calculator, keyword-only
         A calculator such as InertiaTensor returning a real symmetric
-        3 by 3 SimArray with units of mass times length squared.
+        3 by 3 SimArray with units of mass times length squared. Floating
+        entries across the diagonal are averaged if they differ by at most
+        eight input machine epsilons times the largest absolute entry.
+        Integer tensors must be exactly symmetric.
 
     Returns
     -------
@@ -104,17 +129,10 @@ class PrincipalAxes(PostprocessorBase[tuple[SimArray, np.ndarray]]):
             raise TypeError("PrincipalAxes requires a SimArray with inertia units.")
         # Validate the dimensions while keeping the caller's units.
         value.units.ratio("Msol kpc^2")
-        matrix = np.asarray(value)
-        if (
-            matrix.shape != (3, 3)
-            or matrix.dtype.kind not in "iuf"
-            or not np.isfinite(matrix).all()
-            or not np.array_equal(matrix, matrix.T)
-        ):
-            raise ValueError("Expected a finite, real, symmetric 3 by 3 tensor.")
-        moments, axes = np.linalg.eigh(matrix.astype(float, copy=False))
+        matrix, correction = _symmetric_tensor(value)
+        moments, axes = np.linalg.eigh(matrix)
         # A point or a line through the origin has a true zero moment.
-        tolerance = 8 * np.finfo(float).eps * np.max(np.abs(moments))
+        tolerance = correction + 8 * np.finfo(float).eps * np.max(np.abs(moments))
         if moments[0] < -tolerance:
             raise ValueError("Inertia tensors cannot have negative principal moments.")
         np.maximum(moments, 0, out=moments)

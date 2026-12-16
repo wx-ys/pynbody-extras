@@ -1,18 +1,13 @@
 """Instantaneous flow measurements in the current particle frame."""
 
-from __future__ import annotations
-
-from typing import TYPE_CHECKING, Any, Literal
+from typing import Any, Literal
 
 import numpy as np
 from pynbody.array import SimArray
+from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import Param, PropertyBase
-
-if TYPE_CHECKING:
-    from pynbody.snapshot import SimSnap
-
-    from pynbodyext.filters.filt import ValueLike
+from pynbodyext.filters.filt import ValueLike
 
 __all__ = ["RadialMassFlux"]
 
