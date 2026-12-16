@@ -26,13 +26,14 @@ same operations as methods, grouped by family::
 
     image.ImageData.from_bins(bins2d, "vz.mean").smooth.gaussian(fwhm=2).display.imshow(colorbar=True)
 
-The annotations here are deferred (PEP 563) and name types this package imports
-lazily — matplotlib's artist classes when you draw, the calculator's binned-result
-types when you bin — so a tool that reads them resolves through
-:func:`resolve_type_hints` rather than a bare ``typing.get_type_hints``.
+The morphology functions and methods support ``typing.get_type_hints`` directly.
+Use :func:`resolve_type_hints` for annotations that also refer to lazily loaded
+Matplotlib artists or calculator binning results.
 """
 
-from ._types import resolve_type_hints
+from pynbodyext.util._type import register_annotation_names
+
+from ._types import MaskLike, resolve_type_hints
 from .adaptive import AdaptiveMap, adaptive_bin_map, adaptive_map_from_bins
 from .cmaps import (
     SAURON_POSITIONS,
@@ -53,6 +54,10 @@ from .noise import add_noise, add_poisson_noise
 from .ops import ImageDataView, ImageOps
 from .psf import convolve_psf, deconvolve_psf, gaussian_psf, normalize_psf, richardson_lucy, wiener_deconvolve
 from .smooth import STRETCHES, box_smooth, downsample, gaussian_smooth, median_filter, normalize
+
+# ImageData depends on the view classes. Publish its annotation names once
+# the views and the concrete class have both finished loading.
+register_annotation_names(ImageData=ImageData, MaskLike=MaskLike)
 
 __all__ = [
     "COLORBAR_LOCATIONS",

@@ -2,18 +2,40 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping  # noqa: TC003 - runtime layout annotations
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
-
     from matplotlib.axes import Axes
+else:
+    from typing import ForwardRef
 
-    from pynbodyext.core.sublink import Key, SubLinkTree
+    def _axes_type():
+        from matplotlib.axes import Axes
+
+        return Axes
+
+    # Reading layout annotations alone should not initialize the drawing stack.
+    Axes = ForwardRef("_axes_type()")
+
+Key = tuple[int, int]
 
 __all__ = ["MergerTreeLayout", "layout_merger_tree", "plot_merger_tree"]
+
+
+class _TreeNode(Protocol):
+    @property
+    def key(self) -> Key: ...
+
+
+class _Tree(Protocol):
+    """Read only the topology needed for drawing, independently of its owner."""
+
+    def __getitem__(self, key: Key, /) -> _TreeNode: ...
+    def progenitors(self, key: Key, /) -> tuple[_TreeNode, ...]: ...
+    def main_branch(self, key: Key, /) -> tuple[_TreeNode, ...]: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,7 +53,7 @@ class MergerTreeLayout:
     main_branch: tuple[Key, ...]
 
 
-def layout_merger_tree(tree: SubLinkTree, root: Key | None = None) -> MergerTreeLayout:
+def layout_merger_tree(tree: _Tree, root: Key | None = None) -> MergerTreeLayout:
     """Give each leaf one column, centring each later subhalo over its full span.
 
     Parameters
@@ -87,7 +109,7 @@ def layout_merger_tree(tree: SubLinkTree, root: Key | None = None) -> MergerTree
 
 
 def plot_merger_tree(
-    tree: SubLinkTree,
+    tree: _Tree,
     root: Key | None = None,
     *,
     ax: Axes | None = None,

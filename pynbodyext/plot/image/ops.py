@@ -49,6 +49,14 @@ if TYPE_CHECKING:
     from .noise import NoiseOps
     from .psf import PsfOps
     from .smooth import SmoothOps
+else:
+    from typing import ForwardRef
+
+    from pynbodyext.util._type import annotation_names  # noqa: F401 - evaluated by ForwardRef
+
+    # The image package registers these names after ImageData is defined.
+    ImageData = ForwardRef("annotation_names()['ImageData']")
+    MaskLike = ForwardRef("annotation_names()['MaskLike']")
 
 __all__ = ["OPERATIONS", "ImageDataView", "ImageOp", "ImageOps", "ProcessOps", "register_ops"]
 

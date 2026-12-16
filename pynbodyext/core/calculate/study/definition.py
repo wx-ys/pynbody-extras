@@ -4,18 +4,16 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Mapping  # noqa: TC003 - runtime calculations annotation
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any
+from typing import Any
 from uuid import UUID
 
 from pynbodyext.core.calculate.interfaces import is_stable_sim_identity
 from pynbodyext.core.calculate.result.signature import CalculatorSignature
 from pynbodyext.core.calculate.store.base import RecordRef
 from pynbodyext.core.calculate.store.identity import sim_identity_key
-
-if TYPE_CHECKING:
-    from collections.abc import Mapping
 
 DEFINITION_SCHEMA = "pynbodyext.database.study/v1"
 _TIMELINE_SCHEMA = "pynbodyext.database.study/v2"

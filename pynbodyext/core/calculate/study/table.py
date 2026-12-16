@@ -6,19 +6,22 @@ import json
 import math
 import os
 from bisect import bisect_left
+from collections.abc import Callable, Iterator, Mapping  # noqa: TC003 - runtime table annotations
 from copy import deepcopy
 from dataclasses import asdict, dataclass
 from decimal import Decimal
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import numpy as np
 from pynbody import units as pynbody_units
 
 from pynbodyext.core._sublink_io import validate_key
 from pynbodyext.core.calculate.result.result import ErrorInfo
+from pynbodyext.core.calculate.result.signature import CalculatorSignature  # noqa: TC001 - runtime table annotations
+from pynbodyext.core.calculate.store.base import RecordRef  # noqa: TC001 - runtime receipt annotation
 from pynbodyext.core.calculate.store.codec import ValueCodec
 from pynbodyext.core.calculate.store.identity import sim_identity_key
 
@@ -34,12 +37,6 @@ from .definition import (
     read_record_ref,
     unique_fields,
 )
-
-if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator, Mapping
-
-    from pynbodyext.core.calculate.result.signature import CalculatorSignature
-    from pynbodyext.core.calculate.store.base import RecordRef
 
 _SCHEMA = "pynbodyext.study.table/v1"
 _STATUSES = frozenset({"succeeded", "missing", "failed", "not_run", "incomplete"})

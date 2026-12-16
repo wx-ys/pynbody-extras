@@ -27,6 +27,26 @@ if TYPE_CHECKING:
     import numpy as np
     from numpy.typing import ArrayLike, NDArray
 
+    _IndexArray = NDArray[np.intp]
+else:
+    from typing import ForwardRef
+
+    # get_array and has_array work without loading NumPy. Only matching
+    # IDs or inspecting its signature should require the array types.
+    def _array_like():
+        from numpy.typing import ArrayLike
+
+        return ArrayLike
+
+    def _index_array():
+        import numpy as np
+        from numpy.typing import NDArray
+
+        return NDArray[np.intp]
+
+    ArrayLike = ForwardRef("_array_like()")
+    _IndexArray = ForwardRef("_index_array()")
+
 __all__ = ["get_array", "has_array", "match_ids"]
 
 
@@ -76,7 +96,7 @@ def _id_array(values: ArrayLike, name: str) -> NDArray[Any]:
     return array
 
 
-def match_ids(reference: ArrayLike, query: ArrayLike) -> tuple[NDArray[np.intp], NDArray[np.intp]]:
+def match_ids(reference: ArrayLike, query: ArrayLike) -> tuple[_IndexArray, _IndexArray]:
     """Locate particle or tracer IDs in query order.
 
     Parameters
