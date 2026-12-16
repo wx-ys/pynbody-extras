@@ -4,19 +4,18 @@
 from __future__ import annotations
 
 import argparse
-import json
 import re
 import shutil
 import subprocess
-import sys
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-if __package__:
-    from . import work_items as work
+if TYPE_CHECKING or __package__:
+    from . import render_index, work_items as work
 else:
+    import render_index
     import work_items as work
 
 PYPROJECT = work.ROOT / "pyproject.toml"
@@ -76,21 +75,14 @@ def archive_commit(folder: Path) -> str:
     return head
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--id", required=True, dest="item_id")
-    args = parser.parse_args()
-
-    if not work.ID_RE.fullmatch(args.item_id):
-        raise SystemExit(f"refusing to archive: invalid work item ID {args.item_id!r}")
-    folder = work.WORK / args.item_id
-    meta_path = folder / "meta.json"
-    if not meta_path.is_file():
+def completed_item(folder: Path) -> dict[str, Any]:
+    """Validate the source before doing any Git, ledger or index work."""
+    if not folder.is_dir():
         raise SystemExit(f"unknown work item: {folder}")
-
-    meta = json.loads(meta_path.read_text(encoding="utf-8"))
-    if meta.get("id") != args.item_id:
-        raise SystemExit(f"refusing to archive: meta.id does not match {args.item_id}")
+    try:
+        meta = work.load_item(folder / "meta.json")
+    except ValueError as exc:
+        raise SystemExit(f"refusing to archive: {exc}") from exc
     if meta.get("status") != "done":
         raise SystemExit("refusing to archive: status must be 'done'")
 
@@ -100,7 +92,18 @@ def main() -> None:
     for filename in ("en.md", "zh-CN.md", "handoff.md"):
         if not (folder / filename).is_file():
             raise SystemExit(f"refusing to archive: {folder / filename} is missing")
+    return meta
 
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--id", required=True, dest="item_id")
+    args = parser.parse_args()
+
+    if not work.ID_RE.fullmatch(args.item_id):
+        raise SystemExit(f"refusing to archive: invalid work item ID {args.item_id!r}")
+    folder = work.WORK / args.item_id
+    meta = completed_item(folder)
     head = archive_commit(folder)
     for path in work.HISTORY.glob("*.md"):
         if path.name.startswith("README"):
@@ -108,7 +111,7 @@ def main() -> None:
         if re.search(rf"\b{re.escape(args.item_id)}\b", path.read_text(encoding="utf-8")):
             raise SystemExit(f"refusing to archive: {args.item_id} is already in {path}")
 
-    month = completed[:7]
+    month = meta["completed"][:7]
     en_path, zh_path = work.history_paths(month)
     base = repo_url()
     short = head[:7]
@@ -124,15 +127,23 @@ def main() -> None:
     else:
         pr_link = "—"
 
+    # A done item is already invisible in the open queue. Publish before
+    # touching history and never replay that snapshot after other writers.
+    try:
+        render_index.write_index()
+        if work.load_item(folder / "meta.json") != meta:
+            raise ValueError(f"{args.item_id} changed during archive checks")
+    except (ValueError, KeyError) as exc:
+        raise SystemExit(f"refusing to archive: {exc}") from exc
+
     for path, chinese, title, details in (
         (en_path, False, meta.get("title_en", ""), details_en),
         (zh_path, True, meta.get("title_zh", ""), details_zh),
     ):
-        row = work.table_row(completed, args.item_id, meta["type"], title, commit_link, details, pr_link)
+        row = work.table_row(meta["completed"], args.item_id, meta["type"], title, commit_link, details, pr_link)
         append_row(path, row, month, chinese=chinese)
 
     shutil.rmtree(folder)
-    subprocess.run([sys.executable, str(work.ROOT / "scripts" / "render_index.py")], check=True, cwd=work.ROOT)
 
     print(f"archived {args.item_id} at {head}")
     print(f"history: {en_path.relative_to(work.ROOT)}")

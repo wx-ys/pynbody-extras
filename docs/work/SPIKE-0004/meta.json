@@ -1,7 +1,7 @@
 {
   "id": "SPIKE-0004",
   "type": "spike",
-  "status": "draft",
+  "status": "review",
   "title_en": "Review deferred import cycles and ORM transaction boundaries",
   "title_zh": "复核延迟导入循环和 ORM 事务边界",
   "owner": "",
@@ -12,7 +12,8 @@
   "resolution": null,
   "pr": null,
   "related": [
-    "TASK-0004"
+    "TASK-0004",
+    "TASK-0007"
   ],
   "locales": [
     "en",

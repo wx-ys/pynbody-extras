@@ -349,6 +349,49 @@ def test_imshow_compose_uses_the_style_norm_for_its_colour_bars() -> None:
         plt.close(fig)
 
 
+@pytest.mark.parametrize("scale", ["linear", "log"])
+def test_named_scale_uses_the_rendered_range_for_each_layer_and_draw(scale: str) -> None:
+    import matplotlib.pyplot as plt
+
+    from pynbodyext.plot.image import ImageData
+
+    style = MapStyle(cmap="inferno", norm=scale)
+    first = np.array([[2.0, 5.0], [8.0, 50.0]])
+    second = first * 100.0
+    for left, right in [(first, second), (second, first)]:
+        expected = compose_maps(left, right, style1=style, style2=style)
+        fig, ax = plt.subplots()
+        try:
+            artist = ImageData(left).process.compose.imshow(right, ax=ax, style=style, other_style=style)
+            np.testing.assert_array_equal(artist.get_array(), expected)
+            assert len(fig.axes) == 3
+            for bar, data in zip(fig.axes[1:], (left, right), strict=True):
+                assert bar.get_yscale() == scale
+                assert bar.get_ylim() == pytest.approx((data.min(), data.max()))
+            assert style.norm == scale
+        finally:
+            plt.close(fig)
+
+
+def test_compose_keeps_explicit_norm_identity_and_bounds() -> None:
+    import matplotlib.pyplot as plt
+    from matplotlib.colors import LogNorm
+
+    norm = LogNorm(vmin=1.0)
+    style = MapStyle(norm=norm)
+    data = np.array([[2.0, 5.0], [8.0, 50.0]])
+    fig, ax = plt.subplots()
+    try:
+        artist = imshow_compose(data, data, ax=ax, style1=style, style2=style)
+        assert style.norm is norm
+        assert norm.vmax == data.max()
+        np.testing.assert_array_equal(artist.get_array(), compose_maps(data, data, style1=style, style2=style))
+        for bar in fig.axes[1:]:
+            assert bar.get_ylim() == pytest.approx((1.0, 50.0))
+    finally:
+        plt.close(fig)
+
+
 def test_image_data_can_compose_with_another_image() -> None:
     from pynbodyext.plot.image import ImageData
 

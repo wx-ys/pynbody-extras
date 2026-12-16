@@ -294,6 +294,39 @@ def test_read_snapshot_pins_receipt_while_another_connection_refreshes(tmp_path)
             assert reader.results.where(calculator=recipe).one().ref.record_ref == refreshed[0]
 
 
+def test_context_targets_checked_once_per_receipt_and_rechecked_on_new_reads(tmp_path, monkeypatch):
+    from pynbodyext.database import member_storage
+    from pynbodyext.orm.models import Selection
+
+    sim = write_snapshot(tmp_path / "particles")
+    selected = Sphere(40.0)
+    mass = ParamSum("mass").filter(selected)
+    shift = ShiftPosTo(np.array([1.0, 0.0, 0.0]), move_all=False)
+    recipe = Pipeline({"two": mass & mass, "one": mass}).transform(shift)
+    with pe.Database(tmp_path / "db") as db:
+        first = recipe.run(sim[[0, 2]], database=db).store_ref
+        second = mass.transform(shift).run(sim[[0, 2]], database=db).store_ref
+        context = db.results.where(ref=first, output=("one",)).one().context
+        assert context.steps[0].target_indices == (0, 2)
+        targets = []
+        read = member_storage._read_target
+
+        def count_targets(session, target, frame):
+            targets.append(target)
+            return read(session, target, frame)
+
+        monkeypatch.setattr(member_storage, "_read_target", count_targets)
+        hits = db.results.where(context=context, uses=selected)
+        assert paths(hits) == [("two",), ("two",), ("one",), ()]
+        assert [hit.ref.record_ref for hit in hits] == [first, first, first, second]
+        assert len(targets) == 2
+        # A new request must see a corrupted target, even for the same pinned receipt.
+        with db._repo.session() as session, session.begin():
+            session.get(Selection, targets[0]).descriptor_key = "0" * 64
+        with pytest.raises(ValueError, match="descriptor"):
+            db.results.where(context=context, ref=first)
+
+
 def test_large_object_recipe_and_version_sets_share_one_read_snapshot(tmp_path):
     from test_database import CountMass
 
@@ -394,3 +427,27 @@ def test_global_discovery_batches_composite_subhalo_host_keys(tmp_path, monkeypa
         monkeypatch.setattr(db._store.codec, "decode", forbidden)
         hits = db.results.where(calculator=ParamSum("mass"))
         assert [(hit.object_locator, hit.host_locator, hit.ref.record_ref) for hit in hits] == expected
+
+
+@pytest.mark.parametrize("replacement,error", [(["broken"], TypeError), (True, ValueError), (1.0, ValueError)])
+def test_discovery_checks_typed_input_before_exposing_a_receipt(tmp_path, replacement, error):
+    import json
+
+    from pynbodyext.orm.models import DataObject
+
+    sim = write_snapshot(tmp_path / "snap")
+    halo = sim[[2, 0, 2]]
+    halo._halo_number = 1
+    with pe.Database(tmp_path / "db") as db:
+        with pytest.warns(UserWarning, match="replayable selection"):
+            ref = ParamSum("mass").run(halo).save(db)
+        assert db.results.where().one().ref.record_ref == ref
+        selected = next(iter(db.snapshots["snap"].selections))
+        with db._repo.session() as session, session.begin():
+            row = session.get(DataObject, selected.input_id)
+            identity = json.loads(row.identity_json)
+            identity[-2] = replacement
+            row.identity_json = json.dumps(identity)
+        for options in ({}, {"ref": ref}):
+            with pytest.raises(error, match="simulation identity|registered identity"):
+                db.results.where(**options)

@@ -411,3 +411,39 @@ def test_binnd_imshow_accepts_a_colorbar_request() -> None:
         assert "mass.sum" in fig.axes[1].get_ylabel()
     finally:
         plt.close(fig)
+
+
+@pytest.mark.parametrize("method", ["wiener", "richardson_lucy"])
+@pytest.mark.parametrize("ny", [4, 7])
+def test_deconvolution_dispatch_aligns_the_mask_like_the_named_method(method, ny):
+    bins = make_bins(make_sim(), y_nbins=ny)
+    mask = bins["count"] > (20 if ny == 4 else 10)
+    source = ImageData(np.arange(ny * 4, dtype=float).reshape(ny, 4) + 1)
+    expected = getattr(source.process.psf, method)([[1.0]], mask=np.asarray(mask.grid).T)
+    restored = source.process.psf.deconvolve([[1.0]], method=method, mask=mask)
+    np.testing.assert_allclose(restored.data, expected.data, equal_nan=True)
+    assert restored.ops[-1].name == "deconvolve_psf"
+    assert restored.ops[-1].params["mask"] is mask
+
+
+@pytest.mark.parametrize("draw", [False, True])
+@pytest.mark.parametrize("ny", [4, 7])
+def test_compose_methods_orient_binned_weights_once(draw, ny):
+    import matplotlib.pyplot as plt
+
+    bins = make_bins(make_sim(), y_nbins=ny)
+    weights = bins["count"] / 50.0
+    source = ImageData(np.zeros((ny, 4)))
+    other = np.ones(source.shape)
+    style = {"cmap": "gray", "vmin": 0.0, "vmax": 1.0}
+    expected = source.process.compose(other, style=style, other_style=style, mask=np.asarray(weights.grid).T)
+    options = {"style": style, "other_style": style, "mask": weights}
+    if draw:
+        fig, ax = plt.subplots()
+        try:
+            actual = source.process.compose.imshow(other, ax=ax, colorbars=False, **options).get_array()
+        finally:
+            plt.close(fig)
+    else:
+        actual = source.process.compose(other, **options)
+    np.testing.assert_allclose(actual, expected)

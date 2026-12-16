@@ -232,21 +232,80 @@ def test_cycles_are_mutually_reachable_not_just_downstream():
 
 
 def test_deferred_cycles_do_not_spread():
-    # Debt inventory from PR #61. A group may shrink or split. In a cleanup
-    # commit also narrow its inventory so the old cycle cannot return.
-    known = [
-        ("core.calculate.bins", "archive axes extensions query registries result sph_render"),
-        ("core.calculate.nodes", "base declarative expr filters mixins properties recipes runtime_base"),
-        ("core.calculate.result", "query reports repr result views"),
-        ("core.calculate.result", "render signature"),
-        ("core.calculate.runtime", "engine persistence"),
-        ("database", "catalogues member_storage members objects result_queries"),
-        ("database", "database study trees"),
-        ("plot.image", "_arrays adaptive cmaps compose data display noise ops psf smooth"),
-    ]
-    inventory = {frozenset(f"pynbodyext.{prefix}.{name}" for name in names.split()) for prefix, names in known}
-    current = {frozenset(group) for group in cyclic_components(_importers())}
-    assert current == inventory, "Remove stale entries after a cleanup. New or expanded cycles need review."
+    # Only edges on a cycle belong here. Pin their direction as well as the
+    # participants, so a new shortcut inside an existing group needs review.
+    # Remove the corresponding entries in the commit that breaks a cycle.
+    known = {
+        "core.calculate.bins": {
+            "archive": "axes",
+            "axes": "registries",
+            "extensions": "registries",
+            "query": "extensions",
+            "registries": "result",
+            "result": "archive axes extensions query registries sph_render",
+            "sph_render": "query",
+        },
+        "core.calculate.nodes": {
+            "base": "declarative mixins",
+            "declarative": "base",
+            "expr": "base properties",
+            "filters": "runtime_base",
+            "mixins": "base expr filters recipes",
+            "properties": "expr runtime_base",
+            "recipes": "base",
+            "runtime_base": "base",
+        },
+        "core.calculate.result": {
+            "query": "result",
+            "render": "signature",
+            "reports": "query",
+            "repr": "query reports",
+            "result": "query repr views",
+            "signature": "render",
+            "views": "result",
+        },
+        "core.calculate.runtime": {
+            "engine": "persistence",
+            "persistence": "engine",
+        },
+        "database": {
+            "catalogues": "objects",
+            "database": "study trees",
+            "member_storage": "members objects",
+            "members": "member_storage objects result_queries",
+            "objects": "catalogues members",
+            "result_queries": "catalogues member_storage members objects",
+            "study": "database",
+            "trees": "study",
+        },
+        "plot.image": {
+            "_arrays": "data",
+            "adaptive": "_arrays data display ops",
+            "cmaps": "smooth",
+            "compose": "_arrays cmaps display ops smooth",
+            "data": "_arrays display ops",
+            "display": "_arrays cmaps ops smooth",
+            "noise": "_arrays ops",
+            "ops": "_arrays adaptive compose noise psf smooth",
+            "psf": "_arrays ops",
+            "smooth": "_arrays ops",
+        },
+    }
+    inventory = {
+        (f"pynbodyext.{prefix}.{source}", f"pynbodyext.{prefix}.{target}")
+        for prefix, imports in known.items()
+        for source, targets in imports.items()
+        for target in targets.split()
+    }
+    graph = _importers()
+    current = {
+        (source, target)
+        for group in cyclic_components(graph)
+        for source in group
+        for target in graph[source]
+        if target in group
+    }
+    assert current == inventory, "Remove stale edges after a cleanup. New cyclic imports need review."
 
 
 def test_database_delegates_process_local_bindings_to_the_repository():
@@ -260,3 +319,24 @@ def test_database_delegates_process_local_bindings_to_the_repository():
             if isinstance(node, ast.Attribute) and node.attr in {"_stores", "_loaders"}:
                 leaks.append((path.name, node.lineno, node.attr))
     assert not leaks, f"Bind through the repository instead of editing its registries: {leaks}"
+
+
+def test_optional_dependencies_stay_at_their_boundaries():
+    """ADR-019. Full CI has the extras installed, so misplaced imports can pass unnoticed."""
+    repo = _package_root()
+    eager = runtime_importers(repo / "pynbodyext", package_root=repo, eager_only=True)
+    violations = []
+    for source, imports in _importers().items():
+        for target in set(imports):
+            dependency = target.partition(".")[0]
+            if dependency in {"pandas", "powerbin"}:
+                allowed = target not in eager[source]
+            elif dependency == "sqlalchemy":
+                allowed = _layer_of(source) in {"orm", "database"} or (
+                    source == "pynbodyext.core.calculate.store.sqlalchemy_store" and target not in eager[source]
+                )
+            else:
+                continue
+            if not allowed:
+                violations.append(f"{source} -> {target}")
+    assert not violations, f"Unexpected optional imports: {sorted(violations)}"

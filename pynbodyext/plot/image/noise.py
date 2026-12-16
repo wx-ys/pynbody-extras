@@ -25,7 +25,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from ._arrays import aligned_values, as_2d, validity_mask
+from ._arrays import aligned_mask, as_2d, validity_mask
 from .ops import ImageOps
 
 if TYPE_CHECKING:
@@ -94,7 +94,7 @@ def add_noise(
         noise_sigma = np.abs(array) / _broadcast(snr, array.shape, name="snr")
     else:
         noise_sigma = _broadcast(sigma, array.shape, name="sigma")
-    touched = validity_mask(array, None if mask is None else aligned_values(mask))
+    touched = validity_mask(array, aligned_mask(mask))
     if sigma is None:
         touched &= np.isfinite(noise_sigma) & (noise_sigma > 0.0)
     else:
@@ -145,7 +145,7 @@ def add_poisson_noise(
     if exposure <= 0.0:
         raise ValueError(f"exposure must be positive, got {exposure!r}.")
     expectation = array + float(background)
-    touched = validity_mask(array, None if mask is None else aligned_values(mask)) & (expectation >= 0.0)
+    touched = validity_mask(array, aligned_mask(mask)) & (expectation >= 0.0)
     if mask is None and np.any(np.isfinite(expectation) & (expectation < 0.0)):
         raise ValueError("add_poisson_noise needs a non-negative expectation; lower the background.")
     counted = _generator(rng).poisson(np.where(touched, expectation, 0.0) * exposure)

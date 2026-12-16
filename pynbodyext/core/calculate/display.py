@@ -307,7 +307,7 @@ class Section:
         return cls(title, _DrilldownBody(build), attr=attr, collapsible=collapsible, open=open)
 
 
-Block: TypeAlias = Fields | Table | Metrics | Pre | Section
+Block: TypeAlias = _ContentBlock | Section
 
 
 @dataclass(frozen=True, slots=True)
@@ -357,7 +357,35 @@ class CardRenderer(Protocol):
     def card(self, card: Card) -> str: ...
 
 
-class RichRenderer:
+class _BlockDispatch:
+    """Route built-in block types in document order. Each style owns its markup and recursion."""
+
+    if TYPE_CHECKING:
+
+        def fields(self, block: Fields) -> str: ...
+        def table(self, block: Table) -> str: ...
+        def metrics(self, block: Metrics) -> str: ...
+        def pre(self, block: Pre) -> str: ...
+        def section(self, block: Section) -> str: ...
+
+    def block(self, block: Block) -> str:
+        if isinstance(block, Fields):
+            return self.fields(block)
+        if isinstance(block, Table):
+            return self.table(block)
+        if isinstance(block, Metrics):
+            return self.metrics(block)
+        if isinstance(block, Pre):
+            return self.pre(block)
+        if isinstance(block, Section):
+            return self.section(block)
+        raise TypeError(f"unsupported card block: {type(block)!r}")
+
+    def blocks(self, blocks: Sequence[Block]) -> str:
+        return "".join(self.block(block) for block in blocks)
+
+
+class RichRenderer(_BlockDispatch):
     """Full notebook card: inlined CSS, ``<details>``, badges and grids."""
 
     css_prefix = "pynbodyext-calc"
@@ -441,22 +469,6 @@ class RichRenderer:
             f"<div class='{self._cls('section-title')}'>{html_escape(block.title)}</div>{body}</div>"
         )
 
-    def block(self, block: Block) -> str:
-        if isinstance(block, Fields):
-            return self.fields(block)
-        if isinstance(block, Table):
-            return self.table(block)
-        if isinstance(block, Metrics):
-            return self.metrics(block)
-        if isinstance(block, Pre):
-            return self.pre(block)
-        if isinstance(block, Section):
-            return self.section(block)
-        raise TypeError(f"unsupported card block: {type(block)!r}")
-
-    def blocks(self, blocks: Sequence[Block]) -> str:
-        return "".join(self.block(block) for block in blocks)
-
     def card(self, card: Card) -> str:
         rows = self.fields(Fields(card.rows), scroll=False) if card.rows else ""
         return (
@@ -474,7 +486,7 @@ class RichRenderer:
 SIMPLE_HTML_TAGS = frozenset({"h4", "h5", "p", "br", "strong", "code", "pre", "table", "thead", "tbody", "tr", "th", "td"})
 
 
-class SimpleRenderer:
+class SimpleRenderer(_BlockDispatch):
     """GitHub-sanitizer-safe card: headings, tables, ``<pre>`` and ``<code>`` only.
 
     Emits no attributes and none of ``<style>``, ``<div>``, ``<span>`` or
@@ -516,22 +528,6 @@ class SimpleRenderer:
         if block.attr:
             return ""  # listed under the card as a drill-down attribute
         return f"<h5>{html_escape(block.title)}</h5>{self.blocks(block.blocks)}"
-
-    def block(self, block: Block) -> str:
-        if isinstance(block, Fields):
-            return self.fields(block)
-        if isinstance(block, Table):
-            return self.table(block)
-        if isinstance(block, Metrics):
-            return self.metrics(block)
-        if isinstance(block, Pre):
-            return self.pre(block)
-        if isinstance(block, Section):
-            return self.section(block)
-        raise TypeError(f"unsupported card block: {type(block)!r}")
-
-    def blocks(self, blocks: Sequence[Block]) -> str:
-        return "".join(self.block(block) for block in blocks)
 
     def drilldowns(self, card: Card) -> str:
         attrs = card.drilldown_attrs()

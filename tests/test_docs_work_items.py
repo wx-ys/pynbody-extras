@@ -157,3 +157,126 @@ archive.main()
     assert message in result.stderr
     assert path.read_text(encoding="utf-8") == metadata
     assert not list(ledger.iterdir())
+
+
+def test_incomplete_folder_keeps_its_number_and_blocks_index_replacement(ledger: Path, tmp_path: Path) -> None:
+    work = tmp_path / "docs/work"
+    (work / "TASK-0007").mkdir()
+    index = work / "INDEX.md"
+    original = index.read_bytes()
+    checked = run(tmp_path, "scripts/check_docs.py")
+    assert checked.returncode == 1 and "TASK-0007" in checked.stdout and "meta.json" in checked.stdout
+    created = run(tmp_path, "scripts/new_work_item.py", "--type", "task", "--title-en", "Work", "--title-zh", "任务")
+    assert created.returncode == 0, created.stderr
+    assert Path(created.stdout.strip()).name == "TASK-0008"
+    rendered = run(tmp_path, "scripts/render_index.py")
+    assert rendered.returncode == 1 and "TASK-0007" in rendered.stderr
+    assert index.read_bytes() == original
+
+
+def test_archived_type_must_match_the_id_in_each_language(ledger: Path, tmp_path: Path) -> None:
+    (ledger / "2026-11.md").write_text(row("TASK-0001"), encoding="utf-8")
+    (ledger / "2026-11.zh-CN.md").write_text(row("TASK-0001").replace("| task |", "| bug |"), encoding="utf-8")
+    result = run(tmp_path, "scripts/check_docs.py")
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "2026-11.zh-CN.md" in result.stdout and "TASK-0001" in result.stdout and "bug" in result.stdout
+
+
+@pytest.mark.parametrize("defect", ["wrong-type", "incomplete-neighbour"])
+def test_invalid_identity_fails_before_history_or_index_writes(ledger: Path, tmp_path: Path, defect: str) -> None:
+    work = tmp_path / "docs/work"
+    shutil.copyfile(ROOT / "pyproject.toml", tmp_path / "pyproject.toml")
+    created = run(tmp_path, "scripts/new_work_item.py", "--type", "task", "--title-en", "Work", "--title-zh", "任务")
+    assert created.returncode == 0, created.stderr
+    path = work / "TASK-0001/meta.json"
+    meta = json.loads(path.read_text(encoding="utf-8"))
+    meta.update(status="done", completed="2026-11-12")
+    if defect == "wrong-type":
+        meta["type"] = "bug"
+        invalid = "TASK-0001"
+    else:
+        invalid = "TASK-0002"
+        (work / invalid).mkdir()
+    path.write_text(json.dumps(meta), encoding="utf-8")
+    index = (work / "INDEX.md").read_bytes()
+    script = """from scripts import archive_work_item as archive
+archive.run_git = lambda command, *args: "a" * 40 if command == "rev-parse" else ""
+archive.main()
+"""
+    result = run(tmp_path, "-c", script, "--id", "TASK-0001")
+    assert result.returncode == 1 and invalid in result.stderr, result.stdout + result.stderr
+    assert path.is_file() and not list(ledger.iterdir())
+    assert (work / "INDEX.md").read_bytes() == index
+    checked = run(tmp_path, "scripts/check_docs.py")
+    assert checked.returncode == 1 and invalid in checked.stdout
+
+
+def test_allocator_refuses_to_create_an_unrepresentable_id(ledger: Path, tmp_path: Path) -> None:
+    (ledger / "2026-11.zh-CN.md").write_text(row("TASK-9999"), encoding="utf-8")
+    result = run(tmp_path, "scripts/new_work_item.py", "--type", "task", "--title-en", "Work", "--title-zh", "任务")
+    assert result.returncode == 1 and "TASK" in result.stderr, result.stdout + result.stderr
+    assert not list((tmp_path / "docs/work").glob("TASK-*"))
+
+
+@pytest.mark.parametrize("stage", ["git", "render", "ledger", "reopen"])
+def test_archiving_does_not_restore_a_stale_queue_after_git_checks(ledger: Path, tmp_path: Path, stage: str) -> None:
+    shutil.copyfile(ROOT / "pyproject.toml", tmp_path / "pyproject.toml")
+    result = run(tmp_path, "scripts/new_work_item.py", "--type", "task", "--title-en", "Work", "--title-zh", "任务")
+    assert result.returncode == 0, result.stderr
+    path = tmp_path / "docs/work/TASK-0001/meta.json"
+    meta = json.loads(path.read_text(encoding="utf-8"))
+    meta.update(status="done", completed="2026-11-12")
+    path.write_text(json.dumps(meta), encoding="utf-8")
+    script = """import json, shutil, sys
+from scripts import archive_work_item as archive, render_index
+
+stage = sys.argv.pop(1)
+def publish_task(folder):
+    other = shutil.copytree(folder, folder.with_name("TASK-0002"))
+    path = other / "meta.json"
+    item = json.loads(path.read_text(encoding="utf-8"))
+    item.update(id=other.name, status="draft", completed=None)
+    path.write_text(json.dumps(item), encoding="utf-8")
+    render_index.write_index()
+
+def archive_commit(folder):
+    if stage == "git":
+        publish_task(folder)
+    return "a" * 40
+
+render = render_index.render
+def interleaved_render(items):
+    content = render(items)
+    render_index.render = render
+    folder = archive.work.WORK / "TASK-0001"
+    if stage == "reopen":
+        path = folder / "meta.json"
+        item = json.loads(path.read_text(encoding="utf-8"))
+        item.update(status="draft", completed=None)
+        path.write_text(json.dumps(item), encoding="utf-8")
+    else:
+        publish_task(folder)
+    return content
+
+if stage in ("render", "reopen"):
+    render_index.render = interleaved_render
+
+append = archive.append_row
+def append_row(*args, **kwargs):
+    append(*args, **kwargs)
+    if stage == "ledger" and kwargs["chinese"]:
+        publish_task(archive.work.WORK / "TASK-0001")
+
+archive.archive_commit = archive_commit
+archive.append_row = append_row
+archive.main()
+"""
+    saved = run(tmp_path, "-c", script, stage, "--id", "TASK-0001")
+    if stage == "reopen":
+        assert saved.returncode == 1 and "changed" in saved.stderr, saved.stdout + saved.stderr
+        assert json.loads(path.read_text(encoding="utf-8"))["status"] == "draft"
+        assert not list(ledger.iterdir())
+        return
+    assert saved.returncode == 0, saved.stderr
+    assert "TASK-0002" in (tmp_path / "docs/work/INDEX.md").read_text(encoding="utf-8")
+    assert run(tmp_path, "scripts/check_docs.py").returncode == 0

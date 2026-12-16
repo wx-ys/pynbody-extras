@@ -19,3 +19,8 @@
 - Done: Verified against main at `30d8098` on Windows with CPython 3.11.15, pynbody 2.8.0, pandas 3.1.2 and the native extension. Version sync, `uv lock --check`, Ruff, mypy (151 modules), the docs checks and `git diff --check` passed.
 - Evidence: `python -m pytest -q -rs --tb=short` passed 2,273 tests including the Gadget and Arepo data cases.
 - Next: Check the cross-platform jobs on `codex/fix-particle-measurements-and-triage`. Mark done only after merge and verification.
+
+## 2026-12-13 · Verified on main / 主分支验证
+
+- State: done. [PR #63](https://github.com/wx-ys/pynbody-extras/pull/63) merged at `3cf30f3`.
+- Windows, macOS and Ubuntu passed on the [PR](https://github.com/wx-ys/pynbody-extras/actions/runs/49033403651) and [main](https://github.com/wx-ys/pynbody-extras/actions/runs/49036899682). 构造参数和单次调用参数的树引力测试通过。

@@ -11,6 +11,7 @@ from __future__ import annotations
 import numpy as np
 import pynbody
 import pytest
+from calculate_helpers import MassSum
 
 pytest.importorskip("sqlalchemy")
 
@@ -24,12 +25,6 @@ def make_sim() -> pynbody.SimSnap:
     sim["mass"] = np.arange(6.0)
     sim["r"] = np.arange(6.0)
     return sim
-
-
-@PropertyBase.dataclass
-class MassSum(PropertyBase[float]):
-    def calculate(self, sim, params=None) -> float:
-        return float(sim["mass"].sum())
 
 
 def make_result():

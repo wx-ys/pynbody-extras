@@ -545,21 +545,35 @@ def draw_contour(
     return artist
 
 
+def _uses_linear_limits(norm: Normalize | str | None, log: bool) -> bool:
+    """Only the default and named linear scales take bounds from the image."""
+    return not log and (norm is None or norm == "linear")
+
+
 def _image_norm(
     data: np.ndarray, *, norm: Normalize | str | None, log: bool, vmin: float | None, vmax: float | None
 ) -> Normalize | None:
     """Let the artist autoscale any missing linear bound from its valid pixels."""
     from matplotlib.colors import Normalize
 
-    if not log and (norm is None or norm == "linear") and (vmin is not None or vmax is not None):
+    if _uses_linear_limits(norm, log) and (vmin is not None or vmax is not None):
         return Normalize(vmin, vmax)
     resolved, _ = resolve_norm(data, norm=norm, log=log, vmin=vmin, vmax=vmax)
     return resolved
 
 
-def _symmetric_limits(data: np.ndarray, vmin: float | None, vmax: float | None) -> tuple[float | None, float | None]:
-    """Centre the colour scale on zero unless the caller set either limit."""
-    if vmin is not None or vmax is not None:
+def _image_limits(
+    data: np.ndarray,
+    vmin: float | None,
+    vmax: float | None,
+    *,
+    symmetric: bool,
+    norm: Normalize | str | None,
+    log: bool,
+) -> tuple[float | None, float | None]:
+    """Only measure a symmetric range when the artist will use it."""
+    reject_log_and_symmetric(symmetric, log, norm)
+    if not symmetric or vmin is not None or vmax is not None or not _uses_linear_limits(norm, log):
         return vmin, vmax
     finite = np.isfinite(data)
     limit = max(-float(np.min(data, where=finite, initial=0)), float(np.max(data, where=finite, initial=0)))
@@ -588,14 +602,17 @@ def positive_limits(data: ArrayLike, *, vmin: float | None = None, vmax: float |
         If no positive values exist, or the given limits are not positive.
     """
     array = np.asarray(data, dtype=float)
-    positive = np.isfinite(array) & (array > 0.0)
-    low = vmin if vmin is not None else (float(np.min(array[positive])) if positive.any() else None)
-    high = vmax if vmax is not None else (float(np.max(array[positive])) if positive.any() else None)
-    if low is None or high is None:
-        raise ValueError("A logarithmic scale needs positive values; this map has none (pass vmin=/vmax=).")
-    if low <= 0.0 or high <= low:
-        raise ValueError(f"A logarithmic scale needs 0 < vmin < vmax, got vmin={low}, vmax={high}.")
-    return float(low), float(high)
+    if vmin is None or vmax is None:
+        positive = np.isfinite(array) & (array > 0.0)
+        if not positive.any():
+            raise ValueError("A logarithmic scale needs positive values; this map has none (pass vmin=/vmax=).")
+        if vmin is None:
+            vmin = float(np.min(array, where=positive, initial=np.inf))
+        if vmax is None:
+            vmax = float(np.max(array, where=positive, initial=0.0))
+    if vmin <= 0.0 or vmax <= vmin:
+        raise ValueError(f"A logarithmic scale needs 0 < vmin < vmax, got vmin={vmin}, vmax={vmax}.")
+    return float(vmin), float(vmax)
 
 
 def resolve_norm(
@@ -609,9 +626,9 @@ def resolve_norm(
     """Work out the norm to draw *data* with, and its limits when it is logarithmic.
 
     ``norm=`` and ``log=True`` are two ways of saying the same thing and cannot be
-    combined.  ``log=True`` builds a ``LogNorm`` over the positive part of the data
-    (or over ``vmin``/``vmax`` when they are given); a ``LogNorm`` handed in through
-    ``norm=`` is recognised so that callers can compute geometric contour levels.
+    combined.  Both ``log=True`` and ``norm="log"`` use the positive part of the
+    data for each unspecified bound. A supplied ``LogNorm`` keeps its identity
+    so that several artists can share its scale.
 
     Returns
     -------
@@ -622,21 +639,20 @@ def resolve_norm(
     """
     from matplotlib.colors import LogNorm
 
-    norm = as_norm(norm)  # "log" and friends arrive as scale names, not instances
-    if norm is not None and log:
-        raise ValueError("Pass either 'norm' or log=True, not both: they describe the same scale twice.")
-    if norm is None and not log:
-        return None, None
-    if norm is None:
-        limits = positive_limits(data, vmin=vmin, vmax=vmax)
-        return LogNorm(vmin=limits[0], vmax=limits[1]), limits
+    supplied_instance = norm is not None and not isinstance(norm, str)
+    norm = as_norm(norm)
+    if log:
+        if norm is not None:
+            raise ValueError("Pass either 'norm' or log=True, not both: they describe the same scale twice.")
+        norm = as_norm("log")
     if isinstance(norm, LogNorm):
-        low = vmin if vmin is not None else norm.vmin
-        high = vmax if vmax is not None else norm.vmax
-        if low is None or high is None:
-            limits = positive_limits(data)
-        else:
-            limits = positive_limits(data, vmin=low, vmax=high)
+        if supplied_instance:
+            # Preserve the caller-owned norm's existing pairwise fallback.
+            vmin = vmin if vmin is not None else norm.vmin
+            vmax = vmax if vmax is not None else norm.vmax
+            if vmin is None or vmax is None:
+                vmin = vmax = None
+        limits = positive_limits(data, vmin=vmin, vmax=vmax)
         if norm.vmin is None or norm.vmax is None:  # colours and levels share one range
             norm.vmin, norm.vmax = limits
         return norm, limits
@@ -827,9 +843,7 @@ class DisplayOps(ImageOps):
         >>> density.display.draw(cmap="inferno", log=True, colorbar="bottom")  # doctest: +SKIP
         >>> velocity.display.draw(symmetric=True, colorbar=True)  # doctest: +SKIP
         """
-        reject_log_and_symmetric(symmetric, log, norm)
-        if symmetric:
-            vmin, vmax = _symmetric_limits(self.data, vmin, vmax)
+        vmin, vmax = _image_limits(self.data, vmin, vmax, symmetric=symmetric, norm=norm, log=log)
         return draw_image(
             self.image,
             ax=ax,
@@ -903,9 +917,7 @@ class DisplayOps(ImageOps):
         :func:`~pynbodyext.plot.image.display.draw_imshow` :
             The array-level form.
         """
-        reject_log_and_symmetric(symmetric, log, norm)
-        if symmetric:
-            vmin, vmax = _symmetric_limits(self.data, vmin, vmax)
+        vmin, vmax = _image_limits(self.data, vmin, vmax, symmetric=symmetric, norm=norm, log=log)
         return draw_imshow(
             self.image,
             ax=ax,
@@ -978,9 +990,7 @@ class DisplayOps(ImageOps):
         :func:`~pynbodyext.plot.image.display.draw_pcolormesh` :
             The array-level form.
         """
-        reject_log_and_symmetric(symmetric, log, norm)
-        if symmetric:
-            vmin, vmax = _symmetric_limits(self.data, vmin, vmax)
+        vmin, vmax = _image_limits(self.data, vmin, vmax, symmetric=symmetric, norm=norm, log=log)
         return draw_pcolormesh(
             self.image,
             ax=ax,

@@ -7,8 +7,9 @@ import argparse
 import json
 import shutil
 from datetime import date
+from typing import TYPE_CHECKING
 
-if __package__:
+if TYPE_CHECKING or __package__:
     from . import work_items as work
 else:
     import work_items as work
@@ -20,9 +21,12 @@ def managed_ids() -> set[str]:
     """IDs already used by active or archived work items."""
     ids: set[str] = set()
     for meta_path in work.active_metadata():
+        # Reserve both claims during a partial write or a directory rename.
+        if work.ID_RE.fullmatch(meta_path.parent.name):
+            ids.add(meta_path.parent.name)
         try:
-            meta = json.loads(meta_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
+            meta = work.read_metadata(meta_path)
+        except (OSError, ValueError):
             continue
         item_id = str(meta.get("id", ""))
         if work.ID_RE.fullmatch(item_id):
@@ -48,6 +52,10 @@ def main() -> None:
     args = parser.parse_args()
 
     item_id = next_id(args.type)
+    try:
+        work.validate_identity(item_id, args.type)
+    except ValueError as exc:
+        raise SystemExit(f"cannot allocate {item_id}: {exc}") from exc
     target = work.WORK / item_id
     if target.exists():
         raise SystemExit(f"{target} already exists")

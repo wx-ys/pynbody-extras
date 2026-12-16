@@ -31,6 +31,7 @@ from pynbodyext.orm.loading import parse_input_identity
 from pynbodyext.orm.models import DataLocation, DataObject, Recipe, Selection
 from pynbodyext.orm.selections import SELECTION_SCHEMA, SelectionSpec, descriptor_key, materialize_indices
 
+from ._query_batch import key_batches
 from .member_models import StagedMemberInput
 from .member_storage import producer_source, publish_observations, stage_observations
 from .models import (
@@ -399,8 +400,8 @@ class Database:
         stored, selection = decode_input(existing.description, session)
         if selection is not None and selection.id != selection_id:
             raise ValueError("particle selection points to a different index block")
-        # Registered logical locations may alias the same immutable input.
-        if replace(stored, location=desc.location) != desc:
+        # Locations can alias an input. Dataclass equality alone conflates halo IDs 1, True and 1.0.
+        if replace(stored, location=desc.location) != desc or sim_identity_key(stored.signature) != data.identity_key:
             raise ValueError("input replay description changed; register a new revision")
 
     def _record_exact_view(
@@ -454,7 +455,7 @@ class Database:
         validate_particle_space(desc)
         if parsed.root_signature != desc.root_signature:
             raise ValueError("invalid input replay description")
-        if data.signature != desc.signature:
+        if sim_identity_key(desc.signature) != data.identity_key:
             raise ValueError("input description conflicts with registered identity")
         if parsed.kind == "snapshot":
             if desc.indices is not None:
@@ -648,11 +649,12 @@ class Database:
         if ref.version_id is None:
             raise ValueError("recovery requires a pinned receipt")
         with self._repo.session() as session:
-            ops = list(session.scalars(select(SaveOperation).where(SaveOperation.ref_json == ref.to_json())))
-        if not ops:
+            receipts = SaveOperation.receipt_texts(ref)
+            ids = list(session.scalars(select(SaveOperation.id).where(SaveOperation.ref_json.in_(receipts))))
+        if not ids:
             raise KeyError("receipt has no registered save operation in this database")
-        for op in ops:
-            self._finish_save(op.id)
+        for operation_id in ids:
+            self._finish_save(operation_id)
 
     def _owned_ref(self, ref: RecordRef | SavedResultRef) -> RecordRef:
         if isinstance(ref, SavedResultRef):
@@ -722,34 +724,33 @@ class Database:
         pending = {ref.cache_key: ref for ref in addresses}
         if not pending:
             return {}
-        keys = tuple(pending)
         current, versions = self._store._table, self._store._versions
         found = {}
         with self._engine.connect() as connection:
             # sqlite3 legacy transaction mode does not begin for SELECT.
             connection.exec_driver_sql("BEGIN")
-            for start in range(0, len(keys), 500):
+            for keys in key_batches(connection, pending):
                 rows = connection.execute(
                     select(current.c.record_key, current.c.version_id, versions.c.record_key.label("version_key"))
                     .select_from(current.outerjoin(versions, current.c.version_id == versions.c.version_id))
-                    .where(current.c.record_key.in_(keys[start : start + 500]))
+                    .where(current.c.record_key.in_(keys))
                 )
                 refs = {}
                 for row in rows:
                     if row.record_key != row.version_key:
                         raise SignatureMismatchError("current cache pointer conflicts with its saved version")
                     refs[row.record_key] = replace(pending[row.record_key], version_id=row.version_id)
-                if refs:
-                    receipts = {ref.to_json(): key for key, ref in refs.items()}
+                receipts = {text: key for key, ref in refs.items() for text in SaveOperation.receipt_texts(ref)}
+                unfinished: dict[str, str] = {}
+                for texts in key_batches(connection, receipts):
                     operations = connection.execute(
                         select(SaveOperation.ref_json, SaveOperation.id).where(
-                            SaveOperation.completed.is_(False),
-                            SaveOperation.reused.is_(False),
-                            SaveOperation.ref_json.in_(receipts),
+                            SaveOperation.pending_receipt(),
+                            SaveOperation.ref_json.in_(texts),
                         )
                     )
-                    unfinished = {receipts[row.ref_json]: row.id for row in operations}
-                    found.update({key: _CurrentResult(ref, unfinished.get(key)) for key, ref in refs.items()})
+                    unfinished.update((receipts[row.ref_json], row.id) for row in operations)
+                found.update({key: _CurrentResult(ref, unfinished.get(key)) for key, ref in refs.items()})
         return found
 
     def _read_version(self, ref: RecordRef, signature: CalculatorSignature) -> ResultRecord:
@@ -794,7 +795,7 @@ class Database:
             parsed = parse_input_identity(desc.signature)
             if parsed.kind == "halo":
                 sim._halo_number = desc.signature[-2]
-        if loaded.sim_identity(sim) != desc.signature:
+        if sim_identity_key(loaded.sim_identity(sim)) != sim_identity_key(desc.signature):
             raise ValueError("reloaded particle selection does not match its saved identity")
         return sim, loaded.sim_identity
 

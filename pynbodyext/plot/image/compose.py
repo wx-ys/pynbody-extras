@@ -26,12 +26,12 @@ what the colour bars are built from.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from ._arrays import aligned_values, shape_hint, value_limits
+from ._arrays import aligned_mask, aligned_values, shape_hint, value_limits
 from .cmaps import as_norm, get_cmap, norm_from_stretch, to_rgba
 from .display import add_colorbar
 from .ops import ImageOps
@@ -69,10 +69,11 @@ class MapStyle:
         Value limits; default to the data range, or to *percentiles*.
     stretch : {"linear", "sqrt", "log", "asinh", "hist"}, default: "linear"
         Display stretch, see :func:`~pynbodyext.plot.image.smooth.normalize`.
-    norm : matplotlib.colors.Normalize, optional
+    norm : matplotlib.colors.Normalize or str, optional
         An explicit colour scale — a ``LogNorm`` for a map that spans decades, say.
-        Mutually exclusive with *stretch*: they describe the same scale, so give one
-        of them.
+        A scale name such as ``"log"`` creates a fresh norm for each map on each
+        draw. Pass a single norm instance to share limits across maps.
+        Mutually exclusive with a non-linear *stretch*.
     percentiles : (float, float), optional
         Percentiles used for whichever limit is not given, e.g. ``(1, 99)``.
     bad : color, optional
@@ -404,7 +405,13 @@ def imshow_compose(
 
     first = aligned_values(data1)
     second = aligned_values(data2)
-    styles = (as_map_style(style1), as_map_style(style2))
+    styles = [as_map_style(style1), as_map_style(style2)]
+    if colorbars:
+        # Matplotlib fits a named norm when colouring its layer. Reuse that
+        # fitted instance for the bar, without mutating a reusable style.
+        for index, style in enumerate(styles):
+            if isinstance(style.norm, str):
+                styles[index] = replace(style, norm=as_norm(style.norm))
     figsize = kwargs.pop("figsize", (6.0, 5.0))
     if ax is None:
         _, ax = plt.subplots(figsize=figsize)
@@ -452,7 +459,8 @@ class ComposeOps(ImageOps):
             How each map becomes colours; *style* describes this image.  A bare
             colour-map name is accepted, so ``style="inferno"`` is enough.
         mask : array_like, optional
-            Weight of this image in ``[0, 1]``; defaults to the soft line split.
+            Weight of this image in ``[0, 1]``, defaulting to the soft line split.
+            A binned weight map is oriented to match the image.
         line_angle : float, default: 45.0
             Angle of that split, in degrees (see :meth:`masks`).
         width : float, default: 0.1
@@ -480,7 +488,7 @@ class ComposeOps(ImageOps):
             aligned_values(other),
             style1=style,
             style2=other_style,
-            mask=mask,
+            mask=aligned_mask(mask),
             line_angle=line_angle,
             width=width,
         )
@@ -581,6 +589,8 @@ class ComposeOps(ImageOps):
         :func:`~pynbodyext.plot.image.compose.imshow_compose` :
             The array-level form.
         """
+        if "mask" in kwargs:
+            kwargs["mask"] = aligned_mask(kwargs["mask"])
         return imshow_compose(
             self.image,
             aligned_values(other),

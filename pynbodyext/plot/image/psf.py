@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from scipy import signal
 
-from ._arrays import aligned_values, as_2d, as_pair, masked_filter, resolve_sigma, validity_mask
+from ._arrays import aligned_mask, as_2d, as_pair, masked_filter, resolve_sigma, validity_mask
 from .ops import ImageOps
 
 if TYPE_CHECKING:
@@ -408,7 +408,7 @@ class PsfOps(ImageOps):
             sigma=sigma,
             mode=mode,
             method=method,
-            mask=None if mask is None else aligned_values(mask),
+            mask=aligned_mask(mask),
             normalize=normalize,
             pixel_scale=self.kernel_scale(),
             **psf_kwargs,
@@ -450,9 +450,7 @@ class PsfOps(ImageOps):
         :func:`~pynbodyext.plot.image.psf.wiener_deconvolve` :
             The array-level form.
         """
-        restored = wiener_deconvolve(
-            self.image.data, psf, balance=balance, mask=None if mask is None else aligned_values(mask)
-        )
+        restored = wiener_deconvolve(self.image.data, psf, balance=balance, mask=aligned_mask(mask))
         return self.image._derived(restored, "wiener_deconvolve", {"balance": balance, "mask": mask})
 
     def richardson_lucy(
@@ -493,7 +491,7 @@ class PsfOps(ImageOps):
             psf,
             iterations=iterations,
             epsilon=epsilon,
-            mask=None if mask is None else aligned_values(mask),
+            mask=aligned_mask(mask),
         )
         return self.image._derived(restored, "richardson_lucy", {"iterations": iterations, "mask": mask})
 
@@ -506,7 +504,8 @@ class PsfOps(ImageOps):
             The kernel the image was blurred with.
         method : {"wiener", "richardson_lucy"}, default: "wiener"
             The algorithm; remaining keyword arguments go to it (``balance`` for
-            Wiener, ``iterations`` for Richardson-Lucy).
+            Wiener, ``iterations`` for Richardson-Lucy). A binned ``mask`` is
+            oriented to match the image for both methods.
 
         Returns
         -------
@@ -524,5 +523,8 @@ class PsfOps(ImageOps):
         :func:`~pynbodyext.plot.image.psf.deconvolve_psf` :
             The array-level form.
         """
+        params = {"method": method, **kwargs}
+        if "mask" in kwargs:
+            kwargs["mask"] = aligned_mask(kwargs["mask"])
         restored = deconvolve_psf(self.image.data, psf, method=method, **kwargs)
-        return self.image._derived(restored, "deconvolve_psf", {"method": method, **kwargs})
+        return self.image._derived(restored, "deconvolve_psf", params)

@@ -1,7 +1,7 @@
 {
   "id": "TASK-0005",
   "type": "task",
-  "status": "draft",
+  "status": "review",
   "title_en": "Compare HTML renderer dispatch without changing output policies",
   "title_zh": "对照 HTML 渲染分发逻辑并保留各自输出规则",
   "owner": "",

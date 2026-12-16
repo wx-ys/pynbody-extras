@@ -12,6 +12,7 @@ from pynbodyext.core.calculate.runtime.persistence import particle_overlap
 from pynbodyext.orm.loading import parse_input_identity
 from pynbodyext.orm.models import DataObject, Simulation as SimulationRow, Timestep
 
+from ._query_batch import matching_rows
 from .member_models import StagedMemberInput
 from .models import ResultAlias, ResultSummary
 
@@ -260,14 +261,13 @@ class Results:
                 )
             )
             hashes = [row.calculator_signature_hash for row in rows]
-            aliases = list(
-                session.scalars(
-                    select(ResultAlias).where(
-                        ResultAlias.input_id == self._source.input_id, ResultAlias.calculator_hash.in_(hashes)
-                    )
-                )
+            aliases = select(ResultAlias.calculator_hash, ResultAlias.name).where(
+                ResultAlias.input_id == self._source.input_id
             )
-        names = {a.calculator_hash: a.name for a in aliases}
+            names = {
+                row.calculator_hash: row.name
+                for row in matching_rows(session, aliases, ResultAlias.calculator_hash, hashes)
+            }
         lines = []
         for row in rows:
             info = json.loads(row.summary_json) if row.summary_json is not None else {"type": "summary unavailable"}

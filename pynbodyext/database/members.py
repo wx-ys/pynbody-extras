@@ -186,20 +186,23 @@ class Members:
             .where(SelectionOrigin.source_locator_json == metadata_json(self._source.object_locator))
             .order_by(SelectionOrigin.id)
         )
+        parents: set[str | None] | None = None
         if isinstance(self._source, Member):
-            parent_match = SelectionOrigin.parent_origin_id.in_([o.id for o in self._source.origins])
-            # Explicit work on an unpinned exact input records no scientific parent.
-            stmt = stmt.where(
-                parent_match | SelectionOrigin.parent_origin_id.is_(None)
-                if len(self._source.origins) > 1
-                else parent_match
-            )
+            if len(self._source.origins) == 1:
+                stmt = stmt.where(SelectionOrigin.parent_origin_id == self._source.origin.id)
+            else:
+                # Keep one ordered read. Unpinned work has no scientific parent and
+                # must appear exactly once even when the group exceeds SQLite's bind limit.
+                parents = {o.id for o in self._source.origins}
+                parents.add(None)
         if filter_selector is not None and not isinstance(filter_selector, type):
             filter_selector = _selector(filter_selector)
             stmt = stmt.where(SelectionOrigin.filter_hash == filter_selector.to_signature().hash)
         result = []
         with db._repo.session() as session:
             for row, key in session.execute(stmt):
+                if parents is not None and row.parent_origin_id not in parents:
+                    continue
                 if isinstance(filter_selector, type):
                     signature = CalculatorSignature.from_json(row.filter_signature)
                     if not matches_calculator(signature.payload, filter_selector):

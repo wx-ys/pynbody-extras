@@ -15,3 +15,5 @@ With `p = np.random.default_rng(3).normal(size=(64, 3))` and `m = np.ones(64)`, 
 ## Outcome
 
 Tree calls inherit each omitted option from the constructor. Explicit options override one call without changing the cached tree. The defaults remain 8 and 3. Recompute earlier measurements that requested nondefault options through the affected path. For reproducibility, record the actual options and code revision alongside the results. Existing files are unchanged.
+
+[PR #63](https://github.com/wx-ys/pynbody-extras/pull/63) merged. The constructor and per-call tree parameter checks passed. [Verification](handoff.md)

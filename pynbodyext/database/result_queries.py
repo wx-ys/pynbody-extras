@@ -336,15 +336,20 @@ def _output_observations(session: Session, version_ids: list[str]) -> dict[tuple
     }
 
 
-def _matches_context(session: Session, observation: Any, requested: Any) -> bool:
+def _matches_context(
+    session: Session, observation: OutputObservation | None, requested: Any, checked: dict[str, bool]
+) -> bool:
     if requested is None:
         return True
     if observation is None or not requested.complete:
         return False
     from .member_storage import read_context
 
-    actual = read_context(session, observation.context_json)
-    return actual.complete and actual == requested
+    text = observation.context_json
+    if text not in checked:
+        actual = read_context(session, text)
+        checked[text] = actual.complete and actual == requested
+    return checked[text]
 
 
 def _producer_locations(session: Session, namespace: str, observations: dict[Any, Any]) -> dict[str, tuple[Path, Path | None]]:
@@ -448,29 +453,26 @@ class ResultDiscovery:
             recipes = _selected_recipes(session, hashes, selection, reverse=member is not None)
             observations = _output_observations(session, [s.version_id for s in saved])
             producers = _producer_locations(session, namespace, observations) if objects is None else {}
-            pending = set(
-                session.scalars(
-                    select(SaveOperation.ref_json).where(
-                        SaveOperation.completed.is_(False),
-                        SaveOperation.reused.is_(False),
-                        SaveOperation.ref_json.is_not(None),
-                    )
-                )
-            )
+            pending = set(session.scalars(select(SaveOperation.ref_json).where(SaveOperation.pending_receipt())))
             hits = []
             for row in saved:
                 if row.calculator_signature_hash not in recipes:
                     continue
                 recipe, paths = recipes[row.calculator_signature_hash]
                 raw = RecordRef(tuple(json.loads(row.identity_json)), recipe.hash, version_id=row.version_id)
-                if raw.to_json() in pending:
+                if sim_identity_key(raw.sim_signature) != row.identity_key:
+                    raise ValueError("saved result input conflicts with registered identity")
+                if pending and not pending.isdisjoint(SaveOperation.receipt_texts(raw)):
                     continue
                 pinned = SavedResultRef(namespace, raw)
+                # Sibling outputs and repeated uses can share a frame with large
+                # target selections. Keep only the verdict for this one receipt.
+                checked_contexts: dict[str, bool] = {}
                 for path, occurrence in paths:
                     if member is not None and (row.version_id, path) not in actual_uses:
                         continue
                     observed = observations.get((row.version_id, path))
-                    if not _matches_context(session, observed, context):
+                    if not _matches_context(session, observed, context, checked_contexts):
                         continue
                     if objects is not None:
                         locations = objects[row.identity_key]

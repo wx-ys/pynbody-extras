@@ -791,8 +791,12 @@ working around it silently.
 |-----------|------|
 | A `core/calculate` module imports only from the layers below it | `tests/test_layering_contract.py` |
 | Any package module imports only from its own layer or a lower one, and every module has a declared layer | `tests/test_package_layers_contract.py` |
-| Explicit startup imports are acyclic, and existing deferred import cycles cannot spread | `tests/test_package_layers_contract.py` |
+| Startup imports are acyclic. Each directed edge in a deferred cycle is recorded. Optional SQLAlchemy, pandas and PowerBin imports respect their loading boundaries | `tests/test_package_layers_contract.py` |
 | AnalysisRepository owns store and loader dictionaries. Database delegates binding | `tests/test_package_layers_contract.py`, `tests/test_particle_cache.py` |
+| Typed replay metadata and receipt lookup obey ADR-006, including signed floating zero and pending writes | `tests/test_selection_reads.py`, `tests/test_study_receipt_reads.py`, `tests/test_database_result_queries.py` |
+| SQLite batches respect the current connection limit and preserve the caller’s transaction | `tests/test_database_bind_limits.py` |
+| Both card styles use one block dispatcher. The styles retain separate tag and escaping policies | `tests/test_display_styles.py` |
+| Image methods orient binned masks by type, including square grids. Named scales match the artist and its color bar | `tests/test_plot_image_bins.py`, `tests/test_plot_image_logscale.py`, `tests/test_plot_image_compose.py` |
 | The image layer knows the calculator layer only in `plot/image/data.py`, and only for typing | `tests/test_image_boundary_contract.py` |
 | `bins/` reaches `pynbodyext.plot` only inside functions, so the calculator import stays matplotlib-free | `tests/test_bins_import_weight.py` |
 | Only `bins/_pynbody_render.py` calls `pynbody.sph._render`, against a pinned upstream signature | `tests/test_pynbody_render_contract.py` |
@@ -959,7 +963,7 @@ object a caller normally holds.
   applies it (forward direction, for comparing a model to data), and
   `wiener_deconvolve` / `richardson_lucy` invert it (visualisation only — they
   amplify noise).
-- **Noise** (`plot/image/noise.py`, `image.noise.*`) — what the map looks like once
+- **Noise** (`plot/image/noise.py`, `image.process.noise.*`) — what the map looks like once
   it is *counted*. `noise.gaussian(sigma=… | snr=…)` adds Gaussian white noise (a
   scalar or per-pixel σ map, or σ = |data| / snr), and
   `noise.poisson(exposure=…, background=…)` samples counting noise at a given

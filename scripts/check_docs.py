@@ -3,18 +3,16 @@
 
 from __future__ import annotations
 
-import json
 import re
-import subprocess
-import sys
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-if __package__:
-    from . import work_items as work
+if TYPE_CHECKING or __package__:
+    from . import render_index, work_items as work
 else:
+    import render_index
     import work_items as work
 
 STATUSES = {"draft", "ready", "in-progress", "blocked", "review", "done", "archived"}
@@ -36,10 +34,10 @@ def history_pairs(path: Path, errors: list[str]) -> list[tuple[str, str]]:
         date, item_id, item_type, _summary, commit, _details, _pr = cells
         if not work.DATE_RE.fullmatch(date):
             errors.append(f"{path.name}: invalid date {date!r}")
-        if not work.ID_RE.fullmatch(item_id):
-            errors.append(f"{path.name}: invalid id {item_id!r}")
-        if item_type not in work.PREFIX:
-            errors.append(f"{path.name}: invalid type {item_type!r}")
+        try:
+            work.validate_identity(item_id, item_type)
+        except ValueError as exc:
+            errors.append(f"{path.name}:{number}: {exc}")
         match = re.search(r"/commit/([0-9a-f]{7,40})", commit)
         if match is None:
             errors.append(f"{path.name}: commit link missing a SHA")
@@ -48,26 +46,18 @@ def history_pairs(path: Path, errors: list[str]) -> list[tuple[str, str]]:
     return found
 
 
-def check_active(errors: list[str]) -> set[str]:
-    seen: set[str] = set()
+def check_active(errors: list[str]) -> dict[str, dict[str, object]]:
+    items = {}
     for meta_path in work.active_metadata():
         folder = meta_path.parent
         try:
-            meta = json.loads(meta_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
-            errors.append(f"{meta_path}: invalid JSON: {exc}")
+            meta = work.load_item(meta_path)
+        except ValueError as exc:
+            errors.append(str(exc))
             continue
 
-        item_id = str(meta.get("id", ""))
-        if not work.ID_RE.fullmatch(item_id):
-            errors.append(f"{meta_path}: invalid id {item_id!r}")
-        if item_id in seen:
-            errors.append(f"{meta_path}: duplicate id {item_id!r}")
-        seen.add(item_id)
-        if folder.name != item_id:
-            errors.append(f"{meta_path}: folder {folder.name!r} != id {item_id!r}")
-        if meta.get("type") not in work.PREFIX:
-            errors.append(f"{meta_path}: invalid type {meta.get('type')!r}")
+        # Verified folder names are unique in this directory.
+        items[meta["id"]] = meta
         status = meta.get("status")
         if status not in STATUSES:
             errors.append(f"{meta_path}: invalid status {meta.get('status')!r}")
@@ -104,7 +94,7 @@ def check_active(errors: list[str]) -> set[str]:
         if not handoff.is_file() or not handoff.read_text(encoding="utf-8").strip():
             errors.append(f"{handoff}: missing or empty")
 
-    return seen
+    return items
 
 
 def check_history(seen: set[str], errors: list[str]) -> set[str]:
@@ -133,22 +123,18 @@ def check_history(seen: set[str], errors: list[str]) -> set[str]:
 
 def main() -> None:
     errors: list[str] = []
-    seen = check_active(errors)
-    archived = check_history(seen, errors)
-    index_check = subprocess.run(
-        [sys.executable, str(work.ROOT / "scripts" / "render_index.py"), "--check"],
-        check=False,
-        capture_output=True,
-        text=True,
-    )
-    if index_check.returncode != 0:
-        message = index_check.stdout.strip() or index_check.stderr.strip() or "INDEX.md is stale"
-        errors.append(message)
+    items = check_active(errors)
+    archived = check_history(set(items), errors)
+    if not errors:
+        try:
+            render_index.check_index(render_index.render(list(items.values())))
+        except ValueError as exc:
+            errors.append(str(exc))
 
     if errors:
         print("\n".join(f"- {error}" for error in errors))
         raise SystemExit(1)
-    print(f"docs ok: {len(seen)} work items, {len(archived)} archived")
+    print(f"docs ok: {len(items)} work items, {len(archived)} archived")
 
 
 if __name__ == "__main__":

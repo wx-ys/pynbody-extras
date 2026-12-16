@@ -214,11 +214,6 @@ class FilterBase(RuntimeCalculatorBase[FilterResult, MaskArray], PynbodyFilter, 
         mask = self.normalize_mask(runtime.sim, computed)
         return FilterResult(mask=mask, source_sim=runtime.sim)
 
-    def _resolve_params_runtime(self, ctx: ExecutionContext, input: NodeInput) -> Any:
-        sim = input.active_sim
-        values = self.resolve_dynamic_params(ctx, input)
-        return self.prepare_params(sim, values)
-
     @staticmethod
     def resolve_value(sim: SimSnap, value: Any) -> Any:
         """Resolve a legacy constant-or-callable filter value."""
