@@ -1,0 +1,23 @@
+{
+  "id": "FEAT-0031",
+  "type": "feature",
+  "status": "review",
+  "title_en": "Align study timelines and measure galaxy structure across simulations",
+  "title_zh": "跨模拟对齐研究时间轴并测量星系结构",
+  "owner": "",
+  "issue": 0,
+  "created": "2026-12-16",
+  "updated": "2026-12-16",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": [
+    "FEAT-0027",
+    "FEAT-0028",
+    "FEAT-0030"
+  ],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

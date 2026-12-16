@@ -40,21 +40,29 @@ from .objects import Input
 from .recipe_queries import signature_of
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Mapping
+    from collections.abc import Iterable, Iterator, Mapping
 
     from pynbodyext.core.calculate.interfaces import SavedInput
 
     from .database import Database, _CurrentResult
 
 
-def _object_ref(db_id: str, obj: Input) -> ObjectRef:
-    desc = obj._exact_description()
-    locator = (
-        ("catalogue", obj.catalogue.key, obj.kind, sim_identity_key((obj.number,)))
-        if isinstance(obj, Halo)
-        else ("input", obj.key)
-    )
-    return ObjectRef(db_id, desc.signature, locator, obj.name)
+def _study_row(db: Database, db_id: str, obj: Input | ObjectRef) -> tuple[ObjectRef, int]:
+    """Freeze a row and count its exact membership in the same metadata read."""
+    if isinstance(obj, ObjectRef):
+        _, desc = _resolve(db, db_id, obj)
+        ref = obj
+    elif isinstance(obj, Input) and obj._database is db:
+        desc = obj._exact_description()
+        locator = (
+            ("catalogue", obj.catalogue.key, obj.kind, sim_identity_key((obj.number,)))
+            if isinstance(obj, Halo)
+            else ("input", obj.key)
+        )
+        ref = ObjectRef(db_id, desc.signature, locator, obj.name)
+    else:
+        raise ValueError("study objects must be registered handles or references from this database")
+    return ref, desc.root_count if desc.indices is None else len(desc.indices)
 
 
 def _resolve(db: Database, db_id: str, ref: ObjectRef) -> tuple[Input, SavedInput]:
@@ -173,15 +181,7 @@ class Study:
         timeline: Timeline | None = None,
     ) -> Study:
         database_id = db._study_namespace()
-        refs = []
-        for source in objects:
-            if isinstance(source, ObjectRef):
-                _resolve(db, database_id, source)
-                refs.append(source)
-            elif isinstance(source, Input) and source._database is db:
-                refs.append(_object_ref(database_id, source))
-            else:
-                raise ValueError("study objects must be registered handles or references from this database")
+        refs = tuple(_study_row(db, database_id, source)[0] for source in objects)
         columns = []
         bindings = {}
         for label, calculator in calculations.items():
@@ -193,7 +193,35 @@ class Study:
             else:
                 raise TypeError("study calculations must be calculators, signatures or readable signature keys")
             columns.append((label, signature.to_json(full=True)))
-        return cls(db, StudyDefinition(database_id, tuple(refs), tuple(columns), timeline), bindings)
+        return cls(db, StudyDefinition(database_id, refs, tuple(columns), timeline), bindings)
+
+    def _batches(
+        self, objects: Iterable[Input | ObjectRef], batch_size: int, max_particles: int | None
+    ) -> Iterator[Study]:
+        """Use the same frozen columns and live bindings for each independent batch."""
+        db_id = self._definition.database_id
+        rows: list[ObjectRef] = []
+        total = 0
+
+        def freeze() -> Study:
+            self._database._check()
+            definition = StudyDefinition(db_id, tuple(rows), self._definition.columns)
+            return Study(self._database, definition, self._bindings)
+
+        for source in objects:
+            ref, count = _study_row(self._database, db_id, source)
+            if rows and max_particles is not None and total + count > max_particles:
+                yield freeze()
+                rows.clear()
+                total = 0
+            rows.append(ref)
+            total += count
+            if len(rows) == batch_size or (max_particles is not None and total >= max_particles):
+                yield freeze()
+                rows.clear()
+                total = 0
+        if rows:
+            yield freeze()
 
     @property
     def timeline(self) -> Timeline | None:

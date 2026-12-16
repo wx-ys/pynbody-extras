@@ -12,6 +12,7 @@ tessellation) into publication-ready figures:
 - :mod:`.process` smooths, resamples and stretches images, keeping empty
   bins (``NaN``) out of the averages.
 - :mod:`.psf` applies an observational point-spread function, and inverts one.
+- :mod:`.morphology` measures the Gini coefficient and M20 of a galaxy.
 - :mod:`.adaptive` adaptively bins a noisy map by signal (PowerBin) so that each
   region of the figure carries a comparable amount of signal.
 - :mod:`.cmaps` provides the ``sauron_cmap`` SAURON colour map.

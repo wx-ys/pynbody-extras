@@ -166,6 +166,47 @@ assert i.tolist() == [2, 0, 2] and j.tolist() == [0, 2, 3]
 球壳包含内边界，排除外边界。流入为负，流出为正，默认的 `direction="net"` 将两者相加。
 `match_ids` 要求参考 ID 唯一，按查询顺序返回两侧索引，保留重复查询并跳过缺失项。
 
+### 星系结构与演化
+
+先选定孔径，将星系中心移到原点，然后在同一参考系中测量恒星转动惯量和主轴。
+
+```python
+from pynbodyext.calculate import Pipeline
+from pynbodyext.filters import FamilyFilter
+from pynbodyext.properties import InertiaTensor, PrincipalAxes
+
+tensor = InertiaTensor().filter(FamilyFilter("star"))
+shape = Pipeline({"I": tensor, "frame": PrincipalAxes(source=tensor)})
+result = shape(sim)
+moments, axes = result["frame"]
+```
+
+每颗粒子对当前原点的惯量贡献为 `m (|r|² Id − r rᵀ)`。
+`result["I"]` 和按升序排列的主惯量均以 M☉ kpc² 为单位。
+列向量 `axes[:, i]` 对应 `moments[i]`。主轴构成右手标准正交基，
+轴的正负号可变，重根对应子空间内的方向不唯一。若需临时平移中心，请将变换施加到整个 Pipeline。
+
+在分割后的星系图像上，默认输入每像素的线性通量。输入面亮度时，
+两个方法都可传入 `surface_brightness=True`，按像素面积积分。
+
+```python
+import numpy as np
+from pynbodyext.plot.image import ImageData
+
+image = ImageData(np.array([[1, 0], [0, 3]]))
+segment = np.ones(image.shape, dtype=bool)
+stats = image.process.morphology
+print(stats.gini(mask=segment), stats.m20(mask=segment))  # 0.83333, -0.60206
+```
+
+掩码为 True 且数值有限的像素参与测量。Gini 使用通量绝对值，至少需要两个像素。
+M20 要求通量非负，使用单位相容的像素中心坐标计算二阶矩。
+从最亮像素开始按整像素累加，达到总通量的 20% 时纳入所有同亮度像素。
+总通量为零时无法测量，总二阶矩为零时 M20 无定义。
+
+运行[四粒子示例](docs/galaxy_quickstart.py)，可以[按红移比较两条时间轴](docs/database.zh-CN.md#按红移比较两条时间轴)、
+设置每批粒子数预算并绘制 SubLink 并合树。
+
 ### Profile
 
 `Bin1D`（以及用于第二轴的 `BinND`）对 snapshot 的粒子分箱；结果按名称回答每个

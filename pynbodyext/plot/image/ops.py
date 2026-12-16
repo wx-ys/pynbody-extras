@@ -35,14 +35,14 @@ from typing import TYPE_CHECKING, Any, TypeAlias
 
 import numpy as np
 
-from ._arrays import value_limits
+from ._arrays import aligned_values, validity_mask, value_limits
 
 if TYPE_CHECKING:
     from numpy.typing import ArrayLike
 
     from pynbodyext.util._type import UnitLike
 
-    from ._types import MapLike
+    from ._types import MapLike, MaskLike
     from .adaptive import AdaptiveOps
     from .compose import ComposeOps
     from .data import ImageData
@@ -330,12 +330,75 @@ class ImageOps(ImageDataView):
 
 
 @dataclass(frozen=True)
+class MorphologyOps(ImageOps):
+    """Scalar galaxy measurements available from ``image.process.morphology``."""
+
+    def _segment(self, mask: MaskLike) -> np.ndarray:
+        selected = None if mask is None else aligned_values(mask)
+        valid = validity_mask(self.data, selected)
+        if selected is not None:
+            valid &= np.isfinite(selected)
+        return valid
+
+    def gini(self, *, mask: MaskLike = None, surface_brightness: bool = False) -> float:
+        """Measure the Gini coefficient with :func:`~pynbodyext.plot.image.morphology.gini`.
+
+        Parameters
+        ----------
+        mask : image-like of bool, optional
+            Include finite pixels where True, including zero-valued pixels.
+        surface_brightness : bool, default False
+            True integrates surface brightness over each pixel's area.
+            The default treats values as per-pixel flux.
+
+        Returns
+        -------
+        float
+            Inequality of absolute fluxes from zero to one. Requires two
+            or more selected pixels and nonzero total absolute flux.
+
+        Examples
+        --------
+        >>> image.process.morphology.gini(mask=galaxy)  # doctest: +SKIP
+        """
+        from ._morphology import gini
+
+        return gini(self.image, self._segment(mask), surface_brightness)
+
+    def m20(self, *, mask: MaskLike = None, surface_brightness: bool = False) -> float:
+        """Measure the brightest pixels' moment around the flux centroid with :func:`~pynbodyext.plot.image.morphology.m20`.
+
+        Parameters
+        ----------
+        mask : image-like of bool, optional
+            Include finite pixels where True. Selected fluxes must be non-negative.
+        surface_brightness : bool, default False
+            True integrates surface brightness over each pixel's area.
+            The default treats values as per-pixel flux.
+
+        Returns
+        -------
+        float
+            Logarithmic moment fraction of pixels reaching 20% of the flux,
+            including ties. The image needs compatible axes and positive
+            total moment. A zero bright moment gives negative infinity.
+
+        Examples
+        --------
+        >>> image.process.morphology.m20(mask=galaxy, surface_brightness=True)  # doctest: +SKIP
+        """
+        from ._morphology import m20
+
+        return m20(self.image, self._segment(mask), surface_brightness)
+
+
+@dataclass(frozen=True)
 class ProcessOps(ImageDataView):
     """Everything that changes or measures the values: ``image.process.*``.
 
     An image has two entry points: :mod:`~pynbodyext.plot.image.display` for showing
     it, and this one for working on it.  The families stay separate inside —
-    ``smooth``, ``psf``, ``noise``, ``compose``, ``adaptive`` — so the kind of
+    ``smooth``, ``psf``, ``noise``, ``compose``, ``adaptive``, ``morphology`` — so the kind of
     processing is visible in the call, while the top level stays two buckets wide::
 
         image.process.smooth.gaussian(fwhm=2)
@@ -343,6 +406,7 @@ class ProcessOps(ImageDataView):
         image.process.noise.poisson(exposure=0.1)
         image.process.compose(other)
         image.process.adaptive.bin(signal, target_nbins=200)
+        image.process.morphology.m20(mask=segment)
         image.display.imshow(colorbar=True)
     """
 
@@ -380,6 +444,11 @@ class ProcessOps(ImageDataView):
         from .adaptive import AdaptiveOps
 
         return AdaptiveOps(self.image)
+
+    @property
+    def morphology(self) -> MorphologyOps:
+        """Measure galaxy structure with ``gini`` and ``m20`` on a segmented image."""
+        return MorphologyOps(self.image)
 
 
 register_ops("process", ProcessOps)

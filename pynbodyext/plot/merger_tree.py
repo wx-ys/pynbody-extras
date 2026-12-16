@@ -1,0 +1,190 @@
+"""Lay out SubLink ancestry by leaf count and draw it on a snapshot axis."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from types import MappingProxyType
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from matplotlib.axes import Axes
+
+    from pynbodyext.core.sublink import Key, SubLinkTree
+
+__all__ = ["MergerTreeLayout", "layout_merger_tree", "plot_merger_tree"]
+
+
+@dataclass(frozen=True, slots=True)
+class MergerTreeLayout:
+    """Coordinates and links for one root and all its recorded progenitors.
+
+    All keys are (SnapNum, SubfindID) pairs. ``positions`` maps each key to
+    (horizontal position, SnapNum). ``edges`` pairs progenitors with their
+    direct descendants. ``main_branch`` starts at the root and runs backwards
+    in time along the FirstProgenitorID links.
+    """
+
+    positions: Mapping[Key, tuple[float, int]]
+    edges: tuple[tuple[Key, Key], ...]
+    main_branch: tuple[Key, ...]
+
+
+def layout_merger_tree(tree: SubLinkTree, root: Key | None = None) -> MergerTreeLayout:
+    """Give each leaf one column, centring each later subhalo over its full span.
+
+    Parameters
+    ----------
+    tree : SubLinkTree or StoredTree
+        Validated topology. Only the progenitor links of the chosen root are
+        traversed, in the order provided by ``tree.progenitors``.
+    root : tuple of int, optional
+        (SnapNum, SubfindID) to start from. Required unless the stored tree
+        has a root selected at import.
+
+    Returns
+    -------
+    MergerTreeLayout
+        Leaf columns start at zero. The vertical coordinate is the recorded
+        snapshot number, including any jumps between snapshots.
+
+    Raises
+    ------
+    KeyError
+        The root or a required progenitor lies outside the tree or cutout.
+
+    Examples
+    --------
+    >>> layout = layout_merger_tree(tree, root=(99, 7))
+    >>> x, snap = layout.positions[99, 7]
+    """
+    if root is None:
+        root = getattr(tree, "root_key", None)
+    if root is None:
+        raise ValueError("choose a root (SnapNum, SubfindID) for this tree")
+
+    positions: dict[Key, tuple[float, int]] = {}
+    edges: list[tuple[Key, Key]] = []
+    # A second visit closes the interval of leaves below a branching node.
+    pending: list[tuple[Key, int | None]] = [(tree[root].key, None)]
+    column = 0
+    while pending:
+        key, start = pending.pop()
+        if start is None:
+            start = column
+            children = tree.progenitors(key)
+            if children:
+                edges.extend((child.key, key) for child in children)
+                pending.append((key, start))
+                pending.extend((child.key, None) for child in reversed(children))
+                continue
+            column += 1
+        positions[key] = ((start + column - 1) / 2, key[0])
+
+    main_branch = tuple(node.key for node in tree.main_branch(root))
+    return MergerTreeLayout(MappingProxyType(positions), tuple(edges), main_branch)
+
+
+def plot_merger_tree(
+    tree: SubLinkTree,
+    root: Key | None = None,
+    *,
+    ax: Axes | None = None,
+    labels: bool = False,
+    main_color: str = "#00796B",
+    branch_color: str = "#536D94",
+) -> Axes:
+    """Draw a merger tree with the latest snapshot at the top.
+
+    A dashed link spans skipped snapshots. Only recorded subhalos have
+    markers. A missing progenitor in a cutout raises ``KeyError`` before
+    anything is drawn.
+
+    Parameters
+    ----------
+    tree : SubLinkTree or StoredTree
+        Validated topology. Drawing needs no particle or catalogue data.
+    root : tuple of int, optional
+        (SnapNum, SubfindID) of the final descendant. Defaults to the root
+        selected when importing a stored tree, if present.
+    ax : matplotlib.axes.Axes, optional
+        Destination panel. By default create a new figure and panel.
+    labels : bool, default False
+        Annotate every marker with its snapshot-local SubfindID.
+    main_color, branch_color : str, optional
+        Colours of the main branch and all other branches, respectively.
+
+    Returns
+    -------
+    matplotlib.axes.Axes
+        The destination panel with the links and markers.
+
+    Examples
+    --------
+    >>> ax = plot_merger_tree(tree, root=(99, 7), labels=True)
+    >>> ax.set_title("Ancestry of subhalo 7")
+    """
+    layout = layout_merger_tree(tree, root)
+    from matplotlib.collections import LineCollection
+    from matplotlib.ticker import MaxNLocator
+
+    if ax is None:
+        import matplotlib.pyplot as plt
+
+        _, ax = plt.subplots(layout="constrained")
+
+    main = set(layout.main_branch)
+    points = layout.positions
+    if layout.edges:
+        segments = []
+        for child, parent in layout.edges:
+            x, y = points[child]
+            # A skipped link stays in its branch until just below the merger.
+            bend = [(x, parent[0] - 1)] if parent[0] - y > 1 else []
+            segments.append([(x, y), *bend, points[parent]])
+        lines = LineCollection(
+            segments,
+            colors=[main_color if a in main else branch_color for a, _ in layout.edges],
+            linewidths=[2 if a in main else 1.2 for a, _ in layout.edges],
+            linestyles=["dashed" if b[0] - a[0] > 1 else "solid" for a, b in layout.edges],
+        )
+        ax.add_collection(lines)
+    xs, ys = zip(*points.values(), strict=True)
+    ax.scatter(
+        xs,
+        ys,
+        s=[70 if key in main else 39 for key in points],
+        color=[main_color if key in main else branch_color for key in points],
+        edgecolors=ax.get_facecolor(),
+        linewidths=1,
+        zorder=3,
+    )
+    if labels:
+        root_key = layout.main_branch[0]
+        for key, xy in points.items():
+            left = xy[0] < points[root_key][0]
+            offset = (-7, 0) if left else (7, 0)
+            alignment = "right" if left else "left"
+            ax.annotate(
+                str(key[1]),
+                xy,
+                xytext=(0, 11) if key == root_key else offset,
+                textcoords="offset points",
+                ha="center" if key == root_key else alignment,
+                va="center",
+                fontsize="small",
+                bbox={"facecolor": ax.get_facecolor(), "edgecolor": "none", "pad": 0.5},
+            )
+
+    if not ax.get_ylabel():
+        ax.set_ylabel("Snapshot")
+    ax.yaxis.set_major_locator(MaxNLocator(integer=True, min_n_ticks=1))
+    ax.tick_params(axis="x", bottom=False, labelbottom=False)
+    ax.spines[["top", "right", "bottom"]].set_visible(False)
+    ax.grid(axis="y", alpha=0.25)
+    ax.set_axisbelow(True)
+    ax.margins(x=0.12, y=0.08)
+    if not layout.edges:
+        ax.set_ylim(ys[0] - 0.5, ys[0] + 0.5)
+    return ax
