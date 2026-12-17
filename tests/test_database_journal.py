@@ -206,3 +206,47 @@ os._exit(0)
         assert db.database_id and db.journal_mode == journal
         assert conn.exec_driver_sql("PRAGMA integrity_check").scalar_one() == "ok"
         assert conn.exec_driver_sql("SELECT value FROM probe").scalars().all() == [42]
+
+
+def test_online_backup_limits_busy_retries_and_cleans_up(tmp_path, monkeypatch):
+    from pynbodyext.database import _sqlite
+
+    class Busy:
+        def backup(self, destination, **kwargs):
+            for _ in range(3):
+                kwargs["progress"](sqlite3.SQLITE_BUSY, 1, 1)
+            pytest.fail("busy timeout was not enforced")
+
+    ticks = iter([0.0, 1.0, 6.0])
+    monkeypatch.setattr(_sqlite, "monotonic", lambda: next(ticks))
+    with pytest.raises(TimeoutError, match="backup"):
+        _sqlite.backup(Busy(), tmp_path / "db", tmp_path / "dest")
+    assert not list(tmp_path.iterdir())
+
+
+def test_journal_open_retries_extended_busy_but_propagates_other_errors():
+    from pynbodyext.database import _sqlite
+
+    class Recovering:
+        def __init__(self, code):
+            self.code = code
+            self.calls = 0
+
+        def execute(self, statement):
+            self.calls += 1
+            if self.calls == 1:
+                exc = sqlite3.OperationalError("recovery")
+                exc.sqlite_errorcode = self.code
+                raise exc
+            return self
+
+        def fetchone(self):
+            return ("delete",)
+
+    driver = Recovering(sqlite3.SQLITE_BUSY_RECOVERY)
+    _sqlite.open_journal(driver, "delete")
+    assert driver.calls == 2
+    driver = Recovering(sqlite3.SQLITE_READONLY)
+    with pytest.raises(sqlite3.OperationalError, match="recovery"):
+        _sqlite.open_journal(driver, "delete")
+    assert driver.calls == 1

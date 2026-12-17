@@ -347,7 +347,8 @@ Use `backup(destination)` for an open database in either mode. Copying only the
 main file can miss committed WAL pages. The online backup returns an absolute
 path to a standalone DELETE-mode copy. It retains the UUID and saved results.
 External particle files remain at their original paths. Use a new filename
-without SQLite sidecars in an existing directory. On POSIX, publication
+without SQLite sidecars in an existing directory. Repeated lock contention for five
+seconds raises `TimeoutError` and leaves the destination unpublished. On POSIX, publication
 requires hard links. A read-only source supports inspection and backup.
 Open it without journal options. SQLite may still need access to the WAL and
 shared-memory files or permission to create them.

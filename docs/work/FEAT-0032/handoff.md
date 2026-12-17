@@ -20,3 +20,10 @@
 - `uv run --no-sync --with pandas==3.1.2 python -m scripts.journal_ci --output <report-directory>`
 - `ruff check --no-fix pynbodyext`, `python -m mypy pynbodyext`, `python scripts/sync_distribution_versions.py --check`, `uv lock --check`, `python scripts/check_docs.py`
 - Next / 后续 — Review effective journal counts, complete test inventories and timed pairs on all three platforms before merge. 合并前核对三平台实际日志模式、完整测试清单和配对耗时。
+
+## 2026-12-17 — Contention checks / 锁冲突检查
+
+- Both local full runs on the initial PR revision passed 2,520 tests with zero skips. JUnit recorded 207.94 s for DELETE and 211.84 s for WAL. Each verified 336 ordinary opens at FULL.
+- Two failure probes reproduced a missing backup progress callback and a propagated SQLITE_BUSY_RECOVERY. Limit repeated lock waits, retry the primary BUSY code and distinguish the two trials' counters in the comparison test. Targeted checks passed 43 cases with one optional pandas skip. Ruff and mypy passed.
+- 首次 PR 提交在本机两种模式均通过 2,520 项测试，无跳过。DELETE 和 WAL 的 JUnit 计时分别为 207.94 和 211.84 秒，两种模式各核对 336 次常规打开，均为 FULL。
+- 两项新测试复现备份无等待上限和恢复扩展忙碌码未重试的问题。现已限制连续锁等待时间、按主错误码重试，并使用两组不同的计数验证对照报告。相关测试通过 43 项，未安装 pandas 时跳过 1 项。Ruff 和 mypy 均通过。

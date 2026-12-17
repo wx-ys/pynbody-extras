@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import os
 import sqlite3
-import time
 import warnings
 from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from time import monotonic, sleep
 from typing import TYPE_CHECKING, NamedTuple
 
 from sqlalchemy import event
@@ -57,15 +57,16 @@ def open_journal(driver: sqlite3.Connection, requested: str | None) -> None:
     journal = requested.lower() if requested is not None else None
     # Simultaneous first opens can both read a rollback header and try to
     # upgrade it. SQLite can return BUSY without calling its busy handler.
-    deadline = time.monotonic() + 5
+    deadline = monotonic() + 5
     while True:
         try:
             mode = driver.execute(statement[journal]).fetchone()[0]
             break
         except sqlite3.OperationalError as exc:
-            if getattr(exc, "sqlite_errorcode", None) != sqlite3.SQLITE_BUSY or time.monotonic() >= deadline:
+            code = getattr(exc, "sqlite_errorcode", 0)
+            if (code & 0xFF) != sqlite3.SQLITE_BUSY or monotonic() >= deadline:
                 raise
-            time.sleep(0.01)
+            sleep(0.01)
     if journal is not None and mode != journal:
         raise RuntimeError(f"SQLite returned journal mode {mode!r} instead of {journal!r}")
     version = sqlite3.sqlite_version_info
@@ -84,11 +85,17 @@ def open_journal(driver: sqlite3.Connection, requested: str | None) -> None:
 
 
 def checkpoint(driver: sqlite3.Connection, mode: str) -> CheckpointResult:
-    if not isinstance(mode, str) or mode.lower() not in ("passive", "full", "restart", "truncate"):
+    statements = {
+        "passive": "PRAGMA wal_checkpoint(PASSIVE)",
+        "full": "PRAGMA wal_checkpoint(FULL)",
+        "restart": "PRAGMA wal_checkpoint(RESTART)",
+        "truncate": "PRAGMA wal_checkpoint(TRUNCATE)",
+    }
+    if not isinstance(mode, str) or mode.lower() not in statements:
         raise ValueError("checkpoint mode must be passive, full, restart or truncate")
     if driver.execute("PRAGMA journal_mode").fetchone()[0] != "wal":
         raise ValueError("checkpoint requires a WAL database")
-    return CheckpointResult(*driver.execute(f"PRAGMA wal_checkpoint({mode})").fetchone())
+    return CheckpointResult(*driver.execute(statements[mode.lower()]).fetchone())
 
 
 def backup(driver: sqlite3.Connection, source: Path, target: Path) -> Path:
@@ -103,7 +110,18 @@ def backup(driver: sqlite3.Connection, source: Path, target: Path) -> Path:
         snapshot = Path(directory) / "snapshot.sqlite"
         with closing(sqlite3.connect(snapshot)) as dest:
             dest.execute("PRAGMA synchronous=FULL")
-            driver.backup(dest)
+            # The driver retries SQLITE_BUSY and SQLITE_LOCKED indefinitely.
+            # Bound stalls while allowing large copies to keep making progress.
+            deadline = monotonic() + 5
+
+            def progress(status: int, remaining: int, total: int) -> None:
+                nonlocal deadline
+                if (status & 0xFF) not in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+                    deadline = monotonic() + 5
+                elif monotonic() >= deadline:
+                    raise TimeoutError("SQLite backup blocked for five seconds")
+
+            driver.backup(dest, pages=256, progress=progress, sleep=0.05)
             if dest.execute("PRAGMA journal_mode=DELETE").fetchone()[0] != "delete":
                 raise RuntimeError("could not make backup independent of WAL files")
         # Same filesystem. Fail if another process has already published here.
