@@ -378,36 +378,70 @@ class Database:
             return ConfiguredSnapshotIdentity({path: identity})
         return snapshot_identity
 
-    def _record_input(self, desc: SavedInput) -> Any:
+    def _record_input(self, desc: SavedInput) -> DataObject:
         self._check_write()
         if not is_stable_sim_identity(desc.signature) or desc.location is None:
             raise ValueError("persistent results require a file-backed stable input identity")
         parsed = parse_input_identity(desc.signature)
         if parsed.root_signature != desc.root_signature:
             raise ValueError("input description conflicts with captured root")
-        root = self._repo.register_input(desc.root_signature, location=desc.location)
+        if desc.indices is None and parsed.kind != "snapshot":
+            raise ValueError("particle selection has no exact indices")
+        self._repo._check_input(parsed, desc.location)
         root_desc = replace(desc, signature=desc.root_signature, indices=None)
-        with self._repo.session() as session, session.begin():
-            session.connection().exec_driver_sql("BEGIN IMMEDIATE")
-            root = session.scalars(select(DataObject).where(DataObject.id == root.id)).one()
+        # Read the identity, replay facts and any index block in the same snapshot.
+        # Close it on a miss before rechecking under the writer reservation.
+        with self._repo.session() as session:
+            session.connection().exec_driver_sql("BEGIN")
+            data = self._repo._find_input_in(session, parsed, desc.location)
+            if data is not None and self._recorded_description(session, data, root_desc, desc):
+                return data
+        with self._repo._registration() as session:
+            root = self._repo._register_input_in(session, parse_input_identity(desc.root_signature), desc.location)
             self._store_description(session, root, root_desc)
             if desc.indices is None:
-                if desc.signature != root_desc.signature:
-                    raise ValueError("particle selection has no exact indices")
-                data = root
-            else:
-                data, _ = self._record_exact_view(session, root, desc)
-        return self._repo.get_input(data.id)
+                return root
+            data, _ = self._record_exact_view(session, root, desc)
+            return data
 
-    @staticmethod
+    def _recorded_description(
+        self, session: Any, data: DataObject, root_desc: SavedInput, desc: SavedInput
+    ) -> bool:
+        root = data.parent if data.parent is not None else data
+        info = session.get(InputInfo, root.id)
+        if info is None:
+            return False
+        self._check_description(session, root, root_desc, info, None)
+        if desc.indices is None:
+            return True
+        # An ordinary save promotes a staged member. Only the writer may do that.
+        if session.get(StagedMemberInput, data.id) is not None:
+            return False
+        info = session.get(InputInfo, data.id)
+        if info is None:
+            return False
+        _, spec, key = self._view_descriptor(root, desc)
+        selection = self._find_selection(session, data, root.id, desc.root_count, spec, key)
+        if selection is None:
+            return False
+        self._check_description(session, data, desc, info, selection.id)
+        return True
+
+    @classmethod
     def _store_description(
-        session: Any, data: DataObject, desc: SavedInput, *, selection_id: int | None = None
+        cls, session: Any, data: DataObject, desc: SavedInput, *, selection_id: int | None = None
     ) -> None:
         existing = session.get(InputInfo, data.id)
         if existing is None:
             session.add(InputInfo(input_id=data.id, description=encode_input(desc, selection_id=selection_id)))
             session.flush()
             return
+        cls._check_description(session, data, desc, existing, selection_id)
+
+    @staticmethod
+    def _check_description(
+        session: Any, data: DataObject, desc: SavedInput, existing: InputInfo, selection_id: int | None
+    ) -> None:
         stored, selection = decode_input(existing.description, session)
         if selection is not None and selection.id != selection_id:
             raise ValueError("particle selection points to a different index block")
@@ -415,15 +449,37 @@ class Database:
         if replace(stored, location=desc.location) != desc or sim_identity_key(stored.signature) != data.identity_key:
             raise ValueError("input replay description changed; register a new revision")
 
-    def _record_exact_view(
-        self, session: Any, root: DataObject, desc: SavedInput, *, staged: bool = False
-    ) -> tuple[DataObject, Selection]:
+    @staticmethod
+    def _view_descriptor(root: DataObject, desc: SavedInput) -> tuple[str, SelectionSpec, str]:
         if desc.indices is None:
             raise ValueError("particle selection requires exact indices")
         kind = parse_input_identity(desc.signature).kind
         if kind not in ("halo", "subset") or particle_index_digest(desc.indices) != desc.signature[-1]:
             raise ValueError("particle selection digest conflicts with captured input")
         validate_particle_space(desc)
+        spec = SelectionSpec.indices(list(desc.indices))
+        key = descriptor_key(root.id, desc.root_count, spec, view_signature=desc.signature if kind == "halo" else None)
+        return kind, spec, key
+
+    @staticmethod
+    def _find_selection(
+        session: Any, data: DataObject, root_id: int, count: int, spec: SelectionSpec, key: str
+    ) -> Selection | None:
+        selection = session.scalar(select(Selection).where(Selection.descriptor_key == key))
+        if selection is not None and (
+            selection.root_input_id != root_id
+            or selection.view_input_id != data.id
+            or selection.schema != SELECTION_SCHEMA
+            or selection.expected_count != count
+            or selection.definition_json != spec.to_json()
+        ):
+            raise ValueError("selection descriptor points at a different input")
+        return selection
+
+    def _record_exact_view(
+        self, session: Any, root: DataObject, desc: SavedInput, *, staged: bool = False
+    ) -> tuple[DataObject, Selection]:
+        kind, spec, key = self._view_descriptor(root, desc)
         previous_input_id = None
         if staged:
             previous_input_id = session.scalar(
@@ -435,9 +491,7 @@ class Database:
                 session.add(StagedMemberInput(input_id=data.id))
         else:
             session.execute(delete(StagedMemberInput).where(StagedMemberInput.input_id == data.id))
-        spec = SelectionSpec.indices(list(desc.indices))
-        key = descriptor_key(root.id, desc.root_count, spec, view_signature=desc.signature if kind == "halo" else None)
-        selection = session.scalar(select(Selection).where(Selection.descriptor_key == key))
+        selection = self._find_selection(session, data, root.id, desc.root_count, spec, key)
         if selection is None:
             selection = Selection(
                 root_input_id=root.id, view_input_id=data.id, schema=SELECTION_SCHEMA, definition_json=spec.to_json(),
@@ -445,8 +499,6 @@ class Database:
             )
             session.add(selection)
             session.flush()
-        elif selection.view_input_id != data.id or selection.definition_json != spec.to_json():
-            raise ValueError("selection descriptor points at a different input")
         self._store_description(session, data, desc, selection_id=selection.id)
         return data, selection
 
@@ -601,24 +653,23 @@ class Database:
 
     def _finish_save(self, operation_id: str) -> None:
         with self._repo.session() as session:
+            session.connection().exec_driver_sql("BEGIN")
             op = session.get(SaveOperation, operation_id)
             if op is None or op.ref_json is None:
                 raise ValueError("save has no exact receipt")
-        ref = RecordRef.from_json(op.ref_json)
-        data = self._repo.get_input(op.input_id)
-        signature = CalculatorSignature.from_json(op.signature_text)
-        self._repo._validate_input_metadata(data)
-        description = self._description(data.id)
-        with self._repo.session() as session:
+            ref = RecordRef.from_json(op.ref_json)
+            signature = CalculatorSignature.from_json(op.signature_text)
+            # Replay validates the registered hierarchy and typed identity as well.
+            description = self._description_in(session, op.input_id)
             recipe = session.get(Recipe, signature.hash)
             if recipe is None or not CalculatorSignature.from_json(recipe.signature_text).same_identity(signature):
                 raise ValueError("saved recipe metadata conflicts with operation")
-        if ref.version_id is None or ref.cache_key != RecordRef(data.signature, signature.hash).cache_key:
+        if ref.version_id is None or ref.cache_key != RecordRef(description.signature, signature.hash).cache_key:
             raise ValueError("saved receipt conflicts with input/recipe")
         # finish_run validates the pinned version against the Run's store, including during recovery.
         if op.run_id is None and ref not in self._store:
             raise KeyError("saved payload is absent")
-        self._alias_check(data.id, op.name, signature)
+        self._alias_check(op.input_id, op.name, signature)
         if op.run_id is not None:
             self._repo.finish_run(op.run_id, ref, reused=op.reused)
         with self._repo.session() as session, session.begin():
@@ -628,16 +679,16 @@ class Database:
                 session.add(
                     ResultSummary(
                         version_id=ref.version_id,
-                        input_id=data.id,
+                        input_id=op.input_id,
                         calculator_hash=signature.hash,
                         ref_json=ref.to_json(),
                         summary_json=op.summary_json,
                     )
                 )
             if op.name is not None:
-                alias = session.get(ResultAlias, (data.id, op.name))
+                alias = session.get(ResultAlias, (op.input_id, op.name))
                 if alias is None:
-                    session.add(ResultAlias(input_id=data.id, name=op.name, calculator_hash=signature.hash))
+                    session.add(ResultAlias(input_id=op.input_id, name=op.name, calculator_hash=signature.hash))
                 elif alias.calculator_hash != signature.hash:
                     raise ValueError("result alias conflict")
             stored = session.get(SaveOperation, operation_id)
@@ -810,14 +861,14 @@ class Database:
         """Record the selected root location and exact selection before execution."""
         root_id = data.id if data.parent_id is None else data.parent_id
         with self._repo.session() as session:
-            location = session.scalar(
-                select(DataLocation).where(DataLocation.data_object_id == root_id, DataLocation.uri == desc.location)
+            location_id = session.scalar(
+                select(DataLocation.id).where(DataLocation.data_object_id == root_id, DataLocation.uri == desc.location)
             )
-            selection = (
+            selection_id = (
                 None
                 if desc.indices is None
                 else session.scalar(
-                    select(Selection).where(
+                    select(Selection.id).where(
                         Selection.view_input_id == data.id,
                         Selection.definition_json == SelectionSpec.indices(list(desc.indices)).to_json(),
                     )
@@ -827,8 +878,8 @@ class Database:
             data.id,
             signature.hash,
             store_name="default",
-            input_location_id=None if location is None else location.id,
-            selection_id=None if selection is None else selection.id,
+            input_location_id=location_id,
+            selection_id=selection_id,
         )
 
     def run_calculator(self, calculator: Any, source: Any, *, options: Any, mode: str) -> Any:
