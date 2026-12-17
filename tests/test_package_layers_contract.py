@@ -30,6 +30,7 @@ Only the two lazy package exports have ADR-backed upward edges.
 from __future__ import annotations
 
 import pathlib
+from functools import cache
 from graphlib import TopologicalSorter
 
 from import_graph import LAZY_EXPORTS, cyclic_components, runtime_importers, runtime_imports
@@ -65,9 +66,15 @@ def _package_root() -> pathlib.Path:
     return pathlib.Path(pynbodyext.__file__).parent.parent
 
 
-def _importers() -> dict[str, list[str]]:
+@cache
+def _package_graph(eager_only: bool) -> dict[str, list[str]]:
+    """Scan the checkout once per mode. Temporary scanner examples stay uncached."""
     package = pathlib.Path(pynbodyext.__file__).parent
-    return runtime_importers(package, package_root=_package_root())
+    return runtime_importers(package, package_root=_package_root(), eager_only=eager_only)
+
+
+def _importers(*, eager_only: bool = False) -> dict[str, list[str]]:
+    return {name: targets.copy() for name, targets in _package_graph(eager_only).items()}
 
 
 def test_every_import_in_the_package_points_downwards() -> None:
@@ -206,8 +213,7 @@ def test_root_does_not_implicitly_admit_an_undeclared_subsystem():
 
 
 def test_eager_python_imports_are_acyclic_and_root_exports_stay_lazy():
-    repo = _package_root()
-    eager = runtime_importers(repo / "pynbodyext", package_root=repo, eager_only=True)
+    eager = _importers(eager_only=True)
     graph = {name: set(imports).intersection(eager) for name, imports in eager.items()}
     assert graph["pynbodyext"] == {"pynbodyext.log"}
     assert set(_importers()["pynbodyext"]).intersection(eager) == {"pynbodyext.log", *LAZY_EXPORTS.values()}
@@ -323,8 +329,7 @@ def test_database_delegates_process_local_bindings_to_the_repository():
 
 def test_optional_dependencies_stay_at_their_boundaries():
     """ADR-019. Full CI has the extras installed, so misplaced imports can pass unnoticed."""
-    repo = _package_root()
-    eager = runtime_importers(repo / "pynbodyext", package_root=repo, eager_only=True)
+    eager = _importers(eager_only=True)
     violations = []
     for source, imports in _importers().items():
         for target in set(imports):

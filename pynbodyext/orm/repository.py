@@ -53,6 +53,8 @@ if TYPE_CHECKING:
     from pynbodyext.core.calculate.runtime.options import RunOptions
     from pynbodyext.core.calculate.runtime.sim_identity import SimIdentityProvider
 
+    from .loading import InputIdentity
+
 
 def _nonempty(value: str, name: str) -> None:
     if type(value) is not str or not value.strip():
@@ -182,44 +184,67 @@ class AnalysisRepository:
     ) -> DataObject:
         """Register a root/view; path identities require allow_path_inputs=True."""
         parsed = parse_input_identity(identity)
-        signature, logical, kind = parsed.signature, parsed.logical, parsed.kind
-        if logical is None and not self.allow_path_inputs:
+        self._check_input(parsed, location)
+        if self.engine.dialect.name == "sqlite":
+            with self.session() as session:
+                data = self._find_input_in(session, parsed, location)
+                if data is not None:
+                    return data
+        with self._registration() as session:
+            return self._register_input_in(session, parsed, location)
+
+    def _check_input(self, parsed: InputIdentity, location: str | None) -> None:
+        if parsed.logical is None and not self.allow_path_inputs:
             raise ValueError("ORM inputs require a configured logical snapshot identity unless allow_path_inputs=True")
         if location is not None:
             _nonempty(location, "location")
-        with self._registration() as session:
-            timestep = None
-            if logical is not None:
-                simulation = session.scalar(
-                    select(Simulation).where(
-                        Simulation.project_id == logical.project_id, Simulation.logical_id == logical.simulation_id
-                    )
+
+    def _find_input_in(self, session: Session, parsed: InputIdentity, location: str | None) -> DataObject | None:
+        """Validate the entire registration in one snapshot without reserving the writer."""
+        query = select(DataObject).where(DataObject.identity_key == sim_identity_key(parsed.signature))
+        if location is not None:
+            owner = DataObject.id if parsed.kind == "snapshot" else DataObject.parent_id
+            query = query.join(DataLocation, DataLocation.data_object_id == owner).where(DataLocation.uri == location)
+        data = session.scalar(query.options(*_input_relations()))
+        if data is not None:
+            self._validate_input_metadata(data)
+        return data
+
+    def _register_input_in(self, session: Session, parsed: InputIdentity, location: str | None) -> DataObject:
+        """Recheck all keys under the caller's write reservation before inserting."""
+        signature, logical, kind = parsed.signature, parsed.logical, parsed.kind
+        timestep = None
+        if logical is not None:
+            simulation = session.scalar(
+                select(Simulation).where(
+                    Simulation.project_id == logical.project_id, Simulation.logical_id == logical.simulation_id
                 )
-                if simulation is None:
-                    simulation = Simulation(project_id=logical.project_id, logical_id=logical.simulation_id)
-                    session.add(simulation)
-                    session.flush()
-                timestep = session.scalar(
-                    select(Timestep).where(
-                        Timestep.simulation_id == simulation.id, Timestep.logical_id == logical.timestep_id
-                    )
+            )
+            if simulation is None:
+                simulation = Simulation(project_id=logical.project_id, logical_id=logical.simulation_id)
+                session.add(simulation)
+                session.flush()
+            timestep = session.scalar(
+                select(Timestep).where(
+                    Timestep.simulation_id == simulation.id, Timestep.logical_id == logical.timestep_id
                 )
-                if timestep is None:
-                    timestep = Timestep(simulation=simulation, logical_id=logical.timestep_id)
-                    session.add(timestep)
-                    session.flush()
-            root_sig = parsed.root_signature
-            root = self._input_row(session, timestep, root_sig, "snapshot")
-            data = root if kind == "snapshot" else self._input_row(session, timestep, signature, kind, root)
-            if (
-                location is not None
-                and session.scalar(
-                    select(DataLocation).where(DataLocation.data_object_id == root.id, DataLocation.uri == location)
-                )
-                is None
-            ):
-                session.add(DataLocation(data_object=root, uri=location))
-            return data
+            )
+            if timestep is None:
+                timestep = Timestep(simulation=simulation, logical_id=logical.timestep_id)
+                session.add(timestep)
+                session.flush()
+        root_sig = parsed.root_signature
+        root = self._input_row(session, timestep, root_sig, "snapshot")
+        data = root if kind == "snapshot" else self._input_row(session, timestep, signature, kind, root)
+        if (
+            location is not None
+            and session.scalar(
+                select(DataLocation.id).where(DataLocation.data_object_id == root.id, DataLocation.uri == location)
+            )
+            is None
+        ):
+            session.add(DataLocation(data_object=root, uri=location))
+        return data
 
     @staticmethod
     def _input_row(
@@ -246,14 +271,24 @@ class AnalysisRepository:
         """Register the existing stable DAG signature, not an alternative executor."""
         if not signature.stable:
             raise ValueError("ORM recipes must have a stable CalculatorSignature")
-        with self._registration() as session:
-            recipe = session.get(Recipe, signature.hash)
-            if recipe is None:
-                recipe = Recipe(hash=signature.hash, signature_text=signature.to_json())
-                session.add(recipe)
-            elif not CalculatorSignature.from_json(recipe.signature_text).same_identity(signature):
-                raise ValueError("stored recipe conflicts with its hash")
-            return recipe
+        key = signature.hash
+        recipe = None
+        if self.engine.dialect.name == "sqlite":
+            with self.session() as session:
+                recipe = session.get(Recipe, key)
+        if recipe is None:
+            with self._registration() as session:
+                recipe = session.get(Recipe, key)
+                if recipe is None:
+                    text = signature.to_json()
+                    if CalculatorSignature.from_json(text).hash != key:
+                        raise ValueError("recipe changed during registration")
+                    recipe = Recipe(hash=key, signature_text=text)
+                    session.add(recipe)
+                    return recipe
+        if not CalculatorSignature.from_json(recipe.signature_text).same_identity(signature):
+            raise ValueError("stored recipe conflicts with its hash")
+        return recipe
 
     @staticmethod
     def _get_input_in(session: Session, input_id: int) -> DataObject | None:
@@ -794,13 +829,17 @@ class AnalysisRepository:
     def _validate_input_metadata(data: DataObject) -> tuple[Any, ...]:
         parsed = parse_input_identity(data.signature)
         signature, logical, kind = parsed.signature, parsed.logical, parsed.kind
-        timestep = data.timestep
-        invalid_hierarchy = timestep is not None if logical is None else (
-            timestep is None
-            or timestep.logical_id != logical.timestep_id
-            or timestep.simulation.logical_id != logical.simulation_id
-            or timestep.simulation.project_id != logical.project_id
-        )
+        if logical is None:
+            invalid_hierarchy = data.timestep_id is not None
+        else:
+            timestep = data.timestep
+            invalid_hierarchy = (
+                timestep is None
+                or timestep.simulation is None
+                or timestep.logical_id != logical.timestep_id
+                or timestep.simulation.logical_id != logical.simulation_id
+                or timestep.simulation.project_id != logical.project_id
+            )
         if sim_identity_key(signature) != data.identity_key or data.kind != kind or invalid_hierarchy:
             raise ValueError("stored input hierarchy conflicts with its identity")
         if kind == "snapshot":

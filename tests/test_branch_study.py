@@ -25,9 +25,44 @@ def branch(db, path):
     return db.import_sublink(data, name="galaxy", revision="v1", root=(99, 7), catalogues=cats)
 
 
-def test_main_branch_only_computes_exact_inputs_and_reuses_earlier_measurements(tmp_path):
-    with pe.Database(tmp_path / "db") as db:
-        tree = branch(db, tmp_path)
+@pytest.fixture(scope="module")
+def branch_template(tmp_path_factory):
+    """Only topology and input metadata may precede the per-test namespace."""
+    from pynbodyext.database.models import DatabaseNamespace
+
+    folder = tmp_path_factory.mktemp("branches")
+    path = folder / "branch.sqlite"
+    with pe.Database(path) as db:
+        branch(db, folder)
+        assert not db.runs and not db._store.list_refs() and not list(db.studies)
+        # No receipts or Study definitions refer to this UUID. Let each
+        # writable copy allocate a distinct namespace on its first open.
+        with db._engine.begin() as conn:
+            conn.execute(DatabaseNamespace.__table__.delete())
+    return path.read_bytes()
+
+
+@pytest.fixture
+def branch_path(tmp_path, branch_template):
+    path = tmp_path / "db"
+    path.write_bytes(branch_template)
+    return path
+
+
+def test_branch_files_have_independent_namespaces_and_writes(branch_path, branch_template):
+    other = branch_path.with_name("second")
+    other.write_bytes(branch_template)
+    with pe.Database(branch_path) as first, pe.Database(other) as second:
+        assert first.database_id != second.database_id
+        tree = first.tree("galaxy", revision="v1")
+        tree.study(calculations={"mass": ParamSum("mass")}).save(name="local")
+        assert list(first.studies) == ["local"]
+        assert not list(second.studies)
+
+
+def test_main_branch_only_computes_exact_inputs_and_reuses_earlier_measurements(branch_path):
+    with pe.Database(branch_path) as db:
+        tree = db.tree("galaxy", revision="v1")
         mass = ParamSum("mass")
         old = mass.run(tree.object((93, 8))).store_ref
         loaded = []
@@ -67,11 +102,11 @@ def test_main_branch_only_computes_exact_inputs_and_reuses_earlier_measurements(
         assert len(loaded) == 1
 
 
-def test_branch_keeps_real_zero_and_an_entirely_unbound_sample(tmp_path):
+def test_branch_keeps_real_zero_and_an_entirely_unbound_sample(branch_path):
     from test_sublink import columns
 
-    with pe.Database(tmp_path / "db") as db:
-        tree = branch(db, tmp_path)
+    with pe.Database(branch_path) as db:
+        tree = db.tree("galaxy", revision="v1")
         table = tree.study(root=(95, 3), calculations={"zero": CountMass(scale=0)}).run()
         values = table.timeline.column("zero")
         assert values.mask.tolist() == [True, False]
@@ -137,9 +172,9 @@ assert table.timeline.column("M", units="kg").mask.tolist() == [False, True, Tru
         pe.StudyTable.load(export)
 
 
-def test_missing_failed_and_unattempted_are_different_on_the_timeline(tmp_path):
-    with pe.Database(tmp_path / "db") as db:
-        tree = branch(db, tmp_path)
+def test_missing_failed_and_unattempted_are_different_on_the_timeline(branch_path):
+    with pe.Database(branch_path) as db:
+        tree = db.tree("galaxy", revision="v1")
         study = tree.study(calculations={"mass": ParamSum("mass")})
         todo = study.plan()
 
@@ -157,11 +192,11 @@ def test_missing_failed_and_unattempted_are_different_on_the_timeline(tmp_path):
         assert len(result.cells(status="failed")) == 1
 
 
-def test_timeline_checks_alignment_before_accepting_a_definition(tmp_path):
+def test_timeline_checks_alignment_before_accepting_a_definition(branch_path):
     from pynbodyext.core.calculate.study.definition import StudyDefinition
 
-    with pe.Database(tmp_path / "db") as db:
-        tree = branch(db, tmp_path)
+    with pe.Database(branch_path) as db:
+        tree = db.tree("galaxy", revision="v1")
         study = tree.study(calculations={"mass": ParamSum("mass")})
         for index, point in (
             (0, [99, 999, None]),

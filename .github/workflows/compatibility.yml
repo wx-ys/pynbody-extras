@@ -47,12 +47,21 @@ jobs:
         id: pytest
         run: >-
           uv run --no-sync python -m pytest -m "not data" -q -rs
+          -p scripts.ci_metrics --ci-metrics="${{ runner.temp }}/ci-metrics.json"
           --durations=30 --durations-min=0.2
           --junitxml="${{ runner.temp }}/pytest-results.xml"
-      - name: Upload pytest results
+      - name: Measure SQLite transaction sizes independently
+        if: ${{ !cancelled() && steps.pytest.outcome != 'skipped' }}
+        run: >-
+          uv run --no-sync python -I -S scripts/benchmark_sqlite.py
+          --output "${{ runner.temp }}/sqlite-benchmark.json"
+      - name: Upload pytest results and SQLite measurements
         if: ${{ !cancelled() && steps.pytest.outcome != 'skipped' }}
         uses: actions/upload-artifact@v7
         with:
           name: pytest-${{ matrix.os }}
-          path: ${{ runner.temp }}/pytest-results.xml
+          path: |
+            ${{ runner.temp }}/pytest-results.xml
+            ${{ runner.temp }}/ci-metrics.json
+            ${{ runner.temp }}/sqlite-benchmark.json
           if-no-files-found: error

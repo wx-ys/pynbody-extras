@@ -11,22 +11,41 @@ from pynbody.halo import HaloCatalogue
 from pynbody.halo.number_array import HaloNumberCatalogue
 
 import pynbodyext as pe
+from pynbodyext.core.calculate.runtime.persistence import capture_input
 from pynbodyext.properties import ParamSum
 from test_database import write_snapshot
 
 
+@pytest.fixture(scope="module")
+def catalogue_snapshot(tmp_path_factory):
+    path = tmp_path_factory.mktemp("catalogues") / "snapshot_099"
+    write_snapshot(path)
+    return path
+
+
 @pytest.fixture
-def env(tmp_path):
-    sim = write_snapshot(tmp_path / 'snapshot_099')
+def env(tmp_path, catalogue_snapshot):
+    # Share only the on-disk source. Tests mutate the arrays and database.
+    sim = pynbody.load(str(catalogue_snapshot))
+    sim.physical_units()
     sim['grp'] = np.array([5, 5, 8, -1])
     catalogue = HaloNumberCatalogue(sim, array='grp', ignore=-1)
     with pe.Database(tmp_path/'db') as db:
-        ParamSum('mass').run(sim).save(db)
+        db._record_input(capture_input(sim))
         yield db, db.snapshots['snapshot_099'], sim, catalogue
+
+
+def test_catalogue_setup_registers_the_path_without_saving_a_result(env):
+    db, snap, sim, _ = env
+    assert not db.runs
+    assert len(snap.results) == 0
+    np.testing.assert_array_equal(snap.load()["mass"], sim["mass"])
 
 
 def test_register_and_browse_do_not_materialize_halos(env, monkeypatch):
     db, snap, sim, catalogue = env
+    ParamSum('mass').run(sim).save(db)
+    assert len(snap.results) == 1
     def forbidden(*args):
         raise AssertionError('halo membership loaded')
     monkeypatch.setattr(HaloNumberCatalogue, '__getitem__', forbidden)
@@ -304,7 +323,7 @@ def test_unsupported_catalogue_and_wrong_root_fail_before_registration(env):
 
 def test_associate_raw_halo_only_with_registered_catalogue(env):
     from pynbodyext.database.catalogues import associate_halo
-    from pynbodyext.core.calculate.runtime.persistence import capture_input
+
     db, snap, sim, catalogue = env
     raw = catalogue[5]
     data = db._record_input(capture_input(raw))
@@ -316,7 +335,7 @@ def test_associate_raw_halo_only_with_registered_catalogue(env):
 
 def test_saved_live_halo_automatically_registers_supported_catalogue(env):
     import pynbodyext.database.catalogues as api
-    from pynbodyext.core.calculate.runtime.persistence import capture_input
+
     db, snap, sim, catalogue = env
     raw = catalogue[8]
     data = db._record_input(capture_input(raw))
