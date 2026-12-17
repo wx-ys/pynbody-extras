@@ -279,6 +279,39 @@ db.close()
 脚本中可以使用 `with pe.Database(...) as db:` 管理生命周期，但需将依赖该数据库
 的操作放在这个上下文内。
 
+## 本地 SQLite 日志、检查点与备份
+
+本地磁盘上频繁提交小事务时，可以显式启用预写日志（WAL）。切换模式前请关闭其他连接。
+日志模式会保存在文件中，省略 `journal_mode` 时沿用已有模式。如需切回，显式指定
+`journal_mode="delete"`。Database 为每个连接设置 `synchronous=FULL`。
+
+```python
+from pynbodyext import Database
+
+with Database("analysis.sqlite", journal_mode="wal", wal_autocheckpoint=1000) as db:
+    print(db.journal_mode, db.synchronous, db.wal_autocheckpoint, db.wal_size_bytes)
+    progress = db.checkpoint()
+    print(progress.busy, progress.log_frames, progress.checkpointed_frames)
+    snapshot = db.backup("analysis-backup.sqlite")
+```
+
+WAL 允许写入者提交时读者继续使用原快照，同一时刻仍只有一个写入者。请仅在同一台机器的
+本地文件系统上使用，避免网络共享目录。并发写入和执行检查点前，建议使用 SQLite 3.51.3
+及以上版本，或包含 [WAL 重置修复](https://www.sqlite.org/wal.html#walreset) 的构建，
+例如 3.50.7 和 3.44.6。用可能受影响的版本以可写方式打开 WAL 库时，Database 会给出警告。
+
+`wal_autocheckpoint` 按页数设置每个连接的自动检查点阈值。省略时保留 SQLite 默认值，
+设为零会关闭这些连接的自动检查点。`checkpoint()` 默认使用被动模式。长时间读取时，即使
+`busy` 为零，也可能还有未写回的帧，请对比返回的两个帧数。完成写回后，WAL 文件可能仍
+保留可复用空间。`checkpoint("full")`、`"restart"` 和 `"truncate"` 可能等待锁释放。
+成功的 truncate 会把 WAL 文件缩到零。执行检查点需要可写的 WAL 数据库。
+
+两种模式均可使用 `backup(destination)` 在线备份。只复制主文件可能遗漏 WAL 中已提交的数据。
+方法返回备份的绝对路径，副本采用 DELETE 模式，可独立打开，保留 UUID 和已保存结果。
+外部粒子文件仍在原位置。请在已有目录中使用新文件名，目标旁不能有同名的 SQLite 辅助文件。
+POSIX 目录需要支持硬链接。只读源库允许查询和备份，打开时请省略日志选项。
+SQLite 仍可能需要访问 WAL 和共享内存文件或具备创建它们的权限。
+
 ## 运行完整示例
 
 在仓库根目录执行：
