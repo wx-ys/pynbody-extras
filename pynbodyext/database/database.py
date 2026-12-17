@@ -168,6 +168,7 @@ class _Invocation:
     started: bool = False
     run_id: str | None = None
     failed: bool = False
+    recipes: tuple[CalculatorSignature, ...] = ()
 
 
 class Database:
@@ -380,6 +381,17 @@ class Database:
 
     def _record_input(self, desc: SavedInput) -> DataObject:
         self._check_write()
+        # Close the read snapshot before rechecking a miss under the writer reservation.
+        with self._repo.session() as session:
+            session.connection().exec_driver_sql("BEGIN")
+            data = self._find_recorded_input(session, desc)
+            if data is not None:
+                return data
+        with self._repo._registration() as session:
+            return self._insert_input_in(session, desc)
+
+    def _find_recorded_input(self, session: Any, desc: SavedInput) -> DataObject | None:
+        self._check_write()
         if not is_stable_sim_identity(desc.signature) or desc.location is None:
             raise ValueError("persistent results require a file-backed stable input identity")
         parsed = parse_input_identity(desc.signature)
@@ -389,20 +401,23 @@ class Database:
             raise ValueError("particle selection has no exact indices")
         self._repo._check_input(parsed, desc.location)
         root_desc = replace(desc, signature=desc.root_signature, indices=None)
-        # Read the identity, replay facts and any index block in the same snapshot.
-        # Close it on a miss before rechecking under the writer reservation.
-        with self._repo.session() as session:
-            session.connection().exec_driver_sql("BEGIN")
-            data = self._repo._find_input_in(session, parsed, desc.location)
-            if data is not None and self._recorded_description(session, data, root_desc, desc):
-                return data
-        with self._repo._registration() as session:
-            root = self._repo._register_input_in(session, parse_input_identity(desc.root_signature), desc.location)
-            self._store_description(session, root, root_desc)
-            if desc.indices is None:
-                return root
-            data, _ = self._record_exact_view(session, root, desc)
+        data = self._repo._find_input_in(session, parsed, desc.location)
+        if data is not None and self._recorded_description(session, data, root_desc, desc):
             return data
+        return None
+
+    def _record_input_in(self, session: Any, desc: SavedInput) -> DataObject:
+        """Register a captured input alongside related metadata under the caller's write reservation."""
+        data = self._find_recorded_input(session, desc)
+        return data if data is not None else self._insert_input_in(session, desc)
+
+    def _insert_input_in(self, session: Any, desc: SavedInput) -> DataObject:
+        root = self._repo._register_input_in(session, parse_input_identity(desc.root_signature), desc.location)
+        self._store_description(session, root, replace(desc, signature=desc.root_signature, indices=None))
+        if desc.indices is None:
+            return root
+        data, _ = self._record_exact_view(session, root, desc)
+        return data
 
     def _recorded_description(
         self, session: Any, data: DataObject, root_desc: SavedInput, desc: SavedInput
@@ -670,15 +685,14 @@ class Database:
         if op.run_id is None and ref not in self._store:
             raise KeyError("saved payload is absent")
         self._alias_check(op.input_id, op.name, signature)
-        if op.run_id is not None:
-            self._repo.finish_run(op.run_id, ref, reused=op.reused)
-        with self._repo.session() as session, session.begin():
-            session.connection().exec_driver_sql("BEGIN IMMEDIATE")
-            summary = session.get(ResultSummary, ref.version_id)
+        version_id = ref.version_id
+
+        def publish(session: Any) -> None:
+            summary = session.get(ResultSummary, version_id)
             if summary is None:
                 session.add(
                     ResultSummary(
-                        version_id=ref.version_id,
+                        version_id=version_id,
                         input_id=op.input_id,
                         calculator_hash=signature.hash,
                         ref_json=ref.to_json(),
@@ -696,11 +710,17 @@ class Database:
                 raise ValueError("save operation disappeared")
             session.flush()  # The version summary owns the foreign keys of its observations.
             if not op.reused:
-                publish_observations(self, session, op.id, ref.version_id, description.root_signature)
+                publish_observations(self, session, op.id, version_id, description.root_signature)
             from .result_queries import index_recipe
 
             index_recipe(session, signature)
             stored.completed = True
+
+        if op.run_id is not None:
+            self._repo.finish_run(op.run_id, ref, reused=op.reused, _publish=publish)
+        else:
+            with self._repo._registration() as session:
+                publish(session)
 
     def recover(self, ref: RecordRef | SavedResultRef) -> None:
         """Finish only operations already associated with this exact saved receipt."""
@@ -857,29 +877,37 @@ class Database:
             raise ValueError("reloaded particle selection does not match its saved identity")
         return sim, loaded.sim_identity
 
-    def _begin_invocation(self, data: Any, desc: SavedInput, signature: CalculatorSignature) -> Any:
-        """Record the selected root location and exact selection before execution."""
+    def _begin_invocation(
+        self,
+        session: Any,
+        data: DataObject,
+        desc: SavedInput,
+        signature: CalculatorSignature,
+        invocation: _Invocation | None,
+    ) -> Any:
+        """Register selected Study recipes and the current Run before any particle IO."""
+        key = signature.hash
+        if invocation is not None:
+            for recipe in invocation.recipes:
+                if recipe.hash != key:
+                    self._repo._register_recipe_in(session, recipe.hash, recipe)
+        self._repo._register_recipe_in(session, key, signature)
         root_id = data.id if data.parent_id is None else data.parent_id
-        with self._repo.session() as session:
-            location_id = session.scalar(
-                select(DataLocation.id).where(DataLocation.data_object_id == root_id, DataLocation.uri == desc.location)
-            )
-            selection_id = (
-                None
-                if desc.indices is None
-                else session.scalar(
-                    select(Selection.id).where(
-                        Selection.view_input_id == data.id,
-                        Selection.definition_json == SelectionSpec.indices(list(desc.indices)).to_json(),
-                    )
+        location_id = session.scalar(
+            select(DataLocation.id).where(DataLocation.data_object_id == root_id, DataLocation.uri == desc.location)
+        )
+        selection_id = (
+            None
+            if desc.indices is None
+            else session.scalar(
+                select(Selection.id).where(
+                    Selection.view_input_id == data.id,
+                    Selection.definition_json == SelectionSpec.indices(list(desc.indices)).to_json(),
                 )
             )
-        return self._repo.begin_run(
-            data.id,
-            signature.hash,
-            store_name="default",
-            input_location_id=location_id,
-            selection_id=selection_id,
+        )
+        return self._repo._begin_run_in(
+            session, data.id, key, store_name="default", input_location_id=location_id, selection_id=selection_id
         )
 
     def run_calculator(self, calculator: Any, source: Any, *, options: Any, mode: str) -> Any:
@@ -904,6 +932,47 @@ class Database:
         signature = calculator.to_signature()
         return self._coordinate(desc, signature, mode, compute, source=source)
 
+    def _start_run(
+        self,
+        source: Any,
+        desc: SavedInput,
+        signature: CalculatorSignature,
+        invocation: _Invocation | None,
+        record: ResultRecord | None,
+        hit: Any,
+    ) -> tuple[str, str | None]:
+        """Commit an attempted Run together with metadata known before execution."""
+        from .catalogues import Halo, _bind_object, _bind_object_in
+
+        # A live halo can be racing another first registration. Resolve the
+        # direct caller's binding before beginning its invocation as usual.
+        summary = _record_summary(_value_summary(hit.value), record) if record is not None else None
+        bound = None
+        if isinstance(source, Halo) and invocation is None:
+            bound = self._record_input(desc)
+            _bind_object(self, source.object_id, bound.id)
+        with self._repo._registration() as session:
+            data = self._record_input_in(session, desc) if bound is None else bound
+            if isinstance(source, Halo) and bound is None:
+                _bind_object_in(session, source.object_id, data.id)
+            run = self._begin_invocation(session, data, desc, signature, invocation)
+            op_id = None
+            if record is not None:
+                session.flush()
+                op_id = str(uuid.uuid4())
+                op = SaveOperation(
+                    id=op_id,
+                    input_id=data.id,
+                    signature_text=signature.to_json(),
+                    ref_json=record.ref.to_json(),
+                    run_id=run.id,
+                    reused=True,
+                    completed=False,
+                    summary_json=summary,
+                )
+                session.add(op)
+        return run.id, op_id
+
     def _coordinate(
         self,
         desc: SavedInput,
@@ -919,6 +988,7 @@ class Database:
         if mode != "manual" and not signature.stable:
             raise ValueError("persistent results require a stable calculator signature")
         record = self._read_current(desc, signature) if mode == "auto" else None
+        hit = None
         if record is not None:
             hit = record.to_result(self._store.codec, rebuild_calculator=invocation is None)
         elif prepare is not None:
@@ -934,68 +1004,46 @@ class Database:
             manual_result._save_source = producer_source(source)
             return manual_result
 
-        from .catalogues import Halo, _bind_object
-
-        data = self._record_input(desc)
-        if isinstance(source, Halo):
-            _bind_object(self, source.object_id, data.id)
-        self._repo.register_recipe(signature)
-        run = self._begin_invocation(data, desc, signature)
+        run_id, op_id = self._start_run(source, desc, signature, invocation, record, hit)
         if invocation is not None:
-            invocation.started, invocation.run_id = True, run.id
+            invocation.started, invocation.run_id = True, run_id
         if record is not None:
+            assert op_id is not None
             self._attach(hit, desc, signature)
-            self._record_reuse(data.id, run.id, record, hit, signature)
+            try:
+                self._finish_save(op_id)
+            except Exception as exc:
+                raise DatabasePersistenceError(record.ref, op_id) from exc
             return hit
 
         try:
             (sim, provider), calculator, options = compute()
             result = execute(calculator, sim, options, provider=provider)
         except Exception as exc:
-            self._repo.fail_run(run.id, exc)
+            self._repo.fail_run(run_id, exc)
             if invocation is not None:
                 invocation.failed = True
             raise
         self._attach(result, desc, signature)
         result._save_source = producer_source(source)
         if result.errors:
-            self._repo.fail_run(run.id, RuntimeError(str(result.errors)))
+            self._repo.fail_run(run_id, RuntimeError(str(result.errors)))
             if invocation is not None:
                 invocation.failed = True
             return result
         try:
-            self.save_result(result, _run_id=run.id)
+            self.save_result(result, _run_id=run_id)
         except DatabasePersistenceError:
             raise
         except Exception as exc:
             # Preserve the direct API's existing failure recording. Study
             # distinguishes a persistence failure from a scientific failure.
             if invocation is None:
-                self._repo.fail_run(run.id, exc)
+                self._repo.fail_run(run_id, exc)
             raise
         return result
 
-    def _record_reuse(
-        self, input_id: int, run_id: str, record: ResultRecord, result: Any, signature: CalculatorSignature
-    ) -> None:
-        op_id = str(uuid.uuid4())
-        with self._repo.session() as session, session.begin():
-            session.add(
-                SaveOperation(
-                    id=op_id,
-                    input_id=input_id,
-                    signature_text=signature.to_json(),
-                    ref_json=record.ref.to_json(),
-                    run_id=run_id,
-                    reused=True,
-                    completed=False,
-                    summary_json=_record_summary(_value_summary(result.value), record),
-                )
-            )
-        try:
-            self._finish_save(op_id)
-        except Exception as exc:
-            raise DatabasePersistenceError(record.ref, op_id) from exc
+
 
     def import_sublink(
         self,

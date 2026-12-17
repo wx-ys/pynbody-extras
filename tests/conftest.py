@@ -89,6 +89,26 @@ def metadata_url(tmp_path, _metadata_schema):
 
 
 @pytest.fixture
+def memory_metadata(_metadata_schema):
+    """Private SQLite engine for single-threaded validation without a reopen."""
+    import sqlalchemy as sa
+
+    engine = sa.create_engine("sqlite://")
+    try:
+        with engine.begin() as conn:
+            driver = conn.connection.driver_connection
+            if hasattr(driver, "deserialize"):
+                driver.deserialize(_metadata_schema)
+            else:  # Some SQLite builds omit the serialization API.
+                from pynbodyext.orm import Base
+
+                Base.metadata.create_all(conn)
+        yield engine
+    finally:
+        engine.dispose()
+
+
+@pytest.fixture
 def payload_url(tmp_path, _payload_schema):
     path = tmp_path / "payload.sqlite"
     path.write_bytes(_payload_schema)

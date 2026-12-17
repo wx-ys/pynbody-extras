@@ -17,7 +17,7 @@ from pynbodyext import orm
 from pynbodyext.calculate import LogicalSnapshotIdentity, PropertyBase
 from pynbodyext.core.calculate import LambdaProperty
 from pynbodyext.core.calculate.result.result import ErrorInfo
-from pynbodyext.core.calculate.store import RecordRef, SQLAlchemyResultStore
+from pynbodyext.core.calculate.store import InMemoryResultStore, RecordRef, SQLAlchemyResultStore
 from pynbodyext.core.calculate.store.codec import ValueCodec
 from pynbodyext.properties import ParamSum
 
@@ -30,6 +30,18 @@ def api():
 @pytest.fixture
 def env(tmp_path, metadata_url, payload_url):
     store = SQLAlchemyResultStore(payload_url, create=False)
+    state = _study_env(tmp_path, metadata_url, store, payload_url)
+    yield state
+    state.repo.engine.dispose()
+    store.engine.dispose()
+
+
+@pytest.fixture
+def preflight_env(tmp_path, memory_metadata):
+    return _study_env(tmp_path, memory_metadata, InMemoryResultStore())
+
+
+def _study_env(tmp_path, metadata_url, store, payload_url=None):
     calls, multiplier = [], [1]
 
     def loader(uri):
@@ -45,10 +57,8 @@ def env(tmp_path, metadata_url, payload_url):
     identities = [LogicalSnapshotIdentity("project", "sim", str(i)) for i in (1, 2)]
     inputs = [repo.register_input(identity, location=str(tmp_path / f"snap{i}"))
               for i, identity in enumerate(identities, 1)]
-    yield SimpleNamespace(repo=repo, store=store, inputs=inputs, calls=calls, multiplier=multiplier,
-                          loader=loader, identities=identities, payload_url=payload_url, metadata_url=metadata_url)
-    repo.engine.dispose()
-    store.engine.dispose()
+    return SimpleNamespace(repo=repo, store=store, inputs=inputs, calls=calls, multiplier=multiplier,
+                           loader=loader, identities=identities, payload_url=payload_url, metadata_url=metadata_url)
 
 
 def run(env, calculators=None, **kwargs):
@@ -156,7 +166,8 @@ class RepeatedLabels(Mapping):
 
 @pytest.mark.parametrize("problem", ["duplicate", "missing", "bool", "float", "zero", "negative", "numpy",
                                        "view", "selection", "hierarchy", "kind", "identity", "parent"])
-def test_full_list_invalid_late_input_has_no_side_effects(env, problem):
+def test_full_list_invalid_late_input_has_no_side_effects(preflight_env, problem):
+    env = preflight_env
     ids = [item.id for item in env.inputs]
     if problem == "duplicate":
         ids[1] = ids[0]
@@ -193,7 +204,8 @@ def test_full_list_invalid_late_input_has_no_side_effects(env, problem):
                                           {"good": ParamSum("mass"), 1: ParamSum("x")},
                                           {"good": ParamSum("mass"), "bad": object()},
                                           {"good": ParamSum("mass"), "unstable": LambdaProperty(lambda sim: 1)}])
-def test_all_calculators_preflight_before_recipe_writes(env, calculators):
+def test_all_calculators_preflight_before_recipe_writes(preflight_env, calculators):
+    env = preflight_env
     with pytest.raises((TypeError, ValueError)):
         run(env, calculators)
     assert_no_work(env)
@@ -214,7 +226,8 @@ def test_existing_late_recipe_conflict_prevents_any_work(env):
 @pytest.mark.parametrize("problem", ["store", "storetype", "loader", "nolocations", "ambiguous", "remote", "relative",
                                        "foreign", "missinglocation", "unknownkey", "boolkey", "floatkey", "badvalue",
                                        "boolvalue", "nonmapping", "nonevalue", "reuse", "errors"])
-def test_binding_and_location_preflight_rejects_entire_job_list(env, problem):
+def test_binding_and_location_preflight_rejects_entire_job_list(preflight_env, problem):
+    env = preflight_env
     second = env.inputs[1].id
     store_name, options = "results", {}
     if problem == "store":
@@ -262,7 +275,8 @@ def test_selected_locations_owned_by_each_root_are_recorded(env):
 
 
 @pytest.mark.parametrize("empty", ["inputs", "calculators", "both"])
-def test_empty_axes_are_valid_readonly_reports(env, empty):
+def test_empty_axes_are_valid_readonly_reports(preflight_env, empty):
+    env = preflight_env
     ids = [] if empty in ("inputs", "both") else [i.id for i in env.inputs]
     calculators = {} if empty in ("calculators", "both") else {"mass": ParamSum("mass")}
     report = api().run(env.repo, ids, calculators, "results")
