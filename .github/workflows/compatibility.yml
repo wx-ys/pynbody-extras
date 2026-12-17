@@ -65,3 +65,40 @@ jobs:
             ${{ runner.temp }}/ci-metrics.json
             ${{ runner.temp }}/sqlite-benchmark.json
           if-no-files-found: error
+
+  windows-sqlite-comparison:
+    if: github.event_name == 'pull_request' && contains(github.event.pull_request.body, '[sqlite-compare]')
+    runs-on: windows-latest
+    timeout-minutes: 50
+    env:
+      PYTHONUTF8: "1"
+      MPLBACKEND: Agg
+      OMP_NUM_THREADS: "2"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: before
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: after
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+      - run: uv python install
+        working-directory: after
+      - run: uv sync --frozen --all-packages --all-extras
+        working-directory: before
+      - run: uv sync --frozen --all-packages --all-extras
+        working-directory: after
+      - name: Run both suites, then repeat database modules in reverse order
+        run: >-
+          ./after/.venv/Scripts/python.exe after/scripts/compare_sqlite_ci.py
+          --before before --after after --output "${{ runner.temp }}/sqlite-comparison"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: windows-sqlite-comparison
+          path: ${{ runner.temp }}/sqlite-comparison/
+          if-no-files-found: error

@@ -11,6 +11,16 @@ from pynbodyext.core.calculate.store import SQLAlchemyResultStore
 
 
 @pytest.mark.parametrize("case", ["first", "second"])
+def test_logic_cases_have_private_in_memory_metadata(memory_metadata, case):
+    repo = orm.AnalysisRepository(memory_metadata, create=False)
+    with repo.engine.begin() as conn:
+        assert conn.exec_driver_sql("PRAGMA database_list").one()[2] == ""
+        assert conn.exec_driver_sql("PRAGMA foreign_keys").scalar_one() == 1
+        assert set(sa.inspect(conn).get_table_names()) == set(orm.Base.metadata.tables)
+        conn.exec_driver_sql("CREATE TABLE fixture_probe (name TEXT)")
+
+
+@pytest.mark.parametrize("case", ["first", "second"])
 def test_schema_copies_are_empty_and_independent(tmp_path, metadata_url, payload_url, case):
     repo = orm.AnalysisRepository(metadata_url, create=False)
     store = SQLAlchemyResultStore(payload_url, create=False)

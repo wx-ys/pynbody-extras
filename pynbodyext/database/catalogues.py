@@ -26,7 +26,7 @@ from pynbodyext.core.calculate.runtime.logical_identity import ConfiguredSnapsho
 from pynbodyext.core.calculate.runtime.persistence import capture_input
 from pynbodyext.core.calculate.runtime.sim_identity import particle_index_digest, snapshot_identity
 from pynbodyext.core.calculate.store.identity import sim_identity_key
-from pynbodyext.orm.catalogues import typed_object_key
+from pynbodyext.orm.catalogues import typed_object_key, validate_kind
 from pynbodyext.orm.loading import parse_input_identity
 from pynbodyext.orm.models import Catalogue as CatalogueRow, CatalogueObject, DataObject
 
@@ -146,17 +146,19 @@ def register_catalogue(
     if provider(root) != description.signature or len(root) != description.root_count:
         raise ValueError("catalogue root does not match registered snapshot")
     text, keys = _capture_catalogue(catalogue)
-    row = database._repo.register_catalogue(
-        snapshot.input_id, name, finder="pynbody.halo.number_array.HaloNumberCatalogue", revision=revision
-    )
+    typed_keys = [typed_object_key(number) for number in keys]
     with database._repo._registration() as session:
+        row = database._repo._register_catalogue_in(
+            session, snapshot.input_id, name, finder="pynbody.halo.number_array.HaloNumberCatalogue", revision=revision
+        )
         binding = session.get(CatalogueBinding, row.id)
         if binding is None:
             session.add(CatalogueBinding(catalogue_id=row.id, adapter_json=text))
         elif binding.adapter_json != text:
             raise ValueError("catalogue membership changed; register a new catalogue revision")
-    for number in keys:
-        database._repo.register_catalogue_object(row.id, number)
+        failure = database._repo._register_halos_in(session, row.id, typed_keys)
+    if failure is not None:
+        raise failure
     database._catalogue_live[row.id] = weakref.ref(catalogue)
     return Catalogue(database, row.id)
 
@@ -340,7 +342,8 @@ class Halos:
         """
         db = self._catalogue._database
         db._check_write()
-        typed_object_key(number)
+        validate_kind(self._kind)
+        object_key = typed_object_key(number)
         root = self._catalogue._row.root_input
         desc = None
         if particles is not None:
@@ -360,7 +363,7 @@ class Halos:
             if desc.indices is None or desc.root_signature != root.signature:
                 raise ValueError("particles must be an exact selection of this catalogue's root snapshot")
             if self._kind == "halo" and parse_input_identity(desc.signature).kind == "halo":
-                if typed_object_key(desc.signature[-2]) != typed_object_key(number):
+                if typed_object_key(desc.signature[-2]) != object_key:
                     raise ValueError("particle halo number differs from the catalogue number")
         if self._kind == "halo":
             with db._repo.session() as session:
@@ -378,11 +381,12 @@ class Halos:
                     # Preserve the adapter's existing calculation address when binding a plain particle slice.
                     signature = root.signature + ("halo", number, particle_index_digest(expected))
                     desc = replace(desc, signature=signature)
-        row = db._repo.register_catalogue_object(
-            self._catalogue.catalogue_id, number, kind=self._kind, host_id=self._host_id
-        )
-        if desc is not None:
-            _bind_object(db, row.id, db._record_input(desc).id)
+        with db._repo._registration() as session:
+            row = db._repo._register_catalogue_object_in(
+                session, self._catalogue.catalogue_id, object_key, kind=self._kind, host_id=self._host_id
+            )
+            if desc is not None:
+                _bind_object_in(session, row.id, db._record_input_in(session, desc).id)
         return Halo(self._catalogue, row.id, number, kind=self._kind)
 
     def _inventory(
@@ -624,8 +628,11 @@ class Halo(Input):
         if bound is not None:
             return bound
         db = self._database
-        data = db._record_input(self._exact_description())
-        _bind_object(db, self.object_id, data.id)
+        desc = self._exact_description()
+        db._check_write()
+        with db._repo._registration() as session:
+            data = db._record_input_in(session, desc)
+            _bind_object_in(session, self.object_id, data.id)
         return Input(db, data.id)
 
     def load(self, *, location_id: int | None = None) -> Any:
@@ -638,10 +645,14 @@ class Halo(Input):
 
 def _bind_object(database: Database, object_id: int, input_id: int) -> None:
     with database._repo.session() as session, session.begin():
-        session.execute(insert(ObjectSelection).values(object_id=object_id, input_id=input_id).on_conflict_do_nothing())
-        binding = session.get(ObjectSelection, object_id)
-        if binding is None or binding.input_id != input_id:
-            raise ValueError("catalogue membership changed; register a new revision")
+        _bind_object_in(session, object_id, input_id)
+
+
+def _bind_object_in(session: Session, object_id: int, input_id: int) -> None:
+    session.execute(insert(ObjectSelection).values(object_id=object_id, input_id=input_id).on_conflict_do_nothing())
+    binding = session.get(ObjectSelection, object_id)
+    if binding is None or binding.input_id != input_id:
+        raise ValueError("catalogue membership changed; register a new revision")
 
 
 def associate_halo(database: Database, raw_halo: Any, saved_input_id: int) -> bool:

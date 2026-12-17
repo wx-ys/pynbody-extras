@@ -13,11 +13,13 @@ import json
 import os
 import time
 import uuid
+from collections.abc import Callable  # noqa: TC003 - runtime finish_run annotations
 from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import and_, create_engine, event, or_, select, update
+from sqlalchemy import and_, create_engine, event, insert, or_, select, update
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Load, Session, contains_eager, joinedload, sessionmaker
 
 from pynbodyext.core.calculate.result.signature import CalculatorSignature
@@ -45,7 +47,7 @@ from .records import AssociationIssue, RecordedRun, RunExecutionError, RunPersis
 from .selections import SELECTION_SCHEMA, SelectionSpec, descriptor_key
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator, Mapping
+    from collections.abc import Iterator, Mapping
 
     from pynbodyext.core.calculate.nodes.base import CalculatorBase
     from pynbodyext.core.calculate.result.result import Result
@@ -278,15 +280,24 @@ class AnalysisRepository:
                 recipe = session.get(Recipe, key)
         if recipe is None:
             with self._registration() as session:
-                recipe = session.get(Recipe, key)
-                if recipe is None:
-                    text = signature.to_json()
-                    if CalculatorSignature.from_json(text).hash != key:
-                        raise ValueError("recipe changed during registration")
-                    recipe = Recipe(hash=key, signature_text=text)
-                    session.add(recipe)
-                    return recipe
+                return self._register_recipe_in(session, key, signature)
         if not CalculatorSignature.from_json(recipe.signature_text).same_identity(signature):
+            raise ValueError("stored recipe conflicts with its hash")
+        return recipe
+
+    @staticmethod
+    def _register_recipe_in(session: Session, key: str, signature: CalculatorSignature) -> Recipe:
+        """Recheck and register a recipe inside a reserved metadata transaction."""
+        if not signature.stable:
+            raise ValueError("ORM recipes must have a stable CalculatorSignature")
+        recipe = session.get(Recipe, key)
+        if recipe is None:
+            text = signature.to_json()
+            if CalculatorSignature.from_json(text).hash != key:
+                raise ValueError("recipe changed during registration")
+            recipe = Recipe(hash=key, signature_text=text)
+            session.add(recipe)
+        elif not CalculatorSignature.from_json(recipe.signature_text).same_identity(signature):
             raise ValueError("stored recipe conflicts with its hash")
         return recipe
 
@@ -343,44 +354,98 @@ class AnalysisRepository:
         An absent revision is part of this identity, not a SQL wildcard.
         """
         with self._registration() as session:
-            root = self._get_input_in(session, root_input_id)
-            if root is None:
-                raise KeyError(f"unknown input {root_input_id!r}")
-            signature = self._validate_input_metadata(root)
-            if root.kind != "snapshot":
-                raise ValueError("catalogue root must be a registered root snapshot")
-            key = catalogue_identity_key(signature, catalogue_id, finder, revision, loader_id)
-            data = session.scalar(
-                _catalogue_query().where(
-                    or_(
-                        Catalogue.identity_key == key,
-                        and_(
-                            Catalogue.root_input_id == root_input_id,
-                            Catalogue.catalogue_id == catalogue_id,
-                            Catalogue.finder == finder,
-                            Catalogue.revision == revision,
-                            Catalogue.loader_id == loader_id,
-                        ),
-                    )
+            row = self._register_catalogue_in(
+                session, root_input_id, catalogue_id, finder=finder, revision=revision, loader_id=loader_id
+            )
+        return self.get_catalogue(row.id)
+
+    def _register_catalogue_in(
+        self,
+        session: Session,
+        root_input_id: int,
+        catalogue_id: str,
+        *,
+        finder: str,
+        revision: str | None,
+        loader_id: str = "default",
+    ) -> Catalogue:
+        root = self._get_input_in(session, root_input_id)
+        if root is None:
+            raise KeyError(f"unknown input {root_input_id!r}")
+        signature = self._validate_input_metadata(root)
+        if root.kind != "snapshot":
+            raise ValueError("catalogue root must be a registered root snapshot")
+        key = catalogue_identity_key(signature, catalogue_id, finder, revision, loader_id)
+        data = session.scalar(
+            _catalogue_query().where(
+                or_(
+                    Catalogue.identity_key == key,
+                    and_(
+                        Catalogue.root_input_id == root_input_id,
+                        Catalogue.catalogue_id == catalogue_id,
+                        Catalogue.finder == finder,
+                        Catalogue.revision == revision,
+                        Catalogue.loader_id == loader_id,
+                    ),
                 )
             )
-            if data is None:
-                data = Catalogue(
-                    root_input=root,
-                    identity_key=key,
-                    catalogue_id=catalogue_id,
-                    finder=finder,
-                    revision=revision,
-                    loader_id=loader_id,
-                )
-                session.add(data)
-                session.flush()
-            else:
-                self._validate_catalogue(data)
-                if data.root_input_id != root_input_id:
-                    raise ValueError("stored catalogue root conflicts with its identity")
-            catalogue_pk = data.id
-        return self.get_catalogue(catalogue_pk)
+        )
+        if data is None:
+            data = Catalogue(
+                root_input=root,
+                identity_key=key,
+                catalogue_id=catalogue_id,
+                finder=finder,
+                revision=revision,
+                loader_id=loader_id,
+            )
+            session.add(data)
+            session.flush()
+        else:
+            self._validate_catalogue(data)
+            if data.root_input_id != root_input_id:
+                raise ValueError("stored catalogue root conflicts with its identity")
+        return data
+
+    @staticmethod
+    def _register_halos_in(session: Session, catalogue_pk: int, keys: list[str]) -> IntegrityError | None:
+        """Insert an adapter's unique, ordered halo keys under its writer reservation.
+
+        If a row is rejected the caller commits the previously accepted prefix
+        before raising the returned error, so a retry can resume in place.
+        """
+        known = set()
+        for key, host in session.execute(
+            select(CatalogueObject.typed_object_key, CatalogueObject.host_id).where(
+                CatalogueObject.catalogue_fk == catalogue_pk, CatalogueObject.kind == "halo"
+            )
+        ):
+            if host is not None:
+                raise ValueError("subhalo host must be a halo in the same catalogue")
+            known.add(key)
+        statement = insert(CatalogueObject)
+        for start in range(0, len(keys), 500):
+            rows = [
+                {"catalogue_fk": catalogue_pk, "kind": "halo", "typed_object_key": key}
+                for key in keys[start : start + 500]
+                if key not in known
+            ]
+            if not rows:
+                continue
+            try:
+                with session.begin_nested():
+                    session.execute(statement, rows)
+            except IntegrityError:
+                # Only replay a failed page. A per-row savepoint also undoes
+                # a trigger that rejects the row *after* SQLite inserted it.
+                for row in rows:
+                    try:
+                        with session.begin_nested():
+                            session.execute(statement, row)
+                    except IntegrityError as exc:
+                        return exc
+                raise
+        return None
 
     def get_catalogue(self, catalogue_pk: int) -> Catalogue:
         """Return detached metadata with root, parent and timestep/simulation loaded."""
@@ -414,38 +479,43 @@ class AnalysisRepository:
         validate_kind(kind)
         key = typed_object_key(object_key)
         with self._registration() as session:
-            # Keep the catalogue even on a first registration. Its hierarchy is
-            # shared with the existing object only within this write transaction.
-            stmt = (
-                _catalogue_query()
-                .add_columns(CatalogueObject)
-                .outerjoin(Catalogue.objects.and_(CatalogueObject.kind == kind, CatalogueObject.typed_object_key == key))
-                .options(contains_eager(CatalogueObject.catalogue))
-                .where(Catalogue.id == catalogue_pk)
-            )
-            if kind == "subhalo":
-                stmt = stmt.options(joinedload(CatalogueObject.host))
-            pair = session.execute(stmt).one_or_none()
-            if pair is None:
-                raise KeyError(f"unknown catalogue {catalogue_pk!r}")
-            catalogue, data = pair
-            self._validate_catalogue(catalogue)
-            if host_id is not None:
-                host = session.get(CatalogueObject, host_id)
-                if host is None:
-                    raise KeyError(f"unknown catalogue host {host_id!r}")
-                if kind != "subhalo" or host.kind != "halo" or host.catalogue_fk != catalogue_pk:
-                    raise ValueError("subhalo host must be a halo in the same catalogue")
-            if data is None:
-                data = CatalogueObject(catalogue_fk=catalogue_pk, kind=kind, typed_object_key=key, host_id=host_id)
-                session.add(data)
-                session.flush()
-            else:
-                self._validate_catalogue_object(data)
-                if data.host_id != host_id:
-                    raise ValueError("stored catalogue object conflicts with requested host")
-            object_pk = data.id
-        return self.get_catalogue_object(object_pk)
+            row = self._register_catalogue_object_in(session, catalogue_pk, key, kind=kind, host_id=host_id)
+        return self.get_catalogue_object(row.id)
+
+    def _register_catalogue_object_in(
+        self, session: Session, catalogue_pk: int, key: str, *, kind: str, host_id: int | None
+    ) -> CatalogueObject:
+        # Keep the catalogue even on a first registration. Its hierarchy is
+        # shared with the existing object only within this write transaction.
+        stmt = (
+            _catalogue_query()
+            .add_columns(CatalogueObject)
+            .outerjoin(Catalogue.objects.and_(CatalogueObject.kind == kind, CatalogueObject.typed_object_key == key))
+            .options(contains_eager(CatalogueObject.catalogue))
+            .where(Catalogue.id == catalogue_pk)
+        )
+        if kind == "subhalo":
+            stmt = stmt.options(joinedload(CatalogueObject.host))
+        pair = session.execute(stmt).one_or_none()
+        if pair is None:
+            raise KeyError(f"unknown catalogue {catalogue_pk!r}")
+        catalogue, data = pair
+        self._validate_catalogue(catalogue)
+        if host_id is not None:
+            host = session.get(CatalogueObject, host_id)
+            if host is None:
+                raise KeyError(f"unknown catalogue host {host_id!r}")
+            if kind != "subhalo" or host.kind != "halo" or host.catalogue_fk != catalogue_pk:
+                raise ValueError("subhalo host must be a halo in the same catalogue")
+        if data is None:
+            data = CatalogueObject(catalogue_fk=catalogue_pk, kind=kind, typed_object_key=key, host_id=host_id)
+            session.add(data)
+            session.flush()
+        else:
+            self._validate_catalogue_object(data)
+            if data.host_id != host_id:
+                raise ValueError("stored catalogue object conflicts with requested host")
+        return data
 
     def get_catalogue_object(self, object_pk: int) -> CatalogueObject:
         """Return detached object with catalogue/root hierarchy and scalar host loaded."""
@@ -760,48 +830,65 @@ class AnalysisRepository:
         Unknown inputs/recipes/stores and invalid execution_metadata fail before
         creating a Run. Without an explicit location the context URI is null.
         """
+        with self.session() as session, session.begin():
+            run = self._begin_run_in(
+                session, input_id, recipe_hash, store_name=store_name, input_location_id=input_location_id,
+                selection_id=selection_id, execution_metadata=execution_metadata,
+            )
+        return self.get_run(run.id)
+
+    def _begin_run_in(
+        self,
+        session: Session,
+        input_id: int,
+        recipe_hash: str,
+        *,
+        store_name: str,
+        input_location_id: int | None,
+        selection_id: int | None,
+        execution_metadata: Mapping[str, Any] | None = None,
+    ) -> Run:
+        """Stage one attempted invocation in its metadata transaction."""
         metadata = validate_execution_metadata(execution_metadata)
         self._store(store_name)
         run_id = str(uuid.uuid4())
-        with self.session() as session, session.begin():
-            data = self._get_input_in(session, input_id)
-            if data is None or session.get(Recipe, recipe_hash) is None:
-                raise KeyError("input and recipe must be registered before beginning a run")
-            location_owner = input_id
-            if selection_id is not None:
-                selection = session.get(Selection, selection_id)
-                if selection is None:
-                    raise KeyError(f"unknown selection {selection_id!r}")
-                self._validate_selection(selection)
-                if selection.view_input_id != input_id:
-                    raise ValueError("selection does not match run input")
-                location_owner = selection.root_input_id
-            location = None
-            if input_location_id is not None:
-                location = session.get(DataLocation, input_location_id)
-                if location is None or location.data_object_id != location_owner:
-                    raise ValueError("selected location does not belong to input or selection root")
-            parsed = parse_input_identity(self._validate_input_metadata(data))
-            context = execution_context_json(
-                metadata,
-                uri=None if location is None else location.uri,
-                loader_id=parsed.loader_id,
-                revision=parsed.revision,
-            )
-            session.add(
-                Run(
-                    id=run_id,
-                    input_id=input_id,
-                    input_location_id=input_location_id,
-                    selection_id=selection_id,
-                    recipe_hash=recipe_hash,
-                    store_name=store_name,
-                    status="running",
-                    started_at=time.time(),
-                    _execution_context_json=context,
-                )
-            )
-        return self.get_run(run_id)
+        data = self._get_input_in(session, input_id)
+        if data is None or session.get(Recipe, recipe_hash) is None:
+            raise KeyError("input and recipe must be registered before beginning a run")
+        location_owner = input_id
+        if selection_id is not None:
+            selection = session.get(Selection, selection_id)
+            if selection is None:
+                raise KeyError(f"unknown selection {selection_id!r}")
+            self._validate_selection(selection)
+            if selection.view_input_id != input_id:
+                raise ValueError("selection does not match run input")
+            location_owner = selection.root_input_id
+        location = None
+        if input_location_id is not None:
+            location = session.get(DataLocation, input_location_id)
+            if location is None or location.data_object_id != location_owner:
+                raise ValueError("selected location does not belong to input or selection root")
+        parsed = parse_input_identity(self._validate_input_metadata(data))
+        context = execution_context_json(
+            metadata,
+            uri=None if location is None else location.uri,
+            loader_id=parsed.loader_id,
+            revision=parsed.revision,
+        )
+        run = Run(
+            id=run_id,
+            input_id=input_id,
+            input_location_id=input_location_id,
+            selection_id=selection_id,
+            recipe_hash=recipe_hash,
+            store_name=store_name,
+            status="running",
+            started_at=time.time(),
+            _execution_context_json=context,
+        )
+        session.add(run)
+        return run
 
     def get_run(self, run_id: str) -> Run:
         with self.session() as session:
@@ -888,7 +975,14 @@ class AnalysisRepository:
             raise KeyError(f"missing saved version {ref.version_id!r}")
         return backend
 
-    def finish_run(self, run_id: str, ref: RecordRef, *, reused: bool | None = None) -> Run:
+    def finish_run(
+        self,
+        run_id: str,
+        ref: RecordRef,
+        *,
+        reused: bool | None = None,
+        _publish: Callable[[Session], None] | None = None,
+    ) -> Run:
         """Explicitly associate a matching saved version; never choose latest."""
         if reused is not None and type(reused) is not bool:
             raise ValueError("reused must be bool or None")
@@ -915,6 +1009,11 @@ class AnalysisRepository:
                     or (reused is not None and terminal.reused != reused)
                 ):
                     raise ValueError("run is terminal; conflicting completion is not allowed")
+            if _publish is not None:
+                # The run link and the caller's metadata describe the same pinned payload.
+                # The store lookup above finished before we acquired the writer.
+                session.flush()
+                _publish(session)
         return self.get_run(run_id)
 
     def fail_run(self, run_id: str, error: Exception) -> Run:

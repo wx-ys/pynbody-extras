@@ -313,14 +313,16 @@ class Study:
         pinned = self._database._current_refs(addresses.values())
         return {coordinate: pinned.get(ref.cache_key) for coordinate, ref in addresses.items()}
 
-    def _check_recipe(self, label: str, signature: CalculatorSignature, checked: set[str]) -> None:
+    def _check_recipe(self, label: str, signature: CalculatorSignature, checked: set[str]) -> bool:
+        """Return true only for the first observation of a missing recipe."""
         if label in checked:
-            return
+            return False
         with self._database._repo.session() as session:
             row = session.get(Recipe, signature.hash)
             if row is not None and not CalculatorSignature.from_json(row.signature_text).same_identity(signature):
                 raise ValueError("registered recipe conflicts with Study signature")
         checked.add(label)
+        return row is None
 
     def _computable(
         self,
@@ -468,17 +470,18 @@ class Study:
         mode: str,
         sources: Mapping[str, tuple[Input, SavedInput]],
         signatures: Mapping[str, CalculatorSignature],
-    ) -> dict[str, CalculatorBase]:
+    ) -> tuple[dict[str, CalculatorBase], tuple[CalculatorSignature, ...]]:
         db = self._database
         current = self._cache_refs(ordered, signatures) if mode == "auto" else {}
         calculators: dict[str, CalculatorBase] = {}
         checked: set[str] = set()
+        missing: dict[str, CalculatorSignature] = {}
         ready_roots: set[str] = set()
         for coordinate in ordered:
             key, label = coordinate
             signature = signatures[label]
-            if mode != "manual":
-                self._check_recipe(label, signature, checked)
+            if mode != "manual" and self._check_recipe(label, signature, checked):
+                missing[signature.hash] = signature
             cached = current.get(coordinate)
             if cached is not None:
                 db._read_version(cached.confirmed_ref(), signature)
@@ -494,7 +497,7 @@ class Study:
                     )
                 except (ValueError, TypeError, KeyError, ImportError) as exc:
                     raise ValueError(f"Study cell {label!r} is blocked for {key}: {exc}") from exc
-        return calculators
+        return calculators, tuple(missing.values())
 
     def _execute_cell(
         self,
@@ -548,13 +551,16 @@ class Study:
         if not ordered:
             return report()
         sources = self._sources(retain={key for key, _ in ordered})
-        calculators = self._preflight(ordered, mode, sources, signatures)
+        calculators, recipes = self._preflight(ordered, mode, sources, signatures)
         for coordinate in ordered:
             selector = grid[coordinate]
             key, label = coordinate
             source, desc = sources[key]
             signature = signatures[label]
-            invocation = _Invocation()
+            # Recheck missing columns in the first Run transaction. Later cells
+            # still validate their own recipe and get a Run only when attempted.
+            invocation = _Invocation(recipes=recipes)
+            recipes = ()
 
             try:
                 outcomes[coordinate] = self._execute_cell(source, desc, label, signature, mode, calculators, invocation)

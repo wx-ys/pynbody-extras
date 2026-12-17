@@ -69,6 +69,14 @@ def env(tmp_path, metadata_url, payload_url):
     store.engine.dispose()
 
 
+@pytest.fixture
+def validation_root(memory_metadata, tmp_path):
+    repo = orm.AnalysisRepository(memory_metadata, loaders={"default": snapshot}, create=False)
+    identity = LogicalSnapshotIdentity("project", "sim", "099", revision="r1")
+    root = repo.register_input(identity, location=str(tmp_path / "snap"))
+    return repo, repo.load_input(root.id)
+
+
 def selection(env, indices=None):
     return env[1].register_selection(env[2], orm.SelectionSpec.indices([1, 0, 1, 0] if indices is None else indices))
 
@@ -190,16 +198,16 @@ def test_replay_decodes_selection_once_per_validation_boundary(env, monkeypatch,
 
 
 @pytest.mark.parametrize("mode", ["short", "2d"])
-def test_wrong_filter_mask_is_explicit_and_atomic(env, mode):
-    _, repo, root, _ = env
+def test_wrong_filter_mask_is_explicit_and_atomic(validation_root, mode):
+    repo, root = validation_root
     with pytest.raises(ValueError, match="mask"):
         repo.register_selection(root, orm.SelectionSpec.filter(BadMask(mode)))
     assert row_counts(repo) == (1, 0, 0)
 
 
 @pytest.mark.parametrize("problem", ["bounds", "family", "view", "metadata", "provider", "location", "transformed"])
-def test_registration_rejects_invalid_root_or_definition(env, problem):
-    _, repo, root, _ = env
+def test_registration_rejects_invalid_root_or_definition(validation_root, problem):
+    repo, root = validation_root
     spec = orm.SelectionSpec.indices([0])
     if problem == "bounds":
         spec = orm.SelectionSpec.indices([4])
@@ -437,9 +445,9 @@ def test_nonconstructible_filter_is_rejected():
         orm.SelectionSpec.filter(calc)
 
 
-def test_scoped_transform_filter_is_rejected_before_execution(env):
+def test_scoped_transform_filter_is_rejected_before_execution(validation_root):
     from pynbodyext.transforms import ShiftPosTo
-    _, repo, root, _ = env
+    repo, root = validation_root
     calc = Sphere(1).transform(ShiftPosTo(np.zeros(3)))
     with pytest.raises(ValueError, match="original coordinates"):
         repo.register_selection(root, orm.SelectionSpec.filter(calc))
@@ -447,8 +455,8 @@ def test_scoped_transform_filter_is_rejected_before_execution(env):
     assert root.sim_identity(root.sim) == root.input.signature
 
 
-def test_filter_external_transform_is_detected_after_materialization(env):
-    _, repo, root, _ = env
+def test_filter_external_transform_is_detected_after_materialization(validation_root):
+    repo, root = validation_root
     try:
         with pytest.raises(ValueError, match="transformation"):
             repo.register_selection(root, orm.SelectionSpec.filter(MutatingFilter()))
@@ -552,8 +560,8 @@ def test_selection_audit_never_loads_or_decodes(env, monkeypatch):
 
 
 @pytest.mark.parametrize("indices", [[3, 1, 3, 0], [3, 1]])
-def test_cross_family_reordering_is_explicitly_rejected_without_writes(env, indices):
-    _, repo, root, _ = env
+def test_cross_family_reordering_is_explicitly_rejected_without_writes(validation_root, indices):
+    repo, root = validation_root
     with pytest.raises(ValueError, match="root family-block order"):
         repo.register_selection(root, orm.SelectionSpec.indices(indices))
     assert row_counts(repo) == (1, 0, 0)

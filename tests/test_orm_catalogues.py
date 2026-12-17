@@ -21,6 +21,11 @@ def repo(metadata_url):
     repository.engine.dispose()
 
 
+@pytest.fixture
+def identity_repo(memory_metadata):
+    return orm.AnalysisRepository(memory_metadata, create=False)
+
+
 def root(repo, **kwargs):
     return repo.register_input(replace(LogicalSnapshotIdentity("project", "simulation", "099"), **kwargs))
 
@@ -54,14 +59,16 @@ def test_catalogue_registration_is_idempotent_with_null_revision(repo):
 
 
 @pytest.mark.parametrize("field", ["project_id", "simulation_id", "timestep_id", "revision", "loader_id"])
-def test_root_identity_namespaces_catalogues(repo, field):
+def test_root_identity_namespaces_catalogues(identity_repo, field):
+    repo = identity_repo
     first = catalogue(repo)
     other = repo.register_catalogue(root(repo, **{field: "other"}).id, "main", finder="finder")
     assert first.id != other.id and first.identity_key != other.identity_key
 
 
 @pytest.mark.parametrize("field", ["catalogue_id", "finder", "revision", "loader_id"])
-def test_all_catalogue_labels_namespace_identity(repo, field):
+def test_all_catalogue_labels_namespace_identity(identity_repo, field):
+    repo = identity_repo
     first = catalogue(repo)
     kwargs = {"catalogue_id": "main", "finder": "finder", "revision": None, "loader_id": "default"}
     kwargs[field] = "other"
@@ -71,13 +78,15 @@ def test_all_catalogue_labels_namespace_identity(repo, field):
     assert [row.id for row in repo.catalogues(first.root_input_id)] == [first.id, second.id]
 
 
-def test_null_revision_is_distinct_from_literal_none(repo):
+def test_null_revision_is_distinct_from_literal_none(identity_repo):
+    repo = identity_repo
     assert catalogue(repo).id != catalogue(repo, revision="None").id
 
 
 @pytest.mark.parametrize("field", ["catalogue_id", "finder", "revision", "loader_id"])
 @pytest.mark.parametrize("bad", ["", "  ", 1, False])
-def test_invalid_catalogue_labels_fail_without_writes(repo, field, bad):
+def test_invalid_catalogue_labels_fail_without_writes(identity_repo, field, bad):
+    repo = identity_repo
     kwargs = {"catalogue_id": "main", "finder": "finder", "revision": None, "loader_id": "default"}
     kwargs[field] = bad
     with pytest.raises(ValueError):
@@ -121,7 +130,8 @@ def test_catalogue_namespaces_and_unknown_host_are_explicit(repo):
     assert counts(repo) == before and repo.get_catalogue_object(child.id).host is None
 
 
-def test_signed_float_zero_and_empty_string_object_keys(repo):
+def test_signed_float_zero_and_empty_string_object_keys(identity_repo):
+    repo = identity_repo
     cat = catalogue(repo)
     assert repo.register_catalogue_object(cat.id, -0.0).id == repo.register_catalogue_object(cat.id, 0.0).id
     assert repo.register_catalogue_object(cat.id, "").id != repo.register_catalogue_object(cat.id, 0).id
@@ -130,7 +140,8 @@ def test_signed_float_zero_and_empty_string_object_keys(repo):
 @pytest.mark.parametrize(
     "key", [None, (), [], b"1", np.int64(1), np.float64(1.0), object(), float("nan"), float("inf"), -float("inf")]
 )
-def test_invalid_object_keys_fail_without_writes(repo, key):
+def test_invalid_object_keys_fail_without_writes(identity_repo, key):
+    repo = identity_repo
     cat = catalogue(repo)
     with pytest.raises((TypeError, ValueError)):
         repo.register_catalogue_object(cat.id, key)
