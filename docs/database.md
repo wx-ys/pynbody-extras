@@ -311,6 +311,48 @@ db.close()
 In scripts, use `with pe.Database(...) as db:` for lifecycle management, keeping
 operations that need the database inside that context.
 
+## Local SQLite journals, checkpoints and backups
+
+For many small transactions on a local disk, opt in to write-ahead logging (WAL).
+Close other handles before switching modes. The setting persists across opens.
+Omitting `journal_mode` keeps the file's policy. To switch back, explicitly open
+with `journal_mode="delete"`. Database sets `synchronous=FULL` on each connection.
+
+```python
+from pynbodyext import Database
+
+with Database("analysis.sqlite", journal_mode="wal", wal_autocheckpoint=1000) as db:
+    print(db.journal_mode, db.synchronous, db.wal_autocheckpoint, db.wal_size_bytes)
+    progress = db.checkpoint()
+    print(progress.busy, progress.log_frames, progress.checkpointed_frames)
+    snapshot = db.backup("analysis-backup.sqlite")
+```
+
+WAL allows readers to keep a snapshot while a writer commits. There is still
+only one writer at a time. Use it on a local filesystem shared by processes
+on the same host. Avoid network shares. For concurrent writers and checkpoints
+use SQLite 3.51.3 or later, or a build with the
+[WAL-reset fix](https://www.sqlite.org/wal.html#walreset), including 3.50.7 and 3.44.6.
+Database warns on writable WAL opens with potentially affected versions.
+
+`wal_autocheckpoint` is a per-connection page threshold. Omit it to keep SQLite's
+default. Zero disables automatic checkpoints on these connections.
+`checkpoint()` uses passive mode. Long reads can leave frames outstanding even
+when `busy` is zero. Compare the two frame counts. The file may retain reusable
+space after the frames are copied. `checkpoint("full")`, `"restart"` and
+`"truncate"` can wait for locks. A successful truncate shrinks the WAL to zero.
+Checkpointing requires a writable WAL database.
+
+Use `backup(destination)` for an open database in either mode. Copying only the
+main file can miss committed WAL pages. The online backup returns an absolute
+path to a standalone DELETE-mode copy. It retains the UUID and saved results.
+External particle files remain at their original paths. Use a new filename
+without SQLite sidecars in an existing directory. Repeated lock contention for five
+seconds raises `TimeoutError` and leaves the destination unpublished. On POSIX, publication
+requires hard links. A read-only source supports inspection and backup.
+Open it without journal options. SQLite may still need access to the WAL and
+shared-memory files or permission to create them.
+
 ## Run the complete example
 
 From the repository root:

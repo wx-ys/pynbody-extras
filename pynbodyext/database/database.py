@@ -35,6 +35,7 @@ from pynbodyext.orm.loading import parse_input_identity
 from pynbodyext.orm.models import Base as OrmBase, DataLocation, DataObject, Recipe, Selection
 from pynbodyext.orm.selections import SELECTION_SCHEMA, SelectionSpec, descriptor_key, materialize_indices
 
+from . import _sqlite
 from ._query_batch import key_batches
 from .member_models import StagedMemberInput
 from .member_storage import producer_source, publish_observations, stage_observations
@@ -182,9 +183,24 @@ class Database:
         Namespace for explicitly registered logical simulations.
     read_only : bool
         Open an existing SQLite file without creating tables or metadata.
+    journal_mode : str, optional
+        Request "wal" or "delete" on writable open. Omit to keep the file's mode.
+        Both modes use FULL synchronization. WAL requires local shared memory.
+    wal_autocheckpoint : int, optional
+        Page threshold for automatic WAL checkpoints on each connection.
+        Zero disables them. Omit to keep SQLite's default.
     """
 
-    def __init__(self, path: str | os.PathLike[str], *, project: str = "default", read_only: bool = False) -> None:
+    def __init__(
+        self,
+        path: str | os.PathLike[str],
+        *,
+        project: str = "default",
+        read_only: bool = False,
+        journal_mode: str | None = None,
+        wal_autocheckpoint: int | None = None,
+    ) -> None:
+        _sqlite.validate_options(journal_mode, wal_autocheckpoint, read_only=read_only)
         if not isinstance(project, str) or not project.strip():
             raise ValueError("project must be a nonempty string")
         self.project = project
@@ -200,12 +216,14 @@ class Database:
         )
         self._engine = create_engine(url)
         try:
+            _sqlite.configure(self._engine, wal_autocheckpoint)
             self._repo = AnalysisRepository(
                 self._engine, allow_path_inputs=True, loaders={"default": pynbody.load}, create=False
             )
             self._store = _TrackedStore(self._engine, self._repo.session)
             if not read_only:
                 with self._engine.begin() as connection:
+                    _sqlite.open_journal(_sqlite.driver_for(connection), journal_mode)
                     _create_tables(connection, OrmBase.metadata, Base.metadata, self._store._metadata)
                     namespace = select(DatabaseNamespace.id).where(DatabaseNamespace.id == 1)
                     if connection.scalar(namespace) is None:
@@ -231,6 +249,59 @@ class Database:
         self._check()
         if self.read_only:
             raise PermissionError("database is read-only")
+
+    @property
+    def journal_mode(self) -> str:
+        """Effective SQLite journal mode in lowercase, including changes made on a previous open."""
+        self._check()
+        with self._engine.connect() as conn:
+            return str(conn.exec_driver_sql("PRAGMA journal_mode").scalar_one())
+
+    @property
+    def synchronous(self) -> str:
+        """Effective connection synchronization level, normally FULL."""
+        self._check()
+        with self._engine.connect() as conn:
+            level = conn.exec_driver_sql("PRAGMA synchronous").scalar_one()
+            return ("OFF", "NORMAL", "FULL", "EXTRA")[level]
+
+    @property
+    def wal_autocheckpoint(self) -> int:
+        """Automatic checkpoint threshold in pages. Zero disables automatic checkpoints."""
+        self._check()
+        with self._engine.connect() as conn:
+            return int(conn.exec_driver_sql("PRAGMA wal_autocheckpoint").scalar_one())
+
+    @property
+    def wal_size_bytes(self) -> int:
+        """Size of the WAL file on disk, including reusable space. Zero if absent."""
+        self._check()
+        try:
+            return Path(str(self.path.resolve()) + "-wal").stat().st_size
+        except FileNotFoundError:
+            return 0
+
+    def checkpoint(self, mode: str = "passive") -> _sqlite.CheckpointResult:
+        """Checkpoint a writable WAL database and return busy, log frames and copied frames.
+
+        The default passive mode does not wait for readers. Compare both frame
+        counts for progress. Full, restart and truncate may wait for locks.
+        """
+        self._check_write()
+        with self._engine.connect() as conn:
+            return _sqlite.checkpoint(_sqlite.driver_for(conn), mode)
+
+    def backup(self, destination: str | os.PathLike[str]) -> Path:
+        """Back up committed state, including WAL frames, to a new standalone SQLite file.
+
+        Return the absolute destination. The parent must exist and on POSIX must
+        support hard links. The snapshot retains this database's namespace and external paths.
+        A read-only source is supported. Existing destinations are never replaced.
+        """
+        self._check()
+        target = Path(destination).absolute()
+        with self._engine.connect() as conn:
+            return _sqlite.backup(_sqlite.driver_for(conn), self.path, target)
 
     @property
     def database_id(self) -> str:

@@ -102,3 +102,39 @@ jobs:
           name: windows-sqlite-comparison
           path: ${{ runner.temp }}/sqlite-comparison/
           if-no-files-found: error
+
+  journal-comparison:
+    if: github.event_name == 'pull_request' && contains(github.event.pull_request.body, '[journal-compare]')
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      PYTHONUTF8: "1"
+      MPLBACKEND: Agg
+      OMP_NUM_THREADS: "2"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+      - run: uv python install
+      - run: uv sync --frozen --all-packages --all-extras
+      - name: Prepare real snapshots before either timed run
+        run: >-
+          uv run --no-sync python -c
+          "from pynbody.test_utils import ensure_test_data_available as prepare; prepare('gadget', 'arepo')"
+      - name: Compare full DELETE and WAL suites on this runner
+        id: comparison
+        run: >-
+          uv run --no-sync --with pandas==3.1.2 python -m scripts.journal_ci
+          --output "${{ runner.temp }}/journal-comparison"
+          ${{ runner.os == 'Windows' && '--reverse-repeat' || '' }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.comparison.outcome != 'skipped' }}
+        with:
+          name: journal-${{ matrix.os }}
+          path: ${{ runner.temp }}/journal-comparison/
+          if-no-files-found: error

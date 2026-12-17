@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import subprocess
 import sys
 from collections import namedtuple
@@ -88,7 +87,8 @@ assert 'sqlalchemy' not in sys.modules
 def test_a22_backup_namespace_validates_actual_pinned_version(table_env, tmp_path):
     db, obj = table_env
     dest = tmp_path / "relocated # backup.sqlite"
-    shutil.copyfile(db.path, dest)
+    # An open database can still hold committed pages in the WAL.
+    db.backup(dest)
     table = db.study(objects=[obj], calculations={"mass": ParamSum("mass")}).run()
     ref = table.cell(obj, "mass").ref
     with pe.Database(dest) as backup:
