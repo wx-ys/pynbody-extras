@@ -206,6 +206,13 @@ stellar birth masses to recent SFR, disk winds and mass loading. They also
 cover aperture kinematics, ion columns, hot-gas temperature estimators
 and comparisons around mergers or sustained changes in star formation.
 
+### Galaxy environments and spectral lines
+
+The [environment and spectroscopy examples](docs/environments_and_spectra.md)
+measure abundances, halo pressure support, ram pressure and neighbouring
+galaxies. Compare gas clumps, velocity gradients and magnetic fields with
+velocity-resolved cubes, finite sightlines and multi-band X-ray maps.
+
 ### Galaxy structure and evolution
 
 For a galaxy already centred on the origin, measure stellar inertia and

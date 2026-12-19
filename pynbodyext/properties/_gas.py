@@ -4,10 +4,29 @@ from typing import Any
 
 import numpy as np
 from pynbody import units
+from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import BinAxis, CalcRuntime
 from pynbodyext.calculate.params import RuntimeValueResolver, resolve_value_for
+from pynbodyext.calculate.params.fields import record_init_value
+
+
+def freeze_axis(calculator: Any, name: str) -> None:
+    """Keep numeric axis values replayable even for long NumPy arrays.
+
+    Large arrays normally contribute only a digest to the recipe. Preserve
+    each boundary and its units so cosmological factors still resolve in
+    the context of the input snapshot.
+    """
+    values = getattr(calculator, name)
+    if not isinstance(values, np.ndarray) or values.ndim != 1 or values.dtype.kind not in "iuf":
+        return
+    edges = tuple(map(float, values))
+    if isinstance(values, SimArray) and units.has_unit(values):
+        edges = tuple(SimArray(x, values.units) for x in edges)
+    setattr(calculator, name, edges)
+    record_init_value(calculator, name, edges)
 
 
 def gas_scalar(

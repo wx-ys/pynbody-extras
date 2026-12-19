@@ -3,22 +3,57 @@
 from .base import ParamContain, ParamSum, PropertyBase, RadiusAtSurfaceDensity, SurfaceDensity, VolumeDensity
 from .binding import SelfBinding
 from .cgm import CGMProfile
+from .chemistry import ChemicalEvolution
+from .clumps import ImageClumps, ParticleClumps, segment_image
 from .columns import ColumnDensity, CoveringFraction, covering_fraction
+from .environment import (
+    CenterOffset,
+    NeighborDensity,
+    SatelliteEnvironment,
+    neighbor_density,
+    orbit_environment,
+    stripping_pressure,
+)
+from .equilibrium import HaloEquilibrium
 from .events import EvolutionEvent, merger_changes, threshold_crossings
 from .evolution import SpinChange, spin_flips
 from .flows import MassLoading, PlanarTransport, RadialMassFlux, RadialTransport
 from .generic import AngMomVec, CenPos, CenVel, KappaRot, KappaRotMean, SpinParam, VirialRadius
 from .inertia import InertiaTensor, PrincipalAxes
 from .kinematics import ProjectedKinematics, combine_kinematics
+from .magnetism import MagneticDiagnostics
 from .observables import GasProjection, gas_projection_image
+from .ppv import PPVCube, position_velocity, ppv_spectrum, write_ppv
+from .sightlines import Sightline
 from .spectroscopy import SpectroscopicTemperature
 from .spin import SpinProfile, spin_angle_deg
 from .star_formation import StarFormationHistory, StarFormationLaw, StarFormationRate
 from .trajectories import ParticleSample, ParticleTrajectories, RecyclingEvent, particle_trajectories
+from .turbulence import Turbulence, VelocityStructureFunction
 from .windows import EventStack, EventWindow, event_windows, quenching_events, stack_events
+from .xray import XRayBands, xray_band_table
 
 __all__ = [
     "PropertyBase",
+    "ChemicalEvolution",
+    "HaloEquilibrium",
+    "ImageClumps",
+    "ParticleClumps",
+    "segment_image",
+    "MagneticDiagnostics",
+    "PPVCube",
+    "position_velocity",
+    "ppv_spectrum",
+    "write_ppv",
+    "Sightline",
+    "Turbulence",
+    "VelocityStructureFunction",
+    "CenterOffset",
+    "NeighborDensity",
+    "SatelliteEnvironment",
+    "neighbor_density",
+    "orbit_environment",
+    "stripping_pressure",
     "ParamSum",
     "ParamContain",
     "KappaRot",
@@ -44,6 +79,8 @@ __all__ = [
     "stack_events",
     "CGMProfile",
     "GasProjection",
+    "XRayBands",
+    "xray_band_table",
     "gas_projection_image",
     "ParticleSample",
     "ParticleTrajectories",

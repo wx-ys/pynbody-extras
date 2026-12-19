@@ -21,6 +21,7 @@ from pynbodyext.calculate import CalcRuntime, FilterBase, FilterResult, Param
 
 __all__ = [
     "Sphere",
+    "Ellipsoid",
     "FamilyFilter",
     "Cuboid",
     "Disc",
@@ -70,6 +71,46 @@ class Sphere(VolumeFilter, _Sphere):
     def volume(self, sim: SimSnap | None = None, *, options: Any | None = None) -> float | UnitBase:
         radius = self.resolve_param_for_sim(sim, "radius", options=options, coerce_unit_string=True)
         return 4.0 / 3.0 * np.pi * radius**3
+
+
+@VolumeFilter.dataclass
+class Ellipsoid(VolumeFilter):
+    """Select the open ellipsoid in a column-oriented orthonormal frame.
+
+    Semiaxes a, b and c and center cen use the position field's units.
+    Supply a rotation matrix or a PrincipalAxes calculator as axes.
+    Center and wrap the snapshot first for an aperture across a box seam.
+    """
+
+    signature_name = "pynbodyext.filters.Ellipsoid"
+
+    a: Param[ValueLike] = Param(field_name="pos")
+    b: Param[ValueLike] = Param(field_name="pos")
+    c: Param[ValueLike] = Param(field_name="pos")
+    cen: Param[ArrayLike] = Param(default=(0, 0, 0), field_name="pos")
+    axes: Param[Any] = Param(default=None, kw_only=True)
+
+    def calculate(self, sim: SimSnap, params: Any = None) -> np.ndarray:
+        frame = params.axes
+        if isinstance(frame, tuple) and len(frame) == 2:
+            frame = frame[1]
+        rotation = np.eye(3) if frame is None else np.asarray(frame, dtype=float)
+        if rotation.shape != (3, 3) or not np.allclose(rotation.T @ rotation, np.eye(3), rtol=1e-6, atol=1e-7):
+            raise ValueError("axes must be an orthonormal 3 by 3 matrix.")
+        lengths = np.asarray([params.a, params.b, params.c], dtype=float)
+        if lengths.shape != (3,) or not np.isfinite(lengths).all() or np.any(lengths <= 0):
+            raise ValueError("Ellipsoid semiaxes must be finite positive lengths.")
+        center = np.asarray(params.cen, dtype=float)
+        if center.shape != (3,) or not np.isfinite(center).all():
+            raise ValueError("cen must be a finite position vector.")
+        scaled = (np.asarray(sim["pos"]) - center) @ rotation / lengths
+        return np.einsum("ij,ij->i", scaled, scaled) < 1
+
+    def volume(self, sim: SimSnap | None = None, *, options: Any | None = None) -> float | UnitBase:
+        a, b, c = (
+            self.resolve_param_for_sim(sim, key, options=options, coerce_unit_string=True) for key in ("a", "b", "c")
+        )
+        return (4 * np.pi / 3) * a * b * c
 
 
 @FilterBase.dataclass
