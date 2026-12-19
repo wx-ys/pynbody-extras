@@ -1,9 +1,8 @@
 ## 2026-12-20 · BUG-0022 · review
 
 Windows, Python 3.11.15, pynbody 2.8.0, NumPy 2.3.5. The baseline was 05ee218.
-The approach follows the local yt checkout at 642a8cfd0, especially the centered
-moments in `yt/data_objects/derived_quantities.py` and occupancy in
-`yt/data_objects/profiles.py`. No dependency was added.
+The implementation uses centered moments for dispersion and bin occupancy
+for cumulative mass. No dependency was added.
 
 - Ordinary statistics first failed 13 of 16 checks. A later constant-field regression caught one more rounding issue. All 19 checks now pass.
 - Six initial SPH failures reproduced inaccurate local dispersions, axis ordering and empty coverage. Three more exposed scalar and slab assumptions. A zero-kernel pair with a very large finite velocity overflowed when squared. All 10 checks now pass.

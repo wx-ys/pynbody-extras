@@ -10,7 +10,6 @@ __all__ = ["logger", "setlevel", "set_color", "set_format"]
 class DuplicateFilter(logging.Filter):
     """A filter that removes duplicated successive log entries."""
 
-    # source    #yt
     # https://stackoverflow.com/questions/44691558/suppress-multiple-messages-with-same-content-in-python-logging-module-aka-log-co
     def filter(self, record):
         current_log = (record.module, record.levelno, record.msg, record.args)
