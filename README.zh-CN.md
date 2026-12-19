@@ -186,6 +186,11 @@ assert i.tolist() == [2, 0, 2] and j.tolist() == [0, 2, 3]
 [恒星形成与反馈示例](docs/formation_and_feedback.zh-CN.md) 从恒星初始质量计算近期形成率和盘风质量负载，
 并演示孔径运动学、离子柱密度、热气体温度估计、并合前后对齐和持续淬火判定。
 
+### 星系环境与光谱
+
+[星系环境与光谱示例](docs/environments_and_spectra.zh-CN.md) 测量化学丰度、晕内压力支撑、
+卫星冲压和近邻环境，并将气体团块、速度梯度和磁场与 PPV 数据立方、有限视线及多能段 X 射线图对照。
+
 ### 星系样本比较
 
 [星系样本示例](docs/galaxy_populations.zh-CN.md) 从分层抽样、对照匹配和周期邻域出发，

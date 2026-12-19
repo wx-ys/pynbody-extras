@@ -1,0 +1,187 @@
+"""Velocity-resolved projections and operations on detached spectral cubes."""
+
+from collections.abc import Mapping
+from os import PathLike
+from typing import Any
+
+import numpy as np
+from pynbody import units
+from pynbody.array import SimArray
+from pynbody.snapshot import SimSnap
+from scipy.special import ndtr
+
+from pynbodyext.calculate import BinAxis, BinNDResult, CalcRuntime, CalculatorBase, Param, PropertyBase
+from pynbodyext.calculate.params import RuntimeValueResolver, resolve_value_for
+
+from ._gas import _boundaries, freeze_axis, gas_scalar, gas_volume
+from .columns import _scalar
+from .kinematics import _weights
+from .observables import _grid
+
+__all__ = ["PPVCube", "position_velocity", "ppv_spectrum", "write_ppv"]
+
+_SPEED = "km s^-1"
+
+
+def _resolve_sequence(runtime: CalcRuntime, values: dict[str, Any], name: str, unit: str) -> None:
+    if isinstance(values[name], (list, tuple)):
+        resolver = RuntimeValueResolver(runtime.ctx, runtime.input, ("init", name))
+        values[name] = [resolve_value_for(resolver, edge, target_units=unit) for edge in values[name]]
+
+
+def _velocity_edges(values: Any) -> np.ndarray:
+    edges = _boundaries(values, "velocity_edges")
+    if len(edges) < 2:
+        raise ValueError("Supply at least two velocity_edges.")
+    return edges
+
+
+def _line_widths(sim: SimSnap, params: Any, thermal: bool) -> np.ndarray:
+    sigma = _scalar(params.instrumental_sigma, _SPEED, "instrumental_sigma")
+    if sigma < 0:
+        raise ValueError("instrumental_sigma must be nonnegative.")
+    if not thermal:
+        return np.full(len(sim), sigma)
+    mass = _scalar(params.atomic_mass, "g", "atomic_mass")
+    if mass <= 0:
+        raise ValueError("atomic_mass must be positive.")
+    temperature = gas_scalar(sim, params.temperature_field, "K")
+    thermal_variance = units.k.in_units("g km^2 s^-2 K^-1") * temperature / mass
+    if not np.isfinite(thermal_variance).all():
+        raise ValueError("Thermal variances must be finite.")
+    return np.hypot(sigma, np.sqrt(thermal_variance))
+
+
+def _spectral_sum(
+    edges: np.ndarray, velocity: np.ndarray, sigma: np.ndarray, weights: np.ndarray, pixels: np.ndarray, size: int
+) -> np.ndarray:
+    """Integrate each particle's line over each channel, keeping finite-window losses."""
+    axis = BinAxis("velocity", "velocity", edges[:-1], edges[1:])
+    out = np.zeros((size, axis.nbins))
+    sharp = np.flatnonzero(sigma == 0)
+    if sharp.size:
+        channel, inside = axis.assign(velocity[sharp])
+        index = sharp[inside]
+        np.add.at(out, (pixels[index], channel[inside]), weights[index])
+    broad = np.flatnonzero(sigma > 0)
+    # Keep temporary CDF arrays bounded even for a large particle selection.
+    step = max(1, 262144 // len(edges))
+    for start in range(0, len(broad), step):
+        index = broad[start : start + step]
+        offset = (edges - velocity[index, None]) / sigma[index, None]
+        lo, hi = offset[:, :-1], offset[:, 1:]
+        # Integrate the upper tail using the reflected CDF to avoid cancellation near 1.
+        sign = np.where(lo > 0, -1.0, 1.0)
+        fraction = sign * (ndtr(sign * hi) - ndtr(sign * lo))
+        np.add.at(out, pixels[index], weights[index, None] * fraction)
+    if not np.isfinite(out).all():
+        raise ValueError("Channel sums must be finite.")
+    return out
+
+
+@PropertyBase.dataclass
+class PPVCube(PropertyBase[dict[str, Any]]):
+    """Deposit an optically thin line onto Cartesian pixels and velocity channels.
+
+    Use two Cartesian Bin1D axes in bins. The remaining positive coordinate
+    gives the receding velocity, after subtracting systemic_velocity. All
+    numeric velocities use km/s. Set weight_field to an extensive quantity
+    per particle (default mass), or supply volume emissivity in erg/s/cm³
+    with emissivity_field. Particle centres select pixels.
+
+    Supply atomic_mass in g (e.g. "16 m_p") for a Gaussian thermal width
+    sqrt(kT/m), combined in quadrature with instrumental_sigma. The cube
+    contains integrated weights per channel in (nx, ny, nv) order. Finite
+    velocity windows omit exterior flux. Zero-width lines use half-open
+    channels with the last right boundary included.
+    """
+
+    signature_name = "pynbodyext.properties.PPVCube"
+
+    bins: Param[BinNDResult]
+    velocity_edges: Param[Any] = Param(target_units=_SPEED)
+    weight_field: str = Param.static(default="mass", kw_only=True)
+    emissivity_field: str | None = Param.static(default=None, kw_only=True)
+    systemic_velocity: Param[Any] = Param(default=0.0, target_units=_SPEED, kw_only=True)
+    instrumental_sigma: Param[Any] = Param(default=0.0, target_units=_SPEED, kw_only=True)
+    atomic_mass: Param[Any] = Param(default=None, target_units="g", kw_only=True)
+    temperature_field: str = Param.static(default="temp", kw_only=True)
+
+    def __post_init__(self) -> None:
+        freeze_axis(self, "velocity_edges")
+        if isinstance(self.bins, CalculatorBase) and self.bins.scope.transforms:
+            raise ValueError("Apply transforms to PPVCube or its Pipeline instead of bins.")
+        if self.emissivity_field is not None and self.weight_field != "mass":
+            raise ValueError("Choose a custom weight_field or emissivity_field.")
+        for field in (self.weight_field, self.emissivity_field, self.temperature_field):
+            if field is not None and (not isinstance(field, str) or not field.strip()):
+                raise ValueError("Spectral field names must be nonempty strings.")
+
+    def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
+        values = super().resolve_params(runtime)
+        _resolve_sequence(runtime, values, "velocity_edges", _SPEED)
+        return values
+
+    def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        edges = _velocity_edges(params.velocity_edges)
+        systemic = _scalar(params.systemic_velocity, _SPEED, "systemic_velocity")
+        widths = _line_widths(sim, params, params.atomic_mass is not None)
+        data, group = _grid(sim, params.bins)
+        velocity = gas_scalar(sim, "v" + data["los_axis"], _SPEED, signed=True) - systemic
+        if params.emissivity_field is not None:
+            weights = gas_volume(sim) * gas_scalar(sim, params.emissivity_field, "erg cm^-3 s^-1")
+            unit = "erg s^-1"
+        else:
+            weights, unit = _weights(sim, params.weight_field, None)
+        inside = group >= 0
+        spectra = _spectral_sum(
+            edges, velocity[inside], widths[inside], weights[inside], group[inside], params.bins.nbins
+        )
+        data.update(
+            cube=SimArray(spectra.reshape(*params.bins.shape_bins, -1), unit),
+            velocity_edges=SimArray(edges, _SPEED),
+            systemic_velocity=SimArray(systemic, _SPEED),
+            instrumental_sigma=SimArray(params.instrumental_sigma, _SPEED),
+            weight_field=params.emissivity_field or params.weight_field,
+        )
+        if params.atomic_mass is not None:
+            data["atomic_mass"] = SimArray(params.atomic_mass, "g")
+            data["temperature_field"] = params.temperature_field
+        return data
+
+
+def _collapse(result: Mapping[str, Any], mask: np.ndarray | None, axis: int | tuple[int, int]) -> SimArray:
+    cube = result["cube"]
+    if mask is None:
+        return cube.sum(axis=axis)
+    mask = np.asarray(mask)
+    if mask.dtype.kind != "b" or mask.shape != cube.shape[:2]:
+        raise ValueError("mask must be boolean and match the first two dimensions of the cube.")
+    return SimArray(np.sum(np.asarray(cube), axis=axis, where=mask[..., None]), cube.units)
+
+
+def ppv_spectrum(result: Mapping[str, Any], mask: np.ndarray | None = None) -> SimArray:
+    """Sum per-channel weights in the whole image or in pixels where mask is True."""
+    return _collapse(result, mask, (0, 1))
+
+
+def position_velocity(result: Mapping[str, Any], axis: str | None = None, mask: np.ndarray | None = None) -> SimArray:
+    """Keep the named spatial axis (default first) and velocity inside an optional slit mask."""
+    if axis is None:
+        axis = result["x_axis"]
+    if axis not in (result["x_axis"], result["y_axis"]):
+        raise ValueError("axis must name a spatial coordinate in the projection.")
+    return _collapse(result, mask, 1 if axis == result["x_axis"] else 0)
+
+
+def write_ppv(result: Mapping[str, Any], path: str | PathLike[str]) -> None:
+    """Create an HDF5 file with channel integrals, geometry and units. Never overwrite."""
+    import h5py
+
+    with h5py.File(path, "x") as file:
+        for key, value in result.items():
+            if isinstance(value, str):
+                file.attrs[key] = value
+            else:
+                dataset = file.create_dataset(key, data=np.asarray(value))
+                dataset.attrs["units"] = str(value.units)

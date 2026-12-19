@@ -39,6 +39,16 @@ moments, axes = result.value["frame"]
 | 投影视向速度、弥散、孔径转动支撑和位置角 | [kinematics.py](kinematics.py) 中的 `ProjectedKinematics` 和 `combine_kinematics` |
 | 元素与离子柱密度、面积覆盖率 | [columns.py](columns.py) 中的 `ColumnDensity`、`CoveringFraction` 和 `covering_fraction` |
 | 类光谱温度与辐射加权速度矩 | [spectroscopy.py](spectroscopy.py) 中的 `SpectroscopicTemperature` |
+| 元素丰度梯度、金属收支与年龄分布 | [chemistry.py](chemistry.py) 中的 `ChemicalEvolution` |
+| 重子保留率、静水平衡质量与冷却 | [equilibrium.py](equilibrium.py) 中的 `HaloEquilibrium` |
+| 卫星冲压和轨道环境 | [environment.py](environment.py) 中的 `SatelliteEnvironment`、`orbit_environment` 和 `stripping_pressure` |
+| 近邻密度和气体峰偏移 | [environment.py](environment.py) 中的 `NeighbourDensity`、`neighbour_density` 和 `CenterOffset` |
+| 速度通道、孔径谱、位置–速度图和导出 | [ppv.py](ppv.py) 中的 `PPVCube`、`ppv_spectrum`、`position_velocity` 和 `write_ppv` |
+| 视线柱密度和速度分布、色散量与旋转量 | [sightlines.py](sightlines.py) 中的 `Sightline` |
+| 图像连通域及粒子成团层次 | [clumps.py](clumps.py) 中的 `ImageClumps`、`segment_image` 和 `ParticleClumps` |
+| 马赫数、速度梯度和结构函数 | [turbulence.py](turbulence.py) 中的 `Turbulence` 和 `VelocityStructureFunction` |
+| 多能段光度、光子率和硬度比 | [xray.py](xray.py) 中的 `XRayBands` 和 `xray_band_table` |
+| 磁压、等离子体 β 和阿尔芬马赫数 | [magnetism.py](magnetism.py) 中的 `MagneticDiagnostics` |
 | 多组分角动量偏离、逆行质量占比、径向剖面 | [spin.py](spin.py) 中的 `SpinProfile` 和 `spin_angle_deg` |
 | 沿主分支测量盘翻转 | [evolution.py](evolution.py) 中的 `spin_flips`，保留缺测区间 |
 | 孤立选区的自引力势能、质心系动能、气体内能和总能量 | [binding.py](binding.py) 中的 `SelfBinding` |
@@ -47,3 +57,4 @@ moments, axes = result.value["frame"]
 [联合示例](../../docs/galaxy_diagnostics.zh-CN.md) 介绍参考系、物理单位、分箱边界和束缚判据。
 [气体与演化史示例](../../docs/gas_and_histories.zh-CN.md) 介绍投影信号、穿越区间与并合测量。
 [恒星形成与反馈示例](../../docs/formation_and_feedback.zh-CN.md) 介绍盘风、投影诊断和物理时间窗口。
+[环境与光谱示例](../../docs/environments_and_spectra.zh-CN.md) 串联元素丰度、卫星轨道、气体结构与光谱。

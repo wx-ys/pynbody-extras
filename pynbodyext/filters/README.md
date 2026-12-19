@@ -18,4 +18,6 @@ mass = ParamSum("mass").filter(stars)(sim)
 `sim.star` 传给测量，或给外层 `Pipeline` 绑定恒星筛选，给内层测量绑定球形筛选。
 
 [filt.py](filt.py) 还提供圆盘、圆环、长方体和字段阈值筛选。
+`Ellipsoid(a, b, c, axes=frame)` 接收三个半轴和正交方向矩阵，也可以把
+[`PrincipalAxes` 计算器直接传给它](../../docs/environments_and_spectra.zh-CN.md)。
 需要变更坐标系时参考[坐标变换](../transforms/README.md)。

@@ -1,0 +1,24 @@
+{
+  "id": "FEAT-0037",
+  "type": "feature",
+  "status": "review",
+  "title_en": "Measure galaxy environments, abundances, structure and spectral diagnostics",
+  "title_zh": "测量星系环境、化学丰度、结构及光谱诊断量",
+  "owner": "",
+  "issue": 0,
+  "created": "2026-12-20",
+  "updated": "2026-12-20",
+  "completed": null,
+  "resolution": null,
+  "pr": 78,
+  "related": [
+    "FEAT-0034",
+    "FEAT-0035",
+    "FEAT-0036",
+    "FEAT-0038"
+  ],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}
