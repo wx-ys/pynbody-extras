@@ -16,7 +16,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
-from pynbody.array import IndexedSimArray, SimArray
 from pynbody.units import NoUnit
 
 from pynbodyext.calculate.nodes.base import CalculatorBase
@@ -118,10 +117,20 @@ class StatPipeline:
         if cached is not None:
             return cached
 
+        from .statistics import prepare_statistic
+
         values, weights = self._particles(field, weight)
-        out = self._reduce(terminal_stat, values, weights, transforms)
+        # Gather only selected particles. The CSR order also gives the scalar
+        # fallback slices of the same transformed values as the vectorized path.
+        indices = self._model.bin_data
+        assert indices is not None
+        data, w, units = prepare_statistic(
+            values[indices], transforms, terminal_stat, None if weights is None else weights[indices]
+        )
+        out = self._reduce(terminal_stat, data, w)
         result = _wrap(self._owner, out, name=query_key or key.name, field=field, mode=stat_key)
-        self._carry_units(result, values)
+        result.units = units
+        result.sim = getattr(values, "sim", None)
         self._cache.put(key, result)
         return result
 
@@ -142,23 +151,17 @@ class StatPipeline:
     def _reduce(
         self,
         terminal_stat: Any,
-        values: Any,
+        values: np.ndarray,
         weights: np.ndarray | None,
-        transforms: list[str],
     ) -> np.ndarray:
         """One value per bin: the vectorised call when the statistic has one, else a loop."""
-        from .statistics import apply_pipeline
-
         model = self._model
-        assert model.valid_mask is not None
         assert model.particle_bin is not None
         assert model.bin_indptr is not None
         assert model.bin_data is not None
-        if model.valid_mask.any():
-            valid_values = apply_pipeline(np.asarray(values[model.valid_mask], dtype=float), transforms)
-            valid_weights = None if weights is None else np.asarray(weights[model.valid_mask], dtype=float)
+        if len(values):
             vectorised = terminal_stat.vectorized_call(
-                valid_values, model.particle_bin[model.valid_mask], valid_weights, model.nbins
+                values, model.particle_bin[model.bin_data], weights, model.nbins
             )
             if vectorised is not None:
                 return vectorised
@@ -169,18 +172,8 @@ class StatPipeline:
             stop = int(model.bin_indptr[index + 1])
             if start == stop:
                 continue
-            particle_indices = model.bin_data[start:stop]
-            sub = apply_pipeline(np.asarray(values[particle_indices], dtype=float), transforms)
-            sub_weights = None if weights is None else np.asarray(weights[particle_indices], dtype=float)
-            out[index] = terminal_stat(sub, sub_weights)
+            out[index] = terminal_stat(values[start:stop], None if weights is None else weights[start:stop])
         return out
-
-    @staticmethod
-    def _carry_units(result: BinsArray, values: Any) -> None:
-        """Give the answer the sampled array's units and snapshot, when it has any."""
-        if isinstance(values, (SimArray, IndexedSimArray)):
-            result.units = values.units
-            result.sim = values.sim
 
 class DensityResolver:
     """Resolve ``<field>.density`` queries to the canonical ``<field>.sum.density``."""

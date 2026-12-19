@@ -23,7 +23,7 @@ from pynbodyext.calculate.interfaces import (
     signature_type_name,
     signature_type_version,
 )
-from pynbodyext.calculate.result.enums import RevertPolicy
+from pynbodyext.calculate.result.enums import BuiltinKinds, RevertPolicy
 from pynbodyext.calculate.result.signature import (
     _COMMUTATIVE_PROPERTY_OPS,
     CalculatorSignature,
@@ -140,6 +140,10 @@ def _encode_dataclass(calculator: Any, path: str, inline_bytes: int) -> _Encoded
     payload: dict[str, Any] = {"node": "dataclass", **_class_identity(calculator)}
     if init_payload:
         payload["init"] = init_payload
+    # Eager measurements depend on the reduction and unit rules. Bare axes
+    # describe only the grid and retain their original persistent addresses.
+    if "active" in init_payload and calculator.kind == BuiltinKinds.BINND:
+        payload["bin_query_version"] = 1
     if ts is not None:
         payload["transform"] = ts
     return _merge_encoded(payload, children)

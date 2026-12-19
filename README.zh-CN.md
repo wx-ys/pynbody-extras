@@ -228,6 +228,9 @@ profile = r(sim)
 profile["count"]              # 每个 bin 的粒子数
 profile["vz.mean"]            # vz 数组的 mean
 profile["vz.abs.mean@mass"]   # 先变换 |vz|，再做质量加权平均
+profile["vz.sum@mass"]        # 视线方向动量
+profile["vz.disp@mass"]       # 质量加权总体速度弥散
+profile["enclosed_mass"]      # 累积至各壳层的包围质量
 profile["mass.sum"].plot()
 (profile["mass.sum"] / profile["count"]).plot()  # 算术运算保持类型：仍然是 map
 
@@ -239,9 +242,14 @@ bins2d = (Bin1D("x", vmin="-30 kpc", vmax="30 kpc", nbins=128, alias="x")
           @ Bin1D("y", vmin="-30 kpc", vmax="30 kpc", nbins=128, alias="y"))(sim)
 ```
 
-统计量有 `sum`、`mean`、`median`、`rms`、`disp` 和百分位（`pXX`）；变换有
-`abs`、`log`、`log10`、`sqrt`、`square`；`count` 不需要 field；`@<field>` 可以
-是 snapshot 携带的任意数组。
+统计量有 `sum`、`mean`、`median`、`rms`、`disp` 和百分位（`pXX`）。
+加权求和的单位是字段单位乘以权重单位。归一化统计保留变换后的字段单位。
+一维 `enclosed_mass` 累积时，空壳贡献为零，空壳自身的 `mass.sum` 仍为 NaN。
+有粒子的壳层若含无效质量，异常值会继续传播。
+
+变换先作用于每个粒子的数值。`abs` 保留单位，`square` 和 `sqrt` 沿用 pynbody 的单位运算。
+`log` 和 `log10` 以当前输入单位的一个单位量为基准，结果无量纲。跨快照比较对数时，
+应先将输入字段换算到相同单位。
 
 用 SPH kernel 平滑粒子，而不是把粒子数进 cell，用的是同一套查询；这样在 bin
 稀疏的地方 map 仍然平滑：
@@ -255,10 +263,10 @@ bins2d.sph_render["mass.sum.density"] # 派生密度，先平滑再求比值
 bins2d.sph_render["gas_fraction"]     # 声明 allow_sph=True 的派生属性
 ```
 
-它需要两个或三个空间轴，且 bin 等间距（`x`/`y`，可加 `z`）。统计量决定引擎：
-kernel 求和（`count`、`sum`、`mean`、`rms`、`disp`）由 pynbody 的 C renderer
-累加；分位数（`median`、`pXX`）把每个粒子 scatter 到 kernel 触及的 cell——
-精确，但耗时约为 kernel sum 的十几倍；当 scatter 规模过大时会发出警告。派生
+需要两个或三个不同的空间轴，各轴等间距。pynbody 的 C 渲染器累加
+`count`、`sum`、`mean`、`rms`。弥散与分位数分行处理核覆盖到的邻居。
+每个单元分别扣除局部速度均值，能保留大整体速度下的微小弥散。
+当核覆盖很密集时，计算会消耗更多时间和内存。派生
 密度（`mass.sum.density`）和声明 `allow_sph=True` 的属性（`gas_fraction`、
 `number_density`）用同样的方式回答：把它们自己的定义重新跑在平滑查询上。每个
 粒子都需要 smoothing length；如果 snapshot 的 families 不是都带这个 block——
