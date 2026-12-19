@@ -1,0 +1,23 @@
+{
+  "id": "FEAT-0034",
+  "type": "feature",
+  "status": "review",
+  "title_en": "Measure gas transport, spin changes and self-binding",
+  "title_zh": "测量气体输运、角动量变化与自束缚能",
+  "owner": "",
+  "issue": 0,
+  "created": "2026-12-20",
+  "updated": "2026-12-20",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": [
+    "FEAT-0030",
+    "FEAT-0031",
+    "BUG-0022"
+  ],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}
