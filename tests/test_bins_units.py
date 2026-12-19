@@ -19,7 +19,7 @@ import numpy as np
 import pynbody
 from pynbody.array import SimArray
 
-from pynbodyext.core.calculate import Bin1D, BinsArray
+from pynbodyext.calculate import Bin1D, BinsArray
 
 
 def make_unit_galaxy() -> pynbody.SimSnap:

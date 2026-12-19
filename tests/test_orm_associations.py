@@ -14,8 +14,9 @@ import pytest
 sa = pytest.importorskip("sqlalchemy")
 
 from pynbodyext.calculate import ConfiguredSnapshotIdentity, LogicalSnapshotIdentity, PropertyBase
-from pynbodyext.core.calculate import LambdaProperty, Pipeline, RunOptions
-from pynbodyext.core.calculate.store import RecordRef, SQLAlchemyResultStore
+from pynbodyext.calculate import LambdaProperty, Pipeline, RunOptions
+from pynbodyext.calculate.store import RecordRef
+from pynbodyext.sql import SQLAlchemyResultStore
 from pynbodyext.properties import ParamSum
 
 

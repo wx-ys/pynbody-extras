@@ -4,9 +4,9 @@ from dataclasses import FrozenInstanceError
 
 import pytest
 
-from pynbodyext.core.calculate.interfaces import SavedInput
-from pynbodyext.core.calculate.runtime.persistence import particle_overlap
-from pynbodyext.core.calculate.runtime.sim_identity import particle_index_digest
+from pynbodyext.calculate.interfaces import SavedInput
+from pynbodyext.calculate.runtime.persistence import particle_overlap
+from pynbodyext.calculate.runtime.sim_identity import particle_index_digest
 
 
 def view(indices=None, *, count=5, root=("sim", "snapshot")):

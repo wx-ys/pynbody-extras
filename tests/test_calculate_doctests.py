@@ -1,4 +1,4 @@
-"""Run doctests for the ``core/calculate`` modules whose examples are runnable.
+"""Run doctests for the ``calculate`` modules whose examples are runnable.
 
 Many docstrings under ``bins/*`` carry illustrative pseudo-code
 (``>>> bins = Bin1D(...)(sim)``) that references names a doctest does not have
@@ -15,9 +15,9 @@ import importlib
 import pytest
 
 DOCTYPE_MODULES = (
-    "pynbodyext.core.calculate.bins._weighted_quantiles",
-    "pynbodyext.core.calculate.display",
-    "pynbodyext.core.calculate.nodes.mixins",
+    "pynbodyext.calculate.bins._weighted_quantiles",
+    "pynbodyext.calculate.display",
+    "pynbodyext.calculate.nodes.mixins",
 )
 
 

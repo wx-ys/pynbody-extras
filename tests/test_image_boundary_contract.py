@@ -19,8 +19,8 @@ from import_graph import runtime_importers
 
 import pynbodyext
 
-#: Modules whose import of ``pynbodyext.core.calculate`` is the violation.
-_CALCULATOR = "pynbodyext.core.calculate"
+#: Modules whose import of ``pynbodyext.calculate`` is the violation.
+_CALCULATOR = "pynbodyext.calculate"
 
 
 def test_the_image_layer_has_no_runtime_calculator_imports() -> None:
@@ -36,9 +36,9 @@ def test_the_image_layer_has_no_runtime_calculator_imports() -> None:
 
 def test_the_binning_types_are_registered_for_hint_resolution() -> None:
     """``resolve_type_hints`` gets the binning names without importing them."""
-    from pynbodyext.core.calculate.bins.arrays import BinsArray
-    from pynbodyext.core.calculate.bins.axes import BinAxis
-    from pynbodyext.core.calculate.bins.result import BinNDResult
+    from pynbodyext.calculate.bins.arrays import BinsArray
+    from pynbodyext.calculate.bins.axes import BinAxis
+    from pynbodyext.calculate.bins.result import BinNDResult
     from pynbodyext.plot.image._types import annotation_namespace
 
     namespace = annotation_namespace()

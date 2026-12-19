@@ -12,7 +12,7 @@ import re
 import sys
 import tomllib
 
-EXTRAS = ("image", "store", "dev", "bench")
+EXTRAS = ("image", "store", "postgres", "dev", "bench")
 
 
 def synchronize(root: Path, *, check: bool) -> int:

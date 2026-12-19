@@ -8,6 +8,8 @@ from typing import Any
 from sqlalchemy import Boolean, CheckConstraint, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
+from pynbodyext.sql.types import INT64
+
 
 class Base(DeclarativeBase):
     pass
@@ -110,7 +112,7 @@ class Selection(Base):
     view_input_id: Mapped[int] = mapped_column(ForeignKey(DataObject.id, ondelete="RESTRICT"), index=True)
     schema: Mapped[str] = mapped_column(Text)
     definition_json: Mapped[str] = mapped_column(Text)
-    expected_count: Mapped[int] = mapped_column(Integer)
+    expected_count: Mapped[int] = mapped_column(INT64)
     descriptor_key: Mapped[str] = mapped_column(String(64), unique=True)
     root_input: Mapped[DataObject] = relationship(foreign_keys=[root_input_id])
     view_input: Mapped[DataObject] = relationship(foreign_keys=[view_input_id])

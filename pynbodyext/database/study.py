@@ -8,21 +8,20 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import select
-from sqlalchemy.dialects.sqlite import insert
 
-from pynbodyext.core.calculate.interfaces import DATABASE_CONTEXT
-from pynbodyext.core.calculate.nodes.base import CalculatorBase
-from pynbodyext.core.calculate.nodes.parameter_state import parameters_changed
-from pynbodyext.core.calculate.nodes.recipes import validate_recipe_types
-from pynbodyext.core.calculate.result.result import ErrorInfo
-from pynbodyext.core.calculate.result.signature import (
+from pynbodyext.calculate.interfaces import DATABASE_CONTEXT
+from pynbodyext.calculate.nodes.base import CalculatorBase
+from pynbodyext.calculate.nodes.parameter_state import parameters_changed
+from pynbodyext.calculate.nodes.recipes import validate_recipe_types
+from pynbodyext.calculate.result.result import ErrorInfo
+from pynbodyext.calculate.result.signature import (
     CalculatorSignature,
     calculator_from_signature,
     calculator_to_signature,
 )
-from pynbodyext.core.calculate.store.base import RecordRef
-from pynbodyext.core.calculate.store.identity import sim_identity_key
-from pynbodyext.core.calculate.study.definition import (
+from pynbodyext.calculate.store.base import RecordRef
+from pynbodyext.calculate.store.identity import sim_identity_key
+from pynbodyext.calculate.study.definition import (
     ObjectRef,
     StudyDefinition,
     Timeline,
@@ -30,11 +29,12 @@ from pynbodyext.core.calculate.study.definition import (
     check_name,
     unique_fields,
 )
-from pynbodyext.core.calculate.study.table import CellSelector, SavedResultRef, StudyCell, StudyTable
+from pynbodyext.calculate.study.table import CellSelector, SavedResultRef, StudyCell, StudyTable
 from pynbodyext.orm.models import Catalogue as CatalogueRow, CatalogueObject, DataObject, Recipe
+from pynbodyext.sql import insert_once
 
+from ._receipts import DatabasePersistenceError, _Invocation
 from .catalogues import Catalogue, Halo, _number
-from .database import DatabasePersistenceError, _Invocation
 from .models import StudyDefinitionRow, StudyName
 from .objects import Input
 from .recipe_queries import signature_of
@@ -42,9 +42,10 @@ from .recipe_queries import signature_of
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator, Mapping
 
-    from pynbodyext.core.calculate.interfaces import SavedInput
+    from pynbodyext.calculate.interfaces import SavedInput
 
-    from .database import Database, _CurrentResult
+    from ._receipts import _CurrentResult
+    from .database import Database
 
 
 def _study_row(db: Database, db_id: str, obj: Input | ObjectRef) -> tuple[ObjectRef, int]:
@@ -263,13 +264,13 @@ class Study:
         digest, text = self.definition_id, canonical_json(self._definition.as_dict())
         with db._repo.session() as session, session.begin():
             session.execute(
-                insert(StudyDefinitionRow).values(digest=digest, definition_json=text).on_conflict_do_nothing()
+                insert_once(session, StudyDefinitionRow).values(digest=digest, definition_json=text)
             )
             row = session.get(StudyDefinitionRow, digest)
             if row is None or row.definition_json != text:
                 raise ValueError("saved definition digest conflicts with its content")
             session.execute(
-                insert(StudyName).values(name=name, digest=digest, created_at=time.time()).on_conflict_do_nothing()
+                insert_once(session, StudyName).values(name=name, digest=digest, created_at=time.time())
             )
             saved = session.get(StudyName, name)
             if saved is None or saved.digest != digest:

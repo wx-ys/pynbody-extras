@@ -8,9 +8,9 @@ from sqlalchemy import event
 from test_database import write_snapshot
 
 import pynbodyext as pe
-from pynbodyext.core.calculate.runtime.logical_identity import ConfiguredSnapshotIdentity, LogicalSnapshotIdentity
-from pynbodyext.core.calculate.runtime.persistence import capture_input
-from pynbodyext.core.calculate.runtime.sim_identity import snapshot_identity
+from pynbodyext.calculate.runtime.logical_identity import ConfiguredSnapshotIdentity, LogicalSnapshotIdentity
+from pynbodyext.calculate.runtime.persistence import capture_input
+from pynbodyext.calculate.runtime.sim_identity import snapshot_identity
 from pynbodyext.database.database import encode_input
 from pynbodyext.database.models import InputInfo
 from pynbodyext.orm.models import DataObject, Selection

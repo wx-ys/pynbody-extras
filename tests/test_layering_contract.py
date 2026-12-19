@@ -1,4 +1,4 @@
-"""The import direction inside ``core.calculate``, as a test.
+"""The import direction inside ``calculate``, as a test.
 
 ``interfaces.py`` states the rule: a module imports from the layers below it, never
 from the ones above.  ``TYPE_CHECKING`` imports are exempt, because they cost nothing
@@ -23,7 +23,7 @@ from import_graph import runtime_importers
 
 import pynbodyext
 
-#: Layers of ``core.calculate``, lowest first.  A module may import from any layer
+#: Layers of ``calculate``, lowest first.  A module may import from any layer
 #: at or below its own.
 _ORDER = (
     "interfaces",
@@ -42,7 +42,7 @@ _ORDER = (
     "",
 )
 
-_PACKAGE = "pynbodyext.core.calculate"
+_PACKAGE = "pynbodyext.calculate"
 
 #: ``(importer, imported)`` pairs that break the rule and are known.  Empty: every
 #: edge points downwards today.
@@ -50,9 +50,9 @@ _ALLOWED_UPWARD: frozenset[tuple[str, str]] = frozenset()
 
 
 def _layer(relative_path: str) -> str | None:
-    """The layer a module of ``core.calculate`` belongs to, or None if outside.
+    """The layer a module of ``calculate`` belongs to, or None if outside.
 
-    ``pynbodyext.core.calculate`` itself is the facade (``""``), a subpackage is its
+    ``pynbodyext.calculate`` itself is the facade (``""``), a subpackage is its
     own layer (``nodes``, ``result``, …) and a top-level module is that module's
     name (``interfaces``, ``display``).
     """
@@ -65,7 +65,7 @@ def _layer(relative_path: str) -> str | None:
 
 def test_every_import_in_the_calculator_core_points_downwards() -> None:
     package = pathlib.Path(pynbodyext.__file__).parent
-    root = package / "core" / "calculate"
+    root = package / "calculate"
     importers = runtime_importers(root, package_root=package.parent)
 
     violations: list[str] = []
@@ -88,7 +88,7 @@ def test_every_import_in_the_calculator_core_points_downwards() -> None:
 def test_the_layers_are_the_ones_the_rule_names() -> None:
     """A renamed or new subpackage must be added to ``_ORDER`` deliberately."""
     package = pathlib.Path(pynbodyext.__file__).parent
-    core = package / "core" / "calculate"
+    core = package / "calculate"
     present = {
         path.stem if path.is_file() else path.name
         for path in core.iterdir()

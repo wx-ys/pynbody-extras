@@ -17,9 +17,9 @@ import pytest
 from pynbody.array import SimArray
 from pynbody.sph import kernels
 
-from pynbodyext.core.calculate import Bin1D
-from pynbodyext.core.calculate.bins import BinNDResult, SphRender
-from pynbodyext.core.calculate.bins.statistics import Percentile
+from pynbodyext.calculate import Bin1D
+from pynbodyext.calculate.bins import BinNDResult, SphRender
+from pynbodyext.calculate.bins.statistics import Percentile
 
 #: Cell size of the 2-D test grids: 10 kpc across, 20 bins.
 SPAN = 10.0
@@ -541,8 +541,8 @@ def test_a_quantile_then_a_kernel_sum_still_works() -> None:
 
 def test_the_compiled_pair_builder_matches_the_numpy_one() -> None:
     """The C++ kernel is an optimisation of the fallback, not a second definition."""
-    from pynbodyext.core.calculate.bins._sph_geometry import images, slab_grid
-    from pynbodyext.core.calculate.bins._sph_scatter import (
+    from pynbodyext.calculate.bins._sph_geometry import images, slab_grid
+    from pynbodyext.calculate.bins._sph_scatter import (
         kernel_table,
         kernel_weights,
         native_pair_builder,
@@ -604,7 +604,7 @@ def test_the_compiled_pair_builder_matches_the_numpy_one() -> None:
 
 def test_the_numpy_fallback_answers_the_same_quantile(monkeypatch: pytest.MonkeyPatch) -> None:
     """Without the optional extension the NumPy path still answers the same query."""
-    import pynbodyext.core.calculate.bins._sph_scatter as scatter
+    import pynbodyext.calculate.bins._sph_scatter as scatter
 
     sim = make_sim(3000, h=0.5)
     bins = make_bins(sim)
@@ -663,7 +663,7 @@ def test_a_derived_property_declared_allow_sph_is_smoothed() -> None:
 
 def test_a_user_registered_property_can_opt_in_to_sph() -> None:
     """The flag is public: registering is how a plugin says "smooth this too"."""
-    from pynbodyext.core.calculate.bins.extensions import BIN_RESULT_EXTENSIONS
+    from pynbodyext.calculate.bins.extensions import BIN_RESULT_EXTENSIONS
 
     @BinNDResult.derived("dm_mass_fraction", allow_sph=True, overwrite=True)
     def dm_mass_fraction(result: Any) -> np.ndarray:
@@ -842,7 +842,7 @@ def test_the_wrapping_offsets_are_pynbody_s_own() -> None:
     axis = plan["axes"]["x"]
     expected = ImageRenderer(sim)._calculate_wrapping_repeat_array(float(axis.edges[0]), float(axis.edges[-1]))
 
-    from pynbodyext.core.calculate.bins._sph_geometry import wrap_offsets
+    from pynbodyext.calculate.bins._sph_geometry import wrap_offsets
 
     np.testing.assert_allclose(wrap_offsets(axis, plan["boxsize"]), expected)
 

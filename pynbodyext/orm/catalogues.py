@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from pynbodyext.core.calculate.store.identity import sim_identity_key
+from pynbodyext.calculate.store.identity import sim_identity_key
 
 CatalogueObjectKey = str | int | bool | float
 

@@ -4,7 +4,7 @@ import h5py
 import numpy as np
 import pytest
 
-from pynbodyext.core import _sublink_io as io
+from pynbodyext import _sublink_io as io
 
 
 def tree():

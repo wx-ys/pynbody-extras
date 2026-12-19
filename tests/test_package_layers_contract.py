@@ -1,8 +1,8 @@
 """The import direction across the whole package, as a test.
 
-``core/calculate`` has its own, stricter order (``test_layering_contract.py``).
-This file covers everything else — the layers above the core, the two independent
-subsystems beside it, and the package root — so "may A import B?" has one answer
+``calculate`` has its own, stricter order (``test_layering_contract.py``).
+This file covers the scientific packages, SQL adapters, ORM, Database and
+package root so "may A import B?" has one answer
 for the whole repository.
 
 The declaration below orders layers from low to high.
@@ -12,8 +12,7 @@ Notes a reader will want:
 - **``root`` is low, not high.**  ``pynbodyext/__init__.py`` exports the logger and two lazy public handles
   (and hosts the compiled ``_native`` module), and ``gravity`` and
   ``bins`` reach into it for the extension — so it belongs underneath them.  The
-  *facade* is ``pynbodyext.calculate``, the short public import path, and that is at
-  the top of the core.
+  calculation package exposes its own public API from its __init__.
 - **``plot`` is low too.**  The image layer is generic 2-D-array work: it
   takes plain arrays, and the binning layer is one of its callers.  It names the
   calculator layer only under ``TYPE_CHECKING``, which this test does not count.
@@ -21,8 +20,8 @@ Notes a reader will want:
   explicit startup graph must remain acyclic even within a layer.
 - **Function-local imports are still imports.**  Reaching upward "only when called"
   is how the layers got tangled in the first place.  If a lower layer needs an
-  upper one, move the module down (that is why ``plot`` sits below ``core``) or
-  register a hook the way ``core/calculate/interfaces.py`` does.
+  upper one, move the module down (that is why ``plot`` sits below ``calculate``) or
+  register a hook the way ``calculate/interfaces.py`` does.
 
 Only the two lazy package exports have ADR-backed upward edges.
 """
@@ -47,12 +46,14 @@ _LAYERS = {
     "pynbodyext.util": "util",
     "pynbodyext.plot": "plot",
     "pynbodyext.gravity": "gravity",
-    "pynbodyext.core": "core",
+    "pynbodyext._sublink_io": "sublink",
+    "pynbodyext.sublink": "sublink",
     "pynbodyext.calculate": "calculate",
-    "pynbodyext.orm": "orm",
     "pynbodyext.filters": "filters",
     "pynbodyext.properties": "properties",
     "pynbodyext.transforms": "transforms",
+    "pynbodyext.sql": "sql",
+    "pynbodyext.orm": "orm",
     "pynbodyext.database": "database",
 }
 _ORDER = tuple(dict.fromkeys(_LAYERS.values()))
@@ -226,7 +227,7 @@ def test_lazy_root_names_cannot_hide_an_upward_import(tmp_path):
     path.write_text("from pynbodyext import Database as DB, StudyTable, logger, _native\n", encoding="utf-8")
     assert runtime_imports(path, "") == [
         "pynbodyext.database",
-        "pynbodyext.core.calculate.study.table",
+        "pynbodyext.calculate.study.table",
         "pynbodyext",
         "pynbodyext._native",
     ]
@@ -242,7 +243,7 @@ def test_deferred_cycles_do_not_spread():
     # participants, so a new shortcut inside an existing group needs review.
     # Remove the corresponding entries in the commit that breaks a cycle.
     known = {
-        "core.calculate.bins": {
+        "calculate.bins": {
             "archive": "axes",
             "axes": "registries",
             "extensions": "registries",
@@ -251,7 +252,7 @@ def test_deferred_cycles_do_not_spread():
             "result": "archive axes extensions query registries sph_render",
             "sph_render": "query",
         },
-        "core.calculate.nodes": {
+        "calculate.nodes": {
             "base": "declarative mixins",
             "declarative": "base",
             "expr": "base properties",
@@ -261,7 +262,7 @@ def test_deferred_cycles_do_not_spread():
             "recipes": "base",
             "runtime_base": "base",
         },
-        "core.calculate.result": {
+        "calculate.result": {
             "query": "result",
             "render": "signature",
             "reports": "query",
@@ -270,19 +271,12 @@ def test_deferred_cycles_do_not_spread():
             "signature": "render",
             "views": "result",
         },
-        "core.calculate.runtime": {
-            "engine": "persistence",
-            "persistence": "engine",
-        },
         "database": {
             "catalogues": "objects",
-            "database": "study trees",
             "member_storage": "members objects",
             "members": "member_storage objects result_queries",
             "objects": "catalogues members",
             "result_queries": "catalogues member_storage members objects",
-            "study": "database",
-            "trees": "study",
         },
         "plot.image": {
             "_arrays": "data",
@@ -336,12 +330,29 @@ def test_optional_dependencies_stay_at_their_boundaries():
             dependency = target.partition(".")[0]
             if dependency in {"pandas", "powerbin"}:
                 allowed = target not in eager[source]
+            elif dependency in {"psycopg", "psycopg2"}:
+                allowed = _layer_of(source) == "sql" and target not in eager[source]
+            elif dependency == "sqlite3" or target.startswith("sqlalchemy.dialects"):
+                allowed = _layer_of(source) == "sql"
             elif dependency == "sqlalchemy":
-                allowed = _layer_of(source) in {"orm", "database"} or (
-                    source == "pynbodyext.core.calculate.store.sqlalchemy_store" and target not in eager[source]
-                )
+                allowed = _layer_of(source) in {"sql", "orm", "database"}
             else:
                 continue
             if not allowed:
                 violations.append(f"{source} -> {target}")
     assert not violations, f"Unexpected optional imports: {sorted(violations)}"
+
+
+def test_sql_dialect_policy_and_driver_calls_stay_in_sql():
+    import ast
+
+    package = pathlib.Path(pynbodyext.__file__).parent
+    leaks = []
+    for area in ("orm", "database"):
+        for path in (package / area).rglob("*.py"):
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+                if isinstance(node, ast.Attribute) and node.attr in {
+                    "exec_driver_sql", "driver_connection", "dialect", "with_variant", "on_conflict_do_nothing"
+                }:
+                    leaks.append((path.name, node.lineno, node.attr))
+    assert not leaks, f"Move dialect-specific behavior to pynbodyext.sql: {leaks}"

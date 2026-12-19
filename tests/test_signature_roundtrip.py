@@ -18,7 +18,7 @@ from calculate_helpers import kind_samples
 
 
 def test_every_node_kind_round_trips_through_json() -> None:
-    from pynbodyext.core.calculate.result.signature import calculator_from_signature, calculator_to_signature
+    from pynbodyext.calculate.result.signature import calculator_from_signature, calculator_to_signature
 
     for sample in kind_samples():
         first = calculator_to_signature(sample)
@@ -38,7 +38,7 @@ def test_the_rebuilt_calculator_runs_the_same_way() -> None:
     """Decoding rebuilds a node that produces the same value, not just a payload."""
     from calculate_helpers import MassSum, RBelow, make_sim
 
-    from pynbodyext.core.calculate.result.signature import calculator_from_signature, calculator_to_signature
+    from pynbodyext.calculate.result.signature import calculator_from_signature, calculator_to_signature
 
     sim = make_sim()
     original = MassSum().filter(RBelow(5.0))

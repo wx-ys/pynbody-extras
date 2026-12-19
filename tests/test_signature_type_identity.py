@@ -19,13 +19,13 @@ from calculate_helpers import make_sim
 import pynbodyext.filters
 import pynbodyext.properties
 import pynbodyext.transforms
-from pynbodyext.core.calculate import CalculatorBase, Pipeline, PropertyBase, interfaces
-from pynbodyext.core.calculate.interfaces import (
+from pynbodyext.calculate import CalculatorBase, Pipeline, PropertyBase, interfaces
+from pynbodyext.calculate.interfaces import (
     resolve_signature_type,
     signature_type_name,
     signature_type_version,
 )
-from pynbodyext.core.calculate.result.signature import calculator_from_signature, calculator_to_signature
+from pynbodyext.calculate.result.signature import calculator_from_signature, calculator_to_signature
 from pynbodyext.filters import Sphere
 from pynbodyext.util._type import class_path, import_object
 
@@ -260,7 +260,7 @@ def test_result_find_matches_a_named_class() -> None:
 def test_rendering_and_packing_do_not_run_default_factories_again(registry):
     from dataclasses import field
 
-    from pynbodyext.core.calculate.result.signature import calculator_pack, calculator_parameter_rows
+    from pynbodyext.calculate.result.signature import calculator_pack, calculator_parameter_rows
 
     calls = []
 
@@ -289,9 +289,9 @@ def test_rendering_and_packing_do_not_run_default_factories_again(registry):
 
 @pytest.mark.parametrize("style", ["rich", "simple"])
 def test_constant_and_handwritten_identity_values_appear_in_parameter_rows(style):
-    from pynbodyext.core.calculate.display import repr_style
-    from pynbodyext.core.calculate.nodes.expr import ConstantProperty
-    from pynbodyext.core.calculate.result.signature import calculator_parameter_rows
+    from pynbodyext.calculate.display import repr_style
+    from pynbodyext.calculate.nodes.expr import ConstantProperty
+    from pynbodyext.calculate.result.signature import calculator_parameter_rows
 
     for node, name, value in [(ConstantProperty(3), "value", "3"), (HotFraction(25), "threshold", "25")]:
         assert calculator_parameter_rows(node) == [(name, value, False)]

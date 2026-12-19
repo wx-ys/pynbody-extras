@@ -209,7 +209,7 @@ os._exit(0)
 
 
 def test_online_backup_limits_busy_retries_and_cleans_up(tmp_path, monkeypatch):
-    from pynbodyext.database import _sqlite
+    from pynbodyext.sql import sqlite as _sqlite
 
     class Busy:
         def backup(self, destination, **kwargs):
@@ -225,7 +225,7 @@ def test_online_backup_limits_busy_retries_and_cleans_up(tmp_path, monkeypatch):
 
 
 def test_journal_open_retries_extended_busy_but_propagates_other_errors():
-    from pynbodyext.database import _sqlite
+    from pynbodyext.sql import sqlite as _sqlite
 
     class Recovering:
         def __init__(self, code):

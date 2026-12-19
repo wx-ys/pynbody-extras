@@ -17,15 +17,16 @@ from collections.abc import Callable  # noqa: TC003 - runtime finish_run annotat
 from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import and_, create_engine, event, insert, or_, select, update
-from sqlalchemy.engine import Engine
+from sqlalchemy import and_, insert, or_, select, update
+from sqlalchemy.engine import URL, Engine  # noqa: TC002 - runtime repository constructor annotations
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Load, Session, contains_eager, joinedload, sessionmaker
 
-from pynbodyext.core.calculate.result.signature import CalculatorSignature
-from pynbodyext.core.calculate.store import RESULT_STORE_SCHEMA, RecordRef, ResultStore
-from pynbodyext.core.calculate.store.identity import sim_identity_key
-from pynbodyext.core.calculate.store.sqlalchemy_store import _create_tables
+from pynbodyext.calculate.result.signature import CalculatorSignature
+from pynbodyext.calculate.store import RESULT_STORE_SCHEMA, RecordRef, ResultStore
+from pynbodyext.calculate.store.identity import sim_identity_key
+from pynbodyext.sql import backend_for
+from pynbodyext.sql.backends import standalone_engine
 
 from .catalogues import CatalogueObjectKey, catalogue_identity_key, typed_object_key, validate_kind
 from .environment import execution_context_json, validate_execution_metadata
@@ -49,11 +50,11 @@ from .selections import SELECTION_SCHEMA, SelectionSpec, descriptor_key
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping
 
-    from pynbodyext.core.calculate.nodes.base import CalculatorBase
-    from pynbodyext.core.calculate.result.result import Result
-    from pynbodyext.core.calculate.runtime.logical_identity import LogicalSnapshotIdentity
-    from pynbodyext.core.calculate.runtime.options import RunOptions
-    from pynbodyext.core.calculate.runtime.sim_identity import SimIdentityProvider
+    from pynbodyext.calculate.nodes.base import CalculatorBase
+    from pynbodyext.calculate.result.result import Result
+    from pynbodyext.calculate.runtime.logical_identity import LogicalSnapshotIdentity
+    from pynbodyext.calculate.runtime.options import RunOptions
+    from pynbodyext.calculate.runtime.sim_identity import SimIdentityProvider
 
     from .loading import InputIdentity
 
@@ -61,14 +62,6 @@ if TYPE_CHECKING:
 def _nonempty(value: str, name: str) -> None:
     if type(value) is not str or not value.strip():
         raise ValueError(f"{name} must be a non-empty string")
-
-
-def _foreign_keys(connection: Any, record: Any, proxy: Any) -> None:
-    cursor = connection.cursor()
-    try:
-        cursor.execute("PRAGMA foreign_keys=ON")
-    finally:
-        cursor.close()
 
 
 def _input_relations(*, locations: bool = False) -> tuple[Load, ...]:
@@ -116,7 +109,7 @@ def _catalogue_object_query() -> Any:
 class AnalysisRepository:
     """Relate scientific objects, recipes, runs and named-store result references.
 
-    SQLite is the tested backend. Store and loader bindings are copied and kept
+    SQLite and PostgreSQL share the same metadata model. Store and loader bindings are copied and kept
     in process; reopen with equivalent bindings. Loader callables accept one local
     absolute path/prefix and return a root SimSnap; pre-bind options in project
     code. No implicit loader, serialized callable or credentials stored in SQL.
@@ -125,7 +118,7 @@ class AnalysisRepository:
 
     def __init__(
         self,
-        url_or_engine: str | Engine,
+        url_or_engine: str | URL | Engine,
         *,
         stores: Mapping[str, ResultStore] | None = None,
         loaders: Mapping[str, SnapshotLoader] | None = None,
@@ -133,9 +126,9 @@ class AnalysisRepository:
         allow_path_inputs: bool = False,
     ) -> None:
         self.allow_path_inputs = allow_path_inputs
-        self.engine = url_or_engine if isinstance(url_or_engine, Engine) else create_engine(url_or_engine)
-        if self.engine.dialect.name == "sqlite" and not event.contains(self.engine, "checkout", _foreign_keys):
-            event.listen(self.engine, "checkout", _foreign_keys)
+        self.engine = standalone_engine(url_or_engine)
+        self._backend = backend_for(self.engine)
+        self._backend.configure_repository(self.engine)
         self._stores: dict[str, ResultStore] = {}
         for name, store in dict(stores or {}).items():
             self._bind_store(name, store)
@@ -147,7 +140,7 @@ class AnalysisRepository:
         self._sessions = sessionmaker(self.engine, expire_on_commit=False)
         if create:
             with self.engine.begin() as connection:
-                _create_tables(connection, Base.metadata)
+                self._backend.create_tables(connection, Base.metadata)
 
     def session(self) -> Session:
         """Open a caller-owned session; use a context manager and explicit commit."""
@@ -157,8 +150,7 @@ class AnalysisRepository:
     def _registration(self) -> Iterator[Session]:
         """Make a first registration and verification of existing keys one atomic decision."""
         with self.session() as session, session.begin():
-            if self.engine.dialect.name == "sqlite":
-                session.connection().exec_driver_sql("BEGIN IMMEDIATE")
+            self._backend.begin_registration(session.connection())
             yield session
 
     def _bind_store(self, name: str, store: ResultStore) -> None:
@@ -187,11 +179,10 @@ class AnalysisRepository:
         """Register a root/view; path identities require allow_path_inputs=True."""
         parsed = parse_input_identity(identity)
         self._check_input(parsed, location)
-        if self.engine.dialect.name == "sqlite":
-            with self.session() as session:
-                data = self._find_input_in(session, parsed, location)
-                if data is not None:
-                    return data
+        with self.session() as session:
+            data = self._find_input_in(session, parsed, location)
+            if data is not None:
+                return data
         with self._registration() as session:
             return self._register_input_in(session, parsed, location)
 
@@ -274,10 +265,8 @@ class AnalysisRepository:
         if not signature.stable:
             raise ValueError("ORM recipes must have a stable CalculatorSignature")
         key = signature.hash
-        recipe = None
-        if self.engine.dialect.name == "sqlite":
-            with self.session() as session:
-                recipe = session.get(Recipe, key)
+        with self.session() as session:
+            recipe = session.get(Recipe, key)
         if recipe is None:
             with self._registration() as session:
                 return self._register_recipe_in(session, key, signature)
@@ -609,8 +598,8 @@ class AnalysisRepository:
     def _validate_loaded_root(self, loaded: LoadedInput) -> DataObject:
         from pynbody.snapshot import SimSnap
 
-        from pynbodyext.core.calculate.runtime.logical_identity import ConfiguredSnapshotIdentity
-        from pynbodyext.core.calculate.runtime.sim_identity import snapshot_identity
+        from pynbodyext.calculate.runtime.logical_identity import ConfiguredSnapshotIdentity
+        from pynbodyext.calculate.runtime.sim_identity import snapshot_identity
 
         if not isinstance(loaded, LoadedInput):
             raise TypeError("selection registration requires a LoadedInput root")
@@ -652,7 +641,7 @@ class AnalysisRepository:
         if kind != "subset" or sim_identity_key(parsed.root_signature) != root.identity_key:
             raise ValueError("materialized selection has an invalid view identity")
         key = descriptor_key(root.id, expected_count, spec)
-        with self.session() as session, session.begin():
+        with self._registration() as session:
             fresh_root = self._get_input_in(session, root.id)
             if fresh_root is None or self._validate_input_metadata(fresh_root) != root.signature:
                 raise ValueError("selection root changed during registration")
@@ -988,7 +977,7 @@ class AnalysisRepository:
             raise ValueError("reused must be bool or None")
         run = self.get_run(run_id)
         self._validate_ref(run, ref)
-        with self.session() as session, session.begin():
+        with self._registration() as session:
             changed = session.execute(
                 update(Run)
                 .where(Run.id == run_id, Run.status == "running")

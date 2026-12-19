@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pynbody
 
-from pynbodyext.core.calculate.bins.nodes import Bin1D
-from pynbodyext.core.calculate.bins.result import BinCacheView, BinNDResult
+from pynbodyext.calculate.bins.nodes import Bin1D
+from pynbodyext.calculate.bins.result import BinCacheView, BinNDResult
 
 
 def _bins():

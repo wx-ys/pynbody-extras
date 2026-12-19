@@ -16,8 +16,8 @@ import pytest
 from matplotlib.collections import QuadMesh
 from matplotlib.image import AxesImage
 
-from pynbodyext.core.calculate import Bin1D
-from pynbodyext.core.calculate.bins.arrays import BinsArray
+from pynbodyext.calculate import Bin1D
+from pynbodyext.calculate.bins.arrays import BinsArray
 from pynbodyext.plot.image import ImageData
 
 

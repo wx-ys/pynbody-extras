@@ -54,7 +54,7 @@ include = ["pynbodyext*"]
 #exclude = []
 
 # Non-code assets shipped inside the package. `display.css` is the card theme
-# read by `pynbodyext/core/calculate/display.py`; without this entry wheels and
+# read by `pynbodyext/calculate/display.py`; without this entry wheels and
 # sdists drop it (non-`.py` files are not package data by default).
 [tool.setuptools.package-data]
 pynbodyext = ["**/*.css"]
@@ -78,6 +78,11 @@ image = [
 # Relational database result store (SQLAlchemy-backed adapter).
 store = [
     "sqlalchemy>=2.0",
+]
+
+postgres = [
+    "sqlalchemy>=2.0",
+    "psycopg[binary]>=3.1",
 ]
 
 dev = [

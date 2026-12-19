@@ -9,7 +9,7 @@ from pynbody.array import SimArray
 from pynbody.units import Unit, UnitsException
 
 from pynbodyext.calculate import CalculatorBase, Pipeline
-from pynbodyext.core.calculate.store import InMemoryResultStore
+from pynbodyext.calculate.store import InMemoryResultStore
 from pynbodyext.filters import FamilyFilter
 from pynbodyext.properties import InertiaTensor, PrincipalAxes
 from pynbodyext.transforms import ShiftPosTo

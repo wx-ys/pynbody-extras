@@ -30,7 +30,7 @@ def test_segmentation_includes_zeroes_and_excludes_nonfinite_pixels_without_muta
 def test_binned_flux_and_segmentation_share_the_image_orientation():
     import pynbody
 
-    from pynbodyext.core.calculate import Bin1D
+    from pynbodyext.calculate import Bin1D
 
     sim = pynbody.new(dm=4)
     sim["pos"].units = "kpc"

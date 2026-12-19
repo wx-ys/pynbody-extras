@@ -9,13 +9,13 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from sqlalchemy import delete, select
-from sqlalchemy.dialects.sqlite import insert
 
-from pynbodyext.core.calculate.result.signature import CalculatorSignature
-from pynbodyext.core.calculate.runtime.sim_identity import particle_index_digest
-from pynbodyext.core.calculate.store.identity import sim_identity_key
+from pynbodyext.calculate.result.signature import CalculatorSignature
+from pynbodyext.calculate.runtime.sim_identity import particle_index_digest
+from pynbodyext.calculate.store.identity import sim_identity_key
 from pynbodyext.orm import AnalysisRepository
 from pynbodyext.orm.models import DataObject, Selection
+from pynbodyext.sql import insert_once
 
 from ._query_batch import key_batches
 from .member_models import OutputObservation, SelectionOrigin, SelectionUse, StagedMemberInput, StagedObservations
@@ -24,8 +24,8 @@ from .models import DatabaseNamespace
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
-    from pynbodyext.core.calculate.interfaces import SavedInput
-    from pynbodyext.core.calculate.runtime.selection_observations import SelectionContext, SelectionObservations
+    from pynbodyext.calculate.interfaces import SavedInput
+    from pynbodyext.calculate.runtime.selection_observations import SelectionContext, SelectionObservations
 
     from .database import Database
 
@@ -78,7 +78,7 @@ def _read_target(session: Session, selection_id: int, context: SelectionContext)
 
 def read_context(session: Session, text: str) -> SelectionContext:
     """Expand and verify the exact, ordered targets against the frame's own root revision."""
-    from pynbodyext.core.calculate.runtime.selection_observations import FrameStep, SelectionContext
+    from pynbodyext.calculate.runtime.selection_observations import FrameStep, SelectionContext
 
     raw = json.loads(text)
     steps = raw.pop("steps")
@@ -275,7 +275,7 @@ def publish_origins(session: Session, staged: dict[str, Any]) -> None:
         session.execute(delete(StagedMemberInput).where(StagedMemberInput.input_id.in_(ids)))
     # Parent origins occur before their descendants. The PK is a digest of the full observation.
     for origin in staged["origins"]:
-        session.execute(insert(SelectionOrigin).values(**origin).on_conflict_do_nothing(index_elements=["id"]))
+        session.execute(insert_once(session, SelectionOrigin).values(**origin))
 
 
 def publish_observations(
@@ -290,7 +290,7 @@ def publish_observations(
             raise ValueError("staged particle selection belongs to another registered root")
     publish_origins(session, data)
     for row in data["outputs"]:
-        session.execute(insert(OutputObservation).values(version_id=version_id, **row).on_conflict_do_nothing())
+        session.execute(insert_once(session, OutputObservation).values(version_id=version_id, **row))
     for row in data["uses"]:
-        session.execute(insert(SelectionUse).values(version_id=version_id, **row).on_conflict_do_nothing())
+        session.execute(insert_once(session, SelectionUse).values(version_id=version_id, **row))
     session.delete(staged)

@@ -7,7 +7,7 @@ import sys
 import pytest
 from calculate_helpers import make_sim
 
-from pynbodyext.core.calculate import ErrorPolicy, Pipeline, PropertyBase
+from pynbodyext.calculate import ErrorPolicy, Pipeline, PropertyBase
 
 
 @PropertyBase.dataclass

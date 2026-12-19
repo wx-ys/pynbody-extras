@@ -20,7 +20,7 @@ def columns():
 
 
 def test_tree_uses_pointers_not_row_order_or_adjacent_snapshot_numbers(tmp_path):
-    from pynbodyext.core.sublink import SubLinkTree
+    from pynbodyext.sublink import SubLinkTree
 
     path = tmp_path / "tree.hdf5"
     with h5py.File(path, "w") as handle:
@@ -43,7 +43,7 @@ def test_tree_uses_pointers_not_row_order_or_adjacent_snapshot_numbers(tmp_path)
 
 
 def test_cut_subtree_preserves_external_pointers_and_never_follows_minus_one():
-    from pynbodyext.core.sublink import SubLinkTree
+    from pynbodyext.sublink import SubLinkTree
 
     data = columns()
     tree = SubLinkTree.read(data, root=(97, 8))
@@ -74,7 +74,7 @@ def test_cut_subtree_preserves_external_pointers_and_never_follows_minus_one():
     ],
 )
 def test_invalid_topology_is_rejected(field, index, value):
-    from pynbodyext.core.sublink import SubLinkTree
+    from pynbodyext.sublink import SubLinkTree
 
     data = columns()
     data[field][index] = value
@@ -83,7 +83,7 @@ def test_invalid_topology_is_rejected(field, index, value):
 
 
 def test_minimal_fields_still_preserve_the_main_progenitor():
-    from pynbodyext.core.sublink import SubLinkTree
+    from pynbodyext.sublink import SubLinkTree
 
     data = columns()
     del data["NextProgenitorID"], data["TreeID"]
@@ -93,7 +93,7 @@ def test_minimal_fields_still_preserve_the_main_progenitor():
 
 
 def test_main_branch_mapping_can_retain_original_full_tree_offsets():
-    from pynbodyext.core.sublink import SubLinkTree
+    from pynbodyext.sublink import SubLinkTree
 
     partial = {name: value[[3, 1, 0]] for name, value in columns().items()}
     base = int(partial["SubhaloID"][0])

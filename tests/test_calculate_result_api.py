@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from calculate_helpers import make_pipeline, make_sim
 
-from pynbodyext.core.calculate.result.result import Result, ResultNode
-from pynbodyext.core.calculate.result.views import DiagnosticsView, ObservationsView, ReportsView
+from pynbodyext.calculate.result.result import Result, ResultNode
+from pynbodyext.calculate.result.views import DiagnosticsView, ObservationsView, ReportsView
 
 
 def _result():

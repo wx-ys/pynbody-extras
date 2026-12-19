@@ -26,7 +26,7 @@
 | R11 | not_applicable 尚无明确科学结果协议。仅凭路径登记、自动共享粒子加载、审核表后提交缓存也会显著扩大范围。 | 暂缓这些能力。成功 None 是有效结果，科学异常是失败，不猜测适用性。第一版使用已登记的精确输入和串行隔离执行。 |
 | R12 | 无限制使用 ValueCodec 读取表文件可能反序列化 opaque pickle，与“不需要项目代码”的重开承诺冲突。 | 新表文件只接受可移植、非 opaque 编码，在解码前拒绝 pickle/opaque 标签。旧格式保持不变。 |
 
-源码依据：[Database 执行](../../pynbodyext/database/database.py)、[对象集合](../../pynbodyext/database/objects.py)、[ORM 执行](../../pynbodyext/orm/repository.py)、[ORM studies](../../pynbodyext/orm/study.py)、[SampleTable](../../pynbodyext/core/calculate/sample.py)、[ValueCodec](../../pynbodyext/core/calculate/store/codec.py)。相关已有测试：[database](../../tests/test_database.py)、[catalogues](../../tests/test_database_catalogues.py)、[studies](../../tests/test_orm_study.py)、[sample references](../../tests/test_sample_refs.py)。
+源码依据：[Database 执行](../../pynbodyext/database/database.py)、[对象集合](../../pynbodyext/database/objects.py)、[ORM 执行](../../pynbodyext/orm/repository.py)、[ORM studies](../../pynbodyext/orm/study.py)、[SampleTable](../../pynbodyext/calculate/sample.py)、[ValueCodec](../../pynbodyext/calculate/store/codec.py)。相关已有测试：[database](../../tests/test_database.py)、[catalogues](../../tests/test_database_catalogues.py)、[studies](../../tests/test_orm_study.py)、[sample references](../../tests/test_sample_refs.py)。
 
 ## 2. 用户概念与范围
 

@@ -1,7 +1,7 @@
 """Characterization tests for the calculator result presentation layer.
 
 These pin the *stable, deterministic* text output of the result and node
-repr/report layer (``core/calculate/result/repr.py`` and the report helpers that
+repr/report layer (``calculate/result/repr.py`` and the report helpers that
 back it).  They exist so the presentation layer can be refactored safely: any
 change to a rendered string that users see will be caught here, while timing- and
 address-dependent fields are asserted only structurally.
@@ -15,7 +15,7 @@ from itertools import pairwise
 
 from calculate_helpers import MassSum, RBelow, make_pipeline, make_sim
 
-from pynbodyext.core.calculate.result.repr import ResultRepr
+from pynbodyext.calculate.result.repr import ResultRepr
 
 
 def _result():
@@ -56,8 +56,8 @@ def test_tree_renderers_share_the_truncation_wording() -> None:
     hidden node. The pipeline shares one filter between its two outputs, so the
     three are expected to count it once.
     """
-    from pynbodyext.core.calculate.nodes._tree import render_tree
-    from pynbodyext.core.calculate.result.query import ResultQuery
+    from pynbodyext.calculate.nodes._tree import render_tree
+    from pynbodyext.calculate.result.query import ResultQuery
 
     pipeline = make_pipeline()
     result = pipeline.run(make_sim())
@@ -79,7 +79,7 @@ def test_tree_lines_asks_for_each_lines_children_at_most_once() -> None:
     The execution tree keeps walk state in its callbacks; a second
     ``children(root)`` call used to see that state and return no children.
     """
-    from pynbodyext.core.calculate.display import tree_lines
+    from pynbodyext.calculate.display import tree_lines
 
     graph = {"root": ["a", "b"], "a": ["leaf"], "b": ["leaf"], "leaf": []}
     calls: list[str] = []
@@ -117,7 +117,7 @@ def test_execution_tree_truncates_like_the_node_tree() -> None:
     ``max_depth=2`` shows the root's children and folds the filters below them.
     Before the fix the execution tree rendered only the root line for both.
     """
-    from pynbodyext.core.calculate.result.query import ResultQuery
+    from pynbodyext.calculate.result.query import ResultQuery
 
     result = _result()
     for max_depth, expected_lines, expected_hidden in ((1, 2, 1), (2, 5, 2)):
@@ -131,7 +131,7 @@ def test_execution_tree_truncates_like_the_node_tree() -> None:
 
 def test_execution_tree_expands_a_shared_subtree_once() -> None:
     """A shared node with children is walked once; a repeat is a childless hit."""
-    from pynbodyext.core.calculate import Pipeline
+    from pynbodyext.calculate import Pipeline
 
     shared = MassSum().filter(RBelow(5.0))
     result = Pipeline({"a": shared, "b": shared * 2}, name="p").run(make_sim())
@@ -153,7 +153,7 @@ def test_execution_tree_expands_a_shared_subtree_once() -> None:
 
 def test_rich_card_execution_tree_shows_the_child_nodes() -> None:
     """The rich card's Execution tree ``<pre>`` lists the children, not only the root."""
-    from pynbodyext.core.calculate.display import repr_style
+    from pynbodyext.calculate.display import repr_style
 
     result = _result()
     with repr_style("rich"):
@@ -167,7 +167,7 @@ def test_rich_card_execution_tree_shows_the_child_nodes() -> None:
 
 
 def test_rich_card_renders_an_execution_tree_beyond_the_recursion_limit() -> None:
-    from pynbodyext.core.calculate.result.result import Result, ResultNode
+    from pynbodyext.calculate.result.result import Result, ResultNode
 
     nodes = [
         ResultNode(str(i), kind="property", signature=(), name=f"level-{i}")
@@ -216,7 +216,7 @@ def test_perf_summary_is_reachable() -> None:
 
 
 def test_view_object_repr_is_compact() -> None:
-    from pynbodyext.core.calculate.display import ViewObject
+    from pynbodyext.calculate.display import ViewObject
 
     class Dummy(ViewObject):
         def _summary(self):
@@ -230,7 +230,7 @@ def test_view_object_repr_is_compact() -> None:
 
 
 def test_view_object_html_renders_sections_in_simple() -> None:
-    from pynbodyext.core.calculate.display import ViewObject, reset_repr_style, set_repr_style
+    from pynbodyext.calculate.display import ViewObject, reset_repr_style, set_repr_style
 
     class Dummy(ViewObject):
         def _summary(self):
@@ -253,7 +253,7 @@ def test_view_object_html_renders_sections_in_simple() -> None:
 
 
 def test_result_named_is_named_view() -> None:
-    from pynbodyext.core.calculate.result.views import NamedView
+    from pynbodyext.calculate.result.views import NamedView
 
     result = _result()
     assert isinstance(result.named, NamedView)
@@ -274,7 +274,7 @@ def test_result_errors_warnings_protocol_matches_list() -> None:
     import numpy as np
     import pynbody
 
-    from pynbodyext.core.calculate import ErrorPolicy, Pipeline, PropertyBase
+    from pynbodyext.calculate import ErrorPolicy, Pipeline, PropertyBase
 
     @PropertyBase.dataclass
     class AlwaysFails(PropertyBase[float]):
@@ -315,7 +315,7 @@ def test_named_view_summary_tracks_mutation() -> None:
 
 def test_result_removed_aliases_gone() -> None:
     """Pure aliases that duplicated a canonical method must not be reintroduced."""
-    from pynbodyext.core.calculate.result.result import Result
+    from pynbodyext.calculate.result.result import Result
 
     for alias in ("value_of", "trace_timeline", "trace_tree", "cache_report"):
         assert not hasattr(Result, alias), f"removed alias {alias!r} was reintroduced"
@@ -350,7 +350,7 @@ def test_calculator_base_options_overrides_run_options() -> None:
 
 def test_param_repr_is_readable() -> None:
     """``Param(...)`` must not leak dataclasses.Field internals in its repr."""
-    from pynbodyext.core.calculate import Param
+    from pynbodyext.calculate import Param
 
     text = repr(Param(default=0.0, field_name="pos"))
     assert text.startswith("Param(")
@@ -361,7 +361,7 @@ def test_param_repr_is_readable() -> None:
 
 def test_calculator_base_signature_cache_and_clone_isolation() -> None:
     """``to_signature()`` is cached per instance, but clones get fresh signatures."""
-    from pynbodyext.core.calculate import FilterBase, Param
+    from pynbodyext.calculate import FilterBase, Param
 
     @FilterBase.dataclass
     class _RB(FilterBase):
@@ -385,7 +385,7 @@ def test_calculator_base_config_and_dependency_tree_attributes() -> None:
     was folded into the repr card.  The tree is one thing, reachable as
     ``.dependency_tree`` — no ``format_tree()`` call, and no second name.
     """
-    from pynbodyext.core.calculate.display import TextReport
+    from pynbodyext.calculate.display import TextReport
 
     calc = make_pipeline()
     assert not hasattr(calc, "config")
@@ -398,14 +398,14 @@ def test_calculator_base_config_and_dependency_tree_attributes() -> None:
     # the old ``.config`` rows (name/record/scope) now live in the summary card
     from calculate_helpers import MassSum, RBelow
 
-    from pynbodyext.core.calculate import RecordPolicy
+    from pynbodyext.calculate import RecordPolicy
 
     scoped = MassSum().filter(RBelow(5.0)).record(RecordPolicy.SUMMARY)
     assert {row[0] for row in scoped._repr_summary_rows()} >= {"label", "record", "scope"}
 
 
 def test_calculator_simple_card_names_the_dependency_tree() -> None:
-    from pynbodyext.core.calculate.display import reset_repr_style, set_repr_style
+    from pynbodyext.calculate.display import reset_repr_style, set_repr_style
 
     calc = make_pipeline()
     for style in ("simple",):
@@ -424,7 +424,7 @@ def test_result_section_attributes_render_without_a_call() -> None:
     ``report_*()`` method and a view-only property; they are now one attribute
     that renders a :class:`TextReport`.
     """
-    from pynbodyext.core.calculate.display import TextReport
+    from pynbodyext.calculate.display import TextReport
 
     result = _result()
     for method in ("report_execution_tree", "report_perf", "report_cache"):
@@ -438,7 +438,7 @@ def test_result_section_attributes_render_without_a_call() -> None:
 
 def test_result_simple_card_names_its_drilldown_attributes() -> None:
     """The simple card lists, as attributes, exactly the sections it does not inline."""
-    from pynbodyext.core.calculate.display import repr_style
+    from pynbodyext.calculate.display import repr_style
 
     result = _result()
     with repr_style("simple"):
@@ -450,7 +450,7 @@ def test_result_simple_card_names_its_drilldown_attributes() -> None:
 
 
 def test_simple_result_card_lists_details_without_building_them(monkeypatch) -> None:
-    from pynbodyext.core.calculate.result.result import ErrorInfo
+    from pynbodyext.calculate.result.result import ErrorInfo
 
     result = _result()
 
@@ -489,7 +489,7 @@ def test_provenance_shows_the_same_fields_in_every_style() -> None:
     ``result.provenance`` itself printed every encoded signature payload.  Both
     must now show the same fields; only the markup differs.
     """
-    from pynbodyext.core.calculate.display import html_escape, reset_repr_style, set_repr_style
+    from pynbodyext.calculate.display import html_escape, reset_repr_style, set_repr_style
 
     result = _result()
     provenance = result.provenance
@@ -537,7 +537,7 @@ def test_value_objects_self_render_instead_of_leaking_a_dataclass_repr() -> None
 
 
 def test_error_info_is_renderable() -> None:
-    from pynbodyext.core.calculate.result.result import ErrorInfo
+    from pynbodyext.calculate.result.result import ErrorInfo
 
     error = ErrorInfo(error_type="RuntimeError", message="boom", phase="calculate", traceback_text="Traceback ...")
     assert "boom" in repr(error)
@@ -548,7 +548,7 @@ def test_error_info_is_renderable() -> None:
 
 
 def test_text_report_is_a_str_that_renders() -> None:
-    from pynbodyext.core.calculate.display import TextReport, reset_repr_style, set_repr_style
+    from pynbodyext.calculate.display import TextReport, reset_repr_style, set_repr_style
 
     report = TextReport("Node tree", "root\n└─ leaf")
     # str behaviour is preserved for every existing caller
@@ -568,8 +568,8 @@ def test_text_report_is_a_str_that_renders() -> None:
 
 def test_run_options_text_and_html_list_the_same_fields() -> None:
     """A curated text repr must not hide rows the HTML table shows."""
-    from pynbodyext.core.calculate import RunOptions
-    from pynbodyext.core.calculate.display import html_escape
+    from pynbodyext.calculate import RunOptions
+    from pynbodyext.calculate.display import html_escape
 
     options = RunOptions()
     text = repr(options)
@@ -581,7 +581,7 @@ def test_run_options_text_and_html_list_the_same_fields() -> None:
 
 def test_result_card_reuses_the_section_attributes() -> None:
     """The rich card must render exactly what the section attributes return."""
-    from pynbodyext.core.calculate.display import html_escape, reset_repr_style, set_repr_style
+    from pynbodyext.calculate.display import html_escape, reset_repr_style, set_repr_style
 
     result = _result()
     reports = (result.execution_tree, result.performance, result.cache)
@@ -617,8 +617,8 @@ def test_result_card_sections_are_nameable_attributes() -> None:
     listed as ``.<attr>``, and that attribute must exist and show the section, so
     a reader of a notebook on GitHub can reach everything the rich card folds.
     """
-    from pynbodyext.core.calculate.display import repr_style
-    from pynbodyext.core.calculate.result.result import ErrorInfo
+    from pynbodyext.calculate.display import repr_style
+    from pynbodyext.calculate.result.result import ErrorInfo
 
     result = _result()
     result.warnings.append("synthetic warning")
@@ -643,7 +643,7 @@ def test_result_card_sections_are_nameable_attributes() -> None:
 
 def test_calculator_card_sections() -> None:
     """Parameters and Signature are inlined everywhere; the tree is a drill-down."""
-    from pynbodyext.core.calculate.display import repr_style
+    from pynbodyext.calculate.display import repr_style
     from pynbodyext.filters import Sphere
 
     calc = Sphere("30 kpc")
@@ -664,7 +664,7 @@ def test_calculator_card_sections() -> None:
 
 def test_calculator_card_shows_parameters_and_signature() -> None:
     """The card spells out every parameter and the identity a result is stored under."""
-    from pynbodyext.core.calculate.display import html_escape, repr_style
+    from pynbodyext.calculate.display import html_escape, repr_style
     from pynbodyext.filters import Sphere
 
     calc = Sphere("30 kpc")
@@ -682,7 +682,7 @@ def test_calculator_card_shows_parameters_and_signature() -> None:
 
 def test_a_pipeline_card_has_no_parameter_section() -> None:
     """Only dataclass calculators have declared parameters to list."""
-    from pynbodyext.core.calculate.display import repr_style
+    from pynbodyext.calculate.display import repr_style
 
     with repr_style("rich"):
         titles = _card_titles(make_pipeline()._repr_html_())
@@ -708,9 +708,9 @@ def test_card_css_is_a_packaged_file_defining_every_emitted_class() -> None:
     """
     import importlib.resources
 
-    from pynbodyext.core.calculate import display
+    from pynbodyext.calculate import display
 
-    css_file = importlib.resources.files("pynbodyext.core.calculate").joinpath("display.css")
+    css_file = importlib.resources.files("pynbodyext.calculate").joinpath("display.css")
     assert css_file.is_file(), "display.css is missing from the installed package"
     css = css_file.read_text(encoding="utf-8")
     assert ".pynbodyext-calc-card" in css
@@ -845,8 +845,8 @@ def test_both_printers_cover_every_payload_node_type() -> None:
     ``repr(payload)``.  Keep the dispatch tables in sync with the node types the
     signature can carry.
     """
-    from pynbodyext.core.calculate.nodes.serde import _SPECIAL_DECODERS
-    from pynbodyext.core.calculate.result.render import SignaturePrinter, TreePrinter
+    from pynbodyext.calculate.nodes.serde import _SPECIAL_DECODERS
+    from pynbodyext.calculate.result.render import SignaturePrinter, TreePrinter
 
     # Decoder-known node types, plus the two non-constructible display-only ones.
     # (The table lives in ``nodes/serde.py``; ``_Decoder._SPECIAL_DECODERS`` in the

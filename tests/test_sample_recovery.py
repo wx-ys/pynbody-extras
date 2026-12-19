@@ -5,7 +5,7 @@ from typing import ClassVar
 import pynbody
 import pytest
 
-from pynbodyext.core.calculate import InMemoryResultStore, Param, PropertyBase, SampleTable
+from pynbodyext.calculate import InMemoryResultStore, Param, PropertyBase, SampleTable
 
 
 @PropertyBase.dataclass

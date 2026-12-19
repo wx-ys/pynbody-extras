@@ -9,11 +9,12 @@ from sqlalchemy import Boolean, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from pynbodyext.orm.models import Catalogue, CatalogueObject, DataObject, Recipe, Run
+from pynbodyext.sql.types import INT64
 
 if TYPE_CHECKING:
     from sqlalchemy import ColumnElement
 
-    from pynbodyext.core.calculate.store import RecordRef
+    from pynbodyext.calculate.store import RecordRef
 
 
 class Base(DeclarativeBase):
@@ -129,7 +130,7 @@ class TreeVersion(Base):
     name: Mapped[str] = mapped_column(Text)
     revision: Mapped[str] = mapped_column(Text)
     source: Mapped[str | None] = mapped_column(Text)
-    root_subhalo_id: Mapped[int | None]
+    root_subhalo_id: Mapped[int | None] = mapped_column(INT64)
 
 
 class TreeCatalogue(Base):
@@ -139,7 +140,7 @@ class TreeCatalogue(Base):
     __table_args__ = (UniqueConstraint("version_id", "catalogue_id"),)
 
     version_id: Mapped[int] = mapped_column(ForeignKey(TreeVersion.id), primary_key=True)
-    snap_num: Mapped[int] = mapped_column(primary_key=True)
+    snap_num: Mapped[int] = mapped_column(INT64, primary_key=True)
     catalogue_id: Mapped[int] = mapped_column(ForeignKey(Catalogue.id))
 
 
@@ -150,10 +151,10 @@ class TreeNode(Base):
     __table_args__ = (UniqueConstraint("version_id", "snap_num", "subfind_id"),)
 
     version_id: Mapped[int] = mapped_column(ForeignKey(TreeVersion.id), primary_key=True)
-    subhalo_id: Mapped[int] = mapped_column(primary_key=True)
-    snap_num: Mapped[int]
-    subfind_id: Mapped[int]
-    descendant_id: Mapped[int]
-    first_progenitor_id: Mapped[int]
-    tree_id: Mapped[int | None]
-    next_progenitor_id: Mapped[int | None]
+    subhalo_id: Mapped[int] = mapped_column(INT64, primary_key=True)
+    snap_num: Mapped[int] = mapped_column(INT64)
+    subfind_id: Mapped[int] = mapped_column(INT64)
+    descendant_id: Mapped[int] = mapped_column(INT64)
+    first_progenitor_id: Mapped[int] = mapped_column(INT64)
+    tree_id: Mapped[int | None] = mapped_column(INT64)
+    next_progenitor_id: Mapped[int | None] = mapped_column(INT64)

@@ -15,10 +15,11 @@ sa = pytest.importorskip("sqlalchemy")
 
 from pynbodyext import orm
 from pynbodyext.calculate import LogicalSnapshotIdentity, PropertyBase
-from pynbodyext.core.calculate import LambdaProperty
-from pynbodyext.core.calculate.result.result import ErrorInfo
-from pynbodyext.core.calculate.store import InMemoryResultStore, RecordRef, SQLAlchemyResultStore
-from pynbodyext.core.calculate.store.codec import ValueCodec
+from pynbodyext.calculate import LambdaProperty
+from pynbodyext.calculate.result.result import ErrorInfo
+from pynbodyext.calculate.store import InMemoryResultStore, RecordRef
+from pynbodyext.sql import SQLAlchemyResultStore
+from pynbodyext.calculate.store.codec import ValueCodec
 from pynbodyext.properties import ParamSum
 
 
@@ -238,7 +239,7 @@ def test_binding_and_location_preflight_rejects_entire_job_list(preflight_env, p
         with env.repo.session() as session, session.begin():
             row = session.get(orm.DataObject, second)
             identity = LogicalSnapshotIdentity("project", "sim", "2", loader_id="absent")
-            from pynbodyext.core.calculate.store.identity import sim_identity_key
+            from pynbodyext.calculate.store.identity import sim_identity_key
             row.identity_json = json.dumps(identity.signature())
             row.identity_key = sim_identity_key(identity.signature())
     elif problem in ("nolocations", "remote", "relative"):

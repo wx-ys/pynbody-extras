@@ -31,7 +31,7 @@ def full_wheel(path: Path) -> dict:
         requirements = [Requirement(r) for r in message.get_all("Requires-Dist", [])]
         assert {str(r) for r in requirements if r.marker is None} == {f"pynbodyext-core=={version}", "sqlalchemy>=2.0"}
         assert all(r.url is None for r in requirements)
-        for extra in ("image", "store", "dev", "bench"):
+        for extra in ("image", "store", "postgres", "dev", "bench"):
             forwarded = [r for r in requirements if r.marker and r.marker.evaluate({"extra": extra})]
             assert len(forwarded) == 1 and forwarded[0].name == "pynbodyext-core"
             assert forwarded[0].extras == {extra} and str(forwarded[0].specifier) == f"=={version}"
@@ -51,7 +51,7 @@ def core_sdist(sdist: Path, source: Path) -> int:
         members = {name.partition("/")[2]: name for name in archive.getnames()}
         assert required <= members.keys(), f"missing sdist inputs: {sorted(required - members.keys())}"
         assert {"cpp/gravity/octree.hpp", "cpp/image/scatter.hpp"} <= members.keys()
-        css = "pynbodyext/core/calculate/display.css"
+        css = "pynbodyext/calculate/display.css"
         assert {css, "setup.py", "pyproject.toml", "README.md", "LICENSE"} <= members.keys()
         assert b".pynbodyext-calc-card" in archive.extractfile(members[css]).read()
         assert not any(n.endswith((".so", ".pyd")) or "/.venv/" in n or "/testdata/" in n for n in members.values())
@@ -71,16 +71,23 @@ def pair(core: Path, full: Path, sdist: Path, source: Path) -> dict:
         imports = {n for n in names if n.startswith("pynbodyext/")}
         source_files = {p.relative_to(source).as_posix() for p in (source / "pynbodyext").rglob("*.py")}
         assert source_files <= imports, f"missing source modules: {sorted(source_files - imports)}"
+        # Incremental builds can retain moved modules and the retired core package's assets.
+        stale = {n for n in imports - source_files if n.endswith(".py") or n.startswith("pynbodyext/core/")}
+        assert not stale, f"stale wheel files: {sorted(stale)}"
         native = [n for n in imports if any(n.endswith(s) for s in machinery.EXTENSION_SUFFIXES)]
         assert native, "supported native artifact has no compiled extension"
-        css = "pynbodyext/core/calculate/display.css"
+        css = "pynbodyext/calculate/display.css"
         assert b".pynbodyext-calc-card" in wheel.read(css)
         message = email.message_from_bytes(wheel.read(next(n for n in names if n.endswith("/METADATA"))))
         assert message["Name"] == "pynbodyext-core" and message["Version"] == result["version"]
         assert message["Requires-Python"] == ">=3.11"
         deps = [Requirement(r) for r in message.get_all("Requires-Dist", [])]
-        assert not any(r.name.lower() == "sqlalchemy" and r.marker is None for r in deps)
+        assert not any(r.name.lower() in {"sqlalchemy", "psycopg", "psycopg-binary"} and r.marker is None for r in deps)
         assert any(r.name.lower() == "sqlalchemy" and r.marker.evaluate({"extra": "store"}) for r in deps)
+        postgres = [r for r in deps if r.marker and r.marker.evaluate({"extra": "postgres"})]
+        assert any(r.name.lower() == "sqlalchemy" for r in postgres)
+        assert any(r.name.lower() == "psycopg" and r.extras == {"binary"} and str(r.specifier) == ">=3.1"
+                   for r in postgres)
     native_inputs = core_sdist(sdist, source)
     return {"version": result["version"], "import_files": len(imports), "full_import_files": 0,
             "overlap": [], "native": native, "sdist_native_inputs": native_inputs,
@@ -104,7 +111,7 @@ def probe(mode: str, native_mode: str) -> dict:
     assert not package.is_relative_to(Path(__file__).resolve().parents[1]), package
     assert package.is_relative_to(Path(sys.prefix).resolve()), package
     assert importlib.metadata.version("pynbodyext-core") == pynbodyext.__version__
-    assert importlib.resources.files("pynbodyext.core.calculate").joinpath("display.css").is_file()
+    assert importlib.resources.files("pynbodyext.calculate").joinpath("display.css").is_file()
     if mode == "core":
         assert importlib.util.find_spec("sqlalchemy") is None
         assert not any(n == "pynbodyext.orm" or n.startswith("pynbodyext.orm.") for n in sys.modules)
@@ -120,7 +127,7 @@ def probe(mode: str, native_mode: str) -> dict:
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         import pynbodyext.gravity
-    from pynbodyext.core.calculate import Bin1D
+    from pynbodyext.calculate import Bin1D
     from pynbodyext.util import deps
     bins = Bin1D("rxy", vmin="1 kpc", vmax="3 kpc", nbins=2)(sim)
     if native_mode == "native":

@@ -11,8 +11,8 @@ import numpy as np
 import pynbody
 import pytest
 
-from pynbodyext.core.calculate import PropertyBase
-from pynbodyext.core.calculate.store import InMemoryResultStore, RecordRef, ResultRecord, SignatureMismatchError
+from pynbodyext.calculate import PropertyBase
+from pynbodyext.calculate.store import InMemoryResultStore, RecordRef, ResultRecord, SignatureMismatchError
 from pynbodyext.properties import ParamSum
 
 
@@ -31,7 +31,7 @@ def store(request, tmp_path):
         yield InMemoryResultStore()
     else:
         pytest.importorskip("sqlalchemy")
-        from pynbodyext.core.calculate.store import SQLAlchemyResultStore
+        from pynbodyext.sql import SQLAlchemyResultStore
 
         adapter = SQLAlchemyResultStore(f"sqlite:///{tmp_path / 'versions.sqlite'}")
         try:
@@ -90,7 +90,7 @@ def test_store_rejects_records_without_signature_text(missing_text):
 
 
 def test_nan_signature_can_read_its_own_saved_result(store):
-    from pynbodyext.core.calculate.nodes.expr import ConstantProperty
+    from pynbodyext.calculate.nodes.expr import ConstantProperty
 
     calc = ConstantProperty(float("nan"))
     signature = calc.to_signature()
@@ -229,8 +229,8 @@ class FailingMass(PropertyBase):
 
 
 def test_failed_refresh_preserves_previous_version_without_receipt(store):
-    from pynbodyext.core.calculate.result.enums import ErrorPolicy
-    from pynbodyext.core.calculate.runtime.options import RunOptions
+    from pynbodyext.calculate.result.enums import ErrorPolicy
+    from pynbodyext.calculate.runtime.options import RunOptions
 
     calc = FailingMass()
     opts = {"store": store, "sim_identity": lambda sim: IDENTITY}
@@ -243,7 +243,7 @@ def test_failed_refresh_preserves_previous_version_without_receipt(store):
 
 def test_session_only_identity_has_no_persistent_receipt(tmp_path):
     pytest.importorskip("sqlalchemy")
-    from pynbodyext.core.calculate.store import SQLAlchemyResultStore
+    from pynbodyext.sql import SQLAlchemyResultStore
 
     adapter = SQLAlchemyResultStore(f"sqlite:///{tmp_path / 'session.sqlite'}")
     try:
@@ -283,7 +283,7 @@ def test_failed_value_encoding_leaves_cache_and_history_unchanged(store):
 
 def test_sqlite_reopen_reads_all_versions_and_receipts(tmp_path):
     pytest.importorskip("sqlalchemy")
-    from pynbodyext.core.calculate.store import SQLAlchemyResultStore
+    from pynbodyext.sql import SQLAlchemyResultStore
 
     url = f"sqlite:///{tmp_path / 'reopen.sqlite'}"
     first_store = SQLAlchemyResultStore(url)
@@ -304,7 +304,7 @@ def test_sqlite_reopen_reads_all_versions_and_receipts(tmp_path):
 
 def test_sqlite_cache_failure_rolls_back_new_version(tmp_path):
     sqlalchemy = pytest.importorskip("sqlalchemy")
-    from pynbodyext.core.calculate.store import SQLAlchemyResultStore
+    from pynbodyext.sql import SQLAlchemyResultStore
 
     store = SQLAlchemyResultStore(f"sqlite:///{tmp_path / 'rollback.sqlite'}")
     try:
@@ -329,7 +329,7 @@ def test_sqlite_cache_failure_rolls_back_new_version(tmp_path):
 
 def test_concurrent_sqlite_saves_keep_both_returned_versions(tmp_path):
     pytest.importorskip("sqlalchemy")
-    from pynbodyext.core.calculate.store import SQLAlchemyResultStore
+    from pynbodyext.sql import SQLAlchemyResultStore
 
     url = f"sqlite:///{tmp_path / 'concurrent.sqlite'}"
     first, second = SQLAlchemyResultStore(url), SQLAlchemyResultStore(url)

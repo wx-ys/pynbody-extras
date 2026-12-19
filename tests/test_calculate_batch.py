@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from calculate_helpers import MassSum, make_pipeline, make_sim
 
-from pynbodyext.core.calculate import ErrorPolicy, PropertyBase
+from pynbodyext.calculate import ErrorPolicy, PropertyBase
 
 
 def test_batch_returns_public_value_per_sim() -> None:
@@ -33,12 +33,12 @@ def test_batch_minimal_node_uses_run_minimal_path() -> None:
 
 def test_run_light_matches_run_value() -> None:
     """``EvalEngine.run_light`` and ``run`` agree on the public value."""
-    from pynbodyext.core.calculate.runtime.engine import EvalEngine
+    from pynbodyext.calculate.runtime.engine import EvalEngine
 
     calc = MassSum()
     sim = make_sim()
     engine = EvalEngine()
-    from pynbodyext.core.calculate.runtime.options import RunOptions
+    from pynbodyext.calculate.runtime.options import RunOptions
 
     light = engine.run_light(calc, sim, RunOptions(), _precomputed_node_sig=calc.signature())
     full = engine.run(calc, sim).value

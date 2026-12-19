@@ -12,8 +12,9 @@ sa = pytest.importorskip("sqlalchemy")
 
 from pynbodyext import orm
 from pynbodyext.calculate import LogicalSnapshotIdentity, PropertyBase
-from pynbodyext.core.calculate import FilterBase, RunOptions
-from pynbodyext.core.calculate.store import RecordRef, SQLAlchemyResultStore
+from pynbodyext.calculate import FilterBase, RunOptions
+from pynbodyext.calculate.store import RecordRef
+from pynbodyext.sql import SQLAlchemyResultStore
 from pynbodyext.filters import Sphere
 from pynbodyext.properties import ParamSum
 
@@ -621,7 +622,7 @@ def test_selection_metadata_preflight_does_no_io(env, problem):
     elif problem == "missing_store":
         store_name = "missing"
     elif problem == "unstable_recipe":
-        from pynbodyext.core.calculate import LambdaProperty
+        from pynbodyext.calculate import LambdaProperty
         calc = LambdaProperty(lambda sim: 1)
     elif problem == "aliases":
         repo.register_input(root.input.signature, location=root.location.uri + ".alias")

@@ -18,6 +18,7 @@ Repository = "https://github.com/wx-ys/pynbody-extras"
 [project.optional-dependencies]
 image = ["pynbodyext-core[image]==0.0.1"]
 store = ["pynbodyext-core[store]==0.0.1"]
+postgres = ["pynbodyext-core[postgres]==0.0.1"]
 dev = ["pynbodyext-core[dev]==0.0.1"]
 bench = ["pynbodyext-core[bench]==0.0.1"]
 

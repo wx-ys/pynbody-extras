@@ -7,7 +7,7 @@ import json
 import numpy as np
 import pytest
 
-from pynbodyext.core.calculate.store import ValueCodec
+from pynbodyext.calculate.store import ValueCodec
 
 
 @pytest.mark.parametrize(
@@ -261,7 +261,7 @@ def test_large_structured_header_roundtrips_with_pickle_disabled():
 
 
 def test_structured_header_budget_applies_on_both_write_and_read(monkeypatch):
-    from pynbodyext.core.calculate.store import codec as codec_module
+    from pynbodyext.calculate.store import codec as codec_module
 
     codec = ValueCodec()
     wide = np.zeros(1, dtype=[(f"field_{i}", "i4") for i in range(32)])

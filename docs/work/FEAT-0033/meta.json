@@ -1,0 +1,23 @@
+{
+  "id": "FEAT-0033",
+  "type": "feature",
+  "status": "review",
+  "title_en": "Separate package responsibilities and support SQL backend plugins",
+  "title_zh": "分离包的职责并支持可插拔 SQL 后端",
+  "owner": "",
+  "issue": 0,
+  "created": "2026-12-20",
+  "updated": "2026-12-20",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": [
+    "SPIKE-0004",
+    "TASK-0007",
+    "FEAT-0032"
+  ],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

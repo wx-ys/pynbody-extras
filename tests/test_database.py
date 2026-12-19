@@ -14,7 +14,7 @@ from pynbody.array import SimArray
 
 import pynbodyext as pe
 from pynbodyext.calculate import PropertyBase
-from pynbodyext.core.calculate.store import InMemoryResultStore
+from pynbodyext.calculate.store import InMemoryResultStore
 from pynbodyext.properties import ParamSum
 
 
@@ -102,7 +102,7 @@ def test_modes_and_immutable_versions(sim, tmp_path):
 
 
 def test_nan_recipe_can_be_reused_and_refreshed_after_reopen(sim, tmp_path):
-    from pynbodyext.core.calculate import ConstantProperty
+    from pynbodyext.calculate import ConstantProperty
 
     path = tmp_path / "nan.sqlite"
     with pe.Database(path) as db:
@@ -385,7 +385,7 @@ def test_opted_in_path_repository_study_preserves_root_identity(sim, tmp_path):
 
 
 def test_low_level_store_and_database_share_exact_cache_identity(sim, tmp_path):
-    from pynbodyext.core.calculate.store import SQLAlchemyResultStore
+    from pynbodyext.sql import SQLAlchemyResultStore
     cc = CountMass()
     store = SQLAlchemyResultStore(f'sqlite:///{tmp_path / "db"}')
     first = cc.run(sim, store=store)
@@ -410,7 +410,7 @@ def test_recovering_old_receipt_does_not_promote_old_summary(sim, tmp_path):
 
 
 def test_low_level_refresh_remains_visible_without_loading_payloads(sim, tmp_path, monkeypatch):
-    from pynbodyext.core.calculate.store import SQLAlchemyResultStore
+    from pynbodyext.sql import SQLAlchemyResultStore
     with pe.Database(tmp_path/'db') as db:
         cc = CountMass()
         cc.run(sim, database=db)

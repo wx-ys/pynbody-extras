@@ -3,11 +3,30 @@
 [English](database.md) · [可运行示例](database_quickstart.py) · [主分支示例](branch_quickstart.py)
 
 用 Calculator 计算，用 Result 查看输出，用 Database 保存和查找。Database 在
-一个本地 SQLite 文件中保存结果和输入描述；粒子文件仍在原位置。
+SQLite 或 PostgreSQL 中保存结果和输入描述。粒子文件仍在原位置。
 
 完整的 `pynbodyext` 安装包含 SQLAlchemy。使用轻量 `pynbodyext-core` 时，需要启用
 `store` extra 才能使用 Database。纯计算不需要 SQLAlchemy。仓库开发环境可通过
 `make setup` 准备虚拟环境。
+
+## 选择后端
+
+本地文件直接用 `Database("analysis.sqlite")`。使用 PostgreSQL 时安装 `postgres` 扩展，
+例如在仓库运行 `uv sync --locked --package pynbodyext --extra postgres`。
+将环境变量 `ANALYSIS_DATABASE_URL` 指向已创建的数据库，例如
+`postgresql+psycopg://localhost/analysis`。首次可写打开会在选定的 schema 中建表，需要相应权限。
+
+```python
+import os
+from pynbodyext import Database
+
+with Database(os.environ["ANALYSIS_DATABASE_URL"]) as db:
+    print(db.database_id)
+```
+
+`postgresql://` 默认使用 psycopg 3。也可以传 SQLAlchemy URL 对象。
+只读打开跳过建表，PostgreSQL 的每个事务均设为只读。文件日志、检查点和在线文件备份仅适用于 SQLite。
+切换连接目标不会复制数据。更多示例见 [SQL 后端与插件](../pynbodyext/sql/README.md)。
 
 下列代码块按 Notebook 中的顺序复用同一个打开的 `db`，最后再关闭。请将示例路径
 换成你的快照路径；完整的自建数据示例见文末脚本。
@@ -263,8 +282,7 @@ version。数据库不归档粒子文件。
 持久保存要求稳定的文件输入和计算器身份。内存 `pynbody.new()`、部分加载的文件
 根对象、有外部活动变换的对象不能静默作为完整文件写入缓存。部分加载默认文件时，
 需要用独立的逻辑身份和显式自定义 loader 定义其重载方式；不能沿用完整文件的默认
-身份。支持的变换应放进 Calculator DAG。SQLAlchemy 是可选存储依赖；已验证的后端为 SQLite，不提供旧
-数据库迁移。
+身份。支持的变换应放进 Calculator DAG。SQLAlchemy 是可选存储依赖。已有数据库不会自动迁移。
 
 元数据最终关联失败且已有结果引用时，可查看 `DatabasePersistenceError.result_ref`，
 修复原因后调用 `db.recover(ref)`。恢复只验证并关联该精确版本，不重算、不追加
@@ -448,7 +466,7 @@ print(overlap.is_subset, overlap.same_sequence)
 提供目标所在的单个 HDF5 文件，或 `illustris_python.sublink.loadTree` 返回的列映射。下例从快照 99 的 SubfindID 7 开始，请按实际目标选择文件和编号。
 
 ```python
-from pynbodyext.core.sublink import SubLinkTree
+from pynbodyext.sublink import SubLinkTree
 
 path = "tree_extended.0.hdf5"
 key = (99, 7)

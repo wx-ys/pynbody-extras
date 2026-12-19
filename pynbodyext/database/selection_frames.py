@@ -7,12 +7,12 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from pynbody.array import SimArray
 
-from pynbodyext.core.calculate.store.identity import sim_identity_key
+from pynbodyext.calculate.store.identity import sim_identity_key
 
 from .particle_cache import isolated_root
 
 if TYPE_CHECKING:
-    from pynbodyext.core.calculate.runtime.selection_observations import SelectionContext
+    from pynbodyext.calculate.runtime.selection_observations import SelectionContext
 
     from .database import Database
 

@@ -158,7 +158,7 @@ def test_a01_a02_a03_a06_share_exact_versions(study_env):
 
 
 def test_study_compares_nan_bindings_and_keeps_strict_json_definitions(study_env):
-    from pynbodyext.core.calculate import ConstantProperty
+    from pynbodyext.calculate import ConstantProperty
 
     db, obj, _ = study_env
     cc = ConstantProperty(float("nan"))
@@ -434,7 +434,7 @@ def test_a16_unconfirmed_current_result_requires_explicit_recovery(study_env, mo
 
 def test_a16_commit_acknowledgment_failure_preserves_tracked_receipt(study_env, monkeypatch):
     db, obj, _ = study_env
-    from pynbodyext.core.calculate.store import SQLAlchemyResultStore
+    from pynbodyext.sql import SQLAlchemyResultStore
     from pynbodyext.database import StudyPersistenceError
 
     original = SQLAlchemyResultStore._put

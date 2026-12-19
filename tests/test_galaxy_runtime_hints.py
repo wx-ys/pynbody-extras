@@ -14,7 +14,7 @@ import sys
 from collections.abc import Mapping
 from typing import get_args, get_type_hints
 from pynbodyext import StudyTable
-from pynbodyext.core.calculate.study.table import SavedResultRef, StudyDefinition, StudyRow
+from pynbodyext.calculate.study.table import SavedResultRef, StudyDefinition, StudyRow
 hints = get_type_hints(StudyTable.align_redshift)
 assert hints["other"] is StudyTable
 assert hints["redshifts"] == hints["other_redshifts"] == Mapping[int, float]
@@ -36,8 +36,8 @@ assert "pynbodyext.database" not in sys.modules
 def test_batch_annotations_resolve_the_concrete_registered_objects_and_study():
     from pynbodyext import Database
     from pynbodyext.calculate import CalculatorBase
-    from pynbodyext.core.calculate.result.signature import CalculatorSignature
-    from pynbodyext.core.calculate.study.definition import ObjectRef
+    from pynbodyext.calculate.result.signature import CalculatorSignature
+    from pynbodyext.calculate.study.definition import ObjectRef
     from pynbodyext.database.objects import Input
     from pynbodyext.database.study import Study
 
@@ -63,7 +63,7 @@ from matplotlib.axes import Axes
 assert draw["ax"] == Axes | None and draw["return"] is Axes
 assert draw["tree"] is layout["tree"]
 assert draw["root"] == tuple[int, int] | None
-assert not {"matplotlib.pyplot", "sqlalchemy", "pynbodyext.core", "pynbodyext.database"} & sys.modules.keys()
+assert not {"matplotlib.pyplot", "sqlalchemy", "pynbodyext.calculate", "pynbodyext.database"} & sys.modules.keys()
 """
     subprocess.run([sys.executable, "-c", script], check=True)
 

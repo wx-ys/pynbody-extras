@@ -8,11 +8,11 @@ from dataclasses import replace
 import pynbody
 import pytest
 
-from pynbodyext.core.calculate import InMemoryResultStore, LambdaProperty, PropertyBase, SampleTable
-from pynbodyext.core.calculate.sample import SAMPLE_SCHEMA, SampleRow
-from pynbodyext.core.calculate.store import RecordRef
-from pynbodyext.core.calculate.store.codec import ValueCodec
-from pynbodyext.core.calculate.store.identity import sim_identity_key
+from pynbodyext.calculate import InMemoryResultStore, LambdaProperty, PropertyBase, SampleTable
+from pynbodyext.calculate.sample import SAMPLE_SCHEMA, SampleRow
+from pynbodyext.calculate.store import RecordRef
+from pynbodyext.calculate.store.codec import ValueCodec
+from pynbodyext.calculate.store.identity import sim_identity_key
 from pynbodyext.properties import ParamSum
 
 IDENTITY = ("sim", "sample-reference-fixture")
@@ -53,7 +53,7 @@ def test_sample_row_refs_are_final_defaulted_independent_field():
 
 def test_sample_keeps_original_receipt_after_refresh_reopen_and_invalidation(tmp_path):
     pytest.importorskip("sqlalchemy")
-    from pynbodyext.core.calculate.store import SQLAlchemyResultStore
+    from pynbodyext.sql import SQLAlchemyResultStore
 
     url = f"sqlite:///{tmp_path / 'sample.sqlite'}"
     store = SQLAlchemyResultStore(url)

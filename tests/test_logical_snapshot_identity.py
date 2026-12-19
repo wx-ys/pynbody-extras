@@ -12,8 +12,8 @@ import pynbody
 import pytest
 
 from pynbodyext.calculate import SampleTable
-from pynbodyext.core.calculate import EvalEngine, snapshot_identity
-from pynbodyext.core.calculate.store import InMemoryResultStore
+from pynbodyext.calculate import EvalEngine, snapshot_identity
+from pynbodyext.calculate.store import InMemoryResultStore
 from pynbodyext.properties import ParamSum
 
 
@@ -37,7 +37,7 @@ def store(request, tmp_path):
         yield InMemoryResultStore()
     else:
         pytest.importorskip("sqlalchemy")
-        from pynbodyext.core.calculate.store import SQLAlchemyResultStore
+        from pynbodyext.sql import SQLAlchemyResultStore
 
         adapter = SQLAlchemyResultStore(f"sqlite:///{tmp_path / 'logical.sqlite'}")
         try:
@@ -271,7 +271,7 @@ def test_engine_and_sample_table_use_existing_identity_seam(store, tmp_path):
 def test_sqlite_reopen_with_relocated_config(tmp_path):
     Identity, Provider = api()
     pytest.importorskip("sqlalchemy")
-    from pynbodyext.core.calculate.store import SQLAlchemyResultStore
+    from pynbodyext.sql import SQLAlchemyResultStore
 
     url = f"sqlite:///{tmp_path / 'reopen.sqlite'}"
     a, b = tmp_path / "a", tmp_path / "b"

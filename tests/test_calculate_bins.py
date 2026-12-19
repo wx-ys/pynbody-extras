@@ -11,7 +11,7 @@ import numpy as np
 import pynbody
 import pytest
 
-from pynbodyext.core.calculate import (
+from pynbodyext.calculate import (
     Bin1D,
     BinNDResult,
     BinsArray,

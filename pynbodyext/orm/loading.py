@@ -10,9 +10,9 @@ from typing import TYPE_CHECKING, Any
 
 from pynbody.snapshot import SimSnap
 
-from pynbodyext.core.calculate.runtime.logical_identity import ConfiguredSnapshotIdentity, LogicalSnapshotIdentity
-from pynbodyext.core.calculate.runtime.sim_identity import SimIdentityProvider, snapshot_identity
-from pynbodyext.core.calculate.store.identity import sim_identity_key
+from pynbodyext.calculate.runtime.logical_identity import ConfiguredSnapshotIdentity, LogicalSnapshotIdentity
+from pynbodyext.calculate.runtime.sim_identity import SimIdentityProvider, snapshot_identity
+from pynbodyext.calculate.store.identity import sim_identity_key
 
 if TYPE_CHECKING:
     from .models import DataLocation, DataObject

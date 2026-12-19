@@ -193,7 +193,7 @@ def test_missing_failed_and_unattempted_are_different_on_the_timeline(branch_pat
 
 
 def test_timeline_checks_alignment_before_accepting_a_definition(branch_path):
-    from pynbodyext.core.calculate.study.definition import StudyDefinition
+    from pynbodyext.calculate.study.definition import StudyDefinition
 
     with pe.Database(branch_path) as db:
         tree = db.tree("galaxy", revision="v1")

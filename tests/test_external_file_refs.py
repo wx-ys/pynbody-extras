@@ -11,7 +11,7 @@ import numpy as np
 import pynbody
 import pytest
 
-from pynbodyext.core.calculate import Pipeline, PropertyBase, store as store_api
+from pynbodyext.calculate import Pipeline, PropertyBase, store as store_api
 
 
 def test_external_file_ref_public_api():
@@ -316,7 +316,8 @@ def result_store(request, tmp_path):
         yield store_api.InMemoryResultStore()
     else:
         pytest.importorskip("sqlalchemy")
-        adapter = store_api.SQLAlchemyResultStore(f"sqlite:///{tmp_path / 'external.sqlite'}")
+        from pynbodyext.sql import SQLAlchemyResultStore
+        adapter = SQLAlchemyResultStore(f"sqlite:///{tmp_path / 'external.sqlite'}")
         try:
             yield adapter
         finally:
@@ -344,13 +345,14 @@ def test_sqlite_reopen_preserves_descriptor_and_named_output(ref_type, tmp_path)
     url = f"sqlite:///{tmp_path / 'reopen.sqlite'}"
     uri = str(tmp_path / "absent.bin")
     calc = Pipeline({"files": FileDescriptor(uri).keep("files")})
-    adapter = store_api.SQLAlchemyResultStore(url)
+    from pynbodyext.sql import SQLAlchemyResultStore
+    adapter = SQLAlchemyResultStore(url)
     try:
         result = calc.run(pynbody.new(1), store=adapter, sim_identity=lambda sim: IDENTITY)
         receipt = result.store_ref.to_json()
     finally:
         adapter.engine.dispose()
-    reopened = store_api.SQLAlchemyResultStore(url)
+    reopened = SQLAlchemyResultStore(url)
     try:
         fetched = reopened.fetch(store_api.RecordRef.from_json(receipt))
         descriptor = fetched.named["files"].record.value["files"][0]
@@ -377,10 +379,11 @@ def test_store_refresh_preserves_descriptor_but_cannot_restore_overwritten_file(
     assert result_store.list_versions(first.store_ref) == [first.store_ref, second.store_ref]
     saved_receipt = first.store_ref.to_json()
     adapter = result_store
-    if isinstance(result_store, store_api.SQLAlchemyResultStore):
+    if not isinstance(result_store, store_api.InMemoryResultStore):
+        from pynbodyext.sql import SQLAlchemyResultStore
         url = str(result_store.engine.url)
         result_store.engine.dispose()
-        adapter = store_api.SQLAlchemyResultStore(url)
+        adapter = SQLAlchemyResultStore(url)
     before = set(tmp_path.iterdir())
     try:
         restored = adapter.fetch(store_api.RecordRef.from_json(saved_receipt)).value["files"][0]

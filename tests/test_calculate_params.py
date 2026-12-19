@@ -16,9 +16,9 @@ import textwrap
 
 import pytest
 
-from pynbodyext.core.calculate.nodes.transforms import TransformBase
+from pynbodyext.calculate.nodes.transforms import TransformBase
 from pynbodyext.properties import CenPos
-from pynbodyext.core.calculate.params.fields import collect_param_specs
+from pynbodyext.calculate.params.fields import collect_param_specs
 from pynbodyext.transforms import AlignVec, ShiftPosTo, ShiftVelTo, WrapBox
 
 TRANSFORMS = (WrapBox, ShiftPosTo, ShiftVelTo, AlignVec)
@@ -109,8 +109,8 @@ def test_labels_of_one_class_list_the_same_parameters() -> None:
 
 def test_live_label_and_stored_payload_use_the_same_rule() -> None:
     """A signature payload renders exactly like the live object it came from."""
-    from pynbodyext.core.calculate.result.render import TreePrinter
-    from pynbodyext.core.calculate.result.signature import calculator_pretty_init_args
+    from pynbodyext.calculate.result.render import TreePrinter
+    from pynbodyext.calculate.result.signature import calculator_pretty_init_args
 
     for node in (WrapBox(), WrapBox(move_all=False), ShiftPosTo(), ShiftPosTo("com")):
         rendered = TreePrinter.dataclass_args(node.to_signature().payload)
@@ -152,7 +152,7 @@ def test_role_parameters_use_one_runtime_lifecycle(monkeypatch):
     """Measure a transform on three particles while applying it to all six."""
     from calculate_helpers import MassSum, RBelow, make_sim
 
-    from pynbodyext.core.calculate import FilterBase, PropertyBase
+    from pynbodyext.calculate import FilterBase, PropertyBase
 
     events = []
 

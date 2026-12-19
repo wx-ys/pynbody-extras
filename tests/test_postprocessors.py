@@ -12,20 +12,20 @@ from pynbody.array import SimArray
 from pynbody.transformation import GenericTranslation
 
 import pynbodyext.calculate as public
-import pynbodyext.core.calculate as core
-import pynbodyext.core.calculate.nodes as nodes
-from pynbodyext.calculate import PostprocessorBase, PropertyBase
-from pynbodyext.core.calculate import (
+import pynbodyext.calculate.nodes as nodes
+from pynbodyext.calculate import (
     InMemoryResultStore,
     LambdaProperty,
     Param,
     Pipeline,
+    PropertyBase,
     RecordRef,
     RevertPolicy,
     TransformBase,
     calculator_from_signature,
+    interfaces,
 )
-from pynbodyext.core.calculate import interfaces
+from pynbodyext.calculate.nodes.postprocessors import PostprocessorBase
 
 
 @PropertyBase.dataclass
@@ -123,7 +123,7 @@ def mass_sim():
 
 
 def test_exports_are_the_same_role():
-    for module in (public, core, nodes):
+    for module in (public, nodes):
         assert module.PostprocessorBase is PostprocessorBase
         assert "PostprocessorBase" in module.__all__
     assert issubclass(PostprocessorBase, PropertyBase)

@@ -10,7 +10,7 @@ from __future__ import annotations
 import numpy as np
 import pynbody
 
-from pynbodyext.core.calculate import FilterBase, Param, Pipeline, PropertyBase
+from pynbodyext.calculate import FilterBase, Param, Pipeline, PropertyBase
 
 
 def make_sim() -> pynbody.SimSnap:
@@ -75,8 +75,8 @@ def kind_samples() -> list[object]:
     Shared by the node-kind dispatch test and the signature round-trip test, so a
     new kind is added here once and both learn about it.
     """
-    from pynbodyext.core.calculate import CombinedCalculator, LambdaProperty, TransformChain
-    from pynbodyext.core.calculate.nodes.expr import as_property
+    from pynbodyext.calculate import CombinedCalculator, LambdaProperty, TransformChain
+    from pynbodyext.calculate.nodes.expr import as_property
     from pynbodyext.filters import FamilyFilter, Sphere
     from pynbodyext.transforms import ShiftPosTo, WrapBox
 

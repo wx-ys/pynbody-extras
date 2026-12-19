@@ -11,8 +11,8 @@ import numpy as np
 import pynbody
 import pytest
 
-from pynbodyext.core.calculate import SampleTable
-from pynbodyext.core.calculate.store import InMemoryResultStore, RecordRef, ResultRecord
+from pynbodyext.calculate import SampleTable
+from pynbodyext.calculate.store import InMemoryResultStore, RecordRef, ResultRecord
 from pynbodyext.properties import ParamSum
 
 
@@ -35,7 +35,7 @@ def store(request, tmp_path):
         yield InMemoryResultStore()
     else:
         pytest.importorskip("sqlalchemy")
-        from pynbodyext.core.calculate.store import SQLAlchemyResultStore
+        from pynbodyext.sql import SQLAlchemyResultStore
 
         adapter = SQLAlchemyResultStore(f"sqlite:///{tmp_path / 'typed.sqlite'}")
         try:
@@ -84,7 +84,7 @@ def test_stores_isolate_readthrough_refresh_lists_and_deletion(store):
 
 def test_sqlite_reopen_preserves_typed_identities(tmp_path):
     pytest.importorskip("sqlalchemy")
-    from pynbodyext.core.calculate.store import SQLAlchemyResultStore
+    from pynbodyext.sql import SQLAlchemyResultStore
 
     url = f"sqlite:///{tmp_path / 'reopen.sqlite'}"
     calc = ParamSum("mass")
@@ -159,7 +159,7 @@ def test_identity_keys_are_stable_in_another_process():
     identity = ("sim", "银河", (None, True, 17, 1.25, "a::b"))
     expected = RecordRef(identity, "a" * 64).key
     code = (
-        "from pynbodyext.core.calculate.store import RecordRef; "
+        "from pynbodyext.calculate.store import RecordRef; "
         f"print(RecordRef({identity!r}, 'a' * 64).key)"
     )
     output = subprocess.check_output([sys.executable, "-c", code], env={**os.environ, "PYTHONHASHSEED": "89"}, text=True)

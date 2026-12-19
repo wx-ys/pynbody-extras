@@ -1,4 +1,4 @@
-"""A single local database for calculation results and reloadable inputs."""
+"""Coordinate calculation results, metadata and reloadable inputs."""
 
 from __future__ import annotations
 
@@ -8,35 +8,35 @@ import uuid
 from collections.abc import Iterable, Iterator, Mapping  # noqa: TC003 - runtime study_batches annotations
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pynbody
-from sqlalchemy import create_engine, delete, inspect, select
-from sqlalchemy.dialects.sqlite import insert
-from sqlalchemy.engine import URL
+from sqlalchemy import delete, inspect, select
+from sqlalchemy.engine import URL  # noqa: TC002 - runtime Database constructor annotations
 
-from pynbodyext.core.calculate.bins.archive import bin_summaries
-from pynbodyext.core.calculate.interfaces import DATABASE_CONTEXT, SavedInput, is_stable_sim_identity
-from pynbodyext.core.calculate.nodes.base import CalculatorBase  # noqa: TC001 - runtime study_batches annotations
-from pynbodyext.core.calculate.result.signature import CalculatorSignature
-from pynbodyext.core.calculate.runtime.logical_identity import ConfiguredSnapshotIdentity, LogicalSnapshotIdentity
-from pynbodyext.core.calculate.runtime.persistence import capture_input, execute, validate_particle_space
-from pynbodyext.core.calculate.runtime.sim_identity import particle_index_digest, snapshot_identity
-from pynbodyext.core.calculate.store import RecordRef, SQLAlchemyResultStore
-from pynbodyext.core.calculate.store.base import ResultRecord, SignatureMismatchError, _check_record
-from pynbodyext.core.calculate.store.identity import sim_identity_key
-from pynbodyext.core.calculate.store.sqlalchemy_store import _create_tables
-from pynbodyext.core.calculate.study.definition import ObjectRef  # noqa: TC001 - runtime study_batches annotations
-from pynbodyext.core.calculate.study.table import SavedResultRef
+from pynbodyext.calculate.bins.archive import bin_summaries
+from pynbodyext.calculate.interfaces import DATABASE_CONTEXT, SavedInput, is_stable_sim_identity
+from pynbodyext.calculate.nodes.base import CalculatorBase  # noqa: TC001 - runtime study_batches annotations
+from pynbodyext.calculate.result.signature import CalculatorSignature
+from pynbodyext.calculate.runtime.engine import execute
+from pynbodyext.calculate.runtime.logical_identity import ConfiguredSnapshotIdentity, LogicalSnapshotIdentity
+from pynbodyext.calculate.runtime.persistence import capture_input, validate_particle_space
+from pynbodyext.calculate.runtime.sim_identity import particle_index_digest, snapshot_identity
+from pynbodyext.calculate.store import RecordRef
+from pynbodyext.calculate.store.base import ResultRecord, SignatureMismatchError, _check_record
+from pynbodyext.calculate.store.identity import sim_identity_key
+from pynbodyext.calculate.study.definition import ObjectRef  # noqa: TC001 - runtime study_batches annotations
+from pynbodyext.calculate.study.table import SavedResultRef
 from pynbodyext.orm import AnalysisRepository
 from pynbodyext.orm.loading import parse_input_identity
 from pynbodyext.orm.models import Base as OrmBase, DataLocation, DataObject, Recipe, Selection
 from pynbodyext.orm.selections import SELECTION_SCHEMA, SelectionSpec, descriptor_key, materialize_indices
+from pynbodyext.sql import CheckpointResult, SQLAlchemyResultStore, SQLBackend, SQLiteFile, backend_for, open_database
 
-from . import _sqlite
 from ._query_batch import key_batches
+from ._receipts import DatabasePersistenceError, _CurrentResult
 from .member_models import StagedMemberInput
 from .member_storage import producer_source, publish_observations, stage_observations
 from .models import (
@@ -52,23 +52,12 @@ from .models import (
 )
 from .objects import Input
 from .particle_cache import ParticleCache, isolated_root
+from .study import Studies, Study
 
 if TYPE_CHECKING:
+    from ._receipts import _Invocation
     from .catalogues import Catalogue
-    from .study import Study
     from .trees import StoredTree
-else:
-    from typing import ForwardRef
-
-    # study imports the database error types. Defer the reverse lookup until
-    # the caller asks for a Study or inspects the return type.
-    Study = ForwardRef("_study_type()")
-
-
-def _study_type() -> type[Study]:
-    from .study import Study
-
-    return Study
 
 
 def encode_input(value: SavedInput, *, selection_id: int | None = None) -> str:
@@ -115,26 +104,6 @@ def _record_summary(summary: dict[str, Any], record: ResultRecord) -> str:
     return json.dumps(summary)
 
 
-class DatabasePersistenceError(RuntimeError):
-    """An exact receipt survives metadata failure and can be recovered explicitly."""
-
-    def __init__(self, ref: RecordRef | None, operation: str) -> None:
-        self.result_ref = ref
-        self.operation_id = operation
-        super().__init__(f"could not finish save {operation}; use database.recover(result_ref) when a receipt exists")
-
-
-@dataclass(frozen=True)
-class _CurrentResult:
-    ref: RecordRef
-    pending_operation: str | None
-
-    def confirmed_ref(self) -> RecordRef:
-        if self.pending_operation is not None:
-            raise DatabasePersistenceError(self.ref, self.pending_operation)
-        return self.ref
-
-
 class _TrackedStore(SQLAlchemyResultStore):
     """Record the already-encoded receipt before the owning store commits bytes."""
 
@@ -162,27 +131,20 @@ class _TrackedStore(SQLAlchemyResultStore):
             raise
 
 
-@dataclass
-class _Invocation:
-    """Tracks actual progress for a Study report independently of cache state."""
-
-    started: bool = False
-    run_id: str | None = None
-    failed: bool = False
-    recipes: tuple[CalculatorSignature, ...] = ()
-
-
 class Database:
-    """Save, browse and reuse results in one local SQLite file.
+    """Save, browse and reuse results in SQLite or PostgreSQL.
 
     Parameters
     ----------
-    path : path-like
-        SQLite file; initialized automatically. No particle files are copied.
+    path : path-like, str or sqlalchemy.URL
+        A local SQLite file or an SQLAlchemy URL. A PostgreSQL URL without a
+        driver selects psycopg 3. The target database must already exist.
+    backend : SQLBackend, optional
+        Override the URL dialect's policy for this instance and its adapters.
     project : str
         Namespace for explicitly registered logical simulations.
     read_only : bool
-        Open an existing SQLite file without creating tables or metadata.
+        Open without creating tables or metadata. Enforce reads on each connection.
     journal_mode : str, optional
         Request "wal" or "delete" on writable open. Omit to keep the file's mode.
         Both modes use FULL synchronization. WAL requires local shared memory.
@@ -193,42 +155,36 @@ class Database:
 
     def __init__(
         self,
-        path: str | os.PathLike[str],
+        path: str | os.PathLike[str] | URL,
         *,
+        backend: SQLBackend | None = None,
         project: str = "default",
         read_only: bool = False,
         journal_mode: str | None = None,
         wal_autocheckpoint: int | None = None,
     ) -> None:
-        _sqlite.validate_options(journal_mode, wal_autocheckpoint, read_only=read_only)
         if not isinstance(project, str) or not project.strip():
             raise ValueError("project must be a nonempty string")
         self.project = project
-        self.path = Path(path).absolute()
         self._closed = False
         self._read_only = read_only
-        if read_only and not self.path.is_file():
-            raise FileNotFoundError(self.path)
-        url = (
-            URL.create("sqlite", database=self.path.as_uri(), query={"mode": "ro", "uri": "true"})
-            if read_only
-            else URL.create("sqlite", database=str(self.path))
+        self._engine, self.path = open_database(
+            path, read_only=read_only, backend=backend, journal_mode=journal_mode, wal_autocheckpoint=wal_autocheckpoint
         )
-        self._engine = create_engine(url)
         try:
-            _sqlite.configure(self._engine, wal_autocheckpoint)
+            self._backend = backend_for(self._engine)
             self._repo = AnalysisRepository(
                 self._engine, allow_path_inputs=True, loaders={"default": pynbody.load}, create=False
             )
             self._store = _TrackedStore(self._engine, self._repo.session)
             if not read_only:
                 with self._engine.begin() as connection:
-                    _sqlite.open_journal(_sqlite.driver_for(connection), journal_mode)
-                    _create_tables(connection, OrmBase.metadata, Base.metadata, self._store._metadata)
+                    self._backend.prepare_database(connection, journal_mode)
+                    self._backend.create_tables(connection, OrmBase.metadata, Base.metadata, self._store.metadata)
                     namespace = select(DatabaseNamespace.id).where(DatabaseNamespace.id == 1)
                     if connection.scalar(namespace) is None:
                         connection.execute(
-                            insert(DatabaseNamespace).values(id=1, uuid=str(uuid.uuid4())).on_conflict_do_nothing()
+                            self._backend.insert_once(DatabaseNamespace).values(id=1, uuid=str(uuid.uuid4()))
                         )
             self._repo._bind_store("default", self._store)
         except BaseException:
@@ -250,46 +206,34 @@ class Database:
         if self.read_only:
             raise PermissionError("database is read-only")
 
+    def _local_file(self) -> SQLiteFile:
+        self._check()
+        return SQLiteFile(self._engine, self.path)
+
     @property
     def journal_mode(self) -> str:
-        """Effective SQLite journal mode in lowercase, including changes made on a previous open."""
-        self._check()
-        with self._engine.connect() as conn:
-            return str(conn.exec_driver_sql("PRAGMA journal_mode").scalar_one())
+        """Effective SQLite file journal mode in lowercase."""
+        return self._local_file().journal_mode
 
     @property
     def synchronous(self) -> str:
-        """Effective connection synchronization level, normally FULL."""
-        self._check()
-        with self._engine.connect() as conn:
-            level = conn.exec_driver_sql("PRAGMA synchronous").scalar_one()
-            return ("OFF", "NORMAL", "FULL", "EXTRA")[level]
+        """Effective SQLite synchronization level, normally FULL."""
+        return self._local_file().synchronous
 
     @property
     def wal_autocheckpoint(self) -> int:
-        """Automatic checkpoint threshold in pages. Zero disables automatic checkpoints."""
-        self._check()
-        with self._engine.connect() as conn:
-            return int(conn.exec_driver_sql("PRAGMA wal_autocheckpoint").scalar_one())
+        """Automatic SQLite checkpoint threshold in pages."""
+        return self._local_file().wal_autocheckpoint
 
     @property
     def wal_size_bytes(self) -> int:
-        """Size of the WAL file on disk, including reusable space. Zero if absent."""
-        self._check()
-        try:
-            return Path(str(self.path.resolve()) + "-wal").stat().st_size
-        except FileNotFoundError:
-            return 0
+        """Size of the SQLite WAL on disk, including reusable space."""
+        return self._local_file().wal_size_bytes
 
-    def checkpoint(self, mode: str = "passive") -> _sqlite.CheckpointResult:
-        """Checkpoint a writable WAL database and return busy, log frames and copied frames.
-
-        The default passive mode does not wait for readers. Compare both frame
-        counts for progress. Full, restart and truncate may wait for locks.
-        """
+    def checkpoint(self, mode: str = "passive") -> CheckpointResult:
+        """Checkpoint a writable WAL file and return busy, log frames and copied frames."""
         self._check_write()
-        with self._engine.connect() as conn:
-            return _sqlite.checkpoint(_sqlite.driver_for(conn), mode)
+        return self._local_file().checkpoint(mode)
 
     def backup(self, destination: str | os.PathLike[str]) -> Path:
         """Back up committed state, including WAL frames, to a new standalone SQLite file.
@@ -298,10 +242,7 @@ class Database:
         support hard links. The snapshot retains this database's namespace and external paths.
         A read-only source is supported. Existing destinations are never replaced.
         """
-        self._check()
-        target = Path(destination).absolute()
-        with self._engine.connect() as conn:
-            return _sqlite.backup(_sqlite.driver_for(conn), self.path, target)
+        return self._local_file().backup(Path(destination).absolute())
 
     @property
     def database_id(self) -> str:
@@ -316,10 +257,8 @@ class Database:
             return namespace.uuid
 
     @property
-    def studies(self) -> Any:
+    def studies(self) -> Studies:
         """Browse saved Study definitions."""
-        from .study import Studies
-
         return Studies(self, self._study_namespace())
 
     def _study_namespace(self) -> str:
@@ -329,9 +268,9 @@ class Database:
             raise RuntimeError("database schema lacks Study definitions; initialize with a writable Database")
         return namespace
 
-    def study(self, *, objects: Any, calculations: Any) -> Any:
+    def study(self, *, objects: Any, calculations: Any) -> Study:
         """Freeze an ordered grid of exact registered inputs and calculators."""
-        return _study_type().create(self, objects, calculations)
+        return Study.create(self, objects, calculations)
 
     def study_batches(
         self,
@@ -454,7 +393,7 @@ class Database:
         self._check_write()
         # Close the read snapshot before rechecking a miss under the writer reservation.
         with self._repo.session() as session:
-            session.connection().exec_driver_sql("BEGIN")
+            self._backend.begin_snapshot(session.connection())
             data = self._find_recorded_input(session, desc)
             if data is not None:
                 return data
@@ -681,7 +620,7 @@ class Database:
         self._alias_check(data.id, name, signature)
         source = self._associate_catalogue(result, data.id)
         op_id = str(uuid.uuid4())
-        with self._repo.session() as session, session.begin():
+        with self._repo._registration() as session:
             session.add(
                 SaveOperation(
                     id=op_id,
@@ -739,7 +678,7 @@ class Database:
 
     def _finish_save(self, operation_id: str) -> None:
         with self._repo.session() as session:
-            session.connection().exec_driver_sql("BEGIN")
+            self._backend.begin_snapshot(session.connection())
             op = session.get(SaveOperation, operation_id)
             if op is None or op.ref_json is None:
                 raise ValueError("save has no exact receipt")
@@ -869,15 +808,14 @@ class Database:
         return None if pk is None else Input(self, pk)
 
     def _current_refs(self, addresses: Any) -> dict[str, _CurrentResult]:
-        """Select current pinned addresses in one SQLite read snapshot, without decoding."""
+        """Select current pinned addresses in one read snapshot, without decoding."""
         pending = {ref.cache_key: ref for ref in addresses}
         if not pending:
             return {}
-        current, versions = self._store._table, self._store._versions
+        current, versions = self._store.pointers_table, self._store.versions_table
         found = {}
         with self._engine.connect() as connection:
-            # sqlite3 legacy transaction mode does not begin for SELECT.
-            connection.exec_driver_sql("BEGIN")
+            self._backend.begin_snapshot(connection)
             for keys in key_batches(connection, pending):
                 rows = connection.execute(
                     select(current.c.record_key, current.c.version_id, versions.c.record_key.label("version_key"))

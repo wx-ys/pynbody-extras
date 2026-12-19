@@ -23,14 +23,14 @@ import numpy as np
 import pytest
 from calculate_helpers import MassSum, OpaqueProperty, RBelow, TempMean, kind_samples, make_pipeline, make_sim
 
-from pynbodyext.core.calculate import LambdaProperty, Param, Pipeline, PropertyBase
-from pynbodyext.core.calculate.result.signature import (
+from pynbodyext.calculate import LambdaProperty, Param, Pipeline, PropertyBase
+from pynbodyext.calculate.result.signature import (
     SIGNATURE_SCHEMA,
     CalculatorSignature,
     calculator_from_signature,
     calculator_to_signature,
 )
-from pynbodyext.core.calculate.store import (
+from pynbodyext.calculate.store import (
     InMemoryResultStore,
     SignatureMismatchError,
     UnstableSignatureError,
@@ -51,7 +51,7 @@ def test_stable_hashes_are_equal_in_a_fresh_interpreter() -> None:
         """
         import json
         from calculate_helpers import kind_samples
-        from pynbodyext.core.calculate.result.signature import calculator_to_signature
+        from pynbodyext.calculate.result.signature import calculator_to_signature
         print(json.dumps({i: calculator_to_signature(s).hash for i, s in enumerate(kind_samples())}))
         """
     )
@@ -250,7 +250,7 @@ def test_a_record_for_another_calculator_under_the_same_key_is_refused() -> None
 
 def test_the_sql_store_is_persistent_and_refuses_unstable_keys(tmp_path) -> None:
     pytest.importorskip("sqlalchemy")
-    from pynbodyext.core.calculate.store import SQLAlchemyResultStore
+    from pynbodyext.sql import SQLAlchemyResultStore
 
     store = SQLAlchemyResultStore(f"sqlite:///{tmp_path / 'r.sqlite'}")
     assert store.persistent
@@ -286,7 +286,7 @@ def test_opaque_node_identity_outlives_the_node_in_an_in_memory_store():
 
 
 def test_object_array_signatures_cover_every_element_without_disclosing_values():
-    from pynbodyext.core.calculate.nodes.expr import ConstantProperty
+    from pynbodyext.calculate.nodes.expr import ConstantProperty
 
     values = np.full(2000, "private text", dtype=object)
     other = values.copy()
@@ -300,7 +300,7 @@ def test_object_array_signatures_cover_every_element_without_disclosing_values()
 
 @pytest.mark.parametrize("mode", ["opaque", "nested", "overlap"])
 def test_arrays_without_portable_contents_still_run_with_independent_session_keys(mode):
-    from pynbodyext.core.calculate.nodes.expr import ConstantProperty
+    from pynbodyext.calculate.nodes.expr import ConstantProperty
 
     def sample():
         if mode == "overlap":
@@ -530,7 +530,7 @@ def test_compact_stability_checks_encoded_slots_and_leaves_user_parameter_names_
 
 @pytest.mark.parametrize("root_record", [True, False])
 def test_object_array_signatures_distinguish_metadata_on_nested_fields(root_record):
-    from pynbodyext.core.calculate.nodes.expr import ConstantProperty
+    from pynbodyext.calculate.nodes.expr import ConstantProperty
 
     def signature(unit):
         quantity = np.dtype("f8", metadata={"unit": unit})

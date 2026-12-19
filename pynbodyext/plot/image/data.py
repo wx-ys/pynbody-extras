@@ -65,9 +65,9 @@ from .ops import OPERATIONS, ImageDataView, ImageOp, ImageOps, OpRegistrar, Proc
 if TYPE_CHECKING:
     from numpy.typing import ArrayLike
 
-    from pynbodyext.core.calculate.bins.arrays import BinsArray
-    from pynbodyext.core.calculate.bins.axes import BinAxis
-    from pynbodyext.core.calculate.bins.result import BinNDResult
+    from pynbodyext.calculate.bins.arrays import BinsArray
+    from pynbodyext.calculate.bins.axes import BinAxis
+    from pynbodyext.calculate.bins.result import BinNDResult
     from pynbodyext.util._type import UnitLike
 
     from ._types import MapLike

@@ -13,7 +13,7 @@ import pynbody
 import pytest
 from matplotlib.collections import QuadMesh
 
-from pynbodyext.core.calculate import Bin1D
+from pynbodyext.calculate import Bin1D
 from pynbodyext.plot.image.data import ImageData
 
 

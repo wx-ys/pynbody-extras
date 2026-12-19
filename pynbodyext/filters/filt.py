@@ -17,7 +17,7 @@ from pynbody.filt import (
 from pynbody.snapshot import SimSnap
 from pynbody.units import UnitBase
 
-from pynbodyext.core.calculate import CalcRuntime, FilterBase, FilterResult, Param
+from pynbodyext.calculate import CalcRuntime, FilterBase, FilterResult, Param
 
 __all__ = [
     "Sphere",

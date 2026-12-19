@@ -8,7 +8,7 @@ from sqlalchemy import event, select
 from test_database import write_snapshot
 
 from pynbodyext import Database
-from pynbodyext.core.calculate.runtime.persistence import capture_input
+from pynbodyext.calculate.runtime.persistence import capture_input
 from pynbodyext.database.models import InputInfo
 from pynbodyext.orm.models import DataLocation, DataObject, Selection
 from pynbodyext.properties import ParamSum

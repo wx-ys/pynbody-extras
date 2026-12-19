@@ -15,7 +15,7 @@ import numpy as np
 import pynbody
 import pytest
 
-from pynbodyext.core.calculate import PropertyBase
+from pynbodyext.calculate import PropertyBase
 
 
 @PropertyBase.dataclass
@@ -44,13 +44,13 @@ def test_contract_members_resolve_via_mro() -> None:
 
 
 def test_calculatorbase_remains_instantiable() -> None:
-    from pynbodyext.core.calculate.nodes.base import CalculatorBase
+    from pynbodyext.calculate.nodes.base import CalculatorBase
 
     assert CalculatorBase.__abstractmethods__ == frozenset()
 
 
 def test_mixin_contract_defines_nothing_at_runtime() -> None:
-    from pynbodyext.core.calculate.nodes.mixins import _CalculatorContract
+    from pynbodyext.calculate.nodes.mixins import _CalculatorContract
 
     for name in ("kind", "dependencies", "children", "signature", "to_signature", "signature_payload"):
         assert name not in vars(_CalculatorContract), f"{name} should be TYPE_CHECKING-only"
@@ -74,9 +74,9 @@ def test_run_option_kwargs_match_run_options() -> None:
     """
     import inspect
 
-    from pynbodyext.core.calculate import RunOptions
-    from pynbodyext.core.calculate.nodes import mixins
-    from pynbodyext.core.calculate.runtime.options import RunOptionKwargs
+    from pynbodyext.calculate import RunOptions
+    from pynbodyext.calculate.nodes import mixins
+    from pynbodyext.calculate.runtime.options import RunOptionKwargs
 
     fields = {field.name for field in dataclasses.fields(RunOptions)}
     assert set(RunOptionKwargs.__annotations__) == fields
@@ -127,8 +127,8 @@ def test_every_node_kind_has_both_renderers() -> None:
     no handler degrades to a raw ``repr`` of the payload, which no test would
     otherwise catch.
     """
-    from pynbodyext.core.calculate.result.render import SignaturePrinter, TreePrinter
-    from pynbodyext.core.calculate.result.signature import calculator_to_signature
+    from pynbodyext.calculate.result.render import SignaturePrinter, TreePrinter
+    from pynbodyext.calculate.result.signature import calculator_to_signature
 
     seen: set[str] = set()
     from calculate_helpers import kind_samples
@@ -153,7 +153,7 @@ def _value_kind_samples() -> list[Any]:
     from pynbody.array import SimArray
     from pynbody.family import get_family
 
-    from pynbodyext.core.calculate import Param, Pipeline, PropertyBase
+    from pynbodyext.calculate import Param, Pipeline, PropertyBase
 
     class _Choice(Enum):
         FIRST = "first"
@@ -202,8 +202,8 @@ def _value_kind_samples() -> list[Any]:
 
 def test_every_value_kind_has_a_renderer_in_both_printers() -> None:
     """A value kind the encoder emits must not fall through to ``repr``."""
-    from pynbodyext.core.calculate.result.render import SignaturePrinter, TreePrinter
-    from pynbodyext.core.calculate.result.signature import calculator_to_signature
+    from pynbodyext.calculate.result.render import SignaturePrinter, TreePrinter
+    from pynbodyext.calculate.result.signature import calculator_to_signature
 
     seen: set[str] = set()
     for calculator in _value_kind_samples():

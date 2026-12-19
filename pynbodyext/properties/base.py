@@ -51,7 +51,7 @@ class ParamContain(PropertyBase[SimArray]):
     Notes
     -----
     A snapshot with no particles is reported before this runs, by the lifecycle's
-    :meth:`~pynbodyext.core.calculate.nodes.base.CalculatorBase.check_input`; with
+    :meth:`~pynbodyext.calculate.nodes.base.CalculatorBase.check_input`; with
     no cumulative sum to search, the calculation then fails on its own.
     """
 
@@ -195,7 +195,7 @@ class RadiusAtSurfaceDensity(PropertyBase[SimArray]):
     Notes
     -----
     A snapshot with no particles is reported before this runs, by the lifecycle's
-    :meth:`~pynbodyext.core.calculate.nodes.base.CalculatorBase.check_input`; with
+    :meth:`~pynbodyext.calculate.nodes.base.CalculatorBase.check_input`; with
     no profile to search, the calculation then fails on its own.
     """
 

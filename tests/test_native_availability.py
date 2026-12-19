@@ -61,7 +61,7 @@ _PROBE = textwrap.dedent(
     import numpy as np
     import pynbody
     from pynbody.array import SimArray
-    from pynbodyext.core.calculate import Bin1D
+    from pynbodyext.calculate import Bin1D
 
     sim = pynbody.new(dm=1)
     sim["pos"] = SimArray(np.zeros((1, 3)), "kpc")

@@ -2,7 +2,7 @@
 
 ``rich`` is the notebook card; ``simple`` is what a notebook shows once it is pushed
 to GitHub, whose renderer sanitizes HTML output.  Every object here is described
-once as a :class:`~pynbodyext.core.calculate.display.Card`, so these tests check
+once as a :class:`~pynbodyext.calculate.display.Card`, so these tests check
 the two renderers rather than each object's markup.
 """
 
@@ -15,8 +15,8 @@ from html.parser import HTMLParser
 import pytest
 from calculate_helpers import make_pipeline, make_sim
 
-from pynbodyext.core.calculate import display
-from pynbodyext.core.calculate.display import (
+from pynbodyext.calculate import display
+from pynbodyext.calculate.display import (
     SIMPLE_HTML_TAGS,
     Badge,
     Card,
@@ -50,9 +50,9 @@ class _TagCollector(HTMLParser):
 
 def _renderables() -> list[object]:
     """One of every notebook-facing object of the calculator framework."""
-    from pynbodyext.core.calculate import RunOptions
-    from pynbodyext.core.calculate.display import TextReport
-    from pynbodyext.core.calculate.result.result import ErrorInfo
+    from pynbodyext.calculate import RunOptions
+    from pynbodyext.calculate.display import TextReport
+    from pynbodyext.calculate.result.result import ErrorInfo
     from pynbodyext.filters import FamilyFilter, Sphere
     from pynbodyext.properties import ParamContain
 

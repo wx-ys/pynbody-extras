@@ -17,7 +17,7 @@ import numpy as np
 import pynbody
 from pynbody.transformation import GenericTranslation
 
-from pynbodyext.core.calculate import ErrorPolicy, Pipeline, PropertyBase, RevertPolicy, TransformBase
+from pynbodyext.calculate import ErrorPolicy, Pipeline, PropertyBase, RevertPolicy, TransformBase
 
 
 def make_sim() -> pynbody.SimSnap:
@@ -111,7 +111,7 @@ def test_engine_collect_partial_keeps_successful_values() -> None:
 
 def test_transform_chain_composes_steps() -> None:
     """Chained transforms compose into a TransformChain in apply order."""
-    from pynbodyext.core.calculate.nodes.transforms import TransformChain
+    from pynbodyext.calculate.nodes.transforms import TransformChain
 
     chain = ShiftX(1.0).then(ShiftX(2.0))
     assert isinstance(chain, TransformChain)
