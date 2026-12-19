@@ -1,0 +1,22 @@
+{
+  "id": "TASK-0011",
+  "type": "task",
+  "status": "review",
+  "title_en": "Run cross-platform CI only on manual dispatch",
+  "title_zh": "仅在手动触发时运行跨平台 CI",
+  "owner": "",
+  "issue": 0,
+  "created": "2026-12-20",
+  "updated": "2026-12-20",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": [
+    "TASK-0010",
+    "FEAT-0032"
+  ],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

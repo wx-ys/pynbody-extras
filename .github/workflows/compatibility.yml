@@ -1,10 +1,18 @@
 name: Cross-platform tests
 
 "on":
-  pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      sqlite_baseline:
+        description: "Optional baseline commit or branch for the Windows SQLite comparison. Leave blank to skip."
+        required: false
+        type: string
+        default: ""
+      journal_compare:
+        description: "Also compare full DELETE and WAL suites on all three platforms"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -94,7 +102,7 @@ jobs:
         run: uv run --no-sync python -m pytest -q -rs tests/test_sql_backends.py tests/test_sql_workflows.py
 
   windows-sqlite-comparison:
-    if: github.event_name == 'pull_request' && contains(github.event.pull_request.body, '[sqlite-compare]')
+    if: inputs.sqlite_baseline != ''
     runs-on: windows-latest
     timeout-minutes: 50
     env:
@@ -104,12 +112,12 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ inputs.sqlite_baseline }}
           path: before
           persist-credentials: false
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.sha }}
           path: after
           persist-credentials: false
       - uses: astral-sh/setup-uv@v7
@@ -131,7 +139,7 @@ jobs:
           if-no-files-found: error
 
   journal-comparison:
-    if: github.event_name == 'pull_request' && contains(github.event.pull_request.body, '[journal-compare]')
+    if: inputs.journal_compare
     strategy:
       fail-fast: false
       matrix:
