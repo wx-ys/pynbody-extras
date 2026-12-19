@@ -10,6 +10,7 @@ from pynbodyext.calculate import CalcRuntime, Param, PropertyBase
 from pynbodyext.calculate.params import RuntimeValueResolver, resolve_value_for
 
 from ._gas import freeze_axis, gas_scalar
+from .abundance import _ATOMIC_MASSES
 from .cgm import _ratio
 from .star_formation import _axis, _check_names, _population
 
@@ -94,8 +95,12 @@ class ChemicalEvolution(PropertyBase[dict[str, Any]]):
     iron_field: str = Param.static(default="Fe", kw_only=True)
     oxygen_field: str = Param.static(default="O", kw_only=True)
     metallicity_field: str | None = Param.static(default=None, kw_only=True)
-    solar_fe_h: float = Param.static(default=10 ** (7.50 - 12) * 55.845 / 1.008, kw_only=True)
-    solar_o_fe: float = Param.static(default=10 ** (8.69 - 7.50) * 15.999 / 55.845, kw_only=True)
+    solar_fe_h: float = Param.static(
+        default=10 ** (7.50 - 12) * _ATOMIC_MASSES["Fe"] / _ATOMIC_MASSES["H"], kw_only=True
+    )
+    solar_o_fe: float = Param.static(
+        default=10 ** (8.69 - 7.50) * _ATOMIC_MASSES["O"] / _ATOMIC_MASSES["Fe"], kw_only=True
+    )
 
     def __post_init__(self) -> None:
         freeze_axis(self, "radial_edges")

@@ -16,7 +16,7 @@ from pynbodyext.properties import (
     HaloEquilibrium,
     ImageClumps,
     MagneticDiagnostics,
-    NeighborDensity,
+    NeighbourDensity,
     ParticleClumps,
     PPVCube,
     SatelliteEnvironment,
@@ -74,7 +74,7 @@ def test_joint_pipeline_recovers_ambient_quantities_maps_and_spectra_from_store(
             "support": HaloEquilibrium([0, 0.5, 2], cosmic_baryon_fraction=0.16, pressure_field="p"),
             "ambient": SatelliteEnvironment("2 kpc"),
             "offset": CenterOffset(reference=CenPos("com").filter(FamilyFilter("star"))),
-            "neighbors": NeighborDensity(1).filter(view),
+            "neighbors": NeighbourDensity(1).filter(view),
             "ppv": PPVCube(aperture, [-3, 0, 3]).filter(view),
             "spectrum": Sightline(
                 (0, 0, -1),

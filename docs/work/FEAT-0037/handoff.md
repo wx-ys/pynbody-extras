@@ -1,4 +1,4 @@
-## 2026-12-20 — Verification / 验证记录
+## 2026-12-20 — Initial verification / 首轮验证
 
 Initial focused collection failed on missing modules and public exports.
 New regressions found young stars falling into adjacent bins after subtraction
@@ -55,3 +55,41 @@ Gadget3 首晕有 3,403 颗恒星、3,343 个有效氧铁比和 4,410 个气体�
 与 2,140 个核相交，反向后氧柱密度的速度分布镜像翻转。使用受控数密度和
 常数能段系数时，两种 X 射线投影逐像素一致，仅验证积分。轨迹缺测和磁场
 使用合成数据验证。
+
+## 2026-12-20 — Integration with FEAT-0038 / 联合验证
+
+After the population measurements landed on main, the density helper gained
+a path for reusing ranked distances without another spatial search. A new
+test first failed because the catalogue result was interpreted as positions.
+It now covers a projected sample with distinct reference rows, finite depth
+and a missing rank. A second case compares element mass totals while
+distinguishing the mean of individual logarithms from the integrated ratio.
+The solar ratios share the atomic masses used by AbundanceProfile.
+
+On the Gadget3 catalogue, 249 targets out of 4,226 were checked in 3D and
+in full-depth projection. For orders 1, 5 and 10, density from the saved
+distances matched direct measurements within 1.5e-13 relative difference.
+Oxygen and iron masses of stars and gas in the first halo agreed between
+the two measurements within 3.2e-15. Both updated guides ran successfully.
+
+样本测量进入主分支后，近邻密度增加复用已测距离的路径。新用例先复现
+将近邻结果误当坐标的异常，随后验证分离的参考样本、有限视深和近邻缺失。
+另一用例核对元素质量，区分逐粒子对数平均与整体比值。太阳质量比共用
+AbundanceProfile 的原子质量表。
+
+从 4,226 个晕中选取 249 个目标。三维和全视深投影下，第 1、5、10 近邻的
+密度与直接测量的相对差异小于 1.5e-13。首晕恒星和气体的氧、铁质量在两种
+测量间的相对差异小于 3.2e-15。两种语言的示例均已重新运行。
+
+The integrated branch passed 135 new cases, 3,178 fast tests (29 excluded,
+203.34 s) and 3,207 full tests (zero skipped, 223.48 s). The same ten
+warnings remained. Ruff, formatting, mypy on 190 files, version, lock and
+documentation checks passed. An independent check using 131 synthetic gas
+samples, 48 energy channels and redshift 0.57 reproduced soft and hard
+energy and photon luminosities within 3e-16 relative difference.
+
+合并后新增用例共 135 项，快速套件通过 3,178 项（排除 29 项，用时 203.34 秒），
+全量通过 3,207 项（无跳过，用时 223.48 秒），仍有原先的 10 条警告。Ruff、
+格式、190 个源文件的类型检查、版本、锁文件和文档检查均通过。另用 131 个合成
+气体样本、48 个能道和 0.57 的红移核对软硬能段能量与光子光度，逐通道计算的
+相对差异小于 3e-16。

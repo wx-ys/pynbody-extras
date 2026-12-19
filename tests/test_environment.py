@@ -10,19 +10,57 @@ from pynbodyext.calculate import CalculatorBase, Pipeline
 from pynbodyext.calculate.store.base import ValueCodec
 from pynbodyext.filters import Ellipsoid, FamilyFilter
 from pynbodyext.properties import (
+    AbundanceProfile,
     CenPos,
     CenterOffset,
     CenVel,
+    ChemicalEvolution,
     InertiaTensor,
-    NeighborDensity,
+    NeighbourDensity,
     ParamSum,
     ParticleTrajectories,
     PrincipalAxes,
     SatelliteEnvironment,
-    neighbor_density,
+    neighbour_density,
+    neighbour_environment,
     orbit_environment,
     stripping_pressure,
 )
+
+
+def test_density_reuses_ranked_catalogue_with_distinct_reference_and_depth():
+    positions = SimArray([[0, 0, 0], [9, 0, 0], [1, 0, 3], [0, 2, 0]], "Mpc")
+    catalogue = neighbour_environment(
+        positions,
+        [1, 2, 3, 4],
+        boxsize=10,
+        radius=3,
+        orders=(1, 2, 3),
+        targets=[0],
+        neighbours=[1, 2, 3],
+        sightline_axis=2,
+        half_depth=1,
+    )
+    data = neighbour_density(catalogue, k=2, projection="z", mean_density="1 Mpc^-2")
+    np.testing.assert_allclose(data["distance"].in_units("Mpc"), [2])
+    np.testing.assert_allclose(data["overdensity"], [2 / (4 * np.pi) - 1])
+    assert np.isnan(neighbour_density(catalogue, k=3, projection="z")["number_density"][0])
+    with pytest.raises(ValueError, match="order"):
+        neighbour_density(catalogue, k=4)
+    with pytest.raises(ValueError, match="box"):
+        neighbour_density(catalogue, k=1, box_size=5)
+
+
+def test_chemical_profile_preserves_abundance_totals_but_averages_individual_logs(halo):
+    gas = halo.gas[:2]
+    gas["H"] = np.array([0.7, 0.7])
+    gas["Fe"] = np.array([0.0007, 0.007])
+    gas["O"] = np.array([0.005, 0.01])
+    data = ChemicalEvolution([0, 3], family="gas", solar_fe_h=0.001)(gas)
+    budget = AbundanceProfile("Fe", "H")(gas)
+    np.testing.assert_allclose(data["iron_mass"], budget["numerator_mass"])
+    np.testing.assert_allclose(data["hydrogen_mass"], budget["denominator_mass"])
+    np.testing.assert_allclose(data["fe_h"], [0.75])
 
 
 @pytest.fixture
@@ -113,17 +151,17 @@ def test_empty_ambient_gas_and_unknown_fields(halo):
 
 
 def test_neighbor_distances_periodic_projection_self_and_duplicates(halo):
-    r = NeighborDensity(2, box_size="10 kpc")(halo.gas)
+    r = NeighbourDensity(2, box_size="10 kpc")(halo.gas)
     np.testing.assert_allclose(r["distance"], [1, 1, 2, 2])
     np.testing.assert_allclose(r["number_density"].in_units("kpc^-3"), 2 / (4 * np.pi / 3 * np.array([1, 1, 8, 8])))
     np.testing.assert_allclose(r["overdensity"], np.asarray(r["number_density"]) / 0.004 - 1)
     pos = SimArray([[0, 0, 0], [0, 0, 1000], [3000, 4000, 0]], "pc")
-    data = neighbor_density(pos, k=1, projection="z", mean_density="0.01 kpc^-2")
+    data = neighbour_density(pos, k=1, projection="z", mean_density="0.01 kpc^-2")
     np.testing.assert_allclose(data["distance"], [0, 0, 5])
     np.testing.assert_allclose(data["number_density"].in_units("kpc^-2"), [np.nan, np.nan, 1 / (25 * np.pi)])
     np.testing.assert_allclose(data["overdensity"][-1], 4 / np.pi - 1)
-    assert np.isnan(neighbor_density(pos, k=3)["distance"]).all()
-    assert np.isnan(neighbor_density(pos, k=1)["overdensity"]).all()
+    assert np.isnan(neighbour_density(pos, k=3)["distance"]).all()
+    assert np.isnan(neighbour_density(pos, k=1)["overdensity"]).all()
 
 
 @pytest.mark.parametrize(
@@ -131,7 +169,7 @@ def test_neighbor_distances_periodic_projection_self_and_duplicates(halo):
 )
 def test_invalid_neighborhood(halo, kwargs):
     with pytest.raises(ValueError):
-        neighbor_density(halo["pos"], **kwargs)
+        neighbour_density(halo["pos"], **kwargs)
 
 
 def test_potential_offset_and_empty_peak_preserve_units(halo):
@@ -156,7 +194,7 @@ def test_ellipsoid_uses_columns_matches_volume_and_family_replay(halo):
         {
             "m": ParamSum("mass").filter(mask & FamilyFilter("gas")),
             "offset": CenterOffset(),
-            "local": NeighborDensity(1, box_size=10),
+            "local": NeighbourDensity(1, box_size=10),
         }
     )
     codec = ValueCodec(portable_only=True)

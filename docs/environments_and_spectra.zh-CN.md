@@ -65,6 +65,9 @@ np.testing.assert_allclose(data["peak"]["normalized_distance"], 0.5)
 - `HaloEquilibrium` 的裸边界用快照位置单位，球壳左闭右开。外缘内气体与恒星质量之和除以总质量得到重子比例，除以指定宇宙重子比例得到保留率。中点给出自由落体时间、静水平衡质量及其与真实包围质量的比值。压强按粒子体积加权，可直接输入热压、用比内能或假定平均分子量。压强梯度仅在连续有气体的壳层间估计，保留符号。冷却时间或冷却率字段可用于计算 `cooling_to_free_fall`。
 - `CenterOffset` 默认给出从最低势点到气体密度峰的位移。若快照缺少 `phi`，可明确指定 `reference=p.CenPos("com")` 比较质心。可用 `box_size` 启用立方周期盒最小镜像。
 
+如需整体的元素**数目比**，可参考[星系样本示例](galaxy_populations.zh-CN.md) 中的
+`AbundanceProfile`。它先汇总各元素再对比值取对数。丰度不均匀时，这个结果和上面的逐粒子对数均值有差异。
+
 ## 卫星经过的气体是否足以剥离盘面？
 
 先排除卫星自身的束缚气体。壳层按内含外不含取样，环境密度为质量和除以粒子体积和，温度和整体速度按质量加权。`ram_pressure` 为密度乘卫星与气体相对速度的平方。薄盘正面迎风时，`stripping_pressure` 用 2πGΣ气体Σ恒星 估计恢复压力。比值超过 1 提示剥离条件成立，无法据此确定质量损失率。
@@ -74,13 +77,20 @@ restoring = p.stripping_pressure(SimArray(5., "Msol pc^-2"), SimArray(50., "Msol
 wind = p.SatelliteEnvironment("2 kpc", inner_radius="0.5 kpc",
                               velocity=(100, 0, 0), restoring_pressure=restoring)(gas)
 catalogue = SimArray([[0., 0., 0.], [1., 2., 3.], [9., 0., 0.]], "Mpc")
-local = p.neighbor_density(catalogue, k=1, box_size="10 Mpc", projection="z")
+local = p.neighbour_density(catalogue, k=1, box_size="10 Mpc", projection="z")
 np.testing.assert_allclose(local["distance"].in_units("Mpc")[0], 1)
+ranked = p.neighbour_environment(catalogue, [1, 2, 3], boxsize="10 Mpc", radius="2 Mpc",
+                                 orders=(1,), sightline_axis=2, half_depth="5 Mpc")
+reused = p.neighbour_density(ranked, k=1, projection="z", mean_density="0.03 Mpc^-2")
+np.testing.assert_allclose(reused["overdensity"], local["overdensity"])
 assert wind["count"] == 3
 ```
 
 - 将已有的 `ParticleTrajectories` 与快照号到同参考系气体视图的映射传给 `p.orbit_environment(tracks, snapshots, "20 kpc", query_index=0)`。也可传入按快照号加载的函数。保留原顺序和缺测原因，空壳返回 NaN。
-- 星表每行一个目标。`neighbor_density` 排除自身，以第 k 近邻距离求 k/V，沿指定轴投影时用 k/A。周期盒默认用样本数除以盒体积或面积作均值。无周期盒时给定 `mean_density` 才计算过密度 δ。重合造成的零半径和邻居不足时密度未定义。用 `NeighborDensity` 可对当前粒子选区执行同一测量。
+- 星表每行一个目标。`neighbour_density` 排除自身，以第 k 近邻距离求 k/V，沿指定轴投影时用 k/A。周期盒默认用样本数除以盒体积或面积作均值。无周期盒时给定 `mean_density` 才计算过密度 δ。重合造成的零半径和邻居不足时密度未定义。用 `NeighbourDensity` 可对当前粒子选区执行同一测量。
+
+传入 `NeighbourEnvironment` 时，按原目标顺序复用已测距离。应指定与原测量一致的投影方向，
+并给出与参考样本和视深相符的平均数密度。无单位的距离按 kpc 解释。
 
 ## 从像素和视线提取谱线
 

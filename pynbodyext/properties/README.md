@@ -19,6 +19,12 @@ moments, axes = result.value["frame"]
 
 | 要测量的量 | 入口 |
 | --- | --- |
+| 分层抽样和对照匹配 | [matching.py](matching.py) 中的 `stratified_sample` 和 `match_controls` |
+| 周期盒近邻、伴星系质量比和孤立度 | [neighbours.py](neighbours.py) 中的 `neighbour_environment` |
+| 质量函数、条件分位数、主序偏移、淬火比例和叠加剖面 | [population.py](population.py) 中的 `mass_function`、`conditional_percentiles`、`star_forming_sequence` 和 `stack_profiles` |
+| 椭球壳轴比、主轴和顺行旋转动能比例 | [shape.py](shape.py) 中的 `EllipsoidProfile` 和 `KappaCo` |
+| 元素质量、数目比、相对丰度和径向梯度 | [abundance.py](abundance.py) 中的 `AbundanceProfile` |
+| 主支质量组装、粒子首次落入与落入前热历史 | [assembly.py](assembly.py) 中的 `assembly_history` 和 `first_infall` |
 | 总量、包围给定质量比例的半径、体密度或面密度 | [base.py](base.py) 中的 `ParamSum`、`ParamContain`、`VolumeDensity`、`SurfaceDensity` |
 | 中心、角动量、自旋 | [generic.py](generic.py) 中的 `CenPos`、`AngMomVec`、`SpinParam` |
 | 球壳内的瞬时流率 | [flows.py](flows.py) 中的 `RadialMassFlux`，在当前参考系中计算，流入为负、流出为正 |
@@ -36,7 +42,7 @@ moments, axes = result.value["frame"]
 | 元素丰度梯度、金属收支与年龄分布 | [chemistry.py](chemistry.py) 中的 `ChemicalEvolution` |
 | 重子保留率、静水平衡质量与冷却 | [equilibrium.py](equilibrium.py) 中的 `HaloEquilibrium` |
 | 卫星冲压和轨道环境 | [environment.py](environment.py) 中的 `SatelliteEnvironment`、`orbit_environment` 和 `stripping_pressure` |
-| 近邻密度和气体峰偏移 | [environment.py](environment.py) 中的 `NeighborDensity`、`neighbor_density` 和 `CenterOffset` |
+| 近邻密度和气体峰偏移 | [environment.py](environment.py) 中的 `NeighbourDensity`、`neighbour_density` 和 `CenterOffset` |
 | 速度通道、孔径谱、位置–速度图和导出 | [ppv.py](ppv.py) 中的 `PPVCube`、`ppv_spectrum`、`position_velocity` 和 `write_ppv` |
 | 视线柱密度和速度分布、色散量与旋转量 | [sightlines.py](sightlines.py) 中的 `Sightline` |
 | 图像连通域及粒子成团层次 | [clumps.py](clumps.py) 中的 `ImageClumps`、`segment_image` 和 `ParticleClumps` |
@@ -47,6 +53,7 @@ moments, axes = result.value["frame"]
 | 沿主分支测量盘翻转 | [evolution.py](evolution.py) 中的 `spin_flips`，保留缺测区间 |
 | 孤立选区的自引力势能、质心系动能、气体内能和总能量 | [binding.py](binding.py) 中的 `SelfBinding` |
 
+[星系样本示例](../../docs/galaxy_populations.zh-CN.md) 展示样本、剖面及离线组装历史的联合分析。
 [联合示例](../../docs/galaxy_diagnostics.zh-CN.md) 介绍参考系、物理单位、分箱边界和束缚判据。
 [气体与演化史示例](../../docs/gas_and_histories.zh-CN.md) 介绍投影信号、穿越区间与并合测量。
 [恒星形成与反馈示例](../../docs/formation_and_feedback.zh-CN.md) 介绍盘风、投影诊断和物理时间窗口。

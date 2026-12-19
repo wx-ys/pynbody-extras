@@ -13,13 +13,14 @@ from pynbodyext.calculate import Param, PropertyBase
 
 from ._gas import gas_scalar
 from ._neighbourhood import check_integer, minimum_image
+from .neighbours import NeighbourEnvironment
 from .trajectories import ParticleTrajectories
 
 __all__ = [
     "CenterOffset",
-    "NeighborDensity",
+    "NeighbourDensity",
     "SatelliteEnvironment",
-    "neighbor_density",
+    "neighbour_density",
     "orbit_environment",
     "stripping_pressure",
 ]
@@ -46,7 +47,7 @@ def _physical(value: Any, target: str, **context: float) -> Any:
     return value
 
 
-def neighbor_density(
+def neighbour_density(
     positions: Any, k: int = 5, *, box_size: Any = None, mean_density: Any = None, projection: str | None = None
 ) -> dict[str, Any]:
     """Measure k/V or k/A around every row of a galaxy catalogue.
@@ -56,10 +57,23 @@ def neighbor_density(
     neighbours count, but zero radius and insufficient samples give NaN
     densities. A cubic periodic box supplies a default global number density.
     Without a box supply mean_density in kpc^-3 (projected kpc^-2) for delta.
+
+    Alternatively pass a NeighbourEnvironment with order k already measured.
+    Keep the original projection, omit box_size and provide the appropriate
+    mean density for the selected reference population and depth.
     """
     check_integer(k, "k")
     if projection not in (None, "x", "y", "z"):
         raise ValueError("projection must be x, y, z or None.")
+    if isinstance(positions, NeighbourEnvironment):
+        if box_size is not None:
+            raise ValueError("A measured catalogue already includes its box geometry.")
+        if k not in positions.distances:
+            raise ValueError(f"Missing neighbour order {k} in the measured catalogue.")
+        ranked = positions.distances[k]
+        context = ranked.conversion_context() if isinstance(ranked, SimArray) else {}
+        distance = np.asarray(_physical(ranked, "kpc", **context), dtype=float)
+        return _density_from_distance(distance, k, 3 if projection is None else 2, mean_density, context)
     context = positions.conversion_context() if hasattr(positions, "conversion_context") else {}
     coords = np.asarray(_physical(positions, "kpc", **context), dtype=float)
     if coords.ndim != 2 or coords.shape[1] != 3 or not np.isfinite(coords).all():
@@ -67,20 +81,26 @@ def neighbor_density(
     if projection is not None:
         coords = np.delete(coords, "xyz".index(projection), axis=1)
     n, dim = coords.shape
-    target = f"kpc^-{dim}"
     if box_size is not None:
         box_size = _positive(_physical(box_size, "kpc", **context), "box_size")
         coords = coords % box_size
         coords[coords >= box_size] = 0
         if mean_density is None and n:
             mean_density = n / box_size**dim
-    mean = np.nan if mean_density is None else _positive(_physical(mean_density, target, **context), "mean_density")
     distance = np.full(n, np.nan)
     if n > k:
         # Request only the final order statistic, even for large k.
         distance = cKDTree(coords, boxsize=box_size).query(coords, k=[int(k) + 1])[0][:, 0]
+    return _density_from_distance(distance, k, dim, mean_density, context)
+
+
+def _density_from_distance(
+    distance: np.ndarray, k: int, dim: int, mean_density: Any, context: dict[str, Any]
+) -> dict[str, Any]:
+    target = f"kpc^-{dim}"
+    mean = np.nan if mean_density is None else _positive(_physical(mean_density, target, **context), "mean_density")
     volume = (4 * np.pi / 3 if dim == 3 else np.pi) * distance**dim
-    density = np.divide(k, volume, out=np.full(n, np.nan), where=volume > 0)
+    density = np.divide(k, volume, out=np.full_like(distance, np.nan), where=volume > 0)
     return {
         "distance": SimArray(distance, "kpc"),
         "number_density": SimArray(density, target),
@@ -90,10 +110,10 @@ def neighbor_density(
 
 
 @PropertyBase.dataclass
-class NeighborDensity(PropertyBase[dict[str, Any]]):
-    """Apply neighbor_density to the current selection of tracer positions."""
+class NeighbourDensity(PropertyBase[dict[str, Any]]):
+    """Apply neighbour_density to the current selection of tracer positions."""
 
-    signature_name = "pynbodyext.properties.NeighborDensity"
+    signature_name = "pynbodyext.properties.NeighbourDensity"
 
     k: int = 5
     box_size: Param[Any] = Param(default=None, target_units="kpc", kw_only=True)
@@ -101,7 +121,7 @@ class NeighborDensity(PropertyBase[dict[str, Any]]):
     projection: str | None = Param.static(default=None, kw_only=True)
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
-        return neighbor_density(
+        return neighbour_density(
             sim["pos"],
             params.k,
             box_size=params.box_size,

@@ -213,6 +213,13 @@ measure abundances, halo pressure support, ram pressure and neighbouring
 galaxies. Compare gas clumps, velocity gradients and magnetic fields with
 velocity-resolved cubes, finite sightlines and multi-band X-ray maps.
 
+### Comparing galaxy populations
+
+The [population examples](docs/galaxy_populations.md) connect stratified samples,
+matched controls and periodic environments to mass functions, quenched fractions
+and radial stacks. They also show how to measure ellipsoidal shape, co-rotation,
+elemental abundances, main-branch assembly and particle infall.
+
 ### Galaxy structure and evolution
 
 For a galaxy already centred on the origin, measure stellar inertia and

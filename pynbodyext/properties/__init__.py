@@ -1,5 +1,7 @@
 """Property calculators backed by the new calculator framework."""
 
+from .abundance import AbundanceProfile
+from .assembly import AssemblyHistory, FirstCrossing, InfallHistory, assembly_history, first_infall
 from .base import ParamContain, ParamSum, PropertyBase, RadiusAtSurfaceDensity, SurfaceDensity, VolumeDensity
 from .binding import SelfBinding
 from .cgm import CGMProfile
@@ -8,9 +10,9 @@ from .clumps import ImageClumps, ParticleClumps, segment_image
 from .columns import ColumnDensity, CoveringFraction, covering_fraction
 from .environment import (
     CenterOffset,
-    NeighborDensity,
+    NeighbourDensity,
     SatelliteEnvironment,
-    neighbor_density,
+    neighbour_density,
     orbit_environment,
     stripping_pressure,
 )
@@ -22,8 +24,21 @@ from .generic import AngMomVec, CenPos, CenVel, KappaRot, KappaRotMean, SpinPara
 from .inertia import InertiaTensor, PrincipalAxes
 from .kinematics import ProjectedKinematics, combine_kinematics
 from .magnetism import MagneticDiagnostics
+from .matching import ControlMatch, StratifiedSample, match_controls, stratified_sample
+from .neighbours import NeighbourEnvironment, neighbour_environment
 from .observables import GasProjection, gas_projection_image
+from .population import (
+    ConditionalPercentiles,
+    MassFunction,
+    ProfileStack,
+    StarFormingSequence,
+    conditional_percentiles,
+    mass_function,
+    stack_profiles,
+    star_forming_sequence,
+)
 from .ppv import PPVCube, position_velocity, ppv_spectrum, write_ppv
+from .shape import EllipsoidProfile, KappaCo
 from .sightlines import Sightline
 from .spectroscopy import SpectroscopicTemperature
 from .spin import SpinProfile, spin_angle_deg
@@ -34,6 +49,28 @@ from .windows import EventStack, EventWindow, event_windows, quenching_events, s
 from .xray import XRayBands, xray_band_table
 
 __all__ = [
+    "AssemblyHistory",
+    "FirstCrossing",
+    "InfallHistory",
+    "assembly_history",
+    "first_infall",
+    "AbundanceProfile",
+    "NeighbourEnvironment",
+    "neighbour_environment",
+    "ControlMatch",
+    "StratifiedSample",
+    "match_controls",
+    "stratified_sample",
+    "ConditionalPercentiles",
+    "MassFunction",
+    "ProfileStack",
+    "StarFormingSequence",
+    "conditional_percentiles",
+    "mass_function",
+    "stack_profiles",
+    "star_forming_sequence",
+    "EllipsoidProfile",
+    "KappaCo",
     "PropertyBase",
     "ChemicalEvolution",
     "HaloEquilibrium",
@@ -49,9 +86,9 @@ __all__ = [
     "Turbulence",
     "VelocityStructureFunction",
     "CenterOffset",
-    "NeighborDensity",
+    "NeighbourDensity",
     "SatelliteEnvironment",
-    "neighbor_density",
+    "neighbour_density",
     "orbit_environment",
     "stripping_pressure",
     "ParamSum",

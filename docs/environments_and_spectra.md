@@ -65,6 +65,10 @@ np.testing.assert_allclose(data["peak"]["normalized_distance"], 0.5)
 - `HaloEquilibrium` uses native position units for bare edges and half-open spherical shells. Baryon fractions compare enclosed gas plus stars with total mass at outer edges. Retention divides by the supplied cosmic fraction. Midpoints give free-fall times, hydrostatic masses and ratios to actual enclosed mass. Volume-weighted thermal pressure uses a supplied pressure, specific energy or temperature with an explicit molecular weight. Derivatives retain their sign and require adjacent populated shells. A cooling time or loss rate enables `cooling_to_free_fall`.
 - `CenterOffset` measures the displacement from the potential minimum to the gas density maximum. For snapshots without `phi`, supply `reference=p.CenPos("com")` to compare with the center of mass. Choose `box_size` for minimum-image displacements in a cubic periodic domain.
 
+For an integrated elemental **number ratio**, use the [population guide](galaxy_populations.md)
+and `AbundanceProfile`. It combines the element totals before taking the logarithm.
+With nonuniform abundances this differs from the mean of the particle logarithms above.
+
 ## Can ambient gas strip a satellite disk?
 
 Exclude the satellite's own bound gas. Sample the shell including its inner edge and excluding its outer edge. Density divides mass by occupied particle volume. Temperature and bulk velocity use mass weights. Ram pressure multiplies density by squared relative speed. For face-on flow, `stripping_pressure` estimates the restoring pressure as 2πGΣgasΣstars. A ratio above one indicates a stripping condition. It cannot determine the mass lost.
@@ -74,13 +78,21 @@ restoring = p.stripping_pressure(SimArray(5., "Msol pc^-2"), SimArray(50., "Msol
 wind = p.SatelliteEnvironment("2 kpc", inner_radius="0.5 kpc",
                               velocity=(100, 0, 0), restoring_pressure=restoring)(gas)
 catalogue = SimArray([[0., 0., 0.], [1., 2., 3.], [9., 0., 0.]], "Mpc")
-local = p.neighbor_density(catalogue, k=1, box_size="10 Mpc", projection="z")
+local = p.neighbour_density(catalogue, k=1, box_size="10 Mpc", projection="z")
 np.testing.assert_allclose(local["distance"].in_units("Mpc")[0], 1)
+ranked = p.neighbour_environment(catalogue, [1, 2, 3], boxsize="10 Mpc", radius="2 Mpc",
+                                 orders=(1,), sightline_axis=2, half_depth="5 Mpc")
+reused = p.neighbour_density(ranked, k=1, projection="z", mean_density="0.03 Mpc^-2")
+np.testing.assert_allclose(reused["overdensity"], local["overdensity"])
 assert wind["count"] == 3
 ```
 
 - Pass existing `ParticleTrajectories` and a mapping from snapshots to gas views in the same frame to `p.orbit_environment(tracks, snapshots, "20 kpc", query_index=0)`. A callable can load each snapshot on demand. The result preserves the original order and reasons for gaps. Empty shells give NaN.
-- Supply one catalogue row per object. `neighbor_density` excludes each query itself and uses k/V at the kth neighbour or k/A in projection. The default periodic mean uses the count divided by the box volume or area. Outside a periodic box, supply `mean_density` to request overdensity δ. Zero radius or insufficient neighbours give undefined density. `NeighborDensity` applies the same calculation to selected particle positions.
+- Supply one catalogue row per object. `neighbour_density` excludes each query itself and uses k/V at the kth neighbour or k/A in projection. The default periodic mean uses the count divided by the box volume or area. Outside a periodic box, supply `mean_density` to request overdensity δ. Zero radius or insufficient neighbours give undefined density. `NeighbourDensity` applies the same calculation to selected particle positions.
+
+Passing a `NeighbourEnvironment` reuses the measured distances in target order.
+Specify the original projection and the mean density for your selected reference
+population and depth. Plain distances without units are interpreted as kpc.
 
 ## Extract lines from pixels and sightlines
 
