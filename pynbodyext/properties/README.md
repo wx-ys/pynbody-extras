@@ -46,6 +46,12 @@ moments, axes = result.value["frame"]
 | 速度通道、孔径谱、位置–速度图和导出 | [ppv.py](ppv.py) 中的 `PPVCube`、`ppv_spectrum`、`position_velocity` 和 `write_ppv` |
 | 视线柱密度和速度分布、色散量与旋转量 | [sightlines.py](sightlines.py) 中的 `Sightline` |
 | 图像连通域及粒子成团层次 | [clumps.py](clumps.py) 中的 `ImageClumps`、`segment_image` 和 `ParticleClumps` |
+| 跨对象和时刻对齐、分组统计与误差 | [alignment.py](alignment.py) 中的 `align_results` 和 `stack_results` |
+| 粒子沉积和任意坐标采样 | [fields.py](fields.py) 中的 `ParticleDeposit`、`GridSample`、`sample_grid` 和 `SPHSample` |
+| 网格团块树、等值面与通量 | [surfaces.py](surfaces.py) 中的 `GridClumps`、`clump_tree`、`IsoSurface` 和 `SurfaceFlux` |
+| 多维数据分块、FITS 导出和功率谱 | [products.py](products.py) 中的 `write_product`、`read_product`、`iter_product_chunks`、`reduce_product`、`write_fits` 和 `PowerSpectrum` |
+| 旋转曲线、κ、Q 和速度各向异性 | [dynamics.py](dynamics.py) 中的 `RotationCurve`、`epicyclic_frequency`、`ToomreQ` 和 `VelocityAnisotropy` |
+| 环带 Fourier 模式和棒结构 | [bars.py](bars.py) 中的 `FourierModes`、`BarStructure` 和 `bar_structure` |
 | 马赫数、速度梯度和结构函数 | [turbulence.py](turbulence.py) 中的 `Turbulence` 和 `VelocityStructureFunction` |
 | 多能段光度、光子率和硬度比 | [xray.py](xray.py) 中的 `XRayBands` 和 `xray_band_table` |
 | 磁压、等离子体 β 和阿尔芬马赫数 | [magnetism.py](magnetism.py) 中的 `MagneticDiagnostics` |
@@ -70,3 +76,4 @@ moments, axes = result.value["frame"]
 [气体与演化史示例](../../docs/gas_and_histories.zh-CN.md) 介绍投影信号、穿越区间与并合测量。
 [恒星形成与反馈示例](../../docs/formation_and_feedback.zh-CN.md) 介绍盘风、投影诊断和物理时间窗口。
 [环境与光谱示例](../../docs/environments_and_spectra.zh-CN.md) 串联元素丰度、卫星轨道、气体结构与光谱。
+[空间场与盘动力学示例](../../docs/fields_and_dynamics.zh-CN.md) 介绍稳定性、棒结构、堆叠、曲面通量和数据立方。

@@ -3,8 +3,10 @@
 from .absorption import SightlineAbsorption, absorption_line, column_density_distribution, sightline_absorption
 from .abundance import AbundanceProfile
 from .accretion import BlackHoleAccretion, black_hole_accretion
+from .alignment import AlignedResults, ResultStack, align_results, stack_results
 from .apertures import GasAperture, gas_aperture
 from .assembly import AssemblyHistory, FirstCrossing, InfallHistory, assembly_history, first_infall
+from .bars import BarStructure, FourierModes, bar_structure
 from .base import ParamContain, ParamSum, PropertyBase, RadiusAtSurfaceDensity, SurfaceDensity, VolumeDensity
 from .binding import SelfBinding
 from .cgm import CGMProfile
@@ -14,6 +16,7 @@ from .clustering import NeighbourRedFraction, PeriodicCorrelation, neighbour_red
 from .columns import ColumnDensity, CoveringFraction, covering_fraction
 from .crossmatch import CatalogueMatches, CataloguePair, crossmatch_catalogues, external_matches
 from .directional import DirectionalCGM
+from .dynamics import RotationCurve, ToomreQ, VelocityAnisotropy, epicyclic_frequency
 from .environment import (
     CenterOffset,
     NeighbourDensity,
@@ -25,6 +28,7 @@ from .environment import (
 from .equilibrium import HaloEquilibrium
 from .events import EvolutionEvent, merger_changes, threshold_crossings
 from .evolution import SpinChange, spin_flips
+from .fields import GridSample, ParticleDeposit, SPHSample, sample_grid
 from .flows import MassLoading, PlanarTransport, RadialMassFlux, RadialTransport
 from .freefall import FreeFallProfile
 from .generic import AngMomVec, CenPos, CenVel, KappaRot, KappaRotMean, SpinParam, VirialRadius
@@ -55,11 +59,31 @@ from .population import (
     star_forming_sequence,
 )
 from .ppv import PPVCube, position_velocity, ppv_spectrum, write_ppv
+from .products import (
+    PowerSpectrum,
+    iter_product_chunks,
+    power_spectrum,
+    read_product,
+    reduce_product,
+    write_fits,
+    write_product,
+)
 from .shape import EllipsoidProfile, KappaCo
 from .sightlines import Sightline
 from .spectroscopy import SpectroscopicTemperature
 from .spin import SpinProfile, spin_angle_deg
 from .star_formation import StarFormationHistory, StarFormationLaw, StarFormationRate
+from .surfaces import (
+    ClumpTree,
+    GridClumps,
+    IsoSurface,
+    SurfaceFlux,
+    clump_tree,
+    grid_clumps,
+    iso_surface,
+    surface_flux,
+    triangular_surface,
+)
 from .trajectories import ParticleSample, ParticleTrajectories, RecyclingEvent, particle_trajectories
 from .turbulence import Turbulence, VelocityStructureFunction
 from .unbinding import IterativeUnbinding
@@ -99,6 +123,37 @@ __all__ = [
     "IterativeUnbinding",
     "velocity_spectrum",
     "WindProfile",
+    "AlignedResults",
+    "ResultStack",
+    "align_results",
+    "stack_results",
+    "RotationCurve",
+    "ToomreQ",
+    "VelocityAnisotropy",
+    "epicyclic_frequency",
+    "FourierModes",
+    "BarStructure",
+    "bar_structure",
+    "ParticleDeposit",
+    "GridSample",
+    "SPHSample",
+    "sample_grid",
+    "ClumpTree",
+    "clump_tree",
+    "GridClumps",
+    "grid_clumps",
+    "IsoSurface",
+    "iso_surface",
+    "triangular_surface",
+    "SurfaceFlux",
+    "surface_flux",
+    "PowerSpectrum",
+    "iter_product_chunks",
+    "power_spectrum",
+    "read_product",
+    "reduce_product",
+    "write_fits",
+    "write_product",
     "AssemblyHistory",
     "FirstCrossing",
     "InfallHistory",
