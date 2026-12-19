@@ -1,0 +1,175 @@
+"""Direction-resolved CGM profiles and angular votes for candidate boundaries."""
+
+from typing import Any
+
+import numpy as np
+from pynbody import units
+from pynbody.array import SimArray
+from pynbody.snapshot import SimSnap
+
+from pynbodyext.calculate import BinAxis, CalcRuntime, Param, PropertyBase
+from pynbodyext.calculate.params.fields import record_init_value
+
+from ._gas import _boundaries, freeze_axis, gas_scalar, resolve_shell_params
+from .cgm import _ratio
+from .columns import _scalar
+from .star_formation import _check_names
+
+__all__ = ["DirectionalCGM"]
+
+
+def _angular_grid(directions: Any, solid_angles: Any) -> tuple[np.ndarray, np.ndarray]:
+    if np.ma.is_masked(directions) or np.ma.is_masked(solid_angles):
+        raise ValueError("Angular grid entries cannot be masked.")
+    if units.has_unit(directions):
+        directions = directions.in_units("1")
+    if units.has_unit(solid_angles):
+        solid_angles = solid_angles.in_units("sr")
+    axes = np.asarray(directions)
+    omega = np.asarray(solid_angles)
+    if axes.ndim != 2 or axes.shape[1] != 3 or not len(axes) or axes.dtype.kind not in "iuf":
+        raise ValueError("directions must contain unit three-vectors.")
+    axes = axes.astype(float)
+    length = np.linalg.norm(axes, axis=1)
+    if not np.allclose(length, 1, rtol=1e-7, atol=0):
+        raise ValueError("Provide unit directions.")
+    if len(np.unique(axes / length[:, None], axis=0)) != len(axes):
+        raise ValueError("Use distinct directions.")
+    if omega.shape != (len(axes),) or omega.dtype.kind not in "iuf" or not np.all(np.isfinite(omega) & (omega > 0)):
+        raise ValueError("Supply a positive solid angle for each direction.")
+    return axes, omega.astype(float)
+
+
+def _nearest(xyz: np.ndarray, axes: np.ndarray) -> np.ndarray:
+    """Bound temporary dot-product storage and prefer the first direction at ties."""
+    nearest = np.empty(len(xyz), dtype=np.intp)
+    block = max(1, 1_000_000 // len(axes))
+    for start in range(0, len(xyz), block):
+        part = slice(start, start + block)
+        nearest[part] = np.argmax(xyz[part] @ axes.T, axis=1)
+    return nearest
+
+
+def _candidates(mean: np.ndarray, edges: np.ndarray, weights: np.ndarray, params: Any) -> dict[str, Any]:
+    inner, outer = mean[:-1], mean[1:]
+    valid = np.isfinite(inner) & np.isfinite(outer)
+    if params.threshold is None:
+        # Compare min/max to avoid overflow at high contrast. A zero
+        # denominator in a multiplicative change has no defined jump.
+        small, large = np.minimum(inner, outer), np.maximum(inner, outer)
+        ratio = _ratio(small, large)
+        eligible = valid & (small > 0) & (ratio <= 1 / _scalar(params.min_jump, "1", "min_jump"))
+        score = np.where(eligible, ratio, np.inf)
+    else:
+        cut = _scalar(params.threshold, params.field_units, "threshold")
+        eligible = valid & ((inner >= cut) != (outer >= cut))
+        score = np.where(eligible, 0.0, np.inf)
+    hit = np.any(eligible, axis=0)
+    indices = np.argmin(score[:, hit], axis=0) if np.any(hit) else np.empty(0, dtype=np.intp)
+    candidates = np.full(len(weights), np.nan)
+    candidates[hit] = edges[indices + 1]
+    votes = np.bincount(indices, weights=weights[hit], minlength=len(inner)).astype(float)
+    return {
+        "candidate_radius": SimArray(candidates, "kpc"),
+        "candidate_fraction": float(weights[hit].sum()),
+        "vote_fraction": votes,
+        "pair_coverage": valid @ weights,
+    }
+
+
+@PropertyBase.dataclass
+class DirectionalCGM(PropertyBase[dict[str, Any]]):
+    """Measure mass-weighted gas fields in spherical shells and angular cells.
+
+    Centre, unwrap and select gas upstream. Bare radial_edges use position
+    units. Half-open shells exclude the final edge. The origin has no
+    direction and is omitted. Particles go to the nearest supplied unit
+    three-vector by angle, with ties resolved in input order. solid_angles
+    are positive quadrature weights in sr. They affect coverage and votes,
+    never a cell's mass. Provide weights appropriate for the angular grid.
+
+    count, mass (Msol) and mean have shape (shell, direction). Use a
+    nonnegative field in field_units. Zero mass gives NaN. coverage and
+    pair_coverage give the fractions of supplied solid angle with a defined
+    mean in each shell and in each adjacent pair respectively.
+
+    Each direction votes once for the common edge of the adjacent positive
+    means with the greatest multiplicative contrast at least min_jump.
+    With threshold, vote instead for the first adjacent crossing in either
+    direction (equality is on the high side). Ties favour smaller radii.
+    Gaps are never bridged. candidate_radius is NaN for no vote. vote_fraction
+    at each internal edge and candidate_fraction over all edges both use
+    the full supplied solid angle. These are candidate boundaries only.
+    Shock identification requires separate physical diagnostics.
+    """
+
+    signature_name = "pynbodyext.properties.DirectionalCGM"
+
+    radial_edges: Param[Any] = Param(field_name="pos")
+    directions: Any = Param.static()
+    solid_angles: Any = Param.static()
+    field: str = Param.static(default="temp", kw_only=True)
+    field_units: str = Param.static(default="K", kw_only=True)
+    threshold: Any = Param.static(default=None, kw_only=True)
+    min_jump: float = Param.static(default=2.0, kw_only=True)
+
+    def __post_init__(self) -> None:
+        freeze_axis(self, "radial_edges")
+        _check_names(self.field, self.field_units)
+        if _scalar(self.min_jump, "1", "min_jump") <= 1:
+            raise ValueError("min_jump must exceed one.")
+        axes, omega = _angular_grid(self.directions, self.solid_angles)
+        # Preserve the grid itself in the recipe, including for large arrays.
+        self.directions = tuple(tuple(map(float, row)) for row in axes)
+        self.solid_angles = tuple(map(float, omega))
+        record_init_value(self, "directions", self.directions)
+        record_init_value(self, "solid_angles", self.solid_angles)
+
+    def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
+        return resolve_shell_params(runtime, super().resolve_params(runtime))
+
+    def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        if len(sim.gas) != len(sim):
+            raise ValueError("Select gas before measuring directional profiles.")
+        edges = _boundaries(params.radial_edges, "radial_edges")
+        if len(edges) < 2 or edges[0] < 0:
+            raise ValueError("Supply at least two nonnegative radial_edges.")
+        axis = BinAxis("r", "r", edges[:-1], edges[1:], include_rightmost=False)
+        axes = np.asarray(params.directions)
+        axes /= np.linalg.norm(axes, axis=1)[:, None]
+        omega = np.asarray(params.solid_angles)
+        weights = omega / omega.sum()
+        pos = sim["pos"]
+        xyz = np.asarray(pos, dtype=float)
+        if not np.isfinite(xyz).all():
+            raise ValueError("Positions must be finite.")
+        radius = np.hypot.reduce(xyz, axis=1)
+        shells, inside = axis.assign(radius)
+        inside &= radius > 0
+        cell = _nearest(xyz[inside], axes)
+        group = shells[inside] * len(axes) + cell
+        shape = (axis.nbins, len(axes))
+        size = axis.nbins * len(axes)
+        mass = gas_scalar(sim, "mass", "Msol")[inside]
+        values = gas_scalar(sim, params.field, params.field_units)[inside]
+        amounts = np.bincount(group, weights=mass, minlength=size).reshape(shape).astype(float, copy=False)
+        weighted = np.bincount(group, weights=values * mass, minlength=size).reshape(shape).astype(float, copy=False)
+        mean = _ratio(weighted, amounts)
+        physical = edges * pos.units.ratio("kpc", **sim.conversion_context())
+        return {
+            "directions": axes,
+            "profile_axes": {"count": 0, "mass": 0, "mean": 0, "coverage": 0},
+            "profile_definition": {
+                "field": params.field,
+                "directions": params.directions,
+                "solid_angles": params.solid_angles,
+            },
+            "solid_angles": SimArray(omega, "sr"),
+            "radial_edges": SimArray(physical, "kpc"),
+            "field": params.field,
+            "count": np.bincount(group, minlength=size).reshape(shape),
+            "mass": SimArray(amounts, "Msol"),
+            "mean": SimArray(mean, params.field_units),
+            "coverage": (amounts > 0) @ weights,
+            **_candidates(mean, physical, weights, params),
+        }

@@ -1,0 +1,25 @@
+{
+  "id": "FEAT-0039",
+  "type": "feature",
+  "status": "review",
+  "title_en": "Extend simulation measurements for stars, gas, catalogues and spectra",
+  "title_zh": "扩展恒星、气体、目录与光谱的模拟测量",
+  "owner": "",
+  "issue": 0,
+  "created": "2026-12-20",
+  "updated": "2026-12-20",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": [
+    "FEAT-0034",
+    "FEAT-0035",
+    "FEAT-0036",
+    "FEAT-0037",
+    "FEAT-0038"
+  ],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

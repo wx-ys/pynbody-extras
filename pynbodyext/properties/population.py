@@ -256,7 +256,11 @@ def _profile_grid(profile: Any) -> tuple[np.ndarray, np.ndarray | None, Any]:
     if "temperature_cuts" in profile:
         cuts = temperature_cuts(_array(profile["temperature_cuts"], "temperature_cuts", "K"))
     if "radial_edges" in profile:
-        return _array(profile["radial_edges"], "radial_edges", "kpc"), cuts, "radial_edges"
+        return (
+            _array(profile["radial_edges"], "radial_edges", "kpc"),
+            cuts,
+            ("radial_edges", profile.get("profile_definition")),
+        )
     lo = _array(profile["r_min"], "r_min", "kpc")
     hi = _array(profile["r_max"], "r_max", "kpc")
     if not len(lo) or lo.shape != hi.shape or not np.array_equal(lo[1:], hi[:-1]):
@@ -312,6 +316,15 @@ def _profile_percentiles(array: np.ndarray, levels: tuple[float, ...]) -> tuple[
     return result, counts
 
 
+def _radial_field(profile: Any, field: str) -> Any:
+    """Move declared ring axes first, rejecting non-profile outputs of the same length."""
+    if isinstance(profile, Mapping) and "profile_axes" in profile:
+        if field not in profile["profile_axes"]:
+            raise ValueError(f"{field} is not a radial measurement.")
+        return np.moveaxis(profile[field], profile["profile_axes"][field], 0)
+    return profile[field]
+
+
 def _aligned_profiles(
     rows: list[Any], field: str, scales_kpc: ArrayLike | None, coarsen_to: ArrayLike | None, weight_field: str | None
 ) -> tuple[np.ndarray, SimArray | None, np.ndarray, list[int]]:
@@ -336,7 +349,7 @@ def _aligned_profiles(
         current = _boundaries(edges / scale, "radial grid")
         if len(current) < 2 or current[0] < 0:
             raise ValueError("A radial grid must contain at least two nonnegative edges.")
-        data = profile[field]
+        data = _radial_field(profile, field)
         if not samples:
             unit, cuts, grid, kind = _unit(data), phases, current if target is None else target, geometry
         if geometry != kind:
@@ -357,7 +370,7 @@ def _aligned_profiles(
         if not values.ndim or len(values) != len(current) - 1 or (samples and samples[0].shape[1:] != values.shape[1:]):
             raise ValueError("Profile shapes must match the grid and each other.")
         if target is not None:
-            weights = profile[weight_field] if weight_field is not None else None
+            weights = _radial_field(profile, weight_field) if weight_field is not None else None
             values = _coarsen(values, current, target, weights)
         samples.append(values)
         available.append(i)

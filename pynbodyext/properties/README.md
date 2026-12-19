@@ -49,10 +49,22 @@ moments, axes = result.value["frame"]
 | 马赫数、速度梯度和结构函数 | [turbulence.py](turbulence.py) 中的 `Turbulence` 和 `VelocityStructureFunction` |
 | 多能段光度、光子率和硬度比 | [xray.py](xray.py) 中的 `XRayBands` 和 `xray_band_table` |
 | 磁压、等离子体 β 和阿尔芬马赫数 | [magnetism.py](magnetism.py) 中的 `MagneticDiagnostics` |
+| 恒星多波段光度半径、颜色和等亮度区域 | [photometry.py](photometry.py) 中的 `StellarPhotometry` 和 `isophote_shape` |
+| X 射线与 SZ 孔径积分、峰位和质心偏移 | [apertures.py](apertures.py) 中的 `GasAperture` 和 `gas_aperture` |
+| 自由落体、冷却时间及迭代解绑 | [freefall.py](freefall.py) 中的 `FreeFallProfile` 和 [unbinding.py](unbinding.py) 中的 `IterativeUnbinding` |
+| 风的速度分位数、动量通量与方向分辨的气体剖面 | [winds.py](winds.py) 中的 `WindProfile` 和 [directional.py](directional.py) 中的 `DirectionalCGM` |
+| 粒子归属、低分辨率污染和示踪粒子关联 | [membership.py](membership.py) 中的 `particle_membership`、`zoom_contamination` 和 `map_tracer_parents` |
+| 跨目录匹配和外部对应表 | [crossmatch.py](crossmatch.py) 中的 `crossmatch_catalogues` 和 `external_matches` |
+| 周期聚类与邻居红星系比例 | [clustering.py](clustering.py) 中的 `periodic_correlation` 和 `neighbour_red_fraction` |
+| 黑洞吸积、爱丁顿比和模型功率 | [accretion.py](accretion.py) 中的 `BlackHoleAccretion` 和 `black_hole_accretion` |
+| 吸收线与柱密度分布 | [absorption.py](absorption.py) 中的 `absorption_line`、`SightlineAbsorption`、`sightline_absorption` 和 `column_density_distribution` |
+| Voigt 轮廓与仪器展宽 | [line_profiles.py](line_profiles.py) 中的 `voigt_spectrum` |
+| 周期速度场的压缩与旋转能谱 | [velocity_spectrum.py](velocity_spectrum.py) 中的 `velocity_spectrum` |
 | 多组分角动量偏离、逆行质量占比、径向剖面 | [spin.py](spin.py) 中的 `SpinProfile` 和 `spin_angle_deg` |
 | 沿主分支测量盘翻转 | [evolution.py](evolution.py) 中的 `spin_flips`，保留缺测区间 |
 | 孤立选区的自引力势能、质心系动能、气体内能和总能量 | [binding.py](binding.py) 中的 `SelfBinding` |
 
+[模拟测量示例](../../docs/simulation_measurements.zh-CN.md) 演示多波段测光、孔径、引力、目录与光谱分析。
 [星系样本示例](../../docs/galaxy_populations.zh-CN.md) 展示样本、剖面及离线组装历史的联合分析。
 [联合示例](../../docs/galaxy_diagnostics.zh-CN.md) 介绍参考系、物理单位、分箱边界和束缚判据。
 [气体与演化史示例](../../docs/gas_and_histories.zh-CN.md) 介绍投影信号、穿越区间与并合测量。

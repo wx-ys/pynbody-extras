@@ -213,6 +213,12 @@ measure abundances, halo pressure support, ram pressure and neighbouring
 galaxies. Compare gas clumps, velocity gradients and magnetic fields with
 velocity-resolved cubes, finite sightlines and multi-band X-ray maps.
 
+### Simulation measurements
+
+The [worked examples](docs/simulation_measurements.md) connect multi-band light
+radii, gas apertures, directional winds and free-fall times to catalogue matching,
+periodic clustering, black-hole power, absorption profiles and velocity spectra.
+
 ### Comparing galaxy populations
 
 The [population examples](docs/galaxy_populations.md) connect stratified samples,

@@ -1,13 +1,19 @@
 """Property calculators backed by the new calculator framework."""
 
+from .absorption import SightlineAbsorption, absorption_line, column_density_distribution, sightline_absorption
 from .abundance import AbundanceProfile
+from .accretion import BlackHoleAccretion, black_hole_accretion
+from .apertures import GasAperture, gas_aperture
 from .assembly import AssemblyHistory, FirstCrossing, InfallHistory, assembly_history, first_infall
 from .base import ParamContain, ParamSum, PropertyBase, RadiusAtSurfaceDensity, SurfaceDensity, VolumeDensity
 from .binding import SelfBinding
 from .cgm import CGMProfile
 from .chemistry import ChemicalEvolution
 from .clumps import ImageClumps, ParticleClumps, segment_image
+from .clustering import NeighbourRedFraction, PeriodicCorrelation, neighbour_red_fraction, periodic_correlation
 from .columns import ColumnDensity, CoveringFraction, covering_fraction
+from .crossmatch import CatalogueMatches, CataloguePair, crossmatch_catalogues, external_matches
+from .directional import DirectionalCGM
 from .environment import (
     CenterOffset,
     NeighbourDensity,
@@ -20,13 +26,24 @@ from .equilibrium import HaloEquilibrium
 from .events import EvolutionEvent, merger_changes, threshold_crossings
 from .evolution import SpinChange, spin_flips
 from .flows import MassLoading, PlanarTransport, RadialMassFlux, RadialTransport
+from .freefall import FreeFallProfile
 from .generic import AngMomVec, CenPos, CenVel, KappaRot, KappaRotMean, SpinParam, VirialRadius
 from .inertia import InertiaTensor, PrincipalAxes
 from .kinematics import ProjectedKinematics, combine_kinematics
+from .line_profiles import voigt_spectrum
 from .magnetism import MagneticDiagnostics
 from .matching import ControlMatch, StratifiedSample, match_controls, stratified_sample
+from .membership import (
+    ParticleMembership,
+    TracerParent,
+    ZoomContamination,
+    map_tracer_parents,
+    particle_membership,
+    zoom_contamination,
+)
 from .neighbours import NeighbourEnvironment, neighbour_environment
 from .observables import GasProjection, gas_projection_image
+from .photometry import StellarPhotometry, isophote_shape
 from .population import (
     ConditionalPercentiles,
     MassFunction,
@@ -45,10 +62,43 @@ from .spin import SpinProfile, spin_angle_deg
 from .star_formation import StarFormationHistory, StarFormationLaw, StarFormationRate
 from .trajectories import ParticleSample, ParticleTrajectories, RecyclingEvent, particle_trajectories
 from .turbulence import Turbulence, VelocityStructureFunction
+from .unbinding import IterativeUnbinding
+from .velocity_spectrum import velocity_spectrum
 from .windows import EventStack, EventWindow, event_windows, quenching_events, stack_events
+from .winds import WindProfile
 from .xray import XRayBands, xray_band_table
 
 __all__ = [
+    "SightlineAbsorption",
+    "absorption_line",
+    "column_density_distribution",
+    "sightline_absorption",
+    "BlackHoleAccretion",
+    "black_hole_accretion",
+    "GasAperture",
+    "gas_aperture",
+    "NeighbourRedFraction",
+    "PeriodicCorrelation",
+    "neighbour_red_fraction",
+    "periodic_correlation",
+    "CatalogueMatches",
+    "CataloguePair",
+    "crossmatch_catalogues",
+    "external_matches",
+    "DirectionalCGM",
+    "FreeFallProfile",
+    "voigt_spectrum",
+    "ParticleMembership",
+    "TracerParent",
+    "ZoomContamination",
+    "map_tracer_parents",
+    "particle_membership",
+    "zoom_contamination",
+    "StellarPhotometry",
+    "isophote_shape",
+    "IterativeUnbinding",
+    "velocity_spectrum",
+    "WindProfile",
     "AssemblyHistory",
     "FirstCrossing",
     "InfallHistory",
