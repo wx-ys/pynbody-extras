@@ -983,7 +983,12 @@ def _number_density(bins: BinNDResult) -> np.ndarray:
 
 @BinNDResult.derived("enclosed_mass")
 def _enclosed_mass(bins: BinNDResult) -> np.ndarray:
-    return bins["mass.sum"].cumsum()
+    """Accumulate a profile's mass, preserving invalid masses in occupied shells."""
+    mass = bins["mass.sum"]
+    if bins.ndim == 1:
+        mass = mass.copy()
+        mass[bins["count"] == 0] = 0.0
+    return mass.cumsum()
 
 
 @BinNDResult.derived("gas_fraction", condition=_has_family("gas"), allow_sph=True)

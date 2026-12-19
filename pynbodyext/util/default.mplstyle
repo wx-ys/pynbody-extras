@@ -1,4 +1,4 @@
-# A combined default style based on SciencePlots and yt plot styles
+# Default plotting style for pynbodyext
 # basic usage (requires matplotlib 3.7+)
 # >>> import matplotlib.pyplot as plt
 # >>> plt.style.use("pynbodyext.util.default")

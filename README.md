@@ -248,6 +248,9 @@ profile = r(sim)
 profile["count"]              # particles per bin
 profile["vz.mean"]            # the `mean` of the `vz` array
 profile["vz.abs.mean@mass"]   # transform |vz|, then the mass-weighted mean
+profile["vz.sum@mass"]        # line-of-sight momentum
+profile["vz.disp@mass"]       # mass-weighted population dispersion
+profile["enclosed_mass"]      # cumulative mass through each shell
 profile["mass.sum"].plot()
 (profile["mass.sum"] / profile["count"]).plot()  # arithmetic keeps the type: still a map
 
@@ -260,8 +263,15 @@ bins2d = (Bin1D("x", vmin="-30 kpc", vmax="30 kpc", nbins=128, alias="x")
 ```
 
 The statistics are `sum`, `mean`, `median`, `rms`, `disp` and percentiles
-(`pXX`); the transforms `abs`, `log`, `log10`, `sqrt`, `square`; `count` needs no
-field; and `@<field>` may be any array the snapshot carries.
+(`pXX`). A weighted sum has the product units of the field and weight.
+Normalized statistics retain the transformed field units. An empty shell
+contributes zero to a 1-D `enclosed_mass` profile. Its own `mass.sum` stays
+NaN, and an invalid mass in an occupied shell still propagates.
+
+Transforms run on individual particle values. `abs` preserves units, and
+`square` and `sqrt` use pynbody's unit arithmetic. `log` and `log10` give
+dimensionless values relative to one current input unit. Convert fields to
+the same units before comparing logarithms across snapshots.
 
 Smoothing the particles with their SPH kernel instead of counting them in a cell
 is the same queries again, for a map that stays smooth where the bins are sparse:
@@ -275,11 +285,11 @@ bins2d.sph_render["mass.sum.density"] # a derived density, smoothed before the r
 bins2d.sph_render["gas_fraction"]     # a derived property declared allow_sph=True
 ```
 
-It needs two or three spatial axes with evenly spaced bins (`x`/`y`, plus `z`).
-The statistic picks the engine: the kernel sums (`count`, `sum`, `mean`, `rms`,
-`disp`) are accumulated by pynbody's C renderer, while the quantiles (`median`,
-`pXX`) scatter every particle over the cells its kernel reaches — exact, about a
-dozen times a kernel sum, and they warn when the scatter would be huge. Derived
+It needs two or three distinct spatial axes with evenly spaced bins.
+Pynbody's C renderer accumulates `count`, `sum`, `mean` and `rms`.
+Dispersion and quantiles use kernel-weighted neighbours in blocks of rows.
+Centering velocities in each cell preserves small dispersions at large bulk
+speeds. This takes extra time and memory on densely sampled grids. Derived
 densities (`mass.sum.density`) and properties declared `allow_sph=True`
 (`gas_fraction`, `number_density`) are answered the same way, by re-running their
 own definition against the smoothed queries. Every particle needs a smoothing

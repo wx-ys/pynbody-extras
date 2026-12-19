@@ -138,7 +138,7 @@ def position_array(sim: Any, axes: dict[str, Any]) -> np.ndarray:
     """The particle positions, in the axes' own units."""
     position = sim["pos"]
     units = getattr(position, "units", None)
-    axis_units = getattr(axes["x"], "units", None)
+    axis_units = getattr(axes["x"] if "x" in axes else axes["y"], "units", None)
     if units is not None and axis_units is not None and units != axis_units:
         position = position.in_units(axis_units)
     return np.asarray(position, dtype=float)
@@ -215,13 +215,15 @@ def images(plan: dict[str, Any], smoothing: np.ndarray) -> tuple[np.ndarray, np.
             picked = np.flatnonzero(reaches)
             parts.append(picked)
             shifts.append(np.tile(shift, (len(picked), 1)))
+    if not parts:
+        return np.empty(0, dtype=np.intp), np.empty((0, len(present)))
     return np.concatenate(parts), np.concatenate(shifts)
 
 
 def to_axis_order(rendered: np.ndarray, plan: dict[str, Any], model_axes: Any) -> np.ndarray:
     """Reorder an ``(x, y[, z])`` grid into the result's own axis order."""
     order = [plan["present"].index(str(axis.prop)) for axis in model_axes]
-    return np.transpose(rendered, np.argsort(order))
+    return np.transpose(rendered, order)
 
 
 @dataclass(frozen=True, slots=True)

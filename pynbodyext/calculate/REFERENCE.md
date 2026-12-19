@@ -134,6 +134,11 @@ The value-only batch path omits collection. [ADR-023](../../docs/adr/0023-select
 - Ordered eager queries belong to the grid recipe. Live bin caches are local
   to the parent selection path. A saved grid is a snapshot of materialized
   fields, including dependencies, at one pinned version.
+- [BUG-0022](../../docs/work/BUG-0022/en.md) records `bin_query_version=1`
+  for nonempty `active` queries. Recreate eager recipes from their constructors
+  to calculate under the new key. Old keys still address historical values.
+  A bare grid retains its key. To replace previously saved lazy measurements,
+  rerun on the particles without reuse, request the fields and save a new version.
 - `bins/archive.py` owns the shared grid and the field inventory.
   `ValueCodec` owns the array representation. A `SavedBins` cannot load
   particles or compute missing data. `Database.describe(ref)` reads the

@@ -20,7 +20,7 @@ contributes with the weight
 
 where ``W`` is pynbody's kernel (normalised so that ``∫ W dV = 1``), ``h_i`` is the
 particle's smoothing length and ``V_cell`` the cell's volume (area, for a
-two-dimensional projection).  The weights are dimensionless.  Two consequences of
+two-dimensional projection).  The kernel times cell volume is dimensionless.  Two consequences of
 that sum are worth knowing, because both differ from the strict query:
 
 - **A render of a subregion is a genuine SPH estimate of that subregion**, so it
@@ -38,19 +38,22 @@ With those in mind:
 
 - ``count`` is that sum — a *kernel-integrated* count, fractional by nature
   (``0.37`` particles may land in a cell), unlike ``bins["count"]``;
-- ``sum`` is ``Σ_i w_ij f_i``, with the units of ``f`` (so
-  ``sph_render["mass.sum"]`` is a mass per cell, like ``bins["mass.sum"]``);
-- ``mean`` (and ``rms``, ``disp``) are the weighted versions, ``Σ w f / Σ w``,
-  which also carries the units of ``f``; ``@mass`` weights them by mass exactly
-  as it does for a strict query;
+- ``sum`` is ``Σ_i w_ij f_i``, with the units of ``f`` times those of any explicit
+  weight (so ``sph_render["vz.sum@mass"]`` is momentum per cell);
+- ``mean`` is ``Σ w f / Σ w``. The RMS averages squares before taking the
+  square root. The dispersion uses squared deviations from the local mean.
+  All three retain the units of ``f`` even with an explicit weight;
 - ``transform``s act on the *particle* values before smoothing, so
   ``"vz.abs.mean@mass"`` is the mass-weighted mean of ``|vz|``.
 
 The statistic picks the engine, so there is no mode to remember:
 
-- **the kernel sums** — ``count``, ``sum`` and the mean-likes (``mean``, ``rms``,
-  ``disp``) — accumulate over the whole kernel support, which is what pynbody's
-  renderer does in C.  They are exact and cheap;
+- **the kernel sums** — ``count``, ``sum``, ``mean`` and ``rms`` — accumulate
+  over the whole kernel support with pynbody's C renderer;
+- **dispersion** — ``disp`` — uses the strict query's centred second moment
+  on each cell's kernel-weighted neighbours. Scattering the same pairs as
+  the quantiles preserves small dispersions even when different cells have
+  very large velocities in opposite directions;
 - **the quantiles** — ``median`` and the percentiles ``pXX`` — are weighted
   quantiles over **every particle the kernel reaches**, since a quantile is not
   linear in the weights and so cannot be a kernel sum.  They are built by
@@ -206,15 +209,16 @@ from .statistics import (
     Median,
     Percentile,
     Sum,
-    apply_pipeline,
     bucketed_weighted_percentiles,
     parse_pipeline_key,
+    prepare_statistic,
 )
 
 if TYPE_CHECKING:
 
     from pynbody.sph.kernels import KernelBase
 
+    from ._sph_geometry import SlabGrid
     from .arrays import BinsArray
     from .registries import BinDerivedSpec
     from .result import BinNDResult
@@ -222,17 +226,20 @@ if TYPE_CHECKING:
 __all__ = ["BinSphRenderMixin", "SphRender"]
 
 #: Statistics built from one or two kernel sums (no neighbour lists needed).
-_SUM_STATISTICS = (Sum, Mean, RMS, Dispersion)
+_SUM_STATISTICS = (Sum, Mean, RMS)
 
-#: Statistics that need the per-cell neighbour lists: a weighted quantile.
-_QUANTILE_STATISTICS = (Median, Percentile)
+#: Statistics that need each cell's weighted neighbours.
+_SCATTER_STATISTICS = (Dispersion, Median, Percentile)
 
-#: Rows of cells the quantile engine scatters at a time.  Peak memory is set by the
+#: Rows of cells the scatter engine handles at a time.  Peak memory is set by the
 #: particle-cell pairs inside one slab, so this trades passes over the particles
 #: for memory.
 _SLAB_ROWS = 32
 
-#: Particle-cell pairs in one quantile before we warn about the cost.
+#: Target pairs per slab. A single crowded row may exceed this budget.
+_PAIR_BUDGET = 1_000_000
+
+#: Particle-cell pairs in one scatter before we warn about the cost.
 _ENTRY_WARNING = 50_000_000
 
 #: Where a render gets its smoothing lengths: the snapshot's own array, or a
@@ -417,21 +424,21 @@ class SphRender:
             weights = None
         else:
             field, transforms, statistic, weight = parsed
-            if not isinstance(statistic, _SUM_STATISTICS + _QUANTILE_STATISTICS):
+            if not isinstance(statistic, _SUM_STATISTICS + _SCATTER_STATISTICS):
                 raise NotImplementedError(
                     f"sph_render does not support the {statistic.key!r} statistic: it is neither a ratio "
                     "of kernel sums nor a weighted quantile. Use 'sum', 'mean', 'rms', 'disp', 'median' "
                     "or 'pXX'."
                 )
-            raw = sim[field]
-            units = getattr(raw, "units", None)
-            values = apply_pipeline(np.asarray(raw, dtype=float), transforms)
-            weights = None if weight is None else np.asarray(sim[weight], dtype=float)
+            values, weights, units = prepare_statistic(
+                sim[field], transforms, statistic, None if weight is None else sim[weight]
+            )
 
         out = np.asarray(self._statistic(statistic, values, weights), dtype=float)
         result = _wrap(self._result, out, name=key, field=field, mode=statistic.key)
         if units is not None:
             result.units = units
+            result.sim = sim
         return result
 
     # ---------------------------------------------------------------- derived
@@ -493,10 +500,10 @@ class SphRender:
         )
 
     def _statistic(self, statistic: Any, values: np.ndarray, weights: np.ndarray | None) -> np.ndarray:
-        """One kernel sum for ``sum``/``count``, a ratio of two for the mean-likes."""
-        if isinstance(statistic, _QUANTILE_STATISTICS):
+        """Choose between direct kernel sums and reducing the scattered pairs."""
+        if isinstance(statistic, _SCATTER_STATISTICS):
             plan = self._layout()
-            return to_axis_order(self._quantile(statistic, values, weights, plan), plan, self._result.model.axes)
+            return to_axis_order(self._scatter(statistic, values, weights, plan), plan, self._result.model.axes)
         weight = np.ones_like(values) if weights is None else weights
         if isinstance(statistic, Sum):
             return self._render(values * weight)
@@ -508,81 +515,84 @@ class SphRender:
                 return self._render(values * weight) / total
             if isinstance(statistic, RMS):
                 return np.sqrt(self._render(values * values * weight) / total)
-            if isinstance(statistic, Dispersion):
-                mean = self._render(values * weight) / total
-                square = self._render(values * values * weight) / total
-                return np.sqrt(np.clip(square - mean * mean, 0.0, None))
         raise TypeError(f"{statistic!r} has no kernel-weighted form.")
 
-    def _quantile(
-        self, statistic: Percentile | Median, values: np.ndarray, weights: np.ndarray | None, plan: dict[str, Any]
+    def _scatter(
+        self,
+        statistic: Dispersion | Percentile | Median,
+        values: np.ndarray,
+        weights: np.ndarray | None,
+        plan: dict[str, Any],
     ) -> np.ndarray:
-        r"""A kernel-weighted quantile per cell, from every particle the kernel reaches.
-
-        A quantile is not linear in the weights, so — unlike the kernel sums, which
-        pynbody's renderer accumulates cell by cell on the fly — it needs each
-        cell's *set* of ``(value, weight)`` pairs.  Those come from scattering: every
-        particle lays its kernel over the cells it touches, exactly as the renderer
-        does internally, its periodic images included, so a cell sees the same
-        neighbours the kernel sums see and nothing is truncated.
-
-        The pairs are reduced one *slab* of cells at a time, which bounds peak
-        memory by the slab rather than the grid; within a slab they are sorted
-        cell-major and handed to :func:`~.statistics.weighted_percentiles` with a
-        length per cell, so no padding to the busiest cell is needed.  The
-        definition is therefore the strict query's own, only smoothed:
-        ``"vz.abs.p16@mass"`` is the mass-weighted 16th percentile of ``|vz|`` over
-        everything the kernel reaches.
-        """
-        present = plan["present"]
-        shape = tuple(plan["axes"][prop].nbins for prop in present)
+        """Reduce kernel-weighted neighbours, including periodic images, one slab at a time."""
         grid = slab_grid(plan)
-        widths = list(grid.widths)
-        quantity = np.asarray(values, dtype=float)
-        extra = np.ones_like(quantity) if weights is None else np.asarray(weights, dtype=float)
-
-        particle, shift = images(plan, self._smoothing(plan["smooth"]))
-        position = plan["position"][particle][:, list(grid.columns)] + shift
-        smoothing = self._smoothing(plan["smooth"])[particle]
+        shape = grid.shape
+        smoothing = self._smoothing(plan["smooth"])
+        if values.shape != smoothing.shape or (weights is not None and weights.shape != smoothing.shape):
+            raise ValueError("SPH scatter requires one scalar value and weight per particle.")
+        kernel = self._kernel(projected=len(shape) == 2)
+        particle, shift = images(plan, smoothing)
+        if not len(particle):
+            return np.full(shape, np.nan)
+        position = np.ascontiguousarray(plan["position"][particle][:, grid.columns] + shift)
+        smoothing = smoothing[particle]
         support = 2.0 * smoothing
-        value = quantity[particle]
-        weight = extra[particle]
-        kernel = self._kernel(projected=len(present) == 2)
+        value = values[particle]
+        weight = np.ones_like(value) if weights is None else weights[particle]
         measure = plan["measure"]
-        self._warn_if_expensive(position, support, widths, shape)
 
         out = np.empty(shape, dtype=float)
         row = grid.strides[0]
-        for low in range(0, shape[0], _SLAB_ROWS):
-            high = min(low + _SLAB_ROWS, shape[0])
+        for low, high in self._slabs(position, support, grid):
             slab_cells = (high - low) * row
             cell, entry_value, entry_weight = pairs_for_slab(
                 position, smoothing, support, value, weight, grid, low, high, kernel, measure
             )
-            # Bucketing reduces the slab in O(pairs) instead of ordering it; the
-            # answer is the same one :func:`weighted_percentiles` gives.
-            bins = int(np.clip(_BUCKET_BUDGET // max(slab_cells, 1), _MIN_BUCKETS, _MAX_BUCKETS))
-            reduced = bucketed_weighted_percentiles(
-                entry_value, entry_weight, statistic.percentile, sample_of=cell, samples=slab_cells, bins=bins
-            )
+            if isinstance(statistic, Dispersion):
+                # The pair builder visits a bounding box. Its corners outside
+                # the kernel must not contribute, even for a non-finite value.
+                active = entry_weight != 0
+                reduced = statistic.vectorized_call(entry_value[active], cell[active], entry_weight[active], slab_cells)
+            else:
+                bins = int(np.clip(_BUCKET_BUDGET // max(slab_cells, 1), _MIN_BUCKETS, _MAX_BUCKETS))
+                reduced = bucketed_weighted_percentiles(
+                    entry_value, entry_weight, statistic.percentile, sample_of=cell, samples=slab_cells, bins=bins
+                )
             out[low:high] = np.asarray(reduced, dtype=float).reshape((high - low, *shape[1:]))
+            del cell, entry_value, entry_weight
         return out
 
-    def _warn_if_expensive(
-        self, position: np.ndarray, support: np.ndarray, widths: list[float], shape: tuple[int, ...]
-    ) -> None:
-        """Warn when a scatter would touch an unreasonable number of pairs."""
-        reach = np.ones(len(position), dtype=float)
-        for axis, width in enumerate(widths):
-            reach *= np.clip(np.ceil(2.0 * support / width) + 1.0, 0.0, float(shape[axis]))
-        entries = float(reach.sum())
+    @staticmethod
+    def _slabs(position: np.ndarray, support: np.ndarray, grid: SlabGrid) -> list[tuple[int, int]]:
+        """Keep complete cells together while limiting the temporary pair arrays."""
+        rows = grid.shape[0]
+        # Each particle contributes its transverse footprint to a contiguous
+        # range of rows. Count the start and end once, then sum along the grid.
+        footprint = np.ones(len(position))
+        for axis in range(1, len(grid.shape)):
+            footprint *= np.minimum(np.ceil(2.0 * support / grid.widths[axis]) + 1, grid.shape[axis])
+        first = np.floor((position[:, 0] - support - grid.origins[0]) / grid.widths[0])
+        stop = np.ceil((position[:, 0] + support - grid.origins[0]) / grid.widths[0])
+        changes = np.bincount(first.clip(0, rows).astype(np.intp), weights=footprint, minlength=rows + 1)
+        changes -= np.bincount(stop.clip(0, rows).astype(np.intp), weights=footprint, minlength=rows + 1)
+        pairs = np.cumsum(changes[:-1])
+        entries = float(pairs.sum())
         if entries > _ENTRY_WARNING:
             warnings.warn(
                 f"this sph_render scatters about {entries / 1e6:.0f} million particle-cell pairs: the smoothing "
-                "lengths are large next to the cells. Use smooth_floor, or a coarser grid, to bound it.",
+                "lengths are large next to the cells. Use a coarser grid to reduce the cost.",
                 UserWarning,
                 stacklevel=3,
             )
+        slabs = []
+        low, size = 0, 0.0
+        for index, count in enumerate(pairs):
+            if index > low and (index - low >= _SLAB_ROWS or size + count > _PAIR_BUDGET):
+                slabs.append((low, index))
+                low, size = index, 0.0
+            size += count
+        slabs.append((low, rows))
+        return slabs
 
     # ------------------------------------------------------------------ plan
     def _layout(self) -> dict[str, Any]:
@@ -696,10 +706,9 @@ class BinSphRenderMixin:
         sub-result.
 
         The statistic picks the engine.  The kernel sums (``count``, ``sum``,
-        ``mean``, ``rms``, ``disp``) are accumulated by pynbody's C renderer and
-        are exact and cheap; the quantiles (``median``, ``pXX``) are not kernel
-        sums, so they scatter every particle over the cells its kernel reaches —
-        exact, and about a dozen kernel sums.  Both answer ``bins[...]``'s own
+        ``mean``, ``rms``) are accumulated by pynbody's C renderer. Dispersion
+        and quantiles (``disp``, ``median``, ``pXX``) scatter every particle over
+        the cells its kernel reaches. Both answer ``bins[...]``'s own
         query grammar, so one view answers whatever the strict result would.  The
         result's derived properties join in too: ``"mass.sum.density"``, and any
         property registered ``allow_sph=True`` such as ``"gas_fraction"``, which

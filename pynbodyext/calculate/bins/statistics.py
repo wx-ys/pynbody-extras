@@ -38,6 +38,8 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
+from pynbody.array import SimArray
+from pynbody.units import NoUnit, Unit
 
 # The quantile engine lives in its own module; re-exported here because
 # ``bins.statistics`` is the import path the calculators and tests use.
@@ -129,7 +131,18 @@ class PipelineParser:
             fn = self._transforms.get(t)
             if fn is None:
                 raise KeyError(f"Unknown pipeline transform {t!r}. Known transforms: {sorted(self._transforms)}.")
-            out = fn(out)
+            if not isinstance(out, SimArray) or fn is np.square or fn is np.sqrt:
+                out = fn(out)
+            else:
+                # Keep the ndarray interface for registered transforms. Pynbody
+                # 2.8 returns unknown units for abs and both logarithms.
+                units = Unit("1") if fn is np.log or fn is np.log10 else out.units
+                transformed = fn(np.asarray(out))
+                out = (
+                    transformed
+                    if isinstance(transformed, SimArray)
+                    else SimArray(np.asarray(transformed), units, copy=False)
+                )
         return out
 
     def parse(self, key: str) -> tuple[str, list[str], BinStatisticBase, str | None] | None:
@@ -315,6 +328,29 @@ def parse_stat_key(key: str) -> tuple[str, str] | None:
 def apply_pipeline(arr: np.ndarray, transforms: list[str]) -> np.ndarray:
     """Apply named element-wise transforms to *arr*."""
     return PIPELINE_PARSER.apply(arr, transforms)
+
+
+def prepare_statistic(
+    values: Any, transforms: list[str], statistic: BinStatisticBase, weights: Any
+) -> tuple[np.ndarray, np.ndarray | None, Any]:
+    """Transform in pynbody units, then give the numerical reducers plain floats.
+
+    Logarithms measure the ratio to one current input unit. Only an
+    unnormalized sum keeps the weight unit in the result.
+    """
+    units = getattr(values, "units", None)
+    data = np.asarray(values, dtype=float)
+    if transforms:
+        transformed = apply_pipeline(SimArray(data, units, copy=False), transforms)
+        assert isinstance(transformed, SimArray)
+        units = transformed.units
+        data = np.asarray(transformed)
+    weight_units = getattr(weights, "units", None)
+    if isinstance(statistic, Sum) and weight_units is not None and not isinstance(weight_units, NoUnit):
+        units = weight_units if units is None or isinstance(units, NoUnit) else units * weight_units
+    return data, None if weights is None else np.asarray(weights, dtype=float), units
+
+
 def _weighted_mean(arr: np.ndarray, weights: np.ndarray | None) -> float:
     if weights is None:
         return float(np.mean(arr))
@@ -366,19 +402,22 @@ class Mean(BinStatisticBase):
 
 
 class Sum(BinStatisticBase):
-    """Unweighted sum."""
+    """Sum of values, multiplied by the supplied weights when present."""
 
     example_name = "sum"
 
     def __call__(self, arr: np.ndarray, weight: np.ndarray | None) -> float:
         if len(arr) == 0:
             return float("nan")
-        return float(np.sum(_as_float(arr)))
+        values = _as_float(arr)
+        return float(np.sum(values if weight is None else values * _as_float(weight)))
 
     def vectorized_call(
         self, values: np.ndarray, bins: np.ndarray, weights: np.ndarray | None, nbins: int
     ) -> np.ndarray:
         v = values.astype(float, copy=False)
+        if weights is not None:
+            v = v * weights
         counts, sums = _bincount_nan(bins, v, nbins)
         return np.where(counts > 0, sums, np.nan)
 
@@ -466,31 +505,45 @@ class RMS(BinStatisticBase):
 
 
 class Dispersion(BinStatisticBase):
-    """Velocity-like dispersion: ``sqrt(E[v²] - E[v]²)``."""
+    """Population dispersion from the weighted mean of squared deviations.
+
+    Work relative to a sample in each bin so a large offset cannot round
+    away the mean of a small spread. A particle with negligible weight
+    should not set the velocity origin for the rest of the bin.
+    """
 
     example_name = "disp"
 
     def __call__(self, arr: np.ndarray, weight: np.ndarray | None) -> float:
         if len(arr) == 0:
             return float("nan")
-        a = _as_float(arr)
-        sq_mean = _weighted_mean(a * a, weight)
-        mean_sq = _weighted_mean(a, weight) ** 2
-        diff = sq_mean - mean_sq
-        if diff < 0 and diff > -1e-12:
-            diff = 0.0
-        return float(np.sqrt(diff)) if diff >= 0 else float("nan")
+        values = _as_float(arr)
+        origin = values.flat[0 if weight is None else np.argmax(np.abs(weight))]
+        with np.errstate(invalid="ignore", divide="ignore"):
+            residual = values - origin
+            residual -= _weighted_mean(residual, weight)
+            return float(np.sqrt(_weighted_mean(residual * residual, weight)))
+
+    @staticmethod
+    def _origins(values: np.ndarray, bins: np.ndarray, weights: np.ndarray | None, nbins: int) -> np.ndarray:
+        """Choose the smallest sample among those with the largest weight magnitude."""
+        if weights is not None:
+            magnitude = np.abs(weights)
+            peak = np.zeros(nbins)
+            np.maximum.at(peak, bins, magnitude)
+            values = np.where(magnitude == peak[bins], values, np.inf)
+        origin = np.full(nbins, np.inf)
+        np.minimum.at(origin, bins, values)
+        return origin
 
     def vectorized_call(
         self, values: np.ndarray, bins: np.ndarray, weights: np.ndarray | None, nbins: int
     ) -> np.ndarray:
-        # Var(v) = E[v²] - E[v]² computed fully vectorised via Mean
-        mean_obj = Mean("mean")
-        sq_mean = mean_obj.vectorized_call(values * values, bins, weights, nbins)
-        mean_sq = mean_obj.vectorized_call(values, bins, weights, nbins) ** 2
-        diff = sq_mean - mean_sq
-        diff = np.where(np.abs(diff) < 1e-12, 0.0, diff)
-        return np.where(diff >= 0.0, np.sqrt(diff), np.nan)
+        mean = Mean("mean")
+        with np.errstate(invalid="ignore", divide="ignore"):
+            residual = values - self._origins(values, bins, weights, nbins)[bins]
+            residual -= mean.vectorized_call(residual, bins, weights, nbins)[bins]
+            return np.sqrt(mean.vectorized_call(residual * residual, bins, weights, nbins))
 
     @classmethod
     def valid(cls, key: str) -> Dispersion | None:
