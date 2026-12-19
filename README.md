@@ -8,6 +8,8 @@ calculators, binned profiles and ready-to-publish 2-D maps.
 **Note: This project is under active development. Feedback and contributions are welcome!**
 
 
+[Package map](pynbodyext/README.md) · [Import migration](docs/adr/0032-flat-packages-and-sql-backends.md) · [SQLite and PostgreSQL](docs/database.md#choose-a-backend)
+
 ## Save and reuse results
 
 Given a loaded `sim` and a `calculator`:
@@ -51,7 +53,8 @@ python -m pip install -e '.[image]'
 `pynbodyext-core` owns all Python/native/CSS files, including the optional ORM
 code. `pynbodyext` is a metadata-only full distribution requiring exactly the
 same core version plus SQLAlchemy >=2.0. Imports remain `pynbodyext.*`.
-Both expose `image`, `store`, `dev` and `bench` extras; `image` adds `powerbin`,
+The `postgres` extra adds SQLAlchemy and psycopg 3.
+Both also expose `image`, `store`, `dev` and `bench` extras, `image` adds `powerbin`,
 and core's `store` adds SQLAlchemy. Installing core in an existing full environment
 does not remove SQLAlchemy. `--no-deps` is not the lightweight installation path.
 The distribution names are approved but no registry publication is implied;
@@ -234,7 +237,7 @@ answers per-bin queries by name. A query reads
 optional — so `"vz.abs.mean@mass"` is *the mass-weighted mean of |vz| per bin*.
 
 ```python
-from pynbodyext.core.calculate import Bin1D
+from pynbodyext.calculate import Bin1D
 from pynbodyext.filters import FamilyFilter, Sphere
 
 # 20 equal-number bins in radius, out to 30 kpc (`mode` is "linear", "log" or

@@ -18,11 +18,11 @@ from mypy.types import CallableType, Instance, Type, get_proper_type
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-PARAM_FULLNAME = "pynbodyext.core.calculate.params.fields.Param"
+PARAM_FULLNAME = "pynbodyext.calculate.params.fields.Param"
 
 _DECORATORS = {
-    "pynbodyext.core.calculate.nodes.base.CalculatorBase.dataclass",
-    "pynbodyext.core.calculate.nodes.declarative.dataclass_calc",
+    "pynbodyext.calculate.nodes.base.CalculatorBase.dataclass",
+    "pynbodyext.calculate.nodes.declarative.dataclass_calc",
 }
 
 _CALCULATOR_CLASSES: set[str] = set()

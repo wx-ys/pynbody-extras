@@ -10,7 +10,7 @@ import pytest
 sa = pytest.importorskip("sqlalchemy")
 
 from pynbodyext import Database
-from pynbodyext.core.calculate.store import SQLAlchemyResultStore
+from pynbodyext.sql import SQLAlchemyResultStore
 from pynbodyext.orm import AnalysisRepository
 
 

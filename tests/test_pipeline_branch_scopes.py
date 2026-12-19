@@ -88,7 +88,7 @@ def test_nested_frames_and_borrowed_arrays():
 
 @pytest.mark.parametrize("errors", ["success", "raise", "collect", "collect_partial"])
 def test_nested_output_exit_keeps_external_frame(errors):
-    from pynbodyext.core.calculate import InMemoryResultStore
+    from pynbodyext.calculate import InMemoryResultStore
     from pynbodyext.transforms import ShiftPosTo
 
     cleanup = []
@@ -263,7 +263,7 @@ def test_unrestored_frame_stops_partial_run(cleanup_failure, science_fails, capl
     from pynbody.transformation import GenericTranslation
 
     from pynbodyext.calculate import TransformBase
-    from pynbodyext.core.calculate import InMemoryResultStore
+    from pynbodyext.calculate import InMemoryResultStore
 
     @TransformBase.dataclass
     class Unrestorable(TransformBase):
@@ -319,7 +319,7 @@ def test_partial_transform_chain_unwinds_known_steps():
 
 
 def test_bins_eager_queries_use_transformed_frame_and_lazy_queries_use_restored_particles():
-    from pynbodyext.core.calculate.bins.nodes import Bin1D
+    from pynbodyext.calculate.bins.nodes import Bin1D
     from pynbodyext.transforms import ShiftPosTo
 
     sim = pynbody.new(dm=3)
@@ -334,7 +334,7 @@ def test_bins_eager_queries_use_transformed_frame_and_lazy_queries_use_restored_
 
 @pytest.mark.parametrize("outer_shift", [0.0, 1.0])
 def test_eager_per_bin_calculator_restores_each_bin_before_the_next(outer_shift):
-    from pynbodyext.core.calculate.bins.nodes import Bin1D
+    from pynbodyext.calculate.bins.nodes import Bin1D
     from pynbodyext.properties import ParamSum
     from pynbodyext.transforms import ShiftPosTo
 
@@ -353,7 +353,7 @@ def test_eager_per_bin_calculator_restores_each_bin_before_the_next(outer_shift)
 
 
 def test_eager_bin_filter_restores_frame_before_sibling():
-    from pynbodyext.core.calculate.bins.nodes import Bin1D
+    from pynbodyext.calculate.bins.nodes import Bin1D
     from pynbodyext.filters import HighPass
     from pynbodyext.properties import ParamSum
     from pynbodyext.transforms import ShiftPosTo
@@ -376,7 +376,7 @@ def test_eager_bin_filter_restores_frame_before_sibling():
 
 
 def test_eager_bin_subresult_remeasures_scoped_axis_in_its_own_frame():
-    from pynbodyext.core.calculate.bins.nodes import Bin1D
+    from pynbodyext.calculate.bins.nodes import Bin1D
     from pynbodyext.filters import HighPass
     from pynbodyext.transforms import ShiftPosTo
 
@@ -398,7 +398,7 @@ def test_eager_bin_subresult_remeasures_scoped_axis_in_its_own_frame():
 
 
 def test_eager_bin_cleanup_failure_stops_the_enclosing_partial_pipeline():
-    from pynbodyext.core.calculate.bins.nodes import Bin1D
+    from pynbodyext.calculate.bins.nodes import Bin1D
     from pynbodyext.properties import ParamSum
     from pynbodyext.transforms import ShiftPosTo
 
@@ -509,7 +509,7 @@ def test_custom_transform_failure_only_continues_with_a_recoverable_frame(hook):
 
 def test_low_level_transform_result_owns_returned_handle():
     from pynbodyext.calculate import TransformBase
-    from pynbodyext.core.calculate.runtime.input import TransformResult
+    from pynbodyext.calculate.runtime.input import TransformResult
 
     @TransformBase.dataclass
     class DirectShift(TransformBase):
@@ -671,8 +671,8 @@ def test_advanced_receipt_can_declare_handle_nonrevertible(hook):
 @pytest.mark.parametrize("delegate", [False, True], ids=["own-receipt", "tracked-steps"])
 def test_custom_transform_chain_releases_its_receipt_once(delegate):
     from pynbodyext.calculate import TransformBase
-    from pynbodyext.core.calculate.nodes.transforms import TransformChain, TransformStep
-    from pynbodyext.core.calculate.runtime.input import TransformResult
+    from pynbodyext.calculate.nodes.transforms import TransformChain, TransformStep
+    from pynbodyext.calculate.runtime.input import TransformResult
 
     cleanup_calls = []
 
@@ -711,8 +711,8 @@ def test_custom_chain_restores_direct_and_delegated_steps_in_receipt_order(direc
     from dataclasses import replace
 
     from pynbodyext.calculate import TransformBase
-    from pynbodyext.core.calculate.nodes.transforms import TransformChain, TransformStep
-    from pynbodyext.core.calculate.runtime.input import TransformResult
+    from pynbodyext.calculate.nodes.transforms import TransformChain, TransformStep
+    from pynbodyext.calculate.runtime.input import TransformResult
 
     cleanup = []
 

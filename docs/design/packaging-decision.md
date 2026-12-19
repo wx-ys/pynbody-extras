@@ -29,7 +29,7 @@ core 的基础依赖保持 pynbody >=2.8.0 与 matplotlib，SQLAlchemy 为可选
 | `pynbodyext/orm/**`（代码存在；使用 ORM 需 SQLAlchemy） | core |
 | `pynbodyext/plot/**`、`gravity/**`、`util/**` | core |
 | `pynbodyext/_native*.so` / 平台等价二进制 | core |
-| `pynbodyext/core/calculate/display.css`、未来包内资源 | core |
+| `pynbodyext/calculate/display.css`、未来包内资源 | core |
 | `pynbodyext_core-*.dist-info/**` | core |
 | `pynbodyext-*.dist-info/**`，无 import 包目录 | full 元包 |
 

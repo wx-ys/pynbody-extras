@@ -16,9 +16,10 @@ pytest.importorskip("sqlalchemy")
 
 from pynbodyext import orm
 from pynbodyext.calculate import LogicalSnapshotIdentity, Pipeline, PropertyBase
-from pynbodyext.core.calculate import LambdaProperty, RunOptions
-from pynbodyext.core.calculate import interfaces
-from pynbodyext.core.calculate.store import RecordRef, SQLAlchemyResultStore
+from pynbodyext.calculate import LambdaProperty, RunOptions
+from pynbodyext.calculate import interfaces
+from pynbodyext.calculate.store import RecordRef
+from pynbodyext.sql import SQLAlchemyResultStore
 from pynbodyext.properties import ParamSum
 
 
@@ -469,7 +470,7 @@ from dataclasses import replace
 import pynbody
 from pynbodyext import orm
 from pynbodyext.properties import ParamSum
-from pynbodyext.core.calculate.store import SQLAlchemyResultStore
+from pynbodyext.sql import SQLAlchemyResultStore
 
 calls = []
 def loader(uri):

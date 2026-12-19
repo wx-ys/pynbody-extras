@@ -8,9 +8,9 @@ from typing import TYPE_CHECKING, Any, overload
 
 from sqlalchemy import inspect, select
 
-from pynbodyext.core.calculate.nodes.expr import ConstantProperty
-from pynbodyext.core.calculate.nodes.filters import FilterBase
-from pynbodyext.core.calculate.result.signature import CalculatorSignature
+from pynbodyext.calculate.nodes.expr import ConstantProperty
+from pynbodyext.calculate.nodes.filters import FilterBase
+from pynbodyext.calculate.result.signature import CalculatorSignature
 from pynbodyext.filters import FamilyFilter
 from pynbodyext.orm.models import DataObject
 
@@ -19,7 +19,7 @@ from .member_storage import metadata_json, prepare_observations, publish_origins
 from .objects import Input
 
 if TYPE_CHECKING:
-    from pynbodyext.core.calculate.runtime.selection_observations import SelectionContext
+    from pynbodyext.calculate.runtime.selection_observations import SelectionContext
 
     from .database import Database
 
@@ -58,7 +58,7 @@ class Origin:
 
     @property
     def parameters(self) -> tuple[Any, ...]:
-        from pynbodyext.core.calculate.runtime.selection_observations import ResolvedParameter
+        from pynbodyext.calculate.runtime.selection_observations import ResolvedParameter
 
         return tuple(ResolvedParameter.from_dict(p) for p in json.loads(self._row.parameters_json))
 
@@ -258,8 +258,7 @@ class Members:
         exact = source._materialized()
         consumer = _RegisterMember(0).filter(selector)
         result = consumer.run(source, mode="manual", errors="raise")
-        with db._repo.session() as session, session.begin():
-            session.connection().exec_driver_sql("BEGIN IMMEDIATE")
+        with db._repo._registration() as session:
             staged = prepare_observations(db, session, result._save_input, exact.input_id, result)
             if staged is None:
                 raise ValueError("filter did not record an exact particle selection")

@@ -10,8 +10,8 @@ import pytest
 sa = pytest.importorskip("sqlalchemy")
 
 from pynbodyext import orm
-from pynbodyext.core.calculate.runtime.sim_identity import snapshot_identity
-from pynbodyext.core.calculate.store import SQLAlchemyResultStore
+from pynbodyext.calculate.runtime.sim_identity import snapshot_identity
+from pynbodyext.sql import SQLAlchemyResultStore
 from pynbodyext.properties import ParamSum
 
 

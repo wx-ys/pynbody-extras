@@ -18,7 +18,7 @@ from native_helpers import require_native
 from pynbody import units
 from pynbody.array import SimArray
 
-from pynbodyext.core.calculate import Bin1D, BinsArray
+from pynbodyext.calculate import Bin1D, BinsArray
 
 
 def point_mass_sim() -> pynbody.SimSnap:

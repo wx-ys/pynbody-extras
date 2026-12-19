@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import logging
 
-from pynbodyext.core.calculate import TransformBase
-from pynbodyext.core.calculate.bins.nodes import Bin1D
+from pynbodyext.calculate import TransformBase
+from pynbodyext.calculate.bins.nodes import Bin1D
 
 
 @TransformBase.dataclass

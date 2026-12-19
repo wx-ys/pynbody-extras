@@ -7,7 +7,7 @@ from test_pipeline_branch_scopes import particle_snapshot
 
 import pynbodyext as pe
 from pynbodyext.calculate import CalculatorBase, Pipeline, PropertyBase
-from pynbodyext.core.calculate.result.signature import CalculatorSignature, calculator_from_signature
+from pynbodyext.calculate.result.signature import CalculatorSignature, calculator_from_signature
 from pynbodyext.filters import Disc
 from pynbodyext.properties import ParamSum
 from pynbodyext.transforms import AlignVec

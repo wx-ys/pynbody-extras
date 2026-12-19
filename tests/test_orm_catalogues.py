@@ -11,7 +11,7 @@ sa = pytest.importorskip("sqlalchemy")
 
 from pynbodyext import orm
 from pynbodyext.calculate import LogicalSnapshotIdentity
-from pynbodyext.core.calculate.store import InMemoryResultStore
+from pynbodyext.calculate.store import InMemoryResultStore
 
 
 @pytest.fixture

@@ -13,8 +13,8 @@ import numpy as np
 import pytest
 from calculate_helpers import MassSum, RBelow, make_pipeline, make_sim
 
-from pynbodyext.core.calculate import PropertyBase
-from pynbodyext.core.calculate.nodes import RuntimeCalculatorBase
+from pynbodyext.calculate import PropertyBase
+from pynbodyext.calculate.nodes import RuntimeCalculatorBase
 
 
 def test_engine_computes_structured_signature_once_per_node(monkeypatch) -> None:
@@ -27,7 +27,7 @@ def test_engine_computes_structured_signature_once_per_node(monkeypatch) -> None
     engine-level signature computations must equal the number of registered
     result nodes.
     """
-    from pynbodyext.core.calculate.nodes.base import CalculatorBase
+    from pynbodyext.calculate.nodes.base import CalculatorBase
 
     original = CalculatorBase.to_signature
     calls: list[str] = []
@@ -73,7 +73,7 @@ def test_sim_identity_is_pluggable() -> None:
     stored provenance survives restarts.  This is the seam the future database
     store plugs into.
     """
-    from pynbodyext.core.calculate.runtime.engine import EvalEngine
+    from pynbodyext.calculate.runtime.engine import EvalEngine
 
     def path_identity(sim) -> tuple:
         return ("sim", "snapshot_103", "halo_0")
@@ -85,7 +85,7 @@ def test_sim_identity_is_pluggable() -> None:
 
 def test_sim_identity_flows_to_provenance() -> None:
     """An injected identity provider is used in the run's stored provenance."""
-    from pynbodyext.core.calculate.runtime.engine import EvalEngine
+    from pynbodyext.calculate.runtime.engine import EvalEngine
 
     def path_identity(sim) -> tuple:
         return ("sim", "snapshot_103", "halo_0")
@@ -99,7 +99,7 @@ def test_sim_identity_flows_to_provenance() -> None:
 
 def test_default_sim_identity_is_id_based() -> None:
     """The default provider stays id-based, tagged as valid in this session only."""
-    from pynbodyext.core.calculate.runtime.engine import EvalEngine
+    from pynbodyext.calculate.runtime.engine import EvalEngine
 
     sim = make_sim()
     assert EvalEngine().make_sim_signature(sim) == ("session", id(sim))
@@ -113,8 +113,8 @@ def test_signature_cache_key_is_memoized(monkeypatch) -> None:
     therefore be memoized so the repeated ``cache_key()`` requests do not
     re-walk the whole payload each time.
     """
-    from pynbodyext.core.calculate import calculator_to_signature
-    from pynbodyext.core.calculate.result import signature as sigmod
+    from pynbodyext.calculate import calculator_to_signature
+    from pynbodyext.calculate.result import signature as sigmod
 
     calc = make_pipeline()
     sig = calculator_to_signature(calc)
@@ -148,10 +148,10 @@ def test_calculator_base_mixin_surface_is_intact() -> None:
     every public entry point and the ``super()``-based composition chain must
     still resolve on a concrete dataclass calculator and on the wrappers.
     """
-    from pynbodyext.core.calculate.nodes.base import CalculatorBase
-    from pynbodyext.core.calculate.nodes.filters import FilterBase
-    from pynbodyext.core.calculate.nodes.runtime_base import RuntimeCalculatorBase
-    from pynbodyext.core.calculate.nodes.transforms import TransformBase
+    from pynbodyext.calculate.nodes.base import CalculatorBase
+    from pynbodyext.calculate.nodes.filters import FilterBase
+    from pynbodyext.calculate.nodes.runtime_base import RuntimeCalculatorBase
+    from pynbodyext.calculate.nodes.transforms import TransformBase
 
     calc = make_pipeline()
 
@@ -176,7 +176,7 @@ def test_calculator_base_mixin_surface_is_intact() -> None:
     assert issubclass(TransformBase, CalculatorBase)
 
     # Wrapper classes that override relocated methods still resolve correctly.
-    from pynbodyext.core.calculate.nodes.base import CombinedCalculator
+    from pynbodyext.calculate.nodes.base import CombinedCalculator
 
     combined = MassSum() & MassSum()
     assert isinstance(combined, CombinedCalculator)

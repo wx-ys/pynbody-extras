@@ -44,7 +44,7 @@ def test_the_calculator_import_stays_free_of_the_drawing_stack() -> None:
 
 def test_the_binning_layer_reaches_the_plot_layer_only_inside_functions() -> None:
     package = pathlib.Path(pynbodyext.__file__).parent
-    bins = package / "core" / "calculate" / "bins"
+    bins = package / "calculate" / "bins"
 
     offenders: list[str] = []
     imports = runtime_importers(bins, package_root=package.parent, eager_only=True)

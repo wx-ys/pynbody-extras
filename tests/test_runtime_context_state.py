@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import dataclasses
 
-from pynbodyext.core.calculate.runtime.context import ExecutionContext
-from pynbodyext.core.calculate.runtime.options import RunOptions
+from pynbodyext.calculate.runtime.context import ExecutionContext
+from pynbodyext.calculate.runtime.options import RunOptions
 
 
 def test_execution_context_state_is_grouped() -> None:

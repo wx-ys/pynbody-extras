@@ -10,8 +10,8 @@ from test_database import write_snapshot
 
 import pynbodyext as pe
 from pynbodyext.calculate import Pipeline, PropertyBase
-from pynbodyext.core.calculate import Scope
-from pynbodyext.core.calculate.study.table import SavedResultRef
+from pynbodyext.calculate import Scope
+from pynbodyext.calculate.study.table import SavedResultRef
 from pynbodyext.filters import Disc, FamilyFilter, Sphere
 from pynbodyext.properties import KappaRot, ParamSum
 from pynbodyext.transforms import AlignVec, ShiftPosTo
@@ -65,7 +65,7 @@ class ProjectedHalfLight(PropertyBase):
 
 
 def test_same_output_predicates_and_pinned_root_with_projected_stellar_measurements(tmp_path, monkeypatch):
-    from pynbodyext.core.calculate.store.codec import ValueCodec
+    from pynbodyext.calculate.store.codec import ValueCodec
 
     face = AlignVec((0.0, 0.0, 1.0))
     # Keep the edge-on sightline between stars so every projected circular velocity is defined.
@@ -163,7 +163,7 @@ def test_transform_order_scope_layers_and_declared_use_roles(tmp_path):
 
 
 def test_readonly_legacy_recipes_without_new_tables_or_science_reads(tmp_path, monkeypatch):
-    from pynbodyext.core.calculate.store.codec import ValueCodec
+    from pynbodyext.calculate.store.codec import ValueCodec
     from pynbodyext.database.models import Base
 
     sim = write_snapshot(tmp_path / "particles")

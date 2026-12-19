@@ -236,7 +236,7 @@ def test_pure_and_unobserved_slices_stay_usable_and_batch_creates_no_evidence(mo
     facts = observations(CustomSlice().run(snapshot()))
     assert facts.origins == () and facts.uses == ()
     assert [o.output_path for o in facts.outputs] == [()]
-    from pynbodyext.core.calculate.runtime.selection_observations import SelectionRecorder
+    from pynbodyext.calculate.runtime.selection_observations import SelectionRecorder
 
     def forbidden(*args, **kwargs):
         pytest.fail("lightweight execution must not construct a selection recorder")
@@ -643,7 +643,7 @@ def test_nested_run_owns_its_declared_step_and_notifies_overlapping_root(same_ro
 
 
 def test_standalone_store_hit_reports_unavailable_selection_observations():
-    from pynbodyext.core.calculate.store import InMemoryResultStore
+    from pynbodyext.calculate.store import InMemoryResultStore
 
     sim = snapshot()
     store = InMemoryResultStore()

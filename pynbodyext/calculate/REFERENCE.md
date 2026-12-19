@@ -1,0 +1,140 @@
+# Calculator contracts
+
+[Overview](README.md) · [Maintenance](AGENTS.md) · [Shared vocabulary](../../CONTEXT.md)
+
+## Glossary
+
+Use these terms exactly. Don't drift to synonyms.
+
+- **Calculator DAG** — the composed execution graph (`CalculatorBase` +
+  mixins, `PropertyBase`, `PostprocessorBase`, `FilterBase`, `TransformBase`, `Pipeline`). Each node
+  produces a `ResultNode`; the graph is resolved and executed by `EvalEngine`.
+- **Pipeline transform scope** — a default reversible transform bound to a
+  `Pipeline` stays active across its named outputs. Each output restores its own
+  reversible transforms before its sibling runs. On exit the Pipeline restores
+  its caller's frame, including a native transform handle already active on
+  entry. Borrowed numerical arrays retain their measured values and units.
+  A later lazy Bin query reads the live particles. An explicit `NEVER` retains
+  the requested mutation. Failure to restore a required transform stops further
+  outputs, including with `collect_partial`. [ADR-022](../../docs/adr/0022-pipeline-transform-scopes.md)
+- **`PostprocessorBase`** (`nodes/postprocessors.py`) — a value-consuming property
+  role exported by `pynbodyext.calculate`. Decorated scientific subclasses
+  implement `process(value)`; the adapter owns `calculate(sim, params)` and
+  delivers `params.source` unchanged, including units. Its required keyword-only
+  `source` is one Calculator dependency declared through `Param`; raw `Result`,
+  `RecordRef`, and extra dynamic parameters are rejected. Other dataclass fields
+  are static configuration read through `self`. The existing Calculator DAG,
+  property/runtime lifecycle, signatures, and result-store receipts remain the
+  owning seams; there is no second executor or signature node kind. See ADR-014.
+  Outside a Pipeline, when a postprocessor raises, the adapter invokes only its
+  own applied bound scope's cleanup callback. It honors the scope and transform
+  revert policies and skips nonrevertible handles. A native compound handle may
+  itself revert earlier transforms. If cleanup fails, the adapter logs that
+  failure and preserves the original exception. This path starts after the
+  transform and filter have been applied.
+- **`CalculatorSignature`** (`result/signature.py`) — a frozen, structured
+  description of a calculator (class + `deps` + parameters), with a content
+  hash (sha256 of schema + payload) and a JSON text. *Not* a display name.
+  Two independent flags: **constructible** (the payload can rebuild the
+  calculator) and **stable** (the hash is the same in every session, so it can
+  key data that outlives the process). Opaque nodes and `LambdaProperty` callables
+  receive process-local tokens that stay unique after the objects are collected.
+  A standard `Pipeline` fixes its ordered output names and children at construction. Its
+  transform-scope version contributes to the hash of any containing recipe,
+  including recipes using Pipeline subclasses. Historical receipts retain
+  their original keys. A node's `name` is a label.
+- **Signature name** — how a payload names a calculator class: the class's own
+  `signature_name` (conventionally its public import path, e.g.
+  `pynbodyext.filters.Sphere`), else its class path. Not inherited: a subclass
+  is another calculator. Registered at class creation
+  (`interfaces.register_signature_type`), unique, and resolved back by
+  `interfaces.resolve_signature_type`, which also knows `signature_aliases`, so
+  moving or renaming a class keeps stored keys readable.
+- **Signature version** — a class's own `signature_version` (default 0, omitted
+  from the payload). Bump it when what the calculator computes changes for the
+  same parameters: the key changes, so stale stored results stop matching.
+- **`from_signature_payload`** — optional classmethod, the inverse of
+  `signature_payload()`; it makes a hand-written (non-dataclass) node
+  rebuildable from its signature.
+- **`SampleTable`** (`sample.py`, the `sample` layer above `bins`) — objects
+  (rows, keyed by simulation identity) × calculators (columns, keyed by
+  signature), so each cell is a result-store key and a study computes only what
+  the store lacks. `compute` / `add` / `fill_from_store` / `from_store`;
+  `column`, `where`, `missing`; `to_dataframe` (column metadata in
+  `df.attrs["pynbodyext"]`), lossless `save` / `load` (JSON, values via
+  `ValueCodec`, columns via the catalog). Cells are separate runs: shared
+  dependencies are not shared between columns. Default labels for configured
+  logical snapshots include their logical fields plus any halo/subset suffix;
+  callers can still supply an explicit row name. `SampleRow.refs` holds each
+  successful cell's actual pinned `Result.store_ref`; retries clear stale refs
+  on failure or success without persistence. Optional `store_name` labels the
+  owning backend; filtering and exports retain it without automatically locating
+  or querying a backend. JSON schema `pynbodyext.sample.table/v2` preserves and
+  validates pinned refs against typed row identity and column signature; v1
+  remains readable with empty refs. DataFrame metadata keys identities and refs
+  by `sim_identity_key`, with ordered `identity_keys` alongside possibly duplicate
+  display names. Name-only lookup requires one matching row. Supplied names and
+  objects must have equal counts before computation. Numeric columns retain
+  complex values and use NaN for missing cells. Loading restores values and references.
+  Call `store.fetch(row.refs[label])` to read a historical version. Successful `None`
+  still shares the existing missing-cell sentinel. See ADR-011.
+- **Repr style** — how a calculator object renders in a notebook, set by
+  `display.set_repr_style` (session-wide) or `display.repr_style` (a `with`
+  block): `rich` (cards, `<details>`, badges, inlined CSS) or `simple`
+  (GitHub-sanitizer-safe: `<h4>`/`<h5>`/`<p>`/`<table>`/`<pre>`/`<code>`/
+  `<strong>`/`<br>` only, no attributes — so a notebook pushed to GitHub renders
+  cleanly). `github` and `plain` are retired names for `simple`.
+  *Not* a data property: every style shows the same fields, only the markup
+  differs.
+- **`Card`** (`display.py`) — the style-neutral description of what an object
+  shows: a title, `label -> value` rows and blocks (`Fields`, `Table`, `Metrics`,
+  `Pre`, `Section`). Values are fragments (plain values, `Code`, `Badge`), never
+  pre-rendered HTML. Objects build a card in `_repr_card()`; one renderer per repr
+  style turns it into markup (`register_repr_style` adds a dialect).
+- **`InfoView`** (`display.py`) — mixin for a value object that renders itself.
+  The subclass defines `_display_rows()` once; the mixin derives the compact
+  `__repr__` and the per-style HTML. Adopted by `ProvenanceInfo`, `PerfSummary`,
+  `ValueSummary`, `ErrorInfo`, `PhaseRecord`, `AccessObservation` and the result
+  dict views.
+- **`TextReport`** (`display.py`) — a `str` subclass returned by the view
+  attributes (`Result.execution_tree` / `.performance` / `.cache`,
+  `CalculatorBase.dependency_tree`, the `Result.report_*()` builders). It behaves
+  like `str` everywhere but also renders as HTML, so one name serves both the
+  text and the notebook view.
+- **Section attribute** — the rule tying the two display layers together: a
+  *drill-down* section (`Section(attr=...)`) is reachable as an attribute whose
+  name is the section title in snake_case (``Execution tree`` ->
+  ``.execution_tree``). The `simple` card does not inline drill-downs; it lists
+  exactly those names under *Details*, so a reader drills down by typing an
+  attribute, never by calling a method. A section without an `attr` is inlined in
+  every style, so nothing is hidden without a way to reach it. Card sections
+  render from the attribute's own rows, so the two cannot drift.
+- **View-only attribute** — a public attribute that exists only to render
+  something already reachable elsewhere. Deliberately avoided: the detail lives
+  on the object itself (via `InfoView`) or on the report method (via
+  `TextReport`).
+
+## Selection observations (ADR-023)
+
+An addressable particle calculation can return `Result.selection_observations`.
+A Selection origin freezes the consumed Filter, resolved parameters, parent,
+ordered root indices and frame at selection. A Selection use connects that
+origin to an output path, dependency occurrence and role. An output observation
+records its measurement frame, including for unfiltered leaves. A complete
+SelectionContext describes the root revision, particle targets, units and ordered
+observed operations. Pure calculations can operate without a persistent root.
+The value-only batch path omits collection. [ADR-023](../../docs/adr/0023-selection-observations.md)
+
+## Replay and measured bin grids (ADR-025)
+
+- A calculator's `signature_key` is a versioned spelling of its canonical
+  signature. The full hash remains the only calculator part of a store key.
+  `nodes/recipes.py` owns registered-type validation for replay, jobs and
+  Study preflight. Metadata queries expand a key without constructing nodes.
+- Ordered eager queries belong to the grid recipe. Live bin caches are local
+  to the parent selection path. A saved grid is a snapshot of materialized
+  fields, including dependencies, at one pinned version.
+- `bins/archive.py` owns the shared grid and the field inventory.
+  `ValueCodec` owns the array representation. A `SavedBins` cannot load
+  particles or compute missing data. `Database.describe(ref)` reads the
+  stored summary only. No summary becomes a cache key.

@@ -7,7 +7,7 @@ import pytest
 sa = pytest.importorskip("sqlalchemy")
 
 from pynbodyext import orm
-from pynbodyext.core.calculate.store import SQLAlchemyResultStore
+from pynbodyext.sql import SQLAlchemyResultStore
 
 
 @pytest.mark.parametrize("case", ["first", "second"])

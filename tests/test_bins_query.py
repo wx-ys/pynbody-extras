@@ -9,14 +9,14 @@ import pytest
     [("vz.p16", ("vz", "p16")), ("vz.abs.mean", None), ("age.mean@mass", None), ("mass", None)],
 )
 def test_legacy_stat_key_keeps_its_two_field_contract(query, expected) -> None:
-    from pynbodyext.core.calculate.bins.statistics import parse_stat_key
+    from pynbodyext.calculate.bins.statistics import parse_stat_key
 
     with pytest.warns(DeprecationWarning, match="parse_pipeline_key"):
         assert parse_stat_key(query) == expected
 
 
 def test_model_derives_shape_and_root() -> None:
-    from pynbodyext.core.calculate.bins.model import BinResultModel
+    from pynbodyext.calculate.bins.model import BinResultModel
 
     class FakeCalc:
         pass
@@ -41,7 +41,7 @@ def test_model_derives_shape_and_root() -> None:
 
 
 def test_registry_shell_registers_and_gets_derived() -> None:
-    from pynbodyext.core.calculate.bins.registries import BinsRegistry
+    from pynbodyext.calculate.bins.registries import BinsRegistry
 
     reg = BinsRegistry()
 
@@ -53,7 +53,7 @@ def test_registry_shell_registers_and_gets_derived() -> None:
 
 
 def test_query_cache_typed_keys_and_invalidation() -> None:
-    from pynbodyext.core.calculate.bins.query import DerivedKey, QueryCache
+    from pynbodyext.calculate.bins.query import DerivedKey, QueryCache
 
     cache = QueryCache()
     cache.put(DerivedKey("derived", "mass.sum.density"), "arr")
@@ -68,7 +68,7 @@ def test_query_cache_typed_keys_and_invalidation() -> None:
 
 def test_a_weighted_percentile_of_one_particle_is_that_particle() -> None:
     """A one-point distribution's percentile is the point, not a NaN."""
-    from pynbodyext.core.calculate.bins.statistics import Median, Percentile
+    from pynbodyext.calculate.bins.statistics import Median, Percentile
 
     values = np.array([42.0])
     weights = np.array([0.25])
@@ -82,7 +82,7 @@ def test_vectorised_percentiles_agree_with_the_statistic_row_by_row() -> None:
     """``weighted_percentiles`` is the statistics' one definition, done in bulk."""
     import pytest
 
-    from pynbodyext.core.calculate.bins.statistics import Percentile, weighted_percentiles
+    from pynbodyext.calculate.bins.statistics import Percentile, weighted_percentiles
 
     rng = np.random.default_rng(3)
     values = rng.normal(size=(200, 17))
@@ -105,7 +105,7 @@ def test_vectorised_percentiles_agree_with_the_statistic_row_by_row() -> None:
 
 def test_bucketed_percentiles_agree_with_the_sorted_ones() -> None:
     """The bucket fast path is the sorted definition, only cheaper."""
-    from pynbodyext.core.calculate.bins.statistics import bucketed_weighted_percentiles, weighted_percentiles
+    from pynbodyext.calculate.bins.statistics import bucketed_weighted_percentiles, weighted_percentiles
 
     rng = np.random.default_rng(9)
     for _ in range(5):

@@ -7,8 +7,8 @@ from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import func, inspect, select
 
-from pynbodyext.core.calculate.result.signature import CalculatorSignature
-from pynbodyext.core.calculate.runtime.persistence import particle_overlap
+from pynbodyext.calculate.result.signature import CalculatorSignature
+from pynbodyext.calculate.runtime.persistence import particle_overlap
 from pynbodyext.orm.loading import parse_input_identity
 from pynbodyext.orm.models import DataObject, Simulation as SimulationRow, Timestep
 
@@ -17,8 +17,8 @@ from .member_models import StagedMemberInput
 from .models import ResultAlias, ResultSummary
 
 if TYPE_CHECKING:
-    from pynbodyext.core.calculate.interfaces import SavedInput
-    from pynbodyext.core.calculate.runtime.persistence import ParticleOverlap
+    from pynbodyext.calculate.interfaces import SavedInput
+    from pynbodyext.calculate.runtime.persistence import ParticleOverlap
 
 
 def input_locator(database_id: str, input_key: str) -> tuple[str, ...]:
@@ -224,8 +224,7 @@ class Results:
     def _current(self) -> Any:
         db = self._source._database
         db._check()
-        versions, current = db._store._versions, db._store._table
-        return versions.join(current, versions.c.version_id == current.c.version_id)
+        return db._store.current_versions()
 
     def __len__(self) -> int:
         db = self._source._database
@@ -234,7 +233,7 @@ class Results:
                 session.scalar(
                     select(func.count())
                     .select_from(self._current())
-                    .where(db._store._versions.c.sim_signature == self._source.key)
+                    .where(db._store.versions_table.c.sim_signature == self._source.key)
                 )
                 or 0
             )
@@ -243,7 +242,7 @@ class Results:
         import json
 
         db = self._source._database
-        versions = db._store._versions
+        versions = db._store.versions_table
         joined = self._current().outerjoin(ResultSummary, versions.c.version_id == ResultSummary.version_id)
         with db._repo.session() as session:
             rows = list(

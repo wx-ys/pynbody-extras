@@ -74,7 +74,7 @@ def test_key_rejects_unknown_types_duplicate_fields_and_version_drift_before_con
 
 
 def test_metadata_can_match_a_key_without_invoking_the_calculator(monkeypatch):
-    from pynbodyext.core.calculate.nodes.recipes import signature_from_key
+    from pynbodyext.calculate.nodes.recipes import signature_from_key
 
     calc = ParamSum("mass").filter(Sphere("30 kpc"))
     key, expected = calc.signature_key, calc.to_signature().hash

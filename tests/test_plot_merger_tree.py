@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 from matplotlib.figure import Figure
 
-from pynbodyext.core.sublink import SubLinkNode, SubLinkTree
+from pynbodyext.sublink import SubLinkNode, SubLinkTree
 from pynbodyext.plot.merger_tree import layout_merger_tree, plot_merger_tree
 
 
@@ -99,6 +99,6 @@ def test_long_branch_does_not_use_python_recursion():
 def test_layout_import_does_not_load_pyplot_core_or_the_database():
     code = (
         "import sys; from pynbodyext.plot.merger_tree import layout_merger_tree; "
-        "assert not {'matplotlib.pyplot', 'sqlalchemy', 'pynbodyext.core', 'pynbodyext.database'} & sys.modules.keys()"
+        "assert not {'matplotlib.pyplot', 'sqlalchemy', 'pynbodyext.calculate', 'pynbodyext.database'} & sys.modules.keys()"
     )
     subprocess.run([sys.executable, "-c", code], check=True)

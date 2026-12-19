@@ -6,8 +6,8 @@ import json
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from pynbodyext.core.calculate.nodes.base import CalculatorBase
-from pynbodyext.core.calculate.nodes.recipes import check_default_options, json_object, rebuild_recipe
+from pynbodyext.calculate.nodes.base import CalculatorBase
+from pynbodyext.calculate.nodes.recipes import check_default_options, json_object, rebuild_recipe
 
 if TYPE_CHECKING:
     from .records import RecordedRun

@@ -72,7 +72,7 @@ def _metadata_schema(tmp_path_factory):
 @pytest.fixture(scope="session")
 def _payload_schema(tmp_path_factory):
     pytest.importorskip("sqlalchemy")
-    from pynbodyext.core.calculate.store import SQLAlchemyResultStore
+    from pynbodyext.sql import SQLAlchemyResultStore
 
     path = tmp_path_factory.mktemp("store") / "payload.sqlite"
     store = SQLAlchemyResultStore(f"sqlite:///{path}")

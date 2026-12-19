@@ -1,7 +1,7 @@
 import numpy as np
 import pynbody
 
-from pynbodyext.core.calculate import Bin1D
+from pynbodyext.calculate import Bin1D
 
 
 def make_sim():
@@ -29,7 +29,7 @@ def test_measure_override_is_per_instance():
 
 
 def test_model_subresult_tree():
-    from pynbodyext.core.calculate.bins.model import BinResultModel
+    from pynbodyext.calculate.bins.model import BinResultModel
 
     sim = pynbody.new(gas=2, dm=4)
     sim["x"] = np.array([0, 1, 2, 3, 4, 5], dtype=float)

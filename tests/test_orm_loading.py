@@ -10,8 +10,8 @@ sa = pytest.importorskip("sqlalchemy")
 
 from pynbodyext import orm
 from pynbodyext.calculate import LogicalSnapshotIdentity
-from pynbodyext.core.calculate import LambdaProperty
-from pynbodyext.core.calculate.store import SQLAlchemyResultStore
+from pynbodyext.calculate import LambdaProperty
+from pynbodyext.sql import SQLAlchemyResultStore
 from pynbodyext.properties import ParamSum
 
 
@@ -362,7 +362,7 @@ def test_payload_write_failure_marks_loaded_run_failed(env, monkeypatch):
 
 
 def test_collected_calculation_errors_keep_loaded_run_failed(env):
-    from pynbodyext.core.calculate import RunOptions
+    from pynbodyext.calculate import RunOptions
     make, identity, path, store = env
     repo = make({"default": snapshot})
     data = repo.register_input(identity, location=str(path))

@@ -7,7 +7,7 @@ import pynbody
 import pytest
 
 from pynbodyext.calculate import Bin1D, Pipeline
-from pynbodyext.core.calculate.store.base import InMemoryResultStore, ValueCodec
+from pynbodyext.calculate.store.base import InMemoryResultStore, ValueCodec
 
 
 def particles():
@@ -112,7 +112,7 @@ def test_large_sparse_grid_is_compressed_losslessly_and_bad_data_fails():
 
 
 def test_study_copy_detaches_live_grid_in_nested_outputs():
-    from pynbodyext.core.calculate.study.table import StudyCell
+    from pynbodyext.calculate.study.table import StudyCell
 
     bins = Bin1D("r", edges=[0, 2, 4]).with_active(["mass.sum"])(particles())
     cell = StudyCell("succeeded", {"profile": bins})
@@ -148,8 +148,8 @@ def test_single_active_string_is_one_query():
 def test_pinned_record_summary_needs_no_arrays_or_constructors(monkeypatch):
     import sqlite3
 
-    from pynbodyext.core.calculate.store.base import ResultRecord
-    from pynbodyext.core.calculate.bins.archive import bin_summaries
+    from pynbodyext.calculate.store.base import ResultRecord
+    from pynbodyext.calculate.bins.archive import bin_summaries
 
     axis = Bin1D("r", edges=[0, 2, 4]).with_active("mass.sum")
     calc = Pipeline({"profile": axis})
@@ -227,8 +227,8 @@ def test_compression_keeps_noise_raw_and_refuses_trailing_streams():
 
 
 def test_full_pipeline_debug_record_keeps_one_grid_and_its_named_view():
-    from pynbodyext.core.calculate.result.enums import RecordPolicy
-    from pynbodyext.core.calculate.store.base import ResultRecord
+    from pynbodyext.calculate.result.enums import RecordPolicy
+    from pynbodyext.calculate.store.base import ResultRecord
 
     calc = Pipeline({"profile": Bin1D("r", edges=[0, 2, 4]).with_active("mass.sum")})
     result = calc.run(particles(), default_record_policy=RecordPolicy.FULL)

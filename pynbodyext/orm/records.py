@@ -6,8 +6,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from pynbodyext.core.calculate.result.result import Result
-    from pynbodyext.core.calculate.store import RecordRef
+    from pynbodyext.calculate.result.result import Result
+    from pynbodyext.calculate.store import RecordRef
 
     from .models import Run
 

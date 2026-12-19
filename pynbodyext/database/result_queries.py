@@ -10,13 +10,13 @@ from operator import attrgetter
 from typing import TYPE_CHECKING, Any, Generic, TypeVar, overload
 
 from sqlalchemy import inspect, select
-from sqlalchemy.dialects.sqlite import insert
 
-from pynbodyext.core.calculate.result.signature import CalculatorSignature
-from pynbodyext.core.calculate.store.base import RecordRef
-from pynbodyext.core.calculate.store.identity import sim_identity_key
-from pynbodyext.core.calculate.study.table import SavedResultRef
+from pynbodyext.calculate.result.signature import CalculatorSignature
+from pynbodyext.calculate.store.base import RecordRef
+from pynbodyext.calculate.store.identity import sim_identity_key
+from pynbodyext.calculate.study.table import SavedResultRef
 from pynbodyext.orm.models import DataObject, Recipe
+from pynbodyext.sql import insert_once
 
 from ._query_batch import matching_rows
 from .member_models import OutputObservation, SelectionOrigin, SelectionUse
@@ -52,7 +52,7 @@ def index_recipe(session: Session, signature: CalculatorSignature) -> None:
         }
         for index, (path, leaf, declaration) in enumerate(output_declarations(signature))
     ]
-    session.execute(insert(RecipeOutput).on_conflict_do_nothing(), rows)
+    session.execute(insert_once(session, RecipeOutput), rows)
 
 
 class _Matches(Sequence[Item], Generic[Item]):
@@ -370,7 +370,7 @@ def _saved_versions(
     input_keys: Collection[str] | None,
     member_versions: set[str] | None,
 ) -> Sequence[Any]:
-    versions, current = db._store._versions, db._store._table
+    versions, current = db._store.versions_table, db._store.pointers_table
     stmt = select(
         versions.c.id,
         versions.c.version_id,
@@ -440,8 +440,7 @@ class ResultDiscovery:
         db = self.database
         namespace = db.database_id
         with db._repo.session() as session:
-            # SQLite's legacy transaction mode otherwise allows successive SELECTs to observe different refreshes.
-            session.connection().exec_driver_sql("BEGIN")
+            db._backend.begin_snapshot(session.connection())
             actual_uses = _reverse_uses(session, member) if member is not None else {}
             member_versions = {key[0] for key in actual_uses} if member is not None else None
             saved = _saved_versions(

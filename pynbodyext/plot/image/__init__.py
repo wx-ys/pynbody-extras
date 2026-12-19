@@ -3,7 +3,7 @@
 =================================================================
 
 This package turns the 2-D arrays produced by the calculator layer
-(:class:`~pynbodyext.core.calculate.BinND`, and later SPH rendering or
+(:class:`~pynbodyext.calculate.BinND`, and later SPH rendering or
 tessellation) into publication-ready figures:
 
 - :mod:`.data` holds :class:`ImageData` — the array, its geometry and metadata,

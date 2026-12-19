@@ -17,7 +17,7 @@ from packaging.requirements import Requirement
 from scripts.check_installation_artifacts import core_sdist, full_wheel
 
 ROOT = Path(__file__).resolve().parents[1]
-EXTRAS = {"image", "store", "dev", "bench"}
+EXTRAS = {"image", "store", "postgres", "dev", "bench"}
 
 
 def metadata(path):
@@ -35,11 +35,12 @@ def test_core_owns_the_existing_import_package_without_mandatory_orm():
     assert data["project"]["name"] == "pynbodyext-core"
     assert data["project"]["requires-python"] == ">=3.11"
     deps = {Requirement(d).name.lower(): Requirement(d) for d in data["project"]["dependencies"]}
-    assert "sqlalchemy" not in deps
+    assert {"sqlalchemy", "psycopg", "psycopg-binary"}.isdisjoint(deps)
     assert str(deps["pynbody"].specifier) == ">=2.8.0"
     assert data["tool"]["setuptools"]["dynamic"]["version"] == {"attr": "pynbodyext.__version__"}
     assert set(data["project"]["optional-dependencies"]) == EXTRAS
     assert data["project"]["optional-dependencies"]["store"] == ["sqlalchemy>=2.0"]
+    assert set(data["project"]["optional-dependencies"]["postgres"]) == {"sqlalchemy>=2.0", "psycopg[binary]>=3.1"}
 
 
 def test_full_is_metadata_only_and_forwards_exact_version_extras():
@@ -62,6 +63,7 @@ def test_workspace_and_lock_cover_both_local_distributions():
     root = metadata(ROOT / "pyproject.toml")
     assert root.get("tool", {}).get("uv", {}).get("workspace", {}).get("members") == ["packages/pynbodyext"]
     packages = {p["name"]: p for p in metadata(ROOT / "uv.lock")["package"]}
+    assert {"psycopg", "psycopg-binary"} <= packages.keys()
     for name, path in [("pynbodyext-core", "."), ("pynbodyext", "packages/pynbodyext")]:
         assert name in packages
         if name == "pynbodyext":

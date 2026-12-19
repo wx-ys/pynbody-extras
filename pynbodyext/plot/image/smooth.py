@@ -3,7 +3,7 @@
 All functions take a 2-D array (rows are the y-direction, columns the
 x-direction) and return a new array of the same shape, so a map can be passed
 through several steps without bookkeeping.  Empty bins produced by
-:class:`~pynbodyext.core.calculate.BinND` are ``NaN``; every smoother here is
+:class:`~pynbodyext.calculate.BinND` are ``NaN``; every smoother here is
 NaN-aware: non-finite pixels are left out of the average instead of spreading a
 ``NaN`` over their neighbourhood, and stay non-finite in the result.
 

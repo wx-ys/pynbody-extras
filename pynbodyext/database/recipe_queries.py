@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from pynbodyext.core.calculate.interfaces import signature_type_name
-from pynbodyext.core.calculate.nodes.recipes import signature_from_key
-from pynbodyext.core.calculate.result.signature import CalculatorSignature, _pipeline_output_values
+from pynbodyext.calculate.interfaces import signature_type_name
+from pynbodyext.calculate.nodes.recipes import signature_from_key
+from pynbodyext.calculate.result.signature import CalculatorSignature, _pipeline_output_values
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
@@ -25,7 +25,7 @@ def _node_class(node: Payload) -> str | None:
     if node.get("node") == "scoped":
         return _node_class(node["base"])
     if node.get("node") == "filter_op":
-        from pynbodyext.core.calculate.nodes.filters import AndFilter, NotFilter, OrFilter
+        from pynbodyext.calculate.nodes.filters import AndFilter, NotFilter, OrFilter
 
         return signature_type_name({"and": AndFilter, "or": OrFilter, "not": NotFilter}[node["op"]])
     return node.get("class")

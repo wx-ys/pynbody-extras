@@ -9,8 +9,8 @@ is ``TYPE_CHECKING``-only, and a walk over a file that collects the run-time one
 
 Resolving a relative import needs the *absolute* dotted package of the file, so
 every helper here takes the directory that holds the package rather than trusting
-a relative path: ``from .nodes.base import X`` in ``core/calculate/nodes/base.py``
-must come out as ``pynbodyext.core.calculate.nodes.base``, not ``nodes.base``.
+a relative path: ``from .nodes.base import X`` in ``calculate/nodes/base.py``
+must come out as ``pynbodyext.calculate.nodes.base``, not ``nodes.base``.
 
 Import-light on purpose: only the standard library, so the tests that use it stay
 quick.
@@ -31,15 +31,15 @@ PACKAGE = "pynbodyext"
 # ADR-020 and ADR-021. Importing a lazy name invokes the package __getattr__.
 LAZY_EXPORTS = {
     "pynbodyext.Database": "pynbodyext.database",
-    "pynbodyext.StudyTable": "pynbodyext.core.calculate.study.table",
+    "pynbodyext.StudyTable": "pynbodyext.calculate.study.table",
 }
 
 
 def module_name(path: Path, root: Path) -> str:
     """The dotted module name of *path*, where *root* holds the package.
 
-    ``module_name(…/pynbodyext/core/calculate/display.py, repo)`` is
-    ``"pynbodyext.core.calculate.display"``; an ``__init__.py`` names its package.
+    ``module_name(…/pynbodyext/calculate/display.py, repo)`` is
+    ``"pynbodyext.calculate.display"``; an ``__init__.py`` names its package.
     """
     parts = list(path.relative_to(root).with_suffix("").parts)
     if parts and parts[-1] == "__init__":

@@ -1,10 +1,11 @@
-"""Bound SQLite metadata statements on the caller's existing connection."""
+"""Bound SQL metadata statements on the caller's existing connection."""
 
 from __future__ import annotations
 
-import sqlite3
 from itertools import islice
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any
+
+from pynbodyext.sql import backend_for
 
 if TYPE_CHECKING:
     from collections.abc import Collection, Iterator
@@ -19,11 +20,10 @@ def key_batches(
     """Leave room for fixed parameters and every component of a composite key."""
     if not keys:
         return
-    driver = cast("sqlite3.Connection", connection.connection.driver_connection)
-    room = driver.getlimit(sqlite3.SQLITE_LIMIT_VARIABLE_NUMBER) - reserved
+    room = backend_for(connection).bind_limit(connection) - reserved
     batch_size = min(500, room // width)
     if batch_size < 1:
-        raise ValueError("SQLite's variable limit is too small for this metadata query")
+        raise ValueError("SQL variable limit is too small for this metadata query")
     keys_iter = iter(keys)
     while batch := list(islice(keys_iter, batch_size)):
         yield batch

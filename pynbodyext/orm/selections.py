@@ -10,8 +10,8 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from pynbody.family import get_family
 
-from pynbodyext.core.calculate.nodes.filters import FilterBase
-from pynbodyext.core.calculate.result.signature import SIGNATURE_SCHEMA, CalculatorSignature, calculator_from_signature
+from pynbodyext.calculate.nodes.filters import FilterBase
+from pynbodyext.calculate.result.signature import SIGNATURE_SCHEMA, CalculatorSignature, calculator_from_signature
 
 if TYPE_CHECKING:
     from pynbody.snapshot import SimSnap
@@ -202,7 +202,7 @@ def descriptor_key(
         "definition": json.loads(spec.to_json()),
     }
     if view_signature is not None:
-        from pynbodyext.core.calculate.store.identity import sim_identity_key
+        from pynbodyext.calculate.store.identity import sim_identity_key
 
         from .loading import parse_input_identity
 

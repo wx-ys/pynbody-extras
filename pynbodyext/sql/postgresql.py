@@ -1,0 +1,43 @@
+"""PostgreSQL transaction policy. The driver is loaded when opening the engine."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from sqlalchemy import create_engine, event
+from sqlalchemy.dialects.postgresql import insert
+
+from .base import OnConflictBackend
+
+if TYPE_CHECKING:
+    from sqlalchemy import URL, Connection, Engine
+
+
+class PostgreSQLBackend(OnConflictBackend):
+    dialect = "postgresql"
+    insert = staticmethod(insert)
+
+    def open_engine(
+        self, url: URL, *, read_only: bool, journal_mode: str | None, wal_autocheckpoint: int | None
+    ) -> tuple[Engine, None]:
+        if journal_mode is not None or wal_autocheckpoint is not None:
+            raise ValueError("journal_mode and wal_autocheckpoint require SQLite")
+        engine = create_engine(url, isolation_level="READ COMMITTED")
+        if read_only:
+
+            @event.listens_for(engine, "begin")
+            def readonly(connection: Connection) -> None:
+                connection.exec_driver_sql("SET TRANSACTION READ ONLY")
+
+        return engine, None
+
+    def begin_registration(self, connection: Connection) -> None:
+        # A transaction-scoped lock serializes check-then-insert for each schema.
+        # At READ COMMITTED a waiter sees the previous writer's changes after acquisition.
+        connection.exec_driver_sql("SELECT pg_advisory_xact_lock(hashtext('pynbodyext'), hashtext(current_schema()))")
+
+    def begin_snapshot(self, connection: Connection) -> None:
+        connection.exec_driver_sql("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+
+    def bind_limit(self, connection: Connection) -> int:
+        return 65535

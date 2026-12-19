@@ -29,8 +29,8 @@ import typing
 import pytest
 from matplotlib.collections import PathCollection
 
-from pynbodyext.core.calculate.bins.arrays import BinsArray
-from pynbodyext.core.calculate.bins.plot import BinPlotMixin
+from pynbodyext.calculate.bins.arrays import BinsArray
+from pynbodyext.calculate.bins.plot import BinPlotMixin
 from pynbodyext.plot.image import ImageData, adaptive, cmaps, compose, data, display, noise, ops, psf, smooth
 from pynbodyext.plot.image import add_colorbar
 from pynbodyext.plot.image._types import resolve_type_hints
@@ -178,7 +178,7 @@ def test_importing_the_layer_stays_off_the_drawing_stack_and_the_calculator() ->
     """
     code = (
         "import pynbodyext.plot.image, sys; "
-        "assert not [m for m in sys.modules if m.startswith('pynbodyext.core.calculate')], 'calculator imported'; "
+        "assert not [m for m in sys.modules if m.startswith('pynbodyext.calculate')], 'calculator imported'; "
         "assert 'matplotlib.pyplot' not in sys.modules, 'pyplot imported'"
     )
     completed = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=False)

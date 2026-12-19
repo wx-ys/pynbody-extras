@@ -122,7 +122,7 @@ def test_a25_malformed_tables_rejected(table_env, tmp_path, monkeypatch, problem
     def forbidden(*args, **kwargs):
         pytest.fail("unexpected pickle decode")
 
-    monkeypatch.setattr("pynbodyext.core.calculate.store.codec.pickle.loads", forbidden)
+    monkeypatch.setattr("pynbodyext.calculate.store.codec.pickle.loads", forbidden)
     with pytest.raises(ValueError):
         pe.StudyTable.load(path)
 
@@ -180,7 +180,7 @@ def test_a26_failed_write_preserves_original_and_removes_temporary_file(table_en
         temp.write = fail_write
         return temp
 
-    monkeypatch.setattr("pynbodyext.core.calculate.study.table.NamedTemporaryFile", broken_temp)
+    monkeypatch.setattr("pynbodyext.calculate.study.table.NamedTemporaryFile", broken_temp)
     with pytest.raises(OSError, match="write failed"):
         table.save(target, overwrite=True)
     assert target.read_bytes() == b"original"

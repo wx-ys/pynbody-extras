@@ -327,7 +327,7 @@ def test_adaptive_bin_map_imshow_draws_the_binned_image() -> None:
 def test_adaptive_map_from_bins_reads_a_binned_result() -> None:
     import pynbody
 
-    from pynbodyext.core.calculate import Bin1D
+    from pynbodyext.calculate import Bin1D
 
     rng = np.random.default_rng(0)
     n = 300

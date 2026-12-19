@@ -10,6 +10,7 @@ Read it first, then follow the reading order below.
 2. `docs/work/INDEX.md` — find the work item for the task, then read its
    `meta.json`, `en.md`/`zh-CN.md`, and the last `handoff.md` entry.
 3. The tests for the area — they encode the public contract.
+4. Follow the [package guide](pynbodyext/AGENTS.md) into the directories you change. Read the linked contract for that area.
 
 ## Environment
 
@@ -55,7 +56,7 @@ from the repository root, so `testdata/...` paths are stable.
 
 ## Guardrails
 
-- Architecture changes (`pynbodyext/core/`, `cpp/`, import layers) need human
+- Architecture changes (`pynbodyext/calculate/`, `cpp/`, import layers) need human
   review and a recorded decision.
 - Never edit a test only to make it pass. Never delete or skip a failing test
   without an explicit requirement change.
@@ -73,9 +74,7 @@ from the repository root, so `testdata/...` paths are stable.
 
 | Path | Contents |
 | --- | --- |
-| `pynbodyext/core/` | calculator DAG, bins, result store |
-| `pynbodyext/plot/` | image processing and display |
-| `pynbodyext/gravity/` | thin Python API over the native solver |
+| [pynbodyext/](pynbodyext/README.md) | calculation, scientific tools, SQL, ORM and Database |
 | `cpp/` | pybind11 native implementation |
 | `tests/` | unit, contract, and data-backed tests |
 

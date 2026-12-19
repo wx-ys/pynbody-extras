@@ -19,16 +19,16 @@ import numpy as np
 from pynbody.halo import HaloCatalogue
 from pynbody.halo.number_array import HaloNumberCatalogue
 from sqlalchemy import func, select, tuple_
-from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.orm import aliased
 
-from pynbodyext.core.calculate.runtime.logical_identity import ConfiguredSnapshotIdentity
-from pynbodyext.core.calculate.runtime.persistence import capture_input
-from pynbodyext.core.calculate.runtime.sim_identity import particle_index_digest, snapshot_identity
-from pynbodyext.core.calculate.store.identity import sim_identity_key
+from pynbodyext.calculate.runtime.logical_identity import ConfiguredSnapshotIdentity
+from pynbodyext.calculate.runtime.persistence import capture_input
+from pynbodyext.calculate.runtime.sim_identity import particle_index_digest, snapshot_identity
+from pynbodyext.calculate.store.identity import sim_identity_key
 from pynbodyext.orm.catalogues import typed_object_key, validate_kind
 from pynbodyext.orm.loading import parse_input_identity
 from pynbodyext.orm.models import Catalogue as CatalogueRow, CatalogueObject, DataObject
+from pynbodyext.sql import insert_once
 
 from .models import CatalogueBinding, InputInfo, ObjectSelection
 from .objects import Input, Results
@@ -38,7 +38,7 @@ if TYPE_CHECKING:
 
     from sqlalchemy.orm import Session
 
-    from pynbodyext.core.calculate.interfaces import SavedInput
+    from pynbodyext.calculate.interfaces import SavedInput
 
     from .database import Database
 
@@ -649,7 +649,7 @@ def _bind_object(database: Database, object_id: int, input_id: int) -> None:
 
 
 def _bind_object_in(session: Session, object_id: int, input_id: int) -> None:
-    session.execute(insert(ObjectSelection).values(object_id=object_id, input_id=input_id).on_conflict_do_nothing())
+    session.execute(insert_once(session, ObjectSelection).values(object_id=object_id, input_id=input_id))
     binding = session.get(ObjectSelection, object_id)
     if binding is None or binding.input_id != input_id:
         raise ValueError("catalogue membership changed; register a new revision")

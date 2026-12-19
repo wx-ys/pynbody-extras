@@ -145,7 +145,7 @@ sequential = Pipeline({"mass": mass.filter(ap)}).filter(star).run(sim)
 
 **同一 Pipeline 的兄弟输出。** 另建一个六粒子快照，前两颗为暗物质，后四颗恒星依次位于 x、y、z 单位轴端点和原点。对 `sim.star` 用 `Disc(3.0, 0.1)` 筛选，在各自独立的新快照上，原坐标选中的根索引为 `[2, 3, 5]`，把 x 方向对齐到 z 轴后为 `[3, 4, 5]`，两个计数都为 3。在同一个活快照先计算旋转输出，再计算只声明薄盘的输出，两者都返回 `[3, 4, 5]`，根坐标发生变化且仍有活动的 `Rotation`。反过来排，原坐标输出返回 `[2, 3, 5]`。这是在该版本、该普通 Property/Pipeline 路径上复现的结果。
 
-配方查询可以读取签名，实际坐标查询需要在筛选和输出消费时记录有效的变换。只要有步骤无法确认，就标明该上下文不完整。对声明自动恢复的分支，实施验收要求两种输出顺序分别与各自独立运行一致，并检查调用方的根坐标。显式要求保留变换的计算应记录其有效区间和作用目标。[作用域执行](../../pynbodyext/core/calculate/runtime/engine.py) · [Pipeline 输出](../../pynbodyext/core/calculate/nodes/pipeline.py) · [变换测量输入](../../pynbodyext/core/calculate/nodes/transforms.py)
+配方查询可以读取签名，实际坐标查询需要在筛选和输出消费时记录有效的变换。只要有步骤无法确认，就标明该上下文不完整。对声明自动恢复的分支，实施验收要求两种输出顺序分别与各自独立运行一致，并检查调用方的根坐标。显式要求保留变换的计算应记录其有效区间和作用目标。[作用域执行](../../pynbodyext/calculate/runtime/engine.py) · [Pipeline 输出](../../pynbodyext/calculate/nodes/pipeline.py) · [变换测量输入](../../pynbodyext/calculate/nodes/transforms.py)
 
 ## 持久化与验收
 

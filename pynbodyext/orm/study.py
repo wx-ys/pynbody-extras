@@ -8,12 +8,12 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from pynbodyext.core.calculate.nodes.base import CalculatorBase
-from pynbodyext.core.calculate.result.result import ErrorInfo
-from pynbodyext.core.calculate.result.signature import CalculatorSignature
-from pynbodyext.core.calculate.store import RecordRef
-from pynbodyext.core.calculate.store.codec import ValueCodec
-from pynbodyext.core.calculate.store.identity import sim_identity_key
+from pynbodyext.calculate.nodes.base import CalculatorBase
+from pynbodyext.calculate.result.result import ErrorInfo
+from pynbodyext.calculate.result.signature import CalculatorSignature
+from pynbodyext.calculate.store import RecordRef
+from pynbodyext.calculate.store.codec import ValueCodec
+from pynbodyext.calculate.store.identity import sim_identity_key
 
 from .models import Recipe
 from .records import RunExecutionError, RunPersistenceError

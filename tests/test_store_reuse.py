@@ -13,9 +13,9 @@ import numpy as np
 import pynbody
 import pytest
 
-from pynbodyext.core.calculate import LambdaProperty, Param, PropertyBase, snapshot_identity
-from pynbodyext.core.calculate.runtime.sim_identity import id_based_sim_identity, is_stable_sim_identity
-from pynbodyext.core.calculate.store import (
+from pynbodyext.calculate import LambdaProperty, Param, PropertyBase, snapshot_identity
+from pynbodyext.calculate.runtime.sim_identity import id_based_sim_identity, is_stable_sim_identity
+from pynbodyext.calculate.store import (
     InMemoryResultStore,
     SignatureMismatchError,
     UnstableSimIdentityError,
@@ -197,7 +197,7 @@ def test_storing_directly_under_a_session_identity_is_refused() -> None:
 
 def test_the_sql_store_replaces_a_record_stored_twice(tmp_path) -> None:
     pytest.importorskip("sqlalchemy")
-    from pynbodyext.core.calculate.store import SQLAlchemyResultStore
+    from pynbodyext.sql import SQLAlchemyResultStore
 
     store = SQLAlchemyResultStore(f"sqlite:///{tmp_path / 'r.sqlite'}")
     try:

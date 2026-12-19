@@ -11,7 +11,7 @@ from pynbody.halo import HaloCatalogue
 from pynbody.halo.number_array import HaloNumberCatalogue
 
 import pynbodyext as pe
-from pynbodyext.core.calculate.runtime.persistence import capture_input
+from pynbodyext.calculate.runtime.persistence import capture_input
 from pynbodyext.properties import ParamSum
 from test_database import write_snapshot
 

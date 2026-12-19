@@ -3,13 +3,35 @@
 [中文](database.zh-CN.md) · [Runnable example](database_quickstart.py) · [Main branch example](branch_quickstart.py)
 
 Use a calculator to compute, a Result to inspect the output, and a Database to
-save and find it. Database stores results and input descriptions in one local
-SQLite file; particle files stay at their original locations.
+save and find it. Database stores results and input descriptions in SQLite or
+PostgreSQL. Particle files stay at their original locations.
 
 A full `pynbodyext` installation includes SQLAlchemy. With the lightweight
 `pynbodyext-core` distribution, enable its `store` extra to use Database. Pure
 calculations do not require SQLAlchemy. In a repository checkout, `make setup`
 prepares the project virtual environment.
+
+## Choose a backend
+
+Use `Database("analysis.sqlite")` for a local file. For PostgreSQL, install the
+`postgres` extra, for example with `uv sync --locked --package pynbodyext --extra postgres`.
+Set `ANALYSIS_DATABASE_URL` to an existing database such as
+`postgresql+psycopg://localhost/analysis`. The first writable open creates tables
+in the selected schema. Use a role with the appropriate permissions.
+
+```python
+import os
+from pynbodyext import Database
+
+with Database(os.environ["ANALYSIS_DATABASE_URL"]) as db:
+    print(db.database_id)
+```
+
+A plain `postgresql://` URL selects psycopg 3. SQLAlchemy URL objects are also
+accepted. Read-only opening skips schema setup and uses read-only transactions
+on PostgreSQL. File journals, checkpoints and online file backups apply to
+SQLite only. Switching the target does not copy any data.
+[Backend extension points](../pynbodyext/sql/README.md).
 
 The following notebook-style blocks reuse the same open `db` in order and close
 it at the end. Replace the snapshot path with yours. The script at the end creates
@@ -293,8 +315,8 @@ In-memory `pynbody.new()` objects, partially loaded file roots and active extern
 transformations cannot silently become full-file cache entries. A partial default
 file load needs a distinct explicit logical identity and a custom loader that
 defines how to reload it; do not reuse the full-file default identity. Put
-supported transforms inside the Calculator DAG. SQLAlchemy storage is optional; SQLite is
-the validated backend, and no legacy-database migration is provided.
+supported transforms inside the Calculator DAG. SQLAlchemy storage is optional.
+Existing databases are not migrated automatically.
 
 For a metadata-finalization failure with a saved receipt, inspect
 `DatabasePersistenceError.result_ref` and call `db.recover(ref)` after fixing the
@@ -494,7 +516,7 @@ The fractions use distinct particles in the subhalo and host respectively. An em
 Supply the single HDF5 file containing the galaxy, or a column mapping from `illustris_python.sublink.loadTree`. This example uses SubfindID 7 at snapshot 99. Choose the file and ID for your own galaxy.
 
 ```python
-from pynbodyext.core.sublink import SubLinkTree
+from pynbodyext.sublink import SubLinkTree
 
 path = "tree_extended.0.hdf5"
 key = (99, 7)

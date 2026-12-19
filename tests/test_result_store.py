@@ -3,7 +3,7 @@
 This is the persistence boundary the future database-backed store plugs into:
 a :class:`ValueCodec` turns arbitrary result values (including pynbody arrays
 with units) into a portable dict, and a :class:`ResultStore` persists a
-:class:`~pynbodyext.core.calculate.result.result.Result` keyed by the
+:class:`~pynbodyext.calculate.result.result.Result` keyed by the
 structured calculator signature.
 """
 
@@ -12,12 +12,12 @@ from __future__ import annotations
 import numpy as np
 from calculate_helpers import MassSum, make_sim
 
-from pynbodyext.core.calculate import Param, Pipeline, PropertyBase
-from pynbodyext.core.calculate.result.signature import calculator_to_signature
+from pynbodyext.calculate import Param, Pipeline, PropertyBase
+from pynbodyext.calculate.result.signature import calculator_to_signature
 
 
 def make_result():
-    from pynbodyext.core.calculate import FilterBase
+    from pynbodyext.calculate import FilterBase
 
     # Keep a function-local filter to exercise a recipe with a local qualified name.
     @FilterBase.dataclass
@@ -33,7 +33,7 @@ def make_result():
 
 
 def test_value_codec_roundtrips_scalars_and_nested():
-    from pynbodyext.core.calculate.store.codec import ValueCodec
+    from pynbodyext.calculate.store.codec import ValueCodec
 
     codec = ValueCodec()
     for value in (None, True, 3, 3.14, "hello", b"\x00\x01"):
@@ -45,7 +45,7 @@ def test_value_codec_roundtrips_scalars_and_nested():
 def test_value_codec_roundtrips_numpy_and_simarray_with_units():
     from pynbody.array import SimArray
 
-    from pynbodyext.core.calculate.store.codec import ValueCodec
+    from pynbodyext.calculate.store.codec import ValueCodec
 
     codec = ValueCodec()
     arr = np.arange(6.0)
@@ -69,7 +69,7 @@ def test_value_codec_roundtrips_numpy_and_simarray_with_units():
 
 
 def test_value_codec_content_hash_is_stable():
-    from pynbodyext.core.calculate.store.codec import ValueCodec
+    from pynbodyext.calculate.store.codec import ValueCodec
 
     codec = ValueCodec()
     arr = np.arange(6.0)
@@ -80,7 +80,7 @@ def test_value_codec_content_hash_is_stable():
 
 
 def test_store_roundtrips_result_keyed_on_signature():
-    from pynbodyext.core.calculate.store.base import InMemoryResultStore, ValueCodec
+    from pynbodyext.calculate.store.base import InMemoryResultStore, ValueCodec
 
     calc, sim, result = make_result()
     sig = calc.signature()
@@ -108,8 +108,8 @@ def test_store_roundtrips_result_keyed_on_signature():
 
 def test_store_is_injected_with_identity_from_engine():
     """A store keyed on a stable (address-based) sim identity survives reloads."""
-    from pynbodyext.core.calculate.runtime.engine import EvalEngine
-    from pynbodyext.core.calculate.store.base import InMemoryResultStore, ValueCodec
+    from pynbodyext.calculate.runtime.engine import EvalEngine
+    from pynbodyext.calculate.store.base import InMemoryResultStore, ValueCodec
 
     def path_identity(sim) -> tuple:
         return ("sim", "snapshot_103", "halo_0")
@@ -127,7 +127,7 @@ def test_store_is_injected_with_identity_from_engine():
 
 
 def test_stored_key_is_content_addressed_from_signature():
-    from pynbodyext.core.calculate.store.base import InMemoryResultStore, ValueCodec, compute_calculator_key
+    from pynbodyext.calculate.store.base import InMemoryResultStore, ValueCodec, compute_calculator_key
 
     calc, sim, result = make_result()
     structured = calculator_to_signature(calc)
@@ -147,8 +147,8 @@ def test_engine_run_stores_result_when_store_provided():
     structured ``CalculatorSignature`` from the run's root node, then stores the
     assembled result keyed on that composite identity.
     """
-    from pynbodyext.core.calculate.runtime.engine import EvalEngine
-    from pynbodyext.core.calculate.store.base import InMemoryResultStore, ValueCodec
+    from pynbodyext.calculate.runtime.engine import EvalEngine
+    from pynbodyext.calculate.store.base import InMemoryResultStore, ValueCodec
 
     def path_identity(sim) -> tuple:
         return ("sim", "snapshot_103", "halo_0")
@@ -179,7 +179,7 @@ def test_calculator_run_threads_store_through() -> None:
     identity provider so a database caller gets restart-stable identity without
     constructing an :class:`EvalEngine` by hand.
     """
-    from pynbodyext.core.calculate.store.base import InMemoryResultStore, ValueCodec
+    from pynbodyext.calculate.store.base import InMemoryResultStore, ValueCodec
 
     def path_identity(sim) -> tuple:
         return ("sim", "snapshot_103", "halo_0")
@@ -196,16 +196,16 @@ def test_calculator_run_threads_store_through() -> None:
 
 def test_engine_run_skips_store_on_error() -> None:
     """A run that completes with errors must not silently persist partial results."""
-    from pynbodyext.core.calculate.runtime.engine import EvalEngine
-    from pynbodyext.core.calculate.store.base import InMemoryResultStore, ValueCodec
+    from pynbodyext.calculate.runtime.engine import EvalEngine
+    from pynbodyext.calculate.store.base import InMemoryResultStore, ValueCodec
 
     @PropertyBase.dataclass
     class Exploding(PropertyBase[float]):
         def calculate(self, sim, params=None) -> float:
             raise RuntimeError("boom")
 
-    from pynbodyext.core.calculate.result.enums import ErrorPolicy
-    from pynbodyext.core.calculate.runtime.options import RunOptions
+    from pynbodyext.calculate.result.enums import ErrorPolicy
+    from pynbodyext.calculate.runtime.options import RunOptions
 
     store = InMemoryResultStore(codec=ValueCodec())
     engine = EvalEngine(sim_identity=lambda sim: ("sim", "snapshot_103", "halo_0"))
@@ -239,8 +239,8 @@ def test_store_load_returns_result_with_calculator_ref() -> None:
     ``Result`` carries a reconstructed, runnable calculator in ``.calculator``.
     A different sim identity is a miss.
     """
-    from pynbodyext.core.calculate.result.signature import calculator_to_signature
-    from pynbodyext.core.calculate.store.base import InMemoryResultStore, ValueCodec
+    from pynbodyext.calculate.result.signature import calculator_to_signature
+    from pynbodyext.calculate.store.base import InMemoryResultStore, ValueCodec
 
     calc = MassSum()
     structured = calculator_to_signature(calc)
@@ -271,7 +271,7 @@ def test_record_json_roundtrips_named_provenance_value_faithfully():
     keyed on the signature must restore those exactly so a loaded result is
     indistinguishable from the live one.
     """
-    from pynbodyext.core.calculate.store.base import ResultRecord, ValueCodec
+    from pynbodyext.calculate.store.base import ResultRecord, ValueCodec
 
     calc, sim, result = make_result()
     structured = calculator_to_signature(calc)
@@ -290,7 +290,7 @@ def test_record_json_roundtrips_named_provenance_value_faithfully():
 
 
 def test_memory_store_preserves_object_array_elements():
-    from pynbodyext.core.calculate.store import InMemoryResultStore
+    from pynbodyext.calculate.store import InMemoryResultStore
 
     calc, sim, result = make_result()
     value = np.empty(2, dtype=object)

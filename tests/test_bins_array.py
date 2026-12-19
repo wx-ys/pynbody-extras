@@ -13,7 +13,7 @@ import pynbody
 import pytest
 from pynbody.array import SimArray
 
-from pynbodyext.core.calculate import Bin1D, BinsArray
+from pynbodyext.calculate import Bin1D, BinsArray
 
 
 def make_bins(nx: int = 6, ny: int = 9):

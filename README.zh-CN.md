@@ -7,6 +7,8 @@
 
 **注意：项目仍在积极开发中，欢迎反馈和贡献！**
 
+[代码导航](pynbodyext/README.md) · [导入路径迁移](docs/adr/0032-flat-packages-and-sql-backends.md) · [SQLite 与 PostgreSQL](docs/database.zh-CN.md#选择后端)
+
 ## 保存与复用结果
 
 已有加载的 `sim` 和构建好的 `calculator` 时：
@@ -48,7 +50,8 @@ python -m pip install -e '.[image]'
 
 `pynbodyext-core` 独占所有 Python、native、CSS 文件（包括可选的 ORM 代码）。
 `pynbodyext` 是纯元数据完整发行包，强制依赖精确同版本 core 与 SQLAlchemy >=2.0。
-Python 导入路径仍为 `pynbodyext.*`。两者都提供 image、store、dev、bench extras；
+Python 导入路径仍为 `pynbodyext.*`。两者都提供 image、store、postgres、dev、bench extras。
+postgres 增加 SQLAlchemy 和 psycopg 3。
 image 增加 powerbin，core 的 store 增加 SQLAlchemy。现有完整环境安装 core 不会自动
 移除 SQLAlchemy；`--no-deps` 不是轻量安装方式。发行名称已批准，但不代表已经发布到
 registry；仅安装 `./packages/pynbodyext` 可能从索引查找 core。
@@ -214,7 +217,7 @@ bin 的查询。查询写作 `"<field>.<transform>.<stat>@<weight>"`，除 field
 省略——所以 `"vz.abs.mean@mass"` 是 *每个 bin 里 |vz| 的质量加权平均*。
 
 ```python
-from pynbodyext.core.calculate import Bin1D
+from pynbodyext.calculate import Bin1D
 from pynbodyext.filters import FamilyFilter, Sphere
 
 # 半径方向 20 个等数量 bin，到 30 kpc（mode 可选 "linear"、"log" 或

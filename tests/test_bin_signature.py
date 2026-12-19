@@ -4,7 +4,7 @@ import numpy as np
 import pynbody
 import pytest
 
-from pynbodyext.core.calculate import Bin1D, BinND, Pipeline, calculator_from_signature
+from pynbodyext.calculate import Bin1D, BinND, Pipeline, calculator_from_signature
 from pynbodyext.properties import ParamSum
 from pynbodyext.transforms import ShiftPosTo
 

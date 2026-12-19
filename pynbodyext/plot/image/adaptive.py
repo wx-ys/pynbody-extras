@@ -45,7 +45,7 @@ from .ops import ImageDataView, ImageOps
 if TYPE_CHECKING:
     from numpy.typing import ArrayLike
 
-    from pynbodyext.core.calculate.bins.result import BinNDResult
+    from pynbodyext.calculate.bins.result import BinNDResult
     from pynbodyext.util._type import UnitLike
 
     from ._types import MapLike, MaskLike

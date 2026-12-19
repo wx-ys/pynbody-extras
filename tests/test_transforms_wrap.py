@@ -16,7 +16,7 @@ import pynbody
 import pytest
 from pynbody.array import SimArray
 
-from pynbodyext.core.calculate import LambdaProperty, Pipeline
+from pynbodyext.calculate import LambdaProperty, Pipeline
 from pynbodyext.transforms import WrapBox
 from pynbodyext.transforms.wrap import WrapTransformation, normalize_convention
 

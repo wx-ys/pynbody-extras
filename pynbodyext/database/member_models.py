@@ -6,6 +6,7 @@ from sqlalchemy import ForeignKey, ForeignKeyConstraint, Index, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from pynbodyext.orm.models import DataObject
+from pynbodyext.sql.types import INT64
 
 from .models import Base, ResultSummary, SaveOperation
 
@@ -36,7 +37,7 @@ class SelectionOrigin(Base):
     source_locator_json: Mapped[str] = mapped_column(Text)
     parent_origin_id: Mapped[str | None] = mapped_column(ForeignKey("pynbodyext_database_selection_origins.id"))
     member_input_id: Mapped[int] = mapped_column(ForeignKey(DataObject.id), index=True)
-    particle_count: Mapped[int]
+    particle_count: Mapped[int] = mapped_column(INT64)
     filter_hash: Mapped[str] = mapped_column(String(64))
     filter_signature: Mapped[str] = mapped_column(Text)
     parameters_json: Mapped[str] = mapped_column(Text)

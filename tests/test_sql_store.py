@@ -15,9 +15,9 @@ from calculate_helpers import MassSum
 
 pytest.importorskip("sqlalchemy")
 
-from pynbodyext.core.calculate import Pipeline, PropertyBase
-from pynbodyext.core.calculate.result.signature import calculator_to_signature
-from pynbodyext.core.calculate.store import ValueCodec
+from pynbodyext.calculate import Pipeline, PropertyBase
+from pynbodyext.calculate.result.signature import calculator_to_signature
+from pynbodyext.calculate.store import ValueCodec
 
 
 def make_sim() -> pynbody.SimSnap:
@@ -34,7 +34,7 @@ def make_result():
 
 
 def test_sql_store_roundtrips_result():
-    from pynbodyext.core.calculate.store.sqlalchemy_store import SQLAlchemyResultStore
+    from pynbodyext.sql import SQLAlchemyResultStore
 
     calc, sim, result = make_result()
     structured = calculator_to_signature(calc)
@@ -54,7 +54,7 @@ def test_sql_store_roundtrips_result():
 
 def test_sql_store_persists_across_engine_reopen(tmp_path):
     """A result survives closing the engine and reopening the same database file."""
-    from pynbodyext.core.calculate.store.sqlalchemy_store import SQLAlchemyResultStore
+    from pynbodyext.sql import SQLAlchemyResultStore
 
     calc, sim, result = make_result()
     structured = calculator_to_signature(calc)
@@ -70,7 +70,7 @@ def test_sql_store_persists_across_engine_reopen(tmp_path):
 
 
 def test_sql_store_delete():
-    from pynbodyext.core.calculate.store.sqlalchemy_store import SQLAlchemyResultStore
+    from pynbodyext.sql import SQLAlchemyResultStore
 
     calc, sim, result = make_result()
     structured = calculator_to_signature(calc)
@@ -89,8 +89,8 @@ def test_engine_run_persists_to_sql_store_and_reloads(tmp_path):
     stored keyed on the pluggable sim identity + content-addressed signature, and
     a fresh engine reading the same database file reconstructs it.
     """
-    from pynbodyext.core.calculate.runtime.engine import EvalEngine
-    from pynbodyext.core.calculate.store.sqlalchemy_store import SQLAlchemyResultStore
+    from pynbodyext.calculate.runtime.engine import EvalEngine
+    from pynbodyext.sql import SQLAlchemyResultStore
 
     def path_identity(sim) -> tuple:
         return ("sim", "snapshot_103", "halo_0")
@@ -118,7 +118,7 @@ def test_sql_store_load_reconstructs_calculator_from_text(tmp_path):
     rebuilds a runnable calculator and pairs it with the stored result — the full
     tangos-like save/load cycle.
     """
-    from pynbodyext.core.calculate.store.sqlalchemy_store import SQLAlchemyResultStore
+    from pynbodyext.sql import SQLAlchemyResultStore
 
     def path_identity(sim) -> tuple:
         return ("sim", "snapshot_103", "halo_0")
@@ -145,7 +145,7 @@ def test_sql_store_load_reconstructs_calculator_from_text(tmp_path):
 
 
 def test_sql_store_lists_by_sim():
-    from pynbodyext.core.calculate.store.sqlalchemy_store import SQLAlchemyResultStore
+    from pynbodyext.sql import SQLAlchemyResultStore
 
     calc, sim, result = make_result()
     structured = calculator_to_signature(calc)
@@ -174,7 +174,7 @@ class TypedPayload(PropertyBase[dict]):
 
 
 def test_sql_store_reopen_preserves_scalar_dtypes_and_dictionary_keys(tmp_path):
-    from pynbodyext.core.calculate.store import SQLAlchemyResultStore
+    from pynbodyext.sql import SQLAlchemyResultStore
 
     url = f"sqlite:///{tmp_path / 'typed.sqlite'}"
     calc = TypedPayload()
@@ -205,7 +205,7 @@ def test_sql_store_reopen_preserves_scalar_dtypes_and_dictionary_keys(tmp_path):
 def test_object_arrays_survive_sqlite_reopen(tmp_path, shape):
     from pynbody.array import SimArray
 
-    from pynbodyext.core.calculate.store.sqlalchemy_store import SQLAlchemyResultStore
+    from pynbodyext.sql import SQLAlchemyResultStore
 
     calc, sim, result = make_result()
     value = np.empty(shape, dtype=object)
@@ -240,7 +240,7 @@ def test_object_arrays_survive_sqlite_reopen(tmp_path, shape):
 def test_structured_arrays_survive_sqlite_reopen(tmp_path, dtype, shape):
     from pynbody.array import SimArray
 
-    from pynbodyext.core.calculate.store.sqlalchemy_store import SQLAlchemyResultStore
+    from pynbodyext.sql import SQLAlchemyResultStore
 
     calc, sim, result = make_result()
     value = SimArray(np.ones(shape, dtype=dtype), units="Msol")
@@ -259,7 +259,7 @@ def test_structured_arrays_survive_sqlite_reopen(tmp_path, dtype, shape):
 
 
 def test_object_bearing_structured_array_is_rejected_before_any_sql_commit(tmp_path):
-    from pynbodyext.core.calculate.store.sqlalchemy_store import SQLAlchemyResultStore
+    from pynbodyext.sql import SQLAlchemyResultStore
 
     calc, sim, result = make_result()
     result.value = np.zeros(1, dtype=[("unsafe", object)])
@@ -270,7 +270,7 @@ def test_object_bearing_structured_array_is_rejected_before_any_sql_commit(tmp_p
     store.engine.dispose()
     reopened = SQLAlchemyResultStore(url)
     assert reopened.list_refs() == []
-    from pynbodyext.core.calculate.store import RecordRef
+    from pynbodyext.calculate.store import RecordRef
     ref = RecordRef(("sim", "structured-object"), calculator_to_signature(calc).hash)
     assert reopened.list_versions(ref) == []
     reopened.engine.dispose()

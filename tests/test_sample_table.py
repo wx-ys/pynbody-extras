@@ -16,7 +16,7 @@ import pynbody
 import pytest
 from pynbody.array import SimArray
 
-from pynbodyext.core.calculate import (
+from pynbodyext.calculate import (
     InMemoryResultStore,
     LambdaProperty,
     Param,

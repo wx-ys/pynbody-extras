@@ -8,14 +8,14 @@ from itertools import islice
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import inspect, select, tuple_
-from sqlalchemy.dialects.sqlite import insert
+from sqlalchemy import insert, inspect, select, tuple_
 
-from pynbodyext.core.calculate.study.definition import Timeline
-from pynbodyext.core.sublink import Key, SubLinkNode, SubLinkTree
+from pynbodyext.calculate.study.definition import Timeline
 from pynbodyext.orm.catalogues import typed_object_key
 from pynbodyext.orm.loading import parse_input_identity
 from pynbodyext.orm.models import CatalogueObject
+from pynbodyext.sql import insert_once
+from pynbodyext.sublink import Key, SubLinkNode, SubLinkTree
 
 from ._query_batch import matching_rows
 from .catalogues import Catalogue, Halo
@@ -26,8 +26,8 @@ if TYPE_CHECKING:
     from collections.abc import Iterable
     from os import PathLike
 
-    from pynbodyext.core.calculate.nodes.base import CalculatorBase
-    from pynbodyext.core.calculate.result.signature import CalculatorSignature
+    from pynbodyext.calculate.nodes.base import CalculatorBase
+    from pynbodyext.calculate.result.signature import CalculatorSignature
 
     from .database import Database
 
@@ -150,14 +150,14 @@ def import_sublink(
     bindings = _bindings(db, tree, catalogues or {})
     path = None if isinstance(source, Mapping) else str(Path(source).absolute())
     with db._repo.session() as session, session.begin():
-        stmt = insert(TreeVersion).values(
+        stmt = insert_once(session, TreeVersion).values(
             project=db.project,
             name=name,
             revision=revision,
             source=path,
             root_subhalo_id=tree[root].subhalo_id if root is not None else None,
         )
-        version = session.scalar(stmt.on_conflict_do_nothing().returning(TreeVersion))
+        version = session.scalar(stmt.returning(TreeVersion))
         if version is None:
             raise ValueError("tree version already exists, choose a new revision")
         version_id = version.id
