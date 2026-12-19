@@ -184,6 +184,14 @@ negative and outflow positive. The default `direction="net"` sums both.
 `match_ids` requires unique reference IDs and returns paired indices in query
 order, keeping repeats and omitting misses.
 
+### Gas transport, spin and self-binding
+
+Use `RadialTransport` to compare gas, metal and kinetic energy flow by shell
+and temperature. Use `SpinProfile` to measure gas or dark matter rotation
+relative to stars. `SelfBinding` estimates the energy of an isolated selection.
+The [galaxy analysis examples](docs/galaxy_diagnostics.md) combine the three
+and track stellar disk flips along a recorded branch with `spin_flips`.
+
 ### Galaxy structure and evolution
 
 For a galaxy already centred on the origin, measure stellar inertia and
