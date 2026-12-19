@@ -206,6 +206,13 @@ stellar birth masses to recent SFR, disk winds and mass loading. They also
 cover aperture kinematics, ion columns, hot-gas temperature estimators
 and comparisons around mergers or sustained changes in star formation.
 
+### Comparing galaxy populations
+
+The [population examples](docs/galaxy_populations.md) connect stratified samples,
+matched controls and periodic environments to mass functions, quenched fractions
+and radial stacks. They also show how to measure ellipsoidal shape, co-rotation,
+elemental abundances, main-branch assembly and particle infall.
+
 ### Galaxy structure and evolution
 
 For a galaxy already centred on the origin, measure stellar inertia and
