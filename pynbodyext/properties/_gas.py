@@ -47,21 +47,28 @@ def _boundaries(values: Any, name: str) -> np.ndarray:
     return edges
 
 
-def resolve_shell_params(runtime: CalcRuntime, values: dict[str, Any]) -> dict[str, Any]:
+def resolve_shell_params(
+    runtime: CalcRuntime, values: dict[str, Any], spatial_key: str = "radial_edges"
+) -> dict[str, Any]:
     """Resolve mixed sequences of literal, unit-bearing and calculated boundaries."""
-    for name, target in (("radial_edges", runtime.sim["pos"].units), ("temperature_cuts", "K")):
-        if isinstance(values[name], (list, tuple)):
+    for name, target in ((spatial_key, runtime.sim["pos"].units), ("temperature_cuts", "K")):
+        if isinstance(values.get(name), (list, tuple)):
             resolver = RuntimeValueResolver(runtime.ctx, runtime.input, ("init", name))
             values[name] = [resolve_value_for(resolver, edge, target_units=target) for edge in values[name]]
     return values
 
 
-def shell_axis(params: Any) -> tuple[BinAxis, np.ndarray, np.ndarray]:
-    edges = _boundaries(params.radial_edges, "radial_edges")
-    if edges.size < 2 or edges[0] < 0:
-        raise ValueError("radial_edges must contain at least two nonnegative radii.")
-    cuts = _boundaries(params.temperature_cuts, "temperature_cuts")
+def temperature_cuts(values: Any) -> np.ndarray:
+    cuts = _boundaries(values, "temperature_cuts")
     if cuts.size and cuts[0] <= 0:
         raise ValueError("temperature_cuts must be positive.")
+    return cuts
+
+
+def shell_axis(params: Any, spatial_key: str = "radial_edges") -> tuple[BinAxis, np.ndarray, np.ndarray]:
+    edges = _boundaries(getattr(params, spatial_key), spatial_key)
+    if edges.size < 2 or edges[0] < 0:
+        raise ValueError(f"{spatial_key} must contain at least two nonnegative radii.")
+    cuts = temperature_cuts(params.temperature_cuts)
     axis = BinAxis("r", "r", edges[:-1], edges[1:], include_rightmost=False)
     return axis, edges, cuts
