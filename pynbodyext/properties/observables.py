@@ -22,6 +22,14 @@ _C_CGS = units.c.in_units("cm s^-1")
 _Y_PER_K = units.k.in_units("erg K^-1") / (units.m_e.in_units("g") * _C_CGS**2)
 
 
+def _band_power(sim: SimSnap, params: Any, volume: np.ndarray, em: np.ndarray | None) -> np.ndarray:
+    """Particle luminosities in erg/s for the supplied source-frame band."""
+    if params.xray_coefficient_field is not None:
+        assert em is not None
+        return em * gas_scalar(sim, params.xray_coefficient_field, "erg cm^3 s^-1")
+    return volume * gas_scalar(sim, params.emissivity_field, "erg s^-1 cm^-3")
+
+
 def _edges_kpc(sim: SimSnap, bins: BinNDResult, index: int) -> np.ndarray:
     axis = bins.axes[index]
     if not axis.is_continuous:
@@ -45,7 +53,7 @@ def _grid(sim: SimSnap, bins: BinNDResult) -> tuple[dict[str, Any], np.ndarray]:
         raise ValueError("bins must define a two-dimensional grid.")
     group = bins.model.particle_bin
     if bins.sim is not sim or group is None:
-        raise ValueError("bins must use the same gas view. Filter GasProjection or its Pipeline.")
+        raise ValueError("bins must use the same particle view. Filter the measurement or its Pipeline.")
     x, y = (axis.prop for axis in bins.axes)
     axes = ("x", "y", "z")
     if x not in axes or y not in axes or x == y:
@@ -165,14 +173,12 @@ class GasProjection(PropertyBase[dict[str, Any]]):
             result["optical_depth"] = SimArray(total(cross_section) / area, "1")
             result["compton_y"] = SimArray(total(cross_section * temperature) * _Y_PER_K / area, "1")
             result["ksz_delta_t_over_t"] = SimArray(-total(cross_section * velocity) / _C_CGS / area, "1")
-        if params.xray_coefficient_field is not None:
-            hydrogen = gas_scalar(sim, params.hydrogen_field, "cm^-3")
-            coefficient = gas_scalar(sim, params.xray_coefficient_field, "erg cm^3 s^-1")
-            luminosity = total(electrons * hydrogen * coefficient)
-        elif params.emissivity_field is not None:
-            luminosity = total(gas_scalar(sim, params.emissivity_field, "erg s^-1 cm^-3") * volume)
-        else:
+        if params.xray_coefficient_field is None and params.emissivity_field is None:
             return result
+        em = None
+        if params.xray_coefficient_field is not None:
+            em = electrons * gas_scalar(sim, params.hydrogen_field, "cm^-3")
+        luminosity = total(_band_power(sim, params, volume, em))
         result["xray_luminosity"] = SimArray(luminosity, "erg s^-1")
         result["xray_surface_brightness"] = SimArray(luminosity / (4 * np.pi * area), "erg s^-1 cm^-2 sr^-1")
         return result

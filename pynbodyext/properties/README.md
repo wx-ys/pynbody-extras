@@ -27,9 +27,16 @@ moments, axes = result.value["frame"]
 | 本征 X 射线面亮度与热、运动学 SZ 信号 | [observables.py](observables.py) 中的 `GasProjection` 和 `gas_projection_image` |
 | 粒子轨迹、喷出和返回区间 | [trajectories.py](trajectories.py) 中的 `ParticleSample` 和 `particle_trajectories` |
 | 主分支的阈值穿越与并合前后变化 | [events.py](events.py) 中的 `threshold_crossings` 和 `merger_changes` |
+| 恒星形成史、近期形成率、气体与恒星形成面密度 | [star_formation.py](star_formation.py) 中的 `StarFormationHistory`、`StarFormationRate` 和 `StarFormationLaw` |
+| 盘风和质量负载 | [flows.py](flows.py) 中的 `PlanarTransport` 和 `MassLoading` |
+| 事件时间窗口、样本叠加、淬火与复燃 | [windows.py](windows.py) 中的 `event_windows`、`stack_events` 和 `quenching_events` |
+| 投影视向速度、弥散、孔径转动支撑和位置角 | [kinematics.py](kinematics.py) 中的 `ProjectedKinematics` 和 `combine_kinematics` |
+| 元素与离子柱密度、面积覆盖率 | [columns.py](columns.py) 中的 `ColumnDensity`、`CoveringFraction` 和 `covering_fraction` |
+| 类光谱温度与辐射加权速度矩 | [spectroscopy.py](spectroscopy.py) 中的 `SpectroscopicTemperature` |
 | 多组分角动量偏离、逆行质量占比、径向剖面 | [spin.py](spin.py) 中的 `SpinProfile` 和 `spin_angle_deg` |
 | 沿主分支测量盘翻转 | [evolution.py](evolution.py) 中的 `spin_flips`，保留缺测区间 |
 | 孤立选区的自引力势能、质心系动能、气体内能和总能量 | [binding.py](binding.py) 中的 `SelfBinding` |
 
 [联合示例](../../docs/galaxy_diagnostics.zh-CN.md) 介绍参考系、物理单位、分箱边界和束缚判据。
 [气体与演化史示例](../../docs/gas_and_histories.zh-CN.md) 介绍投影信号、穿越区间与并合测量。
+[恒星形成与反馈示例](../../docs/formation_and_feedback.zh-CN.md) 介绍盘风、投影诊断和物理时间窗口。

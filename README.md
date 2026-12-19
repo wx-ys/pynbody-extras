@@ -199,6 +199,13 @@ phases with X-ray and SZ maps. The [gas and history examples](docs/gas_and_histo
 also show how to bracket particle returns and compare scalar measurements
 across threshold crossings and mergers.
 
+### Star formation, winds and projected measurements
+
+The [formation and feedback examples](docs/formation_and_feedback.md) connect
+stellar birth masses to recent SFR, disk winds and mass loading. They also
+cover aperture kinematics, ion columns, hot-gas temperature estimators
+and comparisons around mergers or sustained changes in star formation.
+
 ### Galaxy structure and evolution
 
 For a galaxy already centred on the origin, measure stellar inertia and

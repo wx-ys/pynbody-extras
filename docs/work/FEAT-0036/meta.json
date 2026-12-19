@@ -1,0 +1,23 @@
+{
+  "id": "FEAT-0036",
+  "type": "feature",
+  "status": "review",
+  "title_en": "Measure star formation, feedback, event histories and projected diagnostics",
+  "title_zh": "测量恒星形成、反馈、演化事件和投影物理量",
+  "owner": "",
+  "issue": 0,
+  "created": "2026-12-20",
+  "updated": "2026-12-20",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": [
+    "FEAT-0031",
+    "FEAT-0034",
+    "FEAT-0035"
+  ],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}
