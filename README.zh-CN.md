@@ -191,6 +191,11 @@ assert i.tolist() == [2, 0, 2] and j.tolist() == [0, 2, 3]
 [星系环境与光谱示例](docs/environments_and_spectra.zh-CN.md) 测量化学丰度、晕内压力支撑、
 卫星冲压和近邻环境，并将气体团块、速度梯度和磁场与 PPV 数据立方、有限视线及多能段 X 射线图对照。
 
+### 模拟测量
+
+[可运行的测量示例](docs/simulation_measurements.zh-CN.md) 覆盖多波段光度半径、气体孔径、方向分辨的风与自由落体时间，
+并演示目录匹配、周期聚类、黑洞功率、吸收线和速度能谱。
+
 ### 星系样本比较
 
 [星系样本示例](docs/galaxy_populations.zh-CN.md) 从分层抽样、对照匹配和周期邻域出发，

@@ -47,6 +47,12 @@ def _self_potential(sim: SimSnap, mass: np.ndarray, softening: float, params: An
     if np.any(mass == 0):
         positive = mass > 0
         sim, mass = sim[positive], mass[positive]
+    # Each unordered pair contributes twice to this mass-weighted sum.
+    return 0.5 * float(np.dot(mass, _specific_potential(sim, softening, params)))
+
+
+def _specific_potential(sim: SimSnap, softening: float, params: Any) -> np.ndarray:
+    """Potential in km²/s² on massive particles, excluding self-interactions."""
     pos = sim["pos"]
     pos.units.ratio("kpc", **sim.conversion_context())
     xyz = np.asarray(pos, dtype=float)
@@ -70,8 +76,6 @@ def _self_potential(sim: SimSnap, mass: np.ndarray, softening: float, params: An
         capacity = max(capacity, multiplicity)
 
     kernel = KernelKind.Plummer if params.kernel == "plummer" else KernelKind.Spline
-    # Source evaluation excludes each particle's own contribution. Each
-    # unordered pair then enters the mass-weighted potential twice.
     phi = calculate_potential(
         sim,
         softening=softening or None,
@@ -81,7 +85,7 @@ def _self_potential(sim: SimSnap, mass: np.ndarray, softening: float, params: An
         threads=params.threads,
         leaf_capacity=capacity,
     )
-    return 0.5 * float(np.dot(mass, np.asarray(phi)))
+    return np.asarray(phi)
 
 
 @PropertyBase.dataclass
