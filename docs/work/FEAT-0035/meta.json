@@ -1,0 +1,23 @@
+{
+  "id": "FEAT-0035",
+  "type": "feature",
+  "status": "review",
+  "title_en": "Measure hot gas, projected signals, recycling and merger histories",
+  "title_zh": "测量热气体、投影信号、物质循环与并合历史",
+  "owner": "",
+  "issue": 0,
+  "created": "2026-12-20",
+  "updated": "2026-12-20",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": [
+    "FEAT-0030",
+    "FEAT-0031",
+    "FEAT-0034"
+  ],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

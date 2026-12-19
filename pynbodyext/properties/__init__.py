@@ -2,11 +2,15 @@
 
 from .base import ParamContain, ParamSum, PropertyBase, RadiusAtSurfaceDensity, SurfaceDensity, VolumeDensity
 from .binding import SelfBinding
+from .cgm import CGMProfile
+from .events import EvolutionEvent, merger_changes, threshold_crossings
 from .evolution import SpinChange, spin_flips
 from .flows import RadialMassFlux, RadialTransport
 from .generic import AngMomVec, CenPos, CenVel, KappaRot, KappaRotMean, SpinParam, VirialRadius
 from .inertia import InertiaTensor, PrincipalAxes
+from .observables import GasProjection, gas_projection_image
 from .spin import SpinProfile, spin_angle_deg
+from .trajectories import ParticleSample, ParticleTrajectories, RecyclingEvent, particle_trajectories
 
 __all__ = [
     "PropertyBase",
@@ -17,6 +21,16 @@ __all__ = [
     "VolumeDensity",
     "RadialMassFlux",
     "RadialTransport",
+    "CGMProfile",
+    "GasProjection",
+    "gas_projection_image",
+    "ParticleSample",
+    "ParticleTrajectories",
+    "RecyclingEvent",
+    "particle_trajectories",
+    "EvolutionEvent",
+    "merger_changes",
+    "threshold_crossings",
     "SurfaceDensity",
     "RadiusAtSurfaceDensity",
     "CenPos",

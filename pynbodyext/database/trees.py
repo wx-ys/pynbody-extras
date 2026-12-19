@@ -19,7 +19,7 @@ from pynbodyext.sublink import Key, SubLinkNode, SubLinkTree
 
 from ._query_batch import matching_rows
 from .catalogues import Catalogue, Halo
-from .models import ObjectSelection, TreeCatalogue, TreeNode, TreeVersion
+from .models import DatabaseNamespace, ObjectSelection, TreeCatalogue, TreeNode, TreeVersion
 from .study import Study
 
 if TYPE_CHECKING:
@@ -32,15 +32,24 @@ if TYPE_CHECKING:
     from .database import Database
 
 _COLUMNS = tuple(f.name for f in fields(SubLinkNode))
+_NAMESPACE = select(DatabaseNamespace.uuid).where(DatabaseNamespace.id == 1)
 
 
 class StoredTree(SubLinkTree):
     """An imported topology with optional links to registered subhalo catalogues."""
 
     def __init__(
-        self, db: Database, version: TreeVersion, bindings: dict[int, int], nodes: Iterable[SubLinkNode]
+        self,
+        db: Database,
+        version: TreeVersion,
+        bindings: dict[int, int],
+        nodes: Iterable[SubLinkNode],
+        database_id: str | None = None,
     ) -> None:
         super().__init__(nodes)
+        # Keep the origin of this topology available for detached comparisons.
+        self.database_id = db.database_id if database_id is None else database_id
+        self.project = version.project
         self.name, self.revision, self.source = version.name, version.revision, version.source
         self.root_key = None if version.root_subhalo_id is None else self._follow(version.root_subhalo_id).key
         self._db = db
@@ -167,7 +176,8 @@ def import_sublink(
             connection.execute(insert(TreeNode), batch)
         for snap, cat_id in bindings.items():
             session.add(TreeCatalogue(version_id=version_id, snap_num=snap, catalogue_id=cat_id))
-        return StoredTree(db, version, bindings, tree)
+        namespace = session.execute(_NAMESPACE).scalar_one()
+        return StoredTree(db, version, bindings, tree, namespace)
 
 
 def load_tree(db: Database, name: str, revision: str) -> StoredTree:
@@ -183,8 +193,9 @@ def load_tree(db: Database, name: str, revision: str) -> StoredTree:
             .tuples()
             .all()
         )
+        namespace = session.execute(_NAMESPACE).scalar_one()
         columns = [getattr(TreeNode, name) for name in _COLUMNS]
         rows = session.execute(
             select(*columns).where(TreeNode.version_id == version.id).execution_options(yield_per=1000)
         )
-        return StoredTree(db, version, bindings, (SubLinkNode(*row) for row in rows))
+        return StoredTree(db, version, bindings, (SubLinkNode(*row) for row in rows), namespace)

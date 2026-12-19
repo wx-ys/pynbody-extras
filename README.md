@@ -192,6 +192,13 @@ relative to stars. `SelfBinding` estimates the energy of an isolated selection.
 The [galaxy analysis examples](docs/galaxy_diagnostics.md) combine the three
 and track stellar disk flips along a recorded branch with `spin_flips`.
 
+### Hot gas, projected signals and particle histories
+
+Combine `CGMProfile` and `GasProjection` in one pipeline to compare gas
+phases with X-ray and SZ maps. The [gas and history examples](docs/gas_and_histories.md)
+also show how to bracket particle returns and compare scalar measurements
+across threshold crossings and mergers.
+
 ### Galaxy structure and evolution
 
 For a galaxy already centred on the origin, measure stellar inertia and
