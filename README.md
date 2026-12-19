@@ -206,6 +206,12 @@ stellar birth masses to recent SFR, disk winds and mass loading. They also
 cover aperture kinematics, ion columns, hot-gas temperature estimators
 and comparisons around mergers or sustained changes in star formation.
 
+### Fields and disc dynamics
+
+The [worked example](docs/fields_and_dynamics.md) follows a disc from
+radial stability and bar measurements to a population stack. It also builds
+a gas grid, measures surface flux and reads part of a saved data cube.
+
 ### Galaxy environments and spectral lines
 
 The [environment and spectroscopy examples](docs/environments_and_spectra.md)

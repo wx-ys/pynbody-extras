@@ -1,0 +1,23 @@
+{
+  "id": "FEAT-0040",
+  "type": "feature",
+  "status": "review",
+  "title_en": "Align measurements, sample fields and measure surfaces and disc dynamics",
+  "title_zh": "对齐多对象测量、采样空间场并测量曲面与盘动力学",
+  "owner": "",
+  "issue": 0,
+  "created": "2026-12-20",
+  "updated": "2026-12-20",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": [
+    "FEAT-0037",
+    "FEAT-0038",
+    "FEAT-0039"
+  ],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}
