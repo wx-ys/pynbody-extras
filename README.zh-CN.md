@@ -175,6 +175,12 @@ assert i.tolist() == [2, 0, 2] and j.tolist() == [0, 2, 3]
 相对恒星的旋转方向。`SelfBinding` 估计孤立选区的总能量。
 [星系分析示例](docs/galaxy_diagnostics.zh-CN.md) 将三种测量组合起来，并用 `spin_flips` 追踪主分支上的恒星盘翻转。
 
+### 热气体、投影信号和粒子历史
+
+在同一条管线内组合 `CGMProfile` 与 `GasProjection`，可以对照不同温度相的气体与 X 射线、SZ 投影图。
+[气体和演化史示例](docs/gas_and_histories.zh-CN.md) 还展示如何约束粒子返回时间、
+定位标量跨越阈值的区间和比较并合前后的测量值。
+
 ### 星系结构与演化
 
 先选定孔径，将星系中心移到原点，然后在同一参考系中测量恒星转动惯量和主轴。
