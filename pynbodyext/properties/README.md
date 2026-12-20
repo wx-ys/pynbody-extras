@@ -55,6 +55,14 @@ moments, axes = result.value["frame"]
 | 团块物理量与筛选 | [clump_catalogue.py](clump_catalogue.py) 中的 `ClumpCatalogue`、`GridClumpCatalogue` 和 `grid_clump_catalogue` |
 | 局地梯度、压力平衡和涡量来源 | [turbulence.py](turbulence.py) 中的 `FieldGradients` 和 `LocalGasDynamics` |
 | 多场曲面统计、矢量积分及输运 | [surface_transport.py](surface_transport.py) 中的 `SurfaceStatistics`、`SurfaceIntegral` 和 `SurfaceTransport` |
+| 观测几何、X 射线通量、吸收程和视场体积 | [observation.py](observation.py) 中的 `observation_geometry`、`XRayObservation`、`absorption_path` 和 `survey_volume` |
+| 弱透镜会聚图和超额面密度 | [lensing.py](lensing.py) 中的 `lensing_geometry`、`LensingMap` 和 `LensingProfile` |
+| 盘磁场和宇宙线分压 | [magnetism.py](magnetism.py) 中的 `DiscMagneticField` 和 `CosmicRayPressure` |
+| 网格和 SPH 流线 | [streamlines.py](streamlines.py) 中的 `Streamline` 和 `SPHStreamline` |
+| 穿格射线、有限深度斜投影和传递 | [grid_rays.py](grid_rays.py) 中的 `GridRay`、`OffAxisProjection` 和 `ray_transfer` |
+| 激波标记、耗散和候选复核 | [shocks.py](shocks.py) 中的 `ShockDiagnostics`、`DirectionalShocks` 和 `shock_jumps` |
+| 密度加权速度谱 | [velocity_spectrum.py](velocity_spectrum.py) 中的 `DensityVelocitySpectrum` 和 `density_velocity_spectrum` |
+| 同址极值和条件累计分布 | [bin_statistics.py](bin_statistics.py) 中的 `ParticleExtrema` 和 `ConditionalDistribution` |
 | 多维数据分块、FITS 导出和功率谱 | [products.py](products.py) 中的 `write_product`、`read_product`、`iter_product_chunks`、`reduce_product`、`write_fits` 和 `PowerSpectrum` |
 | 旋转曲线、κ、Q 和速度各向异性 | [dynamics.py](dynamics.py) 中的 `RotationCurve`、`epicyclic_frequency`、`ToomreQ` 和 `VelocityAnisotropy` |
 | 环带 Fourier 模式和棒结构 | [bars.py](bars.py) 中的 `FourierModes`、`BarStructure` 和 `bar_structure` |
@@ -85,3 +93,5 @@ moments, axes = result.value["frame"]
 [空间场与盘动力学示例](../../docs/fields_and_dynamics.zh-CN.md) 介绍稳定性、棒结构、堆叠、曲面通量和数据立方。
 
 [气体分析示例](../../docs/gas_dynamics.zh-CN.md) 介绍物理输入、轨迹环境、分辨率、团块、局地动力学和曲面输运。
+
+[投影观测量、流动和分箱统计](../../docs/observations_and_flows.zh-CN.md) 给出可连续运行的观测、空间场和统计示例。

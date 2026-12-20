@@ -8,6 +8,7 @@ from .apertures import GasAperture, gas_aperture
 from .assembly import AssemblyHistory, FirstCrossing, InfallHistory, assembly_history, first_infall
 from .bars import BarStructure, FourierModes, bar_structure
 from .base import ParamContain, ParamSum, PropertyBase, RadiusAtSurfaceDensity, SurfaceDensity, VolumeDensity
+from .bin_statistics import ConditionalDistribution, ParticleExtrema, conditional_distribution, sample_at_extrema
 from .binding import SelfBinding
 from .cgm import CGMProfile
 from .chemistry import ChemicalEvolution
@@ -33,11 +34,13 @@ from .fields import GridSample, ParticleDeposit, SPHSample, sample_grid
 from .flows import MassLoading, PlanarTransport, RadialMassFlux, RadialTransport
 from .freefall import FreeFallProfile
 from .generic import AngMomVec, CenPos, CenVel, KappaRot, KappaRotMean, SpinParam, VirialRadius
+from .grid_rays import GridRay, OffAxisProjection, grid_ray, off_axis_projection, ray_transfer
 from .inertia import InertiaTensor, PrincipalAxes
 from .jeans import JeansAnalysis, jeans_scales
 from .kinematics import ProjectedKinematics, combine_kinematics
+from .lensing import LensingMap, LensingProfile, lensing_geometry, lensing_map, lensing_profile
 from .line_profiles import voigt_spectrum
-from .magnetism import MagneticDiagnostics
+from .magnetism import CosmicRayPressure, DiscMagneticField, MagneticDiagnostics
 from .matching import ControlMatch, StratifiedSample, match_controls, stratified_sample
 from .membership import (
     ParticleMembership,
@@ -49,6 +52,7 @@ from .membership import (
 )
 from .neighbours import NeighbourEnvironment, neighbour_environment
 from .observables import GasProjection, gas_projection_image
+from .observation import XRayObservation, absorption_path, observation_geometry, survey_volume, xray_observation
 from .photometry import StellarPhotometry, isophote_shape
 from .population import (
     ConditionalPercentiles,
@@ -71,11 +75,13 @@ from .products import (
     write_product,
 )
 from .shape import EllipsoidProfile, KappaCo
+from .shocks import DirectionalShocks, ShockDiagnostics, shock_jumps
 from .sightlines import Sightline
 from .species import GasSpecies, GasSpeciesField
 from .spectroscopy import SpectroscopicTemperature
 from .spin import SpinProfile, spin_angle_deg
 from .star_formation import StarFormationHistory, StarFormationLaw, StarFormationRate
+from .streamlines import SPHStreamline, Streamline, streamline
 from .surface_transport import (
     SurfaceIntegral,
     SurfaceStatistics,
@@ -99,12 +105,41 @@ from .track_environment import TrajectoryEnvironment, phase_residence, trajector
 from .trajectories import ParticleSample, ParticleTrajectories, RecyclingEvent, particle_trajectories
 from .turbulence import FieldGradients, LocalGasDynamics, Turbulence, VelocityStructureFunction
 from .unbinding import IterativeUnbinding
-from .velocity_spectrum import velocity_spectrum
+from .velocity_spectrum import DensityVelocitySpectrum, density_velocity_spectrum, velocity_spectrum
 from .windows import EventStack, EventWindow, event_windows, quenching_events, stack_events
 from .winds import WindProfile
 from .xray import XRayBands, xray_band_table
 
 __all__ = [
+    "observation_geometry",
+    "XRayObservation",
+    "xray_observation",
+    "absorption_path",
+    "survey_volume",
+    "lensing_geometry",
+    "LensingMap",
+    "lensing_map",
+    "LensingProfile",
+    "lensing_profile",
+    "DiscMagneticField",
+    "CosmicRayPressure",
+    "Streamline",
+    "streamline",
+    "SPHStreamline",
+    "GridRay",
+    "OffAxisProjection",
+    "grid_ray",
+    "off_axis_projection",
+    "ray_transfer",
+    "ShockDiagnostics",
+    "DirectionalShocks",
+    "shock_jumps",
+    "DensityVelocitySpectrum",
+    "density_velocity_spectrum",
+    "ParticleExtrema",
+    "sample_at_extrema",
+    "ConditionalDistribution",
+    "conditional_distribution",
     "GasSpecies",
     "GasSpeciesField",
     "TrajectoryEnvironment",
