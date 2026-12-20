@@ -10,6 +10,7 @@ from scipy.optimize import brentq
 
 from pynbodyext.calculate.study.table import StudyTable
 
+from . import grid_rays
 from ._gas import _boundaries
 from .columns import _scalar
 from .grid_rays import _camera, _Chords, _chords, _pixels, _point, _prepare
@@ -205,21 +206,38 @@ def _project_shell(
     scale: float,
     snap: int,
     rows: list[tuple[Any, ...]] | None,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    result = np.zeros((3, *dirs.shape[:2]))
+    result: tuple[np.ndarray, np.ndarray, np.ndarray],
+) -> None:
+    geometric, valid, integral = result
+    if rows is None and "leaf_node" not in grid:
+        directions = dirs.reshape(-1, 3)
+        step = grid_rays._RAY_BATCH_SIZE
+        for start in range(0, len(directions), step):
+            batch = directions[start : start + step]
+            maps = grid_rays._project_rays(grid, data, None, observer + lo * batch, observer + hi * batch, scale)
+            if maps is None:
+                # Retry the shell with the ordered tracer for unsupported inputs.
+                for array in result:
+                    array.fill(0)
+                break
+            geometric.flat[start : start + step] = maps["geometric_length"]
+            valid.flat[start : start + step] = maps["valid_length"]
+            # Uncovered shells must not contaminate a sum with other valid shells.
+            integral.flat[start : start + step] = np.where(maps["valid_length"] > 0, maps["integral"], 0.0)
+        else:
+            return
     trace = _trace if "leaf_node" in grid else _chords
     for i, j in np.ndindex(dirs.shape[:2]):
         direction = dirs[i, j]
         c = trace(grid, observer + lo * direction, observer + hi * direction)
         if not len(c.length):
             continue
-        values = data[tuple(c.indices.T)]
+        values = data[tuple(c.indices.T)].astype(float, copy=False)
         ok = np.isfinite(values)
         length = c.length * scale
-        result[:, i, j] = length.sum(), length[ok].sum(), length[ok] @ values[ok]
+        geometric[i, j], valid[i, j], integral[i, j] = length.sum(), length[ok].sum(), length[ok] @ values[ok]
         if rows is not None:
             rows.append(_record(c, grid, snap, i * dirs.shape[1] + j, lo, length, values))
-    return result[0], result[1], result[2]
 
 
 def lightcone_projection(
@@ -278,7 +296,7 @@ def lightcone_projection(
     factor = 1 / (1 + z) if path == "proper" else np.ones_like(z)
     requested = np.diff(chi) * factor
     shape = (len(snaps), *out["directions"].shape[:2])
-    geometric, valid, integral = np.zeros((3, *shape))
+    geometric, valid, integral = (np.zeros(shape) for _ in range(3))
     refs, reasons = [], []
     records: list[tuple[Any, ...]] | None = [] if segments else None
     unit = None if field_unit is None else units.Unit(field_unit)
@@ -297,14 +315,30 @@ def lightcone_projection(
                 raise ValueError("All periodic images must share comoving box boundaries.")
         if unit is None:
             unit = grid[field].units
-        data = np.asarray(grid[field].in_units(unit), dtype=float)
-        geometric[k], valid[k], integral[k] = _project_shell(
-            grid, data, obs, out["directions"], chi[k], chi[k + 1], factor[k], snaps[k], records
+        values = grid[field]
+        if values.units == unit and values.dtype in (np.float32, np.float64):
+            data = np.asarray(values)
+        else:
+            data = np.asarray(values.in_units(unit), dtype=float)
+        _project_shell(
+            grid,
+            data,
+            obs,
+            out["directions"],
+            chi[k],
+            chi[k + 1],
+            factor[k],
+            snaps[k],
+            records,
+            (geometric[k], valid[k], integral[k]),
         )
-        del grid, data, frame
+        del grid, data, values, frame
     if unit is None:
         raise ValueError("Supply field_unit when every snapshot is missing.")
     total = valid.sum(axis=0)
+    summed = integral.sum(axis=0)
+    summed[total == 0] = np.nan
+    integral[valid == 0] = np.nan
     out.update(
         observer=SimArray(obs.copy(), "kpc"),
         field=field,
@@ -313,13 +347,13 @@ def lightcone_projection(
         refs=tuple(refs),
         reasons=tuple(reasons),
         shell_length=SimArray(requested, "kpc"),
-        shell_geometric_length=SimArray(geometric, "kpc"),
-        shell_valid_length=SimArray(valid, "kpc"),
-        shell_coverage=SimArray(valid / requested[:, None, None], "1"),
-        valid_length=SimArray(total, "kpc"),
-        coverage=SimArray(total / requested.sum(), "1"),
-        shell_integral=SimArray(np.where(valid > 0, integral, np.nan), unit * units.kpc),
-        integral=SimArray(np.where(total > 0, integral.sum(axis=0), np.nan), unit * units.kpc),
+        shell_geometric_length=SimArray(geometric, "kpc", copy=False),
+        shell_valid_length=SimArray(valid, "kpc", copy=False),
+        shell_coverage=SimArray(valid / requested[:, None, None], "1", copy=False),
+        valid_length=SimArray(total, "kpc", copy=False),
+        coverage=SimArray(total / requested.sum(), "1", copy=False),
+        shell_integral=SimArray(integral, unit * units.kpc, copy=False),
+        integral=SimArray(summed, unit * units.kpc, copy=False),
     )
     if records is not None:
         out["segments"] = _segments(records, unit)

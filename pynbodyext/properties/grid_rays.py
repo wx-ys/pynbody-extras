@@ -1,6 +1,6 @@
 """Ordered chords and finite-depth projections of piecewise constant Cartesian cells."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any, NamedTuple
 
 import numpy as np
@@ -20,6 +20,7 @@ from .winds import _unit_vector
 __all__ = ["GridRay", "OffAxisProjection", "grid_ray", "off_axis_projection", "ray_transfer"]
 
 _Grid = Mapping[str, Any]
+_RAY_BATCH_SIZE = 4096
 
 
 def _point(value: Any) -> np.ndarray:
@@ -78,7 +79,8 @@ def _prepare(grid: _Grid, field: str, extras: Sequence[str], *, vector: bool = F
             raise ValueError(f"Expected real {name} values of shape {expected}.")
         if np.ma.isMaskedArray(data):
             raw = np.where(np.ma.getmaskarray(data), np.nan, raw)
-        result[name] = SimArray(raw, data.units if units.has_unit(data) else "1")
+        # Prepared fields are read-only inputs to tracers and samplers.
+        result[name] = SimArray(raw, data.units if units.has_unit(data) else "1", copy=False)
     return result
 
 
@@ -149,7 +151,7 @@ def _chords(grid: _Grid, start: np.ndarray, end: np.ndarray) -> _Chords:
     )
 
 
-def _stats(c: _Chords, data: SimArray, weight: SimArray | None) -> dict[str, float]:
+def _stats(c: _Chords, data: np.ndarray, weight: np.ndarray | None) -> dict[str, float]:
     index = tuple(c.indices.T)
     v = np.asarray(data)[index].astype(float, copy=False)
     valid = np.isfinite(v)
@@ -193,7 +195,7 @@ def _units(data: SimArray, weight: SimArray | None) -> dict[str, Any]:
 def _sources(grid: _Grid, field: str, weight_field: str | None) -> tuple[_Grid, SimArray, SimArray | None]:
     source = _prepare(grid, field, () if weight_field is None or weight_field == field else (weight_field,))
     weight = source[weight_field] if weight_field is not None else None
-    if weight is not None and np.any(np.asarray(weight) < 0):
+    if weight is not None and np.fmin.reduce(np.asarray(weight), axis=None) < 0:
         raise ValueError("Weight values must be nonnegative.")
     return source, source[field], weight
 
@@ -299,6 +301,63 @@ def _pixels(width: Any, resolution: Any) -> tuple[np.ndarray, np.ndarray]:
     return np.linspace(-w[0] / 2, w[0] / 2, size[0] + 1), np.linspace(-w[1] / 2, w[1] / 2, size[1] + 1)
 
 
+def _native_projection() -> Callable[..., dict[str, np.ndarray] | None] | None:
+    """Older wheels and installations without C++ keep the scalar ray path."""
+    try:
+        from pynbodyext import _native
+    except ImportError:
+        return None
+    return getattr(_native, "grid_projection", None)
+
+
+def _project_rays(
+    source: _Grid,
+    data: np.ndarray,
+    weight: np.ndarray | None,
+    start: np.ndarray,
+    end: np.ndarray,
+    length_scale: float = 1.0,
+) -> dict[str, np.ndarray] | None:
+    """Reduce a batch of xyz segments on a prepared grid, scaling each chord before summing."""
+    kernel = _native_projection()
+    if kernel is None:
+        return None
+    order = tuple("xyz".index(a) for a in source["axes"])
+    batch = kernel(
+        source["edges"], order, source["include_rightmost"], source["periodic"], data, weight, start, end, length_scale
+    )
+    if batch is not None:
+        # Reproduce the ordered dot product for strongly cancelling signed fields.
+        for row in batch.pop("_replay", ()):
+            c = _chords(source, start[row], end[row])
+            if length_scale != 1.0:
+                c = c._replace(
+                    depth=c.depth * length_scale, length=c.length * length_scale, distance=c.distance * length_scale
+                )
+            for key, value in _stats(c, data, weight).items():
+                batch[key][row] = value
+    return batch
+
+
+def _image_batch(
+    source: _Grid, data: SimArray, weight: SimArray | None, start: np.ndarray, end: np.ndarray
+) -> dict[str, np.ndarray]:
+    batch = _project_rays(source, data, weight, start, end)
+    if batch is None:
+        batch = {k: np.empty(len(start)) for k in _units(data, weight)}
+        replay = np.arange(len(start))
+    else:
+        # The variance changes quadratically with a rounding error in the
+        # weighted mean. Retain NumPy's summation order if a few dozen ulps
+        # of mean could affect variance at 1e-14 (absolute or relative).
+        error = (64 * np.finfo(float).eps) * np.abs(batch["mean"])
+        replay = np.flatnonzero(error > 1e-7 * np.maximum(1.0, np.sqrt(batch["variance"])))
+    for row in replay:
+        for key, value in _stats(_chords(source, start[row], end[row]), data, weight).items():
+            batch[key][row] = value
+    return batch
+
+
 def off_axis_projection(
     grid: _Grid,
     center: Any,
@@ -327,12 +386,21 @@ def off_axis_projection(
     a, b = _pixels(width, resolution)
     shape = (len(a) - 1, len(b) - 1)
     u = _units(data, weight)
-    maps = {k: np.empty(shape) for k in u}
+    count = shape[0] * shape[1]
+    maps: dict[str, np.ndarray] = {}
     half = depth * axis / 2
-    for i, j in np.ndindex(shape):
-        pos = center + x * ((a[i] + a[i + 1]) / 2) + y * ((b[j] + b[j + 1]) / 2)
-        for key, v in _stats(_chords(source, pos - half, pos + half), data, weight).items():
-            maps[key][i, j] = v
+    for first in range(0, count, _RAY_BATCH_SIZE):
+        stop = min(first + _RAY_BATCH_SIZE, count)
+        i, j = np.divmod(np.arange(first, stop), shape[1])
+        pos = center + x * ((a[i] + a[i + 1]) / 2)[:, None] + y * ((b[j] + b[j + 1]) / 2)[:, None]
+        batch = _image_batch(source, data, weight, pos - half, pos + half)
+        if len(pos) == count:
+            maps = batch
+            break
+        if not maps:
+            maps = {k: np.empty(count) for k in u}
+        for key, values in batch.items():
+            maps[key][first:stop] = values
     return dict(
         axes=("horizontal", "vertical"),
         edges=(SimArray(a, "kpc"), SimArray(b, "kpc")),
@@ -341,7 +409,7 @@ def off_axis_projection(
         horizontal=x,
         vertical=y,
         depth=SimArray(depth, "kpc"),
-        **{key: SimArray(values, u[key]) for key, values in maps.items()},
+        **{key: SimArray(values.reshape(shape), u[key], copy=False) for key, values in maps.items()},
     )
 
 

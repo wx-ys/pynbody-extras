@@ -17,7 +17,7 @@ import pynbody
 from pynbody.array import SimArray
 
 
-def load_source(source: Path) -> None:
+def load_source(source: Path, kernels: tuple[str, ...] = ("bin_percentile", "ellipsoid_indices")) -> None:
     sys.path.insert(0, str(source.resolve()))
     import pynbodyext
 
@@ -29,7 +29,7 @@ def load_source(source: Path) -> None:
     except ImportError as exc:
         print("No local native extension", exc)
     else:
-        for name in ("bin_percentile", "ellipsoid_indices"):
+        for name in kernels:
             print(name, "available" if callable(getattr(_native, name, None)) else "unavailable")
 
 

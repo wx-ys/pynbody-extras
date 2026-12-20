@@ -1,6 +1,6 @@
 """Velocity-resolved projections and operations on detached spectral cubes."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from os import PathLike
 from typing import Any
@@ -12,11 +12,11 @@ from pynbody.snapshot import SimSnap
 from scipy.special import ndtr
 
 from pynbodyext.calculate import BinAxis, BinNDResult, BoundPost, CalcRuntime, CalculatorBase, Param, Post, PropertyBase
+from pynbodyext.calculate.bins._radial import scalar_weights
 from pynbodyext.calculate.params import RuntimeValueResolver, resolve_value_for
 
 from ._gas import _boundaries, freeze_axis, gas_scalar, gas_volume
 from .columns import _scalar
-from .kinematics import _weights
 from .observables import _grid
 
 __all__ = ["PPVSpectrum", "PositionVelocity", "PPVCube", "position_velocity", "ppv_spectrum", "write_ppv"]
@@ -42,29 +42,53 @@ def _line_widths(sim: SimSnap, params: Any, thermal: bool) -> np.ndarray:
     if sigma < 0:
         raise ValueError("instrumental_sigma must be nonnegative.")
     if not thermal:
-        return np.full(len(sim), sigma)
+        return np.broadcast_to(sigma, (len(sim),))
     mass = _scalar(params.atomic_mass, "g", "atomic_mass")
     if mass <= 0:
         raise ValueError("atomic_mass must be positive.")
-    temperature = gas_scalar(sim, params.temperature_field, "K")
+    temperature = gas_scalar(sim, params.temperature_field, "K", readonly=True)
     thermal_variance = units.k.in_units("g km^2 s^-2 K^-1") * temperature / mass
     if not np.isfinite(thermal_variance).all():
         raise ValueError("Thermal variances must be finite.")
     return np.hypot(sigma, np.sqrt(thermal_variance))
 
 
+def _native_broadener() -> Callable[..., np.ndarray] | None:
+    """Older binaries and source-only installations retain the SciPy path."""
+    try:
+        from pynbodyext import _native
+    except ImportError:
+        return None
+    return getattr(_native, "ppv_broaden", None)
+
+
 def _spectral_sum(
     edges: np.ndarray, velocity: np.ndarray, sigma: np.ndarray, weights: np.ndarray, pixels: np.ndarray, size: int
 ) -> np.ndarray:
     """Integrate each particle's line over each channel, keeping finite-window losses."""
+    broaden = _native_broadener()
+    if (
+        broaden is not None
+        and pixels.dtype == np.intp
+        and pixels.flags.aligned
+        and all(array.dtype == np.float64 and array.flags.aligned for array in (edges, velocity, sigma, weights))
+    ):
+        return broaden(edges, velocity, sigma, weights, pixels, size, ndtr)
+    return _spectral_sum_python(edges, velocity, sigma, weights, pixels, size)
+
+
+def _spectral_sum_python(
+    edges: np.ndarray, velocity: np.ndarray, sigma: np.ndarray, weights: np.ndarray, pixels: np.ndarray, size: int
+) -> np.ndarray:
     axis = BinAxis("velocity", "velocity", edges[:-1], edges[1:])
     out = np.zeros((size, axis.nbins))
-    sharp = np.flatnonzero(sigma == 0)
+    inside_grid = pixels >= 0
+    sharp = np.flatnonzero(inside_grid & (sigma == 0))
     if sharp.size:
         channel, inside = axis.assign(velocity[sharp])
         index = sharp[inside]
         np.add.at(out, (pixels[index], channel[inside]), weights[index])
-    broad = np.flatnonzero(sigma > 0)
+    broad = np.flatnonzero(inside_grid & (sigma > 0))
     # Keep temporary CDF arrays bounded even for a large particle selection.
     step = max(1, 262144 // len(edges))
     for start in range(0, len(broad), step):
@@ -128,18 +152,18 @@ class PPVCube(PropertyBase[dict[str, Any]]):
         systemic = _scalar(params.systemic_velocity, _SPEED, "systemic_velocity")
         widths = _line_widths(sim, params, params.atomic_mass is not None)
         data, group = _grid(sim, params.bins)
-        velocity = gas_scalar(sim, "v" + data["los_axis"], _SPEED, signed=True) - systemic
+        velocity = gas_scalar(sim, "v" + data["los_axis"], _SPEED, signed=True, readonly=True)
+        if systemic != 0:
+            velocity = velocity - systemic
         if params.emissivity_field is not None:
-            weights = gas_volume(sim) * gas_scalar(sim, params.emissivity_field, "erg cm^-3 s^-1")
+            weights = gas_volume(sim)
+            weights *= gas_scalar(sim, params.emissivity_field, "erg cm^-3 s^-1", readonly=True)
             unit = "erg s^-1"
         else:
-            weights, unit = _weights(sim, params.weight_field, None)
-        inside = group >= 0
-        spectra = _spectral_sum(
-            edges, velocity[inside], widths[inside], weights[inside], group[inside], params.bins.nbins
-        )
+            weights, unit = scalar_weights(sim, params.weight_field, readonly=True)
+        spectra = _spectral_sum(edges, velocity, widths, weights, group, params.bins.nbins)
         data.update(
-            cube=SimArray(spectra.reshape(*params.bins.shape_bins, -1), unit),
+            cube=SimArray(spectra.reshape(*params.bins.shape_bins, -1), unit, copy=False),
             velocity_edges=SimArray(edges, _SPEED),
             systemic_velocity=SimArray(systemic, _SPEED),
             instrumental_sigma=SimArray(params.instrumental_sigma, _SPEED),
