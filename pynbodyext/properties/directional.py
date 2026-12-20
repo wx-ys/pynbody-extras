@@ -50,6 +50,17 @@ def _nearest(xyz: np.ndarray, axes: np.ndarray) -> np.ndarray:
     return nearest
 
 
+def _cell_groups(xyz: np.ndarray, axis: BinAxis, axes: np.ndarray, scale: float = 1.0) -> tuple[np.ndarray, np.ndarray]:
+    """Assign a common particle selection to angular cells and half-open shells."""
+    if not np.isfinite(xyz).all():
+        raise ValueError("Positions must be finite.")
+    radius = np.hypot.reduce(xyz, axis=1) * scale
+    shells, inside = axis.assign(radius)
+    inside &= radius > 0
+    cell = _nearest(xyz[inside], axes)
+    return inside, shells[inside] * len(axes) + cell
+
+
 def _candidates(mean: np.ndarray, edges: np.ndarray, weights: np.ndarray, params: Any) -> dict[str, Any]:
     inner, outer = mean[:-1], mean[1:]
     valid = np.isfinite(inner) & np.isfinite(outer)
@@ -141,13 +152,7 @@ class DirectionalCGM(PropertyBase[dict[str, Any]]):
         weights = omega / omega.sum()
         pos = sim["pos"]
         xyz = np.asarray(pos, dtype=float)
-        if not np.isfinite(xyz).all():
-            raise ValueError("Positions must be finite.")
-        radius = np.hypot.reduce(xyz, axis=1)
-        shells, inside = axis.assign(radius)
-        inside &= radius > 0
-        cell = _nearest(xyz[inside], axes)
-        group = shells[inside] * len(axes) + cell
+        inside, group = _cell_groups(xyz, axis, axes)
         shape = (axis.nbins, len(axes))
         size = axis.nbins * len(axes)
         mass = gas_scalar(sim, "mass", "Msol")[inside]

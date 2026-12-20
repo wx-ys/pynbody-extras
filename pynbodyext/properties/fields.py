@@ -27,7 +27,13 @@ _Pairs = Iterator[tuple[np.ndarray, np.ndarray, np.ndarray]]
 _BATCH = 131072
 
 
-def _read(sim: SimSnap, name: str, target: str | None) -> tuple[np.ndarray, Any]:
+def _physical_unit(source: Any) -> Any:
+    """Resolve cosmological factors before releasing the input snapshot."""
+    a, h = source.dimensional_project(["a", "h", "m", "kg", "s", "K", "aform", "rad"])[:2]
+    return source / (units.a**a * units.h**h)
+
+
+def _read(sim: SimSnap, name: str, target: str | None, *, allow_missing: bool = False) -> tuple[np.ndarray, Any]:
     with sim.lazy_derive_off:
         array = sim[name]
     if array.shape[:1] != (len(sim),) or np.asarray(array).dtype.kind not in "iuf":
@@ -35,14 +41,9 @@ def _read(sim: SimSnap, name: str, target: str | None) -> tuple[np.ndarray, Any]
     source = array.units if units.has_unit(array) else units.Unit("1")
     if target is None:
         target = {"mass": "Msol", "rho": "Msol kpc^-3", "vel": "km s^-1", "pos": "kpc"}.get(name)
-    if target is None:
-        # Detached results have no simulation left to resolve cosmological factors.
-        a, h = source.dimensional_project(["a", "h", "m", "kg", "s", "K", "aform", "rad"])[:2]
-        unit = source / (units.a**a * units.h**h)
-    else:
-        unit = units.Unit(target)
+    unit = _physical_unit(source) if target is None else units.Unit(target)
     values = np.asarray(array, dtype=float) * source.ratio(unit, **sim.conversion_context())
-    if not np.isfinite(values).all():
+    if not allow_missing and not np.isfinite(values).all():
         raise ValueError(f"{name} must be finite.")
     return values, unit
 

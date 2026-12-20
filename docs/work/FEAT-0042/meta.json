@@ -1,0 +1,23 @@
+{
+  "id": "FEAT-0042",
+  "type": "feature",
+  "status": "review",
+  "title_en": "Measure projected observables, magnetic geometry, flows and conditional statistics",
+  "title_zh": "测量投影观测量、磁场几何、流动和条件统计",
+  "owner": "",
+  "issue": 0,
+  "created": "2026-12-20",
+  "updated": "2026-12-20",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": [
+    "FEAT-0039",
+    "FEAT-0040",
+    "FEAT-0041"
+  ],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

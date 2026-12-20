@@ -206,6 +206,12 @@ stellar birth masses to recent SFR, disk winds and mass loading. They also
 cover aperture kinematics, ion columns, hot-gas temperature estimators
 and comparisons around mergers or sustained changes in star formation.
 
+### Projected observables, flows and statistics
+
+[Run the analysis examples](docs/observations_and_flows.md) to measure X-ray fluxes,
+weak lensing, disc magnetic geometry, cosmic ray pressure, streamlines, inclined
+projections, shock jumps, density-weighted spectra and conditional distributions.
+
 ### Gas histories, cloud stability and transport
 
 [Run the gas analysis examples](docs/gas_dynamics.md) to convert species and cooling

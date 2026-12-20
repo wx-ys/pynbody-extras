@@ -1,23 +1,30 @@
-"""Volume-weighted kinetic energy spectra on a periodic Cartesian mesh."""
+"""Velocity and density-weighted vector spectra on a periodic Cartesian mesh."""
 
+from collections.abc import Mapping
 from typing import Any
 
 import numpy as np
 from pynbody import units
 from pynbody.array import SimArray
 
-__all__ = ["velocity_spectrum"]
+from pynbodyext.calculate import PostprocessorBase
 
-_ENERGY = "km^2 s^-2"
+from ._gas import freeze_axis
+from .products import _XYZ, _k_axis, _layout, _reject_masked
+
+__all__ = ["DensityVelocitySpectrum", "density_velocity_spectrum", "velocity_spectrum"]
+
+_DENSITY = "Msol kpc^-3"
 
 
-def _physical_array(value: Any, target: str) -> np.ndarray:
+def _physical_array(value: Any, target: str, *, allow_missing: bool = False) -> np.ndarray:
     array = np.asarray(value)
     if array.dtype.kind not in "iuf" or np.ma.is_masked(value):
         raise ValueError("The input grid, box and wavenumbers must be real.")
-    scale = value.units.ratio(target) if units.has_unit(value) else 1.0
+    context = value.conversion_context() if hasattr(value, "conversion_context") else {}
+    scale = value.units.ratio(target, **context) if units.has_unit(value) else 1.0
     array = np.asarray(array, dtype=float) * scale
-    if not np.isfinite(array).all():
+    if not allow_missing and not np.isfinite(array).all():
         raise ValueError("The input grid, box and wavenumbers must be finite.")
     return array
 
@@ -65,10 +72,18 @@ def velocity_spectrum(velocity: Any, box_size: Any, k_edges: Any, *, subtract_me
     v = _physical_array(velocity, "km s^-1")
     box = _physical_array(box_size, "kpc")
     edges = _physical_array(k_edges, "kpc^-1")
+    _check_grid(v, box)
+    return _spectrum(v, box, edges, subtract_mean, units.Unit("km s^-1"))
+
+
+def _check_grid(v: np.ndarray, box: np.ndarray) -> None:
     if v.ndim != 4 or v.shape[-1] != 3 or min(v.shape[:3]) < 2:
         raise ValueError("velocity requires a grid of shape (nx, ny, nz, 3) with at least two cells per axis.")
     if box.shape not in ((), (3,)) or np.any(box <= 0):
         raise ValueError("box_size requires one or three positive lengths.")
+
+
+def _spectrum(v: np.ndarray, box: np.ndarray, edges: np.ndarray, subtract_mean: bool, unit: Any) -> dict[str, Any]:
     if edges.ndim != 1 or edges.size < 2 or edges[0] < 0 or np.any(np.diff(edges) <= 0):
         raise ValueError("k_edges requires increasing nonnegative wavenumbers.")
     if not isinstance(subtract_mean, (bool, np.bool_)):
@@ -119,15 +134,138 @@ def velocity_spectrum(velocity: Any, box_size: Any, k_edges: Any, *, subtract_me
         excluded += 0.5 * np.sum(((longitudinal + transverse) * multiplicity)[~inside])
 
     shell = parallel + perpendicular
+    energy = unit**2
     return {
         "k_edges": SimArray(edges, "kpc^-1"),
         "mode_count": count,
         "nyquist_mode_count": aliased_count,
-        "energy": SimArray(shell, _ENERGY),
-        "longitudinal_energy": SimArray(parallel, _ENERGY),
-        "transverse_energy": SimArray(perpendicular, _ENERGY),
-        "mean_velocity": SimArray(mean, "km s^-1"),
-        "mean_energy": SimArray(bulk, _ENERGY),
-        "excluded_energy": SimArray(excluded, _ENERGY),
-        "total_energy": SimArray(shell.sum() + excluded + (0 if subtract_mean else bulk), _ENERGY),
+        "energy": SimArray(shell, energy),
+        "longitudinal_energy": SimArray(parallel, energy),
+        "transverse_energy": SimArray(perpendicular, energy),
+        "mean_velocity": SimArray(mean, unit),
+        "mean_energy": SimArray(bulk, energy),
+        "excluded_energy": SimArray(excluded, energy),
+        "total_energy": SimArray(shell.sum() + excluded + (0 if subtract_mean else bulk), energy),
     }
+
+
+def _reference(v: np.ndarray, rho: np.ndarray, mean: str) -> np.ndarray:
+    """Center the owned array in place before multiplying by density."""
+    if mean not in ("mass", "volume", "none"):
+        raise ValueError("Choose mass, volume or none for mean.")
+    vacuum = rho == 0
+    if mean != "volume":
+        v[vacuum] = 0
+    if not np.isfinite(v).all():
+        raise ValueError("Provide finite velocities everywhere contributing to the requested mean or spectrum.")
+    if mean == "none":
+        return np.zeros(3)
+    origin = v.reshape(-1, 3)[rho.argmax()].copy()
+    v -= origin
+    offset = np.einsum("ijkl,ijk->l", v, rho) / rho.sum() if mean == "mass" else v.mean(axis=(0, 1, 2))
+    v -= offset
+    return origin + offset
+
+
+def density_velocity_spectrum(
+    velocity: Any,
+    density: Any,
+    box_size: Any,
+    k_edges: Any = None,
+    *,
+    density_power: float = 0.5,
+    mean: str = "mass",
+    remove_zero: bool = False,
+) -> dict[str, Any]:
+    """Measure shell sums of half the squared Fourier amplitudes of rho**p (v - u).
+
+    Use physical km/s, Msol/kpc³, kpc and inverse kpc on an xyz grid, with
+    xyz vector components. Choose p=1/2 for kinetic energy per volume, or
+    p=1/3 for a scale statistic with units density**(2/3) times speed squared.
+    The decomposition applies to the weighted vector. The reference velocity
+    u is the mass mean, volume mean or zero ('none'). Only the volume mean
+    requires defined velocities in vacuum. All cells must have known density.
+
+    Shells always exclude the weighted vector's zero mode, which can survive
+    velocity centering. zero_energy reports it separately. total_energy
+    includes it unless remove_zero=True. Other modes outside the supplied
+    k range contribute to excluded_energy. Frequency conventions, Nyquist
+    averaging and normalization follow velocity_spectrum.
+    """
+    if density_power not in (0.5, 1 / 3) or not isinstance(remove_zero, (bool, np.bool_)):
+        raise ValueError("Choose density_power=0.5 or 1/3 and a boolean remove_zero.")
+    v = _physical_array(velocity, "km s^-1", allow_missing=True)
+    rho = _physical_array(density, _DENSITY)
+    box = _physical_array(box_size, "kpc")
+    _check_grid(v, box)
+    if rho.shape != v.shape[:3] or np.any(rho < 0) or not np.any(rho > 0):
+        raise ValueError("Supply matching nonnegative cell densities with positive total mass.")
+    _reject_masked(k_edges)
+    steps = np.broadcast_to(box, (3,)) / rho.shape
+    frequencies = [2 * np.pi * np.fft.fftfreq(n, d=dx) for n, dx in zip(rho.shape, steps, strict=True)]
+    edges = _k_axis(k_edges, frequencies).edges
+    reference = _reference(v, rho, mean)
+    exponent = (1, 2) if density_power == 0.5 else (1, 3)
+    unit = units.Unit("km s^-1") * units.Unit(_DENSITY) ** exponent
+    v *= np.power(rho, density_power)[..., None]
+    result = _spectrum(v, box, edges, remove_zero, unit)
+    result["weighted_mean"] = result.pop("mean_velocity")
+    result["zero_energy"] = result.pop("mean_energy")
+    result.update(
+        reference_velocity=SimArray(reference, "km s^-1"),
+        density_power=density_power,
+        mean=mean,
+        remove_zero=remove_zero,
+    )
+    return result
+
+
+def _xyz(data: Mapping[str, Any], field: str, *, vector: bool) -> tuple[Any, tuple[SimArray, ...]]:
+    grid = _layout(data, field)
+    if set(grid.axes) != set(_XYZ):
+        raise ValueError("Supply all three spatial axes.")
+    grid.regular_steps()
+    values = data[field]
+    expected = (*grid.shape, 3) if vector else grid.shape
+    if np.shape(values) != expected or not units.has_unit(values):
+        raise ValueError(f"Supply {field} with physical units and shape {expected}.")
+    order = tuple(grid.axes.index(name) for name in _XYZ)
+    return values.transpose((*order, 3) if vector else order), tuple(grid.edges[i] for i in order)
+
+
+@PostprocessorBase.dataclass
+class DensityVelocitySpectrum(PostprocessorBase[dict[str, Any]]):
+    """Transform aligned velocity and density products in a periodic box.
+
+    Supply a Pipeline with 'velocity' (a vector mean) and 'density' (mass
+    per volume) grids. The transform periodically extends the supplied box.
+    """
+
+    signature_name = "pynbodyext.properties.DensityVelocitySpectrum"
+    k_edges: Any = None
+    density_power: float = 0.5
+    mean: str = "mass"
+    remove_zero: bool = False
+    velocity_field: str = "values"
+    density_field: str = "density"
+
+    def __post_init__(self) -> None:
+        _reject_masked(self.k_edges)
+        freeze_axis(self, "k_edges")
+
+    def process(self, value: Mapping[str, Any]) -> dict[str, Any]:
+        v, edges = _xyz(value["velocity"], self.velocity_field, vector=True)
+        rho, bounds = _xyz(value["density"], self.density_field, vector=False)
+        if any(
+            a.shape != b.shape or not np.allclose(a, b, rtol=1e-12, atol=0) for a, b in zip(edges, bounds, strict=True)
+        ):
+            raise ValueError("Velocity and density grids must have matching physical edges.")
+        return density_velocity_spectrum(
+            v,
+            rho,
+            [float(e[-1] - e[0]) for e in edges],
+            self.k_edges,
+            density_power=self.density_power,
+            mean=self.mean,
+            remove_zero=self.remove_zero,
+        )
