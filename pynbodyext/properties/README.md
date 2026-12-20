@@ -49,6 +49,12 @@ moments, axes = result.value["frame"]
 | 跨对象和时刻对齐、分组统计与误差 | [alignment.py](alignment.py) 中的 `align_results` 和 `stack_results` |
 | 粒子沉积和任意坐标采样 | [fields.py](fields.py) 中的 `ParticleDeposit`、`GridSample`、`sample_grid` 和 `SPHSample` |
 | 网格团块树、等值面与通量 | [surfaces.py](surfaces.py) 中的 `GridClumps`、`clump_tree`、`IsoSurface` 和 `SurfaceFlux` |
+| 组分、电子和冷却物理量 | [species.py](species.py) 中的 `GasSpecies` 和 `GasSpeciesField` |
+| 轨迹环境、相驻留和冲压积分 | [track_environment.py](track_environment.py) 中的 `trajectory_environment` 和 `phase_residence` |
+| Jeans 尺度与分辨率 | [jeans.py](jeans.py) 中的 `JeansAnalysis` 和 `jeans_scales` |
+| 团块物理量与筛选 | [clump_catalogue.py](clump_catalogue.py) 中的 `ClumpCatalogue`、`GridClumpCatalogue` 和 `grid_clump_catalogue` |
+| 局地梯度、压力平衡和涡量来源 | [turbulence.py](turbulence.py) 中的 `FieldGradients` 和 `LocalGasDynamics` |
+| 多场曲面统计、矢量积分及输运 | [surface_transport.py](surface_transport.py) 中的 `SurfaceStatistics`、`SurfaceIntegral` 和 `SurfaceTransport` |
 | 多维数据分块、FITS 导出和功率谱 | [products.py](products.py) 中的 `write_product`、`read_product`、`iter_product_chunks`、`reduce_product`、`write_fits` 和 `PowerSpectrum` |
 | 旋转曲线、κ、Q 和速度各向异性 | [dynamics.py](dynamics.py) 中的 `RotationCurve`、`epicyclic_frequency`、`ToomreQ` 和 `VelocityAnisotropy` |
 | 环带 Fourier 模式和棒结构 | [bars.py](bars.py) 中的 `FourierModes`、`BarStructure` 和 `bar_structure` |
@@ -77,3 +83,5 @@ moments, axes = result.value["frame"]
 [恒星形成与反馈示例](../../docs/formation_and_feedback.zh-CN.md) 介绍盘风、投影诊断和物理时间窗口。
 [环境与光谱示例](../../docs/environments_and_spectra.zh-CN.md) 串联元素丰度、卫星轨道、气体结构与光谱。
 [空间场与盘动力学示例](../../docs/fields_and_dynamics.zh-CN.md) 介绍稳定性、棒结构、堆叠、曲面通量和数据立方。
+
+[气体分析示例](../../docs/gas_dynamics.zh-CN.md) 介绍物理输入、轨迹环境、分辨率、团块、局地动力学和曲面输运。

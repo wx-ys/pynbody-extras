@@ -12,6 +12,7 @@ from pynbodyext.calculate import BinNDResult, CalcRuntime, CalculatorBase, Param
 
 from ._gas import _boundaries, gas_scalar, gas_volume, resolve_shell_params, temperature_cuts
 from .observables import _grid
+from .species import check_gas_input
 
 __all__ = ["ColumnDensity", "CoveringFraction", "covering_fraction"]
 
@@ -50,7 +51,8 @@ def _nuclei(sim: SimSnap, params: Any) -> np.ndarray:
 class ColumnDensity(PropertyBase[dict[str, Any]]):
     """Integrate a supplied species through the selected gas into Cartesian pixels.
 
-    Provide number_field in inverse volume, or element_field (mass fraction)
+    Provide number_field in inverse volume (field name or GasSpecies.field),
+    or element_field (mass fraction)
     and atomic_mass (mass of one atom, e.g. "16 m_p", bare values in g).
     In the latter case an optional ion_fraction_field is a number fraction
     relative to the parent element. No ionization model is evaluated.
@@ -65,7 +67,7 @@ class ColumnDensity(PropertyBase[dict[str, Any]]):
     signature_name = "pynbodyext.properties.ColumnDensity"
 
     bins: Param[BinNDResult]
-    number_field: str | None = Param.static(default=None)
+    number_field: Param[str | SimArray] | None = Param(default=None)
     element_field: str | None = Param.static(default=None, kw_only=True)
     atomic_mass: Param[Any] = Param(default=None, target_units="g", kw_only=True)
     ion_fraction_field: str | None = Param.static(default=None, kw_only=True)
@@ -73,6 +75,8 @@ class ColumnDensity(PropertyBase[dict[str, Any]]):
     temperature_field: str = Param.static(default="temp", kw_only=True)
 
     def __post_init__(self) -> None:
+        if self.number_field is not None:
+            check_gas_input(self.number_field, "number")
         if isinstance(self.bins, CalculatorBase) and self.bins.scope.transforms:
             raise ValueError("Apply transforms to ColumnDensity or its Pipeline instead of bins.")
         if self.number_field is None:
@@ -80,7 +84,7 @@ class ColumnDensity(PropertyBase[dict[str, Any]]):
                 raise ValueError("Supply number_field or both element_field and atomic_mass.")
         elif any(field is not None for field in (self.element_field, self.atomic_mass, self.ion_fraction_field)):
             raise ValueError("number_field cannot be combined with element or ion inputs.")
-        for field in (self.number_field, self.element_field, self.ion_fraction_field, self.temperature_field):
+        for field in (self.element_field, self.ion_fraction_field, self.temperature_field):
             if field is not None and (not isinstance(field, str) or not field.strip()):
                 raise ValueError("Column field names must be nonempty strings.")
 

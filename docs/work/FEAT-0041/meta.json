@@ -1,0 +1,23 @@
+{
+  "id": "FEAT-0041",
+  "type": "feature",
+  "status": "review",
+  "title_en": "Measure gas histories, cloud stability, local forces and surface transport",
+  "title_zh": "测量气体环境史、团块稳定性、局地受力与曲面输运",
+  "owner": "",
+  "issue": 0,
+  "created": "2026-12-20",
+  "updated": "2026-12-20",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": [
+    "FEAT-0037",
+    "FEAT-0039",
+    "FEAT-0040"
+  ],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

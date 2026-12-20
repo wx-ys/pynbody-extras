@@ -10,7 +10,7 @@ from pynbody.snapshot import SimSnap
 from pynbodyext.calculate import BinAxis, CalcRuntime, Param, PropertyBase
 
 from ._gas import _boundaries, freeze_axis, gas_scalar, resolve_shell_params
-from .cgm import _cooling, _ratio
+from .cgm import _check_cooling_inputs, _cooling, _ratio
 from .star_formation import _check_names
 
 __all__ = ["HaloEquilibrium"]
@@ -109,6 +109,7 @@ class HaloEquilibrium(PropertyBase[dict[str, np.ndarray]]):
     is sqrt(2 r³ / (G M(<r))). With a supplied cooling time or specific
     energy loss rate, cooling_to_free_fall divides the mass-weighted mean
     cooling time by that time. Only positive losses count, as in CGMProfile.
+    Cooling inputs accept a field name or a matching GasSpecies.field.
     Results use physical kpc, Msol and Gyr. Empty bins have zero gas mass.
     Missing gradients, zero-weight means and zero denominators yield NaN.
     """
@@ -122,19 +123,17 @@ class HaloEquilibrium(PropertyBase[dict[str, np.ndarray]]):
     temperature_field: str = Param.static(default="temp", kw_only=True)
     gamma: float = Param.static(default=5.0 / 3.0, kw_only=True)
     thermal_field: str = Param.static(default="u", kw_only=True)
-    cooling_time_field: str | None = Param.static(default=None, kw_only=True)
-    cooling_rate_field: str | None = Param.static(default=None, kw_only=True)
+    cooling_time_field: Param[str | SimArray] | None = Param(default=None, kw_only=True)
+    cooling_rate_field: Param[str | SimArray] | None = Param(default=None, kw_only=True)
 
     def __post_init__(self) -> None:
+        _check_cooling_inputs(self.cooling_time_field, self.cooling_rate_field)
         freeze_axis(self, "radial_edges")
-        if self.cooling_time_field is not None and self.cooling_rate_field is not None:
-            raise ValueError("Supply a cooling time or a cooling rate, not both.")
         if self.pressure_field is not None and self.mean_molecular_weight is not None:
             raise ValueError("Use only one of pressure_field and mean_molecular_weight.")
         _check_names(self.temperature_field, self.thermal_field)
-        for field in (self.cooling_time_field, self.cooling_rate_field, self.pressure_field):
-            if field is not None:
-                _check_names(field)
+        if self.pressure_field is not None:
+            _check_names(self.pressure_field)
         for name in ("cosmic_baryon_fraction", "mean_molecular_weight", "gamma"):
             value = getattr(self, name)
             if name == "mean_molecular_weight" and value is None:

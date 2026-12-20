@@ -11,6 +11,7 @@ from .base import ParamContain, ParamSum, PropertyBase, RadiusAtSurfaceDensity, 
 from .binding import SelfBinding
 from .cgm import CGMProfile
 from .chemistry import ChemicalEvolution
+from .clump_catalogue import ClumpCatalogue, GridClumpCatalogue, grid_clump_catalogue
 from .clumps import ImageClumps, ParticleClumps, segment_image
 from .clustering import NeighbourRedFraction, PeriodicCorrelation, neighbour_red_fraction, periodic_correlation
 from .columns import ColumnDensity, CoveringFraction, covering_fraction
@@ -33,6 +34,7 @@ from .flows import MassLoading, PlanarTransport, RadialMassFlux, RadialTransport
 from .freefall import FreeFallProfile
 from .generic import AngMomVec, CenPos, CenVel, KappaRot, KappaRotMean, SpinParam, VirialRadius
 from .inertia import InertiaTensor, PrincipalAxes
+from .jeans import JeansAnalysis, jeans_scales
 from .kinematics import ProjectedKinematics, combine_kinematics
 from .line_profiles import voigt_spectrum
 from .magnetism import MagneticDiagnostics
@@ -70,9 +72,18 @@ from .products import (
 )
 from .shape import EllipsoidProfile, KappaCo
 from .sightlines import Sightline
+from .species import GasSpecies, GasSpeciesField
 from .spectroscopy import SpectroscopicTemperature
 from .spin import SpinProfile, spin_angle_deg
 from .star_formation import StarFormationHistory, StarFormationLaw, StarFormationRate
+from .surface_transport import (
+    SurfaceIntegral,
+    SurfaceStatistics,
+    SurfaceTransport,
+    surface_integral,
+    surface_statistics,
+    surface_transport,
+)
 from .surfaces import (
     ClumpTree,
     GridClumps,
@@ -84,8 +95,9 @@ from .surfaces import (
     surface_flux,
     triangular_surface,
 )
+from .track_environment import TrajectoryEnvironment, phase_residence, trajectory_environment
 from .trajectories import ParticleSample, ParticleTrajectories, RecyclingEvent, particle_trajectories
-from .turbulence import Turbulence, VelocityStructureFunction
+from .turbulence import FieldGradients, LocalGasDynamics, Turbulence, VelocityStructureFunction
 from .unbinding import IterativeUnbinding
 from .velocity_spectrum import velocity_spectrum
 from .windows import EventStack, EventWindow, event_windows, quenching_events, stack_events
@@ -93,6 +105,24 @@ from .winds import WindProfile
 from .xray import XRayBands, xray_band_table
 
 __all__ = [
+    "GasSpecies",
+    "GasSpeciesField",
+    "TrajectoryEnvironment",
+    "trajectory_environment",
+    "phase_residence",
+    "JeansAnalysis",
+    "jeans_scales",
+    "ClumpCatalogue",
+    "GridClumpCatalogue",
+    "grid_clump_catalogue",
+    "FieldGradients",
+    "LocalGasDynamics",
+    "SurfaceStatistics",
+    "SurfaceIntegral",
+    "SurfaceTransport",
+    "surface_statistics",
+    "surface_integral",
+    "surface_transport",
     "SightlineAbsorption",
     "absorption_line",
     "column_density_distribution",

@@ -14,6 +14,7 @@ from pynbodyext.calculate.params.fields import record_init_value
 
 from ._gas import gas_scalar, gas_volume
 from .observables import _grid
+from .species import check_gas_input
 
 __all__ = ["XRayBands", "xray_band_table"]
 
@@ -135,6 +136,7 @@ class XRayBands(PropertyBase[dict[str, Any]]):
     """Measure energy and photon luminosities from xray_band_table.
 
     Coefficients are interpolated linearly in log T and optional log n_H.
+    Number densities accept field names or matching GasSpecies.field inputs.
     Supply physical number densities and a metallicity in solar units for
     tables with metals. Supply a Cartesian grid for intrinsic brightness
     per steradian. No distance, attenuation, response or dimming is applied.
@@ -146,12 +148,14 @@ class XRayBands(PropertyBase[dict[str, Any]]):
     table: Mapping[str, Any]
     bins: Param[BinNDResult | None] = Param(default=None, kw_only=True)
     temperature_field: str = Param.static(default="temp", kw_only=True)
-    electron_field: str = Param.static(default="ne", kw_only=True)
-    hydrogen_field: str = Param.static(default="nH", kw_only=True)
+    electron_field: Param[str | SimArray] = Param(default="ne", kw_only=True)
+    hydrogen_field: Param[str | SimArray] = Param(default="nH", kw_only=True)
     metallicity_field: str | None = Param.static(default=None, kw_only=True)
     hardness: tuple[str, str] | None = Param.static(default=("soft", "hard"), kw_only=True)
 
     def __post_init__(self) -> None:
+        check_gas_input(self.electron_field, "ne")
+        check_gas_input(self.hydrogen_field, "nH")
         if isinstance(self.bins, CalculatorBase) and self.bins.scope.transforms:
             raise ValueError("Apply transforms to XRayBands or its Pipeline instead of bins.")
         if not isinstance(self.table, Mapping) or not self.table.get("bands"):

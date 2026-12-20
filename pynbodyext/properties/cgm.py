@@ -10,6 +10,7 @@ from pynbody.snapshot import SimSnap
 from pynbodyext.calculate import CalcRuntime, Param, PropertyBase
 
 from ._gas import gas_scalar, gas_volume, resolve_shell_params, shell_axis
+from .species import check_gas_input
 
 __all__ = ["CGMProfile"]
 
@@ -18,10 +19,27 @@ def _ratio(numerator: np.ndarray, denominator: np.ndarray) -> np.ndarray:
     return np.divide(numerator, denominator, out=np.full(numerator.shape, np.nan), where=denominator > 0)
 
 
+def _check_cooling_inputs(time: Any, rate: Any) -> None:
+    if time is not None and rate is not None:
+        raise ValueError("Specify only one of cooling_time_field and cooling_rate_field.")
+    if time is not None:
+        check_gas_input(time, "cooling_time")
+    if rate is not None:
+        check_gas_input(rate, "cooling_rate")
+
+
 def _cooling(sim: SimSnap, params: Any) -> tuple[np.ndarray, np.ndarray]:
     """Per-particle cooling times in Gyr and the mask contributing to their mean."""
-    if params.cooling_time_field is not None:
-        return gas_scalar(sim, params.cooling_time_field, "Gyr"), np.ones(len(sim), dtype=bool)
+    time = params.cooling_time_field
+    if time is not None:
+        # Only GasSpecies encodes nonpositive losses as missing times.
+        # Stored fields must still supply one finite value per gas particle.
+        keep = np.ones(len(sim), dtype=bool)
+        if isinstance(time, SimArray):
+            keep = ~np.isnan(np.asarray(time))
+            time = time.copy()
+            time[~keep] = 0.0
+        return gas_scalar(sim, time, "Gyr"), keep
     loss = gas_scalar(sim, params.cooling_rate_field, "erg g^-1 Gyr^-1", signed=True)
     thermal = gas_scalar(sim, params.thermal_field, "erg g^-1")
     cooling = loss > 0
@@ -41,14 +59,15 @@ class CGMProfile(PropertyBase[dict[str, np.ndarray]]):
     temperature_cuts : sequence, optional
         Increasing positive cuts in K or with explicit units. A particle on
         a cut belongs to the hotter phase. Omit for one phase.
-    electron_field, hydrogen_field : str
+    electron_field, hydrogen_field : str or GasSpeciesField
         Electron and hydrogen nucleus number densities, default "ne" and "nH".
         Both must have inverse volume units.
     temperature_field : str, default "temp"
         Gas temperature.
-    cooling_time_field : str, optional
-        Supplied nonnegative cooling time for every particle.
-    cooling_rate_field : str, optional
+    cooling_time_field : str or GasSpeciesField, optional
+        Supply nonnegative times for every particle or a GasSpecies
+        cooling_time that excludes nonpositive losses.
+    cooling_rate_field : str or GasSpeciesField, optional
         Specific energy loss per unit time. Positive means cooling.
         Supply either a cooling time or a rate, or omit both.
     thermal_field : str, default "u"
@@ -76,8 +95,8 @@ class CGMProfile(PropertyBase[dict[str, np.ndarray]]):
     Notes
     -----
     Select gas, choose the center and unwrap periodic boundaries before
-    measurement. Supply the physical fields directly or materialize them
-    on the snapshot. No abundances or ionization state are inferred.
+    measurement. Supply physical fields directly or use GasSpecies.field
+    with explicit abundances and energy conventions.
 
     Examples
     --------
@@ -89,27 +108,19 @@ class CGMProfile(PropertyBase[dict[str, np.ndarray]]):
 
     radial_edges: Param[Any] = Param(field_name="pos")
     temperature_cuts: Param[Any] = Param(default=(), target_units="K", kw_only=True)
-    electron_field: str = Param.static(default="ne", kw_only=True)
-    hydrogen_field: str = Param.static(default="nH", kw_only=True)
+    electron_field: Param[str | SimArray] = Param(default="ne", kw_only=True)
+    hydrogen_field: Param[str | SimArray] = Param(default="nH", kw_only=True)
     temperature_field: str = Param.static(default="temp", kw_only=True)
-    cooling_time_field: str | None = Param.static(default=None, kw_only=True)
-    cooling_rate_field: str | None = Param.static(default=None, kw_only=True)
+    cooling_time_field: Param[str | SimArray] | None = Param(default=None, kw_only=True)
+    cooling_rate_field: Param[str | SimArray] | None = Param(default=None, kw_only=True)
     thermal_field: str = Param.static(default="u", kw_only=True)
 
     def __post_init__(self) -> None:
-        if self.cooling_time_field is not None and self.cooling_rate_field is not None:
-            raise ValueError("Specify only one of cooling_time_field and cooling_rate_field.")
-        for name in (
-            "electron_field",
-            "hydrogen_field",
-            "temperature_field",
-            "thermal_field",
-            "cooling_time_field",
-            "cooling_rate_field",
-        ):
+        check_gas_input(self.electron_field, "ne")
+        check_gas_input(self.hydrogen_field, "nH")
+        _check_cooling_inputs(self.cooling_time_field, self.cooling_rate_field)
+        for name in ("temperature_field", "thermal_field"):
             field = getattr(self, name)
-            if field is None and name in ("cooling_time_field", "cooling_rate_field"):
-                continue
             if not isinstance(field, str) or not field.strip():
                 raise ValueError(f"{name} must be a nonempty field name.")
 

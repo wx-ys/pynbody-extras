@@ -9,8 +9,9 @@ from pynbody.snapshot import SimSnap
 from pynbodyext.calculate import BinAxis, CalcRuntime, Param, PropertyBase
 
 from ._gas import _boundaries, freeze_axis, resolve_shell_params
-from .cgm import _cooling, _ratio
+from .cgm import _check_cooling_inputs, _cooling, _ratio
 from .equilibrium import _G, _enclosed, _radii_and_mass
+from .species import GasSpeciesField
 from .star_formation import _check_names
 
 __all__ = ["FreeFallProfile"]
@@ -60,7 +61,8 @@ class FreeFallProfile(PropertyBase[dict[str, Any]]):
     Without radial_edges, radius, enclosed_mass and free_fall_time follow
     the input order. Optional cooling_time and cooling_to_free_fall are
     NaN outside gas and for nonpositive losses. Supply a cooling time or
-    a specific loss rate and stored specific internal energy.
+    a specific loss rate and stored specific internal energy. Both
+    cooling inputs accept a field name or a matching GasSpecies.field.
 
     With radial_edges, evaluate gravity at arithmetic shell midpoints.
     Shells are half open and bare edges use position units. cooling_time
@@ -77,20 +79,16 @@ class FreeFallProfile(PropertyBase[dict[str, Any]]):
     radial_edges: Param[Any] = Param(default=None, field_name="pos")
     boundary: Literal["strict", "inclusive"] = Param.static(default="strict", kw_only=True)
     definition: Literal["mean_density", "local"] = Param.static(default="mean_density", kw_only=True)
-    cooling_time_field: str | None = Param.static(default=None, kw_only=True)
-    cooling_rate_field: str | None = Param.static(default=None, kw_only=True)
+    cooling_time_field: Param[str | SimArray] | None = Param(default=None, kw_only=True)
+    cooling_rate_field: Param[str | SimArray] | None = Param(default=None, kw_only=True)
     thermal_field: str = Param.static(default="u", kw_only=True)
 
     def __post_init__(self) -> None:
+        _check_cooling_inputs(self.cooling_time_field, self.cooling_rate_field)
         freeze_axis(self, "radial_edges")
         if self.boundary not in ("strict", "inclusive") or self.definition not in ("mean_density", "local"):
             raise ValueError("Invalid free-fall definition or enclosed mass boundary.")
-        if self.cooling_time_field is not None and self.cooling_rate_field is not None:
-            raise ValueError("Supply a cooling time or a cooling rate, not both.")
         _check_names(self.thermal_field)
-        for name in (self.cooling_time_field, self.cooling_rate_field):
-            if name is not None:
-                _check_names(name)
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
         return resolve_shell_params(runtime, super().resolve_params(runtime))
@@ -112,8 +110,12 @@ class FreeFallProfile(PropertyBase[dict[str, Any]]):
             result["profile_definition"] = {
                 "free_fall": params.definition,
                 "boundary": params.boundary,
-                "cooling_time": params.cooling_time_field,
-                "cooling_rate": params.cooling_rate_field,
+                "cooling_time": self.cooling_time_field.signature_key
+                if isinstance(self.cooling_time_field, GasSpeciesField)
+                else self.cooling_time_field,
+                "cooling_rate": self.cooling_rate_field.signature_key
+                if isinstance(self.cooling_rate_field, GasSpeciesField)
+                else self.cooling_rate_field,
                 "thermal_field": params.thermal_field,
             }
 

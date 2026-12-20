@@ -14,6 +14,7 @@ from ._gas import freeze_axis, gas_scalar, gas_volume
 from .columns import _nuclei, _scalar
 from .magnetism import _GAUSS, _vector
 from .ppv import _SPEED, _line_widths, _resolve_sequence, _spectral_sum, _velocity_edges
+from .species import check_gas_input
 
 __all__ = ["Sightline"]
 
@@ -96,6 +97,7 @@ class Sightline(PropertyBase[dict[str, Any]]):
     per-channel column, not optical depth. Positive velocity points to end.
     Enable thermal_broadening with atomic_mass to add Gaussian thermal widths.
 
+    Both number_field and electron_field accept a name or GasSpecies.field.
     Supply electron_field (cm^-3) for dispersion_measure and magnetic_field
     for rotation_measure. Magnetic units follow MagneticDiagnostics. Positive
     rotation denotes a field pointing to end. No cosmological redshift factors,
@@ -106,7 +108,7 @@ class Sightline(PropertyBase[dict[str, Any]]):
 
     start: Param[Any] = Param(target_units="kpc")
     end: Param[Any] = Param(target_units="kpc")
-    number_field: str | None = Param.static(default=None)
+    number_field: Param[str | SimArray] | None = Param(default=None)
     smooth_field: str = Param.static(default="smooth", kw_only=True)
     element_field: str | None = Param.static(default=None, kw_only=True)
     atomic_mass: Param[Any] = Param(default=None, target_units="g", kw_only=True)
@@ -115,11 +117,15 @@ class Sightline(PropertyBase[dict[str, Any]]):
     thermal_broadening: bool = Param.static(default=False, kw_only=True)
     temperature_field: str = Param.static(default="temp", kw_only=True)
     instrumental_sigma: Param[Any] = Param(default=0.0, target_units=_SPEED, kw_only=True)
-    electron_field: str | None = Param.static(default=None, kw_only=True)
+    electron_field: Param[str | SimArray] | None = Param(default=None, kw_only=True)
     magnetic_field: str | None = Param.static(default=None, kw_only=True)
     magnetic_unit: str | None = Param.static(default=None, kw_only=True)
 
     def __post_init__(self) -> None:
+        if self.electron_field is not None:
+            check_gas_input(self.electron_field, "ne")
+        if self.number_field is not None:
+            check_gas_input(self.number_field, "number")
         freeze_axis(self, "velocity_edges")
         if self.element_field is not None:
             if self.number_field is not None or self.atomic_mass is None:

@@ -11,6 +11,7 @@ from pynbody.snapshot import SimSnap
 from pynbodyext.calculate import BinNDResult, CalculatorBase, Param, PropertyBase
 
 from ._gas import gas_scalar, gas_volume
+from .species import check_gas_input
 
 if TYPE_CHECKING:
     from pynbodyext.plot.image import ImageData
@@ -90,7 +91,8 @@ class GasProjection(PropertyBase[dict[str, Any]]):
     electron_field, temperature_field, hydrogen_field : str
         Electron number density, electron temperature and hydrogen nucleus
         number density. Supply physical fields convertible to cm^-3, K
-        and cm^-3, respectively. Only requested signals read these fields.
+        and cm^-3, respectively. Number densities can also come from
+        GasSpecies.field("ne") and GasSpecies.field("nH").
     xray_coefficient_field, emissivity_field : str, optional
         Request X-rays by supplying one field integrated over the chosen
         source-frame energy band. Give either a coefficient in erg cm^3/s
@@ -129,13 +131,15 @@ class GasProjection(PropertyBase[dict[str, Any]]):
 
     bins: Param[BinNDResult]
     sz: bool = Param.static(default=True, kw_only=True)
-    electron_field: str = Param.static(default="ne", kw_only=True)
+    electron_field: Param[str | SimArray] = Param(default="ne", kw_only=True)
     temperature_field: str = Param.static(default="temp", kw_only=True)
-    hydrogen_field: str = Param.static(default="nH", kw_only=True)
+    hydrogen_field: Param[str | SimArray] = Param(default="nH", kw_only=True)
     xray_coefficient_field: str | None = Param.static(default=None, kw_only=True)
     emissivity_field: str | None = Param.static(default=None, kw_only=True)
 
     def __post_init__(self) -> None:
+        check_gas_input(self.electron_field, "ne")
+        check_gas_input(self.hydrogen_field, "nH")
         if isinstance(self.bins, CalculatorBase) and self.bins.scope.transforms:
             raise ValueError("Apply transforms to GasProjection or its Pipeline instead of bins.")
         if not isinstance(self.sz, bool):
@@ -144,7 +148,7 @@ class GasProjection(PropertyBase[dict[str, Any]]):
             raise ValueError("Specify only one of xray_coefficient_field and emissivity_field.")
         if not self.sz and self.xray_coefficient_field is None and self.emissivity_field is None:
             raise ValueError("Enable SZ or supply an X-ray field.")
-        fields = [self.electron_field, self.temperature_field, self.hydrogen_field]
+        fields = [self.temperature_field]
         fields.extend(f for f in (self.xray_coefficient_field, self.emissivity_field) if f is not None)
         if any(not isinstance(f, str) or not f.strip() for f in fields):
             raise ValueError("Gas field names must be nonempty strings.")

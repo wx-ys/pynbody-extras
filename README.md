@@ -206,6 +206,12 @@ stellar birth masses to recent SFR, disk winds and mass loading. They also
 cover aperture kinematics, ion columns, hot-gas temperature estimators
 and comparisons around mergers or sustained changes in star formation.
 
+### Gas histories, cloud stability and transport
+
+[Run the gas analysis examples](docs/gas_dynamics.md) to convert species and cooling
+fields, integrate exposure along trajectories, check Jeans resolution, select
+clumps, measure local pressure balance and integrate fluxes across surfaces.
+
 ### Fields and disc dynamics
 
 The [worked example](docs/fields_and_dynamics.md) follows a disc from

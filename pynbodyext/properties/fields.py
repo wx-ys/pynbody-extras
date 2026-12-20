@@ -343,6 +343,18 @@ class GridSample(PostprocessorBase[SimArray]):
         return sample_grid(value, self.points, self.field, method=self.method)
 
 
+def _sample_sph(
+    sim: SimSnap, points: np.ndarray, values: np.ndarray, smooth_field: str, box: float | None, normalize: bool
+) -> tuple[np.ndarray, np.ndarray]:
+    """Accumulate all components with one spatial search and one coverage measure."""
+    pos, scale = coordinates(sim, None)
+    h = gas_scalar(sim, smooth_field, "kpc", positive=True)
+    volume = gas_volume(sim) / units.kpc.in_units("cm") ** 3
+    pairs = _kernel_pairs(pos * scale, h, points, box)
+    total, norm = _accumulate(values, pairs, len(points), volume)
+    return (_mean(total, norm) if normalize else total), norm
+
+
 @PropertyBase.dataclass
 class SPHSample(PropertyBase[dict[str, SimArray]]):
     """Interpolate gas fields at (...,3) physical points in the current frame.
@@ -376,15 +388,9 @@ class SPHSample(PropertyBase[dict[str, SimArray]]):
             if units.has_unit(params.points):
                 raise ValueError("Use point_units only for bare coordinates.")
             points = points * units.Unit(params.point_units).ratio("kpc", **sim.conversion_context())
-        pos, scale = coordinates(sim, None)
-        h = gas_scalar(sim, params.smooth_field, "kpc", positive=True)
-        volume = gas_volume(sim) / units.kpc.in_units("cm") ** 3
         values, unit = _read(sim, params.field, params.field_units)
         box = None if params.box_size is None else _box_length(params.box_size)
-        q = points.reshape(-1, 3)
-        pairs = _kernel_pairs(pos * scale, h, q, box)
-        total, norm = _accumulate(values, pairs, len(q), volume)
-        sampled = _mean(total, norm) if params.normalize else total
+        sampled, norm = _sample_sph(sim, points.reshape(-1, 3), values, params.smooth_field, box, params.normalize)
         return {
             "values": SimArray(sampled.reshape(points.shape[:-1] + values.shape[1:]), unit),
             "coverage": SimArray(norm.reshape(points.shape[:-1]), "1"),
