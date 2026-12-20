@@ -19,6 +19,7 @@
 #include "gravity/kernel.hpp"
 #include "gravity/vec3.hpp"
 #include "image/scatter.hpp"
+#include "measurements/kernels.hpp"
 
 namespace {
 
@@ -271,7 +272,7 @@ py::array_t<double> direct_potentials_at_points_py(PyArr positions, PyArr target
 }
 
 PYBIND11_MODULE(_native, m) {
-    m.doc() = "pynbodyext native (C++) gravity extension";
+    m.doc() = "Native gravity, particle measurements and image scattering";
     m.attr("__version__") = "0.0.1";
 
     py::class_<PyOctree>(m, "Octree")
@@ -306,4 +307,6 @@ PYBIND11_MODULE(_native, m) {
           py::arg("softenings") = py::none(), py::arg("kernel") = py::none());
 
     image::register_scatter(m);
+    measurements::register_percentile(m);
+    measurements::register_ellipsoid(m);
 }

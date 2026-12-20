@@ -1,0 +1,10 @@
+#pragma once
+
+#include <pybind11/pybind11.h>
+
+namespace measurements {
+
+void register_percentile(pybind11::module_& m);
+void register_ellipsoid(pybind11::module_& m);
+
+}  // namespace measurements

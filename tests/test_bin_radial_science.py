@@ -32,6 +32,23 @@ def rings():
     return Bin1D("rxy", edges=[0, 2, 4, 6])
 
 
+def test_readonly_particle_inputs_borrow_only_unscaled_double_columns(disc):
+    from pynbodyext.calculate.bins._radial import _physical, gas_scalar
+
+    for name, read, unit in [("vel", _physical, "km s^-1"), ("mass", gas_scalar, "Msol")]:
+        view = disc[::2]
+        data = read(view, name, unit, readonly=True)
+        assert np.shares_memory(data, disc[name]) and not data.flags.writeable
+        assert disc[name].flags.writeable
+        assert not np.shares_memory(read(view, name, unit), disc[name])
+    speed = _physical(disc, "vel", "m s^-1", readonly=True)
+    assert not np.shares_memory(speed, disc["vel"])
+    np.testing.assert_array_equal(speed, np.asarray(disc["vel"]) * 1000)
+    masses = SimArray(np.arange(len(disc), dtype=np.float32), "Msol")
+    promoted = gas_scalar(disc, masses, "Msol", readonly=True)
+    assert promoted.dtype == np.float64 and not np.shares_memory(promoted, masses)
+
+
 def test_softening_accepts_scalar_length_quantity():
     axis = rings()
     by_string = axis.queries.rotation_curve(method="midplane", softening="100 pc")

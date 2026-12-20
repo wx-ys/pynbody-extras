@@ -27,11 +27,18 @@ def _real_scalar(value: Any) -> bool:
     return np.isscalar(value) and np.asarray(value).dtype.kind in "iuf"
 
 
-def _physical(sim: SimSnap, field: str, unit: str) -> np.ndarray:
+def _readonly_column(array: np.ndarray, scale: float) -> np.ndarray:
+    """Borrow unscaled doubles, otherwise promote and scale in one pass."""
+    values = np.asarray(array, dtype=float).view() if scale == 1 else np.multiply(array, scale, dtype=float)
+    values.flags.writeable = False
+    return values
+
+
+def _physical(sim: SimSnap, field: str, unit: str, *, readonly: bool = False) -> np.ndarray:
     """Convert in double precision while the cosmological context is available."""
     array = sim[field]
     scale = array.units.ratio(unit, **sim.conversion_context())
-    values = np.asarray(array, dtype=float) * scale
+    values = _readonly_column(np.asarray(array), scale) if readonly else np.asarray(array, dtype=float) * scale
     if not np.isfinite(values).all():
         raise ValueError(f"Particle field {field!r} must be finite.")
     return values
@@ -45,16 +52,23 @@ def gas_scalar(
     positive: bool = False,
     signed: bool = False,
     role: str | None = None,
+    readonly: bool = False,
 ) -> np.ndarray:
     """Read a supplied scalar name or an explicitly resolved, aligned gas field."""
     name = role or (field if isinstance(field, str) else "Gas input")
     with sim.lazy_derive_off:
         array = sim[field] if isinstance(field, str) else field
-    if array.shape != (len(sim),) or np.asarray(array).dtype.kind not in "iuf":
+    raw = np.asarray(array)
+    if raw.shape != (len(sim),) or raw.dtype.kind not in "iuf":
         raise ValueError(f"{name} must contain one real value per particle.")
-    values = np.asarray(array, dtype=float)
-    if not (target == "1" and not units.has_unit(array)):
-        values = values * array.units.ratio(target, **sim.conversion_context())
+    unitless = target == "1" and not units.has_unit(array)
+    scale = 1.0 if unitless else array.units.ratio(target, **sim.conversion_context())
+    if readonly:
+        values = _readonly_column(raw, scale)
+    else:
+        values = np.asarray(raw, dtype=float)
+        if not unitless:
+            values = values * scale
     if not np.isfinite(values).all():
         raise ValueError(f"{name} values must be finite.")
     if positive and np.any(values <= 0):

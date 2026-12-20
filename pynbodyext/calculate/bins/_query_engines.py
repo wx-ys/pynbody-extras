@@ -162,6 +162,15 @@ def callable_cache_token(query: Any) -> Any:
     return _CallableToken(query)
 
 
+def _native_percentile() -> Callable[..., np.ndarray | None] | None:
+    """Support both optional and older builds of the native extension."""
+    try:
+        from pynbodyext import _native
+    except ImportError:
+        return None
+    return getattr(_native, "bin_percentile", None)
+
+
 class StatPipeline:
     """Compute a per-bin statistic (vectorised fast path, then per-bin fallback)."""
 
@@ -221,11 +230,28 @@ class StatPipeline:
 
     def _reduce(self, terminal_stat: Any, values: np.ndarray, weights: np.ndarray | None) -> np.ndarray:
         """One value per bin: the vectorised call when the statistic has one, else a loop."""
+        from .statistics import Median, Percentile
+
         model = self._model
         assert model.particle_bin is not None
         assert model.bin_indptr is not None
         assert model.bin_data is not None
         if len(values):
+            # The built-ins already have contiguous groups in CSR order. Avoid
+            # gathering another bin ID per particle. Subclasses own their formula.
+            if (
+                type(terminal_stat) in (Percentile, Median)
+                and values.ndim == 1
+                and values.dtype == float
+                and values.flags.aligned
+                and (weights is None or (weights.ndim == 1 and weights.flags.aligned))
+                and model.bin_indptr.dtype == np.intp
+            ):
+                kernel = _native_percentile()
+                if kernel is not None:
+                    result = kernel(values, model.bin_indptr, terminal_stat.percentile, weights)
+                    if result is not None:
+                        return result
             vectorised = terminal_stat.vectorized_call(values, model.particle_bin[model.bin_data], weights, model.nbins)
             if vectorised is not None:
                 return vectorised
