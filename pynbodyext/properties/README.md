@@ -64,6 +64,10 @@ moments, axes = result.value["frame"]
 | 密度加权速度谱 | [velocity_spectrum.py](velocity_spectrum.py) 中的 `DensityVelocitySpectrum` 和 `density_velocity_spectrum` |
 | 同址极值和条件累计分布 | [bin_statistics.py](bin_statistics.py) 中的 `ParticleExtrema` 和 `ConditionalDistribution` |
 | 多维数据分块、FITS 导出和功率谱 | [products.py](products.py) 中的 `write_product`、`read_product`、`iter_product_chunks`、`reduce_product`、`write_fits` 和 `PowerSpectrum` |
+| 分块读取粒子并归并固定分箱剖面 | [particle_chunks.py](particle_chunks.py) 中的 `ChunkedProfile`、`chunked_profile`、`iter_particle_chunks` 和 `iter_hdf5_particles` |
+| 多场 HDF5、FITS 和天球坐标 | [field_products.py](field_products.py) 中的 `write_fields`、`read_fields` 和 `sky_coordinates` |
+| 自适应叶网格、沉积、采样、射线和梯度 | [leaf_grid.py](leaf_grid.py) 中的 `LeafGrid`、`leaf_deposit`、`leaf_sample`、`leaf_ray` 和 `leaf_gradient` |
+| 跨快照光锥和路径覆盖率 | [lightcone.py](lightcone.py) 中的 `lightcone_shells` 和 `lightcone_projection` |
 | 旋转曲线、κ、Q 和速度各向异性 | [dynamics.py](dynamics.py) 中的 `RotationCurve`、`epicyclic_frequency`、`ToomreQ` 和 `VelocityAnisotropy` |
 | 环带 Fourier 模式和棒结构 | [bars.py](bars.py) 中的 `FourierModes`、`BarStructure` 和 `bar_structure` |
 | 马赫数、速度梯度和结构函数 | [turbulence.py](turbulence.py) 中的 `Turbulence` 和 `VelocityStructureFunction` |
@@ -95,3 +99,5 @@ moments, axes = result.value["frame"]
 [气体分析示例](../../docs/gas_dynamics.zh-CN.md) 介绍物理输入、轨迹环境、分辨率、团块、局地动力学和曲面输运。
 
 [投影观测量、流动和分箱统计](../../docs/observations_and_flows.zh-CN.md) 给出可连续运行的观测、空间场和统计示例。
+
+[从粒子分块到观测光锥](../../docs/grids_and_lightcones.zh-CN.md) 介绍分块归并、多场交换、叶网格和跨快照投影。
