@@ -18,6 +18,7 @@ __all__ = ["Self", "TypeVarTuple", "Unpack", "dataclass_transform"]
 
 __all__ += [
     "UnitLike",
+    "ImageWidth",
     "SingleElementArray",
     "SimNpArray",
     "FilterLike",
@@ -32,7 +33,9 @@ __all__ += [
 UnitLike: TypeAlias = UnitBase | str
 """A type alias representing values that can be converted to a pynbody Unit."""
 
-# Means this can be converted into scarler
+ImageWidth: TypeAlias = float | UnitLike | SimArray | tuple[float, float]
+"""A scalar physical width, or numeric widths in (y, x) axis order."""
+
 SingleElementArray: TypeAlias = np.ndarray | SimArray | IndexedSimArray
 """A type alias representing arrays that contain a single element."""
 
@@ -128,7 +131,12 @@ def import_object(path: str) -> Any:
     # ADR-032. These six durable recipe identifiers predate the package move.
     # Resolve the exact stored names without installing an import alias.
     if module_name == "pynbodyext.core.calculate" and qualname in {
-        "Bin1D", "BinND", "LambdaProperty", "Pipeline", "TransformChain", "TransformPlan"
+        "Bin1D",
+        "BinND",
+        "LambdaProperty",
+        "Pipeline",
+        "TransformChain",
+        "TransformPlan",
     }:
         module_name = "pynbodyext.calculate"
     obj: Any = importlib.import_module(module_name)

@@ -53,10 +53,13 @@ from the edges when only the latter are given.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
+
+from pynbodyext.util._type import ImageWidth  # noqa: TC001 - public annotations
+from pynbodyext.util.arrays import grid_context, physical_quantity, scalar_in_units, unit_label_for_storage
 
 from ._arrays import bin_centers, edges_are_uniform, pixel_width, resolve_edges, shape_hint
 from .display import DisplayOps, _unit_text
@@ -70,7 +73,7 @@ if TYPE_CHECKING:
     from pynbodyext.calculate.bins.result import BinNDResult
     from pynbodyext.util._type import UnitLike
 
-    from ._types import MapLike
+    from ._types import MapLike, MaskLike
 
 __all__ = ["ImageData", "ImageOp", "OPERATIONS", "as_image", "register_ops"]
 
@@ -136,6 +139,7 @@ class ImageData:
     label: str | None = None
     units: UnitLike | None = None
     ops: tuple[ImageOp, ...] = ()
+    conversion_context: dict[str, float] = field(default_factory=dict, kw_only=True)
 
     def __post_init__(self) -> None:
         array = np.asarray(self.data)
@@ -150,6 +154,7 @@ class ImageData:
             span = (float(x_edges[0]), float(x_edges[-1]), float(y_edges[0]), float(y_edges[-1]))
         object.__setattr__(self, "extent", span)
         object.__setattr__(self, "ops", tuple(self.ops))
+        object.__setattr__(self, "conversion_context", dict(self.conversion_context))
 
     # ------------------------------------------------------------------
     # geometry
@@ -453,11 +458,12 @@ class ImageData:
             raise ValueError(f"from_bins_array needs a 2-D binned result, got {len(axes)} axes.")
         edges = [_axis_edges(axis, index) for index, axis in enumerate(axes)]
         return cls(
+            conversion_context=grid_context(bins),
             data=np.asarray(array.grid).T,  # (x, y) grid -> (row=y, column=x)
             x_edges=edges[0],
             y_edges=edges[1],
-            x_units=axes[0].units if x_units is None else x_units,
-            y_units=axes[1].units if y_units is None else y_units,
+            x_units=_axis_units(axes[0]) if x_units is None else x_units,
+            y_units=_axis_units(axes[1]) if y_units is None else y_units,
             x_label=_axis_name(axes[0]) if x_label is None else x_label,
             y_label=_axis_name(axes[1]) if y_label is None else y_label,
             label=getattr(array, "name", None) if label is None else label,
@@ -465,8 +471,97 @@ class ImageData:
         )
 
     # ------------------------------------------------------------------
-    # repr
+    # Scalar diagnostics and transformations
     # ------------------------------------------------------------------
+
+    def gini(self, *, mask: MaskLike = None, surface_brightness: bool = False) -> float:
+        """Gini coefficient of selected pixels. See process.morphology.gini."""
+        return self.process.morphology.gini(mask=mask, surface_brightness=surface_brightness)
+
+    def m20(self, *, mask: MaskLike = None, surface_brightness: bool = False) -> float:
+        """Moment of the brightest pixels. See process.morphology.m20."""
+        return self.process.morphology.m20(mask=mask, surface_brightness=surface_brightness)
+
+    def _physical_width(self, fwhm: ImageWidth) -> ImageWidth:
+        from pynbody import units
+
+        if isinstance(fwhm, str):
+            fwhm = units.Unit(fwhm)
+        if not (units.is_unit(fwhm) or units.has_units(fwhm)):
+            return fwhm
+        if not self.uniform or self.y_units is None or self.x_units is None:
+            raise ValueError("A physical kernel width requires two uniform axes with units.")
+
+        return (
+            scalar_in_units(fwhm, self.y_units, "width", **self.conversion_context),
+            scalar_in_units(fwhm, self.x_units, "width", **self.conversion_context),
+        )
+
+    def psf(self, *, fwhm: ImageWidth, mask: MaskLike = None) -> ImageData:
+        """Convolve with a Gaussian PSF specified in axis units on a regular grid."""
+        return self.process.psf.convolve(fwhm=self._physical_width(fwhm), mask=mask)
+
+    def smooth(self, *, sigma: ImageWidth, mask: MaskLike = None) -> ImageData:
+        """Smooth with the existing Gaussian filter, including its reflected boundaries."""
+        return self.process.smooth.gaussian(sigma=self._physical_width(sigma), mask=mask)
+
+    def noise(self, *, sigma: float, seed: int, mask: MaskLike = None) -> ImageData:
+        """Add reproducible Gaussian noise with sigma in the field's units."""
+        if type(seed) is not int or seed < 0:
+            raise ValueError("Supply a nonnegative integer seed")
+        return self.process.noise.gaussian(sigma=sigma, rng=seed, mask=mask)
+
+    def clumps(
+        self,
+        threshold: float | UnitLike,
+        *,
+        connectivity: int = 8,
+        min_pixels: int = 1,
+        surface_brightness: bool = False,
+    ) -> dict[str, np.ndarray]:
+        """Label connected pixels above threshold and measure each region's morphology."""
+        from .segments import segment
+
+        return segment(
+            self, threshold, connectivity=connectivity, min_pixels=min_pixels, surface_brightness=surface_brightness
+        )
+
+    def isophote(self, threshold: float | UnitLike, *, upper: float | UnitLike | None = None) -> dict[str, Any]:
+        """Measure the area, centroid, axis ratio and position angle of a brightness band."""
+        from pynbody import units
+        from pynbody.array import SimArray
+
+        from .isophotes import isophote_shape
+
+        def coordinate(values: Any, unit: Any) -> Any:
+            if values is None or unit is None:
+                return values
+            return physical_quantity(SimArray(values, unit), self.conversion_context)
+
+        # A bare threshold always compares to the numbers shown in the image.
+        target = "1" if self.units is None or isinstance(self.units, units.NoUnit) else self.units
+        return isophote_shape(
+            self.data,
+            scalar_in_units(threshold, target, "threshold", **self.conversion_context),
+            upper=None if upper is None else scalar_in_units(upper, target, "upper", **self.conversion_context),
+            x_edges=coordinate(self.x_edges, self.x_units),
+            y_edges=coordinate(self.y_edges, self.y_units),
+        )
+
+    def _image_payload(self) -> dict[str, object]:
+        return {
+            "data": self.data,
+            "x_edges": self.x_edges,
+            "y_edges": self.y_edges,
+            "x_units": unit_label_for_storage(self.x_units),
+            "y_units": unit_label_for_storage(self.y_units),
+            "units": unit_label_for_storage(self.units),
+            "conversion_context": self.conversion_context,
+            "x_label": self.x_label,
+            "y_label": self.y_label,
+            "label": self.label,
+            "ops": tuple((op.name, op.params) for op in self.ops),
+        }
 
     def __repr__(self) -> str:
         parts = [f"shape={self.shape}"]
@@ -478,6 +573,14 @@ class ImageData:
         if self.ops:
             parts.append("ops=" + " → ".join(repr(op) for op in self.ops))
         return f"ImageData({', '.join(parts)})"
+
+
+def _axis_units(axis: BinAxis) -> UnitLike | None:
+    if axis.units is not None:
+        return axis.units
+    from pynbody import units
+
+    return getattr(axis.mins, "units", None) if units.has_unit(axis.mins) else None
 
 
 def _axis_edges(axis: BinAxis, index: int) -> np.ndarray:

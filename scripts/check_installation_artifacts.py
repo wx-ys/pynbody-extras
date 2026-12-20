@@ -52,7 +52,7 @@ def core_sdist(sdist: Path, source: Path) -> int:
         assert required <= members.keys(), f"missing sdist inputs: {sorted(required - members.keys())}"
         assert {"cpp/gravity/octree.hpp", "cpp/image/scatter.hpp"} <= members.keys()
         css = "pynbodyext/calculate/display.css"
-        assert {css, "setup.py", "pyproject.toml", "README.md", "LICENSE"} <= members.keys()
+        assert {css, "pynbodyext/py.typed", "setup.py", "pyproject.toml", "README.md", "LICENSE"} <= members.keys()
         assert b".pynbodyext-calc-card" in archive.extractfile(members[css]).read()
         assert not any(n.endswith((".so", ".pyd")) or "/.venv/" in n or "/testdata/" in n for n in members.values())
     return len(required)
@@ -77,6 +77,7 @@ def pair(core: Path, full: Path, sdist: Path, source: Path) -> dict:
         native = [n for n in imports if any(n.endswith(s) for s in machinery.EXTENSION_SUFFIXES)]
         assert native, "supported native artifact has no compiled extension"
         css = "pynbodyext/calculate/display.css"
+        assert "pynbodyext/py.typed" in imports
         assert b".pynbodyext-calc-card" in wheel.read(css)
         message = email.message_from_bytes(wheel.read(next(n for n in names if n.endswith("/METADATA"))))
         assert message["Name"] == "pynbodyext-core" and message["Version"] == result["version"]
@@ -111,6 +112,7 @@ def probe(mode: str, native_mode: str) -> dict:
     assert not package.is_relative_to(Path(__file__).resolve().parents[1]), package
     assert package.is_relative_to(Path(sys.prefix).resolve()), package
     assert importlib.metadata.version("pynbodyext-core") == pynbodyext.__version__
+    assert importlib.resources.files("pynbodyext").joinpath("py.typed").is_file()
     assert importlib.resources.files("pynbodyext.calculate").joinpath("display.css").is_file()
     if mode == "core":
         assert importlib.util.find_spec("sqlalchemy") is None

@@ -22,7 +22,7 @@ from ._query_engines import (
     evaluate_derived,
     weight_cache_token,
 )
-from .extensions import BIN_RESULT_EXTENSIONS
+from .extensions import BIN_RESULT_EXTENSIONS, BinQuery, describe, encode_key, query_name
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -55,6 +55,8 @@ class BinQueryService:
         self._diagnostics = diagnostics
         self._extensions = extensions if extensions is not None else BIN_RESULT_EXTENSIONS
         self._cache = QueryCache()
+        self._groups: dict[Any, Any] = {}
+        self._pending: list[str] = []
         self._stat = StatPipeline(model, owner, self._cache)
         self._density = DensityResolver(owner, self._cache, self._owner._resolve_query)
         self._apply = ApplyComposer(model, owner, self._cache, diagnostics)
@@ -73,36 +75,66 @@ class BinQueryService:
     def property_keys(self) -> list[str]:
         return self._extensions.property_keys(self._owner)
 
-    def resolve(self, key: str) -> BinsArray:
+    def group(self, key: Any, compute: Callable[[], Any]) -> Any:
+        if key not in self._groups:
+            self._groups[key] = compute()
+        return self._groups[key]
+
+    def clear(self) -> None:
+        self._groups.clear()
+        self._cache.clear()
+
+    def resolve(self, key: str | BinQuery[Any]) -> BinsArray:
         scope = self._extensions.query_scope(self._owner, key)
-        parsed = self._extensions.parse_pipeline_key(key)
+        parsed = self._extensions.parse_pipeline_key(key) if isinstance(key, str) else None
         if parsed is not None:
             field, transforms, terminal_stat, weight_field = parsed
-            result = self.stat_pipeline(field, transforms, terminal_stat, weight=weight_field, query_key=key)
+            result = self.stat_pipeline(field, transforms, terminal_stat, weight=weight_field, query_key=str(key))
             self._diagnostics.record("query", key=key, scope=scope)
             return result
 
-        density_base = self._density.strip(key)
+        density_base = self._density.strip(key) if isinstance(key, str) else None
         if density_base is not None:
-            return self._density.resolve(key, density_base)
+            return self._density.resolve(str(key), density_base)
 
-        cache_key = DerivedKey(scope, key)
+        name = query_name(key)
+        if isinstance(key, BinQuery):
+            encode_key(key)
+        cache_key = DerivedKey(scope, name)
         cached = self._cache.get(cache_key)
         if cached is not None:
             return cached
 
-        arr = self.compute_query(key, scope=scope)
+        if name in self._pending:
+            raise ValueError("Bin dependency cycle: " + " -> ".join((*self._pending, name)))
+        self._pending.append(name)
+        try:
+            arr = self.compute_query(key, scope=scope)
+        finally:
+            self._pending.pop()
         self._cache.put(cache_key, arr)
-        self._diagnostics.record("query", key=key, scope=scope)
+        self._diagnostics.record("query", key=name, scope=scope)
         return arr
 
     def wrap(self, values: Any, *, name: str, field: str | None = None, mode: str | None = None) -> BinsArray:
         return _wrap(self._owner, values, name=name, field=field, mode=mode)
 
-    def compute_query(self, key: str, *, scope: str) -> BinsArray:
+    def compute_query(self, key: str | BinQuery[Any], *, scope: str) -> BinsArray:
         spec = self._extensions.get_derived_spec(self._owner, key)
         if spec is not None:
-            return self.compute_derived(spec)
+            if spec.signature is None:
+                return self.compute_derived(spec)
+            encoded = encode_key(key)
+            return evaluate_derived(self._owner, spec, self._model, name=query_name(key), recipe=encoded)
+        try:
+            info = describe(key, self._owner)
+        except KeyError:
+            pass
+        else:
+            raise KeyError(
+                f"Bin query {key!r} is unavailable on {tuple(axis.prop for axis in self._owner.axes)}. "
+                f"Required axis: {info.get('axis')}, ndim: {info.get('ndim')}."
+            )
         raise KeyError(
             f"Unknown BinND query {key!r}. "
             "Use 'field.stat' syntax (e.g. 'mass.sum') for particle statistics. "
@@ -161,4 +193,5 @@ class BinQueryService:
         return list(self._diagnostics.diagnostics)
 
     def invalidate_measure_dependent_cache(self) -> tuple[int, list[str]]:
+        self._groups.clear()
         return self._cache.invalidate_measure_dependent()

@@ -1,51 +1,39 @@
 """Conservative particle deposition and sampling on Cartesian grids and at arbitrary positions."""
 
-from collections.abc import Iterator, Mapping
-from itertools import product
+from collections.abc import Mapping
 from typing import Any
 
 import numpy as np
 from pynbody import units
 from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
-from pynbody.sph.kernels import CubicSplineKernel
-from scipy.spatial import cKDTree
 
 from pynbodyext.calculate import BinNDResult, CalculatorBase, Param, PostprocessorBase, PropertyBase
-from pynbodyext.calculate.bins._sph_geometry import SPATIAL
-from pynbodyext.calculate.bins._sph_scatter import kernel_weights
+from pynbodyext.calculate.bins._deposition import (
+    _BATCH,
+    _accumulate as _accumulate,
+    _kernel_pairs as _sph_pairs,
+    _mean as _mean,
+    _Pairs,
+    _physical_unit as _physical_unit,
+    _read as _read,
+    _scale as _scale,
+    _stencil as _stencil,
+    deposit_fields,
+    validate_options,
+)
+from pynbodyext.calculate.bins._values import _unit_text
 from pynbodyext.calculate.params.fields import record_init_value
 
 from ._gas import gas_scalar, gas_volume
 from ._neighbourhood import _box_length, coordinates
-from .observables import _edges_kpc
-from .products import _unit_text
 
 __all__ = ["ParticleDeposit", "sample_grid", "GridSample", "SPHSample"]
 
-_Pairs = Iterator[tuple[np.ndarray, np.ndarray, np.ndarray]]
-_BATCH = 131072
 
-
-def _physical_unit(source: Any) -> Any:
-    """Resolve cosmological factors before releasing the input snapshot."""
-    a, h = source.dimensional_project(["a", "h", "m", "kg", "s", "K", "aform", "rad"])[:2]
-    return source / (units.a**a * units.h**h)
-
-
-def _read(sim: SimSnap, name: str, target: str | None, *, allow_missing: bool = False) -> tuple[np.ndarray, Any]:
-    with sim.lazy_derive_off:
-        array = sim[name]
-    if array.shape[:1] != (len(sim),) or np.asarray(array).dtype.kind not in "iuf":
-        raise ValueError(f"{name} must have one real scalar or array per particle.")
-    source = array.units if units.has_unit(array) else units.Unit("1")
-    if target is None:
-        target = {"mass": "Msol", "rho": "Msol kpc^-3", "vel": "km s^-1", "pos": "kpc"}.get(name)
-    unit = _physical_unit(source) if target is None else units.Unit(target)
-    values = np.asarray(array, dtype=float) * source.ratio(unit, **sim.conversion_context())
-    if not allow_missing and not np.isfinite(values).all():
-        raise ValueError(f"{name} must be finite.")
-    return values, unit
+def _kernel_pairs(pos: np.ndarray, h: np.ndarray, targets: np.ndarray, box: Any) -> _Pairs:
+    """Share one stream of neighbours across fields using this sampler's batch size."""
+    return _sph_pairs(pos, h, targets, box, batch=_BATCH)
 
 
 def _lengths(values: Any) -> np.ndarray:
@@ -78,117 +66,6 @@ def _freeze_points(node: Any, *, preserve_units: bool = False) -> None:
     record_init_value(node, "points", node.points)
 
 
-def _stencil(points: np.ndarray, edges: tuple[np.ndarray, ...], method: str, periodic: bool) -> _Pairs:
-    """Adjoint weights for deposition and sampling, coordinates already in bounds."""
-    if method not in ("ngp", "cic"):
-        raise ValueError("Grid method must be 'ngp' or 'cic'.")
-    strides = tuple(len(edge) - 1 for edge in edges)
-    for start in range(0, len(points), _BATCH):
-        rows = np.arange(start, min(start + _BATCH, len(points)))
-        choices: list[tuple[tuple[np.ndarray, np.ndarray], ...]] = []
-        for coord, edge in zip(points[rows].T, edges, strict=True):
-            size = len(edge) - 1
-            if method == "ngp" or size == 1:
-                index = np.clip(np.searchsorted(edge, coord, side="right") - 1, 0, size - 1)
-                choices.append(((index, np.ones(len(rows))),))
-                continue
-            centre = (edge[:-1] + edge[1:]) / 2
-            length = edge[-1] - edge[0]
-            extended = np.r_[centre[-1] - length, centre, centre[0] + length]
-            i = np.searchsorted(extended, coord, side="right") - 1
-            frac = (coord - extended[i]) / (extended[i + 1] - extended[i])
-            if not periodic:
-                frac = np.where(i == 0, 1.0, np.where(i == size, 0.0, frac))
-            choices.append((((i - 1) % size, 1 - frac), (i % size, frac)))
-        for corner in product(*choices):
-            vertices, coefficients = zip(*corner, strict=True)
-            weights = np.prod(coefficients, axis=0)
-            use = weights > 0
-            if use.any():
-                yield rows[use], np.asarray(np.ravel_multi_index(vertices, strides))[use], weights[use]
-
-
-def _kernel_pairs(pos: np.ndarray, h: np.ndarray, targets: np.ndarray, box: Any) -> _Pairs:
-    """Find complete particle supports, bounding the number of live neighbour pairs."""
-    if not len(pos) or not len(targets):
-        return
-    if box is not None:
-        pos = (pos % box) % box
-        targets = (targets % box) % box
-    tree = cKDTree(targets, boxsize=box)
-    counts = tree.query_ball_point(pos, 2 * h, return_length=True)
-    active = np.flatnonzero(counts)
-    sizes = counts[active]
-    cumulative = np.cumsum(sizes)
-    kernel = CubicSplineKernel()
-    projected = kernel.projection() if pos.shape[1] == 2 else None
-    first = 0
-    while first < len(active):
-        limit = cumulative[first] - sizes[first] + _BATCH
-        last = max(first + 1, int(np.searchsorted(cumulative, limit, side="right")))
-        source = active[first:last]
-        row = np.repeat(source, sizes[first:last])
-        dest = np.concatenate(tree.query_ball_point(pos[source], 2 * h[source])).astype(np.intp, copy=False)
-        delta = pos[row] - targets[dest]
-        if box is not None:
-            delta -= box * np.rint(delta / box)
-        d = np.linalg.norm(delta, axis=1)
-        if projected is None:
-            w = kernel.value(d / h[row], 1.0) / h[row] ** 3
-        else:
-            w = kernel_weights(d, h[row], projected)
-        keep = w > 0
-        yield row[keep], dest[keep], w[keep]
-        first = last
-
-
-def _sph_stencil(
-    points: np.ndarray, h: np.ndarray, edges: tuple[np.ndarray, ...], measure: np.ndarray, periodic: bool
-) -> _Pairs:
-    """Normalize a centre quadrature separately for each source particle."""
-    if len(edges) < 2:
-        raise ValueError("SPH deposition needs two or three spatial axes.")
-    grid = np.empty((*measure.shape, len(edges)))
-    for i, centres in enumerate(np.ix_(*[(e[:-1] + e[1:]) / 2 for e in edges])):
-        grid[..., i] = centres
-    grid = grid.reshape(-1, len(edges))
-    box = np.array([e[-1] - e[0] for e in edges]) if periodic else None
-    resolved = np.zeros(len(points), dtype=bool)
-    for row, dest, kernel in _kernel_pairs(points, h, grid, box):
-        weight = kernel * measure.ravel()[dest]
-        if len(row):
-            offset = row[0]
-            total = np.bincount(row - offset, weights=weight)
-            resolved[row] = True
-            yield row, dest, weight / total[row - offset]
-    # A subcell kernel can miss every centre. Use the same point assignment
-    # as CIC so its extensive quantity is still represented.
-    missing = np.flatnonzero(~resolved)
-    for row, dest, weight in _stencil(points[missing], edges, "cic", periodic):
-        yield missing[row], dest, weight
-
-
-def _scale(values: np.ndarray, weight: np.ndarray) -> np.ndarray:
-    return values * weight.reshape((-1,) + (1,) * (values.ndim - 1))
-
-
-def _accumulate(values: np.ndarray, pairs: _Pairs, n: int, weights: np.ndarray | None) -> tuple[np.ndarray, np.ndarray]:
-    total = np.zeros((n, *values.shape[1:]))
-    norm = np.zeros(n)
-    for row, cell, fraction in pairs:
-        factor = fraction if weights is None else fraction * weights[row]
-        np.add.at(total, cell, _scale(values[row], factor))
-        np.add.at(norm, cell, factor)
-    if not np.isfinite(total).all() or not np.isfinite(norm).all():
-        raise ValueError("Field sums must be finite.")
-    return total, norm
-
-
-def _mean(total: np.ndarray, norm: np.ndarray) -> np.ndarray:
-    den = norm.reshape((-1,) + (1,) * (total.ndim - 1))
-    return np.divide(total, den, out=np.full_like(total, np.nan), where=den > 0)
-
-
 @PropertyBase.dataclass
 class ParticleDeposit(PropertyBase[dict[str, Any]]):
     """Distribute particle quantities on one to three distinct Cartesian bin axes.
@@ -197,10 +74,11 @@ class ParticleDeposit(PropertyBase[dict[str, Any]]):
     linearly between cell centres, clamping at the outer centres. 'sph'
     uses a cubic spline of support 2h (projected on two axes), normalized
     per particle over the cells reached. Unresolved kernels fall back to
-    CIC. Only particle centres selected by bins contribute to any method.
-    With periodic=True the grid itself is the periodic box, using minimum
-    image distances. For a physical SPH render with external contributions
-    and no discrete renormalization use the existing bins.sph_render.
+    CIC. By default only centres selected by bins contribute.
+    With periodic=True all centres wrap into the grid itself as the
+    periodic box, using minimum image distances. For a physical SPH render
+    with external contributions and no discrete renormalization use the
+    existing bins.sph_render.
 
     Without weight_field, values contains sums, density divides these by
     the physical cell measure. With weight_field, values contains weighted
@@ -219,10 +97,7 @@ class ParticleDeposit(PropertyBase[dict[str, Any]]):
     periodic: bool = Param.static(default=False, kw_only=True)
 
     def __post_init__(self) -> None:
-        if self.method not in ("ngp", "cic", "sph"):
-            raise ValueError("method must be 'ngp', 'cic' or 'sph'.")
-        if not isinstance(self.periodic, bool):
-            raise ValueError("periodic must be a boolean.")
+        validate_options(self.method, self.periodic)
         if isinstance(self.bins, CalculatorBase) and self.bins.scope.transforms:
             raise ValueError("Apply transforms to ParticleDeposit or its Pipeline instead of bins.")
 
@@ -230,58 +105,17 @@ class ParticleDeposit(PropertyBase[dict[str, Any]]):
         bins = params.bins
         if not isinstance(bins, BinNDResult) or bins.sim is not sim or bins.model.particle_bin is None:
             raise ValueError("bins must share the same particle view.")
-        axes = tuple(axis.prop for axis in bins.axes)
-        if len(set(axes)) != len(axes) or any(a not in SPATIAL for a in axes):
-            raise ValueError("Use distinct Cartesian bin axes.")
-        edges = tuple(_edges_kpc(sim, bins, i) for i in range(bins.ndim))
-        measure = np.diff(edges[0])
-        for edge in edges[1:]:
-            measure = np.multiply.outer(measure, np.diff(edge))
-        if not np.isfinite(measure).all() or np.any(measure <= 0):
-            raise ValueError("Cell measures must be positive and finite.")
-        values, unit = _read(sim, params.field, params.field_units)
-        weights = None
-        if params.weight_field is not None:
-            weights, wunit = _read(sim, params.weight_field, None)
-            if weights.ndim != 1 or np.any(weights < 0):
-                raise ValueError("A weight field must consist of nonnegative scalars.")
-        group = bins.model.particle_bin
-        keep = np.ones(len(sim), dtype=bool) if params.periodic else group >= 0
-        if params.method == "ngp" and not params.periodic:
-            pairs = iter([(np.arange(keep.sum()), group[keep], np.ones(keep.sum()))])
-        else:
-            points = np.column_stack([gas_scalar(sim, key, "kpc", signed=True)[keep] for key in axes])
-            if params.periodic:
-                for col, edge in zip(points.T, edges, strict=True):
-                    col[:] = (col - edge[0]) % (edge[-1] - edge[0]) + edge[0]
-            if params.method == "sph":
-                h = gas_scalar(sim, params.smooth_field, "kpc", positive=True)[keep]
-                pairs = _sph_stencil(points, h, edges, measure, params.periodic)
-            else:
-                pairs = _stencil(points, edges, params.method, params.periodic)
-        total, norm = _accumulate(values[keep], pairs, bins.nbins, None if weights is None else weights[keep])
-        shape = (*measure.shape, *values.shape[1:])
-        lengths = tuple(SimArray(e, "kpc") for e in edges)
-        result: dict[str, Any] = {
-            "axes": axes,
-            "edges": lengths,
-            "periodic": params.periodic,
-            "method": params.method,
-            "include_rightmost": tuple(a.include_rightmost for a in bins.axes),
-            "cell_measure": SimArray(measure, units.kpc**bins.ndim),
-        }
-        for name, axis, edge in zip(SPATIAL[: bins.ndim], axes, lengths, strict=True):
-            result[f"{name}_axis"] = axis
-            result[f"{name}_edges"] = edge
-        if weights is None:
-            result["values"] = SimArray(total.reshape(shape), unit)
-            result["density"] = SimArray(
-                _scale(total, 1.0 / measure.ravel()).reshape(shape), unit / units.kpc**bins.ndim
-            )
-        else:
-            result["weight"] = SimArray(norm.reshape(measure.shape), wunit)
-            result["values"] = SimArray(_mean(total, norm).reshape(shape), unit)
-        return result
+        return deposit_fields(
+            bins,
+            field=params.field,
+            method=params.method,
+            weight_field=params.weight_field,
+            field_units=params.field_units,
+            smooth_field=params.smooth_field,
+            periodic=params.periodic,
+            scalar_only=False,
+            batch=_BATCH,
+        )
 
 
 def sample_grid(result: Mapping[str, Any], points: Any, field: str = "values", *, method: str = "cic") -> SimArray:
@@ -323,7 +157,7 @@ def sample_grid(result: Mapping[str, Any], points: Any, field: str = "values", *
     out = np.zeros((len(q), *tail))
     out[~inside] = np.nan
     selected = np.flatnonzero(inside)
-    for row, cell, fraction in _stencil(q[inside], edges, method, periodic):
+    for row, cell, fraction in _stencil(q[inside], edges, method, periodic, batch=_BATCH):
         out[selected[row]] += _scale(flat[cell], fraction)
     return SimArray(out.reshape(xyz.shape[:-1] + tail), data.units if units.has_unit(data) else "1")
 

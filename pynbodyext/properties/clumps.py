@@ -4,20 +4,17 @@ from collections.abc import Iterator, Mapping
 from typing import Any
 
 import numpy as np
-from pynbody import units
 from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
-from scipy import ndimage
 from scipy.spatial import cKDTree
 
-from pynbodyext.calculate import CalcRuntime, Param, PostprocessorBase, PropertyBase
+from pynbodyext.calculate import CalcRuntime, ImageClumps as _ImageClumpsPost, Param, PostprocessorBase, PropertyBase
 from pynbodyext.calculate.params import RuntimeValueResolver, resolve_value_for
 from pynbodyext.filters.filt import ValueLike
 
 from ._gas import _boundaries, freeze_axis, gas_scalar
 from ._neighbourhood import check_integer, coordinates
 from .binding import SelfBinding, _real_scalar
-from .columns import _scalar
 from .observables import gas_projection_image
 
 __all__ = ["ImageClumps", "ParticleClumps", "segment_image"]
@@ -37,57 +34,19 @@ def segment_image(
     Row i of count, gini and m20 describes label i+1. Undefined morphology
     is NaN, including M20 on signed flux or fewer than two positive pixels.
     """
-    from pynbodyext.plot.image import ImageData, as_image
+    from pynbodyext.plot.image import as_image
 
-    check_integer(min_pixels, "min_pixels")
-    if connectivity not in (4, 8):
-        raise ValueError("connectivity must be 4 or 8.")
-    if not isinstance(surface_brightness, bool):
-        raise ValueError("surface_brightness must be a boolean.")
-    image = as_image(data)
-    if image.data.dtype.kind not in "iuf":
-        raise ValueError("Image pixels must be real numbers.")
-    target = image.units if image.units is not None else getattr(data, "units", "1")
-    if target is None or isinstance(target, units.NoUnit):
-        target = "1"
-    cut = _scalar(threshold, target, "threshold")
-    mask = np.isfinite(image.data) & (image.data >= cut)
-    raw, nlabels = ndimage.label(mask, structure=ndimage.generate_binary_structure(2, connectivity // 4))
-    counts = np.bincount(raw.ravel(), minlength=nlabels + 1)
-    keep = counts >= min_pixels
-    keep[0] = False
-    labels = np.where(keep, np.cumsum(keep), 0)[raw]
-    count = counts[keep]
-    gini, m20 = np.full(len(count), np.nan), np.full(len(count), np.nan)
-    # Restrict each measurement to its bounding box while preserving the
-    # original axis spacing and units on nonuniform grids.
-    if len(count):
-        for i, (rows, cols) in enumerate(ndimage.find_objects(labels)):
-            if count[i] < 2:
-                continue
-            segment = labels[rows, cols] == i + 1
-            pixels = image.data[rows, cols]
-            flux = pixels[segment]
-            if not np.any(flux):
-                continue
-            region = ImageData(
-                pixels,
-                x_edges=None if image.x_edges is None else image.x_edges[cols.start : cols.stop + 1],
-                y_edges=None if image.y_edges is None else image.y_edges[rows.start : rows.stop + 1],
-                x_units=image.x_units,
-                y_units=image.y_units,
-            )
-            morphology = region.process.morphology
-            gini[i] = morphology.gini(mask=segment, surface_brightness=surface_brightness)
-            if np.all(flux >= 0) and np.count_nonzero(flux) >= 2:
-                m20[i] = morphology.m20(mask=segment, surface_brightness=surface_brightness)
-    return {"labels": labels, "count": count, "gini": gini, "m20": m20}
+    return _ImageClumpsPost(
+        threshold, connectivity=connectivity, min_pixels=min_pixels, surface_brightness=surface_brightness
+    ).apply(as_image(data))
 
 
 @PostprocessorBase.dataclass
 class ImageClumps(PostprocessorBase[dict[str, np.ndarray]]):
     """Segment a map or a named field from a projected measurement or bin grid.
 
+    This adapter preserves the original source and field recipe. For a selected
+    image use image.clumps(...) or pynbodyext.calculate.ImageClumps.
     For example, use field="column_density" with a ColumnDensity source,
     or field="mass.sum" with a two-dimensional bin calculator.
     """

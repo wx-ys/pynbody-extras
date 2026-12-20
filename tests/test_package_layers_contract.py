@@ -243,15 +243,6 @@ def test_deferred_cycles_do_not_spread():
     # participants, so a new shortcut inside an existing group needs review.
     # Remove the corresponding entries in the commit that breaks a cycle.
     known = {
-        "calculate.bins": {
-            "archive": "axes",
-            "axes": "registries",
-            "extensions": "registries",
-            "query": "extensions",
-            "registries": "result",
-            "result": "archive axes extensions query registries sph_render",
-            "sph_render": "query",
-        },
         "calculate.nodes": {
             "base": "declarative mixins",
             "declarative": "base",

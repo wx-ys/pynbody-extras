@@ -1,0 +1,19 @@
+{
+  "id": "FEAT-0044",
+  "type": "feature",
+  "status": "review",
+  "title_en": "Compose typed bin measurements and value postprocessors",
+  "title_zh": "组合带类型的分箱测量与后处理器",
+  "owner": "",
+  "issue": 0,
+  "created": "2026-12-20",
+  "updated": "2026-12-20",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": ["SPIKE-0006", "FEAT-0040", "BUG-0022"],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

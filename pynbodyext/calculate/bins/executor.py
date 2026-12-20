@@ -11,6 +11,7 @@ from pynbodyext.calculate.nodes.base import CalculatorBase
 
 from ._query_engines import scoped_bin_calculator
 from .axis_materializer import AxisMaterializer
+from .extensions import BinQuery, decode_key
 from .model import BinResultModel
 from .result import BinNDResult, SubBinNDResult
 
@@ -51,8 +52,9 @@ class BinExecutor:
         # Let those calls see this frame only while the Bin is executing.
         result._eager_context = ctx if input.pipeline_managed else None
         try:
-            for key in self._calculator.active:
-                if not (isinstance(key, str) or callable(key)):
+            for encoded in self._calculator.active:
+                key = decode_key(encoded)
+                if not (isinstance(key, (str, BinQuery)) or callable(key)):
                     raise TypeError(f"Unsupported active key {key!r}.")
                 result[key]
         finally:

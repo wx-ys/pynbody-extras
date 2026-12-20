@@ -50,7 +50,8 @@ jobs:
         run: |
           uv run --no-sync python scripts/sync_distribution_versions.py --check
           uv run --no-sync ruff check --no-fix pynbodyext
-          uv run --no-sync python -m mypy pynbodyext
+          uv run --no-sync python -m mypy pynbodyext tests/typing/bin_fields.py
+          uv run --no-sync python -m mypy --config-file= --follow-imports=silent --ignore-missing-imports --warn-unused-ignores tests/typing/bin_fields.py
       - name: Test calculators, SQLite, packaging and native code
         id: pytest
         run: >-

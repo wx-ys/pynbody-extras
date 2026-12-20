@@ -50,6 +50,65 @@ else:
 __all__ = ["get_array", "has_array", "match_ids"]
 
 
+def scalar_in_units(value: Any, target: Any, name: str, **context: float) -> float:
+    """Validate a finite scalar and convert an explicit unit to the target frame."""
+    import numpy as np
+    from pynbody import units
+
+    if isinstance(value, str):
+        value = units.Unit(value)
+    if units.has_units(value) or units.is_unit(value):
+        value = value.in_units(target, **context)
+    raw = np.asarray(value)
+    if raw.shape or raw.dtype.kind not in "iuf" or not np.isfinite(raw):
+        raise ValueError(f"{name} must be a finite real scalar.")
+    return float(raw)
+
+
+def grid_context(grid: Any) -> dict[str, float]:
+    """Copy the scale factor and Hubble parameter from live or saved geometry."""
+    snapshot = getattr(grid, "sim", None)
+    context = snapshot.conversion_context() if snapshot is not None else getattr(grid, "conversion_context", {})
+    return {k: float(v) for k, v in context.items() if k in ("a", "h")}
+
+
+def physical_unit(source: Any) -> Any:
+    """Resolve cosmological factors before releasing the input snapshot."""
+    from pynbody import units
+
+    a, h = source.dimensional_project(["a", "h", "m", "kg", "s", "K", "aform", "rad"])[:2]
+    return source / (units.a**a * units.h**h)
+
+
+def physical_quantity(quantity: Any, context: dict[str, float]) -> Any:
+    """Remove a and h from a detached array using the measured frame's conversion factors."""
+    from pynbody import units
+
+    if not context or not units.has_unit(quantity):
+        return quantity
+    target = physical_unit(quantity.units)
+    return quantity if target == quantity.units else quantity.in_units(target, **context)
+
+
+def unit_label_for_storage(unit: Any) -> str | None:
+    """Retain readable unit labels and the exact numeric scale on re-parsing."""
+    if unit is None or isinstance(unit, str):
+        return unit
+    from pynbody.units import CompositeUnit, NoUnit
+
+    if isinstance(unit, NoUnit):
+        return None
+    label = str(unit)
+    if isinstance(unit, CompositeUnit) and float(unit) != 1:
+        # Pynbody formats a composite scale with three significant digits.
+        # Replace only a lossy leading scale, keeping powers and old exact
+        # labels (and therefore their existing value hashes) unchanged.
+        displayed, separator, bases = label.partition(" ")
+        if float(displayed) != float(unit):
+            return f"{float(unit)!r}{separator}{bases}"
+    return label
+
+
 def dtype_has_metadata(dtype: np.dtype[Any]) -> bool:
     """Whether any field or subarray dtype carries user-defined metadata."""
     return (

@@ -1,6 +1,7 @@
 """Velocity-resolved projections and operations on detached spectral cubes."""
 
 from collections.abc import Mapping
+from dataclasses import dataclass
 from os import PathLike
 from typing import Any
 
@@ -10,7 +11,7 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 from scipy.special import ndtr
 
-from pynbodyext.calculate import BinAxis, BinNDResult, CalcRuntime, CalculatorBase, Param, PropertyBase
+from pynbodyext.calculate import BinAxis, BinNDResult, BoundPost, CalcRuntime, CalculatorBase, Param, Post, PropertyBase
 from pynbodyext.calculate.params import RuntimeValueResolver, resolve_value_for
 
 from ._gas import _boundaries, freeze_axis, gas_scalar, gas_volume
@@ -18,7 +19,7 @@ from .columns import _scalar
 from .kinematics import _weights
 from .observables import _grid
 
-__all__ = ["PPVCube", "position_velocity", "ppv_spectrum", "write_ppv"]
+__all__ = ["PPVSpectrum", "PositionVelocity", "PPVCube", "position_velocity", "ppv_spectrum", "write_ppv"]
 
 _SPEED = "km s^-1"
 
@@ -149,6 +150,14 @@ class PPVCube(PropertyBase[dict[str, Any]]):
             data["temperature_field"] = params.temperature_field
         return data
 
+    def spectrum(self, mask: np.ndarray | None = None) -> BoundPost[SimArray]:
+        """Sum channel integrals across the selected spatial pixels."""
+        return PPVSpectrum(mask)(self)
+
+    def position_velocity(self, axis: str | None = None, mask: np.ndarray | None = None) -> BoundPost[SimArray]:
+        """Keep one named spatial axis and all velocity channels."""
+        return PositionVelocity(axis, mask)(self)
+
 
 def _collapse(result: Mapping[str, Any], mask: np.ndarray | None, axis: int | tuple[int, int]) -> SimArray:
     cube = result["cube"]
@@ -172,6 +181,27 @@ def position_velocity(result: Mapping[str, Any], axis: str | None = None, mask: 
     if axis not in (result["x_axis"], result["y_axis"]):
         raise ValueError("axis must name a spatial coordinate in the projection.")
     return _collapse(result, mask, 1 if axis == result["x_axis"] else 0)
+
+
+@dataclass(frozen=True)
+class PPVSpectrum(Post[dict[str, Any], SimArray], name="ppv_spectrum"):
+    """Sum a measured PPV cube over space. Masks follow the cube's (x, y) order."""
+
+    mask: np.ndarray | None = None
+
+    def process(self, value: Mapping[str, Any]) -> SimArray:
+        return ppv_spectrum(value, self.mask)
+
+
+@dataclass(frozen=True)
+class PositionVelocity(Post[dict[str, Any], SimArray], name="position_velocity"):
+    """Collapse a measured PPV cube along one spatial direction."""
+
+    axis: str | None = None
+    mask: np.ndarray | None = None
+
+    def process(self, value: Mapping[str, Any]) -> SimArray:
+        return position_velocity(value, self.axis, self.mask)
 
 
 def write_ppv(result: Mapping[str, Any], path: str | PathLike[str]) -> None:

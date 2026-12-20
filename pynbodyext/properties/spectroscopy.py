@@ -3,15 +3,15 @@
 from typing import Any
 
 import numpy as np
-from pynbody import units
 from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import BinNDResult, CalcRuntime, CalculatorBase, Param, PropertyBase
+from pynbodyext.calculate.bins._radial import shell_radii
+from pynbodyext.calculate.bins.spectroscopy import inputs, measure
 
-from ._gas import gas_scalar, gas_volume, resolve_shell_params, shell_axis
-from .cgm import _ratio
-from .observables import _band_power, _grid
+from ._gas import resolve_shell_params, shell_axis
+from .observables import _grid
 from .species import check_gas_input
 
 __all__ = ["SpectroscopicTemperature"]
@@ -28,10 +28,7 @@ def _selection(sim: SimSnap, params: Any, temp: np.ndarray) -> tuple[dict[str, A
 
     axis, edges, cuts = shell_axis(params)
     pos = sim["pos"]
-    xyz = np.asarray(pos, dtype=float)
-    if not np.isfinite(xyz).all():
-        raise ValueError("Positions must be finite.")
-    shell, inside = axis.assign(np.sqrt(np.einsum("ij,ij->i", xyz, xyz)))
+    shell, inside = axis.assign(shell_radii(sim))
     phases = cuts.size + 1
     group = np.where(inside, shell * phases + np.searchsorted(cuts, temp, side="right"), -1)
     data = {
@@ -100,57 +97,6 @@ class SpectroscopicTemperature(PropertyBase[dict[str, Any]]):
         return resolve_shell_params(runtime, super().resolve_params(runtime))
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
-        low, high = params.min_temperature, params.max_temperature
-        for bound in (low,) if high is None else (low, high):
-            raw = np.asarray(bound)
-            if raw.shape or raw.dtype.kind not in "iuf" or not np.isfinite(raw) or bound <= 0:
-                raise ValueError("Temperature bounds must be positive finite scalars.")
-        if high is not None and low >= high:
-            raise ValueError("max_temperature must exceed min_temperature.")
-        volume = gas_volume(sim)
-        temperature = gas_scalar(sim, params.temperature_field, "K")
+        volume, temperature = inputs(sim, params)
         data, group, shape = _selection(sim, params, temperature)
-        selected = (group >= 0) & (temperature >= low)
-        if high is not None:
-            selected &= temperature < high
-        T = temperature[selected]
-        index = group[selected]
-        size = int(np.prod(shape))
-        data["count"] = np.bincount(index, minlength=size).reshape(shape)
-        data["min_temperature"] = SimArray(low, "K")
-        if high is not None:
-            data["max_temperature"] = SimArray(high, "K")
-
-        def total(values: np.ndarray) -> np.ndarray:
-            summed = np.bincount(index, weights=values, minlength=size)
-            if not np.isfinite(summed).all():
-                raise ValueError("Weighted sums must be finite.")
-            return summed.astype(float, copy=False).reshape(shape)
-
-        def measure(key: str, unit: str, output: str, w: np.ndarray) -> np.ndarray:
-            weight = total(w)
-            data[key] = SimArray(weight, unit)
-            data[output] = SimArray(_ratio(total(w * T), weight), "K")
-            return weight
-
-        ne = gas_scalar(sim, params.electron_field, "cm^-3")
-        nh = gas_scalar(sim, params.hydrogen_field, "cm^-3")
-        em = ne * volume * nh
-        spec = ne[selected] ** 2 * volume[selected] * (T * units.k.in_units("keV K^-1")) ** (-0.75)
-        measure("spectroscopic_weight", "cm^-3 keV^-3/4", "spectroscopic_temperature", spec)
-        measure("mass", "Msol", "mass_weighted_temperature", gas_scalar(sim, "mass", "Msol")[selected])
-        w = em[selected]
-        weight = measure("emission_measure", "cm^-3", "emission_weighted_temperature", w)
-        data["velocity_weight"] = "emission_measure"
-        if params.xray_coefficient_field is not None or params.emissivity_field is not None:
-            w = _band_power(sim, params, volume, em)[selected]
-            weight = measure("xray_luminosity", "erg s^-1", "xray_temperature", w)
-            data["velocity_weight"] = "xray_luminosity"
-        speed = gas_scalar(sim, "v" + data["los_axis"], "km s^-1", signed=True)[selected]
-        mean = _ratio(total(w * speed), weight)
-        # Centre first so that a large velocity zero point does not erase the variance.
-        residual = speed - mean.ravel()[index]
-        variance = _ratio(total(np.where(w > 0, w * residual**2, 0.0)), weight)
-        data["velocity"] = SimArray(mean, "km s^-1")
-        data["dispersion"] = SimArray(np.sqrt(variance), "km s^-1")
-        return data
+        return measure(sim, params, volume, temperature, data, group, shape)

@@ -1,0 +1,23 @@
+{
+  "id": "SPIKE-0006",
+  "type": "spike",
+  "status": "review",
+  "title_en": "Design extensible bin measurements and postprocessors",
+  "title_zh": "设计可扩展的分箱测量与后处理接口",
+  "owner": "",
+  "issue": 0,
+  "created": "2026-12-20",
+  "updated": "2026-12-20",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": [
+    "FEAT-0031",
+    "FEAT-0040",
+    "BUG-0022"
+  ],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

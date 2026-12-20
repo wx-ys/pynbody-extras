@@ -7,17 +7,29 @@ registries (``register_bin_algorithm``, ``register_pipeline_transform``), and
 helpers (``has_axis``, ``has_axes``).
 """
 
+from pynbodyext.calculate.interfaces import register_node_factory
 from pynbodyext.util._type import register_annotation_names
 
+from . import science
 from .accessors import BinParticlesAccessor
 from .archive import SavedBins
-from .arrays import BinsArray
+from .arrays import BinsArray, Field1D, Field2D, Field3D
 from .axes import BIN_ALGORITHMS, BinAxis, BinAxisAccessor, has_axes, has_axis, register_bin_algorithm
-from .nodes import Bin1D, BinND
+
+# Register built-ins once the result type and the query service are available.
+from .builtins import basic as _basic  # noqa: F401
+from .extensions import BinQuery, derived
+from .gas_maps import ColumnCoverage
+from .images import M20, PSF, Clumps, Gini, ImageClumps, ImagePost, ImageTransform
+from .nodes import Bin1D, Bin2D, Bin3D, BinND
 from .plot import BinPlotMixin
-from .result import BinNDResult, BinsResultEngine, SubBinNDResult
+from .profiles import Fit, FitResult, PeakBar, PeakBarResult, ProfileData, ProfilePost
+from .result import Bin1DResult, Bin2DResult, Bin3DResult, BinNDResult, BinsResultEngine, SubBinNDResult
 from .sph_render import SphRender
-from .statistics import register_pipeline_transform
+from .statistics import register_pipeline_transform, statistic
+
+science.register()
+register_node_factory("column_coverage", ColumnCoverage)
 
 # The image layer's annotations mention these three types without importing this
 # package (ADR-0004); registering the names here is what lets
@@ -32,6 +44,30 @@ __all__ = [
     "has_axis",
     "has_axes",
     "Bin1D",
+    "Bin2D",
+    "Bin3D",
+    "Bin1DResult",
+    "Bin2DResult",
+    "Bin3DResult",
+    "Field1D",
+    "Field2D",
+    "Field3D",
+    "BinQuery",
+    "derived",
+    "statistic",
+    "ProfileData",
+    "ProfilePost",
+    "ImagePost",
+    "ImageTransform",
+    "Gini",
+    "M20",
+    "PSF",
+    "Clumps",
+    "ImageClumps",
+    "PeakBar",
+    "Fit",
+    "PeakBarResult",
+    "FitResult",
     "BinND",
     "BinAxis",
     "BinAxisAccessor",

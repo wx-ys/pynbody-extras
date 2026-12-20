@@ -26,7 +26,13 @@ class PipelineStatKey:
     @property
     def name(self) -> str:
         base = ".".join((self.field, *self.transforms, self.stat_key))
-        return f"{base}@{self.weight_token}" if isinstance(self.weight_token, str) else base
+        if self.weight_token is None:
+            return base
+        if isinstance(self.weight_token, str):
+            return f"{base}@{self.weight_token}"
+        kind, value = self.weight_token
+        # Anonymous weights must not claim the unweighted field on disk.
+        return f"{base}@<array:{value}>" if kind == "array" else f"{base}@<callable>"
 
 
 @dataclass(frozen=True)
@@ -88,22 +94,13 @@ class QueryCache:
     def invalidate_measure_dependent(self) -> tuple[int, list[str]]:
         """Clear cached entries that depend on the axis measure.
 
-        These are density-derived entries (canonical names ending in
-        ``.density``) and the ``geometry.measure`` entry.  Returns
-        ``(count, cleared_names)``.
+        Legacy callbacks have no dependency lists, so invalidate all derived
+        values conservatively. Keep particle-only statistics and apply results.
         """
-        to_del: list[CacheKey] = []
-        names: list[str] = []
-        for k in self._cache:
-            if isinstance(k, DerivedKey):
-                if (k.scope == "derived" and k.name.endswith(".density")) or (
-                    k.scope == "geometry" and k.name == "measure"
-                ):
-                    to_del.append(k)
-                    names.append(k.name)
-        for k in to_del:
-            del self._cache[k]
-        return len(to_del), names
+        keys = [k for k in self._cache if isinstance(k, DerivedKey) and k.scope != "particles"]
+        for key in keys:
+            del self._cache[key]
+        return len(keys), [k.name for k in keys]
 
 
 def _cache_key_for_stat(field: str, transforms: tuple[str, ...], stat_key: str, weight_token: Any) -> PipelineStatKey:

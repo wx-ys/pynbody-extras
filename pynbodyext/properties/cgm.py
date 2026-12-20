@@ -3,20 +3,17 @@
 from typing import Any
 
 import numpy as np
-from pynbody import units
 from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import CalcRuntime, Param, PropertyBase
+from pynbodyext.calculate.bins._radial import _ratio as _ratio
+from pynbodyext.calculate.bins.halo import measure_cgm
 
-from ._gas import gas_scalar, gas_volume, resolve_shell_params, shell_axis
+from ._gas import resolve_shell_params, shell_axis
 from .species import check_gas_input
 
 __all__ = ["CGMProfile"]
-
-
-def _ratio(numerator: np.ndarray, denominator: np.ndarray) -> np.ndarray:
-    return np.divide(numerator, denominator, out=np.full(numerator.shape, np.nan), where=denominator > 0)
 
 
 def _check_cooling_inputs(time: Any, rate: Any) -> None:
@@ -26,24 +23,6 @@ def _check_cooling_inputs(time: Any, rate: Any) -> None:
         check_gas_input(time, "cooling_time")
     if rate is not None:
         check_gas_input(rate, "cooling_rate")
-
-
-def _cooling(sim: SimSnap, params: Any) -> tuple[np.ndarray, np.ndarray]:
-    """Per-particle cooling times in Gyr and the mask contributing to their mean."""
-    time = params.cooling_time_field
-    if time is not None:
-        # Only GasSpecies encodes nonpositive losses as missing times.
-        # Stored fields must still supply one finite value per gas particle.
-        keep = np.ones(len(sim), dtype=bool)
-        if isinstance(time, SimArray):
-            keep = ~np.isnan(np.asarray(time))
-            time = time.copy()
-            time[~keep] = 0.0
-        return gas_scalar(sim, time, "Gyr"), keep
-    loss = gas_scalar(sim, params.cooling_rate_field, "erg g^-1 Gyr^-1", signed=True)
-    thermal = gas_scalar(sim, params.thermal_field, "erg g^-1")
-    cooling = loss > 0
-    return np.divide(thermal, loss, out=np.zeros_like(thermal), where=cooling), cooling
 
 
 @PropertyBase.dataclass
@@ -128,47 +107,4 @@ class CGMProfile(PropertyBase[dict[str, np.ndarray]]):
         return resolve_shell_params(runtime, super().resolve_params(runtime))
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, np.ndarray]:
-        axis, edges, cuts = shell_axis(params)
-        volume = gas_volume(sim)
-        mass = gas_scalar(sim, "mass", "Msol")
-        temperature = gas_scalar(sim, params.temperature_field, "K")
-        ne = gas_scalar(sim, params.electron_field, "cm^-3")
-        nh = gas_scalar(sim, params.hydrogen_field, "cm^-3")
-        pos = sim["pos"]
-        xyz = np.asarray(pos, dtype=float)
-        if not np.isfinite(xyz).all():
-            raise ValueError("Particle positions must be finite.")
-        radius = np.sqrt(np.einsum("ij,ij->i", xyz, xyz))
-        shells, inside = axis.assign(radius)
-        phases = cuts.size + 1
-        group = shells[inside] * phases + np.searchsorted(cuts, temperature[inside], side="right")
-        shape = (axis.nbins, phases)
-        size = axis.nbins * phases
-
-        def total(values: np.ndarray) -> np.ndarray:
-            summed = np.bincount(group, weights=values[inside], minlength=size)
-            return summed.astype(float, copy=False).reshape(shape)
-
-        masses = total(mass)
-        volumes = total(volume)
-        kt = temperature * units.k.in_units("keV K^-1")
-        entropy = _ratio(kt, np.cbrt(ne) ** 2)
-        entropy[mass == 0] = 0.0
-        result = {
-            "radial_edges": SimArray(edges, pos.units, sim=sim.ancestor).in_units("kpc"),
-            "temperature_cuts": SimArray(cuts.copy(), "K"),
-            "count": np.bincount(group, minlength=size).reshape(shape),
-            "mass": SimArray(masses, "Msol"),
-            "volume": SimArray(volumes, "cm^3").in_units("kpc^3"),
-            "mass_fraction": _ratio(masses, masses.sum(axis=1, keepdims=True)),
-            "volume_fraction": _ratio(volumes, volumes.sum(axis=1, keepdims=True)),
-            "emission_measure": SimArray(total(ne * nh * volume), "cm^-3"),
-            "temperature": SimArray(_ratio(total(temperature * mass), masses), "K"),
-            "entropy": SimArray(_ratio(total(entropy * mass), masses), "keV cm^2"),
-        }
-        if params.cooling_time_field is not None or params.cooling_rate_field is not None:
-            time, cooling = _cooling(sim, params)
-            cooling_mass = total(mass * cooling)
-            result["cooling_time"] = SimArray(_ratio(total(time * mass), cooling_mass), "Gyr")
-            result["cooling_mass_fraction"] = _ratio(cooling_mass, masses)
-        return result
+        return measure_cgm(sim, params, *shell_axis(params))

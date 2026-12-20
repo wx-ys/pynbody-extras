@@ -1,6 +1,6 @@
 # 物理量测量
 
-[包导航](../README.md) · [维护指引](AGENTS.md)
+[包导航](../README.md) · [维护指引](AGENTS.md) · [属性迁移对照表](../calculate/bins/MIGRATION.md)
 
 给定已居中、带长度和质量单位的快照 `sim`，可以在一次执行中得到恒星的惯量张量和主轴。
 
@@ -45,7 +45,7 @@ moments, axes = result.value["frame"]
 | 近邻密度和气体峰偏移 | [environment.py](environment.py) 中的 `NeighbourDensity`、`neighbour_density` 和 `CenterOffset` |
 | 速度通道、孔径谱、位置–速度图和导出 | [ppv.py](ppv.py) 中的 `PPVCube`、`ppv_spectrum`、`position_velocity` 和 `write_ppv` |
 | 视线柱密度和速度分布、色散量与旋转量 | [sightlines.py](sightlines.py) 中的 `Sightline` |
-| 图像连通域及粒子成团层次 | [clumps.py](clumps.py) 中的 `ImageClumps`、`segment_image` 和 `ParticleClumps` |
+| 图像连通域及粒子成团层次 | 选图后用 [`.image.clumps()`](../calculate/bins/README.md) 或 `calculate.ImageClumps`。旧 `source=` 入口、`segment_image` 和 `ParticleClumps` 见 [clumps.py](clumps.py) |
 | 跨对象和时刻对齐、分组统计与误差 | [alignment.py](alignment.py) 中的 `align_results` 和 `stack_results` |
 | 粒子沉积和任意坐标采样 | [fields.py](fields.py) 中的 `ParticleDeposit`、`GridSample`、`sample_grid` 和 `SPHSample` |
 | 网格团块树、等值面与通量 | [surfaces.py](surfaces.py) 中的 `GridClumps`、`clump_tree`、`IsoSurface` 和 `SurfaceFlux` |
@@ -69,7 +69,8 @@ moments, axes = result.value["frame"]
 | 自适应叶网格、沉积、采样、射线和梯度 | [leaf_grid.py](leaf_grid.py) 中的 `LeafGrid`、`leaf_deposit`、`leaf_sample`、`leaf_ray` 和 `leaf_gradient` |
 | 跨快照光锥和路径覆盖率 | [lightcone.py](lightcone.py) 中的 `lightcone_shells` 和 `lightcone_projection` |
 | 旋转曲线、κ、Q 和速度各向异性 | [dynamics.py](dynamics.py) 中的 `RotationCurve`、`epicyclic_frequency`、`ToomreQ` 和 `VelocityAnisotropy` |
-| 环带 Fourier 模式和棒结构 | [bars.py](bars.py) 中的 `FourierModes`、`BarStructure` 和 `bar_structure` |
+| 环带 Fourier 模式和棒结构 | [分箱剖面与峰值环](../calculate/bins/README.md)、[bars.py](bars.py) 中的 `FourierModes`、`BarStructure` 和 `bar_structure` |
+| 加窗棒速与误差 | [DehnenBar](bar_pattern_speed.py) 直接使用粒子，返回角度、模式速度、标准误和相关系数 |
 | 马赫数、速度梯度和结构函数 | [turbulence.py](turbulence.py) 中的 `Turbulence` 和 `VelocityStructureFunction` |
 | 多能段光度、光子率和硬度比 | [xray.py](xray.py) 中的 `XRayBands` 和 `xray_band_table` |
 | 磁压、等离子体 β 和阿尔芬马赫数 | [magnetism.py](magnetism.py) 中的 `MagneticDiagnostics` |

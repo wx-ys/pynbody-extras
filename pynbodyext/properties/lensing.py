@@ -9,11 +9,11 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import BinNDResult, Param, PostprocessorBase, PropertyBase
+from pynbodyext.calculate.bins.lensing import _critical, _sheet, from_annuli, measure
 from pynbodyext.calculate.params.fields import record_init_value
 
-from ._gas import gas_scalar
 from .columns import _scalar
-from .dynamics import _geometry, _same_frame, _total
+from .dynamics import _same_frame
 from .observation import _background, _distance, _positive
 from .population import _array, _axis
 
@@ -51,23 +51,6 @@ def lensing_geometry(lens_redshift: float, source_redshift: float, *, cosmology:
         "efficiency": efficiency,
         "sigma_crit": SimArray(critical, _SIGMA),
     }
-
-
-def _critical(value: Any) -> float:
-    if isinstance(value, str) and value == "foreground":
-        return np.inf
-    if np.asarray(value).shape == () and np.asarray(value).dtype.kind in "iuf" and np.isposinf(value):
-        if units.has_unit(value):
-            value.units.ratio(_SIGMA)
-        return np.inf
-    return _positive(value, _SIGMA, "sigma_crit")
-
-
-def _sheet(value: Any) -> float:
-    background = _scalar(value, _SIGMA, "background")
-    if background < 0:
-        raise ValueError("Use a nonnegative background surface density.")
-    return background
 
 
 def lensing_map(projection: Mapping[str, Any], sigma_crit: Any, *, background: Any = 0.0) -> dict[str, Any]:
@@ -134,27 +117,7 @@ def lensing_profile(
         raise ValueError("inner_mass must be nonnegative and zero when the first edge is zero.")
     critical = _critical(sigma_crit)
     sheet = _sheet(background)
-    enclosed = mass.cumsum() + core
-    lo, hi = radii[:-1], radii[1:]
-    annulus = mass / (np.pi * (hi - lo) * (hi + lo))
-    mean = enclosed / (np.pi * hi**2)
-    delta = mean - annulus
-    return {
-        "r_min": SimArray(lo.copy(), "kpc"),
-        "r_max": SimArray(hi.copy(), "kpc"),
-        "radius": SimArray(hi.copy(), "kpc"),
-        "annular_mass": SimArray(mass.copy(), "Msol"),
-        "enclosed_mass": SimArray(enclosed, "Msol"),
-        "inner_mass": SimArray(core, "Msol"),
-        "inner_known": bool(np.isfinite(core)),
-        "sigma_crit": SimArray(critical, _SIGMA),
-        "background": SimArray(sheet, _SIGMA),
-        "sigma": SimArray(annulus - sheet, _SIGMA),
-        "mean_sigma": SimArray(mean - sheet, _SIGMA),
-        "delta_sigma": SimArray(delta, _SIGMA),
-        "kappa": SimArray((annulus - sheet) / critical, "1"),
-        "tangential_shear": SimArray(delta / critical, "1"),
-    }
+    return from_annuli(radii, mass, core, critical, sheet)
 
 
 def _freeze(node: Any) -> None:
@@ -202,14 +165,4 @@ class LensingProfile(PropertyBase[dict[str, Any]]):
         _freeze(self)
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
-        bins = params.bins
-        geometry = _geometry(sim, bins, "rxy")
-        if not bins.axes[0].is_continuous:
-            raise ValueError("Use contiguous projected annuli.")
-        edges = np.r_[np.asarray(geometry["r_min"]), float(geometry["r_max"][-1])]
-        mass = gas_scalar(sim, "mass", "Msol")
-        group = bins.model.particle_bin
-        inside = group >= 0
-        core = mass[np.asarray(sim["rxy"]) < float(bins.mins[0])].sum()
-        annuli = _total(group[inside], mass[inside], bins.nbins)
-        return lensing_profile(edges, annuli, params.sigma_crit, inner_mass=core, background=params.background)
+        return measure(params.bins, params, sim=sim)

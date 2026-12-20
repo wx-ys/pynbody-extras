@@ -47,25 +47,22 @@ from pynbodyext.calculate.params import (
     resolve_value_for,
 )
 from pynbodyext.calculate.params.fields import record_init_value
-from pynbodyext.calculate.result.enums import (
-    BuiltinKinds,
-    CachePolicy,
-    ErrorPolicy,
-    RecordPolicy,
+from pynbodyext.calculate.result.enums import BuiltinKinds, CachePolicy, ErrorPolicy, RecordPolicy
+from pynbodyext.calculate.result.result import Result  # noqa: TC001 - public annotations
+from pynbodyext.calculate.runtime.options import (
+    RunOptionKwargs,  # noqa: TC001 - public annotations
+    RunOptions,  # noqa: TC001 - inherited class annotations
 )
-from pynbodyext.calculate.runtime.options import RunOptions  # noqa: TC001 - inherited class annotations
 from pynbodyext.calculate.runtime.scopes import ScopeSpec  # noqa: TC001 - inherited class annotations
+from pynbodyext.calculate.runtime.sim_identity import SimIdentityProvider  # noqa: TC001 - public annotations
+from pynbodyext.calculate.store.base import ResultStore  # noqa: TC001 - public annotations
 from pynbodyext.util._type import Self, TypeVarTuple, Unpack
 
 if TYPE_CHECKING:
     from pynbodyext.calculate.result.enums import NodeKind
-    from pynbodyext.calculate.result.result import Result
     from pynbodyext.calculate.result.signature import CalculatorSignature
     from pynbodyext.calculate.runtime.context import ExecutionContext
     from pynbodyext.calculate.runtime.input import NodeInput
-    from pynbodyext.calculate.runtime.options import RunOptionKwargs
-    from pynbodyext.calculate.runtime.sim_identity import SimIdentityProvider
-    from pynbodyext.calculate.store.base import ResultStore
     from pynbodyext.util._type import SingleElementArray, UnitLike
 
     from .base import CalculatorBase, CombinedCalculator
@@ -108,8 +105,7 @@ def _refuse_unknown_options(names: Mapping[str, Any], options: RunOptions) -> No
     unknown = sorted(set(names) - option_names)
     if unknown:
         raise TypeError(
-            f"unknown run option(s): {', '.join(unknown)}. "
-            f"Valid options are: {', '.join(sorted(option_names))}."
+            f"unknown run option(s): {', '.join(unknown)}. Valid options are: {', '.join(sorted(option_names))}."
         )
 
 
@@ -160,6 +156,7 @@ class _CalculatorSignatureMixin(_CalculatorContract):
 
             def signature_payload(self):
                 return {"hot_mass": self.hot_mass, "total_mass": self.total_mass}
+
 
             @classmethod
             def from_signature_payload(cls, payload):
@@ -449,7 +446,12 @@ class _CalculatorDisplayMixin(_CalculatorContract):
         printer.text(f"{self.__class__.__name__}(...)" if cycle else repr(self))
 
     #: Summary rows rendered as badges, and their tone.
-    _REPR_BADGE_TONES: ClassVar[dict[str, str]] = {"kind": "info", "cache": "neutral", "record": "neutral", "scope": "neutral"}
+    _REPR_BADGE_TONES: ClassVar[dict[str, str]] = {
+        "kind": "info",
+        "cache": "neutral",
+        "record": "neutral",
+        "scope": "neutral",
+    }
 
     def _repr_parameter_blocks(self) -> list[Block]:
         """The *Parameters* section: every signature parameter and its value."""
@@ -469,10 +471,7 @@ class _CalculatorDisplayMixin(_CalculatorContract):
         rows: list[tuple[str, Any]] = [
             ("expression", Code(signature.pretty())),
             ("hash", Code(signature.hash)),
-            (
-                "reconstructible",
-                Badge("yes", "ok") if signature.constructible else Badge("no", "warn"),
-            ),
+            ("reconstructible", Badge("yes", "ok") if signature.constructible else Badge("no", "warn")),
         ]
         if signature.non_constructible_paths:
             rows.append(("not reconstructible at", ", ".join(signature.non_constructible_paths)))
@@ -566,13 +565,19 @@ class _CalculatorRunMixin(_CalculatorContract, Generic[TRaw, TPublic]):
         TPublic
             Public value returned by this calculator after execution and materialization.
         """
-        return self.run(sim, options=options, store=store, sim_identity=sim_identity, reuse=reuse,
-                        database=database, mode=mode, **overrides).value
+        return self.run(
+            sim,
+            options=options,
+            store=store,
+            sim_identity=sim_identity,
+            reuse=reuse,
+            database=database,
+            mode=mode,
+            **overrides,
+        ).value
 
     def _resolve_run_options(
-        self,
-        options: RunOptions | None = None,
-        **overrides: Unpack[RunOptionKwargs],
+        self, options: RunOptions | None = None, **overrides: Unpack[RunOptionKwargs]
     ) -> RunOptions:
         """Lay keyword *overrides* onto *options* (or this node's own options).
 
@@ -656,8 +661,10 @@ class _CalculatorRunMixin(_CalculatorContract, Generic[TRaw, TPublic]):
             selected = ambient[0]
         resolved_mode = mode
         if resolved_mode is None:
-            resolved_mode = ambient[1] if ambient is not None and selected is ambient[0] else (
-                "auto" if selected is not None else "manual"
+            resolved_mode = (
+                ambient[1]
+                if ambient is not None and selected is ambient[0]
+                else ("auto" if selected is not None else "manual")
             )
         if resolved_mode not in ("manual", "auto", "refresh"):
             raise ValueError("mode must be manual, auto or refresh")
@@ -670,8 +677,14 @@ class _CalculatorRunMixin(_CalculatorContract, Generic[TRaw, TPublic]):
             raise ValueError("auto/refresh requires a database")
         if sim_identity is None and (store is None or getattr(store, "persistent", True)):
             sim_identity = snapshot_identity
-        return execute(cast("CalculatorBase[Any, TPublic]", self), sim, merged, provider=sim_identity, store=store,
-                       reuse=True if reuse is None else reuse)
+        return execute(
+            cast("CalculatorBase[Any, TPublic]", self),
+            sim,
+            merged,
+            provider=sim_identity,
+            store=store,
+            reuse=True if reuse is None else reuse,
+        )
 
     def value(self, sim: Any, options: RunOptions | None = None, **overrides: Unpack[RunOptionKwargs]) -> TPublic:
         """Evaluate the calculator and return only the public value.
@@ -694,7 +707,9 @@ class _CalculatorRunMixin(_CalculatorContract, Generic[TRaw, TPublic]):
         return self.run(sim, options=options, **overrides).value
 
     @contextmanager
-    def batch(self, options: RunOptions | None = None, **overrides: Unpack[RunOptionKwargs]) -> Any:  # yields _BatchCaller[TPublic]
+    def batch(
+        self, options: RunOptions | None = None, **overrides: Unpack[RunOptionKwargs]
+    ) -> Any:  # yields _BatchCaller[TPublic]
         """Context manager for efficient repeated execution on many sims.
 
         Pre-computes the node signature once and creates a single
@@ -878,6 +893,7 @@ class _CalculatorComposeMixin(_CalculatorContract, Generic[TRaw, TPublic]):
         >>> @PropertyBase.dataclass
         ... class MassSum(PropertyBase[float]):
         ...     qty: Param[str] = Param("mass")
+        ...
         ...     def calculate(self, sim, params=None):
         ...         return 0.0
         >>> MassSum().options(cache=False).default_options.cache

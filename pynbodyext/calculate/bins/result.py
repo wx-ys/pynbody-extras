@@ -11,7 +11,7 @@ family sub-results (``gas``/``dm``/``star``), and the derived-property registry
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, ClassVar, overload
+from typing import TYPE_CHECKING, Any, ClassVar, TypeVar, cast, overload
 
 import numpy as np
 from pynbody.family import get_family
@@ -19,16 +19,20 @@ from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.store.codec import BinValue
-from pynbodyext.util.arrays import get_array
 
 from .accessors import BinParticlesAccessor
-from .archive import encode_bins
-from .axes import BinAxisAccessor, BinDerivedCondition, BinDerivedFunc, BinMeasureResolver, axis_matches
-from .extensions import BIN_RESULT_EXTENSIONS, BinExtensionRegistry
+from .archive import SavedBins, detach_columns, encode_bins
+from .arrays import BinsArray, Field1D, Field2D, Field3D, _FieldT
+from .axes import BinAxis, BinAxisAccessor, BinDerivedCondition, BinDerivedFunc, BinMeasureResolver
+from .extensions import BIN_RESULT_EXTENSIONS, BinExtensionRegistry, BinQuery, describe
 from .geometry import BinGeometry
+from .grid_operations import GridOperations
 from .model import BinResultModel
 from .plot import BinPlotMixin
+from .profiles import GridProfiles
 from .query import BinQueryService
+from .registries import BinsRegistry
+from .science import ScienceQueries
 from .selectors import is_int_sequence
 from .sph_render import BinSphRenderMixin
 from .statistics import BinNDStatAccessor
@@ -43,9 +47,8 @@ if TYPE_CHECKING:
     from pynbodyext.calculate.nodes.filters import FilterBase
     from pynbodyext.calculate.runtime.context import ExecutionContext
 
-    from .arrays import BinsArray
-    from .axes import BinAxis
-    from .nodes import BinND
+
+_Column = TypeVar("_Column")
 
 
 def _is_sim_like(value: Any) -> bool:
@@ -115,7 +118,7 @@ class BinCacheView:
 
 
 @dataclass(slots=True)
-class BinQueriesView:
+class BinQueriesView(ScienceQueries):
     """Catalog and explicit evaluation of the per-bin queries a result offers.
 
     Available as ``result.queries``; groups the former flat ``keys()`` /
@@ -123,6 +126,14 @@ class BinQueriesView:
     """
 
     _owner: Any
+
+    def describe(self, key: str | BinQuery[Any]) -> dict[str, Any]:
+        """Inspect a field definition without running the measurement."""
+        return describe(key, self._owner)
+
+    def group(self, key: Any, compute: Callable[[], _Column]) -> _Column:
+        """Share a successful multi-output kernel locally, outside the saved fields."""
+        return self._owner._query_service.group(key, compute)
 
     def names(self) -> list[str]:
         """All available query keys (e.g. ``"mass.sum"``, ``"density"``)."""
@@ -154,7 +165,7 @@ class BinQueriesView:
         return self._owner._apply(query, name=name, empty=empty, vectorized=vectorized)
 
 
-class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue):
+class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_FieldT]):
     """A binned (1-D / N-D) result over a simulation snapshot.
 
     Returned by calling :class:`~.nodes.Bin1D` or :class:`~.nodes.BinND` on a
@@ -233,7 +244,7 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue):
         bin_indptr: np.ndarray | None = None,
         particle_bin: np.ndarray | None = None,
         valid_mask: np.ndarray | None = None,
-        calculator: BinND | None = None,
+        calculator: CalculatorBase[Any, BinNDResult] | None = None,
         scope_signature: Any = None,
         parent: BinNDResult | None = None,
     ) -> None:
@@ -402,7 +413,32 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue):
                 yield f"{name}/{renderer}", fields
 
     def _bin_payload(self) -> dict[str, Any]:
-        return encode_bins(self.axes, self._query_service.materialized(), self._measured_groups())
+        return encode_bins(
+            self.axes, self._query_service.materialized(), self._measured_groups(), self.sim.conversion_context()
+        )
+
+    @property
+    def profile(self: BinNDResult[Field1D]) -> GridProfiles:
+        return GridProfiles(self)
+
+    def select(self, *keys: str | BinQuery[Any]) -> SavedBins[_FieldT]:
+        """Detach a selection of measured columns on one shared grid."""
+        return detach_columns(self, keys)
+
+    def as_1d(self) -> BinNDResult[Field1D]:
+        if self.ndim != 1:
+            raise ValueError("Expected a 1-D grid")
+        return cast("BinNDResult[Field1D]", self)
+
+    def as_2d(self) -> BinNDResult[Field2D]:
+        if self.ndim != 2:
+            raise ValueError("Expected a 2-D grid")
+        return cast("BinNDResult[Field2D]", self)
+
+    def as_3d(self) -> BinNDResult[Field3D]:
+        if self.ndim != 3:
+            raise ValueError("Expected a 3-D grid")
+        return cast("BinNDResult[Field3D]", self)
 
     def families(self) -> Any:
         return self.sim.families()
@@ -444,9 +480,9 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue):
         return self._subresults.get(subset)
 
     @overload
-    def __getitem__(self, key: str) -> BinsArray: ...
+    def __getitem__(self, key: str | BinQuery[Any]) -> _FieldT: ...
     @overload
-    def __getitem__(self, key: FilterBase | Filter | Family) -> SubBinNDResult: ...
+    def __getitem__(self, key: FilterBase | Filter | Family) -> SubBinNDResult[_FieldT]: ...
     @overload
     def __getitem__(self, key: CalculatorBase) -> BinsArray: ...
     def __getitem__(self, key: Any) -> SubBinNDResult | BinsArray:
@@ -472,7 +508,9 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue):
         >>> sub = bins[Sphere("30 kpc") & FamilyFilter("star")]  # the same bins
         >>> bins["vr.mean@mass"]  # mass-weighted per-bin mean of vr
         """
-        if isinstance(key, str):
+        if getattr(key, "__bin_factory__", None):
+            raise TypeError(f"Call {key.__bin_factory__}() to construct a bin query.")
+        if isinstance(key, (str, BinQuery)):
             # Axis properties like "r.center" must be accessed via bins.axes["r"].center
             # String queries only handle: geometry/derived properties and pipeline stat queries
             return self._resolve_query(key)
@@ -503,7 +541,7 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue):
         raise AttributeError(name)
 
     @property
-    def gas(self) -> SubBinNDResult:
+    def gas(self) -> SubBinNDResult[_FieldT]:
         """Sub-result over the ``gas`` family.
 
         Examples
@@ -515,19 +553,19 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue):
         return self._family_subresult("gas")
 
     @property
-    def g(self) -> SubBinNDResult:
+    def g(self) -> SubBinNDResult[_FieldT]:
         return self._family_subresult("gas")
 
     @property
-    def dm(self) -> SubBinNDResult:
+    def dm(self) -> SubBinNDResult[_FieldT]:
         return self._family_subresult("dm")
 
     @property
-    def star(self) -> SubBinNDResult:
+    def star(self) -> SubBinNDResult[_FieldT]:
         return self._family_subresult("star")
 
     @property
-    def s(self) -> SubBinNDResult:
+    def s(self) -> SubBinNDResult[_FieldT]:
         return self._family_subresult("star")
 
     def _family_subresult(self, family_name: str) -> SubBinNDResult:
@@ -537,7 +575,7 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue):
             raise AttributeError(f"Family {family_name!r} not found.") from exc
         return self._subresults.from_key(family)
 
-    def _resolve_query(self, key: str) -> BinsArray:
+    def _resolve_query(self, key: str | BinQuery[Any]) -> BinsArray:
         # Shared-scope queries (axis/geometry) are computed once on the root and
         # reused by subresults; the service itself is model-pure.
         scope = type(self)._extensions.query_scope(self, key)
@@ -710,11 +748,21 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue):
         the sub-results separately.
         """
         count, names = self._query_service.invalidate_measure_dependent_cache()
+        self._invalidate_sph()
         for sub in self._subresults.values():
             sub_count, sub_names = sub._query_service.invalidate_measure_dependent_cache()
+            sub._invalidate_sph()
             count += sub_count
             names.extend(sub_names)
         return count, names
+
+    def _invalidate_sph(self) -> None:
+        for view in self.__dict__.get("_sph_render_views", {}).values():
+            view.invalidate()
+
+    def _invalidate_extension_caches(self) -> None:
+        self._query_service.clear()
+        self._invalidate_sph()
 
     def _on_axis_measure_change(self, alias: str, type_name: str) -> tuple[int, list[str]]:
         """Called by the global subscriber mechanism when a measure type is redefined.
@@ -836,175 +884,12 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue):
         return f"<{type(self).__name__} type={parent_flag} ndim={self.ndim} shape={self.shape_bins} axes={aliases} nsubs={self.nsubs} ncache={self.cache.total_cached}>"
 
 
-class SubBinNDResult(BinNDResult):
+BinsRegistry.result_type = BinNDResult
+
+Bin1DResult = BinNDResult[Field1D]
+Bin2DResult = BinNDResult[Field2D]
+Bin3DResult = BinNDResult[Field3D]
+
+
+class SubBinNDResult(BinNDResult[_FieldT]):
     """A selection of particles on its root's grid."""
-
-
-def _has_family(name: str) -> Callable[[Any], bool]:
-    def condition(bins: Any) -> bool:
-        try:
-            return any(getattr(family, "name", str(family)) == name for family in bins.families())
-        except Exception:
-            return False
-
-    return condition
-
-
-@BinNDResult.derived("measure", scope="geometry")
-def _bin_measure(bins: BinResultModel) -> np.ndarray:
-    """Per-bin physical measure — product of each axis's effective measure.
-
-    Respects any per-instance overrides set via
-    :meth:`BinAxisAccessor.set_measure_type`.
-
-    For a 1-D radial grid this is the shell volume; for a 1-D projected grid
-    the annulus area; for a generic ND grid the product of per-axis measures.
-    """
-    return bins.measure
-
-
-@BinNDResult.derived("count", scope="particles")
-def _count(bins: BinNDResult) -> np.ndarray:
-    valid_mask = bins.valid_mask
-    if not valid_mask.any():
-        return np.zeros(bins.nbins, dtype=int)
-    return np.bincount(bins.particle_bin[valid_mask], minlength=bins.nbins).astype(int)
-
-
-@BinNDResult.derived(
-    "vcirc", condition=lambda bins: bins.ndim == 1 and any(axis_matches(axis, {"r", "rxy"}) for axis in bins.axes)
-)
-def _vcirc(bins: BinNDResult) -> np.ndarray:
-    """Per-bin circular velocity from the gravitational field.
-
-    Available on 1-D radial (``r`` / ``rxy``) profiles only.  For each bin
-    radius ``R`` the magnitude of the gravitational acceleration is evaluated
-    at a set of points on the mid-plane circle of radius ``R`` (averaging a few
-    azimuthal samples so a lumpy distribution does not bias one azimuth), then
-    ``sqrt(<|a|> * R)`` is returned.
-
-    The acceleration is computed by the gravity backend (``tree`` by default)
-    from ``sim['pos']``, ``sim['mass']`` and ``sim['smooth']`` — i.e. the
-    particles of :attr:`~BinNDResult.sim`.  For a spherically symmetric mass
-    distribution this equals ``sqrt(G * M_enc(<R) / R)``, the classic
-    circular (rotation) velocity.
-
-    Returns a :class:`pynbody.array.SimArray` in ``km s**-1``.
-
-    Raises
-    ------
-    ImportError
-        If the compiled ``pynbodyext._native`` extension (the gravity backend)
-        is not available.  ``vcirc`` stays listed on radial profiles so it can
-        be discovered; calling it without the extension names what is missing.
-    """
-    from pynbody.array import SimArray
-
-    from pynbodyext.util import deps
-
-    # Read the flag at call time (not import time) so tests can monkeypatch it.
-    if not deps.GRAVITY_NATIVE_AVAILABLE:
-        raise ImportError(
-            "bins['vcirc'] needs the compiled pynbodyext._native extension (the gravity backend). "
-            + deps.native_unavailable_reason(),
-            name=deps.NATIVE_MODULE,
-        ) from deps.native_import_error()
-
-    from pynbodyext.gravity import KernelKind, calculate_acceleration
-
-    sim = bins.sim
-    centers = bins.centers
-
-    # Bin-center radii as a unit-bearing array (kpc for a physical r/rxy
-    # profile).  Keep the axis units if present so the kpc→km conversion is
-    # exact; otherwise fall back to the snapshot's position units.
-    if isinstance(centers, SimArray):
-        radii_arr = centers
-        radii = np.asarray(centers)
-    else:
-        radii = np.asarray(centers)
-        radii_arr = SimArray(radii, units=sim["pos"].units)
-
-    # Sample the mid-plane circle at each bin radius.
-    n_azimuth = 8
-    angles = np.linspace(0.0, 2.0 * np.pi, n_azimuth, endpoint=False)
-    rr = np.repeat(radii, n_azimuth)
-    aa = np.tile(angles, radii.size)
-    points = np.zeros((rr.size, 3), dtype=float)
-    points[:, 0] = rr * np.cos(aa)
-    points[:, 1] = rr * np.sin(aa)
-
-    softening = get_array(sim, "smooth")
-    # A softening kernel must accompany any softening length (KernelKind.No is
-    # only valid with no softenings).  Plummer with eps=0 reduces to Newtonian,
-    # so it is exact whenever sim['smooth'] is present.
-    kernel = KernelKind.Plummer if softening is not None else KernelKind.No
-    acc = calculate_acceleration(sim, positions=points, softening=softening, method="tree", kernel=kernel, theta=0.7)
-    # |a| in km s**-2, averaged over the azimuthal samples at each radius.
-    acc_mag = np.linalg.norm(np.asarray(acc), axis=1)
-    mean_a = acc_mag.reshape(radii.size, n_azimuth).mean(axis=1)
-
-    # vcirc = sqrt(|a| * R): a is km/s**2, so R must be in km for the product
-    # to yield km**2/s**2 (and sqrt → km/s).
-    R_km = np.asarray(radii_arr.in_units("km"))
-    with np.errstate(divide="ignore", invalid="ignore"):
-        vcirc = np.sqrt(mean_a * R_km)
-
-    out = SimArray(vcirc, units="km s**-1")
-    out.sim = sim
-    return out
-
-
-@BinNDResult.derived("density", overwrite=True)
-def _density(bins: BinNDResult) -> np.ndarray:
-    """Per-bin mass density: total mass divided by physical measure.
-
-    Equivalent to ``bins["mass.sum.density"]`` and ``bins["mass.density"]``
-    — all three share the same cache entry under the canonical key
-    ``"mass.sum.density"``.
-
-    For a 1-D radial profile this is the volumetric mass density
-    (mass / shell_volume).  For a 1-D projected profile this is the
-    surface mass density (mass / annulus_area).
-    """
-    return bins["mass.sum.density"]
-
-
-@BinNDResult.derived("number_density", overwrite=False, allow_sph=True)
-def _number_density(bins: BinNDResult) -> np.ndarray:
-    """Per-bin number density: particle count divided by physical measure.
-
-    A pointwise ratio of two per-cell quantities, so the smoothed version is the
-    kernel-integrated count over the same cell measure.
-    """
-    with np.errstate(divide="ignore", invalid="ignore"):
-        return bins["count"] / bins["measure"]
-
-
-@BinNDResult.derived("enclosed_mass")
-def _enclosed_mass(bins: BinNDResult) -> np.ndarray:
-    """Accumulate a profile's mass, preserving invalid masses in occupied shells."""
-    mass = bins["mass.sum"]
-    if bins.ndim == 1:
-        mass = mass.copy()
-        mass[bins["count"] == 0] = 0.0
-    return mass.cumsum()
-
-
-@BinNDResult.derived("gas_fraction", condition=_has_family("gas"), allow_sph=True)
-def gas_fraction(bins: BinNDResult) -> np.ndarray:
-    """Per-bin gas mass fraction, available through :attr:`sph_render` too.
-
-    Each family's mass is summed in its own cell, so the smoothed version is the
-    ratio of the two *kernel-integrated* masses — a gas fraction that a cell
-    borrows from its neighbours, like every other sph_render query.
-    """
-    gas_mass_sum = bins.gas["mass.sum"]
-    total_mass_sum = bins["mass.sum"]
-    numerator: np.ndarray = np.nan_to_num(np.asarray(gas_mass_sum).ravel(), nan=0.0)
-    denominator: np.ndarray = np.asarray(total_mass_sum).ravel()
-    values = np.full(bins.nbins, np.nan, dtype=float)
-    valid = np.isfinite(denominator) & (denominator != 0)
-    with np.errstate(divide="ignore", invalid="ignore"):
-        values[valid] = numerator[valid] / denominator[valid]
-    return values

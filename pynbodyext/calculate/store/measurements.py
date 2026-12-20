@@ -1,0 +1,35 @@
+"""Locally known portable measurement products. No imports from upper layers."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+_RECORDS: dict[str, type[Measurement]] = {}
+
+
+class Measurement(dict[str, Any]):
+    """A mapping with named measurement fields and attribute access."""
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        _RECORDS[cls.record_type()] = cls
+
+    @classmethod
+    def record_type(cls) -> str:
+        return f"{cls.__module__}.{cls.__qualname__}"
+
+    if not TYPE_CHECKING:
+
+        def __getattr__(self, name: str) -> Any:
+            try:
+                return self[name]
+            except KeyError:
+                raise AttributeError(name) from None
+
+    @staticmethod
+    def restore(name: str, values: dict[str, Any]) -> Measurement:
+        # Never import or run a constructor named by a stored payload.
+        cls = _RECORDS.get(name, Measurement)
+        record = dict.__new__(cls)
+        dict.update(record, values)
+        return record

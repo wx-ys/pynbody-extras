@@ -10,6 +10,7 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import BinNDResult, CalculatorBase, Param, PropertyBase
+from pynbodyext.calculate.bins.images import ImagePlan, ProjectionImage
 from pynbodyext.calculate.params.fields import record_init_value
 
 from ._gas import gas_scalar, gas_volume
@@ -170,6 +171,19 @@ class XRayBands(PropertyBase[dict[str, Any]]):
             raise ValueError("Specify hardness=(soft_name,hard_name) from the bands or None.")
         self.table = deepcopy(self.table)
         record_init_value(self, "table", self.table)
+
+    def image(self, band: str, *, field: str = "surface_brightness") -> ImagePlan:
+        """Select a source-frame map while retaining the full upstream spectral table."""
+        if self.bins is None:
+            raise ValueError("Supply a projected grid to measure X-ray images.")
+        if band not in self.table["bands"] or field not in (
+            "luminosity",
+            "photon_luminosity",
+            "surface_brightness",
+            "photon_surface_brightness",
+        ):
+            raise ValueError("Select an existing energy band and a luminosity or surface brightness field.")
+        return ProjectionImage(field, band)(self)
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
         table = params.table

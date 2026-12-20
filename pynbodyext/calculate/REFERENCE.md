@@ -2,6 +2,8 @@
 
 [Overview](README.md) · [Maintenance](AGENTS.md) · [Shared vocabulary](../../CONTEXT.md)
 
+See [FEAT-0044](../../docs/work/FEAT-0044/en.md) for typed bin queries, value operations and the migration from particle properties. The [bin guide](bins/README.md) includes examples for plugin authors. The [property inventory](bins/MIGRATION.md) maps the public exports to bin queries, postprocessors and specialized measurements.
+
 ## Glossary
 
 Use these terms exactly. Don't drift to synonyms.
