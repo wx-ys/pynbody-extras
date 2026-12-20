@@ -13,9 +13,11 @@ list of which engine answers which spelling.
 
 from __future__ import annotations
 
+from hashlib import blake2b
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
+from pynbody.array import SimArray
 from pynbody.units import NoUnit
 
 from pynbodyext.calculate.nodes.base import CalculatorBase
@@ -23,6 +25,7 @@ from pynbodyext.calculate.runtime.options import RunOptions
 
 from ._query_cache import ApplyKey, DerivedKey, QueryCache, _cache_key_for_stat
 from .arrays import BinsArray
+from .extensions import density_base, density_numerator
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -39,6 +42,7 @@ if TYPE_CHECKING:
 _BATCH_RUN_OPTIONS: RunOptions = RunOptions(
     cache=False, progress=False, perf_time=False, perf_memory=False, observe=False
 )
+
 
 def scoped_bin_calculator(query: CalculatorBase, parent: ExecutionContext) -> Callable[[Any], Any]:
     """Prepare a per-subset call that restores the current eager Pipeline frame."""
@@ -57,34 +61,97 @@ def scoped_bin_calculator(query: CalculatorBase, parent: ExecutionContext) -> Ca
 
     return run_one
 
+
 def _wrap(
     owner: BinNDResult, values: Any, *, name: str, field: str | None = None, mode: str | None = None
 ) -> BinsArray:
     return BinsArray(owner, values, name=name, field=field, mode=mode)
 
-def evaluate_derived(owner: BinNDResult, spec: BinDerivedSpec, model: Any) -> BinsArray:
-    """Run a derived callback against *model* and wrap its answer for *owner*.
 
-    Derived callbacks operate on a :class:`~.model.BinResultModel`; they reach the
-    result-level read API (``bins[...]``, ``.gas``, ``.centers``) through it.  The
-    sph view calls this too, with a model whose queries come back smoothed, so the
-    same callback answers both the strict and the smoothed version of itself.
-    """
-    values = spec.func(model)
-    result = values if isinstance(values, BinsArray) else _wrap(owner, values, name=spec.name)
+def _readonly(value: Any) -> np.ndarray:
+    array = value.view(SimArray if isinstance(value, SimArray) else np.ndarray)
+    array.flags.writeable = False
+    return array
+
+
+class _DerivedInputs:
+    """Declared particle columns and grid dependencies for a local measurement."""
+
+    def __init__(self, model: Any, spec: BinDerivedSpec) -> None:
+        self.axes = model.axes
+        self.ndim = model.ndim
+        self.shape_bins = model.shape_bins
+        self.nbins = model.nbins
+        self._fields = {key: _readonly(model[key]) for key in spec.requires}
+        if spec.particles:
+            valid = model.valid_mask
+            self.particles = {key: _readonly(model.sim[key][valid]) for key in spec.particles}
+            self.particle_bin = _readonly(model.particle_bin[valid])
+
+    def __getitem__(self, key: str) -> np.ndarray:
+        if key not in self._fields:
+            raise KeyError(f"Undeclared dependency {key!r}. Add it to requires.")
+        return self._fields[key]
+
+
+def evaluate_derived(
+    owner: BinNDResult, spec: BinDerivedSpec, model: Any, *, name: str | None = None, recipe: Any = None
+) -> BinsArray:
+    """Run a declared field, a trusted scientific kernel, or a legacy callback."""
+    name = name or spec.name
+    if spec.signature is None:
+        values = spec.func(model)
+        result = values if isinstance(values, BinsArray) else _wrap(owner, values, name=name)
+    else:
+        if spec.raw:
+            for key in spec.requires:
+                owner[key]
+            context: Any = owner
+        else:
+            context = _DerivedInputs(model, spec)
+        kwargs = dict(recipe[3]) if recipe else {}
+        values = spec.func(context, **kwargs)
+        if np.shape(values) != model.shape_bins:
+            raise ValueError(f"Derived query {name!r} returned shape {np.shape(values)}, expected {model.shape_bins}.")
+        info = dict(getattr(values, "provenance", {}))
+        if recipe:
+            info["bin_query"] = recipe
+        result = BinsArray(owner, values, name=name, provenance=info)
     if result.shape[: model.ndim] != model.shape_bins:
         raise ValueError(
-            f"Derived query {spec.name!r} returned shape {result.shape!r}; "
+            f"Derived query {name!r} returned shape {result.shape!r}; "
             f"leading dimensions must match the bin grid {model.shape_bins!r}."
         )
     return result
+
+
+class _CallableToken:
+    """Keep the callable alive as long as its cached result, even for unhashable objects."""
+
+    __slots__ = ("value",)
+
+    def __init__(self, value: Any) -> None:
+        self.value = value
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, _CallableToken) and self.value is other.value
+
+    def __hash__(self) -> int:
+        return id(self.value)
+
 
 def weight_cache_token(weight: str | Callable[[Any], Any] | Any | None) -> Any:
     if weight is None or isinstance(weight, str):
         return weight
     if callable(weight):
-        return ("callable", id(weight))
-    return ("array", id(weight))
+        return ("callable", _CallableToken(weight))
+    # An array is mutable and may be a temporary view. Include the physical
+    # unit and hash the numerical values without keeping particle data alive.
+    values = np.ascontiguousarray(weight, dtype=float)
+    digest = blake2b(values.data, digest_size=16)
+    digest.update(str(getattr(weight, "units", None)).encode())
+    return ("array", digest.hexdigest())
+
 
 def callable_cache_token(query: Any) -> Any:
     if isinstance(query, CalculatorBase):
@@ -92,7 +159,8 @@ def callable_cache_token(query: Any) -> Any:
     signature = getattr(query, "signature", None)
     if callable(signature):
         return signature()
-    return id(query)
+    return _CallableToken(query)
+
 
 class StatPipeline:
     """Compute a per-bin statistic (vectorised fast path, then per-bin fallback)."""
@@ -112,6 +180,11 @@ class StatPipeline:
         query_key: str | None = None,
     ) -> BinsArray:
         stat_key = terminal_stat.key
+        if weight is not None and not isinstance(weight, str) and not callable(weight):
+            if np.shape(weight) != (len(self._model.sim),):
+                raise ValueError("Supply one weight per particle.")
+            if not hasattr(weight, "shape"):
+                weight = np.asarray(weight)
         key = _cache_key_for_stat(field, tuple(transforms), stat_key, weight_cache_token(weight))
         cached = self._cache.get(key)
         if cached is not None:
@@ -134,9 +207,7 @@ class StatPipeline:
         self._cache.put(key, result)
         return result
 
-    def _particles(
-        self, field: str, weight: str | Callable[[Any], Any] | Any | None
-    ) -> tuple[Any, np.ndarray | None]:
+    def _particles(self, field: str, weight: str | Callable[[Any], Any] | Any | None) -> tuple[Any, np.ndarray | None]:
         """The sampled array and the weight array (if any), in the snapshot's units."""
         model = self._model
         values = model.sim[field]
@@ -148,52 +219,34 @@ class StatPipeline:
             weights = weight
         return values, weights
 
-    def _reduce(
-        self,
-        terminal_stat: Any,
-        values: np.ndarray,
-        weights: np.ndarray | None,
-    ) -> np.ndarray:
+    def _reduce(self, terminal_stat: Any, values: np.ndarray, weights: np.ndarray | None) -> np.ndarray:
         """One value per bin: the vectorised call when the statistic has one, else a loop."""
         model = self._model
         assert model.particle_bin is not None
         assert model.bin_indptr is not None
         assert model.bin_data is not None
         if len(values):
-            vectorised = terminal_stat.vectorized_call(
-                values, model.particle_bin[model.bin_data], weights, model.nbins
-            )
+            vectorised = terminal_stat.vectorized_call(values, model.particle_bin[model.bin_data], weights, model.nbins)
             if vectorised is not None:
                 return vectorised
 
         out = np.full(model.nbins, np.nan, dtype=float)
-        for index in range(model.nbins):
+        for index in np.flatnonzero(model.bin_indptr[1:] != model.bin_indptr[:-1]):
             start = int(model.bin_indptr[index])
             stop = int(model.bin_indptr[index + 1])
-            if start == stop:
-                continue
             out[index] = terminal_stat(values[start:stop], None if weights is None else weights[start:stop])
         return out
+
 
 class DensityResolver:
     """Resolve ``<field>.density`` queries to the canonical ``<field>.sum.density``."""
 
-    _SUFFIX = ".density"
+    strip = staticmethod(density_base)
 
     def __init__(self, owner: BinNDResult, cache: QueryCache, resolve_query: Callable[[str], BinsArray]) -> None:
         self._owner = owner
         self._cache = cache
         self._resolve_query = resolve_query
-
-    @staticmethod
-    def strip(key: str) -> str | None:
-        if key == "density":
-            return "mass"
-        if key.endswith(DensityResolver._SUFFIX) and len(key) > len(DensityResolver._SUFFIX):
-            base = key[: -len(DensityResolver._SUFFIX)]
-            if base and not base.endswith("."):
-                return base
-        return None
 
     @staticmethod
     def canonical(base_field: str) -> str:
@@ -208,16 +261,12 @@ class DensityResolver:
         if cached is not None:
             return cached
 
-        if base_field == "count":
-            numerator = self._resolve_query("count")
-        elif base_field.endswith(".sum"):
-            numerator = self._resolve_query(base_field)
-        else:
-            numerator = self._resolve_query(f"{base_field}.sum")
-
+        numerator = self._resolve_query(density_numerator(base_field))
         measure = self._resolve_query("measure")
         # A unitless measure divides as a plain array, so the result has no NoUnit.
-        denominator: np.ndarray = np.asarray(measure) if isinstance(getattr(measure, "units", None), NoUnit) else measure
+        denominator: np.ndarray = (
+            np.asarray(measure) if isinstance(getattr(measure, "units", None), NoUnit) else measure
+        )
 
         with np.errstate(divide="ignore", invalid="ignore"):
             result_arr = numerator / denominator
@@ -225,6 +274,7 @@ class DensityResolver:
         result = _wrap(self._owner, result_arr, name=canonical_key, field=base_field, mode="density")
         self._cache.put(cache_key, result)
         return result
+
 
 class ApplyComposer:
     """Evaluate a query (callable or calculator) per bin into a :class:`BinsArray`."""

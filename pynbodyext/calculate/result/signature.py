@@ -55,7 +55,7 @@ from pynbodyext.calculate.interfaces import (
 )
 from pynbodyext.calculate.params.fields import captured_init_value, collect_param_specs
 from pynbodyext.util._type import class_path, import_object
-from pynbodyext.util.arrays import dtype_has_metadata
+from pynbodyext.util.arrays import dtype_has_metadata, unit_label_for_storage
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -478,7 +478,7 @@ class _Encoder:
             "simarray": isinstance(value, SimArray),
         }
         if isinstance(value, SimArray):
-            base["units"] = str(value.units)
+            base["units"] = unit_label_for_storage(value.units) or str(value.units)
         buf = io.BytesIO()
         try:
             if array.dtype.hasobject:
@@ -514,7 +514,9 @@ class _Encoder:
         )
 
     @staticmethod
-    def encode_value(value: Any, path: str, inline_bytes: int, *, output_names: dict[int, str] | None = None) -> _Encoded:  # noqa: PLR0911
+    def encode_value(  # noqa: PLR0911
+        value: Any, path: str, inline_bytes: int, *, output_names: dict[int, str] | None = None
+    ) -> _Encoded:
         """Encode an arbitrary Python value into a JSON-compatible payload."""
         if is_calculator_node(value):
             if output_names is not None and id(value) in output_names:
@@ -529,7 +531,7 @@ class _Encoder:
         if isinstance(value, Family):
             return _Encoded({"type": "family", "name": value.name})
         if isinstance(value, units.UnitBase):
-            return _Encoded({"type": "unit", "value": str(value)})
+            return _Encoded({"type": "unit", "value": unit_label_for_storage(value) or str(value)})
         if isinstance(value, np.ndarray):
             return _Encoder.array_payload(value, path, inline_bytes)
 
@@ -657,6 +659,7 @@ class _Decoder:
         if "payload" in payload:
             return calculator_from_signature(CalculatorSignature.from_dict(payload))
         return calculator_from_signature(CalculatorSignature(payload=payload))
+
 
 # Populate handler dicts after class definition.
 _Decoder._VALUE_DECODERS = {

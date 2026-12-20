@@ -6,6 +6,7 @@ from .accretion import BlackHoleAccretion, black_hole_accretion
 from .alignment import AlignedResults, ResultStack, align_results, stack_results
 from .apertures import GasAperture, gas_aperture
 from .assembly import AssemblyHistory, FirstCrossing, InfallHistory, assembly_history, first_infall
+from .bar_pattern_speed import DehnenBar, DehnenResult
 from .bars import BarStructure, FourierModes, bar_structure
 from .base import ParamContain, ParamSum, PropertyBase, RadiusAtSurfaceDensity, SurfaceDensity, VolumeDensity
 from .bin_statistics import ConditionalDistribution, ParticleExtrema, conditional_distribution, sample_at_extrema
@@ -68,7 +69,7 @@ from .population import (
     stack_profiles,
     star_forming_sequence,
 )
-from .ppv import PPVCube, position_velocity, ppv_spectrum, write_ppv
+from .ppv import PositionVelocity, PPVCube, PPVSpectrum, position_velocity, ppv_spectrum, write_ppv
 from .products import (
     PowerSpectrum,
     iter_product_chunks,
@@ -215,6 +216,8 @@ __all__ = [
     "VelocityAnisotropy",
     "epicyclic_frequency",
     "FourierModes",
+    "DehnenBar",
+    "DehnenResult",
     "BarStructure",
     "bar_structure",
     "ParticleDeposit",
@@ -267,6 +270,8 @@ __all__ = [
     "segment_image",
     "MagneticDiagnostics",
     "PPVCube",
+    "PPVSpectrum",
+    "PositionVelocity",
     "position_velocity",
     "ppv_spectrum",
     "write_ppv",

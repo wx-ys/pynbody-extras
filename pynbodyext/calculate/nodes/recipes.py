@@ -79,6 +79,9 @@ def _trusted_payload(value: Any, trusted_types: dict[str, type], *, initial: boo
             current = signature_type_version(candidate)
             if type(version) is not int or version != current:
                 raise ValueError(f"calculator {name!r} signature version {version!r} differs from current {current}")
+            validator = getattr(candidate, "_validate_recipe_init", None)
+            if validator is not None:
+                validator(value.get("init", {}))
         if value.get("type") == "enum":
             name = value.get("class")
             module_name, _, attribute = name.rpartition(".") if type(name) is str else ("", "", "")

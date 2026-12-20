@@ -13,9 +13,13 @@ import logging
 import weakref
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
+
+from .statistics import PIPELINE_PARSER, STAT_REGISTRY, PipelineParser, StatRegistry
 
 if TYPE_CHECKING:
+    from inspect import Signature
+
     import numpy as np
 
     from .result import BinNDResult
@@ -40,8 +44,32 @@ class BinDerivedSpec:
     scope: str = "geometry"
     allow_sph: bool = False
 
+    version: Any = 0
+    signature: Signature | None = None
+    ndim: int | None = None
+    axes: tuple[str, ...] = ()
+    coordinates: tuple[tuple[str, ...], ...] = ()
+    requires: tuple[str, ...] = ()
+    particles: tuple[str, ...] = ()
+    raw: bool = False
+    hidden: bool = False
+
+    def matches(self, props: tuple[Any, ...]) -> bool:
+        """Test physical coordinate names before accessing particle data."""
+        if self.ndim is not None and len(props) != self.ndim:
+            return False
+        if self.axes and (len(props) != 1 or props[0] not in self.axes):
+            return False
+        return not self.coordinates or props in self.coordinates
+
     def is_available(self, bins: Any) -> bool:
-        return True if self.condition is None else bool(self.condition(bins))
+        if isinstance(bins, type):
+            return True
+        if (self.ndim is not None or self.axes or self.coordinates) and not self.matches(
+            tuple(axis.prop for axis in bins.axes)
+        ):
+            return False
+        return self.condition is None or bool(self.condition(bins))
 
 
 # ---------------------------------------------------------------------------
@@ -78,6 +106,7 @@ def register_axis_measure(alias: str, func: Callable[[Any], np.ndarray], *, over
     if not overwrite and alias in AXIS_MEASURES:
         raise KeyError(f"Axis measure for alias {alias!r} is already registered.")
     AXIS_MEASURES[alias] = func
+    _notify_measure_change(alias)
 
 
 def register_measure_type(name: str, func: Callable[[Any], np.ndarray], *, overwrite: bool = False) -> None:
@@ -99,6 +128,12 @@ def subscribe_measure_changes(owner: Any) -> None:
     alive by the registry.
     """
     MEASURE_SUBSCRIBERS.add(owner)
+
+
+def invalidate_extensions() -> None:
+    """A legacy override can affect arbitrary downstream columns."""
+    for subscriber in list(MEASURE_SUBSCRIBERS):
+        subscriber._invalidate_extension_caches()
 
 
 def _notify_measure_change(name: str) -> None:
@@ -137,26 +172,33 @@ class DerivedRegistry:
         scope: str = "derived",
         condition: Any = None,
         overwrite: bool = False,
+        **options: Any,
     ) -> Any:
         if isinstance(fn, str):
-            return self.register(owner_cls, name=fn, scope=scope, condition=condition, overwrite=overwrite)
+            name, fn = fn, None
 
         def decorator(func: Callable[[Any], Any]) -> Callable[[Any], Any]:
             query_name = name or func.__name__
-            self._register(owner_cls, query_name, func, scope=scope, condition=condition, overwrite=overwrite)
+            bucket = self._specs.setdefault(owner_cls, {})
+            previous = bucket.get(query_name)
+            # Existing built-ins retain the original plain-string recipe. Legacy
+            # unversioned plugin callbacks get opaque, session-only identities.
+            settings = options.copy()
+            if "version" not in settings:
+                settings["version"] = 0 if func.__module__ == __package__ + ".builtins.basic" else object()
+                if previous is not None and not overwrite and previous.func is func and previous.signature is None:
+                    settings["version"] = previous.version
+            spec = BinDerivedSpec(name=query_name, func=func, scope=scope, condition=condition, **settings)
+            if previous is not None and not overwrite:
+                if previous.func is func and previous == spec:
+                    return func
+                raise KeyError(f"BinNDResult derived property {query_name!r} is already registered.")
+            bucket[query_name] = spec
+            if previous is not None:
+                invalidate_extensions()
             return func
 
-        if fn is None:
-            return decorator
-        return decorator(fn)
-
-    def _register(
-        self, owner_cls: type, name: str, func: Callable[[Any], Any], *, scope: str, condition: Any, overwrite: bool
-    ) -> None:
-        bucket = self._specs.setdefault(owner_cls, {})
-        if not overwrite and name in bucket:
-            raise KeyError(f"BinNDResult derived property {name!r} is already registered.")
-        bucket[name] = BinDerivedSpec(name=name, func=func, scope=scope, condition=condition)
+        return decorator if fn is None else decorator(fn)
 
     def get(self, owner: BinNDResult | type[BinNDResult], key: str) -> BinDerivedSpec | None:
         for cls in self._mro(owner):
@@ -168,7 +210,9 @@ class DerivedRegistry:
     def keys(self, owner: BinNDResult | type[BinNDResult]) -> list[str]:
         out: set[str] = set()
         for cls in self._mro(owner):
-            out.update(n for n, spec in self._specs.get(cls, {}).items() if spec.is_available(owner))
+            out.update(
+                n for n, spec in self._specs.get(cls, {}).items() if not spec.hidden and spec.is_available(owner)
+            )
         return sorted(out)
 
     @staticmethod
@@ -179,20 +223,14 @@ class DerivedRegistry:
 class BinsRegistry:
     """Bundle of the bins extension registries (single source of truth)."""
 
-    def __init__(self) -> None:
+    # Bound once by the result facade. The low-level catalogue does not import
+    # the execution layer (even lazily), keeping registry lookup acyclic.
+    result_type: ClassVar[type[BinNDResult]]
+
+    def __init__(self, *, stat: StatRegistry | None = None, pipeline: PipelineParser | None = None) -> None:
         self.derived = DerivedRegistry()
-
-    @property
-    def stat(self) -> Any:
-        from .statistics import STAT_REGISTRY
-
-        return STAT_REGISTRY
-
-    @property
-    def pipeline(self) -> Any:
-        from .statistics import PIPELINE_PARSER
-
-        return PIPELINE_PARSER
+        self.stat = stat or StatRegistry(list(STAT_REGISTRY._classes))
+        self.pipeline = pipeline or PipelineParser(dict(PIPELINE_PARSER._transforms), self.stat)
 
     @property
     def algorithms(self) -> Any:
@@ -224,16 +262,19 @@ class BinsRegistry:
         scope: str = "derived",
         condition: Any = None,
         overwrite: bool = False,
+        **options: Any,
     ) -> Any:
-        from .result import BinNDResult
+        return self.derived.register(
+            self.result_type, fn, name=name, scope=scope, condition=condition, overwrite=overwrite, **options
+        )
 
-        return self.derived.register(BinNDResult, fn, name=name, scope=scope, condition=condition, overwrite=overwrite)
+    def definition(self, name: str) -> BinDerivedSpec | None:
+        return self.derived.get(self.result_type, name)
 
     def derived_keys(self) -> list[str]:
-        from .result import BinNDResult
-
-        return self.derived.keys(BinNDResult)
+        return self.derived.keys(self.result_type)
 
 
 # Default instance used by exported classmethods/decorators for back-compat.
-DEFAULT_REGISTRY = BinsRegistry()
+DEFAULT_REGISTRY = BinsRegistry(stat=STAT_REGISTRY, pipeline=PIPELINE_PARSER)
+DEFAULT_REGISTRY.pipeline.on_override = invalidate_extensions

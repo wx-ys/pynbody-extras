@@ -57,7 +57,7 @@ include = ["pynbodyext*"]
 # read by `pynbodyext/calculate/display.py`; without this entry wheels and
 # sdists drop it (non-`.py` files are not package data by default).
 [tool.setuptools.package-data]
-pynbodyext = ["**/*.css"]
+pynbodyext = ["**/*.css", "py.typed"]
 
 [tool.setuptools.dynamic]
 version = {attr = "pynbodyext.__version__"}

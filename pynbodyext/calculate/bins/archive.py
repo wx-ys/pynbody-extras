@@ -2,18 +2,25 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
+from pynbody.array import SimArray
 
 from pynbodyext.calculate.interfaces import register_node_factory
+from pynbodyext.calculate.nodes.post import BoundPost, Post
 from pynbodyext.calculate.store.codec import BinValue, ValueCodec
+from pynbodyext.util.arrays import grid_context, unit_label_for_storage
 
 from ._query_cache import unique_label
 from ._query_engines import DensityResolver
-from .arrays import BinsArray
+from .arrays import BinsArray, Field1D, _FieldT
 from .axes import BinAxis, BinAxisAccessor
+from .extensions import BinQuery, decode_key, encode_key, query_name, same_key
+from .grid_operations import GridOperations
 from .plot import BinPlotMixin
+from .profiles import GridProfiles
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -27,7 +34,7 @@ def _axis_payload(axis: BinAxis) -> dict[str, Any]:
         "alias": axis.alias,
         "prop": axis.prop if isinstance(axis.prop, str) else None,
         "edges": _CODEC.encode(axis.edges),
-        "units": str(axis.units) if axis.units is not None else None,
+        "units": unit_label_for_storage(axis.units),
         "include_rightmost": axis.include_rightmost,
     }
 
@@ -46,7 +53,7 @@ def _axis(data: dict[str, Any]) -> BinAxis:
 def _fields(fields: dict[str, BinsArray]) -> dict[str, Any]:
     return {
         key: {
-            "data": _CODEC.encode(array),
+            "data": _CODEC.encode(array.view(SimArray)),
             "name": array.name,
             "field": array.field,
             "mode": array.mode,
@@ -57,13 +64,27 @@ def _fields(fields: dict[str, BinsArray]) -> dict[str, Any]:
 
 
 def encode_bins(
-    axes: BinAxisAccessor, fields: dict[str, BinsArray], subsets: Iterable[tuple[str, dict[str, BinsArray]]]
+    axes: BinAxisAccessor,
+    fields: dict[str, BinsArray],
+    subsets: Iterable[tuple[str, dict[str, BinsArray]]],
+    context: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     groups: dict[str, Any] = {}
     for label, values in subsets:
         if values:
             groups[unique_label(label, groups)] = _fields(values)
-    return {"axes": [_axis_payload(axis) for axis in axes], "fields": _fields(fields), "subsets": groups}
+    payload = {"axes": [_axis_payload(axis) for axis in axes], "fields": _fields(fields), "subsets": groups}
+    if context:
+        payload["context"] = {k: float(v) for k, v in context.items() if k in ("a", "h")}
+    return payload
+
+
+def _encode_field(field: BinsArray) -> dict[str, Any]:
+    grid = field.bins
+    return encode_bins(grid.axes, {"field": field}, (), grid_context(grid))
+
+
+register_node_factory("encode_field", _encode_field)
 
 
 def bin_summaries(payload: dict[str, Any]) -> list[dict[str, Any]]:
@@ -96,11 +117,12 @@ def bin_summaries(payload: dict[str, Any]) -> list[dict[str, Any]]:
     return summaries
 
 
-class SavedBins(BinPlotMixin, BinValue):
+class SavedBins(BinPlotMixin, BinValue, GridOperations[_FieldT]):
     """One version of a grid. Only previously measured fields can be read."""
 
     def __init__(self, axes: BinAxisAccessor, fields: dict[str, Any]) -> None:
         self.axes = axes
+        self.conversion_context: dict[str, float] = {}
         self.shape_bins = tuple(axis.nbins for axis in axes)
         self.ndim = len(axes)
         self.subsets: dict[str, SavedBins] = {}
@@ -125,22 +147,42 @@ class SavedBins(BinPlotMixin, BinValue):
             raise ValueError("a saved grid requires at least one axis")
         grid = cls(axes, data["fields"])
         grid.subsets = {name: cls(axes, fields) for name, fields in data["subsets"].items()}
+        grid.conversion_context = dict(data.get("context", {}))
+        for subset in grid.subsets.values():
+            subset.conversion_context = grid.conversion_context
         return grid
 
     def _bin_payload(self) -> dict[str, Any]:
-        return encode_bins(self.axes, self._fields, ((k, v._fields) for k, v in self.subsets.items()))
+        return encode_bins(
+            self.axes, self._fields, ((k, v._fields) for k, v in self.subsets.items()), self.conversion_context
+        )
+
+    @property
+    def profile(self: SavedBins[Field1D]) -> GridProfiles:
+        return GridProfiles(self)
+
+    def select(self, *keys: str | BinQuery[Any]) -> SavedBins[_FieldT]:
+        """Return just these previously measured columns on a shared offline grid."""
+        return detach_columns(self, keys)
 
     def keys(self) -> list[str]:
         return sorted(self._fields)
 
-    def __getitem__(self, key: str) -> BinsArray:
+    def __getitem__(self, key: str | BinQuery[Any]) -> _FieldT:
+        query = key
+        key = query_name(query)
         if key in self._fields:
-            return self._fields[key]
+            column = self._fields[key]
+            if isinstance(query, BinQuery):
+                recipe = column.provenance.get("bin_query")
+                if not recipe or not same_key(recipe[1:4], (query.name, query.version, query.params)):
+                    raise KeyError(f"Saved definition for {key!r} does not match the requested version or parameters")
+            return cast("_FieldT", column)
         base = DensityResolver.strip(key)
         if base is not None:
             canonical = DensityResolver.canonical(base)
             if canonical in self._fields:
-                return self._fields[canonical]
+                return cast("_FieldT", self._fields[canonical])
         raise KeyError(f"{key!r} was not saved in this version. Available fields: {self.keys()}")
 
     @property
@@ -156,6 +198,59 @@ class SavedBins(BinPlotMixin, BinValue):
     @property
     def edges(self) -> np.ndarray:
         return self._axis.edges
+
+
+def _detach(grid: Any, fields: dict[str, BinsArray]) -> SavedBins[Any]:
+    """Copy geometry once and restrict downstream access to the requested columns."""
+    if not fields:
+        raise ValueError("Select at least one bin field.")
+    axes = BinAxisAccessor(tuple(_axis(_axis_payload(axis)) for axis in grid.axes))
+    detached: SavedBins[Any] = SavedBins(axes, {})
+    detached.conversion_context = grid_context(grid)
+    for key, field in fields.items():
+        if field.bins is not grid:
+            raise ValueError("All columns must come from the same grid.")
+        values = SimArray(np.array(field, copy=True), field.units)
+        result = BinsArray(
+            detached, values, name=field.name, field=field.field, mode=field.mode, provenance=field.provenance
+        )
+        result.flags.writeable = False
+        detached._fields[key] = result
+    return detached
+
+
+def detach_field(field: _FieldT) -> _FieldT:
+    """Expose just this measurement to downstream nodes without particle references."""
+    key = field.name or "field"
+    return cast("_FieldT", _detach(field.bins, {key: field})[key])
+
+
+def detach_columns(grid: Any, keys: Iterable[str | BinQuery[Any]]) -> SavedBins[Any]:
+    columns = {}
+    for key in keys:
+        if not isinstance(key, (str, BinQuery)):
+            raise TypeError("Select columns using field names or bin queries.")
+        columns[query_name(key)] = grid[key]
+    return _detach(grid, columns)
+
+
+@dataclass(frozen=True)
+class AsColumns(Post[Any, SavedBins[Any]], name="bin_columns"):
+    """Bind versioned column identities. The source materializes them in its frame."""
+
+    keys: tuple[Any, ...]
+
+    def process(self, value: Any) -> SavedBins[Any]:
+        return detach_columns(value, (decode_key(key) for key in self.keys))
+
+
+def select_columns(source: Any, keys: Iterable[str | BinQuery[Any]]) -> BoundPost[SavedBins[Any]]:
+    items = tuple(keys)
+    if not items:
+        raise ValueError("Select at least one bin field.")
+    if any(not isinstance(key, (str, BinQuery)) for key in items):
+        raise TypeError("Select columns using field names or bin queries.")
+    return AsColumns(tuple(encode_key(key) for key in items))(source._with_queries(items))
 
 
 register_node_factory("saved_bins", SavedBins._from_payload)

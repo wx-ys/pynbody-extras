@@ -37,7 +37,6 @@ from .registries import (
 AxisPropertyFunc = Callable[["BinAxis"], Any]
 
 
-
 def axis_matches(axis: BinAxis, names: set[str]) -> bool:
     """Whether *axis* matches any of *names* (by alias or field prop)."""
     return axis.alias in names or (isinstance(axis.prop, str) and axis.prop in names)
@@ -243,7 +242,7 @@ class BinAxis:
             raise ValueError("an axis must contain at least one bin.")
         if not np.all(mins < maxs):
             raise ValueError("each bin must satisfy min < max.")
-        if not np.all(np.diff(mins) >= 0) or not np.all(np.diff(maxs) >= 0):
+        if not np.all(mins[1:] >= mins[:-1]) or not np.all(maxs[1:] >= maxs[:-1]):
             raise ValueError("bin bounds must be monotonic.")
         if mins.size > 1 and not np.all(maxs[:-1] <= mins[1:]):
             raise ValueError("bins must not overlap.")
@@ -253,15 +252,22 @@ class BinAxis:
         """Number of bins along this axis."""
         return int(len(self.mins))
 
+    def _bounds(self) -> tuple[np.ndarray, np.ndarray]:
+        """Promote before arithmetic, preserving SimArray units and native membership edges."""
+        dtype = np.result_type(np.float64, self.mins.dtype, self.maxs.dtype)
+        return self.mins.astype(dtype, copy=False), self.maxs.astype(dtype, copy=False)
+
     @property
     def centers(self) -> np.ndarray:
         """Bin centers (midpoint of each bin's edges)."""
-        return 0.5 * (self.mins + self.maxs)
+        low, high = self._bounds()
+        return 0.5 * low + 0.5 * high
 
     @property
     def widths(self) -> np.ndarray:
         """Bin widths (``maxs - mins``)."""
-        return self.maxs - self.mins
+        low, high = self._bounds()
+        return high - low
 
     @property
     def is_continuous(self) -> bool:
@@ -281,12 +287,14 @@ class BinAxis:
     @property
     def annulus_area(self) -> np.ndarray:
         """Per-bin annulus area ``π(max² − min²)`` regardless of axis alias."""
-        return np.pi * (self.maxs**2 - self.mins**2)
+        low, high = self._bounds()
+        return np.pi * (high - low) * (high + low)
 
     @property
     def shell_volume(self) -> np.ndarray:
         """Per-bin spherical shell volume ``4/3 π(max³ − min³)`` regardless of axis alias."""
-        return (4.0 / 3.0) * np.pi * (self.maxs**3 - self.mins**3)
+        low, high = self._bounds()
+        return (4.0 / 3.0) * np.pi * (high - low) * (high**2 + high * low + low**2)
 
     @property
     def measure(self) -> np.ndarray:

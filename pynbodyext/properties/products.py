@@ -11,6 +11,12 @@ from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.calculate import BinAxis, PostprocessorBase
+from pynbodyext.calculate.bins._values import (
+    _reject_masked as _reject_masked,
+    _unit as _unit,
+    _unit_bases as _unit_bases,
+    _unit_text as _unit_text,
+)
 
 from ._gas import _boundaries, freeze_axis
 from ._neighbourhood import check_integer
@@ -32,30 +38,6 @@ _Chunks: TypeAlias = tuple[int, ...]
 _XYZ = ("x", "y", "z")
 _TAGS = ("los_axis", "weight_field", "temperature_field", "method")
 _PPV_SCALARS = ("atomic_mass", "systemic_velocity", "instrumental_sigma")
-
-
-def _unit(data: Any) -> Any:
-    return data.units if units.has_unit(data) else units.Unit("1")
-
-
-def _unit_bases(unit: Any) -> str:
-    # Strip the formatted scale directly. Dividing the unit by its scale
-    # can leave a residual 0.999... which formats as a second scale token.
-    text = str(unit)
-    return text if float(unit) == 1 else text.partition(" ")[2]
-
-
-def _unit_text(unit: Any) -> str:
-    # Pynbody rounds non-unit scale factors when formatting a composite.
-    scale = float(unit)
-    if unit.is_dimensionless():
-        return f"{unit.ratio('1'):.17g}"
-    return str(unit) if scale == 1 else f"{scale:.17g} {_unit_bases(unit)}"
-
-
-def _reject_masked(data: Any) -> None:
-    if np.ma.isMaskedArray(data):
-        raise ValueError("Fill or remove masked values explicitly before processing the grid.")
 
 
 def _edge(name: str, values: Any) -> SimArray:

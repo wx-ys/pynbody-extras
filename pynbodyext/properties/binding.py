@@ -7,26 +7,13 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import Param, PropertyBase
+from pynbodyext.calculate.bins._radial import _physical as _physical, _real_scalar as _real_scalar
 from pynbodyext.filters.filt import ValueLike
 from pynbodyext.util import deps
 
 __all__ = ["SelfBinding"]
 
 _ENERGY = "Msol km^2 s^-2"
-
-
-def _real_scalar(value: Any) -> bool:
-    return np.isscalar(value) and np.asarray(value).dtype.kind in "iuf"
-
-
-def _physical(sim: SimSnap, field: str, unit: str) -> np.ndarray:
-    """Convert in double precision while the cosmological context is available."""
-    array = sim[field]
-    scale = array.units.ratio(unit, **sim.conversion_context())
-    values = np.asarray(array, dtype=float) * scale
-    if not np.isfinite(values).all():
-        raise ValueError(f"Particle field {field!r} must be finite.")
-    return values
 
 
 def _thermal_energy(sim: SimSnap, field: str | None) -> float:

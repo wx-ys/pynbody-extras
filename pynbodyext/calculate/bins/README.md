@@ -1,0 +1,167 @@
+# 分箱、曲线与图像
+
+[计算器](../README.md) · [属性迁移与科学约定](MIGRATION.md) · [测量与后处理决策](../../../docs/adr/0033-bin-measurements-and-posts.md) · [图像操作](../../plot/image/README.md)
+
+用 `bins[key]` 选列。对结果选列会立即取值，对计算器选列会构造配方。下面假定 `sim`
+已居中、扣除系统速度并把盘面对齐到 xy 平面，含位置、质量、速度和所需的粒子族。
+
+## 从径向剖面开始
+
+```python
+from pynbodyext.calculate import Bin1D
+
+rings = Bin1D("rxy", 0, "10 kpc", 40)
+r = rings(sim)
+r.star["A2"].plot()
+r["toomre_q_star"].plot()
+bar = r.star.profile.bar(pattern_speed=True)
+fit = r["v_circ"].profile.fit()
+
+# 先写配方，稍后在一个或多个快照上执行
+detect = rings.profile.bar(pattern_speed=True)
+peak = detect(sim.star)
+if peak.detected:
+    print(peak.length, peak.peak_pattern_speed)
+```
+
+`r.star` 保持已有边界，`rings(sim.star)` 在恒星上确定边界。等粒子数分箱时两者可能不同。
+单列拟合目前对全部有限点作等权直线拟合，跨断带也使用同一条直线。
+拟合时按保存的宇宙学换算因子消除 `a`、`h`，参数可在离线状态转换到物理单位。
+`fit.status`、`fit.mask`、`fit.slope` 和 `fit.intercept` 分别给出状态、选点和带单位的参数。
+找棒需要多列，因此从整张一维网格进入。若已知要离线找棒，用
+`rings.with_active(["A2", "angle2", "pattern_speed2"])` 保存所需列。已归档的结果只能读取已保存的列。
+
+| 当前网格 | 选列示例 | 范围和约定 |
+| --- | --- | --- |
+| 一维 `rxy` | `A2`、`phase2`、`angle2`、`pattern_speed2` | 当前选区。复系数用 exp(−imφ)，物理方向为 −phase/m。速率需要粒子速度 |
+| 一维 `r` 或 `rxy` | `v_circ`、`omega`、`kappa`、`kappa_squared` | 默认用三维球心距严格小于采样半径的质量，包括下界以内的质量。旧 `vcirc` 定义保留 |
+| 一维 `r` | `beta`、`sigma_r`、`sigma_theta`、`sigma_phi` | 各球壳扣除均值，排除原点 |
+| 一维 `rxy` | `toomre_q_star`、`toomre_q_gas`、`toomre_q_rw` | 用当前选区的引力，各自取恒星、气体或两组分。气体需要 `cs` |
+
+`r["toomre_q_star"]` 让整个选区参与引力，`r.star["toomre_q_star"]` 只计恒星引力。
+经典恒星 Q 用 3.36，气体 Q 用 π 和声速的质量加权均方根。双组分
+[薄盘近似](https://arxiv.org/pdf/1101.4519#page=4)的两项均采用 π，气体采用热支撑。
+其中恒星项乘 3.36/π 换算。若只有一个组分，请显式选对应的 Q。
+已有的外部引力曲线仍可传给 `ToomreQ`。
+
+```python
+print(rings.queries.names())  # 只按已声明的几何条件列出候选量
+mode = rings.queries.fourier(m=4, min_particles=20)
+a4 = r.star[mode.amplitude]
+curves = rings.profile.select("count", mode.amplitude)(sim.star)
+mid = rings.queries.rotation_curve(method="midplane", softening="100 pc")
+v = r[mid.v_circ]
+print(r.queries.names(), r.queries.describe("toomre_q_rw"))
+```
+
+## 选择一张图
+
+```python
+x = Bin1D("x", "-8 kpc", "8 kpc", 128)
+y = Bin1D("y", "-8 kpc", "8 kpc", 128)
+mass = (x @ y)["mass.sum"]
+image = mass(sim.star).image
+print(image.gini(), image.m20())
+clumps = image.clumps(threshold="1e5 Msol", min_pixels=5)
+
+blurred = mass.image.psf(fwhm=0.5)
+gini = blurred.gini()
+print(gini(sim.star))
+```
+
+这里的 Gini 和 M20 描述恒星质量分布。测光请换成目标波段的通量，
+面亮度输入另传 `surface_brightness=True`。图像的行对应 y，列对应 x。
+带网格的掩码会自动转换方向，普通数组按图像行列顺序传入。
+裸核宽取轴的坐标单位，也可传入 `"500 pc"`、`pynbody.units.Unit("500 pc")` 或标量 `SimArray`。
+从分箱创建的图像会保留 `a` 和 `h`，可在归档后换算物理核宽和阈值。
+`.smooth(sigma=...)` 和 `.noise(sigma=..., seed=42)` 返回可继续处理的图像。
+连通域结果含 `labels`、`count`、`gini` 和 `m20`。完整图像 API 仍在 `image.process` 与 `image.display`。
+
+```python
+from pynbodyext.calculate import Gini, ImageClumps, Pipeline, PSF
+
+# ImageClumps 是可独立配置、复用和回放的 ImagePost
+segments = ImageClumps("1e5 Msol", min_pixels=5)
+groups = segments.apply(image)
+find_groups = segments(blurred)
+smoothed_groups = find_groups(sim.star)
+
+# 与上面的 gini 配方具有相同签名
+job = Gini()(PSF(fwhm=0.5)(mass.image))
+now = Gini().apply(image)
+shape = Pipeline({"g": blurred.gini(), "m": blurred.m20()})
+values = shape(sim.star)
+receipt = shape.run(sim.star)
+```
+
+`op(source)` 将操作绑定到一个上游计算器，`op.apply(value)` 直接处理已测值。
+相同作用域的 Pipeline 分支可复用共同上游。需要多列归档时用 `with_active` 显式声明，
+特别是在临时坐标变换恢复前需完成测量的情况。
+
+`Bin2D(x, y)` 等价于 `x @ y`，`Bin3D(x, y, z)` 等价于 `x @ y @ z`。
+三者和 `Bin1D` 共享执行器，标量列按维数分别给出 `Field1D`、`Field2D` 与 `Field3D`。
+一维提供 `.profile`，二维选列后提供 `.image`。轴数来自运行时配置时可在结果上用
+`as_1d()`、`as_2d()`、`as_3d()` 检查并收窄。物理轴条件始终检查真实字段名。
+
+## 增加一个量或后处理
+
+```python
+from dataclasses import dataclass
+import numpy as np
+from pynbodyext.calculate import derived, statistic, ImagePost, ProfilePost, ProfileData
+from pynbodyext.plot.image import ImageData
+
+@statistic(version=1)
+def spread(values):
+    return np.ptp(values)
+
+@derived(version=1, ndim=1, axis="rxy", requires=("count",))
+def populated(grid, *, minimum: int = 10):
+    return grid["count"] >= minimum
+
+@dataclass(frozen=True)
+class FinitePixels(ImagePost[int], name="finite_pixels", version=1):
+    def process(self, image: ImageData) -> int:
+        return int(np.isfinite(image.data).sum())
+
+@dataclass(frozen=True)
+class StrongRings(ProfilePost[int], name="strong_rings", version=1,
+                  axis="rxy", requires=("A2", "count")):
+    threshold: float = 0.2
+
+    def process(self, profile: ProfileData) -> int:
+        a2 = profile.columns["A2"]
+        return int(np.count_nonzero((a2 > self.threshold) & (profile.columns["count"] >= 20)))
+
+spread_mass = r["mass.spread"]
+mask = r[populated(minimum=20)]
+n = FinitePixels()(mass.image)(sim.star)
+n_now = image.post.finite_pixels()
+count_job = rings.profile.apply(StrongRings(threshold=0.3))
+count_now = r.star.profile.post.strong_rings(threshold=0.3)
+```
+
+- 单箱归约用 `@statistic`。同网格上逐箱对应的字段用 `@derived`，
+  默认值可直接写 `r["populated"]`，参数化请求使用查询对象。
+- 只消费已测值的操作继承 `Post[输入类型, 输出类型]`。曲线用 `ProfilePost`，
+  单曲线读取 `profile.y`，联合分析按 `requires` 取列。图像分析用 `ImagePost`，
+  返回新图且要继续串接时用 `ImageTransform`。
+- 在执行和回放的进程里都导入自定义模块，导入后可用 `ImagePost.available()`、
+  `ProfilePost.available()` 和 `dir(image.post)` 发现插件。静态类型检查优先用插件类。
+  算法语义变更时提升版本。回放只查已注册操作。
+
+## 区分两种棒速
+
+```python
+from pynbodyext.properties import DehnenBar
+
+window = DehnenBar(diagnostics=True)(sim.star)
+if window.detected:
+    print(window.pattern_speed, window.pattern_speed_error)
+    print(window.angle, window.angle_error, window.angle_speed_correlation)
+```
+
+`.profile.bar(pattern_speed=True)` 给出峰值环速率。`DehnenBar` 在重叠窗识别棒后
+需要重新对粒子加窗并计算通量项，独立执行。默认 `analysis="fft"`，可选 `"direct"`。
+`region=(inner, outer)` 以 kpc 指定窗口并跳过自动识别，`selection="fixed"` 只表示按指定窗测量。
+[误差估计](https://arxiv.org/pdf/2211.00674#page=7)以窗口固定为条件，未计入定心、盘面和选窗的系统误差。

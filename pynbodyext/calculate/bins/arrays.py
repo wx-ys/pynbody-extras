@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Self, TypeVar
 
 import numpy as np
 from pynbody.array import SimArray
+
+from .images import image_type
+from .profiles import ProfileData
 
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
@@ -15,6 +18,10 @@ if TYPE_CHECKING:
 
     from .archive import SavedBins
     from .result import BinNDResult
+else:
+    from typing import ForwardRef
+
+    ImageData = ForwardRef("image_type()")
 
 
 def _still_the_grid(array: Any, shape_bins: tuple[int, ...] | None) -> bool:
@@ -45,14 +52,26 @@ def _as_bins_array(result: Any, source: BinsArray) -> Any:
     if not _still_the_grid(result, source._shape_bins):
         return result
 
-    wrapped = result.view(BinsArray)
+    wrapped = result.view(type(source))
     wrapped._bins = source._bins
     wrapped._shape_bins = source._shape_bins
     wrapped._axis_aliases = source._axis_aliases
     return wrapped
 
 
-class BinsArray(SimArray):
+if TYPE_CHECKING:
+    # SimArray is untyped in supported pynbody wheels. Its implicit Any would
+    # otherwise accept every misspelled method on every dimension.
+    class _ArrayBase(np.ndarray[tuple[int, ...], np.dtype[Any]]):
+        units: Any
+        sim: Any
+
+        def in_units(self, new_unit: Any, **context_overrides: Any) -> Self: ...
+else:
+    _ArrayBase = SimArray
+
+
+class BinsArray(_ArrayBase):
     """Per-bin result array with ND grid shape.
 
     The stored values are shaped as ``(axis0_nbins, axis1_nbins, ...)`` (C-order,
@@ -127,7 +146,10 @@ class BinsArray(SimArray):
         # downstream relies on it — see `_still_the_grid`, which uses contiguity to
         # tell a transposed or flipped *view* from the grid itself.
         arr = np.ascontiguousarray(arr)
-        obj = super().__new__(cls, arr)
+        target = cls
+        if cls is BinsArray and arr.shape == shape_bins:
+            target = _FIELD_TYPES.get(len(shape_bins), cls)
+        obj = SimArray.__new__(target, arr)
         # Preserve units and sim from the source array so that BinsArray
         # retains unit-tracking when wrapping a SimArray/IndexedSimArray.
         if hasattr(values, "units") and values.units is not None:
@@ -170,7 +192,7 @@ class BinsArray(SimArray):
         self._mode = None
         self._provenance = {}
 
-    def __array_ufunc__(self, ufunc: Any, method: str, *inputs: Any, **kwargs: Any) -> Any:
+    def __array_ufunc__(self, ufunc: Any, method: Any, *inputs: Any, **kwargs: Any) -> Any:
         return _as_bins_array(super().__array_ufunc__(ufunc, method, *inputs, **kwargs), self)
 
     def __array_function__(self, func: Any, types: Any, args: Any, kwargs: Any) -> Any:
@@ -179,7 +201,7 @@ class BinsArray(SimArray):
             return tuple(_as_bins_array(item, self) for item in result)
         return _as_bins_array(result, self)
 
-    def in_units(self, new_unit: Any, **context_overrides: Any) -> BinsArray:
+    def in_units(self, new_unit: Any, **context_overrides: Any) -> Self:
         """Return this query in other units — the same query, so the same map.
 
         A computed-on array keeps only the grid (``(mass / count).name`` is not a
@@ -188,6 +210,8 @@ class BinsArray(SimArray):
 
             bins2d["mass.sum"].in_units("kg").image.draw(colorbar=True)
         """
+        if self._bins is not None and hasattr(self._bins, "conversion_context"):
+            context_overrides = {**self._bins.conversion_context, **context_overrides}
         converted = super().in_units(new_unit, **context_overrides)
         if isinstance(converted, BinsArray):
             converted._name = self._name
@@ -258,8 +282,16 @@ class BinsArray(SimArray):
             )
         return self._bins
 
-    @property
-    def image(self) -> ImageData:
+    def _field_payload(self) -> dict[str, Any]:
+        from pynbodyext.calculate.interfaces import make_node
+
+        return make_node("encode_field", self)
+
+    def _profile(self) -> ProfileData:
+        grid = self._require_grid("profile")
+        return ProfileData.from_columns(grid, {self.name or "value": self})
+
+    def _image(self) -> ImageData:
         """This query as an image, ready for :mod:`pynbodyext.plot.image`.
 
         The values are laid out ``(x, y)`` here and transposed into the image
@@ -283,10 +315,13 @@ class BinsArray(SimArray):
             If the result does not have exactly two bin axes, or if this array is
             no longer the whole bin grid.
         """
-        from pynbodyext.plot.image import ImageData
-
         self._require_grid("image")
-        return ImageData.from_bins_array(self)
+        return image_type().from_bins_array(self)
+
+    if not TYPE_CHECKING:
+        # Retain the original runtime descriptors and their geometry errors.
+        image = property(_image)
+        profile = property(_profile)
 
     def reshape_bins(self, copy: bool = False) -> np.ndarray:
         """Return a view (or a copy when ``copy=True``) reshaped to the bin grid.
@@ -351,3 +386,43 @@ class BinsArray(SimArray):
         x = np.asarray(bins.centers)
         y: np.ndarray = np.asarray(self)
         return ax.plot(x, y, **kwargs)
+
+
+class Field1D(BinsArray):
+    """A complete scalar curve."""
+
+    __slots__ = ()
+
+    @property
+    def profile(self) -> ProfileData:
+        """Return the detached curve for a fit or another profile operation."""
+        return self._profile()
+
+
+class Field2D(BinsArray):
+    """A complete scalar map."""
+
+    __slots__ = ()
+
+    @property
+    def image(self) -> ImageData:
+        """Return this oriented scalar map with its pixel geometry."""
+        return self._image()
+
+    def covering_fraction(
+        self, threshold: Any, radial_edges: Any, *, mask: Any = None, pa_deg: float = 0.0, half_angle_deg: float = 90.0
+    ) -> dict[str, SimArray]:
+        """Measure coverage on a column-density field without transposing its grid."""
+        from pynbodyext.calculate.interfaces import make_node
+
+        return make_node("column_coverage", threshold, radial_edges, mask, pa_deg, half_angle_deg).apply(self)
+
+
+class Field3D(BinsArray):
+    """A complete scalar volume."""
+
+    __slots__ = ()
+
+
+_FIELD_TYPES: dict[int, type[BinsArray]] = {1: Field1D, 2: Field2D, 3: Field3D}
+_FieldT = TypeVar("_FieldT", bound=BinsArray)

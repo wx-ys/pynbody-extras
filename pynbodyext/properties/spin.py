@@ -2,65 +2,14 @@
 
 from typing import Any
 
-import numpy as np
 from numpy.typing import ArrayLike
-from pynbody import units
-from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import BinNDResult, CalculatorBase, Param, PropertyBase
+from pynbodyext.calculate.bins._radial import _radial_groups as _radial_groups
+from pynbodyext.calculate.bins._spin import _direction as _direction, measure, spin_angle_deg
 
 __all__ = ["SpinProfile", "spin_angle_deg"]
-
-
-def _direction(value: ArrayLike) -> np.ndarray:
-    vector = np.asarray(value)
-    if vector.shape != (3,) or vector.dtype.kind not in "iuf":
-        raise ValueError("Expected a real three-component vector.")
-    vector = np.asarray(vector, dtype=float)
-    scale = np.max(np.abs(vector))
-    if not np.isfinite(scale) or scale == 0:
-        raise ValueError("A spin direction requires a finite, nonzero vector.")
-    return vector / scale
-
-
-def _angles(vectors: np.ndarray, reference: np.ndarray) -> np.ndarray:
-    # A common scale drops out of atan2. Bound both factors before taking
-    # cross and dot products so even very large angular momenta are safe.
-    scaled = vectors / np.max(np.abs(vectors), axis=-1, keepdims=True)
-    sine = np.hypot.reduce(np.cross(scaled, reference), axis=-1)
-    cosine = np.einsum("...i,i->...", scaled, reference)
-    return np.degrees(np.arctan2(sine, cosine))
-
-
-def spin_angle_deg(first: ArrayLike, second: ArrayLike) -> float:
-    """Return the angle in degrees between two directed spin vectors.
-
-    Both inputs must be finite, nonzero real vectors of shape (3,) in the
-    same coordinate frame. Magnitudes and units may differ. Opposite spins
-    give 180 degrees and invalid directions raise ValueError.
-    """
-    return float(_angles(_direction(first), _direction(second)))
-
-
-def _radial_groups(sim: SimSnap, bins: BinNDResult) -> np.ndarray:
-    """Return the existing radial assignment after checking its frame and units."""
-    if not isinstance(bins, BinNDResult) or bins.ndim != 1 or bins.axes[0].prop not in ("r", "rxy"):
-        raise ValueError("bins must be a single radial axis over r or rxy.")
-    groups = bins.model.particle_bin
-    if bins.sim is not sim or groups is None:
-        raise ValueError("bins must use the same particle view. Select the target with component.")
-    # Explicit edges are interpreted numerically by the radial axis.
-    # The original spec still carries any units the caller supplied.
-    spec = bins.model.calculator.axes_specs[0]
-    radial_units = getattr(bins.mins, "units", None)
-    if radial_units is None:
-        raise ValueError("Radial bins must have length units.")
-    for name in ("edges", "lows", "highs"):
-        bounds = getattr(spec, name)
-        if units.has_units(bounds) and bounds.units != radial_units:
-            raise ValueError(f"Explicit {name} must use the radial field's current units ({radial_units}).")
-    return groups
 
 
 @PropertyBase.dataclass
@@ -123,63 +72,4 @@ class SpinProfile(PropertyBase[dict[str, Any]]):
                 raise ValueError(f"Apply transforms to SpinProfile or its Pipeline instead of {name}.")
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
-        reference = _direction(params.reference)
-        selected = np.ones(len(sim), dtype=bool) if params.component is None else np.asarray(params.component)
-        if selected.dtype.kind != "b" or selected.shape != (len(sim),):
-            raise ValueError("component must supply one boolean per particle in the current view.")
-
-        bins = params.bins
-        if bins is None:
-            size = 1
-            group = np.zeros(np.count_nonzero(selected), dtype=np.intp)
-        else:
-            group = _radial_groups(sim, bins)[selected]
-            size = bins.nbins
-
-        mass, pos, vel = sim["mass"], sim["pos"], sim["vel"]
-        weights = np.asarray(mass, dtype=float)[selected]
-        xyz = np.asarray(pos, dtype=float)[selected]
-        velocity = np.asarray(vel, dtype=float)[selected]
-        if not all(np.isfinite(field).all() for field in (weights, xyz, velocity)):
-            raise ValueError("Masses, positions and velocities must be finite.")
-        if np.any(weights < 0):
-            raise ValueError("Masses must be nonnegative.")
-
-        context = sim.conversion_context()
-        weights *= mass.units.ratio("Msol", **context)
-        if bins is not None:
-            inside = group >= 0
-            group, weights, xyz, velocity = group[inside], weights[inside], xyz[inside], velocity[inside]
-        orbital = np.cross(xyz, velocity)
-        retrograde = np.einsum("ij,j->i", orbital, reference) < 0
-        count = np.bincount(group, minlength=size)
-        total = np.bincount(group, weights=weights, minlength=size)
-        backwards = np.bincount(group, weights=weights * retrograde, minlength=size)
-        momentum = np.column_stack(
-            [np.bincount(group, weights=weights * axis, minlength=size) for axis in orbital.T]
-        ).astype(float, copy=False)
-        momentum *= pos.units.ratio("kpc", **context) * vel.units.ratio("km s^-1", **context)
-        if not np.isfinite(momentum).all() or not np.isfinite(total).all():
-            raise ValueError("Total mass and angular momentum must be finite.")
-
-        specific = np.full_like(momentum, np.nan)
-        fraction = np.full(size, np.nan)
-        angle = np.full(size, np.nan)
-        np.divide(momentum, total[:, None], out=specific, where=total[:, None] > 0)
-        np.divide(backwards, total, out=fraction, where=total > 0)
-        oriented = np.any(momentum != 0, axis=1)
-        angle[oriented] = _angles(momentum[oriented], reference)
-
-        row = 0 if bins is None else slice(None)
-        result = {
-            "count": count[row],
-            "mass": SimArray(total[row], "Msol"),
-            "angular_momentum": SimArray(momentum[row], "Msol kpc km s^-1"),
-            "specific_angular_momentum": SimArray(specific[row], "kpc km s^-1"),
-            "angle_deg": angle[row],
-            "retrograde_fraction": fraction[row],
-        }
-        if bins is not None:
-            result["r_min"] = bins.mins.in_units("kpc", **context)
-            result["r_max"] = bins.maxs.in_units("kpc", **context)
-        return result
+        return measure(sim, params.bins, params.reference, params.component)

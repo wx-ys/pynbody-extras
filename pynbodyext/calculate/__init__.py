@@ -184,18 +184,49 @@ fields where needed, and the narrowest role-specific hook.
 """
 
 from .bins import (
+    M20,
+    PSF,
     Bin1D,
+    Bin1DResult,
+    Bin2D,
+    Bin2DResult,
+    Bin3D,
+    Bin3DResult,
     BinAxis,
     BinND,
     BinNDResult,
     BinParticlesAccessor,
+    BinQuery,
     BinsArray,
+    Clumps,
+    Field1D,
+    Field2D,
+    Field3D,
+    Fit,
+    FitResult,
+    Gini,
+    ImageClumps,
+    ImagePost,
+    ImageTransform,
+    PeakBar,
+    PeakBarResult,
+    ProfileData,
+    ProfilePost,
     SavedBins,
     SubBinNDResult,
+    derived,
     has_axes,
     has_axis,
     register_bin_algorithm,
+    statistic,
 )
+from .bins.conditional import Conditional
+from .bins.gas_maps import ColumnCoverage
+from .bins.images import ImagePlan, Isophote, Noise, ProjectionImage, Smooth
+from .bins.kinematics import KinematicsPost, KinematicsResult
+from .bins.nodes import CurveJob, FieldJob, MapJob
+from .bins.profiles import ProfilePlan
+from .bins.stellar import AbundanceGradient, AbundanceGradientResult, SpinAngle
 from .diagnostics.observer import AccessEvent, AccessObservation
 from .diagnostics.perf import PerfCollector
 from .diagnostics.trace import TraceCollector, TraceEvent
@@ -205,6 +236,7 @@ from .nodes.declarative import dataclass_calc
 from .nodes.expr import ConstantProperty, LambdaProperty, OpProperty
 from .nodes.filters import AndFilter, FilterBase, NotFilter, OrFilter
 from .nodes.pipeline import Pipeline
+from .nodes.post import BoundPost, Post
 from .nodes.postprocessors import PostprocessorBase
 from .nodes.properties import PropertyBase
 from .nodes.runtime_base import RuntimeCalculatorBase
@@ -248,6 +280,7 @@ from .store import (
     ValueCodec,
     compute_calculator_key,
 )
+from .store.measurements import Measurement
 
 __all__ = [
     "CalculatorBase",
@@ -256,6 +289,30 @@ __all__ = [
     "reset_repr_style",
     "repr_style",
     "Bin1D",
+    "Bin2D",
+    "Bin3D",
+    "Bin1DResult",
+    "Bin2DResult",
+    "Bin3DResult",
+    "Field1D",
+    "Field2D",
+    "Field3D",
+    "BinQuery",
+    "derived",
+    "statistic",
+    "ProfileData",
+    "ProfilePost",
+    "ImagePost",
+    "ImageTransform",
+    "Gini",
+    "M20",
+    "PSF",
+    "Clumps",
+    "ImageClumps",
+    "PeakBar",
+    "Fit",
+    "PeakBarResult",
+    "FitResult",
     "BinND",
     "BinAxis",
     "BinNDResult",
@@ -305,6 +362,25 @@ __all__ = [
     "Pipeline",
     "PropertyBase",
     "PostprocessorBase",
+    "Post",
+    "BoundPost",
+    "ImagePlan",
+    "ProjectionImage",
+    "Isophote",
+    "Conditional",
+    "ColumnCoverage",
+    "KinematicsResult",
+    "KinematicsPost",
+    "SpinAngle",
+    "AbundanceGradient",
+    "AbundanceGradientResult",
+    "Noise",
+    "Smooth",
+    "ProfilePlan",
+    "CurveJob",
+    "MapJob",
+    "FieldJob",
+    "Measurement",
     "dataclass_calc",
     "ParamSpec",
     "ParamView",

@@ -71,7 +71,8 @@ format: require-dev
 	$(PY) -m ruff format ./pynbodyext
 
 typecheck: require-dev
-	$(PY) -m mypy pynbodyext
+	$(PY) -m mypy pynbodyext tests/typing/bin_fields.py
+	$(PY) -m mypy --config-file= --follow-imports=silent --ignore-missing-imports --warn-unused-ignores tests/typing/bin_fields.py
 
 # Fast inner loop for agents: no testdata download, no long-running cases.
 test:

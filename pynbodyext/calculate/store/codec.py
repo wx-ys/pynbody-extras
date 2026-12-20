@@ -36,9 +36,10 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from pynbodyext.calculate.interfaces import make_node
-from pynbodyext.util.arrays import dtype_has_metadata
+from pynbodyext.util.arrays import dtype_has_metadata, unit_label_for_storage
 
 from .external import ExternalFileRef
+from .measurements import Measurement
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -55,26 +56,6 @@ def _b64(data: bytes) -> str:
 
 def _unb64(text: str) -> bytes:
     return base64.b64decode(text.encode("ascii"))
-
-
-def _sim_array_units(value: Any) -> Any:
-    """Return a units label for a value, or ``None`` if it has none.
-
-    Dimensionless pynbody arrays carry a ``NoUnit`` that has no re-parseable
-    text form (``str()`` yields ``"NoUnit()"``), so those are encoded as plain
-    arrays.  Only arrays with a genuine, named unit retain the unit label.
-    """
-    units = getattr(value, "units", None)
-    if units is None:
-        return None
-    try:
-        from pynbody.units import NoUnit
-
-        if isinstance(units, NoUnit):
-            return None
-    except Exception:
-        pass
-    return str(units)
 
 
 def _canonical_payload(value: Any) -> str:
@@ -202,7 +183,14 @@ class ValueCodec:
         if isinstance(value, bool):
             return {"__kind": "bool", "value": value}
 
+        if isinstance(value, Measurement):
+            return {"__kind": "measurement_v1", "record": type(value).record_type(), "data": self._encode(dict(value))}
+        if hasattr(type(value), "_image_payload"):
+            return {"__kind": "image_v1", "data": self._encode(value._image_payload())}
         if isinstance(value, np.ndarray):
+            field_payload = getattr(type(value), "_field_payload", None)
+            if field_payload is not None and bool(getattr(value, "shape_bins", ())):
+                return {"__kind": "bin_field_v1", "grid": field_payload(value)}
             return self._encode_array(value)
 
         if isinstance(value, np.generic):
@@ -240,7 +228,7 @@ class ValueCodec:
         return self._encode_opaque(value)
 
     def _encode_array(self, value: np.ndarray) -> dict[str, Any]:
-        units = _sim_array_units(value)
+        units = unit_label_for_storage(getattr(value, "units", None))
         kind = "sim_array" if units is not None else "array"
 
         if value.dtype.fields is not None:
@@ -273,12 +261,7 @@ class ValueCodec:
             compressed = zlib.compress(raw, level=1)
             if len(compressed) <= len(raw) * 7 // 8:
                 raw, kind = compressed, "array_zlib_v1"
-        payload = {
-            "__kind": kind,
-            "dtype": str(value.dtype),
-            "shape": list(value.shape),
-            "data_b64": _b64(raw),
-        }
+        payload = {"__kind": kind, "dtype": str(value.dtype), "shape": list(value.shape), "data_b64": _b64(raw)}
         if units is not None:
             payload["units"] = units
         return payload
@@ -397,6 +380,12 @@ class ValueCodec:
             return tuple(items) if sequence == "tuple" else items
         if kind == "dict":
             return {self._decode_dict_key(k): self._decode(v) for k, v in data["items"]}
+        if kind == "measurement_v1":
+            return Measurement.restore(data["record"], self._decode(data["data"]))
+        if kind == "image_v1":
+            return make_node("image_v1", self._decode(data["data"]))
+        if kind == "bin_field_v1":
+            return make_node("saved_bins", data["grid"])["field"]
         if kind == "bins_v1":
             return make_node("saved_bins", data)
         if kind in ("array", "sim_array", "array_zlib_v1"):

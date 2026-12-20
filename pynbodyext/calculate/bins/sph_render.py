@@ -201,7 +201,7 @@ from ._pynbody_render import projected_kernel_sum, volume_kernel_sum
 from ._sph_geometry import SPATIAL, images, layout, slab_grid, to_axis_order, wrap_offsets
 from ._sph_scatter import pairs_for_slab
 from .model import BinResultModel
-from .query import DensityResolver, QueryCache, _wrap, evaluate_derived
+from .query import BinQuery, DensityResolver, QueryCache, _wrap, encode_key, evaluate_derived, query_name
 from .statistics import (
     RMS,
     Dispersion,
@@ -215,12 +215,10 @@ from .statistics import (
 )
 
 if TYPE_CHECKING:
-
     from pynbody.sph.kernels import KernelBase
 
     from ._sph_geometry import SlabGrid
     from .arrays import BinsArray
-    from .registries import BinDerivedSpec
     from .result import BinNDResult
 
 __all__ = ["BinSphRenderMixin", "SphRender"]
@@ -328,9 +326,11 @@ class SphRender:
         self._wrap = bool(wrap)
         self._smooth_source = smooth
         self._renders: dict[str, BinsArray] = {}
+        self._pending: list[str] = []
         self._plan: dict[str, Any] | None = None
         # The strict query's density definition, reading its numerator from here.
-        self._density_resolver = DensityResolver(result, QueryCache(), self.__getitem__)
+        self._density_cache = QueryCache()
+        self._density_resolver = DensityResolver(result, self._density_cache, self.__getitem__)
 
     def __repr__(self) -> str:
         return f"<SphRender {self._kernel_spec!r} of {self._result!r}>"
@@ -370,8 +370,13 @@ class SphRender:
             smooth=self._smooth_source if smooth is _INHERIT else smooth,
         )
 
+    def invalidate(self) -> None:
+        """Keep already-held render views in sync with changed grid definitions."""
+        self._renders.clear()
+        self._density_cache.clear()
+
     # ------------------------------------------------------------------ query
-    def __getitem__(self, key: str) -> BinsArray:
+    def __getitem__(self, key: str | BinQuery[Any]) -> BinsArray:
         """Render one query, e.g. ``"mass.sum"``, ``"count"``, ``"vz.mean@mass"``.
 
         Parameters
@@ -403,11 +408,20 @@ class SphRender:
         unavailable on a mixed particle set, unlike ``@mass``, which the snapshot
         already has.
         """
-        cached = self._renders.get(key)
+        name = query_name(key)
+        if isinstance(key, BinQuery):
+            encode_key(key)
+        cached = self._renders.get(name)
         if cached is not None:
             return cached
-        rendered = self._compute(key)
-        self._renders[key] = rendered
+        if name in self._pending:
+            raise ValueError("SPH bin dependency cycle: " + " -> ".join((*self._pending, name)))
+        self._pending.append(name)
+        try:
+            rendered = self._derived(key) if isinstance(key, BinQuery) else self._compute(key)
+        finally:
+            self._pending.pop()
+        self._renders[name] = rendered
         return rendered
 
     def _compute(self, key: str) -> BinsArray:
@@ -424,7 +438,9 @@ class SphRender:
             weights = None
         else:
             field, transforms, statistic, weight = parsed
-            if not isinstance(statistic, _SUM_STATISTICS + _SCATTER_STATISTICS):
+            if type(statistic) not in _SUM_STATISTICS + _SCATTER_STATISTICS and not vars(type(statistic)).get(
+                "sph_batch"
+            ):
                 raise NotImplementedError(
                     f"sph_render does not support the {statistic.key!r} statistic: it is neither a ratio "
                     "of kernel sums nor a weighted quantile. Use 'sum', 'mean', 'rms', 'disp', 'median' "
@@ -442,7 +458,7 @@ class SphRender:
         return result
 
     # ---------------------------------------------------------------- derived
-    def _derived(self, key: str) -> BinsArray:
+    def _derived(self, key: str | BinQuery[Any]) -> BinsArray:
         """Answer a key that is not a per-particle query.
 
         Three kinds reach here.  ``<field>.density`` divides a smoothed map by the
@@ -452,9 +468,9 @@ class SphRender:
         whose queries come back smoothed.  Geometry (``measure``) is the grid's
         own, identical either way, so it is passed through unchanged.
         """
-        base = DensityResolver.strip(key)
+        base = DensityResolver.strip(key) if isinstance(key, str) else None
         if base is not None:
-            return self._density(key, base)
+            return self._density(str(key), base)
 
         spec = type(self._result)._extensions.get_derived_spec(self._result, key)
         if spec is None:
@@ -463,7 +479,9 @@ class SphRender:
                 "'<field>.density' query, or a derived property the result declares allow_sph=True."
             )
         if spec.allow_sph:
-            return self._render_derived(spec)
+            return evaluate_derived(
+                self._result, spec, _SphModel(self._result.model, self), name=query_name(key), recipe=encode_key(key)
+            )
         if spec.scope == "geometry":
             return self._result[key]
         raise KeyError(
@@ -482,10 +500,6 @@ class SphRender:
         """
         return self._density_resolver.resolve(key, base)
 
-    def _render_derived(self, spec: BinDerivedSpec) -> BinsArray:
-        """Run a derived callback against this view's model."""
-        return evaluate_derived(self._result, spec, _SphModel(self._result.model, self))
-
     def _sibling(self, model: BinResultModel) -> SphRender:
         """A view of a sub-result, with this view's own settings."""
         owner = model.owner
@@ -501,7 +515,7 @@ class SphRender:
 
     def _statistic(self, statistic: Any, values: np.ndarray, weights: np.ndarray | None) -> np.ndarray:
         """Choose between direct kernel sums and reducing the scattered pairs."""
-        if isinstance(statistic, _SCATTER_STATISTICS):
+        if type(statistic) in _SCATTER_STATISTICS or vars(type(statistic)).get("sph_batch"):
             plan = self._layout()
             return to_axis_order(self._scatter(statistic, values, weights, plan), plan, self._result.model.axes)
         weight = np.ones_like(values) if weights is None else weights
@@ -518,11 +532,7 @@ class SphRender:
         raise TypeError(f"{statistic!r} has no kernel-weighted form.")
 
     def _scatter(
-        self,
-        statistic: Dispersion | Percentile | Median,
-        values: np.ndarray,
-        weights: np.ndarray | None,
-        plan: dict[str, Any],
+        self, statistic: Any, values: np.ndarray, weights: np.ndarray | None, plan: dict[str, Any]
     ) -> np.ndarray:
         """Reduce kernel-weighted neighbours, including periodic images, one slab at a time."""
         grid = slab_grid(plan)
@@ -548,11 +558,14 @@ class SphRender:
             cell, entry_value, entry_weight = pairs_for_slab(
                 position, smoothing, support, value, weight, grid, low, high, kernel, measure
             )
-            if isinstance(statistic, Dispersion):
+            if type(statistic) is Dispersion or vars(type(statistic)).get("sph_batch"):
                 # The pair builder visits a bounding box. Its corners outside
                 # the kernel must not contribute, even for a non-finite value.
                 active = entry_weight != 0
-                reduced = statistic.vectorized_call(entry_value[active], cell[active], entry_weight[active], slab_cells)
+                reduce = statistic.sph_batch or statistic.vectorized_call
+                reduced = reduce(entry_value[active], cell[active], entry_weight[active], slab_cells)
+                if np.shape(reduced) != (slab_cells,):
+                    raise ValueError(f"SPH batch result must have shape ({slab_cells},).")
             else:
                 bins = int(np.clip(_BUCKET_BUDGET // max(slab_cells, 1), _MIN_BUCKETS, _MAX_BUCKETS))
                 reduced = bucketed_weighted_percentiles(
@@ -685,6 +698,7 @@ class SphRender:
             ),
         )
         return volume * plan["measure"]
+
 
 class BinSphRenderMixin:
     """Provides the :attr:`sph_render` view for :class:`~.result.BinNDResult`."""

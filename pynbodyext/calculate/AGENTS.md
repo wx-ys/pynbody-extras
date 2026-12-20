@@ -1,6 +1,6 @@
 # 维护计算器
 
-[上层约定](../AGENTS.md) · [术语与接口](REFERENCE.md) · [运行时](runtime/AGENTS.md) · [结果存储](store/AGENTS.md)
+[上层约定](../AGENTS.md) · [术语与接口](REFERENCE.md) · [运行时](runtime/AGENTS.md) · [结果存储](store/AGENTS.md) · [分箱](bins/AGENTS.md)
 
 [分层测试](../../tests/test_layering_contract.py)规定的依赖方向如下。运行时只导入同层或左侧的下层模块，函数内导入也计入检查。
 

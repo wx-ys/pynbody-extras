@@ -5,10 +5,7 @@ from typing import Any
 import numpy as np
 from pynbody.snapshot import SimSnap
 
-
-def check_integer(value: Any, name: str, minimum: int = 1) -> None:
-    if isinstance(value, bool) or not isinstance(value, (int, np.integer)) or value < minimum:
-        raise ValueError(f"{name} must be an integer of at least {minimum}.")
+from pynbodyext.calculate.bins._radial import check_integer as check_integer
 
 
 def _box_length(box_size: Any) -> float:

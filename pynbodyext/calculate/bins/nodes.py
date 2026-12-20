@@ -9,32 +9,149 @@ transform/filter helpers.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, ClassVar, TypeVar, cast
+from collections.abc import Callable, Iterable  # noqa: TC003 - public annotations
+from typing import TYPE_CHECKING, Any, ClassVar, Generic, Self, TypeVar, cast, overload
+
+from numpy.typing import ArrayLike  # noqa: TC002 - public annotations
+from pynbody.array import SimArray  # noqa: TC002 - public annotations
 
 from pynbodyext.calculate.nodes.base import CalculatorBase
+from pynbodyext.calculate.nodes.post import BoundPost  # noqa: TC001 - resolve public return types
+from pynbodyext.calculate.nodes.postprocessors import PostprocessorBase
 from pynbodyext.calculate.params.fields import Param, declarative_dependencies, record_init_value
 from pynbodyext.calculate.result.enums import BuiltinKinds, NodeKind
+from pynbodyext.util._type import UnitLike  # noqa: TC001 - runtime annotations
 
+from .archive import SavedBins, detach_field, select_columns
+from .arrays import Field1D, Field2D, Field3D, _FieldT
 from .axes import AxisPropertyFunc, BinAxis, register_bin_algorithm
+from .conditional import Conditional
 from .executor import BinExecutor
+from .extensions import BinQuery, decode_key, describe, encode_key, same_key, validate_query_init
+from .gas_maps import ColumnCoverage
+from .images import AsImage, ImagePlan
+from .kinematics import KinematicsResult, projected_kinematics
+from .profiles import AsProfile, GridProfilePlan, ProfilePlan
+from .registries import DEFAULT_REGISTRY
 from .result import BinNDResult, SubBinNDResult
+from .science import ScienceQueries
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable
-
     from pynbodyext.calculate.runtime.context import ExecutionContext
     from pynbodyext.calculate.runtime.input import NodeInput
-    from pynbodyext.util._type import UnitLike
 
 
 TBinNode = TypeVar("TBinNode", bound="_BinNodeBase")
 
 
 def _active_keys(keys: Iterable[Any]) -> tuple[Any, ...]:
-    return (keys,) if isinstance(keys, str) else tuple(keys)
+    if isinstance(keys, (str, BinQuery)):
+        keys = (keys,)
+    return tuple(encode_key(key) for key in keys)
 
 
-class _BinNodeBase(CalculatorBase[BinNDResult, BinNDResult]):
+class QueryFactories(ScienceQueries):
+    """Construct field descriptions without executing the grid."""
+
+    def __init__(self, axes: tuple[Bin1D, ...]) -> None:
+        self._axes = axes
+
+    def names(self) -> list[str]:
+        """Suggest derived keys compatible with the declared axes.
+
+        Callbacks that inspect a particle family or a live grid are only
+        evaluated by the result's catalogue after measurement.
+        """
+        return [name for name in DEFAULT_REGISTRY.derived_keys() if self.describe(name)["available"]]
+
+    def describe(self, key: str | BinQuery[Any]) -> dict[str, Any]:
+        """Check declared geometry only. Particle-dependent conditions require a live result."""
+        info = describe(key)
+        spec = DEFAULT_REGISTRY.definition(key if isinstance(key, str) else key.name)
+        info["available"] = spec is None or spec.matches(tuple(axis.prop for axis in self._axes))
+        return info
+
+
+@PostprocessorBase.dataclass
+class FieldJob(PostprocessorBase[_FieldT], Generic[_FieldT]):
+    """A projection with a signed, eagerly measured source."""
+
+    signature_name = "pynbodyext.calculate.FieldJob"
+    _validate_recipe_init = staticmethod(validate_query_init)
+    key: Any
+
+    def process(self, value: Any) -> _FieldT:
+        return detach_field(value[decode_key(self.key)])
+
+
+class CurveJob(FieldJob[Field1D]):
+    signature_name = "pynbodyext.calculate.CurveJob"
+
+    @property
+    def profile(self) -> ProfilePlan:
+        return cast("ProfilePlan", AsProfile()(self))
+
+
+class MapJob(FieldJob[Field2D]):
+    signature_name = "pynbodyext.calculate.MapJob"
+
+    def covering_fraction(
+        self, threshold: Any, radial_edges: Any, *, mask: Any = None, pa_deg: float = 0.0, half_angle_deg: float = 90.0
+    ) -> BoundPost[dict[str, SimArray]]:
+        """Measure coverage on the selected column-density map in bin order."""
+        return ColumnCoverage(threshold, radial_edges, mask, pa_deg, half_angle_deg)(self)
+
+    @property
+    def image(self) -> ImagePlan:
+        return cast("ImagePlan", AsImage()(self))
+
+
+class _BinNodeBase(CalculatorBase[BinNDResult[_FieldT], BinNDResult[_FieldT]], Generic[_FieldT]):
+    __iter__ = None
+    _validate_recipe_init = staticmethod(validate_query_init)
+
+    @property
+    def queries(self) -> QueryFactories:
+        return QueryFactories(self._axes_for_concat())
+
+    def select(self, *keys: str | BinQuery[Any]) -> BoundPost[SavedBins[_FieldT]]:
+        """Measure these fields before restoring the frame, retaining their common geometry."""
+        return select_columns(self, keys)
+
+    def conditional(
+        self,
+        axis: int | str,
+        *,
+        field: str = "mass.sum",
+        threshold: Any = None,
+        per_dex: bool = False,
+        numerator: str | None = None,
+    ) -> BoundPost[dict[str, Any]]:
+        """Compute a conditional distribution from sums on this grid."""
+        op = Conditional(axis, field, threshold, per_dex, numerator)
+        return op(self.select(*op.requires))
+
+    def _with_queries(self, keys: Iterable[Any]) -> Self:
+        active = list(self.active)
+        for key in _active_keys(keys):
+            if not any(same_key(key, previous) for previous in active):
+                active.append(key)
+        return self.with_active(active)
+
+    @overload
+    def __getitem__(self: _BinNodeBase[Field1D], key: str | BinQuery[Any]) -> CurveJob: ...
+    @overload
+    def __getitem__(self: _BinNodeBase[Field2D], key: str | BinQuery[Any]) -> MapJob: ...
+    @overload
+    def __getitem__(self, key: str | BinQuery[Any]) -> FieldJob[_FieldT]: ...
+    def __getitem__(self, key: str | BinQuery[Any]) -> FieldJob[Any]:
+        if not isinstance(key, (str, BinQuery)):
+            raise TypeError("Select a field name or a query created by a derived factory")
+        source = self._with_queries((key,))
+        size = len(self._axes_for_concat())
+        cls: type[FieldJob[Any]] = CurveJob if size == 1 else MapJob if size == 2 else FieldJob
+        return cls(encode_key(key), source=cast("Any", source))
+
     kind: ClassVar[NodeKind] = BuiltinKinds.BINND
     active: tuple[Any, ...] = Param.static(default=(), kw_only=True)
 
@@ -157,7 +274,7 @@ class _BinNodeBase(CalculatorBase[BinNDResult, BinNDResult]):
         >>> "x_span" in Bin1D("x", vmin=0, vmax=6, nbins=3)(sim).keys()
         True
         """
-        return BinNDResult.derived(
+        return BinNDResult.register_derived(
             cast("Any", fn),
             name=cast("Any", name),
             scope=scope,
@@ -175,7 +292,15 @@ class _BinNodeBase(CalculatorBase[BinNDResult, BinNDResult]):
                 deps.append(key)
         return deps
 
-    def __matmul__(self, other: object) -> BinND:
+    @overload
+    def __matmul__(self: _BinNodeBase[Field1D], other: Bin1D) -> BinND[Field2D]: ...
+    @overload
+    def __matmul__(self: _BinNodeBase[Field2D], other: Bin1D) -> BinND[Field3D]: ...
+    @overload
+    def __matmul__(self: _BinNodeBase[Field1D], other: BinND[Field2D]) -> BinND[Field3D]: ...
+    @overload
+    def __matmul__(self, other: object) -> BinND[Any]: ...
+    def __matmul__(self, other: object) -> BinND[Any]:
         """Compose axes into an :class:`BinND` product (``@`` operator).
 
         Examples
@@ -216,7 +341,7 @@ class _BinNodeBase(CalculatorBase[BinNDResult, BinNDResult]):
     def public_value(self, value: BinNDResult) -> BinNDResult:
         return value
 
-    def transform(self, transform, revert=True):
+    def transform(self, transform: Any, revert: bool = True) -> Self:
         if revert:
             self.warning(
                 f"{type(self).__name__} applies transform {transform} with revert=True; "
@@ -227,7 +352,7 @@ class _BinNodeBase(CalculatorBase[BinNDResult, BinNDResult]):
 
 
 @CalculatorBase.dataclass
-class Bin1D(_BinNodeBase):
+class Bin1D(_BinNodeBase[Field1D]):
     """A single binning axis.
 
     Parameters
@@ -273,15 +398,27 @@ class Bin1D(_BinNodeBase):
 
     signature_name = "pynbodyext.core.calculate.Bin1D"
 
-    prop: Param[Any]
-    vmin: Param[float | UnitLike | None] = Param(default=None)
-    vmax: Param[float | UnitLike | None] = Param(default=None)
-    nbins: Param[int | None] = Param(default=None)
+    # Editors outside this project do not load the calculator Param plugin.
+    if TYPE_CHECKING:
+        prop: str | Callable[..., Any] | CalculatorBase[Any, Any]
+        vmin: float | UnitLike | CalculatorBase[Any, Any] | None = None
+        vmax: float | UnitLike | CalculatorBase[Any, Any] | None = None
+        nbins: int | CalculatorBase[Any, Any] | None = None
+    else:
+        prop: Param[Any]
+        vmin: Param[float | UnitLike | None] = Param(default=None)
+        vmax: Param[float | UnitLike | None] = Param(default=None)
+        nbins: Param[int | None] = Param(default=None)
 
     mode: str = Param.static(default="linear", kw_only=False)
-    edges: Param[Any | None] = Param(default=None, kw_only=True)
-    lows: Param[Any | None] = Param(default=None, kw_only=True)
-    highs: Param[Any | None] = Param(default=None, kw_only=True)
+    if TYPE_CHECKING:
+        edges: Any = Param.static(default=None, kw_only=True)
+        lows: Any = Param.static(default=None, kw_only=True)
+        highs: Any = Param.static(default=None, kw_only=True)
+    else:
+        edges: Param[Any | None] = Param(default=None, kw_only=True)
+        lows: Param[Any | None] = Param(default=None, kw_only=True)
+        highs: Param[Any | None] = Param(default=None, kw_only=True)
     alias: str | None = Param.static(default=None, kw_only=True)
     include_rightmost: bool = Param.static(default=True, kw_only=True)
     out_of_range: str = Param.static(default="drop", kw_only=True)
@@ -297,7 +434,11 @@ class Bin1D(_BinNodeBase):
     def _axes_for_concat(self) -> tuple[Bin1D, ...]:
         return (self,)
 
-    def _as_binnd(self) -> BinND:
+    @property
+    def profile(self) -> GridProfilePlan:
+        return GridProfilePlan(self)
+
+    def _as_binnd(self) -> BinND[Field1D]:
         return BinND((self,))
 
     def execute(self, ctx: ExecutionContext, input: NodeInput) -> BinNDResult:
@@ -305,7 +446,7 @@ class Bin1D(_BinNodeBase):
 
 
 @CalculatorBase.dataclass
-class BinND(_BinNodeBase):
+class BinND(_BinNodeBase[_FieldT]):
     """An N-dimensional binned result from a product of :class:`Bin1D` axes.
 
     Usually created with the ``@`` operator rather than directly::
@@ -333,6 +474,32 @@ class BinND(_BinNodeBase):
 
     axes_specs: tuple[Bin1D, ...]
 
+    def kinematics(
+        self: BinND[Field2D],
+        *,
+        weight_field: str = "mass",
+        band: str | None = None,
+        systemic_velocity: float | str = 0.0,
+        apertures: Any = (),
+        axis_ratio: float = 1.0,
+        pa_deg: float = 0.0,
+        psf: ArrayLike | None = None,
+        bin_num: ArrayLike | None = None,
+    ) -> BoundPost[KinematicsResult]:
+        """Measure the LOS velocity distribution, then optionally mix pixels and sum apertures."""
+        result = projected_kinematics(
+            self,
+            weight_field=weight_field,
+            band=band,
+            systemic_velocity=systemic_velocity,
+            apertures=apertures,
+            axis_ratio=axis_ratio,
+            pa_deg=pa_deg,
+            psf=psf,
+            bin_num=bin_num,
+        )
+        return cast("BoundPost[KinematicsResult]", result)
+
     def __post_init__(self) -> None:
         self.axes_specs = tuple(self.axes_specs)
         if not self.axes_specs:
@@ -358,3 +525,13 @@ class BinND(_BinNodeBase):
 
     def _spawn_result(self, parent: BinNDResult, subset: Any) -> SubBinNDResult:
         return self._executor().spawn_result(parent, subset)
+
+
+def Bin2D(x: Bin1D, y: Bin1D) -> BinND[Field2D]:
+    """Product of two axes with the same signature as x @ y."""
+    return x @ y
+
+
+def Bin3D(x: Bin1D, y: Bin1D, z: Bin1D) -> BinND[Field3D]:
+    """Product of three axes with the same signature as x @ y @ z."""
+    return x @ y @ z

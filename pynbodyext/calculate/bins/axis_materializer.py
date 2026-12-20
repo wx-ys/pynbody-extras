@@ -111,7 +111,7 @@ class AxisMaterializer:
         if spec.edges is not None:
             return self._materialize_from_edges(spec, sim, source, ctx=ctx, input=input)
 
-        if spec.lows is not None or spec.highs is not None:  #  type: ignore[unreachable]
+        if spec.lows is not None or spec.highs is not None:
             return self._materialize_from_bounds(spec, sim, source, ctx=ctx, input=input)
 
         return self._materialize_generated(spec, sim, source, ctx=ctx, input=input)
@@ -167,14 +167,14 @@ class AxisMaterializer:
     ) -> tuple[BinAxis, Any]:
         if any(value is not None for value in (spec.vmin, spec.vmax, spec.nbins)):
             raise ValueError("edges cannot be mixed with vmin/vmax/nbins.")
-        if spec.lows is not None or spec.highs is not None:  # type: ignore[unreachable]
+        if spec.lows is not None or spec.highs is not None:
             raise ValueError("edges cannot be mixed with lows/highs.")
 
-        edges = self._resolve_spec_value(spec, "edges", sim=sim, ctx=ctx, input=input)  # type: ignore[unreachable]
+        edges = self._resolve_spec_value(spec, "edges", sim=sim, ctx=ctx, input=input)
         edges = _as_1d_array(edges, name="edges")
         if edges.shape[0] < 2:
             raise ValueError("edges must contain at least two values.")
-        if not np.all(np.diff(np.asarray(edges)) > 0):
+        if not np.all(np.asarray(edges)[1:] > np.asarray(edges)[:-1]):
             raise ValueError("edges must be strictly increasing.")
         edges = _coerce_edges_like(edges, source.values)
 
@@ -239,7 +239,7 @@ class AxisMaterializer:
         edges = _coerce_edges_like(_as_1d_array(edges, name="edges"), source.values)
         if len(edges) != nbins + 1:
             raise ValueError("bin algorithm must return nbins + 1 edges.")
-        if not np.all(np.diff(np.asarray(edges)) > 0):
+        if not np.all(np.asarray(edges)[1:] > np.asarray(edges)[:-1]):
             raise ValueError("bin edges must be strictly increasing.")
 
         return self._build_axis(spec, source, mins=edges[:-1], maxs=edges[1:])

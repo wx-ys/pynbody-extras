@@ -5,17 +5,15 @@ from itertools import chain
 from typing import Any
 
 import numpy as np
-from pynbody import units
 from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import CalcRuntime, Param, PropertyBase
+from pynbodyext.calculate.bins.photometry import bands, validate
 from pynbodyext.calculate.params import RuntimeValueResolver, resolve_value_for
 
-from ._gas import _boundaries, freeze_axis, gas_scalar
-from .columns import _scalar
-from .kinematics import _angle
-from .star_formation import _axis, _check_names
+from ._gas import freeze_axis, gas_scalar
+from .star_formation import _axis
 
 __all__ = ["StellarPhotometry", "isophote_shape"]
 
@@ -49,12 +47,6 @@ def _radii(sorted_radius: np.ndarray, weights: np.ndarray, fractions: tuple[tupl
     return result
 
 
-def _flux(mags: np.ndarray) -> np.ndarray:
-    # Shift before exponentiation, even when every magnitude is far from zero.
-    with np.errstate(over="ignore", under="ignore"):
-        return 10.0 ** (-0.4 * (mags - mags.min(initial=np.inf)))
-
-
 @PropertyBase.dataclass
 class StellarPhotometry(PropertyBase[dict[str, Any]]):
     """Measure stellar light radii on the full input view and colours in radial bins.
@@ -85,22 +77,9 @@ class StellarPhotometry(PropertyBase[dict[str, Any]]):
 
     def __post_init__(self) -> None:
         freeze_axis(self, "radial_edges")
-        if not isinstance(self.fields, (tuple, list)) or not self.fields:
-            raise ValueError("Supply at least one photometric field in a sequence.")
-        _check_names(*self.fields)
-        if len(set(self.fields)) != len(self.fields):
-            raise ValueError("Photometric fields must be distinct.")
-        if not isinstance(self.magnitudes, bool) or not isinstance(self.projected, bool):
+        validate(self)
+        if not isinstance(self.projected, bool):
             raise ValueError("magnitudes and projected must be boolean.")
-        if self.zero_points is not None:
-            zp = np.asarray(self.zero_points)
-            if (
-                self.magnitudes
-                or zp.shape != (len(self.fields),)
-                or zp.dtype.kind not in "iuf"
-                or not np.isfinite(zp).all()
-            ):
-                raise ValueError("Use one finite zero point per linear field only.")
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
         values = super().resolve_params(runtime)
@@ -129,26 +108,11 @@ class StellarPhotometry(PropertyBase[dict[str, Any]]):
         count = np.bincount(ring[inside], minlength=len(axis.mins))
         starts = np.searchsorted(distance, axis.edges[0]) + np.r_[0, count.cumsum()]
         radii = np.empty((len(params.fields), 3))
-        mags = np.full((len(params.fields), len(count)), np.nan)
-        target: Any = "1"
-        if not params.magnitudes:
-            with sim.lazy_derive_off:
-                first = sim[params.fields[0]]
-            if units.has_unit(first):
-                target = first.units
-        for i, name in enumerate(params.fields):
-            values = gas_scalar(sim, name, target, signed=params.magnitudes)[order]
-            weights = _flux(values) if params.magnitudes else values
+
+        def measure_radius(i: int, weights: np.ndarray) -> None:
             radii[i] = _radii(distance, weights, ((1, 5), (1, 2), (4, 5)))
-            for j in np.flatnonzero(count):
-                data = values[starts[j] : starts[j + 1]]
-                if params.magnitudes:
-                    mags[i, j] = data.min() - 2.5 * math.log10(math.fsum(_flux(data)))
-                else:
-                    light = math.fsum(data)
-                    if light:
-                        zp = 0 if params.zero_points is None else params.zero_points[i]
-                        mags[i, j] = zp - 2.5 * math.log10(light)
+
+        mags, target = bands(sim, params, order, count, starts, measure_radius)
         r20, r50, r80 = radii.T
         concentration = np.full(len(r20), np.nan)
         ok = r20 > 0
@@ -189,47 +153,6 @@ def isophote_shape(
     principal RMS lengths. Position angles run from +x towards +y modulo
     180 degrees and are undefined for round or empty selections.
     """
-    target = data.units if units.has_unit(data) else "1"
-    lo = _scalar(threshold, target, "threshold")
-    hi = np.inf if upper is None else _scalar(upper, target, "upper")
-    pixels = np.asarray(data)
-    if pixels.ndim != 2 or pixels.dtype.kind not in "iuf" or hi <= lo:
-        raise ValueError("Use real 2-D data and upper > threshold.")
-    if bool(units.has_unit(x_edges)) != bool(units.has_unit(y_edges)):
-        raise ValueError("Supply units for both spatial axes or neither.")
-    length = x_edges.units if units.has_unit(x_edges) else units.Unit("1")
+    from pynbodyext.plot.image.isophotes import isophote_shape as measure_shape
 
-    def edges(values: Any, n: int) -> np.ndarray:
-        if values is None:
-            return np.arange(n + 1, dtype=float)
-        if units.has_unit(values):
-            values = values.in_units(length)
-        result = _boundaries(values, "edges")
-        if len(result) != n + 1:
-            raise ValueError("Edges must match the image dimensions.")
-        return result
-
-    x, y = edges(x_edges, pixels.shape[1]), edges(y_edges, pixels.shape[0])
-    row, col = np.nonzero((pixels >= lo) & (pixels < hi) & ~np.ma.getmaskarray(data))
-    dx, dy = np.diff(x)[col], np.diff(y)[row]
-    weight = dx * dy
-    area = weight.sum()
-    point = np.full(2, np.nan)
-    ratio = pa = np.nan
-    if area:
-        xy = np.column_stack((x[col] + dx / 2, y[row] + dy / 2))
-        point = np.average(xy, axis=0, weights=weight)
-        xy -= point
-        cov = xy.T @ (weight[:, None] * xy)
-        cov += np.diag([weight @ (dx * dx), weight @ (dy * dy)]) / 12
-        minor, major = np.linalg.eigvalsh(cov)
-        ratio = np.sqrt(max(0.0, minor) / major)
-        if major - minor > 1e-12 * major:
-            pa = _angle(cov[0, 0] - cov[1, 1], 2 * cov[0, 1], 0.5)
-    return {
-        "area": SimArray(area, length**2),
-        "centroid": SimArray(point, length),
-        "axis_ratio": ratio,
-        "ellipticity": 1 - ratio,
-        "pa_deg": pa,
-    }
+    return measure_shape(data, threshold, upper=upper, x_edges=x_edges, y_edges=y_edges)

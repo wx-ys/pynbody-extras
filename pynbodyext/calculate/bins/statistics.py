@@ -32,22 +32,21 @@ Empty bin → each statistic returns ``np.nan`` (or 0 for ``count``).
 
 from __future__ import annotations
 
-import re
+import inspect
 import warnings
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from pynbody.array import SimArray
-from pynbody.units import NoUnit, Unit
+from pynbody.units import Unit
+
+from ._stat_core import STAT_REGISTRY as STAT_REGISTRY, BinStatisticBase, StatRegistry as StatRegistry
 
 # The quantile engine lives in its own module; re-exported here because
 # ``bins.statistics`` is the import path the calculators and tests use.
-from ._weighted_quantiles import (
-    _as_float,
-    bucketed_weighted_percentiles,
-    weighted_percentiles,
-)
+from ._weighted_quantiles import _as_float as _as_float, bucketed_weighted_percentiles, weighted_percentiles
+from .builtins.reductions import RMS, Dispersion, Mean, Median, Percentile, Sum
 
 if TYPE_CHECKING:
     from .arrays import BinsArray
@@ -58,6 +57,7 @@ StatisticFunc = Callable[[Any, Any | None], float]
 
 __all__ = [
     "BinStatisticBase",
+    "statistic",
     "BinNDStatAccessor",
     "parse_pipeline_key",
     "apply_pipeline",
@@ -76,7 +76,7 @@ __all__ = [
     "Dispersion",
 ]
 
-_REGISTRY: list[type[BinStatisticBase]] = []
+_REGISTRY = STAT_REGISTRY._classes
 
 # ---------------------------------------------------------------------------
 # Pipeline transform registry
@@ -91,31 +91,16 @@ _PIPELINE_TRANSFORMS: dict[str, Callable[[np.ndarray], np.ndarray]] = {
 }
 
 
-class StatRegistry:
-    """Registry of registered :class:`BinStatisticBase` subclasses."""
-
-    def __init__(self, classes: list[type[BinStatisticBase]] | None = None) -> None:
-        self._classes = classes if classes is not None else []
-
-    def register(self, cls: type[BinStatisticBase]) -> None:
-        self._classes.append(cls)
-
-    def get(self, key: str) -> BinStatisticBase | None:
-        for cls in reversed(self._classes):
-            inst = cls.valid(key)
-            if inst is not None:
-                return inst
-        return None
-
-    def keys(self) -> list[str]:
-        return [cls.example_name for cls in self._classes if cls.example_name is not None]
-
-
 class PipelineParser:
     """Registry of element-wise transforms and dot-notation query parsing."""
 
-    def __init__(self, transforms: dict[str, Callable[[np.ndarray], np.ndarray]]) -> None:
+    def __init__(
+        self, transforms: dict[str, Callable[[np.ndarray], np.ndarray]], stats: StatRegistry = STAT_REGISTRY
+    ) -> None:
         self._transforms = transforms
+        self._stats = stats
+        self.on_override: Callable[[], None] | None = None
+        self.versions: dict[str, Any] = {}
 
     def known(self, token: str) -> bool:
         return token in self._transforms
@@ -124,6 +109,9 @@ class PipelineParser:
         if not overwrite and name in self._transforms:
             raise KeyError(f"Pipeline transform {name!r} is already registered.")
         self._transforms[name] = func
+        self.versions[name] = object()
+        if overwrite and self.on_override is not None:
+            self.on_override()
 
     def apply(self, arr: np.ndarray, transforms: list[str]) -> np.ndarray:
         out = arr
@@ -131,6 +119,10 @@ class PipelineParser:
             fn = self._transforms.get(t)
             if fn is None:
                 raise KeyError(f"Unknown pipeline transform {t!r}. Known transforms: {sorted(self._transforms)}.")
+            if t in self.versions:
+                # Registered callbacks may operate in-place. In the SPH path
+                # out can still be a direct view of the source snapshot.
+                out = out.copy()
             if not isinstance(out, SimArray) or fn is np.square or fn is np.sqrt:
                 out = fn(out)
             else:
@@ -159,8 +151,12 @@ class PipelineParser:
         if len(parts) < 2:
             return None
 
+        # The dot inside a decimal percentile belongs to the reduction,
+        # including after transforms and before an optional @weight.
+        if len(parts) >= 3 and parts[-1].isdigit() and parts[-2].lower().startswith("p"):
+            parts[-2:] = [parts[-2] + "." + parts[-1]]
         terminal_token = parts[-1]
-        stat = get_statistic(terminal_token)
+        stat = self._stats.get(terminal_token)
         if stat is None:
             return None
 
@@ -176,7 +172,6 @@ class PipelineParser:
         return sorted(self._transforms.keys())
 
 
-STAT_REGISTRY = StatRegistry(_REGISTRY)
 PIPELINE_PARSER = PipelineParser(_PIPELINE_TRANSFORMS)
 
 
@@ -204,79 +199,6 @@ def register_pipeline_transform(
     >>> bins["mass.double.sum"]  # per-bin sum of doubled mass
     """
     PIPELINE_PARSER.register(name, func, overwrite=overwrite)
-
-
-# ---------------------------------------------------------------------------
-# Base class
-# ---------------------------------------------------------------------------
-
-
-class BinStatisticBase:
-    """Abstract base for per-bin statistics.
-
-    Subclass and implement ``__call__``.  Override ``valid`` to control which
-    string key(s) this statistic matches.  Set ``example_name`` to a
-    representative key string (used for autocomplete).
-
-    Subclasses auto-register in ``_REGISTRY`` via ``__init_subclass__``.
-    Pass ``abstract=True`` to declare an intermediate base class that should
-    *not* be registered::
-
-        class MyWeightedBase(BinStatisticBase, abstract=True): ...
-    """
-
-    example_name: str | None = None
-
-    def __init_subclass__(cls, abstract: bool = False, **kwargs: Any) -> None:
-        super().__init_subclass__(**kwargs)
-        if abstract:
-            return
-        if getattr(cls, "example_name", None) is None:
-            warnings.warn(
-                f"BinStatisticBase subclass {cls.__name__!r} is missing example_name; "
-                "add one for completions to work correctly.",
-                stacklevel=2,
-            )
-        STAT_REGISTRY.register(cls)
-
-    def __init__(self, key: str) -> None:
-        self.key = key
-
-    def __call__(self, arr: np.ndarray, weight: np.ndarray | None) -> float:
-        raise NotImplementedError
-
-    def vectorized_call(
-        self, values: np.ndarray, bins: np.ndarray, weights: np.ndarray | None, nbins: int
-    ) -> np.ndarray | None:
-        """Compute statistic over all bins simultaneously without a Python loop.
-
-        Parameters
-        ----------
-        values:
-            Float array for valid (assigned) particles only, with any pipeline
-            transforms already applied.  Shape ``(n_valid,)``.
-        bins:
-            Flat bin index for each valid particle.  All values are ``>= 0``.
-            Shape ``(n_valid,)``.
-        weights:
-            Weight array for valid particles, or ``None``.  Shape ``(n_valid,)``.
-        nbins:
-            Total number of bins.
-
-        Returns
-        -------
-        np.ndarray or None
-            1-D float array of length ``nbins`` (``np.nan`` for empty bins),
-            or ``None`` to fall back to the per-bin Python loop.
-        """
-        return None
-
-    @classmethod
-    def valid(cls, key: str) -> BinStatisticBase | None:
-        """Return an instance if *key* matches this statistic, else ``None``."""
-        if cls.example_name is not None and key == cls.example_name:
-            return cls(key)
-        return None
 
 
 # ---------------------------------------------------------------------------
@@ -346,211 +268,11 @@ def prepare_statistic(
         units = transformed.units
         data = np.asarray(transformed)
     weight_units = getattr(weights, "units", None)
-    if isinstance(statistic, Sum) and weight_units is not None and not isinstance(weight_units, NoUnit):
-        units = weight_units if units is None or isinstance(units, NoUnit) else units * weight_units
+    statistic.validate_weight(weights is not None)
+    units = statistic.output_units(units, weight_units)
     return data, None if weights is None else np.asarray(weights, dtype=float), units
 
 
-def _weighted_mean(arr: np.ndarray, weights: np.ndarray | None) -> float:
-    if weights is None:
-        return float(np.mean(arr))
-    w = _as_float(weights)
-    denom = float(np.sum(w))
-    if denom == 0.0:
-        return float("nan")
-    return float(np.sum(arr * w) / denom)
-
-
-def _bincount_nan(bins: np.ndarray, values: np.ndarray, nbins: int) -> tuple[np.ndarray, np.ndarray]:
-    """Return (counts, weighted_sums) of length *nbins*; counts dtype is intp."""
-    counts = np.bincount(bins, minlength=nbins).astype(np.intp)
-    sums = np.bincount(bins, weights=values, minlength=nbins)
-    return counts, sums
-# ---------------------------------------------------------------------------
-# Built-in statistics
-# ---------------------------------------------------------------------------
-
-
-class Mean(BinStatisticBase):
-    """Weighted arithmetic mean."""
-
-    example_name = "mean"
-
-    def __call__(self, arr: np.ndarray, weight: np.ndarray | None) -> float:
-        if len(arr) == 0:
-            return float("nan")
-        return _weighted_mean(_as_float(arr), weight)
-
-    def vectorized_call(
-        self, values: np.ndarray, bins: np.ndarray, weights: np.ndarray | None, nbins: int
-    ) -> np.ndarray:
-        v = values.astype(float, copy=False)
-        if weights is None:
-            counts, sums = _bincount_nan(bins, v, nbins)
-            with np.errstate(invalid="ignore"):
-                return np.where(counts > 0, sums / counts, np.nan)
-        w = weights.astype(float, copy=False)
-        counts = np.bincount(bins, minlength=nbins).astype(np.intp)
-        w_sums = np.bincount(bins, weights=w, minlength=nbins)
-        vw_sums = np.bincount(bins, weights=v * w, minlength=nbins)
-        with np.errstate(invalid="ignore"):
-            return np.where((counts > 0) & (w_sums != 0.0), vw_sums / w_sums, np.nan)
-
-    @classmethod
-    def valid(cls, key: str) -> Mean | None:
-        return cls(key) if key.lower() == "mean" else None
-
-
-class Sum(BinStatisticBase):
-    """Sum of values, multiplied by the supplied weights when present."""
-
-    example_name = "sum"
-
-    def __call__(self, arr: np.ndarray, weight: np.ndarray | None) -> float:
-        if len(arr) == 0:
-            return float("nan")
-        values = _as_float(arr)
-        return float(np.sum(values if weight is None else values * _as_float(weight)))
-
-    def vectorized_call(
-        self, values: np.ndarray, bins: np.ndarray, weights: np.ndarray | None, nbins: int
-    ) -> np.ndarray:
-        v = values.astype(float, copy=False)
-        if weights is not None:
-            v = v * weights
-        counts, sums = _bincount_nan(bins, v, nbins)
-        return np.where(counts > 0, sums, np.nan)
-
-    @classmethod
-    def valid(cls, key: str) -> Sum | None:
-        return cls(key) if key.lower() == "sum" else None
-
-
-class Percentile(BinStatisticBase):
-    """Weighted/unweighted percentile.  Matches keys like ``p16``, ``p84``."""
-
-    example_name = "p16"
-
-    def __init__(self, key: str, percentile: float) -> None:
-        super().__init__(key)
-        self.percentile = percentile
-
-    def __call__(self, arr: np.ndarray, weight: np.ndarray | None) -> float:
-        if len(arr) == 0:
-            return float("nan")
-        a = _as_float(arr)
-        if weight is None:
-            return float(np.percentile(a, self.percentile))
-        return float(weighted_percentiles(a, _as_float(weight), self.percentile))
-
-    @classmethod
-    def valid(cls, key: str) -> Percentile | None:
-        m = re.fullmatch(r"p(\d{1,3}(?:\.\d+)?)", key.lower())
-        if m:
-            pct = float(m.group(1))
-            if 0.0 <= pct <= 100.0:
-                return cls(key, pct)
-        return None
-
-
-class Median(BinStatisticBase):
-    """Median (equivalent to p50)."""
-
-    example_name = "median"
-    percentile = 50.0
-
-    def __call__(self, arr: np.ndarray, weight: np.ndarray | None) -> float:
-        return Percentile("p50", self.percentile)(arr, weight)
-
-    @classmethod
-    def valid(cls, key: str) -> Median | None:
-        return cls(key) if key.lower() in {"median", "med"} else None
-
-
-class RMS(BinStatisticBase):
-    """Root-mean-square."""
-
-    example_name = "rms"
-
-    def __call__(self, arr: np.ndarray, weight: np.ndarray | None) -> float:
-        if len(arr) == 0:
-            return float("nan")
-        a = _as_float(arr)
-        if weight is None:
-            return float(np.sqrt(np.mean(a * a)))
-        w = _as_float(weight)
-        denom = float(np.sum(w))
-        if denom == 0.0:
-            return float("nan")
-        return float(np.sqrt(np.sum(a * a * w) / denom))
-
-    def vectorized_call(
-        self, values: np.ndarray, bins: np.ndarray, weights: np.ndarray | None, nbins: int
-    ) -> np.ndarray:
-        v = values.astype(float, copy=False)
-        if weights is None:
-            counts, sq_sums = _bincount_nan(bins, v * v, nbins)
-            with np.errstate(invalid="ignore"):
-                return np.where(counts > 0, np.sqrt(sq_sums / counts), np.nan)
-        w = weights.astype(float, copy=False)
-        counts = np.bincount(bins, minlength=nbins).astype(np.intp)
-        w_sums = np.bincount(bins, weights=w, minlength=nbins)
-        sq_w_sums = np.bincount(bins, weights=v * v * w, minlength=nbins)
-        with np.errstate(invalid="ignore"):
-            return np.where((counts > 0) & (w_sums != 0.0), np.sqrt(sq_w_sums / w_sums), np.nan)
-
-    @classmethod
-    def valid(cls, key: str) -> RMS | None:
-        return cls(key) if key.lower() == "rms" else None
-
-
-class Dispersion(BinStatisticBase):
-    """Population dispersion from the weighted mean of squared deviations.
-
-    Work relative to a sample in each bin so a large offset cannot round
-    away the mean of a small spread. A particle with negligible weight
-    should not set the velocity origin for the rest of the bin.
-    """
-
-    example_name = "disp"
-
-    def __call__(self, arr: np.ndarray, weight: np.ndarray | None) -> float:
-        if len(arr) == 0:
-            return float("nan")
-        values = _as_float(arr)
-        origin = values.flat[0 if weight is None else np.argmax(np.abs(weight))]
-        with np.errstate(invalid="ignore", divide="ignore"):
-            residual = values - origin
-            residual -= _weighted_mean(residual, weight)
-            return float(np.sqrt(_weighted_mean(residual * residual, weight)))
-
-    @staticmethod
-    def _origins(values: np.ndarray, bins: np.ndarray, weights: np.ndarray | None, nbins: int) -> np.ndarray:
-        """Choose the smallest sample among those with the largest weight magnitude."""
-        if weights is not None:
-            magnitude = np.abs(weights)
-            peak = np.zeros(nbins)
-            np.maximum.at(peak, bins, magnitude)
-            values = np.where(magnitude == peak[bins], values, np.inf)
-        origin = np.full(nbins, np.inf)
-        np.minimum.at(origin, bins, values)
-        return origin
-
-    def vectorized_call(
-        self, values: np.ndarray, bins: np.ndarray, weights: np.ndarray | None, nbins: int
-    ) -> np.ndarray:
-        mean = Mean("mean")
-        with np.errstate(invalid="ignore", divide="ignore"):
-            residual = values - self._origins(values, bins, weights, nbins)[bins]
-            residual -= mean.vectorized_call(residual, bins, weights, nbins)[bins]
-            return np.sqrt(mean.vectorized_call(residual * residual, bins, weights, nbins))
-
-    @classmethod
-    def valid(cls, key: str) -> Dispersion | None:
-        return cls(key) if key.lower() in {"disp", "dispersion"} else None
-
-
-# ---------------------------------------------------------------------------
 # BinNDStatAccessor
 # ---------------------------------------------------------------------------
 
@@ -617,3 +339,85 @@ def evaluate_statistic(values: Any, statistic: str, weights: Any | None = None) 
 def is_statistic_name(name: str) -> bool:
     """Return True if *name* is a recognised statistic key."""
     return get_statistic(name) is not None
+
+
+def statistic(
+    name: str | None = None,
+    *,
+    version: int,
+    units: str | Callable[[Any, Any], Any] = "input",
+    batch: Callable[..., np.ndarray] | None = None,
+    sph: Callable[..., np.ndarray] | None = None,
+) -> Callable[[Callable[..., float]], Callable[..., float]]:
+    """Register a scalar particle reduction without subclassing.
+
+    A second argument opts into weights (None for an unweighted call). Batch
+    implementations take values, integer cell IDs, weights and the number of
+    cells. An SPH implementation must explicitly accept kernel-weighted pairs.
+    Custom unit functions receive transformed field and optional weight units.
+    """
+    if type(version) is not int or version < 1:
+        raise ValueError("Statistic version must be a positive integer.")
+    if not callable(units) and units not in ("input", "dimensionless"):
+        raise ValueError("Use units='input', 'dimensionless' or a unit function.")
+
+    def register(fn: Callable[..., float]) -> Callable[..., float]:
+        token = name or fn.__name__
+        if not token.isidentifier() or token.lower() == "density":
+            raise ValueError(f"Invalid statistic token {token!r}.")
+        existing = get_statistic(token)
+        if existing is not None:
+            if getattr(existing, "definition", None) == (fn, version, units, batch, sph):
+                return fn
+            raise KeyError(f"Statistic {token!r} is already registered.")
+        args = list(inspect.signature(fn).parameters.values())
+        if (
+            len(args) not in (1, 2)
+            or any(a.kind in (a.VAR_POSITIONAL, a.VAR_KEYWORD) for a in args)
+            or args[0].kind == args[0].KEYWORD_ONLY
+        ):
+            raise TypeError("Use statistic(values) or statistic(values, weights).")
+        accepts_weight = len(args) == 2
+        if sph is not None and not accepts_weight:
+            raise ValueError("An SPH statistic must accept weights.")
+        revision = version
+
+        class FunctionStatistic(BinStatisticBase):
+            example_name = token
+            version = revision
+            definition = (fn, revision, units, batch, sph)
+            sph_batch = staticmethod(sph) if sph is not None else None
+
+            def validate_weight(self, weighted: bool) -> None:
+                if weighted and not accepts_weight:
+                    raise ValueError(f"Statistic {token!r} does not accept weights.")
+
+            def output_units(self, field_units: Any, weight_units: Any) -> Any:
+                if callable(units):
+                    return units(field_units, weight_units)
+                return Unit("1") if units == "dimensionless" else field_units
+
+            def __call__(self, arr: np.ndarray, weight: np.ndarray | None) -> float:
+                self.validate_weight(weight is not None)
+                if not len(arr):
+                    return np.nan
+                if not accepts_weight:
+                    return float(fn(arr))
+                if args[1].kind == inspect.Parameter.KEYWORD_ONLY:
+                    return float(fn(arr, **{args[1].name: weight}))
+                return float(fn(arr, weight))
+
+            def vectorized_call(
+                self, values: np.ndarray, bins: np.ndarray, weights: np.ndarray | None, nbins: int
+            ) -> np.ndarray | None:
+                if batch is None:
+                    return None
+                self.validate_weight(weights is not None)
+                out = np.asarray(batch(values, bins, weights, nbins), dtype=float)
+                if out.shape != (nbins,):
+                    raise ValueError(f"Statistic {token!r} must return shape ({nbins},).")
+                return np.where(np.bincount(bins, minlength=nbins) > 0, out, np.nan)
+
+        return fn
+
+    return register
