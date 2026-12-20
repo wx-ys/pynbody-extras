@@ -144,7 +144,8 @@ class ParticleClumps(PropertyBase[dict[str, Any]]):
     """Find friends-of-friends groups and nested density contours.
 
     Edges join particles at most linking_length apart in 3-D. Numeric lengths
-    use position units. A positive box_size enables a periodic cubic box.
+    use position units. A positive box_size enables a periodic cubic box
+    and is also returned as a physical length in kpc.
     Omit density_thresholds for one level containing all selected particles.
     Otherwise each level uses particles at or above its increasing density
     threshold (numbers in Msol/kpc³). The density field must be supplied.
@@ -157,7 +158,8 @@ class ParticleClumps(PropertyBase[dict[str, Any]]):
     different levels can contain the same mass.
 
     binding=True also evaluates SelfBinding on each retained group, returning
-    total_energy and is_bound without pruning members. Unwrap any periodic
+    potential_energy, kinetic_energy, thermal_energy, total_energy and
+    is_bound without pruning members. Unwrap any periodic
     boundaries before computing isolated binding energies. A stored gas
     specific energy field can supply the optional thermal contribution.
     """
@@ -203,7 +205,7 @@ class ParticleClumps(PropertyBase[dict[str, Any]]):
         cuts = _boundaries(params.density_thresholds, "density_thresholds")
         if cuts.size and cuts[0] < 0:
             raise ValueError("density_thresholds must be nonnegative.")
-        xyz, _ = coordinates(sim, params.box_size)
+        xyz, scale = coordinates(sim, params.box_size)
         mass = gas_scalar(sim, "mass", "Msol")
         density = gas_scalar(sim, params.density_field, _DENSITY) if cuts.size else None
         labels = np.zeros((max(1, len(cuts)), len(sim)), dtype=np.intp)
@@ -211,7 +213,7 @@ class ParticleClumps(PropertyBase[dict[str, Any]]):
         counts: list[int] = []
         levels: list[int] = []
         masses: list[float] = []
-        energies: list[float] = []
+        energies: dict[str, list[float]] = {key: [] for key in ("potential", "kinetic", "thermal", "total")}
         bound: list[bool] = []
         for level, row in enumerate(labels):
             selected = np.arange(len(sim)) if density is None else np.flatnonzero(density >= cuts[level])
@@ -228,7 +230,8 @@ class ParticleClumps(PropertyBase[dict[str, Any]]):
                 masses.append(float(mass[members].sum()))
                 if budget is not None:
                     result = budget(sim[np.sort(members)])
-                    energies.append(float(result["total"]))
+                    for key, column in energies.items():
+                        column.append(float(result[key]))
                     bound.append(bool(result["is_bound"]))
         parent = np.asarray(parents, dtype=np.intp)
         output: dict[str, Any] = {
@@ -240,7 +243,10 @@ class ParticleClumps(PropertyBase[dict[str, Any]]):
             "count": np.asarray(counts, dtype=np.intp),
             "mass": SimArray(masses, "Msol"),
         }
+        if params.box_size is not None:
+            output["box_size"] = SimArray(params.box_size * scale, "kpc")
         if budget is not None:
-            output["total_energy"] = SimArray(energies, "Msol km^2 s^-2")
+            for key, column in energies.items():
+                output[f"{key}_energy"] = SimArray(column, "Msol km^2 s^-2")
             output["is_bound"] = np.asarray(bound, dtype=bool)
         return output

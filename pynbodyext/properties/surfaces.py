@@ -346,20 +346,51 @@ class IsoSurface(PostprocessorBase[dict[str, Any]]):
         return iso_surface(value, self.level, field=self.field, outward=self.outward)
 
 
-def _sample(data: Any, key: str, centers: SimArray, unit: str, tail: tuple[int, ...]) -> np.ndarray:
-    if isinstance(data, Mapping):
+def _face_samples(data: Any, key: str, centers: SimArray, tail: tuple[int, ...], unit: Any = None) -> SimArray:
+    """Sample a grid or broadcast a constant in physical xyz component order."""
+    is_grid = isinstance(data, Mapping)
+    if is_grid:
         axes = _axes(data)
         points = centers[:, [_XYZ.index(a) for a in axes]]
         data = sample_grid(data, points, field=key)
     if not units.has_unit(data):
         raise ValueError(f"Supply physical units for {key}.")
-    values = np.asarray(data.in_units(unit), dtype=float)
+    if np.asarray(data).dtype.kind not in "iuf":
+        raise ValueError(f"Expected real {key} values.")
+    values = np.asarray(data, dtype=float)
+    if np.ma.isMaskedArray(data):
+        values = np.where(np.ma.getmaskarray(data), np.nan, values)
     shape = (len(centers), *tail)
-    if values.shape == tail:
+    if not is_grid and values.shape == tail:
         values = np.broadcast_to(values, shape)
-    if values.shape != shape or not np.isfinite(values).all():
+    if values.shape != shape:
+        raise ValueError(f"Expected {key} values with shape {shape} or {tail}.")
+    target = unit if unit is not None else data.units
+    context = data.conversion_context() if hasattr(data, "conversion_context") else {}
+    return SimArray(values * data.units.ratio(target, **context), target)
+
+
+def _sample(data: Any, key: str, centers: SimArray, unit: str, tail: tuple[int, ...]) -> np.ndarray:
+    values = np.asarray(_face_samples(data, key, centers, tail, unit))
+    if not np.isfinite(values).all():
         raise ValueError(f"Provide finite {key} values at every face centroid.")
     return values
+
+
+def _signed_flux(flux: np.ndarray, unit: Any, direction: np.ndarray, valid: np.ndarray) -> dict[str, SimArray]:
+    """Group scalar or vector contributions by the sign of a scalar normal flow."""
+
+    def total(use: np.ndarray) -> SimArray:
+        if len(valid) and not valid.any():
+            return SimArray(np.full(flux.shape[1:], np.nan), unit)
+        return SimArray(flux[valid & use].sum(axis=0), unit)
+
+    return {
+        "face_flux": SimArray(flux, unit),
+        "outflow": total(direction > 0),
+        "inflow": total(direction < 0),
+        "net": total(valid),
+    }
 
 
 def surface_flux(
@@ -389,11 +420,8 @@ def surface_flux(
         flux *= rho
         unit = "Msol yr^-1"
     return {
-        "face_flux": SimArray(flux, unit),
+        **_signed_flux(flux, unit, vn, np.ones(len(flux), dtype=bool)),
         "normal_velocity": SimArray(vn, "kpc yr^-1"),
-        "outflow": SimArray(flux[flux > 0].sum(), unit),
-        "inflow": SimArray(flux[flux < 0].sum(), unit),
-        "net": SimArray(flux.sum(), unit),
     }
 
 

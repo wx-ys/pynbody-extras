@@ -30,12 +30,18 @@ def freeze_axis(calculator: Any, name: str) -> None:
 
 
 def gas_scalar(
-    sim: SimSnap, field: str, target: Any, *, positive: bool = False, signed: bool = False, role: str | None = None
+    sim: SimSnap,
+    field: str | SimArray,
+    target: Any,
+    *,
+    positive: bool = False,
+    signed: bool = False,
+    role: str | None = None,
 ) -> np.ndarray:
-    """Read a supplied scalar field without deriving missing gas properties."""
-    name = role or field
+    """Read a supplied scalar name or an explicitly resolved, aligned gas field."""
+    name = role or (field if isinstance(field, str) else "Gas input")
     with sim.lazy_derive_off:
-        array = sim[field]
+        array = sim[field] if isinstance(field, str) else field
     if array.shape != (len(sim),) or np.asarray(array).dtype.kind not in "iuf":
         raise ValueError(f"{name} must contain one real value per particle.")
     values = np.asarray(array, dtype=float)

@@ -12,6 +12,7 @@ from pynbodyext.calculate import BinNDResult, CalcRuntime, CalculatorBase, Param
 from ._gas import gas_scalar, gas_volume, resolve_shell_params, shell_axis
 from .cgm import _ratio
 from .observables import _band_power, _grid
+from .species import check_gas_input
 
 __all__ = ["SpectroscopicTemperature"]
 
@@ -52,6 +53,7 @@ class SpectroscopicTemperature(PropertyBase[dict[str, Any]]):
     min_temperature and excludes max_temperature. Bare limits are in K.
 
     Supply electron and hydrogen nucleus number densities and a temperature.
+    Both number densities accept field names or matching GasSpecies.field inputs.
     The spectroscopic-like weight is ne² V (kT in keV)^(-3/4) with V=m/rho.
     Choose a hot range appropriate to the approximation. The result is a
     temperature proxy in K, without any detector response or spectral fit.
@@ -72,13 +74,15 @@ class SpectroscopicTemperature(PropertyBase[dict[str, Any]]):
     radial_edges: Param[Any] = Param(default=None, field_name="pos", kw_only=True)
     temperature_cuts: Param[Any] = Param(default=(), target_units="K", kw_only=True)
     los_axis: str | None = Param.static(default=None, kw_only=True)
-    electron_field: str = Param.static(default="ne", kw_only=True)
-    hydrogen_field: str = Param.static(default="nH", kw_only=True)
+    electron_field: Param[str | SimArray] = Param(default="ne", kw_only=True)
+    hydrogen_field: Param[str | SimArray] = Param(default="nH", kw_only=True)
     temperature_field: str = Param.static(default="temp", kw_only=True)
     xray_coefficient_field: str | None = Param.static(default=None, kw_only=True)
     emissivity_field: str | None = Param.static(default=None, kw_only=True)
 
     def __post_init__(self) -> None:
+        check_gas_input(self.electron_field, "ne")
+        check_gas_input(self.hydrogen_field, "nH")
         if (self.bins is None) == (self.radial_edges is None):
             raise ValueError("Specify exactly one of bins or radial_edges.")
         if isinstance(self.bins, CalculatorBase) and self.bins.scope.transforms:
@@ -87,7 +91,7 @@ class SpectroscopicTemperature(PropertyBase[dict[str, Any]]):
             raise ValueError("los_axis must be x, y or z.")
         if self.xray_coefficient_field is not None and self.emissivity_field is not None:
             raise ValueError("Specify only one X-ray field.")
-        fields = [self.electron_field, self.hydrogen_field, self.temperature_field]
+        fields = [self.temperature_field]
         fields.extend(v for v in (self.xray_coefficient_field, self.emissivity_field) if v is not None)
         if any(not isinstance(f, str) or not f.strip() for f in fields):
             raise ValueError("Gas field names must be nonempty strings.")
