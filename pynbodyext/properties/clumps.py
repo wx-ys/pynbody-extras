@@ -1,6 +1,6 @@
 """Connected image segments and density hierarchies of particle groups."""
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from typing import Any
 
 import numpy as np
@@ -20,6 +20,7 @@ from .observables import gas_projection_image
 __all__ = ["ImageClumps", "ParticleClumps", "segment_image"]
 
 _DENSITY = "Msol kpc^-3"
+_GroupKernel = Callable[..., tuple[np.ndarray, np.ndarray] | None]
 
 
 def segment_image(
@@ -98,6 +99,54 @@ def _components(xyz: np.ndarray, box_size: float | None, link: float) -> Iterato
         yield queue[:end]
 
 
+def _native_groups() -> _GroupKernel | None:
+    try:
+        from pynbodyext import _native
+    except ImportError:
+        return None
+    return getattr(_native, "clump_groups", None)
+
+
+def _particle_order(xyz: np.ndarray) -> np.ndarray | None:
+    """Borrow a private pynbody tree's permutation without touching the snapshot's SPH state."""
+    from pynbody.kdtree import KDTree
+
+    if not xyz.flags.aligned or not callable(getattr(KDTree, "serialize", None)):
+        return None
+    # pair_blocks omits coincident particles. Use the tree's spatial order
+    # for locality and walk only particles still eligible for the component.
+    tree = KDTree(xyz, np.broadcast_to(1.0, len(xyz)), leafsize=16, num_threads=1)
+    state = tree.serialize()
+    if not isinstance(state, tuple) or len(state) != 5:
+        return None
+    order = state[3]
+    if not isinstance(order, np.ndarray) or order.dtype != np.intp or order.shape != (len(xyz),):
+        return None
+    return order
+
+
+def _groups(
+    xyz: np.ndarray,
+    active: np.ndarray | None,
+    box: float | None,
+    link: float,
+    minimum: int,
+    kernel: _GroupKernel | None,
+    order: np.ndarray | None,
+) -> Iterator[np.ndarray]:
+    if kernel is not None and order is not None:
+        result = kernel(xyz, order, active, box, link, minimum)
+        if result is not None:
+            members, offsets = result
+            for i in range(len(offsets) - 1):
+                yield members[offsets[i] : offsets[i + 1]]
+            return
+    selected = np.flatnonzero(active) if active is not None else None
+    for group in _components(xyz if selected is None else xyz[selected], box, link):
+        if len(group) >= minimum:
+            yield group if selected is None else selected[group]
+
+
 @PropertyBase.dataclass
 class ParticleClumps(PropertyBase[dict[str, Any]]):
     """Find friends-of-friends groups and nested density contours.
@@ -165,8 +214,8 @@ class ParticleClumps(PropertyBase[dict[str, Any]]):
         if cuts.size and cuts[0] < 0:
             raise ValueError("density_thresholds must be nonnegative.")
         xyz, scale = coordinates(sim, params.box_size)
-        mass = gas_scalar(sim, "mass", "Msol")
-        density = gas_scalar(sim, params.density_field, _DENSITY) if cuts.size else None
+        mass = gas_scalar(sim, "mass", "Msol", readonly=True)
+        density = gas_scalar(sim, params.density_field, _DENSITY, readonly=True) if cuts.size else None
         labels = np.zeros((max(1, len(cuts)), len(sim)), dtype=np.intp)
         parents: list[int] = []
         counts: list[int] = []
@@ -174,14 +223,15 @@ class ParticleClumps(PropertyBase[dict[str, Any]]):
         masses: list[float] = []
         energies: dict[str, list[float]] = {key: [] for key in ("potential", "kinetic", "thermal", "total")}
         bound: list[bool] = []
+        kernel = _native_groups()
+        order = None
         for level, row in enumerate(labels):
-            selected = np.arange(len(sim)) if density is None else np.flatnonzero(density >= cuts[level])
-            if len(selected) < params.min_particles:
+            active = None if density is None else density >= cuts[level]
+            if (len(sim) if active is None else np.count_nonzero(active)) < params.min_particles:
                 break
-            for group in _components(xyz[selected], params.box_size, link):
-                if len(group) < params.min_particles:
-                    continue
-                members = selected[group]
+            if level == 0 and kernel is not None:
+                order = _particle_order(xyz)
+            for members in _groups(xyz, active, params.box_size, link, params.min_particles, kernel, order):
                 parents.append(int(labels[level - 1, members[0]]) if level else 0)
                 row[members] = len(parents)
                 counts.append(len(members))

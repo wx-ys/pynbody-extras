@@ -3,6 +3,7 @@
 import math
 from collections.abc import Hashable, Iterable, Iterator
 from dataclasses import dataclass
+from itertools import chain
 from typing import Any
 
 import numpy as np
@@ -18,6 +19,8 @@ from .neighbours import _check_dimension
 from .population import _array, _axis, _unit
 
 __all__ = ["NeighbourRedFraction", "PeriodicCorrelation", "neighbour_red_fraction", "periodic_correlation"]
+
+_PAIR_BUDGET = 8_192
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -46,7 +49,7 @@ class NeighbourRedFraction:
 
 def _weights(values: ArrayLike | None, size: int) -> np.ndarray:
     if values is None:
-        return np.ones(size)
+        return np.broadcast_to(1.0, size)
     w = _array(values, "weights", "1")
     if len(w) != size or np.any(w < 0) or not np.isfinite(w).all():
         raise ValueError("Provide one finite nonnegative weight per position.")
@@ -57,7 +60,8 @@ def _lengths(values: ArrayLike, primary: ArrayLike, name: str) -> np.ndarray:
     """Use the primary snapshot's cosmological context for the whole cube."""
     unit = _unit(values)
     scale = 1.0 if unit is None else _column_number(unit, primary, name)
-    return _array(values, name, vector=False) * scale
+    raw = _array(values, name, vector=False)
+    return raw if scale == 1 else raw * scale
 
 
 def _coordinates(values: ArrayLike, length: float, primary: ArrayLike) -> np.ndarray:
@@ -65,7 +69,12 @@ def _coordinates(values: ArrayLike, length: float, primary: ArrayLike) -> np.nda
     pos = _lengths(values, primary, "positions")
     if pos.ndim != 2 or pos.shape[1] != 3 or not np.isfinite(pos).all():
         raise ValueError("Expected finite (N, 3) positions.")
-    return (pos % length) % length
+    if not pos.size or (pos.min() >= 0 and pos.max() < length):
+        return pos
+    # A negative value just below zero can wrap to exactly the box length.
+    wrapped = np.remainder(pos, length)
+    wrapped[wrapped == length] = 0.0
+    return wrapped
 
 
 @dataclass(slots=True)
@@ -91,22 +100,45 @@ class _Pairs:
         eligible = np.where(self.excluded < 0, suffix[0], prefix[self.excluded] + suffix[self.excluded + 1])
         return math.fsum(self.w * eligible)
 
-    def batches(self, *, directed: bool) -> Iterator[tuple[int, np.ndarray, np.ndarray, np.ndarray]]:
-        """Yield one primary's in-range pairs, with bounded temporary memory."""
+    def batches(self, *, directed: bool) -> Iterator[tuple[np.ndarray, np.ndarray, np.ndarray]]:
+        """Yield complete primary rows in tree order, allowing one oversized row."""
+        if not len(self.primary) or not len(self.secondary):
+            return
         scale = np.ldexp(1.0, np.frexp(self.box)[1] - 1)
-        tree = cKDTree(self.secondary / scale, boxsize=self.box / scale)
+        tree = cKDTree(self.secondary if scale == 1 else self.secondary / scale, boxsize=self.box / scale)
+        query = tree.data if self.auto else (self.primary if scale == 1 else self.primary / scale)
         limit = np.nextafter(float(self.edges[-1]) / scale, np.inf)
-        for i, origin in enumerate(self.primary):
-            j = np.asarray(tree.query_ball_point(origin / scale, limit), dtype=np.intp)
-            j = j[j > i] if self.auto and not directed else j[j != self.excluded[i]]
+        counts = tree.query_ball_point(query, limit, return_length=True)
+        ends = np.cumsum(counts)
+        # Bound the number of candidates and the per-primary histogram workspace.
+        rows = max(1, _PAIR_BUDGET // self.axis.nbins)
+        stop = 0
+        while stop < len(query):
+            start = stop
+            budget = int(ends[start] - counts[start]) + _PAIR_BUDGET
+            stop = min(start + rows, max(start + 1, int(np.searchsorted(ends, budget, side="right"))))
+            i = np.repeat(np.arange(start, stop), counts[start:stop])
+            if not len(i):
+                continue
+            # The scalar query used tree traversal order, including for coincident points.
+            neighbours = tree.query_ball_point(query[start:stop], limit, return_sorted=False)
+            j = np.fromiter(chain.from_iterable(neighbours), np.intp, count=len(i))
+            del neighbours
+            keep = j > i if self.auto and not directed else j != self.excluded[i]
+            if not keep.all():
+                i, j = i[keep], j[keep]
             if not len(j):
                 continue
-            delta = np.abs(self.secondary[j] - origin)
-            distance = np.hypot.reduce(np.minimum(delta, self.box - delta), axis=1)
-            bins, valid = self.axis.assign(distance)
-            j = j[valid]
-            if j.size:
-                yield i, j, bins[valid], self.w[i] * self.v[j]
+            delta = self.secondary[j]
+            delta -= self.primary[i]
+            np.abs(delta, out=delta)
+            np.minimum(delta, self.box - delta, out=delta)
+            bins, valid = self.axis.assign(np.hypot.reduce(delta, axis=1))
+            del delta
+            if valid.all():
+                yield i, j, bins
+            elif valid.any():
+                yield i[valid], j[valid], bins[valid]
 
 
 def _pairs(
@@ -130,7 +162,7 @@ def _pairs(
         bounds = SimArray(bounds, unit, sim=getattr(positions, "sim", None))
     x = _coordinates(positions, box, positions)
     a = _weights(weights, len(x))
-    keys = _identities(ids, len(x))
+    keys = _identities(ids, len(x)) if ids is not None else ()
     if other is None:
         if other_ids is not None or other_weights is not None:
             raise ValueError("Secondary labels and weights require a secondary catalogue.")
@@ -148,6 +180,18 @@ def _pairs(
 
 def _divide(numerator: np.ndarray, denominator: np.ndarray) -> np.ndarray:
     return np.divide(numerator, denominator, out=np.full_like(numerator, np.nan), where=denominator > 0)
+
+
+def _add_rows(out: np.ndarray, primary: np.ndarray, bins: np.ndarray, products: np.ndarray) -> None:
+    """Match one bincount per primary followed by addition in catalogue order."""
+    if not len(primary):
+        return
+    n = len(out)
+    rows = primary - primary[0]
+    hist = np.bincount(rows * n + bins, products, minlength=(rows[-1] + 1) * n).reshape(-1, n)
+    hist[0] += out
+    np.add.accumulate(hist, axis=0, out=hist)
+    out[:] = hist[-1]
 
 
 def periodic_correlation(
@@ -178,9 +222,13 @@ def periodic_correlation(
     n = pairs.axis.nbins
     count = np.zeros(n, dtype=np.intp)
     observed = np.zeros(n)
-    for _, _, bins, products in pairs.batches(directed=False):
+    weighted = weights is not None or other_weights is not None
+    for i, j, bins in pairs.batches(directed=False):
         count += np.bincount(bins, minlength=n)
-        observed += np.bincount(bins, products, minlength=n)
+        if weighted:
+            _add_rows(observed, i, bins, pairs.w[i] * pairs.v[j])
+    if not weighted:
+        observed[:] = count
     total = pairs.total()
     r = np.asarray(pairs.edges) / pairs.box
     a, b = r[:-1], r[1:]
@@ -228,19 +276,39 @@ def neighbour_red_fraction(
     k = groups**3
     all_weights = np.zeros((k + 1, n))
     red_weights = np.zeros_like(all_weights)
+    weighted = weights is not None or other_weights is not None
     if groups:
         first = _regions(pairs.primary, pairs.box, groups)
-        second = _regions(pairs.secondary, pairs.box, groups)
-    for i, j, bins, products in pairs.batches(directed=True):
-        for region in range(-1, k):
-            if region == -1:
-                keep = slice(None)
-            elif region == first[i]:
-                continue
-            else:
-                keep = second[j] != region
-            all_weights[region] += np.bincount(bins[keep], products[keep], minlength=n)
-            red_weights[region] += np.bincount(bins[keep], products[keep] * flags[j[keep]], minlength=n)
+        second = first if pairs.auto else _regions(pairs.secondary, pairs.box, groups)
+    for i, j, bins in pairs.batches(directed=True):
+        red_mask = flags[j]
+        if weighted:
+            # Subtracting excluded weights can erase tiny surviving contributions.
+            products = pairs.w[i] * pairs.v[j]
+            red_products = products * red_mask
+            _add_rows(all_weights[-1], i, bins, products)
+            _add_rows(red_weights[-1], i, bins, red_products)
+            if groups:
+                a, b = first[i], second[j]
+                for region in range(k):
+                    keep = (a != region) & (b != region)
+                    ii, bb = i[keep], bins[keep]
+                    _add_rows(all_weights[region], ii, bb, products[keep])
+                    _add_rows(red_weights[region], ii, bb, red_products[keep])
+        else:
+            all_weights[-1] += np.bincount(bins, minlength=n)
+            red_weights[-1] += np.bincount(bins[red_mask], minlength=n)
+            if groups:
+                # Each pair is omitted once for each distinct endpoint region.
+                a, b = first[i], second[j]
+                diff = a != b
+                np.subtract.at(all_weights, (a, bins), 1)
+                np.subtract.at(all_weights, (b[diff], bins[diff]), 1)
+                np.subtract.at(red_weights, (a, bins), red_mask)
+                np.subtract.at(red_weights, (b[diff], bins[diff]), red_mask[diff])
+    if groups and not weighted:
+        all_weights[:-1] += all_weights[-1]
+        red_weights[:-1] += red_weights[-1]
     fraction = _divide(red_weights, all_weights)
     draws = fraction[:-1] if k else None
     error = np.std(draws, axis=0) * np.sqrt(k - 1) if draws is not None else None

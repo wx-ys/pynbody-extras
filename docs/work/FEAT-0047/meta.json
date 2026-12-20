@@ -1,0 +1,19 @@
+{
+  "id": "FEAT-0047",
+  "type": "feature",
+  "status": "review",
+  "title_en": "Accelerate conservative deposition, particle groups and catalogue statistics",
+  "title_zh": "加速守恒沉积、粒子分组与星系统计",
+  "owner": "",
+  "issue": 0,
+  "created": "2026-12-20",
+  "updated": "2026-12-21",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": ["FEAT-0043", "FEAT-0045", "FEAT-0046"],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

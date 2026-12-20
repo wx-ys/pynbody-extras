@@ -1,6 +1,6 @@
 """Stream fixed-bin particle statistics without retaining a global membership table."""
 
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from itertools import chain
 from os import PathLike
 from typing import Any, TypeAlias
@@ -123,8 +123,8 @@ def iter_hdf5_particles(
                 for name, (ds, component) in columns.items():
                     raw = ds[part] if component is None else ds[part, component]
                     unit, scale = conversion[name]
-                    values = raw if scale == 1 else np.asarray(raw, dtype=float) * scale
-                    chunk[name] = SimArray(values, unit)
+                    values = raw if scale == 1 else np.multiply(raw, scale, dtype=float)
+                    chunk[name] = SimArray(values, unit, copy=False)
                 yield chunk
 
 
@@ -150,7 +150,7 @@ def _axis(key: str, edges: tuple[Any, ...], unit: Any, include: bool) -> BinAxis
     return BinAxis(key, key, bounds[:-1], bounds[1:], include_rightmost=include, units=unit)
 
 
-def _column(chunk: _Chunk, name: str, unit: Any) -> np.ndarray:
+def _column(chunk: _Chunk, name: str, unit: Any, *, borrow_single: bool) -> np.ndarray:
     raw = chunk[name]
     _reject_masked(raw)
     arr = np.asarray(raw)
@@ -158,8 +158,11 @@ def _column(chunk: _Chunk, name: str, unit: Any) -> np.ndarray:
         raise ValueError(f"Provide a real scalar or vector per row for {name}.")
     context = raw.conversion_context() if hasattr(raw, "conversion_context") else {}
     scale = _unit(raw).ratio(unit, **context)
-    values = np.asarray(arr, dtype=float)
-    return values if scale == 1 else values * scale
+    if scale != 1:
+        return np.multiply(arr, scale, dtype=float)
+    if borrow_single and arr.dtype == np.float32:
+        return arr
+    return np.asarray(arr, dtype=float)
 
 
 def _groups(data: Mapping[str, np.ndarray], axes: tuple[BinAxis, ...]) -> tuple[np.ndarray, np.ndarray]:
@@ -218,8 +221,9 @@ class _Moments:
         larger_weight = np.maximum(old, weight)
         fraction = np.divide(np.minimum(old, weight), old + weight, out=np.zeros_like(weight), where=weight > 0)
         self.m2 += (delta * np.sqrt(larger_weight * fraction)) ** 2
-        self.mean = np.where(larger, block - delta * fraction, self.mean + delta * fraction)
-        self.origin = np.where(larger, origin, self.origin)
+        # Later native blocks hold references to these same accumulators.
+        self.mean[...] = np.where(larger, block - delta * fraction, self.mean + delta * fraction)
+        np.copyto(self.origin, origin, where=larger)
 
     def result(self, shape: tuple[int, ...], weight: np.ndarray, unit: Any, wunit: Any) -> dict[str, SimArray]:
         dims = (*shape, *self.mean.shape[1:])
@@ -227,13 +231,40 @@ class _Moments:
             weight = weight[:, None]
         variance = np.divide(self.m2, weight, out=np.full_like(self.m2, np.nan), where=weight > 0)
         return {
-            "sum": SimArray(self.total.reshape(dims), unit),
-            "weighted_sum": SimArray(self.weighted.reshape(dims), unit * wunit),
-            "mean": SimArray(np.where(weight > 0, self.origin + self.mean, np.nan).reshape(dims), unit),
-            "m2": SimArray(self.m2.reshape(dims), unit**2 * wunit),
-            "variance": SimArray(variance.reshape(dims), unit**2),
-            "std": SimArray(np.sqrt(variance).reshape(dims), unit),
+            "sum": SimArray(self.total.reshape(dims), unit, copy=False),
+            "weighted_sum": SimArray(self.weighted.reshape(dims), unit * wunit, copy=False),
+            "mean": SimArray(np.where(weight > 0, self.origin + self.mean, np.nan).reshape(dims), unit, copy=False),
+            "m2": SimArray(self.m2.reshape(dims), unit**2 * wunit, copy=False),
+            "variance": SimArray(variance.reshape(dims), unit**2, copy=False),
+            "std": SimArray(np.sqrt(variance).reshape(dims), unit, copy=False),
         }
+
+
+def _native_moments() -> Callable[..., None] | None:
+    try:
+        from pynbodyext import _native
+    except ImportError:
+        return None
+    return getattr(_native, "chunk_moments", None)
+
+
+def _add_numpy(
+    data: dict[str, np.ndarray],
+    bins: tuple[BinAxis, ...],
+    weight_field: str | None,
+    count: np.ndarray,
+    weight: np.ndarray,
+    moments: dict[str, _Moments],
+) -> None:
+    valid, group = _groups(data, bins)
+    count += np.bincount(group, minlength=len(count))
+    w = data[weight_field][valid] if weight_field is not None else np.ones(len(group))
+    if w.ndim != 1 or not np.isfinite(w).all() or np.any(w < 0):
+        raise ValueError("Weights must be finite nonnegative scalars.")
+    subtotal = np.bincount(group, weights=w, minlength=len(count)).astype(float, copy=False)
+    for name, moment in moments.items():
+        moment.add(data[name][valid], group, w, subtotal, weight)
+    weight += subtotal
 
 
 def chunked_profile(
@@ -274,30 +305,39 @@ def chunked_profile(
     count = np.zeros(int(np.prod(shape)), dtype=np.int64)
     weight = np.zeros(len(count))
     moments = {k: _Moments(len(count), np.shape(first[k])[1:]) for k in names}
+    native = _native_moments()
+    edges = tuple(np.asarray(axis.edges) for axis in bins)
+    states = [(m.origin, m.mean, m.m2, m.total, m.weighted) for m in moments.values()]
     total = 0
     blocks = chain((first,), stream)
     del first
     for chunk in blocks:
-        data = {k: _column(chunk, k, u) for k, u in targets.items()}
-        valid, group = _groups(data, bins)
-        total += len(valid)
-        count += np.bincount(group, minlength=len(count))
-        w = data[weight_field][valid] if weight_field is not None else np.ones(len(group))
-        if w.ndim != 1 or not np.isfinite(w).all() or np.any(w < 0):
-            raise ValueError("Weights must be finite nonnegative scalars.")
-        subtotal = np.bincount(group, weights=w, minlength=len(count)).astype(float, copy=False)
-        for name, moment in moments.items():
-            moment.add(data[name][valid], group, w, subtotal, weight)
-        weight += subtotal
+        data = {k: _column(chunk, k, u, borrow_single=native is not None) for k, u in targets.items()}
+        total += len(data[bins[0].alias])
+        if native is None or not all(a.flags.aligned for a in data.values()):
+            _add_numpy(
+                {k: np.asarray(v, dtype=float) for k, v in data.items()}, bins, weight_field, count, weight, moments
+            )
+        else:
+            native(
+                [data[axis.alias] for axis in bins],
+                edges,
+                include_rightmost,
+                None if weight_field is None else data[weight_field],
+                [data[k] for k in names],
+                count,
+                weight,
+                states,
+            )
     wunit = targets[weight_field] if weight_field is not None else units.Unit("1")
     return {
         "axes": tuple(axis.alias for axis in bins),
-        "edges": tuple(SimArray(axis.edges, axis.units) for axis in bins),
+        "edges": tuple(SimArray(e, axis.units, copy=False) for e, axis in zip(edges, bins, strict=True)),
         "include_rightmost": tuple(axis.include_rightmost for axis in bins),
         "total_count": total,
         "excluded_count": total - int(count.sum()),
         "count": count.reshape(shape),
-        "weight": SimArray(weight.reshape(shape), wunit),
+        "weight": SimArray(weight.reshape(shape), wunit, copy=False),
         "weight_field": weight_field,
         "fields": {k: m.result(shape, weight, targets[k], wunit) for k, m in moments.items()},
     }

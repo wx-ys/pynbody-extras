@@ -8,5 +8,8 @@ void register_percentile(pybind11::module_& m);
 void register_ellipsoid(pybind11::module_& m);
 void register_grid_projection(pybind11::module_& m);
 void register_ppv(pybind11::module_& m);
+void register_deposition(pybind11::module_& m);
+void register_clumps(pybind11::module_& m);
+void register_chunk_moments(pybind11::module_& m);
 
 }  // namespace measurements
