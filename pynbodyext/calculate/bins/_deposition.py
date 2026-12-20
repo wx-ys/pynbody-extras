@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from itertools import product
 from typing import TYPE_CHECKING, Any
 
@@ -13,7 +13,7 @@ from pynbody.array import SimArray
 from pynbodyext.util.arrays import physical_unit as _physical_unit
 
 from ._gas_maps import _edges_kpc
-from ._radial import gas_scalar
+from ._radial import _readonly_column, gas_scalar
 from ._sph_geometry import SPATIAL
 from ._sph_scatter import kernel_weights
 
@@ -26,7 +26,9 @@ _Pairs = Iterator[tuple[np.ndarray, np.ndarray, np.ndarray]]
 _BATCH = 131072
 
 
-def _read(sim: SimSnap, name: str, target: str | None, *, allow_missing: bool = False) -> tuple[np.ndarray, Any]:
+def _read(
+    sim: SimSnap, name: str, target: str | None, *, allow_missing: bool = False, readonly: bool = False
+) -> tuple[np.ndarray, Any]:
     with sim.lazy_derive_off:
         array = sim[name]
     if array.shape[:1] != (len(sim),) or np.asarray(array).dtype.kind not in "iuf":
@@ -35,7 +37,8 @@ def _read(sim: SimSnap, name: str, target: str | None, *, allow_missing: bool = 
     if target is None:
         target = {"mass": "Msol", "rho": "Msol kpc^-3", "vel": "km s^-1", "pos": "kpc"}.get(name)
     unit = _physical_unit(source) if target is None else units.Unit(target)
-    values = np.asarray(array, dtype=float) * source.ratio(unit, **sim.conversion_context())
+    scale = source.ratio(unit, **sim.conversion_context())
+    values = _readonly_column(np.asarray(array), scale) if readonly else np.asarray(array, dtype=float) * scale
     if not allow_missing and not np.isfinite(values).all():
         raise ValueError(f"{name} must be finite.")
     return values, unit
@@ -146,9 +149,15 @@ def _scale(values: np.ndarray, weight: np.ndarray) -> np.ndarray:
     return values * weight.reshape((-1,) + (1,) * (values.ndim - 1))
 
 
-def _accumulate(values: np.ndarray, pairs: _Pairs, n: int, weights: np.ndarray | None) -> tuple[np.ndarray, np.ndarray]:
-    total = np.zeros((n, *values.shape[1:]))
-    norm = np.zeros(n)
+def _accumulate(
+    values: np.ndarray,
+    pairs: _Pairs,
+    n: int,
+    weights: np.ndarray | None,
+    *,
+    initial: tuple[np.ndarray, np.ndarray] | None = None,
+) -> tuple[np.ndarray, np.ndarray]:
+    total, norm = initial if initial is not None else (np.zeros((n, *values.shape[1:])), np.zeros(n))
     for row, cell, fraction in pairs:
         factor = fraction if weights is None else fraction * weights[row]
         np.add.at(total, cell, _scale(values[row], factor))
@@ -161,6 +170,76 @@ def _accumulate(values: np.ndarray, pairs: _Pairs, n: int, weights: np.ndarray |
 def _mean(total: np.ndarray, norm: np.ndarray) -> np.ndarray:
     den = norm.reshape((-1,) + (1,) * (total.ndim - 1))
     return np.divide(total, den, out=np.full_like(total, np.nan), where=den > 0)
+
+
+def _native_deposition() -> Callable[..., tuple[np.ndarray, np.ndarray, np.ndarray] | None] | None:
+    try:
+        from pynbodyext import _native
+    except ImportError:
+        return None
+    return getattr(_native, "sph_deposit", None)
+
+
+def _positions(
+    columns: tuple[np.ndarray, ...], selection: np.ndarray | slice, edges: tuple[np.ndarray, ...], periodic: bool
+) -> np.ndarray:
+    points = np.column_stack([col[selection] for col in columns])
+    if periodic:
+        for col, edge in zip(points.T, edges, strict=True):
+            col[:] = (col - edge[0]) % (edge[-1] - edge[0]) + edge[0]
+    return points
+
+
+def _assign(
+    sim: SimSnap,
+    axes: tuple[str, ...],
+    edges: tuple[np.ndarray, ...],
+    measure: np.ndarray,
+    group: np.ndarray,
+    values: np.ndarray,
+    weights: np.ndarray | None,
+    method: str,
+    smooth_field: str,
+    periodic: bool,
+    batch: int,
+) -> tuple[np.ndarray, np.ndarray]:
+    pairs: _Pairs
+    if method == "ngp" and not periodic:
+        rows = np.flatnonzero(group >= 0)
+        pairs = iter([(rows, group[rows], np.ones(len(rows)))])
+        return _accumulate(values, pairs, measure.size, weights)
+
+    columns = tuple(gas_scalar(sim, key, "kpc", signed=True, readonly=True) for key in axes)
+    if method == "sph":
+        h = gas_scalar(sim, smooth_field, "kpc", positive=True, readonly=True)
+        kernel = _native_deposition()
+        if kernel is not None and len(edges) in (2, 3) and values.ndim <= 2 and group.dtype == np.intp:
+            projected = None
+            if len(edges) == 2:
+                from pynbody.sph.kernels import CubicSplineKernel
+
+                projected = np.asarray(CubicSplineKernel().projection().get_samples(), dtype=float)
+            result = kernel(
+                columns, h, edges, measure, periodic, values, weights, projected, None if periodic else group
+            )
+            if result is not None:
+                total, norm, missing = result
+                # As in _sph_stencil, resolve subcell misses by CIC only after
+                # all particles with sampled supports, preserving summation order.
+                pairs = iter(())
+                if len(missing):
+                    points = _positions(columns, missing, edges, periodic)
+                    cic = _stencil(points, edges, "cic", periodic, batch=batch)
+                    pairs = ((missing[row], cell, weight) for row, cell, weight in cic)
+                return _accumulate(values, pairs, measure.size, weights, initial=(total, norm))
+
+    keep = slice(None) if periodic else group >= 0
+    points = _positions(columns, keep, edges, periodic)
+    if method == "sph":
+        pairs = _sph_stencil(points, h[keep], edges, measure, periodic, batch=batch)
+    else:
+        pairs = _stencil(points, edges, method, periodic, batch=batch)
+    return _accumulate(values[keep], pairs, measure.size, None if weights is None else weights[keep])
 
 
 def validate_options(method: str, periodic: bool) -> None:
@@ -193,31 +272,18 @@ def deposit_fields(
         measure = np.multiply.outer(measure, np.diff(edge))
     if not np.isfinite(measure).all() or np.any(measure <= 0):
         raise ValueError("Cell measures must be positive and finite.")
-    values, unit = _read(sim, field, field_units)
+    values, unit = _read(sim, field, field_units, readonly=True)
     if scalar_only and values.ndim != 1:
         raise ValueError("Deposit queries require a scalar field. Use ParticleDeposit for vectors.")
     weights = None
     if weight_field is not None:
-        weights, wunit = _read(sim, weight_field, None)
+        weights, wunit = _read(sim, weight_field, None, readonly=True)
         if weights.ndim != 1 or np.any(weights < 0):
             raise ValueError("A weight field must consist of nonnegative scalars.")
     group = bins.model.particle_bin
     if group is None:
         raise ValueError("Depositing a field requires particle membership.")
-    keep = np.ones(len(sim), dtype=bool) if periodic else group >= 0
-    if method == "ngp" and not periodic:
-        pairs = iter([(np.arange(keep.sum()), group[keep], np.ones(keep.sum()))])
-    else:
-        points = np.column_stack([gas_scalar(sim, key, "kpc", signed=True)[keep] for key in axes])
-        if periodic:
-            for col, edge in zip(points.T, edges, strict=True):
-                col[:] = (col - edge[0]) % (edge[-1] - edge[0]) + edge[0]
-        if method == "sph":
-            h = gas_scalar(sim, smooth_field, "kpc", positive=True)[keep]
-            pairs = _sph_stencil(points, h, edges, measure, periodic, batch=batch)
-        else:
-            pairs = _stencil(points, edges, method, periodic, batch=batch)
-    total, norm = _accumulate(values[keep], pairs, bins.nbins, None if weights is None else weights[keep])
+    total, norm = _assign(sim, axes, edges, measure, group, values, weights, method, smooth_field, periodic, batch)
     shape = (*measure.shape, *values.shape[1:])
     lengths = tuple(SimArray(e, "kpc") for e in edges)
     result: dict[str, Any] = {
@@ -226,15 +292,17 @@ def deposit_fields(
         "periodic": periodic,
         "method": method,
         "include_rightmost": tuple(a.include_rightmost for a in bins.axes),
-        "cell_measure": SimArray(measure, units.kpc**bins.ndim),
+        "cell_measure": SimArray(measure, units.kpc**bins.ndim, copy=False),
     }
     for name, axis, edge in zip(SPATIAL[: bins.ndim], axes, lengths, strict=True):
         result[f"{name}_axis"] = axis
         result[f"{name}_edges"] = edge
     if weights is None:
-        result["values"] = SimArray(total.reshape(shape), unit)
-        result["density"] = SimArray(_scale(total, 1.0 / measure.ravel()).reshape(shape), unit / units.kpc**bins.ndim)
+        result["values"] = SimArray(total.reshape(shape), unit, copy=False)
+        result["density"] = SimArray(
+            _scale(total, 1.0 / measure.ravel()).reshape(shape), unit / units.kpc**bins.ndim, copy=False
+        )
     else:
-        result["weight"] = SimArray(norm.reshape(measure.shape), wunit)
-        result["values"] = SimArray(_mean(total, norm).reshape(shape), unit)
+        result["weight"] = SimArray(norm.reshape(measure.shape), wunit, copy=False)
+        result["values"] = SimArray(_mean(total, norm).reshape(shape), unit, copy=False)
     return result
