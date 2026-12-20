@@ -1,5 +1,6 @@
 """Mass-weighted shapes and kinetic support in the supplied particle frame."""
 
+from collections.abc import Callable
 from typing import Any, Literal
 
 import numpy as np
@@ -76,24 +77,43 @@ class KappaCo(PropertyBase[float]):
         return min(float(prograde / total), 1.0) if total > 0 else float("nan")
 
 
+def _native_selector() -> Callable[..., np.ndarray | None] | None:
+    """Older wheels and installations without C++ keep the NumPy selector."""
+    try:
+        from pynbodyext import _native
+    except ImportError:
+        return None
+    return getattr(_native, "ellipsoid_indices", None)
+
+
 def _fit_shell(xyz: np.ndarray, mass: np.ndarray, index: int, params: Any, result: dict[str, Any]) -> None:
     bins = params.bins
     low, high = float(bins.mins[index]), float(bins.maxs[index])
     closed = index == bins.nbins - 1 and bins.axes[0].include_rightmost
     frame = np.eye(3)
     ratios = np.ones(3)
+    select = _native_selector()
     for iteration in range(1, params.max_iterations + 1):
-        radius = np.hypot.reduce((xyz @ frame) / ratios, axis=1)
-        if params.shell == "volume":
-            radius *= np.cbrt(ratios.prod())
-        selected = (radius >= low) & ((radius <= high) if closed else (radius < high))
-        count = np.count_nonzero(selected)
+        factor = np.cbrt(ratios.prod()) if params.shell == "volume" else 1.0
+        selected = select(xyz, frame, ratios, low, high, factor) if select is not None else None
+        if selected is None:
+            # The native selector declines ambiguous edges. Replay the whole
+            # matrix operation so even the BLAS reduction order stays the same.
+            xyz = np.ascontiguousarray(xyz)
+            radius = np.hypot.reduce((xyz @ frame) / ratios, axis=1)
+            if params.shell == "volume":
+                radius *= factor
+            selected = (radius >= low) & ((radius <= high) if closed else (radius < high))
+            count = int(np.count_nonzero(selected))
+        else:
+            count = len(selected)
         result["count"][index] = count
         result["iterations"][index] = iteration
         if count < params.min_particles:
             return
         x = xyz[selected]
         w = mass[selected]
+        del selected
         scale = np.max(np.abs(x))
         if scale == 0:
             return
@@ -101,7 +121,8 @@ def _fit_shell(xyz: np.ndarray, mass: np.ndarray, index: int, params: Any, resul
         # to the axes, without squaring the condition number of a thin shell.
         x /= scale
         x *= np.sqrt(w / w.max())[:, None]
-        _, lengths, vt = np.linalg.svd(x, full_matrices=False)
+        # Release the unused N by 3 matrix of left singular vectors immediately.
+        lengths, vt = np.linalg.svd(x, full_matrices=False)[1:]
         if lengths[-1] <= 8 * np.finfo(float).eps * lengths[0]:
             return
         new = lengths / lengths[0]
@@ -167,12 +188,18 @@ class EllipsoidProfile(PropertyBase[dict[str, Any]]):
         if bins.axes[0].prop != "r" or np.any(bins.mins < 0) or not np.isfinite(bins.maxs).all():
             raise ValueError("bins must define finite nonnegative spherical radii.")
         xyz = _vectors(sim, "pos", "kpc")
-        mass = gas_scalar(sim, "mass", "Msol")
-        positive = mass > 0
-        xyz, mass = xyz[positive], mass[positive]
+        mass = gas_scalar(sim, "mass", "Msol", readonly=True)
         context = sim.conversion_context()
         # A supplied radial field can use a different length unit from pos.
-        xyz *= sim["pos"].units.ratio(bins.mins.units, **context)
+        scale = sim["pos"].units.ratio(bins.mins.units, **context)
+        positive = mass > 0
+        if not positive.all():
+            xyz, mass = xyz[positive], mass[positive]
+            if scale != 1:
+                xyz *= scale
+        elif scale != 1:
+            # The full float64 array can be a borrowed (possibly strided) view.
+            xyz = xyz * scale
         size = bins.nbins
         result = {
             "profile_definition": {"shell": params.shell, "include_rightmost": bins.axes[0].include_rightmost},

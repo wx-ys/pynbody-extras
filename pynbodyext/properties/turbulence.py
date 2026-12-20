@@ -240,7 +240,9 @@ class LocalGasDynamics(PropertyBase[dict[str, Any]]):
         return result
 
 
-def _pairs(xyz: np.ndarray, box: float | None, radius: float) -> Iterator[tuple[np.ndarray, np.ndarray]]:
+def _scipy_pairs(
+    xyz: np.ndarray, box: float | None, radius: float
+) -> Iterator[tuple[np.ndarray, np.ndarray, np.ndarray]]:
     """Yield unique pairs in batches of neighbouring points, at least one query at a time."""
     tree = cKDTree(xyz, boxsize=box)
     counts = tree.query_ball_point(xyz, radius, return_length=True)
@@ -253,8 +255,37 @@ def _pairs(xyz: np.ndarray, box: float | None, radius: float) -> Iterator[tuple[
         right = np.concatenate(tree.query_ball_point(xyz[start:stop], radius))
         unique = left < right
         if unique.any():
-            yield left[unique], right[unique]
+            i, j = left[unique], right[unique]
+            yield i, j, minimum_image(xyz[j] - xyz[i], box)
         start = stop
+
+
+def _pairs(xyz: np.ndarray, box: float | None, radius: float) -> Iterator[tuple[np.ndarray, np.ndarray, np.ndarray]]:
+    """Stream each unordered pair once. Borrowed blocks expire on the next iteration."""
+    from pynbody.kdtree import KDTree
+
+    n = len(xyz)
+    if n < 2:
+        return
+    # The upstream tree squares the search radius and can shift coordinates
+    # by a box length. Keep the previous path outside its safe numeric range.
+    scale = max(radius, float(box)) if box is not None else radius
+    limits = np.finfo(float)
+    if radius < np.sqrt(limits.tiny) or scale > np.sqrt(limits.max) / 2:
+        yield from _scipy_pairs(xyz, box, radius)
+        return
+
+    # A private tree keeps the snapshot's SPH smoothing and tree intact.
+    # Mass is unused. Both constant columns are read-only zero-stride views.
+    tree = KDTree(np.require(xyz, requirements=["A"]), np.broadcast_to(1.0, n), boxsize=box, num_threads=1)
+    # Round outwards for the search. Moving the centre to a periodic image
+    # can shift the separation by a few ulps of the box length.
+    support = radius + 16 * limits.eps * scale
+    tree.set_array_ref("smooth", np.broadcast_to(support / 2, n))
+    blocksize = min(_BATCH, n * (n - 1) // 2)
+    for i, j, dr, _ in tree.pair_blocks(mode="symmetric", blocksize=blocksize, num_threads=1, reuse_buffer=True):
+        # Preserve the displacement-first rounding and half-box tie rule.
+        yield i, j, dr if box is None else minimum_image(xyz[j] - xyz[i], box)
 
 
 @PropertyBase.dataclass
@@ -293,17 +324,17 @@ class VelocityStructureFunction(PropertyBase[dict[str, np.ndarray]]):
             raise ValueError("separation_edges must contain at least two nonnegative lengths.")
         axis = BinAxis("separation", "separation", edges[:-1], edges[1:], include_rightmost=False)
         xyz, scale = coordinates(sim, params.box_size)
-        vel = _physical(sim, "vel", "km s^-1")
+        vel = _physical(sim, "vel", "km s^-1", readonly=True)
         count = np.zeros(len(edges) - 1, dtype=np.int64)
         sums = {key: np.zeros(len(count)) for key in ("total", "longitudinal", "transverse")}
-        for left, right in _pairs(xyz, params.box_size, edges[-1]):
-            dr = minimum_image(xyz[right] - xyz[left], params.box_size)
+        for left, right, dr in _pairs(xyz, params.box_size, edges[-1]):
             lag = np.linalg.norm(dr, axis=1)
             bins, _ = axis.assign(lag)
             keep = (lag > 0) & (bins >= 0)
-            index = bins[keep]
-            direction = dr[keep] / lag[keep, None]
-            dv = vel[right[keep]] - vel[left[keep]]
+            selected = slice(None) if keep.all() else keep
+            index = bins[selected]
+            direction = dr[selected] / lag[selected, None]
+            dv = vel[right[selected]] - vel[left[selected]]
             along = np.einsum("ij,ij->i", dv, direction)
             increments = {
                 "total": np.linalg.norm(dv, axis=1),

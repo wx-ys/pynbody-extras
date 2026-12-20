@@ -120,10 +120,8 @@ class BuildExt(build_ext):
         super().build_extensions()
 
 
-# Optional C++ extension providing high-performance implementations
-# for tree and gravity operations. When a C++ compiler is not
-# available, installation will fall back to the pure-Python package
-# without this extension (optional=True, matching the old Rust behavior).
+# The optional extension groups gravity, image scattering and particle
+# measurements. Measurements also have NumPy implementations.
 # OpenMP is added by BuildExt when the compiler supports it (Linux: -fopenmp;
 # macOS: Homebrew libomp; MSVC: /openmp); otherwise it builds single-threaded.
 ext_modules = [
@@ -134,6 +132,7 @@ ext_modules = [
             *[str(p) for p in (ROOT / "cpp" / "gravity").glob("*.cpp")],
             *[str(p) for p in (ROOT / "cpp" / "gravity" / "multipole").glob("*.cpp")],
             *[str(p) for p in (ROOT / "cpp" / "image").glob("*.cpp")],
+            *[str(p) for p in (ROOT / "cpp" / "measurements").glob("*.cpp")],
         ],
         include_dirs=[str(ROOT / "cpp")],
         cxx_std=17,
