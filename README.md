@@ -206,6 +206,12 @@ stellar birth masses to recent SFR, disk winds and mass loading. They also
 cover aperture kinematics, ion columns, hot-gas temperature estimators
 and comparisons around mergers or sustained changes in star formation.
 
+### Particle blocks, adaptive grids and light cones
+
+[Run the particle and grid examples](docs/grids_and_lightcones.md) to measure
+fixed-bin profiles from HDF5 slices, exchange aligned fields with sky coordinates,
+sample an adaptive volume and integrate snapshot shells with coverage maps.
+
 ### Projected observables, flows and statistics
 
 [Run the analysis examples](docs/observations_and_flows.md) to measure X-ray fluxes,

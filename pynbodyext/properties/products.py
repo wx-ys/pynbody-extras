@@ -158,6 +158,24 @@ def _blocks(region: _Region, chunks: _Chunks) -> Iterator[_Region]:
         yield tuple(slice(k, min(k + c, i.stop)) for k, c, i in zip(origin, chunks, region, strict=True))
 
 
+def _write_layout(file: Any, grid: _Layout, result: Mapping[str, Any]) -> None:
+    file.attrs["complete"] = False
+    file.attrs["product_field"] = grid.field
+    file.attrs["axes"] = grid.axes
+    file.attrs["periodic"] = bool(result.get("periodic", False))
+    for i, edge in enumerate(grid.edges):
+        file.create_dataset(f"axis{i}_edges", data=np.asarray(edge)).attrs["units"] = _unit_text(edge.units)
+    if "include_rightmost" in result:
+        file.attrs["include_rightmost"] = result["include_rightmost"]
+    for key in _TAGS:
+        if key in result:
+            file.attrs[key] = result[key]
+    for key in _PPV_SCALARS:
+        if key in result:
+            _reject_masked(result[key])
+            file.create_dataset(key, data=np.asarray(result[key])).attrs["units"] = _unit_text(_unit(result[key]))
+
+
 def write_product(
     result: Mapping[str, Any], path: _Path, *, field: str | None = None, chunks: _Chunks | None = None
 ) -> None:
@@ -182,21 +200,7 @@ def write_product(
             raise ValueError(f"Expected a field with shape {grid.shape}.")
     size = _chunk_size(chunks, grid.shape)
     with h5py.File(path, "x") as file:
-        file.attrs["complete"] = False
-        file.attrs["product_field"] = grid.field
-        file.attrs["axes"] = grid.axes
-        file.attrs["periodic"] = bool(result.get("periodic", False))
-        for i, edge in enumerate(grid.edges):
-            file.create_dataset(f"axis{i}_edges", data=np.asarray(edge)).attrs["units"] = _unit_text(edge.units)
-        if "include_rightmost" in result:
-            file.attrs["include_rightmost"] = result["include_rightmost"]
-        for key in _TAGS:
-            if key in result:
-                file.attrs[key] = result[key]
-        for key in _PPV_SCALARS:
-            if key in result:
-                _reject_masked(result[key])
-                file.create_dataset(key, data=np.asarray(result[key])).attrs["units"] = _unit_text(_unit(result[key]))
+        _write_layout(file, grid, result)
         dataset = None
         for slices in _blocks(grid.region(None), size):
             block = source(slices) if callable(source) else source[slices]
@@ -211,7 +215,7 @@ def write_product(
         file.attrs["complete"] = True
 
 
-def _read_layout(file: Any, field: str | None) -> _Layout:
+def _read_layout(file: Any, field: str | None, *, allow_vector: bool = False) -> _Layout:
     if not file.attrs.get("complete", True):
         raise ValueError("Incomplete grid product.")
     if "product_field" in file.attrs:
@@ -224,13 +228,33 @@ def _read_layout(file: Any, field: str | None) -> _Layout:
         name = "cube"
         axes = (file.attrs["x_axis"], file.attrs["y_axis"], "velocity")
         keys = ("x_edges", "y_edges", "velocity_edges")
+    if field is not None and field in file.attrs.get("product_fields", ()):
+        name = field
     if field is not None and name != field:
         raise ValueError(f"This file stores field {name!r}.")
     edges = tuple(SimArray(file[key][:], file[key].attrs["units"]) for key in keys)
     grid = _layout({"axes": axes, "edges": edges}, name)
-    if file[name].shape != grid.shape:
+    if file[name].shape != grid.shape and not (allow_vector and file[name].shape == (*grid.shape, 3)):
         raise ValueError("Stored shape and axis lengths differ.")
     return grid
+
+
+def _coordinates(
+    result: dict[str, Any], grid: _Layout, slices: _Region, edges: tuple[SimArray, ...], right: Any
+) -> None:
+    # A cut through an interior edge cannot claim the next cell's lower boundary.
+    result["include_rightmost"] = tuple(
+        bool(inclusive and part.stop == n) for part, n, inclusive in zip(slices, grid.shape, right, strict=True)
+    )
+    for i, name in enumerate(grid.axes):
+        if name == "velocity":
+            result["velocity_edges"] = edges[i]
+        elif i < len(_XYZ):
+            result[_XYZ[i] + "_edges"] = edges[i]
+            result[_XYZ[i] + "_axis"] = name
+    if len(edges) >= 2 and all(n in _XYZ for n in grid.axes[:2]) and grid.field != "pixel_area":
+        area = np.outer(np.diff(np.asarray(edges[0])), np.diff(np.asarray(edges[1])))
+        result["pixel_area"] = SimArray(area, "kpc^2")
 
 
 def _read(file: Any, grid: _Layout, slices: _Region) -> dict[str, Any]:
@@ -245,20 +269,7 @@ def _read(file: Any, grid: _Layout, slices: _Region) -> dict[str, Any]:
         grid.field: data,
         "periodic": bool(file.attrs.get("periodic", False)) and slices == grid.region(None),
     }
-    # A cut through an interior edge cannot claim the next cell's lower boundary.
-    right = file.attrs.get("include_rightmost", (True,) * len(grid.axes))
-    result["include_rightmost"] = tuple(
-        bool(inclusive and part.stop == n) for part, n, inclusive in zip(slices, grid.shape, right, strict=True)
-    )
-    for i, name in enumerate(grid.axes):
-        if name == "velocity":
-            result["velocity_edges"] = edges[i]
-        elif i < len(_XYZ):
-            result[_XYZ[i] + "_edges"] = edges[i]
-            result[_XYZ[i] + "_axis"] = name
-    if len(edges) >= 2 and all(n in _XYZ for n in grid.axes[:2]) and grid.field != "pixel_area":
-        area = np.outer(np.diff(np.asarray(edges[0])), np.diff(np.asarray(edges[1])))
-        result["pixel_area"] = SimArray(area, "kpc^2")
+    _coordinates(result, grid, slices, edges, file.attrs.get("include_rightmost", (True,) * len(grid.axes)))
     for key in _TAGS:
         if key in file.attrs:
             result[key] = file.attrs[key]
@@ -392,8 +403,15 @@ def write_fits(result: Mapping[str, Any], path: _Path, *, field: str | None = No
         raise ValueError("FITS requires a positive, finite unit scale.")
     if not unit.is_dimensionless():
         cards.append(_fits_card("BUNIT", _fits_unit(unit)))
+    cards.extend(_fits_axes(grid, steps))
+    with open(path, "xb") as file:
+        _write_image(file, cards, data, factor)
+
+
+def _fits_axes(grid: _Layout, steps: np.ndarray, *, spectral: bool = False) -> list[str]:
+    cards = []
     for i, (name, edge, step) in enumerate(zip(grid.axes, grid.edges, steps, strict=True), 1):
-        cards.append(_fits_card(f"CTYPE{i}", "LINEAR"))
+        cards.append(_fits_card(f"CTYPE{i}", "VELO" if spectral and name == "velocity" else "LINEAR"))
         cards.append(_fits_card(f"CNAME{i}", name))
         scale = edge.units.ratio("1") if edge.units.is_dimensionless() else float(edge.units)
         if not edge.units.is_dimensionless():
@@ -401,15 +419,18 @@ def write_fits(result: Mapping[str, Any], path: _Path, *, field: str | None = No
         cards.append(_fits_card(f"CRPIX{i}", 1.0))
         cards.append(_fits_card(f"CRVAL{i}", float((edge[0] + step / 2) * scale)))
         cards.append(_fits_card(f"CDELT{i}", float(step * scale)))
+    return cards
+
+
+def _write_image(file: Any, cards: list[str], data: np.ndarray, factor: float) -> None:
     header = ("".join(cards) + "END").encode("ascii")
-    with open(path, "xb") as file:
-        file.write(header + b" " * (-len(header) % 2880))
-        # The first axis must vary fastest on disk. Iterate over bounded
-        # buffers to avoid a second full-size, transposed copy of the cube.
-        with np.nditer(data, flags=["external_loop", "buffered"], order="F", buffersize=65536) as iterator:
-            for block in iterator:
-                file.write((np.asarray(block, dtype=float) * factor).astype(">f8").tobytes())
-        file.write(b"\0" * (-(data.size * 8) % 2880))
+    file.write(header + b" " * (-len(header) % 2880))
+    # The first axis must vary fastest on disk. Iterate over bounded
+    # buffers to avoid a second full-size, transposed copy of the cube.
+    with np.nditer(data, flags=["external_loop", "buffered"], order="F", buffersize=65536) as iterator:
+        for block in iterator:
+            file.write((np.asarray(block, dtype=float) * factor).astype(">f8").tobytes())
+    file.write(b"\0" * (-(data.size * 8) % 2880))
 
 
 def _k_axis(k_edges: Any, frequency: list[np.ndarray]) -> BinAxis:

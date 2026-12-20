@@ -30,6 +30,7 @@ from .environment import (
 from .equilibrium import HaloEquilibrium
 from .events import EvolutionEvent, merger_changes, threshold_crossings
 from .evolution import SpinChange, spin_flips
+from .field_products import read_fields, sky_coordinates, write_fields
 from .fields import GridSample, ParticleDeposit, SPHSample, sample_grid
 from .flows import MassLoading, PlanarTransport, RadialMassFlux, RadialTransport
 from .freefall import FreeFallProfile
@@ -38,7 +39,9 @@ from .grid_rays import GridRay, OffAxisProjection, grid_ray, off_axis_projection
 from .inertia import InertiaTensor, PrincipalAxes
 from .jeans import JeansAnalysis, jeans_scales
 from .kinematics import ProjectedKinematics, combine_kinematics
+from .leaf_grid import LeafGrid, leaf_deposit, leaf_gradient, leaf_ray, leaf_sample
 from .lensing import LensingMap, LensingProfile, lensing_geometry, lensing_map, lensing_profile
+from .lightcone import lightcone_projection, lightcone_shells
 from .line_profiles import voigt_spectrum
 from .magnetism import CosmicRayPressure, DiscMagneticField, MagneticDiagnostics
 from .matching import ControlMatch, StratifiedSample, match_controls, stratified_sample
@@ -53,6 +56,7 @@ from .membership import (
 from .neighbours import NeighbourEnvironment, neighbour_environment
 from .observables import GasProjection, gas_projection_image
 from .observation import XRayObservation, absorption_path, observation_geometry, survey_volume, xray_observation
+from .particle_chunks import ChunkedProfile, chunked_profile, iter_hdf5_particles, iter_particle_chunks
 from .photometry import StellarPhotometry, isophote_shape
 from .population import (
     ConditionalPercentiles,
@@ -111,6 +115,20 @@ from .winds import WindProfile
 from .xray import XRayBands, xray_band_table
 
 __all__ = [
+    "ChunkedProfile",
+    "chunked_profile",
+    "iter_particle_chunks",
+    "iter_hdf5_particles",
+    "write_fields",
+    "read_fields",
+    "sky_coordinates",
+    "LeafGrid",
+    "leaf_deposit",
+    "leaf_sample",
+    "leaf_ray",
+    "leaf_gradient",
+    "lightcone_shells",
+    "lightcone_projection",
     "observation_geometry",
     "XRayObservation",
     "xray_observation",

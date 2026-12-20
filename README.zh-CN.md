@@ -186,6 +186,11 @@ assert i.tolist() == [2, 0, 2] and j.tolist() == [0, 2, 3]
 [恒星形成与反馈示例](docs/formation_and_feedback.zh-CN.md) 从恒星初始质量计算近期形成率和盘风质量负载，
 并演示孔径运动学、离子柱密度、热气体温度估计、并合前后对齐和持续淬火判定。
 
+### 粒子分块、自适应网格和观测光锥
+
+[粒子与网格示例](docs/grids_and_lightcones.zh-CN.md) 展示如何分块读取 HDF5 并计算固定分箱剖面，
+交换带天球坐标的多场产品，采样自适应体网格，以及沿快照壳层积分并检查覆盖率。
+
 ### 投影观测量、流动和分箱统计
 
 [观测与流动示例](docs/observations_and_flows.zh-CN.md) 介绍 X 射线通量、弱透镜、盘磁场、
