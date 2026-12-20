@@ -309,4 +309,6 @@ PYBIND11_MODULE(_native, m) {
     image::register_scatter(m);
     measurements::register_percentile(m);
     measurements::register_ellipsoid(m);
+    measurements::register_grid_projection(m);
+    measurements::register_ppv(m);
 }

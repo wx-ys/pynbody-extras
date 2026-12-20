@@ -78,14 +78,16 @@ def gas_scalar(
     return values
 
 
-def scalar_weights(sim: SimSnap, field: str, *, mass: np.ndarray | None = None) -> tuple[np.ndarray, Any]:
-    """Read positive or zero weights, resolving a and h before detaching their sum."""
+def scalar_weights(
+    sim: SimSnap, field: str, *, mass: np.ndarray | None = None, readonly: bool = False
+) -> tuple[np.ndarray, Any]:
+    """Resolve a and h for nonnegative weights. Read-only consumers can borrow compatible fields."""
     if field == "mass":
-        return (gas_scalar(sim, field, "Msol") if mass is None else mass), units.Unit("Msol")
+        return (gas_scalar(sim, field, "Msol", readonly=readonly) if mass is None else mass), units.Unit("Msol")
     with sim.lazy_derive_off:
         array = sim[field]
     unit = physical_unit(array.units) if units.has_unit(array) else "1"
-    return gas_scalar(sim, array, unit, role=field), unit
+    return gas_scalar(sim, array, unit, role=field, readonly=readonly), unit
 
 
 def shell_radii(sim: SimSnap) -> np.ndarray:

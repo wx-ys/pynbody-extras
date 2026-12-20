@@ -1,0 +1,280 @@
+#include "measurements/kernels.hpp"
+
+#include <pybind11/numpy.h>
+#include <pybind11/stl.h>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <limits>
+#include <optional>
+#include <stdexcept>
+#include <vector>
+
+namespace py = pybind11;
+
+namespace measurements {
+namespace {
+
+using Array = py::array_t<double, 0>;
+using Index = std::array<py::ssize_t, 3>;
+using Point = std::array<double, 3>;
+constexpr double missing = std::numeric_limits<double>::quiet_NaN();
+
+bool readable(const py::array& a) {
+    return a.attr("flags").attr("aligned").cast<bool>() && a.dtype().attr("isnative").cast<bool>();
+}
+
+// Borrow mixed float32/float64 fields independently, including reversed
+// views. Only the cells actually traversed are promoted to double.
+struct Field {
+    const char* origin;
+    Index stride;
+    bool single;
+
+    explicit Field(const py::array& a)
+        : origin(static_cast<const char*>(a.data())),
+          stride{a.strides(0), a.strides(1), a.strides(2)}, single(a.itemsize() == sizeof(float)) {}
+
+    double operator()(const Index& cell) const {
+        const auto* p = origin + cell[0] * stride[0] + cell[1] * stride[1] + cell[2] * stride[2];
+        return single ? static_cast<double>(*reinterpret_cast<const float*>(p))
+                      : *reinterpret_cast<const double*>(p);
+    }
+};
+
+// NumPy computes the product and addition separately. An FMA here could
+// shift a face hit into its neighbour, especially in a translated grid.
+double offset(double x, double t, double step) {
+    const volatile double displacement = t * step;
+    return x + displacement;
+}
+
+struct Axis {
+    const double* edge;
+    py::ssize_t stride, count;
+    bool rightmost;
+
+    double at(py::ssize_t i) const { return edge[i * stride]; }
+
+    bool crossings(double a, double b, bool periodic, std::vector<double>& cuts) const {
+        if (a == b) return true;
+        double first = 0, last = 0;
+        const double width = at(count) - at(0);
+        if (periodic) {
+            first = std::floor((std::min(a, b) - at(0)) / width);
+            last = std::floor((std::max(a, b) - at(0)) / width);
+            // Tile indices must be exact and incrementable in double.
+            if (!(first > -0x1p53 && last < 0x1p53)) return false;
+        }
+        for (double tile = first; tile <= last; ++tile) {
+            // Each repeated right face is the next tile's left face.
+            for (py::ssize_t k = 0; k < count + !periodic; ++k) {
+                const double face = periodic ? offset(at(k), tile, width) : at(k);
+                const double t = (face - a) / (b - a);
+                if (t > 0 && t < 1) cuts.push_back(t);
+            }
+        }
+        return true;
+    }
+
+    py::ssize_t locate(double x, bool periodic) const {
+        if (periodic) {
+            const double width = at(count) - at(0);
+            const double remainder = std::fmod(x - at(0), width);
+            x = at(0) + (remainder < 0 ? remainder + width : remainder);
+        } else if (x < at(0) || x > at(count) || (!rightmost && x == at(count))) {
+            return -1;
+        }
+        // searchsorted(side="right"), clipping the last face to the last cell.
+        py::ssize_t lo = 0, hi = count;
+        while (hi - lo > 1) {
+            const auto mid = lo + (hi - lo) / 2;
+            if (x < at(mid)) hi = mid;
+            else lo = mid;
+        }
+        return lo;
+    }
+};
+
+// Compensated sums keep long paths and small weighted residuals accurate.
+struct Sum {
+    double value = 0, correction = 0;
+    void add(double x) {
+        const double s = value + x;
+        correction += std::abs(value) >= std::abs(x) ? (value - s) + x : (x - s) + value;
+        value = s;
+    }
+    double total() const { return value + correction; }
+};
+
+struct Sample {
+    double value, weight;
+};
+
+struct Maps {
+    double *geometric, *valid, *coverage, *integral, *mean, *variance, *weight, *maximum, *peak;
+};
+
+struct Projector {
+    std::array<Axis, 3> axes;
+    Index order;
+    bool periodic;
+    Field data;
+    std::optional<Field> weight;
+    double scale;
+    Maps out;
+    // Reused across the batch, bounded by the longest individual ray.
+    std::vector<double> cuts;
+    std::vector<Sample> samples;
+    std::vector<py::ssize_t> replay;
+
+    bool project(py::ssize_t row, const Point& start, const Point& end) {
+        Point delta;
+        double norm2 = 0;
+        for (int i = 0; i < 3; ++i) {
+            delta[i] = end[i] - start[i];
+            norm2 += delta[i] * delta[i];
+        }
+        const double distance = std::sqrt(norm2);
+        if (!(distance > 0 && std::isfinite(distance)))
+            throw std::invalid_argument("Ray endpoints must be distinct and finite.");
+
+        cuts.assign({0.0, 1.0});
+        for (int k = 0; k < 3; ++k) {
+            const auto i = order[k];
+            if (!axes[k].crossings(start[i], end[i], periodic, cuts)) return false;
+        }
+        std::sort(cuts.begin(), cuts.end());
+        // Match np.diff on the original sorted sequence, including chains
+        // of nearly coincident cuts. Always retain the requested endpoint.
+        std::size_t kept = 1;
+        for (std::size_t i = 1; i < cuts.size(); ++i)
+            if (cuts[i] - cuts[i - 1] > 8 * std::numeric_limits<double>::epsilon())
+                cuts[kept++] = cuts[i];
+        cuts[kept - 1] = 1.0;
+
+        samples.clear();
+        Sum geometric, valid, integral, total, weighted;
+        double abs_integral = 0, abs_weighted = 0;
+        double maximum = missing, peak = missing;
+        for (std::size_t j = 1; j < kept; ++j) {
+            const double mid = (cuts[j - 1] + cuts[j]) / 2;
+            Index cell;
+            for (int k = 0; k < 3; ++k) {
+                const auto i = order[k];
+                cell[k] = axes[k].locate(offset(start[i], mid, delta[i]), periodic);
+            }
+            if (cell[0] < 0 || cell[1] < 0 || cell[2] < 0) continue;
+            const double length = (cuts[j] - cuts[j - 1]) * distance * scale;
+            geometric.add(length);
+            const double x = data(cell);
+            if (!std::isfinite(x)) continue;
+            valid.add(length);
+            integral.add(x * length);
+            abs_integral += std::abs(x * length);
+            if (std::isnan(maximum) || x > maximum) {
+                maximum = x;
+                peak = mid * distance * scale;
+            }
+            const double w = weight ? length * (*weight)(cell) : length;
+            if (w > 0 && std::isfinite(w)) {
+                total.add(w);
+                weighted.add(x * w);
+                abs_weighted += std::abs(x * w);
+                samples.push_back({x, w});
+            }
+        }
+        const double mean = samples.empty() ? missing : weighted.total() / total.total();
+        Sum central;
+        for (const auto& sample : samples) {
+            const double d = sample.value - mean;
+            central.add((d * d) * sample.weight);
+        }
+        // On overflow defer to NumPy's reduction order and warning policy.
+        if (!std::isfinite(integral.total()) || !std::isfinite(total.total()) ||
+            !std::isfinite(weighted.total()) || !std::isfinite(central.total()))
+            return false;
+        // When cancellation amplifies rounding by more than 1000x, use
+        // the original NumPy reduction order for just this ray.
+        if (std::abs(integral.total()) < 1e-3 * abs_integral ||
+            std::abs(weighted.total()) < 1e-3 * abs_weighted)
+            replay.push_back(row);
+        out.geometric[row] = geometric.total();
+        out.valid[row] = valid.total();
+        out.coverage[row] = valid.total() / (distance * scale);
+        out.integral[row] = std::isnan(maximum) ? missing : integral.total();
+        out.mean[row] = mean;
+        out.variance[row] = samples.empty() ? missing : central.total() / total.total();
+        out.weight[row] = total.total();
+        out.maximum[row] = maximum;
+        out.peak[row] = peak;
+        return true;
+    }
+};
+
+std::optional<py::dict> grid_projection(
+    const std::array<Array, 3>& edges, const Index& order, const std::array<bool, 3>& rightmost,
+    bool periodic, const py::array& data, const std::optional<py::array>& weight,
+    const Array& start, const Array& end, double length_scale) {
+    auto sorted = order;
+    std::sort(sorted.begin(), sorted.end());
+    if (sorted != Index{0, 1, 2} || !(length_scale > 0 && std::isfinite(length_scale)))
+        throw py::value_error("Expected an xyz permutation and a positive finite length scale");
+    if (start.ndim() != 2 || end.ndim() != 2 || start.shape(1) != 3 || end.shape(1) != 3 ||
+        start.shape(0) != end.shape(0))
+        throw py::value_error("Expected matching (N,3) ray endpoints");
+    if (!readable(start) || !readable(end)) return std::nullopt;
+    std::array<Axis, 3> axes;
+    for (int k = 0; k < 3; ++k) {
+        const auto& e = edges[k];
+        if (e.ndim() != 1 || e.size() < 2) throw py::value_error("Expected edge vectors");
+        if (!readable(e)) return std::nullopt;
+        axes[k] = {e.data(), e.strides(0) / static_cast<py::ssize_t>(sizeof(double)), e.size() - 1, rightmost[k]};
+        for (py::ssize_t i = 0; i < e.size(); ++i)
+            if (!std::isfinite(axes[k].at(i)) || (i && axes[k].at(i) <= axes[k].at(i - 1)))
+                throw py::value_error("Expected finite increasing edges");
+    }
+    for (const auto* field : {&data, weight ? &*weight : nullptr}) {
+        if (!field) continue;
+        if (field->ndim() != 3 || field->shape(0) != axes[0].count ||
+            field->shape(1) != axes[1].count || field->shape(2) != axes[2].count)
+            throw py::value_error("Field shape does not match edges");
+        if (!readable(*field) || !(Array::check_(*field) || py::array_t<float, 0>::check_(*field)))
+            return std::nullopt;
+    }
+    const auto n = start.shape(0);
+    py::dict result;
+    auto column = [&](const char* name) {
+        py::array_t<double> values(n);
+        result[name] = values;
+        return values.mutable_data();
+    };
+    Maps maps{column("geometric_length"), column("valid_length"), column("coverage"),
+              column("integral"), column("mean"), column("variance"), column("weight_integral"),
+              column("maximum"), column("peak_depth")};
+    Projector projector{axes, order, periodic, Field(data), std::nullopt, length_scale, maps, {}, {}, {}};
+    if (weight) projector.weight.emplace(*weight);
+    const auto a = start.unchecked<2>(), b = end.unchecked<2>();
+    {
+        py::gil_scoped_release release;
+        for (py::ssize_t r = 0; r < n; ++r)
+            if (!projector.project(r, {a(r, 0), a(r, 1), a(r, 2)}, {b(r, 0), b(r, 1), b(r, 2)}))
+                return std::nullopt;
+    }
+    if (!projector.replay.empty())
+        result["_replay"] = py::array_t<py::ssize_t>(projector.replay.size(), projector.replay.data());
+    return result;
+}
+
+}  // namespace
+
+void register_grid_projection(py::module_& m) {
+    m.def("grid_projection", &grid_projection,
+          "Reduce batches of finite Cartesian rays, or return None for NumPy fallback.",
+          py::arg("edges").noconvert(), py::arg("order"), py::arg("rightmost"), py::arg("periodic"),
+          py::arg("data").noconvert(), py::arg("weight").noconvert(),
+          py::arg("start").noconvert(), py::arg("end").noconvert(), py::arg("length_scale") = 1.0);
+}
+
+}  // namespace measurements

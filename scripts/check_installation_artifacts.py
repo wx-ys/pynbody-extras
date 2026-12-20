@@ -135,8 +135,8 @@ def probe(mode: str, native_mode: str) -> dict:
     if native_mode == "native":
         import pynbodyext._native
         assert deps.GRAVITY_NATIVE_AVAILABLE
-        assert callable(pynbodyext._native.bin_percentile)
-        assert callable(pynbodyext._native.ellipsoid_indices)
+        for kernel in ("bin_percentile", "ellipsoid_indices", "grid_projection", "ppv_broaden"):
+            assert callable(getattr(pynbodyext._native, kernel)), kernel
         assert len(bins["vcirc"]) == 2
     else:
         assert importlib.util.find_spec("pynbodyext._native") is None
