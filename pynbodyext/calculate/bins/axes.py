@@ -398,6 +398,20 @@ class BinAxis:
 
         mins = np.asarray(self.mins)
         maxs = np.asarray(self.maxs)
+        # On contiguous floating-point axes only the two outer edges can
+        # exclude a finite value. Compare arrays to preserve edge precision.
+        if (
+            arr.dtype.kind == mins.dtype.kind == "f"
+            and mins.dtype == maxs.dtype
+            and np.array_equal(maxs[:-1], mins[1:])
+        ):
+            valid = np.isfinite(arr)
+            valid &= arr >= mins[:1]
+            valid &= arr <= maxs[-1:] if self.include_rightmost else arr < maxs[-1:]
+            indices = np.searchsorted(maxs[:-1], arr, side="right")
+            indices[~valid] = -1
+            return indices, valid
+
         axis_bin = np.full(arr.shape[0], -1, dtype=int)
         finite = np.isfinite(arr)
         if not np.any(finite):
