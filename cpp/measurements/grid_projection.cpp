@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <limits>
 #include <optional>
 #include <stdexcept>
@@ -24,6 +25,26 @@ constexpr double missing = std::numeric_limits<double>::quiet_NaN();
 bool readable(const py::array& a) {
     return a.attr("flags").attr("aligned").cast<bool>() && a.dtype().attr("isnative").cast<bool>();
 }
+
+// A conservative byte span includes gaps in a strided view. The adapter's
+// output vectors are always independent of every input, including the edges.
+struct Span {
+    std::uintptr_t begin, end;
+
+    explicit Span(const py::array& a) : begin(reinterpret_cast<std::uintptr_t>(a.data())), end(begin) {
+        if (!a.size()) return;
+        end += a.itemsize();
+        for (py::ssize_t d = 0; d < a.ndim(); ++d) {
+            const auto extent = static_cast<std::uintptr_t>(a.shape(d) - 1);
+            if (a.strides(d) < 0) begin -= extent * (0 - static_cast<std::uintptr_t>(a.strides(d)));
+            else end += extent * static_cast<std::uintptr_t>(a.strides(d));
+        }
+    }
+
+    bool overlaps(const Span& other) const {
+        return std::max(begin, other.begin) < std::min(end, other.end);
+    }
+};
 
 // Borrow mixed float32/float64 fields independently, including reversed
 // views. Only the cells actually traversed are promoted to double.
@@ -216,7 +237,7 @@ struct Projector {
 std::optional<py::dict> grid_projection(
     const std::array<Array, 3>& edges, const Index& order, const std::array<bool, 3>& rightmost,
     bool periodic, const py::array& data, const std::optional<py::array>& weight,
-    const Array& start, const Array& end, double length_scale) {
+    const Array& start, const Array& end, double length_scale, const std::optional<py::dict>& output) {
     auto sorted = order;
     std::sort(sorted.begin(), sorted.end());
     if (sorted != Index{0, 1, 2} || !(length_scale > 0 && std::isfinite(length_scale)))
@@ -245,7 +266,33 @@ std::optional<py::dict> grid_projection(
     }
     const auto n = start.shape(0);
     py::dict result;
+    std::vector<Span> occupied;
+    if (output) {
+        occupied.reserve(16);
+        for (const auto& edge : edges) occupied.emplace_back(edge);
+        occupied.emplace_back(data);
+        if (weight) occupied.emplace_back(*weight);
+        occupied.emplace_back(start);
+        occupied.emplace_back(end);
+    }
     auto column = [&](const char* name) {
+        if (output) {
+            // The Python adapter owns disjoint slices of the final maps.
+            // Keep the views alive in result, without a converting cast.
+            const py::object item = (*output)[name];
+            if (!Array::check_(item)) throw py::value_error("Expected double precision output maps");
+            auto view = py::reinterpret_borrow<Array>(item);
+            if (view.ndim() != 1 || view.size() != n || !view.writeable() ||
+                !(view.flags() & py::array::c_style) || !readable(view))
+                throw py::value_error("Expected writable contiguous output vectors of ray count length");
+            const Span destination(view);
+            for (const auto& prior : occupied)
+                if (destination.overlaps(prior))
+                    throw py::value_error("Output map buffers must not overlap any input or other output");
+            occupied.push_back(destination);
+            result[name] = view;
+            return view.mutable_data();
+        }
         py::array_t<double> values(n);
         result[name] = values;
         return values.mutable_data();
@@ -270,11 +317,13 @@ std::optional<py::dict> grid_projection(
 }  // namespace
 
 void register_grid_projection(py::module_& m) {
+    m.attr("grid_projection_into") = true;
     m.def("grid_projection", &grid_projection,
           "Reduce batches of finite Cartesian rays, or return None for NumPy fallback.",
           py::arg("edges").noconvert(), py::arg("order"), py::arg("rightmost"), py::arg("periodic"),
           py::arg("data").noconvert(), py::arg("weight").noconvert(),
-          py::arg("start").noconvert(), py::arg("end").noconvert(), py::arg("length_scale") = 1.0);
+          py::arg("start").noconvert(), py::arg("end").noconvert(), py::arg("length_scale") = 1.0,
+          py::arg("output") = py::none());
 }
 
 }  // namespace measurements

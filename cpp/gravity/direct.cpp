@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstddef>
 #include <algorithm>
+#include <type_traits>
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -17,23 +18,13 @@ namespace gravity {
 //
 // For small N (< 512) uses a symmetric pairwise loop (each pair computed once,
 // both particles updated). For larger N uses a parallelised per-particle loop.
-template <typename A>
-std::vector<typename A::output_type> direct_self_impl(
-    const std::vector<Vec3>& positions, const double* masses,
-    const double* softenings, std::optional<KernelKind> kernel) {
+template <typename A, typename Positions, typename Masses, typename Output>
+static void sum_self(const Positions& positions, Masses masses, ScalarView softenings,
+                     std::optional<KernelKind> kernel, Output* out) {
     const std::size_t n = positions.size();
-    if (n == 0) {
-        return {};
-    }
+    if (!n) return;
 
-    std::vector<double> ones;
-    const double* masses_slice = masses;
-    if (masses_slice == nullptr) {
-        ones.assign(n, 1.0);
-        masses_slice = ones.data();
-    }
-
-    const bool has_softening = (softenings != nullptr) && kernel.has_value();
+    const bool has_softening = softenings && kernel.has_value();
     const KernelKind kernel_kind = kernel.value_or(KernelKind::Plummer);
     const bool kernel_is_spline = kernel_kind == KernelKind::CubicSplineW2;
 
@@ -43,12 +34,12 @@ std::vector<typename A::output_type> direct_self_impl(
 
         for (std::size_t i = 0; i < n; ++i) {
             const Vec3& pi = positions[i];
-            const double mi = masses_slice[i];
+            const double mi = masses[i];
             const double hi = softenings ? softenings[i] : 0.0;
 
             for (std::size_t j = i + 1; j < n; ++j) {
                 const Vec3& pj = positions[j];
-                const double mj = masses_slice[j];
+                const double mj = masses[j];
 
                 const double dx = pj.x - pi.x;
                 const double dy = pj.y - pi.y;
@@ -75,15 +66,9 @@ std::vector<typename A::output_type> direct_self_impl(
             }
         }
 
-        std::vector<typename A::output_type> out;
-        out.reserve(n);
-        for (const A& a : accums) {
-            out.push_back(a.finish());
-        }
-        return out;
+        for (std::size_t i = 0; i < n; ++i) store_result(out, i, accums[i].finish());
     } else {
         // Parallel per-particle — each particle sums over all others.
-        std::vector<typename A::output_type> out(n);
 #pragma omp parallel for if(n >= 512) schedule(static)
         for (std::ptrdiff_t i = 0; i < static_cast<std::ptrdiff_t>(n); ++i) {
             A acc;
@@ -95,7 +80,7 @@ std::vector<typename A::output_type> direct_self_impl(
                     continue;
                 }
                 const Vec3& pj = positions[j];
-                const double mj = masses_slice[j];
+                const double mj = masses[j];
 
                 const double dx = pj.x - pi.x;
                 const double dy = pj.y - pi.y;
@@ -118,38 +103,61 @@ std::vector<typename A::output_type> direct_self_impl(
                 }
             }
 
-            out[static_cast<std::size_t>(i)] = acc.finish();
+            store_result(out, static_cast<std::size_t>(i), acc.finish());
         }
-        return out;
     }
 }
 
+template<class A>
+inline void add_newtonian(A& sum, const Vec3& source, const Vec3& target, double mass) {
+    const Vec3 d = source - target;
+    sum.add_newton(d.x, d.y, d.z, mass, inv_r_from_r2(norm2(d)));
+}
+
 // Evaluate gravity from source particles at arbitrary target positions.
-template <typename A>
-std::vector<typename A::output_type> direct_at_points_impl(
-    const std::vector<Vec3>& positions, const double* masses,
-    const double* softenings, const std::vector<Vec3>& targets,
-    std::optional<KernelKind> kernel) {
+template <typename A, typename Positions, typename Masses, typename Output>
+static void sum_targets(const Positions& positions, Masses masses, ScalarView softenings,
+                        Vec3View targets, std::optional<KernelKind> kernel, Output* out) {
     const std::size_t n_src = positions.size();
     const std::size_t n_tgt = targets.size();
-    if (n_tgt == 0 || n_src == 0) {
-        return {};
-    }
+    if (!n_src || !n_tgt) return;
 
-    std::vector<double> ones;
-    const double* masses_slice = masses;
-    if (masses_slice == nullptr) {
-        ones.assign(n_src, 1.0);
-        masses_slice = ones.data();
-    }
-
-    const bool has_softening = (softenings != nullptr) && kernel.has_value();
+    const bool has_softening = softenings && kernel.has_value();
     const KernelKind kernel_kind = kernel.value_or(KernelKind::Plummer);
     const bool kernel_is_spline = kernel_kind == KernelKind::CubicSplineW2;
 
-    std::vector<typename A::output_type> out(n_tgt);
 #ifdef _OPENMP
     const int threads = detail::direct_target_threads(n_src, n_tgt, omp_get_max_threads());
+#endif
+    if constexpr (std::is_same_v<Masses, const float*>) {
+        // Share each promotion to double across adjacent Newtonian queries.
+        // The inputs remain packed singles, and each sum visits sources in order.
+        if (!has_softening && n_tgt >= 2) {
+#pragma omp parallel for if(threads > 1) num_threads(threads) schedule(static)
+            for (std::ptrdiff_t t = 0; t < static_cast<std::ptrdiff_t>(n_tgt / 2); ++t) {
+                const auto i = 2 * static_cast<std::size_t>(t);
+                const Vec3 first = targets[i], second = targets[i+1];
+                A a, b;
+                for (std::size_t j = 0; j < n_src; ++j) {
+                    const Vec3 source = positions[j];
+                    const double mass = masses[j];
+                    add_newtonian(a, source, first, mass);
+                    add_newtonian(b, source, second, mass);
+                }
+                store_result(out, i, a.finish());
+                store_result(out, i+1, b.finish());
+            }
+            if (n_tgt % 2) {
+                const Vec3 last = targets[n_tgt-1];
+                A sum;
+                for (std::size_t j = 0; j < n_src; ++j)
+                    add_newtonian(sum, positions[j], last, masses[j]);
+                store_result(out, n_tgt-1, sum.finish());
+            }
+            return;
+        }
+    }
+#ifdef _OPENMP
 #pragma omp parallel for if(threads > 1) num_threads(threads)
 #endif
     for (std::ptrdiff_t t = 0; t < static_cast<std::ptrdiff_t>(n_tgt); ++t) {
@@ -161,7 +169,7 @@ std::vector<typename A::output_type> direct_at_points_impl(
 
         for (std::size_t j = 0; j < n_src; ++j) {
             const Vec3& pj = positions[j];
-            const double mj = masses_slice[j];
+            const double mj = masses[j];
 
             const double dx = pj.x - tx;
             const double dy = pj.y - ty;
@@ -184,8 +192,63 @@ std::vector<typename A::output_type> direct_at_points_impl(
             }
         }
 
-        out[static_cast<std::size_t>(t)] = acc.finish();
+        store_result(out, static_cast<std::size_t>(t), acc.finish());
     }
+}
+
+// Resolve the common packed layouts once per query. Dispatching on the
+// source precision for every pair is costly even for moderate target counts.
+template<class T>
+struct PackedPositions {
+    const T* data;
+    std::size_t count;
+    std::size_t size() const { return count; }
+    Vec3 operator[](std::size_t i) const {
+        return {data[3*i], data[3*i+1], data[3*i+2]};
+    }
+};
+
+template<class A>
+static void direct_into(Vec3View positions, ScalarView masses, ScalarView softenings,
+                        std::optional<Vec3View> targets, std::optional<KernelKind> kernel, double* out) {
+    auto run = [&](auto xyz, auto weights) {
+        if (targets) sum_targets<A>(xyz, weights, softenings, *targets, kernel, out);
+        else sum_self<A>(xyz, weights, softenings, kernel, out);
+    };
+    if (positions.packed_double() && masses.packed_double())
+        run(PackedPositions<double>{positions.packed_double(), positions.size()}, masses.packed_double());
+    else if (positions.packed_float() && masses.packed_float())
+        run(PackedPositions<float>{positions.packed_float(), positions.size()}, masses.packed_float());
+    else
+        run(positions, masses);
+}
+
+void direct_accelerations_into(Vec3View positions, ScalarView masses, ScalarView softenings,
+                               std::optional<Vec3View> targets, std::optional<KernelKind> kernel, double* out) {
+    direct_into<AccelAccumulator>(positions, masses, softenings, targets, kernel, out);
+}
+
+void direct_potentials_into(Vec3View positions, ScalarView masses, ScalarView softenings,
+                            std::optional<Vec3View> targets, std::optional<KernelKind> kernel, double* out) {
+    direct_into<PotAccumulator>(positions, masses, softenings, targets, kernel, out);
+}
+
+template <typename A>
+std::vector<typename A::output_type> direct_self_impl(
+    const std::vector<Vec3>& positions, const double* masses,
+    const double* softenings, std::optional<KernelKind> kernel) {
+    std::vector<typename A::output_type> out(positions.size());
+    sum_self<A>(positions, ScalarView(masses), softenings, kernel, out.data());
+    return out;
+}
+
+template <typename A>
+std::vector<typename A::output_type> direct_at_points_impl(
+    const std::vector<Vec3>& positions, const double* masses,
+    const double* softenings, const std::vector<Vec3>& targets,
+    std::optional<KernelKind> kernel) {
+    std::vector<typename A::output_type> out(positions.empty() ? 0 : targets.size());
+    sum_targets<A>(positions, ScalarView(masses), softenings, targets, kernel, out.data());
     return out;
 }
 

@@ -11,15 +11,21 @@
 
 namespace gravity {
 
-// Free-function wrappers over the Octree traversal methods. These are what the
-// binding layer (and callers that prefer free functions) invoke; each simply
-// forwards to the matching Octree method.
+// Free-function wrappers over the Octree traversal methods for vector callers.
 void compute_accelerations(const Octree& tree, double theta, std::vector<Vec3>& out);
 void compute_potentials(const Octree& tree, double theta, std::vector<double>& out);
 void accelerations_at_points(const Octree& tree, const std::vector<Vec3>& points, double theta,
                              std::vector<Vec3>& out);
 void potentials_at_points(const Octree& tree, const std::vector<Vec3>& points, double theta,
                           std::vector<double>& out);
+
+// Borrow external targets for this call only. The caller supplies a disjoint
+// contiguous output with three doubles (x, y, z) per acceleration or one per
+// potential, sized for the tree's particles or the external targets.
+void compute_accelerations_into(const Octree& tree, double theta, double* out);
+void compute_potentials_into(const Octree& tree, double theta, double* out);
+void accelerations_at_points_into(const Octree& tree, Vec3View points, double theta, double* out);
+void potentials_at_points_into(const Octree& tree, Vec3View points, double theta, double* out);
 
 namespace detail {
 

@@ -27,18 +27,28 @@ _BATCH = 131072
 
 
 def _read(
-    sim: SimSnap, name: str, target: str | None, *, allow_missing: bool = False, readonly: bool = False
+    sim: SimSnap,
+    name: str,
+    target: str | None,
+    *,
+    allow_missing: bool = False,
+    readonly: bool = False,
+    borrow_single: bool = False,
 ) -> tuple[np.ndarray, Any]:
     with sim.lazy_derive_off:
         array = sim[name]
-    if array.shape[:1] != (len(sim),) or np.asarray(array).dtype.kind not in "iuf":
+    raw = np.asarray(array)
+    if raw.shape[:1] != (len(sim),) or raw.dtype.kind not in "iuf":
         raise ValueError(f"{name} must have one real scalar or array per particle.")
     source = array.units if units.has_unit(array) else units.Unit("1")
     if target is None:
         target = {"mass": "Msol", "rho": "Msol kpc^-3", "vel": "km s^-1", "pos": "kpc"}.get(name)
     unit = _physical_unit(source) if target is None else units.Unit(target)
     scale = source.ratio(unit, **sim.conversion_context())
-    values = _readonly_column(np.asarray(array), scale) if readonly else np.asarray(array, dtype=float) * scale
+    if readonly:
+        values = _readonly_column(raw, scale, borrow_single=borrow_single)
+    else:
+        values = np.asarray(raw, dtype=float) * scale
     if not allow_missing and not np.isfinite(values).all():
         raise ValueError(f"{name} must be finite.")
     return values, unit
@@ -54,7 +64,7 @@ def _stencil(
     for start in range(0, len(points), batch):
         rows = np.arange(start, min(start + batch, len(points)))
         choices: list[tuple[tuple[np.ndarray, np.ndarray], ...]] = []
-        for coord, edge in zip(points[rows].T, edges, strict=True):
+        for coord, edge in zip(points[start : start + batch].T, edges, strict=True):
             size = len(edge) - 1
             if method == "ngp" or size == 1:
                 index = np.clip(np.searchsorted(edge, coord, side="right") - 1, 0, size - 1)
@@ -180,10 +190,19 @@ def _native_deposition() -> Callable[..., tuple[np.ndarray, np.ndarray, np.ndarr
     return getattr(_native, "sph_deposit", None)
 
 
+def _supports_single() -> bool:
+    try:
+        from pynbodyext import _native
+    except ImportError:
+        return False
+    return getattr(_native, "sph_deposit_float32", False)
+
+
 def _positions(
     columns: tuple[np.ndarray, ...], selection: np.ndarray | slice, edges: tuple[np.ndarray, ...], periodic: bool
 ) -> np.ndarray:
-    points = np.column_stack([col[selection] for col in columns])
+    # Convert only the required CIC rows, before wrapping or interpolation.
+    points = np.stack([col[selection] for col in columns], axis=1, dtype=float)
     if periodic:
         for col, edge in zip(points.T, edges, strict=True):
             col[:] = (col - edge[0]) % (edge[-1] - edge[0]) + edge[0]
@@ -202,6 +221,7 @@ def _assign(
     smooth_field: str,
     periodic: bool,
     batch: int,
+    borrow_single: bool,
 ) -> tuple[np.ndarray, np.ndarray]:
     pairs: _Pairs
     if method == "ngp" and not periodic:
@@ -209,9 +229,11 @@ def _assign(
         pairs = iter([(rows, group[rows], np.ones(len(rows)))])
         return _accumulate(values, pairs, measure.size, weights)
 
-    columns = tuple(gas_scalar(sim, key, "kpc", signed=True, readonly=True) for key in axes)
+    columns = tuple(
+        gas_scalar(sim, key, "kpc", signed=True, readonly=True, borrow_single=borrow_single) for key in axes
+    )
     if method == "sph":
-        h = gas_scalar(sim, smooth_field, "kpc", positive=True, readonly=True)
+        h = gas_scalar(sim, smooth_field, "kpc", positive=True, readonly=True, borrow_single=borrow_single)
         kernel = _native_deposition()
         if kernel is not None and len(edges) in (2, 3) and values.ndim <= 2 and group.dtype == np.intp:
             projected = None
@@ -236,7 +258,7 @@ def _assign(
     keep = slice(None) if periodic else group >= 0
     points = _positions(columns, keep, edges, periodic)
     if method == "sph":
-        pairs = _sph_stencil(points, h[keep], edges, measure, periodic, batch=batch)
+        pairs = _sph_stencil(points, np.asarray(h[keep], dtype=float), edges, measure, periodic, batch=batch)
     else:
         pairs = _stencil(points, edges, method, periodic, batch=batch)
     return _accumulate(values[keep], pairs, measure.size, None if weights is None else weights[keep])
@@ -272,18 +294,21 @@ def deposit_fields(
         measure = np.multiply.outer(measure, np.diff(edge))
     if not np.isfinite(measure).all() or np.any(measure <= 0):
         raise ValueError("Cell measures must be positive and finite.")
-    values, unit = _read(sim, field, field_units, readonly=True)
+    borrow_single = method == "sph" and _supports_single()
+    values, unit = _read(sim, field, field_units, readonly=True, borrow_single=borrow_single)
     if scalar_only and values.ndim != 1:
         raise ValueError("Deposit queries require a scalar field. Use ParticleDeposit for vectors.")
     weights = None
     if weight_field is not None:
-        weights, wunit = _read(sim, weight_field, None, readonly=True)
+        weights, wunit = _read(sim, weight_field, None, readonly=True, borrow_single=borrow_single)
         if weights.ndim != 1 or np.any(weights < 0):
             raise ValueError("A weight field must consist of nonnegative scalars.")
     group = bins.model.particle_bin
     if group is None:
         raise ValueError("Depositing a field requires particle membership.")
-    total, norm = _assign(sim, axes, edges, measure, group, values, weights, method, smooth_field, periodic, batch)
+    total, norm = _assign(
+        sim, axes, edges, measure, group, values, weights, method, smooth_field, periodic, batch, borrow_single
+    )
     shape = (*measure.shape, *values.shape[1:])
     lengths = tuple(SimArray(e, "kpc") for e in edges)
     result: dict[str, Any] = {

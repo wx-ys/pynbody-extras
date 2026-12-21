@@ -8,6 +8,32 @@
 
 namespace gravity {
 
+// Missing masses mean unit weights. Missing softenings are tested separately.
+class ScalarView {
+    const double* doubles_ = nullptr;
+    const float* singles_ = nullptr;
+    std::ptrdiff_t stride_;
+
+public:
+    ScalarView(const double* p = nullptr, std::ptrdiff_t stride = 1) : doubles_(p), stride_(stride) {}
+    ScalarView(const float* p, std::ptrdiff_t stride) : singles_(p), stride_(stride) {}
+    const double* packed_double() const { return stride_ == 1 ? doubles_ : nullptr; }
+    const float* packed_float() const { return stride_ == 1 ? singles_ : nullptr; }
+    explicit operator bool() const { return doubles_ || singles_; }
+    double operator[](std::size_t i) const {
+        const auto offset = static_cast<std::ptrdiff_t>(i) * stride_;
+        if (doubles_) return doubles_[offset];
+        return singles_ ? singles_[offset] : 1.0;
+    }
+};
+
+// Null targets select self-gravity. The disjoint output holds xyz triples
+// or scalar potentials, one per target (no elements for an empty source).
+void direct_accelerations_into(Vec3View positions, ScalarView masses, ScalarView softenings,
+                               std::optional<Vec3View> targets, std::optional<KernelKind> kernel, double* out);
+void direct_potentials_into(Vec3View positions, ScalarView masses, ScalarView softenings,
+                            std::optional<Vec3View> targets, std::optional<KernelKind> kernel, double* out);
+
 namespace detail {
 
 // Small target batches can still scan millions of source-target pairs.

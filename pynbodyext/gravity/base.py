@@ -73,6 +73,9 @@ class KernelKind(Enum):
 
     Notes
     -----
+    - A reusable solver takes its own copies of the input positions, masses
+      and softening lengths. Rebuild it when changing the source particles.
+      Do not mutate target arrays until the query returns.
     The actual kernel implementation is provided by the C++ backend.
     """
 
@@ -180,6 +183,8 @@ class Gravity:
         kernel: KernelKind = KernelKind.No,
         leaf_capacity: int = TreeOptions.leaf_capacity,
         multipole_order: int = TreeOptions.multipole_order,
+        *,
+        _borrow: bool = False,
     ) -> None:
         pos, mass = map(np.asarray, (positions, masses))
         if pos.ndim != 2 or pos.shape[1] != 3:
@@ -190,16 +195,20 @@ class Gravity:
         if softening is None:
             soft_arr = None
         elif isinstance(softening, (int, float, np.integer, np.floating)):
-            soft_arr = np.full(int(pos.shape[0]), float(softening), dtype=np.float64)
+            soft_arr = (
+                np.broadcast_to(float(softening), pos.shape[0])
+                if _borrow
+                else np.full(int(pos.shape[0]), float(softening), dtype=np.float64)
+            )
         else:
-            soft_arr = np.asarray(softening, dtype=np.float64)
+            soft_arr = np.asarray(softening) if _borrow else np.array(softening, dtype=np.float64, copy=True)
             if soft_arr.shape != (pos.shape[0],):
                 raise ValueError("softening must be a float64 array of shape (N,)")
 
-        pos = pos.astype(np.float64)
-        mass = mass.astype(np.float64)
-        self.pos = pos
-        self.mass = mass
+        # Only the snapshot adapter creates a solver scoped to a single call.
+        # A reusable Gravity must stay independent of later source edits.
+        self.pos = pos if _borrow else pos.astype(np.float64)
+        self.mass = mass if _borrow else mass.astype(np.float64)
         self.softening = soft_arr
 
         self.tree_options = TreeOptions(leaf_capacity, multipole_order, kernel=KernelKind(kernel))
@@ -280,7 +289,7 @@ class Gravity:
         k = self.tree_options.kernel if kernel is None else KernelKind(kernel)
         if positions is None:
             return _direct_potentials_py(self.pos, self.mass, threads, self.softening, k.value)
-        pos = np.asarray(positions, dtype=np.float64)
+        pos = np.asarray(positions)
         assert pos.ndim == 2 and pos.shape[1] == 3, "positions must be of shape (N, 3)"
         return _direct_potentials_at_points_py(self.pos, pos, self.mass, threads, self.softening, k.value)
 
@@ -321,7 +330,7 @@ class Gravity:
         k = self.tree_options.kernel if kernel is None else KernelKind(kernel)
         if positions is None:
             return _direct_accelerations_py(self.pos, self.mass, threads, self.softening, k.value)
-        pos = np.asarray(positions, dtype=np.float64)
+        pos = np.asarray(positions)
         assert pos.ndim == 2 and pos.shape[1] == 3, "positions must be of shape (N, 3)"
         return _direct_accelerations_at_points_py(self.pos, pos, self.mass, threads, self.softening, k.value)
 
@@ -378,7 +387,7 @@ class Gravity:
         tree = self.get_tree(leaf_capacity=leaf_capacity, multipole_order=multipole_order, kernel=kernel)
         if positions is None:
             return tree.compute_potentials(theta, threads)
-        pos = np.asarray(positions, dtype=np.float64)
+        pos = np.asarray(positions)
         assert pos.ndim == 2 and pos.shape[1] == 3, "positions must be of shape (N, 3)"
         return tree.potentials_at_points(pos, theta, threads)
 
@@ -435,6 +444,6 @@ class Gravity:
         tree = self.get_tree(leaf_capacity=leaf_capacity, multipole_order=multipole_order, kernel=kernel)
         if positions is None:
             return tree.compute_accelerations(theta, threads)
-        pos = np.asarray(positions, dtype=np.float64)
+        pos = np.asarray(positions)
         assert pos.ndim == 2 and pos.shape[1] == 3, "positions must be of shape (N, 3)"
         return tree.accelerations_at_points(pos, theta, threads)

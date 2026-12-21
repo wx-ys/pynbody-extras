@@ -201,7 +201,7 @@ def images(plan: dict[str, Any], smoothing: np.ndarray) -> tuple[np.ndarray, np.
     """
     present = plan["present"]
     columns = [AXIS_COLUMN[prop] for prop in present]
-    position = plan["position"][:, columns]
+    position = plan["position"]
     support = 2.0 * smoothing
     bounds = [(float(plan["axes"][prop].edges[0]), float(plan["axes"][prop].edges[-1])) for prop in present]
     parts: list[np.ndarray] = []
@@ -209,14 +209,18 @@ def images(plan: dict[str, Any], smoothing: np.ndarray) -> tuple[np.ndarray, np.
     for shift in offset_vectors(plan["boxsize"], [plan["axes"][prop] for prop in present]):
         reaches = np.ones(len(position), dtype=bool)
         for axis, (low, high) in enumerate(bounds):
-            moved = position[:, axis] + shift[axis]
+            moved = position[:, columns[axis]]
+            if shift[axis]:
+                moved = moved + shift[axis]
             reaches &= (moved + support > low) & (moved - support < high)
         if reaches.any():
             picked = np.flatnonzero(reaches)
             parts.append(picked)
-            shifts.append(np.tile(shift, (len(picked), 1)))
+            shifts.append(np.broadcast_to(shift, (len(picked), len(shift))))
     if not parts:
         return np.empty(0, dtype=np.intp), np.empty((0, len(present)))
+    if len(parts) == 1:
+        return parts[0], shifts[0]
     return np.concatenate(parts), np.concatenate(shifts)
 
 

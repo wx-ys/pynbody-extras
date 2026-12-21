@@ -171,6 +171,31 @@ def _native_percentile() -> Callable[..., np.ndarray | None] | None:
     return getattr(_native, "bin_percentile", None)
 
 
+def _indexed_percentile(model: BinResultModel, values: Any, weights: Any, percentile: float) -> np.ndarray | None:
+    """Follow the existing CSR permutation without materialising reordered columns."""
+    rows, offsets = model.bin_data, model.bin_indptr
+    if rows is None or offsets is None or not len(rows):
+        return None
+    if any(a.dtype != np.intp or not a.flags.aligned for a in (rows, offsets)):
+        return None
+    for field in (values, weights):
+        if field is not None and (
+            type(field) not in (np.ndarray, SimArray)
+            or field.shape != (len(model.sim),)
+            or field.dtype not in (np.float32, np.float64)
+            or not field.flags.aligned
+        ):
+            return None
+    if _native_percentile() is None:
+        return None
+    from pynbodyext import _native
+
+    kernel = getattr(_native, "bin_percentile_indexed", None)
+    if kernel is None:
+        return None
+    return kernel(np.asarray(values), offsets, percentile, None if weights is None else np.asarray(weights), rows)
+
+
 class StatPipeline:
     """Compute a per-bin statistic (vectorised fast path, then per-bin fallback)."""
 
@@ -199,18 +224,32 @@ class StatPipeline:
         if cached is not None:
             return cached
 
-        from .statistics import prepare_statistic
+        from .statistics import Median, Percentile, prepare_statistic
 
         values, weights = self._particles(field, weight)
-        # Gather only selected particles. The CSR order also gives the scalar
-        # fallback slices of the same transformed values as the vectorized path.
-        indices = self._model.bin_data
-        assert indices is not None
-        data, w, units = prepare_statistic(
-            values[indices], transforms, terminal_stat, None if weights is None else weights[indices]
+        out = None
+        if not transforms and type(terminal_stat) in (Percentile, Median):
+            out = _indexed_percentile(self._model, values, weights, terminal_stat.percentile)
+        if out is None:
+            # Transforms and custom statistics consume selected values in CSR order.
+            indices = self._model.bin_data
+            assert indices is not None
+            data, w, units = prepare_statistic(
+                values[indices], transforms, terminal_stat, None if weights is None else weights[indices]
+            )
+            out = self._reduce(terminal_stat, data, w)
+        else:
+            units = terminal_stat.output_units(getattr(values, "units", None), getattr(weights, "units", None))
+        # Only the built-in percentiles guarantee a fresh numerical output.
+        # Custom reducers may return views into the input or their own state.
+        result = BinsArray._from_values(
+            self._owner,
+            out,
+            name=query_key or key.name,
+            field=field,
+            mode=stat_key,
+            copy=type(terminal_stat) not in (Percentile, Median),
         )
-        out = self._reduce(terminal_stat, data, w)
-        result = _wrap(self._owner, out, name=query_key or key.name, field=field, mode=stat_key)
         result.units = units
         result.sim = getattr(values, "sim", None)
         self._cache.put(key, result)

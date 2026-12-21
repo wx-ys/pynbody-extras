@@ -3,7 +3,7 @@
 // the pair — which cell, with what weighted value.  The reduction (a weighted
 // quantile, say) then happens in Python, where the definitions live.
 //
-// The Python fallback in `bins/sph_render.py` does exactly this in NumPy; this is
+// The Python fallback in `bins/_sph_scatter.py` does exactly this in NumPy; this is
 // the same arithmetic in a tight C++ loop, which is where the cost is.
 
 #include "image/scatter.hpp"
@@ -19,6 +19,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <stdexcept>
 #include <vector>
 
@@ -26,10 +27,38 @@ namespace image {
 
 namespace py = pybind11;
 
-// forcecast + c_style guarantees contiguous float64: copies only when needed.
-using PyArr = py::array_t<double, py::array::c_style | py::array::forcecast>;
-
 namespace {
+
+// Keep each input or its compatibility conversion until the parallel fill joins.
+// Signed byte strides cover reversed/broadcast inputs. A scalar memcpy is safe
+// even for unaligned arrays and compiles to a load on common platforms.
+struct Samples {
+    py::array owner;
+    const char* data;
+    py::ssize_t row_stride, column_stride;
+    bool single;
+
+    explicit Samples(const py::array& a)
+        : owner(a), single(py::array_t<float, 0>::check_(a)) {
+        if (!single && !py::array_t<double, 0>::check_(a))
+            owner = py::array_t<double>(a);
+        data = static_cast<const char*>(owner.data());
+        row_stride = owner.strides(0);
+        column_stride = owner.ndim() == 2 ? owner.strides(1) : 0;
+    }
+
+    double operator()(py::ssize_t row, py::ssize_t column = 0) const {
+        const auto* p = data + row * row_stride + column * column_stride;
+        if (single) {
+            float x;
+            std::memcpy(&x, p, sizeof(x));
+            return static_cast<double>(x);
+        }
+        double x;
+        std::memcpy(&x, p, sizeof(x));
+        return x;
+    }
+};
 
 struct Ranges {
     long low[3];
@@ -39,14 +68,14 @@ struct Ranges {
 
 // The cell range one particle reaches, clipped to the grid (and, in the first
 // axis, to the slab being built).  Mirrors the Python `_scatter`.
-Ranges ranges_of(const double* position, const double* support, std::size_t row, std::size_t dims,
+Ranges ranges_of(const Samples& position, const Samples& support, py::ssize_t row, std::size_t dims,
                  const std::vector<double>& origins, const std::vector<double>& widths,
                  const std::vector<long>& counts, long low_row, long high_row) {
-    Ranges r;
+    Ranges r{};
     r.size = 1;
+    const double reach = support(row);
     for (std::size_t axis = 0; axis < dims; ++axis) {
-        const double coordinate = position[row * dims + axis];
-        const double reach = support[row];
+        const double coordinate = position(row, axis);
         double low = std::floor((coordinate - reach - origins[axis]) / widths[axis]);
         double high = std::ceil((coordinate + reach - origins[axis]) / widths[axis]);
         const long floor_bound = axis == 0 ? low_row : 0;
@@ -69,8 +98,9 @@ Ranges ranges_of(const double* position, const double* support, std::size_t row,
 // which lets a threaded fill write disjoint slices without a lock.  The kernel is
 // pynbody's own lookup table, indexed exactly as its renderer indexes it — the
 // table is passed in so the definition stays on the Python side.
-py::tuple scatter_pairs(PyArr position, PyArr smoothing, PyArr support, PyArr value, PyArr extra,
-                        PyArr table, int h_power, double measure,
+py::tuple scatter_pairs(const py::array& position, const py::array& smoothing, const py::array& support,
+                        const py::array& value, const py::array& extra, const py::array& table,
+                        int h_power, double measure,
                         const std::vector<double>& origins, const std::vector<double>& widths,
                         const std::vector<long>& counts, const std::vector<long>& strides, long low_row,
                         long high_row, int threads) {
@@ -79,21 +109,19 @@ py::tuple scatter_pairs(PyArr position, PyArr smoothing, PyArr support, PyArr va
     const std::size_t rows = (std::size_t)position.shape(0);
     const std::size_t dims = (std::size_t)position.shape(1);
     if (dims < 2 || dims > 3) throw py::value_error("scatter_pairs handles 2 or 3 dimensions");
-    if ((std::size_t)smoothing.shape(0) != rows || (std::size_t)support.shape(0) != rows)
+    if (smoothing.ndim() != 1 || support.ndim() != 1 ||
+        (std::size_t)smoothing.shape(0) != rows || (std::size_t)support.shape(0) != rows)
         throw py::value_error("smoothing and support must have one entry per row");
-    if ((std::size_t)value.shape(0) != rows || (std::size_t)extra.shape(0) != rows)
+    if (value.ndim() != 1 || extra.ndim() != 1 ||
+        (std::size_t)value.shape(0) != rows || (std::size_t)extra.shape(0) != rows)
         throw py::value_error("value and extra must have one entry per row");
     if (table.ndim() != 1 || h_power < 1)
         throw py::value_error("table must be one-dimensional and h_power positive");
     if (origins.size() != dims || widths.size() != dims || counts.size() != dims || strides.size() != dims)
         throw py::value_error("origins, widths, counts and strides must have one entry per dimension");
 
-    const double* pos = position.data();
-    const double* reach = support.data();
-    const double* smoothing_data = smoothing.data();
-    const double* value_data = value.data();
-    const double* extra_data = extra.data();
-    const double* table_data = table.data();
+    const Samples pos(position), reach(support), smoothing_data(smoothing);
+    const Samples value_data(value), extra_data(extra), table_data(table);
     const std::size_t table_size = (std::size_t)table.shape(0);
 
     std::vector<Ranges> ranges(rows);
@@ -115,6 +143,10 @@ py::tuple scatter_pairs(PyArr position, PyArr smoothing, PyArr support, PyArr va
     for (std::int64_t row = 0; row < (std::int64_t)rows; ++row) {
         const Ranges& r = ranges[row];
         if (r.size == 0) continue;
+        const double h = smoothing_data(row);
+        const double sample = value_data(row), factor = extra_data(row);
+        const double centre_pos[3] = {pos(row, 0), pos(row, 1), dims == 3 ? pos(row, 2) : 0.0};
+        const double normalization = std::pow(h, (double)h_power);
         std::size_t at = offsets[row];
         long index[3] = {0, 0, 0};
         for (std::size_t entry = 0; entry < r.size; ++entry) {
@@ -123,17 +155,16 @@ py::tuple scatter_pairs(PyArr position, PyArr smoothing, PyArr support, PyArr va
             for (std::size_t axis = 0; axis < dims; ++axis) {
                 const long j = r.low[axis] + index[axis];
                 const double centre = origins[axis] + ((double)j + 0.5) * widths[axis];
-                const double delta = centre - pos[row * (std::int64_t)dims + axis];
+                const double delta = centre - centre_pos[axis];
                 squared += delta * delta;
                 flat += j * strides[axis];
             }
-            const double h = smoothing_data[row];
-            const std::size_t table_index = (std::size_t)(squared / (4.0 * h * h) * (double)table_size);
-            const double kernel_value =
-                table_index < table_size ? table_data[table_index] / std::pow(h, (double)h_power) : 0.0;
+            const double index_f = squared / (4.0 * h * h) * (double)table_size;
+            const double kernel_value = index_f >= 0.0 && index_f < (double)table_size
+                ? table_data(static_cast<py::ssize_t>(index_f)) / normalization : 0.0;
             cell_data[at] = flat - low_row * strides[0];
-            value_out[at] = value_data[row];
-            weight_data[at] = kernel_value * measure * extra_data[row];
+            value_out[at] = sample;
+            weight_data[at] = kernel_value * measure * factor;
             ++at;
             for (std::size_t axis = dims; axis-- > 0;) {  // last axis varies fastest
                 if (++index[axis] < r.high[axis] - r.low[axis]) break;

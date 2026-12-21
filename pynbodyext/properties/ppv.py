@@ -59,7 +59,16 @@ def _native_broadener() -> Callable[..., np.ndarray] | None:
         from pynbodyext import _native
     except ImportError:
         return None
-    return getattr(_native, "ppv_broaden", None)
+    if hasattr(_native, "ppv_broaden_columns"):
+        return _native.ppv_broaden_columns
+    legacy = getattr(_native, "ppv_broaden", None)
+    if legacy is None:
+        return None
+
+    def promote(edges: np.ndarray, v: np.ndarray, sigma: np.ndarray, w: np.ndarray, *args: Any) -> np.ndarray:
+        return legacy(edges, np.asarray(v, dtype=float), sigma, np.asarray(w, dtype=float), *args)
+
+    return promote
 
 
 def _spectral_sum(
@@ -71,10 +80,13 @@ def _spectral_sum(
         broaden is not None
         and pixels.dtype == np.intp
         and pixels.flags.aligned
-        and all(array.dtype == np.float64 and array.flags.aligned for array in (edges, velocity, sigma, weights))
+        and all(array.dtype == np.float64 and array.flags.aligned for array in (edges, sigma))
+        and all(array.dtype in (np.float32, np.float64) and array.flags.aligned for array in (velocity, weights))
     ):
         return broaden(edges, velocity, sigma, weights, pixels, size, ndtr)
-    return _spectral_sum_python(edges, velocity, sigma, weights, pixels, size)
+    return _spectral_sum_python(
+        edges, np.asarray(velocity, dtype=float), sigma, np.asarray(weights, dtype=float), pixels, size
+    )
 
 
 def _spectral_sum_python(
@@ -152,15 +164,15 @@ class PPVCube(PropertyBase[dict[str, Any]]):
         systemic = _scalar(params.systemic_velocity, _SPEED, "systemic_velocity")
         widths = _line_widths(sim, params, params.atomic_mass is not None)
         data, group = _grid(sim, params.bins)
-        velocity = gas_scalar(sim, "v" + data["los_axis"], _SPEED, signed=True, readonly=True)
+        velocity = gas_scalar(sim, "v" + data["los_axis"], _SPEED, signed=True, readonly=True, borrow_single=True)
         if systemic != 0:
-            velocity = velocity - systemic
+            velocity = np.subtract(velocity, systemic, dtype=float)
         if params.emissivity_field is not None:
             weights = gas_volume(sim)
             weights *= gas_scalar(sim, params.emissivity_field, "erg cm^-3 s^-1", readonly=True)
             unit = "erg s^-1"
         else:
-            weights, unit = scalar_weights(sim, params.weight_field, readonly=True)
+            weights, unit = scalar_weights(sim, params.weight_field, readonly=True, borrow_single=True)
         spectra = _spectral_sum(edges, velocity, widths, weights, group, params.bins.nbins)
         data.update(
             cube=SimArray(spectra.reshape(*params.bins.shape_bins, -1), unit, copy=False),

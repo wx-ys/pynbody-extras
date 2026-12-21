@@ -61,11 +61,11 @@ def pairs_for_slab(
     builder = native_pair_builder()
     if builder is not None:
         cell, values, weights = builder(
-            np.ascontiguousarray(position, dtype=float),
-            np.ascontiguousarray(smoothing, dtype=float),
-            np.ascontiguousarray(support, dtype=float),
-            np.ascontiguousarray(value, dtype=float),
-            np.ascontiguousarray(extra, dtype=float),
+            position,
+            smoothing,
+            support,
+            value,
+            extra,
             kernel_table(kernel),
             int(getattr(kernel, "h_power", 3)),
             float(measure),
@@ -160,12 +160,12 @@ def native_pair_builder() -> Callable[..., tuple[np.ndarray, np.ndarray, np.ndar
 
 
 def kernel_table(kernel: Any) -> np.ndarray:
-    """pynbody's kernel lookup table as float64, for the compiled pair builder.
+    """Share pynbody's sample table, promoting individual samples inside the compiled loop.
 
     Passing the table — rather than a kernel id — keeps the kernel definition on the
     Python side: the C loop indexes the same numbers pynbody's renderer indexes.
     """
-    return np.ascontiguousarray(kernel.get_samples(), dtype=float)
+    return np.asarray(kernel.get_samples())
 
 
 def kernel_weights(distance: np.ndarray, smoothing: np.ndarray, kernel: Any) -> np.ndarray:

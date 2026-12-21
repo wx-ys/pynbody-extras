@@ -1,3 +1,4 @@
+#include "measurements/column.hpp"
 #include "measurements/kernels.hpp"
 
 #include <pybind11/numpy.h>
@@ -83,26 +84,22 @@ void check_vector(const py::array& array) {
         throw py::value_error("Expected an aligned, native-endian vector");
 }
 
-// The Python layer supplies transformed float64 values in CSR order. Borrow
-// all three input arrays, including strided views. Only the current bin
-// needs mutable scratch space for partitioning or sorting.
-std::optional<py::array_t<double>> bin_percentile(
-    const Vector& values, const Offsets& indptr, double percentile, const std::optional<Vector>& weights) {
-    check_vector(values);
-    check_vector(indptr);
-    if (weights) check_vector(*weights);
+// A transformed column is already in CSR order. For an untransformed field
+// follow the existing CSR row indices directly into the original snapshot.
+template<class Values, class Weights>
+std::optional<py::array_t<double>> reduce(const Values& v, const Offsets& indptr, double percentile,
+                                          const Weights& w, bool weights, const Offsets* indices) {
     if (!(percentile >= 0.0 && percentile <= 100.0))
         throw py::value_error("Percentile must lie in [0, 100]");
-    const auto n = values.size();
+    const auto n = indices ? indices->size() : v.shape(0);
     const auto bins = indptr.size() - 1;
     const auto offsets = indptr.unchecked<1>();
     if (bins < 0 || offsets(0) != 0 || offsets(bins) != n)
         throw py::value_error("Bin offsets must span the values");
-    if (weights && weights->size() != n)
+    if (weights && w.shape(0) != v.shape(0))
         throw py::value_error("Supply one weight per value");
 
-    const auto v = values.unchecked<1>();
-    const auto w = weights ? weights->unchecked<1>() : v;
+    const auto rows = indices ? indices->unchecked<1>() : offsets;
     const double q = percentile / 100.0;
     py::array_t<double> result(bins);
     auto* out = result.mutable_data();
@@ -118,7 +115,10 @@ std::optional<py::array_t<double>> bin_percentile(
             entries.clear();
             samples.clear();
             bool has_nan = false;
-            for (auto j = start; j < end; ++j) {
+            for (auto k = start; k < end; ++k) {
+                const auto j = indices ? rows(k) : k;
+                if (indices && (j < 0 || j >= v.shape(0)))
+                    throw std::invalid_argument("Particle index outside the supplied columns");
                 const double x = v(j);
                 if (weights && (!(w(j) > 0.0) || !std::isfinite(x))) continue;
                 if (std::isnan(x)) {
@@ -148,6 +148,30 @@ std::optional<py::array_t<double>> bin_percentile(
     return result;
 }
 
+std::optional<py::array_t<double>> bin_percentile(
+    const Vector& values, const Offsets& indptr, double percentile, const std::optional<Vector>& weights) {
+    check_vector(values);
+    check_vector(indptr);
+    if (weights) check_vector(*weights);
+    const auto v = values.unchecked<1>();
+    return reduce(v, indptr, percentile, weights ? weights->unchecked<1>() : v, weights.has_value(), nullptr);
+}
+
+std::optional<py::array_t<double>> bin_percentile_indexed(
+    const py::array& values, const Offsets& indptr, double percentile,
+    const std::optional<py::array>& weights, const Offsets& indices) {
+    check_vector(values);
+    check_vector(indptr);
+    check_vector(indices);
+    if (weights) check_vector(*weights);
+    return with_vector(values, [&](const auto& v) {
+        if (!weights) return reduce(v, indptr, percentile, v, false, &indices);
+        return with_vector(*weights, [&](const auto& w) {
+            return reduce(v, indptr, percentile, w, true, &indices);
+        });
+    });
+}
+
 }  // namespace
 
 void register_percentile(py::module_& m) {
@@ -155,6 +179,10 @@ void register_percentile(py::module_& m) {
           "Reduce CSR-ordered values or return None if the scalar NumPy path is required.",
           py::arg("values").noconvert(), py::arg("indptr").noconvert(), py::arg("percentile"),
           py::arg("weights").noconvert() = py::none());
+    m.def("bin_percentile_indexed", &bin_percentile_indexed,
+          "Gather one bin at a time from original float32 or float64 particle columns.",
+          py::arg("values").noconvert(), py::arg("indptr").noconvert(), py::arg("percentile"),
+          py::arg("weights").noconvert(), py::arg("indices").noconvert());
 }
 
 }  // namespace measurements

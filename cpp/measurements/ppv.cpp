@@ -1,3 +1,4 @@
+#include "measurements/column.hpp"
 #include "measurements/kernels.hpp"
 
 #include <pybind11/numpy.h>
@@ -29,11 +30,11 @@ struct Line {
     double weight;
 };
 
-py::array_t<double> ppv_broaden(const Vector& edges, const Vector& velocity, const Vector& sigma,
-                                const Vector& weights, const Pixels& pixels, Index size,
-                                const py::function& ndtr) {
-    for (const auto* input : {&edges, &velocity, &sigma, &weights})
-        check_vector(*input);
+py::array_t<double> ppv_broaden_columns(const Vector& edges, const py::array& velocity, const Vector& sigma,
+                                        const py::array& weights, const Pixels& pixels, Index size,
+                                        const py::function& ndtr) {
+    check_vector(edges);
+    check_vector(sigma);
     check_vector(pixels);
     const Index n = velocity.size(), ne = edges.size(), channels = ne - 1;
     if (sigma.size() != n || weights.size() != n || pixels.size() != n)
@@ -43,9 +44,9 @@ py::array_t<double> ppv_broaden(const Vector& edges, const Vector& velocity, con
         throw py::value_error("Invalid PPV cube dimensions");
 
     const auto edge = edges.unchecked<1>();
-    const auto v = velocity.unchecked<1>();
+    const Column v(velocity, n, true);
     const auto s = sigma.unchecked<1>();
-    const auto w = weights.unchecked<1>();
+    const Column w(weights, n, true);
     const auto p = pixels.unchecked<1>();
     for (Index j = 0; j < ne; ++j) {
         if (!std::isfinite(edge(j)) || (j && edge(j) <= edge(j - 1)))
@@ -153,8 +154,16 @@ py::array_t<double> ppv_broaden(const Vector& edges, const Vector& velocity, con
 }  // namespace
 
 void register_ppv(py::module_& m) {
-    m.def("ppv_broaden", &ppv_broaden,
+    // Keep the original strict double-only entry point for older callers.
+    m.def("ppv_broaden", [](const Vector& edges, const Vector& velocity, const Vector& sigma,
+                           const Vector& weights, const Pixels& pixels, Index size, const py::function& ndtr) {
+              return ppv_broaden_columns(edges, velocity, sigma, weights, pixels, size, ndtr);
+          },
           "Deposit sharp and broadened lines in input order within each group. Pixel -1 lies outside.",
+          py::arg("edges").noconvert(), py::arg("velocity").noconvert(), py::arg("sigma").noconvert(),
+          py::arg("weights").noconvert(), py::arg("pixels").noconvert(), py::arg("size"), py::arg("ndtr"));
+    m.def("ppv_broaden_columns", &ppv_broaden_columns,
+          "Borrow float32 or float64 velocities and weights, integrating each channel in double precision.",
           py::arg("edges").noconvert(), py::arg("velocity").noconvert(), py::arg("sigma").noconvert(),
           py::arg("weights").noconvert(), py::arg("pixels").noconvert(), py::arg("size"), py::arg("ndtr"));
 }
