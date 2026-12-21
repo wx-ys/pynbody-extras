@@ -1,8 +1,8 @@
-# 结果存储与历史版本
+# Reusing results and retrieving earlier versions
 
-[计算器](../README.md) · [存储契约](REFERENCE.md) · [维护指引](AGENTS.md)
+[简体中文](README.zh-CN.md) · [Calculators](../README.md) · [Store contracts](REFERENCE.md) · [Maintenance](AGENTS.md)
 
-用 `InMemoryResultStore` 在同一进程里重用测量。以下三次调用使用同一个快照 `sim`。
+Use `InMemoryResultStore` to reuse measurements in one process. All three calls use the same snapshot `sim`.
 
 ```python
 from pynbodyext.calculate.store import InMemoryResultStore
@@ -17,8 +17,11 @@ assert latest.store_ref != first.store_ref
 original = store.fetch(first.store_ref)
 ```
 
-输入身份和完整计算器签名哈希共同标识一项计算。每次保存返回含版本号的
-`RecordRef`。刷新推进当前指针，旧回执仍可读取原值。在原地修改粒子后应主动刷新。
+The input identity and full calculator signature hash identify a computation. Each save returns
+a `RecordRef` pinned to one version. A refresh advances the current pointer. Earlier receipts still
+retrieve their original results. Refresh after editing particles in place because the key stays the same.
+Call `store.list_versions(first.store_ref)` to enumerate saved versions. Pinned references keep
+working after deletion of the current pointer.
 
-跨进程保存时，从 [pynbodyext.sql](../../sql/README.md) 导入 `SQLAlchemyResultStore`。
-还需要注册对象、查询结果或恢复保存操作时，使用 [Database](../../database/README.md)。
+For persistence across processes, import `SQLAlchemyResultStore` from [pynbodyext.sql](../../sql/README.md).
+Use [Database](../../database/README.md) for object registration, result queries and recovery.

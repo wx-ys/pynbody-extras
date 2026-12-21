@@ -20,7 +20,7 @@
 
 ## 结果
 
-[ADR-027](../../adr/0027-study-timeline-and-batches.md) 记录用户确认的可选时间轴。[可运行示例](../../branch_quickstart.py) 演示沿主分支及按目录批次分析。详见[验证记录](handoff.md)。
+[ADR-027](../../adr/0027-study-timeline-and-batches.md) 记录用户确认的可选时间轴。[可运行示例](../../../examples/follow_branch.py) 演示沿主分支及按目录批次分析。详见[验证记录](handoff.md)。
 
 示例测得两端质量分别为 6 和 3 个太阳质量，中间未绑定目录的快照仍保留在时间轴上。各批次列定义保持一致。真实 TNG 成员核对见 [TASK-0006](../TASK-0006/zh-CN.md)。
 

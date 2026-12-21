@@ -1,6 +1,6 @@
 # 比较星系样本
 
-[English](galaxy_populations.md) · [物理量测量](../pynbodyext/properties/README.md)
+[English](galaxy_populations.md) · [物理量测量](../pynbodyext/properties/README.zh-CN.md)
 
 粒子级测量可以直接在当前视图上执行，也可以放入 `Pipeline`、筛选器和变换中。样本级函数使用对齐的数组、离线 `StudyTable` 或粒子轨迹。先按唯一对象测量，再按匹配记录还原重复使用的对照。以下数值是可运行的演示输入。
 

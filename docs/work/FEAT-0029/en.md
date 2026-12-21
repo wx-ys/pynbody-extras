@@ -16,7 +16,7 @@ Many subhalos and calculator columns may need the same large snapshot. Reuse tha
 
 ## Limits and outcome
 
-The scope assumes stable files and loader settings. Each accessed field can need a full root-sized working copy. External references may keep a view alive. There is no background eviction, parallel worker sharing or new persistent schema. [Runnable example](../../branch_quickstart.py) · [Evidence](handoff.md)
+The scope assumes stable files and loader settings. Each accessed field can need a full root-sized working copy. External references may keep a view alive. There is no background eviction, parallel worker sharing or new persistent schema. [Runnable example](../../../examples/follow_branch.py) · [Evidence](handoff.md)
 
 In the synthetic Tipsy example, loads fell from 20 to one and both columns agreed. [BUG-0019](../BUG-0019/en.md) covers gas fields through `FamilyFilter` with caching on or off.
 

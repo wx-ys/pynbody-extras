@@ -1,7 +1,7 @@
-# 维护绘图层
+# Maintaining plots
 
-[上层约定](../AGENTS.md) · [图像子目录](image/AGENTS.md)
+[Simplified Chinese](AGENTS.zh-CN.md) · [Package guidelines](../AGENTS.md) · [Image operations](image/AGENTS.md)
 
-- [并合树布局](merger_tree.py) 只使用只读协议中的节点查询、前驱枚举和主分支。拓扑校验与指针解析归 [SubLink](../sublink.py) 所有。保留迭代遍历，长分支应能超过 Python 递归深度。
-- 布局完成后才绘制。调用者提供 `ax` 时复用该坐标轴。单独导入布局函数应避免加载 `pyplot`、计算器或数据库。
-- [布局与绘图测试](../../tests/test_plot_merger_tree.py)覆盖快照跳跃、子树缺口和连边顺序。[运行时注解测试](../../tests/test_galaxy_runtime_hints.py)在新进程中检查延迟导入。
+- [Merger tree layout](merger_tree.py) uses the read-only protocol for nodes, progenitors and main branches. [SubLink](../sublink.py) owns topology validation and pointer resolution. Keep traversal iterative so a branch can exceed the Python recursion limit.
+- Finish layout before drawing. Reuse the caller's `ax` when supplied. Importing the layout function must leave `pyplot`, calculators and the database unloaded.
+- [Layout and drawing tests](../../tests/test_plot_merger_tree.py) cover snapshot jumps, missing subtrees and edge order. [Runtime annotations](../../tests/test_galaxy_runtime_hints.py) exercise lazy imports in a fresh process.

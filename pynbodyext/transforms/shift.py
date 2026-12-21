@@ -1,3 +1,5 @@
+"""Translate positions or velocities into a specified or measured rest frame."""
+
 from typing import Any, cast
 
 import numpy as np
@@ -64,7 +66,7 @@ class ShiftVelTo(TransformBase[GenericTranslation]):
         - "com": Center of mass velocity
         - callable: A function that returns the velocity center
         - array-like: Directly specify the velocity center coordinates
-     move_all : bool, default: True
+    move_all : bool, default: True
         Whether to move all particles or only a subset.
 
     """

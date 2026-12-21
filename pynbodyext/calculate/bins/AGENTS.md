@@ -1,10 +1,21 @@
-# 维护分箱测量
+# Maintaining bin measurements
 
-[计算器约定](../AGENTS.md) · [使用示例](README.md) · [ADR-033](../../../docs/adr/0033-bin-measurements-and-posts.md)
+[Simplified Chinese](AGENTS.zh-CN.md) · [Calculator guide](../AGENTS.md) · [Examples](README.md) · [ADR-033](../../../docs/adr/0033-bin-measurements-and-posts.md)
 
-- 在 [extensions.py](extensions.py) 查看统计量和派生量的声明及版本约定。
-  [扩展契约](../../../tests/test_bin_extensions.py)覆盖依赖、重建、失效和 SPH 适用性。
-- 科学字段由 [science.py](science.py) 登记。保持底层数值函数与兼容的 properties 入口共用，
-  用[径向测量测试](../../../tests/test_bin_radial_science.py)核对单位、轴、参考系和物理定义。
-- [后处理](../nodes/post.py)只消费公开值。检查[配方与存储往返](../../../tests/test_composable_measurements.py)，
-  并用[类型用例](../../../tests/typing/bin_fields.py)检查启用和关闭项目插件时的推断。
+## Finding the implementation
+
+| Change | Source | Regression tests |
+| --- | --- | --- |
+| Axes and membership | [nodes.py](nodes.py) combines axes, [axis_materializer.py](axis_materializer.py) resolves edges, [executor.py](executor.py) assigns particles | [Assignment](../../../tests/test_bin_assignment.py) |
+| Live queries and caching | [result.py](result.py) exposes `BinNDResult`, [query.py](query.py) dispatches queries, [_query_cache.py](_query_cache.py) manages cached values | [Selections and cache](../../../tests/test_bins_cache_view.py) |
+| Field selection and archives | [arrays.py](arrays.py) defines dimension-specific fields, [archive.py](archive.py) creates `SavedBins` | [Saved bins](../../../tests/test_saved_bins.py) |
+| Profiles and image operations | [profiles.py](profiles.py) declares column dependencies, [images.py](images.py) connects to image processing | [Postprocessing](../../../tests/test_composable_measurements.py) |
+
+## Adding a measurement
+
+- See [statistics.py](statistics.py) for `@statistic` and [extensions.py](extensions.py) for `@derived` and query versions. The [extension tests](../../../tests/test_bin_extensions.py) cover dependencies, reconstruction, invalidation and SPH support.
+- [science.py](science.py) registers scientific fields. Share numerical kernels with equivalent property calculators. Check units, axes, frames and definitions in the [radial measurement tests](../../../tests/test_bin_radial_science.py).
+- [Postprocessors](../nodes/post.py) consume public values. Verify [recipe and storage round trips](../../../tests/test_composable_measurements.py) and run the [typing fixture](../../../tests/typing/bin_fields.py) with and without the project plugin.
+
+Defer plotting imports until the call, as checked by the [import test](../../../tests/test_bins_import_weight.py).
+Only [_pynbody_render.py](_pynbody_render.py) may call `pynbody.sph._render`. Check its [signature contract](../../../tests/test_pynbody_render_contract.py).

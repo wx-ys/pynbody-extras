@@ -1,3 +1,5 @@
+"""Probe optional packages and cache native extension import failures."""
+
 import importlib
 from functools import lru_cache
 from importlib.metadata import version
@@ -20,7 +22,7 @@ def module_available(name: str) -> bool:
     return find_spec(name) is not None
 
 
-#: The compiled C++ extension: gravity solver and SPH scatter engine.
+#: The compiled C++ extension: gravity, SPH scatter and measurement kernels.
 NATIVE_MODULE = "pynbodyext._native"
 
 

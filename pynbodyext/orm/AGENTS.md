@@ -1,8 +1,22 @@
-# 关系映射与事务
+# Maintain the metadata repository
 
-[上层约定](../AGENTS.md) · [对象契约](REFERENCE.md) · [字段说明](README.md)
+[Simplified Chinese](AGENTS.zh-CN.md) · [Package rules](../AGENTS.md) · [Contracts](REFERENCE.md) · [Usage](README.md)
 
-- [repository.py](repository.py) 独占存储与加载器绑定。输入和配方在登记事务内重新检查。按调用方传入的 Session 查询时保留其事务与身份映射。
-- 开始运行、写入载荷、确认 `ResultLink` 分别提交。粒子加载和计算应在登记事务外完成。恢复时要求明确指定固定版本。
-- 连接初始化、写锁和并发策略在 [SQL](../sql/AGENTS.md)。保持独立 ORM 建表与高层 Database 的附加表分离。
-- 运行 `python -m pytest tests/test_orm_associations.py tests/test_orm_selections.py tests/test_sqlite_initialization.py`。改动加载器再跑 [加载测试](../../tests/test_orm_loading.py)。
+[AnalysisRepository](repository.py) owns the store and loader bindings.
+Keep mapped types and run receipts accessible through the [public imports](__init__.py).
+The [SQL layer](../sql/AGENTS.md) configures engines, locks and dialects.
+Keep standalone ORM table creation independent of [Database](../database/AGENTS.md) tables.
+
+| Change | Source files | Tests to run first |
+| --- | --- | --- |
+| Register inputs, recipes and catalogue keys | [models.py](models.py), [catalogues.py](catalogues.py), [repository.py](repository.py) | [Associations](../../tests/test_orm_associations.py), [catalogues](../../tests/test_orm_catalogues.py) |
+| Load a root or replay a particle selection | [loading.py](loading.py), [selections.py](selections.py) | [Loaders](../../tests/test_orm_loading.py), [selections](../../tests/test_orm_selections.py) |
+| Record invocation context, status or a receipt | [environment.py](environment.py), [records.py](records.py), [repository.py](repository.py) | [Context](../../tests/test_orm_environment.py), [recovery](../../tests/test_orm_associations.py) |
+| Replay a job or report a serial study | [jobs.py](jobs.py), [study.py](study.py) | [Job manifests](../../tests/test_orm_jobs.py), [reports](../../tests/test_orm_study.py) |
+
+Run `python -m pytest` with the relevant test paths and
+[initialization tests](../../tests/test_sqlite_initialization.py).
+
+- Recheck missing input and recipe keys inside the registration transaction before inserting. Preserve a caller-supplied Session's transaction and identity map.
+- Commit the running row before loading particles or calculating. Save the payload independently. Commit success and its `ResultLink` together.
+- After a metadata failure, check the run status before calling `finish_run` with the exact pinned receipt. Unlinked versions are only candidates.

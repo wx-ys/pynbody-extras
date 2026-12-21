@@ -48,7 +48,7 @@ an exact view-identity discriminator; existing subset descriptors are unchanged.
 Reload and recovery validate root/count/indices/digest and the owning Selection.
 
 User documentation: [English](../../docs/database.md), [中文](../../docs/database.zh-CN.md),
-[executable real-file example](../../docs/database_quickstart.py).
+[executable real-file example](../../examples/save_results.py).
 
 ## Database studies (ADR-021)
 

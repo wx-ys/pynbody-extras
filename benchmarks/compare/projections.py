@@ -1,13 +1,11 @@
-"""Compare public projection calls in separate source trees. See docs/work/FEAT-0046."""
+"""Compare grid projections, light cones and position-position-velocity cubes."""
 
-import argparse
 import gc
 import tracemalloc
 from pathlib import Path
 from time import perf_counter
 
-# Set single-thread defaults before importing NumPy or pynbody.
-from benchmark_particle_kernels import load_source
+from _comparison import run_comparison
 
 
 def run(snapshot: Path, repeats: int) -> tuple[dict, dict]:
@@ -102,34 +100,5 @@ def run(snapshot: Path, repeats: int) -> tuple[dict, dict]:
     return metrics, outputs
 
 
-def main():
-    import numpy as np
-
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source", type=Path, default=Path.cwd())
-    parser.add_argument("--snapshot", type=Path, default=Path("testdata/gadget1.snap"))
-    parser.add_argument("--repeats", type=int, default=5)
-    parser.add_argument("--save", type=Path)
-    parser.add_argument("--compare", type=Path)
-    args = parser.parse_args()
-    if args.repeats < 1:
-        parser.error("repeats must be positive")
-    load_source(args.source, ("grid_projection", "ppv_broaden"))
-    metrics, outputs = run(args.snapshot, args.repeats)
-    if args.compare:
-        with np.load(args.compare, allow_pickle=False) as ref:
-            for key, value in outputs.items():
-                if value.dtype.kind == "f" and not key.startswith("ppv_"):
-                    np.testing.assert_allclose(value, ref[key], rtol=1e-12, atol=1e-12, equal_nan=True, err_msg=key)
-                else:
-                    np.testing.assert_array_equal(value, ref[key], err_msg=key)
-            for key, samples in metrics.items():
-                if key.startswith("ms_"):
-                    before, after = np.median(ref[key]), np.median(samples)
-                    print(f"{key[3:]:24} {before:9.3f} -> {after:9.3f} ms   {before / after:7.2f}x")
-    if args.save:
-        np.savez(args.save, **outputs, **metrics)
-
-
 if __name__ == "__main__":
-    main()
+    run_comparison(__doc__, run, ("grid_projection", "ppv_broaden"), exact_prefixes=("ppv_",))

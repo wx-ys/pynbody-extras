@@ -1,3 +1,5 @@
+"""Adapt snapshot fields, target coordinates and softening lengths to the gravity solver."""
+
 from typing import Any, Literal
 
 import numpy as np

@@ -1,9 +1,5 @@
-"""
-Particle Selection Filters
-==========================
-"""
+"""Public particle filters for family, spatial and field selections."""
 
-# from .base import FilterBase
 from .filt import Annulus, BandPass, Cuboid, Disc, Ellipsoid, FamilyFilter, HighPass, LowPass, SolarNeighborhood, Sphere
 
 __all__ = [

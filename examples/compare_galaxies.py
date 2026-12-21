@@ -1,6 +1,6 @@
 """Compare two small simulations with different snapshot numbers.
 
-Run `uv run --no-sync python docs/galaxy_quickstart.py` from this checkout.
+Run `uv run --no-sync python examples/compare_galaxies.py` from this checkout.
 The four-particle snapshots, databases and tree plot stay in the printed
 temporary directory. All redshifts and memberships here are illustrative.
 """
@@ -9,7 +9,7 @@ from pathlib import Path
 from tempfile import mkdtemp
 
 import numpy as np
-from database_quickstart import write_snapshot
+from _snapshot import write_snapshot
 from matplotlib.figure import Figure
 from pynbody.halo.number_array import HaloNumberCatalogue
 

@@ -1,3 +1,5 @@
+"""Time octree construction and gravitational potentials on the Gadget test halo."""
+
 import os
 import pathlib
 import sys
@@ -13,14 +15,9 @@ from pynbodyext.gravity import Gravity
 
 _REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
-testdata_dir = (
-    _REPO_ROOT
-    / "testdata"
-    / "gadget3"
-    / "data"
-    / "subhalos_103"
-    / "subhalo_103"
-)
+testdata_dir = _REPO_ROOT / "testdata" / "gadget3" / "data" / "subhalos_103" / "subhalo_103"
+
+
 def _ensure_testdata_in_repo_root():
     """
     ASV may run benchmarks from a temp working directory.
@@ -32,6 +29,7 @@ def _ensure_testdata_in_repo_root():
         pynbody.test_utils.ensure_test_data_available("gadget", "arepo")
     finally:
         os.chdir(old_cwd)
+
 
 @lru_cache(maxsize=2)
 def _load_pos_mass(only_halo: bool = False):
@@ -66,17 +64,11 @@ def _load_pos_mass(only_halo: bool = False):
         raise RuntimeError("Failed to load pynbody testdata for ASV benchmark") from exc
 
 
-
-
-# -----------------------
-# ASV benchmark entrypoint
-# -----------------------
 class TimeGravityRealBaseData:
-    """
-    baenchmark pynbodyext.gravity.Gravity.tree_potentials() on real data from pynbody testdata.
-    """
+    """Share the first halo and solver construction between gravity benchmarks."""
+
     pos, mass = _load_pos_mass(only_halo=True)
-        
+
     def _construct_tree(self, **kwargs):
         grav = Gravity(
             self.pos,
@@ -86,7 +78,7 @@ class TimeGravityRealBaseData:
             leaf_capacity=kwargs.get("leaf_capacity", 8),
             multipole_order=kwargs.get("multipole_order", 0),
         )
-        grav.tree
+        _ = grav.tree  # Access builds the lazy tree inside the timed region.
 
     def _construct_and_tree_potentials(self, **kwargs):
         grav = Gravity(
@@ -97,74 +89,61 @@ class TimeGravityRealBaseData:
             leaf_capacity=kwargs.get("leaf_capacity", 8),
             multipole_order=kwargs.get("multipole_order", 0),
         )
-        grav.tree_potentials(theta=kwargs.get("theta", 0.7), 
-                             leaf_capacity=kwargs.get("leaf_capacity", 8),
-                             multipole_order=kwargs.get("multipole_order", 0), 
-                             kernel = kwargs.get("kernel", None))
+        grav.tree_potentials(
+            theta=kwargs.get("theta", 0.7),
+            leaf_capacity=kwargs.get("leaf_capacity", 8),
+            multipole_order=kwargs.get("multipole_order", 0),
+            kernel=kwargs.get("kernel", None),
+        )
+
 
 class TimeTreeConstruct(TimeGravityRealBaseData):
-    """
-    baenchmark pynbodyext.gravity.Gravity._construct_tree() on real data from pynbody testdata.
-    """
+    """Vary leaf capacity, softening and multipole order during tree construction."""
+
     params = [
-              [8,32,128], #leaf_capacity
-              [None, 0.288],  # softening
-              [0,3,5],    # multipole order
+        [8, 32, 128],  # leaf_capacity
+        [None, 0.288],  # softening
+        [0, 3, 5],  # multipole order
     ]
-    param_names = ["leaf_capacity","softening","multipole_order"]
-    
+    param_names = ["leaf_capacity", "softening", "multipole_order"]
+
     def time_construct_tree(self, leaf_capacity, softening, multipole_order):
         self._construct_tree(
-            leaf_capacity=leaf_capacity,
-            softening=softening,
-            kernel=1,
-            multipole_order=multipole_order,
+            leaf_capacity=leaf_capacity, softening=softening, kernel=1, multipole_order=multipole_order
         )
+
 
 class TimeTreeGravityTheta(TimeGravityRealBaseData):
-    """
-    baenchmark pynbodyext.gravity.Gravity.tree_potentials() on real data from pynbody testdata.
-    """
+    """Measure potentials at different opening angles."""
+
     params = [0.5, 0.7, 1.0]
     param_names = ["theta"]
-    
+
     def time_construct_and_tree_potentials(self, theta):
-        self._construct_and_tree_potentials(
-            theta=theta,
-        )
+        self._construct_and_tree_potentials(theta=theta)
+
 
 class TimeTreeGravityOrder(TimeGravityRealBaseData):
-    """
-    baenchmark pynbodyext.gravity.Gravity.tree_potentials() on real data from pynbody testdata.
-    """
+    """Measure potentials at different multipole orders."""
+
     params = [2, 3, 4, 5]
     param_names = ["multipole_order"]
-    
+
     def time_construct_and_tree_potentials(self, multipole_order):
-        self._construct_and_tree_potentials(
-            multipole_order=multipole_order,
-        )
+        self._construct_and_tree_potentials(multipole_order=multipole_order)
+
 
 class TimeTreeGravityFull(TimeGravityRealBaseData):
-    """
-    baenchmark pynbodyext.gravity.Gravity.tree_potentials() on real data from pynbody testdata.
-    """
-    
+    """Measure potentials with fixed softening and a spline kernel."""
+
     def time_construct_and_tree_potentials(self):
-        self._construct_and_tree_potentials(
-            theta=0.7,
-            softening=0.001,
-            kernel=1,
-            multipole_order=3,
-        )
+        self._construct_and_tree_potentials(theta=0.7, softening=0.001, kernel=1, multipole_order=3)
 
 
 class TimeGravityRealSnapData(TimeGravityRealBaseData):
-    """
-    baenchmark pynbodyext.gravity.Gravity.tree_potentials() on real data from pynbody testdata.
-    """
-    pos, mass = _load_pos_mass(only_halo=False)
+    """Use the full snapshot as input for gravity measurements."""
 
+    pos, mass = _load_pos_mass(only_halo=False)
 
 
 def main():
@@ -173,15 +152,12 @@ def main():
     multipole_order = 3
     softening = 0.001
     kernel = 1
-    
+
     n_repeat = 10
     t0 = time.perf_counter()
     for _ in range(n_repeat):
         bench._construct_and_tree_potentials(
-            theta=theta,
-            softening=softening,
-            kernel=kernel,
-            multipole_order=multipole_order,
+            theta=theta, softening=softening, kernel=kernel, multipole_order=multipole_order
         )
     t1 = time.perf_counter()
 

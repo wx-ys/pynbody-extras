@@ -1,0 +1,21 @@
+# 一次计算如何执行
+
+[English](README.md) · [计算器](../README.zh-CN.md) · [维护指引](AGENTS.zh-CN.md)
+
+调用 `calc(sim)` 得到数值。需要了解执行过程时使用 `calc.run(sim)`。
+
+```python
+from pynbodyext.properties import ParamSum
+
+calc = ParamSum("mass")
+result = calc.run(sim, cache=False)
+print(result.value, result.execution_tree)
+```
+
+这里的 `cache=False` 关闭一次运行中的[节点缓存](cache.py)，仍可能命中已有的存储记录。使用[结果存储](../store/README.zh-CN.md)时，
+`reuse=False` 请求重新测量并保存新版本。通过 `Database` 运行时，使用
+`mode="refresh"` 达到同样目的。请分别使用 `store` 和 `database` 两套参数，勿混用。
+
+1. [节点入口](../nodes/mixins.py)合并 `RunOptions` 和本次覆盖值，确定身份提供者与保存策略。
+2. [engine.execute](engine.py) 在变换前捕获输入，调用 `EvalEngine.run`。命中已存结果时可以直接返回。需要执行时，[ExecutionContext](context.py) 记录节点、缓存和诊断。
+3. [变换作用域](transform_scope.py)管理各输出离开时的坐标恢复。[选择观测](selection_observations.py)记录实际使用的粒子及测量参考系。

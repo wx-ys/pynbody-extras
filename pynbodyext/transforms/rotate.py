@@ -1,3 +1,5 @@
+"""Rotate a snapshot or selection to align a measured vector with the z-axis."""
+
 import numpy as np
 from pynbody.analysis.angmom import calc_faceon_matrix
 from pynbody.transformation import Rotation

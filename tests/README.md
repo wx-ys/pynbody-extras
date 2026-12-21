@@ -1,0 +1,31 @@
+# Find the tests for a change
+
+[简体中文](README.zh-CN.md) · [Repository guide](../AGENTS.md) · [Package guide](../pynbodyext/AGENTS.md) · [Architecture](../docs/design/architecture.md)
+
+Run pytest from the repository root in the development environment.
+Start with the closest `test_<feature>.py` module. Pair a scientific example
+with the contract for the boundary it crosses.
+
+| Change | Focused tests |
+| --- | --- |
+| Public imports and installation | [Package layers](test_package_layers_contract.py), [fresh imports](test_flat_packages.py), [distribution ownership](test_installation_contract.py) |
+| Calculator node or recipe | [Graph contracts](test_calculate_contract.py), [signature round trip](test_signature_roundtrip.py), [transform scopes](test_pipeline_branch_scopes.py) |
+| A profile or grid measurement | [Measurement composition](test_composable_measurements.py), [units](test_bin_scientific_units.py), [archived values](test_saved_bins.py) |
+| A physical quantity | [Inertia](test_inertia.py), [radial flux](test_radial_mass_flux.py), [galaxy populations](test_galaxy_populations.py) |
+| Image or native acceleration | [Pixel order](test_plot_image_bins.py), [extension availability](test_native_availability.py), [native comparisons](../cpp/README.md) |
+| Database, result versions and recovery | [SQL workflows](test_sql_workflows.py), [versions](test_result_versions.py), [recovery](test_database_member_recovery.py) |
+| Trees, studies and time series | [SubLink](test_sublink.py), [main branch](test_branch_study.py), [redshift alignment](test_study_redshift.py) |
+| Repository tools | [Guide navigation](test_package_guides.py), [work items](test_docs_work_items.py), [measurement benchmarks](test_measurement_benchmarks.py) |
+
+[conftest.py](conftest.py) owns shared fixtures and data markers. See
+[calculate_helpers.py](calculate_helpers.py) and [native_helpers.py](native_helpers.py)
+for reusable test utilities. [import_graph.py](import_graph.py) runs independently.
+[typing/bin_fields.py](typing/bin_fields.py) is checked by mypy.
+
+```sh
+python -m pytest -q tests/test_package_guides.py
+python -m pytest -m "not data and not slow"
+python -m pytest
+```
+
+The final command includes data-backed tests and can download about 1.1 GB on first use.

@@ -1,0 +1,29 @@
+# 按变更查找测试
+
+[English](README.md) · [仓库指南](../AGENTS.zh-CN.md) · [包维护导航](../pynbodyext/AGENTS.zh-CN.md) · [架构](../docs/design/architecture.zh-CN.md)
+
+在开发环境的仓库根目录运行 pytest。先找与功能最接近的 `test_<feature>.py`，
+再结合测量所跨越的接口补充契约测试。
+
+| 变更 | 优先核对 |
+| --- | --- |
+| 公开导入与安装 | [包分层](test_package_layers_contract.py)、[独立导入](test_flat_packages.py)、[发行包归属](test_installation_contract.py) |
+| 计算节点或配方 | [计算图契约](test_calculate_contract.py)、[签名回放](test_signature_roundtrip.py)、[变换作用域](test_pipeline_branch_scopes.py) |
+| 剖面或网格测量 | [测量组合](test_composable_measurements.py)、[单位](test_bin_scientific_units.py)、[归档值](test_saved_bins.py) |
+| 物理量 | [惯量](test_inertia.py)、[径向流率](test_radial_mass_flux.py)、[星系样本](test_galaxy_populations.py) |
+| 图像或原生加速 | [像素顺序](test_plot_image_bins.py)、[扩展可用性](test_native_availability.py)、[原生计算对照](../cpp/README.zh-CN.md) |
+| 数据库、版本与恢复 | [SQL 工作流](test_sql_workflows.py)、[结果版本](test_result_versions.py)、[故障恢复](test_database_member_recovery.py) |
+| 并合树、研究和时间序列 | [SubLink](test_sublink.py)、[主分支](test_branch_study.py)、[红移对齐](test_study_redshift.py) |
+| 仓库工具 | [指南导航](test_package_guides.py)、[工作项](test_docs_work_items.py)、[测量基准](test_measurement_benchmarks.py) |
+
+[conftest.py](conftest.py) 管理共享夹具和数据标记。可复用的测试工具见
+[calculate_helpers.py](calculate_helpers.py) 和 [native_helpers.py](native_helpers.py)。
+[import_graph.py](import_graph.py) 可独立执行。[typing/bin_fields.py](typing/bin_fields.py) 由 mypy 检查。
+
+```sh
+python -m pytest -q tests/test_package_guides.py
+python -m pytest -m "not data and not slow"
+python -m pytest
+```
+
+最后一条命令包含数据测试，首次运行可能下载约 1.1 GB。

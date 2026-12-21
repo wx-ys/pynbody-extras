@@ -7,7 +7,17 @@
 
 **注意：项目仍在积极开发中，欢迎反馈和贡献！**
 
-[代码导航](pynbodyext/README.md) · [导入路径迁移](docs/adr/0032-flat-packages-and-sql-backends.md) · [SQLite 与 PostgreSQL](docs/database.zh-CN.md#选择后端)
+[代码导航](pynbodyext/README.zh-CN.md) · [导入路径迁移](docs/adr/0032-flat-packages-and-sql-backends.md) · [SQLite 与 PostgreSQL](docs/database.zh-CN.md#选择后端)
+
+## 仓库地图
+
+| 目标 | 文件与目录 |
+| --- | --- |
+| 开始分析 | [快速开始](#快速开始)、[可运行示例](examples/README.zh-CN.md)、[科学分析指南](docs/README.zh-CN.md) |
+| 查找物理量或扩展功能 | [Python 包](pynbodyext/README.zh-CN.md)、[按主题查找测量](pynbodyext/properties/README.zh-CN.md)、[C++ 内核](cpp/README.zh-CN.md) |
+| 理解设计 | [术语与契约](CONTEXT.zh-CN.md)、[架构](docs/design/architecture.zh-CN.md)、[决策记录](docs/adr/) |
+| 修改和验证代码 | [维护指南](AGENTS.zh-CN.md)、[测试](tests/README.zh-CN.md)、[性能测量](benchmarks/README.zh-CN.md)、[维护脚本](scripts/README.zh-CN.md) |
+| 构建发行包 | [核心包元数据](pyproject.toml)、[原生构建](setup.py)、[完整安装元数据](packages/pynbodyext/pyproject.toml) |
 
 ## 保存与复用结果
 
@@ -23,8 +33,7 @@ with pe.Database("analysis.sqlite") as db:
 
 也可以先计算，再调用 `result.save(db)`。通过 `db.snapshots`、`.results`、
 `.halos` 浏览已保存对象，用 `.load()` 重载粒子。
-[使用指南](docs/database.zh-CN.md) · [可运行示例](docs/database_quickstart.py)。
-
+[使用指南](docs/database.zh-CN.md) · [可运行示例](examples/save_results.py)。
 
 ## 安装
 
@@ -95,8 +104,8 @@ make test-all   # 全量测试；首次运行会下载约 1.1 GB 的 pynbody tes
 修改唯一版本源 `pynbodyext/__init__.py` 后，先运行
 `python scripts/sync_distribution_versions.py`，再运行 `uv lock`，并同时重建两份发行；
 `make check` 检查生成元数据与锁文件是否同步。
-架构词汇和测试所约束的不变量在 [`CONTEXT.md`](CONTEXT.md)。
-工作项和跨设备交接在 [`docs/README.md`](docs/README.md)；
+架构词汇和测试所约束的不变量在 [`CONTEXT.zh-CN.md`](CONTEXT.zh-CN.md)。
+工作项和跨设备交接在 [文档与交接](docs/README.zh-CN.md)；
 当前队列在 [`docs/work/INDEX.md`](docs/work/INDEX.md)。
 
 ---
@@ -169,58 +178,9 @@ assert i.tolist() == [2, 0, 2] and j.tolist() == [0, 2, 3]
 球壳包含内边界，排除外边界。流入为负，流出为正，默认的 `direction="net"` 将两者相加。
 `match_ids` 要求参考 ID 唯一，按查询顺序返回两侧索引，保留重复查询并跳过缺失项。
 
-### 气体输运、角动量与自束缚能
-
-`RadialTransport` 按球壳和温度分相测量气体、金属质量及动能通量。`SpinProfile` 比较气体或暗物质
-相对恒星的旋转方向。`SelfBinding` 估计孤立选区的总能量。
-[星系分析示例](docs/galaxy_diagnostics.zh-CN.md) 将三种测量组合起来，并用 `spin_flips` 追踪主分支上的恒星盘翻转。
-
-### 热气体、投影信号和粒子历史
-
-在同一条管线内组合 `CGMProfile` 与 `GasProjection`，可以对照不同温度相的气体与 X 射线、SZ 投影图。
-[气体和演化史示例](docs/gas_and_histories.zh-CN.md) 还展示如何约束粒子返回时间、
-定位标量跨越阈值的区间和比较并合前后的测量值。
-
-### 恒星形成、盘风与投影测量
-
-[恒星形成与反馈示例](docs/formation_and_feedback.zh-CN.md) 从恒星初始质量计算近期形成率和盘风质量负载，
-并演示孔径运动学、离子柱密度、热气体温度估计、并合前后对齐和持续淬火判定。
-
-### 粒子分块、自适应网格和观测光锥
-
-[粒子与网格示例](docs/grids_and_lightcones.zh-CN.md) 展示如何分块读取 HDF5 并计算固定分箱剖面，
-交换带天球坐标的多场产品，采样自适应体网格，以及沿快照壳层积分并检查覆盖率。
-
-### 投影观测量、流动和分箱统计
-
-[观测与流动示例](docs/observations_and_flows.zh-CN.md) 介绍 X 射线通量、弱透镜、盘磁场、
-宇宙线分压、流线、斜投影、激波跃变、密度加权速度谱、同址极值和条件分布。
-
-### 气体环境史、团块稳定性与输运
-
-[气体分析示例](docs/gas_dynamics.zh-CN.md) 演示如何转换组分和冷却字段、沿轨迹积分冲压、
-检验 Jeans 分辨率、筛选团块、测量局地压力平衡并计算穿过曲面的通量。
-
-### 空间场与盘动力学
-
-[可运行示例](docs/fields_and_dynamics.zh-CN.md) 从盘稳定性与棒结构测量出发，
-按对象和时刻堆叠剖面，再从气体粒子构建网格、测量曲面通量并局部读取数据立方。
-
-### 星系环境与光谱
-
-[星系环境与光谱示例](docs/environments_and_spectra.zh-CN.md) 测量化学丰度、晕内压力支撑、
-卫星冲压和近邻环境，并将气体团块、速度梯度和磁场与 PPV 数据立方、有限视线及多能段 X 射线图对照。
-
-### 模拟测量
-
-[可运行的测量示例](docs/simulation_measurements.zh-CN.md) 覆盖多波段光度半径、气体孔径、方向分辨的风与自由落体时间，
-并演示目录匹配、周期聚类、黑洞功率、吸收线和速度能谱。
-
-### 星系样本比较
-
-[星系样本示例](docs/galaxy_populations.zh-CN.md) 从分层抽样、对照匹配和周期邻域出发，
-计算质量函数、淬火比例和叠加剖面，并演示椭球壳形状、共转动能、元素丰度、
-主分支质量组装与粒子首次落入的测量方法。
+[科学分析指南](docs/README.zh-CN.md#按分析问题查找示例)收录气体输运、恒星反馈、盘动力学、
+观测量、星系样本与大规模模拟的示例。[测量索引](pynbodyext/properties/README.zh-CN.md)
+列出每种物理量的公开接口和源文件。
 
 ### 星系结构与演化
 
@@ -260,7 +220,7 @@ M20 要求通量非负，使用单位相容的像素中心坐标计算二阶矩�
 从最亮像素开始按整像素累加，达到总通量的 20% 时纳入所有同亮度像素。
 总通量为零时无法测量，总二阶矩为零时 M20 无定义。
 
-运行[四粒子示例](docs/galaxy_quickstart.py)，可以[按红移比较两条时间轴](docs/database.zh-CN.md#按红移比较两条时间轴)、
+运行[四粒子示例](examples/compare_galaxies.py)，可以[按红移比较两条时间轴](docs/database.zh-CN.md#按红移比较两条时间轴)、
 设置每批粒子数预算并绘制 SubLink 并合树。
 
 ### Profile

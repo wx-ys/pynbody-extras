@@ -1,12 +1,12 @@
-# 绘图
+# Plotting images and merger trees
 
-[包导航](../README.md) · [维护指引](AGENTS.md)
+[中文](README.zh-CN.md) · [Package map](../README.md) · [Maintenance](AGENTS.md)
 
-二维数组、分箱图和掩码的处理见[图像与扩展操作](image/README.md)。
-并合树的布局与绘制见 [merger_tree.py](merger_tree.py)。
+See [image processing](image/README.md) for arrays, binned maps and masks.
+Use [merger_tree.py](merger_tree.py) to compute or draw a tree layout.
 
-给定一棵包含目标子晕的 `SubLinkTree` 或 `StoredTree`，用快照编号和
-该快照内的 `SubfindID` 指定根节点。
+Given a `SubLinkTree` or `StoredTree`, select a root by its snapshot number
+and its `SubfindID` within that snapshot.
 
 ```python
 from pynbodyext.plot.merger_tree import layout_merger_tree, plot_merger_tree
@@ -17,5 +17,6 @@ print(layout.main_branch)
 ax = plot_merger_tree(tree, root=root, labels=True)
 ```
 
-布局按叶节点数分配横向宽度，纵坐标保留实际快照间距。虚线标出跨越一个或多个
-中间快照的连边。只需要坐标或主分支时，调用 `layout_merger_tree` 即可。
+The layout assigns horizontal width by leaf count and preserves the actual
+snapshot spacing vertically. Dashed edges skip at least one intermediate
+snapshot. Use `layout_merger_tree` alone for the coordinates or main branch.

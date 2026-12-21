@@ -1,3 +1,5 @@
+"""Select particles by geometry, family or field thresholds within a calculator graph."""
+
 from typing import Any, TypeAlias
 
 import numpy as np

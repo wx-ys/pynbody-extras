@@ -24,8 +24,8 @@
 
 ```sh
 git worktree add --detach .cache/particle-baseline 0fd87a8
-python -X utf8 scripts/benchmark_particle_kernels.py --source .cache/particle-baseline --save .cache/before.npz
-python -X utf8 scripts/benchmark_particle_kernels.py --compare .cache/before.npz --save .cache/after.npz
+python -X utf8 benchmarks/compare/particle_kernels.py --source .cache/particle-baseline --save .cache/before.npz
+python -X utf8 benchmarks/compare/particle_kernels.py --compare .cache/before.npz --save .cache/after.npz
 ```
 
 两次运行使用同一份 Gadget 测试快照，检查程序启动时显示的两个绑定名称。计时排除读取快照，

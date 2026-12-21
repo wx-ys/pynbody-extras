@@ -1,11 +1,23 @@
-# 工作项与交接
+# 科学分析与贡献指南
 
-[English](README.md) | [简体中文](README.zh-CN.md)
+[English](README.md) · [包导航](../pynbodyext/README.zh-CN.md) · [可运行示例](../examples/README.zh-CN.md) · [设计](design/README.zh-CN.md) · [工作项](#工作项与交接)
+
+## 按分析问题查找示例
+
+| 分析对象 | 指南 |
+| --- | --- |
+| 星系结构与演化 | [自旋、束缚能与径向输运](galaxy_diagnostics.zh-CN.md) · [盘稳定性、棒模与空间场](fields_and_dynamics.zh-CN.md) |
+| 恒星形成与气体 | [恒星形成与反馈](formation_and_feedback.zh-CN.md) · [热气体与粒子演化史](gas_and_histories.zh-CN.md) · [云团稳定性与曲面输运](gas_dynamics.zh-CN.md) |
+| 观测量 | [星系环境与光谱](environments_and_spectra.zh-CN.md) · [投影信号、流动与条件统计](observations_and_flows.zh-CN.md) |
+| 目录与大体积数据 | [星系样本](galaxy_populations.zh-CN.md) · [粒子和目录测量](simulation_measurements.zh-CN.md) · [分块剖面、网格与光锥](grids_and_lightcones.zh-CN.md) |
+| 保存的结果 | [数据库、粒子选择和研究](database.zh-CN.md) · [计算与持久化设计](design/calculator-data-2026-12-12.zh-CN.md) |
+
+## 工作项与交接
 
 这个目录用于记录跨设备、跨会话、跨 agent 的工作。新的开发者或 agent 应该能
 只读仓库就接手任务，而不需要翻聊天记录。
 
-从[待办任务](work/INDEX.md)查看未完成事项，按[建议顺序](design/README.md)选择下一项。
+从[待办任务](work/INDEX.md)查看未完成事项，按[建议顺序](design/README.zh-CN.md)选择下一项。
 索引隐藏 `done` 和 `archived`。保留期内可在[工作目录](work/)按编号找到完整记录，
 归档后从[月度历史](history/README.zh-CN.md)查阅。所有编号都继续保留。
 
@@ -121,6 +133,9 @@ token、绝对家目录路径或机器专属凭据。
 
 ## 双语约定
 
+- 默认指南和代码介绍使用英文，中文使用同目录下的 `*.zh-CN.md`。每对文档相互链接，跨目录时优先链接同一语言的页面。
+- `README` 说明用途和入口，`AGENTS` 说明维护边界和测试，`REFERENCE` 记录行为契约，`MIGRATION` 说明迁移路径。
+- 工作项沿用 `en.md` 与 `zh-CN.md`。生成的索引、已记录的决策与交接日志保留原格式。
 - 代码标识符、API 名称、命令在两种语言里都保持英文。
 - `en.md` 和 `zh-CN.md` 必须在同一次修改中一起更新。
 - `docs-check` 检查配对、ID、状态和索引是否最新；它无法判断翻译质量。

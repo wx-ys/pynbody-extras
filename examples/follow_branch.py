@@ -1,4 +1,6 @@
-"""Run with uv run --no-sync python docs/branch_quickstart.py.
+"""Trace a SubLink main branch through a missing catalogue.
+
+Run `uv run --no-sync python examples/follow_branch.py` from this checkout.
 
 Write two tiny snapshots and a three-node SubLink branch. The middle snapshot
 has no registered catalogue. The output directory is left available for inspection.
@@ -8,7 +10,7 @@ from pathlib import Path
 from tempfile import mkdtemp
 
 import numpy as np
-from database_quickstart import write_snapshot
+from _snapshot import write_snapshot
 from pynbody.halo.number_array import HaloNumberCatalogue
 
 import pynbodyext as pe

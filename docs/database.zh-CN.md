@@ -1,6 +1,6 @@
 # 保存和复用计算结果
 
-[English](database.md) · [可运行示例](database_quickstart.py) · [主分支示例](branch_quickstart.py)
+[English](database.md) · [可运行示例](../examples/save_results.py) · [主分支示例](../examples/follow_branch.py)
 
 用 Calculator 计算，用 Result 查看输出，用 Database 保存和查找。Database 在
 SQLite 或 PostgreSQL 中保存结果和输入描述。粒子文件仍在原位置。
@@ -26,7 +26,7 @@ with Database(os.environ["ANALYSIS_DATABASE_URL"]) as db:
 
 `postgresql://` 默认使用 psycopg 3。也可以传 SQLAlchemy URL 对象。
 只读打开跳过建表，PostgreSQL 的每个事务均设为只读。文件日志、检查点和在线文件备份仅适用于 SQLite。
-切换连接目标不会复制数据。更多示例见 [SQL 后端与插件](../pynbodyext/sql/README.md)。
+切换连接目标不会复制数据。更多示例见 [SQL 后端与插件](../pynbodyext/sql/README.zh-CN.md)。
 
 下列代码块按 Notebook 中的顺序复用同一个打开的 `db`，最后再关闭。请将示例路径
 换成你的快照路径；完整的自建数据示例见文末脚本。
@@ -336,7 +336,7 @@ SQLite 仍可能需要访问 WAL 和共享内存文件或具备创建它们的�
 在仓库根目录执行：
 
 ```bash
-PYTHONPATH=. .venv/bin/python docs/database_quickstart.py
+uv run --no-sync python examples/save_results.py
 ```
 
 脚本创建并重载四粒子的 Tipsy 文件、检查单位、保存并刷新结果、重载精确选择与
@@ -501,7 +501,7 @@ with pe.Database("analysis.sqlite", read_only=True) as db:
 
 ## 沿主分支批量测量
 
-在完整开发环境的仓库根目录执行 `uv run --no-sync python docs/branch_quickstart.py`，即可体验自建数据的完整示例。下例沿用上一节已导入的树。导入时明确选过根节点便可省略 `root`，导入整份文件时需要指定起点。
+在完整开发环境的仓库根目录执行 `uv run --no-sync python examples/follow_branch.py`，即可体验自建数据的完整示例。下例沿用上一节已导入的树。导入时明确选过根节点便可省略 `root`，导入整份文件时需要指定起点。
 
 ```python
 import pynbodyext as pe
@@ -573,7 +573,7 @@ ax.figure.savefig("mergers.png")
 传入 SubLinkTree 或已入库的树。导入时已指定根节点的树可省略 `root`。
 每个叶节点占一列，纵坐标为实际快照号，虚线表示连边跨过了快照。
 启用标签时显示 SubfindID。所需前驱在截取范围以外时抛出 `KeyError`。
-[可运行示例](galaxy_quickstart.py) 创建两棵树，并在关闭两个数据库后比较时间轴。
+[可运行示例](../examples/compare_galaxies.py) 创建两棵树，并在关闭两个数据库后比较时间轴。
 
 ## 大目录分批计算
 
@@ -602,7 +602,7 @@ with db.particle_cache() as cache:
 - `mode="refresh"` 会重算结果，仍可复用粒子。若下次需要重新加载，请先调用 `cache.clear()`。计数继续累计。切换快照、版本、数据副本或绑定的加载器会替换缓存。模拟数据发生科学意义上的变化时，要登记新版本。
 - 嵌套代码块各自保留一项。正常退出或异常退出时，缓存都会释放自己持有的引用。用户仍持有的视图可能继续引用母快照。请串行使用，期间保持输入文件和加载配置稳定。
 
-每次计算首次访问某个字段时，pynbody 会创建独立工作副本。即使子晕很小，也可能复制**整个母快照的该字段**。批次大小限制一起保留的结果数量，快照本身的内存需求仍需单独估算。若自定义加载器依赖每次调用的副作用，或计算器依赖特定快照类的自定义方法，建议保持默认方式。[可运行示例](branch_quickstart.py) 用两个单对象批次检查实际加载次数。
+每次计算首次访问某个字段时，pynbody 会创建独立工作副本。即使子晕很小，也可能复制**整个母快照的该字段**。批次大小限制一起保留的结果数量，快照本身的内存需求仍需单独估算。若自定义加载器依赖每次调用的副作用，或计算器依赖特定快照类的自定义方法，建议保持默认方式。[可运行示例](../examples/follow_branch.py) 用两个单对象批次检查实际加载次数。
 
 ### 读取 Gadget 快照中的粒子族专属字段
 

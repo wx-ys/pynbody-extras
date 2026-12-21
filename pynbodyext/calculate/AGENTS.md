@@ -1,13 +1,19 @@
-# 维护计算器
+# Maintaining calculators
 
-[上层约定](../AGENTS.md) · [术语与接口](REFERENCE.md) · [运行时](runtime/AGENTS.md) · [结果存储](store/AGENTS.md) · [分箱](bins/AGENTS.md)
+[Simplified Chinese](AGENTS.zh-CN.md) · [Package guide](../AGENTS.md) · [Contracts](REFERENCE.md) · [Runtime](runtime/AGENTS.md) · [Result stores](store/AGENTS.md) · [Bins](bins/AGENTS.md)
 
-[分层测试](../../tests/test_layering_contract.py)规定的依赖方向如下。运行时只导入同层或左侧的下层模块，函数内导入也计入检查。
+The [layering tests](../../tests/test_layering_contract.py) allow runtime imports within the same layer or to its left. Imports inside functions count too.
 
 ```text
 interfaces ← display ← params ← diagnostics ← result ← store ← runtime ← nodes ← bins ← sample ← study ← __init__
 ```
 
-- 低层需要识别节点或调用上层构造器时，在 [interfaces.py](interfaces.py) 定义协议或注册点，由实现层提供行为。计算器应能在没有 SQLAlchemy 的环境中运行。
-- 新增动态参数时查看 [params](params/fields.py)。复用 [RuntimeCalculatorBase](nodes/runtime_base.py) 的参数准备和执行流程。只增加科学测量时优先在相应的科学包中扩展。
-- 变更节点类型时同步检查[编码与重建](nodes/serde.py)、[签名](result/signature.py)和[文本渲染](result/render.py)。先跑[签名往返测试](../../tests/test_signature_roundtrip.py)与[计算器契约](../../tests/test_calculate_contract.py)，核对已有配方的完整哈希。
+- If a lower layer needs to recognize a node or call a constructor in a higher layer, declare a protocol or registration hook in [interfaces.py](interfaces.py). Supply the implementation in the higher layer. Calculators must run without SQLAlchemy.
+- Declare dynamic parameters in [params/fields.py](params/fields.py). Reuse [RuntimeCalculatorBase](nodes/runtime_base.py) for parameter preparation and execution. Add domain measurements to the relevant scientific package.
+- When adding a node kind, check [serialization and reconstruction](nodes/serde.py), [signatures](result/signature.py) and [text rendering](result/render.py). Run the [signature round trips](../../tests/test_signature_roundtrip.py) and [calculator contracts](../../tests/test_calculate_contract.py). Verify full hashes for existing recipes.
+
+## Names and replay
+
+Check public names in [`__init__.py`](__init__.py). Keep display labels separate from `signature_name`.
+When renaming a class, check its explicit persistent name, aliases and [recipe validation](nodes/recipes.py).
+Bump `signature_version` if the same parameters now produce a different measurement.

@@ -1,39 +1,17 @@
-"""Compare two source trees on the same input. See docs/work/FEAT-0045 for commands."""
+"""Compare bin percentiles, velocity pairs and ellipsoidal shell fits."""
 
-from __future__ import annotations
-
-import argparse
-import os
-import sys
 from pathlib import Path
 from time import perf_counter
 from types import SimpleNamespace
 
-for key in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "BLIS_NUM_THREADS"):
-    os.environ[key] = "1"
-
-import numpy as np
-import pynbody
-from pynbody.array import SimArray
-
-
-def load_source(source: Path, kernels: tuple[str, ...] = ("bin_percentile", "ellipsoid_indices")) -> None:
-    sys.path.insert(0, str(source.resolve()))
-    import pynbodyext
-
-    if not Path(pynbodyext.__file__).resolve().is_relative_to(source.resolve()):
-        raise RuntimeError(f"Wrong source tree: {pynbodyext.__file__}")
-    print(pynbodyext.__file__, sys.version.split()[0], np.__version__, pynbody.__version__)
-    try:
-        from pynbodyext import _native
-    except ImportError as exc:
-        print("No local native extension", exc)
-    else:
-        for name in kernels:
-            print(name, "available" if callable(getattr(_native, name, None)) else "unavailable")
+from _comparison import run_comparison
 
 
 def run(snapshot: Path, repeats: int) -> tuple[dict, dict]:
+    import numpy as np
+    import pynbody
+    from pynbody.array import SimArray
+
     from pynbodyext.calculate import Bin1D
     from pynbodyext.properties import shape, turbulence
 
@@ -46,8 +24,8 @@ def run(snapshot: Path, repeats: int) -> tuple[dict, dict]:
             start = perf_counter()
             result = function(arg)
             samples.append((perf_counter() - start) * 1000)
-        timings[name] = np.array(samples[1:])
-        print(f"{name:30} {np.median(timings[name]):9.3f} ms", flush=True)
+        timings["ms_" + name] = np.array(samples[1:])
+        print(f"{name:30} {np.median(samples[1:]):9.3f} ms", flush=True)
         return result
 
     def record(key, value):
@@ -111,31 +89,5 @@ def run(snapshot: Path, repeats: int) -> tuple[dict, dict]:
     return timings, outputs
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source", type=Path, default=Path.cwd())
-    parser.add_argument("--snapshot", type=Path, default=Path("testdata/gadget1.snap"))
-    parser.add_argument("--repeats", type=int, default=5)
-    parser.add_argument("--save", type=Path, help="Write .npz reference timings, numeric outputs and units.")
-    parser.add_argument("--compare", type=Path, help="Validate outputs and report median speedups against a reference.")
-    args = parser.parse_args()
-    if args.repeats < 1:
-        parser.error("repeats must be positive")
-    load_source(args.source)
-    timings, outputs = run(args.snapshot, args.repeats)
-    if args.compare:
-        with np.load(args.compare, allow_pickle=False) as ref:
-            for key, value in outputs.items():
-                if value.dtype.kind == "f":
-                    np.testing.assert_allclose(value, ref[key], rtol=1e-12, atol=1e-12, equal_nan=True, err_msg=key)
-                else:
-                    np.testing.assert_array_equal(value, ref[key], err_msg=key)
-            for name, ms in timings.items():
-                before = np.median(ref["ms_" + name])
-                print(f"{name:30} {before:9.3f} -> {np.median(ms):9.3f} ms   {before / np.median(ms):7.2f}x")
-    if args.save:
-        np.savez(args.save, **outputs, **{"ms_" + key: value for key, value in timings.items()})
-
-
 if __name__ == "__main__":
-    main()
+    run_comparison(__doc__, run, ("bin_percentile", "ellipsoid_indices"))

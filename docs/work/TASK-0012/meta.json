@@ -1,0 +1,19 @@
+{
+  "id": "TASK-0012",
+  "type": "task",
+  "status": "review",
+  "title_en": "Organize source files and separate English and Chinese guides",
+  "title_zh": "梳理源文件归属并分开中英文指南",
+  "owner": "",
+  "issue": 0,
+  "created": "2026-12-21",
+  "updated": "2026-12-21",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": ["FEAT-0033", "FEAT-0044"],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

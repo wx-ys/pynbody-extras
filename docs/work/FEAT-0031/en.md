@@ -20,6 +20,6 @@ Keep alignment in the detached StudyTable view from [ADR-027](../../adr/0027-stu
 
 ## Outcome
 
-The [four-particle example](../../galaxy_quickstart.py) creates two independent simulations. It measures the inertia and principal frame in a shared Pipeline scope, checks the frame restoration, measures a two-source image and plots each merger tree. The [comparison guide](../../database.md#compare-two-histories-by-redshift) explains how to read offsets and masked cells. The [measurement guide](../../../README.md#galaxy-structure-and-evolution) covers units, degeneracy and pixel conventions.
+The [four-particle example](../../../examples/compare_galaxies.py) creates two independent simulations. It measures the inertia and principal frame in a shared Pipeline scope, checks the frame restoration, measures a two-source image and plots each merger tree. The [comparison guide](../../database.md#compare-two-histories-by-redshift) explains how to read offsets and masked cells. The [measurement guide](../../../README.md#galaxy-structure-and-evolution) covers units, degeneracy and pixel conventions.
 
 Use the particle budget to limit work per batch. A root loader can still allocate the whole snapshot. The two simulations in the example are synthetic. The real cutout comparison remains in [TASK-0006](../TASK-0006/en.md).

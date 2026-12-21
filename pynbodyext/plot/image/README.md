@@ -1,13 +1,23 @@
-# 二维图像与扩展操作
+# Two-dimensional images and custom operations
 
-[绘图](../README.md) · [术语与行为约定](REFERENCE.md) · [维护指引](AGENTS.md)
+[中文](README.zh-CN.md) · [Plotting](../README.md) · [Image contracts](REFERENCE.md) · [Maintenance](AGENTS.md)
 
-`ImageData` 接受按 `(y, x)` 排列的二维数组。已有分箱结果时用
-`bins2d["mass.sum"].image`，自动转换轴顺序并保留边界、单位和标签。
-`image.display.draw()` 会按网格是否等距选择绘图方式。
+[ImageData](data.py) expects a two-dimensional array in `(y, x)` order.
+For a binned map, use `bins2d["mass.sum"].image` to transpose the axes and
+retain edges, units and labels. `image.display.draw()` chooses a drawing
+method based on the grid spacing.
 
-内置处理操作位于 `image.process`。例如 `image.process.smooth.gaussian(fwhm=2)`
-返回新图像。可通过 `ImageData.register_ops` 为项目注册自己的操作，直接用注册名访问。
+| Task | Implementation |
+| --- | --- |
+| Draw an image or contour and set its colour scale | [display.py](display.py), [cmaps.py](cmaps.py) |
+| Smooth, resample or combine images | [smooth.py](smooth.py), [compose.py](compose.py) |
+| Model the point-spread function or noise | [psf.py](psf.py), [noise.py](noise.py) |
+| Bin by signal or signal-to-noise ratio | [adaptive.py](adaptive.py) |
+| Segment an image and measure structure | [segments.py](segments.py), [morphology.py](morphology.py), [isophotes.py](isophotes.py) |
+
+Built-in processing lives under `image.process`. For example,
+`image.process.smooth.gaussian(fwhm=2)` returns a new image.
+[Register an operation](ops.py) to access it by name on any image in the process.
 
 ```python
 import numpy as np
@@ -23,5 +33,5 @@ clean = image.background.subtract(2.)
 assert clean.data[0, 0] == 0 and image.data[0, 0] == 2
 ```
 
-注册在当前进程内生效。`ImageData.views()` 列出可用操作，`clean.ops`
-记录该图已经执行的步骤。更多示例见[图像处理与可视化](../../../README.md#image-post-processing-and-visualization)。
+`ImageData.views()` lists registered views. `clean.ops` records the steps
+applied to this image. See the [image examples](../../../README.md#image-post-processing-and-visualization).

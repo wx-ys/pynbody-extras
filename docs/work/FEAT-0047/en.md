@@ -29,8 +29,8 @@ with the Gadget test snapshot available and use a new baseline directory.
 
 ```sh
 git worktree add --detach .cache/groups-baseline 127a3ad
-python -X utf8 scripts/benchmark_deposition_and_groups.py --source .cache/groups-baseline --save .cache/groups-before.npz
-python -X utf8 scripts/benchmark_deposition_and_groups.py --compare .cache/groups-before.npz --save .cache/groups-after.npz
+python -X utf8 benchmarks/compare/deposition_and_groups.py --source .cache/groups-baseline --save .cache/groups-before.npz
+python -X utf8 benchmarks/compare/deposition_and_groups.py --compare .cache/groups-before.npz --save .cache/groups-after.npz
 ```
 
 The script checks all recorded quantities and units. Native timings include

@@ -1,0 +1,40 @@
+# 原生引力求解器与测量内核
+
+[English](README.md) · [安装](../README.zh-CN.md#安装) · [包导航](../pynbodyext/README.zh-CN.md) · [数组归属](../docs/adr/0038-native-array-ownership.md)
+
+[bindings/module.cpp](bindings/module.cpp) 定义可选的 pybind11 模块 `pynbodyext._native`。
+Python 负责粒子选择、单位换算和配方定义，C++ 处理数值数组。调用返回前请勿修改借用的输入。
+可复用的 [Gravity](../pynbodyext/gravity/base.py) 持有独立的源数据。修改位置、质量或软化长度后需重建求解器。
+
+## 按任务查找源码
+
+| 任务 | 原生源码 | Python 接口 | 测试 |
+| --- | --- | --- | --- |
+| 检查扩展加载 | [bindings/module.cpp](bindings/module.cpp) | [util/deps.py](../pynbodyext/util/deps.py) | [可用性](../tests/test_native_availability.py) |
+| 求引力势或加速度 | [直接求和](gravity/direct.cpp)、[软化核](gravity/kernel.cpp)、[八叉树](gravity/octree.cpp)、[树遍历](gravity/traversal.cpp)、[多极展开](gravity/multipole/) | [快照换算](../pynbodyext/gravity/pyn_gravity.py)、[求解器](../pynbodyext/gravity/base.py) | [求解器](../tests/test_gravity.py)、[数组视图](../tests/test_gravity_views.py) |
+| 按切片生成 SPH 粒子与网格单元的配对 | [image/scatter.cpp](image/scatter.cpp) | [_sph_scatter.py](../pynbodyext/calculate/bins/_sph_scatter.py) | [支撑范围](../tests/test_scatter_support.py)、[数组视图](../tests/test_scatter_views.py) |
+| 求普通分箱的分位数 | [measurements/percentile.cpp](measurements/percentile.cpp) | [_query_engines.py](../pynbodyext/calculate/bins/_query_engines.py) | [分位数](../tests/test_bin_native_percentiles.py) |
+| 选择椭球壳成员 | [measurements/ellipsoid.cpp](measurements/ellipsoid.cpp) | [shape.py](../pynbodyext/properties/shape.py) | [壳层成员](../tests/test_ellipsoid_native.py) |
+| 投影笛卡尔网格和光锥壳层 | [measurements/grid_projection.cpp](measurements/grid_projection.cpp) | [grid_rays.py](../pynbodyext/properties/grid_rays.py) | [射线](../tests/test_grid_projection_native.py)、[光锥](../tests/test_lightcone_native.py) |
+| 积分速度通道 | [measurements/ppv.cpp](measurements/ppv.cpp) | [ppv.py](../pynbodyext/properties/ppv.py) | [PPV](../tests/test_ppv_native.py) |
+| 守恒沉积 SPH 物理量 | [measurements/deposition.cpp](measurements/deposition.cpp) | [_deposition.py](../pynbodyext/calculate/bins/_deposition.py) | [沉积](../tests/test_deposition_native.py) |
+| 搜索连通粒子群 | [measurements/clumps.cpp](measurements/clumps.cpp) | [clumps.py](../pynbodyext/properties/clumps.py) | [粒子群](../tests/test_clumps_native.py) |
+| 分块累加统计矩 | [measurements/chunk_moments.cpp](measurements/chunk_moments.cpp) | [particle_chunks.py](../pynbodyext/properties/particle_chunks.py) | [统计矩](../tests/test_chunk_moments_native.py) |
+
+[measurements/kernels.hpp](measurements/kernels.hpp) 声明注册函数，
+[measurements/column.hpp](measurements/column.hpp) 提供带步长的浮点列视图。
+测量和 SPH 配对保留了回退实现。引力求解器和 `bins["vcirc"]` 需要原生扩展。
+
+## 重新编译与验证
+
+准备 C++17 编译器后，在仓库根目录运行以下命令。[setup.py](../setup.py) 会探测 OpenMP。
+若探测失败，将编译单线程版本。也可显式设置 `PYNBODYEXT_OPENMP=0` 以使用单线程。
+
+```sh
+uv sync --frozen --all-packages --all-extras --reinstall-package pynbodyext-core
+uv run --no-sync python -c "import pynbodyext._native as native; print(native.__file__)"
+uv run --no-sync python -m pytest tests/test_native_build_flags.py tests/test_native_availability.py
+```
+
+确认导入成功后，按表中对应任务运行测试。具备 Make 和 g++ 时，`make cpp-test` 可运行独立的
+[引力测试](gravity/tests/test_core.cpp)。用 `make test-all` 运行完整 Python 测试集。

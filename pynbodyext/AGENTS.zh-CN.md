@@ -1,0 +1,28 @@
+# 选择变更归属
+
+[English](AGENTS.md) · [仓库工作流](../AGENTS.zh-CN.md) · [包导航](README.zh-CN.md)
+
+阅读本次修改涉及的各层指南，定位实现、契约和优先运行的测试。
+
+| 变更内容 | 维护入口 |
+| --- | --- |
+| 计算节点、执行、分箱查询或内存存储 | [计算框架](calculate/AGENTS.zh-CN.md) |
+| 粒子选择、参考系或科学测量 | [筛选](filters/AGENTS.zh-CN.md)、[变换](transforms/AGENTS.zh-CN.md)、[物理量](properties/AGENTS.zh-CN.md) |
+| 引力或图像操作 | [引力](gravity/AGENTS.zh-CN.md)、[绘图](plot/AGENTS.zh-CN.md) |
+| 保存与恢复、元数据或数据库方言 | [Database](database/AGENTS.zh-CN.md)、[ORM](orm/AGENTS.zh-CN.md)、[SQL](sql/AGENTS.zh-CN.md) |
+| 共享类型、数组或依赖探测 | [通用工具](util/AGENTS.zh-CN.md) |
+
+## 包根目录的文件
+
+- [`__init__.py`](__init__.py) 定义版本并导出[日志器](log.py)。仅延迟导出 `Database` 和 `StudyTable`。应用代码不应导入 [mypy 插件](_mypy_plugin.py)。
+- [`_sublink_io.py`](_sublink_io.py) 校验 HDF5 列，[sublink.py](sublink.py) 沿树指针遍历，直接导入时不加载计算器。核对[文件读取](../tests/test_sublink_io.py)、[树拓扑](../tests/test_sublink.py)和[独立导入](../tests/test_flat_packages.py)。
+
+## 命名与依赖
+
+模块名应说明操作或物理量。文件和函数使用 `snake_case`，类使用 `PascalCase`，
+私有辅助模块和函数加前导下划线。模块开头用英文文档字符串说明职责。
+在 `__init__.py` 中按功能归类公开名称。移动类之前，检查导入路径、`signature_name` 和历史配方的往返回放。
+
+新增导入前阅读[分层契约](../tests/test_package_layers_contract.py)。
+对比 `python tests/import_graph.py --eager --cycles` 和 `python tests/import_graph.py --cycles`，
+区分启动导入和延迟导入。更新导航后运行 `python -m pytest tests/test_package_guides.py`。

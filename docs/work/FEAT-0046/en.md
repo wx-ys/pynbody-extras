@@ -27,8 +27,8 @@ test snapshot. From the repository root, use a fresh baseline directory.
 
 ```sh
 git worktree add --detach .cache/projection-baseline 1f677a5
-python -X utf8 scripts/benchmark_projections.py --source .cache/projection-baseline --save .cache/projection-before.npz
-python -X utf8 scripts/benchmark_projections.py --compare .cache/projection-before.npz --save .cache/projection-after.npz
+python -X utf8 benchmarks/compare/projections.py --source .cache/projection-baseline --save .cache/projection-before.npz
+python -X utf8 benchmarks/compare/projections.py --compare .cache/projection-before.npz --save .cache/projection-after.npz
 ```
 
 Check the binding names at startup. The script times calls after warm-up and

@@ -1,13 +1,30 @@
-# 先选变更归属
+# Choose the owner of a change
 
-按[仓库工作流](../AGENTS.md)读完通用约定后，进入本次修改涉及的目录。
-[包导航](README.md)面向使用者，下面的链接给出维护边界和最小验证集。
+[Simplified Chinese](AGENTS.zh-CN.md) · [Repository workflow](../AGENTS.md) · [Package map](README.md)
 
-- 计算器、分箱、运行时与内存存储见[计算](calculate/AGENTS.md)。增加具体算法先看[物理量](properties/AGENTS.md)、[筛选](filters/AGENTS.md)或[变换](transforms/AGENTS.md)。
-- 持久化流程见[Database](database/AGENTS.md)，关系映射见[ORM](orm/AGENTS.md)，引擎与方言见[SQL](sql/AGENTS.md)。
-- 图像、引力和依赖探测分别见[绘图](plot/AGENTS.md)、[引力](gravity/AGENTS.md)、[通用工具](util/AGENTS.md)。
-- 树文件列校验由 [_sublink_io.py](_sublink_io.py) 负责，指针遍历在 [sublink.py](sublink.py)。运行 [IO 测试](../tests/test_sublink_io.py)与[拓扑测试](../tests/test_sublink.py)，保持直接导入时不加载计算器。
+Read the guide for each affected area. It identifies the source files, contracts and focused tests.
 
-新增依赖边先看[分层契约](../tests/test_package_layers_contract.py)。
-用 `python tests/import_graph.py --cycles` 和 `--eager --cycles` 对比延迟导入与启动导入。
-根包只延迟导出 `Database` 和 `StudyTable`。更新指南后运行 `python -m pytest tests/test_package_guides.py`。
+| Change | Owner |
+| --- | --- |
+| Graph nodes, execution, bin queries or in-memory stores | [Calculate](calculate/AGENTS.md) |
+| Particle selection, frame changes or a scientific measurement | [Filters](filters/AGENTS.md), [transforms](transforms/AGENTS.md), [properties](properties/AGENTS.md) |
+| Gravity or image operations | [Gravity](gravity/AGENTS.md), [plotting](plot/AGENTS.md) |
+| Save and recovery workflows, metadata or a database dialect | [Database](database/AGENTS.md), [ORM](orm/AGENTS.md), [SQL](sql/AGENTS.md) |
+| Shared types, arrays or dependency detection | [Utilities](util/AGENTS.md) |
+
+## Package-level files
+
+- [`__init__.py`](__init__.py) owns the version and exposes the [logger](log.py). Only `Database` and `StudyTable` are lazy root exports. Keep the [mypy plugin](_mypy_plugin.py) out of application imports.
+- [`_sublink_io.py`](_sublink_io.py) validates HDF5 columns. [sublink.py](sublink.py) follows tree pointers independently of calculators. Check [input](../tests/test_sublink_io.py), [topology](../tests/test_sublink.py) and [fresh imports](../tests/test_flat_packages.py).
+
+## Naming and dependencies
+
+Choose a module name that describes the operation or quantity. Use `snake_case` for files and functions,
+`PascalCase` for classes and a leading underscore for private helpers. Start a module with an English
+docstring explaining its responsibility. Group new public names with related exports in `__init__.py`.
+Before moving a class, check its import path, `signature_name` and round trips through stored recipes.
+
+Check the [layer contract](../tests/test_package_layers_contract.py) before adding an import.
+Compare `python tests/import_graph.py --eager --cycles` with `python tests/import_graph.py --cycles`
+to distinguish startup and deferred imports. Run `python -m pytest tests/test_package_guides.py`
+after editing navigation.

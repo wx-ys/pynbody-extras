@@ -7,8 +7,17 @@ calculators, binned profiles and ready-to-publish 2-D maps.
 
 **Note: This project is under active development. Feedback and contributions are welcome!**
 
-
 [Package map](pynbodyext/README.md) · [Import migration](docs/adr/0032-flat-packages-and-sql-backends.md) · [SQLite and PostgreSQL](docs/database.md#choose-a-backend)
+
+## Repository map
+
+| Task | Files and directories |
+| --- | --- |
+| Start an analysis | [Quick start](#quick-start), [runnable examples](examples/README.md), [science guides](docs/README.md) |
+| Find a measurement or extend the library | [Python package](pynbodyext/README.md), [measurements by topic](pynbodyext/properties/README.md), [C++ kernels](cpp/README.md) |
+| Understand the design | [Vocabulary and contracts](CONTEXT.md), [architecture](docs/design/architecture.md), [decisions](docs/adr/) |
+| Change and verify code | [Contributor guide](AGENTS.md), [tests](tests/README.md), [benchmarks](benchmarks/README.md), [maintenance scripts](scripts/README.md) |
+| Build a distribution | [Core metadata](pyproject.toml), [native build](setup.py), [full installation metadata](packages/pynbodyext/pyproject.toml) |
 
 ## Save and reuse results
 
@@ -24,8 +33,7 @@ with pe.Database("analysis.sqlite") as db:
 
 Or calculate first and call `result.save(db)`. Browse saved objects through
 `db.snapshots`, `.results` and `.halos`; `.load()` restores their particles.
-[Usage guide](docs/database.md) · [Runnable example](docs/database_quickstart.py).
-
+[Usage guide](docs/database.md) · [Runnable example](examples/save_results.py).
 
 ## Installation
 
@@ -112,7 +120,7 @@ the current queue is [`docs/work/INDEX.md`](docs/work/INDEX.md).
 
 ---
 
-## Quick Start
+## Quick start
 
 The examples assume `sim` is a loaded `pynbody` snapshot.
 
@@ -184,71 +192,10 @@ negative and outflow positive. The default `direction="net"` sums both.
 `match_ids` requires unique reference IDs and returns paired indices in query
 order, keeping repeats and omitting misses.
 
-### Gas transport, spin and self-binding
-
-Use `RadialTransport` to compare gas, metal and kinetic energy flow by shell
-and temperature. Use `SpinProfile` to measure gas or dark matter rotation
-relative to stars. `SelfBinding` estimates the energy of an isolated selection.
-The [galaxy analysis examples](docs/galaxy_diagnostics.md) combine the three
-and track stellar disk flips along a recorded branch with `spin_flips`.
-
-### Hot gas, projected signals and particle histories
-
-Combine `CGMProfile` and `GasProjection` in one pipeline to compare gas
-phases with X-ray and SZ maps. The [gas and history examples](docs/gas_and_histories.md)
-also show how to bracket particle returns and compare scalar measurements
-across threshold crossings and mergers.
-
-### Star formation, winds and projected measurements
-
-The [formation and feedback examples](docs/formation_and_feedback.md) connect
-stellar birth masses to recent SFR, disk winds and mass loading. They also
-cover aperture kinematics, ion columns, hot-gas temperature estimators
-and comparisons around mergers or sustained changes in star formation.
-
-### Particle blocks, adaptive grids and light cones
-
-[Run the particle and grid examples](docs/grids_and_lightcones.md) to measure
-fixed-bin profiles from HDF5 slices, exchange aligned fields with sky coordinates,
-sample an adaptive volume and integrate snapshot shells with coverage maps.
-
-### Projected observables, flows and statistics
-
-[Run the analysis examples](docs/observations_and_flows.md) to measure X-ray fluxes,
-weak lensing, disc magnetic geometry, cosmic ray pressure, streamlines, inclined
-projections, shock jumps, density-weighted spectra and conditional distributions.
-
-### Gas histories, cloud stability and transport
-
-[Run the gas analysis examples](docs/gas_dynamics.md) to convert species and cooling
-fields, integrate exposure along trajectories, check Jeans resolution, select
-clumps, measure local pressure balance and integrate fluxes across surfaces.
-
-### Fields and disc dynamics
-
-The [worked example](docs/fields_and_dynamics.md) follows a disc from
-radial stability and bar measurements to a population stack. It also builds
-a gas grid, measures surface flux and reads part of a saved data cube.
-
-### Galaxy environments and spectral lines
-
-The [environment and spectroscopy examples](docs/environments_and_spectra.md)
-measure abundances, halo pressure support, ram pressure and neighbouring
-galaxies. Compare gas clumps, velocity gradients and magnetic fields with
-velocity-resolved cubes, finite sightlines and multi-band X-ray maps.
-
-### Simulation measurements
-
-The [worked examples](docs/simulation_measurements.md) connect multi-band light
-radii, gas apertures, directional winds and free-fall times to catalogue matching,
-periodic clustering, black-hole power, absorption profiles and velocity spectra.
-
-### Comparing galaxy populations
-
-The [population examples](docs/galaxy_populations.md) connect stratified samples,
-matched controls and periodic environments to mass functions, quenched fractions
-and radial stacks. They also show how to measure ellipsoidal shape, co-rotation,
-elemental abundances, main-branch assembly and particle infall.
+The [analysis guides](docs/README.md#find-a-worked-example) cover gas transport,
+stellar feedback, disc dynamics, observational diagnostics, galaxy populations
+and large simulations. Use the [measurement index](pynbodyext/properties/README.md)
+to find the calculator and source file for each quantity.
 
 ### Galaxy structure and evolution
 
@@ -291,7 +238,7 @@ pixel centres in compatible spatial units. It sums the brightest whole
 pixels to at least 20% of the flux, including ties. Zero total flux or a
 zero total second moment makes the respective measurement undefined.
 
-Run [the four-particle example](docs/galaxy_quickstart.py) to compare two
+Run [the four-particle example](examples/compare_galaxies.py) to compare two
 [histories by redshift](docs/database.md#compare-two-histories-by-redshift),
 set a particle budget on batches and plot a SubLink merger tree.
 

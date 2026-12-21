@@ -1,7 +1,23 @@
-# 数组与依赖探测
+# Arrays, dependencies and profiling
 
-[包导航](../README.md) · [维护指引](AGENTS.md)
+[中文](README.zh-CN.md) · [Package map](../README.md) · [Maintenance](AGENTS.md)
 
-- [arrays.py](arrays.py) 的 `get_array(sim, "smooth")` 会尝试读取派生数组。仅检查 `sim.keys()` 会漏掉按需计算的字段。
-- [deps.py](deps.py) 的 `native_import_error()` 返回本地扩展导入异常，成功时返回 `None`。查看 `native_unavailable_reason()` 可区分未构建和加载失败。
-- [_type.py](_type.py) 提供共用类型和类路径解析。[perf.py](perf.py) 测量代码段耗时和内存。
+[Array helpers](arrays.py) read stored and derived fields through
+`sim[name]`. Use `get_array(sim, "smooth")` for a value or `has_array` to
+check availability. Derived fields can be missing from `sim.keys()`.
+
+To match particles or tracers, pass unique reference IDs and the IDs to find.
+The two arrays of row indices preserve query order and repetitions, omitting
+missing IDs.
+
+```python
+from pynbodyext.util.arrays import match_ids
+
+i, j = match_ids([42, 7, 18], [18, 99, 42, 18])
+assert i.tolist() == [2, 0, 2] and j.tolist() == [0, 2, 3]
+```
+
+- [deps.py](deps.py) provides `native_import_error()`, which returns the import exception or `None`. After a failure, `native_unavailable_reason()` distinguishes a missing build from a loading error.
+- [_type.py](_type.py) shares type aliases, annotation names and class path resolution.
+- [perf.py](perf.py) measures elapsed time and memory usage with `profile_block` and `PerfStats`.
+- [default.mplstyle](default.mplstyle) defines the project's Matplotlib style.

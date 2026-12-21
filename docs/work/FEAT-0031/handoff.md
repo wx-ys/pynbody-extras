@@ -38,3 +38,9 @@ uv run --no-sync --with pandas==3.1.2 --default-index https://pypi.org/simple py
 Windows, Python 3.11.15, pynbody 2.8.0. The fast suite passed 2361 tests with seven optional pandas skips and 12 deselections. The full suite passed all 2380 tests in 266.03 seconds. One existing ParamSum empty-selection warning was emitted. Version and lock checks, Ruff, mypy across 156 modules, documentation checks and the [runnable example](../../galaxy_quickstart.py) passed.
 
 Windows 快速测试通过 2361 项，跳过 7 项可选 pandas 测试，排除 12 项。全量测试 2380 项通过，耗时 266.03 秒，出现一条已有的 ParamSum 空选区警告。版本同步、依赖锁、Ruff、156 个模块的 mypy、文档检查和可运行示例均通过。
+
+## 2026-12-21 — Example location
+
+[TASK-0012](../TASK-0012/en.md) moved the runnable example referenced above to
+[examples/compare_galaxies.py](../../../examples/compare_galaxies.py).
+Run `uv run --no-sync python examples/compare_galaxies.py` from the repository root.

@@ -1,86 +1,56 @@
-# Agent guide
+# Repository guide for agents
 
-This file is the entry point for any AI agent working in this repository.
-Read it first, then follow the reading order below.
+[Simplified Chinese](AGENTS.zh-CN.md) · [Package guide](pynbodyext/AGENTS.md) · [Repository map](README.md#repository-map)
 
-## Read before changing code
+Start here for every task. Use English for `AGENTS.md`, `README.md`, source
+introductions and default guides. Put Chinese translations in sibling
+`*.zh-CN.md` files. Link the two versions and keep their instructions in sync.
 
-1. `CONTEXT.md` — glossary, architecture invariants, and where each layer lives.
-   Use its vocabulary in issues, tests, and PRs.
-2. `docs/work/INDEX.md` — find the work item for the task, then read its
-   `meta.json`, `en.md`/`zh-CN.md`, and the last `handoff.md` entry.
-3. The tests for the area — they encode the public contract.
-4. Follow the [package guide](pynbodyext/AGENTS.md) into the directories you change. Read the linked contract for that area.
+## Before editing
 
-## Environment
+1. Read [CONTEXT.md](CONTEXT.md) for shared terminology and architecture invariants. Use these terms in issues, tests and pull requests.
+2. Locate the task in the [work index](docs/work/INDEX.md). Read its `meta.json`, `en.md`, `zh-CN.md` and the latest `handoff.md` entry. Follow the [work-item process](docs/README.md) for new work.
+3. Read the tests for the affected area. They describe its public contract.
+4. Follow the [package guide](pynbodyext/AGENTS.md) into the directories you will change and read the linked contracts. For native code also read the [C++ guide](cpp/README.md).
 
-```bash
-make setup     # uv-managed .venv, all extras, git hooks
-make check     # lint + typecheck + fast tests (target: under a minute)
-```
+## Environment and checks
 
-Do not install project dependencies globally. `tests/conftest.py` runs pytest
-from the repository root, so `testdata/...` paths are stable.
-
-## Commands
+Use the uv-managed `.venv`. Never install project dependencies globally.
+Run commands from the repository root. The [pytest fixtures](tests/conftest.py)
+resolve `testdata/` there and request downloads only for data-backed tests.
 
 | Command | Purpose |
 | --- | --- |
-| `make test` | fast loop; excludes `data` and `slow` markers |
-| `make test-all` | full suite; first run downloads about 1.1 GB of testdata |
-| `make test-data` | only the data-backed tests |
-| `make cpp-test` | native C++ tests; needs `g++` |
-| `make format` | `ruff format ./pynbodyext` |
-| `make check` | lint + typecheck + fast tests |
-| `make docs-check` | validate work-item pairs, metadata, and index |
-| `make work-item TYPE=bug TITLE_EN="..." TITLE_ZH="..."` | create a bilingual item |
-| `make archive-item ID=BUG-0001` | archive a `done` item into `docs/history/` |
+| `make setup` | Install the pinned Python, all workspace extras and Git hooks |
+| `make check` | Check distribution metadata, lockfile, Ruff, mypy, fast tests and documentation |
+| `make test` | Exclude the `data` and `slow` markers |
+| `make test-data` / `make test-all` | Run data-backed tests or the full suite. The first download is about 1.1 GB |
+| `make cpp-test` | Run the native gravity tests with g++ |
+| `make format` | Format `pynbodyext/` with Ruff |
+| `make docs-index` / `make docs-check` | Regenerate the work index or validate pairs, metadata and index freshness |
+| `make work-item TYPE=bug TITLE_EN="..." TITLE_ZH="..."` | Allocate an unused ID and create a bilingual specification |
+| `make archive-item ID=BUG-0001` | Archive a completed item after retention |
+
+On Windows, see [installation](README.md#installation) for UTF-8 and uv setup.
+Without Make, run the corresponding [Makefile](Makefile) commands with
+`uv run --no-sync python` in place of `$(PY)`. Check changes to guides with
+`python -m pytest tests/test_package_guides.py`.
 
 ## Workflow
 
-1. Start from a GitHub issue labelled `ready-for-agent`, or from the spec that
-   defines the requirement.
-2. Restate the acceptance criteria as a failing test. Run it and confirm it is
-   red for the expected reason.
-3. Implement the smallest change that makes it green.
-4. Keep existing tests intact. If a requirement really changed, update the
-   spec or ADR first and say so in the PR.
-5. Run `make check`; run `make test-all` when touching data paths, native code,
-   or public behavior.
-6. Update both `en.md` and `zh-CN.md`, set `meta.json.status`, and append a
-   `handoff.md` entry before opening the PR.
-7. Open a PR with the template and paste the red -> green evidence.
-8. After the retention window, archive a `done` item with
-   `make archive-item ID=...`; the history row points at the last commit that
-   still contains the full work item.
+1. Start from a GitHub issue marked `ready-for-agent` or the specification that defines the requirement.
+2. Express the acceptance criteria as a failing test. Run it and verify why it fails.
+3. Implement the smallest change that passes. Keep existing tests intact. For a changed requirement, update the specification or ADR first and explain it in the PR.
+4. Run `make check`. Also run `make test-all` for changes to data paths, native code or public behaviour.
+5. Update both work-item specifications, set `meta.json.status`, append to `handoff.md` and regenerate the index. Open a PR using the template and include the failing and passing evidence.
+6. Archive a `done` item only after the retention window. Link the history row to the last commit containing the complete work item.
+
+GitHub Issues uses `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human` and `wontfix`.
 
 ## Guardrails
 
-- Architecture changes (`pynbodyext/calculate/`, `cpp/`, import layers) need human
-  review and a recorded decision.
-- Never edit a test only to make it pass. Never delete or skip a failing test
-  without an explicit requirement change.
-- Never commit `testdata/`, `.venv/`, `build/`, `dist/`, coverage output, or
-  secrets.
-- Keep `en.md` and `zh-CN.md` in sync; the docs check enforces pairing and IDs,
-  not translation quality.
-- Never reuse a work-item ID, including IDs that have been archived into
-  `docs/history/`.
-- Do not add a dependency without updating `pyproject.toml` and `uv.lock`
-  together.
-- If a task is ambiguous about architecture, stop and ask rather than guessing.
-
-## Where things live
-
-| Path | Contents |
-| --- | --- |
-| [pynbodyext/](pynbodyext/README.md) | calculation, scientific tools, SQL, ORM and Database |
-| `cpp/` | pybind11 native implementation |
-| `tests/` | unit, contract, and data-backed tests |
-
-## Repository conventions
-
-- **Issue tracker:** GitHub Issues.
-- **Triage labels:** `needs-triage`, `needs-info`, `ready-for-agent`,
-  `ready-for-human`, `wontfix`.
-- **Domain docs:** `CONTEXT.md` is the glossary and the architecture invariants.
+- Architecture changes in `pynbodyext/calculate/`, `cpp/` or the import layers require a recorded decision and human review. Ask when the architecture is ambiguous.
+- Never edit a test just to make it pass. Never delete or skip a failing test without an explicit requirement change.
+- Keep `testdata/`, `.venv/`, `build/`, `dist/`, coverage output and secrets out of commits.
+- Keep work-item `en.md` and `zh-CN.md` paired. Check translation quality manually. Preserve generated bilingual indexes and append-only logs. Never reuse an ID, including an archived one.
+- A new dependency requires updating `pyproject.toml` and `uv.lock` together.
