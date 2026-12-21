@@ -149,7 +149,8 @@ establish bitwise identity on all compilers or every physical input.
   not by itself refresh node maximum lengths. Reconstruct the tree after
   changing the source. Also, extreme SPH support in excess of the platform
   long range in cell units can overflow the existing range calculation.
-  Neither case is covered by the timing claims above.
+  Neither case is covered by the timing claims above. The subsequent
+  [BUG-0023 fix and verification](../BUG-0023/handoff.md) covers both.
 
 ### 中文记录
 
