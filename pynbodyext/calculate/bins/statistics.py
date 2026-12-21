@@ -253,15 +253,22 @@ def apply_pipeline(arr: np.ndarray, transforms: list[str]) -> np.ndarray:
 
 
 def prepare_statistic(
-    values: Any, transforms: list[str], statistic: BinStatisticBase, weights: Any
+    values: Any, transforms: list[str], statistic: BinStatisticBase, weights: Any, *, borrow_float32: bool = False
 ) -> tuple[np.ndarray, np.ndarray | None, Any]:
     """Transform in pynbody units, then give the numerical reducers plain floats.
 
     Logarithms measure the ratio to one current input unit. Only an
     unnormalized sum keeps the weight unit in the result.
     """
+
+    def column(field: Any) -> np.ndarray:
+        # Native scatter promotes each sample to double before arithmetic.
+        if borrow_float32 and not transforms and isinstance(field, np.ndarray) and field.dtype == np.float32:
+            return np.asarray(field)
+        return np.asarray(field, dtype=float)
+
     units = getattr(values, "units", None)
-    data = np.asarray(values, dtype=float)
+    data = column(values)
     if transforms:
         transformed = apply_pipeline(SimArray(data, units, copy=False), transforms)
         assert isinstance(transformed, SimArray)
@@ -270,7 +277,7 @@ def prepare_statistic(
     weight_units = getattr(weights, "units", None)
     statistic.validate_weight(weights is not None)
     units = statistic.output_units(units, weight_units)
-    return data, None if weights is None else np.asarray(weights, dtype=float), units
+    return data, None if weights is None else column(weights), units
 
 
 # BinNDStatAccessor

@@ -173,6 +173,45 @@ static void test_direct() {
     CHECK_NEAR(pot_q[0], -2.0, 1e-12);  // -1/1 - 1/1
 }
 
+static void test_direct_buffers() {
+    using namespace gravity;
+    const float xyz[] = {1, 2, 3, 4, 5, 6, 7, 8, 9};
+    const Vec3View sources(xyz + 8, 3, -3, -1);
+    const std::vector<Vec3> dense = {{9, 8, 7}, {6, 5, 4}, {3, 2, 1}};
+    const float weights[] = {2, 4, 8};
+    const ScalarView masses(weights + 2, -1);
+    const double ordered[] = {8, 4, 2};
+    const std::vector<Vec3> targets = {{2, 3, 4}, {1, 0, 0}};
+
+    // A guard on either end catches off-by-one writes and covers empty calls.
+    const auto check = [](Vec3View pos, ScalarView mass, ScalarView eps, std::optional<Vec3View> points,
+                          std::optional<KernelKind> kernel, const std::vector<Vec3>& acc,
+                          const std::vector<double>& pot) {
+        constexpr double guard = 321.5;
+        std::vector<double> a(3 * acc.size() + 2, guard), p(pot.size() + 2, guard);
+        direct_accelerations_into(pos, mass, eps, points, kernel, a.data() + 1);
+        direct_potentials_into(pos, mass, eps, points, kernel, p.data() + 1);
+        CHECK(a.front() == guard && a.back() == guard);
+        CHECK(p.front() == guard && p.back() == guard);
+        for (size_t i = 0; i < acc.size(); ++i) {
+            CHECK(p[1 + i] == pot[i]);
+            for (int j = 0; j < 3; ++j) CHECK(a[1 + 3 * i + j] == acc[i][j]);
+        }
+    };
+    check(sources, masses, {}, std::nullopt, std::nullopt,
+          direct_accelerations(dense, ordered), direct_potentials(dense, ordered));
+    const float h = 0.25f;
+    const double ones[] = {1, 1, 1}, lengths[] = {h, h, h};
+    const auto kernel = KernelKind::Plummer;
+    check(sources, {}, ScalarView(&h, 0), Vec3View(targets), kernel,
+          direct_accelerations_kernel_at_points(dense, ones, lengths, targets, kernel),
+          direct_potentials_kernel_at_points(dense, ones, lengths, targets, kernel));
+    const Vec3View empty(xyz, 0, 3, 1);
+    check(empty, {}, {}, std::nullopt, std::nullopt, {}, {});
+    check(empty, {}, {}, Vec3View(targets), std::nullopt, {}, {});
+    check(sources, {}, {}, empty, std::nullopt, {}, {});
+}
+
 static void test_octree() {
     using namespace gravity;
     // 20 random-ish particles, leaf_capacity=4, order=2.
@@ -222,6 +261,48 @@ static void test_traversal() {
     tree.compute_potentials(0.0, pot_t);
     pot_d = direct_potentials(pos, mass.data());
     for (size_t i = 0; i < n; ++i) CHECK_NEAR(pot_t[i], pot_d[i], 1e-10);
+}
+
+static void test_traversal_buffers() {
+    using namespace gravity;
+    const std::vector<Vec3> sources = {{1, 2, 3}, {3, -2, 2}, {-3, -4, 1}};
+    Octree tree = Octree::from_owned(sources, std::vector<double>{3, 2, 1},
+                                     std::vector<double>{0.5, 0.25, 0.75}, 1, 3, KernelKind::Plummer);
+    tree.build_mass_payload();
+    constexpr double theta = 0.6;
+    // Include an empty buffer and cross the OpenMP threshold for external targets.
+    for (const size_t rows : {sources.size(), size_t(0), size_t(1025)}) {
+        constexpr double sentinel = 9876.5;
+        std::vector<double> xyz(3 * rows + 2, sentinel), phi(rows + 2, sentinel);
+        std::vector<Vec3> accelerations(rows + 1, Vec3(sentinel, sentinel, sentinel));
+        std::vector<double> potentials(rows + 1, sentinel);
+        if (rows == sources.size()) {
+            tree.compute_accelerations(theta, accelerations);
+            tree.compute_potentials(theta, potentials);
+            compute_accelerations_into(tree, theta, xyz.data() + 1);
+            compute_potentials_into(tree, theta, phi.data() + 1);
+        } else {
+            std::vector<Vec3> targets(rows);
+            std::vector<double> packed(3 * rows);
+            for (size_t i = 0; i < rows; ++i) {
+                targets[i] = Vec3(0.01 * i, 2.1, 3.25);
+                for (int j = 0; j < 3; ++j) packed[3 * i + j] = targets[i][j];
+            }
+            tree.accelerations_at_points(targets, theta, accelerations);
+            tree.potentials_at_points(targets, theta, potentials);
+            const Vec3View points(packed.data(), rows);
+            accelerations_at_points_into(tree, points, theta, xyz.data() + 1);
+            potentials_at_points_into(tree, points, theta, phi.data() + 1);
+        }
+        CHECK(xyz.front() == sentinel && xyz.back() == sentinel);
+        CHECK(phi.front() == sentinel && phi.back() == sentinel);
+        CHECK(accelerations.size() == rows + 1 && accelerations.back().x == sentinel);
+        CHECK(potentials.size() == rows + 1 && potentials.back() == sentinel);
+        for (size_t i = 0; i < rows; ++i) {
+            CHECK(phi[1 + i] == potentials[i]);
+            for (int j = 0; j < 3; ++j) CHECK(xyz[1 + 3 * i + j] == accelerations[i][j]);
+        }
+    }
 }
 
 static void test_translate_vs_direct() {
@@ -311,8 +392,10 @@ int main() {
     test_eval();
     test_direct();
     test_direct_target_threads();
+    test_direct_buffers();
     test_octree();
     test_traversal();
+    test_traversal_buffers();
     test_translate_vs_direct();
     test_single_node_far_field();
     if (failures) { std::printf("%d FAILURE(S)\n", failures); return 1; }

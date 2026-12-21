@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <type_traits>
 #include <variant>
 
 #include "gravity/common.hpp"
@@ -548,146 +549,86 @@ static void acceleration_traversal_cached(const Octree& self, const Vec3& target
 }
 
 } // namespace detail
-} // namespace gravity
 
-namespace gravity {
+namespace {
 
-// ---------------------------------------------------------------------------
-// Public Octree methods (port of traversal.rs:728-857)
-// ---------------------------------------------------------------------------
-
-void Octree::compute_accelerations(double theta, std::vector<Vec3>& out) const {
-    size_t n = positions.size();
-
-    detail::TraversalCtx ctx{
-        &bh_payload(),
-        masses.has_value() ? masses->data() : nullptr,
-        softenings.has_value() ? softenings->data() : nullptr,
-        hmax.has_value() ? hmax->data() : nullptr,
+// A missing point view selects self gravity, including self exclusion and the
+// target particle's own softening. Accumulate in a thread-local value so that
+// neither output format needs initialization or an intermediate result array.
+template <typename Result, typename Output>
+void evaluate_tree(const Octree& tree, std::optional<Vec3View> points, double theta, Output* out) {
+    const size_t n = points ? points->size() : tree.positions.size();
+    const detail::TraversalCtx ctx{
+        &tree.bh_payload(),
+        tree.masses ? tree.masses->data() : nullptr,
+        tree.softenings ? tree.softenings->data() : nullptr,
+        tree.hmax ? tree.hmax->data() : nullptr,
         theta * theta,
         R2_TINY,
-        kernel,
+        tree.kernel,
     };
 
-    if (n < 1024) {
-        for (size_t i = 0; i < n; ++i) {
-            out[i] = Vec3(0.0, 0.0, 0.0);
-            const Vec3& target = positions[i];
-            std::optional<double> target_h_opt =
-                softenings.has_value() ? std::optional<double>((*softenings)[i]) : std::nullopt;
-            detail::acceleration_traversal_cached(*this, target, i, target_h_opt, 0, out[i], ctx);
+    const auto evaluate = [&](size_t i) {
+        const Vec3 target = points ? (*points)[i] : tree.positions[i];
+        std::optional<size_t> skip_self;
+        std::optional<double> target_h;
+        if (!points) {
+            skip_self = i;
+            if (ctx.softenings) target_h = ctx.softenings[i];
         }
+
+        Result result{};
+        if constexpr (std::is_same_v<Result, Vec3>) {
+            detail::acceleration_traversal_cached(tree, target, skip_self, target_h, 0, result, ctx);
+        } else {
+            detail::potential_traversal_cached(tree, target, skip_self, target_h, 0, result, ctx);
+        }
+        store_result(out, i, result);
+    };
+    if (n < 1024) {
+        for (size_t i = 0; i < n; ++i) evaluate(i);
     } else {
-#pragma omp parallel for if (n >= 1024) schedule(static)
+#pragma omp parallel for schedule(static)
         for (std::ptrdiff_t i = 0; i < static_cast<std::ptrdiff_t>(n); ++i) {
-            Vec3 tmp(0.0, 0.0, 0.0);
-            const Vec3& target = positions[static_cast<size_t>(i)];
-            std::optional<double> target_h_opt =
-                softenings.has_value() ? std::optional<double>((*softenings)[static_cast<size_t>(i)])
-                                       : std::nullopt;
-            detail::acceleration_traversal_cached(*this, target, static_cast<size_t>(i),
-                                                  target_h_opt, 0, tmp, ctx);
-            out[static_cast<size_t>(i)] = tmp;
+            evaluate(static_cast<size_t>(i));
         }
     }
 }
 
+} // namespace
+
+void compute_accelerations_into(const Octree& tree, double theta, double* out) {
+    evaluate_tree<Vec3>(tree, std::nullopt, theta, out);
+}
+
+void compute_potentials_into(const Octree& tree, double theta, double* out) {
+    evaluate_tree<double>(tree, std::nullopt, theta, out);
+}
+
+void accelerations_at_points_into(const Octree& tree, Vec3View points, double theta, double* out) {
+    evaluate_tree<Vec3>(tree, points, theta, out);
+}
+
+void potentials_at_points_into(const Octree& tree, Vec3View points, double theta, double* out) {
+    evaluate_tree<double>(tree, points, theta, out);
+}
+
+void Octree::compute_accelerations(double theta, std::vector<Vec3>& out) const {
+    evaluate_tree<Vec3>(*this, std::nullopt, theta, out.data());
+}
+
 void Octree::compute_potentials(double theta, std::vector<double>& out) const {
-    size_t n = positions.size();
-
-    detail::TraversalCtx ctx{
-        &bh_payload(),
-        masses.has_value() ? masses->data() : nullptr,
-        softenings.has_value() ? softenings->data() : nullptr,
-        hmax.has_value() ? hmax->data() : nullptr,
-        theta * theta,
-        R2_TINY,
-        kernel,
-    };
-
-    if (n < 1024) {
-        for (size_t i = 0; i < n; ++i) {
-            out[i] = 0.0;
-            const Vec3& target = positions[i];
-            std::optional<double> target_h_opt =
-                softenings.has_value() ? std::optional<double>((*softenings)[i]) : std::nullopt;
-            detail::potential_traversal_cached(*this, target, i, target_h_opt, 0, out[i], ctx);
-        }
-    } else {
-#pragma omp parallel for if (n >= 1024) schedule(static)
-        for (std::ptrdiff_t i = 0; i < static_cast<std::ptrdiff_t>(n); ++i) {
-            double tmp = 0.0;
-            const Vec3& target = positions[static_cast<size_t>(i)];
-            std::optional<double> target_h_opt =
-                softenings.has_value() ? std::optional<double>((*softenings)[static_cast<size_t>(i)])
-                                       : std::nullopt;
-            detail::potential_traversal_cached(*this, target, static_cast<size_t>(i), target_h_opt,
-                                               0, tmp, ctx);
-            out[static_cast<size_t>(i)] = tmp;
-        }
-    }
+    compute_potentials_into(*this, theta, out.data());
 }
 
 void Octree::accelerations_at_points(const std::vector<Vec3>& points, double theta,
                                      std::vector<Vec3>& out) const {
-    size_t n = points.size();
-
-    detail::TraversalCtx ctx{
-        &bh_payload(),
-        masses.has_value() ? masses->data() : nullptr,
-        softenings.has_value() ? softenings->data() : nullptr,
-        hmax.has_value() ? hmax->data() : nullptr,
-        theta * theta,
-        R2_TINY,
-        kernel,
-    };
-
-    if (n < 1024) {
-        for (size_t i = 0; i < n; ++i) {
-            out[i] = Vec3(0.0, 0.0, 0.0);
-            detail::acceleration_traversal_cached(*this, points[i], std::nullopt, std::nullopt, 0,
-                                                  out[i], ctx);
-        }
-    } else {
-#pragma omp parallel for if (n >= 1024) schedule(static)
-        for (std::ptrdiff_t i = 0; i < static_cast<std::ptrdiff_t>(n); ++i) {
-            Vec3 tmp(0.0, 0.0, 0.0);
-            detail::acceleration_traversal_cached(*this, points[static_cast<size_t>(i)],
-                                                  std::nullopt, std::nullopt, 0, tmp, ctx);
-            out[static_cast<size_t>(i)] = tmp;
-        }
-    }
+    evaluate_tree<Vec3>(*this, Vec3View(points), theta, out.data());
 }
 
 void Octree::potentials_at_points(const std::vector<Vec3>& points, double theta,
                                   std::vector<double>& out) const {
-    size_t n = points.size();
-
-    detail::TraversalCtx ctx{
-        &bh_payload(),
-        masses.has_value() ? masses->data() : nullptr,
-        softenings.has_value() ? softenings->data() : nullptr,
-        hmax.has_value() ? hmax->data() : nullptr,
-        theta * theta,
-        R2_TINY,
-        kernel,
-    };
-
-    if (n < 1024) {
-        for (size_t i = 0; i < n; ++i) {
-            out[i] = 0.0;
-            detail::potential_traversal_cached(*this, points[i], std::nullopt, std::nullopt, 0,
-                                               out[i], ctx);
-        }
-    } else {
-#pragma omp parallel for if (n >= 1024) schedule(static)
-        for (std::ptrdiff_t i = 0; i < static_cast<std::ptrdiff_t>(n); ++i) {
-            double tmp = 0.0;
-            detail::potential_traversal_cached(*this, points[static_cast<size_t>(i)], std::nullopt,
-                                               std::nullopt, 0, tmp, ctx);
-            out[static_cast<size_t>(i)] = tmp;
-        }
-    }
+    potentials_at_points_into(*this, points, theta, out.data());
 }
 
 // ---------------------------------------------------------------------------

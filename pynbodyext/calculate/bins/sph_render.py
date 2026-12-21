@@ -197,6 +197,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
+from . import _sph_scatter
 from ._pynbody_render import projected_kernel_sum, volume_kernel_sum
 from ._sph_geometry import SPATIAL, images, layout, slab_grid, to_axis_order, wrap_offsets
 from ._sph_scatter import pairs_for_slab
@@ -447,7 +448,12 @@ class SphRender:
                     "or 'pXX'."
                 )
             values, weights, units = prepare_statistic(
-                sim[field], transforms, statistic, None if weight is None else sim[weight]
+                sim[field],
+                transforms,
+                statistic,
+                None if weight is None else sim[weight],
+                borrow_float32=type(statistic) in _SCATTER_STATISTICS
+                and _sph_scatter.native_pair_builder() is not None,
             )
 
         out = np.asarray(self._statistic(statistic, values, weights), dtype=float)
@@ -537,18 +543,31 @@ class SphRender:
         """Reduce kernel-weighted neighbours, including periodic images, one slab at a time."""
         grid = slab_grid(plan)
         shape = grid.shape
-        smoothing = self._smoothing(plan["smooth"])
+        # The layout already checks for positive lengths. Only a nonzero
+        # floor needs a separate column for this read-only pair builder.
+        smoothing = plan["smooth"] if self._smooth_floor == 0 else self._smoothing(plan["smooth"])
         if values.shape != smoothing.shape or (weights is not None and weights.shape != smoothing.shape):
             raise ValueError("SPH scatter requires one scalar value and weight per particle.")
         kernel = self._kernel(projected=len(shape) == 2)
         particle, shift = images(plan, smoothing)
         if not len(particle):
             return np.full(shape, np.nan)
-        position = np.ascontiguousarray(plan["position"][particle][:, grid.columns] + shift)
-        smoothing = smoothing[particle]
+        # In spatial order every plane, including xz, is a basic column slice.
+        # With no periodic offsets the selected rows are sorted and distinct.
+        columns = grid.columns
+        coords = plan["position"][:, columns[0] : columns[-1] + 1 : columns[1] - columns[0]]
+        shifted = plan["boxsize"] is not None and np.any(shift)
+        rows: np.ndarray | slice = particle
+        if not shifted and particle[-1] - particle[0] + 1 == len(particle):
+            rows = slice(int(particle[0]), int(particle[-1]) + 1)
+        position = coords[rows]
+        if shifted:
+            # Advanced indexing made a private copy for the periodic images.
+            position += shift
+        smoothing = smoothing[rows]
         support = 2.0 * smoothing
-        value = values[particle]
-        weight = np.ones_like(value) if weights is None else weights[particle]
+        value = values[rows]
+        weight = np.broadcast_to(1.0, value.shape) if weights is None else weights[rows]
         measure = plan["measure"]
 
         out = np.empty(shape, dtype=float)

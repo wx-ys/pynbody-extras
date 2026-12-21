@@ -1,3 +1,4 @@
+#include "measurements/column.hpp"
 #include "measurements/kernels.hpp"
 
 #include <pybind11/numpy.h>
@@ -138,8 +139,8 @@ void walk(const std::array<Axis, 3>& axes, Index ny, Index nz, const Spline& ker
 }
 
 std::optional<py::tuple> sph_deposit(
-    const std::vector<Array>& columns, const Array& h, const std::vector<Array>& edges,
-    const Array& measure, bool periodic, const Array& values, const std::optional<Array>& weights,
+    const std::vector<py::array>& columns, const py::array& h, const std::vector<Array>& edges,
+    const Array& measure, bool periodic, const py::array& values, const std::optional<py::array>& weights,
     const std::optional<Array>& projected, const std::optional<Groups>& group) {
     const Index dim = measure.ndim(), n = h.size();
     if ((dim != 2 && dim != 3) || columns.size() != static_cast<std::size_t>(dim) ||
@@ -156,6 +157,8 @@ std::optional<py::tuple> sph_deposit(
         (projected && (!aligned(*projected) || !(projected->flags() & py::array::c_style))))
         return std::nullopt;
     std::array<Axis, 3> axes;
+    std::vector<Column> coordinates;
+    coordinates.reserve(dim);
     for (Index k = 0; k < dim; ++k) {
         const auto& edge = edges[k];
         const auto& coord = columns[k];
@@ -163,10 +166,13 @@ std::optional<py::tuple> sph_deposit(
             measure.shape(k) != edge.size() - 1)
             throw py::value_error("Grid and particle shapes do not match");
         if (!aligned(coord) || !aligned(edge) || !axes[k].prepare(edge, periodic)) return std::nullopt;
+        coordinates.emplace_back(coord, n, true);
     }
     if (dim == 2) axes[2].candidates.push_back({0, 0});
     const Index cells = measure.size(), ny = measure.shape(1), nz = dim == 2 ? 1 : measure.shape(2);
-    const Index components = values.ndim() == 2 ? values.shape(1) : 1;
+    const Column smoothing(h, n, true), field(values, n, false, true);
+    const Column weight = weights ? Column(*weights, n, true) : smoothing;
+    const Index components = field.width;
     constexpr Index max_elements = std::numeric_limits<Index>::max() / sizeof(double);
     if (components > max_elements / cells) throw py::value_error("Grid output too large");
     std::vector<Index> shape{cells};
@@ -183,13 +189,13 @@ std::optional<py::tuple> sph_deposit(
         std::fill_n(normal, cells, 0.0);
         for (Index i = 0; i < n; ++i) {
             if (group && *group->data(i) < 0) continue;
-            kernel.h = *h.data(i);
+            kernel.h = smoothing(i);
             if (!(kernel.h > 0 && std::isfinite(kernel.h)))
                 throw std::invalid_argument("Expected finite positive smoothing lengths");
             kernel.scale = dim == 2 ? kernel.h * kernel.h : std::pow(kernel.h, 3.0);
             if (!(kernel.scale > 0 && std::isfinite(kernel.scale))) return std::nullopt;
             for (Index k = 0; k < dim; ++k) {
-                const double p = *columns[k].data(i);
+                const double p = coordinates[k](i);
                 if (!std::isfinite(p) || !std::isfinite(p - axes[k].lower)) return std::nullopt;
                 axes[k].select(p, 2 * kernel.h, periodic);
             }
@@ -208,15 +214,13 @@ std::optional<py::tuple> sph_deposit(
             // Underflow after multiplying by cell volume is not a missing
             // centre. Leave exceptional normalization to the reference.
             if (!(sum > 0 && std::isfinite(sum))) return std::nullopt;
-            const double mass = weights ? *weights->data(i) : 1.0;
-            const double* field = values.data(i);
-            const Index stride = values.ndim() == 2 ? values.strides(1) / static_cast<Index>(sizeof(double)) : 0;
+            const double mass = weights ? weight(i) : 1.0;
             bool replay = false;
             walk(axes, ny, nz, kernel, measure.data(), [&](Index cell, double w) {
                 const double factor = (w / sum) * mass;
                 normal[cell] += factor;
                 for (Index j = 0; j < components; ++j) {
-                    const volatile double term = field[j * stride] * factor;
+                    const volatile double term = field(i, j) * factor;
                     double& updated = sums[cell * components + j];
                     updated += term;
                     // Cubic powers can round differently in NumPy. Replay
@@ -233,6 +237,7 @@ std::optional<py::tuple> sph_deposit(
 }  // namespace
 
 void register_deposition(py::module_& m) {
+    m.attr("sph_deposit_float32") = true;
     m.def("sph_deposit", &sph_deposit,
           "Normalize rectilinear centre quadrature per particle, returning the indices needing CIC.",
           py::arg("columns").noconvert(), py::arg("h").noconvert(), py::arg("edges").noconvert(),

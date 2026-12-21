@@ -131,6 +131,21 @@ class BinsArray(_ArrayBase):
         mode: str | None = None,
         provenance: dict[str, Any] | None = None,
     ) -> BinsArray:
+        # Public construction isolates the result from caller-owned arrays.
+        return cls._from_values(bins, values, name=name, field=field, mode=mode, provenance=provenance, copy=True)
+
+    @classmethod
+    def _from_values(
+        cls,
+        bins: BinNDResult | SavedBins,
+        values: Any,
+        *,
+        name: str | None,
+        field: str | None,
+        mode: str | None,
+        copy: bool,
+        provenance: dict[str, Any] | None = None,
+    ) -> BinsArray:
         shape_bins = tuple(bins.shape_bins)
         # Reshape flat values to ND grid shape.
         # Arrays of shape (nbins, *extra) are reshaped to (*shape_bins, *extra)
@@ -149,7 +164,7 @@ class BinsArray(_ArrayBase):
         target = cls
         if cls is BinsArray and arr.shape == shape_bins:
             target = _FIELD_TYPES.get(len(shape_bins), cls)
-        obj = SimArray.__new__(target, arr)
+        obj = SimArray.__new__(target, arr, copy=copy)
         # Preserve units and sim from the source array so that BinsArray
         # retains unit-tracking when wrapping a SimArray/IndexedSimArray.
         if hasattr(values, "units") and values.units is not None:

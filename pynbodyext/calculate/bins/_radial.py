@@ -27,9 +27,14 @@ def _real_scalar(value: Any) -> bool:
     return np.isscalar(value) and np.asarray(value).dtype.kind in "iuf"
 
 
-def _readonly_column(array: np.ndarray, scale: float) -> np.ndarray:
-    """Borrow unscaled doubles, otherwise promote and scale in one pass."""
-    values = np.asarray(array, dtype=float).view() if scale == 1 else np.multiply(array, scale, dtype=float)
+def _readonly_column(array: np.ndarray, scale: float, *, borrow_single: bool = False) -> np.ndarray:
+    """Borrow singles only for readers that promote before arithmetic."""
+    if scale != 1:
+        values = np.multiply(array, scale, dtype=float)
+    elif borrow_single and array.dtype == np.float32 and array.flags.aligned:
+        values = array.view()
+    else:
+        values = np.asarray(array, dtype=float).view()
     values.flags.writeable = False
     return values
 
@@ -53,6 +58,7 @@ def gas_scalar(
     signed: bool = False,
     role: str | None = None,
     readonly: bool = False,
+    borrow_single: bool = False,
 ) -> np.ndarray:
     """Read a supplied scalar name or an explicitly resolved, aligned gas field."""
     name = role or (field if isinstance(field, str) else "Gas input")
@@ -64,7 +70,7 @@ def gas_scalar(
     unitless = target == "1" and not units.has_unit(array)
     scale = 1.0 if unitless else array.units.ratio(target, **sim.conversion_context())
     if readonly:
-        values = _readonly_column(raw, scale)
+        values = _readonly_column(raw, scale, borrow_single=borrow_single)
     else:
         values = np.asarray(raw, dtype=float)
         if not unitless:
@@ -79,15 +85,17 @@ def gas_scalar(
 
 
 def scalar_weights(
-    sim: SimSnap, field: str, *, mass: np.ndarray | None = None, readonly: bool = False
+    sim: SimSnap, field: str, *, mass: np.ndarray | None = None, readonly: bool = False, borrow_single: bool = False
 ) -> tuple[np.ndarray, Any]:
     """Resolve a and h for nonnegative weights. Read-only consumers can borrow compatible fields."""
     if field == "mass":
-        return (gas_scalar(sim, field, "Msol", readonly=readonly) if mass is None else mass), units.Unit("Msol")
+        if mass is None:
+            mass = gas_scalar(sim, field, "Msol", readonly=readonly, borrow_single=borrow_single)
+        return mass, units.Unit("Msol")
     with sim.lazy_derive_off:
         array = sim[field]
     unit = physical_unit(array.units) if units.has_unit(array) else "1"
-    return gas_scalar(sim, array, unit, role=field, readonly=readonly), unit
+    return gas_scalar(sim, array, unit, role=field, readonly=readonly, borrow_single=borrow_single), unit
 
 
 def shell_radii(sim: SimSnap) -> np.ndarray:

@@ -9,6 +9,14 @@ from pynbody.snapshot import SimSnap
 from .base import Gravity, KernelKind, TreeOptions
 
 
+def _source_lengths(values: SimArray, sim: SimSnap) -> SimArray:
+    unit = sim["pos"].units
+    ratio = values.units.ratio(unit, **values.conversion_context())
+    if np.isscalar(ratio) and ratio == 1:
+        return values
+    return values.in_units(unit)
+
+
 def _coerce_softening(
     sim: SimSnap, softening: NDArray[np.float64] | SimArray | float | None
 ) -> NDArray[np.float64] | float | None:
@@ -16,14 +24,14 @@ def _coerce_softening(
         return None
     if isinstance(softening, SimArray):
         # Convert to same length units as positions, then drop units for C++ backend.
-        soft = softening.in_units(sim["pos"].units)
-        arr = np.asarray(soft, dtype=np.float64)
+        soft = _source_lengths(softening, sim)
+        arr = np.asarray(soft)
         if arr.ndim == 0:
             return float(arr)
         return arr
     if isinstance(softening, (float, int)):
         return float(softening)
-    return np.asarray(softening, dtype=np.float64)
+    return np.asarray(softening)
 
 
 def _prepare_gravity(
@@ -39,12 +47,13 @@ def _prepare_gravity(
         sim["pos"],
         sim["mass"],
         softening=soft,
+        _borrow=True,
         kernel=kernel,
         leaf_capacity=options.get("leaf_capacity", TreeOptions.leaf_capacity),
         multipole_order=options.get("multipole_order", TreeOptions.multipole_order),
     )
     if isinstance(positions, SimArray):
-        positions = positions.in_units(sim["pos"].units)
+        positions = _source_lengths(positions, sim)
     return solver, positions
 
 
@@ -122,9 +131,10 @@ def calculate_potential(
     else:
         raise ValueError(f"Unknown method: {method}")
 
-    res = SimArray(pot, units.G * sim["mass"].units / sim["pos"].units)
+    res = SimArray(pot, units.G * sim["mass"].units / sim["pos"].units, copy=False)
     res.sim = sim
-    return res.in_units("km**2 s**-2")
+    res.convert_units("km**2 s**-2")
+    return res
 
 
 def calculate_acceleration(
@@ -201,6 +211,7 @@ def calculate_acceleration(
     else:
         raise ValueError(f"Unknown method: {method}")
 
-    res = SimArray(acc, units.G * sim["mass"].units / sim["pos"].units ** 2)
+    res = SimArray(acc, units.G * sim["mass"].units / sim["pos"].units ** 2, copy=False)
     res.sim = sim
-    return res.in_units("km s**-2")
+    res.convert_units("km s**-2")
+    return res

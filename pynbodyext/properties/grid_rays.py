@@ -317,15 +317,38 @@ def _project_rays(
     start: np.ndarray,
     end: np.ndarray,
     length_scale: float = 1.0,
+    output: dict[str, np.ndarray] | None = None,
 ) -> dict[str, np.ndarray] | None:
     """Reduce a batch of xyz segments on a prepared grid, scaling each chord before summing."""
     kernel = _native_projection()
     if kernel is None:
         return None
     order = tuple("xyz".index(a) for a in source["axes"])
-    batch = kernel(
-        source["edges"], order, source["include_rightmost"], source["periodic"], data, weight, start, end, length_scale
+    args = (
+        source["edges"],
+        order,
+        source["include_rightmost"],
+        source["periodic"],
+        data,
+        weight,
+        start,
+        end,
+        length_scale,
     )
+    if output is None:
+        batch = kernel(*args)
+    else:
+        from pynbodyext import _native
+
+        if getattr(_native, "grid_projection_into", False):
+            batch = kernel(*args, output)
+        else:
+            # Legacy builds allocate each batch. Copy only for that interface.
+            batch = kernel(*args)
+            if batch is not None:
+                for key, dest in output.items():
+                    dest[:] = batch[key]
+                    batch[key] = dest
     if batch is not None:
         # Reproduce the ordered dot product for strongly cancelling signed fields.
         for row in batch.pop("_replay", ()):
@@ -340,11 +363,16 @@ def _project_rays(
 
 
 def _image_batch(
-    source: _Grid, data: SimArray, weight: SimArray | None, start: np.ndarray, end: np.ndarray
+    source: _Grid,
+    data: SimArray,
+    weight: SimArray | None,
+    start: np.ndarray,
+    end: np.ndarray,
+    output: dict[str, np.ndarray] | None = None,
 ) -> dict[str, np.ndarray]:
-    batch = _project_rays(source, data, weight, start, end)
+    batch = _project_rays(source, data, weight, start, end, output=output)
     if batch is None:
-        batch = {k: np.empty(len(start)) for k in _units(data, weight)}
+        batch = output if output is not None else {k: np.empty(len(start)) for k in _units(data, weight)}
         replay = np.arange(len(start))
     else:
         # The variance changes quadratically with a rounding error in the
@@ -387,20 +415,17 @@ def off_axis_projection(
     shape = (len(a) - 1, len(b) - 1)
     u = _units(data, weight)
     count = shape[0] * shape[1]
-    maps: dict[str, np.ndarray] = {}
+    maps = {k: np.empty(count) for k in u} if count > _RAY_BATCH_SIZE else {}
     half = depth * axis / 2
     for first in range(0, count, _RAY_BATCH_SIZE):
         stop = min(first + _RAY_BATCH_SIZE, count)
         i, j = np.divmod(np.arange(first, stop), shape[1])
         pos = center + x * ((a[i] + a[i + 1]) / 2)[:, None] + y * ((b[j] + b[j + 1]) / 2)[:, None]
-        batch = _image_batch(source, data, weight, pos - half, pos + half)
-        if len(pos) == count:
-            maps = batch
-            break
         if not maps:
-            maps = {k: np.empty(count) for k in u}
-        for key, values in batch.items():
-            maps[key][first:stop] = values
+            maps = _image_batch(source, data, weight, pos - half, pos + half)
+            break
+        output = {k: values[first:stop] for k, values in maps.items()}
+        _image_batch(source, data, weight, pos - half, pos + half, output)
     return dict(
         axes=("horizontal", "vertical"),
         edges=(SimArray(a, "kpc"), SimArray(b, "kpc")),
