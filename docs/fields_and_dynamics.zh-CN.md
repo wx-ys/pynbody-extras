@@ -1,6 +1,6 @@
 # 空间场与盘动力学
 
-[English](fields_and_dynamics.md) · [物理量索引](../pynbodyext/properties/README.md)
+[English](fields_and_dynamics.md) · [物理量索引](../pynbodyext/properties/README.zh-CN.md)
 
 依次运行下列代码即可复现。这个小样本用来核对公式和单位，不能用来确定真实星系的分辨率要求。
 分析模拟时先把位置和速度移到星系静止系，令盘面为 xy，旋转轴为 +z。

@@ -1,6 +1,6 @@
 # 从模拟粒子到可比较的物理量
 
-[English](simulation_measurements.md) · [物理量索引](../pynbodyext/properties/README.md)
+[English](simulation_measurements.md) · [物理量索引](../pynbodyext/properties/README.zh-CN.md)
 
 以下五段示例可以分别运行。用现有筛选和变换选定粒子族、处理周期边界、移到测量中心并扣除系统速度。粒子计算器可以放入 `Pipeline` 或 Study。对离线数组的计算保留输入顺序，单位约定见各函数说明。
 

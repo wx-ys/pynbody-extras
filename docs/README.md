@@ -1,6 +1,18 @@
-# Work items and handoff
+# Analysis guides and contributor records
 
-[English](README.md) | [简体中文](README.zh-CN.md)
+[简体中文](README.zh-CN.md) · [Package map](../pynbodyext/README.md) · [Runnable examples](../examples/README.md) · [Design](design/README.md) · [Work items](#work-items-and-handoff)
+
+## Find a worked example
+
+| What are you analysing? | Guides |
+| --- | --- |
+| Galaxy structure and evolution | [Spin, binding and radial transport](galaxy_diagnostics.md) · [Disc stability, bar modes and fields](fields_and_dynamics.md) |
+| Star formation and gas | [Star formation and feedback](formation_and_feedback.md) · [Hot gas and particle histories](gas_and_histories.md) · [Cloud stability and surface transport](gas_dynamics.md) |
+| Observations | [Environments and spectra](environments_and_spectra.md) · [Projected signals, flows and conditional statistics](observations_and_flows.md) |
+| Catalogues and large volumes | [Galaxy populations](galaxy_populations.md) · [Particle and catalogue measurements](simulation_measurements.md) · [Chunked profiles, grids and light cones](grids_and_lightcones.md) |
+| Saved results | [Database, selections and studies](database.md) · [Calculation and persistence design](design/calculator-data-2026-12-12.md) |
+
+## Work items and handoff
 
 This directory is the shared record for work that crosses devices, sessions, or
 agents. A new contributor should be able to pick up a task without reading a
@@ -44,7 +56,7 @@ stable when a title changes.
 ```bash
 make work-item TYPE=bug \
   TITLE_EN="Short English title" \
-  TITLE_ZH="简短中文标题"
+  TITLE_ZH="<Chinese title>"
 ```
 
 Then fill in both language files and the acceptance criteria. The item starts as
@@ -129,6 +141,9 @@ in a handoff.
 
 ## Bilingual policy
 
+- Use English for default guides and source introductions. Put Chinese translations in sibling `*.zh-CN.md` files. Link each pair and prefer the reader's language when linking to other guides.
+- Use `README` for usage and navigation, `AGENTS` for maintenance boundaries and tests, `REFERENCE` for contracts and `MIGRATION` for upgrade paths.
+- Work items retain `en.md` and `zh-CN.md`. Preserve the formats of generated indexes, recorded decisions and handoff logs.
 - Keep code identifiers, API names, and commands in English in both files.
 - `en.md` and `zh-CN.md` must be updated in the same change.
 - `docs-check` enforces pairing, IDs, status values, and index freshness; it

@@ -1,8 +1,11 @@
-# 坐标变换
+# Changing the particle frame
 
-[包导航](../README.md) · [维护指引](AGENTS.md)
+[中文](README.zh-CN.md) · [Package map](../README.md) · [Maintenance](AGENTS.md)
 
-在带位置、速度和质量单位的快照 `sim` 上，将所有输出放在同一质心参考系中。
+For a snapshot `sim` with position, velocity and mass units, measure inertia
+and angular momentum in the same centre-of-mass frame. This example requires
+nonzero angular momentum in that frame because `AngMomVec` checks that an
+orientation exists.
 
 ```python
 from pynbodyext.calculate import Pipeline
@@ -14,9 +17,12 @@ measure = Pipeline({"I": InertiaTensor(), "L": AngMomVec()}).transform(frame)
 values = measure(sim)
 ```
 
-`then` 按声明顺序执行。[平移](shift.py)可使用计算得到的中心或显式向量。
-若粒子跨越周期边界，可先用 [WrapBox](wrap.py) 回绕。要将非零向量对准
-z 轴，使用 [AlignVec](rotate.py)。
+`then` applies the steps in order. [Shifts](shift.py) accept a calculated centre
+or an explicit vector. For particles spanning a periodic boundary, start with
+[WrapBox](wrap.py). Use [AlignVec](rotate.py) to align a nonzero vector with the
+z-axis.
 
-默认可逆变换随 `Pipeline` 退出而恢复。只想旋转一个输出时，将变换绑定到该输出。
-单独执行 `handle = WrapBox()(sim)` 会留下活动变换，使用完需调用 `handle.revert()`。
+By default, the pipeline restores reversible transformations on exit. To rotate
+only one output, attach the transformation to that output. A standalone
+`handle = WrapBox()(sim)` keeps the transformation active. Call
+`handle.revert()` when finished.

@@ -1,0 +1,22 @@
+# 数组、依赖探测与性能分析
+
+[English](README.md) · [包导航](../README.zh-CN.md) · [维护指引](AGENTS.zh-CN.md)
+
+[数组工具](arrays.py)通过 `sim[name]` 读取已存储的字段和按需派生的字段。
+用 `get_array(sim, "smooth")` 获取数值，用 `has_array` 检查字段是否可用。
+仅检查 `sim.keys()` 会漏掉派生字段。
+
+匹配粒子或示踪粒子时，参考列表中的 ID 必须唯一。返回的两组行号分别对应参考列表和
+查询列表，保留查询顺序和重复项，跳过未匹配项。
+
+```python
+from pynbodyext.util.arrays import match_ids
+
+i, j = match_ids([42, 7, 18], [18, 99, 42, 18])
+assert i.tolist() == [2, 0, 2] and j.tolist() == [0, 2, 3]
+```
+
+- [deps.py](deps.py) 的 `native_import_error()` 返回本地扩展导入异常，成功时返回 `None`。失败时用 `native_unavailable_reason()` 区分未构建和加载失败。
+- [_type.py](_type.py) 提供共用类型别名、注解名称和类路径解析。
+- [perf.py](perf.py) 通过 `profile_block` 和 `PerfStats` 测量耗时和内存。
+- [default.mplstyle](default.mplstyle) 定义项目的 Matplotlib 绘图样式。

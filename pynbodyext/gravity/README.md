@@ -1,9 +1,9 @@
-# 引力势与加速度
+# Gravitational potential and acceleration
 
-[包导航](../README.md) · [维护指引](AGENTS.md)
+[中文](README.zh-CN.md) · [Package map](../README.md) · [Maintenance](AGENTS.md)
 
-如已构建可选的 `pynbodyext._native` 扩展，可在带 `pos` 和 `mass` 单位的
-快照 `sim` 上用树算法求势和加速度。
+With the optional `pynbodyext._native` extension built, evaluate the tree
+solver on a snapshot `sim` with units on `pos` and `mass`.
 
 ```python
 from pynbodyext.gravity import calculate_acceleration, calculate_potential
@@ -12,15 +12,18 @@ phi = calculate_potential(sim, method="tree", theta=0.7)
 acc = calculate_acceleration(sim, method="tree", theta=0.7)
 ```
 
-默认在源粒子处求值。用 `positions=` 传入形状为 `(M, 3)` 的目标坐标。
-[快照接口](pyn_gravity.py)将带单位的目标坐标和软化长度换算到源位置单位，
-输出单位分别为 km²/s² 和 km/s²。小样本可用 `method="direct"` 做对照。
+The default targets are the source particles. Pass an `(M, 3)` array through
+`positions=` to evaluate other points. The [snapshot adapter](pyn_gravity.py)
+converts unit-bearing target positions and softening lengths to the source
+position unit. It returns potential in km²/s² and acceleration in km/s².
+Check a small sample with `method="direct"`.
 
-要复用同一组源数组建立的树，使用 [Gravity](base.py)。
-可复用求解器在构造时保存位置、质量、软化长度的独立副本。修改原数组后，
-如需使用新数据，请重新构造求解器。单次快照计算和目标点查询可以直接读取传入的数组。
-在调用结束前，请勿从其他线程修改或重新分配这些数组。
-有关精度、步长及缓存边界，见 [ADR-038](../../docs/adr/0038-native-array-ownership.md)。
+To reuse a tree, construct [Gravity](base.py). It copies source positions,
+masses and softening lengths. Rebuild the solver to use changes to the
+original arrays. A single snapshot calculation or target query can borrow
+arrays, so avoid modifying or reallocating them from another thread until
+the call returns. See [ADR-038](../../docs/adr/0038-native-array-ownership.md)
+for precision, strides and caching.
 
-若导入时收到 `NativeExtensionWarning`，先检查 `GRAVITY_NATIVE_AVAILABLE`
-和[原生扩展构建说明](../../README.md#installation)。
+On `NativeExtensionWarning`, check `GRAVITY_NATIVE_AVAILABLE` and the
+[build instructions](../../README.md#installation).

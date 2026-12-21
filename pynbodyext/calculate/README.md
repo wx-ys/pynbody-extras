@@ -1,9 +1,9 @@
-# 计算器与执行图
+# Calculators and execution graphs
 
-[包导航](../README.md) · [术语与接口](REFERENCE.md) · [维护指引](AGENTS.md)
+[简体中文](README.zh-CN.md) · [Package map](../README.md) · [Contracts](REFERENCE.md) · [Maintenance](AGENTS.md)
 
-从 `pynbodyext.calculate` 导入节点基类和 `Pipeline`。给定已加载的快照
-`sim`，下面的自定义节点按指定字段求和。两个输出共用同一个质量测量。
+Import node bases and `Pipeline` from `pynbodyext.calculate`. Given a loaded snapshot
+`sim`, this node sums a field. Both outputs share the same mass measurement.
 
 ```python
 from pynbodyext.calculate import Pipeline, PropertyBase
@@ -22,11 +22,17 @@ result = measure.run(sim)
 print(result.value, result.execution_tree)
 ```
 
-| 目的 | 从这里开始 |
+| Task | Start here |
 | --- | --- |
-| 为测量选择粒子或参考系 | [筛选](../filters/README.md)、[变换](../transforms/README.md) |
-| 新增测量或处理上游结果 | [物理量](../properties/README.md)中的 `PropertyBase` 与 `PostprocessorBase` 用例 |
-| 查询分箱、拟合剖面、找棒或处理图像 | [入门与插件示例](bins/README.md)、[Bin1D 与 BinND](bins/nodes.py)、[ImageData](../plot/image/README.md) |
-| 查明依赖求值顺序、缓存命中或异常 | [运行时](runtime/README.md) |
-| 重用单个结果或按版本回读 | [ResultStore](store/README.md) |
-| 比较多个对象和测量 | [SampleTable](sample.py) 或 [StudyTable](study/table.py) |
+| Choose particles or a reference frame | [Filters](../filters/README.md) and [transforms](../transforms/README.md) |
+| Measure a quantity or process a result | `PropertyBase` and `PostprocessorBase` examples in [properties](../properties/README.md) |
+| Query bins, fit profiles, find bars or process images | [Examples and plugins](bins/README.md), [Bin1D and BinND](bins/nodes.py), [ImageData](../plot/image/README.md) |
+| Trace evaluation order, cache hits or errors | [Runtime](runtime/README.md) |
+| Reuse a result or retrieve a saved version | [ResultStore](store/README.md) |
+| Compare objects and measurements | [SampleTable](sample.py) or [StudyTable](study/table.py) |
+
+## From recipe to result
+
+- [nodes](nodes/) defines calculators and composition rules. [params/fields.py](params/fields.py) declares parameters and [params/resolution.py](params/resolution.py) resolves their dependencies.
+- [runtime/engine.py](runtime/engine.py) evaluates the graph. [diagnostics](diagnostics/) records timings and traces. [result/result.py](result/result.py) exposes the `Result`.
+- [result/signature.py](result/signature.py) defines recipe identity and [store/base.py](store/base.py) manages result versions. [display.py](display.py) defines notebook cards and styles.

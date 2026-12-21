@@ -1,16 +1,52 @@
-# 输入、配方和运行记录
+# Track inputs, recipes and runs
 
-[包导航](../README.md) · [字段、加载、任务和研究契约](REFERENCE.md) · [维护指引](AGENTS.md)
+[中文](README.zh-CN.md) · [Package map](../README.md) · [Contracts](REFERENCE.md) · [Maintenance](AGENTS.md)
 
-需要自行管理元数据、加载器或多个结果存储时使用 `AnalysisRepository`。
-日常保存与检索从 [Database](../database/README.md) 开始。
+Start with [Database](../database/README.md) for routine saves and lookups.
+Use `AnalysisRepository` to manage metadata, bind project loaders or choose
+among named [result stores](../calculate/store/README.md).
 
-| 问题 | 对象与实现 |
+| Question | Where to look |
 | --- | --- |
-| 模拟的哪一步，哪组粒子 | [Simulation、Timestep、DataObject、Selection](models.py) |
-| 如何加载同一修订 | [DataLocation 与加载器](loading.py) · [选择回放](selections.py) |
-| 执行了什么、是否成功、哪个版本 | [Recipe、Run、ResultLink](models.py) · [AnalysisRepository](repository.py) |
-| 如何导出任务或按序执行一批计算 | [JobSpec](jobs.py) · [StudyReport](study.py) |
+| Which simulation, output and particles? | [Simulation, Timestep, DataObject and Selection](models.py) |
+| How can I reconstruct that input? | [DataLocation and loaders](loading.py), [selection replay](selections.py) |
+| What ran and which version did it produce or reuse? | [Recipe, Run and ResultLink](models.py), [AnalysisRepository](repository.py) |
+| How do I replay a root input job or run a series of measurements? | [JobSpec](jobs.py), [run_study and StudyReport](study.py) |
 
-`Run` 是一次调用。缓存命中也能产生新的运行记录，并指向同一个固定结果版本。
-`ResultLink` 记录结果回执。数值由命名的 [ResultStore](../calculate/store/README.md) 保存。
+## Record one measurement
+
+Given a snapshot called `snapshot_099` in the current directory, register its
+logical identity and local path. This example keeps metadata and values in
+separate SQLite files.
+
+```python
+from pathlib import Path
+
+import pynbody
+from pynbodyext.calculate import LogicalSnapshotIdentity
+from pynbodyext.orm import AnalysisRepository
+from pynbodyext.properties import ParamSum
+from pynbodyext.sql import SQLAlchemyResultStore
+
+payloads = SQLAlchemyResultStore("sqlite:///payloads.sqlite")
+repo = AnalysisRepository(
+    "sqlite:///metadata.sqlite",
+    stores={"results": payloads},
+    loaders={"default": pynbody.load},
+)
+try:
+    data = repo.register_input(
+        LogicalSnapshotIdentity("project", "simulation", "099"),
+        location=str(Path("snapshot_099").resolve()),
+    )
+    recorded = repo.run_input(ParamSum("mass"), data.id, store_name="results")
+    assert repo.fetch_result(recorded.run.id).store_ref == recorded.result.store_ref
+finally:
+    repo.engine.dispose()
+    payloads.engine.dispose()
+```
+
+Each invocation creates a new `Run`. Two successful runs can point to the same
+version through their `ResultLink` rows when the second call reuses the first.
+Reopen with the same loader and store bindings. Change the input revision if
+the particle data changes.

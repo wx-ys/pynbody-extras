@@ -1,23 +1,31 @@
-# 从一个分析问题找到实现
+# Find a calculation or its implementation
 
-[安装与示例](../README.zh-CN.md) · [架构图](../docs/design/architecture.md) · [维护导航](AGENTS.md)
+[简体中文](README.zh-CN.md) · [Installation](../README.md#installation) · [Examples](../examples/README.md) · [Architecture](../docs/design/architecture.md) · [Contributor guide](AGENTS.md)
 
-| 要做什么 | 入口 | 继续阅读 |
+## Start with a snapshot
+
+| Goal | Python entry point | Where to look |
 | --- | --- | --- |
-| 定义测量、组合多个输出 | `from pynbodyext.calculate import PropertyBase, Pipeline` | [计算框架](calculate/README.md) |
-| 选粒子、换参考系、测物理量 | `calc.filter(...).transform(...)` | [筛选](filters/README.md) · [变换](transforms/README.md) · [物理量](properties/README.md) |
-| 看图或添加图像操作 | `ImageData` | [绘图](plot/README.md) |
-| 求引力或读并合树 | `pynbodyext.gravity`、`pynbodyext.sublink.SubLinkTree` | [引力](gravity/README.md) · [树拓扑](sublink.py) |
-| 保存、检索结果或做固定样本研究 | `from pynbodyext import Database` | [数据库工作流](database/README.md) |
-| 关联输入、配方、运行记录 | `AnalysisRepository` | [对象映射](orm/README.md) |
-| 换数据库或接入新方言 | `SQLBackend`、`SQLAlchemyResultStore` | [SQL 后端](sql/README.md) |
-| 检查数组和本地扩展 | `get_array`、`native_import_error` | [通用工具](util/README.md) |
+| Select particles and set the reference frame | `.filter(...)` and `.transform(...)` | [Filters](filters/README.md) and [transforms](transforms/README.md) |
+| Measure a galaxy, compare catalogues or analyse gas | `pynbodyext.properties` | [Measurements by topic](properties/README.md) |
+| Build a radial profile or a map | `Bin1D`, `BinND` | [Bins and queries](calculate/bins/README.md) and [migration by measurement](calculate/bins/MIGRATION.md) |
+| Define a new quantity or combine outputs | `PropertyBase`, `PostprocessorBase`, `Pipeline` | [Calculation graph](calculate/README.md) and [execution](calculate/runtime/README.md) |
+| Calculate gravitational potentials or accelerations | `pynbodyext.gravity` | [Gravity](gravity/README.md) and [native implementation](../cpp/README.md) |
+| Follow progenitors and draw a tree | `SubLinkTree` and `plot_merger_tree` | [Tree topology](sublink.py), [HDF5 input](_sublink_io.py) and [plots](plot/README.md) |
+| Process and display a map | `ImageData` | [Image operations](plot/image/README.md) |
+| Find a field, match IDs or check native support | `get_array`, `match_ids` and `native_import_error` | [Utility modules](util/README.md) |
 
-## 一次保存经过哪些层
+## Follow one result
 
-`calculator.run(sim)` 由 `calculate` 执行，返回 `Result`。调用 `result.save(db)` 时，
-`database` 协调输入和版本，`orm` 登记对象及关系，`sql` 写入结果并推进当前版本。
-单独计算和读取已导出的 `StudyTable` 都可以在没有 SQLAlchemy 的环境中完成。
+`calculator.run(sim)` evaluates a graph and returns a [Result](calculate/result/result.py).
+The [store contract](calculate/store/README.md) describes how to identify a recipe,
+encode its value and retrieve an exact version.
 
-[迁移说明](../docs/adr/0032-flat-packages-and-sql-backends.md)列出旧路径与新入口。
-`pynbodyext-core` 仍是发行包名。
+When you call `result.save(db)`, [Database](database/README.md) coordinates the input
+and the save. The [ORM](orm/README.md) links the input, recipe and run to a receipt.
+The [SQL adapter](sql/README.md) writes the payload and updates the current version.
+An exported [StudyTable](calculate/study/table.py) can be read after closing the database.
+
+Calculations and detached tables work without SQLAlchemy. The full installation
+adds database support. See the [import migration](../docs/adr/0032-flat-packages-and-sql-backends.md)
+for earlier module names and stored recipe identifiers.

@@ -1,10 +1,9 @@
-"""Some type utilities for pynbodyext"""
+"""Resolve class paths, annotations and calculator signatures shared across packages."""
 
 import importlib
 from collections.abc import Callable
 from typing import Any, Protocol, Self, TypeAlias, TypeVar, TypeVarTuple, Unpack, dataclass_transform, runtime_checkable
 
-# Protocol need python version >3.8
 import numpy as np
 from pynbody.array import IndexedSimArray, SimArray
 from pynbody.family import Family

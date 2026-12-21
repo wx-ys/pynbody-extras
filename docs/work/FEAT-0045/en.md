@@ -31,8 +31,8 @@ baseline checkout. The old revision needs no local kernels for these workloads.
 
 ```sh
 git worktree add --detach .cache/particle-baseline 0fd87a8
-python -X utf8 scripts/benchmark_particle_kernels.py --source .cache/particle-baseline --save .cache/before.npz
-python -X utf8 scripts/benchmark_particle_kernels.py --compare .cache/before.npz --save .cache/after.npz
+python -X utf8 benchmarks/compare/particle_kernels.py --source .cache/particle-baseline --save .cache/before.npz
+python -X utf8 benchmarks/compare/particle_kernels.py --compare .cache/before.npz --save .cache/after.npz
 ```
 
 Use the same Gadget test snapshot for both runs. Check the two binding names

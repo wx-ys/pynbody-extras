@@ -26,8 +26,8 @@
 
 ```sh
 git worktree add --detach .cache/groups-baseline 127a3ad
-python -X utf8 scripts/benchmark_deposition_and_groups.py --source .cache/groups-baseline --save .cache/groups-before.npz
-python -X utf8 scripts/benchmark_deposition_and_groups.py --compare .cache/groups-before.npz --save .cache/groups-after.npz
+python -X utf8 benchmarks/compare/deposition_and_groups.py --source .cache/groups-baseline --save .cache/groups-before.npz
+python -X utf8 benchmarks/compare/deposition_and_groups.py --compare .cache/groups-before.npz --save .cache/groups-after.npz
 ```
 
 脚本核对所有记录的物理量和单位，原生计时包含建树和分箱过程。

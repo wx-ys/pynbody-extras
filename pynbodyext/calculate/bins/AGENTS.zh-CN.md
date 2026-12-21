@@ -1,0 +1,24 @@
+# 维护分箱测量
+
+[English](AGENTS.md) · [计算器约定](../AGENTS.zh-CN.md) · [使用示例](README.zh-CN.md) · [ADR-033](../../../docs/adr/0033-bin-measurements-and-posts.md)
+
+## 定位实现
+
+| 修改目标 | 源码 | 回归测试 |
+| --- | --- | --- |
+| 轴与成员分配 | [nodes.py](nodes.py) 组合轴，[axis_materializer.py](axis_materializer.py) 确定边界，[executor.py](executor.py) 分配成员 | [分箱分配](../../../tests/test_bin_assignment.py) |
+| 现场查询与缓存 | [result.py](result.py) 提供 `BinNDResult`，[query.py](query.py) 分派查询，[_query_cache.py](_query_cache.py) 管理缓存 | [选区与缓存](../../../tests/test_bins_cache_view.py) |
+| 选列与归档 | [arrays.py](arrays.py) 定义各维字段，[archive.py](archive.py) 创建 `SavedBins` | [保存与读取](../../../tests/test_saved_bins.py) |
+| 剖面与图像操作 | [profiles.py](profiles.py) 声明多列依赖，[images.py](images.py) 接入图像处理 | [后处理](../../../tests/test_composable_measurements.py) |
+
+## 添加测量
+
+- 在 [statistics.py](statistics.py) 查看 `@statistic`，在 [extensions.py](extensions.py) 查看 `@derived` 和查询版本约定。
+  [扩展契约](../../../tests/test_bin_extensions.py)覆盖依赖、重建、失效和 SPH 适用性。
+- 科学字段由 [science.py](science.py) 登记。保持底层数值函数与兼容的 properties 入口共用，
+  用[径向测量测试](../../../tests/test_bin_radial_science.py)核对单位、轴、参考系和物理定义。
+- [后处理](../nodes/post.py)只消费公开值。检查[配方与存储往返](../../../tests/test_composable_measurements.py)，
+  并用[类型用例](../../../tests/typing/bin_fields.py)检查启用和关闭项目插件时的推断。
+
+将绘图导入推迟到调用时，见[导入测试](../../../tests/test_bins_import_weight.py)。
+只有 [_pynbody_render.py](_pynbody_render.py) 能调用 `pynbody.sph._render`，见[接口契约](../../../tests/test_pynbody_render_contract.py)。

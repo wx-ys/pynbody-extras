@@ -1,12 +1,12 @@
-# Context
+# Vocabulary and architecture contracts
 
-Single-context repo. This file defines the vocabulary used across the calculator
-and result-store subsystems, plus the architecture invariants the tests enforce.
+[简体中文](CONTEXT.zh-CN.md) · [Package map](pynbodyext/README.md) · [Test guide](tests/README.md)
 
-The [2026-11-09 design review](docs/design/README.md) maps implemented contracts
-to remaining V1 requirements and sequential work items. Proposed APIs there are
-not current contracts; this glossary and accepted ADRs describe implemented
-behavior. The older Workspace/Artifact rebuild notes are historical alternatives.
+This glossary defines the terms shared by calculators and result stores.
+The [design index](docs/design/README.md) separates implementation records,
+historical reviews and proposals. Use this glossary, accepted ADRs and the
+corresponding tests for current behavior. The Workspace/Artifact rebuild
+remains a historical alternative.
 
 ## Shared vocabulary and reading paths
 
@@ -41,7 +41,7 @@ run `python scripts/sync_distribution_versions.py`, then `uv lock`; rebuild both
 projects together. The generated full metadata is self-contained in its sdist.
 uv can omit a version field for the dynamic editable core in its lock; built
 METADATA supplies the actual version, which must match full's exact requirement.
-`make check` validates synchronization; `tests/test_installation_contract.py`
+`make check` validates synchronization; [`test_installation_contract.py`](tests/test_installation_contract.py)
 checks metadata and actual sdists. See the [installation matrix](docs/design/installation-matrix.md)
 for observed platform results and the required old-distribution migration order.
 Run invocation context records both distribution versions independently: the
@@ -60,19 +60,19 @@ working around it silently.
 
 | Invariant | Test |
 |-----------|------|
-| A `calculate` module imports only from the layers below it | `tests/test_layering_contract.py` |
-| Any package module imports only from its own layer or a lower one, and every module has a declared layer | `tests/test_package_layers_contract.py` |
-| Startup imports are acyclic. Each directed edge in a deferred cycle is recorded. Optional SQLAlchemy, pandas and PowerBin imports respect their loading boundaries | `tests/test_package_layers_contract.py` |
-| AnalysisRepository owns store and loader dictionaries. Database delegates binding | `tests/test_package_layers_contract.py`, `tests/test_particle_cache.py` |
-| Typed replay metadata and receipt lookup obey ADR-006, including signed floating zero and pending writes | `tests/test_selection_reads.py`, `tests/test_study_receipt_reads.py`, `tests/test_database_result_queries.py` |
-| SQL batches respect the current connection limit and preserve the caller’s transaction | `tests/test_database_bind_limits.py` |
-| Both card styles use one block dispatcher. The styles retain separate tag and escaping policies | `tests/test_display_styles.py` |
-| Image methods orient binned masks by type, including square grids. Named scales match the artist and its color bar | `tests/test_plot_image_bins.py`, `tests/test_plot_image_logscale.py`, `tests/test_plot_image_compose.py` |
-| The image layer knows the calculator layer only in `plot/image/data.py`, and only for typing | `tests/test_image_boundary_contract.py` |
-| `bins/` reaches `pynbodyext.plot` only inside functions, so the calculator import stays matplotlib-free | `tests/test_bins_import_weight.py` |
-| Only `bins/_pynbody_render.py` calls `pynbody.sph._render`, against a pinned upstream signature | `tests/test_pynbody_render_contract.py` |
-| Every node kind encodes, decodes and prints — and the encoder's kinds are exactly the printers' handlers | `tests/test_signature_roundtrip.py`, `tests/test_calculate_contract.py` |
-| Run options are declared once, and a misspelt override fails by name | `tests/test_calculate_contract.py` |
-| The three tree renderers (dependency, node, execution) share one walker and one truncation wording | `tests/test_calculate_render.py` |
-| SubLink imports independently, durable recipe names retain their keys and both SQL backends preserve receipts and read snapshots | `tests/test_flat_packages.py`, `tests/test_sql_backends.py`, `tests/test_sql_workflows.py` |
-| Package guides remain reachable from the repository entry points | `tests/test_package_guides.py` |
+| A `calculate` module imports only from its own layer or lower layers | [`test_layering_contract.py`](tests/test_layering_contract.py) |
+| Any package module imports only from its own layer or a lower one, and every module has a declared layer | [`test_package_layers_contract.py`](tests/test_package_layers_contract.py) |
+| Startup imports are acyclic. Each directed edge in a deferred cycle is recorded. Optional SQLAlchemy, pandas and PowerBin imports respect their loading boundaries | [`test_package_layers_contract.py`](tests/test_package_layers_contract.py) |
+| AnalysisRepository owns store and loader dictionaries. Database delegates binding | [`test_package_layers_contract.py`](tests/test_package_layers_contract.py), [`test_particle_cache.py`](tests/test_particle_cache.py) |
+| Typed replay metadata and receipt lookup obey ADR-006, including signed floating zero and pending writes | [`test_selection_reads.py`](tests/test_selection_reads.py), [`test_study_receipt_reads.py`](tests/test_study_receipt_reads.py), [`test_database_result_queries.py`](tests/test_database_result_queries.py) |
+| SQL batches respect the current connection limit and preserve the caller’s transaction | [`test_database_bind_limits.py`](tests/test_database_bind_limits.py) |
+| Both card styles use one block dispatcher. The styles retain separate tag and escaping policies | [`test_display_styles.py`](tests/test_display_styles.py) |
+| Image methods orient binned masks by type, including square grids. Named scales match the artist and its color bar | [`test_plot_image_bins.py`](tests/test_plot_image_bins.py), [`test_plot_image_logscale.py`](tests/test_plot_image_logscale.py), [`test_plot_image_compose.py`](tests/test_plot_image_compose.py) |
+| The image layer knows the calculator layer only in `plot/image/data.py`, and only for typing | [`test_image_boundary_contract.py`](tests/test_image_boundary_contract.py) |
+| `bins/` reaches `pynbodyext.plot` only inside functions, so the calculator import stays matplotlib-free | [`test_bins_import_weight.py`](tests/test_bins_import_weight.py) |
+| Only `bins/_pynbody_render.py` calls `pynbody.sph._render`, against a pinned upstream signature | [`test_pynbody_render_contract.py`](tests/test_pynbody_render_contract.py) |
+| Every node kind encodes, decodes and prints — and the encoder's kinds are exactly the printers' handlers | [`test_signature_roundtrip.py`](tests/test_signature_roundtrip.py), [`test_calculate_contract.py`](tests/test_calculate_contract.py) |
+| Run options are declared once, and a misspelt override fails by name | [`test_calculate_contract.py`](tests/test_calculate_contract.py) |
+| The three tree renderers (dependency, node, execution) share one walker and one truncation wording | [`test_calculate_render.py`](tests/test_calculate_render.py) |
+| SubLink imports independently, durable recipe names retain their keys and both SQL backends preserve receipts and read snapshots | [`test_flat_packages.py`](tests/test_flat_packages.py), [`test_sql_backends.py`](tests/test_sql_backends.py), [`test_sql_workflows.py`](tests/test_sql_workflows.py) |
+| Both languages reach every package guide and the measurement indexes agree with the source | [`test_package_guides.py`](tests/test_package_guides.py) |

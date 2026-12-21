@@ -1,8 +1,8 @@
-# 一次计算如何执行
+# Running a calculator
 
-[计算器](../README.md) · [维护指引](AGENTS.md)
+[简体中文](README.zh-CN.md) · [Calculators](../README.md) · [Maintenance](AGENTS.md)
 
-调用 `calc(sim)` 得到数值。需要了解执行过程时使用 `calc.run(sim)`。
+Call `calc(sim)` for the value or `calc.run(sim)` to inspect execution.
 
 ```python
 from pynbodyext.properties import ParamSum
@@ -12,10 +12,10 @@ result = calc.run(sim, cache=False)
 print(result.value, result.execution_tree)
 ```
 
-这里的 `cache=False` 控制一次运行中的节点缓存。使用[结果存储](../store/README.md)时，
-`reuse=False` 请求重新测量并保存新版本。通过 `Database` 运行时，使用
-`mode="refresh"` 达到同样目的。
+`cache=False` disables the [per-run node cache](cache.py). A stored result can still satisfy the request.
+With a [result store](../store/README.md), use `reuse=False` to recompute and save a new version.
+With `Database`, use `mode="refresh"`. Keep the `store` and `database` options separate.
 
-1. [节点入口](../nodes/mixins.py)合并 `RunOptions` 和本次覆盖值，确定身份提供者与保存策略。
-2. [engine.execute](engine.py) 在变换前捕获输入，调用 `EvalEngine.run`。命中已存结果时可以直接返回。需要执行时，[ExecutionContext](context.py) 记录节点、缓存和诊断。
-3. [变换作用域](transform_scope.py)管理各输出离开时的坐标恢复。[选择观测](selection_observations.py)记录实际使用的粒子及测量参考系。
+1. The [node entry point](../nodes/mixins.py) merges `RunOptions` with call-specific overrides, then chooses the identity provider and save policy.
+2. [engine.execute](engine.py) captures the input before any transformations and calls `EvalEngine.run`. A store hit can return immediately. Otherwise [ExecutionContext](context.py) tracks nodes, cache activity and diagnostics.
+3. [Pipeline transform scopes](transform_scope.py) restore the reference frame on exit from each branch. [Selection observations](selection_observations.py) record the particles used and the frame in which each measurement was made.

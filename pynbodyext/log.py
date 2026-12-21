@@ -1,3 +1,5 @@
+"""Configure the package logger, duplicate filtering and console formatting."""
+
 import logging
 import sys
 

@@ -1,8 +1,9 @@
-# 粒子筛选
+# Selecting particles
 
-[包导航](../README.md) · [维护指引](AGENTS.md)
+[中文](README.zh-CN.md) · [Package map](../README.md) · [Maintenance](AGENTS.md)
 
-在已居中的快照 `sim` 上，用同一个筛选条件查看布尔掩码或计算球内恒星质量。
+For a centred snapshot `sim`, use the same filter to inspect a mask and measure
+the total stellar mass within 30 kpc.
 
 ```python
 from pynbodyext.filters import FamilyFilter, Sphere
@@ -13,11 +14,13 @@ mask = stars(sim)
 mass = ParamSum("mass").filter(stars)(sim)
 ```
 
-用 `&`、`|`、`~` 组合条件。`&` 的两侧在同一份输入上求值。连续调用
-`.filter(a).filter(b)` 也表示交集。若球半径需要从恒星本身计算，先把恒星视图
-`sim.star` 传给测量，或给外层 `Pipeline` 绑定恒星筛选，给内层测量绑定球形筛选。
+Combine predicates with `&`, `|` and `~`. Both sides of `&` evaluate on the
+same input. Chaining `.filter(a).filter(b)` also forms an intersection.
+If the radius itself depends on the stars, pass `sim.star` to the measurement
+or put the family filter on an outer `Pipeline` and the sphere on its child.
 
-[filt.py](filt.py) 还提供圆盘、圆环、长方体和字段阈值筛选。
-`Ellipsoid(a, b, c, axes=frame)` 接收三个半轴和正交方向矩阵，也可以把
-[`PrincipalAxes` 计算器直接传给它](../../docs/environments_and_spectra.zh-CN.md)。
-需要变更坐标系时参考[坐标变换](../transforms/README.md)。
+[Geometric and field filters](filt.py) include discs, annuli, cuboids and
+thresholds. `Ellipsoid(a, b, c, axes=frame)` takes three semiaxes and an
+orthonormal matrix with directions in its columns. You can also supply a
+[`PrincipalAxes` calculator](../../docs/environments_and_spectra.md).
+See [transformations](../transforms/README.md) to change the frame.

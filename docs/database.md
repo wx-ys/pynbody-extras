@@ -1,6 +1,6 @@
 # Save and reuse calculations
 
-[中文](database.zh-CN.md) · [Runnable example](database_quickstart.py) · [Main branch example](branch_quickstart.py)
+[中文](database.zh-CN.md) · [Runnable example](../examples/save_results.py) · [Main branch example](../examples/follow_branch.py)
 
 Use a calculator to compute, a Result to inspect the output, and a Database to
 save and find it. Database stores results and input descriptions in SQLite or
@@ -380,7 +380,7 @@ shared-memory files or permission to create them.
 From the repository root:
 
 ```bash
-PYTHONPATH=. .venv/bin/python docs/database_quickstart.py
+uv run --no-sync python examples/save_results.py
 ```
 
 The script writes and reloads a four-particle Tipsy file, checks units, saves and
@@ -551,7 +551,7 @@ For large files, pass `root`. With `LastProgenitorID` the reader scans two ID co
 
 ## Measure a main branch
 
-Run `uv run --no-sync python docs/branch_quickstart.py` from a full workspace for a self-contained example. The code below uses the imported tree from the preceding section. Omit `root` to start at the explicitly imported root. An unfiltered forest requires a starting key.
+Run `uv run --no-sync python examples/follow_branch.py` from a full workspace for a self-contained example. The code below uses the imported tree from the preceding section. Omit `root` to start at the explicitly imported root. An unfiltered forest requires a starting key.
 
 ```python
 import pynbodyext as pe
@@ -629,7 +629,7 @@ Pass a SubLinkTree or a stored tree. A stored root can be used by omitting
 `root`. Each leaf gets one column. The vertical coordinate is the actual
 snapshot number, and dashed edges span skipped snapshots. Markers label
 SubfindID when requested. A required progenitor outside a cutout raises
-`KeyError`. The [runnable example](galaxy_quickstart.py) creates two trees
+`KeyError`. The [runnable example](../examples/compare_galaxies.py) creates two trees
 and compares them after closing both databases.
 
 ## Process a large catalogue in batches
@@ -662,7 +662,7 @@ Use the optional `with db.particle_cache()` around serial work on the same snaps
 - `mode="refresh"` recomputes the result and can reuse particles. Call `cache.clear()` to release the root and force a fresh load on the next particle request. Counts are cumulative. A change of snapshot, revision, replica or bound loader replaces the entry. Use a new revision for changed scientific data.
 - Each nested block has its own entry. Exit releases the cache's references even on error. A view you still hold can keep its source alive. Use serial calls with fixed inputs and loader settings.
 
-Pynbody copies accessed fields into independent working arrays before they can be modified. A copy can span **the entire root field**, even for a tiny subhalo. Batch size limits the number of results held together. It does not cap the memory needed for a snapshot. Leave caching off for a loader that needs per-call side effects or calculators that depend on custom snapshot methods. The [runnable example](branch_quickstart.py) checks the number of loads using two one-object pages.
+Pynbody copies accessed fields into independent working arrays before they can be modified. A copy can span **the entire root field**, even for a tiny subhalo. Batch size limits the number of results held together. It does not cap the memory needed for a snapshot. Leave caching off for a loader that needs per-call side effects or calculators that depend on custom snapshot methods. The [runnable example](../examples/follow_branch.py) checks the number of loads using two one-object pages.
 
 ### Read a family-specific field from a Gadget snapshot
 

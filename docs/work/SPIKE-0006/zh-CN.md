@@ -2,7 +2,7 @@
 
 [English](en.md) · [当前版本可运行的示例和验证](handoff.md) · [已有计算器契约](../../../pynbodyext/calculate/REFERENCE.md)
 
-**第三版设计已获批准。** 下文保留评审时的提案。已实现范围见 [FEAT-0044](../FEAT-0044/zh-CN.md) 和[分箱使用指南](../../../pynbodyext/calculate/bins/README.md)。
+**第三版设计已获批准。** 下文保留评审时的提案。已实现范围见 [FEAT-0044](../FEAT-0044/zh-CN.md) 和[分箱使用指南](../../../pynbodyext/calculate/bins/README.zh-CN.md)。
 
 这一版把日常操作放回分箱对象。只导入 `Bin1D` 就可以做径向剖面、二维形态和批量分析。先约定三件事。
 

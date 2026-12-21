@@ -1,6 +1,6 @@
 # FEAT-0044: 组合带类型的分箱测量与后处理器
 
-[English](en.md) · [架构决策](../../adr/0033-bin-measurements-and-posts.md) · [使用指南](../../../pynbodyext/calculate/bins/README.md) · [验证记录](handoff.md)
+[English](en.md) · [架构决策](../../adr/0033-bin-measurements-and-posts.md) · [使用指南](../../../pynbodyext/calculate/bins/README.zh-CN.md) · [验证记录](handoff.md)
 
 ## 目标
 
@@ -63,7 +63,7 @@ value = gini(sim.star)
 
 ## 后续属性迁移
 
-[迁移指南](../../../pynbodyext/calculate/bins/MIGRATION.md)逐一列出包级导出，提供角动量、
+[迁移指南](../../../pynbodyext/calculate/bins/MIGRATION.zh-CN.md)逐一列出包级导出，提供角动量、
 化学丰度和投影视向速度矩的可执行示例。输入定义相同的入口共用数值内核。
 可用 `select(*keys)` 一次测量多个命名列或参数化列，共用坐标轴，并保留版本、单位和宇宙学换算因子。
 
@@ -83,4 +83,4 @@ value = gini(sim.star)
 - [x] 参数化剖面选列可回放，公开类型可解析，绘图模块按需加载。
   图像物理阈值、核宽和拟合参数在离线状态下仍可换算。
 - [x] 验证整型和浮点边界、近刚体的棒速误差、冷谱线、可变权重、插件版本及只读 SPH 变换输入，
-  并记录[历史结果的重算条件](../../../pynbodyext/calculate/bins/MIGRATION.md)。
+  并记录[历史结果的重算条件](../../../pynbodyext/calculate/bins/MIGRATION.zh-CN.md)。

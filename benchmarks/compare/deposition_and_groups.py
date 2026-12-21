@@ -1,13 +1,11 @@
-"""Compare bounded particle and catalogue reductions. See docs/work/FEAT-0047."""
+"""Compare particle deposition, clumps, catalogue pairs and chunked profiles."""
 
-import argparse
 import gc
 import tracemalloc
 from pathlib import Path
 from time import perf_counter
 
-# This helper limits BLAS and OpenMP to one thread before NumPy is loaded.
-from benchmark_particle_kernels import load_source
+from _comparison import run_comparison
 
 
 def run(snapshot: Path, repeats: int) -> tuple[dict, dict]:
@@ -111,34 +109,5 @@ def chunks(snapshot, measure, record):
     record("profile", result["fields"]["vel"], ("sum", "weighted_sum", "mean", "m2", "variance", "std"))
 
 
-def main():
-    import numpy as np
-
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source", type=Path, default=Path.cwd())
-    parser.add_argument("--snapshot", type=Path, default=Path("testdata/gadget1.snap"))
-    parser.add_argument("--repeats", type=int, default=5)
-    parser.add_argument("--save", type=Path)
-    parser.add_argument("--compare", type=Path)
-    args = parser.parse_args()
-    if args.repeats < 1:
-        parser.error("repeats must be positive")
-    load_source(args.source, ("sph_deposit", "clump_groups", "chunk_moments"))
-    timings, results = run(args.snapshot, args.repeats)
-    if args.save:
-        np.savez(args.save, **results, **timings)
-    if args.compare:
-        with np.load(args.compare, allow_pickle=False) as ref:
-            for key, value in results.items():
-                if np.asarray(value).dtype.kind == "f":
-                    np.testing.assert_allclose(value, ref[key], rtol=1e-12, atol=1e-12, equal_nan=True, err_msg=key)
-                else:
-                    np.testing.assert_array_equal(value, ref[key], err_msg=key)
-            for key, times in timings.items():
-                if key.startswith("ms_"):
-                    t0, t1 = np.median(ref[key]), np.median(times)
-                    print(f"{key[3:]:24} {t0:10.3f} -> {t1:10.3f} ms   {t0 / t1:7.2f}x")
-
-
 if __name__ == "__main__":
-    main()
+    run_comparison(__doc__, run, ("sph_deposit", "clump_groups", "chunk_moments"))

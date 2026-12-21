@@ -1,13 +1,28 @@
-# 接入 SQLAlchemy 方言
+# Maintain SQLAlchemy backends
 
-[上层约定](../AGENTS.md) · [连接与注入示例](README.md) · [决策](../../docs/adr/0032-flat-packages-and-sql-backends.md)
+[Simplified Chinese](AGENTS.zh-CN.md) · [Package rules](../AGENTS.md) · [Connection examples](README.md) · [ADR-032](../../docs/adr/0032-flat-packages-and-sql-backends.md)
 
-1. 在 [base.py](base.py) 查看 `SQLBackend`。`open_engine` 返回引擎与可选本地路径，落实只读策略并拒绝无效选项。引擎属于 Database，已有外部引擎的生命周期由调用方管理。
-2. [backends.py](backends.py) 按 URL 选择内置实现。项目级插件直接传 `backend=`。从会话取得策略用 `backend_for(session.connection())`，不可另开连接处理同一事务。
-3. `begin_registration` 在检查和插入前取得写保留。`begin_snapshot` 在首次读取前固定视图。`bind_limit` 按当前连接返回参数上限。调用方负责提交或回滚。
-4. `insert_once` 返回可继续设置 `values`、`returning` 的幂等语句。`replace_pointer` 必须跟[版本写入](store.py)共用一个事务。检查唯一键、外键、64 位树指针和失败后回滚。插件还需支持现有 ORM 查询和 `UPDATE RETURNING`。
-5. 对照 [SQLite](sqlite.py) 与 [PostgreSQL](postgresql.py)。仅在打开相应数据库时加载驱动，保持科学包与 SQL 独立。
+## Select and configure an engine
 
-在仓库根执行 `python -m pytest tests/test_sql_backends.py tests/test_sql_workflows.py tests/test_sqlite_initialization.py tests/test_database_journal.py`。
-设置 `PYNBODYEXT_TEST_POSTGRESQL_URL` 可加入 PostgreSQL 实测。使用专用测试库与能创建 schema 的角色，
-每个用例仅在随机 schema 中建表并清理。连接信息留在运行环境中。
+- [Public imports](__init__.py) expose the backend classes and the SQL result store to Database and standalone callers.
+- [base.py](base.py) defines `SQLBackend`. Its `open_engine` returns a Database-owned engine and optional local path. Reject invalid options and enforce read-only access on every connection. Callers retain ownership of engines they supply to standalone adapters.
+- [backends.py](backends.py) resolves the URL and engine-local `backend=` override. Use `backend_for(session.connection())` in an active Session to preserve the caller's transaction.
+- Compare [sqlite.py](sqlite.py) and [postgresql.py](postgresql.py). Load the optional PostgreSQL driver when opening the engine. Keep scientific modules independent of SQLAlchemy.
+
+## Preserve transaction and storage contracts
+
+1. Reserve writes with `begin_registration` before checking and inserting. Call `begin_snapshot` before the first read of a paged query. Get `bind_limit` from the active connection. The caller commits or rolls back.
+2. Return an idempotent insert from `insert_once` that supports `values` and `returning`. Verify ORM queries, foreign keys, uniqueness constraints and `UPDATE RETURNING`. Check [types.py](types.py) for 64-bit tree pointers and long typed identity keys.
+3. Keep `replace_pointer` in the same transaction as the immutable version write in [store.py](store.py). Verify rollback and reopening.
+
+## Run backend tests from the repository root
+
+```sh
+python -m pytest tests/test_sql_backends.py tests/test_sql_workflows.py tests/test_sql_store.py
+python -m pytest tests/test_sqlite_initialization.py tests/test_database_journal.py
+```
+
+The [backend](../../tests/test_sql_backends.py) and [workflow](../../tests/test_sql_workflows.py)
+tests add PostgreSQL when `PYNBODYEXT_TEST_POSTGRESQL_URL` is set. Use a dedicated
+test database and a role that can create schemas. The fixture creates and drops
+a random schema per case. Keep credentials in the environment.

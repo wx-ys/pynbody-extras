@@ -1,6 +1,6 @@
 # TASK-0007 · 守住依赖边界并合并重复操作
 
-[English](en.md) · [进度与验证](handoff.md) · [架构地图](../../design/architecture.md)
+[English](en.md) · [进度与验证](handoff.md) · [架构地图](../../design/architecture.zh-CN.md)
 
 ## 范围
 
@@ -15,7 +15,7 @@
 
 ## 复核入口
 
-[决策记录](../../adr/0031-replay-and-display-boundaries.md)列出了备选方案和删除共享规则的代价。[架构地图](../../design/architecture.md)给出了并行开发的文件归属与优先验证项。
+[决策记录](../../adr/0031-replay-and-display-boundaries.md)列出了备选方案和删除共享规则的代价。[架构地图](../../design/architecture.zh-CN.md)给出了并行开发的文件归属与优先验证项。
 
 - 依赖检查逐条约束八组既有延迟循环中的有向边。即使装齐可选依赖，也能发现提前导入。显式启动依赖仍无环。
 - 三种节点统一由已有运行时钩子准备参数。两种 Notebook 样式共享内容块的遍历和分发，各自负责标签与转义。

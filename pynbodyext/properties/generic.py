@@ -1,4 +1,4 @@
-"""Some generic properties."""
+"""Measure centres, angular momentum, rotational support, virial radius and pattern speed."""
 
 from __future__ import annotations
 

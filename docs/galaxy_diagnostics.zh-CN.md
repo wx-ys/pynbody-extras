@@ -1,6 +1,6 @@
 # 气体输运、角动量与自束缚能
 
-[English](galaxy_diagnostics.md) · [物理量测量](../pynbodyext/properties/README.md)
+[English](galaxy_diagnostics.md) · [物理量测量](../pynbodyext/properties/README.zh-CN.md)
 
 ## 在同一参考系中比较恒星、气体和暗物质
 

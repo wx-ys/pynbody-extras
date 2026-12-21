@@ -20,7 +20,7 @@ No invented adjacent snapshots, redshifts, elapsed times or particle selections.
 
 ## Outcome
 
-[ADR-027](../../adr/0027-study-timeline-and-batches.md) records the optional timeline chosen by the user. The new [worked example](../../branch_quickstart.py) exercises both branch and catalogue queries. [Verification](handoff.md).
+[ADR-027](../../adr/0027-study-timeline-and-batches.md) records the optional timeline chosen by the user. The new [worked example](../../../examples/follow_branch.py) exercises both branch and catalogue queries. [Verification](handoff.md).
 
 The example measured 6 and 3 solar masses, retaining the intervening unbound snapshot. Batches retained the original columns. [TASK-0006](../TASK-0006/en.md) covers real TNG membership.
 

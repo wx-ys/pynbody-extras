@@ -45,7 +45,7 @@ Ordered eager queries are part of the recipe. A lazy query after a transform rev
 - `tree.study` passes the exact objects on a main branch to Study. The timeline retains all recorded points, the tree version and gap reasons. Ordinary definitions keep v1 and branch definitions use v2. Both share table export, units, references and error handling.
 - `db.study_batches` pages a catalogue by primary key or consumes an iterable in batches. The first iteration freezes the calculation columns. Process each batch independently and release its values. Preflight reuses column and root checks. Live mutable snapshots remain isolated.
 - The [optional particle cache](../database.md#reuse-one-snapshot-across-batches) can retain a root across serial batches. Each calculation gets independent fields on demand. Budget memory for the root, working field copies and one page of results.
-- The [runnable example](../branch_quickstart.py) binds two snapshots and preserves the intermediate gap on export.
+- The [runnable example](../../examples/follow_branch.py) binds two snapshots and preserves the intermediate gap on export.
 
 ## Proposed extensions
 

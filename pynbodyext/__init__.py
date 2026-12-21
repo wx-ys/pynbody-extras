@@ -1,5 +1,7 @@
-"""
-Extensions and utilities for pynbody
+"""Extend pynbody with calculators, scientific measurements and optional result storage.
+
+Database and StudyTable are loaded on first access. The logger and version
+are available without importing the calculation engine or SQLAlchemy.
 """
 
 __version__ = "0.0.1"

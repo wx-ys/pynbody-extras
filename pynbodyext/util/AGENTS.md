@@ -1,8 +1,9 @@
-# 工具层维护
+# Maintaining shared utilities
 
-[上层约定](../AGENTS.md) · [用法](README.md)
+[Simplified Chinese](AGENTS.zh-CN.md) · [Package guidelines](../AGENTS.md) · [Usage](README.md)
 
-保持工具层独立于计算器类和数据库。依赖探测涉及进程缓存，
-用[原生扩展测试](../../tests/test_native_availability.py)覆盖缺失和加载失败。
-改动类路径解析时检查[签名身份](../../tests/test_signature_type_identity.py)
-和[持久键](../../tests/test_flat_packages.py)。
+Keep this layer independent of calculator classes and the database.
+
+- Test [derived arrays](../../tests/test_util_arrays.py) and [integer ID matching](../../tests/test_match_ids.py) when changing field access or row selection.
+- Dependency probes cache results within the process. Test both missing and unloadable extensions with the [native availability tests](../../tests/test_native_availability.py).
+- After class path changes check [signature identity](../../tests/test_signature_type_identity.py) and [persistent keys](../../tests/test_flat_packages.py).

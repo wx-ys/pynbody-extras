@@ -1,0 +1,128 @@
+# 架构与状态归属
+
+[English](architecture.md) · [设计记录](README.zh-CN.md) · [包导航](../../pynbodyext/README.zh-CN.md) · [契约](../../CONTEXT.zh-CN.md)
+
+复现一张图时，先固定输入身份、计算器签名、结果版本和输出路径，再选择绘图样式。
+重新测量时，先确认粒子成员和坐标系，再由 `EvalEngine` 执行计算器。
+浏览目录元数据、结果摘要与树拓扑时无需加载粒子。
+
+## 依赖图
+
+以下两图按子系统汇总主要的直接导入，箭头从调用方指向依赖方。
+虚线标出根包的两个延迟导出。第二张图包含函数内导入，例如分箱在绘图时才加载图像层。
+
+```mermaid
+flowchart TD
+    Root["pynbodyext"] --> Log["log"]
+    Root -.-> DB["Database"]
+    Root -.-> Study["StudyTable"]
+    DB --> ORM["ORM"]
+    DB --> SQL["sql"]
+    ORM --> SQL
+    SQL --> Store["ResultStore"]
+    DB --> Study
+    DB --> Runtime["Runtime"]
+    DB --> Store
+    DB --> Tree["SubLink"]
+    ORM --> Runtime
+    ORM --> Store
+    Study --> Store
+    Runtime --> Store
+    Store --> Sig["Result and signature"]
+```
+
+```mermaid
+flowchart TD
+    Filters["filters"] --> API["calculate"]
+    Properties["properties"] --> API
+    Transforms["transforms"] --> API
+    API --> Nodes["Nodes"]
+    API --> Bins["Bins"]
+    Bins --> Nodes
+    Bins --> Image["plot.image"]
+    Bins --> Gravity["gravity"]
+    Nodes --> Runtime["Runtime"]
+    Gravity --> Native["_native"]
+    Bins --> Native
+    Properties --> Native
+```
+
+在仓库根目录运行[导入扫描器](../../tests/import_graph.py)，即可查看当前的邻接表和循环组。
+默认扫描函数体，`--eager` 排除函数内导入。
+邻接表包含外部依赖，循环分析仅计入扫描范围内的 Python 源模块。
+
+```sh
+python tests/import_graph.py
+python tests/import_graph.py --eager
+python tests/import_graph.py --cycles
+python tests/import_graph.py --eager --cycles
+python -m pytest tests/test_package_layers_contract.py tests/test_layering_contract.py tests/test_flat_packages.py
+```
+
+[包边界测试](../../tests/test_package_layers_contract.py)要求启动导入无环，并逐条核对延迟循环中的有向边。
+拆除循环时同步缩减测试清单。[计算器分层测试](../../tests/test_layering_contract.py)对框架内部顺序有更严格的约束。
+扫描器解析具名子模块、根包延迟导出的名称和常规 `TYPE_CHECKING` 条件。
+条件未知时扫描两个分支。动态导入、插件回调、隐式包初始化与原生符号解析仍须在轻量版和完整版的独立解释器中验证。
+
+[ADR-029](../adr/0029-implementation-ownership.md) 记录了模块职责的划分依据。
+[ADR-031](../adr/0031-replay-and-display-boundaries.md) 规定了回放和展示边界。
+[ADR-032](../adr/0032-flat-packages-and-sql-backends.md) 将执行入口移入 `calculate/runtime/engine.py`，
+让 Study 和 Database 共用 `database/_receipts.py`，消除了 `0f48836` 中的两组循环。
+
+## 按变更定位实现和测试
+
+包内路径相对于 `pynbodyext/`，构建、原生代码与脚本路径相对于仓库根目录。
+测试链接指向对应的 pytest 文件。
+
+| 变更 | 源文件 | 优先测试 |
+| --- | --- | --- |
+| 定义测量 | [filters/filt.py](../../pynbodyext/filters/filt.py)、[properties/](../../pynbodyext/properties/)、[transforms/](../../pynbodyext/transforms/)、[calculate/nodes/pipeline.py](../../pynbodyext/calculate/nodes/pipeline.py) | [calculate_contract](../../tests/test_calculate_contract.py) |
+| 解析参数和依赖作用域 | [calculate/params/](../../pynbodyext/calculate/params/)、[calculate/nodes/parameter_state.py](../../pynbodyext/calculate/nodes/parameter_state.py)、[calculate/nodes/runtime_base.py](../../pynbodyext/calculate/nodes/runtime_base.py) | [calculate_params](../../tests/test_calculate_params.py)、[pipeline_branch_scopes](../../tests/test_pipeline_branch_scopes.py) |
+| 登记类型、编码签名与重建配方 | [calculate/interfaces.py](../../pynbodyext/calculate/interfaces.py)、[calculate/result/signature.py](../../pynbodyext/calculate/result/signature.py)、[calculate/nodes/serde.py](../../pynbodyext/calculate/nodes/serde.py)、[calculate/nodes/recipes.py](../../pynbodyext/calculate/nodes/recipes.py) | [signature_roundtrip](../../tests/test_signature_roundtrip.py)、[readable_keys](../../tests/test_readable_keys.py) |
+| 执行、记录和恢复粒子参考系 | [calculate/runtime/engine.py](../../pynbodyext/calculate/runtime/engine.py)、[calculate/runtime/scopes.py](../../pynbodyext/calculate/runtime/scopes.py)、[calculate/runtime/transform_scope.py](../../pynbodyext/calculate/runtime/transform_scope.py)、[calculate/runtime/selection_observations.py](../../pynbodyext/calculate/runtime/selection_observations.py) | [pipeline_scope_versions](../../tests/test_pipeline_scope_versions.py)、[selection_observations](../../tests/test_selection_observations.py) |
+| 在实时网格上测量并保存选定字段 | [calculate/bins/query.py](../../pynbodyext/calculate/bins/query.py)、[calculate/bins/executor.py](../../pynbodyext/calculate/bins/executor.py)、[calculate/bins/extensions.py](../../pynbodyext/calculate/bins/extensions.py)、[calculate/bins/archive.py](../../pynbodyext/calculate/bins/archive.py) | [bin_extensions](../../tests/test_bin_extensions.py)、[saved_bins](../../tests/test_saved_bins.py) |
+| 对接上游 SPH 渲染器 | [calculate/bins/_pynbody_render.py](../../pynbodyext/calculate/bins/_pynbody_render.py)、[calculate/bins/sph_render.py](../../pynbodyext/calculate/bins/sph_render.py) | [pynbody_render_contract](../../tests/test_pynbody_render_contract.py)、[bins_sph_render](../../tests/test_bins_sph_render.py) |
+| 将输入关联到版本并编码数值 | [calculate/runtime/logical_identity.py](../../pynbodyext/calculate/runtime/logical_identity.py)、[calculate/runtime/persistence.py](../../pynbodyext/calculate/runtime/persistence.py)、[calculate/store/identity.py](../../pynbodyext/calculate/store/identity.py)、[calculate/store/base.py](../../pynbodyext/calculate/store/base.py)、[calculate/store/codec.py](../../pynbodyext/calculate/store/codec.py) | [sim_identity_store](../../tests/test_sim_identity_store.py)、[result_versions](../../tests/test_result_versions.py) |
+| 选择 SQL 方言并更新当前指针 | [sql/base.py](../../pynbodyext/sql/base.py)、[sql/backends.py](../../pynbodyext/sql/backends.py)、[sql/store.py](../../pynbodyext/sql/store.py) | [sql_backends](../../tests/test_sql_backends.py)、[sql_workflows](../../tests/test_sql_workflows.py) |
+| 绑定加载器和存储，记录运行和精确版本关联 | [orm/repository.py](../../pynbodyext/orm/repository.py)、[orm/models.py](../../pynbodyext/orm/models.py)、[orm/loading.py](../../pynbodyext/orm/loading.py)、[orm/selections.py](../../pynbodyext/orm/selections.py)、[orm/environment.py](../../pynbodyext/orm/environment.py) | [orm_associations](../../tests/test_orm_associations.py)、[orm_selections](../../tests/test_orm_selections.py) |
+| 保存、浏览或恢复精确版本 | [database/database.py](../../pynbodyext/database/database.py)、[database/objects.py](../../pynbodyext/database/objects.py)、[database/_receipts.py](../../pynbodyext/database/_receipts.py) | [database](../../tests/test_database.py)、[database_member_recovery](../../tests/test_database_member_recovery.py) |
+| 在同一连接上分页读取元数据 | [database/_query_batch.py](../../pynbodyext/database/_query_batch.py)、[database/result_queries.py](../../pynbodyext/database/result_queries.py) | [database_bind_limits](../../tests/test_database_bind_limits.py)、[study_receipt_reads](../../tests/test_study_receipt_reads.py) |
+| 关联目录对象、实测成员与输出 | [database/catalogues.py](../../pynbodyext/database/catalogues.py)、[database/members.py](../../pynbodyext/database/members.py)、[database/member_storage.py](../../pynbodyext/database/member_storage.py)、[database/recipe_queries.py](../../pynbodyext/database/recipe_queries.py)、[database/result_queries.py](../../pynbodyext/database/result_queries.py) | [database_catalogues](../../tests/test_database_catalogues.py)、[database_result_queries](../../tests/test_database_result_queries.py) |
+| 追溯主分支并固定研究定义 | [_sublink_io.py](../../pynbodyext/_sublink_io.py)、[sublink.py](../../pynbodyext/sublink.py)、[database/trees.py](../../pynbodyext/database/trees.py)、[database/study.py](../../pynbodyext/database/study.py)、[calculate/study/](../../pynbodyext/calculate/study/) | [branch_study](../../tests/test_branch_study.py)、[study_batches](../../tests/test_study_batches.py) |
+| 渲染笔记本卡片与对齐像素 | [calculate/display.py](../../pynbodyext/calculate/display.py)、[calculate/display.css](../../pynbodyext/calculate/display.css)、[plot/image/data.py](../../pynbodyext/plot/image/data.py)、[plot/image/_arrays.py](../../pynbodyext/plot/image/_arrays.py)、[plot/image/display.py](../../pynbodyext/plot/image/display.py) | [display_styles](../../tests/test_display_styles.py)、[plot_image_bins](../../tests/test_plot_image_bins.py)、[plot_image_logscale](../../tests/test_plot_image_logscale.py) |
+| 换算引力输入并调用原生内核 | [gravity/pyn_gravity.py](../../pynbodyext/gravity/pyn_gravity.py)、[gravity/base.py](../../pynbodyext/gravity/base.py)、[cpp/bindings/module.cpp](../../cpp/bindings/module.cpp)、[cpp/measurements/](../../cpp/measurements/) | [pyn_gravity](../../tests/test_pyn_gravity.py)、[gravity_views](../../tests/test_gravity_views.py)、[grid_projection_native](../../tests/test_grid_projection_native.py) |
+| 配置日志和可选依赖 | [log.py](../../pynbodyext/log.py)、[util/deps.py](../../pynbodyext/util/deps.py)、[util/_type.py](../../pynbodyext/util/_type.py) | [native_availability](../../tests/test_native_availability.py)、[bins_import_weight](../../tests/test_bins_import_weight.py) |
+| 构建并同步两个发行包 | [__init__.py](../../pynbodyext/__init__.py)、[pyproject.toml](../../pyproject.toml)、[setup.py](../../setup.py)、[scripts/sync_distribution_versions.py](../../scripts/sync_distribution_versions.py) | [installation_contract](../../tests/test_installation_contract.py)、[native_build_flags](../../tests/test_native_build_flags.py) |
+| 分配工作项编号、生成索引 | [scripts/work_items.py](../../scripts/work_items.py)、[scripts/render_index.py](../../scripts/render_index.py)、[scripts/check_docs.py](../../scripts/check_docs.py) | [docs_work_items](../../tests/test_docs_work_items.py) |
+
+### 修改前核对边界
+
+- 持久键使用完整的计算器签名哈希。重建配方需要签名内容和可解析的类型。输入身份、粒子顺序摘要、版本和数值编码各自独立。[外部文件引用](../../pynbodyext/calculate/store/external.py)只记录文件描述。
+- [流水线作用域](../adr/0022-pipeline-transform-scopes.md)和[粒子选择记录](../adr/0023-selection-observations.md)规定了跨分支借用数组与异常时恢复参考系的规则。[分箱指南](../../pynbodyext/calculate/bins/README.zh-CN.md)说明哪些测量仍需访问粒子。
+- 在调用方事务内回放输入时，用 `AnalysisRepository._get_input_in` 加载身份层级。需要脱离会话使用位置列表时，用 `get_input`。参见[回放与回滚测试](../../tests/test_selection_reads.py)。
+- `Catalogues._default` 选择首选目录。登记和回放共享 `_keys_match_membership`，各自保留格式检查。目录宿主、粒子集合与树上的祖先各有独立标识。时间轴保留缺测点及其原因，缺测点没有计算单元。
+- 自适应分箱求解器可修改自己的工作数组。检查[权重隔离](../../tests/test_plot_image_adaptive.py)与[通道广播](../../tests/test_plot_image_compose.py)。[图像层边界](../../tests/test_image_boundary_contract.py)仅允许在类型注解中引用计算器类型。
+- Python 层负责粒子选择和单位。引力、SPH 散射与测量分别有独立内核，见[原生代码指南](../../cpp/README.zh-CN.md)与 [C++ 引力测试](../../cpp/gravity/tests/test_core.cpp)。
+
+## 状态的生命周期
+
+| 生命周期 | 持有者 | 刷新与释放 |
+| --- | --- | --- |
+| 进程 | 类型和注解注册表、ImageData 操作、日志样式、原生加载探测 | 测试时隔离全局配置。分别处理缺库与二进制损坏。 |
+| 上下文 | `DATABASE_CONTEXT`、显示样式、运行时和诊断栈、待保存操作、粒子缓存 | 退出时复原上下文变量。避免并发使用同一可变快照。 |
+| 一次执行 | EvalEngine、依赖缓存、坐标变换和 Result 树 | 退出时恢复参考系。恢复失败会阻止其他分支继续运行。 |
+| 实时网格 | 查询缓存、父选择路径与派生字段 | 改变测度时清理相关项。修改粒子后重算，SavedBins 仅读取已保存的值。 |
+| 一次数据库操作 | 已校验的粒子选择、目录绑定和预取关系 | 各独立事务重新验证，句柄只保留必要标识。 |
+| 一次结果检索中的单个回执 | `ResultDiscovery._query` 缓存相同坐标系 JSON 是否满足条件 | 换回执即丢弃布尔值，缓存中不保存展开的粒子列表。 |
+| 一次拼图绘制 | `imshow_compose` 为每层解析具名归一化对象，图层与色条共享实例 | 每次绘制重新解析名称。显式传入的实例仍由调用方持有。 |
+| 数据库实例 | 引擎、ORM 绑定、当前目录适配器和研究绑定 | 重开后重新绑定。串行作用域 `db.particle_cache()` 保留一个根快照，访问时按字段隔离，退出时释放。 |
+| 持久数据 | ORM 关联、结果版本与当前指针、研究定义和导出引用 | 刷新推进当前指针，旧回执仍可追溯。分别校验位置、修订与粒子成员。 |
+
+## 运维与并行开发
+
+- 本库支持笔记本、matplotlib 和可选 SQL 存储。只读模式、数据库 UUID 和输入归属限制数据访问。配方重建与自定义加载器需要可信的项目代码。避免在配方中写入凭据或本机路径。
+- SQLAlchemy 仅由 `sql`、`orm`、`database` 直接导入。`postgres` 扩展提供 psycopg 3。pandas 和 PowerBin 按需加载。[Database](../../pynbodyext/database/README.zh-CN.md) 协调 `manual`、`auto` 与 `refresh`。写入确认异常时保留精确回执和原始原因，用于显式恢复。加载失败的结果不进入缓存。
+- 通过 Run 查询调用历史，通过结果摘要了解数值元数据，通过[诊断工具](../../pynbodyext/calculate/diagnostics/)查看执行轨迹与耗时，通过日志查看本地输出。
+- 为每个工作树划分独立范围。同一文件按顺序修改，提前协调签名、表结构与公开导出。不同工作树之间没有共享编号锁。合并前核对目标分支的工作项编号，合并记录后从元数据重新生成索引。
+- `PYNBODYEXT_OPENMP` 与 `LIBOMP_PREFIX` 控制原生构建。`OMP_NUM_THREADS`、`MPLBACKEND`、`PYTHONUTF8` 配置测试环境。用 `uv.lock` 固定工作区依赖。
+- 按模块运行定向用例，再执行 `make check`。数据路径、原生代码或公开行为变更另跑 `make test-all`，原生引力变更还需运行 `make cpp-test`。用[基准测试](../../benchmarks/README.zh-CN.md)跟踪性能趋势，用回归测试保障查询次数和数值等价性。[兼容性工作流](../../.github/workflows/compatibility.yml)由人工触发。

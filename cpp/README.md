@@ -1,0 +1,41 @@
+# Native solvers and measurement kernels
+
+[简体中文](README.zh-CN.md) · [Installation](../README.md#installation) · [Package map](../pynbodyext/README.md) · [Array ownership](../docs/adr/0038-native-array-ownership.md)
+
+[bindings/module.cpp](bindings/module.cpp) defines the optional pybind11 module `pynbodyext._native`.
+Python selects particles, converts units and defines recipes. C++ operates on numerical arrays.
+Keep borrowed inputs unchanged until a call returns. A reusable [Gravity](../pynbodyext/gravity/base.py)
+owns its source data. Rebuild it after changing positions, masses or softening lengths.
+
+## From a task to the code
+
+| Task | Native source | Python adapter | Tests |
+| --- | --- | --- | --- |
+| Check extension loading | [bindings/module.cpp](bindings/module.cpp) | [util/deps.py](../pynbodyext/util/deps.py) | [Availability](../tests/test_native_availability.py) |
+| Compute potential or acceleration | [Direct sum](gravity/direct.cpp), [softening kernels](gravity/kernel.cpp), [octree](gravity/octree.cpp), [traversal](gravity/traversal.cpp), [multipoles](gravity/multipole/) | [Snapshot conversion](../pynbodyext/gravity/pyn_gravity.py), [solver](../pynbodyext/gravity/base.py) | [Solvers](../tests/test_gravity.py), [array views](../tests/test_gravity_views.py) |
+| Build SPH particle–cell pairs per slab | [image/scatter.cpp](image/scatter.cpp) | [_sph_scatter.py](../pynbodyext/calculate/bins/_sph_scatter.py) | [Support limits](../tests/test_scatter_support.py), [views](../tests/test_scatter_views.py) |
+| Reduce ordinary bin percentiles | [measurements/percentile.cpp](measurements/percentile.cpp) | [_query_engines.py](../pynbodyext/calculate/bins/_query_engines.py) | [Percentiles](../tests/test_bin_native_percentiles.py) |
+| Select ellipsoidal shells | [measurements/ellipsoid.cpp](measurements/ellipsoid.cpp) | [shape.py](../pynbodyext/properties/shape.py) | [Shell membership](../tests/test_ellipsoid_native.py) |
+| Project Cartesian grids and light-cone shells | [measurements/grid_projection.cpp](measurements/grid_projection.cpp) | [grid_rays.py](../pynbodyext/properties/grid_rays.py) | [Rays](../tests/test_grid_projection_native.py), [shells](../tests/test_lightcone_native.py) |
+| Integrate velocity channels | [measurements/ppv.cpp](measurements/ppv.cpp) | [ppv.py](../pynbodyext/properties/ppv.py) | [PPV](../tests/test_ppv_native.py) |
+| Deposit SPH quantities conservatively | [measurements/deposition.cpp](measurements/deposition.cpp) | [_deposition.py](../pynbodyext/calculate/bins/_deposition.py) | [Deposition](../tests/test_deposition_native.py) |
+| Find connected particle groups | [measurements/clumps.cpp](measurements/clumps.cpp) | [clumps.py](../pynbodyext/properties/clumps.py) | [Clumps](../tests/test_clumps_native.py) |
+| Accumulate moments in chunks | [measurements/chunk_moments.cpp](measurements/chunk_moments.cpp) | [particle_chunks.py](../pynbodyext/properties/particle_chunks.py) | [Moments](../tests/test_chunk_moments_native.py) |
+
+[measurements/kernels.hpp](measurements/kernels.hpp) declares the registration functions.
+[measurements/column.hpp](measurements/column.hpp) provides strided views of floating-point columns.
+Measurement and scatter adapters retain fallback implementations. Gravity and `bins["vcirc"]` require the extension.
+
+## Rebuild and verify
+
+From the repository root, use a C++17 compiler. [setup.py](../setup.py) probes OpenMP and
+falls back to a serial build. Set `PYNBODYEXT_OPENMP=0` to request a serial build explicitly.
+
+```sh
+uv sync --frozen --all-packages --all-extras --reinstall-package pynbodyext-core
+uv run --no-sync python -c "import pynbodyext._native as native; print(native.__file__)"
+uv run --no-sync python -m pytest tests/test_native_build_flags.py tests/test_native_availability.py
+```
+
+Run the tests in the relevant row after the import succeeds. With Make and g++, `make cpp-test`
+runs the standalone [gravity tests](gravity/tests/test_core.cpp). Use `make test-all` for the full Python suite.

@@ -1,75 +1,44 @@
-# Design entry point / 设计入口
+# Design and implementation records
 
-## Suggested order / 建议顺序
+[中文](README.zh-CN.md) · [Architecture and ownership](architecture.md) · [Open work](../work/INDEX.md) · [History](../history/README.md)
 
-[Open work / 待办任务](../work/INDEX.md) · [History / 历史记录](../history/README.zh-CN.md)
+Start with [CONTEXT.md](../../CONTEXT.md) for current contracts and the
+[package map](../../pynbodyext/README.md) for working examples. The design
+reviews below explain how those contracts evolved. Check the status of each
+[architecture decision](../adr/) before applying a proposal. Work item status
+comes from `docs/work/<ID>/meta.json`.
 
-Review the local changes and decide the two core proposals separately. Check a known TNG50 branch before interpreting a new timeline.
+## Find the owner of a change
 
-先复核本轮改动，再分别决定两项核心提案。解释新时间轴之前，先对照一棵已知的 TNG50 子树。
-
-| Priority | Work item / 工作项 | Review focus / 复核重点 |
+| Area | Implementation and tests | Decisions and evidence |
 | --- | --- | --- |
-| Review | [TASK-0007](../work/TASK-0007/zh-CN.md) · [ADR-031](../adr/0031-replay-and-display-boundaries.md) | Verify typed receipts, SQLite limits, notebook dispatch and image orientation. 核对带类型回执、SQLite 参数上限、卡片分发与图像方向。 |
-| Science | [TASK-0006](../work/TASK-0006/zh-CN.md) · TNG50 | Validate a real main branch before interpreting results. 选一棵已知子树，逐点核对主分支、缺测原因和固定版本。 |
-| P2 | [SPIKE-0004](../work/SPIKE-0004/zh-CN.md) · [TASK-0005](../work/TASK-0005/zh-CN.md) · [SPIKE-0005](../work/SPIKE-0005/zh-CN.md) | Review the proposed runtime split and identity layout separately from the local HTML change. 运行时循环拆分和身份字段切分需分别决策。HTML 分发已在原模块内收敛，待评审。 |
+| Imports, ownership and deferred cycles | [Package rules](../../pynbodyext/AGENTS.md), [layer tests](../../tests/test_package_layers_contract.py) | [ADR-029](../adr/0029-implementation-ownership.md), [TASK-0004](../work/TASK-0004/en.md), [SPIKE-0004](../work/SPIKE-0004/en.md) and the subsequent [package split](../adr/0032-flat-packages-and-sql-backends.md) |
+| Calculation, replay and result discovery | [Calculator](../../pynbodyext/calculate/AGENTS.md), [identity tests](../../tests/test_logical_snapshot_identity.py) | [Data flow review](calculator-data-2026-12-12.md), [identity decoding proposal](../work/SPIKE-0005/en.md) |
+| Typed bin measurements and postprocessing | [Bin extensions](../../pynbodyext/calculate/bins/AGENTS.md), [migration tests](../../tests/test_bin_property_migration.py) | [ADR-033](../adr/0033-bin-measurements-and-posts.md), [FEAT-0044](../work/FEAT-0044/en.md) |
+| Stored results, metadata and SQL engines | [Database](../../pynbodyext/database/AGENTS.md), [ORM](../../pynbodyext/orm/AGENTS.md), [SQL](../../pynbodyext/sql/AGENTS.md), [backend tests](../../tests/test_sql_workflows.py) | [FEAT-0033](../work/FEAT-0033/en.md), [SQLite journal options](../work/FEAT-0032/en.md) |
+| Replay, notebook cards and images | [Display tests](../../tests/test_display_styles.py), [image tests](../../tests/test_plot_image_bins.py) | [ADR-031](../adr/0031-replay-and-display-boundaries.md), [TASK-0007](../work/TASK-0007/en.md), [HTML dispatch review](../work/TASK-0005/en.md) |
+| Native kernels and array ownership | [C++ guide](../../cpp/README.md), [array tests](../../tests/test_gravity_views.py) | [Particle measurements](../adr/0034-particle-measurement-kernels.md), [projections](../adr/0035-projection-kernels.md), [deposition](../adr/0036-deposition-and-catalogue-reductions.md), [binning and gravity](../adr/0037-bin-assignment-and-direct-gravity.md), [buffer ownership](../adr/0038-native-array-ownership.md) |
 
-## Prior results / 既有结果
+## Reproduce a scientific result
 
-[PR #63](https://github.com/wx-ys/pynbody-extras/pull/63) passed on Windows, Ubuntu and macOS. Recheck earlier [gas measurements](../work/BUG-0019/en.md) and [nondefault gravity runs](../work/BUG-0018/en.md) before reuse. The [linear color limits](../work/BUG-0020/en.md) and [catalogue retry policy](../work/SPIKE-0003/en.md) are also verified.
+- Before interpreting a new TNG50 timeline, compare the main branch, missing points and pinned versions with an independently checked cutout. [TASK-0006](../work/TASK-0006/en.md) tracks this validation. See [SubLink and overlap](../adr/0026-particle-overlap-and-sublink.md) and [timelines and batches](../adr/0027-study-timeline-and-batches.md).
+- Before reusing older results, check [gas fields in family views](../work/BUG-0019/en.md) and [nondefault gravity settings](../work/BUG-0018/en.md). [PR #63](https://github.com/wx-ys/pynbody-extras/pull/63) also covered [linear color limits](../work/BUG-0020/en.md) and [catalogue retries](../work/SPIKE-0003/en.md). Its Windows, Ubuntu and macOS results apply to that revision.
 
-PR #63 已通过三平台验证。复用历史结果前，先核对[气体字段](../work/BUG-0019/zh-CN.md)与[非默认引力参数](../work/BUG-0018/zh-CN.md)。[线性色限](../work/BUG-0020/zh-CN.md)与[目录写入重试](../work/SPIKE-0003/zh-CN.md)已验证。
+## Database design history
 
-## Implementation references / 实现依据
+| Review | Decisions and implementation |
+| --- | --- |
+| [Particle membership and output queries](database-member-queries-2026-11-19.md) | [Six acceptance stages in Chinese](2026-11-19-pipeline-membership-and-result-queries-plan.zh-CN.md), [ADR-024](../adr/0024-saved-members-and-output-discovery.md) |
+| [Studies and detached tables](database-study-2026-11-16.md) | [ADR-021](../adr/0021-database-studies-and-detached-tables.md), [SPIKE-0002](../work/SPIKE-0002/en.md) and [FEAT-0018](../work/FEAT-0018/en.md) cover reuse, failed cells and reopening |
+| [Database user interface](database-ux-2026-11-14.md) | [ADR-020](../adr/0020-database-user-interface.md), [PR #55](https://github.com/wx-ys/pynbody-extras/pull/55) for FEAT-0013–0017 and the [user guide](../database.md) |
 
-[Architecture and ownership / 架构与状态归属](architecture.md) · [ADR-029 / 实现归属与依赖检查](../adr/0029-implementation-ownership.md) · [Review evidence](../work/TASK-0004/en.md) · [复核记录](../work/TASK-0004/zh-CN.md)
+## V1 records from 2026-11-09
 
-[Calculation, persistence and discovery](calculator-data-2026-12-12.md) · [计算、存储和查询](calculator-data-2026-12-12.zh-CN.md) · [SubLink](../adr/0026-particle-overlap-and-sublink.md) · [Study timelines and batches / 时间轴和批量分析](../adr/0027-study-timeline-and-batches.md)
+The [V1 design](v1-2026-11-09.md) and [implementation review](review-2026-11-09.md)
+used `5df15dd` as their baseline. They drew on the original design, sections 21–22.7,
+project requirements, prior decisions, source and tests. The October 22
+Workspace/Artifact rebuild remains a historical alternative.
 
-Particle membership and result discovery follow the reviewed November 19 design and its six acceptance stages. [English design](database-member-queries-2026-11-19.md) · [中文设计](database-member-queries-2026-11-19.zh-CN.md) · [实施计划与验收](2026-11-19-pipeline-membership-and-result-queries-plan.zh-CN.md)
-
-**Database studies design review / 数据库研究设计评审 — 2026-11-16:**
-[中文](database-study-2026-11-16.zh-CN.md) ·
-[English](database-study-2026-11-16.md) ·
-[ADR-021 (accepted / 已批准)](../adr/0021-database-studies-and-detached-tables.md) ·
-[SPIKE-0002](../work/SPIKE-0002/en.md).
-Reviews single/batch reuse, failure versus old values, and independent reopening.
-Implementation and verification / 实施与验证：[FEAT-0018](../work/FEAT-0018/en.md).
-
-**Database UX proposal / 数据库使用体验提案 — 2026-11-14:**
-[中文](database-ux-2026-11-14.zh-CN.md) ·
-[English](database-ux-2026-11-14.md) ·
-[ADR-020 (accepted / 已接受)](../adr/0020-database-user-interface.md).
-PR #55 delivered FEAT-0013–0017.
-[User guide / 使用指南](../database.zh-CN.md). / PR #55 已合并，详见使用指南。
-
-**Integration update / 集成更新 — 2026-11-09:** All authorized increments are now merged; work items are done. See the [integration record](integration-2026-11-09.md) for actual PRs and verification. Earlier local-only statements below describe the recorded pre-integration checkpoint.
-
-Historical V1 review baseline: `5df15dd`, 2026-11-09.
-
-- [Updated V1 design / 更新后的 V1 设计](v1-2026-11-09.md)
-- [Implementation review / 实现审查](review-2026-11-09.md)
-- [Original V1 plan / V1 历史计划](implementation-roadmap.md)
-- [Established decision register / 既有决策索引](decisions.md)
-- [Implementation contract review / 后续接口确认](implementation-approval.md)
-- [Full/lightweight packaging proposal / 完整与轻量发行提案](packaging-decision.md)
-- [Observed installation matrix / 实际安装矩阵](installation-matrix.md)
-- [Local delivery review / 本地交付审查](local-delivery-review-2026-11-09.md)
-
-2026-11-09 local implementation update: BUG-0010–0012 and FEAT-0005–0012 are
-implemented, verified and independently reviewed; no commit or merge is claimed.
-The user explicitly approved all eight feature contracts and packaging
-names/ownership; accepted ADR-011–019 record the decisions. FEAT-0010 additionally
-records the approved root-family-block ordering restriction. TASK-0002 implements
-the core/full split; its actual installation results and final source checks are
-in the matrix and work-item handoff. Each increment retains red/green evidence.
-The dated review retains its original baseline findings.
-
-`CONTEXT.md` describes implemented contracts. The design distinguishes those
-contracts from proposed additions; a proposal is not an accepted architecture
-decision. Work-item status lives in `docs/work/*/meta.json`.
-
-本目录是此次审阅整理出的、可随仓库交接的设计版本。来源包括本地 V1 文档
-《pynbody-ext 设计与开发文档》§21–22.7、`.develop_notes/requirements_vision.md`、
-现有 ADR、源码和测试。外部 V1 原稿保留；其早期实现差距应以此次源码核验为准。
-2026-10-22 的 Workspace/Artifact 整体重建方案是历史方案，不是本轮实施指令。
+- Follow the [roadmap](implementation-roadmap.md), [decision register](decisions.md) and [contract review](implementation-approval.md) for the origins of ADR-011–019. FEAT-0010 records the particle family ordering restriction.
+- The [local delivery review](local-delivery-review-2026-11-09.md) preceded the [integration record](integration-2026-11-09.md). The latter lists the merges and verification for BUG-0010–0012, FEAT-0005–0012 and TASK-0002.
+- Compare the [packaging proposal](packaging-decision.md), [distribution ownership](../adr/0019-full-core-distribution-ownership.md) and [installation matrix](installation-matrix.md). The [November ledger](../history/2026-11.md) links to the archived work items and handoffs.
