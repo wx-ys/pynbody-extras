@@ -4,6 +4,9 @@
 #include <vector>
 #include <algorithm>
 #include <optional>
+#ifdef _OPENMP
+#include <omp.h>
+#endif
 #include "gravity/vec3.hpp"
 #include "gravity/common.hpp"
 #include "gravity/kernel.hpp"
@@ -111,6 +114,41 @@ static void test_eval() {
     Moment2 m2(full);
     Moment2 t2 = MultipoleEval<2>::translate(m2, Vec3(3,0,0));
     CHECK_NEAR(t2.m000, 1.0, 1e-12);
+}
+
+static void test_direct_target_threads() {
+    using gravity::detail::direct_target_threads;
+    // A 32-radius midplane query has 128 independent targets.
+    CHECK(direct_target_threads(8191, 128, 16) == 1);
+    CHECK(direct_target_threads(8192, 128, 16) == 4);
+    CHECK(direct_target_threads(24000, 128, 1) == 1);
+    CHECK(direct_target_threads(24000, 128, 4) == 4);
+    CHECK(direct_target_threads(1, 511, 8) == 1);
+    CHECK(direct_target_threads(1, 512, 8) == 8);
+    CHECK(direct_target_threads(gravity::NO_INDEX, 32, 64) == 4);
+    CHECK(direct_target_threads(56557, 128, 16) == 4);
+    CHECK(direct_target_threads(56557, 511, 2) == 2);
+    CHECK(direct_target_threads(gravity::NO_INDEX, 31, 64) == 1);
+    CHECK(direct_target_threads(gravity::NO_INDEX, 1, 64) == 1);
+#ifdef _OPENMP
+    using namespace gravity;
+    std::vector<Vec3> sources(8192), targets(128);
+    std::vector<double> eps(sources.size(), 0.125);
+    for (size_t i = 0; i < sources.size(); ++i) sources[i] = Vec3(i * 0.001, -0.5, 0.25);
+    for (size_t i = 0; i < targets.size(); ++i) targets[i] = Vec3(0.0, i * 0.01, -0.25);
+    const int saved = omp_get_max_threads();
+    omp_set_num_threads(1);
+    const auto a = direct_accelerations_at_points(sources, nullptr, targets);
+    const auto p = direct_potentials_kernel_at_points(sources, nullptr, eps.data(), targets, KernelKind::Plummer);
+    omp_set_num_threads(4);
+    const auto b = direct_accelerations_at_points(sources, nullptr, targets);
+    const auto q = direct_potentials_kernel_at_points(sources, nullptr, eps.data(), targets, KernelKind::Plummer);
+    omp_set_num_threads(saved);
+    CHECK(p == q);
+    for (size_t i = 0; i < targets.size(); ++i) {
+        CHECK(a[i].x == b[i].x && a[i].y == b[i].y && a[i].z == b[i].z);
+    }
+#endif
 }
 
 static void test_direct() {
@@ -272,6 +310,7 @@ int main() {
     test_derivatives();
     test_eval();
     test_direct();
+    test_direct_target_threads();
     test_octree();
     test_traversal();
     test_translate_vs_direct();

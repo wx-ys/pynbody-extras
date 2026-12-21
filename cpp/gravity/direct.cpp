@@ -3,6 +3,9 @@
 #include <cmath>
 #include <cstddef>
 #include <algorithm>
+#ifdef _OPENMP
+#include <omp.h>
+#endif
 
 namespace gravity {
 
@@ -145,7 +148,10 @@ std::vector<typename A::output_type> direct_at_points_impl(
     const bool kernel_is_spline = kernel_kind == KernelKind::CubicSplineW2;
 
     std::vector<typename A::output_type> out(n_tgt);
-#pragma omp parallel for if(n_tgt >= 512)
+#ifdef _OPENMP
+    const int threads = detail::direct_target_threads(n_src, n_tgt, omp_get_max_threads());
+#pragma omp parallel for if(threads > 1) num_threads(threads)
+#endif
     for (std::ptrdiff_t t = 0; t < static_cast<std::ptrdiff_t>(n_tgt); ++t) {
         A acc;
         const Vec3& tgt = targets[static_cast<std::size_t>(t)];

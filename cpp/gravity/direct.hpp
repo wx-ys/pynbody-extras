@@ -1,10 +1,27 @@
 #pragma once
+#include <algorithm>
+#include <cstddef>
 #include <vector>
 #include <optional>
 #include "gravity/vec3.hpp"
 #include "gravity/kernel.hpp"
 
 namespace gravity {
+
+namespace detail {
+
+// Small target batches can still scan millions of source-target pairs.
+// Limit small batches to four workers to reduce overhead on mixed queries.
+constexpr int direct_target_threads(std::size_t sources, std::size_t targets, int available) {
+    if (targets >= 512) return available;
+    if (targets < 32) return 1;
+    constexpr std::size_t min_pairs = 1u << 20;
+    // Compare with ceil(min_pairs / targets) to avoid overflowing the product.
+    const auto min_sources = (min_pairs + targets - 1) / targets;
+    return sources >= min_sources ? std::min(available, 4) : 1;
+}
+
+} // namespace detail
 
 // ===========================================================================
 // Accumulators — allow a single generic loop for both accel & potential

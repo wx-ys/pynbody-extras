@@ -143,27 +143,34 @@ class BinExecutor:
             axis_bins.append(axis_bin)
             valid_mask &= axis_valid
 
-        total_nbins = int(np.prod([axis.nbins for axis in axes], dtype=int))
-        particle_bin = np.full(n_particles, -1, dtype=int)
-
+        shape = tuple(axis.nbins for axis in axes)
+        total_nbins = int(np.prod(shape, dtype=int))
         if not np.any(valid_mask):
             return BinParticleAssignment(
                 bin_data=np.empty(0, dtype=int),
                 bin_indptr=np.zeros(total_nbins + 1, dtype=int),
-                particle_bin=particle_bin,
+                particle_bin=np.full(n_particles, -1, dtype=int),
                 valid_mask=valid_mask,
             )
 
-        valid_indices = np.nonzero(valid_mask)[0]
-        multi = tuple(axis_bin[valid_indices] for axis_bin in axis_bins)
-        shape = tuple(axis.nbins for axis in axes)
-        flat = np.ravel_multi_index(multi, shape, order="C")
-        particle_bin[valid_indices] = flat
+        # Flatten once instead of gathering a copy of every axis. Clipping
+        # only supplies a placeholder for rejected rows until we restore -1.
+        particle_bin = axis_bins[0] if len(axes) == 1 else np.ravel_multi_index(axis_bins, shape, mode="clip")
+        del axis_bins, axis_bin
+        if valid_mask.all():
+            valid_indices = None
+            flat = particle_bin
+        else:
+            particle_bin[~valid_mask] = -1
+            valid_indices = np.flatnonzero(valid_mask)
+            flat = particle_bin[valid_indices]
 
-        counts = np.bincount(flat, minlength=total_nbins).astype(int)
+        counts = np.bincount(flat, minlength=total_nbins)
         order = np.argsort(flat, kind="stable")
-        bin_data = valid_indices[order]
-        bin_indptr = np.concatenate(([0], np.cumsum(counts)))
+        bin_data = order if valid_indices is None else valid_indices[order]
+        bin_indptr = np.empty(total_nbins + 1, dtype=np.intp)
+        bin_indptr[0] = 0
+        np.cumsum(counts, out=bin_indptr[1:])
 
         return BinParticleAssignment(
             bin_data=bin_data, bin_indptr=bin_indptr, particle_bin=particle_bin, valid_mask=valid_mask
