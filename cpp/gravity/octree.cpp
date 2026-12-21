@@ -227,7 +227,11 @@ void Octree::set_softenings(std::optional<std::vector<double>> softenings) {
     if (softenings.has_value() && softenings->size() != positions.size()) {
         throw std::invalid_argument("softenings length must match positions length");
     }
+    // Prepare the opening bounds before publishing either change. Allocation
+    // failure leaves the previous lengths and their matching bounds intact.
+    auto bounds = build_hmax_payload(softenings);
     this->softenings = std::move(softenings);
+    hmax = std::move(bounds);
 }
 
 void Octree::set_kernel(KernelKind kernel) {
@@ -305,11 +309,12 @@ std::vector<NodeBh> Octree::build_bh_payload() const {
     return bh;
 }
 
-std::optional<std::vector<double>> Octree::build_hmax_payload() const {
-    if (!softenings.has_value()) {
+std::optional<std::vector<double>> Octree::build_hmax_payload(
+    const std::optional<std::vector<double>>& lengths) const {
+    if (!lengths.has_value()) {
         return std::nullopt;
     }
-    const std::vector<double>& hs = *softenings;
+    const std::vector<double>& hs = *lengths;
     std::vector<double> hmax(nodes.size(), 0.0);
 
     for (std::ptrdiff_t idx = static_cast<std::ptrdiff_t>(nodes.size()) - 1; idx >= 0; --idx) {
@@ -339,7 +344,7 @@ void Octree::build_mass_payload() {
     std::vector<NodeBh> payload = build_bh_payload();
     bh = std::move(payload);
 
-    hmax = build_hmax_payload();
+    hmax = build_hmax_payload(softenings);
 
     if (multipole_order > 0) {
         MultipoleMoments payload = build_multipole_payload();

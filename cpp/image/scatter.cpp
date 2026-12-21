@@ -20,6 +20,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 #include <stdexcept>
 #include <vector>
 
@@ -66,6 +67,18 @@ struct Ranges {
     std::size_t size;
 };
 
+// A finite kernel can reach more than LONG_MAX cells in either direction.
+// Return the exact integer endpoint even if its double representation rounds up.
+long clipped_index(double edge, long begin, long end) {
+    if (edge <= static_cast<double>(begin)) return begin;
+    if (edge >= static_cast<double>(end)) return end;
+    if (std::isnan(edge)) throw py::value_error("Undefined SPH cell boundary");
+    return static_cast<long>(edge);
+}
+
+// Each output is a NumPy vector of eight-byte entries.
+constexpr std::size_t max_pairs = std::numeric_limits<py::ssize_t>::max() / sizeof(double);
+
 // The cell range one particle reaches, clipped to the grid (and, in the first
 // axis, to the slab being built).  Mirrors the Python `_scatter`.
 Ranges ranges_of(const Samples& position, const Samples& support, py::ssize_t row, std::size_t dims,
@@ -76,17 +89,22 @@ Ranges ranges_of(const Samples& position, const Samples& support, py::ssize_t ro
     const double reach = support(row);
     for (std::size_t axis = 0; axis < dims; ++axis) {
         const double coordinate = position(row, axis);
-        double low = std::floor((coordinate - reach - origins[axis]) / widths[axis]);
-        double high = std::ceil((coordinate + reach - origins[axis]) / widths[axis]);
+        const double low = std::floor((coordinate - reach - origins[axis]) / widths[axis]);
+        const double high = std::ceil((coordinate + reach - origins[axis]) / widths[axis]);
         const long floor_bound = axis == 0 ? low_row : 0;
         const long ceil_bound = axis == 0 ? high_row : counts[axis];
-        r.low[axis] = std::max((long)low, floor_bound);
-        r.high[axis] = std::min((long)high, ceil_bound);
+        r.low[axis] = clipped_index(low, floor_bound, ceil_bound);
+        r.high[axis] = clipped_index(high, floor_bound, ceil_bound);
         if (r.high[axis] <= r.low[axis]) {
             r.size = 0;
             return r;
         }
-        r.size *= (std::size_t)(r.high[axis] - r.low[axis]);
+    }
+    // Check the product only once all axes intersect the slab.
+    for (std::size_t axis = 0; axis < dims; ++axis) {
+        const auto span = static_cast<std::size_t>(r.high[axis] - r.low[axis]);
+        if (r.size > max_pairs / span) throw std::overflow_error("Too many SPH pairs for a NumPy array");
+        r.size *= span;
     }
     return r;
 }
@@ -102,7 +120,7 @@ py::tuple scatter_pairs(const py::array& position, const py::array& smoothing, c
                         const py::array& value, const py::array& extra, const py::array& table,
                         int h_power, double measure,
                         const std::vector<double>& origins, const std::vector<double>& widths,
-                        const std::vector<long>& counts, const std::vector<long>& strides, long low_row,
+                        const std::vector<long>& counts, const std::vector<std::int64_t>& strides, long low_row,
                         long high_row, int threads) {
     if (position.ndim() != 2)
         throw py::value_error("position must be (rows, dims)");
@@ -119,6 +137,19 @@ py::tuple scatter_pairs(const py::array& position, const py::array& smoothing, c
         throw py::value_error("table must be one-dimensional and h_power positive");
     if (origins.size() != dims || widths.size() != dims || counts.size() != dims || strides.size() != dims)
         throw py::value_error("origins, widths, counts and strides must have one entry per dimension");
+    if (low_row < 0 || high_row < low_row || high_row > counts[0])
+        throw py::value_error("Invalid SPH row slab");
+    std::int64_t remaining = std::numeric_limits<std::int64_t>::max();
+    for (std::size_t axis = 0; axis < dims; ++axis) {
+        const long extent = axis == 0 ? high_row - low_row : counts[axis];
+        if (extent < 0 || strides[axis] < 0 || !std::isfinite(origins[axis]) ||
+            !(widths[axis] > 0.0 && std::isfinite(widths[axis])))
+            throw py::value_error("Invalid SPH grid geometry");
+        if (extent < 2) continue;
+        if (strides[axis] > remaining / (extent - 1))
+            throw std::overflow_error("SPH cell index exceeds int64");
+        remaining -= (extent - 1) * strides[axis];
+    }
 
     const Samples pos(position), reach(support), smoothing_data(smoothing);
     const Samples value_data(value), extra_data(extra), table_data(table);
@@ -128,6 +159,8 @@ py::tuple scatter_pairs(const py::array& position, const py::array& smoothing, c
     std::vector<std::size_t> offsets(rows + 1, 0);
     for (std::size_t row = 0; row < rows; ++row) {
         ranges[row] = ranges_of(pos, reach, row, dims, origins, widths, counts, low_row, high_row);
+        if (ranges[row].size > max_pairs - offsets[row])
+            throw std::overflow_error("Too many SPH pairs for a NumPy array");
         offsets[row + 1] = offsets[row] + ranges[row].size;
     }
     const std::size_t total = offsets[rows];
@@ -157,12 +190,12 @@ py::tuple scatter_pairs(const py::array& position, const py::array& smoothing, c
                 const double centre = origins[axis] + ((double)j + 0.5) * widths[axis];
                 const double delta = centre - centre_pos[axis];
                 squared += delta * delta;
-                flat += j * strides[axis];
+                flat += (axis == 0 ? j - low_row : j) * strides[axis];
             }
             const double index_f = squared / (4.0 * h * h) * (double)table_size;
             const double kernel_value = index_f >= 0.0 && index_f < (double)table_size
                 ? table_data(static_cast<py::ssize_t>(index_f)) / normalization : 0.0;
-            cell_data[at] = flat - low_row * strides[0];
+            cell_data[at] = flat;
             value_out[at] = sample;
             weight_data[at] = kernel_value * measure * factor;
             ++at;

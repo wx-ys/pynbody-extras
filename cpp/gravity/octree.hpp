@@ -91,7 +91,8 @@ private:
     void build_recursive(size_t node_idx);
     void build_treewalk_links();
     std::vector<NodeBh> build_bh_payload() const;
-    std::optional<std::vector<double>> build_hmax_payload() const;
+    std::optional<std::vector<double>> build_hmax_payload(
+        const std::optional<std::vector<double>>& lengths) const;
     MultipoleMoments build_multipole_payload() const;
 };
 

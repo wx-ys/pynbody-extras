@@ -4,6 +4,7 @@
 #include <vector>
 #include <algorithm>
 #include <optional>
+#include <stdexcept>
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -236,6 +237,31 @@ static void test_octree() {
     CHECK_NEAR((*tree.bh)[0].mass, 20.0, 1e-12); // root mass = sum
 }
 
+static void test_softening_updates() {
+    using namespace gravity;
+    const std::vector<Vec3> pos = {{-1, 0, 0}, {1, 0, 0}, {30, 0, 0}};
+    Octree tree = Octree::build(pos, nullptr, 1, 3);
+    const auto* mass_payload = tree.bh_payload().data();
+    const std::vector<double> first = {120, 0.25, 0.125};
+    tree.set_softenings(first);
+    CHECK(tree.hmax && tree.hmax->front() == 120);
+    const auto previous = tree.hmax;
+    try {
+        tree.set_softenings(std::vector<double>{0.1});
+        CHECK(false);
+    } catch (const std::invalid_argument&) {
+        CHECK(tree.softenings == first && tree.hmax == previous);
+    }
+    const std::vector<double> second = {0.125, 0.25, 3};
+    tree.set_softenings(second);
+    Octree fresh = Octree::from_owned(pos, std::nullopt, second, 1, 3, KernelKind::Plummer);
+    fresh.build_mass_payload();
+    CHECK(tree.hmax == fresh.hmax);
+    tree.set_softenings(std::nullopt);
+    CHECK(!tree.softenings && !tree.hmax);
+    CHECK(tree.bh_payload().data() == mass_payload);
+}
+
 static void test_traversal() {
     using namespace gravity;
     // n=256, theta=0.0 forces full leaf traversal; must match direct to 1e-10.
@@ -394,6 +420,7 @@ int main() {
     test_direct_target_threads();
     test_direct_buffers();
     test_octree();
+    test_softening_updates();
     test_traversal();
     test_traversal_buffers();
     test_translate_vs_direct();
