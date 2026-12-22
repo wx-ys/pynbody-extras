@@ -1,6 +1,7 @@
 """Construct a physical Delaunay mesh and evaluate its piecewise linear basis."""
 
-from itertools import product
+from collections.abc import Iterator
+from itertools import permutations, product
 
 import numpy as np
 from scipy.spatial import Delaunay, QhullError, cKDTree
@@ -12,37 +13,65 @@ from .transfer import _volume_kernel
 _EPS = 256 * np.finfo(float).eps
 _OCTANTS = np.array(list(product((0, 1), repeat=3)), dtype=np.intp)
 _SHEAR = np.array([[0, 0.71, -0.49], [0, 0, 0.37], [0, 0, 0]])
+_SHIFTS = np.array(list(product((-1, 0, 1), repeat=3)), dtype=np.int8)
+_BLOCK_SIZE = 16384
+_CHECK_SIZE = 32768
 
 
-def _images(index: VoronoiIndex, sites: np.ndarray, side: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Add only the halo needed to complete every vertex star in the fundamental box."""
+def _blocks(sites: np.ndarray, ids: np.ndarray) -> Iterator[np.ndarray]:
+    """Visit disjoint, spatially compact sets of central vertices."""
+    if len(ids) <= _BLOCK_SIZE:
+        yield ids
+        return
+    axis = int(np.argmax(np.ptp(sites[ids], axis=0)))
+    mid = len(ids) // 2
+    order = ids[np.argpartition(sites[ids, axis], mid)]
+    yield from _blocks(sites, order[:mid])
+    yield from _blocks(sites, order[mid:])
+
+
+def _halo(index: VoronoiIndex, side: np.ndarray) -> np.ndarray:
+    """Compute sufficient image widths for any block in the fundamental box."""
     # A uniform cover gives a rigorous upper bound R on the empty-ball radius.
     # By the triangle inequality only images within 2R can share a tetrahedron
     # with a central vertex. The site's own translations bound its Voronoi cell
     # to half a period per axis, so at most one extra copy per direction is needed.
-    if len(sites) * 27 > np.iinfo(np.int32).max:
-        raise ValueError("Periodic DTFE image indices would exceed the Qhull integer range.")
-    width = side
-    if len(sites) >= 64:
-        assert index.side is not None
-        n = min(64, int(np.ceil(np.cbrt(len(sites)))))
-        centers = (np.indices((n, n, n)).reshape(3, -1).T + 0.5) * (index.side / n)
-        distance, _ = index.tree.query(centers)
-        width = np.minimum(side, 2 * distance.max() / index.side.max() + np.linalg.norm(side) / n + 1e-10)
-    ids = [np.arange(len(sites))]
-    shifts = [np.zeros_like(sites, dtype=np.int8)]
+    assert index.side is not None
+    if len(index.sites) < 64:
+        return side
+    n = min(64, int(np.ceil(np.cbrt(len(index.sites)))))
+    centers = (np.indices((n, n, n)).reshape(3, -1).T + 0.5) * (index.side / n)
+    distance, _ = index.tree.query(centers)
+    diameter = 2 * distance.max() / index.side.max() + np.linalg.norm(side) / n
+    return np.minimum(side, diameter * (1 + 4e-6))
+
+
+def _images(
+    sites: np.ndarray, side: np.ndarray, core: np.ndarray, low: np.ndarray, high: np.ndarray, limit: int | None
+) -> tuple[np.ndarray, np.ndarray] | None:
+    """Put central vertices first, then include all images within the halo."""
+    ids = [core]
+    shifts = [np.zeros((len(core), 3), dtype=np.int8)]
     for step in product((-1, 0, 1), repeat=3):
-        if not any(step):
+        # Keep a site's own translated copies even at a halo edge, where
+        # subtracting then adding a period can round past the original site.
+        lo = low - side * step - _EPS
+        hi = high - side * step + _EPS
+        if np.any(lo >= side) or np.any(hi < 0):
             continue
         take = np.ones(len(sites), dtype=bool)
-        for k, shift in enumerate(step):
-            if shift > 0:
-                take &= sites[:, k] <= width[k]
-            elif shift < 0:
-                take &= sites[:, k] >= side[k] - width[k]
-        neighbors = np.flatnonzero(take)
+        for k in range(3):
+            if lo[k] > 0:
+                take &= sites[:, k] >= lo[k]
+            if hi[k] < side[k]:
+                take &= sites[:, k] <= hi[k]
+        if not any(step):
+            take[core] = False
+        neighbors = np.flatnonzero(take).astype(np.uint32)
         if len(neighbors):
             ids.append(neighbors)
+            if limit is not None and sum(map(len, ids)) > limit:
+                return None
             shifts.append(np.broadcast_to(np.asarray(step, dtype=np.int8), (len(neighbors), 3)))
     return np.concatenate(ids), np.concatenate(shifts)
 
@@ -58,7 +87,7 @@ def _resolved(tetra: np.ndarray) -> bool:
     return bool(np.all(_det(tetra) > _EPS * span**3))
 
 
-def _tessellate(points: np.ndarray, skew: float) -> np.ndarray:
+def _tessellate(points: np.ndarray, skew: float, core_size: int = 0) -> np.ndarray:
     if len(points) < 4 or len(points) > np.iinfo(np.int32).max:
         raise ValueError("DTFE needs a three-dimensional point set within the Qhull index range.")
     # A tiny affine shear breaks cospherical ties consistently across translated
@@ -67,7 +96,10 @@ def _tessellate(points: np.ndarray, skew: float) -> np.ndarray:
     if skew:
         points = points @ (np.eye(3) + skew * _SHEAR)
     try:
-        return Delaunay(points).simplices
+        tri = Delaunay(points)
+        if core_size and np.any(tri.convex_hull < core_size):
+            raise ValueError("Incomplete periodic DTFE star.")
+        return tri.simplices
     except QhullError as exc:
         raise ValueError("Cannot resolve a three-dimensional DTFE mesh.") from exc
 
@@ -84,53 +116,215 @@ def _finite(sites: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 
 
 def _canonical(
-    points: np.ndarray, simplices: np.ndarray, ids: np.ndarray, shifts: np.ndarray, count: int
-) -> np.ndarray | None:
-    """Identify translated simplices by their corner IDs and relative image offsets."""
-    central = (simplices < count).sum(axis=1)
-    cells = simplices[central > 0]
-    multiplicity = central[central > 0]
-    if not _resolved(points[cells]):
-        return None
+    cells: np.ndarray, ids: np.ndarray, shifts: np.ndarray, count: int, core_size: int
+) -> tuple[np.ndarray, np.ndarray] | None:
+    """Keep resolved keys directly. Only boundary tetrahedra need global matching."""
     offsets = shifts[cells]
     offsets -= offsets.min(axis=1, keepdims=True)
     if not len(cells) or np.any(offsets > 1):
         return None
-    keys = ids[cells] + (offsets @ np.array([4, 2, 1], dtype=np.intp)) * count
+    keys = ids[cells]
+    codes = offsets @ np.array([4, 2, 1], dtype=np.int8)
+    keys += np.uint32(count) * codes.astype(np.uint32)
     keys.sort(axis=1)
-    unique, inverse = np.unique(keys, axis=0, return_inverse=True)
-    # Every corner contributes once from its complete central star. Inconsistent
-    # diagonals in cospherical cells would make adjacent copies disagree.
-    if np.any(np.bincount(inverse.ravel(), weights=multiplicity) != 4):
+    multiplicity = (cells < core_size).sum(axis=1, dtype=np.uint8)
+    boundary = multiplicity < 4
+    # Four uint32 keys and one byte of multiplicity. Sorting these records
+    # groups equal keys without a mesh-sized permutation or inverse index.
+    records = np.empty((np.count_nonzero(boundary), 17), dtype=np.uint8)
+    records[:, :16] = keys[boundary].view(np.uint8)
+    records[:, 16] = multiplicity[boundary]
+    return keys[~boundary], records
+
+
+def _merge(records: list[np.ndarray]) -> np.ndarray | None:
+    """Every translated simplex must occur once per corner, including image seams."""
+    data = np.concatenate(records)
+    records.clear()
+    if not len(data):
+        return np.empty((0, 4), dtype=np.uint32)
+    data.view("V17").ravel().sort()
+    labels = data[:, :16].view("V16")[:, 0]
+    starts = np.r_[0, np.flatnonzero(labels[1:] != labels[:-1]) + 1]
+    if np.any(np.add.reduceat(data[:, 16], starts, dtype=np.uint32) != 4):
         return None
-    return unique
+    return data[starts, :16].view(np.uint32)
 
 
-def _periodic(index: VoronoiIndex, sites: np.ndarray, side: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    ids, shifts = _images(index, sites, side)
-    points = sites[ids] + shifts * side
+def _encoded(ids: np.ndarray, shifts: np.ndarray, count: int) -> np.ndarray:
+    return (shifts.astype(np.int64) + 1) @ np.array([9, 3, 1], dtype=np.int64) * count + ids
+
+
+def _enlarge(ids: np.ndarray, shifts: np.ndarray, missing: np.ndarray, count: int) -> tuple[np.ndarray, np.ndarray]:
+    extra = np.setdiff1d(missing, _encoded(ids, shifts, count))
+    return np.r_[ids, (extra % count).astype(np.uint32)], np.vstack((shifts, _SHIFTS[extra // count]))
+
+
+def _missing(tetra: np.ndarray, low: np.ndarray, high: np.ndarray, index: VoronoiIndex) -> np.ndarray:
+    """A closed star is complete when all its circumspheres are globally empty."""
+    assert index.side is not None
+    center, radius = _spheres(tetra)
+    outside = np.any((center - radius[:, None] < low) | (center + radius[:, None] > high), axis=1)
+    scale = index.side.max()
+    position = center[outside] * scale
+    distance, ids = index.tree.query(position)
+    closer = radius[outside] > distance / scale + _EPS
+    ids = ids[closer]
+    shifts = np.rint((position[closer] - index.sites[ids]) / index.side)
+    return _encoded(ids, np.clip(shifts, -1, 1), len(index.sites))
+
+
+def _nearby(index: VoronoiIndex, core: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Seed sparse blocks without copying a dense cluster inside their bounding box."""
+    assert index.side is not None
+    points = index.sites[core]
+    _, neighbors = index.tree.query(points, k=24)
+    shifts = np.rint((points[:, None] - index.sites[neighbors]) / index.side)
+    images = _encoded(neighbors.ravel(), shifts.reshape(-1, 3), len(index.sites))
+    return _enlarge(core, np.zeros((len(core), 3), dtype=np.int8), images, len(index.sites))
+
+
+def _stars(
+    index: VoronoiIndex,
+    sites: np.ndarray,
+    side: np.ndarray,
+    core: np.ndarray,
+    width: np.ndarray,
+    skew: float,
+    *,
+    refine: bool,
+) -> tuple[np.ndarray, np.ndarray] | None:
+    low, high = sites[core].min(axis=0) - width, sites[core].max(axis=0) + width
+    limit = 5 * len(core) if refine and len(core) >= 256 else None
+    seed = _images(sites, side, core, low, high, limit)
+    if seed is None:
+        ids, shifts = _nearby(index, core)
+        # No complete halo in this case. Certify every circumsphere.
+        low, high = high, low
+    else:
+        ids, shifts = seed
+    if refine:
+        # Eight images of one central point enclose every central vertex,
+        # even if the block is a thin sheet or borders a large void.
+        anchors = _encoded(np.full(8, core[0]), 2 * _OCTANTS - 1, len(sites))
+        ids, shifts = _enlarge(ids, shifts, anchors, len(sites))
+    while True:
+        points = sites[ids] + shifts * side
+        simplices = _tessellate(points, skew, len(core))
+        cells = simplices[np.any(simplices < len(core), axis=1)]
+        del simplices
+        missing = []
+        for start in range(0, len(cells), _CHECK_SIZE):
+            tetra = points[cells[start : start + _CHECK_SIZE]]
+            if not _resolved(tetra):
+                return None
+            if refine:
+                found = _missing(tetra, low, high, index)
+                if len(found):
+                    missing.append(found)
+        if not missing:
+            return _canonical(cells, ids, shifts, len(sites), len(core))
+        count = len(ids)
+        ids, shifts = _enlarge(ids, shifts, np.concatenate(missing), len(sites))
+        if len(ids) == count:
+            return None
+
+
+def _block(
+    index: VoronoiIndex, sites: np.ndarray, side: np.ndarray, core: np.ndarray, halo: np.ndarray, skew: float
+) -> tuple[np.ndarray, np.ndarray] | None:
+    """Try a smaller certified halo in dense regions, retaining the 2R bound as a fallback."""
+    if (len(core) < len(sites) or len(core) >= 512) and not skew:
+        spacing = np.cbrt(np.prod(np.ptp(sites[core], axis=0)) / len(core))
+        compact = np.minimum(halo, 3.2 * spacing)
+        sparse = len(core) >= 256 and np.any(halo > 0.2 * side)
+        if spacing > 0 and (sparse or np.any(compact < 0.6 * halo)):
+            try:
+                result = _stars(index, sites, side, core, compact, skew, refine=True)
+            except ValueError:
+                result = None
+            if result is not None:
+                return result
+    return _stars(index, sites, side, core, halo, skew, refine=False)
+
+
+def _keys(index: VoronoiIndex, sites: np.ndarray, side: np.ndarray, halo: np.ndarray, skew: float) -> np.ndarray | None:
+    complete, partial = [], []
+    for core in _blocks(sites, np.arange(len(sites), dtype=np.uint32)):
+        local = _block(index, sites, side, core, halo, skew)
+        if local is None:
+            return None
+        interior, boundary = local
+        complete.append(interior)
+        partial.append(boundary)
+    matched = _merge(partial)
+    if matched is None:
+        return None
+    complete.append(matched)
+    return np.concatenate(complete)
+
+
+def _line_keys(sites: np.ndarray, axis: int) -> np.ndarray:
+    """Triangulate the rectangular prisms of an axis-aligned periodic line.
+
+    Each consecutive pair and its transverse images have a common empty
+    sphere. The six monotone paths across each prism give matching diagonals
+    on all faces, even when Qhull cannot resolve the cospherical ties.
+    """
+    count = len(sites)
+    left = np.argsort(sites[:, axis]).astype(np.uint32)
+    right = np.roll(left, -1)
+    right[-1] += np.uint32(count * (4 >> axis))
+    keys = np.empty((6, count, 4), dtype=np.uint32)
+    for row, path in zip(keys, permutations(range(3)), strict=True):
+        row[:, 0] = left
+        offset = 0
+        endpoint = left
+        for j, k in enumerate(path, 1):
+            if k == axis:
+                endpoint = right
+            else:
+                offset += count * (4 >> k)
+            row[:, j] = endpoint + np.uint32(offset)
+    return keys.reshape(-1, 4)
+
+
+def _periodic(index: VoronoiIndex, sites: np.ndarray, side: np.ndarray) -> np.ndarray:
+    if len(sites) * 8 > 1 + int(np.iinfo(np.uint32).max):
+        raise ValueError("Periodic DTFE image indices would exceed the uint32 range.")
+    varying = np.flatnonzero(np.ptp(index.sites, axis=0))
+    if len(varying) == 1:
+        return _line_keys(sites, int(varying[0]))
+    halo = _halo(index, side)
     for skew in (0.0, 1.0e-10, 1.0e-8, 1.0e-6):
-        cells = _tessellate(points, skew)
-        keys = _canonical(points, cells, ids, shifts, len(sites))
+        keys = _keys(index, sites, side, halo, skew)
         if keys is not None:
-            owners = keys % len(sites)
-            corners = sites[owners] + side * _OCTANTS[keys // len(sites)]
             if skew:
-                _check_empty_spheres(cKDTree(sites, boxsize=side), corners)
-            return owners, corners
+                tree = cKDTree(sites, boxsize=side)
+                for start in range(0, len(keys), _CHECK_SIZE):
+                    block = keys[start : start + _CHECK_SIZE]
+                    corners = sites[block % len(sites)] + side * _OCTANTS[block // len(sites)]
+                    _check_empty_spheres(tree, corners)
+            return keys
     raise ValueError("Periodic DTFE could not resolve matching tetrahedra across box faces.")
 
 
-def _check_empty_spheres(tree: cKDTree, tetra: np.ndarray) -> None:
-    """Reject a tie-break that changes a resolved Euclidean Delaunay predicate."""
+def _spheres(tetra: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Compute physical circumcenters and radii in normalized coordinates."""
     delta = tetra[:, 1:] - tetra[:, :1]
     rhs = np.sum(delta**2, axis=2) / 2
     try:
         offset = np.linalg.solve(delta, rhs[..., None])[..., 0]
     except np.linalg.LinAlgError as exc:
         raise ValueError("Unresolved DTFE tetrahedron.") from exc
-    radius, _ = tree.query(tetra[:, 0] + offset)
-    if np.any(np.linalg.norm(offset, axis=1) > radius + 1.0e-10):
+    return tetra[:, 0] + offset, np.linalg.norm(offset, axis=1)
+
+
+def _check_empty_spheres(tree: cKDTree, tetra: np.ndarray) -> None:
+    """Reject a tie-break that changes a resolved Euclidean Delaunay predicate."""
+    centers, radii = _spheres(tetra)
+    radius, _ = tree.query(centers)
+    if np.any(radii > radius + 1.0e-10):
         raise ValueError("DTFE encountered geometrically ambiguous cells.")
 
 
@@ -186,6 +380,8 @@ class DelaunayMesh:
 
     def __init__(self, index: VoronoiIndex) -> None:
         self._side = index.side
+        self._owners: np.ndarray | None = None
+        compact = None
         if self._side is None:
             self._origin = index.sites.min(axis=0)
             self._scale = np.max(index.sites - self._origin)
@@ -198,20 +394,33 @@ class DelaunayMesh:
             self._scale = np.max(self._side)
             sites = index.sites / self._scale
             side = self._side / self._scale
-            owners, tetra = _periodic(index, sites, side)
-        determinant = _det(tetra)
-        integral = np.bincount(owners.ravel(), weights=np.repeat(determinant / 24, 4), minlength=len(sites))
+            # Scaling can round the last interior coordinate onto the open
+            # upper wall. Keep the generator on the same side of the seam.
+            np.minimum(sites, np.nextafter(side, 0.0), out=sites)
+            keys = _periodic(index, sites, side)
+            compact = _volume_kernel("PeriodicDelaunayLocator")
+            if compact is None:
+                owners = (keys % len(sites)).astype(np.intp)
+                tetra = sites[owners] + side * _OCTANTS[keys // len(sites)]
+            else:
+                self._locator = compact(np.ascontiguousarray(sites), side, keys)
+                integral = np.asarray(self._locator.volumes)
+            del keys
+        if compact is None:
+            determinant = _det(tetra)
+            integral = np.bincount(owners.ravel(), weights=np.repeat(determinant / 24, 4), minlength=len(sites))
+            if self._side is not None:
+                owners, tetra = _expand(owners, tetra, side)
+            self._owners = owners
+            factory = _volume_kernel("DelaunayLocator")
+            self._locator = (factory or _Locator)(np.ascontiguousarray(tetra))
         if self._side is not None:
             if not np.isclose(integral.sum(), side.prod(), atol=0, rtol=5e-12):
                 raise ValueError("DTFE simplices do not tile exactly one period.")
-            owners, tetra = _expand(owners, tetra, side)
         self.volumes = integral * self._scale * self._scale * self._scale
         if not np.all(np.isfinite(self.volumes) & (self.volumes > 0)):
             raise ValueError("Unresolved DTFE vertex volumes.")
         self.volumes.flags.writeable = False
-        self._owners = owners
-        factory = _volume_kernel("DelaunayLocator")
-        self._locator = (factory or _Locator)(np.ascontiguousarray(tetra))
 
     def weights(self, points: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Return positive sparse barycentric rows, empty outside the finite hull."""
@@ -228,4 +437,5 @@ class DelaunayMesh:
             raise ValueError("Unresolved DTFE query in a periodic box.")
         i, j = np.nonzero(w > 0)
         offsets = np.r_[0, np.cumsum(np.bincount(i, minlength=len(xyz)))]
-        return offsets, self._owners[rows[i], j], w[i, j]
+        ids = rows[i, j] if self._owners is None else self._owners[rows[i], j]
+        return offsets, ids, w[i, j]

@@ -19,4 +19,4 @@ Write red tests first, then compare with independent cell volumes, tetrahedral i
 
 ## Outcome
 
-Implemented both [interpolators and conservative gridding](../../../pynbodyext/viz/README.md#natural-neighbors-and-dtfe). See the [AGORA comparison](../../../examples/viz_interpolation.py), [periodic mass experiment](../../../benchmarks/compare/viz_reconstruction.py) and [handoff](handoff.md). ADR-048 awaits human review.
+Implemented both [interpolators and conservative gridding](../../../pynbodyext/viz/README.md#natural-neighbors-and-dtfe). See the [AGORA comparison](../../../examples/viz_interpolation.py), [periodic mass experiment](../../../benchmarks/compare/viz_reconstruction.py) and [handoff](handoff.md). Merged in [#101](https://github.com/wx-ys/pynbody-extras/pull/101).

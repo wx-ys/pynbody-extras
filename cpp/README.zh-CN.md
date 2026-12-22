@@ -38,6 +38,12 @@ Python 负责粒子选择、单位换算和配方定义，C++ 处理数值数组
 [measurements/column.hpp](measurements/column.hpp) 提供带步长的浮点列视图。
 测量和 SPH 配对保留了回退实现。引力求解器和 `bins["vcirc"]` 需要原生扩展。
 
+## 周期重建
+
+[周期 DTFE](measurements/dtfe.cpp) 接收归一化坐标和每个四面体的四个 uint32 编码。编码为生成元索引加上生成元总数乘以三位镜像偏移。定位器自行持有构造后所需的数据。跨边界的查找副本不额外计入体积。[Sibson](measurements/voronoi.cpp) 可裁切新单元或各原单元，并考虑查询点自身的镜像边界。严格沿坐标轴共线时可以直接裁切条带。
+
+修改后运行[分块测试](../tests/test_viz_dtfe_memory.py)、[共线积分](../tests/test_viz_mesh_lines.py)与 [Sibson 压力测试](../tests/test_viz_sibson_performance.py)。见 [ADR-049](../docs/adr/0049-periodic-mesh-memory.md) 与[独立进程基准](../benchmarks/compare/viz_mesh_scaling.py)。
+
 ## 重新编译与验证
 
 准备 C++17 编译器后，在仓库根目录运行以下命令。[setup.py](../setup.py) 会探测 OpenMP。
