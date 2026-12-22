@@ -7,8 +7,11 @@ from typing import Any
 
 import numpy as np
 
+from pynbodyext.util._integers import is_integer
+
 
 def is_int_sequence(value: Any) -> bool:
+    """Route even ambiguous integer-like lists away from particle indexing."""
     if isinstance(value, (str, bytes)):
         return False
     if not isinstance(value, Sequence):
@@ -21,60 +24,46 @@ def is_bool_array(value: Any) -> bool:
     return arr.ndim == 1 and arr.dtype == np.dtype(np.bool_)
 
 
-def normalize_flat_bin_selector(selector: Any, nbins: int) -> np.ndarray:
-    if isinstance(selector, (int, np.integer)):
+def _normalize_selector(selector: Any, size: int, *, axis: bool) -> np.ndarray:
+    """Normalize flat and per-axis indices using the same bounds and mask rules."""
+    label = "axis bin" if axis else "bin"
+    if is_integer(selector):
         index = int(selector)
         if index < 0:
-            index += nbins
-        if index < 0 or index >= nbins:
-            raise IndexError("bin index out of range.")
+            index += size
+        if not 0 <= index < size:
+            raise IndexError(f"{label} index out of range.")
         return np.asarray([index], dtype=int)
-
     if isinstance(selector, slice):
-        return np.asarray(range(*selector.indices(nbins)), dtype=int)
-
+        return np.asarray(range(*selector.indices(size)), dtype=int)
     if is_bool_array(selector):
-        arr = np.asarray(selector, dtype=bool)
-        if len(arr) != nbins:
+        mask = np.asarray(selector, dtype=bool)
+        if len(mask) != size:
+            if axis:
+                raise ValueError("Axis boolean selector length mismatch.")
             raise ValueError("Boolean bin mask length must match total_nbins.")
-        return np.nonzero(arr)[0].astype(int)
+        return np.flatnonzero(mask).astype(int, copy=False)
+    if (
+        isinstance(selector, Sequence)
+        and not isinstance(selector, (str, bytes))
+        and all(is_integer(i) for i in selector)
+    ):
+        indices = np.asarray(selector, dtype=int)
+        indices[indices < 0] += size
+        if np.any((indices < 0) | (indices >= size)):
+            raise IndexError(f"{label} index out of range.")
+        if len(np.unique(indices)) != len(indices):
+            raise ValueError(f"Repeated {label} indices are not allowed.")
+        return indices
+    raise TypeError("Unsupported axis selector." if axis else "Unsupported bin selector.")
 
-    if is_int_sequence(selector):
-        arr = np.asarray(selector, dtype=int)
-        arr[arr < 0] += nbins
-        if np.any((arr < 0) | (arr >= nbins)):
-            raise IndexError("bin index out of range.")
-        if len(np.unique(arr)) != len(arr):
-            raise ValueError("Repeated bin indices are not allowed.")
-        return arr
 
-    raise TypeError("Unsupported bin selector.")
+def normalize_flat_bin_selector(selector: Any, nbins: int) -> np.ndarray:
+    return _normalize_selector(selector, nbins, axis=False)
 
 
 def normalize_axis_selector(selector: Any, axis_size: int) -> np.ndarray:
-    if isinstance(selector, (int, np.integer)):
-        index = int(selector)
-        if index < 0:
-            index += axis_size
-        if index < 0 or index >= axis_size:
-            raise IndexError("axis bin index out of range.")
-        return np.asarray([index], dtype=int)
-    if isinstance(selector, slice):
-        return np.asarray(range(*selector.indices(axis_size)), dtype=int)
-    if is_bool_array(selector):
-        arr = np.asarray(selector, dtype=bool)
-        if len(arr) != axis_size:
-            raise ValueError("Axis boolean selector length mismatch.")
-        return np.nonzero(arr)[0].astype(int)
-    if is_int_sequence(selector):
-        arr = np.asarray(selector, dtype=int)
-        arr[arr < 0] += axis_size
-        if np.any((arr < 0) | (arr >= axis_size)):
-            raise IndexError("axis bin index out of range.")
-        if len(np.unique(arr)) != len(arr):
-            raise ValueError("Repeated axis bin indices are not allowed.")
-        return arr
-    raise TypeError("Unsupported axis selector.")
+    return _normalize_selector(selector, axis_size, axis=True)
 
 
 def normalize_nd_bin_selector(selector: tuple[Any, ...], shape_bins: tuple[int, ...]) -> np.ndarray:

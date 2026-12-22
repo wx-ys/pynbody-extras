@@ -7,6 +7,7 @@ import numpy as np
 from pynbody import units
 
 from pynbodyext.calculate.study.table import StudyCell, StudyTable
+from pynbodyext.util._integers import is_integer
 
 from .spin import spin_angle_deg
 
@@ -72,11 +73,7 @@ def spin_flips(
         or not 0 <= threshold_deg <= 180
     ):
         raise ValueError("threshold_deg must be a finite angle between 0 and 180.")
-    if max_snapshot_gap is not None and (
-        isinstance(max_snapshot_gap, (bool, np.timedelta64))
-        or not isinstance(max_snapshot_gap, (int, np.integer))
-        or max_snapshot_gap < 1
-    ):
+    if max_snapshot_gap is not None and not is_integer(max_snapshot_gap, 1):
         raise ValueError("max_snapshot_gap must be a positive integer.")
 
     axis = table.timeline

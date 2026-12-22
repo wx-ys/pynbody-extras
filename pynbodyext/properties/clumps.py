@@ -11,10 +11,11 @@ from scipy.spatial import cKDTree
 from pynbodyext.calculate import CalcRuntime, ImageClumps as _ImageClumpsPost, Param, PostprocessorBase, PropertyBase
 from pynbodyext.calculate.params import RuntimeValueResolver, resolve_value_for
 from pynbodyext.filters.filt import ValueLike
+from pynbodyext.util._integers import check_integer
 from pynbodyext.util.deps import _native_symbol
 
 from ._gas import _boundaries, freeze_axis, gas_scalar
-from ._neighbourhood import check_integer, coordinates
+from ._neighbourhood import coordinates
 from .binding import SelfBinding, _real_scalar
 from .observables import gas_projection_image
 

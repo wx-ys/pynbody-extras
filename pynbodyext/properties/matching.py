@@ -10,8 +10,9 @@ from pynbody import units
 
 from pynbodyext.calculate import BinAxis
 from pynbodyext.calculate.study.table import StudyTable
+from pynbodyext.util._integers import as_integer
 
-from .events import _integer, _number
+from .events import _number
 
 __all__ = ["ControlMatch", "StratifiedSample", "match_controls", "stratified_sample"]
 
@@ -100,8 +101,8 @@ def stratified_sample(
     """
     x = _real_column(values, "values")
     keys = _identities(ids, len(x))
-    cap = _integer(per_bin, 1, "per_bin")
-    seed = _integer(seed, 0, "seed")
+    cap = as_integer(per_bin, "per_bin")
+    seed = as_integer(seed, "seed", 0)
     rng = np.random.default_rng(seed)
     cuts = _real_column(edges, "edges")
     if units.has_units(edges):
@@ -235,8 +236,8 @@ def match_controls(
     Missing targets and unfilled slots carry an explicit reason and zero
     weight. Use the returned pairs separately from a Study of unique rows.
     """
-    count = _integer(count, 1, "count")
-    rng = np.random.default_rng(_integer(seed, 0, "seed"))
+    count = as_integer(count, "count")
+    rng = np.random.default_rng(as_integer(seed, "seed", 0))
     if method not in ("nearest", "random") or not isinstance(reuse, bool):
         raise ValueError("Expected method='nearest' or 'random' and boolean reuse.")
     if not scales or isinstance(exact, str) or set(exact).intersection(scales):

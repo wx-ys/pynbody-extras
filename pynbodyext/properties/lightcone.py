@@ -9,6 +9,7 @@ from pynbody.array import SimArray
 from scipy.optimize import brentq
 
 from pynbodyext.calculate.study.table import StudyTable
+from pynbodyext.util._integers import is_integer
 from pynbodyext.util.camera import _sky
 
 from . import grid_rays
@@ -40,7 +41,7 @@ def lightcone_shells(
     """
     if not isinstance(redshifts, Mapping) or not redshifts:
         raise ValueError("Provide a nonempty snapshot to redshift mapping.")
-    if any(not isinstance(s, (int, np.integer)) or isinstance(s, (bool, np.timedelta64)) or s < 0 for s in redshifts):
+    if any(not is_integer(s, 0) for s in redshifts):
         raise ValueError("Snapshot numbers must be nonnegative integers.")
     pairs = sorted((_scalar(z, "1", "redshift"), int(snap)) for snap, z in redshifts.items())
     zsnap = _boundaries([pair[0] for pair in pairs], "snapshot redshifts")

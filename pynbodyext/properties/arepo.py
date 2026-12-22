@@ -11,9 +11,10 @@ import numpy as np
 from pynbody import units
 from pynbody.array import SimArray
 
+from pynbodyext.util._integers import check_integer
 from pynbodyext.util.arrays import lengths_in_kpc, physical_unit, scalar_in_units
 
-from ._neighbourhood import check_integer, minimum_image
+from ._neighbourhood import minimum_image
 
 __all__ = ["ArepoSnapshot", "inspect_arepo", "iter_arepo_particles"]
 

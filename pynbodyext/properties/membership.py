@@ -8,9 +8,9 @@ import numpy as np
 from numpy.typing import ArrayLike
 from pynbody.array import SimArray
 
+from pynbodyext.util._integers import as_integer
 from pynbodyext.util.arrays import _id_array, match_ids
 
-from .events import _integer
 from .population import _array, _axis, _groups
 
 __all__ = [
@@ -36,7 +36,7 @@ class ParticleMembership:
         """Keep known nonsatellites, optionally restricting to a particular FoF."""
         mask = (self.category != "satellite") & (self.category != "unknown")
         if fof is not None:
-            mask &= self.fof == _integer(fof, 0, "fof")
+            mask &= self.fof == as_integer(fof, "fof", 0)
         return mask
 
 
@@ -98,7 +98,7 @@ def particle_membership(
     catalogue indices are -1. Every populated subhalo must be fully
     contained in one FoF.
     """
-    size = _integer(family_size, 0, "family_size")
+    size = as_integer(family_size, "family_size", 0)
     if size > np.iinfo(np.int64).max:
         raise ValueError("Family row indices must fit in signed 64 bits.")
     query = _indices(rows, "rows", -1, size - 1)

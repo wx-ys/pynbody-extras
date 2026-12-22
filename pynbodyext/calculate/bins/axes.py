@@ -15,6 +15,8 @@ from typing import Any, overload
 import numpy as np
 from pynbody.array import SimArray
 
+from pynbodyext.util._integers import is_integer
+
 # The edge algorithms live in their own module; re-exported because
 # ``bins.axes`` is the import path the bin nodes and ``bins`` use.
 from ._axis_edges import (
@@ -74,8 +76,10 @@ class BinAxisAccessor:
         return ex
 
     def __getitem__(self, key: int | str) -> BinAxis:
-        if isinstance(key, (int, np.integer)):
+        if is_integer(key):
             return self._axes[int(key)]
+        if not isinstance(key, str):
+            raise TypeError("Choose an axis by integer index or alias.")
         for ax in self._axes:
             if ax.alias == key:
                 return ax

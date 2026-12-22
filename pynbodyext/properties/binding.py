@@ -10,6 +10,7 @@ from pynbodyext.calculate import Param, PropertyBase
 from pynbodyext.calculate.bins._radial import _physical as _physical, _real_scalar as _real_scalar
 from pynbodyext.filters.filt import ValueLike
 from pynbodyext.util import deps
+from pynbodyext.util._integers import is_integer
 
 __all__ = ["SelfBinding"]
 
@@ -134,7 +135,7 @@ class SelfBinding(PropertyBase[dict[str, SimArray | bool]]):
             raise ValueError("kernel must be 'plummer' or 'spline'.")
         if not _real_scalar(self.theta) or not 0 <= self.theta <= 1 / np.sqrt(3):
             raise ValueError("theta must be between 0 and 1/sqrt(3).")
-        if isinstance(self.threads, bool) or not isinstance(self.threads, (int, np.integer)) or self.threads < 0:
+        if not is_integer(self.threads, 0):
             raise ValueError("threads must be a nonnegative integer.")
         if self.thermal_field is not None and (
             not isinstance(self.thermal_field, str) or not self.thermal_field.strip()

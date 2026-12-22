@@ -13,6 +13,8 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from pynbody.array import SimArray
 
+from pynbodyext.util._integers import check_integer
+
 from . import (
     _bars,
     _dynamics,
@@ -29,7 +31,6 @@ from . import (
     spectroscopy as spectrum_fields,
     stellar,
 )
-from ._radial import check_integer
 from .arrays import BinsArray
 from .extensions import BinQuery, _request, derived
 from .registries import DEFAULT_REGISTRY

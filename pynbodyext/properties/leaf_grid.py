@@ -9,9 +9,9 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import Param, PropertyBase
+from pynbodyext.util._integers import check_integer
 from pynbodyext.util.arrays import array_unit_source, has_negative_weight
 
-from ._neighbourhood import check_integer
 from .fields import _accumulate, _kernel_pairs, _lengths, _mean, _physical_unit, _points, _read, _scale, _stencil
 from .grid_rays import _Chords, _chords, _freeze, _point, _stats, _units
 from .products import _unit

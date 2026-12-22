@@ -18,11 +18,6 @@ if TYPE_CHECKING:
     from .result import BinNDResult
 
 
-def check_integer(value: Any, name: str, minimum: int = 1) -> None:
-    if isinstance(value, bool) or not isinstance(value, (int, np.integer)) or value < minimum:
-        raise ValueError(f"{name} must be an integer of at least {minimum}.")
-
-
 def _real_scalar(value: Any) -> bool:
     return np.isscalar(value) and np.asarray(value).dtype.kind in "iuf"
 

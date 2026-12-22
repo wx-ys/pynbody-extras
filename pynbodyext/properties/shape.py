@@ -9,6 +9,7 @@ from pynbody import units
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import BinNDResult, CalculatorBase, Param, PropertyBase
+from pynbodyext.util._integers import as_integer
 from pynbodyext.util.deps import _native_symbol
 
 from ._gas import gas_scalar
@@ -172,10 +173,8 @@ class EllipsoidProfile(PropertyBase[dict[str, Any]]):
             raise ValueError("Apply transforms to EllipsoidProfile or its Pipeline instead of bins.")
         if self.shell not in ("major", "volume"):
             raise ValueError("shell must be major or volume.")
-        for name, minimum in (("min_particles", 3), ("max_iterations", 1)):
-            value = getattr(self, name)
-            if not isinstance(value, (int, np.integer)) or isinstance(value, bool) or value < minimum:
-                raise ValueError(f"{name} must be an integer >= {minimum}.")
+        as_integer(self.min_particles, "min_particles", 3)
+        as_integer(self.max_iterations, "max_iterations")
         if not isinstance(self.tolerance, (int, float, np.floating)) or not 0 < self.tolerance < 1:
             raise ValueError("tolerance must be a positive number below one.")
 

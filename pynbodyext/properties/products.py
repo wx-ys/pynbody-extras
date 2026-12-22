@@ -17,9 +17,9 @@ from pynbodyext.calculate.bins._values import (
     _unit_bases as _unit_bases,
     _unit_text as _unit_text,
 )
+from pynbodyext.util._integers import check_integer
 
 from ._gas import _boundaries, freeze_axis
-from ._neighbourhood import check_integer
 from .columns import _scalar
 
 __all__ = [

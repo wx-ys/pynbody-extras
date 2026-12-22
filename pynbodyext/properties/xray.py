@@ -13,6 +13,7 @@ from pynbody.snapshot import SimSnap
 from pynbodyext.calculate import BinNDResult, CalculatorBase, Param, PropertyBase
 from pynbodyext.calculate.bins.images import ImagePlan, ProjectionImage
 from pynbodyext.calculate.params.fields import record_init_value
+from pynbodyext.util._integers import is_integer
 from pynbodyext.util.arrays import array_unit_source
 
 from ._gas import gas_scalar, gas_volume
@@ -290,11 +291,7 @@ def xray_emissivity(
     """
     if bounds not in ("raise", "nan", "zero"):
         raise ValueError("Choose bounds='raise', 'nan' or 'zero'.")
-    if (
-        isinstance(batch_size, (bool, np.timedelta64))
-        or not isinstance(batch_size, (int, np.integer))
-        or batch_size < 1
-    ):
+    if not is_integer(batch_size, 1):
         raise ValueError("Use a positive integer batch_size.")
     if not isinstance(table, Mapping) or band not in table.get("bands", {}):
         raise ValueError("Choose a band from a compressed spectral table.")

@@ -11,6 +11,7 @@ import numpy as np
 from pynbodyext.calculate.nodes.base import CalculatorBase  # noqa: TC001 - public annotations
 from pynbodyext.calculate.nodes.post import BoundPost, Post
 from pynbodyext.calculate.store.measurements import Measurement
+from pynbodyext.util._integers import is_integer
 from pynbodyext.util.camera import Camera
 from pynbodyext.util.rays import UNWEIGHTED_PROJECTIONS, WEIGHTED_PROJECTIONS, projection_statistic
 
@@ -302,11 +303,7 @@ class View:
     ) -> Observation:
         """Share ray segments for all fields and optional RGB. Stars affect only the render."""
         self._check_outputs()
-        if (
-            isinstance(batch_size, (bool, np.timedelta64))
-            or not isinstance(batch_size, (int, np.integer))
-            or batch_size < 1
-        ):
+        if not is_integer(batch_size, 1):
             raise ValueError("batch_size must be a positive integer.")
         renderer = value.scene() if isinstance(value, VoronoiData) else value
         source = renderer.gas if isinstance(renderer, _volume_plot().JointScene) else renderer

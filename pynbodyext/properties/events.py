@@ -11,6 +11,7 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate.study.table import SavedResultRef, StudyTable, TimelineView
 from pynbodyext.sublink import Key, SubLinkTree
+from pynbodyext.util._integers import as_integer
 
 __all__ = ["EvolutionEvent", "merger_changes", "threshold_crossings"]
 
@@ -65,12 +66,6 @@ class _Point:
 _OUTSIDE = _Point(None, None, None, "outside_branch")
 
 
-def _integer(value: int, minimum: int, name: str) -> int:
-    if isinstance(value, (bool, np.timedelta64)) or not isinstance(value, (int, np.integer)) or value < minimum:
-        raise ValueError(f"{name} must be an integer >= {minimum}.")
-    return int(value)
-
-
 def _series(
     table: StudyTable, label: str, units: str | None, max_snapshot_gap: int | None
 ) -> tuple[TimelineView, list[_Point], Any]:
@@ -78,7 +73,7 @@ def _series(
     if axis is None:
         raise ValueError("A StudyTable with a branch timeline is required.")
     if max_snapshot_gap is not None:
-        _integer(max_snapshot_gap, 1, "max_snapshot_gap")
+        as_integer(max_snapshot_gap, "max_snapshot_gap")
     column = axis.column(label, units=units)
     if column.dtype.kind not in "iuf":
         raise ValueError("Expected a real scalar column.")
@@ -202,8 +197,8 @@ def merger_changes(
     mass relative to the main progenitor. Missing or asynchronous pairs
     have no ratio. These measurements use no peak-mass or time interpolation.
     """
-    before = _integer(before, 1, "before")
-    after = _integer(after, 0, "after")
+    before = as_integer(before, "before")
+    after = as_integer(after, "after", 0)
     axis, points, _ = _series(table, label, units, max_snapshot_gap)
     if getattr(tree, "database_id", table._definition.database_id) != table._definition.database_id:
         raise ValueError("Tree belongs to a different database.")

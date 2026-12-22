@@ -12,8 +12,8 @@ from pynbody.array import SimArray
 from scipy.spatial import cKDTree
 
 from pynbodyext.calculate import BinAxis
+from pynbodyext.util._integers import as_integer
 
-from .events import _integer
 from .matching import _column_number, _identities
 from .neighbours import _check_dimension
 from .population import _array, _axis, _unit
@@ -272,7 +272,7 @@ def neighbour_red_fraction(
     if flags.dtype.kind != "b" or flags.shape != pairs.v.shape or np.ma.is_masked(red):
         raise ValueError("Provide one boolean red flag per secondary object.")
     n = pairs.axis.nbins
-    groups = 0 if divisions is None else _integer(divisions, 2, "divisions")
+    groups = 0 if divisions is None else as_integer(divisions, "divisions", 2)
     k = groups**3
     all_weights = np.zeros((k + 1, n))
     red_weights = np.zeros_like(all_weights)

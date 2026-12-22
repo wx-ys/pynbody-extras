@@ -8,6 +8,7 @@ from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import Param, PropertyBase
 from pynbodyext.filters.filt import ValueLike
+from pynbodyext.util._integers import is_integer
 
 from ._gas import gas_scalar
 from .binding import SelfBinding, _physical, _real_scalar, _specific_potential
@@ -53,11 +54,7 @@ class IterativeUnbinding(PropertyBase[dict[str, Any]]):
             thermal_field=self.thermal_field,
             threads=self.threads,
         )
-        if (
-            isinstance(self.max_iterations, bool)
-            or not isinstance(self.max_iterations, (int, np.integer))
-            or self.max_iterations < 1
-        ):
+        if not is_integer(self.max_iterations, 1):
             raise ValueError("max_iterations must be a positive integer.")
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:

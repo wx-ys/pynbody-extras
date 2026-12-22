@@ -8,9 +8,9 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import Param, PostprocessorBase, PropertyBase
+from pynbodyext.util._integers import check_integer
 
 from ._gas import gas_scalar
-from ._neighbourhood import check_integer
 
 __all__ = ["GasSpecies", "GasSpeciesField"]
 

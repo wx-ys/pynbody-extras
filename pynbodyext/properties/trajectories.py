@@ -13,6 +13,7 @@ from pynbody.snapshot import SimSnap
 from pynbodyext.calculate import Param, PropertyBase
 from pynbodyext.calculate.params.fields import record_init_value
 from pynbodyext.calculate.study.table import SavedResultRef, StudyTable
+from pynbodyext.util._integers import is_integer
 from pynbodyext.util.arrays import _id_array, match_ids
 
 __all__ = ["ParticleSample", "ParticleTrajectories", "RecyclingEvent", "particle_trajectories"]
@@ -180,11 +181,7 @@ class ParticleTrajectories:
             times = self._coordinates(times_gyr, "times_gyr")
             if np.any(np.diff(times[np.isfinite(times)]) <= 0):
                 raise ValueError("times_gyr must be strictly increasing.")
-        if max_snapshot_gap is not None and (
-            isinstance(max_snapshot_gap, (bool, np.timedelta64))
-            or not isinstance(max_snapshot_gap, (int, np.integer))
-            or max_snapshot_gap < 1
-        ):
+        if max_snapshot_gap is not None and not is_integer(max_snapshot_gap, 1):
             raise ValueError("max_snapshot_gap must be a positive integer or None.")
 
         snaps = self.snapshots
@@ -238,7 +235,7 @@ def _collect_frames(
         if label is not None or not isinstance(source, Mapping):
             raise ValueError("Provide a snapshot mapping without a column label.")
         for snap, frame in source.items():
-            if isinstance(snap, (bool, np.timedelta64)) or not isinstance(snap, (int, np.integer)) or snap < 0:
+            if not is_integer(snap, 0):
                 raise ValueError("Snapshot numbers must be nonnegative integers.")
             if frame is None:
                 reasons[int(snap)] = "missing"

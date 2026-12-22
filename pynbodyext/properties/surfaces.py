@@ -11,10 +11,10 @@ from pynbody.array import SimArray
 from scipy import ndimage
 
 from pynbodyext.calculate import PostprocessorBase
+from pynbodyext.util._integers import check_integer
 from pynbodyext.util.rays import _axes
 
 from ._gas import _boundaries, freeze_axis
-from ._neighbourhood import check_integer
 from .columns import _scalar
 from .fields import _lengths, sample_grid
 

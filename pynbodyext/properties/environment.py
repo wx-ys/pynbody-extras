@@ -10,9 +10,10 @@ from pynbody.snapshot import SimSnap
 from scipy.spatial import cKDTree
 
 from pynbodyext.calculate import Param, PropertyBase
+from pynbodyext.util._integers import check_integer
 
 from ._gas import gas_scalar
-from ._neighbourhood import check_integer, minimum_image
+from ._neighbourhood import minimum_image
 from .neighbours import NeighbourEnvironment
 from .trajectories import ParticleTrajectories
 
