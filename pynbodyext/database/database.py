@@ -26,6 +26,7 @@ from pynbodyext.calculate.runtime.persistence import capture_input, validate_par
 from pynbodyext.calculate.runtime.sim_identity import particle_index_digest, snapshot_identity
 from pynbodyext.calculate.store import RecordRef
 from pynbodyext.calculate.store.base import ResultRecord, SignatureMismatchError, _check_record
+from pynbodyext.calculate.store.codec import ValueCodec, external_outputs
 from pynbodyext.calculate.store.identity import sim_identity_key
 from pynbodyext.calculate.study.definition import ObjectRef  # noqa: TC001 - runtime study_batches annotations
 from pynbodyext.calculate.study.table import SavedResultRef
@@ -53,6 +54,7 @@ from .models import (
 from .objects import Input
 from .particle_cache import ParticleCache, isolated_root
 from .study import Studies, Study
+from .visualization import VisualizationDiscovery, summarize
 
 if TYPE_CHECKING:
     from ._receipts import _Invocation
@@ -89,16 +91,26 @@ def decode_input(text: str, session: Any) -> tuple[SavedInput, Selection | None]
     return SavedInput(**value), selection
 
 
-def _value_summary(value: Any) -> dict[str, Any]:
-    return {
-        "type": type(value).__name__,
-        "shape": list(getattr(value, "shape_bins", getattr(value, "shape", ()))),
-        "units": str(getattr(value, "units", "")),
-    }
+def _value_summary(value: Any, signature: CalculatorSignature) -> dict[str, Any]:
+    summary: dict[str, Any] = {"type": type(value).__name__, **summarize(value, signature)}
+    if "viz" not in summary:
+        summary["shape"] = list(getattr(value, "shape_bins", getattr(value, "shape", ())))
+        summary["units"] = str(getattr(value, "units", ""))
+    return summary
 
 
 def _record_summary(summary: dict[str, Any], record: ResultRecord) -> str:
     summary.update(saved_at=record.created_at, calculator=record.pretty_key)
+    array = summary.pop("_array", None)
+    if array is not None or "viz" in summary or "viz_outputs" in summary:
+        files = dict(external_outputs(record.value))
+        if array is not None and () in files:
+            summary["viz"] = {"kind": "array", "output": [], **array}
+            summary["units"] = array["units"] or ""
+        products = [summary["viz"]] if "viz" in summary else summary.get("viz_outputs", ())
+        for product in products:
+            if encoded := files.get(tuple(product["output"])):
+                product.update(storage="hdf5", external=encoded["descriptor"])
     if grids := bin_summaries(record.value):
         summary["grids"] = grids
     return json.dumps(summary)
@@ -107,8 +119,8 @@ def _record_summary(summary: dict[str, Any], record: ResultRecord) -> str:
 class _TrackedStore(SQLAlchemyResultStore):
     """Record the already-encoded receipt before the owning store commits bytes."""
 
-    def __init__(self, engine: Any, repo_session: Any) -> None:
-        super().__init__(engine, create=False)
+    def __init__(self, engine: Any, repo_session: Any, *, codec: ValueCodec | None = None) -> None:
+        super().__init__(engine, create=False, codec=codec)
         self._session = repo_session
         self.pending: ContextVar[str | None] = ContextVar(f"save_{id(self)}", default=None)
 
@@ -141,6 +153,8 @@ class Database:
         driver selects psycopg 3. The target database must already exist.
     backend : SQLBackend, optional
         Override the URL dialect's policy for this instance and its adapters.
+    codec : ValueCodec, optional
+        Codec shared by result writes and reads. The default stores values inline.
     project : str
         Namespace for explicitly registered logical simulations.
     read_only : bool
@@ -158,6 +172,7 @@ class Database:
         path: str | os.PathLike[str] | URL,
         *,
         backend: SQLBackend | None = None,
+        codec: ValueCodec | None = None,
         project: str = "default",
         read_only: bool = False,
         journal_mode: str | None = None,
@@ -176,7 +191,7 @@ class Database:
             self._repo = AnalysisRepository(
                 self._engine, allow_path_inputs=True, loaders={"default": pynbody.load}, create=False
             )
-            self._store = _TrackedStore(self._engine, self._repo.session)
+            self._store = _TrackedStore(self._engine, self._repo.session, codec=codec)
             if not read_only:
                 with self._engine.begin() as connection:
                     self._backend.prepare_database(connection, journal_mode)
@@ -196,6 +211,11 @@ class Database:
     def _check(self) -> None:
         if self._closed:
             raise RuntimeError("database is closed")
+
+    @property
+    def codec(self) -> ValueCodec:
+        """Value codec configured for this database connection."""
+        return self._store.codec
 
     @property
     def read_only(self) -> bool:
@@ -351,6 +371,21 @@ class Database:
         from .result_queries import ResultDiscovery
 
         return ResultDiscovery(self)
+
+    @property
+    def volumes(self) -> VisualizationDiscovery:
+        """Browse Cartesian and Voronoi measurements without loading their fields."""
+        return VisualizationDiscovery(self, "volume")
+
+    @property
+    def images(self) -> VisualizationDiscovery:
+        """Browse scalar images and multiband products."""
+        return VisualizationDiscovery(self, "image")
+
+    @property
+    def observations(self) -> VisualizationDiscovery:
+        """Browse saved camera observations and named maps."""
+        return VisualizationDiscovery(self, "observation")
 
     @property
     def snapshots(self) -> Any:
@@ -630,7 +665,7 @@ class Database:
                     run_id=_run_id,
                     reused=False,
                     completed=False,
-                    summary_json=json.dumps(_value_summary(result.value)),
+                    summary_json=json.dumps(_value_summary(result.value, signature)),
                 )
             )
             session.flush()
@@ -955,7 +990,7 @@ class Database:
 
         # A live halo can be racing another first registration. Resolve the
         # direct caller's binding before beginning its invocation as usual.
-        summary = _record_summary(_value_summary(hit.value), record) if record is not None else None
+        summary = _record_summary(_value_summary(hit.value, signature), record) if record is not None else None
         bound = None
         if isinstance(source, Halo) and invocation is None:
             bound = self._record_input(desc)

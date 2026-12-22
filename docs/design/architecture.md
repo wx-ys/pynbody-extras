@@ -8,6 +8,12 @@ membership and the coordinate frame, then run the calculator through
 `EvalEngine`. Browsing catalogue metadata, result summaries or tree topology
 does not require particle data.
 
+[Visualization](../../pynbodyext/viz/README.md) assembles arrays, volume
+measurements and existing Calculator nodes. The observation Post owns the
+signed request. The database stores small field descriptions in result
+summaries. The optional HDF5 codec owns file access at the store boundary.
+See [ADR-045](../adr/0045-visualization-and-field-storage.md).
+
 ## Dependency graph
 
 The diagrams show selected direct imports grouped by subsystem. Arrows point

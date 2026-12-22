@@ -4,6 +4,7 @@
 
 `pynbodyext` 通过可组合的 calculator、分箱 profile 和可直接发布的二维图来扩展
 [pynbody](https://github.com/pynbody/pynbody)。
+通过 `pynbodyext.viz` 统一使用[模拟场景、相机观测和大数组](pynbodyext/viz/README.zh-CN.md)。
 
 **注意：项目仍在积极开发中，欢迎反馈和贡献！**
 

@@ -22,6 +22,15 @@ uv run --no-sync python examples/compare_galaxies.py
 
 ## 渲染 AREPO 快照
 
+用同一台相机[观测 AGORA 气体盘](viz_observation.py)。将面密度、密度加权视向速度
+和线性 RGB 保存到 SQLite 与 HDF5。重新打开后，比较施加 450 pc PSF 后的
+Gini 与配方重放结果。请使用 `store` 扩展和新的输出目录。
+详见[可视化指南](../pynbodyext/viz/README.zh-CN.md)。
+
+```sh
+uv run --no-sync python examples/viz_observation.py --output agora-observation
+```
+
 [render_volume.py](render_volume.py) 读取 `testdata/arepo/agora_100.hdf5`，
 对比面密度投影和按视向速度着色的有序体渲染。单位和视角选项见[体渲染指南](../docs/volume_rendering.zh-CN.md)。
 

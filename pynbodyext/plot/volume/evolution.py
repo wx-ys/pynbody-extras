@@ -4,7 +4,7 @@ from bisect import bisect_left
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from math import isfinite, ulp
-from typing import Any, Self
+from typing import Any, ClassVar, Self
 
 import numpy as np
 from pynbody import units
@@ -13,13 +13,13 @@ from pynbody.array import SimArray
 from pynbodyext.util.arrays import scalar_in_units
 from pynbodyext.util.camera import Camera
 
-from .animation import _Scene
+from .animation import Renderable
 from .render import RenderResult
 from .transfer import TransferFunction
 
 __all__ = ["EvolutionFrame", "VolumeSequence"]
 
-_Source = _Scene | Callable[[], _Scene]
+_Source = Renderable | Callable[[], Renderable]
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -35,6 +35,17 @@ class EvolutionFrame(RenderResult):
     time: SimArray
     source_indices: tuple[int, int]
     fraction: float
+
+    _viz_kind: ClassVar[str] = "evolution_frame_v1"
+
+    def to_dict(self) -> dict[str, Any]:
+        """Retain display blends and the snapshot coordinates that generated them."""
+        return {
+            **RenderResult.to_dict(self),
+            "time": self.time,
+            "source_indices": self.source_indices,
+            "fraction": self.fraction,
+        }
 
     @property
     def is_snapshot(self) -> bool:

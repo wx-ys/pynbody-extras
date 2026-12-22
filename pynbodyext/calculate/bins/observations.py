@@ -1,0 +1,266 @@
+"""Bind one physical camera to named scalar projections and optional linear RGB."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence  # noqa: TC003 - public annotations
+from dataclasses import dataclass, field, replace
+from typing import TYPE_CHECKING, Any, ClassVar, Self, cast
+
+import numpy as np
+
+from pynbodyext.calculate.nodes.base import CalculatorBase  # noqa: TC001 - public annotations
+from pynbodyext.calculate.nodes.post import BoundPost, Post
+from pynbodyext.calculate.store.measurements import Measurement
+from pynbodyext.util.camera import Camera
+
+from .images import ImagePlan, image_type  # noqa: F401 - resolve deferred annotations
+from .volumes import VolumeData, _volume_plot
+from .voronoi import VoronoiData
+
+if TYPE_CHECKING:
+    from pynbodyext.plot.image import ImageData
+    from pynbodyext.plot.volume import JointScene, MultibandImage, RenderResult, TransferFunction, VoronoiVolume
+else:
+    from typing import ForwardRef
+
+    ImageData = ForwardRef("image_type()")
+    JointScene = ForwardRef("_volume_plot().JointScene")
+    MultibandImage = ForwardRef("_volume_plot().MultibandImage")
+    RenderResult = ForwardRef("_volume_plot().RenderResult")
+    TransferFunction = ForwardRef("_volume_plot().TransferFunction")
+    VoronoiVolume = ForwardRef("_volume_plot().VoronoiVolume")
+
+# Preserve tuple order even though the portable dictionary codec sorts keys.
+_Projection = tuple[str, str, str, str | None]
+_RGB = ("R", "G", "B")
+
+
+def _name(value: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("Supply a nonempty field or output name.")
+    return value
+
+
+class Observation(Measurement):
+    """Detached images and the settings that produced them.
+
+    Coverage and transmittance refer to the optional linear render. Request
+    coverage(field) for a particular scientific column's finite path fraction.
+    """
+
+    images: dict[str, ImageData]
+    projections: tuple[_Projection, ...]
+    geometry: str
+    camera: dict[str, Any]
+    transfer: dict[str, Any] | None
+    bands: MultibandImage | None
+    coverage: np.ndarray | None
+    transmittance: np.ndarray | None
+
+    def image(self, name: str) -> ImageData:
+        """Select one named scientific map in image order."""
+        return self.images[name]
+
+    def band(self, name: str) -> ImageData:
+        """Select one linear render channel before display stretching."""
+        if self.bands is None:
+            raise ValueError("No rendered bands were requested.")
+        return self.bands[name]
+
+    def to_frame(self) -> RenderResult:
+        """Reassemble the linear render in its original RGB order."""
+        if self.bands is None or self.transmittance is None or self.coverage is None:
+            raise ValueError("No render was requested.")
+        rgb = np.stack([band.data for band in self.bands.values()], axis=-1)
+        return _volume_plot().RenderResult(Camera.from_dict(self.camera), rgb, self.transmittance, self.coverage)
+
+
+class ObservationPlan(BoundPost[Observation]):
+    """Replay a set of projections and bind a selected output to ImagePost."""
+
+    signature_name = "pynbodyext.calculate.ObservationPlan"
+
+    def image(self, name: str) -> ImagePlan:
+        """Select a requested scientific image."""
+        if _name(name) not in (item[0] for item in self.settings["request"]["projections"]):
+            raise KeyError(name)
+        return cast("ImagePlan", _SelectOutput(name)(self))
+
+    def band(self, name: str) -> ImagePlan:
+        """Select a linear band by its configured name."""
+        request = self.settings["request"]
+        if request["transfer"] is None:
+            raise ValueError("No rendered bands were requested.")
+        if _name(name) not in request["bands"]:
+            raise KeyError(name)
+        return cast("ImagePlan", _SelectOutput(name, True)(self))
+
+
+class RenderPlan(ObservationPlan):
+    """An observation recipe including a linear render."""
+
+    signature_name = "pynbodyext.calculate.RenderPlan"
+
+
+@dataclass(frozen=True)
+class _SelectOutput(Post[Observation, "ImageData"], name="observation_image"):
+    key: str
+    band: bool = False
+
+    def __post_init__(self) -> None:
+        _name(self.key)
+        if not isinstance(self.band, bool):
+            raise TypeError("The band selector must be a Boolean.")
+
+    def _node_type(self) -> type[ImagePlan]:
+        return ImagePlan
+
+    def process(self, value: Observation) -> ImageData:
+        return value.band(self.key) if self.band else value.image(self.key)
+
+
+@dataclass(frozen=True)
+class View:
+    """Immutable, JSON-compatible observation request for a single camera.
+
+    Pass a Calculator to bind this request as a Post, or apply it to a
+    measured volume. Scalar maps retain the independent projection rules of
+    their source and are unaffected by attenuation in the RGB render.
+    """
+
+    _viz_kind: ClassVar[str] = "view_v1"
+    camera: Camera
+    projections: tuple[_Projection, ...] = ()
+    transfer: TransferFunction | None = None
+    bands: tuple[str, ...] = _RGB
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.camera, Camera):
+            raise TypeError("Supply a Camera for the view.")
+        if self.transfer is not None and not isinstance(self.transfer, _volume_plot().TransferFunction):
+            raise TypeError("Supply a TransferFunction for rendering.")
+        if (
+            not isinstance(self.bands, (list, tuple))
+            or len(self.bands) != 3
+            or len({_name(b) for b in self.bands}) != 3
+        ):
+            raise ValueError("Supply three distinct band names in RGB order.")
+        object.__setattr__(self, "bands", tuple(self.bands))
+        outputs: set[str] = set()
+        validated: list[_Projection] = []
+        for item in self.projections:
+            if not isinstance(item, (list, tuple)) or len(item) != 4:
+                raise ValueError("Each projection requires an output, statistic, field and optional weight.")
+            output, statistic, field, weight = item
+            if _name(output) in outputs:
+                raise ValueError("Supply distinct projection names.")
+            if statistic not in ("integral", "mean", "coverage") or (weight is not None and statistic != "mean"):
+                raise ValueError("Choose integral, mean or coverage. Only means accept weights.")
+            outputs.add(output)
+            validated.append((output, statistic, _name(field), _name(weight) if weight is not None else None))
+        object.__setattr__(self, "projections", tuple(validated))
+
+    def integral(self, field: str = "values", *, name: str | None = None) -> Self:
+        """Add a path integral named after its field by default."""
+        item = (field if name is None else name, "integral", field, None)
+        return replace(self, projections=(*self.projections, item))
+
+    def mean(self, field: str = "values", *, weight: str | None = None, name: str | None = None) -> Self:
+        """Add a path mean, optionally weighted by a second field."""
+        item = (f"{field}_mean" if name is None else name, "mean", field, weight)
+        return replace(self, projections=(*self.projections, item))
+
+    def coverage(self, field: str = "values", *, name: str | None = None) -> Self:
+        """Add a map of the finite path fraction of the specified field."""
+        item = (f"{field}_coverage" if name is None else name, "coverage", field, None)
+        return replace(self, projections=(*self.projections, item))
+
+    def render(self, transfer: TransferFunction, *, bands: Sequence[str] = _RGB) -> Self:
+        """Include a linear RGB render with three optionally renamed channels."""
+        if self.transfer is not None:
+            raise ValueError("A view can request only one render.")
+        if transfer is None:
+            raise TypeError("Supply a TransferFunction for rendering.")
+        return replace(self, transfer=transfer, bands=tuple(bands))
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return detached settings for portable replay."""
+        return {
+            "version": 1,
+            "camera": self.camera.to_dict(),
+            "projections": self.projections,
+            "transfer": None if self.transfer is None else self.transfer.to_dict(),
+            "bands": self.bands,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Self:
+        """Restore one versioned request without importing classes by name."""
+        if (
+            not isinstance(data, dict)
+            or data.keys() != {"version", "camera", "projections", "transfer", "bands"}
+            or type(data["version"]) is not int
+            or data["version"] != 1
+            or not isinstance(data["projections"], (list, tuple))
+        ):
+            raise ValueError("Expected a version 1 observation request.")
+        transfer = None
+        if data["transfer"] is not None:
+            transfer = _volume_plot().TransferFunction.from_dict(data["transfer"])
+        return cls(Camera.from_dict(data["camera"]), tuple(data["projections"]), transfer, data["bands"])
+
+    def _check_outputs(self) -> None:
+        if not self.projections and self.transfer is None:
+            raise ValueError("Please request at least one projection or render.")
+
+    def __call__(self, source: CalculatorBase[Any, Any]) -> ObservationPlan:
+        """Bind the full request to a volume-producing Calculator."""
+        self._check_outputs()
+        return cast("ObservationPlan", _Observe(self.to_dict())(source))
+
+    def apply(self, value: VolumeData | VoronoiData | VoronoiVolume | JointScene) -> Observation:
+        """Measure the gas fields. Include any stellar layer only in the render."""
+        self._check_outputs()
+        renderer = value.scene() if isinstance(value, VoronoiData) else value
+        source = renderer.gas if isinstance(renderer, _volume_plot().JointScene) else renderer
+        if not isinstance(source, (VolumeData, _volume_plot().VoronoiVolume)):
+            raise TypeError("Supply a Cartesian volume, VoronoiData or a reusable VoronoiVolume.")
+        images = {
+            output: source.project(self.camera, field=field, statistic=statistic, weight_field=weight)
+            for output, statistic, field, weight in self.projections
+        }
+        frame = renderer.render(self.camera, self.transfer) if self.transfer is not None else None
+        return Observation(
+            images=images,
+            projections=self.projections,
+            geometry="cartesian" if isinstance(source, VolumeData) else "voronoi",
+            camera=self.camera.to_dict(),
+            transfer=None if self.transfer is None else self.transfer.to_dict(),
+            bands=None if frame is None else frame.multiband(self.bands),
+            transmittance=None if frame is None else frame.transmittance,
+            coverage=None if frame is None else frame.coverage,
+        )
+
+
+@dataclass(frozen=True)
+class _Observe(Post[Any, Observation], name="observe"):
+    """Sign only built-in settings. Scenes and live objects stay outside the recipe."""
+
+    request: dict[str, Any]
+    _view: View = field(init=False, repr=False)
+
+    def __post_init__(self) -> None:
+        configured = View.from_dict(self.request)
+        configured._check_outputs()
+        object.__setattr__(self, "_view", configured)
+
+    def _node_type(self) -> type[ObservationPlan]:
+        return ObservationPlan if self._view.transfer is None else RenderPlan
+
+    def process(self, value: Any) -> Observation:
+        return self._view.apply(value)
+
+
+def view(camera: Camera) -> View:
+    """Start an observation with the same physical camera for all outputs."""
+    return View(camera)

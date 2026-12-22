@@ -81,6 +81,7 @@ class Camera:
     """
 
     axes: ClassVar[tuple[str, str]] = ("horizontal", "vertical")
+    _viz_kind: ClassVar[str] = "camera_v1"
     edges: tuple[SimArray, SimArray]
     center: np.ndarray
     normal: np.ndarray
@@ -164,6 +165,58 @@ class Camera:
         camera = cls.__new__(cls)
         camera._initialize(center, normal, north, _pixels(width, resolution), depth, near)
         return camera
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return compact JSON-compatible parameters for exactly replaying these rays.
+
+        Positions and depths are in kpc. Width is the physical span for a slab
+        and the dimensionless tangent-plane span for a perspective view.
+        The original normal and north avoid round-off from normalizing twice.
+        """
+        center, normal, north, width, resolution, depth, near = self._recipe
+        return {
+            "version": 1,
+            "projection": self.projection,
+            "center": center,
+            "normal": normal,
+            "north": north,
+            "width": width,
+            "resolution": resolution,
+            "depth": depth,
+            "near": near,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Camera:
+        """Restore and validate parameters produced by to_dict."""
+        keys = ("center", "normal", "north", "width", "resolution", "depth", "near")
+        if (
+            not isinstance(data, dict)
+            or data.keys() != {"version", "projection", *keys}
+            or type(data["version"]) is not int
+            or data["version"] != 1
+        ):
+            raise ValueError("Expected a version 1 camera description.")
+        projection = "orthographic" if data["near"] is None else "perspective"
+        if data["projection"] != projection:
+            raise ValueError("Camera projection does not match its near distance.")
+        # Mixed Boolean / numeric lists otherwise silently become numbers
+        # during NumPy conversion. Only accept the normalized JSON shape.
+        for key, size in (("center", 3), ("normal", 3), ("north", 3), ("width", 2), ("resolution", 2)):
+            value = data[key]
+            if value is None and key == "north":
+                continue
+            if (
+                not isinstance(value, (list, tuple))
+                or len(value) != size
+                or any(type(x) not in (int, float) for x in value)
+            ):
+                raise ValueError(f"Expected {size} numbers for camera {key}.")
+        if type(data["depth"]) not in (int, float) or (
+            data["near"] is not None and type(data["near"]) not in (int, float)
+        ):
+            raise ValueError("Expected numeric camera distances in kpc.")
+        return cls._from_recipe(tuple(data[key] for key in keys))
 
     @property
     def resolution(self) -> tuple[int, int]:

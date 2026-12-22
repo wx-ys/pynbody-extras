@@ -19,6 +19,7 @@
 | Database | 协调 manual、auto 和 refresh。粒子读写在写事务外进行。载荷与元数据独立提交，恢复需要固定版本回执。 | [输入句柄、目录、成员与恢复](pynbodyext/database/REFERENCE.md) |
 | Study | 冻结的定义固定对象与计算顺序。StudyTable 保存可独立使用的观测及固定引用。SubLink 指针独立于目录成员关系定义树拓扑。 | [研究、时间线和粒子复用](pynbodyext/database/REFERENCE.md#database-studies-adr-021) |
 | ImageData | 二维图像按 y 行、x 列排列。带类型的分箱网格按 x、y 排列。图像适配层负责转换。 | [几何、操作与展示](pynbodyext/plot/image/REFERENCE.md) |
+| Scene 与 Observation | 场景适配测量值或 Calculator。固定的 View 定义具名科学图和可选的线性波段。存储的 Observation 保留相机与传递设置。 | [可视化与文件存储](pynbodyext/viz/README.zh-CN.md) |
 
 [ADR-032](docs/adr/0032-flat-packages-and-sql-backends.md) 记录导入迁移。
 计算框架、科学模块和独立结果表均能脱离 SQLAlchemy 使用。根包延迟导出 Database 与 StudyTable。

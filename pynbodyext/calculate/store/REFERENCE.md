@@ -4,6 +4,22 @@
 
 Paths in this glossary are relative to the calculate package.
 
+## Visualization records
+
+`ValueCodec.encode_result` is the write hook for a ResultRecord and its
+retained named outputs. Ordinary encoding, hashing and signature work stay
+inline. A masked array retains its data, units, mask, fill value and hard-mask
+flag. Camera, View, TransferFunction, CameraPath, RenderResult and EvolutionFrame
+use registered constructors. An Observation is a Measurement.
+
+[HDF5Storage](../../viz/README.md) opts into external products above a byte
+threshold. The `viz_hdf5_v1` envelope holds a checked ExternalFileRef. The
+default decoder refuses to open it. Decoding a plain ExternalFileRef remains
+free of I/O. Pipeline outputs can share a root item through `root_item_v1`.
+Reopening a historical version requires retaining the corresponding file.
+
+## Identity and persistence
+
 - **`sim_signature`** — a pluggable address tuple describing *which* simulation
   object a result belongs to. Its tag says how far it can be trusted: `("sim",
   ...)` is stable across sessions, `("session", id(obj))` is valid in this

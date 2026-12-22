@@ -9,6 +9,7 @@ Read the guide for each affected area. It identifies the source files, contracts
 | Graph nodes, execution, bin queries or in-memory stores | [Calculate](calculate/AGENTS.md) |
 | Particle selection, frame changes or a scientific measurement | [Filters](filters/AGENTS.md), [transforms](transforms/AGENTS.md), [properties](properties/AGENTS.md) |
 | Gravity or image operations | [Gravity](gravity/AGENTS.md), [plotting](plot/AGENTS.md) |
+| Scene adapters and external visual products | [Visualization](viz/AGENTS.md) |
 | Save and recovery workflows, metadata or a database dialect | [Database](database/AGENTS.md), [ORM](orm/AGENTS.md), [SQL](sql/AGENTS.md) |
 | Shared types, arrays or dependency detection | [Utilities](util/AGENTS.md) |
 

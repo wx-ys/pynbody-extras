@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, NamedTuple, Self
+from typing import Any, ClassVar, NamedTuple, Self
 
 import numpy as np
 from matplotlib.colors import to_rgb
@@ -278,6 +278,74 @@ class TransferFunction:
     """
 
     _layers: tuple[_Layer | _DustLayer, ...] = ()
+    _viz_kind: ClassVar[str] = "transfer_v1"
+
+    def to_dict(self) -> dict[str, Any]:
+        """Describe ordered layers with resolved colours and physical thresholds.
+
+        The JSON-compatible description stores three dust coefficients in
+        kpc² per solar mass. Other unit-bearing thresholds keep their strings.
+        """
+        layers = []
+        for layer in self._layers:
+            params: dict[str, Any]
+            if isinstance(layer, _DustLayer):
+                params = {"kind": "dust", "field": layer.field, "kappa_kpc2_per_msol": layer.kappa}
+                if layer.weight is not None:
+                    params.update(metallicity_field=layer.weight, dust_to_metals=layer.dust_to_metals)
+            else:
+                params = {"strength": float(layer.strength)}
+                if layer.reference is not None:
+                    params["reference"] = _quantity(layer.reference, "reference", positive=True)
+                if layer.color is None:
+                    params.update(kind="opacity", field=layer.weight, log=layer.log)
+                else:
+                    params.update(color=tuple(map(float, layer.color)), weight_field=layer.weight)
+                    if layer.field is None:
+                        params.update(kind="constant")
+                    elif layer.bounds is not None:
+                        params.update(kind="tophat", field=layer.field, lower=layer.bounds[0], upper=layer.bounds[1])
+                    else:
+                        params.update(
+                            kind="gaussian", field=layer.field, center=layer.center, sigma=layer.sigma, log=layer.log
+                        )
+            layers.append(params)
+        return {"version": 1, "layers": layers}
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Self:
+        """Replay only the five supported layer builders with their normal validation."""
+        if (
+            not isinstance(data, dict)
+            or data.keys() != {"version", "layers"}
+            or type(data["version"]) is not int
+            or data["version"] != 1
+            or not isinstance(data["layers"], (tuple, list))
+        ):
+            raise ValueError("Expected a version 1 transfer description.")
+        result = cls()
+        for layer in data["layers"]:
+            if not isinstance(layer, dict) or not isinstance(layer.get("kind"), str):
+                raise ValueError("Each transfer layer must specify its kind.")
+            params = layer.copy()
+            kind = params.pop("kind")
+            try:
+                if kind == "dust":
+                    kappa = SimArray(params.pop("kappa_kpc2_per_msol"), "kpc^2 Msol^-1")
+                    result = result.dust(kappa=kappa, **params)
+                elif kind == "opacity":
+                    result = result.opacity(**params)
+                elif kind == "constant":
+                    result = result.constant(**params)
+                elif kind == "tophat":
+                    result = result.tophat(**params)
+                elif kind == "gaussian":
+                    result = result.gaussian(**params)
+                else:
+                    raise ValueError(f"Unknown transfer layer kind {kind!r}.")
+            except (TypeError, KeyError) as exc:
+                raise ValueError(f"Invalid settings for transfer layer {kind!r}.") from exc
+        return result
 
     @property
     def fields(self) -> tuple[str, ...]:

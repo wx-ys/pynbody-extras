@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Protocol
+from typing import Any, ClassVar, Protocol
 
 import numpy as np
 from pynbody.array import SimArray
@@ -32,6 +32,12 @@ class RenderResult:
     rgb: np.ndarray
     transmittance: np.ndarray
     coverage: np.ndarray
+
+    _viz_kind: ClassVar[str] = "render_frame_v1"
+
+    def to_dict(self) -> dict[str, Any]:
+        """Expose all linear products and their camera for the portable value codec."""
+        return {"camera": self.camera, "rgb": self.rgb, "transmittance": self.transmittance, "coverage": self.coverage}
 
     def multiband(self, bands: Sequence[str] = ("R", "G", "B")) -> MultibandImage:
         """Expose the three linear RGB channels as named, uncalibrated ImageData views.

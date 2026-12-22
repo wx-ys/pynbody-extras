@@ -44,10 +44,24 @@ from .measurements import Measurement
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-__all__ = ["ValueCodec"]
+__all__ = ["ValueCodec", "external_outputs"]
+
+_VISUAL_VALUES = ("camera_v1", "transfer_v1", "camera_path_v1", "render_frame_v1", "evolution_frame_v1", "view_v1")
 
 # Wide scientific records can exceed NumPy's default 10,000-byte NPY header limit.
 _MAX_NPY_HEADER_SIZE = 1024 * 1024
+
+
+def external_outputs(
+    data: dict[str, Any], path: tuple[str, ...] = ()
+) -> Iterator[tuple[tuple[str, ...], dict[str, Any]]]:
+    """Find external product descriptors in a result without touching files."""
+    if data.get("__kind") == "viz_hdf5_v1":
+        yield path, data
+    elif data.get("__kind") == "dict":
+        for key, item in data["items"]:
+            if key["kind"] == "str":
+                yield from external_outputs(item, (*path, key["text"]))
 
 
 def _b64(data: bytes) -> str:
@@ -143,6 +157,10 @@ class ValueCodec:
         """Return a JSON-compatible dict describing ``value``."""
         return self._encode(value)
 
+    def encode_result(self, value: Any) -> dict[str, Any]:
+        """Encode at the store boundary. Only this hook may create external data files."""
+        return self.encode(value)
+
     def decode(self, data: dict[str, Any]) -> Any:
         """Reconstruct a value from a dict produced by :meth:`encode`."""
         if not isinstance(data, dict):
@@ -189,6 +207,21 @@ class ValueCodec:
             return {"__kind": "image_v1", "data": self._encode(value._image_payload())}
         if hasattr(type(value), "_multiband_payload"):
             return {"__kind": "multiband_v1", "data": self._encode(value._multiband_payload())}
+        viz_kind = getattr(type(value), "_viz_kind", None)
+        if viz_kind in _VISUAL_VALUES:
+            return {"__kind": viz_kind, "data": self._encode(value.to_dict())}
+        if np.ma.isMaskedArray(value):
+            # NumPy's default fill may exceed the dtype's range (e.g. uint8).
+            # Reconstruct it as a default, avoiding a lossy explicit cast.
+            fill = np.asarray(value.fill_value)
+            default = np.array_equal(fill, np.ma.default_fill_value(value))
+            return {
+                "__kind": "masked_array_v1",
+                "data": self._encode(value.data),
+                "mask": self._encode(np.ma.getmask(value)),
+                "fill": self._encode(None if default else fill),
+                "hard": bool(value.hardmask),
+            }
         if isinstance(value, np.ndarray):
             field_payload = getattr(type(value), "_field_payload", None)
             if field_payload is not None and bool(getattr(value, "shape_bins", ())):
@@ -287,7 +320,9 @@ class ValueCodec:
         cls = type(value)
         return {"__kind": "opaque", "type": f"{cls.__module__}.{cls.__qualname__}", "pickle_b64": _b64(payload)}
 
-    def _encode_dict(self, value: dict[Any, Any]) -> list[tuple[dict[str, Any], dict[str, Any]]]:
+    def _encode_dict(
+        self, value: dict[Any, Any], *, results: bool = False
+    ) -> list[tuple[dict[str, Any], dict[str, Any]]]:
         """Encode a dict with typed tags for scalar and literal tuple keys.
 
         JSON object keys are always strings, so to round-trip an ``int``,
@@ -296,8 +331,9 @@ class ValueCodec:
         stable regardless of key type.
         """
         items: list[tuple[dict[str, Any], dict[str, Any]]] = []
+        encode = self.encode_result if results else self._encode
         for key, item in value.items():
-            items.append((self._encode_dict_key(key), self._encode(item)))
+            items.append((self._encode_dict_key(key), encode(item)))
         items.sort(key=lambda pair: (pair[0]["kind"], pair[0]["text"]))
         return items
 
@@ -388,6 +424,18 @@ class ValueCodec:
             return make_node("image_v1", self._decode(data["data"]))
         if kind == "multiband_v1":
             return make_node("multiband_v1", self._decode(data["data"]))
+        if kind in _VISUAL_VALUES:
+            return make_node(kind, self._decode(data["data"]))
+        if kind == "masked_array_v1":
+            return np.ma.array(
+                self._decode(data["data"]),
+                mask=self._decode(data["mask"]),
+                fill_value=self._decode(data["fill"]),
+                hard_mask=data["hard"],
+                copy=False,
+            )
+        if kind == "viz_hdf5_v1":
+            raise ValueError("External visualization data requires an explicit HDF5Storage codec and directory.")
         if kind == "bin_field_v1":
             return make_node("saved_bins", data["grid"])["field"]
         if kind == "bins_v1":

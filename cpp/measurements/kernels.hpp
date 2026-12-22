@@ -10,6 +10,7 @@ void register_grid_projection(pybind11::module_& m);
 void register_volume(pybind11::module_& m);
 void register_volume_ops(pybind11::module_& m);
 void register_multiband(pybind11::module_& m);
+void register_viz_arrays(pybind11::module_& m);
 void register_transfer(pybind11::module_& m);
 void register_gradient_moments(pybind11::module_& m);
 void register_stellar(pybind11::module_& m);

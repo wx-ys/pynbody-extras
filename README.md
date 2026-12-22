@@ -4,6 +4,7 @@
 
 `pynbodyext` extends [pynbody](https://github.com/pynbody/pynbody) with composable
 calculators, binned profiles and ready-to-publish 2-D maps.
+Explore [simulation scenes, camera observations and large arrays](pynbodyext/viz/README.md) with `pynbodyext.viz`.
 
 **Note: This project is under active development. Feedback and contributions are welcome!**
 

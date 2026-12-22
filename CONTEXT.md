@@ -22,6 +22,7 @@ Use the following detailed contracts only for the layers you change.
 | Database | Coordinates manual, auto and refresh calls. Particle IO stays outside write transactions. Payload and metadata commits are independent. Recovery requires a pinned receipt. | [Input handles, catalogues, members and recovery](pynbodyext/database/REFERENCE.md) |
 | Study | A frozen definition fixes exact objects and ordered calculations. StudyTable is a detached observation with pinned references. SubLink pointers define tree topology independently of catalogue membership. | [Studies, timelines and particle reuse](pynbodyext/database/REFERENCE.md#database-studies-adr-021) |
 | ImageData | A 2-D image uses row y, column x. A typed bin grid uses x, y. The image adapter owns conversion. | [Geometry, operations and display](pynbodyext/plot/image/REFERENCE.md) |
+| Scene and Observation | A scene adapts a measured value or Calculator. A fixed View defines named scientific maps and optional linear bands. A saved Observation retains the camera and transfer settings. | [Visualization and file storage](pynbodyext/viz/README.md) |
 
 [ADR-032](docs/adr/0032-flat-packages-and-sql-backends.md) records the import
 migration. The calculation package, scientific modules and detached tables can

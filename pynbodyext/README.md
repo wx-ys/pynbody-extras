@@ -13,6 +13,7 @@
 | Calculate gravitational potentials or accelerations | `pynbodyext.gravity` | [Gravity](gravity/README.md) and [native implementation](../cpp/README.md) |
 | Follow progenitors and draw a tree | `SubLinkTree` and `plot_merger_tree` | [Tree topology](sublink.py), [HDF5 input](_sublink_io.py) and [plots](plot/README.md) |
 | Process and display a map | `ImageData` | [Image operations](plot/image/README.md) |
+| Observe simulations, arrays and saved volumes | `viz.scene`, `viz.view`, `viz.HDF5Storage` | [Visualization](viz/README.md) |
 | Find a field, match IDs or check native support | `get_array`, `match_ids` and `native_import_error` | [Utility modules](util/README.md) |
 
 ## Follow one result

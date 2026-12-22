@@ -55,6 +55,7 @@ _LAYERS = {
     "pynbodyext.sql": "sql",
     "pynbodyext.orm": "orm",
     "pynbodyext.database": "database",
+    "pynbodyext.viz": "viz",
 }
 _ORDER = tuple(dict.fromkeys(_LAYERS.values()))
 

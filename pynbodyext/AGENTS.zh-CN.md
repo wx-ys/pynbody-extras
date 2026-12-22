@@ -9,6 +9,7 @@
 | 计算节点、执行、分箱查询或内存存储 | [计算框架](calculate/AGENTS.zh-CN.md) |
 | 粒子选择、参考系或科学测量 | [筛选](filters/AGENTS.zh-CN.md)、[变换](transforms/AGENTS.zh-CN.md)、[物理量](properties/AGENTS.zh-CN.md) |
 | 引力或图像操作 | [引力](gravity/AGENTS.zh-CN.md)、[绘图](plot/AGENTS.zh-CN.md) |
+| 场景适配和外置可视化产品 | [可视化](viz/AGENTS.zh-CN.md) |
 | 保存与恢复、元数据或数据库方言 | [Database](database/AGENTS.zh-CN.md)、[ORM](orm/AGENTS.zh-CN.md)、[SQL](sql/AGENTS.zh-CN.md) |
 | 共享类型、数组或依赖探测 | [通用工具](util/AGENTS.zh-CN.md) |
 

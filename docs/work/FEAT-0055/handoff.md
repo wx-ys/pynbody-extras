@@ -54,3 +54,8 @@ sampled operations. Results depend on hardware and workload. These measurements
 exclude rendering and I/O. Linux and macOS remain untested. New VolumePlan keys
 can require refilling caches. The old binding still replays. See the guide for
 the Gaussian support limit, gas membership, calibration and unit assumptions.
+
+## 2026-12-22 — Merge
+
+[PR #97](https://github.com/wx-ys/pynbody-extras/pull/97) merged into main at
+`7c174a6c706a4ba05032fba196e4daa423dd472c`. FEAT-0056 builds on these operations.

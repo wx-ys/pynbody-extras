@@ -1,0 +1,19 @@
+{
+  "id": "FEAT-0056",
+  "type": "feature",
+  "status": "review",
+  "title_en": "Unify visualization scenes, replayable observations and database field storage",
+  "title_zh": "统一可视化场景、可重放观测与数据库场存储",
+  "owner": "",
+  "issue": 0,
+  "created": "2026-12-22",
+  "updated": "2026-12-22",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": ["FEAT-0055", "FEAT-0054"],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

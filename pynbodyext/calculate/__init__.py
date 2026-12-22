@@ -214,6 +214,7 @@ from .bins import (
     ProfilePost,
     SavedBins,
     SubBinNDResult,
+    _visual_values as _visual_values,
     derived,
     has_axes,
     has_axis,
@@ -225,6 +226,7 @@ from .bins.gas_maps import ColumnCoverage
 from .bins.images import ImagePlan, Isophote, Noise, ProjectionImage, Smooth
 from .bins.kinematics import KinematicsPost, KinematicsResult
 from .bins.nodes import CurveJob, FieldJob, MapJob
+from .bins.observations import Observation, ObservationPlan, RenderPlan, View, view
 from .bins.profiles import ProfilePlan
 from .bins.stellar import AbundanceGradient, AbundanceGradientResult, SpinAngle
 from .bins.volumes import (
@@ -310,6 +312,11 @@ __all__ = [
     "Field2D",
     "Field3D",
     "VolumeData",
+    "Observation",
+    "ObservationPlan",
+    "RenderPlan",
+    "View",
+    "view",
     "VolumeGradient",
     "VolumePlan",
     "VolumePost",
