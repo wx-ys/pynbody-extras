@@ -132,6 +132,87 @@ delta = np.abs(a - b).max(axis=-1)
 print(delta.max(), np.count_nonzero(delta > 0.01))
 ```
 
+## 直接追踪气体单元
+
+当 `gas["pos"]` 保存网格生成点、每个场在各单元上有一个强度量时，可以使用
+`VoronoiVolume`。视野外的点也可能影响内部单元，提前筛掉这些点会改变剖分。
+下例保留 AGORA 快照中全部 119,065 个气体单元。
+
+```python
+from pathlib import Path
+import numpy as np
+import pynbody
+from pynbodyext.plot.volume import Camera, TransferFunction, VoronoiVolume
+
+source = Path("testdata/arepo/agora_100.hdf5")
+sim = pynbody.load(str(source))
+sim.physical_units()
+gas = sim.gas
+center = np.asarray(gas["pos"].in_units("kpc"))[np.argmin(gas["phi"])]
+mesh = VoronoiVolume.from_gas(gas, "rho")
+camera = Camera(center, [0, 0, 1], (36, 24), 36, (120, 80))
+column = mesh.project(camera, field="rho")
+
+indices, dl = mesh.chords(center - [0, 0, 18], center + [0, 0, 18])
+print(len(indices), dl.sum(), column.units)
+tf = TransferFunction().constant(
+    color="orange", weight_field="rho", reference="1e7 Msol kpc^-3"
+).opacity("rho", reference="1e7 Msol kpc^-3", strength=0.25)
+frame = mesh.render(camera, tf)
+frame.draw(white=4, softening=0.09)
+```
+
+中心射线有 64 段正长度弦段。`indices` 对应原始气体数组的行号。
+默认积分对密度乘以穿行长度求和，保留物理单位。`statistic="mean"` 按长度求均值，
+可再乘 `weight_field` 给出的正权重。`statistic="coverage"` 返回场值有限的路径占比。
+缺失值按透明处理。整条射线都没有有限样本时，覆盖率为零，标量积分为 NaN。
+
+索引复制坐标和指定的场。自备数组时可以用 `VoronoiVolume(positions, rho=density, speed=speed)`，
+每个点对应一个标量，长度以 kpc 或兼容单位给出。开放边界下，即使射线超出生成点的凸包，
+最近单元仍延伸到射线端点。周期快照需要显式传入 `boxsize=sim.properties["boxsize"]` 或
+三个方向的物理边长。带有快照换算信息的位置数组可解析宇宙学尺度因子和哈勃参数。
+位置、物理场、相机中心和盒长应采用一致的坐标系。
+
+追踪器在射线端点、候选生成点的中垂面上查询 k-d 树，定位最近单元发生变化的位置，
+无需指定采样步长。同一个点的不同周期映像在追踪过程中分别处理。
+这种方法重建输入生成点决定的欧氏 Voronoi 剖分，未读取模拟原有的面和梯度。
+射线跨越过多周期或每批穿过数百万个单元时，可能需要缩短射线或减小 batch_size。
+需要从图像估算质量时，应检查分辨率收敛性。穿过像素中心的射线只能采样单元的一部分投影面积。
+
+## 逐帧生成环绕动画
+
+```python
+from pynbodyext.plot.volume import CameraPath
+
+path = CameraPath.orbit(camera, frames=120, axis=(1, 0, 0))
+first = next(path.render(mesh, tf))
+rgb = first.to_rgb(white=4, softening=0.09)
+print(rgb.shape, path[30].normal)
+```
+
+正的旋转角按右手定则绕指定轴转动。默认旋转中心为正交相机的体积中心或透视相机中央射线的中点。
+可用 `pivot` 指定旋转中心。默认不包含最终角度，避免循环时重复一帧。
+要让一段开放圆弧包含终点，设置 `endpoint=True`。自定义轨迹可以用
+`CameraPath([camera_a, camera_b])`，各相机分辨率需相同。`path.render` 支持笛卡尔场和
+Voronoi 场，逐帧返回结果。传递函数既可固定，也可由相机动态生成。
+视向速度着色时需针对每台相机重新计算速度投影，单独切换传递函数不会改变原来的场值。
+
+[动画示例](../examples/animate_volume.py)围绕**同一快照**的 x 轴旋转。
+蓝、橙、乳白三个高斯窗的峰值分别对应 10⁵、5 × 10⁶ 和 2 × 10⁸ Msol/kpc³ 的密度，
+标准差均为 0.76 dex。各帧按密度加权，固定吸收系数的换算规则及反双曲正弦拉伸参数。
+画面覆盖 44 × 24.75 kpc，深度 36 kpc。将支持 libx264 的 FFmpeg 放入 PATH 后，
+可用下列命令生成六秒的循环动画。
+
+```sh
+uv run --no-sync python examples/animate_volume.py --width 320 --frames 144 --fps 24 --workers 5 --output agora-orbit.mp4
+```
+
+`--workers 1` 每次只处理一帧，并发工作线程越多，内存中的分批数据越多。
+不使用编码器时，`movie_frames` 可直接输出从上到下排列的 RGB 字节数组。
+输出文件名需未被占用。更新源码后，[重新编译扩展](../cpp/README.zh-CN.md)即可启用
+C++ 内核，加速笛卡尔穿格及两种体数据的有序发射合成。Voronoi 几何计算使用 SciPy。
+旧版扩展可回退到 NumPy 路径。
+
 ## 选择展示用系数
 
 TransferFunction 的每次构造操作都返回新对象。常数层、高斯窗和左闭右开的顶帽窗

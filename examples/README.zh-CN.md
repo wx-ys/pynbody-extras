@@ -28,3 +28,13 @@ uv run --no-sync python examples/compare_galaxies.py
 ```sh
 uv run --no-sync python examples/render_volume.py --output agora-volume.png
 ```
+
+## 环绕 Voronoi 单元
+
+[animate_volume.py](animate_volume.py) 直接追踪同一快照的全部气体生成点，按相机顺序逐帧输出。
+导出 MP4 需将支持 libx264 的 FFmpeg 放入 PATH。没有编码器时，可在运行 Voronoi 示例后
+使用[轨迹指南](../docs/volume_rendering.zh-CN.md#逐帧生成环绕动画)中的第一段代码。
+
+```sh
+uv run --no-sync python examples/animate_volume.py --frames 144 --fps 24 --workers 5 --output agora-orbit.mp4
+```
