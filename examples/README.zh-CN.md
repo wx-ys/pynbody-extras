@@ -38,3 +38,10 @@ uv run --no-sync python examples/render_volume.py --output agora-volume.png
 ```sh
 uv run --no-sync python examples/animate_volume.py --frames 144 --fps 24 --workers 5 --output agora-orbit.mp4
 ```
+
+[evolve_volume.py](evolve_volume.py) 在同一视角下渲染梯度重建的气体和经前景吸收的星光。
+先用一份快照试运行，再传入同一次模拟的[多个快照](../docs/evolving_volumes.zh-CN.md)查看时间演化。
+
+```sh
+uv run --no-sync python examples/evolve_volume.py testdata/arepo/agora_100.hdf5 --output agora-joint
+```

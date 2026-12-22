@@ -210,8 +210,9 @@ uv run --no-sync python examples/animate_volume.py --width 320 --frames 144 --fp
 `--workers 1` 每次只处理一帧，并发工作线程越多，内存中的分批数据越多。
 不使用编码器时，`movie_frames` 可直接输出从上到下排列的 RGB 字节数组。
 输出文件名需未被占用。更新源码后，[重新编译扩展](../cpp/README.zh-CN.md)即可启用
-C++ 内核，加速笛卡尔穿格及两种体数据的有序发射合成。Voronoi 几何计算使用 SciPy。
-旧版扩展可回退到 NumPy 路径。
+C++ 内核，加速笛卡尔和 Voronoi 网格的穿胞及有序发射合成。旧版扩展缺少的内核由
+NumPy 或 SciPy 补足。Voronoi 射线端点等距且归属不明确时回退到 SciPy。
+添加梯度和恒星光源、用固定相机跟踪同一次模拟的操作见[星气联合渲染与多快照演化](evolving_volumes.zh-CN.md)。
 
 ## 选择展示用系数
 

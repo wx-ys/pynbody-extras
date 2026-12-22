@@ -244,8 +244,11 @@ Use `--workers 1` to render one frame at a time. More workers retain additional
 batches in memory. Use `movie_frames` to obtain top-down RGB bytes directly
 without an encoder. Choose a fresh output filename. To access the new C++
 kernels after updating a checkout, [rebuild the extension](../cpp/README.md).
-They accelerate ordered Cartesian crossings and emission for both volume
-types. Voronoi geometry uses SciPy. Older extensions use the NumPy fallback.
+They accelerate ordered crossings and emission for both Cartesian and
+Voronoi volumes. Older extensions use NumPy or SciPy for missing kernels.
+Ambiguous Voronoi endpoint ties fall back to SciPy. See
+[reconstruction, stars and time sequences](evolving_volumes.md) to add
+gradients and stellar sources or follow a run with a fixed camera.
 
 ## Choose visual coefficients
 

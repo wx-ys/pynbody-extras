@@ -241,6 +241,7 @@ PYBIND11_MODULE(_native, m) {
     measurements::register_ellipsoid(m);
     measurements::register_grid_projection(m);
     measurements::register_volume(m);
+    measurements::register_voronoi(m);
     measurements::register_ppv(m);
     measurements::register_deposition(m);
     measurements::register_clumps(m);

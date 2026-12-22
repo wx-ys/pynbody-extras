@@ -42,3 +42,11 @@ also works without an encoder when used after its Voronoi example.
 ```sh
 uv run --no-sync python examples/animate_volume.py --frames 144 --fps 24 --workers 5 --output agora-orbit.mp4
 ```
+
+Use [evolve_volume.py](evolve_volume.py) for reconstructed gas and attenuated
+stellar sources in the same view. Start with one snapshot. To follow a
+run in time, pass [multiple snapshots](../docs/evolving_volumes.md).
+
+```sh
+uv run --no-sync python examples/evolve_volume.py testdata/arepo/agora_100.hdf5 --output agora-joint
+```
