@@ -44,6 +44,8 @@ Python 负责粒子选择、单位换算和配方定义，C++ 处理数值数组
 
 修改后运行[分块测试](../tests/test_viz_dtfe_memory.py)、[共线积分](../tests/test_viz_mesh_lines.py)与 [Sibson 压力测试](../tests/test_viz_sibson_performance.py)。见 [ADR-049](../docs/adr/0049-periodic-mesh-memory.md) 与[独立进程基准](../benchmarks/compare/viz_mesh_scaling.py)。
 
+[稀疏采样](measurements/interpolation.cpp) 在一次遍历中将每行查询权重应用于多个物理量。非有限值只影响具有正权重的对应列。跨块累积全域支撑量时，为每个源点保留求和补偿项。调用期间须保持借用的输入不变。见 [ADR-050](../docs/adr/0050-shared-mesh-grids.md) 与[原生一致性测试](../tests/test_viz_multifield_native.py)。
+
 ## 重新编译与验证
 
 准备 C++17 编译器后，在仓库根目录运行以下命令。[setup.py](../setup.py) 会探测 OpenMP。

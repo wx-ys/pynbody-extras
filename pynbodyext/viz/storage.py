@@ -20,6 +20,7 @@ from pynbodyext.util.arrays import unit_label_for_storage
 
 from . import tiles
 from ._hdf5 import _dataset
+from .grid_io import write_grid
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -199,6 +200,10 @@ class HDF5Storage(ValueCodec):
         with path.open("rb") as handle:
             digest = hashlib.file_digest(handle, "sha256").hexdigest()
         return ExternalFileRef(str(path), _MEDIA, path.stat().st_size, digest)
+
+    def write_grid(self, source: Any, **options: Any) -> ExternalFileRef:
+        """Stream a measured mesh into a new file with the options of viz.write_grid."""
+        return write_grid(self.directory / f"viz-{uuid4().hex}.h5", source, **options)
 
     def read(self, ref: ExternalFileRef, *, region: _Region | None = None, fields: Sequence[str] | None = None) -> Any:
         """Read a verified version. A Cartesian crop has finite new boundaries."""

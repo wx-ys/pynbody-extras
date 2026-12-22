@@ -54,3 +54,7 @@ The second row is a single off-axis query in the 201-generator periodic 0.01 × 
 ### Verification
 
 Windows full suite passed 4,855 tests in 317.73 s. The fast suite passed 4,785 with 70 deselected. Ten existing warnings cover SQLite WAL and an empty particle selection. With the extension disabled, 65 focused tests passed with native and data cases excluded. Final targeted checks passed 40 tests including package guides and explicit midpoint owner checks. Standalone MSVC gravity tests, distribution versions, frozen lockfile, Ruff, both mypy runs and the bilingual documentation check passed.
+
+## 2026-12-22 — Merge
+
+Merged [#102](https://github.com/wx-ys/pynbody-extras/pull/102) as `3ecc7e36a227433bbdd8c783c4905095399e0017`. [FEAT-0061](../FEAT-0061/en.md) continues work on geometry reuse and blockwise output.

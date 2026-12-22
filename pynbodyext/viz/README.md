@@ -212,6 +212,28 @@ For repeated sampling, construct one interpolator and reuse it with `sample`, `m
 
 Sibson interpolation uses the same three-dimensional overlap definition for dense neighborhoods and off-axis queries along a line of generators. The C++ path clips slabs directly when exactly one coordinate varies. Such a line supports periodic DTFE through its transverse images. In a finite box use natural neighbors with explicit bounds for a line, since the sites have no three-dimensional hull. The reference Sibson implementation is intended for small checks. See the [scaling benchmark](../../benchmarks/compare/viz_mesh_scaling.py).
 
+### Reuse a mesh and stream a multi-field grid
+
+Continue with the measured scene above. Use `method="dtfe"` to reuse the Delaunay tessellation and locator instead. Both methods compute one sparse weight matrix per batch for all selected columns.
+
+```python
+index = scene.prepare_mesh(method="natural_neighbor")
+model = index.interpolate(fields={"T": "temp"}, masses={"rho": "mass"})
+samples = model.sample([[0, 1, 1], [4, 1, 1]])
+slices = viz.mesh_slices(model, cam)
+cube = viz.resample(model, resolution=(16, 12, 8))
+
+store = viz.HDF5Storage("grids")
+ref = store.write_grid(model, resolution=(32, 24, 16), block_shape=(8, 8, 8))
+crop = store.read(ref, fields=["rho"], region=(slice(0, 4), slice(4, 8), slice(0, 2)))
+```
+
+Map output names to input names, or supply a list of names to keep them. Each `fields` column uses point samples with its own units and missing values. Each `masses` column produces a density and defaults to a conservative grid. For a single channel, `model["T"]` reuses the same geometry. Pass the same selections to `viz.resample(measurement, ...)` for a replayable VolumePlan that can feed volume posts and Database measurements.
+
+Retain the scene or `viz.prepare_mesh(gas, method="dtfe")` across calls. Use `index.with_fields(temp=new_temperature)` only for unchanged sites in the original order. Prepare a new mesh after a change of positions, ordering or box. Periodic DTFE construction accepts `workers=4` on first preparation. Each simultaneous block needs its own working memory. The default is one worker.
+
+For a measured input, `viz.write_grid(path, model, ...)` writes a new file at an explicit path. The storage method shown above chooses the filename. Both return an ExternalFileRef. An xyz block bounds the output buffer and `batch_size` bounds the queries. A conservative write first sums each site's support over the entire domain, then fills the blocks and checks each total before publication. The default caches sparse rows in a temporary file alongside the output. Budget extra disk space for the weights or set `cache_weights=False` to recompute them. The source mesh, physical columns, axes and per-site totals remain in memory. A partial read produces a finite crop.
+
 ## Store large results
 
 Use an identified input such as a gas selection loaded from a snapshot. Choose bounds and camera coordinates for that snapshot. The [Database guide](../database/README.md) covers identities and discovery.

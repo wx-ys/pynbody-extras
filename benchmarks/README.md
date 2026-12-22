@@ -37,6 +37,17 @@ box volume and the integrated vertex density against total mass. The collinear
 case checks the weight sum for the first 1–16 queries of a fixed 201-site line
 in a 0.01 × 1 × 2 kpc box. Older kernels can take seconds per query.
 
+## Check a split AREPO gas snapshot
+
+[Snapshot mesh checks](compare/viz_snapshot_mesh.py) read the HDF5 shards and use the scaling attributes for coordinates, masses, velocities and internal energy. Inspect the input first.
+
+```sh
+uv run --no-sync python benchmarks/compare/viz_snapshot_mesh.py --snapshot /path/to/snapdir_198 --inspect
+uv run --no-sync python benchmarks/compare/viz_snapshot_mesh.py --snapshot /path/to/snapdir_198 --sites 24576 --queries 2048 --resolution 18 --block-shape 7 8 5 --batch-size 1024 --method both
+```
+
+The default sample contains 512 gas sites. A seeded subset changes the tessellation. The mass target is the selected gas mass. For all sites, use the gas count reported by inspection. Periodic DTFE accepts `--workers 4` if there is memory for four simultaneous blocks. The script compares joint and separate samples, periodic shifts, an in-memory grid, a temporary HDF5 grid and a partial read. Keep the resolution modest because this comparison retains the in-memory result.
+
 ## Compare two checkouts
 
 Use the same interpreter and snapshot for both runs. Install the development

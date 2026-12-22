@@ -34,6 +34,17 @@ uv run --no-sync python benchmarks/compare/viz_mesh_scaling.py --case collinear 
 DTFE 还核对盒体积和顶点密度的积分总质量。共线算例在 0.01 × 1 × 2 kpc 的周期盒内
 固定 201 个共线站点，取前 1 至 16 个查询点检验权重和。旧内核每个查询可能耗时数秒。
 
+## 用分文件 AREPO 气体快照核验
+
+[快照网格检查](compare/viz_snapshot_mesh.py) 读取 HDF5 分文件，并按数据集属性换算坐标、质量、速度与比内能。先检查输入。
+
+```sh
+uv run --no-sync python benchmarks/compare/viz_snapshot_mesh.py --snapshot /path/to/snapdir_198 --inspect
+uv run --no-sync python benchmarks/compare/viz_snapshot_mesh.py --snapshot /path/to/snapdir_198 --sites 24576 --queries 2048 --resolution 18 --block-shape 7 8 5 --batch-size 1024 --method both
+```
+
+默认选取 512 个气体生成元。固定种子抽样会改变剖分，守恒目标是所选气体的总质量。若需全量计算，将检查返回的气体点数传给 `--sites`。内存允许同时处理四个块时，可为周期 DTFE 传入 `--workers 4`。脚本对比分列与联合采样、周期平移、内存网格、临时 HDF5 网格及局部读回。对比时会保留内存版结果，宜选择适中的分辨率。
+
 ## 对比体与多波段后处理
 
 ```sh

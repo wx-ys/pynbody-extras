@@ -11,7 +11,7 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate import VolumeData
 from pynbodyext.plot.image import ImageData
-from pynbodyext.plot.volume import Camera, JointScene, MeshInterpolator, VoronoiVolume
+from pynbodyext.plot.volume import Camera, JointScene, MeshFields, MeshIndex, MeshInterpolator, VoronoiVolume
 from pynbodyext.plot.volume.transfer import _volume_kernel
 from pynbodyext.util.arrays import scalar_in_units
 from pynbodyext.util.rays import _bin_axis, _chords, _prepare
@@ -165,6 +165,16 @@ def _slice_source(
 ) -> tuple[VolumeData | VoronoiVolume, MeshInterpolator | None]:
     model = None
     volume: VolumeData | VoronoiVolume
+    if isinstance(source, MeshIndex):
+        if method != "reconstructed" or bounds is not None:
+            raise ValueError("The prepared mesh already specifies its method and bounds.")
+        source = MeshInterpolator(source, field=field, mass=mass)
+        field = mass = None
+    elif isinstance(source, MeshFields):
+        if field is None:
+            raise ValueError("Select a named field or use mesh_slices for all fields.")
+        source = source[field]
+        field = None
     if isinstance(source, MeshInterpolator):
         if method != "reconstructed" or any(x is not None for x in (field, mass, bounds)):
             raise ValueError("A prepared sampler already specifies the method, input and bounds.")
@@ -251,10 +261,18 @@ def mesh_slice(
         invalid = ~camera.valid_pixels.ravel()
         ids[invalid], output[invalid] = -1, np.nan
     labels = np.ascontiguousarray(ids.reshape(nx, ny).T)
+    units = model.site_values.units if model is not None else (grid if grid is not None else volume)[field].units
+    return _detector(camera, field, output, units, labels, _edges(labels, camera.projection == "panorama"))
+
+
+def _detector(
+    camera: Camera, field: str, output: np.ndarray, units: Any, labels: np.ndarray, boundaries: np.ndarray
+) -> MeshSlice:
+    nx, ny = camera.resolution
     x, y = camera.edges
     image = ImageData(
         data=output.reshape(nx, ny).T,
-        units=model.site_values.units if model is not None else (grid if grid is not None else volume)[field].units,
+        units=units,
         x_edges=np.asarray(x),
         y_edges=np.asarray(y),
         x_units=x.units,
@@ -263,4 +281,42 @@ def mesh_slice(
         y_label=camera.axes[1],
         label=field,
     )
-    return MeshSlice(image, labels, _edges(labels, camera.projection == "panorama"))
+    return MeshSlice(image, labels, boundaries)
+
+
+def mesh_slices(
+    source: MeshFields, camera: Camera, *, depth: Any = None, batch_size: int = 16384
+) -> dict[str, MeshSlice]:
+    """Sample all prepared channels with shared camera rays, weights and cell outlines."""
+    if not isinstance(source, MeshFields):
+        raise TypeError("Use interpolate with fields or masses to prepare a multi-field sampler.")
+    d = camera.depth / 2 if depth is None else scalar_in_units(depth, "kpc", "depth")
+    if not 0 <= d <= camera.depth:
+        raise ValueError("Choose a depth inside the camera.")
+    if type(batch_size) is bool or not isinstance(batch_size, (int, np.integer)) or batch_size < 1:
+        raise ValueError("Use a positive integer batch_size.")
+    nx, ny = camera.resolution
+    ids = np.empty(nx * ny, dtype=np.intp)
+    outputs = {key: np.empty(nx * ny) for key in source.names}
+    volume = source.geometry._volume
+    for first in range(0, nx * ny, batch_size):
+        stop = min(first + batch_size, nx * ny)
+        start, end = camera.rays(first, stop)
+        xyz = start + (end - start) * (d / camera.depth)
+        if volume._bounds is not None and (np.any(xyz < volume._bounds[0]) or np.any(xyz > volume._bounds[1])):
+            raise ValueError("Detector slice crosses finite Voronoi bounds.")
+        ids[first:stop], _ = volume._index._nearest(xyz)
+        for key, values in source.sample(xyz, batch_size=batch_size).items():
+            outputs[key][first:stop] = values
+    if camera.projection == "fisheye":
+        invalid = ~camera.valid_pixels.ravel()
+        ids[invalid] = -1
+        for data in outputs.values():
+            data[invalid] = np.nan
+    labels = np.ascontiguousarray(ids.reshape(nx, ny).T)
+    boundaries = _edges(labels, camera.projection == "panorama")
+    labels.flags.writeable = boundaries.flags.writeable = False
+    return {
+        key: _detector(camera, key, data, source[key].site_values.units, labels, boundaries)
+        for key, data in outputs.items()
+    }

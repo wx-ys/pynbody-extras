@@ -19,3 +19,5 @@ Compare fresh processes on fixed inputs. Check analytic geometry and independent
 ## Outcome
 
 Implemented [block construction and compact periodic lookup](../../adr/0049-periodic-mesh-memory.md), exact slab clipping and two directions of general cell clipping. The [benchmark](../../../benchmarks/compare/viz_mesh_scaling.py) measured a peak of 372 MiB for 300,000 sites, down from 1,209 MiB. This run traded some build and query time for memory. The 108-case stress sweep and a separate 16,385-site line passed. See the [handoff](handoff.md) for timing, error bounds and limits.
+
+Merged in [#102](https://github.com/wx-ys/pynbody-extras/pull/102). Follow-up work on shared geometry and disk grids is tracked in [FEAT-0061](../FEAT-0061/en.md).

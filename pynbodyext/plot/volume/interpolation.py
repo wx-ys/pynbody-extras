@@ -1,35 +1,29 @@
-"""Sample scalar fields on a physical mesh or remap site masses to Cartesian voxels."""
+"""Bind detached physical fields to reusable mesh geometry and sparse interpolation weights."""
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
+from copy import copy
 from functools import cached_property
-from math import fsum, prod
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import numpy as np
 from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.util.arrays import increasing_edges, lengths_in_kpc
+from pynbodyext.util.voronoi import scalar_column
 
 from . import _sibson
-from ._dtfe import DelaunayMesh
-from ._interpolation_weights import sample, support
+from ._interpolation_weights import sample, sample_many
+from ._mesh_grid import MeshGrid, _positive
 from .cells import _domain
 from .voronoi import VoronoiVolume
 
-if TYPE_CHECKING:
-    from collections.abc import Iterator
-
 _Weights = tuple[np.ndarray, np.ndarray, np.ndarray]
 _Edges = tuple[np.ndarray, ...]
-_CACHE_BYTES = 64 << 20
-
-
-def _positive(value: Any) -> int:
-    if isinstance(value, (bool, np.timedelta64)) or not isinstance(value, (int, np.integer)) or value < 1:
-        raise ValueError("Use positive integer resolution and batch_size.")
-    return int(value)
+_Fields = tuple[tuple[str, str], ...]
+_RESERVED = ("axes", "edges", "include_rightmost", "periodic")
 
 
 def grid_spec(resolution: Any, edges: Any) -> tuple[tuple[int, ...] | None, tuple[tuple[float, ...], ...] | None]:
@@ -68,79 +62,95 @@ def _masses(column: SimArray) -> np.ndarray:
     return values
 
 
-def _centers(edges: _Edges, batch: int) -> Iterator[tuple[slice, np.ndarray, np.ndarray]]:
-    widths = tuple(np.diff(e) for e in edges)
-    mid = tuple(e[:-1] + w / 2 for e, w in zip(edges, widths, strict=True))
-    shape = tuple(map(len, mid))
-    count = prod(shape)
-    for start in range(0, count, batch):
-        stop = min(count, start + batch)
-        indices = np.unravel_index(np.arange(start, stop), shape)
-        xyz = np.column_stack([a[i] for a, i in zip(mid, indices, strict=True)])
-        dv = np.prod([a[i] for a, i in zip(widths, indices, strict=True)], axis=0)
-        if not np.all(np.isfinite(dv) & (dv > 0)):
-            raise ValueError("Voxel volumes must be finite and positive.")
-        yield slice(start, stop), xyz, dv
+def field_spec(fields: Any, masses: Any) -> tuple[_Fields, _Fields]:
+    """Freeze names or output-to-input mappings, including pairs from a saved Post."""
+    outputs: set[str] = set()
+
+    def normalize(selection: Any) -> _Fields:
+        if selection is None:
+            return ()
+        if isinstance(selection, Mapping):
+            selection = tuple(selection.items())
+        elif isinstance(selection, str):
+            selection = (selection,)
+        elif not isinstance(selection, Sequence):
+            raise TypeError("Use a sequence of field names or a mapping of output to source names.")
+        result = []
+        for item in selection:
+            if isinstance(item, str):
+                name = key = item
+            elif isinstance(item, (tuple, list)) and len(item) == 2:
+                name, key = item
+            else:
+                raise ValueError("Use named fields or pairs of output and source names.")
+            if not all(isinstance(s, str) and s.isidentifier() for s in (name, key)):
+                raise ValueError("Use field identifiers.")
+            if name in outputs or name in _RESERVED:
+                raise ValueError("Supply distinct output names separate from the grid geometry.")
+            outputs.add(name)
+            result.append((name, key))
+        return tuple(result)
+
+    columns, densities = normalize(fields), normalize(masses)
+    if not outputs:
+        raise ValueError("Select at least one field or mass column.")
+    return columns, densities
 
 
-class MeshInterpolator:
-    """Reusable, detached 3-D point sampler for a VoronoiVolume.
+class MeshIndex:
+    """Prepare one measured geometry for independent scalar and joint field bindings.
 
-    Choose method="natural_neighbor" (Sibson volume transfer) or "dtfe"
-    (linear Delaunay tetrahedra). Supply a scalar field, default "rho",
-    or mass="mass" for density estimated from site masses. A mass column
-    without units is in solar masses. Site coordinates are in physical kpc.
-
-    Natural neighbors on a finite mesh require bounds=(lower, upper).
-    DTFE has support on the convex hull. A periodic source uses all three
-    box lengths. Only explicit masses enable conservative Cartesian output.
+    The DTFE tree belongs to the Voronoi volume. Each binding snapshots only its
+    selected columns. With unchanged sites, with_fields accepts new arrays in
+    generator order. For changed positions or periods prepare a new volume.
     """
 
-    def __init__(
-        self,
-        volume: VoronoiVolume,
-        *,
-        method: str,
-        field: str | None = None,
-        mass: str | None = None,
-        bounds: Any = None,
-    ) -> None:
+    def __init__(self, volume: VoronoiVolume, *, method: str, bounds: Any = None, workers: int = 1) -> None:
         if not isinstance(volume, VoronoiVolume):
             raise TypeError("Supply a measured Voronoi volume.")
         if method not in ("natural_neighbor", "dtfe"):
             raise ValueError("Choose natural_neighbor or dtfe.")
-        if field is not None and mass is not None:
-            raise ValueError("Select either a scalar field or a mass column.")
-        key = mass if mass is not None else ("rho" if field is None else field)
-        if not isinstance(key, str) or not key:
-            raise ValueError("Use a nonempty scalar or mass column name.")
-        column = volume[key]
-        self._mass = None if mass is None else _masses(column)
+        if isinstance(workers, (bool, np.timedelta64)) or not isinstance(workers, (int, np.integer)) or workers < 1:
+            raise ValueError("Use a positive integer number of workers.")
+        if workers != 1 and (method != "dtfe" or volume._index.side is None):
+            raise ValueError("Multiple construction workers require a periodic DTFE mesh.")
         self._volume = volume
         self._index = volume._index
         self.method = method
-        self.field = key
         self._bounds = None
         self._tetra = None
         if method == "dtfe":
             if bounds is not None:
                 raise ValueError("DTFE uses the convex hull or periodic box. Omit bounds.")
-            self._tetra = DelaunayMesh(self._index)
+            self._tetra = volume._delaunay(int(workers))
         else:
             self._bounds = _domain(self._index, volume._bounds if bounds is None else bounds)
             if volume._bounds is not None and (
                 self._bounds is None or not np.array_equal(self._bounds, volume._bounds)
             ):
                 raise ValueError("Natural neighbor bounds must match the measured domain.")
-        if self._mass is None:
-            self.site_values = column.copy()
-        else:
-            with np.errstate(over="ignore", under="ignore"):
-                density = self._mass / np.asarray(self.site_volumes)
-            if not np.isfinite(density).all() or np.any((self._mass > 0) & (density == 0)):
-                raise ValueError("Unresolved mass density. Rescale the source.")
-            self.site_values = SimArray(density, "Msol kpc^-3", copy=False)
-        self.site_values.flags.writeable = False
+
+    def with_fields(self, **columns: Any) -> MeshIndex:
+        """Return a new binding context for arrays in the same physical site order."""
+        if not columns or any(not k.isidentifier() or k in ("sites", "boxsize") for k in columns):
+            raise ValueError("Supply named scalar columns in the original site order.")
+        result = copy(self)
+        volume = result._volume = copy(self._volume)
+        volume._fields = volume._fields.copy()
+        volume._gradients = {}
+        for name, data in columns.items():
+            volume._fields[name] = scalar_column(data, len(self._index.sites))
+        return result
+
+    def interpolate(
+        self, *, field: str | None = None, mass: str | None = None, fields: Any = None, masses: Any = None
+    ) -> MeshInterpolator | MeshFields:
+        """Bind a single sampler or several channels on this geometry."""
+        if fields is not None or masses is not None:
+            if field is not None or mass is not None:
+                raise ValueError("Choose field/mass or fields/masses, without mixing the two forms.")
+            return MeshFields(self, fields=fields, masses=masses)
+        return MeshInterpolator(self, field=field, mass=mass)
 
     @cached_property
     def site_volumes(self) -> SimArray:
@@ -151,23 +161,14 @@ class MeshInterpolator:
         data.flags.writeable = False
         return data
 
-    def _weights(self, points: np.ndarray) -> _Weights:
-        if self._tetra is not None:
-            return self._tetra.weights(points)
-        return _sibson.weights(self._index, points, self._bounds)
-
-    def sample(self, points: Any, *, batch_size: int = 4096) -> SimArray:
-        """Return one point estimate per (..., 3) position. Empty DTFE rows give NaN."""
-        batch = _positive(batch_size)
+    def weights(self, points: Any) -> _Weights:
+        """Return batch-local CSR rows for (n, 3) positions. Bare lengths use kpc."""
         xyz = lengths_in_kpc(points)
-        if xyz.shape[-1:] != (3,):
-            raise ValueError("Supply xyz positions with shape (..., 3).")
-        flat = np.ascontiguousarray(xyz.reshape(-1, 3))
-        values = np.empty(len(flat))
-        for first in range(0, len(flat), batch):
-            rows = slice(first, first + batch)
-            values[rows] = sample(self._weights(flat[rows]), np.asarray(self.site_values))
-        return SimArray(values.reshape(xyz.shape[:-1]), self.site_values.units, copy=False)
+        if xyz.ndim != 2 or xyz.shape[1] != 3:
+            raise ValueError("Supply xyz positions with shape (n, 3).")
+        if self._tetra is not None:
+            return self._tetra.weights(xyz)
+        return _sibson.weights(self._index, xyz, self._bounds)
 
     def _extent(self) -> np.ndarray:
         if self._index.side is not None:
@@ -196,104 +197,156 @@ class MeshInterpolator:
             raise ValueError("The grid extends outside finite natural neighbor bounds.")
         return False
 
+
+def _geometry(volume: VoronoiVolume | MeshIndex, method: str | None, bounds: Any) -> MeshIndex:
+    if isinstance(volume, MeshIndex):
+        if method is not None or bounds is not None:
+            raise ValueError("The prepared mesh already specifies its method and bounds.")
+        return volume
+    if method is None:
+        raise ValueError("Choose natural_neighbor or dtfe.")
+    return MeshIndex(volume, method=method, bounds=bounds)
+
+
+class MeshInterpolator:
+    """Sample one scalar column or the density of an explicit site mass column."""
+
+    def __init__(
+        self,
+        volume: VoronoiVolume | MeshIndex,
+        *,
+        method: str | None = None,
+        field: str | None = None,
+        mass: str | None = None,
+        bounds: Any = None,
+    ) -> None:
+        if field is not None and mass is not None:
+            raise ValueError("Select either a scalar field or a mass column.")
+        key = mass if mass is not None else ("rho" if field is None else field)
+        if not isinstance(key, str) or not key:
+            raise ValueError("Use a nonempty scalar or mass column name.")
+        self.geometry = _geometry(volume, method, bounds)
+        self._volume = self.geometry._volume
+        self.method = self.geometry.method
+        self.field = key
+        column = self._volume[key]
+        self._mass = None if mass is None else _masses(column)
+        if self._mass is None:
+            self.site_values = column.copy()
+        else:
+            with np.errstate(over="ignore", under="ignore"):
+                density = self._mass / np.asarray(self.site_volumes)
+            if not np.isfinite(density).all() or np.any((self._mass > 0) & (density == 0)):
+                raise ValueError("Unresolved mass density. Rescale the source.")
+            self.site_values = SimArray(density, "Msol kpc^-3", copy=False)
+        self.site_values.flags.writeable = False
+
+    @property
+    def site_volumes(self) -> SimArray:
+        """The physical support volume of each source basis."""
+        return self.geometry.site_volumes
+
+    def sample(self, points: Any, *, batch_size: int = 4096) -> SimArray:
+        """Sample (..., 3) positions. Return NaN outside a finite DTFE hull."""
+        return self.as_fields().sample(points, batch_size=batch_size)["values"]
+
+    def as_fields(self, name: str = "values") -> MeshFields:
+        """Expose this exact column snapshot as a named grid channel."""
+        if not isinstance(name, str) or not name:
+            raise ValueError("Use a nonempty output name.")
+        field_spec((name,), None)
+        return MeshFields._single(name, self)
+
     def cartesian(
         self, *, resolution: Any = None, edges: Any = None, conservative: bool | None = None, batch_size: int = 4096
     ) -> tuple[SimArray, _Edges, bool]:
-        """Return an xyz array, kpc edges and periodic flag for a Cartesian volume.
+        """Return a scalar xyz array, kpc edges and periodic flag."""
+        data, axes, periodic = self.as_fields().cartesian(
+            resolution=resolution, edges=edges, conservative=conservative, batch_size=batch_size
+        )
+        return data["values"], axes, periodic
 
-        By default a mass column gives a conservative density grid. A scalar
-        field gives center samples. A cropped point grid loses periodicity.
-        """
+
+class MeshFields:
+    """Several scalar samplers sharing one mesh and one stencil per point batch."""
+
+    def __init__(
+        self,
+        volume: VoronoiVolume | MeshIndex,
+        *,
+        method: str | None = None,
+        fields: Any = None,
+        masses: Any = None,
+        bounds: Any = None,
+    ) -> None:
+        columns, densities = field_spec(fields, masses)
+        self.geometry = _geometry(volume, method, bounds)
+        self._models = {name: MeshInterpolator(self.geometry, field=key) for name, key in columns}
+        self._models.update({name: MeshInterpolator(self.geometry, mass=key) for name, key in densities})
+
+    @classmethod
+    def _single(cls, name: str, model: MeshInterpolator) -> MeshFields:
+        result = cls.__new__(cls)
+        result.geometry = model.geometry
+        result._models = {name: model}
+        return result
+
+    def __getitem__(self, name: str) -> MeshInterpolator:
+        """Select a scalar sampler without rebuilding geometry or recopying columns."""
+        return self._models[name]
+
+    @property
+    def names(self) -> tuple[str, ...]:
+        """Output columns in sampling order."""
+        return tuple(self._models)
+
+    def sample(self, points: Any, *, batch_size: int = 4096) -> dict[str, SimArray]:
+        """Compute one weight matrix per batch and return separate unit-bearing arrays."""
         batch = _positive(batch_size)
+        xyz = lengths_in_kpc(points)
+        if xyz.shape[-1:] != (3,):
+            raise ValueError("Supply xyz positions with shape (..., 3).")
+        flat = np.ascontiguousarray(xyz.reshape(-1, 3))
+        columns = tuple(np.asarray(model.site_values) for model in self._models.values())
+        values = np.empty((len(columns), len(flat)))
+        for start in range(0, len(flat), batch):
+            rows = slice(start, start + batch)
+            csr = self.geometry.weights(flat[rows])
+            if len(columns) == 1:
+                values[0, rows] = sample(csr, columns[0])
+            else:
+                values[:, rows] = sample_many(csr, columns)
+        return {
+            name: SimArray(value.reshape(xyz.shape[:-1]), self[name].site_values.units, copy=False)
+            for name, value in zip(self.names, values, strict=True)
+        }
+
+    def grid(self, *, resolution: Any = None, edges: Any = None, conservative: bool | None = None) -> MeshGrid:
+        """Plan an xyz grid. Only explicit mass columns receive conservative remapping."""
+        has_mass = any(model._mass is not None for model in self._models.values())
         if conservative is None:
-            conservative = self._mass is not None
+            conservative = has_mass
         if not isinstance(conservative, bool):
             raise TypeError("conservative must be a Boolean.")
-        if conservative and self._mass is None:
+        if conservative and not has_mass:
             raise ValueError("A conservative remap requires an explicit mass column.")
         sizes, fixed = grid_spec(resolution, edges)
         if fixed is None:
             assert sizes is not None
             axes = tuple(
                 increasing_edges(np.linspace(a, b, n + 1), "edges")
-                for (a, b), n in zip(self._extent().T, sizes, strict=True)
+                for (a, b), n in zip(self.geometry._extent().T, sizes, strict=True)
             )
         else:
             axes = tuple(np.asarray(e) for e in fixed)
-        periodic = self._check_extent(axes, conservative)
-        shape = tuple(len(e) - 1 for e in axes)
-        output = np.empty(prod(shape))
-        if conservative:
-            self._remap(axes, batch, output)
-        else:
-            for rows, xyz, _ in _centers(axes, batch):
-                output[rows] = sample(self._weights(xyz), np.asarray(self.site_values))
-        return SimArray(output.reshape(shape), self.site_values.units, copy=False), axes, periodic
+        periodic = self.geometry._check_extent(axes, conservative)
+        return MeshGrid(self, axes, periodic, conservative)
 
-    def _remap(self, edges: _Edges, batch: int, output: np.ndarray) -> None:
-        """Integrate each discrete basis independently, keeping a bounded cache of sparse rows."""
-        assert self._mass is not None
-        norm = np.zeros_like(self._mass)
-        correction = np.zeros_like(norm)
-        cache: dict[int, _Weights] = {}
-        remaining = _CACHE_BYTES
-        for rows, xyz, dv in _centers(edges, batch):
-            csr = self._weights(xyz)
-            self._accumulate(csr, dv, norm, correction)
-            size = sum(a.nbytes for a in csr)
-            if size <= remaining:
-                cache[rows.start] = csr
-                remaining -= size
-        amplitudes = np.zeros_like(norm)
-        with np.errstate(over="ignore", under="ignore"):
-            np.divide(self._mass, norm, out=amplitudes, where=norm > 0)
-        lost = (self._mass > 0) & (norm > 0) & (amplitudes == 0)
-        if np.any(lost) or not np.all(np.isfinite(amplitudes)) or not np.all(np.isfinite(norm)):
-            raise ValueError("Unresolved mass support. Rescale the source or grid.")
-        missing = (norm == 0) & (self._mass > 0)
-        output.fill(0.0)
-        if np.any(missing):
-            self._deposit_missing(edges, output, missing)
-        subtotals = []
-        for rows, xyz, dv in _centers(edges, batch):
-            offsets, ids, w = cache.pop(rows.start) if rows.start in cache else self._weights(xyz)
-            result = sample((offsets, ids, w), amplitudes)
-            result[np.diff(offsets) == 0] = 0
-            output[rows] += result
-            subtotals.append(float(np.sum(output[rows] * dv)))
-        if not np.isclose(fsum(subtotals), self._mass.sum(), atol=0, rtol=2e-12):
-            raise ValueError("The grid cannot represent the input mass. Rescale the source or grid.")
-
-    @staticmethod
-    def _accumulate(csr: _Weights, dv: np.ndarray, norm: np.ndarray, correction: np.ndarray) -> None:
-        """Avoid a full site-sized reduction per small batch on large meshes."""
-        offsets, ids, w = csr
-        selected: slice | np.ndarray
-        if len(norm) > 8 * len(ids):
-            selected, local = np.unique(ids, return_inverse=True)
-            partial = support((offsets, local.ravel(), w), dv, len(selected))
-        else:
-            selected = slice(None)
-            partial = support(csr, dv, len(norm))
-        increment = partial - correction[selected]
-        old = norm[selected]
-        total = old + increment
-        correction[selected] = (total - old) - increment
-        norm[selected] = total
-
-    def _deposit_missing(self, edges: _Edges, output: np.ndarray, missing: np.ndarray) -> None:
-        """A coarse grid may miss the entire support of an individual basis."""
-        assert self._mass is not None
-        xyz = self._index.sites[missing]
-        if self._index.side is not None:
-            low = np.array([e[0] for e in edges])
-            xyz = (xyz - low) % self._index.side + low
-        cell = tuple(
-            np.clip(np.searchsorted(e, q, side="right") - 1, 0, len(e) - 2) for e, q in zip(edges, xyz.T, strict=True)
-        )
-        dv = np.prod([np.diff(e)[i] for e, i in zip(edges, cell, strict=True)], axis=0)
-        shape = tuple(len(e) - 1 for e in edges)
-        density = self._mass[missing] / dv
-        if not np.all(np.isfinite(density) & (density > 0)):
-            raise ValueError("Unresolved mass in a coarse voxel. Rescale the source or grid.")
-        np.add.at(output.reshape(shape), cell, density)
+    def cartesian(
+        self, *, resolution: Any = None, edges: Any = None, conservative: bool | None = None, batch_size: int = 4096
+    ) -> tuple[dict[str, SimArray], _Edges, bool]:
+        """Materialize a complete grid. Use viz.write_grid for larger targets."""
+        grid = self.grid(resolution=resolution, edges=edges, conservative=conservative)
+        ((_, block),) = grid.blocks(block_shape=grid.shape, batch_size=batch_size)
+        values = {name: SimArray(a, grid.units[name], copy=False) for name, a in block.items()}
+        return values, grid.edges, grid.periodic
