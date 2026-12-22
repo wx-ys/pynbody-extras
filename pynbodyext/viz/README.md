@@ -35,6 +35,36 @@ Bare lengths are kpc. Give edges in the same order as the input dimensions. Supp
 
 The camera looks through four cells of unit depth with densities 1, 2, 3 and 4. Each pixel has column density 10 Msol/kpc². The weighted mean uses density times path length. `obs.image("rho_coverage")` measures the valid path fraction for that field. `obs.coverage` and `obs.transmittance` describe the optional render. Scientific projections are independent of RGB opacity. `obs.band("R")` is linear. Stretch only for display. `viz.View.from_dict(request.to_dict())` restores the settings, including the camera and transfer function.
 
+## Query distributions along a ray
+
+Use `View.query(*keys)` on a Cartesian grid, a Voronoi mesh or a measured leaf grid. Each key becomes the output name. The following example continues with the four equal-length cells above.
+
+```python
+keys = ("rho.mean", "rho.disp", "rho.p16", "rho.p50", "rho.p84", "rho.rms", "rho.skewness")
+maps = viz.scene(volume).observe(viz.view(cam).query(*keys))
+width = maps.image("rho.p84").data - maps.image("rho.p16").data
+np.testing.assert_allclose(maps.image("rho.p50").data, 2.0)
+np.testing.assert_allclose(width, 3.0)
+
+request = viz.view(cam).query("temp.disp@rho", "temp.p84.5@rho", "rho.peak_depth")
+sigma = viz.scene(volume).observe(request).image("temp.disp@rho")
+```
+
+| Query suffix | Operation |
+| --- | --- |
+| mean, disp or dispersion or std, variance, rms, skewness | Population moments. Skewness is dimensionless and undefined at zero variance. |
+| p0 through p100, med or median | Inverse cumulative path distribution. Decimal percentages are allowed. |
+| weight_integral | Effective path weight for the finite field. |
+| integral, coverage, min or minimum, max or maximum, peak_depth | Unweighted path operations. |
+
+Only the first three rows accept `@weight`. Ordinary weights are physical lengths. With `@rho` each constant piece contributes density times length. Use finite nonnegative weights. Zero weight contributes no mass and a distribution with no support yields NaN. Reconstructed weights contribute only on their positive intervals. Supply a transformed scalar explicitly. Particle sums, transform pipelines and custom bin statistics have no implicit camera mapping. Existing field lookups stay literal. Call `view.percentile("temp", 84.5, weight="rho", name="hot")` to choose a different name.
+
+At percentage q, take the lowest value at which cumulative weight reaches q percent. Endpoints give the limits of positive support. Constant plateaus retain their full probability, so splitting a uniform cell preserves the result. With equal depths and values 1 through 4 the camera median is 2. BinND and SPH retain their sample interpolation convention. The same key can therefore represent different sampling measures.
+
+Linear reconstruction splits each chord at limiter and weight crossings. The cumulative measure between consecutive field values is quadratic. The optional C++ extension shares sorted endpoints for percentiles of the same field and weight. Three-point Gaussian quadrature integrates the weighted third moment. Rebuild the extension to accelerate percentile queries. Older wheels use the Python fallback.
+
+Use one unit-bearing array per input column for X-ray maps, leaf deposition and transfer profiles. Convert individual quantities before stacking. Region lengths must be unmasked. When comparing layers, supply each image's own cosmological conversion context. For sparse tile previews with linear or log scaling, automatic limits settle on the first usable range. Choose explicit bounds to fix the same scale across files.
+
 ## Measure dispersion and locate peaks
 
 Use the [AREPO reader](../../docs/arepo.md) for a split snapshot. The [gas kinematics example](../../examples/viz_arepo.py) checks that excluded generators cannot affect the camera. For the Cartesian volume above, the densest cell spans depths 3 to 4 kpc. Its midpoint is 3.5 kpc from the near plane.

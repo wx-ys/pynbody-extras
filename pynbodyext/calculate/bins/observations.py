@@ -14,6 +14,7 @@ from pynbodyext.calculate.store.measurements import Measurement
 from pynbodyext.util.camera import Camera
 
 from .images import ImagePlan, image_type  # noqa: F401 - resolve deferred annotations
+from .statistics import PIPELINE_PARSER, Percentile
 from .volumes import VolumeData, _volume_plot
 from .voronoi import VoronoiData
 
@@ -33,7 +34,8 @@ else:
 # Preserve tuple order even though the portable dictionary codec sorts keys.
 _Projection = tuple[str, str, str, str | None]
 _RGB = ("R", "G", "B")
-_WEIGHTED = ("mean", "variance", "std", "weight_integral")
+_WEIGHTED = ("mean", "variance", "std", "weight_integral", "rms", "skewness")
+_ALIASES = {"disp": "std", "dispersion": "std", "min": "minimum", "max": "maximum", "med": "p50", "median": "p50"}
 _UNWEIGHTED = ("integral", "coverage", "minimum", "maximum", "peak_depth")
 
 
@@ -157,8 +159,13 @@ class View:
             if _name(output) in outputs:
                 raise ValueError("Supply distinct projection names.")
             if statistic not in (*_WEIGHTED, *_UNWEIGHTED):
-                raise ValueError(f"Unknown projection statistic {statistic!r}.")
-            if weight is not None and statistic not in _WEIGHTED:
+                if (
+                    not isinstance(statistic, str)
+                    or not statistic.startswith("p")
+                    or Percentile.valid(statistic) is None
+                ):
+                    raise ValueError(f"Unknown projection statistic {statistic!r}.")
+            if weight is not None and statistic in _UNWEIGHTED:
                 raise ValueError(f"{statistic} does not accept a weight.")
             outputs.add(output)
             validated.append((output, statistic, _name(field), _name(weight) if weight is not None else None))
@@ -169,6 +176,49 @@ class View:
             name = field if statistic == "integral" else f"{field}_{statistic}"
         item = (name, statistic, field, weight)
         return replace(self, projections=(*self.projections, item))
+
+    def query(self, *keys: str) -> Self:
+        """Append named field.statistic[@weight] maps with positive path weights.
+
+        Percentiles invert the cumulative path measure. Use explicit fields for
+        transforms and integral for column integrals. Keys remain output names.
+        """
+        if not keys:
+            raise ValueError("Supply at least one projection query.")
+        items = []
+        for key in keys:
+            parsed = PIPELINE_PARSER.split(_name(key))
+            if parsed is None or key.count("@") > 1 or any(c.isspace() for c in key):
+                raise ValueError(f"Expected field.statistic[@weight], got {key!r}.")
+            field, transforms, token, weight = parsed
+            if transforms:
+                raise ValueError(f"Projection queries require an explicit scalar field, got {key!r}.")
+            mode = _ALIASES.get(token.lower(), token.lower())
+            items.append((key, mode, field, weight))
+        return replace(self, projections=(*self.projections, *items))
+
+    def percentile(self, field: str, percentile: float, *, weight: str | None = None, name: str | None = None) -> Self:
+        """Invert the cumulative weighted path at a percentage from 0 through 100."""
+        if (
+            isinstance(percentile, (bool, np.timedelta64))
+            or not isinstance(percentile, (int, float, np.integer, np.floating))
+            or not 0 <= percentile <= 100
+        ):
+            raise ValueError("Expected a finite percentile in [0, 100].")
+        token = np.format_float_positional(float(percentile) or 0.0, trim="-")
+        return self._add(f"p{token}", field, name, weight)
+
+    def median(self, field: str = "values", *, weight: str | None = None, name: str | None = None) -> Self:
+        """Return the lowest field value reaching half the positive path weight."""
+        return self.percentile(field, 50, weight=weight, name=f"{field}_median" if name is None else name)
+
+    def rms(self, field: str = "values", *, weight: str | None = None, name: str | None = None) -> Self:
+        """Add the root mean square in field units."""
+        return self._add("rms", field, name, weight)
+
+    def skewness(self, field: str = "values", *, weight: str | None = None, name: str | None = None) -> Self:
+        """Add the dimensionless third standardized population moment."""
+        return self._add("skewness", field, name, weight)
 
     def integral(self, field: str = "values", *, name: str | None = None) -> Self:
         """Add a path integral named after its field by default."""

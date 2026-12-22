@@ -35,6 +35,36 @@ linear_frame = obs.to_frame()
 
 相机穿过四个深度为 1 的单元，密度依次为 1、2、3、4。每个像素的柱密度是 10 Msol/kpc²。加权平均以密度乘路径长度为权重。`obs.image("rho_coverage")` 表示该场的有效路径比例。`obs.coverage` 和 `obs.transmittance` 描述可选的渲染结果。RGB 消光不影响科学投影。`obs.band("R")` 是线性通道，显示时再拉伸。`viz.View.from_dict(request.to_dict())` 可恢复相机、传递函数和观测设置。
 
+## 查询沿射线的分布
+
+笛卡尔网格、Voronoi 网格和已测量的叶网格都支持 `View.query(*keys)`。每个查询键同时是输出名。下面沿用前面的四个等长单元。
+
+```python
+keys = ("rho.mean", "rho.disp", "rho.p16", "rho.p50", "rho.p84", "rho.rms", "rho.skewness")
+maps = viz.scene(volume).observe(viz.view(cam).query(*keys))
+width = maps.image("rho.p84").data - maps.image("rho.p16").data
+np.testing.assert_allclose(maps.image("rho.p50").data, 2.0)
+np.testing.assert_allclose(width, 3.0)
+
+request = viz.view(cam).query("temp.disp@rho", "temp.p84.5@rho", "rho.peak_depth")
+sigma = viz.scene(volume).observe(request).image("temp.disp@rho")
+```
+
+| 查询后缀 | 运算 |
+| --- | --- |
+| mean、disp 或 dispersion 或 std、variance、rms、skewness | 总体矩。偏度无量纲，方差为零时无定义。 |
+| p0 到 p100、med 或 median | 累计光程分布的逆函数。支持小数百分位。 |
+| weight_integral | 累计场值有限部分的有效权重。 |
+| integral、coverage、min 或 minimum、max 或 maximum、peak_depth | 不带权重的沿程运算。 |
+
+只有前三行接受 `@weight`。默认以物理长度为权，使用 `@rho` 时，每个常值段的权重为密度乘以段长。请提供有限、非负的权重。零权重没有贡献，分布没有有效支撑时返回 NaN。重建权重只在正值区间贡献。变换后请显式提供标量场。相机不会隐式映射粒子求和、变换流水线或自定义分箱统计量。原始场仍按字面名称读取。可用 `view.percentile("temp", 84.5, weight="rho", name="hot")` 自定义输出名。
+
+第 q 百分位取累计权重达到 q% 时的最低场值。两端取正权支撑的边界。常值平台保留全部概率，均匀单元细分后结果保持不变。四个等长单元的场值依次为 1 至 4 时，相机中位数为 2。BinND 和 SPH 保留原有样本插值约定，同一查询键在不同几何上可以对应不同的采样和权重。
+
+线性重建按限幅拐点和权重零点分段，相邻场值节点间的累计权重为二次函数。可选 C++ 扩展让同一场、同一权重的多个分位数共用端点排序。带权三阶矩采用三点高斯积分。重新编译扩展即可启用分位数加速，旧版本自动回退到 Python。
+
+为 X 射线地图、叶网格沉积和传递函数提供带单位的整列数组。单独的带单位标量请先转换再组装。区域长度不能被掩码。比较图层时需要分别提供各图的宇宙学转换上下文。稀疏瓦片预览采用线性或对数色标时，自动色限在出现第一个可用范围后固定。跨文件比较可显式指定统一范围。
+
 ## 测量弥散并定位峰值
 
 分片快照可使用 [AREPO 读取器](../../docs/arepo.zh-CN.md)。[气体运动学示例](../../examples/viz_arepo.py)会检查被排除的生成点能否影响相机视野。沿用上面的笛卡尔体，密度最高的单元位于深度 3 至 4 kpc 之间，中点距相机近端 3.5 kpc。

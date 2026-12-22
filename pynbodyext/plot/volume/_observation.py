@@ -11,7 +11,8 @@ from pynbody import units
 from pynbodyext.plot.image import ImageData
 from pynbodyext.util.rays import _prepare
 
-from ._reduce import reduce_projections
+from ._distribution import distribution
+from ._reduce import _support, reduce_projections
 from .gradients import _Chords, _midpoints, _moments
 from .render import _entry_depths, _grid_trace, _render_batches
 
@@ -34,15 +35,14 @@ def _affine(
     mesh: VoronoiVolume,
     specs: list[_Projection],
     samples: dict[str, np.ndarray],
-    rays: tuple[np.ndarray, np.ndarray],
+    chords: _Chords,
     batch: _Segments,
     outputs: dict[str, np.ndarray],
     rows: slice,
 ) -> None:
     """Evaluate exact limited moments on the original mesh, even for an opaque render."""
     (ids,), lengths, offsets, _ = batch
-    mid, direction = _midpoints(*rays, lengths, offsets)
-    chords = _Chords(mesh._index, ids, mid, direction, lengths)
+    mid, direction = chords.mid, chords.direction
     extrema = {}
     dispersions = {}
     for out, statistic, key, weight in specs:
@@ -73,6 +73,59 @@ def _affine(
             outputs[out][rows] = np.where(support > 0, total, np.nan)
         else:
             np.divide(total, support, out=outputs[out][rows], where=support > 0)
+
+
+_Groups = dict[tuple[str, str | None], list[tuple[str, str]]]
+
+
+def _partition(
+    projections: tuple[_Projection, ...], mesh: VoronoiVolume | None
+) -> tuple[list[_Projection], list[_Projection], _Groups]:
+    """Dispatch by statistic and group path distributions by field and weight."""
+    ordinary, affine = [], []
+    grouped: _Groups = {}
+    for spec in projections:
+        out, statistic, key, weight = spec
+        if statistic in ("skewness", "rms") or (statistic.startswith("p") and statistic != "peak_depth"):
+            grouped.setdefault((key, weight), []).append((out, statistic))
+            continue
+        # Coverage describes the finite cell path, independently of any reconstruction.
+        if mesh is not None and statistic != "coverage" and (key in mesh._gradients or weight in mesh._gradients):
+            affine.append(spec)
+        else:
+            ordinary.append(spec)
+    return ordinary, affine, grouped
+
+
+def _distributions(
+    mesh: VoronoiVolume | None,
+    grouped: _Groups,
+    samples: dict[str, np.ndarray],
+    chords: _Chords | None,
+    batch: _Segments,
+    outputs: dict[str, np.ndarray],
+    rows: slice,
+) -> None:
+    """Gather one piecewise linear distribution per requested scalar and weight."""
+    _, lengths, offsets, _ = batch
+    for (key, weight), requests in grouped.items():
+        values = samples[key]
+        weights = None if weight is None else samples[weight]
+        if mesh is not None and chords is not None and (key in mesh._gradients or weight in mesh._gradients):
+            pieces, origin = chords.pieces(
+                values,
+                mesh._gradients.get(key),
+                weights,
+                None if weight is None else mesh._gradients.get(weight),
+                offsets,
+            )
+        else:
+            path = _support(np.isfinite(values), weights, lengths, mesh is None)
+            pieces = (values, values, path, path, offsets)
+            origin = None
+        maps = distribution(pieces, [mode for _, mode in requests], origin)
+        for name, mode in requests:
+            outputs[name][rows] = maps[mode]
 
 
 def observe(
@@ -114,14 +167,7 @@ def observe(
             clipped = fields
 
     columns = {key: np.asarray(fields[key]) for key in names}
-    ordinary, affine = [], []
-    for spec in projections:
-        _, statistic, key, weight = spec
-        # Coverage describes the finite cell path, independently of any reconstruction.
-        if mesh is not None and statistic != "coverage" and (key in mesh._gradients or weight in mesh._gradients):
-            affine.append(spec)
-        else:
-            ordinary.append(spec)
+    ordinary, affine, grouped = _partition(projections, mesh)
     outputs = {out: np.full(nx * ny, np.nan) for out, *_ in projections}
     needs_entry = any(statistic == "peak_depth" for _, statistic, *_ in ordinary)
 
@@ -135,8 +181,14 @@ def observe(
             )
             for spec, values in zip(ordinary, result, strict=True):
                 outputs[spec[0]][first:stop] = values
-        if mesh is not None and affine:
-            _affine(mesh, affine, samples, camera.rays(first, stop), batch, outputs, slice(first, stop))
+        chords = None
+        if mesh is not None and (affine or any(k in mesh._gradients or w in mesh._gradients for k, w in grouped)):
+            mid, direction = _midpoints(*camera.rays(first, stop), lengths, offsets)
+            chords = _Chords(mesh._index, idx[0], mid, direction, lengths)
+            if affine:
+                _affine(mesh, affine, samples, chords, batch, outputs, slice(first, stop))
+        if grouped:
+            _distributions(mesh, grouped, samples, chords, batch, outputs, slice(first, stop))
 
     frame = None
     if transfer is not None:
@@ -173,7 +225,7 @@ def _images(
         unit = fields[key].units
         if statistic == "integral":
             unit = unit * units.kpc
-        elif statistic == "coverage":
+        elif statistic in ("coverage", "skewness"):
             unit = units.Unit("1")
         elif statistic == "variance":
             unit = unit**2

@@ -137,7 +137,9 @@ class PipelineParser:
                 )
         return out
 
-    def parse(self, key: str) -> tuple[str, list[str], BinStatisticBase, str | None] | None:
+    @staticmethod
+    def split(key: str) -> tuple[str, list[str], str, str | None] | None:
+        """Split a query without resolving a backend-specific reduction or transform."""
         weight_field: str | None = None
         core_key = key
         if "@" in key:
@@ -155,13 +157,17 @@ class PipelineParser:
         # including after transforms and before an optional @weight.
         if len(parts) >= 3 and parts[-1].isdigit() and parts[-2].lower().startswith("p"):
             parts[-2:] = [parts[-2] + "." + parts[-1]]
-        terminal_token = parts[-1]
+        return parts[0], parts[1:-1], parts[-1], weight_field
+
+    def parse(self, key: str) -> tuple[str, list[str], BinStatisticBase, str | None] | None:
+        parsed = self.split(key)
+        if parsed is None:
+            return None
+        field, transforms, terminal_token, weight_field = parsed
         stat = self._stats.get(terminal_token)
         if stat is None:
             return None
 
-        field = parts[0]
-        transforms = parts[1:-1]
         for t in transforms:
             if not self.known(t):
                 return None
