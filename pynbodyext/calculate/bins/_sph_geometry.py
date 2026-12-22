@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
+from pynbody import units
 
 if TYPE_CHECKING:
     from .model import BinResultModel
@@ -38,6 +39,7 @@ __all__ = [
     "position_array",
     "slab_grid",
     "smooth_array",
+    "smoothing_floor",
     "to_axis_order",
     "wrap_offsets",
 ]
@@ -49,12 +51,7 @@ SPATIAL = ("x", "y", "z")
 AXIS_COLUMN = {"x": 0, "y": 1, "z": 2}
 
 
-def layout(
-    model: BinResultModel,
-    *,
-    wrap: bool,
-    smooth_source: str,
-) -> dict[str, Any]:
+def layout(model: BinResultModel, *, wrap: bool, smooth_source: str) -> dict[str, Any]:
     """Validate the result once, and cache what a render needs from it."""
     axes = model.axes
     props = [str(axis.prop) for axis in axes]
@@ -73,7 +70,10 @@ def layout(
             )
 
     sim = model.sim
-    smooth = smooth_array(sim, source=smooth_source)
+    target = getattr(axes[0].mins, "units", None)
+    if any(getattr(axis.mins, "units", None) != target for axis in axes[1:]):
+        raise ValueError("SPH axes must use a common length unit.")
+    smooth = smooth_array(sim, source=smooth_source, target=target)
     if not np.all(np.isfinite(smooth)) or np.any(smooth <= 0.0):
         raise ValueError(
             "sph_render needs finite, positive smoothing lengths; this snapshot's 'smooth' array "
@@ -92,12 +92,35 @@ def layout(
         "measure": measure,
         "position": position_array(sim, by_prop),
         "smooth": smooth,
-        "boxsize": boxsize(sim) if wrap else None,
+        "boxsize": boxsize(sim, target=target) if wrap else None,
     }
 
 
-def smooth_array(sim: Any, *, source: str) -> np.ndarray:
-    """The smoothing length of every particle, in the position units.
+def _length(value: Any, sim: Any, target: Any) -> Any:
+    """Unlabelled numbers already use the grid unit, including derived snapshot data."""
+    if np.ma.is_masked(value):
+        raise ValueError("SPH lengths cannot be masked.")
+    if isinstance(value, str):
+        value = units.Unit(value)
+    if units.is_unit(value) or (units.has_unit(value) and value.units != target):
+        if target is None or isinstance(target, units.NoUnit):
+            raise ValueError("SPH length conversion requires physical position units.")
+        value = value.in_units(target, **sim.conversion_context())
+    return value
+
+
+def smoothing_floor(value: Any, model: BinResultModel) -> float:
+    """Convert once before looking up a render by its settings."""
+    if np.ma.is_masked(value) or np.ndim(value) != 0:
+        raise ValueError("smooth_floor must be an unmasked scalar length.")
+    floor = float(_length(value, model.sim, getattr(model.axes[0].mins, "units", None)))
+    if not np.isfinite(floor) or floor < 0:
+        raise ValueError("smooth_floor must be finite and nonnegative.")
+    return floor
+
+
+def smooth_array(sim: Any, *, source: str, target: Any = None) -> np.ndarray:
+    """The smoothing length of every particle, in the grid units.
 
     ``source="snapshot"`` (the default) reads ``sim["smooth"]`` — pynbody's on-disk
     values where they exist, and its k-d tree estimate for a single family that has
@@ -107,18 +130,21 @@ def smooth_array(sim: Any, *, source: str) -> np.ndarray:
     uses, and the only way to render a particle set whose families do not all carry
     the block.
     """
+    if target is None:
+        target = getattr(sim["pos"], "units", None)
     if source == "kdtree":
         from pynbody.sph import smooth as derive_smoothing
 
         try:
-            return np.asarray(derive_smoothing(sim), dtype=float)
+            derived = derive_smoothing(sim)
         except Exception as exc:  # noqa: BLE001 - report whatever it was, with the cause attached
             raise ValueError(
                 "sph_render could not derive smoothing lengths for this particle set with "
                 f"pynbody.sph.smooth: {type(exc).__name__}: {exc}"
             ) from exc
+        return np.asarray(_length(derived, sim, target), dtype=float)
     try:
-        return np.asarray(sim["smooth"], dtype=float)
+        stored = sim["smooth"]
     except Exception as exc:  # noqa: BLE001 - the spelling of "no such array" is the subclass's business
         # pynbody spells it KeyError, but a snapshot wrapper may raise anything
         # (a custom ``__getitem__`` often falls through to TypeError).  Type is
@@ -132,27 +158,27 @@ def smooth_array(sim: Any, *, source: str) -> np.ndarray:
             'bins.sph_render(smooth="kdtree") to derive one for the whole set.  '
             f"(reading sim['smooth'] raised {type(exc).__name__}.)"
         ) from exc
+    return np.asarray(_length(stored, sim, target), dtype=float)
 
 
 def position_array(sim: Any, axes: dict[str, Any]) -> np.ndarray:
     """The particle positions, in the axes' own units."""
     position = sim["pos"]
-    units = getattr(position, "units", None)
-    axis_units = getattr(axes["x"] if "x" in axes else axes["y"], "units", None)
-    if units is not None and axis_units is not None and units != axis_units:
-        position = position.in_units(axis_units)
-    return np.asarray(position, dtype=float)
+    axis_units = getattr(next(iter(axes.values())).mins, "units", None)
+    return np.asarray(_length(position, sim, axis_units), dtype=float)
 
 
-def boxsize(sim: Any) -> float | None:
-    """The periodic box, in position units, or ``None`` when there is none."""
+def boxsize(sim: Any, *, target: Any = None) -> float | None:
+    """The periodic box, in grid units, or ``None`` when there is none."""
     boxsize_value = sim.properties.get("boxsize") if hasattr(sim, "properties") else None
     if boxsize_value is None:
         return None
-    position_units = getattr(sim["pos"], "units", None)
-    if position_units is not None and getattr(boxsize_value, "units", None) is not None:
-        boxsize_value = boxsize_value.in_units(position_units, **sim.conversion_context())
-    return float(boxsize_value)
+    if target is None:
+        target = getattr(sim["pos"], "units", None)
+    length = float(_length(boxsize_value, sim, target))
+    if not np.isfinite(length) or length <= 0:
+        raise ValueError("SPH boxsize must be finite and positive.")
+    return length
 
 
 def is_uniform(axis: Any) -> bool:

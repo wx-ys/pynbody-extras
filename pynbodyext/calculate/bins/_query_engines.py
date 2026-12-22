@@ -22,8 +22,9 @@ from pynbody.units import NoUnit
 
 from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.runtime.options import RunOptions
+from pynbodyext.util.arrays import array_unit_source
 
-from ._query_cache import ApplyKey, DerivedKey, QueryCache, _cache_key_for_stat
+from ._query_cache import ApplyKey, DerivedKey, PipelineStatKey, QueryCache, _cache_key_for_stat
 from .arrays import BinsArray
 from .extensions import density_base, density_numerator
 
@@ -140,6 +141,18 @@ class _CallableToken:
         return id(self.value)
 
 
+def _weight_column(weight: Any, size: int) -> Any:
+    """Validate metadata before indexing, hashing or coercing a weight array."""
+    if np.ma.is_masked(weight):
+        raise ValueError("A weight array cannot be masked. Supply explicit zero weights for omitted samples.")
+    column = array_unit_source(weight)
+    if not hasattr(column, "shape"):
+        column = np.asarray(column)
+    if column.shape != (size,) or column.dtype.kind not in "biuf":
+        raise ValueError("Supply one weight per particle as a real array.")
+    return column
+
+
 def weight_cache_token(weight: str | Callable[[Any], Any] | Any | None) -> Any:
     if weight is None or isinstance(weight, str):
         return weight
@@ -213,20 +226,30 @@ class StatPipeline:
         weight: str | Callable[[Any], Any] | Any | None = None,
         query_key: str | None = None,
     ) -> BinsArray:
+        from .statistics import PIPELINE_PARSER, Median, Percentile, prepare_statistic
+
         stat_key = terminal_stat.key
         if weight is not None and not isinstance(weight, str) and not callable(weight):
-            if np.shape(weight) != (len(self._model.sim),):
-                raise ValueError("Supply one weight per particle.")
-            if not hasattr(weight, "shape"):
-                weight = np.asarray(weight)
-        key = _cache_key_for_stat(field, tuple(transforms), stat_key, weight_cache_token(weight))
-        cached = self._cache.get(key)
+            weight = _weight_column(weight, len(self._model.sim))
+        token = weight_cache_token(weight)
+        if callable(weight):
+            token = self._cache.weight_function(token)
+        key = _cache_key_for_stat(field, tuple(transforms), PIPELINE_PARSER.canonical_stat(terminal_stat), token)
+        label = query_key or key.label(stat_key)
+        cached = self._cache.statistic(key, label, stat_key)
         if cached is not None:
             return cached
 
-        from .statistics import Median, Percentile, prepare_statistic
-
         values, weights = self._particles(field, weight)
+        if weights is not None and type(terminal_stat) in (Percentile, Median):
+            # Check the selected particles before a native percentile kernel
+            # can silently discard negatives. Leave signed totals to Sum.
+            raw = np.asarray(weights)
+            negative = raw < 0
+            if self._model.valid_mask is not None:
+                negative &= self._model.valid_mask
+            if np.any(negative):
+                raise ValueError("Weight values must be nonnegative.")
         out = None
         if not transforms and type(terminal_stat) in (Percentile, Median):
             out = _indexed_percentile(self._model, values, weights, terminal_stat.percentile)
@@ -245,15 +268,64 @@ class StatPipeline:
         result = BinsArray._from_values(
             self._owner,
             out,
-            name=query_key or key.name,
+            name=label,
             field=field,
             mode=stat_key,
             copy=type(terminal_stat) not in (Percentile, Median),
+            provenance=PIPELINE_PARSER.percentile_info(terminal_stat),
         )
         result.units = units
         result.sim = getattr(values, "sim", None)
         self._cache.put(key, result)
         return result
+
+    def compute_many(
+        self, field: str, transforms: list[str], terminals: list[Any], *, weight: str | None, query_keys: list[str]
+    ) -> list[BinsArray]:
+        """Reduce each uncached built-in once on a shared transformed sample."""
+        from .builtins.reductions import grouped_statistics
+        from .statistics import PIPELINE_PARSER, Mean, prepare_statistic
+
+        keys = [
+            _cache_key_for_stat(field, tuple(transforms), PIPELINE_PARSER.canonical_stat(stat), weight)
+            for stat in terminals
+        ]
+        pending: dict[PipelineStatKey, tuple[Any, str]] = {}
+        for key, stat, name in zip(keys, terminals, query_keys, strict=True):
+            if self._cache.get(key) is None:
+                pending.setdefault(key, (stat, name))
+        if pending:
+            model = self._model
+            rows = model.bin_data
+            assert rows is not None and model.particle_bin is not None
+            values, weights = self._particles(field, weight)
+            selected = None if weights is None else weights[rows]
+            # Mean preserves transformed units. Each reducer declares the
+            # resulting units separately (sum, variance and skewness differ).
+            data, w, units = prepare_statistic(values[rows], transforms, Mean("mean"), selected)
+            stats = [stat for stat, _ in pending.values()]
+            for stat in stats:
+                stat.validate_weight(weight is not None)
+            reduced = grouped_statistics(stats, data, model.particle_bin[rows], w, model.nbins)
+            for (key, (stat, name)), out in zip(pending.items(), reduced, strict=True):
+                result = BinsArray._from_values(
+                    self._owner,
+                    out,
+                    name=name,
+                    field=field,
+                    mode=stat.key,
+                    copy=False,
+                    provenance=PIPELINE_PARSER.percentile_info(stat),
+                )
+                result.units = stat.output_units(units, getattr(weights, "units", None))
+                result.sim = getattr(values, "sim", None)
+                self._cache.put(key, result)
+        answers = []
+        for key, stat, name in zip(keys, terminals, query_keys, strict=True):
+            arr = self._cache.statistic(key, name, stat.key)
+            assert arr is not None
+            answers.append(arr)
+        return answers
 
     def _particles(self, field: str, weight: str | Callable[[Any], Any] | Any | None) -> tuple[Any, np.ndarray | None]:
         """The sampled array and the weight array (if any), in the snapshot's units."""
@@ -265,16 +337,23 @@ class StatPipeline:
             weights = weight(model.sim)
         else:
             weights = weight
+        if isinstance(weight, str) or callable(weight):
+            weights = _weight_column(weights, len(model.sim))
         return values, weights
 
     def _reduce(self, terminal_stat: Any, values: np.ndarray, weights: np.ndarray | None) -> np.ndarray:
         """One value per bin: the vectorised call when the statistic has one, else a loop."""
+        from .builtins.reductions import RMS, Dispersion, Mean, grouped_statistics
         from .statistics import Median, Percentile
 
         model = self._model
         assert model.particle_bin is not None
         assert model.bin_indptr is not None
         assert model.bin_data is not None
+        if type(terminal_stat) in (Mean, Dispersion, RMS):
+            return grouped_statistics(
+                [terminal_stat], values, model.particle_bin[model.bin_data], weights, model.nbins
+            )[0]
         if len(values):
             # The built-ins already have contiguous groups in CSR order. Avoid
             # gathering another bin ID per particle. Subclasses own their formula.

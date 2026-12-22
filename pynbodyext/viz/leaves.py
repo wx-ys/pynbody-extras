@@ -161,6 +161,9 @@ class LeafVolume:
         weight_field: str | None = None,
         batch_size: int = 4096,
     ) -> ImageData:
+        from pynbodyext.util.rays import projection_statistic
+
+        statistic = projection_statistic(statistic, weight_field)
         return self.observe(View(camera, ((field, statistic, field, weight_field),)), batch_size=batch_size).image(
             field
         )

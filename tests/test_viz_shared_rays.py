@@ -36,7 +36,8 @@ def mesh(gradients=False):
     sites = np.indices((2, 2, 2)).reshape(3, -1).T - 0.5
     rho = SimArray(np.arange(1.0, 9.0), "Msol kpc^-3")
     temp = SimArray([np.nan, 3, 4, 5, -1, 2, 3, 7], "K")
-    volume = viz.VoronoiVolume(sites, rho=rho, temp=temp, weight=np.arange(-2.0, 6.0))
+    # Input weights must be admissible. The reconstructed slope still crosses zero.
+    volume = viz.VoronoiVolume(sites, rho=rho, temp=temp, weight=np.maximum(0, np.arange(-2.0, 6.0)))
     if gradients:
         volume = volume.with_gradients(
             gradients={"rho": np.tile([0.2, 0.1, 0.4], (8, 1)), "weight": np.tile([0, 0, 2.0], (8, 1))}, limit=False

@@ -66,8 +66,7 @@ class BinQueryService:
         return self._cache.num_cached
 
     def keys(self) -> list[str]:
-        measured = (key.name for key in self._cache.keys() if isinstance(key, (PipelineStatKey, DerivedKey)))
-        return sorted(set(self.property_keys()).union(measured))
+        return sorted(set(self.property_keys()).union(self._cache.names()))
 
     def materialized(self) -> dict[str, BinsArray]:
         return self._cache.materialized()

@@ -163,6 +163,15 @@ class _BinNodeBase(CalculatorBase[BinNDResult[_FieldT], BinNDResult[_FieldT]], G
     kind: ClassVar[NodeKind] = BuiltinKinds.BINND
     active: tuple[Any, ...] = Param.static(default=(), kw_only=True)
 
+    @property
+    def _bin_query_version(self) -> int:
+        """Preserve the address of unchanged additive measurements (ADR-054)."""
+        for key in self.active:
+            if isinstance(key, str) and (key == "count" or ("@" not in key and key.endswith((".sum", ".density")))):
+                continue
+            return 2
+        return 1
+
     def _own_dependencies(self) -> list[CalculatorBase[Any, Any]]:
         raise NotImplementedError
 

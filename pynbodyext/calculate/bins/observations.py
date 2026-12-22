@@ -12,6 +12,7 @@ from pynbodyext.calculate.nodes.base import CalculatorBase  # noqa: TC001 - publ
 from pynbodyext.calculate.nodes.post import BoundPost, Post
 from pynbodyext.calculate.store.measurements import Measurement
 from pynbodyext.util.camera import Camera
+from pynbodyext.util.rays import UNWEIGHTED_PROJECTIONS, WEIGHTED_PROJECTIONS, projection_statistic
 
 from .images import ImagePlan, image_type  # noqa: F401 - resolve deferred annotations
 from .statistics import PIPELINE_PARSER, Percentile
@@ -34,9 +35,6 @@ else:
 # Preserve tuple order even though the portable dictionary codec sorts keys.
 _Projection = tuple[str, str, str, str | None]
 _RGB = ("R", "G", "B")
-_WEIGHTED = ("mean", "variance", "std", "weight_integral", "rms", "skewness")
-_ALIASES = {"disp": "std", "dispersion": "std", "min": "minimum", "max": "maximum", "med": "p50", "median": "p50"}
-_UNWEIGHTED = ("integral", "coverage", "minimum", "maximum", "peak_depth")
 
 
 def _name(value: str) -> str:
@@ -158,14 +156,14 @@ class View:
             output, statistic, field, weight = item
             if _name(output) in outputs:
                 raise ValueError("Supply distinct projection names.")
-            if statistic not in (*_WEIGHTED, *_UNWEIGHTED):
+            if statistic not in (*WEIGHTED_PROJECTIONS, *UNWEIGHTED_PROJECTIONS):
                 if (
                     not isinstance(statistic, str)
                     or not statistic.startswith("p")
                     or Percentile.valid(statistic) is None
                 ):
                     raise ValueError(f"Unknown projection statistic {statistic!r}.")
-            if weight is not None and statistic in _UNWEIGHTED:
+            if weight is not None and statistic in UNWEIGHTED_PROJECTIONS:
                 raise ValueError(f"{statistic} does not accept a weight.")
             outputs.add(output)
             validated.append((output, statistic, _name(field), _name(weight) if weight is not None else None))
@@ -188,12 +186,12 @@ class View:
         items = []
         for key in keys:
             parsed = PIPELINE_PARSER.split(_name(key))
-            if parsed is None or key.count("@") > 1 or any(c.isspace() for c in key):
+            if parsed is None:
                 raise ValueError(f"Expected field.statistic[@weight], got {key!r}.")
             field, transforms, token, weight = parsed
             if transforms:
                 raise ValueError(f"Projection queries require an explicit scalar field, got {key!r}.")
-            mode = _ALIASES.get(token.lower(), token.lower())
+            mode = projection_statistic(token, weight)
             items.append((key, mode, field, weight))
         return replace(self, projections=(*self.projections, *items))
 
@@ -314,22 +312,13 @@ class View:
         source = renderer.gas if isinstance(renderer, _volume_plot().JointScene) else renderer
         if not isinstance(source, (VolumeData, _volume_plot().VoronoiVolume)):
             raise TypeError("Supply a Cartesian volume, VoronoiData or a reusable VoronoiVolume.")
-        if self.projections and (
-            len(self.projections) > 1
-            or self.transfer is not None
-            or batch_size != 4096
-            or self.projections[0][1] not in ("mean", "integral", "coverage")
-        ):
+        if self.projections:
             from pynbodyext.plot.volume._observation import observe
 
             stars = renderer.stars if isinstance(renderer, _volume_plot().JointScene) else None
             images, frame = observe(source, self.camera, self.projections, self.transfer, stars, int(batch_size))
         else:
-            # A single output already has a specialized one-pass implementation.
-            images = {
-                output: source.project(self.camera, field=field, statistic=statistic, weight_field=weight)
-                for output, statistic, field, weight in self.projections
-            }
+            images = {}
             frame = (
                 renderer.render(self.camera, self.transfer, batch_size=batch_size)
                 if self.transfer is not None

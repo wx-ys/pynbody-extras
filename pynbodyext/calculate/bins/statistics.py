@@ -140,24 +140,48 @@ class PipelineParser:
     @staticmethod
     def split(key: str) -> tuple[str, list[str], str, str | None] | None:
         """Split a query without resolving a backend-specific reduction or transform."""
-        weight_field: str | None = None
-        core_key = key
-        if "@" in key:
-            core_key, weight_field = key.rsplit("@", 1)
-            if not weight_field:
-                return None
-
-        if "." not in core_key:
+        core_key, separator, weight = key.partition("@")
+        if (separator and not weight) or "@" in weight or any(c.isspace() for c in key):
             return None
         parts = core_key.split(".")
-        if len(parts) < 2:
+        if len(parts) < 2 or not all(parts):
             return None
 
         # The dot inside a decimal percentile belongs to the reduction,
         # including after transforms and before an optional @weight.
-        if len(parts) >= 3 and parts[-1].isdigit() and parts[-2].lower().startswith("p"):
+        if len(parts) >= 3 and parts[-1].isdigit() and parts[-2].lower().startswith(("p", "icdf")):
             parts[-2:] = [parts[-2] + "." + parts[-1]]
-        return parts[0], parts[1:-1], parts[-1], weight_field
+        return parts[0], parts[1:-1], parts[-1], weight or None
+
+    @staticmethod
+    def canonical_stat(statistic: BinStatisticBase) -> str:
+        """Share numerical work for aliases without changing user-defined statistics."""
+        if statistic.version != 0:
+            return statistic.key
+        token = statistic.key.lower()
+        if hasattr(statistic, "percentile"):
+            prefix = "icdf" if token.startswith("icdf") else "p"
+            return prefix + np.format_float_positional(float(statistic.percentile), trim="-")
+        from pynbodyext.util.rays import PROJECTION_ALIASES
+
+        return PROJECTION_ALIASES.get(token, token)
+
+    @staticmethod
+    def percentile_info(statistic: BinStatisticBase) -> dict[str, Any]:
+        """Keep the estimator and level available without interpreting a stored label."""
+        if statistic.version != 0 or not hasattr(statistic, "percentile"):
+            return {}
+        method = "inverted_cdf" if statistic.key.lower().startswith("icdf") else "legacy"
+        return {"percentile": statistic.percentile, "method": method}
+
+    def canonical_query(self, key: str) -> str:
+        """Canonicalize just the reduction in a registered pipeline query."""
+        parsed = self.parse(key)
+        if parsed is None:
+            return key
+        field, transforms, stat, weight = parsed
+        core = ".".join((field, *transforms, self.canonical_stat(stat)))
+        return core if weight is None else f"{core}@{weight}"
 
     def parse(self, key: str) -> tuple[str, list[str], BinStatisticBase, str | None] | None:
         parsed = self.split(key)
@@ -234,8 +258,8 @@ def parse_pipeline_key(key: str) -> tuple[str, list[str], BinStatisticBase, str 
     ``"age.mean@mass"``   → ``("age", [], Mean, "mass")``   # mass-weighted mean
 
     The optional ``@weight_field`` suffix specifies the SimSnap field to use as
-    per-particle weights.  Any string that is a valid SimSnap array key is
-    accepted.
+    per-particle weights. Dots in the weight name are literal. Use the
+    explicit statistic accessor for field names containing whitespace or @.
 
     Returns ``None`` if the key has no ``"."`` or the suffix is not a
     recognised statistic.
@@ -290,6 +314,53 @@ def prepare_statistic(
 # ---------------------------------------------------------------------------
 
 
+def with_method(statistic: str, method: str | None) -> str:
+    """Encode an explicit sample quantile method as a replayable terminal."""
+    if method is None:
+        return statistic
+    if method not in ("legacy", "inverted_cdf"):
+        raise ValueError("Choose method='legacy' or 'inverted_cdf'.")
+    from .builtins.reductions import InvertedPercentile
+
+    stat = get_statistic(statistic)
+    if type(stat) not in (Percentile, Median, InvertedPercentile):
+        raise ValueError("A percentile method requires a percentile or median.")
+    if method == "legacy" and isinstance(stat, InvertedPercentile):
+        raise ValueError("An icdf key requires method='inverted_cdf'.")
+    if method == "legacy" or isinstance(stat, InvertedPercentile):
+        return statistic
+    assert isinstance(stat, (Percentile, Median))
+    return "icdf" + np.format_float_positional(float(stat.percentile), trim="-")
+
+
+_ParsedKey = tuple[str, list[str], BinStatisticBase, str | None]
+
+
+def resolved_queries(keys: tuple[str, ...], method: str | None) -> list[tuple[str, str, _ParsedKey | None]]:
+    """Resolve a batch to requested names, persistent labels and parsed particle queries."""
+    from .builtins.reductions import InvertedPercentile
+
+    if not keys or not all(isinstance(k, str) and k.strip() for k in keys) or len(set(keys)) != len(keys):
+        raise ValueError("Supply distinct, nonempty query strings.")
+    if method not in (None, "legacy", "inverted_cdf"):
+        raise ValueError("Choose method='legacy' or 'inverted_cdf'.")
+    result = []
+    for key in keys:
+        parsed = parse_pipeline_key(key)
+        label = key
+        if parsed is not None:
+            field, transforms, stat, weight = parsed
+            stat.validate_weight(weight is not None)
+            if method and type(stat) in (Median, Percentile, InvertedPercentile):
+                mode = with_method(stat.key, method)
+                if mode != stat.key:
+                    label = ".".join([field, *transforms, mode]) + (f"@{weight}" if weight else "")
+                    parsed = parse_pipeline_key(label)
+                    assert parsed is not None
+        result.append((key, label, parsed))
+    return result
+
+
 class BinNDStatAccessor:
     """Accessor returned by ``bins.stat`` that dispatches string pipeline keys.
 
@@ -313,6 +384,7 @@ class BinNDStatAccessor:
         *,
         weight: str | Callable[[Any], Any] | Any | None = None,
         transforms: list[str] | None = None,
+        method: str | None = None,
     ) -> BinsArray:
         """Evaluate an explicit per-bin statistic and return a cached :class:`BinsArray`.
 
@@ -322,7 +394,7 @@ class BinNDStatAccessor:
             bins.stat("mass", "mean", weight="mass")
             bins.stat("vz", "mean", transforms=["abs"])
         """
-        return self._owner._stat_explicit(field, statistic, weight=weight, transforms=transforms)
+        return self._owner._stat_explicit(field, with_method(statistic, method), weight=weight, transforms=transforms)
 
     def keys(self) -> list[str]:
         return STAT_REGISTRY.keys()

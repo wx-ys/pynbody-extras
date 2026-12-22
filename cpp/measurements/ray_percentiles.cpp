@@ -46,14 +46,67 @@ struct Piece {
     }
 };
 
+// Recover both product residuals and the roundoff of adding the two sides
+// of a jump. No tolerance is applied to the final comparison.
+double boundary_difference(double q, double below, double above) {
+    Mass combined;
+    combined.add(below);
+    combined.add(above);
+    const double target = q * combined.sum, scaled = 100 * below;
+    return ((target - scaled) + (std::fma(q, combined.sum, -target) - std::fma(100., below, -scaled))) +
+           q * combined.correction;
+}
+
+struct Interval {
+    // Each row describes the CDF at a knot and the linear density on its right.
+    Mass ending, partial, left, right;
+    double cumulative = 0;
+};
+
 struct Distribution {
     std::vector<Piece> pieces;
     std::vector<double> knots, prefix;
+    std::vector<Interval> table;
     double total = 0;
 
-    void prepare(bool discrete) {
+    void tabulate(Index count) {
+        // Sparse profiles usually span only a few neighboring knots. Cap
+        // work on densely overlapping ramps and retain the direct search.
+        double budget = 8. * count;
+        table.assign(knots.size(), Interval{});
+        for (const auto& p : pieces) {
+            const auto first = std::lower_bound(knots.begin(), knots.end(), p.lo);
+            const auto last = std::lower_bound(first, knots.end(), p.hi);
+            budget += 1.5 * count - (last - first);
+            if (budget < 0) {
+                table.clear();
+                return;
+            }
+            table[last - knots.begin()].ending.add(p.a + p.b);
+            double f = 0;
+            for (auto it = first; it < last; ++it) {
+                auto& row = table[it - knots.begin()];
+                const double g = p.fraction(*(it + 1));
+                row.partial.add(f * ((2 - f) * p.a + f * p.b));
+                row.left.add((g - f) * p.weight(f));
+                row.right.add((g - f) * p.weight(g));
+                f = g;
+            }
+        }
+        Mass finished;
+        for (auto& row : table) {
+            finished.add(row.ending.sum);
+            finished.add(row.ending.correction);
+            row.partial.add(finished.sum);
+            row.partial.add(finished.correction);
+            row.cumulative = row.partial.value();
+        }
+    }
+
+    void prepare(bool discrete, Index count) {
         knots.clear();
         prefix.clear();
+        table.clear();
         Mass accumulated;
         if (discrete) {
             std::sort(pieces.begin(), pieces.end(),
@@ -70,42 +123,77 @@ struct Distribution {
             }
             std::sort(knots.begin(), knots.end());
             knots.erase(std::unique(knots.begin(), knots.end()), knots.end());
+            if (count >= 8 && pieces.size() >= 8) tabulate(count);
         }
         total = accumulated.value();
     }
 
+    double cumulative(std::size_t i) const {
+        if (!prefix.empty()) return prefix[i];
+        if (!table.empty()) return table[i].cumulative;
+        Mass sum;
+        for (const auto& p : pieces) sum.add(p.cumulative(knots[i]));
+        return sum.value();
+    }
+
+    double tail(std::size_t i) const {
+        Mass sum;
+        if (!prefix.empty()) {
+            for (++i; i < pieces.size(); ++i) sum.add(pieces[i].a + pieces[i].b);
+        } else {
+            for (const auto& p : pieces) {
+                if (knots[i] >= p.hi) continue;
+                const double f = p.fraction(knots[i]);
+                sum.add((1 - f) * ((1 - f) * p.a + (1 + f) * p.b));
+            }
+        }
+        return sum.value();
+    }
+
     double quantile(double q) const {
         if (pieces.empty()) return std::numeric_limits<double>::quiet_NaN();
-        // Multiplying first preserves exact boundaries such as 7 out of 100.
-        const double target = q * total / 100;
-        if (!prefix.empty()) {
-            if (q == 100) return pieces.back().hi;
-            const auto pos = std::lower_bound(prefix.begin(), prefix.end(), target);
-            return pos == prefix.end() ? pieces.back().hi : pieces[pos - prefix.begin()].lo;
+        if (q == 0) return prefix.empty() ? knots.front() : pieces.front().lo;
+        if (q == 100) return prefix.empty() ? knots.back() : pieces.back().hi;
+        // Locate the first knot reaching the target, retaining the mass
+        // left to integrate from the previous knot.
+        const double target = q * total;
+        std::size_t start = 0, end = prefix.empty() ? knots.size() : prefix.size();
+        double remain = 0;
+        bool exact = false;
+        while (start < end) {
+            const auto i = start + (end - start) / 2;
+            const double below = cumulative(i);
+            double diff = target - 100 * below;
+            if (std::abs(diff) <= 4 * std::numeric_limits<double>::epsilon() * target)
+                diff = boundary_difference(q, below, tail(i));
+            if (diff > 0) {
+                start = i + 1;
+                remain = diff / 100;
+            } else {
+                end = i;
+                exact = diff == 0;
+            }
         }
-        if (q == 0) return knots.front();
-        if (q == 100) return knots.back();
-        // Locate the first knot that reaches the requested mass, including jumps.
-        const auto end = std::lower_bound(knots.begin(), knots.end(), target, [&](double x, double mass) {
-            Mass sum;
-            for (const auto& p : pieces) sum.add(p.cumulative(x));
-            return sum.value() < mass;
-        });
-        if (end == knots.begin()) return *end;
-        if (end == knots.end()) return knots.back();
-        const double lo = *(end - 1), hi = *end;
-        Mass base, left, right;
-        for (const auto& p : pieces) {
-            base.add(p.cumulative(lo));
-            if (p.lo > lo || p.hi < hi) continue;
-            const double f = p.fraction(lo), g = p.fraction(hi);
-            left.add((g - f) * p.weight(f));
-            right.add((g - f) * p.weight(g));
+        if (!prefix.empty()) return pieces[std::min(end, pieces.size() - 1)].lo;
+        if (end == knots.size()) return knots.back();
+        if (!end || exact) return knots[end];
+        const double lo = knots[end - 1], hi = knots[end];
+        Mass left, right;
+        if (!table.empty()) {
+            const auto& row = table[end - 1];
+            left = row.left;
+            right = row.right;
+        } else {
+            for (const auto& p : pieces) {
+                if (p.lo > lo || p.hi < hi) continue;
+                const double f = p.fraction(lo), g = p.fraction(hi);
+                left.add((g - f) * p.weight(f));
+                right.add((g - f) * p.weight(g));
+            }
         }
-        const double remain = target - base.value();
-        if (remain <= 0) return lo;
         const double mass = left.value() + right.value();
         if (remain >= mass) return hi;
+        if (remain <= 0) return lo;
         // Normalize within this interval before squaring tiny endpoint
         // weights. The discriminant is a convex combination of squares.
         const double a = left.value() / mass, b = right.value() / mass;
@@ -164,7 +252,7 @@ py::array_t<double> ray_percentiles(const py::array& left, const py::array& righ
                     p.b = std::scalbn(p.b, shift);
                 }
             }
-            dist.prepare(discrete);
+            dist.prepare(discrete, count);
             for (Index k = 0; k < count; ++k) out(k, r) = dist.quantile(q(k));
         }
     }

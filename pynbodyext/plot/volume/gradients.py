@@ -12,7 +12,7 @@ from pynbodyext.util.arrays import lengths_in_kpc
 from pynbodyext.util.voronoi import VoronoiIndex
 
 from . import transfer
-from ._reduce import _dispersion, _extrema
+from ._reduce import _dispersion, _extrema, _relative_paths
 
 
 def _relative(delta: np.ndarray, side: np.ndarray | None) -> np.ndarray:
@@ -228,6 +228,23 @@ class _Profile:
                     points.append(np.clip(t, -1.0, 1.0))
         return points
 
+    def weight_endpoints(
+        self, left: np.ndarray, right: np.ndarray, ids: slice | np.ndarray
+    ) -> tuple[np.ndarray, np.ndarray]:
+        first, last = self.evaluate(left, ids), self.evaluate(right, ids)
+        if self.change is not None and self.low is not None:
+            # Evaluating a computed root again can leave a positive ulp and
+            # give the entire clipped interval spurious percentile support.
+            root = np.divide(
+                -self.center,
+                self.change,
+                out=np.full_like(self.center, np.inf),
+                where=(self.change != 0) & (self.low == 0),
+            )[ids]
+            first[left == root] = 0.0
+            last[right == root] = 0.0
+        return first, last
+
     def peak_fraction(self, near: np.ndarray, far: np.ndarray) -> np.ndarray:
         """Return the midpoint of the maximum plateau, or the extreme endpoint."""
         if self.change is None:
@@ -321,6 +338,22 @@ class _Chords:
             starts = np.cumsum(counts) - counts
         return ids, left, right, starts, counts
 
+    def weight_integral(
+        self, sample: np.ndarray, weights: np.ndarray | None, weight_model: LinearField | None, offsets: np.ndarray
+    ) -> np.ndarray:
+        """Integrate physical support directly, independently of the field amplitude."""
+        span = np.where(np.isfinite(sample), self.lengths, 0.0)
+        starts = offsets[:-1]
+        with np.errstate(over="ignore"):
+            if weights is not None:
+                span[~np.isfinite(weights)] = 0.0
+                w = self.profile(weights, weight_model, positive=True)
+                ids, left, right, starts, _ = self._split(_Profile(sample, None, None, None), w, offsets)
+                first, last = w.weight_endpoints(left, right, ids)
+                width = (0.5 * (right - left)) * span[ids]
+                span = width * (np.minimum(first, last) + 0.5 * np.abs(last - first))
+            return np.add.reduceat(span, starts)
+
     def pieces(
         self,
         sample: np.ndarray,
@@ -348,13 +381,10 @@ class _Chords:
                 f = self.profile(sample, model, origin=np.repeat(origin, np.diff(offsets)))
         ids, left, right, starts, _ = self._split(f, w, offsets)
         span = 0.5 * (right - left) * np.where(valid, self.lengths, 0.0)[ids]
-        return (
-            f.evaluate(left, ids),
-            f.evaluate(right, ids),
-            span * w.evaluate(left, ids),
-            span * w.evaluate(right, ids),
-            np.concatenate((starts, [len(left)])).astype(np.intp, copy=False),
-        ), origin
+        first, last = w.weight_endpoints(left, right, ids)
+        piece_offsets = np.concatenate((starts, [len(left)])).astype(np.intp, copy=False)
+        a, b = _relative_paths(span, first, last, piece_offsets)
+        return (f.evaluate(left, ids), f.evaluate(right, ids), a, b, piece_offsets), origin
 
     def dispersion(
         self,

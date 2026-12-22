@@ -27,7 +27,7 @@ def test_clipped_affine_field_and_weight(sign, fallback, monkeypatch):
     if fallback:
         monkeypatch.setattr(transfer, "_volume_kernel", lambda name: None)
     gas = viz.VoronoiVolume(
-        [[0, 0, 0], [0, 0, -10], [0, 0, 10]], v=SimArray([3, 2, 4], "km s^-1"), w=SimArray([1, -2, 3], "Msol kpc^-3")
+        [[0, 0, 0], [0, 0, -10], [0, 0, 10]], v=SimArray([3, 2, 4], "km s^-1"), w=SimArray([1, 0, 3], "Msol kpc^-3")
     )
     mesh = gas.with_gradients(gradients={"v": [[0, 0, 4]] * 3, "w": [[0, 0, -3]] * 3})
     cam = viz.Camera((0, 0, 0), (0, 0, sign), 1, 2, (4, 3))
@@ -112,7 +112,12 @@ def test_constant_gradient_extreme_range_and_nonfinite_weight():
 
 
 def test_missing_cells_zero_weight_and_first_peak():
-    gas = viz.VoronoiVolume([[0, 0, z] for z in range(4)], v=[np.nan, 3, 3, np.inf], w=[1, -2, 0, 4])
+    sites = [[0, 0, z] for z in range(4)]
+    values = [np.nan, 3, 3, np.inf]
+    invalid = viz.VoronoiVolume(sites, v=values, w=[1, -2, 0, 4])
+    with pytest.raises(ValueError, match="nonnegative"):
+        diagnostics(viz.Camera([0, 0, 1.5], [0, 0, 1], 1, 4, 1)).apply(invalid)
+    gas = viz.VoronoiVolume(sites, v=values, w=[1, 0, 0, 4])
     mesh = gas.with_gradients(gradients={"v": [[0, 0, 0]] * 4, "w": [[0, 0, 0]] * 4}, limit=False)
     cam = viz.Camera([0, 0, 1.5], [0, 0, 1], 1, 4, 1)
     for scene in (gas, mesh):
