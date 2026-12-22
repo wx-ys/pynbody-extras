@@ -1,6 +1,7 @@
 """Construct a physical Delaunay mesh and evaluate its piecewise linear basis."""
 
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from itertools import permutations, product
 
 import numpy as np
@@ -97,7 +98,7 @@ def _tessellate(points: np.ndarray, skew: float, core_size: int = 0) -> np.ndarr
         points = points @ (np.eye(3) + skew * _SHEAR)
     try:
         tri = Delaunay(points)
-        if core_size and np.any(tri.convex_hull < core_size):
+        if core_size and (np.any(tri.convex_hull < core_size) or np.any(tri.coplanar[:, 0] < core_size)):
             raise ValueError("Incomplete periodic DTFE star.")
         return tri.simplices
     except QhullError as exc:
@@ -195,7 +196,7 @@ def _stars(
     refine: bool,
 ) -> tuple[np.ndarray, np.ndarray] | None:
     low, high = sites[core].min(axis=0) - width, sites[core].max(axis=0) + width
-    limit = 5 * len(core) if refine and len(core) >= 256 else None
+    limit = 5 * max(len(core), 256) if refine and (len(core) >= 256 or len(sites) > 65536) else None
     seed = _images(sites, side, core, low, high, limit)
     if seed is None:
         ids, shifts = _nearby(index, core)
@@ -203,14 +204,38 @@ def _stars(
         low, high = high, low
     else:
         ids, shifts = seed
-    if refine:
-        # Eight images of one central point enclose every central vertex,
-        # even if the block is a thin sheet or borders a large void.
-        anchors = _encoded(np.full(8, core[0]), 2 * _OCTANTS - 1, len(sites))
-        ids, shifts = _enlarge(ids, shifts, anchors, len(sites))
+    extent = np.ptp(sites[core], axis=0).max()
+    try_local = 0 < extent < side.min() / 2
+    anchored = False
     while True:
         points = sites[ids] + shifts * side
-        simplices = _tessellate(points, skew, len(core))
+        # Keep Qhull's lifted coordinates local in zoom regions. Distant
+        # images can erase a resolved predicate between closely spaced sites.
+        local = points
+        if refine:
+            span = np.ptp(points, axis=0).max()
+            if span > 0:
+                local = (points - points.min(axis=0)) / span
+        try:
+            simplices = _tessellate(local, skew, len(core))
+        except ValueError:
+            if not refine or anchored:
+                raise
+            # Enclose an open star with nearby real generators first. Even
+            # one distant anchor changes the precision of every lifted point.
+            if try_local:
+                assert index.side is not None
+                center = (sites[core].max(axis=0) + sites[core].min(axis=0)) / 2
+                corners = center + extent * (2 * _OCTANTS - 1)
+                _, near = index.tree.query(corners * index.side.max())
+                images = np.rint((corners - sites[near]) / side)
+                anchors = _encoded(near, images, len(sites))
+                try_local = False
+            else:
+                anchors = _encoded(np.full(8, core[0]), 2 * _OCTANTS - 1, len(sites))
+                anchored = True
+            ids, shifts = _enlarge(ids, shifts, anchors, len(sites))
+            continue
         cells = simplices[np.any(simplices < len(core), axis=1)]
         del simplices
         missing = []
@@ -231,27 +256,61 @@ def _stars(
 
 
 def _block(
-    index: VoronoiIndex, sites: np.ndarray, side: np.ndarray, core: np.ndarray, halo: np.ndarray, skew: float
+    index: VoronoiIndex,
+    sites: np.ndarray,
+    side: np.ndarray,
+    core: np.ndarray,
+    halo: np.ndarray,
+    skew: float,
+    depth: int = 0,
 ) -> tuple[np.ndarray, np.ndarray] | None:
     """Try a smaller certified halo in dense regions, retaining the 2R bound as a fallback."""
-    if (len(core) < len(sites) or len(core) >= 512) and not skew:
-        spacing = np.cbrt(np.prod(np.ptp(sites[core], axis=0)) / len(core))
+    large = len(sites) > 65536
+    if (len(core) < len(sites) or len(core) >= 512) and (not skew or large):
+        span = np.ptp(sites[core], axis=0)
+        spacing = np.cbrt(np.prod(span) / len(core))
         compact = np.minimum(halo, 3.2 * spacing)
         sparse = len(core) >= 256 and np.any(halo > 0.2 * side)
-        if spacing > 0 and (sparse or np.any(compact < 0.6 * halo)):
+        if large or (spacing > 0 and (sparse or np.any(compact < 0.6 * halo))):
             try:
                 result = _stars(index, sites, side, core, compact, skew, refine=True)
             except ValueError:
                 result = None
             if result is not None:
                 return result
+            # A distant outlier can make the nominal 2R halo encompass a
+            # whole dense galaxy. Shrink the spatial extent before expanding
+            # the halo. Match all child boundary records in the global merge.
+            if large and len(core) > 128 and depth < 12 and span.max() > 0:
+                axis = int(np.argmax(span))
+                x = sites[core, axis]
+                lower = x < x.min() + span[axis] / 2
+                if lower.any() and not lower.all():
+                    left = _block(index, sites, side, core[lower], halo, skew, depth + 1)
+                    right = _block(index, sites, side, core[~lower], halo, skew, depth + 1)
+                    if left is None or right is None:
+                        return None
+                    return np.concatenate((left[0], right[0])), np.concatenate((left[1], right[1]))
     return _stars(index, sites, side, core, halo, skew, refine=False)
 
 
-def _keys(index: VoronoiIndex, sites: np.ndarray, side: np.ndarray, halo: np.ndarray, skew: float) -> np.ndarray | None:
+def _keys(
+    index: VoronoiIndex, sites: np.ndarray, side: np.ndarray, halo: np.ndarray, skew: float, workers: int
+) -> np.ndarray | None:
+    def solve(core: np.ndarray) -> tuple[np.ndarray, np.ndarray] | None:
+        return _block(index, sites, side, core, halo, skew)
+
+    def results() -> Iterator[tuple[np.ndarray, np.ndarray] | None]:
+        cores = _blocks(sites, np.arange(len(sites), dtype=np.uint32))
+        if workers == 1 or len(sites) <= _BLOCK_SIZE:
+            yield from map(solve, cores)
+        else:
+            # Preserve generator order regardless of Qhull completion order.
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                yield from pool.map(solve, cores)
+
     complete, partial = [], []
-    for core in _blocks(sites, np.arange(len(sites), dtype=np.uint32)):
-        local = _block(index, sites, side, core, halo, skew)
+    for local in results():
         if local is None:
             return None
         interior, boundary = local
@@ -289,7 +348,7 @@ def _line_keys(sites: np.ndarray, axis: int) -> np.ndarray:
     return keys.reshape(-1, 4)
 
 
-def _periodic(index: VoronoiIndex, sites: np.ndarray, side: np.ndarray) -> np.ndarray:
+def _periodic(index: VoronoiIndex, sites: np.ndarray, side: np.ndarray, workers: int) -> np.ndarray:
     if len(sites) * 8 > 1 + int(np.iinfo(np.uint32).max):
         raise ValueError("Periodic DTFE image indices would exceed the uint32 range.")
     varying = np.flatnonzero(np.ptp(index.sites, axis=0))
@@ -297,7 +356,7 @@ def _periodic(index: VoronoiIndex, sites: np.ndarray, side: np.ndarray) -> np.nd
         return _line_keys(sites, int(varying[0]))
     halo = _halo(index, side)
     for skew in (0.0, 1.0e-10, 1.0e-8, 1.0e-6):
-        keys = _keys(index, sites, side, halo, skew)
+        keys = _keys(index, sites, side, halo, skew, workers)
         if keys is not None:
             if skew:
                 tree = cKDTree(sites, boxsize=side)
@@ -378,7 +437,7 @@ class DelaunayMesh:
     this density at arbitrary points alone gives no discrete mass guarantee.
     """
 
-    def __init__(self, index: VoronoiIndex) -> None:
+    def __init__(self, index: VoronoiIndex, *, workers: int = 1) -> None:
         self._side = index.side
         self._owners: np.ndarray | None = None
         compact = None
@@ -397,7 +456,7 @@ class DelaunayMesh:
             # Scaling can round the last interior coordinate onto the open
             # upper wall. Keep the generator on the same side of the seam.
             np.minimum(sites, np.nextafter(side, 0.0), out=sites)
-            keys = _periodic(index, sites, side)
+            keys = _periodic(index, sites, side, workers)
             compact = _volume_kernel("PeriodicDelaunayLocator")
             if compact is None:
                 owners = (keys % len(sites)).astype(np.intp)

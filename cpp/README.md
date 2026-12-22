@@ -45,6 +45,8 @@ Measurement and scatter adapters retain fallback implementations. Gravity and `b
 
 Run the [block tests](../tests/test_viz_dtfe_memory.py), [line integrals](../tests/test_viz_mesh_lines.py) and [Sibson stress sweep](../tests/test_viz_sibson_performance.py) after changes. See [ADR-049](../docs/adr/0049-periodic-mesh-memory.md) and the [fresh-process benchmark](../benchmarks/compare/viz_mesh_scaling.py).
 
+[Sparse sampling](measurements/interpolation.cpp) applies each query row to several physical columns in a single traversal. Non-finite values affect only their column at positive weight. Global support sums use a compensation array per site across successive blocks. Keep the borrowed inputs stable during the call. See [ADR-050](../docs/adr/0050-shared-mesh-grids.md) and [native parity tests](../tests/test_viz_multifield_native.py).
+
 ## Rebuild and verify
 
 From the repository root, use a C++17 compiler. [setup.py](../setup.py) probes OpenMP and

@@ -13,6 +13,7 @@ from pynbodyext.util.arrays import lengths_in_kpc
 from pynbodyext.util.camera import Camera
 from pynbodyext.util.voronoi import VoronoiIndex, scalar_column
 
+from ._dtfe import DelaunayMesh
 from .cells import CellGeometry, _domain, _geometry
 from .gradients import LinearField, _midpoints, _moments, _reconstruct
 from .render import RenderResult, _Reconstructor, _render_batches, _Segments
@@ -39,6 +40,13 @@ class VoronoiVolume:
         self._gradients: dict[str, LinearField] = {}
         self._cells: CellGeometry | None = None
         self._bounds: np.ndarray | None = None
+        self._dtfe: DelaunayMesh | None = None
+
+    def _delaunay(self, workers: int) -> DelaunayMesh:
+        """Build the volume's immutable DTFE geometry on first use."""
+        if self._dtfe is None:
+            self._dtfe = DelaunayMesh(self._index, workers=workers)
+        return self._dtfe
 
     @classmethod
     def from_gas(cls, gas: Any, *fields: str, boxsize: Any = None) -> Self:

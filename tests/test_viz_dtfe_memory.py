@@ -118,3 +118,33 @@ def test_normalization_rounding_at_open_upper_boundary():
     mesh = _dtfe.DelaunayMesh(VoronoiIndex(sites, side))
     np.testing.assert_allclose(mesh.volumes.sum(), side.prod(), rtol=1e-12)
     np.testing.assert_allclose(_samples(mesh, sites, np.arange(len(sites))), np.arange(len(sites)), atol=1e-11)
+
+
+@pytest.mark.parametrize("width", [2e-6, 0.0])
+def test_dense_interior_star_uses_local_precision(monkeypatch, width):
+    # Exercise both a closed seed and one that needs neighboring sites.
+    # Whole-period anchors can corrupt distances within a dense zoom region.
+    rng = np.random.default_rng(4081)
+    box = np.ones(3)
+    center = np.array([0.38, 0.43, 0.48])
+    cloud = rng.uniform(-1, 1, (1600, 3))
+    core = np.flatnonzero(np.max(np.abs(cloud), axis=1) < 0.5).astype(np.uint32)
+    sites = center + cloud * 1e-6
+    index = VoronoiIndex(sites, box)
+    spans = []
+    original = _dtfe.Delaunay
+
+    def inspect(points):
+        spans.append(np.ptp(points, axis=0).max())
+        return original(points)
+
+    monkeypatch.setattr(_dtfe, "Delaunay", inspect)
+    result = _dtfe._stars(index, sites, box, core, np.full(3, width), 0.0, refine=True)
+    assert result is not None
+    assert max(spans) <= 1.01
+    inside, across = result
+    keys = np.vstack([inside, across[:, :16].copy().view(np.uint32)])
+    assert keys.max() < len(sites)
+    reference = original(cloud).simplices
+    expected = reference[np.any(np.isin(reference, core), axis=1)]
+    assert {tuple(row) for row in keys} == {tuple(sorted(row)) for row in expected}

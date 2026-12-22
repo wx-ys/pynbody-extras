@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Generic, Protocol, TypeVar, cast
 
@@ -422,3 +423,59 @@ class VoronoiResample(Post[VoronoiData, VolumeData], name="voronoi_resample"):
             value.scene(), method=self.method, field=self.field, mass=self.mass, bounds=self.bounds
         )
         return _sampled_volume(model, self.resolution, self.edges, self.output, self.conservative, 4096)
+
+
+def _sampled_fields(model: Any, resolution: Any, edges: Any, conservative: bool | None, batch_size: int) -> VolumeData:
+    """Detach all output columns on the same Cartesian grid."""
+    columns, xyz, periodic = model.cartesian(
+        resolution=resolution, edges=edges, conservative=conservative, batch_size=batch_size
+    )
+    return VolumeData.from_arrays(columns, edges=xyz, periodic=periodic)
+
+
+_FieldSpec = Mapping[str, str] | Sequence[str] | tuple[tuple[str, str], ...] | None
+
+
+@dataclass(frozen=True)
+class VoronoiResampleFields(Post[VoronoiData, VolumeData], name="voronoi_resample_fields"):
+    """Bind named point samples and mass densities to one replayable volume."""
+
+    method: str
+    resolution: Any
+    edges: Any
+    fields: _FieldSpec
+    masses: _FieldSpec
+    bounds: Any
+    conservative: bool
+
+    def __post_init__(self) -> None:
+        if self.method not in ("natural_neighbor", "dtfe"):
+            raise ValueError("Choose natural_neighbor or dtfe.")
+        if not isinstance(self.conservative, bool):
+            raise TypeError("conservative must be a Boolean.")
+        interpolation = _volume_plot().interpolation
+        fields, masses = interpolation.field_spec(self.fields, self.masses)
+        if self.conservative and not masses:
+            raise ValueError("A conservative grid requires at least one mass column.")
+        # Keep the requested output order through the key-sorting signature codec.
+        object.__setattr__(self, "fields", fields)
+        object.__setattr__(self, "masses", masses)
+        size, axes = interpolation.grid_spec(self.resolution, self.edges)
+        object.__setattr__(self, "resolution", size)
+        object.__setattr__(self, "edges", axes)
+        if self.bounds is not None:
+            box = lengths_in_kpc(self.bounds)
+            if self.method == "dtfe" or box.shape != (2, 3) or np.any(box[0] >= box[1]):
+                raise ValueError("Supply increasing finite bounds only for natural neighbors.")
+            object.__setattr__(self, "bounds", tuple(tuple(v.tolist()) for v in box))
+
+    def _node_type(self) -> type[VolumePlan]:
+        return VolumePlan
+
+    def process(self, value: VoronoiData) -> VolumeData:
+        if not isinstance(value, VoronoiData):
+            raise TypeError("VoronoiResampleFields requires a VoronoiData measurement.")
+        model = _volume_plot().MeshFields(
+            value.scene(), method=self.method, fields=self.fields, masses=self.masses, bounds=self.bounds
+        )
+        return _sampled_fields(model, self.resolution, self.edges, self.conservative, 4096)

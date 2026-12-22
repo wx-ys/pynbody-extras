@@ -1,0 +1,19 @@
+{
+  "id": "FEAT-0061",
+  "type": "feature",
+  "status": "review",
+  "title_en": "Reuse interpolation geometry and stream multi-field grids to disk",
+  "title_zh": "复用插值几何并将多物理量网格分块写入磁盘",
+  "owner": "",
+  "issue": 0,
+  "created": "2026-12-22",
+  "updated": "2026-12-23",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": ["FEAT-0060", "FEAT-0059"],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

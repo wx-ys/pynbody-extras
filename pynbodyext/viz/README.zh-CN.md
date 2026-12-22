@@ -212,6 +212,28 @@ temperature_map = viz.mesh_slice(temp, cam).image
 
 Sibson 插值对高连接度邻域和共线点的离轴查询都按三维重叠体积计算。只有一个坐标变化时，C++ 可直接裁切条带。这种共线分布可通过横向镜像构建周期 DTFE。在有限盒中，共线点无法构成三维凸包，可改用指定边界的自然邻居插值。Sibson 参考实现适合小规模核验。见[规模基准](../../benchmarks/compare/viz_mesh_scaling.py)。
 
+### 复用网格并分块写入多物理量
+
+沿用上面的实测场景。改用 `method="dtfe"` 就可以复用 Delaunay 剖分及定位树。两种方法都让所选各列在每批查询中共用一套稀疏权重。
+
+```python
+index = scene.prepare_mesh(method="natural_neighbor")
+model = index.interpolate(fields={"T": "temp"}, masses={"rho": "mass"})
+samples = model.sample([[0, 1, 1], [4, 1, 1]])
+slices = viz.mesh_slices(model, cam)
+cube = viz.resample(model, resolution=(16, 12, 8))
+
+store = viz.HDF5Storage("grids")
+ref = store.write_grid(model, resolution=(32, 24, 16), block_shape=(8, 8, 8))
+crop = store.read(ref, fields=["rho"], region=(slice(0, 4), slice(4, 8), slice(0, 2)))
+```
+
+映射的键是输出名，值是输入名。保留原名时也可传入名称列表。`fields` 中的标量在中心点采样，分别保留单位和缺失值。`masses` 中每一列均输出密度，默认对网格做守恒重映射。单独取 `model["T"]` 仍复用原几何。将相同的选列参数传给 `viz.resample(measurement, ...)` 可生成可重放的 VolumePlan，继续接体后处理和 Database 测量。
+
+跨调用保留场景或 `viz.prepare_mesh(gas, method="dtfe")` 的返回值。仅当生成元不变且顺序相同时才用 `index.with_fields(temp=new_temperature)` 绑定新数组。位置、顺序或盒子变化后需重新构网。首次准备周期 DTFE 时可传入 `workers=4`，并行处理的各块都需要独立工作内存，默认使用一个工作线程。
+
+对实测输入，`viz.write_grid(path, model, ...)` 在指定路径创建新文件。上例的存储方法会自动选择文件名。两者均返回 ExternalFileRef。xyz 块大小限制输出缓冲区，`batch_size` 限制每批查询点数。守恒写入先在全域累积各源点的支撑，再逐块填充，发布前核对每列总质量。默认将稀疏权重缓存在输出目录的临时文件中。可预留额外磁盘空间，或设 `cache_weights=False` 在第二遍重新计算。源网格、物理量列、坐标轴和逐源累积量仍驻留内存。局部读取返回有限区域。
+
 ## 存储大数组
 
 选用身份可追溯的输入，例如从快照加载的气体粒子。请根据快照调整边界和相机坐标。输入身份和检索方法见[数据库指南](../database/README.zh-CN.md)。
