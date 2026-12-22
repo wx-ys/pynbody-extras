@@ -113,7 +113,32 @@ make test-all   # 全量测试；首次运行会下载约 1.1 GB 的 pynbody tes
 
 ## 快速开始
 
-以下示例假设 `sim` 是已经加载的 `pynbody` snapshot。
+### 第一次分箱
+
+只需安装核心包，即可在内存中创建三颗恒星并完成测量。前两颗位于同一个箱内，质量之和为 4。
+
+```python
+import pynbody
+from pynbodyext.calculate import Bin1D
+
+sample = pynbody.new(star=3)
+sample["x"] = [0.2, 0.8, 1.5]
+sample["mass"] = [1.0, 3.0, 5.0]
+
+axis = Bin1D("x", edges=[0, 1, 2])
+bins = axis(sample)
+assert bins["mass.sum"].tolist() == [4.0, 5.0]
+columns = bins.query("count", "mass.mean")
+assert columns["count"].tolist() == [2, 1]
+assert columns["mass.mean"].tolist() == [2.0, 5.0]
+```
+
+用 `bins["mass.sum"]` 读取单列，用 `bins.query(*keys)` 一次计算多列。
+若要在多个快照上重复测量，先保存配方 `total = axis["mass.sum"]`，再调用
+`total(sample)`。接下来可以阅读[分箱查询指南](pynbodyext/calculate/bins/README.zh-CN.md)
+或[注册自定义测量](pynbodyext/calculate/bins/README.zh-CN.md#增加一个量或后处理)。
+
+后续示例假定 `sim` 是已加载的 `pynbody` 快照。
 
 ### Calculator
 
@@ -226,9 +251,9 @@ M20 要求通量非负，使用单位相容的像素中心坐标计算二阶矩�
 
 ### Profile
 
-`Bin1D`（以及用于第二轴的 `BinND`）对 snapshot 的粒子分箱；结果按名称回答每个
-bin 的查询。查询写作 `"<field>.<transform>.<stat>@<weight>"`，除 field 外都可
-省略——所以 `"vz.abs.mean@mass"` 是 *每个 bin 里 |vz| 的质量加权平均*。
+用 `Bin1D` 测量剖面，用 `@` 组合多根轴生成地图。粒子统计写作
+`字段[.变换...].统计量[@权重]`。例如，`vz.abs.mean@mass` 表示每个箱内
+|vz| 的质量加权平均值。已注册的量可以直接按名称读取，例如 `count`。
 
 ```python
 from pynbodyext.calculate import Bin1D
@@ -256,8 +281,11 @@ bins2d = (Bin1D("x", vmin="-30 kpc", vmax="30 kpc", nbins=128, alias="x")
           @ Bin1D("y", vmin="-30 kpc", vmax="30 kpc", nbins=128, alias="y"))(sim)
 ```
 
-统计量有 `sum`、`mean`、`median`、`rms`、`disp` 和百分位（`pXX`）。
-加权求和的单位是字段单位乘以权重单位。归一化统计保留变换后的字段单位。
+用 `profile.stat.keys()` 查看统计量名称示例，用
+`profile.queries.describe("vz.disp@mass")` 检查查询定义。
+加权求和的单位是字段单位乘以权重单位。均值和弥散保留变换后的字段单位，
+方差的单位为其平方，偏度无量纲。对照粒子和相机测量前，请先了解
+[分位数约定](pynbodyext/calculate/bins/README.zh-CN.md#比较加权分布)。
 一维 `enclosed_mass` 累积时，空壳贡献为零，空壳自身的 `mass.sum` 仍为 NaN。
 有粒子的壳层若含无效质量，异常值会继续传播。
 
@@ -265,8 +293,7 @@ bins2d = (Bin1D("x", vmin="-30 kpc", vmax="30 kpc", nbins=128, alias="x")
 `log` 和 `log10` 以当前输入单位的一个单位量为基准，结果无量纲。跨快照比较对数时，
 应先将输入字段换算到相同单位。
 
-用 SPH kernel 平滑粒子，而不是把粒子数进 cell，用的是同一套查询；这样在 bin
-稀疏的地方 map 仍然平滑：
+要用粒子的核函数平滑稀疏地图，可以对 `sph_render` 使用相同的查询。
 
 ```python
 bins2d.sph_render["mass.sum"]         # 每个 cell 的质量，kernel 平滑，单位相同
@@ -277,17 +304,14 @@ bins2d.sph_render["mass.sum.density"] # 派生密度，先平滑再求比值
 bins2d.sph_render["gas_fraction"]     # 声明 allow_sph=True 的派生属性
 ```
 
-需要两个或三个不同的空间轴，各轴等间距。pynbody 的 C 渲染器累加
-`count`、`sum`、`mean`、`rms`。弥散与分位数分行处理核覆盖到的邻居。
-每个单元分别扣除局部速度均值，能保留大整体速度下的微小弥散。
-当核覆盖很密集时，计算会消耗更多时间和内存。派生
-密度（`mass.sum.density`）和声明 `allow_sph=True` 的属性（`gas_fraction`、
-`number_density`）用同样的方式回答：把它们自己的定义重新跑在平滑查询上。每个
-粒子都需要 smoothing length；如果 snapshot 的 families 不是都带这个 block——
-比如 gas 加 collisionless stars——就用 `bins2d.sph_render(smooth="kdtree")`，
-它按 pynbody 自己的 `rho` 的方式推导。这个 view 可以调用：传入 `kernel`、
-`smooth_floor`、`wrap`、`smooth` 中的任意参数即可得到配置好的 view，结果会像
-默认 view 一样缓存。
+使用两个或三个不同的空间轴，各轴等间距。默认在网格中心采样核函数。
+用 `bins2d.sph_render.query("vz.mean@mass", "vz.disp@mass")` 批量计算可复用邻居。
+为了和历史结果对照，可显式选择 `bins2d.sph_render(sampling="pynbody")`，
+按 pynbody 的像素分配方式计算计数、求和、均值和均方根。
+
+每个粒子都需要平滑长度。多个粒子族没有统一的平滑长度字段时，
+可用 `bins2d.sph_render(smooth="kdtree")`。同一视图还可配置
+`kernel`、`smooth_floor` 和 `wrap`。分箱结果会缓存不同配置的视图及其测量结果。
 
 ### 图像后处理与可视化
 

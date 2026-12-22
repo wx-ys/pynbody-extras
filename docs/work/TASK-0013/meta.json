@@ -1,0 +1,19 @@
+{
+  "id": "TASK-0013",
+  "type": "task",
+  "status": "review",
+  "title_en": "Simplify measurement queries and share optional native lookups",
+  "title_zh": "精简测量查询并复用可选原生扩展探测",
+  "owner": "",
+  "issue": 108,
+  "created": "2026-12-23",
+  "updated": "2026-12-23",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": ["TASK-0007", "FEAT-0044", "FEAT-0065"],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}
