@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from itertools import islice
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -9,14 +10,18 @@ from sqlalchemy import func, inspect, select
 
 from pynbodyext.calculate.result.signature import CalculatorSignature
 from pynbodyext.calculate.runtime.persistence import particle_overlap
+from pynbodyext.calculate.store.base import RecordRef
 from pynbodyext.orm.loading import parse_input_identity
 from pynbodyext.orm.models import DataObject, Simulation as SimulationRow, Timestep
 
 from ._query_batch import matching_rows
 from .member_models import StagedMemberInput
-from .models import ResultAlias, ResultSummary
+from .models import ResultAlias, ResultSummary, SaveOperation
 
 if TYPE_CHECKING:
+    from sqlalchemy import Select
+    from sqlalchemy.orm import Session
+
     from pynbodyext.calculate.interfaces import SavedInput
     from pynbodyext.calculate.runtime.persistence import ParticleOverlap
 
@@ -221,44 +226,59 @@ class Results:
         record = db._read_current(desc, signature)
         return None if record is None else db._attach(record.to_result(db._store.codec), desc, signature)
 
-    def _current(self) -> Any:
+    def _current(self, session: Session) -> tuple[Select[Any], int, set[str]]:
+        """Count visible pointers and identify unpublished versions in this snapshot."""
         db = self._source._database
         db._check()
-        return db._store.current_versions()
+        db._backend.begin_snapshot(session.connection())
+        versions = db._store.versions_table
+        pointers = select(versions.c.record_key, versions.c.version_id).select_from(db._store.current_versions())
+        current = pointers.where(versions.c.sim_signature == self._source.key)
+        count = int(session.scalar(current.with_only_columns(func.count())) or 0)
+        if not count:
+            return current, 0, set()
+
+        # A missing summary also occurs for low-level writes. Hide only the
+        # exact typed receipt of a producer that has not finished publication.
+        receipts = select(SaveOperation.ref_json).where(
+            SaveOperation.input_id == self._source.input_id, SaveOperation.pending_receipt()
+        )
+        pending = {
+            (ref.cache_key, ref.version_id)
+            for text in session.scalars(receipts)
+            if text is not None
+            for ref in (RecordRef.from_json(text),)
+        }
+        ids = {version for _, version in pending}
+        # Match by version first so even a one-bind limit can count results.
+        candidates = pointers.add_columns(versions.c.sim_signature)
+        hidden = {
+            row.version_id
+            for row in matching_rows(session, candidates, versions.c.version_id, ids)
+            if row.sim_signature == self._source.key and (row.record_key, row.version_id) in pending
+        }
+        return current, count - len(hidden), hidden
 
     def __len__(self) -> int:
-        db = self._source._database
-        with db._repo.session() as session:
-            return int(
-                session.scalar(
-                    select(func.count())
-                    .select_from(self._current())
-                    .where(db._store.versions_table.c.sim_signature == self._source.key)
-                )
-                or 0
-            )
+        with self._source._database._repo.session() as session:
+            _, count, _ = self._current(session)
+            return count
 
     def __repr__(self) -> str:
         import json
 
         db = self._source._database
         versions = db._store.versions_table
-        joined = self._current().outerjoin(ResultSummary, versions.c.version_id == ResultSummary.version_id)
         with db._repo.session() as session:
-            rows = list(
-                session.execute(
-                    select(
-                        versions.c.calculator_signature_hash,
-                        versions.c.version_id,
-                        versions.c.created_at,
-                        ResultSummary.summary_json,
-                    )
-                    .select_from(joined)
-                    .where(versions.c.sim_signature == self._source.key)
-                    .order_by(versions.c.calculator_signature_hash)
-                    .limit(20)
-                )
+            current, count, hidden = self._current(session)
+            preview = (
+                current.outerjoin(ResultSummary, versions.c.version_id == ResultSummary.version_id)
+                .add_columns(versions.c.calculator_signature_hash, versions.c.created_at, ResultSummary.summary_json)
+                .order_by(versions.c.calculator_signature_hash)
+                .limit(20 + len(hidden))
             )
+            with session.execute(preview.execution_options(yield_per=20)) as result:
+                rows = list(islice((row for row in result if row.version_id not in hidden), 20))
             hashes = [row.calculator_signature_hash for row in rows]
             aliases = select(ResultAlias.calculator_hash, ResultAlias.name).where(
                 ResultAlias.input_id == self._source.input_id
@@ -275,9 +295,7 @@ class Results:
                 f"{row.calculator_signature_hash[:12]} | {info.get('type')} shape={info.get('shape')} "
                 f"{info.get('units', '')} | {row.version_id} | {row.created_at}"
             )
-        return f"<{len(self)} results: name | calculator | hash | type/shape/units | version | saved>\n" + "\n".join(
-            lines
-        )
+        return f"<{count} results: name | calculator | hash | type/shape/units | version | saved>\n" + "\n".join(lines)
 
 
 class Simulation:

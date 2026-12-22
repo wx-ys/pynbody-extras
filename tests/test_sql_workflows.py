@@ -87,11 +87,29 @@ def test_manual_save_recovery_after_reopen_publishes_once(url, tmp_path, monkeyp
     with Database(url) as db:
         source = db.snapshots["snap"]
         assert not db.results.where() and not list(source.members.where())
+        assert len(source.results) == 0
+        assert ref.version_id not in repr(source.results)
         db.recover(ref)
         db.recover(ref)
         assert source.results["inner"].store_ref == ref
+        assert len(source.results) == 1
+        assert ref.version_id in repr(source.results)
         assert [use.ref.record_ref for use in source.members[MassBelow()].used_by] == [ref]
         assert db.versions(ref) == [ref] and db.runs == []
+
+
+def test_interrupted_reuse_does_not_hide_a_published_version(url, tmp_path, monkeypatch):
+    sim = write_snapshot(tmp_path / "snap")
+    with Database(url) as db:
+        source = db.register(sim, simulation="box", snapshot="99")
+        mass = ParamSum("mass")
+        first = mass.run(source).store_ref
+        monkeypatch.setattr(db, "_finish_save", Mock(side_effect=OSError("interrupted")))
+        with pytest.raises(DatabasePersistenceError) as failed:
+            mass.run(source)
+        assert failed.value.result_ref == first
+        assert len(source.results) == 1
+        assert first.version_id in repr(source.results)
 
 
 def test_study_collection_keeps_one_snapshot_during_refresh(url, tmp_path):

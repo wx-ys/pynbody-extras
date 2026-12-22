@@ -20,12 +20,31 @@ with Database("analysis.sqlite") as db:
 名称 `"mass"` 绑定到当前输入的一条计算器签名。重开后，
 `db.snapshots[key].results["mass"]` 返回当前版本。即使刷新过结果，
 `db.fetch(first)` 仍能读取第一次保存的版本。
+`snap.results` 的计数和预览会隐藏待确认的写入。底层存储直接写入的版本即使
+缺少摘要也能列出，显示为 `summary unavailable`。
 
 | 模式 | 使用场景 |
 | --- | --- |
 | `manual` | 只计算，稍后可以调用 `.save()`。未指定数据库时默认使用此模式。 |
 | `auto` | 命中时复用，未命中时计算并保存。传入 `database=db` 时默认使用此模式。 |
 | `refresh` | 重新计算并保存新版本。原地修改粒子后，选择此模式或使用新的输入修订号。 |
+
+## 对比已登记的快照
+
+读取已保存的质量时无需加载粒子。结果列会掩盖缺失值，每个选择器都对应一项缺失的测量。
+
+```python
+with Database("analysis.sqlite") as db:
+    study = db.study(objects=db.snapshots, calculations={"mass": mass})
+    table = study.collect(missing="keep")
+    print(table.column("mass"))
+    missing = table.cells(status="missing")
+```
+
+在数据库关闭前，可以先查看 `study.plan()`，再用 `study.run(cells=missing)` 补算缺项。
+新返回的表会将未选中的单元格标记为 `not_run`。再次调用 `study.collect()` 可汇总完整结果。
+每次访问 `study.calculations` 都会得到独立的签名对象。可用
+`study.bind_calculators({"mass": mass})` 绑定与已保存签名匹配的计算器实例。
 
 ## 查找已保存的图像或体数据
 
