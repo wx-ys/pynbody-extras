@@ -3,6 +3,7 @@
 from typing import Any, TypeAlias
 
 import numpy as np
+from pynbody import units
 from pynbody.array import SimArray
 from pynbody.family import Family, get_family
 from pynbody.filt import (
@@ -20,6 +21,7 @@ from pynbody.snapshot import SimSnap
 from pynbody.units import UnitBase
 
 from pynbodyext.calculate import CalcRuntime, FilterBase, FilterResult, Param
+from pynbodyext.util.arrays import scalar_in_units
 
 __all__ = [
     "Sphere",
@@ -155,7 +157,8 @@ class Cuboid(VolumeFilter, _Cuboid):
     ----------
     x1, y1, z1, x2, y2, z2 : float, unit-like, callable, or CalculatorBase
         Coordinates of the cuboid corners.  Calculator-valued coordinates are
-        evaluated in the current scope before the mask is built.
+        evaluated in the current scope before the mask is built. Missing y1
+        and z1 default to x1. Each missing upper bound negates its lower bound.
     """
 
     signature_name = "pynbodyext.filters.Cuboid"
@@ -171,18 +174,42 @@ class Cuboid(VolumeFilter, _Cuboid):
         return _Cuboid(params.x1, params.y1, params.z1, params.x2, params.y2, params.z2)(sim)
 
     def volume(self, sim: SimSnap | None = None, *, options: Any | None = None) -> float | UnitBase:
-        x1 = self.resolve_param_for_sim(sim, "x1", options=options, coerce_unit_string=True)
-        y1 = self.resolve_param_for_sim(sim, "y1", options=options, coerce_unit_string=True)
-        z1 = self.resolve_param_for_sim(sim, "z1", options=options, coerce_unit_string=True)
+        """Return the volume in cubed position units, retaining explicit lengths without a snapshot."""
+        box = _Cuboid(**self.resolve_params_for_sim(sim, options=options))
+        first_length = None
+        if sim is not None:
+            # Use the mask's conversion of boxsize and its single wrap at a seam.
+            try:
+                bounds = box._get_boundaries(sim)
+            except (TypeError, units.UnitsException) as exc:
+                raise ValueError("Cuboid requires scalar bounds and a usable boxsize for reversed axes.") from exc
+        else:
+            bounds = (box.x1, box.y1, box.z1, box.x2, box.y2, box.z2)
+            first_length = next((x for x in bounds if units.is_unit_like(x)), None)
+            if first_length is not None and any(not units.is_unit_like(x) and x != 0 for x in bounds):
+                raise ValueError("Mixing nonzero bare coordinates with lengths requires sim.")
 
-        x2 = self.resolve_param_for_sim(sim, "x2", options=options, coerce_unit_string=True)
-        y2 = self.resolve_param_for_sim(sim, "y2", options=options, coerce_unit_string=True)
-        z2 = self.resolve_param_for_sim(sim, "z2", options=options, coerce_unit_string=True)
-
-        l1 = (x2 - x1) if x2 is not None else 2 * x1
-        l2 = (y2 - y1) if y2 is not None else 2 * y1
-        l3 = (z2 - z1) if z2 is not None else 2 * z1
-        return l1 * l2 * l3
+        volume: float | UnitBase = 1.0
+        for endpoints in zip(bounds[:3], bounds[3:], strict=True):
+            if first_length is None:
+                lower, upper = map(float, endpoints)
+            else:
+                # Only the two endpoints of one axis need a common frame.
+                # Use the first length as a fallback for a pair of bare zeros.
+                sample = next((x for x in endpoints if units.is_unit_like(x)), first_length)
+                source = sample if units.is_unit(sample) else sample.units
+                a, h, _ = source.dimensional_project(["a", "h", "kpc"])
+                length_unit = units.kpc * units.a**a * units.h**h
+                try:
+                    lower, upper = (scalar_in_units(x, length_unit, "coordinate") for x in endpoints)
+                except units.UnitsException as exc:
+                    raise ValueError("Different cosmological factors on one Cuboid axis require sim.") from exc
+                volume *= length_unit
+            width = upper - lower
+            if not np.isfinite(width) or width < 0:
+                raise ValueError("Cuboid bounds must be finite and ordered or cross a periodic box.")
+            volume *= width
+        return volume
 
 
 @VolumeFilter.dataclass
