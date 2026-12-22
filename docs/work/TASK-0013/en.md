@@ -20,6 +20,8 @@ Follow [ADR-033](../../adr/0033-bin-measurements-and-posts.md) and the [weighted
 
 ## Outcome
 
+[PR #109](https://github.com/wx-ys/pynbody-extras/pull/109) merged at `c1e2ccc`. [TASK-0014](../TASK-0014/en.md) tracks the four review findings.
+
 | Area | Implemented change | Contract retained |
 | --- | --- | --- |
 | [Live bins](../../../pynbodyext/calculate/bins/query.py) | The service owns grouping, local selection and shared geometry. The default registry checks availability once per selection on each request. | Original ordering, custom parsers and scopes, density dependencies, cache aliases and replay names. |

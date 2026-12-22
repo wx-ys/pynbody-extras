@@ -10,6 +10,7 @@ import numpy as np
 from pynbody import units
 from pynbody.array import SimArray
 
+from pynbodyext.util._integers import is_integer
 from pynbodyext.util.arrays import _id_array
 
 from ._deposition import _read
@@ -132,7 +133,7 @@ def _validate(target: str, mode: str) -> None:
 def _component(component: int | None) -> int | None:
     if component is None:
         return None
-    if isinstance(component, bool) or not isinstance(component, (int, np.integer)) or component < 0:
+    if not is_integer(component, 0):
         raise ValueError("A vector component must be a nonnegative integer.")
     return int(component)
 

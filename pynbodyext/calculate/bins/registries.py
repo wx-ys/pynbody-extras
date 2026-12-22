@@ -15,6 +15,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, ClassVar
 
+from ._stat_core import DOTTED_REGISTRIES
 from .statistics import PIPELINE_PARSER, STAT_REGISTRY, PipelineParser, StatRegistry
 
 if TYPE_CHECKING:
@@ -157,11 +158,49 @@ def _notify_measure_change(name: str) -> None:
         )
 
 
+def density_base(key: str) -> str | None:
+    """Resolve the same density shorthand for registration, recipes and live execution."""
+    # The suffix after @ names one weight column, even when it ends in .density.
+    if "@" in key:
+        return None
+    if key == "density":
+        return "mass"
+    if key.endswith(".density"):
+        base = key.removesuffix(".density")
+        if base and not base.endswith("."):
+            return base
+    return None
+
+
 class DerivedRegistry:
     """Per-class derived-property registry used by ``BinNDResult.derived``."""
 
     def __init__(self) -> None:
         self._specs: dict[type, dict[str, BinDerivedSpec]] = {}
+        self._pipeline = PIPELINE_PARSER
+
+    def __setstate__(self, state: dict[str, Any]) -> None:
+        self.__dict__.update(state)
+        self._pipeline = state.get("_pipeline", PIPELINE_PARSER)
+        if any("." in name for bucket in self._specs.values() for name in bucket):
+            DOTTED_REGISTRIES.add(self)
+
+    def _check_pipeline(
+        self,
+        *,
+        transforms: dict[str, Callable[[np.ndarray], np.ndarray]] | None = None,
+        stats: StatRegistry | None = None,
+    ) -> None:
+        """Check a prospective grammar before publishing a transform or statistic.
+
+        A new statistic only needs to test its own matcher, including aliases.
+        Inspect declarations directly so hidden and conditional fields are protected.
+        """
+        candidate = PipelineParser(transforms or self._pipeline._transforms, stats or self._pipeline._stats)
+        for bucket in self._specs.values():
+            for name in bucket:
+                if "." in name and candidate.parse(name) is not None:
+                    raise ValueError(f"Pipeline would shadow the registered derived field {name!r}.")
 
     def register(
         self,
@@ -179,13 +218,24 @@ class DerivedRegistry:
 
         def decorator(func: Callable[[Any], Any]) -> Callable[[Any], Any]:
             query_name = name or func.__name__
+            builtin = func.__module__ == __package__ + ".builtins.basic"
+            # The built-in declaration supplies density's discovery metadata.
+            declares_density = (
+                builtin
+                and query_name == "density"
+                and not overwrite
+                and self is DEFAULT_REGISTRY.derived
+                and owner_cls is DEFAULT_REGISTRY.result_type
+            )
+            if (density_base(query_name) is not None and not declares_density) or self._pipeline.parse(query_name):
+                raise ValueError(f"Derived field {query_name!r} conflicts with a reserved bin query.")
             bucket = self._specs.setdefault(owner_cls, {})
             previous = bucket.get(query_name)
             # Existing built-ins retain the original plain-string recipe. Legacy
             # unversioned plugin callbacks get opaque, session-only identities.
             settings = options.copy()
             if "version" not in settings:
-                settings["version"] = 0 if func.__module__ == __package__ + ".builtins.basic" else object()
+                settings["version"] = 0 if builtin else object()
                 if previous is not None and not overwrite and previous.func is func and previous.signature is None:
                     settings["version"] = previous.version
             spec = BinDerivedSpec(name=query_name, func=func, scope=scope, condition=condition, **settings)
@@ -194,6 +244,8 @@ class DerivedRegistry:
                     return func
                 raise KeyError(f"BinNDResult derived property {query_name!r} is already registered.")
             bucket[query_name] = spec
+            if "." in query_name:
+                DOTTED_REGISTRIES.add(self)
             if previous is not None:
                 invalidate_extensions()
             return func
@@ -231,6 +283,7 @@ class BinsRegistry:
         self.derived = DerivedRegistry()
         self.stat = stat or StatRegistry(list(STAT_REGISTRY._classes))
         self.pipeline = pipeline or PipelineParser(dict(PIPELINE_PARSER._transforms), self.stat)
+        self.derived._pipeline = self.pipeline
 
     @property
     def algorithms(self) -> Any:

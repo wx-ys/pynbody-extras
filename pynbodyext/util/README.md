@@ -18,6 +18,7 @@ assert i.tolist() == [2, 0, 2] and j.tolist() == [0, 2, 3]
 ```
 
 - [deps.py](deps.py) provides `native_import_error()`, which returns the import exception or `None`. After a failure, `native_unavailable_reason()` distinguishes a missing build from a loading error.
+- [_integers.py](_integers.py) checks counts and indices. Use `check_integer` to preserve recipe scalar types or `as_integer` when the caller needs a Python integer. Both accept Python and NumPy integers and reject booleans, durations and floats.
 - [_type.py](_type.py) shares type aliases, annotation names and class path resolution.
 - [perf.py](perf.py) measures elapsed time and memory usage with `profile_block` and `PerfStats`.
 - [default.mplstyle](default.mplstyle) defines the project's Matplotlib style.

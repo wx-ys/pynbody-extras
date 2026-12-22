@@ -10,7 +10,9 @@ from pynbody import units
 from pynbody.array import SimArray
 from scipy.spatial import cKDTree
 
-from .events import _integer, _number
+from pynbodyext.util._integers import as_integer
+
+from .events import _number
 from .matching import _column_number, _identities, _real_column, _rows
 
 __all__ = ["NeighbourEnvironment", "neighbour_environment"]
@@ -68,7 +70,7 @@ def _search_space(
         raise ValueError("Provide sightline_axis and half_depth together.")
     if sightline_axis is None:
         return coordinates, len(ref) - member, None
-    axis = _integer(sightline_axis, 0, "sightline_axis")
+    axis = as_integer(sightline_axis, "sightline_axis", 0)
     depth = _column_number(half_depth, positions, "half_depth")
     if axis > 2 or depth <= 0:
         raise ValueError("Use sightline_axis 0, 1 or 2 and a positive half_depth.")
@@ -175,7 +177,7 @@ def neighbour_environment(
     threshold = _number(isolation_ratio, None, "isolation_ratio")
     if length <= 0 or aperture <= 0 or threshold < 0:
         raise ValueError("Box length and radius must be positive, isolation_ratio nonnegative.")
-    ranks = tuple(_integer(k, 1, "order") for k in orders)
+    ranks = tuple(as_integer(k, "order") for k in orders)
     if not ranks or len(set(ranks)) != len(ranks):
         raise ValueError("Expected distinct positive neighbour orders.")
     keys = _identities(ids, size)

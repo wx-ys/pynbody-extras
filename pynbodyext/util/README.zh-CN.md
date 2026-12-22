@@ -17,6 +17,7 @@ assert i.tolist() == [2, 0, 2] and j.tolist() == [0, 2, 3]
 ```
 
 - [deps.py](deps.py) 的 `native_import_error()` 返回本地扩展导入异常，成功时返回 `None`。失败时用 `native_unavailable_reason()` 区分未构建和加载失败。
+- [_integers.py](_integers.py) 校验计数和索引。用 `check_integer` 保留配方的标量类型，需要 Python 整数时用 `as_integer`。二者都接受 Python 和 NumPy 整数，拒绝布尔值、时间间隔和浮点数。
 - [_type.py](_type.py) 提供共用类型别名、注解名称和类路径解析。
 - [perf.py](perf.py) 通过 `profile_block` 和 `PerfStats` 测量耗时和内存。
 - [default.mplstyle](default.mplstyle) 定义项目的 Matplotlib 绘图样式。

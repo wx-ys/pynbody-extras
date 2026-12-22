@@ -1,5 +1,7 @@
 """Bin extensions share discovery, evaluation, identity and invalidation."""
 
+import pickle
+
 import numpy as np
 import pynbody
 import pytest
@@ -30,6 +32,143 @@ def test_default_registry_matches_dispatch_and_isolated_registry_does_not_leak()
     assert private.derived_keys() == ["isolated"]
     grid = Bin1D("rxy", edges=[0, 1, 2])(particles())
     np.testing.assert_array_equal(grid["double_count_probe"], [4, 2])
+
+
+@pytest.fixture
+def extension_registry(monkeypatch):
+    registry = DEFAULT_REGISTRY
+    monkeypatch.setitem(registry.derived._specs, BinNDResult, registry.derived._specs[BinNDResult].copy())
+    monkeypatch.setattr(registry.stat, "_classes", registry.stat._classes.copy())
+    monkeypatch.setattr(registry.pipeline, "_transforms", registry.pipeline._transforms.copy())
+    monkeypatch.setattr(registry.pipeline, "versions", registry.pipeline.versions.copy())
+    return registry
+
+
+@pytest.mark.parametrize("key", ["mass.mean", "mass.abs.p12.5@mass", "mass.MED", "density", "count.sum.density"])
+@pytest.mark.parametrize("overwrite", [False, True])
+def test_legacy_registration_cannot_claim_a_query(extension_registry, key, overwrite):
+    axis = Bin1D("rxy", edges=[0, 1, 2])
+    plan = axis.with_active([key])
+    grid = plan(particles())
+    column = grid[key]
+    description = axis.queries.describe(key)
+    with pytest.raises(ValueError) as error:
+        Bin1D.derived(key, overwrite=overwrite)(lambda g: g["count"])
+    assert key in str(error.value)
+    assert grid[key] is column
+    assert grid.queries.describe(key) == description
+    assert axis.with_active([key]).signature_key == plan.signature_key
+    rebuilt = calculator_from_signature(plan.to_signature().to_json())
+    np.testing.assert_array_equal(rebuilt(particles())[key], column)
+
+
+def test_density_cannot_be_rebound_to_another_builtin(extension_registry):
+    original = extension_registry.definition("density")
+    with pytest.raises(ValueError, match="density"):
+        BinNDResult.derived("density", overwrite=True)(extension_registry.definition("count").func)
+    assert extension_registry.definition("density") is original
+
+
+def test_subclass_cannot_publish_a_different_builtin_as_density(extension_registry):
+    class Sub(BinNDResult):
+        pass
+
+    with pytest.raises(ValueError, match="density"):
+        Sub.derived("density")(extension_registry.definition("count").func)
+    assert Sub not in extension_registry.derived._specs
+
+
+def test_restored_local_registry_keeps_dotted_name_guards():
+    from pynbodyext.calculate.bins.statistics import StatRegistry
+
+    registry = BinsRegistry(stat=StatRegistry([Mean]))
+    registry.register_derived("mass.probe.mean")(np.abs)
+    restored = pickle.loads(pickle.dumps(registry))
+    with pytest.raises(ValueError, match="mass.probe.mean"):
+        restored.pipeline.register("probe", np.abs)
+    assert not restored.pipeline.known("probe")
+
+
+def test_statistic_alias_cannot_replace_density_numerator(extension_registry):
+    with pytest.raises(ValueError, match="sum"):
+
+        class SumAlias(Mean):
+            example_name = "probe_sum"
+
+            @classmethod
+            def valid(cls, key):
+                return cls(key) if key in ("sum", cls.example_name) else None
+
+    assert extension_registry.stat.get("probe_sum") is None
+    assert extension_registry.pipeline.parse("mass.sum") is not None
+
+
+@pytest.mark.parametrize("kind", ["transform", "statistic", "alias"])
+def test_later_pipeline_registration_cannot_capture_a_legacy_name(extension_registry, kind):
+    from pynbodyext.calculate import statistic
+
+    token = "probe_reserved"
+    key = f"mass.{token}.mean@w.density" if kind == "transform" else f"mass.abs.{token}"
+
+    @BinNDResult.derived(key)
+    def legacy(grid):
+        return 2 * grid["count"]
+
+    axis = Bin1D("rxy", edges=[0, 1, 2])
+    plan = axis.with_active([key])
+    grid = plan(particles())
+    column = grid[key]
+    with pytest.raises(ValueError) as error:
+        if kind == "transform":
+            BinNDResult.register_transform(token, np.abs, overwrite=True)
+        elif kind == "statistic":
+            statistic(token, version=1)(lambda values: np.ptp(values))
+        else:
+
+            class Alias(Mean):
+                example_name = "probe_primary"
+
+                @classmethod
+                def valid(cls, key):
+                    return cls(key) if key in (token, cls.example_name) else None
+
+    assert key in str(error.value)
+    assert not extension_registry.pipeline.known(token)
+    assert token not in extension_registry.pipeline.versions
+    assert extension_registry.stat.get(token) is None
+    assert extension_registry.stat.get("probe_primary") is None
+    assert grid.query(key)[key] is column
+    np.testing.assert_array_equal(plan(particles())[key], [4, 2])
+
+
+def test_legacy_name_conflicts_follow_the_local_pipeline(extension_registry):
+    first, second = BinsRegistry(), BinsRegistry()
+    key = "mass.part.local.sum"
+    first.register_derived(key)(lambda grid: grid["count"])
+    first.pipeline.register("part", np.abs)
+    second.pipeline.register("part", np.abs)
+    second.pipeline.register("local", np.abs)
+    with pytest.raises(ValueError, match="mass.part.local.sum"):
+        first.pipeline.register("local", np.abs)
+    with pytest.raises(ValueError, match="mass.part.local.sum"):
+        second.register_derived(key)(lambda grid: grid["count"])
+    assert first.derived_keys() == [key]
+    assert second.derived_keys() == []
+    assert extension_registry.definition(key) is None
+    assert not extension_registry.pipeline.known("local")
+
+
+def test_statistic_matcher_cannot_claim_density(extension_registry):
+    with pytest.raises(ValueError, match="density"):
+
+        class DensityAlias(Mean):
+            example_name = "probe_density_alias"
+
+            @classmethod
+            def valid(cls, key):
+                return cls(key) if key in ("density", cls.example_name) else None
+
+    assert extension_registry.pipeline.parse("mass.density") is None
 
 
 def test_change_measure_invalidates_indirect_and_family_queries():

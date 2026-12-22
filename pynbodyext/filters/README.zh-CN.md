@@ -21,3 +21,28 @@ mass = ParamSum("mass").filter(stars)(sim)
 `Ellipsoid(a, b, c, axes=frame)` 接收三个半轴和正交方向矩阵，也可以把
 [`PrincipalAxes` 计算器直接传给它](../../docs/environments_and_spectra.zh-CN.md)。
 需要变更坐标系时参考[坐标变换](../transforms/README.zh-CN.md)。
+
+## 长方体的边界和体积
+
+`Cuboid(x1, y1, z1, x2, y2, z2)` 用两个相对的顶点定义长方体。省略的
+`y1` 和 `z1` 取 `x1` 的值。各轴省略的上界取该轴下界的相反数。
+要选取以原点为中心的长方体，给出负的下界即可。
+
+```python
+from pynbodyext.filters import Cuboid
+
+box = Cuboid("-1 kpc", "-2000 pc", "-3 kpc")
+volume_kpc3 = box.volume().in_units("kpc^3")  # 2 × 4 × 6 = 48
+mask = box(sim)
+volume = box.volume(sim)  # 数值以快照位置单位的三次方计
+```
+
+不传快照时，`Cuboid(-1).volume()` 返回 8。每条轴都保留各自的宇宙学因子。例如，
+`Cuboid("-1 kpc", "-2 kpc a", "-3 kpc h^-1")` 的体积为 `48 kpc^3 a h^-1`。
+若同一轴两端使用不同的因子、混用非零裸数和带单位的长度，或坐标由计算器或
+可调用对象给出，请传入 `sim`。
+
+某轴的上界小于下界表示选区跨越周期边界。例如盒长为 10 kpc 时，
+`Cuboid("8 kpc", "-1 kpc", "-1 kpc", "2 kpc")` 沿 x 轴的跨度为 4 kpc。
+`volume(sim)` 在每条逆序轴上加一次盒长。缺少盒长或加一次后上界仍小于下界时，
+会抛出 `ValueError`。返回值为几何体积。若选区比周期盒更宽，重叠区域会重复计入。

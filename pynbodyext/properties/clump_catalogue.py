@@ -10,9 +10,10 @@ from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import CalcRuntime, Param, PostprocessorBase, PropertyBase
 from pynbodyext.calculate.params import RuntimeValueResolver, resolve_value_for
+from pynbodyext.util._integers import check_integer
 
 from ._gas import gas_scalar
-from ._neighbourhood import check_integer, coordinates, minimum_image
+from ._neighbourhood import coordinates, minimum_image
 from .binding import _physical, _real_scalar
 from .clumps import ParticleClumps
 from .columns import _scalar

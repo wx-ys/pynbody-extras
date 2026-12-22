@@ -1,22 +1,28 @@
 """Scientific workflows and receipt guarantees shared by SQLite and PostgreSQL."""
 
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from threading import Barrier
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
-from sqlalchemy import event
+import test_sql_backends
+from sqlalchemy import create_engine, event
 from test_database import CountMass, write_snapshot
 from test_database_members import MassBelow
 from test_database_trees import catalogue
 from test_result_versions import IDENTITY, snapshot
-from test_sql_backends import url
 from test_sublink import columns
 
 from pynbodyext import Database
 from pynbodyext.calculate import Pipeline
+from pynbodyext.calculate.store import SignatureMismatchError
 from pynbodyext.database import DatabasePersistenceError
 from pynbodyext.properties import ParamSum
 from pynbodyext.sql import PostgreSQLBackend, SQLAlchemyResultStore, SQLiteBackend
+
+url = test_sql_backends.url
 
 
 def test_filtered_output_and_member_point_to_the_same_receipt(url, tmp_path):
@@ -138,5 +144,134 @@ def test_concurrent_saves_keep_both_payloads_and_one_current_pointer(url):
         assert set(store.list_versions(refs[0])) == set(refs)
         (current,) = store.list_refs()
         assert store.fetch(current).store_ref in refs
+    finally:
+        store.engine.dispose()
+
+
+def _record_cursors(engine):
+    cursors = []
+
+    @event.listens_for(engine, "after_execute")
+    def observe(conn, clause, multiparams, params, options, rows):
+        if rows.returns_rows and "record_json" in rows.keys():
+            cursors.append(rows)
+
+    return cursors
+
+
+@pytest.mark.parametrize("autocommit", [False, True])
+def test_sql_listing_prepares_only_autocommit_postgres_connections(autocommit):
+    driver = SimpleNamespace(autocommit=autocommit)
+    conn = Mock(default_isolation_level="REPEATABLE READ", connection=SimpleNamespace(driver_connection=driver))
+    PostgreSQLBackend()._prepare_record_stream(conn)
+    if autocommit:
+        conn.execution_options.assert_called_once_with(isolation_level=conn.default_isolation_level)
+    else:
+        conn.execution_options.assert_not_called()
+
+
+@pytest.mark.parametrize("option_engine", [False, True])
+def test_sql_listing_preserves_caller_autocommit_engine(url, option_engine):
+    with Database(url) as writer:
+        calc = ParamSum("mass")
+        ref = writer._store.store(
+            calc.run(snapshot(6)), sim_signature=IDENTITY, calculator_signature=calc.to_signature()
+        )
+
+    if option_engine:
+        engine = create_engine(url).execution_options(isolation_level="AUTOCOMMIT")
+    else:
+        engine = create_engine(url, isolation_level="AUTOCOMMIT")
+    sqlite = url.get_backend_name() == "sqlite"
+    try:
+        store = SQLAlchemyResultStore(engine, create=False)
+        modes = []
+
+        @event.listens_for(engine, "before_cursor_execute")
+        def observe(conn, cursor, statement, params, context, many):
+            if "record_json" in statement:
+                driver = conn.connection.driver_connection
+                modes.append(driver.isolation_level is None if sqlite else driver.autocommit)
+                if not sqlite:
+                    assert cursor.name
+
+        assert store.list_versions(ref) == [ref]
+        assert store.list_refs() == [replace(ref, version_id=None)]
+        assert modes == [sqlite, sqlite]
+        with engine.connect() as conn:
+            driver = conn.connection.driver_connection
+            assert driver.isolation_level is None if sqlite else driver.autocommit
+    finally:
+        engine.dispose()
+
+
+@pytest.mark.parametrize("history", [False, True], ids=["current", "versions"])
+def test_sql_listing_streams_one_snapshot_during_refresh(url, monkeypatch, history):
+    journal = "wal" if url.get_backend_name() == "sqlite" else None
+    with Database(url, journal_mode=journal) as writer, Database(url, read_only=True) as reader:
+        calc = ParamSum("mass")
+        result = calc.run(snapshot(6))
+        signature = calc.to_signature()
+
+        def save(index):
+            identity = IDENTITY if history else ("sim", (index, True, str(index)))
+            return writer._store.store(result, sim_signature=identity, calculator_signature=signature)
+
+        refs = [save(index) for index in range(20)]
+        addresses = [replace(ref, version_id=None) for ref in refs]
+        cursors = _record_cursors(reader._engine)
+        decode = reader._store._decode_row
+        refreshed = None
+
+        def refresh_on_first_row(row):
+            nonlocal refreshed
+            if refreshed is None:
+                (rows,) = cursors
+                assert rows.cursor is not None, "listing consumed all rows before checking the first"
+                options = rows.context.execution_options
+                assert options["stream_results"] and 0 < options["yield_per"] < len(refs)
+                if url.get_backend_name() == "postgresql":
+                    assert rows.cursor.name  # psycopg server-side cursor
+                # Replacing the penultimate pointer also changes the listing order.
+                refreshed = save(len(refs) - 2)
+            return decode(row)
+
+        monkeypatch.setattr(reader._store, "_decode_row", refresh_on_first_row)
+        if history:
+            assert reader.versions(refs[0]) == refs
+            assert reader.versions(refs[0]) == [*refs, refreshed]
+        else:
+            assert reader._store.list_refs() == addresses
+            assert reader._store.list_refs() == [*addresses[:-2], addresses[-1], addresses[-2]]
+        assert len(cursors) == 2
+        assert all(rows.closed and rows.connection.closed for rows in cursors)
+
+
+@pytest.mark.parametrize("history", [False, True], ids=["current", "versions"])
+@pytest.mark.parametrize("corruption", ["version", "typed-identity"])
+def test_sql_listing_rejects_corrupt_record_and_releases_cursor(url, history, corruption):
+    store = SQLAlchemyResultStore(url)
+    try:
+        calc = ParamSum("mass")
+        ref = store.store(calc.run(snapshot(6)), sim_signature=IDENTITY, calculator_signature=calc.to_signature())
+        versions = store.versions_table
+        record = store._get_version(ref.version_id)
+        if corruption == "version":
+            record.version_id = "different-version"
+        else:
+            record.sim_signature = ("sim", "versions", (7, 1, "7"))
+            assert record.sim_signature == IDENTITY and record.ref != ref
+        with store.engine.begin() as conn:
+            stmt = versions.update().where(versions.c.version_id == ref.version_id)
+            conn.execute(stmt.values(record_json=record.to_json()))
+
+        cursors = _record_cursors(store.engine)
+        with pytest.raises(SignatureMismatchError, match="stored version metadata"):
+            if history:
+                store.list_versions(ref)
+            else:
+                store.list_refs()
+        (rows,) = cursors
+        assert rows.closed and rows.connection.closed
     finally:
         store.engine.dispose()

@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any, Generic, ParamSpec, TypeVar
 
 import numpy as np
 
-from .registries import DEFAULT_REGISTRY, BinDerivedSpec, DerivedRegistry
+from .registries import DEFAULT_REGISTRY, BinDerivedSpec, DerivedRegistry, density_base as density_base
 from .statistics import PIPELINE_PARSER, get_statistic, parse_pipeline_key, register_pipeline_transform
 
 if TYPE_CHECKING:
@@ -189,21 +189,6 @@ def _definition(key: str | BinQuery[Any]) -> BinDerivedSpec | None:
     if _request(spec, dict(key.params)) != key:
         raise ValueError(f"Invalid settings for bin query {key.name!r}.")
     return spec
-
-
-def density_base(key: str) -> str | None:
-    """Resolve the same density shorthand for recipe binding and live execution."""
-    # The entire suffix after @ names one weight column, even when it
-    # ends in .density. A density postprocessor belongs to the left side.
-    if "@" in key:
-        return None
-    if key == "density":
-        return "mass"
-    if key.endswith(".density"):
-        base = key.removesuffix(".density")
-        if base and not base.endswith("."):
-            return base
-    return None
 
 
 def density_numerator(base: str) -> str:

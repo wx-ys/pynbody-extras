@@ -5,8 +5,6 @@ from typing import Any
 import numpy as np
 from pynbody.snapshot import SimSnap
 
-from pynbodyext.calculate.bins._radial import check_integer as check_integer
-
 
 def _box_length(box_size: Any) -> float:
     raw = np.asarray(box_size)

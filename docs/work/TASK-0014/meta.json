@@ -1,0 +1,19 @@
+{
+  "id": "TASK-0014",
+  "type": "task",
+  "status": "review",
+  "title_en": "Align cuboid volumes, extension names, integer checks and SQL history reads",
+  "title_zh": "统一长方体体积、扩展命名、整数校验和 SQL 历史读取",
+  "owner": "",
+  "issue": 110,
+  "created": "2026-12-23",
+  "updated": "2026-12-23",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": ["TASK-0013"],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

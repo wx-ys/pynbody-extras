@@ -24,3 +24,31 @@ thresholds. `Ellipsoid(a, b, c, axes=frame)` takes three semiaxes and an
 orthonormal matrix with directions in its columns. You can also supply a
 [`PrincipalAxes` calculator](../../docs/environments_and_spectra.md).
 See [transformations](../transforms/README.md) to change the frame.
+
+## Cuboid bounds and volume
+
+`Cuboid(x1, y1, z1, x2, y2, z2)` uses opposite corners. Omitted `y1` and
+`z1` take the value of `x1`. Each omitted upper coordinate is the negative
+of its lower coordinate. Start with negative coordinates for a centred box.
+
+```python
+from pynbodyext.filters import Cuboid
+
+box = Cuboid("-1 kpc", "-2000 pc", "-3 kpc")
+volume_kpc3 = box.volume().in_units("kpc^3")  # 2 × 4 × 6 = 48
+mask = box(sim)
+volume = box.volume(sim)  # numerical value in cubed position units
+```
+
+Without a snapshot, `Cuboid(-1).volume()` returns 8. Each axis keeps its own
+cosmological factors. For example, `Cuboid("-1 kpc", "-2 kpc a", "-3 kpc h^-1")`
+has volume `48 kpc^3 a h^-1`. Pass `sim` if the endpoints of one axis use
+different factors, if you mix nonzero bare numbers with lengths, or if a
+coordinate comes from a calculator or callable.
+
+If an upper coordinate is below its lower coordinate, the interval crosses
+a periodic seam. For a 10 kpc box, `Cuboid("8 kpc", "-1 kpc", "-1 kpc", "2 kpc")`
+spans 4 kpc along x. `volume(sim)` adds one box length on each reversed axis
+and raises `ValueError` if the period is missing or insufficient.
+The result is the geometric volume. For a selection wider than the box,
+it includes repeated regions of the periodic domain.

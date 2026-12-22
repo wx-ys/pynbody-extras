@@ -12,9 +12,10 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate import BinAxis, BinNDResult, SavedBins
 from pynbodyext.calculate.study.table import SavedResultRef, StudyTable
+from pynbodyext.util._integers import as_integer
 
 from ._gas import _boundaries, temperature_cuts
-from .events import _integer, _number
+from .events import _number
 
 __all__ = [
     "ConditionalPercentiles",
@@ -203,7 +204,7 @@ def star_forming_sequence(
     Missing values, zero masses and uncalibrated bins have NaN offsets and
     are excluded from the denominator. The dex threshold is strict.
     """
-    minimum = _integer(min_count, 1, "min_count")
+    minimum = as_integer(min_count, "min_count")
     threshold = _number(quenched_below, None, "quenched_below")
     log_m = _log_mass(mass)
     rates = _array(sfr, "sfr", "Msol yr^-1")

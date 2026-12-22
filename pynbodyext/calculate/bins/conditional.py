@@ -10,6 +10,7 @@ from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.calculate.nodes.post import Post
+from pynbodyext.util._integers import is_integer
 from pynbodyext.util.arrays import grid_context, physical_unit, scalar_in_units
 
 from ._gas_maps import _boundaries
@@ -53,7 +54,7 @@ def _axis_info(values: Any, axis: int | str, edges: Any) -> tuple[int, np.ndarra
     if isinstance(axis, str) and axis in aliases:
         axis = aliases.index(axis)
     ndim = np.ndim(values)
-    if not isinstance(axis, (int, np.integer)) or isinstance(axis, bool) or not -ndim <= axis < ndim:
+    if not is_integer(axis) or not -ndim <= axis < ndim:
         raise ValueError("Choose an existing axis by index or bin alias.")
     i = int(axis) % ndim
     if aliases:

@@ -31,6 +31,25 @@ skips initialization. Each database keeps its own namespace and history.
 Changing the URL leaves the data in place. On a new machine, make the recorded
 snapshot paths accessible or bind a loader that can locate the particles.
 
+## Inspect current results and saved versions
+
+`SQLAlchemyResultStore.list_refs()` returns current cache addresses. Pass
+`sim_signature=` to restrict the list to one input. Use `store.list_versions(ref)`
+or `db.versions(ref)` for every pinned version of that address in insertion order,
+including versions retained after cache invalidation.
+
+Each call uses one ordered cursor. The store reads the JSON of each record
+to check its version and typed key before discarding its payload. SQLite reads
+one row at a time. The PostgreSQL driver fetches small batches through a
+server-side cursor. Large individual records can still use substantial memory,
+and the returned list grows with the number of references. For metadata alone,
+use `db.describe(ref)` on a pinned version with a saved summary.
+
+PostgreSQL server-side cursors require a transaction. If you supply a SQLAlchemy
+engine configured for `AUTOCOMMIT`, the store uses the default transaction
+isolation only on the listing connection. SQLAlchemy restores the engine's
+policy when the connection returns to the pool. SQLite keeps its original mode.
+
 ## Override one engine's policy
 
 Limit the bind budget for batched metadata reads to test pagination.

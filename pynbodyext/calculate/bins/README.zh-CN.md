@@ -9,6 +9,7 @@
 | 执行前检查某个量的定义 | `axis.queries.describe("mass.mean")` |
 | 对同一批粒子读取单列或批量计算 | `bins["mass.sum"]` 或 `bins.query("mass.sum", "mass.mean")` |
 | 传入字段原名或权重数组 | `bins.stat("mass", "mean", weight=weights)` |
+| 按箱编号或逐箱布尔掩码读取粒子 | `bins.particles_at_bin[-1]` 或 `bins.particles_at_bin[mask]`。同一个选择器内不要混用整数和布尔值。 |
 | 释放快照后继续使用指定列 | `bins.select("count", "mass.sum")` |
 | 在每个非空箱上试算临时函数 | `bins.queries.apply(lambda sub: sub["mass"].max())` |
 | 注册可复用的统计量、派生列或值操作 | [扩展示例](#增加一个量或后处理) |
@@ -195,6 +196,13 @@ count_now = r.star.profile.post.strong_rings(threshold=0.3)
 
 - 单箱归约用 `@statistic`。同网格上逐箱对应的字段用 `@derived`，
   默认值可直接写 `r["populated"]`，参数化请求使用查询对象。
+- 为派生字段选用独立的标识符，例如 `mean_stellar_mass`。旧式装饰器 `Bin1D.derived`
+  和 `BinNDResult.derived` 仍允许使用不与查询语法冲突的含点名称。即使设置
+  `overwrite=True`，也不能占用 `mass.mean`、`density` 或 `mass.density` 等保留名称。
+  若后来注册的变换或统计量会让已有名称被解析成管线查询，注册时会抛出 `ValueError`，
+  原定义继续生效。请为冲突的扩展改名。
+- 自定义 `BinStatisticBase.valid(cls, key)` 可能在类创建时就被调用，用于检查保留名称。
+  请在方法中用 `cls` 引用当前类。
 - 只消费已测值的操作继承 `Post[输入类型, 输出类型]`。曲线用 `ProfilePost`，
   单曲线读取 `profile.y`，联合分析按 `requires` 取列。图像分析用 `ImagePost`，
   返回新图且要继续串接时用 `ImageTransform`。

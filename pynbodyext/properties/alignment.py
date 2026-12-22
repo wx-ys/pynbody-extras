@@ -10,8 +10,9 @@ import numpy as np
 from pynbody.array import SimArray
 
 from pynbodyext.calculate.study.table import SavedResultRef, StudyTable
+from pynbodyext.util._integers import as_integer
 
-from .events import _integer, _number
+from .events import _number
 from .matching import _missing
 from .population import _aligned_profiles, _array, _levels, _profile_percentiles, _profiles, _unit, _with_unit
 from .windows import _matches
@@ -266,8 +267,8 @@ def stack_results(
         raise ValueError("errors must be bootstrap, jackknife or None.")
     rng = None
     if errors == "bootstrap":
-        draws = _integer(draws, 2, "draws")
-        rng = np.random.default_rng(_integer(seed, 0, "seed"))
+        draws = as_integer(draws, "draws", 2)
+        rng = np.random.default_rng(as_integer(seed, "seed", 0))
     levels = _levels(percentiles)
     n = len(aligned.objects)
     grouped = _labels(["all"] * n if groups is None else groups, n)

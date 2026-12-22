@@ -9,8 +9,9 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate.study.table import SavedResultRef, StudyCell, StudyTable
 from pynbodyext.sublink import Key
+from pynbodyext.util._integers import as_integer
 
-from .events import _integer, _number, _series
+from .events import _number, _series
 from .trajectories import ParticleTrajectories
 
 __all__ = ["AssemblyHistory", "FirstCrossing", "InfallHistory", "assembly_history", "first_infall"]
@@ -133,7 +134,7 @@ def _axis(
         raise ValueError("times_gyr must be nonnegative and strictly increasing.")
     breaks = list(reasons)
     if max_snapshot_gap is not None:
-        limit = _integer(max_snapshot_gap, 1, "max_snapshot_gap")
+        limit = as_integer(max_snapshot_gap, "max_snapshot_gap")
         for i in range(1, len(snapshots)):
             if snapshots[i] - snapshots[i - 1] > limit and breaks[i] is None:
                 breaks[i] = "snapshot_gap"
