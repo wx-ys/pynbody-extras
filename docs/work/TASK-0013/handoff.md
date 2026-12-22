@@ -35,3 +35,9 @@
 - Files: `8f93667` covers storage, `2194fd5` optional kernels and `f6240ce` query handling and typing.
 - Next: Review against base `0177fd8` before merging.
 - Blockers: None for review.
+
+## 2026-12-23 — Codex on Windows
+
+- State: done
+- Done: Merged #109 at `c1e2ccc`. The merge tree matches the verified head `051cdb3`.
+- Next: Resolve the four separate findings in [TASK-0014](../TASK-0014/en.md).
