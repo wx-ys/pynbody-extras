@@ -1,7 +1,6 @@
 """Which node kinds a signature can carry, and how each one rebuilds.
 
-``result/signature.py`` owns the generic machinery: the payload container
-(``CalculatorSignature``), hashing, JSON, and the value codecs.  *This* module owns
+The result layer owns the signature container, hashing, JSON and value codecs.  *This* module owns
 the half that knows the node classes — the kind table, how an object is recognised
 as a kind, and how a payload becomes a calculator again — and installs it through
 :mod:`pynbodyext.calculate.interfaces`.
@@ -23,19 +22,17 @@ from pynbodyext.calculate.interfaces import (
     signature_type_name,
     signature_type_version,
 )
-from pynbodyext.calculate.result.enums import BuiltinKinds, RevertPolicy
-from pynbodyext.calculate.result.signature import (
+from pynbodyext.calculate.result._encoding import (
     _COMMUTATIVE_PROPERTY_OPS,
-    CalculatorSignature,
-    _Decoder,
     _encode_init_entries,
     _Encoded,
     _Encoder,
     _merge_encoded,
-    _pipeline_output_values,
     _session_token,
     _sort_encoded_commutative,
 )
+from pynbodyext.calculate.result.enums import BuiltinKinds, RevertPolicy
+from pynbodyext.calculate.result.signature import CalculatorSignature, _Decoder, _pipeline_output_values
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

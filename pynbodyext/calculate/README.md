@@ -22,6 +22,19 @@ result = measure.run(sim)
 print(result.value, result.execution_tree)
 ```
 
+Use `result.get("total")` for a named value. To inspect the work behind it,
+query the existing graph. A shared dependency appears once in this list.
+
+```python
+nodes = result.find("descendants", relative_to=result.root)
+for node in nodes:
+    print(node.label, node.status, result.observations.of(node))
+```
+
+An unobserved node returns `None` from `of`. For a path-by-path traversal,
+`ResultQuery.walk_depth_first(result)` from [calculate.result](result/)
+includes the root and visits a shared child under each parent.
+
 | Task | Start here |
 | --- | --- |
 | Choose particles or a reference frame | [Filters](../filters/README.md) and [transforms](../transforms/README.md) |

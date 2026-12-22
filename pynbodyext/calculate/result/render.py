@@ -22,14 +22,16 @@ Handler dispatch dicts are populated after each class definition.
 from __future__ import annotations
 
 import json
-from dataclasses import MISSING, fields as dataclass_fields
+from dataclasses import MISSING
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from pynbodyext.calculate.interfaces import resolve_signature_type
-from pynbodyext.calculate.params.fields import collect_param_specs
+
+from ._encoding import DEFAULT_INLINE_ARRAY_BYTES, _Encoder, signature_fields
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+    from dataclasses import Field
 
 
 # ---------------------------------------------------------------------------
@@ -47,92 +49,58 @@ def _quote_string(value: str) -> str:
     return json.dumps(value)
 
 
-def default_init_payload(
-    calculator_or_path: Any, *, inline_array_bytes: int | None = None
-) -> dict[str, Any]:
-    """Encode the declared defaults of a calculator's signature parameters.
-
-    Signature payloads omit parameters at their declared default, so this is the
-    other half of :func:`display_init_payload`: a node that was given no argument
-    still renders as a full call — ``ParamContain`` reads as ``ParamContain(0.5,
-    "r", "mass")`` rather than as a bare, uninformative class name.
-    """
+def _declaration(calculator_or_path: Any) -> tuple[Field[Any], ...]:
+    """A stored recipe may refer to a class unavailable in this environment."""
     try:
-        from .signature import DEFAULT_INLINE_ARRAY_BYTES, _Encoder
-
-        inline_bytes = DEFAULT_INLINE_ARRAY_BYTES if inline_array_bytes is None else inline_array_bytes
         cls = (
             calculator_or_path
             if isinstance(calculator_or_path, type)
             else resolve_signature_type(str(calculator_or_path))
         )
-        field_map = {field.name: field for field in dataclass_fields(cls)}
-        defaults: dict[str, Any] = {}
-        for spec in collect_param_specs(cls):
-            item = field_map.get(spec.name)
-            if item is None or not item.init or not spec.signature:
-                continue
-            if item.default is MISSING:
-                continue
-            encoded = _Encoder.encode_value(item.default, f"init.{spec.name}", inline_bytes)
-            defaults[spec.name] = encoded.value
-        return defaults
+        return signature_fields(cls)
     except Exception:
+        return ()
+
+
+def _defaults(items: tuple[Field[Any], ...], inline_array_bytes: int | None) -> dict[str, Any]:
+    limit = DEFAULT_INLINE_ARRAY_BYTES if inline_array_bytes is None else inline_array_bytes
+    try:
+        return {
+            item.name: _Encoder.encode_value(item.default, f"init.{item.name}", limit).value
+            for item in items
+            if item.init and item.default is not MISSING
+        }
+    except Exception:
+        # A label can still display the explicitly supplied arguments.
         return {}
 
 
-def display_init_payload(payload: dict[str, Any], *, inline_array_bytes: int | None = None) -> dict[str, Any]:
-    """The init payload to display: positional defaults filled in, arguments on top.
+def default_init_payload(calculator_or_path: Any, *, inline_array_bytes: int | None = None) -> dict[str, Any]:
+    """Encode fixed constructor defaults without invoking a default factory."""
+    return _defaults(_declaration(calculator_or_path), inline_array_bytes)
 
-    A signature payload carries only the arguments that differ from the declared
-    default, so the label is completed from the class declaration:
 
-    - a **positional** parameter is always listed, as the argument it was given or
-      its declared default, so ``ShiftPosTo("com")`` and ``ShiftPosTo("ssc")`` differ
-      only in that value and a label always reads as a full constructor call;
-    - a **keyword-only** parameter is listed only when it differs from its declared
-      default, because it is an optional flag rather than part of what the node
-      computes: ``WrapBox(None, "minirange")`` instead of repeating ``move_all=True``
-      on every line of a tree.
-
-    The single implementation of the rule; ``signature.calculator_pretty_init_args``
-    routes a live calculator through it as well, so the label of a live object and of
-    a stored payload cannot drift apart.
-    """
+def _arguments(payload: dict[str, Any], inline_array_bytes: int | None) -> tuple[dict[str, Any], list[str], set[str]]:
+    """Resolve names, positional defaults and keyword-only flags together."""
     explicit = payload.get("init") or {}
-    defaults = default_init_payload(payload.get("class"), inline_array_bytes=inline_array_bytes)
+    items = _declaration(payload.get("class"))
+    if not items:
+        return explicit, list(explicit), set()
+    order = [item.name for item in items]
+    keywords = {item.name for item in items if item.kw_only}
+    defaults = _defaults(items, inline_array_bytes)
     if not defaults:
-        return explicit
-    kw_only = _kw_only_names(payload)
-    merged = {name: value for name, value in defaults.items() if name not in kw_only}
+        return explicit, order, keywords
+    merged = {name: value for name, value in defaults.items() if name not in keywords}
     merged.update(explicit)
-    order = _field_order(payload, merged)
-    ordered = {name: merged[name] for name in order if name in merged}
-    ordered.update({name: value for name, value in merged.items() if name not in ordered})
-    return ordered
+    init = {name: merged[name] for name in order if name in merged}
+    init.update(merged)
+    return init, order, keywords
 
 
-def _field_order(payload: dict[str, Any], init: dict[str, Any]) -> list[str]:
-    """Return *payload*'s signature field names in declaration order."""
-    try:
-        cls = resolve_signature_type(str(payload["class"]))
-        return [spec.name for spec in collect_param_specs(cls) if spec.signature]
-    except Exception:
-        return list(init)
-
-
-def _kw_only_names(payload: dict[str, Any]) -> set[str]:
-    """Return the calculator's keyword-only init parameter names.
-
-    A keyword-only parameter (``move_all`` on transforms) is accepted only as
-    ``name=value``, so rendering it positionally would print a call that no longer
-    runs.
-    """
-    try:
-        cls = resolve_signature_type(str(payload["class"]))
-        return {item.name for item in dataclass_fields(cls) if item.kw_only}
-    except Exception:
-        return set()
+def display_init_payload(payload: dict[str, Any], *, inline_array_bytes: int | None = None) -> dict[str, Any]:
+    """Fill positional defaults and keep only explicitly set keyword arguments."""
+    return _arguments(payload, inline_array_bytes)[0]
 
 
 def _dataclass_arg_parts(
@@ -211,7 +179,11 @@ def _op_expression(
     else:
         args = ", ".join(value(i) for i in operands)
         text = f"OpProperty({_quote_string(str(op_name))}, [{args}])"
-    if parent_op in _OP_PRECEDENCE and op_name in _OP_PRECEDENCE and _OP_PRECEDENCE[op_name] < _OP_PRECEDENCE[parent_op]:
+    if (
+        parent_op in _OP_PRECEDENCE
+        and op_name in _OP_PRECEDENCE
+        and _OP_PRECEDENCE[op_name] < _OP_PRECEDENCE[parent_op]
+    ):
         return f"({text})"
     return text
 
@@ -286,12 +258,12 @@ class _ValuePrinter:
     @classmethod
     def dataclass_args(cls, payload: dict[str, Any]) -> str:
         """Render a dataclass calculator's init arguments."""
-        init = display_init_payload(payload)
-        if not init:
-            return ""
-        return ", ".join(
-            _dataclass_arg_parts(init, _field_order(payload, init), cls.value, kw_only=_kw_only_names(payload))
-        )
+        return cls._dataclass_args(payload, None)
+
+    @classmethod
+    def _dataclass_args(cls, payload: dict[str, Any], inline_array_bytes: int | None) -> str:
+        init, order, keywords = _arguments(payload, inline_array_bytes)
+        return ", ".join(_dataclass_arg_parts(init, order, cls.value, kw_only=keywords))
 
     @classmethod
     def property_operand(cls, payload: Any, *, parent_op: str | None = None) -> str:
@@ -620,6 +592,7 @@ class TreePrinter(_ValuePrinter):
     def _render_calculator(cls, payload: dict[str, Any]) -> str:
         """A nested calculator reads as its head, not as its full expression."""
         return cls.calculator_head(payload)
+
 
 # Populate the calculator table after the class definition: it names methods
 # defined below it, and the value table is declared inline.

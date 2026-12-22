@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from pynbodyext.calculate.display import format_mem, format_time
+from pynbodyext.calculate.display import format_mem, format_time, validate_tree_limits
 
 from .query import ResultQuery
 
@@ -23,10 +23,12 @@ __all__ = ["cache_section", "perf_table", "pipeline_report", "summary"]
 def perf_table(
     result: Result[Any], *, show_ids: bool = False, max_depth: int | None = None, max_children: int | None = None
 ) -> str:
-    ResultQuery._validate_tree_limits(max_depth, max_children)
+    validate_tree_limits(max_depth, max_children)
     title = result.root.name or str(result.root.kind)
     lines: list[str] = [title] if title else []
-    header = "Node                           | Phase           | Time         | Mem Used       | Peak Mem       | RSS Delta"
+    header = (
+        "Node                           | Phase           | Time         | Mem Used       | Peak Mem       | RSS Delta"
+    )
     lines.append("-" * len(header))
     lines.append(header)
     lines.append("-" * len(header))
@@ -35,16 +37,9 @@ def perf_table(
         nodes = list(result.nodes.values())
         hidden_count = 0
     else:
-        visible_nodes, hidden_count = ResultQuery._visible_tree_nodes(
+        nodes, hidden_count = ResultQuery._visible_tree_nodes(
             result, result.root, max_depth=max_depth, max_children=max_children
         )
-        seen_node_ids: set[str] = set()
-        nodes = []
-        for node in visible_nodes:
-            if node.node_id in seen_node_ids:
-                continue
-            seen_node_ids.add(node.node_id)
-            nodes.append(node)
 
     for node in nodes:
         node_label = ResultQuery.node_label(node, show_ids=show_ids, show_ref=True, show_kind=True, max_width=30)
@@ -72,7 +67,9 @@ def perf_table(
     lines.append("-" * len(header))
     return "\n".join(lines)
 
+
 # ── Cache section ──────────────────────────────────────────────────────────
+
 
 def cache_section(result: Result[Any], *, max_events: int = 12) -> str:
     """Return the runtime cache report: the stored text plus recent events.
@@ -110,7 +107,9 @@ def cache_section(result: Result[Any], *, max_events: int = 12) -> str:
 
     return "\n".join(lines)
 
+
 # ── Summary ────────────────────────────────────────────────────────────────
+
 
 def summary(result: Result[Any], *, include_cache_counts: bool = True) -> str:
     root_label = result.root.label
@@ -133,7 +132,9 @@ def summary(result: Result[Any], *, include_cache_counts: bool = True) -> str:
         lines.append(f"cache_stores: {result.perf_summary.cache_store_count}")
     return "\n".join(lines)
 
+
 # ── Pipeline report ────────────────────────────────────────────────────────
+
 
 def pipeline_report(
     result: Result[Any],
@@ -162,9 +163,7 @@ def pipeline_report(
             sections.extend(["Execution", execution_text])
 
     if include_perf:
-        perf_text = perf_table(
-            result, show_ids=show_ids, max_depth=max_depth, max_children=max_children
-        ).strip()
+        perf_text = perf_table(result, show_ids=show_ids, max_depth=max_depth, max_children=max_children).strip()
         if perf_text:
             sections.extend(["Performance", perf_text])
 

@@ -8,9 +8,7 @@ fields to a different type, this module wraps the existing dict/list in a
 ``keys``, ``items``, ``__iter__``, ``__len__``, ``__bool__``, ``__eq__``) while
 also being renderable by :class:`~pynbodyext.calculate.display.ViewObject`.
 
-This module is intentionally a *leaf* (it imports only from ``display``) so both
-``result.py`` and ``result/repr.py`` can import it without creating an import
-cycle: ``repr.py`` -> ``query.py`` -> ``result.py``.
+These views use the owning result for name resolution without importing the result model.
 """
 
 from __future__ import annotations
@@ -51,62 +49,32 @@ class NamedView(ViewObject, dict[str, Any]):
     def _sections(self) -> list[tuple[str | None, str]]:
         return [(None, ", ".join(compact_repr(value, max_length=80) for value in self.values()))]
 
-    def __eq__(self, other: object) -> bool:
-        if isinstance(other, NamedView):
-            return dict(self) == dict(other)
-        if isinstance(other, dict):
-            return dict(self) == other
-        return NotImplemented
 
-
-class ErrorListView(ViewObject, list[Any]):
-    """A ``Result.errors`` view that still behaves like the previous list."""
-
-    __hash__ = None
+class _MessageList(ViewObject, list[Any]):
+    """A list with the shared compact and expanded diagnostic displays."""
 
     def __init__(self, data: list[Any] | None = None) -> None:
         list.__init__(self, data or [])
+
+    def _summary(self) -> str:
+        return f"{self._title().lower()}={len(self)}"
+
+    def _sections(self) -> list[tuple[str | None, str]]:
+        return [(None, "\n".join(map(str, self)))]
+
+
+class ErrorListView(_MessageList):
+    """Errors collected during execution."""
 
     def _title(self) -> str:
         return "Errors"
 
-    def _summary(self) -> str:
-        return f"errors={len(self)}"
 
-    def _sections(self) -> list[tuple[str | None, str]]:
-        return [(None, "\n".join(str(e) for e in self))]
-
-    def __eq__(self, other: object) -> bool:
-        if isinstance(other, ErrorListView):
-            return list(self) == list(other)
-        if isinstance(other, list):
-            return list(self) == other
-        return NotImplemented
-
-
-class WarningListView(ViewObject, list[Any]):
-    """A ``Result.warnings`` view that still behaves like the previous list."""
-
-    __hash__ = None
-
-    def __init__(self, data: list[Any] | None = None) -> None:
-        list.__init__(self, data or [])
+class WarningListView(_MessageList):
+    """Warnings collected during execution."""
 
     def _title(self) -> str:
         return "Warnings"
-
-    def _summary(self) -> str:
-        return f"warnings={len(self)}"
-
-    def _sections(self) -> list[tuple[str | None, str]]:
-        return [(None, "\n".join(str(w) for w in self))]
-
-    def __eq__(self, other: object) -> bool:
-        if isinstance(other, WarningListView):
-            return list(self) == list(other)
-        if isinstance(other, list):
-            return list(self) == other
-        return NotImplemented
 
 
 class NamedValuesView(InfoView, dict[str, Any]):
@@ -227,16 +195,14 @@ class ObservationsView(InfoView, dict[str, Any]):
 
     def of(self, node: Any) -> Any:
         """Return the access observation for *node* (node id, name, or node object)."""
-        from .result import ResultNode
-
-        if isinstance(node, ResultNode):
-            return self.get(node.node_id)
-        if isinstance(node, str) and node not in self and self._owner is not None:
-            try:
-                return self.get(self._owner.node(node).node_id)
-            except KeyError:
-                return None
-        return self.get(node)
+        key = getattr(node, "node_id", node)
+        if key in self or self._owner is None:
+            return self.get(key)
+        try:
+            resolved = self._owner.node(key)
+        except KeyError:
+            return None
+        return self.get(resolved.node_id) if self else resolved.run.observation
 
     def all(self) -> dict[str, Any]:
         """Effective per-node observations, falling back to each node's own record."""
@@ -244,8 +210,8 @@ class ObservationsView(InfoView, dict[str, Any]):
             return dict(self)
         if self._owner is not None:
             return {
-                node_id: node.observation
+                node_id: node.run.observation
                 for node_id, node in self._owner.nodes.items()
-                if node.observation is not None
+                if node.run.observation is not None
             }
         return {}

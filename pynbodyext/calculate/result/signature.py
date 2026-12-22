@@ -19,12 +19,8 @@ For persisting calculators alongside results, use the two-field pattern::
 The convenience functions :func:`calculator_pack` and :func:`calculator_unpack`
 streamline this workflow.
 
-Classes
--------
-_Encoder
-    Encodes Python calculator graphs into JSON-compatible payloads.
-_Decoder
-    Decodes JSON-compatible payloads back into Python objects.
+The private _encoding module prepares parameters for storage and labels.
+This module owns the public container and reconstruction of stored values.
 """
 
 from __future__ import annotations
@@ -33,29 +29,25 @@ import base64
 import hashlib
 import io
 import json
-import struct
-from collections.abc import Mapping
-from dataclasses import MISSING, dataclass, field, fields as dataclass_fields, is_dataclass
-from enum import Enum
-from threading import RLock
+from dataclasses import dataclass, field, is_dataclass
 from typing import TYPE_CHECKING, Any, ClassVar
-from uuid import uuid4
-from weakref import ReferenceType, ref
 
 import numpy as np
 from pynbody import units
 from pynbody.array import SimArray
-from pynbody.family import Family, get_family
+from pynbody.family import get_family
 
-from pynbodyext.calculate.interfaces import (
-    decode_calculator_payload,
-    encode_calculator_payload,
-    is_calculator_node,
-    signature_type_name,
+from pynbodyext.calculate.interfaces import decode_calculator_payload, encode_calculator_payload, is_calculator_node
+from pynbodyext.util._type import import_object
+
+from ._encoding import (
+    DEFAULT_INLINE_ARRAY_BYTES as DEFAULT_INLINE_ARRAY_BYTES,
+    _canonical_identity,
+    _canonical_payload,
+    _encode_init_entries,
+    _encoded_arguments,
+    _Encoder,
 )
-from pynbodyext.calculate.params.fields import captured_init_value, collect_param_specs
-from pynbodyext.util._type import class_path, import_object
-from pynbodyext.util.arrays import dtype_has_metadata, unit_label_for_storage
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -65,7 +57,6 @@ SIGNATURE_SCHEMA = "pynbodyext.calculator.signature/v2"
 #: covers (schema + payload, not the JSON envelope) and added the ``pipeline``
 #: node kind; v1 payloads decode unchanged.
 _READABLE_SCHEMAS = frozenset({"pynbodyext.calculator.signature/v1", SIGNATURE_SCHEMA})
-DEFAULT_INLINE_ARRAY_BYTES = 128
 __all__ = [
     "CalculatorSignature",
     "calculator_from_signature",
@@ -96,28 +87,6 @@ def _pipeline_output_values(payload: dict[str, Any], decode: Callable[[Any], Any
             value = item["value"] if decode is None else decode(item["value"])
         outputs[item["key"]] = value
     return outputs
-
-
-_session_tokens: dict[int, tuple[ReferenceType[Any], str]] = {}
-_session_token_lock = RLock()
-
-
-def _session_token(value: Any) -> str:
-    """Identify a live node or array without retaining it or recycling its token."""
-    address = id(value)
-
-    def forget(reference: ReferenceType[Any]) -> None:
-        with _session_token_lock:
-            entry = _session_tokens.get(address)
-            if entry is not None and entry[0] is reference:
-                del _session_tokens[address]
-
-    with _session_token_lock:
-        entry = _session_tokens.get(address)
-        if entry is None or entry[0]() is not value:
-            entry = ref(value, forget), uuid4().hex
-            _session_tokens[address] = entry
-        return entry[1]
 
 
 def _contains_session_identity(value: Any) -> bool:
@@ -300,275 +269,6 @@ class CalculatorSignature:
 
 
 # ---------------------------------------------------------------------------
-# Internal container
-# ---------------------------------------------------------------------------
-
-
-@dataclass(slots=True)
-class _Encoded:
-    value: Any
-    constructible: bool = True
-    #: parts that cannot be rebuilt
-    paths: tuple[str, ...] = ()
-    #: parts identified by something session-specific (``id()``, a function repr)
-    unstable: tuple[str, ...] = ()
-
-
-# ---------------------------------------------------------------------------
-# Module-level utilities (pure helpers, no encode/decode)
-# ---------------------------------------------------------------------------
-
-
-def _merge_encoded(value: Any, children: list[_Encoded]) -> _Encoded:
-    paths: list[str] = []
-    unstable: list[str] = []
-    constructible = True
-    for child in children:
-        if not child.constructible:
-            constructible = False
-        paths.extend(child.paths)
-        unstable.extend(child.unstable)
-    return _Encoded(value=value, constructible=constructible, paths=tuple(paths), unstable=tuple(unstable))
-
-
-def _non_constructible(value: Any, path: str, reason: str, **metadata: Any) -> _Encoded:
-    """Encode a value the signature can neither rebuild nor identify across sessions.
-
-    The value is identified by its ``repr``, which separates two values within
-    one run but is not a durable identity: a function's repr carries its memory
-    address, and an arbitrary object's repr need not reflect its state.
-    """
-    payload = {"type": "unsupported", "class": class_path(value), "repr": repr(value), "reason": reason}
-    payload.update(metadata)
-    return _Encoded(payload, constructible=False, paths=(path,), unstable=(path,))
-
-
-def _canonical_payload(value: Any) -> str:
-    return json.dumps(value, sort_keys=True, separators=(",", ":"))
-
-
-def _canonical_identity(value: Any) -> Any:
-    """Return *value* with every integral float replaced by the int it equals.
-
-    ``30`` and ``30.0`` (and ``-0.0`` and ``0``) are the same number to every
-    calculator parameter that accepts both, so they must not split a key.  Booleans
-    stay booleans, and non-integral or non-finite floats are kept as they are.
-    """
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, float):
-        return int(value) if value.is_integer() else value
-    if isinstance(value, dict):
-        return {key: _canonical_identity(item) for key, item in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [_canonical_identity(item) for item in value]
-    return value
-
-
-_COMMUTATIVE_PROPERTY_OPS = {"add", "mul", "eq", "ne"}
-
-
-def _short_class_name(path: str) -> str:
-    return path.rsplit(".", 1)[-1]
-
-
-def _payload_sort_label(value: Any) -> str:  # noqa: PLR0911
-    if not isinstance(value, dict):
-        return type(value).__name__
-    node_type = value.get("node")
-    if node_type == "dataclass":
-        return _short_class_name(str(value.get("class", "")))
-    if node_type == "calculator_value_property":
-        return _payload_sort_label(value.get("calculator"))
-    if node_type == "op_property":
-        return f"OpProperty.{value.get('op_name', '')}"
-    if node_type == "filter_op":
-        return f"FilterOp.{value.get('op', '')}"
-    if "class" in value:
-        return _short_class_name(str(value["class"]))
-    return str(node_type or value.get("type") or type(value).__name__)
-
-
-def _payload_sort_category(value: Any) -> int:
-    if not isinstance(value, dict):
-        return 0
-    if value.get("node") == "constant_property":
-        return 0
-    if "node" not in value:
-        return 0
-    return 1
-
-
-def _payload_sort_key(value: Any) -> tuple[Any, ...]:
-    return (_payload_sort_category(value), _payload_sort_label(value).casefold(), _canonical_payload(value))
-
-
-def _sort_encoded_commutative(items: list[_Encoded]) -> list[_Encoded]:
-    return sorted(items, key=lambda item: _payload_sort_key(item.value))
-
-
-def _object_array_element(value: Any, path: str, ancestors: frozenset[int]) -> Any:  # noqa: PLR0911
-    """Encode one Python element for hashing, preserving its type and container boundaries."""
-    if value is None or type(value) in (bool, int, str):
-        return value
-    if type(value) is bytes:
-        return ["bytes", value.hex()]
-    if type(value) is float:
-        return ["float", struct.pack("!d", value).hex()]
-    if type(value) is complex:
-        return ["complex", struct.pack("!dd", value.real, value.imag).hex()]
-    if id(value) in ancestors:
-        raise ValueError("recursive object array element")
-    if type(value) in (list, tuple):
-        ancestors = ancestors | {id(value)}
-        return [class_path(value), [_object_array_element(item, path, ancestors) for item in value]]
-    if type(value) is dict:
-        ancestors = ancestors | {id(value)}
-        return [
-            "dict",
-            [
-                [_object_array_element(k, path, ancestors), _object_array_element(v, path, ancestors)]
-                for k, v in value.items()
-            ],
-        ]
-    if isinstance(value, (np.ndarray, np.generic)) and dtype_has_metadata(value.dtype):
-        raise ValueError("object array element has dtype metadata")
-    if isinstance(value, np.void) and value.dtype.hasobject:
-        return [
-            "record",
-            str(value.dtype),
-            [_object_array_element(value[k], path, ancestors) for k in value.dtype.names or ()],
-        ]
-    if isinstance(value, np.generic):
-        return [class_path(value), str(value.dtype), value.tobytes().hex()]
-    if type(value) in (np.ndarray, SimArray):
-        return _Encoder.array_payload(value, path, 0, ancestors=ancestors).value
-    raise ValueError(f"cannot identify object array element of type {class_path(value)} at {path}")
-
-
-# ---------------------------------------------------------------------------
-# _Encoder — encodes Python objects into JSON-compatible payloads
-# ---------------------------------------------------------------------------
-
-
-class _Encoder:
-    """Encodes Python *values* of a calculator graph into JSON-compatible payloads.
-
-    All methods are static.  Calculator payloads themselves — which node kinds exist
-    and how each is written — live in the layer that owns the classes,
-    :mod:`pynbodyext.calculate.nodes.serde`, and reach this module through
-    :func:`pynbodyext.calculate.interfaces.encode_calculator_payload`.
-    """
-
-    # ------------------------------------------------------------------
-    # Value encoding
-    # ------------------------------------------------------------------
-
-    @staticmethod
-    def array_payload(
-        value: np.ndarray, path: str, inline_bytes: int, *, ancestors: frozenset[int] = frozenset()
-    ) -> _Encoded:
-        array = np.asarray(value)
-        base: dict[str, Any] = {
-            "type": "array",
-            "class": class_path(value),
-            "dtype": str(array.dtype),
-            "shape": list(array.shape),
-            "nbytes": int(array.nbytes),
-            "simarray": isinstance(value, SimArray),
-        }
-        if isinstance(value, SimArray):
-            base["units"] = unit_label_for_storage(value.units) or str(value.units)
-        buf = io.BytesIO()
-        try:
-            if array.dtype.hasobject:
-                if type(value) not in (np.ndarray, SimArray) or dtype_has_metadata(array.dtype):
-                    raise ValueError("object array subclass or dtype metadata")
-                digest = hashlib.sha256()
-                ancestors = ancestors | {id(value)}
-                for item in array.flat:
-                    digest.update(_canonical_payload(_object_array_element(item, path, ancestors)).encode("utf-8"))
-                    digest.update(b"\n")
-                base.update(storage="object_hash", sha256=digest.hexdigest())
-                return _Encoded(base, constructible=False, paths=(path,), unstable=(path,))
-            np.save(buf, array, allow_pickle=False)
-        except (TypeError, ValueError, NotImplementedError, RecursionError):
-            # A manual calculation can still use the array. Distinct arrays with
-            # opaque elements or layouts must never share a transient store key.
-            base.update(storage="opaque", session_token=_session_token(value))
-            return _Encoded(base, constructible=False, paths=(path,), unstable=(path,))
-        data = buf.getvalue()
-        base["sha256"] = hashlib.sha256(data).hexdigest()
-        if array.nbytes <= inline_bytes:
-            base["storage"] = "inline"
-            base["data"] = base64.b64encode(data).decode("ascii")
-            return _Encoded(base)
-        base["storage"] = "hash"
-        return _Encoded(base, constructible=False, paths=(path,))
-
-    @staticmethod
-    def encode_calculator_value(value: Any, path: str, inline_bytes: int) -> _Encoded:
-        sig = calculator_to_signature(value, inline_array_bytes=inline_bytes, _path=path)
-        return _Encoded(
-            sig.payload, constructible=sig.constructible, paths=sig.non_constructible_paths, unstable=sig.unstable_paths
-        )
-
-    @staticmethod
-    def encode_value(  # noqa: PLR0911
-        value: Any, path: str, inline_bytes: int, *, output_names: dict[int, str] | None = None
-    ) -> _Encoded:
-        """Encode an arbitrary Python value into a JSON-compatible payload."""
-        if is_calculator_node(value):
-            if output_names is not None and id(value) in output_names:
-                return _Encoded({"type": "pipeline_output", "key": output_names[id(value)]})
-            return _Encoder.encode_calculator_value(value, path, inline_bytes)
-        if value is None or isinstance(value, (bool, int, float, str)):
-            return _Encoded(value)
-        if isinstance(value, np.generic):
-            return _Encoded({"type": "numpy_scalar", "dtype": str(value.dtype), "value": value.item()})
-        if isinstance(value, Enum):
-            return _Encoded({"type": "enum", "class": class_path(value), "value": value.value})
-        if isinstance(value, Family):
-            return _Encoded({"type": "family", "name": value.name})
-        if isinstance(value, units.UnitBase):
-            return _Encoded({"type": "unit", "value": unit_label_for_storage(value) or str(value)})
-        if isinstance(value, np.ndarray):
-            return _Encoder.array_payload(value, path, inline_bytes)
-
-        def encode_child(item: Any, child_path: str) -> _Encoded:
-            return _Encoder.encode_value(item, child_path, inline_bytes, output_names=output_names)
-
-        if isinstance(value, (tuple, list)):
-            items = [encode_child(item, f"{path}[{i}]") for i, item in enumerate(value)]
-            kind = "tuple" if isinstance(value, tuple) else "list"
-            return _merge_encoded({"type": kind, "items": [e.value for e in items]}, items)
-        if isinstance(value, dict) or (output_names is not None and isinstance(value, Mapping)):
-            pairs: list[dict[str, Any]] = []
-            children: list[_Encoded] = []
-            entries = value.items() if output_names is not None else sorted(value.items(), key=lambda p: repr(p[0]))
-            for i, (k, v) in enumerate(entries):
-                ke = encode_child(k, f"{path}.key[{i}]")
-                ve = encode_child(v, f"{path}[{repr(k)}]")
-                pairs.append({"key": ke.value, "value": ve.value})
-                children.extend((ke, ve))
-            return _merge_encoded({"type": "dict", "items": pairs}, children)
-        if callable(value):
-            return _non_constructible(value, path, "callables cannot be reconstructed from signature")
-        return _non_constructible(value, path, "unsupported value type")
-
-
-# ---------------------------------------------------------------------------
-# Module-level helper that depends on _Encoder
-# ---------------------------------------------------------------------------
-
-
-def _encoded_values_equal(left: Any, right: Any, inline_array_bytes: int) -> bool:
-    le = _Encoder.encode_value(left, "default", inline_array_bytes)
-    re = _Encoder.encode_value(right, "default", inline_array_bytes)
-    return _canonical_payload(_canonical_identity(le.value)) == _canonical_payload(_canonical_identity(re.value))
-
-
-# ---------------------------------------------------------------------------
 # _Decoder — decodes JSON-compatible payloads back into Python objects
 # ---------------------------------------------------------------------------
 
@@ -719,65 +419,24 @@ def calculator_from_signature(signature: CalculatorSignature | dict[str, Any] | 
     return decode_calculator_payload(signature.payload)
 
 
-def _argument_value(calculator: Any, name: str) -> Any:
-    """Return the value the constructor was given for *name*.
-
-    ``params.fields`` records it before ``__post_init__`` runs, because that hook may
-    replace a value with an equivalent object (``"ssc"`` -> ``CenPos("ssc")``); the
-    recorded argument is what a label should print and what a signature should
-    carry, so either way the same text describes the node.  Without a record (a
-    slots-based subclass) the live value is used.
-    """
-    captured, value = captured_init_value(calculator, name)
-    return value if captured else getattr(calculator, name, None)
-
-
-def _encode_init_entries(calculator: Any, path: str, inline_array_bytes: int) -> list[tuple[str, _Encoded]]:
-    """Encoded init entries: the arguments that are not the declared default.
-
-    The one implementation of the rule.  It feeds the signature payload (identity)
-    and the display label, so the two cannot drift; parameters left at their declared
-    default are omitted, because the renderer spells them out from the class.
-    A factory has no fixed default value. Record its initialized value explicitly
-    so reconstruction and display do not need to call the factory again.
-    """
-    field_map = {f.name: f for f in dataclass_fields(type(calculator))}
-    entries: list[tuple[str, _Encoded]] = []
-    for spec in collect_param_specs(type(calculator)):
-        item = field_map.get(spec.name)
-        if item is None or not item.init or not spec.signature:
-            continue
-        value = _argument_value(calculator, spec.name)
-        if item.default is not MISSING and _encoded_values_equal(value, item.default, inline_array_bytes):
-            continue
-        encoded = _Encoder.encode_value(value, f"{path}.init.{spec.name}", inline_array_bytes)
-        entries.append((spec.name, encoded))
-    return entries
-
-
 def calculator_pretty_init_args(calculator: Any, *, inline_array_bytes: int = DEFAULT_INLINE_ARRAY_BYTES) -> str:
     """Return a pretty-printed string of the calculator's init arguments.
 
     Every positional parameter is rendered, including when it has its declared
     default. Keyword-only parameters at a fixed declared default are omitted.
-    Values produced by a default factory are rendered explicitly. Both halves
-    come from :func:`_encode_init_entries` and :func:`display_init_payload`,
-    the same pair the signature payload and a stored signature use.
+    Values produced by a default factory are rendered explicitly. A live class
+    supplies its declaration directly, even for a locally defined calculator.
     """
     if not is_dataclass(calculator):
         return ""
 
-    from .render import TreePrinter, display_init_payload
+    from .render import TreePrinter
 
-    path = signature_type_name(calculator)
     payload = {
-        "class": path,
+        "class": type(calculator),
         "init": {name: enc.value for name, enc in _encode_init_entries(calculator, "init", inline_array_bytes)},
     }
-    init_payload = display_init_payload(payload, inline_array_bytes=inline_array_bytes)
-    if not init_payload:
-        return ""
-    return TreePrinter.dataclass_args({"class": path, "init": init_payload})
+    return TreePrinter._dataclass_args(payload, inline_array_bytes)
 
 
 def calculator_parameter_rows(
@@ -792,7 +451,7 @@ def calculator_parameter_rows(
     Hand-written nodes can also declare constructor values through their
     ``signature_payload`` mapping.
     """
-    from .render import SignaturePrinter, default_init_payload
+    from .render import SignaturePrinter
 
     if not is_dataclass(calculator):
         identity = calculator.signature_payload() if is_calculator_node(calculator) else None
@@ -805,19 +464,10 @@ def calculator_parameter_rows(
             for name, value in (identity or {}).items()
         ]
 
-    explicit = {name: enc.value for name, enc in _encode_init_entries(calculator, "init", inline_array_bytes)}
-    defaults = default_init_payload(type(calculator), inline_array_bytes=inline_array_bytes)
-    field_map = {item.name: item for item in dataclass_fields(calculator)}
-    rows: list[tuple[str, str, bool]] = []
-    for spec in collect_param_specs(type(calculator)):
-        item = field_map.get(spec.name)
-        if item is None or not item.init or not spec.signature:
-            continue
-        if spec.name in explicit:
-            rows.append((spec.name, SignaturePrinter.value(explicit[spec.name]), False))
-        elif spec.name in defaults:
-            rows.append((spec.name, SignaturePrinter.value(defaults[spec.name]), True))
-    return rows
+    return [
+        (name, SignaturePrinter.value(encoded.value), is_default)
+        for name, encoded, is_default in _encoded_arguments(calculator, "init", inline_array_bytes)
+    ]
 
 
 # ---------------------------------------------------------------------------

@@ -254,15 +254,6 @@ def test_deferred_cycles_do_not_spread():
             "recipes": "base",
             "runtime_base": "base",
         },
-        "calculate.result": {
-            "query": "result",
-            "render": "signature",
-            "reports": "query",
-            "repr": "query reports",
-            "result": "query repr views",
-            "signature": "render",
-            "views": "result",
-        },
         "database": {
             "catalogues": "objects",
             "member_storage": "members objects",

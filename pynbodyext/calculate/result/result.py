@@ -66,7 +66,7 @@ If you care about execution provenance, trace order, or cache behavior, prefer
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Generic, TypeVar
+from typing import TYPE_CHECKING, Any, Generic, TypeGuard, TypeVar
 
 from pynbodyext.calculate.diagnostics.observer import (
     AccessObservation,
@@ -74,15 +74,8 @@ from pynbodyext.calculate.diagnostics.observer import (
     render_observer_report,
 )
 from pynbodyext.calculate.diagnostics.perf import PerfSummary, PhaseRecord
-from pynbodyext.calculate.display import (
-    Block,
-    Card,
-    InfoView,
-    Pre,
-    TextReport,
-    compact_repr,
-    format_time,
-)
+from pynbodyext.calculate.display import Block, Card, InfoView, Pre, TextReport, compact_repr, format_time
+from pynbodyext.util._type import register_annotation_names
 
 from .enums import NodeKind, NodeStatus, RecordPolicy
 from .views import (
@@ -324,15 +317,15 @@ class Result(Generic[T]):
         return target.save_result(self, name=name)
 
     def __post_init__(self) -> None:
-        if not isinstance(self.named, NamedView):
-            self.named = NamedView(self.named) if self.named else NamedView({})
-        if not isinstance(self.errors, ErrorListView):
-            self.errors = ErrorListView(self.errors) if self.errors else ErrorListView([])
-        if not isinstance(self.warnings, WarningListView):
-            self.warnings = WarningListView(self.warnings) if self.warnings else WarningListView([])
+        self.named = as_view(self.named, NamedView)
+        self.errors = as_view(self.errors, ErrorListView)
+        self.warnings = as_view(self.warnings, WarningListView)
         self.reports = as_view(self.reports, ReportsView)
         self.diagnostics = as_view(self.diagnostics, DiagnosticsView)
-        self.observations = as_view(self.observations, ObservationsView, owner=self)
+        self.observations = as_view(self.observations, ObservationsView)
+        # dataclasses.replace can pass a view still bound to the original graph.
+        if self.observations._owner is not None:
+            self.observations = ObservationsView(self.observations)
         self.observations._owner = self
 
     def __repr__(self) -> str:
@@ -416,6 +409,11 @@ class Result(Generic[T]):
         named_values = self.diagnostics.get("named_values", {})
         return named_values.get(name, default)
 
+    @staticmethod
+    def _is_node(value: object) -> TypeGuard[ResultNode]:
+        """Distinguish node references from calculator objects and predicates."""
+        return isinstance(value, ResultNode)
+
     def node(self, id_or_name: str) -> ResultNode:
         """Return a node by node id or registered name."""
         from .query import ResultQuery
@@ -444,7 +442,7 @@ class Result(Generic[T]):
             node_suffix = f" [{event.node_id}]" if show_ids else ""
             access_suffix = ""
             if include_observer and event.event == "leave":
-                observation = self.observations.get(event.node_id)
+                observation = self.observations.of(event.node_id)
                 access_text = format_observation_access(observation, phase=event.phase, include_reads=True)
                 if access_text:
                     access_suffix = f" {access_text}"
@@ -489,7 +487,7 @@ class Result(Generic[T]):
         """Return nodes matching a query.
 
         With ``relative_to=None`` the query selects across all nodes (a node
-        reference, name substring, calculator class/instance, signature, a
+        reference, exact name, calculator class/instance, signature, a
         predicate callable, or the string constants ``"errors"`` / ``"all"``).
         With ``relative_to`` set to a node (id/name/object) the query is a
         relation name (``"parents"`` / ``"children"`` / ``"ancestors"`` /
@@ -550,3 +548,6 @@ class Result(Generic[T]):
                 max_children=max_children,
             ),
         )
+
+
+register_annotation_names(Result=Result, ResultNode=ResultNode)
