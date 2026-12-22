@@ -65,11 +65,9 @@ def scalar_column(field: Any, size: int) -> SimArray:
 
 def _native_voronoi() -> Callable[..., Any] | None:
     """Older extensions keep tracing with the SciPy tree."""
-    try:
-        from pynbodyext import _native
-    except ImportError:
-        return None
-    return getattr(_native, "VoronoiIndex", None)
+    from .deps import _native_symbol
+
+    return _native_symbol("VoronoiIndex")
 
 
 def _dot(a: np.ndarray, b: np.ndarray) -> np.ndarray:

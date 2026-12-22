@@ -110,12 +110,9 @@ def _disk_area(x: np.ndarray, y: np.ndarray) -> np.ndarray:
 
 def _wide_directions(x: np.ndarray, y: np.ndarray, basis: np.ndarray, first: int, stop: int, sine: float) -> np.ndarray:
     """Transform a detector range. A zero aperture sine selects the panorama."""
-    try:
-        from pynbodyext import _native
-    except ImportError:
-        kernel = None
-    else:
-        kernel = getattr(_native, "wide_directions", None)
+    from .deps import _native_symbol
+
+    kernel = _native_symbol("wide_directions")
     if kernel is not None:
         return kernel(x, y, basis, first, stop, sine)
     i, j = np.divmod(np.arange(first, stop), len(y) - 1)

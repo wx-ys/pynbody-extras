@@ -19,9 +19,12 @@ import pathlib
 import subprocess
 import sys
 import textwrap
+from types import SimpleNamespace
 
+import pytest
 from native_helpers import require_native
 
+import pynbodyext
 from pynbodyext.util import deps
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -57,6 +60,10 @@ _PROBE = textwrap.dedent(
         import pynbodyext.gravity as gravity
 
     from pynbodyext.util import deps
+
+    if MODE != "real":
+        assert deps._native_symbol("sph_deposit") is None
+        assert deps._native_symbol("sph_deposit_float32", False) is False
 
     import numpy as np
     import pynbody
@@ -126,6 +133,26 @@ def test_warning_is_shown_by_default():
     """A UserWarning subclass: not hidden like ImportWarning / DeprecationWarning."""
     assert issubclass(deps.NativeExtensionWarning, UserWarning)
     assert not issubclass(deps.NativeExtensionWarning, (ImportWarning, DeprecationWarning))
+
+
+def test_optional_symbols_follow_the_loaded_extension(monkeypatch):
+    native = SimpleNamespace(sph_deposit_float32=False)
+    monkeypatch.setattr(pynbodyext, "_native", native, raising=False)
+    assert deps._native_symbol("sph_deposit") is None
+    assert deps._native_symbol("sph_deposit_float32", True) is False
+    native.sph_deposit = object()
+    assert deps._native_symbol("sph_deposit") is native.sph_deposit
+
+
+def test_optional_kernel_execution_errors_reach_the_caller(monkeypatch):
+    from pynbodyext.util.camera import Camera
+
+    def fail(*args):
+        raise ImportError("error inside wide_directions")
+
+    monkeypatch.setattr(pynbodyext, "_native", SimpleNamespace(wide_directions=fail), raising=False)
+    with pytest.raises(ImportError, match="error inside wide_directions"):
+        Camera.panorama([0, 0, 0], [0, 0, 1], 1, (4, 2)).rays()
 
 
 def test_present_but_unloadable_extension_degrades_with_a_visible_warning():
