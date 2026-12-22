@@ -17,6 +17,8 @@ from .stars import StellarLayer
 from .transfer import TransferFunction
 
 _Segments = tuple[tuple[np.ndarray, ...], np.ndarray, np.ndarray, np.ndarray]
+_Reconstructor = Callable[[int, int, _Segments], tuple[dict[str, SimArray], np.ndarray, np.ndarray]]
+_Collector = Callable[[int, int, _Segments, Mapping[str, SimArray]], None]
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -143,6 +145,19 @@ def render(
     else:
         axes, edges, include, periodic = _geometry(grid)
         source = {"axes": axes, "edges": edges, "include_rightmost": include, "periodic": periodic}
+    return _render_batches(
+        camera,
+        transfer,
+        batch_size,
+        source,
+        _grid_trace(source, camera),
+        stars=stars,
+        clipped_grid=None if source["periodic"] else source,
+    )
+
+
+def _grid_trace(source: Mapping[str, Any], camera: Camera) -> Callable[[int, int], _Segments]:
+    """Select the ordered Cartesian traversal once for a camera."""
     # Parallel, axis-aligned rays share depth crossings. Keep the broadcast
     # path in that case, and use the native projector's traversal otherwise.
     parallel = camera.projection == "orthographic" and np.count_nonzero(camera.normal) == 1
@@ -158,9 +173,7 @@ def render(
                 return tuple(idx), lengths, offsets, distances
         return _segments(source, camera, first, stop)
 
-    return _render_batches(
-        camera, transfer, batch_size, source, segments, stars=stars, clipped_grid=None if source["periodic"] else source
-    )
+    return segments
 
 
 def _render_batches(
@@ -172,7 +185,8 @@ def _render_batches(
     *,
     stars: StellarLayer | None = None,
     clipped_grid: Mapping[str, Any] | None = None,
-    reconstruct: Callable[[int, int, _Segments], tuple[dict[str, SimArray], np.ndarray, np.ndarray]] | None = None,
+    reconstruct: _Reconstructor | None = None,
+    collect: _Collector | None = None,
 ) -> RenderResult:
     """Collect ordered segments in bounded batches and transpose the frame to image order."""
     if isinstance(batch_size, bool) or not isinstance(batch_size, (int, np.integer)) or batch_size < 1:
@@ -189,7 +203,13 @@ def _render_batches(
         idx, lengths, offsets, distances = batch
         if reconstruct is None:
             samples = {name: SimArray(np.asarray(fields[name])[idx], fields[name].units, copy=False) for name in names}
+            if collect is not None:
+                collect(first, stop, batch, samples)
         else:
+            # Physical moments use the original chords. Midpoint subdivision
+            # and attenuation are specific to the visual transfer function.
+            if collect is not None:
+                collect(first, stop, batch, {})
             samples, lengths, offsets = reconstruct(first, stop, batch)
         if sources is None:
             rgb[first:stop], trans[first:stop], valid = transfer.compose(samples, lengths, offsets)

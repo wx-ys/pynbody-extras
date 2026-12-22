@@ -23,4 +23,4 @@
 
 ## 结果
 
-三个阶段均已在 [pynbodyext.viz](../../../pynbodyext/viz/README.zh-CN.md) 实现。[AGORA 示例](../../../examples/viz_observation.py) 验证了 SQLite 和 HDF5 重开后的结果。两个四线程合成样例的带掩码数组转换加速分别为 2.34 倍和 2.93 倍。[交接记录](handoff.md) 包含测试范围和使用限制。ADR-045 待人工评审。
+三个阶段均已在 [pynbodyext.viz](../../../pynbodyext/viz/README.zh-CN.md) 实现。[AGORA 示例](../../../examples/viz_observation.py) 验证了 SQLite 和 HDF5 重开后的结果。两个四线程合成样例的带掩码数组转换加速分别为 2.34 倍和 2.93 倍。[交接记录](handoff.md) 包含测试范围和使用限制。已在 [PR #98](https://github.com/wx-ys/pynbody-extras/pull/98) 合并，提交为 `7ffb1a1`。

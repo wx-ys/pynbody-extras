@@ -17,6 +17,8 @@ from pynbodyext.plot.image import ImageData
 from pynbodyext.plot.volume import (
     Camera,
     CameraPath,
+    CameraSample,
+    CameraTimeline,
     EvolutionFrame,
     JointScene,
     MultibandImage,
@@ -29,12 +31,13 @@ from pynbodyext.plot.volume import (
 )
 from pynbodyext.properties import VoronoiMeasurement
 
-from .scenes import Scene, grid, image, scene
+from .scenes import Scene, grid, image, observe_timeline, scene
 from .storage import HDF5Storage, load
 
 __all__ = [
     "Scene",
     "scene",
+    "observe_timeline",
     "image",
     "grid",
     "view",
@@ -57,6 +60,8 @@ __all__ = [
     "RenderResult",
     "Camera",
     "CameraPath",
+    "CameraSample",
+    "CameraTimeline",
     "EvolutionFrame",
     "JointScene",
     "MultibandImage",

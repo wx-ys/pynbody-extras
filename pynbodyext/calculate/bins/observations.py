@@ -218,18 +218,37 @@ class View:
         self._check_outputs()
         return cast("ObservationPlan", _Observe(self.to_dict())(source))
 
-    def apply(self, value: VolumeData | VoronoiData | VoronoiVolume | JointScene) -> Observation:
-        """Measure the gas fields. Include any stellar layer only in the render."""
+    def apply(
+        self, value: VolumeData | VoronoiData | VoronoiVolume | JointScene, *, batch_size: int = 4096
+    ) -> Observation:
+        """Share ray segments for all fields and optional RGB. Stars affect only the render."""
         self._check_outputs()
+        if (
+            isinstance(batch_size, (bool, np.timedelta64))
+            or not isinstance(batch_size, (int, np.integer))
+            or batch_size < 1
+        ):
+            raise ValueError("batch_size must be a positive integer.")
         renderer = value.scene() if isinstance(value, VoronoiData) else value
         source = renderer.gas if isinstance(renderer, _volume_plot().JointScene) else renderer
         if not isinstance(source, (VolumeData, _volume_plot().VoronoiVolume)):
             raise TypeError("Supply a Cartesian volume, VoronoiData or a reusable VoronoiVolume.")
-        images = {
-            output: source.project(self.camera, field=field, statistic=statistic, weight_field=weight)
-            for output, statistic, field, weight in self.projections
-        }
-        frame = renderer.render(self.camera, self.transfer) if self.transfer is not None else None
+        if self.projections and (len(self.projections) > 1 or self.transfer is not None or batch_size != 4096):
+            from pynbodyext.plot.volume._observation import observe
+
+            stars = renderer.stars if isinstance(renderer, _volume_plot().JointScene) else None
+            images, frame = observe(source, self.camera, self.projections, self.transfer, stars, int(batch_size))
+        else:
+            # A single output already has a specialized one-pass implementation.
+            images = {
+                output: source.project(self.camera, field=field, statistic=statistic, weight_field=weight)
+                for output, statistic, field, weight in self.projections
+            }
+            frame = (
+                renderer.render(self.camera, self.transfer, batch_size=batch_size)
+                if self.transfer is not None
+                else None
+            )
         return Observation(
             images=images,
             projections=self.projections,

@@ -54,6 +54,8 @@ class CameraPath(Sequence[Camera]):
     trajectory, or call `orbit` for a uniform turn. The path stores only
     camera geometry. Use indexing to inspect individual views, iterate
     over the cameras to project scalars or call `render` to stream RGB frames.
+    To move through an evolving volume, use `series.timeline(path, times=...)`
+    on a VolumeSequence with one output time per pose.
     """
 
     _viz_kind = "camera_path_v1"

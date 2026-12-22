@@ -66,6 +66,37 @@ statistic = plan.image("column").psf(fwhm="0.5 kpc").gini()
 
 完整流程见 [AGORA 示例](../../examples/viz_observation.py)，包括真实 Voronoi 生成点、速度传递函数、两条 ImagePost 配方与只读重放。
 
+## 共用射线与相机时间调度
+
+`viz.scene(volume).observe(request, batch_size=1024)` 每批最多处理 1,024 条射线，默认 4,096 条。多张科学图和 RGB 共用每批有序穿胞结果。C++ 内核同时累计常量场的积分、均值和覆盖率，NumPy 回退路径使用相同的几何。对于重建的 Voronoi 场，科学图沿用分段精确积分，传递函数沿用中点采样。气体消光和恒星发射只影响渲染。绑定计算器时自动分批，原有 View 签名保持不变。
+
+[移动相机示例](../../examples/viz_timeline.py) 无需模拟文件。要在多个快照上使用前文的相机和观测请求，准备三个无参数加载器，分别返回在同一物理坐标系下含 `rho` 和 `temp` 的实测场景。数据库打开期间，加载器可以返回 `viz.scene(viz.load(db, ref))`。每个加载器应分别绑定对应的固定版本引用。
+
+```python
+from pynbody.array import SimArray
+from pynbodyext import viz
+
+series = viz.VolumeSequence.from_times(
+    SimArray([0, 40, 100], "Myr"), [load_early, load_middle, load_late]
+)
+path = viz.CameraPath.orbit(cam, 5, axis=(1, 0, 0), sweep=82, endpoint=True)
+movie = series.timeline(path, times=SimArray([0, 20, 40, 70, 100], "Myr"))
+
+for sample, obs in viz.observe_timeline(movie, request, batch_size=1024):
+    print(sample.time, sample.source_indices, obs.image("column").units)
+
+for frame in movie.render(tf):
+    rgb = frame.to_rgb(white=3, softening=0.03)
+    print(frame.time, frame.is_snapshot, frame.fraction)
+```
+
+这个例子在 0、40、100 Myr 得到三次物理测量，并输出五帧展示图。第一段循环只替换 View 模板的相机，在准确命中快照的时刻观测。第二段循环用同一位姿和传递函数分别渲染相邻两个体，再混合线性图像。两段循环独立执行。只需要准确快照时，可直接显示第一段产生的 `obs.to_frame()`。
+
+- 每个输出时刻对应一个相机位姿。省略 `times` 时每个快照对应一个位姿。用 `dissolve_frames=len(path)` 等间隔采样。显式时刻必须严格递增且在快照覆盖区间内，裸数按 Gyr 处理。不会隐式插值相机。
+- 遍历 `movie` 得到 CameraSample，无须打开体数据。`movie.snapshots()` 只加载准确命中的快照。等间距调度可能错过中间快照，需要测量的时刻请显式纳入。混合帧不提供中间时刻的物理测量。
+- 使用加载器时，移动视角最多同时保留两个参与计算的场景。固定相机和传递函数时可复用线性图像。用 `movie.render(lambda sample: tf)` 设置逐帧传递函数，同一帧的两侧只调用一次回调。视向速度等依赖相机方向的场要随视角重新计算。
+- `series.render(path, tf, times=...)` 可直接逐帧输出。`series.render(cam, tf)` 固定相机，`path.render(scene, tf)` 固定体数据。CameraPath 与 EvolutionFrame 保持原有存储格式，重放时请另存固定版本的输入列表。
+
 ## 存储大数组
 
 选用身份可追溯的输入，例如从快照加载的气体粒子。请根据快照调整边界和相机坐标。输入身份和检索方法见[数据库指南](../database/README.zh-CN.md)。

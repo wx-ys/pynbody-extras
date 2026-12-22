@@ -4,7 +4,7 @@ from pynbodyext.util.camera import Camera
 
 from .animation import CameraPath, Renderable
 from .cells import CellGeometry
-from .evolution import EvolutionFrame, VolumeSequence
+from .evolution import CameraSample, CameraTimeline, EvolutionFrame, VolumeSequence
 from .multiband import MultibandImage
 from .populations import population_rgb
 from .render import JointScene, RenderResult, render
@@ -15,6 +15,8 @@ from .voronoi import VoronoiVolume
 __all__ = [
     "Camera",
     "CameraPath",
+    "CameraSample",
+    "CameraTimeline",
     "CellGeometry",
     "EvolutionFrame",
     "JointScene",

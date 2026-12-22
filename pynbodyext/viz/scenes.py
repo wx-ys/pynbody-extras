@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Iterator, Mapping, Sequence
+from dataclasses import dataclass, replace
 from functools import cached_property
-from typing import Any
+from typing import Any, overload
 
 import numpy as np
 from pynbody.snapshot import SimSnap
@@ -34,11 +34,20 @@ from pynbodyext.calculate import (
 )
 from pynbodyext.calculate.bins._viz_arrays import column, unwrapped
 from pynbodyext.plot.image import ImageData
-from pynbodyext.plot.volume import Camera, JointScene, MultibandImage, RenderResult, TransferFunction, VoronoiVolume
+from pynbodyext.plot.volume import (
+    Camera,
+    CameraSample,
+    CameraTimeline,
+    JointScene,
+    MultibandImage,
+    RenderResult,
+    TransferFunction,
+    VoronoiVolume,
+)
 from pynbodyext.properties import VoronoiMeasurement
 from pynbodyext.util.camera import _check_mask, _coordinates
 
-__all__ = ["Scene", "grid", "image", "scene"]
+__all__ = ["Scene", "grid", "image", "observe_timeline", "scene"]
 
 
 def _select(source: Any, key: Any) -> Any:
@@ -231,6 +240,14 @@ class Scene:
             raise TypeError("Projection requires a Cartesian volume or Voronoi source.")
         return source.project(camera, **options)
 
+    @overload
+    def render(
+        self, camera: Camera, transfer: TransferFunction, *, batch_size: int, **options: Any
+    ) -> RenderResult: ...
+
+    @overload
+    def render(self, camera: Camera, transfer: TransferFunction, **options: Any) -> RenderResult | ObservationPlan: ...
+
     def render(self, camera: Camera, transfer: TransferFunction, **options: Any) -> RenderResult | ObservationPlan:
         """Render an eager frame or bind a render request to a volume calculator."""
         if isinstance(self.source, CalculatorBase) and not isinstance(self.source, (ImagePlan, ObservationPlan)):
@@ -239,13 +256,15 @@ class Scene:
             raise TypeError("Rendering requires a measured volume, joint scene or volume recipe.")
         return self._backend.render(camera, transfer, **options)
 
-    def observe(self, request: View) -> Observation | ObservationPlan:
-        """Bind an observation to a calculator or evaluate it on a measured volume."""
+    def observe(self, request: View, *, batch_size: int | None = None) -> Observation | ObservationPlan:
+        """Bind a recipe or observe a measured volume with optional ray batching."""
         if isinstance(self.source, CalculatorBase) and not isinstance(self.source, (ImagePlan, ObservationPlan)):
+            if batch_size is not None:
+                raise TypeError("Specify batch_size on a measured scene. Recipes use automatic batching.")
             return request(self.source)
         if not isinstance(self._backend, (VolumeData, VoronoiVolume, JointScene)):
             raise TypeError("An observation requires a volume or volume recipe.")
-        return request.apply(self._backend)
+        return request.apply(self._backend, batch_size=4096 if batch_size is None else batch_size)
 
 
 def scene(source: Any, *, key: Any = None, **options: Any) -> Scene:
@@ -273,3 +292,23 @@ def scene(source: Any, *, key: Any = None, **options: Any) -> Scene:
     if isinstance(source, (np.ndarray, list, tuple, Mapping)):
         return Scene(grid(source, **options))
     raise TypeError("Supply a particle selection, measured field, calculator or numerical array.")
+
+
+def observe_timeline(
+    timeline: CameraTimeline, request: View, *, batch_size: int = 4096
+) -> Iterator[tuple[CameraSample, Observation]]:
+    """Observe exact timed volumes using each scheduled pose and a common View template.
+
+    The returned pairs retain physical time and snapshot indices. Display
+    blends are skipped. Use timeline.render for the complete display stream.
+    Loaders must supply measured scenes in a common coordinate system.
+    """
+    if not isinstance(timeline, CameraTimeline) or not isinstance(request, View):
+        raise TypeError("Supply a CameraTimeline and a View.")
+    for sample, source in timeline.snapshots():
+        current = replace(request, camera=sample.camera)
+        result = scene(source).observe(current, batch_size=batch_size)
+        if not isinstance(result, Observation):
+            raise TypeError("A timeline requires measured volumes.")
+        del source
+        yield sample, result
