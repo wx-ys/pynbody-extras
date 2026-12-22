@@ -23,4 +23,4 @@ See [ADR-046](../../adr/0046-shared-rays-and-camera-time.md) and [handoff](hando
 
 ## Outcome
 
-Implemented [shared observations and physical camera time](../../../pynbodyext/viz/README.md#share-rays-and-move-through-time). The AGORA benchmark reduced five geometric ray traversals to one for four maps plus RGB. See the [example](../../../examples/viz_timeline.py) and [verification record](handoff.md). ADR-046 awaits human review.
+Implemented [shared observations and physical camera time](../../../pynbodyext/viz/README.md#share-rays-and-move-through-time). The AGORA benchmark reduced five geometric ray traversals to one for four maps plus RGB. See the [example](../../../examples/viz_timeline.py) and [verification record](handoff.md). Merged in [#99](https://github.com/wx-ys/pynbody-extras/pull/99) at `15b00fe`.

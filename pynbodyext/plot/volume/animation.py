@@ -2,13 +2,15 @@
 
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from math import cos, radians, remainder, sin
-from typing import Any, Protocol, Self, overload, runtime_checkable
+from typing import Any, Protocol, Self, cast, overload, runtime_checkable
 
 import numpy as np
 
 from pynbodyext.util.arrays import scalar_in_units
 from pynbodyext.util.camera import Camera, _check_mask, _coordinates, _unit_vector
 
+from ._keyframes import _keyframes, _look_at, _pose
+from ._time import _vector
 from .render import RenderResult
 from .transfer import TransferFunction
 
@@ -40,18 +42,15 @@ def _rotate(camera: Camera, axis: np.ndarray, pivot: np.ndarray, degrees: float)
     rotation = np.eye(3) + shift
     normal = rotation @ camera.normal
     north = rotation @ camera.vertical
-    half = np.array([float(e[-1]) for e in camera.edges])
-    if camera.projection == "perspective":
-        fov = 2 * np.rad2deg(np.arctan(half))
-        return Camera.perspective(center, normal, fov, camera.depth, camera.resolution, north=north, near=camera.near)
-    return Camera(center, normal, 2 * half, camera.depth, camera.resolution, north=north)
+    return _pose(camera, center, normal, north)
 
 
 class CameraPath(Sequence[Camera]):
     """A replayable sequence of cameras at a common pixel resolution.
 
     Supply a nonempty iterable of cameras in display order for a custom
-    trajectory, or call `orbit` for a uniform turn. The path stores only
+    trajectory. Use `orbit` for a uniform turn, `look_at` to aim at moving
+    targets or `keyframes` to interpolate timed poses. The path stores only
     camera geometry. Use indexing to inspect individual views, iterate
     over the cameras to project scalars or call `render` to stream RGB frames.
     To move through an evolving volume, use `series.timeline(path, times=...)`
@@ -84,6 +83,83 @@ class CameraPath(Sequence[Camera]):
         return self._cameras[index]
 
     @classmethod
+    def keyframes(
+        cls,
+        keys: Iterable[tuple[Any, Camera]] | Iterable[Camera],
+        *,
+        key_times: Iterable[Any] | None = None,
+        times: Iterable[Any] | None = None,
+        frames: int | None = None,
+        easing: str = "linear",
+        targets: Any = None,
+    ) -> Self:
+        """Interpolate poses and optics at increasing physical times.
+
+        Parameters
+        ----------
+        keys
+            Increasing (time, Camera) pairs of one projection and resolution.
+            Bare times are Gyr. Exact key times reuse the original cameras.
+        key_times
+            Alternatively, pass cameras alone as keys and supply their times
+            here. Use this form for a SimArray so units are converted before
+            iteration over the vector would discard them.
+        times
+            Explicit increasing sample times within the key interval. Pass
+            the same vector to `series.timeline(path, times=times)` for playback.
+        frames
+            Alternatively, sample a uniform grid including both endpoints.
+            Without either option, return just the keys.
+        easing
+            Apply "linear", cubic "smooth" or "quadratic_inout" easing within
+            each interval. This affects only the camera, not snapshot weights.
+        targets
+            Optional fixed xyz point or one per key, in kpc or compatible
+            units. The keys must already aim at their targets. Interpolate
+            the points and centers together to keep the target in view.
+
+        Returns
+        -------
+        CameraPath
+            Sampled cameras with shortest-arc orientation including roll.
+            Position, depth, near distance, physical widths and field angles
+            use the same eased fraction. The path stores only sampled views.
+
+        Examples
+        --------
+        >>> a = Camera([0, 0, 0], [0, 0, 1], 20, 30, 64)
+        >>> b = Camera([4, 0, 0], [1, 0, 0], 10, 30, 64)
+        >>> path = CameraPath.keyframes([(1, a), (2, b)], frames=3)
+        >>> path[1].center.tolist()
+        [2.0, 0.0, 0.0]
+        """
+        if key_times is None:
+            pairs = cast("Iterable[tuple[Any, Camera]]", keys)
+        else:
+            pairs = zip(_vector(key_times), cast("Iterable[Camera]", keys), strict=True)
+        return cls(_keyframes(pairs, times, frames, easing, targets))
+
+    @classmethod
+    def look_at(cls, template: Camera, observers: Any, targets: Any) -> Self:
+        """Aim a camera at successive xyz targets without resetting roll.
+
+        Supply observer and target positions as (N, 3) arrays in kpc or
+        compatible units. A single xyz point on either side broadcasts.
+        For orthographic views, observers are slab centers. The lens and
+        depth come from the template. Carry its vertical through successive
+        viewing directions by the smallest rotation. A direct reversal
+        turns around the current vertical.
+
+        Examples
+        --------
+        >>> lens = Camera.perspective([0, 0, 0], [0, 0, 1], 60, 10, 64)
+        >>> path = CameraPath.look_at(lens, [0, 0, 0], [[0, 0, 1], [0, 1, 1]])
+        >>> len(path)
+        2
+        """
+        return cls(_look_at(template, observers, targets))
+
+    @classmethod
     def orbit(
         cls,
         camera: Camera,
@@ -107,8 +183,9 @@ class CameraPath(Sequence[Camera]):
             Nonzero xyz rotation axis. Positive rotations use the right-hand rule.
         pivot
             Point on the rotation axis in kpc or compatible units. Defaults to
-            the slab center for parallel rays and the midpoint of the central
-            radial interval for perspective views.
+            the slab center for parallel rays, the observer for panorama
+            and fisheye views, and the midpoint of the central radial
+            interval for perspective views.
         sweep
             Signed total rotation in degrees or a compatible angle.
         endpoint

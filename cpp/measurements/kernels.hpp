@@ -12,6 +12,8 @@ void register_volume_ops(pybind11::module_& m);
 void register_multiband(pybind11::module_& m);
 void register_viz_arrays(pybind11::module_& m);
 void register_observation(pybind11::module_& m);
+void register_wide_camera(pybind11::module_& m);
+void register_mesh_diagnostics(pybind11::module_& m);
 void register_transfer(pybind11::module_& m);
 void register_gradient_moments(pybind11::module_& m);
 void register_stellar(pybind11::module_& m);

@@ -219,6 +219,9 @@ def _render_batches(
             entry = _entry_depths(clipped_grid, camera, first, stop) if clipped_grid is not None else None
             sources.add(first, rgb[first:stop], lengths, offsets, opacity, entry)
         coverage[first:stop] = np.clip(valid / distances, 0, 1)
+    if camera.projection == "fisheye":
+        invalid = ~camera.valid_pixels.ravel()
+        rgb[invalid], trans[invalid], coverage[invalid] = 0.0, 1.0, 0.0
     return RenderResult(
         camera, rgb.reshape(nx, ny, 3).swapaxes(0, 1), trans.reshape(nx, ny).T, coverage.reshape(nx, ny).T
     )

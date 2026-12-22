@@ -296,6 +296,8 @@ class VoronoiVolume:
                 output[first:stop] = np.where(total > 0, integral, np.nan)
             else:
                 np.divide(integral, total, out=output[first:stop], where=total > 0)
+        if camera.projection == "fisheye":
+            output[~camera.valid_pixels.ravel()] = 0.0 if statistic == "coverage" else np.nan
         x, y = camera.edges
         return ImageData(
             data=output.reshape(nx, ny).T,

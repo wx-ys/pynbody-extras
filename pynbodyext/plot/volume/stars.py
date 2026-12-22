@@ -9,7 +9,7 @@ from pynbody.analysis.luminosity import SSPTable
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.util.arrays import lengths_in_kpc, physical_quantity
-from pynbodyext.util.camera import Camera
+from pynbodyext.util.camera import Camera, _disk_pixels
 
 from . import transfer as _transfer
 from .populations import population_rgb
@@ -175,18 +175,49 @@ class StellarLayer:
             depth = np.linalg.norm(relative, axis=1) - camera.near
             x = np.divide(x, z, out=np.full_like(x, np.inf), where=z > 0)
             y = np.divide(y, z, out=np.full_like(y, np.inf), where=z > 0)
+        elif camera.projection in ("panorama", "fisheye"):
+            distance = np.linalg.norm(relative, axis=1)
+            depth = np.where(distance > 0, distance - camera.near, -np.inf)
+            precision = 8 * np.finfo(float).eps
+            if camera.projection == "panorama":
+                horizontal = np.hypot(x, z)
+                # Longitude is undefined at a pole. Use the central meridian.
+                x = np.where(horizontal > precision * distance, np.arctan2(x, z), 0)
+                y = np.arctan2(y, horizontal)
+            else:
+                transverse = np.hypot(x, y)
+                transverse[transverse <= precision * distance] = 0
+                angle = np.arctan2(transverse, z)
+                limit = np.deg2rad(camera.fov / 2)
+                # Include the exact rim despite projection round-off.
+                depth[angle > limit + precision] = -np.inf
+                radius = np.sin(np.minimum(angle, limit) / 2) / np.sin(limit / 2)
+                # The antipode of a 360-degree lens lies anywhere on the rim.
+                # Choose the positive horizontal axis for a deterministic image.
+                x = radius * np.divide(x, transverse, out=np.ones_like(x), where=transverse > 0)
+                y = radius * np.divide(y, transverse, out=np.zeros_like(y), where=transverse > 0)
         else:
             depth = z + camera.depth / 2
         nx, ny = camera.resolution
         u, v = map(np.asarray, camera.edges)
         valid = (depth >= 0) & (depth <= camera.depth) & (x >= u[0]) & (x <= u[-1]) & (y >= v[0]) & (y <= v[-1])
-        x = np.clip((x[valid] - u[0]) * nx / (u[-1] - u[0]) - 0.5, 0, nx - 1)
+        x = (x[valid] - u[0]) * nx / (u[-1] - u[0]) - 0.5
+        x = x % nx if camera.projection == "panorama" else np.clip(x, 0, nx - 1)
         y = np.clip((y[valid] - v[0]) * ny / (v[-1] - v[0]) - 0.5, 0, ny - 1)
         i, j = x.astype(np.intp), y.astype(np.intp)
         dx, dy = x - i, y - j
         weights = np.array([(1 - dx) * (1 - dy), dx * (1 - dy), (1 - dx) * dy, dx * dy])
         part, star = np.nonzero(weights > 0)
-        pixels = (i[star] + part % 2) * ny + j[star] + part // 2
+        columns = i[star] + part % 2
+        if camera.projection == "panorama":
+            columns %= nx
+        pixels = columns * ny + j[star] + part // 2
+        fraction = weights[part, star]
+        if camera.projection == "fisheye":
+            # Redistribute each source's bilinear footprint over the aperture.
+            keep = _disk_pixels(u, v, pixels)
+            pixels, star, fraction = pixels[keep], star[keep], fraction[keep]
+            fraction /= np.bincount(star, weights=fraction)[star]
         order = np.argsort(pixels, kind="stable")
-        light = self.rgb[valid][star] * weights[part, star, None]
+        light = self.rgb[valid][star] * fraction[:, None]
         return _Sources(pixels[order], depth[valid][star][order], light[order])

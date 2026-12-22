@@ -133,9 +133,20 @@ def observe(
             stop = min(first + batch_size, nx * ny)
             collect(first, stop, trace(first, stop), {})
 
+    return _images(camera, projections, fields, outputs), frame
+
+
+def _images(
+    camera: Camera, projections: tuple[_Projection, ...], fields: Mapping[str, Any], outputs: dict[str, np.ndarray]
+) -> dict[str, ImageData]:
+    """Keep detector validity and map units independent of the traversal used."""
+    nx, ny = camera.resolution
     x, y = camera.edges
     images = {}
+    invalid = ~camera.valid_pixels.ravel() if camera.projection == "fisheye" else None
     for out, statistic, key, _ in projections:
+        if invalid is not None:
+            outputs[out][invalid] = 0.0 if statistic == "coverage" else np.nan
         unit = fields[key].units
         if statistic == "integral":
             unit = unit * units.kpc
@@ -152,4 +163,4 @@ def observe(
             label=statistic,
             units=unit,
         )
-    return images, frame
+    return images

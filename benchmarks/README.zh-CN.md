@@ -12,6 +12,7 @@
 | 笛卡尔体和多波段图像后处理的耗时 | [volume_posts.py](compare/volume_posts.py) |
 | 连续和反向步长网格的单位转换与遮罩耗时 | [viz_arrays.py](compare/viz_arrays.py) |
 | AGORA 多物理量共享观测的射线数、内存与耗时 | [viz_observations.py](compare/viz_observations.py) |
+| 点插值对已知场的重建效果 | [viz_reconstruction.py](compare/viz_reconstruction.py) 在小网格上检验常数场、线性场、周期性和采样质量。 |
 | 日志模式和事务大小对 SQLite 的影响 | [独立 CI 脚本](../scripts/benchmark_sqlite.py)仅依赖标准库。 |
 
 ## 对比体与多波段后处理

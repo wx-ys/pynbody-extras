@@ -97,6 +97,62 @@ for frame in movie.render(tf):
 - 使用加载器时，移动视角最多同时保留两个参与计算的场景。固定相机和传递函数时可复用线性图像。用 `movie.render(lambda sample: tf)` 设置逐帧传递函数，同一帧的两侧只调用一次回调。视向速度等依赖相机方向的场要随视角重新计算。
 - `series.render(path, tf, times=...)` 可直接逐帧输出。`series.render(cam, tf)` 固定相机，`path.render(scene, tf)` 固定体数据。CameraPath 与 EvolutionFrame 保持原有存储格式，重放时请另存固定版本的输入列表。
 
+## 相机关键帧与星系跟拍
+
+```python
+from pynbody.array import SimArray
+from pynbodyext import viz
+
+wide = viz.Camera((0, 0, 0), (0, 0, 1), 30, 20, 512)
+close = viz.Camera((4, 1, 0), (0, -1, 1), 8, 12, 512)
+ticks = SimArray([0, 25, 50, 75, 100], "Myr")
+path = viz.CameraPath.keyframes(
+    [wide, close], key_times=SimArray([0, 100], "Myr"), times=ticks, easing="smooth"
+)
+```
+
+若体数据时间范围覆盖上述区间，可用 `series.timeline(path, times=ticks)` 同步播放。也可以传入按时间递增的 `(time, camera)` 序列，用 `frames=120` 等时采样。各帧需保持投影类型和分辨率一致。位置、镜头角度或宽度、深度共用缓动进度，姿态沿含滚转角的最短旋转插值。恰好命中关键帧时保留原相机。缓动支持 `linear`、`smooth` 和 `quadratic_inout`。带单位的时间向量请直接传入 `key_times`，避免迭代时丢失单位。若每个关键帧已对准各自的目标，可传入 `targets`。也可用 `CameraPath.look_at(template, observers, targets)` 构造这些姿态，避免越过极点时画面翻转。
+
+[跟拍示例](../../examples/viz_tracking.py) 在分支 Study 中用 `CenPos` 测中心，用 Bin3D 测量密度并平滑。给定打开的数据库、收集到的表和按快照编号索引的物理时刻，可以直接重放已固定版本的结果。
+
+```python
+track = viz.GalaxyTrack.from_study(
+    table, center="center", times=times_by_snapshot, volume="density"
+)
+for part in track.segments():
+    movie = part.timeline(close, db=db)
+    for pose, observation in viz.observe_timeline(movie, viz.view(close).integral()):
+        print(pose.time, observation.image("values").units)
+```
+
+- `GalaxyTrack.from_sublink(tree, (99, 7), centers=centers, times=times_by_snapshot)` 沿主分支追踪。`centers` 为以 **(快照编号, SubfindID)** 为键的映射或回调。`GalaxyTrack.from_particles(trajectories, 42, times=times_by_snapshot)` 按精确粒子 ID 追踪单个示踪粒子。粒子可能离开星系。
+- `track.timeline(close, sources)` 接收快照编号到实测场景或无参加载器的映射。使用已固定版本的引用时传入 `db=db`。直接传入 Study 会收集已有结果，可能先解码数据。播放时按需读取指定版本的体。重放需要保留数据库、文件、输入身份和物理时刻。
+- 坐标默认用物理 kpc，时间默认用 Gyr，按快照编号递增。用时间向量的元素构造字典前，先换算为 Gyr。逐项索引 SimArray 可能丢失单位。用 `track.reasons` 检查目标缺失原因。`segments(max_snapshot_gap=1)` 还会在快照编号不连续处切段。中心缺失时不会外推。显式给定恒定 `boxsize` 时按各轴最短位移展开周期轨迹，前提是相邻采样间各轴运动小于半个盒长，同时使用对应的周期场景或重新配准后的坐标。
+- `track.path(close, frames=120)` 只采样相机姿态。默认将目标放在景深中点。径向相机可指定 `offset=(0, -6, 2), look_at=True`，确保距离落在径向观测区间内。`track.timeline(..., dissolve_frames=120)` 生成展示序列。提取科学图时，应显式包含所需的每个实测时刻。
+
+## 探测器分片与网格诊断
+
+假设实测体 `gas` 含有 `rho` 场，观测者与体数据使用相同坐标系。下例先写两块并关闭文件，再续写其余十四块。
+
+```python
+sky = viz.Camera.panorama((0, 0, 0), (0, 0, 1), 20, (1024, 512))
+lens = viz.Camera.fisheye((0, 0, 0), (0, 0, 1), 20, 512, fov=180)
+request = viz.view(sky).integral("rho").coverage("rho")
+job = viz.write_tiles("sky.h5", gas, request, tile_shape=(128, 256), max_tiles=2)
+print(job.completed, job.total)
+job = viz.write_tiles("sky.h5", gas, request, tile_shape=(128, 256), resume=True)
+result = viz.read_tiles(job.path)
+column = result.image("rho")
+profile = viz.ray_profile(gas, sky, pixel=(512, 256), fields=["rho"])
+plane = viz.mesh_slice(gas, sky, field="rho", depth="10 kpc")
+```
+
+`resolution`、`pixel`、`valid_pixels` 和径向相机的 `solid_angle` 按 (x, y) 排列。图像数组和 `tile_shape` 按 (行, 列) 排列，图像配合 `sky.solid_angle.T` 使用。全景覆盖 4π sr。等立体角鱼眼的 180° 和 360° 分别覆盖半球和全天。与孔径相交的圆缘像素按实际覆盖立体角计权，每个像素取一条内部射线。圆外像素覆盖率和 RGB 为零，透射率为一，科学量为 NaN。直接使用射线时请应用 `valid_pixels` 掩码。
+
+可信文件只允许一个写入器，新任务需使用新路径。续写时校验 View、分片布局和数据源内容摘要，包含拟合梯度和恒星。每次调用需扫描一次输入数组。分片限制探测器内存占用，保留完整数据源和空间索引。恒星先进行全局投影，再分配到各片。每片在写入并刷新后才标为完成。支持有序中断和可读的部分文件，无法保证修复损坏的 HDF5 文件。`viz.HDF5Storage(job.path.parent).read(job.as_ref())` 校验完成文件并返回同一份 Observation。生成引用后应保持该文件不变。
+
+`profile` 给出单条射线的入点、出点、长度、中点深度、采样值和原始单元值。深度从近端起算。`plane.overlay(rgb, alpha=0.6)` 在同几何的显示图副本上叠加采样单元边界。可以比较 `method="cell"`、`"reconstructed"` 和仅用于 Voronoi 的 `"idw"`。IDW 对邻近生成点做反距离加权，保持常数场，但可能使线性场和积分质量出现偏差。定量投影仍使用原始观测。
+
 ## 存储大数组
 
 选用身份可追溯的输入，例如从快照加载的气体粒子。请根据快照调整边界和相机坐标。输入身份和检索方法见[数据库指南](../database/README.zh-CN.md)。
