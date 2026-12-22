@@ -20,15 +20,21 @@ def _vector(values: np.ndarray) -> np.ndarray:
     return np.require(a, dtype=float, requirements="A")
 
 
-def _terms(column: _Column, lengths: np.ndarray, cartesian: bool) -> tuple[np.ndarray, np.ndarray]:
-    """Compute the numerator samples and their own valid path measures."""
-    _, x, weight = column
-    finite = np.isfinite(x)
+def _support(finite: np.ndarray, weight: np.ndarray | None, lengths: np.ndarray, cartesian: bool) -> np.ndarray:
+    """Effective path weights for finite measurements."""
     path = np.where(finite, lengths, 0.0)
     if weight is not None:
         path *= np.where(np.isfinite(weight) & (weight > 0), weight, 0.0)
         if cartesian:
             path[~np.isfinite(path)] = 0
+    return path
+
+
+def _terms(column: _Column, lengths: np.ndarray, cartesian: bool) -> tuple[np.ndarray, np.ndarray]:
+    """Compute the numerator samples and their own valid path measures."""
+    _, x, weight = column
+    finite = np.isfinite(x)
+    path = _support(finite, weight, lengths, cartesian)
     return path * np.where(finite, x, 0.0), path
 
 
@@ -55,10 +61,7 @@ def _reference_ray(column: _Column, lengths: np.ndarray, distance: float, cartes
     return float(integral if mode == "integral" else integral / total)
 
 
-def _numpy_batch(
-    columns: tuple[_Column, ...], lengths: np.ndarray, offsets: np.ndarray, distances: np.ndarray, cartesian: bool
-) -> tuple[np.ndarray, np.ndarray]:
-    """Group adjacent samples independently for every nonempty ray."""
+def _validate_segments(lengths: np.ndarray, offsets: np.ndarray, distances: np.ndarray) -> None:
     if (
         len(offsets) != len(distances) + 1
         or offsets[0] != 0
@@ -67,6 +70,13 @@ def _numpy_batch(
         or not all(np.all(np.isfinite(a) & (a > 0)) for a in (lengths, distances))
     ):
         raise ValueError("Supply valid segment offsets and positive finite ray and segment lengths.")
+
+
+def _numpy_batch(
+    columns: tuple[_Column, ...], lengths: np.ndarray, offsets: np.ndarray, distances: np.ndarray, cartesian: bool
+) -> tuple[np.ndarray, np.ndarray]:
+    """Group adjacent samples independently for every nonempty ray."""
+    _validate_segments(lengths, offsets, distances)
     output = np.full((len(columns), len(distances)), np.nan)
     replay = np.zeros_like(output, dtype=bool)
     active = offsets[1:] > offsets[:-1]
@@ -93,6 +103,97 @@ def _numpy_batch(
     return output, replay
 
 
+def _dispersion(x: np.ndarray, path: np.ndarray, starts: np.ndarray, counts: np.ndarray) -> np.ndarray:
+    """Center on a well-supported sample before computing each ray's central moment."""
+    peak = np.maximum.reduceat(path, starts)
+    supported = peak > 0
+    anchor = np.minimum.reduceat(np.where(path == np.repeat(peak, counts), np.arange(len(x)), len(x)), starts)
+    # Leave room for differences of opposite signs, even at the limit of float64.
+    wide = np.maximum.reduceat(np.where(path > 0, np.abs(x), 0.0), starts) > np.finfo(float).max / 4
+    if wide.any():
+        x = x * np.repeat(np.where(wide, 0.25, 1.0), counts)
+    delta = np.zeros_like(path)
+    np.subtract(x, np.repeat(x[anchor], counts), out=delta, where=path > 0, dtype=float)
+    # Normalize square roots so a tiny weight can still contribute a finite
+    # dispersion when its associated field value is very large.
+    root = np.sqrt(path) / np.repeat(np.sqrt(np.where(supported, peak, 1.0)), counts)
+    total = np.add.reduceat(root * root, starts)
+    root /= np.repeat(np.sqrt(np.where(supported, total, 1.0)), counts)
+    delta -= np.repeat(np.add.reduceat(delta * root * root, starts), counts)
+    sigma = np.hypot.reduceat(delta * root, starts)
+    sigma[wide] *= 4
+    return np.where(supported, sigma, np.nan)
+
+
+def _extrema(
+    mode: str,
+    x: np.ndarray,
+    starts: np.ndarray,
+    counts: np.ndarray,
+    lengths: np.ndarray,
+    entry: np.ndarray | None,
+    peak_fraction: np.ndarray | None = None,
+) -> np.ndarray:
+    """Resolve ties by traversal order and accumulate depth independently per ray."""
+    if mode == "minimum":
+        result = np.minimum.reduceat(np.where(np.isfinite(x), x, np.inf), starts)
+    else:
+        values = np.where(np.isfinite(x), x, -np.inf)
+        result = np.maximum.reduceat(values, starts)
+        if mode == "peak_depth":
+            matched = values == np.repeat(result, counts)
+            peak = np.minimum.reduceat(np.where(matched, np.arange(len(x)), len(x)), starts)
+            # Each pair splits the ray at the leading edge of its peak segment.
+            prefix = np.add.reduceat(lengths, np.column_stack((starts, peak)).ravel())[::2]
+            fraction = 0.5 if peak_fraction is None else peak_fraction[peak]
+            depth = np.where(peak == starts, 0.0, prefix) + fraction * lengths[peak]
+            if entry is not None:
+                depth += entry
+            return np.where(np.isfinite(result), depth, np.nan)
+    return np.where(np.isfinite(result), result, np.nan)
+
+
+def _statistics(
+    fields: Mapping[str, np.ndarray],
+    specs: Sequence[_Spec],
+    lengths: np.ndarray,
+    offsets: np.ndarray,
+    distances: np.ndarray,
+    cartesian: bool,
+    entry_depths: np.ndarray | None,
+) -> np.ndarray:
+    """Reduce the extra statistics on the same ordered samples as the standard maps."""
+    _validate_segments(lengths, offsets, distances)
+    counts = np.diff(offsets)
+    active = counts > 0
+    starts, counts = offsets[:-1][active], counts[active]
+    entry = None
+    if entry_depths is not None:
+        if entry_depths.shape != distances.shape:
+            raise ValueError("Supply one entry depth per ray.")
+        entry = entry_depths[active]
+    output = np.full((len(specs), len(distances)), np.nan)
+    dispersions = {}
+    for i, (_, mode, field, weight_field) in enumerate(specs):
+        x = fields[field]
+        weight = None if weight_field is None else fields[weight_field]
+        if mode in ("minimum", "maximum", "peak_depth") and weight is None:
+            output[i, active] = _extrema(mode, x, starts, counts, lengths, entry)
+        elif mode == "weight_integral":
+            output[i].fill(0.0)
+            output[i, active] = np.add.reduceat(_support(np.isfinite(x), weight, lengths, cartesian), starts)
+        elif mode in ("std", "variance"):
+            key = field, weight_field
+            if key not in dispersions:
+                path = _support(np.isfinite(x), weight, lengths, cartesian)
+                dispersions[key] = _dispersion(x, path, starts, counts)
+            sigma = dispersions[key]
+            output[i, active] = sigma if mode == "std" else sigma**2
+        else:
+            raise ValueError(f"Invalid projection statistic or weight for {mode!r}.")
+    return output
+
+
 def reduce_projections(
     samples: Mapping[str, np.ndarray],
     specs: Sequence[_Spec],
@@ -101,8 +202,9 @@ def reduce_projections(
     distances: np.ndarray,
     *,
     cartesian: bool,
+    entry_depths: np.ndarray | None = None,
 ) -> np.ndarray:
-    """Return one row per requested map and one column per ray, without retracing cells."""
+    """Return one row per map and one column per ray. Clipped rays may start after the near endpoint."""
     if not specs:
         return np.empty((0, len(distances)))
     if np.asarray(offsets).dtype.kind not in "iu":
@@ -116,9 +218,29 @@ def reduce_projections(
         a.shape != lengths.shape for a in fields.values()
     ):
         raise ValueError("Expected matching one-dimensional sample and segment vectors.")
-    columns = tuple(
-        (mode, fields[field], None if weight is None else fields[weight]) for _, mode, field, weight in specs
-    )
+    basic, extra = [], []
+    columns: list[_Column] = []
+    for i, (_, mode, field, weight) in enumerate(specs):
+        if mode in ("mean", "integral", "coverage"):
+            basic.append(i)
+            columns.append((mode, fields[field], None if weight is None else fields[weight]))
+        else:
+            extra.append(i)
+    if not extra:
+        return _moments(tuple(columns), lengths, offsets, distances, cartesian)
+    values = _statistics(fields, [specs[i] for i in extra], lengths, offsets, distances, cartesian, entry_depths)
+    if not basic:
+        return values
+    result = np.empty((len(specs), len(distances)))
+    result[basic] = _moments(tuple(columns), lengths, offsets, distances, cartesian)
+    result[extra] = values
+    return result
+
+
+def _moments(
+    columns: tuple[_Column, ...], lengths: np.ndarray, offsets: np.ndarray, distances: np.ndarray, cartesian: bool
+) -> np.ndarray:
+    """Keep the original native and reference paths for integrals, means and coverage."""
     kernel = transfer._volume_kernel("observation_moments")
     reduce = _numpy_batch if kernel is None else kernel
     output, replay = reduce(columns, lengths, offsets, distances, cartesian)

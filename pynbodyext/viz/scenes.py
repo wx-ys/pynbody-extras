@@ -51,6 +51,8 @@ from pynbodyext.plot.volume import (
 from pynbodyext.properties import VoronoiMeasurement
 from pynbodyext.util.camera import _check_mask, _coordinates
 
+from .leaves import LeafVolume
+
 __all__ = ["Scene", "grid", "image", "interpolate", "observe_timeline", "prepare_mesh", "resample", "scene"]
 
 
@@ -266,8 +268,8 @@ class Scene:
         if isinstance(self.source, VoronoiData):
             options.setdefault("field", "rho")
         source = self._backend.gas if isinstance(self._backend, JointScene) else self._backend
-        if not isinstance(source, (VolumeData, VolumePlan, VoronoiMeasurement, VoronoiVolume)):
-            raise TypeError("Projection requires a Cartesian volume or Voronoi source.")
+        if not isinstance(source, (VolumeData, VolumePlan, VoronoiMeasurement, VoronoiVolume, LeafVolume)):
+            raise TypeError("Projection requires a Cartesian volume, leaf grid or Voronoi source.")
         return source.project(camera, **options)
 
     @overload
@@ -282,7 +284,7 @@ class Scene:
         """Render an eager frame or bind a render request to a volume calculator."""
         if isinstance(self.source, CalculatorBase) and not isinstance(self.source, (ImagePlan, ObservationPlan)):
             return view(camera).render(transfer, **options)(self.source)
-        if not isinstance(self._backend, (VolumeData, VoronoiVolume, JointScene)):
+        if not isinstance(self._backend, (VolumeData, VoronoiVolume, LeafVolume, JointScene)):
             raise TypeError("Rendering requires a measured volume, joint scene or volume recipe.")
         return self._backend.render(camera, transfer, **options)
 
@@ -292,6 +294,8 @@ class Scene:
             if batch_size is not None:
                 raise TypeError("Specify batch_size on a measured scene. Recipes use automatic batching.")
             return request(self.source)
+        if isinstance(self._backend, LeafVolume):
+            return self._backend.observe(request, batch_size=4096 if batch_size is None else batch_size)
         if not isinstance(self._backend, (VolumeData, VoronoiVolume, JointScene)):
             raise TypeError("An observation requires a volume or volume recipe.")
         return request.apply(self._backend, batch_size=4096 if batch_size is None else batch_size)
@@ -307,13 +311,28 @@ def scene(source: Any, *, key: Any = None, **options: Any) -> Scene:
     if isinstance(source, Scene):
         _check_options(options)
         return source
+    if (
+        isinstance(source, Mapping)
+        and {"first_child", "leaf_index", "node_center", "leaf_node", "volume"} <= source.keys()
+    ):
+        source = LeafVolume(source)
     if isinstance(source, (MapJob, Field2D, ImagePlan, ImageData)):
         return Scene(image(source, **options))
     if isinstance(source, (Field3D, FieldJob, VolumePlan, VolumeData)):
         return Scene(grid(source, **options))
     if isinstance(
         source,
-        (SimSnap, VoronoiData, VoronoiVolume, JointScene, CalculatorBase, MultibandImage, RenderResult, Observation),
+        (
+            SimSnap,
+            VoronoiData,
+            VoronoiVolume,
+            LeafVolume,
+            JointScene,
+            CalculatorBase,
+            MultibandImage,
+            RenderResult,
+            Observation,
+        ),
     ):
         _check_options(options)
         return Scene(source)

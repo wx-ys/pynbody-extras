@@ -116,7 +116,7 @@ and the module that exposes it.
 | [apertures.py](apertures.py) | X-ray and SZ aperture integrals, peaks and centroid shifts | `GasAperture`, `gas_aperture` |
 | [observation.py](observation.py) | Survey geometry, X-ray flux, absorption path and volume | `observation_geometry`, `XRayObservation`, `absorption_path`, `survey_volume`, `xray_observation` |
 | [lensing.py](lensing.py) | Weak lensing convergence and excess surface density | `lensing_geometry`, `LensingMap`, `LensingProfile`, `lensing_map`, `lensing_profile` |
-| [xray.py](xray.py) | Band luminosities, photon rates and hardness ratios | `XRayBands`, `xray_band_table` |
+| [xray.py](xray.py) | Plasma tables, energy and photon emissivities, band luminosities and hardness ratios | `XRayBands`, `apec_band_table`, `xray_band_table`, `xray_emissivity` |
 | [spectroscopy.py](spectroscopy.py) | Spectroscopic-like temperatures and radiation-weighted velocity moments | `SpectroscopicTemperature` |
 | [columns.py](columns.py) | Element and ion columns and area coverage | `ColumnDensity`, `CoveringFraction`, `covering_fraction` |
 | [sightlines.py](sightlines.py) | Columns, velocity distributions, dispersion and rotation measures | `Sightline` |
@@ -151,6 +151,7 @@ For a selected binned image use [`.image.clumps()`](../calculate/bins/README.md)
 | --- | --- | --- |
 | [bin_statistics.py](bin_statistics.py) | Co-located extrema and conditional cumulative distributions | `ParticleExtrema`, `ConditionalDistribution`, `conditional_distribution`, `sample_at_extrema` |
 | [particle_chunks.py](particle_chunks.py) | Particle chunks and fixed-bin profile reductions | `ChunkedProfile`, `chunked_profile`, `iter_particle_chunks`, `iter_hdf5_particles` |
+| [arepo.py](arepo.py) | [Cosmological AREPO snapshot checks and region reads](../../docs/arepo.md) | `ArepoSnapshot`, `inspect_arepo`, `iter_arepo_particles` |
 | [products.py](products.py) | Multidimensional chunks, FITS export and power spectra | `write_product`, `read_product`, `iter_product_chunks`, `reduce_product`, `write_fits`, `PowerSpectrum`, `power_spectrum` |
 | [field_products.py](field_products.py) | Multi-field HDF5, FITS and sky coordinates | `write_fields`, `read_fields`, `sky_coordinates` |
 | [lightcone.py](lightcone.py) | Light cone shells, projections and path coverage | `lightcone_shells`, `lightcone_projection` |

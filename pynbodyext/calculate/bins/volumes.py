@@ -160,6 +160,12 @@ class VolumeData(Measurement):
         """Project one scalar statistic. Weights affect moments, leaving the integral unchanged."""
         from pynbodyext.util.rays import project_grid
 
+        if statistic in ("std", "minimum"):
+            from pynbodyext.plot.volume._observation import observe
+
+            spec = (statistic, statistic, field, weight_field)
+            images, _ = observe(self, camera, (spec,), None, None, 4096)
+            return images[statistic]
         maps = project_grid(self, camera, field=field, weight_field=weight_field)
         return ProjectionImage(statistic).apply(maps)
 

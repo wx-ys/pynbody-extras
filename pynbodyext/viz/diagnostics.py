@@ -13,9 +13,11 @@ from pynbodyext.calculate import VolumeData
 from pynbodyext.plot.image import ImageData
 from pynbodyext.plot.volume import Camera, JointScene, MeshFields, MeshIndex, MeshInterpolator, VoronoiVolume
 from pynbodyext.plot.volume.transfer import _volume_kernel
+from pynbodyext.properties import leaf_grid
 from pynbodyext.util.arrays import scalar_in_units
 from pynbodyext.util.rays import _bin_axis, _chords, _prepare
 
+from .leaves import LeafVolume
 from .scenes import scene
 
 
@@ -69,7 +71,8 @@ def ray_profile(
     source: Any, camera: Camera, *, pixel: tuple[int, int], fields: tuple[str, ...] | list[str] | None = None
 ) -> RayProfile:
     """Inspect one (x, y) pixel. Depth is distance from the requested near ray endpoint in kpc."""
-    volume = _gas(source)
+    backend = scene(source)._backend
+    volume = backend if isinstance(backend, LeafVolume) else _gas(backend)
     if len(pixel) != 2 or any(
         type(i) is bool or not isinstance(i, (int, np.integer)) or not 0 <= i < n
         for i, n in zip(pixel, camera.resolution, strict=True)
@@ -80,11 +83,19 @@ def ray_profile(
         raise ValueError("Pixel is outside the fisheye aperture.")
     index = int(x) * camera.resolution[1] + int(y)
     start, end = camera.rays(index, index + 1)
-    keys = _fields(volume) if fields is None else tuple(fields)
-    if isinstance(fields, str) or not keys or len(set(keys)) != len(keys) or not set(keys) <= set(_fields(volume)):
+    available = volume.names if isinstance(volume, LeafVolume) else _fields(volume)
+    keys = available if fields is None else tuple(fields)
+    if isinstance(fields, str) or not keys or len(set(keys)) != len(keys) or not set(keys) <= set(available):
         raise ValueError("Choose distinct scalar fields from the source.")
     samples, raw = {}, {}
-    if isinstance(volume, VoronoiVolume):
+    if isinstance(volume, LeafVolume):
+        ray = leaf_grid._trace(volume.tree, start[0], end[0])
+        ids = ray.indices[:, 0]
+        entry, leave, depth, length = ray.entry, ray.exit, ray.depth, ray.length
+        for key in keys:
+            raw[key] = volume.column(key)[ids].copy()
+            samples[key] = raw[key].copy()
+    elif isinstance(volume, VoronoiVolume):
         (ids,), length, _, distance = volume._trace(start, end)
         direction = (end - start) / distance[0]
         far = np.cumsum(length)

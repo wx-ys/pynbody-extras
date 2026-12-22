@@ -1,0 +1,219 @@
+"""Measured scientific panels, screen layers and one-ray inspection."""
+
+import matplotlib
+
+matplotlib.use("Agg")
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pytest
+from matplotlib.backend_bases import MouseEvent
+from matplotlib.collections import QuadMesh
+from matplotlib.colors import LogNorm
+from pynbody.array import SimArray
+
+from pynbodyext import viz
+from pynbodyext.viz import panels
+
+
+@pytest.fixture(autouse=True)
+def close_plots():
+    before = set(plt.get_fignums())
+    yield
+    for f in set(plt.get_fignums()) - before:
+        plt.close(f)
+
+
+def observation():
+    x, y, z = np.indices((4, 3, 2))
+    values = 1.0 + x + 10 * y + 100 * z
+    volume = viz.grid(
+        {"rho": values, "vx": values * 0 + 1, "vy": values * 0 + 2000, "vz": values * 0 + 3},
+        edges=tuple(np.arange(n + 1) for n in values.shape),
+        axes=("x", "y", "z"),
+        units={"rho": "K", "vx": "km s^-1", "vy": "m s^-1", "vz": "km s^-1"},
+    )
+    cam = viz.Camera([2, 1.5, 1], [0, 0, 1], [4, 3], 2, [4, 3])
+    view = viz.view(cam).mean("rho", name="T").integral("rho", name="column")
+    for k in ("vx", "vy", "vz"):
+        view = view.mean(k, name=k)
+    return volume, cam, viz.scene(volume).observe(view)
+
+
+def test_common_units_single_positive_scale_does_not_change_source():
+    a = viz.ImageData(np.array([[0.0, 1.0, 2.0], [3.0, 4.0, np.nan]]), units="km s^-1")
+    b = viz.ImageData(np.array([[0.0, 500.0], [5000.0, -1.0]]), units="m s^-1")
+    grid = panels({"a": a, "b": b}, shared=True, style={"norm": "log", "cmap": "magma"}, unit="km s^-1")
+    norm = grid["a"].artist.norm
+    assert norm is grid["b"].artist.norm
+    assert isinstance(norm, LogNorm)
+    assert (norm.vmin, norm.vmax) == pytest.approx((0.5, 5))
+    assert len(grid.figure.axes) == 3
+    assert grid["b"].image.data[0, 1] == pytest.approx(0.5)
+    assert b.data[0, 1] == 500
+    assert grid.axes["a"] is grid["a"].ax
+    grid.figure.canvas.draw()
+    with pytest.raises(ValueError, match="unit"):
+        panels({"a": a, "b": b.with_data(b.data, units="K")}, shared=True)
+    with pytest.raises(ValueError, match="unit"):
+        panels({"a": a, "b": b.with_data(b.data, units=None)}, shared=True)
+
+
+def test_measured_layers_reuse_image_geometry_and_preserve_measurement(monkeypatch):
+    volume, cam, obs = observation()
+    original = obs.image("T").data.copy()
+
+    def no_rays(*args, **kwargs):
+        pytest.fail("Redrawing existing measurements must not trace rays")
+
+    monkeypatch.setattr(viz.Camera, "rays", no_rays)
+    grid = panels(obs, fields=["T", "column"], styles={"T": "inferno", "column": {"norm": "log"}})
+    p = grid["T"]
+    assert p.artist.get_cmap().name == "inferno"
+    p.text("z=0")
+    p.scalebar("500 pc")
+    ring = p.aperture("250 pc", center=(1, 0))
+    assert ring.radius == pytest.approx(0.25)
+    assert tuple(ring.center) == (1, 0)
+    points = SimArray([[3000, 1500, 1000], [2000, 1500, 3100], [6000, 1500, 500]], "pc")
+    np.testing.assert_allclose(p.particles(points).get_offsets(), [[1, 0]])
+    halos = p.halos(points, SimArray([250, 500, 750], "pc"))
+    assert len(halos) == 1 and halos[0].radius == pytest.approx(0.25)
+    p.contour("column", levels=[114.0, 121.0])
+    arrows = p.vectors("vx", "vy", "vz", step=2)
+    np.testing.assert_allclose(arrows.U, np.ones(4))
+    np.testing.assert_allclose(arrows.V, 2)
+    p.streamlines("vx", "vy", density=0.3)
+    grid.figure.canvas.draw()
+    np.testing.assert_array_equal(obs.image("T").data, original)
+    with pytest.raises(ValueError, match="unit"):
+        p.vectors("vx", "T")
+    with pytest.raises(ValueError):
+        p.halos(points, [1, 2])
+    with pytest.raises(ValueError):
+        p.vectors("vx", "vy", step=0)
+
+
+def test_uneven_cells_require_registered_overlays_and_physical_labels():
+    image = viz.ImageData(
+        np.arange(6).reshape(2, 3), x_edges=[0, 1, 2, 4], y_edges=[0, 1, 2], x_units="kpc", y_units="kpc"
+    )
+    p = panels({"test": image})["test"]
+    assert isinstance(p.artist, QuadMesh)
+    q = p.vectors(image, image)
+    np.testing.assert_allclose(q.X, [0.5, 1.5, 3] * 2)
+    with pytest.raises(ValueError, match="uniform"):
+        p.streamlines(image, image)
+    with pytest.raises(ValueError, match="edge|grid"):
+        p.contour(viz.ImageData(image.data, extent=(0, 4, 0, 2), x_units="kpc", y_units="kpc"))
+    with pytest.raises(ValueError, match="camera"):
+        p.particles([[1, 2, 3]])
+    plain = panels({"test": viz.ImageData(image.data)})["test"]
+    with pytest.raises(ValueError):
+        plain.scalebar("1 kpc")
+    with pytest.raises(ValueError):
+        p.aperture("-3 pc")
+
+
+def test_oblique_orientation_and_camera_mismatch():
+    volume, camera, obs = observation()
+    cam = viz.Camera(camera.center, [0, 0, 1], (4, 3), 2, (4, 3), north=[1, 0, 0])
+    with pytest.raises(ValueError, match="camera"):
+        panels(obs, camera=cam)
+    with pytest.raises(ValueError, match="edge|grid"):
+        panels({"T": viz.ImageData(np.zeros((3, 4)))}, camera=cam)
+    p = panels({"T": obs.image("T")}, camera=cam)["T"]
+    vec = p.vectors(obs.image("vx"), obs.image("vy"), obs.image("vz"))
+    np.testing.assert_allclose(vec.U, -2)
+    np.testing.assert_allclose(vec.V, 1)
+    sky = viz.Camera.panorama(camera.center, [0, 0, 1], 1, (8, 4))
+    image = viz.mesh_slice(volume, sky, field="rho").image
+    sky_panel = panels({"sky": image}, camera=sky)["sky"]
+    with pytest.raises(ValueError, match="orthographic"):
+        sky_panel.scalebar("1 kpc")
+    with pytest.raises(ValueError, match="orthographic"):
+        sky_panel.particles([[0, 0, 0]])
+
+
+def test_click_and_explicit_pixel_share_one_ray_and_update_in_place():
+    volume, cam, obs = observation()
+    grid = panels(obs, fields=("T", "column"), colorbar=False)
+    _, ax = plt.subplots()
+    link = grid.link_ray(volume, field="rho", ax=ax, pixel=(2, 1))
+    np.testing.assert_allclose(link.profile.samples["rho"], [13.0, 113.0])
+    profile = link.select((3, 2))
+    np.testing.assert_allclose(profile.samples["rho"], [24.0, 124.0])
+    assert len(ax.lines) == 1
+    grid.figure.canvas.draw()
+    x, y = grid["column"].ax.transData.transform((-1.5, 0))
+    click = MouseEvent("button_press_event", grid.figure.canvas, x, y, button=1)
+    grid.figure.canvas.callbacks.process("button_press_event", click)
+    assert link.pixel == (0, 1)
+    np.testing.assert_allclose(link.profile.samples["rho"], [11.0, 111.0])
+    assert len(ax.lines) == 1
+    link.disconnect()
+    link.select((2, 1))
+    grid.figure.canvas.callbacks.process("button_press_event", click)
+    assert link.pixel == (2, 1)
+    with pytest.raises(ValueError, match="pixel"):
+        link.select((4, 0))
+    with pytest.raises(ValueError, match="camera"):
+        panels({"a": obs.image("T")}).link_ray(volume, field="rho")
+
+
+def test_supplied_axes_constant_log_data_and_nan_holes():
+    fig, (left, right) = plt.subplots(1, 2)
+    img = viz.ImageData(np.array([[0.0, np.nan], [1.0, 1.0]]))
+    style = {"norm": "log", "bad": "gray"}
+    grid = panels({"map": img}, axes={"map": left}, style=style)
+    assert grid.figure is fig
+    grid.figure.canvas.draw()
+    with pytest.raises(ValueError, match="axes"):
+        panels({"a": img, "b": img}, axes={"a": right, "b": right})
+    with pytest.raises(ValueError, match="positive"):
+        panels({"map": img.with_data(np.zeros((2, 2)))}, style=style)
+
+
+def test_tiled_preview_links_real_global_ray(tmp_path):
+    from pynbodyext.viz.tiles import read_tiles, write_tiles
+
+    source, camera, _ = observation()
+    path = tmp_path / "detector.h5"
+    write_tiles(path, source, viz.view(camera).mean("rho", name="T"), tile_shape=(2, 2))
+    window = read_tiles(path, fields=["T"], region=(slice(1, 3), slice(1, 4)), level=1)
+    fig, (map_ax, profile_ax) = plt.subplots(1, 2)
+    grid = panels(window, axes={"T": map_ax})
+    link = grid.link_ray(source, field="rho", ax=profile_ax, pixel=(1, 0))
+    assert link.pixel == (1, 0) and link.detector_pixel == (3, 1)
+    np.testing.assert_allclose(link.profile.samples["rho"], [14.0, 114.0])
+    x, y = map_ax.transData.transform((0, 0.25))
+    click = MouseEvent("button_press_event", fig.canvas, x, y, button=1)
+    fig.canvas.callbacks.process("button_press_event", click)
+    assert link.pixel == (0, 0) and link.detector_pixel == (1, 1)
+    np.testing.assert_allclose(link.profile.samples["rho"], [12.0, 112.0])
+    with pytest.raises(ValueError, match="window|pixel"):
+        link.select((2, 0))
+    assert link.pixel == (0, 0)
+    np.testing.assert_allclose(map_ax.lines[0].get_xdata(), [-0.5])
+    np.testing.assert_allclose(map_ax.lines[0].get_ydata(), [0])
+
+
+def test_rejected_initial_profile_does_not_leak_axes_or_markers():
+    volume, _, obs = observation()
+    grid = panels(obs, fields=["T"])
+    before = set(plt.get_fignums())
+    with pytest.raises(ValueError, match="pixel"):
+        grid.link_ray(volume, field="rho", pixel=(8, 0))
+    assert not grid["T"].ax.lines
+    assert set(plt.get_fignums()) == before
+
+
+def test_zero_and_missing_vectors_do_not_force_invalid_arrow_scaling():
+    import warnings
+
+    image = viz.ImageData(np.array([[0.0, np.nan], [0.0, 0.0]]))
+    grid = panels({"field": image})
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", RuntimeWarning)
+        grid["field"].vectors(image, image)
+        grid.figure.canvas.draw()

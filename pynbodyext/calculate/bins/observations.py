@@ -33,6 +33,8 @@ else:
 # Preserve tuple order even though the portable dictionary codec sorts keys.
 _Projection = tuple[str, str, str, str | None]
 _RGB = ("R", "G", "B")
+_WEIGHTED = ("mean", "variance", "std", "weight_integral")
+_UNWEIGHTED = ("integral", "coverage", "minimum", "maximum", "peak_depth")
 
 
 def _name(value: str) -> str:
@@ -154,26 +156,55 @@ class View:
             output, statistic, field, weight = item
             if _name(output) in outputs:
                 raise ValueError("Supply distinct projection names.")
-            if statistic not in ("integral", "mean", "coverage") or (weight is not None and statistic != "mean"):
-                raise ValueError("Choose integral, mean or coverage. Only means accept weights.")
+            if statistic not in (*_WEIGHTED, *_UNWEIGHTED):
+                raise ValueError(f"Unknown projection statistic {statistic!r}.")
+            if weight is not None and statistic not in _WEIGHTED:
+                raise ValueError(f"{statistic} does not accept a weight.")
             outputs.add(output)
             validated.append((output, statistic, _name(field), _name(weight) if weight is not None else None))
         object.__setattr__(self, "projections", tuple(validated))
 
+    def _add(self, statistic: str, field: str, name: str | None, weight: str | None = None) -> Self:
+        if name is None:
+            name = field if statistic == "integral" else f"{field}_{statistic}"
+        item = (name, statistic, field, weight)
+        return replace(self, projections=(*self.projections, item))
+
     def integral(self, field: str = "values", *, name: str | None = None) -> Self:
         """Add a path integral named after its field by default."""
-        item = (field if name is None else name, "integral", field, None)
-        return replace(self, projections=(*self.projections, item))
+        return self._add("integral", field, name)
 
     def mean(self, field: str = "values", *, weight: str | None = None, name: str | None = None) -> Self:
         """Add a path mean, optionally weighted by a second field."""
-        item = (f"{field}_mean" if name is None else name, "mean", field, weight)
-        return replace(self, projections=(*self.projections, item))
+        return self._add("mean", field, name, weight)
+
+    def variance(self, field: str = "values", *, weight: str | None = None, name: str | None = None) -> Self:
+        """Add the population variance with the same path weights as the mean."""
+        return self._add("variance", field, name, weight)
+
+    def std(self, field: str = "values", *, weight: str | None = None, name: str | None = None) -> Self:
+        """Add the population standard deviation in the original field units."""
+        return self._add("std", field, name, weight)
+
+    def weight_integral(self, field: str = "values", *, weight: str | None = None, name: str | None = None) -> Self:
+        """Integrate the positive weight over finite field samples, or their length without a weight."""
+        return self._add("weight_integral", field, name, weight)
+
+    def minimum(self, field: str = "values", *, name: str | None = None) -> Self:
+        """Add the lowest finite cell value along each ray."""
+        return self._add("minimum", field, name)
+
+    def maximum(self, field: str = "values", *, name: str | None = None) -> Self:
+        """Add the highest finite cell value along each ray."""
+        return self._add("maximum", field, name)
+
+    def peak_depth(self, field: str = "values", *, name: str | None = None) -> Self:
+        """Locate the first maximum in kpc from the near plane, using the midpoint of a flat peak."""
+        return self._add("peak_depth", field, name)
 
     def coverage(self, field: str = "values", *, name: str | None = None) -> Self:
         """Add a map of the finite path fraction of the specified field."""
-        item = (f"{field}_coverage" if name is None else name, "coverage", field, None)
-        return replace(self, projections=(*self.projections, item))
+        return self._add("coverage", field, name)
 
     def render(self, transfer: TransferFunction, *, bands: Sequence[str] = _RGB) -> Self:
         """Include a linear RGB render with three optionally renamed channels."""
@@ -233,7 +264,12 @@ class View:
         source = renderer.gas if isinstance(renderer, _volume_plot().JointScene) else renderer
         if not isinstance(source, (VolumeData, _volume_plot().VoronoiVolume)):
             raise TypeError("Supply a Cartesian volume, VoronoiData or a reusable VoronoiVolume.")
-        if self.projections and (len(self.projections) > 1 or self.transfer is not None or batch_size != 4096):
+        if self.projections and (
+            len(self.projections) > 1
+            or self.transfer is not None
+            or batch_size != 4096
+            or self.projections[0][1] not in ("mean", "integral", "coverage")
+        ):
             from pynbodyext.plot.volume._observation import observe
 
             stars = renderer.stars if isinstance(renderer, _volume_plot().JointScene) else None

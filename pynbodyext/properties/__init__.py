@@ -10,6 +10,7 @@ from .abundance import AbundanceProfile
 from .accretion import BlackHoleAccretion, black_hole_accretion
 from .alignment import AlignedResults, ResultStack, align_results, stack_results
 from .apertures import GasAperture, gas_aperture
+from .arepo import ArepoSnapshot, inspect_arepo, iter_arepo_particles
 from .assembly import AssemblyHistory, FirstCrossing, InfallHistory, assembly_history, first_infall
 from .bar_pattern_speed import DehnenBar, DehnenResult
 from .bars import BarStructure, FourierModes, bar_structure
@@ -119,7 +120,7 @@ from .velocity_spectrum import DensityVelocitySpectrum, density_velocity_spectru
 from .voronoi import VoronoiMeasurement
 from .windows import EventStack, EventWindow, event_windows, quenching_events, stack_events
 from .winds import WindProfile
-from .xray import XRayBands, xray_band_table
+from .xray import XRayBands, apec_band_table, xray_band_table, xray_emissivity
 
 __all__ = [
     # Particle measurements and dynamics
@@ -266,7 +267,9 @@ __all__ = [
     "lensing_map",
     "lensing_profile",
     "XRayBands",
+    "apec_band_table",
     "xray_band_table",
+    "xray_emissivity",
     "SpectroscopicTemperature",
     "ColumnDensity",
     "CoveringFraction",
@@ -329,6 +332,9 @@ __all__ = [
     "density_velocity_spectrum",
     "velocity_spectrum",
     # Statistics and data products
+    "ArepoSnapshot",
+    "inspect_arepo",
+    "iter_arepo_particles",
     "ConditionalDistribution",
     "ParticleExtrema",
     "conditional_distribution",

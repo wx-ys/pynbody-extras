@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -11,12 +12,11 @@ from pynbodyext.plot.image import ImageData
 from pynbodyext.util.rays import _prepare
 
 from ._reduce import reduce_projections
-from .gradients import _midpoints, _moments
-from .render import _grid_trace, _render_batches
-from .voronoi import VoronoiVolume
+from .gradients import _Chords, _midpoints, _moments
+from .render import _entry_depths, _grid_trace, _render_batches
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping
+    from collections.abc import Callable
 
     from pynbody.array import SimArray
 
@@ -25,6 +25,7 @@ if TYPE_CHECKING:
     from .render import RenderResult, _Segments
     from .stars import StellarLayer
     from .transfer import TransferFunction
+    from .voronoi import VoronoiVolume
 
 _Projection = tuple[str, str, str, str | None]
 
@@ -41,19 +42,32 @@ def _affine(
     """Evaluate exact limited moments on the original mesh, even for an opaque render."""
     (ids,), lengths, offsets, _ = batch
     mid, direction = _midpoints(*rays, lengths, offsets)
+    chords = _Chords(mesh._index, ids, mid, direction, lengths)
+    extrema = {}
+    dispersions = {}
     for out, statistic, key, weight in specs:
+        if statistic in ("minimum", "maximum", "peak_depth"):
+            if key not in extrema:
+                extrema[key] = chords.extrema(samples[key], mesh._gradients[key], offsets)
+            outputs[out][rows] = extrema[key][statistic]
+            continue
+        model = mesh._gradients.get(key)
+        weights = None if weight is None else samples[weight]
+        weight_model = None if weight is None else mesh._gradients.get(weight)
+        if statistic in ("std", "variance"):
+            pair = key, weight
+            if pair not in dispersions:
+                dispersions[pair] = chords.dispersion(samples[key], model, weights, weight_model, offsets)
+            sigma = dispersions[pair]
+            outputs[out][rows] = sigma if statistic == "std" else sigma**2
+            continue
         numerator, path = _moments(
-            mesh._index,
-            ids,
-            mid,
-            direction,
-            lengths,
-            samples[key],
-            mesh._gradients.get(key),
-            None if weight is None else samples[weight],
-            None if weight is None else mesh._gradients.get(weight),
+            mesh._index, ids, mid, direction, lengths, samples[key], model, weights, weight_model
         )
         support = np.add.reduceat(path, offsets[:-1])
+        if statistic == "weight_integral":
+            outputs[out][rows] = support
+            continue
         total = np.add.reduceat(numerator, offsets[:-1])
         if statistic == "integral":
             outputs[out][rows] = np.where(support > 0, total, np.nan)
@@ -68,14 +82,18 @@ def observe(
     transfer: TransferFunction | None,
     stars: StellarLayer | None,
     batch_size: int,
+    *,
+    trace_override: Callable[[int, int], _Segments] | None = None,
+    clipped_grid: Mapping[str, Any] | None = None,
 ) -> tuple[dict[str, ImageData], RenderResult | None]:
     """Use one traversal per batch, with one gathered array per requested scalar."""
     nx, ny = camera.resolution
     names = tuple(dict.fromkeys(k for _, _, field, weight in projections for k in (field, weight) if k is not None))
-    mesh = source if isinstance(source, VoronoiVolume) else None
+    mesh = None if isinstance(source, Mapping) else source
     trace: Callable[[int, int], _Segments]
-    reconstruct = clipped = None
-    if isinstance(source, VoronoiVolume):
+    reconstruct = None
+    clipped = clipped_grid
+    if not isinstance(source, Mapping):
         fields = source._fields
 
         def trace_mesh(first: int, stop: int) -> _Segments:
@@ -86,12 +104,13 @@ def observe(
             reconstruct = source._reconstructor(camera, transfer)
     else:
         all_names = tuple(dict.fromkeys((*names, *(transfer.fields if transfer else ()))))
-        fields = _prepare(source, all_names[0], all_names[1:])
+        # Adaptive leaves already supply validated one-dimensional columns.
+        fields = dict(source) if trace_override is not None else _prepare(source, all_names[0], all_names[1:])
         for name in {weight for _, _, _, weight in projections if weight is not None}:
             if np.fmin.reduce(np.asarray(fields[name]), axis=None) < 0:
                 raise ValueError("Weight values must be nonnegative.")
-        trace = _grid_trace(fields, camera)
-        if not fields["periodic"]:
+        trace = _grid_trace(fields, camera) if trace_override is None else trace_override
+        if trace_override is None and not fields["periodic"]:
             clipped = fields
 
     columns = {key: np.asarray(fields[key]) for key in names}
@@ -104,12 +123,16 @@ def observe(
         else:
             ordinary.append(spec)
     outputs = {out: np.full(nx * ny, np.nan) for out, *_ in projections}
+    needs_entry = any(statistic == "peak_depth" for _, statistic, *_ in ordinary)
 
     def collect(first: int, stop: int, batch: _Segments, shared: Mapping[str, SimArray]) -> None:
         idx, lengths, offsets, distance = batch
         samples = {k: np.asarray(shared[k]) if k in shared else field[idx] for k, field in columns.items()}
         if ordinary:
-            result = reduce_projections(samples, ordinary, lengths, offsets, distance, cartesian=mesh is None)
+            entry = _entry_depths(clipped, camera, first, stop) if needs_entry and clipped is not None else None
+            result = reduce_projections(
+                samples, ordinary, lengths, offsets, distance, cartesian=mesh is None, entry_depths=entry
+            )
             for spec, values in zip(ordinary, result, strict=True):
                 outputs[spec[0]][first:stop] = values
         if mesh is not None and affine:
@@ -144,14 +167,20 @@ def _images(
     x, y = camera.edges
     images = {}
     invalid = ~camera.valid_pixels.ravel() if camera.projection == "fisheye" else None
-    for out, statistic, key, _ in projections:
+    for out, statistic, key, weight in projections:
         if invalid is not None:
-            outputs[out][invalid] = 0.0 if statistic == "coverage" else np.nan
+            outputs[out][invalid] = 0.0 if statistic in ("coverage", "weight_integral") else np.nan
         unit = fields[key].units
         if statistic == "integral":
             unit = unit * units.kpc
         elif statistic == "coverage":
             unit = units.Unit("1")
+        elif statistic == "variance":
+            unit = unit**2
+        elif statistic == "peak_depth":
+            unit = units.kpc
+        elif statistic == "weight_integral":
+            unit = units.kpc if weight is None else fields[weight].units * units.kpc
         images[out] = ImageData(
             data=outputs[out].reshape(nx, ny).T,
             x_edges=np.asarray(x),

@@ -35,6 +35,37 @@ linear_frame = obs.to_frame()
 
 相机穿过四个深度为 1 的单元，密度依次为 1、2、3、4。每个像素的柱密度是 10 Msol/kpc²。加权平均以密度乘路径长度为权重。`obs.image("rho_coverage")` 表示该场的有效路径比例。`obs.coverage` 和 `obs.transmittance` 描述可选的渲染结果。RGB 消光不影响科学投影。`obs.band("R")` 是线性通道，显示时再拉伸。`viz.View.from_dict(request.to_dict())` 可恢复相机、传递函数和观测设置。
 
+## 测量弥散并定位峰值
+
+分片快照可使用 [AREPO 读取器](../../docs/arepo.zh-CN.md)。[气体运动学示例](../../examples/viz_arepo.py)会检查被排除的生成点能否影响相机视野。沿用上面的笛卡尔体，密度最高的单元位于深度 3 至 4 kpc 之间，中点距相机近端 3.5 kpc。
+
+```python
+from pynbody.array import SimArray
+
+request = (viz.view(cam)
+           .mean("temp", weight="rho")
+           .std("temp", weight="rho")
+           .weight_integral("temp", weight="rho")
+           .peak_depth("rho"))
+maps = viz.scene(volume).observe(request)
+np.testing.assert_allclose(maps.image("temp_weight_integral").data, 10.0)
+np.testing.assert_allclose(maps.image("rho_peak_depth").data, 3.5)
+panels = viz.panels(maps, fields=["temp_mean", "rho_peak_depth"])
+panels["temp_mean"].scalebar("2 kpc")
+
+curve = viz.transfer_profile(
+    tf, "rho", SimArray(np.linspace(0, 5, 101), "Msol kpc^-3"),
+    length="500 pc", samples=1.0 + z, bins=10,
+)
+axes = curve.draw()
+```
+
+- `minimum`、`maximum` 和 `peak_depth` 使用有限样本。使用 `mesh.with_gradients("v", "rho", limit=True)` 时，极值包括单元界面两侧的单侧极限。最高值并列时选择最先经过的单元。深度从近端量至孤立峰或峰值平台中点，包含进入有限区域之前的距离。
+- `variance` 和 `std` 使用光程权重，可再乘一个非负权重场。`weight_integral` 返回同一批有效样本的分母，单位是 kpc 乘权重单位。无有效样本时分母为零，统计矩未定义。重建场弥散包含单元内部的变化。计算在限幅拐点和权重零点之间逐段使用双点高斯积分。裁剪网格时还需保留足够的邻居用于梯度拟合。
+- `viz.scene(tree)` 接受已经测量的 `LeafGrid`。每批相机投影和渲染共享有序穿越段。可选 C++ 扩展加速有限和周期叶网格遍历，升级后请重新构建。Python 遍历用于回退和 `viz.ray_profile`。测量改变后需重新创建场景。该适配器暂不支持直接绑定叶网格配方或分片写出。
+- 观测系能量和光子面亮度见 [X 射线相机指南](../../docs/xray_maps.zh-CN.md)。
+- 可[对照面板并联动射线](../../docs/observation_panels.zh-CN.md)，查看速度场、粒子和晕的位置。扫描传递函数时使用严格递增的物理量。若涉及多个场，在 `fixed` 中为其余每个场指定带相应单位的标量。裸样本沿用扫描单位。`log=True` 要求扫描坐标为正。RGB 发射系数和灰吸收系数均按每 kpc 给出。`rgb`、`transmittance` 和 `stellar_transmittance` 描述一段均匀介质的响应。可选直方图累计扫描范围内的计数或样本权重。
+
 ## 选择数据源
 
 | 起点 | 入口 | 结果 |
@@ -153,6 +184,19 @@ plane = viz.mesh_slice(gas, sky, field="rho", depth="10 kpc")
 
 `profile` 给出单条射线的入点、出点、长度、中点深度、采样值和原始单元值。深度从近端起算。`plane.overlay(rgb, alpha=0.6)` 在同几何的显示图副本上叠加采样单元边界。可以比较 `method="cell"`、`"reconstructed"` 和仅用于 Voronoi 的 `"idw"`。IDW 对邻近生成点做反距离加权，保持常数场，但可能使线性场和积分质量出现偏差。定量投影仍使用原始观测。
 
+### 浏览已完成的地图
+
+```python
+cut = viz.read_tiles(job.path, fields=["rho"], region=(slice(80, 240), slice(96, 416)))
+assert cut.pixel(2, 3) == (98, 83)
+browser = viz.TileBrowser(job.path, "rho", max_side=512, cmap="magma")
+browser.ax.figure.colorbar(browser.artist, ax=browser.ax)
+```
+
+区域切片按行、列排列。省略所有选项会读取原始 Observation。用 `fields` 选取地图，用 `bands` 选取线性波段。TileWindow 保留完整相机。第零级给出准确像素。第 *n* 级在边长为 2ⁿ 像素的每个块中取左下角样本，末尾的块可能缩短。预览可能漏掉狭窄峰值，定量测量前请读回第零级。
+
+使用 Matplotlib 交互后端并保留 `browser` 对象。可在光标处滚轮缩放或调整坐标轴范围。浏览器沿用初始色标，也可通过 `vmin` 和 `vmax` 显式指定。`browser.window` 保存当前预览。结束时调用 `browser.disconnect()`。浏览期间应保持文件不变。每次读取会校验分片完成状态，仅读取所选图像数据。HDF5 仍可能解码完整存储块。
+
 ## 自然邻居与 DTFE
 
 检查局部标量或密度估计时可直接点采样。定量绘制质量密度时，请提供各生成点的质量并构建守恒笛卡尔网格。下例观测完整周期盒。柱密度乘像素面积求和后，得到以太阳质量为单位的输入总质量。
@@ -255,7 +299,7 @@ with Database("analysis.sqlite", read_only=True, codec=storage) as db:
     again = viz.scene(db.fetch(ref)).project(cam)
 ```
 
-默认仍为内联存储。启用 HDF5Storage 后，默认从 64 MiB 起外置支持的结果。本例将阈值设为零，小产品也会写入文件。无需 SQL 时可直接用 `storage.write(volume)` 和 `storage.read(ref)`。数值数组每一维提供一个步长为一的正向切片，笛卡尔体还可以选字段并保留裁剪后的边界。裁剪后取消周期性。图像、Voronoi 和观测产品目前完整读取。
+默认仍为内联存储。启用 HDF5Storage 后，默认从 64 MiB 起外置支持的结果。本例将阈值设为零，小产品也会写入文件。无需 SQL 时可直接用 `storage.write(volume)` 和 `storage.read(ref)`。数值数组每一维提供一个步长为一的正向切片，笛卡尔体还可以选字段并保留裁剪后的边界。裁剪后取消周期性。普通图像、Voronoi 产品和非分片观测完整读取。已完成的分片观测可按字段和区域返回 TileWindow。
 
 检索使用新保存或恢复的结果摘要，也覆盖 Pipeline 的具名输出。用 `viz.load(db, hit)` 读取命中的输出，用 `db.fetch(hit.ref)` 读取所属的完整结果。对于 Pipeline 中外置的叶节点，`viz.load(db, hit, region=...)` 从固定版本解析输出路径，跳过其他文件。`db.describe` 不需要访问外部文件。历史结果请保留固定版本引用。
 

@@ -127,7 +127,7 @@ def _read_data(path: Path, region: _Region | None, fields: Sequence[str] | None)
             raise ValueError("Incomplete HDF5 product.")
         if f.attrs.get("viz_format") == tiles._FORMAT:
             if fields is not None or region is not None:
-                raise ValueError("Read a complete tiled observation.")
+                return tiles._window(f, region, fields, None, 0)
             return tiles._read_tiles(f)
         if f.attrs.get("viz_format") == _FORMAT:
             if fields is not None:
