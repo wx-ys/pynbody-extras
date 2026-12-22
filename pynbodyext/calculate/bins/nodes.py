@@ -35,6 +35,7 @@ from .profiles import AsProfile, GridProfilePlan, ProfilePlan
 from .registries import DEFAULT_REGISTRY
 from .result import BinNDResult, SubBinNDResult
 from .science import ScienceQueries
+from .volumes import AsVolume, VolumeData
 
 if TYPE_CHECKING:
     from pynbodyext.calculate.runtime.context import ExecutionContext
@@ -82,6 +83,13 @@ class FieldJob(PostprocessorBase[_FieldT], Generic[_FieldT]):
 
     def process(self, value: Any) -> _FieldT:
         return detach_field(value[decode_key(self.key)])
+
+    @property
+    def volume(self: FieldJob[Field3D]) -> BoundPost[VolumeData]:
+        """Bind the Cartesian adapter without changing the field recipe."""
+        if not isinstance(self.source, BinND) or len(self.source.axes_specs) != 3:
+            raise AttributeError("volume requires a three-dimensional field.")
+        return AsVolume()(self)
 
 
 class CurveJob(FieldJob[Field1D]):

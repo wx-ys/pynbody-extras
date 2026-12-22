@@ -134,7 +134,7 @@ For a selected binned image use [`.image.clumps()`](../calculate/bins/README.md)
 | --- | --- | --- |
 | [fields.py](fields.py) | Particle deposition and sampling at arbitrary coordinates | `ParticleDeposit`, `GridSample`, `sample_grid`, `SPHSample` |
 | [leaf_grid.py](leaf_grid.py) | Adaptive leaf grids, deposition, sampling, rays and gradients | `LeafGrid`, `leaf_deposit`, `leaf_sample`, `leaf_ray`, `leaf_gradient` |
-| [grid_rays.py](grid_rays.py) | Cell crossings, finite-depth off-axis projections and transfer | `GridRay`, `OffAxisProjection`, `ray_transfer`, `grid_ray`, `off_axis_projection` |
+| [grid_rays.py](grid_rays.py) | Cell crossings, finite-depth off-axis projections and transfer | `Camera`, `GridRay`, `OffAxisProjection`, `ray_transfer`, `grid_ray`, `off_axis_projection`, `project_grid` |
 | [streamlines.py](streamlines.py) | Streamlines on grids and SPH particles | `Streamline`, `SPHStreamline`, `streamline` |
 | [clumps.py](clumps.py) | Connected image segments and particle group hierarchies | `ImageClumps`, `segment_image`, `ParticleClumps` |
 | [clump_catalogue.py](clump_catalogue.py) | Physical properties and selection of clumps | `ClumpCatalogue`, `GridClumpCatalogue`, `grid_clump_catalogue` |

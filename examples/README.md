@@ -3,7 +3,7 @@
 [简体中文](README.zh-CN.md) · [Installation](../README.md#installation) · [Database guide](../docs/database.md)
 
 Run these commands from the repository root after installing the full workspace.
-Each example builds a [four-particle snapshot](_snapshot.py) in a temporary directory
+Each example in the table builds a [four-particle snapshot](_snapshot.py) in a temporary directory
 and prints the path so you can inspect the files. No simulation download is needed.
 
 | Example | What to check |
@@ -21,3 +21,13 @@ uv run --no-sync python examples/compare_galaxies.py
 These replace `docs/database_quickstart.py`, `docs/branch_quickstart.py` and
 `docs/galaxy_quickstart.py` in the same order. The assigned memberships and redshifts
 are illustrative.
+
+## Render an AREPO snapshot
+
+[render_volume.py](render_volume.py) reads `testdata/arepo/agora_100.hdf5` and
+compares a surface density map with an ordered velocity rendering. See the
+[volume guide](../docs/volume_rendering.md) for units and viewing angles.
+
+```sh
+uv run --no-sync python examples/render_volume.py --output agora-volume.png
+```

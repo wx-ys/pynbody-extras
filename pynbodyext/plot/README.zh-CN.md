@@ -3,6 +3,7 @@
 [English](README.md) · [包导航](../README.zh-CN.md) · [维护指引](AGENTS.zh-CN.md)
 
 二维数组、分箱图和掩码的处理见[图像与扩展操作](image/README.zh-CN.md)。
+统一相机、多场传递函数和 AREPO 快照示例见[体渲染](../../docs/volume_rendering.zh-CN.md)。
 并合树的布局与绘制见 [merger_tree.py](merger_tree.py)。
 
 给定一棵包含目标子晕的 `SubLinkTree` 或 `StoredTree`，用快照编号和

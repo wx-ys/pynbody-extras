@@ -41,7 +41,7 @@ from .fields import GridSample, ParticleDeposit, SPHSample, sample_grid
 from .flows import MassLoading, PlanarTransport, RadialMassFlux, RadialTransport
 from .freefall import FreeFallProfile
 from .generic import AngMomVec, CenPos, CenVel, KappaRot, KappaRotMean, SpinParam, VirialRadius
-from .grid_rays import GridRay, OffAxisProjection, grid_ray, off_axis_projection, ray_transfer
+from .grid_rays import Camera, GridRay, OffAxisProjection, grid_ray, off_axis_projection, project_grid, ray_transfer
 from .inertia import InertiaTensor, PrincipalAxes
 from .jeans import JeansAnalysis, jeans_scales
 from .kinematics import ProjectedKinematics, combine_kinematics
@@ -294,6 +294,8 @@ __all__ = [
     "leaf_sample",
     "GridRay",
     "OffAxisProjection",
+    "Camera",
+    "project_grid",
     "grid_ray",
     "off_axis_projection",
     "ray_transfer",

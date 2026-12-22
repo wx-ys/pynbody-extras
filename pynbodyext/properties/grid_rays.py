@@ -1,87 +1,37 @@
 """Ordered chords and finite-depth projections of piecewise constant Cartesian cells."""
 
-from collections.abc import Callable, Mapping, Sequence
-from typing import Any, NamedTuple
+from collections.abc import Mapping
+from typing import Any
 
 import numpy as np
 from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.calculate import PostprocessorBase
+from pynbodyext.calculate.bins.images import ImagePlan, ProjectionImage
 from pynbodyext.calculate.params.fields import record_init_value
+from pynbodyext.util.camera import Camera as Camera
+from pynbodyext.util.rays import (
+    _RAY_BATCH_SIZE,
+    _Chords as _Chords,
+    _chords,
+    _native_projection,
+    _point,
+    _prepare,
+    _project_grid,
+    _project_rays as _reduce_rays,
+    _sources,
+    _stats,
+    _units,
+    project_grid as project_grid,
+)
 
-from ._gas import _boundaries
-from ._neighbourhood import check_integer
 from .columns import _scalar
 from .fields import _lengths
-from .surfaces import _axes
-from .winds import _unit_vector
 
-__all__ = ["GridRay", "OffAxisProjection", "grid_ray", "off_axis_projection", "ray_transfer"]
+__all__ = ["Camera", "GridRay", "OffAxisProjection", "grid_ray", "off_axis_projection", "project_grid", "ray_transfer"]
 
 _Grid = Mapping[str, Any]
-_RAY_BATCH_SIZE = 4096
-
-
-def _point(value: Any) -> np.ndarray:
-    point = _lengths(value)
-    if point.shape != (3,):
-        raise ValueError("Supply a single xyz position.")
-    return point
-
-
-def _geometry(grid: _Grid) -> tuple[Any, ...]:
-    axes = _axes(grid)
-    edges = tuple(_boundaries(_lengths(e), "grid edges") for e in grid["edges"])
-    include = tuple(grid.get("include_rightmost", (True,) * 3))
-    periodic = grid.get("periodic", False)
-    if (
-        len(edges) != 3
-        or any(len(e) < 2 for e in edges)
-        or len(include) != 3
-        or not all(isinstance(b, (bool, np.bool_)) for b in (*include, periodic))
-    ):
-        raise ValueError("Supply three edge arrays and Boolean boundary flags.")
-    return axes, edges, include, periodic
-
-
-def _prepare(grid: _Grid, field: str, extras: Sequence[str], *, vector: bool = False) -> dict[str, Any]:
-    """Accept one grid or a Pipeline of aligned deposits, keyed by the requested names."""
-    if isinstance(extras, str):
-        raise ValueError("Use a sequence of field names.")
-    names = (field, *extras)
-    if any(not isinstance(k, str) or not k for k in names) or len(set(names)) != len(names):
-        raise ValueError("Use distinct nonempty field names.")
-    single = "axes" in grid
-    axes, edges, include, periodic = _geometry(grid if single else grid[field])
-    result: dict[str, Any] = {"axes": axes, "edges": edges, "include_rightmost": include, "periodic": periodic}
-    shape = tuple(len(e) - 1 for e in edges)
-    for name in names:
-        if name in result:
-            raise ValueError("Field names cannot replace grid geometry.")
-        if single:
-            data = grid[name]
-        else:
-            src = grid[name]
-            a, e, r, p = _geometry(src)
-            if (
-                a != axes
-                or p != periodic
-                or r != include
-                or any(not np.array_equal(u, v) for u, v in zip(e, edges, strict=True))
-            ):
-                raise ValueError("Supply aligned grids with the same axes, edges and boundary flags.")
-            # A mass deposit exposes both the extensive values and a density.
-            data = src[name] if name in src else src["values"]
-        expected = (*shape, 3) if vector and name == field else shape
-        raw = np.asarray(data)
-        if raw.shape != expected or raw.dtype.kind not in "iuf":
-            raise ValueError(f"Expected real {name} values of shape {expected}.")
-        if np.ma.isMaskedArray(data):
-            raw = np.where(np.ma.getmaskarray(data), np.nan, raw)
-        # Prepared fields are read-only inputs to tracers and samplers.
-        result[name] = SimArray(raw, data.units if units.has_unit(data) else "1", copy=False)
-    return result
 
 
 def _freeze(node: Any, **params: Any) -> None:
@@ -93,111 +43,6 @@ def _freeze(node: Any, **params: Any) -> None:
                 value = tuple(value)
         setattr(node, key, value)
         record_init_value(node, key, value)
-
-
-class _Chords(NamedTuple):
-    indices: np.ndarray
-    entry: np.ndarray
-    exit: np.ndarray
-    depth: np.ndarray
-    length: np.ndarray
-    distance: float
-
-
-def _intersections(edge: np.ndarray, a: float, b: float, periodic: bool) -> np.ndarray:
-    if a == b:
-        return np.empty(0)
-    if periodic:
-        width = edge[-1] - edge[0]
-        low = int(np.floor((min(a, b) - edge[0]) / width))
-        high = int(np.floor((max(a, b) - edge[0]) / width))
-        # Include the left face of each periodic image exactly once.
-        edge = (edge[:-1] + width * np.arange(low, high + 1)[:, None]).ravel()
-    t = (edge - a) / (b - a)
-    return t[(t > 0) & (t < 1)]
-
-
-def _chords(grid: _Grid, start: np.ndarray, end: np.ndarray) -> _Chords:
-    delta = end - start
-    distance = float(np.linalg.norm(delta))
-    if not 0 < distance < np.inf:
-        raise ValueError("Ray endpoints must be distinct and finite.")
-    order = ["xyz".index(a) for a in grid["axes"]]
-    edges = grid["edges"]
-    periodic = grid["periodic"]
-    cuts = [_intersections(e, start[i], end[i], periodic) for e, i in zip(edges, order, strict=True)]
-    t = np.sort(np.concatenate(([0.0, 1.0], *cuts)))
-    # Coalesce multiple hits on the same corner to floating-point precision.
-    t = t[np.r_[True, np.diff(t) > 8 * np.finfo(float).eps]]
-    t[-1] = 1.0
-    mid = (t[:-1] + t[1:]) / 2
-    keep = np.ones(len(mid), dtype=bool)
-    indices = []
-    for e, i, right in zip(edges, order, grid["include_rightmost"], strict=True):
-        x = start[i] + mid * delta[i]
-        if periodic:
-            x = e[0] + (x - e[0]) % (e[-1] - e[0])
-        else:
-            keep &= (x >= e[0]) & ((x <= e[-1]) if right else (x < e[-1]))
-        indices.append(np.minimum(np.searchsorted(e, x, side="right") - 1, len(e) - 2))
-    points = start + t[:, None] * delta
-    return _Chords(
-        np.column_stack(indices)[keep],
-        points[:-1][keep],
-        points[1:][keep],
-        mid[keep] * distance,
-        np.diff(t)[keep] * distance,
-        distance,
-    )
-
-
-def _stats(c: _Chords, data: np.ndarray, weight: np.ndarray | None) -> dict[str, float]:
-    index = tuple(c.indices.T)
-    v = np.asarray(data)[index].astype(float, copy=False)
-    valid = np.isfinite(v)
-    length = c.length[valid]
-    x = v[valid]
-    w = length.copy()
-    if weight is not None:
-        w *= np.asarray(weight)[index][valid]
-    usable = np.isfinite(w) & (w > 0)
-    total = w[usable].sum()
-    mean = np.average(x[usable], weights=w[usable]) if total else np.nan
-    variance = np.average((x[usable] - mean) ** 2, weights=w[usable]) if total else np.nan
-    return {
-        "geometric_length": c.length.sum(),
-        "valid_length": length.sum(),
-        "coverage": length.sum() / c.distance,
-        "integral": length @ x if x.size else np.nan,
-        "mean": mean,
-        "variance": variance,
-        "weight_integral": total,
-        "maximum": x.max() if x.size else np.nan,
-        "peak_depth": c.depth[valid][x.argmax()] if x.size else np.nan,
-    }
-
-
-def _units(data: SimArray, weight: SimArray | None) -> dict[str, Any]:
-    u = data.units
-    return {
-        "geometric_length": units.kpc,
-        "valid_length": units.kpc,
-        "coverage": "1",
-        "integral": u * units.kpc,
-        "mean": u,
-        "variance": u**2,
-        "weight_integral": units.kpc if weight is None else weight.units * units.kpc,
-        "maximum": u,
-        "peak_depth": units.kpc,
-    }
-
-
-def _sources(grid: _Grid, field: str, weight_field: str | None) -> tuple[_Grid, SimArray, SimArray | None]:
-    source = _prepare(grid, field, () if weight_field is None or weight_field == field else (weight_field,))
-    weight = source[weight_field] if weight_field is not None else None
-    if weight is not None and np.fmin.reduce(np.asarray(weight), axis=None) < 0:
-        raise ValueError("Weight values must be nonnegative.")
-    return source, source[field], weight
 
 
 def grid_ray(
@@ -276,40 +121,6 @@ def ray_transfer(
     }
 
 
-def _camera(normal: Any, north: Any) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    axis = _unit_vector(normal)
-    if north is None:
-        north = [0.0, 1.0, 0.0] if abs(axis[1]) < 0.999 else [0.0, 0.0, 1.0]
-    horizontal = np.cross(_unit_vector(north), axis)
-    if np.linalg.norm(horizontal) < 1e-12:
-        raise ValueError("North must be distinct from the viewing axis.")
-    horizontal = _unit_vector(horizontal)
-    return axis, horizontal, np.cross(axis, horizontal)
-
-
-def _pixels(width: Any, resolution: Any) -> tuple[np.ndarray, np.ndarray]:
-    w = _lengths(width) if not isinstance(width, str) else np.asarray(_scalar(width, "kpc", "width"))
-    size = np.asarray(resolution)
-    if w.ndim == 0:
-        w = np.repeat(w, 2)
-    if size.ndim == 0:
-        size = np.repeat(size, 2)
-    if w.shape != (2,) or size.shape != (2,) or np.any(w <= 0):
-        raise ValueError("Supply positive width and resolution as scalars or pairs.")
-    for n in size:
-        check_integer(n, "resolution")
-    return np.linspace(-w[0] / 2, w[0] / 2, size[0] + 1), np.linspace(-w[1] / 2, w[1] / 2, size[1] + 1)
-
-
-def _native_projection() -> Callable[..., dict[str, np.ndarray] | None] | None:
-    """Older wheels and installations without C++ keep the scalar ray path."""
-    try:
-        from pynbodyext import _native
-    except ImportError:
-        return None
-    return getattr(_native, "grid_projection", None)
-
-
 def _project_rays(
     source: _Grid,
     data: np.ndarray,
@@ -319,71 +130,10 @@ def _project_rays(
     length_scale: float = 1.0,
     output: dict[str, np.ndarray] | None = None,
 ) -> dict[str, np.ndarray] | None:
-    """Reduce a batch of xyz segments on a prepared grid, scaling each chord before summing."""
-    kernel = _native_projection()
-    if kernel is None:
-        return None
-    order = tuple("xyz".index(a) for a in source["axes"])
-    args = (
-        source["edges"],
-        order,
-        source["include_rightmost"],
-        source["periodic"],
-        data,
-        weight,
-        start,
-        end,
-        length_scale,
+    """Use the same native binding for grid and light-cone projections."""
+    return _reduce_rays(
+        source, data, weight, start, end, length_scale, output, kernel=_native_projection(), trace=_chords
     )
-    if output is None:
-        batch = kernel(*args)
-    else:
-        from pynbodyext import _native
-
-        if getattr(_native, "grid_projection_into", False):
-            batch = kernel(*args, output)
-        else:
-            # Legacy builds allocate each batch. Copy only for that interface.
-            batch = kernel(*args)
-            if batch is not None:
-                for key, dest in output.items():
-                    dest[:] = batch[key]
-                    batch[key] = dest
-    if batch is not None:
-        # Reproduce the ordered dot product for strongly cancelling signed fields.
-        for row in batch.pop("_replay", ()):
-            c = _chords(source, start[row], end[row])
-            if length_scale != 1.0:
-                c = c._replace(
-                    depth=c.depth * length_scale, length=c.length * length_scale, distance=c.distance * length_scale
-                )
-            for key, value in _stats(c, data, weight).items():
-                batch[key][row] = value
-    return batch
-
-
-def _image_batch(
-    source: _Grid,
-    data: SimArray,
-    weight: SimArray | None,
-    start: np.ndarray,
-    end: np.ndarray,
-    output: dict[str, np.ndarray] | None = None,
-) -> dict[str, np.ndarray]:
-    batch = _project_rays(source, data, weight, start, end, output=output)
-    if batch is None:
-        batch = output if output is not None else {k: np.empty(len(start)) for k in _units(data, weight)}
-        replay = np.arange(len(start))
-    else:
-        # The variance changes quadratically with a rounding error in the
-        # weighted mean. Retain NumPy's summation order if a few dozen ulps
-        # of mean could affect variance at 1e-14 (absolute or relative).
-        error = (64 * np.finfo(float).eps) * np.abs(batch["mean"])
-        replay = np.flatnonzero(error > 1e-7 * np.maximum(1.0, np.sqrt(batch["variance"])))
-    for row in replay:
-        for key, value in _stats(_chords(source, start[row], end[row]), data, weight).items():
-            batch[key][row] = value
-    return batch
 
 
 def off_axis_projection(
@@ -405,37 +155,11 @@ def off_axis_projection(
     vertical axis. Maps use horizontal, vertical bin order. For a finite
     thickness slice use mean. See grid_ray for statistic definitions.
     """
-    source, data, weight = _sources(grid, field, weight_field)
-    center = _point(center)
-    axis, x, y = _camera(normal, north)
-    depth = _scalar(depth, "kpc", "depth")
-    if depth <= 0:
-        raise ValueError("depth must be positive.")
-    a, b = _pixels(width, resolution)
-    shape = (len(a) - 1, len(b) - 1)
-    u = _units(data, weight)
-    count = shape[0] * shape[1]
-    maps = {k: np.empty(count) for k in u} if count > _RAY_BATCH_SIZE else {}
-    half = depth * axis / 2
-    for first in range(0, count, _RAY_BATCH_SIZE):
-        stop = min(first + _RAY_BATCH_SIZE, count)
-        i, j = np.divmod(np.arange(first, stop), shape[1])
-        pos = center + x * ((a[i] + a[i + 1]) / 2)[:, None] + y * ((b[j] + b[j + 1]) / 2)[:, None]
-        if not maps:
-            maps = _image_batch(source, data, weight, pos - half, pos + half)
-            break
-        output = {k: values[first:stop] for k, values in maps.items()}
-        _image_batch(source, data, weight, pos - half, pos + half, output)
-    return dict(
-        axes=("horizontal", "vertical"),
-        edges=(SimArray(a, "kpc"), SimArray(b, "kpc")),
-        center=SimArray(center.copy(), "kpc"),
-        normal=axis,
-        horizontal=x,
-        vertical=y,
-        depth=SimArray(depth, "kpc"),
-        **{key: SimArray(values.reshape(shape), u[key], copy=False) for key, values in maps.items()},
-    )
+    camera = Camera(center, normal, width, depth, resolution, north=north)
+    result = _project_grid(grid, camera, field, weight_field, _RAY_BATCH_SIZE, _native_projection(), trace=_chords)
+    # Keep the original off-axis mapping unchanged for existing recipes.
+    result.pop("projection", None)
+    return result
 
 
 @PostprocessorBase.dataclass
@@ -493,3 +217,7 @@ class OffAxisProjection(PostprocessorBase[dict[str, Any]]):
             field=self.field,
             weight_field=self.weight_field,
         )
+
+    def image(self, field: str = "integral") -> ImagePlan:
+        """Select an oriented statistic for subsequent image operations."""
+        return ProjectionImage(field)(self)

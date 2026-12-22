@@ -195,3 +195,30 @@ def match_ids(reference: ArrayLike, query: ArrayLike) -> tuple[_IndexArray, _Ind
     positions = np.searchsorted(ordered, targets)
     found = ordered[positions] == targets
     return order[positions[found]], rows[found]
+
+
+def lengths_in_kpc(values: Any) -> np.ndarray:
+    """Check finite physical lengths and return plain kpc values."""
+    import numpy as np
+    from pynbody import units
+
+    if np.ma.is_masked(values):
+        raise ValueError("Positions and grid edges cannot be masked.")
+    if isinstance(values, (list, tuple)) and any(
+        isinstance(v, str) or units.has_unit(v) or units.is_unit(v) for v in values
+    ):
+        values = [scalar_in_units(v, "kpc", "coordinate") for v in values]
+    values = values.in_units("kpc") if units.has_unit(values) else values
+    if np.asarray(values).dtype.kind not in "iuf" or not np.isfinite(values).all():
+        raise ValueError("Positions and grid edges must be finite real lengths.")
+    return np.asarray(values, dtype=float)
+
+
+def increasing_edges(values: Any, name: str) -> np.ndarray:
+    """Validate a strictly increasing finite axis."""
+    import numpy as np
+
+    edges = np.atleast_1d(np.asarray(values, dtype=float))
+    if edges.ndim != 1 or not np.isfinite(edges).all() or np.any(np.diff(edges) <= 0):
+        raise ValueError(f"{name} must be a finite, strictly increasing one-dimensional sequence.")
+    return edges

@@ -2,7 +2,7 @@
 
 [English](README.md) · [安装](../README.zh-CN.md#安装) · [数据库指南](../docs/database.zh-CN.md)
 
-安装完整开发环境后，在仓库根目录执行下列命令。每个示例都在临时目录生成
+安装完整开发环境后，在仓库根目录执行下列命令。下表中的示例都在临时目录生成
 [四粒子快照](_snapshot.py)，并打印路径供检查，不需要下载模拟数据。
 
 | 示例 | 运行后检查什么 |
@@ -19,3 +19,12 @@ uv run --no-sync python examples/compare_galaxies.py
 
 三个脚本依次对应旧路径 `docs/database_quickstart.py`、`docs/branch_quickstart.py` 和
 `docs/galaxy_quickstart.py`。示例中的成员关系和红移仅用于演示。
+
+## 渲染 AREPO 快照
+
+[render_volume.py](render_volume.py) 读取 `testdata/arepo/agora_100.hdf5`，
+对比面密度投影和按视向速度着色的有序体渲染。单位和视角选项见[体渲染指南](../docs/volume_rendering.zh-CN.md)。
+
+```sh
+uv run --no-sync python examples/render_volume.py --output agora-volume.png
+```

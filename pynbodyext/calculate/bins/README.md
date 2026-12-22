@@ -2,6 +2,9 @@
 
 [简体中文](README.zh-CN.md) · [Calculators](../README.md) · [Property migration and conventions](MIGRATION.md) · [ADR-033](../../../docs/adr/0033-bin-measurements-and-posts.md) · [Image operations](../../plot/image/README.md) · [Maintenance](AGENTS.md)
 
+Use [Field3D.volume](../../../docs/volume_rendering.md) to project or render
+one or more aligned Cartesian fields after releasing the snapshot.
+
 Use `bins[key]` to select a column. Indexing a result gives you its value immediately.
 Indexing a calculator builds a recipe. The examples use a centred snapshot `sim` with its
 bulk velocity removed, the disc in the xy plane and the required particle families, positions,

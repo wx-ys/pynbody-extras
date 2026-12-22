@@ -7,6 +7,8 @@ from typing import TYPE_CHECKING, Any, Self, TypeVar
 import numpy as np
 from pynbody.array import SimArray
 
+from pynbodyext.calculate.interfaces import make_node
+
 from .images import image_type
 from .profiles import ProfileData
 
@@ -18,10 +20,12 @@ if TYPE_CHECKING:
 
     from .archive import SavedBins
     from .result import BinNDResult
+    from .volumes import VolumeData
 else:
     from typing import ForwardRef
 
     ImageData = ForwardRef("image_type()")
+    VolumeData = ForwardRef("make_node('volume_type')")
 
 
 def _still_the_grid(array: Any, shape_bins: tuple[int, ...] | None) -> bool:
@@ -298,8 +302,6 @@ class BinsArray(_ArrayBase):
         return self._bins
 
     def _field_payload(self) -> dict[str, Any]:
-        from pynbodyext.calculate.interfaces import make_node
-
         return make_node("encode_field", self)
 
     def _profile(self) -> ProfileData:
@@ -428,8 +430,6 @@ class Field2D(BinsArray):
         self, threshold: Any, radial_edges: Any, *, mask: Any = None, pa_deg: float = 0.0, half_angle_deg: float = 90.0
     ) -> dict[str, SimArray]:
         """Measure coverage on a column-density field without transposing its grid."""
-        from pynbodyext.calculate.interfaces import make_node
-
         return make_node("column_coverage", threshold, radial_edges, mask, pa_deg, half_angle_deg).apply(self)
 
 
@@ -437,6 +437,11 @@ class Field3D(BinsArray):
     """A complete scalar volume."""
 
     __slots__ = ()
+
+    @property
+    def volume(self) -> VolumeData:
+        """Detach this scalar field with physical Cartesian edges in bin order."""
+        return make_node("volume_type").from_fields(values=self)
 
 
 _FIELD_TYPES: dict[int, type[BinsArray]] = {1: Field1D, 2: Field2D, 3: Field3D}
