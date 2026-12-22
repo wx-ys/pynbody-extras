@@ -1,8 +1,8 @@
 """Unit-aware visual emission and absorption on ordered Cartesian ray segments."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Self
+from typing import Any, Self
 
 import numpy as np
 from matplotlib.colors import to_rgb
@@ -130,10 +130,25 @@ class _Layer:
             return coefficient * np.exp(-0.5 * (delta / sigma) ** 2)
 
 
+def _volume_kernel(name: str) -> Callable[..., Any] | None:
+    """Retain NumPy rendering with older wheels or an unavailable extension."""
+    try:
+        from pynbodyext import _native
+    except ImportError:
+        return None
+    return getattr(_native, name, None)
+
+
 def _composite(
     emission: np.ndarray, opacity: np.ndarray, lengths: np.ndarray, offsets: np.ndarray
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Combine adjacent slabs in a balanced tree, never across independent rays."""
+    kernel = _volume_kernel("volume_composite")
+    if kernel is not None:
+        result = kernel(emission, opacity, lengths, offsets)
+        if result is not None:
+            rgb, trans, valid_length = result
+            return rgb, trans, valid_length
     counts = np.diff(offsets)
     occupied = counts > 0
     rgb = np.zeros((len(counts), 3))

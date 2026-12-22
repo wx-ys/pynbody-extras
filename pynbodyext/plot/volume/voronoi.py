@@ -1,0 +1,133 @@
+"""An in-memory volume of piecewise constant fields on Voronoi generators."""
+
+from typing import Any, Self
+
+import numpy as np
+from pynbody import units
+from pynbody.array import SimArray
+
+from pynbodyext.plot.image import ImageData
+from pynbodyext.util.arrays import lengths_in_kpc, physical_unit
+from pynbodyext.util.camera import Camera
+from pynbodyext.util.voronoi import VoronoiIndex
+
+from .render import RenderResult, _render_batches
+from .transfer import TransferFunction
+
+__all__ = ["VoronoiVolume"]
+
+
+def _column(field: Any, size: int) -> SimArray:
+    data = field.data if np.ma.isMaskedArray(field) and not units.has_unit(field) else field
+    raw = np.asarray(data)
+    if raw.shape != (size,) or raw.dtype.kind not in "iuf":
+        raise ValueError("Supply one real value per Voronoi site.")
+    target = units.Unit("1")
+    values = raw.astype(float, copy=True)
+    if units.has_unit(data):
+        target = physical_unit(data.units)
+        context = data.conversion_context() if hasattr(data, "conversion_context") else {}
+        values *= data.units.ratio(target, **context)
+    if np.ma.isMaskedArray(field):
+        values[np.ma.getmaskarray(field)] = np.nan
+    return SimArray(values, target, copy=False)
+
+
+class VoronoiVolume:
+    """Copy scalar fields in generator order and build a reusable nearest-site index.
+
+    Supply all sites affecting the view. Bare coordinates are physical kpc.
+    The nearest site extends to the ends of a finite ray, even outside the
+    convex hull. Set boxsize to a physical length or an xyz triple to use
+    periodic images. The index requires distinct generators.
+    """
+
+    def __init__(self, sites: Any, *, boxsize: Any = None, **fields: Any) -> None:
+        if not fields or any(not k.isidentifier() for k in fields):
+            raise ValueError("Supply at least one named scalar field.")
+        self._index = VoronoiIndex(sites, boxsize)
+        self._fields = {key: _column(value, len(self._index.sites)) for key, value in fields.items()}
+
+    @classmethod
+    def from_gas(cls, gas: Any, *fields: str, boxsize: Any = None) -> Self:
+        """Use gas['pos'] as generators and copy the named scalar arrays.
+
+        Use this only when positions denote mesh-generating points. The box
+        is never inferred from snapshot metadata. No particle arrays are kept.
+        """
+        if len(set(fields)) != len(fields):
+            raise ValueError("Use distinct gas field names.")
+        return cls(gas["pos"], boxsize=boxsize, **{key: gas[key] for key in fields})
+
+    def __getitem__(self, name: str) -> SimArray:
+        """Return the detached column in site order."""
+        return self._fields[name]
+
+    def chords(self, start: Any, end: Any) -> tuple[np.ndarray, SimArray]:
+        """Return ordered generator indices and physical path lengths for one ray."""
+        a, b = lengths_in_kpc(start), lengths_in_kpc(end)
+        if a.shape != (3,) or b.shape != (3,):
+            raise ValueError("Supply two xyz positions.")
+        (idx,), lengths, _, _ = self._index.trace(a[None], b[None])
+        return idx, SimArray(lengths, "kpc", copy=False)
+
+    def render(self, camera: Camera, transfer: TransferFunction, *, batch_size: int = 4096) -> RenderResult:
+        """Compose ordered emission with the same transfer model as a Cartesian volume."""
+        return _render_batches(
+            camera, transfer, batch_size, self._fields, lambda first, stop: self._index.trace(*camera.rays(first, stop))
+        )
+
+    def project(
+        self,
+        camera: Camera,
+        *,
+        field: str = "values",
+        statistic: str = "integral",
+        weight_field: str | None = None,
+        batch_size: int = 4096,
+    ) -> ImageData:
+        """Integrate a scalar, average it along the ray or return finite coverage.
+
+        Positive finite weights affect the mean only. Missing values do not
+        contribute to coverage. A ray without any usable data has NaN integral
+        and mean. Image rows run from the lower edge upwards.
+        """
+        if isinstance(batch_size, bool) or not isinstance(batch_size, (int, np.integer)) or batch_size < 1:
+            raise ValueError("batch_size must be a positive integer.")
+        values = self[field]
+        weights = None if weight_field is None else np.asarray(self[weight_field])
+        unit = {"integral": values.units * units.kpc, "coverage": units.Unit("1"), "mean": values.units}
+        if statistic not in unit:
+            raise ValueError("Choose integral, coverage or mean.")
+        nx, ny = camera.resolution
+        output = np.full(nx * ny, np.nan)
+        for first in range(0, len(output), int(batch_size)):
+            stop = min(first + int(batch_size), len(output))
+            (idx,), lengths, offsets, distance = self._index.trace(*camera.rays(first, stop))
+            sample = np.asarray(values)[idx]
+            finite = np.isfinite(sample)
+            path = np.where(finite, lengths, 0.0)
+            if statistic == "mean" and weights is not None:
+                w = weights[idx]
+                path *= np.where(np.isfinite(w) & (w > 0), w, 0.0)
+            total = np.add.reduceat(path, offsets[:-1])
+            if statistic == "coverage":
+                output[first:stop] = np.clip(total / distance, 0, 1)
+                continue
+            integral = np.add.reduceat(path * np.where(finite, sample, 0.0), offsets[:-1])
+            if statistic == "integral":
+                output[first:stop] = np.where(total > 0, integral, np.nan)
+            else:
+                np.divide(integral, total, out=output[first:stop], where=total > 0)
+        x, y = camera.edges
+        return ImageData(
+            data=output.reshape(nx, ny).T,
+            x_edges=np.asarray(x),
+            y_edges=np.asarray(y),
+            x_units=x.units,
+            y_units=y.units,
+            x_label=camera.axes[0],
+            y_label=camera.axes[1],
+            label=statistic,
+            units=unit[statistic],
+        )

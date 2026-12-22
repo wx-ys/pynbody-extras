@@ -137,27 +137,23 @@ struct Maps {
     double *geometric, *valid, *coverage, *integral, *mean, *variance, *weight, *maximum, *peak;
 };
 
-struct Projector {
+// Both statistics and ordered transfer must see identical face crossings.
+// The callback receives each in-bounds cell in near-to-far order.
+struct Grid {
     std::array<Axis, 3> axes;
     Index order;
     bool periodic;
-    Field data;
-    std::optional<Field> weight;
-    double scale;
-    Maps out;
-    // Reused across the batch, bounded by the longest individual ray.
     std::vector<double> cuts;
-    std::vector<Sample> samples;
-    std::vector<py::ssize_t> replay;
 
-    bool project(py::ssize_t row, const Point& start, const Point& end) {
+    template<class Visit>
+    bool trace(const Point& start, const Point& end, double& distance, Visit visit) {
         Point delta;
         double norm2 = 0;
         for (int i = 0; i < 3; ++i) {
             delta[i] = end[i] - start[i];
             norm2 += delta[i] * delta[i];
         }
-        const double distance = std::sqrt(norm2);
+        distance = std::sqrt(norm2);
         if (!(distance > 0 && std::isfinite(distance)))
             throw std::invalid_argument("Ray endpoints must be distinct and finite.");
 
@@ -175,10 +171,6 @@ struct Projector {
                 cuts[kept++] = cuts[i];
         cuts[kept - 1] = 1.0;
 
-        samples.clear();
-        Sum geometric, valid, integral, total, weighted;
-        double abs_integral = 0, abs_weighted = 0;
-        double maximum = missing, peak = missing;
         for (std::size_t j = 1; j < kept; ++j) {
             const double mid = (cuts[j - 1] + cuts[j]) / 2;
             Index cell;
@@ -187,10 +179,33 @@ struct Projector {
                 cell[k] = axes[k].locate(offset(start[i], mid, delta[i]), periodic);
             }
             if (cell[0] < 0 || cell[1] < 0 || cell[2] < 0) continue;
-            const double length = (cuts[j] - cuts[j - 1]) * distance * scale;
+            visit(cell, (cuts[j] - cuts[j - 1]) * distance, mid);
+        }
+        return true;
+    }
+};
+
+struct Projector {
+    Grid& grid;
+    Field data;
+    std::optional<Field> weight;
+    double scale;
+    Maps out;
+    // Reused across the batch, bounded by the longest individual ray.
+    std::vector<Sample> samples;
+    std::vector<py::ssize_t> replay;
+
+    bool project(py::ssize_t row, const Point& start, const Point& end) {
+        samples.clear();
+        Sum geometric, valid, integral, total, weighted;
+        double abs_integral = 0, abs_weighted = 0;
+        double maximum = missing, peak = missing;
+        double distance;
+        const auto visit = [&](const Index& cell, double path, double mid) {
+            const double length = path * scale;
             geometric.add(length);
             const double x = data(cell);
-            if (!std::isfinite(x)) continue;
+            if (!std::isfinite(x)) return;
             valid.add(length);
             integral.add(x * length);
             abs_integral += std::abs(x * length);
@@ -205,7 +220,8 @@ struct Projector {
                 abs_weighted += std::abs(x * w);
                 samples.push_back({x, w});
             }
-        }
+        };
+        if (!grid.trace(start, end, distance, visit)) return false;
         const double mean = samples.empty() ? missing : weighted.total() / total.total();
         Sum central;
         for (const auto& sample : samples) {
@@ -234,14 +250,12 @@ struct Projector {
     }
 };
 
-std::optional<py::dict> grid_projection(
+std::optional<Grid> checked_grid(
     const std::array<Array, 3>& edges, const Index& order, const std::array<bool, 3>& rightmost,
-    bool periodic, const py::array& data, const std::optional<py::array>& weight,
-    const Array& start, const Array& end, double length_scale, const std::optional<py::dict>& output) {
+    bool periodic, const Array& start, const Array& end) {
     auto sorted = order;
     std::sort(sorted.begin(), sorted.end());
-    if (sorted != Index{0, 1, 2} || !(length_scale > 0 && std::isfinite(length_scale)))
-        throw py::value_error("Expected an xyz permutation and a positive finite length scale");
+    if (sorted != Index{0, 1, 2}) throw py::value_error("Expected an xyz permutation");
     if (start.ndim() != 2 || end.ndim() != 2 || start.shape(1) != 3 || end.shape(1) != 3 ||
         start.shape(0) != end.shape(0))
         throw py::value_error("Expected matching (N,3) ray endpoints");
@@ -256,6 +270,18 @@ std::optional<py::dict> grid_projection(
             if (!std::isfinite(axes[k].at(i)) || (i && axes[k].at(i) <= axes[k].at(i - 1)))
                 throw py::value_error("Expected finite increasing edges");
     }
+    return Grid{axes, order, periodic, {}};
+}
+
+std::optional<py::dict> grid_projection(
+    const std::array<Array, 3>& edges, const Index& order, const std::array<bool, 3>& rightmost,
+    bool periodic, const py::array& data, const std::optional<py::array>& weight,
+    const Array& start, const Array& end, double length_scale, const std::optional<py::dict>& output) {
+    if (!(length_scale > 0 && std::isfinite(length_scale)))
+        throw py::value_error("Expected a positive finite length scale");
+    auto grid = checked_grid(edges, order, rightmost, periodic, start, end);
+    if (!grid) return std::nullopt;
+    const auto& axes = grid->axes;
     for (const auto* field : {&data, weight ? &*weight : nullptr}) {
         if (!field) continue;
         if (field->ndim() != 3 || field->shape(0) != axes[0].count ||
@@ -300,7 +326,7 @@ std::optional<py::dict> grid_projection(
     Maps maps{column("geometric_length"), column("valid_length"), column("coverage"),
               column("integral"), column("mean"), column("variance"), column("weight_integral"),
               column("maximum"), column("peak_depth")};
-    Projector projector{axes, order, periodic, Field(data), std::nullopt, length_scale, maps, {}, {}, {}};
+    Projector projector{*grid, Field(data), std::nullopt, length_scale, maps, {}, {}};
     if (weight) projector.weight.emplace(*weight);
     const auto a = start.unchecked<2>(), b = end.unchecked<2>();
     {
@@ -314,9 +340,47 @@ std::optional<py::dict> grid_projection(
     return result;
 }
 
+std::optional<py::tuple> grid_segments(
+    const std::array<Array, 3>& edges, const Index& order, const std::array<bool, 3>& rightmost,
+    bool periodic, const Array& start, const Array& end) {
+    auto grid = checked_grid(edges, order, rightmost, periodic, start, end);
+    if (!grid) return std::nullopt;
+    const auto n = start.shape(0);
+    const auto a = start.unchecked<2>(), b = end.unchecked<2>();
+    py::array_t<py::ssize_t> offsets(n + 1);
+    Array distances(n);
+    auto offset = offsets.mutable_unchecked<1>();
+    auto distance = distances.mutable_unchecked<1>();
+    offset(0) = 0;
+    // The hit count is unknown until traversal. Limit scratch to this batch
+    // and return independent NumPy arrays for gathering any number of fields.
+    std::array<std::vector<py::ssize_t>, 3> indices;
+    std::vector<double> lengths;
+    const auto visit = [&](const Index& cell, double length, double) {
+        for (int k = 0; k < 3; ++k) indices[k].push_back(cell[k]);
+        lengths.push_back(length);
+    };
+    {
+        py::gil_scoped_release release;
+        for (py::ssize_t r = 0; r < n; ++r) {
+            if (!grid->trace({a(r, 0), a(r, 1), a(r, 2)}, {b(r, 0), b(r, 1), b(r, 2)}, distance(r), visit))
+                return std::nullopt;
+            offset(r + 1) = static_cast<py::ssize_t>(lengths.size());
+        }
+    }
+    const auto hits = offset(n);
+    py::tuple columns(3);
+    for (int k = 0; k < 3; ++k) columns[k] = py::array_t<py::ssize_t>(hits, indices[k].data());
+    return py::make_tuple(columns, Array(hits, lengths.data()), offsets, distances);
+}
+
 }  // namespace
 
 void register_grid_projection(py::module_& m) {
+    m.def("grid_segments", &grid_segments,
+          "Return ordered Cartesian indices, lengths, ray offsets and distances, or None for NumPy fallback.",
+          py::arg("edges").noconvert(), py::arg("order"), py::arg("rightmost"), py::arg("periodic"),
+          py::arg("start").noconvert(), py::arg("end").noconvert());
     m.attr("grid_projection_into") = true;
     m.def("grid_projection", &grid_projection,
           "Reduce batches of finite Cartesian rays, or return None for NumPy fallback.",

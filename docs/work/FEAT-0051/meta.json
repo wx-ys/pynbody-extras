@@ -1,0 +1,19 @@
+{
+  "id": "FEAT-0051",
+  "type": "feature",
+  "status": "review",
+  "title_en": "Accelerate ordered rendering, trace Voronoi cells and animate camera paths",
+  "title_zh": "加速有序渲染、直接追踪 Voronoi 单元并制作相机轨迹动画",
+  "owner": "",
+  "issue": 0,
+  "created": "2026-12-22",
+  "updated": "2026-12-22",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": ["FEAT-0050"],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

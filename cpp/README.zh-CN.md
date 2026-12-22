@@ -16,6 +16,7 @@ Python 负责粒子选择、单位换算和配方定义，C++ 处理数值数组
 | 求普通分箱的分位数 | [measurements/percentile.cpp](measurements/percentile.cpp) | [_query_engines.py](../pynbodyext/calculate/bins/_query_engines.py) | [分位数](../tests/test_bin_native_percentiles.py) |
 | 选择椭球壳成员 | [measurements/ellipsoid.cpp](measurements/ellipsoid.cpp) | [shape.py](../pynbodyext/properties/shape.py) | [壳层成员](../tests/test_ellipsoid_native.py) |
 | 投影笛卡尔网格和光锥壳层 | [measurements/grid_projection.cpp](measurements/grid_projection.cpp) | [grid_rays.py](../pynbodyext/properties/grid_rays.py) | [射线](../tests/test_grid_projection_native.py)、[光锥](../tests/test_lightcone_native.py) |
+| 追踪笛卡尔单元与有序合成发射量 | [穿格](measurements/grid_projection.cpp)、[合成](measurements/volume.cpp) | [渲染](../pynbodyext/plot/volume/render.py)、[传递](../pynbodyext/plot/volume/transfer.py) | [原生结果对照](../tests/test_volume_native.py) |
 | 积分速度通道 | [measurements/ppv.cpp](measurements/ppv.cpp) | [ppv.py](../pynbodyext/properties/ppv.py) | [PPV](../tests/test_ppv_native.py) |
 | 守恒沉积 SPH 物理量 | [measurements/deposition.cpp](measurements/deposition.cpp) | [_deposition.py](../pynbodyext/calculate/bins/_deposition.py) | [沉积](../tests/test_deposition_native.py) |
 | 搜索连通粒子群 | [measurements/clumps.cpp](measurements/clumps.cpp) | [clumps.py](../pynbodyext/properties/clumps.py) | [粒子群](../tests/test_clumps_native.py) |

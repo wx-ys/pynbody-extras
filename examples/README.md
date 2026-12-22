@@ -31,3 +31,14 @@ compares a surface density map with an ordered velocity rendering. See the
 ```sh
 uv run --no-sync python examples/render_volume.py --output agora-volume.png
 ```
+
+## Orbit the Voronoi cells
+
+[animate_volume.py](animate_volume.py) traces all gas generators of the same
+snapshot and streams frames in camera order. For MP4 output put FFmpeg with
+libx264 on PATH. The first command in the [orbit guide](../docs/volume_rendering.md#stream-an-orbit)
+also works without an encoder when used after its Voronoi example.
+
+```sh
+uv run --no-sync python examples/animate_volume.py --frames 144 --fps 24 --workers 5 --output agora-orbit.mp4
+```

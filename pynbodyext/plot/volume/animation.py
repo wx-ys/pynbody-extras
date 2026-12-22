@@ -1,0 +1,177 @@
+"""Plan camera trajectories and stream volume frames without choosing an encoder."""
+
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from math import cos, radians, remainder, sin
+from typing import Any, Protocol, Self, overload
+
+import numpy as np
+
+from pynbodyext.util.arrays import scalar_in_units
+from pynbodyext.util.camera import Camera, _check_mask, _coordinates, _unit_vector
+
+from .render import RenderResult
+from .transfer import TransferFunction
+
+__all__ = ["CameraPath"]
+
+
+class _Scene(Protocol):
+    """Both regular grids and moving meshes own their ray traversal."""
+
+    def render(self, camera: Camera, transfer: TransferFunction, /, *, batch_size: int) -> RenderResult: ...
+
+
+def _rotate(camera: Camera, axis: np.ndarray, pivot: np.ndarray, degrees: float) -> Camera:
+    """Rotate the whole initial pose. Preserve exact axis alignment at quarter turns."""
+    degrees = remainder(degrees, 360)
+    if not degrees:
+        return camera
+    if degrees % 90 == 0:
+        c, s = ((1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0))[int(degrees / 90)]
+    else:
+        c, s = cos(radians(degrees)), sin(radians(degrees))
+    x, y, z = axis
+    skew = np.array([[0, -z, y], [z, 0, -x], [-y, x, 0]])
+    # Rodrigues' formula for R - I avoids adding the pivot back to a
+    # nearly opposite vector when the axis point is very far from the view.
+    shift = s * skew + (1 - c) * (skew @ skew)
+    center = camera.center + shift @ (camera.center - pivot)
+    rotation = np.eye(3) + shift
+    normal = rotation @ camera.normal
+    north = rotation @ camera.vertical
+    half = np.array([float(e[-1]) for e in camera.edges])
+    if camera.projection == "perspective":
+        fov = 2 * np.rad2deg(np.arctan(half))
+        return Camera.perspective(center, normal, fov, camera.depth, camera.resolution, north=north, near=camera.near)
+    return Camera(center, normal, 2 * half, camera.depth, camera.resolution, north=north)
+
+
+class CameraPath(Sequence[Camera]):
+    """A replayable sequence of cameras at a common pixel resolution.
+
+    Supply a nonempty iterable of cameras in display order for a custom
+    trajectory, or call `orbit` for a uniform turn. The path stores only
+    camera geometry. Use indexing to inspect individual views, iterate
+    over the cameras to project scalars or call `render` to stream RGB frames.
+    """
+
+    def __init__(self, cameras: Iterable[Camera]) -> None:
+        self._cameras = tuple(cameras)
+        if not self._cameras:
+            raise ValueError("A camera path cannot be empty.")
+        if any(not isinstance(c, Camera) for c in self._cameras):
+            raise TypeError("Supply a Camera for every frame.")
+        if any(c.resolution != self._cameras[0].resolution for c in self._cameras):
+            raise ValueError("Every camera must have the same resolution.")
+
+    def __len__(self) -> int:
+        return len(self._cameras)
+
+    @overload
+    def __getitem__(self, index: int) -> Camera: ...
+    @overload
+    def __getitem__(self, index: slice) -> tuple[Camera, ...]: ...
+    def __getitem__(self, index: int | slice) -> Camera | tuple[Camera, ...]:
+        return self._cameras[index]
+
+    @classmethod
+    def orbit(
+        cls,
+        camera: Camera,
+        frames: int,
+        *,
+        axis: Any = (0, 0, 1),
+        pivot: Any = None,
+        sweep: Any = 360.0,
+        endpoint: bool = False,
+    ) -> Self:
+        """Rotate the initial camera around a fixed world axis at equal angular intervals.
+
+        Parameters
+        ----------
+        camera
+            The first view. Its center, viewing direction and vertical
+            direction rotate together, preserving roll through the poles.
+        frames
+            Positive frame count, including the initial camera.
+        axis
+            Nonzero xyz rotation axis. Positive rotations use the right-hand rule.
+        pivot
+            Point on the rotation axis in kpc or compatible units. Defaults to
+            the slab center for parallel rays and the midpoint of the central
+            radial interval for perspective views.
+        sweep
+            Signed total rotation in degrees or a compatible angle.
+        endpoint
+            Include the end angle for an open arc. By default omit it so a
+            full turn loops without repeating the first frame.
+
+        Returns
+        -------
+        CameraPath
+            Cameras sharing the initial projection and field of view.
+
+        Examples
+        --------
+        >>> camera = Camera([0, 0, 0], [1, 0, 0], 20, 30, (240, 160), north=[0, 0, 1])
+        >>> path = CameraPath.orbit(camera, frames=60)
+        >>> path[15].normal.tolist()
+        [0.0, 1.0, 0.0]
+        """
+        if not isinstance(camera, Camera):
+            raise TypeError("Supply a Camera as the initial view.")
+        if isinstance(frames, bool) or not isinstance(frames, (int, np.integer)) or frames <= 0:
+            raise ValueError("frames must be a positive integer.")
+        if not isinstance(endpoint, bool):
+            raise ValueError("endpoint must be a Boolean.")
+        direction = _unit_vector(axis)
+        if pivot is None:
+            pivot = camera.center
+            if camera.projection == "perspective":
+                pivot = pivot + (camera.near + camera.depth / 2) * camera.normal
+        point = _coordinates(pivot, "kpc")
+        if point.shape != (3,):
+            raise ValueError("Supply a single xyz pivot.")
+        _check_mask(sweep)
+        angle = scalar_in_units(sweep, "deg", "sweep")
+        steps = max(1, int(frames) - int(endpoint))
+        return cls(_rotate(camera, direction, point, angle * (i / steps)) for i in range(frames))
+
+    def render(
+        self,
+        scene: _Scene,
+        transfer: TransferFunction | Callable[[Camera], TransferFunction],
+        *,
+        batch_size: int = 4096,
+    ) -> Iterator[RenderResult]:
+        """Yield one linear image per camera on demand.
+
+        Parameters
+        ----------
+        scene
+            A volume with a `render(camera, transfer, batch_size=...)` method.
+        transfer
+            A fixed transfer function or a callable returning one for each
+            camera. For line-of-sight velocities, update the projected field
+            for each view before rendering.
+        batch_size
+            Maximum number of rays per batch, passed to the scene.
+
+        Yields
+        ------
+        RenderResult
+            The next frame, with the lower edge in row zero. Use fixed white
+            and softening values in `to_rgb` for consistent exposure.
+
+        Examples
+        --------
+        >>> for frame in path.render(scene, transfer):
+        ...     write_frame(frame.to_rgb(white=5, softening=0.03)[::-1])
+        """
+        if isinstance(batch_size, bool) or not isinstance(batch_size, (int, np.integer)) or batch_size < 1:
+            raise ValueError("batch_size must be a positive integer.")
+        for camera in self:
+            current = transfer(camera) if callable(transfer) else transfer
+            if not isinstance(current, TransferFunction):
+                raise TypeError("Supply a TransferFunction or a callback returning a TransferFunction.")
+            yield scene.render(camera, current, batch_size=batch_size)

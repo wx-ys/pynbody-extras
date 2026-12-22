@@ -152,6 +152,101 @@ delta = np.abs(a - b).max(axis=-1)
 print(delta.max(), np.count_nonzero(delta > 0.01))
 ```
 
+## Trace the gas cells directly
+
+Use `VoronoiVolume` when `gas["pos"]` stores the generators and each field is an
+intensive scalar on those sites. Keep all potentially relevant sites, including
+those outside the image. Removing sites changes the tessellation. The following
+view uses all 119,065 gas cells in the AGORA snapshot.
+
+```python
+from pathlib import Path
+import numpy as np
+import pynbody
+from pynbodyext.plot.volume import Camera, TransferFunction, VoronoiVolume
+
+source = Path("testdata/arepo/agora_100.hdf5")
+sim = pynbody.load(str(source))
+sim.physical_units()
+gas = sim.gas
+center = np.asarray(gas["pos"].in_units("kpc"))[np.argmin(gas["phi"])]
+mesh = VoronoiVolume.from_gas(gas, "rho")
+camera = Camera(center, [0, 0, 1], (36, 24), 36, (120, 80))
+column = mesh.project(camera, field="rho")
+
+indices, dl = mesh.chords(center - [0, 0, 18], center + [0, 0, 18])
+print(len(indices), dl.sum(), column.units)
+tf = TransferFunction().constant(
+    color="orange", weight_field="rho", reference="1e7 Msol kpc^-3"
+).opacity("rho", reference="1e7 Msol kpc^-3", strength=0.25)
+frame = mesh.render(camera, tf)
+frame.draw(white=4, softening=0.09)
+```
+
+The central ray has 64 positive-length segments. `indices` selects the original
+gas rows. The integral sums density times path length with physical units.
+The alternative `statistic="mean"` uses path lengths and optional positive
+`weight_field` values. `statistic="coverage"` returns the fraction of the ray
+with finite input. Missing samples are transparent. A ray with no finite samples
+has zero coverage and a NaN scalar integral.
+
+The index copies coordinates and selected fields. To name arbitrary arrays,
+use `VoronoiVolume(positions, rho=density, speed=speed)`. Supply lengths in kpc
+or compatible units and one scalar per site. The open tessellation extends
+the nearest cell to each ray endpoint, even outside the convex hull.
+For a periodic snapshot pass `boxsize=sim.properties["boxsize"]` explicitly
+or supply three physical side lengths. Positions with a live conversion
+context resolve the cosmological scale factor and Hubble parameter. Keep
+positions, fields, camera center and box lengths in the same frame.
+
+The tracer queries a k-d tree at the endpoints and at bisectors of competing
+generators. It finds changes of nearest site without a fixed step. Periodic
+images of the same site remain distinct during traversal. This reconstructs
+the Euclidean tessellation of the supplied generators. Original simulation
+faces and gradients are unavailable. Extremely long rays or batches with
+millions of crossings may require splitting the path or reducing batch_size.
+Use a resolution study for pixel-integrated masses. A pixel-center ray through
+a cell does not measure the cell's full projected area.
+
+## Stream an orbit
+
+```python
+from pynbodyext.plot.volume import CameraPath
+
+path = CameraPath.orbit(camera, frames=120, axis=(1, 0, 0))
+first = next(path.render(mesh, tf))
+rgb = first.to_rgb(white=4, softening=0.09)
+print(rgb.shape, path[30].normal)
+```
+
+A positive sweep rotates the camera around the axis by the right-hand rule.
+The default pivot is the slab center or the midpoint of the central perspective
+ray. Give an explicit `pivot` to orbit a chosen point. The final angle is
+excluded by default, avoiding a duplicate loop frame. Set `endpoint=True`
+for an open arc. A custom `CameraPath([camera_a, camera_b])` accepts cameras
+of equal resolution. `path.render` yields frames from Cartesian or Voronoi
+volumes with either a fixed transfer function or a function of the camera.
+When velocity colors depend on the sightline, recompute the projected field
+for each camera. Changing just the transfer function leaves the field fixed.
+
+The [movie example](../examples/animate_volume.py) rotates around the x axis
+of a **single** snapshot. Blue, orange and cream windows peak at densities
+of 10⁵, 5 × 10⁶ and 2 × 10⁸ Msol/kpc³. All use 0.76 dex Gaussian widths,
+density weighting, fixed opacity and the same asinh display stretch.
+The 44 × 24.75 kpc view has 36 kpc depth. The following command produces
+a six-second loop with FFmpeg and its libx264 encoder on PATH.
+
+```sh
+uv run --no-sync python examples/animate_volume.py --width 320 --frames 144 --fps 24 --workers 5 --output agora-orbit.mp4
+```
+
+Use `--workers 1` to render one frame at a time. More workers retain additional
+batches in memory. Use `movie_frames` to obtain top-down RGB bytes directly
+without an encoder. Choose a fresh output filename. To access the new C++
+kernels after updating a checkout, [rebuild the extension](../cpp/README.md).
+They accelerate ordered Cartesian crossings and emission for both volume
+types. Voronoi geometry uses SciPy. Older extensions use the NumPy fallback.
+
 ## Choose visual coefficients
 
 TransferFunction builders are immutable. Constant, Gaussian and half-open
