@@ -10,10 +10,9 @@ from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import Param, PropertyBase
 
+from ._catalogue import _array, _number
 from ._gas import gas_scalar
-from .events import _number
 from .observables import _C_CGS, _THOMSON_CM2
-from .population import _array
 
 __all__ = ["BlackHoleAccretion", "black_hole_accretion"]
 

@@ -6,12 +6,13 @@ from itertools import pairwise
 from typing import Any, Literal, TypeAlias
 
 import numpy as np
-from pynbody import units as pu
 from pynbody.array import SimArray
 
 from pynbodyext.calculate.study.table import SavedResultRef, StudyTable, TimelineView
 from pynbodyext.sublink import Key, SubLinkTree
 from pynbodyext.util._integers import as_integer
+
+from ._catalogue import _number
 
 __all__ = ["EvolutionEvent", "merger_changes", "threshold_crossings"]
 
@@ -93,23 +94,6 @@ def _series(
             points.append(_Point(key, value, cell.ref, None))
     points.reverse()
     return axis, points, unit
-
-
-def _number(value: Any, unit: Any, name: str) -> float:
-    """Bare numbers use the selected unit. Convert quantities before comparing."""
-    try:
-        if isinstance(value, str):
-            value = pu.Unit(value)
-        if pu.has_units(value) or pu.is_unit(value):
-            if unit is None:
-                raise ValueError(f"{name} has units but the column is unitless.")
-            value = value.in_units(unit)
-    except (pu.UnitsException, KeyError) as exc:
-        raise ValueError(f"Incompatible {name} units.") from exc
-    raw = np.asarray(value)
-    if raw.shape or raw.dtype.kind not in "iuf" or not np.isfinite(raw):
-        raise ValueError(f"{name} must be a finite real scalar.")
-    return float(raw)
 
 
 def _gap(first: _Point, second: _Point, limit: int | None) -> bool:

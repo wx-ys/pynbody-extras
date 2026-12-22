@@ -11,7 +11,7 @@ from pynbody.array import SimArray
 from pynbodyext.util._integers import as_integer
 from pynbodyext.util.arrays import _id_array, match_ids
 
-from .population import _array, _axis, _groups
+from ._catalogue import _array, _axis, _group_rows
 
 __all__ = [
     "ParticleMembership",
@@ -168,9 +168,10 @@ def zoom_contamination(
     candidates = np.flatnonzero(low)
     nearest = int(candidates[r[candidates].argmin()]) if candidates.size else None
     distance = np.nan if nearest is None else r[nearest]
-    index, valid = axis.assign(r)
+    index, _ = axis.assign(r)
+    _, groups = _group_rows(index, axis.nbins)
     lo, hi = np.zeros(axis.nbins), np.zeros(axis.nbins)
-    for i, rows in enumerate(_groups(np.where(valid, index, -1), axis.nbins)):
+    for i, rows in enumerate(groups):
         flags = low[rows]
         lo[i] = math.fsum(mass[rows[flags]])
         hi[i] = math.fsum(mass[rows[~flags]])

@@ -12,10 +12,10 @@ from pynbodyext.calculate import BinNDResult, Param, PostprocessorBase, Property
 from pynbodyext.calculate.bins.lensing import _critical, _sheet, from_annuli, measure
 from pynbodyext.calculate.params.fields import record_init_value
 
+from ._catalogue import _array, _axis
 from .columns import _scalar
 from .dynamics import _same_frame
 from .observation import _background, _distance, _positive
-from .population import _array, _axis
 
 __all__ = ["LensingMap", "LensingProfile", "lensing_geometry", "lensing_map", "lensing_profile"]
 

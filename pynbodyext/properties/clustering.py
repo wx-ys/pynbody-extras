@@ -14,9 +14,7 @@ from scipy.spatial import cKDTree
 from pynbodyext.calculate import BinAxis
 from pynbodyext.util._integers import as_integer
 
-from .matching import _column_number, _identities
-from .neighbours import _check_dimension
-from .population import _array, _axis, _unit
+from ._catalogue import _array, _axis, _check_dimension, _column_number, _identities, _unit
 
 __all__ = ["NeighbourRedFraction", "PeriodicCorrelation", "neighbour_red_fraction", "periodic_correlation"]
 

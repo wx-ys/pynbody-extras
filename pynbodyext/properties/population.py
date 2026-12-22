@@ -7,15 +7,14 @@ from typing import Any
 
 import numpy as np
 from numpy.typing import ArrayLike
-from pynbody import units as pu
 from pynbody.array import SimArray
 
-from pynbodyext.calculate import BinAxis, BinNDResult, SavedBins
+from pynbodyext.calculate import BinNDResult, SavedBins
 from pynbodyext.calculate.study.table import SavedResultRef, StudyTable
 from pynbodyext.util._integers import as_integer
 
+from ._catalogue import _array, _axis, _group_rows, _levels, _number, _unit, _with_unit
 from ._gas import _boundaries, temperature_cuts
-from .events import _number
 
 __all__ = [
     "ConditionalPercentiles",
@@ -29,58 +28,11 @@ __all__ = [
 ]
 
 
-def _unit(x: Any) -> Any:
-    return x.units if pu.has_units(x) else None
-
-
-def _array(x: Any, name: str, target: Any = None, *, vector: bool = True) -> np.ndarray:
-    """Convert before doing arithmetic. Detached masked columns store units separately."""
-    raw = np.asarray(x)
-    if raw.dtype.kind not in "iuf" or (vector and raw.ndim != 1):
-        raise ValueError(f"{name} must contain real values of the expected dimension.")
-    values = np.asarray(raw, dtype=float)
-    if np.ma.isMaskedArray(x):
-        values = np.where(np.ma.getmaskarray(x), np.nan, values)
-    if target is not None and pu.has_units(x):
-        try:
-            factor = x.units.ratio(target, **(x.conversion_context() if hasattr(x, "conversion_context") else {}))
-        except (pu.UnitsException, KeyError) as exc:
-            raise ValueError(f"Incompatible units for {name}.") from exc
-        values = values * factor
-    return values
-
-
-def _axis(edges: ArrayLike, unit: Any = "1") -> tuple[np.ndarray, BinAxis]:
-    bounds = _boundaries(_array(edges, "edges", unit), "edges").copy()
-    if len(bounds) < 2:
-        raise ValueError("Provide at least two bin edges.")
-    return bounds, BinAxis("sample", "sample", bounds[:-1], bounds[1:], include_rightmost=True)
-
-
-def _levels(percentiles: Iterable[float]) -> tuple[float, ...]:
-    levels = tuple(_number(p, None, "percentile") for p in percentiles)
-    if not levels or not all(0 <= p <= 100 for p in levels):
-        raise ValueError("Provide percentiles in [0, 100].")
-    return levels
-
-
-def _with_unit(values: np.ndarray, unit: Any) -> np.ndarray:
-    return SimArray(values, unit) if unit is not None else values
-
-
 def _log_mass(mass: ArrayLike) -> np.ndarray:
     m = _array(mass, "mass", "Msol")
     if np.any(m < 0) or np.any(np.isinf(m)):
         raise ValueError("Mass must be nonnegative and finite or missing.")
     return np.log10(m, where=m > 0, out=np.where(m == 0, -np.inf, np.nan))
-
-
-def _groups(index: np.ndarray, size: int) -> Iterable[np.ndarray]:
-    """Group valid row indices once, preserving input order within bins."""
-    rows = np.flatnonzero(index >= 0)
-    order = np.argsort(index[rows], kind="stable")
-    ends = np.cumsum(np.bincount(index[rows], minlength=size))
-    return np.split(rows[order], ends[:-1])
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -115,13 +67,15 @@ def mass_function(
     log_m = _log_mass(mass)
     edges, axis = _axis(log_edges)
     index, inside = axis.assign(log_m)
-    counts = np.bincount(index[inside], minlength=axis.nbins)
-    weighted = counts.astype(float)
-    if weights is not None:
+    if weights is None:
+        counts = np.bincount(index[inside], minlength=axis.nbins)
+        weighted = counts.astype(float)
+    else:
         w = _array(weights, "weights", "1")
         if w.shape != log_m.shape or not np.isfinite(w).all() or np.any(w < 0):
             raise ValueError("Provide a finite nonnegative weight for every row.")
-        weighted = np.asarray([math.fsum(w[rows]) for rows in _groups(index, axis.nbins)])
+        counts, groups = _group_rows(index, axis.nbins)
+        weighted = np.asarray([math.fsum(w[rows]) for rows in groups])
     density = SimArray(weighted / volume / np.diff(edges), "Mpc^-3")
     return MassFunction(
         edges,
@@ -145,6 +99,22 @@ class ConditionalPercentiles:
     counts: np.ndarray
 
 
+def _group_percentiles(
+    index: np.ndarray, size: int, values: np.ndarray, levels: tuple[float, ...]
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Keep bin membership separate from the count of finite measurements."""
+    population, groups = _group_rows(index, size)
+    counts = np.zeros(size, dtype=np.intp)
+    output = np.full((len(levels), size), np.nan)
+    for i, rows in enumerate(groups):
+        sample = values[rows]
+        sample = sample[np.isfinite(sample)]
+        counts[i] = len(sample)
+        if len(sample):
+            output[:, i] = np.percentile(sample, levels)
+    return output, population, counts
+
+
 def conditional_percentiles(
     x: ArrayLike, y: ArrayLike, edges: ArrayLike, *, percentiles: Iterable[float] = (16, 50, 84)
 ) -> ConditionalPercentiles:
@@ -154,20 +124,12 @@ def conditional_percentiles(
     is included. Linear sample percentiles give each object equal weight.
     """
     bounds, axis = _axis(edges, _unit(x) or "1")
-    index, inside = axis.assign(_array(x, "x"))
+    index, _ = axis.assign(_array(x, "x"))
     values = _array(y, "y")
     if index.shape != values.shape:
         raise ValueError("x and y must have the same number of rows.")
     levels = _levels(percentiles)
-    population = np.bincount(index[inside], minlength=axis.nbins)
-    counts = np.zeros(axis.nbins, dtype=np.intp)
-    output = np.full((len(levels), axis.nbins), np.nan)
-    for i, rows in enumerate(_groups(index, axis.nbins)):
-        sample = values[rows]
-        sample = sample[np.isfinite(sample)]
-        counts[i] = len(sample)
-        if len(sample):
-            output[:, i] = np.percentile(sample, levels)
+    output, population, counts = _group_percentiles(index, axis.nbins, values, levels)
     return ConditionalPercentiles(
         _with_unit(bounds, _unit(x)), levels, _with_unit(output, _unit(y)), population, counts
     )
@@ -218,8 +180,9 @@ def star_forming_sequence(
     positive = inside & (rates > 0)
     log_ssfr = np.full(len(rates), np.nan)
     log_ssfr[positive] = np.log10(rates[positive]) - log_m[positive]
-    sample = conditional_percentiles(log_m, np.where(selected, log_ssfr, np.nan), edges, percentiles=[50])
-    baseline = np.where(sample.counts >= minimum, sample.values[0], np.nan)
+    reference_values = np.where(selected, log_ssfr, np.nan)
+    medians, _, reference_counts = _group_percentiles(index, axis.nbins, reference_values, (50.0,))
+    baseline = np.where(reference_counts >= minimum, medians[0], np.nan)
     usable = inside & np.isfinite(rates) & np.isfinite(baseline[index])
     log_ssfr[usable & (rates == 0)] = -np.inf
     offsets = np.full(len(rates), np.nan)
@@ -227,7 +190,7 @@ def star_forming_sequence(
     counts = np.bincount(index[usable], minlength=axis.nbins)
     quenched = np.bincount(index[usable & (offsets < threshold)], minlength=axis.nbins)
     fraction = np.divide(quenched, counts, out=np.full(axis.nbins, np.nan), where=counts > 0)
-    return StarFormingSequence(edges, baseline, sample.counts, offsets, counts, quenched, fraction)
+    return StarFormingSequence(edges, baseline, reference_counts, offsets, counts, quenched, fraction)
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -434,7 +397,8 @@ def stack_profiles(
             raise ValueError("Provide one mass per input row.")
         groups, inside = axis.assign(log_m)
         mass_counts = np.bincount(groups[inside], minlength=axis.nbins)
-        bins = [_profile_percentiles(array[s], levels) for s in _groups(groups[available], axis.nbins)]
+        _, available_bins = _group_rows(groups[available], axis.nbins)
+        bins = [_profile_percentiles(array[s], levels) for s in available_bins]
         result = np.stack([b[0] for b in bins], axis=1)
         counts = np.stack([b[1] for b in bins])
     return ProfileStack(

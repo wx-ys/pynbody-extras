@@ -9,9 +9,7 @@ from pynbody.array import SimArray
 from scipy.ndimage import gaussian_filter1d
 from scipy.special import voigt_profile
 
-from ._gas import _boundaries
-from .events import _number
-from .population import _array
+from ._catalogue import _array, _edges, _number
 
 __all__ = ["voigt_spectrum"]
 
@@ -43,7 +41,7 @@ def voigt_spectrum(
     when measuring equivalent widths. The returned optical depth and
     intrinsic_flux precede the instrument. flux and depth follow it.
     """
-    grid = _boundaries(_array(velocity, "velocity", _SPEED), "velocity")
+    grid = _edges(velocity, "velocity", _SPEED)
     centers = _array(sightline["velocity"], "component velocities", _SPEED)
     column = _array(sightline["particle_column"], "particle_column", "cm^-2")
     widths = _array(sigma, "sigma", _SPEED, vector=False)

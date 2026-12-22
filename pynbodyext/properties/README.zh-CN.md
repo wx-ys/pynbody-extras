@@ -77,6 +77,23 @@ moments, axes = result.value["frame"]
 
 [星系样本比较](../../docs/galaxy_populations.zh-CN.md)
 
+分层抽样和统计完整目录时可以共用分箱边界。各列应按相同的对象顺序排列。
+两个函数都纳入最后一个分箱的上边界，并排除分箱坐标被掩蔽或非有限的行。
+
+```python
+from pynbodyext.properties import conditional_percentiles, stratified_sample
+
+log_mass = [9.2, 9.8, 10.1, 11.0]
+sfr = [0.3, 0.7, 1.2, float("nan")]
+edges = [9, 10, 11]
+sample = stratified_sample(log_mass, edges, per_bin=1, seed=7)
+summary = conditional_percentiles(log_mass, sfr, edges, percentiles=[50])
+print(sample.indices)                  # 原目录中的行号
+print(summary.population, summary.counts)  # 各箱有 [2 2] 个对象，其中 [2 1] 个的 SFR 为有限值
+```
+
+新增测量时可参考共用的[目录辅助函数](_catalogue.py)。
+
 | 源文件 | 测量内容 | 公开名称 |
 | --- | --- | --- |
 | [membership.py](membership.py) | 粒子归属、低分辨率污染和示踪粒子关联 | `particle_membership`、`zoom_contamination`、`map_tracer_parents`、`ParticleMembership`、`TracerParent`、`ZoomContamination` |
