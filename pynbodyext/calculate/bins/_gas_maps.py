@@ -60,12 +60,6 @@ def _edges_kpc(sim: SimSnap | None, bins: BinNDResult | SavedBins, index: int) -
         raise ValueError("Projection axis units must match the position field.")
     model = getattr(bins, "model", None)
     if isinstance(model, BinResultModel):
-        # Explicit bounds are assigned in the numeric coordinates of the source field.
-        spec = model.calculator.axes_specs[index]
-        for name in ("edges", "lows", "highs"):
-            bounds = getattr(spec, name)
-            if units.has_units(bounds) and bounds.units != source_units:
-                raise ValueError(f"Explicit {name} must use the position field's current units ({source_units}).")
         context = model.sim.conversion_context()
     else:
         context = getattr(bins, "conversion_context", {})

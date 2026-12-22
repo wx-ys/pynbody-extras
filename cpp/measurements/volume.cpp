@@ -1,4 +1,4 @@
-// Composite near-to-far piecewise constant emission and absorption per ray.
+// Locate ordered segment midpoints and composite near-to-far emission per ray.
 #include "measurements/kernels.hpp"
 
 #include <pybind11/numpy.h>
@@ -17,6 +17,68 @@ namespace {
 
 using Array = py::array_t<double, 0>;
 using Offsets = py::array_t<py::ssize_t, 0>;
+
+std::optional<py::tuple> volume_midpoints(const py::array& start, const py::array& end,
+                                          const py::array& lengths, const py::array& offsets,
+                                          bool directions) {
+    if (start.ndim() != 2 || start.shape(1) != 3 || end.ndim() != 2 || end.shape(1) != 3 ||
+        end.shape(0) != start.shape(0) || lengths.ndim() != 1 || offsets.ndim() != 1 ||
+        offsets.size() - 1 != start.shape(0))
+        throw py::value_error("Expected matching (N,3) endpoints, segment lengths and N+1 offsets.");
+    if (!Array::check_(start) || !Array::check_(end) || !Array::check_(lengths) || !Offsets::check_(offsets))
+        return std::nullopt;
+    for (const auto* input : {&start, &end, &lengths, &offsets})
+        if (!input->attr("flags").attr("aligned").cast<bool>() || !input->dtype().attr("isnative").cast<bool>())
+            return std::nullopt;
+
+    const auto a = start.unchecked<double, 2>(), b = end.unchecked<double, 2>();
+    const auto dl = lengths.unchecked<double, 1>();
+    const auto row = offsets.unchecked<py::ssize_t, 1>();
+    const auto rays = start.shape(0), n = lengths.size();
+    if (row(0) != 0 || row(rays) != n)
+        throw py::value_error("Expected offsets from zero through the segment count.");
+    for (py::ssize_t r = 0; r < rays; ++r)
+        if (row(r) > row(r + 1)) throw py::value_error("Expected nondecreasing offsets.");
+    Array mid({n, py::ssize_t{3}}), unit({directions ? n : 0, py::ssize_t{3}});
+    auto xyz = mid.mutable_unchecked<2>(), normal = unit.mutable_unchecked<2>();
+    {
+        py::gil_scoped_release release;
+        int invalid = 0;
+        #pragma omp parallel for if(n >= 65536 && rays >= 64) reduction(|:invalid) schedule(static)
+        for (py::ssize_t r = 0; r < rays; ++r) {
+            std::array<double, 3> d;
+            double norm2 = 0;
+            for (int k = 0; k < 3; ++k) {
+                d[k] = b(r, k) - a(r, k);
+                norm2 += d[k] * d[k];
+            }
+            if (!(norm2 > 0 && std::isfinite(norm2))) {
+                invalid = 1;
+                continue;
+            }
+            const double norm = std::sqrt(norm2);
+            for (auto& x : d) x /= norm;
+            // Match the per-ray cumsum order. Global prefixes lose short paths
+            // after much longer rays, especially at periodic boundaries.
+            double depth = 0;
+            for (auto i = row(r); i < row(r + 1); ++i) {
+                const double length = dl(i);
+                depth += length;
+                if (!(length > 0 && std::isfinite(depth))) {
+                    invalid = 1;
+                    break;
+                }
+                const double t = depth - 0.5 * length;
+                for (int k = 0; k < 3; ++k) {
+                    xyz(i, k) = a(r, k) + t * d[k];
+                    if (directions) normal(i, k) = d[k];
+                }
+            }
+        }
+        if (invalid) throw std::invalid_argument("Expected finite distinct endpoints and positive finite paths.");
+    }
+    return py::make_tuple(mid, unit);
+}
 
 void require_coefficient(double x) {
     if (!(x >= 0 && std::isfinite(x)))
@@ -107,6 +169,10 @@ std::optional<py::tuple> volume_composite(
 }  // namespace
 
 void register_volume(py::module_& m) {
+    m.def("volume_midpoints", &volume_midpoints,
+          "Locate segment centers per ray and optionally repeat the unit directions.",
+          py::arg("start").noconvert(), py::arg("end").noconvert(), py::arg("lengths").noconvert(),
+          py::arg("offsets").noconvert(), py::arg("directions") = true);
     m.def("volume_composite", &volume_composite,
           "Composite ordered per-segment visual coefficients, or return None for NumPy fallback.",
           py::arg("emission").noconvert(), py::arg("opacity").noconvert(),

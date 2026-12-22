@@ -31,6 +31,7 @@ Use :func:`resolve_type_hints` for annotations that also refer to lazily loaded
 Matplotlib artists or calculator binning results.
 """
 
+from pynbodyext.util._image_views import image_views as _image_views
 from pynbodyext.util._type import register_annotation_names
 
 from ._types import MaskLike, resolve_type_hints
@@ -58,6 +59,7 @@ from .smooth import STRETCHES, box_smooth, downsample, gaussian_smooth, median_f
 # ImageData depends on the view classes. Publish its annotation names once
 # the views and the concrete class have both finished loading.
 register_annotation_names(ImageData=ImageData, MaskLike=MaskLike)
+_image_views.ready()
 
 __all__ = [
     "COLORBAR_LOCATIONS",

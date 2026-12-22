@@ -227,7 +227,7 @@ class VoronoiVolume:
                 ids = np.repeat(ids, n)
                 lengths = np.repeat(lengths / n, n)
                 offsets = offsets * n
-            xyz, _ = _midpoints(*camera.rays(first, stop), lengths, offsets)
+            xyz, _ = _midpoints(*camera.rays(first, stop), lengths, offsets, directions=False)
             sample = {
                 name: SimArray(self._sample(name, ids, xyz), self[name].units, copy=False) for name in transfer.fields
             }

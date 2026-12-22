@@ -8,6 +8,7 @@
 | 两份代码的分位数、速度矩与椭球壳结果 | [particle_kernels.py](compare/particle_kernels.py) |
 | 投影图、光锥和速度立方体 | [projections.py](compare/projections.py) |
 | 粒子沉积、团块、目录统计和分块归约 | [deposition_and_groups.py](compare/deposition_and_groups.py) |
+| 五个可选体渲染内核对 AGORA 视图的影响 | [volume.py](compare/volume.py) |
 | 日志模式和事务大小对 SQLite 的影响 | [独立 CI 脚本](../scripts/benchmark_sqlite.py)仅依赖标准库。 |
 
 ## 对比两份代码
@@ -26,3 +27,28 @@ python benchmarks/compare/particle_kernels.py --source . --compare before.npz
 限制为单线程，打印实际导入的源码和内核可用性，先核对结果和单位，再报告计时中位数。
 PPV 要求逐元素相等，其他浮点量采用 `rtol=atol=1e-12`。跟踪的峰值不包含未被追踪的原生内存分配。
 请勿提交生成的 NPZ 文件。
+
+## 在同一份代码中对比体渲染内核
+
+[重新构建扩展](../cpp/README.zh-CN.md#重新编译与验证)，用 `make test-data` 准备
+`testdata/arepo/agora_100.hdf5`。在仓库根目录运行以下命令。
+
+```sh
+uv run --no-sync python benchmarks/compare/volume.py --threads 4 --repeats 4
+```
+
+基线只停用 `volume_midpoints`、`gradient_sample`、`gradient_moments`、
+`stellar_light` 和 `volume_coefficients`。两条路径均保留原生穿胞与气体发射合成。
+默认请求 4 个 OpenMP 线程和 1 个 BLAS 线程。两条路径各预热一次，逐轮交换计时顺序，
+报告各自的耗时中位数、两者之比和最大绝对误差。每行还列出预热时实际返回结果的新内核。
+
+- [笛卡尔速度视图](../examples/render_volume.py)使用 96 × 64 × 48 的 CIC 网格。
+- 用 96 × 60 的[倾斜相机](../examples/evolve_volume.py)测量密度加权的视向速度，
+  再渲染有灰色消光的气体和恒星。两个场的梯度均使用 12 个近邻。
+- 用同一相机渲染[经三波段尘埃消光的恒星族](../examples/render_stellar_dust.py)，
+  对气体密度做守恒重建，尘埃与金属质量比为 0.3。AGORA 的恒星族查表越界警告符合预期，
+  此处仅检验数值一致性。
+
+计时涵盖完整投影或渲染，排除加载、沉积、单元几何计算、梯度拟合和结果校验。
+每次运行的视向速度图（km/s）或线性 RGB、透射率和覆盖率数组都必须在
+`rtol=atol=1e-12` 的容差内与基线一致。

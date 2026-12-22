@@ -11,6 +11,7 @@ from pynbody.snapshot import SimSnap
 from pynbodyext.util.arrays import lengths_in_kpc, physical_quantity
 from pynbodyext.util.camera import Camera
 
+from . import transfer as _transfer
 from .populations import population_rgb
 from .transfer import _Color, _color, _convert, _quantity, _Value
 
@@ -34,10 +35,30 @@ class _Sources:
         low, high = np.searchsorted(self.pixel, [first, first + len(image)])
         if low == high:
             return
+        pixel, depth, rgb = self.pixel[low:high], self.depth[low:high], self.rgb[low:high]
+        kernel = _transfer._volume_kernel("stellar_light")
+        light = None if kernel is None else kernel(first, pixel, depth, rgb, lengths, offsets, opacity, entry)
+        if light is None:
+            _Sources(pixel, depth, rgb)._add_numpy(first, image, lengths, offsets, opacity, entry)
+        else:
+            image += light
+        if not np.isfinite(image).all():
+            raise ValueError("Stellar intensities must remain finite.")
+
+    def _add_numpy(
+        self,
+        first: int,
+        image: np.ndarray,
+        lengths: np.ndarray,
+        offsets: np.ndarray,
+        opacity: np.ndarray,
+        entry: np.ndarray | None,
+    ) -> None:
+        """Apply the selected batch when the optional stellar kernel is unavailable."""
         # Prefix sums start afresh in each occupied pixel. A very opaque ray
         # cannot erase small optical depths on its neighbours by cancellation.
-        pixels, starts = np.unique(self.pixel[low:high], return_index=True)
-        boundaries = np.append(starts + low, high)
+        pixels, starts = np.unique(self.pixel, return_index=True)
+        boundaries = np.append(starts, len(self.pixel))
         for i, pixel in enumerate(pixels):
             row = pixel - first
             sources = slice(boundaries[i], boundaries[i + 1])
@@ -57,8 +78,6 @@ class _Sources:
                 tau = np.column_stack([np.interp(d, edges, np.r_[0.0, band]) for band in optical.T])
                 light = light * np.exp(-tau)
             image[row] += light.sum(axis=0)
-        if not np.isfinite(image).all():
-            raise ValueError("Stellar intensities must remain finite.")
 
 
 class StellarLayer:

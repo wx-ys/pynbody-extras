@@ -8,6 +8,7 @@
 | Do two checkouts give the same percentiles, velocity moments and ellipsoidal shells? | [particle_kernels.py](compare/particle_kernels.py) |
 | Do projected maps, light cones and velocity cubes agree? | [projections.py](compare/projections.py) |
 | Do particle deposits, clumps, catalogue statistics and block reductions agree? | [deposition_and_groups.py](compare/deposition_and_groups.py) |
+| How do the five optional volume kernels affect AGORA views? | [volume.py](compare/volume.py) |
 | How do journal modes and transaction sizes affect SQLite? | The [standalone CI script](../scripts/benchmark_sqlite.py) runs with the standard library alone. |
 
 ## Compare two checkouts
@@ -28,3 +29,32 @@ limits OpenMP and BLAS to one thread, prints the imported source and kernel avai
 then compares results and units before reporting median times. PPV values must agree
 exactly. Other floating-point values use `rtol=atol=1e-12`. Traced peaks exclude
 untracked native allocations. Keep generated NPZ files out of commits.
+
+## Compare volume kernels in one checkout
+
+[Rebuild the extension](../cpp/README.md#rebuild-and-verify) and prepare
+`testdata/arepo/agora_100.hdf5` with `make test-data`. Run from the repository root.
+
+```sh
+uv run --no-sync python benchmarks/compare/volume.py --threads 4 --repeats 4
+```
+
+The baseline disables only `volume_midpoints`, `gradient_sample`, `gradient_moments`,
+`stellar_light` and `volume_coefficients`. Both paths retain native traversal and
+gas compositing. The runner requests four OpenMP threads by default and one BLAS
+thread. It warms each path once, alternates the order of each timed pair and reports
+the median per path, the ratio of medians and the largest absolute difference.
+Each row lists the new kernels that returned results during warmup.
+
+- The [Cartesian velocity view](../examples/render_volume.py) uses a 96 × 64 × 48 CIC grid.
+- The 96 × 60 [inclined camera](../examples/evolve_volume.py) measures density-weighted
+  line-of-sight velocity and renders gas and stars with grey extinction. Both fields
+  use 12 neighbours for their gradients.
+- The same camera renders [stellar populations through RGB dust](../examples/render_stellar_dust.py)
+  with conservative gas density and a dust-to-metals ratio of 0.3. The AGORA stellar
+  table warning is expected. This comparison checks numerical agreement only.
+
+Timings include complete projections or renders. Loading, deposition, cell geometry,
+gradient fitting and validation are excluded. Each run must reproduce the baseline
+velocity map in km/s or the linear RGB, transmittance and coverage arrays with
+`rtol=atol=1e-12`.

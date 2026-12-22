@@ -88,6 +88,55 @@ The default finite box clips rays. Choose `from_fields(periodic=True, ...)`
 to repeat the volume explicitly. Periodic particle deposition and periodic
 ray tracing are independent choices.
 
+## Connect Bin2D, Bin3D and ImagePost
+
+Use a 2-D bin when the desired measurement is already a map. Use a 3-D
+density when the viewing angle, depth or order of absorbing layers matters.
+For example, take the same selection in a centered 24 kpc cube. This
+orthographic view has one pixel per cell face and spans the full z range.
+
+```python
+from pynbodyext.calculate import Bin1D, Bin2D, Bin3D, CalculatorBase
+from pynbodyext.properties import OffAxisProjection
+
+x, y, z = (Bin1D(axis, "-12 kpc", "12 kpc", n)
+           for axis, n in zip("xyz", (96, 64, 48), strict=True))
+direct = Bin2D(x, y)["mass.sum.density"].image
+volume = Bin3D(x, y, z)["mass.sum.density"].volume
+projected = OffAxisProjection(
+    center=(0, 0, 0), normal=(0, 0, 1), width=24, depth=24,
+    resolution=(96, 64), source=volume,
+).image("integral")
+plan = projected.post.gini()
+replay = CalculatorBase.from_key(plan.signature_key)
+print(direct(gas).shape, projected(gas).shape, replay(gas))
+```
+
+Both plans produce an `ImageData` of shape (64, 96). Their surface densities
+agree in common units for identical membership, matched edges and populated
+columns. A 2-D bin includes all depths in its input. Apply the same depth
+selection first. Camera coordinates are relative to its center, while direct
+bins retain the input coordinates. Oblique rays, partial cells and a change
+of deposition method can all change the map. Explicit Cartesian arrays for
+`edges`, `lows` and `highs` must already use the position field's units.
+Scalar range limits such as `"-12 kpc"` are converted automatically.
+For portable `signature_key` replay of a uniform grid, specify the range and
+bin count as above. The [signature encoder](../pynbodyext/calculate/result/signature.py)
+inlines arrays up to 128 bytes by default. Larger explicit edge arrays
+contribute a digest, which cannot reconstruct the edges. A measured volume
+or image can still be saved with the portable value codec.
+
+| Starting point | Result and reuse |
+| --- | --- |
+| `direct` or `projected` above | An image recipe. Chain `.psf(fwhm="1 kpc").post.gini()` before evaluation. |
+| `volume(gas)` | A portable Cartesian `VolumeData`. Call `.project(camera)` on this value for an image or `.render(camera, transfer)` for a frame. |
+| `VoronoiVolume.from_gas(gas, "rho")` | An in-memory generator index. Call `.project(camera, field="rho")` directly. Save the scalar image separately. |
+| Either projected scalar image | After importing `pynbodyext.calculate`, use `image.post.gini()` or a registered `ImagePost`. Plot-only code can call `image.gini()`. |
+| `RenderResult` | Linear RGB, gas transmission and coverage. Keep display stretching separate from scalar measurements. |
+
+See the [integration tests](../tests/test_volume_bin_integration.py) for a
+non-square grid, reordered axes, portable storage and both import orders.
+
 ## Use the same camera for scalar and RGB products
 
 `Camera` traces parallel finite segments. Center, width and depth are in kpc
@@ -244,8 +293,11 @@ Use `--workers 1` to render one frame at a time. More workers retain additional
 batches in memory. Use `movie_frames` to obtain top-down RGB bytes directly
 without an encoder. Choose a fresh output filename. To access the new C++
 kernels after updating a checkout, [rebuild the extension](../cpp/README.md).
-They accelerate ordered crossings and emission for both Cartesian and
-Voronoi volumes. Older extensions use NumPy or SciPy for missing kernels.
+They accelerate ordered crossings, gas transfer coefficients and stellar
+attenuation on both grids. Reconstructed Voronoi fields also use native
+midpoints, sampling and scalar moments. Older extensions use NumPy or
+SciPy for missing kernels. The [AGORA comparison](../benchmarks/README.md)
+checks each path on the same snapshot and camera.
 Ambiguous Voronoi endpoint ties fall back to SciPy. See
 [reconstruction, stars and time sequences](evolving_volumes.md) to add
 gradients and stellar sources or follow a run with a fixed camera.
