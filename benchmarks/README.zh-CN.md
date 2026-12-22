@@ -13,7 +13,26 @@
 | 连续和反向步长网格的单位转换与遮罩耗时 | [viz_arrays.py](compare/viz_arrays.py) |
 | AGORA 多物理量共享观测的射线数、内存与耗时 | [viz_observations.py](compare/viz_observations.py) |
 | 点插值对已知场的重建效果 | [viz_reconstruction.py](compare/viz_reconstruction.py) 在小网格上检验常数场、线性场、周期性和采样质量。 |
+| 周期 DTFE 构网的内存和 Sibson 查询耗时 | [viz_mesh_scaling.py](compare/viz_mesh_scaling.py) |
 | 日志模式和事务大小对 SQLite 的影响 | [独立 CI 脚本](../scripts/benchmark_sqlite.py)仅依赖标准库。 |
+
+## 测量周期网格
+
+每次重复都启动独立解释器，默认使用两个 OpenMP 线程和一个 BLAS 线程。
+保持其他选项不变，加上 `--source ../baseline` 可测量另一份为相同解释器
+构建的代码。脚本核验 Python 包和原生模块的加载路径，在 JSON 输出中记录两者。
+
+```sh
+uv run --no-sync python benchmarks/compare/viz_mesh_scaling.py --case dtfe --sites 10000 --queries 4096 --repeats 3
+uv run --no-sync python benchmarks/compare/viz_mesh_scaling.py --case sibson --sites 2000 --queries 128
+uv run --no-sync python benchmarks/compare/viz_mesh_scaling.py --case collinear --queries 1
+```
+
+`build_ms` 记录从准备好的 Voronoi 体构造插值器的时间，`sample_ms` 记录首批查询耗时。
+进程常驻内存峰值以 MiB 计，包含导入和原生内存。对比构造后的 `build_peak_mib` 和
+构造前的 `before_build_peak_mib` 峰值。随机单位盒算例核对平移整盒后的采样结果。
+DTFE 还核对盒体积和顶点密度的积分总质量。共线算例在 0.01 × 1 × 2 kpc 的周期盒内
+固定 201 个共线站点，取前 1 至 16 个查询点检验权重和。旧内核每个查询可能耗时数秒。
 
 ## 对比体与多波段后处理
 

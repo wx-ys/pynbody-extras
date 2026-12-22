@@ -19,4 +19,4 @@
 
 ## 结果
 
-已实现[两种插值与守恒重映射](../../../pynbodyext/viz/README.zh-CN.md#自然邻居与-dtfe)。见 [AGORA 对照](../../../examples/viz_interpolation.py)、[周期盒质量实验](../../../benchmarks/compare/viz_reconstruction.py)及[交接记录](handoff.md)。ADR-048 待人工评审。
+已实现[两种插值与守恒重映射](../../../pynbodyext/viz/README.zh-CN.md#自然邻居与-dtfe)。见 [AGORA 对照](../../../examples/viz_interpolation.py)、[周期盒质量实验](../../../benchmarks/compare/viz_reconstruction.py)及[交接记录](handoff.md)。已在 [#101](https://github.com/wx-ys/pynbody-extras/pull/101) 合并。

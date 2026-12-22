@@ -110,6 +110,7 @@ class Cell {
     };
     std::vector<Face> faces;
     Polygon scratch;
+    std::vector<Polygon> spare;
     double radius2 = 0;
 
     static Point crossing(const Point& inside, const Point& outside, double a, double b,
@@ -144,8 +145,28 @@ class Cell {
             if (std::abs(normal[k]) > std::abs(normal[axis])) axis = k;
         }
         const int i = (axis + 1) % 3, j = (axis + 2) % 3;
-        auto angle = [&](const Point& p) { return std::atan2(p[j] - mean[j], p[i] - mean[i]); };
-        std::sort(cap.begin(), cap.end(), [&](const Point& p, const Point& q) { return angle(p) < angle(q); });
+        // Small caps need only the polar half-plane and orientation, not
+        // an inverse trigonometric function at every comparison.
+        if (cap.size() > 16) {
+            auto angle = [&](const Point& p) { return std::atan2(p[j] - mean[j], p[i] - mean[i]); };
+            std::sort(cap.begin(), cap.end(), [&](const Point& p, const Point& q) { return angle(p) < angle(q); });
+            return;
+        }
+        for (size_t n = 1; n < cap.size(); ++n) {
+            const Point p = cap[n];
+            const double x = p[i] - mean[i], y = p[j] - mean[j];
+            const bool lower = y < 0 || (y == 0 && x < 0);
+            size_t pos = n;
+            while (pos) {
+                const auto& q = cap[pos - 1];
+                const double a = q[i] - mean[i], b = q[j] - mean[j];
+                const bool below = b < 0 || (b == 0 && a < 0);
+                if (lower == below ? x * b <= y * a : !lower) break;
+                cap[pos] = q;
+                --pos;
+            }
+            cap[pos] = p;
+        }
     }
 
 public:
@@ -194,6 +215,24 @@ public:
     }
 
 private:
+    Polygon buffer() {
+        if (spare.empty()) return {};
+        auto result = std::move(spare.back());
+        spare.pop_back();
+        result.clear();
+        return result;
+    }
+
+    // Reuse the clipped faces' storage between neighboring intersections.
+    // Only vertices are needed for subsequent cuts and volume integration.
+    void reset_piece(const Cell& source) {
+        while (faces.size() < source.faces.size())
+            faces.push_back({buffer(), {{}, -1}});
+        faces.resize(source.faces.size());
+        for (size_t i = 0; i < faces.size(); ++i)
+            faces[i].vertices = source.faces[i].vertices;
+    }
+
     // An original bisector through an inserted cell can lie on either side
     // of the local origin. Its upper bound can therefore be negative.
     void cut(const Point& normal, double limit, Index id) {
@@ -205,15 +244,32 @@ private:
         }
         if (!cuts) return;
 
-        Polygon cap;
+        auto cap = buffer();
         cap.reserve(8);
         for (auto& f : faces) {
             auto& face = f.vertices;
+            // Uncut polygons need no writes. Evaluate each vertex once
+            // for small faces, leaving arbitrary polygons unrestricted.
+            std::array<double, 16> distances;
+            if (face.size() <= distances.size()) {
+                size_t kept = 0;
+                for (size_t i = 0; i < face.size(); ++i) {
+                    distances[i] = limit - dot(face[i], normal);
+                    kept += distances[i] >= 0;
+                }
+                if (kept == face.size()) continue;
+                if (kept == 0) {
+                    if (id < 0) spare.push_back(std::move(face));
+                    face.clear();
+                    continue;
+                }
+            }
             scratch.clear();
             Point prev = face.back();
             double a = limit - dot(prev, normal);
-            for (const auto& p : face) {
-                const double b = limit - dot(p, normal);
+            for (size_t i = 0; i < face.size(); ++i) {
+                const auto& p = face[i];
+                const double b = face.size() <= distances.size() ? distances[i] : limit - dot(p, normal);
                 if ((a >= 0) != (b >= 0)) {
                     const auto q = a >= 0 ? crossing(prev, p, a, b, normal, limit)
                                           : crossing(p, prev, b, a, normal, limit);
@@ -229,6 +285,10 @@ private:
                 a = b;
             }
             face.swap(scratch);
+            if (id < 0 && face.size() < 3) {
+                spare.push_back(std::move(face));
+                face.clear();
+            }
         }
         faces.erase(std::remove_if(faces.begin(), faces.end(), [](const Face& f) {
             return f.vertices.size() < 3;
@@ -263,34 +323,71 @@ public:
         return std::any_of(faces.begin(), faces.end(), [](const Face& face) { return face.owner.id < 0; });
     }
 
-    void sibson(const Cell& inserted_cell, std::vector<Share>& row) const {
+    // In local coordinates u of an original generator d relative to the
+    // query, the query takes precisely |u+d|^2 <= |u|^2. Under periodicity,
+    // also intersect with the query image's own half-period walls. Otherwise
+    // one original site can count the same overlap from more than one image.
+    double stolen(const Point& d, const Point& side) {
+        cut(d, -0.5 * dot(d, d), -1);
+        for (int k = 0; k < 3 && !faces.empty(); ++k) {
+            if (side[k] == 0 || d[k] == 0) continue;
+            Point normal{};
+            normal[k] = d[k] > 0 ? 1.0 : -1.0;
+            cut(normal, 0.5 * side[k] - std::abs(d[k]), -1);
+        }
+        return volume();
+    }
+
+    template<class OriginalCell>
+    void sibson(const Cell& inserted_cell, std::vector<Share>& row, const Point& side,
+                OriginalCell original) const {
         // Only sites incident to a surviving face can lose positive volume:
         // the segment from a stolen point to its previous owner crosses
         // their new bisector inside the old cell. Clip the query cell by
         // those old bisectors, using local coordinates to retain precision.
         const double inserted = inserted_cell.volume();
         double total = 0;
-        for (const auto& a : faces) {
-            if (a.owner.id < 0) continue;
-            Cell piece = inserted_cell;
-            for (const auto& b : faces) {
-                if (b.owner.id < 0 || &b == &a) continue;
-                const Point normal = b.owner.pos - a.owner.pos;
-                double limit = 0;
-                for (int k = 0; k < 3; ++k)
-                    limit += normal[k] * (a.owner.pos[k] + b.owner.pos[k]);
-                piece.cut(normal, limit * 0.5, -1);
-                if (piece.faces.empty()) break;
+        // Both branches intersect the same pair of convex cells. For a
+        // high-degree query, e.g. far from a long line, taking the original
+        // cells from the spatial tree avoids testing every pair of faces.
+        if (faces.size() > 40) {
+            std::vector<Site> images;
+            images.reserve(faces.size());
+            for (const auto& f : faces)
+                if (f.owner.id >= 0) images.push_back(f.owner);
+            std::sort(images.begin(), images.end(), [](const Site& a, const Site& b) { return a.id < b.id; });
+            for (size_t i = 0; i < images.size();) {
+                const auto id = images[i].id;
+                Cell old = original(id);
+                double value = 0;
+                while (i + 1 < images.size() && images[i + 1].id == id)
+                    value += Cell(old).stolen(images[i++].pos, side);
+                value += old.stolen(images[i++].pos, side);
+                total += value;
+                if (value > 0) row.push_back({id, value});
             }
-            const double stolen = piece.volume();
-            total += stolen;
-            if (stolen == 0) continue;
-            // Separate periodic images partition the cell, then contribute
-            // to a single weight for the original source ID.
-            const auto it = std::lower_bound(row.begin(), row.end(), a.owner.id,
-                [](const Share& share, Index id) { return share.id < id; });
-            if (it != row.end() && it->id == a.owner.id) it->weight += stolen;
-            else row.insert(it, {a.owner.id, stolen});
+        } else {
+            Cell piece = inserted_cell;
+            for (const auto& a : faces) {
+                if (a.owner.id < 0) continue;
+                piece.reset_piece(inserted_cell);
+                for (const auto& b : faces) {
+                    if (b.owner.id < 0 || &b == &a) continue;
+                    const Point normal = b.owner.pos - a.owner.pos;
+                    double limit = 0;
+                    for (int k = 0; k < 3; ++k)
+                        limit += normal[k] * (a.owner.pos[k] + b.owner.pos[k]);
+                    piece.cut(normal, limit * 0.5, -1);
+                    if (piece.faces.empty()) break;
+                }
+                const double value = piece.volume();
+                total += value;
+                if (value == 0) continue;
+                const auto it = std::lower_bound(row.begin(), row.end(), a.owner.id,
+                    [](const Share& share, Index id) { return share.id < id; });
+                if (it != row.end() && it->id == a.owner.id) it->weight += value;
+                else row.insert(it, {a.owner.id, value});
+            }
         }
         if (!(inserted > 0 && total > 0 && std::isfinite(total) && std::isfinite(inserted) &&
               std::abs(total - inserted) <= 1e-9 * inserted))
@@ -340,6 +437,78 @@ class VoronoiIndex {
     Index leaves = 1;
     Point side{};
     bool periodic;
+    int line_axis = -1;
+    std::vector<std::array<double, 2>> slabs;
+
+    // Two exactly constant coordinates make every old cell a slab. Store
+    // its bisectors relative to the generator, in the original source order.
+    void prepare_line() {
+        int axis = -1;
+        for (int k = 0; k < 3; ++k) {
+            if (bounds[1].low[k] == bounds[1].high[k]) continue;
+            if (axis >= 0) return;
+            axis = k;
+        }
+        if (axis < 0) return;
+        auto order = by_id;
+        std::sort(order.begin(), order.end(), [&](Index i, Index j) {
+            return sites[i].pos[axis] < sites[j].pos[axis];
+        });
+        slabs.resize(order.size(), {-inf, inf});
+        for (size_t j = 0; j < order.size(); ++j) {
+            const bool wrap = j + 1 == order.size();
+            if (wrap && !periodic) break;
+            const Site& a = sites[order[j]];
+            const Site& b = sites[order[wrap ? 0 : j + 1]];
+            const double dx = (wrap ? side[axis] - a.pos[axis] : -a.pos[axis]) + b.pos[axis];
+            if (!(dx > 0)) throw std::invalid_argument("Expected distinct Voronoi generators.");
+            slabs[a.id][1] = dx * 0.5;
+            slabs[b.id][0] = -dx * 0.5;
+        }
+        line_axis = axis;
+    }
+
+    // Intersect a translated old slab with the query's self-image walls
+    // and a single bisector. Off-axis queries still require a 3D volume.
+    double slab_overlap(const Bounds& slab, const Point& delta, int mask) const {
+        Bounds region = slab;
+        Point d = delta;
+        double minimum = 0;
+        for (int k = 0; k < 3; ++k) {
+            if (periodic) {
+                if (mask & (1 << k)) {
+                    if (d[k] == 0.) return 0.;
+                    d[k] += d[k] > 0. ? -side[k] : side[k];
+                }
+                region.low[k] = std::max(region.low[k], -0.5 * side[k] - d[k]);
+                region.high[k] = std::min(region.high[k], 0.5 * side[k] - d[k]);
+            }
+            if (region.low[k] >= region.high[k]) return 0.;
+            minimum += d[k] * (d[k] > 0. ? region.low[k] : region.high[k]);
+        }
+        if (minimum >= -0.5 * dot(d, d)) return 0.;
+        return Cell(region.low, region.high).stolen(d, Point{});
+    }
+
+    void line_weights(const Point& p, const Bounds& domain, std::vector<Share>& row) const {
+        const int k = line_axis;
+        double total = 0.;
+        for (Index id = 0; id < static_cast<Index>(sites.size()); ++id) {
+            const auto& pos = sites[by_id[id]].pos;
+            Bounds slab = periodic ? domain : Bounds{domain.low - pos, domain.high - pos};
+            slab.low[k] = std::max(slab.low[k], slabs[id][0]);
+            slab.high[k] = std::min(slab.high[k], slabs[id][1]);
+            double volume = 0.;
+            // At most two images per axis can meet a single query period.
+            for (int mask = 0; mask < (periodic ? 8 : 1); ++mask)
+                volume += slab_overlap(slab, pos - p, mask);
+            if (volume > 0.) row.push_back({id, volume});
+            total += volume;
+        }
+        if (!(total > 0. && std::isfinite(total)))
+            throw std::invalid_argument("Unresolved Sibson volume on a line.");
+        for (auto& share : row) share.weight /= total;
+    }
 
     void build(Index node, Index first, Index stop) {
         if (node >= leaves) {
@@ -570,6 +739,7 @@ public:
         while ((n - 1) / leaves >= 16) leaves *= 2;
         bounds.resize(2 * leaves);
         build(1, 0, n);
+        prepare_line();
     }
 
 private:
@@ -621,16 +791,21 @@ private:
             row.push_back({match.site.id, 1.0});
             return;
         }
+        if (line_axis >= 0) {
+            line_weights(p, domain, row);
+            return;
+        }
         const auto cell = cell_at(p, -1, domain);
+        const auto original = [&](Index id) { return cell_at(sites[by_id[id]].pos, id, domain); };
         if (periodic && cell.has_wall()) {
             // A translated copy of the query may hide an old owner's
             // bisector. Any winning image in the half-period box must be
             // within one period per axis. Include its bisector in a wider
             // auxiliary cell, still integrating only the original cell.
             const Bounds expanded{Point{} - side, side};
-            cell_at(p, -1, expanded).sibson(cell, row);
+            cell_at(p, -1, expanded).sibson(cell, row, side, original);
         } else {
-            cell.sibson(cell, row);
+            cell.sibson(cell, row, side, original);
         }
     }
 

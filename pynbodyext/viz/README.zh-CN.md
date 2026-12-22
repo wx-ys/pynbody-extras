@@ -206,7 +206,11 @@ temp = viz.interpolate(gas, method="natural_neighbor", field="temp")
 temperature_map = viz.mesh_slice(temp, cam).image
 ```
 
-对坐标系和盒长相符的气体选择运行配方。插值设置进入 Calculator 签名，返回 VolumePlan。可继续使用 VolumePost、ImagePost、View 和 Database。保存体数据即可，无需序列化运行时几何结构。稀疏计算使用可选 C++ 内核。Sibson 参考实现适合小规模核验，相邻面很多的单元计算代价较高。三维 Delaunay 构网需在内存中保存站点与所需周期镜像。数值上难以确定剖分的网格可能触发几何错误。
+对坐标系和盒长相符的气体选择运行配方。插值设置进入 Calculator 签名，返回 VolumePlan。可继续使用 VolumePost、ImagePost、View 和 Database。保存体数据即可，无需序列化运行时几何结构。
+
+多次采样时可构造一次插值器，再交给 `sample`、`mesh_slice` 和 `resample` 复用。大型周期 DTFE 网格按空间分块构建。每块需引入足够的邻近镜像，以补全各顶点所连的四面体。C++ 定位器保存紧凑的镜像索引，查询时还原角点。生成元和最终网格仍驻留内存。稀疏区域或难以确定剖分的几何可能需要更大的邻域，或触发几何错误。
+
+Sibson 插值对高连接度邻域和共线点的离轴查询都按三维重叠体积计算。只有一个坐标变化时，C++ 可直接裁切条带。这种共线分布可通过横向镜像构建周期 DTFE。在有限盒中，共线点无法构成三维凸包，可改用指定边界的自然邻居插值。Sibson 参考实现适合小规模核验。见[规模基准](../../benchmarks/compare/viz_mesh_scaling.py)。
 
 ## 存储大数组
 

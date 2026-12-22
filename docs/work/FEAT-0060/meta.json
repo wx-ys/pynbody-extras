@@ -1,0 +1,19 @@
+{
+  "id": "FEAT-0060",
+  "type": "feature",
+  "status": "review",
+  "title_en": "Reduce periodic DTFE memory and accelerate Sibson interpolation",
+  "title_zh": "降低周期 DTFE 构网内存并加速自然邻居插值",
+  "owner": "",
+  "issue": 0,
+  "created": "2026-12-22",
+  "updated": "2026-12-22",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": ["FEAT-0059"],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

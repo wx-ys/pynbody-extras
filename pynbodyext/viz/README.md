@@ -206,7 +206,11 @@ temp = viz.interpolate(gas, method="natural_neighbor", field="temp")
 temperature_map = viz.mesh_slice(temp, cam).image
 ```
 
-Apply the recipe to a gas selection using the matching physical coordinates and periods. The operation is recorded in the Calculator signature and yields a VolumePlan. Reuse VolumePost, ImagePost, a View or Database storage as for any measured grid. Saving the volume avoids serializing the runtime geometry. The sparse calculations use optional C++ kernels. The reference Sibson implementation is intended for small checks. Highly connected cells are expensive. Three-dimensional Delaunay construction needs the sites and relevant periodic copies in memory. Numerically ambiguous meshes can raise a geometry error.
+Apply the recipe to a gas selection using the matching physical coordinates and periods. The operation is recorded in the Calculator signature and yields a VolumePlan. Reuse VolumePost, ImagePost, a View or Database storage as for any measured grid. Saving the volume avoids serializing the runtime geometry.
+
+For repeated sampling, construct one interpolator and reuse it with `sample`, `mesh_slice` and `resample`. Large periodic DTFE meshes are built in spatial blocks. Each block needs enough neighboring images to complete all incident tetrahedra. The C++ locator stores compact image indices and reconstructs corners during lookup. All generators and the final mesh still reside in memory. Sparse regions or ambiguous geometry can require larger neighborhoods or raise a geometry error.
+
+Sibson interpolation uses the same three-dimensional overlap definition for dense neighborhoods and off-axis queries along a line of generators. The C++ path clips slabs directly when exactly one coordinate varies. Such a line supports periodic DTFE through its transverse images. In a finite box use natural neighbors with explicit bounds for a line, since the sites have no three-dimensional hull. The reference Sibson implementation is intended for small checks. See the [scaling benchmark](../../benchmarks/compare/viz_mesh_scaling.py).
 
 ## Store large results
 

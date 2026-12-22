@@ -13,7 +13,29 @@
 | How fast is masked grid conversion for contiguous and reversed arrays? | [viz_arrays.py](compare/viz_arrays.py) |
 | How many rays, bytes and milliseconds does one shared AGORA observation use? | [viz_observations.py](compare/viz_observations.py) |
 | How well do point interpolators reproduce a known field? | [viz_reconstruction.py](compare/viz_reconstruction.py) checks constants, linear data, periodicity and sampled mass on tiny test meshes. |
+| How much memory does periodic DTFE construction require, and how fast are Sibson queries? | [viz_mesh_scaling.py](compare/viz_mesh_scaling.py) |
 | How do journal modes and transaction sizes affect SQLite? | The [standalone CI script](../scripts/benchmark_sqlite.py) runs with the standard library alone. |
+
+## Profile a periodic mesh
+
+Each repeat starts an isolated interpreter with two OpenMP threads by default
+and one BLAS thread. Use the same options with `--source ../baseline` to run
+against another checkout built for the same interpreter. The script checks
+the package and native module paths and records both in its JSON output.
+
+```sh
+uv run --no-sync python benchmarks/compare/viz_mesh_scaling.py --case dtfe --sites 10000 --queries 4096 --repeats 3
+uv run --no-sync python benchmarks/compare/viz_mesh_scaling.py --case sibson --sites 2000 --queries 128
+uv run --no-sync python benchmarks/compare/viz_mesh_scaling.py --case collinear --queries 1
+```
+
+`build_ms` measures interpolator construction from a prepared Voronoi volume.
+`sample_ms` measures the first query batch. Peak RSS in MiB includes imports and
+native memory. Compare `build_peak_mib` with the earlier `before_build_peak_mib`
+high-water mark. Random unit-box cases check translated samples. DTFE also checks
+box volume and the integrated vertex density against total mass. The collinear
+case checks the weight sum for the first 1–16 queries of a fixed 201-site line
+in a 0.01 × 1 × 2 kpc box. Older kernels can take seconds per query.
 
 ## Compare two checkouts
 

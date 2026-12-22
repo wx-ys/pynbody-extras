@@ -39,6 +39,12 @@ owns its source data. Rebuild it after changing positions, masses or softening l
 [measurements/column.hpp](measurements/column.hpp) provides strided views of floating-point columns.
 Measurement and scatter adapters retain fallback implementations. Gravity and `bins["vcirc"]` require the extension.
 
+## Periodic reconstruction
+
+[Periodic DTFE](measurements/dtfe.cpp) consumes normalized positions and four uint32 codes per tetrahedron. Each code is the generator index plus the generator count times a three-bit image offset. The locator owns the data it needs after construction. Its search copies across seams contribute no extra volume. [Sibson](measurements/voronoi.cpp) clips either the inserted cell or the original cells, including the query image walls. An exactly axis-aligned line admits direct slab clipping.
+
+Run the [block tests](../tests/test_viz_dtfe_memory.py), [line integrals](../tests/test_viz_mesh_lines.py) and [Sibson stress sweep](../tests/test_viz_sibson_performance.py) after changes. See [ADR-049](../docs/adr/0049-periodic-mesh-memory.md) and the [fresh-process benchmark](../benchmarks/compare/viz_mesh_scaling.py).
+
 ## Rebuild and verify
 
 From the repository root, use a C++17 compiler. [setup.py](../setup.py) probes OpenMP and
