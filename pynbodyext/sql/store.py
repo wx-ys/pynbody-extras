@@ -31,6 +31,7 @@ from .backends import backend_for, standalone_engine
 from .types import IDENTITY_TEXT
 
 if TYPE_CHECKING:
+    from sqlalchemy import Select
     from sqlalchemy.sql.selectable import Join
 
 
@@ -158,29 +159,29 @@ class SQLAlchemyResultStore(ResultStore):
         return result.rowcount > 0
 
     def _list(self, sim_signature: tuple[Any, ...] | None) -> list[RecordRef]:
-        stmt = (
-            self._versions.select()
-            .join(self._table, self._versions.c.version_id == self._table.c.version_id)
-            .order_by(self._versions.c.id)
-        )
+        stmt = self._versions.select().select_from(self.current_versions())
         if sim_signature is not None:
             stmt = stmt.where(self._versions.c.sim_signature == _sig_text(tuple(sim_signature)))
-        with self.engine.connect() as conn:
-            rows = conn.execute(stmt).mappings().all()
-        refs: list[RecordRef] = []
-        for row in rows:
-            record = self._decode_row(row)
-            if record is not None:
-                refs.append(RecordRef(record.sim_signature, record.calculator_signature_hash))
-        return refs
+        return self._list_records(stmt, pinned=False)
 
     def _list_versions(self, ref: RecordRef) -> list[RecordRef]:
-        stmt = self._versions.select().where(self._versions.c.record_key == ref.cache_key).order_by(self._versions.c.id)
-        with self.engine.connect() as conn:
-            rows = conn.execute(stmt).mappings().all()
+        stmt = self._versions.select().where(self._versions.c.record_key == ref.cache_key)
+        return self._list_records(stmt, pinned=True)
+
+    def _list_records(self, stmt: Select[Any], *, pinned: bool) -> list[RecordRef]:
+        """Validate the stored JSON against its key in one ordered read."""
+        # SQLite can step one row at a time. Group a few rows per network round trip
+        # on drivers with server-side cursors. Refs outlive the cursor, payloads do not.
+        batch_size = 8 if self.engine.dialect.supports_server_side_cursors else 1
+        stmt = stmt.order_by(self._versions.c.id).execution_options(yield_per=batch_size)
         refs: list[RecordRef] = []
-        for row in rows:
-            record = self._decode_row(row)
-            if record is not None:
-                refs.append(record.ref)
+        with self.engine.connect() as conn:
+            self._backend._prepare_record_stream(conn)
+            with conn.execute(stmt) as rows:
+                for row in rows.mappings():
+                    record = self._decode_row(row)
+                    if record is not None:
+                        ref = record.ref if pinned else RecordRef(record.sim_signature, record.calculator_signature_hash)
+                        refs.append(ref)
+                        del record  # Release this payload before decoding the next one.
         return refs

@@ -30,6 +30,10 @@ class SQLBackend(ABC):
         """Enable relational constraints, including on caller-owned engines."""
         return None
 
+    def _prepare_record_stream(self, connection: Connection) -> None:
+        """Prepare a newly checked-out connection for one ordered result cursor."""
+        return None
+
     def create_tables(self, connection: Connection, *schemas: MetaData) -> None:
         """Initialize missing tables in dependency order under a writer reservation."""
         self.begin_registration(connection)

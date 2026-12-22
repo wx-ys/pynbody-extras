@@ -31,6 +31,14 @@ class PostgreSQLBackend(OnConflictBackend):
 
         return engine, None
 
+    def _prepare_record_stream(self, connection: Connection) -> None:
+        # PostgreSQL named cursors need a transaction. Check the driver's actual
+        # mode because create_engine() can set it outside the execution options.
+        driver = connection.connection.driver_connection
+        if getattr(driver, "autocommit", False):
+            # SQLAlchemy resets this connection's isolation level on pool return.
+            connection.execution_options(isolation_level=connection.default_isolation_level or "READ COMMITTED")
+
     def begin_registration(self, connection: Connection) -> None:
         # A transaction-scoped lock serializes check-then-insert for each schema.
         # At READ COMMITTED a waiter sees the previous writer's changes after acquisition.
