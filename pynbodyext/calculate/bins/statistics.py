@@ -41,7 +41,12 @@ import numpy as np
 from pynbody.array import SimArray
 from pynbody.units import Unit
 
-from ._stat_core import STAT_REGISTRY as STAT_REGISTRY, BinStatisticBase, StatRegistry as StatRegistry
+from ._stat_core import (
+    DOTTED_REGISTRIES,
+    STAT_REGISTRY as STAT_REGISTRY,
+    BinStatisticBase,
+    StatRegistry as StatRegistry,
+)
 
 # The quantile engine lives in its own module; re-exported here because
 # ``bins.statistics`` is the import path the calculators and tests use.
@@ -106,6 +111,9 @@ class PipelineParser:
     def register(self, name: str, func: Callable[[np.ndarray], np.ndarray], *, overwrite: bool = False) -> None:
         if not overwrite and name in self._transforms:
             raise KeyError(f"Pipeline transform {name!r} is already registered.")
+        for registry in DOTTED_REGISTRIES:
+            if registry._pipeline is self:
+                registry._check_pipeline(transforms={**self._transforms, name: func})
         self._transforms[name] = func
         self.versions[name] = object()
         if overwrite and self.on_override is not None:

@@ -9,6 +9,7 @@ Start with the [three-star example](../../../README.md#your-first-two-bins) to t
 | Inspect an available quantity before running it | `axis.queries.describe("mass.mean")` |
 | Read one column or compute a batch on the same particles | `bins["mass.sum"]` or `bins.query("mass.sum", "mass.mean")` |
 | Pass a literal field name or an array of weights | `bins.stat("mass", "mean", weight=weights)` |
+| Read particles by bin number or a Boolean mask over bins | `bins.particles_at_bin[-1]` or `bins.particles_at_bin[mask]`. Keep integers and booleans in separate selectors. |
 | Keep selected columns after releasing the snapshot | `bins.select("count", "mass.sum")` |
 | Try a one-off calculation on nonempty bins | `bins.queries.apply(lambda sub: sub["mass"].max())` |
 | Register a reusable reduction, derived column or value operation | [Extension examples](#add-a-measurement-or-postprocessor) |
@@ -219,6 +220,14 @@ count_now = r.star.profile.post.strong_rings(threshold=0.3)
 
 - Use `@statistic` to reduce one bin. Use `@derived` for fields aligned with the grid.
   Retrieve the default result with `r["populated"]` or pass a parameterized query.
+- Give a derived field a distinct identifier such as `mean_stellar_mass`. The legacy
+  decorators `Bin1D.derived` and `BinNDResult.derived` still accept dotted names
+  outside the query grammar. Names such as `mass.mean`, `density` and `mass.density`
+  are reserved even with `overwrite=True`. If a later transform or statistic would
+  turn an existing name into a pipeline query, registration raises `ValueError`
+  and leaves the earlier definition in effect. Rename the conflicting extension.
+- A custom `BinStatisticBase.valid(cls, key)` can be called during class creation
+  to check for reserved names. Refer to the class through `cls` inside this method.
 - For operations on measured values only, subclass `Post[InputType, OutputType]`.
   A `ProfilePost` reads `profile.y` for one curve and declares `requires` for multiple columns.
   Use `ImagePost` for image analysis and `ImageTransform` to produce a new chainable image.
