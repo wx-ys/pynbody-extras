@@ -179,7 +179,7 @@ struct Grid {
                 cell[k] = axes[k].locate(offset(start[i], mid, delta[i]), periodic);
             }
             if (cell[0] < 0 || cell[1] < 0 || cell[2] < 0) continue;
-            visit(cell, (cuts[j] - cuts[j - 1]) * distance, mid);
+            visit(cell, (cuts[j] - cuts[j - 1]) * distance, mid, cuts[j - 1], cuts[j]);
         }
         return true;
     }
@@ -201,7 +201,7 @@ struct Projector {
         double abs_integral = 0, abs_weighted = 0;
         double maximum = missing, peak = missing;
         double distance;
-        const auto visit = [&](const Index& cell, double path, double mid) {
+        const auto visit = [&](const Index& cell, double path, double mid, double, double) {
             const double length = path * scale;
             geometric.add(length);
             const double x = data(cell);
@@ -356,7 +356,7 @@ std::optional<py::tuple> grid_segments(
     // and return independent NumPy arrays for gathering any number of fields.
     std::array<std::vector<py::ssize_t>, 3> indices;
     std::vector<double> lengths;
-    const auto visit = [&](const Index& cell, double length, double) {
+    const auto visit = [&](const Index& cell, double length, double, double, double) {
         for (int k = 0; k < 3; ++k) indices[k].push_back(cell[k]);
         lengths.push_back(length);
     };
@@ -374,9 +374,123 @@ std::optional<py::tuple> grid_segments(
     return py::make_tuple(columns, Array(hits, lengths.data()), offsets, distances);
 }
 
+// The root has one cell per axis. Grid::trace clips each ray, identifies
+// repeated root images, and supplies their exact endpoints. Descend an
+// explicit stack so even a deeply refined tree needs no C++ recursion.
+struct LeafInterval {
+    py::ssize_t node;
+    double left, right;
+};
+
+using Nodes = py::array_t<py::ssize_t, 0>;
+
+std::optional<py::tuple> leaf_segments(
+    const std::array<Array, 3>& edges, bool periodic, const Array& centers,
+    const Nodes& first_child, const Nodes& leaf_index, const Array& start, const Array& end) {
+    auto grid = checked_grid(edges, {0, 1, 2}, {true, true, true}, periodic, start, end);
+    if (!grid) return std::nullopt;
+    for (const auto& axis : grid->axes)
+        if (axis.count != 1 || !std::isfinite(axis.at(1) - axis.at(0)))
+            throw py::value_error("Expected one finite root cell per axis");
+    const auto nodes = first_child.size();
+    if (nodes < 1 || (nodes - 1) % 8 != 0 || first_child.ndim() != 1 ||
+        leaf_index.ndim() != 1 || leaf_index.size() != nodes ||
+        centers.ndim() != 2 || centers.shape(0) != nodes || centers.shape(1) != 3)
+        throw py::value_error("Expected aligned leaf topology and (N,3) node centers");
+    if (!readable(centers) || !readable(first_child) || !readable(leaf_index)) return std::nullopt;
+    const auto points = centers.unchecked<2>();
+    const auto children = first_child.unchecked<1>(), index = leaf_index.unchecked<1>();
+    const auto leaves = nodes - (nodes - 1) / 8;
+    const auto n = start.shape(0);
+    const auto a = start.unchecked<2>(), b = end.unchecked<2>();
+    Nodes offsets(n + 1);
+    Array distances(n);
+    auto boundaries = offsets.mutable_unchecked<1>();
+    auto distance = distances.mutable_unchecked<1>();
+    boundaries(0) = 0;
+    std::vector<py::ssize_t> ids;
+    std::vector<double> lengths;
+    std::vector<LeafInterval> pending;
+    {
+        py::gil_scoped_release release;
+        for (py::ssize_t r = 0; r < n; ++r) {
+            const Point from{a(r, 0), a(r, 1), a(r, 2)}, to{b(r, 0), b(r, 1), b(r, 2)};
+            const Point delta{to[0] - from[0], to[1] - from[1], to[2] - from[2]};
+            const auto visit = [&](const Index&, double length, double mid, double enter, double leave) {
+                Point origin = from;
+                if (periodic) {
+                    for (int k = 0; k < 3; ++k) {
+                        const auto& axis = grid->axes[k];
+                        const double lo = axis.at(0), hi = axis.at(1), width = hi - lo;
+                        if (delta[k] == 0) {
+                            // Match _wrapped on an axis-parallel box face.
+                            const double mod = std::fmod(from[k] - lo, width);
+                            origin[k] = lo + (mod < 0 ? mod + width : mod);
+                            if (origin[k] == hi) origin[k] = lo;
+                        } else {
+                            const double x = offset(from[k], enter, delta[k]);
+                            const double y = offset(from[k], leave, delta[k]);
+                            const double image = std::floor(((x + y) * 0.5 - lo) / width);
+                            origin[k] = offset(from[k], -image, width);
+                        }
+                    }
+                }
+                // Preserve the scalar leaf tracer's round trip through physical
+                // depth and length before splitting at internal midplanes.
+                const double depth = mid * distance(r);
+                pending.push_back({0, (depth - length * 0.5) / distance(r), (depth + length * 0.5) / distance(r)});
+                while (!pending.empty()) {
+                    const auto [node, left, right] = pending.back();
+                    pending.pop_back();
+                    const auto child = children(node);
+                    if (child == -1) {
+                        const auto id = index(node);
+                        if (id < 0 || id >= leaves) throw std::invalid_argument("Invalid leaf index");
+                        ids.push_back(id);
+                        lengths.push_back((right - left) * distance(r));
+                        continue;
+                    }
+                    // Python validates the entire tree once. Check every
+                    // accessed branch here as this binding is callable directly.
+                    if (child <= node || child > nodes - 8 || (child - 1) % 8 != 0)
+                        throw std::invalid_argument("Invalid leaf child pointer");
+                    std::array<double, 5> cuts{left, right, right, right, right};
+                    for (int k = 0; k < 3; ++k) {
+                        const double center = points(node, k);
+                        if (!std::isfinite(center)) throw std::invalid_argument("Invalid leaf split point");
+                        if (delta[k] != 0)
+                            cuts[k + 1] = std::clamp((center - origin[k]) / delta[k], left, right);
+                    }
+                    std::sort(cuts.begin() + 1, cuts.end() - 1);
+                    // Push far intervals first. Ties choose the high half
+                    // along each axis, ordered by xyz bits as in LeafGrid.
+                    for (int j = 4; j > 0; --j) {
+                        const double l = cuts[j - 1], h = cuts[j];
+                        if (h - l <= 8 * std::numeric_limits<double>::epsilon()) continue;
+                        const double t = (l + h) * 0.5;
+                        int octant = 0;
+                        for (int k = 0; k < 3; ++k)
+                            octant = 2 * octant + (offset(origin[k], t, delta[k]) >= points(node, k));
+                        pending.push_back({child + octant, l, h});
+                    }
+                }
+            };
+            if (!grid->trace(from, to, distance(r), visit)) return std::nullopt;
+            boundaries(r + 1) = static_cast<py::ssize_t>(ids.size());
+        }
+    }
+    const auto hits = boundaries(n);
+    return py::make_tuple(py::make_tuple(Nodes(hits, ids.data())), Array(hits, lengths.data()), offsets, distances);
+}
+
 }  // namespace
 
 void register_grid_projection(py::module_& m) {
+    m.def("leaf_segments", &leaf_segments,
+          "Return ordered adaptive leaf indices, lengths, offsets and ray distances, or None for fallback.",
+          py::arg("edges").noconvert(), py::arg("periodic"), py::arg("centers").noconvert(),
+          py::arg("first_child").noconvert(), py::arg("leaf_index").noconvert(),
+          py::arg("start").noconvert(), py::arg("end").noconvert());
     m.def("grid_segments", &grid_segments,
           "Return ordered Cartesian indices, lengths, ray offsets and distances, or None for NumPy fallback.",
           py::arg("edges").noconvert(), py::arg("order"), py::arg("rightmost"), py::arg("periodic"),

@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 from copy import deepcopy
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -17,7 +18,7 @@ from ._gas import gas_scalar, gas_volume
 from .observables import _grid
 from .species import check_gas_input
 
-__all__ = ["XRayBands", "xray_band_table"]
+__all__ = ["XRayBands", "apec_band_table", "xray_band_table", "xray_emissivity"]
 
 _KEV = units.Unit("keV").ratio("erg")
 _SPECTRAL = "erg cm^3 s^-1 keV^-1"
@@ -62,6 +63,22 @@ def xray_band_table(
     Photon rates integrate the reciprocal photon energy over each overlap.
     The returned plain mapping is small enough to retain in recipe keys.
     """
+    return _compress(
+        temperature, energy_edges, emissivity, bands, hydrogen_density, metal_emissivity, redshift, apec=False
+    )
+
+
+def _compress(
+    temperature: Any,
+    energy_edges: Any,
+    emissivity: Any,
+    bands: Mapping[str, Any] | None,
+    hydrogen_density: Any,
+    metal_emissivity: Any,
+    redshift: float,
+    *,
+    apec: bool,
+) -> dict[str, Any]:
     t = _axis(temperature, "K", "temperature")
     e = _axis(energy_edges, "keV", "energy_edges")
     nh = None if hydrogen_density is None else _axis(hydrogen_density, "cm^-3", "hydrogen_density")
@@ -94,8 +111,14 @@ def xray_band_table(
             raise ValueError(f"Source-frame band {name!r} falls outside the energy table.")
         start = np.maximum(lo, e[:-1])
         width = np.maximum(0.0, np.minimum(hi, e[1:]) - start)
-        weights = np.column_stack((width, np.log1p(width / start) / _KEV))
+        if apec:
+            photon = width / (0.5 * (e[:-1] + e[1:]) * _KEV)
+        else:
+            photon = np.log1p(width / start) / _KEV
+        weights = np.column_stack((width, photon))
         coeff = np.concatenate([spec @ weights for spec in spectra], axis=-1)
+        if not np.isfinite(coeff).all():
+            raise ValueError("Integrated spectral coefficients must be finite.")
         data[name] = {"limits_keV": tuple(map(float, bounds)), "coefficients": tuple(map(float, coeff.ravel()))}
     return {
         "temperature_K": tuple(map(float, t)),
@@ -104,6 +127,55 @@ def xray_band_table(
         "metals": metal_emissivity is not None,
         "bands": data,
     }
+
+
+def apec_band_table(
+    path: str | Path, *, bands: Mapping[str, Any] | None = None, redshift: float = 0.0, use_metals: bool = True
+) -> dict[str, Any]:
+    """Read an explicitly supplied local yt-format APEC v3 HDF5 spectrum.
+
+    The optically thin, collisionally ionized plasma coefficients multiply
+    physical electron and hydrogen nucleus number densities. Supply named
+    observed bands in keV (default soft 0.5–2 and hard 2–8). Integration
+    uses source intervals multiplied by 1+redshift. For the photon rates,
+    each overlapping energy channel uses its original midpoint in erg.
+
+    Return a compact table for xray_emissivity or XRayBands. With metals
+    enabled, both require a metallicity in solar units. All coefficients
+    enter the recipe. Neither replay nor evaluation reopens the HDF5 file.
+    """
+    import h5py
+
+    if not isinstance(use_metals, bool):
+        raise TypeError("Use a boolean for use_metals.")
+
+    def read(f: h5py.File, name: str, expected: str) -> np.ndarray:
+        if not isinstance(f.get(name, getlink=True), h5py.HardLink):
+            raise ValueError(f"Expected a local APEC dataset {name}.")
+        ds = f[name]
+        if not isinstance(ds, h5py.Dataset) or ds.is_virtual or ds.external or ds.dtype.kind not in "iuf":
+            raise ValueError(f"Expected embedded numeric values for {name}.")
+        label = ds.attrs.get("units", expected)
+        if isinstance(label, bytes):
+            label = label.decode("ascii")
+        if label != expected:
+            raise ValueError(f"Expected {expected} units for {name}.")
+        return np.asarray(ds[...], dtype=float)
+
+    with h5py.File(path, "r") as f:
+        version = f.attrs.get("version")
+        if not isinstance(version, (int, np.integer)) or version != 3 or "log_nH" in f:
+            raise ValueError("Expected a temperature-only APEC version 3 table.")
+        log_t = read(f, "log_T", "log (K)")
+        edges = read(f, "E", "keV")
+        spectral = "erg*cm**3/s/keV"
+        primordial = read(f, "emissivity_primordial", spectral)
+        metal = read(f, "emissivity_metals", spectral) if use_metals else None
+    with np.errstate(over="ignore", under="ignore", invalid="ignore"):
+        temperature = 10.0**log_t
+    model = _compress(temperature, edges, primordial, bands, None, metal, redshift, apec=True)
+    model["model"] = "apec_v3"
+    return model
 
 
 def _brackets(grid: np.ndarray, values: np.ndarray, name: str) -> tuple[np.ndarray, np.ndarray]:
@@ -116,15 +188,157 @@ def _brackets(grid: np.ndarray, values: np.ndarray, name: str) -> tuple[np.ndarr
 
 
 def _interpolate(
-    coeff: np.ndarray, t: tuple[np.ndarray, np.ndarray], h: tuple[np.ndarray, np.ndarray] | None
+    coeff: np.ndarray, t: tuple[np.ndarray, np.ndarray], h: tuple[np.ndarray, np.ndarray] | None, *, apec: bool
 ) -> np.ndarray:
     i, w = t
     if h is None:
-        return (1 - w) * coeff[i] + w * coeff[i + 1]
+        left, right = coeff[i], coeff[i + 1]
+        result = (1 - w) * left + w * right
+        if apec:
+            # Keep exact tabulated nodes. A zero endpoint cannot be logged.
+            use = (left > 0) & (right > 0) & (w > 0) & (w < 1)
+            fraction = np.broadcast_to(w, use.shape)[use]
+            result[use] = np.exp((1 - fraction) * np.log(left[use]) + fraction * np.log(right[use]))
+        return result
     j, f = h
     low = (1 - w) * coeff[i, j] + w * coeff[i + 1, j]
     high = (1 - w) * coeff[i, j + 1] + w * coeff[i + 1, j + 1]
     return (1 - f) * low + f * high
+
+
+def _rates(
+    coefficients: np.ndarray,
+    t: tuple[np.ndarray, np.ndarray],
+    h: tuple[np.ndarray, np.ndarray] | None,
+    metals: np.ndarray | None,
+    *,
+    apec: bool,
+) -> np.ndarray:
+    if apec and h is not None:
+        raise ValueError("APEC v3 has no density axis.")
+    rates = _interpolate(coefficients, t, h, apec=apec)
+    if metals is None:
+        return rates
+    return rates[:, :2] + metals[:, None] * rates[:, 2:]
+
+
+def _column(field: Any, target: str) -> tuple[np.ndarray, float]:
+    data = np.asarray(field)
+    if data.dtype.kind not in "iuf":
+        raise ValueError("Supply real scalar or array values.")
+    if np.ma.is_masked(field):
+        data = np.ma.asarray(field, dtype=float).filled(np.nan)
+    scale = field.units.ratio(target) if units.has_unit(field) else 1.0
+    return data, float(scale)
+
+
+def _gas_columns(
+    temperature: Any, electron_density: Any, hydrogen_density: Any, metallicity: Any
+) -> list[tuple[np.ndarray, float]]:
+    """Broadcast scalars as zero-stride views. Preserve strided inputs for chunked conversion."""
+    columns = [_column(temperature, "K"), _column(electron_density, "cm^-3"), _column(hydrogen_density, "cm^-3")]
+    if metallicity is not None:
+        columns.append(_column(metallicity, "1"))
+    shapes = {a.shape for a, _ in columns if a.ndim}
+    if len(shapes) > 1:
+        raise ValueError("All non-scalar gas fields must have the same shape.")
+    output_shape = next(iter(shapes), ())
+    return [(np.broadcast_to(a, output_shape), scale) for a, scale in columns]
+
+
+def _is_apec(table: Mapping[str, Any]) -> bool:
+    if "model" not in table:
+        return False
+    if table["model"] != "apec_v3" or table["hydrogen_cm3"] is not None:
+        raise ValueError("Unsupported spectral model or density axis.")
+    return True
+
+
+def xray_emissivity(
+    table: Mapping[str, Any],
+    temperature: Any,
+    electron_density: Any,
+    hydrogen_density: Any,
+    *,
+    band: str = "soft",
+    metallicity: Any = None,
+    bounds: str = "raise",
+    batch_size: int = 262144,
+) -> dict[str, Any]:
+    """Evaluate source-frame energy and photon emission per physical volume.
+
+    Supply a compact apec_band_table or xray_band_table, positive temperature
+    (K), nonnegative electron and hydrogen nucleus densities (cm^-3) and,
+    for a metal table, nonnegative metallicity (Z/Zsun). Scalars broadcast
+    over matching arrays. Batching bounds the size of interpolation buffers.
+
+    APEC uses log coefficients in log T, linearly joining a zero coefficient.
+    Generic spectra retain linear coefficients in log T and optional log nH.
+    Multiply the independently interpolated components by n_e n_H. No volume,
+    distance, absorption, angular or detector factors are included.
+
+    Return energy (erg cm^-3 s^-1), photon (cm^-3 s^-1) and a boolean valid
+    mask. The default raises on invalid samples and out-of-table coordinates.
+    With bounds="nan" both become NaN. With bounds="zero" only physically
+    valid out-of-table coordinates are zeroed. Either replacement sets valid
+    to False. A band outside the tabulated energy grid fails at table creation.
+    """
+    if bounds not in ("raise", "nan", "zero"):
+        raise ValueError("Choose bounds='raise', 'nan' or 'zero'.")
+    if (
+        isinstance(batch_size, (bool, np.timedelta64))
+        or not isinstance(batch_size, (int, np.integer))
+        or batch_size < 1
+    ):
+        raise ValueError("Use a positive integer batch_size.")
+    if not isinstance(table, Mapping) or band not in table.get("bands", {}):
+        raise ValueError("Choose a band from a compressed spectral table.")
+    if table["metals"] != (metallicity is not None):
+        raise ValueError("A metal table and metallicity in solar units must be supplied together.")
+    tg = _axis(table["temperature_K"], "K", "temperature")
+    hg = None if table["hydrogen_cm3"] is None else _axis(table["hydrogen_cm3"], "cm^-3", "hydrogen density")
+    shape = (len(tg),) if hg is None else (len(tg), len(hg))
+    rates = _values(table["bands"][band]["coefficients"], "1", "coefficients").reshape(
+        *shape, 2 if metallicity is None else 4
+    )
+    apec = _is_apec(table)
+    inputs = _gas_columns(temperature, electron_density, hydrogen_density, metallicity)
+    output_shape = inputs[0][0].shape
+    count = inputs[0][0].size
+    energy = np.full(count, np.nan if bounds == "nan" else 0.0)
+    photon = energy.copy()
+    valid = np.empty(count, dtype=bool)
+    for start in range(0, count, int(batch_size)):
+        rows = slice(start, min(start + int(batch_size), count))
+        temp, ne, nh, *extra = [np.asarray(a.flat[rows], dtype=float) * scale for a, scale in inputs]
+        good = np.isfinite(temp) & (temp > 0) & np.isfinite(ne) & (ne >= 0) & np.isfinite(nh) & (nh >= 0)
+        if extra:
+            good &= np.isfinite(extra[0]) & (extra[0] >= 0)
+        if bounds != "nan" and not good.all():
+            raise ValueError("Require finite positive temperature and finite nonnegative densities and metallicity.")
+        good &= (temp >= tg[0]) & (temp <= tg[-1])
+        if hg is not None:
+            good &= (nh >= hg[0]) & (nh <= hg[-1])
+        if bounds == "raise" and not good.all():
+            raise ValueError("Temperature or hydrogen density is outside the spectral table.")
+        valid[rows] = good
+        if not good.any():
+            continue
+        t = _brackets(tg, temp[good], "temperature")
+        h = _brackets(hg, nh[good], "hydrogen density") if hg is not None else None
+        metals = extra[0][good] if extra else None
+        with np.errstate(over="ignore", invalid="ignore"):
+            result = _rates(rates, t, h, metals, apec=apec)
+            result *= (ne[good] * nh[good])[:, None]
+        if not np.isfinite(result).all():
+            raise ValueError("Non-finite X-ray emissivity.")
+        energy[rows][good] = result[:, 0]
+        photon[rows][good] = result[:, 1]
+    return {
+        "energy": SimArray(energy.reshape(output_shape), "erg cm^-3 s^-1"),
+        "photon": SimArray(photon.reshape(output_shape), "cm^-3 s^-1"),
+        "valid": valid.reshape(output_shape),
+    }
 
 
 def _hardness(hard: Any, soft: Any) -> SimArray:
@@ -134,9 +348,10 @@ def _hardness(hard: Any, soft: Any) -> SimArray:
 
 @PropertyBase.dataclass
 class XRayBands(PropertyBase[dict[str, Any]]):
-    """Measure energy and photon luminosities from xray_band_table.
+    """Measure energy and photon luminosities from xray_band_table or apec_band_table.
 
-    Coefficients are interpolated linearly in log T and optional log n_H.
+    Generic coefficients are interpolated linearly in log T and optional log n_H.
+    APEC uses logarithmic coefficients in log T, linear across a zero endpoint.
     Number densities accept field names or matching GasSpecies.field inputs.
     Supply physical number densities and a metallicity in solar units for
     tables with metals. Supply a Cartesian grid for intrinsic brightness
@@ -160,7 +375,8 @@ class XRayBands(PropertyBase[dict[str, Any]]):
         if isinstance(self.bins, CalculatorBase) and self.bins.scope.transforms:
             raise ValueError("Apply transforms to XRayBands or its Pipeline instead of bins.")
         if not isinstance(self.table, Mapping) or not self.table.get("bands"):
-            raise ValueError("Use xray_band_table to supply the spectral coefficients.")
+            raise ValueError("Use xray_band_table or apec_band_table to supply the spectral coefficients.")
+        _is_apec(self.table)
         if self.table["metals"] != (self.metallicity_field is not None):
             raise ValueError("A metal table and metallicity_field must be supplied together.")
         if self.hardness is not None and (
@@ -224,9 +440,7 @@ class XRayBands(PropertyBase[dict[str, Any]]):
             coefficients = _values(band["coefficients"], "1", "coefficients").reshape(
                 *shape, 2 if metals is None else 4
             )
-            rates = _interpolate(coefficients, t, h)
-            if metals is not None:
-                rates = rates[:, :2] + metals[:, None] * rates[:, 2:]
+            rates = _rates(coefficients, t, h, metals, apec=_is_apec(table))
             lum = total(em * rates[:, 0], "erg s^-1")
             photons = total(em * rates[:, 1], "s^-1")
             values = {"luminosity": lum, "photon_luminosity": photons, "limits_keV": band["limits_keV"]}

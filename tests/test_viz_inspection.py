@@ -152,6 +152,9 @@ def leaves(periodic=False):
 def test_adaptive_scene_shares_clipped_paths_with_linear_render(periodic, monkeypatch):
     from pynbodyext.properties import leaf_grid
 
+    # Count individual reference calls here. test_leaf_native checks
+    # the corresponding shared traversal count for native batches.
+    monkeypatch.setattr("pynbodyext.viz.leaves._native_leaf", lambda: None)
     tree = leaves(periodic)
     cam = viz.Camera((1, 0.1, 0.1), (1, 0, 0), (0.4, 0.4), 4, (3, 1), north=(0, 0, 1))
     scene = viz.scene(tree)

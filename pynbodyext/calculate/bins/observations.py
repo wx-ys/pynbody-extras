@@ -199,7 +199,7 @@ class View:
         return self._add("maximum", field, name)
 
     def peak_depth(self, field: str = "values", *, name: str | None = None) -> Self:
-        """Measure the first maximum segment's midpoint in kpc from the requested near endpoint."""
+        """Locate the first maximum in kpc from the near plane, using the midpoint of a flat peak."""
         return self._add("peak_depth", field, name)
 
     def coverage(self, field: str = "values", *, name: str | None = None) -> Self:

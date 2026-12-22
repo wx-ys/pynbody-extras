@@ -45,9 +45,12 @@ from .scenes import Scene, grid, image, interpolate, observe_timeline, prepare_m
 from .storage import HDF5Storage, load
 from .tiles import TileProgress, TileWindow, read_tiles, write_tiles
 from .tracking import GalaxyTrack
+from .xray import XRayMaps, xray_maps
 
 __all__ = [
     "Scene",
+    "XRayMaps",
+    "xray_maps",
     "Panel",
     "PanelGrid",
     "RayLink",

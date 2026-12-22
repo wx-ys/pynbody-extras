@@ -126,7 +126,13 @@ def _dispersion(x: np.ndarray, path: np.ndarray, starts: np.ndarray, counts: np.
 
 
 def _extrema(
-    mode: str, x: np.ndarray, starts: np.ndarray, counts: np.ndarray, lengths: np.ndarray, entry: np.ndarray | None
+    mode: str,
+    x: np.ndarray,
+    starts: np.ndarray,
+    counts: np.ndarray,
+    lengths: np.ndarray,
+    entry: np.ndarray | None,
+    peak_fraction: np.ndarray | None = None,
 ) -> np.ndarray:
     """Resolve ties by traversal order and accumulate depth independently per ray."""
     if mode == "minimum":
@@ -139,7 +145,8 @@ def _extrema(
             peak = np.minimum.reduceat(np.where(matched, np.arange(len(x)), len(x)), starts)
             # Each pair splits the ray at the leading edge of its peak segment.
             prefix = np.add.reduceat(lengths, np.column_stack((starts, peak)).ravel())[::2]
-            depth = np.where(peak == starts, 0.0, prefix) + 0.5 * lengths[peak]
+            fraction = 0.5 if peak_fraction is None else peak_fraction[peak]
+            depth = np.where(peak == starts, 0.0, prefix) + fraction * lengths[peak]
             if entry is not None:
                 depth += entry
             return np.where(np.isfinite(result), depth, np.nan)

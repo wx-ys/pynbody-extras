@@ -116,7 +116,7 @@ and the module that exposes it.
 | [apertures.py](apertures.py) | X-ray and SZ aperture integrals, peaks and centroid shifts | `GasAperture`, `gas_aperture` |
 | [observation.py](observation.py) | Survey geometry, X-ray flux, absorption path and volume | `observation_geometry`, `XRayObservation`, `absorption_path`, `survey_volume`, `xray_observation` |
 | [lensing.py](lensing.py) | Weak lensing convergence and excess surface density | `lensing_geometry`, `LensingMap`, `LensingProfile`, `lensing_map`, `lensing_profile` |
-| [xray.py](xray.py) | Band luminosities, photon rates and hardness ratios | `XRayBands`, `xray_band_table` |
+| [xray.py](xray.py) | Plasma tables, energy and photon emissivities, band luminosities and hardness ratios | `XRayBands`, `apec_band_table`, `xray_band_table`, `xray_emissivity` |
 | [spectroscopy.py](spectroscopy.py) | Spectroscopic-like temperatures and radiation-weighted velocity moments | `SpectroscopicTemperature` |
 | [columns.py](columns.py) | Element and ion columns and area coverage | `ColumnDensity`, `CoveringFraction`, `covering_fraction` |
 | [sightlines.py](sightlines.py) | Columns, velocity distributions, dispersion and rotation measures | `Sightline` |

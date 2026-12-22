@@ -254,14 +254,18 @@ class VoronoiVolume:
         Affine fields and weighted products are integrated within each cell,
         splitting at limiter bounds and weight zeros. Missing values do not
         contribute to coverage. A ray without any usable data has NaN integral
-        and mean. Extrema, peak depth and dispersion require piecewise constant
-        fields. Image rows run from the lower edge upwards.
+        and mean. Dispersion includes the variation within each cell. Extrema
+        include both one-sided limits at cell faces. Depth selects the first
+        maximum, using the midpoint of a flat peak within that cell.
+        Image rows run from the lower edge upwards.
         """
         if isinstance(batch_size, bool) or not isinstance(batch_size, (int, np.integer)) or batch_size < 1:
             raise ValueError("batch_size must be a positive integer.")
         if statistic in ("std", "variance", "minimum", "maximum", "peak_depth", "weight_integral"):
             from ._observation import observe
 
+            if weight_field is not None and statistic in ("minimum", "maximum", "peak_depth"):
+                raise ValueError(f"{statistic} does not accept a weight.")
             spec = (statistic, statistic, field, weight_field)
             images, _ = observe(self, camera, (spec,), None, None, int(batch_size))
             return images[statistic]

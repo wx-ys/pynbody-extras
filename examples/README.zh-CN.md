@@ -47,6 +47,14 @@ uv run --no-sync python examples/viz_tracking_movie.py --output tracking.mp4
 uv run --no-sync python examples/viz_timeline.py --output timeline.png
 ```
 
+## 合成 X 射线面亮度
+
+[三能带示例](viz_xray.py)需要本地 APEC v3 表和物理中心坐标。温度、适用范围及理想光子计数见[相机指南](../docs/xray_maps.zh-CN.md)。
+
+```sh
+uv run --no-sync python examples/viz_xray.py snapdir_099 apec_emissivity_v3.h5 --center 1000 2000 3000 --output gas-xray.png
+```
+
 ## 渲染 AREPO 快照
 
 在周期宇宙学快照中[绘制气体运动学图](viz_arepo.py)。将示例目录、中心坐标（物理 kpc）

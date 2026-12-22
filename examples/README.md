@@ -52,6 +52,14 @@ single observation with simultaneous physical projections.
 uv run --no-sync python examples/viz_timeline.py --output timeline.png
 ```
 
+## Synthesize X-ray surface brightness
+
+The [three-band example](viz_xray.py) needs a local APEC v3 table and physical center. See the [camera guide](../docs/xray_maps.md) for the temperature model, validity range and ideal photon counts.
+
+```sh
+uv run --no-sync python examples/viz_xray.py snapdir_099 apec_emissivity_v3.h5 --center 1000 2000 3000 --output gas-xray.png
+```
+
 ## Render an AREPO snapshot
 
 [Map gas kinematics](viz_arepo.py) in a periodic cosmological snapshot. Replace

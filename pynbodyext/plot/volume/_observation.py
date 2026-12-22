@@ -12,7 +12,7 @@ from pynbodyext.plot.image import ImageData
 from pynbodyext.util.rays import _prepare
 
 from ._reduce import reduce_projections
-from .gradients import _midpoints, _moments
+from .gradients import _Chords, _midpoints, _moments
 from .render import _entry_depths, _grid_trace, _render_batches
 
 if TYPE_CHECKING:
@@ -42,17 +42,27 @@ def _affine(
     """Evaluate exact limited moments on the original mesh, even for an opaque render."""
     (ids,), lengths, offsets, _ = batch
     mid, direction = _midpoints(*rays, lengths, offsets)
+    chords = _Chords(mesh._index, ids, mid, direction, lengths)
+    extrema = {}
+    dispersions = {}
     for out, statistic, key, weight in specs:
+        if statistic in ("minimum", "maximum", "peak_depth"):
+            if key not in extrema:
+                extrema[key] = chords.extrema(samples[key], mesh._gradients[key], offsets)
+            outputs[out][rows] = extrema[key][statistic]
+            continue
+        model = mesh._gradients.get(key)
+        weights = None if weight is None else samples[weight]
+        weight_model = None if weight is None else mesh._gradients.get(weight)
+        if statistic in ("std", "variance"):
+            pair = key, weight
+            if pair not in dispersions:
+                dispersions[pair] = chords.dispersion(samples[key], model, weights, weight_model, offsets)
+            sigma = dispersions[pair]
+            outputs[out][rows] = sigma if statistic == "std" else sigma**2
+            continue
         numerator, path = _moments(
-            mesh._index,
-            ids,
-            mid,
-            direction,
-            lengths,
-            samples[key],
-            mesh._gradients.get(key),
-            None if weight is None else samples[weight],
-            None if weight is None else mesh._gradients.get(weight),
+            mesh._index, ids, mid, direction, lengths, samples[key], model, weights, weight_model
         )
         support = np.add.reduceat(path, offsets[:-1])
         if statistic == "weight_integral":
@@ -109,8 +119,6 @@ def observe(
         _, statistic, key, weight = spec
         # Coverage describes the finite cell path, independently of any reconstruction.
         if mesh is not None and statistic != "coverage" and (key in mesh._gradients or weight in mesh._gradients):
-            if statistic not in ("integral", "mean", "weight_integral"):
-                raise ValueError(f"{statistic} is unavailable for reconstructed fields or weights.")
             affine.append(spec)
         else:
             ordinary.append(spec)

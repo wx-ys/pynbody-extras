@@ -146,18 +146,19 @@ def test_dispersion_retains_small_weights_and_representable_large_values():
     np.testing.assert_allclose(result[0], [1e-10, 1e308], rtol=1e-13, atol=0)
 
 
-def test_reconstruction_support_and_unsupported_modes():
+def test_reconstructed_weight_and_unweighted_extrema():
     cam = viz.Camera((0, 0, 0), (0, 0, 1), 1, 2, (3, 2))
     mesh = viz.VoronoiVolume([[0, 0, 0]], v=[4.0], w=[0.0])
     mesh = mesh.with_gradients(gradients={"w": [[0, 0, 2]]}, limit=False)
     # Positive part of w = 2z on [-1, 1] integrates to one.
     view = viz.view(cam).weight_integral("v", weight="w").std("v")
     np.testing.assert_allclose(view.apply(mesh).image("v_weight_integral").data, 1)
-    for bad in (viz.view(cam).peak_depth("w"), viz.view(cam).variance("v", weight="w")):
-        with pytest.raises(ValueError, match="reconstruct"):
-            bad.apply(mesh)
-        with pytest.raises(ValueError, match="reconstruct"):
-            bad.mean("v").apply(mesh)
+    for single, name, expected in (
+        (viz.view(cam).peak_depth("w"), "w_peak_depth", 2.0),
+        (viz.view(cam).variance("v", weight="w"), "v_variance", 0.0),
+    ):
+        np.testing.assert_allclose(single.apply(mesh).image(name).data, expected)
+        np.testing.assert_allclose(single.mean("v").apply(mesh).image(name).data, expected)
     with pytest.raises(ValueError, match="weight"):
         viz.View(cam, (("bad", "minimum", "v", "w"),))
     with pytest.raises(ValueError, match="distinct"):

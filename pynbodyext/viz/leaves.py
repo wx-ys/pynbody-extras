@@ -1,6 +1,6 @@
 """Feed adaptive leaf crossings to the shared camera reductions and gas renderer."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any
 
 import numpy as np
@@ -11,8 +11,14 @@ from pynbodyext.plot.image import ImageData
 from pynbodyext.plot.volume import Camera, RenderResult, TransferFunction
 from pynbodyext.plot.volume._observation import observe
 from pynbodyext.plot.volume.render import _Segments
+from pynbodyext.plot.volume.transfer import _volume_kernel
 from pynbodyext.properties import leaf_grid
 from pynbodyext.util.arrays import lengths_in_kpc
+
+
+def _native_leaf() -> Callable[..., _Segments | None] | None:
+    """Older extensions retain the scalar Python traversal."""
+    return _volume_kernel("leaf_segments")
 
 
 def _check_centers(lo: np.ndarray, hi: np.ndarray, centers: np.ndarray, first: np.ndarray) -> None:
@@ -72,9 +78,10 @@ class LeafVolume:
             lower=lo.copy(),
             upper=hi.copy(),
             node_center=centers.copy(),
-            first_child=first.copy(),
-            leaf_index=index.copy(),
+            first_child=first.astype(np.intp),
+            leaf_index=index.astype(np.intp),
         )
+        self._edges = tuple(np.array(pair) for pair in zip(lo, hi, strict=True))
         self.names = tuple(
             k
             for k, v in source.items()
@@ -90,6 +97,19 @@ class LeafVolume:
 
     def _segments(self, camera: Camera, first: int, stop: int) -> _Segments:
         starts, ends = camera.rays(first, stop)
+        kernel = _native_leaf()
+        if kernel is not None:
+            result = kernel(
+                self._edges,
+                bool(self.tree["periodic"]),
+                self.tree["node_center"],
+                self.tree["first_child"],
+                self.tree["leaf_index"],
+                starts,
+                ends,
+            )
+            if result is not None:
+                return result
         rays = [leaf_grid._trace(self.tree, a, b) for a, b in zip(starts, ends, strict=True)]
         lengths = np.concatenate([ray.length for ray in rays])
         ids = np.concatenate([ray.indices[:, 0] for ray in rays])
@@ -110,7 +130,7 @@ class LeafVolume:
         if transfer is not None:
             names.update(transfer.fields)
         fields = {k: self.column(k) for k in names}
-        bounds = {"axes": tuple("xyz"), "edges": tuple(zip(self.tree["lower"], self.tree["upper"], strict=True))}
+        bounds = {"axes": tuple("xyz"), "edges": self._edges}
         images, frame = observe(
             fields,
             request.camera,

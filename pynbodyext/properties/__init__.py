@@ -120,7 +120,7 @@ from .velocity_spectrum import DensityVelocitySpectrum, density_velocity_spectru
 from .voronoi import VoronoiMeasurement
 from .windows import EventStack, EventWindow, event_windows, quenching_events, stack_events
 from .winds import WindProfile
-from .xray import XRayBands, xray_band_table
+from .xray import XRayBands, apec_band_table, xray_band_table, xray_emissivity
 
 __all__ = [
     # Particle measurements and dynamics
@@ -267,7 +267,9 @@ __all__ = [
     "lensing_map",
     "lensing_profile",
     "XRayBands",
+    "apec_band_table",
     "xray_band_table",
+    "xray_emissivity",
     "SpectroscopicTemperature",
     "ColumnDensity",
     "CoveringFraction",

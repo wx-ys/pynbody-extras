@@ -113,7 +113,7 @@ moments, axes = result.value["frame"]
 | [apertures.py](apertures.py) | X 射线与 SZ 孔径积分、峰位和质心偏移 | `GasAperture`、`gas_aperture` |
 | [observation.py](observation.py) | 观测几何、X 射线通量、吸收程和视场体积 | `observation_geometry`、`XRayObservation`、`absorption_path`、`survey_volume`、`xray_observation` |
 | [lensing.py](lensing.py) | 弱透镜会聚图和超额面密度 | `lensing_geometry`、`LensingMap`、`LensingProfile`、`lensing_map`、`lensing_profile` |
-| [xray.py](xray.py) | 多能段光度、光子率和硬度比 | `XRayBands`、`xray_band_table` |
+| [xray.py](xray.py) | 等离子体光谱表、能量和光子发射率、多能段光度与硬度比 | `XRayBands`、`apec_band_table`、`xray_band_table`、`xray_emissivity` |
 | [spectroscopy.py](spectroscopy.py) | 类光谱温度与辐射加权速度矩 | `SpectroscopicTemperature` |
 | [columns.py](columns.py) | 元素与离子柱密度和面积覆盖率 | `ColumnDensity`、`CoveringFraction`、`covering_fraction` |
 | [sightlines.py](sightlines.py) | 视线柱密度、速度分布、色散量与旋转量 | `Sightline` |

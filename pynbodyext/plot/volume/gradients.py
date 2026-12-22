@@ -12,6 +12,7 @@ from pynbodyext.util.arrays import lengths_in_kpc
 from pynbodyext.util.voronoi import VoronoiIndex
 
 from . import transfer
+from ._reduce import _dispersion, _extrema
 
 
 def _relative(delta: np.ndarray, side: np.ndarray | None) -> np.ndarray:
@@ -206,9 +207,15 @@ class _Profile:
     low: np.ndarray | None
     high: np.ndarray | None
 
-    def evaluate(self, t: Any) -> np.ndarray:
-        result = self.center if self.change is None else self.center + self.change * t
-        return result if self.low is None else np.clip(result, self.low, self.high)
+    def evaluate(self, t: Any, ids: slice | np.ndarray | None = None) -> np.ndarray:
+        if ids is None:
+            ids = slice(None)
+        result = self.center[ids]
+        if self.change is not None:
+            result = result + self.change[ids] * t
+        if self.low is not None:
+            result = np.clip(result, self.low[ids], None if self.high is None else self.high[ids])
+        return result
 
     def crossings(self) -> list[np.ndarray]:
         points = []
@@ -220,6 +227,121 @@ class _Profile:
                     )
                     points.append(np.clip(t, -1.0, 1.0))
         return points
+
+    def peak_fraction(self, near: np.ndarray, far: np.ndarray) -> np.ndarray:
+        """Return the midpoint of the maximum plateau, or the extreme endpoint."""
+        if self.change is None:
+            return np.full_like(self.center, 0.5)
+        if self.high is None:
+            return (1 + np.sign(self.change)) / 2
+        # The high limiter is crossed at t. On a rising chord the maximum
+        # extends from t to +1, on a falling chord from -1 to t.
+        t = self.crossings()[-1]
+        return np.where(far > near, (3 + t) / 4, np.where(far < near, (1 + t) / 4, 0.5))
+
+
+def _origin(sample: np.ndarray, starts: np.ndarray) -> np.ndarray:
+    """Remove a common bulk offset before adding sub-ulp field variations.
+
+    Restrict the translation to samples within a factor of two, where
+    subtraction is exact. A wider range can include opposite float limits.
+    """
+    finite = np.isfinite(sample)
+    low = np.minimum.reduceat(np.where(finite, sample, np.inf), starts)
+    high = np.maximum.reduceat(np.where(finite, sample, -np.inf), starts)
+    similar = (low >= 0.5 * high) | (high <= 0.5 * low)
+    return np.where(np.isfinite(low) & similar, low, 0.0)
+
+
+@dataclass(frozen=True, slots=True)
+class _Chords:
+    """The same physical path for all reconstructed fields in a batch."""
+
+    index: VoronoiIndex
+    ids: np.ndarray
+    mid: np.ndarray
+    direction: np.ndarray
+    lengths: np.ndarray
+
+    def profile(
+        self, data: np.ndarray, fit: LinearField | None, *, positive: bool = False, origin: np.ndarray | None = None
+    ) -> _Profile:
+        change = low = high = None
+        finite = np.isfinite(data)
+        base = np.where(finite, data, 0.0)
+        if origin is not None:
+            base = base - origin
+        if fit is not None:
+            base = fit._raw(self.index, base, self.ids, self.mid)
+            change = np.einsum("ij,ij->i", fit.gradient[self.ids], self.direction) * (0.5 * self.lengths)
+            if fit.bounds is not None:
+                low, high = fit.bounds[self.ids].T
+                low = np.where(finite, low, 0.0)
+                high = np.where(finite, high, 0.0)
+                if origin is not None:
+                    low, high = low - origin, high - origin
+        if positive:
+            low = np.zeros_like(data) if low is None else np.maximum(low, 0.0)
+            if high is not None:
+                high = np.maximum(high, 0.0)
+        return _Profile(base, change, low, high)
+
+    def extrema(self, sample: np.ndarray, model: LinearField, offsets: np.ndarray) -> dict[str, np.ndarray]:
+        """Include both one-sided limits at discontinuous cell boundaries."""
+        starts, counts = offsets[:-1], np.diff(offsets)
+        origin = _origin(sample, starts)
+        f = self.profile(sample, model, origin=np.repeat(origin, counts))
+        near, far = f.evaluate(-1), f.evaluate(1)
+        finite = np.isfinite(sample)
+        low = np.where(finite, np.minimum(near, far), np.nan)
+        high = np.where(finite, np.maximum(near, far), np.nan)
+        args = starts, counts, self.lengths, None
+        return {
+            "minimum": _extrema("minimum", low, *args) + origin,
+            "maximum": _extrema("maximum", high, *args) + origin,
+            "peak_depth": _extrema("peak_depth", high, *args, peak_fraction=f.peak_fraction(near, far)),
+        }
+
+    def dispersion(
+        self,
+        sample: np.ndarray,
+        model: LinearField | None,
+        weights: np.ndarray | None,
+        weight_model: LinearField | None,
+        offsets: np.ndarray,
+    ) -> np.ndarray:
+        """Integrate the central moment, including variation within each chord."""
+        starts, counts = offsets[:-1], np.diff(offsets)
+        valid = np.isfinite(sample)
+        if weights is not None:
+            valid &= np.isfinite(weights)
+        span = np.where(valid, self.lengths, 0.0)
+        w = self.profile(np.ones_like(sample) if weights is None else weights, weight_model, positive=True)
+        if weights is not None:
+            supported = valid & ((w.evaluate(-1) > 0) | (w.evaluate(1) > 0))
+            sample = np.where(supported, sample, np.nan)
+        origin = _origin(sample, starts)
+        f = self.profile(sample, model, origin=np.repeat(origin, counts))
+        # On each interval w*f^2 is at most cubic, so two Gauss nodes
+        # integrate it exactly. Keep them in ray order for centered reduction.
+        cuts = [t for t in f.crossings() + w.crossings() if np.any(np.abs(t) < 1)]
+        ids: slice | np.ndarray = slice(None)
+        left, right = -np.ones_like(span), np.ones_like(span)
+        if cuts:
+            # A few clipped cells need extra pieces. Avoid reserving the
+            # worst-case ten nodes for every chord in the batch.
+            bounds = np.column_stack((left, *cuts, right))
+            bounds.sort(axis=1)
+            ids, i = np.nonzero(bounds[:, 1:] > bounds[:, :-1])
+            left, right = bounds[ids, i], bounds[ids, i + 1]
+            counts = np.add.reduceat(np.bincount(ids), starts)
+            starts = np.cumsum(counts) - counts
+        middle, radius = (left + right) / 2, (right - left) / 2
+        a, b = middle - radius / np.sqrt(3), middle + radius / np.sqrt(3)
+        values = np.column_stack((f.evaluate(a, ids), f.evaluate(b, ids)))
+        path = np.column_stack((w.evaluate(a, ids), w.evaluate(b, ids)))
+        path *= (0.5 * span[ids] * radius)[:, None]
+        return _dispersion(values.ravel(), path.ravel(), starts * 2, counts * 2)
 
 
 def _moments(
@@ -252,30 +374,15 @@ def _moments(
             numerator, path = result
             return numerator, path
 
-    def profile(data: np.ndarray, fit: LinearField | None, positive: bool) -> _Profile:
-        change = low = high = None
-        base = np.where(np.isfinite(data), data, 0.0)
-        if fit is not None:
-            base = fit._raw(index, base, ids, mid)
-            change = np.einsum("ij,ij->i", fit.gradient[ids], direction) * (0.5 * lengths)
-            if fit.bounds is not None:
-                low, high = fit.bounds[ids].T
-                low = np.where(np.isfinite(data), low, 0.0)
-                high = np.where(np.isfinite(data), high, 0.0)
-        if positive:
-            low = np.zeros_like(data) if low is None else np.maximum(low, 0.0)
-            if high is not None:
-                high = np.maximum(high, 0.0)
-        return _Profile(base, change, low, high)
-
+    chords = _Chords(index, ids, mid, direction, lengths)
     valid = np.isfinite(sample)
     if weights is not None:
         valid &= np.isfinite(weights)
     span = np.where(valid, lengths, 0.0)
-    f = profile(sample, model, False)
+    f = chords.profile(sample, model)
     if weights is None and f.low is None:
         return f.center * span, span
-    w = profile(np.ones_like(sample) if weights is None else weights, weight_model, True)
+    w = chords.profile(np.ones_like(sample) if weights is None else weights, weight_model, positive=True)
     cuts = f.crossings() + w.crossings()
     points = list(np.sort(cuts, axis=0)) if cuts else []
     total, integral = np.zeros_like(span), np.zeros_like(span)
