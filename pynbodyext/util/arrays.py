@@ -50,11 +50,34 @@ else:
 __all__ = ["get_array", "has_array", "match_ids"]
 
 
+def array_unit_source(values: Any) -> Any:
+    """Find the owner of a column's units before NumPy strips metadata.
+
+    A MaskedArray can hide its underlying SimArray. Read the mask from
+    the original input. Only inspect Python sequences element by element.
+    """
+    import numpy as np
+    from pynbody import units
+
+    if np.ma.isMaskedArray(values) and not units.has_unit(values):
+        return values.data
+    if isinstance(values, (list, tuple)):
+        for item in values:
+            if units.has_unit(item) or units.is_unit(item) or np.ma.isMaskedArray(item):
+                raise ValueError("Supply units and masks on the whole array instead of individual entries.")
+            if isinstance(item, (list, tuple)):
+                array_unit_source(item)
+    return values
+
+
 def scalar_in_units(value: Any, target: Any, name: str, **context: float) -> float:
     """Validate a finite scalar and convert an explicit unit to the target frame."""
     import numpy as np
     from pynbody import units
 
+    if np.ma.is_masked(value):
+        raise ValueError(f"{name} cannot be masked.")
+    value = array_unit_source(value)
     if isinstance(value, str):
         value = units.Unit(value)
     if units.has_units(value) or units.is_unit(value):
@@ -205,9 +228,11 @@ def lengths_in_kpc(values: Any) -> np.ndarray:
     if np.ma.is_masked(values):
         raise ValueError("Positions and grid edges cannot be masked.")
     if isinstance(values, (list, tuple)) and any(
-        isinstance(v, str) or units.has_unit(v) or units.is_unit(v) for v in values
+        isinstance(v, str) or units.has_unit(v) or units.is_unit(v) or np.ma.isMaskedArray(v) for v in values
     ):
         values = [scalar_in_units(v, "kpc", "coordinate") for v in values]
+    else:
+        values = array_unit_source(values)
     values = values.in_units("kpc") if units.has_unit(values) else values
     if np.asarray(values).dtype.kind not in "iuf" or not np.isfinite(values).all():
         raise ValueError("Positions and grid edges must be finite real lengths.")

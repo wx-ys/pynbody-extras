@@ -193,9 +193,17 @@ def _stats(c: _Chords, data: np.ndarray, weight: np.ndarray | None) -> dict[str,
     if weight is not None:
         w *= np.asarray(weight)[index][valid]
     usable = np.isfinite(w) & (w > 0)
-    total = w[usable].sum()
-    mean = np.average(x[usable], weights=w[usable]) if total else np.nan
-    variance = np.average((x[usable] - mean) ** 2, weights=w[usable]) if total else np.nan
+    weights = w[usable]
+    total = weights.sum()
+    mean = variance = np.nan
+    if total:
+        values = x[usable]
+        mean = np.average(values, weights=weights)
+        # The mean may round to one of two adjacent floats. Center before
+        # averaging so this rounding does not masquerade as dispersion.
+        residual = values - values[np.argmax(weights)]
+        residual -= np.average(residual, weights=weights)
+        variance = np.average(residual**2, weights=weights)
     return {
         "geometric_length": c.length.sum(),
         "valid_length": length.sum(),
@@ -311,9 +319,12 @@ def _image_batch(
         batch = output if output is not None else {k: np.empty(len(start)) for k in _units(data, weight)}
         replay = np.arange(len(start))
     else:
-        # The variance changes quadratically with a rounding error in the
-        # weighted mean. Retain NumPy's summation order if a few dozen ulps
-        # of mean could affect variance at 1e-14 (absolute or relative).
+        from pynbodyext import _native
+
+        if getattr(_native, "grid_projection_centered_variance", False):
+            return batch
+        # Older extensions form deviations from the rounded mean. Replay
+        # those rays where its uncertainty could affect the variance.
         error = (64 * np.finfo(float).eps) * np.abs(batch["mean"])
         replay = np.flatnonzero(error > 1e-7 * np.maximum(1.0, np.sqrt(batch["variance"])))
     for row in replay:

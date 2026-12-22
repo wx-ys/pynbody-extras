@@ -302,6 +302,60 @@ class _Chords:
             "peak_depth": _extrema("peak_depth", high, *args, peak_fraction=f.peak_fraction(near, far)),
         }
 
+    def _split(
+        self, f: _Profile, w: _Profile, offsets: np.ndarray
+    ) -> tuple[slice | np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+        """Subdivide only at actual limiter crossings, keeping original ray order."""
+        starts, counts = offsets[:-1], np.diff(offsets)
+        cuts = [t for t in f.crossings() + w.crossings() if np.any(np.abs(t) < 1)]
+        ids: slice | np.ndarray = slice(None)
+        left, right = -np.ones_like(self.lengths), np.ones_like(self.lengths)
+        if cuts:
+            # A few clipped cells need extra pieces. Avoid reserving the
+            # worst-case ten nodes for every chord in the batch.
+            bounds = np.column_stack((left, *cuts, right))
+            bounds.sort(axis=1)
+            ids, i = np.nonzero(bounds[:, 1:] > bounds[:, :-1])
+            left, right = bounds[ids, i], bounds[ids, i + 1]
+            counts = np.add.reduceat(np.bincount(ids), starts)
+            starts = np.cumsum(counts) - counts
+        return ids, left, right, starts, counts
+
+    def pieces(
+        self,
+        sample: np.ndarray,
+        model: LinearField | None,
+        weights: np.ndarray | None,
+        weight_model: LinearField | None,
+        offsets: np.ndarray,
+    ) -> tuple[tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray], np.ndarray]:
+        """Return centered endpoints, scaled weights, ray offsets and bulk field values."""
+        w = self.profile(np.ones_like(sample) if weights is None else weights, weight_model, positive=True)
+        valid = np.isfinite(sample)
+        if weights is not None:
+            valid &= np.isfinite(weights)
+        supported = valid & ((w.evaluate(-1) > 0) | (w.evaluate(1) > 0))
+        # A bulk offset protects small gradients. A ramp that crosses zero
+        # must stay in its original coordinates to resolve its extreme tails.
+        f = self.profile(sample, model)
+        origin = _origin(np.where(supported, sample, np.nan), offsets[:-1])
+        if origin.any():
+            bulk = np.repeat(origin, np.diff(offsets))
+            excursion = np.maximum(abs(f.evaluate(-1) - bulk), abs(f.evaluate(1) - bulk))
+            peak = np.maximum.reduceat(np.where(supported, excursion, 0.0), offsets[:-1])
+            origin = np.where(peak <= 0.5 * abs(origin), origin, 0.0)
+            if origin.any():
+                f = self.profile(sample, model, origin=np.repeat(origin, np.diff(offsets)))
+        ids, left, right, starts, _ = self._split(f, w, offsets)
+        span = 0.5 * (right - left) * np.where(valid, self.lengths, 0.0)[ids]
+        return (
+            f.evaluate(left, ids),
+            f.evaluate(right, ids),
+            span * w.evaluate(left, ids),
+            span * w.evaluate(right, ids),
+            np.concatenate((starts, [len(left)])).astype(np.intp, copy=False),
+        ), origin
+
     def dispersion(
         self,
         sample: np.ndarray,
@@ -324,18 +378,7 @@ class _Chords:
         f = self.profile(sample, model, origin=np.repeat(origin, counts))
         # On each interval w*f^2 is at most cubic, so two Gauss nodes
         # integrate it exactly. Keep them in ray order for centered reduction.
-        cuts = [t for t in f.crossings() + w.crossings() if np.any(np.abs(t) < 1)]
-        ids: slice | np.ndarray = slice(None)
-        left, right = -np.ones_like(span), np.ones_like(span)
-        if cuts:
-            # A few clipped cells need extra pieces. Avoid reserving the
-            # worst-case ten nodes for every chord in the batch.
-            bounds = np.column_stack((left, *cuts, right))
-            bounds.sort(axis=1)
-            ids, i = np.nonzero(bounds[:, 1:] > bounds[:, :-1])
-            left, right = bounds[ids, i], bounds[ids, i + 1]
-            counts = np.add.reduceat(np.bincount(ids), starts)
-            starts = np.cumsum(counts) - counts
+        ids, left, right, starts, counts = self._split(f, w, offsets)
         middle, radius = (left + right) / 2, (right - left) / 2
         a, b = middle - radius / np.sqrt(3), middle + radius / np.sqrt(3)
         values = np.column_stack((f.evaluate(a, ids), f.evaluate(b, ids)))

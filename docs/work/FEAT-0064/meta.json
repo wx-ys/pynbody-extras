@@ -1,0 +1,19 @@
+{
+  "id": "FEAT-0064",
+  "type": "feature",
+  "status": "review",
+  "title_en": "Query shared sightline statistics and stabilize physical diagnostics",
+  "title_zh": "统一视线统计查询并修复物理诊断边界问题",
+  "owner": "",
+  "issue": 0,
+  "created": "2026-12-23",
+  "updated": "2026-12-23",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": ["FEAT-0062", "FEAT-0063"],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

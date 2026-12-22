@@ -243,8 +243,17 @@ def norm_from_stretch(
     # is wrapped into the data range; the norm then reproduces ``normalize`` exactly,
     # including its clamping, which is what makes the colour bar truthful.
     span = float(vmax) - float(vmin)
-    to_stretched = lambda value: forward((np.asarray(value, dtype=float) - vmin) / span)  # noqa: E731
-    from_stretched = lambda position: vmin + inverse(np.asarray(position, dtype=float)) * span  # noqa: E731
+
+    # The colour bar also calls the transforms directly on layout coordinates
+    # below vmin. Continue linearly there so log and sqrt stay invertible.
+    def to_stretched(value: ArrayLike) -> np.ndarray:
+        unit = (np.asarray(value, dtype=float) - vmin) / span
+        return np.where(unit < 0, unit, forward(np.maximum(unit, 0)))
+
+    def from_stretched(position: ArrayLike) -> np.ndarray:
+        unit = np.asarray(position, dtype=float)
+        return vmin + np.where(unit < 0, unit, inverse(np.maximum(unit, 0))) * span
+
     return mcolors.FuncNorm(functions=(to_stretched, from_stretched), vmin=vmin, vmax=vmax, clip=True)
 
 

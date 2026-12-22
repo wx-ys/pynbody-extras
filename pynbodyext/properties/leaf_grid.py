@@ -9,6 +9,7 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import Param, PropertyBase
+from pynbodyext.util.arrays import array_unit_source
 
 from ._neighbourhood import check_integer
 from .fields import _accumulate, _kernel_pairs, _lengths, _mean, _physical_unit, _points, _read, _scale, _stencil
@@ -194,12 +195,13 @@ def _pairs(tree: _Grid, xyz: np.ndarray, smooth: Any) -> Iterator[tuple[np.ndarr
 
 
 def _column(values: Any, n: int) -> tuple[np.ndarray, Any]:
+    source = array_unit_source(values)
     raw = np.asarray(values)
     if raw.shape[:1] != (n,) or raw.dtype.kind not in "iuf" or np.ma.is_masked(values) or not np.isfinite(raw).all():
         raise ValueError("Supply a finite field for every particle.")
-    unit = _unit(values)
+    unit = _unit(source)
     physical = _physical_unit(unit)
-    context = values.conversion_context() if hasattr(values, "conversion_context") else {}
+    context = source.conversion_context() if hasattr(source, "conversion_context") else {}
     return np.asarray(raw, dtype=float) * unit.ratio(physical, **context), physical
 
 

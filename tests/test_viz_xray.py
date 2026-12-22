@@ -79,6 +79,15 @@ def test_excluded_sites_retain_geometry():
     np.testing.assert_allclose(cut.temperature["soft"].data, 1e6)
 
 
+def test_camera_rejects_nested_units_and_converts_wrapped_density():
+    density = SimArray([2e6, 1e6], "m^-3")
+    expected = project().energy["soft"].data
+    for column in (density, np.ma.array(density, mask=False)):
+        np.testing.assert_allclose(project(electron_density=column).energy["soft"].data, expected)
+    with pytest.raises(ValueError, match="unit"):
+        project(electron_density=[SimArray(2e6, "m^-3"), SimArray(1e6, "m^-3")])
+
+
 def test_radial_counts_respect_detector_order_and_no_extra_distance_factor():
     cam = viz.Camera.panorama((0, 0, 0), (0, 0, 1), 2, (7, 5))
     sky = project(camera=cam, electron_density=[1, 1])

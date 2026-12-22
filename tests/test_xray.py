@@ -29,6 +29,25 @@ def shifted(path):
     return apec_band_table(path, bands={"soft": SimArray([500.0, 1000.0], "eV")}, redshift=1.0)
 
 
+def test_nested_units_rejected_before_xray_conversion(spectrum):
+    with pytest.raises(ValueError, match="unit"):
+        apec_band_table(spectrum, bands={"soft": (SimArray(0.5, "keV"), SimArray(1.0, "keV"))})
+    with pytest.raises(ValueError, match="unit"):
+        xray_emissivity(shifted(spectrum), 1e6, [SimArray(1e6, "m^-3")], 1.0, metallicity=0.0)
+
+
+def test_masked_xray_gas_preserves_underlying_units(spectrum):
+    ne = np.ma.array(SimArray([1e6, 1e6], "m^-3"), mask=[False, True])
+    result = xray_emissivity(shifted(spectrum), 1e6, ne, 1.0, metallicity=0.0, bounds="nan")
+    np.testing.assert_allclose(result["energy"], [2.0, np.nan])
+    np.testing.assert_array_equal(result["valid"], [True, False])
+
+
+def test_masked_xray_band_limits_rejected(spectrum):
+    with pytest.raises(ValueError, match="mask"):
+        apec_band_table(spectrum, bands={"soft": np.ma.array([0.5, 1.0], mask=[False, True])})
+
+
 def test_partial_channels_redshift_photon_midpoints_and_log_temperature(spectrum):
     table = shifted(spectrum)
     # Rest [1, 2] overlaps half a keV in each channel. Midpoint energies are 1 and 2.75 keV.

@@ -12,7 +12,7 @@ from pynbodyext import properties
 from pynbodyext.calculate import view
 from pynbodyext.plot.image import ImageData
 from pynbodyext.plot.volume import Camera, VoronoiVolume
-from pynbodyext.util.arrays import scalar_in_units
+from pynbodyext.util.arrays import array_unit_source, scalar_in_units
 
 
 def _positive(value: Any, unit: str, name: str) -> float:
@@ -75,9 +75,11 @@ class XRayMaps:
 def _selected(values: Any, keep: np.ndarray, unit: str) -> np.ndarray:
     if np.ma.is_masked(values):
         raise ValueError("Use include to exclude sites and supply unmasked arrays.")
-    if np.shape(values) not in ((), keep.shape) or np.asarray(values).dtype.kind not in "iuf":
+    values = array_unit_source(values)
+    raw = np.asarray(values)
+    if raw.shape not in ((), keep.shape) or raw.dtype.kind not in "iuf":
         raise ValueError("Supply numeric scalars or columns of shape (n_sites,).")
-    data = np.broadcast_to(np.asarray(values), keep.shape)[keep].astype(float, copy=False)
+    data = np.broadcast_to(raw, keep.shape)[keep].astype(float, copy=False)
     if units.has_unit(values):
         data = data * values.units.ratio(unit)
     return data

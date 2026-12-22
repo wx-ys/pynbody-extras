@@ -245,6 +245,7 @@ PYBIND11_MODULE(_native, m) {
     measurements::register_multiband(m);
     measurements::register_viz_arrays(m);
     measurements::register_observation(m);
+    measurements::register_ray_percentiles(m);
     measurements::register_wide_camera(m);
     measurements::register_mesh_diagnostics(m);
     measurements::register_dtfe(m);

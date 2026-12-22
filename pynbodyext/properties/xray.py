@@ -13,6 +13,7 @@ from pynbody.snapshot import SimSnap
 from pynbodyext.calculate import BinNDResult, CalculatorBase, Param, PropertyBase
 from pynbodyext.calculate.bins.images import ImagePlan, ProjectionImage
 from pynbodyext.calculate.params.fields import record_init_value
+from pynbodyext.util.arrays import array_unit_source
 
 from ._gas import gas_scalar, gas_volume
 from .observables import _grid
@@ -25,6 +26,9 @@ _SPECTRAL = "erg cm^3 s^-1 keV^-1"
 
 
 def _values(field: Any, target: str, name: str) -> np.ndarray:
+    if np.ma.is_masked(field):
+        raise ValueError(f"{name} cannot be masked.")
+    field = array_unit_source(field)
     array = np.asarray(field)
     if array.dtype.kind not in "iuf":
         raise ValueError(f"{name} must have real numeric entries.")
@@ -223,12 +227,13 @@ def _rates(
 
 
 def _column(field: Any, target: str) -> tuple[np.ndarray, float]:
+    source = array_unit_source(field)
     data = np.asarray(field)
     if data.dtype.kind not in "iuf":
         raise ValueError("Supply real scalar or array values.")
     if np.ma.is_masked(field):
         data = np.ma.asarray(field, dtype=float).filled(np.nan)
-    scale = field.units.ratio(target) if units.has_unit(field) else 1.0
+    scale = source.units.ratio(target) if units.has_unit(source) else 1.0
     return data, float(scale)
 
 
