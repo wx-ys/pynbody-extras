@@ -9,7 +9,7 @@ import numpy as np
 from pynbody import units
 
 from pynbodyext.plot.image import ImageData
-from pynbodyext.util.arrays import lengths_in_kpc, scalar_in_units
+from pynbodyext.util.arrays import lengths_in_kpc, physical_unit, scalar_in_units
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -17,7 +17,9 @@ if TYPE_CHECKING:
     from pynbodyext.util.camera import Camera
 
 
-def _factor(source: Any, target: Any, context: dict[str, float]) -> float:
+def _factor(
+    source: Any, target: Any, context: dict[str, float], target_context: dict[str, float] | None = None
+) -> float:
     """Convert known quantities or leave two unlabeled axes in the same native frame."""
     if isinstance(source, units.NoUnit):
         source = None
@@ -28,7 +30,13 @@ def _factor(source: Any, target: Any, context: dict[str, float]) -> float:
     if source is None or target is None:
         raise ValueError("Cannot combine missing and explicit units.")
     try:
-        scale = float(units.Unit(source).ratio(target, **context))
+        if target_context is not None and target_context != context:
+            # A direct ratio cancels a and h even when they refer to different snapshots.
+            reference = physical_unit(units.Unit(target))
+            scale = float(units.Unit(source).ratio(reference, **context))
+            scale /= float(units.Unit(target).ratio(reference, **target_context))
+        else:
+            scale = float(units.Unit(source).ratio(target, **context))
     except (units.UnitsException, ValueError, KeyError, ArithmeticError) as exc:
         raise ValueError(f"Incompatible units: {source} and {target}.") from exc
     if not np.isfinite(scale) or scale <= 0:
@@ -36,13 +44,18 @@ def _factor(source: Any, target: Any, context: dict[str, float]) -> float:
     return scale
 
 
-def _check_edges(image: ImageData, edges: tuple[Any, Any], axis_units: tuple[Any, Any]) -> None:
+def _check_edges(
+    image: ImageData,
+    edges: tuple[Any, Any],
+    axis_units: tuple[Any, Any],
+    target_context: dict[str, float] | None = None,
+) -> None:
     for current, src, expected, target in zip(
         (image.x_edges, image.y_edges), (image.x_units, image.y_units), edges, axis_units, strict=True
     ):
         if (current is None) != (expected is None):
             raise ValueError("Image and target grid must both specify pixel edges.")
-        scale = _factor(src, target, image.conversion_context)
+        scale = _factor(src, target, image.conversion_context, target_context)
         if current is not None and (
             current.shape != np.shape(expected)
             or not np.allclose(current * scale, np.asarray(expected), rtol=1e-12, atol=0)
@@ -66,7 +79,12 @@ class Panel:
             raise TypeError("Pass an ImageData or a measured field name.")
         if image.shape != self.image.shape:
             raise ValueError("Layer and panel must have the same image shape.")
-        _check_edges(image, (self.image.x_edges, self.image.y_edges), (self.image.x_units, self.image.y_units))
+        _check_edges(
+            image,
+            (self.image.x_edges, self.image.y_edges),
+            (self.image.x_units, self.image.y_units),
+            self.image.conversion_context,
+        )
         return image
 
     def _orthographic(self) -> None:
@@ -154,11 +172,18 @@ class Panel:
 
     def particles(self, positions: Any, **kwargs: Any) -> Any:
         """Scatter world positions inside the slab and detector. Bare xyz positions are kpc."""
+        from matplotlib.colors import is_color_like
+
         xy, keep = self._project(positions)
-        for key in ("s", "c"):
-            if key in kwargs and np.shape(kwargs[key])[:1] == (len(keep),):
-                kwargs[key] = np.asarray(kwargs[key])[keep]
-        if "c" not in kwargs and "color" not in kwargs:
+        colors = ("color", "facecolor", "facecolors", "edgecolor", "edgecolors")
+        for key in ("s", "c", "alpha", "linewidth", "linewidths", *colors):
+            if key not in kwargs or (key in colors and is_color_like(kwargs[key])):
+                continue
+            if np.shape(kwargs[key])[:1] == keep.shape:
+                values = np.asanyarray(kwargs[key])[keep]
+                # Matplotlib checks array alpha by computing its minimum and maximum.
+                kwargs[key] = None if key == "alpha" and not values.size else values
+        if not {"c", "color", "facecolor", "facecolors"}.intersection(kwargs):
             kwargs["color"] = "white"
         kwargs.setdefault("s", 4)
         return self.ax.scatter(xy[:, 0], xy[:, 1], **kwargs)
@@ -188,7 +213,8 @@ class Panel:
         values = [first.data]
         for field in [v] if w is None else [v, w]:
             channel = self._image(field)
-            values.append(channel.data * _factor(channel.units, first.units, channel.conversion_context))
+            scale = _factor(channel.units, first.units, channel.conversion_context, first.conversion_context)
+            values.append(channel.data * scale)
         if w is None:
             return values[0], values[1]
         if self.camera is None:

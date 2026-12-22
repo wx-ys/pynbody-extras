@@ -199,6 +199,7 @@ struct Projector {
         samples.clear();
         Sum geometric, valid, integral, total, weighted;
         double abs_integral = 0, abs_weighted = 0;
+        double anchor = 0, largest_weight = 0;
         double maximum = missing, peak = missing;
         double distance;
         const auto visit = [&](const Index& cell, double path, double mid, double, double) {
@@ -215,6 +216,10 @@ struct Projector {
             }
             const double w = weight ? length * (*weight)(cell) : length;
             if (w > 0 && std::isfinite(w)) {
+                if (w > largest_weight) {
+                    anchor = x;
+                    largest_weight = w;
+                }
                 total.add(w);
                 weighted.add(x * w);
                 abs_weighted += std::abs(x * w);
@@ -223,9 +228,16 @@ struct Projector {
         };
         if (!grid.trace(start, end, distance, visit)) return false;
         const double mean = samples.empty() ? missing : weighted.total() / total.total();
-        Sum central;
+        // A small spread can be comparable to one ulp of the reported
+        // mean. Compute deviations in the frame of a well-supported cell.
+        Sum shifted, central;
+        for (auto& sample : samples) {
+            sample.value -= anchor;
+            shifted.add(sample.value * sample.weight);
+        }
+        const double center = samples.empty() ? 0 : shifted.total() / total.total();
         for (const auto& sample : samples) {
-            const double d = sample.value - mean;
+            const double d = sample.value - center;
             central.add((d * d) * sample.weight);
         }
         // On overflow defer to NumPy's reduction order and warning policy.
@@ -496,6 +508,7 @@ void register_grid_projection(py::module_& m) {
           py::arg("edges").noconvert(), py::arg("order"), py::arg("rightmost"), py::arg("periodic"),
           py::arg("start").noconvert(), py::arg("end").noconvert());
     m.attr("grid_projection_into") = true;
+    m.attr("grid_projection_centered_variance") = true;
     m.def("grid_projection", &grid_projection,
           "Reduce batches of finite Cartesian rays, or return None for NumPy fallback.",
           py::arg("edges").noconvert(), py::arg("order"), py::arg("rightmost"), py::arg("periodic"),

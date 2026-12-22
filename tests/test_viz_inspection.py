@@ -141,6 +141,18 @@ def test_transfer_histogram_independent_bins_at_high_dynamic_range():
     np.testing.assert_array_equal(scan.histogram, [1e20, 5])
 
 
+def test_transfer_rejects_nested_units_in_histogram():
+    tf = viz.TransferFunction().opacity("v", reference="1 km s^-1")
+    values = SimArray([0.0, 1.0, 2.0], "km s^-1")
+    samples = SimArray([500.0, 1500.0], "m s^-1")
+    scan = viz.transfer_profile(tf, "v", values, samples=samples, bins=2)
+    np.testing.assert_array_equal(scan.histogram, [1, 1])
+    with pytest.raises(ValueError, match="unit"):
+        viz.transfer_profile(tf, "v", values, samples=[SimArray(500.0, "m s^-1"), SimArray(1500.0, "m s^-1")])
+    with pytest.raises(ValueError, match="unit"):
+        viz.transfer_profile(tf, "v", values, samples=samples, weights=[1.0, SimArray(2.0, "Msol")])
+
+
 def leaves(periodic=False):
     g = pynbody.new(gas=4)
     g["pos"] = SimArray([[0.12, 0.1, 0.1], [0.35, 0.1, 0.1], [0.7, 0.1, 0.1], [1.8, 0.1, 0.1]], "kpc")

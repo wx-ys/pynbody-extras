@@ -11,6 +11,7 @@ import numpy as np
 
 from pynbodyext.calculate import Observation
 from pynbodyext.plot.image import ImageData, MapStyle, get_cmap
+from pynbodyext.plot.image.cmaps import norm_from_stretch
 from pynbodyext.plot.image.compose import as_map_style
 from pynbodyext.util.camera import Camera
 
@@ -77,7 +78,17 @@ def _colors(style: _Style | None, data: np.ndarray) -> tuple[Any, Any]:
         raise ValueError("Use an invertible stretch for a quantitative panel.")
     valid = data[np.isfinite(data)]
     if spec.norm is None:
-        return cmap, spec.norm_for(valid)
+        low, high = spec.limits(valid)
+        if spec.stretch != "linear" and low == high:
+            # FuncNorm captures the span when built. A later colour bar cannot repair a zero span.
+            if spec.vmin is not None and spec.vmax is not None:
+                raise ValueError("A stretched colour scale requires increasing limits.")
+            pad = abs(low) * 0.1 or 0.1
+            if spec.vmin is None:
+                low -= pad
+            if spec.vmax is None:
+                high += pad
+        return cmap, norm_from_stretch(spec.stretch, vmin=low, vmax=high)
     norm = deepcopy(spec.norm_for(valid))
     auto_low = spec.vmin is None and norm.vmin is None
     auto_high = spec.vmax is None and norm.vmax is None
@@ -296,6 +307,9 @@ def panels(
         extra: dict[str, Any] = {} if image.extent is not None else {"extent": (0, image.shape[1], 0, image.shape[0])}
         artist = image.display.draw(ax=ax, norm=norm, cmap=cmap, aspect="equal", **extra)
         ax.set_title(name)
+        # Resolve pcolormesh's deferred limits before freezing the viewport for layers.
+        if not image.uniform:
+            ax.autoscale_view()
         ax.set_autoscale_on(False)
         drawn[name] = Panel(ax, artist, image, camera, images)
         if colorbar and (not shared or name == names[0]):

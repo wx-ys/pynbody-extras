@@ -9,7 +9,7 @@ from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.plot.volume.transfer import TransferFunction, _Layer
-from pynbodyext.util.arrays import scalar_in_units
+from pynbodyext.util.arrays import array_unit_source, scalar_in_units
 
 
 @dataclass(frozen=True, eq=False)
@@ -68,7 +68,7 @@ class TransferProfile:
 
 
 def _values(x: Any) -> SimArray:
-    source = x.data if np.ma.isMaskedArray(x) and not units.has_unit(x) else x
+    source = array_unit_source(x)
     raw = np.asarray(x)
     if raw.dtype.kind not in "iuf":
         raise ValueError("Supply real numerical values.")

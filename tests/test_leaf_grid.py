@@ -253,3 +253,15 @@ def test_invalid_arrays(gas):
         leaf_ray(tree, [0] * 3, [2] * 3, field="vel")
     with pytest.raises(ValueError):
         leaf_deposit(tree, gas["pos"], gas["mass"][:1])
+
+
+def test_deposit_rejects_nested_units_in_values_vectors_and_weights(gas):
+    tree = adaptive(gas)
+    pos = [[0.1] * 3] * 2
+    speed = [SimArray(500.0, "m s^-1"), SimArray(1.5, "km s^-1")]
+    for values, weights in ((speed, None), ([[0, v] for v in speed], None), ([1, 2], speed)):
+        with pytest.raises(ValueError, match="unit"):
+            leaf_deposit(tree, pos, values, weights=weights)
+    wrapped = np.ma.array(SimArray([500.0, 1500.0], "m s^-1"), mask=False)
+    output = leaf_deposit(tree, pos, wrapped)
+    assert output["values"].sum().in_units("km s^-1") == pytest.approx(2.0)

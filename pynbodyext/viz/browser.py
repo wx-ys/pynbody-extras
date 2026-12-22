@@ -9,10 +9,12 @@ from .tiles import TileWindow, _header, read_tiles
 
 
 class TileBrowser:
-    """Refresh a bounded preview on pan and zoom, retaining the first color scale.
+    """Refresh a bounded preview on pan and zoom, retaining the first usable color scale.
 
     Keep a reference to this object while using the figure. The selected
     file must remain unchanged until disconnect(). No file stays open.
+    Explicit limits stay fixed. Empty or constant previews use provisional
+    automatic limits until a window provides a range of valid samples.
     """
 
     window: TileWindow
@@ -20,6 +22,7 @@ class TileBrowser:
 
     def __init__(self, path: str | Path, field: str, *, max_side: int = 1024, ax: Any = None, **style: Any) -> None:
         import h5py
+        from matplotlib.colors import LogNorm, Normalize
 
         if isinstance(max_side, (bool, np.timedelta64)) or not isinstance(max_side, (int, np.integer)) or max_side < 1:
             raise ValueError("max_side must be a positive integer.")
@@ -36,6 +39,12 @@ class TileBrowser:
             _, ax = plt.subplots()
         self.ax = ax
         self._style = style
+        norm = style.get("norm")
+        self._low = getattr(norm, "vmin", style.get("vmin"))
+        self._high = getattr(norm, "vmax", style.get("vmax"))
+        # Custom norms own their scaling rules.
+        standard = norm in (None, "linear", "log") or type(norm) in (Normalize, LogNorm)
+        self._pending = standard and (self._low is None or self._high is None)
         self._edges = request.camera.edges
         x, y = self._edges
         ax.set_xlim(float(x[0]), float(x[-1]))
@@ -54,6 +63,32 @@ class TileBrowser:
         stop = min(int(np.searchsorted(edges, hi, side="left")), len(edges) - 1)
         return slice(start, stop)
 
+    def _scale(self, artist: Any, data: np.ndarray) -> None:
+        """Avoid freezing an automatic linear or logarithmic range on a blank preview."""
+        from matplotlib.colors import LogNorm
+
+        logarithmic = isinstance(artist.norm, LogNorm)
+        valid = np.isfinite(data)
+        if logarithmic:
+            valid &= data > 0
+        values = data[valid]
+        low, high = self._low, self._high
+        if values.size:
+            if low is None:
+                low = float(values.min())
+            if high is None:
+                high = float(values.max())
+            if low < high:
+                self._pending = False
+                artist.set_clim(low, high)
+                return
+        # Keep a drawable range even for one positive log sample or one pinned bound.
+        centre = self._low if self._low is not None else self._high
+        if centre is None:
+            centre = low if low is not None else (1.0 if logarithmic else 0.0)
+        pad = abs(centre) * 0.1 or 0.1
+        artist.set_clim(centre - pad if self._low is None else centre, centre + pad if self._high is None else centre)
+
     def _refresh(self, ax: Any) -> None:
         x = self._bounds(np.asarray(self._edges[0]), ax.get_xlim())
         y = self._bounds(np.asarray(self._edges[1]), ax.get_ylim())
@@ -71,6 +106,8 @@ class TileBrowser:
             style.pop("vmax", None)
             style.update(norm=self.artist.norm, cmap=self.artist.cmap)
         new = ax.pcolormesh(image.x_edges, image.y_edges, image.data, **style)
+        if self._pending:
+            self._scale(new, image.data)
         if self.artist is not None:
             self.artist.remove()
         self.artist, self.window = new, window

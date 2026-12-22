@@ -32,8 +32,6 @@ def _as_float(values: Any) -> np.ndarray:
     return np.asarray(values, dtype=float)
 
 
-
-
 def _flat_samples(values: Any, weights: Any, segments: Any) -> tuple[np.ndarray, np.ndarray, np.ndarray, int]:
     """Flatten a batch of samples into values, weights and a sample index each.
 
@@ -59,6 +57,29 @@ def _flat_samples(values: Any, weights: Any, segments: Any) -> tuple[np.ndarray,
         raise ValueError(f"values must be 1-D or 2-D, got shape {values_array.shape}.")
     sample_of = np.repeat(np.arange(len(values_array)), values_array.shape[1])
     return values_array.ravel(), weights_array.ravel(), sample_of, len(values_array)
+
+
+def _segment_cumsum(weights: np.ndarray, sizes: np.ndarray) -> np.ndarray:
+    """Accumulate each nonempty segment from zero in its original order."""
+    width = int(sizes.max())
+    if sizes.min() == width:
+        return np.cumsum(weights.reshape(-1, width), axis=1).ravel()
+    # Group similar lengths so that the padded workspace holds fewer than
+    # twice the selected entries, even for a single exceptionally long row.
+    starts = np.cumsum(sizes) - sizes
+    result = np.empty_like(weights)
+    while width:
+        rows = (sizes > width // 2) & (sizes <= width)
+        if rows.any():
+            columns = np.arange(width)
+            valid = columns < sizes[rows, None]
+            indices = (starts[rows, None] + columns)[valid]
+            block = np.zeros(valid.shape)
+            block[valid] = weights[indices]
+            np.cumsum(block, axis=1, out=block)
+            result[indices] = block[valid]
+        width //= 2
+    return result
 
 
 def weighted_percentiles(values: Any, weights: Any, percentile: float, *, segments: Any = None) -> np.ndarray | float:
@@ -110,7 +131,7 @@ def weighted_percentiles(values: Any, weights: Any, percentile: float, *, segmen
     single = segments is None and np.asarray(values).ndim == 1
     values_array, weights_array, sample_of, n_samples = _flat_samples(values, weights, segments)
 
-    carries = (weights_array > 0.0) & np.isfinite(values_array)
+    carries = (weights_array > 0.0) & np.isfinite(weights_array) & np.isfinite(values_array)
     samples = sample_of[carries]
     counts = np.bincount(samples, minlength=n_samples)
     out = np.full(n_samples, np.nan)
@@ -128,22 +149,13 @@ def weighted_percentiles(values: Any, weights: Any, percentile: float, *, segmen
 
     several = counts > 1
     if several.any():
-        # The lightest value sits at zero and the total excludes it, exactly as the
-        # scalar definition does; "base" is the weight accumulated before each
-        # segment starts.
-        cumulative = np.cumsum(sorted_weights)
-        last = max(len(sorted_weights) - 1, 0)
-        safe_starts = np.clip(starts, 0, last)
-        base = np.concatenate([[0.0], cumulative[:-1]])[safe_starts]
-        first_weight = sorted_weights[safe_starts]
-        ends = np.clip(starts + np.maximum(counts, 1) - 1, 0, last)
-        segment_total = (cumulative[ends] - base) - first_weight
-        shifted = (cumulative - np.repeat(base, counts)) - np.repeat(first_weight, counts)
-        # The lightest value *is* the zero of the curve; cancellation in the line
-        # above can leave it a few ulps off, which is enough to move a percentile
-        # of 0 onto the next value.
-        shifted[starts[counts > 0]] = 0.0
-        total = np.repeat(segment_total, counts)
+        # Match the scalar and native definition: subtract the first
+        # weight after summation, without carrying totals across samples.
+        sizes = counts[counts > 0]
+        first_indices = starts[counts > 0]
+        shifted = _segment_cumsum(sorted_weights, sizes)
+        shifted -= np.repeat(sorted_weights[first_indices], sizes)
+        total = np.repeat(shifted[first_indices + sizes - 1], sizes)
         with np.errstate(invalid="ignore", divide="ignore"):
             cdf = shifted / total
 
@@ -257,7 +269,7 @@ def bucketed_weighted_percentiles(
         )
     out = np.full(samples, np.nan)
 
-    carries = (weights_array > 0.0) & np.isfinite(values_array)
+    carries = (weights_array > 0.0) & np.isfinite(weights_array) & np.isfinite(values_array)
     sample = sample_all[carries]
     value = values_array[carries]
     weight = weights_array[carries]
@@ -308,5 +320,3 @@ def bucketed_weighted_percentiles(
             else previous_value + (threshold[index] - below) / (above - below) * (next_value - previous_value)
         )
     return out
-
-

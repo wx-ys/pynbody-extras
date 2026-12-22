@@ -126,6 +126,21 @@ def test_region_boundaries_width_and_empty_profile(snapshot):
     assert profile["fields"]["Coordinates"]["mean"].shape == (1, 3)
 
 
+@pytest.mark.parametrize("extent", ["radius", "width"])
+def test_masked_region_extent_rejected_before_reading(snapshot, reads, extent):
+    cut = {extent: np.ma.array(1.0, mask=True)}
+    with pytest.raises(ValueError, match="mask"):
+        next(iter_arepo_particles(snapshot, fields=("ParticleIDs",), center=[0, 0, 0], **cut))
+    assert not reads
+
+
+def test_unmasked_region_keeps_wrapped_units(snapshot):
+    radius = np.ma.array(SimArray(1000.0, "pc"), mask=False)
+    center = np.ma.array(SimArray([500.0, 0.0, 0.0], "pc"), mask=False)
+    block = next(iter_arepo_particles(snapshot, fields=("ParticleIDs",), center=center, radius=radius))
+    assert block["ParticleIDs"].tolist() == [BIG + 1]
+
+
 def test_star_wind_and_tracers(snapshot):
     for family, ids in (("star", [3]), ("wind", [1, 2]), (4, [1, 2, 3])):
         it = iter_arepo_particles(snapshot, family=family, fields=("ParticleIDs",), chunk_size=1)

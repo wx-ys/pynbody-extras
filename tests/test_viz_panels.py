@@ -217,3 +217,124 @@ def test_zero_and_missing_vectors_do_not_force_invalid_arrow_scaling():
         warnings.simplefilter("error", RuntimeWarning)
         grid["field"].vectors(image, image)
         grid.figure.canvas.draw()
+
+
+def test_uneven_preview_exposes_last_detector_pixel_for_clicks(tmp_path):
+    source, camera, _ = observation()
+    path = tmp_path / "preview.h5"
+    viz.write_tiles(path, source, viz.view(camera).mean("rho", name="T"))
+    window = viz.read_tiles(path, fields=["T"], region=(slice(0, 3), slice(1, 4)), level=1)
+    grid = panels(window)
+    link = grid.link_ray(source, field="rho")
+    ax = grid["T"].ax
+    grid.figure.canvas.draw()
+    np.testing.assert_allclose(ax.get_xlim(), [-1, 2])
+    np.testing.assert_allclose(ax.get_ylim(), [-1.5, 1.5])
+    x, y = ax.transData.transform((1.5, 1.0))
+    event = MouseEvent("button_press_event", grid.figure.canvas, x, y, button=1)
+    grid.figure.canvas.callbacks.process(event.name, event)
+    assert link.detector_pixel == (3, 2)
+    np.testing.assert_allclose(link.profile.samples["rho"], [24, 124])
+
+
+def test_uneven_map_respects_an_explicit_viewport():
+    fig, ax = plt.subplots()
+    ax.set_xlim(8, 5)
+    image = viz.ImageData(np.ones((2, 2)), x_edges=[5, 6, 8], y_edges=[10, 15, 30])
+    panels({"map": image}, axes={"map": ax})
+    fig.canvas.draw()
+    np.testing.assert_allclose(ax.get_xlim(), [8, 5])
+    np.testing.assert_allclose(ax.get_ylim(), [10, 30])
+
+
+def test_overlay_registration_uses_each_maps_own_cosmology():
+    def image(a, extent):
+        edges = [-extent, 0, extent]
+        return viz.ImageData(
+            np.arange(4.0).reshape(2, 2),
+            x_edges=edges,
+            y_edges=edges,
+            x_units="kpc a h^-1",
+            y_units="kpc a h^-1",
+            units="km s^-1",
+            conversion_context={"a": a, "h": 0.5},
+        )
+
+    camera = viz.Camera((0, 0, 0), (0, 0, 1), 4, 1, (2, 2))
+    fields = {"base": image(0.25, 4), "aligned": image(0.5, 2), "wider": image(0.5, 4)}
+    panel = panels(fields, fields=["base"], camera=camera)["base"]
+    with pytest.raises(ValueError, match="edge|grid"):
+        panel.vectors("wider", "wider")
+    with pytest.raises(ValueError, match="edge|grid"):
+        panel.contour("wider")
+    arrows = panel.vectors("aligned", "aligned")
+    np.testing.assert_allclose(arrows.X, [-2, 2, -2, 2])
+    panel.contour("aligned", levels=[1])
+
+
+@pytest.mark.parametrize("stretch", ["log", "sqrt", "asinh"])
+@pytest.mark.parametrize("bounds", [{}, {"vmin": 1.0}, {"vmax": 1.0}])
+@pytest.mark.filterwarnings("error::RuntimeWarning")
+def test_constant_stretched_panel_has_invertible_scale(stretch, bounds):
+    data = viz.ImageData(np.ones((2, 2)))
+    grid = panels({"value": data}, style={"stretch": stretch, **bounds})
+    grid.figure.canvas.draw()
+    norm = grid["value"].artist.norm
+    assert norm.vmin < norm.vmax
+    for key, value in bounds.items():
+        assert getattr(norm, key) == value
+    np.testing.assert_allclose(norm.inverse(norm(data.data)), data.data)
+
+
+def test_particle_selection_preserves_point_style_and_single_rgb():
+    _, _, obs = observation()
+    panel = panels(obs, fields=["T"])["T"]
+    positions = [[5, 1.5, 1], [2, 1.5, 1], [2, 1.5, 3]]
+    points = panel.particles(positions, s=[10, 20, 30], color=["red", "lime", "blue"], alpha=[0.1, 0.2, 0.3])
+    single = panel.particles(positions, color=(0.1, 0.2, 0.3), alpha=[0.1, 0.2, 0.3])
+    hidden = panel.particles(positions[::2], color=["red", "lime"], alpha=[0.1, 0.3])
+    panel.ax.figure.canvas.draw()
+    np.testing.assert_allclose(points.get_sizes(), [20])
+    np.testing.assert_allclose(points.get_facecolors(), [[0, 1, 0, 0.2]])
+    np.testing.assert_allclose(single.get_facecolors(), [[0.1, 0.2, 0.3, 0.2]])
+    assert not len(hidden.get_offsets())
+
+
+@pytest.mark.parametrize(
+    ("style", "expected"),
+    [
+        ({}, (0, 9)),
+        ({"norm": "linear"}, (0, 9)),
+        ({"norm": "log"}, (4, 9)),
+        ({"vmin": 0.0}, (0, 9)),
+        ({"norm": LogNorm(vmin=1.0)}, (1, 9)),
+        ({"norm": "log", "vmin": 2, "vmax": 20}, (2, 20)),
+    ],
+)
+def test_tile_browser_recovers_from_blank_preview(tmp_path, style, expected):
+    values = np.zeros((8, 8, 1))
+    values[1, 1, 0], values[2, 2, 0] = 4, 9
+    source = viz.grid(values, axes=("x", "y", "z"), edges=(np.arange(9), np.arange(9), [0, 1]))
+    camera = viz.Camera((4, 4, 0.5), (0, 0, 1), 8, 1, (8, 8))
+    path = tmp_path / "sparse.h5"
+    viz.write_tiles(path, source, viz.view(camera).mean(name="value"))
+    browser = viz.TileBrowser(path, "value", max_side=2, **style)
+    np.testing.assert_array_equal(browser.window.image("value").data, 0)
+    # A single nonzero pixel must be distinguishable from the log-masked background.
+    if style.get("norm") == "log":
+        browser.ax.set_xlim(-4, -2, emit=False)
+        browser.ax.set_ylim(-4, -2)
+        browser.ax.figure.canvas.draw()
+        colors = browser.artist.get_facecolors()
+        assert colors[0, 3] == 0 and colors[-1, 3] > 0
+    browser.ax.set_xlim(-3, -1, emit=False)
+    browser.ax.set_ylim(-3, -1)
+    browser.ax.figure.canvas.draw()
+    norm = browser.artist.norm
+    assert browser.artist.get_clim() == expected
+    colors = browser.artist.get_facecolors()
+    assert not np.array_equal(colors[0], colors[-1])
+    browser.ax.set_ylim(1, 3)
+    assert browser.artist.norm is norm
+    assert browser.artist.get_clim() == expected
+    browser.disconnect()
