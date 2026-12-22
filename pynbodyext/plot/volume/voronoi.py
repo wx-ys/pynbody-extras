@@ -13,6 +13,7 @@ from pynbodyext.util.arrays import lengths_in_kpc, physical_unit
 from pynbodyext.util.camera import Camera
 from pynbodyext.util.voronoi import VoronoiIndex
 
+from .cells import CellGeometry, _domain, _geometry
 from .gradients import LinearField, _midpoints, _moments, _reconstruct
 from .render import RenderResult, _render_batches, _Segments
 from .stars import StellarLayer
@@ -52,6 +53,8 @@ class VoronoiVolume:
         self._index = VoronoiIndex(sites, boxsize)
         self._fields = {key: _column(value, len(self._index.sites)) for key, value in fields.items()}
         self._gradients: dict[str, LinearField] = {}
+        self._cells: CellGeometry | None = None
+        self._bounds: np.ndarray | None = None
 
     @classmethod
     def from_gas(cls, gas: Any, *fields: str, boxsize: Any = None) -> Self:
@@ -68,6 +71,32 @@ class VoronoiVolume:
         """Return the detached column in site order."""
         return self._fields[name]
 
+    def _same_domain(self, box: np.ndarray | None) -> bool:
+        if self._bounds is None or box is None:
+            return self._bounds is box
+        return np.array_equal(self._bounds, box)
+
+    def cell_geometry(self, *, bounds: Any = None, indices: Any = None) -> CellGeometry:
+        """Compute cell volumes, centroids and radii in physical kpc units.
+
+        For a finite volume supply bounds=[lower_xyz, upper_xyz] containing
+        all generators. Periodic scenes use their boxsize. Pass integer
+        indices to measure selected cells in the complete tessellation.
+        A conservative reconstruction retains its geometry for reuse.
+        """
+        box = self._bounds if bounds is None and self._cells is not None else _domain(self._index, bounds)
+        size = len(self._index.sites)
+        if indices is None:
+            if self._cells is not None and self._same_domain(box):
+                return self._cells
+            ids = np.arange(size, dtype=np.intp)
+        else:
+            raw = np.asarray(indices)
+            if raw.ndim != 1 or raw.dtype.kind not in "iu" or np.any((raw < 0) | (raw >= size)):
+                raise ValueError("Supply a vector of valid cell indices.")
+            ids = np.ascontiguousarray(raw, dtype=np.intp)
+        return _geometry(self._index, box, ids)
+
     def with_gradients(
         self,
         *fields: str,
@@ -75,6 +104,9 @@ class VoronoiVolume:
         reference_points: Any = None,
         neighbors: int = 16,
         limit: bool = True,
+        conservative: bool = False,
+        bounds: Any = None,
+        cell_integrals: Mapping[str, Any] | None = None,
     ) -> Self:
         """Reconstruct selected scalar fields on a new scene sharing the site index.
 
@@ -90,16 +122,66 @@ class VoronoiVolume:
         extrema. Set limit=False for unrestricted affine extrapolation.
         Directions unconstrained by neighbors have zero fitted derivative.
         Reconstructed columns are copied and made read-only to preserve the fit.
+
+        With conservative=True, use cell averages at the computed volume
+        centroids and limit slopes over whole cells without clipping. Supply
+        finite bounds=[lower_xyz, upper_xyz] unless the volume is periodic.
+        All rays must lie within finite bounds. For a density field one can
+        set cell_integrals={"rho": gas["mass"]} to derive the cell averages
+        from masses and measured volumes. Bare integrals use field units
+        times kpc cubed. The guarantee applies to whole cells, independent
+        of detector sampling, and does not make a cropped image conservative.
         """
-        models = _reconstruct(self._index, self._fields, fields, gradients, reference_points, neighbors, limit)
+        if not isinstance(conservative, bool):
+            raise TypeError("conservative must be a Boolean.")
         result = copy(self)
-        result._gradients = self._gradients | models
         result._fields = self._fields.copy()
+        radii = None
+        if conservative:
+            if reference_points is not None:
+                raise ValueError("Conservative gradients require computed cell centroids.")
+            if self._cells is None or bounds is not None:
+                result._bounds = _domain(self._index, bounds)
+                if self._cells is not None and not self._same_domain(result._bounds):
+                    raise ValueError("Use the same bounds for all conservative fields.")
+            cells = result.cell_geometry(bounds=result._bounds)
+            result._cells = cells
+            reference_points = cells.centroids
+            radii = np.asarray(cells.radii)
+            if cell_integrals is not None:
+                if not isinstance(cell_integrals, Mapping):
+                    raise TypeError("Supply a mapping of reconstructed fields to cell integrals.")
+                for name, data in cell_integrals.items():
+                    if name not in fields and (gradients is None or name not in gradients):
+                        raise ValueError("Supply cell integrals only for fields being reconstructed.")
+                    column = self[name]
+                    total = _column(data, len(column))
+                    target = column.units * units.kpc**3
+                    try:
+                        scale = total.units.ratio(target) if units.has_unit(data) else 1.0
+                    except units.UnitsException as exc:
+                        raise ValueError(f"Cell integrals for {name} need units of {target}.") from exc
+                    means = np.asarray(total) * scale / np.asarray(cells.volumes)
+                    if not np.isfinite(means).all():
+                        raise ValueError("Supply finite cell integrals and resolved cell volumes.")
+                    result._fields[name] = SimArray(means, column.units, copy=False)
+        elif bounds is not None or cell_integrals is not None:
+            raise ValueError("Specify conservative=True to use bounds or cell integrals.")
+        models = _reconstruct(self._index, result._fields, fields, gradients, reference_points, neighbors, limit, radii)
+        result._gradients = self._gradients | models
         for name in models:
-            value = self[name].copy()
+            value = result[name].copy()
             value.flags.writeable = False
             result._fields[name] = value
         return result
+
+    def _trace(self, start: np.ndarray, end: np.ndarray) -> _Segments:
+        if self._bounds is not None:
+            low, high = self._bounds
+            for xyz in (start, end):
+                if np.any(xyz < low) or np.any(xyz > high):
+                    raise ValueError("Ray crosses finite Voronoi bounds. Adjust camera or domain.")
+        return self._index.trace(start, end)
 
     def _sample(self, name: str, ids: np.ndarray, xyz: np.ndarray) -> np.ndarray:
         """Evaluate an ordered batch at physical xyz points in kpc."""
@@ -113,7 +195,7 @@ class VoronoiVolume:
         a, b = lengths_in_kpc(start), lengths_in_kpc(end)
         if a.shape != (3,) or b.shape != (3,):
             raise ValueError("Supply two xyz positions.")
-        (idx,), lengths, _, _ = self._index.trace(a[None], b[None])
+        (idx,), lengths, _, _ = self._trace(a[None], b[None])
         return idx, SimArray(lengths, "kpc", copy=False)
 
     def render(
@@ -156,7 +238,7 @@ class VoronoiVolume:
             transfer,
             batch_size,
             self._fields,
-            lambda first, stop: self._index.trace(*camera.rays(first, stop)),
+            lambda first, stop: self._trace(*camera.rays(first, stop)),
             stars=stars,
             reconstruct=reconstruct if self._gradients.keys() & set(transfer.fields) else None,
         )
@@ -193,7 +275,7 @@ class VoronoiVolume:
         for first in range(0, len(output), int(batch_size)):
             stop = min(first + int(batch_size), len(output))
             start, end = camera.rays(first, stop)
-            (idx,), lengths, offsets, distance = self._index.trace(start, end)
+            (idx,), lengths, offsets, distance = self._trace(start, end)
             sample = np.asarray(values)[idx]
             finite = np.isfinite(sample)
             if statistic == "coverage":

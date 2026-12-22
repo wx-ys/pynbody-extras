@@ -50,3 +50,11 @@ run in time, pass [multiple snapshots](../docs/evolving_volumes.md).
 ```sh
 uv run --no-sync python examples/evolve_volume.py testdata/arepo/agora_100.hdf5 --output agora-joint
 ```
+
+[render_stellar_dust.py](render_stellar_dust.py) compares intrinsic and
+extincted stellar populations through a mass-conserving Voronoi reconstruction.
+Check the [assumptions and SSP grid limits](../docs/conservative_starlight.md).
+
+```sh
+uv run --no-sync python examples/render_stellar_dust.py testdata/arepo/agora_100.hdf5 --width 512 --output agora-ssp
+```

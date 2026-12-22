@@ -78,10 +78,8 @@ def _fit(delta: np.ndarray, nearby: np.ndarray, center: np.ndarray) -> np.ndarra
     return result
 
 
-def _limit_fit(
-    gradient: np.ndarray, bounds: np.ndarray, delta: np.ndarray, nearby: np.ndarray, center: np.ndarray
-) -> None:
-    """Bound fitted slopes over the sampled neighbourhood, flattening local extrema.
+def _limit_slope(gradient: np.ndarray, bounds: np.ndarray, radius: np.ndarray, center: np.ndarray) -> None:
+    """Bound slopes over a ball about the reference point, flattening local extrema.
 
     A distant bright neighbour can otherwise dominate the fit in a diffuse
     cell even after clipping to the full range of neighbour values.
@@ -90,7 +88,6 @@ def _limit_fit(
     value = np.where(finite, center[:, 0], 0.0)
     lo, hi = np.where(finite[:, None], bounds, 0.0).T
     change = np.minimum(value - lo, hi - value)
-    radius = np.where(np.isfinite(nearby), np.linalg.norm(delta, axis=2), 0.0).max(axis=1)
     excursion = np.linalg.norm(gradient, axis=1) * radius
     scale = np.divide(change, excursion, out=np.ones_like(change), where=excursion > change)
     gradient *= scale[:, None]
@@ -107,6 +104,7 @@ def _reconstruct(
     reference_points: Any,
     neighbors: int,
     limit: bool,
+    cell_radii: np.ndarray | None = None,
 ) -> dict[str, LinearField]:
     supplied = {} if gradients is None else gradients
     if not isinstance(supplied, Mapping):
@@ -155,8 +153,15 @@ def _reconstruct(
                 local = np.where(np.isfinite(nearby), nearby, central)
                 model.bounds[block, 0] = local.min(axis=1)
                 model.bounds[block, 1] = local.max(axis=1)
-                if name in fields:
-                    _limit_fit(model.gradient[block], model.bounds[block], delta, nearby, central)
+                if cell_radii is not None:
+                    # One slope for the entire polyhedron, including for
+                    # supplied derivatives. Clipping would change its mean.
+                    _limit_slope(model.gradient[block], model.bounds[block], cell_radii[block], central)
+                elif name in fields:
+                    radius = np.where(np.isfinite(nearby), np.linalg.norm(delta, axis=2), 0.0).max(axis=1)
+                    _limit_slope(model.gradient[block], model.bounds[block], radius, central)
+    if cell_radii is not None:
+        return {name: LinearField(model.gradient, offset, None) for name, model in models.items()}
     return models
 
 

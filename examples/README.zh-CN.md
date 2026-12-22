@@ -45,3 +45,10 @@ uv run --no-sync python examples/animate_volume.py --frames 144 --fps 24 --worke
 ```sh
 uv run --no-sync python examples/evolve_volume.py testdata/arepo/agora_100.hdf5 --output agora-joint
 ```
+
+[render_stellar_dust.py](render_stellar_dust.py) 使用质量守恒的 Voronoi 重建，
+对比恒星族的本征光度与消光后的光度。请先核对[模型假设及星族表范围](../docs/conservative_starlight.zh-CN.md)。
+
+```sh
+uv run --no-sync python examples/render_stellar_dust.py testdata/arepo/agora_100.hdf5 --width 512 --output agora-ssp
+```

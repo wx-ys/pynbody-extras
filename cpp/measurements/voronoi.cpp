@@ -11,6 +11,7 @@
 #include <exception>
 #include <limits>
 #include <optional>
+#include <queue>
 #include <stdexcept>
 #include <vector>
 
@@ -82,11 +83,185 @@ struct Chord {
     double length;
 };
 
+double determinant(const Point& a, const Point& b, const Point& c) {
+    return a[0] * (b[1] * c[2] - b[2] * c[1]) +
+           a[1] * (b[2] * c[0] - b[0] * c[2]) +
+           a[2] * (b[0] * c[1] - b[1] * c[0]);
+}
+
+struct Geometry {
+    double volume;
+    Point center;
+    double radius;
+};
+
+// Keep the generator at the origin. Each incident face is an ordered
+// polygon, and the cell is convex even when its generator is on a wall.
+class Cell {
+    using Polygon = std::vector<Point>;
+    std::vector<Polygon> faces;
+    Polygon scratch;
+    double radius2 = 0;
+
+    static Point crossing(const Point& inside, const Point& outside, double a, double b,
+                          const Point& normal, double limit) {
+        if (a == 0) return inside;
+        Point p;
+        int axis = 0;
+        for (int k = 0; k < 3; ++k) {
+            // Start at the closer endpoint, avoiding a subtraction of
+            // nearly equal coordinates when the clipping fraction is near 1.
+            p[k] = a < -b ? inside[k] + (outside[k] - inside[k]) * (a / (a - b))
+                          : outside[k] + (inside[k] - outside[k]) * (b / (b - a));
+            if (std::abs(normal[k]) > std::abs(normal[axis])) axis = k;
+        }
+        // Recover the coordinate best constrained by the bisector. This
+        // also resolves an extremely thin slab inside a large initial box.
+        const int j = (axis + 1) % 3, k = (axis + 2) % 3;
+        p[axis] = (limit - p[j] * normal[j] - p[k] * normal[k]) / normal[axis];
+        return p;
+    }
+
+    static void order_cap(Polygon& cap, const Point& normal) {
+        // Project onto the coordinate plane with greatest area. The mean
+        // of the cut vertices is inside the section, so angular order
+        // gives its boundary. Coincident points only add zero-area edges.
+        Point mean{};
+        for (const auto& p : cap)
+            for (int k = 0; k < 3; ++k) mean[k] += p[k];
+        int axis = 0;
+        for (int k = 0; k < 3; ++k) {
+            mean[k] /= cap.size();
+            if (std::abs(normal[k]) > std::abs(normal[axis])) axis = k;
+        }
+        const int i = (axis + 1) % 3, j = (axis + 2) % 3;
+        auto angle = [&](const Point& p) { return std::atan2(p[j] - mean[j], p[i] - mean[i]); };
+        std::sort(cap.begin(), cap.end(), [&](const Point& p, const Point& q) { return angle(p) < angle(q); });
+    }
+
+public:
+    Cell(const Point& low, const Point& high) {
+        faces.reserve(24);
+        for (int k = 0; k < 3; ++k) {
+            const int i = (k + 1) % 3, j = (k + 2) % 3;
+            for (double wall : {low[k], high[k]}) {
+                Point p = low;
+                p[k] = wall;
+                Polygon face(4, p);
+                face[1][i] = face[2][i] = high[i];
+                face[2][j] = face[3][j] = high[j];
+                faces.push_back(std::move(face));
+            }
+            radius2 += std::max(low[k] * low[k], high[k] * high[k]);
+        }
+        if (!std::isfinite(radius2)) throw std::invalid_argument("Rescale the Voronoi bounds.");
+    }
+
+    double cutoff2() const { return 4 * radius2 * (1 + 64 * eps); }
+
+    // A candidate site's squared distance minus that to the generator
+    // is affine on the cell. It can win somewhere only if it can win at
+    // a vertex. This tighter test also prunes elongated boundary cells.
+    bool overlaps(const Bounds& box, const Point& origin) const {
+        for (const auto& face : faces) {
+            for (const auto& p : face) {
+                double d2 = 0;
+                for (int k = 0; k < 3; ++k) {
+                    const double d = std::max({0.0, (box.low[k] - origin[k]) - p[k],
+                                               p[k] - (box.high[k] - origin[k])});
+                    d2 += d * d;
+                }
+                if (d2 <= dot(p, p) * (1 + 64 * eps)) return true;
+            }
+        }
+        return false;
+    }
+
+    void clip(const Point& normal, double distance2) {
+        const double limit = 0.5 * distance2;
+        if (!(limit > 0 && std::isfinite(limit)))
+            throw std::invalid_argument("Unresolved distance between Voronoi generators.");
+        bool cuts = false;
+        for (const auto& face : faces) {
+            for (const auto& p : face)
+                if (dot(p, normal) > limit * (1 + 16 * eps)) { cuts = true; break; }
+            if (cuts) break;
+        }
+        if (!cuts) return;
+
+        Polygon cap;
+        cap.reserve(8);
+        for (auto& face : faces) {
+            scratch.clear();
+            Point prev = face.back();
+            double a = limit - dot(prev, normal);
+            for (const auto& p : face) {
+                const double b = limit - dot(p, normal);
+                if ((a >= 0) != (b >= 0)) {
+                    const auto q = a >= 0 ? crossing(prev, p, a, b, normal, limit)
+                                          : crossing(p, prev, b, a, normal, limit);
+                    // Both incident faces meet this edge. Record the cut
+                    // vertex only once, independent of face orientation.
+                    if (std::find(cap.begin(), cap.end(), q) == cap.end()) cap.push_back(q);
+                    // A vertex exactly on the plane is already kept by
+                    // the endpoint test below, including on a lattice.
+                    if (a != 0 && b != 0) scratch.push_back(q);
+                }
+                if (b >= 0) scratch.push_back(p);
+                prev = p;
+                a = b;
+            }
+            face.swap(scratch);
+        }
+        faces.erase(std::remove_if(faces.begin(), faces.end(), [](const Polygon& f) {
+            return f.size() < 3;
+        }), faces.end());
+        if (cap.size() >= 3) {
+            order_cap(cap, normal);
+            faces.push_back(std::move(cap));
+        }
+        radius2 = 0;
+        for (const auto& face : faces)
+            for (const auto& p : face) radius2 = std::max(radius2, dot(p, p));
+    }
+
+    Geometry measure(const Point& site) const {
+        // Fan-triangulate each face and use the generator as the fourth
+        // vertex of each tetrahedron. All contributions have the same sign.
+        double six_volume = 0;
+        Point moment{};
+        for (const auto& f : faces) {
+            for (size_t i = 2; i < f.size(); ++i) {
+                const double w = std::abs(determinant(f[0], f[i - 1], f[i]));
+                six_volume += w;
+                for (int k = 0; k < 3; ++k) moment[k] += w * (f[0][k] + f[i - 1][k] + f[i][k]);
+            }
+        }
+        Geometry result{six_volume / 6, {}, 0};
+        if (!(result.volume > 0 && std::isfinite(six_volume)))
+            throw std::invalid_argument("Unresolved Voronoi cell volume. Rescale the geometry.");
+        for (int k = 0; k < 3; ++k) {
+            result.center[k] = site[k] + 0.25 * (moment[k] / six_volume);
+            if (!std::isfinite(result.center[k])) throw std::invalid_argument("Unresolved Voronoi centroid.");
+        }
+        const auto center = result.center - site;
+        for (const auto& face : faces) {
+            for (const auto& p : face) {
+                const auto d = p - center;
+                result.radius = std::max(result.radius, dot(d, d));
+            }
+        }
+        result.radius = std::sqrt(result.radius);
+        return result;
+    }
+};
+
 class VoronoiIndex {
     // Copy generator coordinates once, preserving both original IDs and
     // locality from cKDTree.indices. The compact bounds work for *any*
     // permutation and need no knowledge of SciPy's private node layout.
     std::vector<Site> sites;
+    std::vector<Index> by_id;
     std::vector<Bounds> bounds;
     Index leaves = 1;
     Point side{};
@@ -102,6 +277,62 @@ class VoronoiIndex {
         build(2 * node + 1, mid, stop);
         for (Index child : {2 * node, 2 * node + 1})
             bounds[node].include(bounds[child].low, bounds[child].high);
+    }
+
+    void clip_tree(Cell& cell, const Point& origin, Index id) const {
+        // Prioritize *all* pending siblings by their nearest possible
+        // distance. Descending a single subtree first can cut the cell
+        // against much of a dense disk before reaching its closest sites.
+        struct Visit {
+            double d2;
+            Index node, first, stop;
+            bool operator<(const Visit& b) const { return d2 > b.d2; }
+        };
+        std::priority_queue<Visit> pending;
+        auto enqueue = [&](Index node, Index first, Index stop) {
+            const double d2 = bounds[node].lower_bound<false>(origin, side);
+            if (d2 <= cell.cutoff2()) pending.push({d2, node, first, stop});
+        };
+        enqueue(1, 0, static_cast<Index>(sites.size()));
+        while (!pending.empty() && pending.top().d2 <= cell.cutoff2()) {
+            const auto visit = pending.top();
+            pending.pop();
+            if (visit.node == 0) {
+                cell.clip(sites[visit.first].pos - origin, visit.d2);
+                continue;
+            }
+            if (visit.d2 > 0 && !cell.overlaps(bounds[visit.node], origin)) continue;
+            if (visit.node >= leaves) {
+                for (Index i = visit.first; i < visit.stop; ++i) {
+                    if (sites[i].id == id) continue;
+                    const auto d = sites[i].pos - origin;
+                    const double norm2 = dot(d, d);
+                    if (norm2 <= cell.cutoff2()) pending.push({norm2, 0, i, i + 1});
+                }
+            } else {
+                const Index mid = visit.first + (visit.stop - visit.first) / 2;
+                enqueue(2 * visit.node, visit.first, mid);
+                enqueue(2 * visit.node + 1, mid, visit.stop);
+            }
+        }
+    }
+
+    Geometry geometry(Index id, const Bounds& domain) const {
+        const Point& p = sites[by_id[id]].pos;
+        Cell cell(periodic ? domain.low : domain.low - p, periodic ? domain.high : domain.high - p);
+        clip_tree(cell, p, id);
+        if (periodic) {
+            // Images of the generator itself give the initial +/-L/2
+            // walls. Only adjacent replicas can cut that initial box.
+            for (int i = -1; i <= 1; ++i)
+                for (int j = -1; j <= 1; ++j)
+                    for (int k = -1; k <= 1; ++k) {
+                        if (!i && !j && !k) continue;
+                        const Point q{p[0] + i * side[0], p[1] + j * side[1], p[2] + k * side[2]};
+                        clip_tree(cell, q, id);
+                    }
+        }
+        return cell.measure(p);
     }
 
     template<bool Periodic>
@@ -252,11 +483,11 @@ public:
         const Index n = order.size();
         py::gil_scoped_release release;
         sites.reserve(n);
-        std::vector<unsigned char> seen(n);
+        by_id.resize(n, -1);
         for (Index i = 0; i < n; ++i) {
             const auto id = ids(i);
-            if (id < 0 || id >= n || seen[id]) throw std::invalid_argument("Expected a permutation of site IDs");
-            seen[id] = 1;
+            if (id < 0 || id >= n || by_id[id] >= 0) throw std::invalid_argument("Expected a permutation of site IDs");
+            by_id[id] = i;
             const Point p{xyz(id, 0), xyz(id, 1), xyz(id, 2)};
             for (int k = 0; k < 3; ++k)
                 if (!std::isfinite(p[k]) || (box && (p[k] < 0 || p[k] >= side[k])))
@@ -266,6 +497,62 @@ public:
         while ((n - 1) / leaves >= 16) leaves *= 2;
         bounds.resize(2 * leaves);
         build(1, 0, n);
+    }
+
+    py::tuple cell_geometry(const Indices& ids, const std::optional<Array>& limits) const {
+        if (ids.ndim() != 1 || !readable(ids)) throw py::value_error("Expected a vector of aligned site IDs.");
+        if (periodic == limits.has_value())
+            throw py::value_error("Supply cell bounds only for a nonperiodic index.");
+        Bounds domain;
+        if (limits) {
+            if (limits->ndim() != 2 || limits->shape(0) != 2 || limits->shape(1) != 3 || !readable(*limits))
+                throw py::value_error("Expected aligned (2, 3) cell bounds.");
+            const auto edges = limits->unchecked<2>();
+            for (int k = 0; k < 3; ++k) {
+                const double a = edges(0, k), b = edges(1, k);
+                if (!(std::isfinite(a) && std::isfinite(b) && a < b && a <= bounds[1].low[k] && b >= bounds[1].high[k]))
+                    throw py::value_error("Expected finite ordered bounds enclosing every generator.");
+                domain.low[k] = a;
+                domain.high[k] = b;
+            }
+        } else {
+            for (int k = 0; k < 3; ++k) {
+                domain.low[k] = -0.5 * side[k];
+                domain.high[k] = 0.5 * side[k];
+            }
+        }
+        const Index n = ids.size();
+        Array volumes(n), centers({n, Index(3)}), radii(n);
+        const auto requested = ids.unchecked<1>();
+        auto volume = volumes.mutable_unchecked<1>();
+        auto center = centers.mutable_unchecked<2>();
+        auto radius = radii.mutable_unchecked<1>();
+        std::exception_ptr failure;
+        std::atomic<bool> failed{false};
+        {
+            py::gil_scoped_release release;
+            #pragma omp parallel for if(n >= 128) schedule(dynamic, 16)
+            for (Index i = 0; i < n; ++i) {
+                if (failed.load(std::memory_order_relaxed)) continue;
+                try {
+                    const auto id = requested(i);
+                    if (id < 0 || id >= static_cast<Index>(sites.size()))
+                        throw std::invalid_argument("Invalid Voronoi site ID.");
+                    const auto cell = geometry(id, domain);
+                    volume(i) = cell.volume;
+                    for (int k = 0; k < 3; ++k) center(i, k) = cell.center[k];
+                    radius(i) = cell.radius;
+                } catch (...) {
+                    #pragma omp critical(voronoi_geometry_failure)
+                    {
+                        if (!failure) failure = std::current_exception();
+                    }
+                    failed.store(true, std::memory_order_relaxed);
+                }
+            }
+            if (failure) std::rethrow_exception(failure);
+        }
+        return py::make_tuple(volumes, centers, radii);
     }
 
     std::optional<py::tuple> trace(const Array& start, const Array& end) const {
@@ -331,6 +618,9 @@ void register_voronoi(py::module_& m) {
     py::class_<VoronoiIndex>(m, "VoronoiIndex")
         .def(py::init<const Array&, const Indices&, const std::optional<Array>&>(),
              py::arg("positions").noconvert(), py::arg("order").noconvert(), py::arg("boxsize").noconvert())
+        .def("cell_geometry", &VoronoiIndex::cell_geometry,
+             "Return volumes, unwrapped centroids and centroid radii for the requested site IDs.",
+             py::arg("ids").noconvert(), py::arg("bounds").noconvert())
         .def("trace", &VoronoiIndex::trace, "Trace near-to-far site IDs and lengths, or return None for SciPy replay.",
              py::arg("start").noconvert(), py::arg("end").noconvert());
 }

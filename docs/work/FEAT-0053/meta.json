@@ -1,0 +1,19 @@
+{
+  "id": "FEAT-0053",
+  "type": "feature",
+  "status": "review",
+  "title_en": "Conserve Voronoi cell averages and render stellar populations through dust",
+  "title_zh": "守恒重建 Voronoi 单元平均值并渲染经尘埃消光的恒星族",
+  "owner": "",
+  "issue": 0,
+  "created": "2026-12-22",
+  "updated": "2026-12-22",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": ["FEAT-0052"],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

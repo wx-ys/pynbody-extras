@@ -11,6 +11,7 @@
 | Observations | [Environments and spectra](environments_and_spectra.md) · [Projected signals, flows and conditional statistics](observations_and_flows.md) |
 | Gas visualization | [Shared projections and ordered volume rendering](volume_rendering.md) |
 | Gas and stars | [Gradients, stellar absorption and time sequences](evolving_volumes.md) |
+| Stellar photometry | [Cell mass, stellar populations and dust extinction](conservative_starlight.md) |
 | Catalogues and large volumes | [Galaxy populations](galaxy_populations.md) · [Particle and catalogue measurements](simulation_measurements.md) · [Chunked profiles, grids and light cones](grids_and_lightcones.md) |
 | Saved results | [Database, selections and studies](database.md) · [Calculation and persistence design](design/calculator-data-2026-12-12.md) |
 

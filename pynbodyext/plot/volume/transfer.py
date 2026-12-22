@@ -1,4 +1,4 @@
-"""Unit-aware visual emission and absorption on ordered Cartesian ray segments."""
+"""Unit-aware gas emission, grey absorption and stellar extinction on ordered rays."""
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -9,7 +9,7 @@ from matplotlib.colors import to_rgb
 from pynbody import units
 from pynbody.array import SimArray
 
-from pynbodyext.util.arrays import lengths_in_kpc
+from pynbodyext.util.arrays import lengths_in_kpc, scalar_in_units
 
 __all__ = ["TransferFunction"]
 
@@ -61,6 +61,51 @@ def _color(color: _Color) -> _RGB:
     if not np.isfinite(rgb).all():
         raise ValueError("Supply a finite color.")
     return rgb
+
+
+def _dust_values(data: SimArray, target: str, name: str) -> np.ndarray:
+    """Convert before multiplying so even float32 densities can be used in cgs."""
+    source = data.data if np.ma.isMaskedArray(data) and not units.has_unit(data) else data
+    if np.asarray(data).dtype.kind not in "iuf":
+        raise ValueError(f"Expected real values for {name!r}.")
+    scale = 1.0
+    if units.has_unit(source):
+        context = source.conversion_context() if hasattr(source, "conversion_context") else {}
+        try:
+            scale = float(source.units.ratio(target, **context))
+        except (units.UnitsException, ZeroDivisionError, OverflowError) as exc:
+            raise ValueError(f"Expected units convertible to {target} for {name!r}.") from exc
+    elif target != "1":
+        raise ValueError(f"Supply physical units convertible to {target} for {name!r}.")
+    if not np.isfinite(scale) or scale <= 0:
+        raise ValueError(f"Invalid unit scale for {name!r}.")
+    values = np.asarray(data, dtype=float)
+    if np.ma.isMaskedArray(data):
+        values = np.where(np.ma.getmaskarray(data), np.nan, values)
+    return values * scale
+
+
+@dataclass(frozen=True)
+class _DustLayer:
+    """Mass extinction coefficients in kpc²/Msol with optional gas metallicity weight."""
+
+    field: str
+    kappa: _RGB
+    weight: str | None
+    dust_to_metals: float
+
+    def extinction(self, fields: Mapping[str, SimArray]) -> np.ndarray:
+        density = _dust_values(fields[self.field], "Msol kpc^-3", self.field)
+        density[~np.isfinite(density)] = 0.0
+        if np.any(density < 0):
+            raise ValueError(f"Negative mass density in {self.field!r}.")
+        if self.weight is not None:
+            z = _dust_values(fields[self.weight], "1", self.weight)
+            z[~np.isfinite(z)] = 0.0
+            if np.any((z < 0) | (z > 1)):
+                raise ValueError(f"Expected metal mass fractions in [0, 1] for {self.weight!r}.")
+            density *= z * self.dust_to_metals
+        return density[:, None] * self.kappa
 
 
 @dataclass(frozen=True)
@@ -183,7 +228,7 @@ def _composite(
 
 @dataclass(frozen=True)
 class TransferFunction:
-    """An immutable sum of visual emission layers and grey absorption.
+    """An immutable sum of gas emission, grey absorption and stellar dust extinction.
 
     Each builder returns a new transfer function. Supply field thresholds as
     numbers in the input units or as pynbody quantities such as "100 km s^-1".
@@ -199,14 +244,14 @@ class TransferFunction:
     ('temp', 'rho')
     """
 
-    _layers: tuple[_Layer, ...] = ()
+    _layers: tuple[_Layer | _DustLayer, ...] = ()
 
     @property
     def fields(self) -> tuple[str, ...]:
         """Return the required scalar field names in order of first use."""
         return tuple(dict.fromkeys(n for layer in self._layers for n in (layer.field, layer.weight) if n is not None))
 
-    def _add(self, layer: _Layer) -> Self:
+    def _add(self, layer: _Layer | _DustLayer) -> Self:
         return type(self)((*self._layers, layer))
 
     def constant(
@@ -262,6 +307,55 @@ class TransferFunction:
         """
         return self._add(_Layer(None, strength, _field_name(field), reference, log=log))
 
+    def dust(
+        self, field: str, *, kappa: SimArray, metallicity_field: str | None = None, dust_to_metals: float | None = None
+    ) -> Self:
+        """Add wavelength-dependent foreground extinction of stellar sources.
+
+        Supply a dust mass density field and three mass extinction coefficients
+        in detector RGB order, e.g. a SimArray in cm²/g of dust. For a gas mass
+        density instead, supply both the absolute metal mass fraction field and
+        a dust-to-metals mass ratio in [0, 1]. Each band contributes an optical
+        depth of kappa times the foreground dust mass column. Repeated layers
+        add to the grey optical depth. Scattered light is not reintroduced.
+
+        Missing or masked samples are transparent in that dust layer. Finite
+        negative densities and fractions outside [0, 1] raise ValueError.
+        All named fields are still required for gas-only rendering and compose.
+        Dust leaves gas emission, grey transmission and coverage unchanged.
+        """
+        if (metallicity_field is None) != (dust_to_metals is None):
+            raise ValueError("Supply metallicity_field and dust_to_metals together for a gas density.")
+        fraction = 1.0
+        if metallicity_field is not None:
+            _field_name(metallicity_field)
+            try:
+                fraction = scalar_in_units(dust_to_metals, "1", "dust_to_metals")
+            except units.UnitsException as exc:
+                raise ValueError("dust_to_metals must be dimensionless.") from exc
+            if np.ma.is_masked(dust_to_metals) or not 0 <= fraction <= 1:
+                raise ValueError("Supply a dust_to_metals mass fraction in [0, 1].")
+        with np.errstate(over="ignore"):
+            coeff = _dust_values(kappa, "kpc^2 Msol^-1", "kappa")
+        if coeff.shape != (3,) or not np.isfinite(coeff).all() or np.any(coeff < 0):
+            raise ValueError("Supply three finite nonnegative mass extinction coefficients for kappa.")
+        rgb = (float(coeff[0]), float(coeff[1]), float(coeff[2]))
+        return self._add(_DustLayer(_field_name(field), rgb, metallicity_field, fraction))
+
+    def _stellar_opacity(self, fields: Mapping[str, SimArray], opacity: np.ndarray) -> np.ndarray:
+        """Expand the per-kpc grey opacity to RGB only for stellar dust extinction."""
+        result = opacity
+        try:
+            with np.errstate(over="raise", invalid="raise"):
+                for layer in self._layers:
+                    if isinstance(layer, _DustLayer):
+                        if result.ndim == 1:
+                            result = np.repeat(opacity[:, None], 3, axis=1)
+                        result += layer.extinction(fields)
+        except FloatingPointError as exc:
+            raise ValueError("Stellar extinction coefficients must remain finite.") from exc
+        return result
+
     def compose(
         self, fields: Mapping[str, SimArray], lengths: np.ndarray, offsets: np.ndarray
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -273,6 +367,7 @@ class TransferFunction:
         KeyError. A masked or nonfinite field leaves the segment transparent and removes
         it from valid length, except for window values at zero emission weight.
 
+        Dust fields are required but only affect stellar rays during rendering.
         Return unclipped linear RGB of shape (rays, 3), grey transmittance and
         valid length in kpc. Empty rays return black, one and zero respectively.
         """
@@ -317,6 +412,8 @@ class TransferFunction:
         try:
             with np.errstate(over="raise", invalid="raise"):
                 for layer in self._layers:
+                    if isinstance(layer, _DustLayer):
+                        continue
                     coefficient = layer.evaluate(samples, valid)
                     if layer.color is None:
                         opacity += coefficient

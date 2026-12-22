@@ -3,7 +3,9 @@
 from pynbodyext.util.camera import Camera
 
 from .animation import CameraPath
+from .cells import CellGeometry
 from .evolution import EvolutionFrame, VolumeSequence
+from .populations import population_rgb
 from .render import JointScene, RenderResult, render
 from .stars import StellarLayer
 from .transfer import TransferFunction
@@ -12,6 +14,7 @@ from .voronoi import VoronoiVolume
 __all__ = [
     "Camera",
     "CameraPath",
+    "CellGeometry",
     "EvolutionFrame",
     "JointScene",
     "RenderResult",
@@ -19,5 +22,6 @@ __all__ = [
     "TransferFunction",
     "VolumeSequence",
     "VoronoiVolume",
+    "population_rgb",
     "render",
 ]
