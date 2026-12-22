@@ -9,6 +9,7 @@
 | Do projected maps, light cones and velocity cubes agree? | [projections.py](compare/projections.py) |
 | Do particle deposits, clumps, catalogue statistics and block reductions agree? | [deposition_and_groups.py](compare/deposition_and_groups.py) |
 | How do the five optional volume kernels affect AGORA views? | [volume.py](compare/volume.py) |
+| How much time do Cartesian and multiband operations take? | [volume_posts.py](compare/volume_posts.py) |
 | How do journal modes and transaction sizes affect SQLite? | The [standalone CI script](../scripts/benchmark_sqlite.py) runs with the standard library alone. |
 
 ## Compare two checkouts
@@ -29,6 +30,17 @@ limits OpenMP and BLAS to one thread, prints the imported source and kernel avai
 then compares results and units before reporting median times. PPV values must agree
 exactly. Other floating-point values use `rtol=atol=1e-12`. Traced peaks exclude
 untracked native allocations. Keep generated NPZ files out of commits.
+
+## Compare volume and multiband post-processing
+
+```sh
+uv run --no-sync python benchmarks/compare/volume_posts.py --threads 4 --repeats 7
+```
+
+The script times public calls on a synthetic 128 × 96 × 80 grid with missing
+cells and 1024 × 768 strided image planes. It verifies native dispatch, alternates
+the two paths and compares all values, including the missing-data pattern.
+Times exclude input construction, ray traversal, rendering and disk access.
 
 ## Compare volume kernels in one checkout
 

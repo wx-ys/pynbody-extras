@@ -9,9 +9,9 @@ from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.plot.image import ImageData
-from pynbodyext.util.arrays import lengths_in_kpc, physical_unit
+from pynbodyext.util.arrays import lengths_in_kpc
 from pynbodyext.util.camera import Camera
-from pynbodyext.util.voronoi import VoronoiIndex
+from pynbodyext.util.voronoi import VoronoiIndex, scalar_column
 
 from .cells import CellGeometry, _domain, _geometry
 from .gradients import LinearField, _midpoints, _moments, _reconstruct
@@ -20,22 +20,6 @@ from .stars import StellarLayer
 from .transfer import TransferFunction
 
 __all__ = ["VoronoiVolume"]
-
-
-def _column(field: Any, size: int) -> SimArray:
-    data = field.data if np.ma.isMaskedArray(field) and not units.has_unit(field) else field
-    raw = np.asarray(data)
-    if raw.shape != (size,) or raw.dtype.kind not in "iuf":
-        raise ValueError("Supply one real value per Voronoi site.")
-    target = units.Unit("1")
-    values = raw.astype(float, copy=True)
-    if units.has_unit(data):
-        target = physical_unit(data.units)
-        context = data.conversion_context() if hasattr(data, "conversion_context") else {}
-        values *= data.units.ratio(target, **context)
-    if np.ma.isMaskedArray(field):
-        values[np.ma.getmaskarray(field)] = np.nan
-    return SimArray(values, target, copy=False)
 
 
 class VoronoiVolume:
@@ -51,7 +35,7 @@ class VoronoiVolume:
         if not fields or any(not k.isidentifier() for k in fields):
             raise ValueError("Supply at least one named scalar field.")
         self._index = VoronoiIndex(sites, boxsize)
-        self._fields = {key: _column(value, len(self._index.sites)) for key, value in fields.items()}
+        self._fields = {key: scalar_column(value, len(self._index.sites)) for key, value in fields.items()}
         self._gradients: dict[str, LinearField] = {}
         self._cells: CellGeometry | None = None
         self._bounds: np.ndarray | None = None
@@ -155,7 +139,7 @@ class VoronoiVolume:
                     if name not in fields and (gradients is None or name not in gradients):
                         raise ValueError("Supply cell integrals only for fields being reconstructed.")
                     column = self[name]
-                    total = _column(data, len(column))
+                    total = scalar_column(data, len(column))
                     target = column.units * units.kpc**3
                     try:
                         scale = total.units.ratio(target) if units.has_unit(data) else 1.0

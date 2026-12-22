@@ -30,7 +30,14 @@ compares a surface density map with an ordered velocity rendering. See the
 
 ```sh
 uv run --no-sync python examples/render_volume.py --output agora-volume.png
+uv run --no-sync python examples/volume_posts.py --output agora-posts.png
 ```
+
+[volume_posts.py](volume_posts.py) compares two gas columns at the same
+inclination and physical scale. The left panel smooths a CIC grid, the
+middle panel replays a direct Voronoi projection and the right panel uses
+an illustrative velocity render with a PSF and per-channel gains. The two
+columns use different density estimates, so their small-scale structure differs.
 
 ## Orbit the Voronoi cells
 

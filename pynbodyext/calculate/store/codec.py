@@ -187,6 +187,8 @@ class ValueCodec:
             return {"__kind": "measurement_v1", "record": type(value).record_type(), "data": self._encode(dict(value))}
         if hasattr(type(value), "_image_payload"):
             return {"__kind": "image_v1", "data": self._encode(value._image_payload())}
+        if hasattr(type(value), "_multiband_payload"):
+            return {"__kind": "multiband_v1", "data": self._encode(value._multiband_payload())}
         if isinstance(value, np.ndarray):
             field_payload = getattr(type(value), "_field_payload", None)
             if field_payload is not None and bool(getattr(value, "shape_bins", ())):
@@ -384,6 +386,8 @@ class ValueCodec:
             return Measurement.restore(data["record"], self._decode(data["data"]))
         if kind == "image_v1":
             return make_node("image_v1", self._decode(data["data"]))
+        if kind == "multiband_v1":
+            return make_node("multiband_v1", self._decode(data["data"]))
         if kind == "bin_field_v1":
             return make_node("saved_bins", data["grid"])["field"]
         if kind == "bins_v1":

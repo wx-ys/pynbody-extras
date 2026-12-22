@@ -4,6 +4,8 @@
 
 Use [Field3D.volume](../../../docs/volume_rendering.md) to project or render
 one or more aligned Cartesian fields after releasing the snapshot.
+On a Bin3D recipe, `cube["mass.sum.density"].volume.smooth("300 pc").slice("z", 0)`
+returns an ImagePlan. Use `VolumePost` to add a measurement on the whole grid.
 
 Use `bins[key]` to select a column. Indexing a result gives you its value immediately.
 Indexing a calculator builds a recipe. The examples use a centred snapshot `sim` with its

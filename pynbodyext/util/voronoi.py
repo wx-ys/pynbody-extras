@@ -5,9 +5,62 @@ from typing import Any
 
 import numpy as np
 from pynbody import units
+from pynbody.array import SimArray
 from scipy.spatial import cKDTree
 
-from .arrays import lengths_in_kpc, scalar_in_units
+from .arrays import lengths_in_kpc, physical_unit, scalar_in_units
+
+
+def _geometry_values(values: Any) -> Any:
+    # A MaskedArray around a SimArray can hide both units and conversion context.
+    if np.ma.is_masked(values):
+        raise ValueError("Voronoi generators and box lengths cannot be masked.")
+    return values.data if np.ma.isMaskedArray(values) and not units.has_unit(values) else values
+
+
+def box_lengths(boxsize: Any) -> np.ndarray:
+    """Validate a physical scalar or xyz period in kpc."""
+    side = lengths_in_kpc(_geometry_values(boxsize))
+    if side.shape not in ((), (3,)) or np.any(side <= 0):
+        raise ValueError("Supply a positive box length or three positive lengths.")
+    return side
+
+
+def prepare_sites(positions: Any, boxsize: Any = None) -> tuple[np.ndarray, np.ndarray | None]:
+    """Detach distinct generators and optional periodic lengths in physical kpc."""
+    positions = _geometry_values(positions)
+    sites = lengths_in_kpc(positions).copy()
+    if sites.ndim != 2 or sites.shape[1] != 3 or len(sites) == 0:
+        raise ValueError("Supply a nonempty (n, 3) array of Voronoi generators.")
+    side = None
+    if boxsize is not None:
+        if isinstance(boxsize, str) or units.is_unit(boxsize):
+            context = positions.conversion_context() if hasattr(positions, "conversion_context") else {}
+            boxsize = scalar_in_units(boxsize, "kpc", "boxsize", **context)
+        lengths = box_lengths(boxsize)
+        side = np.repeat(lengths, 3) if lengths.ndim == 0 else lengths.copy()
+        sites %= side
+        sites[sites == side] = 0.0
+    if len(np.unique(sites, axis=0)) != len(sites):
+        raise ValueError("Voronoi generators must be distinct, including modulo boxsize.")
+    return sites, side
+
+
+def scalar_column(field: Any, size: int) -> SimArray:
+    """Copy one physical scalar per site and represent masked values with NaN."""
+    data = field.data if np.ma.isMaskedArray(field) and not units.has_unit(field) else field
+    raw = np.asarray(data)
+    if raw.shape != (size,) or raw.dtype.kind not in "iuf":
+        raise ValueError("Supply one real value per Voronoi site.")
+    target = units.Unit("1")
+    values = raw.astype(float, copy=True)
+    if units.has_unit(data):
+        target = physical_unit(data.units)
+        context = data.conversion_context() if hasattr(data, "conversion_context") else {}
+        values *= data.units.ratio(target, **context)
+    if np.ma.isMaskedArray(field):
+        values[np.ma.getmaskarray(field)] = np.nan
+    return SimArray(values, target, copy=False)
 
 
 def _native_voronoi() -> Callable[..., Any] | None:
@@ -42,24 +95,7 @@ class VoronoiIndex:
     """Nearest-site index in physical kpc. Only explicit box lengths repeat space."""
 
     def __init__(self, positions: Any, boxsize: Any = None) -> None:
-        sites = lengths_in_kpc(positions).copy()
-        if sites.ndim != 2 or sites.shape[1] != 3 or len(sites) == 0:
-            raise ValueError("Supply a nonempty (n, 3) array of Voronoi generators.")
-        self.side: np.ndarray | None = None
-        if boxsize is not None:
-            if isinstance(boxsize, str) or units.is_unit(boxsize):
-                context = positions.conversion_context() if hasattr(positions, "conversion_context") else {}
-                boxsize = scalar_in_units(boxsize, "kpc", "boxsize", **context)
-            side = lengths_in_kpc(boxsize)
-            if side.ndim == 0:
-                side = np.repeat(side, 3)
-            if side.shape != (3,) or np.any(side <= 0):
-                raise ValueError("Supply a positive box length or three positive lengths.")
-            self.side = side.copy()
-            sites %= side
-            sites[sites == side] = 0.0
-        if len(np.unique(sites, axis=0)) != len(sites):
-            raise ValueError("Voronoi generators must be distinct, including modulo boxsize.")
+        sites, self.side = prepare_sites(positions, boxsize)
         sites.flags.writeable = False
         if self.side is not None:
             self.side.flags.writeable = False

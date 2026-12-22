@@ -74,3 +74,9 @@ MSVC gravity executable reported ALL PASS. Distribution metadata, offline
 lock, Ruff, both mypy checks, guide tests, index and docs checks passed.
 The seven Python snippets match between guide translations. Ran the new
 recipe example including signature replay and PSF followed by Gini.
+
+## 2026-12-22 — Merge
+
+The user requested merging [PR #96](https://github.com/wx-ys/pynbody-extras/pull/96).
+Verified merge commit `baaba7c43957f2503bb143add16e05a3b36ca699` on main.
+The pre-merge Windows evidence is above. FEAT-0055 branches from this commit.

@@ -1,16 +1,18 @@
 """Ordered emission and attenuation through shared Cartesian camera rays."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
 
 import numpy as np
 from pynbody.array import SimArray
 
+from pynbodyext.plot.image import ImageData
 from pynbodyext.util.camera import Camera
 from pynbodyext.util.rays import _geometry, _prepare, _segments
 
 from . import transfer as _transfer
+from .multiband import MultibandImage, _rgb_names, _to_rgb
 from .stars import StellarLayer
 from .transfer import TransferFunction
 
@@ -31,6 +33,32 @@ class RenderResult:
     transmittance: np.ndarray
     coverage: np.ndarray
 
+    def multiband(self, bands: Sequence[str] = ("R", "G", "B")) -> MultibandImage:
+        """Expose the three linear RGB channels as named, uncalibrated ImageData views.
+
+        Supply the names in RGB order, e.g. ``frame.multiband(("i", "r", "g"))``.
+        Camera axes use kpc or perspective tangent-plane coordinates.
+        """
+        names = _rgb_names(bands)
+        if len(set(names)) != 3:
+            raise ValueError("Supply three distinct band names.")
+        x, y = self.camera.edges
+        return MultibandImage(
+            {
+                name: ImageData(
+                    self.rgb[..., k],
+                    x_edges=x,
+                    y_edges=y,
+                    x_units=x.units,
+                    y_units=y.units,
+                    x_label=self.camera.axes[0],
+                    y_label=self.camera.axes[1],
+                    label=name,
+                )
+                for k, name in enumerate(names)
+            }
+        )
+
     def to_rgb(self, *, white: float = 1.0, softening: float | None = None) -> np.ndarray:
         """Return display intensities in [0, 1], preserving hue below clipping.
 
@@ -38,16 +66,7 @@ class RenderResult:
         given, stretch the peak channel with asinh at this linear scale.
         The linear radiance is left untouched.
         """
-        if not np.isfinite(white) or white <= 0:
-            raise ValueError("white must be finite and positive.")
-        if softening is None:
-            return np.clip(self.rgb / white, 0, 1)
-        if not np.isfinite(softening) or softening <= 0:
-            raise ValueError("softening must be finite and positive.")
-        peak = self.rgb.max(axis=-1, keepdims=True)
-        tone = np.arcsinh(peak / softening) / np.arcsinh(white / softening)
-        gain = np.divide(tone, peak, out=np.zeros_like(peak), where=peak > 0)
-        return np.clip(self.rgb * gain, 0, 1)
+        return _to_rgb(self.rgb[..., 0], self.rgb[..., 1], self.rgb[..., 2], white=white, softening=softening)
 
     def draw(self, ax: Any = None, *, white: float = 1.0, softening: float | None = None, **kwargs: Any) -> Any:
         """Draw on an optional Matplotlib Axes and return its RGB image artist.

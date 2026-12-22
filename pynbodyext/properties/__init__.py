@@ -116,6 +116,7 @@ from .trajectories import ParticleSample, ParticleTrajectories, RecyclingEvent, 
 from .turbulence import FieldGradients, LocalGasDynamics, Turbulence, VelocityStructureFunction
 from .unbinding import IterativeUnbinding
 from .velocity_spectrum import DensityVelocitySpectrum, density_velocity_spectrum, velocity_spectrum
+from .voronoi import VoronoiMeasurement
 from .windows import EventStack, EventWindow, event_windows, quenching_events, stack_events
 from .winds import WindProfile
 from .xray import XRayBands, xray_band_table
@@ -294,6 +295,7 @@ __all__ = [
     "leaf_sample",
     "GridRay",
     "OffAxisProjection",
+    "VoronoiMeasurement",
     "Camera",
     "project_grid",
     "grid_ray",

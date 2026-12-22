@@ -3,21 +3,24 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Generic, TypeVar, cast
 
 import numpy as np
 from pynbody.array import SimArray
 
 from pynbodyext.calculate.interfaces import register_node_factory
-from pynbodyext.calculate.nodes.post import Post
+from pynbodyext.calculate.nodes.base import CalculatorBase  # noqa: TC001 - public annotations
+from pynbodyext.calculate.nodes.post import BoundPost, Post, PostNamespace
 from pynbodyext.calculate.store.measurements import Measurement
+from pynbodyext.util._type import UnitLike  # noqa: TC001 - public annotations
 from pynbodyext.util.arrays import grid_context, increasing_edges, physical_unit
 from pynbodyext.util.camera import Camera  # noqa: TC001 - public annotations
 
 from ._gas_maps import _edges_kpc
 from ._values import _array, _unit
 from .arrays import Field3D
-from .images import ProjectionImage, image_type  # noqa: F401 - resolve deferred image annotations
+from .images import ImagePlan, ProjectionImage, image_type  # noqa: F401 - resolve deferred image annotations
+from .voronoi import VoronoiData  # noqa: TC001 - public annotations
 
 if TYPE_CHECKING:
     from pynbodyext.plot.image import ImageData
@@ -99,6 +102,23 @@ class VolumeData(Measurement):
         result._add(name, field)
         return result
 
+    @property
+    def post(self) -> PostNamespace:
+        """Apply a registered VolumePost to this grid."""
+        return PostNamespace(VolumePost.available, self)
+
+    def smooth(self, sigma: float | UnitLike | SimArray, *, field: str = "values") -> VolumeData:
+        """Smooth one field with a physical Gaussian width in kpc."""
+        return VolumeSmooth(sigma, field).apply(self)
+
+    def gradient(self, axis: str, *, field: str = "values") -> VolumeData:
+        """Differentiate a field along one named Cartesian direction."""
+        return VolumeGradient(axis, field).apply(self)
+
+    def slice(self, axis: str, index: int, *, field: str = "values") -> ImageData:
+        """Extract an oriented plane at one cell index."""
+        return VolumeSlice(axis, index, field).apply(self)
+
     def project(
         self, camera: Camera, *, field: str = "values", weight_field: str | None = None, statistic: str = "integral"
     ) -> ImageData:
@@ -115,12 +135,196 @@ class VolumeData(Measurement):
         return _volume_plot().render(self, camera, transfer, batch_size=batch_size, stars=stars)
 
 
+def _restore_multiband(pairs: tuple[tuple[str, ImageData], ...]) -> Any:
+    # Store ordered pairs because the portable dict codec sorts keys.
+    bands = dict(pairs)
+    if len(bands) != len(pairs):
+        raise ValueError("Cannot restore duplicate band names.")
+    return _volume_plot().MultibandImage(bands)
+
+
+register_node_factory("multiband_v1", _restore_multiband)
 register_node_factory("volume_type", lambda: VolumeData)
 
 
 @dataclass(frozen=True)
 class AsVolume(Post[Field3D, VolumeData], name="as_volume"):
-    """Expose a measured Cartesian field as a replayable volume."""
+    """Replay the original generic BoundPost exported before VolumePlan."""
 
     def process(self, value: Field3D) -> VolumeData:
         return value.volume
+
+
+T = TypeVar("T")
+
+
+class VolumePost(Post[VolumeData, T], Generic[T]):
+    """A reusable measurement on a detached Cartesian grid."""
+
+    family = "volume"
+
+    def apply(self, value: VolumeData) -> T:
+        if not isinstance(value, VolumeData):
+            raise TypeError("VolumePost requires VolumeData. Select a Cartesian field and use .volume.")
+
+        def readonly(array: Any) -> Any:
+            view = array.view()
+            view.flags.writeable = False
+            return view
+
+        snapshot = VolumeData({k: readonly(v) if isinstance(v, np.ndarray) else v for k, v in value.items()})
+        snapshot["edges"] = tuple(readonly(edge) for edge in value.edges)
+        return super().apply(snapshot)
+
+
+class VolumePlan(BoundPost[VolumeData]):
+    """A replayable volume that can feed other volume or image operations."""
+
+    signature_name = "pynbodyext.calculate.VolumePlan"
+
+    @property
+    def post(self) -> PostNamespace:
+        return PostNamespace(VolumePost.available, self)
+
+    def smooth(self, sigma: float | UnitLike | SimArray, *, field: str = "values") -> VolumePlan:
+        return VolumeSmooth(sigma, field)(self)
+
+    def gradient(self, axis: str, *, field: str = "values") -> VolumePlan:
+        return VolumeGradient(axis, field)(self)
+
+    def slice(self, axis: str, index: int, *, field: str = "values") -> ImagePlan:
+        return VolumeSlice(axis, index, field)(self)
+
+    def project(
+        self, camera: Camera, *, field: str = "values", weight_field: str | None = None, statistic: str = "integral"
+    ) -> ImagePlan:
+        return VolumeProjection(camera, field, statistic, weight_field)(self)
+
+
+@dataclass(frozen=True)
+class AsVolumePlan(AsVolume, name="volume_plan"):
+    def _node_type(self) -> type[VolumePlan]:
+        return VolumePlan
+
+
+class VolumeTransform(VolumePost[VolumeData]):
+    """A VolumePost that returns another grid."""
+
+    def _node_type(self) -> type[VolumePlan]:
+        return VolumePlan
+
+    def __call__(self, source: CalculatorBase[Any, VolumeData]) -> VolumePlan:
+        return cast("VolumePlan", super().__call__(source))
+
+
+@dataclass(frozen=True)
+class VolumeSmooth(VolumeTransform, name="smooth"):
+    """Smooth a scalar field with a Gaussian of physical standard deviation sigma."""
+
+    sigma: float | UnitLike | SimArray
+    field: str = "values"
+
+    def __post_init__(self) -> None:
+        from ._volume_ops import _sigma_kpc
+
+        object.__setattr__(self, "sigma", _sigma_kpc(self.sigma))
+
+    def process(self, value: VolumeData) -> VolumeData:
+        from ._volume_ops import smooth_volume
+
+        return smooth_volume(value, self.sigma, self.field)
+
+
+@dataclass(frozen=True)
+class VolumeGradient(VolumeTransform, name="gradient"):
+    """Replace a scalar column with its partial derivative per kpc."""
+
+    axis: str
+    field: str = "values"
+
+    def process(self, value: VolumeData) -> VolumeData:
+        from ._volume_ops import gradient_volume
+
+        return gradient_volume(value, self.axis, self.field)
+
+
+class _VolumeImage(VolumePost["ImageData"]):
+    def _node_type(self) -> type[ImagePlan]:
+        return ImagePlan
+
+    def __call__(self, source: CalculatorBase[Any, VolumeData]) -> ImagePlan:
+        return cast("ImagePlan", super().__call__(source))
+
+
+@dataclass(frozen=True)
+class VolumeSlice(_VolumeImage, name="slice"):
+    """Select one Cartesian plane without integrating its thickness."""
+
+    axis: str
+    index: int
+    field: str = "values"
+
+    def __post_init__(self) -> None:
+        from ._volume_ops import _slice_index
+
+        object.__setattr__(self, "index", _slice_index(self.index))
+
+    def process(self, value: VolumeData) -> ImageData:
+        from ._volume_ops import slice_volume
+
+        return slice_volume(value, self.axis, self.index, self.field)
+
+
+@dataclass(frozen=True)
+class _FixedView:
+    """Persist camera settings as tuples accepted by the signature codec."""
+
+    camera: Camera | tuple[Any, ...]
+
+    def __post_init__(self) -> None:
+        if isinstance(self.camera, Camera):
+            object.__setattr__(self, "camera", self.camera._recipe)
+        elif not isinstance(self.camera, tuple):
+            raise TypeError("Projection requires a Camera.")
+
+    def _view(self) -> Camera:
+        return Camera._from_recipe(cast("tuple[Any, ...]", self.camera))
+
+
+@dataclass(frozen=True)
+class VolumeProjection(_FixedView, _VolumeImage, name="project"):
+    """Project a Cartesian scalar field through a fixed physical camera."""
+
+    field: str = "values"
+    statistic: str = "integral"
+    weight_field: str | None = None
+
+    def process(self, value: VolumeData) -> ImageData:
+        return value.project(self._view(), field=self.field, statistic=self.statistic, weight_field=self.weight_field)
+
+
+@dataclass(frozen=True)
+class VoronoiProjection(_FixedView, Post[VoronoiData, "ImageData"], name="voronoi_project"):
+    """Rebuild a detached gas scene only when its image is requested."""
+
+    field: str = "rho"
+    statistic: str = "integral"
+    weight_field: str | None = None
+    batch_size: int = 4096
+
+    def _node_type(self) -> type[ImagePlan]:
+        return ImagePlan
+
+    def __call__(self, source: CalculatorBase[Any, VoronoiData]) -> ImagePlan:
+        return cast("ImagePlan", super().__call__(source))
+
+    def process(self, value: VoronoiData) -> ImageData:
+        if not isinstance(value, VoronoiData):
+            raise TypeError("VoronoiProjection requires VoronoiData.")
+        return value.project(
+            self._view(),
+            field=self.field,
+            statistic=self.statistic,
+            weight_field=self.weight_field,
+            batch_size=self.batch_size,
+        )

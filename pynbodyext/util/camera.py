@@ -89,6 +89,7 @@ class Camera:
     depth: float
     near: float
     projection: str
+    _recipe: tuple[Any, ...]
 
     def __init__(self, center: Any, normal: Any, width: Any, depth: Any, resolution: Any, *, north: Any = None) -> None:
         self._initialize(center, normal, north, _pixels(width, resolution), depth, None)
@@ -139,6 +140,30 @@ class Camera:
         object.__setattr__(self, "depth", length)
         object.__setattr__(self, "near", 0.0 if near is None else near)
         object.__setattr__(self, "projection", "orthographic" if near is None else "perspective")
+        # Preserve the input directions before normalization. Re-orthogonalizing
+        # a rounded basis can move a ray to the other side of a cell face.
+        recipe = (
+            tuple(point.tolist()),
+            tuple(_coordinates(normal).tolist()),
+            None if north is None else tuple(_coordinates(north).tolist()),
+            tuple(2 * float(edge[-1]) for edge in edges),
+            self.resolution,
+            length,
+            near,
+        )
+        object.__setattr__(self, "_recipe", recipe)
+
+    @classmethod
+    def _from_recipe(cls, recipe: tuple[Any, ...]) -> Camera:
+        """Rebuild a physical view from compact, unit-normalized settings."""
+        center, normal, north, width, resolution, depth, near = recipe
+        if near is not None:
+            near = scalar_in_units(near, "kpc", "near")
+            if near < 0:
+                raise ValueError("near must be nonnegative.")
+        camera = cls.__new__(cls)
+        camera._initialize(center, normal, north, _pixels(width, resolution), depth, near)
+        return camera
 
     @property
     def resolution(self) -> tuple[int, int]:
