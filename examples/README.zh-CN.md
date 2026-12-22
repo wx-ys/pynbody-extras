@@ -49,6 +49,14 @@ uv run --no-sync python examples/viz_timeline.py --output timeline.png
 
 ## 渲染 AREPO 快照
 
+在 AGORA 气体子区域[比较自然邻居与 DTFE](viz_interpolation.py)。上排在相对恒星坐标
+中位数 z = 0 处采样密度，下排对守恒密度网格做投影并校验回收的总质量。
+建议完整示例使用原生扩展。裁切区域会形成新的物理边界。
+
+```sh
+uv run --no-sync python examples/viz_interpolation.py testdata/arepo/agora_100.hdf5 --output interpolation.png
+```
+
 在 AGORA 恒星 z 坐标中位数处[检查 Voronoi 切片](viz_mesh.py)。中心射线比较同一批气体单元的原始值与梯度重建值。
 反距离加权图用于诊断，可能改变积分得到的质量。
 

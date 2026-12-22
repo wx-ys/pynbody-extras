@@ -54,6 +54,15 @@ uv run --no-sync python examples/viz_timeline.py --output timeline.png
 
 ## Render an AREPO snapshot
 
+[Compare natural neighbors with DTFE](viz_interpolation.py) on a finite subset of the AGORA gas.
+The upper panels sample density at z = 0 relative to the stellar median.
+The lower panels integrate conservative density grids and check the recovered mass.
+Use the native build for the full-size example. The cutout defines a new boundary.
+
+```sh
+uv run --no-sync python examples/viz_interpolation.py testdata/arepo/agora_100.hdf5 --output interpolation.png
+```
+
 [Inspect a Voronoi slice](viz_mesh.py) at the median stellar z coordinate in the AGORA example.
 The central ray samples the same gas with and without gradients. The inverse distance
 map is a diagnostic and can change the integrated mass.

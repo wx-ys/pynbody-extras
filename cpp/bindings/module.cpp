@@ -247,6 +247,8 @@ PYBIND11_MODULE(_native, m) {
     measurements::register_observation(m);
     measurements::register_wide_camera(m);
     measurements::register_mesh_diagnostics(m);
+    measurements::register_dtfe(m);
+    measurements::register_interpolation(m);
     measurements::register_transfer(m);
     measurements::register_gradient_moments(m);
     measurements::register_stellar(m);

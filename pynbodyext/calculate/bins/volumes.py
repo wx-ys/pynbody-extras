@@ -13,7 +13,7 @@ from pynbodyext.calculate.nodes.base import CalculatorBase  # noqa: TC001 - publ
 from pynbodyext.calculate.nodes.post import BoundPost, Post, PostNamespace
 from pynbodyext.calculate.store.measurements import Measurement
 from pynbodyext.util._type import UnitLike  # noqa: TC001 - public annotations
-from pynbodyext.util.arrays import grid_context, increasing_edges, physical_unit
+from pynbodyext.util.arrays import grid_context, increasing_edges, lengths_in_kpc, physical_unit
 from pynbodyext.util.camera import Camera  # noqa: TC001 - public annotations
 
 from ._gas_maps import _edges_kpc
@@ -362,3 +362,63 @@ class VoronoiProjection(_FixedView, Post[VoronoiData, "ImageData"], name="vorono
             weight_field=self.weight_field,
             batch_size=self.batch_size,
         )
+
+
+def _sampled_volume(
+    model: Any, resolution: Any, edges: Any, name: str, conservative: bool | None, batch_size: int
+) -> VolumeData:
+    """Adapt the sampled physical grid without retaining a runtime mesh."""
+    if (
+        not isinstance(name, str)
+        or not name.isidentifier()
+        or name in ("axes", "edges", "include_rightmost", "periodic")
+    ):
+        raise ValueError("Supply an output field name distinct from the grid geometry.")
+    data, xyz, periodic = model.cartesian(
+        resolution=resolution, edges=edges, conservative=conservative, batch_size=batch_size
+    )
+    return VolumeData.from_arrays({name: data}, edges=xyz, periodic=periodic)
+
+
+@dataclass(frozen=True)
+class VoronoiResample(Post[VoronoiData, VolumeData], name="voronoi_resample"):
+    """Bind an explicit interpolation or conservative mass remap to a measured mesh."""
+
+    method: str
+    resolution: Any
+    edges: Any
+    output: str
+    field: str | None
+    mass: str | None
+    bounds: Any
+    conservative: bool
+
+    def __post_init__(self) -> None:
+        if self.method not in ("natural_neighbor", "dtfe"):
+            raise ValueError("Choose natural_neighbor or dtfe.")
+        if (self.mass is not None and self.field is not None) or (self.conservative and self.mass is None):
+            raise ValueError("Choose a scalar field or use a mass column for a conservative grid.")
+        if not isinstance(self.conservative, bool):
+            raise TypeError("conservative must be a Boolean.")
+        for key in (self.output, self.field, self.mass):
+            if key is not None and (not isinstance(key, str) or not key.isidentifier()):
+                raise ValueError("Use field identifiers.")
+        size, axes = _volume_plot().interpolation.grid_spec(self.resolution, self.edges)
+        object.__setattr__(self, "resolution", size)
+        object.__setattr__(self, "edges", axes)
+        if self.bounds is not None:
+            box = lengths_in_kpc(self.bounds)
+            if self.method == "dtfe" or box.shape != (2, 3) or np.any(box[0] >= box[1]):
+                raise ValueError("Supply increasing finite bounds only for natural neighbors.")
+            object.__setattr__(self, "bounds", tuple(tuple(v.tolist()) for v in box))
+
+    def _node_type(self) -> type[VolumePlan]:
+        return VolumePlan
+
+    def process(self, value: VoronoiData) -> VolumeData:
+        if not isinstance(value, VoronoiData):
+            raise TypeError("VoronoiResample requires a VoronoiData measurement.")
+        model = _volume_plot().MeshInterpolator(
+            value.scene(), method=self.method, field=self.field, mass=self.mass, bounds=self.bounds
+        )
+        return _sampled_volume(model, self.resolution, self.edges, self.output, self.conservative, 4096)

@@ -22,6 +22,8 @@ Python 负责粒子选择、单位换算和配方定义，C++ 处理数值数组
 | 非连续数组换算单位并应用遮罩 | [数组转换](measurements/viz_arrays.cpp) | [图像和网格输入](../pynbodyext/calculate/bins/_viz_arrays.py) | [原生结果对照](../tests/test_viz_array_native.py) |
 | 生成全景和等立体角鱼眼射线 | [探测器方向](measurements/wide_camera.cpp) | [相机](../pynbodyext/util/camera.py) | [射线对照](../tests/test_viz_wide_native.py) |
 | 查找网格轮廓并插值点采样 | [网格诊断](measurements/mesh_diagnostics.cpp) | [切片和剖面](../pynbodyext/viz/diagnostics.py) | [参数与结果验证](../tests/test_viz_diagnostics_native.py) |
+| 计算 Sibson 重叠体积及 Delaunay 四面体定位 | [Voronoi 单元](measurements/voronoi.cpp)、[四面体定位](measurements/dtfe.cpp) | [Sibson](../pynbodyext/plot/volume/_sibson.py)、[DTFE](../pynbodyext/plot/volume/_dtfe.py) | [单元重叠](../tests/test_viz_sibson_native.py)、[重心坐标](../tests/test_viz_dtfe_native.py) |
+| 稀疏行插值与源点支撑体积积分 | [权重归约](measurements/interpolation.cpp) | [守恒重映射](../pynbodyext/plot/volume/interpolation.py) | [稀疏输入](../tests/test_viz_interpolation_weights.py)、[质量和重放](../tests/test_viz_interpolation.py) |
 | 同一批射线分段上同时累积多个投影 | [多量归约](measurements/observation.cpp) | [数值适配](../pynbodyext/plot/volume/_reduce.py) | [原生边界](../tests/test_viz_reduce_native.py)、[共用射线](../tests/test_viz_shared_rays.py) |
 | 追踪有限及周期 Voronoi 单元 | [最近点穿胞](measurements/voronoi.cpp) | [生成点索引](../pynbodyext/util/voronoi.py) | [结果对照与数组归属](../tests/test_voronoi_native.py) |
 | 定位重建场的采样点并积分 | [中点](measurements/volume.cpp)、[线性采样与积分](measurements/gradient_moments.cpp) | [梯度](../pynbodyext/plot/volume/gradients.py) | [射线](../tests/test_volume_midpoints_native.py)、[加权积分](../tests/test_volume_moments_native.py) |

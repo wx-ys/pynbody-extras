@@ -11,7 +11,7 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate import VolumeData
 from pynbodyext.plot.image import ImageData
-from pynbodyext.plot.volume import Camera, JointScene, VoronoiVolume
+from pynbodyext.plot.volume import Camera, JointScene, MeshInterpolator, VoronoiVolume
 from pynbodyext.plot.volume.transfer import _volume_kernel
 from pynbodyext.util.arrays import scalar_in_units
 from pynbodyext.util.rays import _bin_axis, _chords, _prepare
@@ -160,26 +160,52 @@ def _idw(mesh: VoronoiVolume, points: np.ndarray, field: str, n: int, power: flo
     return out
 
 
+def _slice_source(
+    source: Any, method: str, field: str | None, mass: str | None, bounds: Any
+) -> tuple[VolumeData | VoronoiVolume, MeshInterpolator | None]:
+    model = None
+    volume: VolumeData | VoronoiVolume
+    if isinstance(source, MeshInterpolator):
+        if method != "reconstructed" or any(x is not None for x in (field, mass, bounds)):
+            raise ValueError("A prepared sampler already specifies the method, input and bounds.")
+        model = source
+        volume = source._volume
+    else:
+        volume = _gas(source)
+        if method in ("natural_neighbor", "dtfe"):
+            if not isinstance(volume, VoronoiVolume):
+                raise TypeError("Mesh interpolation requires a Voronoi volume.")
+            model = MeshInterpolator(volume, method=method, field=field, mass=mass, bounds=bounds)
+        elif mass is not None or bounds is not None:
+            raise ValueError("Mass and bounds require natural_neighbor or dtfe.")
+    return volume, model
+
+
 def mesh_slice(
     source: Any,
     camera: Camera,
     *,
-    field: str = "values",
+    field: str | None = None,
     depth: Any = None,
     method: str = "reconstructed",
+    mass: str | None = None,
+    bounds: Any = None,
     neighbors: int = 8,
     power: float = 2.0,
     batch_size: int = 16384,
 ) -> MeshSlice:
     """Sample a detector at fixed distance from its near surface (default halfway).
 
-    Use cell for cell values, reconstructed for the scene's configured gradients
-    or idw for a separate, non-conservative nearest-neighbour diagnostic.
+    Use cell for original values, reconstructed for configured gradients, or
+    idw for inverse-distance weighting. For natural_neighbor and dtfe, pass
+    a measured source and interpolation settings or a prepared MeshInterpolator.
+    These are point samples. For a conservative density grid use viz.resample.
     """
-    volume = _gas(source)
+    volume, model = _slice_source(source, method, field, mass, bounds)
+    field = model.field if model is not None else ("values" if field is None else field)
     d = camera.depth / 2 if depth is None else scalar_in_units(depth, "kpc", "depth")
-    if not 0 <= d <= camera.depth or method not in ("cell", "reconstructed", "idw"):
-        raise ValueError("Select a depth on the ray and cell, reconstructed or idw sampling.")
+    if not 0 <= d <= camera.depth or method not in ("cell", "reconstructed", "idw", "natural_neighbor", "dtfe"):
+        raise ValueError("Select a depth on the ray and a supported mesh sampling method.")
     if (
         any(type(i) is bool or not isinstance(i, (int, np.integer)) or i < 1 for i in (batch_size, neighbors))
         or not np.isfinite(power)
@@ -203,7 +229,9 @@ def mesh_slice(
                 raise ValueError("Detector slice crosses finite Voronoi bounds.")
             idx, _ = volume._index._nearest(xyz)
             ids[begin:stop] = idx
-            if method == "idw":
+            if model is not None:
+                output[begin:stop] = model.sample(xyz, batch_size=batch_size)
+            elif method == "idw":
                 output[begin:stop] = _idw(volume, xyz, field, neighbors, power)
             elif method == "cell":
                 output[begin:stop] = volume[field][idx]
@@ -226,7 +254,7 @@ def mesh_slice(
     x, y = camera.edges
     image = ImageData(
         data=output.reshape(nx, ny).T,
-        units=(grid if grid is not None else volume)[field].units,
+        units=model.site_values.units if model is not None else (grid if grid is not None else volume)[field].units,
         x_edges=np.asarray(x),
         y_edges=np.asarray(y),
         x_units=x.units,

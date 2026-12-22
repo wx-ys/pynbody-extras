@@ -153,6 +153,61 @@ Use a single writer on a trusted file. New writes require a new path. Resumption
 
 `profile` gives entry and exit points, lengths, midpoint depths, samples and original values along one ray. Depth starts at the near endpoint. `plane.overlay(rgb, alpha=0.6)` draws sampled cell boundaries on a copy of a matching display image. Compare `method="cell"` with `"reconstructed"` or, for Voronoi data, `"idw"`. IDW is inverse distance weighting over nearby generators. It preserves constants but can bias linear fields and integrated mass. Use the original observation for quantitative projections.
 
+## Natural neighbors and DTFE
+
+Use a point sampler to inspect a scalar field or a mass estimate. For a quantitative density map, supply the mass at each generator and build a conservative Cartesian volume. This periodic example covers one box. Summing the columns with the pixel area recovers the input mass in solar masses.
+
+```python
+import numpy as np
+from pynbody.array import SimArray
+from pynbodyext import viz
+
+sites = np.random.default_rng(14).random((48, 3)) * [4, 3, 2]
+gas = viz.VoronoiData.from_fields(
+    sites, boxsize=(4, 3, 2),
+    mass=SimArray(np.arange(1, 49), "Msol"),
+    temp=SimArray(80 + 5 * sites[:, 1], "K"),
+)
+scene = viz.scene(gas)
+cam = viz.Camera((2, 1.5, 1), (0, 0, 1), (4, 3), 2, (16, 12))
+for method in ("natural_neighbor", "dtfe"):
+    model = scene.interpolate(method=method, mass="mass")
+    print(model.sample([[0, 1, 1], [4, 1, 1]]))
+    plane = viz.mesh_slice(model, cam)
+    cube = viz.resample(model, resolution=(16, 12, 8), name="rho")
+    obs = viz.scene(cube).observe(viz.view(cam).integral("rho"))
+    column = obs.image("rho")
+    np.testing.assert_allclose(column.data.sum() * (4 / 16) * (3 / 12), 1176)
+```
+
+The first and last queries differ by one period and return the same density. The slice shows the point estimates, with original Voronoi generator labels for the outlines. The map below the projection step uses volume averages from the discrete mass remap. The [AGORA comparison](../../examples/viz_interpolation.py) illustrates the difference.
+
+| Input | Meaning |
+| --- | --- |
+| `field="temp"` | Interpolate the supplied scalar at the sites. The default field is `rho`. A missing value with positive weight produces a missing sample. |
+| `mass="mass"` | Infer density from the nonnegative site masses. Bare numerical masses use solar masses. Output units are Msol kpc⁻³. Supply one of field and mass. |
+| `method="natural_neighbor"` | Sibson weights measure how much volume each original cell gives to the inserted query cell. Use `bounds=(lower_xyz, upper_xyz)` in kpc for a finite box. Clipping at a wall can affect affine precision. Mass estimates use the original clipped or periodic Voronoi cell volumes. |
+| `method="dtfe"` | Interpolate linearly in Delaunay tetrahedra. Each site's effective volume is one quarter of the sum of incident tetrahedral volumes. The continuous mass-derived field integrates to the input mass. Outside a finite convex hull, point samples are NaN. Omit bounds. |
+| `boxsize` on the source | Repeat the volume along all axes. Use a scalar or an xyz triple. Periodicity is explicit. Periodic images contribute to their original site. |
+
+`model.site_volumes` and `model.site_values` expose the weights' volume scale and vertex values. `model.sample(xyz)` accepts a final dimension of three with physical lengths. Sampling ignores previously fitted gradients. Reuse the model for multiple slices or grids. A JointScene contributes its gas. Attach the stellar layer to the new grid separately for rendering.
+
+### Conservative output
+
+`viz.resample` accepts the prepared model or a source with interpolation settings. Choose a resolution or three physical edge vectors in xyz order. The result is ordinary VolumeData with a default column named `values`. With mass input, the default is conservative. The contribution of site j to voxel i is proportional to its interpolation weight there times voxel volume. Divide by the sum of these products for that site, then deposit its mass. A site missed by every voxel center deposits into its containing voxel. Empty voxels receive zero. Refine the grid to check local convergence, especially near the finite hull. The algorithm checks the total and raises when numerical range prevents a reliable remap.
+
+Cover one complete period per axis, the full finite Sibson box, or the entire finite DTFE hull. A shifted periodic origin and unequal cell widths are supported. To crop, remap the full domain first and then read a subregion, or choose `conservative=False` for center samples without a mass guarantee. Arbitrary camera apertures and pixel-center quadrature can change the area integral. In the example the orthographic pixels align with the grid.
+
+```python
+measurement = viz.VoronoiMeasurement(("mass", "temp"), boxsize=(4, 3, 2))
+plan = viz.resample(measurement, method="dtfe", mass="mass", resolution=(16, 12, 8))
+column_plan = plan.smooth("100 pc").project(cam)
+temp = viz.interpolate(gas, method="natural_neighbor", field="temp")
+temperature_map = viz.mesh_slice(temp, cam).image
+```
+
+Apply the recipe to a gas selection using the matching physical coordinates and periods. The operation is recorded in the Calculator signature and yields a VolumePlan. Reuse VolumePost, ImagePost, a View or Database storage as for any measured grid. Saving the volume avoids serializing the runtime geometry. The sparse calculations use optional C++ kernels. The reference Sibson implementation is intended for small checks. Highly connected cells are expensive. Three-dimensional Delaunay construction needs the sites and relevant periodic copies in memory. Numerically ambiguous meshes can raise a geometry error.
+
 ## Store large results
 
 Use an identified input such as a gas selection loaded from a snapshot. Choose bounds and camera coordinates for that snapshot. The [Database guide](../database/README.md) covers identities and discovery.

@@ -23,3 +23,7 @@
 ### Checks
 
 Built the local extension with `uv sync --frozen --offline --inexact --all-packages --all-extras --reinstall-package pynbodyext-core`. Checked the lockfile, distribution versions, Ruff, both mypy runs, work index and bilingual documentation. Standalone MSVC gravity tests passed. The initial fast suite passed 4,673 tests with 66 deselected. After ten additional boundary cases the complete run passed 4,749 tests in 270.03 seconds. Ten existing warnings cover SQLite WAL and an empty particle selection. The focused detector, camera, tracking, diagnostic and layout run including package guides passed 132 tests. With the extension disabled 104 focused tests passed. Linux and macOS and real continuous multi-epoch TNG data remain unverified.
+
+## 2026-12-22 — Merge
+
+Merged [#100](https://github.com/wx-ys/pynbody-extras/pull/100) as `1120f53458872f788f25280618b0a53225a52a86`. The interpolation follow-up is [FEAT-0059](../FEAT-0059/en.md).

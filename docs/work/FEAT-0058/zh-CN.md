@@ -24,4 +24,4 @@
 
 ## 结果
 
-已实现[公开流程](../../../pynbodyext/viz/README.zh-CN.md#相机关键帧与星系跟拍)、[跟拍示例](../../../examples/viz_tracking.py)、[视频示例](../../../examples/viz_tracking_movie.py)和 [AGORA 诊断](../../../examples/viz_mesh.py)。自然邻居和四面体标量插值保留为[研究实验](../../../benchmarks/compare/viz_reconstruction.py)。见[验证记录](handoff.md)。ADR-047 待人工评审。
+已实现[公开流程](../../../pynbodyext/viz/README.zh-CN.md#相机关键帧与星系跟拍)、[跟拍示例](../../../examples/viz_tracking.py)、[视频示例](../../../examples/viz_tracking_movie.py)和 [AGORA 诊断](../../../examples/viz_mesh.py)。自然邻居和四面体标量插值保留为[研究实验](../../../benchmarks/compare/viz_reconstruction.py)。见[验证记录](handoff.md)。已通过 [#100](https://github.com/wx-ys/pynbody-extras/pull/100) 合并，提交为 `1120f53`。

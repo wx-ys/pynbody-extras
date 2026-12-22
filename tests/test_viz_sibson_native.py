@@ -1,0 +1,42 @@
+"""Check native Sibson geometry, query ordering, ownership and input validation."""
+
+import numpy as np
+import pytest
+from native_helpers import require_native
+from test_viz_sibson import dense, reference
+
+from pynbodyext.util.voronoi import VoronoiIndex
+
+
+def test_native_batched_periodic_sibson_and_reused_index():
+    require_native()
+    rng = np.random.default_rng(1124)
+    side = np.array([0.7, 1.3, 1.9])
+    sites = rng.random((96, 3)) * side
+    index = VoronoiIndex(sites, side)
+    points = rng.random((128, 3)) * side
+    points.flags.writeable = False
+    expected = reference(index, points[:3], None)
+    native = index._native
+    matrix = dense(index, points, None)
+    np.testing.assert_allclose(matrix[:3], expected, atol=2e-11, rtol=2e-11)
+    shifted = dense(index, (points + [3, -2, 1] * side)[::-1], None)
+    np.testing.assert_allclose(shifted[::-1], matrix, atol=5e-12, rtol=5e-12)
+    assert native is index._native
+    off, ids, value = native.sibson_weights(points[::-1], None)
+    assert off[-1] == len(ids) == len(value)
+
+
+def test_native_sibson_validates_geometry():
+    require_native()
+    native = VoronoiIndex([[0, 0, 0], [1, 0, 0]])._native
+    bounds = np.array([[0.0, 0.0, 0.0], [1.0, 1.0, 1.0]])
+    points = np.array([[0.5] * 3])
+    for limits in (None, bounds[0], bounds[::-1], bounds / 2, bounds + np.inf):
+        with pytest.raises(ValueError):
+            native.sibson_weights(points, limits)
+    for values in (points[:, :1], points[0], points + np.nan, points + 2):
+        with pytest.raises(ValueError):
+            native.sibson_weights(values, bounds)
+    with pytest.raises(ValueError):
+        VoronoiIndex([[0, 0, 0]], 2)._native.sibson_weights(points, bounds)

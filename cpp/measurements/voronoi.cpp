@@ -95,11 +95,20 @@ struct Geometry {
     double radius;
 };
 
+struct Share {
+    Index id;
+    double weight;
+};
+
 // Keep the generator at the origin. Each incident face is an ordered
 // polygon, and the cell is convex even when its generator is on a wall.
 class Cell {
     using Polygon = std::vector<Point>;
-    std::vector<Polygon> faces;
+    struct Face {
+        Polygon vertices;
+        Site owner;  // Opposing site relative to the generator, or id -1 on box walls.
+    };
+    std::vector<Face> faces;
     Polygon scratch;
     double radius2 = 0;
 
@@ -150,7 +159,7 @@ public:
                 Polygon face(4, p);
                 face[1][i] = face[2][i] = high[i];
                 face[2][j] = face[3][j] = high[j];
-                faces.push_back(std::move(face));
+                faces.push_back({std::move(face), {{}, -1}});
             }
             radius2 += std::max(low[k] * low[k], high[k] * high[k]);
         }
@@ -164,7 +173,7 @@ public:
     // a vertex. This tighter test also prunes elongated boundary cells.
     bool overlaps(const Bounds& box, const Point& origin) const {
         for (const auto& face : faces) {
-            for (const auto& p : face) {
+            for (const auto& p : face.vertices) {
                 double d2 = 0;
                 for (int k = 0; k < 3; ++k) {
                     const double d = std::max({0.0, (box.low[k] - origin[k]) - p[k],
@@ -177,21 +186,29 @@ public:
         return false;
     }
 
-    void clip(const Point& normal, double distance2) {
+    void clip(const Point& normal, double distance2, Index id) {
         const double limit = 0.5 * distance2;
         if (!(limit > 0 && std::isfinite(limit)))
             throw std::invalid_argument("Unresolved distance between Voronoi generators.");
+        cut(normal, limit, id);
+    }
+
+private:
+    // An original bisector through an inserted cell can lie on either side
+    // of the local origin. Its upper bound can therefore be negative.
+    void cut(const Point& normal, double limit, Index id) {
         bool cuts = false;
         for (const auto& face : faces) {
-            for (const auto& p : face)
-                if (dot(p, normal) > limit * (1 + 16 * eps)) { cuts = true; break; }
+            for (const auto& p : face.vertices)
+                if (dot(p, normal) > limit + std::abs(limit) * (16 * eps)) { cuts = true; break; }
             if (cuts) break;
         }
         if (!cuts) return;
 
         Polygon cap;
         cap.reserve(8);
-        for (auto& face : faces) {
+        for (auto& f : faces) {
+            auto& face = f.vertices;
             scratch.clear();
             Point prev = face.back();
             double a = limit - dot(prev, normal);
@@ -213,16 +230,72 @@ public:
             }
             face.swap(scratch);
         }
-        faces.erase(std::remove_if(faces.begin(), faces.end(), [](const Polygon& f) {
-            return f.size() < 3;
+        faces.erase(std::remove_if(faces.begin(), faces.end(), [](const Face& f) {
+            return f.vertices.size() < 3;
         }), faces.end());
         if (cap.size() >= 3) {
             order_cap(cap, normal);
-            faces.push_back(std::move(cap));
+            faces.push_back({std::move(cap), {normal, id}});
         }
+        if (id < 0) return;  // Intersections no longer need tree pruning.
         radius2 = 0;
         for (const auto& face : faces)
-            for (const auto& p : face) radius2 = std::max(radius2, dot(p, p));
+            for (const auto& p : face.vertices) radius2 = std::max(radius2, dot(p, p));
+    }
+
+    // The stolen polyhedron need not contain the query. Fan from one of
+    // its own vertices so the unsigned tetrahedra still partition it.
+    double volume() const {
+        if (faces.empty()) return 0;
+        const auto& pivot = faces.front().vertices.front();
+        double sum = 0;
+        for (const auto& face : faces) {
+            const auto& f = face.vertices;
+            const auto a = f.front() - pivot;
+            for (size_t i = 2; i < f.size(); ++i)
+                sum += std::abs(determinant(a, f[i - 1] - pivot, f[i] - pivot));
+        }
+        return sum / 6;
+    }
+
+public:
+    bool has_wall() const {
+        return std::any_of(faces.begin(), faces.end(), [](const Face& face) { return face.owner.id < 0; });
+    }
+
+    void sibson(const Cell& inserted_cell, std::vector<Share>& row) const {
+        // Only sites incident to a surviving face can lose positive volume:
+        // the segment from a stolen point to its previous owner crosses
+        // their new bisector inside the old cell. Clip the query cell by
+        // those old bisectors, using local coordinates to retain precision.
+        const double inserted = inserted_cell.volume();
+        double total = 0;
+        for (const auto& a : faces) {
+            if (a.owner.id < 0) continue;
+            Cell piece = inserted_cell;
+            for (const auto& b : faces) {
+                if (b.owner.id < 0 || &b == &a) continue;
+                const Point normal = b.owner.pos - a.owner.pos;
+                double limit = 0;
+                for (int k = 0; k < 3; ++k)
+                    limit += normal[k] * (a.owner.pos[k] + b.owner.pos[k]);
+                piece.cut(normal, limit * 0.5, -1);
+                if (piece.faces.empty()) break;
+            }
+            const double stolen = piece.volume();
+            total += stolen;
+            if (stolen == 0) continue;
+            // Separate periodic images partition the cell, then contribute
+            // to a single weight for the original source ID.
+            const auto it = std::lower_bound(row.begin(), row.end(), a.owner.id,
+                [](const Share& share, Index id) { return share.id < id; });
+            if (it != row.end() && it->id == a.owner.id) it->weight += stolen;
+            else row.insert(it, {a.owner.id, stolen});
+        }
+        if (!(inserted > 0 && total > 0 && std::isfinite(total) && std::isfinite(inserted) &&
+              std::abs(total - inserted) <= 1e-9 * inserted))
+            throw std::invalid_argument("Unresolved Sibson cell overlap. Recenter or rescale the geometry.");
+        for (auto& share : row) share.weight /= total;
     }
 
     Geometry measure(const Point& site) const {
@@ -230,7 +303,8 @@ public:
         // vertex of each tetrahedron. All contributions have the same sign.
         double six_volume = 0;
         Point moment{};
-        for (const auto& f : faces) {
+        for (const auto& face : faces) {
+            const auto& f = face.vertices;
             for (size_t i = 2; i < f.size(); ++i) {
                 const double w = std::abs(determinant(f[0], f[i - 1], f[i]));
                 six_volume += w;
@@ -246,7 +320,7 @@ public:
         }
         const auto center = result.center - site;
         for (const auto& face : faces) {
-            for (const auto& p : face) {
+            for (const auto& p : face.vertices) {
                 const auto d = p - center;
                 result.radius = std::max(result.radius, dot(d, d));
             }
@@ -298,7 +372,7 @@ class VoronoiIndex {
             const auto visit = pending.top();
             pending.pop();
             if (visit.node == 0) {
-                cell.clip(sites[visit.first].pos - origin, visit.d2);
+                cell.clip(sites[visit.first].pos - origin, visit.d2, sites[visit.first].id);
                 continue;
             }
             if (visit.d2 > 0 && !cell.overlaps(bounds[visit.node], origin)) continue;
@@ -317,8 +391,7 @@ class VoronoiIndex {
         }
     }
 
-    Geometry geometry(Index id, const Bounds& domain) const {
-        const Point& p = sites[by_id[id]].pos;
+    Cell cell_at(const Point& p, Index id, const Bounds& domain) const {
         Cell cell(periodic ? domain.low : domain.low - p, periodic ? domain.high : domain.high - p);
         clip_tree(cell, p, id);
         if (periodic) {
@@ -332,7 +405,7 @@ class VoronoiIndex {
                         clip_tree(cell, q, id);
                     }
         }
-        return cell.measure(p);
+        return cell;
     }
 
     template<bool Periodic>
@@ -499,8 +572,8 @@ public:
         build(1, 0, n);
     }
 
-    py::tuple cell_geometry(const Indices& ids, const std::optional<Array>& limits) const {
-        if (ids.ndim() != 1 || !readable(ids)) throw py::value_error("Expected a vector of aligned site IDs.");
+private:
+    Bounds domain_for(const std::optional<Array>& limits) const {
         if (periodic == limits.has_value())
             throw py::value_error("Supply cell bounds only for a nonperiodic index.");
         Bounds domain;
@@ -521,6 +594,97 @@ public:
                 domain.high[k] = 0.5 * side[k];
             }
         }
+        return domain;
+    }
+
+    void sibson_one(Point p, const Bounds& domain, std::vector<Share>& row) const {
+        const Point requested = p;
+        for (int k = 0; k < 3; ++k) {
+            if (!std::isfinite(p[k])) throw std::invalid_argument("Expected finite Sibson query coordinates.");
+            if (periodic) {
+                p[k] = std::fmod(p[k], side[k]);
+                if (p[k] < 0) p[k] += side[k];
+                if (p[k] == side[k]) p[k] = 0;
+            } else if (p[k] < domain.low[k] || p[k] > domain.high[k]) {
+                throw std::invalid_argument("Sibson query lies outside the finite domain.");
+            }
+        }
+        const auto match = periodic ? nearest<true>(p) : nearest<false>(p);
+        // A translated generator can lose its last bit on reduction
+        // modulo the period. Verify its image in the original frame.
+        Point image = sites[by_id[match.site.id]].pos;
+        if (periodic) {
+            for (int k = 0; k < 3; ++k)
+                image[k] += std::nearbyint((requested[k] - image[k]) / side[k]) * side[k];
+        }
+        if (match.site.pos == p || image == requested || sites.size() == 1) {
+            row.push_back({match.site.id, 1.0});
+            return;
+        }
+        const auto cell = cell_at(p, -1, domain);
+        if (periodic && cell.has_wall()) {
+            // A translated copy of the query may hide an old owner's
+            // bisector. Any winning image in the half-period box must be
+            // within one period per axis. Include its bisector in a wider
+            // auxiliary cell, still integrating only the original cell.
+            const Bounds expanded{Point{} - side, side};
+            cell_at(p, -1, expanded).sibson(cell, row);
+        } else {
+            cell.sibson(cell, row);
+        }
+    }
+
+public:
+    py::tuple sibson_weights(const Array& points, const std::optional<Array>& limits) const {
+        if (points.ndim() != 2 || points.shape(1) != 3 || !readable(points))
+            throw py::value_error("Expected aligned (N, 3) Sibson queries.");
+        const auto domain = domain_for(limits);
+        const auto xyz = points.unchecked<2>();
+        const Index n = points.shape(0);
+        std::vector<std::vector<Share>> rows(n);
+        std::exception_ptr failure;
+        std::atomic<bool> failed{false};
+        {
+            py::gil_scoped_release release;
+            #pragma omp parallel for if(n >= 64) schedule(dynamic, 8)
+            for (Index i = 0; i < n; ++i) {
+                if (failed.load(std::memory_order_relaxed)) continue;
+                try {
+                    sibson_one({xyz(i, 0), xyz(i, 1), xyz(i, 2)}, domain, rows[i]);
+                } catch (...) {
+                    #pragma omp critical(voronoi_sibson_failure)
+                    {
+                        if (!failure) failure = std::current_exception();
+                    }
+                    failed.store(true, std::memory_order_relaxed);
+                }
+            }
+            if (failure) std::rethrow_exception(failure);
+        }
+        Indices offsets(n + 1);
+        auto offset = offsets.mutable_unchecked<1>();
+        offset(0) = 0;
+        for (Index i = 0; i < n; ++i) offset(i + 1) = offset(i) + static_cast<Index>(rows[i].size());
+        Indices ids(offset(n));
+        Array weights(offset(n));
+        auto id = ids.mutable_unchecked<1>();
+        auto weight = weights.mutable_unchecked<1>();
+        {
+            py::gil_scoped_release release;
+            Index j = 0;
+            for (const auto& row : rows) {
+                for (const auto& share : row) {
+                    id(j) = share.id;
+                    weight(j++) = share.weight;
+                }
+            }
+        }
+        return py::make_tuple(offsets, ids, weights);
+    }
+
+    py::tuple cell_geometry(const Indices& ids, const std::optional<Array>& limits) const {
+        if (ids.ndim() != 1 || !readable(ids)) throw py::value_error("Expected a vector of aligned site IDs.");
+        const auto domain = domain_for(limits);
         const Index n = ids.size();
         Array volumes(n), centers({n, Index(3)}), radii(n);
         const auto requested = ids.unchecked<1>();
@@ -538,7 +702,8 @@ public:
                     const auto id = requested(i);
                     if (id < 0 || id >= static_cast<Index>(sites.size()))
                         throw std::invalid_argument("Invalid Voronoi site ID.");
-                    const auto cell = geometry(id, domain);
+                    const auto& p = sites[by_id[id]].pos;
+                    const auto cell = cell_at(p, id, domain).measure(p);
                     volume(i) = cell.volume;
                     for (int k = 0; k < 3; ++k) center(i, k) = cell.center[k];
                     radius(i) = cell.radius;
@@ -621,6 +786,9 @@ void register_voronoi(py::module_& m) {
         .def("cell_geometry", &VoronoiIndex::cell_geometry,
              "Return volumes, unwrapped centroids and centroid radii for the requested site IDs.",
              py::arg("ids").noconvert(), py::arg("bounds").noconvert())
+        .def("sibson_weights", &VoronoiIndex::sibson_weights,
+             "Return CSR offsets, site IDs and normalized Sibson overlap weights.",
+             py::arg("points").noconvert(), py::arg("bounds").noconvert())
         .def("trace", &VoronoiIndex::trace, "Trace near-to-far site IDs and lengths, or return None for SciPy replay.",
              py::arg("start").noconvert(), py::arg("end").noconvert());
 }
