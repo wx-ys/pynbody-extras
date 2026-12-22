@@ -276,6 +276,13 @@ class TransferFunction:
         Return unclipped linear RGB of shape (rays, 3), grey transmittance and
         valid length in kpc. Empty rays return black, one and zero respectively.
         """
+        rgb, transmittance, valid, _ = self._integrate(fields, lengths, offsets)
+        return rgb, transmittance, valid
+
+    def _integrate(
+        self, fields: Mapping[str, SimArray], lengths: np.ndarray, offsets: np.ndarray
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+        """Retain the per-segment opacity for unresolved foreground attenuation."""
         if np.ma.isMaskedArray(lengths) or np.ma.isMaskedArray(offsets):
             raise ValueError("Supply unmasked lengths and offsets.")
         try:
@@ -319,6 +326,9 @@ class TransferFunction:
                     raise ValueError("Emission and opacity must remain finite.")
                 emission[~valid] = 0
                 opacity[~valid] = 0
-                return _composite(emission, opacity, np.where(valid, lengths, 0.0), offsets.astype(np.intp, copy=False))
+                result = _composite(
+                    emission, opacity, np.where(valid, lengths, 0.0), offsets.astype(np.intp, copy=False)
+                )
+                return *result, opacity
         except FloatingPointError as exc:
             raise ValueError("Emission and opacity integrals must remain finite.") from exc

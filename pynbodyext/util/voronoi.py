@@ -1,5 +1,6 @@
 """Trace straight finite rays through the Euclidean cells of a set of sites."""
 
+from collections.abc import Callable
 from typing import Any
 
 import numpy as np
@@ -7,6 +8,15 @@ from pynbody import units
 from scipy.spatial import cKDTree
 
 from .arrays import lengths_in_kpc, scalar_in_units
+
+
+def _native_voronoi() -> Callable[..., Any] | None:
+    """Older extensions keep tracing with the SciPy tree."""
+    try:
+        from pynbodyext import _native
+    except ImportError:
+        return None
+    return getattr(_native, "VoronoiIndex", None)
 
 
 def _dot(a: np.ndarray, b: np.ndarray) -> np.ndarray:
@@ -50,8 +60,13 @@ class VoronoiIndex:
             sites[sites == side] = 0.0
         if len(np.unique(sites, axis=0)) != len(sites):
             raise ValueError("Voronoi generators must be distinct, including modulo boxsize.")
+        sites.flags.writeable = False
+        if self.side is not None:
+            self.side.flags.writeable = False
         self.sites = sites
         self.tree = cKDTree(sites, boxsize=self.side)
+        factory = _native_voronoi()
+        self._native = None if factory is None else factory(sites, self.tree.indices, self.side)
 
     def _nearest(self, points: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         _, ids = self.tree.query(points)
@@ -73,6 +88,22 @@ class VoronoiIndex:
         Only distinct competing images need inspection. A ray can return to
         a different periodic image of its initial cell.
         """
+        start, end = np.asarray(start, dtype=float), np.asarray(end, dtype=float)
+        if start.ndim != 2 or start.shape[1] != 3 or start.shape != end.shape:
+            raise ValueError("Supply matching (N, 3) Voronoi ray endpoints.")
+        if self._native is not None:
+            result = self._native.trace(start, end)
+            if result is not None:
+                ids, lengths, offsets, distance = result
+                return (ids,), lengths, offsets, distance
+        return self._trace_python(start, end)
+
+    def _trace_python(
+        self, start: np.ndarray, end: np.ndarray
+    ) -> tuple[tuple[np.ndarray, ...], np.ndarray, np.ndarray, np.ndarray]:
+        """Reference bisector tracing, including ambiguous endpoint ties."""
+        if not len(start):
+            return (np.empty(0, dtype=np.intp),), np.empty(0), np.zeros(1, dtype=np.intp), np.empty(0)
         delta = end - start
         distance = np.linalg.norm(delta, axis=1)
         if not np.all(np.isfinite(distance) & (distance > 0)):

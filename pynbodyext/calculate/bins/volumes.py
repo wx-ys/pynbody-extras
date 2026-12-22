@@ -21,12 +21,13 @@ from .images import ProjectionImage, image_type  # noqa: F401 - resolve deferred
 
 if TYPE_CHECKING:
     from pynbodyext.plot.image import ImageData
-    from pynbodyext.plot.volume import RenderResult, TransferFunction
+    from pynbodyext.plot.volume import RenderResult, StellarLayer, TransferFunction
 else:
     from typing import ForwardRef
 
     ImageData = ForwardRef("image_type()")
     RenderResult = ForwardRef("_volume_plot().RenderResult")
+    StellarLayer = ForwardRef("_volume_plot().StellarLayer")
     TransferFunction = ForwardRef("_volume_plot().TransferFunction")
 
 
@@ -107,9 +108,11 @@ class VolumeData(Measurement):
         maps = project_grid(self, camera, field=field, weight_field=weight_field)
         return ProjectionImage(statistic).apply(maps)
 
-    def render(self, camera: Camera, transfer: TransferFunction, *, batch_size: int = 4096) -> RenderResult:
-        """Render ordered cell contributions using the same camera as a scientific projection."""
-        return _volume_plot().render(self, camera, transfer, batch_size=batch_size)
+    def render(
+        self, camera: Camera, transfer: TransferFunction, *, batch_size: int = 4096, stars: StellarLayer | None = None
+    ) -> RenderResult:
+        """Render gas and optional stellar point sources with the shared scientific camera."""
+        return _volume_plot().render(self, camera, transfer, batch_size=batch_size, stars=stars)
 
 
 register_node_factory("volume_type", lambda: VolumeData)

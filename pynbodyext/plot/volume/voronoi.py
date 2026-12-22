@@ -1,5 +1,7 @@
-"""An in-memory volume of piecewise constant fields on Voronoi generators."""
+"""An in-memory volume of constant or reconstructed scalar fields on Voronoi generators."""
 
+from collections.abc import Mapping
+from copy import copy
 from typing import Any, Self
 
 import numpy as np
@@ -11,7 +13,9 @@ from pynbodyext.util.arrays import lengths_in_kpc, physical_unit
 from pynbodyext.util.camera import Camera
 from pynbodyext.util.voronoi import VoronoiIndex
 
-from .render import RenderResult, _render_batches
+from .gradients import LinearField, _midpoints, _moments, _reconstruct
+from .render import RenderResult, _render_batches, _Segments
+from .stars import StellarLayer
 from .transfer import TransferFunction
 
 __all__ = ["VoronoiVolume"]
@@ -47,6 +51,7 @@ class VoronoiVolume:
             raise ValueError("Supply at least one named scalar field.")
         self._index = VoronoiIndex(sites, boxsize)
         self._fields = {key: _column(value, len(self._index.sites)) for key, value in fields.items()}
+        self._gradients: dict[str, LinearField] = {}
 
     @classmethod
     def from_gas(cls, gas: Any, *fields: str, boxsize: Any = None) -> Self:
@@ -63,6 +68,46 @@ class VoronoiVolume:
         """Return the detached column in site order."""
         return self._fields[name]
 
+    def with_gradients(
+        self,
+        *fields: str,
+        gradients: Mapping[str, Any] | None = None,
+        reference_points: Any = None,
+        neighbors: int = 16,
+        limit: bool = True,
+    ) -> Self:
+        """Reconstruct selected scalar fields on a new scene sharing the site index.
+
+        Fit the named fields to nearby generators by inverse-distance weighted
+        least squares, or pass other fields as name-to-gradient mappings.
+        Gradients are (N, 3) arrays in field units per kpc unless unit-bearing.
+        The scalar values refer to the generators by default. Pass (N, 3)
+        reference_points to anchor them at e.g. cell centroids instead.
+
+        With limiting, supplied gradients use the finite local field range.
+        Fitted slopes also restrict the change over the longest neighbour
+        baseline to the smaller margin to a local extremum. This flattens
+        extrema. Set limit=False for unrestricted affine extrapolation.
+        Directions unconstrained by neighbors have zero fitted derivative.
+        Reconstructed columns are copied and made read-only to preserve the fit.
+        """
+        models = _reconstruct(self._index, self._fields, fields, gradients, reference_points, neighbors, limit)
+        result = copy(self)
+        result._gradients = self._gradients | models
+        result._fields = self._fields.copy()
+        for name in models:
+            value = self[name].copy()
+            value.flags.writeable = False
+            result._fields[name] = value
+        return result
+
+    def _sample(self, name: str, ids: np.ndarray, xyz: np.ndarray) -> np.ndarray:
+        """Evaluate an ordered batch at physical xyz points in kpc."""
+        values = np.asarray(self[name])[ids]
+        if model := self._gradients.get(name):
+            return model.sample(self._index, values, ids, xyz)
+        return values
+
     def chords(self, start: Any, end: Any) -> tuple[np.ndarray, SimArray]:
         """Return ordered generator indices and physical path lengths for one ray."""
         a, b = lengths_in_kpc(start), lengths_in_kpc(end)
@@ -71,10 +116,49 @@ class VoronoiVolume:
         (idx,), lengths, _, _ = self._index.trace(a[None], b[None])
         return idx, SimArray(lengths, "kpc", copy=False)
 
-    def render(self, camera: Camera, transfer: TransferFunction, *, batch_size: int = 4096) -> RenderResult:
-        """Compose ordered emission with the same transfer model as a Cartesian volume."""
+    def render(
+        self,
+        camera: Camera,
+        transfer: TransferFunction,
+        *,
+        batch_size: int = 4096,
+        samples_per_cell: int = 4,
+        stars: StellarLayer | None = None,
+    ) -> RenderResult:
+        """Integrate gas emission and attenuated stars in observer order.
+
+        On reconstructed fields, evaluate the transfer function at the
+        midpoint of each of samples_per_cell equal parts of a chord. Increase
+        this for narrow or nonlinear windows and test convergence separately.
+        """
+        if (
+            isinstance(samples_per_cell, bool)
+            or not isinstance(samples_per_cell, (int, np.integer))
+            or samples_per_cell < 1
+        ):
+            raise ValueError("samples_per_cell must be a positive integer.")
+        n = int(samples_per_cell)
+
+        def reconstruct(first: int, stop: int, batch: _Segments) -> tuple[dict[str, SimArray], np.ndarray, np.ndarray]:
+            (ids,), lengths, offsets, _ = batch
+            if n > 1:
+                ids = np.repeat(ids, n)
+                lengths = np.repeat(lengths / n, n)
+                offsets = offsets * n
+            xyz, _ = _midpoints(*camera.rays(first, stop), lengths, offsets)
+            sample = {
+                name: SimArray(self._sample(name, ids, xyz), self[name].units, copy=False) for name in transfer.fields
+            }
+            return sample, lengths, offsets
+
         return _render_batches(
-            camera, transfer, batch_size, self._fields, lambda first, stop: self._index.trace(*camera.rays(first, stop))
+            camera,
+            transfer,
+            batch_size,
+            self._fields,
+            lambda first, stop: self._index.trace(*camera.rays(first, stop)),
+            stars=stars,
+            reconstruct=reconstruct if self._gradients.keys() & set(transfer.fields) else None,
         )
 
     def project(
@@ -88,7 +172,8 @@ class VoronoiVolume:
     ) -> ImageData:
         """Integrate a scalar, average it along the ray or return finite coverage.
 
-        Positive finite weights affect the mean only. Missing values do not
+        Affine fields and weighted products are integrated within each cell,
+        splitting at limiter bounds and weight zeros. Missing values do not
         contribute to coverage. A ray without any usable data has NaN integral
         and mean. Image rows run from the lower edge upwards.
         """
@@ -96,6 +181,10 @@ class VoronoiVolume:
             raise ValueError("batch_size must be a positive integer.")
         values = self[field]
         weights = None if weight_field is None else np.asarray(self[weight_field])
+        if statistic != "mean":
+            weights = None
+        model = self._gradients.get(field)
+        weight_model = self._gradients.get(weight_field) if weights is not None and weight_field is not None else None
         unit = {"integral": values.units * units.kpc, "coverage": units.Unit("1"), "mean": values.units}
         if statistic not in unit:
             raise ValueError("Choose integral, coverage or mean.")
@@ -103,18 +192,35 @@ class VoronoiVolume:
         output = np.full(nx * ny, np.nan)
         for first in range(0, len(output), int(batch_size)):
             stop = min(first + int(batch_size), len(output))
-            (idx,), lengths, offsets, distance = self._index.trace(*camera.rays(first, stop))
+            start, end = camera.rays(first, stop)
+            (idx,), lengths, offsets, distance = self._index.trace(start, end)
             sample = np.asarray(values)[idx]
             finite = np.isfinite(sample)
-            path = np.where(finite, lengths, 0.0)
-            if statistic == "mean" and weights is not None:
-                w = weights[idx]
-                path *= np.where(np.isfinite(w) & (w > 0), w, 0.0)
-            total = np.add.reduceat(path, offsets[:-1])
             if statistic == "coverage":
+                total = np.add.reduceat(np.where(finite, lengths, 0.0), offsets[:-1])
                 output[first:stop] = np.clip(total / distance, 0, 1)
                 continue
-            integral = np.add.reduceat(path * np.where(finite, sample, 0.0), offsets[:-1])
+            if model is not None or weight_model is not None:
+                mid, direction = _midpoints(start, end, lengths, offsets)
+                numerator, path = _moments(
+                    self._index,
+                    idx,
+                    mid,
+                    direction,
+                    lengths,
+                    sample,
+                    model,
+                    None if weights is None else weights[idx],
+                    weight_model,
+                )
+            else:
+                path = np.where(finite, lengths, 0.0)
+                if weights is not None:
+                    w = weights[idx]
+                    path *= np.where(np.isfinite(w) & (w > 0), w, 0.0)
+                numerator = path * np.where(finite, sample, 0.0)
+            total = np.add.reduceat(path, offsets[:-1])
+            integral = np.add.reduceat(numerator, offsets[:-1])
             if statistic == "integral":
                 output[first:stop] = np.where(total > 0, integral, np.nan)
             else:

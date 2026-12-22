@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Protocol
 
 import numpy as np
 from pynbody.array import SimArray
@@ -11,6 +11,7 @@ from pynbodyext.util.camera import Camera
 from pynbodyext.util.rays import _geometry, _prepare, _segments
 
 from . import transfer as _transfer
+from .stars import StellarLayer
 from .transfer import TransferFunction
 
 _Segments = tuple[tuple[np.ndarray, ...], np.ndarray, np.ndarray, np.ndarray]
@@ -64,8 +65,44 @@ class RenderResult:
         return ax.imshow(self.to_rgb(white=white, softening=softening), origin="lower", extent=extent, **kwargs)
 
 
+class _GasScene(Protocol):
+    def render(
+        self, camera: Camera, transfer: TransferFunction, /, *, batch_size: int, stars: StellarLayer
+    ) -> RenderResult: ...
+
+
+@dataclass(frozen=True, slots=True)
+class JointScene:
+    """Bind stars to a gas volume for camera paths or timed snapshot loaders."""
+
+    gas: _GasScene
+    stars: StellarLayer
+
+    def render(self, camera: Camera, transfer: TransferFunction, *, batch_size: int = 4096) -> RenderResult:
+        """Render point emission through the gas in front of each source."""
+        return self.gas.render(camera, transfer, batch_size=batch_size, stars=self.stars)
+
+
+def _entry_depths(grid: Mapping[str, Any], camera: Camera, first: int, stop: int) -> np.ndarray:
+    """Distance to the first hit in a clipped Cartesian box. Ignore rays without hits."""
+    a, b = camera.rays(first, stop)
+    delta = b - a
+    t = np.zeros(len(a))
+    for name, edge in zip(grid["axes"], grid["edges"], strict=True):
+        axis = "xyz".index(name)
+        d = delta[:, axis]
+        face = np.where(d > 0, edge[0], edge[-1])
+        t = np.maximum(t, np.divide(face - a[:, axis], d, out=np.zeros_like(d), where=d != 0))
+    return t * np.linalg.norm(delta, axis=1)
+
+
 def render(
-    grid: Mapping[str, Any], camera: Camera, transfer: TransferFunction, *, batch_size: int = 4096
+    grid: Mapping[str, Any],
+    camera: Camera,
+    transfer: TransferFunction,
+    *,
+    batch_size: int = 4096,
+    stars: StellarLayer | None = None,
 ) -> RenderResult:
     """Render aligned scalar fields, gathering each batch's ordered chords once.
 
@@ -96,7 +133,9 @@ def render(
                 return tuple(idx), lengths, offsets, distances
         return _segments(source, camera, first, stop)
 
-    return _render_batches(camera, transfer, batch_size, source, segments)
+    return _render_batches(
+        camera, transfer, batch_size, source, segments, stars=stars, clipped_grid=None if source["periodic"] else source
+    )
 
 
 def _render_batches(
@@ -105,6 +144,10 @@ def _render_batches(
     batch_size: int,
     fields: Mapping[str, Any],
     segments: Callable[[int, int], _Segments],
+    *,
+    stars: StellarLayer | None = None,
+    clipped_grid: Mapping[str, Any] | None = None,
+    reconstruct: Callable[[int, int, _Segments], tuple[dict[str, SimArray], np.ndarray, np.ndarray]] | None = None,
 ) -> RenderResult:
     """Collect ordered segments in bounded batches and transpose the frame to image order."""
     if isinstance(batch_size, bool) or not isinstance(batch_size, (int, np.integer)) or batch_size < 1:
@@ -114,11 +157,21 @@ def _render_batches(
     rgb = np.empty((nx * ny, 3))
     trans = np.empty(nx * ny)
     coverage = np.empty(nx * ny)
+    sources = stars._project(camera) if stars is not None else None
     for first in range(0, nx * ny, int(batch_size)):
         stop = min(nx * ny, first + int(batch_size))
-        idx, lengths, offsets, distances = segments(first, stop)
-        samples = {name: SimArray(np.asarray(fields[name])[idx], fields[name].units, copy=False) for name in names}
-        rgb[first:stop], trans[first:stop], valid = transfer.compose(samples, lengths, offsets)
+        batch = segments(first, stop)
+        idx, lengths, offsets, distances = batch
+        if reconstruct is None:
+            samples = {name: SimArray(np.asarray(fields[name])[idx], fields[name].units, copy=False) for name in names}
+        else:
+            samples, lengths, offsets = reconstruct(first, stop, batch)
+        if sources is None:
+            rgb[first:stop], trans[first:stop], valid = transfer.compose(samples, lengths, offsets)
+        else:
+            rgb[first:stop], trans[first:stop], valid, opacity = transfer._integrate(samples, lengths, offsets)
+            entry = _entry_depths(clipped_grid, camera, first, stop) if clipped_grid is not None else None
+            sources.add(first, rgb[first:stop], lengths, offsets, opacity, entry)
         coverage[first:stop] = np.clip(valid / distances, 0, 1)
     return RenderResult(
         camera, rgb.reshape(nx, ny, 3).swapaxes(0, 1), trans.reshape(nx, ny).T, coverage.reshape(nx, ny).T

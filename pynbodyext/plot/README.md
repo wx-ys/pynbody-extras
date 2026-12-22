@@ -5,6 +5,8 @@
 See [image processing](image/README.md) for arrays, binned maps and masks.
 See [volume rendering](../../docs/volume_rendering.md) for Cartesian and direct
 Voronoi images, multi-field transfer functions and animated camera paths.
+For cell gradients, foreground attenuation of stars and fixed-camera
+sequences, see [evolving volumes](../../docs/evolving_volumes.md).
 Use [merger_tree.py](merger_tree.py) to compute or draw a tree layout.
 
 Given a `SubLinkTree` or `StoredTree`, select a root by its snapshot number
