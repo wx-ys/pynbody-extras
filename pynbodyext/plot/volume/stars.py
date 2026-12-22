@@ -1,14 +1,17 @@
 """Unresolved stellar sources and their foreground gas attenuation."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any, Self
+from typing import Any, Literal, Self
 
 import numpy as np
+from pynbody.analysis.luminosity import SSPTable
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.util.arrays import lengths_in_kpc, physical_quantity
 from pynbodyext.util.camera import Camera
 
+from .populations import population_rgb
 from .transfer import _Color, _color, _convert, _quantity, _Value
 
 
@@ -43,12 +46,16 @@ class _Sources:
             if left < right:
                 dl = lengths[left:right]
                 edges = np.concatenate(([0.0], np.cumsum(dl)))
-                optical = np.concatenate(([0.0], np.cumsum(dl * opacity[left:right])))
                 d = self.depth[sources]
                 if entry is not None:
                     d = d - entry[row]
-                tau = np.interp(d, edges, optical)
-                light = light * np.exp(-tau[:, None])
+                coeff = opacity[left:right].reshape(len(dl), -1)
+                with np.errstate(over="ignore"):
+                    optical = np.cumsum(dl[:, None] * coeff, axis=0)
+                if not np.isfinite(optical).all():
+                    raise ValueError("Stellar optical depths must remain finite.")
+                tau = np.column_stack([np.interp(d, edges, np.r_[0.0, band]) for band in optical.T])
+                light = light * np.exp(-tau)
             image[row] += light.sum(axis=0)
         if not np.isfinite(image).all():
             raise ValueError("Stellar intensities must remain finite.")
@@ -106,6 +113,39 @@ class StellarLayer:
         if not np.isfinite(weight).all() or np.any(weight < 0):
             raise ValueError("Stellar weights must be finite and nonnegative.")
         return cls(stars["pos"], (weight / scale * strength)[:, None] * tint)
+
+    @classmethod
+    def from_population(
+        cls,
+        stars: Any,
+        *,
+        reference: _Value,
+        age: Any = "age",
+        metallicity: Any = "metals",
+        initial_mass: Any = "massform",
+        bands: Sequence[str] = ("i", "r", "g"),
+        table: SSPTable | None = None,
+        bounds: Literal["clip", "raise"] = "clip",
+    ) -> Self:
+        """Normalize intrinsic AB luminosity densities by one shared reference.
+
+        Supply field names or aligned arrays of age (yr), metal mass fraction
+        and mass at birth (Msol). Supply actual ages rather than formation
+        times. A bare reference is in erg/s/Hz. See population_rgb for the
+        returned channel order and handling of table boundaries.
+        """
+        reference = _quantity(reference, "reference", positive=True)
+        if isinstance(stars, SimSnap) and len(stars) == 0:
+            return cls(np.empty((0, 3)), np.empty((0, 3)))
+
+        def values(field: Any) -> Any:
+            return stars[field] if isinstance(field, str) else field
+
+        light = population_rgb(
+            values(age), values(metallicity), values(initial_mass), bands=bands, table=table, bounds=bounds
+        )
+        scale = _convert(reference, light, "spectral luminosity", positive=True)
+        return cls(stars["pos"], np.asarray(light) / scale)
 
     def _project(self, camera: Camera) -> _Sources:
         relative = self.positions - camera.center

@@ -170,6 +170,7 @@ def _render_batches(
             rgb[first:stop], trans[first:stop], valid = transfer.compose(samples, lengths, offsets)
         else:
             rgb[first:stop], trans[first:stop], valid, opacity = transfer._integrate(samples, lengths, offsets)
+            opacity = transfer._stellar_opacity(samples, opacity)
             entry = _entry_depths(clipped_grid, camera, first, stop) if clipped_grid is not None else None
             sources.add(first, rgb[first:stop], lengths, offsets, opacity, entry)
         coverage[first:stop] = np.clip(valid / distances, 0, 1)
