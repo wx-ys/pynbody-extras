@@ -12,6 +12,7 @@ from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import BinAxis, Param, PropertyBase
 from pynbodyext.calculate.params.fields import record_init_value
+from pynbodyext.util.deps import _native_symbol
 
 from ._gas import _boundaries
 from ._neighbourhood import check_integer
@@ -241,11 +242,7 @@ class _Moments:
 
 
 def _native_moments() -> Callable[..., None] | None:
-    try:
-        from pynbodyext import _native
-    except ImportError:
-        return None
-    return getattr(_native, "chunk_moments", None)
+    return _native_symbol("chunk_moments")
 
 
 def _add_numpy(

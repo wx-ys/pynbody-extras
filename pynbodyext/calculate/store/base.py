@@ -124,24 +124,6 @@ def compute_calculator_key(signature: CalculatorSignature) -> tuple[str, str]:
     return (signature.hash, signature.to_json())
 
 
-def _check_record(record: ResultRecord | None, signature: CalculatorSignature) -> ResultRecord | None:
-    """Return *record* if it was stored for *signature*; raise if it was not.
-
-    Keys are content hashes, so a different payload under the same key means a
-    collision or a corrupted row.  Either way the stored value answers another
-    question, and returning it would be a silent wrong result.
-    """
-    if record is None:
-        return None
-    stored = CalculatorSignature.from_json(record.calculator_signature_text)
-    if not stored.same_identity(signature):
-        raise SignatureMismatchError(
-            f"record {record.calculator_signature_hash[:12]}... was stored for {stored.pretty()!r}, "
-            f"not for {signature.pretty()!r}"
-        )
-    return record
-
-
 @dataclass(frozen=True, slots=True)
 class RecordRef:
     """A cache address, or an immutable saved version when version_id is set.
@@ -286,6 +268,18 @@ class ResultRecord:
         holds the live node (a cache hit during a run); otherwise it is rebuilt
         from the stored signature text when possible, unless rebuild_calculator is false.
         """
+        return self._to_result(
+            codec, self.calculator_signature_text, calculator=calculator, rebuild_calculator=rebuild_calculator
+        )
+
+    def _to_result(
+        self,
+        codec: ValueCodec,
+        signature: CalculatorSignature | str,
+        *,
+        calculator: Any = None,
+        rebuild_calculator: bool = True,
+    ) -> Result:
         from pynbodyext.calculate.result.enums import BuiltinKinds, NodeStatus
         from pynbodyext.calculate.result.result import NodeRecord, PerfSummary, ProvenanceInfo, Result, ResultNode
 
@@ -333,9 +327,9 @@ class ResultRecord:
                 calculator_signature_hash=self.calculator_signature_hash,
             )
 
-        if rebuild_calculator and calculator is None and self.calculator_signature_text:
+        if rebuild_calculator and calculator is None and signature:
             try:
-                calculator = calculator_from_signature(self.calculator_signature_text)
+                calculator = calculator_from_signature(signature)
             except Exception:
                 # Not all signature texts are reconstructible (e.g. non-constructible
                 # or external-dependency calculators); degrade to a missing ref.
@@ -420,6 +414,20 @@ def _value_summary(value: Any) -> ValueSummary:
     return ValueSummary(python_type=py_type)
 
 
+@dataclass(frozen=True, slots=True)
+class _VerifiedRecord:
+    """Keep the stored signature with its record for this read only."""
+
+    record: ResultRecord
+    signature: CalculatorSignature
+
+    def to_result(self, codec: ValueCodec, **options: Any) -> Result:
+        # A custom record owns its conversion and receives the original caller's arguments.
+        if type(self.record).to_result is not ResultRecord.to_result:
+            return self.record.to_result(codec, **options)
+        return self.record._to_result(codec, self.signature, **options)
+
+
 class ResultStore(ABC):
     """Abstract persistence seam keyed on simulation + calculator identity.
 
@@ -486,12 +494,15 @@ class ResultStore(ABC):
         Read from a trusted store. Rebuilding its calculator may import Python
         classes and execute their constructors or reconstruction hooks.
         """
-        record = self._read_ref(ref)
-        if record is None:
-            raise KeyError(f"no stored result for {ref.key!r}")
-        return record.to_result(self.codec)
+        return self._require_ref(ref).to_result(self.codec)
 
-    def _read_ref(self, ref: RecordRef) -> ResultRecord | None:
+    def _require_ref(self, ref: RecordRef, expected: CalculatorSignature | None = None) -> _VerifiedRecord:
+        verified = self._read_ref(ref, expected)
+        if verified is None:
+            raise KeyError(f"no stored result for {ref.key!r}")
+        return verified
+
+    def _read_ref(self, ref: RecordRef, expected: CalculatorSignature | None = None) -> _VerifiedRecord | None:
         record = (
             self._get_by_key(ref.sim_signature, ref.calculator_signature_hash)
             if ref.version_id is None
@@ -508,7 +519,17 @@ class ResultStore(ABC):
         signature = CalculatorSignature.from_json(record.calculator_signature_text)
         if signature.hash != ref.calculator_signature_hash:
             raise SignatureMismatchError("stored signature text does not match the requested hash")
-        return record
+        if expected is not None and not signature.same_identity(expected):
+            raise SignatureMismatchError(
+                f"record {record.calculator_signature_hash[:12]}... was stored for {signature.pretty()!r}, "
+                f"not for {expected.pretty()!r}"
+            )
+        return _VerifiedRecord(record, signature)
+
+    def _lookup_signature(
+        self, sim_signature: tuple[Any, ...], signature: CalculatorSignature
+    ) -> _VerifiedRecord | None:
+        return self._read_ref(RecordRef(tuple(sim_signature), signature.hash), signature)
 
     def get(
         self, *, sim_signature: tuple[Any, ...], calculator_signature: CalculatorSignature, calculator: Any = None
@@ -518,15 +539,12 @@ class ResultStore(ABC):
         *calculator*, when given, becomes ``result.calculator`` instead of a node
         rebuilt from the stored signature.
         """
-        record = _check_record(
-            self._read_ref(RecordRef(tuple(sim_signature), calculator_signature.hash)), calculator_signature
-        )
-        return None if record is None else record.to_result(self.codec, calculator=calculator)
+        verified = self._lookup_signature(sim_signature, calculator_signature)
+        return None if verified is None else verified.to_result(self.codec, calculator=calculator)
 
     def has(self, *, sim_signature: tuple[Any, ...], calculator_signature: CalculatorSignature) -> bool:
         """Whether a result already exists for an identity."""
-        record = self._read_ref(RecordRef(tuple(sim_signature), calculator_signature.hash))
-        return _check_record(record, calculator_signature) is not None
+        return self._lookup_signature(sim_signature, calculator_signature) is not None
 
     def delete(self, ref: RecordRef) -> bool:
         """Invalidate current cache, retaining history; pinned refs must be current."""
@@ -556,10 +574,9 @@ class ResultStore(ABC):
             if ref.calculator_signature_hash in seen:
                 continue
             seen.add(ref.calculator_signature_hash)
-            record = self._read_ref(ref)
-            if record is None:
-                continue
-            catalog.add(CalculatorSignature.from_json(record.calculator_signature_text))
+            verified = self._read_ref(ref)
+            if verified is not None:
+                catalog.add(verified.signature)
         return catalog
 
     def sim_signatures(self) -> list[tuple[Any, ...]]:
@@ -595,8 +612,8 @@ class ResultStore(ABC):
             no record exists for the identity.
         """
         signature = CalculatorSignature.from_json(calculator_signature_text)
-        record = _check_record(self._read_ref(RecordRef(tuple(sim_signature), signature.hash)), signature)
-        return None if record is None else record.to_result(self.codec)
+        verified = self._lookup_signature(sim_signature, signature)
+        return None if verified is None else verified.to_result(self.codec)
 
     # ------------------------------------------------------------------
     # Adapter primitives

@@ -30,6 +30,8 @@ from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
+from pynbodyext.util.deps import _native_symbol
+
 if TYPE_CHECKING:
     from collections.abc import Callable
 
@@ -166,11 +168,7 @@ def scatter_pairs(
 @lru_cache(maxsize=1)
 def native_pair_builder() -> Callable[..., tuple[np.ndarray, np.ndarray, np.ndarray]] | None:
     """The compiled pair builder, or ``None`` without the optional extension."""
-    try:
-        from pynbodyext import _native
-    except ImportError:
-        return None
-    builder = getattr(_native, "scatter_pairs", None)
+    builder = _native_symbol("scatter_pairs")
     return cast("Callable[..., tuple[np.ndarray, np.ndarray, np.ndarray]] | None", builder)
 
 

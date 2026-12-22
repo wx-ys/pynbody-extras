@@ -9,6 +9,7 @@ from pynbody import units
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import BinNDResult, CalculatorBase, Param, PropertyBase
+from pynbodyext.util.deps import _native_symbol
 
 from ._gas import gas_scalar
 from .spin import _direction, _radial_groups
@@ -79,11 +80,7 @@ class KappaCo(PropertyBase[float]):
 
 def _native_selector() -> Callable[..., np.ndarray | None] | None:
     """Older wheels and installations without C++ keep the NumPy selector."""
-    try:
-        from pynbodyext import _native
-    except ImportError:
-        return None
-    return getattr(_native, "ellipsoid_indices", None)
+    return _native_symbol("ellipsoid_indices")
 
 
 def _fit_shell(xyz: np.ndarray, mass: np.ndarray, index: int, params: Any, result: dict[str, Any]) -> None:

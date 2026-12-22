@@ -11,6 +11,7 @@ from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.util.arrays import physical_unit as _physical_unit
+from pynbodyext.util.deps import _native_symbol
 
 from ._gas_maps import _edges_kpc
 from ._radial import _readonly_column, gas_scalar
@@ -183,19 +184,11 @@ def _mean(total: np.ndarray, norm: np.ndarray) -> np.ndarray:
 
 
 def _native_deposition() -> Callable[..., tuple[np.ndarray, np.ndarray, np.ndarray] | None] | None:
-    try:
-        from pynbodyext import _native
-    except ImportError:
-        return None
-    return getattr(_native, "sph_deposit", None)
+    return _native_symbol("sph_deposit")
 
 
 def _supports_single() -> bool:
-    try:
-        from pynbodyext import _native
-    except ImportError:
-        return False
-    return getattr(_native, "sph_deposit_float32", False)
+    return _native_symbol("sph_deposit_float32", False)
 
 
 def _positions(

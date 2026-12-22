@@ -19,18 +19,42 @@ def _grid():
     )
 
 
-@pytest.mark.parametrize(("weight", "expected"), [(None, 1.0), ("w", 0.75)])
-def test_centered_grid_and_leaf_rays(weight, expected):
+def _leaves(grid):
     gas = pynbody.new(gas=2)
     gas["pos"] = SimArray([[0.5, 0.5, 0.5], [0.5, 0.5, 1.5]], "kpc")
     gas["mass"] = SimArray([1.0, 3.0], "Msol")
     tree = dict(LeafGrid([0] * 3, [2] * 3, min_depth=1, max_depth=1, max_particles=1)(gas))
-    grid = _grid()
     ix = (np.asarray(tree["center"])[:, 2] > 1).astype(int)
     tree.update({k: grid[k][0, 0, ix] for k in ("v", "w")})
+    return tree
+
+
+@pytest.mark.parametrize(("weight", "expected"), [(None, 1.0), ("w", 0.75)])
+def test_centered_grid_and_leaf_rays(weight, expected):
+    grid = _grid()
+    tree = _leaves(grid)
     for trace, source in ((grid_ray, grid), (leaf_ray, tree)):
         ray = trace(source, [0.5, 0.5, 0], [0.5, 0.5, 2], field="v", weight_field=weight)
         assert ray["variance"].in_units("km^2 s^-2") == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("trace", [grid_ray, leaf_ray])
+def test_missing_weight_affects_only_weighted_ray_statistics(trace):
+    grid = viz.grid(
+        {"v": np.array([[[1.0, 3.0]]]), "w": np.array([[[1.0, -np.inf]]])}, edges=([0, 1], [0, 1], [0, 1, 2])
+    )
+    source = grid if trace is grid_ray else _leaves(grid)
+    endpoints = ([0.5, 0.5, 0], [0.5, 0.5, 2])
+    ray = trace(source, *endpoints, field="v", weight_field="w")
+    cam = viz.Camera((0.5, 0.5, 1), (0, 0, 1), 0.5, 2, 1)
+    image = grid.project(cam, field="v", statistic="mean", weight_field="w")
+    assert ray["mean"].item() == image.data.item() == 1
+    assert ray["weight_integral"].item() == 1
+    assert ray["integral"].item() == 4
+    assert ray["coverage"].item() == 1
+    invalid = dict(source, w=np.where(source["w"] > 0, -1, -np.inf))
+    with pytest.raises(ValueError, match="nonnegative"):
+        trace(invalid, *endpoints, field="v", weight_field="w")
 
 
 @pytest.mark.parametrize("native", [False, True])

@@ -2,6 +2,17 @@
 
 [简体中文](README.zh-CN.md) · [Calculators](../README.md) · [Property migration and conventions](MIGRATION.md) · [ADR-033](../../../docs/adr/0033-bin-measurements-and-posts.md) · [Image operations](../../plot/image/README.md) · [Maintenance](AGENTS.md)
 
+Start with the [three-star example](../../../README.md#your-first-two-bins) to try the API without a snapshot file.
+
+| Task | Entry point |
+| --- | --- |
+| Inspect an available quantity before running it | `axis.queries.describe("mass.mean")` |
+| Read one column or compute a batch on the same particles | `bins["mass.sum"]` or `bins.query("mass.sum", "mass.mean")` |
+| Pass a literal field name or an array of weights | `bins.stat("mass", "mean", weight=weights)` |
+| Keep selected columns after releasing the snapshot | `bins.select("count", "mass.sum")` |
+| Try a one-off calculation on nonempty bins | `bins.queries.apply(lambda sub: sub["mass"].max())` |
+| Register a reusable reduction, derived column or value operation | [Extension examples](#add-a-measurement-or-postprocessor) |
+
 Use [Field3D.volume](../../../docs/volume_rendering.md) to project or render
 one or more aligned Cartesian fields after releasing the snapshot.
 On a Bin3D recipe, `cube["mass.sum.density"].volume.smooth("300 pc").slice("z", 0)`
@@ -97,7 +108,7 @@ recipe = (x @ y).with_active(["vz.icdf50@mass", "vz.p50@mass"])
   `icdf50`, `icdf84.5` or `method="inverted_cdf"`. A batch retains the requested
   dictionary keys and stores the chosen method in the materialized field name
   and provenance. Use the explicit `icdf` form for eager recipes and archive lookup.
-- Normalized measurements skip nonfinite pairs and zero weights, reject negative
+- Normalized measurements skip nonfinite pairs and zero weights, reject finite negative
   weights and return NaN without support. Signed sums retain their own units.
   Supply explicit array weights as a single column in one unit. Resolve masks
   before calling, for example by setting excluded weights to zero.
@@ -162,7 +173,8 @@ measurement must finish before a temporary transform is reverted.
 
 `Bin2D(x, y)` is equivalent to `x @ y` and `Bin3D(x, y, z)` to `x @ y @ z`.
 Both share the executor used by `Bin1D`. Scalar fields have types `Field1D`, `Field2D`
-or `Field3D` according to dimension. Use `.profile` in one dimension and `.image` on
+or `Field3D` according to dimension. Indexing, `.query()` and `.stat()` preserve that
+type for editor completion. Use `.profile` in one dimension and `.image` on
 a selected two-dimensional column. For a runtime choice of axes, call `as_1d()`,
 `as_2d()` or `as_3d()` to validate and narrow the result. Physical checks use actual
 axis field names.

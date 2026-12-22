@@ -4,14 +4,32 @@ from __future__ import annotations
 
 import sqlite3
 from dataclasses import replace
+from unittest.mock import Mock
 
 import pytest
 from sqlalchemy import event
 from test_database import write_snapshot
 
 import pynbodyext as pe
+from pynbodyext.calculate import CalculatorSignature
+from pynbodyext.calculate.study.table import SavedResultRef
 from pynbodyext.database import DatabasePersistenceError
 from pynbodyext.properties import ParamSum
+
+
+@pytest.mark.parametrize("scoped", [False, True])
+def test_database_fetch_reuses_verified_signature_without_changing_rebuild_policy(tmp_path, monkeypatch, scoped):
+    sim = write_snapshot(tmp_path / "snap")
+    with pe.Database(tmp_path / "db") as db:
+        calc = ParamSum("mass")
+        ref = calc.run(sim).save(db)
+        receipt = SavedResultRef(db.database_id, ref) if scoped else ref
+        parse = Mock(wraps=CalculatorSignature.from_json)
+        monkeypatch.setattr(CalculatorSignature, "from_json", parse)
+        result = db.fetch(receipt)
+        assert (result.calculator is None) == scoped
+        assert result.store_ref == ref
+        parse.assert_called_once_with(calc.to_signature().to_json())
 
 
 @pytest.mark.parametrize("operation", ["where", "pinned", "get", "recover"])

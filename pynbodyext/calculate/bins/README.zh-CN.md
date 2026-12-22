@@ -2,6 +2,17 @@
 
 [English](README.md) · [计算器](../README.zh-CN.md) · [属性迁移与科学约定](MIGRATION.zh-CN.md) · [测量与后处理决策](../../../docs/adr/0033-bin-measurements-and-posts.md) · [图像操作](../../plot/image/README.zh-CN.md) · [维护指引](AGENTS.zh-CN.md)
 
+可以先运行[三颗恒星的示例](../../../README.zh-CN.md#第一次分箱)，无需快照文件。
+
+| 任务 | 入口 |
+| --- | --- |
+| 执行前检查某个量的定义 | `axis.queries.describe("mass.mean")` |
+| 对同一批粒子读取单列或批量计算 | `bins["mass.sum"]` 或 `bins.query("mass.sum", "mass.mean")` |
+| 传入字段原名或权重数组 | `bins.stat("mass", "mean", weight=weights)` |
+| 释放快照后继续使用指定列 | `bins.select("count", "mass.sum")` |
+| 在每个非空箱上试算临时函数 | `bins.queries.apply(lambda sub: sub["mass"].max())` |
+| 注册可复用的统计量、派生列或值操作 | [扩展示例](#增加一个量或后处理) |
+
 用 [Field3D.volume](../../../docs/volume_rendering.zh-CN.md) 保存一个或多个对齐的笛卡尔场，
 释放快照后仍可做投影和体渲染。
 在 Bin3D 配方上，`cube["mass.sum.density"].volume.smooth("300 pc").slice("z", 0)`
@@ -84,7 +95,7 @@ recipe = (x @ y).with_active(["vz.icdf50@mass", "vz.p50@mass"])
   对取值 [1, 3]、权重 [1, 3]，该方法的中位数为 2，累计分布左逆为 3。
   可用 `icdf50`、`icdf84.5` 或 `method="inverted_cdf"` 选择左逆。
   批量返回的字典保留请求键，列名和来源信息记录选定的方法。预先声明的配方和归档回读使用显式 `icdf` 写法。
-- 归一化统计跳过非有限样本对及零权重，拒绝负权重，无有效样本时返回 NaN。
+- 归一化统计跳过非有限样本对及零权重，拒绝有限负权重，无有效样本时返回 NaN。
   有符号加总保留相应单位。显式数组权重用单位一致的一整列传入。
   先处理掩码，例如把排除项权重置零。
 - SPH 将输入权重乘以每个网格中心的核贡献。默认所有统计共用支撑范围。
@@ -140,6 +151,7 @@ receipt = shape.run(sim.star)
 
 `Bin2D(x, y)` 等价于 `x @ y`，`Bin3D(x, y, z)` 等价于 `x @ y @ z`。
 三者和 `Bin1D` 共享执行器，标量列按维数分别给出 `Field1D`、`Field2D` 与 `Field3D`。
+索引、`.query()` 和 `.stat()` 都保留相应的类型，方便编辑器补全。
 一维提供 `.profile`，二维选列后提供 `.image`。轴数来自运行时配置时可在结果上用
 `as_1d()`、`as_2d()`、`as_3d()` 检查并收窄。物理轴条件始终检查真实字段名。
 

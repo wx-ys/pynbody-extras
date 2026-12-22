@@ -141,7 +141,3 @@ class QueryCache:
         for key in keys:
             del self._cache[key]
         return len(keys), [k.name for k in keys]
-
-
-def _cache_key_for_stat(field: str, transforms: tuple[str, ...], stat_key: str, weight_token: Any) -> PipelineStatKey:
-    return PipelineStatKey(field, transforms, stat_key, weight_token)

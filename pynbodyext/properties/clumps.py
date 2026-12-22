@@ -11,6 +11,7 @@ from scipy.spatial import cKDTree
 from pynbodyext.calculate import CalcRuntime, ImageClumps as _ImageClumpsPost, Param, PostprocessorBase, PropertyBase
 from pynbodyext.calculate.params import RuntimeValueResolver, resolve_value_for
 from pynbodyext.filters.filt import ValueLike
+from pynbodyext.util.deps import _native_symbol
 
 from ._gas import _boundaries, freeze_axis, gas_scalar
 from ._neighbourhood import check_integer, coordinates
@@ -100,11 +101,7 @@ def _components(xyz: np.ndarray, box_size: float | None, link: float) -> Iterato
 
 
 def _native_groups() -> _GroupKernel | None:
-    try:
-        from pynbodyext import _native
-    except ImportError:
-        return None
-    return getattr(_native, "clump_groups", None)
+    return _native_symbol("clump_groups")
 
 
 def _particle_order(xyz: np.ndarray) -> np.ndarray | None:

@@ -10,13 +10,12 @@ from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.util.arrays import scalar_in_units
+from pynbodyext.util.deps import _native_symbol as _volume_kernel
 from pynbodyext.util.rays import _prepare
 
 from .images import image_type
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
-
     from pynbodyext.plot.image import ImageData
 
     from .volumes import VolumeData
@@ -24,15 +23,6 @@ if TYPE_CHECKING:
 # Folding a periodic filter first materializes the offsets and their weights.
 # Limit each temporary vector to about 16 MiB, irrespective of the box size.
 _MAX_PERIODIC_RADIUS = 1 << 20
-
-
-def _volume_kernel(name: str) -> Callable[..., Any] | None:
-    """Keep older wheels and installations without the optional extension usable."""
-    try:
-        from pynbodyext import _native
-    except ImportError:
-        return None
-    return getattr(_native, name, None)
 
 
 def _dimension(axes: tuple[str, ...], axis: str) -> int:

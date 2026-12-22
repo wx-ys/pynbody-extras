@@ -8,7 +8,7 @@ import numpy as np
 from pynbody import units
 from pynbody.array import SimArray
 
-from .arrays import increasing_edges as _boundaries, lengths_in_kpc as _lengths
+from .arrays import has_negative_weight, increasing_edges as _boundaries, lengths_in_kpc as _lengths
 from .camera import Camera
 
 _Grid = Mapping[str, Any]
@@ -269,18 +269,16 @@ def _units(data: SimArray, weight: SimArray | None) -> dict[str, Any]:
 def _sources(grid: _Grid, field: str, weight_field: str | None) -> tuple[_Grid, SimArray, SimArray | None]:
     source = _prepare(grid, field, () if weight_field is None or weight_field == field else (weight_field,))
     weight = source[weight_field] if weight_field is not None else None
-    if weight is not None and np.fmin.reduce(np.asarray(weight), axis=None) < 0:
+    if weight is not None and has_negative_weight(weight):
         raise ValueError("Weight values must be nonnegative.")
     return source, source[field], weight
 
 
 def _native_projection() -> Callable[..., dict[str, np.ndarray] | None] | None:
     """Older wheels and installations without C++ keep the scalar ray path."""
-    try:
-        from pynbodyext import _native
-    except ImportError:
-        return None
-    return getattr(_native, "grid_projection", None)
+    from .deps import _native_symbol
+
+    return _native_symbol("grid_projection")
 
 
 def _project_rays(
@@ -313,9 +311,9 @@ def _project_rays(
     if output is None:
         batch = kernel(*args)
     else:
-        from pynbodyext import _native
+        from .deps import _native_symbol
 
-        if getattr(_native, "grid_projection_into", False):
+        if _native_symbol("grid_projection_into", False):
             batch = kernel(*args, output)
         else:
             # Legacy builds allocate each batch. Copy only for that interface.
@@ -353,9 +351,9 @@ def _image_batch(
         batch = output if output is not None else {k: np.empty(len(start)) for k in _units(data, weight)}
         replay = np.arange(len(start))
     else:
-        from pynbodyext import _native
+        from .deps import _native_symbol
 
-        if getattr(_native, "grid_projection_centered_variance", False):
+        if _native_symbol("grid_projection_centered_variance", False):
             return batch
         # Older extensions form deviations from the rounded mean. Replay
         # those rays where its uncertainty could affect the variance.

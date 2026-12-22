@@ -9,7 +9,7 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import Param, PropertyBase
-from pynbodyext.util.arrays import array_unit_source
+from pynbodyext.util.arrays import array_unit_source, has_negative_weight
 
 from ._neighbourhood import check_integer
 from .fields import _accumulate, _kernel_pairs, _lengths, _mean, _physical_unit, _points, _read, _scale, _stencil
@@ -410,7 +410,7 @@ def leaf_ray(
     """
     data = _field(tree, field)
     weight = None if weight_field is None else _field(tree, weight_field)
-    if data.ndim != 1 or (weight is not None and (weight.ndim != 1 or np.any(weight < 0))):
+    if data.ndim != 1 or (weight is not None and (weight.ndim != 1 or has_negative_weight(weight))):
         raise ValueError("Ray statistics require scalar fields and nonnegative weights.")
     if np.ma.is_masked(start) or np.ma.is_masked(end):
         raise ValueError("Use unmasked endpoints.")

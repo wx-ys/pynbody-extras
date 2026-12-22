@@ -8,7 +8,7 @@ statistics with a per-bin fallback), a :class:`DensityResolver`, an
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NoReturn
 
 import numpy as np
 
@@ -22,13 +22,15 @@ from ._query_engines import (
     evaluate_derived,
     weight_cache_token,
 )
-from .extensions import BIN_RESULT_EXTENSIONS, BinQuery, describe, encode_key, query_name
+from .extensions import BIN_RESULT_EXTENSIONS, BinExtensionRegistry, BinQuery, describe, encode_key, query_name
+from .statistics import resolved_queries
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
     from pynbodyext.calculate.nodes.base import CalculatorBase
 
+    from ._stat_core import BinStatisticBase
     from .arrays import BinsArray
     from .axes import BinDerivedSpec
     from .model import BinResultModel
@@ -58,7 +60,7 @@ class BinQueryService:
         self._groups: dict[Any, Any] = {}
         self._pending: list[str] = []
         self._stat = StatPipeline(model, owner, self._cache)
-        self._density = DensityResolver(owner, self._cache, self._owner._resolve_query)
+        self._density = DensityResolver(owner, self._cache, self.resolve)
         self._apply = ApplyComposer(model, owner, self._cache, diagnostics)
 
     @property
@@ -83,8 +85,41 @@ class BinQueryService:
         self._groups.clear()
         self._cache.clear()
 
+    def resolve_many(self, keys: tuple[str, ...], *, method: str | None) -> dict[str, BinsArray]:
+        """Group compatible particle reductions and dispatch other keys in their selection."""
+        from .builtins.reductions import GROUPED_STATISTICS
+
+        groups: dict[tuple[str, tuple[str, ...], str | None], list[tuple[str, str, BinStatisticBase]]] = {}
+        resolved = {}
+        for key, label, parsed in resolved_queries(keys, method):
+            if parsed is None or type(parsed[2]) not in GROUPED_STATISTICS:
+                resolved[key] = self.resolve(key)
+                continue
+            field, transforms, stat, weight = parsed
+            groups.setdefault((field, tuple(transforms), weight), []).append((key, label, stat))
+        for (field, pipeline, weight), outputs in groups.items():
+            arrays = self._stat.compute_many(
+                field,
+                list(pipeline),
+                [entry[2] for entry in outputs],
+                weight=weight,
+                query_keys=[entry[1] for entry in outputs],
+            )
+            for (key, _, _), array in zip(outputs, arrays, strict=True):
+                resolved[key] = array
+        return {key: resolved[key] for key in keys}
+
     def resolve(self, key: str | BinQuery[Any]) -> BinsArray:
-        scope = self._extensions.query_scope(self._owner, key)
+        spec = self._extensions.get_derived_spec(self._owner, key)
+        # The default registry derives scope from this same availability check.
+        # A custom registry can define its own sharing policy.
+        if type(self._extensions).query_scope is BinExtensionRegistry.query_scope:
+            scope = spec.scope if spec is not None else "particles"
+        else:
+            scope = self._extensions.query_scope(self._owner, key)
+        if not self._owner.is_root and scope in ("axis", "geometry"):
+            return self._owner.root._query_service.resolve(key)
+
         parsed = self._extensions.parse_pipeline_key(key) if isinstance(key, str) else None
         if parsed is not None:
             field, transforms, terminal_stat, weight_field = parsed
@@ -97,8 +132,9 @@ class BinQueryService:
             return self._density.resolve(str(key), density_base)
 
         name = query_name(key)
-        if isinstance(key, BinQuery):
-            encode_key(key)
+        recipe = encode_key(key) if isinstance(key, BinQuery) else None
+        if spec is None:
+            self._unknown_query(key)
         cache_key = DerivedKey(scope, name)
         cached = self._cache.get(cache_key)
         if cached is not None:
@@ -108,7 +144,7 @@ class BinQueryService:
             raise ValueError("Bin dependency cycle: " + " -> ".join((*self._pending, name)))
         self._pending.append(name)
         try:
-            arr = self.compute_query(key, scope=scope)
+            arr = self._evaluate(key, spec, recipe)
         finally:
             self._pending.pop()
         self._cache.put(cache_key, arr)
@@ -119,14 +155,23 @@ class BinQueryService:
         return _wrap(self._owner, values, name=name, field=field, mode=mode)
 
     def compute_query(self, key: str | BinQuery[Any], *, scope: str) -> BinsArray:
+        """Evaluate an uncached derived query directly."""
         spec = self._extensions.get_derived_spec(self._owner, key)
-        if spec is not None:
-            if spec.signature is None:
-                return self.compute_derived(spec)
-            encoded = encode_key(key)
-            return evaluate_derived(self._owner, spec, self._model, name=query_name(key), recipe=encoded)
+        if spec is None:
+            self._unknown_query(key)
+        return self._evaluate(key, spec, None)
+
+    def _evaluate(self, key: str | BinQuery[Any], spec: BinDerivedSpec, recipe: Any) -> BinsArray:
+        if spec.signature is None:
+            return self.compute_derived(spec)
+        if recipe is None:
+            recipe = encode_key(key)
+        return evaluate_derived(self._owner, spec, self._model, name=query_name(key), recipe=recipe)
+
+    def _unknown_query(self, key: str | BinQuery[Any]) -> NoReturn:
+        # Availability was already checked on this result. Only look up the declaration.
         try:
-            info = describe(key, self._owner)
+            info = describe(key)
         except KeyError:
             pass
         else:
@@ -176,13 +221,8 @@ class BinQueryService:
     ) -> BinsArray:
         return self._apply.apply(query, name=name, empty=empty, vectorized=vectorized)
 
-    @staticmethod
-    def weight_cache_token(weight: str | Callable[[Any], Any] | Any | None) -> Any:
-        return weight_cache_token(weight)
-
-    @staticmethod
-    def callable_cache_token(query: Any) -> Any:
-        return callable_cache_token(query)
+    weight_cache_token = staticmethod(weight_cache_token)
+    callable_cache_token = staticmethod(callable_cache_token)
 
     def cache_report(self) -> dict[str, Any]:
         owner = self._owner

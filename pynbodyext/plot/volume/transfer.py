@@ -1,6 +1,6 @@
 """Unit-aware gas emission, grey absorption and stellar extinction on ordered rays."""
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, ClassVar, NamedTuple, Self
 
@@ -10,6 +10,7 @@ from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.util.arrays import lengths_in_kpc, scalar_in_units
+from pynbodyext.util.deps import _native_symbol as _volume_kernel
 
 __all__ = ["TransferFunction"]
 
@@ -206,15 +207,6 @@ class _Response(NamedTuple):
             else:
                 delta = x - self.center
             return coefficient * np.exp(-0.5 * (delta / self.sigma) ** 2)
-
-
-def _volume_kernel(name: str) -> Callable[..., Any] | None:
-    """Retain NumPy rendering with older wheels or an unavailable extension."""
-    try:
-        from pynbodyext import _native
-    except ImportError:
-        return None
-    return getattr(_native, name, None)
 
 
 def _composite(

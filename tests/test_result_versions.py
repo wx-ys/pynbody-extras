@@ -6,15 +6,15 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from threading import Barrier
+from unittest.mock import Mock, call
 
 import numpy as np
 import pynbody
 import pytest
 
-from pynbodyext.calculate import PropertyBase
+from pynbodyext.calculate import CalculatorSignature, PropertyBase
 from pynbodyext.calculate.store import InMemoryResultStore, RecordRef, ResultRecord, SignatureMismatchError
 from pynbodyext.properties import ParamSum
-
 
 IDENTITY = ("sim", "versions", (7, True, "7"))
 
@@ -65,6 +65,82 @@ def test_identical_saves_have_distinct_receipts(store):
     assert first != second
     assert len(store.list_versions(first)) == 2
     assert float(store.fetch(first).value) == float(store.fetch(second).value) == 6
+
+
+def test_each_read_parses_the_stored_signature_once(store, monkeypatch):
+    from pynbodyext.calculate import ConstantProperty
+
+    stored = ConstantProperty(2)
+    ref = save(store, 6, stored)
+    stored_text = stored.to_signature().to_json()
+    # The lookup key agrees, but reconstruction must use the stored integer.
+    requested = ConstantProperty(2.0)
+    signature = requested.to_signature()
+    text = signature.to_json()
+    lookup = {"sim_signature": IDENTITY, "calculator_signature": signature}
+    parse = Mock(wraps=CalculatorSignature.from_json)
+    monkeypatch.setattr(CalculatorSignature, "from_json", parse)
+    assert store.get(sim_signature=("sim", "absent"), calculator_signature=signature) is None
+    parse.assert_not_called()
+    assert store.has(**lookup)
+    parse.assert_called_once_with(stored_text)
+    parse.reset_mock()
+    assert store.get(**lookup, calculator=requested).calculator is requested
+    parse.assert_called_once_with(stored_text)
+    parse.reset_mock()
+    assert store.catalog()[signature.hash].to_json() == stored_text
+    parse.assert_called_once_with(stored_text)
+    for read, inputs in (
+        (lambda: store.fetch(ref), []),
+        (lambda: store.get(**lookup), []),
+        (lambda: store.load(sim_signature=IDENTITY, calculator_signature_text=text), [call(text)]),
+    ):
+        parse.reset_mock()
+        assert read().calculator.to_signature().to_json() == stored_text
+        assert parse.call_args_list == [*inputs, call(stored_text)]
+
+
+def test_full_payload_comparison_precedes_decode_even_when_the_key_matches(store, monkeypatch):
+    save(store, 6)
+    signature = ParamSum("mass").to_signature()
+    monkeypatch.setattr(CalculatorSignature, "same_identity", lambda self, other: False)
+    monkeypatch.setattr(store.codec, "decode", lambda _: pytest.fail("decoded before checking identity"))
+    with pytest.raises(SignatureMismatchError, match="was stored for"):
+        store.get(sim_signature=IDENTITY, calculator_signature=signature)
+
+
+def test_store_get_override_can_delegate_to_load():
+    class TextStore(InMemoryResultStore):
+        def get(self, *, sim_signature, calculator_signature, calculator=None):
+            return self.load(sim_signature=sim_signature, calculator_signature_text=calculator_signature.to_json())
+
+    store = TextStore()
+    ref = save(store, 6)
+    signature = ParamSum("mass").to_signature()
+    assert store.get(sim_signature=IDENTITY, calculator_signature=signature).store_ref == ref
+    assert store.get(sim_signature=("sim", "missing"), calculator_signature=signature) is None
+
+
+def test_record_conversion_override_receives_original_arguments():
+    calls = []
+
+    class CustomRecord(ResultRecord):
+        def to_result(self, codec, **kwargs):
+            calls.append(kwargs)
+            return super().to_result(codec, **kwargs)
+
+    class CustomStore(InMemoryResultStore):
+        def _get_version(self, version_id):
+            return CustomRecord.from_json(self._versions[version_id])
+
+    store = CustomStore()
+    calc = ParamSum("mass")
+    ref = save(store, 6, calc)
+    signature = calc.to_signature()
+    assert store.fetch(ref).store_ref == ref
+    assert store.load(sim_signature=IDENTITY, calculator_signature_text=signature.to_json()).store_ref == ref
+    assert store.get(sim_signature=IDENTITY, calculator_signature=signature, calculator=calc).calculator is calc
+    assert calls == [{}, {}, {"calculator": calc}]
 
 
 @pytest.mark.parametrize("missing_text", [None, ""])

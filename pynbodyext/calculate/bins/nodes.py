@@ -33,7 +33,7 @@ from .images import AsImage, ImagePlan
 from .kinematics import KinematicsResult, projected_kinematics
 from .profiles import AsProfile, GridProfilePlan, ProfilePlan
 from .registries import DEFAULT_REGISTRY
-from .result import BinNDResult, SubBinNDResult
+from .result import BinNDResult
 from .science import ScienceQueries
 from .volumes import AsVolumePlan, VolumePlan
 
@@ -539,9 +539,6 @@ class BinND(_BinNodeBase[_FieldT]):
 
     def execute(self, ctx: ExecutionContext, input: NodeInput) -> BinNDResult:
         return self._executor().execute(ctx, input)
-
-    def _spawn_result(self, parent: BinNDResult, subset: Any) -> SubBinNDResult:
-        return self._executor().spawn_result(parent, subset)
 
 
 def Bin2D(x: Bin1D, y: Bin1D) -> BinND[Field2D]:

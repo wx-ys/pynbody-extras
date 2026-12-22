@@ -106,6 +106,33 @@ def test_empty_weight_and_finite_support():
         b["v.min@w"]
 
 
+@pytest.mark.parametrize("first", ["single", "batch", "explicit"])
+@pytest.mark.parametrize("token", ["p50", "abs.median"])
+def test_percentile_support_is_independent_of_query_order(first, token):
+    # A missing weight inside the grid and a finite negative outside contribute nothing.
+    gas = particles([1, 99, 3, 7], [1, -np.inf, 1, -4])
+    gas["x"][-1] = 3
+    b = Bin1D("x", edges=[-1, 1])(gas)
+    key = f"v.{token}@w"
+    *steps, statistic = token.split(".")
+    requests = {
+        "single": lambda: b[key],
+        "batch": lambda: b.query(key, "v.mean@w")[key],
+        "explicit": lambda: b.stat("v", statistic, weight="w", transforms=steps),
+    }
+    column = requests[first]()
+    assert column.item() == 2
+    assert all(request() is column for request in requests.values())
+
+
+def test_missing_weight_does_not_hide_a_finite_negative_weight():
+    b = grid([1, 2, 3], [1, -np.inf, -1])
+    with pytest.raises(ValueError, match="nonnegative"):
+        b["v.median@w"]
+    with pytest.raises(ValueError, match="nonnegative"):
+        b.query("v.p50@w", "v.mean@w")
+
+
 def test_finite_support_and_large_values_match_between_paths():
     for stat, expected in (("mean", 2), ("p50", 2), ("icdf50", 1), ("disp", 1)):
         b = grid([1, 2, 3], [1, -np.inf, 1])

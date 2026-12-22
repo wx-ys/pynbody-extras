@@ -4,6 +4,7 @@ import importlib
 from functools import lru_cache
 from importlib.metadata import version
 from importlib.util import find_spec
+from typing import Any
 
 __all__ = [
     "GRAVITY_NATIVE_AVAILABLE",
@@ -47,6 +48,15 @@ def native_import_error() -> ImportError | None:
     except ImportError as exc:
         return exc
     return None
+
+
+def _native_symbol(name: str, default: Any = None) -> Any:
+    """Look up a kernel or capability on demand, allowing older or missing builds."""
+    try:
+        from pynbodyext import _native
+    except ImportError:
+        return default
+    return getattr(_native, name, default)
 
 
 def native_unavailable_reason() -> str:

@@ -25,7 +25,7 @@ from pynbodyext.calculate.runtime.logical_identity import ConfiguredSnapshotIden
 from pynbodyext.calculate.runtime.persistence import capture_input, validate_particle_space
 from pynbodyext.calculate.runtime.sim_identity import particle_index_digest, snapshot_identity
 from pynbodyext.calculate.store import RecordRef
-from pynbodyext.calculate.store.base import ResultRecord, SignatureMismatchError, _check_record
+from pynbodyext.calculate.store.base import ResultRecord, SignatureMismatchError
 from pynbodyext.calculate.store.codec import ValueCodec, external_outputs
 from pynbodyext.calculate.store.identity import sim_identity_key
 from pynbodyext.calculate.study.definition import ObjectRef  # noqa: TC001 - runtime study_batches annotations
@@ -57,6 +57,8 @@ from .study import Studies, Study
 from .visualization import VisualizationDiscovery, summarize
 
 if TYPE_CHECKING:
+    from pynbodyext.calculate.store.base import _VerifiedRecord
+
     from ._receipts import _Invocation
     from .catalogues import Catalogue
     from .trees import StoredTree
@@ -793,23 +795,17 @@ class Database:
         self._check()
         scoped = isinstance(ref, SavedResultRef)
         ref = self._owned_ref(ref)
-        if scoped:
-            record = self._store._read_ref(ref)
-            if record is None:
-                raise KeyError(f"no stored result for {ref.key!r}")
-            result = record.to_result(self._store.codec, rebuild_calculator=False)
-        else:
-            result = self._store.fetch(ref)
+        verified = self._store._require_ref(ref)
+        result = verified.to_result(self._store.codec, rebuild_calculator=not scoped)
         with self._repo.session() as session:
             data = session.scalar(
                 select(DataObject).where(DataObject.identity_key == sim_identity_key(ref.sim_signature))
             )
         if data is None:
             raise KeyError("receipt input is not registered in this database")
-        signature_text = result.provenance.calculator_signature_text if result.provenance else None
-        if signature_text is None:
+        if result.provenance is None or result.provenance.calculator_signature_text is None:
             raise ValueError("stored result has no calculator description")
-        return self._attach(result, self._description(data.id), CalculatorSignature.from_json(signature_text))
+        return self._attach(result, self._description(data.id), verified.signature)
 
     def describe(self, ref: RecordRef | SavedResultRef) -> dict[str, Any]:
         """Read one version's metadata, including grid axes and field units, without its payload."""
@@ -876,17 +872,12 @@ class Database:
         return found
 
     def _read_version(self, ref: RecordRef, signature: CalculatorSignature) -> ResultRecord:
-        record = _check_record(self._store._read_ref(ref), signature)
-        if record is None:
-            raise KeyError(f"no stored result for {ref.key!r}")
-        if not record.calculator_signature_text:
-            raise SignatureMismatchError("stored result has no calculator signature")
-        return record
+        return self._store._require_ref(ref, signature).record
 
-    def _read_current(self, desc: SavedInput, signature: CalculatorSignature) -> ResultRecord | None:
+    def _read_current(self, desc: SavedInput, signature: CalculatorSignature) -> _VerifiedRecord | None:
         address = RecordRef(desc.signature, signature.hash)
         current = self._current_refs([address]).get(address.cache_key)
-        return None if current is None else self._read_version(current.confirmed_ref(), signature)
+        return None if current is None else self._store._require_ref(current.confirmed_ref(), signature)
 
     def _load(self, input_id: int, *, location_id: int | None = None) -> Any:
         desc = self._description(input_id)
@@ -1031,10 +1022,11 @@ class Database:
         """Share the exact same lookup, EvalEngine, ResultStore and Run lifecycle."""
         if mode != "manual" and not signature.stable:
             raise ValueError("persistent results require a stable calculator signature")
-        record = self._read_current(desc, signature) if mode == "auto" else None
+        verified = self._read_current(desc, signature) if mode == "auto" else None
+        record = None if verified is None else verified.record
         hit = None
-        if record is not None:
-            hit = record.to_result(self._store.codec, rebuild_calculator=invocation is None)
+        if verified is not None:
+            hit = verified.to_result(self._store.codec, rebuild_calculator=invocation is None)
         elif prepare is not None:
             # A cache entry may have disappeared after whole-grid preflight.
             prepare()

@@ -97,7 +97,7 @@ from typing import TYPE_CHECKING, Any, TypeVar, cast
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate.diagnostics.observer import observation_phase, render_observer_report
-from pynbodyext.calculate.result.enums import CachePolicy, ErrorPolicy, NodeStatus, RecordPolicy
+from pynbodyext.calculate.result.enums import CachePolicy, ErrorPolicy, NodeStatus
 from pynbodyext.calculate.result.exceptions import CycleError
 from pynbodyext.calculate.result.result import (
     ErrorInfo,
@@ -796,7 +796,7 @@ class EvalEngine:
         if summary_source is not None:
             node_result.record.value_summary = self.summarize_value(summary_source)
 
-        self._store_recorded_values(
+        ValueRecorder.store_recorded_values(
             node_result, raw_value=raw_value, public_value=public_value, is_root=is_root, had_error=True
         )
 
@@ -817,7 +817,7 @@ class EvalEngine:
         if (
             plan.cacheable
             and not frame_changed
-            and self._should_store_runtime_cache(
+            and ValueRecorder.should_store_runtime_cache(
                 node, state.raw_value, state.public_value, plan.cache_policy, ctx.options
             )
         ):
@@ -837,14 +837,14 @@ class EvalEngine:
 
         node_result.record.value_summary = self.summarize_value(state.public_value)
         node_result.status = NodeStatus.OK
-        self._store_recorded_values(
+        ValueRecorder.store_recorded_values(
             node_result=node_result,
             raw_value=state.raw_value,
             public_value=state.public_value,
             is_root=is_root,
             had_error=False,
             auto_record_public_value=stored_in_runtime_cache
-            and self._should_auto_record_public_value(
+            and ValueRecorder.should_auto_record_public_value(
                 public_value=state.public_value, record_policy=node_result.record.policy, options=ctx.options
             ),
         )
@@ -953,43 +953,6 @@ class EvalEngine:
         result.reports["execution_tree"] = execution_tree_report
 
         return result
-
-    def _should_store_runtime_cache(
-        self,
-        node: CalculatorBase[Any, Any],
-        raw_value: Any,
-        public_value: Any,
-        policy: CachePolicy,
-        options: RunOptions,
-    ) -> bool:
-        return ValueRecorder.should_store_runtime_cache(node, raw_value, public_value, policy, options)
-
-    def _should_auto_record_public_value(
-        self, *, public_value: Any, record_policy: RecordPolicy | None, options: RunOptions
-    ) -> bool:
-        return ValueRecorder.should_auto_record_public_value(public_value=public_value, record_policy=record_policy, options=options)
-
-    def _estimate_cache_bytes(self, value: Any) -> int:
-        return ValueRecorder.estimate_cache_bytes(value)
-
-    def _store_recorded_values(
-        self,
-        node_result: ResultNode,
-        raw_value: Any,
-        public_value: Any,
-        *,
-        is_root: bool,
-        had_error: bool = False,
-        auto_record_public_value: bool = False,
-    ) -> None:
-        ValueRecorder.store_recorded_values(
-            node_result,
-            raw_value,
-            public_value,
-            is_root=is_root,
-            had_error=had_error,
-            auto_record_public_value=auto_record_public_value,
-        )
 
     def summarize_value(self, value: Any) -> ValueSummary | None:
         """Create a compact summary used in reports and result nodes."""

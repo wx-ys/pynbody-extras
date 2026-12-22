@@ -22,9 +22,10 @@ from pynbody.units import NoUnit
 
 from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.runtime.options import RunOptions
-from pynbodyext.util.arrays import array_unit_source
+from pynbodyext.util.arrays import array_unit_source, has_negative_weight
+from pynbodyext.util.deps import _native_symbol
 
-from ._query_cache import ApplyKey, DerivedKey, PipelineStatKey, QueryCache, _cache_key_for_stat
+from ._query_cache import ApplyKey, DerivedKey, PipelineStatKey, QueryCache
 from .arrays import BinsArray
 from .extensions import density_base, density_numerator
 
@@ -177,11 +178,7 @@ def callable_cache_token(query: Any) -> Any:
 
 def _native_percentile() -> Callable[..., np.ndarray | None] | None:
     """Support both optional and older builds of the native extension."""
-    try:
-        from pynbodyext import _native
-    except ImportError:
-        return None
-    return getattr(_native, "bin_percentile", None)
+    return _native_symbol("bin_percentile")
 
 
 def _indexed_percentile(model: BinResultModel, values: Any, weights: Any, percentile: float) -> np.ndarray | None:
@@ -201,9 +198,7 @@ def _indexed_percentile(model: BinResultModel, values: Any, weights: Any, percen
             return None
     if _native_percentile() is None:
         return None
-    from pynbodyext import _native
-
-    kernel = getattr(_native, "bin_percentile_indexed", None)
+    kernel = _native_symbol("bin_percentile_indexed")
     if kernel is None:
         return None
     return kernel(np.asarray(values), offsets, percentile, None if weights is None else np.asarray(weights), rows)
@@ -234,7 +229,7 @@ class StatPipeline:
         token = weight_cache_token(weight)
         if callable(weight):
             token = self._cache.weight_function(token)
-        key = _cache_key_for_stat(field, tuple(transforms), PIPELINE_PARSER.canonical_stat(terminal_stat), token)
+        key = PipelineStatKey(field, tuple(transforms), PIPELINE_PARSER.canonical_stat(terminal_stat), token)
         label = query_key or key.label(stat_key)
         cached = self._cache.statistic(key, label, stat_key)
         if cached is not None:
@@ -244,11 +239,7 @@ class StatPipeline:
         if weights is not None and type(terminal_stat) in (Percentile, Median):
             # Check the selected particles before a native percentile kernel
             # can silently discard negatives. Leave signed totals to Sum.
-            raw = np.asarray(weights)
-            negative = raw < 0
-            if self._model.valid_mask is not None:
-                negative &= self._model.valid_mask
-            if np.any(negative):
+            if has_negative_weight(weights, selected=self._model.valid_mask):
                 raise ValueError("Weight values must be nonnegative.")
         out = None
         if not transforms and type(terminal_stat) in (Percentile, Median):
@@ -287,7 +278,7 @@ class StatPipeline:
         from .statistics import PIPELINE_PARSER, Mean, prepare_statistic
 
         keys = [
-            _cache_key_for_stat(field, tuple(transforms), PIPELINE_PARSER.canonical_stat(stat), weight)
+            PipelineStatKey(field, tuple(transforms), PIPELINE_PARSER.canonical_stat(stat), weight)
             for stat in terminals
         ]
         pending: dict[PipelineStatKey, tuple[Any, str]] = {}

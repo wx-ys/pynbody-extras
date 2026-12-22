@@ -123,7 +123,34 @@ the current queue is [`docs/work/INDEX.md`](docs/work/INDEX.md).
 
 ## Quick start
 
-The examples assume `sim` is a loaded `pynbody` snapshot.
+### Your first two bins
+
+This example runs with the core installation and three particles in memory.
+The first two stars fall in the same bin, so their masses add up to four.
+
+```python
+import pynbody
+from pynbodyext.calculate import Bin1D
+
+sample = pynbody.new(star=3)
+sample["x"] = [0.2, 0.8, 1.5]
+sample["mass"] = [1.0, 3.0, 5.0]
+
+axis = Bin1D("x", edges=[0, 1, 2])
+bins = axis(sample)
+assert bins["mass.sum"].tolist() == [4.0, 5.0]
+columns = bins.query("count", "mass.mean")
+assert columns["count"].tolist() == [2, 1]
+assert columns["mass.mean"].tolist() == [2.0, 5.0]
+```
+
+Use `bins["mass.sum"]` for one column and `bins.query(*keys)` for several.
+To repeat the measurement on another snapshot, keep the recipe
+`total = axis["mass.sum"]` and call `total(sample)`. Explore the
+[query guide](pynbodyext/calculate/bins/README.md) or
+[register a new measurement](pynbodyext/calculate/bins/README.md#add-a-measurement-or-postprocessor).
+
+The following examples use a loaded `pynbody` snapshot named `sim`.
 
 ### Calculators
 
@@ -245,10 +272,10 @@ set a particle budget on batches and plot a SubLink merger tree.
 
 ### Profiles
 
-`Bin1D` (and `BinND`, for a second axis) bins a snapshot's particles; the result
-answers per-bin queries by name. A query reads
-`"<field>.<transform>.<stat>@<weight>"`, where everything but the field is
-optional — so `"vz.abs.mean@mass"` is *the mass-weighted mean of |vz| per bin*.
+Use `Bin1D` for a profile or combine axes with `@` for a map.
+A particle statistic has the form `field[.transform...].statistic[@weight]`.
+For example, `vz.abs.mean@mass` gives the mass-weighted mean of |vz| in each bin.
+Registered quantities such as `count` have their own names.
 
 ```python
 from pynbodyext.calculate import Bin1D
@@ -276,9 +303,13 @@ bins2d = (Bin1D("x", vmin="-30 kpc", vmax="30 kpc", nbins=128, alias="x")
           @ Bin1D("y", vmin="-30 kpc", vmax="30 kpc", nbins=128, alias="y"))(sim)
 ```
 
-The statistics are `sum`, `mean`, `median`, `rms`, `disp` and percentiles
-(`pXX`). A weighted sum has the product units of the field and weight.
-Normalized statistics retain the transformed field units. An empty shell
+Use `profile.stat.keys()` to see example statistic names or
+`profile.queries.describe("vz.disp@mass")` to inspect a query.
+A weighted sum has the product units of the field and weight.
+A mean or dispersion retains the transformed field units. Variance has
+squared units and skewness is dimensionless. See the
+[percentile conventions](pynbodyext/calculate/bins/README.md#compare-weighted-distributions)
+before comparing particle and camera measurements. An empty shell
 contributes zero to a 1-D `enclosed_mass` profile. Its own `mass.sum` stays
 NaN, and an invalid mass in an occupied shell still propagates.
 
@@ -287,8 +318,8 @@ Transforms run on individual particle values. `abs` preserves units, and
 dimensionless values relative to one current input unit. Convert fields to
 the same units before comparing logarithms across snapshots.
 
-Smoothing the particles with their SPH kernel instead of counting them in a cell
-is the same queries again, for a map that stays smooth where the bins are sparse:
+To smooth a sparse map with the particle kernels, use the same queries on
+`sph_render`.
 
 ```python
 bins2d.sph_render["mass.sum"]         # per-cell mass, kernel-smoothed, same units
@@ -299,19 +330,16 @@ bins2d.sph_render["mass.sum.density"] # a derived density, smoothed before the r
 bins2d.sph_render["gas_fraction"]     # a derived property declared allow_sph=True
 ```
 
-It needs two or three distinct spatial axes with evenly spaced bins.
-Pynbody's C renderer accumulates `count`, `sum`, `mean` and `rms`.
-Dispersion and quantiles use kernel-weighted neighbours in blocks of rows.
-Centering velocities in each cell preserves small dispersions at large bulk
-speeds. This takes extra time and memory on densely sampled grids. Derived
-densities (`mass.sum.density`) and properties declared `allow_sph=True`
-(`gas_fraction`, `number_density`) are answered the same way, by re-running their
-own definition against the smoothed queries. Every particle needs a smoothing
-length; a snapshot whose families do not all carry one — gas plus collisionless
-stars, say — renders as `bins2d.sph_render(smooth="kdtree")`, which derives them
-the way pynbody's own `rho` does. The view is callable for that: pass any of
-`kernel`, `smooth_floor`, `wrap`, `smooth` to get a configured view, and the
-result caches it like the default one.
+Use two or three distinct spatial axes with evenly spaced bins. The default
+sampler evaluates each kernel at cell centres. Batch several maps with
+`bins2d.sph_render.query("vz.mean@mass", "vz.disp@mass")` to reuse neighbours.
+For historical comparisons, `bins2d.sph_render(sampling="pynbody")` uses
+pynbody's pixel assignment for count, sum, mean and RMS.
+
+Every particle needs a smoothing length. For mixed families without a common
+field, use `bins2d.sph_render(smooth="kdtree")`. Configure `kernel`,
+`smooth_floor` and `wrap` on the same view. The result caches each configured
+view and its measurements.
 
 ### Image post-processing and visualization
 
