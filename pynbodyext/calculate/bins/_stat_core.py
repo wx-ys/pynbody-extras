@@ -46,7 +46,7 @@ class BinStatisticBase:
     string key(s) this statistic matches.  Set ``example_name`` to a
     representative key string (used for autocomplete).
 
-    Subclasses auto-register in ``_REGISTRY`` via ``__init_subclass__``.
+    Subclasses auto-register in ``STAT_REGISTRY`` via ``__init_subclass__``.
     Pass ``abstract=True`` to declare an intermediate base class that should
     *not* be registered::
 

@@ -3,7 +3,7 @@
 This module defines :class:`BinNDResult` (and its sub-result :class:`SubBinNDResult`),
 the object returned by :class:`~.nodes.Bin1D`/:class:`~.nodes.BinND`.  It exposes
 string queries (``bins["mass.sum"]``), pipeline-statistics access (``bins.stat``),
-per-bin :meth:`~BinNDResult.apply`, geometry helpers (``centers``/``measure``/``axis``),
+per-bin :meth:`~BinQueriesView.apply`, geometry helpers (``centers``/``measure``/``axis``),
 family sub-results (``gas``/``dm``/``star``), and the derived-property registry
 (``BinNDResult.derived``).
 """
@@ -11,7 +11,7 @@ family sub-results (``gas``/``dm``/``star``), and the derived-property registry
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, ClassVar, TypeVar, cast, overload
+from typing import TYPE_CHECKING, Any, ClassVar, Generic, TypeVar, cast, overload
 
 import numpy as np
 from pynbody.family import get_family
@@ -35,7 +35,7 @@ from .registries import BinsRegistry
 from .science import ScienceQueries
 from .selectors import is_int_sequence
 from .sph_render import BinSphRenderMixin
-from .statistics import BinNDStatAccessor, resolved_queries, with_method
+from .statistics import BinNDStatAccessor
 from .subresults import SELECTOR_TYPES, BinSubresultStore
 
 if TYPE_CHECKING:
@@ -51,41 +51,12 @@ if TYPE_CHECKING:
 _Column = TypeVar("_Column")
 
 
-def _is_sim_like(value: Any) -> bool:
-    return isinstance(value, SimSnap)
-
-
 class BinsResultEngine:
     def __init__(self) -> None:
         self.diagnostics: list[dict[str, Any]] = []
 
     def record(self, event: str, **payload: Any) -> None:
         self.diagnostics.append({"event": event, **payload})
-
-
-class _CSRBinsView:
-    """Backward-compatible list-like view over CSR bin→particle storage.
-
-    Allows existing ``bins.particles_at_bin``
-    patterns to keep working while internal code uses the raw CSR arrays
-    ``bin_data`` / ``bin_indptr`` directly.
-    """
-
-    __slots__ = ("_data", "_indptr")
-
-    def __init__(self, data: np.ndarray, indptr: np.ndarray) -> None:
-        self._data = data
-        self._indptr = indptr
-
-    def __len__(self) -> int:
-        return len(self._indptr) - 1
-
-    def __getitem__(self, i: int) -> np.ndarray:
-        return self._data[self._indptr[i] : self._indptr[i + 1]]
-
-    def __iter__(self):
-        for i in range(len(self)):
-            yield self._data[self._indptr[i] : self._indptr[i + 1]]
 
 
 @dataclass(slots=True)
@@ -118,14 +89,14 @@ class BinCacheView:
 
 
 @dataclass(slots=True)
-class BinQueriesView(ScienceQueries):
+class BinQueriesView(ScienceQueries, Generic[_FieldT]):
     """Catalog and explicit evaluation of the per-bin queries a result offers.
 
     Available as ``result.queries``; groups the former flat ``keys()`` /
     ``property_keys()`` / ``stat_explicit()`` / ``apply()`` surface.
     """
 
-    _owner: Any
+    _owner: BinNDResult[_FieldT]
 
     def describe(self, key: str | BinQuery[Any]) -> dict[str, Any]:
         """Inspect a field definition without running the measurement."""
@@ -151,9 +122,9 @@ class BinQueriesView(ScienceQueries):
         transforms: list[str] | None = None,
         *,
         method: str | None = None,
-    ) -> BinsArray:
+    ) -> _FieldT:
         """Compute a per-bin statistic explicitly (equivalent to ``bins["field.stat"]``)."""
-        return self._owner._stat_explicit(field, with_method(statistic, method), weight=weight, transforms=transforms)
+        return self._owner.stat(field, statistic, weight=weight, transforms=transforms, method=method)
 
     def apply(
         self,
@@ -163,8 +134,39 @@ class BinQueriesView(ScienceQueries):
         empty: float = np.nan,
         vectorized: bool = False,
     ) -> BinsArray:
-        """Evaluate *query* on each bin's particle subset."""
-        return self._owner._apply(query, name=name, empty=empty, vectorized=vectorized)
+        """Evaluate *query* on each bin's particle subset and return a :class:`BinsArray`.
+
+        Parameters
+        ----------
+        query:
+            A callable ``(SimSnap) -> scalar`` or a :class:`CalculatorBase`.  The
+            callable receives the particle sub-snapshot for each bin and must return
+            a scalar value.
+        name:
+            Optional name for the resulting array.
+        empty:
+            Fill value for empty bins (default ``nan``).
+        vectorized:
+            If ``True``, *query* is expected to accept the full simulation snap and
+            a flat ``particle_bin`` index array (shape ``(n_particles,)``, ``-1`` for
+            unassigned particles) and must return a 1-D array of length ``nbins``.  This
+            path bypasses the per-bin loop entirely and is much faster for large grids.
+
+            Signature: ``query(sim, particle_bin) -> np.ndarray``
+
+        Returns
+        -------
+        BinsArray
+            The per-bin result, one row/entry per bin.
+
+        Examples
+        --------
+        >>> bins.queries.apply(lambda sub: sub["vz"].mean())  # per-bin mean of vz
+        >>> bins.queries.apply(
+        ...     lambda sim, pb: np.bincount(pb[pb >= 0], minlength=bins.nbins), vectorized=True
+        ... )  # fast vectorized count
+        """
+        return self._owner._query_service.apply(query, name=name, empty=empty, vectorized=vectorized)
 
 
 class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_FieldT]):
@@ -227,7 +229,6 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_Fie
     matplotlib (``tests/test_bins_import_weight.py``).
     """
 
-    _SHARED_SCOPES: ClassVar[set[str]] = {"axis", "geometry"}
     _extensions: ClassVar[BinExtensionRegistry] = BIN_RESULT_EXTENSIONS
     _model: BinResultModel
     _query_service: BinQueryService
@@ -281,7 +282,7 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_Fie
         self.source_sim = model.source_sim
         self._axes = model.axes
         self.shape_bins = model.shape_bins
-        self.nbins = int(np.prod(self.shape_bins, dtype=int))
+        self.nbins = model.nbins
         self.ndim = model.ndim
         self._bin_data = model.bin_data
         self._bin_indptr = model.bin_indptr
@@ -334,7 +335,7 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_Fie
 
     @property
     def count(self) -> BinsArray:
-        return self._resolve_query("count")
+        return self._query_service.resolve("count")
 
     @property
     def particles_at_bin(self) -> BinParticlesAccessor:
@@ -446,7 +447,7 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_Fie
         return self.sim.families()
 
     @property
-    def stat(self) -> BinNDStatAccessor:
+    def stat(self) -> BinNDStatAccessor[_FieldT]:
         """Accessor for pipeline statistic queries.
 
         Examples
@@ -467,7 +468,7 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_Fie
         return self._query_service.keys()
 
     @property
-    def queries(self) -> BinQueriesView:
+    def queries(self) -> BinQueriesView[_FieldT]:
         """Catalog of per-bin queries available on this result.
 
         Examples
@@ -498,7 +499,7 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_Fie
         *the same bins*, which is what ``bins[filter]`` means and why it is not
         the same as re-binning the filtered snapshot: ``mode="equaln"`` would
         recompute the edges from the subset.  Any other callable, and calculators,
-        are evaluated per-bin via :meth:`apply`.
+        are evaluated per-bin via :meth:`BinQueriesView.apply`.
 
         Examples
         --------
@@ -515,14 +516,14 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_Fie
         if isinstance(key, (str, BinQuery)):
             # Axis properties like "r.center" must be accessed via bins.axes["r"].center
             # String queries only handle: geometry/derived properties and pipeline stat queries
-            return self._resolve_query(key)
+            return self._query_service.resolve(key)
         if isinstance(key, SELECTOR_TYPES):
             # Selectors first: our filters are calculators, and pynbody's filters
             # are callable, so the calculator branch below would *apply* one per
             # bin instead of selecting a sub-result from it.
             return self._subresults.from_key(key)
         if isinstance(key, CalculatorBase) or (callable(key) and not isinstance(key, bytes)):
-            return self._apply(key)
+            return self._query_service.apply(key)
         if isinstance(key, tuple) or isinstance(key, (int, np.integer, slice)) or is_int_sequence(key):
             raise TypeError("Bin selectors must use bins.particles_at_bin[...], not BinNDResult.__getitem__.")
         return self._subresults.from_key(key)
@@ -538,7 +539,7 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_Fie
             sub = getattr(self.sim, name)
         except AttributeError as exc:
             raise AttributeError(name) from exc
-        if _is_sim_like(sub):
+        if isinstance(sub, SimSnap):
             return self.get_subresult(sub)
         raise AttributeError(name)
 
@@ -577,136 +578,16 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_Fie
             raise AttributeError(f"Family {family_name!r} not found.") from exc
         return self._subresults.from_key(family)
 
-    def _resolve_query(self, key: str | BinQuery[Any]) -> BinsArray:
-        # Shared-scope queries (axis/geometry) are computed once on the root and
-        # reused by subresults; the service itself is model-pure.
-        scope = type(self)._extensions.query_scope(self, key)
-        if not self.is_root and scope in self._SHARED_SCOPES:
-            return self.root._resolve_query(key)
-        return self._query_service.resolve(key)
-
-    def query(self, *keys: str, method: str | None = None) -> dict[str, BinsArray]:
+    def query(self, *keys: str, method: str | None = None) -> dict[str, _FieldT]:
         """Compute named particle statistics, sharing support, moments and sorted values.
 
         The returned mapping retains the requested keys. A percentile method
         override is materialized in the saved column name (e.g. v.icdf50@mass).
         """
-        from .builtins.reductions import GROUPED_STATISTICS
-
-        groups: dict[tuple[str, tuple[str, ...], str | None], list[tuple[str, str, Any]]] = {}
-        resolved = {}
-        for key, label, parsed in resolved_queries(keys, method):
-            if parsed is None or type(parsed[2]) not in GROUPED_STATISTICS:
-                resolved[key] = self._resolve_query(key)
-                continue
-            field, transforms, stat, weight = parsed
-            groups.setdefault((field, tuple(transforms), weight), []).append((key, label, stat))
-        for (field, pipeline, weight), outputs in groups.items():
-            arrays = self._query_service._stat.compute_many(
-                field,
-                list(pipeline),
-                [entry[2] for entry in outputs],
-                weight=weight,
-                query_keys=[entry[1] for entry in outputs],
-            )
-            for (key, _, _), array in zip(outputs, arrays, strict=True):
-                resolved[key] = array
-        return {key: resolved[key] for key in keys}
+        return cast("dict[str, _FieldT]", self._query_service.resolve_many(keys, method=method))
 
     def multi_index_array(self) -> np.ndarray:
         return self._geometry.multi_index_array()
-
-    def _stat_pipeline(
-        self,
-        field: str,
-        transforms: list[str],
-        terminal_stat: Any,
-        *,
-        weight: str | Callable[[Any], Any] | Any | None = None,
-        query_key: str | None = None,
-    ) -> BinsArray:
-        return self._query_service.stat_pipeline(field, transforms, terminal_stat, weight=weight, query_key=query_key)
-
-    def _stat_explicit(
-        self,
-        field: str,
-        statistic: str,
-        weight: str | Callable[[Any], Any] | Any | None = None,
-        transforms: list[str] | None = None,
-    ) -> BinsArray:
-        """Explicitly compute a per-bin statistic.
-
-        Equivalent to ``bins["field.stat"]`` but accepts optional transforms and
-        weight.
-
-        Parameters
-        ----------
-        field : str
-            Simulation field name.
-        statistic : str
-            Statistic name (``"sum"``, ``"mean"``, ``"median"``, ``"p16"``, ...).
-        weight : str or callable, optional
-            Optional per-particle weight field / callable.
-        transforms : list[str], optional
-            Optional element-wise transforms (``"abs"``, ``"log"``, ...).
-
-        Returns
-        -------
-        BinsArray
-            The per-bin statistic.
-
-        Examples
-        --------
-        >>> bins.queries.explicit("mass", "sum")
-        >>> bins.queries.explicit("vz", "mean", transforms=["abs"])
-        >>> bins.queries.explicit("mass", "mean", weight="mass")
-        """
-        return self._query_service.stat_explicit(field, statistic, weight=weight, transforms=transforms)
-
-    def _apply(
-        self,
-        query: Callable[[Any], Any] | CalculatorBase[Any, Any],
-        *,
-        name: str | None = None,
-        empty: float = np.nan,
-        vectorized: bool = False,
-    ) -> BinsArray:
-        """Evaluate *query* on each bin's particle subset and return a :class:`BinsArray`.
-
-        Parameters
-        ----------
-        query:
-            A callable ``(SimSnap) -> scalar`` or a :class:`CalculatorBase`.  The
-            callable receives the particle sub-snapshot for each bin and must return
-            a scalar value.
-        name:
-            Optional name for the resulting array.
-        empty:
-            Fill value for empty bins (default ``nan``).
-        vectorized:
-            If ``True``, *query* is expected to accept the full simulation snap and
-            a flat ``particle_bin`` index array (shape ``(n_particles,)``, ``-1`` for
-            unassigned particles) and must return a 1-D array of length ``nbins``.  This
-            path bypasses the per-bin loop entirely and is much faster for large grids.
-
-            Signature: ``query(sim, particle_bin) -> np.ndarray``
-
-        Returns
-        -------
-        BinsArray
-            The per-bin result, one row/entry per bin.
-
-        Examples
-        --------
-        >>> bins.queries.apply(lambda sub: sub["vz"].mean())  # per-bin mean of vz
-        >>> bins.queries.apply(
-        ...     lambda sim, pb: np.bincount(pb, minlength=bins.nbins), vectorized=True
-        ... )  # fast vectorized count
-        """
-        return self._query_service.apply(query, name=name, empty=empty, vectorized=vectorized)
-
-    def _callable_cache_token(self, query: Any) -> Any:
-        return self._query_service.callable_cache_token(query)
 
     # ------------------------------------------------------------------
     # Axis measure type configuration
@@ -890,7 +771,7 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_Fie
         ... def x_span(result):
         ...     axis = result.find_axis({"x"})
         ...     return np.full(result.nbins, float(axis.maxs[-1] - axis.mins[0]))
-        >>> "x_span" in Bin1D("x", vmin=0, vmax=6, nbins=3)(sim).keys()
+        >>> "x_span" in Bin1D("x", vmin=0, vmax=6, nbins=3)(sim).queries.names()
         True
 
         A property that is a pointwise function of smoothed queries can be

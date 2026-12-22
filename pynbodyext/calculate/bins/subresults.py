@@ -22,10 +22,6 @@ if TYPE_CHECKING:
 SELECTOR_TYPES: tuple[type, ...] = (FilterBase, Filter, Family)
 
 
-def _is_sim_like(value: Any) -> bool:
-    return isinstance(value, SimSnap)
-
-
 class BinSubresultStore:
     def __init__(self, owner: BinNDResult) -> None:
         self._owner = owner
@@ -100,19 +96,19 @@ class BinSubresultStore:
             else:
                 mask = scoped_bin_calculator(key, context)(owner.sim)
                 sub = owner.sim[np.where(mask)[0]]
-            if not _is_sim_like(sub):
+            if not isinstance(sub, SimSnap):
                 raise TypeError("FilterBase selector did not produce a SimSnap subset.")
             return self.get(sub, token=token, label=signature.pretty())
 
         if isinstance(key, Filter):
             sub = owner.sim[key]
-            if not _is_sim_like(sub):
+            if not isinstance(sub, SimSnap):
                 raise TypeError("Filter selector did not produce a SimSnap subset.")
             return self.get(sub)
 
         if isinstance(key, Family):
             sub = owner.sim[key]
-            if not _is_sim_like(sub):
+            if not isinstance(sub, SimSnap):
                 raise TypeError("Family selector did not produce a SimSnap subset.")
             return self.get(sub, token=key.name)
 
@@ -130,7 +126,7 @@ class BinSubresultStore:
         except Exception as exc:
             raise TypeError(f"Unsupported BinNDResult selector: {key!r}.") from exc
 
-        if _is_sim_like(subset):
+        if isinstance(subset, SimSnap):
             return self.get(subset)
 
         raise TypeError(f"Selector did not produce a SimSnap subset: {type(subset)!r}.")

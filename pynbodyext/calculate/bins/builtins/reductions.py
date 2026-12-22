@@ -10,6 +10,7 @@ from pynbody.units import NoUnit, Unit
 
 from pynbodyext.calculate.bins._stat_core import BinStatisticBase
 from pynbodyext.calculate.bins._weighted_quantiles import _as_float, grouped_percentiles, weighted_percentiles
+from pynbodyext.util.arrays import has_negative_weight
 
 
 def _weighted_mean(arr: np.ndarray, weights: np.ndarray | None) -> float:
@@ -360,7 +361,7 @@ def grouped_statistics(
         results[Sum] = Sum("sum").vectorized_call(x, bins, w, nbins)
     keep = np.isfinite(x)
     if w is not None:
-        if kinds != {Sum} and np.any(np.isfinite(w) & (w < 0)):
+        if kinds != {Sum} and has_negative_weight(w):
             raise ValueError("Weight values must be nonnegative.")
         keep &= (w > 0) & np.isfinite(w)
         w = w[keep]

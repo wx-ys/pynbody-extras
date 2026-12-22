@@ -70,6 +70,23 @@ def array_unit_source(values: Any) -> Any:
     return values
 
 
+def has_negative_weight(weights: ArrayLike, *, selected: ArrayLike | None = None) -> bool:
+    """Check normalized measurements for finite negative weights on the selected rows.
+
+    Nonfinite weights represent missing samples. Avoid allocating per-sample
+    masks for the common case of a nonnegative particle column or volume.
+    """
+    import numpy as np
+
+    raw = np.asarray(weights)
+    if np.fmin.reduce(raw, axis=None, initial=0) >= 0:
+        return False
+    negative = np.isfinite(raw) & (raw < 0)
+    if selected is not None:
+        negative &= selected
+    return bool(negative.any())
+
+
 def scalar_in_units(value: Any, target: Any, name: str, **context: float) -> float:
     """Validate a finite scalar and convert an explicit unit to the target frame."""
     import numpy as np

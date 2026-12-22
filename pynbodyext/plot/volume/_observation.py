@@ -9,6 +9,7 @@ import numpy as np
 from pynbody import units
 
 from pynbodyext.plot.image import ImageData
+from pynbodyext.util.arrays import has_negative_weight
 from pynbodyext.util.rays import _prepare
 
 from ._distribution import distribution
@@ -177,7 +178,7 @@ def observe(
     rescale = set()
     for name in {weight for _, _, _, weight in projections if weight is not None}:
         w = columns[name]
-        if np.fmin.reduce(w, axis=None, initial=0) < 0 and np.any(np.isfinite(w) & (w < 0)):
+        if has_negative_weight(w):
             raise ValueError("Weight values must be nonnegative.")
         # Prefer the fused native mean for ordinary ranges. Extreme units
         # need the normalized path and centered moments used for RMS.

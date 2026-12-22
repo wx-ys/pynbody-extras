@@ -25,6 +25,8 @@ from typing import Any
 
 import numpy as np
 
+from pynbodyext.util.arrays import has_negative_weight
+
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -140,7 +142,7 @@ def weighted_percentiles(
 
     if method not in ("legacy", "inverted_cdf"):
         raise ValueError("Choose method='legacy' or 'inverted_cdf'.")
-    if method == "inverted_cdf" and (np.isfinite(weights_array) & (weights_array < 0)).any():
+    if method == "inverted_cdf" and has_negative_weight(weights_array):
         raise ValueError("Weight values must be nonnegative.")
     if not 0 <= percentile <= 100:
         raise ValueError("Expected a finite percentile in [0, 100].")

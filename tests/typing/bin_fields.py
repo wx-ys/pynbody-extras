@@ -1,5 +1,6 @@
 from typing import assert_type
-from pynbodyext.calculate import Bin1D, Bin2D, Bin3D, Field1D, Field2D, Field3D, Gini, PSF, PeakBarResult, FitResult
+
+from pynbodyext.calculate import PSF, Bin1D, Bin2D, Bin3D, Field1D, Field2D, Field3D, FitResult, Gini, PeakBarResult
 
 
 def check(sim: object) -> None:
@@ -10,6 +11,11 @@ def check(sim: object) -> None:
     z = Bin1D("z", 0, 2, 2)
     rings = Bin1D("rxy", 0, "10 kpc", 40)
     xy = x @ y
+    assert_type(rings(sim).query("count", "mass.mean"), dict[str, Field1D])
+    assert_type(xy(sim).query("mass.sum")["mass.sum"], Field2D)
+    assert_type(xy(sim).stat("mass", "mean"), Field2D)
+    assert_type(xy(sim).queries.explicit("mass", "mean"), Field2D)
+    assert_type((xy @ z)(sim).stat["mass.sum"], Field3D)
     assert_type(rings(sim).star["A2"], Field1D)
     assert_type(rings(sim).star.profile.bar(), PeakBarResult)
     assert_type(rings.profile.bar()(sim), PeakBarResult)
@@ -33,12 +39,13 @@ def check(sim: object) -> None:
     assert_type(cube["mass.sum"].volume.slice("x", 0), ImagePlan)
     assert_type(cube["mass.sum"].volume(sim), VolumeData)
     assert_type(cube(sim)["mass.sum"].volume.with_field("count", cube(sim)["count"]), VolumeData)
-    xy["mass.sum"].volume  # type: ignore[misc]
-    xy(sim)["mass.sum"].volume  # type: ignore[attr-defined]
-    xy(sim).profile  # type: ignore[misc]
-    rings(sim)["A2"].image  # type: ignore[attr-defined]
-    xy(sim)["mass.sum"].profile  # type: ignore[attr-defined]
-    (x @ y @ z)(sim)["mass.sum"].image  # type: ignore[attr-defined]
+    # These unsupported attributes must still produce the indicated mypy errors.
+    _ = xy["mass.sum"].volume  # type: ignore[misc]
+    _ = xy(sim)["mass.sum"].volume  # type: ignore[attr-defined]
+    _ = xy(sim).profile  # type: ignore[misc]
+    _ = rings(sim)["A2"].image  # type: ignore[attr-defined]
+    _ = xy(sim)["mass.sum"].profile  # type: ignore[attr-defined]
+    _ = (x @ y @ z)(sim)["mass.sum"].image  # type: ignore[attr-defined]
     xy["mass.sum"].image.gini().psf(fwhm=1)  # type: ignore[attr-defined]
     rings(sim)["A2"].profile.bar()  # type: ignore[attr-defined]
     Gini()(x)  # type: ignore[arg-type]
@@ -101,8 +108,8 @@ def products(sim: object) -> None:
         assert_type(cube.position_velocity("y"), BoundPost[SimArray])
         assert_type(gas.image("compton_y"), ImagePlan)
         assert_type(bands.image("soft").gini()(sim), float)
-        cube.spectrum().image  # type: ignore[attr-defined]
-        bands.image("soft").profile  # type: ignore[attr-defined]
+        _ = cube.spectrum().image  # type: ignore[attr-defined]
+        _ = bands.image("soft").profile  # type: ignore[attr-defined]
 
 
 def post_inputs(sim: object) -> None:

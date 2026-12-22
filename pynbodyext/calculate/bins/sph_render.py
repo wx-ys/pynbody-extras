@@ -141,6 +141,8 @@ from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
+from pynbodyext.util.arrays import has_negative_weight
+
 from . import _sph_scatter
 from ._pynbody_render import projected_kernel_sum, volume_kernel_sum
 from ._sph_geometry import SPATIAL, images, layout, slab_grid, smoothing_floor, to_axis_order, wrap_offsets
@@ -459,7 +461,7 @@ class SphRender:
         if weights is not None:
             if not np.isfinite(weights).all():
                 weights = np.where(np.isfinite(weights), weights, 0.0)
-            if np.any(weights < 0) and any(stat.version == 0 and type(stat) is not Sum for stat in stats):
+            if any(stat.version == 0 and type(stat) is not Sum for stat in stats) and has_negative_weight(weights):
                 raise ValueError("Weight values must be nonnegative.")
         if self._sampling == "pynbody":
             arrays = [self._upstream(stat, values, weights) for stat in stats]

@@ -35,7 +35,7 @@ from __future__ import annotations
 import inspect
 import warnings
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Generic, TypeVar, cast
 
 import numpy as np
 from pynbody.array import SimArray
@@ -75,8 +75,6 @@ __all__ = [
     "RMS",
     "Dispersion",
 ]
-
-_REGISTRY = STAT_REGISTRY._classes
 
 # ---------------------------------------------------------------------------
 # Pipeline transform registry
@@ -246,10 +244,6 @@ def get_statistic(key: str) -> BinStatisticBase | None:
 # ---------------------------------------------------------------------------
 
 
-def _known_transform_token(token: str) -> bool:
-    return PIPELINE_PARSER.known(token)
-
-
 def parse_pipeline_key(key: str) -> tuple[str, list[str], BinStatisticBase, str | None] | None:
     """Parse a dot-notation query into ``(field, transforms, terminal_stat, weight_field)``.
 
@@ -361,21 +355,25 @@ def resolved_queries(keys: tuple[str, ...], method: str | None) -> list[tuple[st
     return result
 
 
-class BinNDStatAccessor:
+# Importing arrays here would lead back through profiles and the extension registry.
+_FieldT = TypeVar("_FieldT", bound="BinsArray")
+
+
+class BinNDStatAccessor(Generic[_FieldT]):
     """Accessor returned by ``bins.stat`` that dispatches string pipeline keys.
 
     For extended documentation and examples of supported query syntax, see
     :class:`BinStatisticBase` and :func:`parse_pipeline_key`.
     """
 
-    def __init__(self, owner: BinNDResult) -> None:
+    def __init__(self, owner: BinNDResult[_FieldT]) -> None:
         self._owner = owner
 
     def __repr__(self) -> str:
         return f"<BinNDStatAccessor for {self._owner}>"
 
-    def __getitem__(self, key: str) -> BinsArray:
-        return self._owner._resolve_query(key)
+    def __getitem__(self, key: str) -> _FieldT:
+        return self._owner[key]
 
     def __call__(
         self,
@@ -385,7 +383,7 @@ class BinNDStatAccessor:
         weight: str | Callable[[Any], Any] | Any | None = None,
         transforms: list[str] | None = None,
         method: str | None = None,
-    ) -> BinsArray:
+    ) -> _FieldT:
         """Evaluate an explicit per-bin statistic and return a cached :class:`BinsArray`.
 
         Equivalent to ``bins["field.stat"]`` but accepts optional transforms and
@@ -394,7 +392,10 @@ class BinNDStatAccessor:
             bins.stat("mass", "mean", weight="mass")
             bins.stat("vz", "mean", transforms=["abs"])
         """
-        return self._owner._stat_explicit(field, with_method(statistic, method), weight=weight, transforms=transforms)
+        result = self._owner._query_service.stat_explicit(
+            field, with_method(statistic, method), weight=weight, transforms=transforms
+        )
+        return cast("_FieldT", result)
 
     def keys(self) -> list[str]:
         return STAT_REGISTRY.keys()

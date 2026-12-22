@@ -6,7 +6,7 @@ import pytest
 from pynbody.array import SimArray
 
 from pynbodyext.calculate import Bin1D, BinNDResult, calculator_from_signature
-from pynbodyext.calculate.bins.registries import BinsRegistry, DEFAULT_REGISTRY
+from pynbodyext.calculate.bins.registries import DEFAULT_REGISTRY, BinsRegistry
 from pynbodyext.calculate.bins.statistics import Mean
 
 
@@ -44,6 +44,67 @@ def test_change_measure_invalidates_indirect_and_family_queries():
     for target in (grid, grid.star):
         np.testing.assert_array_equal(target["number_density"], [2, 1])
         np.testing.assert_array_equal(target["twice_number_density_probe"], [4, 2])
+
+
+def test_mixed_batch_checks_an_extension_once_per_selection_and_rechecks_on_read(monkeypatch):
+    registry = DEFAULT_REGISTRY.derived
+    monkeypatch.setitem(registry._specs, BinNDResult, registry._specs[BinNDResult].copy())
+    checks = []
+    enabled = True
+
+    def available(grid):
+        checks.append(grid)
+        return enabled
+
+    @BinNDResult.derived("probe_local_count", condition=available)
+    def local_count(grid):
+        return 2 * grid["count"]
+
+    root = Bin1D("rxy", edges=[0, 1, 2])(particles())
+    subset = root[np.array([True, False, True])]
+    keys = ("mass.mean", "probe_local_count", "measure", "mass.p50")
+    result = subset.query(*keys, method="inverted_cdf")
+    assert list(result) == list(keys)
+    assert checks == [subset]
+    assert result["measure"] is root["measure"]
+    np.testing.assert_array_equal(result["probe_local_count"], [2, 2])
+    assert result["mass.p50"] is subset.queries.explicit("mass", "median", method="inverted_cdf")
+    assert result["probe_local_count"] is subset["probe_local_count"]
+    assert checks == [subset, subset]
+
+    enabled = False
+    with pytest.raises(KeyError, match="probe_local_count"):
+        subset["probe_local_count"]
+    assert checks == [subset, subset, subset]
+
+
+def test_batch_fallback_uses_the_same_extension_parser_as_a_single_query(monkeypatch):
+    from pynbodyext.calculate.bins.extensions import BinExtensionRegistry
+
+    class AliasRegistry(BinExtensionRegistry):
+        @staticmethod
+        def parse_pipeline_key(key):
+            return BinExtensionRegistry.parse_pipeline_key("mass.sum" if key == "total_mass" else key)
+
+    monkeypatch.setattr(BinNDResult, "_extensions", AliasRegistry(DEFAULT_REGISTRY.derived))
+    grid = Bin1D("rxy", edges=[0, 1, 2])(particles())
+    result = grid.query("total_mass", "mass.mean")
+    assert result["total_mass"] is grid["total_mass"]
+    np.testing.assert_array_equal(result["total_mass"], [4, 5])
+
+
+def test_custom_scope_can_share_a_registered_field_with_subsets(monkeypatch):
+    from pynbodyext.calculate.bins.extensions import BinExtensionRegistry
+
+    class RootCountRegistry(BinExtensionRegistry):
+        def query_scope(self, owner, key):
+            return "geometry" if key == "count" else super().query_scope(owner, key)
+
+    monkeypatch.setattr(BinNDResult, "_extensions", RootCountRegistry(DEFAULT_REGISTRY.derived))
+    root = Bin1D("rxy", edges=[0, 1, 2])(particles())
+    subset = root[np.array([True, False, True])]
+    assert subset.query("count")["count"] is root["count"]
+    np.testing.assert_array_equal(subset["mass.sum"], [1, 5])
 
 
 def test_overwriting_legacy_query_cannot_reuse_a_recipe_or_cached_array():
