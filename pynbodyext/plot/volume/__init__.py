@@ -5,6 +5,7 @@ from pynbodyext.util.camera import Camera
 from .animation import CameraPath
 from .cells import CellGeometry
 from .evolution import EvolutionFrame, VolumeSequence
+from .multiband import MultibandImage
 from .populations import population_rgb
 from .render import JointScene, RenderResult, render
 from .stars import StellarLayer
@@ -17,6 +18,7 @@ __all__ = [
     "CellGeometry",
     "EvolutionFrame",
     "JointScene",
+    "MultibandImage",
     "RenderResult",
     "StellarLayer",
     "TransferFunction",

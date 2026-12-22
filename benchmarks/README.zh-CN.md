@@ -9,7 +9,18 @@
 | 投影图、光锥和速度立方体 | [projections.py](compare/projections.py) |
 | 粒子沉积、团块、目录统计和分块归约 | [deposition_and_groups.py](compare/deposition_and_groups.py) |
 | 五个可选体渲染内核对 AGORA 视图的影响 | [volume.py](compare/volume.py) |
+| 笛卡尔体和多波段图像后处理的耗时 | [volume_posts.py](compare/volume_posts.py) |
 | 日志模式和事务大小对 SQLite 的影响 | [独立 CI 脚本](../scripts/benchmark_sqlite.py)仅依赖标准库。 |
+
+## 对比体与多波段后处理
+
+```sh
+uv run --no-sync python benchmarks/compare/volume_posts.py --threads 4 --repeats 7
+```
+
+脚本用含缺测单元的 128 × 96 × 80 合成体网格与 1024 × 768 的非连续图像平面计时。
+它验证公开接口确实调用了原生内核，交替测量两条路径，比较所有值及缺测位置。
+耗时不含构建输入、射线追踪、渲染和磁盘访问。
 
 ## 对比两份代码
 

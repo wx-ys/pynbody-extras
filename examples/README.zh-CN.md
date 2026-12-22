@@ -27,7 +27,12 @@ uv run --no-sync python examples/compare_galaxies.py
 
 ```sh
 uv run --no-sync python examples/render_volume.py --output agora-volume.png
+uv run --no-sync python examples/volume_posts.py --output agora-posts.png
 ```
+
+[volume_posts.py](volume_posts.py) 在相同倾角和物理尺度下比较两种气体柱密度。
+左图对 CIC 网格做平滑，中图重放直接 Voronoi 投影，右图对示意性的速度着色图
+应用 PSF 和各通道增益。两种柱密度估计采用不同的密度场，小尺度结构会有差异。
 
 ## 环绕 Voronoi 单元
 

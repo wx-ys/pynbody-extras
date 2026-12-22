@@ -41,4 +41,6 @@ work on a direct Voronoi projection once calculate is loaded. The spatial
 index and the RGB frame remain outside the portable bin recipe.
 Recompute old measurements if their explicit boundaries used the wrong
 units. See the [AGORA benchmark](../../../benchmarks/compare/volume.py) and
-[numerical checks](handoff.md). ADR-043 awaits human review.
+[numerical checks](handoff.md). [PR #96](https://github.com/wx-ys/pynbody-extras/pull/96)
+merged as `baaba7c`. The follow-up [FEAT-0055](../FEAT-0055/en.md)
+extends the recipe and storage interfaces.

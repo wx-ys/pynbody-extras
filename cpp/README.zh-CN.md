@@ -17,6 +17,8 @@ Python 负责粒子选择、单位换算和配方定义，C++ 处理数值数组
 | 选择椭球壳成员 | [measurements/ellipsoid.cpp](measurements/ellipsoid.cpp) | [shape.py](../pynbodyext/properties/shape.py) | [壳层成员](../tests/test_ellipsoid_native.py) |
 | 投影笛卡尔网格和光锥壳层 | [measurements/grid_projection.cpp](measurements/grid_projection.cpp) | [grid_rays.py](../pynbodyext/properties/grid_rays.py) | [射线](../tests/test_grid_projection_native.py)、[光锥](../tests/test_lightcone_native.py) |
 | 追踪笛卡尔单元与有序合成发射量 | [穿格](measurements/grid_projection.cpp)、[合成](measurements/volume.cpp) | [渲染](../pynbodyext/plot/volume/render.py)、[传递](../pynbodyext/plot/volume/transfer.py) | [原生结果对照](../tests/test_volume_native.py) |
+| 平滑笛卡尔场并沿物理轴求导 | [可分离高斯与有限差分](measurements/volume_ops.cpp) | [体操作](../pynbodyext/calculate/bins/_volume_ops.py) | [参考实现对照](../tests/test_volume_grid_ops.py)、[原生输入](../tests/test_volume_grid_ops_native.py) |
+| 比较两个线性波段或拉伸三个通道 | [比值、色差与 RGB](measurements/multiband.cpp) | [MultibandImage](../pynbodyext/plot/volume/multiband.py) | [原生结果对照](../tests/test_volume_multiband_native.py) |
 | 追踪有限及周期 Voronoi 单元 | [最近点穿胞](measurements/voronoi.cpp) | [生成点索引](../pynbodyext/util/voronoi.py) | [结果对照与数组归属](../tests/test_voronoi_native.py) |
 | 定位重建场的采样点并积分 | [中点](measurements/volume.cpp)、[线性采样与积分](measurements/gradient_moments.cpp) | [梯度](../pynbodyext/plot/volume/gradients.py) | [射线](../tests/test_volume_midpoints_native.py)、[加权积分](../tests/test_volume_moments_native.py) |
 | 计算气体传递系数及恒星消光 | [传递](measurements/transfer.cpp)、[星光](measurements/stellar.cpp) | [气体](../pynbodyext/plot/volume/transfer.py)、[恒星](../pynbodyext/plot/volume/stars.py) | [系数](../tests/test_volume_coefficients_native.py)、[前景光深](../tests/test_volume_stars_native.py) |

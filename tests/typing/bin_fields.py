@@ -3,7 +3,7 @@ from pynbodyext.calculate import Bin1D, Bin2D, Bin3D, Field1D, Field2D, Field3D,
 
 
 def check(sim: object) -> None:
-    from pynbodyext.calculate import BoundPost, VolumeData
+    from pynbodyext.calculate import BoundPost, ImagePlan, VolumeData, VolumePlan
 
     x = Bin1D("x", 0, 2, 2)
     y = Bin1D("y", 0, 2, 2)
@@ -26,7 +26,11 @@ def check(sim: object) -> None:
     assert_type(Bin2D(x, y).with_active(["count"])(sim)["count"], Field2D)
     assert_type(Bin3D(x, y, z)(sim)["mass.sum"], Field3D)
     cube = x @ y @ z
-    assert_type(cube["mass.sum"].volume, BoundPost[VolumeData])
+    volume: BoundPost[VolumeData] = cube["mass.sum"].volume
+    assert_type(volume(sim), VolumeData)
+    assert_type(cube["mass.sum"].volume, VolumePlan)
+    assert_type(cube["mass.sum"].volume.smooth("200 pc").gradient("z"), VolumePlan)
+    assert_type(cube["mass.sum"].volume.slice("x", 0), ImagePlan)
     assert_type(cube["mass.sum"].volume(sim), VolumeData)
     assert_type(cube(sim)["mass.sum"].volume.with_field("count", cube(sim)["count"]), VolumeData)
     xy["mass.sum"].volume  # type: ignore[misc]

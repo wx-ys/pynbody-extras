@@ -227,7 +227,18 @@ from .bins.kinematics import KinematicsPost, KinematicsResult
 from .bins.nodes import CurveJob, FieldJob, MapJob
 from .bins.profiles import ProfilePlan
 from .bins.stellar import AbundanceGradient, AbundanceGradientResult, SpinAngle
-from .bins.volumes import VolumeData
+from .bins.volumes import (
+    VolumeData,
+    VolumeGradient,
+    VolumePlan,
+    VolumePost,
+    VolumeProjection,
+    VolumeSlice,
+    VolumeSmooth,
+    VolumeTransform,
+    VoronoiProjection,
+)
+from .bins.voronoi import VoronoiData
 from .diagnostics.observer import AccessEvent, AccessObservation
 from .diagnostics.perf import PerfCollector
 from .diagnostics.trace import TraceCollector, TraceEvent
@@ -299,6 +310,15 @@ __all__ = [
     "Field2D",
     "Field3D",
     "VolumeData",
+    "VolumeGradient",
+    "VolumePlan",
+    "VolumePost",
+    "VolumeProjection",
+    "VolumeSlice",
+    "VolumeSmooth",
+    "VolumeTransform",
+    "VoronoiData",
+    "VoronoiProjection",
     "BinQuery",
     "derived",
     "statistic",

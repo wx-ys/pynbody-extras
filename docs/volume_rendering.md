@@ -137,6 +137,93 @@ or image can still be saved with the portable value codec.
 See the [integration tests](../tests/test_volume_bin_integration.py) for a
 non-square grid, reordered axes, portable storage and both import orders.
 
+## Chain physical measurements before display
+
+Use the `volume` recipe from the previous section. A `VolumePlan` binds a
+`VolumePost` to a Cartesian source. Smoothing and differentiation replace one
+scalar column. A slice or projection produces an `ImagePlan`, just like
+`Bin2D(...)[key].image`. The corresponding calls on measured data return
+`VolumeData` or `ImageData` immediately.
+
+```python
+from pynbodyext.properties import Camera, VoronoiMeasurement
+from pynbodyext.calculate import CalculatorBase, InMemoryResultStore
+from pynbodyext.calculate.store.codec import ValueCodec
+
+view = Camera((0, 0, 0), (0, 0, 1), 24, 24, (96, 64))
+smoothed = volume.smooth("300 pc")
+plane = smoothed.gradient("x").slice("z", 24)
+metric = smoothed.project(view).psf(fwhm="1 kpc").post.gini()
+score = CalculatorBase.from_key(metric.signature_key)(gas)
+instant = volume(gas).post.smooth(sigma="300 pc").slice("z", 24)
+```
+
+- Bare Gaussian sigma is in kpc. Each axis needs uniform spacing, which
+  may differ between axes. The 4σ filter normalizes over finite neighbours,
+  preserves missing cells and wraps only on a periodic grid. The periodic
+  radius is limited to 1,048,576 cells per axis to bound temporary storage.
+  Filtering near holes or finite boundaries can change the integrated mass.
+- `gradient("x")` uses physical cell centres, including nonuniform spacing.
+  It uses a three-point stencil inside, one-sided slopes at finite edges
+  and adjacent wrapped cells on a periodic grid. Missing samples propagate.
+  The derivative has the field unit divided by kpc.
+- `slice("z", -1)` selects the last z layer. The remaining grid axes become
+  the horizontal and vertical coordinates in order. No path length is applied.
+- Register a frozen dataclass derived from `VolumePost[T]` with a unique
+  `name` and implement `process(self, value: VolumeData) -> T`. Use
+  `VolumeTransform` when it returns a new grid. The input has read-only array
+  views. Import the defining module before replaying custom operations.
+- Older `value.as_volume` keys still replay with the original generic binding.
+  Newly built `.volume` recipes use a dedicated plan key and may miss old caches.
+
+### Keep gas generators for another view
+
+Use an uncut gas selection that includes all generators influencing the camera.
+Positions must be mesh generators. Specify `boxsize` only for a periodic box.
+A numeric length is in kpc. A symbolic length such as `"1 Mpc a h^-1"`
+uses the snapshot conversion context at evaluation.
+
+```python
+codec = ValueCodec(portable_only=True)
+store = InMemoryResultStore(codec=codec)
+mesh = VoronoiMeasurement(("rho",))
+data = mesh(gas, store=store)
+restored = mesh(gas, store=store, reuse=True)
+column = mesh.project(view, field="rho").psf(fwhm="1 kpc")(gas)
+scene = restored.scene()
+another = scene.project(view, field="rho", statistic="coverage")
+```
+
+`VoronoiData` stores physical sites, requested scalar fields and any explicit
+periods. It retains sites with missing samples. Storage scales with the gas
+selection and the number of fields. Reuse `scene` for repeated projections,
+gradient reconstruction and rendering to avoid rebuilding the index.
+Filtering gas changes the tessellation. A smaller camera crop preserves it.
+
+### Process linear channels
+
+Here `frame` is the linear render from the opening example. For separately
+measured bands, pass an ordered mapping of aligned `ImageData` values to
+`MultibandImage`. Check the registration of the sky coordinates yourself.
+The constructor checks axis labels, units, edges, shape and conversion context.
+
+```python
+bands = frame.multiband()
+observed = bands.psf(fwhm="500 pc").expose({"R": 1.1, "G": 1.0, "B": 0.9})
+noisy = observed.noise(sigma=0.001, seed=42)
+restored = codec.decode(codec.encode(noisy))
+ratio = restored.ratio("R", "G")
+contrast = restored["G"].post.gini()
+rgb = restored.to_rgb(white=5, softening=0.03)
+```
+
+`expose` applies a dimensionless gain. Gaussian noise is independent by
+band name and repeatable across band reorderings. Storage preserves order
+and per-band image histories. `color(a, b)` computes −2.5 log₁₀(a/b) on
+positive fluxes in compatible units. Physical magnitudes require a common
+zero point and calibrated inputs. The velocity colours in this example are
+illustrative. Keep linear values for analysis and use `to_rgb` for display.
+
 ## Use the same camera for scalar and RGB products
 
 `Camera` traces parallel finite segments. Center, width and depth are in kpc

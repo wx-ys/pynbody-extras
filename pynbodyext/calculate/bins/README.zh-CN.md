@@ -4,6 +4,8 @@
 
 用 [Field3D.volume](../../../docs/volume_rendering.zh-CN.md) 保存一个或多个对齐的笛卡尔场，
 释放快照后仍可做投影和体渲染。
+在 Bin3D 配方上，`cube["mass.sum.density"].volume.smooth("300 pc").slice("z", 0)`
+返回 ImagePlan。可以用 `VolumePost` 注册对整个体网格的测量。
 
 用 `bins[key]` 选列。对结果选列会立即取值，对计算器选列会构造配方。下面假定 `sim`
 已居中、扣除系统速度并把盘面对齐到 xy 平面，含位置、质量、速度和所需的粒子族。

@@ -117,6 +117,81 @@ ValueCodec 保存。
 
 [集成测试](../tests/test_volume_bin_integration.py)覆盖非方形网格、轴重排、可移植存储及两种导入顺序。
 
+## 在显示前组合物理测量
+
+沿用上一节的 `volume` 配方。`VolumePlan` 将 `VolumePost` 绑定到笛卡尔网格。
+平滑和求导只替换选中的标量列。切片和投影与 `Bin2D(...)[key].image` 一样返回
+`ImagePlan`。在已测量的数据上执行相同操作，会直接得到 `VolumeData` 或 `ImageData`。
+
+```python
+from pynbodyext.properties import Camera, VoronoiMeasurement
+from pynbodyext.calculate import CalculatorBase, InMemoryResultStore
+from pynbodyext.calculate.store.codec import ValueCodec
+
+view = Camera((0, 0, 0), (0, 0, 1), 24, 24, (96, 64))
+smoothed = volume.smooth("300 pc")
+plane = smoothed.gradient("x").slice("z", 24)
+metric = smoothed.project(view).psf(fwhm="1 kpc").post.gini()
+score = CalculatorBase.from_key(metric.signature_key)(gas)
+instant = volume(gas).post.smooth(sigma="300 pc").slice("z", 24)
+```
+
+- 高斯标准差的裸数单位为 kpc。每根轴内部必须等间距，各轴间距可以不同。
+  滤波在 4σ 截断，按有限邻居的权重归一化，保留原来的缺测格点。仅周期网格会跨边界取值。
+  为限制临时内存，每根周期轴的核半径上限为 1,048,576 个格点。
+  孔洞与有限边界附近的滤波可能改变积分质量。
+- `gradient("x")` 按物理单元中心求导，支持不等距网格。内部采用三点差分，
+  有限边界采用单侧斜率，周期网格跨边界取邻居。差分涉及的缺测值会传播。
+  导数单位为原场单位除以 kpc。
+- `slice("z", -1)` 选取最后一个 z 层。剩余轴依次成为图像横轴和纵轴，不乘路径长度。
+- 自定义操作时，将 `VolumePost[T]` 的子类声明为冻结的数据类，指定唯一的 `name`，
+  实现 `process(self, value: VolumeData) -> T`。返回新网格时可继承 `VolumeTransform`。
+  输入数组为只读视图。重放前需导入定义该操作的模块。
+- 已保存的 `value.as_volume` 仍按原绑定方式重放。新建的 `.volume` 配方使用独立的
+  签名键，可能需要重新填充旧缓存。
+
+### 保存气体生成点，切换视角
+
+需保留所有可能影响视野的气体生成点，并确认粒子位置就是网格生成点。
+仅周期盒指定 `boxsize`。裸数长度以 kpc 为单位。`"1 Mpc a h^-1"` 等符号长度
+在运行时用快照的宇宙学参数换算。
+
+```python
+codec = ValueCodec(portable_only=True)
+store = InMemoryResultStore(codec=codec)
+mesh = VoronoiMeasurement(("rho",))
+data = mesh(gas, store=store)
+restored = mesh(gas, store=store, reuse=True)
+column = mesh.project(view, field="rho").psf(fwhm="1 kpc")(gas)
+scene = restored.scene()
+another = scene.project(view, field="rho", statistic="coverage")
+```
+
+`VoronoiData` 保存物理生成点、所选标量场及显式周期，缺测值对应的生成点仍保留。
+存储量随气体单元数和场数增长。多视角投影、梯度重建和渲染时可复用 `scene`，
+避免反复构建索引。筛掉气体会改变剖分，只裁剪相机视野可以保留剖分。
+
+### 处理线性通道
+
+这里的 `frame` 来自开头的线性渲染示例。若各波段已分别测量，可将有序的
+`ImageData` 映射传给 `MultibandImage`。构造时会检查轴标签、单位、边界、形状与换算上下文。
+天空坐标是否真正配准仍需使用者确认。
+
+```python
+bands = frame.multiband()
+observed = bands.psf(fwhm="500 pc").expose({"R": 1.1, "G": 1.0, "B": 0.9})
+noisy = observed.noise(sigma=0.001, seed=42)
+restored = codec.decode(codec.encode(noisy))
+ratio = restored.ratio("R", "G")
+contrast = restored["G"].post.gini()
+rgb = restored.to_rgb(white=5, softening=0.03)
+```
+
+`expose` 施加无量纲增益。各波段的高斯噪声按波段名独立生成，改变波段顺序也可复现。
+存储会保留波段顺序和每个通道的处理历史。`color(a, b)` 对单位兼容的正通量计算
+−2.5 log₁₀(a/b)。解释为物理星等差需要相同的零点和已标定的输入。此例的速度颜色仅作展示。
+测量使用线性值，最后用 `to_rgb` 生成显示图像。
+
 ## 标量投影与 RGB 渲染共用相机
 
 `Camera` 使用长度有限的平行射线。中心、宽度和深度默认以 kpc 为单位，也接受兼容的带单位数值。

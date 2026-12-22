@@ -27,4 +27,5 @@
 [指南](../../volume_rendering.zh-CN.md#衔接-bin2dbin3d-和-imagepost)演示直接二维分箱和三维投影配方。
 加载 calculate 后，直接 Voronoi 投影可使用同一套图像操作。空间索引与 RGB 帧仍独立于可移植的分箱配方。
 若历史测量的显式边界单位有误，需要更正后重算。详见 [AGORA 基准](../../../benchmarks/compare/volume.py)
-和[数值检查](handoff.md)。ADR-043 待人工复核。
+和[数值检查](handoff.md)。[PR #96](https://github.com/wx-ys/pynbody-extras/pull/96)
+已合并为 `baaba7c`。后续的 [FEAT-0055](../FEAT-0055/zh-CN.md) 继续扩展配方与存储接口。
