@@ -310,7 +310,7 @@ class AnalysisRepository:
     @staticmethod
     def _validate_catalogue(catalogue: Catalogue) -> None:
         root = catalogue.root_input
-        signature = AnalysisRepository._validate_input_metadata(root)
+        signature = AnalysisRepository._validate_input_metadata(root).signature
         if root.kind != "snapshot":
             raise ValueError("catalogue root must be a registered root snapshot")
         key = catalogue_identity_key(
@@ -361,7 +361,7 @@ class AnalysisRepository:
         root = self._get_input_in(session, root_input_id)
         if root is None:
             raise KeyError(f"unknown input {root_input_id!r}")
-        signature = self._validate_input_metadata(root)
+        signature = self._validate_input_metadata(root).signature
         if root.kind != "snapshot":
             raise ValueError("catalogue root must be a registered root snapshot")
         key = catalogue_identity_key(signature, catalogue_id, finder, revision, loader_id)
@@ -559,15 +559,15 @@ class AnalysisRepository:
     def _validate_selection(selection: Selection) -> SelectionSpec:
         root = selection.root_input
         view = selection.view_input
-        root_signature = AnalysisRepository._validate_input_metadata(root)
-        view_signature = AnalysisRepository._validate_input_metadata(view)
+        root_identity = AnalysisRepository._validate_input_metadata(root)
+        view_identity = AnalysisRepository._validate_input_metadata(view)
         if (
             root.kind != "snapshot"
             or root.id != selection.root_input_id
             or view.id != selection.view_input_id
             or view.kind not in ("subset", "halo")
             or view.parent_id != root.id
-            or sim_identity_key(parse_input_identity(view_signature).root_signature) != sim_identity_key(root_signature)
+            or sim_identity_key(view_identity.root_signature) != sim_identity_key(root_identity.signature)
         ):
             raise ValueError("selection root/view metadata is inconsistent")
         if selection.schema != SELECTION_SCHEMA:
@@ -575,8 +575,13 @@ class AnalysisRepository:
         spec = SelectionSpec.from_json(selection.definition_json)
         if (
             spec.to_json() != selection.definition_json
-            or descriptor_key(root.id, selection.expected_count, spec,
-                              view_signature=view_signature if view.kind == "halo" else None) != selection.descriptor_key
+            or descriptor_key(
+                root.id,
+                selection.expected_count,
+                spec,
+                view_signature=view_identity.signature if view.kind == "halo" else None,
+            )
+            != selection.descriptor_key
         ):
             raise ValueError("selection descriptor conflicts with its definition or root particle count")
         return spec
@@ -604,8 +609,8 @@ class AnalysisRepository:
         if not isinstance(loaded, LoadedInput):
             raise TypeError("selection registration requires a LoadedInput root")
         root = self.get_input(loaded.input.id)
-        signature = self._validate_input_metadata(root)
-        supplied = self._validate_input_metadata(loaded.input)
+        signature = self._validate_input_metadata(root).signature
+        supplied = self._validate_input_metadata(loaded.input).signature
         if root.kind != "snapshot" or sim_identity_key(supplied) != sim_identity_key(signature):
             raise ValueError("selection requires matching registered root metadata")
         location = next((item for item in root.locations if item.id == loaded.location.id), None)
@@ -643,7 +648,7 @@ class AnalysisRepository:
         key = descriptor_key(root.id, expected_count, spec)
         with self._registration() as session:
             fresh_root = self._get_input_in(session, root.id)
-            if fresh_root is None or self._validate_input_metadata(fresh_root) != root.signature:
+            if fresh_root is None or self._validate_input_metadata(fresh_root).signature != root.signature:
                 raise ValueError("selection root changed during registration")
             location = session.get(DataLocation, loaded_root.location.id)
             if location is None or location.data_object_id != root.id or location.uri != loaded_root.location.uri:
@@ -742,8 +747,7 @@ class AnalysisRepository:
         self, input_id: int, location_id: int | None
     ) -> tuple[DataObject, DataLocation, LogicalSnapshotIdentity | None, SnapshotLoader]:
         data = self.get_input(input_id)
-        signature = self._validate_input_metadata(data)
-        parsed = parse_input_identity(signature)
+        parsed = self._validate_input_metadata(data)
         if parsed.kind != "snapshot":
             raise ValueError("only registered root snapshots can be loaded; view selection is not reconstructible")
         if parsed.loader_id not in self._loaders:
@@ -858,7 +862,7 @@ class AnalysisRepository:
             location = session.get(DataLocation, input_location_id)
             if location is None or location.data_object_id != location_owner:
                 raise ValueError("selected location does not belong to input or selection root")
-        parsed = parse_input_identity(self._validate_input_metadata(data))
+        parsed = self._validate_input_metadata(data)
         context = execution_context_json(
             metadata,
             uri=None if location is None else location.uri,
@@ -902,7 +906,8 @@ class AnalysisRepository:
             return list(session.scalars(stmt))
 
     @staticmethod
-    def _validate_input_metadata(data: DataObject) -> tuple[Any, ...]:
+    def _validate_input_metadata(data: DataObject) -> InputIdentity:
+        """Return the identity checked against this read of the input hierarchy."""
         parsed = parse_input_identity(data.signature)
         signature, logical, kind = parsed.signature, parsed.logical, parsed.kind
         if logical is None:
@@ -932,11 +937,11 @@ class AnalysisRepository:
                 or parent.identity_key != sim_identity_key(parsed.root_signature)
             ):
                 raise ValueError("view parent conflicts with its root")
-        return signature
+        return parsed
 
     @staticmethod
     def _validate_run_metadata(run: Run) -> tuple[Any, ...]:
-        signature = AnalysisRepository._validate_input_metadata(run.input)
+        signature = AnalysisRepository._validate_input_metadata(run.input).signature
         location_owner = run.input_id
         if run.selection_id is not None:
             selection = run.selection

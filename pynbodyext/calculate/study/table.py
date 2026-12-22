@@ -126,7 +126,7 @@ class StudyCell:
     def error(self) -> ErrorInfo | None:
         return deepcopy(self._error)
 
-    def _validate(self, origin: str, mode: str | None, obj: ObjectRef, signature: CalculatorSignature) -> None:
+    def _validate(self, origin: str, mode: str | None, obj: ObjectRef, calculator_hash: str) -> None:
         if type(self.status) is not str or self.status not in _STATUSES:
             raise ValueError(f"unknown Study cell status {self.status!r}")
         if origin == "collect" and (self.status not in ("succeeded", "missing") or self.run_id is not None):
@@ -167,7 +167,7 @@ class StudyCell:
             if ref is not None and (
                 ref.database_id != obj.database_id
                 or sim_identity_key(ref.record_ref.sim_signature) != obj.key
-                or ref.record_ref.calculator_signature_hash != signature.hash
+                or ref.record_ref.calculator_signature_hash != calculator_hash
             ):
                 raise ValueError("result reference conflicts with its Study coordinate")
 
@@ -265,16 +265,16 @@ class StudyTable:
             or self.finished_at < self.started_at
         ):
             raise ValueError("invalid Study capture times")
-        signatures = self.calculations
+        hashes = self._definition._columns().hashes
         by_key = {obj.key: obj for obj in self._definition.objects}
         shown = set(self._rows)
         if tuple(key for key in by_key if key in shown) != self._rows:
             raise ValueError("invalid displayed Study rows")
-        grid = {(key, label) for key in self._rows for label in signatures}
+        grid = {(key, label) for key in self._rows for label in hashes}
         if set(self._cells) != grid:
             raise ValueError("Study table must have exactly one cell per displayed coordinate")
         for (key, label), cell in self._cells.items():
-            cell._validate(self.origin, self.mode, by_key[key], signatures[label])
+            cell._validate(self.origin, self.mode, by_key[key], hashes[label])
         object.__setattr__(self, "_cells", MappingProxyType(dict(self._cells)))
 
     @property
@@ -369,13 +369,12 @@ class StudyTable:
         """Select exact displayed coordinates for a later explicit invocation."""
         if status is not None and status not in _STATUSES:
             raise ValueError(f"unknown Study cell status {status!r}")
-        digest = self.definition_id
-        signatures = self.calculations
-        hashes = {label: signature.hash for label, signature in signatures.items()}
+        columns = self._definition._columns()
+        digest = self._definition._export(columns).digest
         return tuple(
-            CellSelector(self._definition.database_id, digest, key, label, hashes[label])
+            CellSelector(self._definition.database_id, digest, key, label, sig_hash)
             for key in self._rows
-            for label in signatures
+            for label, sig_hash in columns.hashes.items()
             if status is None or self._cells[key, label].status == status
         )
 
@@ -397,7 +396,7 @@ class StudyTable:
 
     def column(self, label: str, *, units: str | None = None) -> np.ma.MaskedArray:
         """Extract numeric scalars, masking cells whose status is not succeeded."""
-        if label not in self.calculations:
+        if label not in self._definition._labels:
             raise KeyError(label)
         cells = [self._cells[key, label] for key in self._rows]
         values = [cell.value for cell in cells if cell.has_value]
@@ -431,7 +430,7 @@ class StudyTable:
         conversions = {} if units is None else dict(units)
         data: dict[str, list[Any]] = {}
         column_units = dict(conversions)
-        labels = tuple(self.calculations)
+        labels = self._definition._labels
         if set(conversions) - set(labels):
             raise KeyError("unknown column in unit conversions")
         for label in labels:
@@ -469,12 +468,13 @@ class StudyTable:
     def save(self, path: str | os.PathLike[str], *, overwrite: bool = False) -> None:
         """Encode completely and atomically publish a portable JSON artifact."""
         target = Path(path)
-        labels = tuple(self.calculations)
+        labels = self._definition._labels
+        definition = self._definition._export()
         text = canonical_json(
             {
                 "schema": _SCHEMA,
-                "definition": self._definition.as_dict(),
-                "definition_id": self.definition_id,
+                "definition": definition.data,
+                "definition_id": definition.digest,
                 "origin": self.origin,
                 "started_at": self.started_at,
                 "finished_at": self.finished_at,
@@ -517,7 +517,7 @@ class StudyTable:
         definition = StudyDefinition.from_dict(data["definition"])
         if data["definition_id"] != definition.id:
             raise ValueError("StudyTable definition digest mismatch")
-        if data["columns"] != list(definition.calculations):
+        if data["columns"] != list(definition._labels):
             raise ValueError("invalid displayed Study columns")
         if any(type(data[axis]) is not list for axis in ("rows", "cells")):
             raise ValueError("invalid StudyTable rows or cells")
@@ -562,7 +562,7 @@ class TimelineView(Timeline):
     def cell(self, key: tuple[int, int], label: str) -> StudyCell:
         """Inspect a measurement or the reason a recorded node has no measurement."""
         validate_key(key)
-        if label not in self._table.calculations:
+        if label not in self._table._definition._labels:
             raise KeyError(label)
         for i, (snap, number, reason) in enumerate(self.points):
             if (snap, number) == key:
@@ -582,7 +582,7 @@ class TimelineView(Timeline):
 
     def _cells_for_label(self, label: str) -> dict[tuple[int, int], StudyCell]:
         """Project a whole column of observations with one pass over the axis."""
-        if label not in self._table.calculations:
+        if label not in self._table._definition._labels:
             raise KeyError(label)
         shown = self._displayed()
         return {

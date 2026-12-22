@@ -10,6 +10,7 @@ from sqlalchemy import event
 from test_database import CountMass, write_snapshot
 
 import pynbodyext as pe
+from pynbodyext.calculate.result.signature import CalculatorSignature
 from pynbodyext.database.catalogues import Halo
 from pynbodyext.orm.models import Recipe
 
@@ -101,3 +102,48 @@ def test_selected_cells_still_validate_unselected_rows(sample, monkeypatch):
     with pytest.raises(ValueError, match="invalid unselected row"):
         study.run(cells=[first])
     assert not db.runs
+
+
+@pytest.mark.parametrize("operation", ["plan", "collect", "run", "cells", "save", "column"])
+def test_study_columns_are_decoded_and_hashed_once_per_operation(sample, monkeypatch, tmp_path, operation):
+    _, study, _ = sample
+    table = study.collect(missing="keep")
+    columns = tuple(study.calculations.values())
+    study.calculations["mass"].payload.clear()
+    table.calculations["twice"].payload.clear()
+    decode, digest = CalculatorSignature.from_json, CalculatorSignature.hash.fget
+    reads, hashes = Counter(), Counter()
+
+    def read(text):
+        reads[text] += 1
+        return decode(text)
+
+    def hash_column(signature):
+        value = digest(signature)
+        hashes[value] += 1
+        return value
+
+    with monkeypatch.context() as patch:
+        patch.setattr(CalculatorSignature, "from_json", staticmethod(read))
+        patch.setattr(CalculatorSignature, "hash", property(hash_column))
+        if operation == "plan":
+            assert [cell.action for cell in study.plan()] == ["compute"] * 6
+        elif operation == "collect":
+            study.collect(missing="keep")
+        elif operation == "run":
+            study.run(cells=[])
+        elif operation == "cells":
+            assert len(table.cells(status="missing")) == 6
+        elif operation == "save":
+            table.save(tmp_path / "report.json")
+        else:
+            assert table.column("mass").mask.all()
+            with pytest.raises(KeyError):
+                table.column("unknown")
+
+    # Creating a detached table also validates its own grid independently.
+    passes = 0 if operation == "column" else 2 if operation in ("collect", "run") else 1
+    for signature in columns:
+        assert reads[signature.to_json(full=True)] <= passes
+        assert hashes[signature.hash] <= passes
+    assert tuple(study.calculations.values()) == tuple(table.calculations.values()) == columns

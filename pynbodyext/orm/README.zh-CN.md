@@ -47,3 +47,20 @@ finally:
 每次执行都会新建一条 `Run` 记录。若第二次计算命中缓存，两条成功记录可通过各自的
 `ResultLink` 指向同一结果版本。重新打开时需恢复相同的加载器和存储绑定。
 粒子数据发生变化时，应更新输入修订号。
+
+## 对指定粒子族重复测量
+
+如果快照包含暗物质粒子，可将以下代码放在上例的 `try` 代码块内，紧接在
+`register_input` 调用之后。
+
+```python
+from pynbodyext.orm import SelectionSpec
+
+root = repo.load_input(data.id)
+selection = repo.register_selection(root, SelectionSpec.family("dm"))
+recorded = repo.run_selection(ParamSum("mass"), selection.id, store_name="results")
+```
+
+记下 `selection.id` 即可重复同一项测量。每次运行都会重新加载根快照，并在复用结果前核对
+选中的粒子。用 `SelectionSpec.indices([...])` 指定有序的根快照索引，或用
+`SelectionSpec.filter(calculator)` 指定可重现的筛选器。

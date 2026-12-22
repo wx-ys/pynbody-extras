@@ -11,12 +11,11 @@ import pytest
 sa = pytest.importorskip("sqlalchemy")
 
 from pynbodyext import orm
-from pynbodyext.calculate import LogicalSnapshotIdentity, PropertyBase
-from pynbodyext.calculate import FilterBase, RunOptions
+from pynbodyext.calculate import FilterBase, LogicalSnapshotIdentity, PropertyBase, RunOptions
 from pynbodyext.calculate.store import RecordRef
-from pynbodyext.sql import SQLAlchemyResultStore
 from pynbodyext.filters import Sphere
 from pynbodyext.properties import ParamSum
+from pynbodyext.sql import SQLAlchemyResultStore
 
 
 def snapshot(uri, count=4, edited=False):
@@ -80,6 +79,31 @@ def validation_root(memory_metadata, tmp_path):
 
 def selection(env, indices=None):
     return env[1].register_selection(env[2], orm.SelectionSpec.indices([1, 0, 1, 0] if indices is None else indices))
+
+
+@pytest.mark.parametrize("operation", ["load_input", "begin_run", "get_selection"])
+def test_input_identity_parsed_once_per_metadata_read(env, monkeypatch, operation):
+    from pynbodyext.orm import repository
+
+    _, repo, root, _ = env
+    selected = selection(env)
+    recipe = repo.register_recipe(ParamSum("mass").to_signature())
+    parse = repository.parse_input_identity
+    reads = []
+
+    def track(value):
+        reads.append(value)
+        return parse(value)
+
+    monkeypatch.setattr(repository, "parse_input_identity", track)
+    if operation == "load_input":
+        repo.load_input(root.input.id)
+    elif operation == "begin_run":
+        repo.begin_run(root.input.id, recipe.hash, store_name="results")
+    else:
+        repo.get_selection(selected.id)
+    assert reads.count(root.input.signature) == 1
+    assert reads.count(selected.view_input.signature) == int(operation == "get_selection")
 
 
 def row_counts(repo):
