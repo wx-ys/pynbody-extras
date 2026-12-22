@@ -66,6 +66,37 @@ For a cell plane, use `viz.scene(density).slice("z", 1)`. For a gas volume with 
 
 See the [AGORA example](../../examples/viz_observation.py) for a complete workflow using real Voronoi generators, a velocity transfer function, two ImagePost recipes and read-only replay.
 
+## Share rays and move through time
+
+`viz.scene(volume).observe(request, batch_size=1024)` traces at most 1,024 rays at a time. The default is 4,096. Multiple maps and RGB share the ordered cell segments in each batch. A compiled reducer accumulates ordinary scalar integrals, means and coverage together. The NumPy path uses the same geometry. Reconstructed Voronoi fields use their exact piecewise moments for scientific maps and midpoint samples for the transfer function. Gas opacity and stellar emission affect only the render. Bound calculators use automatic batching and keep the original View signature.
+
+The [moving camera example](../../examples/viz_timeline.py) runs without simulation files. To use the earlier camera and request on a series, provide three zero-argument loaders returning measured scenes with matching `rho` and `temp` fields in a shared physical coordinate frame. A loader can return `viz.scene(viz.load(db, ref))` for an open database and a pinned reference. Capture each reference separately in the loader.
+
+```python
+from pynbody.array import SimArray
+from pynbodyext import viz
+
+series = viz.VolumeSequence.from_times(
+    SimArray([0, 40, 100], "Myr"), [load_early, load_middle, load_late]
+)
+path = viz.CameraPath.orbit(cam, 5, axis=(1, 0, 0), sweep=82, endpoint=True)
+movie = series.timeline(path, times=SimArray([0, 20, 40, 70, 100], "Myr"))
+
+for sample, obs in viz.observe_timeline(movie, request, batch_size=1024):
+    print(sample.time, sample.source_indices, obs.image("column").units)
+
+for frame in movie.render(tf):
+    rgb = frame.to_rgb(white=3, softening=0.03)
+    print(frame.time, frame.is_snapshot, frame.fraction)
+```
+
+There are three measured outputs at 0, 40 and 100 Myr and five display frames. The first loop applies the View settings at each exact snapshot pose. Only the camera changes in the template. The second loop renders both adjacent volumes at the same pose and transfer before blending the linear images. The two loops are independent. If only the exact views are needed, display `obs.to_frame()` from the first loop.
+
+- Supply one pose per output. Omit `times` for one pose per snapshot or use `dissolve_frames=len(path)` for equally spaced times. Explicit times must be strictly increasing within the available interval. Bare times are Gyr. No camera interpolation is implicit.
+- Iterating over `movie` yields CameraSample values without opening volumes. `movie.snapshots()` loads only exact samples. A uniform schedule can miss interior snapshots. Include every time you want to measure explicitly. A mixed display frame has no intermediate physical measurement.
+- With loaders, the moving view keeps at most the two contributing scenes. Fixed camera and transfer can reuse linear images. Use `movie.render(lambda sample: tf)` for per-sample transfer settings. The callback runs once for both sides. Recompute camera-dependent fields such as line-of-sight velocity when changing orientation.
+- `series.render(path, tf, times=...)` directly streams the same display frames. `series.render(cam, tf)` keeps the camera fixed. `path.render(scene, tf)` keeps the volume fixed. CameraPath and EvolutionFrame keep their existing storage formats. Keep the pinned input list separately for replay.
+
 ## Store large results
 
 Use an identified input such as a gas selection loaded from a snapshot. Choose bounds and camera coordinates for that snapshot. The [Database guide](../database/README.md) covers identities and discovery.

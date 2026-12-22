@@ -1,0 +1,155 @@
+"""Share ordered traversals between physical projections and optional linear rendering."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+import numpy as np
+from pynbody import units
+
+from pynbodyext.plot.image import ImageData
+from pynbodyext.util.rays import _prepare
+
+from ._reduce import reduce_projections
+from .gradients import _midpoints, _moments
+from .render import _grid_trace, _render_batches
+from .voronoi import VoronoiVolume
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Mapping
+
+    from pynbody.array import SimArray
+
+    from pynbodyext.util.camera import Camera
+
+    from .render import RenderResult, _Segments
+    from .stars import StellarLayer
+    from .transfer import TransferFunction
+
+_Projection = tuple[str, str, str, str | None]
+
+
+def _affine(
+    mesh: VoronoiVolume,
+    specs: list[_Projection],
+    samples: dict[str, np.ndarray],
+    rays: tuple[np.ndarray, np.ndarray],
+    batch: _Segments,
+    outputs: dict[str, np.ndarray],
+    rows: slice,
+) -> None:
+    """Evaluate exact limited moments on the original mesh, even for an opaque render."""
+    (ids,), lengths, offsets, _ = batch
+    mid, direction = _midpoints(*rays, lengths, offsets)
+    for out, statistic, key, weight in specs:
+        numerator, path = _moments(
+            mesh._index,
+            ids,
+            mid,
+            direction,
+            lengths,
+            samples[key],
+            mesh._gradients.get(key),
+            None if weight is None else samples[weight],
+            None if weight is None else mesh._gradients.get(weight),
+        )
+        support = np.add.reduceat(path, offsets[:-1])
+        total = np.add.reduceat(numerator, offsets[:-1])
+        if statistic == "integral":
+            outputs[out][rows] = np.where(support > 0, total, np.nan)
+        else:
+            np.divide(total, support, out=outputs[out][rows], where=support > 0)
+
+
+def observe(
+    source: Mapping[str, Any] | VoronoiVolume,
+    camera: Camera,
+    projections: tuple[_Projection, ...],
+    transfer: TransferFunction | None,
+    stars: StellarLayer | None,
+    batch_size: int,
+) -> tuple[dict[str, ImageData], RenderResult | None]:
+    """Use one traversal per batch, with one gathered array per requested scalar."""
+    nx, ny = camera.resolution
+    names = tuple(dict.fromkeys(k for _, _, field, weight in projections for k in (field, weight) if k is not None))
+    mesh = source if isinstance(source, VoronoiVolume) else None
+    trace: Callable[[int, int], _Segments]
+    reconstruct = clipped = None
+    if isinstance(source, VoronoiVolume):
+        fields = source._fields
+
+        def trace_mesh(first: int, stop: int) -> _Segments:
+            return source._trace(*camera.rays(first, stop))
+
+        trace = trace_mesh
+        if transfer is not None:
+            reconstruct = source._reconstructor(camera, transfer)
+    else:
+        all_names = tuple(dict.fromkeys((*names, *(transfer.fields if transfer else ()))))
+        fields = _prepare(source, all_names[0], all_names[1:])
+        for name in {weight for _, _, _, weight in projections if weight is not None}:
+            if np.fmin.reduce(np.asarray(fields[name]), axis=None) < 0:
+                raise ValueError("Weight values must be nonnegative.")
+        trace = _grid_trace(fields, camera)
+        if not fields["periodic"]:
+            clipped = fields
+
+    columns = {key: np.asarray(fields[key]) for key in names}
+    ordinary, affine = [], []
+    for spec in projections:
+        _, statistic, key, weight = spec
+        # Coverage describes the finite cell path, independently of any reconstruction.
+        if mesh is not None and statistic != "coverage" and (key in mesh._gradients or weight in mesh._gradients):
+            affine.append(spec)
+        else:
+            ordinary.append(spec)
+    outputs = {out: np.full(nx * ny, np.nan) for out, *_ in projections}
+
+    def collect(first: int, stop: int, batch: _Segments, shared: Mapping[str, SimArray]) -> None:
+        idx, lengths, offsets, distance = batch
+        samples = {k: np.asarray(shared[k]) if k in shared else field[idx] for k, field in columns.items()}
+        if ordinary:
+            result = reduce_projections(samples, ordinary, lengths, offsets, distance, cartesian=mesh is None)
+            for spec, values in zip(ordinary, result, strict=True):
+                outputs[spec[0]][first:stop] = values
+        if mesh is not None and affine:
+            _affine(mesh, affine, samples, camera.rays(first, stop), batch, outputs, slice(first, stop))
+
+    frame = None
+    if transfer is not None:
+        frame = _render_batches(
+            camera,
+            transfer,
+            batch_size,
+            fields,
+            trace,
+            stars=stars,
+            clipped_grid=clipped,
+            reconstruct=reconstruct,
+            collect=collect,
+        )
+    else:
+        for first in range(0, nx * ny, batch_size):
+            stop = min(first + batch_size, nx * ny)
+            collect(first, stop, trace(first, stop), {})
+
+    x, y = camera.edges
+    images = {}
+    for out, statistic, key, _ in projections:
+        unit = fields[key].units
+        if statistic == "integral":
+            unit = unit * units.kpc
+        elif statistic == "coverage":
+            unit = units.Unit("1")
+        images[out] = ImageData(
+            data=outputs[out].reshape(nx, ny).T,
+            x_edges=np.asarray(x),
+            y_edges=np.asarray(y),
+            x_units=x.units,
+            y_units=y.units,
+            x_label=camera.axes[0],
+            y_label=camera.axes[1],
+            label=statistic,
+            units=unit,
+        )
+    return images, frame

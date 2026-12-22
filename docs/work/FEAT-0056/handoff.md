@@ -37,3 +37,9 @@ By default, values remain inline. With HDF5Storage the threshold defaults to 64 
 ### Final verification
 
 The Windows equivalents of `make check` and `make test-all` passed. The fast suite had 4,532 passes and 66 deselections. The complete suite had 4,598 passes in 258.46 s. Both runs reported ten existing warnings about SQLite 3.50.4 WAL operation and an empty particle selection. Eight guide tests passed and the bilingual index is current. The new PR is for review. No remote compatibility matrix was run.
+
+## 2026-12-22 — Merge
+
+[PR #98](https://github.com/wx-ys/pynbody-extras/pull/98) merged into main at
+`7ffb1a18c458a61233a45aea2669a426b9e3c3a1`. FEAT-0057 continues the shared
+traversal and timeline work.

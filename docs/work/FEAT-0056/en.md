@@ -23,4 +23,4 @@ See [ADR-045](../../adr/0045-visualization-and-field-storage.md) and [handoff](h
 
 ## Outcome
 
-Implemented all three phases in [pynbodyext.viz](../../../pynbodyext/viz/README.md). The [AGORA workflow](../../../examples/viz_observation.py) verifies the result after reopening SQLite and HDF5. Four-thread masked array conversion was 2.34× and 2.93× faster on the two synthetic examples. The [handoff](handoff.md) records the test scope and remaining limits. ADR-045 is ready for human review.
+Implemented all three phases in [pynbodyext.viz](../../../pynbodyext/viz/README.md). The [AGORA workflow](../../../examples/viz_observation.py) verifies the result after reopening SQLite and HDF5. Four-thread masked array conversion was 2.34× and 2.93× faster on the two synthetic examples. The [handoff](handoff.md) records the test scope and remaining limits. Merged in [PR #98](https://github.com/wx-ys/pynbody-extras/pull/98) at `7ffb1a1`.

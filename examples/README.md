@@ -24,6 +24,15 @@ are illustrative.
 
 ## Render an AREPO snapshot
 
+Try [a moving camera on synthetic volumes](viz_timeline.py) with no data download.
+The upper maps measure three physical epochs. The five RGB views include two
+linear dissolves. The script checks the RGB at every exact epoch against a
+single observation with simultaneous physical projections.
+
+```sh
+uv run --no-sync python examples/viz_timeline.py --output timeline.png
+```
+
 [Observe the AGORA disk](viz_observation.py) with one camera. Save surface density,
 density-weighted line-of-sight velocity and linear RGB in SQLite and HDF5. Reopen
 the files and compare Gini measurements after a 450 pc PSF against replayed

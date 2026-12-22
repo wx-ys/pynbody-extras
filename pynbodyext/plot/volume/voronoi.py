@@ -15,7 +15,7 @@ from pynbodyext.util.voronoi import VoronoiIndex, scalar_column
 
 from .cells import CellGeometry, _domain, _geometry
 from .gradients import LinearField, _midpoints, _moments, _reconstruct
-from .render import RenderResult, _render_batches, _Segments
+from .render import RenderResult, _Reconstructor, _render_batches, _Segments
 from .stars import StellarLayer
 from .transfer import TransferFunction
 
@@ -203,7 +203,20 @@ class VoronoiVolume:
             or samples_per_cell < 1
         ):
             raise ValueError("samples_per_cell must be a positive integer.")
-        n = int(samples_per_cell)
+        return _render_batches(
+            camera,
+            transfer,
+            batch_size,
+            self._fields,
+            lambda first, stop: self._trace(*camera.rays(first, stop)),
+            stars=stars,
+            reconstruct=self._reconstructor(camera, transfer, int(samples_per_cell)),
+        )
+
+    def _reconstructor(self, camera: Camera, transfer: TransferFunction, n: int = 4) -> _Reconstructor | None:
+        """Sample transfer fields on subdivisions of already traced chords."""
+        if not self._gradients.keys() & set(transfer.fields):
+            return None
 
         def reconstruct(first: int, stop: int, batch: _Segments) -> tuple[dict[str, SimArray], np.ndarray, np.ndarray]:
             (ids,), lengths, offsets, _ = batch
@@ -217,15 +230,7 @@ class VoronoiVolume:
             }
             return sample, lengths, offsets
 
-        return _render_batches(
-            camera,
-            transfer,
-            batch_size,
-            self._fields,
-            lambda first, stop: self._trace(*camera.rays(first, stop)),
-            stars=stars,
-            reconstruct=reconstruct if self._gradients.keys() & set(transfer.fields) else None,
-        )
+        return reconstruct
 
     def project(
         self,

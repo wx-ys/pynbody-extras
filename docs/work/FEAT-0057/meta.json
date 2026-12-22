@@ -1,0 +1,19 @@
+{
+  "id": "FEAT-0057",
+  "type": "feature",
+  "status": "review",
+  "title_en": "Share ray traversal across observations and synchronize camera paths with volume time",
+  "title_zh": "多物理量观测共用穿胞计算并按物理时间同步相机轨迹和体演化",
+  "owner": "",
+  "issue": 0,
+  "created": "2026-12-22",
+  "updated": "2026-12-22",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": ["FEAT-0056", "FEAT-0054", "FEAT-0052"],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

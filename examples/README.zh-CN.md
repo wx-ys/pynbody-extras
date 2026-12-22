@@ -22,6 +22,14 @@ uv run --no-sync python examples/compare_galaxies.py
 
 ## 渲染 AREPO 快照
 
+[合成体数据的移动视角](viz_timeline.py) 示例无需下载数据。上方的科学图测量三个
+物理时刻，下方五帧 RGB 含两个线性过渡帧。脚本将每个实际快照的渲染与同时
+输出科学图和 RGB 的观测结果进行比较。
+
+```sh
+uv run --no-sync python examples/viz_timeline.py --output timeline.png
+```
+
 用同一台相机[观测 AGORA 气体盘](viz_observation.py)。将面密度、密度加权视向速度
 和线性 RGB 保存到 SQLite 与 HDF5。重新打开后，比较施加 450 pc PSF 后的
 Gini 与配方重放结果。请使用 `store` 扩展和新的输出目录。
