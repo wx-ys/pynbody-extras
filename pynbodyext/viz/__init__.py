@@ -21,6 +21,7 @@ from pynbodyext.plot.volume import (
     CameraTimeline,
     EvolutionFrame,
     JointScene,
+    MeshInterpolator,
     MultibandImage,
     Renderable,
     RenderResult,
@@ -32,7 +33,7 @@ from pynbodyext.plot.volume import (
 from pynbodyext.properties import VoronoiMeasurement
 
 from .diagnostics import MeshSlice, RayProfile, mesh_slice, ray_profile
-from .scenes import Scene, grid, image, observe_timeline, scene
+from .scenes import Scene, grid, image, interpolate, observe_timeline, resample, scene
 from .storage import HDF5Storage, load
 from .tiles import TileProgress, read_tiles, write_tiles
 from .tracking import GalaxyTrack
@@ -44,6 +45,9 @@ __all__ = [
     "read_tiles",
     "write_tiles",
     "MeshSlice",
+    "MeshInterpolator",
+    "interpolate",
+    "resample",
     "RayProfile",
     "mesh_slice",
     "ray_profile",

@@ -1,8 +1,8 @@
-"""Probe scalar interpolation on a small Voronoi mesh before using it for measurements.
+"""Compare reference point interpolation and conservative gridding on small Voronoi meshes.
 
 The Sibson and linear Delaunay probes deliberately rebuild tiny geometries.
 The latter tests the scalar interpolation step of DTFE given a known density
-at each site. It does not estimate density from particle masses.
+at each site. The final comparison estimates both density fields from the same site masses.
 """
 
 from itertools import product
@@ -92,5 +92,27 @@ def run():
         print(f"{method.__name__:18} affine max {error:.3g}   sampled mass {bias:+.3%}   {milliseconds:.3f} ms")
 
 
+def mass_check():
+    """Check the two public samplers and their per-site corrections on a rectangular torus."""
+    rng = np.random.default_rng(4321)
+    box = np.array([1.0, 2.0, 3.0])
+    sites = rng.random((140, 3)) * box
+    mass = rng.uniform(1, 100, len(sites))
+    source = viz.VoronoiVolume(sites, mass=mass, boxsize=box)
+    queries = rng.random((256, 3)) * box
+    for method in ("natural_neighbor", "dtfe"):
+        model = viz.interpolate(source, method=method, mass="mass")
+        np.testing.assert_allclose(model.sample(queries), model.sample(queries + 3 * box), rtol=1e-10)
+        for size in (4, 12):
+            for conservative in (False, True):
+                grid = viz.resample(model, resolution=size, conservative=conservative)
+                total = np.asarray(grid["values"]).sum() * box.prod() / size**3
+                if conservative:
+                    np.testing.assert_allclose(total, mass.sum(), rtol=2e-12, atol=0)
+                mode = "conservative" if conservative else "centers"
+                print(f"{method:18} {size:2}³   {mode:12}   relative mass error {total / mass.sum() - 1:+.4e}")
+
+
 if __name__ == "__main__":
     run()
+    mass_check()

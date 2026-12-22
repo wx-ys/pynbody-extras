@@ -5,6 +5,7 @@ from pynbodyext.util.camera import Camera
 from .animation import CameraPath, Renderable
 from .cells import CellGeometry
 from .evolution import CameraSample, CameraTimeline, EvolutionFrame, VolumeSequence
+from .interpolation import MeshInterpolator
 from .multiband import MultibandImage
 from .populations import population_rgb
 from .render import JointScene, RenderResult, render
@@ -20,6 +21,7 @@ __all__ = [
     "CellGeometry",
     "EvolutionFrame",
     "JointScene",
+    "MeshInterpolator",
     "Renderable",
     "MultibandImage",
     "RenderResult",

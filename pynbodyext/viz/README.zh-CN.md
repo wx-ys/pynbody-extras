@@ -153,6 +153,61 @@ plane = viz.mesh_slice(gas, sky, field="rho", depth="10 kpc")
 
 `profile` 给出单条射线的入点、出点、长度、中点深度、采样值和原始单元值。深度从近端起算。`plane.overlay(rgb, alpha=0.6)` 在同几何的显示图副本上叠加采样单元边界。可以比较 `method="cell"`、`"reconstructed"` 和仅用于 Voronoi 的 `"idw"`。IDW 对邻近生成点做反距离加权，保持常数场，但可能使线性场和积分质量出现偏差。定量投影仍使用原始观测。
 
+## 自然邻居与 DTFE
+
+检查局部标量或密度估计时可直接点采样。定量绘制质量密度时，请提供各生成点的质量并构建守恒笛卡尔网格。下例观测完整周期盒。柱密度乘像素面积求和后，得到以太阳质量为单位的输入总质量。
+
+```python
+import numpy as np
+from pynbody.array import SimArray
+from pynbodyext import viz
+
+sites = np.random.default_rng(14).random((48, 3)) * [4, 3, 2]
+gas = viz.VoronoiData.from_fields(
+    sites, boxsize=(4, 3, 2),
+    mass=SimArray(np.arange(1, 49), "Msol"),
+    temp=SimArray(80 + 5 * sites[:, 1], "K"),
+)
+scene = viz.scene(gas)
+cam = viz.Camera((2, 1.5, 1), (0, 0, 1), (4, 3), 2, (16, 12))
+for method in ("natural_neighbor", "dtfe"):
+    model = scene.interpolate(method=method, mass="mass")
+    print(model.sample([[0, 1, 1], [4, 1, 1]]))
+    plane = viz.mesh_slice(model, cam)
+    cube = viz.resample(model, resolution=(16, 12, 8), name="rho")
+    obs = viz.scene(cube).observe(viz.view(cam).integral("rho"))
+    column = obs.image("rho")
+    np.testing.assert_allclose(column.data.sum() * (4 / 16) * (3 / 12), 1176)
+```
+
+两次查询相差一个周期，密度相同。切片展示点估计，轮廓沿用原始 Voronoi 生成点的标签。投影图使用离散重映射得到的体素平均密度。两者的区别见 [AGORA 对照示例](../../examples/viz_interpolation.py)。
+
+| 输入 | 含义 |
+| --- | --- |
+| `field="temp"` | 在生成点上插值给定标量。默认字段为 `rho`。正权重对应的值缺失时，采样值也缺失。 |
+| `mass="mass"` | 由各点的非负质量推导密度。无单位数值按太阳质量处理，结果单位为 Msol kpc⁻³。field 和 mass 二选一。 |
+| `method="natural_neighbor"` | Sibson 权重来自插入查询点后，各原单元让出的体积。有限盒需传入以 kpc 表示的 `bounds=(lower_xyz, upper_xyz)`。靠壁裁切可能影响仿射场精度。由质量估计密度时，使用原始裁切单元或周期 Voronoi 单元的体积。 |
+| `method="dtfe"` | 在 Delaunay 四面体中线性插值。各点有效体积为其相邻四面体体积之和的四分之一。由质量构造的连续密度场积分等于输入总质量。有限凸包外点采样为 NaN。无需传入 bounds。 |
+| 源数据的 `boxsize` | 显式声明三轴周期性，传入标量或 xyz 三个盒长。周期镜像的贡献归回原生成点。 |
+
+`model.site_volumes` 和 `model.site_values` 分别给出有效体积和顶点值。`model.sample(xyz)` 接收最后一维为 3 的物理位置数组。插值直接使用生成点上的值，不会叠加已有梯度。一个模型可以重复用于不同切片和网格。JointScene 仅提供气体部分，渲染时可将恒星层重新绑定到新网格。
+
+### 守恒输出
+
+`viz.resample` 可直接接收已构建的模型，也可传入数据源和插值参数。用分辨率或 xyz 顺序的三组物理边界定义网格。返回普通 VolumeData，默认列名为 `values`。质量输入默认启用守恒。对每个源点，先计算它在各体素中心的插值权重与体素体积的乘积，再按这个源点自身的总和归一化，最后分配它的质量。所有体素中心都没采到的源点，其质量落入所在体素。空体素的密度为零。应提高网格分辨率检查局部收敛情况，尤其要留意有限凸包附近。算法会复核总质量，数值范围不足时明确报错。
+
+守恒网格需在每个周期轴覆盖完整一周，或覆盖整个有限 Sibson 盒或 DTFE 凸包。支持平移周期原点和非均匀体素。若需裁切，可先在全域守恒重映射后读取局部区域，或用 `conservative=False` 选择不保证质量守恒的体素中心采样。任意相机视野和像素中心采样都可能改变面积积分。上例的正交像素与网格对齐。
+
+```python
+measurement = viz.VoronoiMeasurement(("mass", "temp"), boxsize=(4, 3, 2))
+plan = viz.resample(measurement, method="dtfe", mass="mass", resolution=(16, 12, 8))
+column_plan = plan.smooth("100 pc").project(cam)
+temp = viz.interpolate(gas, method="natural_neighbor", field="temp")
+temperature_map = viz.mesh_slice(temp, cam).image
+```
+
+对坐标系和盒长相符的气体选择运行配方。插值设置进入 Calculator 签名，返回 VolumePlan。可继续使用 VolumePost、ImagePost、View 和 Database。保存体数据即可，无需序列化运行时几何结构。稀疏计算使用可选 C++ 内核。Sibson 参考实现适合小规模核验，相邻面很多的单元计算代价较高。三维 Delaunay 构网需在内存中保存站点与所需周期镜像。数值上难以确定剖分的网格可能触发几何错误。
+
 ## 存储大数组
 
 选用身份可追溯的输入，例如从快照加载的气体粒子。请根据快照调整边界和相机坐标。输入身份和检索方法见[数据库指南](../database/README.zh-CN.md)。

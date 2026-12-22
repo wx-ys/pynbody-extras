@@ -24,4 +24,4 @@ See [ADR-047](../../adr/0047-tracking-and-detector-products.md) and [handoff](ha
 
 ## Outcome
 
-Implemented the [public workflow](../../../pynbodyext/viz/README.md#camera-keys-and-galaxy-tracking), [tracking example](../../../examples/viz_tracking.py), [movie](../../../examples/viz_tracking_movie.py) and [AGORA diagnostics](../../../examples/viz_mesh.py). Natural-neighbor and tetrahedral scalar interpolation remain [research probes](../../../benchmarks/compare/viz_reconstruction.py). See the [verification record](handoff.md). ADR-047 awaits human review.
+Implemented the [public workflow](../../../pynbodyext/viz/README.md#camera-keys-and-galaxy-tracking), [tracking example](../../../examples/viz_tracking.py), [movie](../../../examples/viz_tracking_movie.py) and [AGORA diagnostics](../../../examples/viz_mesh.py). Natural-neighbor and tetrahedral scalar interpolation remain [research probes](../../../benchmarks/compare/viz_reconstruction.py). See the [verification record](handoff.md). Merged in [#100](https://github.com/wx-ys/pynbody-extras/pull/100) at `1120f53`.

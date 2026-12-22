@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import cached_property
-from typing import Any, overload
+from typing import Any, cast, overload
 
 import numpy as np
 from pynbody.snapshot import SimSnap
@@ -33,12 +33,14 @@ from pynbodyext.calculate import (
     view,
 )
 from pynbodyext.calculate.bins._viz_arrays import column, unwrapped
+from pynbodyext.calculate.bins.volumes import VoronoiResample, _sampled_volume
 from pynbodyext.plot.image import ImageData
 from pynbodyext.plot.volume import (
     Camera,
     CameraSample,
     CameraTimeline,
     JointScene,
+    MeshInterpolator,
     MultibandImage,
     RenderResult,
     TransferFunction,
@@ -47,7 +49,7 @@ from pynbodyext.plot.volume import (
 from pynbodyext.properties import VoronoiMeasurement
 from pynbodyext.util.camera import _check_mask, _coordinates
 
-__all__ = ["Scene", "grid", "image", "observe_timeline", "scene"]
+__all__ = ["Scene", "grid", "image", "interpolate", "observe_timeline", "resample", "scene"]
 
 
 def _select(source: Any, key: Any) -> Any:
@@ -187,6 +189,19 @@ class Scene:
         # snapshot of the sites and fields until the caller creates a new scene.
         return self.source.scene() if isinstance(self.source, VoronoiData) else self.source
 
+    def interpolate(
+        self, *, method: str, field: str | None = None, mass: str | None = None, bounds: Any = None
+    ) -> MeshInterpolator:
+        """Prepare a reusable point sampler for one measured gas field or mass column."""
+        gas = self._backend.gas if isinstance(self._backend, JointScene) else self._backend
+        if not isinstance(gas, VoronoiVolume):
+            raise TypeError("Supply a measured Voronoi source for interpolation.")
+        return MeshInterpolator(gas, method=method, field=field, mass=mass, bounds=bounds)
+
+    def resample(self, **options: Any) -> VolumeData | VolumePlan:
+        """Resample the gas as a Cartesian volume or bind a replayable volume recipe."""
+        return resample(self, **options)
+
     def grid(
         self,
         *,
@@ -292,6 +307,55 @@ def scene(source: Any, *, key: Any = None, **options: Any) -> Scene:
     if isinstance(source, (np.ndarray, list, tuple, Mapping)):
         return Scene(grid(source, **options))
     raise TypeError("Supply a particle selection, measured field, calculator or numerical array.")
+
+
+def interpolate(
+    source: Any, *, method: str, field: str | None = None, mass: str | None = None, bounds: Any = None
+) -> MeshInterpolator:
+    """Build a natural_neighbor or dtfe sampler for a measured Voronoi source.
+
+    Supply field for scalar interpolation or mass for density from site masses.
+    Coordinates and finite natural-neighbor bounds are in physical kpc.
+    """
+    return scene(source).interpolate(method=method, field=field, mass=mass, bounds=bounds)
+
+
+def resample(
+    source: Any,
+    *,
+    method: str | None = None,
+    field: str | None = None,
+    mass: str | None = None,
+    bounds: Any = None,
+    resolution: Any = None,
+    edges: Any = None,
+    name: str = "values",
+    conservative: bool | None = None,
+    batch_size: int | None = None,
+) -> VolumeData | VolumePlan:
+    """Return a Cartesian volume from a measured mesh, prepared sampler or Calculator.
+
+    Supply an xyz resolution or three edge vectors. With mass selected,
+    conservative defaults to True and the grid must cover the whole domain.
+    With a scalar field, values are sampled at grid centers. Only measured
+    scenes accept a batch size. A JointScene contributes its gas alone.
+    """
+    if isinstance(source, MeshInterpolator):
+        if any(x is not None for x in (method, field, mass, bounds)):
+            raise ValueError("The prepared sampler already specifies the method, input column and bounds.")
+        model = source
+    else:
+        if method is None:
+            raise ValueError("Choose natural_neighbor or dtfe.")
+        selected = scene(source)
+        if isinstance(selected.source, CalculatorBase):
+            if batch_size is not None:
+                raise TypeError("Specify batch_size on a measured scene. Recipes use automatic batching.")
+            policy = mass is not None if conservative is None else conservative
+            op = VoronoiResample(method, resolution, edges, name, field, mass, bounds, policy)
+            return cast("VolumePlan", op(selected.source))
+        model = selected.interpolate(method=method, field=field, mass=mass, bounds=bounds)
+    return _sampled_volume(model, resolution, edges, name, conservative, 4096 if batch_size is None else batch_size)
 
 
 def observe_timeline(
