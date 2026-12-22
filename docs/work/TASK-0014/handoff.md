@@ -43,3 +43,9 @@ Peak traced Python allocations in MiB for `SQLAlchemyResultStore.list_versions`.
 - Compatibility: Compared 386 same-path callables for parameter names, kinds and simple defaults, plus 29 explicit export lists. They matched. The density helper moved to the registry module and remains importable from extensions. Private radial and neighbourhood integer helpers moved to the utility layer.
 - Next: Human review of the registration and measurement changes. Check the pynbody boundary integration when upgrading pynbody.
 - Blockers: None for review.
+
+## 2026-12-23 — Codex on Windows
+
+- State: done
+- Done: Merged #111 at `32fadd6`. Its tree matches the tested head `b21d4b5`.
+- Next: Follow the package review in [TASK-0015](../TASK-0015/en.md).

@@ -21,6 +21,8 @@
 
 ## 结果
 
+[PR #111](https://github.com/wx-ys/pynbody-extras/pull/111) 已合并到 `32fadd6`。
+
 | 范围 | 结果 | 兼容性 |
 | --- | --- | --- |
 | [长方体边界](../../../pynbodyext/filters/README.zh-CN.md#长方体的边界和体积) | `c559de8` 与筛选掩码共用默认角坐标和单次跨周期处理。无快照时按轴换算两端坐标。 | 几何宽度超过一个周期时会计入重复区域。升级 pynbody 后需复测其私有边界方法。 |
