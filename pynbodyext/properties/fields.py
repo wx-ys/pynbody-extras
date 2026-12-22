@@ -24,6 +24,7 @@ from pynbodyext.calculate.bins._deposition import (
 )
 from pynbodyext.calculate.bins._values import _unit_text
 from pynbodyext.calculate.params.fields import record_init_value
+from pynbodyext.util.arrays import lengths_in_kpc as _lengths
 
 from ._gas import gas_scalar, gas_volume
 from ._neighbourhood import _box_length, coordinates
@@ -34,13 +35,6 @@ __all__ = ["ParticleDeposit", "sample_grid", "GridSample", "SPHSample"]
 def _kernel_pairs(pos: np.ndarray, h: np.ndarray, targets: np.ndarray, box: Any) -> _Pairs:
     """Share one stream of neighbours across fields using this sampler's batch size."""
     return _sph_pairs(pos, h, targets, box, batch=_BATCH)
-
-
-def _lengths(values: Any) -> np.ndarray:
-    values = values.in_units("kpc") if units.has_unit(values) else values
-    if np.asarray(values).dtype.kind not in "iuf" or not np.isfinite(values).all():
-        raise ValueError("Positions and grid edges must be finite real lengths.")
-    return np.asarray(values, dtype=float)
 
 
 def _points(points: Any, dim: int) -> np.ndarray:

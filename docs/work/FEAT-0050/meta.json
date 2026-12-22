@@ -1,0 +1,19 @@
+{
+  "id": "FEAT-0050",
+  "type": "feature",
+  "status": "review",
+  "title_en": "Project and render Cartesian volume fields with a shared camera",
+  "title_zh": "使用统一相机投影和渲染三维笛卡尔场",
+  "owner": "",
+  "issue": 0,
+  "created": "2026-12-22",
+  "updated": "2026-12-22",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": ["FEAT-0043", "FEAT-0044", "FEAT-0046"],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

@@ -2,6 +2,9 @@
 
 [English](README.md) · [计算器](../README.zh-CN.md) · [属性迁移与科学约定](MIGRATION.zh-CN.md) · [测量与后处理决策](../../../docs/adr/0033-bin-measurements-and-posts.md) · [图像操作](../../plot/image/README.zh-CN.md) · [维护指引](AGENTS.zh-CN.md)
 
+用 [Field3D.volume](../../../docs/volume_rendering.zh-CN.md) 保存一个或多个对齐的笛卡尔场，
+释放快照后仍可做投影和体渲染。
+
 用 `bins[key]` 选列。对结果选列会立即取值，对计算器选列会构造配方。下面假定 `sim`
 已居中、扣除系统速度并把盘面对齐到 xy 平面，含位置、质量、速度和所需的粒子族。
 

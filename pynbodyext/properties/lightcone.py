@@ -9,11 +9,12 @@ from pynbody.array import SimArray
 from scipy.optimize import brentq
 
 from pynbodyext.calculate.study.table import StudyTable
+from pynbodyext.util.camera import _sky
 
 from . import grid_rays
 from ._gas import _boundaries
 from .columns import _scalar
-from .grid_rays import _camera, _Chords, _chords, _pixels, _point, _prepare
+from .grid_rays import _Chords, _chords, _point, _prepare
 from .leaf_grid import _field, _trace
 from .observation import _background, _distance, _positive
 from .products import _reject_masked
@@ -79,37 +80,6 @@ def lightcone_shells(
         "distance_edges": SimArray(_boundaries(distance_edges, "distance"), "kpc"),
         "source_redshift": zs,
         "cosmology": {"h": bg[0], "omegaM0": bg[1], "omegaL0": 1 - bg[1]},
-    }
-
-
-def _sky(normal: Any, north: Any, fov: Any, resolution: Any) -> dict[str, Any]:
-    axis, horizontal, vertical = _camera(normal, north)
-    _reject_masked(fov)
-    if units.has_unit(fov):
-        fov = fov.in_units("deg")
-    if isinstance(fov, str):
-        fov = _scalar(fov, "deg", "fov")
-    if isinstance(fov, (tuple, list)):
-        fov = [_scalar(x, "deg", "fov") for x in fov]
-    angles = np.asarray(fov)
-    if angles.dtype.kind not in "iuf" or not np.all((angles > 0) & (angles < 180)):
-        raise ValueError("Supply one or two positive field angles below 180 degrees.")
-    x, y = _pixels(2 * np.tan(np.deg2rad(angles.astype(float)) / 2), resolution)
-    xc, yc = (x[:-1] + x[1:]) / 2, (y[:-1] + y[1:]) / 2
-    rays = axis + xc[:, None, None] * horizontal + yc[None, :, None] * vertical
-    rays /= np.linalg.norm(rays, axis=-1, keepdims=True)
-    # Exact solid angle of a rectangular pixel in the tangent plane.
-    primitive = np.arctan2(x[:, None] * y[None, :], np.sqrt(1 + x[:, None] ** 2 + y[None, :] ** 2))
-    omega = np.diff(np.diff(primitive, axis=0), axis=1)
-    return {
-        "directions": rays,
-        "normal": axis,
-        "horizontal": horizontal,
-        "vertical": vertical,
-        "axes": ("horizontal", "vertical"),
-        "edges": (SimArray(x, "1"), SimArray(y, "1")),
-        "angular_edges": tuple(SimArray(np.rad2deg(np.arctan(t)), "deg") for t in (x, y)),
-        "solid_angle": SimArray(omega, "sr"),
     }
 
 

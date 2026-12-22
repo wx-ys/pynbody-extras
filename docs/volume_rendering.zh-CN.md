@@ -1,0 +1,146 @@
+# 从气体单元到科学投影和彩色图像
+
+[English](volume_rendering.md) · [分箱](../pynbodyext/calculate/bins/README.zh-CN.md) · [网格](grids_and_lightcones.zh-CN.md) · [示例](../examples/render_volume.py)
+
+## 对比同一个星系的两张图
+
+准备好 pynbody 的 AREPO 测试快照后，在仓库根目录运行以下命令。
+示例读取本地快照，生成 PNG 文件。每组对比使用不同的输出路径。
+
+```sh
+uv run --no-sync python examples/render_volume.py --output agora-volume.png
+uv run --no-sync python examples/render_volume.py --tau10 0 --output agora-transparent.png
+uv run --no-sync python examples/render_volume.py --inclination 83 --output agora-edge.png
+```
+
+[示例](../examples/render_volume.py)以气体引力势最低点为中心，扣除 10 kpc 内按质量加权的系统速度，
+同步旋转位置和速度。选取中心位于 36 × 24 × 36 kpc 盒子内的气体单元，用云团入格法（CIC）
+将质量和按质量加权的速度沉积到 240 × 160 × 48 的网格。原快照保持不变。
+视线与模拟 z 轴的默认夹角为 57 度。笛卡尔网格只近似表示气体分布，未重建原始 AREPO Voronoi 面。
+
+```python
+from pathlib import Path
+from examples.render_volume import build_scene, velocity_transfer
+from pynbodyext.plot.volume import Camera
+
+scene, camera, mass = build_scene(Path("testdata/arepo/agora_100.hdf5"))
+surface = scene.project(camera, field="density")
+frame = scene.render(camera, velocity_transfer(0.45))
+print(surface.units, frame.rgb.shape, frame.coverage.min())
+frame.draw(white=5, softening=0.03)
+```
+
+左图沿网格 z 轴积分密度。这个视角下，每个像素对应一个网格面，将面密度乘以像素面积再求和，
+可以还原选区气体质量。斜投影只在像素中心采样，需要另做分辨率收敛检查。
+右图使用中心为 −160、0、+160 km/s 的三个高斯窗，标准差均为 82 km/s。正速度表示远离观测者。
+示例将每平方秒差距 10 个太阳质量的气体对应的展示光深设为 0.45。
+每个单元只使用一个平均速度。若需要分速度通道的谱，请使用 PPVCube。
+
+## 从测量结果或配方开始
+
+假定气体选区已居中，速度已转换到星系静止系。在这个视角下，沿 z 轴正向的速度表示远离观测者。
+
+```python
+from pynbodyext.calculate import Bin1D, VolumeData
+from pynbodyext.plot.volume import Camera, TransferFunction
+
+x, y, z = [Bin1D(k, "-12 kpc", "12 kpc", 64) for k in "xyz"]
+cube = x @ y @ z
+rho = cube.queries.deposit("mass", method="cic").density
+vz = cube.queries.deposit("vz", method="cic", weight_field="mass").values
+
+single = cube[rho].volume(gas)
+view = Camera([0, 0, 0], [0, 0, 1], 24, 24, 64)
+column = single.project(view)
+measured = cube(gas)
+named = VolumeData.from_fields(density=measured[rho], vz=measured[vz])
+mean = named.project(view, field="vz", statistic="mean", weight_field="density")
+
+layer = TransferFunction().gaussian(
+    "vz", center="-160 km s^-1", sigma="82 km s^-1", color="royalblue",
+    weight_field="density", reference="1e7 Msol kpc^-3",
+)
+transfer = layer.opacity("density", reference="1e7 Msol kpc^-3", strength=0.45)
+blue = named.render(view, transfer, batch_size=512)
+```
+
+`measured[rho].volume` 和 `cube[rho].volume(gas)` 均返回独立于快照的 VolumeData，
+主场保存在 `["values"]`。第二种写法将可回放的 Post 绑定到配方，结果可以用可移植的 ValueCodec 保存。
+用 `single.with_field("vz", measured[vz])` 追加场，也可用 `VolumeData.from_fields` 为每个输入命名。
+结束粒子访问前应选好所需的列并归档。切换视角时，仅复用物理定义仍适用的场。
+如果按视向速度选窗，请先将速度投影到新的视线方向。
+
+体数据需要完整、连续的笛卡尔坐标轴，各轴可任意排列。各场的物理边界与边界标志必须匹配。
+场保留原来的物理意义，质量求和列的单位依然是质量。计算柱密度时应输入体密度。
+默认按有限盒子裁剪射线。需要周期重复时，显式使用 `from_fields(periodic=True, ...)`。
+粒子沉积和射线追踪分别指定周期性。
+
+## 标量投影与 RGB 渲染共用相机
+
+`Camera` 使用长度有限的平行射线。中心、宽度和深度默认以 kpc 为单位，也接受兼容的带单位数值。
+分辨率按（水平，垂直）给出。北向投影到图像上方，观测者在射线起点一侧。
+透视相机在切平面上均匀排列像素。近端距离与深度按径向长度计算，视场角给出以度为单位的全角。
+
+```python
+from pynbodyext.properties import project_grid
+from pynbodyext.calculate import ProjectionImage
+
+camera = Camera.perspective(
+    observer=[0, 0, -40], normal=[0, 0, 1], north=[0, 1, 0],
+    fov=(30, 20), near="15 kpc", depth="50 kpc", resolution=(96, 64),
+)
+stats = project_grid(scene, camera, field="density")
+column = ProjectionImage("integral").apply(stats)
+print(stats["solid_angle"].units, column.shape)
+```
+
+`project_grid` 接受体数据映射和对齐的 ParticleDeposit 结果。输出标量按分箱轴序排列。
+已有的 OffAxisProjection 配方也支持 `.image("integral")`。选出的图像与渲染帧均按（行 y，列 x）排列，
+第一行位于图像下缘。透视图的像素边界无量纲，天球几何可从 angular_edges 与 solid_angle 读取。
+积分始终是场值乘穿行长度再求和。正权重影响均值与方差。覆盖率表示请求路径中具有有限数据的长度占比。
+无覆盖时，标量积分为 NaN。
+
+## 反转穿过气体的顺序
+
+将速度颜色固定在原相机坐标系里，只交换同一个盒子的近端与远端。将反向视图的列左右翻转，
+即可对齐到相同的天空位置。这里单独检验前景吸收的影响，保留原来的速度符号，未模拟第二位观测者
+测得的多普勒速度。正反两向的总透射率一致。关闭吸收时两张图只有舍入误差，开启吸收后，
+前景气体会改变各速度分量的可见程度。
+
+```python
+from pathlib import Path
+import numpy as np
+from examples.render_volume import build_scene, velocity_transfer
+from pynbodyext.plot.volume import Camera
+
+disk, front, _ = build_scene(Path("testdata/arepo/agora_100.hdf5"), inclination=83)
+back = Camera(front.center, -front.normal, (36, 24), front.depth, front.resolution)
+
+
+def compare(tau10):
+    tf = velocity_transfer(tau10)
+    a = disk.render(front, tf)
+    b = disk.render(back, tf)
+    np.testing.assert_allclose(a.transmittance, b.transmittance[:, ::-1], atol=1e-13)
+    return a.rgb, b.rgb[:, ::-1]
+
+
+clear_a, clear_b = compare(0)
+np.testing.assert_allclose(clear_a, clear_b, rtol=1e-12, atol=1e-13)
+a, b = compare(0.45)
+delta = np.abs(a - b).max(axis=-1)
+print(delta.max(), np.count_nonzero(delta > 0.01))
+```
+
+## 选择展示用系数
+
+TransferFunction 的每次构造操作都返回新对象。常数层、高斯窗和左闭右开的顶帽窗
+叠加每 kpc 的线性 RGB 发射量。权重场与正参考值的比值缩放响应。
+对数高斯窗使用带物理单位的中心值，宽度以 dex 为单位。吸收层叠加以 kpc⁻¹ 为单位的吸收系数，
+也可以使用 log₂(1 + 场值/参考值)。这些系数只用于可视化。需要带物理单位的定量输运时，请使用独立的 ray_transfer 求解器。
+
+每一批射线按穿过的单元一次收集各场。厚度 L、光深 τ 的均匀层贡献为发射率乘以 L，
+再乘以 (1 − exp(−τ))/τ，其中最后一项在光深为零时取极限值 1。所有更靠近观测者的层都会衰减这项贡献。
+缺失输入的弦段视为透明，并从覆盖长度中扣除。若窗口权重为零，速度未定义不影响覆盖率。
+空射线呈黑色，透射率为 1，覆盖率为 0。查看 `frame.rgb` 可获得显示裁剪前的结果。
+`frame.to_rgb(white=5, softening=0.03)` 对最亮通道做反双曲正弦拉伸。比较不同帧时请固定显示范围。

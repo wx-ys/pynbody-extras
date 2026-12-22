@@ -11,6 +11,7 @@ from pynbody.array import SimArray
 from scipy import ndimage
 
 from pynbodyext.calculate import PostprocessorBase
+from pynbodyext.util.rays import _axes
 
 from ._gas import _boundaries, freeze_axis
 from ._neighbourhood import check_integer
@@ -30,13 +31,6 @@ __all__ = [
 ]
 
 _XYZ = ("x", "y", "z")
-
-
-def _axes(grid: Mapping[str, Any]) -> tuple[str, ...]:
-    names = tuple(grid["axes"])
-    if len(names) != 3 or set(names) != set(_XYZ):
-        raise ValueError("Expected three Cartesian grid axes.")
-    return names
 
 
 def _geometry(grid: Mapping[str, Any], field: str) -> tuple[tuple[np.ndarray, ...], np.ndarray, Any]:

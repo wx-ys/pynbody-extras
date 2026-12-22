@@ -131,7 +131,7 @@ moments, axes = result.value["frame"]
 | --- | --- | --- |
 | [fields.py](fields.py) | 粒子沉积和任意坐标采样 | `ParticleDeposit`、`GridSample`、`sample_grid`、`SPHSample` |
 | [leaf_grid.py](leaf_grid.py) | 自适应叶网格、沉积、采样、射线和梯度 | `LeafGrid`、`leaf_deposit`、`leaf_sample`、`leaf_ray`、`leaf_gradient` |
-| [grid_rays.py](grid_rays.py) | 穿格射线、有限深度斜投影和传递 | `GridRay`、`OffAxisProjection`、`ray_transfer`、`grid_ray`、`off_axis_projection` |
+| [grid_rays.py](grid_rays.py) | 穿格射线、有限深度斜投影和传递 | `Camera`、`GridRay`、`OffAxisProjection`、`ray_transfer`、`grid_ray`、`off_axis_projection`、`project_grid` |
 | [streamlines.py](streamlines.py) | 网格和 SPH 流线 | `Streamline`、`SPHStreamline`、`streamline` |
 | [clumps.py](clumps.py) | 图像连通域及粒子成团层次 | `ImageClumps`、`segment_image`、`ParticleClumps` |
 | [clump_catalogue.py](clump_catalogue.py) | 团块物理量与筛选 | `ClumpCatalogue`、`GridClumpCatalogue`、`grid_clump_catalogue` |

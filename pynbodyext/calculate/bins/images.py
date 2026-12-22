@@ -238,22 +238,44 @@ class Isophote(ImagePost[dict[str, Any]], name="isophote"):
 
 def projection_image(result: Mapping[str, Any], field: str, *, band: str | None = None) -> ImageData:
     """Read a named map in bin order, retaining physical pixel edges."""
-    if "x_edges" not in result or "y_edges" not in result:
+    legacy = {"x_axis", "y_axis", "x_edges", "y_edges"}
+    if legacy <= result.keys():
+        horizontal, vertical = result["x_axis"], result["y_axis"]
+        x, y = result["x_edges"], result["y_edges"]
+        if "axes" in result and "edges" in result and len(result["axes"]) == 2:
+            if (
+                tuple(result["axes"]) != (horizontal, vertical)
+                or len(result["edges"]) != 2
+                or any(
+                    getattr(a, "units", None) != getattr(b, "units", None) or not np.array_equal(a, b)
+                    for a, b in zip((x, y), result["edges"], strict=True)
+                )
+            ):
+                raise ValueError("The two projected grid descriptions conflict.")
+    elif not legacy.intersection(result) and len(result.get("axes", ())) == 2 and len(result.get("edges", ())) == 2:
+        horizontal, vertical = result["axes"]
+        x, y = result["edges"]
+    else:
         raise ValueError("An image requires a two-dimensional projected grid.")
     values = result[field] if band is None else result["bands"][band][field]
     if np.ndim(values) != 2:
         raise ValueError(f"{field!r} is not a projection map.")
-    x, y = result["x_edges"], result["y_edges"]
+    data = np.asarray(values)
+    unit = getattr(values, "units", None)
+    if np.ma.isMaskedArray(values):
+        data = np.where(np.ma.getmaskarray(values), np.nan, data)
+        if unit is None:
+            unit = getattr(values.data, "units", None)
     return image_type()(
-        data=np.asarray(values).T,
+        data=data.T,
         x_edges=np.asarray(x),
         y_edges=np.asarray(y),
-        x_units=x.units,
-        y_units=y.units,
-        x_label=result["x_axis"],
-        y_label=result["y_axis"],
+        x_units=getattr(x, "units", None),
+        y_units=getattr(y, "units", None),
+        x_label=horizontal,
+        y_label=vertical,
         label=field if band is None else f"{band}.{field}",
-        units=getattr(values, "units", None),
+        units=unit,
     )
 
 

@@ -9,7 +9,7 @@ import numpy as np
 from pynbody import units
 from pynbody.array import SimArray
 
-from pynbodyext.util.arrays import scalar_in_units as _scalar
+from pynbodyext.util.arrays import increasing_edges as _boundaries, scalar_in_units as _scalar
 
 from ._radial import gas_scalar
 from .model import BinResultModel
@@ -110,13 +110,6 @@ def gas_volume(sim: SimSnap) -> np.ndarray:
     mass = gas_scalar(sim, "mass", "g")
     density = gas_scalar(sim, "rho", "g cm^-3", positive=True)
     return mass / density
-
-
-def _boundaries(values: Any, name: str) -> np.ndarray:
-    edges = np.atleast_1d(np.asarray(values, dtype=float))
-    if edges.ndim != 1 or not np.isfinite(edges).all() or np.any(np.diff(edges) <= 0):
-        raise ValueError(f"{name} must be a finite, strictly increasing one-dimensional sequence.")
-    return edges
 
 
 def temperature_cuts(values: Any) -> np.ndarray:
