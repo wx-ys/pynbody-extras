@@ -18,6 +18,8 @@ Python 负责粒子选择、单位换算和配方定义，C++ 处理数值数组
 | 投影笛卡尔网格和光锥壳层 | [measurements/grid_projection.cpp](measurements/grid_projection.cpp) | [grid_rays.py](../pynbodyext/properties/grid_rays.py) | [射线](../tests/test_grid_projection_native.py)、[光锥](../tests/test_lightcone_native.py) |
 | 追踪笛卡尔单元与有序合成发射量 | [穿格](measurements/grid_projection.cpp)、[合成](measurements/volume.cpp) | [渲染](../pynbodyext/plot/volume/render.py)、[传递](../pynbodyext/plot/volume/transfer.py) | [原生结果对照](../tests/test_volume_native.py) |
 | 追踪有限及周期 Voronoi 单元 | [最近点穿胞](measurements/voronoi.cpp) | [生成点索引](../pynbodyext/util/voronoi.py) | [结果对照与数组归属](../tests/test_voronoi_native.py) |
+| 定位重建场的采样点并积分 | [中点](measurements/volume.cpp)、[线性采样与积分](measurements/gradient_moments.cpp) | [梯度](../pynbodyext/plot/volume/gradients.py) | [射线](../tests/test_volume_midpoints_native.py)、[加权积分](../tests/test_volume_moments_native.py) |
+| 计算气体传递系数及恒星消光 | [传递](measurements/transfer.cpp)、[星光](measurements/stellar.cpp) | [气体](../pynbodyext/plot/volume/transfer.py)、[恒星](../pynbodyext/plot/volume/stars.py) | [系数](../tests/test_volume_coefficients_native.py)、[前景光深](../tests/test_volume_stars_native.py) |
 | 测量 Voronoi 单元的体积、体心与包围半径 | [中垂面裁剪与四面体积分](measurements/voronoi.cpp) | [生成点索引](../pynbodyext/util/voronoi.py) | [解析单元与独立的半空间求交](../tests/test_voronoi_cell_geometry.py) |
 | 积分速度通道 | [measurements/ppv.cpp](measurements/ppv.cpp) | [ppv.py](../pynbodyext/properties/ppv.py) | [PPV](../tests/test_ppv_native.py) |
 | 守恒沉积 SPH 物理量 | [measurements/deposition.cpp](measurements/deposition.cpp) | [_deposition.py](../pynbodyext/calculate/bins/_deposition.py) | [沉积](../tests/test_deposition_native.py) |

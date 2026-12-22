@@ -12,6 +12,7 @@ import numpy as np
 from pynbodyext.calculate.interfaces import register_node_factory
 from pynbodyext.calculate.nodes.base import CalculatorBase  # noqa: TC001 - public annotations
 from pynbodyext.calculate.nodes.post import BoundPost, Post, PostNamespace
+from pynbodyext.util._image_views import image_views
 from pynbodyext.util._type import ImageWidth, UnitLike  # noqa: TC001 - public annotations
 
 if TYPE_CHECKING:
@@ -46,7 +47,13 @@ register_node_factory("image_v1", _restore_image)
 
 @cache
 def image_type() -> type[ImageData]:
-    """Install the post view on first use of a measured or restored image."""
+    """Resolve the image class without loading the plotting stack at startup."""
+    from pynbodyext.plot.image import ImageData
+
+    return ImageData
+
+
+def _install_post_view() -> None:
     from pynbodyext.plot.image import ImageData
     from pynbodyext.plot.image.ops import ImageOps
 
@@ -60,7 +67,6 @@ def image_type() -> type[ImageData]:
                 return getattr(PostNamespace(ImagePost.available, self.image), name)
 
         ImageData.register_ops("post", PluginView)
-    return ImageData
 
 
 class ImagePost(Post["ImageData", T], Generic[T]):
@@ -294,3 +300,7 @@ class ProjectionImage(Post[dict[str, Any], "ImageData"], name="projection_image"
 
     def process(self, value: dict[str, Any]) -> ImageData:
         return projection_image(value, self.field, band=self.band)
+
+
+# A direct Voronoi projection can create ImageData before any bin is measured.
+image_views.on_import(_install_post_view)

@@ -75,6 +75,48 @@ blue = named.render(view, transfer, batch_size=512)
 默认按有限盒子裁剪射线。需要周期重复时，显式使用 `from_fields(periodic=True, ...)`。
 粒子沉积和射线追踪分别指定周期性。
 
+## 衔接 Bin2D、Bin3D 和 ImagePost
+
+要直接测一张图，可以使用二维分箱。要改变观察方向、积分深度或吸收层次序，可以先测三维密度。
+下面假设 `gas` 已限制在以原点为中心、边长 24 kpc 的立方体内。正交相机的每个像素对应一个网格面，
+深度覆盖整个 z 轴。
+
+```python
+from pynbodyext.calculate import Bin1D, Bin2D, Bin3D, CalculatorBase
+from pynbodyext.properties import OffAxisProjection
+
+x, y, z = (Bin1D(axis, "-12 kpc", "12 kpc", n)
+           for axis, n in zip("xyz", (96, 64, 48), strict=True))
+direct = Bin2D(x, y)["mass.sum.density"].image
+volume = Bin3D(x, y, z)["mass.sum.density"].volume
+projected = OffAxisProjection(
+    center=(0, 0, 0), normal=(0, 0, 1), width=24, depth=24,
+    resolution=(96, 64), source=volume,
+).image("integral")
+plan = projected.post.gini()
+replay = CalculatorBase.from_key(plan.signature_key)
+print(direct(gas).shape, projected(gas).shape, replay(gas))
+```
+
+两条配方都生成形状为 (64, 96) 的 `ImageData`。粒子选区相同、边界对齐时，有粒子的柱在统一单位后应给出相同的面密度。
+二维分箱会包含输入粒子的全部深度，需要先做相同的深度筛选。相机横纵坐标相对于相机中心，直接分箱保留输入坐标。
+斜射线、截断单元和不同的沉积方法都可能改变图像。笛卡尔轴显式指定的 `edges`、`lows` 和 `highs`
+数组必须使用位置场的当前单位。`"-12 kpc"` 等标量范围会自动换算。
+若需用 `signature_key` 回放均匀网格，请像上例一样指定范围和箱数。
+[签名编码器](../pynbodyext/calculate/result/signature.py)默认内联不超过 128 字节的数组。
+更大的显式边界数组只保留摘要，无法据此重建边界。已测得的体数据和图像仍可用可移植的
+ValueCodec 保存。
+
+| 起点 | 结果与复用 |
+| --- | --- |
+| 上例中的 `direct` 或 `projected` | 图像配方。求值前可继续接 `.psf(fwhm="1 kpc").post.gini()`。 |
+| `volume(gas)` | 可移植的笛卡尔 `VolumeData`。在这个值上调用 `.project(camera)` 得标量图，调用 `.render(camera, transfer)` 得彩色帧。 |
+| `VoronoiVolume.from_gas(gas, "rho")` | 内存中的生成点索引。可直接使用 `.project(camera, field="rho")`，单独保存投影图。 |
+| 两类投影产生的标量图 | 导入 `pynbodyext.calculate` 后均可使用 `image.post.gini()` 或注册的 `ImagePost`。单独使用绘图包时可调用 `image.gini()`。 |
+| `RenderResult` | 线性 RGB、气体透射率和覆盖率。展示拉伸与标量测量分开处理。 |
+
+[集成测试](../tests/test_volume_bin_integration.py)覆盖非方形网格、轴重排、可移植存储及两种导入顺序。
+
 ## 标量投影与 RGB 渲染共用相机
 
 `Camera` 使用长度有限的平行射线。中心、宽度和深度默认以 kpc 为单位，也接受兼容的带单位数值。
@@ -210,8 +252,10 @@ uv run --no-sync python examples/animate_volume.py --width 320 --frames 144 --fp
 `--workers 1` 每次只处理一帧，并发工作线程越多，内存中的分批数据越多。
 不使用编码器时，`movie_frames` 可直接输出从上到下排列的 RGB 字节数组。
 输出文件名需未被占用。更新源码后，[重新编译扩展](../cpp/README.zh-CN.md)即可启用
-C++ 内核，加速笛卡尔和 Voronoi 网格的穿胞及有序发射合成。旧版扩展缺少的内核由
-NumPy 或 SciPy 补足。Voronoi 射线端点等距且归属不明确时回退到 SciPy。
+C++ 内核，加速笛卡尔和 Voronoi 网格的穿胞、气体传递系数计算、有序发射合成及恒星消光。
+重建后的 Voronoi 场还可使用原生中点计算、梯度采样和标量积分。旧版扩展缺少的内核由
+NumPy 或 SciPy 补足。[AGORA 基准](../benchmarks/README.zh-CN.md)在相同快照和相机下对照各条路径。
+Voronoi 射线端点等距且归属不明确时回退到 SciPy。
 添加梯度和恒星光源、用固定相机跟踪同一次模拟的操作见[星气联合渲染与多快照演化](evolving_volumes.zh-CN.md)。
 
 ## 选择展示用系数

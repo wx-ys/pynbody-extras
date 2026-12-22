@@ -143,6 +143,16 @@ class AxisMaterializer:
             return spec.resolve_param_for_sim(sim, name)
         return getattr(spec, name)
 
+    @staticmethod
+    def _explicit_bounds(spec: Bin1D, source: ResolvedAxisSource, name: str, bounds: Any) -> np.ndarray:
+        # Assignment uses raw coordinates. Check the resolved bounds before
+        # np.asarray drops their units and a detached field loses the spec.
+        if isinstance(spec.prop, str) and spec.prop in ("x", "y", "z") and pynbody_units.has_unit(bounds):
+            target = getattr(source.values, "units", None)
+            if bounds.units != target:
+                raise ValueError(f"Explicit {name} must use the position field's current units ({target}).")
+        return _as_1d_array(bounds, name=name)
+
     def _build_axis(self, spec: Bin1D, source: ResolvedAxisSource, *, mins: Any, maxs: Any) -> tuple[BinAxis, Any]:
         return (
             BinAxis(
@@ -171,7 +181,7 @@ class AxisMaterializer:
             raise ValueError("edges cannot be mixed with lows/highs.")
 
         edges = self._resolve_spec_value(spec, "edges", sim=sim, ctx=ctx, input=input)
-        edges = _as_1d_array(edges, name="edges")
+        edges = self._explicit_bounds(spec, source, "edges", edges)
         if edges.shape[0] < 2:
             raise ValueError("edges must contain at least two values.")
         if not np.all(np.asarray(edges)[1:] > np.asarray(edges)[:-1]):
@@ -196,8 +206,8 @@ class AxisMaterializer:
 
         lows = self._resolve_spec_value(spec, "lows", sim=sim, ctx=ctx, input=input)
         highs = self._resolve_spec_value(spec, "highs", sim=sim, ctx=ctx, input=input)
-        lows = _coerce_edges_like(_as_1d_array(lows, name="lows"), source.values)
-        highs = _coerce_edges_like(_as_1d_array(highs, name="highs"), source.values)
+        lows = _coerce_edges_like(self._explicit_bounds(spec, source, "lows", lows), source.values)
+        highs = _coerce_edges_like(self._explicit_bounds(spec, source, "highs", highs), source.values)
 
         return self._build_axis(spec, source, mins=lows, maxs=highs)
 

@@ -11,6 +11,8 @@ from pynbody.array import SimArray
 from pynbodyext.util.arrays import lengths_in_kpc
 from pynbodyext.util.voronoi import VoronoiIndex
 
+from . import transfer
+
 
 def _relative(delta: np.ndarray, side: np.ndarray | None) -> np.ndarray:
     if side is not None:
@@ -28,6 +30,9 @@ class LinearField:
     offset: np.ndarray | None
     bounds: np.ndarray | None
 
+    def _buffers(self) -> tuple[np.ndarray, np.ndarray | None, np.ndarray | None]:
+        return self.gradient, self.offset, self.bounds
+
     def _raw(self, index: VoronoiIndex, values: np.ndarray, ids: np.ndarray, xyz: np.ndarray) -> np.ndarray:
         # Move each reference with its generator image. Wrapping a point
         # relative to the reference itself could split the cell at a seam.
@@ -41,6 +46,11 @@ class LinearField:
 
     def sample(self, index: VoronoiIndex, values: np.ndarray, ids: np.ndarray, xyz: np.ndarray) -> np.ndarray:
         """Evaluate local fields at ordered positions in physical kpc."""
+        kernel = transfer._volume_kernel("gradient_sample")
+        if kernel is not None:
+            native = kernel(index.sites, index.side, ids, xyz, values, self._buffers())
+            if native is not None:
+                return native
         result = self._raw(index, values, ids, xyz)
         if self.bounds is None:
             return result
@@ -166,9 +176,15 @@ def _reconstruct(
 
 
 def _midpoints(
-    start: np.ndarray, end: np.ndarray, lengths: np.ndarray, offsets: np.ndarray
+    start: np.ndarray, end: np.ndarray, lengths: np.ndarray, offsets: np.ndarray, *, directions: bool = True
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Return one physical midpoint and unit direction per ordered segment."""
+    """Return physical midpoints and optionally retain the unit directions."""
+    kernel = transfer._volume_kernel("volume_midpoints")
+    if kernel is not None:
+        result = kernel(start, end, lengths, offsets, directions)
+        if result is not None:
+            mid, direction = result
+            return mid, direction
     counts = np.diff(offsets)
     delta = end - start
     direction = np.repeat(delta / np.linalg.norm(delta, axis=1)[:, None], counts, axis=0)
@@ -177,7 +193,8 @@ def _midpoints(
     for a, b in zip(offsets[:-1], offsets[1:], strict=True):
         np.cumsum(lengths[a:b], dtype=float, out=depth[a:b])
     depth -= lengths * 0.5
-    return np.repeat(start, counts, axis=0) + depth[:, None] * direction, direction
+    mid = np.repeat(start, counts, axis=0) + depth[:, None] * direction
+    return mid, direction if directions else np.empty((0, 3))
 
 
 @dataclass(frozen=True, slots=True)
@@ -217,6 +234,23 @@ def _moments(
     weight_model: LinearField | None,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Integrate a clamped affine field multiplied by the positive part of its weight."""
+    kernel = transfer._volume_kernel("gradient_moments")
+    if kernel is not None:
+        result = kernel(
+            index.sites,
+            index.side,
+            ids,
+            mid,
+            direction,
+            lengths,
+            sample,
+            None if model is None else model._buffers(),
+            weights,
+            None if weight_model is None else weight_model._buffers(),
+        )
+        if result is not None:
+            numerator, path = result
+            return numerator, path
 
     def profile(data: np.ndarray, fit: LinearField | None, positive: bool) -> _Profile:
         change = low = high = None

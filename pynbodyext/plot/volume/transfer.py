@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Self
+from typing import Any, NamedTuple, Self
 
 import numpy as np
 from matplotlib.colors import to_rgb
@@ -137,42 +137,75 @@ class _Layer:
         if self.reference is not None:
             _quantity(self.reference, "reference", positive=True)
 
-    def evaluate(self, fields: Mapping[str, SimArray], valid: np.ndarray) -> np.ndarray:
+    def resolve(self, fields: Mapping[str, SimArray]) -> "_Response":
+        """Convert physical parameters once for either numerical backend."""
+        weight = field = bounds = None
+        reference = 1.0
+        center = sigma = 0.0
+        if self.weight is not None and self.reference is not None:
+            source = fields[self.weight]
+            reference = _convert(self.reference, source, self.weight, positive=True)
+            weight = np.asarray(source)
+        if self.field is not None:
+            source = fields[self.field]
+            field = np.asarray(source)
+            if self.bounds is not None:
+                lo, hi = (_convert(v, source, self.field) for v in self.bounds)
+                if lo >= hi:
+                    raise ValueError("The lower bound must be smaller than the upper bound.")
+                bounds = (lo, hi)
+            else:
+                center = _convert(self.center, source, self.field, positive=self.log)
+                sigma = _convert(self.sigma, source, self.field, positive=True)
+        # The strict pybind11 descriptor accepts Python floats for its scalars.
+        return _Response(
+            self.color, float(self.strength), weight, float(reference), field, center, sigma, bounds, self.log
+        )
+
+
+class _Response(NamedTuple):
+    """One gas layer in sample units, shared with the optional native kernel."""
+
+    color: _RGB | None
+    strength: float
+    weight: np.ndarray | None
+    reference: float
+    field: np.ndarray | None
+    center: float
+    sigma: float
+    bounds: tuple[float, float] | None
+    log: bool
+
+    def evaluate(self, valid: np.ndarray, weight_name: str | None) -> np.ndarray:
         """Build one per-kpc coefficient and intersect the shared coverage mask."""
         coefficient = np.full(len(valid), self.strength, dtype=float)
-        if self.weight is not None and self.reference is not None:
-            field = fields[self.weight]
-            weight = np.asarray(field, dtype=float)
+        if self.weight is not None:
+            weight = np.asarray(self.weight, dtype=float)
             finite = np.isfinite(weight)
             if np.any(finite & (weight < 0)):
-                raise ValueError(f"Negative weights in {self.weight!r}.")
+                raise ValueError(f"Negative weights in {weight_name!r}.")
             valid &= finite
-            scale = np.where(finite, weight, 0.0) / _convert(self.reference, field, self.weight, positive=True)
+            scale = np.where(finite, weight, 0.0) / self.reference
             if self.color is None and self.log:
                 scale = np.log1p(scale) / np.log(2.0)
             coefficient *= scale
         if self.field is None:
             return coefficient
 
-        field = fields[self.field]
-        x = np.asarray(field, dtype=float)
+        x = np.asarray(self.field, dtype=float)
         # No velocity or temperature measurement is needed for a zero-mass cell.
         finite = np.isfinite(x)
         valid &= finite | (coefficient == 0)
         x = np.where(finite, x, 0.0)
         if self.bounds is not None:
-            lo, hi = (_convert(v, field, self.field) for v in self.bounds)
-            if lo >= hi:
-                raise ValueError("The lower bound must be smaller than the upper bound.")
+            lo, hi = self.bounds
             return coefficient * ((x >= lo) & (x < hi))
-        center = _convert(self.center, field, self.field, positive=self.log)
-        sigma = _convert(self.sigma, field, self.field, positive=True)
         with np.errstate(over="ignore"):
             if self.log:
-                delta = np.log10(x, out=np.full_like(x, -np.inf), where=x > 0) - np.log10(center)
+                delta = np.log10(x, out=np.full_like(x, -np.inf), where=x > 0) - np.log10(self.center)
             else:
-                delta = x - center
-            return coefficient * np.exp(-0.5 * (delta / sigma) ** 2)
+                delta = x - self.center
+            return coefficient * np.exp(-0.5 * (delta / self.sigma) ** 2)
 
 
 def _volume_kernel(name: str) -> Callable[..., Any] | None:
@@ -406,26 +439,39 @@ class TransferFunction:
                 values = np.where(np.ma.getmaskarray(field), np.nan, np.asarray(field))
                 field = SimArray(values, source.units if units.has_unit(source) else "1", copy=False)
             samples[name] = field
-        valid = np.ones(len(lengths), dtype=bool)
-        emission = np.zeros((len(lengths), 3))
-        opacity = np.zeros_like(lengths)
         try:
             with np.errstate(over="raise", invalid="raise"):
-                for layer in self._layers:
-                    if isinstance(layer, _DustLayer):
-                        continue
-                    coefficient = layer.evaluate(samples, valid)
-                    if layer.color is None:
-                        opacity += coefficient
-                    else:
-                        emission += coefficient[:, None] * layer.color
-                if not np.isfinite(emission).all() or not np.isfinite(opacity).all():
-                    raise ValueError("Emission and opacity must remain finite.")
-                emission[~valid] = 0
-                opacity[~valid] = 0
-                result = _composite(
-                    emission, opacity, np.where(valid, lengths, 0.0), offsets.astype(np.intp, copy=False)
-                )
+                emission, opacity, usable = self._coefficients(samples, lengths)
+                result = _composite(emission, opacity, usable, offsets.astype(np.intp, copy=False))
                 return *result, opacity
         except FloatingPointError as exc:
             raise ValueError("Emission and opacity integrals must remain finite.") from exc
+
+    def _coefficients(
+        self, samples: Mapping[str, SimArray], lengths: np.ndarray
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        layers = [layer for layer in self._layers if isinstance(layer, _Layer)]
+        responses = [layer.resolve(samples) for layer in layers]
+        # Amortize descriptor conversion on large batches. Dust affects only stars.
+        kernel = _volume_kernel("volume_coefficients") if len(lengths) >= 1024 and layers else None
+        if kernel is not None:
+            result = kernel(lengths, responses)
+            if result is not None:
+                emission, opacity, usable = result
+                return emission, opacity, usable
+        emission = np.zeros((len(lengths), 3))
+        opacity = np.zeros_like(lengths)
+        if not layers:
+            return emission, opacity, lengths
+        valid = np.ones(len(lengths), dtype=bool)
+        for layer, response in zip(layers, responses, strict=True):
+            coefficient = response.evaluate(valid, layer.weight)
+            if layer.color is None:
+                opacity += coefficient
+            else:
+                emission += coefficient[:, None] * layer.color
+        if not np.isfinite(emission).all() or not np.isfinite(opacity).all():
+            raise ValueError("Emission and opacity must remain finite.")
+        emission[~valid] = 0
+        opacity[~valid] = 0
+        return emission, opacity, np.where(valid, lengths, 0.0)

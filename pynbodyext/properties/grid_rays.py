@@ -10,7 +10,7 @@ from pynbody.array import SimArray
 from pynbodyext.calculate import PostprocessorBase
 from pynbodyext.calculate.bins.images import ImagePlan, ProjectionImage
 from pynbodyext.calculate.params.fields import record_init_value
-from pynbodyext.util.camera import Camera as Camera
+from pynbodyext.util.camera import Camera as Camera, _check_mask, _coordinates
 from pynbodyext.util.rays import (
     _RAY_BATCH_SIZE,
     _Chords as _Chords,
@@ -27,7 +27,6 @@ from pynbodyext.util.rays import (
 )
 
 from .columns import _scalar
-from .fields import _lengths
 
 __all__ = ["Camera", "GridRay", "OffAxisProjection", "grid_ray", "off_axis_projection", "project_grid", "ray_transfer"]
 
@@ -194,7 +193,9 @@ class OffAxisProjection(PostprocessorBase[dict[str, Any]]):
     weight_field: str | None = None
 
     def __post_init__(self) -> None:
-        width = self.width if isinstance(self.width, str) else _lengths(self.width)
+        for value in (self.center, self.normal, self.depth, self.resolution, self.north):
+            _check_mask(value)
+        width = self.width if isinstance(self.width, str) else _coordinates(self.width, "kpc")
         _freeze(
             self,
             center=_point(self.center),
