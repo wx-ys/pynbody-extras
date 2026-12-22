@@ -23,4 +23,4 @@
 
 ## 结果
 
-已实现[共用射线与相机时间调度](../../../pynbodyext/viz/README.zh-CN.md#共用射线与相机时间调度)。AGORA 基准中四张科学图加 RGB 的几何遍历由五次降至一次。见[示例](../../../examples/viz_timeline.py)和[交接记录](handoff.md)。ADR-046 待人工评审。
+已实现[共用射线与相机时间调度](../../../pynbodyext/viz/README.zh-CN.md#共用射线与相机时间调度)。AGORA 基准中四张科学图加 RGB 的几何遍历由五次降至一次。见[示例](../../../examples/viz_timeline.py)和[交接记录](handoff.md)。已通过 [#99](https://github.com/wx-ys/pynbody-extras/pull/99) 合并，提交为 `15b00fe`。

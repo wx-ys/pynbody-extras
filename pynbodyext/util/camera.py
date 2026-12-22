@@ -13,6 +13,9 @@ from .arrays import increasing_edges, lengths_in_kpc, scalar_in_units
 
 __all__ = ["Camera"]
 
+# Ignore round-off at detector corners tangent to the circular aperture.
+_DISK_LIMIT = 1 - 8 * np.finfo(float).eps
+
 
 def _check_mask(value: Any) -> None:
     if np.ma.isMaskedArray(value) or isinstance(value, (list, tuple)) and any(np.ma.isMaskedArray(x) for x in value):
@@ -70,6 +73,81 @@ def _pixels(width: Any, resolution: Any) -> tuple[np.ndarray, np.ndarray]:
     return increasing_edges(x, "horizontal"), increasing_edges(y, "vertical")
 
 
+def _disk_pixels(x: np.ndarray, y: np.ndarray, pixels: np.ndarray | None = None) -> np.ndarray:
+    """Select pixels intersecting the unit disk with strictly positive area."""
+    p = np.clip(0.0, x[:-1], x[1:])
+    q = np.clip(0.0, y[:-1], y[1:])
+    if pixels is not None:
+        i, j = np.divmod(pixels, len(q))
+        return p[i] ** 2 + q[j] ** 2 < _DISK_LIMIT
+    return p[:, None] ** 2 + q[None, :] ** 2 < _DISK_LIMIT
+
+
+def _disk_area(x: np.ndarray, y: np.ndarray) -> np.ndarray:
+    """Integrate the circular aperture analytically only along its rim."""
+    valid = _disk_pixels(x, y)
+    area = np.outer(np.diff(x), np.diff(y))
+    area[~valid] = 0
+    p = np.maximum(x[:-1] ** 2, x[1:] ** 2)
+    q = np.maximum(y[:-1] ** 2, y[1:] ** 2)
+    i, j = np.nonzero(valid & (p[:, None] + q[None, :] > 1))
+
+    def primitive(u: np.ndarray, v: np.ndarray) -> np.ndarray:
+        # Signed area from the origin to a detector corner. Split each
+        # rectangle where its top meets the circle, then integrate sqrt(1-x²).
+        a, b = np.abs(u), np.abs(v)
+        limit = np.sqrt(1 - b * b)
+        curved = (a * np.sqrt(1 - a * a) + np.arcsin(a) + b * limit - np.arccos(b)) / 2
+        return np.sign(u * v) * np.where(a <= limit, a * b, curved)
+
+    area[i, j] = (
+        primitive(x[i + 1], y[j + 1]) - primitive(x[i], y[j + 1]) - primitive(x[i + 1], y[j]) + primitive(x[i], y[j])
+    )
+    if np.any(area[i, j] <= 0):
+        raise ValueError("Unresolved fisheye rim pixels. Reduce the detector resolution.")
+    return area
+
+
+def _wide_directions(x: np.ndarray, y: np.ndarray, basis: np.ndarray, first: int, stop: int, sine: float) -> np.ndarray:
+    """Transform a detector range. A zero aperture sine selects the panorama."""
+    try:
+        from pynbodyext import _native
+    except ImportError:
+        kernel = None
+    else:
+        kernel = getattr(_native, "wide_directions", None)
+    if kernel is not None:
+        return kernel(x, y, basis, first, stop, sine)
+    i, j = np.divmod(np.arange(first, stop), len(y) - 1)
+    u, v = (x[i] + x[i + 1]) / 2, (y[j] + y[j + 1]) / 2
+    if not sine:
+        radius = np.cos(v)
+        h, t, z = radius * np.sin(u), np.sin(v), radius * np.cos(u)
+    else:
+        # For a clipped rim pixel whose center is outside, choose a point
+        # between its closest point to the axis and its detector center.
+        radius2 = u * u + v * v
+        exterior = radius2 >= _DISK_LIMIT
+        p = np.clip(0.0, x[i[exterior]], x[i[exterior] + 1])
+        q = np.clip(0.0, y[j[exterior]], y[j[exterior] + 1])
+        closest2 = p * p + q * q
+        rim = closest2 < _DISK_LIMIT
+        r = np.sqrt(closest2)
+        f = np.divide(0.5 * (1 - r), np.sqrt(radius2[exterior]) - r, out=np.zeros_like(r), where=rim)
+        u[exterior] = np.where(rim, p + (u[exterior] - p) * f, 0)
+        v[exterior] = np.where(rim, q + (v[exterior] - q) * f, 0)
+        sin2 = (u * u + v * v) * sine * sine
+        radial = 2 * sine * np.sqrt(np.maximum(0, 1 - sin2))
+        h, t, z = radial * u, radial * v, 1 - 2 * sin2
+    return h[:, None] * basis[0] + t[:, None] * basis[1] + z[:, None] * basis[2]
+
+
+def _central_pixel(size: int) -> np.ndarray:
+    """Reproduce two global linspace edges even when a tile excludes the center."""
+    i = size // 2
+    return np.array([i, i + 1]) * (2 / size) - 1
+
+
 @dataclass(frozen=True, slots=True, init=False, eq=False)
 class Camera:
     """Orthographic view of a slab centered on a physical xyz position.
@@ -116,8 +194,67 @@ class Camera:
         camera._initialize(observer, normal, north, edges, depth, distance)
         return camera
 
+    @classmethod
+    def panorama(
+        cls, observer: Any, normal: Any, depth: Any, resolution: Any, *, north: Any = None, near: Any = 0.0
+    ) -> Camera:
+        """Cover the sphere in longitude and latitude around an observer.
+
+        The normal points toward longitude and latitude zero. Horizontal
+        edges span -pi to pi and vertical edges span -pi/2 to pi/2 in radians.
+        The radial interval runs from near to near + depth, in kpc.
+        """
+        return cls._wide(observer, normal, north, depth, resolution, near, None)
+
+    @classmethod
+    def fisheye(
+        cls,
+        observer: Any,
+        normal: Any,
+        depth: Any,
+        resolution: Any,
+        *,
+        fov: Any = 180.0,
+        north: Any = None,
+        near: Any = 0.0,
+    ) -> Camera:
+        """Use an equisolid-angle lens with a circular aperture of unit radius.
+
+        The full angular diameter is in degrees unless supplied with units.
+        Choose 180 for a hemisphere or 360 for the full sphere. At the rim
+        every detector cell overlapping the disk gets one interior ray and
+        its exact clipped solid angle. Excluded pixels have zero solid angle
+        and finite placeholder rays. Check valid_pixels before using raw rays.
+        """
+        angle = _coordinates(fov, "deg")
+        if angle.ndim or not 0 < angle <= 360 or 4 * np.sin(np.deg2rad(angle / 4)) ** 2 == 0:
+            raise ValueError("Supply a resolvable fisheye field angle in (0, 360] degrees.")
+        return cls._wide(observer, normal, north, depth, resolution, near, float(angle))
+
+    @classmethod
+    def _wide(
+        cls, observer: Any, normal: Any, north: Any, depth: Any, resolution: Any, near: Any, fov: float | None
+    ) -> Camera:
+        _check_mask(near)
+        distance = scalar_in_units(near, "kpc", "near")
+        if distance < 0:
+            raise ValueError("near must be nonnegative.")
+        width = (2 * np.pi, np.pi) if fov is None else (2.0, 2.0)
+        camera = cls.__new__(cls)
+        camera._initialize(observer, normal, north, _pixels(width, resolution), depth, distance, fov=fov, wide=True)
+        return camera
+
     def _initialize(
-        self, center: Any, normal: Any, north: Any, edges: tuple[np.ndarray, np.ndarray], depth: Any, near: float | None
+        self,
+        center: Any,
+        normal: Any,
+        north: Any,
+        edges: tuple[np.ndarray, np.ndarray],
+        depth: Any,
+        near: float | None,
+        *,
+        wide: bool = False,
+        fov: float | None = None,
     ) -> None:
         point = _coordinates(center, "kpc")
         if point.shape != (3,):
@@ -130,6 +267,14 @@ class Camera:
             raise ValueError("The far distance must be finite and greater than near.")
         axis, x, y = _camera(normal, north)
         unit = "kpc" if near is None else "1"
+        projection = "orthographic" if near is None else "perspective"
+        if wide:
+            # A nearly parallel north can lose orthogonality when taking
+            # the first cross product. Complete the frame from its vertical.
+            y = _unit_vector(y)
+            x = np.cross(y, axis)
+            projection = "panorama" if fov is None else "fisheye"
+            unit = "rad" if fov is None else "1"
         bounds = (SimArray(edges[0], unit), SimArray(edges[1], unit))
         for array in (point, axis, x, y, *bounds):
             array.flags.writeable = False
@@ -140,7 +285,7 @@ class Camera:
         object.__setattr__(self, "edges", bounds)
         object.__setattr__(self, "depth", length)
         object.__setattr__(self, "near", 0.0 if near is None else near)
-        object.__setattr__(self, "projection", "orthographic" if near is None else "perspective")
+        object.__setattr__(self, "projection", projection)
         # Preserve the input directions before normalization. Re-orthogonalizing
         # a rounded basis can move a ray to the other side of a cell face.
         recipe = (
@@ -152,12 +297,26 @@ class Camera:
             length,
             near,
         )
-        object.__setattr__(self, "_recipe", recipe)
+        object.__setattr__(self, "_recipe", (*recipe, projection, fov) if wide else recipe)
+
+    @property
+    def fov(self) -> float:
+        """Full angular diameter of a fisheye lens in degrees."""
+        if self.projection != "fisheye":
+            raise AttributeError("Only a fisheye camera has a circular field angle.")
+        return float(self._recipe[8])
 
     @classmethod
     def _from_recipe(cls, recipe: tuple[Any, ...]) -> Camera:
         """Rebuild a physical view from compact, unit-normalized settings."""
-        center, normal, north, width, resolution, depth, near = recipe
+        center, normal, north, width, resolution, depth, near, *lens = recipe
+        if lens:
+            projection, fov = lens
+            if projection == "panorama" and fov is None and tuple(width) == (2 * np.pi, np.pi):
+                return cls.panorama(center, normal, depth, resolution, north=north, near=near)
+            if projection == "fisheye" and type(fov) in (int, float) and tuple(width) == (2.0, 2.0):
+                return cls.fisheye(center, normal, depth, resolution, north=north, near=near, fov=fov)
+            raise ValueError("Invalid wide-camera parameters.")
         if near is not None:
             near = scalar_in_units(near, "kpc", "near")
             if near < 0:
@@ -169,11 +328,12 @@ class Camera:
     def to_dict(self) -> dict[str, Any]:
         """Return compact JSON-compatible parameters for exactly replaying these rays.
 
-        Positions and depths are in kpc. Width is the physical span for a slab
-        and the dimensionless tangent-plane span for a perspective view.
+        Positions and depths are in kpc. Width gives the detector span in
+        kpc for slabs, radians for panoramas, tangent coordinates for
+        perspective, and aperture radii for fisheye. Fisheye fov is in degrees.
         The original normal and north avoid round-off from normalizing twice.
         """
-        center, normal, north, width, resolution, depth, near = self._recipe
+        center, normal, north, width, resolution, depth, near = self._recipe[:7]
         return {
             "version": 1,
             "projection": self.projection,
@@ -184,21 +344,25 @@ class Camera:
             "resolution": resolution,
             "depth": depth,
             "near": near,
+            **({"fov": self.fov} if self.projection == "fisheye" else {}),
         }
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Camera:
         """Restore and validate parameters produced by to_dict."""
         keys = ("center", "normal", "north", "width", "resolution", "depth", "near")
+        fish = isinstance(data, dict) and data.get("projection") == "fisheye"
+        extra = {"fov"} if fish else set()
         if (
             not isinstance(data, dict)
-            or data.keys() != {"version", "projection", *keys}
+            or data.keys() != {"version", "projection", *keys, *extra}
             or type(data["version"]) is not int
             or data["version"] != 1
         ):
             raise ValueError("Expected a version 1 camera description.")
         projection = "orthographic" if data["near"] is None else "perspective"
-        if data["projection"] != projection:
+        wide = data["projection"] in ("panorama", "fisheye")
+        if (wide and data["near"] is None) or (not wide and data["projection"] != projection):
             raise ValueError("Camera projection does not match its near distance.")
         # Mixed Boolean / numeric lists otherwise silently become numbers
         # during NumPy conversion. Only accept the normalized JSON shape.
@@ -216,12 +380,41 @@ class Camera:
             data["near"] is not None and type(data["near"]) not in (int, float)
         ):
             raise ValueError("Expected numeric camera distances in kpc.")
-        return cls._from_recipe(tuple(data[key] for key in keys))
+        recipe = tuple(data[key] for key in keys)
+        return cls._from_recipe((*recipe, data["projection"], data.get("fov")) if wide else recipe)
 
     @property
     def resolution(self) -> tuple[int, int]:
         """Return the horizontal and vertical pixel counts."""
         return len(self.edges[0]) - 1, len(self.edges[1]) - 1
+
+    @property
+    def valid_pixels(self) -> np.ndarray:
+        """Pixels with nonzero detector area in horizontal, vertical order."""
+        if self.projection == "fisheye":
+            return _disk_pixels(*map(np.asarray, self.edges))
+        return np.ones(self.resolution, dtype=bool)
+
+    @property
+    def solid_angle(self) -> SimArray:
+        """Solid angle per radial pixel in sr, in horizontal, vertical order."""
+        x, y = map(np.asarray, self.edges)
+        if self.projection == "panorama":
+            area = np.outer(np.diff(x), np.diff(np.sin(y)))
+        elif self.projection == "fisheye":
+            area = _disk_area(x, y) * (4 * np.sin(np.deg2rad(self.fov / 4)) ** 2)
+        elif self.projection == "perspective":
+            # Exact solid angle of a rectangular pixel in the tangent plane.
+            primitive = np.arctan2(x[:, None] * y[None, :], np.sqrt(1 + x[:, None] ** 2 + y[None, :] ** 2))
+            area = np.diff(np.diff(primitive, axis=0), axis=1)
+        else:
+            raise ValueError("Solid angles require a radial camera.")
+        positive = area > 0
+        if self.projection == "fisheye":
+            positive |= ~self.valid_pixels
+        if not np.all(positive):
+            raise ValueError("Pixel solid angles are unresolved. Reduce the field of view or resolution.")
+        return SimArray(area, "sr", copy=False)
 
     def rays(self, first: int = 0, stop: int | None = None) -> tuple[np.ndarray, np.ndarray]:
         """Return near and far xyz endpoints in kpc for a C-order range of pixels."""
@@ -232,16 +425,32 @@ class Camera:
             0 <= first <= stop <= nx * ny
         ):
             raise ValueError("Supply a valid integer range of pixels.")
-        i, j = np.divmod(np.arange(int(first), int(stop)), ny)
         x, y = map(np.asarray, self.edges)
-        u, v = ((x[i] + x[i + 1]) / 2)[:, None], ((y[j] + y[j + 1]) / 2)[:, None]
+        wide = self.projection in ("panorama", "fisheye")
+        if not wide:
+            i, j = np.divmod(np.arange(int(first), int(stop)), ny)
+            u, v = ((x[i] + x[i + 1]) / 2)[:, None], ((y[j] + y[j + 1]) / 2)[:, None]
         with np.errstate(over="ignore", invalid="ignore"):
             if self.projection == "orthographic":
                 pos = self.center + self.horizontal * u + self.vertical * v
                 half = self.depth * self.normal / 2
                 start, end = pos - half, pos + half
             else:
-                direction = self._directions(u, v)
+                if wide:
+                    sine = float(np.sin(np.deg2rad(self.fov / 4))) if self.projection == "fisheye" else 0.0
+                    basis = np.stack([self.horizontal, self.vertical, self.normal])
+                    direction = _wide_directions(x, y, basis, int(first), int(stop), sine)
+                    if sine:
+                        # The kernel uses the optical axis for empty pixels. On
+                        # even detectors that ray can leave a bounded mesh when
+                        # all illuminated rays fit. Duplicate a real central ray
+                        # instead, including for batches with no valid pixels.
+                        axial = np.all(direction == self.normal, axis=1)
+                        if np.any(axial):
+                            a, b = map(_central_pixel, self._recipe[4])
+                            direction[axial] = _wide_directions(a, b, basis, 0, 1, sine)[0]
+                else:
+                    direction = self._directions(u, v)
                 start = self.center + self.near * direction
                 end = self.center + (self.near + self.depth) * direction
             distances = np.linalg.norm(end - start, axis=1)
@@ -262,15 +471,16 @@ class Camera:
             "horizontal": self.horizontal.copy(),
             "vertical": self.vertical.copy(),
         }
+        if self.projection != "orthographic":
+            result["solid_angle"] = self.solid_angle
         if self.projection == "perspective":
             x, y = map(np.asarray, self.edges)
-            # Exact solid angle of a rectangular pixel in the tangent plane.
-            primitive = np.arctan2(x[:, None] * y[None, :], np.sqrt(1 + x[:, None] ** 2 + y[None, :] ** 2))
-            solid_angle = np.diff(np.diff(primitive, axis=0), axis=1)
-            if not np.all(solid_angle > 0):
-                raise ValueError("Pixel solid angles are unresolved. Reduce the field of view or resolution.")
-            result["solid_angle"] = SimArray(solid_angle, "sr")
             result["angular_edges"] = tuple(SimArray(np.rad2deg(np.arctan(t)), "deg") for t in (x, y))
+        elif self.projection == "panorama":
+            result["angular_edges"] = tuple(e.in_units("deg") for e in self.edges)
+            result["valid_pixels"] = self.valid_pixels
+        elif self.projection == "fisheye":
+            result.update(valid_pixels=self.valid_pixels, fov=SimArray(self.fov, "deg"))
         return result
 
     def metadata(self) -> dict[str, Any]:
@@ -279,7 +489,7 @@ class Camera:
         result.update(
             center=SimArray(self.center.copy(), "kpc"), depth=SimArray(self.depth, "kpc"), projection=self.projection
         )
-        if self.projection == "perspective":
+        if self.projection != "orthographic":
             result.update(observer=result["center"], near=SimArray(self.near, "kpc"))
         return result
 

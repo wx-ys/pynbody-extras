@@ -33,3 +33,7 @@ The benchmark excludes source construction. Tracemalloc excludes untracked nativ
 ### Final checks
 
 Windows equivalents of `make check` and `make test-all` passed. The fast run had 4,574 passes and 66 deselections. The complete suite had 4,640 passes in 267.40 seconds. The ten existing warnings concern SQLite WAL and an empty particle selection. Eight package guide checks and the bilingual index validation passed. The guide's code produced three physical observations and five display frames. Ready for human review.
+
+## 2026-12-22 — Merge
+
+Merged [#99](https://github.com/wx-ys/pynbody-extras/pull/99) as `15b00fe17c8a7818b22a7611ccb25c7787349448`. Follow-up work on shared camera sampling and tracking is recorded in [FEAT-0058](../FEAT-0058/en.md).

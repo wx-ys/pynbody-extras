@@ -351,7 +351,11 @@ def _project_grid(
             break
         output = {k: values[first:stop] for k, values in maps.items()}
         _image_batch(source, data, weight, start, end, output, kernel=kernel, trace=trace)
-    return {
-        **camera.metadata(),
-        **{key: SimArray(values.reshape(shape), u[key], copy=False) for key, values in maps.items()},
-    }
+    metadata = camera.metadata()
+    if camera.projection == "fisheye":
+        excluded = ~metadata["valid_pixels"].ravel()
+        for key, array in maps.items():
+            array[excluded] = (
+                0 if key in ("coverage", "valid_length", "geometric_length", "weight_integral") else np.nan
+            )
+    return {**metadata, **{key: SimArray(values.reshape(shape), u[key], copy=False) for key, values in maps.items()}}

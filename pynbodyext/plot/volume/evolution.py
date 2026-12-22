@@ -1,18 +1,17 @@
 """Synchronize camera poses with physical snapshot times and blend linear images."""
 
-from bisect import bisect_left
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
-from math import isfinite, ulp
+from math import isfinite
 from typing import Any, ClassVar, Self
 
 import numpy as np
-from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.util.arrays import scalar_in_units
 from pynbodyext.util.camera import Camera
 
+from ._time import _explicit, _frame_count, _gyr, _schedule, _Tick, _vector
 from .animation import CameraPath, Renderable
 from .render import RenderResult
 from .transfer import TransferFunction
@@ -20,7 +19,6 @@ from .transfer import TransferFunction
 __all__ = ["CameraSample", "CameraTimeline", "EvolutionFrame", "VolumeSequence"]
 
 _Source = Renderable | Callable[[], Renderable]
-_Tick = tuple[float, int, int, float]
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -74,83 +72,6 @@ class EvolutionFrame(RenderResult):
     def is_snapshot(self) -> bool:
         """Whether the frame comes directly from a single snapshot."""
         return self.source_indices[0] == self.source_indices[1]
-
-
-def _gyr(value: Any) -> Any:
-    """Promote SimArray times before conversion, while the unit is still available."""
-    if np.ma.isMaskedArray(value):
-        raise ValueError("Times cannot be masked.")
-    if isinstance(value, SimArray) and units.has_unit(value):
-        if value.dtype.kind not in "iuf":
-            raise ValueError("Supply real-valued times.")
-        # A float32 conversion can move exact endpoints outside the schedule.
-        return np.asarray(value.astype(float, copy=False).in_units("Gyr"))
-    return value
-
-
-def _vector(times: Iterable[Any]) -> Iterable[Any]:
-    if isinstance(times, (str, bytes)) or (isinstance(times, np.ndarray) and times.ndim != 1):
-        raise ValueError("Supply a one-dimensional time vector.")
-    return _gyr(times)
-
-
-def _bracket(times: tuple[float, ...], time: float, tolerance: float | None = None) -> _Tick:
-    right = bisect_left(times, time)
-    left = max(0, right - 1)
-    nearest = min((left, min(right, len(times) - 1)), key=lambda i: abs(times[i] - time))
-    if tolerance is None:
-        # Explicit times can differ by a few ULPs after unit conversion.
-        tolerance = 4 * max(ulp(times[nearest]), ulp(time))
-    if 0 < right < len(times) and times[right] - times[left] <= 4 * tolerance:
-        # At this scale even a midpoint could be mistaken for an endpoint.
-        tolerance = 0.0
-    if abs(times[nearest] - time) <= tolerance:
-        return times[nearest], nearest, nearest, 0.0
-    if right == 0 or right == len(times):
-        raise ValueError("Output times must lie within the snapshot interval.")
-    fraction = (time - times[left]) / (times[right] - times[left])
-    if not 0 < fraction < 1:
-        raise ValueError("The requested blend fraction is unresolved.")
-    return time, left, right, fraction
-
-
-def _explicit(times: tuple[float, ...], samples: Iterable[Any]) -> Iterator[_Tick]:
-    previous = -np.inf
-    for sample in _vector(samples):
-        t = scalar_in_units(_gyr(sample), "Gyr", "time")
-        if not isfinite(t):
-            raise ValueError("Output times must be finite.")
-        tick = _bracket(times, t)
-        if tick[0] <= previous:
-            raise ValueError("Output times must be strictly increasing.")
-        previous = tick[0]
-        yield tick
-
-
-def _schedule(times: tuple[float, ...], count: int | None) -> Iterator[_Tick]:
-    """Yield time, source indices and right weight without a dense timeline."""
-    if count is None:
-        for i, time in enumerate(times):
-            yield time, i, i, 0.0
-        return
-    start, stop = times[0], times[-1]
-    intervals = count - 1
-    spacing = (stop - start) / intervals
-    if not 0 < spacing < np.inf:
-        raise ValueError("The requested time grid is unresolved.")
-    # Grid arithmetic is limited by the endpoint precision, including when
-    # a relative-time sequence crosses zero. Never snap two ticks to one epoch.
-    tolerance = min(4 * max(ulp(start), ulp(stop)), spacing / 4)
-    previous = -np.inf
-    for k in range(intervals + 1):
-        time = stop if k == intervals else start + (stop - start) * (k / intervals)
-        if k < intervals and time >= stop:
-            raise ValueError("The requested time grid is unresolved. Reduce dissolve_frames.")
-        tick = _bracket(times, time, tolerance)
-        if tick[0] <= previous:
-            raise ValueError("The requested time grid is unresolved. Reduce dissolve_frames.")
-        previous = tick[0]
-        yield tick
 
 
 def _load(source: _Source) -> Renderable:
@@ -332,21 +253,9 @@ class CameraTimeline:
     ) -> None:
         if not isinstance(series, VolumeSequence) or not isinstance(camera, (Camera, CameraPath)):
             raise TypeError("Supply a VolumeSequence and a Camera or CameraPath.")
-        if dissolve_frames is not None:
-            if times is not None:
-                raise ValueError("Choose either times or dissolve_frames.")
-            if (
-                isinstance(dissolve_frames, (bool, np.timedelta64))
-                or not isinstance(dissolve_frames, (int, np.integer))
-                or dissolve_frames < 2
-            ):
-                raise ValueError("dissolve_frames must be an integer of at least two.")
-            if len(series) < 2:
-                raise ValueError("A cross-dissolve requires at least two snapshots.")
-            dissolve_frames = int(dissolve_frames)
         self._series = series
         self._camera = camera
-        self._count = dissolve_frames
+        self._count = _frame_count(dissolve_frames, times, len(series), "dissolve_frames")
         self._ticks = None if times is None else tuple(_explicit(series._times, times))
         if len(self) == 0:
             raise ValueError("Supply at least one output time.")

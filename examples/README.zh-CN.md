@@ -20,7 +20,24 @@ uv run --no-sync python examples/compare_galaxies.py
 三个脚本依次对应旧路径 `docs/database_quickstart.py`、`docs/branch_quickstart.py` 和
 `docs/galaxy_quickstart.py`。示例中的成员关系和红移仅用于演示。
 
-## 渲染 AREPO 快照
+## 星系跟拍与相机运动
+
+安装 `store` 扩展后，可以[自动跟拍合成星系盘](viz_tracking.py)，无需下载模拟数据。
+上排展示固定视野，方框标出下排相机的拍摄范围。相机跟随主分支 Study 测得的质心。
+脚本将三个快照的质心与按 SubLink 目录坐标查得的中心、按粒子 ID 追踪的示踪粒子位置
+进行比较，再从临时数据库读取已保存的 Bin3D 体数据。
+
+```sh
+uv run --no-sync python examples/viz_tracking.py --output tracking.png
+```
+
+要在连续 121 个时刻[拍摄合成旋涡星系](viz_tracking_movie.py)，请将含 libx264
+的 FFmpeg 加入 PATH。脚本在每个物理时刻加载一个三维网格，分别用固定相机和
+沿 SubLink 主分支跟拍的相机投影。
+
+```sh
+uv run --no-sync python examples/viz_tracking_movie.py --output tracking.mp4
+```
 
 [合成体数据的移动视角](viz_timeline.py) 示例无需下载数据。上方的科学图测量三个
 物理时刻，下方五帧 RGB 含两个线性过渡帧。脚本将每个实际快照的渲染与同时
@@ -28,6 +45,15 @@ uv run --no-sync python examples/compare_galaxies.py
 
 ```sh
 uv run --no-sync python examples/viz_timeline.py --output timeline.png
+```
+
+## 渲染 AREPO 快照
+
+在 AGORA 恒星 z 坐标中位数处[检查 Voronoi 切片](viz_mesh.py)。中心射线比较同一批气体单元的原始值与梯度重建值。
+反距离加权图用于诊断，可能改变积分得到的质量。
+
+```sh
+uv run --no-sync python examples/viz_mesh.py testdata/arepo/agora_100.hdf5 --output mesh.png
 ```
 
 用同一台相机[观测 AGORA 气体盘](viz_observation.py)。将面密度、密度加权视向速度

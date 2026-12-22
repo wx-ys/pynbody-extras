@@ -22,7 +22,26 @@ These replace `docs/database_quickstart.py`, `docs/branch_quickstart.py` and
 `docs/galaxy_quickstart.py` in the same order. The assigned memberships and redshifts
 are illustrative.
 
-## Render an AREPO snapshot
+## Track galaxies and move the camera
+
+[Track a synthetic disk](viz_tracking.py) across three snapshots with the
+`store` extra. The upper row shows a fixed field of view. Each rectangle
+marks the lower row's camera, centered on the mass measured by a branch
+Study. The script compares these centers with a SubLink catalogue lookup
+and a tracer identified by particle ID. It reads the saved Bin3D volumes
+from a temporary database. No simulation download is needed.
+
+```sh
+uv run --no-sync python examples/viz_tracking.py --output tracking.png
+```
+
+To [film an analytic spiral](viz_tracking_movie.py) at 121 successive epochs,
+put FFmpeg with libx264 on PATH. The script loads a 3-D grid at each
+physical time and projects it through a fixed camera and a SubLink follow camera.
+
+```sh
+uv run --no-sync python examples/viz_tracking_movie.py --output tracking.mp4
+```
 
 Try [a moving camera on synthetic volumes](viz_timeline.py) with no data download.
 The upper maps measure three physical epochs. The five RGB views include two
@@ -31,6 +50,16 @@ single observation with simultaneous physical projections.
 
 ```sh
 uv run --no-sync python examples/viz_timeline.py --output timeline.png
+```
+
+## Render an AREPO snapshot
+
+[Inspect a Voronoi slice](viz_mesh.py) at the median stellar z coordinate in the AGORA example.
+The central ray samples the same gas with and without gradients. The inverse distance
+map is a diagnostic and can change the integrated mass.
+
+```sh
+uv run --no-sync python examples/viz_mesh.py testdata/arepo/agora_100.hdf5 --output mesh.png
 ```
 
 [Observe the AGORA disk](viz_observation.py) with one camera. Save surface density,

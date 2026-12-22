@@ -97,6 +97,62 @@ There are three measured outputs at 0, 40 and 100 Myr and five display frames. T
 - With loaders, the moving view keeps at most the two contributing scenes. Fixed camera and transfer can reuse linear images. Use `movie.render(lambda sample: tf)` for per-sample transfer settings. The callback runs once for both sides. Recompute camera-dependent fields such as line-of-sight velocity when changing orientation.
 - `series.render(path, tf, times=...)` directly streams the same display frames. `series.render(cam, tf)` keeps the camera fixed. `path.render(scene, tf)` keeps the volume fixed. CameraPath and EvolutionFrame keep their existing storage formats. Keep the pinned input list separately for replay.
 
+## Camera keys and galaxy tracking
+
+```python
+from pynbody.array import SimArray
+from pynbodyext import viz
+
+wide = viz.Camera((0, 0, 0), (0, 0, 1), 30, 20, 512)
+close = viz.Camera((4, 1, 0), (0, -1, 1), 8, 12, 512)
+ticks = SimArray([0, 25, 50, 75, 100], "Myr")
+path = viz.CameraPath.keyframes(
+    [wide, close], key_times=SimArray([0, 100], "Myr"), times=ticks, easing="smooth"
+)
+```
+
+Use `series.timeline(path, times=ticks)` for a series covering the interval. Alternatively supply increasing `(time, camera)` pairs and `frames=120` for uniform sampling. Keep the projection and resolution fixed. Positions, lens angles or widths and depth follow the same eased fraction. Orientations take the shortest rotation including roll. Exact keys retain the original cameras. Easing options are `linear`, `smooth` and `quadratic_inout`. Pass a unit-bearing vector directly to `key_times` to preserve its units. Supply `targets` when every key already points at its target. Use `CameraPath.look_at(template, observers, targets)` to build those poses without a roll jump at the pole.
+
+The [tracking example](../../examples/viz_tracking.py) builds a branch Study with a `CenPos` center and a smoothed Bin3D density. With an open Database, its collected table and a snapshot-to-time mapping, replay the pinned measurements as follows.
+
+```python
+track = viz.GalaxyTrack.from_study(
+    table, center="center", times=times_by_snapshot, volume="density"
+)
+for part in track.segments():
+    movie = part.timeline(close, db=db)
+    for pose, observation in viz.observe_timeline(movie, viz.view(close).integral()):
+        print(pose.time, observation.image("values").units)
+```
+
+- `GalaxyTrack.from_sublink(tree, (99, 7), centers=centers, times=times_by_snapshot)` follows the main branch. Supply a mapping or callback keyed by **(snapshot, SubfindID)**. `GalaxyTrack.from_particles(trajectories, 42, times=times_by_snapshot)` selects one exact particle ID. A tracer can leave the galaxy.
+- `track.timeline(close, sources)` accepts a mapping from snapshot number to measured scene or zero-argument loader. Pass `db=db` for pinned references. A live Study collects existing results and may decode them up front. Playback loads pinned volumes on demand. Preserve the database, files, input identities and physical times for replay.
+- Coordinates are physical kpc and times are Gyr by default. Provide increasing times in snapshot order. Convert a time vector to Gyr before building a dictionary from its elements. Indexing a SimArray may drop the unit. Inspect `track.reasons` for absent targets. `segments(max_snapshot_gap=1)` also cuts between nonconsecutive snapshot numbers. A missing center is never extrapolated. With explicit constant `boxsize`, displacements are unwrapped by the shortest step per axis. This assumes motion below half a box between samples and matching periodic scenes or realigned coordinates.
+- `track.path(close, frames=120)` samples poses only. By default the camera places the target at mid-depth. For a radial camera use e.g. `offset=(0, -6, 2), look_at=True`. Keep its distance inside the radial interval. `track.timeline(..., dissolve_frames=120)` creates a display sequence. Include each measured time explicitly when extracting science maps.
+
+## Detector tiles and mesh inspection
+
+For a measured volume `gas` with field `rho`, choose an observer in the same coordinates. This example writes two tiles, closes the file and continues with the remaining fourteen.
+
+```python
+sky = viz.Camera.panorama((0, 0, 0), (0, 0, 1), 20, (1024, 512))
+lens = viz.Camera.fisheye((0, 0, 0), (0, 0, 1), 20, 512, fov=180)
+request = viz.view(sky).integral("rho").coverage("rho")
+job = viz.write_tiles("sky.h5", gas, request, tile_shape=(128, 256), max_tiles=2)
+print(job.completed, job.total)
+job = viz.write_tiles("sky.h5", gas, request, tile_shape=(128, 256), resume=True)
+result = viz.read_tiles(job.path)
+column = result.image("rho")
+profile = viz.ray_profile(gas, sky, pixel=(512, 256), fields=["rho"])
+plane = viz.mesh_slice(gas, sky, field="rho", depth="10 kpc")
+```
+
+`resolution`, `pixel`, `valid_pixels` and radial `solid_angle` use (x, y) order. Image arrays and `tile_shape` use (rows, columns). Use `sky.solid_angle.T` with an image. Panoramas cover 4π sr. The equisolid fisheye covers a hemisphere at 180° and the full sphere at 360°. Each intersecting rim pixel has one interior ray and its clipped solid angle. Excluded pixels have zero coverage, zero RGB, unit transmittance and NaN scientific values. Mask raw rays with `valid_pixels`.
+
+Use a single writer on a trusted file. New writes require a new path. Resumption checks the View, layout and a content digest of the source, including fitted gradients and stars. A scan of input buffers is required per call. Tiling bounds detector memory while retaining the full source and index. Stellar footprints are distributed globally before tiling. Each tile is flushed before it is marked complete. This supports orderly interruption and readable partial files, with no guarantee of repair after HDF5 corruption. `viz.HDF5Storage(job.path.parent).read(job.as_ref())` verifies a completed file and returns the same Observation. Keep that version immutable.
+
+`profile` gives entry and exit points, lengths, midpoint depths, samples and original values along one ray. Depth starts at the near endpoint. `plane.overlay(rgb, alpha=0.6)` draws sampled cell boundaries on a copy of a matching display image. Compare `method="cell"` with `"reconstructed"` or, for Voronoi data, `"idw"`. IDW is inverse distance weighting over nearby generators. It preserves constants but can bias linear fields and integrated mass. Use the original observation for quantitative projections.
+
 ## Store large results
 
 Use an identified input such as a gas selection loaded from a snapshot. Choose bounds and camera coordinates for that snapshot. The [Database guide](../database/README.md) covers identities and discovery.

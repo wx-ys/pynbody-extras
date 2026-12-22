@@ -18,6 +18,9 @@ from pynbodyext.plot.volume import MultibandImage, RenderResult
 from pynbodyext.properties import read_fields, write_fields
 from pynbodyext.util.arrays import unit_label_for_storage
 
+from . import tiles
+from ._hdf5 import _dataset
+
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
@@ -73,17 +76,6 @@ class _Reader(ValueCodec):
         return SimArray(values, data["units"], copy=False) if data["units"] is not None else values
 
 
-def _dataset(file: Any, name: str) -> Any:
-    import h5py
-
-    if not isinstance(file.get(name, getlink=True), h5py.HardLink):
-        raise ValueError("Expected a local dataset.")
-    ds = file[name]
-    if not isinstance(ds, h5py.Dataset) or ds.is_virtual or ds.external or ds.dtype.kind not in "biufc":
-        raise ValueError("Expected an embedded numerical dataset.")
-    return ds
-
-
 def _grid_fields(value: VolumeData) -> tuple[str, ...]:
     return tuple(k for k in value if k not in _GEOMETRY)
 
@@ -132,6 +124,10 @@ def _read_data(path: Path, region: _Region | None, fields: Sequence[str] | None)
     with h5py.File(path, "r") as f:
         if not f.attrs.get("complete", False):
             raise ValueError("Incomplete HDF5 product.")
+        if f.attrs.get("viz_format") == tiles._FORMAT:
+            if fields is not None or region is not None:
+                raise ValueError("Read a complete tiled observation.")
+            return tiles._read_tiles(f)
         if f.attrs.get("viz_format") == _FORMAT:
             if fields is not None:
                 raise ValueError("Field selection requires a Cartesian grid.")
