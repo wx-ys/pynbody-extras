@@ -1,0 +1,19 @@
+{
+  "id": "FEAT-0062",
+  "type": "feature",
+  "status": "review",
+  "title_en": "Inspect AREPO regions and compose quantitative observation panels",
+  "title_zh": "检查 AREPO 区域并组合定量观测图",
+  "owner": "",
+  "issue": 0,
+  "created": "2026-12-23",
+  "updated": "2026-12-23",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": ["FEAT-0043", "FEAT-0057", "FEAT-0058", "FEAT-0061"],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

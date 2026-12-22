@@ -148,6 +148,7 @@ moments, axes = result.value["frame"]
 | --- | --- | --- |
 | [bin_statistics.py](bin_statistics.py) | 同址极值和条件累计分布 | `ParticleExtrema`、`ConditionalDistribution`、`conditional_distribution`、`sample_at_extrema` |
 | [particle_chunks.py](particle_chunks.py) | 分块读取粒子并归并固定分箱剖面 | `ChunkedProfile`、`chunked_profile`、`iter_particle_chunks`、`iter_hdf5_particles` |
+| [arepo.py](arepo.py) | [检查宇宙学 AREPO 快照并按区域读取](../../docs/arepo.zh-CN.md) | `ArepoSnapshot`、`inspect_arepo`、`iter_arepo_particles` |
 | [products.py](products.py) | 多维数据分块、FITS 导出和功率谱 | `write_product`、`read_product`、`iter_product_chunks`、`reduce_product`、`write_fits`、`PowerSpectrum`、`power_spectrum` |
 | [field_products.py](field_products.py) | 多场 HDF5、FITS 和天球坐标 | `write_fields`、`read_fields`、`sky_coordinates` |
 | [lightcone.py](lightcone.py) | 光锥壳层、投影和路径覆盖率 | `lightcone_shells`、`lightcone_projection` |

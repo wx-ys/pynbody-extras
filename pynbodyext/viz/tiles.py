@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from copy import copy
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any
+from typing import Any, overload
 
 import numpy as np
 from pynbody import units
@@ -235,15 +235,21 @@ def write_tiles(
         return TileProgress(path, count, completed.size)
 
 
-def _read_tiles(f: Any) -> Observation:
+def _header(f: Any) -> tuple[View, str]:
     if f.attrs.get("viz_format") != _FORMAT:
         raise ValueError("Expected a tiled observation.")
     if not f.attrs.get("complete", False):
         raise ValueError("Incomplete tiled observation.")
     settings = json.loads(f.attrs["settings"])
     request = View.from_dict(settings["request"])
-    if not np.all(_layout(f, request, *settings["tile_shape"])[...]):
+    completed = _layout(f, request, *settings["tile_shape"])
+    if not all(np.all(completed[part]) for part in completed.iter_chunks()):
         raise ValueError("Incomplete tiled observation.")
+    return request, settings["geometry"]
+
+
+def _read_tiles(f: Any) -> Observation:
+    request, geometry = _header(f)
     camera = request.camera
     x, y = camera.edges
     images = {}
@@ -270,7 +276,7 @@ def _read_tiles(f: Any) -> Observation:
         images=images,
         projections=request.projections,
         camera=camera.to_dict(),
-        geometry=settings["geometry"],
+        geometry=geometry,
         transfer=request.transfer.to_dict() if request.transfer is not None else None,
         bands=frame.multiband(request.bands) if frame is not None else None,
         coverage=frame.coverage if frame is not None else None,
@@ -278,9 +284,159 @@ def _read_tiles(f: Any) -> Observation:
     )
 
 
-def read_tiles(path: str | Path) -> Observation:
-    """Assemble a completed detector as one ordinary Observation."""
+@dataclass(frozen=True, eq=False)
+class TileWindow:
+    """Selected maps or linear bands in image order, with the original detector.
+
+    Level zero retains each pixel. Higher levels display the lower-left
+    sample in each block, including truncated blocks at the image edge.
+    Use pixel() to recover the original detector index of that sample.
+    """
+
+    camera: Camera
+    geometry: str
+    region: tuple[slice, slice]
+    level: int
+    images: dict[str, ImageData]
+    bands: dict[str, ImageData]
+
+    def image(self, name: str) -> ImageData:
+        return self.images[name]
+
+    def band(self, name: str) -> ImageData:
+        return self.bands[name]
+
+    def pixel(self, x: int, y: int) -> tuple[int, int]:
+        """Convert a local display index to a global detector (x, y) index."""
+
+        def index(i: int, part: slice) -> int:
+            if isinstance(i, (bool, np.timedelta64)) or not isinstance(i, (int, np.integer)) or i < 0:
+                raise ValueError("Expected a nonnegative integer pixel index.")
+            original = part.start + int(i) * (1 << self.level)
+            if original >= part.stop:
+                raise ValueError("Pixel lies outside this detector window.")
+            return original
+
+        return index(x, self.region[1]), index(y, self.region[0])
+
+
+def _window(
+    f: Any, region: tuple[slice, ...] | None, fields: Sequence[str] | None, bands: Sequence[str] | None, level: int
+) -> TileWindow:
+    request, geometry = _header(f)
+    camera = request.camera
+    nx, ny = camera.resolution
+    if region is None:
+        region = (slice(None), slice(None))
+    if len(region) != 2 or any(not isinstance(s, slice) or s.step not in (None, 1) for s in region):
+        raise ValueError("Use two forward slices in (row, column) order.")
+    if isinstance(level, (bool, np.timedelta64)) or not isinstance(level, (int, np.integer)) or not 0 <= level <= 62:
+        raise ValueError("Choose an integer preview level from 0 to 62.")
+    step = 1 << int(level)
+
+    def axis(s: slice, n: int, edges: np.ndarray) -> tuple[slice, np.ndarray]:
+        lo, hi, _ = s.indices(n)
+        if lo >= hi:
+            raise ValueError("Choose a nonempty detector window.")
+        return slice(lo, hi, step if step > 1 else None), np.r_[np.asarray(edges)[lo:hi:step], float(edges[hi])]
+
+    rows, y = axis(region[0], ny, camera.edges[1])
+    cols, x = axis(region[1], nx, camera.edges[0])
+    idx = {name: i for i, (name, *_) in enumerate(request.projections)}
+    rgb = request.bands if request.transfer is not None else ()
+    if fields is None and bands is None:
+        fields, bands = tuple(idx), rgb
+    for names, available in ((fields, idx), (bands, rgb)):
+        if names is not None and (
+            isinstance(names, str) or len(set(names)) != len(names) or any(key not in available for key in names)
+        ):
+            raise ValueError("Choose distinct available map names or band names.")
+    if not fields and not bands:
+        raise ValueError("Select at least one output.")
+
+    def image(values: np.ndarray, label: str, unit: Any = None) -> ImageData:
+        return ImageData(
+            data=values,
+            x_edges=x,
+            y_edges=y,
+            x_units=camera.edges[0].units,
+            y_units=camera.edges[1].units,
+            x_label=camera.axes[0],
+            y_label=camera.axes[1],
+            label=label,
+            units=unit,
+        )
+
+    images = {}
+    for name in fields or ():
+        ds = _dataset(f, f"map_{idx[name]}")
+        unit = ds.attrs["units"]
+        images[name] = image(
+            ds[rows, cols], request.projections[idx[name]][1], units.Unit(unit) if unit else units.NoUnit()
+        )
+    channels = {name: image(_dataset(f, "rgb")[rows, cols, rgb.index(name)], name) for name in bands or ()}
+    return TileWindow(
+        camera, geometry, (slice(rows.start, rows.stop), slice(cols.start, cols.stop)), int(level), images, channels
+    )
+
+
+@overload
+def read_tiles(
+    path: str | Path, *, fields: None = ..., bands: None = ..., region: None = ..., level: None = ...
+) -> Observation: ...
+
+
+@overload
+def read_tiles(
+    path: str | Path,
+    *,
+    fields: Sequence[str],
+    bands: Sequence[str] | None = ...,
+    region: tuple[slice, slice] | None = ...,
+    level: int | None = ...,
+) -> TileWindow: ...
+
+
+@overload
+def read_tiles(
+    path: str | Path,
+    *,
+    fields: None = ...,
+    bands: Sequence[str],
+    region: tuple[slice, slice] | None = ...,
+    level: int | None = ...,
+) -> TileWindow: ...
+
+
+@overload
+def read_tiles(
+    path: str | Path, *, fields: None = ..., bands: None = ..., region: tuple[slice, slice], level: int | None = ...
+) -> TileWindow: ...
+
+
+@overload
+def read_tiles(
+    path: str | Path, *, fields: None = ..., bands: None = ..., region: None = ..., level: int
+) -> TileWindow: ...
+
+
+def read_tiles(
+    path: str | Path,
+    *,
+    fields: Sequence[str] | None = None,
+    bands: Sequence[str] | None = None,
+    region: tuple[slice, slice] | None = None,
+    level: int | None = None,
+) -> Observation | TileWindow:
+    """Open a completed detector, optionally reading only selected datasets and pixels.
+
+    With no options this returns a full Observation as before. A selection
+    returns a TileWindow. Use region=(rows, columns) and level=0 for exact
+    pixel data. Higher levels subsample by 2**level for quick previews.
+    """
     import h5py
 
     with h5py.File(path, "r") as f:
-        return _read_tiles(f)
+        if fields is None and bands is None and region is None and level is None:
+            return _read_tiles(f)
+        return _window(f, region, fields, bands, 0 if level is None else level)

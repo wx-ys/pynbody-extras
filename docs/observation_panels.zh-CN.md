@@ -1,0 +1,111 @@
+# 对照实测图像并检查单条视线
+
+[English](observation_panels.md) · [可视化指南](../pynbodyext/viz/README.zh-CN.md) · [探测器物理](volume_rendering.zh-CN.md)
+
+`viz.panels` 绘制已测得的标量图。返回的 `PanelGrid` 管理整张图，每个显示字段对应一个 `Panel`。选择已有字段、修改配色或叠加标注都不会改变观测结果和计算签名。查询射线需要原始实测体数据，只追踪选中的视线。
+
+## 绘制旋转盘并检查一列气体
+
+合成示例采用 kpc 坐标，正交相机沿 +z 方向观察。两幅图分别表示密度沿视线的积分和密度加权平均温度。两个屏幕速度分量使用相同的密度权重。第三个坐标轴显示射线经过各单元时线段中点的局部密度。断言将其与原始三维数组对照。
+
+```python
+import numpy as np
+import matplotlib.pyplot as plt
+from pynbodyext import viz
+
+shape = (40, 32, 16)
+edges = tuple(np.arange(n + 1) - n / 2 for n in shape)
+x, y, z = np.indices(shape) + 0.5 - np.array(shape)[:, None, None, None] / 2
+rho = 1e7 * np.exp(-(x*x + y*y) / 90 - z*z / 8)
+gas = viz.grid(
+    {"rho": rho, "T": 1e4 + 300*z*z + 20*x*x, "vx": -6*y, "vy": 6*x},
+    axes=("x", "y", "z"),
+    edges=edges,
+    units={"rho": "Msol kpc^-3", "T": "K", "vx": "km s^-1", "vy": "km s^-1"},
+)
+cam = viz.Camera((0, 0, 0), (0, 0, 1), (40, 32), 16, (40, 32), north=(0, 1, 0))
+request = viz.view(cam).integral("rho", name="column")
+for field in ("T", "vx", "vy"):
+    request = request.mean(field, weight="rho", name=field)
+obs = viz.scene(gas).observe(request)
+
+fig, (a, b, trace) = plt.subplots(1, 3, figsize=(14, 4), layout="constrained")
+grid = viz.panels(
+    obs,
+    fields=["column", "T"],
+    axes={"column": a, "T": b},
+    styles={"column": {"cmap": "magma", "norm": "log"}, "T": "viridis"},
+)
+column = grid["column"]
+bar = column.scalebar("5 kpc", frameon=True)
+bar.patch.set_facecolor("#202637")
+column.text("z = 0")
+column.aperture("7 kpc", linestyle="--")
+column.vectors("vx", "vy", step=4)
+grid["T"].contour("column", levels=[1e7], colors="white")
+a.set_title("Gas surface density")
+b.set_title("Density-weighted temperature")
+link = grid.link_ray(gas, field="rho", pixel=(25, 17), ax=trace)
+np.testing.assert_allclose(link.profile.samples["rho"], rho[25, 17, :])
+fig.canvas.draw()
+```
+
+用 `fig.savefig("disc.png", dpi=160)` 保存静态图。使用交互式 Matplotlib 后端时，保留 `link` 引用，添加图层后调用 `plt.show()`。左键单击任一地图即可更新标记和剖面。无图形界面时，`link.select((x, y))` 可以执行相同的查询并返回 `RayProfile`。其中 `samples` 为中点采样，`cell_values` 为原始单元值。请使用生成观测时的实测体数据和参考系。单凭图像无法验证传入的体数据与原始数据相同。
+
+## 标出目标并显示投影流场
+
+以下代码接着旋转盘示例运行。断开联动后，最后一次查询的剖面仍然可见。
+
+```python
+column.particles([[3, 2, 1], [-5, -3, 0]], s=12, color="cyan")
+column.halos([[-5, -3, 0]], [1.4], edgecolor="cyan")
+grid["T"].streamlines("vx", "vy", density=0.45, linewidth=0.6)
+fig.canvas.draw()
+link.disconnect()
+```
+
+- `text` 的位置使用坐标轴内的相对坐标。`aperture` 接收探测器上的圆心和半径。`aperture` 与 `scalebar` 中的裸数值沿用图像坐标轴单位。两轴必须有明确的边界，并采用相同的物理长度单位。
+- `particles` 和 `halos` 接收形状为 `(n, 3)` 的三维世界坐标。每个晕对应一个半径。位置和晕半径的裸数值以 kpc 为单位。只绘制中心落在相机深度范围内及当前可见矩形内的目标。周期副本需显式提供。
+- `vectors(u, v)` 和 `streamlines(u, v)` 接收屏幕分量。若再传入第三个字段，则将三个笛卡尔分量投影到相机的水平轴和竖直轴。速度或磁场图应具有对齐的网格、相同的权重和有效样本。分量值统一到第一分量的单位。箭头间隔以像素计。流线要求均匀网格，并描述二维投影场，不能据此推断单个气体元的运动轨迹。
+- 物理图层和矢量叠加要求正交几何。广角探测器也能使用文字、已对齐的等值线和射线查询。若输入为按名称组织的 `ImageData`，显示三维目标或查询射线时需传入 `camera=cam`。适配器检查边界和单位，原始朝向和原点由调用者保证。对 `Observation` 使用其记录的相机。
+- 可通过 `grid.axes[name]` 或 `grid[name].artist` 调整 Matplotlib 对象。不指定 `axes` 时自动创建画布，可选 `ncols` 和 `figsize`。不等宽分箱自动选用 `pcolormesh`。若要自行管理色条，可设置 `colorbar=False`。
+
+## 在统一单位下比较字段
+
+对可直接比较的物理量使用同一种样式并指定 `shared=True`。未指定 `unit` 时，沿用第一张图的单位。共享色条按所有显示字段转换后的数值确定范围。对数归一化在自动确定上下限时只取有限正数。缺失单位与显式单位不能混用。仅在各面板独立设定色标时使用按字段配置的 `styles`。
+
+```python
+a = viz.ImageData(np.array([[10., 20.], [40., 30.]]), units="km s^-1")
+b = viz.ImageData(np.array([[15000., 35000.], [25000., 50000.]]), units="m s^-1")
+comparison = viz.panels(
+    {"early": a, "late": b},
+    shared=True,
+    unit="km s^-1",
+    style={"cmap": "viridis", "norm": "log"},
+)
+assert comparison["early"].artist.norm is comparison["late"].artist.norm
+np.testing.assert_allclose(comparison["late"].image.data[0, 0], 15.)
+```
+
+## 从裁剪预览定位到完整探测器
+
+继续使用示例中的 `gas` 和 `request`。HDF5 切片按行、列排列。抽样预览保留完整探测器几何。
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+with TemporaryDirectory() as folder:
+    path = Path(folder) / "maps.h5"
+    viz.write_tiles(path, gas, request, tile_shape=(8, 8))
+    window = viz.read_tiles(
+        path, fields=["column"], region=(slice(6, 23), slice(9, 33)), level=1
+    )
+preview = viz.panels(window, style={"cmap": "inferno", "norm": "log"})
+probe = preview.link_ray(gas, field="rho", pixel=(3, 2))
+assert probe.detector_pixel == (15, 10)
+np.testing.assert_allclose(probe.profile.samples["rho"], rho[15, 10, :])
+probe.disconnect()
+```
+
+第一级预览每隔两个像素取样，每个显示块使用左下角的样本。`probe.pixel` 是局部显示索引，`probe.detector_pixel` 对应完整分辨率的射线。十字标记位于实际采样像素的中心。定量分析应读取第零级或使用原始测量结果。若选中的窗口只含线性渲染波段，`panels` 会逐个绘制这些波段。

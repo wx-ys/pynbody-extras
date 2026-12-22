@@ -249,15 +249,22 @@ class VoronoiVolume:
         weight_field: str | None = None,
         batch_size: int = 4096,
     ) -> ImageData:
-        """Integrate a scalar, average it along the ray or return finite coverage.
+        """Project one physical statistic along each ray.
 
         Affine fields and weighted products are integrated within each cell,
         splitting at limiter bounds and weight zeros. Missing values do not
         contribute to coverage. A ray without any usable data has NaN integral
-        and mean. Image rows run from the lower edge upwards.
+        and mean. Extrema, peak depth and dispersion require piecewise constant
+        fields. Image rows run from the lower edge upwards.
         """
         if isinstance(batch_size, bool) or not isinstance(batch_size, (int, np.integer)) or batch_size < 1:
             raise ValueError("batch_size must be a positive integer.")
+        if statistic in ("std", "variance", "minimum", "maximum", "peak_depth", "weight_integral"):
+            from ._observation import observe
+
+            spec = (statistic, statistic, field, weight_field)
+            images, _ = observe(self, camera, (spec,), None, None, int(batch_size))
+            return images[statistic]
         values = self[field]
         weights = None if weight_field is None else np.asarray(self[weight_field])
         if statistic != "mean":
@@ -266,7 +273,9 @@ class VoronoiVolume:
         weight_model = self._gradients.get(weight_field) if weights is not None and weight_field is not None else None
         unit = {"integral": values.units * units.kpc, "coverage": units.Unit("1"), "mean": values.units}
         if statistic not in unit:
-            raise ValueError("Choose integral, coverage or mean.")
+            raise ValueError(
+                "Choose integral, coverage, mean, weight_integral, variance, std, minimum, maximum or peak_depth."
+            )
         nx, ny = camera.resolution
         output = np.full(nx * ny, np.nan)
         for first in range(0, len(output), int(batch_size)):

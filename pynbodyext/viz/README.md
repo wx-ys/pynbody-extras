@@ -35,6 +35,36 @@ Bare lengths are kpc. Give edges in the same order as the input dimensions. Supp
 
 The camera looks through four cells of unit depth with densities 1, 2, 3 and 4. Each pixel has column density 10 Msol/kpc². The weighted mean uses density times path length. `obs.image("rho_coverage")` measures the valid path fraction for that field. `obs.coverage` and `obs.transmittance` describe the optional render. Scientific projections are independent of RGB opacity. `obs.band("R")` is linear. Stretch only for display. `viz.View.from_dict(request.to_dict())` restores the settings, including the camera and transfer function.
 
+## Measure dispersion and locate peaks
+
+Use the [AREPO reader](../../docs/arepo.md) for a split snapshot. The [gas kinematics example](../../examples/viz_arepo.py) checks that excluded generators cannot affect the camera. For the Cartesian volume above, the densest cell spans depths 3 to 4 kpc. Its midpoint is 3.5 kpc from the near plane.
+
+```python
+from pynbody.array import SimArray
+
+request = (viz.view(cam)
+           .mean("temp", weight="rho")
+           .std("temp", weight="rho")
+           .weight_integral("temp", weight="rho")
+           .peak_depth("rho"))
+maps = viz.scene(volume).observe(request)
+np.testing.assert_allclose(maps.image("temp_weight_integral").data, 10.0)
+np.testing.assert_allclose(maps.image("rho_peak_depth").data, 3.5)
+panels = viz.panels(maps, fields=["temp_mean", "rho_peak_depth"])
+panels["temp_mean"].scalebar("2 kpc")
+
+curve = viz.transfer_profile(
+    tf, "rho", SimArray(np.linspace(0, 5, 101), "Msol kpc^-3"),
+    length="500 pc", samples=1.0 + z, bins=10,
+)
+axes = curve.draw()
+```
+
+- `minimum`, `maximum` and `peak_depth` use finite samples. Ties select the first maximal segment. Depth includes the distance before entering a finite domain.
+- `variance` and `std` are population moments weighted by path length and optionally a nonnegative field. `weight_integral` gives the denominator over the same valid samples, in kpc times weight units. A ray with no support has zero denominator and undefined moments. Voronoi gradient reconstructions support the denominator. Use piecewise constant inputs for dispersion and extrema.
+- `viz.scene(tree)` accepts a measured `LeafGrid`. It reuses the finite or periodic leaf traversal for projection, rendering and `viz.ray_profile`. Camera batches share the crossings. Traversal still runs per ray in Python. Rebuild the scene after changing the measurement. Leaf recipes and tiled writing are outside this adapter.
+- [Compare panels and link a ray](../../docs/observation_panels.md) to inspect velocities, particles and halo locations. A transfer scan uses increasing physical coordinates. For a multivariate transfer, supply each other input in `fixed` as a scalar with the appropriate units. Bare samples use the scan units. `log=True` requires positive scan coordinates. The RGB emission and grey opacity are per kpc. `rgb`, `transmittance` and `stellar_transmittance` describe one homogeneous slab. The optional histogram sums counts or sample weights within the scan range.
+
 ## Choose a source
 
 | Starting point | Entry point | Result |
@@ -153,6 +183,19 @@ Use a single writer on a trusted file. New writes require a new path. Resumption
 
 `profile` gives entry and exit points, lengths, midpoint depths, samples and original values along one ray. Depth starts at the near endpoint. `plane.overlay(rgb, alpha=0.6)` draws sampled cell boundaries on a copy of a matching display image. Compare `method="cell"` with `"reconstructed"` or, for Voronoi data, `"idw"`. IDW is inverse distance weighting over nearby generators. It preserves constants but can bias linear fields and integrated mass. Use the original observation for quantitative projections.
 
+### Browse a completed map
+
+```python
+cut = viz.read_tiles(job.path, fields=["rho"], region=(slice(80, 240), slice(96, 416)))
+assert cut.pixel(2, 3) == (98, 83)
+browser = viz.TileBrowser(job.path, "rho", max_side=512, cmap="magma")
+browser.ax.figure.colorbar(browser.artist, ax=browser.ax)
+```
+
+Region slices use row and column order. Omit all options to read the original Observation. Select maps with `fields` or linear bands with `bands`. A TileWindow retains the full camera. Level zero gives exact samples. Level *n* shows the lower-left sample of each block of side 2ⁿ pixels, with truncated final blocks. Reopen level zero before measuring. A preview can miss narrow peaks.
+
+Keep `browser` alive and use a Matplotlib interactive backend. Scroll to zoom at the cursor, or change the axes limits. The browser retains its initial color scale. Supply `vmin` and `vmax` to set an explicit range. `browser.window` holds the current preview. Call `browser.disconnect()` when finished. Keep the file unchanged while browsing. Each read validates tile completion and selects only the requested image data. HDF5 can still decode full storage chunks.
+
 ## Natural neighbors and DTFE
 
 Use a point sampler to inspect a scalar field or a mass estimate. For a quantitative density map, supply the mass at each generator and build a conservative Cartesian volume. This periodic example covers one box. Summing the columns with the pixel area recovers the input mass in solar masses.
@@ -255,7 +298,7 @@ with Database("analysis.sqlite", read_only=True, codec=storage) as db:
     again = viz.scene(db.fetch(ref)).project(cam)
 ```
 
-Default storage is inline. HDF5Storage externalizes eligible results starting at 64 MiB by default. Zero in this example also moves small products. Use `storage.write(volume)` and `storage.read(ref)` for standalone files without SQL. For numeric arrays use one forward, unit-stride slice per dimension. Cartesian volumes also support field selection and preserve cropped edges. A crop loses periodicity. Images, Voronoi products and observations are read in full.
+Default storage is inline. HDF5Storage externalizes eligible results starting at 64 MiB by default. Zero in this example also moves small products. Use `storage.write(volume)` and `storage.read(ref)` for standalone files without SQL. For numeric arrays use one forward, unit-stride slice per dimension. Cartesian volumes also support field selection and preserve cropped edges. A crop loses periodicity. Images, Voronoi products and untiled observations are read in full. Completed tiled observations also accept fields and a region, returning a TileWindow.
 
 Discovery uses metadata from newly saved or recovered results, including named Pipeline outputs. Use `viz.load(db, hit)` to read the selected output and `db.fetch(hit.ref)` to read the owning result. For an external Pipeline leaf, `viz.load(db, hit, region=...)` resolves the pinned output path and skips sibling files. `db.describe` works without the external files. Retain version references for historical results.
 

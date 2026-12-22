@@ -54,6 +54,19 @@ uv run --no-sync python examples/viz_timeline.py --output timeline.png
 
 ## Render an AREPO snapshot
 
+[Map gas kinematics](viz_arepo.py) in a periodic cosmological snapshot. Replace
+the example directory, center (physical kpc) and bulk velocity (km/s) with
+your own. The camera looks along `--normal` with projected `--north` up.
+The script checks that omitted Voronoi generators cannot reach the camera cube.
+It shows gas surface density, mean velocity, velocity dispersion and the
+midpoint of the first densest cell along each ray.
+
+```sh
+uv run --no-sync python examples/viz_arepo.py snapdir_099 --center 1000 2000 3000 --bulk 0 0 0 --normal 0 -1 0 --north 0 0 1 --width 22 --resolution 401 --output gas.png
+```
+
+Add `--tiles gas.h5` to write the six scientific maps to a new file. Use `viz.TileBrowser("gas.h5", "sigma_v")` to browse the line-of-sight dispersion.
+
 [Compare natural neighbors with DTFE](viz_interpolation.py) on a finite subset of the AGORA gas.
 The upper panels sample density at z = 0 relative to the stellar median.
 The lower panels integrate conservative density grids and check the recovered mass.

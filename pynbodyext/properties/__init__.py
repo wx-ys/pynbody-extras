@@ -10,6 +10,7 @@ from .abundance import AbundanceProfile
 from .accretion import BlackHoleAccretion, black_hole_accretion
 from .alignment import AlignedResults, ResultStack, align_results, stack_results
 from .apertures import GasAperture, gas_aperture
+from .arepo import ArepoSnapshot, inspect_arepo, iter_arepo_particles
 from .assembly import AssemblyHistory, FirstCrossing, InfallHistory, assembly_history, first_infall
 from .bar_pattern_speed import DehnenBar, DehnenResult
 from .bars import BarStructure, FourierModes, bar_structure
@@ -329,6 +330,9 @@ __all__ = [
     "density_velocity_spectrum",
     "velocity_spectrum",
     # Statistics and data products
+    "ArepoSnapshot",
+    "inspect_arepo",
+    "iter_arepo_particles",
     "ConditionalDistribution",
     "ParticleExtrema",
     "conditional_distribution",

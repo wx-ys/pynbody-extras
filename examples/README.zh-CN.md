@@ -49,6 +49,17 @@ uv run --no-sync python examples/viz_timeline.py --output timeline.png
 
 ## 渲染 AREPO 快照
 
+在周期宇宙学快照中[绘制气体运动学图](viz_arepo.py)。将示例目录、中心坐标（物理 kpc）
+和整体速度（km/s）替换为自己的数据。相机沿 `--normal` 方向观察，`--north` 的投影朝上。
+脚本检查筛选范围外的 Voronoi 生成点是否会影响相机覆盖的立方体，再绘制气体面密度、
+平均视向速度、视向速度弥散和每条射线上首个最高密度单元的穿越段中点深度。
+
+```sh
+uv run --no-sync python examples/viz_arepo.py snapdir_099 --center 1000 2000 3000 --bulk 0 0 0 --normal 0 -1 0 --north 0 0 1 --width 22 --resolution 401 --output gas.png
+```
+
+添加 `--tiles gas.h5` 可将六张科学量地图写入一个新文件。用 `viz.TileBrowser("gas.h5", "sigma_v")` 浏览视向速度弥散。
+
 在 AGORA 气体子区域[比较自然邻居与 DTFE](viz_interpolation.py)。上排在相对恒星坐标
 中位数 z = 0 处采样密度，下排对守恒密度网格做投影并校验回收的总质量。
 建议完整示例使用原生扩展。裁切区域会形成新的物理边界。
