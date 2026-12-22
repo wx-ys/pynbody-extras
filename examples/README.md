@@ -24,6 +24,16 @@ are illustrative.
 
 ## Render an AREPO snapshot
 
+[Observe the AGORA disk](viz_observation.py) with one camera. Save surface density,
+density-weighted line-of-sight velocity and linear RGB in SQLite and HDF5. Reopen
+the files and compare Gini measurements after a 450 pc PSF against replayed
+recipes. Use the `store` extra and a new output directory. See the
+[visualization guide](../pynbodyext/viz/README.md).
+
+```sh
+uv run --no-sync python examples/viz_observation.py --output agora-observation
+```
+
 [render_volume.py](render_volume.py) reads `testdata/arepo/agora_100.hdf5` and
 compares a surface density map with an ordered velocity rendering. See the
 [volume guide](../docs/volume_rendering.md) for units and viewing angles.

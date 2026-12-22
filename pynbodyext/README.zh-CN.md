@@ -13,6 +13,7 @@
 | 求引力势或加速度 | `pynbodyext.gravity` | [引力](gravity/README.zh-CN.md)与[原生实现](../cpp/README.zh-CN.md) |
 | 追踪前身星系并绘制并合树 | `SubLinkTree`、`plot_merger_tree` | [树拓扑](sublink.py)、[HDF5 读取](_sublink_io.py)与[绘图](plot/README.zh-CN.md) |
 | 处理和显示地图 | `ImageData` | [图像操作](plot/image/README.zh-CN.md) |
+| 观测模拟、数组和已存体数据 | `viz.scene`、`viz.view`、`viz.HDF5Storage` | [可视化](viz/README.zh-CN.md) |
 | 查找字段、匹配 ID 或检查原生扩展 | `get_array`、`match_ids`、`native_import_error` | [通用工具](util/README.zh-CN.md) |
 
 ## 追踪一次计算结果

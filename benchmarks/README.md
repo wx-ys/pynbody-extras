@@ -10,6 +10,7 @@
 | Do particle deposits, clumps, catalogue statistics and block reductions agree? | [deposition_and_groups.py](compare/deposition_and_groups.py) |
 | How do the five optional volume kernels affect AGORA views? | [volume.py](compare/volume.py) |
 | How much time do Cartesian and multiband operations take? | [volume_posts.py](compare/volume_posts.py) |
+| How fast is masked grid conversion for contiguous and reversed arrays? | [viz_arrays.py](compare/viz_arrays.py) |
 | How do journal modes and transaction sizes affect SQLite? | The [standalone CI script](../scripts/benchmark_sqlite.py) runs with the standard library alone. |
 
 ## Compare two checkouts

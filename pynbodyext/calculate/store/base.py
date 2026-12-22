@@ -43,7 +43,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 from pynbodyext.calculate.interfaces import is_stable_sim_identity
 from pynbodyext.calculate.result.signature import CalculatorSignature, calculator_from_signature
 
-from .codec import ValueCodec
+from .codec import ValueCodec, external_outputs
 from .identity import sim_identity_key
 
 if TYPE_CHECKING:
@@ -252,17 +252,20 @@ class ResultRecord:
                 "finished_at": result.provenance.finished_at,
             }
 
-        value = codec.encode(result.value)
-        # FULL keeps a named view of each output. A grid already present in
-        # the root mapping needs only a reference, including in nested pipelines.
-        grids = {path[0] for path, _ in codec.bin_outputs(value) if path} if result.named else set()
+        value = codec.encode_result(result.value)
+        # FULL keeps a named view of each output. Reuse grids and external
+        # products already present in the root, including in nested pipelines.
+        shared: set[str] = set()
+        if result.named:
+            shared.update(path[0] for path, _ in codec.bin_outputs(value) if path)
+            shared.update(path[0] for path, _ in external_outputs(value) if path)
         named: dict[str, dict[str, Any]] = {}
         for name, node in result.named.items():
             if node.record.stored_value and node.record.value is not None:
-                if name in grids and result.value.get(name) is node.record.value:
+                if name in shared and result.value.get(name) is node.record.value:
                     named[name] = {"__kind": "root_item_v1"}
                 else:
-                    named[name] = codec.encode(node.record.value)
+                    named[name] = codec.encode_result(node.record.value)
 
         return cls(
             schema=RESULT_STORE_SCHEMA,

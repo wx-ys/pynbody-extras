@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from math import cos, radians, remainder, sin
-from typing import Any, Protocol, Self, overload
+from typing import Any, Protocol, Self, overload, runtime_checkable
 
 import numpy as np
 
@@ -12,11 +12,12 @@ from pynbodyext.util.camera import Camera, _check_mask, _coordinates, _unit_vect
 from .render import RenderResult
 from .transfer import TransferFunction
 
-__all__ = ["CameraPath"]
+__all__ = ["CameraPath", "Renderable"]
 
 
-class _Scene(Protocol):
-    """Both regular grids and moving meshes own their ray traversal."""
+@runtime_checkable
+class Renderable(Protocol):
+    """Render an eager frame for a camera path or an evolution sequence."""
 
     def render(self, camera: Camera, transfer: TransferFunction, /, *, batch_size: int) -> RenderResult: ...
 
@@ -54,6 +55,12 @@ class CameraPath(Sequence[Camera]):
     camera geometry. Use indexing to inspect individual views, iterate
     over the cameras to project scalars or call `render` to stream RGB frames.
     """
+
+    _viz_kind = "camera_path_v1"
+
+    def to_dict(self) -> dict[str, tuple[Camera, ...]]:
+        """Freeze the actual views, including custom paths, without scene data."""
+        return {"cameras": self._cameras}
 
     def __init__(self, cameras: Iterable[Camera]) -> None:
         self._cameras = tuple(cameras)
@@ -139,7 +146,7 @@ class CameraPath(Sequence[Camera]):
 
     def render(
         self,
-        scene: _Scene,
+        scene: Renderable,
         transfer: TransferFunction | Callable[[Camera], TransferFunction],
         *,
         batch_size: int = 4096,

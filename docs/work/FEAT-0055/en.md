@@ -31,4 +31,4 @@ Exercise analytical examples, missing data, both computational paths, recipes, s
 
 ## Outcome
 
-Implemented the [public workflow](../../volume_rendering.md#chain-physical-measurements-before-display), including ordered multiband storage. All 4,538 Windows tests passed. On the synthetic four-thread workloads the measured speedups ranged from 3.03× to 6.36×. See the [timings, verification and limits](handoff.md). New volume plan keys may require cache refills. Existing keys still replay. ADR-044 awaits human review.
+Implemented the [public workflow](../../volume_rendering.md#chain-physical-measurements-before-display), including ordered multiband storage. All 4,538 Windows tests passed. On the synthetic four-thread workloads the measured speedups ranged from 3.03× to 6.36×. See the [timings, verification and limits](handoff.md). New volume plan keys may require cache refills. Existing keys still replay. Merged in [PR #97](https://github.com/wx-ys/pynbody-extras/pull/97) at `7c174a6`.

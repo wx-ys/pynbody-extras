@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Generic, TypeVar, cast
+from typing import TYPE_CHECKING, Any, Generic, Protocol, TypeVar, cast
 
 import numpy as np
 from pynbody.array import SimArray
@@ -40,6 +40,13 @@ def _volume_plot() -> Any:
     return volume
 
 
+T_co = TypeVar("T_co", covariant=True)
+
+
+class _ObservationRequest(Protocol[T_co]):
+    def apply(self, value: VolumeData, /) -> T_co: ...
+
+
 class VolumeData(Measurement):
     """A particle-free grid in bin order with kpc edges and physical scalar fields.
 
@@ -52,6 +59,33 @@ class VolumeData(Measurement):
     edges: tuple[SimArray, ...]
     include_rightmost: tuple[bool, ...]
     periodic: bool
+
+    @classmethod
+    def from_arrays(
+        cls,
+        values: Any,
+        *,
+        edges: Any,
+        axes: tuple[str, ...] = ("x", "y", "z"),
+        units: Any = None,
+        mask: Any = None,
+        include_rightmost: tuple[bool, ...] = (True, True, True),
+        periodic: bool = False,
+    ) -> VolumeData:
+        """Copy scalar arrays in declared dimension order with one physical edge vector per axis.
+
+        Pass one array or a mapping of names to arrays. Bare edges are in kpc.
+        Units and Boolean masks may be shared or supplied by field name.
+        A unit labels bare samples and converts an already unit-bearing array.
+        True mask entries become NaN. Axis order and boundary flags are preserved.
+        """
+        from ._viz_arrays import cartesian_arrays
+
+        return cls(cartesian_arrays(values, axes, edges, include_rightmost, periodic, units, mask))
+
+    def observe(self, request: _ObservationRequest[T]) -> T:
+        """Apply a fixed observation request to a detached grid."""
+        return request.apply(self)
 
     @classmethod
     def from_fields(cls, *, periodic: bool = False, **fields: Field3D) -> VolumeData:

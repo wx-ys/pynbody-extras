@@ -27,6 +27,32 @@ with Database("analysis.sqlite") as db:
 | `auto` | 命中时复用，未命中时计算并保存。传入 `database=db` 时默认使用此模式。 |
 | `refresh` | 重新计算并保存新版本。原地修改粒子后，选择此模式或使用新的输入修订号。 |
 
+## 查找已保存的图像或体数据
+
+假设数据库里恰有一份符合条件的体数据。先查看轴顺序和字段单位，再决定是否读取数组。
+
+```python
+with Database("analysis.sqlite", read_only=True) as db:
+    hit = db.volumes.filter(snapshot=99, method="cic", field="values").one()
+    print(hit.metadata["axes"], hit.metadata["fields"]["values"])
+    summary = db.describe(hit.ref)
+    # 需要时再读取。Pipeline 回执指向整份结果，按路径取得对应输出。
+    value = db.fetch(hit.ref).value
+    for key in hit.output_path:
+        value = value[key]
+```
+
+`db.images`、`db.volumes` 和 `db.observations` 浏览已确认的当前版本。
+每条匹配记录都带有锁定该版本的回执。可将时间步 ID、路径末段或已登记的根快照对象传给
+`snapshot`，也可用 `objects` 限定具体输入对象。`field` 指保存的字段名或科学投影图名，
+`band` 指线性通道名。`db.describe(ref)` 将直接结果的描述放在 `viz` 中，将
+Pipeline 命名输出的描述放在 `viz_outputs` 中。缺少这些键的旧摘要不会出现在上述视图中。
+浏览仅查询 SQL 元数据。
+
+默认在数据库内保存数值。若需要外置数组，可导入 [`pynbodyext.viz`](../viz/README.zh-CN.md)，在写入和读取时指定
+`codec=viz.HDF5Storage(directory)`。用 `storage="hdf5"` 可筛选外置结果。
+只读连接无需配置该编解码器，也无需访问外部文件即可查看摘要。
+
 ## 从结果追溯输入
 
 - 浏览[快照对象](objects.py)，用 `db.results.where(...)` 查找[命名输出](result_queries.py)。调用 `snap.load()` 时需要原始粒子数据和相应加载器。

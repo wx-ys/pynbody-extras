@@ -2,7 +2,7 @@
 
 from pynbodyext.util.camera import Camera
 
-from .animation import CameraPath
+from .animation import CameraPath, Renderable
 from .cells import CellGeometry
 from .evolution import EvolutionFrame, VolumeSequence
 from .multiband import MultibandImage
@@ -18,6 +18,7 @@ __all__ = [
     "CellGeometry",
     "EvolutionFrame",
     "JointScene",
+    "Renderable",
     "MultibandImage",
     "RenderResult",
     "StellarLayer",
