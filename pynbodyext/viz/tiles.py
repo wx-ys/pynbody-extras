@@ -15,9 +15,11 @@ from pynbody import units
 
 from pynbodyext.calculate import Observation, View, VolumeData
 from pynbodyext.calculate.store import ExternalFileRef
-from pynbodyext.plot.image import ImageData
+from pynbodyext.plot.image import ImageData  # noqa: TC001 - public annotations
 from pynbodyext.plot.volume import Camera, JointScene, RenderResult, StellarLayer, VoronoiVolume
+from pynbodyext.plot.volume.render import _detector_image
 from pynbodyext.plot.volume.stars import _Sources
+from pynbodyext.util._integers import is_integer
 from pynbodyext.util.arrays import unit_label_for_storage
 
 from ._hdf5 import _dataset
@@ -109,7 +111,7 @@ class _TileStars(StellarLayer):
 
 
 def _positive(value: int) -> int:
-    if isinstance(value, (bool, np.timedelta64)) or not isinstance(value, (int, np.integer)) or value < 1:
+    if not is_integer(value, 1):
         raise ValueError("Use positive integer tile dimensions, batch_size and max_tiles.")
     return int(value)
 
@@ -251,37 +253,17 @@ def _header(f: Any) -> tuple[View, str]:
 def _read_tiles(f: Any) -> Observation:
     request, geometry = _header(f)
     camera = request.camera
-    x, y = camera.edges
     images = {}
     for i, (out, statistic, *_) in enumerate(request.projections):
         ds = _dataset(f, f"map_{i}")
         label = ds.attrs["units"]
-        images[out] = ImageData(
-            data=ds[...],
-            x_edges=np.asarray(x),
-            y_edges=np.asarray(y),
-            x_units=x.units,
-            y_units=y.units,
-            x_label=camera.axes[0],
-            y_label=camera.axes[1],
-            label=statistic,
-            units=units.Unit(label) if label else units.NoUnit(),
-        )
+        images[out] = _detector_image(camera, ds[...], statistic, units.Unit(label) if label else units.NoUnit())
     frame = None
     if request.transfer is not None:
         frame = RenderResult(
             camera, _dataset(f, "rgb")[...], _dataset(f, "transmittance")[...], _dataset(f, "coverage")[...]
         )
-    return Observation(
-        images=images,
-        projections=request.projections,
-        camera=camera.to_dict(),
-        geometry=geometry,
-        transfer=request.transfer.to_dict() if request.transfer is not None else None,
-        bands=frame.multiband(request.bands) if frame is not None else None,
-        coverage=frame.coverage if frame is not None else None,
-        transmittance=frame.transmittance if frame is not None else None,
-    )
+    return request._result(images, frame, geometry=geometry)
 
 
 @dataclass(frozen=True, eq=False)
@@ -355,17 +337,7 @@ def _window(
         raise ValueError("Select at least one output.")
 
     def image(values: np.ndarray, label: str, unit: Any = None) -> ImageData:
-        return ImageData(
-            data=values,
-            x_edges=x,
-            y_edges=y,
-            x_units=camera.edges[0].units,
-            y_units=camera.edges[1].units,
-            x_label=camera.axes[0],
-            y_label=camera.axes[1],
-            label=label,
-            units=unit,
-        )
+        return _detector_image(camera, values, label, unit, edges=(x, y))
 
     images = {}
     for name in fields or ():

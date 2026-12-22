@@ -127,6 +127,8 @@ statistic = plan.image("column").psf(fwhm="0.5 kpc").gini()
 
 这里 `plane` 是 ImagePlan，`density` 是 VolumePlan。用 `statistic(gas)` 计算整条链，`plan.run(gas)` 返回 Result。含渲染的请求生成 RenderPlan，求值同样得到 Observation。`plan.image(name)` 与 `plan.band(name)` 都能接 ImagePost。对实测体直接调用 `scene.render(cam, tf)` 得到 RenderResult。时间演化继续使用已有的 CameraPath、EvolutionFrame 和 VolumeSequence。
 
+用 `viz.image(source, key="R")` 可以从渲染帧、观测结果或渲染计划中选择线性波段。自定义波段请使用配置时的名称。对计划选图会返回 ImagePlan，求值时才读取数据。科学图与波段同名时，`key=` 优先选择科学图。要明确选择波段，请调用 `obs.band("R")` 或 `plan.band("R")`。渲染或观测时可在实测场景上指定 `batch_size`，配方自动分批。
+
 按网格单元切片可用 `viz.scene(density).slice("z", 1)`。叠加恒星发射时，用 `viz.scene(viz.JointScene(gas_volume, stars))` 包装已经测量的 VolumeData 或 VoronoiVolume 和 StellarLayer。恒星参与渲染，标量投影只测量气体。CameraPath 与 VolumeSequence 使用同一套实测数据的 `Renderable` 协议。EvolutionFrame 保留物理时间和混合比例，帧间淡化仅供显示。
 
 完整流程见 [AGORA 示例](../../examples/viz_observation.py)，包括真实 Voronoi 生成点、速度传递函数、两条 ImagePost 配方与只读重放。

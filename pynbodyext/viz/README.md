@@ -130,6 +130,8 @@ statistic = plan.image("column").psf(fwhm="0.5 kpc").gini()
 
 Here `plane` is an ImagePlan and `density` is a VolumePlan. Use `statistic(gas)` to evaluate the chain. `plan.run(gas)` returns a Result. A request with rendering yields a RenderPlan, which also returns an Observation. Both `plan.image(name)` and `plan.band(name)` feed ImagePost. For direct rendering on a measured volume, `scene.render(cam, tf)` returns a RenderResult. Existing CameraPath, EvolutionFrame and VolumeSequence remain available for time-dependent work.
 
+Use `viz.image(source, key="R")` to select a linear band from a rendered frame, observation or render plan. For a custom band, use its configured name. Selection on a plan returns an ImagePlan and leaves the data untouched until evaluation. If a scientific map and a band share a name, `key=` selects the map. Call `obs.band("R")` or `plan.band("R")` to select the band explicitly. Set `batch_size` on a measured scene when rendering or observing. Recipes choose it automatically.
+
 For a cell plane, use `viz.scene(density).slice("z", 1)`. For a gas volume with stellar emission, wrap a measured VolumeData or VoronoiVolume and a StellarLayer in `viz.scene(viz.JointScene(gas_volume, stars))`. The stars contribute to the render while scalar maps describe only the gas. CameraPath and VolumeSequence accept the same `Renderable` protocol for measured sources. EvolutionFrame records time and blend information. A cross-dissolve is for display only.
 
 See the [AGORA example](../../examples/viz_observation.py) for a complete workflow using real Voronoi generators, a velocity transfer function, two ImagePost recipes and read-only replay.

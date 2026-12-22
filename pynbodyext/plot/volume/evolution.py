@@ -13,7 +13,7 @@ from pynbodyext.util.camera import Camera
 
 from ._time import _explicit, _frame_count, _gyr, _schedule, _Tick, _vector
 from .animation import CameraPath, Renderable
-from .render import RenderResult
+from .render import RenderResult, _check_batch_size
 from .transfer import TransferFunction
 
 __all__ = ["CameraSample", "CameraTimeline", "EvolutionFrame", "VolumeSequence"]
@@ -294,12 +294,7 @@ class CameraTimeline:
 
     def render(self, transfer: _Transfer, *, batch_size: int = 4096) -> Iterator[EvolutionFrame]:
         """Render both contributors at each pose, then blend their linear images."""
-        if (
-            isinstance(batch_size, (bool, np.timedelta64))
-            or not isinstance(batch_size, (int, np.integer))
-            or batch_size < 1
-        ):
-            raise ValueError("batch_size must be a positive integer.")
+        _check_batch_size(batch_size)
         fixed = isinstance(self._camera, Camera) and not callable(transfer)
         keep_images = fixed and (self._ticks is not None or self._count is not None)
         images: dict[int, RenderResult] = {}

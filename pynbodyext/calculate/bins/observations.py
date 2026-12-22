@@ -321,10 +321,14 @@ class View:
                 if self.transfer is not None
                 else None
             )
+        return self._result(images, frame, geometry="cartesian" if isinstance(source, VolumeData) else "voronoi")
+
+    def _result(self, images: dict[str, ImageData], frame: RenderResult | None, *, geometry: str) -> Observation:
+        """Attach the same request metadata to live, adaptive and tiled results."""
         return Observation(
             images=images,
             projections=self.projections,
-            geometry="cartesian" if isinstance(source, VolumeData) else "voronoi",
+            geometry=geometry,
             camera=self.camera.to_dict(),
             transfer=None if self.transfer is None else self.transfer.to_dict(),
             bands=None if frame is None else frame.multiband(self.bands),
