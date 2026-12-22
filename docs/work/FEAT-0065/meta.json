@@ -1,0 +1,19 @@
+{
+  "id": "FEAT-0065",
+  "type": "feature",
+  "status": "review",
+  "title_en": "Align weighted queries across bins, SPH and sightlines",
+  "title_zh": "统一分箱、SPH 与视线的加权统计查询",
+  "owner": "",
+  "issue": 106,
+  "created": "2026-12-23",
+  "updated": "2026-12-23",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": ["FEAT-0064"],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

@@ -1,5 +1,6 @@
 """Cartesian cell chords and projection statistics shared by measurements and rendering."""
 
+import re
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, NamedTuple
 
@@ -13,6 +14,39 @@ from .camera import Camera
 _Grid = Mapping[str, Any]
 _XYZ = ("x", "y", "z")
 _RAY_BATCH_SIZE = 4096
+
+PROJECTION_ALIASES = {
+    "disp": "std",
+    "dispersion": "std",
+    "min": "minimum",
+    "max": "maximum",
+    "med": "p50",
+    "median": "p50",
+}
+WEIGHTED_PROJECTIONS = ("mean", "variance", "std", "weight_integral", "rms", "skewness")
+UNWEIGHTED_PROJECTIONS = ("integral", "coverage", "minimum", "maximum", "peak_depth")
+
+
+def projection_statistic(token: str, weight: str | None = None) -> str:
+    """Validate a public projection and normalize its reduction token."""
+    if not isinstance(token, str) or (weight is not None and (not isinstance(weight, str) or not weight.strip())):
+        raise ValueError("Supply a statistic and an optional nonempty weight name.")
+    mode = PROJECTION_ALIASES.get(token.lower(), token.lower())
+    if mode in UNWEIGHTED_PROJECTIONS:
+        if weight is not None:
+            raise ValueError(f"{mode} does not accept a weight.")
+        return mode
+    if mode in WEIGHTED_PROJECTIONS:
+        return mode
+    match = re.fullmatch(r"(?:p|icdf)([0-9]{1,3})(?:\.([0-9]+))?", mode)
+    if match:
+        whole = int(match[1])
+        decimals = (match[2] or "").rstrip("0")
+        if whole < 100 or (whole == 100 and not decimals):
+            return f"p{whole}" + (f".{decimals}" if decimals else "")
+    raise ValueError(
+        f"Unknown projection statistic {token!r}. Choose a moment such as mean, a percentile or a path operation."
+    )
 
 
 def _axes(grid: Mapping[str, Any]) -> tuple[str, ...]:

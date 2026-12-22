@@ -29,10 +29,9 @@ that sum are worth knowing, because both differ from the strict query:
   happens to contain.  The totals agree with the particle number only when the
   grid contains every kernel.
 - **The kernel is sampled at the cell centre, not integrated over the cell** (the
-  same choice pynbody's own renderer makes), so the cells have to resolve it:
-  with ``h`` of the order of a cell the totals come out right, and with a grid far
-  coarser than the smoothing length they are inflated.  Raise ``smooth_floor`` or
-  use a finer grid when that matters.
+  kernel table supplies the value at the centre). Coarse sampling can miss
+  small kernels or inflate their contribution. Raise ``smooth_floor`` or use a
+  finer grid when that matters.
 
 With those in mind:
 
@@ -46,42 +45,21 @@ With those in mind:
 - ``transform``s act on the *particle* values before smoothing, so
   ``"vz.abs.mean@mass"`` is the mass-weighted mean of ``|vz|``.
 
-The statistic picks the engine, so there is no mode to remember:
+The default sampler visits every particle whose kernel reaches the cell centre.
+One slab of particle and cell pairs supplies all statistics requested together
+for a field and weight. Each normalized statistic uses finite pairs with
+positive weights. Negative input weights are rejected for those statistics.
+Sums can have signed weights. Empty sums and counts are zero.
 
-- **the kernel sums** — ``count``, ``sum``, ``mean`` and ``rms`` — accumulate
-  over the whole kernel support with pynbody's C renderer;
-- **dispersion** — ``disp`` — uses the strict query's centred second moment
-  on each cell's kernel-weighted neighbours. Scattering the same pairs as
-  the quantiles preserves small dispersions even when different cells have
-  very large velocities in opposite directions;
-- **the quantiles** — ``median`` and the percentiles ``pXX`` — are weighted
-  quantiles over **every particle the kernel reaches**, since a quantile is not
-  linear in the weights and so cannot be a kernel sum.  They are built by
-  *scattering*: each particle lays its kernel over the cells it touches — the same
-  thing pynbody's renderer does internally, periodic images included — and the
-  resulting ``(value, weight)`` pairs are reduced by
-  :func:`~.statistics.bucketed_weighted_percentiles`, which is the strict query's
-  own definition: it counts the weights into value bins, finds the bin the
-  percentile falls in and orders only the entries there, so a cell's answer is what
-  ``bins[...]`` would give for the same neighbours, smoothed.  A cell therefore
-  sees exactly the neighbours its kernel sums see, and ``"vz.abs.p16@mass"`` is
-  the mass-weighted 16th percentile of ``|vz|`` over all of them, while
-  ``"vz.median"`` is the weighted median — which need not equal ``"vz.mean"``.
-  (An earlier version looked at the *nearest* particles, capped at a fixed number;
-  a real snapshot holds hundreds inside ``2h``, so that truncated the weight by up
-  to 44% and moved medians by tens of km/s.  Scattering is why there is no such
-  parameter now.)
+    view = bins.sph_render
+    maps = view.query("vz.mean@mass", "vz.disp@mass", "vz.p16@mass", "vz.p84@mass")
+    median = view.stat("vz", "median", weight="mass", method="inverted_cdf")
 
-  The pair loop itself is ``cpp/image/scatter.cpp`` — pynbody's ``result[...] +=
-  ...`` walk writing ``(cell, value, weight)`` records rather than sums, the
-  kernel lookup included — with a NumPy fallback that weighs the pairs the same
-  way.  Building and weighing the million pairs of a 32² grid off 200k particles
-  costs about what a kernel sum costs (23 ms against 12 ms); the reduction is what
-  makes a quantile cost about a dozen kernel sums (142 ms).  That is the price of
-  the definition rather than a mode: ``bins.sph_render["vz.median"]`` scatters
-  because a median has to, and ``bins.sph_render["vz.mean"]`` does not.  A scatter
-  that would touch an unreasonable number of pairs warns instead of being refused
-  — see ``smooth_floor`` below, which is what bounds it.
+The historical weighted interpolation (``p50``, ``median``) and the left
+inverse of the weighted empirical distribution (``icdf50``) have distinct
+keys. Grouped queries reuse the paired samples without retaining the full
+set of neighbours after a slab is complete. The particle loop is implemented
+in ``cpp/image/scatter.cpp`` and has a NumPy fallback.
 
 Derived quantities
 ------------------
@@ -106,56 +84,23 @@ than answered with the strict map and left to look smoothed.
 
 Relationship to pynbody's other renderers
 -----------------------------------------
-The kernel sums call pynbody's own ``_render.render_image`` and
-``_render.to_3d_grid`` — the loops its ``ImageRenderer`` and ``Grid3dRenderer``
-drive — with pynbody's kernels, and for a projection pynbody's
-``KernelBase.projection`` (the ``∫W dz`` two-dimensional kernel).  The high-level
-classes are deliberately *not* used: ``ImageRenderer.render`` reads ``mass``,
-``rho``, ``x``, ``y``, ``z`` and ``smooth`` off the snapshot and accumulates
-``Σ q_i W_i m_i/ρ_i``, whereas this view is defined to keep the strict query's
-units — ``Σ q_i W_i V_cell``, which is what passing ``mass = rho = 1`` gives.  The
-renderer API offers no way to override ``mass``/``rho``, and computing ``rho`` is
-not free: a 32² image of the gas in ``testdata/gadget2`` costs 65 ms that way
-against 2 ms here, most of it the density.  ``make_render_pipeline`` has the same
-convention, and a mixed particle set fails in pynbody's renderer too — on ``rho``
-rather than ``smooth`` (``KeyError: Block rho is not available for all
-families``).
+Both samplers use pynbody's kernel tables. The default samples at every
+supported cell centre. To reproduce pynbody's own pixel assignment and
+single-precision accumulators, choose ``sampling="pynbody"`` explicitly for
+count, sum, mean or RMS. The two footprints can differ even when the kernel
+table and particle data agree. The upstream sampler has no dispersion or
+quantile operation.
 
-The two conventions differ by exactly one factor.  Writing ``v_i = m_i/ρ_i`` for
-the volume one particle occupies, the renderer estimates a *field* — ``Σ_i v_i q_i
-W_i``, the SPH interpolation that gives the constant back for a constant ``q`` —
-while this view counts what lands in a cell, ``V_cell Σ_i q_i W_i``.  So
-``I_ours(q) = V_cell × I_pynbody(q·ρ/m)``, and the same quantity comes out of both
-to float32.  With the same smoothing lengths, on ``testdata/gadget2`` and a 32²
-projected grid::
+A renderer estimates a field, ``Σ_i q_i W_i m_i/ρ_i``, while this view
+estimates a cell total, ``V_cell Σ_i q_i W_i``. A volume-weighted mean
+therefore needs a per-particle volume field. For direct comparison, use
+the same smoothing lengths as the upstream density estimator::
 
-    bins.sph_render["mass.sum"]          == V_cell  ×  Grid3dRenderer render of "rho"
-    bins.sph_render["count"]             == A_cell  ×  projected render of "rho/mass"
-    bins.sph_render["mass.sum.density"]  ==            projected render of "rho"
+    sim["vol"] = sim["mass"] / sim["rho"]
+    bins.sph_render(sampling="pynbody")["vz.mean@vol"]
 
-(each to ~1e-8 relative).  ``count`` against a render of the constant ``1`` is the
-plainest way to see the difference: their ratio is the number of particles per
-cell, ~4 on that grid, because the renderer is answering "what is the value of the
-field here", not "how many particles are here".
-
-That identity is the way across.  For a *sum* the field convention is already
-spelled ``<field>.density``.  For a *mean* the renderer weights by volume,
-``Σ_i v_i q_i W_i / Σ_i v_i W_i``, which is just a different per-particle weight —
-and ``@<field>`` takes any array the snapshot carries::
-
-    sim["vol"] = sim["mass"] / sim["rho"]  # the volume each particle occupies
-    bins.sph_render["vz.mean@vol"]  # the volume-weighted mean
-
-It is deliberately not a built-in weight.  ``@mass`` is an array the snapshot
-already has; ``v = mass/rho`` costs an SPH density from the k-d tree (65 ms
-against this view's 2 ms on the gadget2 gas) and is refused on a mixed particle
-set, and a weight that silently pays either price does not belong in the query
-grammar.  Writing the array makes the cost visible — the same reason ``@vol`` is
-checked against the renderer in the tests rather than assumed.  (That test also
-pins ``sim["smooth"]`` first: ``rho`` is built with the smoothing lengths
-pynbody's derived arrays choose, which are not necessarily the ones this view
-reads, and a comparison across two sets of them measures the kernels rather than
-the conventions — 30% on the gadget2 gas.)
+Computing ``rho`` can require a k-d tree and is unavailable on some mixed
+particle sets. The view only reads it if requested.
 
 Requirements
 ------------
@@ -186,8 +131,7 @@ maintainer is likely to reach for live beside it:
   that can reach the grid, and the wrap/axis-order conventions.
 - :mod:`._sph_scatter` — the pair engines: the compiled one through
   ``pynbodyext._native``, the NumPy fallback, and the kernel lookup both weigh with.
-- :mod:`._pynbody_render` — the two private pynbody renderer entry points the
-  kernel sums go through.
+- :mod:`._pynbody_render` — the upstream comparison sampler.
 """
 
 from __future__ import annotations
@@ -199,36 +143,25 @@ import numpy as np
 
 from . import _sph_scatter
 from ._pynbody_render import projected_kernel_sum, volume_kernel_sum
-from ._sph_geometry import SPATIAL, images, layout, slab_grid, to_axis_order, wrap_offsets
+from ._sph_geometry import SPATIAL, images, layout, slab_grid, smoothing_floor, to_axis_order, wrap_offsets
 from ._sph_scatter import pairs_for_slab
+from .arrays import BinsArray
+from .builtins import reductions
 from .model import BinResultModel
-from .query import BinQuery, DensityResolver, QueryCache, _wrap, encode_key, evaluate_derived, query_name
-from .statistics import (
-    RMS,
-    Dispersion,
-    Mean,
-    Median,
-    Percentile,
-    Sum,
-    bucketed_weighted_percentiles,
-    parse_pipeline_key,
-    prepare_statistic,
-)
+from .query import BinQuery, DensityResolver, PipelineStatKey, QueryCache, encode_key, evaluate_derived, query_name
+from .statistics import PIPELINE_PARSER, RMS, Mean, Sum, get_statistic, prepare_statistic, resolved_queries, with_method
 
 if TYPE_CHECKING:
     from pynbody.sph.kernels import KernelBase
 
     from ._sph_geometry import SlabGrid
-    from .arrays import BinsArray
+    from ._stat_core import BinStatisticBase
     from .result import BinNDResult
 
 __all__ = ["BinSphRenderMixin", "SphRender"]
 
-#: Statistics built from one or two kernel sums (no neighbour lists needed).
+#: Statistics available with upstream pixel assignment.
 _SUM_STATISTICS = (Sum, Mean, RMS)
-
-#: Statistics that need each cell's weighted neighbours.
-_SCATTER_STATISTICS = (Dispersion, Median, Percentile)
 
 #: Rows of cells the scatter engine handles at a time.  Peak memory is set by the
 #: particle-cell pairs inside one slab, so this trades passes over the particles
@@ -249,13 +182,8 @@ _SMOOTH_SOURCES = ("snapshot", "kdtree")
 #: Sentinel for :meth:`SphRender.__call__`, meaning "keep this view's setting".
 _INHERIT = object()
 
-#: Buckets (cells x value bins) the quantile reduction may allocate at once.  The
-#: bin count follows from the slab; it affects only speed, never the answer.
-_BUCKET_BUDGET = 4_000_000
-
-#: Bounds on that bin count, for a slab of very many or very few cells.
-_MIN_BUCKETS = 64
-_MAX_BUCKETS = 4096
+#: Queries with a shared particle column, transform pipeline and weight.
+_Group = tuple[str, tuple[str, ...], str | None]
 
 
 class SphRender:
@@ -272,14 +200,14 @@ class SphRender:
     kernel : str, pynbody.sph.kernels.KernelBase or None, optional
         SPH kernel, by pynbody name (``"CubicSpline"``, ``"WendlandC2"``) or as an
         instance; ``None`` takes pynbody's configured default.
-    smooth_floor : float, default: 0.0
-        Lower bound on the smoothing length, in the units of the axes.  Useful for
-        a snapshot with a few very small ``h``; passed to the renderer unchanged.
+    smooth_floor : float or scalar length, default: 0.0
+        Lower bound on the smoothing length. Plain numbers use the grid unit.
     wrap : bool, default: True
         Whether to repeat particles across a periodic ``boxsize``, as pynbody's
-        renderer does.  Turning it off restricts the render to the box.  The
-        quantiles scatter the same periodic images, so both engines agree across
-        a boundary.
+        renderer does. Turning it off omits periodic copies.
+    sampling : {"center", "pynbody"}, default: "center"
+        Use every supported cell centre, or request upstream assignment for
+        a comparison of kernel sums and their ratios.
     smooth : {"snapshot", "kdtree"}, default: "snapshot"
         Where the smoothing lengths come from.  ``"snapshot"`` reads
         ``sim["smooth"]``: on-disk values where the snapshot has them, and
@@ -293,15 +221,15 @@ class SphRender:
 
     Notes
     -----
-    A cell holds ``Σ_i q_i W_i V_cell``, so the units are the strict query's and
-    the totals are the strict totals.  pynbody's own ``ImageRenderer`` estimates
+    A cell holds ``Σ_i q_i W_i V_cell`` in the strict query's units.
+    pynbody's own ``ImageRenderer`` estimates
     a *field* instead (``Σ_i q_i W_i m_i/ρ_i``) and differs by the cell measure —
     reach for it for a physical field, for this view for a cell census.  The
     module docstring derives the relation, and shows that pynbody's
     volume-weighted mean is one per-particle weight away::
 
         sim["vol"] = sim["mass"] / sim["rho"]
-        bins.sph_render["vz.mean@vol"]
+        bins.sph_render(sampling="pynbody")["vz.mean@vol"]
 
     Examples
     --------
@@ -318,15 +246,20 @@ class SphRender:
         smooth_floor: float = 0.0,
         wrap: bool = True,
         smooth: str = "snapshot",
+        sampling: str = "center",
     ) -> None:
         if smooth not in _SMOOTH_SOURCES:
             raise ValueError(f"smooth must be one of {list(_SMOOTH_SOURCES)}; got {smooth!r}.")
+        if sampling not in ("center", "pynbody"):
+            raise ValueError("sampling must be 'center' or 'pynbody'.")
         self._result = result
         self._kernel_spec = kernel
-        self._smooth_floor = float(smooth_floor)
+        self._smooth_floor = smoothing_floor(smooth_floor, result.model)
         self._wrap = bool(wrap)
         self._smooth_source = smooth
+        self._sampling = sampling
         self._renders: dict[str, BinsArray] = {}
+        self._statistics = QueryCache()
         self._pending: list[str] = []
         self._plan: dict[str, Any] | None = None
         # The strict query's density definition, reading its numerator from here.
@@ -337,7 +270,13 @@ class SphRender:
         return f"<SphRender {self._kernel_spec!r} of {self._result!r}>"
 
     def __call__(
-        self, *, kernel: Any = _INHERIT, smooth_floor: Any = _INHERIT, wrap: Any = _INHERIT, smooth: Any = _INHERIT
+        self,
+        *,
+        kernel: Any = _INHERIT,
+        smooth_floor: Any = _INHERIT,
+        wrap: Any = _INHERIT,
+        smooth: Any = _INHERIT,
+        sampling: Any = _INHERIT,
     ) -> SphRender:
         """This view with some settings changed: ``bins.sph_render(smooth="kdtree")``.
 
@@ -349,7 +288,7 @@ class SphRender:
 
         Parameters
         ----------
-        kernel, smooth_floor, wrap, smooth : optional
+        kernel, smooth_floor, wrap, smooth, sampling : optional
             As in :class:`SphRender`.  ``smooth="kdtree"`` is the one that changes
             what a render can be answered at all: it derives a smoothing length for
             every particle, which a *mixed* particle set needs.
@@ -369,11 +308,13 @@ class SphRender:
             smooth_floor=self._smooth_floor if smooth_floor is _INHERIT else smooth_floor,
             wrap=self._wrap if wrap is _INHERIT else wrap,
             smooth=self._smooth_source if smooth is _INHERIT else smooth,
+            sampling=self._sampling if sampling is _INHERIT else sampling,
         )
 
     def invalidate(self) -> None:
         """Keep already-held render views in sync with changed grid definitions."""
         self._renders.clear()
+        self._statistics.clear()
         self._density_cache.clear()
 
     # ------------------------------------------------------------------ query
@@ -409,9 +350,15 @@ class SphRender:
         unavailable on a mixed particle set, unlike ``@mass``, which the snapshot
         already has.
         """
+        if isinstance(key, str):
+            if key in self._renders:
+                return self._renders[key]
+            return self.query(key)[key]
+        encode_key(key)
+        return self._resolve_named(key)
+
+    def _resolve_named(self, key: str | BinQuery[Any]) -> BinsArray:
         name = query_name(key)
-        if isinstance(key, BinQuery):
-            encode_key(key)
         cached = self._renders.get(name)
         if cached is not None:
             return cached
@@ -419,49 +366,120 @@ class SphRender:
             raise ValueError("SPH bin dependency cycle: " + " -> ".join((*self._pending, name)))
         self._pending.append(name)
         try:
-            rendered = self._derived(key) if isinstance(key, BinQuery) else self._compute(key)
+            rendered = self._derived(key)
         finally:
             self._pending.pop()
         self._renders[name] = rendered
         return rendered
 
-    def _compute(self, key: str) -> BinsArray:
+    def stat(
+        self,
+        field: str,
+        statistic: str,
+        *,
+        weight: str | None = None,
+        transforms: list[str] | None = None,
+        method: str | None = None,
+    ) -> BinsArray:
+        """Request a literal particle field and optional named weight, with an explicit percentile method."""
+        token = with_method(statistic, method)
+        stat = get_statistic(token)
+        if stat is None:
+            raise KeyError(f"Unknown statistic {statistic!r}.")
+        if not isinstance(field, str) or not field:
+            raise ValueError("Provide a nonempty SPH field name.")
+        if weight is not None and (not isinstance(weight, str) or not weight):
+            raise ValueError("Provide an SPH weight field name.")
+        steps = transforms or []
+        label = PipelineStatKey(field, tuple(steps), token, weight).name
+        self._batch({label: (field, steps, stat, weight)})
+        return self._renders[label]
+
+    def query(self, *keys: str, method: str | None = None) -> dict[str, BinsArray]:
+        """Reuse each field's neighbour pairs within a batch.
+
+        Returned keys preserve the request. A method override changes percentile
+        labels in the saved subset, e.g. ``v.icdf50@mass`` for the inverse CDF.
+        """
+        requested: dict[str, tuple[str, list[str], BinStatisticBase, str | None]] = {}
+        resolved = resolved_queries(keys, method)
+        for _, label, parsed in resolved:
+            if label in self._renders:
+                continue
+            if label == "count":
+                requested[label] = ("", [], Sum("sum"), None)
+            elif parsed is None:
+                self._resolve_named(label)
+            else:
+                requested[label] = parsed
+        if requested:
+            self._batch(requested)
+        return {key: self._renders[label] for key, label, _ in resolved}
+
+    def _batch(self, queries: dict[str, tuple[str, list[str], BinStatisticBase, str | None]]) -> None:
+        groups: dict[_Group, dict[PipelineStatKey, tuple[BinStatisticBase, str]]] = {}
+        aliases = []
+        for name, (field, steps, stat, weight) in queries.items():
+            if type(stat) not in reductions.GROUPED_STATISTICS and not vars(type(stat)).get("sph_batch"):
+                raise NotImplementedError(f"sph_render does not support the {stat.key!r} statistic.")
+            if self._sampling == "pynbody" and type(stat) not in _SUM_STATISTICS:
+                raise ValueError("sampling='pynbody' supports only count, sum, mean and rms.")
+            stat.validate_weight(weight is not None)
+            key = PipelineStatKey(field, tuple(steps), PIPELINE_PARSER.canonical_stat(stat), weight)
+            if self._statistics.get(key) is None:
+                group = (field, key.transforms, weight)
+                groups.setdefault(group, {}).setdefault(key, (stat, name))
+            aliases.append((key, name, stat.key))
+        for group, missing in groups.items():
+            self._measure(group, missing)
+        for key, name, mode in aliases:
+            answer = self._statistics.statistic(key, name, mode)
+            assert answer is not None
+            self._renders[name] = answer
+
+    def _measure(self, group: _Group, missing: dict[PipelineStatKey, tuple[BinStatisticBase, str]]) -> None:
+        field, transforms, weight = group
         sim = self._result.model.sim
-        parsed = parse_pipeline_key(key)
-
-        if parsed is None:
-            if key != "count":
-                return self._derived(key)
-            statistic: Any = Sum("sum")
-            units = None
-            field = None
-            values = np.ones(len(sim), dtype=float)
-            weights = None
+        source = sim[field] if field else np.ones(len(sim))
+        column = sim[weight] if weight is not None else None
+        if np.ma.is_masked(column):
+            raise ValueError("An SPH weight field cannot be masked. Use zero weights for omitted samples.")
+        # Mean keeps the transformed unit. Derive each output unit independently below.
+        values, weights, units = prepare_statistic(
+            source,
+            list(transforms),
+            Mean("mean"),
+            column,
+            borrow_float32=self._sampling == "center" and _sph_scatter.native_pair_builder() is not None,
+        )
+        stats = [stat for stat, _ in missing.values()]
+        plan = self._layout()
+        if values.shape != plan["smooth"].shape or (weights is not None and weights.shape != values.shape):
+            raise ValueError("SPH scatter requires one scalar value and weight per particle.")
+        if weights is not None:
+            if not np.isfinite(weights).all():
+                weights = np.where(np.isfinite(weights), weights, 0.0)
+            if np.any(weights < 0) and any(stat.version == 0 and type(stat) is not Sum for stat in stats):
+                raise ValueError("Weight values must be nonnegative.")
+        if self._sampling == "pynbody":
+            arrays = [self._upstream(stat, values, weights) for stat in stats]
         else:
-            field, transforms, statistic, weight = parsed
-            if type(statistic) not in _SUM_STATISTICS + _SCATTER_STATISTICS and not vars(type(statistic)).get(
-                "sph_batch"
-            ):
-                raise NotImplementedError(
-                    f"sph_render does not support the {statistic.key!r} statistic: it is neither a ratio "
-                    "of kernel sums nor a weighted quantile. Use 'sum', 'mean', 'rms', 'disp', 'median' "
-                    "or 'pXX'."
-                )
-            values, weights, units = prepare_statistic(
-                sim[field],
-                transforms,
-                statistic,
-                None if weight is None else sim[weight],
-                borrow_float32=type(statistic) in _SCATTER_STATISTICS
-                and _sph_scatter.native_pair_builder() is not None,
+            arrays = self._scatter(stats, values, weights, plan)
+        for (key, (stat, name)), array in zip(missing.items(), arrays, strict=True):
+            result = BinsArray._from_values(
+                self._result,
+                to_axis_order(array, plan, self._result.model.axes),
+                name=name,
+                field=field or None,
+                mode=stat.key,
+                copy=False,
+                provenance={"sampling": self._sampling, **PIPELINE_PARSER.percentile_info(stat)},
             )
-
-        out = np.asarray(self._statistic(statistic, values, weights), dtype=float)
-        result = _wrap(self._result, out, name=key, field=field, mode=statistic.key)
-        if units is not None:
-            result.units = units
-            result.sim = sim
-        return result
+            output_units = stat.output_units(units, getattr(column, "units", None))
+            if output_units is not None:
+                result.units = output_units
+                result.sim = sim
+            self._statistics.put(key, result)
 
     # ---------------------------------------------------------------- derived
     def _derived(self, key: str | BinQuery[Any]) -> BinsArray:
@@ -517,41 +535,43 @@ class SphRender:
             smooth_floor=self._smooth_floor,
             wrap=self._wrap,
             smooth=self._smooth_source,
+            sampling=self._sampling,
         )
 
-    def _statistic(self, statistic: Any, values: np.ndarray, weights: np.ndarray | None) -> np.ndarray:
-        """Choose between direct kernel sums and reducing the scattered pairs."""
-        if type(statistic) in _SCATTER_STATISTICS or vars(type(statistic)).get("sph_batch"):
-            plan = self._layout()
-            return to_axis_order(self._scatter(statistic, values, weights, plan), plan, self._result.model.axes)
+    def _upstream(self, statistic: BinStatisticBase, values: np.ndarray, weights: np.ndarray | None) -> np.ndarray:
+        """Upstream footprint for direct comparisons, including its float32 accumulation."""
         weight = np.ones_like(values) if weights is None else weights
+        valid = np.isfinite(values) & np.isfinite(weight)
+        weight = np.where(valid, weight, 0.0)
+        values = np.where(valid, values, 0.0)
+        # Remove common powers of two before entering the float32 renderer.
+        value_exp = np.frexp(np.max(np.abs(values), initial=0.0))[1]
+        weight_exp = np.frexp(np.max(np.abs(weight), initial=0.0))[1]
+        values = np.ldexp(values, -value_exp)
+        weight = np.ldexp(weight, -weight_exp)
         if isinstance(statistic, Sum):
-            return self._render(values * weight)
-        total = self._render(weight)
-        # Cells no kernel reaches come out NaN, as an empty bin does in a strict
-        # query; dividing into them is expected, not a warning.
+            return np.ldexp(self._render_cells(values * weight).astype(float), value_exp + weight_exp)
+        total = self._render_cells(weight).astype(float)
         with np.errstate(invalid="ignore", divide="ignore"):
             if isinstance(statistic, Mean):
-                return self._render(values * weight) / total
+                return np.ldexp(self._render_cells(values * weight) / total, value_exp)
             if isinstance(statistic, RMS):
-                return np.sqrt(self._render(values * values * weight) / total)
+                return np.ldexp(np.sqrt(self._render_cells(values * values * weight) / total), value_exp)
         raise TypeError(f"{statistic!r} has no kernel-weighted form.")
 
     def _scatter(
-        self, statistic: Any, values: np.ndarray, weights: np.ndarray | None, plan: dict[str, Any]
-    ) -> np.ndarray:
+        self, stats: list[BinStatisticBase], values: np.ndarray, weights: np.ndarray | None, plan: dict[str, Any]
+    ) -> list[np.ndarray]:
         """Reduce kernel-weighted neighbours, including periodic images, one slab at a time."""
         grid = slab_grid(plan)
         shape = grid.shape
         # The layout already checks for positive lengths. Only a nonzero
         # floor needs a separate column for this read-only pair builder.
         smoothing = plan["smooth"] if self._smooth_floor == 0 else self._smoothing(plan["smooth"])
-        if values.shape != smoothing.shape or (weights is not None and weights.shape != smoothing.shape):
-            raise ValueError("SPH scatter requires one scalar value and weight per particle.")
         kernel = self._kernel(projected=len(shape) == 2)
         particle, shift = images(plan, smoothing)
         if not len(particle):
-            return np.full(shape, np.nan)
+            return [np.full(shape, 0.0 if type(stat) is Sum else np.nan) for stat in stats]
         # In spatial order every plane, including xz, is a basic column slice.
         # With no periodic offsets the selected rows are sorted and distinct.
         columns = grid.columns
@@ -566,33 +586,75 @@ class SphRender:
             position += shift
         smoothing = smoothing[rows]
         support = 2.0 * smoothing
-        value = values[rows]
+        samples = value = values[rows]
         weight = np.broadcast_to(1.0, value.shape) if weights is None else weights[rows]
         measure = plan["measure"]
 
-        out = np.empty(shape, dtype=float)
+        # The native builder normally borrows both particle columns. When
+        # multiplying a large physical weight by the kernel could overflow,
+        # carry the exponent separately and restore it per cell after scatter.
+        power = None
+        if weights is not None and weight.dtype == np.float64:
+            magnitude = np.abs(weight)
+            if np.any((magnitude > 2.0**500) | ((magnitude > 0) & (magnitude < 2.0**-500))):
+                weight, power = np.frexp(weight)
+                value = np.arange(len(value), dtype=float)
+            del magnitude
+
+        out = [np.empty(shape, dtype=float) for _ in stats]
         row = grid.strides[0]
         for low, high in self._slabs(position, support, grid):
             slab_cells = (high - low) * row
             cell, entry_value, entry_weight = pairs_for_slab(
                 position, smoothing, support, value, weight, grid, low, high, kernel, measure
             )
-            if type(statistic) is Dispersion or vars(type(statistic)).get("sph_batch"):
-                # The pair builder visits a bounding box. Its corners outside
-                # the kernel must not contribute, even for a non-finite value.
-                active = entry_weight != 0
-                reduce = statistic.sph_batch or statistic.vectorized_call
-                reduced = reduce(entry_value[active], cell[active], entry_weight[active], slab_cells)
-                if np.shape(reduced) != (slab_cells,):
-                    raise ValueError(f"SPH batch result must have shape ({slab_cells},).")
-            else:
-                bins = int(np.clip(_BUCKET_BUDGET // max(slab_cells, 1), _MIN_BUCKETS, _MAX_BUCKETS))
-                reduced = bucketed_weighted_percentiles(
-                    entry_value, entry_weight, statistic.percentile, sample_of=cell, samples=slab_cells, bins=bins
-                )
-            out[low:high] = np.asarray(reduced, dtype=float).reshape((high - low, *shape[1:]))
-            del cell, entry_value, entry_weight
+            # Corners of the bounding box outside the kernel are never samples.
+            active = (entry_weight != 0) & np.isfinite(entry_weight) & np.isfinite(entry_value)
+            x, index, w = entry_value[active], cell[active], entry_weight[active]
+            del cell, entry_value, entry_weight, active
+            shift_power = None
+            if power is not None:
+                source = x.astype(np.intp)
+                x = samples[source]
+                valid = np.isfinite(x)
+                x, index, w = x[valid], index[valid], w[valid]
+                w, shift_power = _sph_scatter.scale_pairs(index, w, power[source[valid]], slab_cells)
+                del source, valid
+            batch = self._reduce_slab(stats, x, index, w, slab_cells, shift_power)
+            for reduced, output in zip(batch, out, strict=True):
+                output[low:high] = np.asarray(reduced, dtype=float).reshape((high - low, *shape[1:]))
+            del x, index, w, batch
         return out
+
+    @staticmethod
+    def _reduce_slab(
+        stats: list[BinStatisticBase],
+        values: np.ndarray,
+        cell: np.ndarray,
+        weights: np.ndarray,
+        size: int,
+        shift: np.ndarray | None,
+    ) -> list[np.ndarray]:
+        """Share normalized reductions and restore the physical scale of additive quantities."""
+        normalized = [stat for stat in stats if stat.version == 0 and type(stat) is not Sum]
+        batch = iter(reductions.grouped_statistics(normalized, values, cell, weights, size) if normalized else [])
+        results = []
+        for stat in stats:
+            if type(stat) is Sum:
+                # Kernel totals include empty cells as zero.
+                reduced = np.bincount(cell, weights=values * weights, minlength=size)
+                if shift is not None:
+                    reduced = np.ldexp(reduced, shift)
+            elif stat.version == 0:
+                reduced = next(batch)
+            else:
+                # Plugins may write to their arguments. Keep the shared sample intact.
+                actual = np.ldexp(weights, shift[cell]) if shift is not None else weights.copy()
+                reduced = stat.sph_batch(values.copy(), cell.copy(), actual, size)
+            if np.shape(reduced) != (size,):
+                raise ValueError(f"SPH batch result must have shape ({size},).")
+            results.append(reduced)
+        return results
 
     @staticmethod
     def _slabs(position: np.ndarray, support: np.ndarray, grid: SlabGrid) -> list[tuple[int, int]]:
@@ -644,10 +706,6 @@ class SphRender:
         return np.maximum(smooth, self._smooth_floor)
 
     # ----------------------------------------------------------------- render
-    def _render(self, quantity: np.ndarray) -> np.ndarray:
-        """Kernel sum of *quantity* over the cells, in the result's axis order."""
-        return to_axis_order(self._render_cells(quantity), self._layout(), self._result.model.axes)
-
     def _render_cells(self, quantity: np.ndarray) -> np.ndarray:
         """Kernel sum of *quantity*, in the order the cell grid is indexed here."""
         plan = self._layout()
@@ -723,10 +781,13 @@ class BinSphRenderMixin:
     """Provides the :attr:`sph_render` view for :class:`~.result.BinNDResult`."""
 
     def _measured_renders(self):
-        for (kernel, floor, wrap, smooth), view in self.__dict__.get("_sph_render_views", {}).items():
+        for (kernel, floor, wrap, smooth, sampling), view in self.__dict__.get("_sph_render_views", {}).items():
             if view._renders:
                 label = kernel if isinstance(kernel, (str, type(None))) else type(kernel).__name__
-                yield f"sph(kernel={label},floor={floor},wrap={wrap},smooth={smooth})", view._renders
+                yield (
+                    f"sph(kernel={label},floor={floor},wrap={wrap},smooth={smooth},sampling={sampling})",
+                    view._renders,
+                )
 
     @property
     def sph_render(self) -> SphRender:
@@ -738,11 +799,9 @@ class BinSphRenderMixin:
         neighbours' signal.  ``bins.s.sph_render[...]`` does it for one family or
         sub-result.
 
-        The statistic picks the engine.  The kernel sums (``count``, ``sum``,
-        ``mean``, ``rms``) are accumulated by pynbody's C renderer. Dispersion
-        and quantiles (``disp``, ``median``, ``pXX``) scatter every particle over
-        the cells its kernel reaches. Both answer ``bins[...]``'s own
-        query grammar, so one view answers whatever the strict result would.  The
+        By default all statistics use the same kernel support at the cell
+        centres. To compare count, sum, mean and RMS to upstream pixel
+        assignment, use ``bins.sph_render(sampling="pynbody")``. The
         result's derived properties join in too: ``"mass.sum.density"``, and any
         property registered ``allow_sph=True`` such as ``"gas_fraction"``, which
         is then the ratio of the kernel-integrated masses.
@@ -756,12 +815,11 @@ class BinSphRenderMixin:
         "what is the value of the field here" (it accumulates
         ``Σ_i q_i W_i m_i/ρ_i``), which is what to reach for when you want a
         temperature or density map rather than a cell census; the two differ by
-        the cell's measure, and ``bins.sph_render["mass.sum.density"]`` is exactly
-        pynbody's projected render of ``rho``.  The module docstring works the
+        the cell's measure for the same sampling. The module docstring works the
         relation out and shows how to reproduce pynbody's volume-weighted mean::
 
             sim["vol"] = sim["mass"] / sim["rho"]  # the volume a particle takes
-            bins.sph_render["vz.mean@vol"]
+            bins.sph_render(sampling="pynbody")["vz.mean@vol"]
 
         Returns
         -------
@@ -798,6 +856,7 @@ class BinSphRenderMixin:
         smooth_floor: float = 0.0,
         wrap: bool = True,
         smooth: str = "snapshot",
+        sampling: str = "center",
     ) -> SphRender:
         """A :class:`SphRender` over this result, cached by its settings.
 
@@ -808,12 +867,12 @@ class BinSphRenderMixin:
         smoothing lengths is not free.
         """
         views = self.__dict__.setdefault("_sph_render_views", {})
-        key = (kernel, smooth_floor, wrap, smooth)
+        owner = cast("BinNDResult", self)
+        floor = smoothing_floor(smooth_floor, owner.model)
+        key = (kernel, floor, wrap, smooth, sampling)
         render = views.get(key)
         if render is None:
-            render = SphRender(
-                cast("BinNDResult", self), kernel=kernel, smooth_floor=smooth_floor, wrap=wrap, smooth=smooth
-            )
+            render = SphRender(owner, kernel=kernel, smooth_floor=floor, wrap=wrap, smooth=smooth, sampling=sampling)
             views[key] = render
         return render
 

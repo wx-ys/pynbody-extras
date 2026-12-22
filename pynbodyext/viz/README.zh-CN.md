@@ -37,6 +37,10 @@ linear_frame = obs.to_frame()
 
 ## 查询沿射线的分布
 
+直接调用 `project` 也可用相同的统计名和别名。`integral`、`coverage`、极值和峰值深度拒绝显式权重。
+三种网格都拒绝负输入权重，重建场仍可在单元内部穿零。相机分位数的 `icdf50` 与 `p50` 等价。
+[粒子查询](../calculate/bins/README.zh-CN.md#比较加权分布)需显式使用 `icdf50` 才采用这一定义。
+
 笛卡尔网格、Voronoi 网格和已测量的叶网格都支持 `View.query(*keys)`。每个查询键同时是输出名。下面沿用前面的四个等长单元。
 
 ```python

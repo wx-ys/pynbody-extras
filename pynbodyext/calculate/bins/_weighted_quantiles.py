@@ -19,6 +19,8 @@ coercion helper :func:`_as_float` lives here because both halves need it.
 
 from __future__ import annotations
 
+from fractions import Fraction
+from math import fsum
 from typing import Any
 
 import numpy as np
@@ -82,7 +84,9 @@ def _segment_cumsum(weights: np.ndarray, sizes: np.ndarray) -> np.ndarray:
     return result
 
 
-def weighted_percentiles(values: Any, weights: Any, percentile: float, *, segments: Any = None) -> np.ndarray | float:
+def weighted_percentiles(
+    values: Any, weights: Any, percentile: float, *, segments: Any = None, method: str = "legacy"
+) -> np.ndarray | float:
     """Weighted percentile of one sample, of every row of a 2-D batch — or of a
     flat batch split into ``segments``.
 
@@ -95,6 +99,9 @@ def weighted_percentiles(values: Any, weights: Any, percentile: float, *, segmen
       curve to interpolate, and this used to come back as ``NaN``);
     - values that are not finite carry no information and are dropped, as the
       kernel sums drop them — weights and values have to be finite together.
+
+    Use method="inverted_cdf" for the first value reaching the requested
+    fraction of total positive weight. The default preserves historical interpolation.
 
     Parameters
     ----------
@@ -131,50 +138,130 @@ def weighted_percentiles(values: Any, weights: Any, percentile: float, *, segmen
     single = segments is None and np.asarray(values).ndim == 1
     values_array, weights_array, sample_of, n_samples = _flat_samples(values, weights, segments)
 
-    carries = (weights_array > 0.0) & np.isfinite(weights_array) & np.isfinite(values_array)
-    samples = sample_of[carries]
-    counts = np.bincount(samples, minlength=n_samples)
-    out = np.full(n_samples, np.nan)
-
-    # Cell-major, value-sorted: the segments come out contiguous, and the sorting
-    # puts the weighted, finite values of each before the rest.
-    order = np.lexsort((values_array[carries], samples))
-    sorted_values = values_array[carries][order]
-    sorted_weights = weights_array[carries][order]
-    starts = np.concatenate([[0], np.cumsum(counts)[:-1]]).astype(np.intp)
-
-    one_point = counts == 1
-    if one_point.any():
-        out[one_point] = sorted_values[starts[one_point]]
-
-    several = counts > 1
-    if several.any():
-        # Match the scalar and native definition: subtract the first
-        # weight after summation, without carrying totals across samples.
-        sizes = counts[counts > 0]
-        first_indices = starts[counts > 0]
-        shifted = _segment_cumsum(sorted_weights, sizes)
-        shifted -= np.repeat(sorted_weights[first_indices], sizes)
-        total = np.repeat(shifted[first_indices + sizes - 1], sizes)
-        with np.errstate(invalid="ignore", divide="ignore"):
-            cdf = shifted / total
-
-        # np.interp's lookup, done for every segment at once: the bracket is the
-        # first entry whose cumulative weight reaches the percentile, and a target
-        # on a knot interpolates to it.
-        target = float(percentile) / 100.0
-        reached = np.flatnonzero(cdf >= target)
-        first = np.unique(samples[order][reached], return_index=True)[1]
-        hit = reached[first]
-        previous = np.maximum(hit - 1, starts[samples[order][hit]])
-        low, high = cdf[previous], cdf[hit]
-        below, above = sorted_values[previous], sorted_values[hit]
-        with np.errstate(invalid="ignore", divide="ignore"):
-            fraction = np.where(high > low, (target - low) / (high - low), 0.0)
-        interpolated = below + np.nan_to_num(fraction) * (above - below)
-        out[samples[order][hit]] = interpolated
-
+    if method not in ("legacy", "inverted_cdf"):
+        raise ValueError("Choose method='legacy' or 'inverted_cdf'.")
+    if method == "inverted_cdf" and (np.isfinite(weights_array) & (weights_array < 0)).any():
+        raise ValueError("Weight values must be nonnegative.")
+    if not 0 <= percentile <= 100:
+        raise ValueError("Expected a finite percentile in [0, 100].")
+    carry = (weights_array > 0.0) & np.isfinite(weights_array) & np.isfinite(values_array)
+    (out,) = grouped_percentiles(
+        values_array[carry], sample_of[carry], weights_array[carry], n_samples, [(percentile, method == "inverted_cdf")]
+    )
     return float(out[0]) if single else out
+
+
+def _exact_index(weights: np.ndarray, q: float) -> int:
+    """Resolve a near jump as on camera rays, summing each side separately."""
+    if weights.max() > np.finfo(float).max / len(weights):
+        weights = np.ldexp(weights, -int(np.frexp(weights.max())[1]))
+    level = Fraction(float(q))
+    low, high = 0, len(weights) - 1
+    while low < high:
+        mid = (low + high) // 2
+        before = Fraction(fsum(weights[: mid + 1]))
+        after = Fraction(fsum(weights[mid + 1 :]))
+        if (100 - level) * before >= level * after:
+            high = mid
+        else:
+            low = mid + 1
+    return low
+
+
+def _curve(w: np.ndarray, lengths: np.ndarray, starts: np.ndarray, ends: np.ndarray, inverse: bool) -> np.ndarray:
+    """Normalize a cumulative sum independently for every occupied group."""
+    mass = w.copy()
+    if not inverse:
+        # Starting at zero avoids subtracting a large first weight afterwards.
+        mass[starts] = 0.0
+    with np.errstate(over="ignore"):
+        cumulative = _segment_cumsum(mass, lengths)
+    if not np.isfinite(cumulative).all():
+        exponents = np.frexp(np.maximum.reduceat(mass, starts))[1]
+        cumulative = _segment_cumsum(np.ldexp(mass, -np.repeat(exponents, lengths)), lengths)
+    total = np.repeat(cumulative[ends], lengths)
+    return np.divide(cumulative, total, out=np.zeros_like(total), where=total > 0)
+
+
+def _resolve_jumps(
+    w: np.ndarray,
+    unweighted: bool,
+    level: float,
+    lengths: np.ndarray,
+    starts: np.ndarray,
+    ends: np.ndarray,
+    curve: np.ndarray,
+    lo: np.ndarray,
+    hi: np.ndarray,
+) -> None:
+    """Refine ambiguous brackets using the original weights and percentage."""
+    target = level / 100
+    tolerance = np.finfo(float).eps * (lengths + 2)
+    near = (np.abs(curve[lo] - target) <= tolerance) | (np.abs(curve[hi] - target) <= tolerance)
+    ambiguous = np.flatnonzero(near & (lengths > 1))
+    if unweighted:
+        numerator, denominator = float(level).as_integer_ratio()
+        for i in ambiguous:
+            hi[i] = starts[i] + (int(lengths[i]) * numerator - 1) // (100 * denominator)
+    else:
+        for i in ambiguous:
+            hi[i] = starts[i] + _exact_index(w[starts[i] : ends[i] + 1], level)
+
+
+def grouped_percentiles(
+    values: np.ndarray, group: np.ndarray, weights: np.ndarray | None, size: int, levels: list[tuple[float, bool]]
+) -> list[np.ndarray]:
+    """Order finite positive support once. Each level selects interpolation or CDF inversion."""
+    if not len(values):
+        return [np.full(size, np.nan) for _ in levels]
+    order = np.lexsort((values, group))
+    x = values[order]
+    counts = np.bincount(group, minlength=size)
+    used = counts > 0
+    lengths = counts[used]
+    ends = np.cumsum(lengths) - 1
+    starts = ends + 1 - lengths
+    w = np.ones(len(x)) if weights is None else weights[order]
+    positions = np.arange(len(x))
+    results: dict[tuple[float, bool], np.ndarray] = {}
+    curves: dict[bool, np.ndarray] = {}
+    for level, inverse in levels:
+        if (level, inverse) in results:
+            continue
+        out = np.full(size, np.nan)
+        results[level, inverse] = out
+        if level in (0, 100):
+            out[used] = x[starts if level == 0 else ends]
+            continue
+        if inverse not in curves:
+            curves[inverse] = _curve(w, lengths, starts, ends, inverse)
+        curve = curves[inverse]
+        target = level / 100.0
+        hi = np.minimum(np.minimum.reduceat(np.where(curve >= target, positions, len(x)), starts), ends)
+        lo = np.maximum(hi - 1, starts)
+        if inverse:
+            # A jump may move by a few ulps after rounding either sum.
+            # Resolve close calls with the original weights, never a widened threshold.
+            _resolve_jumps(w, weights is None, level, lengths, starts, ends, curve, lo, hi)
+            out[used] = x[hi]
+        else:
+            # Unweighted interpolation follows NumPy's fractional rank.
+            if weights is None:
+                rank = target * (lengths - 1)
+                lo = starts + rank.astype(np.intp)
+                hi = np.minimum(lo + 1, ends)
+                t = rank - np.floor(rank)
+            else:
+                step = curve[hi] - curve[lo]
+                t = np.divide(target - curve[lo], step, out=np.zeros_like(step), where=step > 0)
+            a, b = x[lo], x[hi]
+            with np.errstate(over="ignore", invalid="ignore"):
+                delta = b - a
+                interpolated = a + t * delta
+                if weights is None:
+                    interpolated = np.where(t >= 0.5, b - (1 - t) * delta, interpolated)
+                out[used] = np.where(np.isfinite(delta), interpolated, (1 - t) * a + t * b)
+    return [results[key] for key in levels]
 
 
 def _lightest_weight(
@@ -276,6 +363,10 @@ def bucketed_weighted_percentiles(
     if not len(sample):
         return out
 
+    # Endpoints and widely separated scales need the exact sorted curve.
+    # The histogram adds back the first weight to locate the target.
+    if percentile in (0, 100) or weight.min() < weight.max() * 1e-8 or weight.max() > np.finfo(float).max / len(weight):
+        return grouped_percentiles(value, sample, weight, samples, [(percentile, False)])[0]
     low = float(value.min())
     high = float(value.max())
     if high <= low:  # every value is the same: no distribution to invert

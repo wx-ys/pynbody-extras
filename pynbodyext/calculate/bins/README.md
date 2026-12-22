@@ -68,6 +68,49 @@ v = r[mid.v_circ]
 print(r.queries.names(), r.queries.describe("toomre_q_rw"))
 ```
 
+## Compare weighted distributions
+
+Use `field[.transform...].statistic[@weight]`. The weight is a field name, including
+any dots after `@`. For a literal field name containing dots, call
+`bins.stat("v.abs", "mean")`. Save or look up that column by its returned
+`.name`. The query `v.abs.mean` takes the mean of the absolute values of `v`.
+
+```python
+x = Bin1D("x", "-8 kpc", "8 kpc", 128)
+y = Bin1D("y", "-8 kpc", "8 kpc", 128)
+bins = (x @ y)(sim.gas)
+keys = ("vz.mean@mass", "vz.disp@mass", "vz.rms@mass", "vz.p16@mass", "vz.p84@mass")
+columns = bins.query(*keys, method="inverted_cdf")
+maps = bins.sph_render.query(*keys, method="inverted_cdf")
+width = maps["vz.p84@mass"] - maps["vz.p16@mass"]
+median = bins.stat("vz", "median", weight="mass", method="inverted_cdf")
+recipe = (x @ y).with_active(["vz.icdf50@mass", "vz.p50@mass"])
+```
+
+- `mean`, `disp` (also `dispersion` or `std`), `variance`, `rms` and `skewness` use population moments.
+  Variance has squared units. Skewness is dimensionless and undefined for constant data.
+  Use `min` and `max` without an explicit weight.
+- Particle `median`, `med` and `p0` through `p100` retain historical interpolation.
+  For sorted values with positive weights the interpolation coordinates exclude
+  the first weight from the prefix and total. For values [1, 3] and weights [1, 3],
+  this gives a median of 2. The lower inverse CDF gives 3. Choose it with
+  `icdf50`, `icdf84.5` or `method="inverted_cdf"`. A batch retains the requested
+  dictionary keys and stores the chosen method in the materialized field name
+  and provenance. Use the explicit `icdf` form for eager recipes and archive lookup.
+- Normalized measurements skip nonfinite pairs and zero weights, reject negative
+  weights and return NaN without support. Signed sums retain their own units.
+  Supply explicit array weights as a single column in one unit. Resolve masks
+  before calling, for example by setting excluded weights to zero.
+- SPH multiplies the input weight by the kernel contribution at each cell centre.
+  The default now uses the same support for all statistics. For historical
+  renderer comparisons use `bins.sph_render(sampling="pynbody")`. This opt-in
+  supports count, sum, mean and RMS with the upstream pixel assignment and
+  single-precision range. Check unit scales before using it.
+- [Camera queries](../../viz/README.md#query-distributions-along-a-ray) use path length.
+  To reproduce a constant-cell `vz.p50@rho` camera measurement, group the same
+  chord records by pixel and use `vz.icdf50@column` with `column = rho * length`.
+  Batch compatible queries to share the neighbor list, sorting and moment calculations.
+
 ## Measure and process an image
 
 ```python

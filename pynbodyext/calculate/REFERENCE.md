@@ -141,6 +141,11 @@ The value-only batch path omits collection. [ADR-023](../../docs/adr/0023-select
   to calculate under the new key. Old keys still address historical values.
   A bare grid retains its key. To replace previously saved lazy measurements,
   rerun on the particles without reuse, request the fields and save a new version.
+- [FEAT-0065](../../docs/work/FEAT-0065/en.md) uses `bin_query_version=2` for
+  eager distributions and potentially dependent measurements. Grids materializing
+  only counts, unweighted sums and density columns keep version 1.
+  Recompute old ambiguous duplicate field labels on the particles before reuse.
+  See [weighted queries](bins/README.md#compare-weighted-distributions).
 - `bins/archive.py` owns the shared grid and the field inventory.
   `ValueCodec` owns the array representation. A `SavedBins` cannot load
   particles or compute missing data. `Database.describe(ref)` reads the

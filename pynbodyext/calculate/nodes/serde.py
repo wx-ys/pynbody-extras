@@ -143,7 +143,7 @@ def _encode_dataclass(calculator: Any, path: str, inline_bytes: int) -> _Encoded
     # Eager measurements depend on the reduction and unit rules. Bare axes
     # describe only the grid and retain their original persistent addresses.
     if "active" in init_payload and calculator.kind == BuiltinKinds.BINND:
-        payload["bin_query_version"] = 1
+        payload["bin_query_version"] = getattr(calculator, "_bin_query_version", 1)
     if ts is not None:
         payload["transform"] = ts
     return _merge_encoded(payload, children)
@@ -243,8 +243,7 @@ def _encode_special(calculator: Any, path: str, inline_bytes: int) -> _Encoded |
         if calculator.op_name in _COMMUTATIVE_PROPERTY_OPS:
             operands = _sort_encoded_commutative(operands)
         encoded = _merge_encoded(
-            {"node": "op_property", "op_name": calculator.op_name, "operands": [e.value for e in operands]},
-            operands,
+            {"node": "op_property", "op_name": calculator.op_name, "operands": [e.value for e in operands]}, operands
         )
 
     elif isinstance(calculator, LambdaProperty):
@@ -370,7 +369,8 @@ def _decode_generic(payload: dict[str, Any]) -> Any:
             not isinstance(rebuilt, Pipeline)
             or list(rebuilt.outputs) != list(outputs)
             or not all(
-                rebuilt.outputs[name] is child or rebuilt.outputs[name].to_signature().same_identity(child.to_signature())
+                rebuilt.outputs[name] is child
+                or rebuilt.outputs[name].to_signature().same_identity(child.to_signature())
                 for name, child in outputs.items()
             )
         ):

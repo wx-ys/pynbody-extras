@@ -58,7 +58,9 @@ def test_ephemeral_apply_callables_do_not_reuse_identity():
 def test_zero_weight_is_undefined_without_dividing_by_zero(stat):
     grid = axis()(particles())
     with np.errstate(all="raise"):
-        answer = grid.stat("mass", stat, weight=np.array([1.0, -1.0, 2.0]))
+        answer = grid.stat("mass", stat, weight=np.array([0.0, 0.0, 2.0]))
+        with pytest.raises(ValueError, match="nonnegative"):
+            grid.stat("mass", stat, weight=np.array([1.0, -1.0, 2.0]))
     assert np.isnan(answer[[0, 2]]).all()
 
 

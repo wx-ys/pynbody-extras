@@ -140,6 +140,8 @@ def test_weighted_mean_does_not_change_column():
     assert mean.units.ratio("K") == 1
     np.testing.assert_allclose(mean.data, 3)
     np.testing.assert_allclose(scene.project(camera, statistic="mean").data, 5)
-    np.testing.assert_allclose(scene.project(camera, weight_field="mass").data, 20)
+    np.testing.assert_allclose(scene.project(camera).data, 20)
+    with pytest.raises(ValueError, match="weight"):
+        scene.project(camera, weight_field="mass")
     with pytest.raises(ValueError, match="mean"):
         scene.project(camera, statistic="unknown")

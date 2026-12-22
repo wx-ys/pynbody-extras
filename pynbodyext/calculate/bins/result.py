@@ -35,7 +35,7 @@ from .registries import BinsRegistry
 from .science import ScienceQueries
 from .selectors import is_int_sequence
 from .sph_render import BinSphRenderMixin
-from .statistics import BinNDStatAccessor
+from .statistics import BinNDStatAccessor, resolved_queries, with_method
 from .subresults import SELECTOR_TYPES, BinSubresultStore
 
 if TYPE_CHECKING:
@@ -149,9 +149,11 @@ class BinQueriesView(ScienceQueries):
         statistic: str,
         weight: str | Callable[[Any], Any] | Any | None = None,
         transforms: list[str] | None = None,
+        *,
+        method: str | None = None,
     ) -> BinsArray:
         """Compute a per-bin statistic explicitly (equivalent to ``bins["field.stat"]``)."""
-        return self._owner._stat_explicit(field, statistic, weight=weight, transforms=transforms)
+        return self._owner._stat_explicit(field, with_method(statistic, method), weight=weight, transforms=transforms)
 
     def apply(
         self,
@@ -582,6 +584,34 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_Fie
         if not self.is_root and scope in self._SHARED_SCOPES:
             return self.root._resolve_query(key)
         return self._query_service.resolve(key)
+
+    def query(self, *keys: str, method: str | None = None) -> dict[str, BinsArray]:
+        """Compute named particle statistics, sharing support, moments and sorted values.
+
+        The returned mapping retains the requested keys. A percentile method
+        override is materialized in the saved column name (e.g. v.icdf50@mass).
+        """
+        from .builtins.reductions import GROUPED_STATISTICS
+
+        groups: dict[tuple[str, tuple[str, ...], str | None], list[tuple[str, str, Any]]] = {}
+        resolved = {}
+        for key, label, parsed in resolved_queries(keys, method):
+            if parsed is None or type(parsed[2]) not in GROUPED_STATISTICS:
+                resolved[key] = self._resolve_query(key)
+                continue
+            field, transforms, stat, weight = parsed
+            groups.setdefault((field, tuple(transforms), weight), []).append((key, label, stat))
+        for (field, pipeline, weight), outputs in groups.items():
+            arrays = self._query_service._stat.compute_many(
+                field,
+                list(pipeline),
+                [entry[2] for entry in outputs],
+                weight=weight,
+                query_keys=[entry[1] for entry in outputs],
+            )
+            for (key, _, _), array in zip(outputs, arrays, strict=True):
+                resolved[key] = array
+        return {key: resolved[key] for key in keys}
 
     def multi_index_array(self) -> np.ndarray:
         return self._geometry.multi_index_array()

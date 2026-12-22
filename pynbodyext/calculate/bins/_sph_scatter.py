@@ -1,9 +1,9 @@
 """The particle-to-cell pair engines: who reaches a cell, and with what weight.
 
-A kernel *sum* can be accumulated on the fly — pynbody's renderer does that, and
-``_pynbody_render`` drives it.  A kernel-weighted *quantile* cannot: it needs each
-cell's set of ``(value, weight)`` pairs, so every particle has to lay its kernel
-over the cells it reaches.  That is what this module produces:
+The cell-centred sampler uses a shared set of ``(value, weight)`` pairs
+for moments, totals and quantiles. Each particle contributes to every
+cell centre within its kernel. The upstream comparison sampler lives
+in ``_pynbody_render``.
 
 - :func:`scatter_pairs` — the pair loop in NumPy.  A particle's cells follow from
   its support (``2h``) and the uniform grid, so one particle touches a rectangular
@@ -35,7 +35,29 @@ if TYPE_CHECKING:
 
     from ._sph_geometry import SlabGrid
 
-__all__ = ["kernel_table", "kernel_weights", "native_pair_builder", "pairs_for_slab", "scatter_pairs"]
+__all__ = ["kernel_table", "kernel_weights", "native_pair_builder", "pairs_for_slab", "scale_pairs", "scatter_pairs"]
+
+
+def scale_pairs(
+    cell: np.ndarray, weight: np.ndarray, particle_power: np.ndarray, size: int
+) -> tuple[np.ndarray, np.ndarray]:
+    """Recombine extreme weights with the kernel, choosing a binary scale per cell.
+
+    For these inputs the pair loop multiplied the kernel by each particle's
+    mantissa alone. A single global scale could erase an unrelated, much
+    lighter neighbourhood. Only shift cells near the limits of float64.
+    """
+    fraction, exponent = np.frexp(weight)
+    exponent += particle_power
+    peak = np.full(size, np.iinfo(np.int32).min, dtype=np.int32)
+    np.maximum.at(peak, cell, exponent)
+    peak[peak == np.iinfo(np.int32).min] = 0
+    shift = peak - np.clip(peak, -1000, 1000)
+    scaled = np.ldexp(fraction, exponent - shift[cell])
+    # A sample below machine range still sets a support endpoint.
+    underflow = scaled == 0
+    scaled[underflow] = np.copysign(np.finfo(float).smallest_subnormal, fraction[underflow])
+    return scaled, shift
 
 
 def pairs_for_slab(
@@ -84,12 +106,7 @@ def pairs_for_slab(
 
 
 def scatter_pairs(
-    position: np.ndarray,
-    smoothing: np.ndarray,
-    support: np.ndarray,
-    grid: SlabGrid,
-    low_row: int,
-    high_row: int,
+    position: np.ndarray, smoothing: np.ndarray, support: np.ndarray, grid: SlabGrid, low_row: int, high_row: int
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Every ``(cell, distance², row)`` inside one slab of rows, in NumPy.
 
@@ -97,10 +114,8 @@ def scatter_pairs(
     grid, so the block of cells one particle touches is a rectangular range;
     the ranges of all particles are then expanded into flat arrays at once
     (``np.repeat`` and a mixed-radix decomposition) rather than in a Python loop.
-    Nothing is ordered: the caller reduces with a per-entry sample index, which is
-    what :func:`~.statistics.bucketed_weighted_percentiles` takes.  The compiled
-    kernel in ``cpp/image/scatter.cpp`` does the same arithmetic; this is the
-    fallback for an install without it.
+    The caller uses per-entry sample indices to perform the reduction.
+    The compiled kernel in ``cpp/image/scatter.cpp`` does the same arithmetic.
     """
     centres, origins, widths, strides = grid.centres, grid.origins, grid.widths, grid.strides
     dimensions = len(centres)

@@ -30,6 +30,40 @@ def _support(finite: np.ndarray, weight: np.ndarray | None, lengths: np.ndarray,
     return path
 
 
+def _relative_paths(
+    span: np.ndarray, first: np.ndarray, last: np.ndarray, offsets: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """Form endpoint weights for normalized statistics without overflowing a chord."""
+    with np.errstate(over="ignore", under="ignore"):
+        left = span * first
+        right = left if first is last else span * last
+    if all(
+        np.isfinite(path).all() and not np.any((path < np.finfo(float).tiny) & (span > 0) & (w > 0))
+        for path, w in ((left, first), (right, last))
+    ):
+        return left, right
+
+    # Scale the products once per nonempty ray. Separate mantissas allow
+    # both factors to be extreme, including rays with unrelated scales.
+    counts = np.diff(offsets)
+    starts = offsets[:-1][counts > 0]
+    fraction, exponent = np.frexp(span)
+    peak = np.maximum(first, last)
+    power = np.where((span > 0) & (peak > 0), exponent + np.frexp(peak)[1], -3000)
+    shift = exponent - np.repeat(np.maximum.reduceat(power, starts), counts[counts > 0])
+
+    def scaled(w: np.ndarray) -> np.ndarray:
+        mantissa, exp = np.frexp(w)
+        with np.errstate(under="ignore"):
+            result = np.ldexp(fraction * mantissa, exp + shift)
+        # Preserve the limits of positive support, including either tail.
+        result[(span > 0) & (w > 0) & (result == 0)] = np.finfo(float).smallest_subnormal
+        return result
+
+    left = scaled(first)
+    return left, left if first is last else scaled(last)
+
+
 def _terms(column: _Column, lengths: np.ndarray, cartesian: bool) -> tuple[np.ndarray, np.ndarray]:
     """Compute the numerator samples and their own valid path measures."""
     _, x, weight = column
@@ -181,7 +215,11 @@ def _statistics(
             output[i, active] = _extrema(mode, x, starts, counts, lengths, entry)
         elif mode == "weight_integral":
             output[i].fill(0.0)
-            output[i, active] = np.add.reduceat(_support(np.isfinite(x), weight, lengths, cartesian), starts)
+            with np.errstate(over="ignore"):
+                path = _support(np.isfinite(x), weight, lengths, False)
+                output[i, active] = np.add.reduceat(path, starts)
+            if not np.isfinite(output[i]).all():
+                raise OverflowError("Weight integral exceeds floating-point range. Please rescale the weights.")
         elif mode in ("std", "variance"):
             key = field, weight_field
             if key not in dispersions:

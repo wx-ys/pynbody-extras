@@ -59,6 +59,41 @@ v = r[mid.v_circ]
 print(r.queries.names(), r.queries.describe("toomre_q_rw"))
 ```
 
+## 比较加权分布
+
+使用 `field[.transform...].statistic[@weight]`。权重是完整字段名，包括 `@` 后面的点号。
+含点号的字面字段用 `bins.stat("v.abs", "mean")`，保存或回读时使用返回列的 `.name`。
+查询 `v.abs.mean` 则是先对 `v` 取绝对值再求均值。
+
+```python
+x = Bin1D("x", "-8 kpc", "8 kpc", 128)
+y = Bin1D("y", "-8 kpc", "8 kpc", 128)
+bins = (x @ y)(sim.gas)
+keys = ("vz.mean@mass", "vz.disp@mass", "vz.rms@mass", "vz.p16@mass", "vz.p84@mass")
+columns = bins.query(*keys, method="inverted_cdf")
+maps = bins.sph_render.query(*keys, method="inverted_cdf")
+width = maps["vz.p84@mass"] - maps["vz.p16@mass"]
+median = bins.stat("vz", "median", weight="mass", method="inverted_cdf")
+recipe = (x @ y).with_active(["vz.icdf50@mass", "vz.p50@mass"])
+```
+
+- `mean`、`disp`（也可用 `dispersion` 或 `std`）、`variance`、`rms` 和 `skewness` 使用总体矩。
+  方差的单位为原单位的平方，偏度无量纲，常值场的偏度无定义。
+  `min` 和 `max` 不接受显式权重。
+- 粒子的 `median`、`med` 和 `p0` 至 `p100` 保留历史插值。按值排序后，从累计权重和总权重中去掉首项权重，所得比值作为插值坐标。
+  对取值 [1, 3]、权重 [1, 3]，该方法的中位数为 2，累计分布左逆为 3。
+  可用 `icdf50`、`icdf84.5` 或 `method="inverted_cdf"` 选择左逆。
+  批量返回的字典保留请求键，列名和来源信息记录选定的方法。预先声明的配方和归档回读使用显式 `icdf` 写法。
+- 归一化统计跳过非有限样本对及零权重，拒绝负权重，无有效样本时返回 NaN。
+  有符号加总保留相应单位。显式数组权重用单位一致的一整列传入。
+  先处理掩码，例如把排除项权重置零。
+- SPH 将输入权重乘以每个网格中心的核贡献。默认所有统计共用支撑范围。
+  要对照历史渲染结果，使用 `bins.sph_render(sampling="pynbody")`。
+  此模式支持 count、sum、mean、RMS，沿用上游像素分配和单精度范围，使用前请检查单位量级。
+- [相机查询](../../viz/README.zh-CN.md#查询沿射线的分布)以光程为基础。
+  要复现常值场的 `vz.p50@rho`，应将相同的射线段按像素分组，再用 `vz.icdf50@column` 和 `column = rho * length`。
+  将兼容的查询合批可以复用邻居、排序和矩的计算。
+
 ## 选择一张图
 
 ```python

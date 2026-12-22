@@ -783,7 +783,9 @@ def test_the_documented_volume_weight_reproduces_pynbody_s_own_render() -> None:
     gas["vol"] = np.asarray(gas["mass"], dtype=float) / np.asarray(gas["rho"], dtype=float)
     bins = make_box_bins(gas)
 
-    ours = np.asarray(bins.sph_render["vz.mean@vol"])
+    # This is an upstream pixel-assignment comparison (ADR-054). The default
+    # centre sampler includes all supported pixels, even for coarse grids.
+    ours = np.asarray(bins.sph_render(sampling="pynbody")["vz.mean@vol"])
 
     renderer = ImageRenderer(gas)
     renderer.set_quantity("vz")

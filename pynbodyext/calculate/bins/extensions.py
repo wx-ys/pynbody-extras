@@ -193,6 +193,10 @@ def _definition(key: str | BinQuery[Any]) -> BinDerivedSpec | None:
 
 def density_base(key: str) -> str | None:
     """Resolve the same density shorthand for recipe binding and live execution."""
+    # The entire suffix after @ names one weight column, even when it
+    # ends in .density. A density postprocessor belongs to the left side.
+    if "@" in key:
+        return None
     if key == "density":
         return "mass"
     if key.endswith(".density"):
@@ -271,10 +275,13 @@ def describe(key: Any, owner: Any = None) -> dict[str, Any]:
         if parsed is None:
             raise KeyError(f"Unknown bin query {key!r}.")
         field, transforms, stat, weight = parsed
+        stat.validate_weight(weight is not None)
         return {
             "name": key,
             "field": field,
             "transforms": transforms,
+            "statistic": PIPELINE_PARSER.canonical_stat(stat),
+            **PIPELINE_PARSER.percentile_info(stat),
             "weight": weight,
             "version": stat.version if isinstance(stat.version, int) else None,
             "available": True,

@@ -47,24 +47,24 @@ double unweighted(std::vector<double>& values, double q) {
     return interpolate(a, b, t, t >= 0.5);
 }
 
-// Match weighted_percentiles on one bin. Preserve tie order and subtract
-// the weight of the smallest value *after* each cumulative sum. Starting
-// the next bin from zero prevents cancellation across independent samples.
+// Skip the first weight before accumulation to avoid loss of all other
+// weights when the smallest value dominates the distribution.
 std::optional<double> weighted(std::vector<Sample>& samples, double q) {
     if (samples.empty()) return missing;
     if (samples.size() == 1) return samples.front().value;
     std::stable_sort(samples.begin(), samples.end(),
                      [](const Sample& a, const Sample& b) { return a.value < b.value; });
-    const double first = samples.front().weight;
+    if (q == 0.0) return samples.front().value;
+    if (q == 1.0) return samples.back().value;
     double cumulative = 0.0;
+    samples.front().weight = 0;
     for (auto& sample : samples) {
         cumulative += sample.weight;
-        sample.weight = cumulative - first;
+        sample.weight = cumulative;
     }
     const double total = samples.back().weight;
     if (!std::isfinite(total)) return std::nullopt;
     if (total == 0.0) return missing;
-    if (q == 0.0) return samples.front().value;
     double previous = 0.0;
     for (std::size_t i = 1; i < samples.size(); ++i) {
         const double current = samples[i].weight / total;
@@ -114,22 +114,17 @@ std::optional<py::array_t<double>> reduce(const Values& v, const Offsets& indptr
                 throw std::invalid_argument("Invalid bin offsets");
             entries.clear();
             samples.clear();
-            bool has_nan = false;
+            // Both weighted and unweighted queries use finite observations.
             for (auto k = start; k < end; ++k) {
                 const auto j = indices ? rows(k) : k;
                 if (indices && (j < 0 || j >= v.shape(0)))
                     throw std::invalid_argument("Particle index outside the supplied columns");
                 const double x = v(j);
-                if (weights && (!(w(j) > 0.0) || !std::isfinite(x))) continue;
-                if (std::isnan(x)) {
-                    has_nan = true;
-                    continue;
-                }
+                if (!std::isfinite(x) || (weights && (!(w(j) > 0.0) || !std::isfinite(w(j))))) continue;
                 // NumPy's partition tie order and interpolation determine the
                 // sign of zero. Keep that behavior and its overflow policy.
-                if ((x == 0.0 && std::signbit(x)) || !std::isfinite(x) ||
-                    std::abs(x) > std::numeric_limits<double>::max() / 2.0 ||
-                    (weights && !std::isfinite(w(j))))
+                if ((x == 0.0 && std::signbit(x)) ||
+                    std::abs(x) > std::numeric_limits<double>::max() / 2.0)
                     return std::nullopt;
                 if (weights)
                     samples.push_back({x, w(j)});
@@ -141,7 +136,7 @@ std::optional<py::array_t<double>> reduce(const Values& v, const Offsets& indptr
                 if (!value) return std::nullopt;
                 out[b] = *value;
             } else {
-                out[b] = has_nan ? missing : unweighted(entries, q);
+                out[b] = unweighted(entries, q);
             }
         }
     }

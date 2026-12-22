@@ -127,7 +127,19 @@ class SavedBins(BinPlotMixin, BinValue, GridOperations[_FieldT]):
         self.ndim = len(axes)
         self.subsets: dict[str, SavedBins] = {}
         self._fields: dict[str, BinsArray] = {}
+        self._ambiguous: set[str] = set()
         for key, item in fields.items():
+            # Older grids could write two pipelines under the same label,
+            # assigning #2 by insertion order. Apply results have no field.
+            name = item["name"]
+            if (
+                name != key
+                and name in fields
+                and item["field"]
+                and fields[name]["field"]
+                and name == fields[name]["name"]
+            ):
+                self._ambiguous.add(name)
             values = _CODEC.decode(item["data"])
             if not isinstance(values, np.ndarray) or values.shape[: self.ndim] != self.shape_bins:
                 raise ValueError(f"stored field {key!r} does not match bin grid {self.shape_bins}")
@@ -171,6 +183,8 @@ class SavedBins(BinPlotMixin, BinValue, GridOperations[_FieldT]):
     def __getitem__(self, key: str | BinQuery[Any]) -> _FieldT:
         query = key
         key = query_name(query)
+        if key in self._ambiguous:
+            raise KeyError(f"Ambiguous saved field {key!r}. Recompute the measurements with distinct names.")
         if key in self._fields:
             column = self._fields[key]
             if isinstance(query, BinQuery):

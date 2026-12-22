@@ -25,14 +25,24 @@ class PipelineStatKey:
 
     @property
     def name(self) -> str:
-        base = ".".join((self.field, *self.transforms, self.stat_key))
-        if self.weight_token is None:
-            return base
-        if isinstance(self.weight_token, str):
-            return f"{base}@{self.weight_token}"
-        kind, value = self.weight_token
-        # Anonymous weights must not claim the unweighted field on disk.
-        return f"{base}@<array:{value}>" if kind == "array" else f"{base}@<callable>"
+        return self.label(self.stat_key)
+
+    def label(self, token: str) -> str:
+        """Use a distinct literal label when dot syntax would describe another query."""
+        from .statistics import PIPELINE_PARSER
+
+        weight = self.weight_token
+        if weight is None or isinstance(weight, str):
+            base = ".".join((self.field, *self.transforms, token))
+            name = base if weight is None else f"{base}@{weight}"
+            if PIPELINE_PARSER.split(name) == (self.field, list(self.transforms), token, weight):
+                return name
+            marker = "" if weight is None else f", weight={weight!r}"
+        else:
+            # Anonymous weights cannot claim the name of a real snapshot field.
+            kind, value = weight
+            marker = f", weight=<{kind}:{value}>"
+        return f"stat({self.field!r}, {token!r}, transforms={self.transforms!r}{marker})"
 
 
 @dataclass(frozen=True)
@@ -66,9 +76,28 @@ class QueryCache:
 
     def __init__(self) -> None:
         self._cache: dict[CacheKey, BinsArray] = {}
+        self._aliases: dict[tuple[PipelineStatKey, str], BinsArray] = {}
+        self._weight_functions: dict[Any, int] = {}
+
+    def weight_function(self, identity: Any) -> tuple[str, int]:
+        """Number anonymous functions per grid without serializing process addresses."""
+        index = self._weight_functions.setdefault(identity, len(self._weight_functions) + 1)
+        return ("callable", index)
 
     def get(self, key: CacheKey) -> BinsArray | None:
         return self._cache.get(key)
+
+    def statistic(self, key: PipelineStatKey, name: str, mode: str) -> BinsArray | None:
+        """Reuse the reduction while retaining each requested spelling on its own view."""
+        arr = self.get(key)
+        if arr is None or arr.name == name:
+            return arr
+        alias = (key, name)
+        if alias not in self._aliases:
+            self._aliases[alias] = type(arr)._from_values(
+                arr.bins, arr, name=name, field=arr.field, mode=mode, copy=False, provenance=arr.provenance
+            )
+        return self._aliases[alias]
 
     def put(self, key: CacheKey, arr: BinsArray) -> None:
         self._cache[key] = arr
@@ -80,15 +109,26 @@ class QueryCache:
     def keys(self) -> list[CacheKey]:
         return list(self._cache)
 
+    def names(self) -> set[str]:
+        return {name for _, name in self._aliases} | {
+            arr.name if isinstance(key, PipelineStatKey) and arr.name else key.name
+            for key, arr in self._cache.items()
+            if not isinstance(key, ApplyKey)
+        }
+
     def materialized(self) -> dict[str, BinsArray]:
         """Keep named statistics addressable even if an apply used the same label."""
         fields: dict[str, BinsArray] = {}
+        for (_, name), arr in self._aliases.items():
+            fields[unique_label(name, fields)] = arr
         for key, arr in sorted(self._cache.items(), key=lambda item: isinstance(item[0], ApplyKey)):
-            label = (arr.name or "apply") if isinstance(key, ApplyKey) else key.name
+            label = key.name if isinstance(key, DerivedKey) else (arr.name or "apply")
             fields[unique_label(label, fields)] = arr
         return fields
 
     def clear(self) -> None:
+        self._aliases.clear()
+        self._weight_functions.clear()
         self._cache.clear()
 
     def invalidate_measure_dependent(self) -> tuple[int, list[str]]:

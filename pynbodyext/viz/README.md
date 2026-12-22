@@ -37,6 +37,13 @@ The camera looks through four cells of unit depth with densities 1, 2, 3 and 4. 
 
 ## Query distributions along a ray
 
+The direct `project` entry points accept the same reduction names and aliases.
+They reject a weight on `integral`, `coverage`, extrema and peak depth. Negative
+input weights raise an error on all three geometries. A reconstructed field may
+still cross zero within a cell. For camera percentiles `icdf50` and `p50` are
+equivalent. For [particle queries](../calculate/bins/README.md#compare-weighted-distributions)
+select `icdf50` explicitly for this definition.
+
 Use `View.query(*keys)` on a Cartesian grid, a Voronoi mesh or a measured leaf grid. Each key becomes the output name. The following example continues with the four equal-length cells above.
 
 ```python

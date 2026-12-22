@@ -15,7 +15,7 @@ from pynbodyext.util.voronoi import VoronoiIndex, scalar_column
 
 from ._dtfe import DelaunayMesh
 from .cells import CellGeometry, _domain, _geometry
-from .gradients import LinearField, _midpoints, _moments, _reconstruct
+from .gradients import LinearField, _midpoints, _reconstruct
 from .render import RenderResult, _Reconstructor, _render_batches, _Segments
 from .stars import StellarLayer
 from .transfer import TransferFunction
@@ -261,73 +261,10 @@ class VoronoiVolume:
         """
         if isinstance(batch_size, bool) or not isinstance(batch_size, (int, np.integer)) or batch_size < 1:
             raise ValueError("batch_size must be a positive integer.")
-        if statistic in ("std", "variance", "minimum", "maximum", "peak_depth", "weight_integral"):
-            from ._observation import observe
+        from pynbodyext.util.rays import projection_statistic
 
-            if weight_field is not None and statistic in ("minimum", "maximum", "peak_depth"):
-                raise ValueError(f"{statistic} does not accept a weight.")
-            spec = (statistic, statistic, field, weight_field)
-            images, _ = observe(self, camera, (spec,), None, None, int(batch_size))
-            return images[statistic]
-        values = self[field]
-        weights = None if weight_field is None else np.asarray(self[weight_field])
-        if statistic != "mean":
-            weights = None
-        model = self._gradients.get(field)
-        weight_model = self._gradients.get(weight_field) if weights is not None and weight_field is not None else None
-        unit = {"integral": values.units * units.kpc, "coverage": units.Unit("1"), "mean": values.units}
-        if statistic not in unit:
-            raise ValueError(
-                "Choose integral, coverage, mean, weight_integral, variance, std, minimum, maximum or peak_depth."
-            )
-        nx, ny = camera.resolution
-        output = np.full(nx * ny, np.nan)
-        for first in range(0, len(output), int(batch_size)):
-            stop = min(first + int(batch_size), len(output))
-            start, end = camera.rays(first, stop)
-            (idx,), lengths, offsets, distance = self._trace(start, end)
-            sample = np.asarray(values)[idx]
-            finite = np.isfinite(sample)
-            if statistic == "coverage":
-                total = np.add.reduceat(np.where(finite, lengths, 0.0), offsets[:-1])
-                output[first:stop] = np.clip(total / distance, 0, 1)
-                continue
-            if model is not None or weight_model is not None:
-                mid, direction = _midpoints(start, end, lengths, offsets)
-                numerator, path = _moments(
-                    self._index,
-                    idx,
-                    mid,
-                    direction,
-                    lengths,
-                    sample,
-                    model,
-                    None if weights is None else weights[idx],
-                    weight_model,
-                )
-            else:
-                path = np.where(finite, lengths, 0.0)
-                if weights is not None:
-                    w = weights[idx]
-                    path *= np.where(np.isfinite(w) & (w > 0), w, 0.0)
-                numerator = path * np.where(finite, sample, 0.0)
-            total = np.add.reduceat(path, offsets[:-1])
-            integral = np.add.reduceat(numerator, offsets[:-1])
-            if statistic == "integral":
-                output[first:stop] = np.where(total > 0, integral, np.nan)
-            else:
-                np.divide(integral, total, out=output[first:stop], where=total > 0)
-        if camera.projection == "fisheye":
-            output[~camera.valid_pixels.ravel()] = 0.0 if statistic == "coverage" else np.nan
-        x, y = camera.edges
-        return ImageData(
-            data=output.reshape(nx, ny).T,
-            x_edges=np.asarray(x),
-            y_edges=np.asarray(y),
-            x_units=x.units,
-            y_units=y.units,
-            x_label=camera.axes[0],
-            y_label=camera.axes[1],
-            label=statistic,
-            units=unit[statistic],
-        )
+        from ._observation import observe
+
+        mode = projection_statistic(statistic, weight_field)
+        images, _ = observe(self, camera, ((statistic, mode, field, weight_field),), None, None, int(batch_size))
+        return images[statistic]
