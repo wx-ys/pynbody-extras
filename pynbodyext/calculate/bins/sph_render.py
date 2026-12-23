@@ -46,13 +46,13 @@ With those in mind:
   ``"vz.abs.mean@mass"`` is the mass-weighted mean of ``|vz|``.
 
 The default sampler visits every particle whose kernel reaches the cell centre.
-One slab of particle and cell pairs supplies all statistics requested together
-for a field and weight. Each normalized statistic uses finite pairs with
+One slab of particle and cell pairs supplies the scalar fields requested
+together. Each normalized statistic uses its own finite pairs with
 positive weights. Negative input weights are rejected for those statistics.
 Sums can have signed weights. Empty sums and counts are zero.
 
     view = bins.sph_render
-    maps = view.query("vz.mean@mass", "vz.disp@mass", "vz.p16@mass", "vz.p84@mass")
+    maps = view.query("mass.density", "temp.mean@mass", "vz.mean@mass", "vz.disp@mass")
     median = view.stat("vz", "median", weight="mass", method="inverted_cdf")
 
 The historical weighted interpolation (``p50``, ``median``) and the left
@@ -137,6 +137,7 @@ maintainer is likely to reach for live beside it:
 from __future__ import annotations
 
 import warnings
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
@@ -149,9 +150,20 @@ from ._sph_geometry import SPATIAL, images, layout, slab_grid, smoothing_floor, 
 from ._sph_scatter import pairs_for_slab
 from .arrays import BinsArray
 from .builtins import reductions
+from .extensions import density_numerator
 from .model import BinResultModel
 from .query import BinQuery, DensityResolver, PipelineStatKey, QueryCache, encode_key, evaluate_derived, query_name
-from .statistics import PIPELINE_PARSER, RMS, Mean, Sum, get_statistic, prepare_statistic, resolved_queries, with_method
+from .statistics import (
+    PIPELINE_PARSER,
+    RMS,
+    Mean,
+    Sum,
+    get_statistic,
+    parse_pipeline_key,
+    prepare_statistic,
+    resolved_queries,
+    with_method,
+)
 
 if TYPE_CHECKING:
     from pynbody.sph.kernels import KernelBase
@@ -186,6 +198,39 @@ _INHERIT = object()
 
 #: Queries with a shared particle column, transform pipeline and weight.
 _Group = tuple[str, tuple[str, ...], str | None]
+
+
+@dataclass(slots=True)
+class _Column:
+    """One transformed particle field and its own weights within a query batch."""
+
+    stats: list[BinStatisticBase]
+    values: np.ndarray
+    weights: np.ndarray | None
+    units: Any
+    weight_units: Any
+    power: np.ndarray | None = None
+
+    def split_extreme_weights(self, rows: np.ndarray | slice) -> None:
+        """Avoid overflow on multiplying a large physical weight by the kernel."""
+        if self.weights is not None and self.weights.dtype == np.float64:
+            magnitude = np.abs(self.weights[rows])
+            if np.any((magnitude > 2.0**500) | ((magnitude > 0) & (magnitude < 2.0**-500))):
+                self.weights, self.power = np.frexp(self.weights)
+
+    def gather(
+        self, cells: np.ndarray, source: np.ndarray, kernel: np.ndarray, size: int
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray | None]:
+        """Apply this field's finite mask before choosing per-cell weight scales."""
+        values = self.values[source].astype(float, copy=False)
+        weights = kernel if self.weights is None else kernel * self.weights[source]
+        active = np.isfinite(values) & np.isfinite(weights) & (weights != 0)
+        if not active.all():
+            cells, values, weights = cells[active], values[active], weights[active]
+        shift = None
+        if self.power is not None:
+            weights, shift = _sph_scatter.scale_pairs(cells, weights, self.power[source[active]], size)
+        return cells, values, weights, shift
 
 
 class SphRender:
@@ -398,16 +443,28 @@ class SphRender:
         return self._renders[label]
 
     def query(self, *keys: str, method: str | None = None) -> dict[str, BinsArray]:
-        """Reuse each field's neighbour pairs within a batch.
+        """Share cell-centred geometry across fields and statistics within each slab.
 
         Returned keys preserve the request. A method override changes percentile
         labels in the saved subset, e.g. ``v.icdf50@mass`` for the inverse CDF.
+        Density numerators participate in the same pass. Each field retains its
+        own finite mask, weight scale and units. Derived callbacks and explicit
+        upstream rendering can require separate passes.
         """
         requested: dict[str, tuple[str, list[str], BinStatisticBase, str | None]] = {}
         resolved = resolved_queries(keys, method)
-        for _, label, parsed in resolved:
-            if label in self._renders:
+        densities = []
+        for _, original, query in resolved:
+            if original in self._renders:
                 continue
+            if query is None and (base := DensityResolver.strip(original)) is not None:
+                densities.append(original)
+                label = density_numerator(base)
+                if label in self._renders:
+                    continue
+                parsed = parse_pipeline_key(label)
+            else:
+                label, parsed = original, query
             if label == "count":
                 requested[label] = ("", [], Sum("sum"), None)
             elif parsed is None:
@@ -416,6 +473,8 @@ class SphRender:
                 requested[label] = parsed
         if requested:
             self._batch(requested)
+        for label in densities:
+            self._resolve_named(label)
         return {key: self._renders[label] for key, label, _ in resolved}
 
     def _batch(self, queries: dict[str, tuple[str, list[str], BinStatisticBase, str | None]]) -> None:
@@ -432,14 +491,22 @@ class SphRender:
                 group = (field, key.transforms, weight)
                 groups.setdefault(group, {}).setdefault(key, (stat, name))
             aliases.append((key, name, stat.key))
-        for group, missing in groups.items():
-            self._measure(group, missing)
+        if groups:
+            columns = [
+                self._prepare(group, [stat for stat, _ in missing.values()]) for group, missing in groups.items()
+            ]
+            if self._sampling == "pynbody":
+                results = [[self._upstream(stat, col.values, col.weights) for stat in col.stats] for col in columns]
+            else:
+                results = self._scatter(columns, self._layout())
+            for ((field, _, _), missing), column, arrays in zip(groups.items(), columns, results, strict=True):
+                self._store(field, missing, column, arrays)
         for key, name, mode in aliases:
             answer = self._statistics.statistic(key, name, mode)
             assert answer is not None
             self._renders[name] = answer
 
-    def _measure(self, group: _Group, missing: dict[PipelineStatKey, tuple[BinStatisticBase, str]]) -> None:
+    def _prepare(self, group: _Group, stats: list[BinStatisticBase]) -> _Column:
         field, transforms, weight = group
         sim = self._result.model.sim
         source = sim[field] if field else np.ones(len(sim))
@@ -454,7 +521,6 @@ class SphRender:
             column,
             borrow_float32=self._sampling == "center" and _sph_scatter.native_pair_builder() is not None,
         )
-        stats = [stat for stat, _ in missing.values()]
         plan = self._layout()
         if values.shape != plan["smooth"].shape or (weights is not None and weights.shape != values.shape):
             raise ValueError("SPH scatter requires one scalar value and weight per particle.")
@@ -463,10 +529,16 @@ class SphRender:
                 weights = np.where(np.isfinite(weights), weights, 0.0)
             if any(stat.version == 0 and type(stat) is not Sum for stat in stats) and has_negative_weight(weights):
                 raise ValueError("Weight values must be nonnegative.")
-        if self._sampling == "pynbody":
-            arrays = [self._upstream(stat, values, weights) for stat in stats]
-        else:
-            arrays = self._scatter(stats, values, weights, plan)
+        return _Column(stats, values, weights, units, getattr(column, "units", None))
+
+    def _store(
+        self,
+        field: str,
+        missing: dict[PipelineStatKey, tuple[BinStatisticBase, str]],
+        column: _Column,
+        arrays: list[np.ndarray],
+    ) -> None:
+        plan = self._layout()
         for (key, (stat, name)), array in zip(missing.items(), arrays, strict=True):
             result = BinsArray._from_values(
                 self._result,
@@ -477,10 +549,10 @@ class SphRender:
                 copy=False,
                 provenance={"sampling": self._sampling, **PIPELINE_PARSER.percentile_info(stat)},
             )
-            output_units = stat.output_units(units, getattr(column, "units", None))
+            output_units = stat.output_units(column.units, column.weight_units)
             if output_units is not None:
                 result.units = output_units
-                result.sim = sim
+                result.sim = self._result.model.sim
             self._statistics.put(key, result)
 
     # ---------------------------------------------------------------- derived
@@ -561,9 +633,7 @@ class SphRender:
                 return np.ldexp(np.sqrt(self._render_cells(values * values * weight) / total), value_exp)
         raise TypeError(f"{statistic!r} has no kernel-weighted form.")
 
-    def _scatter(
-        self, stats: list[BinStatisticBase], values: np.ndarray, weights: np.ndarray | None, plan: dict[str, Any]
-    ) -> list[np.ndarray]:
+    def _scatter(self, columns: list[_Column], plan: dict[str, Any]) -> list[list[np.ndarray]]:
         """Reduce kernel-weighted neighbours, including periodic images, one slab at a time."""
         grid = slab_grid(plan)
         shape = grid.shape
@@ -573,11 +643,11 @@ class SphRender:
         kernel = self._kernel(projected=len(shape) == 2)
         particle, shift = images(plan, smoothing)
         if not len(particle):
-            return [np.full(shape, 0.0 if type(stat) is Sum else np.nan) for stat in stats]
+            return [[np.full(shape, 0.0 if type(stat) is Sum else np.nan) for stat in col.stats] for col in columns]
         # In spatial order every plane, including xz, is a basic column slice.
         # With no periodic offsets the selected rows are sorted and distinct.
-        columns = grid.columns
-        coords = plan["position"][:, columns[0] : columns[-1] + 1 : columns[1] - columns[0]]
+        axes = grid.columns
+        coords = plan["position"][:, axes[0] : axes[-1] + 1 : axes[1] - axes[0]]
         shifted = plan["boxsize"] is not None and np.any(shift)
         rows: np.ndarray | slice = particle
         if not shifted and particle[-1] - particle[0] + 1 == len(particle):
@@ -588,44 +658,37 @@ class SphRender:
             position += shift
         smoothing = smoothing[rows]
         support = 2.0 * smoothing
-        samples = value = values[rows]
-        weight = np.broadcast_to(1.0, value.shape) if weights is None else weights[rows]
-        measure = plan["measure"]
-
-        # The native builder normally borrows both particle columns. When
-        # multiplying a large physical weight by the kernel could overflow,
-        # carry the exponent separately and restore it per cell after scatter.
-        power = None
-        if weights is not None and weight.dtype == np.float64:
-            magnitude = np.abs(weight)
-            if np.any((magnitude > 2.0**500) | ((magnitude > 0) & (magnitude < 2.0**-500))):
-                weight, power = np.frexp(weight)
-                value = np.arange(len(value), dtype=float)
-            del magnitude
-
-        out = [np.empty(shape, dtype=float) for _ in stats]
+        for col in columns:
+            col.split_extreme_weights(rows)
+        first = columns[0]
+        shared = len(columns) > 1 or first.power is not None
+        # The existing builder carries one double per pair. For shared geometry
+        # use that slot for the original particle row (also for periodic images).
+        # Keep the single-field path borrowing the selected values and weights.
+        value = particle.astype(float) if shared else first.values[rows]
+        weight = np.broadcast_to(1.0, value.shape) if shared or first.weights is None else first.weights[rows]
+        out = [[np.empty(shape, dtype=float) for _ in col.stats] for col in columns]
         row = grid.strides[0]
         for low, high in self._slabs(position, support, grid):
             slab_cells = (high - low) * row
-            cell, entry_value, entry_weight = pairs_for_slab(
-                position, smoothing, support, value, weight, grid, low, high, kernel, measure
+            cell, data, contribution = pairs_for_slab(
+                position, smoothing, support, value, weight, grid, low, high, kernel, plan["measure"]
             )
-            # Corners of the bounding box outside the kernel are never samples.
-            active = (entry_weight != 0) & np.isfinite(entry_weight) & np.isfinite(entry_value)
-            x, index, w = entry_value[active], cell[active], entry_weight[active]
-            del cell, entry_value, entry_weight, active
-            shift_power = None
-            if power is not None:
-                source = x.astype(np.intp)
-                x = samples[source]
-                valid = np.isfinite(x)
-                x, index, w = x[valid], index[valid], w[valid]
-                w, shift_power = _sph_scatter.scale_pairs(index, w, power[source[valid]], slab_cells)
-                del source, valid
-            batch = self._reduce_slab(stats, x, index, w, slab_cells, shift_power)
-            for reduced, output in zip(batch, out, strict=True):
-                output[low:high] = np.asarray(reduced, dtype=float).reshape((high - low, *shape[1:]))
-            del x, index, w, batch
+            active = (contribution != 0) & np.isfinite(contribution) & np.isfinite(data)
+            cell, data, contribution = cell[active], data[active], contribution[active]
+            del active
+            if shared:
+                data = data.astype(np.intp)
+            for col, outputs in zip(columns, out, strict=True):
+                if shared:
+                    index, x, w, shift_power = col.gather(cell, data, contribution, slab_cells)
+                else:
+                    index, x, w, shift_power = cell, data, contribution, None
+                batch = self._reduce_slab(col.stats, x, index, w, slab_cells, shift_power)
+                for reduced, output in zip(batch, outputs, strict=True):
+                    output[low:high] = np.asarray(reduced, dtype=float).reshape((high - low, *shape[1:]))
+                del x, index, w, shift_power, batch
+            del cell, data, contribution
         return out
 
     @staticmethod

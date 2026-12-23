@@ -42,6 +42,7 @@ from .layers import Panel
 from .leaves import LeafVolume
 from .panels import PanelGrid, RayLink, panels
 from .response import TransferProfile, transfer_profile
+from .sampling import SpatialIndex
 from .scenes import Scene, grid, image, interpolate, observe_timeline, prepare_mesh, resample, scene
 from .storage import HDF5Storage, load
 from .tiles import TileProgress, TileWindow, read_tiles, write_tiles
@@ -52,6 +53,7 @@ __all__ = [
     "Bivariate",
     "bivariate",
     "color_limits",
+    "SpatialIndex",
     "Scene",
     "XRayMaps",
     "xray_maps",
