@@ -195,7 +195,10 @@ class ProfileInfo(StatsTool):
     def rss_used(self):
         """Return the change in resident memory during the block in bytes.
 
-        Return None if rss_start or rss_end is None.
+        Returns
+        -------
+        int or None
+            End minus start in bytes, or None if either reading is missing.
         """
         if self.rss_start is not None and self.rss_end is not None:
             return self.rss_end - self.rss_start

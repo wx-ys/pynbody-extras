@@ -133,9 +133,9 @@ def _actions(nodes: dict, guides: dict, aliases: dict) -> None:
         references=["api", "registry", "guides", "examples", "docs/agent/disclosure.md"],
     )
     nodes[""]["hint"] = (
-        'Try disclose(query="quantity + input", routes=True, limit=3). Open path with level=2 for contracts '
-        "(fields/checks optional), 3 science, 4 examples, 5 implementation. L0 names, L1 summaries by default. "
-        'Or read one section separately. Use disclose("api", compact=True) for a dictionary, role to filter.'
+        'Search query="quantity + input", routes=True, limit=3. L0 names, L1 summaries (default). '
+        "Open one path with level=2 for inputs/outputs (fields/checks here only), 3 science, "
+        '4 examples, 5 implementation, or section alone. Try disclose("api", compact=True), role filter, limit=None for all.'
     )
     links = {
         "measure": [
@@ -362,7 +362,12 @@ def _bar_route(nodes: dict, aliases: dict, goal: str, source: str, titles: list[
     spec = {"entry": route["entry"], "requires": fields, "checks": checks, "scope": [decision["check"], limits[goal]]}
     cell = make_route(nodes, aliases, entries, goal, source, titles, spec)
     cell["section_links"].pop("Example")
-    cell["sections"] = {"Example": bars.describe(decision, "example")["doc"]}
+    example = bars.describe(decision, "example")["doc"]
+    if goal == "window":
+        example += (
+            "\n# Fixed window in kpc, bypassing automatic detection\nfixed = DehnenBar(region=(1.0, 4.0))(sim.star)"
+        )
+    cell["sections"] = {"Example": example}
     cell["references"].append("docs/agent/bars.md")
     if "science" in route:
         cell["children"].append(aliases[route["science"]])

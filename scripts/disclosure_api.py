@@ -102,6 +102,21 @@ def _member_aliases(cls: type, paths: list[str], records: dict[str, dict]) -> No
                 record["aliases"].extend(f"{path}.{name}" for path in paths)
 
 
+def _member_annotations(node: ast.AST | None, params: list[str]) -> dict[str, str]:
+    """Preserve source annotations for the bound call without resolving type names."""
+    if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        return {}
+    args = node.args
+    annotations = {
+        arg.arg: ast.unparse(arg.annotation)
+        for arg in (*args.posonlyargs, *args.args, args.vararg, *args.kwonlyargs, args.kwarg)
+        if arg is not None and arg.arg in params and arg.annotation is not None
+    }
+    if node.returns is not None:
+        annotations["return"] = ast.unparse(node.returns)
+    return annotations
+
+
 def api_records() -> dict[str, dict]:
     """Collect source text and call signatures once, leaving no live objects for the reader."""
     with (TARGET / "inventory.csv").open(encoding="utf-8", newline="") as stream:
@@ -141,6 +156,9 @@ def api_records() -> dict[str, dict]:
             "parameters": params,
             "attributes": row["attributes"].split(),
         }
+        if row["role"] in {"method", "property"}:
+            if annotations := _member_annotations(nodes.get(source), params):
+                records[key]["annotations"] = annotations
     for cls, aliases in classes:
         _member_aliases(cls, aliases, records)
     for record in records.values():

@@ -106,6 +106,10 @@ in `details.requires`, conditions in `details.checks`, upstream steps in `detail
 and the final operation in `details.entry`. Open that API for its own parameters.
 
 Read a single heading with `section` separately from `level` and evidence.
+Headings accept a unique case-insensitive match. L2 includes declared member
+`annotations` where present. These strings are never evaluated. At an action,
+`details.entry` names an illustrative API. Open that name for its own signature.
+Version metadata lives on the L0 and L1 overview and ordinary listing.
 Use `Inputs`, `Output`, `Definition`, `Composition` or `Example` where listed.
 Linked sections identify `entry` and `source_section`. See the [seven workflows](workflows.md)
 or read `disclose("examples/stellar_bars.py", section="Source")`. For a windowed bar

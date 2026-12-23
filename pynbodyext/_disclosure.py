@@ -142,8 +142,8 @@ def _section(result: dict[str, Any], node: dict[str, Any], section: str, start: 
     key = result["path"]
     sections = _sections(node)
     links = node.get("section_links", {})
-    heading = section
-    if node["kind"] == "api" and section not in sections:
+    aliases = {}
+    if node["kind"] == "api":
         aliases = {
             "Example": "Examples",
             "Definition": "Notes",
@@ -151,7 +151,12 @@ def _section(result: dict[str, Any], node: dict[str, Any], section: str, start: 
             "Inputs": "Parameters",
             "Composition": "See Also",
         }
-        heading = aliases.get(section, section)
+    labels = set(sections) | set(links) | set(aliases)
+    if section not in labels:
+        matches = [name for name in labels if name.casefold() == section.casefold()]
+        if len(matches) == 1:
+            section = matches[0]
+    heading = section if section in sections else aliases.get(section, section)
     if section in links:
         entry = node.get("section_owner") or node["details"]["entry"]
         catalog = _catalog()
@@ -418,6 +423,27 @@ def _level_text(node: dict[str, Any], api: dict[str, Any], depth: int) -> str:
     return "\n\n".join(parts)
 
 
+def _implementation(result: dict[str, Any], node: dict[str, Any], api: dict[str, Any], body: str) -> str:
+    """Identify the actual implementation and link role-specific extension material."""
+    catalog = _catalog()
+    references = list(node.get("references", []))
+    if api["kind"] == "api":
+        result["implementation"] = api["implemented_by"]
+        guide = "docs/agent/implementation.md"
+        references.extend([guide, "compose", "derive", "calculator", "native"])
+        advice = catalog["nodes"][guide]["sections"].get(api["role"])
+        if advice:
+            body += "\n\nExtension\n" + advice
+    elif node["kind"] == "matrix":
+        body = catalog["nodes"]["docs/agent/matrices.md"]["sections"]["Extension"]
+    elif node["kind"] == "registration":
+        guide = "pynbodyext/calculate/bins/README.md"
+        references.extend(["derive", guide, "registry"])
+        body = "Extension\n" + catalog["nodes"][guide]["sections"]["Add a measurement or postprocessor"]
+    result["references"] = list(dict.fromkeys(references))
+    return body
+
+
 def _detail(result: dict[str, Any], node: dict[str, Any], depth: int, start: int, max_chars: int) -> None:
     """Follow the chosen entry for contract, science, examples or extension notes."""
     from copy import deepcopy
@@ -426,9 +452,16 @@ def _detail(result: dict[str, Any], node: dict[str, Any], depth: int, start: int
     detail = node.get("details", {})
     entry = detail.get("entry") if isinstance(detail, dict) else None
     api = catalog["nodes"][catalog["aliases"][entry]] if entry else node
-    if entry and depth != 2:
-        result["entry"] = entry
+    if node["kind"] == "registration" and depth >= 3 and node.get("children"):
+        api = catalog["nodes"][node["children"][0]]
+        result["entry"] = api["title"]
     if depth == 2:
+        if node["kind"] == "action" and detail:
+            # The representative API has its own contract. Do not generalize its parameters.
+            result["details"] = deepcopy(detail)
+            return
+        if api.get("annotations"):
+            result["annotations"] = dict(api["annotations"])
         if "signature" in api:
             result["signature"] = api["signature"]
         if "details" in node:
@@ -439,26 +472,21 @@ def _detail(result: dict[str, Any], node: dict[str, Any], depth: int, start: int
     if result.get("assessment", {}).get("status") == "blocked":
         return
     body = _level_text(node, api, depth)
+    if node["kind"] == "registration" and isinstance(detail, dict):
+        if depth == 3 and detail.get("pattern_speed_requires"):
+            body += "\n\nWith pattern_speed=True require " + ", ".join(detail["pattern_speed_requires"]) + "."
+        if depth == 5 and detail.get("module"):
+            result["module"] = detail["module"]
     if depth == 5:
-        references = list(node.get("references", []))
-        if api["kind"] == "api":
-            result["implementation"] = api["implemented_by"]
-            guide = "docs/agent/implementation.md"
-            references.extend([guide, "compose", "derive", "calculator", "native"])
-            advice = catalog["nodes"][guide]["sections"].get(api["role"])
-            if advice:
-                body += "\n\nExtension\n" + advice
-        elif node["kind"] == "matrix":
-            body = catalog["nodes"]["docs/agent/matrices.md"]["sections"]["Extension"]
-        result["references"] = list(dict.fromkeys(references))
+        body = _implementation(result, node, api, body)
     if body:
         result["content"] = body[start : start + max_chars]
         if start + max_chars < len(body):
             result["next_start"] = start + max_chars
-    elif "details" not in result and not (depth == 2 and result.get("signature")):
+    elif "details" not in result and not (depth == 2 and (result.get("signature") or result.get("annotations"))):
         result["unavailable"] = _LEVELS[depth]
     if api.get("visibility") == "member":
-        owner = result["title"].rpartition(".")[0]
+        owner = result.get("title", api["title"]).rpartition(".")[0]
         if owner in catalog["aliases"]:
             result["owner"] = owner
 
@@ -511,7 +539,7 @@ def _browse(
             if not keys:
                 result["hint"] = "Try fewer words or browse measure. No match does not establish a capability gap."
         return keys
-    if depth < 2 or node["kind"] not in {"route", "api", "registration"}:
+    if depth < 2 or (depth == 2 and node["kind"] not in {"route", "api", "registration"}):
         _overview(result, node, depth)
     if assessment is not None:
         result["assessment"] = assessment
@@ -519,8 +547,11 @@ def _browse(
         if depth == 2 and node["kind"] == "route":
             result["assessment"] = _assessment(node["details"], fields, checks)
         _detail(result, node, depth, start, max_chars)
-        if node["kind"] in {"route", "api", "registration"}:
+        if depth > 2 or node["kind"] in {"route", "api", "registration"}:
             return []
+        if node["kind"] == "action" and "details" in node:
+            target = _catalog()["aliases"][node["details"]["entry"]]
+            return [target] if target in node["children"] else []
     if choices is not None:
         return choices
     return node.get("children", [])
@@ -651,6 +682,8 @@ def disclose(
         raise ValueError("For routes=True provide a query")
     if query is not None and (not isinstance(query, str) or not query.strip() or section is not None or depth > 1):
         raise ValueError("Use a nonempty query at L0 or L1 separately from section or evidence")
+    if section is not None and not isinstance(section, str):
+        raise ValueError("Use a section name from the overview")
     if section is not None and (level is not None or evidence):
         raise ValueError("Read a section separately from level, fields and checks")
     if query is not None and (goal is not None or source is not None):
@@ -671,16 +704,13 @@ def disclose(
         raise ValueError("Provide fields and checks on the L2 route contract")
     if evidence and assessment is not None and assessment["status"] == "choose":
         raise ValueError("Choose a goal and source before declaring inputs")
-    result = {
-        "schema_version": catalog["schema_version"],
-        "package_version": catalog["package_version"],
-        "path": key,
-        "kind": node["kind"],
-        "title": node["title"],
-        "lang": "en",
-    }
-    if node.get("visibility") == "member" and path != key:
-        result["title"] = path
+    result: dict[str, Any] = {"path": key, "kind": node["kind"], "lang": "en"}
+    if section is None and query is None and depth < 2:
+        result.update(
+            schema_version=catalog["schema_version"], package_version=catalog["package_version"], title=node["title"]
+        )
+    if node.get("visibility") == "member":
+        result["title"] = node["title"] if path == key else path
     if section is not None:
         if assessment is not None and (source is not None or goal is not None):
             raise ValueError("Select a supported route before reading a section")
@@ -688,7 +718,7 @@ def disclose(
 
     result["level"] = f"L{depth}"
     keys = _browse(result, node, depth, choices, assessment, fields, checks, query, routes, start, max_chars)
-    if depth >= 2 and not keys:
+    if depth > 2 or (depth == 2 and not keys and node["kind"] != "action"):
         return result
     result["total"] = len(keys)
     owner = node["owner"] if node["kind"] == "members" else None

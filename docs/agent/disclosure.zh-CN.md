@@ -100,7 +100,9 @@ workflow = disclose("measure/gas", section="Workflow")["content"]
 `details.checks` 给出条件，`details.via` 列出前序操作，`details.entry` 给出最终操作。
 打开对应 API 可查看自身参数。
 
-用 `section` 单独读取标题，与 `level` 和输入证据分开查询。可按目录读取 `Inputs`、`Output`、
+用 `section` 单独读取标题，与 `level` 和输入证据分开查询。标题不区分大小写时要求唯一匹配。
+L2 给出成员已有的 `annotations`，这些字符串不会被求值。行动节点的 `details.entry` 是示例 API，
+可单独打开以查看签名。版本信息记录在 L0 和 L1 的概览与普通清单中。可按目录读取 `Inputs`、`Output`、
 `Definition`、`Composition` 或 `Example`，链接小节标出 `entry` 和 `source_section`。
 可以参阅[七个专题示例](workflows.zh-CN.md)，或用 `disclose("examples/stellar_bars.py", section="Source")` 读取完整脚本。
 用 `disclose("measure/bars/window/stars", level=2)` 查看窗口法的要求。

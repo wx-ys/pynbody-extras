@@ -72,6 +72,8 @@ def test_full_summary_inventory_is_lossless_and_paginated():
     assert all(s.endswith(".") and not re.search(r"\. [A-Z]", s) for s in table.values())
     assert {disclose(name)["path"] for name in table} == {"api/" + row["definition"] for row in rows}
     assert all(disclose(name)["summary"] == value for name, value in table.items())
+    missing_contracts = [name for name in table if "unavailable" in disclose(name, level=2)]
+    assert not missing_contracts
     first = disclose("api", role="all", limit=10, compact=True)
     second = disclose("api", role="all", offset=10, limit=10, compact=True)
     assert list(first) + list(second) == list(table)[:20]
@@ -153,6 +155,36 @@ def test_every_tool_role_links_to_extension_guidance():
         item = disclose(name, level=5, max_chars=16000)
         assert guide in item["references"] and item["implementation"]
         assert advice and advice in item["content"]
+
+
+def test_drill_down_avoids_repeating_navigation_and_exposes_fixed_window():
+    path = "measure/bars/window/stars"
+    assert disclose(path, section="parameters") == disclose(path, section="Parameters")
+    assert "region=(" in disclose(path, level=4)["content"]
+    for level in (2, 3, 4, 5):
+        result = disclose(path, level=level)
+        assert not {"title", "children", "sections"} & result.keys()
+    for path in ("calculator", "native", "derive"):
+        assert "children" not in disclose(path, level=4)
+    native = disclose("native", level=2)
+    assert "performance target" in native["details"]["requires"]
+    assert "softening" not in str(native)
+    assert "signature" not in native
+
+
+def test_contract_reports_member_annotations_and_registry_implementation():
+    edges = disclose("pynbodyext.calculate.bins.archive.SavedBins.edges", level=2)
+    assert edges["annotations"]["return"] == "np.ndarray"
+    assert "unavailable" not in edges
+    member = "pynbodyext.calculate.Bin1D.execute"
+    assert "annotations" not in disclose(member)
+    assert disclose(member, level=2)["annotations"]["return"] == "BinNDResult"
+    route = "registry/posts/profile.bar"
+    assert "pattern_speed" in disclose(route, level=3)["content"]
+    assert "PeakBar" in disclose(route, level=4)["content"]
+    assert disclose(route, level=5)["implementation"].endswith("PeakBar")
+    derived = disclose("registry/derived/A2", level=5)
+    assert derived["module"].endswith(".science") and "derive" in derived["references"]
 
 
 def test_standard_library_only():

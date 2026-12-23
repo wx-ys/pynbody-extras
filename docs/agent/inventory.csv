@@ -3030,7 +3030,7 @@ pynbodyext.util.perf.PerfStats.step,member,method,,pynbodyext/util/perf.py,,name
 pynbodyext.util.perf.ProfileInfo,candidate,class,,pynbodyext/util/perf.py,,,time memory_peak memory_start memory_end rss_start rss_end,Attributes,multi-line,Stores profiling results for a code block.
 pynbodyext.util.perf.ProfileInfo.max_memory_used,member,property,,pynbodyext/util/perf.py,,,,Returns,multi-line,Maximum memory used during the block.
 pynbodyext.util.perf.ProfileInfo.memory_used,member,property,,pynbodyext/util/perf.py,,,,Returns,multi-line,Memory used during the block.
-pynbodyext.util.perf.ProfileInfo.rss_used,member,property,,pynbodyext/util/perf.py,,,,,multi-line,Return the change in resident memory during the block in bytes.
+pynbodyext.util.perf.ProfileInfo.rss_used,member,property,,pynbodyext/util/perf.py,,,,Returns,multi-line,Return the change in resident memory during the block in bytes.
 pynbodyext.util.perf.StatsTool,candidate,class,,pynbodyext/util/perf.py,,,,,multi-line,Base class for formatting time and memory statistics.
 pynbodyext.util.perf.profile_block,candidate,function,,pynbodyext/util/perf.py,,measure_time measure_memory tracemalloc_nframe,,Parameters|Yields|Examples,multi-line,Context manager for profiling execution time and memory usage.
 pynbodyext.util.rays,source,module,,pynbodyext/util/rays.py,,,,,one-line,Cartesian cell chords and projection statistics shared by measurements and rendering.

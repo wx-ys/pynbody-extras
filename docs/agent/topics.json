@@ -752,11 +752,11 @@
   "native": {
     "entry": "pynbodyext.gravity.calculate_acceleration",
     "input_kind": "particles",
-    "requires": "A measured performance bottleneck, reference kernel and compiled gravity extension",
-    "check": "Check the error tolerance at fixed softening and benchmark end to end.",
+    "requires": "A correct reference implementation, a performance target and a profiled bottleneck on representative inputs",
+    "check": "Measure end-to-end speed including conversions. Check units, edge cases and numerical tolerances against the reference. The linked gravity kernel is an example.",
     "zh-CN": {
-      "requires": "经测量确认的性能瓶颈、参考算法和编译好的引力扩展",
-      "check": "固定软化后检查误差容限，并做端到端性能比较。"
+      "requires": "已验证的参考实现、性能目标和对代表性输入进行性能分析后确认的瓶颈",
+      "check": "计入转换开销，测量端到端速度。对照参考实现核验单位、边界情况与数值容差。链接中的引力计算核仅作示例。"
     }
   }
 }

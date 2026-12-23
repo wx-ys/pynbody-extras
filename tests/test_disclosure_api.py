@@ -76,6 +76,23 @@ def test_effective_signature_and_scientific_sections_remain_separate(routes):
     assert "radial" in routes["pynbodyext.properties.bar_structure"]["sections"]["Notes"]
 
 
+def test_member_annotations_follow_source_and_bound_parameters(records, routes):
+    assert routes["pynbodyext.calculate.SavedBins.edges"]["annotations"] == {"return": "np.ndarray"}
+    execute = routes["pynbodyext.calculate.Bin1D.execute"]
+    assert execute is routes["pynbodyext.calculate.bins.Bin1D.execute"]
+    assert execute["annotations"] == {"ctx": "ExecutionContext", "input": "NodeInput", "return": "BinNDResult"}
+    assert execute["signature"] == "(ctx, input)"
+    image = routes["pynbodyext.calculate.BinsArray.image"]
+    assert image["implemented_by"].endswith("BinsArray._image")
+    assert image["annotations"] == {"return": "ImageData"}
+    assert routes["pynbodyext.properties.FourierModes.run"]["annotations"]["overrides"] == "Unpack[RunOptionKwargs]"
+    assert "annotations" not in routes["pynbodyext.filters.Sphere.calculate"]
+    for record in records.values():
+        if "annotations" in record:
+            assert record["role"] in {"method", "property"}
+            assert record["annotations"] and set(record["annotations"]) <= {*record["parameters"], "return"}
+
+
 def test_signatures_have_no_process_specific_representations(records, routes):
     signatures = " ".join(row["signature"] for row in records.values())
     assert not re.search(r"0x[0-9a-fA-F]{6,}|[A-Za-z]:[\\/]", signatures)

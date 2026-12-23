@@ -67,9 +67,9 @@ a re-export can contribute to a different area's count.
 |---|---|---|---|---|---|---|---|---|---|
 | `candidate` | 350 | 0 | 98 | 203 | 2 | 1 | 3 | 2 | 3 |
 | `export` | 675 | 675 | 0 | 0 | 438 | 437 | 155 | 541 | 675 |
-| `member` | 1739 | 0 | 0 | 1468 | 92 | 85 | 0 | 22 | 81 |
+| `member` | 1739 | 0 | 0 | 1468 | 92 | 86 | 0 | 22 | 81 |
 | `unlisted` | 38 | 0 | 4 | 26 | 2 | 2 | 0 | 0 | 0 |
-| **Σ** | 2802 | 675 | 102 | 1697 | 534 | 525 | 158 | 565 | 759 |
+| **Σ** | 2802 | 675 | 102 | 1697 | 534 | 526 | 158 | 565 | 759 |
 
 | Source area | Total | Exported | Missing | One line | Parameters | Returns | Attributes | Notes | Examples |
 |---|---|---|---|---|---|---|---|---|---|
@@ -86,9 +86,9 @@ a re-export can contribute to a different area's count.
 | `sql` | 49 | 9 | 3 | 36 | 5 | 5 | 2 | 9 | 9 |
 | `sublink` | 11 | 0 | 0 | 3 | 7 | 5 | 1 | 8 | 8 |
 | `transforms` | 11 | 4 | 0 | 6 | 4 | 4 | 0 | 4 | 4 |
-| `util` | 50 | 9 | 0 | 22 | 10 | 11 | 3 | 8 | 10 |
+| `util` | 50 | 9 | 0 | 22 | 10 | 12 | 3 | 8 | 10 |
 | `viz` | 131 | 46 | 0 | 65 | 34 | 33 | 12 | 46 | 46 |
-| **Σ** | 2802 | 675 | 102 | 1697 | 534 | 525 | 158 | 565 | 759 |
+| **Σ** | 2802 | 675 | 102 | 1697 | 534 | 526 | 158 | 565 | 759 |
 
 | Role | Total | Exported | Missing | One line | Parameters | Returns | Attributes | Notes | Examples |
 |---|---|---|---|---|---|---|---|---|---|
@@ -105,11 +105,11 @@ a re-export can contribute to a different area's count.
 | `pipeline` | 1 | 1 | 0 | 0 | 1 | 1 | 0 | 1 | 1 |
 | `post` | 29 | 22 | 3 | 4 | 22 | 22 | 0 | 22 | 22 |
 | `postprocessor` | 33 | 33 | 0 | 0 | 32 | 32 | 1 | 32 | 33 |
-| `property` | 325 | 0 | 0 | 303 | 0 | 4 | 0 | 1 | 7 |
+| `property` | 325 | 0 | 0 | 303 | 0 | 5 | 0 | 1 | 7 |
 | `record` | 182 | 126 | 11 | 42 | 7 | 6 | 113 | 91 | 127 |
 | `result` | 17 | 17 | 0 | 0 | 0 | 0 | 15 | 15 | 17 |
 | `transform` | 6 | 6 | 0 | 0 | 6 | 5 | 0 | 5 | 6 |
-| **Σ** | 2802 | 675 | 102 | 1697 | 534 | 525 | 158 | 565 | 759 |
+| **Σ** | 2802 | 675 | 102 | 1697 | 534 | 526 | 158 | 565 | 759 |
 
 ### Distinct definitions with a shared export name
 
