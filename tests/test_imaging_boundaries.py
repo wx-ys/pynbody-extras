@@ -14,7 +14,10 @@ def test_scalar_observation_and_posts_leave_plotting_unloaded():
     script = """
 import sys
 import numpy as np
+import pynbody
+from pynbody.array import SimArray
 from pynbodyext import viz
+from pynbodyext.calculate import Bin1D
 from pynbodyext.calculate.store.codec import ValueCodec
 
 def check():
@@ -33,6 +36,29 @@ assert type(restored) is viz.Observation and type(image) is viz.ImageData
 assert image.post.gini() == image.gini() == 0.0
 np.testing.assert_allclose(image.psf(fwhm=1.0).data, 4.0)
 assert repr(image)
+check()
+
+# The same gas can be measured without selecting a display backend. One
+# generator per unit cube makes each Voronoi column equal the binned sum.
+gas = pynbody.new(gas=24)
+ijk = np.indices((4, 3, 2)).reshape(3, -1).T
+values = 1.0 + ijk @ [1, 10, 100]
+gas["pos"] = SimArray(ijk + 0.5 - [2, 1.5, 1], "kpc")
+gas["mass"] = SimArray(values, "Msol")
+gas["rho"] = SimArray(values, "Msol kpc^-3")
+gas["smooth"] = SimArray(np.full(24, 0.38), "kpc")
+x = Bin1D("x", "-2 kpc", "2 kpc", 4)
+y = Bin1D("y", "-1.5 kpc", "1.5 kpc", 3)
+bins = (x @ y)(gas)
+binned = viz.image(bins, key="mass.sum.density")
+sph = bins.sph_render(wrap=False)["mass.density"].image
+camera = viz.Camera((0, 0, 0), (0, 0, 1), (4, 3), 2, (4, 3))
+mesh = viz.scene(gas).voronoi(fields=("rho",))
+column = mesh.observe(viz.view(camera).integral("rho", name="column")).image("column")
+assert all(type(m) is viz.ImageData and m.shape == (3, 4) for m in (binned, sph, column))
+np.testing.assert_allclose(column.data, binned.data)
+np.testing.assert_allclose(column.data[0], [102, 104, 106, 108])
+assert np.isfinite(sph.data).all() and sph.units == column.units
 check()
 assert image.display.draw().get_extent() is not None
 assert "pynbodyext.plot" in sys.modules
