@@ -27,6 +27,21 @@ WEIGHTED_PROJECTIONS = ("mean", "variance", "std", "weight_integral", "rms", "sk
 UNWEIGHTED_PROJECTIONS = ("integral", "coverage", "minimum", "maximum", "peak_depth")
 
 
+def projection_fields(
+    projections: Sequence[tuple[str, str, str, str | None]],
+    vectors: Mapping[str, tuple[str, str, str]],
+    extras: Sequence[str] = (),
+) -> tuple[str, ...]:
+    """Resolve selected camera components to physical input columns in first-use order."""
+    names: dict[str, None] = {}
+    for _, _, key, weight in projections:
+        for field in vectors[key] if key in vectors else (key,):
+            names[field] = None
+        if weight is not None:
+            names[weight] = None
+    return tuple(dict.fromkeys((*names, *extras)))
+
+
 def projection_statistic(token: str, weight: str | None = None) -> str:
     """Validate a public projection and normalize its reduction token."""
     if not isinstance(token, str) or (weight is not None and (not isinstance(weight, str) or not weight.strip())):

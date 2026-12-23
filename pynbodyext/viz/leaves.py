@@ -120,19 +120,18 @@ class LeafVolume:
         """Integrate along each leaf path once, including simultaneous rendering."""
         request._check_outputs()
         _check_batch_size(batch_size)
-        names = {k for _, _, key, weight in request.projections for k in (key, weight) if k is not None}
-        transfer = request.transfer
-        if transfer is not None:
-            names.update(transfer.fields)
-        fields = {k: self.column(k) for k in names}
+        if any(key in self.names for key in request._vector_fields):
+            raise ValueError("A projected vector component would shadow a physical input column.")
+        fields = {k: self.column(k) for k in request.source_fields}
         bounds = {"axes": tuple("xyz"), "edges": self._edges}
         images, frame = observe(
             fields,
             request.camera,
             request.projections,
-            transfer,
+            request.transfer,
             None,
             int(batch_size),
+            vectors=request._vector_fields,
             trace_override=lambda first, stop: self._segments(request.camera, first, stop),
             clipped_grid=None if self.tree["periodic"] else bounds,
         )

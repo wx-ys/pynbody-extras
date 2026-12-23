@@ -35,6 +35,7 @@ from pynbodyext.plot.volume import (
 from pynbodyext.properties import VoronoiMeasurement
 
 from .browser import TileBrowser
+from .colors import Bivariate, bivariate, color_limits
 from .diagnostics import MeshSlice, RayProfile, mesh_slice, mesh_slices, ray_profile
 from .grid_io import write_grid
 from .layers import Panel
@@ -48,6 +49,9 @@ from .tracking import GalaxyTrack
 from .xray import XRayMaps, xray_maps
 
 __all__ = [
+    "Bivariate",
+    "bivariate",
+    "color_limits",
     "Scene",
     "XRayMaps",
     "xray_maps",
