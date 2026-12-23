@@ -457,7 +457,26 @@ class View:
         return replace(self, projections=(*self.projections, *items))
 
     def percentile(self, field: str, percentile: float, *, weight: str | None = None, name: str | None = None) -> Self:
-        """Invert the cumulative weighted path at a percentage from 0 through 100."""
+        """Invert the cumulative weighted path at a percentage from 0 through 100.
+
+        Notes
+        -----
+        For finite field values f along each ray, use positive weights u = w dl, where dl is
+        the segment length and w defaults to one. Sort f in ascending order and return the
+        first value reaching p/100 of the total weight. The endpoints give the minimum and
+        maximum in field units.
+
+        Examples
+        --------
+        Use a one-pixel ``camera`` pointing along +z through two successive 1 kpc cells of a
+        VolumeData ``grid`` with temp = [10, 30] K and rho = [1, 3] Msol kpc^-3.
+
+        >>> import numpy as np
+        >>> from pynbodyext.calculate import View
+        >>> request = View(camera).percentile("temp", 25, weight="rho", name="map")
+        >>> image = request.apply(grid).image("map")
+        >>> np.testing.assert_allclose(image.data, [[10]])
+        """
         if (
             isinstance(percentile, (bool, np.timedelta64))
             or not isinstance(percentile, (int, float, np.integer, np.floating))
@@ -468,51 +487,274 @@ class View:
         return self._add(f"p{token}", field, name, weight)
 
     def median(self, field: str = "values", *, weight: str | None = None, name: str | None = None) -> Self:
-        """Return the lowest field value reaching half the positive path weight."""
+        """Return the lowest field value reaching half the positive path weight.
+
+        Notes
+        -----
+        For finite field values f along each ray, use positive weights u = w dl, where dl is
+        the segment length and w defaults to one. The median is the first sorted f with
+        cumulative weight at least half the total. Two equally weighted values give the
+        smaller one in field units.
+
+        Examples
+        --------
+        Use a one-pixel ``camera`` pointing along +z through two successive 1 kpc cells of a
+        VolumeData ``grid`` with temp = [10, 30] K and rho = [1, 3] Msol kpc^-3.
+
+        >>> import numpy as np
+        >>> from pynbodyext.calculate import View
+        >>> request = View(camera).median("temp", weight="rho", name="map")
+        >>> image = request.apply(grid).image("map")
+        >>> np.testing.assert_allclose(image.data, [[30]])
+        """
         return self.percentile(field, 50, weight=weight, name=f"{field}_median" if name is None else name)
 
     def rms(self, field: str = "values", *, weight: str | None = None, name: str | None = None) -> Self:
-        """Add the root mean square in field units."""
+        """Add the root mean square in field units.
+
+        Notes
+        -----
+        For finite field values f along each ray, use positive weights u = w dl, where dl is
+        the segment length and w defaults to one. Compute sqrt(sum(u f^2) / sum(u)) in field
+        units. This includes any nonzero mean.
+
+        Examples
+        --------
+        Use a one-pixel ``camera`` pointing along +z through two successive 1 kpc cells of a
+        VolumeData ``grid`` with temp = [10, 30] K and rho = [1, 3] Msol kpc^-3.
+
+        >>> import numpy as np
+        >>> from pynbodyext.calculate import View
+        >>> request = View(camera).rms("temp", weight="rho", name="map")
+        >>> image = request.apply(grid).image("map")
+        >>> np.testing.assert_allclose(image.data, [[np.sqrt(700)]])
+        """
         return self._add("rms", field, name, weight)
 
     def skewness(self, field: str = "values", *, weight: str | None = None, name: str | None = None) -> Self:
-        """Add the dimensionless third standardized population moment."""
+        """Add the dimensionless third standardized population moment.
+
+        Notes
+        -----
+        For finite field values f along each ray, use positive weights u = w dl, where dl is
+        the segment length and w defaults to one. With weighted population mean m and standard
+        deviation s, return sum(u (f - m)^3) / (sum(u) s^3). A constant field has undefined
+        skewness.
+
+        Examples
+        --------
+        Use a one-pixel ``camera`` pointing along +z through two successive 1 kpc cells of a
+        VolumeData ``grid`` with temp = [10, 30] K and rho = [1, 3] Msol kpc^-3.
+
+        >>> import numpy as np
+        >>> from pynbodyext.calculate import View
+        >>> request = View(camera).skewness("temp", weight="rho", name="map")
+        >>> image = request.apply(grid).image("map")
+        >>> np.testing.assert_allclose(image.data, [[-2 / np.sqrt(3)]])
+        >>> np.testing.assert_allclose(image.units.ratio("1"), 1)
+        """
         return self._add("skewness", field, name, weight)
 
     def integral(self, field: str = "values", *, name: str | None = None) -> Self:
-        """Add a path integral named after its field by default."""
+        """Add a path integral named after its field by default.
+
+        Notes
+        -----
+        Each pixel sums f dl over finite cells with ray segment length dl. Multiplying a
+        volume density by the traversed length gives a surface density in mass per area.
+
+        Examples
+        --------
+        Use a one-pixel ``camera`` pointing along +z through two successive 1 kpc cells of a
+        VolumeData ``grid`` with temp = [10, 30] K and rho = [1, 3] Msol kpc^-3.
+
+        >>> import numpy as np
+        >>> from pynbodyext.calculate import View
+        >>> request = View(camera).integral("rho", name="map")
+        >>> image = request.apply(grid).image("map")
+        >>> np.testing.assert_allclose(image.data, [[4]])
+        >>> np.testing.assert_allclose(image.units.ratio("Msol kpc^-2"), 1)
+        """
         return self._add("integral", field, name)
 
     def mean(self, field: str = "values", *, weight: str | None = None, name: str | None = None) -> Self:
-        """Add a path mean, optionally weighted by a second field."""
+        """Add a path mean, optionally weighted by a second field.
+
+        Notes
+        -----
+        For finite field values f along each ray, use positive weights u = w dl, where dl is
+        the segment length and w defaults to one. Compute sum(u f) / sum(u) in field units.
+        Weighting temperature by density gives a column mass weighted temperature.
+
+        Examples
+        --------
+        Use a one-pixel ``camera`` pointing along +z through two successive 1 kpc cells of a
+        VolumeData ``grid`` with temp = [10, 30] K and rho = [1, 3] Msol kpc^-3.
+
+        >>> import numpy as np
+        >>> from pynbodyext.calculate import View
+        >>> request = View(camera).mean("temp", weight="rho", name="map")
+        >>> image = request.apply(grid).image("map")
+        >>> np.testing.assert_allclose(image.data, [[25]])
+        >>> np.testing.assert_allclose(image.units.ratio("K"), 1)
+        """
         return self._add("mean", field, name, weight)
 
     def variance(self, field: str = "values", *, weight: str | None = None, name: str | None = None) -> Self:
-        """Add the population variance with the same path weights as the mean."""
+        """Add the population variance with the same path weights as the mean.
+
+        Notes
+        -----
+        For finite field values f along each ray, use positive weights u = w dl, where dl is
+        the segment length and w defaults to one. With m = sum(u f) / sum(u), compute sum(u (f
+        - m)^2) / sum(u) in squared field units. This population moment has no sample
+        correction.
+
+        Examples
+        --------
+        Use a one-pixel ``camera`` pointing along +z through two successive 1 kpc cells of a
+        VolumeData ``grid`` with temp = [10, 30] K and rho = [1, 3] Msol kpc^-3.
+
+        >>> import numpy as np
+        >>> from pynbodyext.calculate import View
+        >>> request = View(camera).variance("temp", weight="rho", name="map")
+        >>> image = request.apply(grid).image("map")
+        >>> np.testing.assert_allclose(image.data, [[75]])
+        >>> np.testing.assert_allclose(image.units.ratio("K^2"), 1)
+        """
         return self._add("variance", field, name, weight)
 
     def std(self, field: str = "values", *, weight: str | None = None, name: str | None = None) -> Self:
-        """Add the population standard deviation in the original field units."""
+        """Add the population standard deviation in the original field units.
+
+        Notes
+        -----
+        For finite field values f along each ray, use positive weights u = w dl, where dl is
+        the segment length and w defaults to one. For weighted mean m the dispersion is
+        sqrt(sum(u (f - m)^2) / sum(u)), in field units. A nonzero constant field gives zero
+        dispersion.
+
+        Examples
+        --------
+        Use a one-pixel ``camera`` pointing along +z through two successive 1 kpc cells of a
+        VolumeData ``grid`` with temp = [10, 30] K and rho = [1, 3] Msol kpc^-3.
+
+        >>> import numpy as np
+        >>> from pynbodyext.calculate import View
+        >>> request = View(camera).std("temp", weight="rho", name="map")
+        >>> image = request.apply(grid).image("map")
+        >>> np.testing.assert_allclose(image.data, [[np.sqrt(75)]])
+        """
         return self._add("std", field, name, weight)
 
     def weight_integral(self, field: str = "values", *, weight: str | None = None, name: str | None = None) -> Self:
-        """Integrate the positive weight over finite field samples, or their length without a weight."""
+        """Integrate the positive weight over finite field samples, or their length without a weight.
+
+        Notes
+        -----
+        For finite field values f along each ray, use positive weights u = w dl, where dl is
+        the segment length and w defaults to one. The map gives sum(u), the denominator of the
+        weighted mean. For a density weight this is the surface density of cells supporting
+        the measurement.
+
+        Examples
+        --------
+        Use a one-pixel ``camera`` pointing along +z through two successive 1 kpc cells of a
+        VolumeData ``grid`` with temp = [10, 30] K and rho = [1, 3] Msol kpc^-3.
+
+        >>> import numpy as np
+        >>> from pynbodyext.calculate import View
+        >>> request = View(camera).weight_integral("temp", weight="rho", name="map")
+        >>> image = request.apply(grid).image("map")
+        >>> np.testing.assert_allclose(image.data, [[4]])
+        >>> np.testing.assert_allclose(image.units.ratio("Msol kpc^-2"), 1)
+        """
         return self._add("weight_integral", field, name, weight)
 
     def minimum(self, field: str = "values", *, name: str | None = None) -> Self:
-        """Add the lowest finite cell value along each ray."""
+        """Add the lowest finite cell value along each ray.
+
+        Notes
+        -----
+        For each pixel take min(f) over finite values in intersected cells. The result retains
+        field units and even a short crossing can set the minimum.
+
+        Examples
+        --------
+        Use a one-pixel ``camera`` pointing along +z through two successive 1 kpc cells of a
+        VolumeData ``grid`` with temp = [10, 30] K and rho = [1, 3] Msol kpc^-3.
+
+        >>> import numpy as np
+        >>> from pynbodyext.calculate import View
+        >>> request = View(camera).minimum("temp", name="map")
+        >>> image = request.apply(grid).image("map")
+        >>> np.testing.assert_allclose(image.data, [[10]])
+        """
         return self._add("minimum", field, name)
 
     def maximum(self, field: str = "values", *, name: str | None = None) -> Self:
-        """Add the highest finite cell value along each ray."""
+        """Add the highest finite cell value along each ray.
+
+        Notes
+        -----
+        For each pixel take max(f) over finite values in intersected cells. The result retains
+        field units and even a short crossing can set the maximum.
+
+        Examples
+        --------
+        Use a one-pixel ``camera`` pointing along +z through two successive 1 kpc cells of a
+        VolumeData ``grid`` with temp = [10, 30] K and rho = [1, 3] Msol kpc^-3.
+
+        >>> import numpy as np
+        >>> from pynbodyext.calculate import View
+        >>> request = View(camera).maximum("temp", name="map")
+        >>> image = request.apply(grid).image("map")
+        >>> np.testing.assert_allclose(image.data, [[30]])
+        """
         return self._add("maximum", field, name)
 
     def peak_depth(self, field: str = "values", *, name: str | None = None) -> Self:
-        """Locate the first maximum in kpc from the near plane, using the midpoint of a flat peak."""
+        """Locate the first maximum in kpc from the near plane, using the midpoint of a flat peak.
+
+        Notes
+        -----
+        Traverse each ray from the near plane and retain the depth of its first maximum. For a
+        constant cell segment spanning depths a and b, use (a + b) / 2 in kpc.
+
+        Examples
+        --------
+        Use a one-pixel ``camera`` pointing along +z through two successive 1 kpc cells of a
+        VolumeData ``grid`` with temp = [10, 30] K and rho = [1, 3] Msol kpc^-3.
+
+        >>> import numpy as np
+        >>> from pynbodyext.calculate import View
+        >>> request = View(camera).peak_depth("temp", name="map")
+        >>> image = request.apply(grid).image("map")
+        >>> np.testing.assert_allclose(image.data, [[1.5]])
+        >>> np.testing.assert_allclose(image.units.ratio("kpc"), 1)
+        """
         return self._add("peak_depth", field, name)
 
     def coverage(self, field: str = "values", *, name: str | None = None) -> Self:
-        """Add a map of the finite path fraction of the specified field."""
+        """Add a map of the finite path fraction of the specified field.
+
+        Notes
+        -----
+        Divide the total path length with finite field values by the requested ray length.
+        This dimensionless fraction includes uncovered distance in its denominator.
+
+        Examples
+        --------
+        Use a one-pixel ``camera`` pointing along +z through two successive 1 kpc cells of a
+        VolumeData ``grid`` with temp = [10, 30] K and rho = [1, 3] Msol kpc^-3.
+
+        >>> import numpy as np
+        >>> from pynbodyext.calculate import View
+        >>> request = View(camera).coverage("temp", name="map")
+        >>> image = request.apply(grid).image("map")
+        >>> np.testing.assert_allclose(image.data, [[1]])
+        >>> np.testing.assert_allclose(image.units.ratio("1"), 1)
+        """
         return self._add("coverage", field, name)
 
     def render(self, transfer: TransferFunction, *, bands: Sequence[str] = _RGB) -> Self:

@@ -31,6 +31,12 @@ def current_runtime() -> CalcRuntime | None:
     --------
     bind_runtime : Temporarily expose a runtime to nested operations.
 
+    Notes
+    -----
+    A hook sees the innermost runtime bound in its execution context. Check for None
+    before using runtime services in a helper that can also be called outside the
+    evaluation engine.
+
     Examples
     --------
     Standalone inspection outside a calculation.
@@ -58,6 +64,12 @@ def bind_runtime(runtime: CalcRuntime) -> Generator[None]:
     See Also
     --------
     current_runtime : Inspect the binding without replacing it.
+
+    Notes
+    -----
+    The binding is local to the active execution context. Nested blocks temporarily
+    shadow the outer runtime and restore it on exit, even after an exception. This lets a
+    hook access its current run without a process-wide singleton.
 
     Examples
     --------

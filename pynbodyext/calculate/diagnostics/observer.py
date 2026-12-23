@@ -117,6 +117,12 @@ class AccessObservation(InfoView):
     events : list[AccessEvent]
         Ordered underlying access events.
 
+    Notes
+    -----
+    The sets count distinct field names. Inspect the event list for repeated reads or a
+    change followed by a deletion. A field absent from this observation may still be
+    needed on a different execution branch.
+
     Examples
     --------
     Read the field summary of a mass measurement on a local snapshot sim.

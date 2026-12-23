@@ -85,7 +85,8 @@ def neighbour_density(
     Input is (N,3) in physical kpc or a convertible SimArray. Projection
     drops the named line of sight. The query itself is excluded. Coincident
     neighbours count, but zero radius and insufficient samples give NaN
-    densities. A cubic periodic box supplies a default global number density.
+    densities. In a periodic cube of side L containing N tracers the default
+    mean is N/L**3 in space or N/L**2 in projection.
     Without a box supply mean_density in kpc^-3 (projected kpc^-2) for delta.
 
     Alternatively pass a NeighbourEnvironment with order k already measured.

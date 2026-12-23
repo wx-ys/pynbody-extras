@@ -90,6 +90,12 @@ class DerivedKey:
     --------
     QueryCache : Keep geometry and measured fields apart.
 
+    Notes
+    -----
+    Column lookup includes the namespace. A geometry value and a computed quantity can
+    share a label without sharing a cached array. Keep the scope when invalidating a
+    particular column.
+
     Examples
     --------
     >>> from pynbodyext.calculate.bins.query import DerivedKey
@@ -119,6 +125,12 @@ class ApplyKey:
     See Also
     --------
     QueryCache : Inspect keys for an individual result.
+
+    Notes
+    -----
+    A callable can reduce the same particles differently in scalar and batched modes.
+    Each mode and empty-bin convention occupies its own cache entry, even for the same
+    query token. A zero fill therefore stays distinct from missing data.
 
     Examples
     --------

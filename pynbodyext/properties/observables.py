@@ -114,7 +114,29 @@ class GasProjection(PropertyBase[dict[str, Any]]):
         return project_gas(sim, params, params.bins)
 
     def image(self, field: str) -> ImagePlan:
-        """Select a physical map for subsequent image operations."""
+        """Select a physical map for subsequent image operations.
+
+        Notes
+        -----
+        Choose optical_depth for electron column density times the Thomson
+        cross section, compton_y for the thermal SZ signal or
+        ksz_delta_t_over_t for the sum of -v_los / c weighted by optical
+        depth. Positive receding velocities give negative kinematic signals.
+        An emission field enables xray_luminosity and xray_surface_brightness.
+        The plan returns rows along y and columns along x.
+
+        Examples
+        --------
+        On a two-column, one-row grid, put approaching gas on the left and
+        receding gas on the right. Supply mass, density, electron density,
+        temperature and velocities, with z as the line of sight.
+
+        >>> from pynbodyext.calculate import Bin1D
+        >>> from pynbodyext.properties import GasProjection
+        >>> sky = Bin1D("x", edges=[0., 1., 2.]) @ Bin1D("y", edges=[0., 1.])
+        >>> im = GasProjection(sky).image("ksz_delta_t_over_t")(gas)
+        >>> assert im.shape == (1, 2) and im.data[0, 0] > 0 > im.data[0, 1]
+        """
         return ProjectionImage(field)(self)
 
 

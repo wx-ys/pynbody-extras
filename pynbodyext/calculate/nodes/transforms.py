@@ -155,6 +155,12 @@ class TransformStep:
     --------
     TransformChain : Undo the recorded steps in reverse order.
 
+    Notes
+    -----
+    The result records the frame passed to the next operation. During cleanup the chain
+    revisits steps in reverse order, skipping irreversible steps and handles already
+    restored.
+
     Examples
     --------
     >>> import pynbody
@@ -587,6 +593,12 @@ class TransformPlan(TransformChain):
     --------
     TransformChain : Inspect ordering and cleanup of the resulting steps.
 
+    Notes
+    -----
+    The plan retains the TransformChain execution order and has its own persistent
+    signature name. Replaying a stored plan requires the same ordered transforms because
+    frame changes generally do not commute.
+
     Examples
     --------
     >>> from pynbodyext.calculate import TransformPlan
@@ -616,6 +628,12 @@ def chain_transforms(*transforms: TransformBase[Any]) -> TransformBase[Any]:
     ------
     ValueError
         If the sequence is empty.
+
+    Notes
+    -----
+    Each transform sees the frame left by its predecessor. For instance, translating
+    before rotating also rotates the displacement. The executed chain records a step per
+    transform so reversible changes can be undone in reverse order.
 
     Examples
     --------

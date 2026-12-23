@@ -41,6 +41,12 @@ class Simulation(Base):
     --------
     AnalysisRepository : Register and query metadata through repository transactions.
 
+    Notes
+    -----
+    The logical simulation ID is unique within its project. Preserve both identifiers
+    when comparing objects across repositories because the local database primary key is
+    assigned independently.
+
     Examples
     --------
     >>> from pynbodyext.orm import Simulation, Timestep
@@ -72,6 +78,12 @@ class Timestep(Base):
     See Also
     --------
     AnalysisRepository : Register and query metadata through repository transactions.
+
+    Notes
+    -----
+    The logical epoch ID is scoped by the simulation. Several inputs or revisions can
+    correspond to that epoch. Obtain physical time from the simulation metadata before
+    estimating rates between timesteps.
 
     Examples
     --------
@@ -107,6 +119,12 @@ class DataObject(Base):
     See Also
     --------
     AnalysisRepository : Register and query metadata through repository transactions.
+
+    Notes
+    -----
+    The canonical identity can include a revision, loader and particle subset. A view
+    links to its root, so sharing the same timestep does not imply identical particles. A
+    stable path identity can also exist without a logical timestep.
 
     Examples
     --------
@@ -151,6 +169,12 @@ class DataLocation(Base):
     --------
     AnalysisRepository : Register and query metadata through repository transactions.
 
+    Notes
+    -----
+    Multiple URIs can identify locations of one input. A URI can also be reused for
+    another data revision. Compare the registered data identities when deciding whether
+    two runs refer to the same snapshot.
+
     Examples
     --------
     A transient location records the intended path without opening it.
@@ -189,6 +213,13 @@ class Catalogue(Base):
     --------
     AnalysisRepository : Register and query metadata through repository transactions.
 
+    Notes
+    -----
+    The catalogue identity combines the root input with the provider's catalogue
+    identifier, finder, revision and loader ID. A missing revision is an identity value
+    in its own right. Different finder revisions may assign different objects to the same
+    halo number.
+
     Examples
     --------
     >>> from pynbodyext.orm import Catalogue, DataObject
@@ -226,6 +257,12 @@ class CatalogueObject(Base):
     See Also
     --------
     AnalysisRepository : Register and query metadata through repository transactions.
+
+    Notes
+    -----
+    Uniqueness is scoped to the catalogue, object kind and typed key. An integer and its
+    string representation identify different records. A subhalo may refer to a host in
+    the same catalogue. Cross-catalogue matches require separate evidence.
 
     Examples
     --------
@@ -274,6 +311,12 @@ class Selection(Base):
     --------
     AnalysisRepository : Register and query metadata through repository transactions.
 
+    Notes
+    -----
+    Replay starts at the registered root and validates its particle count before applying
+    the stored definition. Index selections depend on root ordering, so equal counts
+    across snapshots cannot establish equivalent membership.
+
     Examples
     --------
     >>> from pynbodyext.orm import Selection, SelectionSpec
@@ -311,6 +354,12 @@ class Recipe(Base):
     --------
     AnalysisRepository : Register and query metadata through repository transactions.
 
+    Notes
+    -----
+    The signature captures the calculator graph and settings across runs. A repeated
+    recipe can be applied to different inputs. Include the input identity when comparing
+    stored results because the recipe alone cannot identify the measured system.
+
     Examples
     --------
     >>> from pynbodyext.orm import Recipe
@@ -347,6 +396,13 @@ class Run(Base):
     See Also
     --------
     AnalysisRepository : Register and query metadata through repository transactions.
+
+    Notes
+    -----
+    The repository records a separate invocation even when an existing value is reused.
+    After an interruption, check the persisted status and exact result receipt before
+    recovery. A candidate result at the same store key alone cannot prove which version
+    the run produced.
 
     Examples
     --------
@@ -405,6 +461,12 @@ class ResultLink(Base):
     See Also
     --------
     AnalysisRepository : Register and query metadata through repository transactions.
+
+    Notes
+    -----
+    The receipt points to the exact stored version used by one successful invocation. A
+    later refresh changes the current version independently. Recover the historical value
+    through the run's named store and verify the pinned receipt.
 
     Examples
     --------

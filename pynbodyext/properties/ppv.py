@@ -233,11 +233,40 @@ class PPVCube(PropertyBase[dict[str, Any]]):
         return data
 
     def spectrum(self, mask: np.ndarray | None = None) -> BoundPost[SimArray]:
-        """Sum channel integrals across the selected spatial pixels."""
+        """Sum channel integrals across the selected spatial pixels.
+
+        Notes
+        -----
+        Bind a PPVSpectrum to this calculator. A boolean mask follows
+        (nx, ny) bin order. The result retains the integrated weight per
+        velocity channel. For a measured mapping use ppv_spectrum instead.
+
+        Examples
+        --------
+        Given a PPVCube plan, a spatial mask and gas in its velocity frame.
+
+        >>> spectrum = plan.spectrum(mask=mask)
+        >>> assert spectrum(gas).ndim == 1
+        """
         return PPVSpectrum(mask)(self)
 
     def position_velocity(self, axis: str | None = None, mask: np.ndarray | None = None) -> BoundPost[SimArray]:
-        """Keep one named spatial axis and all velocity channels."""
+        """Keep one named spatial axis and all velocity channels.
+
+        Notes
+        -----
+        Bind PositionVelocity without evaluating the cube. True pixels of
+        an (nx, ny) mask contribute their channel integrals. Sum the other
+        spatial axis, keeping (n_position, n_velocity) in the weight units.
+        The default keeps the first axis. Use position_velocity on saved data.
+
+        Examples
+        --------
+        Given an xy PPVCube plan with four channels, gas and a boolean mask.
+
+        >>> slit = plan.position_velocity(axis="y", mask=mask)
+        >>> assert slit(gas).shape == (mask.shape[1], 4)
+        """
         return PositionVelocity(axis, mask)(self)
 
 

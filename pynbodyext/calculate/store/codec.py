@@ -70,6 +70,12 @@ def external_outputs(
         Key path and encoded visualization descriptor. File presence and
         integrity require a separate check.
 
+    Notes
+    -----
+    Traversal descends through string-keyed entries in encoded dictionaries and stops at
+    each viz_hdf5_v1 envelope. Each yielded path identifies a logical output. Resolution
+    of the file and verification of its contents are separate operations.
+
     Examples
     --------
     >>> from pynbodyext.calculate.store.codec import external_outputs

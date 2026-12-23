@@ -68,27 +68,147 @@ class GasProjectionQueries:
 
     @property
     def optical_depth(self) -> BinQuery[BinsArray]:
-        """Request the Thomson optical depth of the projected gas."""
+        """Request the Thomson optical depth of the projected gas.
+
+        Returns
+        -------
+        BinQuery
+            Select a dimensionless field in grid axis order.
+
+        Notes
+        -----
+        For physical pixel area A, tau = sigma_T sum(n_e V) / A, with
+        V = mass / rho. Each particle contributes to its centre pixel.
+        The shared SZ calculation uses gas electron density, temperature
+        and velocity along the omitted Cartesian axis. Empty pixels give zero.
+
+        Examples
+        --------
+        Use a live gas grid with one particle of volume 2 cm^3 at
+        n_e = 3 cm^-3 in a 2 cm^2 pixel and one empty pixel.
+
+        >>> import numpy as np
+        >>> maps = grid.queries.gas_projection()
+        >>> tau = grid[maps.optical_depth]
+        >>> np.testing.assert_allclose(tau, [[3 * 6.6524587321e-25], [0]])
+        """
         return self._select("optical_depth")
 
     @property
     def compton_y(self) -> BinQuery[BinsArray]:
-        """Request the projected thermal Sunyaev-Zeldovich Compton y parameter."""
+        """Request the projected thermal Sunyaev-Zeldovich Compton y parameter.
+
+        Returns
+        -------
+        BinQuery
+            Select a dimensionless field in grid axis order.
+
+        Notes
+        -----
+        For physical pixel area A and gas volume V = mass / rho,
+        y = sigma_T k_B sum(n_e T V) / (m_e c^2 A). The shared SZ
+        calculation also reads the line-of-sight velocity. Empty pixels
+        give zero. In an isothermal pixel y scales directly with tau.
+
+        Examples
+        --------
+        Use a live gas grid with electron density and velocity.
+        Set the gas temperature to 1e6 K.
+
+        >>> import numpy as np
+        >>> from pynbody import units
+        >>> maps = grid.queries.gas_projection()
+        >>> y = grid[maps.compton_y]
+        >>> factor = units.k.in_units("erg K^-1") * 1e6 / (units.m_e.in_units("g") * units.c.in_units("cm s^-1")**2)
+        >>> np.testing.assert_allclose(y, np.asarray(grid[maps.optical_depth]) * factor)
+        """
         return self._select("compton_y")
 
     @property
     def ksz_delta_t_over_t(self) -> BinQuery[BinsArray]:
-        """Request the fractional temperature shift from the kinetic Sunyaev-Zeldovich effect."""
+        """Request the fractional temperature shift from the kinetic Sunyaev-Zeldovich effect.
+
+        Returns
+        -------
+        BinQuery
+            Select a dimensionless field in grid axis order.
+
+        Notes
+        -----
+        Delta T / T = -sigma_T sum(n_e V v_los) / (c A), with gas
+        volume V = mass / rho and physical pixel area A. Positive velocity
+        along the omitted Cartesian axis gives a decrement. Use velocities
+        in the intended frame. The shared SZ calculation also reads gas
+        temperature. Empty pixels give zero.
+
+        Examples
+        --------
+        Use a live x,y gas grid with electron density, temperature and
+        uniform positive z velocity of 30 km/s.
+
+        >>> import numpy as np
+        >>> from pynbody import units
+        >>> maps = grid.queries.gas_projection()
+        >>> shift = grid[maps.ksz_delta_t_over_t]
+        >>> np.testing.assert_allclose(shift, -np.asarray(grid[maps.optical_depth]) * 30 / units.c.in_units("km s^-1"))
+        """
         return self._select("ksz_delta_t_over_t")
 
     @property
     def xray_luminosity(self) -> BinQuery[BinsArray]:
-        """Request the source-frame X-ray luminosity in each projected pixel."""
+        """Request the source-frame X-ray luminosity in each projected pixel.
+
+        Returns
+        -------
+        BinQuery
+            Select a field in grid axis order with units of erg s^-1.
+
+        Notes
+        -----
+        Sum epsilon V over gas particles whose centres fall in the pixel,
+        where V = mass / rho. Supply band emissivity epsilon or compute it
+        as n_e n_H Lambda from physical number densities and a supplied
+        coefficient in erg cm^3 s^-1. Empty pixels give zero.
+
+        Examples
+        --------
+        Use a live gas grid with one 2 cm^3 particle, n_e = 3 cm^-3,
+        n_H = 2 cm^-3 and band coefficient 2 erg cm^3 s^-1.
+
+        >>> import numpy as np
+        >>> maps = grid.queries.gas_projection(sz=False, xray_coefficient_field="band")
+        >>> power = grid[maps.xray_luminosity]
+        >>> np.testing.assert_allclose(power.in_units("erg s^-1"), [[24], [0]])
+        """
         return self._select("xray_luminosity")
 
     @property
     def xray_surface_brightness(self) -> BinQuery[BinsArray]:
-        """Request the source-frame X-ray surface brightness of the selected gas."""
+        """Request the source-frame X-ray surface brightness of the selected gas.
+
+        Returns
+        -------
+        BinQuery
+            Select a field in grid axis order with units of erg s^-1 cm^-2 sr^-1.
+
+        Notes
+        -----
+        For isotropic optically thin emission, divide the band luminosity
+        sum(epsilon mass / rho) by 4 pi A, with A the physical pixel area
+        in cm^2. Empty pixels give zero. Absorption and cosmological
+        dimming are excluded.
+
+        Examples
+        --------
+        Use a live gas grid with one 2 cm^3 particle of emissivity
+        12 erg s^-1 cm^-3 in a 2 cm^2 pixel and one empty pixel.
+
+        >>> import numpy as np
+        >>> maps = grid.queries.gas_projection(sz=False, emissivity_field="epsilon")
+        >>> brightness = grid[maps.xray_surface_brightness]
+        >>> intensity = brightness.in_units("erg s^-1 cm^-2 sr^-1")
+        >>> np.testing.assert_allclose(intensity, [[3 / np.pi], [0]])
+        """
         return self._select("xray_surface_brightness")
 
 

@@ -264,6 +264,12 @@ class ResultNode:
     --------
     ResultQuery : Traverse recorded edges without evaluating the graph.
 
+    Notes
+    -----
+    Use node_id to follow parent and child links within this run. A node can have
+    multiple parents when dependencies are shared. Inspect status and recording policy
+    before interpreting an absent value as a failed calculation.
+
     Examples
     --------
     Use a two-star snapshot sim with masses 1 and 3 Msol. Inspect the execution

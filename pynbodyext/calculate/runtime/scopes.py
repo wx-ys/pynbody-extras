@@ -101,6 +101,12 @@ class ScopeSpec(InfoView):
     --------
     pynbodyext.calculate.Pipeline : Share a scope across multiple outputs.
 
+    Notes
+    -----
+    Appending a transform preserves the preceding steps and adding a filter intersects
+    its mask with existing criteria. Combining scopes retains a request to leave
+    transforms applied if either scope specifies NEVER.
+
     Examples
     --------
     Add a family filter without changing the original scope.
@@ -213,6 +219,13 @@ class Scope(InfoView):
         Filter applied to the active simulation view.
     revert_policy : RevertPolicy, str, or bool, default: RevertPolicy.ALWAYS
         Whether transform cleanup should run after the scoped calculation.
+
+    Notes
+    -----
+    Transforms establish the frame in the supplied order before the particle filter is
+    evaluated. A radial cut therefore depends on any preceding shift of the origin. The
+    revert policy controls whether reversible changes persist after the scoped
+    calculation.
 
     Examples
     --------

@@ -68,7 +68,20 @@ class CataloguePair:
 
     @property
     def mutual_best(self) -> bool | None:
-        """Both objects maximize the shared count for each other, including ties."""
+        """Both objects maximize the shared count for each other, including ties.
+
+        Notes
+        -----
+        The shared particle count must be maximal for both endpoints.
+        Ties qualify, so check left_tied and right_tied before assuming
+        uniqueness. External links without overlap rankings return None.
+
+        Examples
+        --------
+        >>> from pynbodyext.properties import crossmatch_catalogues
+        >>> pairs = crossmatch_catalogues({"a": [1, 2]}, {"b": [1], "c": [2]}).pairs
+        >>> assert len(pairs) == 2 and all(p.mutual_best and p.left_tied for p in pairs)
+        """
         return self.left_best and self.right_best
 
 

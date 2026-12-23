@@ -418,13 +418,41 @@ class BinAxis:
 
     @property
     def annulus_area(self) -> np.ndarray:
-        """Per-bin annulus area ``π(max² − min²)`` regardless of axis alias."""
+        """Per-bin annulus area ``π(max² − min²)`` regardless of axis alias.
+
+        Notes
+        -----
+        For projected radial bounds a and b the area is pi (b-a)(b+a)
+        in squared axis units. This formula assumes complete circles and does
+        not check the coordinate. Use measure to respect a registered geometry.
+
+        Examples
+        --------
+        >>> import numpy as np
+        >>> from pynbodyext.calculate import BinAxis
+        >>> axis = BinAxis("rxy", "rxy", np.array([1., 2.]), np.array([2., 4.]))
+        >>> np.testing.assert_allclose(axis.annulus_area, np.pi * np.array([3, 12]))
+        """
         low, high = self._bounds()
         return np.pi * (high - low) * (high + low)
 
     @property
     def shell_volume(self) -> np.ndarray:
-        """Per-bin spherical shell volume ``4/3 π(max³ − min³)`` regardless of axis alias."""
+        """Per-bin spherical shell volume ``4/3 π(max³ − min³)`` regardless of axis alias.
+
+        Notes
+        -----
+        For physical radial bounds a and b this is the volume of a full
+        spherical shell, (4 pi / 3)(b-a)(b²+ab+a²), in cubed axis units.
+        Use the observed solid angle separately for partial coverage.
+
+        Examples
+        --------
+        >>> import numpy as np
+        >>> from pynbodyext.calculate import BinAxis
+        >>> axis = BinAxis("r", "r", np.array([0.]), np.array([2.]))
+        >>> np.testing.assert_allclose(axis.shell_volume, [32 * np.pi / 3])
+        """
         low, high = self._bounds()
         return (4.0 / 3.0) * np.pi * (high - low) * (high**2 + high * low + low**2)
 

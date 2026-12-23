@@ -286,6 +286,12 @@ class AndFilter(FilterBase):
     --------
     FilterBase : Combine selections before measuring a population.
 
+    Notes
+    -----
+    The output mask is left.mask & right.mask at each particle index. Both inputs are
+    evaluated against the original view. If two explicit particle families disagree, the
+    combined result clears the family hint.
+
     Examples
     --------
     >>> import pynbody
@@ -339,6 +345,12 @@ class OrFilter(FilterBase):
     --------
     FilterBase : Combine selections before measuring a population.
 
+    Notes
+    -----
+    The output is the inclusive Boolean union of masks in the same particle order.
+    Overlapping selections contribute one True entry per particle, so a sum over this
+    view counts shared particles once.
+
     Examples
     --------
     >>> import pynbody
@@ -384,6 +396,12 @@ class NotFilter(FilterBase):
     See Also
     --------
     FilterBase : Combine selections before measuring a population.
+
+    Notes
+    -----
+    Complement the Boolean mask element by element within the active view. Particles
+    outside a preselected aperture stay outside the result even when excluded by the
+    child filter.
 
     Examples
     --------

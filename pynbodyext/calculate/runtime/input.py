@@ -149,6 +149,12 @@ class TransformResult(Generic[HandleT]):
     --------
     pynbodyext.calculate.TransformChain : Apply ordered steps in one scope.
 
+    Notes
+    -----
+    Subsequent operations use sim_after as their active frame, which can share particles
+    with the target. Keep the handle until any requested cleanup has finished. Check
+    revertible before assuming the original frame can be recovered.
+
     Examples
     --------
     Use a detached simulation sim. The public transform exposes its reversible handle.

@@ -43,6 +43,12 @@ def perf_table(
     --------
     ResultQuery : Traverse individual execution nodes and their recorded phases.
 
+    Notes
+    -----
+    Each row describes one recorded phase. Read elapsed time, memory change, peak memory
+    and resident set change separately. Nested timings may overlap and a dash denotes an
+    unavailable measurement. Truncation affects only the display.
+
     Examples
     --------
     >>> from pynbodyext.calculate.result.reports import perf_table
@@ -172,6 +178,12 @@ def summary(result: Result[Any], *, include_cache_counts: bool = True) -> str:
     --------
     ResultQuery : Traverse individual execution nodes and their recorded phases.
 
+    Notes
+    -----
+    The node count is the size of the execution record. Cache hits, misses and insertions
+    are separate counters for operations during the run. A dash in total_time_s indicates
+    unavailable timing data, so exclude it from timing averages.
+
     Examples
     --------
     >>> from pynbodyext.calculate.result.reports import summary
@@ -247,6 +259,12 @@ def pipeline_report(
     See Also
     --------
     ResultQuery : Traverse individual execution nodes and their recorded phases.
+
+    Notes
+    -----
+    The pipeline section shows dependencies. Request the execution tree to inspect actual
+    evaluation and the cache report to explain reuse. Missing trace or timing data cannot
+    be recovered by enabling a report section after the run.
 
     Examples
     --------

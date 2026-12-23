@@ -85,7 +85,23 @@ class XRayMaps:
     valid: np.ndarray
 
     def hardness(self, soft: str = "soft", hard: str = "hard", *, photon: bool = False) -> ImageData:
-        """Return (hard - soft)/(hard + soft), NaN where neither band emits."""
+        """Return (hard - soft)/(hard + soft), NaN where neither band emits.
+
+        Notes
+        -----
+        Compute (hard - soft)/(hard + soft) on one detector with two distinct
+        bands in the same units. The default uses energy
+        intensities. Set photon=True to use photon intensities in both bands.
+        The dimensionless image retains [y, x] order. A nonpositive total
+        gives NaN. Instrumental response and count noise are absent.
+
+        Examples
+        --------
+        Given XRayMaps named sky with soft and hard bands.
+
+        >>> ratio = sky.hardness("soft", "hard", photon=True)
+        >>> assert ratio.data.shape == sky.photon["hard"].data.shape
+        """
         if soft == hard or not isinstance(photon, bool):
             raise ValueError("Choose distinct bands and a boolean photon flag.")
         maps = self.photon if photon else self.energy

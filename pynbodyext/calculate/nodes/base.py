@@ -377,6 +377,12 @@ class _BatchCaller(Generic[TPublic]):
 class CombinedCalculator(CalculatorBase[tuple[Unpack[Ts]], tuple[Unpack[Ts]]], Generic[Unpack[Ts]]):
     """Calculator that evaluates several calculators and returns a tuple.
 
+    Notes
+    -----
+    Each child receives the same input view. Nested combinations flatten into one tuple
+    of public values in operand order, retaining each value's units. The operator & here
+    groups calculator outputs. On two filters it instead intersects masks.
+
     Examples
     --------
     Combine two totals in the same particle selection with the ``&`` operator.

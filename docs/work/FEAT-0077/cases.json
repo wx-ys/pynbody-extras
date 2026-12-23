@@ -1,0 +1,62 @@
+[
+  {
+    "id": "Q1",
+    "prompt": "A centred halo has physical positions, masses and rest-frame velocities. I want orbital anisotropy beta in spherical shells. Give a bin query and the variance convention. What if radial dispersion is zero?",
+    "criterion": "Use beta in r bins with mass weighting and two tangential variances, reject zero radial variance."
+  },
+  {
+    "id": "Q2",
+    "prompt": "My halo has all gravitating components plus gas cooling times. In spherical shells I need the mass-weighted mean of individual cooling-time / free-fall-time ratios. Which query yields it, how do I request it and why is the ratio of means different?",
+    "criterion": "Use the free_fall factory with gas cooling times and its mean_cooling_to_free_fall result, distinguish ratio of averages."
+  },
+  {
+    "id": "Q3",
+    "prompt": "I have a periodic cubic galaxy catalogue in physical kpc and want projected third-neighbour number overdensity looking down z. Which call and normalization? How should I treat coincident tracers?",
+    "criterion": "Use neighbour_density with k=3, projection='z', box_size, k/(pi R^2), delta=n/mean-1 and zero distance invalid."
+  },
+  {
+    "id": "Q4",
+    "prompt": "I am inspecting an EvolutionEvent from a threshold crossing. How can I read the signed fractional change? Give its value for a drop from 8 to 2 and tell me what a zero starting value returns.",
+    "criterion": "Read fractional_change as a property, -0.75 and zero baseline returns None."
+  },
+  {
+    "id": "Q5",
+    "prompt": "I already have an unevaluated PPVCube calculator with x and y sky axes. I want a slit position-velocity product retaining y from a boolean spatial mask, still as a plan. Show the member call, output axes and what gets summed.",
+    "criterion": "Call plan.position_velocity(axis='y', mask=mask), sum masked x keeping y and channel, integrated weights."
+  },
+  {
+    "id": "Q6",
+    "prompt": "I already have a ClumpTree. I need a nested group's parents from closest to root and an original-order mask for its members. Give example calls. Does the parent list include the group itself and can I query group zero?",
+    "criterion": "Use tree.ancestors and tree.mask with a positive group. Exclude self and do not query zero."
+  },
+  {
+    "id": "Q7",
+    "prompt": "In a radial bin I want the first observed temperature reaching half the cumulative mass, without interpolation. How do I request this weighted statistic? Explain why a standard median may disagree.",
+    "criterion": "Use icdf50 with mass weight and temperature field. Distinguish crossing from interpolation."
+  },
+  {
+    "id": "Q8",
+    "prompt": "An XRayMaps product has soft and hard photon intensities. I want a hardness map using photons, not energy. Give the method call, formula, array orientation and how blank pixels behave.",
+    "criterion": "Call hardness with photon=True, (H-S)/(H+S), NaN for zero, y,x."
+  },
+  {
+    "id": "Q9",
+    "prompt": "Which of the registered v_circ and vcirc should I use for a spherical enclosed-mass circular speed profile? Give a short query example and the physical distinction.",
+    "criterion": "Use v_circ with spherical convention and sqrt(G M(<r)/r) at centres. Distinguish mean acceleration magnitude."
+  },
+  {
+    "id": "Q10",
+    "prompt": "I have a BinAxis for projected physical radii with edges 1, 2, 4 kpc. How do I access the annulus areas and what are the two values? Does this accessor check that the axis actually represents projected radii?",
+    "criterion": "Use axis.annulus_area property independent of alias, 3 pi and 12 pi in square kpc."
+  },
+  {
+    "id": "Q11",
+    "prompt": "Only nonnegative 2D cell masses and positive log-spaced temperature edges survive. For each fixed radius I need the temperature distribution per dex and mass fraction above a threshold. Can the threshold cut through a bin? What about empty radial rows?",
+    "criterion": "Use conditional_distribution with edges and per_dex, threshold must align to edge, empty rows undefined."
+  },
+  {
+    "id": "Q12",
+    "prompt": "I have grid clump labels, a parent group ID and aligned cell masses. Need a reusable reduction returning the mass fraction of this parent covered by the union of its immediate children's masks. I have no particles. Show short usable Python, handling zero parent mass.",
+    "criterion": "Use clump_tree or equivalent and children and mask, union inside parent, sum aligned masses, handle no children and zero denominator."
+  }
+]

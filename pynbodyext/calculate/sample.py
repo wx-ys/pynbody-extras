@@ -76,6 +76,12 @@ class SampleRow:
     refs : dict[str, RecordRef]
         Stored result references where available.
 
+    Notes
+    -----
+    Column lookup can return None for a missing value. Check errors for a failed
+    measurement before interpreting that cell. A stored reference pins the corresponding
+    version so later updates need not change an earlier comparison.
+
     Examples
     --------
     >>> from pynbodyext.calculate.sample import SampleRow
@@ -154,6 +160,13 @@ class SampleTable(InfoView):
         :func:`~pynbodyext.calculate.runtime.sim_identity.snapshot_identity`.
     catalog : SignatureCatalog, optional
         Catalog to record the columns in (a new one by default).
+
+    Notes
+    -----
+    Rows are keyed by typed simulation identity and columns by calculator signature
+    through the catalogue. Repeated display labels cannot distinguish inputs. Use
+    identities for alignment across tables, especially when comparing measurements from
+    different snapshots.
 
     Examples
     --------

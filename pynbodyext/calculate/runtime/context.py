@@ -116,6 +116,12 @@ class LogEvent:
     message : str
         Formatted diagnostic text.
 
+    Notes
+    -----
+    Correlate a message with its execution node and phase when those identifiers are
+    available. Performance-counter times allow comparison with trace events from the same
+    run. A message by itself does not determine the node's status.
+
     Examples
     --------
     Use a property hook to associate a message with its node.
@@ -564,6 +570,12 @@ def resolve_value(
     See Also
     --------
     pynbodyext.calculate.resolve_dynamic_value : Control the optional-unit policy.
+
+    Notes
+    -----
+    Resolve dependencies in the current selection and coordinate frame. A target unit
+    takes precedence over field units. If the field lacks units and no target is
+    supplied, check the numerical convention before using the unchanged value.
 
     Examples
     --------

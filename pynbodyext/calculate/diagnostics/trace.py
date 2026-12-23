@@ -109,6 +109,12 @@ class TraceEvent:
     payload : dict[str, Any]
         Event-specific diagnostic values.
 
+    Notes
+    -----
+    Subtract the performance-counter timestamps of matching phase boundaries to obtain
+    elapsed seconds, including nested work. Use depth and node identity to separate
+    repeated phase names. Absolute timestamps have no cosmological or calendar meaning.
+
     Examples
     --------
     >>> from pynbodyext.calculate import TraceCollector
@@ -141,6 +147,12 @@ class TraceCollector:
     See Also
     --------
     TraceEvent : Inspect the phase, nesting depth and event payload.
+
+    Notes
+    -----
+    Entering a phase pushes a nesting level and leaving it pops that level even on an
+    exception. Match the enter and leave events before computing a duration. The presence
+    of a leave event alone cannot establish success.
 
     Examples
     --------

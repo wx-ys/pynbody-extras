@@ -186,12 +186,36 @@ class ImageData:
 
     @property
     def x_centers(self) -> np.ndarray:
-        """Centre of every column, in the units of the x axis."""
+        """Centre of every column, in the units of the x axis.
+
+        Notes
+        -----
+        Each column centre is the midpoint of its two x edges, even on a
+        nonuniform grid. Without edges column j has coordinate j + 0.5.
+
+        Examples
+        --------
+        >>> from pynbodyext.imaging.image import ImageData
+        >>> im = ImageData([[1., 2.]], x_edges=[1, 2, 4], y_edges=[0, 1])
+        >>> assert im.x_centers.tolist() == [1.5, 3.]
+        """
         return bin_centers(self.x_edges, self.shape[1])
 
     @property
     def y_centers(self) -> np.ndarray:
-        """Centre of every row, in the units of the y axis."""
+        """Centre of every row, in the units of the y axis.
+
+        Notes
+        -----
+        Entry i locates row i halfway between its two y edges. Without
+        edges the first row starts at zero and has centre 0.5.
+
+        Examples
+        --------
+        >>> from pynbodyext.imaging.image import ImageData
+        >>> im = ImageData([[1.], [2.]], x_edges=[0, 1], y_edges=[1, 2, 4])
+        >>> assert im.y_centers.tolist() == [1.5, 3.]
+        """
         return bin_centers(self.y_edges, self.shape[0])
 
     @property
@@ -222,6 +246,17 @@ class ImageData:
         ValueError
             If a direction has bin edges that are not evenly spaced, where no
             single pixel size exists.
+
+        Notes
+        -----
+        Spacing follows array order (dy, dx). For uniform axes, divide each
+        axis span by its own pixel count to recover these widths.
+
+        Examples
+        --------
+        >>> from pynbodyext.imaging.image import ImageData
+        >>> im = ImageData([[1., 2.]], extent=(0, 6, 0, 2))
+        >>> assert im.pixel_size == (2., 3.)
         """
         return (pixel_width(self.y_edges, self.shape[0]), pixel_width(self.x_edges, self.shape[1]))
 
@@ -491,14 +526,63 @@ class ImageData:
     def gini(self, *, mask: MaskLike = None, surface_brightness: bool = False) -> float:
         """Gini coefficient of selected pixels.
 
-        See process.morphology.gini.
+        Parameters
+        ----------
+        mask : image-like of bool, optional
+            True selects a pixel. All finite pixels participate by default.
+        surface_brightness : bool, default False
+            Multiply intensities by pixel areas before ranking.
+
+        Returns
+        -------
+        float
+            Zero for uniform absolute flux, one for a single bright pixel.
+
+        Notes
+        -----
+        Sort at least two selected absolute fluxes f_i in ascending order.
+        For ranks from one to n, the coefficient is
+        sum((2i - n - 1) f_i) / ((n - 1) sum(f_i)). The total must be positive.
+
+        Examples
+        --------
+        >>> import numpy as np
+        >>> from pynbodyext.imaging.image import ImageData
+        >>> im = ImageData([[1., 1.]], x_edges=[0, 1, 3], y_edges=[0, 1])
+        >>> assert im.gini() == 0
+        >>> assert np.isclose(im.gini(surface_brightness=True), 1 / 3)
         """
         return self.process.morphology.gini(mask=mask, surface_brightness=surface_brightness)
 
     def m20(self, *, mask: MaskLike = None, surface_brightness: bool = False) -> float:
         """Moment of the brightest pixels.
 
-        See process.morphology.m20.
+        Parameters
+        ----------
+        mask : image-like of bool, optional
+            True selects a pixel. All finite pixels participate by default.
+        surface_brightness : bool, default False
+            Multiply intensities by pixel areas before computing moments.
+
+        Returns
+        -------
+        float
+            Logarithmic moment fraction, negative infinity when the
+            brightest selection lies entirely at the centroid.
+
+        Notes
+        -----
+        For selected nonnegative fluxes, let M_i = f_i r_i^2 with distances
+        from the flux centroid. Return log10(sum(M_bright) / sum(M_i)).
+        Include pixels in descending flux order through 20 percent of the
+        total flux, including ties at the cutoff. A positive total moment
+        is required. The two spatial axes must have compatible units.
+
+        Examples
+        --------
+        >>> from pynbodyext.imaging.image import ImageData
+        >>> assert ImageData([[1., 0., 1.]]).m20() == 0
+        >>> assert ImageData([[1., 8., 1.]]).m20() == float("-inf")
         """
         return self.process.morphology.m20(mask=mask, surface_brightness=surface_brightness)
 
@@ -518,15 +602,58 @@ class ImageData:
         )
 
     def psf(self, *, fwhm: ImageWidth, mask: MaskLike = None) -> ImageData:
-        """Convolve with a Gaussian PSF specified in axis units on a regular grid."""
+        """Convolve with a Gaussian PSF specified in axis units on a regular grid.
+
+        Notes
+        -----
+        The Gaussian dispersion is FWHM / sqrt(8 ln 2). Specify the full
+        width in axis coordinates or supply a physical width for conversion
+        on two uniform axes with units.
+
+        Examples
+        --------
+        >>> import numpy as np
+        >>> from pynbodyext.imaging.image import ImageData
+        >>> im = ImageData(np.eye(9))
+        >>> assert 0 < im.psf(fwhm=2.).data[4, 4] < 1
+        """
         return self.process.psf.convolve(fwhm=self._physical_width(fwhm), mask=mask)
 
     def smooth(self, *, sigma: ImageWidth, mask: MaskLike = None) -> ImageData:
-        """Smooth with the existing Gaussian filter, including its reflected boundaries."""
+        """Smooth with the existing Gaussian filter, including its reflected boundaries.
+
+        Notes
+        -----
+        Sigma measures the Gaussian standard deviation in axis coordinates.
+        Reflection extends the image at its edges and preserves a constant
+        field. Use psf when specifying the full width at half maximum.
+
+        Examples
+        --------
+        >>> import numpy as np
+        >>> from pynbodyext.imaging.image import ImageData
+        >>> im = ImageData(np.ones((8, 9)))
+        >>> assert np.allclose(im.smooth(sigma=1.).data, im.data)
+        """
         return self.process.smooth.gaussian(sigma=self._physical_width(sigma), mask=mask)
 
     def noise(self, *, sigma: float, seed: int, mask: MaskLike = None) -> ImageData:
-        """Add reproducible Gaussian noise with sigma in the field's units."""
+        """Add reproducible Gaussian noise with sigma in the field's units.
+
+        Notes
+        -----
+        Selected values receive additive zero-mean Gaussian deviations with
+        standard deviation sigma. Reuse the same nonnegative integer seed
+        and selection for paired trials with identical noise.
+
+        Examples
+        --------
+        >>> import numpy as np
+        >>> from pynbodyext.imaging.image import ImageData
+        >>> im = ImageData(np.zeros((4, 5)))
+        >>> noisy = im.noise(sigma=0.1, seed=7)
+        >>> assert np.array_equal(noisy.data, im.noise(sigma=0.1, seed=7).data)
+        """
         if type(seed) is not int or seed < 0:
             raise ValueError("Supply a nonnegative integer seed")
         return self.process.noise.gaussian(sigma=sigma, rng=seed, mask=mask)
@@ -539,7 +666,22 @@ class ImageData:
         min_pixels: int = 1,
         surface_brightness: bool = False,
     ) -> dict[str, np.ndarray]:
-        """Label connected pixels above threshold and measure each region's morphology."""
+        """Label connected pixels above threshold and measure each region's morphology.
+
+        Notes
+        -----
+        Finite values at or above threshold form connected components.
+        Connectivity 4 joins edge neighbours, while 8 also joins corners.
+        Keep regions with at least min_pixels pixels. The count array lists
+        sizes in label order, starting with label one.
+
+        Examples
+        --------
+        >>> from pynbodyext.imaging.image import ImageData
+        >>> im = ImageData([[1., 0.], [0., 1.]])
+        >>> assert im.clumps(1.)["count"].tolist() == [2]
+        >>> assert im.clumps(1., connectivity=4)["count"].tolist() == [1, 1]
+        """
         from .segments import segment
 
         return segment(
@@ -547,7 +689,24 @@ class ImageData:
         )
 
     def isophote(self, threshold: float | UnitLike, *, upper: float | UnitLike | None = None) -> dict[str, Any]:
-        """Measure the area, centroid, axis ratio and position angle of a brightness band."""
+        """Measure the area, centroid, axis ratio and position angle of a brightness band.
+
+        Notes
+        -----
+        Select values in [threshold, upper), with no upper limit by default.
+        Weight the centroid and second moments by pixel area, including
+        each rectangle's internal variance of width squared divided by 12.
+        The axis ratio is the square root of the smaller moment eigenvalue
+        divided by the larger one. Position angle runs from +x toward +y
+        modulo 180 degrees.
+
+        Examples
+        --------
+        >>> import numpy as np
+        >>> from pynbodyext.imaging.image import ImageData
+        >>> shape = ImageData([[2., 2., 3.]]).isophote(2., upper=3.)
+        >>> assert float(shape["area"]) == 2 and np.isclose(shape["axis_ratio"], .5)
+        """
         from pynbody import units
         from pynbody.array import SimArray
 

@@ -169,6 +169,13 @@ class EvalEngine:
         provenance and in-run cache keys.  Defaults to :func:`id_based_sim_identity`,
         which keys on object ``id``.
 
+    Notes
+    -----
+    The engine checks an eligible result store before evaluating the graph when reuse is
+    enabled. A fresh evaluation has its own execution context and dependency cache. The
+    default identity here uses the in-process object ID, which cannot support
+    cross-session lookup.
+
     Examples
     --------
     For a snapshot sim totalling 12 solar masses, bypass the per-run cache.

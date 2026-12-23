@@ -47,7 +47,7 @@ def test_each_measurement_family_discloses_a_worked_entry(subject):
         assert api["path"] in {item["path"] for item in node["children"]}
         details = node["details"]
         assert details["input_kind"] and details["requires"] and details["check"]
-        for level, source in [
+        for level, default_source in [
             ("Inputs", "Parameters"),
             ("Definition", "Notes"),
             ("Output", "Returns"),
@@ -55,6 +55,10 @@ def test_each_measurement_family_discloses_a_worked_entry(subject):
             ("Example", "Examples"),
         ]:
             page = disclose(child["path"], section=level)
+            if level == "Inputs" and "Parameters" not in api["sections"]:
+                assert page["content"] == ", ".join(details["requires"])
+                continue
+            source = "Yields" if level == "Output" and "Returns" not in api["sections"] else default_source
             assert page["content"] and page["content"] == disclose(entry, section=source)["content"]
             assert page["lang"] == "en"
             assert (page["entry"], page["source_section"]) == (entry, source)
@@ -94,7 +98,8 @@ def test_action_branches_link_their_contracts(path):
 
 def test_index_preserves_bars_and_all_subjects():
     assert disclose("measure/bars/peak/profile", level=2)["details"]["requires"] == ["A2", "angle2", "pattern_speed2"]
-    assert len({item["path"] for topic in TOPICS for item in disclose("measure/" + topic, limit=100)["children"]}) == 68
+    branches = [item["path"] for topic in TOPICS for item in disclose("measure/" + topic, limit=None)["children"]]
+    assert len(set(branches)) == len(branches) >= 68
 
 
 EXAMPLES = {

@@ -130,6 +130,12 @@ class ConstantProperty(PropertyBase[TValue]):
     --------
     OpProperty : Combine a literal with a measured operand.
 
+    Notes
+    -----
+    Evaluation ignores the current selection and frame. The stored object participates in
+    the recipe signature and is returned directly. Treat mutable literals as read-only to
+    avoid changing a later evaluation.
+
     Examples
     --------
     >>> import pynbody

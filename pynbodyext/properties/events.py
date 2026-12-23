@@ -86,14 +86,40 @@ class EvolutionEvent:
 
     @property
     def delta(self) -> Scalar | None:
-        """Later minus earlier, in the column's selected units."""
+        """Later minus earlier, in the column's selected units.
+
+        Notes
+        -----
+        Both measurements must be present and the event reason must be None.
+        An incomplete comparison returns None, even if one endpoint is zero.
+
+        Examples
+        --------
+        Given a complete event with values 8 and 2 in the same units.
+
+        >>> assert float(event.delta) == -6
+        """
         if self.reason is not None or self.before is None or self.after is None:
             return None
         return self.after - self.before
 
     @property
     def fractional_change(self) -> float | None:
-        """Signed difference divided by the earlier value, undefined at zero."""
+        """Signed difference divided by the earlier value, undefined at zero.
+
+        Notes
+        -----
+        Return (after - before) / before as a dimensionless float. A zero
+        baseline, missing endpoint or incomplete comparison gives None.
+        A decline from a positive baseline has a negative sign.
+
+        Examples
+        --------
+        Given complete events with 8 to 2 and 0 to 2 in one column.
+
+        >>> assert event.fractional_change == -0.75
+        >>> assert from_zero.fractional_change is None
+        """
         change = self.delta
         if change is None or self.before is None or float(self.before) == 0:
             return None

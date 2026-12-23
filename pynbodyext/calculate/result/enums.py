@@ -137,6 +137,12 @@ def normalize_kind(kind: str | None, default: NodeKind = BuiltinKinds.CALCULATOR
     ValueError
         If the normalized label violates the naming rule.
 
+    Notes
+    -----
+    After whitespace removal at the ends and lowercasing, labels must match
+    [a-z][a-z0-9_.:-]* in full. Missing or blank input returns the supplied default
+    directly. Choose an already canonical default for consistent reporting.
+
     Examples
     --------
     >>> from pynbodyext.calculate.result.enums import normalize_kind
@@ -315,6 +321,12 @@ def normalize_error_policy(value: ErrorPolicy | str) -> ErrorPolicy:
     ValueError
         If the supplied string is unknown.
 
+    Notes
+    -----
+    The run policy determines whether an exception propagates or is recorded. A pipeline
+    using collect_partial can retain successful sibling outputs. Check the recorded
+    errors before treating the returned mapping as complete.
+
     Examples
     --------
     >>> from pynbodyext.calculate.result.enums import ErrorPolicy, normalize_error_policy
@@ -358,6 +370,12 @@ def normalize_revert_policy(value: RevertPolicy | str | bool) -> RevertPolicy:
     RevertPolicy
         True maps to ALWAYS and False to NEVER. Enum values pass through and
         strings must match a member value exactly.
+
+    Notes
+    -----
+    Scoped execution uses the policy to decide whether to clean up reversible frame
+    changes. False can leave the input transformed for subsequent measurements. True
+    requests restoration but cannot make an irreversible operation reversible.
 
     Examples
     --------

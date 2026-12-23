@@ -24,7 +24,7 @@ def families():
 
 
 def test_all_families_expose_compact_scientific_choices():
-    assert len(set(families())) == 68
+    assert len(families()) == len(set(families())) >= 68
     for path in families():
         family = disclose(path)
         matrix = family["matrix"]

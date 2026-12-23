@@ -134,6 +134,22 @@ def member_records(obj, paths, nodes, seen):
             yield (member, "member", "property" if descriptor else "method", base.__module__, params, alias)
 
 
+def _local_definitions(module, source, objects, exports):
+    """Record local definitions and opt-in declarations outside explicit export lists."""
+    mod = module.__name__
+    for node in source.body:
+        if not isinstance(node, DEFINITIONS) or node.name.startswith("_"):
+            continue
+        key = f"{mod}.{node.name}"
+        obj = vars(module).get(node.name)
+        if getattr(obj, "__module__", None) == mod and getattr(obj, "__qualname__", None) == node.name:
+            objects[key] = obj
+            # Explicit docstring opt-in for a standalone public module.
+            # An authored __all__ always takes precedence over implicit exports.
+            if "__all__" not in vars(module) and "Discovery" in evidence(node)[0].split("|"):
+                exports[key].add(key)
+
+
 def audit():
     paths, nodes = source_index()
     exports: dict[str, set[str]] = defaultdict(set)
@@ -178,13 +194,7 @@ def audit():
                 add(key, "export", "type-alias" if get_origin(obj) or inspect.isclass(obj) else "value", mod)
                 continue
             exports[key].add(route)
-        for node in nodes[mod].body:
-            if not isinstance(node, DEFINITIONS) or node.name.startswith("_"):
-                continue
-            key = f"{mod}.{node.name}"
-            obj = vars(module).get(node.name)
-            if getattr(obj, "__module__", None) == mod and getattr(obj, "__qualname__", None) == node.name:
-                objects[key] = obj
+        _local_definitions(module, nodes[mod], objects, exports)
 
     for mod in paths.keys() & exports.keys():
         add(mod, "export", "module", mod)

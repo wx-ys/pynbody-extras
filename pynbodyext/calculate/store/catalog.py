@@ -59,6 +59,12 @@ class CatalogEntry:
     --------
     SignatureCatalog : Find other recorded calculations.
 
+    Notes
+    -----
+    The full signature hash is the catalogue key. A label or a unique prefix can help
+    find it in this catalogue, but a prefix may become ambiguous as more recipes are
+    added. Persist the full key for later lookup.
+
     Examples
     --------
     >>> from pynbodyext.calculate import SignatureCatalog

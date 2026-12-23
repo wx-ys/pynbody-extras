@@ -72,7 +72,7 @@ and the summary and Examples of every exported class and routine. For a type
 created by the engine, show how to inspect its role through a real consumer.
 State when the example expects a preloaded snapshot, result or session.
 
-When adding a measurement family, include a bilingual entry and input check in
+When editing a curated measurement table, include a bilingual entry and input check in
 [topics.json](topics.json). Put the calculation and its limitations in the owning API's
 Notes. Give the compatible upstream or downstream operation in See Also. Reuse those
 sections in the topic reader. Include the public import, the physical assumptions
@@ -81,3 +81,19 @@ and a checked output in Examples. Test preloaded inputs alongside the example un
 and identical in both languages. [Topic tests](../../tests/test_topic_disclosure.py)
 follow the installed references and run the combinations. Coverage alone cannot
 establish scientific validity.
+
+## Discover a new tool from its docstring
+
+Give a public class or function in a non-private module one English summary sentence ending in a period. Use Parameters, Returns (or Yields), See Also, Notes and Examples for inputs, output, composition, definition and a worked `>>>` example. For calculators include simulation requirements, frame, units, weights and degenerate cases. Test the example with a small real input. Write separate Notes and Examples on members that change the estimator, geometry, units or invalid-value policy. Plain execution hooks can share their class workflow.
+
+A public export joins the API catalogue. To join a goal and input matrix, append English JSON to the class or function docstring. In a module without `__all__` this declaration also opts a public name into discovery at its module path. Respect explicit export lists.
+
+```text
+Discovery
+---------
+{"family":"measure/gas/flows","goal":"wind_mass","source":"particles",
+ "requires":["mass"],"checks":{"units":"Mass must convert to Msol."},
+ "scope":"Use only preselected outflow gas."}
+```
+
+Choose an existing `family` or give a new path under an existing subject with `family_title`. Use lowercase identifiers for goal and source. List required fields in `requires`, predicates the field names alone cannot establish in `checks`, and limitations in `scope`. Use `title` for a goal label and both `via` and `how` for a composition. A JSON array can supply several declarations. A separate object such as `{"registration":"registry/derived/my_quantity"}` links the docs to an actual default registration. Perform registration in the implementation. Duplicate routes, conflicts and unknown registrations fail the build. See the [complete calculator test](../../tests/test_disclosure_add_tool.py) and [refresh instructions](disclosure.md).

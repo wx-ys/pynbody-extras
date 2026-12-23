@@ -91,7 +91,37 @@ class ProfileData(Measurement):
 
     @classmethod
     def from_columns(cls, grid: Any, columns: dict[str, Any]) -> ProfileData:
-        """Detach aligned scalar columns, axis geometry and provenance from one 1-D grid."""
+        """Detach aligned scalar columns, axis geometry and provenance from one 1-D grid.
+
+        Parameters
+        ----------
+        grid : one-dimensional bin result
+            Measured grid with one coordinate axis.
+        columns : dict
+            One or more output names mapped to scalar fields from this grid.
+
+        Returns
+        -------
+        ProfileData
+            Read-only coordinate and ordinate arrays with conversion context.
+
+        Notes
+        -----
+        Every field must have the grid's bin shape and belong to this same
+        grid object. Each x coordinate is the midpoint of its own interval.
+        Separate lower and upper boundaries preserve any gaps.
+
+        Examples
+        --------
+        Use sim with two stars at x = [0.5, 1.5] kpc and masses [2, 4] Msol.
+
+        >>> from pynbodyext.calculate import Bin1D
+        >>> bins = Bin1D("x", edges=[0, 1, 2])
+        >>> from pynbodyext.calculate.bins.profiles import ProfileData
+        >>> grid = bins(sim)
+        >>> data = ProfileData.from_columns(grid, {"mass": grid["mass.sum"]})
+        >>> assert data.columns["mass"].in_units("Msol").tolist() == [2, 4]
+        """
         if grid.ndim != 1 or not columns:
             raise ValueError("A profile requires a 1-D grid with at least one column")
         if any(field.shape != grid.shape_bins or field.bins is not grid for field in columns.values()):
@@ -109,19 +139,61 @@ class ProfileData(Measurement):
 
     @property
     def y(self) -> SimArray:
-        """Return the sole ordinate array or reject a profile containing multiple curves."""
+        """Return the sole ordinate array or reject a profile containing multiple curves.
+
+        Notes
+        -----
+        Each value retains its measured units and corresponds to the bin at
+        the same index in x. No filtering occurs. For multiple curves, read
+        columns by name because y would be ambiguous and raises ValueError.
+
+        Examples
+        --------
+        Use sim with two stars at x = [0.5, 1.5] kpc and masses [2, 4] Msol.
+
+        >>> from pynbodyext.calculate import Bin1D
+        >>> bins = Bin1D("x", edges=[0, 1, 2])
+        >>> curve = bins(sim)["mass.sum"].profile
+        >>> assert curve.y.in_units("Msol").tolist() == [2, 4]
+        """
         if len(self.columns) != 1:
             raise ValueError("Select one curve for this operation")
         return next(iter(self.columns.values()))
 
     @property
     def valid(self) -> np.ndarray:
-        """Mark samples with finite centre and ordinate values on a single curve."""
+        """Mark samples with finite centre and ordinate values on a single curve.
+
+        Notes
+        -----
+        For each bin i the mask is true when both x[i] and y[i] are finite. Select a single
+        column first. This mask checks the samples independently of gaps between bins.
+
+        Examples
+        --------
+        Use a single-column ``profile`` with bins [0, 1], [1, 2], [3, 4] kpc and mass = [2,
+        NaN, 5] Msol.
+
+        >>> assert profile.valid.tolist() == [True, False, True]
+        """
         return np.isfinite(self.x) & np.isfinite(self.y)
 
     @property
     def gaps(self) -> np.ndarray:
-        """Flag adjacent bins whose upper and following lower boundaries differ."""
+        """Flag adjacent bins whose upper and following lower boundaries differ.
+
+        Notes
+        -----
+        For N bins the N - 1 flags compare upper[i] and lower[i + 1] by exact inequality. A
+        missing ordinate alone does not break geometric continuity.
+
+        Examples
+        --------
+        Use a single-column ``profile`` with bins [0, 1], [1, 2], [3, 4] kpc and mass = [2,
+        NaN, 5] Msol.
+
+        >>> assert profile.gaps.tolist() == [False, True]
+        """
         return np.asarray(self.upper[:-1]) != np.asarray(self.lower[1:])
 
     @property
@@ -130,11 +202,74 @@ class ProfileData(Measurement):
         return PostNamespace(ProfilePost.available, self)
 
     def abundance_gradient(self, fit_range_kpc: tuple[float, float] | None = None) -> AbundanceGradientResult:
-        """Fit a logarithmic abundance against physical bin midpoints in kpc."""
+        """Fit a logarithmic abundance against physical bin midpoints in kpc.
+
+        Parameters
+        ----------
+        fit_range_kpc : pair of float, optional
+            Increasing nonnegative limits in physical kpc. Include both
+            endpoints. By default include the entire radial range.
+
+        Returns
+        -------
+        AbundanceGradientResult
+            Selected bin count and slope in dex per physical kpc.
+
+        Notes
+        -----
+        Use one r or rxy curve with log_abundance or relative_abundance query
+        provenance. A linear number ratio cannot be used directly.
+        For finite midpoints r and log abundances y in range the slope is
+        sum((r - mean(r)) * (y - mean(y))) / sum((r - mean(r))**2).
+        Bins have equal weight. Fewer than two usable bins give NaN.
+
+        Examples
+        --------
+        Use sim with two stars at projected radii 0.5 and 1.5 kpc, oxygen
+        mass fractions 0.01 and 0.1 and hydrogen mass fraction 0.5.
+
+        >>> import numpy as np
+        >>> from pynbodyext.calculate import Bin1D
+        >>> rings = Bin1D("rxy", edges=[0, 1, 2])
+        >>> oxygen = rings.queries.abundance("O", "H")
+        >>> curve = rings(sim)[oxygen.log_abundance].profile
+        >>> result = curve.abundance_gradient(fit_range_kpc=(0.5, 1.5))
+        >>> assert result.fit_count == 2
+        >>> np.testing.assert_allclose(result.gradient_dex_per_kpc, 1.0)
+        """
         return self.post.abundance_gradient(fit_range_kpc=fit_range_kpc)
 
     def fit(self, model: str = "linear") -> FitResult:
-        """Fit all finite samples with equal weights, retaining their mask."""
+        """Fit all finite samples with equal weights, retaining their mask.
+
+        Parameters
+        ----------
+        model : str, default "linear"
+            Only the straight-line model is supported.
+
+        Returns
+        -------
+        FitResult
+            Slope, intercept, finite-pair mask and status.
+
+        Notes
+        -----
+        Use one detached real curve. Convert its centres and values
+        to physical units with the saved context. Minimize sum((y - a*x - b)**2)
+        over finite pairs, giving each bin equal weight. The slope a has
+        units of y per x and the intercept b has units of y. A nonfinite
+        slope gives status "insufficient_data".
+
+        Examples
+        --------
+        Use sim with two stars at x = [0.5, 1.5] kpc and masses [2, 4] Msol.
+
+        >>> from pynbodyext.calculate import Bin1D
+        >>> bins = Bin1D("x", edges=[0, 1, 2])
+        >>> result = bins(sim)["mass.sum"].profile.fit()
+        >>> assert result.status == "ok" and result.mask.all()
+        >>> assert abs(float(result.slope.in_units("Msol kpc^-1")) - 2) < 1e-10
+        """
         return Fit(model).apply(self)
 
 
@@ -284,11 +419,76 @@ class ProfilePlan(BoundPost[ProfileData]):
     def abundance_gradient(
         self, fit_range_kpc: tuple[float, float] | None = None
     ) -> BoundPost[AbundanceGradientResult]:
-        """Fit a logarithmic abundance against physical bin midpoints in kpc."""
+        """Plan a logarithmic abundance fit against physical bin midpoints in kpc.
+
+        Parameters
+        ----------
+        fit_range_kpc : pair of float, optional
+            Increasing nonnegative limits in physical kpc. Include both
+            endpoints. By default include the entire radial range.
+
+        Returns
+        -------
+        BoundPost[AbundanceGradientResult]
+            The plan returns fit_count and gradient_dex_per_kpc when evaluated.
+
+        Notes
+        -----
+        Select log_abundance or relative_abundance from an r or rxy plan.
+        At evaluation use the query provenance to check the logarithmic scale.
+        For finite midpoints r and log abundances y in range the slope is
+        sum((r - mean(r)) * (y - mean(y))) / sum((r - mean(r))**2).
+        Bins have equal weight. Fewer than two usable bins give NaN.
+
+        Examples
+        --------
+        Use sim with two stars at projected radii 0.5 and 1.5 kpc, oxygen
+        mass fractions 0.01 and 0.1 and hydrogen mass fraction 0.5.
+
+        >>> import numpy as np
+        >>> from pynbodyext.calculate import Bin1D
+        >>> rings = Bin1D("rxy", edges=[0, 1, 2])
+        >>> oxygen = rings.queries.abundance("O", "H")
+        >>> curve = rings[oxygen.log_abundance].profile
+        >>> job = curve.abundance_gradient(fit_range_kpc=(0.5, 1.5))
+        >>> result = job(sim)
+        >>> assert result.fit_count == 2
+        >>> np.testing.assert_allclose(result.gradient_dex_per_kpc, 1.0)
+        """
         return self.post.abundance_gradient(fit_range_kpc=fit_range_kpc)
 
     def fit(self, model: str = "linear") -> BoundPost[FitResult]:
-        """Bind a linear fit to this profile plan for later evaluation."""
+        """Bind a linear fit to this profile plan for later evaluation.
+
+        Parameters
+        ----------
+        model : str, default "linear"
+            Only the straight-line model is supported.
+
+        Returns
+        -------
+        BoundPost[FitResult]
+            On evaluation, return slope, intercept, finite-pair mask and status.
+
+        Notes
+        -----
+        Select one real curve. Evaluation converts its centres and values
+        to physical units with the saved context. Minimize sum((y - a*x - b)**2)
+        over finite pairs, giving each bin equal weight. The slope a has
+        units of y per x and the intercept b has units of y. A nonfinite
+        slope gives status "insufficient_data".
+
+        Examples
+        --------
+        Use sim with two stars at x = [0.5, 1.5] kpc and masses [2, 4] Msol.
+
+        >>> from pynbodyext.calculate import Bin1D
+        >>> bins = Bin1D("x", edges=[0, 1, 2])
+        >>> job = bins["mass.sum"].profile.fit(model="linear")
+        >>> result = job(sim)
+        >>> assert result.status == "ok" and result.mask.all()
+        >>> assert abs(float(result.slope.in_units("Msol kpc^-1")) - 2) < 1e-10
+        """
         return Fit(model)(self)
 
 
@@ -638,11 +838,68 @@ class GridProfiles:
         return op.apply(self.select(*op.requires))
 
     def select(self, *keys: str | BinQuery[Any]) -> ProfileData:
-        """Read the requested grid fields into a detached profile."""
+        """Read the requested grid fields into a detached profile.
+
+        Parameters
+        ----------
+        *keys : str or BinQuery
+            One or more field names or typed queries on the same axis.
+
+        Returns
+        -------
+        ProfileData
+            Detached curves indexed by query name with common bin geometry.
+
+        Notes
+        -----
+        The fields share interval boundaries and centres. A saved grid must
+        already contain every requested column. The selection preserves each
+        field's units and provenance without recomputing particle membership.
+
+        Examples
+        --------
+        Use sim with two stars at x = [0.5, 1.5] kpc and masses [2, 4] Msol.
+
+        >>> from pynbodyext.calculate import Bin1D
+        >>> bins = Bin1D("x", edges=[0, 1, 2])
+        >>> profile = bins(sim).profile.select("mass.sum", "count")
+        >>> assert profile.columns["count"].tolist() == [1, 1]
+        >>> assert profile.columns["mass.sum"].tolist() == [2, 4]
+        """
         return AsProfile.select(keys).apply(self.grid)
 
     def spin_angle(self, reference: ArrayLike = (0.0, 0.0, 1.0)) -> SimArray:
-        """Compare saved angular momenta to a reference direction in degrees."""
+        """Compare saved angular momenta to a reference direction in degrees.
+
+        Parameters
+        ----------
+        reference : array-like, default (0, 0, 1)
+            Finite nonzero xyz vector in the angular momentum frame.
+
+        Returns
+        -------
+        SimArray
+            One angle from 0 to 180 degrees per radial bin.
+
+        Notes
+        -----
+        Use r or rxy bins in a common centred position and velocity frame.
+        A saved grid needs spin_angular_momentum_x, spin_angular_momentum_y
+        and spin_angular_momentum_z. The reference can change offline.
+        For total bin angular momentum L = sum(m * (r cross v)) and reference n,
+        cos(theta) = (L dot n) / (|L| |n|). Zero angular momentum gives NaN.
+
+        Examples
+        --------
+        Use sim with two stars on the positive x axis at 0.5 and 1.5 kpc
+        moving along +y and -y respectively.
+
+        >>> import numpy as np
+        >>> from pynbodyext.calculate import Bin1D
+        >>> rings = Bin1D("rxy", edges=[0, 1, 2])
+        >>> angles = rings(sim).profile.spin_angle(reference=(0, 0, 1))
+        >>> np.testing.assert_allclose(angles.in_units("deg"), [0, 180])
+        """
         return self.post.spin_angle(reference=reference)
 
     def bar(
@@ -718,11 +975,69 @@ class GridProfilePlan:
         return op(self.select(*op.requires))
 
     def select(self, *keys: str | BinQuery[Any]) -> ProfilePlan:
-        """Plan a profile that requests the specified queries from the bin calculator."""
+        """Plan a profile that requests the specified queries from the bin calculator.
+
+        Parameters
+        ----------
+        *keys : str or BinQuery
+            One or more field names or typed queries on the same axis.
+
+        Returns
+        -------
+        ProfilePlan
+            Evaluating the plan returns a detached multi-column ProfileData.
+
+        Notes
+        -----
+        The plan requests all columns while the measurement frame is active.
+        Each bin uses a common particle selection and interval across these
+        columns. Read individual curves by name after evaluation.
+
+        Examples
+        --------
+        Use sim with two stars at x = [0.5, 1.5] kpc and masses [2, 4] Msol.
+
+        >>> from pynbodyext.calculate import Bin1D
+        >>> bins = Bin1D("x", edges=[0, 1, 2])
+        >>> job = bins.profile.select("mass.sum", "count")
+        >>> profile = job(sim)
+        >>> assert profile.columns["count"].tolist() == [1, 1]
+        >>> assert profile.columns["mass.sum"].tolist() == [2, 4]
+        """
         return cast("ProfilePlan", AsProfile.select(keys)(self.plan._with_queries(keys)))
 
     def spin_angle(self, reference: ArrayLike = (0.0, 0.0, 1.0)) -> BoundPost[SimArray]:
-        """Compare saved angular momenta to a reference direction in degrees."""
+        """Plan the angle of each radial bin's angular momentum to a reference direction.
+
+        Parameters
+        ----------
+        reference : array-like, default (0, 0, 1)
+            Finite nonzero xyz vector in the angular momentum frame.
+
+        Returns
+        -------
+        BoundPost[SimArray]
+            The evaluated plan gives one angle per radial bin in degrees.
+
+        Notes
+        -----
+        For a centred r or rxy plan, request the three angular momentum
+        components using positions and velocities in a common rest frame.
+        For total bin angular momentum L = sum(m * (r cross v)) and reference n,
+        cos(theta) = (L dot n) / (|L| |n|). Zero angular momentum gives NaN.
+
+        Examples
+        --------
+        Use sim with two stars on the positive x axis at 0.5 and 1.5 kpc
+        moving along +y and -y respectively.
+
+        >>> import numpy as np
+        >>> from pynbodyext.calculate import Bin1D
+        >>> rings = Bin1D("rxy", edges=[0, 1, 2])
+        >>> job = rings.profile.spin_angle(reference=(0, 0, 1))
+        >>> angles = job(sim)
+        >>> np.testing.assert_allclose(angles.in_units("deg"), [0, 180])
+        """
         return self.post.spin_angle(reference=reference)
 
     def bar(

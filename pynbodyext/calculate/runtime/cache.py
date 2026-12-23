@@ -100,6 +100,12 @@ class ExecutionValue:
     public_value : Any
         Value exposed to downstream measurements and callers.
 
+    Notes
+    -----
+    A downstream operation normally consumes public_value. The raw result may retain a
+    selection mask's source or a transform's cleanup handle. Both views refer to one
+    evaluation and may share mutable storage.
+
     Examples
     --------
     Keep a selection mask and its public particle count distinct when testing a cache.
@@ -131,6 +137,12 @@ class CacheEvent:
         Runtime cache identity for this request.
     node_id : str or None
         Associated execution node when known.
+
+    Notes
+    -----
+    The timestamp is a performance-counter reading in seconds within the run. A hit
+    identifies the cached producer. A miss can record only a lookup prefix with no node
+    ID. Disabled caches skip event collection.
 
     Examples
     --------

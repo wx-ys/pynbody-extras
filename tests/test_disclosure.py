@@ -124,7 +124,8 @@ def test_english_guides_registry_and_pagination_are_repeatable():
     saved["details"]["particles"].clear()
     assert disclose("registry/derived/A2", level=2)["details"]["particles"] == ["pos", "mass"]
     page = disclose("registry/derived", limit=3)
-    assert page["total"] == 164 and page["next_offset"] == 3
+    registrations = json.loads(Path("docs/agent/registries.json").read_text(encoding="utf-8"))
+    assert page["total"] == len(registrations["derived"]) >= 164 and page["next_offset"] == 3
     assert set(paths(page)).isdisjoint(paths(disclose("registry/derived", offset=3)))
     assert disclose(query="unavailable-no-data")["total"] == 0
 

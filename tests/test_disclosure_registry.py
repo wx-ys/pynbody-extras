@@ -1,25 +1,18 @@
 """Check the short descriptions shown before a registry entry's full contract."""
 
-import json
-from pathlib import Path
-
 import pytest
 
 
 @pytest.fixture(scope="module")
 def summaries():
-    from scripts.build_disclosure import _api
-    from scripts.disclosure_registry import registration_summary
+    from scripts.build_disclosure import _api, _registries
+    from scripts.disclosure_protocol import collect_declarations
 
     nodes = {}
     aliases = _api(nodes)
-    inventory = json.loads(Path("docs/agent/registries.json").read_text(encoding="utf-8"))
-    return {
-        (group, name): registration_summary(group, name, metadata, nodes, aliases)
-        for group, entries in inventory.items()
-        if isinstance(entries, dict) and group != "counts"
-        for name, metadata in entries.items()
-    }
+    _, declared = collect_declarations(nodes)
+    _registries(nodes, aliases, declared)
+    return {tuple(key.split("/")[1:]): leaf["summary"] for key, leaf in nodes.items() if leaf["kind"] == "registration"}
 
 
 def test_every_registration_has_one_short_sentence(summaries):

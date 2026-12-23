@@ -178,6 +178,12 @@ def is_calculator_node(value: Any) -> bool:
         True when the registered calculator layer recognizes the value.
         Returns False when the layer has not been registered.
 
+    Notes
+    -----
+    The node layer installs the recognition hook. An early check before registration
+    returns False even if an object exposes calculator-like methods. Import the
+    calculation layer before using this predicate to classify dependencies.
+
     Examples
     --------
     >>> from pynbodyext.calculate.interfaces import is_calculator_node
@@ -246,6 +252,12 @@ def decode_calculator_payload(payload: Mapping[str, Any]) -> Any:
     See Also
     --------
     encode_calculator_payload : Inspect reconstructibility before decoding.
+
+    Notes
+    -----
+    The node layer must have registered its decoder. The decoder receives a shallow
+    dictionary copy, so nested objects can still be shared. Only reconstruct trusted
+    recipes from a compatible environment.
 
     Examples
     --------

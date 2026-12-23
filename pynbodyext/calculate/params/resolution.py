@@ -92,6 +92,12 @@ class DynamicParamSpec:
     optional_units : bool, default: True
         If true, unit conversion is skipped when the field has no units.
 
+    Notes
+    -----
+    An explicit target takes precedence over the units of the named simulation field.
+    With optional units enabled and neither source available, the resolver leaves the
+    value unchanged. Verify the physical convention for bare numerical inputs.
+
     Examples
     --------
     >>> from pynbodyext.calculate import DynamicParamSpec, ParamSpec
@@ -118,6 +124,12 @@ def dynamic_value_signature(value: Any) -> Any:
         Recursive fragment incorporating calculator signatures. Arrays with
         at most 16 elements include values. Larger arrays use object identity
         and are specific to the current process.
+
+    Notes
+    -----
+    The comparison sorts mapping entries by the representation of each key and treats
+    lists and tuples alike. For arrays above 16 elements the identity component survives
+    in-place edits. Keep those arrays fixed while relying on the signature.
 
     Examples
     --------
@@ -160,6 +172,12 @@ def dynamic_value_dependencies(value: Any) -> list[CalculatorBase[Any, Any]]:
     list
         Calculator nodes in traversal order through mapping values, tuples and
         lists. Repeated references appear once per occurrence.
+
+    Notes
+    -----
+    Traversal follows mapping values and items of lists and tuples without invoking
+    callables. Mapping keys are excluded. The resulting list preserves repeated
+    references, so its length can exceed the number of distinct computations.
 
     Examples
     --------
@@ -231,6 +249,12 @@ class RuntimeValueResolver:
     edge : tuple of str or None
         Optional location of this dependency in the graph.
 
+    Notes
+    -----
+    Calculator parameters are evaluated through the same context and NodeInput as the
+    requesting operation. This keeps the frame, selection and eligible cache entries
+    consistent. The edge records where the dependency occurs.
+
     Examples
     --------
     >>> import pynbody
@@ -268,6 +292,12 @@ class StandaloneValueResolver:
         Active simulation. Required for calculator or callable evaluation.
     options : RunOptions or None
         Options passed to the independent calculator evaluation.
+
+    Notes
+    -----
+    A calculator argument starts an independent value request with the supplied options.
+    It cannot inherit an enclosing graph's active selection. Supply the intended view
+    explicitly, including any required frame changes.
 
     Examples
     --------
@@ -466,6 +496,13 @@ def resolve_dynamic_value(
     See Also
     --------
     resolve_value_for : Use the same conversion outside the running graph.
+
+    Notes
+    -----
+    Resolve a calculator to its public value or invoke the callable in the active frame
+    before converting units. A unit-bearing scalar converts to the requested units using
+    the snapshot context. A bare number carries no unit information for the resolver to
+    convert.
 
     Examples
     --------

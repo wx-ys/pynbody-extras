@@ -17,3 +17,9 @@ repos:
         files: '^pynbodyext/'               # only trigger in src
         args: ["--config-file=pyproject.toml"]
         pass_filenames: true
+      - id: refresh-disclosure
+        name: Refresh the installed English analysis catalogue
+        entry: uv run --no-sync python scripts/refresh_disclosure.py
+        language: system
+        files: '^(pynbodyext/.*\.(py|md)|scripts/(audit_api|audit_registries|bar_discovery|build_disclosure|disclosure_\w+|refresh_disclosure)\.py|docs/(agent/.*|design/architecture\.md|[^/]+\.md)|examples/.*\.(py|md|json)|cpp/README\.md|README\.md|CONTEXT\.md)$'
+        pass_filenames: false

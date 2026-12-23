@@ -137,16 +137,88 @@ def _sections(node: dict[str, Any]) -> dict[str, str]:
     return {"Inputs": "\n".join([names, *checks]), **sections}
 
 
+def _member_material(node: dict[str, Any], result: dict[str, Any], level: int) -> dict[str, Any]:
+    """Prefer authored member sections. Resolve shared hooks on the actual receiver only."""
+    import re
+
+    sections = node["sections"]
+    own = ("Description", "Notes") if level == 3 else ("Examples",)
+    if any(sections.get(s) for s in own):
+        result["origin"] = "member"
+        return node
+
+    catalog = _catalog()
+    title = result.get("title", node["title"])
+    owner, _, member = title.rpartition(".")
+    target = catalog["nodes"].get(catalog["aliases"].get(owner), {})
+    parent = target.get("sections", {})
+    if owner == "pynbodyext.calculate.bins.science.ScienceQueries":
+        source = "registry/query_factories/" + member
+        registration = catalog["nodes"].get(source)
+        if registration and registration.get("sections"):
+            result.update(origin="registration", source=source)
+            return {**node, "sections": {**sections, **registration["sections"]}}
+
+    # Only a binding to an actual class can supply an owner example. A shared
+    # mixin has no default concrete receiver, even if it has many aliases.
+    hook = member in {"__call__", "run", "execute", "calculate", "process", "calculate_with_params"}
+    result["origin"] = "contract"
+    if level == 4:
+        declaring_class = node["title"].rsplit(".", 2)[-2]
+        receiver = owner.rsplit(".", 1)[-1]
+        example = node["access"].replace(f"the {declaring_class} ", f"the {receiver} ", 1)
+        workflow = parent.get("Examples", "")
+        # Share an actual worked application if a prompt uses this member.
+        # Keep the explicit binding when a workflow also uses other objects.
+        if hook and workflow:
+            result.update(origin="owner", source=owner)
+            example = f"Public workflow for {owner}.{member}\n\n" + workflow
+        elif re.search(rf"^(?:>>>|\.\.\.) .*\.{re.escape(member)}\b", workflow, re.MULTILINE):
+            result.update(origin="owner", source=owner)
+            example += f"\n\nRelated {owner} example\n\n" + workflow
+        return {**node, "sections": {**sections, "Examples": example}}
+
+    definition = [node["summary"]]
+    if sections.get("Returns") or sections.get("Yields"):
+        definition.append(sections.get("Returns") or sections["Yields"])
+    elif annotation := node.get("annotations", {}).get("return"):
+        definition.append("Declared result: " + annotation)
+    if member == "declared_dependencies" and "declarative fields" in node["summary"]:
+        definition.append(
+            "These are other calculator objects needed by the plan. "
+            "To check required particle fields, consult the measurement inputs."
+        )
+    elif (hook or member == "vectorized_call" or owner.endswith(".BinAxis")) and (
+        context := parent.get("Notes") or parent.get("Description")
+    ):
+        result.update(origin="owner", source=owner)
+        definition.append(f"{owner} context\n" + context)
+    elif target.get("summary"):
+        result.update(origin="owner", source=owner)
+        definition.append(f"{owner}\n" + target["summary"])
+    else:
+        # The audit includes some private implementation mixins and helper
+        # classes without a public alias. Describe what is actually known.
+        access = "Attribute" if node["role"] == "property" else "Bound operation"
+        definition.append(f"{access} on {owner}: {member}" + node["signature"])
+    return {**node, "sections": {**sections, "Notes": "\n\n".join(definition)}}
+
+
 def _section(result: dict[str, Any], node: dict[str, Any], section: str, start: int, max_chars: int) -> dict[str, Any]:
     """Read one heading locally or follow a link to its API or guide."""
     key = result["path"]
+    if node.get("visibility") == "member":
+        if section.casefold() in {"examples", "example"}:
+            node = _member_material(node, result, 4)
+        elif section.casefold() in {"notes", "definition"}:
+            node = _member_material(node, result, 3)
     sections = _sections(node)
     links = node.get("section_links", {})
     aliases = {}
-    if node["kind"] == "api":
+    if node["kind"] in {"api", "registration"}:
         aliases = {
             "Example": "Examples",
-            "Definition": "Notes",
+            "Definition": "Notes" if "Notes" in sections else "Description",
             "Output": "Returns" if "Returns" in sections else "Yields",
             "Inputs": "Parameters",
             "Composition": "See Also",
@@ -334,7 +406,10 @@ def _list_page(
             (k, k)
             for k in _descendants(nodes, key)
             if nodes[k]["kind"] == "registration"
-            and (not query or query.casefold() in (k + " " + nodes[k]["summary"]).casefold())
+            and (
+                not query
+                or query.casefold() in " ".join([k, nodes[k]["summary"], *nodes[k].get("keywords", ())]).casefold()
+            )
         )
     else:
         rows = _listing(path, key, role, query)
@@ -452,7 +527,11 @@ def _detail(result: dict[str, Any], node: dict[str, Any], depth: int, start: int
     detail = node.get("details", {})
     entry = detail.get("entry") if isinstance(detail, dict) else None
     api = catalog["nodes"][catalog["aliases"][entry]] if entry else node
-    if node["kind"] == "registration" and depth >= 3 and node.get("children"):
+    if (
+        node["kind"] == "registration"
+        and node.get("children")
+        and (depth == 5 or (depth >= 3 and "section_owner" in node))
+    ):
         api = catalog["nodes"][node["children"][0]]
         result["entry"] = api["title"]
     if depth == 2:
@@ -471,6 +550,8 @@ def _detail(result: dict[str, Any], node: dict[str, Any], depth: int, start: int
             result["details"] = deepcopy(inputs)
     if result.get("assessment", {}).get("status") == "blocked":
         return
+    if depth in (3, 4) and api.get("visibility") == "member":
+        api = _member_material(api, result, depth)
     body = _level_text(node, api, depth)
     if node["kind"] == "registration" and isinstance(detail, dict):
         if depth == 3 and detail.get("pattern_speed_requires"):
@@ -499,6 +580,11 @@ def _overview(result: dict[str, Any], node: dict[str, Any], depth: int) -> None:
     if depth:
         keys += ("hint", "summary", "documentation", "references", "next", "advance_when")
         result["sections"] = [*node.get("sections", {}), *node.get("section_links", {})]
+        if node.get("visibility") == "member":
+            if not any(s in result["sections"] for s in ("Description", "Notes")):
+                result["sections"].append("Notes")
+            if "Examples" not in result["sections"]:
+                result["sections"].append("Examples")
         if node["kind"] == "route":
             result["sections"].insert(0, "Inputs")
             result["entry"] = node["details"]["entry"]
@@ -555,6 +641,15 @@ def _browse(
     if choices is not None:
         return choices
     return node.get("children", [])
+
+
+def _api_alias(catalog: dict[str, Any], path: str) -> str:
+    """Accept public aliases after api/ while preserving shared canonical member keys."""
+    if isinstance(path, str) and path.startswith("api/") and path not in catalog["nodes"]:
+        alias = path[4:]
+        if alias in catalog["aliases"]:
+            return alias
+    return path
 
 
 def disclose(
@@ -690,6 +785,7 @@ def disclose(
         raise ValueError("Search and input selection are separate operations")
     catalog = _catalog()
     nodes = catalog["nodes"]
+    path = _api_alias(catalog, path)
     key = catalog["aliases"].get(path, path)
     if key not in nodes:
         raise KeyError(f"Unknown disclosure path {path!r}. Try disclose(query=...)")

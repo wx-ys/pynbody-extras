@@ -178,6 +178,12 @@ class PerfSummary(InfoView):
     --------
     pynbodyext.calculate.result.reports.perf_table : Inspect individual phases.
 
+    Notes
+    -----
+    The elapsed time covers the run. Nested phases can overlap, so summing phase lengths
+    can double count work. A missing duration means no timing was collected. Cache
+    counters describe runtime lookups and insertions.
+
     Examples
     --------
     Check a successful single-node calculation on a snapshot sim.

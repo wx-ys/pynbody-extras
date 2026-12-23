@@ -424,6 +424,13 @@ def calculator_to_signature(
     --------
     decode_calculator_payload : Reconstruct a trusted, constructible graph.
 
+    Notes
+    -----
+    The encoder walks the recipe and its dependencies. A stable identity enables
+    comparison across sessions, whereas reconstructibility concerns whether the stored
+    payload can rebuild the graph. Inspect the diagnostic paths for both properties
+    before planning replay.
+
     Examples
     --------
     >>> from pynbodyext.calculate.result.signature import calculator_to_signature

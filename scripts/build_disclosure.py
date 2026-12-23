@@ -15,8 +15,12 @@ if __name__ == "__main__":
 
 from scripts import bar_discovery as bars
 from scripts.disclosure_api import api_records
+from scripts.disclosure_derived import derived_sections
 from scripts.disclosure_guides import guide_records
 from scripts.disclosure_matrices import add_matrices, make_route
+from scripts.disclosure_members import add_member_examples
+from scripts.disclosure_operations import operation_sections
+from scripts.disclosure_protocol import collect_declarations, connect_routes
 from scripts.disclosure_registry import registration_summary
 
 TARGET = ROOT / "pynbodyext/_disclosure.json.gz"
@@ -98,7 +102,7 @@ def _guides(nodes: dict, guides: dict) -> None:
             nodes[path]["zh-CN"] = versions["zh-CN"]
 
 
-def _registries(nodes: dict, aliases: dict) -> str:
+def _registries(nodes: dict, aliases: dict, declared: dict[str, str]) -> str:
     data = json.loads((ROOT / "docs/agent/registries.json").read_text(encoding="utf-8"))
     nodes["registry"] = {
         "kind": "index",
@@ -117,10 +121,33 @@ def _registries(nodes: dict, aliases: dict) -> str:
             key = parent + "/" + name
             nodes[parent]["children"].append(key)
             leaf = {"kind": "registration", "title": name, "details": metadata}
-            leaf["summary"] = registration_summary(group, name, metadata, nodes, aliases)
-            if isinstance(metadata, dict) and metadata.get("implementation") in aliases:
-                leaf["children"] = [aliases[metadata["implementation"]]]
+            implementation = metadata.get("implementation") if isinstance(metadata, dict) else None
+            owner = declared.pop(key, None)
+            if owner and implementation and aliases.get(implementation) != owner:
+                raise ValueError(f"Conflicting implementation for {key}")
+            if owner:
+                leaf["summary"] = nodes[owner]["summary"]
+            else:
+                leaf["summary"] = registration_summary(group, name, metadata, nodes, aliases)
+            target_key = owner or aliases.get(implementation)
+            if target_key:
+                leaf["children"] = [target_key]
+            target = nodes.get(target_key)
+            if target and {"Notes", "Examples"} <= target["sections"].keys():
+                leaf["section_owner"] = target_key
+                leaf["section_links"] = {"Definition": "Notes", "Example": "Examples"}
+            elif group == "derived":
+                leaf["sections"] = derived_sections(name, metadata)
+            else:
+                leaf["sections"] = operation_sections(group, name, metadata)
+            if group == "statistics":
+                words = [metadata["canonical"], *metadata["aliases"]]
+                if "percentile" in metadata:
+                    words.extend([metadata["method"], "weighted percentile", "weighted quantile"])
+                leaf["keywords"] = words
             nodes[key] = leaf
+    if declared:
+        raise ValueError(f"Unknown default registrations: {sorted(declared)}")
     return data["package_version"]
 
 
@@ -135,7 +162,8 @@ def _actions(nodes: dict, guides: dict, aliases: dict) -> None:
     nodes[""]["hint"] = (
         'Search query="quantity + input", routes=True, limit=3. L0 names, L1 summaries (default). '
         "Open one path with level=2 for inputs/outputs (fields/checks here only), 3 science, "
-        '4 examples, 5 implementation, or section alone. Try disclose("api", compact=True), role filter, limit=None for all.'
+        '4 examples, 5 implementation, or section alone. Try disclose("api", compact=True), role filter, limit=None for all. '
+        'Search bin queries and fields under "registry".'
     )
     links = {
         "measure": [
@@ -421,17 +449,26 @@ def build() -> dict:
     guides = guide_records()
     aliases = _api(nodes)
     _guides(nodes, guides)
-    version = _registries(nodes, aliases)
+    add_member_examples(nodes)
+    routes, registrations = collect_declarations(nodes)
+    version = _registries(nodes, aliases, registrations)
     _actions(nodes, guides, aliases)
     _measurements(nodes, guides, aliases)
     _contracts(nodes, aliases)
     _bars(nodes, aliases)
     add_matrices(nodes, aliases, SUBJECTS, ROOT / "docs/agent/matrices")
+    connect_routes(nodes, aliases, routes)
     # Validate paired contributor sources above, but only ship English records.
     for key, node in nodes.items():
         node.pop("zh-CN", None)
         if "keywords" in node:
             node["keywords"] = [s for s in node["keywords"] if not re.search(r"[\u3400-\u9fff]", s)]
+        if node.get("visibility") == "export" and node["role"] not in {"value", "module", "type-alias"}:
+            sections = node["sections"]
+            if not node["summary"].strip() or not (sections.get("Notes") or sections.get("Description")):
+                raise ValueError(f"Missing summary or L3 definition: {key}")
+            if ">>>" not in sections.get("Examples", ""):
+                raise ValueError(f"Missing L4 example: {key}")
         if node.get("visibility") == "member" and not node["summary"].strip():
             raise ValueError(f"Missing member summary: {key}")
         for child in node.get("children", []) + node.get("references", []):

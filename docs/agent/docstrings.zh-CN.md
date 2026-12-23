@@ -36,4 +36,20 @@
 十个试点对象会对照实际签名或字段注解检查名称、检查章节，并逐条执行示例，不允许跳过。[科学测试](../../tests/test_stellar_bars_example.py)核对数值意义。
 [包级检查](../../tests/test_package_docstring_contracts.py)还覆盖 properties 索引中的每个名称、运行记录的字段说明以及所有导出类和函数的摘要与示例。对于引擎创建的类型，用实际调用方展示如何查看它的作用。示例需要预先加载快照、结果或会话时应明确说明。
 
-新增测量分支时，在 [topics.json](topics.json) 中写入双语入口和输入检查。把计算定义与适用范围放在实现该方法的 API 的 Notes 中，在 See Also 里指明可衔接的上下游操作。专题读取时复用这些段落。Examples 中给出公开导入方式、物理假设和可核对的输出。需要预载输入时，在 `tests/test_science_docs_*.py` 内同时验证样本和示例。[跨分支组合示例](workflows.zh-CN.md)须可独立运行，双语代码一致。[专题测试](../../tests/test_topic_disclosure.py)沿安装包的引用读取并执行组合。覆盖率本身无法证明科学有效性。
+沿用人工维护的测量表时，在 [topics.json](topics.json) 中写入双语入口和输入检查。把计算定义与适用范围放在实现该方法的 API 的 Notes 中，在 See Also 里指明可衔接的上下游操作。专题读取时复用这些段落。Examples 中给出公开导入方式、物理假设和可核对的输出。需要预载输入时，在 `tests/test_science_docs_*.py` 内同时验证样本和示例。[跨分支组合示例](workflows.zh-CN.md)须可独立运行，双语代码一致。[专题测试](../../tests/test_topic_disclosure.py)沿安装包的引用读取并执行组合。覆盖率本身无法证明科学有效性。
+
+## 用 docstring 声明新工具
+
+在非私有模块中给公开类或函数写英文摘要，以句号结束。用 Parameters、Returns（或 Yields）、See Also、Notes 和 Examples 分别说明输入、输出、衔接方式、定义和带 `>>>` 的用例。对计算器写清模拟数据需求、参考系、单位、加权和退化情况。用真实小样本验证示例。方法和属性若改变估计量、几何、单位或无效值规则，应单独写 Notes 和 Examples。纯调用入口可以复用所属类的工作流。
+
+通过公开导出即可进入 API 目录。要加入分析目标与输入矩阵，在类或函数 docstring 末尾追加一段英文 JSON。没有 `__all__` 的模块可借此声明公开工具。已有显式导出列表时仍须公开导出。
+
+```text
+Discovery
+---------
+{"family":"measure/gas/flows","goal":"wind_mass","source":"particles",
+ "requires":["mass"],"checks":{"units":"Mass must convert to Msol."},
+ "scope":"Use only preselected outflow gas."}
+```
+
+`family` 指定已有分支。创建新分支时使用现有专题下的新路径并给出 `family_title`。目标和输入使用小写标识符，`requires` 列出所需字段，`checks` 记录不能仅靠字段名判断的条件，`scope` 给出适用范围。可用 `title` 命名目标。组合方案同时给出 `via` 和 `how`。多个声明用数组。已注册的操作可用独立对象 `{"registration":"registry/derived/my_quantity"}` 指向其文档。注册逻辑仍归实现负责。重复路径、冲突或不存在的注册项会使构建失败。参见[完整计算器测试](../../tests/test_disclosure_add_tool.py)和[刷新步骤](disclosure.zh-CN.md)。

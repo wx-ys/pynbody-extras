@@ -99,18 +99,59 @@ class ClumpTree:
         return group - 1
 
     def children(self, group: int) -> tuple[int, ...]:
-        """Immediate children in ascending order."""
+        """Immediate children in ascending order.
+
+        Notes
+        -----
+        Group IDs are positive. Children are one hierarchy step below the
+        parent. A leaf returns an empty tuple. Zero denotes unassigned cells.
+
+        Examples
+        --------
+        Given a ClumpTree containing group 1.
+
+        >>> children = tree.children(1)
+        >>> assert all(tree.ancestors(g)[0] == 1 for g in children)
+        """
         return self._children[self._index(group)]
 
     def ancestors(self, group: int) -> tuple[int, ...]:
-        """Parents from nearest to root, excluding the queried group."""
+        """Parents from nearest to root, excluding the queried group.
+
+        Notes
+        -----
+        Follow each positive parent ID until reaching a root. A root has no
+        ancestors. Zero denotes unassigned members and cannot be queried.
+
+        Examples
+        --------
+        Given a ClumpTree where group 2 is an immediate child of root 1.
+
+        >>> assert tree.ancestors(2) == (1,)
+        >>> assert tree.ancestors(1) == ()
+        """
         result = []
         while group := self._parent[self._index(group)]:
             result.append(group)
         return tuple(result)
 
     def mask(self, group: int) -> np.ndarray:
-        """Select the group's members in original particle or grid order."""
+        """Select the group's members in original particle or grid order.
+
+        Notes
+        -----
+        Compare labels at this group's own threshold to its positive ID.
+        The boolean array retains the input shape. For an extensive quantity,
+        sum aligned values over True elements only once across nested levels.
+
+        Examples
+        --------
+        Given a ClumpTree containing group 1 and aligned cell masses.
+
+        >>> selected = tree.mask(1)
+        >>> assert selected.shape == mass.shape
+        >>> group_mass = mass[selected].sum()
+        """
         return self._labels[self._level[self._index(group)]] == group
 
 

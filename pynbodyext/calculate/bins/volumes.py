@@ -181,17 +181,65 @@ class VolumeData(Measurement):
         return VolumeSmooth(sigma, field).apply(self)
 
     def gradient(self, axis: str, *, field: str = "values") -> VolumeData:
-        """Differentiate a field along one named Cartesian direction."""
+        """Differentiate a field along one named Cartesian direction.
+
+        Notes
+        -----
+        Differentiate cell samples with respect to physical centre positions. Interior
+        differences account for unequal spacings. Nonperiodic endpoints use one-sided slopes.
+        The derivative has field units per length.
+
+        Examples
+        --------
+        Use a 1 by 1 by 2 VolumeData ``grid`` with two 1 kpc cells along z and temp = [10, 30]
+        K.
+
+        >>> import numpy as np
+        >>> slope = grid.gradient("z", field="temp")
+        >>> np.testing.assert_allclose(slope["temp"].in_units("K kpc^-1"), 20)
+        """
         return VolumeGradient(axis, field).apply(self)
 
     def slice(self, axis: str, index: int, *, field: str = "values") -> ImageData:
-        """Extract an oriented plane at one cell index."""
+        """Extract an oriented plane at one cell index.
+
+        Notes
+        -----
+        Fix one Cartesian index and retain the field values in their original units. The
+        remaining axes give the horizontal and vertical coordinates. A negative index counts
+        from the last cell.
+
+        Examples
+        --------
+        Use a 1 by 1 by 2 VolumeData ``grid`` with two 1 kpc cells along z and temp = [10, 30]
+        K.
+
+        >>> import numpy as np
+        >>> plane = grid.slice("z", -1, field="temp")
+        >>> np.testing.assert_allclose(plane.data, [[30]])
+        """
         return VolumeSlice(axis, index, field).apply(self)
 
     def project(
         self, camera: Camera, *, field: str = "values", weight_field: str | None = None, statistic: str = "integral"
     ) -> ImageData:
-        """Project one scalar using the same validation and reduction as a View."""
+        """Project one scalar using the same validation and reduction as a View.
+
+        Notes
+        -----
+        For path segments of length dl the default integral is sum(f dl). A weighted mean
+        gives sum(f w dl) / sum(w dl) in field units over finite samples with positive weight
+        w. Each ray supplies one image pixel.
+
+        Examples
+        --------
+        Use a one-pixel ``camera`` pointing along +z through two successive 1 kpc cells of a
+        VolumeData ``grid`` with temp = [10, 30] K and rho = [1, 3] Msol kpc^-3.
+
+        >>> import numpy as np
+        >>> image = grid.project(camera, field="temp", statistic="mean", weight_field="rho")
+        >>> np.testing.assert_allclose(image.data, [[25]])
+        """
         from pynbodyext.imaging.volume._observation import observe
         from pynbodyext.util.rays import projection_statistic
 

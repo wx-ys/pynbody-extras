@@ -116,20 +116,15 @@ or read `disclose("examples/stellar_bars.py", section="Source")`. For a windowed
 estimate use `disclose("measure/bars/window/stars", level=2)`. A saved profile
 supports a different peak-ring estimate only with the required columns.
 
-Missing material can yield `unavailable`. A member may identify an `owner` to consult.
-A `?` signature is unknown. Check `disclose("registry", section="Scope")` for limits
-on default registrations. Paths resembling files are catalogue keys. The reader
-never opens a caller-supplied file.
+For a member at L3 or L4, `origin` identifies its own material (`member`), the actual receiver's workflow (`owner`), a factory's operation (`registration`) or the interface (`contract`). Follow `source` for shared material. A contract example assumes a supplied `receiver` or `cls` and named inputs. It checks call binding only. Linked registrations expose `entry` and `source_section`. Other material can still yield `unavailable`. A `?` signature is unknown. Check `disclose("registry", section="Scope")` for limits on default registrations. Paths resembling files are catalogue keys. The reader never opens a caller-supplied file.
 
 ## Refresh the release resource
 
-Maintain the bilingual property tables together. They define the subject branches. Keep the [action guide](actions.md), [bar rules](bars.json) and public [docstrings](docstrings.md) in sync with verified examples. In the full development environment run these in order.
+Add the implementation and a [conforming docstring](docstrings.md). The optional Discovery section supplies scientific routes without another topic or matrix entry. Existing curated branches, [action guide](actions.md) and [bar rules](bars.json) remain in effect. Refresh in a trusted checkout with the full development environment including the native extension.
 
 ```sh
-python scripts/audit_api.py
-python scripts/audit_registries.py
-python scripts/build_disclosure.py
-python scripts/build_disclosure.py --check
+uv run --no-sync python scripts/refresh_disclosure.py
+uv run --no-sync python scripts/refresh_disclosure.py --check
 ```
 
-Commit the generated inventory, registry and core resource with their sources. Schema version 2 identifies this disclosure format. The package version identifies the documented build. The catalogue is loaded into memory on first use and remains fixed for the process.
+The first command (or `make disclosure`) regenerates the API inventory, default registry and core resource in order. The second checks freshness without writing and runs under `make check`. Install hooks with `uv run --no-sync pre-commit install` for automatic refresh on relevant commits. Review and stage generated files with the source and rebuild the distribution for release. The reader loads the schema 2 catalogue once per process. Start a fresh process after updating. Runtime registrations do not change the published inventory.

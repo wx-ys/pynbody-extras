@@ -46,6 +46,12 @@ class RunProgressEvent:
     error_count : int or None
         Accumulated failure count.
 
+    Notes
+    -----
+    Use run_id to pair the start and finish of the same invocation. Final counts and
+    elapsed time may be absent at startup. Check status and error_count before
+    interpreting a completed run as successful.
+
     Examples
     --------
     Compare the final event with the completed graph.
@@ -101,6 +107,12 @@ class NodeProgressEvent:
     access_summary : str or None
         Optional summary of observed field accesses.
 
+    Notes
+    -----
+    Correlate events by run_id and node_id. The same label may occur at several depths.
+    Check from_cache when interpreting a short elapsed time, since reuse can avoid the
+    numerical work entirely.
+
     Examples
     --------
     Collect finished nodes for a single mass measurement.
@@ -154,6 +166,12 @@ class PhaseProgressEvent:
         Elapsed seconds, unavailable before completion.
     access_summary : str or None
         Optional summary of observed field accesses.
+
+    Notes
+    -----
+    A phase measures part of a node's execution. Use the run, node, phase and event order
+    to pair boundaries. Its elapsed seconds can include work in nested dependencies, so
+    adding nested durations can overstate total time.
 
     Examples
     --------
@@ -254,6 +272,12 @@ class LoggerProgressSink:
         Whether to include node identifiers.
     log : logging.Logger
         Logger that receives the formatted events.
+
+    Notes
+    -----
+    Node verbosity logs starts and summaries. Phase verbosity also logs completed phases
+    and debug includes phase starts. Use node identifiers to distinguish calculations
+    with repeated display names.
 
     Examples
     --------
@@ -501,6 +525,12 @@ class CompositeProgressSink:
     sinks : tuple[ProgressSink, ...]
         Ordered recipients. Each callback receives the same event object.
 
+    Notes
+    -----
+    Dispatch is synchronous and follows the order of the sinks. Mutating an event can
+    change what the next sink sees. A callback that raises can interrupt forwarding of
+    the same event to the remaining sinks.
+
     Examples
     --------
     Deliver a run notification to two independent listeners.
@@ -611,6 +641,12 @@ def resolve_progress_sink(
     See Also
     --------
     CompositeProgressSink : Forward callbacks to multiple sinks.
+
+    Notes
+    -----
+    The bar option combines a node logger and a progress bar. Use bar-only for a single
+    bar without the accompanying log stream. A list or tuple forwards each event to the
+    recipients in the supplied order.
 
     Examples
     --------

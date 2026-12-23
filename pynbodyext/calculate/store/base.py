@@ -306,6 +306,12 @@ class ResultRecord:
     --------
     ResultStore : Store a result with its calculator and simulation identities.
 
+    Notes
+    -----
+    The simulation identity and full calculator hash locate the current result. A version
+    ID pins a particular save even after a refresh. Decode values with the corresponding
+    codec and retain any external files needed by that version.
+
     Examples
     --------
     >>> import pynbody

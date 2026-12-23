@@ -268,6 +268,13 @@ def match_ids(reference: ArrayLike, query: ArrayLike) -> tuple[_IndexArray, _Ind
         Paired row indices into reference and query. Unmatched queries are
         omitted. Both arrays are empty when there are no matches.
 
+    Notes
+    -----
+    Sort unique reference IDs and search for exact integer matches, restricting queries
+    to the reference range before conversion. The paired indices satisfy reference[i] ==
+    query[j] for arrays. Repeated queries repeat the matched reference row. Use j to
+    align measurements back to the original query positions.
+
     Examples
     --------
     >>> from pynbodyext.util.arrays import match_ids

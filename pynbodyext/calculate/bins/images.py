@@ -173,29 +173,207 @@ class ImagePlan(BoundPost["ImageData"]):
         return PostNamespace(ImagePost.available, self)
 
     def psf(self, *, fwhm: ImageWidth, mask: MaskLike = None) -> ImagePlan:
-        """Plan a Gaussian point-spread convolution using its full width at half maximum."""
+        """Plan a Gaussian point-spread convolution using its full width at half maximum.
+
+        Parameters
+        ----------
+        fwhm : scalar or pair
+            Width in axis units on a regular grid and pixels otherwise.
+            A physical quantity requires two uniform axes with units.
+        mask : array-like of bool, optional
+            True selects pixels in image order (y, x).
+
+        Returns
+        -------
+        ImagePlan
+            Evaluates to an ImageData with the original pixel geometry.
+
+        Notes
+        -----
+        Convolve with a unit-sum Gaussian kernel of dispersion
+        FWHM / sqrt(8 ln 2). The output covers the original detector.
+        Check edge losses before integrating the blurred flux.
+
+        Examples
+        --------
+        Use an ImagePlan called plan whose output on sim has one row
+        with adjacent unit-square pixels containing 4 and 5 Msol.
+
+        >>> import numpy as np
+        >>> blurred = plan.psf(fwhm=1.0)(sim).data
+        >>> assert blurred.shape == (1, 2) and np.all(blurred > 0)
+        """
         return PSF(fwhm, mask)(self)
 
     def smooth(self, *, sigma: ImageWidth, mask: MaskLike = None) -> ImagePlan:
-        """Plan Gaussian image smoothing at the specified standard deviation."""
+        """Plan Gaussian image smoothing at the specified standard deviation.
+
+        Parameters
+        ----------
+        sigma : scalar or pair
+            Width in axis units on a regular grid and pixels otherwise.
+            A physical quantity requires two uniform axes with units.
+        mask : array-like of bool, optional
+            True selects pixels in image order (y, x).
+
+        Returns
+        -------
+        ImagePlan
+            Evaluates to a smoothed ImageData on the same grid.
+
+        Notes
+        -----
+        An isotropic kernel gives offsets d relative weight
+        exp(-d² / (2 sigma²)). The filter reflects values at the boundary.
+        Sigma specifies the extra smoothing applied to the input image.
+
+        Examples
+        --------
+        Use an ImagePlan called plan whose output on sim has one row
+        with adjacent unit-square pixels containing 4 and 5 Msol.
+
+        >>> import numpy as np
+        >>> pixels = plan.smooth(sigma=0.5)(sim).data
+        >>> assert np.all((pixels > 4) & (pixels < 5))
+        """
         return Smooth(sigma, mask)(self)
 
     def noise(self, *, sigma: float, seed: int, mask: MaskLike = None) -> ImagePlan:
-        """Append Gaussian image noise with a specified standard deviation and random seed."""
+        """Append Gaussian image noise with a specified standard deviation and random seed.
+
+        Parameters
+        ----------
+        sigma : float
+            Standard deviation in image value units.
+        seed : int
+            Nonnegative integer stored in the recipe.
+        mask : array-like of bool, optional
+            True selects pixels in image order (y, x).
+
+        Returns
+        -------
+        ImagePlan
+            Evaluates to a noisy ImageData on the same grid.
+
+        Notes
+        -----
+        For each selected finite pixel add a Gaussian deviate with mean
+        zero and variance sigma². Reuse the seed and the same input and
+        selection to repeat the realization.
+
+        Examples
+        --------
+        Use an ImagePlan called plan whose output on sim has one row
+        with adjacent unit-square pixels containing 4 and 5 Msol.
+
+        >>> import numpy as np
+        >>> trial = plan.noise(sigma=0.2, seed=7)
+        >>> np.testing.assert_array_equal(trial(sim).data, trial(sim).data)
+        """
         return Noise(sigma, seed, mask)(self)
 
     def gini(self, *, mask: MaskLike = None, surface_brightness: bool = False) -> BoundPost[float]:
-        """Plan a Gini measurement of absolute flux inequality over the selected pixels."""
+        """Plan a Gini measurement of absolute flux inequality over the selected pixels.
+
+        Parameters
+        ----------
+        mask : array-like of bool, optional
+            True selects pixels in image order (y, x).
+        surface_brightness : bool, default False
+            Multiply intensities by pixel area to obtain fluxes for morphology.
+
+        Returns
+        -------
+        BoundPost
+            Evaluates to a dimensionless scalar from zero to one.
+
+        Notes
+        -----
+        Sort the n selected finite absolute fluxes f_i in ascending order,
+        including zeros. For ranks i starting at one, compute
+        sum((2i-n-1) f_i) / ((n-1) sum(f_i)). Require n >= 2 and
+        positive total absolute flux.
+
+        Examples
+        --------
+        Use an ImagePlan called plan whose output on sim has one row
+        with adjacent unit-square pixels containing 4 and 5 Msol.
+
+        >>> import numpy as np
+        >>> inequality = plan.gini()
+        >>> np.testing.assert_allclose(inequality(sim), 1 / 9)
+        """
         return Gini(mask, surface_brightness)(self)
 
     def m20(self, *, mask: MaskLike = None, surface_brightness: bool = False) -> BoundPost[float]:
-        """Plan the M20 measurement of second moments in the brightest fifth of the image flux."""
+        """Plan the M20 measurement of second moments in the brightest fifth of the image flux.
+
+        Parameters
+        ----------
+        mask : array-like of bool, optional
+            True selects pixels in image order (y, x).
+        surface_brightness : bool, default False
+            Multiply intensities by pixel area to obtain fluxes for morphology.
+
+        Returns
+        -------
+        BoundPost
+            Evaluates to a logarithmic moment fraction, -inf at zero numerator.
+
+        Notes
+        -----
+        Use nonnegative finite fluxes f_i and distances r_i from the flux
+        centroid in compatible spatial units. For M_i = f_i r_i² return
+        log10(sum_bright M_i / sum_all M_i). Take whole pixels from brightest
+        through 20% of the flux, including ties. Both total flux and total
+        moment must be positive.
+
+        Examples
+        --------
+        Use an ImagePlan called plan whose output on sim has one row
+        with adjacent unit-square pixels containing 4 and 5 Msol.
+
+        >>> import numpy as np
+        >>> moment = plan.m20()
+        >>> np.testing.assert_allclose(moment(sim), np.log10(4 / 9))
+        """
         return M20(mask, surface_brightness)(self)
 
     def isophote(
         self, threshold: float | UnitLike, *, upper: float | UnitLike | None = None
     ) -> BoundPost[dict[str, Any]]:
-        """Plan a geometric shape measurement for pixels in the requested brightness interval."""
+        """Plan a geometric shape measurement for pixels in the requested brightness interval.
+
+        Parameters
+        ----------
+        threshold : scalar
+            Inclusive lower cutoff in image units.
+        upper : scalar, optional
+            Exclusive upper cutoff above threshold. Omit for no upper bound.
+
+        Returns
+        -------
+        BoundPost
+            Evaluates to area, centroid, axis_ratio, ellipticity and pa_deg in a dict.
+
+        Notes
+        -----
+        Combine all selected pixels, including disconnected regions.
+        Weight the centroid and second moments by pixel area, adding each
+        rectangle's internal variance of width² / 12 along each axis.
+        For principal RMS lengths a >= b, ellipticity is 1 - b/a.
+        A round or empty selection has undefined position angle.
+
+        Examples
+        --------
+        Use an ImagePlan called plan whose output on sim has one row
+        with adjacent unit-square pixels containing 4 and 5 Msol.
+
+        >>> import numpy as np
+        >>> band = plan.isophote(4, upper=5)(sim)
+        >>> np.testing.assert_allclose(band["area"], 1)
+        >>> np.testing.assert_allclose(band["centroid"], [0.5, 0.5])
+        """
         return Isophote(threshold, upper)(self)
 
     def clumps(
@@ -206,7 +384,41 @@ class ImagePlan(BoundPost["ImageData"]):
         min_pixels: int = 1,
         surface_brightness: bool = False,
     ) -> BoundPost[dict[str, np.ndarray]]:
-        """Plan a connected-pixel clump measurement with a threshold and minimum size."""
+        """Plan a connected-pixel clump measurement with a threshold and minimum size.
+
+        Parameters
+        ----------
+        threshold : scalar
+            Inclusive lower cutoff in image units.
+        connectivity : {4, 8}, default 8
+            Join edge neighbours with 4 or also corner neighbours with 8.
+        min_pixels : int, default 1
+            Minimum number of pixels in a retained region.
+        surface_brightness : bool, default False
+            Multiply intensities by pixel area to obtain fluxes for morphology.
+
+        Returns
+        -------
+        BoundPost
+            Evaluates to a dict with labels in (y, x) order and per-region
+            count, gini and m20 arrays.
+
+        Notes
+        -----
+        Connect finite pixels at or above threshold, then discard components
+        smaller than min_pixels. For positive label k, count[k-1] is the
+        number of pixels in that region. Zero marks the background.
+
+        Examples
+        --------
+        Use an ImagePlan called plan whose output on sim has one row
+        with adjacent unit-square pixels containing 4 and 5 Msol.
+
+        >>> import numpy as np
+        >>> groups = plan.clumps(4, min_pixels=2)(sim)
+        >>> np.testing.assert_array_equal(groups["count"], [2])
+        >>> np.testing.assert_allclose(groups["gini"], [1 / 9])
+        """
         return ImageClumps(threshold, connectivity, min_pixels, surface_brightness)(self)
 
 

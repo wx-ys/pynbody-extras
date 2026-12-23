@@ -1,6 +1,7 @@
 """Exercise the English selection and drill-down contract on the installed reader."""
 
 import csv
+import json
 import re
 import subprocess
 import sys
@@ -33,21 +34,28 @@ def test_start_with_summaries_and_defer_every_contract():
 
 
 def test_classification_and_compact_dictionary():
-    table = disclose(FLOW, compact=True)
-    assert len(table) == 4
+    table = disclose(FLOW, compact=True, limit=None)
+    assert len(table) >= 4
     assert table[NAME] == disclose(NAME)["summary"]
     assert set(table) <= disclose("measure/gas", compact=True, limit=None).keys()
-    assert disclose(FLOW, role="postprocessor", compact=True) == {
-        "pynbodyext.properties.MassLoading": disclose("pynbodyext.properties.MassLoading")["summary"]
-    }
-    assert len(disclose("pynbodyext.properties", compact=True, limit=None)) == 225
-    assert disclose("api", role="function")["total"] == 261
-    assert disclose(role="class")["total"] == 414
-    assert disclose("api")["total"] == 675
-    assert disclose("api", role="member")["total"] == 1739
-    assert disclose("api", role="method")["total"] == 1414
-    assert disclose("api", role="property")["total"] == 325
-    assert disclose("api", role="all")["total"] == 2414
+    posts = disclose(FLOW, role="postprocessor", compact=True, limit=None)
+    assert posts["pynbodyext.properties.MassLoading"] == disclose("pynbodyext.properties.MassLoading")["summary"]
+    assert all(disclose(key)["role"] == "postprocessor" for key in posts)
+    from pynbodyext import properties
+
+    assert len(disclose("pynbodyext.properties", compact=True, limit=None)) == len(properties.__all__)
+    with Path("docs/agent/inventory.csv").open(encoding="utf8") as stream:
+        rows = list(csv.DictReader(stream))
+    public = [r for r in rows if r["visibility"] == "export" and r["role"] not in {"module", "value", "type-alias"}]
+    members = [r for r in rows if r["visibility"] == "member"]
+    functions = sum(r["role"] == "function" for r in public)
+    assert disclose("api", role="function")["total"] == functions >= 261
+    assert disclose(role="class")["total"] == len(public) - functions >= 414
+    assert disclose("api")["total"] == len(public)
+    assert disclose("api", role="member")["total"] == len(members)
+    for role, minimum in [("method", 1414), ("property", 325)]:
+        assert disclose("api", role=role)["total"] == sum(r["role"] == role for r in members) >= minimum
+    assert disclose("api", role="all")["total"] == len(members) + len(public)
     assert NAME in disclose("measure/gas", query="RadialMassFlux", role="measurement", compact=True)
     listing = disclose("measure/gas", listing=True, limit=2)
     assert len(listing["children"]) == listing["next_offset"] == 2
@@ -138,7 +146,14 @@ def test_incompatible_requests_fail_clearly(bad):
 
 def test_compact_registry_keeps_all_registration_keys():
     entries = disclose("registry", compact=True, limit=None)
-    assert len(entries) == 239
+    inventory = json.loads(Path("docs/agent/registries.json").read_text(encoding="utf-8"))
+    assert set(entries) == {
+        f"registry/{group}/{name}"
+        for group, values in inventory.items()
+        if isinstance(values, dict) and group != "counts"
+        for name in values
+    }
+    assert len(entries) >= 239
     assert entries["registry/derived/A2"] == disclose("registry/derived/A2")["summary"]
     assert all(disclose(k)["summary"] == s for k, s in entries.items())
     assert disclose("registry/derived", compact=True, level=0, limit=1) == {"registry/derived/A1": "registration"}
@@ -191,7 +206,7 @@ def test_standard_library_only():
     script = """
 import sys
 from pynbodyext import disclose
-assert len(disclose("api", compact=True, limit=None)) == 675
+assert len(disclose("api", compact=True, limit=None)) == disclose("api")["total"] >= 675
 assert disclose("pynbodyext.properties.DehnenBar", level="science")["content"]
 assert not {"numpy","pynbody","pynbodyext.calculate","sqlalchemy"} & set(sys.modules)
 """

@@ -120,6 +120,11 @@ def get_repr_style() -> str:
     --------
     repr_style : Limit a style change to one block.
 
+    Notes
+    -----
+    A temporary repr_style block takes precedence over the process default. The same card
+    can therefore use different renderers in different execution contexts.
+
     Examples
     --------
     >>> from pynbodyext.calculate.display import get_repr_style, repr_style
@@ -145,6 +150,12 @@ def set_repr_style(style: str) -> None:
 
         The retired names ``"github"`` and ``"plain"`` still work for now and mean
         ``"simple"``, with a :class:`DeprecationWarning`.
+
+    Notes
+    -----
+    The selection persists across subsequent displays in the process. A temporary
+    repr_style override keeps precedence until its context exits. Use that context
+    manager to limit a change to one block.
 
     Examples
     --------
@@ -232,6 +243,12 @@ def compact_repr(value: Any, *, max_length: int = 80) -> str:
     str
         Single line, falling back to the type name on repr failure.
 
+    Notes
+    -----
+    Line breaks are joined with spaces before the length check. Truncation retains the
+    leading characters and reserves three places for dots. Distinct objects can share the
+    same short label.
+
     Examples
     --------
     >>> from pynbodyext.calculate.display import compact_repr
@@ -260,6 +277,12 @@ def display_value(value: Any) -> Any:
     --------
     html_escape : Escape the label before inserting it in HTML.
 
+    Notes
+    -----
+    One attribute lookup unwraps an enum or similar wrapper. The operation stops after
+    that lookup even if the returned object has a value attribute of its own. Accessing a
+    property can run its getter.
+
     Examples
     --------
     >>> from pynbodyext.calculate.display import display_value
@@ -277,6 +300,12 @@ def html_escape(value: Any) -> str:
     -------
     str
         Text with HTML metacharacters and quotes escaped for a card.
+
+    Notes
+    -----
+    The conversion starts with str(value) and escapes both types of quotes along with
+    ampersands and angle brackets. Pass unescaped text once to avoid showing the escape
+    sequences themselves.
 
     Examples
     --------
@@ -305,6 +334,12 @@ class Badge:
     tone : str
         Semantic colour category, neutral by default.
 
+    Notes
+    -----
+    Use the text to identify the state even when colour is unavailable. The tone affects
+    how a renderer presents the badge and has no effect on the underlying execution
+    status.
+
     Examples
     --------
     >>> from pynbodyext.calculate.display import Badge, Card
@@ -324,6 +359,12 @@ class Code:
     ----------
     text : Any
         Identifier, expression or short value to render in monospace.
+
+    Notes
+    -----
+    The renderer treats the text as a label. Wrapping an expression in this fragment
+    neither parses nor evaluates it. Use the original object for calculation or exact
+    identity checks.
 
     Examples
     --------
@@ -354,6 +395,12 @@ class Fields:
         Whether to display values in a fixed-width font.
     min_width : str or None
         Optional minimum width in the rich scrolling view.
+
+    Notes
+    -----
+    Each pair describes a separate field of one object. The renderer keeps the supplied
+    order. Width, wrapping and font choices affect the presentation without converting
+    the stored values.
 
     Examples
     --------
@@ -387,6 +434,12 @@ class Table:
     min_width : str or None
         Optional minimum width in the rich scrolling view.
 
+    Notes
+    -----
+    Cells are matched to headers by position. Supply rows in the same column order and
+    format quantities with consistent units before display. The renderer has no knowledge
+    of field names or conversion factors.
+
     Examples
     --------
     >>> from pynbodyext.calculate.display import Table, Card
@@ -413,6 +466,12 @@ class Metrics:
     strip : bool
         Display one scrolling line in rich mode when True.
 
+    Notes
+    -----
+    Each label travels with its supplied value. The renderer displays the counters in
+    order and performs no aggregation. Include units in the label or formatted value when
+    displaying physical quantities.
+
     Examples
     --------
     >>> from pynbodyext.calculate.display import Card, Metrics
@@ -434,6 +493,12 @@ class Pre:
     ----------
     text : str
         Literal text with line breaks and indentation preserved for display.
+
+    Notes
+    -----
+    Supply a complete report with indentation and line breaks already in place. Tree
+    alignment depends on this whitespace. The renderer displays the block as literal
+    text.
 
     Examples
     --------
@@ -528,6 +593,12 @@ class Card:
     See Also
     --------
     CardRenderer : Render the same structured content using a selected style.
+
+    Notes
+    -----
+    Header rows and nested blocks describe the same result across renderers. A section
+    can point to an attribute for deeper inspection. Enumerating sections skips the
+    contents of deferred drilldowns.
 
     Examples
     --------
@@ -834,6 +905,12 @@ def register_repr_style(name: str, renderer: CardRenderer) -> None:
     --------
     repr_styles : Inspect available names before registering a key.
 
+    Notes
+    -----
+    Registration changes the process-wide renderer lookup for subsequent displays. An
+    existing style can acquire a new renderer while retaining its name. Retired aliases
+    cannot be used as registry keys.
+
     Examples
     --------
     Register a new session-wide name for the plain renderer.
@@ -855,6 +932,12 @@ def repr_styles() -> tuple[str, ...]:
     -------
     tuple of str
         Registered renderer names, including user-installed styles.
+
+    Notes
+    -----
+    The tuple follows renderer registration order and includes custom renderers. Its
+    first member need not be the active style. Query get_repr_style for the current
+    context.
 
     Examples
     --------
@@ -882,6 +965,12 @@ def mimebundle(text: str, html: str) -> dict[str, str]:
     -------
     dict
         MIME type to representation, with text/plain and text/html entries.
+
+    Notes
+    -----
+    Notebook clients can select the HTML variant while text clients use the plain
+    fallback. The HTML passes through unchanged. Escape untrusted field text before
+    composing the markup.
 
     Examples
     --------
@@ -1073,6 +1162,12 @@ def format_time(value: float | None) -> str:
     str
         Display duration from microseconds to hours, or "-" when unknown.
 
+    Notes
+    -----
+    Supply elapsed seconds. Subsecond values are scaled to microseconds or milliseconds.
+    Durations of at least a minute are split into larger units. Compute timing ratios
+    from the original durations to avoid display rounding.
+
     Examples
     --------
     >>> from pynbodyext.calculate.display import format_time
@@ -1104,6 +1199,12 @@ def format_mem(value: int | None) -> str:
     -------
     str
         Human-readable binary units chosen by magnitude, or "-" when unknown.
+
+    Notes
+    -----
+    Thresholds use the absolute byte count and powers of 1024. The formatted value
+    preserves the sign of a memory change. Keep the original byte count for arithmetic
+    because the displayed magnitude is rounded.
 
     Examples
     --------
@@ -1140,6 +1241,12 @@ def validate_tree_limits(max_depth: int | None, max_children: int | None) -> Non
     ------
     ValueError
         If either supplied limit is negative.
+
+    Notes
+    -----
+    The depth budget controls traversal down a branch and the child budget limits fan-out
+    at each parent. Zero is permitted independently for each bound. These display limits
+    leave the underlying graph intact.
 
     Examples
     --------
@@ -1209,6 +1316,12 @@ def hidden_summary(
     -------
     str
         Omission label including the number of distinct descendants and roots.
+
+    Notes
+    -----
+    The count includes the omitted roots and all reachable descendants. A shared child
+    contributes once for each distinct identity returned by key. Use a consistent key
+    across the entire graph.
 
     Examples
     --------

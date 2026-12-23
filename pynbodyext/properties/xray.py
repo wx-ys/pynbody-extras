@@ -556,7 +556,29 @@ class XRayBands(PropertyBase[dict[str, Any]]):
         record_init_value(self, "table", self.table)
 
     def image(self, band: str, *, field: str = "surface_brightness") -> ImagePlan:
-        """Select a source-frame map while retaining the full upstream spectral table."""
+        """Select a source-frame map while retaining the full upstream spectral table.
+
+        Notes
+        -----
+        Supply projected bins and a named energy band. Choose luminosity
+        or photon_luminosity for totals per pixel. The corresponding
+        surface_brightness or photon_surface_brightness divides by 4 pi
+        times the physical pixel area. These intrinsic values omit
+        cosmological dimming and the instrument response.
+
+        Examples
+        --------
+        Project gas with positions, temperature, mass, density, electron
+        and hydrogen number densities onto two columns and one row.
+
+        >>> from pynbodyext.calculate import Bin1D
+        >>> from pynbodyext.properties import XRayBands, xray_band_table
+        >>> sky = Bin1D("x", edges=[0., 1., 2.]) @ Bin1D("y", edges=[0., 1.])
+        >>> table = xray_band_table([1e6, 1e8], [0.5, 1.5], [[1.], [9.]],
+        ...                         bands={"soft": (0.5, 1.5)})
+        >>> plan = XRayBands(table, bins=sky, hardness=None).image("soft", field="luminosity")
+        >>> assert plan(gas).shape == (1, 2)
+        """
         if self.bins is None:
             raise ValueError("Supply a projected grid to measure X-ray images.")
         if band not in self.table["bands"] or field not in (

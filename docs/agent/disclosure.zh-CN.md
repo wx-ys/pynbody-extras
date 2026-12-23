@@ -108,19 +108,15 @@ L2 给出成员已有的 `annotations`，这些字符串不会被求值。行动
 用 `disclose("measure/bars/window/stars", level=2)` 查看窗口法的要求。
 已有剖面只有具备所需列时才支持另一种峰值环估计。
 
-缺少某级资料时可返回 `unavailable`。有些成员可按 `owner` 查阅所属类。
-签名 `?` 表示未知。用 `disclose("registry", section="Scope")` 查看默认注册项限制。
-形似文件名的路径是目录键，读取器不会打开调用者指定的文件。
+成员 L3 和 L4 的 `origin` 可为 `member`（独立说明）、`owner`（实际接收类）、`registration`（对应注册项）或 `contract`（接口约定）。共享说明保留来源。调用模板中的 `receiver`、`cls` 和参数需要先准备好，模板只核对签名。注册项复用公开 API 时可沿 `entry` 和 `source_section` 查阅。目录以外的材料仍可能返回 `unavailable`。签名 `?` 表示未知。用 `disclose("registry", section="Scope")` 查看默认注册项限制。形似文件名的路径是目录键，读取器不会打开调用者指定的文件。
 
 ## 更新发布资源
 
-同步维护中英文物理量表，专题分支从这些表生成。让[行动指南](actions.zh-CN.md)、[恒星棒规则](bars.json)和公开 [docstring](docstrings.zh-CN.md) 与已验证的示例一致。在完整开发环境中依次运行以下命令。
+新增测量只需实现工具并写好[规范 docstring](docstrings.zh-CN.md)。用可选的 Discovery 段声明科学查询路径，无须另填专题表和矩阵。原有的人工整理分支、[行动指南](actions.zh-CN.md)和[恒星棒规则](bars.json)继续生效。刷新时需要完整的开发环境和本地原生扩展，仅在可信的代码库上执行。
 
 ```sh
-python scripts/audit_api.py
-python scripts/audit_registries.py
-python scripts/build_disclosure.py
-python scripts/build_disclosure.py --check
+uv run --no-sync python scripts/refresh_disclosure.py
+uv run --no-sync python scripts/refresh_disclosure.py --check
 ```
 
-将生成的清单、注册表、核心包资源与原文一并提交。模式版本 2 标识披露格式，包版本标识所描述的发行版本。首次查询时将目录加载到内存，进程运行期间保持不变。
+第一条命令（或 `make disclosure`）依次生成 API 清单、默认注册表和核心资源。第二条命令只检查是否过期，已纳入 `make check`。通过 `uv run --no-sync pre-commit install` 安装钩子后，相关提交前会自动刷新。检查并暂存生成文件，再与代码一起提交。发布时重新构建安装包。首次查询加载模式版本 2 的目录，进程内保持不变。更新后请启动新进程。运行时动态注册不会改写已发布的目录。
