@@ -1,7 +1,7 @@
 {
   "id": "FEAT-0070",
   "type": "feature",
-  "status": "in-progress",
+  "status": "review",
   "title_en": "Partition registered maps on one axes and place inset colour bars",
   "title_zh": "在同一坐标轴分区显示配准图像并放置内嵌色条",
   "owner": "",
@@ -10,7 +10,7 @@
   "updated": "2026-12-23",
   "completed": null,
   "resolution": null,
-  "pr": null,
+  "pr": 123,
   "related": ["FEAT-0069", "FEAT-0068"],
   "locales": [
     "en",
