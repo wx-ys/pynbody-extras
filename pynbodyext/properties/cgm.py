@@ -111,7 +111,9 @@ class CGMProfile(PropertyBase[dict[str, np.ndarray]]):
                 raise ValueError(f"{name} must be a nonempty field name.")
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
+        """Resolve circumgalactic shell edges in position units and phase boundaries in kelvin."""
         return resolve_shell_params(runtime, super().resolve_params(runtime))
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, np.ndarray]:
+        """Sum gas mass, volume and emission measure by spherical shell and temperature phase."""
         return measure_cgm(sim, params, *shell_axis(params))

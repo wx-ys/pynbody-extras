@@ -365,6 +365,7 @@ class LeafGrid(PropertyBase[dict[str, Any]]):
         _freeze(self, lower=lo, upper=hi, fields=tuple(self.fields))
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Build an adaptive octree and deposit particle mass and requested fields on its leaves."""
         xyz, _ = _read(sim, "pos", "kpc")
         mass, _ = _read(sim, "mass", "Msol")
         if xyz.shape != (len(sim), 3) or mass.ndim != 1 or np.any(mass < 0):

@@ -84,6 +84,7 @@ class VoronoiMeasurement(PropertyBase[VoronoiData]):
         record_init_value(self, "boxsize", self.boxsize)
 
     def calculate(self, sim: SimSnap, params: Any = None) -> VoronoiData:
+        """Package gas generator positions and selected scalar fields for Voronoi sampling."""
         return VoronoiData.from_gas(sim, *params.fields, boxsize=params.boxsize)
 
     def project(

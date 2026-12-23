@@ -204,6 +204,7 @@ class VisualizationDiscovery:
         self._kind = kind
 
     def __iter__(self) -> Iterator[VisualizationHit]:
+        """Iterate over confirmed current products of this kind without decoding their arrays."""
         return iter(self.filter())
 
     def filter(

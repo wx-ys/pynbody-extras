@@ -396,6 +396,7 @@ class SurfaceStatistics(PostprocessorBase[dict[str, _Budget]]):
         _freeze_fields(self)
 
     def process(self, value: Any) -> dict[str, _Budget]:
+        """Compute area-weighted moments and surface integrals for the named scalar fields."""
         return surface_statistics(value["surface"], _inputs(value), fields=self.fields)
 
 
@@ -450,6 +451,7 @@ class SurfaceIntegral(PostprocessorBase[_Budget]):
     weight_field: str = "values"
 
     def process(self, value: Any) -> _Budget:
+        """Sum oriented vector flux over mesh faces with an optional scalar multiplier."""
         return surface_integral(
             value["surface"],
             value["vector"],
@@ -520,4 +522,5 @@ class SurfaceTransport(PostprocessorBase[dict[str, _Budget]]):
         _freeze_fields(self)
 
     def process(self, value: Any) -> dict[str, _Budget]:
+        """Evaluate mass, angular momentum and energy budgets through the supplied oriented surface."""
         return surface_transport(**value, center=self.center, fields=self.fields, ideal_mhd=self.ideal_mhd)

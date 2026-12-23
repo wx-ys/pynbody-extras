@@ -139,6 +139,7 @@ class ImageClumps(PostprocessorBase[dict[str, np.ndarray]]):
     surface_brightness: bool = False
 
     def process(self, value: Any) -> dict[str, np.ndarray]:
+        """Label connected pixels at or above the threshold in an image or a named projected field."""
         if self.field is not None:
             if isinstance(value, Mapping) and "x_edges" in value and "y_edges" in value:
                 value = gas_projection_image(value, self.field)
@@ -307,6 +308,7 @@ class ParticleClumps(PropertyBase[dict[str, Any]]):
             raise ValueError("binding must be a boolean.")
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
+        """Resolve individual density thresholds in Msol kpc^-3 before linking particles."""
         values = super().resolve_params(runtime)
         cuts = values["density_thresholds"]
         if isinstance(cuts, (list, tuple)):
@@ -315,6 +317,7 @@ class ParticleClumps(PropertyBase[dict[str, Any]]):
         return values
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Find friends-of-friends groups with optional nested density cuts and binding diagnostics."""
         link = params.linking_length
         if not _real_scalar(link) or not 0 < link < np.inf:
             raise ValueError("linking_length must be a finite positive length.")

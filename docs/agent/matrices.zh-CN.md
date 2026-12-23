@@ -15,18 +15,18 @@ goals = disclose(matrix)["children"]
 choices = disclose(branch, goal="spectrum")["children"]
 available = disclose(branch, source="particles")["children"]
 
-direct = disclose(branch, goal="spectrum", source="cube")
-build = disclose(branch, goal="spectrum", source="particles")
+direct = disclose(branch, goal="spectrum", source="cube", level=2)
+build = disclose(branch, goal="spectrum", source="particles", level=2)
 assert direct["details"]["action"] == "measure"
 assert build["details"]["action"] == "compose"
 assert build["details"]["via"] == ["pynbodyext.properties.PPVCube"]
 assert build["details"]["entry"] == direct["details"]["entry"]
-wiring = disclose(build["path"], section="Composition", lang="zh-CN")
+wiring = disclose(build["path"], section="Composition")
 ```
 
 已有的位置–位置–速度立方体包含各速度道的权重。只有粒子时先构造立方体。`cube_plan` 路径则把操作绑定到尚未执行的计算器。三条路径都面向积分光谱，但输入条件不同。仅按输入筛选时，返回可选目标，由调用方确定科学问题。用 `next_offset` 继续翻页。
 
-`details.requires` 列出必要输入标识，`checks` 说明待核实的科学前提，`scope` 说明适用范围及限制。`via` 按顺序列出上游组件。部分组件分别提供不同的参数，按 `how` 说明衔接。`entry` 是最终操作。每个组件都可独立查询签名和文档。
+在 L2，`details.requires` 列出必要输入，`checks` 说明科学前提，`via` 按顺序列出上游组件，`entry` 给出最终操作。L3 说明适用范围，L4 说明如何衔接并提供示例。各组件的签名和契约可以在其 L2 单独查看。
 
 在选定路径上，`Inputs` 汇总起始输入和待核实条件，`Parameters` 在有参数时说明最终操作的参数，`Output` 描述返回值或逐次产出的数据块。API 示例演示操作用法，参数选项可能与所选路径不同。
 
@@ -36,7 +36,7 @@ wiring = disclose(build["path"], section="Composition", lang="zh-CN")
 from pynbodyext import disclose
 
 family = "measure/gas/flows"
-route = disclose(family, goal="shell_flux", source="particles", lang="zh-CN")
+route = disclose(family, goal="shell_flux", source="particles", level=2)
 path = route["path"]
 inputs = ["pos", "mass", "rmin", "rmax"]
 partial = disclose(path, fields=inputs)
@@ -70,9 +70,9 @@ api = disclose(checked["details"]["entry"])
 example = disclose(checked["path"], section="Example")["content"]
 ```
 
-读取器不检查快照、验证数组或执行示例。声明证据时查询概览，正文按节另取。概览和科学前提提供双语版本。API 正文会返回实际语言，通常为英文。
+读取器不检查快照、验证数组或执行示例。提交字段或前提证据时自动选用 L2，正文按节另取。安装包中的查询和响应统一使用英文。
 
-在选择矩阵中用 `disclose(matrix, section="Extension", lang="zh-CN")` 可直接读取以下判断依据。
+在选择矩阵中用 `disclose(matrix, section="Extension")` 可直接读取以下判断依据。
 
 ## 扩展判断
 

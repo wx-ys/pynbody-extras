@@ -354,7 +354,9 @@ def zoom_contamination(
 
 @dataclass(frozen=True, slots=True)
 class TracerParent:
-    """Exact association in one frame. Missing parents have no family or row.
+    """Record an exact tracer-to-parent association in one frame.
+
+    Missing parents have no family or row.
 
     Attributes
     ----------

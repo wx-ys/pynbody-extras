@@ -16,32 +16,32 @@ def paths(result):
 
 
 def test_five_actions_are_compact_and_conditional():
-    root = disclose(lang="zh-CN")
+    root = disclose()
     actions = ["measure", "compose", "derive", "calculator", "native"]
     assert paths(root) == actions
     assert len(json.dumps(root, ensure_ascii=False)) < 1300
-    assert "专用" in root["children"][0]["title"]
-    assert "性能" in root["children"][-1]["title"]
+    assert "dedicated" in root["children"][0]["title"]
+    assert "measured bottleneck" in root["children"][-1]["title"]
     for index, action in enumerate(actions):
         node = disclose(action)
         assert node.get("next") == (actions[index + 1] if index < 4 else None)
         assert node["children"] and "content" not in node
         assert "Example" in node["sections"]
-        assert "python" in disclose(action, section="Example", lang="zh-CN")["content"]
+        assert "python" in disclose(action, section="Example")["content"]
     assert "performance" in disclose("calculator")["advance_when"]
     assert "measure/bars" in paths(disclose("measure"))
     assert "registry/derived" in paths(disclose("derive"))
 
 
 def test_input_requirements_stay_attached_to_the_correct_estimator():
-    assert paths(disclose(query="恒星棒"))[0] == "measure/bars"
+    assert paths(disclose(query="stellar bar"))[0] == "measure/bars"
     assert paths(disclose(query="bar", limit=1)) == ["measure/bars"]
     assert paths(disclose(query="gas", limit=1)) == ["measure/gas"]
     assert "docs/gas_dynamics.md" in paths(disclose(query="gas dynamics"))
     assert paths(disclose(query="pattern speed"))[0] == "measure/bars"
     assert paths(disclose("measure/bars/window")) == ["measure/bars/window/stars"]
     for source in ("profile", "grid", "stars", "modes"):
-        node = disclose("measure/bars/peak/" + source)
+        node = disclose("measure/bars/peak/" + source, level=2)
         route = node["details"]
         assert "detected" in route["check"]
         assert route["geometry"] == "rxy"
@@ -51,19 +51,19 @@ def test_input_requirements_stay_attached_to_the_correct_estimator():
             assert route["required_mode"] == 2
         if source in ("profile", "grid"):
             assert route["requires"] == ["A2", "angle2", "pattern_speed2"]
-    assert "vel" in disclose("measure/bars/window/stars")["details"]["requires"]
-    assert "vel" not in disclose("measure/bars/shape/stars")["details"]["requires"]
-    assert "PatternSpeed" in disclose("measure/bars/inertia/stars")["details"]["entry"]
+    assert "vel" in disclose("measure/bars/window/stars", level=2)["details"]["requires"]
+    assert "vel" not in disclose("measure/bars/shape/stars", level=2)["details"]["requires"]
+    assert "PatternSpeed" in disclose("measure/bars/inertia/stars", level=2)["details"]["entry"]
 
 
 def test_aliases_inheritance_disambiguation_and_missing_text():
     name = "pynbodyext.properties.FourierModes"
-    summary = disclose(name, lang="zh-CN")
+    summary = disclose(name)
     assert summary["lang"] == "en" and summary["role"] == "measurement"
-    assert summary["signature"].startswith("(bins, *") and "content" not in summary
+    assert disclose(name, level=2)["signature"].startswith("(bins, *") and "content" not in summary
     assert "exp(-i m phi)" in disclose(name, section="Notes")["content"]
     assert ">>>" in disclose(name, section="Examples")["content"]
-    assert disclose(name + ".run")["signature"].startswith("(sim, ")
+    assert disclose(name + ".run", level=2)["signature"].startswith("(sim, ")
     assert disclose(name + ".run")["title"] == name + ".run"
     assert len(summary["children"]) == 1
     members = disclose(paths(summary)[0], limit=100)
@@ -75,7 +75,7 @@ def test_aliases_inheritance_disambiguation_and_missing_text():
     assert {disclose("pynbodyext." + pkg + ".ImageClumps")["path"] for pkg in ("calculate", "properties")} <= set(hits)
     assert disclose("pynbodyext.properties.surface_transport")["role"] == "function"
     assert disclose("api/pynbodyext.properties.surface_transport")["role"] == "module"
-    assert disclose("pynbodyext.calculate.Bin1D.execute")["documentation"] == "missing"
+    assert disclose("pynbodyext.calculate.Bin1D.execute")["summary"].endswith(".")
 
 
 def test_member_search_respects_receiver_in_selected_branch():
@@ -101,15 +101,15 @@ def test_subjects_cover_all_properties_and_find_related_guides():
     assert "docs/agent/bars.md" in disclose("measure/dynamics")["references"]
     assert "compose/replay" in paths(disclose("compose"))
     assert "pynbodyext/calculate/store/README.md" in paths(disclose("compose/replay"))
-    assert "docs/agent/bars.md" in paths(disclose("guides", query="恒星棒"))
+    assert "docs/agent/bars.md" in paths(disclose("guides", query="stellar bar"))
 
 
-def test_localized_guides_registry_and_pagination_are_repeatable():
+def test_english_guides_registry_and_pagination_are_repeatable():
     guide = "docs/fields_and_dynamics.md"
-    section = "Fourier 模式与棒结构"
-    assert section in disclose(guide, lang="zh-CN")["sections"]
-    assert "C_m" in disclose(guide, section=section, lang="zh-CN")["content"]
-    assert disclose("pynbodyext/database/REFERENCE.md", lang="zh-CN")["lang"] == "en"
+    section = "Fourier modes and bar structure"
+    assert section in disclose(guide)["sections"]
+    assert "C_m" in disclose(guide, section=section)["content"]
+    assert disclose("pynbodyext/database/REFERENCE.md")["lang"] == "en"
     path = "examples/stellar_bars.py"
     content = ""
     while True:
@@ -120,9 +120,9 @@ def test_localized_guides_registry_and_pagination_are_repeatable():
             break
         assert chunk["next_start"] == len(content)
     assert content == Path(path).read_text(encoding="utf-8")
-    saved = disclose("registry/derived/A2")
+    saved = disclose("registry/derived/A2", level=2)
     saved["details"]["particles"].clear()
-    assert disclose("registry/derived/A2")["details"]["particles"] == ["pos", "mass"]
+    assert disclose("registry/derived/A2", level=2)["details"]["particles"] == ["pos", "mass"]
     page = disclose("registry/derived", limit=3)
     assert page["total"] == 164 and page["next_offset"] == 3
     assert set(paths(page)).isdisjoint(paths(disclose("registry/derived", offset=3)))
@@ -186,6 +186,7 @@ def test_packaged_catalog_matches_sources_and_every_node_is_reachable():
 
     catalog = build()
     assert json.loads(gzip.decompress(Path("pynbodyext/_disclosure.json.gz").read_bytes())) == catalog
+    assert not any("zh-CN" in item for item in catalog["nodes"].values())
     pending = [""]
     visited = set()
     while pending:

@@ -117,7 +117,10 @@ _NAMES["delta_sigma"] = "delta_sigma"
 
 
 def lensing(sigma_crit: float | str, *, background: float | str = 0.0) -> LensingQueries:
-    """Use physical Msol/kpc². A foreground source has zero lensing efficiency."""
+    """Compute lensing using physical surface density in Msol/kpc².
+
+    A foreground source has zero lensing efficiency.
+    """
     critical = _critical(sigma_crit)
     return requests(
         LensingQueries,

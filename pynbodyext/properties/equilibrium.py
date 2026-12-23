@@ -105,7 +105,9 @@ class HaloEquilibrium(PropertyBase[dict[str, np.ndarray]]):
         validate_equilibrium(self)
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
+        """Resolve halo equilibrium profile edges in the snapshot's position units."""
         return resolve_shell_params(runtime, super().resolve_params(runtime))
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, np.ndarray]:
+        """Compare enclosed mass and baryon retention with hydrostatic mass estimates in radial intervals."""
         return measure_equilibrium(sim, params, params.radial_edges)

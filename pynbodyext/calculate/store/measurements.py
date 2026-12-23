@@ -29,6 +29,7 @@ class Measurement(dict[str, Any]):
 
     @classmethod
     def record_type(cls) -> str:
+        """Return the fully qualified class name used to identify this measurement type."""
         return f"{cls.__module__}.{cls.__qualname__}"
 
     if not TYPE_CHECKING:
@@ -42,6 +43,7 @@ class Measurement(dict[str, Any]):
     @staticmethod
     def restore(name: str, values: dict[str, Any]) -> Measurement:
         # Never import or run a constructor named by a stored payload.
+        """Rebuild the registered measurement subclass or fall back to a plain Measurement for an unknown name."""
         cls = _RECORDS.get(name, Measurement)
         record = dict.__new__(cls)
         dict.update(record, values)

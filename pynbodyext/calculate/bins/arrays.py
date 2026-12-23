@@ -250,22 +250,27 @@ class BinsArray(_ArrayBase):
 
     @property
     def bins(self) -> BinNDResult | SavedBins:
+        """Return the live or saved bin grid that owns this field."""
         return self._bins
 
     @property
     def name(self) -> str | None:
+        """Return the array's query or display name when available."""
         return self._name
 
     @property
     def field(self) -> str | None:
+        """Return the source field identifier if the measurement records one."""
         return self._field
 
     @property
     def mode(self) -> str | None:
+        """Return the reduction or measurement mode recorded for this array."""
         return self._mode
 
     @property
     def provenance(self) -> dict[str, Any]:
+        """Return a shallow copy of the field's provenance mapping."""
         return dict(self._provenance)
 
     @property
@@ -314,6 +319,7 @@ class BinsArray(_ArrayBase):
         return make_node("encode_field", self)
 
     def _profile(self) -> ProfileData:
+        """Build a single-column profile from this field and its one-dimensional grid."""
         grid = self._require_grid("profile")
         return ProfileData.from_columns(grid, {self.name or "value": self})
 

@@ -489,11 +489,17 @@ class ImageData:
     # ------------------------------------------------------------------
 
     def gini(self, *, mask: MaskLike = None, surface_brightness: bool = False) -> float:
-        """Gini coefficient of selected pixels. See process.morphology.gini."""
+        """Gini coefficient of selected pixels.
+
+        See process.morphology.gini.
+        """
         return self.process.morphology.gini(mask=mask, surface_brightness=surface_brightness)
 
     def m20(self, *, mask: MaskLike = None, surface_brightness: bool = False) -> float:
-        """Moment of the brightest pixels. See process.morphology.m20."""
+        """Moment of the brightest pixels.
+
+        See process.morphology.m20.
+        """
         return self.process.morphology.m20(mask=mask, surface_brightness=surface_brightness)
 
     def _physical_width(self, fwhm: ImageWidth) -> ImageWidth:

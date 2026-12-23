@@ -78,6 +78,7 @@ class FilterResult:
         return self.view_for(None)
 
     def view_for(self, binding: SelectionBinding | None) -> Any:
+        """Materialize the selected view and record its use when selection observations are active."""
         sim = self._materialize_view()
         if binding is not None:
             binding.consume(self, sim)

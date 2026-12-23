@@ -210,6 +210,7 @@ class SavedBins(BinPlotMixin, BinValue, GridOperations[_FieldT]):
 
     @property
     def profile(self: SavedBins[Field1D]) -> GridProfiles:
+        """Access profile operations on the saved one-dimensional grid."""
         return GridProfiles(self)
 
     def select(self, *keys: str | BinQuery[Any]) -> SavedBins[_FieldT]:
@@ -217,9 +218,11 @@ class SavedBins(BinPlotMixin, BinValue, GridOperations[_FieldT]):
         return detach_columns(self, keys)
 
     def keys(self) -> list[str]:
+        """List the stored field names in sorted order."""
         return sorted(self._fields)
 
     def __getitem__(self, key: str | BinQuery[Any]) -> _FieldT:
+        """Read a saved column by name or validate a typed query against its saved definition."""
         query = key
         key = query_name(query)
         if key in self._ambiguous:
@@ -246,10 +249,12 @@ class SavedBins(BinPlotMixin, BinValue, GridOperations[_FieldT]):
 
     @property
     def centers(self) -> np.ndarray:
+        """Return the bin centres of a one-dimensional saved grid."""
         return self._axis.centers
 
     @property
     def edges(self) -> np.ndarray:
+        """Return the edges or paired bounds of a one-dimensional saved grid."""
         return self._axis.edges
 
 
@@ -294,6 +299,7 @@ class AsColumns(Post[Any, SavedBins[Any]], name="bin_columns"):
     keys: tuple[Any, ...]
 
     def process(self, value: Any) -> SavedBins[Any]:
+        """Decode the requested queries and detach their columns on one shared grid."""
         return detach_columns(value, (decode_key(key) for key in self.keys))
 
 

@@ -34,6 +34,7 @@ TCalc = TypeVar("TCalc", bound=CalculatorBase[Any, Any])
 
 
 def _declared_dependencies(instance: CalculatorBase[Any, Any]) -> list[CalculatorBase[Any, Any]]:
+    """Collect calculator dependencies from the declarative fields of this instance."""
     return declarative_dependencies(instance)
 
 

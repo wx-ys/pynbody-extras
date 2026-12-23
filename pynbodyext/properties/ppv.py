@@ -199,11 +199,13 @@ class PPVCube(PropertyBase[dict[str, Any]]):
                 raise ValueError("Spectral field names must be nonempty strings.")
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
+        """Resolve individual line-of-sight velocity channel boundaries in km/s."""
         values = super().resolve_params(runtime)
         _resolve_sequence(runtime, values, "velocity_edges", _SPEED)
         return values
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Deposit particle weights in sky pixels and velocity channels with optional line broadening."""
         edges = _velocity_edges(params.velocity_edges)
         systemic = _scalar(params.systemic_velocity, _SPEED, "systemic_velocity")
         widths = _line_widths(sim, params, params.atomic_mass is not None)
@@ -370,6 +372,7 @@ class PPVSpectrum(Post[dict[str, Any], SimArray], name="ppv_spectrum"):
     mask: np.ndarray | None = None
 
     def process(self, value: Mapping[str, Any]) -> SimArray:
+        """Sum both spatial dimensions of the optionally masked cube to obtain one weight per channel."""
         return ppv_spectrum(value, self.mask)
 
 
@@ -415,6 +418,7 @@ class PositionVelocity(Post[dict[str, Any], SimArray], name="position_velocity")
     mask: np.ndarray | None = None
 
     def process(self, value: Mapping[str, Any]) -> SimArray:
+        """Retain one sky axis and velocity by summing the cube over the other spatial axis."""
         return position_velocity(value, self.axis, self.mask)
 
 

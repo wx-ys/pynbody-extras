@@ -110,21 +110,27 @@ class CalcRuntime:
 
     @property
     def sim(self) -> Any:
+        """Return the active particle view for this calculator hook."""
         return self.input.active_sim
 
     def evaluate(self, child: CalculatorBase[Any, Any]) -> Any:
+        """Evaluate a child on the current input and return its execution record."""
         return self.ctx.evaluate(child, self.input)
 
     def public_value(self, child: CalculatorBase[Any, Any]) -> Any:
+        """Evaluate a child on this input and return its public value."""
         return self.ctx.public_value(child, self.input)
 
     def raw_value(self, child: CalculatorBase[Any, Any]) -> Any:
+        """Retrieve a child's raw runtime value on the current input."""
         return self.ctx.raw_value(child, self.input)
 
     def phase(self, name: str) -> Any:
+        """Open a named execution phase for this calculator node."""
         return self.ctx.phase(self.node, name)
 
     def log(self, level: str, message: str, *, phase: str | None = None) -> None:
+        """Log a message against the current node and optional phase."""
         current = self.ctx.current_node
         self.ctx.log(level, message, node_id=current.node_id if current is not None else None, phase=phase)
 

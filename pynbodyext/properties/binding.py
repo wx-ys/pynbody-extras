@@ -150,6 +150,7 @@ class SelfBinding(PropertyBase[dict[str, SimArray | bool]]):
             raise ValueError("thermal_field must be a nonempty gas field name.")
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, SimArray | bool]:
+        """Test self-binding from the selection's internal kinetic, gravitational and optional thermal energies."""
         if not len(sim):
             raise ValueError("Cannot measure self-binding of an empty selection.")
         if not _real_scalar(params.softening) or not 0 <= params.softening < np.inf:

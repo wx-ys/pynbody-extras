@@ -15,7 +15,9 @@ __all__ = ["CatalogueMatches", "CataloguePair", "crossmatch_catalogues", "extern
 
 @dataclass(frozen=True, slots=True)
 class CataloguePair:
-    """One correspondence. Unknown overlap statistics and rankings are None.
+    """Record a correspondence between objects in two catalogues.
+
+    Unknown overlap statistics and rankings are None.
 
     Attributes
     ----------

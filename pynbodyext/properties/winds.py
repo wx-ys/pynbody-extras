@@ -144,9 +144,11 @@ class WindProfile(PropertyBase[dict[str, Any]]):
                 raise ValueError("Apply transforms to WindProfile instead of a direction.")
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
+        """Resolve the radial limits of the wind profile's angular zones in snapshot position units."""
         return resolve_shell_params(runtime, super().resolve_params(runtime))
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Measure mass and momentum fluxes and speed percentiles in polar and equatorial zones by shell."""
         edges = _boundaries(params.radial_edges, "radial_edges")
         if edges.size < 2 or edges[0] < 0:
             raise ValueError("radial_edges must contain at least two nonnegative radii.")

@@ -330,6 +330,7 @@ class GridRay(PostprocessorBase[dict[str, Any]]):
         _freeze(self, start=_point(self.start), end=_point(self.end))
 
     def process(self, value: _Grid) -> dict[str, Any]:
+        """Integrate a grid field along the specified segment with an optional weighting field."""
         return grid_ray(value, self.start, self.end, field=self.field, weight_field=self.weight_field)
 
 
@@ -412,6 +413,7 @@ class OffAxisProjection(PostprocessorBase[dict[str, Any]]):
         )
 
     def process(self, value: _Grid) -> dict[str, Any]:
+        """Project a grid field along finite rays through an oriented detector with optional weighting."""
         return off_axis_projection(
             value,
             self.center,

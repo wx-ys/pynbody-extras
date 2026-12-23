@@ -89,6 +89,7 @@ class ResultQuery:
 
     @staticmethod
     def find(result: Result[Any], query: Any, relative_to: str | ResultNode | None = None) -> list[ResultNode]:
+        """Find recorded nodes by a query or follow a named relationship from a given node."""
         if relative_to is not None:
             resolved = ResultQuery.resolve_node(result, relative_to)
             return ResultQuery._relational_find(result, query, resolved)
@@ -144,6 +145,7 @@ class ResultQuery:
 
     @staticmethod
     def resolve_node(result: Result[Any], node: str | ResultNode) -> ResultNode:
+        """Resolve a recorded node by ID or output name, passing node objects through unchanged."""
         if result._is_node(node):
             return node
         if not isinstance(node, str):
@@ -156,6 +158,7 @@ class ResultQuery:
 
     @staticmethod
     def parents_of(result: Result[Any], node: str | ResultNode) -> list[ResultNode]:
+        """Resolve the node's parent IDs or infer its parents from recorded child links."""
         resolved = ResultQuery.resolve_node(result, node)
         if resolved.parent_ids:
             return [result.nodes[parent_id] for parent_id in resolved.parent_ids if parent_id in result.nodes]
@@ -163,6 +166,7 @@ class ResultQuery:
 
     @staticmethod
     def parent_of(result: Result[Any], node: str | ResultNode) -> ResultNode | None:
+        """Return the sole parent or None for a root and reject ambiguous shared dependencies."""
         resolved = ResultQuery.resolve_node(result, node)
         parents = ResultQuery.parents_of(result, resolved)
         if not parents:
@@ -176,11 +180,13 @@ class ResultQuery:
 
     @staticmethod
     def children_of(result: Result[Any], node: str | ResultNode) -> list[ResultNode]:
+        """Return immediate child records in the order of the node's stored child IDs."""
         resolved = ResultQuery.resolve_node(result, node)
         return [result.nodes[node_id] for node_id in resolved.children if node_id in result.nodes]
 
     @staticmethod
     def ancestors_of(result: Result[Any], node: str | ResultNode) -> list[ResultNode]:
+        """Collect the node's direct and indirect parents, visiting each recorded node ID once."""
         return subtree_nodes(
             ResultQuery.parents_of(result, node),
             lambda parent: ResultQuery.parents_of(result, parent),
@@ -189,14 +195,17 @@ class ResultQuery:
 
     @staticmethod
     def descendants_of(result: Result[Any], node: str | ResultNode) -> list[ResultNode]:
+        """Collect the recorded dependencies reachable through the node's children."""
         return ResultQuery._subtree_nodes(result, ResultQuery.children_of(result, node))
 
     @staticmethod
     def display_children_of(result: Result[Any], node: str | ResultNode) -> list[ResultNode]:
+        """Return the recorded children used to display the node in a result tree."""
         return ResultQuery.children_of(result, node)
 
     @staticmethod
     def phases_of(result: Result[Any], node: str | ResultNode) -> list[PhaseRecord]:
+        """Return a list of the execution phases recorded for the selected node."""
         return list(ResultQuery.resolve_node(result, node).run.phases)
 
     @staticmethod
@@ -220,14 +229,17 @@ class ResultQuery:
 
     @staticmethod
     def find_by_kind(result: Result[Any], kind: str) -> list[ResultNode]:
+        """Return recorded nodes whose kind matches the supplied string."""
         return [node for node in result.nodes.values() if str(node.kind) == kind]
 
     @staticmethod
     def find_error_nodes(result: Result[Any]) -> list[ResultNode]:
+        """Return nodes whose run recorded an error."""
         return [node for node in result.nodes.values() if node.run.error is not None]
 
     @staticmethod
     def describe_node(result: Result[Any], node: str | ResultNode) -> str:
+        """Describe the node's identity, status and recording policy as text."""
         resolved = ResultQuery.resolve_node(result, node)
         lines = [
             f"node_id: {resolved.node_id}",
@@ -266,6 +278,7 @@ class ResultQuery:
         show_kind: bool = True,
         max_width: int | None = None,
     ) -> str:
+        """Format the node label with optional kind, reference, ID and width limit."""
         label = node.label
         if show_kind:
             label = f"{label}<{node.kind}>"
@@ -490,6 +503,7 @@ class ResultQuery:
         max_depth: int | None = None,
         max_children: int | None = None,
     ) -> str:
+        """Render a bounded text tree rooted at the result or a selected node."""
         start = result.root if node is None else ResultQuery.resolve_node(result, node)
         return "\n".join(
             tree_lines(
@@ -515,6 +529,7 @@ class ResultQuery:
         include_observer: bool = True,
         include_values: bool = False,
     ) -> str:
+        """Render the execution tree with selectable timing, cache, observation and value details."""
         start = result.root if node is None else ResultQuery.resolve_node(result, node)
         cache_events = ResultQuery._cache_events_by_node(result)
         # A shared node is expanded only where it is first rendered; any later

@@ -239,19 +239,23 @@ class _ValuePrinter:
 
     @staticmethod
     def pipeline_output(payload: dict[str, Any]) -> str:
+        """Format a named pipeline output as a lookup in the outputs mapping."""
         return f"outputs[{_quote_string(payload['key'])}]"
 
     @classmethod
     def tuple_(cls, payload: dict[str, Any]) -> str:
+        """Format tuple items and preserve the trailing comma for a singleton."""
         items = [cls.value(i) for i in payload.get("items", ())]
         return f"({items[0]},)" if len(items) == 1 else f"({', '.join(items)})"
 
     @classmethod
     def list_(cls, payload: dict[str, Any]) -> str:
+        """Format the encoded items in order as a list expression."""
         return "[" + ", ".join(cls.value(i) for i in payload.get("items", ())) + "]"
 
     @classmethod
     def dict_(cls, payload: dict[str, Any]) -> str:
+        """Format the encoded key and value pairs as a dictionary expression."""
         pairs = [f"{cls.value(i['key'])}: {cls.value(i['value'])}" for i in payload.get("items", ())]
         return "{" + ", ".join(pairs) + "}"
 
@@ -267,12 +271,14 @@ class _ValuePrinter:
 
     @classmethod
     def property_operand(cls, payload: Any, *, parent_op: str | None = None) -> str:
+        """Render a nested property operation in context or format a plain operand as a value."""
         if isinstance(payload, dict) and payload.get("node") == "op_property":
             return cls.op(payload, parent_op=parent_op)
         return cls.value(payload)
 
     @classmethod
     def op(cls, payload: dict[str, Any], *, parent_op: str | None = None) -> str:
+        """Render a property operation with parentheses determined by its enclosing operator."""
         return _op_expression(
             payload.get("op_name"),
             payload.get("operands", ()),
@@ -323,23 +329,28 @@ class SignaturePrinter(_ValuePrinter):
 
     @staticmethod
     def numpy_scalar(payload: dict[str, Any]) -> str:
+        """Format the encoded NumPy scalar value using its Python representation."""
         return repr(payload.get("value"))
 
     @staticmethod
     def enum_(payload: dict[str, Any]) -> str:
+        """Display an enum payload using its short class name and encoded value."""
         name = _short_class_name(str(payload.get("class", "")))
         return f"{name}.{payload.get('value')}"
 
     @staticmethod
     def family(payload: dict[str, Any]) -> str:
+        """Quote the particle family name for use in a calculator expression."""
         return _quote_string(str(payload.get("name", "")))
 
     @staticmethod
     def unit(payload: dict[str, Any]) -> str:
+        """Render a unit payload as a Unit constructor with a quoted unit expression."""
         return f"Unit({_quote_string(str(payload.get('value', '')))})"
 
     @staticmethod
     def array(payload: dict[str, Any]) -> str:
+        """Describe an array argument by its type, shape, dtype and optional units."""
         cls_name = "SimArray" if payload.get("simarray") else "array"
         shape = tuple(payload.get("shape", ()))
         dtype = payload.get("dtype")
@@ -352,6 +363,7 @@ class SignaturePrinter(_ValuePrinter):
 
     @staticmethod
     def scope_suffix(scope: dict[str, Any]) -> str:
+        """Format a scope as chained transforms with any non-reversion setting and a trailing filter if present."""
         suffix = ""
         revert_arg = ", revert=False" if scope.get("revert_policy") == "never" else ""
         for t in scope.get("transforms", ()):
@@ -363,6 +375,7 @@ class SignaturePrinter(_ValuePrinter):
 
     @staticmethod
     def filter_(payload: dict[str, Any], *, parent_op: str | None = None) -> str:
+        """Format filter combinations with operator precedence and nested calculator expressions."""
         if payload.get("node") != "filter_op":
             return SignaturePrinter.calculator(payload)
         op = payload.get("op")
@@ -383,6 +396,7 @@ class SignaturePrinter(_ValuePrinter):
 
     @staticmethod
     def dataclass_calculator(payload: dict[str, Any]) -> str:
+        """Format the calculator class and dataclass arguments with any attached scope."""
         name = _short_class_name(str(payload.get("class", "Calculator")))
         text = f"{name}({SignaturePrinter.dataclass_args(payload)})"
         if "transform" in payload:
@@ -402,6 +416,7 @@ class SignaturePrinter(_ValuePrinter):
 
     @staticmethod
     def combined_calculator(payload: dict[str, Any]) -> str:
+        """Render a CombinedCalculator call with its components in order."""
         items = ", ".join(SignaturePrinter.calculator(i) for i in payload.get("items", ()))
         return f"CombinedCalculator({items})"
 
@@ -417,6 +432,7 @@ class SignaturePrinter(_ValuePrinter):
 
     @staticmethod
     def transform_chain(payload: dict[str, Any]) -> str:
+        """Format the ordered transform calls inside the chain and include its attached scope."""
         name = _short_class_name(str(payload.get("class", "TransformChain")))
         ts = ", ".join(SignaturePrinter.calculator(i) for i in payload.get("transforms", ()))
         text = f"{name}({ts})"
@@ -426,18 +442,22 @@ class SignaturePrinter(_ValuePrinter):
 
     @staticmethod
     def constant_property(payload: dict[str, Any]) -> str:
+        """Show a constant property's stored value as a literal expression."""
         return SignaturePrinter.value(payload["value"])
 
     @staticmethod
     def calculator_value_property(payload: dict[str, Any]) -> str:
+        """Render the calculator supplying a property value directly as an expression."""
         return SignaturePrinter.calculator(payload["calculator"])
 
     @staticmethod
     def lambda_property(payload: dict[str, Any]) -> str:
+        """Represent a lambda property with a placeholder for its callable."""
         return "LambdaProperty(<function>)"
 
     @staticmethod
     def generic_calculator(payload: dict[str, Any]) -> str:
+        """Show the calculator's short class name and identity fields except its opaque ID."""
         name = _short_class_name(str(payload.get("class", "Calculator")))
         identity = payload.get("identity", {})
         if not identity or identity == {"opaque_id": identity.get("opaque_id")}:
@@ -516,6 +536,7 @@ class TreePrinter(_ValuePrinter):
 
     @staticmethod
     def array(payload: dict[str, Any]) -> str:
+        """Label an array node with its type and any nonempty shape."""
         cls_name = "SimArray" if payload.get("simarray") else "array"
         shape = tuple(payload.get("shape", ()))
         if not shape:
@@ -524,6 +545,7 @@ class TreePrinter(_ValuePrinter):
 
     @staticmethod
     def unsupported(payload: dict[str, Any]) -> str:
+        """Identify an unsupported tree payload by its short type name or a function marker."""
         name = _short_class_name(str(payload.get("class", "?")))
         return f"<unsupported {'fn' if name == 'function' else name}>"
 
@@ -550,10 +572,12 @@ class TreePrinter(_ValuePrinter):
 
     @staticmethod
     def transform_chain_head(payload: dict[str, Any]) -> str:
+        """Label the transform chain by its class without expanding individual transforms."""
         return _short_class_name(str(payload.get("class", "TransformChain")))
 
     @staticmethod
     def filter_op_head(payload: dict[str, Any]) -> str:
+        """Map a Boolean filter operation to its tree label, falling back to FilterOp."""
         op = payload.get("op")
         if not isinstance(op, str):
             return "FilterOp"
@@ -561,14 +585,17 @@ class TreePrinter(_ValuePrinter):
 
     @staticmethod
     def constant_property_head(payload: dict[str, Any]) -> str:
+        """Label a constant property node with its formatted value."""
         return TreePrinter.value(payload["value"])
 
     @staticmethod
     def calculator_value_property_head(payload: dict[str, Any]) -> str:
+        """Use the wrapped calculator's heading for a calculator-valued property."""
         return TreePrinter.calculator_head(payload["calculator"])
 
     @staticmethod
     def generic_head(payload: dict[str, Any]) -> str:
+        """Use the calculator's unqualified class name as its tree heading."""
         return _short_class_name(str(payload.get("class", "Calculator")))
 
     @staticmethod

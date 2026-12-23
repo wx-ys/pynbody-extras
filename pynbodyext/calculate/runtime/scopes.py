@@ -156,6 +156,7 @@ class ScopeSpec(InfoView):
         return make_node("chain_transforms", *self.transforms)
 
     def dependencies(self) -> list[CalculatorBase[Any, Any]]:
+        """List the scope's transforms in order followed by its optional filter."""
         deps: list[CalculatorBase[Any, Any]]
         deps = list(self.transforms)
         if self.filter is not None:

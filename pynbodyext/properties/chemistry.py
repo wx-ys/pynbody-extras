@@ -170,6 +170,7 @@ class ChemicalEvolution(PropertyBase[dict[str, Any]]):
                 raise ValueError("Solar mass ratios must be finite and positive.")
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
+        """Resolve individual age boundaries in Gyr and radial boundaries in kpc."""
         values = super().resolve_params(runtime)
         for name, target in (("age_edges", "Gyr"), ("radial_edges", "kpc")):
             if isinstance(values[name], (list, tuple)):
@@ -178,6 +179,7 @@ class ChemicalEvolution(PropertyBase[dict[str, Any]]):
         return values
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Compute radial element budgets and abundance gradients with optional stellar age bins."""
         pop = sim.star if params.family == "star" else sim.gas
         radial = _axis("radial_edges", params.radial_edges)
         coordinate = "rxy" if params.cylindrical else "r"

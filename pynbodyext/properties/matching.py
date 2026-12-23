@@ -136,7 +136,9 @@ def stratified_sample(
 
 @dataclass(frozen=True, slots=True)
 class ControlMatch:
-    """One requested draw. Offsets are control minus target in the original column units.
+    """Record a control drawn for one target.
+
+    Offsets are control minus target in the original column units.
 
     Attributes
     ----------

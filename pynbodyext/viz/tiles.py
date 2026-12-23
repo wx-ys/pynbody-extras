@@ -66,6 +66,7 @@ class TileProgress:
 
     @property
     def complete(self) -> bool:
+        """Report whether every detector tile has been flushed to the output file."""
         return self.completed == self.total
 
     def as_ref(self) -> ExternalFileRef:
@@ -382,9 +383,11 @@ class TileWindow:
     bands: dict[str, ImageData]
 
     def image(self, name: str) -> ImageData:
+        """Return the named scalar map for this detector window."""
         return self.images[name]
 
     def band(self, name: str) -> ImageData:
+        """Return the named band image for this detector window."""
         return self.bands[name]
 
     def pixel(self, x: int, y: int) -> tuple[int, int]:

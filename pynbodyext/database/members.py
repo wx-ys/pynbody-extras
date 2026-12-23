@@ -42,41 +42,50 @@ class Origin:
 
     @property
     def id(self) -> str:
+        """Return the database identifier of this selection origin."""
         return self._row.id
 
     @property
     def source_locator(self) -> tuple[str, ...]:
+        """Return the stored locator of the input on which this selection was made."""
         return tuple(json.loads(self._row.source_locator_json))
 
     @property
     def parent_origin_id(self) -> str | None:
+        """Return the recorded parent selection's origin ID or None for an unlinked selection."""
         return self._row.parent_origin_id
 
     @property
     def filter_signature(self) -> CalculatorSignature:
+        """Reconstruct the filter's calculator signature from its stored JSON."""
         return CalculatorSignature.from_json(self._row.filter_signature)
 
     @property
     def parameters(self) -> tuple[Any, ...]:
+        """Reconstruct the ordered parameter values resolved when the filter ran."""
         from pynbodyext.calculate.runtime.selection_observations import ResolvedParameter
 
         return tuple(ResolvedParameter.from_dict(p) for p in json.loads(self._row.parameters_json))
 
     @property
     def context(self) -> SelectionContext:
+        """Read the recorded particle frame and selection context for this origin."""
         self._database._check()
         with self._database._repo.session() as session:
             return read_context(session, self._row.context_json)
 
     @property
     def members(self) -> Members:
+        """Browse nested selections made from this specific origin."""
         return Members(member_from_origins(self._database, [self._row]))
 
     @property
     def used_by(self) -> Any:
+        """Find confirmed output versions that used this particular selection origin."""
         return member_from_origins(self._database, [self._row]).used_by
 
     def load(self, *, frame: str = "snapshot", location_id: int | None = None) -> Any:
+        """Reload this origin's particles in the requested frame from the selected input location."""
         return member_from_origins(self._database, [self._row]).load(frame=frame, location_id=location_id)
 
     def __repr__(self) -> str:
@@ -92,16 +101,19 @@ class Member(Input):
 
     @property
     def origin(self) -> Origin:
+        """Return the sole selection origin or raise ValueError if several origins share this member."""
         if len(self.origins) != 1:
             raise ValueError(f"ambiguous member origin; choose one of {[o.id for o in self.origins]}")
         return self.origins[0]
 
     @property
     def count(self) -> int:
+        """Return the recorded particle count of this exact selection without loading particles."""
         return self.origins[0]._row.particle_count
 
     @property
     def used_by(self) -> Any:
+        """Find saved outputs that used any of this member's origins across confirmed versions."""
         from .result_queries import used_by
 
         return used_by(self)
@@ -152,9 +164,11 @@ class MemberMatches(Sequence[Member]):
     @overload
     def __getitem__(self, index: slice) -> tuple[Member, ...]: ...
     def __getitem__(self, index: int | slice) -> Member | tuple[Member, ...]:
+        """Return one matched member by position or a tuple of members for a slice."""
         return self._members[index]
 
     def one(self) -> Member:
+        """Require exactly one matching origin and return the corresponding member."""
         if len(self) != 1:
             raise ValueError(f"expected one member origin, found {len(self)}: {[m.origin.id for m in self]}")
         return self._members[0]
@@ -225,11 +239,13 @@ class Members:
         return result
 
     def where(self, *, filter: Any = None, transform: Any = None, context: Any = None) -> MemberMatches:
+        """Find member origins matching a filter, transformation or recorded selection context."""
         return MemberMatches(
             member_from_origins(self._database, [row], key=key) for row, key in self._rows(filter, transform, context)
         )
 
     def __getitem__(self, selector: Any) -> Member:
+        """Resolve a selector to one registered particle set, retaining all matching origins."""
         selector = _selector(selector)
         rows = self._rows(selector)
         if not rows:
@@ -278,6 +294,7 @@ class Members:
         return member_from_origins(db, [row])
 
     def __iter__(self) -> Iterator[Member]:
+        """Iterate over registered members in selection-origin order, one entry per origin."""
         return iter(self.where())
 
     def __repr__(self) -> str:

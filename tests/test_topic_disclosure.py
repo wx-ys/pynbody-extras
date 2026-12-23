@@ -41,14 +41,12 @@ def test_each_measurement_family_discloses_a_worked_entry(subject):
     children = disclose(path, limit=100)["children"]
     assert children
     for child in children:
-        node = disclose(child["path"], limit=100)
+        node = disclose(child["path"], limit=100, level=2)
         entry = node["details"]["entry"]
         api = disclose(entry)
         assert api["path"] in {item["path"] for item in node["children"]}
-        zh = disclose(child["path"], lang="zh-CN")
-        assert zh["lang"] == "zh-CN" and zh["details"]["entry"] == entry
-        for details in (node["details"], zh["details"]):
-            assert details["input_kind"] and details["requires"] and details["check"]
+        details = node["details"]
+        assert details["input_kind"] and details["requires"] and details["check"]
         for level, source in [
             ("Inputs", "Parameters"),
             ("Definition", "Notes"),
@@ -58,21 +56,20 @@ def test_each_measurement_family_discloses_a_worked_entry(subject):
         ]:
             page = disclose(child["path"], section=level)
             assert page["content"] and page["content"] == disclose(entry, section=source)["content"]
-            localized = disclose(child["path"], lang="zh-CN", section=level)
-            assert localized["lang"] == "en" and localized["content"] == page["content"]
-            assert (localized["entry"], localized["source_section"]) == (entry, source)
+            assert page["lang"] == "en"
+            assert (page["entry"], page["source_section"]) == (entry, source)
         assert ">>>" in disclose(child["path"], section="Example")["content"]
 
 
 def test_reading_a_definition_in_parts_preserves_the_method_and_source():
     path = "measure/gas/flows"
-    result = disclose(path, lang="zh-CN")
-    assert "content" not in result
+    result = disclose(path, level=2)
+    assert "content" not in disclose(path)
     assert result["details"]["entry"] == "pynbodyext.properties.RadialMassFlux"
     parts = []
     offset = 0
     while True:
-        page = disclose(path, section="Definition", max_chars=61, start=offset, lang="zh-CN")
+        page = disclose(path, section="Definition", max_chars=61, start=offset)
         assert page["entry"] == result["details"]["entry"]
         assert page["source_section"] == "Notes" and page["lang"] == "en"
         parts.append(page["content"])
@@ -86,7 +83,7 @@ def test_reading_a_definition_in_parts_preserves_the_method_and_source():
 
 @pytest.mark.parametrize("path", WORKFLOWS)
 def test_action_branches_link_their_contracts(path):
-    node = disclose(path)
+    node = disclose(path, level=2)
     # Action nodes already have the independent stellar-disc example.
     extra = "Example" if path.startswith("compose/") else "Worked example"
     assert "Example" in node["sections"] and ">>>" in disclose(path, section=extra)["content"]
@@ -96,7 +93,7 @@ def test_action_branches_link_their_contracts(path):
 
 
 def test_index_preserves_bars_and_all_subjects():
-    assert disclose("measure/bars/peak/profile")["details"]["requires"] == ["A2", "angle2", "pattern_speed2"]
+    assert disclose("measure/bars/peak/profile", level=2)["details"]["requires"] == ["A2", "angle2", "pattern_speed2"]
     assert len({item["path"] for topic in TOPICS for item in disclose("measure/" + topic, limit=100)["children"]}) == 68
 
 
@@ -138,13 +135,21 @@ def test_supporting_examples_run_without_checkout_files(module, name):
     assert result.failed == 0 and result.attempted == len(test.examples)
 
 
+@pytest.fixture(scope="module")
+def workflows():
+    from scripts.disclosure_guides import guide_records
+
+    return guide_records()["docs/agent/workflows.md"]
+
+
 @pytest.mark.parametrize("subject", TOPICS)
-def test_subject_workflows_are_standalone_and_bilingual(subject):
+def test_subject_workflows_are_standalone_and_bilingual(subject, workflows):
+    page = disclose("measure/" + subject, section="Workflow")
+    assert page["lang"] == "en" and "next_start" not in page
+    assert page["content"] == workflows["en"]["sections"][subject]
     examples = []
     for lang in ("en", "zh-CN"):
-        page = disclose("measure/" + subject, section="Workflow", lang=lang)
-        assert page["lang"] == lang and "next_start" not in page
-        (code,) = re.findall(r"```python\n(.*?)```", page["content"], re.DOTALL)
+        (code,) = re.findall(r"```python\n(.*?)```", workflows[lang]["sections"][subject], re.DOTALL)
         examples.append(code)
     assert examples[0] == examples[1] and "assert " in examples[0]
     exec(compile(examples[0], subject, "exec"), {})

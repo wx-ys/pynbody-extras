@@ -128,6 +128,7 @@ class Post(Generic[In, Out], ABC):
         return self.process(value)
 
     def __call__(self, source: CalculatorBase[Any, In]) -> BoundPost[Out]:
+        """Bind this operation to a source calculator for later execution."""
         if not isinstance(source, CalculatorBase):
             raise TypeError("Post requires a Calculator source. Use op.apply(value) for measured data.")
         return self._node_type()(self.operation_id, self.version, _settings(self), source=cast("Any", source))
@@ -193,6 +194,7 @@ class BoundPost(PostprocessorBase[Out], Generic[Out]):
             raise ValueError("Incompatible post operation and node type")
 
     def process(self, value: Any) -> Out:
+        """Rebuild the bound operation at its recorded version and apply it to the measured value."""
         name, version = self._bound
         return _operation(name, version)(**self.settings).apply(value)
 

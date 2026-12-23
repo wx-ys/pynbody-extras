@@ -193,8 +193,9 @@ class ProfileInfo(StatsTool):
 
     @property
     def rss_used(self):
-        """
-        RSS used during the block (bytes). None if rss_start or rss_end is None.
+        """Return the change in resident memory during the block in bytes.
+
+        Return None if rss_start or rss_end is None.
         """
         if self.rss_start is not None and self.rss_end is not None:
             return self.rss_end - self.rss_start
@@ -303,6 +304,7 @@ class PerfStats(StatsTool):
         self._total_time = None
 
     def reset(self):
+        """Clear step timings, memory peaks and aggregate time and memory measurements."""
         self.steps.clear()
         self._step_peaks.clear()
         self._mem_start = None

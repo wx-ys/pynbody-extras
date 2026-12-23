@@ -326,12 +326,15 @@ class CalculatorBase(
         return self.execute(ctx, input)
 
     def materialize(self, ctx: ExecutionContext, value: TRaw) -> TRaw:
+        """Return the raw calculator result unchanged unless a subclass needs to materialize it."""
         return value
 
     def public_value(self, value: TRaw) -> TPublic:
+        """Expose the raw value as the public value by default."""
         return cast("TPublic", value)
 
     def materialize_public(self, ctx: ExecutionContext, value: TPublic) -> TPublic:
+        """Pass an already public value through without further materialization."""
         return value
 
 
@@ -413,6 +416,7 @@ class CombinedCalculator(CalculatorBase[tuple[Unpack[Ts]], tuple[Unpack[Ts]]], G
         return CombinedCalculator(self, other)
 
     def declared_dependencies(self) -> list[CalculatorBase[Any, Any]]:
+        """List the combined calculators in the order of their tuple outputs."""
         return list(self.items)
 
     def _repr_fields(self) -> list[tuple[str | None, Any]]:
@@ -422,5 +426,6 @@ class CombinedCalculator(CalculatorBase[tuple[Unpack[Ts]], tuple[Unpack[Ts]]], G
         return fields
 
     def execute(self, ctx: ExecutionContext, input: NodeInput) -> tuple[Unpack[Ts]]:
+        """Evaluate each child on the same input and return its public value in an ordered tuple."""
         with ctx.phase(self, "calculate"):
             return tuple(ctx.public_value(item, input) for item in self.items)

@@ -23,9 +23,9 @@ def sections(suffix):
 @pytest.mark.parametrize("action", ACTIONS)
 def test_action_example_is_language_independent_and_runs_in_isolation(action):
     def snippet(suffix):
-        lang = "zh-CN" if suffix else "en"
-        content = disclose(action, section="Example", lang=lang)["content"]
-        assert content == sections(suffix)[action].strip()
+        content = sections(suffix)[action].strip()
+        if not suffix:
+            assert content == disclose(action, section="Example")["content"]
         (block,) = re.findall(r"```python\n(.*?)```", content, flags=re.DOTALL)
         return block
 

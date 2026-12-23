@@ -30,6 +30,7 @@ class BinSubresultStore:
         self._cache: dict[tuple[str, ...], SubBinNDResult] = {}
 
     def values(self):
+        """Return a live view of the subset results held in this cache."""
         return self._cache.values()
 
     def measured_subsets(self):
@@ -41,10 +42,12 @@ class BinSubresultStore:
                 yield label.removeprefix(self._label + "/") if depth else label, sub
 
     def count(self) -> int:
+        """Count all subset paths cached on the root bin result."""
         root = self._owner.root
         return len(root._subresults._cache)
 
     def total_cached_arr(self) -> int:
+        """Sum the cached array counts for the root grid and all its cached subgrids."""
         root = self._owner.root
         total = root.cache.num_cached
         for subresult in root._subresults.values():
@@ -52,6 +55,7 @@ class BinSubresultStore:
         return total
 
     def get(self, subset: Any, *, token: str | None = None, label: str | None = None) -> SubBinNDResult:
+        """Resolve a subset by its full selection path, caching a new subgrid on first access."""
         cache = self._owner.root._subresults._cache
         token = token or self.subset_cache_key(subset)
         path = (*self._path, token)
@@ -63,10 +67,12 @@ class BinSubresultStore:
         return cache[path]
 
     def spawn(self, subset: Any) -> SubBinNDResult:
+        """Build a fresh subset result on the axes of the root grid."""
         owner = self._owner
         return owner._calculator._executor().spawn_result(owner.root, subset)
 
     def subset_cache_key(self, subset: Any) -> str:
+        """Identify the root simulation or hash the subset's ordered particle indices in that root."""
         root_sim = self._owner.root.sim
         if subset is root_sim:
             return "__root__"

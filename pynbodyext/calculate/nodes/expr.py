@@ -146,12 +146,15 @@ class ConstantProperty(PropertyBase[TValue]):
 
     @property
     def tree_label(self) -> str:
+        """Display the constant's representation in the dependency tree."""
         return f"Const({self._value!r})"
 
     def signature_payload(self) -> Mapping[str, Any] | None:
+        """Include the constant value in the calculator signature."""
         return {"value": self._value}
 
     def calculate(self, sim: Any, params: Any = None) -> TValue:
+        """Return the stored constant independently of the simulation."""
         return self._value
 
     def _repr_fields(self) -> list[tuple[str | None, Any]]:
@@ -205,9 +208,11 @@ class LambdaProperty(PropertyBase[TValue]):
         self._func = func
 
     def signature_payload(self) -> Mapping[str, Any] | None:
+        """Identify the expression's callable in the signature payload."""
         return {"func": self._func}
 
     def calculate(self, sim: Any, params: Any = None) -> TValue:
+        """Apply the stored callable to the current simulation."""
         return self._func(sim)
 
     def _repr_fields(self) -> list[tuple[str | None, Any]]:
@@ -230,6 +235,7 @@ class CalculatorValueProperty(PropertyBase[TValue], Generic[TValue]):
         self.calculator = calculator
 
     def declared_dependencies(self) -> list[CalculatorBase[Any, Any]]:
+        """Declare the wrapped calculator as the sole dependency."""
         return [self.calculator]
 
     def _repr_fields(self) -> list[tuple[str | None, Any]]:
@@ -240,15 +246,19 @@ class CalculatorValueProperty(PropertyBase[TValue], Generic[TValue]):
 
     @property
     def tree_label(self) -> str:
+        """Show the wrapped calculator's label in the dependency tree."""
         return self.calculator.tree_label
 
     def children(self) -> list[CalculatorBase[Any, Any]]:
+        """Delegate the dependency tree children to the wrapped calculator."""
         return self.calculator.children()
 
     def calculate(self, sim: Any, params: Any = None) -> Any:
+        """Reject direct calculation because the wrapped calculator needs the execution engine."""
         raise RuntimeError("CalculatorValueProperty must execute through the engine.")
 
     def execute(self, ctx: ExecutionContext, input: NodeInput) -> Any:
+        """Read the wrapped calculator's public value on the current input."""
         with ctx.phase(self, "calculate"):
             return ctx.public_value(self.calculator, input)
 
@@ -316,13 +326,16 @@ class OpProperty(PropertyBase[Any]):
 
     @property
     def tree_label(self) -> str:
+        """Label the operation with its display symbol or its registered name."""
         symbol = _OP_TREE_SYMBOLS.get(self.op_name, self.op_name)
         return f"OpProperty({symbol})"
 
     def signature_payload(self) -> Mapping[str, Any] | None:
+        """Record the operation name separately from the operand dependencies."""
         return {"op_name": self.op_name}
 
     def declared_dependencies(self) -> list[CalculatorBase[Any, Any]]:
+        """List the operation's operand calculators in evaluation order."""
         deps: list[CalculatorBase[Any, Any]] = []
         deps.extend(self.operands)
         return deps
@@ -334,9 +347,11 @@ class OpProperty(PropertyBase[Any]):
         return fields
 
     def calculate(self, sim: Any, params: Any = None) -> Any:
+        """Reject direct calculation because the engine must evaluate the operands."""
         raise RuntimeError("OpProperty must execute through the engine.")
 
     def execute(self, ctx: ExecutionContext, input: NodeInput) -> Any:
+        """Apply arithmetic, comparison or clipping to the operands' public values."""
         func_map: dict[str, Callable[[Any, Any], Any]] = {
             "add": operator.add,
             "mul": operator.mul,

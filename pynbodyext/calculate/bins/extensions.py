@@ -390,18 +390,23 @@ class BinExtensionRegistry:
     def register_transform(
         self, name: str, func: Callable[[np.ndarray], np.ndarray], *, overwrite: bool = False
     ) -> None:
+        """Register a named array transform for statistic pipelines with optional replacement."""
         register_pipeline_transform(name, func, overwrite=overwrite)
 
     def register_derived(self, owner_cls: type, fn: Any = None, **kwargs: Any) -> Any:
+        """Register a derived field for a grid class using its derived field registry."""
         return self.derived.register(owner_cls, fn, **kwargs)
 
     def get_derived_spec(self, owner: BinNDResult, key: Any) -> BinDerivedSpec | None:
+        """Look up a derived query definition by name for the given grid."""
         return self.derived.get(owner, key.name if isinstance(key, BinQuery) else key)
 
     def property_keys(self, owner: BinNDResult) -> list[str]:
+        """List the derived field keys registered for this grid."""
         return self.derived.keys(owner)
 
     def query_scope(self, owner: BinNDResult, key: Any) -> str:
+        """Return a derived query's declared scope or default to the current particles."""
         spec = self.get_derived_spec(owner, key)
         return spec.scope if spec is not None else "particles"
 

@@ -588,7 +588,9 @@ class CardRenderer(Protocol):
     >>> assert "mass" in renderer.card(Card("mass"))
     """
 
-    def card(self, card: Card) -> str: ...
+    def card(self, card: Card) -> str:
+        """Render a style-neutral card in this renderer's HTML dialect."""
+        ...
 
 
 class _BlockDispatch:
@@ -603,6 +605,7 @@ class _BlockDispatch:
         def section(self, block: Section) -> str: ...
 
     def block(self, block: Block) -> str:
+        """Dispatch one supported card block to its renderer and reject unknown block types."""
         if isinstance(block, Fields):
             return self.fields(block)
         if isinstance(block, Table):
@@ -616,6 +619,7 @@ class _BlockDispatch:
         raise TypeError(f"unsupported card block: {type(block)!r}")
 
     def blocks(self, blocks: Sequence[Block]) -> str:
+        """Concatenate rendered blocks in document order."""
         return "".join(self.block(block) for block in blocks)
 
 
@@ -640,6 +644,7 @@ class RichRenderer(_BlockDispatch):
         return " ".join(f"{self.css_prefix}-{name}" for name in names)
 
     def fragment(self, value: Fragment) -> str:
+        """Format text, code, badges or groups of fragments with notebook styling."""
         if isinstance(value, Badge):
             tone = value.tone if value.tone in BADGE_TONES else "neutral"
             return f"<span class='{self._cls('badge', f'badge-{tone}')}'>{html_escape(value.text)}</span>"
@@ -658,6 +663,7 @@ class RichRenderer(_BlockDispatch):
         )
 
     def fields(self, block: Fields, *, scroll: bool = True) -> str:
+        """Lay out escaped field labels and formatted values in an optionally scrollable grid."""
         names = ["table"] + (["table-nowrap"] if block.nowrap else []) + (["monospace"] if block.monospace else [])
         body = "".join(
             f"<div class='{self._cls('kv-row')}'>"
@@ -670,6 +676,7 @@ class RichRenderer(_BlockDispatch):
         return self._scroll(html, block.min_width) if scroll and (block.nowrap or block.min_width) else html
 
     def table(self, block: Table) -> str:
+        """Arrange headers and formatted cells in a styled grid with one column per header."""
         names = ["data-table"]
         names += ["data-table-nowrap"] if block.nowrap else []
         names += ["monospace"] if block.monospace else []
@@ -688,6 +695,7 @@ class RichRenderer(_BlockDispatch):
         return self._scroll(html, block.min_width)
 
     def metrics(self, block: Metrics) -> str:
+        """Render labelled metrics in a grid or a horizontally scrollable strip."""
         body = "".join(
             f"<div class='{self._cls('metric')}'>"
             f"<div class='{self._cls('metric-label')}'>{html_escape(label)}</div>"
@@ -700,9 +708,11 @@ class RichRenderer(_BlockDispatch):
         return f"<div class='{self._cls('metric-grid')}'>{body}</div>"
 
     def pre(self, block: Pre) -> str:
+        """Escape preformatted text and wrap it in the notebook's styled preformatted block."""
         return f"<pre class='{self._cls('pre')}'>{html_escape(block.text)}</pre>"
 
     def section(self, block: Section) -> str:
+        """Render nested blocks under a heading or a collapsible summary."""
         body = self.blocks(block.blocks)
         if block.collapsible:
             open_attr = " open" if block.open else ""
@@ -716,6 +726,7 @@ class RichRenderer(_BlockDispatch):
         )
 
     def card(self, card: Card) -> str:
+        """Render the card title, rows and blocks with the notebook stylesheet."""
         rows = self.fields(Fields(card.rows), scroll=False) if card.rows else ""
         return (
             f"{HTML_STYLE}"
@@ -750,6 +761,7 @@ class SimpleRenderer(_BlockDispatch):
     code_max_length = 40
 
     def fragment(self, value: Fragment) -> str:
+        """Escape a value for plain HTML and mark badges, code and short scalars as inline code."""
         if isinstance(value, (Badge, Code)):
             return f"<code>{html_escape(value.text)}</code>"
         if isinstance(value, tuple):
@@ -760,28 +772,34 @@ class SimpleRenderer(_BlockDispatch):
         return html_escape(text)
 
     def fields(self, block: Fields) -> str:
+        """Render field names as row headers beside their values in a two-column HTML table."""
         body = "".join(f"<tr><th>{html_escape(key)}</th><td>{self.fragment(value)}</td></tr>" for key, value in block.rows)
         return f"<table><tbody>{body}</tbody></table>"
 
     def table(self, block: Table) -> str:
+        """Render escaped headers and formatted rows in a plain HTML table."""
         head = "".join(f"<th>{html_escape(header)}</th>" for header in block.headers)
         body = "".join("<tr>" + "".join(f"<td>{self.fragment(v)}</td>" for v in row) + "</tr>" for row in block.rows)
         return f"<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>"
 
     def metrics(self, block: Metrics) -> str:
+        """Render metric names and their values in two rows of a plain HTML table."""
         head = "".join(f"<th>{html_escape(label)}</th>" for label, _ in block.items)
         body = "".join(f"<td>{self.fragment(value)}</td>" for _, value in block.items)
         return f"<table><thead><tr>{head}</tr></thead><tbody><tr>{body}</tr></tbody></table>"
 
     def pre(self, block: Pre) -> str:
+        """Wrap escaped text in a plain HTML preformatted block."""
         return f"<pre>{html_escape(block.text)}</pre>"
 
     def section(self, block: Section) -> str:
+        """Inline sections without an attribute and leave attribute-backed details to the card's hints."""
         if block.attr:
             return ""  # listed under the card as a drill-down attribute
         return f"<h5>{html_escape(block.title)}</h5>{self.blocks(block.blocks)}"
 
     def drilldowns(self, card: Card) -> str:
+        """List the card's detail attributes as inline code, or return an empty string when none exist."""
         attrs = card.drilldown_attrs()
         if not attrs:
             return ""
@@ -789,6 +807,7 @@ class SimpleRenderer(_BlockDispatch):
         return f"<p><strong>Details:</strong> {names}</p>"
 
     def card(self, card: Card) -> str:
+        """Render a basic HTML card with headings, tables and attribute hints for further details."""
         rows = self.fields(Fields(card.rows)) if card.rows else ""
         return f"<h4>{html_escape(card.title)}</h4>{rows}{self.blocks(card.blocks)}{self.drilldowns(card)}"
 

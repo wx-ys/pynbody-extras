@@ -331,4 +331,5 @@ class WrapBox(TransformBase[WrapTransformation]):
         normalize_convention(self.convention)
 
     def build_handle(self, sim: Any, target: Any, params: Any = None) -> WrapTransformation:
+        """Wrap target positions using the resolved box size and return a reversible transformation."""
         return WrapTransformation(target, boxsize=params.boxsize, convention=self.convention)

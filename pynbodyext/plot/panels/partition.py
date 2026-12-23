@@ -65,6 +65,7 @@ class Partition(Generic[_P]):
     colorbars: dict[str, Colorbar] = field(default_factory=dict)
 
     def __getitem__(self, key: str) -> _P:
+        """Return the layer registered under this partition's display key."""
         return self._layers[key]
 
     @property
@@ -73,18 +74,22 @@ class Partition(Generic[_P]):
 
     @property
     def ax(self) -> Any:
+        """Return the Matplotlib axes shared by all layers of the partition."""
         return self._reference.ax
 
     @property
     def figure(self) -> Any:
+        """Return the figure containing the partition's shared axes."""
         return self.ax.figure
 
     @property
     def artists(self) -> dict[str, Any]:
+        """Map each layer ID to its corresponding Matplotlib artist."""
         return {key: layer.artist for key, layer in self._layers.items()}
 
     @property
     def indicator(self) -> Any:
+        """Return the inset indicator associated with the partition's reference layer."""
         return self._reference.indicator
 
     def colorbar(

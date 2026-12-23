@@ -80,6 +80,7 @@ class ShiftPosTo(TransformBase[GenericTranslation]):
         self.mode = mode
 
     def build_handle(self, sim, target, params=None):
+        """Subtract the resolved centre from target positions and return a reversible translation."""
         cen = params.mode
         return GenericTranslation(target, "pos", -cen, description=f"PosToCenter_{self.description}")
 
@@ -149,5 +150,6 @@ class ShiftVelTo(TransformBase[GenericTranslation]):
         self.mode = mode
 
     def build_handle(self, sim, target, params=None):
+        """Subtract the resolved bulk velocity from target velocities and return a reversible translation."""
         vcen = params.mode
         return GenericTranslation(target, "vel", -vcen, description=f"VelToCenter_{self.description}")

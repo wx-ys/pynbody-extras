@@ -192,12 +192,14 @@ class Catalogues:
         raise ValueError("ambiguous catalogue; select snap.catalogues[name] or set a default")
 
     def __iter__(self) -> Any:
+        """Iterate over the catalogues registered for this snapshot."""
         return iter([Catalogue(self._snapshot._database, row.id) for row in self._rows()])
 
     def __len__(self) -> int:
         return len(self._rows())
 
     def __getitem__(self, key: str) -> Catalogue:
+        """Resolve an exact catalogue key first, falling back to an unambiguous catalogue name."""
         rows = self._rows()
         exact = [row for row in rows if row.identity_key == key]
         matches = exact or [row for row in rows if row.catalogue_id == key]
@@ -228,18 +230,22 @@ class Catalogue:
 
     @property
     def key(self) -> str:
+        """Return the full identity key for this catalogue registration."""
         return self._row.identity_key
 
     @property
     def name(self) -> str:
+        """Return the catalogue identifier supplied at registration."""
         return self._row.catalogue_id
 
     @property
     def halos(self) -> Halos:
+        """Browse registered host halos in this catalogue."""
         return Halos(self)
 
     @property
     def subhalos(self) -> Halos:
+        """Browse subhalos across all hosts in this catalogue."""
         return Halos(self, kind="subhalo")
 
     def __repr__(self) -> str:
@@ -312,6 +318,7 @@ class Halos:
         return (Halo(self._catalogue, row.id, _number(row.typed_object_key), kind=self._kind) for row in rows)
 
     def __iter__(self) -> Iterator[Halo]:
+        """Iterate over matching catalogue handles without loading their particles."""
         return self._page()
 
     def _iter_handles(self, page_size: int) -> Iterator[Halo]:
@@ -324,6 +331,7 @@ class Halos:
             after_id = page[-1].object_id
 
     def __getitem__(self, number: Any) -> Halo:
+        """Look up a halo or subhalo by its typed catalogue number within the current host scope."""
         typed_object_key(number)
         db = self._catalogue._database
         db._check()
@@ -523,6 +531,7 @@ class Halo(Input):
 
     @property
     def key(self) -> str:
+        """Combine the catalogue key, object kind and typed object number into a lookup key."""
         return self._key_for(self.catalogue.key)
 
     def _key_for(self, catalogue_key: str) -> str:
@@ -530,6 +539,7 @@ class Halo(Input):
 
     @property
     def object_locator(self) -> tuple[str, ...]:
+        """Identify this object by database, catalogue, kind and typed object number."""
         return catalogue_locator(
             self._database.database_id, self.catalogue.key, self.kind, typed_object_key(self.number)
         )
@@ -543,6 +553,7 @@ class Halo(Input):
 
     @property
     def host_locator(self) -> tuple[str, ...] | None:
+        """Return the host's database-qualified object locator or None if no host is linked."""
         host = self.host
         return None if host is None else host.object_locator
 
@@ -556,10 +567,12 @@ class Halo(Input):
 
     @property
     def name(self) -> str:
+        """Return the display name formed from the object kind and catalogue number."""
         return f"{self.kind} {self.number}"
 
     @property
     def input_id(self) -> int:
+        """Return the bound input row ID or raise ValueError if membership is still unmaterialized."""
         binding = self._binding()
         if binding is None:
             raise ValueError("halo has no exact input until its membership is materialized")
@@ -567,10 +580,12 @@ class Halo(Input):
 
     @property
     def subhalos(self) -> Halos:
+        """Browse subhalos registered under this host only."""
         return Halos(self.catalogue, kind="subhalo", host_id=self.object_id)
 
     @property
     def results(self) -> _HaloResults:
+        """Browse results associated with this catalogue object's particle membership."""
         return _HaloResults(self)
 
     def _bound(self) -> Input | None:
@@ -636,6 +651,7 @@ class Halo(Input):
         return Input(db, data.id)
 
     def load(self, *, location_id: int | None = None) -> Any:
+        """Load the object's particles from the chosen location, recording the binding if needed."""
         return self._materialized().load(location_id=location_id)
 
     def __repr__(self) -> str:

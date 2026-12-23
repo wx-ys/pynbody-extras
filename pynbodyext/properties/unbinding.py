@@ -95,6 +95,7 @@ class IterativeUnbinding(PropertyBase[dict[str, Any]]):
             raise ValueError("max_iterations must be a positive integer.")
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Iteratively remove all particles with nonnegative specific energy from the current bound candidate."""
         if not _real_scalar(params.softening) or not 0 <= params.softening < np.inf:
             raise ValueError("softening must be a finite nonnegative scalar length.")
         mass = gas_scalar(sim, "mass", "Msol")

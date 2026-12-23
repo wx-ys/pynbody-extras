@@ -110,6 +110,7 @@ class Turbulence(PropertyBase[dict[str, SimArray]]):
             raise ValueError("sound_speed_field must be a nonempty field name or None.")
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, SimArray]:
+        """Decompose the velocity gradient into divergence, vorticity and shear and optionally compute Mach numbers."""
         xyz, scale = coordinates(sim, params.box_size)
         vel = _physical(sim, "vel", "km s^-1")
         grad = _gradients(xyz, vel, params.neighbours, params.box_size) / scale
@@ -185,6 +186,7 @@ class FieldGradients(PropertyBase[dict[str, SimArray]]):
         record_init_value(self, "fields", self.fields)
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, SimArray]:
+        """Fit local spatial gradients of scalar or vector fields from nearby particles."""
         xyz, scale = coordinates(sim, params.box_size)
         columns = []
         for name, target in params.fields.items():
@@ -283,6 +285,7 @@ class LocalGasDynamics(PropertyBase[dict[str, Any]]):
                 _check_names(name)
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Estimate local sources of vorticity and optionally compare pressure forces with acceleration."""
         if len(sim.gas) != len(sim):
             raise ValueError("Select gas before measuring local fluid dynamics.")
         floor = np.asarray(params.min_acceleration)
@@ -445,9 +448,11 @@ class VelocityStructureFunction(PropertyBase[dict[str, np.ndarray]]):
         check_integer(self.order, "order")
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
+        """Resolve pair separation bin edges in the current position units."""
         return resolve_shell_params(runtime, super().resolve_params(runtime), "separation_edges")
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, np.ndarray]:
+        """Accumulate total, longitudinal and transverse velocity increment moments by pair separation."""
         edges = _boundaries(params.separation_edges, "separation_edges")
         if len(edges) < 2 or edges[0] < 0:
             raise ValueError("separation_edges must contain at least two nonnegative lengths.")

@@ -131,6 +131,7 @@ def api_records() -> dict[str, dict]:
             signature, params = _signature(obj, receiver, row["parameters"])
         records[key] = {
             "summary": row["summary"],
+            "implemented_by": source,
             "documentation": row["documentation"],
             "role": row["role"],
             "visibility": row["visibility"],

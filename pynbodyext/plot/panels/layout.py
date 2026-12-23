@@ -62,6 +62,7 @@ class PanelGrid(Generic[_P]):
     colorbars: dict[str, Any]
 
     def __getitem__(self, name: str) -> _P:
+        """Return the panel registered under the requested display ID."""
         return self._panels[name]
 
     @property

@@ -98,7 +98,10 @@ class VoronoiData(Measurement):
 
     @classmethod
     def from_fields(cls, sites: Any, *, boxsize: Any = None, **fields: Any) -> Self:
-        """Copy one scalar per site. Bare coordinates and box lengths are in kpc."""
+        """Copy one scalar per site.
+
+        Bare coordinates and box lengths are in kpc.
+        """
         names = field_names(tuple(fields))
         xyz, side = prepare_sites(sites, boxsize)
         data = cls(

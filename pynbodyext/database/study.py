@@ -203,11 +203,13 @@ class Studies:
         self._database_id = database_id
 
     def __iter__(self) -> Any:
+        """Iterate over saved study names in ascending order."""
         self._database._check()
         with self._database._repo.session() as session:
             return iter(list(session.scalars(select(StudyName.name).order_by(StudyName.name))))
 
     def __getitem__(self, name: str) -> Study:
+        """Load a named study after verifying its definition digest and database ownership."""
         self._database._check()
         with self._database._repo.session() as session:
             row = session.execute(
@@ -244,6 +246,7 @@ class Study:
         *,
         timeline: Timeline | None = None,
     ) -> Study:
+        """Freeze the ordered object references and named calculation signatures with an optional timeline."""
         database_id = db._study_namespace()
         refs = tuple(_study_row(db, database_id, source)[0] for source in objects)
         columns = []
@@ -294,14 +297,17 @@ class Study:
 
     @property
     def objects(self) -> tuple[ObjectRef, ...]:
+        """Return the ordered object references fixed by the study definition."""
         return self._definition.objects
 
     @property
     def calculations(self) -> Mapping[str, CalculatorSignature]:
+        """Return a read-only mapping from study column labels to calculator signatures."""
         return self._definition.calculations
 
     @property
     def definition_id(self) -> str:
+        """Return the digest identifying this frozen study definition."""
         return self._definition.id
 
     def _check_bindings(self, signatures: Mapping[str, CalculatorSignature]) -> None:

@@ -573,7 +573,10 @@ class View:
     def apply(
         self, value: VolumeData | VoronoiData | VoronoiVolume | JointScene, *, batch_size: int = 4096
     ) -> Observation:
-        """Share ray segments for all fields and optional RGB. Stars affect only the render."""
+        """Share ray segments for all fields and optional RGB.
+
+        Stars affect only the render.
+        """
         self._check_outputs()
         if not is_integer(batch_size, 1):
             raise ValueError("batch_size must be a positive integer.")

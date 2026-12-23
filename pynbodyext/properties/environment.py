@@ -196,6 +196,7 @@ class NeighbourDensity(PropertyBase[dict[str, Any]]):
     projection: str | None = Param.static(default=None, kw_only=True)
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Estimate tracer density and overdensity from the distance to each tracer's kth neighbour."""
         return neighbour_density(
             sim["pos"],
             params.k,
@@ -257,6 +258,7 @@ class CenterOffset(PropertyBase[dict[str, Any]]):
     density_field: str = Param.static(default="rho", kw_only=True)
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Measure the separation between the gas density peak and the supplied centre or potential minimum."""
         center = peak = np.full(3, np.nan)
         if params.reference is not None:
             center = _vector(params.reference, "reference")
@@ -398,6 +400,7 @@ class SatelliteEnvironment(PropertyBase[dict[str, Any]]):
     temperature_field: str = Param.static(default="temp", kw_only=True)
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Measure local gas density, relative motion and ram pressure around the moving satellite."""
         outer = _positive(params.radius, "radius")
         inner = params.inner_radius
         if np.ndim(inner) or not 0 <= inner < outer:

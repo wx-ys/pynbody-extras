@@ -17,6 +17,7 @@ from scripts import bar_discovery as bars
 from scripts.disclosure_api import api_records
 from scripts.disclosure_guides import guide_records
 from scripts.disclosure_matrices import add_matrices, make_route
+from scripts.disclosure_registry import registration_summary
 
 TARGET = ROOT / "pynbodyext/_disclosure.json.gz"
 ACTIONS = ("measure", "compose", "derive", "calculator", "native")
@@ -116,6 +117,7 @@ def _registries(nodes: dict, aliases: dict) -> str:
             key = parent + "/" + name
             nodes[parent]["children"].append(key)
             leaf = {"kind": "registration", "title": name, "details": metadata}
+            leaf["summary"] = registration_summary(group, name, metadata, nodes, aliases)
             if isinstance(metadata, dict) and metadata.get("implementation") in aliases:
                 leaf["children"] = [aliases[metadata["implementation"]]]
             nodes[key] = leaf
@@ -131,12 +133,9 @@ def _actions(nodes: dict, guides: dict, aliases: dict) -> None:
         references=["api", "registry", "guides", "examples", "docs/agent/disclosure.md"],
     )
     nodes[""]["hint"] = (
-        'Try disclose(query="quantity + input", routes=True, limit=3). Follow a path for the signature and checks. '
-        "Use fields/checks on that overview only. Read one section separately."
-    )
-    nodes[""]["zh-CN"]["hint"] = (
-        '先用 disclose(query="物理量 输入类型", routes=True, limit=3)，再按 path 查签名和前提。'
-        "仅在路径概览提交 fields/checks，另用 section 取正文。"
+        'Try disclose(query="quantity + input", routes=True, limit=3). Open path with level=2 for contracts '
+        "(fields/checks optional), 3 science, 4 examples, 5 implementation. L0 names, L1 summaries by default. "
+        'Or read one section separately. Use disclose("api", compact=True) for a dictionary, role to filter.'
     )
     links = {
         "measure": [
@@ -423,11 +422,17 @@ def build() -> dict:
     _contracts(nodes, aliases)
     _bars(nodes, aliases)
     add_matrices(nodes, aliases, SUBJECTS, ROOT / "docs/agent/matrices")
+    # Validate paired contributor sources above, but only ship English records.
     for key, node in nodes.items():
+        node.pop("zh-CN", None)
+        if "keywords" in node:
+            node["keywords"] = [s for s in node["keywords"] if not re.search(r"[\u3400-\u9fff]", s)]
+        if node.get("visibility") == "member" and not node["summary"].strip():
+            raise ValueError(f"Missing member summary: {key}")
         for child in node.get("children", []) + node.get("references", []):
             if child not in nodes:
                 raise ValueError(f"Broken disclosure link {key} -> {child}")
-    return {"schema_version": 1, "package_version": version, "nodes": nodes, "aliases": aliases}
+    return {"schema_version": 2, "package_version": version, "nodes": nodes, "aliases": aliases}
 
 
 def main() -> None:

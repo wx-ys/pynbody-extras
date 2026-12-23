@@ -565,6 +565,7 @@ class ChunkedProfile(PropertyBase[dict[str, Any]]):
         record_init_value(self, "fields", self.fields)
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Accumulate fixed-bin profile statistics over successive chunks of the selected particles."""
         keys = _required(params.axes, params.fields, params.weight_field)
         chunks = iter_particle_chunks(sim, keys, chunk_size=params.chunk_size)
         return chunked_profile(

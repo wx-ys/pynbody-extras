@@ -200,7 +200,10 @@ class Panel:
         return replace(self, ax=child, artist=artist, image=image, indicator=mark)
 
     def scalebar(self, length: Any, *, loc: str = "lower right", **kwargs: Any) -> Any:
-        """Add a physical horizontal scale. Bare lengths use the displayed x unit."""
+        """Add a physical horizontal scale.
+
+        Bare lengths use the displayed x unit.
+        """
         from mpl_toolkits.axes_grid1.anchored_artists import AnchoredSizeBar
 
         width = self._length(length)
@@ -217,7 +220,10 @@ class Panel:
         return bar
 
     def aperture(self, radius: Any, *, center: Any = (0, 0), **kwargs: Any) -> Any:
-        """Draw a projected circular aperture. Bare detector coordinates use the displayed length unit."""
+        """Draw a projected circular aperture.
+
+        Bare detector coordinates use the displayed length unit.
+        """
         from matplotlib.patches import Circle
 
         r = self._length(radius)
@@ -265,7 +271,10 @@ class Panel:
     def vectors(
         self, u: str | ImageData, v: str | ImageData, w: str | ImageData | None = None, *, step: int = 1, **kwargs: Any
     ) -> Any:
-        """Draw arrows every step pixels. Pass two screen components or three xyz maps with common support."""
+        """Draw arrows every step pixels.
+
+        Pass two screen components or three xyz maps with common support.
+        """
         if isinstance(step, bool) or not isinstance(step, (int, np.integer)) or step < 1:
             raise ValueError("Use a positive integer spacing in pixels.")
         dx, dy = self._components(u, v, w)

@@ -170,6 +170,7 @@ class ParticleExtrema(PropertyBase[dict[str, Any]]):
         record_init_value(self, "fields", self.fields)
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Sample all requested fields at the same extremal particle in each bin or clump."""
         if not isinstance(params.groups, BinNDResult) and not isinstance(self.groups, ParticleClumps):
             raise ValueError("Supply bins or ParticleClumps.")
         with sim.lazy_derive_off:
@@ -240,6 +241,7 @@ class ConditionalDistribution(PostprocessorBase[dict[str, Any]]):
     numerator: str | None = None
 
     def process(self, value: Any) -> dict[str, Any]:
+        """Build a conditional distribution along one axis from additive grid totals."""
         axis = self.axis
         edges = None
         if isinstance(value, Mapping):

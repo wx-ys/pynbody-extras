@@ -196,6 +196,7 @@ class Sightline(PropertyBase[dict[str, Any]]):
             raise ValueError("magnetic_unit requires magnetic_field.")
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
+        """Resolve the segment endpoints in kpc and optional velocity channel edges in km/s."""
         values = super().resolve_params(runtime)
         for name in ("start", "end"):
             _resolve_sequence(runtime, values, name, "kpc")
@@ -203,6 +204,7 @@ class Sightline(PropertyBase[dict[str, Any]]):
         return values
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Integrate intersected gas kernels along the segment for species columns or electron diagnostics."""
         if len(sim.gas) != len(sim):
             raise ValueError("Select gas before measuring a sightline.")
         result, direction, index, kernel = _chords(sim, params)

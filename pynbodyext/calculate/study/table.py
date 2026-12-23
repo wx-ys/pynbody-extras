@@ -58,19 +58,23 @@ class SavedResultRef:
 
     @property
     def cache_key(self) -> str:
+        """Return the underlying result receipt's cache key."""
         return self.record_ref.cache_key
 
     @property
     def version_id(self) -> str:
+        """Return the specific saved version ID pinned by this receipt."""
         version = self.record_ref.version_id
         assert version is not None
         return version
 
     def as_dict(self) -> dict[str, Any]:
+        """Export the database ID and the pinned result receipt in a dictionary."""
         return {"database_id": self.database_id, "record_ref": json.loads(self.record_ref.to_json())}
 
     @classmethod
     def from_dict(cls, data: Any) -> SavedResultRef:
+        """Reconstruct a pinned result reference in its owning database namespace."""
         data = json_object(data, "database_id record_ref")
         return cls(data["database_id"], read_record_ref(data["record_ref"]))
 
@@ -114,16 +118,19 @@ class StudyCell:
 
     @property
     def has_value(self) -> bool:
+        """Report whether the cell succeeded, including a successful result of None."""
         return self.status == "succeeded"
 
     @property
     def value(self) -> Any:
+        """Copy the successful cell value or raise ValueError if the cell did not succeed."""
         if not self.has_value:
             raise ValueError(f"Study cell has no value (status={self.status})")
         return deepcopy(self._value)
 
     @property
     def error(self) -> ErrorInfo | None:
+        """Return an independent copy of the study cell's recorded error information."""
         return deepcopy(self._error)
 
     def _validate(self, origin: str, mode: str | None, obj: ObjectRef, calculator_hash: str) -> None:
@@ -225,9 +232,11 @@ class StudyRow:
     object: ObjectRef
 
     def cell(self, label: str) -> StudyCell:
+        """Look up the full study cell for this object and column label."""
         return self._table._cells[self.object.key, label]
 
     def __getitem__(self, label: str) -> Any:
+        """Return a copy of the successful measurement for this row and column label."""
         return self.cell(label).value
 
 
@@ -308,15 +317,18 @@ class StudyTable:
 
     @property
     def definition_id(self) -> str:
+        """Return the identifier of the underlying study definition, independent of visible rows."""
         return self._definition.id
 
     @property
     def objects(self) -> tuple[ObjectRef, ...]:
+        """Return the visible object references in their original definition order."""
         shown = set(self._rows)
         return tuple(obj for obj in self._definition.objects if obj.key in shown)
 
     @property
     def calculations(self) -> Mapping[str, CalculatorSignature]:
+        """Expose the study definition's read-only mapping of column labels to calculator signatures."""
         return self._definition.calculations
 
     @property
@@ -372,9 +384,11 @@ class StudyTable:
         return RedshiftAlignment(left, right, tuple(matches))
 
     def __iter__(self) -> Iterator[StudyRow]:
+        """Iterate over the visible study rows in definition order."""
         return (StudyRow(self, obj) for obj in self.objects)
 
     def __getitem__(self, obj_or_ref: Any) -> StudyRow:
+        """Find a visible study row by exact object identity and locator in this database."""
         database_id, key, locator = _object_address(obj_or_ref)
         if database_id != self._definition.database_id:
             raise ValueError("object belongs to another database")

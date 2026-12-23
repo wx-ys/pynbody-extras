@@ -155,6 +155,7 @@ def _weight_column(weight: Any, size: int) -> Any:
 
 
 def weight_cache_token(weight: str | Callable[[Any], Any] | Any | None) -> Any:
+    """Key a weight by field name, callable identity or a digest of array values and units."""
     if weight is None or isinstance(weight, str):
         return weight
     if callable(weight):
@@ -168,6 +169,7 @@ def weight_cache_token(weight: str | Callable[[Any], Any] | Any | None) -> Any:
 
 
 def callable_cache_token(query: Any) -> Any:
+    """Use a query's callable signature method when available and otherwise track its identity."""
     if isinstance(query, CalculatorBase):
         return query.signature()
     signature = getattr(query, "signature", None)
@@ -256,6 +258,7 @@ class StatPipeline:
         weight: str | Callable[[Any], Any] | Any | None = None,
         query_key: str | None = None,
     ) -> BinsArray:
+        """Resolve a cached or newly computed reduction of the transformed field with optional weights."""
         from .statistics import PIPELINE_PARSER, Median, Percentile, prepare_statistic
 
         stat_key = terminal_stat.key
@@ -458,11 +461,13 @@ class DensityResolver:
 
     @staticmethod
     def canonical(base_field: str) -> str:
+        """Normalize a density query to the field's sum followed by the density suffix."""
         if base_field.endswith(".sum"):
             return f"{base_field}.density"
         return f"{base_field}.sum.density"
 
     def resolve(self, key: str, base_field: str) -> BinsArray:
+        """Reuse or compute the bin sum divided by the bin measure under its canonical density key."""
         canonical_key = self.canonical(base_field)
         cache_key = DerivedKey("derived", canonical_key)
         cached = self._cache.get(cache_key)

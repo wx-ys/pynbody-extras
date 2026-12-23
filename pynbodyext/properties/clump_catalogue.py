@@ -267,6 +267,7 @@ class ClumpCatalogue(PropertyBase[dict[str, Any]]):
             raise ValueError("Supply a nonempty temperature_field or None.")
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
+        """Recover the grouping box size in kpc when the source specifies it but its result omits it."""
         values = super().resolve_params(runtime)
         # Only older periodic trees lack the resolved box. Resolve their
         # original parameter without mutating a shared or stored result.
@@ -280,6 +281,7 @@ class ClumpCatalogue(PropertyBase[dict[str, Any]]):
         return values
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Measure particle groups on the original selection and flag groups passing the catalogue cuts."""
         groups = params.source
         density_field = cast("ParticleClumps", self.source).density_field
         box = float(groups["box_size"].in_units("kpc")) if "box_size" in groups else None
@@ -524,6 +526,7 @@ class GridClumpCatalogue(PostprocessorBase[dict[str, Any]]):
     min_mass_ratio: float = 1.0
 
     def process(self, value: Any) -> dict[str, Any]:
+        """Measure connected grid regions and flag those passing the size, mass and optional Jeans cuts."""
         return grid_clump_catalogue(
             **value,
             min_count=self.min_count,

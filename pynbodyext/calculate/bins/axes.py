@@ -97,6 +97,7 @@ class BinAxisAccessor:
         return ex
 
     def __getitem__(self, key: int | str) -> BinAxis:
+        """Look up a bin axis by integer position or alias."""
         if is_integer(key):
             return self._axes[int(key)]
         if not isinstance(key, str):
@@ -147,6 +148,7 @@ class BinAxisAccessor:
         self.set_measure_type(alias, type_name)
 
     def __iter__(self):
+        """Iterate over the axes in grid order."""
         return iter(self._axes)
 
     def __len__(self) -> int:
@@ -561,6 +563,7 @@ class BinAxis:
         raise AttributeError(f"{type(self).__name__!r} object has no attribute {name!r}")
 
     def assign(self, values: Any) -> tuple[np.ndarray, np.ndarray]:
+        """Assign each coordinate to a bin and return indices and a validity mask, using -1 for misses."""
         arr = np.asarray(values)
         if arr.ndim != 1:
             raise ValueError(f"axis {self.alias!r} values must be one-dimensional.")
@@ -639,6 +642,7 @@ class BinMeasureResolver:
         self._overrides: dict[str, str] = {}
 
     def resolve(self, axis: BinAxis) -> np.ndarray:
+        """Apply the registered override for this axis or use its default bin measure."""
         type_name = self._overrides.get(axis.alias)
         if type_name is not None:
             func = AXIS_MEASURE_TYPES.get(type_name)
@@ -647,10 +651,12 @@ class BinMeasureResolver:
         return axis.measure
 
     def set(self, alias: str, type_name: str | None) -> None:
+        """Set an axis measure override or remove it by passing None."""
         if type_name is None:
             self._overrides.pop(alias, None)
         else:
             self._overrides[alias] = type_name
 
     def get(self, alias: str) -> str | None:
+        """Return the measure type override for an axis alias, if present."""
         return self._overrides.get(alias)

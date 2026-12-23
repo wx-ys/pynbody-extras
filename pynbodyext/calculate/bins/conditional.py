@@ -242,10 +242,12 @@ class Conditional(Post["SavedBins", dict[str, Any]], name="conditional"):
 
     @property
     def requires(self) -> tuple[str, ...]:
+        """List the field, counts and optional numerator needed for the conditional distribution."""
         columns = (self.field, "count") if self.numerator is None else (self.field, "count", self.numerator)
         return tuple(dict.fromkeys(columns))
 
     def process(self, value: SavedBins) -> dict[str, Any]:
+        """Compute a conditional distribution along the selected axis from detached additive fields."""
         if not isinstance(getattr(value, "conversion_context", None), dict):
             raise TypeError("Use .conditional(...) or supply an offline grid with the declared additive columns.")
         return conditional_distribution(

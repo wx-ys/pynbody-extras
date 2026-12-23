@@ -192,9 +192,11 @@ class MultibandImage(Mapping[str, ImageData]):
         return len(self._images)
 
     def __iter__(self) -> Iterator[str]:
+        """Iterate over band names in their original input order."""
         return iter(self._images)
 
     def __getitem__(self, name: str) -> ImageData:
+        """Return the aligned linear image for a named band."""
         return self._images[name]
 
     def _multiband_payload(self) -> tuple[tuple[str, ImageData], ...]:

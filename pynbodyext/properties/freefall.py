@@ -94,9 +94,11 @@ class FreeFallProfile(PropertyBase[dict[str, Any]]):
         _check_names(self.thermal_field)
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
+        """Resolve optional shell boundaries for the free-fall profile in the active position units."""
         return resolve_shell_params(runtime, super().resolve_params(runtime))
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Evaluate enclosed mass and free-fall time at particle radii or shell midpoints."""
         result = evaluate(sim, params, params.radial_edges)
         if params.radial_edges is not None:
             result["profile_definition"] = {

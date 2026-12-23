@@ -106,6 +106,7 @@ class AxisMaterializer:
         input: NodeInput | None = None,
         index: int = 0,
     ) -> tuple[BinAxis, Any]:
+        """Resolve an axis source and construct bins from edges, paired bounds or generated limits."""
         source = self._resolve_source(spec, sim, ctx=ctx, input=input, index=index)
 
         if spec.edges is not None:

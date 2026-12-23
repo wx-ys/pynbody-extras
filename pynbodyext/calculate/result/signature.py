@@ -209,6 +209,7 @@ class CalculatorSignature:
         return _canonical_payload(self.identity()) == _canonical_payload(other.identity())
 
     def short_hash(self, *, length: int = 12) -> str:
+        """Return a display prefix of the signature hash, using twelve characters by default."""
         return self.hash[:length]
 
     def frozen_payload(self) -> Any:
@@ -225,6 +226,7 @@ class CalculatorSignature:
         return cached
 
     def cache_key(self) -> tuple[Any, ...]:
+        """Return a tagged tuple containing the frozen calculator payload for cache lookup."""
         return ("calculator_signature", self.frozen_payload())
 
     def as_dict(self, *, full: bool = False) -> dict[str, Any]:
@@ -243,6 +245,7 @@ class CalculatorSignature:
         return data
 
     def to_json(self, *, indent: int | None = None, full: bool = False) -> str:
+        """Serialize the signature dictionary as sorted JSON with optional indentation and full metadata."""
         return json.dumps(
             self.as_dict(full=full), sort_keys=True, separators=(",", ":") if indent is None else None, indent=indent
         )
@@ -255,6 +258,7 @@ class CalculatorSignature:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> CalculatorSignature:
+        """Validate the serialized signature schema and reconstruct the signature from its payload."""
         schema = data.get("schema")
         if schema is not None and schema not in _READABLE_SCHEMAS:
             raise ValueError(f"unsupported calculator signature schema: {data.get('schema')!r}")
@@ -275,6 +279,7 @@ class CalculatorSignature:
 
     @classmethod
     def from_json(cls, text: str) -> CalculatorSignature:
+        """Decode a JSON object and validate it as a calculator signature."""
         data = json.loads(text)
         if not isinstance(data, dict):
             raise TypeError("calculator signature JSON must decode to a dictionary")

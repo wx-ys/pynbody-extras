@@ -61,6 +61,7 @@ class CenPos(PropertyBase[SimArray | np.ndarray]):
             raise ValueError(f"Invalid mode: {self.mode}. Expected one of ['ssc', 'com', 'pot', 'hyb'].")
 
     def calculate(self, sim: SimSnap, params: Any = None) -> SimArray | np.ndarray:
+        """Locate the centre by mass, minimum potential, shrinking spheres or the hybrid estimator."""
         if params.mode == "com":
             cen = cast("SimArray", sim.mean_by_mass("pos"))
         elif params.mode == "pot":
@@ -120,6 +121,7 @@ class CenVel(PropertyBase[SimArray]):
             raise ValueError(f"Invalid mode: {self.mode}. Expected 'com'.")
 
     def calculate(self, sim: SimSnap, params: Any = None) -> SimArray:
+        """Return the mass-weighted mean velocity of the current particle view."""
         if params.mode == "com":
             cen = cast("SimArray", sim.mean_by_mass("vel"))
         else:
@@ -160,6 +162,7 @@ class AngMomVec(PropertyBase[SimArray]):
     signature_name = "pynbodyext.properties.AngMomVec"
 
     def calculate(self, sim: SimSnap, params: Any = None) -> SimArray:
+        """Sum the mass-weighted cross products of position and velocity about the active origin."""
         if len(sim) == 0:
             self.warning("AngMomVec received an empty particle snapshot")
             raise ValueError("Cannot compute angular momentum for an empty particle snapshot.")
@@ -220,6 +223,7 @@ class KappaRot(PropertyBase[float]):
     signature_name = "pynbodyext.properties.KappaRot"
 
     def calculate(self, sim: SimSnap, params: Any = None) -> float:
+        """Divide the total azimuthal kinetic energy by the selection's total kinetic energy."""
         if len(sim) == 0:
             self.warning("KappaRot received an empty particle snapshot")
             raise ValueError("Cannot compute kappa_rot for an empty particle snapshot.")
@@ -274,6 +278,7 @@ class KappaRotMean(PropertyBase[float]):
     signature_name = "pynbodyext.properties.KappaRotMean"
 
     def calculate(self, sim: SimSnap, params: Any = None) -> float:
+        """Take the unweighted mean of individual particles' azimuthal kinetic energy fractions."""
         krot = 0.5 * sim["vcxy"] ** 2
         ke = sim["ke"]
         ratio = krot / ke
@@ -327,6 +332,7 @@ class VirialRadius(PropertyBase[float]):
             raise ValueError(f"Invalid rho_def: {self.rho_def}. Expected one of ['critical', 'matter'].")
 
     def calculate(self, sim: SimSnap, params: Any = None) -> float:
+        """Find the radius enclosing the requested mean overdensity relative to the chosen reference density."""
         return virial_radius(sim, overden=params.overdensity, rho_def=params.rho_def)
 
 
@@ -421,6 +427,7 @@ class PatternSpeed(PropertyBase[SimArray]):
     """
 
     def calculate(self, sim: SimSnap, params: Any = None) -> SimArray:
+        """Differentiate the planar second moments to obtain the instantaneous principal-axis rotation rate."""
         Ixx = (sim["mass"] * sim["x"] * sim["x"]).sum()
         Iyy = (sim["mass"] * sim["y"] * sim["y"]).sum()
         Ixy = (sim["mass"] * sim["x"] * sim["y"]).sum()

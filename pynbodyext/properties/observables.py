@@ -110,6 +110,7 @@ class GasProjection(PropertyBase[dict[str, Any]]):
         validate_projection(self)
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Project the selected gas onto Cartesian pixels to obtain the requested SZ or X-ray maps."""
         return project_gas(sim, params, params.bins)
 
     def image(self, field: str) -> ImagePlan:

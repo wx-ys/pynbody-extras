@@ -48,7 +48,9 @@ class Renderable(Protocol):
     >>> assert frame.rgb.shape == (3, 4, 3)
     """
 
-    def render(self, camera: Camera, transfer: TransferFunction, /, *, batch_size: int) -> RenderResult: ...
+    def render(self, camera: Camera, transfer: TransferFunction, /, *, batch_size: int) -> RenderResult:
+        """Render linear colour, transmission and coverage for a camera in batches of rays."""
+        ...
 
 
 def _rotate(camera: Camera, axis: np.ndarray, pivot: np.ndarray, degrees: float) -> Camera:
@@ -133,6 +135,7 @@ class CameraPath(Sequence[Camera]):
     @overload
     def __getitem__(self, index: slice) -> tuple[Camera, ...]: ...
     def __getitem__(self, index: int | slice) -> Camera | tuple[Camera, ...]:
+        """Return the camera at one path index or a tuple of cameras for a slice."""
         return self._cameras[index]
 
     @classmethod

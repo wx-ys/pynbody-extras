@@ -209,9 +209,13 @@ class ValueResolver(Protocol):
     >>> assert float(measure(StandaloneValueResolver(sim))) == 3
     """
     @property
-    def active_sim(self) -> Any | None: ...
+    def active_sim(self) -> Any | None:
+        """Provide the particle view available for dynamic parameter resolution, if any."""
+        ...
 
-    def calculator_value(self, node: CalculatorBase[Any, TPublic]) -> TPublic: ...
+    def calculator_value(self, node: CalculatorBase[Any, TPublic]) -> TPublic:
+        """Resolve a calculator dependency to the public value used as a parameter."""
+        ...
 
 
 @dataclass(slots=True)
@@ -246,9 +250,11 @@ class RuntimeValueResolver:
 
     @property
     def active_sim(self) -> Any:
+        """Return the current node input's active particle view."""
         return self.input.active_sim
 
     def calculator_value(self, node: CalculatorBase[Any, TPublic]) -> TPublic:
+        """Resolve a calculator parameter through the current execution context and dependency edge."""
         return self.ctx.public_value(node, self.input, edge=self.edge)
 
 
@@ -279,9 +285,11 @@ class StandaloneValueResolver:
 
     @property
     def active_sim(self) -> Any | None:
+        """Return the snapshot supplied for standalone parameter resolution, if any."""
         return self.sim
 
     def calculator_value(self, node: CalculatorBase[Any, TPublic]) -> TPublic:
+        """Evaluate a calculator parameter on the supplied snapshot with the standalone run options."""
         if self.sim is None:
             raise ValueError("calculator-valued parameters require sim")
         return node.value(self.sim, options=self.options)

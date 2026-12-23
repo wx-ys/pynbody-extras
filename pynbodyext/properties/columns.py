@@ -101,9 +101,11 @@ class ColumnDensity(PropertyBase[dict[str, Any]]):
         validate_columns(self)
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
+        """Resolve temperature cuts in kelvin for splitting the projected column by gas phase."""
         return resolve_shell_params(runtime, super().resolve_params(runtime))
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Accumulate the selected species column per pixel, optionally split by temperature phase."""
         return project_columns(sim, params, params.bins)
 
 
@@ -160,6 +162,7 @@ class CoveringFraction(PostprocessorBase[dict[str, SimArray]]):
     half_angle_deg: float = 90.0
 
     def process(self, value: Mapping[str, Any] | Field2D) -> dict[str, SimArray]:
+        """Measure the area fraction reaching the column threshold in annuli and optional opposing sectors."""
         return covering_fraction(
             value, self.threshold, self.radial_edges, pa_deg=self.pa_deg, half_angle_deg=self.half_angle_deg
         )

@@ -97,9 +97,11 @@ class Sphere(VolumeFilter, _Sphere):
     cen: Param[ArrayLike] = Param(default=(0, 0, 0), field_name="pos")
 
     def calculate(self, sim, params=None):
+        """Return the particle mask for the resolved spherical aperture in the current frame."""
         return _Sphere(params.radius, params.cen)(sim)
 
     def volume(self, sim: SimSnap | None = None, *, options: Any | None = None) -> float | UnitBase:
+        """Compute the sphere's geometric volume from the radius resolved for this snapshot."""
         radius = self.resolve_param_for_sim(sim, "radius", options=options, coerce_unit_string=True)
         return 4.0 / 3.0 * np.pi * radius**3
 
@@ -156,6 +158,7 @@ class Ellipsoid(VolumeFilter):
     axes: Param[Any] = Param(default=None, kw_only=True)
 
     def calculate(self, sim: SimSnap, params: Any = None) -> np.ndarray:
+        """Select positions strictly inside the ellipsoid after rotation and scaling by its semiaxes."""
         frame = params.axes
         if isinstance(frame, tuple) and len(frame) == 2:
             frame = frame[1]
@@ -172,6 +175,7 @@ class Ellipsoid(VolumeFilter):
         return np.einsum("ij,ij->i", scaled, scaled) < 1
 
     def volume(self, sim: SimSnap | None = None, *, options: Any | None = None) -> float | UnitBase:
+        """Resolve the three semiaxes and return their product multiplied by four thirds of pi."""
         a, b, c = (
             self.resolve_param_for_sim(sim, key, options=options, coerce_unit_string=True) for key in ("a", "b", "c")
         )
@@ -234,9 +238,11 @@ class FamilyFilter(FilterBase, _FamilyFilter):
         )
 
     def calculate(self, sim: SimSnap, params: Any = None) -> Any:
+        """Return a mask marking members of the resolved particle family in the current selection."""
         return _FamilyFilter(params.family)(sim)
 
     def compute(self, runtime: CalcRuntime, params: Any) -> FilterResult:
+        """Bundle the family mask with its source snapshot and family for downstream field access."""
         mask = super().compute(runtime, params)
         return FilterResult(mask=mask, source_sim=runtime.sim, family=get_family(params.family, False))
 
@@ -292,6 +298,7 @@ class Cuboid(VolumeFilter, _Cuboid):
     z2: Param[ValueLike] = Param(default=None, field_name="pos")
 
     def calculate(self, sim, params=None):
+        """Test particle positions against the resolved axis-aligned box using pynbody's periodic bounds."""
         return _Cuboid(params.x1, params.y1, params.z1, params.x2, params.y2, params.z2)(sim)
 
     def volume(self, sim: SimSnap | None = None, *, options: Any | None = None) -> float | UnitBase:
@@ -383,9 +390,11 @@ class Disc(VolumeFilter, _Disc):
     cen: Param[ArrayLike] = Param(default=(0, 0, 0), field_name="pos")
 
     def calculate(self, sim, params=None):
+        """Select particles inside the given cylindrical radius and vertical half-height about the centre."""
         return _Disc(params.radius, params.height, params.cen)(sim)
 
     def volume(self, sim: SimSnap | None = None, *, options: Any | None = None) -> float | UnitBase:
+        """Compute the cylinder volume using twice the resolved height as its full thickness."""
         radius = self.resolve_param_for_sim(sim, "radius", options=options, coerce_unit_string=True)
         height = self.resolve_param_for_sim(sim, "height", options=options, coerce_unit_string=True)
         return 2 * np.pi * radius**2 * height
@@ -438,6 +447,7 @@ class BandPass(FilterBase, _BandPass):
     max: Param[ValueLike]
 
     def calculate(self, sim: SimSnap, params: Any = None) -> Any:
+        """Return a mask selecting field values strictly between the resolved lower and upper limits."""
         return _BandPass(params.prop, params.min, params.max)(sim)
 
 
@@ -486,6 +496,7 @@ class HighPass(FilterBase, _HighPass):
     min: Param[ValueLike]
 
     def calculate(self, sim: SimSnap, params: Any = None) -> Any:
+        """Select particles whose named field strictly exceeds the resolved minimum."""
         return _HighPass(params.prop, params.min)(sim)
 
 
@@ -534,6 +545,7 @@ class LowPass(FilterBase, _LowPass):
     max: Param[ValueLike]
 
     def calculate(self, sim: SimSnap, params: Any = None) -> Any:
+        """Select particles whose named field is strictly below the resolved maximum."""
         return _LowPass(params.prop, params.max)(sim)
 
 
@@ -584,9 +596,11 @@ class Annulus(VolumeFilter, _Annulus):
     cen: Param[ArrayLike] = Param(default=(0, 0, 0), field_name="pos")
 
     def calculate(self, sim, params=None):
+        """Return the mask inside the outer sphere with the concentric inner sphere removed."""
         return _Annulus(params.r1, params.r2, params.cen)(sim)
 
     def volume(self, sim: SimSnap | None = None, *, options: Any | None = None) -> float | UnitBase:
+        """Resolve both radii and subtract the inner sphere's volume from the outer volume."""
         r1 = self.resolve_param_for_sim(sim, "r1", options=options, coerce_unit_string=True)
         r2 = self.resolve_param_for_sim(sim, "r2", options=options, coerce_unit_string=True)
         return 4.0 / 3.0 * np.pi * (r2**3 - r1**3)
@@ -642,9 +656,11 @@ class SolarNeighborhood(VolumeFilter, _SolarNeighborhood):
     cen: Param[ArrayLike] = Param(default=(0, 0, 0), field_name="pos")
 
     def calculate(self, sim, params=None):
+        """Select a cylindrical ring by removing the inner disc at the same vertical half-height."""
         return _SolarNeighborhood(params.r1, params.r2, params.height, params.cen)(sim)
 
     def volume(self, sim: SimSnap | None = None, *, options: Any | None = None) -> float | UnitBase:
+        """Multiply the resolved annular area by twice the vertical half-height."""
         r1 = self.resolve_param_for_sim(sim, "r1", options=options, coerce_unit_string=True)
         r2 = self.resolve_param_for_sim(sim, "r2", options=options, coerce_unit_string=True)
         height = self.resolve_param_for_sim(sim, "height", options=options, coerce_unit_string=True)

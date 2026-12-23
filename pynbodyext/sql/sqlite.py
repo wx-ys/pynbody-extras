@@ -192,6 +192,7 @@ class SQLiteBackend(OnConflictBackend):
     def open_engine(
         self, url: URL, *, read_only: bool, journal_mode: str | None, wal_autocheckpoint: int | None
     ) -> tuple[Engine, Path | None]:
+        """Open a local SQLite engine and return its absolute file path or None for memory storage."""
         validate_options(journal_mode, wal_autocheckpoint, read_only=read_only)
         if url.host or url.username or url.password or url.port or url.query.get("uri"):
             raise ValueError("use a local SQLite path or a non-URI SQLite URL")
@@ -207,27 +208,33 @@ class SQLiteBackend(OnConflictBackend):
         return engine, path
 
     def configure_repository(self, engine: Engine) -> None:
+        """Enable foreign-key enforcement whenever the pool checks out a SQLite connection."""
         if not event.contains(engine, "checkout", _foreign_keys):
             event.listen(engine, "checkout", _foreign_keys)
 
     def prepare_database(self, connection: Connection, journal_mode: str | None) -> None:
+        """Apply or inspect the database journal mode before schema initialization."""
         open_journal(driver_for(connection), journal_mode)
 
     def begin_registration(self, connection: Connection) -> None:
+        """Start an immediate write transaction unless the SQLite driver already has a transaction."""
         if not driver_for(connection).in_transaction:
             connection.exec_driver_sql("BEGIN IMMEDIATE")
 
     def begin_snapshot(self, connection: Connection) -> None:
+        """Start a deferred read transaction if the SQLite driver has no active transaction."""
         if not driver_for(connection).in_transaction:
             connection.exec_driver_sql("BEGIN")
 
     def bind_limit(self, connection: Connection) -> int:
+        """Read the active SQLite connection's limit on numbered SQL parameters."""
         return driver_for(connection).getlimit(sqlite3.SQLITE_LIMIT_VARIABLE_NUMBER)
 
     def create_tables(self, connection: Connection, *schemas: MetaData) -> None:
         # Avoid taking a writer lock for a normal reopen. If anything is
         # missing, create_all checks again after we acquire the lock, since
         # another opener may have finished building the schema meanwhile.
+        """Check for missing schema tables before reserving a SQLite write transaction for creation."""
         inspector = inspect(connection)
         if not connection.get_execution_options().get("schema_translate_map"):
             existing = set(inspector.get_table_names())
@@ -303,31 +310,37 @@ class SQLiteFile:
 
     @property
     def journal_mode(self) -> str:
+        """Read the journal mode reported by the active SQLite connection."""
         with self.engine.connect() as conn:
             return str(conn.exec_driver_sql("PRAGMA journal_mode").scalar_one())
 
     @property
     def synchronous(self) -> str:
+        """Return the connection's SQLite synchronization level as OFF, NORMAL, FULL or EXTRA."""
         with self.engine.connect() as conn:
             level = conn.exec_driver_sql("PRAGMA synchronous").scalar_one()
             return ("OFF", "NORMAL", "FULL", "EXTRA")[level]
 
     @property
     def wal_autocheckpoint(self) -> int:
+        """Return the automatic WAL checkpoint threshold in pages for this connection."""
         with self.engine.connect() as conn:
             return int(conn.exec_driver_sql("PRAGMA wal_autocheckpoint").scalar_one())
 
     @property
     def wal_size_bytes(self) -> int:
+        """Return the current WAL file size in bytes or zero if the file is absent."""
         try:
             return Path(str(self.path.resolve()) + "-wal").stat().st_size
         except FileNotFoundError:
             return 0
 
     def checkpoint(self, mode: str) -> CheckpointResult:
+        """Run the requested WAL checkpoint and return the busy status and page counts."""
         with self.engine.connect() as conn:
             return checkpoint(driver_for(conn), mode)
 
     def backup(self, target: Path) -> Path:
+        """Publish a standalone SQLite backup at a new target without overwriting existing files."""
         with self.engine.connect() as conn:
             return backup(driver_for(conn), self.path, target)

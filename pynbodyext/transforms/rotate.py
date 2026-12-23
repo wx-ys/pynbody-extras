@@ -61,6 +61,7 @@ class AlignVec(TransformBase[Rotation]):
 
     def prepare_params(self, sim, values):
         # Reject undefined axes while the caller's frame is still known.
+        """Validate the alignment direction and reject a parallel up vector before preparing the rotation."""
         direction = self._unit_direction(values["vector"])
         if self.up is not None:
             up = self._unit_direction(self.up)

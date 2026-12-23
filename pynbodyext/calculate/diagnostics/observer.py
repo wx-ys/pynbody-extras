@@ -84,6 +84,7 @@ class AccessEvent:
     key_repr: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
+        """Return the access timestamp, operation, field, snapshot identity, phase and key as a dictionary."""
         return {
             "timestamp": self.timestamp,
             "operation": self.operation,
@@ -151,22 +152,28 @@ class AccessObservation(InfoView):
 
     @property
     def event_count(self) -> int:
+        """Count recorded accesses, including repeated events for the same field."""
         return len(self.events)
 
     @property
     def is_empty(self) -> bool:
+        """Report whether the node has recorded no snapshot access events."""
         return not self.events
 
     def record_read(self, sim: Any, key: Any) -> None:
+        """Record each field name read from the snapshot under the active phase."""
         self._record("read", sim, key, fallback_to_string=False)
 
     def record_dirty(self, sim: Any, key: Any) -> None:
+        """Record fields marked dirty during the current phase of node execution."""
         self._record("dirty", sim, key, fallback_to_string=True)
 
     def record_delete(self, sim: Any, key: Any) -> None:
+        """Record field deletions against the current observation phase."""
         self._record("delete", sim, key, fallback_to_string=True)
 
     def record_derive(self, sim: Any, key: Any) -> None:
+        """Record which snapshot fields were derived during the active phase."""
         self._record("derive", sim, key, fallback_to_string=True)
 
     def _record(self, operation: FieldOperation, sim: Any, key: Any, *, fallback_to_string: bool) -> None:
@@ -229,6 +236,7 @@ class AccessObservation(InfoView):
         }
 
     def summary(self) -> dict[str, Any]:
+        """Summarize field sets by operation, the total event count and the phases observed for this node."""
         return {
             "node_id": self.node_id,
             "node_label": self.node_label,
@@ -242,6 +250,7 @@ class AccessObservation(InfoView):
         }
 
     def as_dict(self, *, include_events: bool = True) -> dict[str, Any]:
+        """Export the node's access summary and optionally the ordered event records."""
         payload = self.summary()
         if include_events:
             payload["events"] = [event.as_dict() for event in self.events]

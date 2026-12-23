@@ -9,11 +9,11 @@
 ```python
 from pynbodyext import disclose
 
-root = disclose(lang="zh-CN")
+root = disclose()
 actions = root["children"]
-options = disclose("measure", lang="zh-CN")
-topics = disclose("measure/dynamics", lang="zh-CN")
-hits = disclose(query="恒星棒", lang="zh-CN", limit=3)
+options = disclose("measure")
+topics = disclose("measure/dynamics")
+hits = disclose(query="stellar bar", limit=3)
 ```
 
 从 `measure` 开始。定义不清或缺数据时，先澄清。根据 `advance_when` 决定是否进入 `next`，满足需求即可停止。
@@ -26,79 +26,89 @@ hits = disclose(query="恒星棒", lang="zh-CN", limit=3)
 | `calculator` | 实现定义是否必须直接读取粒子？ |
 | `native` | 正确实现是否未达到具体性能目标，且性能剖析已定位到某个计算核？ |
 
-用 `disclose("derive", section="Example", lang="zh-CN")["content"]` 单独查看一个步骤。每级都有在同一个恒星盘上独立验证的示例。上表描述实现选择的顺序。[ADR-059](../adr/0059-progressive-disclosure.zh-CN.md) 描述每个选择需要读取的细节深度。
+用 `disclose("derive", section="Example")["content"]` 单独查看一个步骤。每级都有在同一个恒星盘上独立验证的示例。上表描述实现选择的顺序。[ADR-059](../adr/0059-progressive-disclosure.zh-CN.md) 描述每个选择需要读取的细节深度。
 
-## 不知道函数名时怎样找到测量路径
+## 按阶段选择信息
 
-用物理量和已有数据类型组成短语。以周期网格的速度谱为例。
+安装包只提供英文内容。模式版本 2 将默认概览改为 L1。确定路径后可以直接读取某一级，
+数字、L 标签和名称等效。上面的五种行动和披露深度彼此独立。
+
+| 层级 | 名称 | 用途 |
+| --- | --- | --- |
+| L0 | `names` | 核对名称和角色。 |
+| L1 | `summary` | 默认显示一句话摘要和导航。 |
+| L2 | `contract` | 查看签名、输入、输出及错误。具体路径还给出前提、步骤和评估。 |
+| L3 | `science` | 查看已有的定义、公式、适用范围、警告和参考文献。 |
+| L4 | `examples` | 查看组合方法、相关操作和使用示例。 |
+| L5 | `implementation` | 定位实现，查看算法说明和[按角色划分的扩展指南](implementation.zh-CN.md)。 |
 
 ```python
 from pynbodyext import disclose
 
-page = disclose(query="periodic velocity spectrum", routes=True, limit=3)
-options = page["children"]
-for option in options:
-    print(option["path"], option["title"], option["requires"])
+page = disclose("api")                                  # 12 names, roles and summaries
+public = disclose("api", compact=True, limit=None)        # 675 classes and functions
+all_tools = disclose("api", role="all", compact=True, limit=None)
+gas = disclose("measure/gas", listing=True)
+flux = disclose("measure/gas/flows", compact=True)
+derived = disclose("registry/derived", compact=True)      # registration paths as keys
+measurements = disclose("pynbodyext.properties", role="measurement", compact=True)
+methods = disclose("pynbodyext.properties.FourierModes", role="method", compact=True)
+name = "pynbodyext.properties.RadialMassFlux"
+assert flux[name] == public[name] == disclose(name)["summary"]
 ```
 
-先比较候选项。选中路径后，`disclose(path)` 给出最终调用的签名、适用范围、前提和上游操作。对照 `details.requires` 核实已有字段和参数，包括给定的半径或分箱边界。仅在概览中使用 `fields` 和 `checks`。另用 `disclose(path, section="Output")` 查返回值。API 页面也可使用有对应正文的路径章节名。例如，`Output` 对应 `Returns` 或 `Yields`，原始标题见 `source_section`。API 的 `Inputs` 描述函数参数，测量路径的 `Inputs` 描述整个流程的起始输入。
+API 清单默认选择公开的类和函数。`class` 包括各种角色的类。可以选择 `function`、
+`postprocessor` 等角色，或用 `method`、`property`、`member` 限定成员。
+`all` 另含 1,739 个审计过的成员定义，继承的同一定义只计一次。
+`listing=True` 将分支展开为清单，按角色过滤和紧凑模式也会自动进入清单。
+紧凑字典把完整名称映射到 L1 摘要或 L0 角色。每个键都能作为路径回查。
+导入前查看 `Aliases`，没有公开别名的定义不保证是公开接口。
+审计还记录了清单以外的模块、常量和内部候选项。
 
-`goal` 和 `source` 只使用矩阵列出的准确标识。省略路径时，唯一匹配的组合可以直接打开。若有多个匹配，先选定返回的路径再提交证据。可复现流程应保留完整路径，以免新增路径也使用同一组标识。
+列表默认每页 12 条，普通列表按 `offset=next_offset` 翻页，紧凑字典按设定页长递增 `offset`。
+导出全部结果时传 `limit=None`，其他页长为 1 到 100 条。文本默认每页 4,000 字符，
+用 `start=next_start` 继续，`max_chars` 最大为 16,000。字符上限只适用于 `content`，
+元数据和结构化字段单独返回。
 
-`routes=True` 在中英文路径标题、输入名称、API 摘要和前提中检索。按单词和相邻汉字对排序，较少出现的词及标题匹配权重更高。词面匹配无法判断否定、核实单位或保证同义词覆盖。建议用短语，可以指定专题路径缩小范围，用 `next_offset` 继续翻页。没有合适结果时先浏览矩阵，或用普通 `query` 查 API 与指南，再判断是否需要扩展。
-
-## 从输入追踪到物理定义
-
-```python
-from pynbodyext import disclose
-
-goals = disclose("measure/bars", lang="zh-CN")["children"]
-sources = disclose("measure/bars/window")["children"]
-route = disclose(sources[0]["path"])
-requirements = route["details"]
-entry = requirements["entry"]
-overview = disclose(entry)
-notes = disclose(entry, section="Notes")["content"]
-```
-
-窗口估计需要恒星的位置、质量和速度。检查居中、正视、静止系和单位一致性，再核对 `detected`、`reason` 及转速是否有限。已保存的径向剖面可以用于另一种峰值环估计，具体限制见 `measure/bars/peak/profile` 和 `registry/posts/profile.bar`。两者对应不同估计量。路径列出所需证据，无法确认实际输入是否满足要求。
-
-## 按科学专题查找
-
-在 `measure` 下选择一个专题。七个专题的查询方式相同。在专题层读取[组合工作流](workflows.zh-CN.md)，或进入其下的测量分支查看具体方法。
+## 不知道名称时查找测量
 
 ```python
 from pynbodyext import disclose
 
+hits = disclose(query="net mass outflow shell", routes=True, limit=3)
 task = "measure/gas/flows"
-route = disclose(task, lang="zh-CN")
-entry = route["details"]["entry"]
-formula = disclose(task, section="Definition")["content"]
-example = disclose(task, section="Example")["content"]
-workflow = disclose("measure/gas", section="Workflow", lang="zh-CN")["content"]
+goals = disclose(disclose(task)["matrix"])["children"]
+choice = disclose(task, goal="shell_flux", source="particles")
+path = choice["path"]
+contract = disclose(path, level=2)
+blocked = disclose(path, fields=["pos", "mass", "rmin", "rmax"])
+assert blocked["assessment"]["missing"] == ["vel"]
+entry = contract["details"]["entry"]
+parameters = disclose(entry, level="contract")
+definition = disclose(path, level="L3")
+composition = disclose(path, level=4)
+extension = disclose(entry, level=5)
+output = disclose(path, section="Output")["content"]
+workflow = disclose("measure/gas", section="Workflow")["content"]
 ```
 
-此处推荐的入口是 `pynbodyext.properties.RadialMassFlux`。先核对 `details` 中的 `requires` 和 `check`，再用 `disclose(entry)` 查看签名。如果目标是分相输运，还需比较同一分支的其他子项。[分支清单](topics.json)给出建议起点。用 `disclose(route["matrix"], lang="zh-CN")` 查看[目标和输入选项](matrices.zh-CN.md)，或通过 `disclose(task, goal="shell_flux", source="particles")` 查询单个球壳所需的输入和检查项。动力学的相关分支共用原 `measure/bars` 路径。
+用简短英文和 `routes=True` 根据物理量、数据类型和前提查找候选路径。
+普通 `query` 搜索名称、摘要和关键词。两种搜索都可用路径限定范围。
+搜索无结果时换词或浏览[矩阵](matrices.zh-CN.md)。选定精确目标和来源后再声明输入。
+省略路径时，唯一匹配会打开对应路径，多项匹配需继续选择。`fields` 和 `checks` 隐含 L2。
+即使返回 `ready` 也要独立核实单位、样本和参考系。L2 的 `details.requires` 给出起始输入，
+`details.checks` 给出条件，`details.via` 列出前序操作，`details.entry` 给出最终操作。
+打开对应 API 可查看自身参数。
 
-| 分支节名 | 关联的 API 文档 |
-| --- | --- |
-| `Inputs` | `Parameters` 给出构造或调用参数。粒子字段要求另见 `details` 和 `Definition`。 |
-| `Definition` | `Notes` 中的定义、算法与适用范围 |
-| `Output` | `Returns` 中的测量结果 |
-| `Composition` | `See Also` 中可以衔接的操作 |
-| `Example` | `Examples` 中的预载输入、调用和结果检查 |
+用 `section` 单独读取标题，与 `level` 和输入证据分开查询。可按目录读取 `Inputs`、`Output`、
+`Definition`、`Composition` 或 `Example`，链接小节标出 `entry` 和 `source_section`。
+可以参阅[七个专题示例](workflows.zh-CN.md)，或用 `disclose("examples/stellar_bars.py", section="Source")` 读取完整脚本。
+用 `disclose("measure/bars/window/stars", level=2)` 查看窗口法的要求。
+已有剖面只有具备所需列时才支持另一种峰值环估计。
 
-关联章节返回原始的 `entry` 和 `source_section`。专题概览和组合流程提供中英双语，API 章节返回 `lang="en"`。`compose` 下的输入准备、流水线、分箱、观测和回放也提供相同链接。`derive`、`calculator`、`native` 的 `Example` 保留原有行动示例，用 `Worked example` 读对应的 API 示例。
-
-## 按需读取细节
-
-组合测量可从 `compose/prepare`、`compose/pipeline`、`compose/bins`、`compose/observe` 或 `compose/replay` 进入。类概览将方法放在单独的子节点中，展开即可看到包括继承成员在内的可用方法和属性。
-
-- 从 `children` 和 `references` 取出标识并传给 `path`。形似文件名的标识是目录键，读取器不会按此路径打开文件。根节点引用 `api`、`registry`、`guides` 和 `examples`。`api` 树覆盖完整审计，优先选择有文档的公开导出。目录中的私有定义、候选项和未列出名称没有公开接口保证。
-- `query` 按名称、主题、关键词或摘要进行忽略大小写的子串匹配。指定分支后只在该分支内查找。同名对象需要核对限定路径。已知公开名可直接查，如 `disclose("pynbodyext.properties.FourierModes.run")`。显式 `api/` 键定位源码定义，含同名模块。若有 `Aliases` 节，可查看导入路径和方法所属类。
-- API 概览包括摘要、签名、文档状态和可读章节。`?` 表示无法取得签名，符号默认值说明省略参数时的行为。按实际列出的章节读取，如前提 `Description`、参数 `Parameters`、返回值 `Returns`、公式及算法 `Notes` 或示例 `Examples`。完整脚本用 `disclose("examples/stellar_bars.py", section="Source")`。指南首节包含后续章节共用的准备步骤。
-- `lang="zh-CN"` 优先使用已有中文版本。通过返回的 `lang` 确认回退语言，按该语言的原始节名查询。API 文档字符串为英文。列表用 `offset=next_offset` 翻页，正文用 `start=next_start` 续读同一节，直至对应键消失。默认每次最多返回 12 个条目或 4,000 个字符。字符数与模型 token 数不同。
-- `disclose("registry", section="Scope")` 给出默认注册表范围。隐藏列用于工厂函数。实际几何、版本和插件可用性需要单独确认。文档缺失或依赖为空均不能证明适用。
+缺少某级资料时可返回 `unavailable`。有些成员可按 `owner` 查阅所属类。
+签名 `?` 表示未知。用 `disclose("registry", section="Scope")` 查看默认注册项限制。
+形似文件名的路径是目录键，读取器不会打开调用者指定的文件。
 
 ## 更新发布资源
 
@@ -111,4 +121,4 @@ python scripts/build_disclosure.py
 python scripts/build_disclosure.py --check
 ```
 
-将生成的清单、注册表、核心包资源与原文一并提交。模式版本 1 标识披露格式，包版本标识所描述的发行版本。首次查询时将目录加载到内存，进程运行期间保持不变。
+将生成的清单、注册表、核心包资源与原文一并提交。模式版本 2 标识披露格式，包版本标识所描述的发行版本。首次查询时将目录加载到内存，进程运行期间保持不变。

@@ -379,6 +379,7 @@ class DensityVelocitySpectrum(PostprocessorBase[dict[str, Any]]):
         freeze_axis(self, "k_edges")
 
     def process(self, value: Mapping[str, Any]) -> dict[str, Any]:
+        """Check grid alignment and decompose the density-weighted velocity field into Fourier modes."""
         v, edges = _xyz(value["velocity"], self.velocity_field, vector=True)
         rho, bounds = _xyz(value["density"], self.density_field, vector=False)
         if any(

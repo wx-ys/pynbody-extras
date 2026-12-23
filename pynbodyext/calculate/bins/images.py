@@ -112,6 +112,7 @@ class ImagePost(Post["ImageData", T], Generic[T]):
             image_type()
 
     def apply(self, value: ImageData) -> T:
+        """Validate the image and give the operation a read-only view of its pixels."""
         if not isinstance(value, image_type()):
             raise TypeError("ImagePost requires an ImageData. Select a 2-D field and use .image.")
         pixels = value.data.view()
@@ -168,26 +169,33 @@ class ImagePlan(BoundPost["ImageData"]):
 
     @property
     def post(self) -> PostNamespace:
+        """Access registered image operations bound to this image plan."""
         return PostNamespace(ImagePost.available, self)
 
     def psf(self, *, fwhm: ImageWidth, mask: MaskLike = None) -> ImagePlan:
+        """Plan a Gaussian point-spread convolution using its full width at half maximum."""
         return PSF(fwhm, mask)(self)
 
     def smooth(self, *, sigma: ImageWidth, mask: MaskLike = None) -> ImagePlan:
+        """Plan Gaussian image smoothing at the specified standard deviation."""
         return Smooth(sigma, mask)(self)
 
     def noise(self, *, sigma: float, seed: int, mask: MaskLike = None) -> ImagePlan:
+        """Append Gaussian image noise with a specified standard deviation and random seed."""
         return Noise(sigma, seed, mask)(self)
 
     def gini(self, *, mask: MaskLike = None, surface_brightness: bool = False) -> BoundPost[float]:
+        """Plan a Gini measurement of absolute flux inequality over the selected pixels."""
         return Gini(mask, surface_brightness)(self)
 
     def m20(self, *, mask: MaskLike = None, surface_brightness: bool = False) -> BoundPost[float]:
+        """Plan the M20 measurement of second moments in the brightest fifth of the image flux."""
         return M20(mask, surface_brightness)(self)
 
     def isophote(
         self, threshold: float | UnitLike, *, upper: float | UnitLike | None = None
     ) -> BoundPost[dict[str, Any]]:
+        """Plan a geometric shape measurement for pixels in the requested brightness interval."""
         return Isophote(threshold, upper)(self)
 
     def clumps(
@@ -198,6 +206,7 @@ class ImagePlan(BoundPost["ImageData"]):
         min_pixels: int = 1,
         surface_brightness: bool = False,
     ) -> BoundPost[dict[str, np.ndarray]]:
+        """Plan a connected-pixel clump measurement with a threshold and minimum size."""
         return ImageClumps(threshold, connectivity, min_pixels, surface_brightness)(self)
 
 
@@ -242,6 +251,7 @@ class ImageTransform(ImagePost["ImageData"]):
         return ImagePlan
 
     def __call__(self, source: CalculatorBase[Any, ImageData]) -> ImagePlan:
+        """Bind an image transformation to a source calculator and return a chainable image plan."""
         return cast("ImagePlan", super().__call__(source))
 
 
@@ -251,6 +261,7 @@ class AsImage(Post[Any, "ImageData"], name="as_image"):
         return ImagePlan
 
     def process(self, value: Any) -> ImageData:
+        """Read the measured field's oriented image representation."""
         return value.image
 
 
@@ -308,6 +319,7 @@ class PSF(_Masked, ImageTransform, name="psf"):
     mask: MaskLike = None
 
     def process(self, value: ImageData) -> ImageData:
+        """Convolve the image with a Gaussian point-spread function of the specified FWHM."""
         return value.psf(fwhm=self.fwhm, mask=self.mask)
 
 
@@ -351,6 +363,7 @@ class Smooth(_Masked, ImageTransform, name="smooth"):
     mask: MaskLike = None
 
     def process(self, value: ImageData) -> ImageData:
+        """Smooth the measured image with a Gaussian kernel and reflected boundaries."""
         return value.smooth(sigma=self.sigma, mask=self.mask)
 
 
@@ -405,6 +418,7 @@ class Noise(_Masked, ImageTransform, name="noise"):
             raise ValueError("Supply a nonnegative integer seed")
 
     def process(self, value: ImageData) -> ImageData:
+        """Add seeded Gaussian noise to the selected image pixels."""
         return value.noise(sigma=self.sigma, seed=self.seed, mask=self.mask)
 
 
@@ -449,6 +463,7 @@ class Gini(_Masked, ImagePost[float], name="gini"):
     surface_brightness: bool = False
 
     def process(self, value: ImageData) -> float:
+        """Compute the Gini coefficient of absolute pixel flux within the selected region."""
         return value.gini(mask=self.mask, surface_brightness=self.surface_brightness)
 
 
@@ -494,6 +509,7 @@ class M20(_Masked, ImagePost[float], name="m20"):
     surface_brightness: bool = False
 
     def process(self, value: ImageData) -> float:
+        """Return the log fraction of the second moment contributed by the brightest 20% of flux."""
         return value.m20(mask=self.mask, surface_brightness=self.surface_brightness)
 
 
@@ -550,6 +566,7 @@ class ImageClumps(ImagePost[dict[str, np.ndarray]], name="clumps"):
     surface_brightness: bool = False
 
     def process(self, value: ImageData) -> dict[str, np.ndarray]:
+        """Measure connected regions meeting the brightness threshold and minimum pixel count."""
         return value.clumps(
             self.threshold,
             connectivity=self.connectivity,
@@ -609,6 +626,7 @@ class Isophote(ImagePost[dict[str, Any]], name="isophote"):
     upper: float | UnitLike | None = None
 
     def process(self, value: ImageData) -> dict[str, Any]:
+        """Measure the geometry of pixels at or above the threshold and below any upper bound."""
         return value.isophote(self.threshold, upper=self.upper)
 
 
@@ -705,9 +723,11 @@ class ProjectionImage(Post[dict[str, Any], "ImageData"], name="projection_image"
         return ImagePlan
 
     def __call__(self, source: CalculatorBase[Any, dict[str, Any]]) -> ImagePlan:
+        """Bind this projection field or band selection to a calculator as an image plan."""
         return cast("ImagePlan", super().__call__(source))
 
     def process(self, value: dict[str, Any]) -> ImageData:
+        """Adapt the selected projection field or energy band to an oriented image."""
         return projection_image(value, self.field, band=self.band)
 
 

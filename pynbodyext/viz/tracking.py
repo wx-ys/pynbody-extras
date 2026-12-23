@@ -227,6 +227,7 @@ class GalaxyTrack:
 
     @property
     def snapshots(self) -> tuple[int, ...]:
+        """Return snapshot numbers in track order, including entries for gaps."""
         return tuple(t.snapshot for t in self._targets)
 
     @property
@@ -246,6 +247,7 @@ class GalaxyTrack:
 
     @property
     def volume_refs(self) -> tuple[SavedResultRef | None, ...]:
+        """Return each target's saved volume reference or None where no volume is linked."""
         return tuple(t.volume_ref for t in self._targets)
 
     @property

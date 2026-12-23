@@ -73,6 +73,7 @@ class KappaCo(PropertyBase[float]):
             raise ValueError("Apply transforms to KappaCo or its Pipeline instead of the reference.")
 
     def calculate(self, sim: SimSnap, params: Any = None) -> float:
+        """Compute the kinetic energy fraction in prograde azimuthal motion about the reference axis."""
         if units.has_unit(params.reference) and not params.reference.units.is_dimensionless():
             try:
                 params.reference.units.ratio("Msol kpc km s^-1", **sim.conversion_context())
@@ -240,6 +241,7 @@ class EllipsoidProfile(PropertyBase[dict[str, Any]]):
             raise ValueError("tolerance must be a positive number below one.")
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Fit ellipsoidal shells independently from the supplied spherical radial bins."""
         bins = params.bins
         _radial_groups(sim, bins)
         if bins.axes[0].prop != "r" or np.any(bins.mins < 0) or not np.isfinite(bins.maxs).all():

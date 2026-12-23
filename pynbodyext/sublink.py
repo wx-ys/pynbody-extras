@@ -246,9 +246,11 @@ class SubLinkTree:
         return len(self._by_id)
 
     def __iter__(self) -> Iterator[SubLinkNode]:
+        """Iterate over the stored nodes in input order without following tree pointers."""
         return iter(self._by_id.values())
 
     def __getitem__(self, key: Key) -> SubLinkNode:
+        """Look up a tree node by its validated snapshot number and SubfindID pair."""
         validate_key(key)
         return self._by_key[key]
 

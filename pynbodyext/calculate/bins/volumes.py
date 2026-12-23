@@ -121,7 +121,10 @@ class VolumeData(Measurement):
 
     @classmethod
     def from_fields(cls, *, periodic: bool = False, **fields: Field3D) -> VolumeData:
-        """Copy named fields on a common grid. Set periodic to repeat this box when tracing."""
+        """Copy named fields on a common grid.
+
+        Set periodic to repeat this box when tracing.
+        """
         if not isinstance(periodic, bool):
             raise TypeError("periodic must be a Boolean.")
         if not fields:
@@ -220,6 +223,7 @@ class AsVolume(Post[Field3D, VolumeData], name="as_volume"):
     """Replay the original generic BoundPost exported before VolumePlan."""
 
     def process(self, value: Field3D) -> VolumeData:
+        """Read the Cartesian volume representation of a measured three-dimensional field."""
         return value.volume
 
 
@@ -267,6 +271,7 @@ class VolumePost(Post[VolumeData, T], Generic[T]):
     family = "volume"
 
     def apply(self, value: VolumeData) -> T:
+        """Validate the measured volume and pass read-only views of its arrays and edges to the operation."""
         if not isinstance(value, VolumeData):
             raise TypeError("VolumePost requires VolumeData. Select a Cartesian field and use .volume.")
 
@@ -331,20 +336,25 @@ class VolumePlan(BoundPost[VolumeData]):
 
     @property
     def post(self) -> PostNamespace:
+        """Access registered volume operations bound to this plan."""
         return PostNamespace(VolumePost.available, self)
 
     def smooth(self, sigma: float | UnitLike | SimArray, *, field: str = "values") -> VolumePlan:
+        """Plan isotropic Gaussian smoothing of a field at the requested physical scale."""
         return VolumeSmooth(sigma, field)(self)
 
     def gradient(self, axis: str, *, field: str = "values") -> VolumePlan:
+        """Plan a spatial derivative of the selected field along a Cartesian axis."""
         return VolumeGradient(axis, field)(self)
 
     def slice(self, axis: str, index: int, *, field: str = "values") -> ImagePlan:
+        """Plan extraction of a single indexed plane perpendicular to the selected axis."""
         return VolumeSlice(axis, index, field)(self)
 
     def project(
         self, camera: Camera, *, field: str = "values", weight_field: str | None = None, statistic: str = "integral"
     ) -> ImagePlan:
+        """Plan a camera projection of a volume field with the requested statistic and weights."""
         return VolumeProjection(camera, field, statistic, weight_field)(self)
 
 
@@ -397,6 +407,7 @@ class VolumeTransform(VolumePost[VolumeData]):
         return VolumePlan
 
     def __call__(self, source: CalculatorBase[Any, VolumeData]) -> VolumePlan:
+        """Bind the volume transformation to a source calculator and return a chainable volume plan."""
         return cast("VolumePlan", super().__call__(source))
 
 
@@ -457,6 +468,7 @@ class VolumeSmooth(VolumeTransform, name="smooth"):
         object.__setattr__(self, "sigma", _sigma_kpc(self.sigma))
 
     def process(self, value: VolumeData) -> VolumeData:
+        """Smooth the selected field with a physical Gaussian while retaining missing cells."""
         from ._volume_ops import smooth_volume
 
         return smooth_volume(value, self.sigma, self.field)
@@ -511,6 +523,7 @@ class VolumeGradient(VolumeTransform, name="gradient"):
     field: str = "values"
 
     def process(self, value: VolumeData) -> VolumeData:
+        """Differentiate a volume field along the selected physical axis in units per kpc."""
         from ._volume_ops import gradient_volume
 
         return gradient_volume(value, self.axis, self.field)
@@ -521,6 +534,7 @@ class _VolumeImage(VolumePost["ImageData"]):
         return ImagePlan
 
     def __call__(self, source: CalculatorBase[Any, VolumeData]) -> ImagePlan:
+        """Bind a volume slice or projection to a source calculator as an image plan."""
         return cast("ImagePlan", super().__call__(source))
 
 
@@ -582,6 +596,7 @@ class VolumeSlice(_VolumeImage, name="slice"):
         object.__setattr__(self, "index", _slice_index(self.index))
 
     def process(self, value: VolumeData) -> ImageData:
+        """Extract one indexed plane as an oriented image without integrating along the slice axis."""
         from ._volume_ops import slice_volume
 
         return slice_volume(value, self.axis, self.index, self.field)
@@ -659,6 +674,7 @@ class VolumeProjection(_FixedView, _VolumeImage, name="project"):
     weight_field: str | None = None
 
     def process(self, value: VolumeData) -> ImageData:
+        """Project the measured Cartesian field through the configured camera with optional weighting."""
         return value.project(self._view(), field=self.field, statistic=self.statistic, weight_field=self.weight_field)
 
 
@@ -721,9 +737,11 @@ class VoronoiProjection(_FixedView, Post[VoronoiData, "ImageData"], name="vorono
         return ImagePlan
 
     def __call__(self, source: CalculatorBase[Any, VoronoiData]) -> ImagePlan:
+        """Bind the Voronoi camera projection to a source calculator as an image plan."""
         return cast("ImagePlan", super().__call__(source))
 
     def process(self, value: VoronoiData) -> ImageData:
+        """Project a detached Voronoi field in ray batches using the configured camera and statistic."""
         if not isinstance(value, VoronoiData):
             raise TypeError("VoronoiProjection requires VoronoiData.")
         return value.project(
@@ -787,6 +805,7 @@ class VoronoiResample(Post[VoronoiData, VolumeData], name="voronoi_resample"):
         return VolumePlan
 
     def process(self, value: VoronoiData) -> VolumeData:
+        """Interpolate one Voronoi field onto Cartesian cells with optional conservation correction."""
         if not isinstance(value, VoronoiData):
             raise TypeError("VoronoiResample requires a VoronoiData measurement.")
         model = _volume_backend().MeshInterpolator(
@@ -843,6 +862,7 @@ class VoronoiResampleFields(Post[VoronoiData, VolumeData], name="voronoi_resampl
         return VolumePlan
 
     def process(self, value: VoronoiData) -> VolumeData:
+        """Resample several Voronoi fields together on shared Cartesian cells with optional conservation."""
         if not isinstance(value, VoronoiData):
             raise TypeError("VoronoiResampleFields requires a VoronoiData measurement.")
         model = _volume_backend().MeshFields(

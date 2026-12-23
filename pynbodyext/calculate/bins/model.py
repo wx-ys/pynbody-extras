@@ -91,6 +91,7 @@ class BinResultModel:
         return self._owner
 
     def __getitem__(self, key: Any) -> BinsArray | BinResultModel:
+        """Resolve a query on the owning grid and unwrap the model of any returned subgrid."""
         result = self._require_owner()[key]
         sub = getattr(result, "_model", None)
         return sub if sub is not None else result

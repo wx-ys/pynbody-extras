@@ -275,6 +275,7 @@ class Streamline(PostprocessorBase[dict[str, Any]]):
         _freeze_line(self)
 
     def process(self, value: Mapping[str, Any]) -> dict[str, Any]:
+        """Trace a streamline from the seed through a gridded vector field in the requested direction."""
         return streamline(
             value, self.seed, self.step, self.length, field=self.field, fields=self.fields, direction=self.direction
         )
@@ -382,6 +383,7 @@ class SPHStreamline(PropertyBase[dict[str, Any]]):
                 raise ValueError("box_size must be positive.")
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Integrate a streamline through an SPH vector field and sample optional scalars along its path."""
         names = (params.field, *params.fields)
         if len(set(names)) != len(names):
             raise ValueError("Use distinct fields.")

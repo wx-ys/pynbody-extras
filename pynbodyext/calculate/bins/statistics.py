@@ -106,9 +106,11 @@ class PipelineParser:
         self.versions: dict[str, Any] = {}
 
     def known(self, token: str) -> bool:
+        """Check whether a token names a registered array transform."""
         return token in self._transforms
 
     def register(self, name: str, func: Callable[[np.ndarray], np.ndarray], *, overwrite: bool = False) -> None:
+        """Register a transform after checking for conflicts with existing query definitions."""
         if not overwrite and name in self._transforms:
             raise KeyError(f"Pipeline transform {name!r} is already registered.")
         for registry in DOTTED_REGISTRIES:
@@ -120,6 +122,7 @@ class PipelineParser:
             self.on_override()
 
     def apply(self, arr: np.ndarray, transforms: list[str]) -> np.ndarray:
+        """Apply the named array transforms in order, respecting unit handling for SimArray inputs."""
         out = arr
         for t in transforms:
             fn = self._transforms.get(t)
@@ -190,6 +193,7 @@ class PipelineParser:
         return core if weight is None else f"{core}@{weight}"
 
     def parse(self, key: str) -> tuple[str, list[str], BinStatisticBase, str | None] | None:
+        """Resolve a pipeline key into field, transforms, statistic and weight or return None."""
         parsed = self.split(key)
         if parsed is None:
             return None
@@ -205,6 +209,7 @@ class PipelineParser:
         return field, transforms, stat, weight_field
 
     def transform_keys(self) -> list[str]:
+        """List registered array transform names in sorted order."""
         return sorted(self._transforms.keys())
 
 
@@ -520,6 +525,7 @@ class BinNDStatAccessor(Generic[_FieldT]):
         return f"<BinNDStatAccessor for {self._owner}>"
 
     def __getitem__(self, key: str) -> _FieldT:
+        """Resolve a query key through the grid that owns this statistics accessor."""
         return self._owner[key]
 
     def __call__(
@@ -545,9 +551,11 @@ class BinNDStatAccessor(Generic[_FieldT]):
         return cast("_FieldT", result)
 
     def keys(self) -> list[str]:
+        """List representative tokens for registered bin statistics."""
         return STAT_REGISTRY.keys()
 
     def transform_keys(self) -> list[str]:
+        """List the registered transform names available in statistic queries."""
         return PIPELINE_PARSER.transform_keys()
 
     def _ipython_key_completions_(self) -> list[str]:

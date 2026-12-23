@@ -243,6 +243,7 @@ class TransformBase(RuntimeCalculatorBase[TransformResult[HandleT], HandleT], Ge
         return payload or None
 
     def declared_dependencies(self) -> list[CalculatorBase[Any, Any]]:
+        """Declare the optional filter that selects particles for measuring the transform."""
         return [] if self.measure_filter is None else [self.measure_filter]
 
     def _repr_fields(self) -> list[tuple[str | None, Any]]:
@@ -270,9 +271,11 @@ class TransformBase(RuntimeCalculatorBase[TransformResult[HandleT], HandleT], Ge
         return self.measure_with(filt)
 
     def public_value(self, value: TransformResult[HandleT]) -> HandleT:
+        """Expose the handle carried by a transform result."""
         return value.handle
 
     def materialize_public(self, ctx: ExecutionContext, value: HandleT) -> HandleT:
+        """Pass the public transform handle through unchanged."""
         return value
 
     def resolve_target(self, input: NodeInput) -> Transformation | SimSnap:
@@ -284,6 +287,7 @@ class TransformBase(RuntimeCalculatorBase[TransformResult[HandleT], HandleT], Ge
         return sim.ancestor if self.move_all and hasattr(sim, "ancestor") else sim
 
     def make_runtime(self, ctx: ExecutionContext, input: NodeInput) -> TransformRuntime:
+        """Resolve the transform target and prepare a separate input for the measurement filter."""
         measure_input = input
         if self.measure_filter is not None:
             with ctx.phase(self, "measure_filter"):
@@ -303,10 +307,12 @@ class TransformBase(RuntimeCalculatorBase[TransformResult[HandleT], HandleT], Ge
         return super().prepare_params(sim, dict(values))
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
+        """Resolve dynamic transform parameters on the selected measurement input."""
         transform_runtime = cast("TransformRuntime", runtime)
         return self.resolve_dynamic_params(transform_runtime.ctx, transform_runtime.measure_input)
 
     def prepare_resolved_params(self, runtime: CalcRuntime, values: dict[str, Any]) -> Any:
+        """Prepare resolved transform parameters against the measurement simulation."""
         transform_runtime = cast("TransformRuntime", runtime)
         return self.prepare_params(transform_runtime.measure_sim, values)
 
@@ -326,6 +332,7 @@ class TransformBase(RuntimeCalculatorBase[TransformResult[HandleT], HandleT], Ge
         return self.apply(sim, target, params)
 
     def compute(self, runtime: CalcRuntime, params: Any) -> HandleT:
+        """Build the transform handle using the measurement simulation and the resolved target."""
         transform_runtime = cast("TransformRuntime", runtime)
         return self._build_handle_runtime(
             transform_runtime.measure_sim,
@@ -367,6 +374,7 @@ class TransformBase(RuntimeCalculatorBase[TransformResult[HandleT], HandleT], Ge
         return self.sim_after_transform(sim, target, handle)
 
     def wrap_raw(self, runtime: CalcRuntime, computed: HandleT) -> TransformResult[HandleT]:
+        """Record the handle, target, transformed simulation, reversibility and mutation generation."""
         transform_runtime = cast("TransformRuntime", runtime)
         sim_after = self._sim_after_transform_runtime(
             transform_runtime.input.active_sim,
@@ -459,6 +467,7 @@ class TransformChain(TransformBase[tuple[TransformStep, ...]]):
         self.transforms = tuple(transforms)
 
     def declared_dependencies(self) -> list[CalculatorBase[Any, Any]]:
+        """List the child transforms in application order."""
         return list(self.transforms)
 
     def _repr_fields(self) -> list[tuple[str | None, Any]]:
@@ -473,9 +482,11 @@ class TransformChain(TransformBase[tuple[TransformStep, ...]]):
         return rows
 
     def build_handle(self, sim: SimSnap, target: TransformTarget, params: Any = None) -> tuple[TransformStep, ...]:
+        """Reject single-handle construction because the chain runs its child transforms directly."""
         raise RuntimeError("TransformChain executes child transforms directly.")
 
     def execute(self, ctx: ExecutionContext, input: NodeInput) -> TransformResult[tuple[TransformStep, ...]]:
+        """Apply transforms in sequence and return their steps with the final simulation state."""
         work = input
         if input.transform_owner is not None and self.revert_policy == RevertPolicy.NEVER:
             work = replace(input, transform_owner=PipelineTransformScope(restore=False))

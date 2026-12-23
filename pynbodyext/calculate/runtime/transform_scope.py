@@ -34,6 +34,7 @@ class PipelineTransformScope:
     steps: list[tuple[TransformBase[Any], Any, bool]] = field(default_factory=list)
 
     def compute(self, runtime: TransformRuntime, transform: TransformBase[Any], params: Any) -> Any:
+        """Apply a transform and retain its handle, marking the pipeline frame invalid if computation fails."""
         try:
             handle = transform.compute(runtime, params)
         except Exception:
@@ -52,6 +53,7 @@ class PipelineTransformScope:
         revertible: bool = True,
         before: int | None = None,
     ) -> None:
+        """Advance the pipeline mutation generation and register the transform handle for later restoration."""
         ctx.mutation.pipeline_generation = ctx.advance_mutation_generation(
             f"apply {transform.log_label}", observed_phase="calculate"
         )
@@ -69,6 +71,7 @@ class PipelineTransformScope:
 
     @contextmanager
     def lifetime(self, ctx: ExecutionContext, node: CalculatorBase) -> Iterator[None]:
+        """Revert eligible transforms when the pipeline scope exits, including after an exception."""
         try:
             yield
         except BaseException as exc:

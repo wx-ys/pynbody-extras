@@ -115,6 +115,7 @@ class BinStatisticBase:
         """Raise before reduction when the query supplies unsupported weights."""
 
     def output_units(self, units: Any, weight_units: Any) -> Any:
+        """Preserve the field units by default, regardless of the weight units."""
         return units
 
     def __init_subclass__(cls, abstract: bool = False, **kwargs: Any) -> None:
@@ -144,6 +145,7 @@ class BinStatisticBase:
         self.key = key
 
     def __call__(self, arr: np.ndarray, weight: np.ndarray | None) -> float:
+        """Reduce one bin's values and optional weights to a scalar in a concrete statistic."""
         raise NotImplementedError
 
     def vectorized_call(

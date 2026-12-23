@@ -72,7 +72,9 @@ class Surface:
         limits: tuple[float, float] | None = None,
         **lighting: Any,
     ) -> np.ndarray:
-        """Shade an orthographic surface. Forward lighting and backend options to surface_rgb.
+        """Shade an orthographic surface.
+
+        Forward lighting and backend options to surface_rgb.
 
         With color_by, map finite samples through the selected palette, using
         the first and 99th percentiles unless given fixed limits. Missing colours

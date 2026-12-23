@@ -84,7 +84,10 @@ class TransferProfile:
     log: bool
 
     def draw(self, axes: Any = None) -> tuple[Any, ...]:
-        """Draw emission, slab transmission and any supplied distribution. Return the axes."""
+        """Draw emission, slab transmission and any supplied distribution.
+
+        Return the axes.
+        """
         n = 2 if self.histogram is None else 3
         if axes is None:
             from matplotlib import pyplot as plt

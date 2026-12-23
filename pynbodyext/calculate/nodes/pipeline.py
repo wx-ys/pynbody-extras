@@ -190,6 +190,7 @@ class Pipeline(CalculatorBase[dict[str, Any], dict[str, Any]]):
                 )
 
     def declared_dependencies(self) -> list[CalculatorBase[Any, Any]]:
+        """List the output calculators in the pipeline's declared order."""
         return list(self.outputs.values())
 
     def _repr_fields(self) -> list[tuple[str | None, Any]]:
@@ -206,6 +207,7 @@ class Pipeline(CalculatorBase[dict[str, Any], dict[str, Any]]):
         return rows
 
     def execute(self, ctx: ExecutionContext, input: NodeInput) -> dict[str, Any]:
+        """Evaluate named outputs in separate transform scopes and collect their public values."""
         values: dict[str, Any] = {}
         with ctx.phase(self, "calculate"):
             for key, child in self.outputs.items():

@@ -40,7 +40,10 @@ class KinematicsQueries:
 
     @property
     def required(self) -> tuple[_Column, ...]:
-        """Columns needed by KinematicsPost. RMS is recomputed after mixing."""
+        """List the columns needed by KinematicsPost.
+
+        RMS is recomputed after mixing.
+        """
         return self.count, self.weight, self.velocity, self.dispersion
 
 
@@ -302,11 +305,13 @@ class KinematicsPost(Post["SavedBins", KinematicsResult], name="projected_kinema
 
     @property
     def requires(self) -> tuple[_Column, ...]:
+        """List the count, tracer weight and velocity moment queries for this kinematic measurement."""
         return kinematics(
             weight_field=self.weight_field, band=self.band, systemic_velocity=self.systemic_velocity
         ).required
 
     def process(self, value: BinValue) -> KinematicsResult:
+        """Measure aperture kinematics from detached count, weight, velocity and dispersion maps."""
         if not isinstance(value, BinValue) or not isinstance(getattr(value, "conversion_context", None), dict):
             raise TypeError("KinematicsPost consumes detached fields. Use grid.select(*op.requires).")
         grid = cast("SavedBins", value)

@@ -246,4 +246,5 @@ class GasAperture(PostprocessorBase[dict[str, Any]]):
     r500: Any = None
 
     def process(self, value: Mapping[str, Any]) -> dict[str, Any]:
+        """Integrate projected X-ray or SZ signals and locate peaks and centroids within the aperture."""
         return gas_aperture(value, self.radius, center=self.center, r500=self.r500)

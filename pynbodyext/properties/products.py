@@ -767,4 +767,5 @@ class PowerSpectrum(PostprocessorBase[dict[str, Any]]):
         freeze_axis(self, "k_edges")
 
     def process(self, value: Mapping[str, Any]) -> dict[str, Any]:
+        """Measure shell-averaged Fourier power for the selected grid field with optional mean subtraction."""
         return power_spectrum(value, self.k_edges, field=self.field, subtract_mean=self.subtract_mean)

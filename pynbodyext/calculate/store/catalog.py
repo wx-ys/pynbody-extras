@@ -174,6 +174,7 @@ class SignatureCatalog(InfoView):
         return self._entries[self.key(key_or_label)]
 
     def __getitem__(self, key_or_label: str) -> CalculatorSignature:
+        """Resolve a full key, unique hash prefix or label to its calculator signature."""
         return self.entry(key_or_label).signature
 
     def calculator(self, key_or_label: str) -> Any:
@@ -218,6 +219,7 @@ class SignatureCatalog(InfoView):
         return len(self._entries)
 
     def __iter__(self) -> Iterator[str]:
+        """Iterate over the full signature hashes in the catalog."""
         return iter(self._entries)
 
     def entries(self) -> list[CatalogEntry]:
@@ -255,10 +257,12 @@ class SignatureCatalog(InfoView):
         return catalog
 
     def to_json(self, *, indent: int | None = 2) -> str:
+        """Serialize catalog labels, keys and full signatures to sorted JSON with optional indentation."""
         return json.dumps(self.to_dict(), indent=indent, sort_keys=True)
 
     @classmethod
     def from_json(cls, text: str) -> SignatureCatalog:
+        """Read a JSON catalog and check each stored key against its reconstructed signature."""
         return cls.from_dict(json.loads(text))
 
     def save(self, path: str | os.PathLike[str]) -> None:

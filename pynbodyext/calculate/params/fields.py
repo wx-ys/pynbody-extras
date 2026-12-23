@@ -409,15 +409,18 @@ class ParamView:
             raise AttributeError(name) from exc
 
     def __getitem__(self, name: str) -> Any:
+        """Look up a resolved parameter by name and raise KeyError if it is absent."""
         return self.data[name]
 
     def __iter__(self):
+        """Iterate over the names of resolved parameters."""
         return iter(self.data)
 
     def __len__(self) -> int:
         return len(self.data)
 
     def get(self, name: str, default: Any = None) -> Any:
+        """Return the resolved parameter value or the supplied default if the name is absent."""
         return self.data.get(name, default)
 
 

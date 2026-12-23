@@ -30,30 +30,36 @@ class BinGeometry:
 
     @property
     def centers(self) -> np.ndarray:
+        """Return the bin centres of a one-dimensional grid."""
         self._require_1d("centers")
         return self._provider.axes[0].centers
 
     @property
     def mins(self) -> np.ndarray:
+        """Return the lower boundary of each bin on a one-dimensional grid."""
         self._require_1d("mins")
         return self._provider.axes[0].mins
 
     @property
     def maxs(self) -> np.ndarray:
+        """Return the upper boundary of each bin on a one-dimensional grid."""
         self._require_1d("maxs")
         return self._provider.axes[0].maxs
 
     @property
     def widths(self) -> np.ndarray:
+        """Return the upper minus lower boundary of each bin on a one-dimensional grid."""
         self._require_1d("widths")
         return self._provider.axes[0].widths
 
     @property
     def edges(self) -> np.ndarray:
+        """Return consecutive edges or pairs of limits for a one-dimensional grid."""
         self._require_1d("edges")
         return self._provider.axes[0].edges
 
     def axis_measure(self, axis: BinAxis) -> np.ndarray:
+        """Resolve the measure of each bin along this axis, including any active override."""
         return self._measure.resolve(axis)
 
     @property
@@ -69,6 +75,7 @@ class BinGeometry:
         return result
 
     def multi_index_array(self) -> np.ndarray:
+        """Map each flat bin number to its axis indices in C order and cache the resulting table."""
         if self._multi_index is None:
             self._multi_index = np.column_stack(
                 np.unravel_index(np.arange(self._provider.nbins), self._provider.shape_bins, order="C")

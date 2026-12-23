@@ -187,7 +187,10 @@ class ValueCodec:
         return self._encode(value)
 
     def encode_result(self, value: Any) -> dict[str, Any]:
-        """Encode at the store boundary. Only this hook may create external data files."""
+        """Encode at the store boundary.
+
+        Only this hook may create external data files.
+        """
         return self.encode(value)
 
     def decode(self, data: dict[str, Any]) -> Any:

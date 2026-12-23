@@ -96,6 +96,7 @@ class FourierModes(PropertyBase[dict[str, Any]]):
             raise ValueError("pattern_speed must be a boolean.")
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Compute mass-weighted harmonics in each annulus and optionally their instantaneous pattern speeds."""
         return fourier_modes(sim, params.bins, params.modes, params.min_particles, params.pattern_speed)
 
 
@@ -155,6 +156,7 @@ class BarStructure(PostprocessorBase[dict[str, Any]]):
         _thresholds(self.min_amplitude, self.phase_tolerance_deg, self.min_bins)
 
     def process(self, value: Mapping[str, Any]) -> dict[str, Any]:
+        """Trace the coherent m=2 region around the amplitude peak using the configured phase tolerance."""
         return bar_structure(
             value,
             min_amplitude=self.min_amplitude,

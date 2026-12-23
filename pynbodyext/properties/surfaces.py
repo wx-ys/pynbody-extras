@@ -324,6 +324,7 @@ class GridClumps(PostprocessorBase[dict[str, Any]]):
         freeze_axis(self, "thresholds")
 
     def process(self, value: Any) -> dict[str, Any]:
+        """Label connected cells reaching each threshold in the selected three-dimensional grid field."""
         return grid_clumps(
             value, self.thresholds, field=self.field, min_cells=self.min_cells, connectivity=self.connectivity
         )
@@ -582,6 +583,7 @@ class IsoSurface(PostprocessorBase[dict[str, Any]]):
     outward: str = "decreasing"
 
     def process(self, value: Any) -> dict[str, Any]:
+        """Extract a triangular mesh at the selected field level and orient its face normals."""
         return iso_surface(value, self.level, field=self.field, outward=self.outward)
 
 
@@ -752,6 +754,7 @@ class SurfaceFlux(PostprocessorBase[dict[str, SimArray]]):
     density_field: str = "density"
 
     def process(self, value: Any) -> dict[str, SimArray]:
+        """Integrate velocity normal to the surface for volume flux or include density for mass flux."""
         return surface_flux(
             value["surface"],
             value["velocity"],

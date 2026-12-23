@@ -68,22 +68,27 @@ class GasProjectionQueries:
 
     @property
     def optical_depth(self) -> BinQuery[BinsArray]:
+        """Request the Thomson optical depth of the projected gas."""
         return self._select("optical_depth")
 
     @property
     def compton_y(self) -> BinQuery[BinsArray]:
+        """Request the projected thermal Sunyaev-Zeldovich Compton y parameter."""
         return self._select("compton_y")
 
     @property
     def ksz_delta_t_over_t(self) -> BinQuery[BinsArray]:
+        """Request the fractional temperature shift from the kinetic Sunyaev-Zeldovich effect."""
         return self._select("ksz_delta_t_over_t")
 
     @property
     def xray_luminosity(self) -> BinQuery[BinsArray]:
+        """Request the source-frame X-ray luminosity in each projected pixel."""
         return self._select("xray_luminosity")
 
     @property
     def xray_surface_brightness(self) -> BinQuery[BinsArray]:
+        """Request the source-frame X-ray surface brightness of the selected gas."""
         return self._select("xray_surface_brightness")
 
 
@@ -390,6 +395,7 @@ class ColumnCoverage(Post[Field2D, dict[str, SimArray]], name="covering_fraction
             object.__setattr__(self, "mask", tuple(map(tuple, mask.tolist())))
 
     def process(self, value: Field2D) -> dict[str, SimArray]:
+        """Measure the area fraction meeting the column threshold in each selected annulus or sector."""
         if not isinstance(value, Field2D):
             raise TypeError("ColumnCoverage requires a measured 2-D column field.")
         return covering_fraction(

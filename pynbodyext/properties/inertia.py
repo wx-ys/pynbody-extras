@@ -52,6 +52,7 @@ class InertiaTensor(PropertyBase[SimArray]):
     mass_field: str = "mass"
 
     def calculate(self, sim: SimSnap, params: Any = None) -> SimArray:
+        """Assemble the classical inertia tensor about the current origin from positions and particle masses."""
         pos, mass = sim["pos"], sim[params.mass_field]
         if mass.shape != (len(sim),):
             raise ValueError("mass_field must contain one mass per particle.")
@@ -149,6 +150,7 @@ class PrincipalAxes(PostprocessorBase[tuple[SimArray, np.ndarray]]):
     signature_name = "pynbodyext.properties.PrincipalAxes"
 
     def process(self, value: SimArray) -> tuple[SimArray, np.ndarray]:
+        """Diagonalize the symmetric inertia tensor and return ascending moments with their principal axes."""
         if not isinstance(value, SimArray):
             raise TypeError("PrincipalAxes requires a SimArray with inertia units.")
         # Validate the dimensions while keeping the caller's units.

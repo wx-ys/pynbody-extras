@@ -97,6 +97,7 @@ class MagneticDiagnostics(PropertyBase[dict[str, SimArray]]):
     magnetic_unit: str | None = Param.static(default=None, kw_only=True)
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, SimArray]:
+        """Derive magnetic pressure, plasma beta, Alfvén speed and Alfvén Mach number for each gas element."""
         if len(sim.gas) != len(sim):
             raise ValueError("Select gas before measuring magnetic fields.")
         field = _vector(sim, params.magnetic_field, _GAUSS, magnetic_unit=params.magnetic_unit)
@@ -164,6 +165,7 @@ class CosmicRayPressure(PropertyBase[dict[str, Any]]):
             raise ValueError("gamma must exceed one.")
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Convert gas density and specific cosmic ray energy to energy density and pressure."""
         if len(sim.gas) != len(sim):
             raise ValueError("Select gas before measuring cosmic ray pressure.")
         rho = gas_scalar(sim, "rho", "g cm^-3", positive=True)
@@ -297,9 +299,11 @@ class DiscMagneticField(PropertyBase[dict[str, Any]]):
         record_init_value(self, "center", self.center)
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
+        """Resolve the magnetic profile's radial edges in the active position units."""
         return resolve_shell_params(runtime, super().resolve_params(runtime))
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Resolve magnetic components and pitch angles in the disc frame and estimate magnetic energy fractions."""
         volume = gas_volume(sim)
         field = _vector(sim, params.magnetic_field, _GAUSS, magnetic_unit=params.magnetic_unit)
         displacement = _vector(sim, "pos", "kpc") - params.center

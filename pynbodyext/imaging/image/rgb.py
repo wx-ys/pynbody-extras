@@ -102,14 +102,17 @@ class RGBImage:
 
     @property
     def uniform(self) -> bool:
+        """Report the uniform pixel spacing guaranteed by the RGB image geometry."""
         return True
 
     @property
     def x_centers(self) -> np.ndarray:
+        """Return horizontal pixel centres in detector column order."""
         return bin_centers(self.x_edges, self.shape[1])
 
     @property
     def y_centers(self) -> np.ndarray:
+        """Return vertical pixel centres in detector row order."""
         return bin_centers(self.y_edges, self.shape[0])
 
     @property

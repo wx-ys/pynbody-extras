@@ -2,8 +2,8 @@
 
 [English](actions.md) · [智能体指南](README.zh-CN.md) · [恒星棒测量定义](bars.zh-CN.md)
 
-先执行 `from pynbodyext import disclose`，再用 `disclose("compose", lang="zh-CN")` 查看该级目录。
-用 `disclose("compose", section="Example", lang="zh-CN")["content"]` 单独读取示例。
+先执行 `from pynbodyext import disclose`，再用 `disclose("compose")` 查看该级目录。
+用 `disclose("compose", section="Example")["content"]` 单独读取示例。
 由调用方选择行动、运行代码。现有方法满足科学需求时即可停止。缺少数据或定义不清时先澄清，
 这两种情况都不需要另写估计方法。
 

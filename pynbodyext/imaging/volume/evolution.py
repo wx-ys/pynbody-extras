@@ -394,6 +394,7 @@ class CameraTimeline:
         return self._ticks if self._ticks is not None else _schedule(self._series._times, self._count)
 
     def __iter__(self) -> Iterator[CameraSample]:
+        """Yield scheduled camera poses with time in Gyr, source indices and the right image's weight."""
         for k, (time, left, right, fraction) in enumerate(self._schedule()):
             camera = self._camera[k] if isinstance(self._camera, CameraPath) else self._camera
             instant = SimArray(time, "Gyr")

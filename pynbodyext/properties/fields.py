@@ -139,6 +139,7 @@ class ParticleDeposit(PropertyBase[dict[str, Any]]):
             raise ValueError("Apply transforms to ParticleDeposit or its Pipeline instead of bins.")
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Deposit particle fields on a Cartesian grid sharing the same particle view, with optional weights."""
         bins = params.bins
         if not isinstance(bins, BinNDResult) or bins.sim is not sim or bins.model.particle_bin is None:
             raise ValueError("bins must share the same particle view.")
@@ -281,6 +282,7 @@ class GridSample(PostprocessorBase[SimArray]):
         _freeze_points(self)
 
     def process(self, value: Mapping[str, Any]) -> SimArray:
+        """Interpolate the chosen grid field at the configured physical points in grid axis order."""
         return sample_grid(value, self.points, self.field, method=self.method)
 
 
@@ -363,6 +365,7 @@ class SPHSample(PropertyBase[dict[str, SimArray]]):
             raise ValueError("normalize must be a boolean.")
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, SimArray]:
+        """Sample a gas field at physical coordinates using the configured SPH smoothing lengths."""
         points = _points(params.points, 3)
         if params.point_units is not None:
             if units.has_unit(params.points):

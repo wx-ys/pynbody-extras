@@ -90,6 +90,7 @@ class ParticleSample(PropertyBase[dict[str, Any]]):
             record_init_value(self, "fields", self.fields)
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Match particle IDs in query order and return positions, velocities, extra fields and a presence mask."""
         with sim.lazy_derive_off:
             source, rows = match_ids(sim[params.id_field], params.ids)
         present = np.zeros(len(params.ids), dtype=bool)

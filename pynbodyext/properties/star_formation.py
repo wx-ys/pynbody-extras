@@ -77,6 +77,7 @@ class StarFormationRate(PropertyBase[SimArray]):
             raise ValueError("specific must be a boolean.")
 
     def calculate(self, sim: SimSnap, params: Any = None) -> SimArray:
+        """Average recent stellar birth mass per unit time and optionally divide by current stellar mass."""
         stars = sim.star
         now, birth, formed = _population(stars, params)
         rate = _recent(now, birth, formed, params.window).sum()
@@ -180,6 +181,7 @@ class StarFormationHistory(PropertyBase[dict[str, Any]]):
         _check_names(self.mass_field, self.time_field)
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
+        """Resolve formation time bins and window durations in Gyr and optional annulus edges in kpc."""
         values = super().resolve_params(runtime)
         for name, target in (("time_edges", "Gyr"), ("windows", "Gyr"), ("radial_edges", "kpc")):
             if isinstance(values[name], (list, tuple)):
@@ -188,6 +190,7 @@ class StarFormationHistory(PropertyBase[dict[str, Any]]):
         return values
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Bin stellar birth masses by formation time and measure rates over the requested recent windows."""
         stars = sim.star
         now, birth, formed = _population(stars, params)
         axis = _axis("time_edges", params.time_edges)
@@ -318,4 +321,5 @@ class StarFormationLaw(PropertyBase[dict[str, Any]]):
             raise ValueError("Apply transforms to StarFormationLaw or its Pipeline instead of bins.")
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Measure gas and star formation rate surface densities and depletion times on a common grid."""
         return measure(params.bins, params, sim=sim)

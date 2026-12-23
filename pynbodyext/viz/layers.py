@@ -171,7 +171,10 @@ class Panel(ImagePanel):
         return xy[keep], keep
 
     def particles(self, positions: Any, **kwargs: Any) -> Any:
-        """Scatter world positions inside the slab and detector. Bare xyz positions are kpc."""
+        """Scatter world positions inside the slab and detector.
+
+        Bare xyz positions are kpc.
+        """
         from matplotlib.colors import is_color_like
 
         xy, keep = self._project(positions)
@@ -190,7 +193,10 @@ class Panel(ImagePanel):
         return self.ax.scatter(xy[:, 0], xy[:, 1], **kwargs)
 
     def halos(self, positions: Any, radii: Any, **kwargs: Any) -> list[Any]:
-        """Draw one circle per visible halo centre. Bare xyz positions and radii are kpc."""
+        """Draw one circle per visible halo centre.
+
+        Bare xyz positions and radii are kpc.
+        """
         xy, keep = self._project(positions)
         radius = lengths_in_kpc(radii)
         if radius.shape != keep.shape or (radius <= 0).any():

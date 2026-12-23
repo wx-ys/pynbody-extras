@@ -142,9 +142,11 @@ class SpectroscopicTemperature(PropertyBase[dict[str, Any]]):
             raise ValueError("Gas field names must be nonempty strings.")
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
+        """Resolve spectroscopic shell boundaries in position units and temperature phase cuts in kelvin."""
         return resolve_shell_params(runtime, super().resolve_params(runtime))
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Measure weighted temperatures and velocity moments for selected hot gas in pixels or shells."""
         volume, temperature = inputs(sim, params)
         data, group, shape = _selection(sim, params, temperature)
         return measure(sim, params, volume, temperature, data, group, shape)

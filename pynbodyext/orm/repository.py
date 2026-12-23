@@ -922,6 +922,7 @@ class AnalysisRepository:
         return run
 
     def get_run(self, run_id: str) -> Run:
+        """Look up one recorded run by ID or raise KeyError for an unknown invocation."""
         with self.session() as session:
             run = session.scalar(_run_query().where(Run.id == run_id))
             if run is None:
@@ -931,6 +932,7 @@ class AnalysisRepository:
     def runs(
         self, *, input_id: int | None = None, recipe_hash: str | None = None, status: str | None = None
     ) -> list[Run]:
+        """List runs by start time and ID, optionally filtering by input, recipe hash and status."""
         stmt = _run_query().order_by(Run.started_at, Run.id)
         if input_id is not None:
             stmt = stmt.where(Run.input_id == input_id)
@@ -1049,6 +1051,7 @@ class AnalysisRepository:
         return self.get_run(run_id)
 
     def fail_run(self, run_id: str, error: Exception) -> Run:
+        """Mark a running invocation as failed and record its finish time, exception type and message."""
         with self.session() as session, session.begin():
             changed = session.execute(
                 update(Run)
@@ -1131,6 +1134,7 @@ class AnalysisRepository:
             raise ValueError("invalid stored result reference") from exc
 
     def fetch_result(self, run_id: str) -> Result:
+        """Validate and fetch the pinned result linked to a successful run."""
         run = self.get_run(run_id)
         ref = self._link_ref(run)
         return self._validate_ref(run, ref).fetch(ref)

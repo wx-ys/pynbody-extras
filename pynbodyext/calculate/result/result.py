@@ -300,6 +300,7 @@ class ResultNode:
 
     @property
     def ref(self) -> str:
+        """Derive a short display reference from the final component of the node ID."""
         return f"n{self.node_id.rsplit(':', 1)[-1]}"
 
     def __repr__(self) -> str:

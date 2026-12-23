@@ -31,10 +31,12 @@ class InputIdentity:
 
     @property
     def loader_id(self) -> str:
+        """Return the logical input's loader identifier or the default loader for a path input."""
         return "default" if self.logical is None else self.logical.loader_id
 
     @property
     def revision(self) -> str | None:
+        """Return the logical input revision or None when no revision is specified."""
         return None if self.logical is None else self.logical.revision
 
 

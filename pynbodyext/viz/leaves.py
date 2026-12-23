@@ -123,6 +123,7 @@ class LeafVolume:
         )
 
     def column(self, name: str) -> SimArray:
+        """Read a named scalar field from the leaf grid after validating its name."""
         if name not in self.names:
             raise ValueError(f"Expected a scalar leaf field, received {name!r}.")
         return leaf_grid._field(self.tree, name)
@@ -178,6 +179,7 @@ class LeafVolume:
         weight_field: str | None = None,
         batch_size: int = 4096,
     ) -> ImageData:
+        """Reduce a scalar leaf field along camera rays into a detector image, integrating by default."""
         from pynbodyext.util.rays import projection_statistic
 
         statistic = projection_statistic(statistic, weight_field)
@@ -186,4 +188,5 @@ class LeafVolume:
         )
 
     def render(self, camera: Camera, transfer: TransferFunction, *, batch_size: int = 4096) -> RenderResult:
+        """Apply a transfer function to the leaf volume and return the rendered camera frame."""
         return self.observe(View(camera).render(transfer), batch_size=batch_size).to_frame()

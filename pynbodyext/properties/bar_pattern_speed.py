@@ -601,6 +601,7 @@ class DehnenBar(PropertyBase[DehnenResult]):
                 raise ValueError("Require 0 <= inner < outer and an interior window centre.")
 
     def calculate(self, sim: SimSnap, params: Any = None) -> DehnenResult:
+        """Measure a smooth-window harmonic's angle and rotation rate with radial flux and sampling errors."""
         sample = _Sample.read(sim)
         result = DehnenResult(
             detected=False,

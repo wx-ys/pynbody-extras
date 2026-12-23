@@ -33,8 +33,8 @@ def test_all_families_expose_compact_scientific_choices():
         assert response["kind"] == "matrix" and response["assessment"]["status"] == "choose"
         assert "content" not in response and "details" not in response
         assert {"compose", "derive", "calculator", "native"} <= set(response["references"])
-        extension = disclose(matrix, lang="zh-CN", section="Extension")
-        assert extension["lang"] == "zh-CN"
+        extension = disclose(matrix, section="Extension")
+        assert extension["lang"] == "en"
         assert extension["entry"] == "docs/agent/matrices.md"
         assert "calculator" in extension["content"] and "native" in extension["content"]
         goals = overview(matrix)
@@ -56,36 +56,33 @@ def test_each_cell_names_real_operations_and_requires_explicit_evidence(subject)
         for goal in overview(disclose(path)["matrix"]):
             for source in overview(goal["path"]):
                 key = source["path"]
-                page = disclose(key)
+                selection = disclose(key)
+                page = disclose(key, level=2)
                 route = page["details"]
                 covered.add(disclose(route["entry"])["path"])
                 args = {"goal": goal["goal"], "source": source["source"]}
                 assert disclose(path, **args)["path"] == key
                 assert route["goal"] == args["goal"] and route["source"] == args["source"]
-                assert route["requires"] and route["checks"] and route["scope"]
+                assert route["requires"] and route["checks"]
+                assert "Scope" in disclose(key, level=3)["content"]
                 assert page["assessment"]["status"] == "verify"
                 assert "fields" in page["assessment"]["unknown"]
-                zh = disclose(key, lang="zh-CN")
-                local = zh["details"]
-                assert zh["lang"] == "zh-CN" and local["scope"] != route["scope"]
-                assert local["requires"] == route["requires"] and local["checks"].keys() == route["checks"].keys()
-                assert route["entry"] == local["entry"]
+                assert page["lang"] == "en" and "how" not in route and "scope" not in route
                 actions.add(route["action"])
                 assert source["action"] == route["action"]
                 if route["action"] == "compose":
-                    assert route["via"] and route["how"] and local["how"] != route["how"]
+                    assert route["via"] and "Composition" in disclose(key, level=4)["content"]
                 else:
                     assert not route["via"]
                 for name in [*route["via"], route["entry"]]:
                     api = disclose(name)
                     assert api["visibility"] in {"export", "member"}, (key, name)
-                    assert api["path"] in {row["path"] for row in page["children"]}
-                assert {"Inputs", "Output", "Definition", "Composition", "Example"} <= set(page["sections"])
-                for lang, detail in (("en", route), ("zh-CN", local)):
-                    inputs = disclose(key, lang=lang, section="Inputs")
-                    assert inputs["lang"] == lang
-                    assert all(name in inputs["content"] for name in detail["requires"])
-                    assert all(text in inputs["content"] for text in detail["checks"].values())
+                    assert api["path"] in {row["path"] for row in selection["children"]}
+                assert {"Inputs", "Output", "Definition", "Composition", "Example"} <= set(selection["sections"])
+                inputs = disclose(key, section="Inputs")
+                assert inputs["lang"] == "en"
+                assert all(name in inputs["content"] for name in route["requires"])
+                assert all(text in inputs["content"] for text in route["checks"].values())
                 assert disclose(key, section="Output")["content"]
                 assert disclose(key, section="Example")["content"]
                 assert disclose(key, section="Definition")["content"]
@@ -112,7 +109,7 @@ def test_each_cell_names_real_operations_and_requires_explicit_evidence(subject)
 
 def test_missing_velocity_is_a_data_gap_and_not_an_extension_request():
     args = {"goal": "shell_flux", "source": "particles"}
-    route = disclose(FLOW, **args)
+    route = disclose(FLOW, level=2, **args)
     detail = route["details"]
     assert detail["entry"] == "pynbodyext.properties.RadialMassFlux"
     assert detail["action"] == "measure"
@@ -133,7 +130,7 @@ def test_discovery_by_input_is_scoped_paginated_and_never_guesses_a_goal():
     second = disclose(PPV, source="particles", offset=1, limit=1)
     assert filtered["children"] != second["children"]
     for row in disclose(PPV, source="particles", limit=100)["children"]:
-        assert row["source"] == "particles" and disclose(row["path"])["details"]["source"] == "particles"
+        assert row["source"] == "particles" and disclose(row["path"], level=2)["details"]["source"] == "particles"
     absent = disclose(PPV, goal="spectrum", source="stellar_profile")
     assert absent["assessment"]["status"] == "blocked" and "details" not in absent
     assert "cube" in {row["source"] for row in absent["children"]}
@@ -150,8 +147,8 @@ def test_ppv_product_and_composition_lead_to_the_same_spectrum():
     from pynbodyext import properties
     from pynbodyext.calculate import Bin1D
 
-    direct = disclose(PPV, goal="spectrum", source="cube")["details"]
-    plan = disclose(PPV, goal="spectrum", source="particles")["details"]
+    direct = disclose(PPV, goal="spectrum", source="cube", level=2)["details"]
+    plan = disclose(PPV, goal="spectrum", source="particles", level=2)["details"]
     assert direct["action"] == "measure" and plan["action"] == "compose"
     assert direct["entry"] == plan["entry"] == "pynbodyext.properties.ppv_spectrum"
     assert plan["via"] == ["pynbodyext.properties.PPVCube"]
@@ -176,8 +173,8 @@ def test_cancelled_kinetic_integral_can_still_have_a_defined_centroid():
     from pynbodyext.calculate import Bin1D
     from pynbodyext.properties import GasAperture, GasProjection
 
-    route = disclose("measure/projection/apertures", goal="signal", source="sz_particles")["details"]
-    assert route["via"] == ["pynbodyext.properties.GasProjection"]
+    route = disclose("measure/projection/apertures", goal="signal", source="sz_particles", level=3)
+    assert disclose(route["path"], level=2)["details"]["via"] == ["pynbodyext.properties.GasProjection"]
     gas = pynbody.new(gas=2)
     gas["pos"] = SimArray([[0.5, 0.5, 0.5], [1.5, 0.5, 0.5]], "kpc")
     gas["vel"] = SimArray([[0.0, 0.0, -10.0], [0.0, 0.0, 10.0]], "km s^-1")
@@ -187,7 +184,7 @@ def test_cancelled_kinetic_integral_can_still_have_a_defined_centroid():
     signal = GasAperture(2, center=(1, 0.5), source=GasProjection(sky))(gas)["kinetic_sz"]
     np.testing.assert_allclose(signal["integral"], 0.0, atol=1e-15)
     np.testing.assert_allclose(signal["centroid"], [1.0, 0.5])
-    assert "absolute" in route["scope"]
+    assert "absolute" in route["content"]
 
 
 def test_flux_path_also_accepts_custom_band_names():
@@ -199,8 +196,8 @@ def test_flux_path_also_accepts_custom_band_names():
     with pytest.raises(ValueError, match="hardness"):
         XRayBands(table)
     assert XRayBands(table, hardness=None).hardness is None
-    route = disclose("measure/projection/observation", goal="flux", source="plasma")["details"]
-    assert "XRayBands(table, hardness=None)" in route["how"]
+    route = disclose("measure/projection/observation", goal="flux", source="plasma", level=4)
+    assert "XRayBands(table, hardness=None)" in route["content"]
 
 
 def test_composed_bar_structure_does_not_require_velocities():
@@ -208,7 +205,7 @@ def test_composed_bar_structure_does_not_require_velocities():
     from pynbodyext.calculate import Bin1D
     from pynbodyext.properties import BarStructure, FourierModes
 
-    route = disclose("measure/dynamics/bars", goal="structure_plan", source="stars")["details"]
+    route = disclose("measure/dynamics/bars", goal="structure_plan", source="stars", level=2)["details"]
     assert "vel" not in route["requires"] and route["via"] == ["pynbodyext.properties.FourierModes"]
     rings = Bin1D("rxy", "0.5 kpc", "4.5 kpc", 4)
     plan = BarStructure(source=FourierModes(rings, modes=(2,), pattern_speed=False))
@@ -257,25 +254,30 @@ def test_no_checkout_or_scientific_imports_for_matrix_lookup(tmp_path):
     code = """
 import json, sys
 from pynbodyext import disclose
-r = disclose("measure/gas/flows", goal="shell_flux", source="particles", fields=["pos", "mass"], lang="zh-CN")
+r = disclose("measure/gas/flows", goal="shell_flux", source="particles", fields=["pos", "mass"])
 assert "vel" in r["assessment"]["missing"]
 assert not {"pynbody", "numpy", "sqlalchemy", "pynbodyext.properties"} & set(sys.modules)
 print(json.dumps(r))
 """
     result = subprocess.check_output([sys.executable, "-S", "-c", code], cwd=tmp_path)
-    assert json.loads(result)["lang"] == "zh-CN"
+    assert json.loads(result)["lang"] == "en"
 
 
-def test_installed_bilingual_guidance_runs_as_written():
+def test_bilingual_source_guidance_runs_on_the_english_catalogue():
     import re
 
+    from scripts.disclosure_guides import guide_records
+
+    guide = "docs/agent/matrices.md"
+    variants = guide_records()[guide]
     examples = []
     for lang in ("en", "zh-CN"):
-        guide = "docs/agent/matrices.md"
         blocks = []
-        for title in disclose(guide, lang=lang)["sections"]:
-            page = disclose(guide, lang=lang, section=title)
-            assert page["lang"] == lang and "next_start" not in page
+        for title, text in variants[lang]["sections"].items():
+            page = {"content": text}
+            if lang == "en":
+                page = disclose(guide, section=title)
+                assert page["content"] == text and "next_start" not in page
             blocks.extend(re.findall(r"```python\n(.*?)```", page["content"], re.DOTALL))
         examples.append(blocks)
     assert examples[0] == examples[1] and len(examples[0]) == 3

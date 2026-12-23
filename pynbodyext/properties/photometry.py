@@ -120,6 +120,7 @@ class StellarPhotometry(PropertyBase[dict[str, Any]]):
             raise ValueError("magnitudes and projected must be boolean.")
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
+        """Resolve each stellar photometry bin edge as a physical radius in kpc."""
         values = super().resolve_params(runtime)
         if isinstance(values["radial_edges"], (list, tuple)):
             resolver = RuntimeValueResolver(runtime.ctx, runtime.input, ("init", "radial_edges"))
@@ -129,6 +130,7 @@ class StellarPhotometry(PropertyBase[dict[str, Any]]):
         return values
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Measure light radii across the stellar view and colours in the specified radial bins."""
         if len(sim.star) != len(sim):
             raise ValueError("Select stars before measuring photometry.")
         axis = _axis("radial_edges", params.radial_edges)

@@ -49,6 +49,7 @@ class Input:
 
     @property
     def input_id(self) -> int:
+        """Return the database row ID for this exact input."""
         return self._input_id
 
     @property
@@ -58,6 +59,7 @@ class Input:
 
     @property
     def key(self) -> str:
+        """Return the registered identity key for this root or particle view."""
         return self._key
 
     @property
@@ -70,10 +72,12 @@ class Input:
 
     @property
     def name(self) -> str:
+        """Return the root's logical timestep or file name, or the identity key for a view."""
         return _input_name(self._row)
 
     @property
     def results(self) -> Any:
+        """Access saved results for this input without reloading its particles."""
         return Results(self)
 
     @property
@@ -85,20 +89,24 @@ class Input:
 
     @property
     def selections(self) -> Any:
+        """Browse registered child inputs whose parent is this input."""
         return InputCollection(self._database, parent=self.input_id)
 
     @property
     def catalogues(self) -> Any:
+        """Browse catalogues registered against this input."""
         from .catalogues import Catalogues
 
         return Catalogues(self)
 
     @property
     def halos(self) -> Any:
+        """Browse the halos in the snapshot's default catalogue."""
         return self.catalogues._default().halos
 
     @property
     def subhalos(self) -> Any:
+        """Browse subhalos across all hosts in the snapshot's default catalogue."""
         return self.catalogues._default().subhalos
 
     def load(self, *, location_id: int | None = None) -> Any:
@@ -156,12 +164,14 @@ class InputCollection:
             return list(session.scalars(stmt))
 
     def __iter__(self) -> Any:
+        """Iterate over visible input handles ordered by database row ID."""
         return iter([Input(self._database, row.id, _key=row.identity_key) for row in self._rows()])
 
     def __len__(self) -> int:
         return len(self._rows())
 
     def __getitem__(self, key: str) -> Input:
+        """Resolve a full input key first, falling back to a unique display name."""
         rows = self._rows()
         exact = [row for row in rows if row.identity_key == key]
         found = exact or [row for row in rows if _input_name(row) == key]
@@ -186,6 +196,7 @@ class Results:
         return self._source._database.results.where(objects=[self._source], **predicates)
 
     def __getitem__(self, calculator_or_name: Any) -> Any:
+        """Read the current result by calculator, signature or input alias, raising KeyError if absent."""
         result = self.get(calculator_or_name)
         if result is None:
             raise KeyError(calculator_or_name)
@@ -305,6 +316,7 @@ class Simulation:
 
     @property
     def snapshots(self) -> InputCollection:
+        """Browse root snapshots registered under this simulation's timesteps."""
         return InputCollection(self._database, roots=True, simulation_id=self.id)
 
 
@@ -323,9 +335,11 @@ class SimulationCollection:
         return len(self._rows())
 
     def __iter__(self) -> Any:
+        """Iterate over simulation handles in the database."""
         return iter([Simulation(self._database, row) for row in self._rows()])
 
     def __getitem__(self, name: str) -> Simulation:
+        """Look up a registered simulation by its logical identifier."""
         for row in self._rows():
             if row.logical_id == name:
                 return Simulation(self._database, row)

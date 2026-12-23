@@ -91,6 +91,7 @@ class FrameStep:
     reason: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
+        """Export the frame operation, target, signature, values, units and any failure reason."""
         return {
             "kind": self.kind,
             "signature": self.signature,
@@ -102,6 +103,7 @@ class FrameStep:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> FrameStep:
+        """Restore a frame operation, its target indices and its numerical values from a mapping."""
         return cls(
             data["kind"],
             data["signature"],
@@ -130,9 +132,11 @@ class SelectionContext:
 
     @property
     def complete(self) -> bool:
+        """Check that all recorded frame steps are supported rotations or shifts without errors."""
         return all(step.kind in {"rotation", "shift_pos", "shift_vel"} and step.reason is None for step in self.steps)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize the physical frame and report whether all recorded operations are supported."""
         return {
             "root_signature": _lists(self.root_signature),
             "root_count": self.root_count,
@@ -146,6 +150,7 @@ class SelectionContext:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> SelectionContext:
+        """Restore the root identity, family layout, physical units and sequence of frame operations."""
         return cls(
             _tuples(data["root_signature"]),
             data["root_count"],
@@ -167,10 +172,12 @@ class ResolvedParameter:
     reason: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
+        """Encode a resolved filter parameter with its operand path, units and availability."""
         return {"path": list(self.path), "value": _lists(self.value), "units": self.units, "reason": self.reason}
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> ResolvedParameter:
+        """Restore a parameter's operand path, value, units and any reason for unavailability."""
         return cls(tuple(data["path"]), _tuples(data["value"]), data["units"], data.get("reason"))
 
 
@@ -185,6 +192,7 @@ class SelectionOrigin:
     context: SelectionContext
 
     def to_dict(self) -> dict[str, Any]:
+        """Export selection membership and provenance together with the parent selection's indices."""
         return {
             "origin_id": self.origin_id,
             "parent_origin_id": self.parent_origin_id,
@@ -197,6 +205,7 @@ class SelectionOrigin:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> SelectionOrigin:
+        """Restore a selection's parent, membership, filter signature, parameters and physical frame."""
         return cls(
             data["origin_id"],
             data["parent_origin_id"],
@@ -231,6 +240,7 @@ class SelectionObservations:
     outputs: tuple[OutputObservation, ...]
 
     def to_dict(self) -> dict[str, Any]:
+        """Export selection origins, uses and output frames with their schema identifier."""
         return {
             "schema": _SCHEMA,
             "origins": [origin.to_dict() for origin in self.origins],
@@ -248,6 +258,7 @@ class SelectionObservations:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> SelectionObservations:
+        """Check the observation schema and reconstruct selection origins, uses and output frames."""
         if data.get("schema") != _SCHEMA:
             raise ValueError("unsupported selection observations schema")
         return cls(
@@ -326,6 +337,7 @@ class SelectionBinding:
     origin_id: int | None = None
 
     def consume(self, result: FilterResult, sim: Any) -> None:
+        """Record the origin of this bound selection the first time a consumer uses its view."""
         if self.origin_id is None:
             self.origin_id = self.recorder.consume(self, result, sim)
 
@@ -373,6 +385,7 @@ class SelectionRecorder:
         return indices
 
     def native_application(self, target: Any, handle: Any, *, own_run: bool) -> None:
+        """Track a native transform applied inside a science hook to particles of this root snapshot."""
         node = next(reversed(self.stack), None)
         if node is None or getattr(target, "ancestor", None) is not self.root:
             return
@@ -414,6 +427,7 @@ class SelectionRecorder:
                 )
 
     def context(self, sim: Any) -> SelectionContext:
+        """Capture the root identity, current physical units and active frame steps for a particle view."""
         self._external_frames(sim)
         return SelectionContext(
             self.saved.root_signature,
@@ -427,6 +441,7 @@ class SelectionRecorder:
 
     def applied(self, node: CalculatorBase, node_id: str, handle: Any, target: Any) -> None:
         # A compound native handle exposes the SimSnap it actually mutated.
+        """Record a transform's actual particle target and frame change or why it cannot be reproduced."""
         actual = getattr(handle, "sim", getattr(target, "sim", target))
         if not hasattr(actual, "get_index_list") or actual.ancestor is not self.root:
             actual = self.source
@@ -469,9 +484,11 @@ class SelectionRecorder:
         self.frames.append((handle, step))
 
     def reverted(self, handle: Any) -> None:
+        """Remove the specified handle and any already reverted transforms from the active frame."""
         self.frames[:] = [(h, s) for h, s in self.frames if h is not handle and not getattr(h, "_reverted", False)]
 
     def register(self, node: CalculatorBase, node_id: str, signature: CalculatorSignature, sim: Any) -> None:
+        """Register a node signature and identify filters, transforms and owners of output scopes."""
         self.signatures[node_id] = signature
         if node.kind == BuiltinKinds.FILTER:
             self._filter_entry[node_id] = self.context(sim).steps
@@ -481,6 +498,7 @@ class SelectionRecorder:
             self.pipeline_nodes.add(node_id)
 
     def link(self, owner_id: str, node_id: str, edge: Path | None) -> None:
+        """Record a dependency edge and align Boolean operand paths with the stored filter signature."""
         events = self.events[owner_id]
         if edge in {("left",), ("right",)}:
             # Boolean signatures canonicalize commutative operands. An occurrence must
@@ -492,6 +510,7 @@ class SelectionRecorder:
         events.append(_Edge(edge if edge is not None else ("dependencies", str(len(events))), node_id))
 
     def prepared(self, node_id: str, node: CalculatorBase, sim: Any, params: Any, values: dict[str, Any]) -> None:
+        """Capture prepared filter parameters with units or record why their values are unavailable."""
         items: Mapping[str, Any]
         if isinstance(params, ParamView):
             items = params.data
@@ -526,6 +545,7 @@ class SelectionRecorder:
         self.parameters[node_id] = tuple(frozen)
 
     def filter_evidence(self, node_id: str) -> tuple[tuple[ResolvedParameter, ...], SelectionContext]:
+        """Collect resolved filter parameters and frame evidence across nested Boolean operands."""
         cached = self._filter_evidence.get(node_id)
         if cached is not None:
             return cached
@@ -560,6 +580,7 @@ class SelectionRecorder:
 
     def measured_units(self, node_id: str, sim: Any) -> None:
         # Calculation may have loaded coordinate fields that were absent on entry.
+        """Fill missing position and velocity units and capture external transforms seen during measurement."""
         frame = self.measurements[node_id]
         pos = frame.position_units or _field_units(sim, "pos")
         vel = frame.velocity_units or _field_units(sim, "vel")
@@ -570,10 +591,12 @@ class SelectionRecorder:
             )
 
     def register_filter(self, node_id: str, parent: SelectionBinding | None, result: FilterResult) -> None:
+        """Attach the recorder and parent origin to a filter result for tracking later consumption."""
         if node_id in self._filter_entry:
             result._observation = (ref(self), node_id, None if parent is None else parent.origin_id)
 
     def consume_direct(self, node_id: str, parent_id: int | None, result: FilterResult, sim: Any) -> None:
+        """Record direct use of a filter output once per consuming node and dependency path."""
         if not self.stack:
             return
         owner = self.stack[-1].node_id
@@ -589,6 +612,7 @@ class SelectionRecorder:
                 return
 
     def consume(self, binding: SelectionBinding, result: FilterResult, sim: Any) -> int:
+        """Record a selection use and return the new or matching origin ID for the consumed view."""
         parent_id = binding.parent_origin_id
         parent = self.origins[parent_id].indices if parent_id is not None else self._target_indices(result.source_sim)
         target = self._target_indices(sim)
@@ -611,6 +635,7 @@ class SelectionRecorder:
         return idx
 
     def finish(self, root_id: str, nodes: Mapping[str, ResultNode]) -> SelectionObservations:
+        """Associate recorded selection uses and physical frames with successful leaf outputs."""
         outputs: list[OutputObservation] = []
         uses: list[SelectionUse] = []
 

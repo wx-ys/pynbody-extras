@@ -176,9 +176,11 @@ class DirectionalCGM(PropertyBase[dict[str, Any]]):
         record_init_value(self, "solid_angles", self.solid_angles)
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
+        """Resolve radial boundaries for the angular cells in the snapshot's position units."""
         return resolve_shell_params(runtime, super().resolve_params(runtime))
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Measure gas mass and field means by shell and direction and identify candidate transition radii."""
         if len(sim.gas) != len(sim):
             raise ValueError("Select gas before measuring directional profiles.")
         edges = _boundaries(params.radial_edges, "radial_edges")

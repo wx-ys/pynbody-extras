@@ -247,6 +247,7 @@ class GasSpecies(PropertyBase[dict[str, SimArray]]):
         return GasSpeciesField(name, source=self)
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, SimArray]:
+        """Derive physical species number densities and requested cooling quantities in gas particle order."""
         gas = sim.gas
         if not len(gas):
             return {k: SimArray([], u) for k, u in _OUTPUT_UNITS.items() if self._provides(k)}
@@ -340,6 +341,7 @@ class GasSpeciesField(PostprocessorBase[SimArray]):
             raise ValueError(f"GasSpecies does not provide {self.name!r}.")
 
     def process(self, value: Any) -> SimArray:
+        """Extract the named physical field from a gas species measurement."""
         return value[self.name]
 
 

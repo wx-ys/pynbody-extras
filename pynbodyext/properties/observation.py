@@ -443,6 +443,7 @@ class XRayObservation(PostprocessorBase[dict[str, Any]]):
             record_init_value(self, name, getattr(self, name))
 
     def process(self, value: Mapping[str, Any]) -> dict[str, Any]:
+        """Convert X-ray band luminosities to observed fluxes and optionally expected photon counts."""
         return xray_observation(
             value,
             self.geometry,

@@ -217,6 +217,7 @@ class BlackHoleAccretion(PropertyBase[dict[str, Any]]):
     low_efficiency: float | None = Param.static(default=None, kw_only=True)
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Derive Eddington ratios, luminosities and feedback powers for the selected black holes."""
         bondi = None if params.bondi_field is None else gas_scalar(sim, params.bondi_field, "Msol yr^-1")
         return black_hole_accretion(
             gas_scalar(sim, params.mass_field, "Msol", positive=True),

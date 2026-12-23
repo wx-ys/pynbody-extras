@@ -92,9 +92,11 @@ class SampleRow:
     refs: dict[str, RecordRef] = field(default_factory=dict)
 
     def __getitem__(self, label: str) -> Any:
+        """Return the sample's value for a column label or None if the label is absent."""
         return self.values.get(label)
 
     def get(self, label: str, default: Any = None) -> Any:
+        """Return the supplied default for a missing column or a cell whose value is None."""
         value = self.values.get(label)
         return default if value is None else value
 
@@ -246,10 +248,14 @@ class SampleTable(InfoView):
         return len(self._rows)
 
     def __iter__(self) -> Any:
+        """Iterate over sample rows in table order."""
         return iter(self._rows.values())
 
     def row(self, name: str) -> SampleRow:
-        """The row called *name*. Duplicate display names make this lookup ambiguous."""
+        """Return the sample row called *name*.
+
+        Duplicate display names make this lookup ambiguous.
+        """
         matches = [row for row in self._rows.values() if row.name == name]
         if len(matches) > 1:
             raise ValueError(f"ambiguous row name {name!r}; select a row by its identity from table.rows")

@@ -41,7 +41,8 @@ def test_disclosure_preserves_the_inventory_and_its_documentation_gaps(records):
         assert record["attributes"] == row["attributes"].split(), key
         if row["documentation"] in ("missing", "n/a"):
             assert not record["sections"], key
-    assert records["pynbodyext.calculate.bins.nodes.Bin1D.execute"]["documentation"] == "missing"
+    assert records["pynbodyext.calculate.bins.nodes.Bin1D.execute"]["summary"].endswith(".")
+    assert all(r["summary"] for r in records.values() if r["visibility"] == "member")
     assert records["pynbodyext.__version__"]["signature"] == ""
 
 

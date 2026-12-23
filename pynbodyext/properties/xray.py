@@ -569,6 +569,7 @@ class XRayBands(PropertyBase[dict[str, Any]]):
         return ProjectionImage(field, band)(self)
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Sum band energy and photon luminosities over the gas selection or by projected pixel."""
         table = params.table
         bins = params.bins
         result: dict[str, Any] = {"redshift": table["redshift"], "bands": {}}

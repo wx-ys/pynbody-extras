@@ -97,4 +97,5 @@ class JeansAnalysis(PropertyBase[dict[str, Any]]):
         validate(self)
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Compare the Jeans length and mass with each gas element's resolution and summarize unresolved mass."""
         return evaluate(sim, params.bins, params)

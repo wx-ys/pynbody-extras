@@ -2,7 +2,7 @@
 
 [English](workflows.md) · [查询指南](disclosure.zh-CN.md) · [恒星棒分析](bars.zh-CN.md)
 
-以下每段都从合成数据开始，可以单独运行。用 `disclose("measure/gas", section="Workflow", lang="zh-CN")` 读取一个专题，替换 `gas` 为相应小节的标识即可。应用到真实数据时，要重新确认选择范围、单位和坐标系。
+以下每段都从合成数据开始，可以单独运行。用 `disclose("measure/gas", section="Workflow")` 读取一个专题，替换 `gas` 为相应小节的标识即可。应用到真实数据时，要重新确认选择范围、单位和坐标系。
 
 ## dynamics
 

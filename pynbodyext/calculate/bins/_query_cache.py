@@ -54,6 +54,7 @@ class PipelineStatKey:
 
     @property
     def name(self) -> str:
+        """Build the cache label with the canonical statistic token."""
         return self.label(self.stat_key)
 
     def label(self, token: str) -> str:
@@ -189,6 +190,7 @@ class QueryCache:
         return ("callable", index)
 
     def get(self, key: CacheKey) -> BinsArray | None:
+        """Look up a cached bin array by key or return None on a miss."""
         return self._cache.get(key)
 
     def statistic(self, key: PipelineStatKey, name: str, mode: str) -> BinsArray | None:
@@ -204,16 +206,20 @@ class QueryCache:
         return self._aliases[alias]
 
     def put(self, key: CacheKey, arr: BinsArray) -> None:
+        """Store a bin array under its cache key, replacing any previous value."""
         self._cache[key] = arr
 
     @property
     def num_cached(self) -> int:
+        """Count cached arrays without counting additional spellings of their queries."""
         return len(self._cache)
 
     def keys(self) -> list[CacheKey]:
+        """List the cache keys currently associated with bin arrays."""
         return list(self._cache)
 
     def names(self) -> set[str]:
+        """Collect cached field names and query aliases while omitting callable applications."""
         return {name for _, name in self._aliases} | {
             arr.name if isinstance(key, PipelineStatKey) and arr.name else key.name
             for key, arr in self._cache.items()
@@ -231,6 +237,7 @@ class QueryCache:
         return fields
 
     def clear(self) -> None:
+        """Drop cached arrays, query aliases and the grid's callable weight identities."""
         self._aliases.clear()
         self._weight_functions.clear()
         self._cache.clear()

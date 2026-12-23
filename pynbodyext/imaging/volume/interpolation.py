@@ -199,7 +199,10 @@ class MeshIndex:
         return data
 
     def weights(self, points: Any) -> _Weights:
-        """Return batch-local CSR rows for (n, 3) positions. Bare lengths use kpc."""
+        """Return batch-local CSR rows for (n, 3) positions.
+
+        Bare lengths use kpc.
+        """
         xyz = lengths_in_kpc(points)
         if xyz.ndim != 2 or xyz.shape[1] != 3:
             raise ValueError("Supply xyz positions with shape (n, 3).")
@@ -324,7 +327,10 @@ class MeshInterpolator:
         return self.geometry.site_volumes
 
     def sample(self, points: Any, *, batch_size: int = 4096) -> SimArray:
-        """Sample (..., 3) positions. Return NaN outside a finite DTFE hull."""
+        """Sample (..., 3) positions.
+
+        Return NaN outside a finite DTFE hull.
+        """
         return self.as_fields().sample(points, batch_size=batch_size)["values"]
 
     def as_fields(self, name: str = "values") -> MeshFields:
@@ -438,7 +444,10 @@ class MeshFields:
         }
 
     def grid(self, *, resolution: Any = None, edges: Any = None, conservative: bool | None = None) -> MeshGrid:
-        """Plan an xyz grid. Only explicit mass columns receive conservative remapping."""
+        """Plan an xyz grid.
+
+        Only explicit mass columns receive conservative remapping.
+        """
         has_mass = any(model._mass is not None for model in self._models.values())
         if conservative is None:
             conservative = has_mass
@@ -461,7 +470,10 @@ class MeshFields:
     def cartesian(
         self, *, resolution: Any = None, edges: Any = None, conservative: bool | None = None, batch_size: int = 4096
     ) -> tuple[dict[str, SimArray], _Edges, bool]:
-        """Materialize a complete grid. Use viz.write_grid for larger targets."""
+        """Materialize a complete grid.
+
+        Use viz.write_grid for larger targets.
+        """
         grid = self.grid(resolution=resolution, edges=edges, conservative=conservative)
         ((_, block),) = grid.blocks(block_shape=grid.shape, batch_size=batch_size)
         values = {name: SimArray(a, grid.units[name], copy=False) for name, a in block.items()}

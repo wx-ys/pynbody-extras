@@ -211,7 +211,9 @@ class PanelGrid(ImageGrid[Panel]):
     _window: TileWindow | None
 
     def link_ray(self, source: Any, *, field: str, pixel: tuple[int, int] | None = None, ax: Any = None) -> RayLink:
-        """Link a measured source to the shared camera. Keep the link alive for interactive clicks.
+        """Link a measured source to the shared camera.
+
+        Keep the link alive for interactive clicks.
 
         The source must correspond to these panels in the same physical frame.
         A detached observation does not contain its original volume. With no
@@ -222,7 +224,9 @@ class PanelGrid(ImageGrid[Panel]):
 
 
 class RayLink:
-    """Link a local display pixel to one global detector_pixel. Call disconnect to stop listening.
+    """Link a local display pixel to one global detector_pixel.
+
+    Call disconnect to stop listening.
 
     Parameters
     ----------
@@ -352,7 +356,10 @@ class RayLink:
         return profile
 
     def disconnect(self) -> None:
-        """Stop handling mouse events. Explicit select calls remain available."""
+        """Stop handling mouse events.
+
+        Explicit select calls remain available.
+        """
         self._grid.figure.canvas.mpl_disconnect(self._connection)
 
 

@@ -83,9 +83,13 @@ class CalculatorNode(Protocol):
 
     kind: Any
 
-    def signature(self) -> tuple[Any, ...]: ...
+    def signature(self) -> tuple[Any, ...]:
+        """Return the calculator's structural identity as a tuple."""
+        ...
 
-    def children(self) -> list[Any]: ...
+    def children(self) -> list[Any]:
+        """Return the immediate child nodes for dependency traversal."""
+        ...
 
 
 @runtime_checkable
@@ -109,7 +113,9 @@ class ScopeLike(Protocol):
     """
 
     @property
-    def is_empty(self) -> bool: ...
+    def is_empty(self) -> bool:
+        """Report whether the scope contributes no local operations."""
+        ...
 
 
 # ---------------------------------------------------------------------------
@@ -558,9 +564,13 @@ def is_stable_sim_identity(identity: tuple[Any, ...]) -> bool:
 
 
 class DatabaseSession(Protocol):
-    def run_calculator(self, calculator: Any, source: Any, *, options: Any, mode: str) -> Any: ...
+    def run_calculator(self, calculator: Any, source: Any, *, options: Any, mode: str) -> Any:
+        """Run the calculator against the supplied source using the requested database mode and options."""
+        ...
 
-    def save_result(self, result: Any, *, name: str | None = None) -> Any: ...
+    def save_result(self, result: Any, *, name: str | None = None) -> Any:
+        """Persist an existing calculation result under an optional name in this session."""
+        ...
 
 
 @dataclass(frozen=True)

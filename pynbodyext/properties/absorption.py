@@ -266,6 +266,7 @@ class SightlineAbsorption(PostprocessorBase[dict[str, SimArray]]):
     weight: Literal["depth", "optical_depth"] = "depth"
 
     def process(self, value: Mapping[str, Any]) -> dict[str, SimArray]:
+        """Derive optical depths, equivalent widths and velocity widths from the sightline's channel columns."""
         return sightline_absorption(
             value,
             rest_wavelength=self.rest_wavelength,

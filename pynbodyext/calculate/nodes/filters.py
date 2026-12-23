@@ -148,12 +148,15 @@ class FilterBase(RuntimeCalculatorBase[FilterResult, MaskArray], PynbodyFilter, 
     __hash__ = object.__hash__
 
     def public_value(self, value: FilterResult) -> MaskArray:
+        """Expose the selection mask from the filter result."""
         return value.mask
 
     def where(self, sim: SimSnap) -> tuple[Any, ...]:
+        """Return the tuple of particle indices where the evaluated mask is true."""
         return np.where(self(sim))
 
     def materialize(self, ctx: ExecutionContext, value: FilterResult) -> FilterResult:
+        """Normalize the mask against its source and update the filter result's mask summary."""
         value.mask = self.normalize_mask(value.source_sim, value.mask)
         value.mask_summary = ctx.engine.summarize_value(value.mask)
         return value
@@ -182,6 +185,7 @@ class FilterBase(RuntimeCalculatorBase[FilterResult, MaskArray], PynbodyFilter, 
             return astype(np.bool_)
 
     def materialize_public(self, ctx: ExecutionContext, value: MaskArray) -> MaskArray:
+        """Return the public mask unchanged."""
         return value
 
     def apply_mask(self, sim: SimSnap, mask: Any) -> SimSnap:
@@ -216,6 +220,7 @@ class FilterBase(RuntimeCalculatorBase[FilterResult, MaskArray], PynbodyFilter, 
         return self._build_mask_runtime(runtime.sim, params, runtime.ctx, runtime.input)
 
     def wrap_raw(self, runtime: CalcRuntime, computed: Any) -> FilterResult:
+        """Keep an existing filter result or pair a normalized mask with its source simulation."""
         if isinstance(computed, FilterResult):
             return computed
         mask = self.normalize_mask(runtime.sim, computed)
@@ -299,9 +304,11 @@ class AndFilter(FilterBase):
         self.right = right
 
     def declared_dependencies(self) -> list[CalculatorBase[Any, Any]]:
+        """List the left and right filters whose masks are intersected."""
         return [self.left, self.right]
 
     def signature_payload(self) -> Mapping[str, Any] | None:
+        """Record both input filters for reconstruction of the conjunction."""
         return {"left": self.left, "right": self.right}
 
     def _build_mask_runtime(self, sim: SimSnap, params: Any, ctx: ExecutionContext, input: NodeInput) -> Any:
@@ -350,9 +357,11 @@ class OrFilter(FilterBase):
         self.right = right
 
     def declared_dependencies(self) -> list[CalculatorBase[Any, Any]]:
+        """List the left and right filters whose masks are combined by union."""
         return [self.left, self.right]
 
     def signature_payload(self) -> Mapping[str, Any] | None:
+        """Record both input filters for reconstruction of the disjunction."""
         return {"left": self.left, "right": self.right}
 
     def _build_mask_runtime(self, sim: SimSnap, params: Any, ctx: ExecutionContext, input: NodeInput) -> Any:
@@ -393,9 +402,11 @@ class NotFilter(FilterBase):
         self.child = child
 
     def declared_dependencies(self) -> list[CalculatorBase[Any, Any]]:
+        """Declare the filter whose mask will be inverted."""
         return [self.child]
 
     def signature_payload(self) -> Mapping[str, Any] | None:
+        """Record the child filter for reconstruction of the negation."""
         return {"child": self.child}
 
     def _build_mask_runtime(self, sim: SimSnap, params: Any, ctx: ExecutionContext, input: NodeInput) -> Any:

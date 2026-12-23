@@ -122,6 +122,7 @@ class RadialMassFlux(PropertyBase[SimArray]):
         _check_direction(self.direction)
 
     def calculate(self, sim: SimSnap, params: Any = None) -> SimArray:
+        """Divide summed mass times signed radial speed by shell width to obtain the selected flux in Msol/yr."""
         rmin, rmax = float(params.rmin), float(params.rmax)
         if not 0 <= rmin < rmax < np.inf:
             raise ValueError("Shell bounds must be finite and satisfy 0 <= rmin < rmax.")
@@ -201,9 +202,11 @@ class RadialTransport(PropertyBase[dict[str, SimArray]]):
             raise ValueError("Specify only one of metal_mass_field and metal_fraction_field.")
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
+        """Resolve the radial transport shell edges in position units and temperature cuts in kelvin."""
         return resolve_shell_params(runtime, super().resolve_params(runtime))
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, SimArray]:
+        """Measure mass and kinetic energy transport by spherical shell and temperature phase."""
         return _transport(sim, params, planar=False)
 
 
@@ -280,9 +283,11 @@ class PlanarTransport(PropertyBase[dict[str, SimArray]]):
             raise ValueError("Specify only one of metal_mass_field and metal_fraction_field.")
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
+        """Resolve slab heights in position units and thermal phase boundaries in kelvin."""
         return resolve_shell_params(runtime, super().resolve_params(runtime), "height_edges")
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, SimArray]:
+        """Measure mass and kinetic energy fluxes by height, temperature phase and side of the disc."""
         return _transport(sim, params, planar=True)
 
 
@@ -383,6 +388,7 @@ class MassLoading(PostprocessorBase[dict[str, SimArray]]):
             raise ValueError("outflow must use a transport measurement with direction='outflow'.")
 
     def process(self, value: Any) -> dict[str, SimArray]:
+        """Normalize mass flux and any metal flux by the supplied scalar star formation rate."""
         rate = value["sfr"]
         if not isinstance(rate, SimArray) or rate.shape or rate.dtype.kind not in "iuf":
             raise ValueError("sfr must be a real scalar mass rate.")

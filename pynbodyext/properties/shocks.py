@@ -116,6 +116,7 @@ class ShockDiagnostics(PropertyBase[dict[str, Any]]):
             raise ValueError("Specify a dissipation field with power, specific or volume basis.")
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Summarize the supplied shock flags and dissipation measurements for the selected gas."""
         if len(sim.gas) != len(sim):
             raise ValueError("Select gas before reading shock diagnostics.")
         with sim.lazy_derive_off:
@@ -423,6 +424,7 @@ class DirectionalShocks(PropertyBase[dict[str, Any]]):
             )
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Evaluate ideal-gas jump diagnostics across valid directional shock candidates."""
         gamma, tolerance = _assumptions(params.frame, params.gamma, params.tolerance)
         up, down, n = _pairs(sim, params)
         return {

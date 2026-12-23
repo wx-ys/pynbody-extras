@@ -285,6 +285,7 @@ class LensingMap(PostprocessorBase[dict[str, Any]]):
         _freeze(self)
 
     def process(self, value: Mapping[str, Any]) -> dict[str, Any]:
+        """Convert a projected mass deposit to convergence using the background and critical surface density."""
         return lensing_map(value, self.sigma_crit, background=self.background)
 
 
@@ -346,4 +347,5 @@ class LensingProfile(PropertyBase[dict[str, Any]]):
         _freeze(self)
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Measure annular surface density, excess density, convergence and tangential shear."""
         return measure(params.bins, params, sim=sim)

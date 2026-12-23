@@ -101,6 +101,7 @@ class ProjectedKinematics(PropertyBase[dict[str, Any]]):
         validate_options(self.weight_field, self.band, self.axis_ratio, self.pa_deg)
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
+        """Resolve each projected kinematic aperture radius in kpc."""
         values = super().resolve_params(runtime)
         if isinstance(values["apertures"], (list, tuple)):
             resolver = RuntimeValueResolver(runtime.ctx, runtime.input, ("init", "apertures"))
@@ -108,6 +109,7 @@ class ProjectedKinematics(PropertyBase[dict[str, Any]]):
         return values
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Project velocity moments and measure cumulative kinematics in the specified elliptical apertures."""
         radii = aperture_radii(params.apertures)
         data = measure(sim, params.bins, params.weight_field, params.band, params.systemic_velocity)
         return project(data, radii, params.axis_ratio, params.pa_deg)

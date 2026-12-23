@@ -91,6 +91,7 @@ class ProfileData(Measurement):
 
     @classmethod
     def from_columns(cls, grid: Any, columns: dict[str, Any]) -> ProfileData:
+        """Detach aligned scalar columns, axis geometry and provenance from one 1-D grid."""
         if grid.ndim != 1 or not columns:
             raise ValueError("A profile requires a 1-D grid with at least one column")
         if any(field.shape != grid.shape_bins or field.bins is not grid for field in columns.values()):
@@ -108,20 +109,24 @@ class ProfileData(Measurement):
 
     @property
     def y(self) -> SimArray:
+        """Return the sole ordinate array or reject a profile containing multiple curves."""
         if len(self.columns) != 1:
             raise ValueError("Select one curve for this operation")
         return next(iter(self.columns.values()))
 
     @property
     def valid(self) -> np.ndarray:
+        """Mark samples with finite centre and ordinate values on a single curve."""
         return np.isfinite(self.x) & np.isfinite(self.y)
 
     @property
     def gaps(self) -> np.ndarray:
+        """Flag adjacent bins whose upper and following lower boundaries differ."""
         return np.asarray(self.upper[:-1]) != np.asarray(self.lower[1:])
 
     @property
     def post(self) -> PostNamespace:
+        """Access registered profile operations bound to these measured columns."""
         return PostNamespace(ProfilePost.available, self)
 
     def abundance_gradient(self, fit_range_kpc: tuple[float, float] | None = None) -> AbundanceGradientResult:
@@ -189,10 +194,12 @@ class ProfilePost(Post[ProfileData, T], Generic[T]):
 
     @property
     def requires(self) -> tuple[str, ...]:
+        """List the profile column names declared by this operation."""
         return self._columns
 
     @classmethod
     def supports_axis(cls, axis: object) -> bool:
+        """Check whether the operation accepts the supplied axis property."""
         return cls.axis is None or (axis in cls.axis if isinstance(cls.axis, tuple) else cls.axis == axis)
 
     def _check_axis(self, axis: object) -> None:
@@ -200,6 +207,7 @@ class ProfilePost(Post[ProfileData, T], Generic[T]):
             raise ValueError(f"{self.name} requires axis {self.axis!r}, got {axis!r}")
 
     def apply(self, value: ProfileData) -> T:
+        """Validate the profile axis and required columns before processing read-only array views."""
         if not isinstance(value, ProfileData):
             raise TypeError("ProfilePost requires ProfileData. Use .profile on a 1-D field.")
 
@@ -270,6 +278,7 @@ class ProfilePlan(BoundPost[ProfileData]):
 
     @property
     def post(self) -> PostNamespace:
+        """Access registered profile operations bound to this plan."""
         return PostNamespace(ProfilePost.available, self)
 
     def abundance_gradient(
@@ -279,6 +288,7 @@ class ProfilePlan(BoundPost[ProfileData]):
         return self.post.abundance_gradient(fit_range_kpc=fit_range_kpc)
 
     def fit(self, model: str = "linear") -> BoundPost[FitResult]:
+        """Bind a linear fit to this profile plan for later evaluation."""
         return Fit(model)(self)
 
 
@@ -288,6 +298,7 @@ class AsProfile(Post[Any, ProfileData], name="as_profile"):
 
     @classmethod
     def select(cls, keys: tuple[str | BinQuery[Any], ...]) -> AsProfile:
+        """Encode a nonempty selection of named fields or typed queries for profile extraction."""
         if not keys:
             raise ValueError("Select one or more profile keys")
         if any(not isinstance(key, (str, BinQuery)) for key in keys):
@@ -298,6 +309,7 @@ class AsProfile(Post[Any, ProfileData], name="as_profile"):
         return ProfilePlan
 
     def process(self, value: Any) -> ProfileData:
+        """Read a single field's profile or assemble the selected grid columns into a profile."""
         if not self.keys:
             return value.profile
         keys = (decode_key(key) for key in self.keys)
@@ -435,6 +447,7 @@ class Fit(ProfilePost[FitResult], name="fit"):
             raise ValueError("Supported model: linear. Register another fitter via ProfilePost.")
 
     def process(self, value: ProfileData) -> FitResult:
+        """Fit a line to finite physical coordinates and return the slope, intercept and fit status."""
         if value.y.dtype.kind not in "iuf":
             raise ValueError("Linear fits require real-valued curves")
         mask = np.asarray(value.valid)
@@ -561,9 +574,11 @@ class PeakBar(ProfilePost[PeakBarResult], name="bar", requires=("A2", "angle2"),
 
     @property
     def requires(self) -> tuple[str, ...]:
+        """Require A2 and angle2, adding pattern_speed2 only for a peak-ring speed estimate."""
         return self._columns + (("pattern_speed2",) if self.pattern_speed else ())
 
     def process(self, value: ProfileData) -> PeakBarResult:
+        """Detect a coherent m=2 bar and optionally report the pattern speed of its peak ring."""
         data = {
             "modes": (2,),
             "r_min": value.lower.in_units("kpc", **value.context),
@@ -614,13 +629,16 @@ class GridProfiles:
 
     @property
     def post(self) -> _GridPosts:
+        """Access multi-column profile operations compatible with the measured axis."""
         return _GridPosts(self, self.grid.axes[0].prop)
 
     def apply(self, op: ProfilePost[T]) -> T:
+        """Check the measured axis and apply the operation to its required profile columns."""
         op._check_axis(self.grid.axes[0].prop)
         return op.apply(self.select(*op.requires))
 
     def select(self, *keys: str | BinQuery[Any]) -> ProfileData:
+        """Read the requested grid fields into a detached profile."""
         return AsProfile.select(keys).apply(self.grid)
 
     def spin_angle(self, reference: ArrayLike = (0.0, 0.0, 1.0)) -> SimArray:
@@ -691,13 +709,16 @@ class GridProfilePlan:
 
     @property
     def post(self) -> _GridPosts:
+        """Discover multi-column profile operations compatible with the planned axis."""
         return _GridPosts(self, self.plan._axes_for_concat()[0].prop)
 
     def apply(self, op: ProfilePost[T]) -> BoundPost[T]:
+        """Check the planned axis and bind the operation to its required profile columns."""
         op._check_axis(self.plan._axes_for_concat()[0].prop)
         return op(self.select(*op.requires))
 
     def select(self, *keys: str | BinQuery[Any]) -> ProfilePlan:
+        """Plan a profile that requests the specified queries from the bin calculator."""
         return cast("ProfilePlan", AsProfile.select(keys)(self.plan._with_queries(keys)))
 
     def spin_angle(self, reference: ArrayLike = (0.0, 0.0, 1.0)) -> BoundPost[SimArray]:

@@ -14,6 +14,7 @@ class DuplicateFilter(logging.Filter):
 
     # https://stackoverflow.com/questions/44691558/suppress-multiple-messages-with-same-content-in-python-logging-module-aka-log-co
     def filter(self, record):
+        """Suppress consecutive records matching the previous module, level, message and arguments."""
         current_log = (record.module, record.levelno, record.msg, record.args)
         if current_log != getattr(self, "last_log", None):
             self.last_log = current_log
@@ -23,6 +24,7 @@ class DuplicateFilter(logging.Filter):
 
 class BlankLineFormatter(logging.Formatter):
     def format(self, record):
+        """Preserve an empty log message without arguments as a blank line."""
         if record.msg == "" and not record.args:  # blank line
             return ""
         return super().format(record)
@@ -94,6 +96,7 @@ class ColoredFormatter(BlankLineFormatter):
             return False
 
     def format(self, record):
+        """Apply the log level's colour to the formatted message when colour output is enabled."""
         base = super().format(record)
         if not self._colors_on():
             return base

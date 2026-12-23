@@ -1,8 +1,8 @@
 """Collect bilingual analysis guides and example source without importing the scientific package.
 
 The build reads current usage and extension guides. It skips maintenance instructions,
-work logs, historical proposals and test data. Only authored translations are stored,
-so the reader can report when it falls back to English. Relative links remain relative
+work logs, historical proposals and test data. Paired source translations are validated
+at build time. The installed reader uses English. Relative links remain relative
 to the original guide. Example scripts and helpers are text and are never executed.
 """
 

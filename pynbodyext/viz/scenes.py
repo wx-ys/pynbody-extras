@@ -344,7 +344,9 @@ class Scene:
         smooth_field: str = "smooth",
         periodic: bool = False,
     ) -> Scene:
-        """Deposit the selected particles in a physical xyz box. Bare lengths are in kpc.
+        """Deposit the selected particles in a physical xyz box.
+
+        Bare lengths are in kpc.
 
         With no weight field, divide the deposited sum by cell volume.
         With weights, store the weighted mean. Periodicity applies only to

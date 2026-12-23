@@ -11,13 +11,13 @@ from pynbodyext import disclose
     ("phrase", "expected"),
     [
         ("stellar bar smooth window", "measure/bars/window/stars"),
-        ("球壳净流出率", "measure/gas/flows/matrix/shell_flux/particles"),
+        ("net mass outflow shell", "measure/gas/flows/matrix/shell_flux/particles"),
         (
             "match catalogues shared particle IDs",
             "measure/catalogues/crossmatch/matrix/link_objects/shared_particle_ids",
         ),
-        ("首次落入 粒子采样", "measure/histories/assembly/matrix/first_entry/sampled_frames"),
-        ("透镜会聚度 粒子", "measure/projection/lensing/matrix/convergence/particles"),
+        ("first infall sampled frames", "measure/histories/assembly/matrix/first_entry/sampled_frames"),
+        ("lensing convergence particles", "measure/projection/lensing/matrix/convergence/particles"),
         ("periodic velocity power spectrum", "measure/fields/velocity_spectrum/matrix/spectrum/periodic_velocity"),
         ("HDF5 fixed profile", "measure/statistics/particle_chunks/matrix/fixed_profiles/hdf5_shards"),
     ],
@@ -29,18 +29,17 @@ def test_short_scientific_phrases_offer_paths_without_choosing(phrase, expected)
     assert len(json.dumps(answer, ensure_ascii=False)) < 1600
     for row in answer["children"]:
         assert row["kind"] == "route" and "details" not in row
-        route = disclose(row["path"])
+        route = disclose(row["path"], level=2)
         assert route["assessment"]["status"] == "verify"
         detail = route["details"]
-        assert route["signature"] == disclose(detail["entry"])["signature"]
-        assert row["requires"] == detail["requires"]
+        assert route["signature"] == disclose(detail["entry"], level=2)["signature"]
+        assert "requires" not in row and row["entry"] == detail["entry"]
         assert row["action"] == detail["action"]
 
 
 def test_root_explains_how_to_use_search_and_separate_evidence():
-    for lang in ("en", "zh-CN"):
-        hint = disclose(lang=lang)["hint"]
-        assert all(k in hint for k in ("routes=True", "query", "section", "fields", "checks"))
+    hint = disclose()["hint"]
+    assert all(k in hint for k in ("routes=True", "query", "section", "fields", "checks"))
     with pytest.raises(ValueError, match="section"):
         disclose("measure/bars/window/stars", section="Example", fields=["mass"])
     with pytest.raises(ValueError, match="query"):
@@ -48,7 +47,7 @@ def test_root_explains_how_to_use_search_and_separate_evidence():
 
 
 def test_route_search_is_scoped_pageable_and_independent_of_api_search():
-    params = {"query": "spectrum", "routes": True, "lang": "zh-CN"}
+    params = {"query": "spectrum", "routes": True}
     ppv = "measure/projection/ppv"
     complete = disclose(ppv, **params)
     assert complete["total"] >= 2
@@ -60,8 +59,8 @@ def test_route_search_is_scoped_pageable_and_independent_of_api_search():
         if i + 1 < complete["total"]:
             assert page["next_offset"] == i + 1
     assert seen == complete["children"]
-    seen[0]["requires"].clear()
-    assert disclose(ppv, **params)["children"][0]["requires"]
+    seen[0].clear()
+    assert disclose(ppv, **params)["children"][0]["entry"]
     shared = disclose("measure/dynamics", query="smooth window", routes=True)
     assert "measure/bars/window/stars" in {c["path"] for c in shared["children"]}
     assert not disclose("measure/gas", query="DehnenBar", routes=True)["children"]
@@ -87,7 +86,7 @@ def test_route_search_is_scoped_pageable_and_independent_of_api_search():
 )
 def test_route_headings_follow_the_corresponding_api_text(entry, alias, heading):
     api = "pynbodyext.properties." + entry
-    page = disclose(api, section=alias, lang="zh-CN", start=2, max_chars=32)
+    page = disclose(api, section=alias, start=2, max_chars=32)
     assert page["section"] == alias and page["source_section"] == heading
     assert page["lang"] == "en"
     assert page["content"] == disclose(api, section=heading, start=2, max_chars=32)["content"]
@@ -110,20 +109,20 @@ def test_exact_unscoped_identifiers_require_a_unique_route():
 @pytest.mark.parametrize(
     ("phrase", "goal", "source"),
     [
-        ("恒星 气体 角动量 自旋夹角", "misalignment", "vectors"),
-        ("周期盒 星系 位置 质量 圆柱 邻居", "companions", "projected_cylinder"),
-        ("离子柱密度 覆盖率 气体粒子 数密度", "covering_fraction", "particles"),
-        ("覆盖率", "covering_fraction", "column_map"),
+        ("angle directed spin vectors", "misalignment", "vectors"),
+        ("periodic projected cylinder companion", "companions", "projected_cylinder"),
+        ("column density covering fraction particles", "covering_fraction", "particles"),
+        ("area covering fraction", "covering_fraction", "column_map"),
     ],
 )
-def test_chinese_scientific_terms_find_the_corresponding_input(phrase, goal, source):
-    hits = disclose(query=phrase, routes=True, limit=3, lang="zh-CN")
+def test_english_scientific_terms_find_the_corresponding_input(phrase, goal, source):
+    hits = disclose(query=phrase, routes=True, limit=3)
     assert (goal, source) in {(row["goal"], row["source"]) for row in hits["children"]}
 
 
 def test_cooling_time_needs_specific_energy_in_addition_to_the_rate():
     family = "measure/gas/species"
-    rate = disclose(family, goal="signed_cooling", source="gas")["details"]["requires"]
+    rate = disclose(family, goal="signed_cooling", source="gas", level=2)["details"]["requires"]
     assert "thermal_field" not in rate
     times = disclose(family, goal="cooling_time", source="gas", fields=rate)
     assert times["assessment"]["missing"] == ["thermal_field"]

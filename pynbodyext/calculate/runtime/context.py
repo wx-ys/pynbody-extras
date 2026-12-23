@@ -262,6 +262,7 @@ class ExecutionContext:
     def public_value(
         self, node: CalculatorBase[TRaw, TPublic], input: NodeInput | None = None, *, edge: tuple[str, ...] | None = None
     ) -> TPublic:
+        """Evaluate the node and return its public value from this run's runtime state."""
         node_result = self.evaluate(node, input, edge=edge)
         return self.nodes.runtime[node_result.node_id].public_value
 
@@ -273,6 +274,7 @@ class ExecutionContext:
         return self.nodes.runtime[node_result.node_id].raw_value
 
     def select(self, node: CalculatorBase, input: NodeInput, *, role: str, edge: tuple[str, ...]) -> NodeInput:
+        """Evaluate a filter and return a node input carrying its selection and optional observation binding."""
         from .input import FilterResult
         from .selection_observations import SelectionBinding
 

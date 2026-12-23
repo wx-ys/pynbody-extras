@@ -209,6 +209,7 @@ class HDF5Storage(ValueCodec):
         self.verify_checksum = verify_checksum
 
     def encode_result(self, value: Any) -> dict[str, Any]:
+        """Encode result values recursively, writing eligible products at or above the threshold to HDF5."""
         if type(value) is dict:
             return {"__kind": "dict", "items": self._encode_dict(value, results=True)}
         if not _supported(value) or _size(value) < self.threshold_bytes:
@@ -239,7 +240,10 @@ class HDF5Storage(ValueCodec):
         return write_grid(self.directory / f"viz-{uuid4().hex}.h5", source, **options)
 
     def read(self, ref: ExternalFileRef, *, region: _Region | None = None, fields: Sequence[str] | None = None) -> Any:
-        """Read a verified version. A Cartesian crop has finite new boundaries."""
+        """Read a verified version.
+
+        A Cartesian crop has finite new boundaries.
+        """
         path = Path(ref.uri)
         if not path.is_absolute() or path.resolve().parent != self.directory or path.is_symlink():
             raise ValueError("The file must be in the configured HDF5Storage directory.")

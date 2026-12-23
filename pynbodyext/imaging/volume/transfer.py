@@ -399,7 +399,9 @@ class TransferFunction:
         reference: _Value | None = None,
         log: bool = False,
     ) -> Self:
-        """Add a unit-peak Gaussian. With log=True, center is positive and sigma is in dex.
+        """Add a unit-peak Gaussian.
+
+        With log=True, center is positive and sigma is in dex.
 
         A nonpositive field has zero response in log mode.
         """

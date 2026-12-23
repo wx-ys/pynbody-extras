@@ -75,6 +75,7 @@ class Mean(BinStatisticBase):
     example_name = "mean"
 
     def __call__(self, arr: np.ndarray, weight: np.ndarray | None) -> float:
+        """Return the arithmetic or weighted mean, with NaN for empty bins or zero total weight."""
         if len(arr) == 0:
             return float("nan")
         return _weighted_mean(_as_float(arr), weight)
@@ -82,6 +83,7 @@ class Mean(BinStatisticBase):
     def vectorized_call(
         self, values: np.ndarray, bins: np.ndarray, weights: np.ndarray | None, nbins: int
     ) -> np.ndarray:
+        """Divide each bin's sum by its count or total weight, returning NaN for zero denominators."""
         v = values.astype(float, copy=False)
         if weights is None:
             denom, sums = _bincount_nan(bins, v, nbins)
@@ -94,6 +96,7 @@ class Mean(BinStatisticBase):
 
     @classmethod
     def valid(cls, key: str) -> Mean | None:
+        """Match the mean token without regard to case."""
         return cls(key) if key.lower() == "mean" else None
 
 
@@ -137,11 +140,13 @@ class Sum(BinStatisticBase):
     example_name = "sum"
 
     def output_units(self, units: Any, weight_units: Any) -> Any:
+        """Combine the field and weight units for a weighted sum, ignoring unspecified units."""
         if weight_units is None or isinstance(weight_units, NoUnit):
             return units
         return weight_units if units is None or isinstance(units, NoUnit) else units * weight_units
 
     def __call__(self, arr: np.ndarray, weight: np.ndarray | None) -> float:
+        """Sum values or value-weight products, returning NaN for an empty bin."""
         if len(arr) == 0:
             return float("nan")
         values = _as_float(arr)
@@ -150,6 +155,7 @@ class Sum(BinStatisticBase):
     def vectorized_call(
         self, values: np.ndarray, bins: np.ndarray, weights: np.ndarray | None, nbins: int
     ) -> np.ndarray:
+        """Accumulate optionally weighted sums by bin index and mark empty bins with NaN."""
         v = values.astype(float, copy=False)
         if weights is not None:
             v = v * weights
@@ -158,6 +164,7 @@ class Sum(BinStatisticBase):
 
     @classmethod
     def valid(cls, key: str) -> Sum | None:
+        """Match the sum token without regard to case."""
         return cls(key) if key.lower() == "sum" else None
 
 
@@ -212,6 +219,7 @@ class Percentile(BinStatisticBase):
         self.percentile = percentile
 
     def __call__(self, arr: np.ndarray, weight: np.ndarray | None) -> float:
+        """Compute the requested percentile of finite values or use the weighted percentile estimator."""
         if len(arr) == 0:
             return float("nan")
         a = _as_float(arr)
@@ -226,6 +234,7 @@ class Percentile(BinStatisticBase):
 
     @classmethod
     def valid(cls, key: str) -> Percentile | None:
+        """Parse a p-prefixed integer or decimal percentile in the inclusive range 0 to 100."""
         m = re.fullmatch(r"p(\d{1,3}(?:\.\d+)?)", key.lower())
         if m:
             pct = float(m.group(1))
@@ -278,10 +287,12 @@ class Median(BinStatisticBase):
     percentile = 50.0
 
     def __call__(self, arr: np.ndarray, weight: np.ndarray | None) -> float:
+        """Evaluate the fiftieth percentile with the supplied optional weights."""
         return Percentile("p50", self.percentile)(arr, weight)
 
     @classmethod
     def valid(cls, key: str) -> Median | None:
+        """Recognize median and med as case-insensitive median tokens."""
         return cls(key) if key.lower() in {"median", "med"} else None
 
 
@@ -325,6 +336,7 @@ class RMS(BinStatisticBase):
     example_name = "rms"
 
     def __call__(self, arr: np.ndarray, weight: np.ndarray | None) -> float:
+        """Return the root mean square, with NaN for empty bins or zero total weight."""
         if len(arr) == 0:
             return float("nan")
         a = _as_float(arr)
@@ -339,12 +351,14 @@ class RMS(BinStatisticBase):
     def vectorized_call(
         self, values: np.ndarray, bins: np.ndarray, weights: np.ndarray | None, nbins: int
     ) -> np.ndarray:
+        """Take the square root of each bin's optionally weighted mean of squared values."""
         v = values.astype(float, copy=False)
         with np.errstate(invalid="ignore"):
             return np.sqrt(Mean("mean").vectorized_call(v * v, bins, weights, nbins))
 
     @classmethod
     def valid(cls, key: str) -> RMS | None:
+        """Match the rms token without regard to case."""
         return cls(key) if key.lower() == "rms" else None
 
 
@@ -393,6 +407,7 @@ class Dispersion(BinStatisticBase):
     example_name = "disp"
 
     def __call__(self, arr: np.ndarray, weight: np.ndarray | None) -> float:
+        """Compute the optionally weighted population standard deviation about a shifted origin."""
         if len(arr) == 0:
             return float("nan")
         values = _as_float(arr)
@@ -417,6 +432,7 @@ class Dispersion(BinStatisticBase):
     def vectorized_call(
         self, values: np.ndarray, bins: np.ndarray, weights: np.ndarray | None, nbins: int
     ) -> np.ndarray:
+        """Compute per-bin population dispersions from centred residuals with optional weights."""
         mean = Mean("mean")
         with np.errstate(invalid="ignore", divide="ignore"):
             residual = values - self._origins(values, bins, weights, nbins)[bins]
@@ -425,6 +441,7 @@ class Dispersion(BinStatisticBase):
 
     @classmethod
     def valid(cls, key: str) -> Dispersion | None:
+        """Recognize disp, dispersion and std as case-insensitive dispersion tokens."""
         return cls(key) if key.lower() in {"disp", "dispersion", "std"} else None
 
 
@@ -432,11 +449,13 @@ class _DistributionStatistic(BinStatisticBase, abstract=True):
     """A scalar measurement with the same grouped implementation on bins and kernels."""
 
     def __call__(self, arr: np.ndarray, weight: np.ndarray | None) -> float:
+        """Evaluate this distribution statistic by assigning the entire sample to one bin."""
         return float(self.vectorized_call(arr, np.zeros(len(arr), dtype=np.intp), weight, 1)[0])
 
     def vectorized_call(
         self, values: np.ndarray, bins: np.ndarray, weights: np.ndarray | None, nbins: int
     ) -> np.ndarray:
+        """Reduce values by bin index through the shared distribution statistics kernel."""
         return grouped_statistics([self], values, bins, weights, nbins)[0]
 
 
@@ -451,6 +470,7 @@ class InvertedPercentile(_DistributionStatistic):
 
     @classmethod
     def valid(cls, key: str) -> InvertedPercentile | None:
+        """Parse an icdf token using the same level bounds as a percentile query."""
         if key.lower().startswith("icdf"):
             level = Percentile.valid("p" + key[4:])
             if level is not None:
@@ -465,9 +485,11 @@ class Variance(_DistributionStatistic):
 
     @classmethod
     def valid(cls, key: str) -> Variance | None:
+        """Match the variance token without regard to case."""
         return cls(key) if key.lower() == "variance" else None
 
     def output_units(self, units: Any, weight_units: Any) -> Any:
+        """Square the field units for variance when units are defined."""
         return units if units is None or isinstance(units, NoUnit) else units**2
 
 
@@ -478,14 +500,17 @@ class Skewness(_DistributionStatistic):
 
     @classmethod
     def valid(cls, key: str) -> Skewness | None:
+        """Match the skewness token without regard to case."""
         return cls(key) if key.lower() == "skewness" else None
 
     def output_units(self, units: Any, weight_units: Any) -> Any:
+        """Report dimensionless units for the standardized third moment."""
         return Unit("1")
 
 
 class _Extremum(_DistributionStatistic, abstract=True):
     def validate_weight(self, weighted: bool) -> None:
+        """Reject weights because minimum and maximum operate on the values alone."""
         if weighted:
             raise ValueError(f"{self.key} does not accept a weight.")
 
@@ -497,6 +522,7 @@ class Minimum(_Extremum):
 
     @classmethod
     def valid(cls, key: str) -> Minimum | None:
+        """Recognize minimum and min as case-insensitive lower-extremum tokens."""
         return cls(key) if key.lower() in ("minimum", "min") else None
 
 
@@ -507,6 +533,7 @@ class Maximum(_Extremum):
 
     @classmethod
     def valid(cls, key: str) -> Maximum | None:
+        """Recognize maximum and max as case-insensitive upper-extremum tokens."""
         return cls(key) if key.lower() in ("maximum", "max") else None
 
 

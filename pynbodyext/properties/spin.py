@@ -75,4 +75,5 @@ class SpinProfile(PropertyBase[dict[str, Any]]):
                 raise ValueError(f"Apply transforms to SpinProfile or its Pipeline instead of {name}.")
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Measure angular momentum, alignment and retrograde fraction for the chosen component."""
         return measure(sim, params.bins, params.reference, params.component)

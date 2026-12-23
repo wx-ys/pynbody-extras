@@ -154,6 +154,7 @@ class SpinAngle(ProfilePost[SimArray], name="spin_angle", requires=_MOMENTUM, ax
         object.__setattr__(self, "reference", _reference(self.reference))
 
     def process(self, value: ProfileData) -> SimArray:
+        """Measure each bin's angular momentum angle to the reference direction in degrees."""
         return _from_components(value.columns, self.reference, **value.context)
 
 
@@ -315,6 +316,7 @@ class AbundanceGradient(ProfilePost[AbundanceGradientResult], name="abundance_gr
         _abundance.validate_fit_range(self.fit_range_kpc)
 
     def process(self, value: ProfileData) -> AbundanceGradientResult:
+        """Fit a logarithmic abundance gradient in dex per physical kpc over the selected radii."""
         logarithm = np.asarray(value.y)
         key = next(iter(value.columns))
         recipe = value.provenance[key].get("bin_query")

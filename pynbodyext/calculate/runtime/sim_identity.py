@@ -67,7 +67,9 @@ class SimIdentityProvider(Protocol):
     >>> assert engine.run(ParamSum("mass"), sim).value == sim["mass"].sum()
     """
 
-    def __call__(self, sim: Any) -> tuple[Any, ...]: ...
+    def __call__(self, sim: Any) -> tuple[Any, ...]:
+        """Return the identity tuple used to distinguish this simulation input."""
+        ...
 
 
 #: Concrete identity tuple produced by a provider: a tag (:data:`STABLE_TAG` or

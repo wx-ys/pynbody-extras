@@ -88,6 +88,7 @@ class RotationCurve(PropertyBase[dict[str, Any]]):
             raise ValueError("method must be spherical or midplane.")
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Evaluate circular speed and epicyclic frequency at the supplied radial bin centres."""
         return rotation_curve(sim, params.bins, params.method, params.softening)
 
 
@@ -171,11 +172,13 @@ class ToomreQ(PropertyBase[dict[str, Any]]):
             raise ValueError("sound_speed_field must be a field name.")
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
+        """Resolve individual rotation curve speeds in km/s for the stability calculation."""
         values = super().resolve_params(runtime)
         _resolve_sequence(runtime, values, "rotation_curve", _SPEED)
         return values
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Combine tracer surface density and velocity support with epicyclic frequency to estimate Toomre Q."""
         bins = params.bins
         result = _geometry(sim, bins, "rxy")
         if params.rotation_curve is None:
@@ -234,4 +237,5 @@ class VelocityAnisotropy(PropertyBase[dict[str, Any]]):
         _same_frame(self.bins)
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Combine mass-weighted radial and tangential dispersions into a shell anisotropy profile."""
         return velocity_anisotropy(sim, params.bins)

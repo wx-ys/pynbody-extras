@@ -412,6 +412,7 @@ class TqdmProgressSink:
             self._bar.set_postfix_str(text[:96], refresh=False)
 
     def on_run_start(self, event: RunProgressEvent) -> None:
+        """Initialize the progress backend and set the total node count when available."""
         self._ensure_backend(event)
         if self._fallback is not None:
             self._fallback.on_run_start(event)
@@ -422,6 +423,7 @@ class TqdmProgressSink:
             self._bar.refresh()
 
     def on_run_end(self, event: RunProgressEvent) -> None:
+        """Reconcile the node count, display final status and elapsed time, and close the progress bar."""
         if self._fallback is not None:
             self._fallback.on_run_end(event)
             return
@@ -441,6 +443,7 @@ class TqdmProgressSink:
         self._bar = None
 
     def on_node_start(self, event: NodeProgressEvent) -> None:
+        """Announce the start of a calculator node in debug mode."""
         if self._fallback is not None:
             self._fallback.on_node_start(event)
             return
@@ -448,6 +451,7 @@ class TqdmProgressSink:
             self._set_postfix(f"{event.node_name} start")
 
     def on_node_end(self, event: NodeProgressEvent) -> None:
+        """Advance the bar for an uncached node and show execution details at the selected verbosity."""
         if self._fallback is not None:
             self._fallback.on_node_end(event)
             return
@@ -466,6 +470,7 @@ class TqdmProgressSink:
             )
 
     def on_phase_start(self, event: PhaseProgressEvent) -> None:
+        """Announce the start of a named node phase in debug mode."""
         if self._fallback is not None:
             self._fallback.on_phase_start(event)
             return
@@ -473,6 +478,7 @@ class TqdmProgressSink:
             self._set_postfix(f"{event.node_name}:{event.phase} start")
 
     def on_phase_end(self, event: PhaseProgressEvent) -> None:
+        """Display the completed phase's status, duration and available field access summary."""
         if self._fallback is not None:
             self._fallback.on_phase_end(event)
             return

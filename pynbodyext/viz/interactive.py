@@ -113,18 +113,22 @@ class Explorer:
 
     @property
     def camera(self) -> Camera:
+        """Return the camera defining the explorer's current view."""
         return self.view.camera
 
     @property
     def field(self) -> str:
+        """Return the name of the currently selected field."""
         return self._state.field
 
     @property
     def fields(self) -> tuple[str, ...]:
+        """List the fields available in the explorer's current view."""
         return fields(self.view)
 
     @property
     def artist(self) -> Any:
+        """Return the current canvas artist or None if the explorer has no canvas."""
         return None if self._canvas is None else self._canvas.artist
 
     def _apply(self, state: DisplayState, *, publish: bool = True) -> None:
@@ -146,7 +150,10 @@ class Explorer:
         self._move(nav.rotate(self.camera, yaw, pitch))
 
     def pan(self, dx: Any, dy: Any) -> None:
-        """Translate the camera in its detector plane. Bare distances are kpc."""
+        """Translate the camera in its detector plane.
+
+        Bare distances are kpc.
+        """
         self._move(nav.pan(self.camera, dx, dy))
 
     def zoom(self, factor: float) -> None:
@@ -174,7 +181,10 @@ class Explorer:
         threshold: Any = None,
         depth: Any = None,
     ) -> np.ndarray | None:
-        """Centre a slab or aim a radial camera at a world point. Empty rays keep the pose."""
+        """Centre a slab or aim a radial camera at a world point.
+
+        Empty rays keep the pose.
+        """
         point = nav.target(
             self._scene,
             self.camera,
@@ -195,7 +205,10 @@ class Explorer:
         return point
 
     def show_field(self, field: str) -> None:
-        """Select a measured output. Reset the old field's unit-dependent limits."""
+        """Select a measured output.
+
+        Reset the old field's unit-dependent limits.
+        """
         self._apply(replace(self._state, field=field, limits=None, shade=False, white=None))
 
     def show_rgb(self, *, white: float = 1.0) -> None:
@@ -249,7 +262,10 @@ class Explorer:
         return self._preview
 
     def preview(self) -> ImageData:
-        """Borrow the read-only scalar preview. Resolution is adaptive and may be reduced."""
+        """Borrow the read-only scalar preview.
+
+        Resolution is adaptive and may be reduced.
+        """
         obs = self._sample()
         return obs.image(self.field) if self.field in obs.images else obs.band(self.field)
 
@@ -397,6 +413,7 @@ class CameraLink:
             v._link = self
 
     def update(self, source: Explorer) -> None:
+        """Propagate synchronized camera settings from one viewer to the others without rebroadcasting."""
         changes = [
             (other, nav.linked(source.camera, other.camera, self._sync))
             for other in self._members
@@ -407,6 +424,7 @@ class CameraLink:
                 viewer._move(cam, publish=False)
 
     def remove(self, viewer: Explorer) -> None:
+        """Unlink a viewer and disconnect the group if fewer than two viewers remain."""
         self._members.discard(viewer)
         viewer._link = None
         if len(self._members) < 2:

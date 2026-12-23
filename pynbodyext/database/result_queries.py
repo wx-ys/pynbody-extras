@@ -63,6 +63,7 @@ class _Matches(Sequence[Item], Generic[Item]):
         return len(self._items)
 
     def __iter__(self) -> Iterator[Item]:
+        """Iterate over the stored matches in query order."""
         return iter(self._items)
 
     @overload
@@ -72,9 +73,11 @@ class _Matches(Sequence[Item], Generic[Item]):
     def __getitem__(self, index: slice) -> tuple[Item, ...]: ...
 
     def __getitem__(self, index: int | slice) -> Item | tuple[Item, ...]:
+        """Return one match by position or a tuple of matches for a slice."""
         return self._items[index]
 
     def one(self) -> Item:
+        """Return the sole match or raise ValueError for zero or multiple matches."""
         if len(self) != 1:
             raise ValueError(f"expected one match, found {len(self)}")
         return self._items[0]
@@ -92,13 +95,16 @@ class MemberUse:
 
     @property
     def origin(self) -> Origin:
+        """Return the selection origin recorded for this use of the member."""
         return self.member.origin
 
     def load(self, *, frame: str = "snapshot", location_id: int | None = None) -> Any:
+        """Reload the particles used at this occurrence in the requested frame and location."""
         return self.member.load(frame=frame, location_id=location_id)
 
     @property
     def used_by(self) -> ResultHits:
+        """Find confirmed outputs sharing the selection origin recorded for this use."""
         return self.member.used_by
 
 
@@ -108,6 +114,7 @@ class HitMembers(_Matches[MemberUse]):
         self.recorded = recorded
 
     def where(self, *, role: str | None = None, filter: Any = None, occurrence_path: Path | None = None) -> HitMembers:
+        """Restrict observed member uses by role, filter signature or occurrence path."""
         rows = (
             item
             for item in self
@@ -140,10 +147,12 @@ class ResultHit:
 
     @property
     def context_recorded(self) -> bool:
+        """Report whether this saved output carries a recorded measurement context."""
         return self._context_json is not None
 
     @property
     def context(self) -> Any:
+        """Read the output's stored measurement context or return None if it was not recorded."""
         if self._context_json is None:
             return None
         from .member_storage import read_context
@@ -154,6 +163,7 @@ class ResultHit:
 
     @property
     def members(self) -> HitMembers:
+        """List selection uses for this version and output path, marking unrecorded context explicitly."""
         from .members import member_from_origins
 
         self._database._check()

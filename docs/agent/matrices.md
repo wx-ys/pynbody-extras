@@ -17,13 +17,13 @@ goals = disclose(matrix)["children"]
 choices = disclose(branch, goal="spectrum")["children"]
 available = disclose(branch, source="particles")["children"]
 
-direct = disclose(branch, goal="spectrum", source="cube")
-build = disclose(branch, goal="spectrum", source="particles")
+direct = disclose(branch, goal="spectrum", source="cube", level=2)
+build = disclose(branch, goal="spectrum", source="particles", level=2)
 assert direct["details"]["action"] == "measure"
 assert build["details"]["action"] == "compose"
 assert build["details"]["via"] == ["pynbodyext.properties.PPVCube"]
 assert build["details"]["entry"] == direct["details"]["entry"]
-wiring = disclose(build["path"], section="Composition", lang="zh-CN")
+wiring = disclose(build["path"], section="Composition")
 ```
 
 A measured position–position–velocity cube already contains the channel weights.
@@ -32,11 +32,10 @@ to an unevaluated calculator. These sources have different contracts even though
 all three routes concern the same spectrum. A source filter lists alternatives
 without choosing the scientific question. Use `next_offset` for further choices.
 
-Read `details.requires` for required input identifiers, `checks` for scientific
-prerequisites and `scope` for interpretation and limits. The ordered `via` list
-gives upstream components. Follow `how` to connect them, since components can
-supply separate arguments. `entry` names the final operation. Each component is a
-link to its own signature and documentation. On the selected route `Inputs`
+At L2, `details.requires` lists required inputs and `checks` identifies scientific
+prerequisites. The `via` list gives upstream components and `entry` the final
+operation. Read L3 for scope and limitations and L4 for wiring and examples.
+Each component also has its own L2 signature and contract. On the selected route `Inputs`
 summarizes the starting inputs and checks. `Parameters`, when present, describes
 the final operation. `Output` describes the returned value or each yielded chunk.
 The API example illustrates the
@@ -48,7 +47,7 @@ operation and can use different options from the selected route.
 from pynbodyext import disclose
 
 family = "measure/gas/flows"
-route = disclose(family, goal="shell_flux", source="particles", lang="zh-CN")
+route = disclose(family, goal="shell_flux", source="particles", level=2)
 path = route["path"]
 inputs = ["pos", "mass", "rmin", "rmax"]
 partial = disclose(path, fields=inputs)
@@ -89,9 +88,8 @@ example = disclose(checked["path"], section="Example")["content"]
 ```
 
 The reader never inspects a snapshot, validates an array or executes an
-example. Keep evidence on overview calls. Read individual sections separately.
-The overview and scientific conditions are bilingual. API text reports its
-actual language, usually English.
+example. Passing fields or checks selects L2. Read individual sections separately.
+The installed interface uses English.
 
 Use `disclose(matrix, section="Extension")` for the following criteria.
 

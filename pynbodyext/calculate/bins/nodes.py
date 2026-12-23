@@ -66,7 +66,10 @@ class QueryFactories(ScienceQueries):
         return [name for name in DEFAULT_REGISTRY.derived_keys() if self.describe(name)["available"]]
 
     def describe(self, key: str | BinQuery[Any]) -> dict[str, Any]:
-        """Check declared geometry only. Particle-dependent conditions require a live result."""
+        """Check declared geometry only.
+
+        Particle-dependent conditions require a live result.
+        """
         info = describe(key)
         spec = DEFAULT_REGISTRY.definition(key if isinstance(key, str) else key.name)
         info["available"] = spec is None or spec.matches(tuple(axis.prop for axis in self._axes))
@@ -118,6 +121,7 @@ class FieldJob(PostprocessorBase[_FieldT], Generic[_FieldT]):
     key: Any
 
     def process(self, value: Any) -> _FieldT:
+        """Detach the field selected by the decoded query from its measured grid."""
         return detach_field(value[decode_key(self.key)])
 
     @property
@@ -173,6 +177,7 @@ class CurveJob(FieldJob[Field1D]):
 
     @property
     def profile(self) -> ProfilePlan:
+        """Plan conversion of the measured one-dimensional field to a profile."""
         return cast("ProfilePlan", AsProfile()(self))
 
 
@@ -227,6 +232,7 @@ class MapJob(FieldJob[Field2D]):
 
     @property
     def image(self) -> ImagePlan:
+        """Plan conversion of the two-dimensional field to an oriented image."""
         return cast("ImagePlan", AsImage()(self))
 
 
@@ -236,6 +242,7 @@ class _BinNodeBase(CalculatorBase[BinNDResult[_FieldT], BinNDResult[_FieldT]], G
 
     @property
     def queries(self) -> QueryFactories:
+        """Access query factories configured for the axes in this recipe."""
         return QueryFactories(self._axes_for_concat())
 
     def select(self, *keys: str | BinQuery[Any]) -> BoundPost[SavedBins[_FieldT]]:
@@ -269,6 +276,7 @@ class _BinNodeBase(CalculatorBase[BinNDResult[_FieldT], BinNDResult[_FieldT]], G
     @overload
     def __getitem__(self, key: str | BinQuery[Any]) -> FieldJob[_FieldT]: ...
     def __getitem__(self, key: str | BinQuery[Any]) -> FieldJob[Any]:
+        """Build a field job for the selected query, specialized for one- or two-dimensional grids."""
         if not isinstance(key, (str, BinQuery)):
             raise TypeError("Select a field name or a query created by a derived factory")
         source = self._with_queries((key,))
@@ -419,6 +427,7 @@ class _BinNodeBase(CalculatorBase[BinNDResult[_FieldT], BinNDResult[_FieldT]], G
     derived = register_derived
 
     def declared_dependencies(self) -> list[CalculatorBase[Any, Any]]:
+        """Collect the bin recipe's own dependencies and any calculators in its eager queries."""
         deps = self._own_dependencies()
         for key in self.active:
             if isinstance(key, CalculatorBase):
@@ -472,9 +481,11 @@ class _BinNodeBase(CalculatorBase[BinNDResult[_FieldT], BinNDResult[_FieldT]], G
         return self._clone(active=_active_keys(keys))
 
     def public_value(self, value: BinNDResult) -> BinNDResult:
+        """Expose the live bin result directly as the public value."""
         return value
 
     def transform(self, transform: Any, revert: bool = True) -> Self:
+        """Bind a transform and warn when reversion can change the frame seen by later bin queries."""
         if revert:
             self.warning(
                 f"{type(self).__name__} applies transform {transform} with revert=True; "
@@ -601,12 +612,14 @@ class Bin1D(_BinNodeBase[Field1D]):
 
     @property
     def profile(self) -> GridProfilePlan:
+        """Access profile planning operations on this single-axis bin recipe."""
         return GridProfilePlan(self)
 
     def _as_binnd(self) -> BinND[Field1D]:
         return BinND((self,))
 
     def execute(self, ctx: ExecutionContext, input: NodeInput) -> BinNDResult:
+        """Evaluate this axis through the multidimensional bin executor."""
         return self._as_binnd().execute(ctx, input)
 
 
@@ -708,6 +721,7 @@ class BinND(_BinNodeBase[_FieldT]):
         return BinExecutor(self)
 
     def execute(self, ctx: ExecutionContext, input: NodeInput) -> BinNDResult:
+        """Delegate grid construction and active queries to the bin executor."""
         return self._executor().execute(ctx, input)
 
 

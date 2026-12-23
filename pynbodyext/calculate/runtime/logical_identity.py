@@ -123,6 +123,7 @@ class ConfiguredSnapshotIdentity:
         self._bindings = MappingProxyType(bindings)
 
     def __call__(self, sim: Any) -> tuple[Any, ...]:
+        """Resolve a configured snapshot identity, using process-local identity for transformed views."""
         ancestor = getattr(sim, "ancestor", sim)
         if _has_transformations(sim) or _has_transformations(ancestor):
             return id_based_sim_identity(sim)

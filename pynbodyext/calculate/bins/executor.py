@@ -43,6 +43,7 @@ class BinExecutor:
         self._axis_materializer = AxisMaterializer()
 
     def execute(self, ctx: ExecutionContext, input: NodeInput) -> BinNDResult:
+        """Build a live grid for the active selection and evaluate its requested eager queries."""
         sim = input.active_sim
         materialized = self.resolve_axes(sim, ctx=ctx, input=input)
         result = self.build_result(
@@ -64,6 +65,7 @@ class BinExecutor:
     def resolve_axes(
         self, sim: Any, *, ctx: ExecutionContext | None = None, input: NodeInput | None = None
     ) -> MaterializedBinAxes:
+        """Materialize all axes and their particle values, rejecting duplicate axis aliases."""
         materialized_axes: list[BinAxis] = []
         values: list[Any] = []
         aliases: set[str] = set()
@@ -88,6 +90,7 @@ class BinExecutor:
         scope_signature: Any = None,
         parent: BinNDResult | None = None,
     ) -> BinNDResult:
+        """Assign particles to the supplied axes and build a live grid or a subset grid."""
         assignment = self.assign_particles(axes, values, len(sim))
         model = BinResultModel(
             sim=sim,
@@ -106,6 +109,7 @@ class BinExecutor:
         return cls(model=model)
 
     def spawn_result(self, parent: BinNDResult, subset: Any) -> SubBinNDResult:
+        """Reassign a particle subset on the parent's fixed axes and link it to the root grid."""
         context = parent.root._eager_context
         values = tuple(
             scoped_bin_calculator(spec.prop, context)(subset)

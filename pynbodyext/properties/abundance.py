@@ -105,6 +105,7 @@ class AbundanceProfile(PropertyBase[dict[str, Any]]):
             raise ValueError("Apply transforms to AbundanceProfile or its Pipeline instead of bins.")
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Measure elemental mass budgets and number ratios and fit a radial gradient when bins are supplied."""
         result = _abundance.measure(sim, params.bins, params)
         if params.bins is not None:
             result.update(

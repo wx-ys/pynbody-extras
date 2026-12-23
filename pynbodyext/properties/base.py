@@ -78,6 +78,7 @@ class ParamContain(PropertyBase[SimArray]):
     parameter: str = "mass"
 
     def calculate(self, sim, params=None):
+        """Interpolate the sorted key field at the requested normalized cumulative weight fractions."""
         frac = params.frac
         frac_array, frac_is_scalar = _normalize_frac(frac)
         key = sim[params.cal_key]
@@ -137,6 +138,7 @@ class ParamSum(PropertyBase[Any]):
     parameter: str
 
     def calculate(self, sim: Any, params: Any = None) -> Any:
+        """Sum all entries of the requested field over the active particle view."""
         return sim[params.parameter].sum()
 
 
@@ -185,6 +187,7 @@ class VolumeDensity(PropertyBase[SimArray]):
     parameter: str = "mass"
 
     def calculate(self, sim, params=None):
+        """Divide the field sum in a spherical shell by its physical volume."""
         selector = Annulus(params.rmin, params.rmax)
 
         param_sum = sim[selector][params.parameter].sum()
@@ -243,6 +246,7 @@ class SurfaceDensity(PropertyBase[SimArray]):
     parameter: str = "mass"
 
     def calculate_with_params(self, sim, params=None):
+        """Divide the selected field sum by the area of the specified cylindrical annulus."""
         selector = BandPass("rxy", params["rmin"], params["rmax"])
         param_sum = sim[selector][self.parameter].sum()
         area = np.pi * (params["rmax"] ** 2 - params["rmin"] ** 2)
@@ -351,6 +355,7 @@ class RadiusAtSurfaceDensity(PropertyBase[SimArray]):
         return 0.0 if area_shell <= 0 else float(m_shell / area_shell)
 
     def calculate(self, sim, params=None):
+        """Bisect the first sampled radial interval that brackets the target surface density."""
         r_arr = sim[params.r_key]
         m_arr = sim[params.parameter]
 

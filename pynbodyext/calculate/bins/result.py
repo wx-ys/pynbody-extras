@@ -85,6 +85,7 @@ class BinsResultEngine:
         self.diagnostics: list[dict[str, Any]] = []
 
     def record(self, event: str, **payload: Any) -> None:
+        """Append a named query event and its details to the diagnostics list."""
         self.diagnostics.append({"event": event, **payload})
 
 
@@ -351,10 +352,12 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_Fie
 
     @property
     def root(self) -> BinNDResult:
+        """Follow the parent chain to the original grid, returning this grid if already at the root."""
         return self if self._parent is None else self._parent.root
 
     @property
     def is_root(self) -> bool:
+        """Report whether this result has no parent grid."""
         return self._parent is None
 
     @property
@@ -374,10 +377,12 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_Fie
 
     @property
     def unassigned_count(self) -> int:
+        """Count particles in the active sample that were assigned to no bin."""
         return self._model.unassigned_count
 
     @property
     def count(self) -> BinsArray:
+        """Resolve the number of selected particles assigned to each bin."""
         return self._query_service.resolve("count")
 
     @property
@@ -426,26 +431,32 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_Fie
 
     @property
     def nsubs(self) -> int:
+        """Count cached subset results across the root grid and its selection paths."""
         return self._subresults.count()
 
     @property
     def edges(self) -> np.ndarray:
+        """Return the edges or paired bounds of this one-dimensional grid."""
         return self._geometry.edges
 
     @property
     def mins(self) -> np.ndarray:
+        """Return the lower boundary of each bin for this one-dimensional result."""
         return self._geometry.mins
 
     @property
     def maxs(self) -> np.ndarray:
+        """Return the upper boundary of each bin for this one-dimensional result."""
         return self._geometry.maxs
 
     @property
     def centers(self) -> np.ndarray:
+        """Return bin centres for this one-dimensional result."""
         return self._geometry.centers
 
     @property
     def widths(self) -> np.ndarray:
+        """Return bin widths for this one-dimensional result."""
         return self._geometry.widths
 
     def _require_1d(self, name: str) -> None:
@@ -465,6 +476,7 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_Fie
 
     @property
     def profile(self: BinNDResult[Field1D]) -> GridProfiles:
+        """Access single-axis profile measurements on this live grid."""
         return GridProfiles(self)
 
     def select(self, *keys: str | BinQuery[Any]) -> SavedBins[_FieldT]:
@@ -472,21 +484,25 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_Fie
         return detach_columns(self, keys)
 
     def as_1d(self) -> BinNDResult[Field1D]:
+        """Verify that this grid has one axis and return it with one-dimensional field typing."""
         if self.ndim != 1:
             raise ValueError("Expected a 1-D grid")
         return cast("BinNDResult[Field1D]", self)
 
     def as_2d(self) -> BinNDResult[Field2D]:
+        """Verify that this grid has two axes and return it with two-dimensional field typing."""
         if self.ndim != 2:
             raise ValueError("Expected a 2-D grid")
         return cast("BinNDResult[Field2D]", self)
 
     def as_3d(self) -> BinNDResult[Field3D]:
+        """Verify that this grid has three axes and return it with three-dimensional field typing."""
         if self.ndim != 3:
             raise ValueError("Expected a 3-D grid")
         return cast("BinNDResult[Field3D]", self)
 
     def families(self) -> Any:
+        """List particle families present in the grid's active simulation."""
         return self.sim.families()
 
     @property
@@ -523,6 +539,7 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_Fie
         return BinQueriesView(self)
 
     def get_subresult(self, subset: Any) -> SubBinNDResult:
+        """Reuse or construct a binned result for a particle subset on this selection path."""
         return self._subresults.get(subset)
 
     @overload
@@ -600,18 +617,22 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_Fie
 
     @property
     def g(self) -> SubBinNDResult[_FieldT]:
+        """Select the gas family on the current bin geometry."""
         return self._family_subresult("gas")
 
     @property
     def dm(self) -> SubBinNDResult[_FieldT]:
+        """Select the dark matter family on the current bin geometry."""
         return self._family_subresult("dm")
 
     @property
     def star(self) -> SubBinNDResult[_FieldT]:
+        """Select the stellar family on the current bin geometry."""
         return self._family_subresult("star")
 
     @property
     def s(self) -> SubBinNDResult[_FieldT]:
+        """Select the stellar family using the short alias for the star subgrid."""
         return self._family_subresult("star")
 
     def _family_subresult(self, family_name: str) -> SubBinNDResult:
@@ -630,6 +651,7 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_Fie
         return cast("dict[str, _FieldT]", self._query_service.resolve_many(keys, method=method))
 
     def multi_index_array(self) -> np.ndarray:
+        """Return the C-order table of axis indices for every flat bin number."""
         return self._geometry.multi_index_array()
 
     # ------------------------------------------------------------------
@@ -730,6 +752,7 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_Fie
     def register_transform(
         cls, name: str, func: Callable[[np.ndarray], np.ndarray], *, overwrite: bool = False
     ) -> None:
+        """Register an array transform for use before a terminal bin statistic."""
         cls._extensions.register_transform(name, func, overwrite=overwrite)
 
     @overload
