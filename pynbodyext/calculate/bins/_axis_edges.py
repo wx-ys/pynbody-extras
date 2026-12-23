@@ -70,32 +70,45 @@ def register_bin_algorithm(name: str, func: BinAlgorithm, *, overwrite: bool = F
 def register_bin_algorithm(
     name: str, func: BinAlgorithm | None = None, *, overwrite: bool = False
 ) -> BinAlgorithm | Callable[[BinAlgorithm], BinAlgorithm]:
-    """Register a custom bin-edge algorithm.
-
-    The algorithm must be ``f(values, nbins, vmin, vmax) -> ndarray`` returning
-    ``nbins + 1`` strictly increasing edges.  Works as a decorator or as a direct
-    call.
+    """Register an edge generator for a named Bin1D mode.
 
     Parameters
     ----------
     name : str
-        Key used by ``Bin1D(mode=...)``.
+        Mode name added to the process-wide BIN_ALGORITHMS mapping.
     func : callable, optional
-        The algorithm.  Omit to use as a decorator.
-    overwrite : bool, default: False
-        Whether to replace an existing algorithm with the same name.
+        Function of values, nbins, vmin and vmax. Omit for decorator syntax.
+    overwrite : bool, default False
+        Allow replacement of an existing algorithm. A duplicate otherwise raises
+        KeyError.
 
     Returns
     -------
     callable
-        The algorithm (when called directly) or a decorator.
+        The registered function when supplied directly, otherwise its decorator.
+
+    See Also
+    --------
+    Bin1D : Use the new mode to materialize intervals.
+
+    Notes
+    -----
+    Return nbins + 1 strictly increasing boundaries in the field units. Register
+    the same algorithm before reconstructing a saved plan in another process. In
+    the example a linear spacing in squared radius gives equal-area circular
+    annuli for nonnegative radii.
 
     Examples
     --------
+    Install a new mode in a fresh process and check the annular areas.
+
     >>> import numpy as np
-    >>> @register_bin_algorithm("centroid_edges", overwrite=True)
-    ... def centroid_edges(values, nbins, vmin, vmax):
-    ...     return np.linspace(vmin, vmax, nbins + 1)
+    >>> from pynbodyext.calculate.bins import register_bin_algorithm
+    >>> @register_bin_algorithm("example_equal_area")
+    ... def equal_area(values, nbins, vmin, vmax):
+    ...     return np.sqrt(np.linspace(vmin**2, vmax**2, nbins + 1))
+    >>> edges = equal_area(np.array([0.5, 1.5]), 2, 0, 2)
+    >>> np.testing.assert_allclose(np.diff(edges**2), [2, 2])
     """
 
     def decorator(algorithm: BinAlgorithm) -> BinAlgorithm:

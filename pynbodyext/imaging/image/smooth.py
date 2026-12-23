@@ -89,12 +89,26 @@ def gaussian_smooth(
     numpy.ndarray
         Smoothed image with the same shape as *data*.
 
+    See Also
+    --------
+    gaussian_psf : Inspect the explicit Gaussian kernel.
+
+    Notes
+    -----
+    For a circular sky kernel on anisotropic pixels, convert the width into row and
+    column sigmas using their respective pixel scales. The Gaussian width satisfies
+    FWHM = sqrt(8 ln 2) sigma.
+
     Examples
     --------
+    Blur a central unit impulse by two pixels FWHM.
+
+    >>> from pynbodyext.imaging.image import gaussian_smooth
     >>> import numpy as np
-    >>> image = np.zeros((9, 9))
-    >>> image[4, 4] = 1.0
-    >>> smoothed = gaussian_smooth(image, fwhm=2.0)  # doctest: +SKIP
+    >>> a = np.zeros((9, 9))
+    >>> a[4, 4] = 1
+    >>> smoothed = gaussian_smooth(a, fwhm=2.0)
+    >>> assert 0 < smoothed[4, 4] < 1 and np.isclose(smoothed.sum(), 1)
     """
     array = as_2d(data)
     valid = validity_mask(array, mask)
@@ -124,6 +138,26 @@ def box_smooth(
     -------
     numpy.ndarray
         Smoothed image with the same shape as *data*.
+
+    See Also
+    --------
+    median_filter : Reject isolated bright pixels with a rank filter.
+
+    Notes
+    -----
+    The arithmetic mean over the valid part of each window preserves a uniform
+    field. It changes noise correlations. The window dimensions follow (rows,
+    columns).
+
+    Examples
+    --------
+    Smooth one unit impulse with a three by three window.
+
+    >>> from pynbodyext.imaging.image import box_smooth
+    >>> import numpy as np
+    >>> a = np.zeros((5, 5))
+    >>> a[2, 2] = 1
+    >>> assert np.isclose(box_smooth(a, size=3)[2, 2], 1 / 9)
     """
     array = as_2d(data)
     valid = validity_mask(array, mask)
@@ -167,11 +201,6 @@ def median_filter(
 ) -> np.ndarray:
     """Median-filter a 2-D image, ignoring non-finite pixels.
 
-    Useful for removing cosmic-ray-like hot pixels before smoothing.  The
-    NaN-aware path pads the image and takes a median over every sliding window.
-    Constant mode processes these windows in bounded batches; other NaN-aware
-    modes can be memory-hungry. Keep kernels small to limit the work per pixel.
-
     Parameters
     ----------
     data : array_like
@@ -191,6 +220,31 @@ def median_filter(
     -------
     numpy.ndarray
         Filtered image with the same shape as *data*.
+
+    See Also
+    --------
+    box_smooth : Average valid neighbours instead.
+
+    Notes
+    -----
+    Useful for removing cosmic-ray-like hot pixels before smoothing.  The
+    NaN-aware path pads the image and takes a median over every sliding window.
+    Constant mode processes these windows in bounded batches; other NaN-aware
+    modes can be memory-hungry. Keep kernels small to limit the work per pixel.
+
+    The median is a nonlinear order statistic. A compact source smaller than half
+    the window can disappear completely. Avoid interpreting the result as flux
+    conserving.
+
+    Examples
+    --------
+    Suppress a single hot pixel on a uniform field.
+
+    >>> from pynbodyext.imaging.image import median_filter
+    >>> import numpy as np
+    >>> a = np.ones((5, 5))
+    >>> a[2, 2] = 99
+    >>> assert median_filter(a, size=3)[2, 2] == 1
     """
     array = as_2d(data)
     valid = validity_mask(array, mask)
@@ -241,13 +295,6 @@ def stretch_functions(
 ) -> tuple[Callable[[np.ndarray], np.ndarray], Callable[[np.ndarray], np.ndarray]] | None:
     """Forward and inverse of a display *stretch* on ``[0, 1]``.
 
-    A stretch is a monotone map from the unit interval to itself; returning its
-    inverse as well is what lets a colour bar be drawn with a ``FuncNorm`` that
-    places its ticks exactly where the colours were stretched to.  ``"hist"``
-    equalises over the whole image and so is not a per-value mapping — it returns
-    ``None`` (a caller then has to draw a plain linear bar, or stretch the image
-    first with :func:`normalize`).
-
     Parameters
     ----------
     stretch : {"linear", "sqrt", "log", "asinh", "hist"}
@@ -260,11 +307,31 @@ def stretch_functions(
     tuple of callables, or None
         ``(forward, inverse)``, both accepting an array.
 
+    See Also
+    --------
+    normalize : Apply the stretch after choosing physical limits.
+
+    Notes
+    -----
+    A stretch is a monotone map from the unit interval to itself; returning its
+    inverse as well is what lets a colour bar be drawn with a ``FuncNorm`` that
+    places its ticks exactly where the colours were stretched to.  ``"hist"``
+    equalises over the whole image and so is not a per-value mapping — it returns
+    ``None`` (a caller then has to draw a plain linear bar, or stretch the image
+    first with :func:`normalize`).
+
+    The inverse applies to the normalized intensity before clipping. Saturated
+    pixels cannot recover their initial value. Histogram equalization depends on
+    the full sample.
+
     Examples
     --------
+    Check the square-root mapping at one quarter intensity.
+
+    >>> from pynbodyext.imaging.image.smooth import stretch_functions
+    >>> import numpy as np
     >>> forward, inverse = stretch_functions("sqrt")
-    >>> forward(np.array([0.25])).tolist(), inverse(np.array([0.5])).tolist()
-    ([0.5], [0.25])
+    >>> assert np.allclose(forward(np.array([0.25])), 0.5) and np.allclose(inverse(np.array([0.5])), 0.25)
     """
     if stretch not in STRETCHES:
         raise ValueError(f"Unknown stretch {stretch!r}; choose from {', '.join(STRETCHES)}.")
@@ -318,13 +385,24 @@ def normalize(
     numpy.ndarray
         Float array in ``[0, 1]`` with the same shape as *data*.
 
+    See Also
+    --------
+    value_limits : Inspect the bounds before applying a display stretch.
+
+    Notes
+    -----
+    Clip (x - vmin)/(vmax - vmin) to [0, 1] and apply the chosen display transform.
+    Equal bounds map finite pixels to zero. Invalid samples remain NaN. This
+    mapping discards physical units.
+
     Examples
     --------
+    Check that using both endpoint percentiles reproduces the full linear range.
+
+    >>> from pynbodyext.imaging.image import normalize
     >>> import numpy as np
-    >>> normalize(np.array([0.0, 5.0, 10.0])).round(2).tolist()
-    [0.0, 0.5, 1.0]
-    >>> normalize(np.array([0.0, 5.0, 10.0]), percentiles=(0, 100)).round(2).tolist()
-    [0.0, 0.5, 1.0]
+    >>> a = np.array([0.0, 5.0, 10.0])
+    >>> assert np.allclose(normalize(a), [0, 0.5, 1]) and np.allclose(normalize(a, percentiles=(0, 100)), normalize(a))
     """
     if stretch not in STRETCHES:
         raise ValueError(f"Unknown stretch {stretch!r}; choose from {', '.join(STRETCHES)}.")
@@ -349,9 +427,6 @@ _REDUCERS: dict[str, Callable[..., Any]] = {
 def downsample(data: ArrayLike, factor: int | tuple[int, int] = 2, *, func: str = "mean") -> np.ndarray:
     """Average neighbouring pixels into larger blocks.
 
-    Each ``factor_y x factor_x`` block of the input becomes one output pixel.
-    Non-finite pixels are skipped by the reduction.
-
     Parameters
     ----------
     data : array_like
@@ -365,6 +440,28 @@ def downsample(data: ArrayLike, factor: int | tuple[int, int] = 2, *, func: str 
     -------
     numpy.ndarray
         Image reduced by *factor* in each direction.
+
+    See Also
+    --------
+    ImageData : Keep the physical geometry with image.process.smooth.downsample.
+
+    Notes
+    -----
+    Each ``factor_y x factor_x`` block of the input becomes one output pixel.
+    Non-finite pixels are skipped by the reduction.
+
+    Use a sum for additive fluxes and a mean for surface brightness on equal-area
+    pixels. Unequal areas require explicit weighting. Nonfinite and empty blocks
+    follow the selected NaN-aware reducer.
+
+    Examples
+    --------
+    Coarsen two rows by three columns at a time.
+
+    >>> from pynbodyext.imaging.image import downsample
+    >>> import numpy as np
+    >>> b = downsample(np.ones((4, 6)), factor=(2, 3), func="sum")
+    >>> assert b.shape == (2, 2) and np.all(b == 6)
     """
     if func not in _REDUCERS:
         raise ValueError(f"Unknown func {func!r}; choose from {', '.join(sorted(_REDUCERS))}.")
@@ -391,13 +488,38 @@ def _factor_pair(factor: int | tuple[int, int]) -> tuple[int, int]:
 
 @dataclass(frozen=True)
 class SmoothOps(ImageOps):
-    """The smoothing family of an image: ``image.smooth.gaussian(fwhm=2)``.
+    """Smooth or coarsen the pixel grid of a measured scalar image.
 
+    Attributes
+    ----------
+    image : ImageData
+        Measured scalar image in [y, x] order with its existing units and
+        geometry.
+
+    See Also
+    --------
+    gaussian_smooth : Filter a detached array in pixel coordinates.
+
+    Notes
+    -----
     Each method returns a new :class:`~pynbodyext.imaging.image.data.ImageData`, so
     calls chain and the geometry, units and provenance travel along with the
     values.  ``sigma``/``fwhm`` are in the units of the axes whenever the grid is
     evenly spaced (the image's own ``pixel_size`` is used for the conversion), and
     in pixels otherwise.
+
+    Smoothing mixes neighbouring values while downsampling changes the pixel
+    geometry. On a physical grid, convert a physical width to pixels separately for
+    each axis.
+
+    Examples
+    --------
+    Use a scalar image and verify a single-pixel window.
+
+    >>> from pynbodyext.imaging.image.smooth import SmoothOps
+    >>> import numpy as np
+    >>> s = SmoothOps(image)
+    >>> assert np.allclose(s.box(size=1).data, image.data)
     """
 
     def gaussian(

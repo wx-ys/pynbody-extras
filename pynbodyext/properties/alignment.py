@@ -23,9 +23,46 @@ __all__ = ["AlignedResults", "ResultStack", "align_results", "stack_results"]
 class AlignedResults:
     """Measurements ordered by object, target coordinate and remaining dimensions.
 
+    Attributes
+    ----------
+    objects : tuple
+        Distinct object identities along the leading axis.
+    coordinates : ndarray
+        Common target grid.
+    actual : ndarray
+        Candidate coordinate for each object and target, NaN without a candidate.
+    indices : ndarray
+        Matched input row per cell or −1 if unmatched.
+    values : ndarray
+        Matched quantities in common units, NaN at missing samples.
+    reasons : tuple
+        Status per object and target, None for accepted measurements.
+    refs : tuple
+        Original saved reference or None per input row.
+    radial_edges : ndarray or None
+        Common boundaries when aligning radial data.
+    temperature_cuts : SimArray or None
+        Phase boundaries for temperature-resolved inputs.
+
+    See Also
+    --------
+    align_results : Match measurements to target coordinates.
+    stack_results : Count finite contributions and summarize them.
+
+    Notes
+    -----
+    Matching preserves observed coordinates. Inspect actual before attributing a measurement to
+    a requested epoch.
+
     indices points to the original input row and its entry in refs. A missing
     measurement still has a row index. Rejected or absent matches use -1.
     actual gives the candidate coordinate, even for rejected matches.
+
+    Examples
+    --------
+    >>> from pynbodyext.properties import align_results
+    >>> aligned = align_results([2., 4.], objects=["a", "b"], coordinates=[1, 2])
+    >>> assert aligned.indices.tolist() == [[0, -1], [-1, 1]]
     """
 
     objects: tuple[Hashable, ...]
@@ -43,8 +80,43 @@ class AlignedResults:
 class ResultStack:
     """Equal-object statistics with leading group and coordinate axes.
 
+    Attributes
+    ----------
+    groups : tuple
+        Labels of the population subsets.
+    population : ndarray
+        Number of distinct objects per subset.
+    counts : ndarray
+        Contributing objects by subset, coordinate and trailing field indices.
+    coverage : ndarray
+        Counts divided by subset population for each cell.
+    mean : ndarray
+        Equal-object average in measurement units.
+    levels : tuple of float
+        Requested percentile levels.
+    percentiles : ndarray
+        Percentiles in measurement units, indexed first by level then like mean.
+    stderr : ndarray or None
+        Estimated standard errors of the mean when resampling was requested.
+
+    See Also
+    --------
+    stack_results : Choose groups and optional jackknife or bootstrap errors.
+
+    Notes
+    -----
+    A small scatter among observed values can coincide with low coverage. Only the finite rows
+    enter the mean.
+
     Percentiles insert a leading percentile dimension. Counts include finite
     values only. Population counts distinct objects, including missing rows.
+
+    Examples
+    --------
+    >>> from pynbodyext.properties import align_results, stack_results
+    >>> aligned = align_results([2., 4.], objects=["a", "b"], coordinates=[1, 2])
+    >>> group = stack_results(aligned)
+    >>> assert group.coverage.tolist() == [[0.5, 0.5]]
     """
 
     groups: tuple[Hashable, ...]
@@ -144,6 +216,48 @@ def align_results(
 ) -> AlignedResults:
     """Align one row per observation on a common coordinate axis.
 
+    Parameters
+    ----------
+    results : iterable or StudyTable
+        One observation per row, with None for a missing measurement.
+    label : str, optional
+        Study column name for table inputs.
+    field : str, optional
+        Field to extract from each structured measurement.
+    objects : iterable, optional
+        Stable object key per row for repeated observations.
+    coordinates : array-like, optional
+        Observation coordinates in one common unit.
+    targets : array-like, optional
+        Output coordinate grid, default exact union.
+    tolerance : scalar, optional
+        Maximum allowed separation in coordinate units.
+    prefer : {'nearest', 'earlier', 'later'}
+        Selection direction, default nearest.
+    radial : bool
+        Enable radial grid checks and optional rebinning. Default False.
+    scales_kpc : array-like, optional
+        Positive scale per observation for dimensionless radial coordinates.
+    coarsen_to : array-like, optional
+        Subset of common edges defining larger whole bins.
+    weight_field : str, optional
+        Weight totals for merging means. Omit to merge additive values.
+
+    Returns
+    -------
+    AlignedResults
+        Object by target arrays carrying values, source indices, actual coordinates, reasons and
+        input receipts. Remaining field dimensions follow these axes.
+
+    See Also
+    --------
+    stack_results : Reduce aligned rows by object group.
+
+    Notes
+    -----
+    Nearest matching minimizes absolute coordinate difference within each object's observed
+    range. Retain reasons alongside values to distinguish rejected candidates from missing data.
+
     Input may be arrays, dictionaries, or a saved StudyTable with label.
     Provide a stable object identifier per row when stacking repeated
     observations. Coordinates may be time, redshift or event-relative time.
@@ -154,6 +268,13 @@ def align_results(
     For physical radial measurements pass radial=True and a field. Radius
     normalization, whole-bin merging and phase checks follow stack_profiles.
     Other arrays must already use corresponding axes. Missing rows are None.
+
+    Examples
+    --------
+    >>> from pynbodyext.properties import align_results, stack_results
+    >>> aligned = align_results([2., 4.], objects=["a", "b"], coordinates=[1, 1])
+    >>> assert aligned.indices.tolist() == [[0], [1]]
+    >>> assert stack_results(aligned).mean[0, 0] == 3
     """
     rows, refs = _profiles(results, label)
     if isinstance(results, np.ndarray) and _unit(results) is not None:
@@ -257,10 +378,47 @@ def stack_results(
 ) -> ResultStack:
     """Summarize aligned measurements by a group label per distinct object.
 
+    Parameters
+    ----------
+    aligned : AlignedResults
+        Measurements on a shared object and coordinate grid.
+    groups : iterable, optional
+        Group label per distinct object, default one group.
+    percentiles : iterable of float
+        Output levels in percent, default 16, 50 and 84.
+    errors : {'jackknife', 'bootstrap'}, optional
+        Uncertainty method for each mean.
+    draws : int
+        Bootstrap replicates, default 1000.
+    seed : int
+        Bootstrap random seed, default zero.
+
+    Returns
+    -------
+    ResultStack
+        Counts, coverage and mean in group and coordinate order, percentiles with a leading level
+        dimension and optional standard errors.
+
+    See Also
+    --------
+    align_results : Prepare the common coordinates and coverage mask.
+
+    Notes
+    -----
+    Coverage is the fraction of objects in the group contributing finite data to a given cell.
+    Values are weighted equally within that subset.
+
     Group keys may be tuples such as (simulation, mass_bin). Resampling
     estimates the uncertainty of the mean. Bootstrap draws preserve each
     object's complete history. The analytic delete-one jackknife and both
     error estimates require at least two valid objects per reported cell.
+
+    Examples
+    --------
+    >>> from pynbodyext.properties import align_results, stack_results
+    >>> aligned = align_results([2., 4.], objects=["a", "b"], coordinates=[0, 0])
+    >>> group = stack_results(aligned, errors="jackknife")
+    >>> assert group.mean[0, 0] == 3 and group.stderr[0, 0] == 1
     """
     if errors not in (None, "bootstrap", "jackknife"):
         raise ValueError("errors must be bootstrap, jackknife or None.")

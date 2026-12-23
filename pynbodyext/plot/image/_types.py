@@ -124,14 +124,6 @@ def annotation_namespace() -> dict[str, object]:
 def resolve_type_hints(obj: object) -> dict[str, object]:
     """``typing.get_type_hints`` for anything this layer annotates.
 
-    A bare ``typing.get_type_hints`` resolves an annotation against the globals of
-    the module that wrote it, and these annotations deliberately name types those
-    modules do not import: the image composes the views and the views import the
-    image, and the calculator bridge names ``BinNDResult``/``BinsArray``/``BinAxis``.
-    This resolves against the module's own globals *plus*
-    :func:`annotation_namespace`, so every annotation of the layer and of its
-    calculator bridge comes out as a real type.
-
     Parameters
     ----------
     obj : object
@@ -143,11 +135,32 @@ def resolve_type_hints(obj: object) -> dict[str, object]:
     dict of str to object
         Annotation name to the type it means.
 
+    See Also
+    --------
+    draw_image : Inspect the plotting boundary for measured images.
+
+    Notes
+    -----
+    A bare ``typing.get_type_hints`` resolves an annotation against the globals of
+    the module that wrote it, and these annotations deliberately name types those
+    modules do not import: the image composes the views and the views import the
+    image, and the calculator bridge names ``BinNDResult``/``BinsArray``/``BinAxis``.
+    This resolves against the module's own globals *plus*
+    :func:`annotation_namespace`, so every annotation of the layer and of its
+    calculator bridge comes out as a real type.
+
+    Runtime resolution can load plotting types. Evaluate annotations only for
+    trusted callables. Importing the numerical image class alone can leave
+    Matplotlib unloaded.
+
     Examples
     --------
+    Resolve the public drawing function to its numerical image class.
+
+    >>> from pynbodyext.plot.image import resolve_type_hints
     >>> from pynbodyext.plot.image.display import draw_image
-    >>> resolve_type_hints(draw_image)["image"]
-    <class 'pynbodyext.imaging.image.data.ImageData'>
+    >>> from pynbodyext.imaging.image import ImageData
+    >>> assert resolve_type_hints(draw_image)["image"] is ImageData
     """
     import sys
     import typing

@@ -1,0 +1,19 @@
+{
+  "id": "FEAT-0074",
+  "type": "feature",
+  "status": "review",
+  "title_en": "Disclose packaged scientific documentation by task and action",
+  "title_zh": "按任务和行动层级统一披露随包科学文档",
+  "owner": "",
+  "issue": 0,
+  "created": "2026-12-23",
+  "updated": "2026-12-23",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": ["TASK-0016"],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

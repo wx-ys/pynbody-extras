@@ -17,8 +17,35 @@ __all__ = ["CellGeometry"]
 class CellGeometry:
     """Cell volumes (kpc³), volume centroids and bounding radii (kpc).
 
+    Attributes
+    ----------
+    volumes : SimArray
+        Cell volumes in kpc³ in generator order.
+    centroids : SimArray
+        Volume-weighted xyz centroids in kpc, shape (N, 3).
+    radii : SimArray
+        Bounding radii about the centroids in kpc.
+
+    See Also
+    --------
+    VoronoiVolume : Compute the geometry of measured sites.
+
+    Notes
+    -----
     Each periodic centroid follows the unwrapped image of its generator
     in the fundamental box. Radii enclose all vertices about that centroid.
+
+    The radius bounds the cell and generally differs from the radius of a sphere
+    with the same volume. Compare summed volumes to the domain volume.
+
+    Examples
+    --------
+    Use mesh, a measured periodic Voronoi volume with side length 2 kpc.
+
+    >>> from pynbodyext.imaging.volume import CellGeometry
+    >>> import numpy as np
+    >>> c = mesh.cell_geometry()
+    >>> assert isinstance(c, CellGeometry) and np.isclose(c.volumes.sum(), 8)
     """
 
     volumes: SimArray

@@ -38,7 +38,45 @@ def same_key(first: Any, second: Any) -> bool:
 
 @dataclass(frozen=True)
 class BinQuery(Generic[_T]):
-    """One immutable field request, independent of a grid or particle selection."""
+    """An immutable, versioned request for a derived field on a compatible grid.
+
+    Attributes
+    ----------
+    name : str
+        Registered field name.
+    version : int
+        Definition version expected by the request.
+    params : tuple of pairs
+        Named overrides of the factory defaults in declaration order.
+
+    See Also
+    --------
+    derived : Register a factory and specify its input dependencies.
+
+    Notes
+    -----
+    Construct a query with the factory returned by derived. The request does not
+    retain particles, grid state or measured values. Immutable settings
+    distinguish cache entries and recipe identities. Default settings are omitted
+    from params.
+
+    Examples
+    --------
+    Use a stellar snapshot sim at x = [0.25, 0.75, 1.5] kpc with y = z = 0.5 kpc
+    and masses [1, 3, 5] Msol. Register the example field once.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins import BinQuery, Bin1D, derived
+    >>> @derived(version=1, ndim=1, axis="x", requires=("count",))
+    ... def example_populated(grid, *, minimum=1):
+    ...     return grid["count"] >= minimum
+    >>> request = example_populated(minimum=2)
+    >>> grid = Bin1D("x", edges=[0, 1, 2])(sim)
+    >>> np.testing.assert_array_equal(grid[request], [True, False])
+    >>> assert isinstance(request, BinQuery)
+    >>> assert request.params == (("minimum", 2),)
+    >>> assert example_populated().params == ()
+    """
 
     name: str
     version: int
@@ -99,11 +137,68 @@ def derived(
     raw: bool = False,
     hidden: bool = False,
 ) -> Callable[[Callable[Concatenate[Any, _P], Any]], Callable[_P, BinQuery[BinsArray]]]:
-    """Register one grid field and return its keyword-only query factory.
+    """Register a grid-aligned field and return its keyword-only query factory.
 
-    A callback receives the grid with its declared dependencies. Its default
-    settings are available as a string key. A radial axis tests the *field*,
-    never its display alias. Raw scientific kernels can request the live result.
+    Parameters
+    ----------
+    name : str, optional
+        Unique field identifier, defaulting to the decorated function name.
+    version : int
+        Positive definition version. Increment when the algorithm changes.
+    ndim : int, optional
+        Required grid dimension.
+    axis : str or tuple of str, optional
+        Allowed physical field names for one-dimensional data.
+    coordinates : sequence of sequences, optional
+        Allowed combinations of physical coordinates. Use instead of axis.
+    requires : tuple of str, optional
+        Upstream grid columns read by the callback.
+    particles : tuple of str, optional
+        Particle fields required by the callback.
+    condition : callable, optional
+        Additional predicate evaluated for grid availability.
+    allow_sph : bool, default False
+        Offer the field on SPH grids. Only grid dependencies are allowed there.
+    raw : bool, default False
+        Give a scientific kernel the live result instead of the restricted
+        dependency view.
+    hidden : bool, default False
+        Hide the field from ordinary discovery.
+
+    Returns
+    -------
+    callable
+        Decorator replacing a measurement function with a factory. Calling the
+        factory returns a BinQuery, evaluated when selected on a grid.
+
+    See Also
+    --------
+    statistic : Reduce the particle sample of one bin to a scalar.
+
+    Notes
+    -----
+    The function takes a grid followed by keyword-only settings with immutable
+    defaults. Use finite scalar values, strings, None or tuples. Axis tests use
+    physical fields, so a display alias cannot change their meaning. Register the
+    definition in each execution and replay process.
+
+    Read a default field by its string name or pass an explicit request. The
+    callback must return data aligned with the grid.
+
+    Examples
+    --------
+    Use a stellar snapshot sim at x = [0.25, 0.75, 1.5] kpc with y = z = 0.5 kpc
+    and masses [1, 3, 5] Msol. Register the example field once.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins import derived, Bin1D
+    >>> @derived(version=1, ndim=1, axis="x", requires=("count",))
+    ... def example_populated(grid, *, minimum=1):
+    ...     return grid["count"] >= minimum
+    >>> request = example_populated(minimum=2)
+    >>> grid = Bin1D("x", edges=[0, 1, 2])(sim)
+    >>> np.testing.assert_array_equal(grid[request], [True, False])
+    >>> np.testing.assert_array_equal(grid["example_populated"], [True, True])
     """
     if type(version) is not int or version < 1:
         raise ValueError("Derived version must be a positive integer.")
@@ -295,18 +390,23 @@ class BinExtensionRegistry:
     def register_transform(
         self, name: str, func: Callable[[np.ndarray], np.ndarray], *, overwrite: bool = False
     ) -> None:
+        """Register a named array transform for statistic pipelines with optional replacement."""
         register_pipeline_transform(name, func, overwrite=overwrite)
 
     def register_derived(self, owner_cls: type, fn: Any = None, **kwargs: Any) -> Any:
+        """Register a derived field for a grid class using its derived field registry."""
         return self.derived.register(owner_cls, fn, **kwargs)
 
     def get_derived_spec(self, owner: BinNDResult, key: Any) -> BinDerivedSpec | None:
+        """Look up a derived query definition by name for the given grid."""
         return self.derived.get(owner, key.name if isinstance(key, BinQuery) else key)
 
     def property_keys(self, owner: BinNDResult) -> list[str]:
+        """List the derived field keys registered for this grid."""
         return self.derived.keys(owner)
 
     def query_scope(self, owner: BinNDResult, key: Any) -> str:
+        """Return a derived query's declared scope or default to the current particles."""
         spec = self.get_derived_spec(owner, key)
         return spec.scope if spec is not None else "particles"
 

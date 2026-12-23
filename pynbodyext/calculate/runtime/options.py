@@ -68,6 +68,23 @@ class RunOptions(InfoView):
     auto_record_small_value_bytes : int or None, default: 1_000_000
         Maximum public-value size for automatic SUMMARY recording of cached
         values. ``None`` disables auto-recording.
+
+    Notes
+    -----
+    Per-run caching controls repeated dependencies inside the graph. Disabling it still
+    permits an eligible stored result to satisfy the request. Pass reuse=False separately
+    to force recomputation with a store. Recording options determine which diagnostics
+    remain available.
+
+    Examples
+    --------
+    Turn off field observation for an independent run on a snapshot sim.
+
+    >>> from pynbodyext.calculate import EvalEngine, RunOptions
+    >>> from pynbodyext.properties import ParamSum
+    >>> opts = RunOptions(observe=False, cache=False)
+    >>> r = EvalEngine().run(ParamSum("mass"), sim, options=opts)
+    >>> assert r.ok and r.perf_summary.cache_store_count == 0
     """
 
     cache: bool = True

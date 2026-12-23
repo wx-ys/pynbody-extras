@@ -58,6 +58,47 @@ def _profile(
 class ChemicalEvolution(PropertyBase[dict[str, Any]]):
     """Measure a stellar or gas population in its present spatial aperture.
 
+    Parameters
+    ----------
+    radial_edges : sequence or calculator
+        Increasing radial bounds, bare lengths in kpc.
+    family : {"star", "gas"}, keyword-only, default star
+        Tracer family in the current selection.
+    cylindrical : bool, keyword-only, default True
+        Use projected xy radii instead of spherical distance.
+    age_edges : sequence, keyword-only, optional
+        Optional stellar age bins in Gyr.
+    now : time, keyword-only, optional
+        Reference time in Gyr, snapshot time if omitted.
+    time_field : str, keyword-only, default tform
+        Stellar formation time field.
+    mass_field : str, keyword-only, default mass
+        Particle mass field in physical mass units.
+    hydrogen_field : str, keyword-only, default H
+        Hydrogen mass fraction.
+    iron_field : str, keyword-only, default Fe
+        Iron mass fraction.
+    oxygen_field : str, keyword-only, default O
+        Oxygen mass fraction.
+    metallicity_field : str, keyword-only, optional
+        Total metal mass fraction.
+    solar_fe_h : float, keyword-only, default 0.0017519582929772137
+        Solar iron to hydrogen mass ratio.
+    solar_o_fe : float, keyword-only, default 4.437195288025922
+        Solar oxygen to iron mass ratio.
+
+    Returns
+    -------
+    dict
+        ``.run(sim).value`` contains mass and element budgets per radial bin, fe_h
+        and o_fe in dex, gradients in dex/kpc and optionally age_profile.
+
+    See Also
+    --------
+    AbundanceProfile : Measure a ratio of weighted element sums.
+
+    Notes
+    -----
     Use cylindrical radii in the current xy plane or cylindrical=False for
     spherical radii. Bare radial_edges are kpc. Both radial_edges and the
     optional age_edges (Gyr) include their final right edge.
@@ -80,6 +121,16 @@ class ChemicalEvolution(PropertyBase[dict[str, Any]]):
     time. Negative birth times are excluded from both profiles in this
     mode. Without age_edges the selection is used without reading birth
     times. The default weight is present mass in both profiles.
+
+    Examples
+    --------
+    Use gas within 2 kpc with H, Fe and O fractions. Set Fe to 0.001 for a total gas
+    mass of 6e7 Msol.
+
+    >>> from pynbodyext.properties import ChemicalEvolution
+    >>> import numpy as np
+    >>> out = ChemicalEvolution([0, 2], family="gas")(gas)
+    >>> assert np.isclose(out["iron_mass"][0], 6e4)
     """
 
     signature_name = "pynbodyext.properties.ChemicalEvolution"
@@ -119,6 +170,7 @@ class ChemicalEvolution(PropertyBase[dict[str, Any]]):
                 raise ValueError("Solar mass ratios must be finite and positive.")
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
+        """Resolve individual age boundaries in Gyr and radial boundaries in kpc."""
         values = super().resolve_params(runtime)
         for name, target in (("age_edges", "Gyr"), ("radial_edges", "kpc")):
             if isinstance(values[name], (list, tuple)):
@@ -127,6 +179,7 @@ class ChemicalEvolution(PropertyBase[dict[str, Any]]):
         return values
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Compute radial element budgets and abundance gradients with optional stellar age bins."""
         pop = sim.star if params.family == "star" else sim.gas
         radial = _axis("radial_edges", params.radial_edges)
         coordinate = "rxy" if params.cylindrical else "r"

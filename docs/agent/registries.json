@@ -1,0 +1,5975 @@
+{
+  "axes": {
+    "algorithms": [
+      "equaln",
+      "lin",
+      "linear",
+      "log",
+      "quantile"
+    ],
+    "measure_types": [
+      "annulus",
+      "linear",
+      "spherical_shell"
+    ],
+    "measures": [],
+    "properties": [
+      "center",
+      "max",
+      "min",
+      "width"
+    ]
+  },
+  "counts": {
+    "axis_algorithms": 5,
+    "axis_measure_types": 3,
+    "axis_measures": 0,
+    "axis_properties": 4,
+    "derived": 164,
+    "hidden": 71,
+    "image_views": 3,
+    "listed": 93,
+    "posts": 31,
+    "query_factories": 17,
+    "statistics": 11,
+    "transforms": 5
+  },
+  "derived": {
+    "A1": {
+      "allow_sph": false,
+      "axis": [
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "m": 1,
+        "min_particles": 1
+      },
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "A2": {
+      "allow_sph": false,
+      "axis": [
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "m": 2,
+        "min_particles": 1
+      },
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "A3": {
+      "allow_sph": false,
+      "axis": [
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "m": 3,
+        "min_particles": 1
+      },
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "A4": {
+      "allow_sph": false,
+      "axis": [
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "m": 4,
+        "min_particles": 1
+      },
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "A5": {
+      "allow_sph": false,
+      "axis": [
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "m": 5,
+        "min_particles": 1
+      },
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "A6": {
+      "allow_sph": false,
+      "axis": [
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "m": 6,
+        "min_particles": 1
+      },
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "abundance_count": {
+      "allow_sph": false,
+      "axis": [
+        "r",
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "atomic_masses": null,
+        "denominator": "",
+        "numerator": "",
+        "solar_ratio": null,
+        "source": null,
+        "source_fields": [],
+        "weight_field": "mass"
+      },
+      "has_condition": false,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins.stellar",
+      "ndim": 1,
+      "particles": [
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "abundance_denominator_mass": {
+      "allow_sph": false,
+      "axis": [
+        "r",
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "atomic_masses": null,
+        "denominator": "",
+        "numerator": "",
+        "solar_ratio": null,
+        "source": null,
+        "source_fields": [],
+        "weight_field": "mass"
+      },
+      "has_condition": false,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins.stellar",
+      "ndim": 1,
+      "particles": [
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "abundance_log": {
+      "allow_sph": false,
+      "axis": [
+        "r",
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "atomic_masses": null,
+        "denominator": "",
+        "numerator": "",
+        "solar_ratio": null,
+        "source": null,
+        "source_fields": [],
+        "weight_field": "mass"
+      },
+      "has_condition": false,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins.stellar",
+      "ndim": 1,
+      "particles": [
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "abundance_number_ratio": {
+      "allow_sph": false,
+      "axis": [
+        "r",
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "atomic_masses": null,
+        "denominator": "",
+        "numerator": "",
+        "solar_ratio": null,
+        "source": null,
+        "source_fields": [],
+        "weight_field": "mass"
+      },
+      "has_condition": false,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins.stellar",
+      "ndim": 1,
+      "particles": [
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "abundance_numerator_mass": {
+      "allow_sph": false,
+      "axis": [
+        "r",
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "atomic_masses": null,
+        "denominator": "",
+        "numerator": "",
+        "solar_ratio": null,
+        "source": null,
+        "source_fields": [],
+        "weight_field": "mass"
+      },
+      "has_condition": false,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins.stellar",
+      "ndim": 1,
+      "particles": [
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "abundance_relative": {
+      "allow_sph": false,
+      "axis": [
+        "r",
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "atomic_masses": null,
+        "denominator": "",
+        "numerator": "",
+        "solar_ratio": null,
+        "source": null,
+        "source_fields": [],
+        "weight_field": "mass"
+      },
+      "has_condition": false,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins.stellar",
+      "ndim": 1,
+      "particles": [
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "abundance_source_fraction": {
+      "allow_sph": false,
+      "axis": [
+        "r",
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "atomic_masses": null,
+        "denominator": "",
+        "numerator": "",
+        "solar_ratio": null,
+        "source": null,
+        "source_fields": [],
+        "weight_field": "mass"
+      },
+      "has_condition": false,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins.stellar",
+      "ndim": 1,
+      "particles": [
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "abundance_source_mass": {
+      "allow_sph": false,
+      "axis": [
+        "r",
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "atomic_masses": null,
+        "denominator": "",
+        "numerator": "",
+        "solar_ratio": null,
+        "source": null,
+        "source_fields": [],
+        "weight_field": "mass"
+      },
+      "has_condition": false,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins.stellar",
+      "ndim": 1,
+      "particles": [
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "abundance_weight": {
+      "allow_sph": false,
+      "axis": [
+        "r",
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "atomic_masses": null,
+        "denominator": "",
+        "numerator": "",
+        "solar_ratio": null,
+        "source": null,
+        "source_fields": [],
+        "weight_field": "mass"
+      },
+      "has_condition": false,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins.stellar",
+      "ndim": 1,
+      "particles": [
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "angle1": {
+      "allow_sph": false,
+      "axis": [
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "m": 1,
+        "min_particles": 1
+      },
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "angle2": {
+      "allow_sph": false,
+      "axis": [
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "m": 2,
+        "min_particles": 1
+      },
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "angle3": {
+      "allow_sph": false,
+      "axis": [
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "m": 3,
+        "min_particles": 1
+      },
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "angle4": {
+      "allow_sph": false,
+      "axis": [
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "m": 4,
+        "min_particles": 1
+      },
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "angle5": {
+      "allow_sph": false,
+      "axis": [
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "m": 5,
+        "min_particles": 1
+      },
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "angle6": {
+      "allow_sph": false,
+      "axis": [
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "m": 6,
+        "min_particles": 1
+      },
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "beta": {
+      "allow_sph": false,
+      "axis": [
+        "r"
+      ],
+      "coordinates": [],
+      "defaults": {},
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass",
+        "vel"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "cgm_cooling_mass_fraction": {
+      "allow_sph": false,
+      "axis": [
+        "r"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "cooling_rate_field": null,
+        "cooling_time_field": null,
+        "electron_field": "ne",
+        "hydrogen_field": "nH",
+        "phase": 0,
+        "temperature_cuts": [],
+        "temperature_field": "temp",
+        "thermal_field": "u"
+      },
+      "has_condition": true,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass",
+        "rho"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "cgm_cooling_time": {
+      "allow_sph": false,
+      "axis": [
+        "r"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "cooling_rate_field": null,
+        "cooling_time_field": null,
+        "electron_field": "ne",
+        "hydrogen_field": "nH",
+        "phase": 0,
+        "temperature_cuts": [],
+        "temperature_field": "temp",
+        "thermal_field": "u"
+      },
+      "has_condition": true,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass",
+        "rho"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "cgm_count": {
+      "allow_sph": false,
+      "axis": [
+        "r"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "cooling_rate_field": null,
+        "cooling_time_field": null,
+        "electron_field": "ne",
+        "hydrogen_field": "nH",
+        "phase": 0,
+        "temperature_cuts": [],
+        "temperature_field": "temp",
+        "thermal_field": "u"
+      },
+      "has_condition": true,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass",
+        "rho"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "cgm_emission_measure": {
+      "allow_sph": false,
+      "axis": [
+        "r"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "cooling_rate_field": null,
+        "cooling_time_field": null,
+        "electron_field": "ne",
+        "hydrogen_field": "nH",
+        "phase": 0,
+        "temperature_cuts": [],
+        "temperature_field": "temp",
+        "thermal_field": "u"
+      },
+      "has_condition": true,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass",
+        "rho"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "cgm_entropy": {
+      "allow_sph": false,
+      "axis": [
+        "r"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "cooling_rate_field": null,
+        "cooling_time_field": null,
+        "electron_field": "ne",
+        "hydrogen_field": "nH",
+        "phase": 0,
+        "temperature_cuts": [],
+        "temperature_field": "temp",
+        "thermal_field": "u"
+      },
+      "has_condition": true,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass",
+        "rho"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "cgm_mass": {
+      "allow_sph": false,
+      "axis": [
+        "r"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "cooling_rate_field": null,
+        "cooling_time_field": null,
+        "electron_field": "ne",
+        "hydrogen_field": "nH",
+        "phase": 0,
+        "temperature_cuts": [],
+        "temperature_field": "temp",
+        "thermal_field": "u"
+      },
+      "has_condition": true,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass",
+        "rho"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "cgm_mass_fraction": {
+      "allow_sph": false,
+      "axis": [
+        "r"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "cooling_rate_field": null,
+        "cooling_time_field": null,
+        "electron_field": "ne",
+        "hydrogen_field": "nH",
+        "phase": 0,
+        "temperature_cuts": [],
+        "temperature_field": "temp",
+        "thermal_field": "u"
+      },
+      "has_condition": true,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass",
+        "rho"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "cgm_temperature": {
+      "allow_sph": false,
+      "axis": [
+        "r"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "cooling_rate_field": null,
+        "cooling_time_field": null,
+        "electron_field": "ne",
+        "hydrogen_field": "nH",
+        "phase": 0,
+        "temperature_cuts": [],
+        "temperature_field": "temp",
+        "thermal_field": "u"
+      },
+      "has_condition": true,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass",
+        "rho"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "cgm_volume": {
+      "allow_sph": false,
+      "axis": [
+        "r"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "cooling_rate_field": null,
+        "cooling_time_field": null,
+        "electron_field": "ne",
+        "hydrogen_field": "nH",
+        "phase": 0,
+        "temperature_cuts": [],
+        "temperature_field": "temp",
+        "thermal_field": "u"
+      },
+      "has_condition": true,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass",
+        "rho"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "cgm_volume_fraction": {
+      "allow_sph": false,
+      "axis": [
+        "r"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "cooling_rate_field": null,
+        "cooling_time_field": null,
+        "electron_field": "ne",
+        "hydrogen_field": "nH",
+        "phase": 0,
+        "temperature_cuts": [],
+        "temperature_field": "temp",
+        "thermal_field": "u"
+      },
+      "has_condition": true,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass",
+        "rho"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "column_density": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [
+        [
+          "x",
+          "y"
+        ],
+        [
+          "x",
+          "z"
+        ],
+        [
+          "y",
+          "x"
+        ],
+        [
+          "y",
+          "z"
+        ],
+        [
+          "z",
+          "x"
+        ],
+        [
+          "z",
+          "y"
+        ]
+      ],
+      "defaults": {
+        "atomic_mass": null,
+        "element_field": null,
+        "ion_fraction_field": null,
+        "number_field": null,
+        "phase": null,
+        "temperature_cuts": [],
+        "temperature_field": "temp"
+      },
+      "has_condition": true,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins.gas_maps",
+      "ndim": 2,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "compton_y": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [
+        [
+          "x",
+          "y"
+        ],
+        [
+          "x",
+          "z"
+        ],
+        [
+          "y",
+          "x"
+        ],
+        [
+          "y",
+          "z"
+        ],
+        [
+          "z",
+          "x"
+        ],
+        [
+          "z",
+          "y"
+        ]
+      ],
+      "defaults": {
+        "electron_field": "ne",
+        "emissivity_field": null,
+        "hydrogen_field": "nH",
+        "sz": true,
+        "temperature_field": "temp",
+        "xray_coefficient_field": null
+      },
+      "has_condition": true,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.gas_maps",
+      "ndim": 2,
+      "particles": [
+        "pos",
+        "mass",
+        "rho"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "count": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [],
+      "defaults": {},
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.builtins.basic",
+      "ndim": null,
+      "particles": [],
+      "requires": [],
+      "scope": "particles",
+      "version": 0
+    },
+    "delta_sigma": {
+      "allow_sph": false,
+      "axis": [
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "background": 0.0,
+        "sigma_crit": null
+      },
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "density": {
+      "allow_sph": true,
+      "axis": [],
+      "coordinates": [],
+      "defaults": {},
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.builtins.basic",
+      "ndim": null,
+      "particles": [],
+      "requires": [
+        "mass.sum",
+        "measure"
+      ],
+      "scope": "derived",
+      "version": 0
+    },
+    "depletion_time": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [
+        [
+          "rxy"
+        ],
+        [
+          "x",
+          "y"
+        ],
+        [
+          "x",
+          "z"
+        ],
+        [
+          "y",
+          "x"
+        ],
+        [
+          "y",
+          "z"
+        ],
+        [
+          "z",
+          "x"
+        ],
+        [
+          "z",
+          "y"
+        ]
+      ],
+      "defaults": {
+        "gas_sfr_field": null,
+        "mass_field": "massform",
+        "now": null,
+        "time_field": "tform",
+        "window": 0.1
+      },
+      "has_condition": true,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": null,
+      "particles": [
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "deposit_cell_measure": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [
+        [
+          "x"
+        ],
+        [
+          "y"
+        ],
+        [
+          "z"
+        ],
+        [
+          "x",
+          "y"
+        ],
+        [
+          "x",
+          "z"
+        ],
+        [
+          "y",
+          "x"
+        ],
+        [
+          "y",
+          "z"
+        ],
+        [
+          "z",
+          "x"
+        ],
+        [
+          "z",
+          "y"
+        ],
+        [
+          "x",
+          "y",
+          "z"
+        ],
+        [
+          "x",
+          "z",
+          "y"
+        ],
+        [
+          "y",
+          "x",
+          "z"
+        ],
+        [
+          "y",
+          "z",
+          "x"
+        ],
+        [
+          "z",
+          "x",
+          "y"
+        ],
+        [
+          "z",
+          "y",
+          "x"
+        ]
+      ],
+      "defaults": {
+        "field": "mass",
+        "field_units": null,
+        "method": "cic",
+        "periodic": false,
+        "smooth_field": "smooth",
+        "weight_field": null
+      },
+      "has_condition": true,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.deposition",
+      "ndim": null,
+      "particles": [
+        "pos"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "deposit_density": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [
+        [
+          "x"
+        ],
+        [
+          "y"
+        ],
+        [
+          "z"
+        ],
+        [
+          "x",
+          "y"
+        ],
+        [
+          "x",
+          "z"
+        ],
+        [
+          "y",
+          "x"
+        ],
+        [
+          "y",
+          "z"
+        ],
+        [
+          "z",
+          "x"
+        ],
+        [
+          "z",
+          "y"
+        ],
+        [
+          "x",
+          "y",
+          "z"
+        ],
+        [
+          "x",
+          "z",
+          "y"
+        ],
+        [
+          "y",
+          "x",
+          "z"
+        ],
+        [
+          "y",
+          "z",
+          "x"
+        ],
+        [
+          "z",
+          "x",
+          "y"
+        ],
+        [
+          "z",
+          "y",
+          "x"
+        ]
+      ],
+      "defaults": {
+        "field": "mass",
+        "field_units": null,
+        "method": "cic",
+        "periodic": false,
+        "smooth_field": "smooth",
+        "weight_field": null
+      },
+      "has_condition": true,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.deposition",
+      "ndim": null,
+      "particles": [
+        "pos"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "deposit_values": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [
+        [
+          "x"
+        ],
+        [
+          "y"
+        ],
+        [
+          "z"
+        ],
+        [
+          "x",
+          "y"
+        ],
+        [
+          "x",
+          "z"
+        ],
+        [
+          "y",
+          "x"
+        ],
+        [
+          "y",
+          "z"
+        ],
+        [
+          "z",
+          "x"
+        ],
+        [
+          "z",
+          "y"
+        ],
+        [
+          "x",
+          "y",
+          "z"
+        ],
+        [
+          "x",
+          "z",
+          "y"
+        ],
+        [
+          "y",
+          "x",
+          "z"
+        ],
+        [
+          "y",
+          "z",
+          "x"
+        ],
+        [
+          "z",
+          "x",
+          "y"
+        ],
+        [
+          "z",
+          "y",
+          "x"
+        ]
+      ],
+      "defaults": {
+        "field": "mass",
+        "field_units": null,
+        "method": "cic",
+        "periodic": false,
+        "smooth_field": "smooth",
+        "weight_field": null
+      },
+      "has_condition": true,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.deposition",
+      "ndim": null,
+      "particles": [
+        "pos"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "deposit_weight": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [
+        [
+          "x"
+        ],
+        [
+          "y"
+        ],
+        [
+          "z"
+        ],
+        [
+          "x",
+          "y"
+        ],
+        [
+          "x",
+          "z"
+        ],
+        [
+          "y",
+          "x"
+        ],
+        [
+          "y",
+          "z"
+        ],
+        [
+          "z",
+          "x"
+        ],
+        [
+          "z",
+          "y"
+        ],
+        [
+          "x",
+          "y",
+          "z"
+        ],
+        [
+          "x",
+          "z",
+          "y"
+        ],
+        [
+          "y",
+          "x",
+          "z"
+        ],
+        [
+          "y",
+          "z",
+          "x"
+        ],
+        [
+          "z",
+          "x",
+          "y"
+        ],
+        [
+          "z",
+          "y",
+          "x"
+        ]
+      ],
+      "defaults": {
+        "field": "mass",
+        "field_units": null,
+        "method": "cic",
+        "periodic": false,
+        "smooth_field": "smooth",
+        "weight_field": "mass"
+      },
+      "has_condition": true,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.deposition",
+      "ndim": null,
+      "particles": [
+        "pos"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "enclosed_mass": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [],
+      "defaults": {},
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.builtins.basic",
+      "ndim": null,
+      "particles": [],
+      "requires": [
+        "mass.sum",
+        "count"
+      ],
+      "scope": "derived",
+      "version": 0
+    },
+    "equilibrium_baryon_fraction": {
+      "allow_sph": false,
+      "axis": [
+        "r"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "cooling_rate_field": null,
+        "cooling_time_field": null,
+        "cosmic_baryon_fraction": null,
+        "gamma": 1.6666666666666667,
+        "mean_molecular_weight": null,
+        "pressure_field": null,
+        "temperature_field": "temp",
+        "thermal_field": "u"
+      },
+      "has_condition": true,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "equilibrium_baryon_retention": {
+      "allow_sph": false,
+      "axis": [
+        "r"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "cooling_rate_field": null,
+        "cooling_time_field": null,
+        "cosmic_baryon_fraction": null,
+        "gamma": 1.6666666666666667,
+        "mean_molecular_weight": null,
+        "pressure_field": null,
+        "temperature_field": "temp",
+        "thermal_field": "u"
+      },
+      "has_condition": true,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "equilibrium_cooling_mass_fraction": {
+      "allow_sph": false,
+      "axis": [
+        "r"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "cooling_rate_field": null,
+        "cooling_time_field": null,
+        "cosmic_baryon_fraction": null,
+        "gamma": 1.6666666666666667,
+        "mean_molecular_weight": null,
+        "pressure_field": null,
+        "temperature_field": "temp",
+        "thermal_field": "u"
+      },
+      "has_condition": true,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "equilibrium_cooling_time": {
+      "allow_sph": false,
+      "axis": [
+        "r"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "cooling_rate_field": null,
+        "cooling_time_field": null,
+        "cosmic_baryon_fraction": null,
+        "gamma": 1.6666666666666667,
+        "mean_molecular_weight": null,
+        "pressure_field": null,
+        "temperature_field": "temp",
+        "thermal_field": "u"
+      },
+      "has_condition": true,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "equilibrium_cooling_to_free_fall": {
+      "allow_sph": false,
+      "axis": [
+        "r"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "cooling_rate_field": null,
+        "cooling_time_field": null,
+        "cosmic_baryon_fraction": null,
+        "gamma": 1.6666666666666667,
+        "mean_molecular_weight": null,
+        "pressure_field": null,
+        "temperature_field": "temp",
+        "thermal_field": "u"
+      },
+      "has_condition": true,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "equilibrium_density": {
+      "allow_sph": false,
+      "axis": [
+        "r"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "cooling_rate_field": null,
+        "cooling_time_field": null,
+        "cosmic_baryon_fraction": null,
+        "gamma": 1.6666666666666667,
+        "mean_molecular_weight": null,
+        "pressure_field": null,
+        "temperature_field": "temp",
+        "thermal_field": "u"
+      },
+      "has_condition": true,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "equilibrium_enclosed_gas_mass": {
+      "allow_sph": false,
+      "axis": [
+        "r"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "cooling_rate_field": null,
+        "cooling_time_field": null,
+        "cosmic_baryon_fraction": null,
+        "gamma": 1.6666666666666667,
+        "mean_molecular_weight": null,
+        "pressure_field": null,
+        "temperature_field": "temp",
+        "thermal_field": "u"
+      },
+      "has_condition": true,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "equilibrium_enclosed_mass": {
+      "allow_sph": false,
+      "axis": [
+        "r"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "cooling_rate_field": null,
+        "cooling_time_field": null,
+        "cosmic_baryon_fraction": null,
+        "gamma": 1.6666666666666667,
+        "mean_molecular_weight": null,
+        "pressure_field": null,
+        "temperature_field": "temp",
+        "thermal_field": "u"
+      },
+      "has_condition": true,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "equilibrium_enclosed_stellar_mass": {
+      "allow_sph": false,
+      "axis": [
+        "r"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "cooling_rate_field": null,
+        "cooling_time_field": null,
+        "cosmic_baryon_fraction": null,
+        "gamma": 1.6666666666666667,
+        "mean_molecular_weight": null,
+        "pressure_field": null,
+        "temperature_field": "temp",
+        "thermal_field": "u"
+      },
+      "has_condition": true,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "equilibrium_free_fall_time": {
+      "allow_sph": false,
+      "axis": [
+        "r"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "cooling_rate_field": null,
+        "cooling_time_field": null,
+        "cosmic_baryon_fraction": null,
+        "gamma": 1.6666666666666667,
+        "mean_molecular_weight": null,
+        "pressure_field": null,
+        "temperature_field": "temp",
+        "thermal_field": "u"
+      },
+      "has_condition": true,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "equilibrium_gas_mass": {
+      "allow_sph": false,
+      "axis": [
+        "r"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "cooling_rate_field": null,
+        "cooling_time_field": null,
+        "cosmic_baryon_fraction": null,
+        "gamma": 1.6666666666666667,
+        "mean_molecular_weight": null,
+        "pressure_field": null,
+        "temperature_field": "temp",
+        "thermal_field": "u"
+      },
+      "has_condition": true,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "equilibrium_hydrostatic_mass": {
+      "allow_sph": false,
+      "axis": [
+        "r"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "cooling_rate_field": null,
+        "cooling_time_field": null,
+        "cosmic_baryon_fraction": null,
+        "gamma": 1.6666666666666667,
+        "mean_molecular_weight": null,
+        "pressure_field": null,
+        "temperature_field": "temp",
+        "thermal_field": "u"
+      },
+      "has_condition": true,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "equilibrium_midpoint_mass": {
+      "allow_sph": false,
+      "axis": [
+        "r"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "cooling_rate_field": null,
+        "cooling_time_field": null,
+        "cosmic_baryon_fraction": null,
+        "gamma": 1.6666666666666667,
+        "mean_molecular_weight": null,
+        "pressure_field": null,
+        "temperature_field": "temp",
+        "thermal_field": "u"
+      },
+      "has_condition": true,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "equilibrium_pressure": {
+      "allow_sph": false,
+      "axis": [
+        "r"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "cooling_rate_field": null,
+        "cooling_time_field": null,
+        "cosmic_baryon_fraction": null,
+        "gamma": 1.6666666666666667,
+        "mean_molecular_weight": null,
+        "pressure_field": null,
+        "temperature_field": "temp",
+        "thermal_field": "u"
+      },
+      "has_condition": true,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "equilibrium_pressure_gradient": {
+      "allow_sph": false,
+      "axis": [
+        "r"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "cooling_rate_field": null,
+        "cooling_time_field": null,
+        "cosmic_baryon_fraction": null,
+        "gamma": 1.6666666666666667,
+        "mean_molecular_weight": null,
+        "pressure_field": null,
+        "temperature_field": "temp",
+        "thermal_field": "u"
+      },
+      "has_condition": true,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "equilibrium_pressure_support": {
+      "allow_sph": false,
+      "axis": [
+        "r"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "cooling_rate_field": null,
+        "cooling_time_field": null,
+        "cosmic_baryon_fraction": null,
+        "gamma": 1.6666666666666667,
+        "mean_molecular_weight": null,
+        "pressure_field": null,
+        "temperature_field": "temp",
+        "thermal_field": "u"
+      },
+      "has_condition": true,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "equilibrium_radius": {
+      "allow_sph": false,
+      "axis": [
+        "r"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "cooling_rate_field": null,
+        "cooling_time_field": null,
+        "cosmic_baryon_fraction": null,
+        "gamma": 1.6666666666666667,
+        "mean_molecular_weight": null,
+        "pressure_field": null,
+        "temperature_field": "temp",
+        "thermal_field": "u"
+      },
+      "has_condition": true,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "extrema_group_id": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [],
+      "defaults": {
+        "companion": "",
+        "component": null,
+        "mode": "max",
+        "target": ""
+      },
+      "has_condition": false,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins.extrema",
+      "ndim": null,
+      "particles": [],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "extrema_id": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [],
+      "defaults": {
+        "companion": "",
+        "component": null,
+        "mode": "max",
+        "target": ""
+      },
+      "has_condition": false,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins.extrema",
+      "ndim": null,
+      "particles": [],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "extrema_index": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [],
+      "defaults": {
+        "companion": "",
+        "component": null,
+        "mode": "max",
+        "target": ""
+      },
+      "has_condition": false,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins.extrema",
+      "ndim": null,
+      "particles": [],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "extrema_sample": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [],
+      "defaults": {
+        "companion": "",
+        "component": null,
+        "mode": "max",
+        "target": ""
+      },
+      "has_condition": false,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins.extrema",
+      "ndim": null,
+      "particles": [],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "extrema_tie_count": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [],
+      "defaults": {
+        "companion": "",
+        "component": null,
+        "mode": "max",
+        "target": ""
+      },
+      "has_condition": false,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins.extrema",
+      "ndim": null,
+      "particles": [],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "extrema_valid": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [],
+      "defaults": {
+        "companion": "",
+        "component": null,
+        "mode": "max",
+        "target": ""
+      },
+      "has_condition": false,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins.extrema",
+      "ndim": null,
+      "particles": [],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "extrema_value": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [],
+      "defaults": {
+        "companion": "",
+        "component": null,
+        "mode": "max",
+        "target": ""
+      },
+      "has_condition": false,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins.extrema",
+      "ndim": null,
+      "particles": [],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "fourier_amplitude": {
+      "allow_sph": false,
+      "axis": [
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "m": 0,
+        "min_particles": 1
+      },
+      "has_condition": false,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "fourier_angle": {
+      "allow_sph": false,
+      "axis": [
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "m": 0,
+        "min_particles": 1
+      },
+      "has_condition": false,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "fourier_coefficient": {
+      "allow_sph": false,
+      "axis": [
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "m": 0,
+        "min_particles": 1
+      },
+      "has_condition": false,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "fourier_count": {
+      "allow_sph": false,
+      "axis": [
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "m": 0,
+        "min_particles": 1
+      },
+      "has_condition": false,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "fourier_inertia_pattern_speed": {
+      "allow_sph": false,
+      "axis": [
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "m": 0,
+        "min_particles": 1
+      },
+      "has_condition": false,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass",
+        "vel"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "fourier_mass": {
+      "allow_sph": false,
+      "axis": [
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "m": 0,
+        "min_particles": 1
+      },
+      "has_condition": false,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "fourier_pattern_speed": {
+      "allow_sph": false,
+      "axis": [
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "m": 0,
+        "min_particles": 1
+      },
+      "has_condition": false,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass",
+        "vel"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "fourier_phase": {
+      "allow_sph": false,
+      "axis": [
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "m": 0,
+        "min_particles": 1
+      },
+      "has_condition": false,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "free_fall_cooling_mass_fraction": {
+      "allow_sph": false,
+      "axis": [
+        "r"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "boundary": "strict",
+        "cooling_rate_field": null,
+        "cooling_time_field": null,
+        "definition": "mean_density",
+        "thermal_field": "u"
+      },
+      "has_condition": true,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "free_fall_cooling_time": {
+      "allow_sph": false,
+      "axis": [
+        "r"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "boundary": "strict",
+        "cooling_rate_field": null,
+        "cooling_time_field": null,
+        "definition": "mean_density",
+        "thermal_field": "u"
+      },
+      "has_condition": true,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "free_fall_cooling_to_free_fall": {
+      "allow_sph": false,
+      "axis": [
+        "r"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "boundary": "strict",
+        "cooling_rate_field": null,
+        "cooling_time_field": null,
+        "definition": "mean_density",
+        "thermal_field": "u"
+      },
+      "has_condition": true,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "free_fall_enclosed_mass": {
+      "allow_sph": false,
+      "axis": [
+        "r"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "boundary": "strict",
+        "cooling_rate_field": null,
+        "cooling_time_field": null,
+        "definition": "mean_density",
+        "thermal_field": "u"
+      },
+      "has_condition": true,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "free_fall_mean_cooling_to_free_fall": {
+      "allow_sph": false,
+      "axis": [
+        "r"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "boundary": "strict",
+        "cooling_rate_field": null,
+        "cooling_time_field": null,
+        "definition": "mean_density",
+        "thermal_field": "u"
+      },
+      "has_condition": true,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "free_fall_paired_mass": {
+      "allow_sph": false,
+      "axis": [
+        "r"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "boundary": "strict",
+        "cooling_rate_field": null,
+        "cooling_time_field": null,
+        "definition": "mean_density",
+        "thermal_field": "u"
+      },
+      "has_condition": true,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "free_fall_radius": {
+      "allow_sph": false,
+      "axis": [
+        "r"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "boundary": "strict",
+        "cooling_rate_field": null,
+        "cooling_time_field": null,
+        "definition": "mean_density",
+        "thermal_field": "u"
+      },
+      "has_condition": true,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "free_fall_ratio_of_means": {
+      "allow_sph": false,
+      "axis": [
+        "r"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "boundary": "strict",
+        "cooling_rate_field": null,
+        "cooling_time_field": null,
+        "definition": "mean_density",
+        "thermal_field": "u"
+      },
+      "has_condition": true,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "free_fall_time": {
+      "allow_sph": false,
+      "axis": [
+        "r"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "boundary": "strict",
+        "cooling_rate_field": null,
+        "cooling_time_field": null,
+        "definition": "mean_density",
+        "thermal_field": "u"
+      },
+      "has_condition": true,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "gas_depletion_time": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [
+        [
+          "rxy"
+        ],
+        [
+          "x",
+          "y"
+        ],
+        [
+          "x",
+          "z"
+        ],
+        [
+          "y",
+          "x"
+        ],
+        [
+          "y",
+          "z"
+        ],
+        [
+          "z",
+          "x"
+        ],
+        [
+          "z",
+          "y"
+        ]
+      ],
+      "defaults": {
+        "gas_sfr_field": null,
+        "mass_field": "massform",
+        "now": null,
+        "time_field": "tform",
+        "window": 0.1
+      },
+      "has_condition": true,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": null,
+      "particles": [
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "gas_fraction": {
+      "allow_sph": true,
+      "axis": [],
+      "coordinates": [],
+      "defaults": {},
+      "has_condition": true,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.builtins.basic",
+      "ndim": null,
+      "particles": [],
+      "requires": [
+        "mass.sum"
+      ],
+      "scope": "derived",
+      "version": 0
+    },
+    "gas_mass": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [
+        [
+          "rxy"
+        ],
+        [
+          "x",
+          "y"
+        ],
+        [
+          "x",
+          "z"
+        ],
+        [
+          "y",
+          "x"
+        ],
+        [
+          "y",
+          "z"
+        ],
+        [
+          "z",
+          "x"
+        ],
+        [
+          "z",
+          "y"
+        ]
+      ],
+      "defaults": {
+        "gas_sfr_field": null,
+        "mass_field": "massform",
+        "now": null,
+        "time_field": "tform",
+        "window": 0.1
+      },
+      "has_condition": true,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": null,
+      "particles": [
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "gas_sfr": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [
+        [
+          "rxy"
+        ],
+        [
+          "x",
+          "y"
+        ],
+        [
+          "x",
+          "z"
+        ],
+        [
+          "y",
+          "x"
+        ],
+        [
+          "y",
+          "z"
+        ],
+        [
+          "z",
+          "x"
+        ],
+        [
+          "z",
+          "y"
+        ]
+      ],
+      "defaults": {
+        "gas_sfr_field": null,
+        "mass_field": "massform",
+        "now": null,
+        "time_field": "tform",
+        "window": 0.1
+      },
+      "has_condition": true,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": null,
+      "particles": [
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "gas_sfr_surface_density": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [
+        [
+          "rxy"
+        ],
+        [
+          "x",
+          "y"
+        ],
+        [
+          "x",
+          "z"
+        ],
+        [
+          "y",
+          "x"
+        ],
+        [
+          "y",
+          "z"
+        ],
+        [
+          "z",
+          "x"
+        ],
+        [
+          "z",
+          "y"
+        ]
+      ],
+      "defaults": {
+        "gas_sfr_field": null,
+        "mass_field": "massform",
+        "now": null,
+        "time_field": "tform",
+        "window": 0.1
+      },
+      "has_condition": true,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": null,
+      "particles": [
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "gas_surface_density": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [
+        [
+          "rxy"
+        ],
+        [
+          "x",
+          "y"
+        ],
+        [
+          "x",
+          "z"
+        ],
+        [
+          "y",
+          "x"
+        ],
+        [
+          "y",
+          "z"
+        ],
+        [
+          "z",
+          "x"
+        ],
+        [
+          "z",
+          "y"
+        ]
+      ],
+      "defaults": {
+        "gas_sfr_field": null,
+        "mass_field": "massform",
+        "now": null,
+        "time_field": "tform",
+        "window": 0.1
+      },
+      "has_condition": true,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": null,
+      "particles": [
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "jeans_count": {
+      "allow_sph": false,
+      "axis": [
+        "r",
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "dispersion_field": null,
+        "length_factor": 1.0,
+        "length_field": null,
+        "mass_field": null,
+        "min_length_ratio": 1.0,
+        "min_mass_ratio": 1.0,
+        "resolution_length": null,
+        "resolution_mass": null,
+        "sound_speed_field": "cs",
+        "sound_speed_model": "supplied"
+      },
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "mass",
+        "rho"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "jeans_gas_mass": {
+      "allow_sph": false,
+      "axis": [
+        "r",
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "dispersion_field": null,
+        "length_factor": 1.0,
+        "length_field": null,
+        "mass_field": null,
+        "min_length_ratio": 1.0,
+        "min_mass_ratio": 1.0,
+        "resolution_length": null,
+        "resolution_mass": null,
+        "sound_speed_field": "cs",
+        "sound_speed_model": "supplied"
+      },
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "mass",
+        "rho"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "jeans_length": {
+      "allow_sph": false,
+      "axis": [
+        "r",
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "dispersion_field": null,
+        "length_factor": 1.0,
+        "length_field": null,
+        "mass_field": null,
+        "min_length_ratio": 1.0,
+        "min_mass_ratio": 1.0,
+        "resolution_length": null,
+        "resolution_mass": null,
+        "sound_speed_field": "cs",
+        "sound_speed_model": "supplied"
+      },
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "mass",
+        "rho"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "jeans_length_ratio": {
+      "allow_sph": false,
+      "axis": [
+        "r",
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "dispersion_field": null,
+        "length_factor": 1.0,
+        "length_field": null,
+        "mass_field": null,
+        "min_length_ratio": 1.0,
+        "min_mass_ratio": 1.0,
+        "resolution_length": null,
+        "resolution_mass": null,
+        "sound_speed_field": "cs",
+        "sound_speed_model": "supplied"
+      },
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "mass",
+        "rho"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "jeans_mass": {
+      "allow_sph": false,
+      "axis": [
+        "r",
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "dispersion_field": null,
+        "length_factor": 1.0,
+        "length_field": null,
+        "mass_field": null,
+        "min_length_ratio": 1.0,
+        "min_mass_ratio": 1.0,
+        "resolution_length": null,
+        "resolution_mass": null,
+        "sound_speed_field": "cs",
+        "sound_speed_model": "supplied"
+      },
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "mass",
+        "rho"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "jeans_mass_ratio": {
+      "allow_sph": false,
+      "axis": [
+        "r",
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "dispersion_field": null,
+        "length_factor": 1.0,
+        "length_field": null,
+        "mass_field": null,
+        "min_length_ratio": 1.0,
+        "min_mass_ratio": 1.0,
+        "resolution_length": null,
+        "resolution_mass": null,
+        "sound_speed_field": "cs",
+        "sound_speed_model": "supplied"
+      },
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "mass",
+        "rho"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "jeans_unresolved_mass_fraction": {
+      "allow_sph": false,
+      "axis": [
+        "r",
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "dispersion_field": null,
+        "length_factor": 1.0,
+        "length_field": null,
+        "mass_field": null,
+        "min_length_ratio": 1.0,
+        "min_mass_ratio": 1.0,
+        "resolution_length": null,
+        "resolution_mass": null,
+        "sound_speed_field": "cs",
+        "sound_speed_model": "supplied"
+      },
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "mass",
+        "rho"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "kappa": {
+      "allow_sph": false,
+      "axis": [
+        "r",
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "method": "spherical",
+        "softening": 0.0
+      },
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "kappa_squared": {
+      "allow_sph": false,
+      "axis": [
+        "r",
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "method": "spherical",
+        "softening": 0.0
+      },
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "ksz_delta_t_over_t": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [
+        [
+          "x",
+          "y"
+        ],
+        [
+          "x",
+          "z"
+        ],
+        [
+          "y",
+          "x"
+        ],
+        [
+          "y",
+          "z"
+        ],
+        [
+          "z",
+          "x"
+        ],
+        [
+          "z",
+          "y"
+        ]
+      ],
+      "defaults": {
+        "electron_field": "ne",
+        "emissivity_field": null,
+        "hydrogen_field": "nH",
+        "sz": true,
+        "temperature_field": "temp",
+        "xray_coefficient_field": null
+      },
+      "has_condition": true,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.gas_maps",
+      "ndim": 2,
+      "particles": [
+        "pos",
+        "mass",
+        "rho"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "lensing_annular_mass": {
+      "allow_sph": false,
+      "axis": [
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "background": 0.0,
+        "sigma_crit": null
+      },
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "lensing_enclosed_mass": {
+      "allow_sph": false,
+      "axis": [
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "background": 0.0,
+        "sigma_crit": null
+      },
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "lensing_kappa": {
+      "allow_sph": false,
+      "axis": [
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "background": 0.0,
+        "sigma_crit": null
+      },
+      "has_condition": false,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "lensing_mean_sigma": {
+      "allow_sph": false,
+      "axis": [
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "background": 0.0,
+        "sigma_crit": null
+      },
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "lensing_sigma": {
+      "allow_sph": false,
+      "axis": [
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "background": 0.0,
+        "sigma_crit": null
+      },
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "lensing_tangential_shear": {
+      "allow_sph": false,
+      "axis": [
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "background": 0.0,
+        "sigma_crit": null
+      },
+      "has_condition": false,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "los_count": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [
+        [
+          "x",
+          "y"
+        ],
+        [
+          "x",
+          "z"
+        ],
+        [
+          "y",
+          "x"
+        ],
+        [
+          "y",
+          "z"
+        ],
+        [
+          "z",
+          "x"
+        ],
+        [
+          "z",
+          "y"
+        ]
+      ],
+      "defaults": {
+        "band": null,
+        "systemic_velocity": 0.0,
+        "weight_field": "mass"
+      },
+      "has_condition": true,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 2,
+      "particles": [
+        "pos",
+        "vel"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "los_dispersion": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [
+        [
+          "x",
+          "y"
+        ],
+        [
+          "x",
+          "z"
+        ],
+        [
+          "y",
+          "x"
+        ],
+        [
+          "y",
+          "z"
+        ],
+        [
+          "z",
+          "x"
+        ],
+        [
+          "z",
+          "y"
+        ]
+      ],
+      "defaults": {
+        "band": null,
+        "systemic_velocity": 0.0,
+        "weight_field": "mass"
+      },
+      "has_condition": true,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 2,
+      "particles": [
+        "pos",
+        "vel"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "los_v_rms": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [
+        [
+          "x",
+          "y"
+        ],
+        [
+          "x",
+          "z"
+        ],
+        [
+          "y",
+          "x"
+        ],
+        [
+          "y",
+          "z"
+        ],
+        [
+          "z",
+          "x"
+        ],
+        [
+          "z",
+          "y"
+        ]
+      ],
+      "defaults": {
+        "band": null,
+        "systemic_velocity": 0.0,
+        "weight_field": "mass"
+      },
+      "has_condition": true,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 2,
+      "particles": [
+        "pos",
+        "vel"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "los_velocity": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [
+        [
+          "x",
+          "y"
+        ],
+        [
+          "x",
+          "z"
+        ],
+        [
+          "y",
+          "x"
+        ],
+        [
+          "y",
+          "z"
+        ],
+        [
+          "z",
+          "x"
+        ],
+        [
+          "z",
+          "y"
+        ]
+      ],
+      "defaults": {
+        "band": null,
+        "systemic_velocity": 0.0,
+        "weight_field": "mass"
+      },
+      "has_condition": true,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 2,
+      "particles": [
+        "pos",
+        "vel"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "los_weight": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [
+        [
+          "x",
+          "y"
+        ],
+        [
+          "x",
+          "z"
+        ],
+        [
+          "y",
+          "x"
+        ],
+        [
+          "y",
+          "z"
+        ],
+        [
+          "z",
+          "x"
+        ],
+        [
+          "z",
+          "y"
+        ]
+      ],
+      "defaults": {
+        "band": null,
+        "systemic_velocity": 0.0,
+        "weight_field": "mass"
+      },
+      "has_condition": true,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 2,
+      "particles": [
+        "pos",
+        "vel"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "measure": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [],
+      "defaults": {},
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.builtins.basic",
+      "ndim": null,
+      "particles": [],
+      "requires": [],
+      "scope": "geometry",
+      "version": 0
+    },
+    "number_density": {
+      "allow_sph": true,
+      "axis": [],
+      "coordinates": [],
+      "defaults": {},
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.builtins.basic",
+      "ndim": null,
+      "particles": [],
+      "requires": [
+        "count",
+        "measure"
+      ],
+      "scope": "derived",
+      "version": 0
+    },
+    "omega": {
+      "allow_sph": false,
+      "axis": [
+        "r",
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "method": "spherical",
+        "softening": 0.0
+      },
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "optical_depth": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [
+        [
+          "x",
+          "y"
+        ],
+        [
+          "x",
+          "z"
+        ],
+        [
+          "y",
+          "x"
+        ],
+        [
+          "y",
+          "z"
+        ],
+        [
+          "z",
+          "x"
+        ],
+        [
+          "z",
+          "y"
+        ]
+      ],
+      "defaults": {
+        "electron_field": "ne",
+        "emissivity_field": null,
+        "hydrogen_field": "nH",
+        "sz": true,
+        "temperature_field": "temp",
+        "xray_coefficient_field": null
+      },
+      "has_condition": true,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.gas_maps",
+      "ndim": 2,
+      "particles": [
+        "pos",
+        "mass",
+        "rho"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "pattern_speed1": {
+      "allow_sph": false,
+      "axis": [
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "m": 1,
+        "min_particles": 1
+      },
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass",
+        "vel"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "pattern_speed2": {
+      "allow_sph": false,
+      "axis": [
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "m": 2,
+        "min_particles": 1
+      },
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass",
+        "vel"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "pattern_speed3": {
+      "allow_sph": false,
+      "axis": [
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "m": 3,
+        "min_particles": 1
+      },
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass",
+        "vel"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "pattern_speed4": {
+      "allow_sph": false,
+      "axis": [
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "m": 4,
+        "min_particles": 1
+      },
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass",
+        "vel"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "pattern_speed5": {
+      "allow_sph": false,
+      "axis": [
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "m": 5,
+        "min_particles": 1
+      },
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass",
+        "vel"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "pattern_speed6": {
+      "allow_sph": false,
+      "axis": [
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "m": 6,
+        "min_particles": 1
+      },
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass",
+        "vel"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "phase1": {
+      "allow_sph": false,
+      "axis": [
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "m": 1,
+        "min_particles": 1
+      },
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "phase2": {
+      "allow_sph": false,
+      "axis": [
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "m": 2,
+        "min_particles": 1
+      },
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "phase3": {
+      "allow_sph": false,
+      "axis": [
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "m": 3,
+        "min_particles": 1
+      },
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "phase4": {
+      "allow_sph": false,
+      "axis": [
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "m": 4,
+        "min_particles": 1
+      },
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "phase5": {
+      "allow_sph": false,
+      "axis": [
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "m": 5,
+        "min_particles": 1
+      },
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "phase6": {
+      "allow_sph": false,
+      "axis": [
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "m": 6,
+        "min_particles": 1
+      },
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "phase_column": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [
+        [
+          "x",
+          "y"
+        ],
+        [
+          "x",
+          "z"
+        ],
+        [
+          "y",
+          "x"
+        ],
+        [
+          "y",
+          "z"
+        ],
+        [
+          "z",
+          "x"
+        ],
+        [
+          "z",
+          "y"
+        ]
+      ],
+      "defaults": {
+        "atomic_mass": null,
+        "element_field": null,
+        "ion_fraction_field": null,
+        "number_field": null,
+        "phase": null,
+        "temperature_cuts": [],
+        "temperature_field": "temp"
+      },
+      "has_condition": true,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins.gas_maps",
+      "ndim": 2,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "photometry_band": {
+      "allow_sph": false,
+      "axis": [
+        "rxy",
+        "r"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "color": false,
+        "fields": [],
+        "index": 0,
+        "magnitudes": false,
+        "zero_points": null
+      },
+      "has_condition": false,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins.photometry",
+      "ndim": 1,
+      "particles": [],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "pixel_area": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [
+        [
+          "x",
+          "y"
+        ],
+        [
+          "x",
+          "z"
+        ],
+        [
+          "y",
+          "x"
+        ],
+        [
+          "y",
+          "z"
+        ],
+        [
+          "z",
+          "x"
+        ],
+        [
+          "z",
+          "y"
+        ]
+      ],
+      "defaults": {},
+      "has_condition": true,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.gas_maps",
+      "ndim": 2,
+      "particles": [
+        "pos"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "rotation_enclosed_mass": {
+      "allow_sph": false,
+      "axis": [
+        "r",
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "method": "spherical",
+        "softening": 0.0
+      },
+      "has_condition": false,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "sfr": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [
+        [
+          "rxy"
+        ],
+        [
+          "x",
+          "y"
+        ],
+        [
+          "x",
+          "z"
+        ],
+        [
+          "y",
+          "x"
+        ],
+        [
+          "y",
+          "z"
+        ],
+        [
+          "z",
+          "x"
+        ],
+        [
+          "z",
+          "y"
+        ]
+      ],
+      "defaults": {
+        "gas_sfr_field": null,
+        "mass_field": "massform",
+        "now": null,
+        "time_field": "tform",
+        "window": 0.1
+      },
+      "has_condition": true,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": null,
+      "particles": [
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "sfr_surface_density": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [
+        [
+          "rxy"
+        ],
+        [
+          "x",
+          "y"
+        ],
+        [
+          "x",
+          "z"
+        ],
+        [
+          "y",
+          "x"
+        ],
+        [
+          "y",
+          "z"
+        ],
+        [
+          "z",
+          "x"
+        ],
+        [
+          "z",
+          "y"
+        ]
+      ],
+      "defaults": {
+        "gas_sfr_field": null,
+        "mass_field": "massform",
+        "now": null,
+        "time_field": "tform",
+        "window": 0.1
+      },
+      "has_condition": true,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": null,
+      "particles": [
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "sigma_phi": {
+      "allow_sph": false,
+      "axis": [
+        "r"
+      ],
+      "coordinates": [],
+      "defaults": {},
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass",
+        "vel"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "sigma_r": {
+      "allow_sph": false,
+      "axis": [
+        "r"
+      ],
+      "coordinates": [],
+      "defaults": {},
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass",
+        "vel"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "sigma_theta": {
+      "allow_sph": false,
+      "axis": [
+        "r"
+      ],
+      "coordinates": [],
+      "defaults": {},
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass",
+        "vel"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "spectroscopy_count": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [
+        [
+          "x",
+          "y"
+        ],
+        [
+          "x",
+          "z"
+        ],
+        [
+          "y",
+          "x"
+        ],
+        [
+          "y",
+          "z"
+        ],
+        [
+          "z",
+          "x"
+        ],
+        [
+          "z",
+          "y"
+        ]
+      ],
+      "defaults": {
+        "electron_field": "ne",
+        "emissivity_field": null,
+        "hydrogen_field": "nH",
+        "max_temperature": null,
+        "min_temperature": null,
+        "temperature_field": "temp",
+        "xray_coefficient_field": null
+      },
+      "has_condition": true,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 2,
+      "particles": [
+        "mass",
+        "rho",
+        "vel"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "spectroscopy_dispersion": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [
+        [
+          "x",
+          "y"
+        ],
+        [
+          "x",
+          "z"
+        ],
+        [
+          "y",
+          "x"
+        ],
+        [
+          "y",
+          "z"
+        ],
+        [
+          "z",
+          "x"
+        ],
+        [
+          "z",
+          "y"
+        ]
+      ],
+      "defaults": {
+        "electron_field": "ne",
+        "emissivity_field": null,
+        "hydrogen_field": "nH",
+        "max_temperature": null,
+        "min_temperature": null,
+        "temperature_field": "temp",
+        "xray_coefficient_field": null
+      },
+      "has_condition": true,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 2,
+      "particles": [
+        "mass",
+        "rho",
+        "vel"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "spectroscopy_emission_measure": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [
+        [
+          "x",
+          "y"
+        ],
+        [
+          "x",
+          "z"
+        ],
+        [
+          "y",
+          "x"
+        ],
+        [
+          "y",
+          "z"
+        ],
+        [
+          "z",
+          "x"
+        ],
+        [
+          "z",
+          "y"
+        ]
+      ],
+      "defaults": {
+        "electron_field": "ne",
+        "emissivity_field": null,
+        "hydrogen_field": "nH",
+        "max_temperature": null,
+        "min_temperature": null,
+        "temperature_field": "temp",
+        "xray_coefficient_field": null
+      },
+      "has_condition": true,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 2,
+      "particles": [
+        "mass",
+        "rho",
+        "vel"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "spectroscopy_emission_weighted_temperature": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [
+        [
+          "x",
+          "y"
+        ],
+        [
+          "x",
+          "z"
+        ],
+        [
+          "y",
+          "x"
+        ],
+        [
+          "y",
+          "z"
+        ],
+        [
+          "z",
+          "x"
+        ],
+        [
+          "z",
+          "y"
+        ]
+      ],
+      "defaults": {
+        "electron_field": "ne",
+        "emissivity_field": null,
+        "hydrogen_field": "nH",
+        "max_temperature": null,
+        "min_temperature": null,
+        "temperature_field": "temp",
+        "xray_coefficient_field": null
+      },
+      "has_condition": true,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 2,
+      "particles": [
+        "mass",
+        "rho",
+        "vel"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "spectroscopy_mass": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [
+        [
+          "x",
+          "y"
+        ],
+        [
+          "x",
+          "z"
+        ],
+        [
+          "y",
+          "x"
+        ],
+        [
+          "y",
+          "z"
+        ],
+        [
+          "z",
+          "x"
+        ],
+        [
+          "z",
+          "y"
+        ]
+      ],
+      "defaults": {
+        "electron_field": "ne",
+        "emissivity_field": null,
+        "hydrogen_field": "nH",
+        "max_temperature": null,
+        "min_temperature": null,
+        "temperature_field": "temp",
+        "xray_coefficient_field": null
+      },
+      "has_condition": true,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 2,
+      "particles": [
+        "mass",
+        "rho",
+        "vel"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "spectroscopy_mass_weighted_temperature": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [
+        [
+          "x",
+          "y"
+        ],
+        [
+          "x",
+          "z"
+        ],
+        [
+          "y",
+          "x"
+        ],
+        [
+          "y",
+          "z"
+        ],
+        [
+          "z",
+          "x"
+        ],
+        [
+          "z",
+          "y"
+        ]
+      ],
+      "defaults": {
+        "electron_field": "ne",
+        "emissivity_field": null,
+        "hydrogen_field": "nH",
+        "max_temperature": null,
+        "min_temperature": null,
+        "temperature_field": "temp",
+        "xray_coefficient_field": null
+      },
+      "has_condition": true,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 2,
+      "particles": [
+        "mass",
+        "rho",
+        "vel"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "spectroscopy_spectroscopic_temperature": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [
+        [
+          "x",
+          "y"
+        ],
+        [
+          "x",
+          "z"
+        ],
+        [
+          "y",
+          "x"
+        ],
+        [
+          "y",
+          "z"
+        ],
+        [
+          "z",
+          "x"
+        ],
+        [
+          "z",
+          "y"
+        ]
+      ],
+      "defaults": {
+        "electron_field": "ne",
+        "emissivity_field": null,
+        "hydrogen_field": "nH",
+        "max_temperature": null,
+        "min_temperature": null,
+        "temperature_field": "temp",
+        "xray_coefficient_field": null
+      },
+      "has_condition": true,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 2,
+      "particles": [
+        "mass",
+        "rho",
+        "vel"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "spectroscopy_spectroscopic_weight": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [
+        [
+          "x",
+          "y"
+        ],
+        [
+          "x",
+          "z"
+        ],
+        [
+          "y",
+          "x"
+        ],
+        [
+          "y",
+          "z"
+        ],
+        [
+          "z",
+          "x"
+        ],
+        [
+          "z",
+          "y"
+        ]
+      ],
+      "defaults": {
+        "electron_field": "ne",
+        "emissivity_field": null,
+        "hydrogen_field": "nH",
+        "max_temperature": null,
+        "min_temperature": null,
+        "temperature_field": "temp",
+        "xray_coefficient_field": null
+      },
+      "has_condition": true,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 2,
+      "particles": [
+        "mass",
+        "rho",
+        "vel"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "spectroscopy_velocity": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [
+        [
+          "x",
+          "y"
+        ],
+        [
+          "x",
+          "z"
+        ],
+        [
+          "y",
+          "x"
+        ],
+        [
+          "y",
+          "z"
+        ],
+        [
+          "z",
+          "x"
+        ],
+        [
+          "z",
+          "y"
+        ]
+      ],
+      "defaults": {
+        "electron_field": "ne",
+        "emissivity_field": null,
+        "hydrogen_field": "nH",
+        "max_temperature": null,
+        "min_temperature": null,
+        "temperature_field": "temp",
+        "xray_coefficient_field": null
+      },
+      "has_condition": true,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 2,
+      "particles": [
+        "mass",
+        "rho",
+        "vel"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "spectroscopy_xray_luminosity": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [
+        [
+          "x",
+          "y"
+        ],
+        [
+          "x",
+          "z"
+        ],
+        [
+          "y",
+          "x"
+        ],
+        [
+          "y",
+          "z"
+        ],
+        [
+          "z",
+          "x"
+        ],
+        [
+          "z",
+          "y"
+        ]
+      ],
+      "defaults": {
+        "electron_field": "ne",
+        "emissivity_field": null,
+        "hydrogen_field": "nH",
+        "max_temperature": null,
+        "min_temperature": null,
+        "temperature_field": "temp",
+        "xray_coefficient_field": null
+      },
+      "has_condition": true,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 2,
+      "particles": [
+        "mass",
+        "rho",
+        "vel"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "spectroscopy_xray_temperature": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [
+        [
+          "x",
+          "y"
+        ],
+        [
+          "x",
+          "z"
+        ],
+        [
+          "y",
+          "x"
+        ],
+        [
+          "y",
+          "z"
+        ],
+        [
+          "z",
+          "x"
+        ],
+        [
+          "z",
+          "y"
+        ]
+      ],
+      "defaults": {
+        "electron_field": "ne",
+        "emissivity_field": null,
+        "hydrogen_field": "nH",
+        "max_temperature": null,
+        "min_temperature": null,
+        "temperature_field": "temp",
+        "xray_coefficient_field": null
+      },
+      "has_condition": true,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins._groups",
+      "ndim": 2,
+      "particles": [
+        "mass",
+        "rho",
+        "vel"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "spin_angle_deg": {
+      "allow_sph": false,
+      "axis": [
+        "r",
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "reference": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.stellar",
+      "ndim": 1,
+      "particles": [],
+      "requires": [
+        "spin_angular_momentum_x",
+        "spin_angular_momentum_y",
+        "spin_angular_momentum_z"
+      ],
+      "scope": "derived",
+      "version": 1
+    },
+    "spin_angular_momentum_x": {
+      "allow_sph": false,
+      "axis": [
+        "r",
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {},
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.stellar",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "vel",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "spin_angular_momentum_y": {
+      "allow_sph": false,
+      "axis": [
+        "r",
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {},
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.stellar",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "vel",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "spin_angular_momentum_z": {
+      "allow_sph": false,
+      "axis": [
+        "r",
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {},
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.stellar",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "vel",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "spin_count": {
+      "allow_sph": false,
+      "axis": [
+        "r",
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {},
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.stellar",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "vel",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "spin_mass": {
+      "allow_sph": false,
+      "axis": [
+        "r",
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {},
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.stellar",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "vel",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "spin_retrograde_fraction": {
+      "allow_sph": false,
+      "axis": [
+        "r",
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "reference": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.stellar",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "vel",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "spin_specific_angular_momentum_x": {
+      "allow_sph": false,
+      "axis": [
+        "r",
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {},
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.stellar",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "vel",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "spin_specific_angular_momentum_y": {
+      "allow_sph": false,
+      "axis": [
+        "r",
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {},
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.stellar",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "vel",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "spin_specific_angular_momentum_z": {
+      "allow_sph": false,
+      "axis": [
+        "r",
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {},
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.stellar",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "vel",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "toomre_q_gas": {
+      "allow_sph": false,
+      "axis": [
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {},
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [
+        "mass",
+        "cs"
+      ],
+      "requires": [
+        "kappa"
+      ],
+      "scope": "derived",
+      "version": 1
+    },
+    "toomre_q_rw": {
+      "allow_sph": false,
+      "axis": [
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {},
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [],
+      "requires": [
+        "toomre_q_star",
+        "toomre_q_gas"
+      ],
+      "scope": "derived",
+      "version": 1
+    },
+    "toomre_q_star": {
+      "allow_sph": false,
+      "axis": [
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {},
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass",
+        "vel"
+      ],
+      "requires": [
+        "kappa"
+      ],
+      "scope": "derived",
+      "version": 1
+    },
+    "v_circ": {
+      "allow_sph": false,
+      "axis": [
+        "r",
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {
+        "method": "spherical",
+        "softening": 0.0
+      },
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.science",
+      "ndim": 1,
+      "particles": [
+        "pos",
+        "mass"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "vcirc": {
+      "allow_sph": false,
+      "axis": [
+        "r",
+        "rxy"
+      ],
+      "coordinates": [],
+      "defaults": {},
+      "has_condition": false,
+      "hidden": false,
+      "module": "pynbodyext.calculate.bins.builtins.basic",
+      "ndim": 1,
+      "particles": [],
+      "requires": [],
+      "scope": "derived",
+      "version": 0
+    },
+    "xray_luminosity": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [
+        [
+          "x",
+          "y"
+        ],
+        [
+          "x",
+          "z"
+        ],
+        [
+          "y",
+          "x"
+        ],
+        [
+          "y",
+          "z"
+        ],
+        [
+          "z",
+          "x"
+        ],
+        [
+          "z",
+          "y"
+        ]
+      ],
+      "defaults": {
+        "electron_field": "ne",
+        "emissivity_field": null,
+        "hydrogen_field": "nH",
+        "sz": true,
+        "temperature_field": "temp",
+        "xray_coefficient_field": null
+      },
+      "has_condition": true,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins.gas_maps",
+      "ndim": 2,
+      "particles": [
+        "pos",
+        "mass",
+        "rho"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    },
+    "xray_surface_brightness": {
+      "allow_sph": false,
+      "axis": [],
+      "coordinates": [
+        [
+          "x",
+          "y"
+        ],
+        [
+          "x",
+          "z"
+        ],
+        [
+          "y",
+          "x"
+        ],
+        [
+          "y",
+          "z"
+        ],
+        [
+          "z",
+          "x"
+        ],
+        [
+          "z",
+          "y"
+        ]
+      ],
+      "defaults": {
+        "electron_field": "ne",
+        "emissivity_field": null,
+        "hydrogen_field": "nH",
+        "sz": true,
+        "temperature_field": "temp",
+        "xray_coefficient_field": null
+      },
+      "has_condition": true,
+      "hidden": true,
+      "module": "pynbodyext.calculate.bins.gas_maps",
+      "ndim": 2,
+      "particles": [
+        "pos",
+        "mass",
+        "rho"
+      ],
+      "requires": [],
+      "scope": "derived",
+      "version": 1
+    }
+  },
+  "image_views": {
+    "display": {
+      "methods": [
+        "add_colorbar",
+        "contour",
+        "draw",
+        "imshow",
+        "normalize",
+        "pcolormesh",
+        "to_rgba"
+      ],
+      "module": "pynbodyext.imaging._display",
+      "properties": []
+    },
+    "post": {
+      "methods": [],
+      "module": "pynbodyext.calculate.bins.images",
+      "operations": {
+        "clumps": "image.clumps",
+        "gini": "image.gini",
+        "isophote": "image.isophote",
+        "m20": "image.m20",
+        "noise": "image.noise",
+        "psf": "image.psf",
+        "smooth": "image.smooth"
+      },
+      "properties": []
+    },
+    "process": {
+      "methods": [],
+      "module": "pynbodyext.imaging.image.ops",
+      "properties": [
+        "adaptive",
+        "compose",
+        "morphology",
+        "noise",
+        "psf",
+        "smooth"
+      ]
+    }
+  },
+  "package_version": "0.0.1",
+  "posts": {
+    "field.covering_fraction": {
+      "defaults": {
+        "half_angle_deg": 90.0,
+        "mask": null,
+        "pa_deg": 0.0
+      },
+      "implementation": "pynbodyext.calculate.bins.gas_maps.ColumnCoverage",
+      "keyword_only": [],
+      "required_parameters": [
+        "threshold",
+        "radial_edges"
+      ],
+      "variadic": [],
+      "version": 1
+    },
+    "image.clumps": {
+      "defaults": {
+        "connectivity": 8,
+        "min_pixels": 1,
+        "surface_brightness": false
+      },
+      "implementation": "pynbodyext.calculate.bins.images.ImageClumps",
+      "keyword_only": [],
+      "required_parameters": [
+        "threshold"
+      ],
+      "variadic": [],
+      "version": 1
+    },
+    "image.gini": {
+      "defaults": {
+        "mask": null,
+        "surface_brightness": false
+      },
+      "implementation": "pynbodyext.calculate.bins.images.Gini",
+      "keyword_only": [],
+      "required_parameters": [],
+      "variadic": [],
+      "version": 1
+    },
+    "image.isophote": {
+      "defaults": {
+        "upper": null
+      },
+      "implementation": "pynbodyext.calculate.bins.images.Isophote",
+      "keyword_only": [],
+      "required_parameters": [
+        "threshold"
+      ],
+      "variadic": [],
+      "version": 1
+    },
+    "image.m20": {
+      "defaults": {
+        "mask": null,
+        "surface_brightness": false
+      },
+      "implementation": "pynbodyext.calculate.bins.images.M20",
+      "keyword_only": [],
+      "required_parameters": [],
+      "variadic": [],
+      "version": 1
+    },
+    "image.noise": {
+      "defaults": {
+        "mask": null
+      },
+      "implementation": "pynbodyext.calculate.bins.images.Noise",
+      "keyword_only": [],
+      "required_parameters": [
+        "sigma",
+        "seed"
+      ],
+      "variadic": [],
+      "version": 1
+    },
+    "image.psf": {
+      "defaults": {
+        "mask": null
+      },
+      "implementation": "pynbodyext.calculate.bins.images.PSF",
+      "keyword_only": [],
+      "required_parameters": [
+        "fwhm"
+      ],
+      "variadic": [],
+      "version": 1
+    },
+    "image.smooth": {
+      "defaults": {
+        "mask": null
+      },
+      "implementation": "pynbodyext.calculate.bins.images.Smooth",
+      "keyword_only": [],
+      "required_parameters": [
+        "sigma"
+      ],
+      "variadic": [],
+      "version": 1
+    },
+    "profile.abundance_gradient": {
+      "axis": [
+        "r",
+        "rxy"
+      ],
+      "defaults": {
+        "fit_range_kpc": null
+      },
+      "implementation": "pynbodyext.calculate.bins.stellar.AbundanceGradient",
+      "keyword_only": [],
+      "required_parameters": [],
+      "requires": [],
+      "variadic": [],
+      "version": 1
+    },
+    "profile.bar": {
+      "axis": [
+        "rxy"
+      ],
+      "defaults": {
+        "min_amplitude": 0.2,
+        "min_bins": 2,
+        "pattern_speed": false,
+        "phase_tolerance_deg": 10.0
+      },
+      "implementation": "pynbodyext.calculate.bins.profiles.PeakBar",
+      "keyword_only": [],
+      "pattern_speed_requires": [
+        "A2",
+        "angle2",
+        "pattern_speed2"
+      ],
+      "required_parameters": [],
+      "requires": [
+        "A2",
+        "angle2"
+      ],
+      "variadic": [],
+      "version": 1
+    },
+    "profile.fit": {
+      "axis": null,
+      "defaults": {
+        "model": "linear"
+      },
+      "implementation": "pynbodyext.calculate.bins.profiles.Fit",
+      "keyword_only": [],
+      "required_parameters": [],
+      "requires": [],
+      "variadic": [],
+      "version": 1
+    },
+    "profile.spin_angle": {
+      "axis": [
+        "r",
+        "rxy"
+      ],
+      "defaults": {
+        "reference": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "implementation": "pynbodyext.calculate.bins.stellar.SpinAngle",
+      "keyword_only": [],
+      "required_parameters": [],
+      "requires": [
+        "spin_angular_momentum_x",
+        "spin_angular_momentum_y",
+        "spin_angular_momentum_z"
+      ],
+      "variadic": [],
+      "version": 1
+    },
+    "value.as_image": {
+      "defaults": {},
+      "implementation": "pynbodyext.calculate.bins.images.AsImage",
+      "keyword_only": [],
+      "required_parameters": [],
+      "variadic": [],
+      "version": 1
+    },
+    "value.as_profile": {
+      "defaults": {
+        "keys": []
+      },
+      "implementation": "pynbodyext.calculate.bins.profiles.AsProfile",
+      "keyword_only": [],
+      "required_parameters": [],
+      "variadic": [],
+      "version": 1
+    },
+    "value.as_volume": {
+      "defaults": {},
+      "implementation": "pynbodyext.calculate.bins.volumes.AsVolume",
+      "keyword_only": [],
+      "required_parameters": [],
+      "variadic": [],
+      "version": 1
+    },
+    "value.bin_columns": {
+      "defaults": {},
+      "implementation": "pynbodyext.calculate.bins.archive.AsColumns",
+      "keyword_only": [],
+      "required_parameters": [
+        "keys"
+      ],
+      "variadic": [],
+      "version": 1
+    },
+    "value.conditional": {
+      "defaults": {
+        "field": "mass.sum",
+        "numerator": null,
+        "per_dex": false,
+        "threshold": null
+      },
+      "implementation": "pynbodyext.calculate.bins.conditional.Conditional",
+      "keyword_only": [],
+      "required_parameters": [
+        "axis"
+      ],
+      "requires": null,
+      "variadic": [],
+      "version": 1
+    },
+    "value.observation_image": {
+      "defaults": {
+        "band": false
+      },
+      "implementation": "pynbodyext.calculate.bins.observations._SelectOutput",
+      "keyword_only": [],
+      "required_parameters": [
+        "key"
+      ],
+      "variadic": [],
+      "version": 1
+    },
+    "value.observe": {
+      "defaults": {},
+      "implementation": "pynbodyext.calculate.bins.observations._Observe",
+      "keyword_only": [],
+      "required_parameters": [
+        "request"
+      ],
+      "variadic": [],
+      "version": 1
+    },
+    "value.position_velocity": {
+      "defaults": {
+        "axis": null,
+        "mask": null
+      },
+      "implementation": "pynbodyext.properties.ppv.PositionVelocity",
+      "keyword_only": [],
+      "required_parameters": [],
+      "variadic": [],
+      "version": 1
+    },
+    "value.ppv_spectrum": {
+      "defaults": {
+        "mask": null
+      },
+      "implementation": "pynbodyext.properties.ppv.PPVSpectrum",
+      "keyword_only": [],
+      "required_parameters": [],
+      "variadic": [],
+      "version": 1
+    },
+    "value.projected_kinematics": {
+      "defaults": {
+        "apertures": [],
+        "axis_ratio": 1.0,
+        "band": null,
+        "bin_num": null,
+        "pa_deg": 0.0,
+        "psf": null,
+        "systemic_velocity": 0.0,
+        "weight_field": "mass"
+      },
+      "implementation": "pynbodyext.calculate.bins.kinematics.KinematicsPost",
+      "keyword_only": [],
+      "required_parameters": [],
+      "requires": [
+        "los_count",
+        "los_weight",
+        "los_velocity",
+        "los_dispersion"
+      ],
+      "variadic": [],
+      "version": 1
+    },
+    "value.projection_image": {
+      "defaults": {
+        "band": null
+      },
+      "implementation": "pynbodyext.calculate.bins.images.ProjectionImage",
+      "keyword_only": [],
+      "required_parameters": [
+        "field"
+      ],
+      "variadic": [],
+      "version": 1
+    },
+    "value.volume_plan": {
+      "defaults": {},
+      "implementation": "pynbodyext.calculate.bins.volumes.AsVolumePlan",
+      "keyword_only": [],
+      "required_parameters": [],
+      "variadic": [],
+      "version": 1
+    },
+    "value.voronoi_project": {
+      "defaults": {
+        "batch_size": 4096,
+        "field": "rho",
+        "statistic": "integral",
+        "weight_field": null
+      },
+      "implementation": "pynbodyext.calculate.bins.volumes.VoronoiProjection",
+      "keyword_only": [],
+      "required_parameters": [
+        "camera"
+      ],
+      "variadic": [],
+      "version": 1
+    },
+    "value.voronoi_resample": {
+      "defaults": {},
+      "implementation": "pynbodyext.calculate.bins.volumes.VoronoiResample",
+      "keyword_only": [],
+      "required_parameters": [
+        "method",
+        "resolution",
+        "edges",
+        "output",
+        "field",
+        "mass",
+        "bounds",
+        "conservative"
+      ],
+      "variadic": [],
+      "version": 1
+    },
+    "value.voronoi_resample_fields": {
+      "defaults": {},
+      "implementation": "pynbodyext.calculate.bins.volumes.VoronoiResampleFields",
+      "keyword_only": [],
+      "required_parameters": [
+        "method",
+        "resolution",
+        "edges",
+        "fields",
+        "masses",
+        "bounds",
+        "conservative"
+      ],
+      "variadic": [],
+      "version": 1
+    },
+    "volume.gradient": {
+      "defaults": {
+        "field": "values"
+      },
+      "implementation": "pynbodyext.calculate.bins.volumes.VolumeGradient",
+      "keyword_only": [],
+      "required_parameters": [
+        "axis"
+      ],
+      "variadic": [],
+      "version": 1
+    },
+    "volume.project": {
+      "defaults": {
+        "field": "values",
+        "statistic": "integral",
+        "weight_field": null
+      },
+      "implementation": "pynbodyext.calculate.bins.volumes.VolumeProjection",
+      "keyword_only": [],
+      "required_parameters": [
+        "camera"
+      ],
+      "variadic": [],
+      "version": 1
+    },
+    "volume.slice": {
+      "defaults": {
+        "field": "values"
+      },
+      "implementation": "pynbodyext.calculate.bins.volumes.VolumeSlice",
+      "keyword_only": [],
+      "required_parameters": [
+        "axis",
+        "index"
+      ],
+      "variadic": [],
+      "version": 1
+    },
+    "volume.smooth": {
+      "defaults": {
+        "field": "values"
+      },
+      "implementation": "pynbodyext.calculate.bins.volumes.VolumeSmooth",
+      "keyword_only": [],
+      "required_parameters": [
+        "sigma"
+      ],
+      "variadic": [],
+      "version": 1
+    }
+  },
+  "query_factories": {
+    "abundance": {
+      "defaults": {
+        "atomic_masses": null,
+        "solar_ratio": null,
+        "source_fields": [],
+        "weight_field": "mass"
+      },
+      "keyword_only": [
+        "atomic_masses",
+        "solar_ratio",
+        "weight_field",
+        "source_fields"
+      ],
+      "module": "pynbodyext.calculate.bins.stellar",
+      "required_parameters": [
+        "numerator",
+        "denominator"
+      ],
+      "returns": "AbundanceQueries",
+      "variadic": []
+    },
+    "cgm": {
+      "defaults": {
+        "cooling_rate_field": null,
+        "cooling_time_field": null,
+        "electron_field": "ne",
+        "hydrogen_field": "nH",
+        "temperature_cuts": [],
+        "temperature_field": "temp",
+        "thermal_field": "u"
+      },
+      "keyword_only": [
+        "temperature_cuts",
+        "temperature_field",
+        "electron_field",
+        "hydrogen_field",
+        "cooling_time_field",
+        "cooling_rate_field",
+        "thermal_field"
+      ],
+      "module": "pynbodyext.calculate.bins.halo",
+      "required_parameters": [],
+      "returns": "CGMQueries",
+      "variadic": []
+    },
+    "column_density": {
+      "defaults": {
+        "atomic_mass": null,
+        "element_field": null,
+        "ion_fraction_field": null,
+        "number_field": null,
+        "temperature_cuts": [],
+        "temperature_field": "temp"
+      },
+      "keyword_only": [
+        "element_field",
+        "atomic_mass",
+        "ion_fraction_field",
+        "temperature_cuts",
+        "temperature_field"
+      ],
+      "module": "pynbodyext.calculate.bins.gas_maps",
+      "required_parameters": [],
+      "returns": "ColumnDensityQueries",
+      "variadic": []
+    },
+    "deposit": {
+      "defaults": {
+        "field": "mass",
+        "field_units": null,
+        "method": "cic",
+        "periodic": false,
+        "smooth_field": "smooth",
+        "weight_field": null
+      },
+      "keyword_only": [
+        "method",
+        "weight_field",
+        "field_units",
+        "smooth_field",
+        "periodic"
+      ],
+      "module": "pynbodyext.calculate.bins.deposition",
+      "required_parameters": [],
+      "returns": "DepositQueries",
+      "variadic": []
+    },
+    "equilibrium": {
+      "defaults": {
+        "cooling_rate_field": null,
+        "cooling_time_field": null,
+        "gamma": 1.6666666666666667,
+        "mean_molecular_weight": null,
+        "pressure_field": null,
+        "temperature_field": "temp",
+        "thermal_field": "u"
+      },
+      "keyword_only": [
+        "cosmic_baryon_fraction",
+        "pressure_field",
+        "mean_molecular_weight",
+        "temperature_field",
+        "gamma",
+        "thermal_field",
+        "cooling_time_field",
+        "cooling_rate_field"
+      ],
+      "module": "pynbodyext.calculate.bins.halo",
+      "required_parameters": [
+        "cosmic_baryon_fraction"
+      ],
+      "returns": "EquilibriumQueries",
+      "variadic": []
+    },
+    "extrema": {
+      "defaults": {
+        "id_field": "iord",
+        "mode": "max"
+      },
+      "keyword_only": [
+        "mode",
+        "id_field"
+      ],
+      "module": "pynbodyext.calculate.bins.extrema",
+      "required_parameters": [
+        "field"
+      ],
+      "returns": "ExtremaQueries",
+      "variadic": []
+    },
+    "fourier": {
+      "defaults": {
+        "m": 2,
+        "min_particles": 1
+      },
+      "keyword_only": [
+        "m",
+        "min_particles"
+      ],
+      "module": "pynbodyext.calculate.bins.science",
+      "required_parameters": [],
+      "returns": "FourierQueries",
+      "variadic": []
+    },
+    "free_fall": {
+      "defaults": {
+        "boundary": "strict",
+        "cooling_rate_field": null,
+        "cooling_time_field": null,
+        "definition": "mean_density",
+        "thermal_field": "u"
+      },
+      "keyword_only": [
+        "boundary",
+        "definition",
+        "cooling_time_field",
+        "cooling_rate_field",
+        "thermal_field"
+      ],
+      "module": "pynbodyext.calculate.bins.freefall",
+      "required_parameters": [],
+      "returns": "FreeFallQueries",
+      "variadic": []
+    },
+    "gas_projection": {
+      "defaults": {
+        "electron_field": "ne",
+        "emissivity_field": null,
+        "hydrogen_field": "nH",
+        "sz": true,
+        "temperature_field": "temp",
+        "xray_coefficient_field": null
+      },
+      "keyword_only": [
+        "sz",
+        "electron_field",
+        "temperature_field",
+        "hydrogen_field",
+        "xray_coefficient_field",
+        "emissivity_field"
+      ],
+      "module": "pynbodyext.calculate.bins.gas_maps",
+      "required_parameters": [],
+      "returns": "GasProjectionQueries",
+      "variadic": []
+    },
+    "jeans": {
+      "defaults": {
+        "dispersion_field": null,
+        "length_factor": 1.0,
+        "length_field": null,
+        "mass_field": null,
+        "min_length_ratio": 1.0,
+        "min_mass_ratio": 1.0,
+        "resolution_length": null,
+        "resolution_mass": null,
+        "sound_speed_field": "cs",
+        "sound_speed_model": "supplied"
+      },
+      "keyword_only": [
+        "sound_speed_field",
+        "sound_speed_model",
+        "dispersion_field",
+        "length_field",
+        "length_factor",
+        "mass_field",
+        "resolution_length",
+        "resolution_mass",
+        "min_length_ratio",
+        "min_mass_ratio"
+      ],
+      "module": "pynbodyext.calculate.bins.jeans",
+      "required_parameters": [],
+      "returns": "JeansQueries",
+      "variadic": []
+    },
+    "kinematics": {
+      "defaults": {
+        "band": null,
+        "systemic_velocity": 0.0,
+        "weight_field": "mass"
+      },
+      "keyword_only": [
+        "weight_field",
+        "band",
+        "systemic_velocity"
+      ],
+      "module": "pynbodyext.calculate.bins.kinematics",
+      "required_parameters": [],
+      "returns": "KinematicsQueries",
+      "variadic": []
+    },
+    "lensing": {
+      "defaults": {
+        "background": 0.0
+      },
+      "keyword_only": [
+        "background"
+      ],
+      "module": "pynbodyext.calculate.bins.lensing",
+      "required_parameters": [
+        "sigma_crit"
+      ],
+      "returns": "LensingQueries",
+      "variadic": []
+    },
+    "photometry": {
+      "defaults": {
+        "magnitudes": false,
+        "zero_points": null
+      },
+      "keyword_only": [
+        "magnitudes",
+        "zero_points"
+      ],
+      "module": "pynbodyext.calculate.bins.photometry",
+      "required_parameters": [],
+      "returns": "PhotometryQueries",
+      "variadic": [
+        "fields"
+      ]
+    },
+    "rotation_curve": {
+      "defaults": {
+        "method": "spherical",
+        "softening": 0.0
+      },
+      "keyword_only": [
+        "method",
+        "softening"
+      ],
+      "module": "pynbodyext.calculate.bins.science",
+      "required_parameters": [],
+      "returns": "RotationQueries",
+      "variadic": []
+    },
+    "spectroscopy": {
+      "defaults": {
+        "electron_field": "ne",
+        "emissivity_field": null,
+        "hydrogen_field": "nH",
+        "max_temperature": null,
+        "temperature_field": "temp",
+        "xray_coefficient_field": null
+      },
+      "keyword_only": [
+        "min_temperature",
+        "max_temperature",
+        "electron_field",
+        "hydrogen_field",
+        "temperature_field",
+        "xray_coefficient_field",
+        "emissivity_field"
+      ],
+      "module": "pynbodyext.calculate.bins.spectroscopy",
+      "required_parameters": [
+        "min_temperature"
+      ],
+      "returns": "SpectroscopicQueries",
+      "variadic": []
+    },
+    "spin": {
+      "defaults": {
+        "reference": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "keyword_only": [],
+      "module": "pynbodyext.calculate.bins.stellar",
+      "required_parameters": [],
+      "returns": "SpinQueries",
+      "variadic": []
+    },
+    "star_formation": {
+      "defaults": {
+        "gas_sfr_field": null,
+        "mass_field": "massform",
+        "now": null,
+        "time_field": "tform",
+        "window": "100 Myr"
+      },
+      "keyword_only": [
+        "window",
+        "gas_sfr_field",
+        "mass_field",
+        "time_field",
+        "now"
+      ],
+      "module": "pynbodyext.calculate.bins.formation",
+      "required_parameters": [],
+      "returns": "StarFormationQueries",
+      "variadic": []
+    }
+  },
+  "schema_version": 1,
+  "scope": [
+    "Default bin and Post registries after importing calculate and properties. No external plugins or data.",
+    "Hidden columns support factories. Use queries.names() on the intended geometry for suggestions.",
+    "Dependencies are declarations. Empty lists do not guarantee that no fields or measurements are needed.",
+    "Post requires lists reflect default settings. Null requires configuration. Missing means no declaration.",
+    "Implementation names identify source, not necessarily public imports. Version 0 preserves built-in keys."
+  ],
+  "statistics": {
+    "disp": {
+      "aliases": [
+        "dispersion",
+        "std"
+      ],
+      "canonical": "std",
+      "version": 0,
+      "weighted": true
+    },
+    "icdf50": {
+      "aliases": [],
+      "canonical": "icdf50",
+      "method": "inverted_cdf",
+      "percentile": 50.0,
+      "version": 0,
+      "weighted": true
+    },
+    "max": {
+      "aliases": [
+        "maximum"
+      ],
+      "canonical": "maximum",
+      "version": 0,
+      "weighted": false
+    },
+    "mean": {
+      "aliases": [],
+      "canonical": "mean",
+      "version": 0,
+      "weighted": true
+    },
+    "median": {
+      "aliases": [
+        "med"
+      ],
+      "canonical": "p50",
+      "method": "legacy",
+      "percentile": 50.0,
+      "version": 0,
+      "weighted": true
+    },
+    "min": {
+      "aliases": [
+        "minimum"
+      ],
+      "canonical": "minimum",
+      "version": 0,
+      "weighted": false
+    },
+    "p16": {
+      "aliases": [],
+      "canonical": "p16",
+      "method": "legacy",
+      "percentile": 16.0,
+      "version": 0,
+      "weighted": true
+    },
+    "rms": {
+      "aliases": [],
+      "canonical": "rms",
+      "version": 0,
+      "weighted": true
+    },
+    "skewness": {
+      "aliases": [],
+      "canonical": "skewness",
+      "version": 0,
+      "weighted": true
+    },
+    "sum": {
+      "aliases": [],
+      "canonical": "sum",
+      "version": 0,
+      "weighted": true
+    },
+    "variance": {
+      "aliases": [],
+      "canonical": "variance",
+      "version": 0,
+      "weighted": true
+    }
+  },
+  "syntax": {
+    "density": "density or field[.transform...][.sum].density",
+    "examples": {
+      "count.density": {
+        "allow_sph": true,
+        "axis": [],
+        "coordinates": [],
+        "defaults": {},
+        "name": "count.density",
+        "ndim": null,
+        "particles": [],
+        "requires": [
+          "count",
+          "measure"
+        ],
+        "version": 0
+      },
+      "v.abs.icdf84.5@mass": {
+        "field": "v",
+        "method": "inverted_cdf",
+        "name": "v.abs.icdf84.5@mass",
+        "percentile": 84.5,
+        "statistic": "icdf84.5",
+        "transforms": [
+          "abs"
+        ],
+        "version": 0,
+        "weight": "mass"
+      },
+      "v.mean@w.density": {
+        "field": "v",
+        "name": "v.mean@w.density",
+        "statistic": "mean",
+        "transforms": [],
+        "version": 0,
+        "weight": "w.density"
+      }
+    },
+    "pipeline": "field[.transform...].statistic[@weight]",
+    "statistics": "Example tokens for case-insensitive matchers. p and icdf accept decimal levels from 0 to 100."
+  },
+  "transforms": {
+    "abs": {
+      "version": 0
+    },
+    "log": {
+      "version": 0
+    },
+    "log10": {
+      "version": 0
+    },
+    "sqrt": {
+      "version": 0
+    },
+    "square": {
+      "version": 0
+    }
+  }
+}

@@ -41,7 +41,39 @@ def _field_names(value: Any, *, fallback_to_string: bool = False) -> tuple[str, 
 
 @dataclass(slots=True)
 class AccessEvent:
-    """One observed pynbody snapshot access event."""
+    """One observed pynbody snapshot access event.
+
+    Attributes
+    ----------
+    timestamp : float
+        Time recorded at the access hook.
+    operation : FieldOperation
+        Type of observed field access.
+    field : str
+        Snapshot field name.
+    sim_id : int
+        In-process identifier of the accessed simulation object.
+    sim_type : str
+        Class label for the simulation or view.
+    phase : str or None
+        Active calculation phase, if known.
+    key_repr : str or None
+        Text description of the accessed key, when captured.
+
+    Notes
+    -----
+    An observed access identifies a particular execution. Other configurations
+    can exercise different dependencies.
+
+    Examples
+    --------
+    Use a local snapshot sim containing a mass field and enable field observation.
+
+    >>> from pynbodyext.properties import ParamSum
+    >>> result = ParamSum("mass").run(sim, observe=True)
+    >>> reads = [e.field for e in result.root.run.observation.events if e.operation == "read"]
+    >>> assert "mass" in reads
+    """
 
     timestamp: float
     operation: FieldOperation
@@ -52,6 +84,7 @@ class AccessEvent:
     key_repr: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
+        """Return the access timestamp, operation, field, snapshot identity, phase and key as a dictionary."""
         return {
             "timestamp": self.timestamp,
             "operation": self.operation,
@@ -65,7 +98,40 @@ class AccessEvent:
 
 @dataclass(slots=True, repr=False)
 class AccessObservation(InfoView):
-    """Observed snapshot fields for one calculator node execution."""
+    """Observed snapshot fields for one calculator node execution.
+
+    Attributes
+    ----------
+    node_id : str
+        Identifier of the observed execution node.
+    node_label : str
+        Human-readable node label.
+    reads : set[str]
+        Fields observed on read.
+    dirty_fields : set[str]
+        Fields observed as modified.
+    deletes : set[str]
+        Fields observed on deletion.
+    derived_fields : set[str]
+        Derived fields encountered in this evaluation.
+    events : list[AccessEvent]
+        Ordered underlying access events.
+
+    Notes
+    -----
+    The sets count distinct field names. Inspect the event list for repeated reads or a
+    change followed by a deletion. A field absent from this observation may still be
+    needed on a different execution branch.
+
+    Examples
+    --------
+    Read the field summary of a mass measurement on a local snapshot sim.
+
+    >>> from pynbodyext.properties import ParamSum
+    >>> result = ParamSum("mass").run(sim, observe=True)
+    >>> obs = result.root.run.observation
+    >>> assert "mass" in obs.reads and not obs.deletes
+    """
 
     node_id: str
     node_label: str
@@ -92,22 +158,28 @@ class AccessObservation(InfoView):
 
     @property
     def event_count(self) -> int:
+        """Count recorded accesses, including repeated events for the same field."""
         return len(self.events)
 
     @property
     def is_empty(self) -> bool:
+        """Report whether the node has recorded no snapshot access events."""
         return not self.events
 
     def record_read(self, sim: Any, key: Any) -> None:
+        """Record each field name read from the snapshot under the active phase."""
         self._record("read", sim, key, fallback_to_string=False)
 
     def record_dirty(self, sim: Any, key: Any) -> None:
+        """Record fields marked dirty during the current phase of node execution."""
         self._record("dirty", sim, key, fallback_to_string=True)
 
     def record_delete(self, sim: Any, key: Any) -> None:
+        """Record field deletions against the current observation phase."""
         self._record("delete", sim, key, fallback_to_string=True)
 
     def record_derive(self, sim: Any, key: Any) -> None:
+        """Record which snapshot fields were derived during the active phase."""
         self._record("derive", sim, key, fallback_to_string=True)
 
     def _record(self, operation: FieldOperation, sim: Any, key: Any, *, fallback_to_string: bool) -> None:
@@ -170,6 +242,7 @@ class AccessObservation(InfoView):
         }
 
     def summary(self) -> dict[str, Any]:
+        """Summarize field sets by operation, the total event count and the phases observed for this node."""
         return {
             "node_id": self.node_id,
             "node_label": self.node_label,
@@ -183,6 +256,7 @@ class AccessObservation(InfoView):
         }
 
     def as_dict(self, *, include_events: bool = True) -> dict[str, Any]:
+        """Export the node's access summary and optionally the ordered event records."""
         payload = self.summary()
         if include_events:
             payload["events"] = [event.as_dict() for event in self.events]

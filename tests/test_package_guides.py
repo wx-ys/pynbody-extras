@@ -67,7 +67,16 @@ def test_measurement_index_maps_public_names_to_their_source(filename):
         for name in re.findall(r"`(\w+)`", names):
             assert getattr(properties, name) is getattr(source, name), name
             documented.append(name)
-    assert sorted(documented) == sorted(properties.__all__)
+    # Protocol-authored tools have a generated entry instead of a manually
+    # duplicated row in each language. Check the actual installed route.
+    from pynbodyext import disclose
+
+    assert len(documented) == len(set(documented))
+    assert set(documented) <= set(properties.__all__)
+    for name in set(properties.__all__) - set(documented):
+        public = getattr(properties, name)
+        assert "Discovery\n---------" in (public.__doc__ or "")
+        assert f"pynbodyext.properties.{name}" in disclose("measure", compact=True, limit=None)
 
 
 def test_python_modules_introduce_their_role():

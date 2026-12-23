@@ -43,6 +43,30 @@ class JobSpec:
         Reuse the current payload or save a new immutable version when False.
     schema : str, default "pynbodyext.orm.job/v1"
         Exact manifest version. Unknown versions are rejected.
+
+    Returns
+    -------
+    JobSpec
+        Validated recipe and metadata coordinates, ready to execute against a bound
+        repository.
+
+    See Also
+    --------
+    AnalysisRepository.run_input : Execute directly with a live calculator.
+    run_study : Schedule several registered roots and measurements in order.
+
+    Notes
+    -----
+    Round-tripping a job checks its recipe and address syntax. Resolution of the actual
+    registered input, location and store occurs when executing against the owning
+    repository.
+
+    Examples
+    --------
+    >>> from pynbodyext.orm import JobSpec
+    >>> from pynbodyext.properties import ParamSum
+    >>> job = JobSpec.from_calculator(ParamSum("mass"), 1, store_name="results")
+    >>> assert JobSpec.from_json(job.to_json()) == job
     """
 
     calculator_signature_text: str

@@ -23,6 +23,42 @@ __all__ = ["cache_section", "perf_table", "pipeline_report", "summary"]
 def perf_table(
     result: Result[Any], *, show_ids: bool = False, max_depth: int | None = None, max_children: int | None = None
 ) -> str:
+    """Format the recorded node timings and memory measurements for a finished calculation.
+
+    Parameters
+    ----------
+    result : Result
+        Completed execution to inspect. No node is rerun.
+    show_ids : bool
+        Include node identifiers.
+    max_depth, max_children : int or None
+        Optional tree bounds for the displayed nodes.
+
+    Returns
+    -------
+    str
+        Plain text assembled from the recorded run.
+
+    See Also
+    --------
+    ResultQuery : Traverse individual execution nodes and their recorded phases.
+
+    Notes
+    -----
+    Each row describes one recorded phase. Read elapsed time, memory change, peak memory
+    and resident set change separately. Nested timings may overlap and a dash denotes an
+    unavailable measurement. Truncation affects only the display.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate.result.reports import perf_table
+    >>> import pynbody
+    >>> from pynbodyext.properties import ParamSum
+    >>> sim = pynbody.new(star=2)
+    >>> sim["mass"][:] = [2, 3]
+    >>> result = ParamSum("mass").run(sim)
+    >>> assert 'Phase' in perf_table(result)
+    """
     validate_tree_limits(max_depth, max_children)
     title = result.root.name or str(result.root.kind)
     lines: list[str] = [title] if title else []
@@ -77,6 +113,18 @@ def cache_section(result: Result[Any], *, max_events: int = 12) -> str:
     ``result.reports["cache"]`` is the canonical text captured during the run;
     this only appends the diagnosis events that the stored text leaves out,
     so the report method and the ``Result`` card cannot drift apart.
+
+    Examples
+    --------
+    Use a two-star snapshot sim with masses 1 and 3 Msol. Limit the displayed
+    event history without changing the measurement.
+
+    >>> from pynbodyext.calculate.result.reports import cache_section
+    >>> from pynbodyext.properties import ParamSum
+    >>> result = ParamSum("mass").run(sim)
+    >>> report = cache_section(result, max_events=1)
+    >>> assert "Runtime Cache" in report
+    >>> assert float(result.value) == 4
     """
     stored = result.reports.get("cache", "").strip()
     lines = (
@@ -112,6 +160,40 @@ def cache_section(result: Result[Any], *, max_events: int = 12) -> str:
 
 
 def summary(result: Result[Any], *, include_cache_counts: bool = True) -> str:
+    """Summarize the root, result type, node count, warnings and failures of one run.
+
+    Parameters
+    ----------
+    result : Result
+        Completed execution to inspect. No node is rerun.
+    include_cache_counts : bool
+        Include cache hits and misses when requested.
+
+    Returns
+    -------
+    str
+        Plain text assembled from the recorded run.
+
+    See Also
+    --------
+    ResultQuery : Traverse individual execution nodes and their recorded phases.
+
+    Notes
+    -----
+    The node count is the size of the execution record. Cache hits, misses and insertions
+    are separate counters for operations during the run. A dash in total_time_s indicates
+    unavailable timing data, so exclude it from timing averages.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate.result.reports import summary
+    >>> import pynbody
+    >>> from pynbodyext.properties import ParamSum
+    >>> sim = pynbody.new(star=2)
+    >>> sim["mass"][:] = [2, 3]
+    >>> result = ParamSum("mass").run(sim)
+    >>> assert 'nodes:' in summary(result)
+    """
     root_label = result.root.label
     lines = [
         f"root: {root_label}",
@@ -148,6 +230,52 @@ def pipeline_report(
     max_depth: int | None = None,
     max_children: int | None = None,
 ) -> str:
+    """Assemble selected execution, performance and diagnostic sections into one report.
+
+    Parameters
+    ----------
+    result : Result
+        Completed execution to inspect. No node is rerun.
+    include_perf : bool
+        Show the performance table.
+    include_trace : bool
+        Show recorded trace events when available.
+    include_cache : bool
+        Include the cache report.
+    include_errors : bool
+        Include recorded failures.
+    include_execution_tree : bool
+        Render the execution tree.
+    show_ids : bool
+        Include node identifiers.
+    max_depth, max_children : int or None
+        Optional tree bounds for the displayed nodes.
+
+    Returns
+    -------
+    str
+        Plain text assembled from the recorded run.
+
+    See Also
+    --------
+    ResultQuery : Traverse individual execution nodes and their recorded phases.
+
+    Notes
+    -----
+    The pipeline section shows dependencies. Request the execution tree to inspect actual
+    evaluation and the cache report to explain reuse. Missing trace or timing data cannot
+    be recovered by enabling a report section after the run.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate.result.reports import pipeline_report
+    >>> import pynbody
+    >>> from pynbodyext.properties import ParamSum
+    >>> sim = pynbody.new(star=2)
+    >>> sim["mass"][:] = [2, 3]
+    >>> result = ParamSum("mass").run(sim)
+    >>> assert 'Performance' in pipeline_report(result)
+    """
     sections: list[str] = [
         "Summary",
         summary(result),

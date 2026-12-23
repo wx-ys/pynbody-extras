@@ -92,9 +92,45 @@ def _check_options(options: Mapping[str, Any]) -> None:
 def grid(source: Any, *, key: Any = None, **options: Any) -> VolumeData | VolumePlan:
     """Return a VolumePlan from a selected Bin3D recipe, or VolumeData from measured fields.
 
+    Parameters
+    ----------
+    source : object
+        Scalar 3-D array, field mapping, selected bin column or Cartesian volume
+        plan.
+    key : str, optional
+        Bin query or output name. Required for unselected bins.
+    **options : keyword arguments
+        Supply edges, axis names (default xyz), units, mask and optional
+        periodicity.
+
+    Returns
+    -------
+    VolumeData or VolumePlan
+        Scalar columns retaining the declared axis order and units, or a
+        calculator measuring those columns.
+
+    See Also
+    --------
+    scene : Bind camera projections to a measured or planned volume.
+
+    Notes
+    -----
     Arrays use VolumeData.from_arrays options. Supply edges in array-axis order.
     For multiple fields use a mapping from column name to array. Mappings
     of measured Field3D columns use their existing common physical geometry.
+
+    Use one more edge than cells per axis. Bare lengths are kpc. The adapter copies
+    new arrays and maps masked samples to NaN. Camera integration happens later.
+
+    Examples
+    --------
+    Supply a zyx temperature cube with a single 2 kpc layer.
+
+    >>> from pynbodyext import viz
+    >>> import numpy as np
+    >>> a = np.full((1, 2, 3), 40.0)
+    >>> v = viz.grid(a, axes=("z", "y", "x"), edges=([0, 2], [0, 1, 2], [0, 1, 2, 3]), units="K")
+    >>> assert v.axes == ("z", "y", "x") and v["values"].shape == (1, 2, 3)
     """
     source = _select(source, key)
     if isinstance(source, (Field3D, VolumePlan, VolumeData, FieldJob)):
@@ -156,10 +192,43 @@ def _array_image(
 def image(source: Any, *, key: Any = None, **options: Any) -> ImageData | ImagePlan:
     """Adapt a scalar array, Bin2D field or named multiband channel to ImageData or ImagePlan.
 
+    Parameters
+    ----------
+    source : object
+        Scalar 2-D array, bin column, measured image, observation or compatible
+        plan.
+    key : str, optional
+        Bin query or output name. Required for unselected bins.
+    **options : keyword arguments
+        For new arrays, declare axes, edges in dimension order, units and a mask.
+
+    Returns
+    -------
+    ImageData or ImagePlan
+        Measured pixels in [y, x] order with field units and available edges, or
+        a calculator producing those pixels.
+
+    See Also
+    --------
+    grid : Adapt a 3-D array before projecting it.
+
+    Notes
+    -----
     Plain 2-D arrays have rows y and columns x by default. Set axes=("x", "y")
     for an array in bin order. Optional edges and a Boolean mask use the
     same order as the input array. Bin fields carry their own geometry.
     For observations and plans, key selects a map first, then a linear band.
+
+    Masked samples become NaN. No display stretch, deposition or integration is
+    applied.
+
+    Examples
+    --------
+    Read bin-ordered temperature data in K with two x and three y cells.
+
+    >>> from pynbodyext import viz
+    >>> m = viz.image([[1, 2, 3], [4, 5, 6]], axes=("x", "y"), units="K")
+    >>> assert m.data.shape == (3, 2) and m.data[2, 1] == 6
     """
     source = _select(source, key)
     if isinstance(source, (Field2D, MapJob, ImageData, ImagePlan)):
@@ -193,7 +262,34 @@ def _axes(center: Any, width: Any, resolution: Any) -> tuple[Bin1D, ...]:
 
 @dataclass(frozen=True, eq=False)
 class Scene:
-    """A selected value or calculator. Create one with scene(source, key=...)."""
+    """Keep one selected source for repeated camera measurements or calculator recipes.
+
+    Attributes
+    ----------
+    source : object
+        Selected image, volume, observation, calculator or live particle view.
+
+    See Also
+    --------
+    scene : Resolve a bin key or wrap raw arrays.
+
+    Notes
+    -----
+    Wrap the selected object via scene(). Reuse a measured volume across cameras. A
+    mesh index is built lazily, so rebuild the scene after changing its inputs.
+    Live particle selections need deposition or a Voronoi measurement first.
+
+    Examples
+    --------
+    Use a measured volume with two layers of density 1 and 3 along +z. Let cam span
+    both layers.
+
+    >>> from pynbodyext import viz
+    >>> import numpy as np
+    >>> s = viz.scene(volume)
+    >>> m = s.observe(viz.view(cam).mean("rho", name="density"))
+    >>> assert s.source is volume and np.allclose(m.image("density").data, 2)
+    """
 
     source: Any
 
@@ -248,7 +344,9 @@ class Scene:
         smooth_field: str = "smooth",
         periodic: bool = False,
     ) -> Scene:
-        """Deposit the selected particles in a physical xyz box. Bare lengths are in kpc.
+        """Deposit the selected particles in a physical xyz box.
+
+        Bare lengths are in kpc.
 
         With no weight field, divide the deposited sum by cell volume.
         With weights, store the weighted mean. Periodicity applies only to
@@ -320,8 +418,44 @@ class Scene:
 def scene(source: Any, *, key: Any = None, **options: Any) -> Scene:
     """Normalize an array, measured result, calculator or particle selection into a scene.
 
+    Parameters
+    ----------
+    source : object
+        Array, bin, measured field, volume, observation, calculator or particle
+        view.
+    key : str, optional
+        Bin query or output name. Required for unselected bins.
+    **options : keyword arguments
+        For new arrays, declare axes, edges in dimension order, units and a mask.
+
+    Returns
+    -------
+    Scene
+        Adapter retaining the selected measurement or deferred calculator.
+
+    See Also
+    --------
+    Scene : Access the selected source and its operations.
+
+    Notes
+    -----
     Select a Bin2D or Bin3D column with key=. A plain 3-D array requires
     physical edges. Inputs that already carry geometry retain their own axes.
+
+    A measured source evaluates immediately. A compatible recipe yields another
+    calculator. Recreate a scene after modifying its mesh because the first view
+    can cache a spatial index.
+
+    Examples
+    --------
+    Project a uniform scalar through two 1 kpc cells along +z.
+
+    >>> from pynbodyext import viz
+    >>> import numpy as np
+    >>> v = viz.scene(np.ones((1, 1, 2)), edges=([0, 1], [0, 1], [0, 1, 2]))
+    >>> c = viz.Camera((0.5, 0.5, 1), (0, 0, 1), 1, 2, 1)
+    >>> m = v.observe(viz.view(c).integral("values", name="I"))
+    >>> assert m.image("I").data[0, 0] == 2
     """
     source = _select(source, key)
     if isinstance(source, Scene):
@@ -360,7 +494,47 @@ def scene(source: Any, *, key: Any = None, **options: Any) -> Scene:
 
 
 def prepare_mesh(source: Any, *, method: str, bounds: Any = None, workers: int = 1) -> MeshIndex:
-    """Prepare a measured geometry. Parallel periodic DTFE blocks use extra working memory."""
+    """Prepare reusable interpolation geometry on a measured Voronoi mesh.
+
+    Parameters
+    ----------
+    source : VoronoiData, VoronoiVolume or Scene
+        Measured generator positions and fields in a common physical frame.
+    method : str
+        Choose 'natural_neighbor' for Sibson weights or 'dtfe' for tetrahedral
+        interpolation.
+    bounds : array_like, optional
+        Optional lower and upper xyz corners in kpc for finite natural
+        neighbours. Omit with DTFE or prepared geometry.
+    workers : int, default 1
+        Positive construction worker count. Only periodic DTFE permits more than
+        one.
+
+    Returns
+    -------
+    MeshIndex
+        Reusable interpolation geometry with site volumes in kpc³.
+
+    See Also
+    --------
+    interpolate : Bind scalar or mass columns to the resulting geometry.
+
+    Notes
+    -----
+    For DTFE each site gets one quarter of the volume of all incident tetrahedra.
+    Natural neighbours use Voronoi cell volumes. Rebuild after moving sites or
+    changing the periodic box. Extra workers increase peak memory.
+
+    Examples
+    --------
+    Use a nondegenerate periodic Voronoi mesh named mesh filling a cube 2 kpc on a
+    side.
+
+    >>> from pynbodyext import viz
+    >>> import numpy as np
+    >>> geom = viz.prepare_mesh(mesh, method="dtfe")
+    >>> assert np.isclose(geom.site_volumes.sum(), 8)
+    """
     return scene(source).prepare_mesh(method=method, bounds=bounds, workers=workers)
 
 
@@ -376,9 +550,53 @@ def interpolate(
 ) -> MeshInterpolator | MeshFields:
     """Bind scalar fields or densities on measured or previously prepared geometry.
 
+    Parameters
+    ----------
+    source : measured mesh or MeshIndex
+        Measured Voronoi source or precomputed geometry.
+    method : str | None, optional
+        Choose 'natural_neighbor' or 'dtfe'. Omit with prepared geometry.
+    field : str | None, optional
+        One scalar column, defaulting to rho when no columns are specified.
+    mass : str | None, optional
+        Single site mass column to convert to density instead of a scalar.
+    fields : str, sequence or mapping, optional
+        Joint scalar selections by source name or output-to-source mapping.
+    masses : str, sequence or mapping, optional
+        Joint mass selections as names or output-to-source mappings.
+    bounds : array_like, optional
+        Optional lower and upper xyz corners in kpc for finite natural
+        neighbours. Omit with DTFE or prepared geometry.
+
+    Returns
+    -------
+    MeshInterpolator or MeshFields
+        Point sampler retaining scalar units or returning densities in Msol/kpc³.
+        Multiple output names give a mapping on sampling.
+
+    See Also
+    --------
+    prepare_mesh : Share geometry across independent bindings.
+
+    Notes
+    -----
     Use field or mass for a single sampler. For joint sampling pass fields
     and/or masses as names, sequences or mappings from output to source.
     The returned MeshFields supports sample(points) and selection by name.
+
+    For site mass m and site volume V, interpolate m/V. DTFE uses linear
+    barycentric interpolation in tetrahedra. Natural-neighbour weights use Voronoi
+    overlap volumes. A point sample does not enforce total mass conservation on a
+    grid.
+
+    Examples
+    --------
+    Use a measured periodic Voronoi mesh named mesh with a uniform 40 K temp field.
+
+    >>> from pynbodyext import viz
+    >>> import numpy as np
+    >>> m = viz.interpolate(mesh, method="dtfe", field="temp")
+    >>> assert np.isclose(m.sample([0.5, 0.6, 0.7]), 40)
     """
     if isinstance(source, MeshIndex):
         if method is not None or bounds is not None:
@@ -432,9 +650,65 @@ def resample(
 ) -> VolumeData | VolumePlan:
     """Build a Cartesian volume from a measured mesh, prepared sampler or Calculator.
 
+    Parameters
+    ----------
+    source : mesh, sampler or calculator
+        Voronoi measurement, geometry, bound field sampler or replayable source.
+    method : str | None, optional
+        Choose 'natural_neighbor' or 'dtfe'. Omit with prepared geometry.
+    field : str | None, optional
+        One scalar column, defaulting to rho when no columns are specified.
+    mass : str | None, optional
+        Single site mass column to convert to density instead of a scalar.
+    fields : str, sequence or mapping, optional
+        Joint scalar selections by source name or output-to-source mapping.
+    masses : str, sequence or mapping, optional
+        Joint mass selections as names or output-to-source mappings.
+    bounds : array_like, optional
+        Optional lower and upper xyz corners in kpc for finite natural
+        neighbours. Omit with DTFE or prepared geometry.
+    resolution : int or sequence, optional
+        Positive number of cells per side or three counts in xyz order.
+    edges : sequence, optional
+        Three increasing vectors of physical edges in kpc instead of resolution.
+    name : str, default 'values'
+        Output key for a single column. Use mappings for multiple channels.
+    conservative : bool | None, optional
+        Conserve per-site masses over the complete domain by default. Choose
+        False to sample densities at centres on a subvolume.
+    batch_size : int | None, optional
+        Positive query block size for measured volumes. Omit with recipes.
+
+    Returns
+    -------
+    VolumeData or VolumePlan
+        Cartesian fields in xyz order, with scalar units preserved and mass
+        converted to density in Msol/kpc³. A calculator source yields a deferred
+        plan.
+
+    See Also
+    --------
+    write_grid : Stream the target in xyz blocks.
+
+    Notes
+    -----
     Each selected mass is conservative by default and requires the entire
     domain. All scalar fields are sampled at centers. Use write_grid to
     stream the target to disk instead of materializing it in memory.
+
+    Choose joint fields and masses together, or one field or mass. Conservative
+    deposition normalizes contributions per source using target cell volumes.
+    Verify the volume integral of density before interpreting a column map.
+
+    Examples
+    --------
+    Use a periodic 2 kpc cube mesh containing 36 Msol in the mass column. Four
+    cells per axis give a cell volume of 0.125 kpc³.
+
+    >>> from pynbodyext import viz
+    >>> import numpy as np
+    >>> v = viz.resample(mesh, method="dtfe", mass="mass", resolution=4, name="rho")
+    >>> assert np.isclose(np.sum(v["rho"]) * 0.125, 36)
     """
     if not isinstance(source, (MeshInterpolator, MeshIndex, MeshFields)):
         source = scene(source)
@@ -463,9 +737,44 @@ def observe_timeline(
 ) -> Iterator[tuple[CameraSample, Observation]]:
     """Observe exact timed volumes using each scheduled pose and a common View template.
 
+    Parameters
+    ----------
+    timeline : CameraTimeline
+        Scheduled poses and source loaders in increasing physical time (Gyr).
+    request : View
+        Projection and optional transfer settings with their camera.
+    batch_size : int, default 4096
+        Maximum rays or query points per batch. Use a positive integer.
+
+    Yields
+    ------
+    tuple of CameraSample and Observation
+        Exact time sample and measured maps in [y, x] order, one pair per
+        scheduled snapshot match.
+
+    See Also
+    --------
+    GalaxyTrack : Schedule poses from measured object centres.
+
+    Notes
+    -----
     The returned pairs retain physical time and snapshot indices. Display
     blends are skipped. Use timeline.render for the complete display stream.
     Loaders must supply measured scenes in a common coordinate system.
+
+    The camera of each sample replaces the template pose. Interpolated display
+    frames carry no new physical measurement.
+
+    Examples
+    --------
+    Use a measured volume and a matching View named request. Schedule a midpoint
+    between two snapshots.
+
+    >>> from pynbodyext import viz
+    >>> seq = viz.VolumeSequence.from_times([0.0, 1.0], [volume, volume])
+    >>> timeline = seq.timeline(request.camera, times=[0.0, 0.5, 1.0])
+    >>> pairs = list(viz.observe_timeline(timeline, request))
+    >>> assert len(pairs) == 2 and all(t.is_snapshot for t, obs in pairs)
     """
     if not isinstance(timeline, CameraTimeline) or not isinstance(request, View):
         raise TypeError("Supply a CameraTimeline and a View.")

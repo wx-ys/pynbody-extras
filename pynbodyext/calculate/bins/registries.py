@@ -64,6 +64,7 @@ class BinDerivedSpec:
         return not self.coordinates or props in self.coordinates
 
     def is_available(self, bins: Any) -> bool:
+        """Accept class lookups and check axis constraints and any condition for a grid instance."""
         if isinstance(bins, type):
             return True
         if (self.ndim is not None or self.axes or self.coordinates) and not self.matches(
@@ -213,6 +214,7 @@ class DerivedRegistry:
         overwrite: bool = False,
         **options: Any,
     ) -> Any:
+        """Register a derived field directly or by decorator while protecting reserved query names."""
         if isinstance(fn, str):
             name, fn = fn, None
 
@@ -253,6 +255,7 @@ class DerivedRegistry:
         return decorator if fn is None else decorator(fn)
 
     def get(self, owner: BinNDResult | type[BinNDResult], key: str) -> BinDerivedSpec | None:
+        """Find the first available field definition in the grid's method resolution order."""
         for cls in self._mro(owner):
             spec = self._specs.get(cls, {}).get(key)
             if spec is not None and spec.is_available(owner):
@@ -260,6 +263,7 @@ class DerivedRegistry:
         return None
 
     def keys(self, owner: BinNDResult | type[BinNDResult]) -> list[str]:
+        """List visible, applicable derived fields across the grid's class hierarchy in sorted order."""
         out: set[str] = set()
         for cls in self._mro(owner):
             out.update(
@@ -317,14 +321,17 @@ class BinsRegistry:
         overwrite: bool = False,
         **options: Any,
     ) -> Any:
+        """Register a derived field on this registry's result type with its scope and conditions."""
         return self.derived.register(
             self.result_type, fn, name=name, scope=scope, condition=condition, overwrite=overwrite, **options
         )
 
     def definition(self, name: str) -> BinDerivedSpec | None:
+        """Look up a derived field definition by name for this registry's result type."""
         return self.derived.get(self.result_type, name)
 
     def derived_keys(self) -> list[str]:
+        """List visible derived keys for the registry's result type."""
         return self.derived.keys(self.result_type)
 
 

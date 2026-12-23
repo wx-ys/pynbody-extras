@@ -18,7 +18,42 @@ __all__ = ["NeighbourEnvironment", "neighbour_environment"]
 
 @dataclass(frozen=True, slots=True)
 class NeighbourEnvironment:
-    """One row per target with distances in the units of the input positions."""
+    """One row per target with distances in the units of the input positions.
+
+    Attributes
+    ----------
+    targets : tuple
+        Object identities in query order.
+    available : ndarray
+        Eligible reference count after self and depth exclusions.
+    count : ndarray
+        Number within the aperture, including its boundary.
+    distances : dict
+        Distance per target at each requested neighbour rank, NaN for missing ranks.
+    nearest_more_massive : tuple
+        Identity of the closest strictly more massive object or None per target.
+    nearest_distance : ndarray
+        Distance to that object or NaN.
+    max_mass_ratio : ndarray
+        Largest aperture companion mass divided by target mass, NaN for empty apertures.
+    isolated : ndarray
+        True where no in-aperture ratio reaches the isolation cut.
+
+    See Also
+    --------
+    neighbour_environment : Search a periodic reference catalogue.
+
+    Notes
+    -----
+    The nearest more massive companion can be outside the aperture used to test isolation.
+
+    Examples
+    --------
+    >>> from pynbodyext.properties import neighbour_environment
+    >>> env = neighbour_environment([[0, 0, 0], [9, 0, 0]], [2, 4],
+    ...     boxsize=10, radius=0.5, orders=(1,))
+    >>> assert env.isolated[0] and env.nearest_distance[0] == 1
+    """
 
     targets: tuple[Hashable, ...]
     available: np.ndarray
@@ -132,6 +167,46 @@ def neighbour_environment(
 ) -> NeighbourEnvironment:
     """Measure periodic nearest neighbours and companions within a fixed aperture.
 
+    Parameters
+    ----------
+    positions : array-like
+        Catalogue coordinates of shape (N, 3).
+    masses : array-like
+        Mass per row in a single mass convention.
+    boxsize : scalar
+        Cubic periodic side length.
+    radius : scalar
+        Inclusive distance for aperture counts and companion mass ratios.
+    targets : array-like, optional
+        Rows or mask to measure, default all.
+    neighbours : array-like, optional
+        Rows or mask eligible as companions, default all.
+    orders : sequence of int
+        Positive ranks measured over eligible companions, default (3, 5, 10).
+    isolation_ratio : float
+        Companion to target mass threshold for isolation, default 0.1.
+    ids : iterable, optional
+        Unique labels per catalogue row.
+    sightline_axis : int, optional
+        Axis to project out, with 0, 1 and 2 denoting x, y and z.
+    half_depth : scalar, optional
+        Inclusive half-depth of a projected cylinder.
+
+    Returns
+    -------
+    NeighbourEnvironment
+        Per-target counts, rank distances, closest heavier object and aperture diagnostics in target
+        order.
+
+    See Also
+    --------
+    neighbour_density : Convert the retained rank distances into number densities.
+
+    Notes
+    -----
+    For each coordinate difference d and box side L, subtract the nearest integer multiple of L
+    before computing Euclidean distance.
+
     Provide one common (N, 3) catalogue, one mass per object and a positive
     cubic box length. Coordinates may cross the periodic boundary. Bare
     lengths share the coordinate units and masses share one mass unit.
@@ -159,6 +234,14 @@ def neighbour_environment(
     `count` and `max_mass_ratio` use distances <= radius. The ratio is
     companion mass divided by target mass, and is NaN for empty apertures.
     A target is isolated if no object in the aperture reaches isolation_ratio.
+
+    Examples
+    --------
+    >>> from pynbodyext.properties import neighbour_environment
+    >>> env = neighbour_environment([[0, 0, 0], [9, 0, 0]], [2, 4],
+    ...     boxsize=10, radius=1, orders=(1,))
+    >>> assert list(env.count) == [1, 1] and env.max_mass_ratio[0] == 2
+    >>> assert env.nearest_more_massive == (1, None)
     """
     pos, mass = _catalogue(positions, masses)
     size = len(pos)

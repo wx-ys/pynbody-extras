@@ -68,15 +68,84 @@ RESULT_STORE_SCHEMA = "pynbodyext.result.store/v4"
 
 
 class UnstableSignatureError(ValueError):
-    """A persistent store was asked to key a record on a session-specific signature."""
+    """A persistent store was asked to key a record on a session-specific signature.
+
+    See Also
+    --------
+    calculator_to_signature : Inspect the graph before saving.
+
+    Notes
+    -----
+    Inspect `CalculatorSignature.unstable_paths`. Replace identity-based
+    arguments with stable configuration or use a session-local store.
+
+    Examples
+    --------
+    Check a callable-based recipe before selecting a persistent store.
+
+    >>> from pynbodyext.calculate import LambdaProperty
+    >>> from pynbodyext.properties import ParamSum
+    >>> temporary = LambdaProperty(lambda sim: sim["mass"].sum())
+    >>> assert not temporary.to_signature().stable
+    >>> assert ParamSum("mass").to_signature().stable
+    """
 
 
 class UnstableSimIdentityError(ValueError):
-    """A persistent store was asked to key a record on a session-only simulation identity."""
+    """A persistent store was asked to key a record on a session-only simulation identity.
+
+    See Also
+    --------
+    InMemoryResultStore : Work with session-local identities.
+
+    Notes
+    -----
+    Supply a repeatable input identity that distinguishes the snapshot
+    and selection. A process-local object identity only supports temporary
+    reuse.
+
+    Examples
+    --------
+    Detect a session-only address before requesting persistence.
+
+    >>> import pynbody
+    >>> from pynbodyext.calculate import snapshot_identity
+    >>> sim = pynbody.new(1)
+    >>> assert snapshot_identity(sim)[0] == "session"
+    """
 
 
 class SignatureMismatchError(RuntimeError):
-    """Stored identity, calculator signature or version differs from the request."""
+    """Stored identity, calculator signature or version differs from the request.
+
+    See Also
+    --------
+    ResultRecord : Compare the complete signature with the requested key.
+
+    Notes
+    -----
+    Check the stored version, input selection and calculator configuration.
+    Recompute if the requested identity cannot be verified.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> from pynbodyext.properties import ParamSum
+    >>> sim = pynbody.new(2)
+    >>> sim["mass"] = [2., 4.]
+    >>> calc = ParamSum("mass")
+    >>> from pynbodyext.calculate import InMemoryResultStore, RecordRef
+    >>> from pynbodyext.calculate.store import SignatureMismatchError
+    >>> store = InMemoryResultStore()
+    >>> ref = store.store(calc.run(sim), sim_signature=("sim", "box"),
+    ...                   calculator_signature=calc.to_signature())
+    >>> wrong = RecordRef(("sim", "other"), ref.calculator_signature_hash, version_id=ref.version_id)
+    >>> try:
+    ...     _ = store.fetch(wrong)
+    ... except SignatureMismatchError:
+    ...     rejected = wrong.sim_signature
+    >>> assert rejected != ref.sim_signature
+    """
 
 
 def _sig_text(sig: tuple[Any, ...]) -> str:
@@ -120,6 +189,14 @@ def compute_calculator_key(signature: CalculatorSignature) -> tuple[str, str]:
     The full sha256 hash is the content-addressed identity used as the lookup key;
     the JSON is retained so a loaded store entry can reconstruct the calculator,
     and so a hit can be checked against the signature that asked for it.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate import compute_calculator_key
+    >>> from pynbodyext.properties import ParamSum
+    >>> signature = ParamSum("mass").to_signature()
+    >>> key, text = compute_calculator_key(signature)
+    >>> assert key == signature.hash and text == signature.to_json()
     """
     return (signature.hash, signature.to_json())
 
@@ -131,6 +208,15 @@ class RecordRef:
     ``store()`` returns pinned versions; ``list_refs()`` returns current cache
     addresses. Pair either reference with its owning backend. ``id`` is optional
     backend-local metadata and is excluded from identity and JSON serialization.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate import RecordRef
+    >>> from pynbodyext.properties import ParamSum
+    >>> key = ParamSum("mass").to_signature().hash
+    >>> current = RecordRef(("sim", "box"), key)
+    >>> pinned = RecordRef(current.sim_signature, key, version_id="v1")
+    >>> assert current.cache_key == pinned.cache_key and current != pinned
     """
 
     sim_signature: tuple[Any, ...]
@@ -191,7 +277,55 @@ class RecordRef:
 
 @dataclass(slots=True)
 class ResultRecord:
-    """Self-describing, codec-encoded row for one stored result."""
+    """Self-describing, codec-encoded row for one stored result.
+
+    Attributes
+    ----------
+    schema : str
+        Encoding schema identifier.
+    sim_signature : tuple[Any, ...]
+        Identity of the input simulation or view.
+    calculator_signature_hash : str
+        Digest used for calculator lookup.
+    calculator_signature_text : str
+        Full encoded signature for verification.
+    pretty_key : str or None
+        Optional label for display.
+    value : dict[str, Any]
+        Codec payload for the public output.
+    named : dict[str, dict[str, Any]] or None
+        Optional payloads indexed by output name.
+    provenance : dict[str, Any] or None
+        Optional information on how the result was obtained.
+    created_at : float
+        Creation timestamp in seconds.
+    version_id : str
+        Unique saved version for a pinned read.
+
+    See Also
+    --------
+    ResultStore : Store a result with its calculator and simulation identities.
+
+    Notes
+    -----
+    The simulation identity and full calculator hash locate the current result. A version
+    ID pins a particular save even after a refresh. Decode values with the corresponding
+    codec and retain any external files needed by that version.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> from pynbodyext.properties import ParamSum
+    >>> sim = pynbody.new(2)
+    >>> sim["mass"] = [2., 4.]
+    >>> calc = ParamSum("mass")
+    >>> from pynbodyext.calculate import ResultRecord, ValueCodec
+    >>> codec = ValueCodec(portable_only=True)
+    >>> row = ResultRecord.from_result(calc.run(sim), sim_signature=("sim", "box"),
+    ...     calculator_signature=calc.to_signature(), codec=codec)
+    >>> copy = ResultRecord.from_json(row.to_json())
+    >>> assert copy.ref == row.ref and float(copy.to_result(codec).value) == 6
+    """
 
     schema: str = RESULT_STORE_SCHEMA
     sim_signature: tuple[Any, ...] = ()
@@ -434,6 +568,19 @@ class ResultStore(ABC):
     Concrete adapters implement ``_put``, ``_get_by_key``, ``_delete``,
     ``_list``, ``_get_version`` and ``_list_versions``; everything else (encoding a :class:`Result`, decoding it back,
     deriving the content-addressed key, checking a hit) is shared here.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> from pynbodyext.properties import ParamSum
+    >>> sim = pynbody.new(2)
+    >>> sim["mass"] = [2., 4.]
+    >>> calc = ParamSum("mass")
+    >>> from pynbodyext.calculate import InMemoryResultStore
+    >>> store = InMemoryResultStore()
+    >>> ref = store.store(calc.run(sim), sim_signature=("sim", "box"),
+    ...                   calculator_signature=calc.to_signature())
+    >>> assert ref.version_id and float(store.fetch(ref).value) == 6
     """
 
     #: Whether records outlive the Python process.  A persistent store refuses
@@ -642,6 +789,24 @@ class InMemoryResultStore(ResultStore):
     """Reference :class:`ResultStore` adapter backed by ``dict``.
 
     Lives as long as the process, so it accepts session-specific signatures too.
+
+    See Also
+    --------
+    ResultRecord : Inspect the encoded representation of a saved result.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> from pynbodyext.properties import ParamSum
+    >>> sim = pynbody.new(star=2)
+    >>> sim["mass"][:] = [2, 3]
+    >>> result = ParamSum("mass").run(sim)
+    >>> from pynbodyext.calculate.store.base import InMemoryResultStore
+    >>> from pynbodyext.calculate.result.signature import calculator_to_signature
+    >>> store = InMemoryResultStore()
+    >>> signature = calculator_to_signature(ParamSum("mass"))
+    >>> ref = store.store(result, sim_signature=("demo",), calculator_signature=signature)
+    >>> assert ref.version_id and len(store.list_versions(ref)) == 1
     """
 
     persistent: ClassVar[bool] = False

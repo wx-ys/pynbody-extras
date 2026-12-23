@@ -8,6 +8,7 @@ for the isolated installation checks.
 
 | Purpose | Files |
 | --- | --- |
+| [Audit APIs](../docs/agent/audit.md) and select a bar estimator | [Definitions and members](audit_api.py), [bin, image and Post operations](audit_registries.py), [offline selector](bar_discovery.py) |
 | Manage [work items](../docs/README.md) | [Allocate an ID](new_work_item.py), [render the index](render_index.py), [validate pairs](check_docs.py), [archive](archive_work_item.py). [work_items.py](work_items.py) defines shared identity and file discovery rules. |
 | Build and verify distributions | [Sync full metadata](sync_distribution_versions.py) from the core version. [Inspect wheels and test installations](check_installation_artifacts.py) outside the checkout. |
 | Profile SQLite in CI | [Record pytest metrics](ci_metrics.py), [compare two revisions](compare_sqlite_ci.py) or [compare journal modes](journal_ci.py) on one runner. |

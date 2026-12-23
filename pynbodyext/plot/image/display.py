@@ -95,12 +95,6 @@ def add_colorbar(
 ) -> Colorbar:
     """Dock a colour bar to the panel that holds *mappable*.
 
-    The colour bar is placed with ``mpl_toolkits.axes_grid1.make_axes_locatable``,
-    so it hugs the image at the requested relative *size* instead of floating at
-    matplotlib's default distance: compact, aligned with the panel, and easy to
-    control.  Tick labels and the axis label go on the outside edge for every
-    location.
-
     Parameters
     ----------
     mappable : artist, ImageData or AdaptiveMap, optional
@@ -135,7 +129,7 @@ def add_colorbar(
         *vmax*).  It must agree with an artist passed in: a linear artist cannot be
         relabelled logarithmically, and saying so is an error rather than a bar whose
         ticks do not match the colours.
-    **kwargs
+    **kwargs : keyword arguments
         Forwarded to ``Figure.colorbar``.
 
     Returns
@@ -150,11 +144,30 @@ def add_colorbar(
     TypeError
         If *mappable* is neither an artist nor an image.
 
+    See Also
+    --------
+    draw_image : Create the scalar artist and its normalization.
+
+    Notes
+    -----
+    The colour bar is placed with ``mpl_toolkits.axes_grid1.make_axes_locatable``,
+    so it hugs the image at the requested relative *size* instead of floating at
+    matplotlib's default distance: compact, aligned with the panel, and easy to
+    control.  Tick labels and the axis label go on the outside edge for every
+    location.
+
+    Bind the bar to the displayed artist so tick labels describe the correct
+    quantity. A logarithmic axis requires positive bounds. Resizing a bar leaves
+    measured pixel values unchanged.
+
     Examples
     --------
-    >>> art = image.imshow()  # doctest: +SKIP
-    >>> add_colorbar(art, loc="bottom", size="8%")  # doctest: +SKIP
-    >>> add_colorbar(image, loc="left")  # the image may be passed directly  # doctest: +SKIP
+    Use a scalar image with uniform axes and dock a bar below it.
+
+    >>> from pynbodyext.plot.image import add_colorbar
+    >>> art = image.display.imshow()
+    >>> bar = add_colorbar(art, loc="bottom", size="8%")
+    >>> assert bar.orientation == "horizontal" and bar.mappable is art
     """
     import matplotlib.pyplot as plt
     from matplotlib.cm import ScalarMappable
@@ -287,10 +300,6 @@ def draw_image(
 ) -> AxesImage | QuadMesh:
     """Draw *image*, picking the right artist for the bin spacing.
 
-    Evenly spaced bins go through :func:`draw_imshow`; unevenly spaced ones through
-    :func:`draw_pcolormesh`, so a logarithmic or quantile grid is drawn where its
-    bins really are.
-
     Parameters
     ----------
     image : ImageData
@@ -313,13 +322,35 @@ def draw_image(
     vmin, vmax : float, optional
         Limits for the linear or logarithmic colour scale. A supplied linear
         norm instance controls its own limits.
-    **kwargs
+    **kwargs : keyword arguments
         Forwarded to the chosen artist.
 
     Returns
     -------
     matplotlib.image.AxesImage or matplotlib.collections.QuadMesh
         The artist.
+
+    See Also
+    --------
+    draw_pcolormesh : Request explicit edges for an uneven grid.
+
+    Notes
+    -----
+    Evenly spaced bins go through :func:`draw_imshow`; unevenly spaced ones through
+    :func:`draw_pcolormesh`, so a logarithmic or quantile grid is drawn where its
+    bins really are.
+
+    Image data follow [y, x] order. The drawing method uses uniform extents where
+    possible and an edge mesh otherwise. Changes to normalization affect the
+    displayed colours only.
+
+    Examples
+    --------
+    Use a uniform 3 by 4 image spanning 1 to 12 K.
+
+    >>> from pynbodyext.plot.image.display import draw_image
+    >>> a = draw_image(image, cmap="inferno")
+    >>> assert a.get_clim() == (1.0, 12.0) and a.get_array().shape == (3, 4)
     """
     uniform = edges_are_uniform(image.x_edges) and edges_are_uniform(image.y_edges)
     draw = draw_imshow if uniform else draw_pcolormesh
@@ -376,9 +407,6 @@ def draw_imshow(
 ) -> AxesImage:
     """Draw *image* with ``imshow``, labelling it from its metadata.
 
-    Use this for evenly spaced bins; :func:`draw_pcolormesh` handles arbitrary bin
-    edges, and :func:`draw_image` picks between them.
-
     Parameters
     ----------
     image : ImageData
@@ -398,7 +426,7 @@ def draw_imshow(
     vmin, vmax : float, optional
         Limits for the linear or logarithmic colour scale. A supplied linear
         norm instance controls its own limits.
-    **kwargs
+    **kwargs : keyword arguments
         Forwarded to ``matplotlib.axes.Axes.imshow``. The origin defaults to
         ``"lower"``. The default extent follows the image edges, or
         ``(0, nx, 0, ny)`` for an image without physical edges.
@@ -407,6 +435,28 @@ def draw_imshow(
     -------
     matplotlib.image.AxesImage
         The artist.
+
+    See Also
+    --------
+    draw_pcolormesh : Draw nonuniform pixels at their true positions.
+
+    Notes
+    -----
+    Use this for evenly spaced bins; :func:`draw_pcolormesh` handles arbitrary bin
+    edges, and :func:`draw_image` picks between them.
+
+    A single extent maps uniformly spaced pixel centres into the requested
+    coordinates. The first data row lies at the lower edge by default. Use explicit
+    grid edges for uneven sampling.
+
+    Examples
+    --------
+    Use image with four unit-width columns and three rows starting at zero.
+
+    >>> from pynbodyext.plot.image.display import draw_imshow
+    >>> import numpy as np
+    >>> a = draw_imshow(image)
+    >>> assert np.allclose(a.get_extent(), (0, 4, 0, 3))
     """
     import matplotlib.pyplot as plt
 
@@ -462,13 +512,33 @@ def draw_pcolormesh(
         norm instance controls its own limits.
     shading : str, default: "flat"
         Matplotlib shading mode; ``"flat"`` pairs the data with the given edges.
-    **kwargs
+    **kwargs : keyword arguments
         Forwarded to ``matplotlib.axes.Axes.pcolormesh``.
 
     Returns
     -------
     matplotlib.collections.QuadMesh
         The artist.
+
+    See Also
+    --------
+    draw_imshow : Use a uniform rectangular extent instead.
+
+    Notes
+    -----
+    Each quadrilateral uses adjacent x and y edges. Display resolution does not
+    modify the values or areas of those underlying cells.
+
+    Examples
+    --------
+    Show a two-column map whose second column is twice as wide as the first.
+
+    >>> from pynbodyext.plot.image.display import draw_pcolormesh
+    >>> import numpy as np
+    >>> from pynbodyext.imaging.image import ImageData
+    >>> m = ImageData([[1.0, 2.0]], x_edges=[0, 1, 3], y_edges=[0, 1])
+    >>> artist = draw_pcolormesh(m)
+    >>> assert np.allclose(artist.get_coordinates()[0, :, 0], [0, 1, 3])
     """
     import matplotlib.pyplot as plt
 
@@ -502,11 +572,6 @@ def draw_contour(
 ) -> ContourSet:
     """Draw contour lines of *image*, on the grid the image actually samples.
 
-    The contours are placed on the bin centres, so they are correct for unevenly
-    spaced bins (logarithmic, quantile, explicit edges) rather than assuming a
-    regular pixel grid.  Pass the same *ax* as an :func:`draw_image` call to overlay
-    contours on the map.
-
     Parameters
     ----------
     image : ImageData
@@ -534,7 +599,7 @@ def draw_contour(
         Space the levels geometrically, and colour them on a logarithmic scale.
     vmin, vmax : float, optional
         Limits of the logarithmic scale, when *log* is set.
-    **kwargs
+    **kwargs : keyword arguments
         Forwarded to ``matplotlib.axes.Axes.contour`` / ``contourf``, e.g.
         ``colors``, ``linewidths``, ``cmap``.
 
@@ -542,6 +607,30 @@ def draw_contour(
     -------
     matplotlib.contour.ContourSet
         The artist, which :func:`add_colorbar` accepts directly.
+
+    See Also
+    --------
+    draw_image : Supply a registered background artist.
+
+    Notes
+    -----
+    The contours are placed on the bin centres, so they are correct for unevenly
+    spaced bins (logarithmic, quantile, explicit edges) rather than assuming a
+    regular pixel grid.  Pass the same *ax* as an :func:`draw_image` call to overlay
+    contours on the map.
+
+    Contours interpolate between pixel centres. Increasing the displayed DPI adds
+    no new measured positions. Choose levels in the original field units, and
+    positive levels for logarithmic normalization.
+
+    Examples
+    --------
+    Contour a temperature image spanning 1 to 12 K.
+
+    >>> from pynbodyext.plot.image.display import draw_contour
+    >>> import numpy as np
+    >>> c = draw_contour(image, levels=[4.0, 8.0])
+    >>> assert np.allclose(c.levels, [4, 8])
     """
     import matplotlib.pyplot as plt
 

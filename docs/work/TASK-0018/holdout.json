@@ -1,0 +1,44 @@
+[
+  {
+    "id": "Q13",
+    "prompt": "有同一参考系下的恒星和气体总角动量三维向量，求带方向的自旋夹角，反平行和零向量怎么办？",
+    "criterion": "Use two finite nonzero 3-vectors. Antiparallel means 180 degrees. Reject zero vectors.",
+    "operation": "spin_angle_deg"
+  },
+  {
+    "id": "Q14",
+    "prompt": "I have gas mass densities, hydrogen fraction and a signed radiative loss column. No documentation on sign or normalization. Can I report a cooling time?",
+    "criterion": "Defer until sign, basis, thermal data and any basis-specific electron information are verified.",
+    "operation": "GasSpecies"
+  },
+  {
+    "id": "Q15",
+    "prompt": "周期盒中有星系位置、质量和盒长。想沿 z 轴取给定半深和投影半径的圆柱统计邻居，如何处理跨边界和自身？",
+    "criterion": "Use projected depth and radius, periodic boundaries, self exclusion and transverse distances.",
+    "operation": "neighbour_environment"
+  },
+  {
+    "id": "Q16",
+    "prompt": "I have a branch table with an angular momentum vector column in a fixed frame. Identify sudden spin flips over 90 degrees. What happens at exactly 90 degrees or a zero vector?",
+    "criterion": "Strict threshold and invalid adjacent comparisons for undefined directions.",
+    "operation": "spin_flips"
+  },
+  {
+    "id": "Q17",
+    "prompt": "只有气体粒子的位置、质量、密度、某离子数密度，已设好天空平面分箱和径向边界。求各环柱密度超过给定阈值的覆盖率，等于阈值算吗？",
+    "criterion": "Compose ColumnDensity and CoveringFraction, include equality and use the same centre.",
+    "operation": "CoveringFraction"
+  },
+  {
+    "id": "Q18",
+    "prompt": "Given positions and masses in a known box, how can I integrate mass density along a finite ray through an adaptive leaf grid? I have endpoints but no precomputed tree.",
+    "criterion": "Evaluate LeafGrid then leaf_ray, distinguish piecewise constant leaf densities and refinement limits.",
+    "operation": "leaf_ray"
+  },
+  {
+    "id": "Q19",
+    "prompt": "有若干快照红移、背景平直宇宙学和源红移。做光锥时默认的径向壳层边界如何选，直接取红移中点行吗？",
+    "criterion": "Use comoving distance midpoints and clip to the source, not redshift means.",
+    "operation": "lightcone_shells"
+  }
+]

@@ -123,6 +123,35 @@ def streamline(
 ) -> dict[str, Any]:
     """Integrate the normalized vector field in a single frozen 3D grid.
 
+    Parameters
+    ----------
+    grid : mapping
+        Three-dimensional Cartesian vector data with xyz components last.
+    seed : array-like
+        Starting physical xyz position in kpc.
+    step : length
+        Positive arc step in kpc.
+    length : length
+        Maximum path length in kpc per direction.
+    field : str, default "values"
+        Vector field used to determine the local tangent.
+    fields : sequence of str, optional
+        Additional scalar quantities sampled along the line.
+    direction : {"forward", "backward", "both"}
+        Integrate along the field, against it or in both directions (default).
+
+    Returns
+    -------
+    dict
+        Positions and signed arc lengths in kpc, crossings, vector coverage,
+        sampled fields and termination reasons for each branch.
+
+    See Also
+    --------
+    SPHStreamline : Trace a gas field directly from particle kernels.
+
+    Notes
+    -----
     Use one grid or a Pipeline mapping field names to aligned deposit results.
     A named deposit supplies its same-named column if present, otherwise values.
     Supply xyz seed, step and length per direction in physical kpc. Fourth
@@ -136,6 +165,16 @@ def streamline(
     branch to the positive branch. coverage marks supported vectors.
     Additional scalar fields are sampled independently at the stored positions
     and remain NaN where missing.
+
+    Examples
+    --------
+    Use a uniform 2 x 2 x 2 xyz grid with unit-kpc cells spanning [0, 2] per axis.
+    The velocity points along +x everywhere.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import streamline
+    >>> line = streamline(grid, [1, 1, 1], 0.1, 0.25, field="velocity")
+    >>> np.testing.assert_allclose(line["position"][[0, -1], 0], [0.75, 1.25])
     """
     source = _prepare(grid, field, fields, vector=True)
     for name in fields:
@@ -175,7 +214,54 @@ def _freeze_line(node: Any) -> None:
 
 @PostprocessorBase.dataclass
 class Streamline(PostprocessorBase[dict[str, Any]]):
-    """Apply streamline to a deposited vector field or aligned Pipeline."""
+    """Apply streamline to a deposited vector field or aligned Pipeline.
+
+    Parameters
+    ----------
+    seed : array-like
+        Starting physical xyz position in kpc.
+    step : length
+        Positive arc step in kpc.
+    length : length
+        Maximum path length in kpc per direction.
+    field : str, default "values"
+        Grid vector key with physical xyz components last.
+    fields : sequence of str, optional
+        Additional scalar quantities sampled along the line.
+    direction : {"forward", "backward", "both"}
+        Integrate along the field, against it or in both directions (default).
+    source : calculator
+        Deposited vector grid or pipeline of aligned grids.
+
+    Returns
+    -------
+    dict
+        .run(sim).value contains positions and signed arc lengths in kpc, vector
+        coverage, sampled fields and termination status for each branch.
+
+    See Also
+    --------
+    streamline : Trace a line from a detached field.
+
+    Notes
+    -----
+    Integrate along the unit vector in each requested direction with fourth-order
+    Runge–Kutta steps. The line traces a static field, so arc length does not
+    encode travel time. A zero vector or unsupported intermediate point ends the
+    branch.
+
+    Examples
+    --------
+    Use box_bins with xyz edges [0, 1, 2] kpc per axis. The snapshot layer has one
+    particle at each cell centre, 3 Msol at x = 0.5 and 1 Msol at x = 1.5 kpc. All
+    velocities are 10 km/s along +x.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import Streamline, ParticleDeposit
+    >>> speed = ParticleDeposit(box_bins, "vel", weight_field="mass")
+    >>> trace = Streamline([1, 1, 1], 0.1, 0.25, source=speed)
+    >>> np.testing.assert_allclose(trace(layer)["position"][[0, -1], 0], [0.75, 1.25])
+    """
 
     signature_name = "pynbodyext.properties.Streamline"
     seed: Any
@@ -189,6 +275,7 @@ class Streamline(PostprocessorBase[dict[str, Any]]):
         _freeze_line(self)
 
     def process(self, value: Mapping[str, Any]) -> dict[str, Any]:
+        """Trace a streamline from the seed through a gridded vector field in the requested direction."""
         return streamline(
             value, self.seed, self.step, self.length, field=self.field, fields=self.fields, direction=self.direction
         )
@@ -227,10 +314,55 @@ def _sph_probe(sim: SimSnap, combined: np.ndarray, smooth_field: str, box: float
 class SPHStreamline(PropertyBase[dict[str, Any]]):
     """Trace a static gas field with one reusable source index.
 
+    Parameters
+    ----------
+    seed : array-like
+        Starting physical xyz position in kpc.
+    step : length
+        Positive arc step in kpc.
+    length : length
+        Maximum path length in kpc per direction.
+    field : str, default "vel"
+        Particle vector determining the local tangent.
+    fields : sequence of str, optional
+        Additional scalar quantities sampled along the line.
+    direction : {"forward", "backward", "both"}
+        Integrate along the field, against it or in both directions (default).
+    smooth_field : str, default "smooth"
+        SPH smoothing length h in position-compatible units.
+    box_size : length, optional
+        Cubic period in kpc.
+
+    Returns
+    -------
+    dict
+        .run(sim).value contains positions and signed arc lengths in kpc, vector
+        coverage, sampled fields and termination status for each branch.
+
+    See Also
+    --------
+    SPHSample : Check interpolation and support at selected points.
+
+    Notes
+    -----
     Use physical xyz seed, step, length per direction, and optional cubic
     box_size (bare kpc). Field values follow normalized SPHSample volume
     weights. coverage is their dimensionless pre-normalization sum.
     Direction and outputs follow streamline.
+
+    Use the kernel-interpolated unit tangent for arc-length steps. A branch can
+    end before reaching the requested length if it runs out of kernel support.
+
+    Examples
+    --------
+    Use two 1 Msol gas particles at (0.5, 0.5, 0.5) and (1.5, 0.5, 0.5) kpc. Use h
+    = 0.4 kpc, density 1 Msol/kpc³ and velocity -10 km/s along z at the first
+    point.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import SPHStreamline
+    >>> trace = SPHStreamline([0.5] * 3, 0.1, 0.2, direction="forward")
+    >>> np.testing.assert_allclose(trace(gas)["position"][-1], [0.5, 0.5, 0.3])
     """
 
     signature_name = "pynbodyext.properties.SPHStreamline"
@@ -251,6 +383,7 @@ class SPHStreamline(PropertyBase[dict[str, Any]]):
                 raise ValueError("box_size must be positive.")
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Integrate a streamline through an SPH vector field and sample optional scalars along its path."""
         names = (params.field, *params.fields)
         if len(set(names)) != len(names):
             raise ValueError("Use distinct fields.")

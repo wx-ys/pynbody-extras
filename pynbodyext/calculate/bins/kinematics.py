@@ -40,12 +40,78 @@ class KinematicsQueries:
 
     @property
     def required(self) -> tuple[_Column, ...]:
-        """Columns needed by KinematicsPost. RMS is recomputed after mixing."""
+        """List the columns needed by KinematicsPost.
+
+        RMS is recomputed after mixing.
+        """
         return self.count, self.weight, self.velocity, self.dispersion
 
 
 class KinematicsResult(Measurement):
-    """Detached physical maps in grid order and joint aperture statistics."""
+    """Detached projected velocity maps and joint aperture statistics in bin order.
+
+    Attributes
+    ----------
+    x_axis : str
+        Horizontal coordinate.
+    y_axis : str
+        Vertical coordinate.
+    los_axis : str
+        Remaining coordinate with positive recession velocity.
+    x_edges : SimArray
+        Horizontal bin boundaries in kpc.
+    y_edges : SimArray
+        Vertical bin boundaries in kpc.
+    pixel_area : SimArray
+        Pixel areas in kpc².
+    count : ndarray
+        Particle counts in (nx, ny) order.
+    weight : SimArray
+        Total particle weight per pixel.
+    velocity : SimArray
+        Weighted mean recession velocity in km/s.
+    dispersion : SimArray
+        Population velocity dispersion in km/s.
+    v_rms : SimArray
+        Root mean square velocity in km/s.
+    weight_field : str or None
+        Weight field when using explicit linear weights.
+    band : str or None
+        Stellar band for magnitude-based weights.
+    systemic_velocity : SimArray
+        Subtracted line-of-sight speed in km/s.
+    axis_ratio : float
+        Aperture minor-to-major axis ratio.
+    pa_deg : float
+        Aperture angle in degrees.
+    apertures : dict
+        Cumulative radius, rotation support and orientation measurements.
+
+    See Also
+    --------
+    ProjectionImage : Orient a measured velocity map for image operations.
+
+    Notes
+    -----
+    The second moment obeys v_rms² = velocity² + dispersion². Undefined moments
+    have NaN values. Use a common centre, viewing direction and velocity frame
+    before combining or comparing maps.
+
+    Examples
+    --------
+    Use a stellar snapshot sim at x = [0.25, 0.75, 1.5] kpc with y = z = 0.5 kpc
+    and masses [1, 3, 5] Msol. All particles move along +z at 1 km/s.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins.kinematics import KinematicsResult
+    >>> from pynbodyext.calculate import Bin1D
+    >>> x = Bin1D("x", edges=[0, 1, 2])
+    >>> y = Bin1D("y", edges=[0, 1])
+    >>> out = (x @ y).kinematics()(sim)
+    >>> assert isinstance(out, KinematicsResult)
+    >>> np.testing.assert_allclose(out.velocity, 1)
+    >>> np.testing.assert_allclose(out.dispersion, 0)
+    """
 
     x_axis: str
     y_axis: str
@@ -148,10 +214,74 @@ def _matrix(values: np.typing.ArrayLike, name: str) -> tuple[tuple[Any, ...], ..
 class KinematicsPost(Post["SavedBins", KinematicsResult], name="projected_kinematics", version=1):
     """Merge detached velocity distributions and measure centred apertures.
 
-    Supply an odd, nonnegative PSF in image order and/or integer group
-    labels in image order. Labels of -1 exclude pixels. Mixing preserves
-    the original count and accounts for both internal dispersion and the
-    velocity differences between pixels. Bare aperture radii use kpc.
+    Centre and orient the particles before creating a Cartesian plane.
+    Use grid.select(*op.requires) to save the count, weight, line-of-sight
+    velocity and dispersion needed by op.apply. Positive velocity points
+    along the remaining Cartesian axis. A saved set fixes the tracer and
+    systemic velocity while allowing different apertures and pixel mixing.
+
+    Parameters
+    ----------
+    weight_field : str, optional
+        Nonnegative particle weight field, default mass.
+    band : str or None, optional
+        Use stellar luminosity weights proportional to 10**(-0.4 * magnitude).
+        Select only stars and leave weight_field at its default.
+    systemic_velocity : float or str, optional
+        Velocity subtracted from the line-of-sight component, in km/s for
+        bare numbers. The default is zero.
+    apertures : array-like, optional
+        Positive semimajor radii in kpc or compatible lengths. By default
+        use the aperture reaching the most distant pixel centre.
+    axis_ratio : float, optional
+        Minor-to-major axis ratio in (0, 1], default one.
+    pa_deg : float, optional
+        Major-axis angle in degrees from the first grid axis toward the second.
+    psf : array-like, optional
+        Nonnegative point-spread kernel with odd dimensions in image order.
+    bin_num : array-like, optional
+        Integer group labels in image order. A label of -1 excludes a pixel.
+
+    Returns
+    -------
+    KinematicsResult
+        Applying the operation to SavedBins returns velocity, dispersion and
+        v_rms maps in km/s in bin order, original particle counts and aperture
+        statistics. Undefined ratios and unconstrained angles are NaN.
+
+    See Also
+    --------
+    pynbodyext.properties.ProjectedKinematics : Measure a live particle selection.
+    pynbodyext.properties.combine_kinematics : Mix existing moment maps directly.
+
+    Notes
+    -----
+    Mix the point-spread kernel before grouping. The combined variance is
+    the weighted mean of the internal variances plus the weighted variance
+    of pixel velocities. Apertures include positive-weight pixel centres
+    inside or on the ellipse. For weight F, projected circular radius R,
+    mean velocity V and dispersion σ, lambda_r is the sum of F R |V| divided
+    by the sum of F R sqrt(V² + σ²). This estimate uses pixel centres without
+    partial-pixel area corrections.
+
+    Examples
+    --------
+    Combining two equally weighted cold streams produces finite dispersion.
+
+    >>> import numpy as np
+    >>> import pynbody
+    >>> from pynbody.array import SimArray
+    >>> from pynbodyext.calculate import Bin1D, KinematicsPost
+    >>> stars = pynbody.new(star=2)
+    >>> stars["pos"] = SimArray([[-0.5, 0, 0], [0.5, 0, 0]], "kpc")
+    >>> stars["vel"] = SimArray([[0, 0, -2.], [0, 0, 2.]], "km s^-1")
+    >>> stars["mass"] = SimArray([1., 1.], "Msol")
+    >>> plane = Bin1D("x", edges=[-1, 0, 1]) @ Bin1D("y", edges=[-1, 1])
+    >>> op = KinematicsPost(bin_num=[[0, 0]], apertures=[1.])
+    >>> saved = plane(stars).select(*op.requires)
+    >>> result = op.apply(saved)
+    >>> assert np.allclose(result.velocity, 0.) and np.allclose(result.dispersion, 2.)
+    >>> assert result.apertures["lambda_r"][0] == 0
     """
 
     weight_field: str = "mass"
@@ -175,11 +305,13 @@ class KinematicsPost(Post["SavedBins", KinematicsResult], name="projected_kinema
 
     @property
     def requires(self) -> tuple[_Column, ...]:
+        """List the count, tracer weight and velocity moment queries for this kinematic measurement."""
         return kinematics(
             weight_field=self.weight_field, band=self.band, systemic_velocity=self.systemic_velocity
         ).required
 
     def process(self, value: BinValue) -> KinematicsResult:
+        """Measure aperture kinematics from detached count, weight, velocity and dispersion maps."""
         if not isinstance(value, BinValue) or not isinstance(getattr(value, "conversion_context", None), dict):
             raise TypeError("KinematicsPost consumes detached fields. Use grid.select(*op.requires).")
         grid = cast("SavedBins", value)

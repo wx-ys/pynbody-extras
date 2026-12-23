@@ -68,22 +68,147 @@ class GasProjectionQueries:
 
     @property
     def optical_depth(self) -> BinQuery[BinsArray]:
+        """Request the Thomson optical depth of the projected gas.
+
+        Returns
+        -------
+        BinQuery
+            Select a dimensionless field in grid axis order.
+
+        Notes
+        -----
+        For physical pixel area A, tau = sigma_T sum(n_e V) / A, with
+        V = mass / rho. Each particle contributes to its centre pixel.
+        The shared SZ calculation uses gas electron density, temperature
+        and velocity along the omitted Cartesian axis. Empty pixels give zero.
+
+        Examples
+        --------
+        Use a live gas grid with one particle of volume 2 cm^3 at
+        n_e = 3 cm^-3 in a 2 cm^2 pixel and one empty pixel.
+
+        >>> import numpy as np
+        >>> maps = grid.queries.gas_projection()
+        >>> tau = grid[maps.optical_depth]
+        >>> np.testing.assert_allclose(tau, [[3 * 6.6524587321e-25], [0]])
+        """
         return self._select("optical_depth")
 
     @property
     def compton_y(self) -> BinQuery[BinsArray]:
+        """Request the projected thermal Sunyaev-Zeldovich Compton y parameter.
+
+        Returns
+        -------
+        BinQuery
+            Select a dimensionless field in grid axis order.
+
+        Notes
+        -----
+        For physical pixel area A and gas volume V = mass / rho,
+        y = sigma_T k_B sum(n_e T V) / (m_e c^2 A). The shared SZ
+        calculation also reads the line-of-sight velocity. Empty pixels
+        give zero. In an isothermal pixel y scales directly with tau.
+
+        Examples
+        --------
+        Use a live gas grid with electron density and velocity.
+        Set the gas temperature to 1e6 K.
+
+        >>> import numpy as np
+        >>> from pynbody import units
+        >>> maps = grid.queries.gas_projection()
+        >>> y = grid[maps.compton_y]
+        >>> factor = units.k.in_units("erg K^-1") * 1e6 / (units.m_e.in_units("g") * units.c.in_units("cm s^-1")**2)
+        >>> np.testing.assert_allclose(y, np.asarray(grid[maps.optical_depth]) * factor)
+        """
         return self._select("compton_y")
 
     @property
     def ksz_delta_t_over_t(self) -> BinQuery[BinsArray]:
+        """Request the fractional temperature shift from the kinetic Sunyaev-Zeldovich effect.
+
+        Returns
+        -------
+        BinQuery
+            Select a dimensionless field in grid axis order.
+
+        Notes
+        -----
+        Delta T / T = -sigma_T sum(n_e V v_los) / (c A), with gas
+        volume V = mass / rho and physical pixel area A. Positive velocity
+        along the omitted Cartesian axis gives a decrement. Use velocities
+        in the intended frame. The shared SZ calculation also reads gas
+        temperature. Empty pixels give zero.
+
+        Examples
+        --------
+        Use a live x,y gas grid with electron density, temperature and
+        uniform positive z velocity of 30 km/s.
+
+        >>> import numpy as np
+        >>> from pynbody import units
+        >>> maps = grid.queries.gas_projection()
+        >>> shift = grid[maps.ksz_delta_t_over_t]
+        >>> np.testing.assert_allclose(shift, -np.asarray(grid[maps.optical_depth]) * 30 / units.c.in_units("km s^-1"))
+        """
         return self._select("ksz_delta_t_over_t")
 
     @property
     def xray_luminosity(self) -> BinQuery[BinsArray]:
+        """Request the source-frame X-ray luminosity in each projected pixel.
+
+        Returns
+        -------
+        BinQuery
+            Select a field in grid axis order with units of erg s^-1.
+
+        Notes
+        -----
+        Sum epsilon V over gas particles whose centres fall in the pixel,
+        where V = mass / rho. Supply band emissivity epsilon or compute it
+        as n_e n_H Lambda from physical number densities and a supplied
+        coefficient in erg cm^3 s^-1. Empty pixels give zero.
+
+        Examples
+        --------
+        Use a live gas grid with one 2 cm^3 particle, n_e = 3 cm^-3,
+        n_H = 2 cm^-3 and band coefficient 2 erg cm^3 s^-1.
+
+        >>> import numpy as np
+        >>> maps = grid.queries.gas_projection(sz=False, xray_coefficient_field="band")
+        >>> power = grid[maps.xray_luminosity]
+        >>> np.testing.assert_allclose(power.in_units("erg s^-1"), [[24], [0]])
+        """
         return self._select("xray_luminosity")
 
     @property
     def xray_surface_brightness(self) -> BinQuery[BinsArray]:
+        """Request the source-frame X-ray surface brightness of the selected gas.
+
+        Returns
+        -------
+        BinQuery
+            Select a field in grid axis order with units of erg s^-1 cm^-2 sr^-1.
+
+        Notes
+        -----
+        For isotropic optically thin emission, divide the band luminosity
+        sum(epsilon mass / rho) by 4 pi A, with A the physical pixel area
+        in cm^2. Empty pixels give zero. Absorption and cosmological
+        dimming are excluded.
+
+        Examples
+        --------
+        Use a live gas grid with one 2 cm^3 particle of emissivity
+        12 erg s^-1 cm^-3 in a 2 cm^2 pixel and one empty pixel.
+
+        >>> import numpy as np
+        >>> maps = grid.queries.gas_projection(sz=False, emissivity_field="epsilon")
+        >>> brightness = grid[maps.xray_surface_brightness]
+        >>> intensity = brightness.in_units("erg s^-1 cm^-2 sr^-1")
+        >>> np.testing.assert_allclose(intensity, [[3 / np.pi], [0]])
+        """
         return self._select("xray_surface_brightness")
 
 
@@ -272,6 +397,47 @@ def covering_fraction(
     are in cm^-2 and radii in kpc. Masks use bin order. Finite measured zeros
     count as valid area. Optional opposing sectors are measured in degrees
     from the first coordinate towards the second.
+
+    Parameters
+    ----------
+    result : Field2D or mapping
+        Column map in bin order, with x_edges, y_edges and pixel_area.
+    threshold : scalar
+        Inclusive column cut in cm^-2.
+    radial_edges : array-like
+        Increasing annular boundaries about the origin in kpc.
+    mask : ndarray of bool, optional
+        True selects observed pixels, with the column shape.
+    pa_deg : float, optional
+        Sector centre angle measured from x toward y.
+    half_angle_deg : float, optional
+        Half-width of each opposing sector. 90 uses all azimuths.
+
+    Returns
+    -------
+    dict of SimArray
+        valid_area and covered_area in kpc² and their dimensionless covering_fraction,
+        with radial_edges and threshold. No valid area yields NaN.
+
+    See Also
+    --------
+    ColumnDensity : Project a species into a column map.
+    pynbodyext.calculate.bins.gas_maps.ColumnCoverage : Attach coverage to a field plan.
+
+    Notes
+    -----
+    Assign whole pixels by centre to [R_i, R_{i+1}). Divide the sum of
+    valid areas with N >= threshold by the sum of all valid areas.
+    Discard nonfinite values. Sectors exclude the undefined azimuth at R=0.
+
+    Examples
+    --------
+    >>> from pynbody.array import SimArray as A
+    >>> from pynbodyext.properties import covering_fraction
+    >>> result = dict(x_edges=A([0, 1, 3], "kpc"), y_edges=A([0, 1], "kpc"),
+    ...               column_density=A([[0], [3]], "cm^-2"), pixel_area=A([[1], [2]], "kpc^2"))
+    >>> round(float(covering_fraction(result, 3, [0, 4])["covering_fraction"][0]), 3)
+    0.667
     """
     if isinstance(result, Field2D):
         grid = result._require_grid("covering_fraction")
@@ -283,7 +449,53 @@ def covering_fraction(
 
 @dataclass(frozen=True)
 class ColumnCoverage(Post[Field2D, dict[str, SimArray]], name="covering_fraction"):
-    """Covering fraction of one live or stored column map in native bin order."""
+    """Measure annular area coverage from a live or stored column-density field.
+
+    Parameters
+    ----------
+    threshold : scalar
+        Inclusive lower limit, bare in cm^-2.
+    radial_edges : array-like
+        Increasing radial boundaries in kpc around the origin.
+    mask : Boolean array, optional
+        True for observed pixels in native bin order.
+    pa_deg : float, default 0
+        Sector angle from the first axis toward the second, in degrees.
+    half_angle_deg : float, default 90
+        Half-width of each opposing sector in degrees.
+
+    Returns
+    -------
+    dict
+        Applying to a Field2D yields covered_area and valid_area in kpc² and
+        dimensionless covering_fraction per annulus.
+
+    See Also
+    --------
+    covering_fraction : Apply the same cut to an existing projection.
+
+    Notes
+    -----
+    Divide the area meeting threshold by the measured area of each selected
+    region. A finite zero is a measurement. No observed area gives NaN. Use a
+    bin-order mask even when displaying a transposed image.
+
+    Examples
+    --------
+    Use a stellar snapshot sim at x = [0.25, 0.75, 1.5] kpc with y = z = 0.5 kpc
+    and masses [1, 3, 5] Msol.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins.gas_maps import ColumnCoverage
+    >>> from pynbodyext.calculate import Bin1D
+    >>> x = Bin1D("x", edges=[0, 1, 2])
+    >>> y = Bin1D("y", edges=[0, 1])
+    >>> from pynbody.array import SimArray
+    >>> from pynbodyext.calculate import Field2D
+    >>> field = Field2D((x @ y)(sim), SimArray([[1.0], [3.0]], "cm^-2"))
+    >>> out = ColumnCoverage(2, [0, 2]).apply(field)
+    >>> np.testing.assert_allclose(out["covering_fraction"], [0.5])
+    """
 
     family = "field"
     threshold: Any
@@ -303,6 +515,7 @@ class ColumnCoverage(Post[Field2D, dict[str, SimArray]], name="covering_fraction
             object.__setattr__(self, "mask", tuple(map(tuple, mask.tolist())))
 
     def process(self, value: Field2D) -> dict[str, SimArray]:
+        """Measure the area fraction meeting the column threshold in each selected annulus or sector."""
         if not isinstance(value, Field2D):
             raise TypeError("ColumnCoverage requires a measured 2-D column field.")
         return covering_fraction(

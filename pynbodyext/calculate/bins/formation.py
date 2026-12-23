@@ -179,7 +179,10 @@ def star_formation(
     time_field: str = "tform",
     now: float | str | None = None,
 ) -> StarFormationQueries:
-    """Request projected star formation. Bare times use Gyr, gas SFR needs gas_sfr_field."""
+    """Request projected star formation.
+
+    Bare times use Gyr, gas SFR needs gas_sfr_field.
+    """
     settings = _Options(
         window=_scalar(window, "Gyr", "window"),
         gas_sfr_field=gas_sfr_field,

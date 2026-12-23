@@ -91,6 +91,18 @@ class DynamicParamSpec:
         available.
     optional_units : bool, default: True
         If true, unit conversion is skipped when the field has no units.
+
+    Notes
+    -----
+    An explicit target takes precedence over the units of the named simulation field.
+    With optional units enabled and neither source available, the resolver leaves the
+    value unchanged. Verify the physical convention for bare numerical inputs.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate import DynamicParamSpec, ParamSpec
+    >>> spec = ParamSpec("velocity", "dynamic", field_name="vel")
+    >>> assert spec.as_dynamic_param_spec() == DynamicParamSpec(field_name="vel")
     """
 
     field_name: str | None = None
@@ -99,7 +111,33 @@ class DynamicParamSpec:
 
 
 def dynamic_value_signature(value: Any) -> Any:
-    """Return a stable signature fragment for a dynamic parameter value."""
+    """Describe a dynamic parameter for comparison within a calculation.
+
+    Parameters
+    ----------
+    value : object
+        Scalar, array, calculator or nested parameter container.
+
+    Returns
+    -------
+    object
+        Recursive fragment incorporating calculator signatures. Arrays with
+        at most 16 elements include values. Larger arrays use object identity
+        and are specific to the current process.
+
+    Notes
+    -----
+    The comparison sorts mapping entries by the representation of each key and treats
+    lists and tuples alike. For arrays above 16 elements the identity component survives
+    in-place edits. Keep those arrays fixed while relying on the signature.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.params.resolution import dynamic_value_signature
+    >>> dynamic_value_signature(np.array([1, 2]))
+    ('array', (2,), (1, 2))
+    """
     signature: Any
 
     if isinstance(value, CalculatorNode):
@@ -127,7 +165,27 @@ def dynamic_value_signature(value: Any) -> Any:
 
 
 def dynamic_value_dependencies(value: Any) -> list[CalculatorBase[Any, Any]]:
-    """Return calculator dependencies nested inside a dynamic value."""
+    """Return calculator dependencies nested inside a dynamic value.
+
+    Returns
+    -------
+    list
+        Calculator nodes in traversal order through mapping values, tuples and
+        lists. Repeated references appear once per occurrence.
+
+    Notes
+    -----
+    Traversal follows mapping values and items of lists and tuples without invoking
+    callables. Mapping keys are excluded. The resulting list preserves repeated
+    references, so its length can exceed the number of distinct computations.
+
+    Examples
+    --------
+    >>> from pynbodyext.properties import ParamSum
+    >>> from pynbodyext.calculate.params.resolution import dynamic_value_dependencies
+    >>> mass = ParamSum("mass")
+    >>> assert dynamic_value_dependencies({"inputs": [1, mass]})[0] is mass
+    """
     if isinstance(value, CalculatorNode):
         return [cast("CalculatorBase[Any, Any]", value)]
     if isinstance(value, Mapping):
@@ -144,36 +202,124 @@ def dynamic_value_dependencies(value: Any) -> list[CalculatorBase[Any, Any]]:
 
 
 class ValueResolver(Protocol):
-    @property
-    def active_sim(self) -> Any | None: ...
+    """Supply an active simulation and a public calculator value for a dynamic argument.
 
-    def calculator_value(self, node: CalculatorBase[Any, TPublic]) -> TPublic: ...
+    See Also
+    --------
+    RuntimeValueResolver : Share an existing execution context.
+    StandaloneValueResolver : Resolve independent values outside a graph.
+
+    Notes
+    -----
+    Implement active_sim and calculator_value together so callable and
+    calculator inputs refer to the same selection and coordinate frame.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> from pynbodyext.properties import ParamSum
+    >>> sim = pynbody.new(2)
+    >>> sim["mass"] = [2., 4.]
+    >>> calc = ParamSum("mass")
+    >>> from pynbodyext.calculate.params import ValueResolver, StandaloneValueResolver
+    >>> def measure(resolver: ValueResolver):
+    ...     return resolver.calculator_value(calc) / len(resolver.active_sim)
+    >>> assert float(measure(StandaloneValueResolver(sim))) == 3
+    """
+    @property
+    def active_sim(self) -> Any | None:
+        """Provide the particle view available for dynamic parameter resolution, if any."""
+        ...
+
+    def calculator_value(self, node: CalculatorBase[Any, TPublic]) -> TPublic:
+        """Resolve a calculator dependency to the public value used as a parameter."""
+        ...
 
 
 @dataclass(slots=True)
 class RuntimeValueResolver:
+    """Resolve dynamic inputs through a running calculator graph.
+
+    Attributes
+    ----------
+    ctx : ExecutionContext
+        Execution state that evaluates calculator dependencies.
+    input : NodeInput
+        Current selection and coordinate frame.
+    edge : tuple of str or None
+        Optional location of this dependency in the graph.
+
+    Notes
+    -----
+    Calculator parameters are evaluated through the same context and NodeInput as the
+    requesting operation. This keeps the frame, selection and eligible cache entries
+    consistent. The edge records where the dependency occurs.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> from pynbodyext.properties import ParamSum
+    >>> sim = pynbody.new(2)
+    >>> sim["mass"] = [2., 4.]
+    >>> calc = ParamSum("mass")
+    >>> from pynbodyext.calculate import EvalEngine, ExecutionContext, NodeInput, RunOptions
+    >>> from pynbodyext.calculate.params import RuntimeValueResolver
+    >>> ctx = ExecutionContext(sim, ("session", id(sim)), "demo", RunOptions(), EvalEngine())
+    >>> resolver = RuntimeValueResolver(ctx, NodeInput(sim, sim))
+    >>> assert float(resolver.calculator_value(calc)) == 6
+    """
     ctx: ExecutionContext
     input: NodeInput
     edge: tuple[str, ...] | None = None
 
     @property
     def active_sim(self) -> Any:
+        """Return the current node input's active particle view."""
         return self.input.active_sim
 
     def calculator_value(self, node: CalculatorBase[Any, TPublic]) -> TPublic:
+        """Resolve a calculator parameter through the current execution context and dependency edge."""
         return self.ctx.public_value(node, self.input, edge=self.edge)
 
 
 @dataclass(slots=True)
 class StandaloneValueResolver:
+    """Evaluate dynamic arguments against a supplied snapshot outside the current graph.
+
+    Attributes
+    ----------
+    sim : SimSnap or None
+        Active simulation. Required for calculator or callable evaluation.
+    options : RunOptions or None
+        Options passed to the independent calculator evaluation.
+
+    Notes
+    -----
+    A calculator argument starts an independent value request with the supplied options.
+    It cannot inherit an enclosing graph's active selection. Supply the intended view
+    explicitly, including any required frame changes.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> from pynbodyext.properties import ParamSum
+    >>> sim = pynbody.new(2)
+    >>> sim["mass"] = [2., 4.]
+    >>> calc = ParamSum("mass")
+    >>> from pynbodyext.calculate.params import StandaloneValueResolver
+    >>> resolver = StandaloneValueResolver(sim)
+    >>> assert float(resolver.calculator_value(calc)) == 6
+    """
     sim: Any | None
     options: RunOptions | None = None
 
     @property
     def active_sim(self) -> Any | None:
+        """Return the snapshot supplied for standalone parameter resolution, if any."""
         return self.sim
 
     def calculator_value(self, node: CalculatorBase[Any, TPublic]) -> TPublic:
+        """Evaluate a calculator parameter on the supplied snapshot with the standalone run options."""
         if self.sim is None:
             raise ValueError("calculator-valued parameters require sim")
         return node.value(self.sim, options=self.options)
@@ -257,6 +403,46 @@ def resolve_value_for(
     allow_callable: bool = True,
     coerce_unit_string: bool = False,
 ) -> Any:
+    """Resolve a literal, callable or calculator with a chosen simulation and unit policy.
+
+    Parameters
+    ----------
+    resolver : ValueResolver
+        Provider of the current simulation and dependency values.
+    value : object
+        Parameter to evaluate once before unit conversion.
+    field_name : str, optional
+        Simulation field supplying the default target units.
+    target_units : unit-like, optional
+        Explicit units taking precedence over the simulation field.
+    optional_units : bool
+        Allow absent field units when no explicit target is provided.
+    allow_calculator, allow_callable : bool
+        When no simulation exists, False keeps the corresponding input unevaluated.
+    coerce_unit_string : bool
+        Parse a string as a pynbody unit before conversion.
+
+    Returns
+    -------
+    object
+        Resolved value, possibly converted into the target unit system.
+
+    See Also
+    --------
+    resolve_dynamic_value : Bind a running context to this operation.
+
+    Notes
+    -----
+    A runtime callable with at least two required positional arguments
+    receives context and input. Ordinary callables receive the simulation.
+    Callable evaluation may have side effects. Use only trusted functions.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate.params import StandaloneValueResolver, resolve_value_for
+    >>> standalone = StandaloneValueResolver(None)
+    >>> assert resolve_value_for(standalone, 4.0) == 4.0
+    """
     if isinstance(value, CalculatorNode):
         if resolver.active_sim is None and not allow_calculator:
             return value
@@ -285,6 +471,47 @@ def resolve_dynamic_value(
     target_units: Any | None = None,
     optional_units: bool = True,
 ) -> Any:
+    """Evaluate one dynamic parameter in the active calculation frame and convert its units.
+
+    Parameters
+    ----------
+    ctx : ExecutionContext
+        Current runtime, including shared dependency results.
+    input : NodeInput
+        View used to evaluate dynamic arguments.
+    value : object
+        Literal, calculator or callable to resolve.
+    field_name : str, optional
+        Simulation field supplying the default target units.
+    target_units : unit-like, optional
+        Explicit units taking precedence over the simulation field.
+    optional_units : bool
+        Allow absent field units when no explicit target is provided.
+
+    Returns
+    -------
+    object
+        Public value after optional conversion.
+
+    See Also
+    --------
+    resolve_value_for : Use the same conversion outside the running graph.
+
+    Notes
+    -----
+    Resolve a calculator to its public value or invoke the callable in the active frame
+    before converting units. A unit-bearing scalar converts to the requested units using
+    the snapshot context. A bare number carries no unit information for the resolver to
+    convert.
+
+    Examples
+    --------
+    With an active execution context ctx and its NodeInput named node_input,
+
+    >>> from pynbodyext.calculate import resolve_dynamic_value
+    >>> value = resolve_dynamic_value(ctx, node_input, 5.0)
+    >>> assert value == 5.0
+    """
     return resolve_value_for(
         RuntimeValueResolver(ctx, input),
         value,

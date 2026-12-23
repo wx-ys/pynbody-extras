@@ -145,7 +145,10 @@ def spectroscopy(
     xray_coefficient_field: str | None = None,
     emissivity_field: str | None = None,
 ) -> SpectroscopicQueries:
-    """Select gas at [min_temperature, max_temperature) in K. Use two Cartesian axes."""
+    """Select gas at [min_temperature, max_temperature) in K.
+
+    Use two Cartesian axes.
+    """
     settings = _Options(
         min_temperature=_scalar(min_temperature, "K", "min_temperature"),
         max_temperature=None if max_temperature is None else _scalar(max_temperature, "K", "max_temperature"),

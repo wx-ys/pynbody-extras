@@ -58,6 +58,33 @@ def population_rgb(
 ) -> SimArray:
     """Synthesize intrinsic spectral luminosities for three AB bands in RGB order.
 
+    Parameters
+    ----------
+    age : array_like
+        Nonnegative stellar ages in years.
+    metallicity : array_like
+        Absolute metal mass fractions Z from zero to one.
+    initial_mass : array_like
+        Initial stellar mass per population in Msol.
+    bands : Sequence[str], default ('i', 'r', 'g')
+        Three AB band names in red, green, blue display order.
+    table : SSPTable, optional
+        Calibrated table. Omit to use pynbody's current population table.
+    bounds : Literal['clip', 'raise'], default 'clip'
+        Clip with a warning or use 'raise' to reject extrapolation.
+
+    Returns
+    -------
+    SimArray
+        Intrinsic spectral luminosity in erg/s/Hz, shape (N, 3), in the requested
+        band order.
+
+    See Also
+    --------
+    StellarLayer : Attach positions to appropriately scaled signals.
+
+    Notes
+    -----
     Each particle represents one coeval population. Supply matched 1-D
     vectors of stellar ages in years, absolute metal mass fractions Z in
     [0, 1], and stellar masses at formation in Msol. Pynbody arrays with
@@ -74,6 +101,21 @@ def population_rgb(
     The (N, 3) result is rest-frame L_nu in erg/s/Hz before foreground
     extinction or distance dimming. The AB normalization is the table's
     zero-magnitude flux density multiplied by 4 pi (10 pc)^2.
+
+    For each band multiply the AB zero-magnitude luminosity by the initial mass in
+    solar units and by 10 raised to minus 0.4 times the tabulated magnitude.
+
+    Examples
+    --------
+    Use a calibrated zero-magnitude AB table to check linearity in initial mass.
+
+    >>> from pynbodyext.imaging.volume import population_rgb
+    >>> import numpy as np
+    >>> from pynbody.analysis.luminosity import SSPTable
+    >>> bands = {k: np.zeros((2, 2)) for k in "irg"}
+    >>> table = SSPTable([6.0, 8.0], [-4.0, -2.0], bands, is_ab_system=True)
+    >>> light = population_rgb([1e7, 1e7], [0.001, 0.001], [1, 2], table=table, bounds="raise")
+    >>> assert np.all(light[0] > 0) and np.allclose(light[1], 2 * light[0])
     """
     if bounds not in ("raise", "clip"):
         raise ValueError("Choose bounds='clip' or bounds='raise'.")

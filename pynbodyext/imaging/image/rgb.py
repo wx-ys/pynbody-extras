@@ -14,10 +14,50 @@ from ._arrays import bin_centers, checked_edges, edges_are_uniform, pixel_width,
 class RGBImage:
     """A uniform RGB or RGBA image in detector order [y, x, channel].
 
+    Attributes
+    ----------
+    data : array_like
+        RGB or RGBA samples with shape (ny, nx, 3 or 4).
+    extent : tuple[float, float, float, float] | None, optional
+        Uniform pixel bounds (xmin, xmax, ymin, ymax).
+    x_edges : ndarray | None, optional
+        Increasing x boundaries, one more than the number of columns.
+    y_edges : ndarray | None, optional
+        Increasing y boundaries, one more than the number of rows.
+    x_units : Any, optional
+        Physical unit on the corresponding detector axis.
+    y_units : Any, optional
+        Physical unit on the corresponding detector axis.
+    x_label : str | None, optional
+        Human-readable detector axis label.
+    y_label : str | None, optional
+        Human-readable detector axis label.
+    conversion_context : dict[str, float]
+        Optional factors for physical unit conversion.
+
+    See Also
+    --------
+    ImageData : Retain scalar measurements and unit-aware processing.
+
+    Notes
+    -----
     Supply uint8 channels or finite floating values in [0, 1], with straight
     alpha for RGBA. The data retain their original colours. The spatial
     shape, extent, pixel centres and axis units follow ImageData. Without
     edges the lower left pixel is centred at (0.5, 0.5).
+
+    The last axis encodes colour, while the first two axes give detector rows and
+    columns. Retain the source maps for quantitative comparisons. An RGB image can
+    be registered in physical coordinates independently of its display colours.
+
+    Examples
+    --------
+    Keep three columns and two rows of RGBA pixels.
+
+    >>> from pynbodyext.imaging.image import RGBImage
+    >>> import numpy as np
+    >>> rgb = RGBImage(np.ones((2, 3, 4)))
+    >>> assert rgb.data.shape == (2, 3, 4)
     """
 
     data: np.ndarray
@@ -62,14 +102,17 @@ class RGBImage:
 
     @property
     def uniform(self) -> bool:
+        """Report the uniform pixel spacing guaranteed by the RGB image geometry."""
         return True
 
     @property
     def x_centers(self) -> np.ndarray:
+        """Return horizontal pixel centres in detector column order."""
         return bin_centers(self.x_edges, self.shape[1])
 
     @property
     def y_centers(self) -> np.ndarray:
+        """Return vertical pixel centres in detector row order."""
         return bin_centers(self.y_edges, self.shape[0])
 
     @property

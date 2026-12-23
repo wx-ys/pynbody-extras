@@ -55,7 +55,33 @@ _MAX_NPY_HEADER_SIZE = 1024 * 1024
 def external_outputs(
     data: dict[str, Any], path: tuple[str, ...] = ()
 ) -> Iterator[tuple[tuple[str, ...], dict[str, Any]]]:
-    """Find external product descriptors in a result without touching files."""
+    """Find external product descriptors in a result without touching files.
+
+    Parameters
+    ----------
+    data : dict
+        Codec-encoded result. Only string-keyed dictionary entries are traversed.
+    path : tuple of str
+        Prefix to prepend to discovered paths.
+
+    Yields
+    ------
+    tuple
+        Key path and encoded visualization descriptor. File presence and
+        integrity require a separate check.
+
+    Notes
+    -----
+    Traversal descends through string-keyed entries in encoded dictionaries and stops at
+    each viz_hdf5_v1 envelope. Each yielded path identifies a logical output. Resolution
+    of the file and verification of its contents are separate operations.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate.store.codec import external_outputs
+    >>> product = {"__kind": "viz_hdf5_v1"}
+    >>> assert list(external_outputs(product)) == [((), product)]
+    """
     if data.get("__kind") == "viz_hdf5_v1":
         yield path, data
     elif data.get("__kind") == "dict":
@@ -140,6 +166,15 @@ class ValueCodec:
     tuple-key format stores their literal text; nonliteral representations
     (such as ``(nan,)`` or a custom object's repr) raise :class:`ValueError`
     during decoding rather than silently changing the key's identity.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from pynbody.array import SimArray
+    >>> from pynbodyext.calculate import ValueCodec
+    >>> codec = ValueCodec(portable_only=True)
+    >>> decoded = codec.decode(codec.encode(SimArray([1., 2.], "kpc")))
+    >>> assert np.allclose(decoded.in_units("pc"), [1000, 2000])
     """
 
     def __init__(
@@ -158,7 +193,10 @@ class ValueCodec:
         return self._encode(value)
 
     def encode_result(self, value: Any) -> dict[str, Any]:
-        """Encode at the store boundary. Only this hook may create external data files."""
+        """Encode at the store boundary.
+
+        Only this hook may create external data files.
+        """
         return self.encode(value)
 
     def decode(self, data: dict[str, Any]) -> Any:

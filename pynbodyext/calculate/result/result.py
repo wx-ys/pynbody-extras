@@ -99,7 +99,39 @@ T = TypeVar("T")
 
 @dataclass(slots=True, repr=False)
 class ValueSummary(InfoView):
-    """Compact description of a runtime value."""
+    """Compact description of a runtime value.
+
+    Attributes
+    ----------
+    python_type : str
+        Python type recorded for the measured value.
+    shape : tuple[int, ...] or None
+        Array dimensions when available.
+    dtype : str or None
+        Array element type when available.
+    units : str or None
+        Unit label, if present.
+    preview : str or None
+        Abbreviated display of the value.
+
+    Notes
+    -----
+    The preview may be truncated. Use the measured value or a pinned result
+    for numerical operations.
+
+    Examples
+    --------
+    Use a two-star snapshot sim with masses 1 and 3 Msol. Read retained metadata
+    under summary recording and use the public result for arithmetic.
+
+    >>> from pynbodyext.calculate.result.result import ValueSummary
+    >>> from pynbodyext.properties import ParamSum
+    >>> result = ParamSum("mass").record("summary").run(sim)
+    >>> summary = result.root.record.value_summary
+    >>> assert isinstance(summary, ValueSummary)
+    >>> assert summary.python_type and summary.units
+    >>> assert float(result.value.in_units("Msol")) == 4
+    """
 
     python_type: str
     shape: tuple[int, ...] | None = None
@@ -122,7 +154,36 @@ class ValueSummary(InfoView):
 
 @dataclass(slots=True, repr=False)
 class ErrorInfo(InfoView):
-    """Structured error information captured during evaluation."""
+    """Structured error information captured during evaluation.
+
+    Attributes
+    ----------
+    error_type : str
+        Exception type label.
+    message : str
+        Original diagnostic message.
+    phase : str or None
+        Failing phase when identified.
+    traceback_text : str or None
+        Formatted exception trace when captured.
+
+    Notes
+    -----
+    Review errors before using a partial pipeline output. A failed calculation
+    and a scientific non-detection have different meanings.
+
+    Examples
+    --------
+    Use a two-star snapshot sim with masses 1 and 3 Msol. Inspect a collected
+    failure through the result node before deciding how to handle it.
+
+    >>> from pynbodyext.calculate.result.result import ErrorInfo
+    >>> from pynbodyext.properties import ParamSum
+    >>> result = ParamSum("missing_example_field").run(sim, errors="collect")
+    >>> error = result.root.run.error
+    >>> assert isinstance(error, ErrorInfo)
+    >>> assert "missing_example_field" in error.message
+    """
 
     error_type: str
     message: str
@@ -172,7 +233,57 @@ class NodeRunState:
 
 @dataclass(slots=True)
 class ResultNode:
-    """Execution record for one evaluated calculator node."""
+    """Execution record for one evaluated calculator node.
+
+    Attributes
+    ----------
+    node_id : str
+        Identifier within this execution.
+    kind : NodeKind
+        Normalized calculator category.
+    signature : tuple[Any, ...]
+        Runtime signature for this node.
+    status : NodeStatus
+        Execution state. Check it before consuming values.
+    name : str or None
+        Optional name on the calculator.
+    display_name : str or None
+        Display label when supplied.
+    class_info : NodeClassInfo
+        Implementation metadata.
+    record : NodeRecord
+        Retained values or summaries according to the recording policy.
+    run : NodeRunState
+        Phase and execution diagnostics.
+    parent_ids : list[str]
+        All immediate parents. A shared dependency can have several.
+    children : list[str]
+        Identifiers of directly linked child nodes.
+
+    See Also
+    --------
+    ResultQuery : Traverse recorded edges without evaluating the graph.
+
+    Notes
+    -----
+    Use node_id to follow parent and child links within this run. A node can have
+    multiple parents when dependencies are shared. Inspect status and recording policy
+    before interpreting an absent value as a failed calculation.
+
+    Examples
+    --------
+    Use a two-star snapshot sim with masses 1 and 3 Msol. Inspect the execution
+    record by ID. Use the result value for the root measurement even when
+    intermediate records contain only summaries.
+
+    >>> from pynbodyext.calculate.result.result import ResultNode
+    >>> from pynbodyext.properties import ParamSum
+    >>> result = ParamSum("mass").run(sim)
+    >>> node = result.node(result.root.node_id)
+    >>> assert isinstance(node, ResultNode)
+    >>> assert node is result.root and node.kind == "property"
+    >>> assert node.run.error is None
+    """
 
     node_id: str
     kind: NodeKind
@@ -195,6 +306,7 @@ class ResultNode:
 
     @property
     def ref(self) -> str:
+        """Derive a short display reference from the final component of the node ID."""
         return f"n{self.node_id.rsplit(':', 1)[-1]}"
 
     def __repr__(self) -> str:
@@ -225,6 +337,36 @@ class ProvenanceInfo(InfoView):
     in a notebook shows the calculator hash / simulation identity / wall time
     exactly as the ``Result`` card does — in the ``rich`` card, the ``simple``
     ``<table>`` or the plain-text summary.
+
+    Attributes
+    ----------
+    calculator_signature : tuple
+        Runtime identity of the measured calculator graph.
+    sim_signature : tuple
+        Simulation identity, possibly restricted to the current process.
+    started_at : float
+        Recorded start time in seconds.
+    finished_at : float or None
+        Recorded end time in seconds when the run is complete.
+    calculator_signature_text : str or None
+        Human-readable description when available.
+    calculator_signature_hash : str or None
+        Stored calculator identity digest when available.
+
+    Examples
+    --------
+    Use a two-star snapshot sim with masses 1 and 3 Msol. Read input identity
+    separately from calculator identity. An anonymous in-memory snapshot normally
+    carries a session-only key.
+
+    >>> from pynbodyext.calculate.result.result import ProvenanceInfo
+    >>> from pynbodyext.properties import ParamSum
+    >>> result = ParamSum("mass").run(sim)
+    >>> from pynbodyext.calculate.interfaces import is_stable_sim_identity
+    >>> info = result.provenance
+    >>> assert isinstance(info, ProvenanceInfo) and info.calculator_signature
+    >>> assert not is_stable_sim_identity(info.sim_signature)
+    >>> assert info.finished_at >= info.started_at
     """
 
     calculator_signature: tuple[Any, ...]
@@ -253,7 +395,7 @@ class ProvenanceInfo(InfoView):
 class Result(Generic[T]):
     """Public result returned by :meth:`CalculatorBase.run`.
 
-    Parameters
+    Attributes
     ----------
     value : object
         Public value of the root calculator.
@@ -263,11 +405,32 @@ class Result(Generic[T]):
         All nodes evaluated during the run, keyed by node id.
     named : dict, optional
         Named nodes registered by ``keep()``, ``named()``, or pipeline outputs.
+    provenance : ProvenanceInfo or None
+        Calculator identity, simulation identity and timing when recorded.
+    errors : ErrorListView
+        Collected failures. Inspect these before consuming partial results.
+    from_store : bool
+        True for a result read from a store.
+    store_ref : RecordRef or None
+        Saved version within the current store when available.
 
     Notes
     -----
     Node ids are available for debugging but are hidden from user-facing reports
     unless ``show_ids=True`` is requested.
+
+    Examples
+    --------
+    Use a two-star snapshot sim with masses 1 and 3 Msol. Calling run retains the
+    execution graph alongside the public measurement.
+
+    >>> from pynbodyext.calculate.result.result import Result
+    >>> from pynbodyext.properties import ParamSum
+    >>> result = ParamSum("mass").run(sim)
+    >>> assert isinstance(result, Result)
+    >>> result.raise_if_errors()
+    >>> assert result.nodes[result.root.node_id] is result.root
+    >>> assert float(result.value.in_units("Msol")) == 4
     """
 
     value: T

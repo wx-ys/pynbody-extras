@@ -1,0 +1,762 @@
+{
+  "base": {
+    "entry": "pynbodyext.properties.ParamSum",
+    "input_kind": "particles",
+    "requires": "Selected particles and a summable field such as mass",
+    "check": "Check the result units and whether the selection is empty.",
+    "zh-CN": {
+      "requires": "选区内粒子及可求和的字段，如 mass",
+      "check": "检查单位和选区是否为空。"
+    }
+  },
+  "generic": {
+    "entry": "pynbodyext.properties.CenPos",
+    "input_kind": "particles",
+    "requires": "Positions and the fields required by the chosen centring method",
+    "check": "Unwrap periodic seams before taking a centre of mass.",
+    "zh-CN": {
+      "requires": "位置与所选定心方法需要的字段",
+      "check": "计算质心前先处理周期边界。"
+    }
+  },
+  "inertia": {
+    "entry": "pynbodyext.properties.InertiaTensor",
+    "input_kind": "particles",
+    "requires": "Centred positions and nonnegative mass weights",
+    "check": "Repeated eigenvalues leave principal directions ambiguous.",
+    "zh-CN": {
+      "requires": "已居中的位置和非负质量权重",
+      "check": "重根对应的主轴方向不唯一。"
+    }
+  },
+  "shape": {
+    "entry": "pynbodyext.properties.EllipsoidProfile",
+    "input_kind": "particles",
+    "requires": "Centred particles with masses and shell boundaries",
+    "check": "Inspect counts and fit convergence separately for each shell.",
+    "zh-CN": {
+      "requires": "居中后的粒子位置、质量及壳层边界",
+      "check": "逐壳检查粒子数和拟合收敛情况。"
+    }
+  },
+  "spin": {
+    "entry": "pynbodyext.properties.SpinProfile",
+    "input_kind": "particles",
+    "requires": "Positions, rest-frame velocities, masses and a reference spin",
+    "check": "A cancelled spin has no direction.",
+    "zh-CN": {
+      "requires": "位置、静止系速度、质量和参考自旋",
+      "check": "自旋抵消时方向无定义。"
+    }
+  },
+  "dynamics": {
+    "entry": "pynbodyext.properties.RotationCurve",
+    "input_kind": "particles",
+    "requires": "Mass distribution and ordered physical radii",
+    "check": "Distinguish an enclosed-mass approximation from a midplane force measurement.",
+    "zh-CN": {
+      "requires": "质量分布和有序物理半径",
+      "check": "区分包围质量近似和盘面受力估计。"
+    }
+  },
+  "bars": {
+    "entry": "pynbodyext.properties.FourierModes",
+    "input_kind": "particles",
+    "requires": "Centred face-on stellar positions and masses in rxy annuli, velocities for rates",
+    "check": "Confirm a single second harmonic before passing modes to bar_structure.",
+    "zh-CN": {
+      "requires": "居中正视恒星盘的坐标、质量和 rxy 分箱，求转速还需速度",
+      "check": "传入 bar_structure 前确认二阶模式只有一列。"
+    }
+  },
+  "bar_pattern_speed": {
+    "entry": "pynbodyext.properties.DehnenBar",
+    "input_kind": "particles",
+    "requires": "Centred face-on stars with mass and rest-frame velocity",
+    "check": "Check detected and reason. Errors condition on the selected window.",
+    "zh-CN": {
+      "requires": "居中正视的恒星、质量和静止系速度",
+      "check": "检查 detected 和 reason，误差以选定窗口为条件。"
+    }
+  },
+  "binding": {
+    "entry": "pynbodyext.properties.SelfBinding",
+    "input_kind": "particles",
+    "requires": "Isolated particles, masses, velocities, a softening choice and native gravity",
+    "check": "Check the velocity frame and thermal contribution before interpreting energy signs.",
+    "zh-CN": {
+      "requires": "孤立粒子样本、质量、速度、软化设置和原生引力模块",
+      "check": "解释能量符号前核对速度参考系和热能项。"
+    }
+  },
+  "unbinding": {
+    "entry": "pynbodyext.properties.IterativeUnbinding",
+    "input_kind": "particles",
+    "requires": "An isolated selection with positions, velocities, masses and native gravity",
+    "check": "Check iteration limits and retained membership before reusing the subset.",
+    "zh-CN": {
+      "requires": "孤立选区的位置、速度、质量和原生引力模块",
+      "check": "复用子集前检查迭代上限及保留成员。"
+    }
+  },
+  "species": {
+    "entry": "pynbodyext.properties.GasSpecies",
+    "input_kind": "particles",
+    "requires": "Gas density, hydrogen abundance and configured ionization information",
+    "check": "Distinguish number densities from mass fractions.",
+    "zh-CN": {
+      "requires": "气体密度、氢丰度和指定电离信息",
+      "check": "区分数密度和质量分数。"
+    }
+  },
+  "cgm": {
+    "entry": "pynbodyext.properties.CGMProfile",
+    "input_kind": "particles",
+    "requires": "Centred gas, mass, density, temperature and radial edges",
+    "check": "Check temperature cuts and distinguish volume and mass fractions.",
+    "zh-CN": {
+      "requires": "居中气体的质量、密度、温度和径向边界",
+      "check": "核对温度切分，区分体积和质量分数。"
+    }
+  },
+  "directional": {
+    "entry": "pynbodyext.properties.DirectionalCGM",
+    "input_kind": "particles",
+    "requires": "Centred gas, radial edges, angular directions and solid angles",
+    "check": "Inspect angular support before averaging sectors.",
+    "zh-CN": {
+      "requires": "居中气体、径向边界、角方向及立体角",
+      "check": "对扇区求平均前检查方向覆盖。"
+    }
+  },
+  "flows": {
+    "entry": "pynbodyext.properties.RadialMassFlux",
+    "input_kind": "particles",
+    "requires": "Centred positions, rest-frame velocities, mass and shell radii",
+    "check": "Inflow is negative. A shell estimate is instantaneous.",
+    "zh-CN": {
+      "requires": "已居中位置、静止系速度、质量与壳层内外半径",
+      "check": "流入为负，壳层估计反映瞬时通量。"
+    }
+  },
+  "winds": {
+    "entry": "pynbodyext.properties.WindProfile",
+    "input_kind": "particles",
+    "requires": "Gas positions, masses, velocities, radial edges and an outflow axis",
+    "check": "Verify the velocity cut and orientation of the polar cones.",
+    "zh-CN": {
+      "requires": "气体位置、质量、速度、径向边界和外流轴",
+      "check": "核对速度阈值和极锥朝向。"
+    }
+  },
+  "star_formation": {
+    "entry": "pynbodyext.properties.StarFormationHistory",
+    "input_kind": "particles",
+    "requires": "Stellar formation times, birth masses and a physical time axis",
+    "check": "Use consistent formation-time conventions and distinguish birth and surviving mass.",
+    "zh-CN": {
+      "requires": "恒星形成时间、初生质量和物理时间轴",
+      "check": "统一形成时间约定，区分初生质量和残存质量。"
+    }
+  },
+  "abundance": {
+    "entry": "pynbodyext.properties.AbundanceProfile",
+    "input_kind": "particles",
+    "requires": "Element fields, radial bins, atomic masses and a reference ratio",
+    "check": "Compare abundances only at a common normalization and weighting.",
+    "zh-CN": {
+      "requires": "元素字段、径向分箱、原子质量和参考比值",
+      "check": "仅在相同归一化与权重下比较丰度。"
+    }
+  },
+  "chemistry": {
+    "entry": "pynbodyext.properties.ChemicalEvolution",
+    "input_kind": "particles",
+    "requires": "Chosen family, elemental mass fractions and physical radial edges",
+    "check": "Check the family and the mass field used for each budget.",
+    "zh-CN": {
+      "requires": "指定粒子族、元素质量分数及物理径向边界",
+      "check": "核对各项收支所用的粒子族和质量字段。"
+    }
+  },
+  "accretion": {
+    "entry": "pynbodyext.properties.BlackHoleAccretion",
+    "input_kind": "particles",
+    "requires": "Black hole masses, accretion rates and chosen efficiencies",
+    "check": "Separate radiated power from the fraction coupled to the gas.",
+    "zh-CN": {
+      "requires": "黑洞质量、吸积率和效率设置",
+      "check": "区分辐射功率与耦合至气体的部分。"
+    }
+  },
+  "equilibrium": {
+    "entry": "pynbodyext.properties.HaloEquilibrium",
+    "input_kind": "particles",
+    "requires": "Halo mass components, gas pressure information and a baryon reference fraction",
+    "check": "Check the radial support and hydrostatic assumptions.",
+    "zh-CN": {
+      "requires": "晕物质组分、气压信息和参考重子分数",
+      "check": "检查径向覆盖和流体静力平衡假设。"
+    }
+  },
+  "freefall": {
+    "entry": "pynbodyext.properties.FreeFallProfile",
+    "input_kind": "particles",
+    "requires": "Centred mass distribution and shell boundaries",
+    "check": "Record which free-fall definition was chosen before comparing times.",
+    "zh-CN": {
+      "requires": "居中质量分布和壳层边界",
+      "check": "比较时标前记录使用的自由落体时间定义。"
+    }
+  },
+  "jeans": {
+    "entry": "pynbodyext.properties.JeansAnalysis",
+    "input_kind": "particles",
+    "requires": "Gas density, mass and a sound-speed model",
+    "check": "Compare the Jeans length and mass to the corresponding resolution scales.",
+    "zh-CN": {
+      "requires": "气体密度、质量和声速模型",
+      "check": "分别将 Jeans 长度和质量与相应分辨尺度对照。"
+    }
+  },
+  "magnetism": {
+    "entry": "pynbodyext.properties.MagneticDiagnostics",
+    "input_kind": "particles",
+    "requires": "Gas density, velocity, magnetic vector and pressure convention",
+    "check": "Confirm magnetic units before interpreting pressure ratios.",
+    "zh-CN": {
+      "requires": "气体密度、速度、磁场矢量和压强约定",
+      "check": "解释压强比前核对磁场单位。"
+    }
+  },
+  "turbulence": {
+    "entry": "pynbodyext.properties.Turbulence",
+    "input_kind": "particles",
+    "requires": "Gas phase space, sound speed and a neighbourhood definition",
+    "check": "Check neighbour support and separate bulk and random motions.",
+    "zh-CN": {
+      "requires": "气体相空间坐标、声速及邻域定义",
+      "check": "核对邻居覆盖，区分整体和随机运动。"
+    }
+  },
+  "shocks": {
+    "entry": "pynbodyext.properties.ShockDiagnostics",
+    "input_kind": "particles",
+    "requires": "Gas shock flags and any optional Mach, normal or dissipation fields",
+    "check": "These diagnostics use the supplied shock flags. Check their convention.",
+    "zh-CN": {
+      "requires": "气体激波标记，可选马赫数、法向或耗散字段",
+      "check": "诊断依赖传入的激波标记，需核实标记约定。"
+    }
+  },
+  "membership": {
+    "entry": "pynbodyext.properties.particle_membership",
+    "input_kind": "catalogue",
+    "requires": "Particle rows and per-family group offsets and lengths",
+    "check": "Use row numbers in the same family ordering as the catalogue.",
+    "zh-CN": {
+      "requires": "粒子行号和对应粒子族的分组偏移量与长度",
+      "check": "行号需与目录中该粒子族的排序一致。"
+    }
+  },
+  "crossmatch": {
+    "entry": "pynbodyext.properties.crossmatch_catalogues",
+    "input_kind": "catalogue",
+    "requires": "Two catalogues of object memberships sharing a particle ID convention",
+    "check": "Inspect overlap and ambiguous or unmatched objects.",
+    "zh-CN": {
+      "requires": "采用相同粒子编号约定的两份成员目录",
+      "check": "检查成员重叠、歧义匹配与未匹配对象。"
+    }
+  },
+  "matching": {
+    "entry": "pynbodyext.properties.stratified_sample",
+    "input_kind": "array",
+    "requires": "Aligned sample values, bin edges, per-bin quota and seed",
+    "check": "Inspect underfilled strata and preserve the seed.",
+    "zh-CN": {
+      "requires": "对齐的样本变量、分箱边界、各箱配额和种子",
+      "check": "检查样本不足的层并记录种子。"
+    }
+  },
+  "neighbours": {
+    "entry": "pynbodyext.properties.neighbour_environment",
+    "input_kind": "catalogue",
+    "requires": "Object coordinates, masses, periodic box and search radius",
+    "check": "Keep distances and box length in the same coordinate convention.",
+    "zh-CN": {
+      "requires": "天体坐标、质量、周期盒和搜索半径",
+      "check": "距离与盒长使用相同坐标约定。"
+    }
+  },
+  "environment": {
+    "entry": "pynbodyext.properties.neighbour_density",
+    "input_kind": "array",
+    "requires": "Tracer positions and a neighbour order in the selected geometry",
+    "check": "A projected neighbour density has different dimensions from a space density.",
+    "zh-CN": {
+      "requires": "示踪体位置、邻居阶数及几何选择",
+      "check": "投影邻居密度与空间密度的量纲不同。"
+    }
+  },
+  "clustering": {
+    "entry": "pynbodyext.properties.periodic_correlation",
+    "input_kind": "catalogue",
+    "requires": "Periodic tracer coordinates, separation edges and box size",
+    "check": "Check autocorrelation versus cross-correlation pair normalization.",
+    "zh-CN": {
+      "requires": "周期盒中的示踪体坐标、间距边界和盒长",
+      "check": "核对自相关与互相关各自的配对归一化。"
+    }
+  },
+  "population": {
+    "entry": "pynbodyext.properties.mass_function",
+    "input_kind": "array",
+    "requires": "Positive masses, logarithmic edges and survey volume in Mpc³",
+    "check": "State completeness and volume convention for per-dex densities.",
+    "zh-CN": {
+      "requires": "正质量、对数分箱边界及以 Mpc³ 为单位的体积",
+      "check": "报告每 dex 密度时标明完备性和体积约定。"
+    }
+  },
+  "alignment": {
+    "entry": "pynbodyext.properties.align_results",
+    "input_kind": "table",
+    "requires": "Named results, common labels and an object or coordinate alignment rule",
+    "check": "Check missing matches and coordinate tolerance before stacking.",
+    "zh-CN": {
+      "requires": "命名结果、共同标签和对象或坐标对齐规则",
+      "check": "堆叠前检查缺配及坐标容差。"
+    }
+  },
+  "assembly": {
+    "entry": "pynbodyext.properties.assembly_history",
+    "input_kind": "study",
+    "requires": "Detached main branch, scalar mass column and cosmic times in Gyr",
+    "check": "A crossing bracket depends on observed snapshots and permitted gaps.",
+    "zh-CN": {
+      "requires": "已脱离运行环境的主分支表、质量列和以 Gyr 为单位的宇宙时间",
+      "check": "穿越区间受观测快照和允许缺口约束。"
+    }
+  },
+  "evolution": {
+    "entry": "pynbodyext.properties.spin_flips",
+    "input_kind": "study",
+    "requires": "Ordered branch with spin vectors in a common frame",
+    "check": "An undefined orientation cannot support a flip claim.",
+    "zh-CN": {
+      "requires": "同一坐标系下有序分支中的自旋矢量",
+      "check": "无定义方向不能用于判断翻转。"
+    }
+  },
+  "trajectories": {
+    "entry": "pynbodyext.properties.particle_trajectories",
+    "input_kind": "table",
+    "requires": "Time-ordered particle samples with persistent IDs",
+    "check": "Treat absent IDs as missing observations.",
+    "zh-CN": {
+      "requires": "按时间排列且具有持久粒子编号的样本",
+      "check": "缺席的粒子编号按缺测处理。"
+    }
+  },
+  "track_environment": {
+    "entry": "pynbodyext.properties.trajectory_environment",
+    "input_kind": "table",
+    "requires": "Tracks and gas or grid frames indexed by snapshot",
+    "check": "Use a common physical frame and check interpolation support.",
+    "zh-CN": {
+      "requires": "轨迹和以快照为索引的气体样本或网格",
+      "check": "统一物理坐标系并核实插值覆盖。"
+    }
+  },
+  "events": {
+    "entry": "pynbodyext.properties.threshold_crossings",
+    "input_kind": "study",
+    "requires": "Ordered scalar measurements and a threshold in compatible units",
+    "check": "Check direction and gap policy before interpreting event times.",
+    "zh-CN": {
+      "requires": "有序标量测量与单位相容的阈值",
+      "check": "解释事件时刻前核对方向和缺口处理。"
+    }
+  },
+  "windows": {
+    "entry": "pynbodyext.properties.event_windows",
+    "input_kind": "study",
+    "requires": "Event catalogue, time-indexed measurements, offsets and tolerance",
+    "check": "Preserve unmatched windows in coverage counts.",
+    "zh-CN": {
+      "requires": "事件目录、按时间索引的测量、时间偏移及容差",
+      "check": "覆盖统计应保留无匹配的窗口。"
+    }
+  },
+  "photometry": {
+    "entry": "pynbodyext.properties.StellarPhotometry",
+    "input_kind": "particles",
+    "requires": "Centred stars with linear band luminosities and apertures",
+    "check": "Confirm luminosity versus magnitude convention and zero points.",
+    "zh-CN": {
+      "requires": "居中的恒星、线性波段光度和孔径",
+      "check": "核对光度、星等约定及零点。"
+    }
+  },
+  "kinematics": {
+    "entry": "pynbodyext.properties.ProjectedKinematics",
+    "input_kind": "particles",
+    "requires": "Projected bins, tracer velocities, weights and systemic velocity",
+    "check": "Record the viewing axis and weighting when comparing dispersions.",
+    "zh-CN": {
+      "requires": "投影分箱、示踪体速度、权重和系统速度",
+      "check": "比较弥散时记录视线轴和权重。"
+    }
+  },
+  "observables": {
+    "entry": "pynbodyext.properties.GasProjection",
+    "input_kind": "particles",
+    "requires": "Gas thermodynamic fields and physical projected bins",
+    "check": "Keep intrinsic projected signals separate from detector fluxes.",
+    "zh-CN": {
+      "requires": "气体热力学字段和物理投影分箱",
+      "check": "区分本征投影信号和探测器通量。"
+    }
+  },
+  "apertures": {
+    "entry": "pynbodyext.properties.gas_aperture",
+    "input_kind": "map",
+    "requires": "Measured gas projection, aperture centre and radius",
+    "check": "Check aperture coverage before using a partial map.",
+    "zh-CN": {
+      "requires": "气体投影结果、孔径中心和半径",
+      "check": "使用不完整地图前检查孔径覆盖。"
+    }
+  },
+  "observation": {
+    "entry": "pynbodyext.properties.observation_geometry",
+    "input_kind": "array",
+    "requires": "Redshift and compatible cosmological or distance information",
+    "check": "Use luminosity distance for flux and angular diameter distance for sizes.",
+    "zh-CN": {
+      "requires": "红移与相容的宇宙学参数或距离信息",
+      "check": "通量用光度距离，角尺度用角直径距离。"
+    }
+  },
+  "lensing": {
+    "entry": "pynbodyext.properties.lensing_profile",
+    "input_kind": "array",
+    "requires": "Projected lens mass data, physical radii and lensing geometry",
+    "check": "Verify source ordering and physical versus comoving area.",
+    "zh-CN": {
+      "requires": "透镜投影质量数据、物理半径和透镜几何",
+      "check": "核对源与透镜前后关系以及物理、共动面积。"
+    }
+  },
+  "xray": {
+    "entry": "pynbodyext.properties.xray_emissivity",
+    "input_kind": "table",
+    "requires": "Plasma temperatures, emissivity table and thermodynamic inputs",
+    "check": "Check table support and distinguish energy from photon emission.",
+    "zh-CN": {
+      "requires": "等离子体温度、发射率表及热力学输入",
+      "check": "核对表格覆盖范围，区分能量与光子发射。"
+    }
+  },
+  "spectroscopy": {
+    "entry": "pynbodyext.properties.SpectroscopicTemperature",
+    "input_kind": "particles",
+    "requires": "Gas temperature and density information in the selected aperture",
+    "check": "This weighted temperature approximates a spectroscopic measurement.",
+    "zh-CN": {
+      "requires": "所选孔径内的气体温度与密度信息",
+      "check": "该权重温度是光谱测温的近似量。"
+    }
+  },
+  "columns": {
+    "entry": "pynbodyext.properties.ColumnDensity",
+    "input_kind": "particles",
+    "requires": "Projected gas bins and number densities or species information",
+    "check": "Confirm ionic fractions and column units before applying thresholds.",
+    "zh-CN": {
+      "requires": "气体投影分箱与数密度或物种信息",
+      "check": "阈值筛选前确认离子分数和柱密度单位。"
+    }
+  },
+  "sightlines": {
+    "entry": "pynbodyext.properties.Sightline",
+    "input_kind": "particles",
+    "requires": "Gas positions, kernel support, ray geometry and species fields",
+    "check": "Verify path length and velocity convention for each ray.",
+    "zh-CN": {
+      "requires": "气体位置、核支撑、射线几何和物种字段",
+      "check": "逐条核对路径长度和速度约定。"
+    }
+  },
+  "absorption": {
+    "entry": "pynbodyext.properties.absorption_line",
+    "input_kind": "array",
+    "requires": "Wavelength edges, normalized transmission and rest wavelength",
+    "check": "Distinguish observed and rest-frame equivalent widths.",
+    "zh-CN": {
+      "requires": "波长边界、归一化透射率和静止波长",
+      "check": "区分观测系和静止系等效宽度。"
+    }
+  },
+  "line_profiles": {
+    "entry": "pynbodyext.properties.voigt_spectrum",
+    "input_kind": "table",
+    "requires": "Velocity-resolved columns, sample velocities and broadening parameters",
+    "check": "Check velocity sampling and the normalization of the cross section.",
+    "zh-CN": {
+      "requires": "分速度柱密度、采样速度和展宽参数",
+      "check": "核验速度采样和截面归一化。"
+    }
+  },
+  "ppv": {
+    "entry": "pynbodyext.properties.PPVCube",
+    "input_kind": "particles",
+    "requires": "Projected bins, line-of-sight velocity edges and weights",
+    "check": "Check the velocity window before comparing the cube sum to total flux.",
+    "zh-CN": {
+      "requires": "投影分箱、视向速度边界及权重",
+      "check": "将立方体求和与总通量比较前检查速度窗口。"
+    }
+  },
+  "fields": {
+    "entry": "pynbodyext.properties.ParticleDeposit",
+    "input_kind": "particles",
+    "requires": "Particle coordinates, values and a grid with physical boundaries",
+    "check": "Check conservation and boundary losses for the chosen deposition scheme.",
+    "zh-CN": {
+      "requires": "粒子坐标、字段值以及有物理边界的网格",
+      "check": "针对所选沉积算法检查守恒和边界损失。"
+    }
+  },
+  "leaf_grid": {
+    "entry": "pynbodyext.properties.LeafGrid",
+    "input_kind": "particles",
+    "requires": "Particle positions, domain bounds and refinement limits",
+    "check": "Inspect occupancy and depth before treating leaves as resolved structures.",
+    "zh-CN": {
+      "requires": "粒子位置、区域边界和细化限制",
+      "check": "将叶单元视为已分辨结构前检查占据数与深度。"
+    }
+  },
+  "grid_rays": {
+    "entry": "pynbodyext.properties.grid_ray",
+    "input_kind": "grid",
+    "requires": "Scalar cell values, cell geometry and ray endpoints in a common frame",
+    "check": "Separate covered path length from total ray length.",
+    "zh-CN": {
+      "requires": "同一坐标系内的单元标量、网格几何和射线端点",
+      "check": "区分覆盖路程和射线总长。"
+    }
+  },
+  "voronoi": {
+    "entry": "pynbodyext.properties.VoronoiMeasurement",
+    "input_kind": "particles",
+    "requires": "Gas cell sites, selected fields and box information",
+    "check": "Retain geometry and periodicity when reprojecting stored values.",
+    "zh-CN": {
+      "requires": "气体单元生成点、选定字段和盒子信息",
+      "check": "已保存值再投影时保留几何与周期性。"
+    }
+  },
+  "streamlines": {
+    "entry": "pynbodyext.properties.streamline",
+    "input_kind": "grid",
+    "requires": "Vector field, seed, step size and path length",
+    "check": "A streamline of one field does not track a particle through time.",
+    "zh-CN": {
+      "requires": "矢量场、种子点、步长和路径长度",
+      "check": "同一时刻的流线不能直接作为粒子随时间演化的轨道。"
+    }
+  },
+  "clumps": {
+    "entry": "pynbodyext.properties.segment_image",
+    "input_kind": "map",
+    "requires": "Oriented scalar image and intensity threshold",
+    "check": "Record connectivity and minimum pixel count before comparing labels.",
+    "zh-CN": {
+      "requires": "已定向的标量图像及强度阈值",
+      "check": "比较分区标号前记录连通规则和像素数下限。"
+    }
+  },
+  "clump_catalogue": {
+    "entry": "pynbodyext.properties.ClumpCatalogue",
+    "input_kind": "particles",
+    "requires": "Particle group assignment and a matching snapshot selection",
+    "check": "Check group selection and whether hierarchical levels overlap.",
+    "zh-CN": {
+      "requires": "粒子分组和对应的快照选区",
+      "check": "检查分组选取及不同层级之间的重叠。"
+    }
+  },
+  "surfaces": {
+    "entry": "pynbodyext.properties.triangular_surface",
+    "input_kind": "array",
+    "requires": "Three-dimensional mesh vertices and triangle indices",
+    "check": "Check triangle winding before using signed fluxes.",
+    "zh-CN": {
+      "requires": "三维网格顶点和三角面索引",
+      "check": "使用有符号通量前检查三角面顶点绕序。"
+    }
+  },
+  "surface_transport": {
+    "entry": "pynbodyext.properties.surface_statistics",
+    "input_kind": "table",
+    "requires": "Surface geometry and aligned face or sampled field values",
+    "check": "Confirm area weighting and the orientation of normals.",
+    "zh-CN": {
+      "requires": "表面几何及对齐的面值或采样值",
+      "check": "核对面积权重和法向方向。"
+    }
+  },
+  "velocity_spectrum": {
+    "entry": "pynbodyext.properties.velocity_spectrum",
+    "input_kind": "grid",
+    "requires": "Cartesian velocity field and box dimensions",
+    "check": "Check mean subtraction and Fourier normalization before comparing power.",
+    "zh-CN": {
+      "requires": "笛卡尔网格速度场和盒子尺寸",
+      "check": "比较功率前检查均值扣除与傅里叶归一化。"
+    }
+  },
+  "bin_statistics": {
+    "entry": "pynbodyext.properties.sample_at_extrema",
+    "input_kind": "array",
+    "requires": "Particle groups, extremum field and co-located target values",
+    "check": "Inspect empty groups and tie handling.",
+    "zh-CN": {
+      "requires": "粒子分组、极值字段和同位置的目标量",
+      "check": "检查空组和并列极值处理。"
+    }
+  },
+  "particle_chunks": {
+    "entry": "pynbodyext.properties.chunked_profile",
+    "input_kind": "table",
+    "requires": "Particle chunks with consistent fields, units and fixed bin boundaries",
+    "check": "Merge additive accumulators before forming ratios.",
+    "zh-CN": {
+      "requires": "字段、单位一致的粒子块和固定分箱边界",
+      "check": "形成比值前先合并可加的累积量。"
+    }
+  },
+  "arepo": {
+    "entry": "pynbodyext.properties.inspect_arepo",
+    "input_kind": "file",
+    "requires": "Local AREPO snapshot, particle family and requested fields",
+    "check": "Check units, scale factor and field availability before streaming.",
+    "zh-CN": {
+      "requires": "本地 AREPO 快照、粒子族和所需字段",
+      "check": "流式读取前核实单位、尺度因子和字段可用性。"
+    }
+  },
+  "products": {
+    "entry": "pynbodyext.properties.power_spectrum",
+    "input_kind": "grid",
+    "requires": "Scalar samples on a regular grid and a physical box convention",
+    "check": "Check wave-number binning, zero mode and box normalization.",
+    "zh-CN": {
+      "requires": "规则网格标量样本和物理盒长约定",
+      "check": "检查波数分箱、零模和盒子归一化。"
+    }
+  },
+  "field_products": {
+    "entry": "pynbodyext.properties.write_fields",
+    "input_kind": "file",
+    "requires": "Co-registered field arrays, axis metadata and a writable destination",
+    "check": "Writing creates a data product. Check mask order and units after reading it back.",
+    "zh-CN": {
+      "requires": "对齐的多字段数组、坐标轴元数据和可写目标",
+      "check": "写入会生成数据产品，读回后检查掩码顺序与单位。"
+    }
+  },
+  "lightcone": {
+    "entry": "pynbodyext.properties.lightcone_shells",
+    "input_kind": "array",
+    "requires": "Snapshot redshifts, source redshift and a cosmology",
+    "check": "Check radial coverage and the source cutoff before integrating.",
+    "zh-CN": {
+      "requires": "快照红移、源红移与宇宙学模型",
+      "check": "积分前核对径向覆盖和源截断位置。"
+    }
+  },
+  "compose/prepare": {
+    "entry": "pynbodyext.filters.Sphere",
+    "input_kind": "particles",
+    "requires": "Particle positions, centre and a physical aperture",
+    "check": "Choose a common frame before combining predicates.",
+    "zh-CN": {
+      "requires": "粒子坐标、中心与物理孔径",
+      "check": "组合筛选条件前统一参考系。"
+    }
+  },
+  "compose/pipeline": {
+    "entry": "pynbodyext.calculate.Pipeline",
+    "input_kind": "calculator",
+    "requires": "Named calculator outputs on one simulation",
+    "check": "Check which dependencies share a selection and frame.",
+    "zh-CN": {
+      "requires": "同一模拟上的具名计算器输出",
+      "check": "检查哪些依赖共用选区和参考系。"
+    }
+  },
+  "compose/bins": {
+    "entry": "pynbodyext.calculate.Fit",
+    "input_kind": "profile",
+    "requires": "One finite real-valued curve with physical midpoints",
+    "check": "Inspect the finite mask and fit status.",
+    "zh-CN": {
+      "requires": "带物理中点的单列实数曲线",
+      "check": "检查有限值掩码和拟合状态。"
+    }
+  },
+  "compose/observe": {
+    "entry": "pynbodyext.properties.project_grid",
+    "input_kind": "grid",
+    "requires": "Scalar grid and a camera in the same frame",
+    "check": "Preserve the distinction between bin order and image order.",
+    "zh-CN": {
+      "requires": "同一参考系中的标量网格和相机",
+      "check": "区分分箱顺序和图像顺序。"
+    }
+  },
+  "compose/replay": {
+    "entry": "pynbodyext.Database",
+    "input_kind": "store",
+    "requires": "A database target, compatible SQL dependencies and a stable input identity for reuse",
+    "check": "Pin an immutable reference when exact replay is required.",
+    "zh-CN": {
+      "requires": "数据库目标、相容的 SQL 依赖和复用时的稳定输入标识",
+      "check": "精确回放需固定不可变引用。"
+    }
+  },
+  "derive": {
+    "entry": "pynbodyext.calculate.PostprocessorBase",
+    "input_kind": "calculator",
+    "requires": "A measured value produced by one source calculator",
+    "check": "Verify that the result retains every required column.",
+    "zh-CN": {
+      "requires": "单个源计算器给出的测量值",
+      "check": "检查测量结果是否保留全部必需列。"
+    }
+  },
+  "calculator": {
+    "entry": "pynbodyext.calculate.PropertyBase",
+    "input_kind": "particles",
+    "requires": "An explicit particle selection and fields for a new statistic",
+    "check": "Use direct particle access only after testing simpler combinations.",
+    "zh-CN": {
+      "requires": "明确粒子选区以及新统计量所需的字段",
+      "check": "先检查已有组合能否满足要求，再使用粒子级实现。"
+    }
+  },
+  "native": {
+    "entry": "pynbodyext.gravity.calculate_acceleration",
+    "input_kind": "particles",
+    "requires": "A correct reference implementation, a performance target and a profiled bottleneck on representative inputs",
+    "check": "Measure end-to-end speed including conversions. Check units, edge cases and numerical tolerances against the reference. The linked gravity kernel is an example.",
+    "zh-CN": {
+      "requires": "已验证的参考实现、性能目标和对代表性输入进行性能分析后确认的瓶颈",
+      "check": "计入转换开销，测量端到端速度。对照参考实现核验单位、边界情况与数值容差。链接中的引力计算核仅作示例。"
+    }
+  }
+}

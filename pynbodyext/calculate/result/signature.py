@@ -157,6 +157,19 @@ class CalculatorSignature:
         identified by something session-specific, such as an opaque node's token or
         the ``repr`` of a function; such a signature still separates calculators
         within one run.  ``unstable_paths`` names those parts.
+
+    Examples
+    --------
+    Inspect both flags before choosing a storage or reconstruction path. Compare
+    graph identities after a JSON round trip.
+
+    >>> from pynbodyext.calculate.result.signature import CalculatorSignature
+    >>> from pynbodyext.properties import ParamSum
+    >>> recipe = ParamSum("mass").to_signature()
+    >>> assert recipe.constructible and recipe.stable
+    >>> copy = CalculatorSignature.from_json(recipe.to_json())
+    >>> assert copy.same_identity(recipe)
+    >>> assert not copy.same_identity(ParamSum("temp").to_signature())
     """
 
     payload: dict[str, Any]
@@ -196,6 +209,7 @@ class CalculatorSignature:
         return _canonical_payload(self.identity()) == _canonical_payload(other.identity())
 
     def short_hash(self, *, length: int = 12) -> str:
+        """Return a display prefix of the signature hash, using twelve characters by default."""
         return self.hash[:length]
 
     def frozen_payload(self) -> Any:
@@ -212,6 +226,7 @@ class CalculatorSignature:
         return cached
 
     def cache_key(self) -> tuple[Any, ...]:
+        """Return a tagged tuple containing the frozen calculator payload for cache lookup."""
         return ("calculator_signature", self.frozen_payload())
 
     def as_dict(self, *, full: bool = False) -> dict[str, Any]:
@@ -230,6 +245,7 @@ class CalculatorSignature:
         return data
 
     def to_json(self, *, indent: int | None = None, full: bool = False) -> str:
+        """Serialize the signature dictionary as sorted JSON with optional indentation and full metadata."""
         return json.dumps(
             self.as_dict(full=full), sort_keys=True, separators=(",", ":") if indent is None else None, indent=indent
         )
@@ -242,6 +258,7 @@ class CalculatorSignature:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> CalculatorSignature:
+        """Validate the serialized signature schema and reconstruct the signature from its payload."""
         schema = data.get("schema")
         if schema is not None and schema not in _READABLE_SCHEMAS:
             raise ValueError(f"unsupported calculator signature schema: {data.get('schema')!r}")
@@ -262,6 +279,7 @@ class CalculatorSignature:
 
     @classmethod
     def from_json(cls, text: str) -> CalculatorSignature:
+        """Decode a JSON object and validate it as a calculator signature."""
         data = json.loads(text)
         if not isinstance(data, dict):
             raise TypeError("calculator signature JSON must decode to a dictionary")
@@ -385,7 +403,41 @@ _Decoder._VALUE_DECODERS = {
 def calculator_to_signature(
     calculator: Any, *, inline_array_bytes: int = DEFAULT_INLINE_ARRAY_BYTES, _path: str = "calculator"
 ) -> CalculatorSignature:
-    """Return a structured signature for a calculator graph."""
+    """Return a structured signature for a calculator graph.
+
+    Parameters
+    ----------
+    calculator : calculator
+        Root whose configuration and dependencies should be encoded.
+    inline_array_bytes : int
+        Byte budget for embedding array values in the payload.
+    _path : str
+        Root label used for diagnostic paths.
+
+    Returns
+    -------
+    CalculatorSignature
+        Payload with separate flags and paths for reconstruction failures
+        and session-specific inputs. Check both before persistent reuse.
+
+    See Also
+    --------
+    decode_calculator_payload : Reconstruct a trusted, constructible graph.
+
+    Notes
+    -----
+    The encoder walks the recipe and its dependencies. A stable identity enables
+    comparison across sessions, whereas reconstructibility concerns whether the stored
+    payload can rebuild the graph. Inspect the diagnostic paths for both properties
+    before planning replay.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate.result.signature import calculator_to_signature
+    >>> from pynbodyext.properties import ParamSum
+    >>> sig = calculator_to_signature(ParamSum("mass"))
+    >>> assert sig.constructible and sig.stable
+    """
     payload, constructible, paths, unstable = encode_calculator_payload(
         calculator, path=_path, inline_array_bytes=inline_array_bytes
     )
@@ -404,6 +456,34 @@ def calculator_from_signature(signature: CalculatorSignature | dict[str, Any] | 
     Reconstruction can import the classes named in the signature and run their
     constructors or custom reconstruction hooks. Supply only recipes from a
     source whose Python code you trust.
+
+    Parameters
+    ----------
+    signature : CalculatorSignature, dict or str
+        Trusted signature object, dictionary representation or JSON string.
+
+    Returns
+    -------
+    calculator
+        Rebuilt graph ready to evaluate on a compatible simulation.
+
+    Raises
+    ------
+    ValueError
+        If the signature cannot reconstruct every required component.
+
+    Examples
+    --------
+    Use a two-star snapshot sim with masses 1 and 3 Msol. Reconstruct a trusted
+    recipe, then evaluate it on the chosen input. The recipe contains the
+    operation and its parameters independently of the measured snapshot.
+
+    >>> from pynbodyext.calculate.result.signature import calculator_from_signature
+    >>> from pynbodyext.properties import ParamSum
+    >>> recipe = ParamSum("mass").to_signature()
+    >>> assert recipe.constructible
+    >>> plan = calculator_from_signature(recipe)
+    >>> assert float(plan(sim).in_units("Msol")) == 4
     """
     if isinstance(signature, str):
         signature = CalculatorSignature.from_json(signature)
@@ -426,6 +506,29 @@ def calculator_pretty_init_args(calculator: Any, *, inline_array_bytes: int = DE
     default. Keyword-only parameters at a fixed declared default are omitted.
     Values produced by a default factory are rendered explicitly. A live class
     supplies its declaration directly, even for a locally defined calculator.
+
+    Parameters
+    ----------
+    calculator : calculator
+        Dataclass instance whose constructor arguments should be displayed.
+    inline_array_bytes : int, default 128
+        Maximum size of an array to embed during signature encoding.
+
+    Returns
+    -------
+    str
+        Argument display text or an empty string for a non-dataclass object.
+
+    Examples
+    --------
+    Use formatted arguments in a display label. Retain signature JSON separately
+    for reconstruction.
+
+    >>> from pynbodyext.calculate.result.signature import calculator_pretty_init_args
+    >>> from pynbodyext.properties import ParamSum
+    >>> mass = calculator_pretty_init_args(ParamSum("mass"))
+    >>> temp = calculator_pretty_init_args(ParamSum("temp"))
+    >>> assert "mass" in mass and mass != temp
     """
     if not is_dataclass(calculator):
         return ""
@@ -450,6 +553,31 @@ def calculator_parameter_rows(
     signature expression spells it and a flag for "left at its declared default".
     Hand-written nodes can also declare constructor values through their
     ``signature_payload`` mapping.
+
+    Parameters
+    ----------
+    calculator : calculator
+        Instance whose signature parameters should be inspected.
+    inline_array_bytes : int, default 128
+        Maximum size of an array to embed during signature encoding.
+
+    Returns
+    -------
+    list of tuple
+        Each row holds a name, display string and declared-default flag.
+        Graph reconstruction requires the signature.
+
+    Examples
+    --------
+    Inspect a constructor setting by name and check whether it was a declared
+    default.
+
+    >>> from pynbodyext.calculate.result.signature import calculator_parameter_rows
+    >>> from pynbodyext.properties import ParamSum
+    >>> rows = calculator_parameter_rows(ParamSum("mass"))
+    >>> assert len(rows) == 1
+    >>> name, display, default = rows[0]
+    >>> assert name == "parameter" and "mass" in display and not default
     """
     from .render import SignaturePrinter
 
@@ -482,8 +610,8 @@ def calculator_pack(calculator: Any, *, inline_array_bytes: int = DEFAULT_INLINE
 
     - *pretty_key* — a compact, human-readable string suitable for display,
       search, and manual inspection (see :meth:`CalculatorSignature.pretty`).
-    - *signature_json* — the full, lossless JSON representation that can be
-      passed to :func:`calculator_unpack` or :func:`calculator_from_signature`
+    - *signature_json* — the serialized signature. Constructible recipes can
+      be passed to :func:`calculator_unpack` or :func:`calculator_from_signature`
       to reconstruct the original calculator.
 
     Parameters
@@ -497,6 +625,21 @@ def calculator_pack(calculator: Any, *, inline_array_bytes: int = DEFAULT_INLINE
     -------
     tuple[str, str]
         ``(pretty_key, signature_json)``.
+
+    Examples
+    --------
+    Store both fields and inspect the reconstruction flag. The display label
+    alone cannot restore a recipe. Large array parameters may be represented only
+    by a content digest.
+
+    >>> from pynbodyext.calculate.result.signature import calculator_pack
+    >>> from pynbodyext.properties import ParamSum
+    >>> from pynbodyext.calculate.result.signature import CalculatorSignature
+    >>> plan = ParamSum("mass")
+    >>> label, text = calculator_pack(plan)
+    >>> recipe = CalculatorSignature.from_json(text)
+    >>> assert "mass" in label and recipe.constructible
+    >>> assert recipe.same_identity(plan.to_signature())
     """
     sig = calculator_to_signature(calculator, inline_array_bytes=inline_array_bytes)
     return sig.pretty(), sig.to_json()
@@ -528,5 +671,18 @@ def calculator_unpack(signature_json: str, *, pretty_key: str | None = None) -> 
         If the signature is not constructible.
     TypeError
         If *signature_json* is not a valid signature JSON string.
+
+    Examples
+    --------
+    Rebuild from trusted JSON produced locally. The optional label is display
+    metadata and is ignored during decoding.
+
+    >>> from pynbodyext.calculate.result.signature import calculator_unpack
+    >>> from pynbodyext.properties import ParamSum
+    >>> from pynbodyext.calculate.result.signature import calculator_pack
+    >>> plan = ParamSum("mass")
+    >>> label, text = calculator_pack(plan)
+    >>> restored = calculator_unpack(text, pretty_key=label)
+    >>> assert restored.signature_key == plan.signature_key
     """
     return calculator_from_signature(signature_json)

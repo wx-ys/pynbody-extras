@@ -86,7 +86,37 @@ def _scope_rows(spec: ScopeSpec) -> list[tuple[str, Any]]:
 
 @dataclass(frozen=True, slots=True)
 class ScopeSpec(InfoView):
-    """Immutable scope specification used internally by bound calculators."""
+    """Immutable scope specification used internally by bound calculators.
+
+    Attributes
+    ----------
+    transforms : tuple[TransformBase[Any], ...]
+        Ordered frame changes carried by the bound calculation.
+    filter : FilterBase or None
+        Optional particle predicate evaluated for the scope.
+    revert_policy : RevertPolicy
+        Cleanup policy for reversible changes, defaulting to ALWAYS.
+
+    See Also
+    --------
+    pynbodyext.calculate.Pipeline : Share a scope across multiple outputs.
+
+    Notes
+    -----
+    Appending a transform preserves the preceding steps and adding a filter intersects
+    its mask with existing criteria. Combining scopes retains a request to leave
+    transforms applied if either scope specifies NEVER.
+
+    Examples
+    --------
+    Add a family filter without changing the original scope.
+
+    >>> from pynbodyext.calculate import ScopeSpec
+    >>> from pynbodyext.filters import FamilyFilter
+    >>> original = ScopeSpec()
+    >>> subset = original.with_filter(FamilyFilter("gas"))
+    >>> assert original.filter is None and subset.signature() != original.signature()
+    """
 
     transforms: tuple[TransformBase[Any], ...] = ()
     filter: FilterBase | None = None
@@ -132,6 +162,7 @@ class ScopeSpec(InfoView):
         return make_node("chain_transforms", *self.transforms)
 
     def dependencies(self) -> list[CalculatorBase[Any, Any]]:
+        """List the scope's transforms in order followed by its optional filter."""
         deps: list[CalculatorBase[Any, Any]]
         deps = list(self.transforms)
         if self.filter is not None:
@@ -188,6 +219,23 @@ class Scope(InfoView):
         Filter applied to the active simulation view.
     revert_policy : RevertPolicy, str, or bool, default: RevertPolicy.ALWAYS
         Whether transform cleanup should run after the scoped calculation.
+
+    Notes
+    -----
+    Transforms establish the frame in the supplied order before the particle filter is
+    evaluated. A radial cut therefore depends on any preceding shift of the origin. The
+    revert policy controls whether reversible changes persist after the scoped
+    calculation.
+
+    Examples
+    --------
+    Measure the stellar contribution of a mixed snapshot sim.
+
+    >>> from pynbodyext.calculate import Scope
+    >>> from pynbodyext.filters import FamilyFilter
+    >>> from pynbodyext.properties import ParamSum
+    >>> stars = Scope(filter=FamilyFilter("star"))
+    >>> assert stars.apply(ParamSum("mass"))(sim) == sim.star["mass"].sum()
     """
 
     def __init__(

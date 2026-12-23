@@ -49,7 +49,10 @@ class SaveOperation(Base):
 
     @classmethod
     def pending_receipt(cls) -> ColumnElement[bool]:
-        """Unconfirmed writes hide their receipt. Reuse never hides an existing result."""
+        """Unconfirmed writes hide their receipt.
+
+        Reuse never hides an existing result.
+        """
         return cls.completed.is_(False) & cls.reused.is_(False) & cls.ref_json.is_not(None)
 
     @staticmethod

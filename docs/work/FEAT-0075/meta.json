@@ -1,0 +1,19 @@
+{
+  "id": "FEAT-0075",
+  "type": "feature",
+  "status": "review",
+  "title_en": "Describe analysis choices by goal and available input across all measurement families",
+  "title_zh": "按目标和可用输入披露全部测量分支的分析选择",
+  "owner": "",
+  "issue": 0,
+  "created": "2026-12-23",
+  "updated": "2026-12-24",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": ["FEAT-0074", "TASK-0017"],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

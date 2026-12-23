@@ -82,9 +82,25 @@ def add_noise(
     numpy.ndarray
         The noisy map.
 
+    See Also
+    --------
+    add_poisson_noise : Sample counting noise with an exposure.
+
+    Notes
+    -----
+    Each selected pixel receives a Gaussian deviate of standard deviation sigma in
+    input units. With target S/N, a zero-valued pixel has zero dispersion. Use a
+    supplied background noise floor when appropriate.
+
     Examples
     --------
-    >>> noisy = add_noise(flux, snr=20, rng=0)  # doctest: +SKIP
+    Compare the first-pixel noise with a seeded normal draw.
+
+    >>> from pynbodyext.imaging.image import add_noise
+    >>> import numpy as np
+    >>> flux = np.array([[20.0, 0.0]])
+    >>> noisy = add_noise(flux, snr=20, rng=0)
+    >>> assert np.allclose(noisy, [[20 + np.random.default_rng(0).normal(), 0]])
     """
     array = as_2d(data)
     if (sigma is None) == (snr is None):
@@ -113,11 +129,6 @@ def add_poisson_noise(
 ) -> np.ndarray:
     """Add counting noise to a map of expected counts.
 
-    The expectation per pixel is ``(data + background) * exposure`` counts; the
-    draw is divided by *exposure* and the background subtracted again, so the result
-    is in the same units as the input with variance ``(data + background) /
-    exposure``.  Larger *exposure* therefore means a deeper, quieter observation.
-
     Parameters
     ----------
     data : array_like
@@ -137,9 +148,29 @@ def add_poisson_noise(
     numpy.ndarray
         The noisy map.
 
+    See Also
+    --------
+    add_noise : Use a specified Gaussian standard deviation.
+
+    Notes
+    -----
+    The expectation per pixel is ``(data + background) * exposure`` counts; the
+    draw is divided by *exposure* and the background subtracted again, so the result
+    is in the same units as the input with variance ``(data + background) /
+    exposure``.  Larger *exposure* therefore means a deeper, quieter observation.
+
+    Use linear signal units. An unmasked zero signal with zero background stays
+    zero. Background subtraction can produce negative measured values.
+
     Examples
     --------
-    >>> noisy = add_poisson_noise(counts, exposure=0.1, rng=0)  # doctest: +SKIP
+    Compare an exposure of 0.1 counts per unit to the explicit Poisson draw.
+
+    >>> from pynbodyext.imaging.image import add_poisson_noise
+    >>> import numpy as np
+    >>> counts = np.array([[0.0, 20.0]])
+    >>> noisy = add_poisson_noise(counts, exposure=0.1, rng=0)
+    >>> assert np.allclose(noisy, np.random.default_rng(0).poisson(counts * 0.1) / 0.1)
     """
     array = as_2d(data)
     if exposure <= 0.0:
@@ -154,7 +185,34 @@ def add_poisson_noise(
 
 @dataclass(frozen=True)
 class NoiseOps(ImageOps):
-    """The noise family of an image: ``image.process.noise.gaussian(snr=20)``."""
+    """Draw a Gaussian or Poisson noise realization on a scalar image.
+
+    Attributes
+    ----------
+    image : ImageData
+        Measured scalar image in [y, x] order with its existing units and
+        geometry.
+
+    See Also
+    --------
+    add_noise : Draw Gaussian noise on an array.
+
+    Notes
+    -----
+    A fixed seed makes repeated draws comparable. Use nonnegative expected counts
+    for Poisson sampling. Both operations return a new image carrying the input
+    geometry.
+
+    Examples
+    --------
+    Draw two realizations with the same seed for a measured scalar image.
+
+    >>> from pynbodyext.imaging.image.noise import NoiseOps
+    >>> import numpy as np
+    >>> v = NoiseOps(image)
+    >>> a = v.gaussian(snr=20, rng=0)
+    >>> assert np.allclose(a.data, v.gaussian(snr=20, rng=0).data)
+    """
 
     def gaussian(
         self,

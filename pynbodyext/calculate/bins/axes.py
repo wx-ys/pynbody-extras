@@ -45,22 +45,43 @@ def axis_matches(axis: BinAxis, names: set[str]) -> bool:
 
 
 class BinAxisAccessor:
-    """Accessor returned by ``bins.axes`` for convenient axis lookup.
+    """Look up grid axes by alias or position in bin order.
 
-    Supports attribute access by alias, string subscript, and integer subscript.
-    It also iterates over all axes and offers :meth:`find` and
-    :meth:`set_measure_type`.
+    Parameters
+    ----------
+    axes : tuple of BinAxis
+        Ordered interval geometries.
+    owner : BinNDResult, optional
+        Live result needed for a local measure override.
+
+    Returns
+    -------
+    BinAxisAccessor
+        The iterable grid.axes interface. Indexing it returns one BinAxis.
+
+    See Also
+    --------
+    BinAxis : Inspect the interval geometry and assign coordinates.
+
+    Notes
+    -----
+    String subscripts and attributes use the alias. Integer indexing follows
+    storage order. The find method also accepts field names. Changing the measure
+    type through set_measure_type invalidates the owning result’s dependent
+    density cache.
 
     Examples
     --------
-    >>> import pynbody
-    >>> sim = pynbody.new(dm=6)
-    >>> sim["r"] = [0.5, 1.5, 2.5, 3.5, 4.5, 5.5]
-    >>> bins = Bin1D("r", vmin=0, vmax=6, nbins=3)(sim)
-    >>> bins.axes.r.centers.tolist()
-    [1.0, 3.0, 5.0]
-    >>> bins.axes["r"] is bins.axes[0]
-    True
+    Use a stellar snapshot sim at x = [0.25, 0.75, 1.5] kpc with y = z = 0.5 kpc
+    and masses [1, 3, 5] Msol.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins import BinAxisAccessor, Bin1D
+    >>> x = Bin1D("x", edges=[0, 1, 2])
+    >>> grid = x(sim)
+    >>> assert isinstance(grid.axes, BinAxisAccessor)
+    >>> assert grid.axes.x is grid.axes["x"] is grid.axes[0]
+    >>> np.testing.assert_allclose(grid.axes.x.centers, [0.5, 1.5])
     """
 
     def __init__(self, axes: tuple[BinAxis, ...], owner: Any = None) -> None:
@@ -76,6 +97,7 @@ class BinAxisAccessor:
         return ex
 
     def __getitem__(self, key: int | str) -> BinAxis:
+        """Look up a bin axis by integer position or alias."""
         if is_integer(key):
             return self._axes[int(key)]
         if not isinstance(key, str):
@@ -126,6 +148,7 @@ class BinAxisAccessor:
         self.set_measure_type(alias, type_name)
 
     def __iter__(self):
+        """Iterate over the axes in grid order."""
         return iter(self._axes)
 
     def __len__(self) -> int:
@@ -144,40 +167,125 @@ class BinAxisAccessor:
 
 
 def has_axis(names: set[str]) -> BinDerivedCondition:
-    """Return a derived-property condition that is True when any axis matches."""
+    """Create a grid predicate matching at least one axis name.
+
+    Parameters
+    ----------
+    names : set of str
+        Candidate aliases or string-valued coordinate names.
+
+    Returns
+    -------
+    callable
+        A predicate accepting a grid and returning a Boolean.
+
+    See Also
+    --------
+    has_axes : Require a match from each of several groups.
+
+    Notes
+    -----
+    A match can come from the alias or the coordinate itself. Use the physical
+    axis constraints of derived for estimators requiring a particular geometry.
+
+    Examples
+    --------
+    Use a stellar snapshot sim at x = [0.25, 0.75, 1.5] kpc with y = z = 0.5 kpc
+    and masses [1, 3, 5] Msol.
+
+    >>> from pynbodyext.calculate.bins import has_axis, Bin1D
+    >>> x = Bin1D("x", edges=[0, 1, 2])
+    >>> grid = x(sim)
+    >>> accept = has_axis({"x", "rxy"})
+    >>> assert accept(grid)
+    >>> assert not has_axis({"y"})(grid)
+    """
     return lambda bins: any(axis_matches(axis, names) for axis in bins.axes)
 
 
 def has_axes(*groups: set[str]) -> BinDerivedCondition:
-    """Return a condition that is True only when every alias group has a match."""
+    """Create a grid predicate requiring a match for every axis-name group.
+
+    Parameters
+    ----------
+    *groups : set of str
+        Each group supplies alternative aliases or string coordinate names.
+
+    Returns
+    -------
+    callable
+        A Boolean predicate on a grid.
+
+    See Also
+    --------
+    has_axis : Test any one name from a single group.
+
+    Notes
+    -----
+    Combine the has_axis checks by logical AND. Matching is independent of axis
+    order and overlapping groups can match the same axis. Check the dimensions and
+    physical coordinate order separately when they matter.
+
+    Examples
+    --------
+    Use a stellar snapshot sim at x = [0.25, 0.75, 1.5] kpc with y = z = 0.5 kpc
+    and masses [1, 3, 5] Msol.
+
+    >>> from pynbodyext.calculate.bins import has_axes, Bin1D
+    >>> x = Bin1D("x", edges=[0, 1, 2])
+    >>> y = Bin1D("y", edges=[0, 1])
+    >>> accept = has_axes({"x"}, {"y"})
+    >>> assert accept((x @ y)(sim))
+    >>> assert not accept(x(sim))
+    """
     return lambda bins: all(has_axis(group)(bins) for group in groups)
 
 
 @dataclass(frozen=True)
 class BinAxis:
-    """A single binning axis (edges, centers, widths, and measure).
+    """Materialize one coordinate axis with explicit lower and upper boundaries.
 
     Parameters
     ----------
     alias : str
-        Short name used to look up the axis (e.g. ``"r"``).
-    prop : str, callable, or CalculatorBase
-        The source property/field used to assign particles.
+        Short lookup name in the owning grid.
+    prop : str, callable or calculator
+        Particle coordinate used to determine membership.
     mins, maxs : array-like
-        Lower/upper edge arrays; ``len(mins) == nbins``.
-    include_rightmost : bool, default: True
-        Whether the rightmost edge is inside the last bin.
-    units : str or UnitBase, optional
-        Units for the axis values.
+        Lower and upper coordinates respectively, one pair per bin in axis units.
+    include_rightmost : bool, default True
+        Include the final upper edge.
+    units : unit-like, optional
+        Physical unit of the coordinate values.
+
+    Returns
+    -------
+    BinAxis
+        An axis with nbins, centers, widths, edges and coordinate-dependent
+        measure. The assign method returns indices and a validity mask.
+
+    See Also
+    --------
+    Bin1D : Generate an axis from a particle field and range.
+
+    Notes
+    -----
+    Each bin has midpoint (min + max)/2 and width max - min. Use ascending,
+    non-overlapping intervals. Assignment includes lower edges, drops gaps and
+    excludes upper edges except for the optional final boundary. Invalid
+    coordinates receive index -1.
 
     Examples
     --------
+    Test a gap, the final boundary and a nonfinite coordinate.
+
     >>> import numpy as np
-    >>> axis = BinAxis("r", "r", mins=np.array([0.0, 2.0, 4.0]), maxs=np.array([2.0, 4.0, 6.0]))
-    >>> axis.nbins
-    3
-    >>> axis.centers.tolist()
-    [1.0, 3.0, 5.0]
+    >>> from pynbodyext.calculate.bins import BinAxis
+    >>> axis = BinAxis("r", "r", np.array([0.0, 2.0]), np.array([1.0, 4.0]))
+    >>> idx, valid = axis.assign(np.array([0.5, 1.0, 4.0, np.nan]))
+    >>> np.testing.assert_array_equal(idx, [0, -1, 1, -1])
+    >>> np.testing.assert_array_equal(valid, idx >= 0)
+    >>> np.testing.assert_allclose(axis.centers, [0.5, 3])
     """
 
     alias: str
@@ -204,24 +312,44 @@ class BinAxis:
     def register_property(
         cls, name: str | AxisPropertyFunc, func: AxisPropertyFunc | None = None, *, overwrite: bool = False
     ) -> AxisPropertyFunc | Callable[[AxisPropertyFunc], AxisPropertyFunc]:
-        """Register a computed axis property accessible via attribute lookup on :class:`BinAxis`.
+        """Register a computed attribute on every bin axis in this process.
 
-        Three calling conventions are supported::
+        Parameters
+        ----------
+        name : str or callable
+            Attribute name, or the function itself when used as a bare decorator.
+        func : callable, optional
+            Function accepting one BinAxis. Omit for decorator syntax.
+        overwrite : bool, default False
+            Permit replacing a registered property. Duplicates otherwise raise KeyError.
 
-            # bare decorator — property name inferred from function name
-            @BinAxis.register_property
-            def my_prop(axis: BinAxis):
-                return axis.centers * 2
+        Returns
+        -------
+        callable
+            The registered function, or a decorator when only a name was given.
 
+        See Also
+        --------
+        BinAxis.register_axis_measure : Set the physical measure used for densities.
 
-            # decorator factory — explicit name
-            @BinAxis.register_property("my_prop")
-            def _(axis: BinAxis):
-                return axis.centers * 2
+        Notes
+        -----
+        An unknown attribute is looked up in the property registry. Existing class
+        attributes take precedence. The bare decorator infers the function name.
+        Use @BinAxis.register_property("custom_name") for an explicit name or
+        BinAxis.register_property("custom_name", func) for direct registration.
 
+        Examples
+        --------
+        Register the example once in a fresh process.
 
-            # direct call
-            BinAxis.register_property("my_prop", my_func)
+        >>> import numpy as np
+        >>> from pynbodyext.calculate.bins import BinAxis
+        >>> @BinAxis.register_property
+        ... def example_half_width(axis):
+        ...     return axis.widths / 2
+        >>> axis = BinAxis("x", "x", np.array([0, 1]), np.array([1, 3]))
+        >>> np.testing.assert_allclose(axis.example_half_width, [0.5, 1])
         """
         # bare @BinAxis.register_property (name is actually the function)
         if callable(name):
@@ -290,13 +418,41 @@ class BinAxis:
 
     @property
     def annulus_area(self) -> np.ndarray:
-        """Per-bin annulus area ``π(max² − min²)`` regardless of axis alias."""
+        """Per-bin annulus area ``π(max² − min²)`` regardless of axis alias.
+
+        Notes
+        -----
+        For projected radial bounds a and b the area is pi (b-a)(b+a)
+        in squared axis units. This formula assumes complete circles and does
+        not check the coordinate. Use measure to respect a registered geometry.
+
+        Examples
+        --------
+        >>> import numpy as np
+        >>> from pynbodyext.calculate import BinAxis
+        >>> axis = BinAxis("rxy", "rxy", np.array([1., 2.]), np.array([2., 4.]))
+        >>> np.testing.assert_allclose(axis.annulus_area, np.pi * np.array([3, 12]))
+        """
         low, high = self._bounds()
         return np.pi * (high - low) * (high + low)
 
     @property
     def shell_volume(self) -> np.ndarray:
-        """Per-bin spherical shell volume ``4/3 π(max³ − min³)`` regardless of axis alias."""
+        """Per-bin spherical shell volume ``4/3 π(max³ − min³)`` regardless of axis alias.
+
+        Notes
+        -----
+        For physical radial bounds a and b this is the volume of a full
+        spherical shell, (4 pi / 3)(b-a)(b²+ab+a²), in cubed axis units.
+        Use the observed solid angle separately for partial coverage.
+
+        Examples
+        --------
+        >>> import numpy as np
+        >>> from pynbodyext.calculate import BinAxis
+        >>> axis = BinAxis("r", "r", np.array([0.]), np.array([2.]))
+        >>> np.testing.assert_allclose(axis.shell_volume, [32 * np.pi / 3])
+        """
         low, high = self._bounds()
         return (4.0 / 3.0) * np.pi * (high - low) * (high**2 + high * low + low**2)
 
@@ -342,20 +498,42 @@ class BinAxis:
     def register_axis_measure(
         cls, alias: str, func: Callable[[BinAxis], np.ndarray], *, overwrite: bool = False
     ) -> None:
-        """Register a physical measure function for a specific axis alias.
-
-        After registration, :attr:`measure` will call *func* for any axis
-        whose ``.alias`` or string ``.prop`` matches *alias*.
+        """Set the default physical measure for a coordinate alias or field name.
 
         Parameters
         ----------
-        alias:
-            The axis alias (or prop name) to associate with this measure.
-        func:
-            A callable ``(BinAxis) -> np.ndarray`` returning per-bin measure.
-        overwrite:
-            If ``False`` (default), raise :exc:`KeyError` if *alias* is
-            already registered.
+        alias : str
+            Axis alias or string coordinate name to match.
+        func : callable
+            Function of one BinAxis returning a physical measure per interval.
+        overwrite : bool, default False
+            Permit replacement. Duplicates otherwise raise KeyError.
+
+        Returns
+        -------
+        None
+            Registration updates the process-wide axis measure registry.
+
+        See Also
+        --------
+        BinAxis.register_measure_type : Define a measure for explicit assignment.
+
+        Notes
+        -----
+        The axis looks up its alias before its string property. Registered matches
+        take precedence over the built-in geometry defaults. Density divides by
+        the physical measure, so the function must return the correct units.
+
+        Examples
+        --------
+        For a radial coordinate sampled over half a disc, register half the full
+        annular area once in a fresh process.
+
+        >>> import numpy as np
+        >>> from pynbodyext.calculate.bins import BinAxis
+        >>> BinAxis.register_axis_measure("example_half_disc", lambda a: a.annulus_area / 2)
+        >>> axis = BinAxis("example_half_disc", "rxy", np.array([0]), np.array([2]))
+        >>> np.testing.assert_allclose(axis.measure, [2 * np.pi])
         """
         _register_axis_measure(alias, func, overwrite=overwrite)
 
@@ -363,27 +541,44 @@ class BinAxis:
     def register_measure_type(
         cls, name: str, func: Callable[[BinAxis], np.ndarray], *, overwrite: bool = False
     ) -> None:
-        """Register a named physical measure type (global).
-
-        Measure types can be assigned to axis aliases via
-        :meth:`BinAxisAccessor.set_measure_type` (per-instance) or
-        :meth:`BinAxis.set_axis_measure_type` (global).  Built-in types:
-        ``"spherical_shell"``, ``"annulus"``, ``"linear"``.
-
-        When *overwrite* is ``True`` and *func* differs from the
-        currently registered function, all live :class:`BinNDResult`
-        instances are notified so they can invalidate cached density
-        entries that depend on the old measure.
+        """Register a named physical measure for explicit assignment to a grid axis.
 
         Parameters
         ----------
-        name:
-            Name for the measure type.
-        func:
-            A callable ``(BinAxis) -> np.ndarray`` returning per-bin measure.
-        overwrite:
-            If ``False`` (default), raise :exc:`KeyError` if *name* is
-            already registered.
+        name : str
+            Measure identifier in the process-wide registry.
+        func : callable
+            Function of a BinAxis returning one physical measure per interval.
+        overwrite : bool, default False
+            Permit replacement. Duplicates otherwise raise KeyError.
+
+        Returns
+        -------
+        None
+            The new type is available to BinAxisAccessor.set_measure_type.
+
+        See Also
+        --------
+        BinAxis.register_axis_measure : Associate a measure with a coordinate directly.
+
+        Notes
+        -----
+        Registration makes a measure available alongside spherical_shell, annulus
+        and linear. Assign it to a live grid through its axes accessor. Replacing
+        the function notifies live results to invalidate dependent density entries.
+
+        Examples
+        --------
+        Use a stellar snapshot sim with masses [1, 3, 5] Msol at x coordinates
+        [0.25, 0.75, 1.5] kpc. Register the example once. Two identical samples
+        contribute to the effective path length in each interval.
+
+        >>> import numpy as np
+        >>> from pynbodyext.calculate.bins import Bin1D, BinAxis
+        >>> BinAxis.register_measure_type("example_double_width", lambda a: 2 * a.widths)
+        >>> grid = Bin1D("x", edges=[0, 1, 2])(sim)
+        >>> grid.axes.set_measure_type("x", "example_double_width")
+        >>> np.testing.assert_allclose(grid["density"].in_units("Msol kpc^-1"), [2, 2.5])
         """
         _register_measure_type(name, func, overwrite=overwrite)
 
@@ -396,6 +591,7 @@ class BinAxis:
         raise AttributeError(f"{type(self).__name__!r} object has no attribute {name!r}")
 
     def assign(self, values: Any) -> tuple[np.ndarray, np.ndarray]:
+        """Assign each coordinate to a bin and return indices and a validity mask, using -1 for misses."""
         arr = np.asarray(values)
         if arr.ndim != 1:
             raise ValueError(f"axis {self.alias!r} values must be one-dimensional.")
@@ -474,6 +670,7 @@ class BinMeasureResolver:
         self._overrides: dict[str, str] = {}
 
     def resolve(self, axis: BinAxis) -> np.ndarray:
+        """Apply the registered override for this axis or use its default bin measure."""
         type_name = self._overrides.get(axis.alias)
         if type_name is not None:
             func = AXIS_MEASURE_TYPES.get(type_name)
@@ -482,10 +679,12 @@ class BinMeasureResolver:
         return axis.measure
 
     def set(self, alias: str, type_name: str | None) -> None:
+        """Set an axis measure override or remove it by passing None."""
         if type_name is None:
             self._overrides.pop(alias, None)
         else:
             self._overrides[alias] = type_name
 
     def get(self, alias: str) -> str | None:
+        """Return the measure type override for an axis alias, if present."""
         return self._overrides.get(alias)

@@ -23,7 +23,38 @@ _PAIR_BUDGET = 8_192
 
 @dataclass(frozen=True, slots=True, eq=False)
 class PeriodicCorrelation:
-    """Shell counts, weighted counts, full-catalogue normalization and correlation."""
+    """Shell counts, weighted counts, full-catalogue normalization and correlation.
+
+    Attributes
+    ----------
+    edges : ndarray
+        Shell boundaries in position units.
+    count : ndarray
+        Raw pair counts in the shells.
+    pair_weight : ndarray
+        Sum of pair weights in each shell.
+    total_weight : float
+        Pair weight of the whole eligible catalogue before binning.
+    expected : ndarray
+        Uniform expectation for each shell in the periodic volume.
+    xi : ndarray
+        Dimensionless correlation per shell, NaN for zero expected weight.
+
+    See Also
+    --------
+    periodic_correlation : Count pairs under periodic boundary conditions.
+
+    Notes
+    -----
+    The estimator is pair_weight / expected − 1. A shell with no pairs and positive expectation
+    has correlation −1.
+
+    Examples
+    --------
+    >>> from pynbodyext.properties import periodic_correlation
+    >>> result = periodic_correlation([[0, 0, 0], [2, 0, 0]], [0, 1, 2], boxsize=10)
+    >>> assert result.xi[0] == -1 and result.count[1] == 1
+    """
 
     edges: np.ndarray
     count: np.ndarray
@@ -35,7 +66,38 @@ class PeriodicCorrelation:
 
 @dataclass(frozen=True, slots=True, eq=False)
 class NeighbourRedFraction:
-    """Secondary red fraction with optional leave-one-subcube-out estimates."""
+    """Secondary red fraction with optional leave-one-subcube-out estimates.
+
+    Attributes
+    ----------
+    edges : ndarray
+        Separation boundaries in position units.
+    pair_weight : ndarray
+        Sum of directed primary-secondary weights per shell.
+    red_weight : ndarray
+        Weight of pairs with a red secondary per shell.
+    fraction : ndarray
+        Red weight divided by all pair weight, NaN when the denominator vanishes.
+    jackknife : ndarray or None
+        Leave-one-subcube-out fractions by subcube and shell, if requested.
+    error : ndarray or None
+        Jackknife error per shell when resampling is enabled.
+
+    See Also
+    --------
+    neighbour_red_fraction : Select primaries and count red companions.
+
+    Notes
+    -----
+    A given secondary contributes once for each eligible primary. A crowded region can therefore
+    contribute more pairs than its object count.
+
+    Examples
+    --------
+    >>> from pynbodyext.properties import neighbour_red_fraction
+    >>> f = neighbour_red_fraction([[0, 0, 0], [1, 0, 0]], [True, False], [0, 2], boxsize=10)
+    >>> assert f.red_weight[0] == 1 and f.pair_weight[0] == 2
+    """
 
     edges: np.ndarray
     pair_weight: np.ndarray
@@ -205,6 +267,40 @@ def periodic_correlation(
 ) -> PeriodicCorrelation:
     """Estimate xi = weighted pair count / uniform expectation - 1.
 
+    Parameters
+    ----------
+    positions : array-like
+        Primary coordinates, shape (N, 3).
+    edges : array-like
+        Increasing separation boundaries in position units.
+    boxsize : scalar
+        Positive cubic periodic side length.
+    other : array-like, optional
+        Secondary coordinates for a cross-correlation. Omit for auto pairs.
+    ids : iterable, optional
+        Unique primary identities for self exclusion.
+    other_ids : iterable, optional
+        Secondary identities in the same namespace as ids.
+    weights : array-like, optional
+        Nonnegative primary weights, one per object. Default unit weights.
+    other_weights : array-like, optional
+        Secondary weights for a cross-correlation, default unit weights.
+
+    Returns
+    -------
+    PeriodicCorrelation
+        Shell counts, pair_weight, expected weight and dimensionless xi, with the total pair weight
+        before binning.
+
+    See Also
+    --------
+    neighbour_red_fraction : Measure a directional colour statistic on the same separations.
+
+    Notes
+    -----
+    With eligible pair weight W in a cube of side L, a shell from a to b has expectation W 4 pi
+    (b^3 - a^3)/(3 L^3). Partial survey geometry breaks this normalization.
+
     Use only a complete periodic cube. Supply (N, 3) positions, a box length
     and radial edges through half the box length. Bare lengths share the
     primary coordinate units. Include lower bin edges and the final upper
@@ -215,6 +311,14 @@ def periodic_correlation(
     which case equal IDs are excluded. Pair weights are products. The
     expectation uses *all* eligible pairs before the separation cut and
     the spherical shell volume divided by the box volume.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from pynbodyext.properties import periodic_correlation
+    >>> pairs = periodic_correlation([[0, 0, 0], [9, 0, 0]], [0, 1], boxsize=10)
+    >>> assert pairs.count[0] == 1
+    >>> assert np.isclose(pairs.xi[0] + 1, 3000 / (4 * np.pi))
     """
     pairs = _pairs(positions, edges, boxsize, other, ids, other_ids, weights, other_weights)
     n = pairs.axis.nbins
@@ -255,6 +359,44 @@ def neighbour_red_fraction(
 ) -> NeighbourRedFraction:
     """Measure the weighted red fraction of secondaries in separation bins.
 
+    Parameters
+    ----------
+    positions : array-like
+        Primary positions in a complete periodic cube, shape (N, 3).
+    red : array-like of bool
+        Red classification of each secondary.
+    edges : array-like
+        Increasing separation boundaries through half the box size.
+    boxsize : scalar
+        Periodic side length in coordinate units.
+    other : array-like, optional
+        Secondary positions. Omit to use the primary sample.
+    ids : iterable, optional
+        Unique primary IDs.
+    other_ids : iterable, optional
+        Unique secondary IDs for cross-sample self exclusion.
+    weights : array-like, optional
+        Primary weights, default ones.
+    other_weights : array-like, optional
+        Secondary weights for a second catalogue.
+    divisions : int, optional
+        Number of jackknife cells per dimension.
+
+    Returns
+    -------
+    NeighbourRedFraction
+        Shell red_weight, pair_weight and fraction, plus jackknife replicates and errors when
+        requested.
+
+    See Also
+    --------
+    periodic_correlation : Estimate clustering with the same periodic geometry.
+
+    Notes
+    -----
+    In each shell divide the sum of directed pair weights with a red secondary by the sum over
+    all directed pairs. Repeated companions can contribute to multiple primaries.
+
     Use the pair conventions of periodic_correlation with directed pairs,
     also for a single sample. Supply one boolean red flag per secondary.
     Each primary-secondary association contributes its product weight.
@@ -264,6 +406,12 @@ def neighbour_red_fraction(
     subcube, ordered with z changing fastest. Empty denominators give NaN.
     Errors use (K-1)/K times the sum of squared deviations from the mean
     of K replicates for the variance, requiring all replicates to be valid.
+
+    Examples
+    --------
+    >>> from pynbodyext.properties import neighbour_red_fraction
+    >>> f = neighbour_red_fraction([[0, 0, 0], [1, 0, 0]], [True, False], [0, 2], boxsize=10)
+    >>> assert f.fraction[0] == 0.5 and f.pair_weight[0] == 2
     """
     pairs = _pairs(positions, edges, boxsize, other, ids, other_ids, weights, other_weights)
     flags = np.asarray(red)

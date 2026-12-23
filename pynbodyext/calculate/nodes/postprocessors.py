@@ -42,6 +42,46 @@ class PostprocessorBase(PropertyBase[T], Generic[T], ABC):
     Use ``@PostprocessorBase.dataclass`` on scientific subclasses. ``source`` is
     the only dynamic parameter; raw Result and RecordRef sources are unsupported.
     The adapter owns ``calculate`` so subclasses implement ``process`` only.
+
+    Parameters
+    ----------
+    name : str, optional
+        Display label for the calculator.
+    record_policy : RecordPolicy, optional
+        Controls what is retained in the execution record.
+    default_options : RunOptions, optional
+        Default settings for evaluation.
+
+    Returns
+    -------
+    object
+        The concrete process(value) result under .run(sim).value.
+
+    See Also
+    --------
+    PropertyBase : Use direct particle access if a required field is unavailable.
+    Pipeline : Combine a result and its downstream measurement.
+
+    Notes
+    -----
+    A concrete decorated subclass binds source by keyword. process sees
+    only the upstream public value. The conversion below divides a measured
+    mass by 10^6 Msol, keeping units explicit at the boundary.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> sim = pynbody.new(star=3)
+    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+    >>> sim["pos"][:, 0] = [0., 1., 3.]
+    >>> sim["mass"][:] = [1., 2., 3.]
+    >>> from pynbodyext.calculate import PostprocessorBase
+    >>> from pynbodyext.properties import ParamSum
+    >>> @PostprocessorBase.dataclass
+    ... class MillionSolarMasses(PostprocessorBase[float]):
+    ...     def process(self, value):
+    ...         return float(value.in_units("Msol")) / 1e6
+    >>> assert MillionSolarMasses(source=ParamSum("mass"))(sim) == 6e-6
     """
 
     source: Param[CalculatorBase[Any, Any]] = Param(kw_only=True)

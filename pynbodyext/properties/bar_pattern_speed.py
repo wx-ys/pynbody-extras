@@ -27,10 +27,60 @@ _FLOOR = 1e-12
 
 
 class DehnenResult(Measurement):
-    """One region and its orientation and rate in the supplied frame.
+    """Report a windowed harmonic's orientation, rate and sampling uncertainty.
 
-    Selection is 'fft' or 'direct' for automatic bar detection. For 'fixed'
-    windows, detected only indicates a measurable harmonic in the given region.
+    Attributes
+    ----------
+    detected : bool
+        True for a measurable mode in the selected region. A fixed window
+        bypasses automatic bar detection.
+    method, version : str
+        Estimator ``"dehnen"`` and reference implementation version ``"0.6.3"``.
+    selection : {"fft", "direct", "fixed"}
+        Automatic search method or an imposed radial window.
+    reason : str or None
+        Failure code such as ``"too_few_particles"`` or ``"weak_signal"``,
+        or None on success.
+    mode : int
+        Positive harmonic order measured in the final window.
+    count : int
+        Number of particles selected for the final window, zero if absent.
+    R0, Rm, R1 : SimArray
+        Effective inner edge, centre and outer edge in kpc.
+    angle, angle_error : SimArray
+        Orientation in [0, 2 pi / mode) and its standard error, both in rad.
+    pattern_speed, pattern_speed_error : SimArray
+        Signed rate and its standard error in km s^-1 kpc^-1. Positive
+        rotation is from +x to +y in the supplied frame.
+    angle_speed_correlation : float
+        Correlation of angle and rate errors, NaN if either error is zero.
+    disc : dict, optional
+        Overlapping search windows, available with diagnostics after an
+        automatic search. Direct analysis includes errors by window.
+    moments : dict, optional
+        Fixed-window mean and covariance when computed with diagnostics.
+        ``rotating`` stores the reference rate and corresponding moments
+        after subtracting it.
+
+    See Also
+    --------
+    DehnenBar : Choose the region and measure the particle flux term.
+
+    Notes
+    -----
+    Check ``detected`` before interpreting the angle or rate. Both and their
+    errors are NaN on failure. Errors condition on the window and frame.
+    Diagnostics retain no snapshot reference.
+
+    Examples
+    --------
+    For a centred, face-on stellar sample ``sim``, inspect a fixed window.
+
+    >>> from pynbodyext.properties import DehnenBar
+    >>> result = DehnenBar(region=(0, 4, 2), diagnostics=True)(sim)
+    >>> result.selection
+    'fixed'
+    >>> uncertainty = result.pattern_speed_error if result.detected else None
     """
 
     detected: bool
@@ -369,32 +419,125 @@ def propagate_errors(moments: Mapping[str, Any]) -> dict[str, Any]:
 
 @PropertyBase.dataclass
 class DehnenBar(PropertyBase[DehnenResult]):
-    """Measure a disc harmonic with a smooth radial window and its flux term.
+    """Measure a disc harmonic's pattern speed including flux through a smooth radial window.
 
-    Supply a centred, rest-frame sample in the xy plane. Only positive masses
-    away from the axis contribute. By default, identify the bar in overlapping
-    windows with the patternSpeed 0.6.3 detection rule. The optional
-    analysis="direct" uses exact azimuths and reports per-window errors.
-    Both paths measure the final mode on individual particles.
+    Centre the stellar sample, subtract its bulk velocity and align the
+    disc with the xy plane. Supply finite ``pos``, ``vel`` and nonnegative
+    ``mass`` convertible to kpc, km s^-1 and Msol. Only positive masses
+    off the symmetry axis contribute. Saved annular amplitudes and angles
+    alone cannot recover the particle flux term.
 
-    Supply region=(inner, outer[, centre]) in kpc to bypass detection.
-    These radii select particle ranks in [inner, outer). The actual edges are
-    inferred from adjacent squared radii as in the reference implementation.
-    The final angle is in [0, 2π/mode) and rates are signed, positive from
-    +x to +y. Standard errors describe sampling at a fixed window, without
-    uncertainty in region identification, centring or frame orientation.
+    Parameters
+    ----------
+    mode : int, default 2
+        Positive harmonic order for the final measurement. Automatic
+        selection always uses the m=2 orientation.
+    region : tuple of float or None, default None
+        Set ``(inner, outer)`` or ``(inner, outer, centre)`` in kpc to bypass
+        detection. Radii select ranks in [inner, outer). The effective
+        edges follow the reference's squared-radius convention. Omit the
+        centre to infer it from the middle ranks.
+    analysis : {"fft", "direct"}, default "fft"
+        Search using an azimuthal grid or exact particle angles. The direct
+        search also estimates errors in each overlapping window.
+    diagnostics : bool, default False
+        Retain the search table and final moments when computed.
+    max_mode : int, default 6
+        Highest harmonic in the automatic search score, at least 2.
+    min_bin_particles : int, default 4000
+        Minimum primary search window population, at least 101.
+    max_bin_particles : int, default 32000
+        Target upper count for primary windows, at least ``min_bin_particles``.
+    max_bin_dex : float, default 0.05
+        Target upper logarithmic radial width in (0, 0.2] dex. The minimum
+        population and final window can override the width and count targets.
+    overlap_depth : int, default 3
+        Number of times to interleave windows halfway between adjacent ranks.
+    max_radius_median : float or None, default 2.4
+        Search for a peak strictly inside this multiple of the sample's
+        median radius. None allows all radii.
+    min_peak_strength : float, default 0.1
+        Minimum peak score, above ``min_strength`` and at most 0.4.
+    min_strength : float, default 0.025
+        Nonnegative score that adjacent windows must exceed.
+    phase_tolerance_deg : float, default 10
+        Angular spread threshold for extending the region, in [2, 20] degrees.
+    min_bar_dex : float, default 0.2
+        Minimum logarithmic radial span for automatic detection, in dex.
+    min_bar_particles : int, default 50000
+        Minimum population for automatic detection, at least 1000.
 
-    diagnostics=True includes the automatic window table and, if measured,
-    the fixed-window moments. Their mean and covariance use the input frame.
-    The rotating entry records the reference rate and the same statistics
-    after subtracting it. No diagnostic holds a reference to the snapshot.
-    Non-detections have a reason and undefined angle and rate. A zero standard
-    error leaves the correlation undefined.
+    Returns
+    -------
+    DehnenResult
+        Check ``detected`` and ``reason`` on ``.run(sim).value``. On success
+        ``reason`` is None. Read the signed ``pattern_speed`` and its standard
+        error ``pattern_speed_error`` in km s^-1 kpc^-1, and ``angle`` and
+        ``angle_error`` in rad. The dimensionless ``angle_speed_correlation``
+        is NaN if either error vanishes.
+
+        Record ``method="dehnen"``, reference ``version="0.6.3"``, harmonic
+        ``mode``, ``selection`` ("fixed", "fft" or "direct") and particle
+        ``count`` in the final window. The effective inner edge ``R0``, centre
+        ``Rm`` and outer edge ``R1`` are in kpc. If no window was selected,
+        count is zero and these radii are NaN. With ``diagnostics=True``,
+        ``moments`` holds the final particle moments when computed and
+        ``disc`` holds the search table only for an automatic search.
+
+    See Also
+    --------
+    FourierModes : Differentiate each ring's harmonic at fixed membership.
+    BarStructure : Detect a coherent interval around the peak m=2 amplitude.
+
+    Notes
+    -----
+    An explicit ``region`` gives ``selection="fixed"`` and bypasses the search.
+    Here ``detected=True`` means the chosen harmonic is measurable in that
+    window. It does not establish that the disc hosts a bar. The supplied
+    interval [inner, outer) selects particles by cylindrical radius. Use the
+    returned R0, Rm and R1 to reproduce the weighting. Interior edges lie
+    halfway between adjacent squared radii in R², so the effective window
+    may differ from the requested bounds.
+
+    Automatic selection follows patternSpeed 0.6.3. Score overlapping
+    windows by the norm of even amplitudes minus the norm of odd amplitudes,
+    then grow around the peak while checking m=2 orientation and strength.
+    Both search methods measure the final mode on individual particles.
+
+    For ``q = (R^2 - Rm^2) / (Redge^2 - Rm^2)``, choose the edge on the
+    particle's side of the centre. Use ``W = 2 (1 - q)^2 (1 + 2 q)`` and
+    ``Z = sum(M W exp(i m phi))``. The orientation is ``arg(Z) / m``
+    modulo ``2 pi / m``. The rate ``Im((dZ/dt) / Z) / m`` includes both
+    ``dW/dt`` from radial motion and the angular derivative. Rotation from
+    +x to +y is positive.
+
+    Propagate the full moment covariance at fixed window [1]_. Sampling
+    errors exclude region selection, centring and frame uncertainty.
+    The optional ``moments["sample_id"]`` identifies the ordered planar
+    sample used for the calculation. Keep the snapshot and selection
+    provenance separately.
+
+    On failure ``detected=False`` and the angle, rate and their errors are
+    NaN. Fixed-window reasons are ``too_few_particles`` (fewer than two
+    selected), ``degenerate_window`` (Rm outside the open effective interval)
+    and ``weak_signal`` (zero total weight or relative amplitude at most
+    1e-12). Automatic selection can also report ``no_search_window``,
+    ``weak_peak`` or ``short_region`` and applies its own population cuts.
 
     References
     ----------
-    Dehnen, Semczuk & Schönrich (2023), MNRAS 518, 2712, Appendix A.
-    https://arxiv.org/abs/2211.00674
+    .. [1] Dehnen, Semczuk & Schönrich (2023), MNRAS 518, 2712, Appendix A.
+       https://arxiv.org/abs/2211.00674
+
+    Examples
+    --------
+    For a prepared stellar sample ``sim``, impose a window in kpc.
+
+    >>> from pynbodyext.properties import DehnenBar
+    >>> result = DehnenBar(region=(0, 4, 2)).run(sim).value
+    >>> speed = result.pattern_speed if result.detected else None
+    >>> result.selection
+    'fixed'
     """
 
     signature_name = "pynbodyext.properties.DehnenBar"
@@ -458,6 +601,7 @@ class DehnenBar(PropertyBase[DehnenResult]):
                 raise ValueError("Require 0 <= inner < outer and an interior window centre.")
 
     def calculate(self, sim: SimSnap, params: Any = None) -> DehnenResult:
+        """Measure a smooth-window harmonic's angle and rotation rate with radial flux and sampling errors."""
         sample = _Sample.read(sim)
         result = DehnenResult(
             detected=False,

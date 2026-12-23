@@ -17,4 +17,6 @@
 
 按改动范围检查[空输入](../../tests/test_properties.py)、[精度、旋转与单位](../../tests/test_inertia.py)
 以及[球壳边界、速度阈值和流率正负号](../../tests/test_radial_mass_flux.py)。
-新增模块时同步更新中英文测量索引。
+使用 [Discovery 段](../../docs/agent/docstrings.zh-CN.md)自动生成科学查询路径，并执行
+`uv run --no-sync python scripts/refresh_disclosure.py`。没有 `__all__` 的模块可通过文档声明以自身导入路径加入披露。
+修改人工维护的测量表时保持中英文同步。

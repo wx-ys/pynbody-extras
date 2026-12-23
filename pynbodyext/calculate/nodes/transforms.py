@@ -142,7 +142,39 @@ TransformTarget: TypeAlias = SimSnap | Transformation
 
 @dataclass(slots=True)
 class TransformStep:
-    """One step recorded inside a :class:`TransformChain` handle."""
+    """One step recorded inside a :class:`TransformChain` handle.
+
+    Attributes
+    ----------
+    transform : TransformBase[Any]
+        Transform invoked at this position in the chain.
+    result : TransformResult[Any]
+        Execution result holding the corresponding cleanup handle.
+
+    See Also
+    --------
+    TransformChain : Undo the recorded steps in reverse order.
+
+    Notes
+    -----
+    The result records the frame passed to the next operation. During cleanup the chain
+    revisits steps in reverse order, skipping irreversible steps and handles already
+    restored.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> import numpy as np
+    >>> from pynbodyext.transforms import ShiftPosTo
+    >>> from pynbodyext.calculate import TransformChain, TransformStep
+    >>> sim = pynbody.new(2)
+    >>> sim["pos"].units = "kpc"
+    >>> shift = ShiftPosTo(np.array([1., 0., 0.]))
+    >>> step, = TransformChain(shift)(sim)
+    >>> assert isinstance(step, TransformStep) and step.transform is shift
+    >>> step.result.handle.revert()
+    >>> assert np.allclose(sim["pos"], 0)
+    """
 
     transform: TransformBase[Any]
     result: TransformResult[Any]
@@ -159,6 +191,12 @@ class TransformBase(RuntimeCalculatorBase[TransformResult[HandleT], HandleT], Ge
     free: it is declared once here and the dataclass decorator materialises it as
     a field of each subclass, so subclasses neither redeclare it nor lose their own
     positional parameters (``ShiftPosTo("ssc", move_all=False)``).
+
+    Examples
+    --------
+    >>> from pynbodyext.transforms import ShiftPosTo
+    >>> local = ShiftPosTo("com", move_all=False)
+    >>> assert not local.move_all
     """
 
     frame_operation: ClassVar[str | None] = None
@@ -211,6 +249,7 @@ class TransformBase(RuntimeCalculatorBase[TransformResult[HandleT], HandleT], Ge
         return payload or None
 
     def declared_dependencies(self) -> list[CalculatorBase[Any, Any]]:
+        """Declare the optional filter that selects particles for measuring the transform."""
         return [] if self.measure_filter is None else [self.measure_filter]
 
     def _repr_fields(self) -> list[tuple[str | None, Any]]:
@@ -238,9 +277,11 @@ class TransformBase(RuntimeCalculatorBase[TransformResult[HandleT], HandleT], Ge
         return self.measure_with(filt)
 
     def public_value(self, value: TransformResult[HandleT]) -> HandleT:
+        """Expose the handle carried by a transform result."""
         return value.handle
 
     def materialize_public(self, ctx: ExecutionContext, value: HandleT) -> HandleT:
+        """Pass the public transform handle through unchanged."""
         return value
 
     def resolve_target(self, input: NodeInput) -> Transformation | SimSnap:
@@ -252,6 +293,7 @@ class TransformBase(RuntimeCalculatorBase[TransformResult[HandleT], HandleT], Ge
         return sim.ancestor if self.move_all and hasattr(sim, "ancestor") else sim
 
     def make_runtime(self, ctx: ExecutionContext, input: NodeInput) -> TransformRuntime:
+        """Resolve the transform target and prepare a separate input for the measurement filter."""
         measure_input = input
         if self.measure_filter is not None:
             with ctx.phase(self, "measure_filter"):
@@ -271,10 +313,12 @@ class TransformBase(RuntimeCalculatorBase[TransformResult[HandleT], HandleT], Ge
         return super().prepare_params(sim, dict(values))
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
+        """Resolve dynamic transform parameters on the selected measurement input."""
         transform_runtime = cast("TransformRuntime", runtime)
         return self.resolve_dynamic_params(transform_runtime.ctx, transform_runtime.measure_input)
 
     def prepare_resolved_params(self, runtime: CalcRuntime, values: dict[str, Any]) -> Any:
+        """Prepare resolved transform parameters against the measurement simulation."""
         transform_runtime = cast("TransformRuntime", runtime)
         return self.prepare_params(transform_runtime.measure_sim, values)
 
@@ -294,6 +338,7 @@ class TransformBase(RuntimeCalculatorBase[TransformResult[HandleT], HandleT], Ge
         return self.apply(sim, target, params)
 
     def compute(self, runtime: CalcRuntime, params: Any) -> HandleT:
+        """Build the transform handle using the measurement simulation and the resolved target."""
         transform_runtime = cast("TransformRuntime", runtime)
         return self._build_handle_runtime(
             transform_runtime.measure_sim,
@@ -335,6 +380,7 @@ class TransformBase(RuntimeCalculatorBase[TransformResult[HandleT], HandleT], Ge
         return self.sim_after_transform(sim, target, handle)
 
     def wrap_raw(self, runtime: CalcRuntime, computed: HandleT) -> TransformResult[HandleT]:
+        """Record the handle, target, transformed simulation, reversibility and mutation generation."""
         transform_runtime = cast("TransformRuntime", runtime)
         sim_after = self._sim_after_transform_runtime(
             transform_runtime.input.active_sim,
@@ -382,7 +428,38 @@ class TransformBase(RuntimeCalculatorBase[TransformResult[HandleT], HandleT], Ge
 
 
 class TransformChain(TransformBase[tuple[TransformStep, ...]]):
-    """Sequence of transform nodes executed in order and cleaned in reverse."""
+    """Sequence of transform nodes executed in order and cleaned in reverse.
+
+    Parameters
+    ----------
+    *transforms : TransformBase
+        At least one transform, in application order.
+    name : str, optional
+        Label for the chain.
+
+    Returns
+    -------
+    tuple of TransformStep
+        Handles for the executed steps, in application order.
+
+    See Also
+    --------
+    chain_transforms : Build a chain without a custom name.
+
+    Notes
+    -----
+    Apply translations and rotations in the intended physical frame. The
+    order can change the result. Check reversibility and revert policy
+    before reusing the same mutable snapshot.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate import TransformChain
+    >>> from pynbodyext.transforms import ShiftPosTo, ShiftVelTo
+    >>> centre, rest = ShiftPosTo("com"), ShiftVelTo("com")
+    >>> chain = TransformChain(centre, rest)
+    >>> assert chain.declared_dependencies() == [centre, rest]
+    """
 
     signature_name = "pynbodyext.core.calculate.TransformChain"
 
@@ -396,6 +473,7 @@ class TransformChain(TransformBase[tuple[TransformStep, ...]]):
         self.transforms = tuple(transforms)
 
     def declared_dependencies(self) -> list[CalculatorBase[Any, Any]]:
+        """List the child transforms in application order."""
         return list(self.transforms)
 
     def _repr_fields(self) -> list[tuple[str | None, Any]]:
@@ -410,9 +488,11 @@ class TransformChain(TransformBase[tuple[TransformStep, ...]]):
         return rows
 
     def build_handle(self, sim: SimSnap, target: TransformTarget, params: Any = None) -> tuple[TransformStep, ...]:
+        """Reject single-handle construction because the chain runs its child transforms directly."""
         raise RuntimeError("TransformChain executes child transforms directly.")
 
     def execute(self, ctx: ExecutionContext, input: NodeInput) -> TransformResult[tuple[TransformStep, ...]]:
+        """Apply transforms in sequence and return their steps with the final simulation state."""
         work = input
         if input.transform_owner is not None and self.revert_policy == RevertPolicy.NEVER:
             work = replace(input, transform_owner=PipelineTransformScope(restore=False))
@@ -500,13 +580,69 @@ class TransformChain(TransformBase[tuple[TransformStep, ...]]):
 
 
 class TransformPlan(TransformChain):
-    """Named alias for a planned transform chain."""
+    """Named alias for a planned transform chain.
+
+    Parameters
+    ----------
+    *transforms : TransformBase
+        Operations to apply in sequence.
+    name : str, optional
+        Label for the planned sequence.
+
+    See Also
+    --------
+    TransformChain : Inspect ordering and cleanup of the resulting steps.
+
+    Notes
+    -----
+    The plan retains the TransformChain execution order and has its own persistent
+    signature name. Replaying a stored plan requires the same ordered transforms because
+    frame changes generally do not commute.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate import TransformPlan
+    >>> from pynbodyext.transforms import ShiftPosTo, ShiftVelTo
+    >>> plan = TransformPlan(ShiftPosTo("com"), name="centre")
+    >>> both = plan.then(ShiftVelTo("com"))
+    >>> assert len(plan.transforms) == 1 and len(both.transforms) == 2
+    """
 
     signature_name = "pynbodyext.core.calculate.TransformPlan"
 
 
 def chain_transforms(*transforms: TransformBase[Any]) -> TransformBase[Any]:
-    """Return a transform chain from one or more transform calculators."""
+    """Return a transform chain from one or more transform calculators.
+
+    Parameters
+    ----------
+    *transforms : TransformBase
+        Operations to apply in the order supplied.
+
+    Returns
+    -------
+    TransformChain
+        Unevaluated transform sequence. Construction leaves coordinates intact.
+
+    Raises
+    ------
+    ValueError
+        If the sequence is empty.
+
+    Notes
+    -----
+    Each transform sees the frame left by its predecessor. For instance, translating
+    before rotating also rotates the displacement. The executed chain records a step per
+    transform so reversible changes can be undone in reverse order.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate.nodes.transforms import chain_transforms
+    >>> from pynbodyext.transforms import ShiftPosTo, ShiftVelTo
+    >>> import numpy as np
+    >>> plan = chain_transforms(ShiftPosTo(np.zeros(3)), ShiftVelTo(np.zeros(3)))
+    >>> assert len(plan.transforms) == 2
+    """
     if not transforms:
         raise ValueError("At least one transform must be provided.")
     return TransformChain(*transforms)

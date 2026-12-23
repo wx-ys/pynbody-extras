@@ -39,8 +39,51 @@ _BUILTINS = _MASS | _DIMENSIONLESS | _VECTORS | {"Density", "InternalEnergy", "S
 class ArepoSnapshot:
     """Header totals by PartType and the requested physical field schema.
 
+    Attributes
+    ----------
+    paths : tuple of Path
+        Snapshot shards in read order.
+    counts : tuple of int
+        Aggregate raw particle counts by PartType.
+    a : float
+        Snapshot scale factor.
+    h : float
+        Dimensionless Hubble parameter.
+    boxsize_kpc : float
+        Physical periodic box side in kpc.
+    fields : tuple of str
+        Requested native field names.
+    units : mapping
+        Output unit for each field.
+    scales : mapping
+        Multipliers converting native numbers to physical values.
+    shapes : mapping
+        Per-particle dimensions of each field.
+    dtypes : mapping
+        Column data types before scale multiplication.
+    constant_mass_msol : float or None
+        Common particle mass in Msol if supplied by the header mass table.
+
+    See Also
+    --------
+    inspect_arepo : Validate a snapshot schema across shards.
+    iter_arepo_particles : Read selected rows in physical units.
+
+    Notes
+    -----
+    For a box length L in comoving kpc/h, the physical side is L a/h. Converted coordinates from
+    the particle iterator already include this scale.
+
     Counts precede region and formation-time cuts. Shapes omit the row
     axis. The physical scales multiply the raw values in every shard.
+
+    Examples
+    --------
+    Use a file snapshot with a = 0.25, h = 0.5 and a box of 20 comoving kpc/h.
+
+    >>> from pynbodyext.properties import inspect_arepo
+    >>> info = inspect_arepo(snapshot, fields=("Coordinates",))
+    >>> assert info.boxsize_kpc == 20 * info.a / info.h == 10
     """
 
     paths: tuple[Path, ...]
@@ -224,10 +267,46 @@ def inspect_arepo(
 ) -> ArepoSnapshot:
     """Check all shards and requested field metadata without reading particle columns.
 
+    Parameters
+    ----------
+    path : path-like
+        Cosmological HDF5 snapshot, shard or snapshot directory.
+    family : str or int
+        Particle family name, default gas, or PartType index.
+    fields : sequence of str
+        Dataset names relative to the family group.
+    field_units : mapping, optional
+        Explicit raw units for additional fields including cosmological factors.
+
+    Returns
+    -------
+    ArepoSnapshot
+        Ordered shard paths, header totals, a and h, box size in kpc, and per-field unit, shape,
+        dtype and scale metadata. Totals precede region and wind cuts.
+
+    See Also
+    --------
+    iter_arepo_particles : Stream converted particle rows after checking the schema.
+
+    Notes
+    -----
+    The physical coordinate multiplier includes a/h for comoving lengths expressed per h. A
+    header mass can supply a constant family mass when particle masses are absent.
+
     Use a single cosmological snapshot file, any numbered shard, or its
     directory. Use the TNG six-family layout and standard AREPO scaling.
     For additional scalar or vector columns specify the raw units including
     any powers of a and h. Built-in units cannot be overridden.
+
+    Examples
+    --------
+    Use a local snapshot path with four gas rows, a = 0.25, h = 0.5
+    and a 20 comoving kpc/h box.
+
+    >>> from pynbodyext.properties import inspect_arepo
+    >>> meta = inspect_arepo(snapshot, fields=("Coordinates", "Masses"))
+    >>> assert meta.counts[0] == 4 and meta.shapes["Coordinates"] == (3,)
+    >>> assert meta.boxsize_kpc == 10
     """
     import h5py
 
@@ -357,12 +436,55 @@ def iter_arepo_particles(
 ) -> Iterator[dict[str, SimArray]]:
     """Stream requested physical columns in shard and source order.
 
+    Parameters
+    ----------
+    path : str or Path
+        Snapshot file or shard directory.
+    family : str or int, optional
+        Particle type or family.
+    fields : sequence of str
+        Native dataset names.
+    field_units : mapping, optional
+        Explicit raw field units.
+    center : array-like, optional
+        Origin of spatial cut.
+    radius : scalar, optional
+        Sphere radius.
+    width : scalar or array-like, optional
+        Box side lengths.
+    periodic : bool, optional
+        Use minimum-image offsets.
+    chunk_size : int, optional
+        Maximum source rows per read.
+
+    Yields
+    ------
+    dict
+        Selected physical columns by field name.
+
+    See Also
+    --------
+    inspect_arepo : Check source schema before streaming.
+
+    Notes
+    -----
+    Region membership uses centers, so cells partially intersecting a region can be excluded.
+
     Use gas, dm, lowres, tracer, star, wind, bh or a raw PartType number.
     Positive formation times select stars. Raw type 4 includes winds.
     Bare lengths are physical kpc. Regions select particle centers with
     r < radius or -width/2 <= offset < width/2, using the nearest periodic
     image by default. Positions retain the absolute simulation frame.
     An empty cut yields one zero-row block with the requested schema.
+
+    Examples
+    --------
+    Use an AREPO file snapshot with gas at x = 9.5, 0, 1.5, 6 kpc on
+    the x axis of a periodic 10 kpc box.
+
+    >>> from pynbodyext.properties import iter_arepo_particles
+    >>> block, = iter_arepo_particles(snapshot, fields=("Coordinates",), center=[0, 0, 0], radius=1)
+    >>> assert block["Coordinates"][:, 0].tolist() == [9.5, 0.]
     """
     import h5py
 

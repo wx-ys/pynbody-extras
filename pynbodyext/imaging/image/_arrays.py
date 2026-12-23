@@ -260,16 +260,12 @@ def value_limits(
     vmax: float | None = None,
     percentiles: tuple[float, float] | None = None,
 ) -> tuple[float, float]:
-    """The ``(vmin, vmax)`` an image of *data* would be drawn with.
-
-    Shared by :func:`~pynbodyext.imaging.image.smooth.normalize`, by the colour
-    bars and by :meth:`~pynbodyext.imaging.image.ops.ImageOps.limits`, so every colour
-    scale in the package is derived by the same rules.
+    """Choose the lower and upper display limits of an array.
 
     Parameters
     ----------
     data : array_like
-        Values to take the limits from; non-finite entries are ignored.
+        Values used to determine the limits. NaN entries are ignored.
     vmin, vmax : float, optional
         Explicit limits; each falls back to the requested percentile, then to the
         data range.
@@ -285,6 +281,28 @@ def value_limits(
     ------
     ValueError
         If ``vmax`` is smaller than ``vmin``.
+
+    See Also
+    --------
+    normalize : Apply limits and the selected stretch.
+
+    Notes
+    -----
+    Shared by :func:`~pynbodyext.imaging.image.smooth.normalize`, by the colour
+    bars and by :meth:`~pynbodyext.imaging.image.ops.ImageOps.limits`, so every colour
+    scale in the package is derived by the same rules.
+
+    Explicit bounds take precedence on each side. All-missing arrays use 0 and 1
+    for unspecified bounds. Replace infinities with NaN before automatic range
+    selection because NumPy's NaN-aware extrema can retain infinity.
+
+    Examples
+    --------
+    Use an explicit lower limit and a data-derived upper bound.
+
+    >>> from pynbodyext.imaging.image.smooth import value_limits
+    >>> import numpy as np
+    >>> assert value_limits([np.nan, 2, 8], vmin=1) == (1, 8)
     """
     array = np.asarray(data, dtype=float)
     finite = np.isfinite(array)

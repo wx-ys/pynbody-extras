@@ -112,7 +112,37 @@ def make_associative_op(op_name: str, left: PropertyBase[Any], right: PropertyBa
 
 
 class ConstantProperty(PropertyBase[TValue]):
-    """Property expression that always returns a constant value."""
+    """Property expression that always returns a constant value.
+
+    Parameters
+    ----------
+    value : object
+        Literal supplied unchanged for every input.
+    name : str, optional
+        Display label for the node.
+
+    Returns
+    -------
+    object
+        The stored literal. Mutating a shared array will affect later calls.
+
+    See Also
+    --------
+    OpProperty : Combine a literal with a measured operand.
+
+    Notes
+    -----
+    Evaluation ignores the current selection and frame. The stored object participates in
+    the recipe signature and is returned directly. Treat mutable literals as read-only to
+    avoid changing a later evaluation.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> sim = pynbody.new(star=2)
+    >>> from pynbodyext.calculate.nodes.expr import ConstantProperty
+    >>> assert ConstantProperty(4)(sim) == 4
+    """
 
     node_kind = BuiltinKinds.PROPERTY
 
@@ -122,12 +152,15 @@ class ConstantProperty(PropertyBase[TValue]):
 
     @property
     def tree_label(self) -> str:
+        """Display the constant's representation in the dependency tree."""
         return f"Const({self._value!r})"
 
     def signature_payload(self) -> Mapping[str, Any] | None:
+        """Include the constant value in the calculator signature."""
         return {"value": self._value}
 
     def calculate(self, sim: Any, params: Any = None) -> TValue:
+        """Return the stored constant independently of the simulation."""
         return self._value
 
     def _repr_fields(self) -> list[tuple[str | None, Any]]:
@@ -141,7 +174,36 @@ class ConstantProperty(PropertyBase[TValue]):
 
 
 class LambdaProperty(PropertyBase[TValue]):
-    """Property expression backed by a callable ``func(sim)``."""
+    """Property expression backed by a callable ``func(sim)``.
+
+    Parameters
+    ----------
+    func : callable
+        Function accepting a snapshot or selected view.
+    name : str, optional
+        Label used when displaying the calculation.
+
+    Returns
+    -------
+    object
+        Value returned by func on the current input.
+
+    See Also
+    --------
+    PropertyBase : Define a named calculator for repeatable recipes.
+
+    Notes
+    -----
+    A local function may have no portable reconstruction path. Check the
+    signature before saving a reusable recipe.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> sim = pynbody.new(star=2)
+    >>> from pynbodyext.calculate.nodes.expr import LambdaProperty
+    >>> assert LambdaProperty(len)(sim) == 2
+    """
 
     signature_name = "pynbodyext.core.calculate.LambdaProperty"
 
@@ -152,9 +214,11 @@ class LambdaProperty(PropertyBase[TValue]):
         self._func = func
 
     def signature_payload(self) -> Mapping[str, Any] | None:
+        """Identify the expression's callable in the signature payload."""
         return {"func": self._func}
 
     def calculate(self, sim: Any, params: Any = None) -> TValue:
+        """Apply the stored callable to the current simulation."""
         return self._func(sim)
 
     def _repr_fields(self) -> list[tuple[str | None, Any]]:
@@ -177,6 +241,7 @@ class CalculatorValueProperty(PropertyBase[TValue], Generic[TValue]):
         self.calculator = calculator
 
     def declared_dependencies(self) -> list[CalculatorBase[Any, Any]]:
+        """Declare the wrapped calculator as the sole dependency."""
         return [self.calculator]
 
     def _repr_fields(self) -> list[tuple[str | None, Any]]:
@@ -187,15 +252,19 @@ class CalculatorValueProperty(PropertyBase[TValue], Generic[TValue]):
 
     @property
     def tree_label(self) -> str:
+        """Show the wrapped calculator's label in the dependency tree."""
         return self.calculator.tree_label
 
     def children(self) -> list[CalculatorBase[Any, Any]]:
+        """Delegate the dependency tree children to the wrapped calculator."""
         return self.calculator.children()
 
     def calculate(self, sim: Any, params: Any = None) -> Any:
+        """Reject direct calculation because the wrapped calculator needs the execution engine."""
         raise RuntimeError("CalculatorValueProperty must execute through the engine.")
 
     def execute(self, ctx: ExecutionContext, input: NodeInput) -> Any:
+        """Read the wrapped calculator's public value on the current input."""
         with ctx.phase(self, "calculate"):
             return ctx.public_value(self.calculator, input)
 
@@ -220,7 +289,39 @@ _OP_TREE_SYMBOLS = {
 
 
 class OpProperty(PropertyBase[Any]):
-    """Symbolic property operation evaluated by the execution engine."""
+    """Symbolic property operation evaluated by the execution engine.
+
+    Parameters
+    ----------
+    op_name : str
+        Operation identifier used by the expression engine.
+    operands : list of PropertyBase
+        Ordered input nodes.
+    name : str, optional
+        Label for the composed result.
+
+    Returns
+    -------
+    object
+        Computed value with units and broadcasting determined by the operator.
+
+    See Also
+    --------
+    ConstantProperty : Supply a scalar scale factor.
+
+    Notes
+    -----
+    Use arithmetic on property nodes to build the graph. Evaluate the
+    expression through the engine so each dependency is resolved in scope.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> sim = pynbody.new(star=2)
+    >>> from pynbodyext.calculate.nodes.expr import LambdaProperty
+    >>> count = LambdaProperty(len)
+    >>> assert (2 * count + 1)(sim) == 5
+    """
 
     node_kind = BuiltinKinds.OP
 
@@ -231,13 +332,16 @@ class OpProperty(PropertyBase[Any]):
 
     @property
     def tree_label(self) -> str:
+        """Label the operation with its display symbol or its registered name."""
         symbol = _OP_TREE_SYMBOLS.get(self.op_name, self.op_name)
         return f"OpProperty({symbol})"
 
     def signature_payload(self) -> Mapping[str, Any] | None:
+        """Record the operation name separately from the operand dependencies."""
         return {"op_name": self.op_name}
 
     def declared_dependencies(self) -> list[CalculatorBase[Any, Any]]:
+        """List the operation's operand calculators in evaluation order."""
         deps: list[CalculatorBase[Any, Any]] = []
         deps.extend(self.operands)
         return deps
@@ -249,9 +353,11 @@ class OpProperty(PropertyBase[Any]):
         return fields
 
     def calculate(self, sim: Any, params: Any = None) -> Any:
+        """Reject direct calculation because the engine must evaluate the operands."""
         raise RuntimeError("OpProperty must execute through the engine.")
 
     def execute(self, ctx: ExecutionContext, input: NodeInput) -> Any:
+        """Apply arithmetic, comparison or clipping to the operands' public values."""
         func_map: dict[str, Callable[[Any, Any], Any]] = {
             "add": operator.add,
             "mul": operator.mul,

@@ -107,7 +107,38 @@ class StudyPlanCell:
 
 
 class StudyExecutionError(RuntimeError):
-    """An ordinary cell failure with the partial invocation report."""
+    """Expose a failed calculation cell and the report accumulated before the study stopped.
+
+    Attributes
+    ----------
+    report : StudyTable
+        Invocation table retaining the failure and the status of other requested cells.
+    coordinate : CellSelector
+        Selected object and calculator label at the failure.
+
+    See Also
+    --------
+    StudyPersistenceError : Distinguish an unconfirmed metadata operation.
+    pynbodyext.StudyTable : Inspect cell status and diagnostics.
+
+    Notes
+    -----
+    The underlying exception is chained. Later unattempted cells have status not_run. To
+    continue after ordinary execution failures, select errors='collect' when running the
+    study.
+
+    Examples
+    --------
+    Use a fresh one-cell study for obj with label mass whose snapshot loader
+    raises OSError.
+
+    >>> from pynbodyext.database import StudyExecutionError
+    >>> try:
+    ...     _ = study.run()
+    ... except StudyExecutionError as error:
+    ...     cell = error.report.cell(obj, error.coordinate.label)
+    >>> assert cell.status == "failed" and cell.ref is None
+    """
 
     def __init__(self, report: StudyTable, coordinate: CellSelector, cause: BaseException) -> None:
         self.report = report
@@ -116,7 +147,44 @@ class StudyExecutionError(RuntimeError):
 
 
 class StudyPersistenceError(RuntimeError):
-    """An unconfirmed Study invocation with its separate recovery receipt."""
+    """Preserve a stopped database study and any receipt for the interrupted cell.
+
+    Attributes
+    ----------
+    report : StudyTable
+        Partial invocation table including incomplete or unattempted cells.
+    coordinate : CellSelector
+        Object and calculation where progress stopped.
+    run_id : str or None
+        Invocation ID when the recording step supplied one.
+    receipt : DatabasePersistenceError or None
+        Underlying save exception when available.
+    result_ref : RecordRef or None
+        Pinned recovery reference copied from the receipt.
+
+    See Also
+    --------
+    DatabasePersistenceError : Check the underlying save operation.
+    Database.recover : Validate and finish a known pending save.
+
+    Notes
+    -----
+    This failure stops a study even in collect mode. A cell interrupted after starting
+    carries no confirmed result link. A separate receipt can survive and recovering it
+    leaves the previously returned report unchanged.
+
+    Examples
+    --------
+    Use a fresh one-cell study for obj with label mass. Here finalizing
+    the save fails after the immutable version has been stored.
+
+    >>> from pynbodyext.database import StudyPersistenceError
+    >>> try:
+    ...     _ = study.run(errors="collect")
+    ... except StudyPersistenceError as error:
+    ...     cell, receipt = error.report.cell(obj, "mass"), error.result_ref
+    >>> assert cell.status == "incomplete" and cell.ref is None and receipt is not None
+    """
 
     def __init__(self, report: StudyTable, coordinate: CellSelector, run_id: str | None, cause: Exception) -> None:
         self.report = report
@@ -135,11 +203,13 @@ class Studies:
         self._database_id = database_id
 
     def __iter__(self) -> Any:
+        """Iterate over saved study names in ascending order."""
         self._database._check()
         with self._database._repo.session() as session:
             return iter(list(session.scalars(select(StudyName.name).order_by(StudyName.name))))
 
     def __getitem__(self, name: str) -> Study:
+        """Load a named study after verifying its definition digest and database ownership."""
         self._database._check()
         with self._database._repo.session() as session:
             row = session.execute(
@@ -176,6 +246,7 @@ class Study:
         *,
         timeline: Timeline | None = None,
     ) -> Study:
+        """Freeze the ordered object references and named calculation signatures with an optional timeline."""
         database_id = db._study_namespace()
         refs = tuple(_study_row(db, database_id, source)[0] for source in objects)
         columns = []
@@ -226,14 +297,17 @@ class Study:
 
     @property
     def objects(self) -> tuple[ObjectRef, ...]:
+        """Return the ordered object references fixed by the study definition."""
         return self._definition.objects
 
     @property
     def calculations(self) -> Mapping[str, CalculatorSignature]:
+        """Return a read-only mapping from study column labels to calculator signatures."""
         return self._definition.calculations
 
     @property
     def definition_id(self) -> str:
+        """Return the digest identifying this frozen study definition."""
         return self._definition.id
 
     def _check_bindings(self, signatures: Mapping[str, CalculatorSignature]) -> None:

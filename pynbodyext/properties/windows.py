@@ -30,10 +30,55 @@ _Preference: TypeAlias = Literal["nearest", "earlier", "later"]
 class EventWindow:
     """Measurements at requested offsets from one event.
 
+    Attributes
+    ----------
+    event : EvolutionEvent or SpinChange
+        Transition used for alignment.
+    galaxy : tuple
+        Persistent branch identity.
+    anchor : tuple
+        Reference snapshot and subhalo.
+    time_gyr : float
+        Cosmic time at the anchor in Gyr.
+    offsets_gyr : tuple of float
+        Requested times relative to the anchor in Gyr.
+    keys : tuple
+        Candidate snapshot and subhalo per offset, None if absent.
+    actual_offsets_gyr : ndarray
+        Candidate time minus reference time in Gyr.
+    values : dict
+        Sampled quantities indexed by field then offset.
+    refs : dict
+        Original receipts or None by field and offset.
+    reasons : dict
+        Failure status or None by field and offset.
+
+    See Also
+    --------
+    event_windows : Select outputs on an event-relative clock.
+    stack_events : Pool aligned data across events.
+
+    Notes
+    -----
+    A nominal offset can correspond to a different observed time. Inspect actual_offsets_gyr to
+    measure that mismatch.
+
     The galaxy identifier records the database, project, tree name, revision
     and branch root. The keys and actual offsets include candidate outputs
     rejected for tolerance or reuse. Missing samples have NaN values and a
     reason per field. Receipts identify original measurements where available.
+
+    Examples
+    --------
+    Use history_table with masses M of 1, 3, 6, 3, 1, 3 Msol at the six
+    outputs below. Assign a time of 0.1 Gyr per snapshot number.
+
+    >>> from pynbodyext.properties import threshold_crossings, event_windows, stack_events
+    >>> clock = {i: i/10 for i in [4, 6, 7, 8, 10, 12]}
+    >>> events = threshold_crossings(history_table, "M", 3, direction="falling")
+    >>> windows = event_windows(history_table, events, ["M"], times_gyr=clock, offsets_gyr=[0])
+    >>> w, = windows
+    >>> assert w.keys[0] == w.anchor and w.actual_offsets_gyr[0] == 0
     """
 
     event: EvolutionEvent | SpinChange
@@ -52,8 +97,44 @@ class EventWindow:
 class EventStack:
     """Field percentiles in (percentile, offset) order and coverage per offset.
 
+    Attributes
+    ----------
+    offsets_gyr : tuple of float
+        Common time offsets relative to each event in Gyr.
+    percentiles : tuple of float
+        Requested levels in percent.
+    weight_by : str
+        Event or galaxy weighting selected for the sample.
+    values : dict
+        Field arrays indexed by level and offset in common field units.
+    counts : dict
+        Contributing output counts per field and offset.
+    galaxy_counts : dict
+        Distinct contributing branch counts per field and offset.
+
+    See Also
+    --------
+    stack_events : Aggregate aligned event windows.
+
+    Notes
+    -----
+    Galaxy weighting takes the within-branch median first. Comparing counts and galaxy_counts
+    shows how much repeated sampling occurs within branches.
+
     Counts are distinct contributing observations. Galaxy counts are the
     numbers of distinct branches. Empty samples have NaN percentiles.
+
+    Examples
+    --------
+    Use history_table with masses M of 1, 3, 6, 3, 1, 3 Msol at the six
+    outputs below. Assign a time of 0.1 Gyr per snapshot number.
+
+    >>> from pynbodyext.properties import threshold_crossings, event_windows, stack_events
+    >>> clock = {i: i/10 for i in [4, 6, 7, 8, 10, 12]}
+    >>> events = threshold_crossings(history_table, "M", 3, direction="falling")
+    >>> windows = event_windows(history_table, events, ["M"], times_gyr=clock, offsets_gyr=[0])
+    >>> s = stack_events(windows, weight_by="galaxy")
+    >>> assert s.galaxy_counts["M"][0] == s.counts["M"][0] == 1
     """
 
     offsets_gyr: tuple[float, ...]
@@ -151,6 +232,40 @@ def event_windows(
 ) -> tuple[EventWindow, ...]:
     """Sample scalar fields at physical time offsets on the original branch.
 
+    Parameters
+    ----------
+    table : StudyTable
+        Original branch carrying the requested scalar columns.
+    events : iterable of EvolutionEvent or SpinChange
+        Events from that same branch. Only confirmed spin flips contribute.
+    fields : iterable of str
+        Scalar measurement labels.
+    times_gyr : mapping
+        Snapshot numbers to increasing cosmic times in Gyr.
+    offsets_gyr : iterable of float
+        Increasing time offsets from each anchor in Gyr.
+    tolerance_gyr : float, optional
+        Inclusive maximum mismatch in Gyr.
+    prefer : {'nearest', 'earlier', 'later'}
+        Direction for matching output times, default nearest.
+    units : mapping, optional
+        Desired unit string by column.
+
+    Returns
+    -------
+    tuple of EventWindow
+        One record per retained event containing aligned scalar arrays, actual offsets, keys,
+        receipts and per-field reasons. Missing values are NaN.
+
+    See Also
+    --------
+    stack_events : Combine aligned windows while accounting for shared outputs.
+
+    Notes
+    -----
+    The target time is the anchor time plus the requested offset. Matching is discrete, so
+    compare actual offsets before interpreting rapid evolution.
+
     Supply increasing cosmic times for all recorded snapshots, including
     gaps, and increasing offsets. For spin histories only confirmed flips
     are used, anchored at the later output. Supply events from this branch.
@@ -162,6 +277,17 @@ def event_windows(
     inclusive. An output eligible for several offsets goes to the closest
     one, with ties going to the smaller offset. Selection precedes checking
     field availability, so a gap cannot be filled by a more distant neighbor.
+
+    Examples
+    --------
+    Use history_table with masses 1, 3, 6, 3, 1 and 3 Msol at snapshots
+    4, 6, 7, 8, 10 and 12. The toy clock advances by 0.1 Gyr per index.
+
+    >>> from pynbodyext.properties import event_windows, threshold_crossings
+    >>> events = threshold_crossings(history_table, "M", 3, direction="falling")
+    >>> clock = {i: i / 10 for i in [4, 6, 7, 8, 10, 12]}
+    >>> window, = event_windows(history_table, events, ["M"], times_gyr=clock, offsets_gyr=[0])
+    >>> assert window.anchor[0] == 10 and float(window.values["M"][0]) == 1
     """
     axis = table.timeline
     if axis is None:
@@ -252,12 +378,45 @@ def stack_events(
 ) -> EventStack:
     """Combine aligned windows from one or more detached histories.
 
+    Parameters
+    ----------
+    windows : iterable of EventWindow
+        Events sampled on identical time offsets.
+    percentiles : iterable of float, optional
+        Requested percent levels.
+    weight_by : {'event', 'galaxy'}, optional
+        Unit contributing to the distribution.
+
+    Returns
+    -------
+    EventStack
+        Percentiles and coverage for each field at each offset.
+
+    See Also
+    --------
+    event_windows : Extract observations at event-relative offsets.
+
+    Notes
+    -----
+    Event weighting can give branches with frequent changes greater influence.
+
     Concatenate the event windows of several branches to compare galaxies.
     Each field is converted to the first available unit. Select matching
     scientific definitions for all branches. At each offset a given output
     on one branch contributes once, even across overlapping events. The
     "galaxy" option takes a median within each branch before evaluating
     the requested percentiles across branches.
+
+    Examples
+    --------
+    Use history_table with masses M of 1, 3, 6, 3, 1, 3 Msol at the six
+    outputs below.
+
+    >>> from pynbodyext.properties import threshold_crossings, event_windows, stack_events
+    >>> clock = {i: i/10 for i in [4, 6, 7, 8, 10, 12]}
+    >>> events = threshold_crossings(history_table, "M", 3, direction="falling")
+    >>> windows = event_windows(history_table, events, ["M"], times_gyr=clock, offsets_gyr=[0])
+    >>> assert float(stack_events(windows, percentiles=[50]).values["M"][0, 0]) == 1
     """
     group = tuple(windows)
     if not group:
@@ -305,6 +464,34 @@ def quenching_events(
 ) -> tuple[EvolutionEvent, ...]:
     """Identify sustained quenching and rejuvenation from specific SFR.
 
+    Parameters
+    ----------
+    table : StudyTable
+        Time-ordered branch measurements.
+    label : str
+        Specific star formation rate field.
+    threshold : scalar or str
+        Cut delimiting active systems.
+    times_gyr : mapping
+        Snapshot numbers mapped to cosmic time.
+    min_duration_gyr : float
+        Minimum observed span in the changed state.
+    max_gap_gyr : float or None, optional
+        Largest allowed separation of observations.
+
+    Returns
+    -------
+    tuple of EvolutionEvent
+        Confirmed state changes in branch order.
+
+    See Also
+    --------
+    event_windows : Compare observables around each transition.
+
+    Notes
+    -----
+    The test uses sSFR < threshold. Irregular cadence limits the detectable duration.
+
     The threshold must be positive. Numbers use inverse years. Values at
     or above the threshold count as active. The first valid sample defines
     the initial state. Accept a change only once successive observations
@@ -312,6 +499,16 @@ def quenching_events(
     changed output and retain both measurements bracketing the crossing.
     Brief excursions leave the confirmed state unchanged. Missing values
     or gaps longer than max_gap_gyr restart the history.
+
+    Examples
+    --------
+    Use a table activity with a sustained drop below 1/Gyr at output
+    5 and recovery at 8, and its cosmic times clock.
+
+    >>> from pynbodyext.properties import quenching_events
+    >>> low, high = quenching_events(activity, "sSFR", "1 Gyr^-1", times_gyr=clock,
+    ...                               min_duration_gyr=0.2)
+    >>> assert low.anchor[0] == 5 and high.anchor[0] == 8
     """
     duration = _time(min_duration_gyr, "min_duration_gyr")
     limit = None if max_gap_gyr is None else _time(max_gap_gyr, "max_gap_gyr")

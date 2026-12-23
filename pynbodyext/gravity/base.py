@@ -77,6 +77,17 @@ class KernelKind(Enum):
       and softening lengths. Rebuild it when changing the source particles.
       Do not mutate target arrays until the query returns.
     The actual kernel implementation is provided by the C++ backend.
+
+    Examples
+    --------
+    Select a softening law in tree configuration before supplying the physical
+    source data. This check does not start a force calculation.
+
+    >>> from pynbodyext.gravity.base import KernelKind
+    >>> from pynbodyext.gravity.base import TreeOptions
+    >>> options = TreeOptions(kernel=KernelKind.Plummer)
+    >>> assert options.kernel is KernelKind.Plummer
+    >>> assert KernelKind.Spline is not KernelKind.No
     """
 
     No = None
@@ -152,27 +163,40 @@ class Gravity:
     multipole_order : int, optional
         Default multipole order used for the cached tree.
 
+    See Also
+    --------
+    calculate_potential : Use snapshot fields and physical units.
+    calculate_acceleration : Evaluate acceleration in snapshot units.
+
     Notes
     -----
-    - The cached Octree (property :pyattr:`tree`) is built lazily on first access.
-    - Calls to :meth:`tree_potentials` / :meth:`tree_accelerations` may request
-      a tree with different options; such trees are built on-demand.
+    For an unsoftened target away from the sources the direct potential
+    is -sum(m_i / r_i) with G = 1. Use consistent length and mass units.
+    Rebuild the solver after changing the source particles.
+    The cached Octree (property :pyattr:`tree`) is built lazily on first access.
+    Calls to :meth:`tree_potentials` or :meth:`tree_accelerations` may
+    request a tree with different options, built on demand.
 
     Examples
     --------
-    Minimal (Newtonian):
+    Two equal masses give zero acceleration and a negative potential
+    at their midpoint. Use the compiled gravity extension.
 
+    >>> import numpy as np
+    >>> from pynbodyext.gravity import Gravity, KernelKind
+    >>> pos = np.array([[-1., 0., 0.], [1., 0., 0.]])
+    >>> mass, target = np.array([2., 2.]), np.zeros((1, 3))
     >>> g = Gravity(pos, mass)
+    >>> np.testing.assert_allclose(g.direct_potentials(target), [-4.])
+    >>> np.testing.assert_allclose(g.direct_accelerations(target), 0.)
 
-    With softening and kernel:
+    Pass a common softening length or one per source.
 
-    >>> g = Gravity(pos, mass, softening=0.02, kernel=KernelKind.Plummer)
-
-    Per-particle softening:
-
-    >>> eps = np.full(len(mass), 0.01, dtype=np.float64)
-    >>> eps[:100] = 0.05
+    >>> soft = Gravity(pos, mass, softening=0.02, kernel=KernelKind.Plummer)
+    >>> np.testing.assert_allclose(soft.direct_potentials(target), [-4 / np.sqrt(1 + 0.02**2)])
+    >>> eps = np.array([0.05, 0.01])
     >>> g = Gravity(pos, mass, softening=eps, kernel=KernelKind.Spline)
+    >>> assert np.isfinite(g.direct_potentials(target)).all()
     """
 
     def __init__(
@@ -268,8 +292,11 @@ class Gravity:
 
         Notes
         -----
-        Softening comes from ``self.softening`` (scalar-broadcasted to per-particle
-        in the constructor) and is applied by the C++ backend.
+        With G = 1 the unsoftened potential is -sum(m_j / r_j), where
+        r_j is the distance from target to source j. At internal positions
+        omit the self term. Plummer softening replaces r_j by
+        sqrt(r_j**2 + eps_j**2). The backend uses the stored source
+        softenings. Use calculate_potential for physical snapshot units.
 
         Examples
         --------
@@ -311,6 +338,13 @@ class Gravity:
         -------
         ndarray (M, 3)
             Accelerations at the target positions (float64).
+
+        Notes
+        -----
+        With G = 1, a(x) = sum(m_j (x_j - x) / |x_j - x|**3) in the
+        unsoftened limit. Internal targets exclude their self term.
+        The kernel modifies the radial force with the source softenings.
+        Use calculate_acceleration for physical snapshot units.
 
         Examples
         --------
@@ -364,6 +398,14 @@ class Gravity:
         -------
         ndarray (M,)
             Potentials (float64).
+
+        Notes
+        -----
+        Approximate -sum(m_j / r_j) for G = 1 without softening,
+        with r_j the distance to source j. Distant accepted cells contribute
+        multipoles and opened leaves use direct interactions. The kernel
+        selects the softening law. Compare against direct_potentials at
+        the same targets and kernel to check the chosen opening angle.
 
         Examples
         --------
@@ -421,6 +463,14 @@ class Gravity:
         -------
         ndarray (M, 3)
             Accelerations (float64).
+
+        Notes
+        -----
+        Approximate sum(m_j (x_j - x) / r_j**3) for G = 1 without softening,
+        with r_j the distance to source j. Distant accepted cells contribute
+        multipoles and opened leaves use direct interactions. The kernel
+        selects the softening law. Compare against direct_accelerations at
+        the same targets and kernel to check the chosen opening angle.
 
         Examples
         --------

@@ -101,7 +101,37 @@ TPublic = TypeVar("TPublic")
 
 @dataclass(slots=True)
 class LogEvent:
-    """Runtime log entry captured in :attr:`Result.diagnostics`."""
+    """Runtime log entry captured in :attr:`Result.diagnostics`.
+
+    Attributes
+    ----------
+    timestamp : float
+        Recorded log time.
+    level : str
+        Severity of the message.
+    node_id : str or None
+        Associated execution node, if known.
+    phase : str or None
+        Phase emitting the message, if known.
+    message : str
+        Formatted diagnostic text.
+
+    Notes
+    -----
+    Correlate a message with its execution node and phase when those identifiers are
+    available. Performance-counter times allow comparison with trace events from the same
+    run. A message by itself does not determine the node's status.
+
+    Examples
+    --------
+    Use a property hook to associate a message with its node.
+
+    >>> from pynbodyext.calculate.runtime import current_runtime
+    >>> rt = current_runtime()
+    >>> rt.log("debug", "sample selected", phase="calculate")
+    >>> event = rt.ctx.records.log_events[-1]
+    >>> assert event.message == "sample selected" and event.node_id == rt.ctx.current_node.node_id
+    """
 
     timestamp: float
     level: str
@@ -147,7 +177,50 @@ class _RunRecords:
 
 @dataclass(slots=True)
 class ExecutionContext:
-    """Mutable state shared by all nodes in one calculator run."""
+    """Mutable state shared by all nodes in one calculator run.
+
+    Attributes
+    ----------
+    sim : Any
+        Simulation supplied to this run.
+    sim_signature : tuple[Any, ...]
+        Input identity used by this execution.
+    run_id : str
+        Identifier of this one invocation.
+    options : RunOptions
+        Effective run options.
+    engine : EvalEngine
+        Engine dispatching dependencies.
+    cache : RuntimeCache
+        Per-run reuse state.
+    trace : TraceCollector
+        Lifecycle trace collector.
+    perf : PerfCollector
+        Timing and allocation collector.
+    nodes : _NodeBookkeeping
+        Execution nodes indexed by runtime identifier.
+    mutation : _MutationState
+        Tracked mutations affecting reuse.
+    records : _RunRecords
+        Per-node recorded state.
+    pipeline_frame_failed : bool
+        Whether frame handling in a pipeline failed.
+    selection_recorder : SelectionRecorder or None
+        Optional observation of particle selection for replay.
+
+    Notes
+    -----
+    This object is mutable and scoped to a single run. Use a detached result
+    for subsequent analysis and the store API for durable data.
+
+    Examples
+    --------
+    Inspect the current graph from inside a property calculation hook.
+
+    >>> from pynbodyext.calculate.runtime import current_runtime
+    >>> rt = current_runtime()
+    >>> assert rt.ctx.current_node is not None and rt.ctx.run_id
+    """
 
     sim: Any
     sim_signature: tuple[Any, ...]
@@ -195,6 +268,7 @@ class ExecutionContext:
     def public_value(
         self, node: CalculatorBase[TRaw, TPublic], input: NodeInput | None = None, *, edge: tuple[str, ...] | None = None
     ) -> TPublic:
+        """Evaluate the node and return its public value from this run's runtime state."""
         node_result = self.evaluate(node, input, edge=edge)
         return self.nodes.runtime[node_result.node_id].public_value
 
@@ -206,6 +280,7 @@ class ExecutionContext:
         return self.nodes.runtime[node_result.node_id].raw_value
 
     def select(self, node: CalculatorBase, input: NodeInput, *, role: str, edge: tuple[str, ...]) -> NodeInput:
+        """Evaluate a filter and return a node input carrying its selection and optional observation binding."""
         from .input import FilterResult
         from .selection_observations import SelectionBinding
 
@@ -472,7 +547,45 @@ def resolve_value(
     field_name: str | None = None,
     target_units: Any | None = None,
 ) -> Any:
-    """Resolve constants, callables, and calculator-valued parameters."""
+    """Resolve constants, callables, and calculator-valued parameters.
+
+    Parameters
+    ----------
+    ctx : ExecutionContext
+        Running engine and its dependency cache.
+    input : NodeInput
+        Selection and coordinate frame active for this parameter.
+    value : object
+        Literal, callable or calculator input.
+    field_name : str, optional
+        Field from which to infer units.
+    target_units : unit-like, optional
+        Explicit conversion target.
+
+    Returns
+    -------
+    object
+        Resolved value in the requested unit convention.
+
+    See Also
+    --------
+    pynbodyext.calculate.resolve_dynamic_value : Control the optional-unit policy.
+
+    Notes
+    -----
+    Resolve dependencies in the current selection and coordinate frame. A target unit
+    takes precedence over field units. If the field lacks units and no target is
+    supplied, check the numerical convention before using the unchanged value.
+
+    Examples
+    --------
+    Inside a property hook, convert a fixed aperture to physical kpc.
+
+    >>> from pynbodyext.calculate.runtime import current_runtime
+    >>> from pynbodyext.calculate import resolve_value
+    >>> rt = current_runtime()
+    >>> assert resolve_value(rt.ctx, rt.input, "500 pc", target_units="kpc") == 0.5
+    """
     from pynbodyext.calculate.params import resolve_dynamic_value
 
     return resolve_dynamic_value(ctx, input, value, field_name=field_name, target_units=target_units)

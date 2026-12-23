@@ -118,7 +118,46 @@ def bin_summaries(payload: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 class SavedBins(BinPlotMixin, BinValue, GridOperations[_FieldT]):
-    """One version of a grid. Only previously measured fields can be read."""
+    """A detached grid containing only the measured fields retained at save time.
+
+    Attributes
+    ----------
+    axes : BinAxisAccessor
+        Materialized geometry in bin order.
+    shape_bins : tuple of int
+        One interval count for each axis.
+    ndim : int
+        Number of axes.
+    subsets : dict
+        Named subgrids retained with their own measured columns.
+    conversion_context : dict
+        Available scale factor and Hubble conversion factors for physical units.
+
+    See Also
+    --------
+    BinNDResult : Query additional particle fields while the snapshot is available.
+
+    Notes
+    -----
+    Use select on a live grid or load a stored result. The archive contains no
+    underlying snapshot or particle membership. Requesting a missing field raises
+    KeyError. Use keys() to inspect the available measurements before running
+    offline operations.
+
+    Examples
+    --------
+    Use a stellar snapshot sim at x = [0.25, 0.75, 1.5] kpc with y = z = 0.5 kpc
+    and masses [1, 3, 5] Msol.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins import SavedBins, Bin1D
+    >>> x = Bin1D("x", edges=[0, 1, 2])
+    >>> grid = x(sim)
+    >>> archive = grid.select("count", "mass.sum")
+    >>> assert isinstance(archive, SavedBins)
+    >>> assert set(archive.keys()) == {"count", "mass.sum"}
+    >>> np.testing.assert_allclose(archive["mass.sum"].in_units("Msol"), [4, 5])
+    """
 
     def __init__(self, axes: BinAxisAccessor, fields: dict[str, Any]) -> None:
         self.axes = axes
@@ -171,6 +210,7 @@ class SavedBins(BinPlotMixin, BinValue, GridOperations[_FieldT]):
 
     @property
     def profile(self: SavedBins[Field1D]) -> GridProfiles:
+        """Access profile operations on the saved one-dimensional grid."""
         return GridProfiles(self)
 
     def select(self, *keys: str | BinQuery[Any]) -> SavedBins[_FieldT]:
@@ -178,9 +218,11 @@ class SavedBins(BinPlotMixin, BinValue, GridOperations[_FieldT]):
         return detach_columns(self, keys)
 
     def keys(self) -> list[str]:
+        """List the stored field names in sorted order."""
         return sorted(self._fields)
 
     def __getitem__(self, key: str | BinQuery[Any]) -> _FieldT:
+        """Read a saved column by name or validate a typed query against its saved definition."""
         query = key
         key = query_name(query)
         if key in self._ambiguous:
@@ -207,10 +249,12 @@ class SavedBins(BinPlotMixin, BinValue, GridOperations[_FieldT]):
 
     @property
     def centers(self) -> np.ndarray:
+        """Return the bin centres of a one-dimensional saved grid."""
         return self._axis.centers
 
     @property
     def edges(self) -> np.ndarray:
+        """Return the edges or paired bounds of a one-dimensional saved grid."""
         return self._axis.edges
 
 
@@ -255,6 +299,7 @@ class AsColumns(Post[Any, SavedBins[Any]], name="bin_columns"):
     keys: tuple[Any, ...]
 
     def process(self, value: Any) -> SavedBins[Any]:
+        """Decode the requested queries and detach their columns on one shared grid."""
         return detach_columns(value, (decode_key(key) for key in self.keys))
 
 

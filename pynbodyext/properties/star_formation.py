@@ -20,6 +20,31 @@ __all__ = ["StarFormationHistory", "StarFormationLaw", "StarFormationRate"]
 class StarFormationRate(PropertyBase[SimArray]):
     """Recent mean formation rate of the current stellar members in Msol/yr.
 
+    Parameters
+    ----------
+    window : time or calculator, default 100 Myr
+        Positive averaging duration. Bare numbers use Gyr.
+    mass_field : str, keyword-only, default massform
+        Initial stellar mass field used to sum newly formed mass.
+    time_field : str, keyword-only, default tform
+        Stellar formation time field.
+    now : time, keyword-only, optional
+        Reference time in Gyr, snapshot time if omitted.
+    specific : bool, keyword-only, default False
+        Divide by current stellar mass.
+
+    Returns
+    -------
+    SimArray
+        ``.run(sim).value`` returns a scalar rate in Msol/yr or a specific rate in
+        inverse years.
+
+    See Also
+    --------
+    StarFormationHistory : Measure several windows and age milestones.
+
+    Notes
+    -----
     Bare window and now values are in Gyr. The default now is the snapshot
     time. The interval includes both endpoints and uses the requested width.
     Supply the initial mass field explicitly when named differently. Using
@@ -29,8 +54,13 @@ class StarFormationRate(PropertyBase[SimArray]):
 
     Examples
     --------
-    >>> recent = StarFormationRate("50 Myr", mass_field="InitialMass")
-    >>> recent(sim)  # doctest: +SKIP
+    Use stars with massform and tform and a snapshot time of 1 Gyr. One star formed 1e7
+    Msol in the last 100 Myr.
+
+    >>> from pynbodyext.properties import StarFormationRate
+    >>> import numpy as np
+    >>> rate = StarFormationRate("100 Myr")(stars)
+    >>> assert np.isclose(rate.in_units("Msol yr^-1"), 0.1)
     """
 
     signature_name = "pynbodyext.properties.StarFormationRate"
@@ -47,6 +77,7 @@ class StarFormationRate(PropertyBase[SimArray]):
             raise ValueError("specific must be a boolean.")
 
     def calculate(self, sim: SimSnap, params: Any = None) -> SimArray:
+        """Average recent stellar birth mass per unit time and optionally divide by current stellar mass."""
         stars = sim.star
         now, birth, formed = _population(stars, params)
         rate = _recent(now, birth, formed, params.window).sum()
@@ -106,7 +137,7 @@ class StarFormationHistory(PropertyBase[dict[str, Any]]):
     Returns
     -------
     dict
-        Time bins contain count, formed_mass, sfr, cumulative_mass and
+        ``.run(sim).value`` returns time bins contain count, formed_mass, sfr, cumulative_mass and
         cumulative_fraction. Both axes include the final right edge.
         t10, t50 and t90 give the earliest formation times (Gyr) reaching
         those fractions of the mass within the histogram. Burstiness is
@@ -117,10 +148,24 @@ class StarFormationHistory(PropertyBase[dict[str, Any]]):
         A supplied radial axis precedes the time or window axis.
         Empty bins have zero totals. Undefined ratios and times are NaN.
 
+    See Also
+    --------
+    StarFormationRate : Request just one recent rate.
+
     Notes
     -----
     Stars are assigned by present membership and position. Accreted
     populations contribute, and formation radii cannot be inferred.
+
+    Examples
+    --------
+    Use stars with massform and tform. One formed 1e7 Msol in the last 100 Myr at
+    snapshot time 1 Gyr.
+
+    >>> from pynbodyext.properties import StarFormationHistory
+    >>> import numpy as np
+    >>> history = StarFormationHistory([0, 1], windows=["100 Myr"])(stars)
+    >>> assert np.isclose(history["recent_sfr"][0], 0.1)
     """
 
     signature_name = "pynbodyext.properties.StarFormationHistory"
@@ -136,6 +181,7 @@ class StarFormationHistory(PropertyBase[dict[str, Any]]):
         _check_names(self.mass_field, self.time_field)
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
+        """Resolve formation time bins and window durations in Gyr and optional annulus edges in kpc."""
         values = super().resolve_params(runtime)
         for name, target in (("time_edges", "Gyr"), ("windows", "Gyr"), ("radial_edges", "kpc")):
             if isinstance(values[name], (list, tuple)):
@@ -144,6 +190,7 @@ class StarFormationHistory(PropertyBase[dict[str, Any]]):
         return values
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Bin stellar birth masses by formation time and measure rates over the requested recent windows."""
         stars = sim.star
         now, birth, formed = _population(stars, params)
         axis = _axis("time_edges", params.time_edges)
@@ -206,6 +253,33 @@ class StarFormationHistory(PropertyBase[dict[str, Any]]):
 class StarFormationLaw(PropertyBase[dict[str, Any]]):
     """Gas and SFR surface densities and depletion times in a shared grid.
 
+    Parameters
+    ----------
+    bins : Bin1D or BinND
+        Cylindrical rings or a two-axis Cartesian projection.
+    window : time or calculator, keyword-only, default 100 Myr
+        Positive averaging duration. Bare numbers use Gyr.
+    gas_sfr_field : str, keyword-only, optional
+        Stored instantaneous gas star formation rate in mass per time.
+    mass_field : str, keyword-only, default massform
+        Initial stellar mass field used to sum newly formed mass.
+    time_field : str, keyword-only, default tform
+        Stellar formation time field.
+    now : time, keyword-only, optional
+        Reference time in Gyr, snapshot time if omitted.
+
+    Returns
+    -------
+    dict
+        ``.run(sim).value`` contains gas and SFR surface densities and depletion
+        times in the shape of the projected grid.
+
+    See Also
+    --------
+    StarFormationRate : Compute the aperture-integrated stellar rate.
+
+    Notes
+    -----
     Supply bins on the full selection using one rxy axis or two distinct
     Cartesian axes. Choose the frame and depth before the measurement.
     The recent rate uses the same arguments as StarFormationRate. Set
@@ -216,6 +290,18 @@ class StarFormationLaw(PropertyBase[dict[str, Any]]):
     depletion_time in Gyr. The optional gas_sfr, gas_sfr_surface_density
     and gas_depletion_time use the same units. Empty totals are zero.
     Depletion times are NaN where the corresponding SFR is zero.
+
+    Examples
+    --------
+    Let sim contain gas and stars within 4 kpc in the xy plane. One star formed 1e7 Msol
+    in the last 100 Myr.
+
+    >>> from pynbodyext.properties import StarFormationLaw
+    >>> from pynbodyext.calculate import Bin1D
+    >>> import numpy as np
+    >>> rings = Bin1D("rxy", edges=[0, 2, 4])
+    >>> law = StarFormationLaw(rings)(sim)
+    >>> assert np.isclose(law["sfr"].sum(), 0.1)
     """
 
     signature_name = "pynbodyext.properties.StarFormationLaw"
@@ -235,4 +321,5 @@ class StarFormationLaw(PropertyBase[dict[str, Any]]):
             raise ValueError("Apply transforms to StarFormationLaw or its Pipeline instead of bins.")
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Measure gas and star formation rate surface densities and depletion times on a common grid."""
         return measure(params.bins, params, sim=sim)

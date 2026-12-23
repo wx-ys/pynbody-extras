@@ -89,7 +89,34 @@ if TYPE_CHECKING:
 
 @dataclass(slots=True)
 class ExecutionValue:
-    """Raw and public values stored for one evaluated node."""
+    """Raw and public values stored for one evaluated node.
+
+    Attributes
+    ----------
+    node_id : str
+        Node supplying this cached execution.
+    raw_value : Any
+        Internal result used by the calculator framework.
+    public_value : Any
+        Value exposed to downstream measurements and callers.
+
+    Notes
+    -----
+    A downstream operation normally consumes public_value. The raw result may retain a
+    selection mask's source or a transform's cleanup handle. Both views refer to one
+    evaluation and may share mutable storage.
+
+    Examples
+    --------
+    Keep a selection mask and its public particle count distinct when testing a cache.
+
+    >>> from pynbodyext.calculate import RuntimeCache, ExecutionValue
+    >>> cache = RuntimeCache()
+    >>> mask = (True, False, True)
+    >>> cache.set(("selected",), ExecutionValue("node", mask, sum(mask)))
+    >>> entry = cache.get(("selected",))
+    >>> assert entry.public_value == 2 and entry.raw_value == mask
+    """
 
     node_id: str
     raw_value: Any
@@ -98,7 +125,35 @@ class ExecutionValue:
 
 @dataclass(slots=True)
 class CacheEvent:
-    """Diagnostic event emitted for cache hit, miss, and store actions."""
+    """Diagnostic event emitted for cache hit, miss, and store actions.
+
+    Attributes
+    ----------
+    timestamp : float
+        Timestamp associated with the cache operation.
+    event : str
+        Lookup or insertion event label.
+    key : tuple[Any, ...]
+        Runtime cache identity for this request.
+    node_id : str or None
+        Associated execution node when known.
+
+    Notes
+    -----
+    The timestamp is a performance-counter reading in seconds within the run. A hit
+    identifies the cached producer. A miss can record only a lookup prefix with no node
+    ID. Disabled caches skip event collection.
+
+    Examples
+    --------
+    Check how a missing entry appears to a diagnostic consumer.
+
+    >>> from pynbodyext.calculate import RuntimeCache
+    >>> cache = RuntimeCache()
+    >>> assert cache.get(("mass",)) is None
+    >>> event = cache.events[-1]
+    >>> assert event.event == "miss" and event.key == ("mass",)
+    """
 
     timestamp: float
     event: str
@@ -108,7 +163,40 @@ class CacheEvent:
 
 @dataclass(slots=True)
 class RuntimeCache:
-    """Simple in-memory cache used during one evaluation run."""
+    """Simple in-memory cache used during one evaluation run.
+
+    Attributes
+    ----------
+    enabled : bool
+        Whether runtime reuse is enabled.
+    store : dict[tuple[Any, ...], ExecutionValue]
+        Keyed raw and public node outputs for this execution.
+    compatible_index : dict[tuple[Any, ...], list[tuple[Any, ...]]]
+        Candidate keys for compatibility lookup.
+    events : list[CacheEvent]
+        Chronological cache activity.
+    hit_count : int
+        Successful lookups.
+    miss_count : int
+        Lookup misses.
+    store_count : int
+        Stored results.
+
+    Notes
+    -----
+    The cache belongs to the current evaluation context. Persistent version
+    lookup is performed by a ResultStore.
+
+    Examples
+    --------
+    Reuse a measurement within one run on a snapshot sim with a mass field.
+
+    >>> from pynbodyext.calculate import Pipeline
+    >>> from pynbodyext.properties import ParamSum
+    >>> m = ParamSum("mass")
+    >>> r = Pipeline({"first": m, "again": m}).run(sim, cache=True)
+    >>> assert r.perf_summary.cache_hit_count >= 1 and r.value["first"] == r.value["again"]
+    """
 
     enabled: bool = True
     store: dict[tuple[Any, ...], ExecutionValue] = field(default_factory=dict)

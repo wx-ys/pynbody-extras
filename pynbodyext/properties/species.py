@@ -74,8 +74,53 @@ def _specific_loss(sim: SimSnap, params: Any, rho: np.ndarray, densities: dict[s
 
 @PropertyBase.dataclass
 class GasSpecies(PropertyBase[dict[str, SimArray]]):
-    """Convert explicitly specified inputs in the current gas selection.
+    """Convert gas composition and optional cooling rates to physical quantities.
 
+    Parameters
+    ----------
+    hydrogen_fraction : float, str or tuple
+        Total hydrogen mass fraction or element column.
+    density_field : str, keyword-only, default rho
+        Mass density field.
+    density_units : unit-like, keyword-only, optional
+        Physical density unit for unlabelled values.
+    electron_abundance : str, keyword-only, optional
+        Field of electrons per hydrogen nucleus.
+    electron_mass_fraction : str, keyword-only, optional
+        Alternative field of electron mass per unit gas mass.
+    hi_fraction : str, keyword-only, optional
+        Neutral atomic hydrogen fraction field.
+    hii_fraction : str, keyword-only, optional
+        Ionized hydrogen fraction field.
+    h2_fraction : str, keyword-only, optional
+        Hydrogen fraction bound in molecules.
+    fraction_basis : {"hydrogen", "gas"}, keyword-only, default hydrogen
+        Normalization of the three hydrogen species fields.
+    cooling_field : str, keyword-only, optional
+        Signed rate or cooling coefficient field.
+    cooling_basis : str, keyword-only, optional
+        Specific, volumetric or density-product convention described below.
+    positive : {"cooling", "heating"}, keyword-only, optional
+        Meaning of positive tabulated rates.
+    cooling_units : unit-like, keyword-only, optional
+        Unit of unlabelled cooling data.
+    thermal_field : str, keyword-only, optional
+        Stored gas specific internal energy field.
+    thermal_units : unit-like, keyword-only, optional
+        Unit of unlabelled specific energies.
+
+    Returns
+    -------
+    dict
+        ``.run(sim).value`` contains nH and requested species in cm^-3 in gas order,
+        plus any configured thermal rates and times.
+
+    See Also
+    --------
+    CGMProfile : Use number densities for gas emission measures.
+
+    Notes
+    -----
     hydrogen_fraction is the total hydrogen mass fraction (constant, field
     name or (element table, zero-based column)). Use the proton mass for
     each H nucleus. hi_fraction, hii_fraction and h2_fraction give fractions
@@ -103,6 +148,31 @@ class GasSpecies(PropertyBase[dict[str, SimArray]]):
     as calculator inputs. A consumer of cooling_rate reads its own
     thermal_field. Pass cooling_time to use this model's energy. Apply
     selections to the consumer or its pipeline to keep rows aligned.
+
+    Examples
+    --------
+    Let gas have positive physical rho. Put all hydrogen nuclei in molecules.
+
+    >>> from pynbodyext.properties import GasSpecies
+    >>> import numpy as np
+    >>> model = GasSpecies(0.7, h2_fraction="molecular")
+    >>> from pynbody.array import SimArray
+    >>> gas["molecular"] = SimArray(np.ones(len(gas)), "1")
+    >>> out = model(gas)
+    >>> assert np.allclose(2 * out["nH2"], out["nH"])
+
+    For a signed specific loss with positive cooling, supply the thermal
+    energy per unit mass as well. Only the first row cools.
+
+    >>> import pynbody
+    >>> cells = pynbody.new(gas=2)
+    >>> cells["rho"] = SimArray([1e-26, 1e-26], "g cm^-3")
+    >>> cells["loss"] = SimArray([2., -2.], "erg g^-1 s^-1")
+    >>> cells["energy"] = SimArray([8., 8.], "erg g^-1")
+    >>> model = GasSpecies(0.7, cooling_field="loss", cooling_basis="specific",
+    ...                    positive="cooling", thermal_field="energy")
+    >>> times = model(cells)["cooling_time"].in_units("s")
+    >>> assert np.isclose(times[0], 4.) and np.isnan(times[1])
     """
 
     signature_name = "pynbodyext.properties.GasSpecies"
@@ -177,6 +247,7 @@ class GasSpecies(PropertyBase[dict[str, SimArray]]):
         return GasSpeciesField(name, source=self)
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, SimArray]:
+        """Derive physical species number densities and requested cooling quantities in gas particle order."""
         gas = sim.gas
         if not len(gas):
             return {k: SimArray([], u) for k, u in _OUTPUT_UNITS.items() if self._provides(k)}
@@ -223,7 +294,42 @@ class GasSpecies(PropertyBase[dict[str, SimArray]]):
 
 @PostprocessorBase.dataclass
 class GasSpeciesField(PostprocessorBase[SimArray]):
-    """Select one physical quantity from a GasSpecies result."""
+    """Select one physical quantity from a GasSpecies result.
+
+    Parameters
+    ----------
+    name : str
+        Requested output key, e.g. nH or ne.
+    source : GasSpecies, keyword-only
+        Calculator configured to provide that output.
+
+    Returns
+    -------
+    SimArray
+        ``.run(sim).value`` returns one value per gas element in the unit of the
+        chosen species or cooling output.
+
+    See Also
+    --------
+    GasSpecies : Specify the upstream chemical model.
+
+    Notes
+    -----
+    Index the upstream mapping without changing units or row order.
+    The source must provide the requested key. For consumers such as
+    CGMProfile, apply any selection to the consumer or enclosing Pipeline
+    so density and temperature rows stay aligned.
+
+    Examples
+    --------
+    For gas of positive physical density, obtain hydrogen nuclei per cubic centimetre.
+
+    >>> from pynbodyext.properties import GasSpeciesField
+    >>> import numpy as np
+    >>> from pynbodyext.properties import GasSpecies
+    >>> number = GasSpeciesField("nH", source=GasSpecies(0.7))(gas)
+    >>> assert np.all(number.in_units("cm^-3") > 0)
+    """
 
     signature_name = "pynbodyext.properties.GasSpeciesField"
 
@@ -235,6 +341,7 @@ class GasSpeciesField(PostprocessorBase[SimArray]):
             raise ValueError(f"GasSpecies does not provide {self.name!r}.")
 
     def process(self, value: Any) -> SimArray:
+        """Extract the named physical field from a gas species measurement."""
         return value[self.name]
 
 

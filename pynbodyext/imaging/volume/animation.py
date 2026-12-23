@@ -19,9 +19,38 @@ __all__ = ["CameraPath", "Renderable"]
 
 @runtime_checkable
 class Renderable(Protocol):
-    """Render an eager frame for a camera path or an evolution sequence."""
+    """Render an eager frame for a camera path or an evolution sequence.
 
-    def render(self, camera: Camera, transfer: TransferFunction, /, *, batch_size: int) -> RenderResult: ...
+    Returns
+    -------
+    RenderResult
+        The render method returns linear RGB, transmission and coverage on its
+        camera grid.
+
+    See Also
+    --------
+    RenderResult : Inspect the linear frame returned by render.
+
+    Notes
+    -----
+    Implement render(camera, transfer, batch_size=...) for an eager volume. Supply
+    positive ray batches and preserve detector order. A runtime protocol check
+    tests availability of the method, so also inspect an actual frame.
+
+    Examples
+    --------
+    Supply a measured Voronoi volume gas and matching 4 by 3 camera.
+
+    >>> from pynbodyext.imaging.volume import Renderable
+    >>> from pynbodyext.imaging.volume import TransferFunction
+    >>> assert isinstance(gas, Renderable)
+    >>> frame = gas.render(camera, TransferFunction().constant(color=(1, 0, 0)), batch_size=2)
+    >>> assert frame.rgb.shape == (3, 4, 3)
+    """
+
+    def render(self, camera: Camera, transfer: TransferFunction, /, *, batch_size: int) -> RenderResult:
+        """Render linear colour, transmission and coverage for a camera in batches of rays."""
+        ...
 
 
 def _rotate(camera: Camera, axis: np.ndarray, pivot: np.ndarray, degrees: float) -> Camera:
@@ -48,6 +77,22 @@ def _rotate(camera: Camera, axis: np.ndarray, pivot: np.ndarray, degrees: float)
 class CameraPath(Sequence[Camera]):
     """A replayable sequence of cameras at a common pixel resolution.
 
+    Parameters
+    ----------
+    cameras : Iterable[Camera]
+        Nonempty camera iterable with a common (nx, ny) resolution.
+
+    Returns
+    -------
+    CameraPath
+        Ordered camera poses retaining a common detector resolution.
+
+    See Also
+    --------
+    CameraTimeline : Associate camera poses with physical times.
+
+    Notes
+    -----
     Supply a nonempty iterable of cameras in display order for a custom
     trajectory. Use `orbit` for a uniform turn, `look_at` to aim at moving
     targets or `keyframes` to interpolate timed poses. The path stores only
@@ -55,6 +100,16 @@ class CameraPath(Sequence[Camera]):
     over the cameras to project scalars or call `render` to stream RGB frames.
     To move through an evolving volume, use `series.timeline(path, times=...)`
     on a VolumeSequence with one output time per pose.
+
+    Changing the camera alone does not advance the physical state of a simulation.
+
+    Examples
+    --------
+    Use camera as a fixed-resolution starting pose.
+
+    >>> from pynbodyext.imaging.volume import CameraPath
+    >>> path = CameraPath.orbit(camera, frames=4)
+    >>> assert len(path) == 4 and path[-1].resolution == camera.resolution
     """
 
     _viz_kind = "camera_path_v1"
@@ -80,6 +135,7 @@ class CameraPath(Sequence[Camera]):
     @overload
     def __getitem__(self, index: slice) -> tuple[Camera, ...]: ...
     def __getitem__(self, index: int | slice) -> Camera | tuple[Camera, ...]:
+        """Return the camera at one path index or a tuple of cameras for a slice."""
         return self._cameras[index]
 
     @classmethod

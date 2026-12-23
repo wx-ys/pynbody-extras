@@ -15,8 +15,14 @@
 
 ## 包根目录的文件
 
-- [`__init__.py`](__init__.py) 定义版本并导出[日志器](log.py)。仅延迟导出 `Database` 和 `StudyTable`。应用代码不应导入 [mypy 插件](_mypy_plugin.py)。
+- [`__init__.py`](__init__.py) 定义版本并导出[日志器](log.py)。`Database`、`StudyTable` 和 [`disclose`](_disclosure.py) 在首次访问时加载。应用代码不应导入 [mypy 插件](_mypy_plugin.py)。
 - [`_sublink_io.py`](_sublink_io.py) 校验 HDF5 列，[sublink.py](sublink.py) 沿树指针遍历，直接导入时不加载计算器。核对[文件读取](../tests/test_sublink_io.py)、[树拓扑](../tests/test_sublink.py)和[独立导入](../tests/test_flat_packages.py)。
+
+## 公开文档
+
+新增或迁移接口时遵循[科学文档字符串规范](../docs/agent/docstrings.zh-CN.md)。
+索引中的名称、参数、字段、摘要或注册声明改变后，[重新生成并核对 API 清单](../docs/agent/audit.zh-CN.md#复现)。
+执行分析任务时使用[任务导航](../docs/agent/README.zh-CN.md)。
 
 ## 命名与依赖
 

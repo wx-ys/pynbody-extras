@@ -23,9 +23,53 @@ Scalar: TypeAlias = SimArray | float
 class EvolutionEvent:
     """A recorded transition with its endpoints and original result receipts.
 
+    Attributes
+    ----------
+    kind : str
+        Transition type, such as falling or merger.
+    anchor : tuple
+        Snapshot and subhalo identifying the event.
+    earlier : tuple or None
+        Earlier comparison key when available.
+    later : tuple or None
+        Later comparison key when available.
+    before : scalar or None
+        Earlier measured value in the selected units.
+    after : scalar or None
+        Later measured value in the same units.
+    before_ref : SavedResultRef or None
+        Earlier measurement receipt.
+    after_ref : SavedResultRef or None
+        Later measurement receipt.
+    reason : str or None
+        Cause of an unavailable comparison.
+    progenitors : tuple
+        Direct merger progenitor keys, main progenitor first.
+    mass_ratios : tuple
+        Smaller-to-larger mass ratios against the main progenitor, None for unavailable pairs.
+
+    See Also
+    --------
+    threshold_crossings : Detect changes across a scalar cut.
+    merger_changes : Compare measurements around mergers.
+
+    Notes
+    -----
+    The delta property subtracts before from after. Fractional change divides this difference by
+    before and is unavailable at a zero baseline.
+
     The anchor is the first descendant for mergers and the second point
     for threshold crossings. A reason indicates an incomplete comparison.
     Each mass ratio corresponds to one progenitor after the first one.
+
+    Examples
+    --------
+    Use history_table where mass M first falls below 3 Msol by changing
+    from 3 to 1 Msol between outputs 8 and 10.
+
+    >>> from pynbodyext.properties import threshold_crossings
+    >>> e = threshold_crossings(history_table, "M", 3, direction="falling")[0]
+    >>> assert e.anchor[0] == 10 and float(e.delta) == -2
     """
 
     kind: str
@@ -42,14 +86,40 @@ class EvolutionEvent:
 
     @property
     def delta(self) -> Scalar | None:
-        """Later minus earlier, in the column's selected units."""
+        """Later minus earlier, in the column's selected units.
+
+        Notes
+        -----
+        Both measurements must be present and the event reason must be None.
+        An incomplete comparison returns None, even if one endpoint is zero.
+
+        Examples
+        --------
+        Given a complete event with values 8 and 2 in the same units.
+
+        >>> assert float(event.delta) == -6
+        """
         if self.reason is not None or self.before is None or self.after is None:
             return None
         return self.after - self.before
 
     @property
     def fractional_change(self) -> float | None:
-        """Signed difference divided by the earlier value, undefined at zero."""
+        """Signed difference divided by the earlier value, undefined at zero.
+
+        Notes
+        -----
+        Return (after - before) / before as a dimensionless float. A zero
+        baseline, missing endpoint or incomplete comparison gives None.
+        A decline from a positive baseline has a negative sign.
+
+        Examples
+        --------
+        Given complete events with 8 to 2 and 0 to 2 in one column.
+
+        >>> assert event.fractional_change == -0.75
+        >>> assert from_zero.fractional_change is None
+        """
         change = self.delta
         if change is None or self.before is None or float(self.before) == 0:
             return None
@@ -113,11 +183,50 @@ def threshold_crossings(
 ) -> tuple[EvolutionEvent, ...]:
     """Locate threshold crossings between adjacent valid branch measurements.
 
+    Parameters
+    ----------
+    table : StudyTable
+        Recorded branch in snapshot order.
+    label : str
+        Comparable scalar column on that branch.
+    threshold : scalar or unit string
+        Finite boundary in column units or compatible units.
+    units : str, optional
+        Convert measured values to these units before comparison.
+    direction : {'both', 'rising', 'falling'}
+        Keep both transition directions by default.
+    max_snapshot_gap : int, optional
+        Largest permitted snapshot-number separation. Omit for no cut.
+
+    Returns
+    -------
+    tuple of EvolutionEvent
+        Chronological events anchored to the later sample with endpoint keys, values and original
+        references. No crossing gives an empty tuple.
+
+    See Also
+    --------
+    event_windows : Sample other columns relative to each anchor.
+
+    Notes
+    -----
+    A rise requires x_before < threshold <= x_after. A fall reverses the endpoint roles.
+
     Values equal to the threshold are on the high side. A numeric threshold
     uses the requested column units. A unit-bearing threshold is converted.
     Missing or nonfinite observations break the sequence. An optional limit
     on snapshot number separation excludes widely spaced pairs. No event
     time is interpolated between observations.
+
+    Examples
+    --------
+    The preloaded history_table contains masses 1, 3, 6, 3, 1 and
+    3 Msol at snapshots 4, 6, 7, 8, 10 and 12.
+
+    >>> from pynbodyext.properties import threshold_crossings
+    >>> events = threshold_crossings(history_table, "M", "3 Msol")
+    >>> assert [e.anchor[0] for e in events] == [6, 10, 12]
+    >>> assert events[1].kind == "falling"
     """
     if direction not in ("both", "rising", "falling"):
         raise ValueError("direction must be 'both', 'rising' or 'falling'.")
@@ -170,6 +279,38 @@ def merger_changes(
 ) -> tuple[EvolutionEvent, ...]:
     """Compare a scalar across each recorded main-branch merger.
 
+    Parameters
+    ----------
+    table : StudyTable
+        Branch measurements in chronological order.
+    tree : SubLinkTree
+        Merger tree containing this branch.
+    label : str
+        Scalar measurement to compare.
+    before : int, optional
+        Links toward the main progenitor.
+    after : int, optional
+        Links toward descendants.
+    units : str, optional
+        Common measurement unit.
+    masses : mapping, optional
+        Direct progenitor masses indexed by output and subhalo.
+    max_snapshot_gap : int or None, optional
+        Maximum accepted step between outputs.
+
+    Returns
+    -------
+    tuple of EvolutionEvent
+        Changes and available mass ratios at recorded mergers.
+
+    See Also
+    --------
+    event_windows : Sample neighbouring outputs.
+
+    Notes
+    -----
+    Fractional change is (later − earlier) / earlier for a nonzero baseline.
+
     Offsets count recorded links from the common descendant. The default
     compares the main progenitor with that descendant. A missing point
     anywhere in the interval invalidates the change, retaining the event.
@@ -180,6 +321,14 @@ def merger_changes(
     Numbers are in Msol. Each same-snapshot pair reports smaller/larger
     mass relative to the main progenitor. Missing or asynchronous pairs
     have no ratio. These measurements use no peak-mass or time interpolation.
+
+    Examples
+    --------
+    Take a branch history_table and its tree with M growing from
+    3 to 6 Msol across the first merger.
+
+    >>> from pynbodyext.properties import merger_changes
+    >>> assert merger_changes(history_table, tree, "M")[0].fractional_change == 1
     """
     before = as_integer(before, "before")
     after = as_integer(after, "after", 0)

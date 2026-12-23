@@ -55,7 +55,7 @@ class CGMProfile(PropertyBase[dict[str, np.ndarray]]):
     Returns
     -------
     dict
-        Physical radial_edges (kpc) and temperature_cuts (K). Other arrays
+        ``.run(sim).value`` returns physical radial_edges (kpc) and temperature_cuts (K). Other arrays
         have shape (shells, phases). The count, mass (Msol), volume (kpc³)
         and emission_measure (cm⁻³) are totals. Each particle contributes
         V = m / rho to volume and ne nH V to emission_measure. The mass_fraction
@@ -71,6 +71,10 @@ class CGMProfile(PropertyBase[dict[str, np.ndarray]]):
         zero losses. Empty cells have zero totals. Means and fractions with
         zero denominator are NaN.
 
+    See Also
+    --------
+    DirectionalCGM : Resolve angular variations inside shells.
+
     Notes
     -----
     Select gas, choose the center and unwrap periodic boundaries before
@@ -79,8 +83,11 @@ class CGMProfile(PropertyBase[dict[str, np.ndarray]]):
 
     Examples
     --------
-    >>> profile = CGMProfile(["0 kpc", "50 kpc", "100 kpc"], temperature_cuts=[1e5])
-    >>> profile(sim.gas)["mass_fraction"][:, 1]  # doctest: +SKIP
+    For six gas elements at 1 kpc supply mass, rho, temp, ne and nH in physical units.
+
+    >>> from pynbodyext.properties import CGMProfile
+    >>> profile = CGMProfile(["0 kpc", "2 kpc"])(gas)
+    >>> assert profile["count"][0, 0] == 6
     """
 
     signature_name = "pynbodyext.properties.CGMProfile"
@@ -104,7 +111,9 @@ class CGMProfile(PropertyBase[dict[str, np.ndarray]]):
                 raise ValueError(f"{name} must be a nonempty field name.")
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
+        """Resolve circumgalactic shell edges in position units and phase boundaries in kelvin."""
         return resolve_shell_params(runtime, super().resolve_params(runtime))
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, np.ndarray]:
+        """Sum gas mass, volume and emission measure by spherical shell and temperature phase."""
         return measure_cgm(sim, params, *shell_axis(params))

@@ -167,6 +167,34 @@ class Database:
     wal_autocheckpoint : int, optional
         Page threshold for automatic WAL checkpoints on each connection.
         Zero disables them. Omit to keep SQLite's default.
+
+    Returns
+    -------
+    Database
+        A coordinator for registered inputs, results and recorded studies.
+        Close it explicitly or use a context manager.
+
+    See Also
+    --------
+    pynbodyext.calculate.InMemoryResultStore : Keep results in the current process.
+    pynbodyext.StudyTable : Inspect detached study results.
+
+    Notes
+    -----
+    A named result follows the current version. Fetch a pinned RecordRef
+    to reproduce a particular version. Confirm input identity and loader
+    revision before reuse. Payload writes and metadata commits are separate.
+    Recovery after an interrupted association requires the receipt.
+
+    Examples
+    --------
+    >>> from pathlib import Path
+    >>> from tempfile import TemporaryDirectory
+    >>> from pynbodyext import Database
+    >>> with TemporaryDirectory() as d:
+    ...     path = Path(d) / "analysis.sqlite"
+    ...     with Database(path) as db:
+    ...         assert path.is_file()
     """
 
     def __init__(
@@ -221,6 +249,7 @@ class Database:
 
     @property
     def read_only(self) -> bool:
+        """Report whether this database was opened with writes disabled."""
         return self._read_only
 
     def _check_write(self) -> None:
@@ -325,10 +354,12 @@ class Database:
         yield from template._batches(objects, batch_size, max_particles)
 
     def __enter__(self) -> Database:
+        """Check that the database is open and return it for use in a context manager."""
         self._check()
         return self
 
     def __exit__(self, *args: Any) -> None:
+        """Close the database on leaving the context, including after an exception."""
         self.close()
 
     def close(self) -> None:
@@ -391,18 +422,21 @@ class Database:
 
     @property
     def snapshots(self) -> Any:
+        """Browse registered root inputs, excluding derived particle selections."""
         from .objects import InputCollection
 
         return InputCollection(self, roots=True)
 
     @property
     def simulations(self) -> Any:
+        """Browse simulations registered in this database by logical ID."""
         from .objects import SimulationCollection
 
         return SimulationCollection(self)
 
     @property
     def runs(self) -> list[Any]:
+        """List recorded invocations ordered by start time and run ID."""
         self._check()
         return self._repo.runs()
 
@@ -820,6 +854,7 @@ class Database:
             return json.loads(summary.summary_json)
 
     def versions(self, ref: RecordRef | SavedResultRef) -> list[RecordRef]:
+        """List stored versions for the referenced input and recipe after checking database ownership."""
         self._check()
         return self._store.list_versions(self._owned_ref(ref))
 
@@ -1102,6 +1137,7 @@ class Database:
         return load_tree(self, name, revision)
 
     def register_catalogue(self, snap: Any, catalogue: Any, *, name: str, revision: str | None = None) -> Any:
+        """Register a named HaloNumberCatalogue and its optional revision on a root snapshot."""
         from .catalogues import register_catalogue
 
         self._check_write()
@@ -1109,6 +1145,7 @@ class Database:
         return register_catalogue(self, snap, catalogue, name=name, revision=revision)
 
     def set_default_catalogue(self, snap: Any, name: str) -> None:
+        """Save the named catalogue as the snapshot's default for halo and subhalo lookups."""
         self._check_write()
         if snap._database is not self:
             raise ValueError("snapshot belongs to another database")

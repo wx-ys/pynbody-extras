@@ -173,6 +173,17 @@ class CalculatorBase(
     -----
     Subclasses should make :meth:`signature_payload` stable for calculators
     that should share cache entries across equivalent instances.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> from pynbodyext.properties import ParamSum
+    >>> sim = pynbody.new(2)
+    >>> sim["mass"] = [2., 4.]
+    >>> calc = ParamSum("mass")
+    >>> from pynbodyext.calculate import CalculatorBase
+    >>> replay = CalculatorBase.from_key(calc.signature_key)
+    >>> assert float(replay(sim)) == 6
     """
 
     node_kind: NodeKind = BuiltinKinds.CALCULATOR
@@ -315,12 +326,15 @@ class CalculatorBase(
         return self.execute(ctx, input)
 
     def materialize(self, ctx: ExecutionContext, value: TRaw) -> TRaw:
+        """Return the raw calculator result unchanged unless a subclass needs to materialize it."""
         return value
 
     def public_value(self, value: TRaw) -> TPublic:
+        """Expose the raw value as the public value by default."""
         return cast("TPublic", value)
 
     def materialize_public(self, ctx: ExecutionContext, value: TPublic) -> TPublic:
+        """Pass an already public value through without further materialization."""
         return value
 
 
@@ -363,12 +377,24 @@ class _BatchCaller(Generic[TPublic]):
 class CombinedCalculator(CalculatorBase[tuple[Unpack[Ts]], tuple[Unpack[Ts]]], Generic[Unpack[Ts]]):
     """Calculator that evaluates several calculators and returns a tuple.
 
+    Notes
+    -----
+    Each child receives the same input view. Nested combinations flatten into one tuple
+    of public values in operand order, retaining each value's units. The operator & here
+    groups calculator outputs. On two filters it instead intersects masks.
+
     Examples
     --------
-    Combine two outputs with the ``&`` operator::
+    Combine two totals in the same particle selection with the ``&`` operator.
 
-        calc = ParamSum("mass") & KappaRot()
-        mass, krot = calc.value(sim)
+    >>> import pynbody
+    >>> from pynbodyext.properties import ParamSum
+    >>> sim = pynbody.new(2)
+    >>> sim["mass"] = [2., 4.]
+    >>> sim["x"][:] = [1., 3.]
+    >>> calc = ParamSum("mass") & ParamSum("x")
+    >>> mass, x_sum = calc.value(sim)
+    >>> assert float(mass) == 6 and float(x_sum) == 4
     """
 
     node_kind = BuiltinKinds.COMBINED
@@ -396,6 +422,7 @@ class CombinedCalculator(CalculatorBase[tuple[Unpack[Ts]], tuple[Unpack[Ts]]], G
         return CombinedCalculator(self, other)
 
     def declared_dependencies(self) -> list[CalculatorBase[Any, Any]]:
+        """List the combined calculators in the order of their tuple outputs."""
         return list(self.items)
 
     def _repr_fields(self) -> list[tuple[str | None, Any]]:
@@ -405,5 +432,6 @@ class CombinedCalculator(CalculatorBase[tuple[Unpack[Ts]], tuple[Unpack[Ts]]], G
         return fields
 
     def execute(self, ctx: ExecutionContext, input: NodeInput) -> tuple[Unpack[Ts]]:
+        """Evaluate each child on the same input and return its public value in an ordered tuple."""
         with ctx.phase(self, "calculate"):
             return tuple(ctx.public_value(item, input) for item in self.items)

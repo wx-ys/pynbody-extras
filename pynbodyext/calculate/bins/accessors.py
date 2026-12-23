@@ -15,21 +15,44 @@ if TYPE_CHECKING:
 
 
 class BinParticlesAccessor:
-    """Select the particles belonging to one or more bins.
+    """Select particles by one or more cells of a live grid.
 
-    Returned by :attr:`BinNDResult.particles_at_bin`.  Accepts integer indices,
-    slices, boolean bin masks, and N-D tuples (indexing ``"ij"``, last axis
-    fastest), mirroring NumPy indexing.
+    Parameters
+    ----------
+    bins : BinNDResult
+        Live result with particle membership in the current selection.
+
+    Returns
+    -------
+    BinParticlesAccessor
+        The particles_at_bin interface. Indexing returns a SimSnap subset.
+
+    See Also
+    --------
+    SubBinNDResult : Retain the grid while selecting a subset of particles.
+
+    Notes
+    -----
+    Use flat integer indices, slices, Boolean bin masks or a tuple of per-axis
+    selectors in grid order. Flat indexing varies the last axis fastest. A Boolean
+    mask here selects bins. Applying a particle mask directly to the result
+    instead creates a subgrid.
 
     Examples
     --------
-    >>> import pynbody
-    >>> sim = pynbody.new(dm=6)
-    >>> sim["x"] = [0, 1, 2, 3, 4, 5]
-    >>> bins = Bin1D("x", vmin=0, vmax=6, nbins=3)(sim)
-    >>> bins.particles_at_bin[0]["x"]  # particles in the first bin
-    >>> bins.particles_at_bin[1:3]  # particles in the first two bins
-    >>> bins.particles_at_bin[:, 0]  # 2-D: first bin along the second axis
+    Use a stellar snapshot sim at x = [0.25, 0.75, 1.5] kpc with y = z = 0.5 kpc
+    and masses [1, 3, 5] Msol.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins import BinParticlesAccessor, Bin1D
+    >>> x = Bin1D("x", edges=[0, 1, 2])
+    >>> y = Bin1D("y", edges=[0, 1])
+    >>> grid = (x @ y)(sim)
+    >>> cells = grid.particles_at_bin
+    >>> assert isinstance(cells, BinParticlesAccessor)
+    >>> np.testing.assert_allclose(cells[0]["mass"], [1, 3])
+    >>> assert len(cells[1:]) == 1
+    >>> assert len(cells[:, 0]) == 3
     """
 
     def __init__(self, bins: BinNDResult) -> None:

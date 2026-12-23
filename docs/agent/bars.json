@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "topic": "galaxy.structure.bars",
+  "also_under": ["dynamics.disc"],
+  "keywords": ["bar", "stellar bar", "bar length", "bar pattern speed", "恒星棒", "模式速度", "棒长", "pattern speed", "A2"],
+  "composition": {
+    "pynbodyext.properties.FourierModes": "pynbodyext.properties.BarStructure"
+  },
+  "products": {
+    "pynbodyext.calculate.PeakBar": "pynbodyext.calculate.PeakBarResult",
+    "pynbodyext.properties.DehnenBar": "pynbodyext.properties.DehnenResult"
+  },
+  "goals": {
+    "shape": "Coherent m=2 interval, length, peak strength and orientation",
+    "peak": "Instantaneous speed at the strongest eligible ring, fixed membership",
+    "window": "Dehnen smooth-window rate including radial flux and conditional sampling error",
+    "inertia": "Rotation rate of the whole sample's planar inertia axes"
+  },
+  "sources": {
+    "stars": {
+      "shape": "plan", "peak": "plan", "window": "dehnen", "inertia": "tensor"
+    },
+    "grid": {"shape": "profile", "peak": "profile"},
+    "profile": {"shape": "detached", "peak": "detached"},
+    "modes": {"shape": "mapping", "peak": "mapping"}
+  },
+  "routes": {
+    "plan": {
+      "entry": "pynbodyext.calculate.bins.profiles.GridProfilePlan.bar",
+      "science": "pynbodyext.properties.FourierModes",
+      "anchor": "peak",
+      "calls": {
+        "shape": "rings.profile.bar()(sim.star)",
+        "peak": "rings.profile.bar(pattern_speed=True)(sim.star)"
+      },
+      "check": "Use centred, face-on stars and choose rxy bins for the object."
+    },
+    "profile": {
+      "entry": "pynbodyext.calculate.bins.profiles.GridProfiles.bar",
+      "science": "pynbodyext.calculate.PeakBar",
+      "anchor": "saved",
+      "calls": {"shape": "grid.profile.bar()", "peak": "grid.profile.bar(pattern_speed=True)"},
+      "check": "Use BinNDResult or SavedBins with ordered rxy boundaries."
+    },
+    "detached": {
+      "entry": "pynbodyext.calculate.PeakBar",
+      "anchor": "saved",
+      "calls": {"shape": "PeakBar().apply(profile)", "peak": "PeakBar(pattern_speed=True).apply(profile)"},
+      "check": "Use ProfileData from an rxy grid, including the annulus boundaries."
+    },
+    "mapping": {
+      "entry": "pynbodyext.properties.bar_structure",
+      "anchor": "saved",
+      "calls": {"shape": "bar_structure(data)", "peak": "bar_structure(data)"},
+      "check": "Require data with exactly one m=2 column and ordered rxy boundaries."
+    },
+    "dehnen": {
+      "entry": "pynbodyext.properties.DehnenBar",
+      "anchor": "dehnen",
+      "calls": {"window": "DehnenBar()(sim.star)"},
+      "check": "Inspect detected, reason and finite pattern_speed (km/s/kpc). Errors condition on the selected window. A fixed region bypasses detection."
+    },
+    "tensor": {
+      "entry": "pynbodyext.properties.generic.PatternSpeed",
+      "anchor": "inertia",
+      "calls": {"inertia": "PatternSpeed()(sim.star)"},
+      "check": "Check the planar quadrupole and rate for degeneracy. This scalar gives no bar detection."
+    }
+  }
+}

@@ -18,8 +18,38 @@ __all__ = ["SpinChange", "spin_flips"]
 class SpinChange:
     """One earlier-to-later pair of (snapshot, subhalo) keys.
 
+    Attributes
+    ----------
+    earlier : tuple of int
+        Initial snapshot and subhalo identity.
+    later : tuple of int
+        Following recorded snapshot and subhalo identity.
+    angle_deg : float or None
+        Angular separation of the two spin directions, in degrees.
+    flipped : bool or None
+        Whether the angle strictly exceeds the chosen threshold.
+    reason : str or None
+        Cause of an unavailable comparison, absent when measured.
+
+    See Also
+    --------
+    spin_flips : Compare angular momenta in a common frame.
+
+    Notes
+    -----
+    An angle exactly equal to the threshold is classified as an unchanged state. A missing
+    comparison carries no classification.
+
     Use these keys with the original timeline to inspect the measurements
     and their receipts. Missing comparisons have no angle or classification.
+
+    Examples
+    --------
+    Use a branch table spins whose J vectors start along +z, −z and +y.
+
+    >>> from pynbodyext.properties import spin_flips
+    >>> right_angle = spin_flips(spins, "J")[1]
+    >>> assert right_angle.angle_deg == 90 and right_angle.flipped is False
     """
 
     earlier: tuple[int, int]
@@ -55,6 +85,32 @@ def spin_flips(
 ) -> tuple[SpinChange, ...]:
     """Compare successive angular momenta on a detached Study timeline.
 
+    Parameters
+    ----------
+    table : StudyTable
+        Detached main branch with a consistent nonrotating frame.
+    label : str
+        Angular momentum or global SpinProfile column.
+    threshold_deg : float
+        Strict angular cut in degrees, default 90.
+    max_snapshot_gap : int or None
+        Maximum snapshot-number separation, unrestricted by default.
+
+    Returns
+    -------
+    tuple of SpinChange
+        Chronological pairs with angle_deg and flipped. Invalid intervals retain a reason and two
+        missing measurements of change.
+
+    See Also
+    --------
+    event_windows : Align other scalar measurements at confirmed flips.
+
+    Notes
+    -----
+    For nonzero vectors J1 and J2 the angle is arccos of their normalized dot product in
+    degrees. An antiparallel pair differs by 180 degrees.
+
     Store AngMomVec or an unbinned SpinProfile under *label*. Choose the
     same component, aperture convention and non-rotating axes for every
     snapshot. Independently aligning disks face-on erases the signal.
@@ -66,6 +122,16 @@ def spin_flips(
     *max_snapshot_gap* limits separation in snapshot numbers, not time.
     A flip describes an observed change between outputs, with no inferred
     event time or interpolation.
+
+    Examples
+    --------
+    The preloaded branch spins starts with angular momenta along
+    +z, -z and +y in the column J.
+
+    >>> from pynbodyext.properties import spin_flips
+    >>> changes = spin_flips(spins, "J")
+    >>> assert changes[0].angle_deg == 180 and changes[0].flipped
+    >>> assert changes[1].angle_deg == 90 and not changes[1].flipped
     """
     if (
         isinstance(threshold_deg, (bool, np.timedelta64))

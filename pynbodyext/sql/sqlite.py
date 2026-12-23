@@ -22,7 +22,33 @@ if TYPE_CHECKING:
 
 
 class CheckpointResult(NamedTuple):
-    """SQLite checkpoint counters. A passive checkpoint can leave frames even when busy is zero."""
+    """Report the SQLite status and frame counts for one WAL checkpoint.
+
+    Attributes
+    ----------
+    busy : int
+        SQLite busy indicator for the checkpoint request.
+    log_frames : int
+        Frames reported in the write-ahead log.
+    checkpointed_frames : int
+        Frames reported as copied into the database file.
+
+    See Also
+    --------
+    SQLiteFile.checkpoint : Request a checkpoint on a WAL database.
+
+    Notes
+    -----
+    A passive checkpoint can leave frames pending even when busy is zero. Compare the two
+    frame counters before concluding that the log has been drained. They measure frames, not
+    bytes.
+
+    Examples
+    --------
+    >>> from pynbodyext.sql import CheckpointResult
+    >>> counters = CheckpointResult(0, 12, 8)
+    >>> assert counters.busy == 0 and counters.log_frames - counters.checkpointed_frames == 4
+    """
 
     busy: int
     log_frames: int
@@ -141,12 +167,32 @@ def _foreign_keys(connection: sqlite3.Connection, _record: object, _proxy: objec
 
 
 class SQLiteBackend(OnConflictBackend):
+    """Apply SQLite connection, registration and snapshot policies to a database engine.
+
+    See Also
+    --------
+    open_database : Choose a backend and configure the connection.
+    PostgreSQLBackend : Compare server-side transaction semantics.
+
+    Notes
+    -----
+    Registration can acquire a writer reservation with BEGIN IMMEDIATE.
+    A read snapshot uses BEGIN when necessary. Respect existing transactions.
+    Enabling WAL changes file-level behavior and requires writable sidecars.
+
+    Examples
+    --------
+    >>> from pynbodyext.sql import SQLiteBackend
+    >>> SQLiteBackend().dialect
+    'sqlite'
+    """
     dialect = "sqlite"
     insert = staticmethod(insert)
 
     def open_engine(
         self, url: URL, *, read_only: bool, journal_mode: str | None, wal_autocheckpoint: int | None
     ) -> tuple[Engine, Path | None]:
+        """Open a local SQLite engine and return its absolute file path or None for memory storage."""
         validate_options(journal_mode, wal_autocheckpoint, read_only=read_only)
         if url.host or url.username or url.password or url.port or url.query.get("uri"):
             raise ValueError("use a local SQLite path or a non-URI SQLite URL")
@@ -162,27 +208,33 @@ class SQLiteBackend(OnConflictBackend):
         return engine, path
 
     def configure_repository(self, engine: Engine) -> None:
+        """Enable foreign-key enforcement whenever the pool checks out a SQLite connection."""
         if not event.contains(engine, "checkout", _foreign_keys):
             event.listen(engine, "checkout", _foreign_keys)
 
     def prepare_database(self, connection: Connection, journal_mode: str | None) -> None:
+        """Apply or inspect the database journal mode before schema initialization."""
         open_journal(driver_for(connection), journal_mode)
 
     def begin_registration(self, connection: Connection) -> None:
+        """Start an immediate write transaction unless the SQLite driver already has a transaction."""
         if not driver_for(connection).in_transaction:
             connection.exec_driver_sql("BEGIN IMMEDIATE")
 
     def begin_snapshot(self, connection: Connection) -> None:
+        """Start a deferred read transaction if the SQLite driver has no active transaction."""
         if not driver_for(connection).in_transaction:
             connection.exec_driver_sql("BEGIN")
 
     def bind_limit(self, connection: Connection) -> int:
+        """Read the active SQLite connection's limit on numbered SQL parameters."""
         return driver_for(connection).getlimit(sqlite3.SQLITE_LIMIT_VARIABLE_NUMBER)
 
     def create_tables(self, connection: Connection, *schemas: MetaData) -> None:
         # Avoid taking a writer lock for a normal reopen. If anything is
         # missing, create_all checks again after we acquire the lock, since
         # another opener may have finished building the schema meanwhile.
+        """Check for missing schema tables before reserving a SQLite write transaction for creation."""
         inspector = inspect(connection)
         if not connection.get_execution_options().get("schema_translate_map"):
             existing = set(inspector.get_table_names())
@@ -212,7 +264,43 @@ class SQLiteBackend(OnConflictBackend):
 
 
 class SQLiteFile:
-    """File maintenance on an open SQLite engine. Database checks lifetime and permissions."""
+    """Inspect and maintain a file-backed SQLite database through an existing engine.
+
+    Parameters
+    ----------
+    engine : Engine
+        Open SQLite engine for the source file.
+    path : Path
+        File path associated with the engine. A missing path or another dialect raises
+        NotImplementedError.
+
+    Returns
+    -------
+    SQLiteFile
+        Adapter exposing journal settings, WAL size in bytes, checkpoints and backup.
+
+    See Also
+    --------
+    open_database : Get a matching engine and path.
+    CheckpointResult : Inspect the progress of a WAL checkpoint.
+
+    Notes
+    -----
+    The caller manages engine lifetime and permissions. Checkpoints require WAL mode. A
+    backup creates a standalone file at a new destination and rejects existing sidecars.
+    Reading connection settings can open the file.
+
+    Examples
+    --------
+    Use a writable empty directory folder (a Path).
+
+    >>> from pynbodyext.sql import SQLiteFile, open_database
+    >>> engine, path = open_database(folder / "example.sqlite", read_only=False,
+    ...     journal_mode=None, wal_autocheckpoint=60, backend=None)
+    >>> file = SQLiteFile(engine, path)
+    >>> assert file.wal_autocheckpoint == 60 and file.synchronous == "FULL"
+    >>> engine.dispose()
+    """
 
     def __init__(self, engine: Engine, path: Path | None) -> None:
         if path is None or engine.dialect.name != "sqlite":
@@ -222,31 +310,37 @@ class SQLiteFile:
 
     @property
     def journal_mode(self) -> str:
+        """Read the journal mode reported by the active SQLite connection."""
         with self.engine.connect() as conn:
             return str(conn.exec_driver_sql("PRAGMA journal_mode").scalar_one())
 
     @property
     def synchronous(self) -> str:
+        """Return the connection's SQLite synchronization level as OFF, NORMAL, FULL or EXTRA."""
         with self.engine.connect() as conn:
             level = conn.exec_driver_sql("PRAGMA synchronous").scalar_one()
             return ("OFF", "NORMAL", "FULL", "EXTRA")[level]
 
     @property
     def wal_autocheckpoint(self) -> int:
+        """Return the automatic WAL checkpoint threshold in pages for this connection."""
         with self.engine.connect() as conn:
             return int(conn.exec_driver_sql("PRAGMA wal_autocheckpoint").scalar_one())
 
     @property
     def wal_size_bytes(self) -> int:
+        """Return the current WAL file size in bytes or zero if the file is absent."""
         try:
             return Path(str(self.path.resolve()) + "-wal").stat().st_size
         except FileNotFoundError:
             return 0
 
     def checkpoint(self, mode: str) -> CheckpointResult:
+        """Run the requested WAL checkpoint and return the busy status and page counts."""
         with self.engine.connect() as conn:
             return checkpoint(driver_for(conn), mode)
 
     def backup(self, target: Path) -> Path:
+        """Publish a standalone SQLite backup at a new target without overwriting existing files."""
         with self.engine.connect() as conn:
             return backup(driver_for(conn), self.path, target)

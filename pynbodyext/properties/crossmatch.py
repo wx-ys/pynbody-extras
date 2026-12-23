@@ -15,7 +15,46 @@ __all__ = ["CatalogueMatches", "CataloguePair", "crossmatch_catalogues", "extern
 
 @dataclass(frozen=True, slots=True)
 class CataloguePair:
-    """One correspondence. Unknown overlap statistics and rankings are None."""
+    """Record a correspondence between objects in two catalogues.
+
+    Unknown overlap statistics and rankings are None.
+
+    Attributes
+    ----------
+    left : hashable
+        Object identity in the first catalogue.
+    right : hashable
+        Corresponding identity in the second catalogue.
+    shared : int or None
+        Number of common particle IDs.
+    left_fraction : float or None
+        Shared count divided by left membership size.
+    right_fraction : float or None
+        Shared count divided by right membership size.
+    left_best : bool or None
+        Attains the largest overlap among partners of the left object.
+    right_best : bool or None
+        Attains the largest overlap among partners of the right object.
+    left_tied : bool or None
+        Shares the left object's maximum with another pair.
+    right_tied : bool or None
+        Shares the right object's maximum with another pair.
+
+    See Also
+    --------
+    crossmatch_catalogues : Compute overlaps and rank every positive intersection.
+
+    Notes
+    -----
+    A mutual_best pair can share first place. Check both tie flags before treating it as a
+    unique reciprocal identification. Externally provided links lack overlap statistics.
+
+    Examples
+    --------
+    >>> from pynbodyext.properties import crossmatch_catalogues
+    >>> links = crossmatch_catalogues({"A": [1, 2]}, {"B": [1], "C": [2]})
+    >>> assert all(p.mutual_best and p.left_tied for p in links.pairs)
+    """
 
     left: Hashable
     right: Hashable
@@ -29,13 +68,56 @@ class CataloguePair:
 
     @property
     def mutual_best(self) -> bool | None:
-        """Both objects maximize the shared count for each other, including ties."""
+        """Both objects maximize the shared count for each other, including ties.
+
+        Notes
+        -----
+        The shared particle count must be maximal for both endpoints.
+        Ties qualify, so check left_tied and right_tied before assuming
+        uniqueness. External links without overlap rankings return None.
+
+        Examples
+        --------
+        >>> from pynbodyext.properties import crossmatch_catalogues
+        >>> pairs = crossmatch_catalogues({"a": [1, 2]}, {"b": [1], "c": [2]}).pairs
+        >>> assert len(pairs) == 2 and all(p.mutual_best and p.left_tied for p in pairs)
+        """
         return self.left_best and self.right_best
 
 
 @dataclass(frozen=True, slots=True)
 class CatalogueMatches:
-    """Pairs, explicitly unmatched objects, and provenance for external matches."""
+    """Pairs, explicitly unmatched objects, and provenance for external matches.
+
+    Attributes
+    ----------
+    pairs : tuple of CataloguePair
+        Reported correspondences, possibly several per object.
+    unmatched_left : tuple
+        Left identities with no partner.
+    unmatched_right : tuple
+        Right identities with no partner.
+    source : str or None
+        Provider of an external matching table.
+    version : str or None
+        External table version when supplied.
+
+    See Also
+    --------
+    external_matches : Preserve supplied pairs and their provenance.
+    crossmatch_catalogues : Derive links from shared membership.
+
+    Notes
+    -----
+    Treat unpaired objects separately when calculating completeness. Counting pairs overcounts
+    objects involved in a split.
+
+    Examples
+    --------
+    >>> from pynbodyext.properties import external_matches
+    >>> links = external_matches([("A", 3)], left_ids=["A", "B"], right_ids=[3], source="mock", version="1")
+    >>> assert links.unmatched_left == ("B",) and links.version == "1"
+    """
 
     pairs: tuple[CataloguePair, ...]
     unmatched_left: tuple[Hashable, ...]
@@ -59,10 +141,43 @@ def external_matches(
 ) -> CatalogueMatches:
     """Import rows of a versioned table between independent ID namespaces.
 
+    Parameters
+    ----------
+    pairs : iterable of pairs
+        Ordered links between left and right object identifiers.
+    left_ids : iterable
+        Complete set of left catalogue keys in catalogue order.
+    right_ids : iterable
+        Complete set of right catalogue keys in catalogue order.
+    source : str
+        Origin of the cross-identification table.
+    version : str
+        Revision of that table.
+
+    Returns
+    -------
+    CatalogueMatches
+        Pairs with unknown overlap statistics, unmatched keys on both sides and supplied provenance.
+
+    See Also
+    --------
+    crossmatch_catalogues : Infer links from exclusive particle memberships instead.
+
+    Notes
+    -----
+    An unmatched set is the supplied domain minus the corresponding projection of the pair
+    table. Its meaning depends on the completeness of the external match.
+
     Supply both full domains, including unmatched objects. Preserve the
     input keys and pair order, and permit many-to-many correspondences.
     Source and version must identify the exact table used. External links
     make no claim about shared particle counts or directional preferences.
+
+    Examples
+    --------
+    >>> from pynbodyext.properties import external_matches
+    >>> links = external_matches([("A", 3)], left_ids=["A", "B"], right_ids=[3], source="mock", version="1")
+    >>> assert links.unmatched_left == ("B",) and links.pairs[0].shared is None
     """
     if not all(isinstance(label, str) and label.strip() for label in (source, version)):
         raise ValueError("Provide a nonempty source and version.")
@@ -105,15 +220,61 @@ def _rank(rows: np.ndarray, shared: np.ndarray, size: int) -> tuple[np.ndarray, 
 def crossmatch_catalogues(left: Mapping[Hashable, ArrayLike], right: Mapping[Hashable, ArrayLike]) -> CatalogueMatches:
     """Compare exclusive object memberships in one shared particle ID namespace.
 
+    Parameters
+    ----------
+    left : mapping
+        Object identifiers to distinct particle IDs in the first catalogue.
+    right : mapping
+        Independent object labels with members in the same particle namespace.
+
+    Returns
+    -------
+    CatalogueMatches
+        Each ``pair`` in ``links.pairs`` gives ``left`` and ``right`` object
+        keys, ``shared`` count, ``left_fraction`` and ``right_fraction``.
+        ``pair.mutual_best`` requires both ``left_best`` and ``right_best``
+        and allows ties. Reject ``pair.left_tied`` or ``pair.right_tied``
+        for a unique reciprocal match. ``links.unmatched_left`` and
+        ``links.unmatched_right`` list objects with no positive overlap.
+
+    See Also
+    --------
+    CataloguePair : Inspect the directional ranks and overlap statistics.
+    external_matches : Record a supplied correspondence without shared particle IDs.
+
+    Notes
+    -----
+    For objects A and B the two fractions are |A intersect B| divided by |A| and |B|
+    respectively. A high fraction in only one direction can identify a subset.
+
     Map each unique object key to a vector of nonnegative integer particle IDs.
     Each particle can belong to at most one object per side and occur once.
     Only positive intersections produce pairs, in input catalogue order.
     Fractions use the whole membership of each object as the denominator.
-    Each direction ranks by shared count, retaining all tied maxima. For
-    unique reciprocal matches require mutual_best and neither tie flag.
+    Each direction ranks by shared count, retaining all tied maxima.
+    A left tie means several right objects share the maximum for this
+    left object, and conversely for a right tie. A unique maximum can
+    still have low overlap. Inspect both fractions for match quality.
 
     Memory scales with the members and nonempty intersections. No allocation
     depends on the largest ID or the Cartesian product of catalogues.
+
+    Examples
+    --------
+    A splits between X and Y. X also has equal overlap with A and B.
+    Only C and Z are each other's unique best partners.
+
+    >>> from pynbodyext.properties import crossmatch_catalogues
+    >>> left = {"A": [1, 2], "B": [3], "C": [4, 5], "D": [6]}
+    >>> right = {"X": [1, 3], "Y": [2], "Z": [5]}
+    >>> links = crossmatch_catalogues(left, right)
+    >>> first = links.pairs[0]
+    >>> assert first.mutual_best and first.left_tied and first.right_tied
+    >>> unique = [p for p in links.pairs if p.mutual_best and not p.left_tied and not p.right_tied]
+    >>> (pair,) = unique
+    >>> assert (pair.left, pair.right) == ("C", "Z")
+    >>> assert (pair.shared, pair.left_fraction, pair.right_fraction) == (1, 0.5, 1)
+    >>> assert links.unmatched_left == ("D",)
     """
     a, first, sizes_a = _members(left)
     b, second, sizes_b = _members(right)

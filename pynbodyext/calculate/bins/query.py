@@ -49,7 +49,46 @@ __all__ = [
 
 
 class BinQueryService:
-    """Orchestrates query resolution over a model, using the owner for extensions."""
+    """Orchestrates query resolution over a model, using the owner for extensions.
+
+    Parameters
+    ----------
+    model : BinResultModel
+        Binned input and geometry.
+    owner : BinNDResult
+        Result that owns the resolved arrays.
+    diagnostics : object
+        Recorder for query activity.
+    extensions : registry, optional
+        Available derived fields. Defaults to the installed bin extensions.
+
+    See Also
+    --------
+    QueryCache : Understand the lifetime of computed arrays.
+    DensityResolver : Determine normalization by the cell measure.
+
+    Notes
+    -----
+    Request a batch through `resolve_many` to share statistics. Inspect
+    `materialized` for already computed columns and `property_keys` for
+    available properties.
+
+    Examples
+    --------
+    Use the owning result to resolve a statistic with both spellings.
+
+    >>> import pynbody
+    >>> from pynbodyext.calculate import Bin1D
+    >>> sim = pynbody.new(star=3)
+    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+    >>> sim["pos"][:, 0] = [0.5, 1.5, 2.5]
+    >>> sim["mass"][:] = [2., 4., 6.]
+    >>> x = Bin1D("x", 0, 3, 3)
+    >>> grid = x(sim)
+    >>> import numpy as np
+    >>> np.testing.assert_allclose(grid.stat("mass", "sum"), grid["mass.sum"])
+    >>> assert grid.cache.num_cached > 0
+    """
 
     def __init__(self, model: BinResultModel, owner: BinNDResult, diagnostics: Any, *, extensions: Any = None) -> None:
         self._model = model
@@ -65,23 +104,29 @@ class BinQueryService:
 
     @property
     def num_cached_arr(self) -> int:
+        """Count cached bin arrays for this grid alone."""
         return self._cache.num_cached
 
     def keys(self) -> list[str]:
+        """List registered property names and cached query names together in sorted order."""
         return sorted(set(self.property_keys()).union(self._cache.names()))
 
     def materialized(self) -> dict[str, BinsArray]:
+        """Return already computed fields with distinct labels for colliding names."""
         return self._cache.materialized()
 
     def property_keys(self) -> list[str]:
+        """List the registered derived fields available on this grid."""
         return self._extensions.property_keys(self._owner)
 
     def group(self, key: Any, compute: Callable[[], Any]) -> Any:
+        """Compute a shared group once per key and reuse it across related field requests."""
         if key not in self._groups:
             self._groups[key] = compute()
         return self._groups[key]
 
     def clear(self) -> None:
+        """Discard grouped computations and cached query results for this grid."""
         self._groups.clear()
         self._cache.clear()
 
@@ -110,6 +155,7 @@ class BinQueryService:
         return {key: resolved[key] for key in keys}
 
     def resolve(self, key: str | BinQuery[Any]) -> BinsArray:
+        """Resolve a named or typed query, sharing axis and geometry queries through the root grid."""
         spec = self._extensions.get_derived_spec(self._owner, key)
         # The default registry derives scope from this same availability check.
         # A custom registry can define its own sharing policy.
@@ -152,6 +198,7 @@ class BinQueryService:
         return arr
 
     def wrap(self, values: Any, *, name: str, field: str | None = None, mode: str | None = None) -> BinsArray:
+        """Attach a field name, source and measurement mode to values on the owning grid."""
         return _wrap(self._owner, values, name=name, field=field, mode=mode)
 
     def compute_query(self, key: str | BinQuery[Any], *, scope: str) -> BinsArray:
@@ -186,6 +233,7 @@ class BinQueryService:
         )
 
     def compute_derived(self, spec: BinDerivedSpec) -> BinsArray:
+        """Evaluate a registered derived field using its definition and this grid's model."""
         return evaluate_derived(self._owner, spec, self._model)
 
     def stat_pipeline(
@@ -197,6 +245,7 @@ class BinQueryService:
         weight: str | Callable[[Any], Any] | Any | None = None,
         query_key: str | None = None,
     ) -> BinsArray:
+        """Run the field transforms and terminal reduction through the statistic cache."""
         return self._stat.compute(field, transforms, terminal_stat, weight=weight, query_key=query_key)
 
     def stat_explicit(
@@ -206,6 +255,7 @@ class BinQueryService:
         weight: str | Callable[[Any], Any] | Any | None = None,
         transforms: list[str] | None = None,
     ) -> BinsArray:
+        """Look up a statistic by name and apply it with the requested transforms and weights."""
         stat_obj = self._extensions.get_statistic(statistic)
         if stat_obj is None:
             raise KeyError(f"Unknown statistic {statistic!r}.")
@@ -219,18 +269,22 @@ class BinQueryService:
         empty: float = np.nan,
         vectorized: bool = False,
     ) -> BinsArray:
+        """Evaluate a callable or calculator over bin members and return the resulting field."""
         return self._apply.apply(query, name=name, empty=empty, vectorized=vectorized)
 
     weight_cache_token = staticmethod(weight_cache_token)
     callable_cache_token = staticmethod(callable_cache_token)
 
     def cache_report(self) -> dict[str, Any]:
+        """Report local cached queries, root-wide subset count and total cached queries."""
         owner = self._owner
         return {"queries": self._cache.num_cached, "subresults": owner.nsubs, "total_queries": owner.cache.total_cached}
 
     def query_report(self) -> list[dict[str, Any]]:
+        """Return a copy of the recorded query event list."""
         return list(self._diagnostics.diagnostics)
 
     def invalidate_measure_dependent_cache(self) -> tuple[int, list[str]]:
+        """Clear grouped results and invalidate cached derived fields outside particle scope."""
         self._groups.clear()
         return self._cache.invalidate_measure_dependent()

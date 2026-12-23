@@ -19,7 +19,40 @@ __all__ = ["ControlMatch", "StratifiedSample", "match_controls", "stratified_sam
 
 @dataclass(frozen=True, slots=True)
 class StratifiedSample:
-    """Selected rows with inclusion probabilities, inverse weights and per-stratum counts."""
+    """Selected rows with inclusion probabilities, inverse weights and per-stratum counts.
+
+    Attributes
+    ----------
+    indices : ndarray
+        Source row per draw.
+    ids : tuple
+        Corresponding object identities.
+    probability : ndarray
+        Inclusion probability for each selected row.
+    weights : ndarray
+        Reciprocal probability for each selected row.
+    population : ndarray
+        Eligible population by stratum.
+    selected : ndarray
+        Number drawn from each stratum.
+    seed : int
+        Seed of the random generator used to select rows.
+
+    See Also
+    --------
+    stratified_sample : Draw capped samples without replacement.
+
+    Notes
+    -----
+    For n selected of N eligible rows, every selected object represents N/n objects from its own
+    stratum. Ineligible rows receive no representation.
+
+    Examples
+    --------
+    >>> from pynbodyext.properties import stratified_sample
+    >>> draw = stratified_sample([8, 8.5, 9], [8, 9, 10], per_bin=1)
+    >>> assert draw.weights.tolist() == [2., 1.] and draw.probability[0] == 0.5
+    """
 
     indices: np.ndarray
     ids: tuple[Hashable, ...]
@@ -35,11 +68,46 @@ def stratified_sample(
 ) -> StratifiedSample:
     """Sample uniformly without replacement up to `per_bin` rows in each stratum.
 
+    Parameters
+    ----------
+    values : array-like
+        Scalar stratification coordinate per row.
+    edges : array-like
+        Increasing boundaries in the units of values.
+    per_bin : int
+        Positive upper bound on draws per stratum.
+    seed : int, optional
+        Random generator seed, default 0.
+    ids : iterable, optional
+        Row identities, defaulting to the original indices.
+
+    Returns
+    -------
+    StratifiedSample
+        Drawn row indices and identities, probabilities and weights per draw, and population and
+        selected counts per bin.
+
+    See Also
+    --------
+    mass_function : Use the inverse inclusion probabilities as weights.
+
+    Notes
+    -----
+    For N eligible objects and n selected objects in a stratum the inclusion probability is n/N
+    and the corresponding expansion weight is N/n.
+
     Pass a scalar column, for example log stellar mass. Bare edges share
     its units. Bins include their lower edges, and the last includes its
     upper edge too. Masked, nonfinite and out-of-range rows are ineligible.
     Use `ids=table.objects` to retain the identity of a detached Study.
     The inverse sampling weights sum to the number of eligible objects.
+
+    Examples
+    --------
+    >>> from pynbodyext.properties import stratified_sample
+    >>> draw = stratified_sample([8, 8.5, 9, 10], [8, 9, 10], per_bin=1)
+    >>> assert list(draw.population) == [2, 2]
+    >>> assert draw.weights.sum() == 4
     """
     x = _array(values, "values")
     keys = _identities(ids, len(x))
@@ -68,7 +136,42 @@ def stratified_sample(
 
 @dataclass(frozen=True, slots=True)
 class ControlMatch:
-    """One requested draw. Offsets are control minus target in the original column units."""
+    """Record a control drawn for one target.
+
+    Offsets are control minus target in the original column units.
+
+    Attributes
+    ----------
+    target : hashable
+        Identity of the object to match.
+    control : hashable or None
+        Chosen control, absent for an unfilled slot.
+    rank : int
+        One-based draw number for this target.
+    distance : float or None
+        Euclidean norm of scaled offsets for a successful draw.
+    offsets : dict
+        Signed differences by column, empty for an unsuccessful draw.
+    weight : float
+        Reciprocal of the number of successful matches for the target, zero on failure.
+    reason : str or None
+        Cause of a missing match, otherwise None.
+
+    See Also
+    --------
+    match_controls : Find controls in a specified coordinate space.
+
+    Notes
+    -----
+    Use the original offsets to diagnose systematic mismatches. Equal scaled distances can
+    correspond to opposite offsets.
+
+    Examples
+    --------
+    >>> from pynbodyext.properties import match_controls
+    >>> pair, = match_controls({"x": [5., 3.]}, [0], [1], scales={"x": 2})
+    >>> assert pair.offsets["x"] == -2 and pair.distance == 1
+    """
 
     target: Hashable
     control: Hashable | None
@@ -157,6 +260,48 @@ def match_controls(
 ) -> tuple[ControlMatch, ...]:
     """Match targets to controls in a single catalogue of unique objects.
 
+    Parameters
+    ----------
+    data : mapping or StudyTable
+        Aligned columns for a single sample.
+    targets : array-like
+        Target row indices or boolean mask.
+    controls : array-like
+        Candidate control indices or boolean mask.
+    scales : mapping
+        Positive scale per distance coordinate.
+    exact : sequence of str, optional
+        Categorical columns requiring equal values.
+    calipers : mapping, optional
+        Maximum absolute offsets per scaled column.
+    limits : mapping, optional
+        Inclusive lower and upper bounds on controls.
+    count : int
+        Requested controls per target, default one.
+    method : {'nearest', 'random'}
+        Rank by distance by default or draw uniformly.
+    seed : int
+        Random selection seed, default zero.
+    reuse : bool
+        Allow control sharing across targets by default.
+    ids : iterable, optional
+        Unique labels for rows of a mapping.
+
+    Returns
+    -------
+    tuple of ControlMatch
+        One row per requested slot with control ID, scaled distance, offsets, weight and missing
+        reason.
+
+    See Also
+    --------
+    stratified_sample : Draw representatives within fixed bins instead of pairing objects.
+
+    Notes
+    -----
+    The squared distance is the sum over coordinates of ((control - target) / scale)^2. This
+    metric assumes diagonal scaling and does not model covariance.
+
     Select both groups by integer rows or boolean masks. Exact matches
     are required on the categorical columns in `exact`. Apply inclusive
     lower/upper `limits` to controls only (None opens one side), and
@@ -174,6 +319,12 @@ def match_controls(
     row numbers). The weights of successful matches sum to one per target.
     Missing targets and unfilled slots carry an explicit reason and zero
     weight. Use the returned pairs separately from a Study of unique rows.
+
+    Examples
+    --------
+    >>> from pynbodyext.properties import match_controls
+    >>> pair, = match_controls({"x": [1., 3., 5.]}, [0], [1, 2], scales={"x": 2})
+    >>> assert pair.control == 1 and pair.distance == 1 and pair.weight == 1
     """
     count = as_integer(count, "count")
     rng = np.random.default_rng(as_integer(seed, "seed", 0))

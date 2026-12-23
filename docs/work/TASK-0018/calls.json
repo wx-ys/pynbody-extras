@@ -1,0 +1,356 @@
+{
+  "a": {
+    "Q1": [
+      [{},1,156,"273b4c13a64f161c0a8a8e26a1cb70c54868e815612f6099fb243961fdfcfdc8"],
+      [{"path":"measure","lang":"zh-CN"},11,275,"82b23b416c8b3f4b6690330719b61d81aff5d59d8372515a364ad139e7037528"],
+      [{"path":"measure/bars","lang":"zh-CN"},13,305,"6c6e8b643eafae476ac3703984971d23ee15364c40ec2475d7d8a3fa22d8205e"],
+      [{"path":"measure/bars/window","source":"stars","fields":["pos","mass","vel"],"lang":"zh-CN"},27,299,"90eb65a7087006221137c70f24c05b599e94c6467f9ad0d2639d5c9952e03097"],
+      [{"path":"measure/bars/window/stars","section":"Example","fields":["pos","mass","vel"],"checks":{"frame":true},"lang":"zh-CN"},35,15,"812bc75c31d977e50a45176b90c46272d459bf3a19250d251e17c2f5574e73f2"],
+      [{"path":"measure/bars/window/stars","section":"Parameters","fields":["pos","mass","vel"],"checks":{"frame":true},"lang":"zh-CN"},35,15,"812bc75c31d977e50a45176b90c46272d459bf3a19250d251e17c2f5574e73f2"],
+      [{"path":"measure/bars/window/stars","section":"Definition","fields":["pos","mass","vel"],"checks":{"frame":true},"lang":"zh-CN"},35,15,"812bc75c31d977e50a45176b90c46272d459bf3a19250d251e17c2f5574e73f2"],
+      [{"path":"measure/bars/window/stars","section":"Output","fields":["pos","mass","vel"],"checks":{"frame":true},"lang":"zh-CN"},35,15,"812bc75c31d977e50a45176b90c46272d459bf3a19250d251e17c2f5574e73f2"],
+      [{"path":"measure/bars/window/stars","section":"Example","lang":"zh-CN"},20,74,"75e7b3baeadd99d646912739792dc93c8670d8406338480c1da42392dbeed0cd"],
+      [{"path":"measure/bars/window/stars","section":"Parameters","lang":"zh-CN"},20,562,"95415ce69072fa54323da7612f36e4fc4f12483219107c594a47731494833bc4"]
+    ],
+    "Q2": [
+      [{},1,156,"273b4c13a64f161c0a8a8e26a1cb70c54868e815612f6099fb243961fdfcfdc8"],
+      [{"path":"measure"},5,246,"844ede398ccd2f149e1c67b4a66b21dc46ca37d61ddd0d7a4ef9ee36517ae82d"],
+      [{"path":"measure/catalogues"},7,263,"026714e6e89aa4097440a6ea970a14f21fc6b94789a5490f2f93602437ed73e7"],
+      [{"path":"measure/catalogues/crossmatch"},10,264,"1009c700be460c1f06f8b661c84a80e295a76cba1dc2ebe59282edd6cb373d26"],
+      [{"path":"api/pynbodyext.properties.crossmatch.crossmatch_catalogues"},16,110,"98f29bc3dc9c2b064c68c0db4f9d60692f8cbea0d1321f4c526b32c23a04ed9a"],
+      [{"path":"api/pynbodyext.properties.crossmatch.CatalogueMatches"},16,122,"0a5b6900fb5439e0ade326929ee4be41a9f7a314107754d12eb9ee2d9eb164d4"],
+      [{"path":"measure/catalogues/crossmatch","section":"Example"},14,160,"11229bc307bc1cfe53bc91121e7c23d80d71763ce740b6e74307fcf33bab5681"],
+      [{"path":"api/pynbodyext.properties.crossmatch.crossmatch_catalogues","section":"Parameters"},20,90,"c6143cacd2dfde2b6ebcf948b0c4eea342f664803cae422b5efb4e76e5ceec28"],
+      [{"path":"api/pynbodyext.properties.crossmatch.crossmatch_catalogues","section":"Notes"},20,211,"6cb906b3fffd337636b7ab6c630705c5f47ab1c4e4336d9608cfd73ac212f344"],
+      [{"path":"api/pynbodyext.properties.crossmatch.crossmatch_catalogues","section":"Returns"},20,81,"d137fdb6de8dc06a56e912dd1007b8daec8d6ed88aa9a207cd7ab1ecfd535ca5"]
+    ],
+    "Q3": [
+      [{"lang":"zh-CN"},7,176,"429274dd4df26df57d6935aed34ed3ede48c038d4a56e3cc3ee2bb7488552ce4"],
+      [{"lang":"zh-CN","path":"measure"},11,275,"82b23b416c8b3f4b6690330719b61d81aff5d59d8372515a364ad139e7037528"],
+      [{"lang":"zh-CN","path":"measure/gas"},13,437,"39428db23a3df0237c850aa9dacf16eb22d014d95bc80c9b61ee318bda423ad3"],
+      [{"lang":"zh-CN","path":"measure/gas/flows"},15,291,"4264135ded303db581beef7a9dda86444afc090b32c9858eb905459513a3d8c4"],
+      [{"lang":"zh-CN","path":"measure/gas/flows","section":"Inputs"},19,218,"e4a063710e54417c11940f601d4825b909f8218ee378607bb2a0a1f08f009526"],
+      [{"lang":"zh-CN","path":"measure/gas/flows","section":"Definition"},19,177,"7840420a119a3cad09ad2759a43eb8d9c14b3feae38ece03708b38da715f3865"],
+      [{"lang":"zh-CN","path":"measure/gas/flows","section":"Output"},19,110,"3bae3f762cc69d12ef9e12f12ced8e07a9b5689c47b1ed0718a19bb84e3963f3"],
+      [{"lang":"zh-CN","path":"measure/gas/flows","section":"Example"},19,150,"1dc8c60fc95ba85c8fbacaac8b2ab4deaeafac345d2f7508ec08e39fd8da0c14"],
+      [{"lang":"zh-CN","path":"measure/gas/flows/matrix"},17,257,"eea156f0dc7aedd0742dc53f90cd5378ebbee5a3aff7419492cd8ad81200881f"],
+      [{"lang":"zh-CN","path":"measure/gas/flows/matrix/shell_flux","source":"particles","fields":["pos","mass"]},31,289,"16e715482b93afca220019b4570bc1b0d214029f3a143de8dc73a0cf610ff49f"]
+    ],
+    "Q4": [
+      [{},1,156,"273b4c13a64f161c0a8a8e26a1cb70c54868e815612f6099fb243961fdfcfdc8"],
+      [{"path":"measure","query":"pair"},9,493,"ad6126990fef7ca1e827cf4423e256bed662ea1456f30bc021d2f594c20da3f2"],
+      [{"path":"measure/gas/turbulence/matrix/velocity_structure/particles","fields":["pos","mass","vel"]},26,244,"68f213fb7db75c939b1eb57bc20dcbae317f60bf7d06643c7cb70a0029d57c85"],
+      [{"path":"compose"},5,316,"14da41b1bcd5b05522fc5e1ab0a872958d7ff07fbf9fc81e975754f10d206e69"],
+      [{"path":"derive"},5,281,"11214801bb603f3bca58c0794750a20bf3dc55d894d3dc0eb20e37043eddafd2"],
+      [{"path":"calculator"},5,281,"68a34cc80523ec7008f86394277a9d958db6cb1cb0a8ad45a51e8e4b7c121f98"],
+      [{"path":"calculator","section":"Example"},9,402,"06e81270d7d0a2e531147b4f031160719722d02606fc1bffd4315bff8fff6437"],
+      [{"path":"calculator","section":"Worked example"},10,212,"b560fffeecf78de5d2533c0f2a0dca31fd59beb4ded8ce2d57e1d23a7b90801a"],
+      [{"path":"calculator","section":"Inputs"},9,103,"e6e69af08c796631f25d9f6cb656e9c19430d01b2fd35e8f8959fe79f1a323fe"],
+      [{"path":"calculator","section":"Definition"},9,102,"3bf8ba75b22415217831521a7cceb8149dd4f68528a62294143558a50c51f6d3"]
+    ],
+    "Q5": [
+      [{},1,156,"273b4c13a64f161c0a8a8e26a1cb70c54868e815612f6099fb243961fdfcfdc8"],
+      [{"lang":"zh-CN","path":"measure","goal":"首次落入晕内的时间","source":"多个快照的粒子采样结果"},34,21,"3cd6100ab51aaf7381aa88a745af6f4fa1fdec4304aad6d91d976973cb2d96f2"],
+      [{"lang":"zh-CN","path":"measure"},11,275,"82b23b416c8b3f4b6690330719b61d81aff5d59d8372515a364ad139e7037528"],
+      [{"lang":"zh-CN","path":"measure/histories"},14,248,"cac8f9ffbef4da94008b7807193a24f61303492345cf842e1d1abf224f8c6f46"],
+      [{"lang":"zh-CN","path":"measure/histories/assembly"},16,320,"85b6fb62def2d94da1dc2c16a52f585cac01fdc24e69c41ce54b34b341527e10"],
+      [{"lang":"zh-CN","path":"measure/histories/trajectories"},18,296,"ff4844346678003b04d003d28b53b98b53546b1c72069fe8e915bc9697f25d81"],
+      [{"lang":"zh-CN","path":"measure/histories/assembly/matrix"},18,231,"97adda436caedfc27b905f630dece345569d199b995f475c91a08f47641ef47f"],
+      [{"lang":"zh-CN","path":"api/pynbodyext.properties.assembly.first_infall"},21,137,"3a9a34bfb18d6c7517534cef534acd810eedc9bd9e00d96c2b532d5d0e75e46d"],
+      [{"lang":"zh-CN","path":"api/pynbodyext.properties.trajectories.particle_trajectories"},26,115,"3687fc92c31d3f4146660a15adcccd7b059a491c79bf65db180021d209551779"],
+      [{"lang":"zh-CN","path":"measure/histories/assembly/matrix","goal":"first_entry","source":"sampled_frames"},29,344,"fbfcee7a64581d91d91ff389de40297d81b11372614f9650838bc4b776ab122f"]
+    ],
+    "Q6": [
+      [{},1,156,"273b4c13a64f161c0a8a8e26a1cb70c54868e815612f6099fb243961fdfcfdc8"],
+      [{"path":"measure"},5,246,"844ede398ccd2f149e1c67b4a66b21dc46ca37d61ddd0d7a4ef9ee36517ae82d"],
+      [{"path":"measure/fields"},7,328,"ca681a9e3aeb3b53d20a309e1e0460ca7fad04e0c906ef83747ec83545ccd821"],
+      [{"path":"measure/fields/velocity_spectrum"},11,244,"37be88bc5ee8070dc73e76f0e9b2ff0403fbd21825a986d39ae29734fa4a4cd4"],
+      [{"path":"measure/fields/velocity_spectrum/matrix"},13,165,"dd0e2be57d753b8cd6314e2266859450653ada22df7e846abce43c441902ae81"],
+      [{"path":"api/pynbodyext.properties.velocity_spectrum.velocity_spectrum"},16,116,"56946e5eb5df25181f0401027af3487f906ad28cb8e6861732eadac0f5518a7d"],
+      [{"path":"measure/fields/velocity_spectrum/matrix","goal":"spectrum","source":"periodic_velocity"},24,237,"a61cbfcdafeb7eb5279661b60146fdd24e5ff2fd5d012e041724ef566ec406bb"],
+      [{"path":"api/pynbodyext.properties.velocity_spectrum.velocity_spectrum","section":"Parameters"},20,139,"801b3431043bb4375dc75f2193676194347b424f343c09a454c924fc420a549e"],
+      [{"path":"api/pynbodyext.properties.velocity_spectrum.velocity_spectrum","section":"Notes"},20,336,"20228e4aa456961ed7b73901ca5ba1b3aa99eec43b08594b6eda895ab13e1b15"],
+      [{"path":"api/pynbodyext.properties.velocity_spectrum.velocity_spectrum","section":"Returns"},20,85,"5fa6eeeacc8f19eef46cba31564eed5f2fb078fe294bef71ca797280a9a00b64"]
+    ],
+    "Q7": [
+      [{"lang":"zh-CN"},7,176,"429274dd4df26df57d6935aed34ed3ede48c038d4a56e3cc3ee2bb7488552ce4"],
+      [{"lang":"zh-CN","path":"measure"},11,275,"82b23b416c8b3f4b6690330719b61d81aff5d59d8372515a364ad139e7037528"],
+      [{"lang":"zh-CN","path":"measure/projection"},13,462,"b54eaa758d674e3fb496c00396fe526c8adc981398b3dc6efbed686636a0c5d2"],
+      [{"lang":"zh-CN","path":"measure/projection/lensing"},15,305,"595b28fd4123b4c391d782b65978f1d0a1cdcc6b812e5fb1b483b0cce452f174"],
+      [{"lang":"zh-CN","path":"measure/projection/lensing/matrix"},17,209,"88666ae8c08a70da146d7967dfe36579ae3cfded8035af91ba3014feed1e8647"],
+      [{"lang":"zh-CN","path":"api/pynbodyext.properties.lensing.lensing_map","section":"Parameters"},25,122,"344250aa985482eee88939ab49a1bd49a8d96b789b33fbc7ada2d991586295ad"],
+      [{"lang":"zh-CN","path":"measure/projection/lensing/matrix","goal":"convergence","source":"particles"},26,302,"bb5c9fe8765480f153ed4a78ef88e2d5014d4a3715d9b1519190940c172d3a67"],
+      [{"lang":"zh-CN","path":"api/pynbodyext.properties.lensing.lensing_map","section":"Examples"},25,185,"9b49d0688607b617ae98e4bcaa6f8aa7eba9ed800cd58f627cd92a83d02d065b"],
+      [{"lang":"zh-CN","path":"api/pynbodyext.properties.lensing.LensingMap","section":"Examples"},25,181,"73e8e1c026e6790707db72cf738cd1c571379c0d8e00929cb8dfb8a9877a6a33"],
+      [{"lang":"zh-CN","path":"api/pynbodyext.properties.fields.ParticleDeposit","section":"Parameters"},24,207,"56a5fea6f75ca768bbee99d032c54782d27cb064548e8c49388ce23ac5cb8fd7"]
+    ],
+    "Q8": [
+      [{},1,156,"273b4c13a64f161c0a8a8e26a1cb70c54868e815612f6099fb243961fdfcfdc8"],
+      [{"path":"measure","query":"PPV"},10,447,"4a881594307204574b14da4389882dfcf19159caac93c5362ebd94c4844cabf6"],
+      [{"path":"measure/projection/ppv/matrix"},12,240,"afe738be881243443e99cadeca2a0ea4bc4a4d5f580cf611fbaa0bfa39fb6f82"],
+      [{"path":"api/pynbodyext.properties.ppv.ppv_spectrum"},16,116,"1542993ef21a595fae8d1cce4a006c52aa65d031f812bb34bfbf1d3ffc18cc3f"],
+      [{"path":"measure/projection/ppv/matrix","goal":"spectrum","source":"cube"},21,221,"3d3fb66d167579164607ea2311746d164b20c17c2386ff91f78df60dc064030d"],
+      [{"path":"api/pynbodyext.properties.ppv.ppv_spectrum","section":"Examples"},20,193,"9d898faeb747bbf623bd980bd3ae7b42d2f0a13c5ebc11067cc5f5d4aab66b66"],
+      [{"path":"api/pynbodyext.properties.ppv.ppv_spectrum","section":"Parameters"},20,95,"9d04a0941e8c869dc2a3fe131a8497da3b1056a246b2e84fe20e3f6b5dd7d2f1"],
+      [{"path":"derive"},5,281,"11214801bb603f3bca58c0794750a20bf3dc55d894d3dc0eb20e37043eddafd2"],
+      [{"path":"derive","section":"Worked example"},10,239,"a06acf70ef6f4e8f63b26fa890d90d27180fdbbd1597c0bf06d354e788da9fd9"],
+      [{"path":"measure/projection/ppv/matrix","section":"Extension"},16,288,"c28cd4a506adcdcdf99886ea55c299da66fee723c42b13eb4effc5d9ae7e152e"]
+    ],
+    "Q9": [
+      [{},1,156,"273b4c13a64f161c0a8a8e26a1cb70c54868e815612f6099fb243961fdfcfdc8"],
+      [{"lang":"zh-CN","path":"measure"},11,275,"82b23b416c8b3f4b6690330719b61d81aff5d59d8372515a364ad139e7037528"],
+      [{"lang":"zh-CN","query":"HDF5"},13,578,"485beb12ac88b907078e178e74194ce1c1d951c58bf936fd985f903f66011920"],
+      [{"lang":"zh-CN","path":"measure/statistics/particle_chunks/matrix/fixed_profiles/hdf5_shards"},26,356,"3c39768b0a7ca4030b1809e3079a7fdbe5f4e7ed0142e9bab086f02c36e3d4a3"],
+      [{"lang":"zh-CN","path":"api/pynbodyext.properties.particle_chunks.iter_hdf5_particles"},24,132,"5cae38fb4e123d473b5ed5f69c4eb3047f9c045c3ffc5be1a48a14fa702bc8cc"],
+      [{"lang":"zh-CN","path":"measure/statistics/particle_chunks/matrix/fixed_profiles/hdf5_shards","section":"Example"},30,247,"34968e67944da4f598b28123d1f523621e11efc0d3474998e5751f052561fc39"],
+      [{"path":"api/pynbodyext.properties.particle_chunks.chunked_profile"},16,124,"7586e69ac7b6b2f60f4c92955d231dac3cab934d2d90816b1dff0dc1bbada6d3"],
+      [{"path":"api/pynbodyext.properties.particle_chunks.chunked_profile","section":"Parameters"},20,150,"a1fd70e7126b5f0c5fcedd323fde2830c8009f95981ba6293baf2b0191c796b7"],
+      [{"path":"api/pynbodyext.properties.particle_chunks.chunked_profile","section":"Returns"},20,94,"cc10076f933e761b7a9ed6580c66b5f6b2669b852a360966d4b71600055e114c"],
+      [{"path":"api/pynbodyext.properties.particle_chunks.iter_hdf5_particles","section":"Parameters"},22,128,"45cbb2acf2928b41b97b8442a4341197ab83297f5dd8960cbae959a0847a5b68"]
+    ],
+    "Q10": [
+      [{},1,156,"273b4c13a64f161c0a8a8e26a1cb70c54868e815612f6099fb243961fdfcfdc8"],
+      [{"query":"pattern speed"},6,215,"d021c3741a007066776365f090bc980695385ccd10fbfe5b68736caafb8bf725"],
+      [{"path":"measure"},5,246,"844ede398ccd2f149e1c67b4a66b21dc46ca37d61ddd0d7a4ef9ee36517ae82d"],
+      [{"path":"measure/bars"},7,302,"34b76f7509d181c10d0ea0fc9cb7fcb8f8a34c19d060d5b4a28176e72a77dd83"],
+      [{"path":"measure/bars","goal":"peak","source":"profile"},15,303,"7959567e751b2476bffca076a01ab1de4af4881fa8cd12e93120efc092632ef2"],
+      [{"path":"measure/bars/peak"},9,235,"909627c606966991d397e43e9cc144d4103193b420ab13021c1667f4e3abe9c9"],
+      [{"path":"measure/bars/peak/profile","fields":["A2","angle2"]},19,305,"75a48f88384d468d0bdc609056772b5f81ea95b84219037a23c097528ed3da81"],
+      [{"path":"measure/bars/peak/profile","section":"Definition"},14,128,"6f95c0841e00c713e07ec2a593a3885e0a56db6f8c62231afe3bc82af16dacc2"],
+      [{"path":"measure/bars/peak/stars"},11,342,"b9eca4e3ac6f6df95a8a522a8a8fc6fce96a90f15afcf6df5cb8a230e4644e60"],
+      [{"path":"measure/bars/shape/profile","fields":["A2","angle2"]},19,293,"6c9b6b55484c075c9605b5b22076d5fb805c5697c8f1c9549803152962461b6b"]
+    ],
+    "Q11": [
+      [{"lang":"zh-CN"},7,176,"429274dd4df26df57d6935aed34ed3ede48c038d4a56e3cc3ee2bb7488552ce4"],
+      [{"lang":"zh-CN","query":"恒星形成率"},14,428,"8180970f4be1522af20410f3aa679427d5228ce0a31d2d446d8afbcc335b44d1"],
+      [{"lang":"zh-CN","query":"SFR","limit":5},16,261,"7a13f042c25afdf1b74a437032d6d32a30dc6326363db2530899d4016a5b24ff"],
+      [{"lang":"zh-CN","path":"measure/gas/star_formation/matrix/recent_rate/stars"},23,248,"1aee8444cd5d48fb553d687f5c6f2e6059541f5050297fa06615c6fa841c53cd"],
+      [{"lang":"zh-CN","path":"measure/gas/star_formation/matrix/recent_rate/stellar_specific_rate"},25,243,"929ecc4c0e722968615be2a93bad38e225a278ef773d5f6e32506594482a0548"],
+      [{"lang":"zh-CN","path":"measure/gas/star_formation/matrix/recent_rate/stars","section":"Example"},27,167,"fbe523180ec92b157b9d47b7de43ea8da7fb79e4aa7d2f92cfd85433961dffa2"],
+      [{"lang":"zh-CN","path":"measure/gas/star_formation/matrix/recent_rate/stars","section":"Parameters"},27,182,"b27f2089b08df029907c463efaceec29cb950fc7432599b9253a67758b34b9bd"],
+      [{"lang":"zh-CN","path":"measure/gas/star_formation/matrix/recent_rate/stars","section":"Definition"},27,162,"58743d5098e941312e14b4182d942eccd5ce3a04a9b41b70bbbfbed3b66adf4a"],
+      [{"lang":"zh-CN","path":"measure/gas/star_formation/matrix/recent_rate/stars","section":"Output"},27,106,"29b2e5336699efc113fa0bd5f89c797fad2d095a300b23b1d35f2e1cc7ace0f8"],
+      [{"path":"api/pynbodyext.properties.star_formation.StarFormationRate"},17,166,"46abf042362ec71483ba8ac4237189014b4bd705d9a57c7b2d2db1bf2eca0dee"]
+    ],
+    "Q12": [
+      [{},1,156,"273b4c13a64f161c0a8a8e26a1cb70c54868e815612f6099fb243961fdfcfdc8"],
+      [{"query":"spectrum"},6,509,"7329888431efd320f53ad188e84f31c22f0439ffb980f34da6e2476f7b45bd94"],
+      [{"path":"native"},5,252,"8eaf24990f9c85582f7102189b1e45094da380872ee45485cb9399e77c130fab"],
+      [{"path":"measure/projection/ppv/matrix/spectrum/cube"},16,221,"3d3fb66d167579164607ea2311746d164b20c17c2386ff91f78df60dc064030d"],
+      [{"path":"native","section":"Definition"},9,140,"a791df5d690876e8969da59f1435bae6a6e107a8c2ea0fbd566f13438300add4"],
+      [{"path":"native","section":"Composition"},9,91,"28b91737275bd46e9804b9f47cbe42a52f3364cca11084d4250087c56403d3bf"],
+      [{"path":"native","section":"Output"},9,91,"a0e95e40733f5da6db2b4112f91c77c1c046d6808aafa1dc0d9345f72fc71ee5"],
+      [{"path":"measure/projection/ppv/matrix/spectrum/cube","section":"Example"},20,210,"c3a70279c0231bfa82f2767594e06ec6f8b7b45d3e8f14d8e23eaa4f6eef9f79"],
+      [{"path":"measure/projection/ppv/matrix/spectrum/cube","section":"Parameters"},20,112,"00b007e4e260e4bce8c4fde65a766b9ae5bccb6220547f9f06d1363afdc96fd8"],
+      [{"path":"measure/projection/ppv/matrix/spectrum/cube","section":"Output"},20,90,"b751d01d46f9ee76b023a2fab3a8817b0803def2e5c4681fe5bc8f900874229d"]
+    ]
+  },
+  "b": {
+    "Q1": [
+      [{},1,196,"5cd21224cfd7fc0177a52ec4384c89df3f1abaf33dda81913947034f1f3e9d51"],
+      [{"lang":"zh-CN","query":"单快照 恒星棒 转速 固定径向窗","routes":true,"limit":3},31,286,"1a8fded6ad8e5024a9fd86104c543de5b57cc85bc151bde65531843d537b5599"],
+      [{"lang":"zh-CN","path":"measure/dynamics/bar_pattern_speed/matrix/fixed_window/stars","fields":["pos","mass","vel","region"]},34,407,"b2878d34f1e1b461bb710af5f7cf0df980db89a2a2e9920efcd24b28cf089442"],
+      [{"lang":"zh-CN","path":"api/pynbodyext.properties.bar_pattern_speed.DehnenBar","section":"Example"},27,67,"cdf058ca5fb59c6755e5e3edfd61172e4cd91f0c5033dce022fdc72603a47752"],
+      [{"lang":"zh-CN","path":"api/pynbodyext.properties.bar_pattern_speed.DehnenBar","section":"Parameters"},27,548,"d4952a4890c944e94d583cbf7cb3f1fa3f5af8720bcfbe38cf41fabc78026502"],
+      [{"lang":"zh-CN","path":"api/pynbodyext.properties.bar_pattern_speed.DehnenBar","section":"Output"},27,67,"482574a1afc3cdea51c12b8c24bcb2b5e7e5626e103c29080bae1ffa142470ad"],
+      [{"lang":"zh-CN","path":"api/pynbodyext.properties.bar_pattern_speed.DehnenBar","section":"Definition"},27,67,"d4626eb91c4950595004e4b0a0cb27b22b1d511c834692bd4af507d380e240cd"],
+      [{"path":"measure/dynamics/bar_pattern_speed/matrix/fixed_window/stars","lang":"zh-CN","section":"Example"},27,155,"49462bc89bb8ecd074f139e7e0a88eb955080eedb2b5996fa0a4618d12fc7c58"],
+      [{"path":"measure/dynamics/bar_pattern_speed/matrix/fixed_window/stars","lang":"zh-CN","section":"Output"},27,321,"0a9a27d7f2f0d92ab06edff731c28ec57adab3bbbc3e363febada3417f3df547"],
+      [{"path":"measure/dynamics/bar_pattern_speed/matrix/fixed_window/stars","lang":"zh-CN","section":"Definition"},27,556,"cbddcfd3e11ec9f1259a873d4bf51fc31955526d82373befe38aa47a604f38d9"]
+    ],
+    "Q2": [
+      [{},1,196,"5cd21224cfd7fc0177a52ec4384c89df3f1abaf33dda81913947034f1f3e9d51"],
+      [{"query":"match halo catalogues member particle IDs","routes":true,"limit":3},19,253,"d8b8ea0e09ff89bc32df4240f4995da7574e8cc8e7db17f5fdde7a794592b136"],
+      [{"path":"measure/catalogues/crossmatch/matrix/link_objects/shared_particle_ids","fields":["left","right"]},24,228,"1d5fdcec978695a801694c86d71ab8f8eba11e23605e3860ab64d93a5ab971db"],
+      [{"path":"measure/catalogues/crossmatch/matrix/link_objects/shared_particle_ids","section":"Parameters"},21,108,"9e9d6239eb05d4e4f040d83a054a4d5c3b68105673e6474af6eeeba5c4dd75ab"],
+      [{"path":"measure/catalogues/crossmatch/matrix/link_objects/shared_particle_ids","section":"Definition"},21,258,"0e07b3e0967dc3b44e824e90aa5c78e9d063813e8686d70e0d4a40b51ea5ede1"],
+      [{"path":"measure/catalogues/crossmatch/matrix/link_objects/shared_particle_ids","section":"Output"},21,189,"935e0f216884585f6c115d5691e2f2e63ea8aac75c5963da466574aa6912ae19"],
+      [{"path":"measure/catalogues/crossmatch/matrix/link_objects/shared_particle_ids","section":"Example"},21,317,"3eec4cfa66ac246fa8d12c5ce16bb1939b98857b5903a0a35b1750a08537ea52"]
+    ],
+    "Q3": [
+      [{"lang":"zh-CN"},7,224,"9d68759aa6b7c41783084af238ba84f6b1edcc4666dd348422050230949e8576"],
+      [{"lang":"zh-CN","query":"瞬时净流出率 球壳 模拟气体 位置 质量","routes":true,"limit":3},36,279,"ed289da0b69859468e00f513c5d5e67a19b9048c58a80e7b01e76ac4565ac886"],
+      [{"path":"measure/gas/flows/matrix/shell_flux/particles","lang":"zh-CN","fields":["pos","mass","rmin","rmax"]},35,314,"d5f8918f10d1975223aa786d5c1ddfd1d32c2c98752c8f7508c92f0ac9ea0c48"],
+      [{"path":"measure/gas/flows/matrix/shell_flux/particles","lang":"zh-CN","section":"Example"},26,158,"c6174adfa9abe482f1c8ef093d2622dc4af07b02ec2eca36ace41330fe317526"],
+      [{"path":"measure/gas/flows/matrix/shell_flux/particles","lang":"zh-CN","section":"Parameters"},26,226,"49f018e47790190440dc3154eddc848737fee029ab016b22e24d369b1a691953"],
+      [{"path":"measure/gas/flows/matrix/shell_flux/particles","lang":"zh-CN","section":"Definition"},26,185,"b4708cd28194e03f157d860a037e3eb20a2f2c4dde9fb5fba91a2c16a4add9c3"]
+    ],
+    "Q4": [
+      [{},1,196,"5cd21224cfd7fc0177a52ec4384c89df3f1abaf33dda81913947034f1f3e9d51"],
+      [{"query":"unordered pairs distance mass opposite velocities","routes":true,"limit":3},18,257,"58378febb09bb2d1d8b462a3b55160b842c0f6ca7402a3a440b96892267c1bf1"],
+      [{"path":"measure/catalogues/clustering/matrix/two_point_correlation/single_catalogue"},20,256,"560d914fc5cd0b574bb9837fbe1b0432a020bfaad27f4e8027c460694309a217"],
+      [{"path":"compose","limit":3},9,118,"a615824fb5539b9cf2b5aed391570f62255832b207efd27f3957983d9a453321"],
+      [{"path":"derive","limit":3},9,183,"6c5590ce2bc8f9db0f734c7f586de04a918340da2cb0714520da0aec771f004f"],
+      [{"path":"calculator","limit":3},9,205,"b012b1e2e250432092a77b8ac9ad49f07ee8f812190dbc572ada4851f5706d9a"],
+      [{"path":"compose","offset":3,"limit":8},13,264,"67e1d995419f195d478b924d5f0cc7786f96d33414fdabb55cc6f79406090d56"],
+      [{"path":"calculator","section":"Worked example"},10,212,"b560fffeecf78de5d2533c0f2a0dca31fd59beb4ded8ce2d57e1d23a7b90801a"],
+      [{"path":"calculator","section":"Definition"},9,102,"3bf8ba75b22415217831521a7cceb8149dd4f68528a62294143558a50c51f6d3"],
+      [{"path":"calculator","section":"Example"},9,402,"06e81270d7d0a2e531147b4f031160719722d02606fc1bffd4315bff8fff6437"]
+    ],
+    "Q5": [
+      [{},1,196,"5cd21224cfd7fc0177a52ec4384c89df3f1abaf33dda81913947034f1f3e9d51"],
+      [{"query":"首次落入晕内 粒子 ID 快照","lang":"zh-CN","routes":true,"limit":3},30,302,"a46b5a0b147bdc3283d616723b049a5d37808b05f182bb1e1d95e958dd4b4c72"],
+      [{"path":"measure/histories/assembly/matrix/first_entry/sampled_frames","lang":"zh-CN"},24,380,"35cfb72b48cf86f3d84bf706028d286ed1e32a1035e397a73b47642e5cf9e2f4"],
+      [{"path":"api/pynbodyext.properties.trajectories.particle_trajectories","lang":"zh-CN"},26,115,"3687fc92c31d3f4146660a15adcccd7b059a491c79bf65db180021d209551779"],
+      [{"path":"api/pynbodyext.properties.assembly.first_infall","lang":"zh-CN","section":"Definition"},25,55,"fbb6aa4b3a4282348e6b9a6e97ec3f47cda9eeb5aa60a71cfd3641994b7fa40e"],
+      [{"path":"api/pynbodyext.properties.assembly.first_infall","lang":"zh-CN","section":"Output"},25,55,"3ad33b31140142642aec477b807d045c763353fa761b285aebe98865bc64435a"],
+      [{"path":"api/pynbodyext.properties.assembly.first_infall","section":"Parameters"},19,228,"b4537ab3d2cd64704a5912fd1a1bdc29c3a40dc42e71b22dfc118bcf50572939"],
+      [{"path":"api/pynbodyext.properties.assembly.first_infall","section":"Returns"},19,271,"a6a438dfe86d14468eb0d1087d19345ec016199436556381751372ee6ba2edf8"],
+      [{"path":"api/pynbodyext.properties.assembly.first_infall","section":"Notes"},19,456,"f431276826e9f2bb6eb05704b9edfb84c589282c001b3ce2a4351d81c7403b8f"],
+      [{"path":"api/pynbodyext.properties.trajectories.particle_trajectories","section":"Parameters"},24,105,"babcac94a4900a3128f0caaedeb6f7cc0522e7e9a3d6c42df368c418f8274850"]
+    ],
+    "Q6": [
+      [{},1,196,"5cd21224cfd7fc0177a52ec4384c89df3f1abaf33dda81913947034f1f3e9d51"],
+      [{"query":"unweighted turbulent velocity power spectrum periodic Cartesian grid","routes":true,"limit":3},21,247,"dc7845c01bbe6a9db93a374ce2f76c8a030116349b69fbe5777960e3957e5934"],
+      [{"path":"measure/fields/velocity_spectrum/matrix/spectrum/periodic_velocity","fields":["velocity","box_size","k_edges"]},30,252,"3e668a596886ef07a198012759ae7620db372c0785e2b6654511f4900b6e32ab"],
+      [{"path":"measure/fields/velocity_spectrum/matrix/spectrum/periodic_velocity","section":"Inputs"},23,95,"9fa9b183a77220db073545951830217bdcbcaf1a8e7c9d9b97311728fa83c3fd"],
+      [{"path":"measure/fields/velocity_spectrum/matrix/spectrum/periodic_velocity","section":"Definition"},23,357,"04ecd2a04d6e0c15b3476aa3c1ae7affdf5ff32294656aef5248b5b7566d2275"],
+      [{"path":"measure/fields/velocity_spectrum/matrix/spectrum/periodic_velocity","section":"Output"},23,106,"1b6fa34151d36e6226198cd87f5a468efb21fcdde4c28df4fe13ce7a71f90577"],
+      [{"path":"measure/fields/velocity_spectrum/matrix/spectrum/periodic_velocity","section":"Example"},23,197,"89abde1f0880494736c0c6a73a4e8cda7978bb2afefbf7ea58ce49162db56697"]
+    ],
+    "Q7": [
+      [{"lang":"zh-CN"},7,224,"9d68759aa6b7c41783084af238ba84f6b1edcc4666dd348422050230949e8576"],
+      [{"lang":"zh-CN","query":"二维引力透镜会聚度图 粒子 位置 质量 临界面密度","routes":true,"limit":3},39,282,"09830e63ea91a7eb201e3fb299ab39d26c73dfa58a4a29294d1a8b43144a2e61"],
+      [{"path":"measure/projection/lensing/matrix/convergence/particles","fields":["pos","mass","sky","sigma_crit"],"lang":"zh-CN"},34,317,"3c00af5e118618ad0e96fc4f4d57fba1a7f44aaa22929361b0deaac188072916"],
+      [{"path":"measure/projection/lensing/matrix/convergence/particles","lang":"zh-CN","section":"Definition"},25,112,"076dc4592ac6989e849fe1028126352157bb116dba4c740a3c2b67a7d3ba054e"],
+      [{"path":"measure/projection/lensing/matrix/convergence/particles","lang":"zh-CN","section":"Output"},25,105,"510e0f611c33a8ca9c42145eed779213707ff1b762156d4ad4285d7899271973"],
+      [{"path":"measure/projection/lensing/matrix/convergence/particles","lang":"zh-CN","section":"Example"},25,201,"bbe7d8c95c470b1a7498a848733737a752219aad01d2264bdeb205b090551c75"],
+      [{"path":"api/pynbodyext.properties.fields.ParticleDeposit","section":"Examples"},18,173,"b50d2372426797bb577f337f6e78f50a5faa0d513d197d88325719a464eb98ed"],
+      [{"path":"api/pynbodyext.properties.fields.ParticleDeposit","section":"Parameters"},18,207,"56a5fea6f75ca768bbee99d032c54782d27cb064548e8c49388ce23ac5cb8fd7"],
+      [{"path":"api/pynbodyext.properties.fields.ParticleDeposit","section":"Notes"},18,239,"afd9f41c10483a655f777fd77594465ee511642b1f55e26027fe37f9a4c9d8ab"],
+      [{"path":"api/pynbodyext.properties.lensing.LensingMap","section":"Parameters"},19,122,"f15a932ac5402b542b43ac1a6c48d6d4f393471ff1443216e43cbecf302e895d"]
+    ],
+    "Q8": [
+      [{},1,196,"5cd21224cfd7fc0177a52ec4384c89df3f1abaf33dda81913947034f1f3e9d51"],
+      [{"query":"fraction of weight in two outermost channels saved PPV cube","routes":true,"limit":4},24,298,"9b60e3bfb82701228112790942f358a647765ccebd32269cb4c21ef57ef3e2c3"],
+      [{"path":"measure/projection/ppv/matrix/spectrum/cube"},16,235,"662dbcff8465605ca015048cf6746be0778c1d10d6e39485f5d9119ce3fc0d43"],
+      [{"path":"derive"},5,281,"11214801bb603f3bca58c0794750a20bf3dc55d894d3dc0eb20e37043eddafd2"],
+      [{"path":"measure/projection/ppv/matrix/spectrum/cube","section":"Output"},20,95,"05187b3d1b149372aaf2096f62ab5deab67365de7ed7f684acc36c1f006342d6"],
+      [{"path":"measure/projection/ppv/matrix/spectrum/cube","section":"Parameters"},20,117,"8c90c81cc2ca7dafd4a91e3f81b871de8420af5eb5ee17b265917e92ce92595b"],
+      [{"path":"derive","section":"Worked example"},10,239,"a06acf70ef6f4e8f63b26fa890d90d27180fdbbd1597c0bf06d354e788da9fd9"],
+      [{"path":"measure/projection/ppv/matrix/spectrum/cube","section":"Example"},20,215,"0dd867daba083bae4a695962cf34d2555a988ab5a56d174d07250e391a1374b8"],
+      [{"path":"derive","section":"Composition"},9,86,"6e99d717ee16c69d0d1a0d23abc1ed3c5b26c1214c5c16db23d1b483eb5de4e4"],
+      [{"path":"api/pynbodyext.calculate.nodes.postprocessors.PostprocessorBase","section":"Notes"},20,97,"2af3c718240a25120ff095964510ebe647d2a0c6c13a67dfde1f0e083c228dcd"]
+    ],
+    "Q9": [
+      [{},1,196,"5cd21224cfd7fc0177a52ec4384c89df3f1abaf33dda81913947034f1f3e9d51"],
+      [{"query":"HDF5 分片 流式分箱 质量总和 中位数","routes":true,"limit":3},29,251,"eb884acb98a9625d7d32e44344e42f6f073e9d6bb369959b6e2c68e617b06789"],
+      [{"path":"measure/statistics/particle_chunks/matrix/fixed_profiles/hdf5_shards","lang":"zh-CN"},26,377,"56afc875e00d996d8a32c6016743acefd9678d761297b504fd7d3c55f6ba32b1"],
+      [{"section":"Example","path":"measure/statistics/particle_chunks/matrix/fixed_profiles/hdf5_shards","lang":"zh-CN"},30,446,"c35f6d208994fff08e7473a3be9a4372762bcf0bab69871e684afa4a8cc263bb"],
+      [{"section":"Output","path":"measure/statistics/particle_chunks/matrix/fixed_profiles/hdf5_shards","lang":"zh-CN"},30,277,"47494c9a642b54d5be3abf7ed35cec7d04e0cc0fe4e1aa69ac01c02bc1958538"],
+      [{"section":"Definition","path":"measure/statistics/particle_chunks/matrix/fixed_profiles/hdf5_shards","lang":"zh-CN"},30,283,"42dc93e4a203d76d8a823956758c30a52a11bcae7e827b0e1d3d83662936030a"],
+      [{"path":"api/pynbodyext.properties.particle_chunks.iter_hdf5_particles"},18,134,"51c5cf8ed6a1e9871dc38c50053815e95ceb8c601ef115794c1c8c42ec16b781"],
+      [{"path":"api/pynbodyext.properties.particle_chunks.iter_hdf5_particles","section":"Parameters"},22,128,"45cbb2acf2928b41b97b8442a4341197ab83297f5dd8960cbae959a0847a5b68"]
+    ],
+    "Q10": [
+      [{},1,196,"5cd21224cfd7fc0177a52ec4384c89df3f1abaf33dda81913947034f1f3e9d51"],
+      [{"query":"instantaneous bar rotation rate annular stellar profile Fourier amplitude peak orientation","routes":true,"limit":5},25,360,"35c0f1c59e02e85335cc2e366f548b2dcaddb9aec076058ae47952f7d5e62028"],
+      [{"goal":"peak","source":"modes","fields":["modes","r_min","r_max","amplitude","angle"]},27,27,"2ac8c263c5d8977f4b060dcb230b95e9cc535006ce2200800b5824492d5d47f1"],
+      [{"path":"measure/bars/peak/modes","fields":["modes","r_min","r_max","amplitude","angle"]},28,356,"f9cd49124e0b9c71557575361129e7e1dafb56f8fdd8ac437c3baa80b3d8aed3"],
+      [{"path":"measure/bars","goal":"peak"},11,235,"909627c606966991d397e43e9cc144d4103193b420ab13021c1667f4e3abe9c9"],
+      [{"path":"measure/bars/peak/modes","section":"Definition"},15,200,"efcb085086279455bd53641f203f9f216b4673abb7802986fa4b54989ccca514"],
+      [{"path":"measure/bars/peak/modes","section":"Composition"},15,107,"731a8f18a413e5044bbd7187a9c0ffed3861e21eaa7d5b1ec0a9dabea620c48f"],
+      [{"path":"measure/bars/peak/profile","fields":["A2","angle2"]},19,335,"78d0bb2f03cce202cfac568bbdfb74e13e7e45caa0e8f82b909842d5361812a4"],
+      [{"path":"measure/bars/shape/profile","fields":["A2","angle2"]},19,323,"46f289d7bebb5e9ed940da23cb59e02b68568cbef1904f10c8ba4e21784a5fde"],
+      [{"path":"measure/bars/peak/stars","fields":[]},14,377,"dcf514d3c3bc8fefe5a5f307fdfb25a7db46f7c8e7197cefb101434322dcab81"]
+    ],
+    "Q11": [
+      [{"lang":"zh-CN"},7,224,"9d68759aa6b7c41783084af238ba84f6b1edcc4666dd348422050230949e8576"],
+      [{"query":"平均恒星形成率 形成时间 初生质量 观测时刻 100 Myr","routes":true,"lang":"zh-CN","limit":3},38,330,"f3cba162c87b774a562086be67144a862488609dd4125f956df7a820159840d3"],
+      [{"path":"measure/gas/star_formation/matrix/recent_rate/stars","fields":["tform","massform","observation_time"],"lang":"zh-CN"},36,275,"73cbd5325425050858b0b8475f59fe2c4a8d3c7c4aeb8fd8ee0de11fd541bd7f"],
+      [{"section":"Example","path":"measure/gas/star_formation/matrix/recent_rate/stars","lang":"zh-CN"},27,167,"fbe523180ec92b157b9d47b7de43ea8da7fb79e4aa7d2f92cfd85433961dffa2"],
+      [{"section":"Parameters","path":"measure/gas/star_formation/matrix/recent_rate/stars","lang":"zh-CN"},27,182,"b27f2089b08df029907c463efaceec29cb950fc7432599b9253a67758b34b9bd"],
+      [{"section":"Definition","path":"measure/gas/star_formation/matrix/recent_rate/stars","lang":"zh-CN"},27,162,"58743d5098e941312e14b4182d942eccd5ce3a04a9b41b70bbbfbed3b66adf4a"],
+      [{"section":"Output","path":"measure/gas/star_formation/matrix/recent_rate/stars","lang":"zh-CN"},27,106,"29b2e5336699efc113fa0bd5f89c797fad2d095a300b23b1d35f2e1cc7ace0f8"]
+    ],
+    "Q12": [
+      [{},1,196,"5cd21224cfd7fc0177a52ec4384c89df3f1abaf33dda81913947034f1f3e9d51"],
+      [{"query":"projected spectrum measurement position-position-velocity cube","routes":true,"limit":4},21,319,"0321321abb0ddd86474cf3398d3b5b328a5c2870158cb065ec6f4988533ae275"],
+      [{"path":"native"},5,252,"8eaf24990f9c85582f7102189b1e45094da380872ee45485cb9399e77c130fab"],
+      [{"path":"measure/projection/ppv/matrix/spectrum/cube","fields":["cube"]},21,233,"0992e8dfa7d8553ed26dc66327830d7378e744e242e4bb4e29a6ebda49e4ee50"],
+      [{"path":"cpp/README.md"},8,75,"d8fb6370bcde97186e9dbc6fd6fd44a91e98f0fc277bf257a50b410e1fe3f183"],
+      [{"path":"native","section":"Definition"},9,140,"a791df5d690876e8969da59f1435bae6a6e107a8c2ea0fbd566f13438300add4"],
+      [{"path":"native","section":"Worked example"},10,318,"9b8575fcaabc6f15850bc435bb2281f52597c2c01e5542abad7ac9c56c07c53b"],
+      [{"path":"cpp/README.md","section":"Rebuild and verify"},15,225,"cdb76f665cabeb49939f668baef5791163e1dddd450b219feb9ecd506aa912e2"],
+      [{"path":"measure/projection/ppv/matrix/spectrum/cube","section":"Example"},20,215,"0dd867daba083bae4a695962cf34d2555a988ab5a56d174d07250e391a1374b8"],
+      [{"path":"measure/projection/ppv/matrix/spectrum/cube","section":"Output"},20,95,"05187b3d1b149372aaf2096f62ab5deab67365de7ed7f684acc36c1f006342d6"]
+    ]
+  },
+  "c": {
+    "Q13": [
+      [{},1,196,"5cd21224cfd7fc0177a52ec4384c89df3f1abaf33dda81913947034f1f3e9d51"],
+      [{"query":"恒星 气体 角动量 自旋夹角","routes":true,"limit":3,"lang":"zh-CN"},31,283,"549946b48977ed542bdd3155392a2e8ff1094bc5b6f403133d1fcef52d151192"],
+      [{"query":"spin angle angular momentum vectors","routes":true,"limit":4},17,295,"25f255fc119375059ccc1bed04f8a711602c34cea056110f77c0df8c077b85b6"],
+      [{"path":"measure/dynamics/spin/matrix/misalignment/vectors","lang":"zh-CN"},22,237,"5744c60283f07510169c7e0113ba90d7eb8405d920b7e1b6f39a5a897a6d26f2"],
+      [{"path":"measure/dynamics/spin/matrix/misalignment/vectors","section":"Definition","lang":"zh-CN"},26,125,"af03d53ce67fea93e078a36e56e331b2910ff30c7e745613b4d6ba7773bcba93"],
+      [{"section":"Inputs","path":"measure/dynamics/spin/matrix/misalignment/vectors"},20,77,"f114b3a2078bbe5138ced03f153b58d0329e4cb706020e42ae4d47d8bd93c4d0"],
+      [{"section":"Output","path":"measure/dynamics/spin/matrix/misalignment/vectors"},20,87,"92a3c09bfbccdee0163a165f76d443a904203ca33abaae0a7f2b8d11ca3cebc2"],
+      [{"section":"Example","path":"measure/dynamics/spin/matrix/misalignment/vectors"},20,110,"045078b75330b29c0890685b739e05aed5f9c9c995b801a4e9a1a84c4aec0b1b"]
+    ],
+    "Q14": [
+      [{},1,196,"5cd21224cfd7fc0177a52ec4384c89df3f1abaf33dda81913947034f1f3e9d51"],
+      [{"query":"cooling time gas mass density hydrogen fraction radiative loss","routes":true,"limit":3},23,256,"2e9baa438e7f81ac90e347f440ea280357ac2ced61440170bde7c7c6e980e9f7"],
+      [{"path":"measure/gas/species/matrix/signed_cooling/gas","fields":["rho","hydrogen_fraction","cooling_field"]},30,324,"6d88bb287eb6975381b4ab32dc3faa83d3ad4666bb0ac014d7341d7790487ef4"],
+      [{"section":"Parameters","path":"measure/gas/species/matrix/signed_cooling/gas"},21,385,"53a4a6e379c62a55e014f3d47f056632e40a3949152b2797b7dcb4c1d7083fa5"],
+      [{"section":"Definition","path":"measure/gas/species/matrix/signed_cooling/gas"},21,437,"6a32df42bfc0a5e5f17216b7c6e6c4805c76495e930db35ba68e81b1b7bfd79e"],
+      [{"section":"Output","path":"measure/gas/species/matrix/signed_cooling/gas"},21,106,"d63a906f4cdafd635706b4ca69fffe411f367d4c35915d7f5031cf7d1a01b1a3"],
+      [{"section":"Example","path":"measure/gas/species/matrix/signed_cooling/gas"},21,184,"b8759634f8e921ed1c09b7388caef749e6a861addb870d63375c4310594dfa7d"],
+      [{"section":"Inputs","path":"measure/gas/species/matrix/signed_cooling/gas"},21,94,"0144b9786d63a50d3e389c6a98c7a3ae7af6131878a3af942d51cc01a070b436"]
+    ],
+    "Q15": [
+      [{"lang":"zh-CN"},7,224,"9d68759aa6b7c41783084af238ba84f6b1edcc4666dd348422050230949e8576"],
+      [{"query":"周期盒 星系 位置 质量 圆柱 邻居","routes":true,"limit":3,"lang":"zh-CN"},32,324,"3bf44701f5bdd084e175269865b25b719edf30fae841db9ef42fb12e4506fbcf"],
+      [{"query":"cylinder projected neighbor counts galaxy positions periodic box","routes":true,"limit":4},21,328,"4342578e3e8a96be94d8418e19a85426bfee70a9b3c5a71ef6423f78797eea0f"],
+      [{"path":"measure/catalogues/neighbours/matrix/companions/projected_cylinder","fields":["positions","masses","boxsize","radius","sightline_axis","half_depth"],"lang":"zh-CN"},45,313,"44df51b34eb659491e8c89fc4689782cd14e07b8541c7e75d8d3ab47d468bba7"],
+      [{"section":"Parameters","path":"measure/catalogues/neighbours/matrix/companions/projected_cylinder"},22,288,"3f0951d597648a0e5b5a7bf884f082de8eccb717cfd95576aaa05bbb92ce954b"],
+      [{"section":"Definition","path":"measure/catalogues/neighbours/matrix/companions/projected_cylinder"},22,448,"81cfa48aee1724ebc6e2b9102a94242f76a056f254a6a243184285c8be970a92"],
+      [{"section":"Output","path":"measure/catalogues/neighbours/matrix/companions/projected_cylinder"},22,103,"636a62fd330f81489db9df6b26c6e8c87f6eb298023fa1e437feca318d655f6d"],
+      [{"section":"Example","path":"measure/catalogues/neighbours/matrix/companions/projected_cylinder"},22,179,"c06b4e879c232de8442acb3a4c3acf74e8500c7e821372ef56955a4b973e6626"]
+    ],
+    "Q16": [
+      [{},1,196,"5cd21224cfd7fc0177a52ec4384c89df3f1abaf33dda81913947034f1f3e9d51"],
+      [{"query":"spin flips angular momentum vector branch","routes":true,"limit":3},18,254,"511c232bccf7a64288a534609a5db4e1a9319870a551c7c65beb5f3220e1b1b5"],
+      [{"path":"measure/histories/evolution/matrix/spin_flips/angular_momentum_vectors"},20,254,"d3710928ab0d9feae5ccffdba4a2132b5140806bff3b66ee161470aef4f44ce0"],
+      [{"path":"measure/histories/evolution/matrix/spin_flips/angular_momentum_vectors","section":"Inputs"},24,90,"0c8788ae06cf3ddc42ebe71f8e7d06f774b81f82cafff7341fc7ad19387dff00"],
+      [{"path":"measure/histories/evolution/matrix/spin_flips/angular_momentum_vectors","section":"Definition"},24,251,"4dba7e05b7656b0d85ea131df4d8e9dbceb5e2198bf02074bc09efea5113f0f0"],
+      [{"path":"measure/histories/evolution/matrix/spin_flips/angular_momentum_vectors","section":"Output"},24,108,"0484032903d94861b55372d9628e8f251a781bf78baec7f7fb99f6d5d0ce6f93"],
+      [{"path":"measure/histories/evolution/matrix/spin_flips/angular_momentum_vectors","section":"Parameters"},24,146,"02ad5fe69f78edf2f0fd817ae234af86b8e4856b8598ed4bf153d1255ae09e75"],
+      [{"path":"measure/histories/evolution/matrix/spin_flips/angular_momentum_vectors","section":"Example"},24,169,"701f65a3e4cf13dc141ec23baf9a23ca7a2c0e878a3a354bd2641561b70a87fe"],
+      [{"query":"SpinChange","limit":3},10,85,"d4cfc3ac7b1d026e8502babfe16814ef16aecab6a40de8a435f1e07e2d5ade64"],
+      [{"path":"api/pynbodyext.properties.evolution.SpinChange"},15,121,"9c93d711185a4be57585761c501387ded3d83ba6661006c2256d6c68043457b0"]
+    ],
+    "Q17": [
+      [{"lang":"zh-CN"},7,224,"9d68759aa6b7c41783084af238ba84f6b1edcc4666dd348422050230949e8576"],
+      [{"lang":"zh-CN","query":"离子柱密度 覆盖率 气体粒子 数密度","routes":true,"limit":3},35,285,"d00a7d80a9b75d582ce1904f7f8703a4695a2530fad7da83e07a51427df9baaa"],
+      [{"lang":"zh-CN","query":"覆盖率","routes":true,"limit":5},20,384,"e91fab67527ee0e989ec636992bd5e27d72dec9f12b7e380568bf204184dffd5"],
+      [{"lang":"zh-CN","query":"covering fraction column density","routes":true,"limit":4},23,349,"a0f35f36adeeaf8616a5de70b904d3f9e1406c7654a480ad3b2f18cfd9658640"],
+      [{"lang":"zh-CN","path":"measure/projection/columns/matrix/species_map/number_density"},23,279,"d39ae07742dde620cd032f76d4d8c73f2cb472907c7058bc630ad3c46bbe379c"],
+      [{"lang":"zh-CN","path":"measure/projection/columns/matrix/covering_fraction/particles"},23,346,"fe088fd3b9323458659971cfeba69ef0d49c4d57c2be073c08444e25bca88f03"],
+      [{"lang":"zh-CN","path":"measure/projection/columns/matrix/covering_fraction/particles","section":"Definition"},27,124,"ee486af5c2c4183bf45e2d1f48b9da17cc47071832a6ccbac95e0396bd9c99e7"],
+      [{"lang":"zh-CN","path":"measure/projection/columns/matrix/covering_fraction/particles","section":"Output"},27,111,"1994fe622619fcab1eafd49090c44db3b1636314056172b2b40b2af83d424b5b"],
+      [{"lang":"zh-CN","path":"measure/projection/columns/matrix/covering_fraction/particles","section":"Example"},27,224,"8fe1e23551b36abfb0d84aa933c42457f99e71041d7eb50cacb51f6beaae819b"],
+      [{"lang":"zh-CN","path":"measure/projection/columns/matrix/covering_fraction/particles","section":"Composition"},27,96,"20fe2c83514f54a443154a1aed3646b94e7c39af6e913e6c69831579ccf6c45a"]
+    ],
+    "Q18": [
+      [{},1,196,"5cd21224cfd7fc0177a52ec4384c89df3f1abaf33dda81913947034f1f3e9d51"],
+      [{"query":"mass density ray adaptive leaf grid positions masses","routes":true,"limit":3},20,234,"a80eca95ee107d38132625c073a17d097431e64410ae9ff007ac55d2d1a62ee2"],
+      [{"path":"measure/fields/leaf_grid/matrix/ray/particles"},16,295,"dc9f6ba61f1e978895eca7b95019982f15112bc0a2c7613d9852edaf395da667"],
+      [{"path":"measure/fields/leaf_grid/matrix/ray/particles","section":"Inputs"},20,85,"77b009c80b1a011df9f1eea860d8bd3234d2a850d877f9149b5285a26cb20a4e"],
+      [{"path":"measure/fields/leaf_grid/matrix/ray/particles","section":"Composition"},20,79,"c4101729c44746201afda6f57273df6973654f247fb855b8a12fb176d59846bf"],
+      [{"path":"measure/fields/leaf_grid/matrix/ray/particles","section":"Definition"},20,121,"cd62eedb1ad22d0d77e72afb6adac7cf889732e57f12a1b98dcc4f17feaf286c"],
+      [{"path":"measure/fields/leaf_grid/matrix/ray/particles","section":"Output"},20,100,"f7c96db3632f3e21ccd410e5572b7981c7f808d3736885bb3c0726bf0f42c7dd"],
+      [{"path":"measure/fields/leaf_grid/matrix/ray/particles","section":"Example"},20,226,"fdf56b8e1ba66aea543377c35c25a9f2f11337b0d9df2a9533a978333f55a34c"],
+      [{"path":"api/pynbodyext.properties.leaf_grid.LeafGrid"},16,182,"7ebd9b3bc83ed101693c9ea4efde77ce89ebd29fbb18fbe8ffc28f0bdcc3e736"],
+      [{"path":"api/pynbodyext.properties.leaf_grid.LeafGrid","section":"Parameters"},20,243,"49220f498d084b1d9ee24f31f4cf828015b537abd9ab8607aa86da8696e5c837"]
+    ],
+    "Q19": [
+      [{"lang":"zh-CN"},7,224,"9d68759aa6b7c41783084af238ba84f6b1edcc4666dd348422050230949e8576"],
+      [{"lang":"zh-CN","query":"光锥 径向壳层边界 快照红移 平直宇宙学 源红移","routes":true,"limit":3},43,346,"c7df10141a641588b818411581aa4fb68eaf7af9b9a82987c52f12c8e8a90b9a"],
+      [{"lang":"zh-CN","path":"measure/statistics/lightcone/matrix/radial_shells/snapshot_redshifts"},27,309,"c1301e4985ff5bd27c93bba19bde3ed8044a9fc6713b0f6c520be780bde73fd2"],
+      [{"lang":"zh-CN","path":"measure/statistics/lightcone/matrix/radial_shells/snapshot_redshifts","section":"Parameters"},31,171,"a7f54bcc08e7ec1ef37f0590e229512471c80b7f9c4e4d8da44a506411699111"],
+      [{"lang":"zh-CN","path":"measure/statistics/lightcone/matrix/radial_shells/snapshot_redshifts","section":"Definition"},31,224,"05689109bd41c1805ffddbbd6aefcfa5613fda57ef06533203ae8bc937d14902"],
+      [{"lang":"zh-CN","path":"measure/statistics/lightcone/matrix/radial_shells/snapshot_redshifts","section":"Output"},31,120,"6f82735644275bdc8009087fc7eba7bde7c599547fc440385e77bcbf211f8fd8"],
+      [{"lang":"zh-CN","path":"measure/statistics/lightcone/matrix/radial_shells/snapshot_redshifts","section":"Example"},31,214,"ce97a0f79c153461d13ceea0e8866c13aa24bbcb5ed68773d53cfa3f6e631c3b"]
+    ]
+  }
+}

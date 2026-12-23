@@ -358,15 +358,19 @@ class _CalculatorLoggingMixin(_CalculatorContract):
         log_fn(message)
 
     def debug(self, message: str, *, phase: str | None = None) -> None:
+        """Log a calculator debug message with an optional phase label."""
         self.log("debug", message, phase=phase)
 
     def info(self, message: str, *, phase: str | None = None) -> None:
+        """Log an informational calculator message with an optional phase label."""
         self.log("info", message, phase=phase)
 
     def warning(self, message: str, *, phase: str | None = None) -> None:
+        """Log a calculator warning with an optional phase label."""
         self.log("warning", message, phase=phase)
 
     def error(self, message: str, *, phase: str | None = None) -> None:
+        """Log a calculator error with an optional phase label."""
         self.log("error", message, phase=phase)
 
 

@@ -84,11 +84,28 @@ class ImageOp:
     params : dict
         The arguments it was called with; treat as read-only.
 
+    Returns
+    -------
+    ImageOp
+        Operation name and its recorded parameter mapping.
+
+    See Also
+    --------
+    ImageData : Read the sequence of operations attached to an image.
+
+    Notes
+    -----
+    A history entry describes how an image was processed. It carries neither the
+    original pixels nor a guarantee that a stochastic draw can be repeated without
+    its seed.
+
     Examples
     --------
+    Record a Gaussian of full width two pixels.
+
+    >>> from pynbodyext.imaging.image import ImageOp
     >>> op = ImageOp("gaussian_smooth", {"fwhm": 2.0})
-    >>> repr(op)
-    'gaussian_smooth(fwhm=2.0)'
+    >>> assert op.params["fwhm"] == 2 and "gaussian_smooth" in repr(op)
     """
 
     name: str
@@ -102,11 +119,21 @@ class ImageOp:
 def register_ops(
     name: str, view: type[ImageDataView] | None = None, *, overwrite: bool = False
 ) -> type[ImageDataView] | OpRegistrar:
-    """Register *view* as the view answering to ``image.<name>``.
+    """Register an image capability under a new attribute name.
 
-    Usable as a decorator (``@ImageData.register_ops("name")``) or as a call.
-    A capability family registers an :class:`ImageOps` subclass; a container of
-    families (like :class:`ProcessOps`) registers an :class:`ImageDataView`.
+    Parameters
+    ----------
+    name : str
+        Name of the attribute to install on images.
+    view : ImageDataView subclass, optional
+        New capability class. Omit for use as a decorator.
+    overwrite : bool, default False
+        Replace an existing registration under this name.
+
+    Returns
+    -------
+    type or decorator
+        Registered view class or decorator waiting for one.
 
     Raises
     ------
@@ -114,6 +141,28 @@ def register_ops(
         If *name* is taken and *overwrite* is false.
     TypeError
         If *view* is not an :class:`ImageDataView` subclass.
+
+    See Also
+    --------
+    ImageDataView : Implement the required view interface.
+
+    Notes
+    -----
+    Usable as a decorator (``@ImageData.register_ops("name")``) or as a call.
+    A capability family registers an :class:`ImageOps` subclass; a container of
+    families (like :class:`ProcessOps`) registers an :class:`ImageDataView`.
+
+    Registration affects all images in this process. Choose a unique name and avoid
+    replacing an existing operation unintentionally.
+
+    Examples
+    --------
+    In a fresh process, install a view and inspect the original scalar image.
+
+    >>> from pynbodyext.imaging.image.data import register_ops
+    >>> from pynbodyext.imaging.image import ImageDataView
+    >>> cls = register_ops("example_view", ImageDataView)
+    >>> assert cls is ImageDataView and image.example_view.data is image.data
     """
 
     def register(view_class: type[ImageDataView]) -> type[ImageDataView]:
@@ -130,8 +179,20 @@ def register_ops(
 
 @dataclass(frozen=True)
 class ImageDataView:
-    """An :class:`ImageData` seen from one angle, forwarding its data and metadata.
+    """Expose read-only accessors for the data and geometry of one scalar image.
 
+    Attributes
+    ----------
+    image : ImageData
+        Measured scalar image in [y, x] order with its existing units and
+        geometry.
+
+    See Also
+    --------
+    ImageOps : Add helpers for deriving measurements.
+
+    Notes
+    -----
     The view holds the image as :attr:`image` and re-exposes what every view is
     asked for — values, shape, geometry, units, labels — so subclasses (capability
     views, :class:`AdaptiveMap`) declare only the attributes that are their own.
@@ -139,11 +200,16 @@ class ImageDataView:
     Attributes are read-only: writing to a view is not how anything here is
     meant to work.
 
+    The view retains the original pixel order. The image and its arrays stay
+    shared.
+
     Examples
     --------
-    >>> view = ImageDataView(image)  # doctest: +SKIP
-    >>> (view.shape, view.extent) == (image.shape, image.extent)  # doctest: +SKIP
-    True
+    Use a preloaded scalar ImageData named image.
+
+    >>> from pynbodyext.imaging.image import ImageDataView
+    >>> v = ImageDataView(image)
+    >>> assert v.data is image.data and v.extent == image.extent
     """
 
     image: ImageData
@@ -247,16 +313,33 @@ OpRegistrar: TypeAlias = Callable[[type[ImageDataView]], type[ImageDataView]]
 
 @dataclass(frozen=True)
 class ImageOps(ImageDataView):
-    """Base class for the capability views of an image.
+    """Provide image metadata and derivation helpers to custom processing views.
 
+    Attributes
+    ----------
+    image : ImageData
+        Measured scalar image in [y, x] order with its existing units and
+        geometry.
+
+    See Also
+    --------
+    register_ops : Install a custom view on images.
+
+    Notes
+    -----
     Subclasses implement one family of operations; on top of the image metadata
     forwarded by :class:`ImageDataView`, this adds the two helpers a family needs.
 
+    Use derive to preserve metadata and record the operation when the result has
+    compatible geometry.
+
     Examples
     --------
-    >>> ops = SomeOps(image)  # doctest: +SKIP
-    >>> ops.shape == image.shape  # doctest: +SKIP
-    True
+    Use a scalar image with values from 1 to 12.
+
+    >>> from pynbodyext.imaging.image import ImageOps
+    >>> ops = ImageOps(image)
+    >>> assert ops.limits() == (1, 12) and ops.shape == image.shape
     """
 
     def derive(
@@ -339,7 +422,34 @@ class ImageOps(ImageDataView):
 
 @dataclass(frozen=True)
 class MorphologyOps(ImageOps):
-    """Scalar galaxy measurements available from ``image.process.morphology``."""
+    """Measure Gini and M20 on a selected region of a scalar image.
+
+    Attributes
+    ----------
+    image : ImageData
+        Measured scalar image in [y, x] order with its existing units and
+        geometry.
+
+    See Also
+    --------
+    gini : Measure the same inequality statistic on a bare array.
+
+    Notes
+    -----
+    Choose an explicit segmentation mask on the measured flux image. Gini describes
+    inequality and M20 incorporates the spatial second moment of the brightest
+    component. Display stretching changes both statistics.
+
+    Examples
+    --------
+    For equal positive fluxes, the Gini coefficient vanishes.
+
+    >>> from pynbodyext.imaging.image.morphology import MorphologyOps
+    >>> import numpy as np
+    >>> from pynbodyext.imaging.image import ImageData
+    >>> v = MorphologyOps(ImageData(np.ones((3, 4))))
+    >>> assert np.isclose(v.gini(), 0)
+    """
 
     def _segment(self, mask: MaskLike) -> np.ndarray:
         selected = None if mask is None else aligned_values(mask)
@@ -402,8 +512,20 @@ class MorphologyOps(ImageOps):
 
 @dataclass(frozen=True)
 class ProcessOps(ImageDataView):
-    """Everything that changes or measures the values: ``image.process.*``.
+    """Access smoothing, noise, PSF, adaptive and morphology operations on one image.
 
+    Attributes
+    ----------
+    image : ImageData
+        Measured scalar image in [y, x] order with its existing units and
+        geometry.
+
+    See Also
+    --------
+    SmoothOps : Apply a local numerical filter.
+
+    Notes
+    -----
     An image has two entry points: :mod:`~pynbodyext.plot.image.display` for showing
     it, and this one for working on it.  The families stay separate inside —
     ``smooth``, ``psf``, ``noise``, ``compose``, ``adaptive``, ``morphology`` — so the kind of
@@ -416,6 +538,19 @@ class ProcessOps(ImageDataView):
         image.process.adaptive.bin(signal, target_nbins=200)
         image.process.morphology.m20(mask=segment)
         image.display.imshow(colorbar=True)
+
+    Processing acts on scalar data before any display stretch. Derivations record
+    their operation on the returned image.
+
+    Examples
+    --------
+    Use a three-row, four-column ImageData and a unit-width box.
+
+    >>> from pynbodyext.imaging.image.ops import ProcessOps
+    >>> import numpy as np
+    >>> v = ProcessOps(image)
+    >>> m = v.smooth.box(size=1)
+    >>> assert np.allclose(m.data, image.data) and len(m.ops) == len(image.ops) + 1
     """
 
     @property

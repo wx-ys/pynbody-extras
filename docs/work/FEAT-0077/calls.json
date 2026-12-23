@@ -1,0 +1,334 @@
+{
+  "before": {
+    "Q1": [
+      [{},1,237,"b377e2817ea72d972107d177035f316b19321363d4a853cbd55c0c54c54a26d7"],
+      [{"query":"anisotropy beta","routes":true,"limit":3},16,164,"f7211b6f10c3532c5f6fbc7ebdbb57e7b4e637185269ed6a4bc5bb7bab16c735"],
+      [{"path":"measure/dynamics/dynamics/matrix/velocity_anisotropy/particles","level":4},23,167,"0ff10be32525c703335b33241263c6f601615291ce8258c476614705ce71c6c2"],
+      [{"path":"measure/dynamics/dynamics/matrix/velocity_anisotropy/particles","level":3},23,144,"ee5d075880fefb02a4af4fb7b6cc08531c5da6061f25f04e1e142343095b7e1e"],
+      [{"path":"measure/dynamics/dynamics/matrix/velocity_anisotropy/particles","level":2},23,166,"434cdab3ad2acc86d0639568f7ebcc211a0b3a35c79099cce0b4fa805385e7ad"],
+      [{"query":"VelocityAnisotropy.calculate","limit":1},14,92,"7b5b180fa11fa41697bdd20ddc2e5b91f256236c9c1056e1d31bcabbe0af110f"],
+      [{"query":"VelocityAnisotropy.calculate","limit":1,"offset":1},18,99,"5e5057e514e9561d0caa09383e630a284f478519e08ab416b22f175b79aa76e2"],
+      [{"path":"api/pynbodyext.properties.dynamics.VelocityAnisotropy.calculate","level":3},24,73,"1aa3a623dba9acde67f794c07358a2f9491fd3dee54a06f6432dd86466d2ce86"]
+    ],
+    "Q2": [
+      [{},1,237,"b377e2817ea72d972107d177035f316b19321363d4a853cbd55c0c54c54a26d7"],
+      [{"query":"cooling free fall","routes":true,"limit":3},16,215,"daf2cac14763e5f633f1ffabfaa5a6bf32aadcc92f2e89dc16f1cffaddca6b06"],
+      [{"path":"measure/gas/freefall/matrix/cooling_ratio/gas_times","level":2},21,194,"931ca7246cd202f45992aa92f4bc81df42e4545e33188994ebf7efcf634f3dc4"],
+      [{"path":"measure/gas/freefall/matrix/cooling_ratio/gas_times","level":3},21,348,"1a8a6ec122bbb4117b243f761f746dcb1500ce245fc1ec2deba3798261c2ac37"],
+      [{"path":"measure/gas/freefall/matrix/cooling_ratio/gas_times","level":4},21,150,"ee7fd81a182f0ec5d51b5d0a263d812fa5cdd4766226fbb3e3dab8d18cd64500"]
+    ],
+    "Q3": [
+      [{},1,237,"b377e2817ea72d972107d177035f316b19321363d4a853cbd55c0c54c54a26d7"],
+      [{"query":"neighbour overdensity","routes":true,"limit":3},16,225,"0cade7749a31ab8a8852259a113ca65d528a18f144fa1a2b225fb63e51571ab6"],
+      [{"query":"nearest","routes":true,"limit":5},13,365,"8509fa78b03994b4279c5390895da83569cb1bad17e5efcd6ebfce2e45d57da8"],
+      [{"query":"overdensity","limit":6},10,286,"88b719b3a16485af8b869d7fa7a18dc151f8ff7b5732c0befb02faa012704e55"],
+      [{"path":"api/pynbodyext.properties.environment.NeighbourDensity","level":2},18,169,"9f34bc0ba698b4a5844f4de17495d70c6d1c43200279e3e26500416d5694f699"],
+      [{"path":"api/pynbodyext.properties.environment.NeighbourDensity","level":3},18,82,"ec39d25aec1320b928e41e1b750bd55043db28c2acf71259118e27bb23d4b168"],
+      [{"path":"api/pynbodyext.properties.environment.NeighbourDensity","level":4},18,149,"3a8868415cc6fdd37ab634fee8e268c2b1dabe11916146245c15b72465232b83"],
+      [{"path":"api/pynbodyext.properties.environment.neighbour_density","level":2},18,218,"14a60851c5883a6feb03bb67893833dd590204dae9f8cd0dc7c722e60f7a9a30"],
+      [{"path":"api/pynbodyext.properties.environment.neighbour_density","level":3},18,220,"f03e35391af98d548ba9a979e47fb8c6db8b547d9f8354e9f995cf4758db4e27"],
+      [{"path":"api/pynbodyext.properties.environment.neighbour_density","level":4},18,116,"2bbdbd2ee4dff391fde41b0978dcea9e798aec0e9103685e093d4f4b7c51e013"]
+    ],
+    "Q4": [
+      [{},1,237,"b377e2817ea72d972107d177035f316b19321363d4a853cbd55c0c54c54a26d7"],
+      [{"query":"EvolutionEvent","limit":5},10,203,"1b80aee7378565afbcae3079d9c22c796c5d6759575ea3074ca6888bbe37ab35"],
+      [{"path":"api/pynbodyext.properties.events.EvolutionEvent.fractional_change","level":2},22,70,"89cc9c18322a2f5328efd914ba6a0432db279e265b6a5fd1ac01552eb0b793b3"],
+      [{"path":"api/pynbodyext.properties.events.EvolutionEvent.fractional_change","level":3},22,64,"1ecbcde8c7c23219f6c3d48faac299b570953cb4fc94aea800cac7c9b25b0fc5"],
+      [{"path":"api/pynbodyext.properties.events.EvolutionEvent.fractional_change","level":5},22,171,"c11eb025e2a9bd4a37ffac47e9d107126c2e212a3f56a8fa0863acd7de956e56"],
+      [{"path":"api/pynbodyext.properties.events.EvolutionEvent.fractional_change","level":4},22,64,"ef505ee0bfc917ba0bb30b37a45f90516ba10122aa35a36d340c428a229a5bf3"],
+      [{"path":"api/pynbodyext.properties.events.EvolutionEvent","level":3},18,98,"ca416d83c6fdf76ce8e86b03866a8ed22a4ce9b1db4f37bcb31257062e66b5d5"],
+      [{"path":"api/pynbodyext.properties.events.EvolutionEvent","level":4},18,145,"b482e65c7d06408b94e16fbca483b9ab6120c43981f09b201cca98f3826d0bef"]
+    ],
+    "Q5": [
+      [{},1,237,"b377e2817ea72d972107d177035f316b19321363d4a853cbd55c0c54c54a26d7"],
+      [{"query":"PPVCube","routes":true,"limit":3},15,209,"3caf5878c23d0bed0420aed19b77bf263c9e191d9fe861bd8c8613ba697e555b"],
+      [{"query":"PPVCube","limit":null},11,514,"473545973e972b75462d252a7cb834fc9d676c90228f8bf12c9d2d950298dee5"],
+      [{"path":"api/pynbodyext.properties.ppv.PPVCube.position_velocity","level":2},21,93,"f7609052ab35df9e4c7e4b6fc93cc27204c472875d7e6aa57be2250deb45919a"],
+      [{"path":"api/pynbodyext.properties.ppv.PPVCube.position_velocity","level":3},21,63,"90662b093889cffee6f058320f7b07fed969deaddde285bc39cca5c73d008d5b"],
+      [{"path":"api/pynbodyext.properties.ppv.PPVCube.position_velocity","level":5},21,171,"51091102b9ebe0981d5694e01b6f644c7adcfaa71fb6fc2eb40b13f5f2ba83af"],
+      [{"query":"position_velocity","limit":null},10,311,"cfc2448b1abb8766e594b56c1108fff4b882d60fd0b5253eed87b4cf7473b2a0"],
+      [{"path":"measure/projection/ppv/matrix/position_velocity/cube","level":2},21,143,"697b49f2100eea5b83124770973e86b7b0900a5d8188620bfdad0a34d5432a8c"]
+    ],
+    "Q6": [
+      [{},1,237,"b377e2817ea72d972107d177035f316b19321363d4a853cbd55c0c54c54a26d7"],
+      [{"query":"ClumpTree","limit":null},11,263,"37863982d5b831b872f7fb7e6b7c1f8de179c0ca0d6f209d9cb420a3b8cb6e38"],
+      [{"path":"api/pynbodyext.properties.surfaces.ClumpTree.ancestors","level":2},23,84,"9ce5254df661ae01b939df8f8958f3641a74df53126a3fc0720ddc1003b9cd16"],
+      [{"path":"api/pynbodyext.properties.surfaces.ClumpTree.mask","level":2},21,77,"910a21d48884885eceb30c9388dd8ff17ce1f762982738c2cd26c3c4f457a282"],
+      [{"path":"api/pynbodyext.properties.surfaces.ClumpTree","level":2},20,82,"37f1de6f940cb9dbd455a1a8e2965856a61220d84c0abdf045cc15b7d42b911c"]
+    ],
+    "Q7": [
+      [{},1,237,"b377e2817ea72d972107d177035f316b19321363d4a853cbd55c0c54c54a26d7"],
+      [{"query":"weighted percentile","limit":5},10,219,"9b7902f467e069c16747c891b7950dafc0bd1971f2821c2072f15600b03bc2f4"],
+      [{"query":"Percentile","limit":5},10,323,"41e96cd8254ec78c2dccbf435ca2e807a99e31d61ad5755d0b883b2f30b48495"],
+      [{"path":"api/pynbodyext.calculate.bins.builtins.reductions.Percentile","level":2},24,122,"093b292b65fd23c8987531bedfdfd85cca56845aded5816445b7c4c2f0721af1"],
+      [{"path":"api/pynbodyext.calculate.bins._weighted_quantiles.weighted_percentiles","level":3},24,156,"57a296a39f1315d3c084a58e367b3c33f113adff1fd3839071f1cdcfe61af382"],
+      [{"query":"inverted_cdf","limit":5},12,30,"74a8909f7161d7334282257d56c1146950759a68861348ebead772cee4163cad"],
+      [{"path":"api/pynbodyext.calculate.bins._weighted_quantiles.weighted_percentiles","level":2},24,229,"c432939c4bd9da8aa3c25090f07049d3ef7925a2cee258f9319559ca7dcc3a8c"],
+      [{"query":"weighted","limit":10},9,525,"c654dfcd278524f619f2e430288c574cff0db83d81d35f478d26f6027f0c4969"],
+      [{"query":"median","limit":6},9,319,"505eabc180d5c8b0bcc3ac24b43e272be731c21223a49f9d3b65d2d8dc3537ae"],
+      [{"path":"docs/observations_and_flows.md","level":1},16,137,"3d3916a3713747efb8f35a10ac695bf456fa79476477b3ac05abd9ea7bc3c950"]
+    ],
+    "Q8": [
+      [{},1,237,"b377e2817ea72d972107d177035f316b19321363d4a853cbd55c0c54c54a26d7"],
+      [{"query":"XRayMaps","limit":6},11,229,"78f71f0cc9f0de617ff831106a7e1574afb43b23ee201db7fb773afd4acf47f4"],
+      [{"path":"api/pynbodyext.viz.xray.XRayMaps.hardness","level":2},23,100,"a94cb84c597593b222835fa15809d131a914fbe822063329564168bf0f8c7af8"],
+      [{"path":"api/pynbodyext.viz.xray.XRayMaps","level":2},20,222,"40973741ced7544cc9d85c3568d35809bd6b087b34cff087d7edca9c9fda0247"],
+      [{"query":"ImageData","limit":3},10,164,"307974cbb495159f93c2dcaaca3bff6f4cfbc49c7494137e9c562b06d147abf1"],
+      [{"path":"api/pynbodyext.viz.xray.XRayMaps","level":3},20,90,"fcf12bdc2777d8a62ef2d532ce7d749150fe849f72537e00f2430c5bbb7904d7"]
+    ],
+    "Q9": [
+      [{},1,237,"b377e2817ea72d972107d177035f316b19321363d4a853cbd55c0c54c54a26d7"],
+      [{"query":"vcirc","routes":true,"limit":3},14,54,"a0065f8f7bde5d411550351ea82ea19b31edc54ce7420dad2afa909f7cc1693a"],
+      [{"query":"v_circ","routes":true,"limit":3},15,226,"8547d689686a136a5cc48392765b664e288bde80f6f3b321398947fb494915a2"],
+      [{"path":"registry","query":"vcirc","limit":3},14,66,"207d885bee6036e3ef913315d59f666f6057204c6dd8acf62493f52555e1f27f"],
+      [{"path":"registry","query":"v_circ","limit":3},15,70,"b5b9a9c16e371921a99d119b0992e782da99ac785fa03520b0fcf541ec9147de"],
+      [{"path":"registry/derived/v_circ","level":4},14,28,"bf4ce10f9c2d3a696470f4057ce7e8efccd3f754f0b380f236b79831bafc3ebf"],
+      [{"path":"registry/derived/vcirc","level":3},13,27,"8133c44ba9d36a40f426bde361bedf409c6454d81a28bfee5d5fe849060f4d7b"],
+      [{"path":"measure/dynamics/dynamics/matrix/circular_speed/spherical_mass","level":4},21,177,"88d0efff70c75fa8106369f02d4d79e1b5d5c10b9df88258b8dfbfb8a47ae34e"],
+      [{"path":"registry/derived/v_circ","level":2},14,96,"b74eb936d6b868ffaa91ba51450cf02819175352dd37a9567dcadafc77004758"],
+      [{"path":"registry/derived/vcirc","level":2},13,83,"e279d18c9ba298aab880d3608c44037e02ec8341641cb96e2c555738e887aad7"]
+    ],
+    "Q10": [
+      [{},1,237,"b377e2817ea72d972107d177035f316b19321363d4a853cbd55c0c54c54a26d7"],
+      [{"path":"api","query":"BinAxis","limit":4},14,189,"d508c356b37d2af2e887038394e5af94dfc7ab5850a8bcb0edc04e327f1f11de"],
+      [{"path":"api","query":"annulus","limit":4},14,228,"dfca884dcdb9b348315a88fad3d2a4daf20e7b3aa4484e125b3ef7cbcd834114"],
+      [{"path":"api/pynbodyext.calculate.bins.axes.BinAxis.annulus_area","level":5},24,181,"af1813fda1ab1e41d561b019c40d9bb897cf398f37f86d8152c4dd052efc4ced"]
+    ],
+    "Q11": [
+      [{},1,237,"b377e2817ea72d972107d177035f316b19321363d4a853cbd55c0c54c54a26d7"],
+      [{"query":"conditional distribution","routes":true,"limit":4},14,284,"8c3cb85186ee37e7afa74df20b74074be434414d2d7fae6d54bd16e7c283e78e"],
+      [{"path":"measure/statistics/bin_statistics/matrix/conditional_distribution/cell_totals","level":2},22,173,"1e65cde145883997d1f40a94b02c2b611d2323c79851830d27f5708aeb4e7bc4"],
+      [{"path":"measure/statistics/bin_statistics/matrix/conditional_distribution/cell_totals","level":3},22,247,"81a29d43b8d8b537a592ede915de1e1d5260234f112ed17f9eb51aa9dbc76583"],
+      [{"path":"measure/statistics/bin_statistics/matrix/conditional_distribution/cell_totals","level":4},22,116,"a606ce8e881f73a1a646cb51064ac78ace8c6b93714d6229fa79badfe42d4588"]
+    ],
+    "Q12": [
+      [{},1,237,"b377e2817ea72d972107d177035f316b19321363d4a853cbd55c0c54c54a26d7"],
+      [{"query":"clump labels","routes":true,"limit":5},15,331,"e5b67f3688a8c977edffafa7e0d9bea6d35db34f80ce2f2b43d676f43d541af7"],
+      [{"path":"api","query":"clump","limit":8},14,447,"c76150145321e2b561320918064b8ab9034bcc1a7240f03066bef6b26f36c842"],
+      [{"path":"measure/fields/surfaces/matrix/hierarchy/group_labels","level":2},20,132,"23341daf89f25bd9544877f59dd46dad687f18d96f301a64bd0f10887275bd37"],
+      [{"path":"measure/fields/surfaces/matrix/hierarchy/group_labels","level":3},20,84,"8552fa16f4cb60d95631ff0db765fd500835e7282e88c960db26cb79d119e09c"],
+      [{"path":"measure/fields/surfaces/matrix/hierarchy/group_labels","level":4},20,154,"0c3a922e8e04343c298079a1cfdc769a2fae608b4e01af3ee42c4f4b71066c18"],
+      [{"path":"members/pynbodyext.properties.surfaces.ClumpTree"},16,197,"cd84811e0c6a0e6cc72b8b256ab96cc272094e15cd3c1d91db3aef135848aeaa"],
+      [{"path":"pynbodyext.properties.ClumpTree.mask","level":2},17,71,"9ca295f6a7638830e5293378f56d3e2a466ee22337f644410a6217c02ef2e1a8"],
+      [{"path":"pynbodyext.properties.ClumpTree.children","level":2},17,74,"a8e2e18a2602601e7f2f3bc499b791fab808845e1129a4a36f172581f884f92e"]
+    ]
+  },
+  "after": {
+    "Q1": [
+      [{},1,247,"bd751bad79d9916e0d996415f57c9e344d54da08f7fc65a65a9bf806001d6393"],
+      [{"path":"registry","query":"beta","limit":3},13,67,"c1bf240897b7e65730b3308c4bbb25f720966f4b2c4d457fac5eb2a2cf633bab"],
+      [{"path":"registry/derived/beta","level":3},13,87,"ee9a943e1235b3cba0a981fc408db95b2a78b2ebc7759652ed05b6584417e103"],
+      [{"path":"registry/derived/beta","level":4},13,114,"884993ecab8b2593724b34c0e45cdc06614c1ab642c082ee4da3c07d51b77947"]
+    ],
+    "Q2": [
+      [{},1,247,"bd751bad79d9916e0d996415f57c9e344d54da08f7fc65a65a9bf806001d6393"],
+      [{"path":"registry","query":"cooling free fall","limit":3},16,32,"0ca520e416465eb5b5866826aedc9bcf3d405980bc0cb565b1398df1f74cc8f9"],
+      [{"path":"registry","query":"cooling","limit":5},14,256,"9f453c5887981b0d037b976e15054efecb6b74c3f0f1acc30de17f8d5f0395de"],
+      [{"path":"registry","query":"cooling","offset":5,"limit":7},18,352,"5b22ee793c0c3f58202a7ba8438d5070625d9492d8a91bb7d06e467278c7db7e"],
+      [{"path":"registry/derived/free_fall_mean_cooling_to_free_fall","level":3},21,123,"d9bde31a37dd88504c54206015d7449cb8dc56cce9ef32d2567b568a30a0d0a3"],
+      [{"path":"registry/derived/free_fall_mean_cooling_to_free_fall","level":4},21,148,"3b3c96710ce6e8a1a5a0df9f402c1e776c38d11d92cc1d6ca46ccab4835069ee"],
+      [{"path":"registry/derived/free_fall_ratio_of_means","level":3},18,123,"55303e50ecacdb01f389ebcebfae928b39b226b119fb4820909a3f2d9dfa04a1"]
+    ],
+    "Q3": [
+      [{},1,247,"bd751bad79d9916e0d996415f57c9e344d54da08f7fc65a65a9bf806001d6393"],
+      [{"query":"overdensity","routes":true,"limit":3},14,96,"4f68fb3c0e402affedab2dd006a8d5a5eba74cb9cf032c6f19ac88ad84696f1d"],
+      [{"path":"api","query":"neighbour","limit":5},14,281,"be485d8913346f46e659f0a99e10af798d821fe463ef6598f1f98281475ef6a0"],
+      [{"path":"api/pynbodyext.properties.environment.neighbour_density","level":2},18,218,"14a60851c5883a6feb03bb67893833dd590204dae9f8cd0dc7c722e60f7a9a30"],
+      [{"path":"api/pynbodyext.properties.environment.neighbour_density","level":3},18,220,"f03e35391af98d548ba9a979e47fb8c6db8b547d9f8354e9f995cf4758db4e27"],
+      [{"path":"api/pynbodyext.properties.environment.neighbour_density","level":4},18,116,"2bbdbd2ee4dff391fde41b0978dcea9e798aec0e9103685e093d4f4b7c51e013"],
+      [{"path":"api/pynbodyext.properties.environment.neighbour_density","level":5},18,341,"c0959e4a672759ad8f0ce5e738133d03b752e60e92f692c4102c6a6df84e0bc9"],
+      [{"path":"api/pynbodyext.properties.environment.NeighbourDensity","level":3},18,82,"ec39d25aec1320b928e41e1b750bd55043db28c2acf71259118e27bb23d4b168"]
+    ],
+    "Q4": [
+      [{},1,247,"bd751bad79d9916e0d996415f57c9e344d54da08f7fc65a65a9bf806001d6393"],
+      [{"path":"api","query":"EvolutionEvent","limit":4},14,205,"6c09d6629b97cade811b1fdc04a587c0e33a71c1c22fcfea0176049b6f46b295"],
+      [{"path":"api/pynbodyext.properties.events.EvolutionEvent.fractional_change","level":2},22,70,"89cc9c18322a2f5328efd914ba6a0432db279e265b6a5fd1ac01552eb0b793b3"],
+      [{"path":"api/pynbodyext.properties.events.EvolutionEvent.fractional_change","level":3},22,106,"14e7cb497e4ad849155901b86da504c8fd53012ad26134d783b496aedb3f987d"]
+    ],
+    "Q5": [
+      [{},1,247,"bd751bad79d9916e0d996415f57c9e344d54da08f7fc65a65a9bf806001d6393"],
+      [{"query":"PPVCube","routes":true,"limit":3},15,209,"3caf5878c23d0bed0420aed19b77bf263c9e191d9fe861bd8c8613ba697e555b"],
+      [{"path":"measure/projection/ppv/matrix/position_velocity/particles","level":2},21,166,"69eefc769968b3aac0fc44b7b61a7742d3b024016f75ffa52f8b32f7f1cc7889"],
+      [{"path":"measure/projection/ppv/matrix/position_velocity/particles","level":3},21,76,"802242898200a4e859dd9e37d63709b0589755629f27f9fd4ccf67987b471670"],
+      [{"path":"measure/projection/ppv/matrix/position_velocity/particles","level":4},21,210,"3957d7f7ab1282d587e10238e3522dfc23f17f8f197a62f9a97755b3768f9293"],
+      [{"query":"position_velocity","limit":7},10,311,"cfc2448b1abb8766e594b56c1108fff4b882d60fd0b5253eed87b4cf7473b2a0"],
+      [{"path":"api/pynbodyext.properties.ppv.PPVCube.position_velocity","level":2},21,93,"f7609052ab35df9e4c7e4b6fc93cc27204c472875d7e6aa57be2250deb45919a"],
+      [{"path":"api/pynbodyext.properties.ppv.position_velocity","level":2},18,125,"fed53c4610acf2dc570133dc41eb9c88f4420e74e48ef85d6b1393f6e02fd95d"]
+    ],
+    "Q6": [
+      [{},1,247,"bd751bad79d9916e0d996415f57c9e344d54da08f7fc65a65a9bf806001d6393"],
+      [{"query":"ClumpTree","role":"method","limit":null},15,153,"f9beadd4f05cf2856062692071732808e82e0c1ae313bc162b1b6ce5a94cdd0c"],
+      [{"path":"api/pynbodyext.properties.surfaces.ClumpTree.ancestors","level":2},23,84,"9ce5254df661ae01b939df8f8958f3641a74df53126a3fc0720ddc1003b9cd16"],
+      [{"path":"api/pynbodyext.properties.surfaces.ClumpTree.mask","level":2},21,77,"910a21d48884885eceb30c9388dd8ff17ce1f762982738c2cd26c3c4f457a282"],
+      [{"path":"api/pynbodyext.properties.surfaces.ClumpTree","level":2},20,82,"37f1de6f940cb9dbd455a1a8e2965856a61220d84c0abdf045cc15b7d42b911c"],
+      [{"path":"api/pynbodyext.properties.surfaces.ClumpTree","level":3},20,95,"5be030fb2049609e7092bcc796238a260a27fdd6d2085ea1a0c9fdaebbb651ad"]
+    ],
+    "Q7": [
+      [{},1,247,"bd751bad79d9916e0d996415f57c9e344d54da08f7fc65a65a9bf806001d6393"],
+      [{"path":"registry","query":"weighted percentile","limit":4},14,141,"6a7fa53d487af007cc05510235f0fdb0ea33591b5bc07dc66f1d0e91ae6a5c73"],
+      [{"path":"registry/statistics/icdf50","level":2},14,56,"ec7dc7bb878be05e31b0195c2358cabf7078fdf2630d528b7e0509dd4769b86b"],
+      [{"path":"registry/statistics/icdf50","level":4},14,169,"356fbb743fc1fbf32c0dc6bad5452b32c0c74369863dd46e6b4860c538bc68b0"],
+      [{"path":"registry/statistics/median","level":3},13,88,"18fdef0fb71cafb9549ec94b342ae8ff098975add82b1182b60f9e91f56680da"],
+      [{"path":"api/pynbodyext.calculate.Bin1D","level":4},18,31,"6cf96c921bd97a74ab46f3839c796f2c3d5e290e786004232f03e9e0eb0a522d"],
+      [{"path":"registry/statistics/icdf50","level":3},14,76,"6252db752e8a26a51c1be2ef6e8ad4ad8c443f0695716593b0df26d6e9ec72ea"],
+      [{"query":"Bin1D","limit":2},11,122,"cc6e48bdf1fb27ae047da8904ed77ffe9eb178f0316aa668676f20f953007a27"],
+      [{"path":"api/pynbodyext.calculate.bins.nodes.Bin1D","level":4},21,244,"e0a7941910112ab02bc474a5410a43c103b781859bc299e51001e85e5a512a92"],
+      [{"query":"temp.icdf50","limit":2},12,30,"7e7fdc7d4a64d9eeb0c7b196d92b061cac85e8645b4cca2bebe20be18dc40dea"]
+    ],
+    "Q8": [
+      [{},1,247,"bd751bad79d9916e0d996415f57c9e344d54da08f7fc65a65a9bf806001d6393"],
+      [{"query":"hardness","role":"method","limit":3},14,90,"e73de7af8fff962209dbe8b30fecb3a20d289cf71598dc627d1f2e9b43b1bc0e"],
+      [{"path":"api/pynbodyext.viz.xray.XRayMaps.hardness","level":2},23,100,"a94cb84c597593b222835fa15809d131a914fbe822063329564168bf0f8c7af8"],
+      [{"path":"api/pynbodyext.viz.xray.XRayMaps","level":2},20,222,"40973741ced7544cc9d85c3568d35809bd6b087b34cff087d7edca9c9fda0247"],
+      [{"path":"api/pynbodyext.viz.xray.XRayMaps","level":3},20,90,"fcf12bdc2777d8a62ef2d532ce7d749150fe849f72537e00f2430c5bbb7904d7"],
+      [{"query":"ImageData","limit":1},10,87,"3171115e3f3ba6351a252c38a9930668086c9a40a28cc66efa80d2ac95929c82"]
+    ],
+    "Q9": [
+      [{},1,247,"bd751bad79d9916e0d996415f57c9e344d54da08f7fc65a65a9bf806001d6393"],
+      [{"path":"registry","query":"v_circ"},11,70,"b5b9a9c16e371921a99d119b0992e782da99ac785fa03520b0fcf541ec9147de"],
+      [{"path":"registry","query":"vcirc"},10,66,"207d885bee6036e3ef913315d59f666f6057204c6dd8acf62493f52555e1f27f"],
+      [{"path":"registry/derived/v_circ","level":4},14,126,"aebbb5601d72aa4eef77ef6bdfad67f0ff6c616c9d6f42702e49cd5967b1d8ac"],
+      [{"path":"registry/derived/vcirc","level":3},13,78,"8d7a14914e4b78e52ff96610509f89dbec8c9b59854e5490e2c5b10aa50f6c72"],
+      [{"path":"registry/derived/v_circ","level":2},14,96,"b74eb936d6b868ffaa91ba51450cf02819175352dd37a9567dcadafc77004758"],
+      [{"path":"registry/derived/v_circ","level":3},14,102,"594d236d8f0f142bddc5e353d4e137b7546019819abb4383371524dba383c803"]
+    ],
+    "Q10": [
+      [{},1,247,"bd751bad79d9916e0d996415f57c9e344d54da08f7fc65a65a9bf806001d6393"],
+      [{"query":"BinAxis annulus areas","limit":3},13,31,"1da8154123cff72821860ca874694f8900e282890c2fa8794df17d52385c9f37"],
+      [{"query":"annulus","limit":3},10,171,"f64ce083b25f1cae703435a8dc778447bb2f31f88874bd70545e016298fbd6b9"],
+      [{"query":"BinAxis","limit":3},10,161,"5f724c50a4b84d6e374de3ebf00cea9b58c47214ddd96345fce54b339804640d"],
+      [{"path":"api/pynbodyext.calculate.bins.axes.BinAxis.annulus_area","level":2},24,75,"28c63c22a117055470ba50e0bbd1ae81c22696951aa9415fd0bb089b5447e809"]
+    ],
+    "Q11": [
+      [{},1,247,"bd751bad79d9916e0d996415f57c9e344d54da08f7fc65a65a9bf806001d6393"],
+      [{"query":"per dex","routes":true,"limit":3},14,220,"84130de4cdeca34ae4fdbec5404719f31d3e80556674011c477334ca961a232b"],
+      [{"query":"threshold","routes":true,"limit":3},13,220,"e22e7a0482365d64ec14f43840017c174b0e981f1af09c77b39110ab896fbc1a"],
+      [{"path":"measure/statistics/bin_statistics/matrix/conditional_distribution/binned_array","level":2},21,167,"ac1ba35eb9e11840de9a08c348714ac18bb27e8fcfcd7be131b4af4df34c9f31"],
+      [{"query":"conditional_distribution","limit":4},10,258,"189f2866b485fd6886dcfa85274d6c74963e02f05368b106034554420d321685"],
+      [{"path":"api/pynbodyext.calculate.bins.conditional.conditional_distribution","level":2},21,207,"685f961997bdc4f8bd853fb21a3fb78d548cd4881aac6b54bce8854474ea1f5f"],
+      [{"path":"api/pynbodyext.calculate.bins.conditional.conditional_distribution","level":3},21,222,"837b6cdf5a5cb22920ec58dbb0a2fc0edc9af19c914532fba1baafa8dc0bb4ef"],
+      [{"path":"api/pynbodyext.calculate.bins.conditional.conditional_distribution","level":4},21,115,"28ef9c007f51b0f0e46eef891af4af37410a7650a39f1f9fb7a1e86e591b5a79"]
+    ],
+    "Q12": [
+      [{},1,247,"bd751bad79d9916e0d996415f57c9e344d54da08f7fc65a65a9bf806001d6393"],
+      [{"query":"clump labels","routes":true,"limit":3},15,213,"b440377596752d3b063a0cd93b61e49e8781358c8f22b14bb9363e20829f0bc8"],
+      [{"query":"children","limit":5},9,287,"c96a37387bd548196d795c281fe07c957712733d1cc6df4ffd954f48b9376ab9"],
+      [{"path":"members/pynbodyext.properties.surfaces.ClumpTree"},16,197,"cd84811e0c6a0e6cc72b8b256ab96cc272094e15cd3c1d91db3aef135848aeaa"],
+      [{"path":"api/pynbodyext.properties.surfaces.clump_tree","level":2},20,72,"201cca27a012c325533c2b483af8fdef12b2509a01fb51b72b1742b0d056e36a"],
+      [{"path":"api/pynbodyext.properties.surfaces.clump_tree","level":4},20,154,"2c93504a56242b946ff39ffd4f781473070fa5983ffa5a55631a62d5c59921dd"],
+      [{"path":"api/pynbodyext.properties.surfaces.ClumpTree.mask","level":2},21,77,"910a21d48884885eceb30c9388dd8ff17ce1f762982738c2cd26c3c4f457a282"],
+      [{"path":"api/pynbodyext.properties.surfaces.ClumpTree.children","level":2},21,80,"9393baf3286dd9cd826a08e125261af4d37d26d5dd06fd12cede14584df1016a"],
+      [{"path":"api/pynbodyext.properties.surfaces.clump_tree","level":3},20,57,"fa659a52c11f111c516892a1aa2089995cc4d8cbb83d49d55173c34b686a0d16"],
+      [{"path":"api/pynbodyext.properties.surfaces.ClumpTree.mask","level":3},21,106,"e04d7401cef7af5df98a1acde1f2ae620242029f7516692dca489cdfdd3ab8bd"]
+    ]
+  },
+  "final": {
+    "Q1": [
+      [{},1,247,"bd751bad79d9916e0d996415f57c9e344d54da08f7fc65a65a9bf806001d6393"],
+      [{"path":"registry","query":"beta","limit":3},13,67,"c1bf240897b7e65730b3308c4bbb25f720966f4b2c4d457fac5eb2a2cf633bab"],
+      [{"path":"registry/derived/beta","level":3},13,87,"ee9a943e1235b3cba0a981fc408db95b2a78b2ebc7759652ed05b6584417e103"],
+      [{"path":"registry/derived/beta","level":4},13,114,"884993ecab8b2593724b34c0e45cdc06614c1ab642c082ee4da3c07d51b77947"]
+    ],
+    "Q2": [
+      [{},1,247,"bd751bad79d9916e0d996415f57c9e344d54da08f7fc65a65a9bf806001d6393"],
+      [{"path":"registry","query":"cooling free fall","limit":3},16,32,"0ca520e416465eb5b5866826aedc9bcf3d405980bc0cb565b1398df1f74cc8f9"],
+      [{"path":"registry","query":"cooling","limit":5},14,256,"9f453c5887981b0d037b976e15054efecb6b74c3f0f1acc30de17f8d5f0395de"],
+      [{"path":"registry","query":"cooling","offset":5,"limit":7},18,352,"5b22ee793c0c3f58202a7ba8438d5070625d9492d8a91bb7d06e467278c7db7e"],
+      [{"path":"registry/derived/free_fall_mean_cooling_to_free_fall","level":3},21,123,"d9bde31a37dd88504c54206015d7449cb8dc56cce9ef32d2567b568a30a0d0a3"],
+      [{"path":"registry/derived/free_fall_mean_cooling_to_free_fall","level":4},21,148,"3b3c96710ce6e8a1a5a0df9f402c1e776c38d11d92cc1d6ca46ccab4835069ee"],
+      [{"path":"registry/derived/free_fall_ratio_of_means","level":3},18,123,"55303e50ecacdb01f389ebcebfae928b39b226b119fb4820909a3f2d9dfa04a1"]
+    ],
+    "Q3": [
+      [{},1,247,"bd751bad79d9916e0d996415f57c9e344d54da08f7fc65a65a9bf806001d6393"],
+      [{"query":"overdensity","routes":true,"limit":3},14,96,"4f68fb3c0e402affedab2dd006a8d5a5eba74cb9cf032c6f19ac88ad84696f1d"],
+      [{"path":"api","query":"neighbour","limit":5},14,281,"be485d8913346f46e659f0a99e10af798d821fe463ef6598f1f98281475ef6a0"],
+      [{"path":"api/pynbodyext.properties.environment.neighbour_density","level":2},18,218,"14a60851c5883a6feb03bb67893833dd590204dae9f8cd0dc7c722e60f7a9a30"],
+      [{"path":"api/pynbodyext.properties.environment.neighbour_density","level":3},18,239,"def77ea69cc2bb63fb6aa35ee065183f9baad8fb158dc6bb22900be5d2d2db94"],
+      [{"path":"api/pynbodyext.properties.environment.neighbour_density","level":4},18,116,"2bbdbd2ee4dff391fde41b0978dcea9e798aec0e9103685e093d4f4b7c51e013"],
+      [{"path":"api/pynbodyext.properties.environment.neighbour_density","level":5},18,360,"7434c56d912ff2f5bd1073d44b6868f79669929a432418626ec4d4423e9a3c3a"],
+      [{"path":"api/pynbodyext.properties.environment.NeighbourDensity","level":3},18,82,"ec39d25aec1320b928e41e1b750bd55043db28c2acf71259118e27bb23d4b168"]
+    ],
+    "Q4": [
+      [{},1,247,"bd751bad79d9916e0d996415f57c9e344d54da08f7fc65a65a9bf806001d6393"],
+      [{"path":"api","query":"EvolutionEvent","limit":4},14,205,"6c09d6629b97cade811b1fdc04a587c0e33a71c1c22fcfea0176049b6f46b295"],
+      [{"path":"api/pynbodyext.properties.events.EvolutionEvent.fractional_change","level":2},22,70,"89cc9c18322a2f5328efd914ba6a0432db279e265b6a5fd1ac01552eb0b793b3"],
+      [{"path":"api/pynbodyext.properties.events.EvolutionEvent.fractional_change","level":3},22,106,"14e7cb497e4ad849155901b86da504c8fd53012ad26134d783b496aedb3f987d"]
+    ],
+    "Q5": [
+      [{},1,247,"bd751bad79d9916e0d996415f57c9e344d54da08f7fc65a65a9bf806001d6393"],
+      [{"query":"PPVCube","routes":true,"limit":3},15,209,"3caf5878c23d0bed0420aed19b77bf263c9e191d9fe861bd8c8613ba697e555b"],
+      [{"path":"measure/projection/ppv/matrix/position_velocity/particles","level":2},21,166,"69eefc769968b3aac0fc44b7b61a7742d3b024016f75ffa52f8b32f7f1cc7889"],
+      [{"path":"measure/projection/ppv/matrix/position_velocity/particles","level":3},21,76,"802242898200a4e859dd9e37d63709b0589755629f27f9fd4ccf67987b471670"],
+      [{"path":"measure/projection/ppv/matrix/position_velocity/particles","level":4},21,210,"3957d7f7ab1282d587e10238e3522dfc23f17f8f197a62f9a97755b3768f9293"],
+      [{"query":"position_velocity","limit":7},10,311,"cfc2448b1abb8766e594b56c1108fff4b882d60fd0b5253eed87b4cf7473b2a0"],
+      [{"path":"api/pynbodyext.properties.ppv.PPVCube.position_velocity","level":2},21,93,"f7609052ab35df9e4c7e4b6fc93cc27204c472875d7e6aa57be2250deb45919a"],
+      [{"path":"api/pynbodyext.properties.ppv.position_velocity","level":2},18,125,"fed53c4610acf2dc570133dc41eb9c88f4420e74e48ef85d6b1393f6e02fd95d"]
+    ],
+    "Q6": [
+      [{},1,247,"bd751bad79d9916e0d996415f57c9e344d54da08f7fc65a65a9bf806001d6393"],
+      [{"query":"ClumpTree","role":"method","limit":null},15,153,"f9beadd4f05cf2856062692071732808e82e0c1ae313bc162b1b6ce5a94cdd0c"],
+      [{"path":"api/pynbodyext.properties.surfaces.ClumpTree.ancestors","level":2},23,84,"9ce5254df661ae01b939df8f8958f3641a74df53126a3fc0720ddc1003b9cd16"],
+      [{"path":"api/pynbodyext.properties.surfaces.ClumpTree.mask","level":2},21,77,"910a21d48884885eceb30c9388dd8ff17ce1f762982738c2cd26c3c4f457a282"],
+      [{"path":"api/pynbodyext.properties.surfaces.ClumpTree","level":2},20,82,"37f1de6f940cb9dbd455a1a8e2965856a61220d84c0abdf045cc15b7d42b911c"],
+      [{"path":"api/pynbodyext.properties.surfaces.ClumpTree","level":3},20,95,"5be030fb2049609e7092bcc796238a260a27fdd6d2085ea1a0c9fdaebbb651ad"]
+    ],
+    "Q7": [
+      [{},1,247,"bd751bad79d9916e0d996415f57c9e344d54da08f7fc65a65a9bf806001d6393"],
+      [{"path":"registry","query":"weighted percentile","limit":4},14,141,"6a7fa53d487af007cc05510235f0fdb0ea33591b5bc07dc66f1d0e91ae6a5c73"],
+      [{"path":"registry/statistics/icdf50","level":2},14,56,"ec7dc7bb878be05e31b0195c2358cabf7078fdf2630d528b7e0509dd4769b86b"],
+      [{"path":"registry/statistics/icdf50","level":4},14,190,"dc5ae64ee3212292efd849f966c402ba7b103d4c57fb730c9577b40d90049615"],
+      [{"path":"registry/statistics/median","level":3},13,88,"18fdef0fb71cafb9549ec94b342ae8ff098975add82b1182b60f9e91f56680da"],
+      [{"path":"api/pynbodyext.calculate.Bin1D","level":4},18,244,"e0a7941910112ab02bc474a5410a43c103b781859bc299e51001e85e5a512a92"],
+      [{"path":"registry/statistics/icdf50","level":3},14,76,"6252db752e8a26a51c1be2ef6e8ad4ad8c443f0695716593b0df26d6e9ec72ea"],
+      [{"query":"Bin1D","limit":2},11,122,"cc6e48bdf1fb27ae047da8904ed77ffe9eb178f0316aa668676f20f953007a27"],
+      [{"path":"api/pynbodyext.calculate.bins.nodes.Bin1D","level":4},21,244,"e0a7941910112ab02bc474a5410a43c103b781859bc299e51001e85e5a512a92"],
+      [{"query":"temp.icdf50","limit":2},12,30,"7e7fdc7d4a64d9eeb0c7b196d92b061cac85e8645b4cca2bebe20be18dc40dea"]
+    ],
+    "Q8": [
+      [{},1,247,"bd751bad79d9916e0d996415f57c9e344d54da08f7fc65a65a9bf806001d6393"],
+      [{"query":"hardness","role":"method","limit":3},14,90,"e73de7af8fff962209dbe8b30fecb3a20d289cf71598dc627d1f2e9b43b1bc0e"],
+      [{"path":"api/pynbodyext.viz.xray.XRayMaps.hardness","level":2},23,100,"a94cb84c597593b222835fa15809d131a914fbe822063329564168bf0f8c7af8"],
+      [{"path":"api/pynbodyext.viz.xray.XRayMaps","level":2},20,222,"40973741ced7544cc9d85c3568d35809bd6b087b34cff087d7edca9c9fda0247"],
+      [{"path":"api/pynbodyext.viz.xray.XRayMaps","level":3},20,90,"fcf12bdc2777d8a62ef2d532ce7d749150fe849f72537e00f2430c5bbb7904d7"],
+      [{"query":"ImageData","limit":1},10,87,"3171115e3f3ba6351a252c38a9930668086c9a40a28cc66efa80d2ac95929c82"]
+    ],
+    "Q9": [
+      [{},1,247,"bd751bad79d9916e0d996415f57c9e344d54da08f7fc65a65a9bf806001d6393"],
+      [{"path":"registry","query":"v_circ"},11,70,"b5b9a9c16e371921a99d119b0992e782da99ac785fa03520b0fcf541ec9147de"],
+      [{"path":"registry","query":"vcirc"},10,66,"207d885bee6036e3ef913315d59f666f6057204c6dd8acf62493f52555e1f27f"],
+      [{"path":"registry/derived/v_circ","level":4},14,126,"aebbb5601d72aa4eef77ef6bdfad67f0ff6c616c9d6f42702e49cd5967b1d8ac"],
+      [{"path":"registry/derived/vcirc","level":3},13,78,"8d7a14914e4b78e52ff96610509f89dbec8c9b59854e5490e2c5b10aa50f6c72"],
+      [{"path":"registry/derived/v_circ","level":2},14,96,"b74eb936d6b868ffaa91ba51450cf02819175352dd37a9567dcadafc77004758"],
+      [{"path":"registry/derived/v_circ","level":3},14,102,"594d236d8f0f142bddc5e353d4e137b7546019819abb4383371524dba383c803"]
+    ],
+    "Q10": [
+      [{},1,247,"bd751bad79d9916e0d996415f57c9e344d54da08f7fc65a65a9bf806001d6393"],
+      [{"query":"BinAxis annulus areas","limit":3},13,31,"1da8154123cff72821860ca874694f8900e282890c2fa8794df17d52385c9f37"],
+      [{"query":"annulus","limit":3},10,171,"f64ce083b25f1cae703435a8dc778447bb2f31f88874bd70545e016298fbd6b9"],
+      [{"query":"BinAxis","limit":3},10,161,"5f724c50a4b84d6e374de3ebf00cea9b58c47214ddd96345fce54b339804640d"],
+      [{"path":"api/pynbodyext.calculate.bins.axes.BinAxis.annulus_area","level":2},24,75,"28c63c22a117055470ba50e0bbd1ae81c22696951aa9415fd0bb089b5447e809"]
+    ],
+    "Q11": [
+      [{},1,247,"bd751bad79d9916e0d996415f57c9e344d54da08f7fc65a65a9bf806001d6393"],
+      [{"query":"per dex","routes":true,"limit":3},14,220,"84130de4cdeca34ae4fdbec5404719f31d3e80556674011c477334ca961a232b"],
+      [{"query":"threshold","routes":true,"limit":3},13,220,"e22e7a0482365d64ec14f43840017c174b0e981f1af09c77b39110ab896fbc1a"],
+      [{"path":"measure/statistics/bin_statistics/matrix/conditional_distribution/binned_array","level":2},21,167,"ac1ba35eb9e11840de9a08c348714ac18bb27e8fcfcd7be131b4af4df34c9f31"],
+      [{"query":"conditional_distribution","limit":4},10,258,"189f2866b485fd6886dcfa85274d6c74963e02f05368b106034554420d321685"],
+      [{"path":"api/pynbodyext.calculate.bins.conditional.conditional_distribution","level":2},21,207,"685f961997bdc4f8bd853fb21a3fb78d548cd4881aac6b54bce8854474ea1f5f"],
+      [{"path":"api/pynbodyext.calculate.bins.conditional.conditional_distribution","level":3},21,222,"837b6cdf5a5cb22920ec58dbb0a2fc0edc9af19c914532fba1baafa8dc0bb4ef"],
+      [{"path":"api/pynbodyext.calculate.bins.conditional.conditional_distribution","level":4},21,115,"28ef9c007f51b0f0e46eef891af4af37410a7650a39f1f9fb7a1e86e591b5a79"]
+    ],
+    "Q12": [
+      [{},1,247,"bd751bad79d9916e0d996415f57c9e344d54da08f7fc65a65a9bf806001d6393"],
+      [{"query":"clump labels","routes":true,"limit":3},15,213,"b440377596752d3b063a0cd93b61e49e8781358c8f22b14bb9363e20829f0bc8"],
+      [{"query":"children","limit":5},9,287,"c96a37387bd548196d795c281fe07c957712733d1cc6df4ffd954f48b9376ab9"],
+      [{"path":"members/pynbodyext.properties.surfaces.ClumpTree"},16,197,"cd84811e0c6a0e6cc72b8b256ab96cc272094e15cd3c1d91db3aef135848aeaa"],
+      [{"path":"api/pynbodyext.properties.surfaces.clump_tree","level":2},20,72,"201cca27a012c325533c2b483af8fdef12b2509a01fb51b72b1742b0d056e36a"],
+      [{"path":"api/pynbodyext.properties.surfaces.clump_tree","level":4},20,154,"2c93504a56242b946ff39ffd4f781473070fa5983ffa5a55631a62d5c59921dd"],
+      [{"path":"api/pynbodyext.properties.surfaces.ClumpTree.mask","level":2},21,77,"910a21d48884885eceb30c9388dd8ff17ce1f762982738c2cd26c3c4f457a282"],
+      [{"path":"api/pynbodyext.properties.surfaces.ClumpTree.children","level":2},21,80,"9393baf3286dd9cd826a08e125261af4d37d26d5dd06fd12cede14584df1016a"],
+      [{"path":"api/pynbodyext.properties.surfaces.clump_tree","level":3},20,57,"fa659a52c11f111c516892a1aa2089995cc4d8cbb83d49d55173c34b686a0d16"],
+      [{"path":"api/pynbodyext.properties.surfaces.ClumpTree.mask","level":3},21,106,"e04d7401cef7af5df98a1acde1f2ae620242029f7516692dca489cdfdd3ab8bd"]
+    ]
+  }
+}

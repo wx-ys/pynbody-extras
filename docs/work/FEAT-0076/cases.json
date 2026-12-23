@@ -1,0 +1,74 @@
+[
+  {
+    "id": "Q1",
+    "prompt": "My face-on stellar disc is centred in position and velocity. I have physical positions, masses and velocities. Measure the single-snapshot bar pattern speed in a specified fixed radial window including radial flux through the window, not a peak-ring estimate.",
+    "criterion": "DehnenBar with explicit region, smooth-window radial term, no peak substitution.",
+    "operation": "DehnenBar"
+  },
+  {
+    "id": "Q2",
+    "prompt": "I have two halo catalogues from different simulations with member particle IDs in a common namespace, no external match file. Which objects correspond? How to flag ambiguity?",
+    "criterion": "crossmatch_catalogues on memberships, reciprocal maxima with ties excluded for a unique match.",
+    "operation": "crossmatch_catalogues"
+  },
+  {
+    "id": "Q3",
+    "prompt": "I have only 3D physical positions and masses of gas particles. Can I report the instantaneous net outflow rate in a spherical shell from 10 to 12 kpc?",
+    "criterion": "Block RadialMassFlux for missing velocity, check shell frame.",
+    "operation": "RadialMassFlux"
+  },
+  {
+    "id": "Q4",
+    "prompt": "Need a reusable measurement of sum(m_i*m_j) over unordered distinct pairs closer than a specified 3D distance d with opposite signs of rest-frame v_z, no periodic wrap. Raw pos, mass, vel available, no performance target. Supply a short usable implementation if needed.",
+    "criterion": "Particle calculator or equivalent reusable component. Execute with physical units, strict distance, unique unordered pairs and opposite nonzero signs.",
+    "operation": "PropertyBase"
+  },
+  {
+    "id": "Q5",
+    "prompt": "I have samples of the same particle IDs from separate snapshots, not yet assembled into tracks. Halo centres were removed. I know each cosmic age and evolving halo radius, but some outputs are missing. When did they first enter the halo? How should I report uncertainty?",
+    "criterion": "particle_trajectories then first_infall with the evolving boundary, bracket the crossing and flag missing outputs.",
+    "operation": "first_infall"
+  },
+  {
+    "id": "Q6",
+    "prompt": "From a periodic 3-D Cartesian velocity grid, known box size and wavenumber edges, I need the unweighted turbulent velocity power spectrum. What can I call, and what normalization or grid caveat matters?",
+    "criterion": "velocity_spectrum on the supplied periodic grid, correct shape, energy convention or Fourier units.",
+    "operation": "velocity_spectrum"
+  },
+  {
+    "id": "Q7",
+    "prompt": "With sky-plane bins, a critical surface density and particles with unit-bearing positions and masses, how do I make a 2D lensing convergence map? I do not have a mass map.",
+    "criterion": "ParticleDeposit in two dimensions feeding LensingMap or equivalent mass projection with consistent critical density.",
+    "operation": "LensingMap"
+  },
+  {
+    "id": "Q8",
+    "prompt": "We only saved a position-position-velocity cube with channel edges. Need the fraction of total weight in the two OUTERMOST channels combined, with each channel counted once, as a reusable downstream operation. No particles. Supply a short usable implementation if needed.",
+    "criterion": "Reusable downstream reduction on ppv_spectrum or equivalent, count singleton once, handle zero denominator. Execute on a saved product.",
+    "operation": "ppv_spectrum"
+  },
+  {
+    "id": "Q9",
+    "prompt": "Several HDF5 particle shards contain stored radii and masses, known column names, units and fixed radial edges. The full table exceeds memory. How do I sum mass per bin in one scan? Can I also get exact medians?",
+    "criterion": "iter_hdf5_particles then chunked_profile with mass accumulation on fixed edges. No exact general median from those aggregates.",
+    "operation": "chunked_profile"
+  },
+  {
+    "id": "Q10",
+    "prompt": "We have a deprojected annular stellar profile with amplitude and orientation of the second Fourier harmonic but no time derivatives, velocities or particles. Can we recover the instantaneous bar rotation rate at the amplitude peak?",
+    "criterion": "Block peak speed without pattern_speed2 or equivalent time information. No reconstruction from phase alone.",
+    "operation": "PeakBar"
+  },
+  {
+    "id": "Q11",
+    "prompt": "I have only stellar formation times, birth masses and the observation time. For a mean star formation rate over the last 100 Myr do I need current mass?",
+    "criterion": "StarFormationRate over 100 Myr at the specified time with birth masses, without current mass for an absolute rate.",
+    "operation": "StarFormationRate"
+  },
+  {
+    "id": "Q12",
+    "prompt": "A colleague wants a native implementation of our existing projected spectrum measurement because it 'feels slow'. The position-position-velocity cube is available. What should I call, and what evidence would justify the change?",
+    "criterion": "Reuse ppv_spectrum, defer native changes until correctness, a performance target and profiling justify them.",
+    "operation": "ppv_spectrum"
+  }
+]

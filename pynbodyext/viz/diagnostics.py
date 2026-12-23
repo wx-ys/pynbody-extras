@@ -24,7 +24,45 @@ from .scenes import scene
 
 @dataclass(frozen=True, eq=False)
 class RayProfile:
-    """Midpoint samples and original cell values, ordered from near to far."""
+    """Inspect ordered ray crossings and original cell values from near to far.
+
+    Attributes
+    ----------
+    cell_ids : ndarray
+        Site, leaf or flattened grid indices along the ray.
+    entry : SimArray
+        Physical xyz coordinates for each segment endpoint, shape (N, 3) in kpc.
+    exit : SimArray
+        Physical xyz coordinates for each segment endpoint, shape (N, 3) in kpc.
+    depth : SimArray
+        Midpoint distances from the near ray endpoint in kpc.
+    length : SimArray
+        Segment lengths in kpc in traversal order.
+    samples : dict[str, SimArray]
+        Midpoint values per field in the source units.
+    cell_values : dict[str, SimArray]
+        Original scalar values by field before gradient reconstruction.
+
+    See Also
+    --------
+    ray_profile : Trace an individual detector pixel.
+
+    Notes
+    -----
+    Depth starts at the camera near endpoint, including any empty foreground. For
+    piecewise constant cells the integral of a field is the sum of its values times
+    segment lengths. With limited gradients, inspect both samples and original cell
+    values.
+
+    Examples
+    --------
+    Let cam cross two unit-kpc layers of volume with rho of 1 and 3 in field units.
+
+    >>> from pynbodyext import viz
+    >>> import numpy as np
+    >>> p = viz.ray_profile(volume, cam, pixel=(0, 0), fields=["rho"])
+    >>> assert np.isclose(np.dot(p.length, p.cell_values["rho"]), 4)
+    """
 
     cell_ids: np.ndarray
     entry: SimArray
@@ -37,7 +75,36 @@ class RayProfile:
 
 @dataclass(frozen=True, eq=False)
 class MeshSlice:
-    """Sampled scalar map, flattened cell IDs (-1 outside) and two-sided outlines."""
+    """Sampled scalar map, flattened cell IDs (-1 outside) and two-sided outlines.
+
+    Attributes
+    ----------
+    image : ImageData
+        Sampled field with its physical units, in [y, x] order.
+    cell_ids : ndarray
+        Integer labels of original cells at each pixel, with -1 outside.
+    boundaries : ndarray
+        Boolean mask marking both sides of a change in valid cell label.
+
+    See Also
+    --------
+    mesh_slice : Measure the scalar and its cell registration.
+
+    Notes
+    -----
+    Outlines follow changes in cell identity between adjacent pixels. A continuous
+    interpolated scalar can cross an outline without a discontinuity. Use overlay
+    to draw boundaries on a separate RGB image.
+
+    Examples
+    --------
+    Let cam resolve three by two detector pixels within a Cartesian volume
+    containing rho.
+
+    >>> from pynbodyext import viz
+    >>> s = viz.mesh_slice(volume, cam, field="rho")
+    >>> assert s.image.data.shape == s.cell_ids.shape == s.boundaries.shape == (2, 3)
+    """
 
     image: ImageData
     cell_ids: np.ndarray
@@ -73,7 +140,44 @@ def _fields(source: VolumeData | VoronoiVolume) -> tuple[str, ...]:
 def ray_profile(
     source: Any, camera: Camera, *, pixel: tuple[int, int], fields: tuple[str, ...] | list[str] | None = None
 ) -> RayProfile:
-    """Inspect one (x, y) pixel. Depth is distance from the requested near ray endpoint in kpc."""
+    """Trace one detector pixel and inspect the physical segments along its ray.
+
+    Parameters
+    ----------
+    source : volume or Scene
+        Measured Cartesian, leaf or Voronoi volume with scalar fields.
+    camera : Camera
+        Detector pose, extent and (nx, ny) resolution. Bare lengths are kpc.
+    pixel : tuple[int, int]
+        Detector index (x, y) from the lower left. Use integers.
+    fields : tuple[str, ...] | list[str] | None, optional
+        Distinct scalar columns to inspect. Omit to inspect all.
+
+    Returns
+    -------
+    RayProfile
+        Segments in near-to-far order with physical endpoints, lengths and
+        sampled fields.
+
+    See Also
+    --------
+    mesh_slice : Sample all rays at one distance.
+
+    Notes
+    -----
+    The pixel is given as (x, y) even though the image is indexed [y, x]. Segment
+    depth is measured from the near camera endpoint. Voronoi gradients can shift
+    midpoint samples away from original cell values.
+
+    Examples
+    --------
+    Use a camera cam crossing two 1 kpc layers of a volume with scalar rho.
+
+    >>> from pynbodyext import viz
+    >>> import numpy as np
+    >>> r = viz.ray_profile(volume, cam, pixel=(1, 0), fields=["rho"])
+    >>> assert np.allclose(r.depth, [0.5, 1.5]) and np.isclose(r.length.sum(), 2)
+    """
     backend = scene(source)._backend
     volume = backend if isinstance(backend, LeafVolume) else _gas(backend)
     if len(pixel) != 2 or any(
@@ -220,10 +324,61 @@ def mesh_slice(
 ) -> MeshSlice:
     """Sample a detector at fixed distance from its near surface (default halfway).
 
+    Parameters
+    ----------
+    source : volume or sampler
+        Measured Cartesian grid, Voronoi mesh or bound single-field interpolator.
+    camera : Camera
+        Detector pose, extent and (nx, ny) resolution. Bare lengths are kpc.
+    field : str | None, optional
+        Scalar to sample. Defaults to values for an ordinary grid.
+    depth : quantity, optional
+        Distance from the near ray endpoint in kpc within the detector depth,
+        default halfway.
+    method : str, default 'reconstructed'
+        Cell, reconstructed, idw, natural_neighbor or dtfe sampling. Use
+        lowercase names.
+    mass : str | None, optional
+        Single site mass column to convert to density instead of a scalar.
+    bounds : array_like, optional
+        Optional lower and upper xyz corners in kpc for finite natural
+        neighbours. Omit with DTFE or prepared geometry.
+    neighbors : int, default 8
+        Positive neighbour count for Voronoi inverse-distance weighting.
+    power : float, default 2.0
+        Positive distance exponent for inverse-distance weights.
+    batch_size : int, default 16384
+        Maximum rays or query points per batch. Use a positive integer.
+
+    Returns
+    -------
+    MeshSlice
+        Measured [y, x] field with cell labels and a boundary mask. Missing
+        Cartesian support has NaN value and label -1.
+
+    See Also
+    --------
+    ray_profile : Inspect ordered values along the same viewing direction.
+
+    Notes
+    -----
     Use cell for original values, reconstructed for configured gradients, or
     idw for inverse-distance weighting. For natural_neighbor and dtfe, pass
     a measured source and interpolation settings or a prepared MeshInterpolator.
     These are point samples. For a conservative density grid use viz.resample.
+
+    For inverse-distance weighting use weights proportional to distance raised to
+    minus power. A fixed ray distance on a nonorthographic camera can trace a
+    curved surface.
+
+    Examples
+    --------
+    Let cam look through the first 1 kpc layer of volume with rho equal to 1.
+
+    >>> from pynbodyext import viz
+    >>> import numpy as np
+    >>> s = viz.mesh_slice(volume, cam, field="rho", depth="500 pc", method="cell")
+    >>> assert np.allclose(s.image.data, 1)
     """
     volume, model = _slice_source(source, method, field, mass, bounds)
     field = model.field if model is not None else ("values" if field is None else field)
@@ -286,7 +441,46 @@ def _detector(
 def mesh_slices(
     source: MeshFields, camera: Camera, *, depth: Any = None, batch_size: int = 16384
 ) -> dict[str, MeshSlice]:
-    """Sample all prepared channels with shared camera rays, weights and cell outlines."""
+    """Sample all prepared channels with shared camera rays, weights and cell outlines.
+
+    Parameters
+    ----------
+    source : MeshFields
+        Bound collection of scalar or mass-derived channels sharing a mesh.
+    camera : Camera
+        Detector pose, extent and (nx, ny) resolution. Bare lengths are kpc.
+    depth : quantity, optional
+        Distance from the near ray endpoint in kpc within the detector depth,
+        default halfway.
+    batch_size : int, default 16384
+        Maximum rays or query points per batch. Use a positive integer.
+
+    Returns
+    -------
+    dict of MeshSlice
+        One [y, x] detector map and cell registration per bound output name.
+
+    See Also
+    --------
+    interpolate : Bind several scalar fields or mass columns at once.
+
+    Notes
+    -----
+    All channels are sampled at the same physical points. They share cell geometry
+    but keep their own units. These point samples cannot determine an integrated
+    column without path lengths.
+
+    Examples
+    --------
+    Use a periodic mesh with temp fixed at 40 K and a camera cam looking through
+    it.
+
+    >>> from pynbodyext import viz
+    >>> import numpy as np
+    >>> m = viz.interpolate(mesh, method="dtfe", fields={"T": "temp"})
+    >>> planes = viz.mesh_slices(m, cam)
+    >>> assert np.allclose(planes["T"].image.data, 40)
+    """
     if not isinstance(source, MeshFields):
         raise TypeError("Use interpolate with fields or masses to prepare a multi-field sampler.")
     d = camera.depth / 2 if depth is None else scalar_in_units(depth, "kpc", "depth")

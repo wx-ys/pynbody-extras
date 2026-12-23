@@ -53,15 +53,52 @@ def neighbour_density(
 ) -> dict[str, Any]:
     """Measure k/V or k/A around every row of a galaxy catalogue.
 
+    Parameters
+    ----------
+    positions : array-like or NeighbourEnvironment
+        Finite (N, 3) tracer positions in physical kpc or previously ranked distances.
+    k : int
+        Positive neighbour order, default 5.
+    box_size : scalar, optional
+        Cubic periodic side in kpc. Omit for a nonperiodic query or measured distances.
+    mean_density : scalar, optional
+        Reference number per cubic or square kpc for the overdensity.
+    projection : {'x', 'y', 'z'}, optional
+        Line of sight. Omit for a spherical aperture.
+
+    Returns
+    -------
+    dict
+        Distance in kpc, number_density in kpc^-3 or kpc^-2, mean_density and dimensionless
+        overdensity. An unknown reference gives NaN overdensity.
+
+    See Also
+    --------
+    neighbour_environment : Preselect targets and a distinct neighbour catalogue.
+
+    Notes
+    -----
+    At distance R to the kth neighbour the density is 3k/(4 pi R^3) in space or k/(pi R^2) on a
+    plane. The contrast is density/mean_density - 1. No edge correction is made for a finite
+    nonperiodic survey.
+
     Input is (N,3) in physical kpc or a convertible SimArray. Projection
     drops the named line of sight. The query itself is excluded. Coincident
     neighbours count, but zero radius and insufficient samples give NaN
-    densities. A cubic periodic box supplies a default global number density.
+    densities. In a periodic cube of side L containing N tracers the default
+    mean is N/L**3 in space or N/L**2 in projection.
     Without a box supply mean_density in kpc^-3 (projected kpc^-2) for delta.
 
     Alternatively pass a NeighbourEnvironment with order k already measured.
     Keep the original projection, omit box_size and provide the appropriate
     mean density for the selected reference population and depth.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from pynbodyext.properties import neighbour_density
+    >>> out = neighbour_density([[0, 0, 0], [1, 0, 5]], 1, projection="z")
+    >>> assert np.allclose(out["number_density"], 1 / np.pi)
     """
     check_integer(k, "k")
     if projection not in (None, "x", "y", "z"):
@@ -112,7 +149,45 @@ def _density_from_distance(
 
 @PropertyBase.dataclass
 class NeighbourDensity(PropertyBase[dict[str, Any]]):
-    """Apply neighbour_density to the current selection of tracer positions."""
+    """Apply neighbour_density to the current selection of tracer positions.
+
+    Parameters
+    ----------
+    k : int
+        Positive rank of the neighbour, default five.
+    box_size : scalar or calculator, optional
+        Periodic side in kpc. Omit for open boundaries.
+    mean_density : scalar or calculator, optional
+        Reference number density per cubic or square kpc.
+    projection : str, optional
+        Drop x, y or z for a projected surface density.
+
+    Returns
+    -------
+    dict
+        calc(sim) and calc.run(sim).value return distance in kpc, number_density, mean_density and
+        dimensionless overdensity per tracer.
+
+    See Also
+    --------
+    neighbour_density : Use aligned positions directly or reuse ranked distances.
+
+    Notes
+    -----
+    Each selected position contributes one tracer regardless of mass. At kth distance r, divide
+    k by 4 pi r^3 / 3 or by pi r^2 in projection. Zero r and insufficient neighbours give NaN
+    densities.
+
+    Examples
+    --------
+    Use a gas snapshot named gas with two particles on the x axis at
+    0 and 1 kpc. Their masses are 1 and 2 Msol, temperatures 10000 K,
+    densities equal, x velocities +3 and -3 km/s and IDs consecutive.
+
+    >>> from pynbodyext.properties import NeighbourDensity
+    >>> env = NeighbourDensity(k=1)(gas)
+    >>> assert list(env["distance"]) == [1, 1]
+    """
 
     signature_name = "pynbodyext.properties.NeighbourDensity"
 
@@ -122,6 +197,7 @@ class NeighbourDensity(PropertyBase[dict[str, Any]]):
     projection: str | None = Param.static(default=None, kw_only=True)
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Estimate tracer density and overdensity from the distance to each tracer's kth neighbour."""
         return neighbour_density(
             sim["pos"],
             params.k,
@@ -135,8 +211,44 @@ class NeighbourDensity(PropertyBase[dict[str, Any]]):
 class CenterOffset(PropertyBase[dict[str, Any]]):
     """Offset from the potential minimum (or supplied kpc point) to peak gas density.
 
+    Parameters
+    ----------
+    reference : vector or calculator, optional
+        Reference position in kpc. Omit to use the selected minimum of stored phi.
+    scale : scalar or calculator, optional
+        Positive normalizing length in kpc.
+    box_size : scalar or calculator, optional
+        Periodic cubic side length in kpc.
+    density_field : str
+        Gas density field convertible to g/cm^3, default rho.
+
+    Returns
+    -------
+    dict
+        calc(sim) and calc.run(sim).value return center, peak, offset and distance in kpc and
+        optionally normalized_distance. Without gas the peak and offset are NaN.
+
+    See Also
+    --------
+    SatelliteEnvironment : Sample ambient gas at a chosen position.
+
+    Notes
+    -----
+    Subtract the reference from the position of maximum gas density and take the norm after
+    applying any minimum-image correction.
+
     Ties use the first particle in selection order. The optional scale
     normalizes the Euclidean separation. All bare lengths are physical kpc.
+
+    Examples
+    --------
+    Use a gas snapshot named gas with two particles on the x axis at
+    0 and 1 kpc. Their masses are 1 and 2 Msol, temperatures 10000 K,
+    densities equal, x velocities +3 and -3 km/s and IDs consecutive.
+
+    >>> from pynbodyext.properties import CenterOffset
+    >>> result = CenterOffset(reference=(1., 0., 0.), scale=2.)(gas)
+    >>> assert float(result["normalized_distance"]) == 0.5
     """
 
     signature_name = "pynbodyext.properties.CenterOffset"
@@ -147,6 +259,7 @@ class CenterOffset(PropertyBase[dict[str, Any]]):
     density_field: str = Param.static(default="rho", kw_only=True)
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Measure the separation between the gas density peak and the supplied centre or potential minimum."""
         center = peak = np.full(3, np.nan)
         if params.reference is not None:
             center = _vector(params.reference, "reference")
@@ -174,7 +287,37 @@ class CenterOffset(PropertyBase[dict[str, Any]]):
 
 
 def stripping_pressure(gas_surface_density: SimArray, stellar_surface_density: SimArray) -> SimArray:
-    """Thin stellar sheet estimate 2 pi G Sigma_gas Sigma_star, face-on."""
+    """Thin stellar sheet estimate 2 pi G Sigma_gas Sigma_star, face-on.
+
+    Parameters
+    ----------
+    gas_surface_density : SimArray
+        Finite gas column mass per area in a face-on aperture.
+    stellar_surface_density : SimArray
+        Nonnegative stellar surface density in matching apertures.
+
+    Returns
+    -------
+    SimArray
+        Restoring pressure in dyn/cm^2 over the broadcast shape.
+
+    See Also
+    --------
+    SatelliteEnvironment : Compare this estimate with the measured ram pressure.
+
+    Notes
+    -----
+    Multiply gas column mass by the vertical field 2 pi G Sigma_star of an ideal thin stellar
+    sheet. The approximation omits disc thickness and additional gravitational components.
+
+    Examples
+    --------
+    >>> from pynbody.array import SimArray
+    >>> from pynbodyext.properties import stripping_pressure
+    >>> sigma = SimArray([0., 1.], "g cm^-2")
+    >>> pressure = stripping_pressure(sigma, sigma)
+    >>> assert pressure[0] == 0 and pressure[1] > 0
+    """
     gas, star = (
         np.asarray(field.in_units("g cm^-2"), dtype=float) for field in (gas_surface_density, stellar_surface_density)
     )
@@ -197,12 +340,54 @@ _AMBIENT = {
 class SatelliteEnvironment(PropertyBase[dict[str, Any]]):
     """Sample gas in [inner_radius, radius) around one moving object.
 
+    Parameters
+    ----------
+    radius : scalar or calculator
+        Exclusive outer radius in physical kpc.
+    inner_radius : scalar or calculator
+        Inclusive inner radius in kpc, default zero.
+    position : vector or calculator
+        Target xyz position in kpc, default origin.
+    velocity : vector or calculator
+        Target xyz velocity in km/s, default zero.
+    box_size : scalar or calculator, optional
+        Periodic box length in kpc.
+    restoring_pressure : scalar or calculator, optional
+        Positive pressure in dyn/cm^2 for a stripping ratio.
+    temperature_field : str
+        Gas temperature column in convertible units, default temp.
+
+    Returns
+    -------
+    dict
+        calc(sim) and calc.run(sim).value give count, density, temperature, velocities and
+        ram_pressure in dyn/cm^2. Empty or zero-mass samples have undefined gas properties.
+
+    See Also
+    --------
+    stripping_pressure : Supply an approximate restoring pressure.
+
+    Notes
+    -----
+    Supply gas pos, vel, mass, positive rho and temperature. Estimate rho_eff = sum(m) /
+    sum(m/rho) and P_ram = rho_eff * |velocity - gas_velocity|^2 in cgs.
+
     Supply a common frame in physical kpc and km/s or convertible units.
     Select host gas, excluding bound satellite material as appropriate.
     Density is mass over occupied particle volume, temperature and bulk
     velocity are mass weighted. Relative velocity is target minus gas.
     The optional restoring pressure is in dyn/cm². A ratio above one is
     a stripping criterion, not a mass-loss rate.
+
+    Examples
+    --------
+    Use a gas snapshot named gas with two particles on the x axis at
+    0 and 1 kpc. Their masses are 1 and 2 Msol, temperatures 10000 K,
+    densities equal, x velocities +3 and -3 km/s and IDs consecutive.
+
+    >>> from pynbodyext.properties import SatelliteEnvironment
+    >>> sample = SatelliteEnvironment(2.)(gas)
+    >>> assert sample["count"] == 2 and float(sample["gas_velocity"][0]) == -1
     """
 
     signature_name = "pynbodyext.properties.SatelliteEnvironment"
@@ -216,6 +401,7 @@ class SatelliteEnvironment(PropertyBase[dict[str, Any]]):
     temperature_field: str = Param.static(default="temp", kw_only=True)
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Measure local gas density, relative motion and ram pressure around the moving satellite."""
         outer = _positive(params.radius, "radius")
         inner = params.inner_radius
         if np.ndim(inner) or not 0 <= inner < outer:
@@ -265,10 +451,54 @@ def orbit_environment(
 ) -> dict[str, Any]:
     """Sample one trajectory row in matching frames without interpolating gaps.
 
+    Parameters
+    ----------
+    tracks : ParticleTrajectories
+        Positions and velocities in a fixed frame convention.
+    snapshots : mapping or callable
+        Gas snapshots by number in the matching frame.
+    radius : scalar
+        Exclusive sampling radius in kpc.
+    query_index : int
+        Zero-based track row, default first.
+    inner_radius : scalar
+        Inclusive inner exclusion boundary in kpc, default zero.
+    box_size : scalar, optional
+        Common periodic side length in kpc.
+    temperature_field : str
+        Gas temperature field, default temp.
+
+    Returns
+    -------
+    dict
+        Snapshot-ordered count, gas properties, relative velocities and ram pressure with reasons
+        marking unavailable samples.
+
+    See Also
+    --------
+    trajectory_environment : Sample all track rows by local interpolation.
+
+    Notes
+    -----
+    Each observed position and velocity feeds SatelliteEnvironment. Its density uses occupied
+    volume, and ram pressure uses the squared target speed relative to mass-weighted gas motion.
+
     Supply a snapshot mapping or a loader returning a gas view or None.
     Bare lengths use kpc. One snapshot is requested at a time. The output
     keeps the trajectory's snapshot order and distinguishes absent targets,
     unavailable gas inputs, empty shells and shells with no gas mass.
+
+    Examples
+    --------
+    Use a gas snapshot named gas with two particles on the x axis at
+    0 and 1 kpc. Their masses are 1 and 2 Msol, temperatures 10000 K,
+    densities equal, x velocities +3 and -3 km/s and IDs consecutive.
+
+    The ParticleSample value frame holds one target at the origin.
+
+    >>> from pynbodyext.properties import orbit_environment, particle_trajectories
+    >>> result = orbit_environment(particle_trajectories({1: frame}), {1: gas}, 2)
+    >>> assert result["count"][0] == 2 and result["reasons"][0] is None
     """
     check_integer(query_index, "query_index", minimum=0)
     if query_index >= len(tracks.ids):

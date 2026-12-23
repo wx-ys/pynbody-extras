@@ -8,6 +8,8 @@ reviews below explain how those contracts evolved. Check the status of each
 [architecture decision](../adr/) before applying a proposal. Work item status
 comes from `docs/work/<ID>/meta.json`.
 
+[Progressive disclosure proposal](../adr/0059-progressive-disclosure.md) · [API evidence](../agent/audit.md)
+
 ## Find the owner of a change
 
 | Area | Implementation and tests | Decisions and evidence |

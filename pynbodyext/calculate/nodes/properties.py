@@ -123,6 +123,45 @@ class PropertyBase(RuntimeCalculatorBase[TProp, TProp], Generic[TProp], ABC):
 
     Subclasses usually implement :meth:`calculate`; the framework wraps it in
     the standard execution context and records a ``calculate`` phase.
+
+    Parameters
+    ----------
+    name : str, optional
+        Display label for the calculator.
+    record_policy : RecordPolicy, optional
+        Controls what is retained in the execution record.
+    default_options : RunOptions, optional
+        Default settings for evaluation.
+
+    Returns
+    -------
+    object
+        A concrete subclass returns its measured value under .run(sim).value.
+
+    See Also
+    --------
+    PostprocessorBase : Reuse an available result without reading particles.
+    Pipeline : Evaluate several outputs with shared prerequisites.
+
+    Notes
+    -----
+    Implement calculate(sim, params) against the active view. Keep configuration
+    explicit. The example counts strictly positive masses with the statistic
+    sum_i 1[m_i > 0]. Register reusable types in importable modules for replay.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> sim = pynbody.new(star=3)
+    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+    >>> sim["pos"][:, 0] = [0., 1., 3.]
+    >>> sim["mass"][:] = [1., 2., 3.]
+    >>> from pynbodyext.calculate import PropertyBase
+    >>> @PropertyBase.dataclass
+    ... class PositiveMassCount(PropertyBase[int]):
+    ...     def calculate(self, sim, params=None):
+    ...         return int((sim["mass"] > 0).sum())
+    >>> assert PositiveMassCount()(sim) == 3
     """
 
     node_kind = BuiltinKinds.PROPERTY

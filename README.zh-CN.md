@@ -18,6 +18,7 @@
 | 目标 | 文件与目录 |
 | --- | --- |
 | 开始分析 | [快速开始](#快速开始)、[可运行示例](examples/README.zh-CN.md)、[科学分析指南](docs/README.zh-CN.md) |
+| 用智能体规划分析 | [`pynbodyext.disclose()`](docs/agent/disclosure.zh-CN.md)、[任务导航](docs/agent/README.zh-CN.md)、[恒星棒分析](docs/agent/bars.zh-CN.md)、[API 审计](docs/agent/audit.zh-CN.md) |
 | 查找物理量或扩展功能 | [Python 包](pynbodyext/README.zh-CN.md)、[按主题查找测量](pynbodyext/properties/README.zh-CN.md)、[C++ 内核](cpp/README.zh-CN.md) |
 | 理解设计 | [术语与契约](CONTEXT.zh-CN.md)、[架构](docs/design/architecture.zh-CN.md)、[决策记录](docs/adr/) |
 | 修改和验证代码 | [维护指南](AGENTS.zh-CN.md)、[测试](tests/README.zh-CN.md)、[性能测量](benchmarks/README.zh-CN.md)、[维护脚本](scripts/README.zh-CN.md) |

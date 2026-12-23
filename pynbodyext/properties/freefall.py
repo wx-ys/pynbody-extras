@@ -20,6 +20,33 @@ __all__ = ["FreeFallProfile"]
 class FreeFallProfile(PropertyBase[dict[str, Any]]):
     """Measure free-fall times using all selected gravitating families.
 
+    Parameters
+    ----------
+    radial_edges : sequence or calculator, optional
+        Increasing nonnegative shell edges in position units or labelled lengths.
+    boundary : {"strict", "inclusive"}, keyword-only, default strict
+        Exclude or include matter at the evaluation radius.
+    definition : {"mean_density", "local"}, keyword-only, default mean_density
+        Time convention given below.
+    cooling_time_field : str or GasSpeciesField, keyword-only, optional
+        Cooling times, exclusive with a loss rate.
+    cooling_rate_field : str or GasSpeciesField, keyword-only, optional
+        Specific energy loss rate, positive for cooling.
+    thermal_field : str, keyword-only, default u
+        Stored gas specific internal energy field.
+
+    Returns
+    -------
+    dict
+        ``.run(sim).value`` contains enclosed_mass in Msol and free_fall_time in Gyr
+        per particle or per shell midpoint.
+
+    See Also
+    --------
+    HaloEquilibrium : Compare pressure support with the same enclosed gravity.
+
+    Notes
+    -----
     Center and unwrap the halo first. The default mean_density convention
     uses sqrt(3 pi / (32 G rho_bar)) for the mean enclosed density. local
     uses sqrt(2 r³ / (G M)) as in HaloEquilibrium. strict counts M(<r),
@@ -40,6 +67,15 @@ class FreeFallProfile(PropertyBase[dict[str, Any]]):
     ratio_of_means divides the mass-weighted means. paired_mass records
     that common sample. Undefined averages are NaN. Outputs use physical
     kpc, Msol and Gyr.
+
+    Examples
+    --------
+    Use four stars of 1e7 Msol, two at 1 kpc and two at 3 kpc. Include tied radii.
+
+    >>> from pynbodyext.properties import FreeFallProfile
+    >>> import numpy as np
+    >>> out = FreeFallProfile(boundary="inclusive")(stars)
+    >>> assert np.allclose(out["enclosed_mass"], [2e7, 2e7, 4e7, 4e7])
     """
 
     signature_name = "pynbodyext.properties.FreeFallProfile"
@@ -58,9 +94,11 @@ class FreeFallProfile(PropertyBase[dict[str, Any]]):
         _check_names(self.thermal_field)
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
+        """Resolve optional shell boundaries for the free-fall profile in the active position units."""
         return resolve_shell_params(runtime, super().resolve_params(runtime))
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Evaluate enclosed mass and free-fall time at particle radii or shell midpoints."""
         result = evaluate(sim, params, params.radial_edges)
         if params.radial_edges is not None:
             result["profile_definition"] = {

@@ -17,6 +17,18 @@ import tarfile
 import zipfile
 from importlib import machinery
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+
+DISCLOSURE = "pynbodyext/_disclosure.json.gz"
+
+
+def _check_guide_paths(names: Iterable[str]) -> None:
+    """Ship the compressed index once and leave raw guide and audit files in the checkout."""
+    assets = [n for n in names if n.startswith("pynbodyext/") and n.endswith((".md", ".json", ".csv", ".gz"))]
+    assert assets == [DISCLOSURE], f"expected only {DISCLOSURE} as documentation data, found {assets}"
 
 
 def full_wheel(path: Path) -> dict:
@@ -53,7 +65,11 @@ def core_sdist(sdist: Path, source: Path) -> int:
         assert {"cpp/gravity/octree.hpp", "cpp/image/scatter.hpp"} <= members.keys()
         css = "pynbodyext/calculate/display.css"
         assert {css, "pynbodyext/py.typed", "setup.py", "pyproject.toml", "README.md", "LICENSE"} <= members.keys()
-        assert b".pynbodyext-calc-card" in archive.extractfile(members[css]).read()
+        theme = archive.extractfile(members[css])
+        assert theme and b".pynbodyext-calc-card" in theme.read()
+        _check_guide_paths(name.partition("/")[2] for name in archive.getnames())
+        guide = archive.extractfile(members[DISCLOSURE])
+        assert guide and guide.read() == (source / DISCLOSURE).read_bytes()
         assert not any(n.endswith((".so", ".pyd")) or "/.venv/" in n or "/testdata/" in n for n in members.values())
     return len(required)
 
@@ -79,12 +95,14 @@ def pair(core: Path, full: Path, sdist: Path, source: Path) -> dict:
         css = "pynbodyext/calculate/display.css"
         assert "pynbodyext/py.typed" in imports
         assert b".pynbodyext-calc-card" in wheel.read(css)
+        _check_guide_paths(names)
+        assert wheel.read(DISCLOSURE) == (source / DISCLOSURE).read_bytes()
         message = email.message_from_bytes(wheel.read(next(n for n in names if n.endswith("/METADATA"))))
         assert message["Name"] == "pynbodyext-core" and message["Version"] == result["version"]
         assert message["Requires-Python"] == ">=3.11"
         deps = [Requirement(r) for r in message.get_all("Requires-Dist", [])]
         assert not any(r.name.lower() in {"sqlalchemy", "psycopg", "psycopg-binary"} and r.marker is None for r in deps)
-        assert any(r.name.lower() == "sqlalchemy" and r.marker.evaluate({"extra": "store"}) for r in deps)
+        assert any(r.name.lower() == "sqlalchemy" and r.marker and r.marker.evaluate({"extra": "store"}) for r in deps)
         postgres = [r for r in deps if r.marker and r.marker.evaluate({"extra": "postgres"})]
         assert any(r.name.lower() == "sqlalchemy" for r in postgres)
         assert any(r.name.lower() == "psycopg" and r.extras == {"binary"} and str(r.specifier) == ">=3.1"
@@ -95,9 +113,20 @@ def pair(core: Path, full: Path, sdist: Path, source: Path) -> dict:
             "sha256": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (core, full, sdist)}}
 
 
+def _check_installed_resources() -> None:
+    import importlib.resources
+
+    from pynbodyext import disclose
+
+    package = importlib.resources.files("pynbodyext")
+    assert package.joinpath("py.typed").is_file()
+    assert importlib.resources.files("pynbodyext.calculate").joinpath("display.css").is_file()
+    assert package.joinpath(Path(DISCLOSURE).name).is_file()
+    assert disclose("docs/agent/bars.md")["sections"]
+
+
 def probe(mode: str, native_mode: str) -> dict:
     import importlib.metadata
-    import importlib.resources
     import importlib.util
     import warnings
 
@@ -112,8 +141,7 @@ def probe(mode: str, native_mode: str) -> dict:
     assert not package.is_relative_to(Path(__file__).resolve().parents[1]), package
     assert package.is_relative_to(Path(sys.prefix).resolve()), package
     assert importlib.metadata.version("pynbodyext-core") == pynbodyext.__version__
-    assert importlib.resources.files("pynbodyext").joinpath("py.typed").is_file()
-    assert importlib.resources.files("pynbodyext.calculate").joinpath("display.css").is_file()
+    _check_installed_resources()
     if mode == "core":
         assert importlib.util.find_spec("sqlalchemy") is None
         assert not any(n == "pynbodyext.orm" or n.startswith("pynbodyext.orm.") for n in sys.modules)

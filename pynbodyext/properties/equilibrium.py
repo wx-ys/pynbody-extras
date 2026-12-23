@@ -19,6 +19,39 @@ __all__ = ["HaloEquilibrium"]
 class HaloEquilibrium(PropertyBase[dict[str, np.ndarray]]):
     """Compare pressure support with the gravity of all selected particles.
 
+    Parameters
+    ----------
+    radial_edges : sequence or calculator
+        Increasing nonnegative shell edges in position units or labelled lengths.
+    cosmic_baryon_fraction : float, keyword-only
+        Positive cosmic baryonic share of total matter.
+    pressure_field : str, keyword-only, optional
+        Thermal pressure field in physical units.
+    mean_molecular_weight : float, keyword-only, optional
+        Mean particle mass in proton masses.
+    temperature_field : str, keyword-only, default temp
+        Gas temperature field convertible to K.
+    gamma : float, keyword-only, default 1.6666666666666667
+        Adiabatic index greater than one.
+    thermal_field : str, keyword-only, default u
+        Stored gas specific internal energy field.
+    cooling_time_field : str or GasSpeciesField, keyword-only, optional
+        Cooling times, exclusive with a loss rate.
+    cooling_rate_field : str or GasSpeciesField, keyword-only, optional
+        Specific energy loss rate, positive for cooling.
+
+    Returns
+    -------
+    dict
+        ``.run(sim).value`` contains enclosed_mass in Msol, baryon_retention and
+        midpoint hydrostatic_mass per radial interval.
+
+    See Also
+    --------
+    FreeFallProfile : Choose a separate collapse time convention.
+
+    Notes
+    -----
     Centre and unwrap the halo before measurement. Supply the cosmological
     baryon fraction explicitly. Each half-open shell uses the position
     units of the snapshot for bare radial_edges. The enclosed masses,
@@ -43,6 +76,15 @@ class HaloEquilibrium(PropertyBase[dict[str, np.ndarray]]):
     Cooling inputs accept a field name or a matching GasSpecies.field.
     Results use physical kpc, Msol and Gyr. Empty bins have zero gas mass.
     Missing gradients, zero-weight means and zero denominators yield NaN.
+
+    Examples
+    --------
+    Let sim contain only stars and gas within 4 kpc, with gas rho and specific energy u.
+
+    >>> from pynbodyext.properties import HaloEquilibrium
+    >>> import numpy as np
+    >>> out = HaloEquilibrium(["0 kpc", "4 kpc"], cosmic_baryon_fraction=0.16)(sim)
+    >>> assert np.isclose(out["baryon_retention"][0], 6.25)
     """
 
     signature_name = "pynbodyext.properties.HaloEquilibrium"
@@ -63,7 +105,9 @@ class HaloEquilibrium(PropertyBase[dict[str, np.ndarray]]):
         validate_equilibrium(self)
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
+        """Resolve halo equilibrium profile edges in the snapshot's position units."""
         return resolve_shell_params(runtime, super().resolve_params(runtime))
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, np.ndarray]:
+        """Compare enclosed mass and baryon retention with hydrostatic mass estimates in radial intervals."""
         return measure_equilibrium(sim, params, params.radial_edges)

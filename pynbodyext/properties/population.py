@@ -37,7 +37,40 @@ def _log_mass(mass: ArrayLike) -> np.ndarray:
 
 @dataclass(frozen=True, slots=True, eq=False)
 class MassFunction:
-    """Counts and weighted comoving number densities per dex of log10(M/Msol)."""
+    """Counts and weighted comoving number densities per dex of log10(M/Msol).
+
+    Attributes
+    ----------
+    log_edges : ndarray
+        Bin boundaries in log10(M/Msol).
+    counts : ndarray
+        Unweighted object count per mass bin.
+    density : SimArray
+        Weighted abundance in comoving Mpc⁻³ per dex.
+    volume_mpc3 : float
+        Comoving volume in Mpc³ used for normalization.
+    missing : int
+        Rows with unavailable mass.
+    zero_mass : int
+        Rows with exactly zero mass.
+    outside : int
+        Positive masses beyond the supplied bins.
+
+    See Also
+    --------
+    mass_function : Bin positive masses and apply selection weights.
+
+    Notes
+    -----
+    Integrating density over log mass and multiplying by volume recovers the in-range sum of
+    weights. It recovers the raw count only for unit weights or an equivalent sum.
+
+    Examples
+    --------
+    >>> from pynbodyext.properties import mass_function
+    >>> bins = mass_function([0, 1e8, 1e12], [8, 10], volume_mpc3=2)
+    >>> assert (bins.zero_mass, bins.outside, float(bins.density[0])) == (1, 1, 0.25)
+    """
 
     log_edges: np.ndarray
     counts: np.ndarray
@@ -53,11 +86,44 @@ def mass_function(
 ) -> MassFunction:
     """Estimate dN/(dV dlog10 M) for a sample with known effective comoving volume.
 
+    Parameters
+    ----------
+    mass : array-like
+        One linear mass per object in solar masses, or a convertible array.
+    log_edges : array-like
+        Increasing boundaries in log10(M/Msol).
+    volume_mpc3 : scalar
+        Positive effective comoving volume in cubic Mpc.
+    weights : array-like, optional
+        Nonnegative row weights, default one.
+
+    Returns
+    -------
+    MassFunction
+        Raw counts, weighted density in Mpc^-3 per dex, and separate zero_mass, outside and missing
+        counts.
+
+    See Also
+    --------
+    stratified_sample : Supply weights for a stratified subsample.
+
+    Notes
+    -----
+    For bin i, density_i = sum(weights_i) / (volume_mpc3 * width_i) using each actual
+    logarithmic width. Raw counts retain the observed sample size.
+
     Bare masses are in Msol, volume in comoving Mpc^3. The caller supplies
     any required scale-factor and selection corrections. Optional inverse
     sampling probabilities multiply counts only in the density estimate.
     Bins are left-closed and include the final right edge. Zero mass,
     missing mass and positive out-of-range mass are counted separately.
+
+    Examples
+    --------
+    >>> from pynbodyext.properties import mass_function
+    >>> mf = mass_function([1e8, 1e9, 1e11], [8, 9, 11], volume_mpc3=2, weights=[1, 2, 4])
+    >>> assert list(mf.counts) == [1, 2]
+    >>> assert float(mf.density[1]) == 1.5
     """
     if np.ma.is_masked(volume_mpc3):
         raise ValueError("volume_mpc3 cannot be masked.")
@@ -90,7 +156,36 @@ def mass_function(
 
 @dataclass(frozen=True, slots=True, eq=False)
 class ConditionalPercentiles:
-    """Percentile-by-bin values, population with valid x and count with valid x and y."""
+    """Percentile-by-bin values, population with valid x and count with valid x and y.
+
+    Attributes
+    ----------
+    edges : ndarray
+        Bin boundaries in the conditioning variable's units.
+    percentiles : tuple of float
+        Requested levels in percent.
+    values : ndarray
+        Response values in level-by-bin order, NaN for empty samples.
+    population : ndarray
+        Rows assigned by the conditioning variable alone.
+    counts : ndarray
+        Assigned rows with a finite response.
+
+    See Also
+    --------
+    conditional_percentiles : Estimate the conditional distribution of a response.
+
+    Notes
+    -----
+    The difference population − counts measures missing responses within each bin. Percentiles
+    assign equal weight to finite rows.
+
+    Examples
+    --------
+    >>> from pynbodyext.properties import conditional_percentiles
+    >>> stats = conditional_percentiles([1, 1], [4., float("nan")], [0, 2], percentiles=[50])
+    >>> assert stats.values[0, 0] == 4 and stats.population[0] - stats.counts[0] == 1
+    """
 
     edges: np.ndarray
     percentiles: tuple[float, ...]
@@ -120,8 +215,40 @@ def conditional_percentiles(
 ) -> ConditionalPercentiles:
     """Summarize y in bins of x, preserving units and ignoring masked or nonfinite measurements.
 
+    Parameters
+    ----------
+    x : array-like
+        One binning coordinate per object.
+    y : array-like
+        Row-aligned scalar response.
+    edges : array-like
+        Increasing boundaries in the units of x.
+    percentiles : iterable of float
+        Levels in [0, 100], default 16, 50 and 84.
+
+    Returns
+    -------
+    ConditionalPercentiles
+        Values by level and bin in y units, with population and finite-pair counts. Empty bins have
+        NaN values.
+
+    See Also
+    --------
+    stratified_sample : Draw objects in matching strata.
+
+    Notes
+    -----
+    For N finite responses in a bin, interpolate the sorted sample at zero-based index (N - 1)
+    p/100. The percentile spread describes the population, without estimating sampling errors.
+
     Supply edges in x units or as a compatible SimArray. The last edge
     is included. Linear sample percentiles give each object equal weight.
+
+    Examples
+    --------
+    >>> from pynbodyext.properties import conditional_percentiles
+    >>> s = conditional_percentiles([1, 1, 2], [2., 4., float("nan")], [0, 2], percentiles=[50])
+    >>> assert s.values[0, 0] == 3 and s.population[0] == 3 and s.counts[0] == 2
     """
     bounds, axis = _axis(edges, _unit(x) or "1")
     index, _ = axis.assign(_array(x, "x"))
@@ -137,7 +264,40 @@ def conditional_percentiles(
 
 @dataclass(frozen=True, slots=True, eq=False)
 class StarFormingSequence:
-    """Binned log10(sSFR / yr^-1), row-aligned offsets and per-bin quenched fractions."""
+    """Binned log10(sSFR / yr^-1), row-aligned offsets and per-bin quenched fractions.
+
+    Attributes
+    ----------
+    log_edges : ndarray
+        Stellar mass bin edges in log10(M/Msol).
+    log_ssfr : ndarray
+        Median log specific rate per reference bin, NaN for insufficient calibration.
+    reference_counts : ndarray
+        Finite reference sample size per bin.
+    offset_dex : ndarray
+        Log rate minus reference median per input row, NaN when unavailable.
+    counts : ndarray
+        Usable rows per bin, including measured zero rates.
+    quenched : ndarray
+        Rows strictly below the offset threshold in each bin.
+    quenched_fraction : ndarray
+        Quenched count divided by usable count, NaN when empty.
+
+    See Also
+    --------
+    star_forming_sequence : Estimate a baseline from a reference selection.
+
+    Notes
+    -----
+    A measured zero star formation rate gives a negative infinite offset in a calibrated bin.
+    Missing measurements are excluded from the denominator.
+
+    Examples
+    --------
+    >>> from pynbodyext.properties import star_forming_sequence
+    >>> s = star_forming_sequence([1e9, 1e9], [1., 0.], [8, 10])
+    >>> assert s.log_ssfr[0] == -9 and s.offset_dex[1] == -float("inf")
+    """
 
     log_edges: np.ndarray
     log_ssfr: np.ndarray
@@ -159,12 +319,48 @@ def star_forming_sequence(
 ) -> StarFormingSequence:
     """Measure offsets from a specified sample's median log specific SFR at fixed stellar mass.
 
+    Parameters
+    ----------
+    mass : array-like
+        Stellar mass in solar masses per object.
+    sfr : array-like
+        Aligned SFR in solar masses per year.
+    log_edges : array-like
+        Stellar mass edges in log10(M/Msol).
+    reference : array-like of bool, optional
+        Reference population mask for the median.
+    min_count : int
+        Minimum reference count per bin, default one.
+    quenched_below : float
+        Strict offset threshold in dex, default -1.
+
+    Returns
+    -------
+    StarFormingSequence
+        Binned baseline and reference counts, offsets per row and quenched counts and fractions per
+        bin.
+
+    See Also
+    --------
+    conditional_percentiles : Estimate other quantiles for a chosen reference.
+
+    Notes
+    -----
+    Subtract the reference median of log10(SFR/M) in each mass bin from each galaxy's own log
+    specific rate.
+
     Bare mass and SFR are in Msol and Msol/yr. Use a boolean reference mask
     for an independently selected star-forming sample. The default uses all
     positive SFRs. Each bin needs at least min_count such reference objects.
     In calibrated bins a true zero SFR has offset -inf and is quenched.
     Missing values, zero masses and uncalibrated bins have NaN offsets and
     are excluded from the denominator. The dex threshold is strict.
+
+    Examples
+    --------
+    >>> from pynbodyext.properties import star_forming_sequence
+    >>> seq = star_forming_sequence([1e9, 1e9], [1., 0.], [8, 10])
+    >>> assert seq.offset_dex[0] == 0 and seq.quenched_fraction[0] == 0.5
     """
     minimum = as_integer(min_count, "min_count")
     threshold = _number(quenched_below, None, "quenched_below")
@@ -195,7 +391,46 @@ def star_forming_sequence(
 
 @dataclass(frozen=True, slots=True, eq=False)
 class ProfileStack:
-    """Equal-object percentiles and counts on a shared radial grid, retaining study receipts."""
+    """Equal-object percentiles and counts on a shared radial grid, retaining study receipts.
+
+    Attributes
+    ----------
+    edges : ndarray
+        Shared radial boundaries in output radius units.
+    temperature_cuts : SimArray or None
+        Phase boundaries for temperature-resolved measurements.
+    percentiles : tuple of float
+        Requested levels in percent.
+    values : ndarray
+        Percentiles by level, optional mass bin, radial bin and trailing field dimensions.
+    counts : ndarray
+        Finite contributing objects on the same grid without the level dimension.
+    population : int
+        Total input rows including missing profiles.
+    refs : tuple
+        Original result reference or None for each input row.
+    log_edges : ndarray or None
+        Optional grouping boundaries in log10(M/Msol).
+    mass_counts : ndarray or None
+        Objects in each mass group before requiring profiles.
+
+    See Also
+    --------
+    stack_profiles : Bring compatible radial profiles to a common grid.
+
+    Notes
+    -----
+    Every available object contributes equally within a cell. Compare counts with mass_counts to
+    detect radius-dependent coverage.
+
+    Examples
+    --------
+    >>> from pynbodyext.properties import stack_profiles
+    >>> rows = [{"radial_edges": [0, 1, 2], "T": [2., 4.]},
+    ...         {"radial_edges": [0, 1, 2], "T": [4., 6.]}]
+    >>> s = stack_profiles(rows, "T", percentiles=[50])
+    >>> assert s.counts.tolist() == [2, 2] and s.values[0, 1] == 5
+    """
 
     edges: np.ndarray
     temperature_cuts: SimArray | None
@@ -359,6 +594,41 @@ def stack_profiles(
 ) -> ProfileStack:
     """Stack comparable radial measurements without interpolation.
 
+    Parameters
+    ----------
+    profiles : iterable or StudyTable
+        Aligned radial observations, with None for absent profiles.
+    field : str
+        Radial column to compare.
+    label : str, optional
+        Column name when using a study.
+    scales_kpc : array-like, optional
+        Positive scale lengths for normalized radii.
+    percentiles : iterable of float
+        Output levels in percent, default 16, 50 and 84.
+    mass : array-like or str, optional
+        Linear masses in Msol or study mass column.
+    log_edges : array-like, optional
+        Mass group boundaries in log10(M/Msol).
+    coarsen_to : array-like, optional
+        New boundaries selected from the measured edges.
+    weight_field : str, optional
+        Original weight totals for merging a linear mean.
+
+    Returns
+    -------
+    ProfileStack
+        Percentiles, counts and common boundaries with optional mass groups. Empty cells are NaN.
+
+    See Also
+    --------
+    align_results : Include explicit epoch coordinates before stacking.
+
+    Notes
+    -----
+    When coarsening means, combine complete shells using sum(w*x)/sum(w) within each object.
+    Then give equal weight to each object's valid value.
+
     Accept one Study column (label required) or an iterable of radial bins
     or result dictionaries. Use None for an unavailable profile. Radii are
     in kpc unless divided by a positive radius per input row, e.g. R200.
@@ -376,6 +646,14 @@ def stack_profiles(
     means also specify the field of original per-bin weight totals. Each
     object's bins are combined before computing equal-object percentiles.
     For ratios or log abundances recompute from the underlying totals.
+
+    Examples
+    --------
+    >>> from pynbodyext.properties import stack_profiles
+    >>> rows = [{"radial_edges": [0, 1, 2], "T": [2., 4.]},
+    ...         {"radial_edges": [0, 1, 2], "T": [4., 6.]}]
+    >>> s = stack_profiles(rows, "T", percentiles=[50])
+    >>> assert s.values.tolist() == [[3, 5]]
     """
     rows, refs = _profiles(profiles, label)
     levels = _levels(percentiles)

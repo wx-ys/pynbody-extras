@@ -120,6 +120,40 @@ def _spectral_sum_python(
 class PPVCube(PropertyBase[dict[str, Any]]):
     """Deposit an optically thin line onto Cartesian pixels and velocity channels.
 
+    Select particles with positions and velocities in a common frame. The example
+    uses unit solar masses.
+
+    Parameters
+    ----------
+    bins : BinND
+        Two Cartesian axes perpendicular to the line of sight.
+    velocity_edges : sequence
+        Increasing channel boundaries, bare in km/s.
+    weight_field : str, default "mass"
+        Extensive particle weight to deposit.
+    emissivity_field : str, optional
+        Volume emissivity in erg/s/cm³ for luminosity weights.
+    systemic_velocity : velocity, default 0
+        Recession velocity to subtract, bare in km/s.
+    instrumental_sigma : velocity, default 0
+        Gaussian instrumental standard deviation in km/s.
+    atomic_mass : mass, optional
+        Particle mass for thermal broadening, bare in g.
+    temperature_field : str, default "temp"
+        Particle temperatures in K.
+
+    Returns
+    -------
+    dict
+        .run(sim).value contains cube with one weight per (x, y, velocity) bin,
+        spatial and velocity edges and line-of-sight geometry.
+
+    See Also
+    --------
+    ppv_spectrum : Sum over selected pixels without rebinning velocities.
+
+    Notes
+    -----
     Use two Cartesian Bin1D axes in bins. The remaining positive coordinate
     gives the receding velocity, after subtracting systemic_velocity. All
     numeric velocities use km/s. Set weight_field to an extensive quantity
@@ -131,6 +165,16 @@ class PPVCube(PropertyBase[dict[str, Any]]):
     contains integrated weights per channel in (nx, ny, nv) order. Finite
     velocity windows omit exterior flux. Zero-width lines use half-open
     channels with the last right boundary included.
+
+    Examples
+    --------
+    Use gas at x = 0.5 and 1.5 kpc, y = 0.5 kpc, with opposite z velocities of -10
+    and 10 km/s. The xy bin plan sky has edges [0, 1, 2] and [0, 1] kpc.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import PPVCube
+    >>> data = PPVCube(sky, [-20, 0, 20])(gas)
+    >>> np.testing.assert_allclose(data["cube"].sum(axis=(0, 1)), [1, 1])
     """
 
     signature_name = "pynbodyext.properties.PPVCube"
@@ -155,11 +199,13 @@ class PPVCube(PropertyBase[dict[str, Any]]):
                 raise ValueError("Spectral field names must be nonempty strings.")
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
+        """Resolve individual line-of-sight velocity channel boundaries in km/s."""
         values = super().resolve_params(runtime)
         _resolve_sequence(runtime, values, "velocity_edges", _SPEED)
         return values
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Deposit particle weights in sky pixels and velocity channels with optional line broadening."""
         edges = _velocity_edges(params.velocity_edges)
         systemic = _scalar(params.systemic_velocity, _SPEED, "systemic_velocity")
         widths = _line_widths(sim, params, params.atomic_mass is not None)
@@ -187,11 +233,40 @@ class PPVCube(PropertyBase[dict[str, Any]]):
         return data
 
     def spectrum(self, mask: np.ndarray | None = None) -> BoundPost[SimArray]:
-        """Sum channel integrals across the selected spatial pixels."""
+        """Sum channel integrals across the selected spatial pixels.
+
+        Notes
+        -----
+        Bind a PPVSpectrum to this calculator. A boolean mask follows
+        (nx, ny) bin order. The result retains the integrated weight per
+        velocity channel. For a measured mapping use ppv_spectrum instead.
+
+        Examples
+        --------
+        Given a PPVCube plan, a spatial mask and gas in its velocity frame.
+
+        >>> spectrum = plan.spectrum(mask=mask)
+        >>> assert spectrum(gas).ndim == 1
+        """
         return PPVSpectrum(mask)(self)
 
     def position_velocity(self, axis: str | None = None, mask: np.ndarray | None = None) -> BoundPost[SimArray]:
-        """Keep one named spatial axis and all velocity channels."""
+        """Keep one named spatial axis and all velocity channels.
+
+        Notes
+        -----
+        Bind PositionVelocity without evaluating the cube. True pixels of
+        an (nx, ny) mask contribute their channel integrals. Sum the other
+        spatial axis, keeping (n_position, n_velocity) in the weight units.
+        The default keeps the first axis. Use position_velocity on saved data.
+
+        Examples
+        --------
+        Given an xy PPVCube plan with four channels, gas and a boolean mask.
+
+        >>> slit = plan.position_velocity(axis="y", mask=mask)
+        >>> assert slit(gas).shape == (mask.shape[1], 4)
+        """
         return PositionVelocity(axis, mask)(self)
 
 
@@ -206,12 +281,80 @@ def _collapse(result: Mapping[str, Any], mask: np.ndarray | None, axis: int | tu
 
 
 def ppv_spectrum(result: Mapping[str, Any], mask: np.ndarray | None = None) -> SimArray:
-    """Sum per-channel weights in the whole image or in pixels where mask is True."""
+    """Sum per-channel weights in the whole image or in pixels where mask is True.
+
+    Parameters
+    ----------
+    result : mapping
+        PPVCube output with per-channel integrals.
+    mask : array-like of bool, optional
+        True for included pixels in (nx, ny) order.
+
+    Returns
+    -------
+    SimArray
+        One weight per velocity channel, in the cube weight units.
+
+    See Also
+    --------
+    PPVSpectrum : Configure a reusable cube reduction.
+
+    Notes
+    -----
+    Sum the selected channel integrals without dividing by channel width. The
+    example uses one solar mass per particle.
+
+    Examples
+    --------
+    Use gas at x = 0.5 and 1.5 kpc, y = 0.5 kpc, with opposite z velocities of -10
+    and 10 km/s. The xy bin plan sky has edges [0, 1, 2] and [0, 1] kpc.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import ppv_spectrum, PPVCube
+    >>> cube = PPVCube(sky, [-20, 0, 20])(gas)
+    >>> data = ppv_spectrum(cube)
+    >>> np.testing.assert_allclose(data, [1, 1])
+    """
     return _collapse(result, mask, (0, 1))
 
 
 def position_velocity(result: Mapping[str, Any], axis: str | None = None, mask: np.ndarray | None = None) -> SimArray:
-    """Keep the named spatial axis (default first) and velocity inside an optional slit mask."""
+    """Keep the named spatial axis (default first) and velocity inside an optional slit mask.
+
+    Parameters
+    ----------
+    result : mapping
+        PPVCube output with per-channel integrals.
+    axis : str, optional
+        Spatial axis to retain, defaulting to the first.
+    mask : array-like of bool, optional
+        True for included pixels in (nx, ny) order.
+
+    Returns
+    -------
+    SimArray
+        Array of shape (n_position, n_velocity), in the cube weight units.
+
+    See Also
+    --------
+    PositionVelocity : Configure a reusable cube reduction.
+
+    Notes
+    -----
+    Sum the selected channel integrals without dividing by channel width. The
+    example uses one solar mass per particle.
+
+    Examples
+    --------
+    Use gas at x = 0.5 and 1.5 kpc, y = 0.5 kpc, with opposite z velocities of -10
+    and 10 km/s. The xy bin plan sky has edges [0, 1, 2] and [0, 1] kpc.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import position_velocity, PPVCube
+    >>> cube = PPVCube(sky, [-20, 0, 20])(gas)
+    >>> data = position_velocity(cube)
+    >>> np.testing.assert_allclose(data, np.eye(2))
+    """
     if axis is None:
         axis = result["x_axis"]
     if axis not in (result["x_axis"], result["y_axis"]):
@@ -221,27 +364,134 @@ def position_velocity(result: Mapping[str, Any], axis: str | None = None, mask: 
 
 @dataclass(frozen=True)
 class PPVSpectrum(Post[dict[str, Any], SimArray], name="ppv_spectrum"):
-    """Sum a measured PPV cube over space. Masks follow the cube's (x, y) order."""
+    """Sum PPV weights along both spatial axes.
+
+    Parameters
+    ----------
+    mask : array-like of bool, optional
+        True for included pixels in (nx, ny) order.
+
+    Returns
+    -------
+    SimArray
+        The process(cube) method returns one weight per velocity channel, in the
+        cube weight units.
+
+    See Also
+    --------
+    ppv_spectrum : Collapse an existing result directly.
+
+    Notes
+    -----
+    Sum the selected channel integrals without dividing by channel width. The
+    example uses one solar mass per particle.
+
+    Examples
+    --------
+    Use gas at x = 0.5 and 1.5 kpc, y = 0.5 kpc, with opposite z velocities of -10
+    and 10 km/s. The xy bin plan sky has edges [0, 1, 2] and [0, 1] kpc.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import PPVSpectrum, PPVCube
+    >>> cube = PPVCube(sky, [-20, 0, 20])(gas)
+    >>> data = PPVSpectrum().process(cube)
+    >>> np.testing.assert_allclose(data, [1, 1])
+    """
 
     mask: np.ndarray | None = None
 
     def process(self, value: Mapping[str, Any]) -> SimArray:
+        """Sum both spatial dimensions of the optionally masked cube to obtain one weight per channel."""
         return ppv_spectrum(value, self.mask)
 
 
 @dataclass(frozen=True)
 class PositionVelocity(Post[dict[str, Any], SimArray], name="position_velocity"):
-    """Collapse a measured PPV cube along one spatial direction."""
+    """Collapse a measured PPV cube along one spatial direction.
+
+    Parameters
+    ----------
+    axis : str, optional
+        Spatial axis to retain, defaulting to the first.
+    mask : array-like of bool, optional
+        True for included pixels in (nx, ny) order.
+
+    Returns
+    -------
+    SimArray
+        The process(cube) method returns an array of shape (n_position, n_velocity),
+        in the cube weight units.
+
+    See Also
+    --------
+    position_velocity : Collapse an existing result directly.
+
+    Notes
+    -----
+    Sum the selected channel integrals without dividing by channel width. The
+    example uses one solar mass per particle.
+
+    Examples
+    --------
+    Use gas at x = 0.5 and 1.5 kpc, y = 0.5 kpc, with opposite z velocities of -10
+    and 10 km/s. The xy bin plan sky has edges [0, 1, 2] and [0, 1] kpc.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import PositionVelocity, PPVCube
+    >>> cube = PPVCube(sky, [-20, 0, 20])(gas)
+    >>> data = PositionVelocity().process(cube)
+    >>> np.testing.assert_allclose(data, np.eye(2))
+    """
 
     axis: str | None = None
     mask: np.ndarray | None = None
 
     def process(self, value: Mapping[str, Any]) -> SimArray:
+        """Retain one sky axis and velocity by summing the cube over the other spatial axis."""
         return position_velocity(value, self.axis, self.mask)
 
 
 def write_ppv(result: Mapping[str, Any], path: str | PathLike[str]) -> None:
-    """Create an HDF5 file with channel integrals, geometry and units. Never overwrite."""
+    """Write a PPV cube with physical edges and units to a new HDF5 file.
+
+    Parameters
+    ----------
+    result : mapping
+        Measured PPVCube containing channel weights and coordinate edges.
+    path : path-like
+        New local HDF5 destination. An existing path raises FileExistsError.
+
+    Returns
+    -------
+    None
+        The datasets and attributes are written to disk.
+
+    See Also
+    --------
+    ppv_spectrum : Collapse channels over the aperture before export.
+
+    Notes
+    -----
+    Store channel integrals in spatial bin order with velocity last. The export
+    preserves the original cube weights without converting to density per unit
+    velocity.
+
+    Examples
+    --------
+    Use gas at x = 0.5 and 1.5 kpc, y = 0.5 kpc, with opposite z velocities of -10
+    and 10 km/s. The xy bin plan sky has edges [0, 1, 2] and [0, 1] kpc. Use an
+    empty temporary directory tmp_path.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import write_ppv, PPVCube
+    >>> import h5py
+    >>> cube = PPVCube(sky, [-20, 0, 20])(gas)
+    >>> path = tmp_path / "example-ppv.h5"
+    >>> write_ppv(cube, path)
+    >>> with h5py.File(path) as f:
+    ...     np.testing.assert_array_equal(f["velocity_edges"], [-20, 0, 20])
+    ...     np.testing.assert_array_equal(f["cube"], cube["cube"])
+    """
     import h5py
 
     with h5py.File(path, "x") as file:

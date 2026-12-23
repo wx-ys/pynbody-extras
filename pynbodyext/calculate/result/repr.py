@@ -42,6 +42,27 @@ if TYPE_CHECKING:
 class ResultRepr:
     # ── Status helpers ─────────────────────────────────────────────────────────
 
+    """Build text and HTML representations from an existing result and its nodes.
+
+    Rendering consumes recorded metadata and summaries. Use result reports
+    when a performance table or cache diagnostics are needed as plain text.
+
+    See Also
+    --------
+    ResultQuery : Select a node or subtree before rendering.
+
+    Examples
+    --------
+    Use a two-star snapshot sim with masses 1 and 3 Msol. Render a concise
+    summary for inspection. Use the structured value for computations.
+
+    >>> from pynbodyext.calculate.result.repr import ResultRepr
+    >>> from pynbodyext.properties import ParamSum
+    >>> result = ParamSum("mass").run(sim)
+    >>> text = ResultRepr.result_repr(result)
+    >>> assert isinstance(text, str) and "Result" in text
+    >>> assert float(result.value) == 4
+    """
     @staticmethod
     def _tone_for_status(status: Any) -> str:
         text = str(display_value(status)).lower()
@@ -77,6 +98,7 @@ class ResultRepr:
 
     @staticmethod
     def result_node_repr(node: ResultNode) -> str:
+        """Summarize a node's identity, status and available value or summary for a text representation."""
         parts = [
             f"label={node.label!r}",
             f"kind={display_value(node.kind)!r}",
@@ -163,6 +185,7 @@ class ResultRepr:
 
     @staticmethod
     def result_node_card(node: ResultNode) -> Card:
+        """Build a card showing the node's kind, execution status and retained data."""
         record = node.record
         rows: list[tuple[str, Any]] = [
             ("label", node.label),
@@ -204,12 +227,14 @@ class ResultRepr:
 
     @staticmethod
     def result_node_html(node: ResultNode) -> str:
+        """Render one recorded node as an HTML card in the active style."""
         return ResultRepr.result_node_card(node).html()
 
     # ── Result ─────────────────────────────────────────────────────────────────
 
     @staticmethod
     def result_repr(result: Result[Any]) -> str:
+        """Summarize the result type, success flag, node count and any named outputs or diagnostics."""
         parts = [f"value={type(result.value).__name__}", f"ok={result.ok}", f"nodes={len(result.nodes)}"]
         if result.named:
             parts.append(f"named={tuple(result.named.keys())!r}")
@@ -306,6 +331,7 @@ class ResultRepr:
 
     @staticmethod
     def result_card(result: Result[Any]) -> Card:
+        """Build a display card for the run's root, value type, status and recorded details."""
         rows: list[tuple[str, Any]] = [
             ("root", result.root.label),
             ("value", type(result.value).__name__),
@@ -319,6 +345,7 @@ class ResultRepr:
 
     @staticmethod
     def result_html(result: Result[Any]) -> str:
+        """Render the result's display card as HTML using the active style."""
         return ResultRepr.result_card(result).html()
 
     # ── Reports ────────────────────────────────────────────────────────────────
@@ -329,18 +356,21 @@ class ResultRepr:
     def perf_table(
         result: Result[Any], *, show_ids: bool = False, max_depth: int | None = None, max_children: int | None = None
     ) -> str:
+        """Format node timing and memory measurements within the requested tree bounds."""
         from .reports import perf_table
 
         return perf_table(result, show_ids=show_ids, max_depth=max_depth, max_children=max_children)
 
     @staticmethod
     def cache_section(result: Result[Any], *, max_events: int = 12) -> str:
+        """Combine the saved cache report with a bounded list of recent cache events."""
         from .reports import cache_section
 
         return cache_section(result, max_events=max_events)
 
     @staticmethod
     def summary(result: Result[Any], *, include_cache_counts: bool = True) -> str:
+        """Format a plain-text run summary with optional cache counts."""
         from .reports import summary
 
         return summary(result, include_cache_counts=include_cache_counts)
@@ -358,6 +388,7 @@ class ResultRepr:
         max_depth: int | None = None,
         max_children: int | None = None,
     ) -> str:
+        """Assemble the requested execution, diagnostic and performance sections of a pipeline report."""
         from .reports import pipeline_report
 
         return pipeline_report(

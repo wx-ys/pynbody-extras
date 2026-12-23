@@ -148,6 +148,29 @@ def _read_data(path: Path, region: _Region | None, fields: Sequence[str] | None)
 class HDF5Storage(ValueCodec):
     """Opt into local HDF5 files for large numerical results in a trusted directory.
 
+    Parameters
+    ----------
+    directory : str | Path
+        Directory for local data files, shared by writers and readers.
+    threshold_bytes : int, default 67108864
+        Nonnegative externalization threshold for supported products.
+    verify_checksum : bool, default True
+        Check the content digest on each read, including region reads.
+    portable_only : bool, default False
+        Reject nonportable values that would require Python-specific
+        serialization.
+
+    Returns
+    -------
+    HDF5Storage
+        Codec that can explicitly write a product and read its reference.
+
+    See Also
+    --------
+    load : Resolve a pinned database result with this codec.
+
+    Notes
+    -----
     Pass as the codec of Database or InMemoryResultStore. The default threshold
     is 64 MiB of array data. Zero externalizes even small visual results.
     A normal encode() stays inline. Each store operation creates a new file.
@@ -156,6 +179,16 @@ class HDF5Storage(ValueCodec):
     Full checksum verification is on by default. Pass verify_checksum=False to
     read a small region without scanning the whole file when the directory is
     immutable and trusted. Size and location are always checked.
+
+    Examples
+    --------
+    Use an empty temporary directory tmp_path and a measured Cartesian volume.
+
+    >>> from pynbodyext import viz
+    >>> import numpy as np
+    >>> store = viz.HDF5Storage(tmp_path, threshold_bytes=0)
+    >>> ref = store.write(volume)
+    >>> assert np.array_equal(store.read(ref)["rho"], volume["rho"])
     """
 
     def __init__(
@@ -176,6 +209,7 @@ class HDF5Storage(ValueCodec):
         self.verify_checksum = verify_checksum
 
     def encode_result(self, value: Any) -> dict[str, Any]:
+        """Encode result values recursively, writing eligible products at or above the threshold to HDF5."""
         if type(value) is dict:
             return {"__kind": "dict", "items": self._encode_dict(value, results=True)}
         if not _supported(value) or _size(value) < self.threshold_bytes:
@@ -206,7 +240,10 @@ class HDF5Storage(ValueCodec):
         return write_grid(self.directory / f"viz-{uuid4().hex}.h5", source, **options)
 
     def read(self, ref: ExternalFileRef, *, region: _Region | None = None, fields: Sequence[str] | None = None) -> Any:
-        """Read a verified version. A Cartesian crop has finite new boundaries."""
+        """Read a verified version.
+
+        A Cartesian crop has finite new boundaries.
+        """
         path = Path(ref.uri)
         if not path.is_absolute() or path.resolve().parent != self.directory or path.is_symlink():
             raise ValueError("The file must be in the configured HDF5Storage directory.")
@@ -221,7 +258,44 @@ class HDF5Storage(ValueCodec):
 
 
 def load(db: Any, ref: Any, *, region: _Region | None = None, fields: Sequence[str] | None = None) -> Any:
-    """Read a pinned result or discovery hit, optionally slicing an external grid or array."""
+    """Read a pinned result or discovery hit, optionally slicing an external grid or array.
+
+    Parameters
+    ----------
+    db : Database
+        Open database owning the pinned result and its storage codec.
+    ref : SavedResultRef or discovery hit
+        Specific saved version, optionally selecting a nested product.
+    region : tuple of slice, optional
+        Forward slices in stored axis order.
+    fields : Sequence[str] | None, optional
+        Dataset names to read from a grid.
+
+    Returns
+    -------
+    object
+        Decoded scientific product, retaining units and axis order for grid
+        slices.
+
+    See Also
+    --------
+    HDF5Storage : Configure external reads and checksum verification.
+
+    Notes
+    -----
+    Without a selection the owning database resolves the saved value. Partial reads
+    require an external product and HDF5Storage. A discovery hit can address just
+    one output of a pipeline.
+
+    Examples
+    --------
+    Use an open database db and a saved Cartesian volume ref containing the field
+    values.
+
+    >>> from pynbodyext import viz
+    >>> restored = viz.load(db, ref)
+    >>> assert restored["values"].ndim == 3
+    """
     path = getattr(ref, "output_path", ())
     if hasattr(ref, "output_path"):
         ref = ref.ref

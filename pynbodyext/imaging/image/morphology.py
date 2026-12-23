@@ -36,8 +36,20 @@ def gini(data: MapLike, *, mask: MaskLike = None, surface_brightness: bool = Fal
         Zero for equal absolute fluxes, one for flux in a single pixel.
         At least two pixels and positive total absolute flux are required.
 
+    See Also
+    --------
+    m20 : Measure the second moment of the brightest pixels.
+    pynbodyext.calculate.Gini : Bind the same statistic to an image calculator.
+
+    Notes
+    -----
+    Sort the n selected absolute fluxes f_i from faint to bright.
+    The finite-sample statistic is sum((2i-n-1) f_i)/((n-1) sum(f_i)),
+    with i starting at one. Aperture and sampling affect the value.
+
     Examples
     --------
+    >>> from pynbodyext.imaging.image.morphology import gini
     >>> gini([[0, 0], [2, 0]])
     1.0
     """
@@ -70,8 +82,20 @@ def m20(data: MapLike, *, mask: MaskLike = None, surface_brightness: bool = Fals
         numerator gives negative infinity. Zero total flux or zero total
         moment raises ValueError.
 
+    See Also
+    --------
+    gini : Quantify flux inequality within the same aperture.
+    pynbodyext.calculate.M20 : Apply this statistic to a calculated image.
+
+    Notes
+    -----
+    For flux centroid c and pixel position r_i use M_i = f_i |r_i-c|².
+    Return log10(sum_bright M_i / sum_all M_i) including the entire
+    boundary group when equal fluxes straddle the cutoff.
+
     Examples
     --------
+    >>> from pynbodyext.imaging.image.morphology import m20
     >>> round(m20([[1, 0], [0, 3]]), 4)
     -0.6021
     """

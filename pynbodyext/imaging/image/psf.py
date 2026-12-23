@@ -44,12 +44,40 @@ _METHODS = ("auto", "fft", "direct")
 
 
 def normalize_psf(psf: ArrayLike) -> np.ndarray:
-    """Scale a kernel so that it sums to one, preserving total flux.
+    """Normalize a two-dimensional point spread function to unit sum.
+
+    Parameters
+    ----------
+    psf : array_like
+        Two-dimensional finite kernel with a nonzero sum.
+
+    Returns
+    -------
+    ndarray
+        Floating kernel in the original shape with unit sum.
 
     Raises
     ------
     ValueError
         If the kernel sums to zero or is not finite.
+
+    See Also
+    --------
+    convolve_psf : Blur a measured scalar map.
+
+    Notes
+    -----
+    Divide all coefficients by their sum. Check the supplied PSF for nonfinite or
+    negative samples before using it as a probability distribution.
+
+    Examples
+    --------
+    Preserve the kernel weight ratio.
+
+    >>> from pynbodyext.imaging.image import normalize_psf
+    >>> import numpy as np
+    >>> k = normalize_psf([[1.0, 3.0]])
+    >>> assert np.allclose(k, [[0.25, 0.75]])
     """
     array = np.asarray(psf, dtype=float)
     if array.ndim != 2:
@@ -106,10 +134,24 @@ def gaussian_psf(
     numpy.ndarray
         2-D kernel with an odd number of pixels along each direction.
 
+    See Also
+    --------
+    convolve_psf : Apply the generated PSF.
+
+    Notes
+    -----
+    The sampled Gaussian is truncated on a finite array. FWHM equals sqrt(8 ln 2)
+    times sigma along the corresponding axis. Explicit normalization sets the
+    discrete sum to one.
+
     Examples
     --------
-    >>> gaussian_psf(fwhm=3.0, size=9).sum()  # doctest: +SKIP
-    1.0
+    Construct a nine-pixel square kernel of width three pixels FWHM.
+
+    >>> from pynbodyext.imaging.image import gaussian_psf
+    >>> import numpy as np
+    >>> k = gaussian_psf(fwhm=3.0, size=9)
+    >>> assert k.shape == (9, 9) and np.isclose(k.sum(), 1)
     """
     width = resolve_sigma(sigma, fwhm, pixel_scale)
     if not 0.0 <= e < 1.0:
@@ -196,7 +238,7 @@ def convolve_psf(
         Scale the kernel to unit sum first, so that flux is preserved.
     pixel_scale : float or (float, float), optional
         Physical size of one pixel, for a Gaussian kernel.
-    **psf_kwargs
+    **psf_kwargs : keyword arguments
         Forwarded to :func:`gaussian_psf` (e.g. ``e``, ``theta``, ``size``).
 
     Returns
@@ -204,9 +246,26 @@ def convolve_psf(
     numpy.ndarray
         Blurred image, with non-finite pixels where the input had none.
 
+    See Also
+    --------
+    deconvolve_psf : Estimate a deblurred map given the same PSF.
+
+    Notes
+    -----
+    A mask changes the local support. Near missing data a normalized local response
+    and a conserved total flux are different constraints. Compare against
+    calibration sources before estimating photometry from a filtered map.
+
     Examples
     --------
-    >>> observed = convolve_psf(model_image, fwhm=0.3, pixel_scale=0.05)  # doctest: +SKIP
+    Use a PSF of width 0.3 on a grid spaced by 0.05 in the same units.
+
+    >>> from pynbodyext.imaging.image import convolve_psf
+    >>> import numpy as np
+    >>> model_image = np.zeros((41, 41))
+    >>> model_image[20, 20] = 1
+    >>> observed = convolve_psf(model_image, fwhm=0.3, pixel_scale=0.05)
+    >>> assert np.isclose(observed.sum(), 1) and observed.max() < 1
     """
     if (psf is None) == (fwhm is None and sigma is None):
         raise ValueError("Pass either 'psf' or one of 'fwhm'/'sigma' (not both).")
@@ -261,6 +320,27 @@ def wiener_deconvolve(image: ArrayLike, psf: ArrayLike, *, balance: float = 1e-2
     -------
     numpy.ndarray
         Deconvolved image, non-finite where the input was non-finite.
+
+    See Also
+    --------
+    richardson_lucy : Iterate with a positivity constraint.
+
+    Notes
+    -----
+    For normalized kernel transform H, multiply the data spectrum by conj(H)
+    divided by the power spectrum plus max(balance, 0) times its peak. FFT
+    inversion assumes circular boundaries. Invalid input is filled with zeros
+    during inversion. Vanishing kernel power can make unregularized division
+    singular.
+
+    Examples
+    --------
+    A flat unit response and unit regularization halve the spectrum.
+
+    >>> from pynbodyext.imaging.image.psf import wiener_deconvolve
+    >>> import numpy as np
+    >>> out = wiener_deconvolve(np.ones((5, 5)), [[1.0]], balance=1)
+    >>> assert np.allclose(out, 0.5)
     """
     array = as_2d(image)
     kernel = normalize_psf(psf)
@@ -278,10 +358,6 @@ def richardson_lucy(
 ) -> np.ndarray:
     """Undo a blur with the Richardson-Lucy algorithm.
 
-    This is an iterative, positivity-preserving maximum-likelihood restoration.
-    Compared with :func:`wiener_deconvolve` it produces no ringing but needs many
-    iterations to sharpen, and it converges to a spiky image if run for too long.
-
     Parameters
     ----------
     image : array_like
@@ -291,7 +367,8 @@ def richardson_lucy(
     iterations : int, default: 10
         Number of iterations.
     epsilon : float, default: 1e-12
-        Floor used when dividing by the re-blurred estimate.
+        Skip the division wherever the reblurred estimate is at or below
+        this threshold in image units.
     mask : array_like of bool, optional
         Per-pixel validity mask.
 
@@ -299,6 +376,30 @@ def richardson_lucy(
     -------
     numpy.ndarray
         Deconvolved image, non-finite where the input was non-finite.
+
+    See Also
+    --------
+    wiener_deconvolve : Use a regularized frequency-domain estimate.
+
+    Notes
+    -----
+    This iterative restoration uses a Poisson likelihood. Use a nonnegative
+    point spread function sampled on the detector grid. A positivity
+    constraint alone gives no guarantee that a restored peak is real.
+
+    For nonnegative observations D, multiply the estimate by the reversed PSF
+    convolved with D divided by the reblurred estimate. The ratio is set to zero
+    where the denominator does not exceed epsilon. Each iteration clips negative
+    values. Excess iterations amplify noise.
+
+    Examples
+    --------
+    Check the fixed point of a unit response.
+
+    >>> from pynbodyext.imaging.image.psf import richardson_lucy
+    >>> import numpy as np
+    >>> a = np.arange(1.0, 10.0).reshape(3, 3)
+    >>> assert np.allclose(richardson_lucy(a, [[1.0]], iterations=2), a)
     """
     if iterations < 0:
         raise ValueError(f"iterations must be non-negative, got {iterations!r}.")
@@ -316,7 +417,7 @@ def richardson_lucy(
 
 
 def deconvolve_psf(image: ArrayLike, psf: ArrayLike, *, method: str = "wiener", **kwargs: Any) -> np.ndarray:
-    """Deconvolve *image* with *psf* using the requested algorithm.
+    """Estimate a sharp scalar image using a known point spread function.
 
     Parameters
     ----------
@@ -324,11 +425,34 @@ def deconvolve_psf(image: ArrayLike, psf: ArrayLike, *, method: str = "wiener", 
         Blurred image and the kernel it was blurred with.
     method : {"wiener", "richardson_lucy"}, default: "wiener"
         Algorithm; extra keyword arguments go to the chosen function.
+    **kwargs : keyword arguments
+        Method settings such as balance or iterations and a validity mask.
 
     Returns
     -------
     numpy.ndarray
         Deconvolved image.
+
+    See Also
+    --------
+    wiener_deconvolve : Set Fourier regularization explicitly.
+
+    Notes
+    -----
+    Use a kernel sampled on the same detector grid. A finite balance reduces noise
+    amplification in Fourier inversion. Richardson-Lucy uses nonnegative iteration
+    and requires an explicit stopping choice.
+
+    Examples
+    --------
+    A unit response and positive pixel values are fixed by the multiplicative
+    update.
+
+    >>> from pynbodyext.imaging.image import deconvolve_psf
+    >>> import numpy as np
+    >>> a = np.ones((5, 5))
+    >>> out = deconvolve_psf(a, [[1.0]], method="richardson_lucy", iterations=2)
+    >>> assert np.allclose(out, a)
     """
     if method == "wiener":
         return wiener_deconvolve(image, psf, **kwargs)
@@ -339,11 +463,36 @@ def deconvolve_psf(image: ArrayLike, psf: ArrayLike, *, method: str = "wiener", 
 
 @dataclass(frozen=True)
 class PsfOps(ImageOps):
-    """The observational family of an image: ``image.process.psf.convolve(fwhm=3)``.
+    """Convolve a scalar image with a point spread function or estimate a deblurred image.
 
+    Attributes
+    ----------
+    image : ImageData
+        Measured scalar image in [y, x] order with its existing units and
+        geometry.
+
+    See Also
+    --------
+    convolve_psf : Use the kernel directly on a detached array.
+
+    Notes
+    -----
     Each method returns a new :class:`~pynbodyext.imaging.image.data.ImageData`.  As
     with smoothing, a Gaussian width is given in the units of the axes whenever
     the grid is evenly spaced, and in pixels otherwise.
+
+    The kernel is expressed in detector pixels after any physical scale conversion.
+    Store the underlying measured image for comparison with the approximation after
+    deconvolution.
+
+    Examples
+    --------
+    Use a unit impulse as a kernel on a scalar image.
+
+    >>> from pynbodyext.imaging.image.psf import PsfOps
+    >>> import numpy as np
+    >>> p = PsfOps(image)
+    >>> assert np.allclose(p.convolve([[1.0]]).data, image.data)
     """
 
     def convolve(

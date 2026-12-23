@@ -44,7 +44,36 @@ MIN_PREFIX = 8
 
 @dataclass(frozen=True, slots=True)
 class CatalogEntry:
-    """One catalogued calculator: its key, signature and optional label."""
+    """Associate a catalogue key with a calculator signature and optional label.
+
+    Attributes
+    ----------
+    key : str
+        Lookup key for this calculator.
+    signature : CalculatorSignature
+        Structured calculator description used to identify the recipe.
+    label : str or None
+        Optional display label.
+
+    See Also
+    --------
+    SignatureCatalog : Find other recorded calculations.
+
+    Notes
+    -----
+    The full signature hash is the catalogue key. A label or a unique prefix can help
+    find it in this catalogue, but a prefix may become ambiguous as more recipes are
+    added. Persist the full key for later lookup.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate import SignatureCatalog
+    >>> from pynbodyext.properties import ParamSum
+    >>> catalog = SignatureCatalog()
+    >>> key = catalog.add(ParamSum("mass"), label="total")
+    >>> item = catalog.entry("total")
+    >>> assert item.key == item.signature.hash == key and item.label == "total"
+    """
 
     key: str
     signature: CalculatorSignature
@@ -63,6 +92,15 @@ class SignatureCatalog(InfoView):
     least eight characters (the short hashes shown in cards and reports), or by
     its label.  Adding the same calculator twice is harmless; giving one label to
     two different calculators is refused, because a label must name one thing.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate import SignatureCatalog
+    >>> from pynbodyext.properties import ParamSum
+    >>> catalog = SignatureCatalog()
+    >>> key = catalog.add(ParamSum("mass"), label="mass")
+    >>> restored = SignatureCatalog.from_json(catalog.to_json())
+    >>> assert restored.calculator("mass").to_signature().hash == key
     """
 
     def __init__(self) -> None:
@@ -142,6 +180,7 @@ class SignatureCatalog(InfoView):
         return self._entries[self.key(key_or_label)]
 
     def __getitem__(self, key_or_label: str) -> CalculatorSignature:
+        """Resolve a full key, unique hash prefix or label to its calculator signature."""
         return self.entry(key_or_label).signature
 
     def calculator(self, key_or_label: str) -> Any:
@@ -186,6 +225,7 @@ class SignatureCatalog(InfoView):
         return len(self._entries)
 
     def __iter__(self) -> Iterator[str]:
+        """Iterate over the full signature hashes in the catalog."""
         return iter(self._entries)
 
     def entries(self) -> list[CatalogEntry]:
@@ -223,10 +263,12 @@ class SignatureCatalog(InfoView):
         return catalog
 
     def to_json(self, *, indent: int | None = 2) -> str:
+        """Serialize catalog labels, keys and full signatures to sorted JSON with optional indentation."""
         return json.dumps(self.to_dict(), indent=indent, sort_keys=True)
 
     @classmethod
     def from_json(cls, text: str) -> SignatureCatalog:
+        """Read a JSON catalog and check each stored key against its reconstructed signature."""
         return cls.from_dict(json.loads(text))
 
     def save(self, path: str | os.PathLike[str]) -> None:

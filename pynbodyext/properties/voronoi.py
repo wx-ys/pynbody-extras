@@ -33,11 +33,43 @@ def _freeze_box(box: Any) -> str | float | tuple[float, ...] | None:
 class VoronoiMeasurement(PropertyBase[VoronoiData]):
     """Save scalar fields at distinct mesh generators in a nonempty gas selection.
 
+    Parameters
+    ----------
+    fields : sequence of str, default ("rho",)
+        Scalar gas quantities copied after physical unit conversion.
+    boxsize : length or triple, optional
+        Physical xyz periods in kpc, or one length for a cube.
+
+    Returns
+    -------
+    VoronoiData
+        .run(sim).value holds sites of shape (N, 3) in kpc, a periodic boxsize or
+        None and detached fields of length N.
+
+    See Also
+    --------
+    LeafGrid : Deposit particle masses on an adaptive Cartesian hierarchy.
+
+    Notes
+    -----
     Supply all gas sites affecting the view. A filter changes the tessellation.
     The active positions must be mesh generators. Provide a positive boxsize
     or xyz lengths to repeat the volume. Bare lengths are in physical kpc.
     Snapshot metadata never enables periodicity implicitly. Missing samples
     retain their sites and reduce the finite path coverage.
+
+    Each nearest-site cell inherits its generator value. The spatial index is
+    deferred until a spatial query.
+
+    Examples
+    --------
+    Use two 1 Msol gas particles at (0.5, 0.5, 0.5) and (1.5, 0.5, 0.5) kpc.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import VoronoiMeasurement
+    >>> mesh = VoronoiMeasurement(("rho",))(gas)
+    >>> np.testing.assert_allclose(mesh.sites[:, 0], [0.5, 1.5])
+    >>> assert mesh.boxsize is None
     """
 
     signature_name = "pynbodyext.properties.VoronoiMeasurement"
@@ -52,6 +84,7 @@ class VoronoiMeasurement(PropertyBase[VoronoiData]):
         record_init_value(self, "boxsize", self.boxsize)
 
     def calculate(self, sim: SimSnap, params: Any = None) -> VoronoiData:
+        """Package gas generator positions and selected scalar fields for Voronoi sampling."""
         return VoronoiData.from_gas(sim, *params.fields, boxsize=params.boxsize)
 
     def project(

@@ -67,6 +67,15 @@ class ExternalFileInspection:
     ``checksum_verified`` is true only when a requested SHA256 comparison matched.
     ``reason`` distinguishes missing files, size/type changes, skipped checks,
     absent checksums and checksum matches/mismatches. No observation locks a file.
+
+    Examples
+    --------
+    Use a local directory folder (a Path) without a map.fits file.
+
+    >>> from pynbodyext.calculate.store import ExternalFileRef
+    >>> ref = ExternalFileRef(str(folder / "map.fits"), "image/fits")
+    >>> check = ref.inspect()
+    >>> assert check.status == "missing" and not check.checksum_verified
     """
 
     status: Literal["available", "missing", "changed"]
@@ -96,6 +105,14 @@ class ExternalFileRef:
     A pinned ResultStore version preserves this descriptor, not the external bytes.
     Fetching it cannot restore an overwritten file. Callers own copying, versioned
     filenames and deletion. Equality and codec content hashes describe metadata only.
+
+    Examples
+    --------
+    Use an absolute directory path folder. Serialization requires no file access.
+
+    >>> from pynbodyext.calculate.store import ExternalFileRef
+    >>> ref = ExternalFileRef(str(folder / "cube.h5"), "application/x-hdf5", size_bytes=2048)
+    >>> assert ExternalFileRef.from_json(ref.to_json()) == ref
     """
 
     uri: str

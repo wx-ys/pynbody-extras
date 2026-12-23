@@ -58,7 +58,7 @@ __all__ = [
 
 @runtime_checkable
 class CalculatorNode(Protocol):
-    """What a lower layer needs from a calculator node, structurally.
+    """Structural contract for identifying a calculator during dependency traversal.
 
     The parameter machinery asks "is this value a calculator I should resolve, or a
     dependency I should walk?" without importing the node classes; the node layer
@@ -67,21 +67,55 @@ class CalculatorNode(Protocol):
     Three members, because a runtime protocol check is a ``hasattr`` walk: an object
     that happens to answer ``signature()`` alone (a stored record, a snapshot) must
     not be mistaken for a calculator.
+
+    Examples
+    --------
+    Check the structural interface of a particle measurement before walking its
+    dependencies.
+
+    >>> from pynbodyext.calculate.interfaces import CalculatorNode
+    >>> from pynbodyext.properties import ParamSum
+    >>> node = ParamSum("mass")
+    >>> assert isinstance(node, CalculatorNode)
+    >>> assert node.children() == []
+    >>> assert not isinstance(node.signature(), CalculatorNode)
     """
 
     kind: Any
 
-    def signature(self) -> tuple[Any, ...]: ...
+    def signature(self) -> tuple[Any, ...]:
+        """Return the calculator's structural identity as a tuple."""
+        ...
 
-    def children(self) -> list[Any]: ...
+    def children(self) -> list[Any]:
+        """Return the immediate child nodes for dependency traversal."""
+        ...
 
 
 @runtime_checkable
 class ScopeLike(Protocol):
-    """What a lower layer needs from a calculator's scope."""
+    """Scope protocol exposing whether any local operations are configured.
+
+    Notes
+    -----
+    The `is_empty` property tells the runtime whether a scope contributes
+    any operations. Implement it on adapters that participate in scoping.
+
+    Examples
+    --------
+    Inspect a new measurement before adding any local selection or transform.
+
+    >>> from pynbodyext.calculate.interfaces import ScopeLike
+    >>> from pynbodyext.properties import ParamSum
+    >>> scope = ParamSum("mass").scope
+    >>> assert isinstance(scope, ScopeLike)
+    >>> assert scope.is_empty
+    """
 
     @property
-    def is_empty(self) -> bool: ...
+    def is_empty(self) -> bool:
+        """Report whether the scope contributes no local operations."""
+        ...
 
 
 # ---------------------------------------------------------------------------
@@ -98,17 +132,64 @@ def register_calculator_layer(
     encode: Callable[..., tuple[Any, bool, tuple[str, ...], tuple[str, ...]]],
     decode: Callable[[dict[str, Any]], Any],
 ) -> None:
-    """Install the node layer's three answers about calculators.
+    """Install the process-wide calculator detection and serialization callbacks.
 
     ``is_node`` recognises a calculator object, ``encode`` turns one into a
     ``(payload, constructible, non_constructible_paths, unstable_paths)`` tuple,
     and ``decode`` rebuilds one from a payload.  ``nodes/serde.py`` calls this at import.
+
+    Parameters
+    ----------
+    is_node : callable
+        Predicate identifying a calculator object.
+    encode : callable
+        Produce the payload and its reconstruction and stability diagnostics.
+    decode : callable
+        Rebuild the calculator from a trusted payload mapping.
+
+    Returns
+    -------
+    None
+        Installs or replaces all three process-wide callbacks.
+
+    Examples
+    --------
+    Verify the installed callbacks without replacing them. Application code
+    normally consumes the hooks installed during import.
+
+    >>> from pynbodyext.calculate.interfaces import register_calculator_layer
+    >>> from pynbodyext.properties import ParamSum
+    >>> from pynbodyext.calculate.interfaces import is_calculator_node
+    >>> from pynbodyext.calculate.interfaces import encode_calculator_payload, decode_calculator_payload
+    >>> plan = ParamSum("mass")
+    >>> assert is_calculator_node(plan)
+    >>> payload, ready, _, _ = encode_calculator_payload(plan)
+    >>> assert ready and decode_calculator_payload(payload).signature_key == plan.signature_key
     """
     _CALCULATOR_LAYER.update(is_node=is_node, encode=encode, decode=decode)
 
 
 def is_calculator_node(value: Any) -> bool:
-    """Whether *value* is a calculator node, per the installed hook."""
+    """Whether *value* is a calculator node, per the installed hook.
+
+    Returns
+    -------
+    bool
+        True when the registered calculator layer recognizes the value.
+        Returns False when the layer has not been registered.
+
+    Notes
+    -----
+    The node layer installs the recognition hook. An early check before registration
+    returns False even if an object exposes calculator-like methods. Import the
+    calculation layer before using this predicate to classify dependencies.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate.interfaces import is_calculator_node
+    >>> from pynbodyext.properties import ParamSum
+    >>> assert is_calculator_node(ParamSum("mass")) and not is_calculator_node("mass")
+    """
     is_node = _CALCULATOR_LAYER.get("is_node")
     return bool(is_node(value)) if is_node is not None else False
 
@@ -120,6 +201,32 @@ def encode_calculator_payload(
 
     Returns ``(payload, constructible, non_constructible_paths, unstable_paths)``;
     see :class:`~pynbodyext.calculate.result.signature.CalculatorSignature`.
+
+    Parameters
+    ----------
+    calculator : calculator
+        Root of the graph to serialize.
+    path : str, default "calculator"
+        Root label for diagnostic paths.
+    inline_array_bytes : int, default 128
+        Maximum array size in bytes to embed in the payload.
+
+    Returns
+    -------
+    tuple
+        Payload, reconstruction flag, non-constructible paths and unstable paths.
+        A missing registered encoder raises RuntimeError.
+
+    Examples
+    --------
+    Inspect replayability and stability separately. A signature can identify an
+    array by content even when the payload omits its values.
+
+    >>> from pynbodyext.calculate.interfaces import encode_calculator_payload
+    >>> from pynbodyext.properties import ParamSum
+    >>> payload, ready, missing, unstable = encode_calculator_payload(ParamSum("mass"))
+    >>> assert ready and not missing and not unstable
+    >>> assert payload["init"]["parameter"] == "mass"
     """
     encode = _CALCULATOR_LAYER.get("encode")
     if encode is None:
@@ -130,7 +237,42 @@ def encode_calculator_payload(
 
 
 def decode_calculator_payload(payload: Mapping[str, Any]) -> Any:
-    """Rebuild a calculator from *payload*, via the node layer."""
+    """Rebuild a calculator from *payload*, via the node layer.
+
+    Parameters
+    ----------
+    payload : mapping
+        Trusted serialized calculator graph from the matching encoder.
+
+    Returns
+    -------
+    object
+        Reconstructed calculator supplied by the registered layer.
+
+    See Also
+    --------
+    encode_calculator_payload : Inspect reconstructibility before decoding.
+
+    Notes
+    -----
+    The node layer must have registered its decoder. The decoder receives a shallow
+    dictionary copy, so nested objects can still be shared. Only reconstruct trusted
+    recipes from a compatible environment.
+
+    Examples
+    --------
+    Check the reconstruction flag on a trusted local payload. Decoding can import
+    classes and run their Python constructors.
+
+    >>> from pynbodyext.calculate.interfaces import decode_calculator_payload
+    >>> from pynbodyext.properties import ParamSum
+    >>> from pynbodyext.calculate.interfaces import encode_calculator_payload
+    >>> plan = ParamSum("mass")
+    >>> payload, ready, _, _ = encode_calculator_payload(plan)
+    >>> assert ready
+    >>> restored = decode_calculator_payload(payload)
+    >>> assert restored.signature_key == plan.signature_key
+    """
     decode = _CALCULATOR_LAYER.get("decode")
     if decode is None:
         raise RuntimeError(
@@ -144,6 +286,32 @@ def register_node_factory(kind: str, factory: Callable[..., Any]) -> None:
 
     ``runtime.scopes`` builds a transform chain and a pipeline — both node classes —
     so it asks for them by name instead of importing the node layer.
+
+    Parameters
+    ----------
+    kind : str
+        Registry slot used by make_node.
+    factory : callable
+        Receives the arguments forwarded by make_node.
+
+    Returns
+    -------
+    None
+        Replaces any existing factory under the same name in this process.
+
+    Examples
+    --------
+    Use a two-star snapshot sim with masses 1 and 3 Msol. The pipeline module
+    already installs its factory. Exercise that registration through its consumer
+    without replacing the process-wide entry.
+
+    >>> from pynbodyext.calculate.interfaces import register_node_factory
+    >>> from pynbodyext.properties import ParamSum
+    >>> from pynbodyext.calculate.interfaces import make_node
+    >>> from pynbodyext.calculate import Pipeline
+    >>> graph = make_node("pipeline", {"stars": ParamSum("mass")})
+    >>> assert isinstance(graph, Pipeline)
+    >>> assert float(graph(sim)["stars"]) == 4
     """
     _NODE_FACTORIES[kind] = factory
 
@@ -153,6 +321,30 @@ def make_node(kind: str, *args: Any, **kwargs: Any) -> Any:
 
     The first parameter is positional-only in spirit (it names the registry slot), so
     it is spelled ``kind`` to leave ``name`` free for the node being built.
+
+    Parameters
+    ----------
+    kind : str
+        Name of an installed factory.
+    *args : object
+        Positional arguments passed to that factory.
+    **kwargs : object
+        Keyword arguments passed to the same factory.
+
+    Returns
+    -------
+    object
+        Whatever the selected factory constructs. An unknown kind raises RuntimeError.
+
+    Examples
+    --------
+    Use a two-star snapshot sim with masses 1 and 3 Msol. Use the pipeline
+    factory installed by the calculator layer.
+
+    >>> from pynbodyext.calculate.interfaces import make_node
+    >>> from pynbodyext.properties import ParamSum
+    >>> plan = make_node("pipeline", {"total": ParamSum("mass")})
+    >>> assert float(plan(sim)["total"].in_units("Msol")) == 4
     """
     factory = _NODE_FACTORIES.get(kind)
     if factory is None:
@@ -184,6 +376,27 @@ def signature_type_name(obj: Any) -> str:
     public import path, such as ``"pynbodyext.filters.Sphere"``, which stays put
     when the defining module is reorganised — and otherwise its full
     :func:`~pynbodyext.util._type.class_path`.
+
+    Parameters
+    ----------
+    obj : type or object
+        Calculator class or instance to identify.
+
+    Returns
+    -------
+    str
+        Declared signature name or class path. A subclass needs its own name.
+
+    Examples
+    --------
+    Different constructor arguments share a type name. Compare complete
+    calculator signatures to distinguish configurations.
+
+    >>> from pynbodyext.calculate.interfaces import signature_type_name
+    >>> from pynbodyext.properties import ParamSum
+    >>> a, b = ParamSum("mass"), ParamSum("temp")
+    >>> assert signature_type_name(a) == signature_type_name(b) == signature_type_name(ParamSum)
+    >>> assert a.signature_key != b.signature_key
     """
     cls = obj if isinstance(obj, type) else type(obj)
     declared = _own(cls, "signature_name", None)
@@ -195,6 +408,27 @@ def signature_type_version(obj: Any) -> int:
 
     Bump it when what a calculator computes changes for the same parameters, so
     results stored under the old signature stop matching the new code.
+
+    Parameters
+    ----------
+    obj : type or object
+        Class or instance whose revision should be checked.
+
+    Returns
+    -------
+    int
+        Nonnegative revision declared directly on the class, default zero.
+
+    Examples
+    --------
+    Inspect the revision declared by the class. Changing an instance parameter
+    changes its recipe independently of that revision.
+
+    >>> from pynbodyext.calculate.interfaces import signature_type_version
+    >>> from pynbodyext.properties import ParamSum
+    >>> revision = signature_type_version(ParamSum)
+    >>> assert isinstance(revision, int) and revision >= 0
+    >>> assert signature_type_version(ParamSum("mass")) == revision
     """
     cls = obj if isinstance(obj, type) else type(obj)
     version = _own(cls, "signature_version", 0)
@@ -212,6 +446,27 @@ def register_signature_type(cls: type) -> None:
     :class:`TypeError`, because two classes behind one name would make a stored
     signature ambiguous.  Re-creating the same class (a module reload, or the
     copy ``dataclasses`` makes for ``slots=True``) replaces the entry.
+
+    Parameters
+    ----------
+    cls : type
+        Class defining its own signature name or aliases and optional version.
+
+    Returns
+    -------
+    None
+        Registers declared names for later payload resolution in this process.
+
+    Examples
+    --------
+    Observe the registration performed when the calculator class was defined. Use
+    the registry-only lookup to avoid fallback imports.
+
+    >>> from pynbodyext.calculate.interfaces import register_signature_type
+    >>> from pynbodyext.properties import ParamSum
+    >>> from pynbodyext.calculate.interfaces import registered_signature_type, signature_type_name
+    >>> key = signature_type_name(ParamSum)
+    >>> assert registered_signature_type(key) is ParamSum
     """
     names = []
     declared = _own(cls, "signature_name", None)
@@ -241,7 +496,33 @@ def registered_signature_type(name: str) -> type | None:
 
 
 def resolve_signature_type(name: str) -> Any:
-    """Return the class a payload names: a registered name or alias, else an import path."""
+    """Return the class a payload names: a registered name or alias, else an import path.
+
+    Parameters
+    ----------
+    name : str
+        Registered signature name or trusted import path.
+
+    Returns
+    -------
+    object
+        Matching registered class, falling back to import resolution.
+
+    Notes
+    -----
+    Import resolution may execute module initialization. Use only trusted
+    paths. Use `registered_signature_type` for a registry-only lookup.
+
+    Examples
+    --------
+    Resolve a trusted name emitted by a local measurement.
+
+    >>> from pynbodyext.calculate.interfaces import resolve_signature_type
+    >>> from pynbodyext.properties import ParamSum
+    >>> from pynbodyext.calculate.interfaces import signature_type_name
+    >>> key = signature_type_name(ParamSum("mass"))
+    >>> assert resolve_signature_type(key) is ParamSum
+    """
     registered = registered_signature_type(name)
     if registered is not None:
         return registered
@@ -264,6 +545,28 @@ def is_stable_sim_identity(identity: tuple[Any, ...]) -> bool:
     The convention is shared by the runtime (which makes identities, see
     ``runtime.sim_identity``) and the store (which refuses session-only ones for
     persistence), so it lives here, below both.
+
+    Parameters
+    ----------
+    identity : tuple
+        Simulation key following the runtime identity convention.
+
+    Returns
+    -------
+    bool
+        True for a nonempty identity whose first item is not the session tag.
+
+    Examples
+    --------
+    Check the identity convention before considering persistence. The check
+    rejects empty and session-tagged tuples. It does not inspect files or verify
+    their contents.
+
+    >>> from pynbodyext.calculate.interfaces import is_stable_sim_identity
+    >>> from pynbodyext.calculate.interfaces import SESSION_TAG, STABLE_TAG
+    >>> assert not is_stable_sim_identity((SESSION_TAG, 7))
+    >>> assert is_stable_sim_identity((STABLE_TAG, "example-snapshot", 7))
+    >>> assert not is_stable_sim_identity(())
     """
     return bool(identity) and identity[0] != SESSION_TAG
 
@@ -273,9 +576,13 @@ def is_stable_sim_identity(identity: tuple[Any, ...]) -> bool:
 
 
 class DatabaseSession(Protocol):
-    def run_calculator(self, calculator: Any, source: Any, *, options: Any, mode: str) -> Any: ...
+    def run_calculator(self, calculator: Any, source: Any, *, options: Any, mode: str) -> Any:
+        """Run the calculator against the supplied source using the requested database mode and options."""
+        ...
 
-    def save_result(self, result: Any, *, name: str | None = None) -> Any: ...
+    def save_result(self, result: Any, *, name: str | None = None) -> Any:
+        """Persist an existing calculation result under an optional name in this session."""
+        ...
 
 
 @dataclass(frozen=True)

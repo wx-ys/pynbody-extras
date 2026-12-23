@@ -85,10 +85,12 @@ class ObjectRef:
 
     @property
     def key(self) -> str:
+        """Return the canonical key for the exact simulation identity of this study object."""
         return sim_identity_key(self.signature)
 
     def as_dict(self) -> dict[str, Any]:
         # Use the existing typed tuple encoding used by RecordRef.
+        """Export the database namespace, typed input identity, locator and label."""
         address = json.loads(RecordRef(self.signature, "input").to_json())
         return {
             "database_id": self.database_id,
@@ -99,6 +101,7 @@ class ObjectRef:
 
     @classmethod
     def from_dict(cls, data: Any) -> ObjectRef:
+        """Validate the object reference mapping and restore its typed input identity and locator."""
         data = json_object(data, "database_id identity locator label")
         address = json.loads(RecordRef((), "input").to_json())
         address["sim_signature"] = data["identity"]
@@ -144,14 +147,17 @@ class Timeline:
 
     @property
     def snap_nums(self) -> tuple[int, ...]:
+        """Return the snapshot numbers of all timeline points in branch order."""
         return tuple(snap for snap, _, _ in self.points)
 
     @property
     def subfind_ids(self) -> tuple[int, ...]:
+        """Return Subfind identifiers in the same order as the timeline's snapshot numbers."""
         return tuple(number for _, number, _ in self.points)
 
     @classmethod
     def from_dict(cls, data: Any) -> Timeline:
+        """Restore the named SubLink revision and validate its sequence of timeline points."""
         fields = json_object(data, "project name revision points")
         points = fields["points"]
         if type(points) is not list or any(type(p) is not list or len(p) != 3 for p in points):
@@ -208,6 +214,7 @@ class StudyDefinition:
 
     @property
     def calculations(self) -> Mapping[str, CalculatorSignature]:
+        """Return a read-only mapping from study column labels to calculator signatures."""
         return MappingProxyType({label: CalculatorSignature.from_json(text) for label, text in self.columns})
 
     @property
@@ -219,6 +226,7 @@ class StudyDefinition:
         return _StudyColumns(signatures, {label: sig.hash for label, sig in signatures.items()})
 
     def as_dict(self) -> dict[str, Any]:
+        """Export the study's objects, column signatures and optional timeline under the appropriate schema."""
         return self._as_dict(self._columns())
 
     def _as_dict(self, columns: _StudyColumns) -> dict[str, Any]:
@@ -245,6 +253,7 @@ class StudyDefinition:
 
     @property
     def id(self) -> str:
+        """Return the SHA-256 digest of the canonical study definition."""
         return self._export().digest
 
     def _export(self, columns: _StudyColumns | None = None) -> _EncodedDefinition:
@@ -254,6 +263,7 @@ class StudyDefinition:
 
     @classmethod
     def from_dict(cls, data: Any) -> StudyDefinition:
+        """Validate the study schema and rebuild its inputs, calculator columns and optional timeline."""
         has_axis = isinstance(data, dict) and data.get("schema") == _TIMELINE_SCHEMA
         data = json_object(data, "schema database_id objects columns" + (" timeline" if has_axis else ""))
         if not (has_axis or data["schema"] == DEFINITION_SCHEMA) or any(

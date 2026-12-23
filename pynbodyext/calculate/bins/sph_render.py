@@ -315,9 +315,23 @@ class SphRender:
 
     Examples
     --------
-    >>> bins.sph_render["mass.sum"]  # doctest: +SKIP
-    >>> bins.s.sph_render["vz.mean@mass"]  # doctest: +SKIP
-    >>> bins.sph_render["vz.mean@vol"]  # doctest: +SKIP
+    Compare two tracers at one sky position. Equal mass and unequal volume
+    weights give different mean line-of-sight velocities.
+
+    >>> import numpy as np
+    >>> import pynbody
+    >>> from pynbody.array import SimArray
+    >>> from pynbodyext.calculate import Bin1D
+    >>> sim = pynbody.new(gas=2)
+    >>> sim["pos"].units = "kpc"
+    >>> sim["mass"] = SimArray([1., 1.], "Msol")
+    >>> sim["smooth"] = SimArray([0.4, 0.4], "kpc")
+    >>> sim["vz"] = SimArray([-4., 4.], "km s^-1")
+    >>> sim["vol"] = SimArray([1., 3.], "kpc^3")
+    >>> bins = (Bin1D("x", -1.5, 1.5, 3) @ Bin1D("y", -1.5, 1.5, 3))(sim)
+    >>> assert bins.sph_render["mass.sum"][1, 1] > 0
+    >>> np.testing.assert_allclose(bins.gas.sph_render["vz.mean@mass"][1, 1], 0.)
+    >>> np.testing.assert_allclose(bins.sph_render["vz.mean@vol"][1, 1], 2.)
     """
 
     def __init__(
@@ -921,7 +935,37 @@ class SphRender:
 
 
 class BinSphRenderMixin:
-    """Provides the :attr:`sph_render` view for :class:`~.result.BinNDResult`."""
+    """Provides the :attr:`sph_render` view for :class:`~.result.BinNDResult`.
+
+    See Also
+    --------
+    BinNDResult : Inspect measured columns and grid geometry.
+
+    Notes
+    -----
+    Access `result.sph_render` on the binned result to request a smoothed
+    field. Check particle smoothing lengths, kernel and boundary treatment
+    before comparing the map with a direct bin sum.
+
+    Examples
+    --------
+    Supply smoothing lengths in the position units before evaluating the map.
+
+    >>> import pynbody
+    >>> from pynbodyext.calculate import Bin1D
+    >>> sim = pynbody.new(star=3)
+    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+    >>> sim["pos"][:, 0] = [0.5, 1.5, 2.5]
+    >>> sim["mass"][:] = [2., 4., 6.]
+    >>> x = Bin1D("x", 0, 3, 3)
+    >>> import numpy as np
+    >>> from pynbody.array import SimArray
+    >>> sim["smooth"] = SimArray([0.4, 0.4, 0.4], "kpc")
+    >>> plane = (x @ Bin1D("y", -1.5, 1.5, 3))(sim)
+    >>> rendered = plane.sph_render["mass.sum"]
+    >>> assert rendered.shape == (3, 3)
+    >>> assert np.nansum(rendered.in_units("Msol")) > 0
+    """
 
     def _measured_renders(self):
         for (kernel, floor, wrap, smooth, sampling, *_), view in self.__dict__.get("_sph_render_views", {}).items():

@@ -114,6 +114,44 @@ class AnalysisRepository:
     absolute path/prefix and return a root SimSnap; pre-bind options in project
     code. No implicit loader, serialized callable or credentials stored in SQL.
     Explicitly importing this package requires the existing ``store`` extra.
+
+    Parameters
+    ----------
+    url_or_engine : str, URL or Engine
+        SQLAlchemy metadata location or an existing engine.
+    stores : mapping, optional
+        Named result stores used to save and retrieve pinned versions.
+    loaders : mapping, optional
+        Registered loader names mapped to local callables.
+    create : bool, optional
+        Initialize missing repository tables by default. Disable when using an existing
+        schema.
+    allow_path_inputs : bool, optional
+        Opt in to identities based on local paths.
+
+    Returns
+    -------
+    AnalysisRepository
+        Metadata entry point for input registration, recorded execution and association
+        audits.
+
+    See Also
+    --------
+    run_study : Execute a grid of registered roots and calculations.
+    RunPersistenceError : Inspect interrupted metadata commits.
+
+    Notes
+    -----
+    The running row commits before the calculation. Result payloads and metadata commit
+    separately. Keep the engine alive throughout use and dispose an engine you own when
+    finished.
+
+    Examples
+    --------
+    >>> from pynbodyext.orm import AnalysisRepository
+    >>> repo = AnalysisRepository("sqlite://")
+    >>> assert repo.runs() == [] and repo.audit() == []
+    >>> repo.engine.dispose()
     """
 
     def __init__(
@@ -884,6 +922,7 @@ class AnalysisRepository:
         return run
 
     def get_run(self, run_id: str) -> Run:
+        """Look up one recorded run by ID or raise KeyError for an unknown invocation."""
         with self.session() as session:
             run = session.scalar(_run_query().where(Run.id == run_id))
             if run is None:
@@ -893,6 +932,7 @@ class AnalysisRepository:
     def runs(
         self, *, input_id: int | None = None, recipe_hash: str | None = None, status: str | None = None
     ) -> list[Run]:
+        """List runs by start time and ID, optionally filtering by input, recipe hash and status."""
         stmt = _run_query().order_by(Run.started_at, Run.id)
         if input_id is not None:
             stmt = stmt.where(Run.input_id == input_id)
@@ -1011,6 +1051,7 @@ class AnalysisRepository:
         return self.get_run(run_id)
 
     def fail_run(self, run_id: str, error: Exception) -> Run:
+        """Mark a running invocation as failed and record its finish time, exception type and message."""
         with self.session() as session, session.begin():
             changed = session.execute(
                 update(Run)
@@ -1093,6 +1134,7 @@ class AnalysisRepository:
             raise ValueError("invalid stored result reference") from exc
 
     def fetch_result(self, run_id: str) -> Result:
+        """Validate and fetch the pinned result linked to a successful run."""
         run = self.get_run(run_id)
         ref = self._link_ref(run)
         return self._validate_ref(run, ref).fetch(ref)

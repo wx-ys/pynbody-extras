@@ -89,53 +89,58 @@ def _segment_cumsum(weights: np.ndarray, sizes: np.ndarray) -> np.ndarray:
 def weighted_percentiles(
     values: Any, weights: Any, percentile: float, *, segments: Any = None, method: str = "legacy"
 ) -> np.ndarray | float:
-    """Weighted percentile of one sample, of every row of a 2-D batch — or of a
-    flat batch split into ``segments``.
-
-    The definition is the one the weighted :class:`Percentile` has always used: the
-    pairs are sorted by value, the cumulative weight is shifted so the lightest
-    value sits at zero, normalised by the total, and the percentile is
-    interpolated along that curve.  Two details matter at the edges:
-
-    - a sample whose weight sits on a single value *is* that value (there is no
-      curve to interpolate, and this used to come back as ``NaN``);
-    - values that are not finite carry no information and are dropped, as the
-      kernel sums drop them — weights and values have to be finite together.
-
-    Use method="inverted_cdf" for the first value reaching the requested
-    fraction of total positive weight. The default preserves historical interpolation.
+    """Compute a weighted percentile for one sample, rows or consecutive segments.
 
     Parameters
     ----------
-    values, weights : array_like
-        Per-value values and weights, the same shape.
+    values : array-like
+        One-dimensional samples or a rectangular batch, one sample per row.
+    weights : array-like
+        Weights in the same shape. Choose one common weight unit.
     percentile : float
-        Percentile in ``[0, 100]``.
-    segments : array_like of int, optional
-        For flat input: the length of each consecutive sample.  This is how a
-        scattering of particles onto cells is reduced — one segment per cell,
-        however many particles landed in it — without padding every cell to the
-        largest one.  The values are sorted within their segment here, so the
-        caller need not order them.
+        Requested percentage in [0, 100].
+    segments : array-like of int, optional
+        Lengths of consecutive samples in flat input. Their sum must equal the
+        number of values.
+    method : {"legacy", "inverted_cdf"}
+        Interpolate on the shifted cumulative curve by default or select the
+        lowest value reaching the target weight.
 
     Returns
     -------
-    numpy.ndarray or float
-        A float for a single 1-D sample, else one value per sample (row, or
-        segment), ``NaN`` where nothing carries weight.
+    float or ndarray
+        One float for an unsegmented 1D input, otherwise one value per row or
+        segment. A sample without support gives NaN. The numerical result does not
+        carry units.
+
+    See Also
+    --------
+    bucketed_weighted_percentiles : Use explicit sample IDs for the legacy estimator.
+
+    Notes
+    -----
+    For sorted values x_i with positive weights w_i, let C_i be the inclusive
+    cumulative weight. Legacy interpolation uses coordinates (C_i - w_1)/(C_n -
+    w_1) and linearly interpolates x at percentile/100. A single supported point
+    returns its own value.
+
+    The inverse CDF uses the first value reaching the requested fraction of the
+    full positive weight. Both methods discard nonfinite pairs and zero weights.
+    The legacy path drops nonpositive weights, while inverted_cdf rejects finite
+    negative weights. Samples are sorted internally.
 
     Examples
     --------
-    >>> weighted_percentiles([1.0, 2.0, 3.0], [1.0, 1.0, 1.0], 50.0)
-    2.0
-    >>> weighted_percentiles([[1.0, 2.0], [3.0, 4.0]], [[1.0, 1.0], [1.0, 3.0]], 50.0)
-    array([1.5, 3.5])
-    >>> # segments are independent: [6.0], then the median of [1.0, 2.0, 3.0]
-    >>> weighted_percentiles([6.0, 1.0, 2.0, 3.0], [1.0, 1.0, 1.0, 1.0], 50.0, segments=[1, 3])
-    array([6., 2.])
-    >>> # a segment with no weight at all is NaN, not a wrong number
-    >>> weighted_percentiles([6.0, 1.0], [1.0, 0.0], 50.0, segments=[1, 1])
-    array([ 6., nan])
+    Compare the two median conventions and check independent segments.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins.statistics import weighted_percentiles
+    >>> assert weighted_percentiles([1, 3], [1, 3], 50) == 2
+    >>> assert weighted_percentiles([1, 3], [1, 3], 50, method="inverted_cdf") == 3
+    >>> rows = weighted_percentiles([[1, 2], [3, 4]], [[1, 1], [1, 3]], 50)
+    >>> np.testing.assert_allclose(rows, [1.5, 3.5])
+    >>> parts = weighted_percentiles([6, 1, 2, 3, 4], [1, 1, 1, 1, 0], 50, segments=[1, 3, 1])
+    >>> np.testing.assert_allclose(parts, [6, 2, np.nan])
     """
     single = segments is None and np.asarray(values).ndim == 1
     values_array, weights_array, sample_of, n_samples = _flat_samples(values, weights, segments)
@@ -304,49 +309,55 @@ def _bracket(
 def bucketed_weighted_percentiles(
     values: Any, weights: Any, percentile: float, *, sample_of: Any, samples: int, bins: int = 1024
 ) -> np.ndarray:
-    """``weighted_percentiles(..., segments=...)`` without ordering every sample.
-
-    The sorted path pays ``O(n log n)`` per cell for the *values*, and in the SPH
-    quantile engine that is the single largest cost after the particle-cell pairs
-    themselves are built.  Ordering is not actually needed: counting the weights
-    into value *bins* is one ``O(n)`` pass, and the percentile is the bin where the
-    cumulative weight crosses the target.  Only the entries in that bin — and the
-    one below it, for the case where the crossing straddles a bin edge — are
-    ordered, which the bins keep small.
-
-    The answer is the sorted path's own, exactly, including its two edge
-    conventions: the lightest value's weight is excluded from the distribution (so
-    a single-point sample is that point) and the percentile is interpolated
-    linearly between the two values it falls between.  Entries with a non-positive
-    weight or a non-finite value are dropped, as there.
+    """Compute legacy weighted percentiles for interleaved samples by refining value bins.
 
     Parameters
     ----------
-    values, weights : array_like
-        Flat per-entry values and weights, the same shape.  Entries need **not** be
-        ordered — that is the point of this function: the sorted path needs a value
-        ordering per sample, this one counts into bins and orders only the handful
-        of entries a percentile falls between.
+    values : array-like
+        Flat sample values in any order.
+    weights : array-like
+        Flat per-entry weights matching values.
     percentile : float
-        Percentile in ``[0, 100]``.
-    sample_of : array_like of int
-        Which sample each entry belongs to, in ``[0, samples)``.
+        Requested percentage in [0, 100].
+    sample_of : array-like of int
+        Zero-based sample ID for every value, in [0, samples).
     samples : int
-        How many samples there are.
-    bins : int, default: 1024
-        How many value bins to count into.  More bins make the refinement cheaper
-        (fewer entries per bin) and the counting pass no slower; memory is
-        ``len(segments) * bins`` weights, so the engine lowers this for a wide slab.
+        Number of output samples, including empty ones.
+    bins : int, default 1024
+        Positive count of value buckets for each sample.
 
     Returns
     -------
-    numpy.ndarray
-        One value per sample, ``NaN`` where nothing carries weight.
+    ndarray
+        One numerical percentile per sample in sample ID order. NaN marks samples
+        without finite positive support.
+
+    See Also
+    --------
+    weighted_percentiles : Use sorted rows or segments and choose the estimator.
+
+    Notes
+    -----
+    For sorted values x_i with positive weights w_i, let C_i be the inclusive
+    cumulative weight. Legacy interpolation uses coordinates (C_i - w_1)/(C_n -
+    w_1) and linearly interpolates x at percentile/100. A single supported point
+    returns its own value.
+
+    Accumulate a histogram in one pass over finite pairs with positive weights.
+    Refine the target interval using individual values and adjacent support
+    instead of taking a bucket centre. Histogram memory scales with samples times
+    bins. Endpoints and very unequal weight scales can trigger a full sorted
+    calculation.
 
     Examples
     --------
-    >>> bucketed_weighted_percentiles([3.0, 1.0, 2.0], [1.0, 1.0, 1.0], 50.0, sample_of=[0, 0, 0], samples=1)
-    array([2.])
+    The first sample contains 1 and 3, the second contains 8 and the last is
+    empty.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins.statistics import bucketed_weighted_percentiles
+    >>> out = bucketed_weighted_percentiles([3, 8, 1], [3, 2, 1], 50, sample_of=[0, 1, 0], samples=3)
+    >>> np.testing.assert_allclose(out, [2, 8, np.nan])
     """
     values_array = np.asarray(values, dtype=float)
     weights_array = np.asarray(weights, dtype=float)

@@ -54,9 +54,40 @@ def _detector_image(
 class RenderResult:
     """Linear RGB radiance, transmittance and valid path fraction in image order.
 
+    Attributes
+    ----------
+    camera : Camera
+        Detector pose, extent and (nx, ny) resolution. Bare lengths are kpc.
+    rgb : ndarray
+        Linear colour channels in (ny, nx, 3) order.
+    transmittance : ndarray
+        Surviving fraction of background light in [y, x] order.
+    coverage : ndarray
+        Fraction of ray length with valid support in [y, x] order.
+
+    See Also
+    --------
+    MultibandImage : Process individual linear bands.
+
+    Notes
+    -----
     The arrays have shape (ny, nx), with a final three channels on rgb.
     The first row corresponds to the lower vertical edge. The visual
     response is illustrative and is independent of scientific projections.
+
+    Transmittance is the surviving background fraction. Coverage measures the path
+    fraction supplying valid inputs. A transparent emitting layer can have full
+    coverage.
+
+    Examples
+    --------
+    Use camera and a measured gas volume covering its entire depth.
+
+    >>> from pynbodyext.imaging.volume import RenderResult
+    >>> import numpy as np
+    >>> from pynbodyext.imaging.volume import TransferFunction
+    >>> f = gas.render(camera, TransferFunction().constant(color=(1, 0, 0)))
+    >>> assert isinstance(f, RenderResult) and np.allclose(f.transmittance, 1) and np.allclose(f.coverage, 1)
     """
 
     camera: Camera
@@ -112,7 +143,38 @@ class _GasScene(Protocol):
 
 @dataclass(frozen=True, slots=True)
 class JointScene:
-    """Bind stars to a gas volume for camera paths or timed snapshot loaders."""
+    """Bind stars to a gas volume for camera paths or timed snapshot loaders.
+
+    Attributes
+    ----------
+    gas : renderable gas volume
+        Gas in the same physical frame as the point sources.
+    stars : StellarLayer
+        Source positions and intrinsic detector signals in the gas frame.
+
+    See Also
+    --------
+    StellarLayer : Prepare co-registered point sources.
+
+    Notes
+    -----
+    Gas determines foreground attenuation integrated up to each emitter. The linear
+    signal must already include any desired distance scaling. Scattering is outside
+    this transfer model.
+
+    Examples
+    --------
+    With transparent gas and a camera containing (1, 1, 1) kpc, sum the signal of
+    one star.
+
+    >>> from pynbodyext.imaging.volume import JointScene
+    >>> import numpy as np
+    >>> from pynbodyext.imaging.volume import StellarLayer, TransferFunction
+    >>> stars = StellarLayer([[1, 1, 1]], [[3, 1, 0]])
+    >>> tf = TransferFunction().constant(color=(0, 0, 0))
+    >>> m = JointScene(gas, stars).render(camera, tf)
+    >>> assert np.allclose(m.rgb.sum(axis=(0, 1)), [3, 1, 0])
+    """
 
     gas: _GasScene
     stars: StellarLayer
@@ -145,11 +207,55 @@ def render(
 ) -> RenderResult:
     """Render aligned scalar fields, gathering each batch's ordered chords once.
 
+    Parameters
+    ----------
+    grid : Mapping
+        Cartesian scalar fields with physical axes and edges, or aligned
+        deposits.
+    camera : Camera
+        Detector pose, extent and (nx, ny) resolution. Bare lengths are kpc.
+    transfer : TransferFunction
+        Gas and dust layers to integrate along each ray.
+    batch_size : int, default 4096
+        Maximum rays or query points per batch. Use a positive integer.
+    stars : StellarLayer | None, optional
+        Optional aligned point sources, attenuated by foreground material.
+
+    Returns
+    -------
+    RenderResult
+        Linear RGB, transmittance and support in detector [y, x] order.
+
+    See Also
+    --------
+    TransferFunction : Choose extinction and emission coefficients.
+
+    Notes
+    -----
     Supply a Cartesian grid with axes and edges in bin order or a mapping
     of aligned deposits keyed by the transfer's field names. Bare lengths
     are in kpc. A constant transfer without field inputs uses just the grid
     geometry. Empty rays transmit all light, emit nothing and have zero
     coverage. Missing samples remain transparent and reduce coverage.
+
+    A uniform slab of depth L and extinction k transmits exp(-k L). Contributions
+    from more distant emitters are reduced by intervening optical depth. Coverage
+    is tracked separately.
+
+    Examples
+    --------
+    Use a single Cartesian cell of width 2 kpc and a camera with matching depth and
+    centre (1, 1, 1) kpc.
+
+    >>> from pynbodyext.imaging.volume import render
+    >>> import numpy as np
+    >>> from pynbodyext.imaging.volume import TransferFunction
+    >>> from pynbody.array import SimArray
+    >>> edges = tuple(SimArray([0.0, 2.0], "kpc") for i in range(3))
+    >>> grid = dict(axes=tuple("xyz"), edges=edges, rho=SimArray(np.ones((1, 1, 1)), "1"))
+    >>> tf = TransferFunction().constant(color=(1, 0, 0))
+    >>> frame = render(grid, camera, tf)
+    >>> assert np.allclose(frame.rgb, [2, 0, 0])
     """
     names = transfer.fields
     if names:

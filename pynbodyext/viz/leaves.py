@@ -38,7 +38,39 @@ def _check_centers(lo: np.ndarray, hi: np.ndarray, centers: np.ndarray, first: n
 
 
 class LeafVolume:
-    """Borrow a measured LeafGrid and freeze its traversal geometry in physical kpc."""
+    """Borrow a measured LeafGrid and freeze its traversal geometry in physical kpc.
+
+    Parameters
+    ----------
+    source : Mapping
+        Measured LeafGrid with node topology, bounds and leaf-aligned fields.
+
+    Returns
+    -------
+    LeafVolume
+        Adaptive volume with physical geometry and borrowed leaf columns.
+
+    See Also
+    --------
+    scene : Wrap a measured tree using this adapter.
+
+    Notes
+    -----
+    Rays accumulate each leaf's contribution over its own path length. Recreate
+    this adapter if the tree changes. The caller must supply measured leaf values
+    aligned with the topology.
+
+    Examples
+    --------
+    Use a measured tree covering [0, 3] kpc on all axes with a unit density rho.
+    Let cam traverse the first 2 kpc.
+
+    >>> from pynbodyext import viz
+    >>> import numpy as np
+    >>> v = viz.LeafVolume(tree)
+    >>> m = viz.scene(v).observe(viz.view(cam).integral("rho", name="I"))
+    >>> assert np.allclose(m.image("I").data, 2)
+    """
 
     def __init__(self, source: Mapping[str, Any]) -> None:
         self.tree = dict(source)
@@ -91,6 +123,7 @@ class LeafVolume:
         )
 
     def column(self, name: str) -> SimArray:
+        """Read a named scalar field from the leaf grid after validating its name."""
         if name not in self.names:
             raise ValueError(f"Expected a scalar leaf field, received {name!r}.")
         return leaf_grid._field(self.tree, name)
@@ -146,6 +179,7 @@ class LeafVolume:
         weight_field: str | None = None,
         batch_size: int = 4096,
     ) -> ImageData:
+        """Reduce a scalar leaf field along camera rays into a detector image, integrating by default."""
         from pynbodyext.util.rays import projection_statistic
 
         statistic = projection_statistic(statistic, weight_field)
@@ -154,4 +188,5 @@ class LeafVolume:
         )
 
     def render(self, camera: Camera, transfer: TransferFunction, *, batch_size: int = 4096) -> RenderResult:
+        """Apply a transfer function to the leaf volume and return the rendered camera frame."""
         return self.observe(View(camera).render(transfer), batch_size=batch_size).to_frame()

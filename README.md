@@ -18,6 +18,7 @@ Use [numerical imaging](pynbodyext/imaging/README.md) to get an array or
 | Task | Files and directories |
 | --- | --- |
 | Start an analysis | [Quick start](#quick-start), [runnable examples](examples/README.md), [science guides](docs/README.md) |
+| Plan an analysis with an agent | [`pynbodyext.disclose()`](docs/agent/disclosure.md), [task navigation](docs/agent/README.md), [stellar bars](docs/agent/bars.md), [API audit](docs/agent/audit.md) |
 | Find a measurement or extend the library | [Python package](pynbodyext/README.md), [measurements by topic](pynbodyext/properties/README.md), [C++ kernels](cpp/README.md) |
 | Understand the design | [Vocabulary and contracts](CONTEXT.md), [architecture](docs/design/architecture.md), [decisions](docs/adr/) |
 | Change and verify code | [Contributor guide](AGENTS.md), [tests](tests/README.md), [benchmarks](benchmarks/README.md), [maintenance scripts](scripts/README.md) |

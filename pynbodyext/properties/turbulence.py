@@ -53,6 +53,27 @@ def _gradients(xyz: np.ndarray, fields: np.ndarray, neighbours: int, box: float 
 class Turbulence(PropertyBase[dict[str, SimArray]]):
     """Measure Mach number and decompose the local three-dimensional velocity gradient.
 
+    Parameters
+    ----------
+    neighbours : int, default 32
+        Maximum number of other particles per fit.
+    sound_speed_field : str, keyword-only, default cs
+        Gas sound speed field convertible to km/s.
+    box_size : length, keyword-only, optional
+        Periodic cube side in position units. Omit for open boundaries.
+
+    Returns
+    -------
+    dict
+        ``.run(sim).value`` contains velocity_gradient, divergence, vorticity and
+        shear in km/s/kpc, and optionally dimensionless mach per row.
+
+    See Also
+    --------
+    FieldGradients : Fit derivatives for other gas fields.
+
+    Notes
+    -----
     Use the current velocity frame for Mach = speed / sound speed. Supply
     positive sound speeds in sound_speed_field, or pass None to omit Mach.
     Subtract bulk motion and select the fluid of interest before measuring.
@@ -65,6 +86,15 @@ class Turbulence(PropertyBase[dict[str, SimArray]]):
     trace-free strain tensor. Derivatives are NaN for unresolved directions
     (smallest singular value at most 1e-12 times the largest, or fewer than
     three neighbours). All arrays follow the input particle order.
+
+    Examples
+    --------
+    For gas moving at 2 km/s with cs of 1 km/s, check the Mach number.
+
+    >>> from pynbodyext.properties import Turbulence
+    >>> import numpy as np
+    >>> out = Turbulence()(gas)
+    >>> assert np.allclose(out["mach"], 2)
     """
 
     signature_name = "pynbodyext.properties.Turbulence"
@@ -80,6 +110,7 @@ class Turbulence(PropertyBase[dict[str, SimArray]]):
             raise ValueError("sound_speed_field must be a nonempty field name or None.")
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, SimArray]:
+        """Decompose the velocity gradient into divergence, vorticity and shear and optionally compute Mach numbers."""
         xyz, scale = coordinates(sim, params.box_size)
         vel = _physical(sim, "vel", "km s^-1")
         grad = _gradients(xyz, vel, params.neighbours, params.box_size) / scale
@@ -106,9 +137,39 @@ def _velocity_terms(grad: np.ndarray) -> dict[str, SimArray]:
 class FieldGradients(PropertyBase[dict[str, SimArray]]):
     """Fit scalar and vector gradients in the selected physical frame.
 
+    Parameters
+    ----------
+    fields : mapping
+        Scalar or vector field names mapped to physical target units.
+    neighbours : int, default 32
+        Maximum number of other particles per fit.
+    box_size : length, keyword-only, optional
+        Periodic cube side in position units. Omit for open boundaries.
+
+    Returns
+    -------
+    dict
+        ``.run(sim).value`` maps each input name to derivatives per kpc, with shape
+        (N, 3) or (N, components, 3).
+
+    See Also
+    --------
+    Turbulence : Decompose the velocity gradient.
+
+    Notes
+    -----
     Map supplied field names to physical units. The last output axis
     differentiates with respect to x, y and z in kpc. Neighbour selection,
     cubic periodicity and rank checks follow Turbulence.
+
+    Examples
+    --------
+    Use gas at six points spanning three dimensions, all at the same temperature.
+
+    >>> from pynbodyext.properties import FieldGradients
+    >>> import numpy as np
+    >>> grad = FieldGradients({"temp": "K"})(gas)
+    >>> assert np.allclose(grad["temp"], 0)
     """
 
     signature_name = "pynbodyext.properties.FieldGradients"
@@ -125,6 +186,7 @@ class FieldGradients(PropertyBase[dict[str, SimArray]]):
         record_init_value(self, "fields", self.fields)
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, SimArray]:
+        """Fit local spatial gradients of scalar or vector fields from nearby particles."""
         xyz, scale = coordinates(sim, params.box_size)
         columns = []
         for name, target in params.fields.items():
@@ -151,6 +213,35 @@ _ACCELERATION = "km^2 s^-2 kpc^-1"
 class LocalGasDynamics(PropertyBase[dict[str, Any]]):
     """Measure inviscid vorticity sources and optional local pressure imbalance.
 
+    Parameters
+    ----------
+    neighbours : int, default 32
+        Maximum number of other particles per fit.
+    density_field : str, keyword-only, default rho
+        Mass density field.
+    pressure_field : str, keyword-only, default pressure
+        Thermal pressure field in physical units.
+    acceleration_field : str, keyword-only, optional
+        Three-component gravitational acceleration.
+    potential_field : str, keyword-only, optional
+        Specific gravitational potential, exclusive with acceleration_field.
+    min_acceleration : float, keyword-only, default 0.0
+        Minimum gravity magnitude for normalization, in km²/s²/kpc.
+    box_size : length, keyword-only, optional
+        Periodic cube side in position units. Omit for open boundaries.
+
+    Returns
+    -------
+    dict
+        ``.run(sim).value`` contains local velocity derivatives, enstrophy and
+        vorticity source terms per gas row. Gravity inputs add support diagnostics.
+
+    See Also
+    --------
+    FieldGradients : Estimate gradients of additional fluid variables.
+
+    Notes
+    -----
     Select gas with physical density, pressure and velocity. Give either
     a total gravitational acceleration vector or a specific potential
     (g = -grad phi) for the same particles to measure hydrostatic support.
@@ -163,6 +254,16 @@ class LocalGasDynamics(PropertyBase[dict[str, Any]]):
     enstrophy is half the squared curl. Unresolved gradients and relative
     errors at or below min_acceleration (bare km²/s²/kpc) are missing.
     Neighbour geometry follows Turbulence.
+
+    Examples
+    --------
+    Use gas with uniform pressure p and density rho at the six ends of three orthogonal
+    axes.
+
+    >>> from pynbodyext.properties import LocalGasDynamics
+    >>> import numpy as np
+    >>> out = LocalGasDynamics(pressure_field="p")(gas)
+    >>> assert np.allclose(out["baroclinic"], 0)
     """
 
     signature_name = "pynbodyext.properties.LocalGasDynamics"
@@ -184,6 +285,7 @@ class LocalGasDynamics(PropertyBase[dict[str, Any]]):
                 _check_names(name)
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
+        """Estimate local sources of vorticity and optionally compare pressure forces with acceleration."""
         if len(sim.gas) != len(sim):
             raise ValueError("Select gas before measuring local fluid dynamics.")
         floor = np.asarray(params.min_acceleration)
@@ -293,6 +395,27 @@ def _pairs(xyz: np.ndarray, box: float | None, radius: float) -> Iterator[tuple[
 class VelocityStructureFunction(PropertyBase[dict[str, np.ndarray]]):
     """Measure absolute velocity increments by physical separation.
 
+    Parameters
+    ----------
+    separation_edges : sequence or calculator
+        Increasing pair separation limits in position units or with explicit units.
+    order : int, keyword-only, default 2
+        Positive integer moment order.
+    box_size : length, keyword-only, optional
+        Periodic cube side in position units. Omit for open boundaries.
+
+    Returns
+    -------
+    dict
+        ``.run(sim).value`` contains pair counts and total, longitudinal and
+        transverse moments in (km/s)^order per separation bin.
+
+    See Also
+    --------
+    Turbulence : Fit local velocity derivatives.
+
+    Notes
+    -----
     Each distinct unordered particle pair with nonzero separation contributes
     once. separation_edges define half-open bins in position units or with
     explicit lengths. box_size selects minimum-image separations in a cubic
@@ -304,6 +427,14 @@ class VelocityStructureFunction(PropertyBase[dict[str, np.ndarray]]):
     norm, longitudinal uses its component along the pair and transverse uses
     the norm of the perpendicular vector. At order 2, total equals the sum
     of the two projections. Empty bins return NaN for all three moments.
+
+    Examples
+    --------
+    Six distinct gas particles at radius 1 kpc make fifteen unique pairs within 3 kpc.
+
+    >>> from pynbodyext.properties import VelocityStructureFunction
+    >>> out = VelocityStructureFunction(["0 kpc", "3 kpc"])(gas)
+    >>> assert out["count"][0] == 15
     """
 
     signature_name = "pynbodyext.properties.VelocityStructureFunction"
@@ -317,9 +448,11 @@ class VelocityStructureFunction(PropertyBase[dict[str, np.ndarray]]):
         check_integer(self.order, "order")
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
+        """Resolve pair separation bin edges in the current position units."""
         return resolve_shell_params(runtime, super().resolve_params(runtime), "separation_edges")
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, np.ndarray]:
+        """Accumulate total, longitudinal and transverse velocity increment moments by pair separation."""
         edges = _boundaries(params.separation_edges, "separation_edges")
         if len(edges) < 2 or edges[0] < 0:
             raise ValueError("separation_edges must contain at least two nonnegative lengths.")

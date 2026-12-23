@@ -15,7 +15,8 @@ Most users encounter :class:`Param` first.
 
 Basic Example
 -------------
-A calculator class can be declared with dataclass-style fields::
+Given a centred stellar snapshot with positions in kpc and masses in Msol,
+sum the mass inside a spherical aperture using dataclass-style fields::
 
     from pynbodyext.calculate import Param, PropertyBase
 
@@ -23,19 +24,19 @@ A calculator class can be declared with dataclass-style fields::
     @PropertyBase.dataclass
     class MassInsideRadius(PropertyBase[float]):
         radius: Param[float] = Param(field_name="r")
-        family: Param[str] = Param(default="star", dynamic=False)
+        field: str = Param.static(default="mass")
 
-        def calculate_with_params(self, sim, params=None):
-            radius = params.radius
-            mask = sim["r"] < radius
-            return float(sim["mass"][mask].sum())
+        def calculate(self, sim, params=None):
+            mask = sim["r"] < params.radius
+            return float(sim[params.field][mask].sum())
 
 
-    result = MassInsideRadius(10.0, family="star").run(sim)
+    result = MassInsideRadius("10 kpc", field="mass").run(sim.star)
     print(result.value)
 
 In this example, ``radius`` is resolved dynamically in the units of ``r``,
-while ``family`` is treated as ordinary static configuration.
+while ``field`` is a fixed column name. The scalar result uses the selected
+column's current units.
 
 Dynamic Versus Static Fields
 ----------------------------
@@ -45,26 +46,25 @@ A :class:`Param` field is dynamic by default. This means it may accept:
 - a callable resolved at run time
 - another calculator whose public value is needed first
 
-Mark a field with ``dynamic=False`` when it should stay as ordinary static
-metadata rather than becoming part of runtime parameter resolution.
+Use ``Param.static`` to keep a field fixed during runtime parameter resolution.
 
 For example::
 
-    label: Param[str] = Param(default="mass", dynamic=False)
+    label: str = Param.static(default="mass")
 
 Signature Control
 -----------------
 Use ``signature=False`` for fields that should not affect calculator identity,
 such as display-only labels or cosmetic options::
 
-    label: Param[str] = Param(default="mass", dynamic=False, signature=False)
+    label: str = Param.static(default="mass", signature=False)
 
 ParamView
 ---------
 Resolved parameters are usually presented to the calculator as a
 :class:`ParamView`. It supports both attribute and item access::
 
-    def calculate_with_params(self, sim, params=None):
+    def calculate(self, sim, params=None):
         radius = params.radius
         same_radius = params["radius"]
         return float(sim["mass"][sim["r"] < radius].sum())
@@ -173,33 +173,41 @@ class Param(Generic[T]):
     ----------
     default : Any, optional
         Default value for the parameter. If not provided, the parameter is required.
-    dynamic : bool, default: True
-        Whether the parameter is dynamic (resolved at runtime) or static (fixed at construction).
     field_name : str, optional
-        Optional name of the simulation field associated with this parameter, used for automatic unit handling.
+        Simulation field supplying the default target units.
     target_units : Any, optional
-        Optional target units for the parameter value, used for automatic unit handling. If not provided, no conversion is applied.
+        Explicit units taking precedence over the field's units.
     optional_units : bool, default: True
-        Whether units are optional for this parameter. If False, a unit-aware value is required.
+        Allow missing field units when no explicit target is supplied.
     signature : bool, default: True
         Whether this parameter should be included in the calculator's signature for caching and hashing purposes.
+    init : bool, default True
+        Include this field in the generated constructor.
+    kw_only : bool, default False
+        Require a keyword when supplying this field to the constructor.
+
+    Notes
+    -----
+    Declare runtime-resolved fields with Param and fixed configuration with Param.static.
+    A dynamic value may depend on the active particle selection or another calculator.
+    Keep every setting that changes the physical result in the signature to prevent
+    incorrect reuse.
 
     Examples
     --------
-        .. code-block:: python
+    Combine a dynamic scale with a fixed field name.
 
-        @CalculatorBase.dataclass
-        class MyCalculator(CalculatorBase[MyParams, MyResult]):
-            # Required dynamic parameter with no default
-            radius: Param[float]
-            # Optional dynamic parameter with default
-            mass: Param[float] = 1.0
-            # Dynamic parameter with default and associated field for unit handling
-            pos: Param[SimArray] = Param(default=(0, 0, 0), field_name="pos")
-            # Not a Param, treated as a static parameter
-            description: str = 'A simple calculator'
-            #
-
+    >>> import pynbody
+    >>> from pynbodyext.calculate import Param, PropertyBase
+    >>> @PropertyBase.dataclass
+    ... class ScaledTotal(PropertyBase[float]):
+    ...     scale: Param[float] = 1.0
+    ...     field: str = "mass"
+    ...     def calculate(self, sim, params=None):
+    ...         return params.scale * float(sim[params.field].sum())
+    >>> sim = pynbody.new(2)
+    >>> sim["mass"] = [2., 4.]
+    >>> assert ScaledTotal(scale=2.)(sim) == 12
     """
 
     @overload
@@ -309,7 +317,39 @@ def record_init_value(instance: Any, name: str, value: Any) -> None:
 
 @dataclass(frozen=True, slots=True)
 class ParamSpec:
-    """Declarative metadata for one calculator constructor field."""
+    """Declarative metadata for one calculator constructor field.
+
+    Attributes
+    ----------
+    name : str
+        Public parameter key.
+    kind : Literal['static', 'dynamic']
+        Parameter category used when resolving the input.
+    field_name : str or None
+        Simulation field that supplies units for dynamic resolution.
+    target_units : Any or None
+        Requested units for conversion, if any.
+    optional_units : bool
+        Whether a value may omit unit information.
+    signature : bool
+        Whether the field participates in the calculator signature.
+
+    See Also
+    --------
+    ParamView : Inspect actual parameter values.
+
+    Notes
+    -----
+    The kind determines whether a hook receives a resolved value or a fixed constructor
+    setting. Only dynamic parameters pass their unit metadata to the resolver. Exclude a
+    field from the signature only if changing it preserves the measured result.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate import ParamSpec
+    >>> spec = ParamSpec("radius", "dynamic", field_name="pos", target_units="kpc")
+    >>> assert spec.as_dynamic_param_spec().target_units == "kpc"
+    """
 
     name: str
     kind: Literal["static", "dynamic"]
@@ -327,7 +367,33 @@ class ParamSpec:
 
 @dataclass(frozen=True, slots=True)
 class ParamView:
-    """Attribute and item access wrapper for resolved calculator parameters."""
+    """Attribute and item access wrapper for resolved calculator parameters.
+
+    Attributes
+    ----------
+    dynamic : dict[str, Any]
+        Parameters evaluated in the execution context.
+    static : dict[str, Any]
+        Configuration values fixed before execution.
+    data : dict[str, Any]
+        Combined static and resolved dynamic values.
+
+    See Also
+    --------
+    ParamSpec : Inspect the declaration behind each parameter.
+
+    Notes
+    -----
+    Construction takes shallow copies of both mappings and merges them with dynamic
+    values taking precedence. Use item lookup for names that coincide with attributes of
+    the wrapper. Nested arrays remain shared.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate import ParamView
+    >>> params = ParamView(dynamic={"radius": 3.}, static={"field": "mass"})
+    >>> assert params.radius == params["radius"] and params.field == "mass"
+    """
 
     dynamic: dict[str, Any]
     static: dict[str, Any] = field(default_factory=dict)
@@ -364,15 +430,18 @@ class ParamView:
             raise AttributeError(name) from exc
 
     def __getitem__(self, name: str) -> Any:
+        """Look up a resolved parameter by name and raise KeyError if it is absent."""
         return self.data[name]
 
     def __iter__(self):
+        """Iterate over the names of resolved parameters."""
         return iter(self.data)
 
     def __len__(self) -> int:
         return len(self.data)
 
     def get(self, name: str, default: Any = None) -> Any:
+        """Return the resolved parameter value or the supplied default if the name is absent."""
         return self.data.get(name, default)
 
 
@@ -404,6 +473,12 @@ def collect_param_specs(cls: type[Any]) -> tuple[ParamSpec, ...]:
     The cache is per class and read from ``vars(cls)``: reading it with
     ``getattr`` finds a *base* class's cached specs, so a decorated subclass of a
     decorated class silently lost its own parameters.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate import collect_param_specs
+    >>> from pynbodyext.properties import ParamSum
+    >>> assert "parameter" in [s.name for s in collect_param_specs(ParamSum)]
     """
     cached = vars(cls).get("__calculate_param_specs__")
     if cached is not None:

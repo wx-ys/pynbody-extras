@@ -84,6 +84,13 @@ test-all:
 test-data:
 	$(PY) -m pytest -m data
 
+.PHONY: disclosure disclosure-check
+disclosure:
+	$(PY) scripts/refresh_disclosure.py
+
+disclosure-check:
+	$(PY) scripts/refresh_disclosure.py --check
+
 docs-check:
 	$(PY) scripts/check_docs.py
 
@@ -100,7 +107,7 @@ packaging-check:
 	$(PY) scripts/sync_distribution_versions.py --check
 	$(UV) lock --check
 
-check: packaging-check lint typecheck test docs-check
+check: packaging-check lint typecheck test docs-check disclosure-check
 
 # OpenMP flags for cpp-test. Apple clang rejects a bare -fopenmp, so on macOS
 # use Homebrew's keg-only libomp when it is installed (single-threaded

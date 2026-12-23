@@ -102,16 +102,64 @@ def _thresholds(min_amplitude: float, phase_tolerance_deg: float, min_bins: int)
 def bar_structure(
     data: Mapping[str, Any], *, min_amplitude: float = 0.2, phase_tolerance_deg: float = 10.0, min_bins: int = 2
 ) -> dict[str, Any]:
-    """Measure the coherent m=2 interval containing the strongest annulus.
+    """Measure a coherent m=2 interval from live or saved Fourier harmonics.
 
-    Use a live or stored FourierModes result. The physical orientation is
-    compared modulo 180 degrees to the angle at the peak. Stop at the first
-    radial gap, weak amplitude, absent angle or excessive twist on either side.
-    The innermost peak wins ties. Length is the last accepted outer radius.
-    The strength, angle and optional pattern speed refer to the peak ring.
-    Fewer than min_bins qualifying rings gives detected=False, an empty mask,
-    and NaN measurements. Tighten the input radial coverage to restrict the
-    search. This criterion alone cannot rule out spiral or tidal structure.
+    Parameters
+    ----------
+    data : mapping
+        A ``FourierModes`` value from a centred, face-on disc. Supply
+        ``r_min`` and ``r_max`` convertible to kpc, ``modes`` containing 2
+        exactly once, and (ring, mode) arrays ``amplitude`` and ``angle``
+        (convertible to radians). Optional ``pattern_speed`` has the same
+        shape and units convertible to km s^-1 kpc^-1.
+    min_amplitude : float, default 0.2
+        Inclusive lower bound on the dimensionless amplitude in [0, 1].
+    phase_tolerance_deg : float, default 10
+        Maximum physical angle difference from the peak in [0, 90] degrees.
+    min_bins : int, default 2
+        Minimum number of contiguous qualifying rings, at least one.
+
+    Returns
+    -------
+    dict
+        ``detected`` and a Boolean ``mask`` over all input rings. ``length``
+        is the outer edge of the last accepted ring in kpc. ``peak_radius``
+        is the peak ring midpoint in kpc. ``strength``, ``angle`` (rad)
+        and optional ``pattern_speed`` (km s^-1 kpc^-1) refer to that ring.
+
+    Raises
+    ------
+    ValueError
+        For invalid thresholds, missing or repeated m=2, overlapping or
+        unordered annuli, or inconsistent (ring, mode) array shapes.
+
+    See Also
+    --------
+    pynbodyext.properties.BarStructure : Bind a calculator as the source.
+    pynbodyext.calculate.PeakBar : Work with saved A2 and angle2 columns.
+
+    Notes
+    -----
+    Choose the strongest eligible ring, preferring the innermost tie.
+    Grow on both sides while amplitudes and angles are finite and pass
+    the cuts. Compare physical orientations modulo 180 degrees via
+    ``abs(arg(exp(2i (angle - peak_angle)))) / 2`` in radians.
+    Stop at the first failed cut or radial gap. Fewer than ``min_bins``
+    qualifying rings give ``detected=False``, an all-false mask and NaN
+    measurements. Spiral or tidal structure can also pass this criterion.
+    The search uses only the supplied rings and needs no particle access.
+
+    Examples
+    --------
+    Given a face-on stellar sample ``sim`` and ``rxy`` plan ``rings``, vary
+    the threshold on one measurement. A saved mapping works the same way.
+
+    >>> from pynbodyext.properties import FourierModes, bar_structure
+    >>> data = FourierModes(rings, modes=(2,), pattern_speed=False)(sim)
+    >>> bar = bar_structure(data, min_amplitude=0.3)
+    >>> stricter = bar_structure(data, min_bins=len(data["r_min"]) + 1)
+    >>> stricter["detected"]
+    False
     """
     _thresholds(min_amplitude, phase_tolerance_deg, min_bins)
     modes = tuple(data["modes"])

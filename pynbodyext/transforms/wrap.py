@@ -286,6 +286,36 @@ class WrapBox(TransformBase[WrapTransformation]):
         gives the smaller coordinate range.
     move_all : bool, default True
         Whether to wrap the whole snapshot (the ancestor) rather than the current view.
+
+    Returns
+    -------
+    Transformation
+        A reversible handle for a direct call. Use handle.revert() when finished.
+
+    See Also
+    --------
+    pynbodyext.calculate.Pipeline : Share the frame across outputs and restore it on exit.
+
+    Notes
+    -----
+    The centre convention maps x to (x + L/2) modulo L minus L/2.
+    The transformation tracks integer offsets to undo the actual shifts.
+    With move_all=True the transformation affects the ancestor snapshot.
+    With move_all=False it acts on the current view.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> sim = pynbody.new(star=3)
+    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+    >>> sim["pos"][:, 0] = [0., 1., 3.]
+    >>> sim["mass"][:] = [1., 2., 3.]
+    >>> sim["vel"].units = "km s^-1"
+    >>> from pynbodyext.transforms import WrapBox
+    >>> handle = WrapBox(boxsize=4., convention="center")(sim)
+    >>> assert float(sim['pos'][-1, 0]) == -1.
+    >>> handle.revert()
+    >>> assert float(sim["pos"][-1, 0]) == 3.
     """
 
     signature_name = "pynbodyext.transforms.WrapBox"
@@ -301,4 +331,5 @@ class WrapBox(TransformBase[WrapTransformation]):
         normalize_convention(self.convention)
 
     def build_handle(self, sim: Any, target: Any, params: Any = None) -> WrapTransformation:
+        """Wrap target positions using the resolved box size and return a reversible transformation."""
         return WrapTransformation(target, boxsize=params.boxsize, convention=self.convention)

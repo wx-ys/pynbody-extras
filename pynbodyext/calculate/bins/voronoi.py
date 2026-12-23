@@ -55,6 +55,42 @@ class VoronoiData(Measurement):
     Geometry uses physical kpc. Periodic sites are wrapped into the given box.
     Missing scalar samples become NaN and retain their sites in the tessellation.
     Keep the result of scene() to reuse its spatial index across multiple views.
+
+    Attributes
+    ----------
+    sites : SimArray
+        Generator positions of shape (N, 3) in physical kpc, in field row order.
+    boxsize : SimArray or None
+        Periodic box lengths in kpc, or None for nonperiodic geometry.
+
+    See Also
+    --------
+    VoronoiData.from_gas : Copy a gas selection with generator coordinates.
+    VoronoiData.from_fields : Supply positions and named scalar columns directly.
+    VolumeData : Represent scalar fields on a Cartesian grid.
+
+    Notes
+    -----
+    Each named column holds one value per generator. In the piecewise constant
+    model, a location uses the value at the nearest site. Projection integrates
+    each value over its ray segment. Removing sites changes cell boundaries,
+    so use the full relevant generator set and distinguish generator positions
+    from cell centres of mass. Open cells can extend beyond the outermost sites.
+
+    Examples
+    --------
+    Two sites split a 2 kpc sightline into equal lengths. Their densities
+    give the warmer cell three times the weight of the cooler cell.
+
+    >>> import numpy as np
+    >>> from pynbody.array import SimArray
+    >>> from pynbodyext.calculate import VoronoiData
+    >>> from pynbodyext.util.camera import Camera
+    >>> data = VoronoiData.from_fields([[0, 0, -0.5], [0, 0, 0.5]],
+    ...     rho=SimArray([1., 3.], "Msol kpc^-3"), temp=SimArray([1., 9.], "K"))
+    >>> camera = Camera([0, 0, 0], [0, 0, 1], 1, 2, 1)
+    >>> temp = data.project(camera, field="temp", statistic="mean", weight_field="rho")
+    >>> assert np.isclose(temp.data[0, 0], (1 * 1 + 3 * 9) / 4)
     """
 
     sites: SimArray
@@ -62,7 +98,10 @@ class VoronoiData(Measurement):
 
     @classmethod
     def from_fields(cls, sites: Any, *, boxsize: Any = None, **fields: Any) -> Self:
-        """Copy one scalar per site. Bare coordinates and box lengths are in kpc."""
+        """Copy one scalar per site.
+
+        Bare coordinates and box lengths are in kpc.
+        """
         names = field_names(tuple(fields))
         xyz, side = prepare_sites(sites, boxsize)
         data = cls(

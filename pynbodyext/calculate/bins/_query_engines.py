@@ -155,6 +155,7 @@ def _weight_column(weight: Any, size: int) -> Any:
 
 
 def weight_cache_token(weight: str | Callable[[Any], Any] | Any | None) -> Any:
+    """Key a weight by field name, callable identity or a digest of array values and units."""
     if weight is None or isinstance(weight, str):
         return weight
     if callable(weight):
@@ -168,6 +169,7 @@ def weight_cache_token(weight: str | Callable[[Any], Any] | Any | None) -> Any:
 
 
 def callable_cache_token(query: Any) -> Any:
+    """Use a query's callable signature method when available and otherwise track its identity."""
     if isinstance(query, CalculatorBase):
         return query.signature()
     signature = getattr(query, "signature", None)
@@ -205,7 +207,42 @@ def _indexed_percentile(model: BinResultModel, values: Any, weights: Any, percen
 
 
 class StatPipeline:
-    """Compute a per-bin statistic (vectorised fast path, then per-bin fallback)."""
+    """Compute a per-bin statistic (vectorised fast path, then per-bin fallback).
+
+    Parameters
+    ----------
+    model : BinResultModel
+        Membership and input data for each cell.
+    owner : BinNDResult
+        Result to attach to output arrays.
+    cache : QueryCache
+        Shared store of resolved queries.
+
+    See Also
+    --------
+    BinQueryService : Request statistics through the public result.
+
+    Notes
+    -----
+    Use `compute_many` for compatible statistics of the same source field.
+    Weights, units and empty-bin behavior depend on the selected statistic.
+
+    Examples
+    --------
+    Compute a mass-weighted mean x position in one cell.
+
+    >>> import pynbody
+    >>> from pynbodyext.calculate import Bin1D
+    >>> sim = pynbody.new(star=3)
+    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+    >>> sim["pos"][:, 0] = [0.5, 1.5, 2.5]
+    >>> sim["mass"][:] = [2., 4., 6.]
+    >>> x = Bin1D("x", 0, 3, 3)
+    >>> import numpy as np
+    >>> grid = Bin1D("x", 0, 3, 1)(sim)
+    >>> value = grid.stat("x", "mean", weight="mass")
+    >>> np.testing.assert_allclose(value, [(0.5 * 2 + 1.5 * 4 + 2.5 * 6) / 12])
+    """
 
     def __init__(self, model: BinResultModel, owner: BinNDResult, cache: QueryCache) -> None:
         self._model = model
@@ -221,6 +258,7 @@ class StatPipeline:
         weight: str | Callable[[Any], Any] | Any | None = None,
         query_key: str | None = None,
     ) -> BinsArray:
+        """Resolve a cached or newly computed reduction of the transformed field with optional weights."""
         from .statistics import PIPELINE_PARSER, Median, Percentile, prepare_statistic
 
         stat_key = terminal_stat.key
@@ -374,7 +412,45 @@ class StatPipeline:
 
 
 class DensityResolver:
-    """Resolve ``<field>.density`` queries to the canonical ``<field>.sum.density``."""
+    """Resolve ``<field>.density`` queries to the canonical ``<field>.sum.density``.
+
+    Parameters
+    ----------
+    owner : BinNDResult
+        Result that supplies bin geometry and field metadata.
+    cache : QueryCache
+        Per-result cache for the canonical density.
+    resolve_query : callable
+        Obtain the summed numerator and cell measure by name.
+
+    Returns
+    -------
+    BinsArray
+        Density in numerator units divided by cell measure units.
+
+    See Also
+    --------
+    BinQueryService : Resolve the request through the owning result.
+
+    Notes
+    -----
+    For an additive field q, density in cell j is sum(q_i) / measure_j.
+    A surface density requires an area and a volume density requires a
+    volume. Inspect non-finite values where the measure vanishes.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> from pynbodyext.calculate import Bin1D
+    >>> sim = pynbody.new(star=3)
+    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+    >>> sim["pos"][:, 0] = [0.5, 1.5, 2.5]
+    >>> sim["mass"][:] = [2., 4., 6.]
+    >>> x = Bin1D("x", 0, 3, 3)
+    >>> bins = x(sim)
+    >>> import numpy as np
+    >>> np.testing.assert_allclose(bins["mass.density"], bins["mass.sum"] / bins["measure"])
+    """
 
     strip = staticmethod(density_base)
 
@@ -385,11 +461,13 @@ class DensityResolver:
 
     @staticmethod
     def canonical(base_field: str) -> str:
+        """Normalize a density query to the field's sum followed by the density suffix."""
         if base_field.endswith(".sum"):
             return f"{base_field}.density"
         return f"{base_field}.sum.density"
 
     def resolve(self, key: str, base_field: str) -> BinsArray:
+        """Reuse or compute the bin sum divided by the bin measure under its canonical density key."""
         canonical_key = self.canonical(base_field)
         cache_key = DerivedKey("derived", canonical_key)
         cached = self._cache.get(cache_key)

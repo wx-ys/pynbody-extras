@@ -133,6 +133,13 @@ class FilterBase(RuntimeCalculatorBase[FilterResult, MaskArray], PynbodyFilter, 
     Subclasses usually override :meth:`build_mask`.
     The framework materializes the mask, creates a
     filtered simulation view, and returns the mask as the public value.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> from pynbodyext.filters import FamilyFilter
+    >>> sim = pynbody.new(gas=2, star=1)
+    >>> assert FamilyFilter("gas")(sim).sum() == 2
     """
 
     node_kind = BuiltinKinds.FILTER
@@ -141,12 +148,15 @@ class FilterBase(RuntimeCalculatorBase[FilterResult, MaskArray], PynbodyFilter, 
     __hash__ = object.__hash__
 
     def public_value(self, value: FilterResult) -> MaskArray:
+        """Expose the selection mask from the filter result."""
         return value.mask
 
     def where(self, sim: SimSnap) -> tuple[Any, ...]:
+        """Return the tuple of particle indices where the evaluated mask is true."""
         return np.where(self(sim))
 
     def materialize(self, ctx: ExecutionContext, value: FilterResult) -> FilterResult:
+        """Normalize the mask against its source and update the filter result's mask summary."""
         value.mask = self.normalize_mask(value.source_sim, value.mask)
         value.mask_summary = ctx.engine.summarize_value(value.mask)
         return value
@@ -175,6 +185,7 @@ class FilterBase(RuntimeCalculatorBase[FilterResult, MaskArray], PynbodyFilter, 
             return astype(np.bool_)
 
     def materialize_public(self, ctx: ExecutionContext, value: MaskArray) -> MaskArray:
+        """Return the public mask unchanged."""
         return value
 
     def apply_mask(self, sim: SimSnap, mask: Any) -> SimSnap:
@@ -209,6 +220,7 @@ class FilterBase(RuntimeCalculatorBase[FilterResult, MaskArray], PynbodyFilter, 
         return self._build_mask_runtime(runtime.sim, params, runtime.ctx, runtime.input)
 
     def wrap_raw(self, runtime: CalcRuntime, computed: Any) -> FilterResult:
+        """Keep an existing filter result or pair a normalized mask with its source simulation."""
         if isinstance(computed, FilterResult):
             return computed
         mask = self.normalize_mask(runtime.sim, computed)
@@ -258,7 +270,39 @@ class FilterBase(RuntimeCalculatorBase[FilterResult, MaskArray], PynbodyFilter, 
 
 
 class AndFilter(FilterBase):
-    """Logical intersection of two filters."""
+    """Logical intersection of two filters.
+
+    Parameters
+    ----------
+    left, right : FilterBase
+        Two masks evaluated on the same input view.
+
+    Returns
+    -------
+    array of bool
+        One entry per particle, true for both selections.
+
+    See Also
+    --------
+    FilterBase : Combine selections before measuring a population.
+
+    Notes
+    -----
+    The output mask is left.mask & right.mask at each particle index. Both inputs are
+    evaluated against the original view. If two explicit particle families disagree, the
+    combined result clears the family hint.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> sim = pynbody.new(star=3)
+    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+    >>> sim["pos"][:, 0] = [0., 1., 3.]
+    >>> sim["mass"][:] = [1., 2., 3.]
+    >>> from pynbodyext.filters import Sphere
+    >>> mask = (Sphere(1.5) & ~Sphere(0.5))(sim)
+    >>> assert mask.tolist() == [False, True, False]
+    """
 
     def __init__(self, left: FilterBase, right: FilterBase) -> None:
         super().__init__()
@@ -266,9 +310,11 @@ class AndFilter(FilterBase):
         self.right = right
 
     def declared_dependencies(self) -> list[CalculatorBase[Any, Any]]:
+        """List the left and right filters whose masks are intersected."""
         return [self.left, self.right]
 
     def signature_payload(self) -> Mapping[str, Any] | None:
+        """Record both input filters for reconstruction of the conjunction."""
         return {"left": self.left, "right": self.right}
 
     def _build_mask_runtime(self, sim: SimSnap, params: Any, ctx: ExecutionContext, input: NodeInput) -> Any:
@@ -283,7 +329,39 @@ class AndFilter(FilterBase):
 
 
 class OrFilter(FilterBase):
-    """Logical union of two filters."""
+    """Logical union of two filters.
+
+    Parameters
+    ----------
+    left, right : FilterBase
+        Two masks evaluated on the same input view.
+
+    Returns
+    -------
+    array of bool
+        One entry per particle, true for at least one selection.
+
+    See Also
+    --------
+    FilterBase : Combine selections before measuring a population.
+
+    Notes
+    -----
+    The output is the inclusive Boolean union of masks in the same particle order.
+    Overlapping selections contribute one True entry per particle, so a sum over this
+    view counts shared particles once.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> sim = pynbody.new(star=3)
+    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+    >>> sim["pos"][:, 0] = [0., 1., 3.]
+    >>> sim["mass"][:] = [1., 2., 3.]
+    >>> from pynbodyext.filters import Sphere
+    >>> mask = (Sphere(1.5) | ~Sphere(0.5))(sim)
+    >>> assert mask.tolist() == [True, True, True]
+    """
 
     def __init__(self, left: FilterBase, right: FilterBase) -> None:
         super().__init__()
@@ -291,9 +369,11 @@ class OrFilter(FilterBase):
         self.right = right
 
     def declared_dependencies(self) -> list[CalculatorBase[Any, Any]]:
+        """List the left and right filters whose masks are combined by union."""
         return [self.left, self.right]
 
     def signature_payload(self) -> Mapping[str, Any] | None:
+        """Record both input filters for reconstruction of the disjunction."""
         return {"left": self.left, "right": self.right}
 
     def _build_mask_runtime(self, sim: SimSnap, params: Any, ctx: ExecutionContext, input: NodeInput) -> Any:
@@ -301,16 +381,50 @@ class OrFilter(FilterBase):
 
 
 class NotFilter(FilterBase):
-    """Logical negation of a filter."""
+    """Logical negation of a filter.
+
+    Parameters
+    ----------
+    child : FilterBase
+        Mask to complement within the current view.
+
+    Returns
+    -------
+    array of bool
+        One entry per particle, true for the complement of the selection.
+
+    See Also
+    --------
+    FilterBase : Combine selections before measuring a population.
+
+    Notes
+    -----
+    Complement the Boolean mask element by element within the active view. Particles
+    outside a preselected aperture stay outside the result even when excluded by the
+    child filter.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> sim = pynbody.new(star=3)
+    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+    >>> sim["pos"][:, 0] = [0., 1., 3.]
+    >>> sim["mass"][:] = [1., 2., 3.]
+    >>> from pynbodyext.filters import Sphere
+    >>> mask = (~Sphere(1.5))(sim)
+    >>> assert mask.tolist() == [False, False, True]
+    """
 
     def __init__(self, child: FilterBase) -> None:
         super().__init__()
         self.child = child
 
     def declared_dependencies(self) -> list[CalculatorBase[Any, Any]]:
+        """Declare the filter whose mask will be inverted."""
         return [self.child]
 
     def signature_payload(self) -> Mapping[str, Any] | None:
+        """Record the child filter for reconstruction of the negation."""
         return {"child": self.child}
 
     def _build_mask_runtime(self, sim: SimSnap, params: Any, ctx: ExecutionContext, input: NodeInput) -> Any:

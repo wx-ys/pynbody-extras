@@ -2,6 +2,8 @@
 
 [简体中文](README.zh-CN.md) · [Package map](../pynbodyext/README.md) · [Runnable examples](../examples/README.md) · [Design](design/README.md) · [Work items](#work-items-and-handoff)
 
+[Plan an analysis with an agent](agent/README.md) · [Scientific docstrings](agent/docstrings.md) · [Public API audit](agent/audit.md)
+
 ## Find a worked example
 
 | What are you analysing? | Guides |

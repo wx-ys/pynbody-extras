@@ -12,7 +12,31 @@ if TYPE_CHECKING:
 
 
 class SQLBackend(ABC):
-    """One dialect policy per engine. Implementations must be safe to share across connections."""
+    """Define the dialect policy shared by connections of a SQLAlchemy engine.
+
+    Attributes
+    ----------
+    dialect : str
+        SQLAlchemy dialect name implemented by this backend, such as sqlite.
+
+    See Also
+    --------
+    backend_for : Resolve a policy on the active bind.
+    open_database : Build an engine with an optional local policy.
+
+    Notes
+    -----
+    Subclass this abstract base to provide engine configuration, registration locking,
+    consistent read snapshots, bind limits and conflict handling. Callers own commits and
+    rollbacks. Publish a result pointer in the transaction writing its immutable version.
+    Keep connection-specific state off the shared backend.
+
+    Examples
+    --------
+    >>> from pynbodyext.sql import SQLBackend, SQLiteBackend
+    >>> policy = SQLiteBackend()
+    >>> assert isinstance(policy, SQLBackend) and policy.dialect == "sqlite"
+    """
 
     dialect: str
 
@@ -20,7 +44,10 @@ class SQLBackend(ABC):
     def open_engine(
         self, url: URL, *, read_only: bool, journal_mode: str | None, wal_autocheckpoint: int | None
     ) -> tuple[Engine, Path | None]:
-        """Create a Database-owned engine. Enforce read_only on every connection."""
+        """Create a Database-owned engine.
+
+        Enforce read_only on every connection.
+        """
 
     def prepare_database(self, connection: Connection, journal_mode: str | None) -> None:
         """Apply writable Database policy before DDL, if required."""
@@ -70,9 +97,11 @@ class OnConflictBackend(SQLBackend):
         """Return the dialect's insert builder."""
 
     def insert_once(self, target: Any) -> Insert:
+        """Build an insert statement that leaves existing rows unchanged on conflict."""
         return self.insert(target).on_conflict_do_nothing()
 
     def replace_pointer(self, connection: Connection, table: Table, key: str, version_id: str) -> None:
+        """Insert or update a record's current version pointer in the caller's transaction."""
         stmt = self.insert(table).values(record_key=key, version_id=version_id)
         connection.execute(
             stmt.on_conflict_do_update(

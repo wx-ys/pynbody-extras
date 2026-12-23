@@ -116,6 +116,17 @@ class RuntimeCalculatorBase(CalculatorBase[TRaw, TPublic], Generic[TRaw, TPublic
     The lifecycle is shared by property, filter, and transform nodes:
 
     ``make_runtime -> resolve_params -> prepare_params -> compute -> wrap_raw``.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> from pynbodyext.properties import ParamSum
+    >>> sim = pynbody.new(2)
+    >>> sim["mass"] = [2., 4.]
+    >>> calc = ParamSum("mass")
+    >>> from pynbodyext.calculate import RuntimeCalculatorBase
+    >>> assert isinstance(calc, RuntimeCalculatorBase)
+    >>> assert float(calc.run(sim).value) == 6
     """
 
     def make_runtime(self, ctx: ExecutionContext, input: NodeInput) -> CalcRuntime:

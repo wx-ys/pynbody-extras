@@ -18,4 +18,7 @@ and [runtime annotations](../../tests/test_galaxy_runtime_hints.py).
 
 Exercise [empty inputs](../../tests/test_properties.py), [precision, rotation and units](../../tests/test_inertia.py)
 or [shell boundaries, velocity cuts and flux signs](../../tests/test_radial_mass_flux.py)
-as appropriate. Update both measurement indexes when adding a new module.
+as appropriate. For an automatic scientific route use the [Discovery section](../../docs/agent/docstrings.md)
+and run `uv run --no-sync python scripts/refresh_disclosure.py`. A module without
+`__all__` can opt in at its own import path. Keep manually curated bilingual
+measurement tables paired when editing them.

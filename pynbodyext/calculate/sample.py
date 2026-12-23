@@ -61,7 +61,33 @@ _ERROR_POLICIES = ("raise", "record")
 
 @dataclass(slots=True)
 class SampleRow:
-    """One object of the sample: its name, simulation identity and values by column label."""
+    """Store measured values for one identified sample object.
+
+    Attributes
+    ----------
+    name : str
+        Object label used by the sample.
+    identity : tuple[Any, ...]
+        Simulation identity associated with the row.
+    values : dict[str, Any]
+        Successful values indexed by column label.
+    errors : dict[str, str]
+        Error descriptions by failed column.
+    refs : dict[str, RecordRef]
+        Stored result references where available.
+
+    Notes
+    -----
+    Column lookup can return None for a missing value. Check errors for a failed
+    measurement before interpreting that cell. A stored reference pins the corresponding
+    version so later updates need not change an earlier comparison.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate.sample import SampleRow
+    >>> row = SampleRow("a", ("snapshot", 1), {"count": 4})
+    >>> assert row.values["count"] == 4
+    """
 
     name: str
     identity: tuple[Any, ...]
@@ -72,9 +98,11 @@ class SampleRow:
     refs: dict[str, RecordRef] = field(default_factory=dict)
 
     def __getitem__(self, label: str) -> Any:
+        """Return the sample's value for a column label or None if the label is absent."""
         return self.values.get(label)
 
     def get(self, label: str, default: Any = None) -> Any:
+        """Return the supplied default for a missing column or a cell whose value is None."""
         value = self.values.get(label)
         return default if value is None else value
 
@@ -132,6 +160,24 @@ class SampleTable(InfoView):
         :func:`~pynbodyext.calculate.runtime.sim_identity.snapshot_identity`.
     catalog : SignatureCatalog, optional
         Catalog to record the columns in (a new one by default).
+
+    Notes
+    -----
+    Rows are keyed by typed simulation identity and columns by calculator signature
+    through the catalogue. Repeated display labels cannot distinguish inputs. Use
+    identities for alignment across tables, especially when comparing measurements from
+    different snapshots.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> from pynbodyext.properties import ParamSum
+    >>> sim = pynbody.new(2)
+    >>> sim["mass"] = [2., 4.]
+    >>> calc = ParamSum("mass")
+    >>> from pynbodyext.calculate import SampleTable
+    >>> table = SampleTable({"mass": calc}).compute([sim], names=["box"])
+    >>> assert table.rows[0].name == "box" and float(table.column("mass")[0]) == 6
     """
 
     def __init__(
@@ -215,10 +261,14 @@ class SampleTable(InfoView):
         return len(self._rows)
 
     def __iter__(self) -> Any:
+        """Iterate over sample rows in table order."""
         return iter(self._rows.values())
 
     def row(self, name: str) -> SampleRow:
-        """The row called *name*. Duplicate display names make this lookup ambiguous."""
+        """Return the sample row called *name*.
+
+        Duplicate display names make this lookup ambiguous.
+        """
         matches = [row for row in self._rows.values() if row.name == name]
         if len(matches) > 1:
             raise ValueError(f"ambiguous row name {name!r}; select a row by its identity from table.rows")

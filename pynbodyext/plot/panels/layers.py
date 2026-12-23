@@ -56,7 +56,43 @@ def draw_artist(
 
 @dataclass(frozen=True, eq=False)
 class Panel:
-    """One displayed image with access to its registered measurement layers."""
+    """One displayed image with access to its registered measurement layers.
+
+    Attributes
+    ----------
+    ax : Axes
+        Matplotlib axes holding this layer.
+    artist : Artist
+        Matplotlib artist for the displayed data.
+    image : ImageData | RGBImage
+        Scalar or RGB image represented by the layer.
+    field : str
+        Name of the measured layer.
+    _images : Mapping[str, ImageData | RGBImage]
+        Source image mapping available for overlays.
+    indicator : Artist, optional
+        Optional inset marker.
+
+    See Also
+    --------
+    draw : Obtain named panels on a regular grid or mosaic.
+
+    Notes
+    -----
+    Use detector coordinates for overlays and axes fractions for inset placement.
+    Reusing an existing image in a magnified inset preserves its pixel sampling.
+    Scalar data remain accessible through image.data.
+
+    Examples
+    --------
+    Use a scalar image with a temperature field in K.
+
+    >>> from pynbodyext.plot.panels import Panel
+    >>> import numpy as np
+    >>> from pynbodyext.plot.panels import draw
+    >>> p = draw({"T": image})["T"]
+    >>> assert isinstance(p, Panel) and np.array_equal(p.image.data, image.data)
+    """
 
     ax: Any
     artist: Any
@@ -164,7 +200,10 @@ class Panel:
         return replace(self, ax=child, artist=artist, image=image, indicator=mark)
 
     def scalebar(self, length: Any, *, loc: str = "lower right", **kwargs: Any) -> Any:
-        """Add a physical horizontal scale. Bare lengths use the displayed x unit."""
+        """Add a physical horizontal scale.
+
+        Bare lengths use the displayed x unit.
+        """
         from mpl_toolkits.axes_grid1.anchored_artists import AnchoredSizeBar
 
         width = self._length(length)
@@ -181,7 +220,10 @@ class Panel:
         return bar
 
     def aperture(self, radius: Any, *, center: Any = (0, 0), **kwargs: Any) -> Any:
-        """Draw a projected circular aperture. Bare detector coordinates use the displayed length unit."""
+        """Draw a projected circular aperture.
+
+        Bare detector coordinates use the displayed length unit.
+        """
         from matplotlib.patches import Circle
 
         r = self._length(radius)
@@ -229,7 +271,10 @@ class Panel:
     def vectors(
         self, u: str | ImageData, v: str | ImageData, w: str | ImageData | None = None, *, step: int = 1, **kwargs: Any
     ) -> Any:
-        """Draw arrows every step pixels. Pass two screen components or three xyz maps with common support."""
+        """Draw arrows every step pixels.
+
+        Pass two screen components or three xyz maps with common support.
+        """
         if isinstance(step, bool) or not isinstance(step, (int, np.integer)) or step < 1:
             raise ValueError("Use a positive integer spacing in pixels.")
         dx, dy = self._components(u, v, w)
