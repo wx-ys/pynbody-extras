@@ -94,12 +94,6 @@ class Scale:
     cmap: Any
     norm: Any
 
-    def colorbar(self, figure: Any, axes: Mapping[str, Any], artist: Any) -> Any:
-        unit = next(iter(self.images.values())).units
-        return figure.colorbar(
-            artist, ax=[axes[name] for name in self.images], label="" if unit is None else str(unit), shrink=0.85
-        )
-
 
 def _groups(
     images: Mapping[str, ImageData], shared: bool, scale_groups: Sequence[Sequence[str]] | None

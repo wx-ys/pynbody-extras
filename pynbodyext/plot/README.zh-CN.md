@@ -22,8 +22,9 @@ column = ImageData(
     np.exp(-(x*x + y*y) / 200), extent=(-6, 6, -4, 4),
     x_units="kpc", y_units="kpc", units="Msol kpc^-2",
 )
+images = {"raw": column, "blurred": column.psf(fwhm="1 kpc")}
 grid = draw(
-    {"raw": column, "blurred": column.psf(fwhm="1 kpc")},
+    images,
     ncols=2, scale_groups=[("raw", "blurred")],
     style={"cmap": "magma", "norm": "log"},
 )
@@ -41,9 +42,34 @@ assert child.artist.norm is panel.artist.norm
 grid.figure.canvas.draw()
 ```
 
+## 在拼图下方放置共享色条
+
+沿用上面的 `images`。左侧全图跨两行，右侧两图对比同一区域卷积前后的结果。
+每组只需指定一次色条位置。宽度大于高度时色条横放。
+
+```python
+detail = draw(
+    images,
+    fields={"main": "raw", "A": "raw", "B": "blurred"},
+    mosaic=[["main", "A"], ["main", "B"], ["bar", "bar"]],
+    gridspec_kw={"width_ratios": [2, 1], "height_ratios": [1, 1, 0.08]},
+    shared=True,
+    cbar_axes={"A": "bar"},
+    figsize=(11, 6),
+)
+for key in ("A", "B"):
+    detail[key].ax.set(xlim=(-3, 3), ylim=(-2, 2))
+assert detail.colorbars["A"] is detail.colorbars["B"]
+detail.figure.canvas.draw()
+```
+
+[面板指南](../../docs/observation_panels.zh-CN.md)演示了如何在已有画布上预留色条轴。
+对齐外边缘的合成星系盘示例见 [panel_mosaic.py](../../examples/panel_mosaic.py)。
+
 | 任务 | 选项 |
 | --- | --- |
-| 重复展示同一个场或指定坐标轴 | 用 `fields={"left": "raw", "right": "raw"}` 分配不同面板名。已有同一张图中的坐标轴时，用 `axes={"left": ax1, "right": ax2}`，此时省略 `ncols` 和 `figsize`。 |
+| 排布面板 | 规则网格用 `ncols`，矩形跨格用 `mosaic`，拼图中用 `"."` 留白。两种布局都可以设置 `figsize` 和 `gridspec_kw`。 |
+| 重复展示同一个场或指定坐标轴 | 用 `fields={"left": "raw", "right": "raw"}` 分配不同面板名。已有同一张图中的坐标轴时，用 `axes={"left": ax1, "right": ax2}`，此时省略 `ncols`、`mosaic`、`figsize` 和 `gridspec_kw`。 |
 | 对比多种物理量 | [色标分组](panels/scales.py)使用面板名。按面板名设置 `styles` 和 `units`，每组指定一次即可。未分组的面板使用独立色标。用 `shared=True` 让所有面板共用一个色标。共用色标无法证明各图已经空间配准。 |
 | 添加注记 | [面板图层](panels/layers.py)中 `text` 的坐标可用 `"axes"` 或 `"figure"` 相对位置、`"data"` 数据坐标、`"pixel"` 像素索引 `(x, y)`。绘制物理圆孔径和比例尺要求两轴使用相同的长度单位。 |
 | 放大已有像素 | [inset](panels/insets.py) 接收父图数据坐标下的 `(xmin, xmax, ymin, ymax)`。`bounds` 为相对父坐标轴的 `(左边距, 下边距, 宽度, 高度)`。如需复用同一张图中已有的独立坐标轴，传入 `ax=`。 |

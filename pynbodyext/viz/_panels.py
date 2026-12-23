@@ -22,6 +22,8 @@ from .tiles import TileWindow
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from matplotlib.axes import Axes
+
     from pynbodyext.plot.panels.scales import Style
 
 
@@ -92,7 +94,7 @@ class RayLink:
             raise ValueError("Linking detector pixels requires a camera.")
         if not isinstance(field, str) or not field:
             raise ValueError("Supply one source field name.")
-        if ax in grid.axes.values():
+        if ax in grid.axes.values() or any(ax is bar.ax for bar in grid.colorbars.values()):
             raise ValueError("Use separate axes for the ray profile.")
         self._camera = camera
         self._grid = grid
@@ -180,7 +182,10 @@ def panels(
     camera: Camera | None = None,
     ncols: int | None = None,
     figsize: tuple[float, float] | None = None,
-    axes: Mapping[str, Any] | None = None,
+    axes: Mapping[str, Axes] | None = None,
+    mosaic: str | Sequence[Sequence[str]] | None = None,
+    gridspec_kw: Mapping[str, Any] | None = None,
+    cbar_axes: Mapping[str, str | Axes] | None = None,
     style: Style | None = None,
     styles: Mapping[str, Style] | None = None,
     shared: bool = False,
@@ -194,7 +199,10 @@ def panels(
     Use a sequence of field names or a mapping from panel IDs to fields.
     A camera supplied with bare images asserts their registration. Display
     groups use panel IDs. Specify styles or units by any member ID, or use
-    shared=True for a single group. Other drawing options follow
+    shared=True for a single group. Choose a regular grid (ncols), a
+    named mosaic or native axes. Pass gridspec_kw to either automatic
+    layout. Map a panel ID to a named slot or a caller-owned colour-bar
+    axis with cbar_axes. Other drawing options follow
     pynbodyext.plot.panels.draw. No new rays are traced by drawing.
 
     Examples
@@ -212,6 +220,9 @@ def panels(
         ncols=ncols,
         figsize=figsize,
         axes=axes,
+        mosaic=mosaic,
+        gridspec_kw=gridspec_kw,
+        cbar_axes=cbar_axes,
         style=style,
         styles=styles,
         shared=shared,

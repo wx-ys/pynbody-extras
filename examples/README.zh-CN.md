@@ -31,6 +31,17 @@ uv run --no-sync python examples/compare_galaxies.py
 uv run --no-sync python examples/imaging_panels.py --output-dir .cache/imaging-panels
 ```
 
+## 左侧一张大图，右侧两张局部图
+
+[panel_mosaic.py](panel_mosaic.py) 只测量一次合成星系盘。右侧两张 6 kpc 见方的局部图
+沿用原图的 50 pc 像素。`mosaic` 中的 `main` 跨越左侧两行，`cb` 占据最下方一整行。
+`cbar_axes={"main": "cb"}` 将共享色条放在这一行。在 `paper_geometry` 中按英寸调整
+小图边长、间距和色条高度，函数会将它们换算成 `figsize` 和 `gridspec_kw`，让各图外边缘对齐。
+
+```sh
+uv run --no-sync python examples/panel_mosaic.py --output .cache/panel-mosaic/left-large.png
+```
+
 ## 在同一张旋涡星系盘上比较配色
 
 安装 `image` 扩展后，可固定色标范围[比较四种密度配色](viz_colors.py)，同时查看速度和方位角。来源见[配色指南](../docs/plot_colors.zh-CN.md)。给 `viz_explore.py` 或 `viz_arepo.py` 传入 `--colors examples/colors.json` 即可[共用配置](colors.json)。
