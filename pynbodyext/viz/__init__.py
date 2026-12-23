@@ -1,5 +1,7 @@
 """Build scenes from simulation measurements, observe them and reopen stored products."""
 
+from typing import TYPE_CHECKING, Any
+
 from pynbodyext.calculate import (
     ImagePlan,
     ImagePost,
@@ -13,8 +15,8 @@ from pynbodyext.calculate import (
     VoronoiData,
     view,
 )
-from pynbodyext.plot.image import ImageData
-from pynbodyext.plot.volume import (
+from pynbodyext.imaging.image import ImageData
+from pynbodyext.imaging.volume import (
     Camera,
     CameraPath,
     CameraSample,
@@ -34,15 +36,10 @@ from pynbodyext.plot.volume import (
 )
 from pynbodyext.properties import VoronoiMeasurement
 
-from .browser import TileBrowser
-from .colors import Bivariate, bivariate, color_limits
 from .diagnostics import MeshSlice, RayProfile, mesh_slice, mesh_slices, ray_profile
 from .effects import hdr_rgb, particle_preview, surface_rgb
 from .grid_io import write_grid
-from .interactive import CameraLink, Explorer, explore, link, replay
-from .layers import Panel
 from .leaves import LeafVolume
-from .panels import PanelGrid, RayLink, panels
 from .response import TransferProfile, transfer_profile
 from .sampling import SpatialIndex
 from .scenes import Scene, grid, image, interpolate, observe_timeline, prepare_mesh, resample, scene
@@ -51,6 +48,44 @@ from .surfaces import Surface, first_surface
 from .tiles import TileProgress, TileWindow, read_tiles, write_tiles
 from .tracking import GalaxyTrack
 from .xray import XRayMaps, xray_maps
+
+if TYPE_CHECKING:
+    from ._panels import PanelGrid, RayLink, panels
+    from .browser import TileBrowser
+    from .colors import Bivariate, bivariate, color_limits
+    from .interactive import CameraLink, Explorer, explore, link, replay
+    from .layers import Panel
+
+
+def __getattr__(name: str) -> Any:
+    """Import a presentation module only when one of its exports is requested."""
+    if name in {"PanelGrid", "RayLink", "panels"}:
+        from . import _panels
+
+        return getattr(_panels, name)
+    if name == "Panel":
+        from .layers import Panel
+
+        return Panel
+    if name == "TileBrowser":
+        from .browser import TileBrowser
+
+        return TileBrowser
+    if name in {"Bivariate", "bivariate", "color_limits"}:
+        from . import colors
+
+        return getattr(colors, name)
+    if name in {"CameraLink", "Explorer", "explore", "link", "replay"}:
+        from . import interactive
+
+        return getattr(interactive, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def __dir__() -> list[str]:
+    """Include the deferred plotting exports in interactive completion."""
+    return sorted(set(globals()) | set(__all__))
+
 
 __all__ = [
     "Surface",

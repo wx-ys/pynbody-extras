@@ -338,3 +338,77 @@ def test_tile_browser_recovers_from_blank_preview(tmp_path, style, expected):
     assert browser.artist.norm is norm
     assert browser.artist.get_clim() == expected
     browser.disconnect()
+
+
+def test_repeated_measurement_and_registered_insets_do_not_retrace(monkeypatch):
+    volume, cam, obs = observation()
+    roi = (0.0, 2.0, -1.0, 0.0)
+    child_cam = viz.Camera((3, 1, 1), cam.normal, (2, 1), 2, (8, 4))
+    detail = viz.scene(volume).observe(viz.view(child_cam).mean("rho", name="T"))
+
+    def no_rays(*args, **kwargs):
+        pytest.fail("Displaying a child measurement must reuse the recorded image")
+
+    monkeypatch.setattr(viz.Camera, "rays", no_rays)
+    grid = panels(obs, fields={"full": "T", "copy": "T"}, scale_groups=[("full", "copy")], unit="0.001 K")
+    assert grid["full"].artist.norm is grid["copy"].artist.norm
+    panel = grid["full"]
+    crop = panel.inset(roi, bounds=(0.1, 0.6, 0.3, 0.3), indicator=True)
+    high = panel.inset(roi, bounds=(0.6, 0.1, 0.3, 0.3), detail=detail, indicator=True)
+    assert high.camera.to_dict() == child_cam.to_dict()
+    assert crop.camera.to_dict() == cam.to_dict()
+    assert high.artist.norm is panel.artist.norm is crop.artist.norm
+    assert high.indicator.rectangle.get_bbox().bounds == (0, -1, 2, 1)
+    assert high.ax.get_xlim() == (-1, 1) and high.ax.get_ylim() == (-0.5, 0.5)
+    assert crop.ax.get_xlim() == (0, 2) and crop.ax.get_ylim() == (-1, 0)
+    assert high.image.shape == (4, 8)
+    np.testing.assert_allclose(high.image.data, 1000 * detail.image("T").data)
+    np.testing.assert_allclose(high.particles([[3, 1, 1]]).get_offsets(), [[0, 0]])
+    grid.figure.canvas.draw()
+
+
+def test_inset_rejects_mismatched_observation_before_creating_axes():
+    volume, cam, obs = observation()
+    roi = (0.0, 2.0, -1.0, 0.0)
+    child = viz.Camera((3, 1, 1), cam.normal, (2, 1), 2, (8, 4))
+    rotated = viz.Camera((3, 1, 1), cam.normal, (2, 1), 2, (8, 4), north=(1, 0, 0))
+    panel = panels(obs, fields=["T"])["T"]
+    for view in (
+        viz.view(child).mean("vx", name="T"),
+        viz.view(child).integral("rho", name="T"),
+        viz.view(child).mean("rho", name="T", weight="vx"),
+        viz.view(child).mean("rho", name="other"),
+        viz.view(rotated).mean("rho", name="T"),
+        viz.view(cam).mean("rho", name="T"),
+    ):
+        bad = viz.scene(volume).observe(view)
+        with pytest.raises(ValueError):
+            panel.inset(roi, bounds=(0.1, 0.6, 0.3, 0.3), detail=bad)
+    assert not panel.ax.child_axes
+    plain = panels({"T": obs.image("T")}, camera=cam)["T"]
+    with pytest.raises(ValueError):
+        plain.inset(roi, bounds=(0.1, 0.6, 0.3, 0.3), detail=obs)
+    assert not plain.ax.child_axes
+
+
+def test_inset_checks_vector_definition_and_cooriented_oblique_footprint():
+    volume, _, _ = observation()
+    parent = viz.Camera([2, 1.5, 1], [1, 2, 3], [4, 3], 2, [4, 3], north=[0, 1, 0])
+    roi = (0.2, 0.7, -0.25, 0.5)
+    scene = viz.scene(volume)
+    view = viz.view(parent).vector("v", components=("vx", "vy", "vz")).mean("v.los", name="speed")
+    panel = panels(scene.observe(view))["speed"]
+    child = view.subview(roi, resolution=(10, 6))
+    bad = viz.view(child.camera).vector("v", components=("vy", "vx", "vz")).mean("v.los", name="speed")
+    with pytest.raises(ValueError, match="definition"):
+        panel.inset(roi, detail=scene.observe(bad), bounds=(0, 0, 0.3, 0.3))
+    assert not panel.ax.child_axes
+    zoom = panel.inset(
+        SimArray([200.0, 700.0, -250.0, 500.0], "pc"),
+        detail=scene.observe(child),
+        bounds=(0, 0, 0.3, 0.3),
+        indicator=True,
+    )
+    np.testing.assert_allclose(zoom.indicator.rectangle.get_bbox().bounds, [0.2, -0.25, 0.5, 0.75])
+    assert zoom.image.shape == (6, 10)
+    panel.ax.figure.canvas.draw()
