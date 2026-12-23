@@ -5,6 +5,7 @@
 `pynbodyext` extends [pynbody](https://github.com/pynbody/pynbody) with composable
 calculators, binned profiles and ready-to-publish 2-D maps.
 Explore [simulation scenes, camera observations and large arrays](pynbodyext/viz/README.md) with `pynbodyext.viz`.
+[Rotate a synthetic disc and replay a velocity map](docs/interactive_observations.md) without a snapshot.
 
 **Note: This project is under active development. Feedback and contributions are welcome!**
 
@@ -63,7 +64,9 @@ python -m pip install -e '.[image]'
 code. `pynbodyext` is a metadata-only full distribution requiring exactly the
 same core version plus SQLAlchemy >=2.0. Imports remain `pynbodyext.*`.
 The `postgres` extra adds SQLAlchemy and psycopg 3.
-Both also expose `image`, `store`, `dev` and `bench` extras, `image` adds `powerbin`,
+Both also expose `image`, `store`, `dev`, `bench` and `gpu` extras.
+`gpu` adds wgpu for [optional display effects](docs/preview_effects.md).
+`image` adds `powerbin`,
 and core's `store` adds SQLAlchemy. Installing core in an existing full environment
 does not remove SQLAlchemy. `--no-deps` is not the lightweight installation path.
 The distribution names are approved but no registry publication is implied;

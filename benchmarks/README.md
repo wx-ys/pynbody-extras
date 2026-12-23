@@ -12,6 +12,8 @@
 | How much time do Cartesian and multiband operations take? | [volume_posts.py](compare/volume_posts.py) |
 | How fast is masked grid conversion for contiguous and reversed arrays? | [viz_arrays.py](compare/viz_arrays.py) |
 | How many rays, bytes and milliseconds does one shared AGORA observation use? | [viz_observations.py](compare/viz_observations.py) |
+| Does sharing SPH neighbourhoods preserve all maps and reduce repeated work? | [sph_fields.py](compare/sph_fields.py) |
+| When does WebGPU improve end-to-end preview time and how do pixels differ? | [viz_preview.py](compare/viz_preview.py) with the gpu extra and a working adapter |
 | How well do point interpolators reproduce a known field? | [viz_reconstruction.py](compare/viz_reconstruction.py) checks constants, linear data, periodicity and sampled mass on tiny test meshes. |
 | How much memory does periodic DTFE construction require, and how fast are Sibson queries? | [viz_mesh_scaling.py](compare/viz_mesh_scaling.py) |
 | How do journal modes and transaction sizes affect SQLite? | The [standalone CI script](../scripts/benchmark_sqlite.py) runs with the standard library alone. |

@@ -28,7 +28,7 @@
 
 根发行包 `pynbodyext-core` 独占 `pynbodyext/**` 中的 Python、原生代码和 CSS，也包含可选 ORM 代码。
 `packages/pynbodyext` 中的完整发行包 `pynbodyext` 仅提供元数据，依赖完全同版的核心包和 SQLAlchemy >=2.0。
-两个包都提供 image、store、postgres、dev、bench 可选依赖，完整包转发至同版核心包。
+两个包都提供 image、store、postgres、dev、bench、gpu 可选依赖，完整包转发至同版核心包。
 导入路径统一为 `pynbodyext.*`。新建的核心包环境可在没有 SQLAlchemy 时进行计算。
 
 唯一手工维护的版本号在 `pynbodyext/__init__.py` 的 `__version__` 中。修改后依次执行

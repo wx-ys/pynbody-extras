@@ -22,6 +22,15 @@ These replace `docs/database_quickstart.py`, `docs/branch_quickstart.py` and
 `docs/galaxy_quickstart.py` in the same order. The assigned memberships and redshifts
 are illustrative.
 
+## Rotate a disc and save the camera
+
+[viz_explore.py](viz_explore.py) generates an inclined disc, links surface density to the velocity map and verifies a saved pose. See the [controls and physical conventions](../docs/interactive_observations.md).
+
+```sh
+uv run --no-sync python examples/viz_explore.py --output disc.png --recipe view.json
+uv run --no-sync python examples/viz_explore.py --replay view.json --output replay.png
+```
+
 ## Track galaxies and move the camera
 
 [Track a synthetic disk](viz_tracking.py) across three snapshots with the

@@ -4,6 +4,8 @@
 
 用 `from pynbodyext import viz` 导入。场景包装选定的数据源。传入测量值时立即计算，传入 Calculator 时生成可签名、可复用缓存、可重放的 Calculator。用 `scene.source` 访问底层对象。
 
+通过[交互探索和相机回放](../../docs/interactive_observations.zh-CN.md)联动比较面密度图与速度图。另见 [SPH 抽样](../../docs/particle_previews.zh-CN.md)、[阈值表面](../../docs/threshold_surfaces.zh-CN.md)与[可选 GPU 效果](../../docs/preview_effects.zh-CN.md)。
+
 ## 观测笛卡尔数组
 
 ```python
@@ -143,6 +145,7 @@ statistic = plan.image("column").psf(fwhm="0.5 kpc").gini()
 from pynbody.array import SimArray
 from pynbodyext import viz
 
+request = viz.view(cam).integral("rho", name="column").render(tf)
 series = viz.VolumeSequence.from_times(
     SimArray([0, 40, 100], "Myr"), [load_early, load_middle, load_late]
 )
@@ -161,7 +164,7 @@ for frame in movie.render(tf):
 
 - 每个输出时刻对应一个相机位姿。省略 `times` 时每个快照对应一个位姿。用 `dissolve_frames=len(path)` 等间隔采样。显式时刻必须严格递增且在快照覆盖区间内，裸数按 Gyr 处理。不会隐式插值相机。
 - 遍历 `movie` 得到 CameraSample，无须打开体数据。`movie.snapshots()` 只加载准确命中的快照。等间距调度可能错过中间快照，需要测量的时刻请显式纳入。混合帧不提供中间时刻的物理测量。
-- 使用加载器时，移动视角最多同时保留两个参与计算的场景。固定相机和传递函数时可复用线性图像。用 `movie.render(lambda sample: tf)` 设置逐帧传递函数，同一帧的两侧只调用一次回调。视向速度等依赖相机方向的场要随视角重新计算。
+- 使用加载器时，移动视角最多同时保留两个参与计算的场景。固定相机和传递函数时可复用线性图像。用 `movie.render(lambda sample: tf)` 设置逐帧传递函数，同一帧的两侧只调用一次回调。[View.vector](../../docs/vector_views.zh-CN.md) 会按每个视角投影分量。预先投影的标量和依赖方向的传递函数输入仍需随视角重新计算。
 - `series.render(path, tf, times=...)` 可直接逐帧输出。`series.render(cam, tf)` 固定相机，`path.render(scene, tf)` 固定体数据。CameraPath 与 EvolutionFrame 保持原有存储格式，重放时请另存固定版本的输入列表。
 
 ## 相机关键帧与星系跟拍
@@ -280,8 +283,8 @@ for method in ("natural_neighbor", "dtfe"):
 
 ```python
 measurement = viz.VoronoiMeasurement(("mass", "temp"), boxsize=(4, 3, 2))
-plan = viz.resample(measurement, method="dtfe", mass="mass", resolution=(16, 12, 8))
-column_plan = plan.smooth("100 pc").project(cam)
+dtfe_plan = viz.resample(measurement, method="dtfe", mass="mass", resolution=(16, 12, 8))
+column_plan = dtfe_plan.smooth("100 pc").project(cam)
 temp = viz.interpolate(gas, method="natural_neighbor", field="temp")
 temperature_map = viz.mesh_slice(temp, cam).image
 ```
@@ -316,15 +319,15 @@ crop = store.read(ref, fields=["rho"], region=(slice(0, 4), slice(4, 8), slice(0
 
 ## 存储大数组
 
-选用身份可追溯的输入，例如从快照加载的气体粒子。请根据快照调整边界和相机坐标。输入身份和检索方法见[数据库指南](../database/README.zh-CN.md)。
+沿用前面组合示例的 CIC 配方 `density`、`plan` 和相机 `cam`。将 `snapshot_gas` 设为从快照加载、身份可追溯的气体粒子。请根据快照调整边界和相机坐标。输入身份和检索方法见[数据库指南](../database/README.zh-CN.md)。
 
 ```python
 from pynbodyext import Database
 
 storage = viz.HDF5Storage("products", threshold_bytes=0)
 with Database("analysis.sqlite", codec=storage) as db:
-    ref = density.run(gas).save(db, name="density")
-    plan.run(gas).save(db, name="projection")
+    ref = density.run(snapshot_gas).save(db, name="density")
+    plan.run(snapshot_gas).save(db, name="projection")
 
 with Database("analysis.sqlite", read_only=True, codec=storage) as db:
     print(db.describe(ref)["viz"]["fields"])
