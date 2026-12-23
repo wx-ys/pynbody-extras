@@ -9,6 +9,8 @@ from pynbody import units
 
 from pynbodyext.imaging.registration import factor
 
+from .geometry import check_image_axes, check_independent
+
 if TYPE_CHECKING:
     from pynbodyext.plot.image import ImageData
 
@@ -46,12 +48,9 @@ def inset_axes(parent: Any, image: ImageData, roi: Region, bounds: Region | None
     if (ax is None) == (bounds is None):
         raise ValueError("Supply inset bounds or existing axes.")
     if ax is not None:
-        if (
-            ax is parent
-            or ax.figure is not parent.figure
-            or ax.get_shared_x_axes().joined(ax, parent)
-            or ax.get_shared_y_axes().joined(ax, parent)
-        ):
+        check_image_axes(ax)
+        check_independent(ax)
+        if ax is parent or ax.figure is not parent.figure:
             raise ValueError("Use independent inset axes in the same figure.")
         return ax
     return place_inset(parent, bounds)

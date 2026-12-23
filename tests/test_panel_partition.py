@@ -206,3 +206,34 @@ def test_box_examples_use_one_registered_map_per_pixel():
         np.testing.assert_array_equal(sum(a.get_alpha() for a in view.artists.values()), np.ones((32, 32)))
     fig.canvas.draw()
     page.canvas.draw()
+
+
+@pytest.mark.parametrize("style", [{"norm": "log", "vmin": 2, "vmax": 2}, {"vmin": np.nan}, {"vmax": np.inf}])
+def test_invalid_second_layer_scale_leaves_native_axes_empty(maps, style):
+    _, ax = plt.subplots()
+    with pytest.raises(ValueError):
+        viz.partition(maps, regions="ab", ax=ax, styles={"b": style})
+    assert not ax.has_data()
+
+
+def test_bar_and_image_axes_are_exclusive_across_views(maps):
+    fig, (ax, other, cax) = plt.subplots(1, 3)
+    first = viz.partition(maps, regions="ab", ax=ax)
+    second = viz.partition(maps, regions="ba", ax=other)
+    bar = first.colorbar("a", cax=cax)
+    with pytest.raises(ValueError):
+        second.colorbar("a", cax=cax)
+    with pytest.raises(ValueError):
+        second.colorbar("b", cax=ax)
+    with pytest.raises(ValueError):
+        second.inset((-1, 1, -1, 1), ax=bar.ax)
+    with pytest.raises(ValueError):
+        viz.partition(maps, regions="ab", ax=cax)
+    linked = fig.add_axes((.2, .2, .3, .3), sharex=ax)
+    with pytest.raises(ValueError):
+        second.inset((-1, 1, -1, 1), ax=linked)
+    assert ax.get_xlim() == (-4, 4)
+    first.artists["a"].set_clim(2, 10)
+    fig.canvas.draw()
+    assert bar.ax.get_xlim() == (2, 10)
+    assert not second.colorbars

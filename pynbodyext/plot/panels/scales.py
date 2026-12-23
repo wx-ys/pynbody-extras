@@ -46,6 +46,8 @@ def _colors(style: Style | None, data: np.ndarray) -> tuple[Any, Any]:
     valid = data[np.isfinite(data)]
     if spec.norm is None:
         low, high = spec.limits(valid)
+        if not np.isfinite([low, high]).all() or high < low:
+            raise ValueError("Use finite, increasing colour limits.")
         if spec.stretch != "linear" and low == high:
             # FuncNorm captures the span when built. A later colour bar cannot repair a zero span.
             if spec.vmin is not None and spec.vmax is not None:
@@ -81,6 +83,8 @@ def _colors(style: Style | None, data: np.ndarray) -> tuple[Any, Any]:
             norm.vmin /= 1.1
         if auto_high:
             norm.vmax *= 1.1
+        if norm.vmin == norm.vmax:
+            raise ValueError("A logarithmic scale requires increasing limits.")
     if norm.vmax < norm.vmin:
         raise ValueError("Use increasing colour limits.")
     return cmap, norm
