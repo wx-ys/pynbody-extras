@@ -49,6 +49,15 @@ class FilterResult:
 
     The filtered simulation view is derived lazily from source_sim and mask
     so runtime cache entries do not keep a strong reference to a subsnap.
+
+    Examples
+    --------
+    Use a snapshot sim with two stars and one gas particle.
+
+    >>> from pynbodyext.filters import FamilyFilter
+    >>> from pynbodyext.properties import ParamSum
+    >>> selected = ParamSum("mass").filter(FamilyFilter("star"))
+    >>> assert selected(sim) == sim.star["mass"].sum()
     """
 
     mask: Any
@@ -120,7 +129,36 @@ class FilterResult:
 
 @dataclass(slots=True)
 class TransformResult(Generic[HandleT]):
-    """Raw result of a transform calculation."""
+    """Raw result of a transform calculation.
+
+    Attributes
+    ----------
+    handle : HandleT
+        Underlying transformation handle, if one was created.
+    target : Any
+        Object on which the transformation acted.
+    sim_after : Any
+        Resulting simulation frame or transformed view.
+    revertible : bool
+        Whether the change can be undone through the handle.
+    artifacts : dict[str, Any]
+        Additional output metadata recorded by the transformation.
+
+    See Also
+    --------
+    pynbodyext.calculate.TransformChain : Apply ordered steps in one scope.
+
+    Examples
+    --------
+    Use a detached simulation sim. The public transform exposes its reversible handle.
+
+    >>> import numpy as np
+    >>> from pynbodyext.transforms import ShiftPosTo
+    >>> before = sim["pos"].copy()
+    >>> handle = ShiftPosTo(np.array([1.0, 0.0, 0.0]))(sim)
+    >>> handle.revert()
+    >>> assert np.allclose(sim["pos"], before)
+    """
 
     handle: HandleT
     target: Any
@@ -131,7 +169,45 @@ class TransformResult(Generic[HandleT]):
 
 @dataclass(slots=True)
 class NodeInput:
-    """Active simulation view and scope state for node evaluation."""
+    """Active simulation view and scope state for node evaluation.
+
+    Attributes
+    ----------
+    sim_raw : Any
+        Simulation supplied before view composition.
+    sim_current : Any
+        Current simulation or restricted view.
+    selection : FilterResult or None
+        Selection metadata for this scope.
+    transform : TransformResult[Any] or None
+        Frame transformation state.
+    mutation_generation : int
+        Mutation counter used to separate incompatible states.
+    upstream : dict[str, ResultNode]
+        Value supplied by an upstream dependency.
+    pipeline_managed : bool
+        Whether a pipeline manages scope lifetime.
+    transform_owner : PipelineTransformScope or None
+        Owner responsible for the active frame change.
+    selection_binding : SelectionBinding or None
+        Bound selection information when available.
+
+    Notes
+    -----
+    Read active_sim for the effective particle view. Reading the original
+    snapshot directly can bypass an upstream selection.
+
+    Examples
+    --------
+    Follow the active view after applying a selection on a mixed snapshot sim.
+
+    >>> from pynbodyext.calculate import NodeInput, FilterResult
+    >>> import numpy as np
+    >>> mask = np.asarray(sim["mass"]) < 6
+    >>> root = NodeInput(sim, sim)
+    >>> child = root.with_selection(FilterResult(mask, sim))
+    >>> assert len(child.active_sim) == mask.sum() and root.active_sim is sim
+    """
 
     sim_raw: Any
     sim_current: Any

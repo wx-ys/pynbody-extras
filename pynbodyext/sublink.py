@@ -18,7 +18,41 @@ Key = tuple[int, int]
 
 @dataclass(frozen=True, slots=True)
 class SubLinkNode:
-    """A row in the source tree. -1 ends a link, None means an omitted column."""
+    """One SubLink row linking a snapshot-local subhalo to tree-wide pointer IDs.
+
+    Attributes
+    ----------
+    subhalo_id : int
+        Unique SubhaloID for following pointers within the loaded topology.
+    snap_num : int
+        Output number of this subhalo.
+    subfind_id : int
+        Catalogue index within that output. It can recur at other outputs.
+    descendant_id : int
+        Pointer to the later descendant or -1 at a terminal node.
+    first_progenitor_id : int
+        Pointer to the main progenitor or -1 at a leaf.
+    tree_id : int or None
+        Source TreeID, absent when the column was omitted.
+    next_progenitor_id : int or None
+        Pointer to the next sibling, -1 at the end or None without the column.
+
+    See Also
+    --------
+    SubLinkTree : Validate nodes and follow links by catalogue key.
+
+    Notes
+    -----
+    The key property gives (SnapNum, SubfindID). A nonnegative pointer
+    can refer to a row outside the loaded cutout. Retaining the integer
+    identity avoids rounding large pointer IDs in floating-point arrays.
+
+    Examples
+    --------
+    >>> from pynbodyext.sublink import SubLinkNode
+    >>> row = SubLinkNode(10, 99, 7, -1, 11)
+    >>> assert row.key == (99, 7) and row.first_progenitor_id == 11
+    """
 
     subhalo_id: int
     snap_num: int
@@ -30,11 +64,55 @@ class SubLinkNode:
 
     @property
     def key(self) -> Key:
+        """Return (SnapNum, SubfindID) for catalogue lookup in a SubLinkTree."""
         return self.snap_num, self.subfind_id
 
 
 class SubLinkTree:
-    """A tree or forest addressed by (SnapNum, SubfindID), independent of particle files."""
+    """Index a SubLink tree or forest by (SnapNum, SubfindID) without loading particles.
+
+    Use the constructor for existing nodes and read for source columns.
+    The topology stores links and catalogue identities independently of
+    any measured galaxy masses or simulation particle arrays.
+
+    Parameters
+    ----------
+    nodes : iterable of SubLinkNode
+        Nonempty set of rows with unique SubhaloID and catalogue key.
+
+    Returns
+    -------
+    SubLinkTree
+        Indexed topology. Subscription by catalogue key gives a SubLinkNode.
+        Iteration follows the input nodes, which can be out of time order.
+
+    Raises
+    ------
+    ValueError
+        Rows have duplicate or invalid identities, inconsistent links or
+        incompatible tree IDs. Loaded descendants must be later in time.
+
+    See Also
+    --------
+    SubLinkTree.read : Build the topology from HDF5 or in-memory columns.
+    SubLinkTree.main_branch : Trace the recorded first progenitors.
+    pynbodyext.plot.merger_tree.layout_merger_tree : Arrange a chosen ancestry.
+
+    Notes
+    -----
+    The indexes map pointer IDs and catalogue keys to nodes and group
+    incoming links by descendant ID. Only included rows can be validated.
+    A cutout may retain a pointer to a missing row. Following it raises
+    KeyError, whereas an explicit -1 marks the end of a chain.
+
+    Examples
+    --------
+    >>> from pynbodyext.sublink import SubLinkNode, SubLinkTree
+    >>> parent = SubLinkNode(11, 97, 3, 10, -1)
+    >>> final = SubLinkNode(10, 99, 7, -1, 11)
+    >>> tree = SubLinkTree([parent, final])
+    >>> assert tree[99, 7] is final and tree.descendant(parent.key) is final
+    """
 
     _by_id: Mapping[int, SubLinkNode]
     _by_key: Mapping[Key, SubLinkNode]
@@ -42,7 +120,54 @@ class SubLinkTree:
 
     @staticmethod
     def read(source: str | PathLike[str] | Mapping[str, Any], *, root: Key | None = None) -> SubLinkTree:
-        """Read one HDF5 file or loadTree mapping, optionally retaining one ancestry."""
+        """Read one SubLink HDF5 file or loadTree mapping, optionally retaining one ancestry.
+
+        Parameters
+        ----------
+        source : path-like or mapping
+            One file or aligned one-dimensional integer columns named
+            SubhaloID, SnapNum, SubfindID, DescendantID and FirstProgenitorID.
+            TreeID, NextProgenitorID and LastProgenitorID are optional.
+            Integer values must fit the signed 64-bit range.
+        root : tuple of int, optional
+            (SnapNum, SubfindID) to retain with its available progenitors.
+            Omit to keep the full input forest.
+
+        Returns
+        -------
+        SubLinkTree
+            Topology detached from the source file. Pointers across the
+            requested boundary keep their original IDs.
+
+        Raises
+        ------
+        KeyError
+            The requested root is absent.
+        ValueError
+            The root is ambiguous, a required column is missing, or the
+            columns, subtree interval or links are inconsistent.
+
+        See Also
+        --------
+        SubLinkTree.main_branch : Retrieve the ordered main branch.
+        SubLinkTree.ancestors : Visit every earlier branch in depth-first order.
+
+        Notes
+        -----
+        With a root and LastProgenitorID, locate the root by scanning
+        catalogue keys and read its contiguous depth-first interval. Without
+        that index all topology rows are loaded before selecting incoming
+        links. A shortened main-branch mapping can retain original interval
+        endpoints. It cannot establish the absence of secondary branches.
+
+        Examples
+        --------
+        >>> from pynbodyext.sublink import SubLinkTree
+        >>> data = dict(SubhaloID=[10, 11], SnapNum=[99, 97], SubfindID=[7, 3],
+        ...             DescendantID=[-1, 10], FirstProgenitorID=[11, -1])
+        >>> cut = SubLinkTree.read(data, root=(97, 3))
+        >>> assert len(cut) == 1 and cut[97, 3].descendant_id == 10
+        """
         data = read_columns(source, root=root)
         rows = (
             SubLinkNode(
@@ -133,12 +258,81 @@ class SubLinkTree:
         return self._by_id[pointer]
 
     def descendant(self, key: Key) -> SubLinkNode | None:
-        """Follow one direct link. A missing row is distinct from a terminal node."""
+        """Follow the direct descendant of a snapshot-local subhalo.
+
+        Parameters
+        ----------
+        key : tuple of int
+            Earlier subhalo identified by (SnapNum, SubfindID).
+
+        Returns
+        -------
+        SubLinkNode or None
+            Later row, or None when DescendantID equals -1.
+
+        Raises
+        ------
+        KeyError
+            The starting key or its recorded descendant is outside the tree.
+
+        See Also
+        --------
+        SubLinkTree.progenitors : Follow incoming links in the reverse direction.
+
+        Notes
+        -----
+        A direct descendant link may span several snapshot numbers.
+        The time elapsed must be obtained from the snapshot clock.
+
+        Examples
+        --------
+        >>> from pynbodyext.sublink import SubLinkTree
+        >>> tree = SubLinkTree.read(dict(SubhaloID=[10, 11], SnapNum=[99, 97],
+        ...     SubfindID=[7, 3], DescendantID=[-1, 10],
+        ...     FirstProgenitorID=[11, -1], NextProgenitorID=[-1, -1]))
+        >>> assert tree.descendant((97, 3)).key == (99, 7)
+        >>> assert tree.descendant((99, 7)) is None
+        """
         pointer = self[key].descendant_id
         return None if pointer == -1 else self._follow(pointer)
 
     def progenitors(self, key: Key) -> tuple[SubLinkNode, ...]:
-        """Immediate progenitors in SubLink order when sibling pointers are present."""
+        """List the direct progenitors of a subhalo with the main progenitor first.
+
+        Parameters
+        ----------
+        key : tuple of int
+            Descendant identified by (SnapNum, SubfindID).
+
+        Returns
+        -------
+        tuple of SubLinkNode
+            Immediate progenitors in link order, empty for a leaf.
+
+        Raises
+        ------
+        KeyError
+            The key or a required progenitor lies outside the loaded topology.
+
+        See Also
+        --------
+        SubLinkTree.ancestors : Recurse through all levels of the ancestry.
+
+        Notes
+        -----
+        Follow FirstProgenitorID and then NextProgenitorID. When sibling
+        pointers were omitted, keep the main progenitor first and sort the
+        other available rows by SubhaloID. This fallback cannot detect
+        omitted siblings. The progenitors can occur at different snapshots.
+
+        Examples
+        --------
+        >>> from pynbodyext.sublink import SubLinkTree
+        >>> tree = SubLinkTree.read(dict(SubhaloID=[10, 11, 12], SnapNum=[99, 97, 98],
+        ...     SubfindID=[7, 3, 3], DescendantID=[-1, 10, 10],
+        ...     FirstProgenitorID=[11, -1, -1], NextProgenitorID=[-1, 12, -1]))
+        >>> assert [p.key for p in tree.progenitors((99, 7))] == [(97, 3), (98, 3)]
+        """
         node = self[key]
         children = self._incoming.get(node.subhalo_id, ())
         pointer = node.first_progenitor_id
@@ -160,20 +354,127 @@ class SubLinkTree:
         return tuple(ordered)
 
     def main_branch(self, key: Key) -> tuple[SubLinkNode, ...]:
-        """Include the requested subhalo and follow FirstProgenitorID back in time."""
+        """Trace the requested subhalo and its first progenitors back in time.
+
+        Parameters
+        ----------
+        key : tuple of int
+            Starting (SnapNum, SubfindID), included in the result.
+
+        Returns
+        -------
+        tuple of SubLinkNode
+            Rows in decreasing snapshot order down to the first leaf.
+
+        Raises
+        ------
+        KeyError
+            The start or a referenced first progenitor is missing from the cutout.
+
+        See Also
+        --------
+        SubLinkTree.mergers : Identify encounters along this branch.
+        SubLinkTree.ancestors : Include secondary branches.
+
+        Notes
+        -----
+        Follow FirstProgenitorID until -1. The source tree determines the
+        main progenitor. No instantaneous mass ranking is performed.
+        Snapshot gaps are retained, so reverse the sequence for chronological
+        analysis and use cosmic times when taking rates.
+
+        Examples
+        --------
+        >>> from pynbodyext.sublink import SubLinkTree
+        >>> tree = SubLinkTree.read(dict(SubhaloID=[10, 11], SnapNum=[99, 97],
+        ...     SubfindID=[7, 3], DescendantID=[-1, 10],
+        ...     FirstProgenitorID=[11, -1], NextProgenitorID=[-1, -1]))
+        >>> path = tree.main_branch((99, 7))
+        >>> assert [row.key for row in path] == [(99, 7), (97, 3)]
+        """
         path = [self[key]]
         while (pointer := path[-1].first_progenitor_id) != -1:
             path.append(self._follow(pointer))
         return tuple(path)
 
     def mergers(self, key: Key) -> Iterator[SubLinkNode]:
-        """Yield main-branch descendants with multiple direct progenitors, without a mass cut."""
+        """Yield main-branch descendants with multiple direct progenitors.
+
+        Parameters
+        ----------
+        key : tuple of int
+            Root (SnapNum, SubfindID) of the branch to search.
+
+        Yields
+        ------
+        SubLinkNode
+            One descendant per detected merger in decreasing snapshot order.
+
+        Raises
+        ------
+        KeyError
+            The root or a required link is outside the available topology.
+
+        See Also
+        --------
+        SubLinkTree.progenitors : Inspect each detected group of progenitors.
+        pynbodyext.properties.merger_changes : Compare branch measurements around mergers.
+
+        Notes
+        -----
+        A merger requires more than one immediate progenitor. The test has
+        no mass cut and assigns the event to the descendant output. A tree
+        restricted to the main branch can lack the secondary links needed
+        for this test.
+
+        Examples
+        --------
+        >>> from pynbodyext.sublink import SubLinkTree
+        >>> tree = SubLinkTree.read(dict(SubhaloID=[10, 11, 12], SnapNum=[99, 97, 98],
+        ...     SubfindID=[7, 3, 3], DescendantID=[-1, 10, 10],
+        ...     FirstProgenitorID=[11, -1, -1], NextProgenitorID=[-1, 12, -1]))
+        >>> assert [row.key for row in tree.mergers((99, 7))] == [(99, 7)]
+        """
         for node in self.main_branch(key):
             if len(self.progenitors(node.key)) > 1:
                 yield node
 
     def ancestors(self, key: Key) -> Iterator[SubLinkNode]:
-        """Walk every earlier branch in depth-first order, excluding the starting node."""
+        """Walk all earlier branches in depth-first order, excluding the starting node.
+
+        Parameters
+        ----------
+        key : tuple of int
+            Starting descendant (SnapNum, SubfindID).
+
+        Yields
+        ------
+        SubLinkNode
+            Available progenitors, recursively visiting the first branch first.
+
+        Raises
+        ------
+        KeyError
+            A required starting key or progenitor pointer is absent.
+
+        See Also
+        --------
+        SubLinkTree.main_branch : Retain only the first progenitor chain.
+
+        Notes
+        -----
+        An explicit stack visits each node before its own progenitors.
+        The resulting snapshot numbers can increase on returning to a sibling.
+        Use a snapshot clock to compare epochs across different branches.
+
+        Examples
+        --------
+        >>> from pynbodyext.sublink import SubLinkTree
+        >>> tree = SubLinkTree.read(dict(SubhaloID=[10, 11, 12], SnapNum=[99, 97, 98],
+        ...     SubfindID=[7, 3, 3], DescendantID=[-1, 10, 10],
+        ...     FirstProgenitorID=[11, -1, -1], NextProgenitorID=[-1, 12, -1]))
+        >>> assert [n.snap_num for n in tree.ancestors((99, 7))] == [97, 98]
+        """
         pending = list(reversed(self.progenitors(key)))
         while pending:
             node = pending.pop()

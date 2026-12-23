@@ -44,6 +44,43 @@ notes = disclose(entry, section="Notes")["content"]
 
 A windowed estimate needs stars with position, mass and velocity. Verify the centred face-on selection, rest frame and consistent units. Check `detected`, `reason` and the finite rate. A saved profile can yield a different peak-ring estimate. Inspect `measure/bars/peak/profile` and `registry/posts/profile.bar` for its constraints. The alternatives are distinct estimators. A route describes required evidence. It cannot confirm that the input satisfies it.
 
+## Browse a scientific subject
+
+Choose a child of `measure`. The seven subjects use the same lookup pattern.
+Request a [worked combination](workflows.md) on the subject or follow one
+of its measurement families to a more specific operation.
+
+```python
+from pynbodyext import disclose
+
+task = "measure/gas/flows"
+route = disclose(task, lang="zh-CN")
+entry = route["details"]["entry"]
+formula = disclose(task, section="Definition")["content"]
+example = disclose(task, section="Example")["content"]
+workflow = disclose("measure/gas", section="Workflow", lang="zh-CN")["content"]
+```
+
+Here the selected calculator is `pynbodyext.properties.RadialMassFlux`. Check
+`requires` and `check` in `details` before inspecting its call signature with
+`disclose(entry)`. Compare other children if the task calls for phase-separated
+transport. Each [family record](topics.json) gives a starting point. Only
+`measure/bars` has a separate goal and input matrix.
+
+| Family section | Source on the selected API |
+| --- | --- |
+| `Inputs` | `Parameters` for the constructor or call. Check the required particle fields separately in `details` and `Definition`. |
+| `Definition` | `Notes` on definitions, algorithms and validity limits |
+| `Output` | `Returns` on the measured value |
+| `Composition` | `See Also` on compatible operations |
+| `Example` | `Examples` with the expected result and any preloaded inputs |
+
+Linked sections report the original `entry` and `source_section`. The topic overview
+and workflows are bilingual. These API sections return `lang="en"`. The same
+links appear on preparation, pipeline, binning, observation and replay under
+`compose`. On `derive`, `calculator` and `native` use `Worked example` to read
+the linked API example alongside the action's existing `Example`.
+
 ## Read only the requested detail
 
 For composition, explore `compose/prepare`, `compose/pipeline`, `compose/bins`, `compose/observe` or `compose/replay`. Class summaries keep methods in a separate child. Expand that child to see the available members, including inherited ones.

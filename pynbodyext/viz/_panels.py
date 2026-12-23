@@ -85,11 +85,61 @@ def partition(
 ) -> Partition[Panel]:
     """Display different registered maps in separate regions of a single detector.
 
+    Parameters
+    ----------
+    source : Observation, TileWindow or mapping
+        Registered measured images in [y, x] order.
+    regions : Template | None, optional
+        Named template rows read from top to bottom. Choose this or labels.
+    labels : ArrayLike | None, optional
+        Full-resolution panel IDs in [y, x] order.
+    fields : sequence or mapping, optional
+        Field names or panel IDs mapped to field names.
+    camera : Camera, optional
+        Explicit registration for bare maps. Observations retain their own
+        detector.
+    ax : Axes, optional
+        Existing Matplotlib axes. Omit to create axes.
+    figsize : tuple[float, float] | None, optional
+        Figure dimensions in inches.
+    style : Style | None, optional
+        Common image drawing options.
+    styles : Mapping[str, Style] | None, optional
+        Per-panel settings keyed by panel ID.
+    shared : bool, default False
+        Share a scale across all compatible panels.
+    scale_groups : Sequence[Sequence[str]] | None, optional
+        Separate sets of panel IDs sharing limits and normalization.
+    unit : Unit or str, optional
+        Target display unit for compatible layers.
+    units : Mapping[str, Any] | None, optional
+        Per-panel display units by ID.
+
+    Returns
+    -------
+    Partition
+        Matplotlib layers keyed by panel ID, sharing one detector.
+
+    See Also
+    --------
+    panels : Show each map on separate axes.
+
+    Notes
+    -----
     Use regions=["ab", "aa"] for a template read from the top, or labels
     for a full-resolution array of layer IDs in [y, x] order. Pass a measured
     observation, tile window or named images in the same frame. A camera on
     bare images asserts that registration. Index the result by ID for a Panel
     with the recorded camera. No new rays are traced.
+
+    Examples
+    --------
+    Use two maps on the same four pixels.
+
+    >>> from pynbodyext import viz
+    >>> a = viz.image([[1, 2], [3, 4]])
+    >>> p = viz.partition({"a": a, "b": a}, regions=["ab", "aa"])
+    >>> assert p["a"].ax is p["b"].ax
     """
     images, selection, camera = _maps(source, fields, camera)
     definitions = (
@@ -127,7 +177,36 @@ def partition(
 
 @dataclass(frozen=True, eq=False)
 class PanelGrid(ImageGrid[Panel]):
-    """Named camera-aware panels with optional tiled detector registration."""
+    """Named camera-aware panels with optional tiled detector registration.
+
+    Attributes
+    ----------
+    figure : Figure
+        Matplotlib figure containing these panels.
+    _panels : dict of Panel
+        One entry per display ID.
+    colorbars : dict[str, Any]
+        Matplotlib colour bars keyed by panel ID.
+    _window : TileWindow | None
+        Original tile selection for mapping local pixels back to the detector.
+
+    See Also
+    --------
+    panels : Attach a detector to registered measurements.
+
+    Notes
+    -----
+    Use panel IDs to look up axes and layers. The original camera and optional tile
+    window determine how a screen pixel corresponds to a measured ray.
+
+    Examples
+    --------
+    Display a single measured array without a colour bar.
+
+    >>> from pynbodyext import viz
+    >>> g = viz.panels({"a": viz.image([[1.0, 3.0]])}, colorbar=False)
+    >>> assert g.axes["a"] is g["a"].ax
+    """
 
     _window: TileWindow | None
 
@@ -143,7 +222,48 @@ class PanelGrid(ImageGrid[Panel]):
 
 
 class RayLink:
-    """Link a local display pixel to one global detector_pixel. Call disconnect to stop listening."""
+    """Link a local display pixel to one global detector_pixel. Call disconnect to stop listening.
+
+    Parameters
+    ----------
+    grid : PanelGrid
+        Panels sharing the measured detector.
+    source : measured source
+        Physical volume in the camera frame, or its Scene adapter.
+    field : str
+        Scalar field to inspect in the measured volume.
+    pixel : tuple[int, int] | None, optional
+        Initial local display index (x, y), converted to a global detector pixel.
+    ax : Axes, optional
+        Existing Matplotlib axes. Omit to create axes.
+
+    Returns
+    -------
+    RayLink
+        Live callback handle with the selected pixel and physical profile.
+
+    See Also
+    --------
+    ray_profile : Inspect the same physical path without a canvas.
+
+    Notes
+    -----
+    Use PanelGrid.link_ray on a registered detector. The source and camera must
+    match. Clicks retrace the ray through the source, even on a subsampled tile
+    window. Call disconnect when finished.
+
+    Examples
+    --------
+    Let request include column and let volume hold two layers with rho of 1 and 3
+    along the viewing axis.
+
+    >>> from pynbodyext import viz
+    >>> import numpy as np
+    >>> g = viz.panels(viz.scene(volume).observe(request), fields=["column"])
+    >>> ray = g.link_ray(volume, field="rho", pixel=(0, 0))
+    >>> assert np.allclose(ray.profile.samples["rho"], [1, 3])
+    >>> ray.disconnect()
+    """
 
     def __init__(
         self, grid: PanelGrid, source: Any, *, field: str, pixel: tuple[int, int] | None = None, ax: Any = None
@@ -257,6 +377,54 @@ def panels(
 ) -> PanelGrid:
     """Draw an observation, a measured tile window or a mapping of images.
 
+    Parameters
+    ----------
+    source : Observation, TileWindow or mapping
+        Registered measured images in [y, x] order.
+    fields : sequence or mapping, optional
+        Field names or panel IDs mapped to field names.
+    camera : Camera, optional
+        Explicit registration for bare maps. Observations retain their own
+        detector.
+    ncols : int | None, optional
+        Columns for the regular layout.
+    figsize : tuple[float, float] | None, optional
+        Figure dimensions in inches.
+    axes : Mapping[str, Axes] | None, optional
+        Existing Matplotlib axes by panel ID.
+    mosaic : str | Sequence[Sequence[str]] | None, optional
+        Named layout as rows of panel IDs.
+    gridspec_kw : Mapping[str, Any] | None, optional
+        Matplotlib grid layout settings for automatic layouts.
+    cbar_axes : Mapping[str, str | Axes] | None, optional
+        Named slots or caller-owned colour-bar axes by panel ID.
+    style : Style | None, optional
+        Common image drawing options.
+    styles : Mapping[str, Style] | None, optional
+        Per-panel settings keyed by panel ID.
+    shared : bool, default False
+        Share a scale across all compatible panels.
+    scale_groups : Sequence[Sequence[str]] | None, optional
+        Separate sets of panel IDs sharing limits and normalization.
+    unit : Unit or str, optional
+        Target display unit for compatible layers.
+    units : Mapping[str, Any] | None, optional
+        Per-panel display units by ID.
+    colorbar : bool, default True
+        Add colour bars for scalar images.
+
+    Returns
+    -------
+    PanelGrid
+        Matplotlib panels by ID with their measured images and available camera
+        registration.
+
+    See Also
+    --------
+    partition : Split one detector into registered regions.
+
+    Notes
+    -----
     Use a sequence of field names or a mapping from panel IDs to fields.
     A camera supplied with bare images asserts their registration. Display
     groups use panel IDs. Specify styles or units by any member ID, or use
@@ -266,10 +434,18 @@ def panels(
     axis with cbar_axes. Other drawing options follow
     pynbodyext.plot.panels.draw. No new rays are traced by drawing.
 
+    Use measured pixels for numerical work. Rescaling the display does not improve
+    spatial resolution.
+
     Examples
     --------
-    >>> grid = panels(obs, fields=["column", "temperature"], styles={"column": {"norm": "log"}})  # doctest: +SKIP
-    >>> grid["column"].scalebar("2 kpc")  # doctest: +SKIP
+    Use volume and request for a three-column, two-row detector with a map named
+    column.
+
+    >>> from pynbodyext import viz
+    >>> obs = viz.scene(volume).observe(request)
+    >>> p = viz.panels(obs, fields=["column"])
+    >>> assert p["column"].image.data.shape == (2, 3)
     """
     images, selection, camera = _maps(source, fields, camera)
     definitions = (

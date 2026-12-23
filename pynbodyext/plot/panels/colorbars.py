@@ -24,9 +24,46 @@ def colorbar(
 ) -> Colorbar:
     """Bind a drawn scalar artist to an inset or a dedicated Matplotlib axes.
 
+    Parameters
+    ----------
+    artist : Scalar Matplotlib artist
+        Image, mesh or other drawn scalar artist owning the norm and colour map.
+    bounds : Region | None, optional
+        Axes-relative left, bottom, width and height. Choose this or cax.
+    cax : Axes | None, optional
+        Dedicated axes to host the colour bar.
+    location : str, default 'top'
+        Side determining the orientation and tick placement.
+    **kwargs : keyword arguments
+        Matplotlib colour-bar options such as label or ticks.
+
+    Returns
+    -------
+    Colorbar
+        Bar linked to the supplied scalar artist. The figure gains an inset axes
+        when bounds are used.
+
+    See Also
+    --------
+    draw : Set up shared colour bars during grid creation.
+
+    Notes
+    -----
     Supply (left, bottom, width, height) in parent axes fractions or an
     independent cax. Location sets the orientation and tick side. Other
     keywords such as ticks, extend and label go to Figure.colorbar.
+
+    Inset dimensions are fractions of the parent axes. Tick labels track the
+    artist's physical scale. An RGB layer has no independent scalar scale.
+
+    Examples
+    --------
+    Attach an inset bar to an already measured scalar image.
+
+    >>> from pynbodyext.plot.panels import colorbar
+    >>> a = image.display.draw()
+    >>> b = colorbar(a, bounds=(0.2, 0.85, 0.6, 0.05))
+    >>> assert b.mappable is a and b.orientation == "horizontal"
     """
     from matplotlib.image import AxesImage
 

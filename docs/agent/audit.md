@@ -14,6 +14,15 @@ from 10 to 15 in that namespace. Its five other documented entries belong to
 `calculate`, profile methods and `properties.generic`. The [pilot guide](bars.md)
 compares estimators and demonstrates why a shared task label is insufficient for selection.
 
+## Coverage after TASK-0017
+
+The five actions now include [worked combinations](workflows.md) and
+[family-level guidance](topics.json). The public surface gained `disclose`
+after the baseline above. All 225 names on the properties index provide
+examples, output contracts and related operations. Check the current export
+row for package-wide coverage. Members, candidates and unlisted objects are
+tracked separately. A class example does not count as a method example.
+
 ## How to read the evidence
 
 Count routes separately from definitions. For example, `calculate` lists 162 names for
@@ -24,7 +33,7 @@ path and role. When a submodule and a function share a path, resolve a public ca
 
 The [CSV](inventory.csv) contains one row per source module, exported object, additional
 candidate or member. The tables below exclude modules, values and type aliases.
-They describe current source after the pilot. An area is the defining package, so
+They describe the current source. An area is the defining package, so
 a re-export can contribute to a different area's count.
 
 - **export** covers `__all__` in every non-private module, including conditional native
@@ -56,51 +65,51 @@ a re-export can contribute to a different area's count.
 
 | Scope | Total | Exported | Missing | One line | Parameters | Returns | Attributes | Notes | Examples |
 |---|---|---|---|---|---|---|---|---|---|
-| `candidate` | 350 | 0 | 98 | 208 | 1 | 0 | 2 | 0 | 1 |
-| `export` | 675 | 675 | 39 | 242 | 104 | 64 | 3 | 30 | 66 |
-| `member` | 1739 | 0 | 822 | 685 | 81 | 74 | 0 | 9 | 68 |
+| `candidate` | 350 | 0 | 98 | 206 | 2 | 1 | 3 | 2 | 3 |
+| `export` | 675 | 675 | 0 | 0 | 438 | 437 | 155 | 541 | 675 |
+| `member` | 1739 | 0 | 821 | 678 | 92 | 85 | 0 | 22 | 81 |
 | `unlisted` | 38 | 0 | 4 | 26 | 2 | 2 | 0 | 0 | 0 |
-| **Σ** | 2802 | 675 | 963 | 1161 | 188 | 140 | 5 | 39 | 135 |
+| **Σ** | 2802 | 675 | 923 | 910 | 534 | 525 | 158 | 565 | 759 |
 
 | Source area | Total | Exported | Missing | One line | Parameters | Returns | Attributes | Notes | Examples |
 |---|---|---|---|---|---|---|---|---|---|
 | `_disclosure` | 1 | 1 | 0 | 0 | 1 | 1 | 0 | 1 | 1 |
-| `calculate` | 1464 | 261 | 534 | 685 | 66 | 40 | 1 | 14 | 45 |
-| `database` | 204 | 4 | 104 | 89 | 1 | 0 | 0 | 0 | 0 |
-| `filters` | 39 | 10 | 26 | 5 | 6 | 0 | 0 | 0 | 0 |
-| `gravity` | 11 | 4 | 0 | 0 | 8 | 6 | 0 | 3 | 7 |
-| `imaging` | 203 | 52 | 9 | 93 | 49 | 48 | 1 | 2 | 51 |
-| `log` | 11 | 3 | 6 | 2 | 3 | 0 | 0 | 0 | 0 |
-| `orm` | 80 | 23 | 20 | 36 | 1 | 0 | 0 | 0 | 0 |
-| `plot` | 88 | 32 | 6 | 45 | 23 | 24 | 0 | 0 | 13 |
-| `properties` | 449 | 217 | 211 | 67 | 20 | 17 | 1 | 19 | 15 |
-| `sql` | 49 | 9 | 24 | 24 | 1 | 0 | 0 | 0 | 0 |
-| `sublink` | 11 | 0 | 3 | 8 | 0 | 0 | 0 | 0 | 0 |
-| `transforms` | 11 | 4 | 4 | 2 | 4 | 0 | 0 | 0 | 0 |
-| `util` | 50 | 9 | 1 | 26 | 5 | 4 | 2 | 0 | 2 |
-| `viz` | 131 | 46 | 15 | 79 | 0 | 0 | 0 | 0 | 1 |
-| **Σ** | 2802 | 675 | 963 | 1161 | 188 | 140 | 5 | 39 | 135 |
+| `calculate` | 1464 | 261 | 510 | 539 | 170 | 160 | 66 | 150 | 293 |
+| `database` | 204 | 4 | 104 | 86 | 1 | 1 | 3 | 4 | 4 |
+| `filters` | 39 | 10 | 26 | 3 | 10 | 10 | 0 | 10 | 10 |
+| `gravity` | 11 | 4 | 0 | 0 | 8 | 6 | 0 | 5 | 8 |
+| `imaging` | 203 | 52 | 9 | 86 | 62 | 64 | 17 | 54 | 85 |
+| `log` | 11 | 3 | 6 | 2 | 3 | 3 | 0 | 3 | 3 |
+| `orm` | 80 | 23 | 7 | 34 | 4 | 4 | 18 | 12 | 23 |
+| `plot` | 88 | 32 | 6 | 40 | 30 | 31 | 7 | 32 | 36 |
+| `properties` | 449 | 217 | 211 | 18 | 185 | 187 | 29 | 219 | 219 |
+| `sql` | 49 | 9 | 22 | 18 | 5 | 5 | 2 | 9 | 9 |
+| `sublink` | 11 | 0 | 2 | 1 | 7 | 5 | 1 | 8 | 8 |
+| `transforms` | 11 | 4 | 4 | 2 | 4 | 4 | 0 | 4 | 4 |
+| `util` | 50 | 9 | 1 | 22 | 10 | 11 | 3 | 8 | 10 |
+| `viz` | 131 | 46 | 15 | 59 | 34 | 33 | 12 | 46 | 46 |
+| **Σ** | 2802 | 675 | 923 | 910 | 534 | 525 | 158 | 565 | 759 |
 
 | Role | Total | Exported | Missing | One line | Parameters | Returns | Attributes | Notes | Examples |
 |---|---|---|---|---|---|---|---|---|---|
-| `calculator` | 3 | 3 | 0 | 0 | 2 | 0 | 0 | 0 | 3 |
-| `class` | 155 | 71 | 41 | 68 | 9 | 0 | 2 | 3 | 7 |
-| `configuration` | 8 | 6 | 0 | 2 | 4 | 0 | 0 | 0 | 0 |
-| `enum` | 7 | 7 | 0 | 6 | 0 | 0 | 0 | 1 | 0 |
-| `exception` | 12 | 12 | 0 | 10 | 0 | 0 | 0 | 0 | 0 |
-| `filter` | 14 | 13 | 0 | 6 | 6 | 0 | 0 | 0 | 0 |
-| `function` | 495 | 261 | 66 | 199 | 53 | 49 | 0 | 2 | 31 |
-| `interface` | 26 | 23 | 3 | 13 | 1 | 0 | 0 | 1 | 0 |
-| `measurement` | 75 | 74 | 0 | 8 | 18 | 14 | 0 | 17 | 12 |
-| `method` | 1414 | 0 | 679 | 523 | 81 | 70 | 0 | 8 | 61 |
-| `pipeline` | 1 | 1 | 0 | 0 | 1 | 0 | 0 | 0 | 0 |
-| `post` | 29 | 22 | 9 | 18 | 1 | 1 | 0 | 1 | 1 |
-| `postprocessor` | 33 | 33 | 3 | 25 | 2 | 2 | 0 | 1 | 2 |
-| `property` | 325 | 0 | 143 | 162 | 0 | 4 | 0 | 1 | 7 |
-| `record` | 182 | 126 | 18 | 112 | 5 | 0 | 1 | 1 | 8 |
-| `result` | 17 | 17 | 1 | 7 | 1 | 0 | 2 | 3 | 3 |
-| `transform` | 6 | 6 | 0 | 2 | 4 | 0 | 0 | 0 | 0 |
-| **Σ** | 2802 | 675 | 963 | 1161 | 188 | 140 | 5 | 39 | 135 |
+| `calculator` | 3 | 3 | 0 | 0 | 2 | 2 | 0 | 2 | 3 |
+| `class` | 155 | 71 | 26 | 44 | 40 | 31 | 18 | 48 | 72 |
+| `configuration` | 8 | 6 | 0 | 0 | 5 | 2 | 2 | 2 | 6 |
+| `enum` | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 7 | 7 |
+| `exception` | 12 | 12 | 0 | 0 | 0 | 0 | 7 | 12 | 12 |
+| `filter` | 14 | 13 | 0 | 1 | 13 | 13 | 0 | 10 | 13 |
+| `function` | 495 | 261 | 61 | 138 | 241 | 243 | 0 | 207 | 262 |
+| `interface` | 26 | 23 | 1 | 2 | 4 | 9 | 2 | 16 | 23 |
+| `measurement` | 75 | 74 | 0 | 1 | 69 | 74 | 0 | 73 | 74 |
+| `method` | 1414 | 0 | 679 | 515 | 92 | 81 | 0 | 21 | 74 |
+| `pipeline` | 1 | 1 | 0 | 0 | 1 | 1 | 0 | 1 | 1 |
+| `post` | 29 | 22 | 3 | 4 | 22 | 22 | 0 | 22 | 22 |
+| `postprocessor` | 33 | 33 | 0 | 0 | 32 | 32 | 1 | 32 | 33 |
+| `property` | 325 | 0 | 142 | 163 | 0 | 4 | 0 | 1 | 7 |
+| `record` | 182 | 126 | 11 | 42 | 7 | 6 | 113 | 91 | 127 |
+| `result` | 17 | 17 | 0 | 0 | 0 | 0 | 15 | 15 | 17 |
+| `transform` | 6 | 6 | 0 | 0 | 6 | 5 | 0 | 5 | 6 |
+| **Σ** | 2802 | 675 | 923 | 910 | 534 | 525 | 158 | 565 | 759 |
 
 ### Distinct definitions with a shared export name
 
@@ -132,9 +141,9 @@ data availability and replayability are separate checks. Keep `image.smooth` and
 1. **Prioritize choices that change the science.** Extend the [bar pilot](bars.md)
    to the gravity selection in Toomre Q and the difference between a signed scalar
    flux and a phase-resolved transport. Check empty and masked inputs and units.
-2. **Fix reusable entry points before internal helpers.** In `calculate`, `Fit`,
-   `ProfilePlan` and `CurveJob` need source descriptions. Describe required columns
-   and stored-value limitations once per implementation. Include the result status.
+2. **Review operations on returned objects.** `Fit`, `ProfilePlan` and `CurveJob`
+   now have checked examples. Prioritize member-level descriptions for methods
+   whose inputs, stored values or failure states differ from the class contract.
 3. **Make side effects visible.** Distinguish `Database` reads from writes and
    explain snapshot and recovery semantics for stores before exposing autonomous actions.
    Keep result records and configuration types out of the callable shortlist.

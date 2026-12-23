@@ -15,7 +15,7 @@ Read the guide for each affected area. It identifies the source files, contracts
 
 ## Package-level files
 
-- [`__init__.py`](__init__.py) owns the version and exposes the [logger](log.py). Only `Database` and `StudyTable` are lazy root exports. Keep the [mypy plugin](_mypy_plugin.py) out of application imports.
+- [`__init__.py`](__init__.py) owns the version and exposes the [logger](log.py). `Database`, `StudyTable` and [`disclose`](_disclosure.py) load on first access. Keep the [mypy plugin](_mypy_plugin.py) out of application imports.
 - [`_sublink_io.py`](_sublink_io.py) validates HDF5 columns. [sublink.py](sublink.py) follows tree pointers independently of calculators. Check [input](../tests/test_sublink_io.py), [topology](../tests/test_sublink.py) and [fresh imports](../tests/test_flat_packages.py).
 
 ## Public documentation

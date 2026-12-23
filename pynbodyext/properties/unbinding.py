@@ -20,6 +20,35 @@ __all__ = ["IterativeUnbinding"]
 class IterativeUnbinding(PropertyBase[dict[str, Any]]):
     """Remove particles with nonnegative specific energy simultaneously.
 
+    Parameters
+    ----------
+    method : {"tree", "direct"}, default tree
+        Approximate gravity by a tree or sum all pairs.
+    theta : float, default 0.5
+        Tree opening parameter, at most 1/sqrt(3).
+    softening : length or calculator, default 0.0
+        Uniform length in position units. Zero requires distinct massive particles.
+    kernel : {"plummer", "spline"}, default plummer
+        Gravity kernel for positive softening.
+    thermal_field : str, optional
+        Stored gas specific internal energy field.
+    threads : int, default 0
+        Gravity worker count. Zero allows automatic selection.
+    max_iterations : int, keyword-only, default 100
+        Maximum passes before reporting incomplete convergence.
+
+    Returns
+    -------
+    dict
+        ``.run(sim).value`` contains bound and removed_at per input row, last
+        specific_energy in km²/s² and scalar iterations and converged.
+
+    See Also
+    --------
+    SelfBinding : Check the energy of the full input ensemble.
+
+    Notes
+    -----
     Each pass recomputes the mass-weighted bulk velocity and isolated
     self-potential from retained particles. Each particle contributes its
     full potential plus half the squared relative speed and, optionally,
@@ -34,6 +63,14 @@ class IterativeUnbinding(PropertyBase[dict[str, Any]]):
     counts passes. Only converged results reached an unchanged set or lost
     all members. Removed members never re-enter. Check marginal tree results
     by direct summation. Requires the compiled gravity solver.
+
+    Examples
+    --------
+    With the gravity extension, use four moving stars with distinct positions.
+
+    >>> from pynbodyext.properties import IterativeUnbinding
+    >>> out = IterativeUnbinding(method="direct")(stars)
+    >>> assert out["converged"] and out["iterations"] <= 4
     """
 
     signature_name = "pynbodyext.properties.IterativeUnbinding"

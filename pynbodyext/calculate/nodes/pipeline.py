@@ -113,7 +113,7 @@ if TYPE_CHECKING:
 
 
 class Pipeline(CalculatorBase[dict[str, Any], dict[str, Any]]):
-    """Calculator that returns a dictionary of named outputs.
+    """Evaluate named calculator outputs in one graph with shared dependencies.
 
     Parameters
     ----------
@@ -121,6 +121,35 @@ class Pipeline(CalculatorBase[dict[str, Any], dict[str, Any]]):
         Output names and calculators to evaluate.
     name : str, optional
         Optional name for the pipeline root node.
+
+    Returns
+    -------
+    dict
+        The .run(sim).value mapping uses the output names as keys.
+
+    See Also
+    --------
+    PropertyBase : Define a particle measurement used by multiple branches.
+    PostprocessorBase : Transform a measured value on one branch.
+
+    Notes
+    -----
+    Attach common filters and reversible frame changes to the pipeline.
+    The engine can reuse a shared node in the same evaluation scope.
+    For two different tracer populations give each branch its own filter.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> sim = pynbody.new(star=3)
+    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+    >>> sim["pos"][:, 0] = [0., 1., 3.]
+    >>> sim["mass"][:] = [1., 2., 3.]
+    >>> from pynbodyext.calculate import Pipeline
+    >>> from pynbodyext.properties import ParamSum
+    >>> mass = ParamSum("mass")
+    >>> output = Pipeline({"mass": mass, "twice": 2 * mass}).run(sim).value
+    >>> assert float(output["mass"]) == 6 and float(output["twice"]) == 12
     """
 
     signature_name = "pynbodyext.core.calculate.Pipeline"

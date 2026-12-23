@@ -168,6 +168,15 @@ class EvalEngine:
         Callable mapping a simulation object to the identity tuple used in
         provenance and in-run cache keys.  Defaults to :func:`id_based_sim_identity`,
         which keys on object ``id``.
+
+    Examples
+    --------
+    For a snapshot sim totalling 12 solar masses, bypass the per-run cache.
+
+    >>> from pynbodyext.calculate import EvalEngine, RunOptions
+    >>> from pynbodyext.properties import ParamSum
+    >>> r = EvalEngine().run(ParamSum("mass"), sim, RunOptions(cache=False))
+    >>> assert r.ok and r.value.in_units("Msol") == 12
     """
 
     def __init__(self, *, sim_identity: SimIdentityProvider = id_based_sim_identity) -> None:

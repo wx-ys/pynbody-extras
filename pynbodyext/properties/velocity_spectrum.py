@@ -47,6 +47,29 @@ def _power(coeff: np.ndarray, wave: np.ndarray, nyquist: np.ndarray) -> tuple[np
 def velocity_spectrum(velocity: Any, box_size: Any, k_edges: Any, *, subtract_mean: bool = True) -> dict[str, Any]:
     """Split periodic velocities into longitudinal and transverse energies.
 
+    Parameters
+    ----------
+    velocity : array-like
+        Periodic cell velocities, shape (nx, ny, nz, 3), bare in km/s.
+    box_size : length or triple
+        Physical periodic lengths, bare in kpc.
+    k_edges : sequence
+        Increasing nonnegative angular wavenumber edges in inverse kpc.
+    subtract_mean : bool, default True
+        Omit the uniform velocity from total_energy.
+
+    Returns
+    -------
+    dict
+        Shell arrays longitudinal_energy and transverse_energy in km²/s², mode
+        counts and separate mean, excluded and total energies.
+
+    See Also
+    --------
+    density_velocity_spectrum : Transform a density-weighted vector field.
+
+    Notes
+    -----
     Supply a real (nx, ny, nz, 3) array of uniformly spaced cell velocities
     in km/s, a positive scalar or three physical box lengths in kpc, and
     increasing nonnegative angular wavenumber edges in inverse kpc. SimArray
@@ -68,6 +91,18 @@ def velocity_spectrum(velocity: Any, box_size: Any, k_edges: Any, *, subtract_me
     (nonzero modes outside the edges), plus mean_energy only if subtract_mean
     is false. Thus it equals half the volume mean squared speed of the
     chosen field, up to transform and summation roundoff.
+
+    Examples
+    --------
+    For a uniform flow along x, only the zero mode contributes.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import velocity_spectrum
+    >>> v = np.zeros((3, 3, 3, 3))
+    >>> v[..., 0] = 2
+    >>> result = velocity_spectrum(v, 3, [0, 5])
+    >>> np.testing.assert_allclose(result["mean_energy"], 2)
+    >>> np.testing.assert_allclose(result["total_energy"], 0, atol=1e-25)
     """
     v = _physical_array(velocity, "km s^-1")
     box = _physical_array(box_size, "kpc")
@@ -179,6 +214,35 @@ def density_velocity_spectrum(
 ) -> dict[str, Any]:
     """Measure shell sums of half the squared Fourier amplitudes of rho**p (v - u).
 
+    Parameters
+    ----------
+    velocity : array-like
+        Periodic cell velocities, shape (nx, ny, nz, 3), bare in km/s.
+    density : array-like
+        Cell densities in Msol/kpc³, matching the velocity grid.
+    box_size : length or triple
+        Physical periodic lengths, bare in kpc.
+    k_edges : array-like, optional
+        Angular wavenumber shell edges in inverse kpc.
+    density_power : {0.5, 1/3}, default 0.5
+        Exponent applied to the density weight.
+    mean : {"mass", "volume", "none"}
+        Reference velocity weighting, default mass.
+    remove_zero : bool, default False
+        Exclude the weighted zero mode from total_energy.
+
+    Returns
+    -------
+    dict
+        Longitudinal and transverse shell energies, zero and excluded modes and
+        reference velocity in km/s.
+
+    See Also
+    --------
+    velocity_spectrum : Analyze the velocity field without density weighting.
+
+    Notes
+    -----
     Use physical km/s, Msol/kpc³, kpc and inverse kpc on an xyz grid, with
     xyz vector components. Choose p=1/2 for kinetic energy per volume, or
     p=1/3 for a scale statistic with units density**(2/3) times speed squared.
@@ -191,6 +255,18 @@ def density_velocity_spectrum(
     includes it unless remove_zero=True. Other modes outside the supplied
     k range contribute to excluded_energy. Frequency conventions, Nyquist
     averaging and normalization follow velocity_spectrum.
+
+    Examples
+    --------
+    The default mass mean removes a uniform translation even for an inhomogeneous
+    medium.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import density_velocity_spectrum
+    >>> rho = np.arange(1, 28).reshape(3, 3, 3)
+    >>> v = np.ones((3, 3, 3, 3))
+    >>> out = density_velocity_spectrum(v, rho, 3)
+    >>> np.testing.assert_allclose(out["total_energy"], 0, atol=1e-25)
     """
     if density_power not in (0.5, 1 / 3) or not isinstance(remove_zero, (bool, np.bool_)):
         raise ValueError("Choose density_power=0.5 or 1/3 and a boolean remove_zero.")
@@ -237,8 +313,57 @@ def _xyz(data: Mapping[str, Any], field: str, *, vector: bool) -> tuple[Any, tup
 class DensityVelocitySpectrum(PostprocessorBase[dict[str, Any]]):
     """Transform aligned velocity and density products in a periodic box.
 
+    Parameters
+    ----------
+    k_edges : array-like, optional
+        Angular wavenumber shell edges in inverse kpc.
+    density_power : {0.5, 1/3}, default 0.5
+        Exponent applied to the density weight.
+    mean : {"mass", "volume", "none"}
+        Reference velocity weighting, default mass.
+    remove_zero : bool, default False
+        Exclude the weighted zero mode from total_energy.
+    velocity_field : str, default "values"
+        Velocity field with xyz components in km/s.
+    density_field : str, default "density"
+        Mass density in Msol/kpc³.
+    source : Pipeline
+        Aligned velocity and density grids named velocity and density.
+
+    Returns
+    -------
+    dict
+        .run(sim).value contains longitudinal and transverse shell sums,
+        zero_energy, excluded_energy and reference_velocity in km/s.
+
+    See Also
+    --------
+    density_velocity_spectrum : Supply uniform arrays and explicit box lengths.
+
+    Notes
+    -----
     Supply a Pipeline with 'velocity' (a vector mean) and 'density' (mass
     per volume) grids. The transform periodically extends the supplied box.
+
+    Transform density**p times the velocity relative to the chosen mean. For p =
+    1/2, half the squared amplitudes measure kinetic energy per volume. Periodic
+    extension of a finite cutout may introduce discontinuities.
+
+    Examples
+    --------
+    Use box_bins with xyz edges [0, 1, 2] kpc per axis. The snapshot layer has one
+    particle at each cell centre, 3 Msol at x = 0.5 and 1 Msol at x = 1.5 kpc. All
+    velocities are 10 km/s along +x.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import DensityVelocitySpectrum, ParticleDeposit
+    >>> from pynbodyext.calculate import Pipeline
+    >>> mass = ParticleDeposit(box_bins)
+    >>> speed = ParticleDeposit(box_bins, "vel", weight_field="mass")
+    >>> src = Pipeline({"velocity": speed, "density": mass})
+    >>> out = DensityVelocitySpectrum(source=src)(layer)
+    >>> np.testing.assert_allclose(out["reference_velocity"], [10, 0, 0])
+    >>> np.testing.assert_allclose(out["total_energy"], 0, atol=1e-25)
     """
 
     signature_name = "pynbodyext.properties.DensityVelocitySpectrum"

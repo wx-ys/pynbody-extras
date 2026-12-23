@@ -26,7 +26,36 @@ _P = TypeVar("_P", bound=Panel)
 
 @dataclass(frozen=True, eq=False)
 class PanelGrid(Generic[_P]):
-    """Named Matplotlib panels. Shared colour bars are indexed by every participating ID."""
+    """Group named Matplotlib panels and colour bars by display ID.
+
+    Attributes
+    ----------
+    figure : Figure
+        Matplotlib figure containing these panels.
+    _panels : dict of Panel
+        One entry per display ID.
+    colorbars : dict[str, Any]
+        Matplotlib colour bars keyed by panel ID.
+
+    See Also
+    --------
+    draw : Build a layout from registered images.
+
+    Notes
+    -----
+    Panel IDs identify axes separately from field names. Multiple IDs may display
+    one field. A shared bar is available under every member ID and its axes are
+    excluded from the panel axes mapping.
+
+    Examples
+    --------
+    Show the same scalar image twice with one common scale.
+
+    >>> from pynbodyext.plot.panels import PanelGrid
+    >>> from pynbodyext.plot.panels import draw
+    >>> g = draw({"a": image, "b": image}, shared=True)
+    >>> assert isinstance(g, PanelGrid) and g.colorbars["a"] is g.colorbars["b"]
+    """
 
     figure: Any
     _panels: dict[str, _P]
@@ -93,6 +122,51 @@ def draw(
 ) -> PanelGrid[Panel]:
     """Draw measured images without a simulation or calculator.
 
+    Parameters
+    ----------
+    images : Mapping[str, ImageData | RGBImage]
+        Registered scalar or RGB images keyed by field name.
+    fields : sequence or mapping, optional
+        Field names or a mapping from panel IDs to measured field names.
+    ncols : int | None, optional
+        Columns for the regular layout.
+    figsize : tuple[float, float] | None, optional
+        Figure dimensions in inches.
+    axes : Mapping[str, Axes] | None, optional
+        Existing Matplotlib axes by panel ID.
+    mosaic : str | Sequence[Sequence[str]] | None, optional
+        Named layout as rows of panel IDs.
+    gridspec_kw : Mapping[str, Any] | None, optional
+        Matplotlib grid layout settings for automatic layouts.
+    cbar_axes : Mapping[str, str | Axes] | None, optional
+        Named slots or caller-owned colour-bar axes by panel ID.
+    style : Style | None, optional
+        Common image drawing options.
+    styles : Mapping[str, Style] | None, optional
+        Per-panel settings keyed by panel ID.
+    shared : bool, default False
+        Share a scale across all compatible panels.
+    scale_groups : Sequence[Sequence[str]] | None, optional
+        Separate sets of panel IDs sharing limits and normalization.
+    unit : Unit or str, optional
+        Target display unit for compatible layers.
+    units : Mapping[str, Any] | None, optional
+        Per-panel display units by ID.
+    colorbar : bool, default True
+        Add colour bars for scalar images.
+
+    Returns
+    -------
+    PanelGrid
+        Matplotlib figure, panel artists and optional colour bars keyed by
+        display ID.
+
+    See Also
+    --------
+    partition : Compare registered fields within one detector.
+
+    Notes
+    -----
     Pass fields as a sequence or a mapping from panel IDs to image names.
     Omitted images remain available for contours and vectors. Choose one
     layout using ncols, a Matplotlib mosaic or caller-owned axes in one figure.
@@ -111,6 +185,18 @@ def draw(
     the target can also be a separate Matplotlib Axes. Wide slots produce
     horizontal bars. Unassigned groups use automatic bars. The mosaic or
     axes keys must match the selected panel IDs plus all named bar slots.
+
+    Scalar panels can share a scale only after unit conversion. A precoloured RGB
+    layer carries no scalar normalization. Plotting does not recompute an
+    observation.
+
+    Examples
+    --------
+    Use a scalar image in K and its unit-preserving box average.
+
+    >>> from pynbodyext.plot.panels import draw
+    >>> g = draw({"raw": image, "smooth": image.process.smooth.box(size=3)}, ncols=2, shared=True)
+    >>> assert g["raw"].artist.norm is g["smooth"].artist.norm
     """
     selection = select_fields(images, fields)
     scalar = {k: image for k, field in selection.items() if isinstance(image := images[field], ImageData)}

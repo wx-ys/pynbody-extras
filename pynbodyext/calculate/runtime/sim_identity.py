@@ -56,6 +56,15 @@ class SimIdentityProvider(Protocol):
     Stores and SampleTable accept built-in str, bool, int, finite float, None
     and nested tuples. Convert NumPy scalar IDs explicitly. Identity component
     types are significant, unlike calculator-parameter numerical equivalence.
+
+    Examples
+    --------
+    Use a process-local provider on a transient snapshot sim.
+
+    >>> from pynbodyext.calculate import EvalEngine, id_based_sim_identity
+    >>> from pynbodyext.properties import ParamSum
+    >>> engine = EvalEngine(sim_identity=id_based_sim_identity)
+    >>> assert engine.run(ParamSum("mass"), sim).value == sim["mass"].sum()
     """
 
     def __call__(self, sim: Any) -> tuple[Any, ...]: ...
@@ -72,6 +81,15 @@ def id_based_sim_identity(sim: Any) -> tuple[Any, ...]:
     Unique within a process and free to compute, so it is right for the transient
     per-run cache; tagged :data:`SESSION_TAG` because it means nothing after a
     reload.
+
+    Examples
+    --------
+    Keep separate live objects distinct even if their fields agree.
+
+    >>> import pynbody
+    >>> from pynbodyext.calculate import id_based_sim_identity
+    >>> first, second = pynbody.new(1), pynbody.new(1)
+    >>> assert id_based_sim_identity(first) != id_based_sim_identity(second)
     """
     return (SESSION_TAG, id(sim))
 
@@ -109,6 +127,16 @@ def snapshot_identity(sim: Any) -> tuple[Any, ...]:
     Falls back to :func:`id_based_sim_identity` (a session-only identity) for a
     snapshot without a file or with a pynbody transformation applied; see the
     module documentation.
+
+    Examples
+    --------
+    A synthetic snapshot has no stable file address.
+
+    >>> import pynbody
+    >>> from pynbodyext.calculate.runtime.sim_identity import snapshot_identity
+    >>> from pynbodyext.calculate import id_based_sim_identity
+    >>> created = pynbody.new(star=2)
+    >>> assert snapshot_identity(created) == id_based_sim_identity(created)
     """
     ancestor = getattr(sim, "ancestor", sim)
     filename: Any = getattr(ancestor, "filename", None)

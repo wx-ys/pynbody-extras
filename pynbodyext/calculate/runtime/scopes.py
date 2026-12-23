@@ -86,7 +86,31 @@ def _scope_rows(spec: ScopeSpec) -> list[tuple[str, Any]]:
 
 @dataclass(frozen=True, slots=True)
 class ScopeSpec(InfoView):
-    """Immutable scope specification used internally by bound calculators."""
+    """Immutable scope specification used internally by bound calculators.
+
+    Attributes
+    ----------
+    transforms : tuple[TransformBase[Any], ...]
+        Ordered frame changes carried by the bound calculation.
+    filter : FilterBase or None
+        Optional particle predicate evaluated for the scope.
+    revert_policy : RevertPolicy
+        Cleanup policy for reversible changes, defaulting to ALWAYS.
+
+    See Also
+    --------
+    pynbodyext.calculate.Pipeline : Share a scope across multiple outputs.
+
+    Examples
+    --------
+    Add a family filter without changing the original scope.
+
+    >>> from pynbodyext.calculate import ScopeSpec
+    >>> from pynbodyext.filters import FamilyFilter
+    >>> original = ScopeSpec()
+    >>> subset = original.with_filter(FamilyFilter("gas"))
+    >>> assert original.filter is None and subset.signature() != original.signature()
+    """
 
     transforms: tuple[TransformBase[Any], ...] = ()
     filter: FilterBase | None = None
@@ -188,6 +212,16 @@ class Scope(InfoView):
         Filter applied to the active simulation view.
     revert_policy : RevertPolicy, str, or bool, default: RevertPolicy.ALWAYS
         Whether transform cleanup should run after the scoped calculation.
+
+    Examples
+    --------
+    Measure the stellar contribution of a mixed snapshot sim.
+
+    >>> from pynbodyext.calculate import Scope
+    >>> from pynbodyext.filters import FamilyFilter
+    >>> from pynbodyext.properties import ParamSum
+    >>> stars = Scope(filter=FamilyFilter("star"))
+    >>> assert stars.apply(ParamSum("mass"))(sim) == sim.star["mass"].sum()
     """
 
     def __init__(

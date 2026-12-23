@@ -38,7 +38,33 @@ class _BinQueryable(Protocol):
 
 
 class BinPlotMixin:
-    """Provides ``plot`` and ``imshow`` methods for :class:`~.result.BinNDResult`."""
+    """Provides ``plot`` and ``imshow`` methods for :class:`~.result.BinNDResult`.
+
+    See Also
+    --------
+    BinNDResult : Inspect the underlying numerical fields.
+
+    Notes
+    -----
+    Use `plot(x, y)` for named one-dimensional columns and `imshow(field)`
+    for a two-dimensional grid. Pass an existing Matplotlib Axes to overlay
+    measurements in a common frame. Verify axis units before comparison.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> from pynbodyext.calculate import Bin1D
+    >>> sim = pynbody.new(star=3)
+    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+    >>> sim["pos"][:, 0] = [0.5, 1.5, 2.5]
+    >>> sim["mass"][:] = [2., 4., 6.]
+    >>> x = Bin1D("x", 0, 3, 3)
+    >>> grid = x(sim)
+    >>> from matplotlib.figure import Figure
+    >>> ax = Figure().subplots()
+    >>> line, = grid.plot("x", "mass.sum", ax=ax)
+    >>> assert line.axes is ax and line.get_ydata().tolist() == [2, 4, 6]
+    """
 
     def plot(
         self: _BinQueryable, x: str, y: str, ax: Axes | None = None, *, kind: str | None = None, **kwargs: Any

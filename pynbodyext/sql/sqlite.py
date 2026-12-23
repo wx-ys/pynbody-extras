@@ -22,7 +22,33 @@ if TYPE_CHECKING:
 
 
 class CheckpointResult(NamedTuple):
-    """SQLite checkpoint counters. A passive checkpoint can leave frames even when busy is zero."""
+    """Report the SQLite status and frame counts for one WAL checkpoint.
+
+    Attributes
+    ----------
+    busy : int
+        SQLite busy indicator for the checkpoint request.
+    log_frames : int
+        Frames reported in the write-ahead log.
+    checkpointed_frames : int
+        Frames reported as copied into the database file.
+
+    See Also
+    --------
+    SQLiteFile.checkpoint : Request a checkpoint on a WAL database.
+
+    Notes
+    -----
+    A passive checkpoint can leave frames pending even when busy is zero. Compare the two
+    frame counters before concluding that the log has been drained. They measure frames, not
+    bytes.
+
+    Examples
+    --------
+    >>> from pynbodyext.sql import CheckpointResult
+    >>> counters = CheckpointResult(0, 12, 8)
+    >>> assert counters.busy == 0 and counters.log_frames - counters.checkpointed_frames == 4
+    """
 
     busy: int
     log_frames: int
@@ -141,6 +167,25 @@ def _foreign_keys(connection: sqlite3.Connection, _record: object, _proxy: objec
 
 
 class SQLiteBackend(OnConflictBackend):
+    """Apply SQLite connection, registration and snapshot policies to a database engine.
+
+    See Also
+    --------
+    open_database : Choose a backend and configure the connection.
+    PostgreSQLBackend : Compare server-side transaction semantics.
+
+    Notes
+    -----
+    Registration can acquire a writer reservation with BEGIN IMMEDIATE.
+    A read snapshot uses BEGIN when necessary. Respect existing transactions.
+    Enabling WAL changes file-level behavior and requires writable sidecars.
+
+    Examples
+    --------
+    >>> from pynbodyext.sql import SQLiteBackend
+    >>> SQLiteBackend().dialect
+    'sqlite'
+    """
     dialect = "sqlite"
     insert = staticmethod(insert)
 
@@ -212,7 +257,43 @@ class SQLiteBackend(OnConflictBackend):
 
 
 class SQLiteFile:
-    """File maintenance on an open SQLite engine. Database checks lifetime and permissions."""
+    """Inspect and maintain a file-backed SQLite database through an existing engine.
+
+    Parameters
+    ----------
+    engine : Engine
+        Open SQLite engine for the source file.
+    path : Path
+        File path associated with the engine. A missing path or another dialect raises
+        NotImplementedError.
+
+    Returns
+    -------
+    SQLiteFile
+        Adapter exposing journal settings, WAL size in bytes, checkpoints and backup.
+
+    See Also
+    --------
+    open_database : Get a matching engine and path.
+    CheckpointResult : Inspect the progress of a WAL checkpoint.
+
+    Notes
+    -----
+    The caller manages engine lifetime and permissions. Checkpoints require WAL mode. A
+    backup creates a standalone file at a new destination and rejects existing sidecars.
+    Reading connection settings can open the file.
+
+    Examples
+    --------
+    Use a writable empty directory folder (a Path).
+
+    >>> from pynbodyext.sql import SQLiteFile, open_database
+    >>> engine, path = open_database(folder / "example.sqlite", read_only=False,
+    ...     journal_mode=None, wal_autocheckpoint=60, backend=None)
+    >>> file = SQLiteFile(engine, path)
+    >>> assert file.wal_autocheckpoint == 60 and file.synchronous == "FULL"
+    >>> engine.dispose()
+    """
 
     def __init__(self, engine: Engine, path: Path | None) -> None:
         if path is None or engine.dialect.name != "sqlite":

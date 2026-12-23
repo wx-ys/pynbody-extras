@@ -77,6 +77,17 @@ class KernelKind(Enum):
       and softening lengths. Rebuild it when changing the source particles.
       Do not mutate target arrays until the query returns.
     The actual kernel implementation is provided by the C++ backend.
+
+    Examples
+    --------
+    Select a softening law in tree configuration before supplying the physical
+    source data. This check does not start a force calculation.
+
+    >>> from pynbodyext.gravity.base import KernelKind
+    >>> from pynbodyext.gravity.base import TreeOptions
+    >>> options = TreeOptions(kernel=KernelKind.Plummer)
+    >>> assert options.kernel is KernelKind.Plummer
+    >>> assert KernelKind.Spline is not KernelKind.No
     """
 
     No = None
@@ -152,27 +163,40 @@ class Gravity:
     multipole_order : int, optional
         Default multipole order used for the cached tree.
 
+    See Also
+    --------
+    calculate_potential : Use snapshot fields and physical units.
+    calculate_acceleration : Evaluate acceleration in snapshot units.
+
     Notes
     -----
-    - The cached Octree (property :pyattr:`tree`) is built lazily on first access.
-    - Calls to :meth:`tree_potentials` / :meth:`tree_accelerations` may request
-      a tree with different options; such trees are built on-demand.
+    For an unsoftened target away from the sources the direct potential
+    is -sum(m_i / r_i) with G = 1. Use consistent length and mass units.
+    Rebuild the solver after changing the source particles.
+    The cached Octree (property :pyattr:`tree`) is built lazily on first access.
+    Calls to :meth:`tree_potentials` or :meth:`tree_accelerations` may
+    request a tree with different options, built on demand.
 
     Examples
     --------
-    Minimal (Newtonian):
+    Two equal masses give zero acceleration and a negative potential
+    at their midpoint. Use the compiled gravity extension.
 
+    >>> import numpy as np
+    >>> from pynbodyext.gravity import Gravity, KernelKind
+    >>> pos = np.array([[-1., 0., 0.], [1., 0., 0.]])
+    >>> mass, target = np.array([2., 2.]), np.zeros((1, 3))
     >>> g = Gravity(pos, mass)
+    >>> np.testing.assert_allclose(g.direct_potentials(target), [-4.])
+    >>> np.testing.assert_allclose(g.direct_accelerations(target), 0.)
 
-    With softening and kernel:
+    Pass a common softening length or one per source.
 
-    >>> g = Gravity(pos, mass, softening=0.02, kernel=KernelKind.Plummer)
-
-    Per-particle softening:
-
-    >>> eps = np.full(len(mass), 0.01, dtype=np.float64)
-    >>> eps[:100] = 0.05
+    >>> soft = Gravity(pos, mass, softening=0.02, kernel=KernelKind.Plummer)
+    >>> np.testing.assert_allclose(soft.direct_potentials(target), [-4 / np.sqrt(1 + 0.02**2)])
+    >>> eps = np.array([0.05, 0.01])
     >>> g = Gravity(pos, mass, softening=eps, kernel=KernelKind.Spline)
+    >>> assert np.isfinite(g.direct_potentials(target)).all()
     """
 
     def __init__(

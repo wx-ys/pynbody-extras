@@ -163,12 +163,48 @@ def write_product(
 ) -> None:
     """Stream one scalar field to a new chunked HDF5 file.
 
+    Parameters
+    ----------
+    result : mapping
+        Grid with axes, edges and scalar data.
+    path : str or Path
+        New output path.
+    field : str, optional
+        Scalar field name.
+    chunks : sequence of int, optional
+        Block shape in grid order.
+
+    Returns
+    -------
+    None
+        Writes a new HDF5 file.
+
+    See Also
+    --------
+    read_product : Load the saved grid.
+
+    Notes
+    -----
+    Each axis needs one more edge than cells. Storage chunks leave cell values unchanged.
+
     Accept a projected map, PPV cube, or mapping with axes and edges in bin
     order. The field defaults to cube or values. For out-of-core creation it
     may be a callable accepting a tuple of global slices and returning one
     block. Block dtype and units must remain consistent. Spatial coordinates
     are physical kpc and velocity is km/s. A failed producer leaves an
     explicitly incomplete file which readers reject.
+
+    Examples
+    --------
+    Use a writable empty directory folder (a Path).
+
+    >>> from pynbody.array import SimArray
+    >>> grid = {"axes": ("x", "y"), "edges": ([0, 1], [0, 1, 2]),
+    ...         "T": SimArray([[1., 3.]], "K")}
+    >>> from pynbodyext.properties import write_product
+    >>> path = folder / "t.h5"
+    >>> write_product(grid, path, field="T")
+    >>> assert path.stat().st_size > 0
     """
     import h5py
 
@@ -264,8 +300,43 @@ def _read(file: Any, grid: _Layout, slices: _Region) -> dict[str, Any]:
 def read_product(path: _Path, region: _Region | None = None, *, field: str | None = None) -> dict[str, Any]:
     """Read an HDF5 product or write_ppv file, loading only the selected cells.
 
+    Parameters
+    ----------
+    path : str or Path
+        Input product file.
+    region : tuple of slices, optional
+        Subvolume in axis order.
+    field : str, optional
+        Scalar field name.
+
+    Returns
+    -------
+    dict
+        Values and geometry of the selected region.
+
+    See Also
+    --------
+    iter_product_chunks : Process larger regions in blocks.
+
+    Notes
+    -----
+    Cropping retains the original coordinate frame.
+
     Supply one forward, unit-step slice per axis in bin order. Retain the
     matching outer cell edges and expose the data as values and its field name.
+
+    Examples
+    --------
+    Use a writable empty directory folder (a Path).
+
+    >>> from pynbody.array import SimArray
+    >>> grid = {"axes": ("x", "y"), "edges": ([0, 1], [0, 1, 2]),
+    ...         "T": SimArray([[1., 3.]], "K")}
+    >>> from pynbodyext.properties import write_product
+    >>> path = folder / "t.h5"
+    >>> write_product(grid, path, field="T")
+    >>> from pynbodyext.properties import read_product
+    >>> assert read_product(path)["values"].tolist() == [[1., 3.]]
     """
     import h5py
 
@@ -277,7 +348,45 @@ def read_product(path: _Path, region: _Region | None = None, *, field: str | Non
 def iter_product_chunks(
     path: _Path, chunks: _Chunks | None = None, *, region: _Region | None = None, field: str | None = None
 ) -> Iterator[tuple[_Region, dict[str, Any]]]:
-    """Yield global slices and detached, edge-aware HDF5 blocks in bin order."""
+    """Yield global slices and detached, edge-aware HDF5 blocks in bin order.
+
+    Parameters
+    ----------
+    path : str or Path
+        Input product file.
+    chunks : sequence of int, optional
+        Block shape in grid order.
+    region : tuple of slices, optional
+        Subvolume in axis order.
+    field : str, optional
+        Scalar field name.
+
+    Yields
+    ------
+    tuple
+        Global slices and a mapping with data and cell edges.
+
+    See Also
+    --------
+    read_product : Load a region in one read.
+
+    Notes
+    -----
+    The last block on each axis may be smaller than the requested size.
+
+    Examples
+    --------
+    Use a writable empty directory folder (a Path).
+
+    >>> from pynbody.array import SimArray
+    >>> grid = {"axes": ("x", "y"), "edges": ([0, 1], [0, 1, 2]),
+    ...         "T": SimArray([[1., 3.]], "K")}
+    >>> from pynbodyext.properties import write_product
+    >>> path = folder / "t.h5"
+    >>> write_product(grid, path, field="T")
+    >>> from pynbodyext.properties import iter_product_chunks
+    >>> assert len(list(iter_product_chunks(path, (1, 1)))) == 2
+    """
     import h5py
 
     with h5py.File(path, "r") as file:
@@ -297,9 +406,50 @@ def reduce_product(
 ) -> SimArray:
     """Collapse one physical axis, holding only one HDF5 block and the output.
 
+    Parameters
+    ----------
+    path : str or Path
+        Input product file.
+    axis : int or str
+        Dimension to collapse.
+    reduction : {'sum', 'mean', 'integral'}, optional
+        Accumulation convention.
+    chunks : sequence of int, optional
+        Block shape in grid order.
+    region : tuple of slices, optional
+        Subvolume in axis order.
+    field : str, optional
+        Scalar field name.
+
+    Returns
+    -------
+    SimArray
+        Reduced values on the remaining axes.
+
+    See Also
+    --------
+    read_product : Retrieve unreduced field values.
+
+    Notes
+    -----
+    The integral is Σ fᵢ Δxᵢ and carries the unit of the collapsed coordinate as a factor.
+
     Use sum for channel integrals, mean for an unweighted cell mean, and
     integral for samples per unit coordinate. The latter multiplies by each
     cell width including on nonuniform grids. Non-finite inputs propagate.
+
+    Examples
+    --------
+    Use a writable empty directory folder (a Path).
+
+    >>> from pynbody.array import SimArray
+    >>> grid = {"axes": ("x", "y"), "edges": ([0, 1], [0, 1, 2]),
+    ...         "T": SimArray([[1., 3.]], "K")}
+    >>> from pynbodyext.properties import write_product
+    >>> path = folder / "t.h5"
+    >>> write_product(grid, path, field="T")
+    >>> from pynbodyext.properties import reduce_product
+    >>> assert float(reduce_product(path, "y", reduction="sum")[0]) == 4
     """
     import h5py
 
@@ -367,10 +517,43 @@ def _fits_unit(unit: Any) -> str:
 def write_fits(result: Mapping[str, Any], path: _Path, *, field: str | None = None) -> None:
     """Write a new float64 FITS primary array with separable linear WCS.
 
+    Parameters
+    ----------
+    result : mapping
+        Grid with axes, edges and scalar data.
+    path : str or Path
+        New output path.
+    field : str, optional
+        Scalar field name.
+
+    Returns
+    -------
+    None
+        Creates a FITS image.
+
+    See Also
+    --------
+    read_fields : Restore the grid in bin order.
+
+    Notes
+    -----
+    Uniform spacing is required so a single increment can describe each axis.
+
     FITS axis one corresponds to the first bin axis, with pixel one at
     the first cell centre. A FITS reader returning C-order arrays sees
     reversed dimensions. Coordinates are physical, with no assumed sky
     projection or spectral reference frame. Use HDF5 for uneven axes.
+
+    Examples
+    --------
+    Use a writable empty directory folder (a Path).
+
+    >>> from pynbody.array import SimArray
+    >>> grid = {"axes": ("x", "y"), "edges": ([0, 1], [0, 1, 2]),
+    ...         "T": SimArray([[1., 3.]], "K")}
+    >>> from pynbodyext.properties import write_fits
+    >>> write_fits(grid, folder / "t.fits", field="T")
+    >>> assert (folder / "t.fits").stat().st_size % 2880 == 0
     """
     grid = _layout(result, field)
     source = result[grid.field]
@@ -439,6 +622,32 @@ def power_spectrum(
 ) -> dict[str, Any]:
     """Isotropic auto spectrum of a finite scalar array on a uniform spatial grid.
 
+    Parameters
+    ----------
+    result : mapping
+        Finite scalar values with uniform spatial edges and axis names in bin order.
+    k_edges : array-like, optional
+        Increasing shell boundaries in inverse kpc. Omit for automatic bins.
+    field : str, optional
+        Name of the scalar array to transform.
+    subtract_mean : bool
+        Remove the grid mean before transforming, default True.
+
+    Returns
+    -------
+    dict
+        Per-shell count, mean k, power and variance contribution, plus k_edges. Power units are
+        field units squared times kpc to the grid dimension.
+
+    See Also
+    --------
+    read_product : Retrieve a complete uniform field before transforming.
+
+    Notes
+    -----
+    The FFT assumes periodic boundaries. Treating a cutout as periodic can mix modes across
+    artificial edges.
+
     Use the periodic Fourier convention k=2 pi n/L in inverse kpc. Shell
     means use P(k)=V |FFT(f)/N|², with V the length, area or volume.
     The optional k_edges also use inverse kpc and include the last right
@@ -447,6 +656,15 @@ def power_spectrum(
     power and mean k. Over all modes, summed variance recovers the field
     variance, or the mean square if subtract_mean=False. The global FFT
     needs its input and a half-complex transform in memory.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from pynbodyext.properties import power_spectrum
+    >>> grid = {"axes": ("x",), "edges": ([0, 1, 2, 3, 4],), "values": np.array([1., 3., 1., 3.])}
+    >>> spectrum = power_spectrum(grid)
+    >>> assert spectrum["count"].sum() == 4
+    >>> assert np.isclose(spectrum["variance"].sum(), 1)
     """
     if not isinstance(subtract_mean, bool):
         raise ValueError("subtract_mean must be boolean.")
@@ -499,7 +717,44 @@ def power_spectrum(
 
 @PostprocessorBase.dataclass
 class PowerSpectrum(PostprocessorBase[dict[str, Any]]):
-    """Apply power_spectrum to a gridded source within a calculator graph."""
+    """Apply power_spectrum to a gridded source within a calculator graph.
+
+    Parameters
+    ----------
+    k_edges : array-like, optional
+        Shell boundaries in angular wave number.
+    field : str, optional
+        Scalar grid component.
+    subtract_mean : bool, optional
+        Remove the uniform mode before transforming.
+    source : calculator
+        Produces a regular grid.
+
+    Returns
+    -------
+    dict
+        Spectral densities and shell contributions to the mean square.
+
+    See Also
+    --------
+    power_spectrum : Analyze a detached grid.
+
+    Notes
+    -----
+    Fourier modes assume periodic boundaries. Finite map windows redistribute power between
+    shells.
+
+    Examples
+    --------
+    Use a snapshot gas with two particles at x = 0 and 1000 pc.
+    Three equal bins have counts 1, 1, 0 and population variance 2/9.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import ChunkedProfile, PowerSpectrum
+    >>> grid = ChunkedProfile({"x": [-500, 500, 1500, 2500]})
+    >>> spectrum = PowerSpectrum(source=grid, field="count")(gas)
+    >>> assert np.isclose(spectrum["variance"].sum(), 2/9)
+    """
 
     signature_name = "pynbodyext.properties.PowerSpectrum"
 

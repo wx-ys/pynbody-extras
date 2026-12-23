@@ -188,6 +188,37 @@ def _catalogue(
 class ClumpCatalogue(PropertyBase[dict[str, Any]]):
     """Measure all nodes of a ParticleClumps source in the same particle view.
 
+    Parameters
+    ----------
+    source : ParticleClumps
+        Grouping calculated on the same particle selection and frame.
+    jeans : calculator, optional
+        Aligned JeansAnalysis supplying local resolution estimates.
+    temperature_field : str, optional
+        Particle temperature field in K, default temp.
+    min_count : int, default 1
+        Minimum membership count.
+    min_mass : mass, default 0
+        Minimum group mass in solar masses.
+    leaves_only : bool, default False
+        Retain only terminal groups in the selection.
+    require_bound : bool, default False
+        Require the upstream binding test to pass.
+    max_unresolved_mass_fraction : float, optional
+        Upper bound on the mass fraction failing the Jeans resolution check.
+
+    Returns
+    -------
+    dict
+        .run(sim).value contains group IDs, masses (Msol), centres (kpc),
+        velocities (km/s), selected flags, selected_count and rejection reasons.
+
+    See Also
+    --------
+    grid_clump_catalogue : Summarize a segmented density grid instead.
+
+    Notes
+    -----
     Keep original one-based IDs. Apply the selected mask and sum mass only
     over disjoint nodes, e.g. leaves. Each reasons tuple lists every failed
     cut for that row. All numerical cuts are inclusive. The first member
@@ -199,6 +230,17 @@ class ClumpCatalogue(PropertyBase[dict[str, Any]]):
     otherwise. Velocity dispersion is the three-dimensional RMS relative
     to the bulk flow. Missing optional measurements are NaN. Only a source
     with binding=True supplies binding energies and is_bound.
+
+    Examples
+    --------
+    Use two 1 Msol gas particles at (0.5, 0.5, 0.5) and (1.5, 0.5, 0.5) kpc.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import ClumpCatalogue, ParticleClumps
+    >>> groups = ParticleClumps("1.1 kpc")
+    >>> table = ClumpCatalogue(source=groups)(gas)
+    >>> np.testing.assert_allclose(table["mass"], [2])
+    >>> assert table["selected_count"] == 1
     """
 
     signature_name = "pynbodyext.properties.ClumpCatalogue"
@@ -318,11 +360,60 @@ def grid_clump_catalogue(
 ) -> dict[str, Any]:
     """Measure existing GridClumps labels on a matching physical density grid.
 
+    Parameters
+    ----------
+    groups : mapping
+        GridClumps labels and hierarchy.
+    grid : mapping
+        Physical density in Msol/kpc³ on the same grid as the labels.
+    velocity : array-like or mapping, optional
+        Cell velocities with xyz components last, in km/s.
+    temperature : array-like or mapping, optional
+        Cell temperatures in K.
+    sound_speed : array-like or mapping, optional
+        Cell sound speeds in km/s for Jeans diagnostics.
+    min_count : int, default 1
+        Minimum membership count.
+    min_mass : mass, default 0
+        Minimum group mass in solar masses.
+    leaves_only : bool, default False
+        Retain only terminal groups in the selection.
+    max_unresolved_mass_fraction : float, optional
+        Upper bound on the mass fraction failing the Jeans resolution check.
+    min_length_ratio : float, default 1
+        Minimum Jeans length divided by the largest cell width.
+    min_mass_ratio : float, default 1
+        Minimum Jeans mass divided by the cell mass.
+
+    Returns
+    -------
+    dict
+        Group masses in Msol, centres in kpc, selected flags, selected_count and
+        rejection reasons.
+
+    See Also
+    --------
+    grid_clumps : Identify the superlevel regions first.
+
+    Notes
+    -----
     Optional fields are aligned SimArrays or matching weighted grid results.
     Vectors always use xyz components. Cell mass is density times volume.
     With sound_speed, compare Jeans length to the largest cell width and
     Jeans mass to cell mass. Selection and shared columns follow ClumpCatalogue.
     No particle binding model is applied.
+
+    Examples
+    --------
+    Use a uniform 2 x 2 x 2 xyz grid with unit-kpc cells spanning [0, 2] per axis.
+    The density is 1 Msol/kpc³ throughout.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import grid_clump_catalogue, grid_clumps
+    >>> groups = grid_clumps(grid, [0.5])
+    >>> out = grid_clump_catalogue(groups, grid)
+    >>> np.testing.assert_allclose(out["mass"].in_units("Msol"), [8])
+    >>> assert out["selected_count"] == 1
     """
     for cut in (min_length_ratio, min_mass_ratio):
         if not _real_scalar(cut) or not 0 <= cut < np.inf:
@@ -372,7 +463,57 @@ def grid_clump_catalogue(
 
 @PostprocessorBase.dataclass
 class GridClumpCatalogue(PostprocessorBase[dict[str, Any]]):
-    """Consume a Pipeline with groups and grid, optionally velocity, temperature and sound_speed."""
+    """Measure and select connected grid regions in a calculation pipeline.
+
+    Parameters
+    ----------
+    min_count : int, default 1
+        Minimum membership count.
+    min_mass : mass, default 0
+        Minimum group mass in solar masses.
+    leaves_only : bool, default False
+        Retain only terminal groups in the selection.
+    max_unresolved_mass_fraction : float, optional
+        Upper bound on the mass fraction failing the Jeans resolution check.
+    min_length_ratio : float, default 1
+        Minimum Jeans length divided by the largest cell width.
+    min_mass_ratio : float, default 1
+        Minimum Jeans mass divided by the cell mass.
+    source : Pipeline
+        Aligned groups and grid, optionally velocity, temperature and sound_speed.
+
+    Returns
+    -------
+    dict
+        .run(sim).value contains group masses in Msol, centres in kpc, selected
+        flags, selected_count and rejection reasons.
+
+    See Also
+    --------
+    grid_clump_catalogue : Work with existing group and grid mappings.
+
+    Notes
+    -----
+    Each cell contributes its volume times density to the group mass. Selection
+    leaves rejected rows available for inspection. Jeans resolution requires sound
+    speed. Groups at different levels can share mass.
+
+    Examples
+    --------
+    Use two 1 Msol gas particles at (0.5, 0.5, 0.5) and (1.5, 0.5, 0.5) kpc.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import GridClumpCatalogue, ParticleDeposit, GridClumps
+    >>> from pynbodyext.calculate import Bin1D
+    >>> bins = Bin1D("x", edges=[0, 1, 2]) @ Bin1D("y", edges=[0, 1]) @ Bin1D("z", edges=[0, 1])
+    >>> src = ParticleDeposit(bins, method="ngp")
+    >>> from pynbodyext.calculate import Pipeline
+    >>> groups = GridClumps([0.5], source=src)
+    >>> inputs = Pipeline({"groups": groups, "grid": src})
+    >>> out = GridClumpCatalogue(source=inputs, min_mass=3)(gas)
+    >>> np.testing.assert_allclose(out["mass"], [2])
+    >>> assert out["selected_count"] == 0
+    """
 
     signature_name = "pynbodyext.properties.GridClumpCatalogue"
     min_count: int = 1

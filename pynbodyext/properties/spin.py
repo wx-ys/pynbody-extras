@@ -33,10 +33,14 @@ class SpinProfile(PropertyBase[dict[str, Any]]):
     Returns
     -------
     dict
-        Particle count, mass in Msol, angular_momentum in Msol kpc km/s,
+        ``.run(sim).value`` returns particle count, mass in Msol, angular_momentum in Msol kpc km/s,
         specific_angular_momentum in kpc km/s, angle_deg and
         retrograde_fraction. Profiles add r_min and r_max in kpc and have
         one row per shell. Vectors have a final axis of length three.
+
+    See Also
+    --------
+    AngMomVec : Supply the reference spin of another component.
 
     Notes
     -----
@@ -50,13 +54,12 @@ class SpinProfile(PropertyBase[dict[str, Any]]):
 
     Examples
     --------
-    >>> from pynbodyext.calculate import Bin1D
-    >>> from pynbodyext.filters import FamilyFilter
-    >>> from pynbodyext.properties import AngMomVec
-    >>> stars = AngMomVec().filter(FamilyFilter("star"))
-    >>> shells = Bin1D("r", edges=[0, 2, 5], include_rightmost=False)
-    >>> profile = SpinProfile(stars, component=FamilyFilter("gas"), bins=shells)
-    >>> profile(sim)["angle_deg"]  # doctest: +SKIP
+    For prograde stars rotating about +z in their rest frame, check the opposite
+    component.
+
+    >>> from pynbodyext.properties import SpinProfile
+    >>> profile = SpinProfile([0, 0, 1])(stars)
+    >>> assert profile["retrograde_fraction"] == 0
     """
 
     signature_name = "pynbodyext.properties.SpinProfile"

@@ -52,6 +52,35 @@ _Column = TypeVar("_Column")
 
 
 class BinsResultEngine:
+    """Collect chronological query diagnostics for a binned result.
+
+    Each record appends an event name with its payload. Inspect the result's
+    cache view for aggregate hit and miss counts.
+
+    Attributes
+    ----------
+    diagnostics : list of dict
+        Mutable event records in emission order.
+
+    See Also
+    --------
+    BinNDResult : Access the cache view on a live result.
+
+    Examples
+    --------
+    Read diagnostics after querying a measured column.
+
+    >>> import pynbody
+    >>> from pynbodyext.calculate import Bin1D
+    >>> sim = pynbody.new(star=3)
+    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+    >>> sim["pos"][:, 0] = [0.5, 1.5, 2.5]
+    >>> sim["mass"][:] = [2., 4., 6.]
+    >>> x = Bin1D("x", 0, 3, 3)
+    >>> grid = x(sim)
+    >>> mass = grid["mass.sum"]
+    >>> assert grid.cache.queries() and grid.cache.num_cached >= 1
+    """
     def __init__(self) -> None:
         self.diagnostics: list[dict[str, Any]] = []
 
@@ -170,39 +199,36 @@ class BinQueriesView(ScienceQueries, Generic[_FieldT]):
 
 
 class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_FieldT]):
-    """A binned (1-D / N-D) result over a simulation snapshot.
+    """A live grid with particle membership and on-demand bin measurements.
 
-    Returned by calling :class:`~.nodes.Bin1D` or :class:`~.nodes.BinND` on a
-    simulation, or by :meth:`run`.  Supports string queries to compute per-bin
-    quantities, family/mask sub-results, and axis geometry.
+    Attributes
+    ----------
+    axes : BinAxisAccessor
+        Materialized geometry in bin order.
+    shape_bins : tuple of int
+        One interval count for each axis.
+    ndim : int
+        Number of axes.
+    sim : SimSnap
+        Live particle view used by subsequent queries.
+    particles_at_bin : BinParticlesAccessor
+        Select particles by grid cell, flat index or Boolean bin mask.
+    stat : BinNDStatAccessor
+        Explicit weight and transform interface for per-bin reductions.
 
-    Examples
+    See Also
     --------
-    >>> import pynbody
-    >>> sim = pynbody.new(dm=6)
-    >>> sim["r"] = [0.5, 1.5, 2.5, 3.5, 4.5, 5.5]
-    >>> sim["mass"] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
-    >>> bins = Bin1D("r", vmin=0, vmax=6, nbins=3)(sim)
-    >>> bins.shape_bins
-    (3,)
-    >>> bins["count"].tolist()
-    [2, 2, 2]
-    >>> bins["mass.sum"].tolist()
-    [3.0, 7.0, 11.0]
-    >>> bins.centers.tolist()
-    [1.0, 3.0, 5.0]
+    SavedBins : Read previously materialized fields without the source snapshot.
 
-    Sub-results are selected with a bool mask or family::
+    Notes
+    -----
+    Obtain this value by calling a Bin1D or BinND plan, or through
+    .run(sim).value. A query computes and caches fields against the current
+    particle view. For example, density divides mass by the configured physical
+    measure. A family or particle mask keeps the original grid edges.
 
-    >>> mask = sim["r"] > 3.0
-    >>> sub = bins[mask]
-    >>> sub["count"].tolist()
-    [0, 0, 2]
-
-    A query computes a per-bin statistic against the axis measure::
-
-    >>> bins["density"].shape_bins
-    (3,)
+    Use select to detach columns before releasing the snapshot. A transaction that
+    saves an unevaluated result does not implicitly compute every possible column.
 
     Implementation
     --------------
@@ -227,6 +253,23 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_Fie
     queries from :class:`~.sph_render.BinSphRenderMixin`; both are adapters that
     defer their heavy imports to the call, so importing this module stays free of
     matplotlib (``tests/test_bins_import_weight.py``).
+
+    Examples
+    --------
+    Use a stellar snapshot sim at x = [0.25, 0.75, 1.5] kpc with y = z = 0.5 kpc
+    and masses [1, 3, 5] Msol.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins import BinNDResult, Bin1D
+    >>> x = Bin1D("x", edges=[0, 1, 2])
+    >>> grid = x(sim)
+    >>> assert isinstance(grid, BinNDResult)
+    >>> np.testing.assert_allclose(grid.centers, [0.5, 1.5])
+    >>> np.testing.assert_array_equal(grid["count"], [2, 1])
+    >>> np.testing.assert_allclose(grid["mass.sum"], [4, 5])
+    >>> sub = grid[sim["mass"] > 2.0]
+    >>> np.testing.assert_array_equal(sub["count"], [1, 1])
+    >>> assert grid["density"].shape_bins == (2,)
     """
 
     _extensions: ClassVar[BinExtensionRegistry] = BIN_RESULT_EXTENSIONS
@@ -803,4 +846,45 @@ Bin3DResult = BinNDResult[Field3D]
 
 
 class SubBinNDResult(BinNDResult[_FieldT]):
-    """A selection of particles on its root's grid."""
+    """A live particle subset on the original bin grid.
+
+    Attributes
+    ----------
+    axes : BinAxisAccessor
+        Materialized geometry in bin order.
+    shape_bins : tuple of int
+        One interval count for each axis.
+    ndim : int
+        Number of axes.
+    sim : SimSnap
+        Live particle view used by subsequent queries.
+    particles_at_bin : BinParticlesAccessor
+        Select particles by grid cell, flat index or Boolean bin mask.
+    stat : BinNDStatAccessor
+        Explicit weight and transform interface for per-bin reductions.
+
+    See Also
+    --------
+    BinNDResult : Compute membership for the parent grid.
+
+    Notes
+    -----
+    Select a family or use a Boolean mask over particles on a live result.
+    Membership changes while the axes stay fixed. Rebuilding an equal-count axis
+    on the subset could produce different boundaries. Empty bins retain zero
+    counts.
+
+    Examples
+    --------
+    Use a stellar snapshot sim at x = [0.25, 0.75, 1.5] kpc with y = z = 0.5 kpc
+    and masses [1, 3, 5] Msol.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins import SubBinNDResult, Bin1D
+    >>> x = Bin1D("x", edges=[0, 1, 2])
+    >>> grid = x(sim)
+    >>> sub = grid[sim["mass"] > 2]
+    >>> assert isinstance(sub, SubBinNDResult)
+    >>> np.testing.assert_allclose(sub.centers, grid.centers)
+    >>> np.testing.assert_allclose(sub["mass.sum"], [3, 5])
+    """

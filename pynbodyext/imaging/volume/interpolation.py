@@ -100,9 +100,46 @@ def field_spec(fields: Any, masses: Any) -> tuple[_Fields, _Fields]:
 class MeshIndex:
     """Prepare one measured geometry for independent scalar and joint field bindings.
 
+    Parameters
+    ----------
+    volume : VoronoiVolume
+        Measured Voronoi geometry and columns in generator order.
+    method : str
+        Choose 'dtfe' or 'natural_neighbor' for the lifetime of this index.
+    bounds : array_like, optional
+        Optional lower and upper xyz corners in kpc for finite natural
+        neighbours. Omit with DTFE or prepared geometry.
+    workers : int, default 1
+        Positive construction worker count. Only periodic DTFE permits more than
+        one.
+
+    Returns
+    -------
+    MeshIndex
+        Reusable geometry with site volumes in kpc³.
+
+    See Also
+    --------
+    MeshInterpolator : Bind one column to prepared geometry.
+
+    Notes
+    -----
     The DTFE tree belongs to the Voronoi volume. Each binding snapshots only its
     selected columns. With unchanged sites, with_fields accepts new arrays in
     generator order. For changed positions or periods prepare a new volume.
+
+    DTFE uses one quarter of the incident tetrahedral volumes per vertex. Natural
+    neighbour interpolation uses Voronoi volumes. Extra workers are available only
+    for periodic DTFE geometry.
+
+    Examples
+    --------
+    Use mesh, a measured periodic Voronoi volume occupying an 8 kpc³ cube.
+
+    >>> from pynbodyext.imaging.volume import MeshIndex
+    >>> import numpy as np
+    >>> index = MeshIndex(mesh, method="dtfe")
+    >>> assert np.isclose(index.site_volumes.sum(), 8)
     """
 
     def __init__(self, volume: VoronoiVolume, *, method: str, bounds: Any = None, workers: int = 1) -> None:
@@ -209,7 +246,47 @@ def _geometry(volume: VoronoiVolume | MeshIndex, method: str | None, bounds: Any
 
 
 class MeshInterpolator:
-    """Sample one scalar column or the density of an explicit site mass column."""
+    """Sample one scalar column or the density of an explicit site mass column.
+
+    Parameters
+    ----------
+    volume : VoronoiVolume | MeshIndex
+        Measured Voronoi volume or prepared MeshIndex.
+    method : str | None, optional
+        Choose 'natural_neighbor' or 'dtfe'. Omit with prepared geometry.
+    field : str | None, optional
+        Scalar name, default rho if no mass is selected.
+    mass : str | None, optional
+        Mass column to convert to density in Msol/kpc³ instead of a scalar.
+    bounds : array_like, optional
+        Optional lower and upper xyz corners in kpc for finite natural
+        neighbours. Omit with DTFE or prepared geometry.
+
+    Returns
+    -------
+    MeshInterpolator
+        Sampler retaining field units or returning mass density in Msol/kpc³.
+
+    See Also
+    --------
+    MeshFields : Sample multiple fields sharing each stencil.
+
+    Notes
+    -----
+    DTFE weights sites by tetrahedral barycentric coordinates. Natural neighbours
+    use overlapping Voronoi volumes. Mass columns first divide each mass by its
+    site volume. These are point samples, so a coarse grid of them need not
+    conserve total mass.
+
+    Examples
+    --------
+    Use a periodic Voronoi volume mesh with a constant 40 K field.
+
+    >>> from pynbodyext.imaging.volume import MeshInterpolator
+    >>> import numpy as np
+    >>> m = MeshInterpolator(mesh, method="dtfe", field="temp")
+    >>> assert np.isclose(m.sample([1.0, 1.0, 1.0]), 40)
+    """
 
     def __init__(
         self,
@@ -268,7 +345,46 @@ class MeshInterpolator:
 
 
 class MeshFields:
-    """Several scalar samplers sharing one mesh and one stencil per point batch."""
+    """Several scalar samplers sharing one mesh and one stencil per point batch.
+
+    Parameters
+    ----------
+    volume : VoronoiVolume | MeshIndex
+        Measured Voronoi volume or prepared MeshIndex.
+    method : str | None, optional
+        Choose 'natural_neighbor' or 'dtfe'. Omit with prepared geometry.
+    fields : Any, optional
+        Individual scalar names or output-to-source mappings.
+    masses : str, sequence or mapping, optional
+        Joint mass selections as names or output-to-source mappings.
+    bounds : array_like, optional
+        Optional lower and upper xyz corners in kpc for finite natural
+        neighbours. Omit with DTFE or prepared geometry.
+
+    Returns
+    -------
+    MeshFields
+        Named scalar samplers returning a mapping at each point batch.
+
+    See Also
+    --------
+    MeshIndex : Reuse prepared geometry across field selections.
+
+    Notes
+    -----
+    Use fields or masses for joint sampling. All channels share interpolation
+    weights at each query position. Mass channels use m/V in Msol/kpc³ while scalar
+    channels retain source units. Bare positions use kpc.
+
+    Examples
+    --------
+    Let mesh be a periodic Voronoi volume with a uniform temp field of 40 K.
+
+    >>> from pynbodyext.imaging.volume import MeshFields
+    >>> import numpy as np
+    >>> m = MeshFields(mesh, method="dtfe", fields={"T": "temp"})
+    >>> assert np.isclose(m.sample([1.0, 1.0, 1.0])["T"], 40)
+    """
 
     def __init__(
         self,

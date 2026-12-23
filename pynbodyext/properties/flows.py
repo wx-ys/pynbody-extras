@@ -86,7 +86,11 @@ class RadialMassFlux(PropertyBase[SimArray]):
     Returns
     -------
     pynbody.array.SimArray
-        Scalar rate in Msol/yr, zero when no particles contribute.
+        ``.run(sim).value`` returns scalar rate in Msol/yr, zero when no particles contribute.
+
+    See Also
+    --------
+    RadialTransport : Separate shells, phases and energy transport.
 
     Notes
     -----
@@ -99,9 +103,11 @@ class RadialMassFlux(PropertyBase[SimArray]):
 
     Examples
     --------
-    >>> from pynbodyext.filters import FamilyFilter
-    >>> flow = RadialMassFlux("9 kpc", "11 kpc", direction="outflow", vmin="50 km s^-1")
-    >>> rate = flow.filter(FamilyFilter("gas")).run(sim).value  # doctest: +SKIP
+    Use gas flowing strictly outward at 1 kpc in the chosen rest frame.
+
+    >>> from pynbodyext.properties import RadialMassFlux
+    >>> rate = RadialMassFlux("0 kpc", "2 kpc", direction="outflow")(gas)
+    >>> assert rate.in_units("Msol yr^-1") > 0
     """
 
     signature_name = "pynbodyext.properties.RadialMassFlux"
@@ -152,9 +158,13 @@ class RadialTransport(PropertyBase[dict[str, SimArray]]):
     Returns
     -------
     dict
-        The physical radial_edges (kpc) and temperature_cuts (K) accompany
+        ``.run(sim).value`` returns the physical radial_edges (kpc) and temperature_cuts (K) accompany
         mass_flux and optional metal_mass_flux (Msol/yr) and kinetic_energy_flux
         (erg/s). Rates have shape (shells, phases), with zero for empty cells.
+
+    See Also
+    --------
+    RadialMassFlux : Return one signed shell rate.
 
     Notes
     -----
@@ -166,8 +176,12 @@ class RadialTransport(PropertyBase[dict[str, SimArray]]):
 
     Examples
     --------
-    >>> flux = RadialTransport([0, 3, 6], temperature_cuts=[1e5], metal_fraction_field="Z")
-    >>> hot = flux(sim.gas)["mass_flux"][:, 1]  # doctest: +SKIP
+    For 10000 K gas flowing outward at 1 kpc, check the cold and hot phases.
+
+    >>> from pynbodyext.properties import RadialTransport
+    >>> flow = RadialTransport(["0 kpc", "2 kpc"], temperature_cuts=[1e5])
+    >>> out = flow(gas)
+    >>> assert out["mass_flux"][0, 0] > 0 and out["mass_flux"][0, 1] == 0
     """
 
     signature_name = "pynbodyext.properties.RadialTransport"
@@ -197,6 +211,37 @@ class RadialTransport(PropertyBase[dict[str, SimArray]]):
 class PlanarTransport(PropertyBase[dict[str, SimArray]]):
     """Measure transport through paired slabs above and below the current xy plane.
 
+    Parameters
+    ----------
+    height_edges : sequence or calculator
+        Increasing nonnegative absolute heights in position units or with units.
+    temperature_cuts : sequence, keyword-only, default ()
+        Increasing cuts in K. Ties go to the hotter phase.
+    temperature_field : str, keyword-only, default temp
+        Gas temperature field convertible to K.
+    metal_fraction_field : str, keyword-only, optional
+        Metal mass fraction field, exclusive with metal_mass_field.
+    metal_mass_field : str, keyword-only, optional
+        Metal mass per particle.
+    direction : {"net", "outflow", "inflow"}, keyword-only, default net
+        Choose both signs, positive or negative normal motion.
+    vmin : speed or calculator, keyword-only, default 0.0
+        Inclusive absolute normal speed cut in velocity units.
+    mass_field : str, keyword-only, default mass
+        Particle mass field in physical mass units.
+
+    Returns
+    -------
+    dict
+        ``.run(sim).value`` contains mass_flux in Msol/yr and kinetic_energy_flux in
+        erg/s by height and phase, plus per-side arrays.
+
+    See Also
+    --------
+    RadialTransport : Use spherical shells.
+
+    Notes
+    -----
     Increasing height_edges define half-open intervals in |z|, in position
     units unless specified. At z=0 there is no outward direction. Outward
     speed is sign(z) times vz. Apply disk alignment, velocity correction and
@@ -207,6 +252,15 @@ class PlanarTransport(PropertyBase[dict[str, SimArray]]):
     quantity times outward speed divided by slab thickness. Kinetic energy
     includes all velocity components. Rates in Msol/yr or erg/s have shape
     (height, phase). Keys ending in _by_side keep a final axis (-z, +z).
+
+    Examples
+    --------
+    Use a symmetric vertical wind at heights plus and minus 1 kpc in the disc frame.
+
+    >>> from pynbodyext.properties import PlanarTransport
+    >>> import numpy as np
+    >>> out = PlanarTransport(["0 kpc", "2 kpc"], direction="outflow")(gas)
+    >>> assert np.all(out["mass_flux_by_side"] > 0)
     """
 
     signature_name = "pynbodyext.properties.PlanarTransport"
@@ -279,12 +333,44 @@ def _transport(sim: SimSnap, params: Any, *, planar: bool) -> dict[str, SimArray
 class MassLoading(PostprocessorBase[dict[str, SimArray]]):
     """Normalize wind rates by a separately measured star formation rate.
 
-    Pass source=Pipeline({"outflow": wind, "sfr": rate}) with an outward
-    RadialTransport or PlanarTransport and a scalar SFR. The SFR can use a
-    different family from the wind. The wind arrays are retained. Each
-    height or radius and phase gets a dimensionless mass_loading, optional
-    metal_loading and outflow_metallicity (metal flux divided by mass flux).
-    Undefined ratios are NaN. No time delay is assumed.
+    Parameters
+    ----------
+    source : Pipeline, keyword-only
+        Named outflow and sfr calculator outputs as described below.
+
+    Returns
+    -------
+    dict
+        ``.run(sim).value`` retains wind arrays and adds sfr in Msol/yr and
+        dimensionless mass_loading by shell or slab and phase.
+
+    See Also
+    --------
+    StarFormationRate : Provide a recent stellar formation rate.
+
+    Notes
+    -----
+    Use source=Pipeline({"outflow": wind, "sfr": rate}) with a
+    RadialTransport or PlanarTransport set to direction="outflow".
+    Supply a finite nonnegative scalar SFR in mass per time. Select gas
+    on the wind branch when the rate uses stars. Divide each mass flux
+    by the SFR, with no delay. Optional metal flux gives metal_loading
+    and outflow_metallicity (metal flux divided by mass flux). Undefined
+    ratios are NaN.
+
+    Examples
+    --------
+    Use outward gas within 2 kpc and stars with massform, tform and a nonzero 100 Myr
+    rate.
+
+    >>> from pynbodyext.properties import MassLoading
+    >>> from pynbodyext.calculate import Pipeline
+    >>> from pynbodyext.filters import FamilyFilter
+    >>> from pynbodyext.properties import RadialTransport, StarFormationRate
+    >>> wind = RadialTransport([0, 2], direction="outflow").filter(FamilyFilter("gas"))
+    >>> source = Pipeline({"outflow": wind, "sfr": StarFormationRate()})
+    >>> out = MassLoading(source=source)(sim)
+    >>> assert out["mass_loading"][0, 0] > 0
     """
 
     signature_name = "pynbodyext.properties.MassLoading"

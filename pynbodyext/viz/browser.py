@@ -13,10 +13,46 @@ from .tiles import TileWindow, _header, read_tiles
 class TileBrowser:
     """Refresh a bounded preview on pan and zoom, retaining the first usable color scale.
 
+    Parameters
+    ----------
+    path : str | Path
+        Path to the HDF5 detector file.
+    field : str
+        Name of the science image to preview.
+    max_side : int, default 1024
+        Upper bound on preview size along the longer side.
+    ax : Axes, optional
+        Existing Matplotlib axes. Omit to create axes.
+    **style : keyword arguments
+        Image display options, including fixed colour limits.
+
+    Returns
+    -------
+    TileBrowser
+        Matplotlib browser exposing its latest TileWindow.
+
+    See Also
+    --------
+    read_tiles : Read exact values from the full detector at level zero.
+
+    Notes
+    -----
     Keep a reference to this object while using the figure. The selected
     file must remain unchanged until disconnect(). No file stays open.
     Explicit limits stay fixed. Empty or constant previews use provisional
     automatic limits until a window provides a range of valid samples.
+
+    The preview subsamples the stored detector. Use the original level for
+    quantitative pixel comparisons.
+
+    Examples
+    --------
+    Use an immutable completed file path with a 3 by 2 column map.
+
+    >>> from pynbodyext import viz
+    >>> b = viz.TileBrowser(path, "column", max_side=2)
+    >>> assert b.window.level == 1
+    >>> b.disconnect()
     """
 
     window: TileWindow

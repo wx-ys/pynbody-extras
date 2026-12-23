@@ -51,12 +51,43 @@ def _vector(sim: SimSnap, field: str, unit: str, *, magnetic_unit: str | None = 
 class MagneticDiagnostics(PropertyBase[dict[str, SimArray]]):
     """Compute gas magnetic pressure, plasma beta, Alfvén speed and Mach number.
 
-    Supply a Gaussian cgs vector field convertible to g^1/2 cm^-1/2 s^-1,
-    or a raw physical field with explicit magnetic_unit (G, mG, uG, nG, T).
-    Convert comoving or rescaled code fields before use. No global units are
-    registered. The pressure field must be thermal pressure. The speed uses
-    the current velocity frame. Zero fields have zero pressure and Alfvén
-    speed, with both ratios undefined (NaN).
+    Parameters
+    ----------
+    magnetic_field : str, default B
+        Physical magnetic vector field with shape (N, 3).
+    pressure_field : str, keyword-only, default p
+        Thermal pressure field in physical units.
+    magnetic_unit : str, keyword-only, optional
+        Unit for raw magnetic components.
+
+    Returns
+    -------
+    dict
+        ``.run(sim).value`` contains magnetic_pressure (erg/cm³), plasma_beta,
+        alfven_speed (km/s) and alfven_mach per gas element.
+
+    See Also
+    --------
+    DiscMagneticField : Resolve field geometry in the disc frame.
+
+    Notes
+    -----
+    For field magnitude B, use B²/(8 pi) for pressure, thermal pressure
+    divided by magnetic pressure for beta and B/sqrt(4 pi rho) for the
+    Alfvén speed. Mach is the current speed divided by this speed.
+    Use positive gas density and a physical Gaussian cgs field or specify
+    G, mG, uG, nG or T for raw data. Remove code and cosmological scalings
+    first. Zero fields leave both ratios undefined (NaN).
+
+    Examples
+    --------
+    Use gas with rho, vel, thermal pressure p and a raw B vector of magnitude one
+    microgauss.
+
+    >>> from pynbodyext.properties import MagneticDiagnostics
+    >>> import numpy as np
+    >>> out = MagneticDiagnostics(magnetic_unit="uG")(gas)
+    >>> assert np.allclose(out["magnetic_pressure"] * 8 * np.pi, 1e-12, atol=0)
     """
 
     signature_name = "pynbodyext.properties.MagneticDiagnostics"
@@ -88,8 +119,39 @@ class MagneticDiagnostics(PropertyBase[dict[str, SimArray]]):
 class CosmicRayPressure(PropertyBase[dict[str, Any]]):
     """Convert a supplied cosmic ray energy per gas mass to energy density and pressure.
 
+    Parameters
+    ----------
+    specific_energy_field : str
+        Cosmic ray energy per unit gas mass.
+    gamma : float, keyword-only, default 1.3333333333333333
+        Adiabatic index greater than one.
+
+    Returns
+    -------
+    dict
+        ``.run(sim).value`` contains energy_density and pressure in erg/cm³ per gas
+        element.
+
+    See Also
+    --------
+    MagneticDiagnostics : Compare magnetic and thermal pressure.
+
+    Notes
+    -----
     Select gas. The polytropic equation of state is P = (gamma - 1) rho u,
     with gamma = 4/3 for an ultrarelativistic population by default.
+
+    Examples
+    --------
+    Given a positive gas density, provide a separate illustrative cosmic ray energy
+    field.
+
+    >>> from pynbodyext.properties import CosmicRayPressure
+    >>> import numpy as np
+    >>> from pynbody.array import SimArray
+    >>> gas["cr"] = SimArray(np.ones(len(gas)), "erg g^-1")
+    >>> out = CosmicRayPressure("cr")(gas)
+    >>> assert np.allclose(out["pressure"] / out["energy_density"], 1 / 3)
     """
 
     signature_name = "pynbodyext.properties.CosmicRayPressure"
@@ -164,6 +226,31 @@ def _disc_components(
 class DiscMagneticField(PropertyBase[dict[str, Any]]):
     """Resolve a supplied magnetic field in a right-handed disc frame.
 
+    Parameters
+    ----------
+    normal : array-like
+        Nonzero disc normal with three components.
+    center : array-like
+        Origin vector in physical kpc.
+    radial_edges : sequence or calculator, keyword-only, optional
+        Increasing nonnegative shell edges in position units or labelled lengths.
+    magnetic_field : str, keyword-only, default B
+        Physical magnetic vector field with shape (N, 3).
+    magnetic_unit : str, keyword-only, optional
+        Unit for raw magnetic components.
+
+    Returns
+    -------
+    dict
+        ``.run(sim).value`` contains per-row field components in gauss, pitch_angle
+        in radians, global energy fractions and an optional profile.
+
+    See Also
+    --------
+    MagneticDiagnostics : Measure local plasma beta and Alfvén speed.
+
+    Notes
+    -----
     Centre in physical kpc, with explicit normal and the magnetic units
     accepted by MagneticDiagnostics. The basis has e_phi = normal x e_R.
     Pitch is atan2(B_R, B_phi) modulo pi in [-pi/2, pi/2), undefined
@@ -177,6 +264,16 @@ class DiscMagneticField(PropertyBase[dict[str, Any]]):
     A zero mean or empty ring never registers a reversal. Treat projections
     below four input epsilons relative to vector length as roundoff, with
     a minimum of 32 double precision epsilons also used for signed sums.
+
+    Examples
+    --------
+    Use gas with mass, density and a raw microgauss field parallel to z, including
+    off-axis gas.
+
+    >>> from pynbodyext.properties import DiscMagneticField
+    >>> import numpy as np
+    >>> model = DiscMagneticField([0, 0, 1], [0, 0, 0], magnetic_unit="uG")
+    >>> assert np.isclose(model(gas)["poloidal_fraction"], 1)
     """
 
     signature_name = "pynbodyext.properties.DiscMagneticField"

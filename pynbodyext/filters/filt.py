@@ -53,15 +53,42 @@ class VolumeFilter(FilterBase):
 
 @VolumeFilter.dataclass
 class Sphere(VolumeFilter, _Sphere):
-    """Spherical selection filter.
+    """Select particles within a three-dimensional spherical aperture.
+
+    Apply the predicate to the active view. Pass it to a calculator's
+    filter method to restrict that calculation without changing the input.
 
     Parameters
     ----------
-    radius : float, unit-like, callable, or CalculatorBase
-        Sphere radius.  Calculator-valued radii are evaluated in the current
-        scope before the mask is built.
-    cen : array-like, callable, or CalculatorBase, default: (0, 0, 0)
-        Sphere center in position units.
+    radius : length or calculator
+        Aperture radius in position units.
+    cen : array-like or calculator, optional
+        Three centre coordinates in the position frame, defaulting to the origin.
+
+    Returns
+    -------
+    ndarray of bool
+        One membership flag per particle in the current view.
+
+    See Also
+    --------
+    Annulus : Select a spherical shell.
+
+    Notes
+    -----
+    Use the distance from cen in the current view, with pynbody's periodic
+    selection when configured. The geometric volume is 4 pi radius³ / 3.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> sim = pynbody.new(star=3)
+    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+    >>> sim["pos"][:, 0] = [0., 1., 3.]
+    >>> sim["mass"][:] = [1., 2., 3.]
+    >>> from pynbodyext.filters import Sphere
+    >>> keep = Sphere(1.5)(sim)
+    >>> assert keep.tolist() == [True, True, False]
     """
 
     signature_name = "pynbodyext.filters.Sphere"
@@ -79,11 +106,45 @@ class Sphere(VolumeFilter, _Sphere):
 
 @VolumeFilter.dataclass
 class Ellipsoid(VolumeFilter):
-    """Select the open ellipsoid in a column-oriented orthonormal frame.
+    """Select the interior of an ellipsoid in a column-oriented principal frame.
 
-    Semiaxes a, b and c and center cen use the position field's units.
-    Supply a rotation matrix or a PrincipalAxes calculator as axes.
-    Center and wrap the snapshot first for an aperture across a box seam.
+    Apply the predicate to the active view. Pass it to a calculator's
+    filter method to restrict that calculation without changing the input.
+
+    Parameters
+    ----------
+    a, b, c : length or calculator
+        Positive finite semiaxes in position units.
+    cen : array-like or calculator, optional
+        Three centre coordinates in the position frame, defaulting to the origin.
+    axes : array-like or calculator, optional
+        Orthonormal 3 by 3 basis, or a pair of moments and basis from PrincipalAxes.
+
+    Returns
+    -------
+    ndarray of bool
+        One membership flag per particle in the current view.
+
+    See Also
+    --------
+    pynbodyext.properties.PrincipalAxes : Supply the fitted frame.
+
+    Notes
+    -----
+    For a row vector q = (position - cen) @ axes, keep
+    (q_x/a)² + (q_y/b)² + (q_z/c)² < 1. The default basis is the identity.
+    Resolve periodic boundaries first. The volume is 4 pi a b c / 3.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> sim = pynbody.new(star=3)
+    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+    >>> sim["pos"][:, 0] = [0., 1., 3.]
+    >>> sim["mass"][:] = [1., 2., 3.]
+    >>> from pynbodyext.filters import Ellipsoid
+    >>> keep = Ellipsoid(1.5, 1, 1)(sim)
+    >>> assert keep.tolist() == [True, True, False]
     """
 
     signature_name = "pynbodyext.filters.Ellipsoid"
@@ -119,10 +180,41 @@ class Ellipsoid(VolumeFilter):
 
 @FilterBase.dataclass
 class FamilyFilter(FilterBase, _FamilyFilter):
-    """Select a family and expose its native fields to downstream measurements.
+    """Select one particle family and expose its native fields downstream.
 
-    The public result remains a boolean mask. Intersections retain the family
-    constraint without evaluating either operand on a different input.
+    Apply the predicate to the active view. Pass it to a calculator's
+    filter method to restrict that calculation without changing the input.
+
+    Parameters
+    ----------
+    family : str or Family
+        Particle family name or pynbody family object.
+
+    Returns
+    -------
+    ndarray of bool
+        One membership flag per particle in the current view.
+
+    See Also
+    --------
+    Sphere : Combine family membership with an aperture.
+
+    Notes
+    -----
+    The public mask tests membership in the current view. Both predicates
+    of an intersection run on that same input. Use a separate parent scope
+    if a child calculation requires a family-specific field.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> sim = pynbody.new(star=3)
+    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+    >>> sim["pos"][:, 0] = [0., 1., 3.]
+    >>> sim["mass"][:] = [1., 2., 3.]
+    >>> from pynbodyext.filters import FamilyFilter
+    >>> keep = FamilyFilter("star")(sim)
+    >>> assert keep.tolist() == [True, True, True]
     """
 
     signature_name = "pynbodyext.filters.FamilyFilter"
@@ -151,14 +243,43 @@ class FamilyFilter(FilterBase, _FamilyFilter):
 
 @VolumeFilter.dataclass
 class Cuboid(VolumeFilter, _Cuboid):
-    """Cuboid selection filter.
+    """Select a Cartesian box from two opposite corners.
+
+    Apply the predicate to the active view. Pass it to a calculator's
+    filter method to restrict that calculation without changing the input.
 
     Parameters
     ----------
-    x1, y1, z1, x2, y2, z2 : float, unit-like, callable, or CalculatorBase
-        Coordinates of the cuboid corners.  Calculator-valued coordinates are
-        evaluated in the current scope before the mask is built. Missing y1
-        and z1 default to x1. Each missing upper bound negates its lower bound.
+    x1, y1, z1 : length or calculator
+        First corner in position units. Missing y1 and z1 use x1.
+    x2, y2, z2 : length or calculator, optional
+        Second corner. An omitted coordinate negates the corresponding lower coordinate.
+
+    Returns
+    -------
+    ndarray of bool
+        One membership flag per particle in the current view.
+
+    See Also
+    --------
+    Sphere : Use a radial rather than axis-aligned aperture.
+
+    Notes
+    -----
+    The geometric volume is the product of the three resolved side lengths.
+    Use a negative lower corner for a symmetric box. The underlying pynbody
+    predicate resolves periodic bounds when the snapshot supplies a box size.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> sim = pynbody.new(star=3)
+    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+    >>> sim["pos"][:, 0] = [0., 1., 3.]
+    >>> sim["mass"][:] = [1., 2., 3.]
+    >>> from pynbodyext.filters import Cuboid
+    >>> keep = Cuboid(-1.5)(sim)
+    >>> assert keep.tolist() == [True, True, False]
     """
 
     signature_name = "pynbodyext.filters.Cuboid"
@@ -214,7 +335,46 @@ class Cuboid(VolumeFilter, _Cuboid):
 
 @VolumeFilter.dataclass
 class Disc(VolumeFilter, _Disc):
-    """Disc selection filter."""
+    """Select an open cylinder perpendicular to the current z-axis.
+
+    Apply the predicate to the active view. Pass it to a calculator's
+    filter method to restrict that calculation without changing the input.
+
+    Parameters
+    ----------
+    radius : length or calculator
+        Outer cylindrical radius in position units.
+    height : length or calculator
+        Half-thickness above and below the xy plane.
+    cen : array-like or calculator, optional
+        Three centre coordinates in the position frame, defaulting to the origin.
+
+    Returns
+    -------
+    ndarray of bool
+        One membership flag per particle in the current view.
+
+    See Also
+    --------
+    SolarNeighborhood : Excise the inner cylinder.
+
+    Notes
+    -----
+    With offsets about cen, require dx²+dy² < radius² and |dz| < height.
+    The full thickness is 2 height. Align the disc and resolve periodic
+    boundaries before applying the cut.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> sim = pynbody.new(star=3)
+    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+    >>> sim["pos"][:, 0] = [0., 1., 3.]
+    >>> sim["mass"][:] = [1., 2., 3.]
+    >>> from pynbodyext.filters import Disc
+    >>> keep = Disc(1.5, 0.5)(sim)
+    >>> assert keep.tolist() == [True, True, False]
+    """
 
     signature_name = "pynbodyext.filters.Disc"
 
@@ -233,16 +393,42 @@ class Disc(VolumeFilter, _Disc):
 
 @FilterBase.dataclass
 class BandPass(FilterBase, _BandPass):
-    """Selects particles in a bandpass of a named property
+    """Select particles strictly inside an interval of field values.
+
+    Apply the predicate to the active view. Pass it to a calculator's
+    filter method to restrict that calculation without changing the input.
 
     Parameters
     ----------
-    prop: str
-        The name of the simulation array to filter on.
-    min: ValueLike
-        The minimum value of the property. If a string, it is interpreted as a unit string.
-    max: ValueLike
-        The maximum value of the property. If a string, it is interpreted as a unit string.
+    prop : str
+        Particle field to compare, including a derived scalar available on this selection.
+    min, max : scalar or unit-like
+        Open lower and upper bounds in field units.
+
+    Returns
+    -------
+    ndarray of bool
+        One membership flag per particle in the current view.
+
+    See Also
+    --------
+    HighPass : Apply only the lower cut.
+
+    Notes
+    -----
+    Keep min < prop < max. Both comparisons must hold for the same
+    particle. Neither endpoint contributes.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> sim = pynbody.new(star=3)
+    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+    >>> sim["pos"][:, 0] = [0., 1., 3.]
+    >>> sim["mass"][:] = [1., 2., 3.]
+    >>> from pynbodyext.filters import BandPass
+    >>> keep = BandPass("mass", 1., 3.)(sim)
+    >>> assert keep.tolist() == [False, True, False]
     """
 
     signature_name = "pynbodyext.filters.BandPass"
@@ -257,14 +443,41 @@ class BandPass(FilterBase, _BandPass):
 
 @FilterBase.dataclass
 class HighPass(FilterBase, _HighPass):
-    """Selects particles above a threshold in a named property
+    """Select particles strictly above a scalar threshold.
+
+    Apply the predicate to the active view. Pass it to a calculator's
+    filter method to restrict that calculation without changing the input.
 
     Parameters
     ----------
-    prop: str
-        The name of the simulation array to filter on.
-    min: ValueLike
-        The minimum value of the property. If a string, it is interpreted as a unit string.
+    prop : str
+        Particle field to compare, including a derived scalar available on this selection.
+    min : scalar or unit-like
+        Strict threshold in field units.
+
+    Returns
+    -------
+    ndarray of bool
+        One membership flag per particle in the current view.
+
+    See Also
+    --------
+    LowPass : Select values below a cut.
+
+    Notes
+    -----
+    Keep prop > min. Equality and NaN fail the comparison.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> sim = pynbody.new(star=3)
+    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+    >>> sim["pos"][:, 0] = [0., 1., 3.]
+    >>> sim["mass"][:] = [1., 2., 3.]
+    >>> from pynbodyext.filters import HighPass
+    >>> keep = HighPass("mass", 2.)(sim)
+    >>> assert keep.tolist() == [False, False, True]
     """
 
     signature_name = "pynbodyext.filters.HighPass"
@@ -278,14 +491,41 @@ class HighPass(FilterBase, _HighPass):
 
 @FilterBase.dataclass
 class LowPass(FilterBase, _LowPass):
-    """Selects particles below a threshold in a named property
+    """Select particles strictly below a scalar threshold.
+
+    Apply the predicate to the active view. Pass it to a calculator's
+    filter method to restrict that calculation without changing the input.
 
     Parameters
     ----------
-    prop: str
-        The name of the simulation array to filter on.
-    max: ValueLike
-        The maximum value of the property. If a string, it is interpreted as a unit string.
+    prop : str
+        Particle field to compare, including a derived scalar available on this selection.
+    max : scalar or unit-like
+        Strict threshold in field units.
+
+    Returns
+    -------
+    ndarray of bool
+        One membership flag per particle in the current view.
+
+    See Also
+    --------
+    HighPass : Select values above a cut.
+
+    Notes
+    -----
+    Keep prop < max. Equality and NaN fail the comparison.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> sim = pynbody.new(star=3)
+    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+    >>> sim["pos"][:, 0] = [0., 1., 3.]
+    >>> sim["mass"][:] = [1., 2., 3.]
+    >>> from pynbodyext.filters import LowPass
+    >>> keep = LowPass("mass", 2.)(sim)
+    >>> assert keep.tolist() == [True, False, False]
     """
 
     signature_name = "pynbodyext.filters.LowPass"
@@ -299,16 +539,42 @@ class LowPass(FilterBase, _LowPass):
 
 @VolumeFilter.dataclass
 class Annulus(VolumeFilter, _Annulus):
-    """Annulus selection filter.
+    """Select a spherical shell by excluding the inner sphere.
+
+    Apply the predicate to the active view. Pass it to a calculator's
+    filter method to restrict that calculation without changing the input.
 
     Parameters
     ----------
-    r1: float, unit-like, callable, or CalculatorBase
-        Inner radius of the annulus.  Calculator-valued radii are evaluated in the current scope before the mask is built.
-    r2: float, unit-like, callable, or CalculatorBase
-        Outer radius of the annulus.  Calculator-valued radii are evaluated in the current scope before the mask is built.
-    cen: array-like, callable, or CalculatorBase, default: (0, 0, 0)
-        Annulus center in position units.
+    r1, r2 : length or calculator
+        Inner and outer radii in position units.
+    cen : array-like or calculator, optional
+        Three centre coordinates in the position frame, defaulting to the origin.
+
+    Returns
+    -------
+    ndarray of bool
+        One membership flag per particle in the current view.
+
+    See Also
+    --------
+    SolarNeighborhood : Use a cylindrical ring of finite thickness.
+
+    Notes
+    -----
+    Use Sphere(r2) intersected with the complement of Sphere(r1).
+    The shell volume is 4 pi (r2³-r1³)/3. Both apertures share cen.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> sim = pynbody.new(star=3)
+    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+    >>> sim["pos"][:, 0] = [0., 1., 3.]
+    >>> sim["mass"][:] = [1., 2., 3.]
+    >>> from pynbodyext.filters import Annulus
+    >>> keep = Annulus(0.5, 1.5)(sim)
+    >>> assert keep.tolist() == [False, True, False]
     """
 
     signature_name = "pynbodyext.filters.Annulus"
@@ -328,7 +594,45 @@ class Annulus(VolumeFilter, _Annulus):
 
 @VolumeFilter.dataclass
 class SolarNeighborhood(VolumeFilter, _SolarNeighborhood):
-    """Solar neighborhood selection filter."""
+    """Select a cylindrical annulus with finite vertical extent.
+
+    Apply the predicate to the active view. Pass it to a calculator's
+    filter method to restrict that calculation without changing the input.
+
+    Parameters
+    ----------
+    r1, r2 : length or calculator
+        Inner and outer radii in position units.
+    height : length or calculator
+        Half-thickness in position units.
+    cen : array-like or calculator, optional
+        Three centre coordinates in the position frame, defaulting to the origin.
+
+    Returns
+    -------
+    ndarray of bool
+        One membership flag per particle in the current view.
+
+    See Also
+    --------
+    Annulus : Use a three-dimensional spherical shell.
+
+    Notes
+    -----
+    Use Disc(r2, height) with the inner disc removed. The volume is
+    2 pi height (r2²-r1²). Align the z-axis with the disc normal first.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> sim = pynbody.new(star=3)
+    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+    >>> sim["pos"][:, 0] = [0., 1., 3.]
+    >>> sim["mass"][:] = [1., 2., 3.]
+    >>> from pynbodyext.filters import SolarNeighborhood
+    >>> keep = SolarNeighborhood(0.5, 1.5, 1)(sim)
+    >>> assert keep.tolist() == [False, True, False]
+    """
 
     signature_name = "pynbodyext.filters.SolarNeighborhood"
 

@@ -43,6 +43,44 @@ def _selection(sim: SimSnap, params: Any, temp: np.ndarray) -> tuple[dict[str, A
 class SpectroscopicTemperature(PropertyBase[dict[str, Any]]):
     """Compare temperature estimators on an explicit hot-gas selection.
 
+    Select hot gas with mass, positive density, velocity, number densities and
+    temperature. The example uses an isothermal 10^7 K plasma.
+
+    Parameters
+    ----------
+    bins : BinND, optional
+        Two Cartesian axes for resolved maps. Omit for spherical shells.
+    min_temperature : temperature
+        Inclusive lower bound, bare in K.
+    max_temperature : temperature, optional
+        Exclusive upper bound, bare in K.
+    radial_edges : sequence, optional
+        Physical spherical edges for shell measurements, bare in kpc.
+    temperature_cuts : sequence, optional
+        Increasing phase boundaries in K for shells.
+    los_axis : str, optional
+        Velocity projection axis for shells.
+    electron_field, hydrogen_field : str or field
+        Physical number densities in cm^-3, default ne and nH.
+    temperature_field : str, default "temp"
+        Particle temperatures in K.
+    xray_coefficient_field : str, optional
+        Band coefficient in erg cm³/s multiplying electron and hydrogen densities.
+    emissivity_field : str, optional
+        Band volume emissivity in erg/s/cm³ in place of the coefficient.
+
+    Returns
+    -------
+    dict
+        .run(sim).value contains weights, temperatures (K) and velocity moments
+        (km/s) in (x, y) bin order or (shell, phase) order.
+
+    See Also
+    --------
+    GasProjection : Project intrinsic band brightness and SZ signals.
+
+    Notes
+    -----
     Supply a two-axis Cartesian grid or radial_edges for spherical shells.
     Both share the conventions of GasProjection and CGMProfile respectively.
     Shells allow optional temperature_cuts and a velocity axis (default z).
@@ -61,6 +99,16 @@ class SpectroscopicTemperature(PropertyBase[dict[str, Any]]):
     Velocity and population dispersion (km/s) use luminosity if requested,
     otherwise emission measure. Empty groups have zero weight, and all
     means with zero total weight are NaN.
+
+    Examples
+    --------
+    Use gas at x = 0.5 and 1.5 kpc, y = 0.5 kpc, with opposite z velocities of -10
+    and 10 km/s. The xy bin plan sky has edges [0, 1, 2] and [0, 1] kpc.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import SpectroscopicTemperature
+    >>> data = SpectroscopicTemperature(sky, min_temperature=1e6)(gas)
+    >>> np.testing.assert_allclose(data["spectroscopic_temperature"], 1e7)
     """
 
     signature_name = "pynbodyext.properties.SpectroscopicTemperature"

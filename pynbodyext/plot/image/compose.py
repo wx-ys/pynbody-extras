@@ -58,10 +58,6 @@ _DEFAULT_WIDTH = 0.1
 class MapStyle:
     """How one map is turned into colours.
 
-    Bundles the choices that a compose call would otherwise spell out twice
-    (``cmap1``/``vmin1``/``vmax1``/``stretch1`` …), and knows the limits its own
-    colour bar should show.
-
     Parameters
     ----------
     cmap : str or Colormap, optional
@@ -80,11 +76,32 @@ class MapStyle:
     bad : color, optional
         Colour for non-finite pixels; fully transparent by default.
 
+    Returns
+    -------
+    MapStyle
+        Reusable display settings for a single scalar layer.
+
+    See Also
+    --------
+    compose_maps : Choose a separate style for each image.
+
+    Notes
+    -----
+    Bundles the choices that a compose call would otherwise spell out twice
+    (``cmap1``/``vmin1``/``vmax1``/``stretch1`` …), and knows the limits its own
+    colour bar should show.
+
+    Matching colour limits require comparable physical units. Use either an
+    explicit norm or a nonlinear stretch. Histogram equalization has no
+    per-value inverse for a quantitative colour bar.
+
     Examples
     --------
+    Confirm that explicit limits are independent of the sampled range.
+
+    >>> from pynbodyext.plot.image import MapStyle
     >>> style = MapStyle(cmap="inferno", vmin=0.0, vmax=1.0)
-    >>> style.limits([0.0, 0.5, 1.0])
-    (0.0, 1.0)
+    >>> assert style.limits([0.0, 0.5, 1.0]) == (0.0, 1.0)
     """
 
     cmap: str | Colormap | None = None
@@ -161,12 +178,6 @@ def create_map_mask(
 ) -> tuple[np.ndarray, np.ndarray]:
     """Create two complementary soft masks split by a line at *line_angle*.
 
-    Each mask transitions gradually from 0 to 1 across the dividing line.
-    *width* is the ramp width as a fraction of the image diagonal (0-1), so the
-    smooth transition looks the same at any resolution: a larger width gives a
-    wider, softer fade, a smaller one a sharper split, and ``width <= 0`` a hard
-    binary split.
-
     Parameters
     ----------
     show_array : array_like or (int, int)
@@ -191,11 +202,29 @@ def create_map_mask(
         *show_array*.  ``mask1`` is ``~1`` on one side of the line, ``mask2`` is
         its complement.
 
+    See Also
+    --------
+    blend_images : Apply the first weight to a pair of maps.
+
+    Notes
+    -----
+    Each mask transitions gradually from 0 to 1 across the dividing line.
+    *width* is the ramp width as a fraction of the image diagonal (0-1), so the
+    smooth transition looks the same at any resolution: a larger width gives a
+    wider, softer fade, a smaller one a sharper split, and ``width <= 0`` a hard
+    binary split.
+
+    The two masks sum to one at every detector pixel. The boundary is constructed
+    in pixel coordinates. Unequal physical pixel sizes change its angle on the sky.
+
     Examples
     --------
-    >>> mask1, mask2 = create_map_mask((4, 6), line_angle=0, width=0.0)
-    >>> mask1.tolist()  # the right-hand half
-    [[0.0, 0.0, 0.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0, 1.0, 1.0]]
+    Make a sharp split on a four by six detector.
+
+    >>> from pynbodyext.plot.image.compose import create_map_mask
+    >>> import numpy as np
+    >>> a, b = create_map_mask((4, 6), line_angle=0, width=0.0)
+    >>> assert np.allclose(a + b, 1) and a.sum() == 12
     """
     shape = _leading_shape(show_array)
     theta = np.radians(line_angle)
@@ -248,6 +277,24 @@ def blend_images(image1: ArrayLike, image2: ArrayLike, mask: MaskLike) -> np.nda
     -------
     numpy.ndarray
         ``mask * image1 + (1 - mask) * image2``.
+
+    See Also
+    --------
+    create_map_mask : Make complementary masks in detector order.
+
+    Notes
+    -----
+    Register the grids first. Supply values in compatible units when mixing scalar
+    arrays. Blending RGBA channels is a display operation with no implicit unit
+    conversion.
+
+    Examples
+    --------
+    Assign one quarter of the signal to the first map.
+
+    >>> from pynbodyext.plot.image import blend_images
+    >>> a = blend_images([[8.0]], [[4.0]], [[0.25]])
+    >>> assert a[0, 0] == 5
     """
     first = np.asarray(image1, dtype=float)
     second = np.asarray(image2, dtype=float)
@@ -272,6 +319,25 @@ def blend_stack(images: Sequence[ArrayLike], weights: Sequence[ArrayLike]) -> np
     -------
     numpy.ndarray
         The weighted average of the layers.
+
+    See Also
+    --------
+    blend_images : Use one complementary mask for a pair.
+
+    Notes
+    -----
+    At each pixel divide the sum of weighted layers by the sum of weights. A zero
+    result from missing support is a display fill value. Track the denominator to
+    distinguish it from a physical zero.
+
+    Examples
+    --------
+    Check both a supported pixel and an unsupported pixel.
+
+    >>> from pynbodyext.plot.image import blend_stack
+    >>> import numpy as np
+    >>> a = blend_stack([[[2.0, 2.0]], [[6.0, 6.0]]], [[[1.0, 0.0]], [[3.0, 0.0]]])
+    >>> assert np.allclose(a, [[5.0, 0.0]])
     """
     layers = [np.asarray(image, dtype=float) for image in images]
     if not layers:
@@ -307,10 +373,6 @@ def compose_maps(
 ) -> np.ndarray:
     """Render two data maps with different colour maps and stitch them together.
 
-    Each map is normalised and coloured on its own, then the two are composited
-    through :func:`create_map_mask` (or an explicit *mask*).  Non-finite pixels —
-    empty bins, say — stay transparent.
-
     Parameters
     ----------
     data1, data2 : array_like
@@ -331,9 +393,30 @@ def compose_maps(
         Float RGBA image of shape ``(*data1.shape, 4)``.  The alpha channel is
         the coverage of the two maps, so it can be composited over any background.
 
+    See Also
+    --------
+    imshow_compose : Draw the display colours with separate keys.
+
+    Notes
+    -----
+    Each map is normalised and coloured on its own, then the two are composited
+    through :func:`create_map_mask` (or an explicit *mask*).  Non-finite pixels —
+    empty bins, say — stay transparent.
+
+    Individual scalar stretches are applied before mixing. Preserve the original
+    layers for any photometry or statistics. The maps must already share a pixel
+    frame.
+
     Examples
     --------
-    >>> composite = compose_maps(gas_density, dm_density, style1="inferno", style2="cividis")  # doctest: +SKIP
+    Compare registered gas and dark-matter layers with separate palettes.
+
+    >>> from pynbodyext.plot.image.compose import compose_maps
+    >>> import numpy as np
+    >>> gas_density = np.arange(6.0).reshape(2, 3)
+    >>> dm_density = gas_density + 5
+    >>> c = compose_maps(gas_density, dm_density, style1="inferno", style2="cividis")
+    >>> assert c.shape == (2, 3, 4) and np.allclose(c[..., 3], 1)
     """
     first = aligned_values(data1)
     second = aligned_values(data2)
@@ -395,13 +478,33 @@ def imshow_compose(
         How each map becomes colours; also what the colour bars are labelled with.
     label1, label2 : str, optional
         Colour bar labels.
-    **kwargs
+    **kwargs : keyword arguments
         Forwarded to :func:`compose_maps`.
 
     Returns
     -------
     matplotlib.image.AxesImage
         The image artist.
+
+    See Also
+    --------
+    compose_maps : Get RGBA pixels without creating an artist.
+
+    Notes
+    -----
+    The first image can supply uniform spatial bounds. A single imshow extent
+    cannot encode uneven spacing. The two colour bars represent the original scalar
+    scales.
+
+    Examples
+    --------
+    Draw aligned arrays without adding colour-bar axes.
+
+    >>> from pynbodyext.plot.image.compose import imshow_compose
+    >>> import numpy as np
+    >>> a = np.arange(12.0).reshape(3, 4)
+    >>> art = imshow_compose(a, a + 1, colorbars=False)
+    >>> assert art.get_array().shape == (3, 4, 4)
     """
     import matplotlib.pyplot as plt
     from matplotlib.cm import ScalarMappable
@@ -435,11 +538,36 @@ def imshow_compose(
 
 @dataclass(frozen=True)
 class ComposeOps(ImageOps):
-    """The stitching family of an image: ``image.process.compose(other, …)``.
+    """Blend two aligned scalar maps after assigning each its own colours.
 
+    Attributes
+    ----------
+    image : ImageData
+        Measured scalar image in [y, x] order with its existing units and
+        geometry.
+
+    See Also
+    --------
+    compose_maps : Build the same display from two arrays.
+
+    Notes
+    -----
     Calling the view is how you stitch: ``gas.compose(dm, style=…, other_style=…)``
     returns the composited RGBA image.  :meth:`masks` exposes the transition masks on
     their own and :meth:`imshow` draws the pair with one colour bar each.
+
+    The RGBA output combines colours after normalization of each input. Register
+    both detector grids before comparison.
+
+    Examples
+    --------
+    Use an ImageData named image and compare to itself.
+
+    >>> from pynbodyext.plot.image.compose import ComposeOps
+    >>> import numpy as np
+    >>> v = ComposeOps(image)
+    >>> a, b = v.masks()
+    >>> assert np.allclose(a + b, 1) and v(image).shape == (*image.shape, 4)
     """
 
     def __call__(

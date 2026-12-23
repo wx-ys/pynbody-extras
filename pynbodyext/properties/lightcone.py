@@ -31,6 +31,32 @@ def lightcone_shells(
 ) -> dict[str, Any]:
     """Assign contiguous radial shells to snapshots for an observer at z=0.
 
+    Parameters
+    ----------
+    redshifts : mapping
+        Nonnegative snapshot numbers to distinct redshifts.
+    source_redshift : float
+        Positive source redshift bounding the path.
+    cosmology : mapping or snapshot
+        Flat background parameters h, omegaM0 and omegaL0.
+    redshift_edges : array-like, optional
+        Explicit redshift boundaries from zero to the source in increasing order.
+
+    Returns
+    -------
+    dict
+        Snapshot numbers in observer-to-source order, redshift_edges and distance_edges in comoving
+        kpc, and background metadata.
+
+    See Also
+    --------
+    lightcone_projection : Integrate spatial fields over these snapshot shells.
+
+    Notes
+    -----
+    An internal default boundary lies at (D_i + D_{i+1})/2 in comoving distance D. Evenly spaced
+    redshifts generally give uneven distance intervals.
+
     Redshifts map nonnegative snapshot numbers to distinct epoch redshifts.
     They define the expected epochs even if a grid is missing. By default
     split at comoving distance midpoints, holding the nearest sample at
@@ -38,6 +64,15 @@ def lightcone_shells(
     can therefore be slightly beyond the source. Alternatively specify
     contiguous increasing redshift edges from zero to source, one interval
     per epoch sorted by redshift and containing that epoch.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from pynbodyext.properties import lightcone_shells
+    >>> model = {"omegaM0": 0., "omegaL0": 1., "h": 0.7}
+    >>> cone = lightcone_shells({8: 0.75, 9: 0.25}, 1., cosmology=model)
+    >>> assert tuple(cone["snapshots"]) == (9, 8)
+    >>> assert np.allclose(cone["redshift_edges"], [0, 0.5, 1])
     """
     if not isinstance(redshifts, Mapping) or not redshifts:
         raise ValueError("Provide a nonempty snapshot to redshift mapping.")
@@ -232,6 +267,54 @@ def lightcone_projection(
 ) -> dict[str, Any]:
     """Project a scalar through successive snapshot shells on an angular field.
 
+    Parameters
+    ----------
+    snapshots : mapping, callable or StudyTable
+        Grids at each output.
+    redshifts : mapping
+        Redshift by snapshot.
+    source_redshift : float
+        Far endpoint of rays.
+    cosmology : mapping or snapshot
+        Comoving distance model.
+    normal : array-like
+        Central line of sight.
+    fov : scalar or pair
+        Full angular extent.
+    resolution : int or pair
+        Pixel counts.
+    observer : array-like, optional
+        Comoving viewpoint.
+    north : array-like, optional
+        Reference upward direction.
+    field : str, optional
+        Scalar to integrate.
+    field_unit : unit, optional
+        Requested scalar unit.
+    coordinates : str, optional
+        Grid coordinate convention.
+    path : str, optional
+        Comoving or proper path length.
+    redshift_edges : array-like, optional
+        Shell boundaries.
+    label : str, optional
+        Study measurement.
+    segments : bool, optional
+        Keep cell intersections.
+
+    Returns
+    -------
+    dict
+        Line integrals, path coverage and optional intersections.
+
+    See Also
+    --------
+    lightcone_shells : Inspect shell boundaries.
+
+    Notes
+    -----
+    Each ray accumulates Σ fᵢ Δℓᵢ over covered cells only.
+
     Supply a mapping or per-snapshot loader of Cartesian or LeafGrid products
     (None for missing frames), or a detached branch StudyTable and label.
     All products must share a world frame. Periodic grids repeat without
@@ -253,6 +336,15 @@ def lightcone_projection(
     with C-order pixel index, snapshot, xyz indices and periodic image,
     comoving near and far distances, path length and scalar value. For
     adaptive shells use the leaf index instead of cell. Unused indices are -1.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from pynbodyext.properties import lightcone_projection
+    >>> cosmo = {"omegaM0": 0., "omegaL0": 1., "h": 0.7}
+    >>> view = lightcone_projection({9: None}, {9: 0.25}, 1., cosmology=cosmo,
+    ...                             normal=[0, 0, 1], fov=30, resolution=1, field_unit="K")
+    >>> assert view["coverage"][0, 0] == 0 and np.isnan(view["integral"][0, 0])
     """
     if coordinates not in ("physical", "comoving") or path not in ("proper", "comoving"):
         raise ValueError("Use physical or comoving coordinates and a proper or comoving path.")

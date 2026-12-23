@@ -41,6 +41,28 @@ else:
 
 
 class ResultQuery:
+    """Traverse the recorded execution graph of a completed calculation.
+
+    Resolve an individual node, examine all parents of a shared dependency,
+    or walk the displayed tree with depth and child limits. Queries use the
+    recorded graph and do not evaluate calculators.
+
+    See Also
+    --------
+    ResultRepr : Format the selected nodes for display.
+
+    Examples
+    --------
+    Use a two-star snapshot sim with masses 1 and 3 Msol. Look up the measured
+    property by category and resolve its execution-local ID.
+
+    >>> from pynbodyext.calculate.result.query import ResultQuery
+    >>> from pynbodyext.properties import ParamSum
+    >>> result = ParamSum("mass").run(sim)
+    >>> nodes = ResultQuery.find_by_kind(result, "property")
+    >>> assert len(nodes) == 1 and nodes[0] is result.root
+    >>> assert ResultQuery.resolve_node(result, nodes[0].node_id) is result.root
+    """
     @staticmethod
     def _short_class_name(path: str | None) -> str | None:
         if path is None:

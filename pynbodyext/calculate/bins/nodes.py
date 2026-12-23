@@ -75,7 +75,43 @@ class QueryFactories(ScienceQueries):
 
 @PostprocessorBase.dataclass
 class FieldJob(PostprocessorBase[_FieldT], Generic[_FieldT]):
-    """A projection with a signed, eagerly measured source."""
+    """Select a detached field from a measured bin result.
+
+    Parameters
+    ----------
+    key : object
+        Encoded field expression produced by indexing a bin plan.
+    source : BinND
+        Upstream calculator supplying the requested grid.
+
+    Returns
+    -------
+    field array
+        Detached column preserving grid dimensions and units.
+
+    See Also
+    --------
+    CurveJob : Bind one-dimensional profiles.
+    MapJob : Use a two-dimensional map for image processing.
+
+    Notes
+    -----
+    Index the plan before execution to include the field in the saved recipe.
+    The volume adapter requires a three-dimensional source.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> from pynbodyext.calculate import Bin1D
+    >>> sim = pynbody.new(star=3)
+    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+    >>> sim["pos"][:, 0] = [0.5, 1.5, 2.5]
+    >>> sim["mass"][:] = [2., 4., 6.]
+    >>> x = Bin1D("x", 0, 3, 3)
+    >>> import numpy as np
+    >>> total = x["mass.sum"](sim)
+    >>> np.testing.assert_allclose(total.in_units("Msol"), [2, 4, 6])
+    """
 
     signature_name = "pynbodyext.calculate.FieldJob"
     _validate_recipe_init = staticmethod(validate_query_init)
@@ -93,6 +129,46 @@ class FieldJob(PostprocessorBase[_FieldT], Generic[_FieldT]):
 
 
 class CurveJob(FieldJob[Field1D]):
+    """Select one 1-D grid column for a detached profile workflow.
+
+    Use square brackets on a bin plan. This binds a source and an encoded
+    key and keeps the selection in the calculator signature.
+
+    Parameters
+    ----------
+    key : object
+        Serialized field request constructed by indexing the bin plan.
+    source : calculator
+        Upstream 1-D grid plan, supplied by keyword.
+
+    Returns
+    -------
+    Field1D
+        The detached field in bin order under .run(sim).value.
+
+    See Also
+    --------
+    Bin1D : Define physical boundaries.
+    ProfilePlan : Retain curve coordinates for fitting.
+
+    Notes
+    -----
+    Field selection detaches an already measured column. Choose an
+    additive query such as mass.sum for a mass budget, and normalize by
+    the bin measure separately when a density is required.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> from pynbodyext.calculate import Bin1D
+    >>> sim = pynbody.new(star=3)
+    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+    >>> sim["pos"][:, 0] = [0.5, 1.5, 2.5]
+    >>> sim["mass"][:] = [2., 4., 6.]
+    >>> x = Bin1D("x", 0, 3, 3)
+    >>> job = x["mass.sum"]
+    >>> assert job(sim).shape == (3,)
+    """
     signature_name = "pynbodyext.calculate.CurveJob"
 
     @property
@@ -101,6 +177,46 @@ class CurveJob(FieldJob[Field1D]):
 
 
 class MapJob(FieldJob[Field2D]):
+    """Select one 2-D grid column for a detached image workflow.
+
+    Use square brackets on a bin plan. This binds a source and an encoded
+    key and keeps the selection in the calculator signature.
+
+    Parameters
+    ----------
+    key : object
+        Serialized field request constructed by indexing the bin plan.
+    source : calculator
+        Upstream 2-D grid plan, supplied by keyword.
+
+    Returns
+    -------
+    Field2D
+        The detached field in bin order under .run(sim).value.
+
+    See Also
+    --------
+    Bin1D : Define physical boundaries.
+    ImagePlan : Adapt x, y bins to row y, column x.
+
+    Notes
+    -----
+    Field selection detaches an already measured column. Choose an
+    additive query such as mass.sum for a mass budget, and normalize by
+    the bin measure separately when a density is required.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> from pynbodyext.calculate import Bin1D
+    >>> sim = pynbody.new(star=3)
+    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+    >>> sim["pos"][:, 0] = [0.5, 1.5, 2.5]
+    >>> sim["mass"][:] = [2., 4., 6.]
+    >>> x = Bin1D("x", 0, 3, 3)
+    >>> job = (x @ Bin1D("y", -1, 1, 2))["mass.sum"]
+    >>> assert job(sim).shape == (3, 2)
+    """
     signature_name = "pynbodyext.calculate.MapJob"
 
     def covering_fraction(
@@ -370,47 +486,79 @@ class _BinNodeBase(CalculatorBase[BinNDResult[_FieldT], BinNDResult[_FieldT]], G
 
 @CalculatorBase.dataclass
 class Bin1D(_BinNodeBase[Field1D]):
-    """A single binning axis.
+    """Define one particle binning axis and its requested measurements.
 
     Parameters
     ----------
-    prop : str, callable, or CalculatorBase
-        Field name (or callable / calculator) whose values are binned.
-    vmin, vmax : float or str, optional
-        Lower/upper bound, optionally a unit string such as ``"30 kpc"``.
-    nbins : int, optional
-        Number of bins.  Ignored when ``edges`` or ``lows``/``highs`` are given.
-    mode : {"linear", "lin", "log", "equaln", "quantile"}, default: "linear"
-        Edge-generation algorithm for the ``vmin``/``vmax``/``nbins`` path.
-    edges : array-like, optional
-        Explicit bin edges (overrides ``vmin``/``vmax``/``nbins``).
-    lows, highs : array-like, optional
-        Explicit lower/upper bounds per bin (overrides ``vmin``/``vmax``/``nbins``).
+    prop : str, callable or calculator
+        Snapshot field or operation returning one coordinate per selected
+        particle.
+    vmin, vmax : scalar, unit-like or calculator, optional
+        Range of the generated edges, inferred from finite extrema when omitted.
+        Bare numbers use the field units. Unit strings such as "30 kpc" are
+        converted to those units.
+    nbins : int or calculator, optional
+        Positive interval count, required when generating edges.
+    mode : str or callable, default "linear"
+        Edge algorithm, including linear, lin, log, equaln, quantile and
+        registered names.
+    edges : array-like or calculator, optional
+        Strictly increasing contiguous boundaries in field units. Do not combine
+        with range, count or interval pairs.
+    lows, highs : array-like or calculator, optional
+        Paired lower and upper boundaries for explicit intervals, including gaps.
+        Use in place of edges or a generated range.
     alias : str, optional
-        Short alias used by ``bins.axes.<alias>`` and dictionaries.
-    include_rightmost : bool, default: True
-        Whether the rightmost edge is included in the last bin.
-    out_of_range : {"drop"}, default: "drop"
-        How out-of-range particles are handled.
-    units : str or UnitBase, optional
-        Units attached to the axis values.
+        Name for access through grid.axes. Defaults to a field name or a generated
+        dimension label.
+    include_rightmost : bool, default True
+        Include the last upper boundary in the final interval.
+    out_of_range : {"drop"}
+        Exclude values outside the intervals.
+    units : unit-like, optional
+        Axis unit metadata.
+    active : sequence of str or BinQuery, optional
+        Columns to materialize at execution, for instance before saving or
+        reverting a temporary transform. Other columns are queried on demand.
+
+    Returns
+    -------
+    BinNDResult
+        .run(sim).value is the live one-dimensional grid. A scalar query such as
+        "mass.sum" gives a Field1D aligned with the bins.
+
+    See Also
+    --------
+    BinND : Combine several axis specifications into a product grid.
+
+    Notes
+    -----
+    Each bin includes its lower edge and excludes its upper edge except for the
+    optional final boundary. Nonfinite coordinates and gaps have no membership.
+    Equal-count edges depend on the selected sample, so filtering before binning
+    can change the grid.
+
+    Use the current position units for explicit Cartesian boundaries. Logarithmic
+    edges require a positive minimum. Repeated sample quantiles can create
+    coincident edges and raise ValueError. Use fewer bins or explicit intervals
+    when coordinates have many ties.
+
+    Build a product with @ or read a query on the plan to make a calculator.
+    Reading the same query after evaluation returns measured data.
 
     Examples
     --------
-    >>> import pynbody
-    >>> sim = pynbody.new(dm=6)
-    >>> sim["r"] = [0.5, 1.5, 2.5, 3.5, 4.5, 5.5]
-    >>> sim["mass"] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
-    >>> bins = Bin1D("r", vmin=0, vmax=6, nbins=3)(sim)
-    >>> bins["count"].tolist()
-    [2, 2, 2]
-    >>> bins["mass.sum"].tolist()
-    [3.0, 7.0, 11.0]
+    Use a stellar snapshot sim at x = [0.25, 0.75, 1.5] kpc with y = z = 0.5 kpc
+    and masses [1, 3, 5] Msol.
 
-    Bins can also be constructed from explicit edges or unit ranges::
-
-    >>> bins = Bin1D("r", edges=[0, 2, 4, 6])(sim)
-    >>> bins = Bin1D("r", vmin=0, vmax="30 kpc", nbins=10)(sim)
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins import Bin1D
+    >>> axis = Bin1D("x", 0, "2 kpc", 2)
+    >>> bins = axis(sim)
+    >>> np.testing.assert_array_equal(bins["count"], [2, 1])
+    >>> np.testing.assert_allclose(bins["mass.sum"].in_units("Msol"), [4, 5])
+    >>> fixed = Bin1D("x", edges=[0, 1, 2])
+    >>> np.testing.assert_array_equal(fixed["count"](sim), bins["count"])
     """
 
     signature_name = "pynbodyext.core.calculate.Bin1D"
@@ -464,27 +612,49 @@ class Bin1D(_BinNodeBase[Field1D]):
 
 @CalculatorBase.dataclass
 class BinND(_BinNodeBase[_FieldT]):
-    """An N-dimensional binned result from a product of :class:`Bin1D` axes.
-
-    Usually created with the ``@`` operator rather than directly::
-
-        axes = Bin1D("x", vmin=0, vmax=6, nbins=3) @ Bin1D("y", vmin=0, vmax=3, nbins=3)
+    """Build an ordered product of particle binning axes.
 
     Parameters
     ----------
     axes_specs : tuple of Bin1D
-        The per-axis specifications, in C order (last axis varies fastest).
+        At least one axis in storage order, last dimension varying fastest.
+    active : sequence of str or BinQuery, optional
+        Columns to materialize at execution, for instance before saving or
+        reverting a temporary transform. Other columns are queried on demand.
+
+    Returns
+    -------
+    BinNDResult
+        .run(sim).value gives one live grid with shape_bins equal to the ordered
+        tuple of interval counts. Scalar fields retain that order.
+
+    See Also
+    --------
+    Bin1D : Define field units, edges and interval membership.
+
+    Notes
+    -----
+    The expression x @ y builds a two-axis plan. A particle contributes only if it
+    has a valid interval on every axis. A Cartesian map has shape (nx, ny) in bin
+    order. Use the selected Field2D.image for row and column order.
+
+    An explicit nonempty active list applies to the product. Otherwise active
+    requests from the component plans are collected on the product grid.
 
     Examples
     --------
-    >>> import pynbody
-    >>> sim = pynbody.new(dm=6)
-    >>> sim["x"] = [0, 1, 2, 3, 4, 5]
-    >>> sim["y"] = [0, 0, 1, 1, 2, 2]
-    >>> bins = Bin1D("x", vmin=0, vmax=6, nbins=3) @ Bin1D("y", vmin=0, vmax=3, nbins=3)
-    >>> result = bins(sim)
-    >>> result.shape_bins
-    (3, 3)
+    Use a stellar snapshot sim at x = [0.25, 0.75, 1.5] kpc with y = z = 0.5 kpc
+    and masses [1, 3, 5] Msol.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins import BinND, Bin1D
+    >>> x = Bin1D("x", edges=[0, 1, 2])
+    >>> y = Bin1D("y", edges=[0, 1])
+    >>> plan = BinND((x, y), active=("count",))
+    >>> grid = plan(sim)
+    >>> assert grid.shape_bins == (2, 1)
+    >>> np.testing.assert_array_equal(grid["count"], [[2], [1]])
+    >>> np.testing.assert_allclose((x @ y)["mass.sum"](sim), [[4], [5]])
     """
 
     signature_name = "pynbodyext.core.calculate.BinND"
@@ -542,10 +712,80 @@ class BinND(_BinNodeBase[_FieldT]):
 
 
 def Bin2D(x: Bin1D, y: Bin1D) -> BinND[Field2D]:
-    """Product of two axes with the same signature as x @ y."""
+    """Product of two axes with the same signature as x @ y.
+
+    Parameters
+    ----------
+    x, y : Bin1D
+        One axis plan per dimension, in array order.
+
+    Returns
+    -------
+    BinND
+        A grid plan. Calling it materializes the bins on the active view.
+
+    See Also
+    --------
+    Bin1D : Configure the coordinate, intervals and out-of-range policy.
+    FieldJob : Select one labelled column for downstream operations.
+
+    Notes
+    -----
+    Each cell is the intersection of its axis intervals. A sum in one cell
+    adds only the particles assigned to all of its indices. Axis order is
+    preserved when indexing the measured grid.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> from pynbodyext.calculate import Bin1D
+    >>> sim = pynbody.new(star=3)
+    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+    >>> sim["pos"][:, 0] = [0.5, 1.5, 2.5]
+    >>> sim["mass"][:] = [2., 4., 6.]
+    >>> x = Bin1D("x", 0, 3, 3)
+    >>> from pynbodyext.calculate import Bin2D
+    >>> grid = Bin2D(x, Bin1D("y", -1, 1, 2))(sim)
+    >>> assert grid["mass.sum"].shape == (3, 2)
+    """
     return x @ y
 
 
 def Bin3D(x: Bin1D, y: Bin1D, z: Bin1D) -> BinND[Field3D]:
-    """Product of three axes with the same signature as x @ y @ z."""
+    """Product of three axes with the same signature as x @ y @ z.
+
+    Parameters
+    ----------
+    x, y, z : Bin1D
+        One axis plan per dimension, in array order.
+
+    Returns
+    -------
+    BinND
+        A grid plan. Calling it materializes the bins on the active view.
+
+    See Also
+    --------
+    Bin1D : Configure the coordinate, intervals and out-of-range policy.
+    FieldJob : Select one labelled column for downstream operations.
+
+    Notes
+    -----
+    Each cell is the intersection of its axis intervals. A sum in one cell
+    adds only the particles assigned to all of its indices. Axis order is
+    preserved when indexing the measured grid.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> from pynbodyext.calculate import Bin1D
+    >>> sim = pynbody.new(star=3)
+    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+    >>> sim["pos"][:, 0] = [0.5, 1.5, 2.5]
+    >>> sim["mass"][:] = [2., 4., 6.]
+    >>> x = Bin1D("x", 0, 3, 3)
+    >>> from pynbodyext.calculate import Bin3D
+    >>> grid = Bin3D(x, Bin1D("y", -1, 1, 2), Bin1D("z", -1, 1, 4))(sim)
+    >>> assert grid["mass.sum"].shape == (3, 2, 4)
+    """
     return x @ y @ z

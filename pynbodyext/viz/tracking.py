@@ -63,6 +63,21 @@ def _loader(source: Any, db: Any) -> Callable[[], Scene]:
 class GalaxyTrack:
     """A detached sequence of target positions with explicit snapshot identities.
 
+    Attributes
+    ----------
+    _targets : tuple
+        Snapshot identities, centres and gap reasons built by the factory.
+    _times : tuple[float, ...]
+        Time per target in Gyr, potentially NaN for gaps.
+    boxsize : tuple of float or None
+        Optional physical periods in kpc for segment-wise unwrapping.
+
+    See Also
+    --------
+    observe_timeline : Measure scheduled snapshots along the track.
+
+    Notes
+    -----
     Use from_sublink, from_study or from_particles. All constructors take
     a snapshot-to-physical-time mapping (bare Gyr) and xyz centers in a
     common physical frame (bare kpc). A time may be omitted for a gap.
@@ -73,6 +88,15 @@ class GalaxyTrack:
     per axis. This assumes motion below half a period between measurements.
     Render these paths with matching periodic geometry or realign each
     scene to the unwrapped positions. Tracking never translates the data.
+
+    Examples
+    --------
+    Use a SubLink tree whose root (99, 7) follows (97, 8) and (96, 7). Supply only
+    the last centre to preserve earlier gaps.
+
+    >>> from pynbodyext import viz
+    >>> t = viz.GalaxyTrack.from_sublink(tree, (99, 7), centers={(99, 7): (1, 2, 3)}, times={99: 1.0})
+    >>> assert t.snapshots == (96, 97, 99) and len(t.segments()[0]) == 1
     """
 
     _targets: tuple[_Target, ...]

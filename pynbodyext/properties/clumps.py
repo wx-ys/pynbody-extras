@@ -30,12 +30,47 @@ def segment_image(
 ) -> dict[str, np.ndarray]:
     """Find 4- or 8-connected regions of finite pixels at or above threshold.
 
+    Parameters
+    ----------
+    data : ImageData or array-like
+        Image or typed map to segment. Plain arrays are in row, column order.
+    threshold : scalar
+        Inclusive lower cutoff in the image field units.
+    connectivity : {4, 8}, default 8
+        Connect edge neighbours only or also include diagonal neighbours.
+    min_pixels : int, default 1
+        Minimum component size after thresholding.
+    surface_brightness : bool, default False
+        Weight by pixel area when evaluating morphology.
+
+    Returns
+    -------
+    dict
+        Image-order integer labels and one count, Gini coefficient and M20 value
+        per retained component.
+
+    See Also
+    --------
+    ParticleClumps : Group particle positions by physical separation.
+
+    Notes
+    -----
     Pass ImageData, a typed binned map, or a plain array in image order.
     Thresholds use the original pixel values. With surface_brightness=True
     the morphology statistics weight pixels by physical area. Labels are
     always in image order (row y, column x). Zero denotes background.
     Row i of count, gini and m20 describes label i+1. Undefined morphology
     is NaN, including M20 on signed flux or fewer than two positive pixels.
+
+    Examples
+    --------
+    An eight-connected image merges two diagonal bright pixels.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import segment_image
+    >>> image = np.eye(2)
+    >>> regions = segment_image(image, 0.5)
+    >>> np.testing.assert_array_equal(regions["count"], [2])
     """
     from pynbodyext.imaging.image import as_image
 
@@ -48,10 +83,51 @@ def segment_image(
 class ImageClumps(PostprocessorBase[dict[str, np.ndarray]]):
     """Segment a map or a named field from a projected measurement or bin grid.
 
+    Parameters
+    ----------
+    threshold : scalar
+        Inclusive lower cutoff in image field units.
+    field : str, optional
+        Named field to select from a multi-field source.
+    connectivity : {4, 8}, default 8
+        Connect edge neighbours only or also include diagonal neighbours.
+    min_pixels : int, default 1
+        Minimum component size after thresholding.
+    surface_brightness : bool, default False
+        Weight by pixel area when evaluating morphology.
+    source : calculator
+        Upstream image, projection or bin grid.
+
+    Returns
+    -------
+    dict
+        .run(sim).value contains image-order labels and per-component pixel count
+        and morphology.
+
+    See Also
+    --------
+    segment_image : Segment a detached image.
+
+    Notes
+    -----
     This adapter preserves the original source and field recipe. For a selected
     image use image.clumps(...) or pynbodyext.calculate.ImageClumps.
     For example, use field="column_density" with a ColumnDensity source,
     or field="mass.sum" with a two-dimensional bin calculator.
+
+    Connect adjacent pixels that meet the threshold and reject components smaller
+    than min_pixels. Here each particle contributes 1 kpc³ at nH = 1 cm^-3.
+
+    Examples
+    --------
+    Use gas at x = 0.5 and 1.5 kpc, y = 0.5 kpc, with opposite z velocities of -10
+    and 10 km/s. The xy bin plan sky has edges [0, 1, 2] and [0, 1] kpc.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import ImageClumps, ColumnDensity
+    >>> src = ColumnDensity(sky, "nH")
+    >>> groups = ImageClumps(1e20, field="column_density", source=src)(gas)
+    >>> np.testing.assert_array_equal(groups["count"], [2])
     """
 
     signature_name = "pynbodyext.properties.ImageClumps"
@@ -149,6 +225,37 @@ def _groups(
 class ParticleClumps(PropertyBase[dict[str, Any]]):
     """Find friends-of-friends groups and nested density contours.
 
+    Parameters
+    ----------
+    linking_length : length
+        Maximum separation for a pair link, bare in position units.
+    density_thresholds : sequence, optional
+        Increasing lower limits in Msol/kpc³.
+    density_field : str, default "rho"
+        Particle quantity used for density cuts.
+    min_particles : int, default 2
+        Minimum retained membership.
+    box_size : length, optional
+        Period of a cubic box.
+    binding : bool, default False
+        Compute isolated binding diagnostics for retained groups.
+    softening : length, default 0
+        Gravitational softening for the binding calculation.
+    thermal_field : str, optional
+        Specific thermal energy for the binding calculation.
+
+    Returns
+    -------
+    dict
+        .run(sim).value contains member labels, group masses in Msol, counts,
+        hierarchy and optional energy diagnostics.
+
+    See Also
+    --------
+    ClumpCatalogue : Select groups and report rejection reasons.
+
+    Notes
+    -----
     Edges join particles at most linking_length apart in 3-D. Numeric lengths
     use position units. A positive box_size enables a periodic cubic box
     and is also returned as a physical length in kpc.
@@ -168,6 +275,16 @@ class ParticleClumps(PropertyBase[dict[str, Any]]):
     is_bound without pruning members. Unwrap any periodic
     boundaries before computing isolated binding energies. A stored gas
     specific energy field can supply the optional thermal contribution.
+
+    Examples
+    --------
+    Use two 1 Msol gas particles at (0.5, 0.5, 0.5) and (1.5, 0.5, 0.5) kpc.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import ParticleClumps
+    >>> groups = ParticleClumps("1.1 kpc")(gas)
+    >>> np.testing.assert_array_equal(groups["count"], [2])
+    >>> np.testing.assert_allclose(groups["mass"].in_units("Msol"), [2])
     """
 
     signature_name = "pynbodyext.properties.ParticleClumps"

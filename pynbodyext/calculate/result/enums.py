@@ -85,7 +85,27 @@ _NODE_KIND_RE = re.compile(r"^[a-z][a-z0-9_.:-]*$")
 
 
 class BuiltinKinds:
-    """Built-in node kind strings."""
+    """Built-in node kind strings.
+
+    See Also
+    --------
+    normalize_kind : Validate custom labels.
+
+    Notes
+    -----
+    Use PROPERTY for a measured value, FILTER for a mask, TRANSFORM for a
+    coordinate change and BINND for binned data. COMBINED and OP identify
+    compositions. CALCULATOR is the default for an unspecified kind.
+
+    Examples
+    --------
+    Use a built-in category to recognize a property before evaluating it.
+
+    >>> from pynbodyext.calculate.result.enums import BuiltinKinds
+    >>> from pynbodyext.properties import ParamSum
+    >>> assert ParamSum("mass").kind == BuiltinKinds.PROPERTY
+    >>> assert BuiltinKinds.PROPERTY != BuiltinKinds.FILTER
+    """
 
     CALCULATOR: Final[NodeKind] = "calculator"
     FILTER: Final[NodeKind] = "filter"
@@ -97,7 +117,32 @@ class BuiltinKinds:
 
 
 def normalize_kind(kind: str | None, default: NodeKind = BuiltinKinds.CALCULATOR) -> NodeKind:
-    """Normalize and validate a node kind string."""
+    """Normalize and validate a node kind string.
+
+    Parameters
+    ----------
+    kind : str or None
+        Label normalized by trimming and lowercasing.
+    default : str
+        Value returned unchanged on None or an empty label.
+
+    Returns
+    -------
+    str
+        A non-empty label starts with a lowercase ASCII letter and may contain
+        letters, digits or the characters `_.:-`.
+
+    Raises
+    ------
+    ValueError
+        If the normalized label violates the naming rule.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate.result.enums import normalize_kind
+    >>> normalize_kind("  Gas.Flux ")
+    'gas.flux'
+    """
     if kind is None:
         return default
     value = kind.strip().lower()
@@ -109,7 +154,28 @@ def normalize_kind(kind: str | None, default: NodeKind = BuiltinKinds.CALCULATOR
 
 
 class NodeStatus(str, Enum):
-    """Execution status for a result node."""
+    """Execution status for a result node.
+
+    See Also
+    --------
+    ErrorPolicy : Decide how a failed node affects the surrounding run.
+
+    Notes
+    -----
+    A node starts PENDING. Read its output on OK and inspect the recorded
+    exception on ERROR before using dependent values.
+
+    Examples
+    --------
+    Use a two-star snapshot sim with masses 1 and 3 Msol. Inspect the root before
+    consuming its measured value.
+
+    >>> from pynbodyext.calculate.result.enums import NodeStatus
+    >>> from pynbodyext.properties import ParamSum
+    >>> result = ParamSum("mass").run(sim)
+    >>> assert result.root.status is NodeStatus.OK
+    >>> assert float(result.value.in_units("Msol")) == 4
+    """
 
     PENDING = "pending"
     OK = "ok"
@@ -117,7 +183,29 @@ class NodeStatus(str, Enum):
 
 
 class RecordPolicy(str, Enum):
-    """Policy controlling how much node value data is retained."""
+    """Policy controlling how much node value data is retained.
+
+    See Also
+    --------
+    CachePolicy : Control reuse during execution.
+
+    Notes
+    -----
+    FULL keeps raw and public values. SUMMARY limits the retained payload,
+    NONE disables value retention and ERROR_ONLY targets failures. Select
+    retention separately from runtime reuse.
+
+    Examples
+    --------
+    Use a two-star snapshot sim with masses 1 and 3 Msol. Request full retention
+    when a later audit needs the node value.
+
+    >>> from pynbodyext.calculate.result.enums import RecordPolicy
+    >>> from pynbodyext.properties import ParamSum
+    >>> result = ParamSum("mass").record(RecordPolicy.FULL).run(sim)
+    >>> assert result.root.record.stored_value
+    >>> assert float(result.root.record.value.in_units("Msol")) == 4
+    """
 
     NONE = "none"
     SUMMARY = "summary"
@@ -126,7 +214,28 @@ class RecordPolicy(str, Enum):
 
 
 class EffectPolicy(str, Enum):
-    """Side-effect classification for cache and execution decisions."""
+    """Side-effect classification for cache and execution decisions.
+
+    See Also
+    --------
+    RevertPolicy : Choose when to undo a transformation.
+
+    Notes
+    -----
+    Use PURE for a function of the inputs, CONTEXTUAL for a dependence on
+    execution state and MUTATING when the calculation changes its input.
+    Declare transformations accurately before enabling cache reuse.
+
+    Examples
+    --------
+    Inspect the declared effect before assuming a node is a pure function of its
+    arguments.
+
+    >>> from pynbodyext.calculate.result.enums import EffectPolicy
+    >>> from pynbodyext.properties import ParamSum
+    >>> plan = ParamSum("mass")
+    >>> assert plan.effect is EffectPolicy.CONTEXTUAL
+    """
 
     PURE = "pure"
     CONTEXTUAL = "contextual"
@@ -134,7 +243,28 @@ class EffectPolicy(str, Enum):
 
 
 class CachePolicy(str, Enum):
-    """Runtime cache storage policy for a calculator node."""
+    """Runtime cache storage policy for a calculator node.
+
+    See Also
+    --------
+    EffectPolicy : Declare how a node interacts with its input.
+
+    Notes
+    -----
+    AUTO delegates to the runtime, FULL requests storage, SMALL_ONLY bounds
+    which values qualify and NONE opts out. Side effects can still preclude
+    reuse.
+
+    Examples
+    --------
+    Inspect whether an ordinary measurement delegates cache eligibility to the
+    runtime. AUTO alone does not guarantee a cache hit.
+
+    >>> from pynbodyext.calculate.result.enums import CachePolicy
+    >>> from pynbodyext.properties import ParamSum
+    >>> plan = ParamSum("mass")
+    >>> assert plan.cache_policy is CachePolicy.AUTO
+    """
 
     AUTO = "auto"
     FULL = "full"
@@ -143,7 +273,29 @@ class CachePolicy(str, Enum):
 
 
 class ErrorPolicy(str, Enum):
-    """Run-level error handling policy."""
+    """Run-level error handling policy.
+
+    See Also
+    --------
+    NodeStatus : Inspect success or failure per node.
+
+    Notes
+    -----
+    RAISE propagates a failure. COLLECT records it in the result tree.
+    COLLECT_PARTIAL allows successful outputs of a failed pipeline to be
+    retained. Check node status before consuming a partial result.
+
+    Examples
+    --------
+    Use a two-star snapshot sim with masses 1 and 3 Msol. Collect a missing-field
+    failure and check it before using the value.
+
+    >>> from pynbodyext.calculate.result.enums import ErrorPolicy
+    >>> from pynbodyext.properties import ParamSum
+    >>> failed = ParamSum("missing_example_field").run(sim, errors=ErrorPolicy.COLLECT)
+    >>> assert failed.has_errors()
+    >>> assert failed.root.run.error is not None
+    """
 
     RAISE = "raise"
     COLLECT = "collect"
@@ -151,19 +303,67 @@ class ErrorPolicy(str, Enum):
 
 
 def normalize_error_policy(value: ErrorPolicy | str) -> ErrorPolicy:
-    """Return an :class:`ErrorPolicy` from an enum or string value."""
+    """Return an :class:`ErrorPolicy` from an enum or string value.
+
+    Returns
+    -------
+    ErrorPolicy
+        Existing member or one resolved from its exact string value.
+
+    Raises
+    ------
+    ValueError
+        If the supplied string is unknown.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate.result.enums import ErrorPolicy, normalize_error_policy
+    >>> assert normalize_error_policy("collect") is ErrorPolicy.COLLECT
+    """
     return value if isinstance(value, ErrorPolicy) else ErrorPolicy(value)
 
 
 class RevertPolicy(str, Enum):
-    """Policy controlling transform cleanup."""
+    """Policy controlling transform cleanup.
+
+    See Also
+    --------
+    normalize_revert_policy : Interpret a boolean or serialized setting.
+
+    Notes
+    -----
+    ALWAYS requests cleanup after scoped execution. NEVER keeps changes
+    applied, so subsequent measurements see the transformed coordinates.
+
+    Examples
+    --------
+    Check how Boolean transform settings are normalized before mutating a
+    snapshot.
+
+    >>> from pynbodyext.calculate.result.enums import RevertPolicy
+    >>> from pynbodyext.calculate.result.enums import normalize_revert_policy
+    >>> assert normalize_revert_policy(True) is RevertPolicy.ALWAYS
+    >>> assert normalize_revert_policy(False) is RevertPolicy.NEVER
+    """
 
     ALWAYS = "always"
     NEVER = "never"
 
 
 def normalize_revert_policy(value: RevertPolicy | str | bool) -> RevertPolicy:
-    """Return a :class:`RevertPolicy` from an enum, string, or bool."""
+    """Return a :class:`RevertPolicy` from an enum, string, or bool.
+
+    Returns
+    -------
+    RevertPolicy
+        True maps to ALWAYS and False to NEVER. Enum values pass through and
+        strings must match a member value exactly.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate.result.enums import RevertPolicy, normalize_revert_policy
+    >>> assert normalize_revert_policy(True) is RevertPolicy.ALWAYS
+    """
     if isinstance(value, RevertPolicy):
         return value
     if isinstance(value, bool):

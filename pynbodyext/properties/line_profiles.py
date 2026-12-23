@@ -27,6 +27,33 @@ def voigt_spectrum(
 ) -> dict[str, SimArray]:
     """Synthesize one transition from the individual components of a Sightline.
 
+    Parameters
+    ----------
+    sightline : mapping
+        Matched particle_column (cm^-2) and velocity (km/s) vectors.
+    velocity : array-like
+        Increasing evaluation coordinates in km/s.
+    integrated_cross_section : quantity
+        Line strength integrated over velocity, in cm² km/s.
+    sigma : array-like
+        Positive Gaussian velocity width, scalar or per component.
+    lorentz_hwhm : velocity, default 0
+        Lorentz half-width at half maximum in km/s.
+    instrumental_sigma : velocity, default 0
+        Width of the Gaussian instrument response in km/s.
+
+    Returns
+    -------
+    dict
+        Point samples of dimensionless optical_depth, intrinsic_flux, flux and
+        depth along the velocity axis.
+
+    See Also
+    --------
+    Sightline : Measure particle columns on a directed gas segment.
+
+    Notes
+    -----
     Velocity samples, component velocities and all widths use km/s. Supply
     a positive Gaussian standard deviation per component or one common
     value. For pure thermal broadening sigma² = k_B T / m_ion. The Lorentz
@@ -40,6 +67,17 @@ def voigt_spectrum(
     unit continuum outside the sampled range. Provide sufficient margins
     when measuring equivalent widths. The returned optical depth and
     intrinsic_flux precede the instrument. flux and depth follow it.
+
+    Examples
+    --------
+    Check the central optical depth for a unit-width Gaussian of unit integrated
+    strength.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import voigt_spectrum
+    >>> ray = {"velocity": [0.0], "particle_column": [1e14]}
+    >>> data = voigt_spectrum(ray, [-1, 0, 1], integrated_cross_section=1e-14, sigma=1)
+    >>> np.testing.assert_allclose(data["optical_depth"][1], 1 / np.sqrt(2 * np.pi))
     """
     grid = _edges(velocity, "velocity", _SPEED)
     centers = _array(sightline["velocity"], "component velocities", _SPEED)

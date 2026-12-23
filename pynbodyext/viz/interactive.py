@@ -35,8 +35,47 @@ _Backend = Literal["numpy", "gpu", "auto"]
 class Explorer:
     """A live measured scene, immutable View settings and transient display buffers.
 
+    Parameters
+    ----------
+    source : Scene
+        Measured scene retained by this session.
+    state : DisplayState
+        Initial camera request, selected field and display configuration.
+    preview_size : int
+        Maximum side of the low-resolution preview in pixels.
+    fps : float
+        Target refresh rate in frames per second.
+    backend : {'numpy', 'gpu', 'auto'}
+        Rendering backend for display effects.
+    ref : SavedResultRef | None
+        Pinned database version for recording if available.
+    focus_field : str
+        Physical scalar used when focusing into the scene.
+
+    Returns
+    -------
+    Explorer
+        Session retaining the full detector and current field.
+
+    See Also
+    --------
+    explore : Choose the initial field and preview budget.
+
+    Notes
+    -----
     Use explore() to create a viewer. Keep its input unchanged while it is live.
     An observation belongs to the current camera. Display-only edits reuse it.
+
+    Call observe for measured maps. Preview sampling and colour changes are for
+    inspection only.
+
+    Examples
+    --------
+    Use a measured volume and a request for the column map at three by two pixels.
+
+    >>> from pynbodyext import viz
+    >>> viewer = viz.explore(volume, request, preview_size=1)
+    >>> assert viewer.observe().image("column").data.shape == (2, 3)
     """
 
     def __init__(
@@ -302,7 +341,43 @@ class Explorer:
 
 
 class CameraLink:
-    """One group of sessions using a common physical frame. Propagation is one hop."""
+    """Synchronize selected camera settings across sessions in a common physical frame.
+
+    Parameters
+    ----------
+    members : tuple[Explorer, ...]
+        At least two distinct unlinked sessions in one physical frame.
+    sync : tuple[str, ...]
+        Nonempty subset of orientation, center and width without duplicates.
+
+    Returns
+    -------
+    CameraLink
+        Group handle with disconnect and remove operations.
+
+    See Also
+    --------
+    link : Join existing sessions.
+
+    Notes
+    -----
+    Updates propagate once from the moving viewer to the other sessions. Keep
+    references to each viewer. Disconnect the group before linking a member
+    elsewhere.
+
+    Examples
+    --------
+    Use the same measured volume and request in two sessions.
+
+    >>> from pynbodyext import viz
+    >>> import numpy as np
+    >>> a = viz.explore(volume, request)
+    >>> b = viz.explore(volume, request)
+    >>> g = viz.link(a, b, sync=("center",))
+    >>> a.pan(1, 0)
+    >>> assert np.allclose(a.camera.center, b.camera.center)
+    >>> g.disconnect()
+    """
 
     def __init__(self, members: tuple[Explorer, ...], sync: tuple[str, ...]) -> None:
         if (
@@ -345,7 +420,43 @@ class CameraLink:
 
 
 def link(*viewers: Explorer, sync: Iterable[str] = ("orientation", "center", "width")) -> CameraLink:
-    """Adopt selected camera parameters from the first viewer and keep them synchronized."""
+    """Adopt selected camera parameters from the first viewer and keep them synchronized.
+
+    Parameters
+    ----------
+    *viewers : Explorer
+        At least two distinct unlinked sessions in one physical frame.
+    sync : Iterable[str], default ('orientation', 'center', 'width')
+        Nonempty subset of orientation, center and width without duplicates.
+
+    Returns
+    -------
+    CameraLink
+        Handle for disconnecting camera synchronization.
+
+    See Also
+    --------
+    explore : Open independent measured sessions.
+
+    Notes
+    -----
+    Orientation, centre and width can be linked independently. Detector resolution
+    and field selection stay local. The first update immediately propagates the
+    selected settings. Disconnecting keeps each current pose.
+
+    Examples
+    --------
+    Let volume be measured and request be a camera View on it.
+
+    >>> from pynbodyext import viz
+    >>> import numpy as np
+    >>> a = viz.explore(volume, request)
+    >>> b = viz.explore(volume, request, resolution=(4, 3))
+    >>> g = viz.link(a, b, sync=("orientation",))
+    >>> a.rotate(25)
+    >>> assert np.allclose(a.camera.normal, b.camera.normal) and b.camera.resolution == (4, 3)
+    >>> g.disconnect()
+    """
     return CameraLink(viewers, tuple(sync))
 
 
@@ -361,7 +472,52 @@ def explore(
     backend: _Backend = "numpy",
     db: Any = None,
 ) -> Explorer:
-    """Prepare an interactive session from a measured scene or a pinned database reference."""
+    """Prepare an interactive session from a measured scene or a pinned database reference.
+
+    Parameters
+    ----------
+    source : object
+        Measured volume, mesh, Scene or pinned database reference.
+    view : View
+        Camera settings and at least one named output.
+    field : str | None, optional
+        Initial display channel. Omit to show the first output.
+    preview_size : int, default 128
+        Maximum side of the low-resolution preview in pixels.
+    fps : float, default 20.0
+        Target refresh rate in frames per second.
+    resolution : int | tuple[int, int] | None, optional
+        Positive target dimensions. A scalar requests equal counts.
+    focus_field : str, default 'rho'
+        Physical scalar used when focusing into the scene.
+    backend : {'numpy', 'gpu', 'auto'}, default 'numpy'
+        Rendering backend for display effects.
+    db : Database, optional
+        Open database owning the pinned result and its storage codec.
+
+    Returns
+    -------
+    Explorer
+        Live session ready for camera edits, observations and recording.
+
+    See Also
+    --------
+    link : Compare two sessions in the same frame.
+
+    Notes
+    -----
+    A flat image cannot support new camera orientations. Keep the volume fixed
+    during the session. Shrinking the preview reduces interactive work while the
+    original detector is available through observe().
+
+    Examples
+    --------
+    Use a measured volume and a View named request with a column projection.
+
+    >>> from pynbodyext import viz
+    >>> v = viz.explore(volume, request, field="column")
+    >>> assert v.field == "column" and v.camera.resolution == request.camera.resolution
+    """
     if not isinstance(view, View) or not fields(view):
         raise ValueError("Supply a View with at least one output.")
     if resolution is not None:
@@ -385,7 +541,46 @@ def explore(
 def replay(
     recipe: dict[str, Any] | str | Path, *, source: Any = None, db: Any = None, backend: _Backend = "numpy"
 ) -> Explorer:
-    """Reopen an exploration. Pinned recipes require their owning Database."""
+    """Restore a recorded exploration with its measured source or pinned database version.
+
+    Parameters
+    ----------
+    recipe : dict[str, Any] | str | Path
+        Exported recording dictionary or path to its JSON file.
+    source : object, optional
+        Original measured source for recipes without a database reference.
+    db : Database, optional
+        Open database owning the pinned result and its storage codec.
+    backend : {'numpy', 'gpu', 'auto'}, default 'numpy'
+        Rendering backend for display effects.
+
+    Returns
+    -------
+    Explorer
+        Restored display and camera state with its recording.
+
+    See Also
+    --------
+    explore : Start a new session on measured data.
+
+    Notes
+    -----
+    Pinned recipes require the owning database and reject a substitute source. An
+    unpinned recipe needs the original volume. A recording stores settings, so
+    changing the source changes measured pixels.
+
+    Examples
+    --------
+    Use the original measured volume and camera request to check an unpinned round
+    trip.
+
+    >>> from pynbodyext import viz
+    >>> import numpy as np
+    >>> v = viz.explore(volume, request)
+    >>> v.pan(1, 0)
+    >>> again = viz.replay(v.export_recipe(), source=volume)
+    >>> assert np.allclose(again.camera.center, v.camera.center)
+    """
     recording, state, stored, home, controls = Recording.read(recipe)
     if stored is not None:
         if source is not None:

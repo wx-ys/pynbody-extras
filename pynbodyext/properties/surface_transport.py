@@ -54,10 +54,45 @@ def surface_statistics(
 ) -> dict[str, _Budget]:
     """Sample named scalar fields and measure their area-weighted moments.
 
+    Parameters
+    ----------
+    surface : mapping
+        Oriented mesh from triangular_surface or iso_surface.
+    data : mapping
+        Named scalar quantities on faces or Cartesian grids, with units.
+    fields : mapping, optional
+        Grid field to read for each input name.
+
+    Returns
+    -------
+    dict
+        One record per input, with integral in field units times kpc², mean,
+        dispersion, coverage, valid_area and face samples.
+
+    See Also
+    --------
+    surface_integral : Project a vector onto the oriented normals.
+
+    Notes
+    -----
     Each input may be a constant with units, one value per face, or a grid.
     Grid keys default to 'values' and can be specified by input name in fields.
     Missing faces are omitted independently per field. An empty support has
     undefined mean and dispersion. A nonempty mesh without data has NaN integral.
+
+    The area-weighted mean is sum(A f)/sum(A) over supported triangles. The
+    dispersion uses the same weights about that mean.
+
+    Examples
+    --------
+    Use a spatially constant 300 K field and one square kpc of triangular area.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import surface_statistics, triangular_surface
+    >>> from pynbody.array import SimArray
+    >>> mesh = triangular_surface([[0, 0, 0], [2, 0, 0], [0, 1, 0]], [[0, 1, 2]])
+    >>> data = surface_statistics(mesh, {"T": SimArray([300.0], "K")})
+    >>> np.testing.assert_allclose(data["T"]["integral"].in_units("K kpc^2"), 300)
     """
     if not data:
         raise ValueError("Supply at least one scalar field.")
@@ -101,9 +136,48 @@ def surface_integral(
 ) -> _Budget:
     """Integrate an arbitrary oriented vector field at face centroids.
 
+    Parameters
+    ----------
+    surface : mapping
+        Oriented mesh from triangular_surface or iso_surface.
+    vector : array-like or mapping
+        Physical xyz vector at the faces or on a Cartesian grid.
+    field : str, default "values"
+        Grid vector field.
+    weight : array-like or mapping, optional
+        Multiplicative scalar field.
+    weight_field : str, default "values"
+        Grid scalar field.
+
+    Returns
+    -------
+    dict
+        Signed face contributions, net integral and covered area, preserving field
+        units times kpc² for the integral.
+
+    See Also
+    --------
+    surface_flux : Obtain conventional volume or mass flow units.
+
+    Notes
+    -----
     Return the signed face contributions, net, positive and negative sums,
     finite area and coverage. A supplied scalar multiplier may carry units.
     A vector has physical xyz components regardless of the input grid order.
+
+    For each triangle evaluate A w (v dot n) with weight w = 1 if omitted.
+
+    Examples
+    --------
+    The triangle has area 1 kpc² and normal +z. Give each face a vector in km/s.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import surface_integral, triangular_surface
+    >>> from pynbody.array import SimArray
+    >>> mesh = triangular_surface([[0, 0, 0], [2, 0, 0], [0, 1, 0]], [[0, 1, 2]])
+    >>> v = SimArray([[0.0, 0.0, 2.0]], "km s^-1")
+    >>> result = surface_integral(mesh, v)
+    >>> np.testing.assert_allclose(result["net"].in_units("km s^-1 kpc^2"), 2)
     """
     centers = surface["centroids"]
     area = np.asarray(surface["face_area"].in_units("kpc^2"))
@@ -139,6 +213,41 @@ def surface_transport(
 ) -> dict[str, _Budget]:
     """Advective rates in the supplied velocity frame, positive along the normal.
 
+    Parameters
+    ----------
+    surface : mapping
+        Oriented mesh from triangular_surface or iso_surface.
+    velocity : array-like or mapping
+        Physical xyz velocities in km/s.
+    density : array-like or mapping
+        Mass density in Msol/kpc³.
+    pressure : array-like or mapping, optional
+        Gas pressure in energy per volume.
+    internal_energy : array-like or mapping, optional
+        Specific internal energy in squared speed units.
+    magnetic_field : array-like or mapping, optional
+        Magnetic xyz vectors in gauss.
+    surface_velocity : array-like or mapping, optional
+        Boundary velocities in km/s, default stationary.
+    center : array-like, default (0, 0, 0)
+        Angular momentum origin in physical kpc.
+    fields : mapping, optional
+        Grid key overrides by input name.
+    ideal_mhd : bool, default False
+        Add ideal Poynting flux for a stationary surface with magnetic field.
+
+    Returns
+    -------
+    dict
+        Mass (Msol/yr), kinetic (erg/s) and angular momentum transport budgets,
+        with optional enthalpy, magnetic and Poynting terms.
+
+    See Also
+    --------
+    surface_flux : Integrate only volume or mass flow.
+
+    Notes
+    -----
     All inputs can be unit-bearing constants, face samples or physical grids.
     Use fields to select grid keys, defaulting to 'density' for mass density
     and 'values' otherwise. The origin for angular momentum is in bare kpc.
@@ -151,6 +260,25 @@ def surface_transport(
     A magnetic field in Gaussian cgs units adds signed magnetic flux.
     ideal_mhd=True also computes the ideal Poynting flux in the supplied frame
     on a stationary surface. Use surface_integral for a supplied energy flux.
+
+    The mass rate per face is density times area times (v - v_surface) dot n.
+    Positive flux follows the oriented normal. Kinetic energy and angular momentum
+    use the original frame velocity.
+
+    Examples
+    --------
+    The triangle has area 1 kpc² and normal +z. Give each face a vector in km/s.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import surface_transport, triangular_surface
+    >>> from pynbody.array import SimArray
+    >>> mesh = triangular_surface([[0, 0, 0], [2, 0, 0], [0, 1, 0]], [[0, 1, 2]])
+    >>> v = SimArray([[0.0, 0.0, 2.0]], "km s^-1")
+    >>> rho = SimArray([3.0], "Msol kpc^-3")
+    >>> fixed = surface_transport(mesh, v, rho)
+    >>> moving = surface_transport(mesh, v, rho, surface_velocity=v)
+    >>> np.testing.assert_allclose(fixed["mass"]["net"].in_units("Msol km s^-1 kpc^-1"), 6)
+    >>> np.testing.assert_allclose(moving["mass"]["net"], 0)
     """
     if (pressure is None) != (internal_energy is None):
         raise ValueError("Supply both pressure and specific internal energy for enthalpy.")
@@ -221,7 +349,45 @@ def _freeze_fields(node: Any) -> None:
 
 @PostprocessorBase.dataclass
 class SurfaceStatistics(PostprocessorBase[dict[str, _Budget]]):
-    """Process a Pipeline with a surface and one or more named scalar maps."""
+    """Measure area-weighted scalar statistics over a triangulated surface.
+
+    Parameters
+    ----------
+    fields : mapping, optional
+        Grid field to read per input, default "values".
+    source : Pipeline
+        Mesh named surface plus one or more named scalar fields.
+
+    Returns
+    -------
+    dict
+        .run(sim).value contains integral, mean, dispersion, coverage and valid
+        area per input name.
+
+    See Also
+    --------
+    surface_statistics : Integrate existing scalar samples over a mesh.
+
+    Notes
+    -----
+    Sample at triangle centroids. Weight the mean and dispersion by supported face
+    area. Check coverage before comparing integrals from different fields.
+
+    Examples
+    --------
+    Use box_bins with xyz edges [0, 1, 2] kpc per axis. The snapshot layer has one
+    particle at each cell centre, 3 Msol at x = 0.5 and 1 Msol at x = 1.5 kpc. All
+    velocities are 10 km/s along +x.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import SurfaceStatistics, ParticleDeposit, IsoSurface
+    >>> from pynbodyext.calculate import Pipeline
+    >>> mass = ParticleDeposit(box_bins)
+    >>> mesh = IsoSurface(2, source=mass)
+    >>> src = Pipeline({"surface": mesh, "rho": mass})
+    >>> node = SurfaceStatistics(fields={"rho": "density"}, source=src)
+    >>> np.testing.assert_allclose(node(layer)["rho"]["mean"], 2)
+    """
 
     signature_name = "pynbodyext.properties.SurfaceStatistics"
     fields: Mapping[str, str] | None = None
@@ -235,7 +401,49 @@ class SurfaceStatistics(PostprocessorBase[dict[str, _Budget]]):
 
 @PostprocessorBase.dataclass
 class SurfaceIntegral(PostprocessorBase[_Budget]):
-    """Process a Pipeline with surface, vector and optional weight."""
+    """Integrate a weighted vector field through an oriented mesh.
+
+    Parameters
+    ----------
+    field : str, default "values"
+        Grid key for the xyz vector.
+    weight_field : str, default "values"
+        Grid key for the optional scalar multiplier.
+    source : Pipeline
+        Inputs named surface, vector and optionally weight.
+
+    Returns
+    -------
+    dict
+        .run(sim).value contains signed face contributions and net integral in
+        vector units times weight units times kpc².
+
+    See Also
+    --------
+    surface_integral : Integrate supplied vector samples directly.
+
+    Notes
+    -----
+    The signed sum is the face area times the scalar multiplier and normal vector
+    component, summed over supported triangles. Check area coverage before
+    interpreting the total.
+
+    Examples
+    --------
+    Use box_bins with xyz edges [0, 1, 2] kpc per axis. The snapshot layer has one
+    particle at each cell centre, 3 Msol at x = 0.5 and 1 Msol at x = 1.5 kpc. All
+    velocities are 10 km/s along +x.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import SurfaceIntegral, ParticleDeposit, IsoSurface
+    >>> from pynbodyext.calculate import Pipeline
+    >>> mass = ParticleDeposit(box_bins)
+    >>> mesh = IsoSurface(2, source=mass)
+    >>> speed = ParticleDeposit(box_bins, "vel", weight_field="mass")
+    >>> src = Pipeline({"surface": mesh, "vector": speed})
+    >>> out = SurfaceIntegral(source=src)(layer)
+    >>> np.testing.assert_allclose(out["net"].in_units("km s^-1 kpc^2"), 10)
+    """
 
     signature_name = "pynbodyext.properties.SurfaceIntegral"
     field: str = "values"
@@ -253,7 +461,53 @@ class SurfaceIntegral(PostprocessorBase[_Budget]):
 
 @PostprocessorBase.dataclass
 class SurfaceTransport(PostprocessorBase[dict[str, _Budget]]):
-    """Process surface, velocity, density and optional fields from a Pipeline."""
+    """Compute mass, angular momentum and energy transport through a mesh.
+
+    Parameters
+    ----------
+    center : array-like, default (0, 0, 0)
+        Angular momentum origin in physical kpc.
+    fields : mapping, optional
+        Grid key overrides by input name.
+    ideal_mhd : bool, default False
+        Add ideal Poynting flux for a stationary surface with magnetic field.
+    source : Pipeline
+        Inputs named surface, velocity and density. Supply optional pressure and
+        internal_energy together, magnetic_field or surface_velocity as needed.
+
+    Returns
+    -------
+    dict
+        .run(sim).value contains mass (Msol/yr), kinetic (erg/s) and angular
+        momentum transport budgets, with optional enthalpy, magnetic and Poynting
+        terms.
+
+    See Also
+    --------
+    surface_transport : Evaluate the budgets on detached fields.
+
+    Notes
+    -----
+    The mass rate per face is density times area times (v - v_surface) dot n.
+    Positive flux follows the oriented normal. Kinetic energy and angular momentum
+    use the original frame velocity.
+
+    Examples
+    --------
+    Use box_bins with xyz edges [0, 1, 2] kpc per axis. The snapshot layer has one
+    particle at each cell centre, 3 Msol at x = 0.5 and 1 Msol at x = 1.5 kpc. All
+    velocities are 10 km/s along +x.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import SurfaceTransport, ParticleDeposit, IsoSurface
+    >>> from pynbodyext.calculate import Pipeline
+    >>> mass = ParticleDeposit(box_bins)
+    >>> mesh = IsoSurface(2, source=mass)
+    >>> speed = ParticleDeposit(box_bins, "vel", weight_field="mass")
+    >>> src = Pipeline({"surface": mesh, "velocity": speed, "density": mass})
+    >>> out = SurfaceTransport(source=src)(layer)
+    >>> np.testing.assert_allclose(out["mass"]["net"].in_units("Msol km s^-1 kpc^-1"), 20)
+    """
 
     signature_name = "pynbodyext.properties.SurfaceTransport"
     center: Any = (0.0, 0.0, 0.0)

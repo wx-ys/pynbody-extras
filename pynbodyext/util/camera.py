@@ -153,6 +153,44 @@ class Camera:
     face to the far face. Projected north points up. Width and resolution
     are horizontal, vertical pairs or scalars repeated for both axes.
     Pixel indices follow bin order (horizontal, vertical).
+
+    Parameters
+    ----------
+    center : array-like
+        Three coordinates at the slab centre in physical kpc.
+    normal : array-like
+        Finite nonzero viewing direction from near to far.
+    width : scalar or pair
+        Positive horizontal and vertical spans in kpc.
+    depth : scalar
+        Positive line-of-sight length in kpc.
+    resolution : int or pair of int
+        Positive horizontal and vertical pixel counts.
+    north : array-like, optional
+        Up direction, nonparallel to the viewing axis.
+
+    Returns
+    -------
+    Camera
+        A detector with physical edges, basis vectors and a finite ray per pixel.
+
+    See Also
+    --------
+    project_grid : Integrate a gridded field on this detector.
+    pynbodyext.viz.scene : Choose a representation before rendering.
+
+    Notes
+    -----
+    For unit normal n, horizontal h is the normalized cross product
+    north × n and vertical v = n × h. Pixel widths equal span divided by
+    pixel count. The detector is centred at zero in its own coordinates.
+
+    Examples
+    --------
+    >>> from pynbodyext.properties import Camera
+    >>> cam = Camera([0, 0, 0], [0, 0, 1], (4, 2), 8, (8, 2))
+    >>> tuple(len(edge) for edge in cam.edges)
+    (9, 3)
     """
 
     axes: ClassVar[tuple[str, str]] = ("horizontal", "vertical")

@@ -95,6 +95,45 @@ def conditional_distribution(
 
     Supply the separately summed numerator (e.g. sum of mass times velocity)
     to get both cumulative weighted means. The denominator is values.
+
+    Parameters
+    ----------
+    values : array-like
+        Finite nonnegative additive weights, such as total mass per cell.
+    axis : int or str
+        Dimension to normalize, or an axis name on a binned array.
+    edges : array-like, optional
+        Increasing bin boundaries for unlabelled input.
+    threshold : scalar, optional
+        A matched boundary in physical axis units.
+    per_dex : bool, optional
+        Divide by logarithmic width. Requires strictly positive edges.
+    numerator : array-like, optional
+        Aligned additive sums, zero wherever values is zero.
+
+    Returns
+    -------
+    dict
+        Fractions, densities, totals and two inclusive cumulative distributions.
+        A supplied numerator adds forward_mean and reverse_mean.
+
+    See Also
+    --------
+    ConditionalDistribution : Apply the normalization to a planned bin field.
+
+    Notes
+    -----
+    At fixed other indices let W = sum_i w_i. Then p_i = w_i/W and
+    density_i = p_i / (edge[i+1] - edge[i]), using log10 edges per dex.
+    A cumulative mean divides accumulated numerator by accumulated weight.
+    Zero denominators yield NaN.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from pynbodyext.properties import conditional_distribution
+    >>> d = conditional_distribution([1, 3], 0, [0, 1, 4])
+    >>> np.testing.assert_allclose(d["density"], [0.25, 0.25])
     """
     w, wunit = _additive(values)
     if np.any(w < 0) or not isinstance(per_dex, bool):
@@ -148,7 +187,52 @@ def conditional_distribution(
 
 @dataclass(frozen=True)
 class Conditional(Post["SavedBins", dict[str, Any]], name="conditional"):
-    """Normalize additive grid columns. Empty cells require their aligned counts."""
+    """Normalize additive columns along one axis of a detached grid.
+
+    Parameters
+    ----------
+    axis : int or str
+        Dimension index or bin alias to normalize.
+    field : str, default "mass.sum"
+        Nonnegative additive weights per cell.
+    threshold : scalar, optional
+        Physical bin boundary for the fraction at or above the threshold.
+    per_dex : bool, default False
+        Divide by log10 width instead of linear width. Requires positive edges.
+    numerator : str, optional
+        Aligned sum for cumulative means, zero wherever the weight is zero.
+
+    Returns
+    -------
+    dict
+        Applying to SavedBins gives fraction, density, total and inclusive
+        cumulative fractions. A numerator adds forward_mean and reverse_mean.
+
+    See Also
+    --------
+    conditional_distribution : Normalize an array with explicit edges.
+
+    Notes
+    -----
+    At fixed other indices each fraction is w_i / sum(w). Density divides this
+    fraction by the chosen bin width. Empty cells are identified by the required
+    count column. A zero total gives undefined fractions. Means and other
+    nonadditive fields cannot serve as weights.
+
+    Examples
+    --------
+    Use a stellar snapshot sim at x = [0.25, 0.75, 1.5] kpc with y = z = 0.5 kpc
+    and masses [1, 3, 5] Msol.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins.conditional import Conditional
+    >>> from pynbodyext.calculate import Bin1D
+    >>> x = Bin1D("x", edges=[0, 1, 2])
+    >>> grid = x(sim)
+    >>> saved = grid.select("mass.sum", "count")
+    >>> out = Conditional("x").apply(saved)
+    >>> np.testing.assert_allclose(out["fraction"], [4 / 9, 5 / 9])
+    """
 
     axis: int | str
     field: str = "mass.sum"

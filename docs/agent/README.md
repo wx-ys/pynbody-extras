@@ -3,7 +3,9 @@
 [简体中文](README.zh-CN.md) · [Package map](../../pynbodyext/README.md) · [Stellar-bar pilot](bars.md)
 
 Start with [`pynbodyext.disclose()`](disclosure.md) in the installed package. Browse the
-[five actions](actions.md) and request a single section at a time.
+[five actions](actions.md) and request a single section at a time. Explore the
+[seven worked analyses](workflows.md) through `disclose("measure/gas", section="Workflow")`
+or request a single definition with `disclose("measure/gas/flows", section="Definition")`.
 
 Start from the quantity, the available data and the intended reference frame. Follow one branch.
 If two methods measure different physical quantities, resolve that choice before writing code.

@@ -44,6 +44,33 @@ notes = disclose(entry, section="Notes")["content"]
 
 窗口估计需要恒星的位置、质量和速度。检查居中、正视、静止系和单位一致性，再核对 `detected`、`reason` 及转速是否有限。已保存的径向剖面可以用于另一种峰值环估计，具体限制见 `measure/bars/peak/profile` 和 `registry/posts/profile.bar`。两者对应不同估计量。路径列出所需证据，无法确认实际输入是否满足要求。
 
+## 按科学专题查找
+
+在 `measure` 下选择一个专题。七个专题的查询方式相同。在专题层读取[组合工作流](workflows.zh-CN.md)，或进入其下的测量分支查看具体方法。
+
+```python
+from pynbodyext import disclose
+
+task = "measure/gas/flows"
+route = disclose(task, lang="zh-CN")
+entry = route["details"]["entry"]
+formula = disclose(task, section="Definition")["content"]
+example = disclose(task, section="Example")["content"]
+workflow = disclose("measure/gas", section="Workflow", lang="zh-CN")["content"]
+```
+
+此处推荐的入口是 `pynbodyext.properties.RadialMassFlux`。先核对 `details` 中的 `requires` 和 `check`，再用 `disclose(entry)` 查看签名。如果目标是分相输运，还需比较同一分支的其他子项。[分支清单](topics.json)给出建议起点。只有 `measure/bars` 额外提供按目标和输入类型细分的选择矩阵。
+
+| 分支节名 | 关联的 API 文档 |
+| --- | --- |
+| `Inputs` | `Parameters` 给出构造或调用参数。粒子字段要求另见 `details` 和 `Definition`。 |
+| `Definition` | `Notes` 中的定义、算法与适用范围 |
+| `Output` | `Returns` 中的测量结果 |
+| `Composition` | `See Also` 中可以衔接的操作 |
+| `Example` | `Examples` 中的预载输入、调用和结果检查 |
+
+关联章节返回原始的 `entry` 和 `source_section`。专题概览和组合流程提供中英双语，API 章节返回 `lang="en"`。`compose` 下的输入准备、流水线、分箱、观测和回放也提供相同链接。`derive`、`calculator`、`native` 的 `Example` 保留原有行动示例，用 `Worked example` 读对应的 API 示例。
+
 ## 按需读取细节
 
 组合测量可从 `compose/prepare`、`compose/pipeline`、`compose/bins`、`compose/observe` 或 `compose/replay` 进入。类概览将方法放在单独的子节点中，展开即可看到包括继承成员在内的可用方法和属性。

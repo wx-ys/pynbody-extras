@@ -34,4 +34,6 @@
 [FourierModes 类](../../pynbodyext/properties/bars.py)区分粒子输入与构造选项。[bar_structure](../../pynbodyext/calculate/bins/_bars.py)展示离线函数的写法。[DehnenResult](../../pynbodyext/properties/bar_pattern_speed.py)展示可选属性。[GridProfiles.bar](../../pynbodyext/calculate/bins/profiles.py)展示实例方法。[文档示例测试](../../tests/test_bar_docstrings.py)使用八颗恒星和 `rings`。[高阶工作流](bars.zh-CN.md#verify)使用另一份样本。
 
 十个试点对象会对照实际签名或字段注解检查名称、检查章节，并逐条执行示例，不允许跳过。[科学测试](../../tests/test_stellar_bars_example.py)核对数值意义。
-试点以外的[清单](inventory.csv)只报告覆盖情况。逐类迁移时按角色落实规范，配套样本和数值断言。章节数量无法证明公式正确或示例可运行。
+[包级检查](../../tests/test_package_docstring_contracts.py)还覆盖 properties 索引中的每个名称、运行记录的字段说明以及所有导出类和函数的摘要与示例。对于引擎创建的类型，用实际调用方展示如何查看它的作用。示例需要预先加载快照、结果或会话时应明确说明。
+
+新增测量分支时，在 [topics.json](topics.json) 中写入双语入口和输入检查。把计算定义与适用范围放在实现该方法的 API 的 Notes 中，在 See Also 里指明可衔接的上下游操作。专题读取时复用这些段落。Examples 中给出公开导入方式、物理假设和可核对的输出。需要预载输入时，在 `tests/test_science_docs_*.py` 内同时验证样本和示例。[跨分支组合示例](workflows.zh-CN.md)须可独立运行，双语代码一致。[专题测试](../../tests/test_topic_disclosure.py)沿安装包的引用读取并执行组合。覆盖率本身无法证明科学有效性。

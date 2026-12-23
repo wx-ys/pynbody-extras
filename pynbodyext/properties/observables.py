@@ -30,6 +30,10 @@ __all__ = ["GasProjection", "gas_projection_image"]
 class GasProjection(PropertyBase[dict[str, Any]]):
     """Project optically thin gas onto two physical Cartesian axes.
 
+    Select gas with positive density, physical number densities and temperature.
+    Choose the line of sight and subtract the systemic velocity before measuring
+    the kinetic SZ signal.
+
     Parameters
     ----------
     bins : BinND
@@ -54,12 +58,17 @@ class GasProjection(PropertyBase[dict[str, Any]]):
     Returns
     -------
     dict
+        .run(sim).value contains the following measurements.
         Maps have shape (nx, ny) in bin order. The result includes count,
         pixel_area in kpc^2, x_edges and y_edges in kpc and the original
         x_axis, y_axis and los_axis coordinate names. SZ maps are
         dimensionless optical_depth, compton_y and ksz_delta_t_over_t.
         X-ray maps are xray_luminosity in erg/s and intrinsic
         xray_surface_brightness in erg/s/cm^2/sr.
+
+    See Also
+    --------
+    gas_aperture : Integrate the stored signal over a physical aperture.
 
     Notes
     -----
@@ -74,10 +83,13 @@ class GasProjection(PropertyBase[dict[str, Any]]):
 
     Examples
     --------
-    >>> from pynbodyext.calculate import Bin1D
-    >>> bins = Bin1D("x", edges=[0, 1, 3]) @ Bin1D("y", edges=[0, 2, 4])
-    >>> measure = GasProjection(bins, xray_coefficient_field="band_0p5_2_keV")
-    >>> image = gas_projection_image(measure(sim.gas), "compton_y")  # doctest: +SKIP
+    Use gas at x = 0.5 and 1.5 kpc, y = 0.5 kpc, with opposite z velocities of -10
+    and 10 km/s. The xy bin plan sky has edges [0, 1, 2] and [0, 1] kpc.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import GasProjection
+    >>> maps = GasProjection(sky)(gas)
+    >>> np.testing.assert_array_equal(np.sign(maps["ksz_delta_t_over_t"][:, 0]), [1, -1])
     """
 
     signature_name = "pynbodyext.properties.GasProjection"
@@ -108,7 +120,36 @@ class GasProjection(PropertyBase[dict[str, Any]]):
 def gas_projection_image(result: Mapping[str, Any], field: str) -> "ImageData":
     """Turn a live or stored GasProjection map into a physical image.
 
+    Parameters
+    ----------
+    result : mapping
+        Projected map with named fields and physical bin edges.
+    field : str
+        Name of the two-dimensional quantity to display.
+
+    Returns
+    -------
+    ImageData
+        Image with shape (ny, nx) retaining the selected field units.
+
+    See Also
+    --------
+    GasProjection : Calculate the underlying gas maps.
+
+    Notes
+    -----
     The named field is transposed from bin order to image rows and columns.
     Both axes retain their physical edges in kpc, including nonuniform grids.
+
+    Examples
+    --------
+    Use gas at x = 0.5 and 1.5 kpc, y = 0.5 kpc, with opposite z velocities of -10
+    and 10 km/s. The xy bin plan sky has edges [0, 1, 2] and [0, 1] kpc.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import gas_projection_image, GasProjection
+    >>> maps = GasProjection(sky)(gas)
+    >>> image = gas_projection_image(maps, "ksz_delta_t_over_t")
+    >>> np.testing.assert_array_equal(np.sign(image.data), [[1, -1]])
     """
     return projection_image(result, field)

@@ -270,18 +270,37 @@ def _composite(
 class TransferFunction:
     """An immutable sum of gas emission, grey absorption and stellar dust extinction.
 
+    Attributes
+    ----------
+    _layers : tuple[_Layer | _DustLayer, ...], default ()
+        Immutable layer sequence. Start empty and use the public builders.
+
+    See Also
+    --------
+    render : Integrate the transfer prescription through a Cartesian grid.
+
+    Notes
+    -----
     Each builder returns a new transfer function. Supply field thresholds as
     numbers in the input units or as pynbody quantities such as "100 km s^-1".
     Colors are Matplotlib names or RGB triples in [0, 1]. Emission strengths are
     linear RGB per kpc. Supply both weight_field and a positive reference to
     multiply the emission by their ratio. These are illustrative coefficients.
 
+    For a constant segment of length L with extinction k and emission per unit
+    length j, the emitted contribution is j times (1 - exp(-k L))/k, approaching j
+    L for zero extinction. Gas attenuation and wavelength-dependent stellar
+    extinction can differ.
+
     Examples
     --------
+    Inspect required fields before measuring a temperature-selected emitter with
+    dust.
+
+    >>> from pynbodyext.imaging.volume import TransferFunction
     >>> tf = TransferFunction().gaussian("temp", center="1e6 K", sigma=0.3, log=True, color="orange")
     >>> tf = tf.opacity("rho", reference="1e7 Msol kpc^-3", strength=0.5)
-    >>> tf.fields
-    ('temp', 'rho')
+    >>> assert tf.fields == ("temp", "rho")
     """
 
     _layers: tuple[_Layer | _DustLayer, ...] = ()

@@ -78,6 +78,16 @@ def dataclass_calc(
     The decorator installs dynamic parameter metadata and default signature /
     dependency hooks from fields declared with :class:`Param`. The decorated class must still
     implement the appropriate compute or role-specific hooks to be functional.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> from pynbodyext.calculate import PropertyBase, dataclass_calc
+    >>> @dataclass_calc
+    ... class ParticleCount(PropertyBase[int]):
+    ...     def calculate(self, sim, params=None):
+    ...         return len(sim)
+    >>> assert ParticleCount()(pynbody.new(3)) == 3
     """
 
     def wrap(raw_cls: type[TCalc]) -> type[TCalc]:

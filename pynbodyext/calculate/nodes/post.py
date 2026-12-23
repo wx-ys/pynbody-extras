@@ -56,7 +56,34 @@ def _settings(op: Any) -> dict[str, Any]:
 
 
 class Post(Generic[In, Out], ABC):
-    """A frozen dataclass operation. Bind with op(calculator) or evaluate with op.apply(value)."""
+    """Transform a public value directly or bind the operation to its source.
+
+    Attributes
+    ----------
+    name : str
+        Registered name for the operation.
+    family : str
+        Namespace grouping compatible upstream values.
+    version : int
+        Operation version required for replay.
+    operation_id : str
+        Qualified operation identity.
+
+    See Also
+    --------
+    BoundPost : Retain an operation in a calculator graph.
+
+    Notes
+    -----
+    Implement `process(value)` on a frozen dataclass. Use `op.apply(value)`
+    for detached data and `op(calculator)` to resolve the input at run time.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate import Post
+    >>> from pynbodyext.calculate.bins.volumes import AsVolume
+    >>> assert Post.available()["as_volume"] is AsVolume
+    """
 
     name: ClassVar[str]
     version: ClassVar[int]
@@ -111,7 +138,32 @@ class Post(Generic[In, Out], ABC):
 
 @PostprocessorBase.dataclass
 class BoundPost(PostprocessorBase[Out], Generic[Out]):
-    """Replayable binding. The stored identity never imports a plugin by name."""
+    """Apply a versioned, registered operation to a calculator's public value.
+
+    Attributes
+    ----------
+    operation : str
+        Registered operation identity.
+    version : int
+        Required implementation version.
+
+    See Also
+    --------
+    Post : Bind an operation by calling it on a calculator.
+
+    Notes
+    -----
+    Read the saved arguments through `settings`. Replay resolves the name
+    and version from the registry, so register custom operations first.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate import Bin1D, BoundPost
+    >>> from pynbodyext.calculate.bins.volumes import AsVolume
+    >>> x, y, z = (Bin1D(axis, edges=[0, 1]) for axis in "xyz")
+    >>> plan = AsVolume()((x @ y @ z)["mass.sum"])
+    >>> assert isinstance(plan, BoundPost) and plan.operation == "value.as_volume"
+    """
 
     signature_name = "pynbodyext.calculate.BoundPost"
     operation: str

@@ -106,6 +106,35 @@ class SelectionSpec:
     cross-block reordering is rejected, never sorted. A family must exist in
     the loaded root. Filters use the existing stable, constructible CalculatorSignature;
     scoped transforms are excluded so selection uses original coordinates.
+
+    Parameters
+    ----------
+    _text : str
+        Canonical versioned JSON. Prefer the indices, family, filter or from_json
+        constructors.
+
+    Returns
+    -------
+    SelectionSpec
+        Replay definition independent of a live particle mask.
+
+    See Also
+    --------
+    AnalysisRepository.register_selection : Register a definition against a loaded root.
+    LoadedInput : Supply a validated input to materialize.
+
+    Notes
+    -----
+    Index bounds and family ordering depend on the loaded snapshot. A serializable
+    definition alone cannot verify that the same particles are present in a later file.
+
+    Examples
+    --------
+    >>> from pynbodyext.orm import SelectionSpec
+    >>> chosen = [1, 0, 1]
+    >>> selection = SelectionSpec.indices(chosen)
+    >>> chosen.clear()
+    >>> assert SelectionSpec.from_json(selection.to_json()) == SelectionSpec.indices([1, 0, 1])
     """
 
     _text: str

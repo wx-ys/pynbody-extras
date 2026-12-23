@@ -22,11 +22,41 @@ __all__ = ["AssemblyHistory", "FirstCrossing", "InfallHistory", "assembly_histor
 class FirstCrossing:
     """Last observation before the target is met and first detection.
 
+    Attributes
+    ----------
+    snapshots : tuple
+        Lower and upper snapshot numbers, None for each unavailable bound.
+    bounds_gyr : tuple
+        Matching cosmic times in Gyr with the same missing endpoints.
+    refs : tuple
+        Original result receipts at the bounds, None where unavailable.
+    reason : str or None
+        Censoring or missing observation that prevents a resolved bracket.
+
+    See Also
+    --------
+    assembly_history : Bracket the first mass threshold.
+    first_infall : Bracket the first inward aperture crossing.
+
+    Notes
+    -----
+    Treat each finite time as an observation endpoint. Two endpoints constrain an interval
+    without determining a crossing instant.
+
     A resolved transition has two snapshots and no reason. An initial
     detection (left_censored) has only an upper bound. A complete series
     with no detection (right_censored) gives only a lower bound. A gap
     before detection may hide an earlier crossing, so only an observed
     upper bound can be retained. Receipts follow the same endpoint order.
+
+    Examples
+    --------
+    Take a branch table named branch with masses M of 1, 3, 6, 6, 1 Msol
+    at outputs 1 through 5, with their cosmic time mapping times.
+
+    >>> from pynbodyext.properties import assembly_history
+    >>> crossing = assembly_history(branch, "M", times_gyr=times, fraction=0.1).assembly
+    >>> assert crossing.snapshots == (None, 1) and crossing.reason == "left_censored"
     """
 
     snapshots: tuple[int | None, int | None]
@@ -39,10 +69,47 @@ class FirstCrossing:
 class AssemblyHistory:
     """First observed mass peak and the first attainment of a fraction of it.
 
+    Attributes
+    ----------
+    fraction : float
+        Requested fraction of peak mass.
+    assembly : FirstCrossing
+        First attainment of the target mass, with censoring status.
+    peak : tuple or None
+        Snapshot and catalogue subhalo at the observed peak if available.
+    peak_time_gyr : float or None
+        Cosmic time at peak in Gyr.
+    peak_mass : SimArray or None
+        Largest observed mass in Msol.
+    peak_ref : SavedResultRef or None
+        Receipt for the peak mass measurement.
+    at_peak : dict
+        Requested study cells by label at the peak.
+    coverage_reason : str or None
+        First coverage issue on the branch, absent for complete coverage.
+
+    See Also
+    --------
+    assembly_history : Measure the peak and threshold on a detached branch.
+
+    Notes
+    -----
+    The reference mass is the largest observed value. Stripping can leave the final mass well
+    below the reference.
+
     The peak uses available observations. coverage_reason identifies the
     first interruption anywhere on the branch, including after assembly.
     at_peak preserves each requested StudyCell with its original units,
     status and pinned receipt.
+
+    Examples
+    --------
+    Take a branch table named branch with masses M of 1, 3, 6, 6, 1 Msol
+    at outputs 1 through 5, with their cosmic time mapping times.
+
+    >>> from pynbodyext.properties import assembly_history
+    >>> history = assembly_history(branch, "M", times_gyr=times)
+    >>> assert float(history.peak_mass) == 6 and history.peak[0] == 3
     """
 
     fraction: float
@@ -59,9 +126,48 @@ class AssemblyHistory:
 class InfallHistory:
     """First observed entries at two nested radii for one particle query.
 
+    Attributes
+    ----------
+    particle_id : int
+        Identifier of the tracked particle.
+    query_index : int
+        Zero-based row in the query, distinguishing repeated IDs.
+    outer : FirstCrossing
+        First outer aperture entry.
+    inner : FirstCrossing
+        First entry into the smaller aperture.
+    delay_bounds_gyr : tuple or None
+        Lower and upper transit times in Gyr when both entries are resolved.
+    tmax_k : float or None
+        Eligible pre-entry temperature maximum in K.
+    tmax_snapshot : int or None
+        Snapshot of that maximum.
+    tmax_time_gyr : float or None
+        Cosmic time at that maximum in Gyr.
+    tmax_ref : SavedResultRef or None
+        Pinned receipt for the hottest eligible sample, if available.
+
+    See Also
+    --------
+    first_infall : Search particle tracks for the two entries.
+
+    Notes
+    -----
+    First entry uses a strict radius cut, so a sample exactly on a surface can supply the
+    outside endpoint.
+
     tmax_k is the maximum sampled temperature before the outer entry.
     It and its coordinates are absent for an unresolved outer entry or
     when no eligible temperature was measured.
+
+    Examples
+    --------
+    Use tracks named infall with first-query radii 10, 8, 4, 3, 2 kpc
+    at snapshots 1 to 5 and corresponding times in the mapping times.
+
+    >>> from pynbodyext.properties import first_infall
+    >>> record = first_infall(infall, 10, times_gyr=times, inner_fraction=0.5)[0]
+    >>> assert record.delay_bounds_gyr[0] == 0 and record.tmax_k is None
     """
 
     particle_id: int
@@ -153,6 +259,36 @@ def assembly_history(
 ) -> AssemblyHistory:
     """Bracket the first time the main branch reaches a fraction of its observed peak mass.
 
+    Parameters
+    ----------
+    table : StudyTable
+        Detached branch with chronological snapshot numbers.
+    label : str
+        Column containing comparable scalar masses.
+    times_gyr : mapping
+        Snapshot numbers to increasing cosmic times in Gyr.
+    fraction : float
+        Fraction of the observed maximum in (0, 1], default 0.5.
+    at_peak : sequence of str, optional
+        Additional columns whose cells to retain at the earliest maximum.
+    max_snapshot_gap : int or None
+        Largest allowed separation of successive snapshot numbers, default one.
+
+    Returns
+    -------
+    AssemblyHistory
+        Observed peak key, mass and cosmic time, first assembly bracket, coverage reason and
+        retained cells. A censored bracket can lack an endpoint.
+
+    See Also
+    --------
+    threshold_crossings : Test a fixed scalar threshold along the same branch.
+
+    Notes
+    -----
+    Find the earliest measured M(t) >= fraction * max(M). A gap can hide both an earlier
+    crossing and a larger peak.
+
     Supply a scalar mass column and cosmic times by snapshot in Gyr.
     The target fraction lies in (0, 1]. Ties use the earliest measurement.
     Missing observations and snapshot gaps flag incomplete coverage. Set
@@ -161,6 +297,16 @@ def assembly_history(
 
     This measures mass assembled on the branch, including accreted mass.
     The formation times of the member stars are a separate observable.
+
+    Examples
+    --------
+    Use a preloaded branch with masses 1, 3, 6, 6, 1 Msol at snapshots
+    1 through 5 and a matching cosmic time mapping called times.
+
+    >>> from pynbodyext.properties import assembly_history
+    >>> result = assembly_history(branch, "M", times_gyr=times)
+    >>> assert result.peak[0] == 3
+    >>> assert result.assembly.snapshots == (1, 2)
     """
     fraction = _measurement(fraction, "1", "fraction")
     if not 0 < fraction <= 1:
@@ -228,6 +374,36 @@ def first_infall(
 ) -> tuple[InfallHistory, ...]:
     """Bracket first entries inside a spherical aperture and its inner fraction.
 
+    Parameters
+    ----------
+    tracks : ParticleTrajectories
+        Halo-centered particle samples.
+    radius_kpc : float or mapping
+        Physical outer aperture by snapshot or a fixed size.
+    times_gyr : mapping
+        Cosmic time at each snapshot.
+    inner_fraction : float, optional
+        Ratio of inner to outer aperture radius.
+    temperature_field : str, optional
+        Track field used for peak temperature in K.
+    sfr_field : str, optional
+        Star formation field used to reject active samples.
+    max_snapshot_gap : int or None, optional
+        Largest permitted snapshot increment.
+
+    Returns
+    -------
+    tuple of InfallHistory
+        Outer and inner brackets, delay bounds and optional thermal history per query.
+
+    See Also
+    --------
+    particle_trajectories : Assemble the ordered frames.
+
+    Notes
+    -----
+    Test r(t) < R(t) separately for each surface. Crossing times are interval censored.
+
     Pass tracks measured in the same halo frame, physical times by snapshot
     in Gyr, and a constant radius or one radius per snapshot in kpc. The
     inner radius is inner_fraction times the outer radius at each frame.
@@ -242,6 +418,15 @@ def first_infall(
     the first inside sample are eligible. Supplying a star formation rate
     field excludes samples with a positive rate. Temperature ties use the
     earliest frame. Results preserve the query order, including repetitions.
+
+    Examples
+    --------
+    Use tracks named infall at radii 10, 8, 4, 3, 2 kpc at outputs 1 to 5
+    and their cosmic times in the mapping times.
+
+    >>> from pynbodyext.properties import first_infall
+    >>> e = first_infall(infall, 10, times_gyr=times, inner_fraction=0.5)[0]
+    >>> assert e.outer.snapshots == (1, 2) and e.inner.snapshots == (2, 3)
     """
     fraction = _measurement(inner_fraction, "1", "inner_fraction")
     if not 0 < fraction < 1:

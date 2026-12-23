@@ -44,7 +44,30 @@ MIN_PREFIX = 8
 
 @dataclass(frozen=True, slots=True)
 class CatalogEntry:
-    """One catalogued calculator: its key, signature and optional label."""
+    """Associate a catalogue key with a calculator signature and optional label.
+
+    Attributes
+    ----------
+    key : str
+        Lookup key for this calculator.
+    signature : CalculatorSignature
+        Structured calculator description used to identify the recipe.
+    label : str or None
+        Optional display label.
+
+    See Also
+    --------
+    SignatureCatalog : Find other recorded calculations.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate import SignatureCatalog
+    >>> from pynbodyext.properties import ParamSum
+    >>> catalog = SignatureCatalog()
+    >>> key = catalog.add(ParamSum("mass"), label="total")
+    >>> item = catalog.entry("total")
+    >>> assert item.key == item.signature.hash == key and item.label == "total"
+    """
 
     key: str
     signature: CalculatorSignature
@@ -63,6 +86,15 @@ class SignatureCatalog(InfoView):
     least eight characters (the short hashes shown in cards and reports), or by
     its label.  Adding the same calculator twice is harmless; giving one label to
     two different calculators is refused, because a label must name one thing.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate import SignatureCatalog
+    >>> from pynbodyext.properties import ParamSum
+    >>> catalog = SignatureCatalog()
+    >>> key = catalog.add(ParamSum("mass"), label="mass")
+    >>> restored = SignatureCatalog.from_json(catalog.to_json())
+    >>> assert restored.calculator("mass").to_signature().hash == key
     """
 
     def __init__(self) -> None:

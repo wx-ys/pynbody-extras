@@ -50,10 +50,38 @@ def iter_particle_chunks(
 ) -> Iterator[_Chunk]:
     """Yield aligned rows of the requested columns in selection order.
 
+    Parameters
+    ----------
+    source : snapshot or mapping
+        Aligned particle columns.
+    fields : iterable of str
+        Source names to select.
+    chunk_size : int, optional
+        Maximum rows per piece.
+
+    Yields
+    ------
+    dict
+        Aligned field slices.
+
+    See Also
+    --------
+    chunked_profile : Accumulate totals from successive chunks.
+
+    Notes
+    -----
+    Block boundaries preserve particle order and carry no spatial meaning.
+
     Accept a snapshot, a selection, or a mapping of sliceable columns.
     Memory for the reductions scales with block size and bin count. Pynbody
     may still load a whole source field or derive a global quantity. Use
     iter_hdf5_particles when reads themselves must be bounded.
+
+    Examples
+    --------
+    >>> from pynbodyext.properties import iter_particle_chunks
+    >>> blocks = list(iter_particle_chunks({"x": [1, 2, 3]}, ["x"], chunk_size=2))
+    >>> assert len(blocks) == 2 and len(blocks[-1]["x"]) == 1
     """
     check_integer(chunk_size, "chunk_size")
     names = _names(fields)
@@ -95,11 +123,47 @@ def iter_hdf5_particles(
 ) -> Iterator[_Chunk]:
     """Read only the requested datasets, sequentially from each HDF5 shard.
 
+    Parameters
+    ----------
+    paths : path or iterable
+        Ordered HDF5 shards.
+    datasets : mapping
+        Column names mapped to datasets or components.
+    field_units : mapping
+        Unit for each raw column.
+    chunk_size : int, optional
+        Row limit per block.
+    conversion_context : mapping, optional
+        Scale factors for conversion.
+
+    Yields
+    ------
+    dict
+        Selected column data with units.
+
+    See Also
+    --------
+    iter_arepo_particles : Apply AREPO format conventions.
+
+    Notes
+    -----
+    An incorrect value of h rescales masses proportional to h⁻¹ across every chunk.
+
     Map public names to dataset paths or (path, zero-based component)
     pairs. Explicitly specify every raw unit, including '1' for a pure
     number. For cosmological units pass the common scale factors (a, h)
     of this snapshot. A shard must have matching row counts. No joins,
     derived fields, mass-table substitutions or source sorting are done.
+
+    Examples
+    --------
+    Use an HDF5 path snapshot containing four gas masses in 10¹⁰ Msol/h.
+
+    >>> from pynbodyext.properties import iter_hdf5_particles
+    >>> blocks = iter_hdf5_particles(snapshot, {"mass": "PartType0/Masses"},
+    ...     field_units={"mass": "1e10 Msol h^-1"}, chunk_size=2,
+    ...     conversion_context={"h": 0.5, "a": 0.25})
+    >>> assert [len(b["mass"]) for b in blocks] == [2, 2]
     """
     import h5py
 
@@ -274,6 +338,34 @@ def chunked_profile(
 ) -> dict[str, Any]:
     """Consume a single pass of aligned particle blocks on fixed bin edges.
 
+    Parameters
+    ----------
+    chunks : iterable of mappings
+        Aligned coordinate and value blocks in a shared frame.
+    axes : mapping
+        Coordinate names to fixed increasing boundaries in output order.
+    fields : sequence of str, optional
+        Scalar or vector names for moment estimates. Empty by default.
+    weight_field : str, optional
+        Nonnegative weight column for moments. Omit for equal weights.
+    include_rightmost : bool
+        Include the final upper edge by default.
+
+    Returns
+    -------
+    dict
+        Axes, edges, count and per-field statistics on the shared grid. Vector components follow the
+        bin dimensions. Means retain field units and variances have squared units.
+
+    See Also
+    --------
+    iter_particle_chunks : Produce aligned blocks from columns or a snapshot.
+
+    Notes
+    -----
+    The weighted population mean is sum(w*x)/sum(w). Merging centered moments keeps
+    between-block differences even when each block is individually constant.
+
     Each block maps column names to real arrays. An empty input should yield
     one zero-length block to specify its units and component counts. Axis
     names follow mapping order. Numeric edges use the first block's units
@@ -284,6 +376,16 @@ def chunked_profile(
     Variance divides by total weight. Mean, variance and standard deviation
     are undefined at zero weight. This stream does not store membership,
     compute quantiles or infer global boundaries.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from pynbodyext.properties import chunked_profile, iter_particle_chunks
+    >>> data = {"x": [0., 1.], "T": [2., 6.], "w": [1., 3.]}
+    >>> blocks = iter_particle_chunks(data, ("x", "T", "w"), chunk_size=1)
+    >>> profile = chunked_profile(blocks, {"x": [0, 1]}, ["T"], weight_field="w")
+    >>> assert float(profile["fields"]["T"]["mean"][0]) == 5
+    >>> assert np.isclose(float(profile["fields"]["T"]["variance"][0]), 3)
     """
     specs = _specs(axes)
     names = _names(fields)
@@ -352,9 +454,47 @@ def _required(specs: _Axes, fields: tuple[str, ...], weight_field: str | None) -
 class ChunkedProfile(PropertyBase[dict[str, Any]]):
     """Apply chunked_profile on the selected snapshot with explicit edges.
 
+    Parameters
+    ----------
+    axes : mapping
+        Axis fields and ordered bin edges.
+    fields : sequence of str, optional
+        Particle columns to accumulate.
+    weight_field : str, optional
+        Weights for moments.
+    chunk_size : int, optional
+        Particle rows per block.
+    include_rightmost : bool, optional
+        Admit the final outer edge.
+
+    Returns
+    -------
+    dict
+        Evaluating on a snapshot gives counts and requested statistics in axis order.
+
+    See Also
+    --------
+    chunked_profile : Reduce a pre-existing particle stream.
+
+    Notes
+    -----
+    Counts add over blocks. A global mean requires accumulated weights across blocks.
+
     Supply an ordered mapping of axis names to fixed boundaries. Select and
     center the full snapshot before iterating over it. Use chunked_profile
     with iter_hdf5_particles for bounded reads of disk-backed columns.
+
+    Examples
+    --------
+    Use a gas snapshot named gas with two particles on the x axis at
+    0 and 1 kpc. Their masses are 1 and 2 Msol, temperatures 10000 K,
+    densities equal, x velocities +3 and -3 km/s and IDs consecutive.
+
+    The x field is stored in pc.
+
+    >>> from pynbodyext.properties import ChunkedProfile
+    >>> profile = ChunkedProfile({"x": [-500, 500, 1500]}, fields=("mass",))
+    >>> assert profile(gas)["count"].tolist() == [1, 1]
     """
 
     signature_name = "pynbodyext.properties.ChunkedProfile"

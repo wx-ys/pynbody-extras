@@ -19,7 +19,38 @@ __all__ = ["CenPos", "CenVel", "AngMomVec", "KappaRot", "KappaRotMean", "VirialR
 
 @PropertyBase.dataclass
 class CenPos(PropertyBase[SimArray | np.ndarray]):
-    """Center position property"""
+    """Locate the centre of the current particle selection.
+
+    Parameters
+    ----------
+    mode : {"ssc", "com", "pot", "hyb"}, default ssc
+        Shrinking sphere, centre of mass, minimum potential or hybrid centre.
+
+    Returns
+    -------
+    SimArray or ndarray
+        ``.run(sim).value`` returns three coordinates in position units.
+
+    See Also
+    --------
+    CenVel : Determine the velocity of the same selection.
+
+    Notes
+    -----
+    Unwrap periodic positions first. The centre of mass is sum(m x)/sum(m)
+    and requires a nonzero mass sum. Potential centring reads phi and
+    selects the first minimum. The remaining modes call pynbody's shrinking
+    sphere and hybrid routines. The hybrid search uses a 5 kpc aperture.
+
+    Examples
+    --------
+    Let stars have opposite equal-mass pairs about the origin.
+
+    >>> from pynbodyext.properties import CenPos
+    >>> import numpy as np
+    >>> centre = CenPos("com")(stars)
+    >>> assert np.allclose(centre, 0)
+    """
 
     signature_name = "pynbodyext.properties.CenPos"
 
@@ -48,7 +79,37 @@ class CenPos(PropertyBase[SimArray | np.ndarray]):
 
 @PropertyBase.dataclass
 class CenVel(PropertyBase[SimArray]):
-    """Center velocity property"""
+    """Measure the mass-weighted velocity of a particle selection.
+
+    Parameters
+    ----------
+    mode : {"com"}, default com
+        Use the mass-weighted mean of the selected velocities.
+
+    Returns
+    -------
+    SimArray
+        ``.run(sim).value`` returns three components in velocity units.
+
+    See Also
+    --------
+    CenPos : Locate the spatial centre separately.
+
+    Notes
+    -----
+    Compute sum(m v)/sum(m) on the current view, requiring nonzero total
+    mass. To measure the velocity of a core, restrict the input first.
+    The calculator leaves the original velocities unchanged.
+
+    Examples
+    --------
+    For equal-mass star pairs with opposite velocities, check the bulk motion.
+
+    >>> from pynbodyext.properties import CenVel
+    >>> import numpy as np
+    >>> bulk = CenVel()(stars)
+    >>> assert np.allclose(bulk, 0)
+    """
 
     signature_name = "pynbodyext.properties.CenVel"
 
@@ -70,7 +131,31 @@ class CenVel(PropertyBase[SimArray]):
 
 @PropertyBase.dataclass
 class AngMomVec(PropertyBase[SimArray]):
-    """Angular momentum vector property"""
+    """Sum particle angular momenta about the active origin.
+
+    Returns
+    -------
+    SimArray
+        ``.run(sim).value`` returns an xyz vector in mass times length times speed.
+
+    See Also
+    --------
+    SpinProfile : Measure misalignment or counterrotation.
+
+    Notes
+    -----
+    Compute sum(m r cross v) from mass, pos and vel. Centre and subtract
+    bulk motion first. Empty selections, zero spin and nonfinite results
+    raise ValueError because the orientation is undefined.
+
+    Examples
+    --------
+    Use centred prograde stars in the xy plane, with rest-frame velocities.
+
+    >>> from pynbodyext.properties import AngMomVec
+    >>> spin = AngMomVec()(stars)
+    >>> assert spin[2] > 0
+    """
 
     signature_name = "pynbodyext.properties.AngMomVec"
 
@@ -99,16 +184,37 @@ class AngMomVec(PropertyBase[SimArray]):
 
 @PropertyBase.dataclass
 class KappaRot(PropertyBase[float]):
-    """
-    Calculate the fraction of kinetic energy in ordered rotation.
+    """Calculate the fraction of kinetic energy in ordered rotation.
+
+    Returns
+    -------
+    float
+        ``.run(sim).value`` returns a dimensionless fraction of the total kinetic
+        energy.
+
+    See Also
+    --------
+    KappaCo : Restrict the numerator to prograde motion.
 
     Notes
     -----
-    The kappa_rot parameter is defined as in eq. (1) of Sales et al. (2010) [1]_.
+    For a centred, face-on sample with bulk motion removed, use
+    sum(m vcxy²/2) / sum(m ke) [1]_. Here ke is specific kinetic energy.
+    Both senses of rotation contribute. Empty inputs, nonpositive total
+    energy and nonfinite results raise ValueError.
 
     References
     ----------
     .. [1] Sales, L. V., et al. 2010, MNRAS, 409, 1541
+
+    Examples
+    --------
+    For stars on circular orbits in the xy plane, use the rest frame.
+
+    >>> from pynbodyext.properties import KappaRot
+    >>> import numpy as np
+    >>> value = KappaRot()(stars)
+    >>> assert np.isclose(value, 1)
     """
 
     signature_name = "pynbodyext.properties.KappaRot"
@@ -137,12 +243,32 @@ class KappaRot(PropertyBase[float]):
 
 @PropertyBase.dataclass
 class KappaRotMean(PropertyBase[float]):
-    """
-    Calculate the mean of the ratio of rotational kinetic energy to total kinetic energy per particle.
+    """Average the azimuthal energy fraction over particles with equal weights.
+
+    Returns
+    -------
+    float
+        ``.run(sim).value`` returns the unweighted average of the individual
+        fractions.
+
+    See Also
+    --------
+    KappaRot : Use the ratio of energy sums.
 
     Notes
     -----
-    This is the mean of (0.5 * m * vcxy^2) / (m * ke) over given particles.
+    Use mean(vcxy²/(2 ke)) on a centred, face-on sample after subtracting
+    bulk motion. Here ke is specific kinetic energy. Each particle counts
+    equally regardless of mass. Zero-speed rows can make the mean undefined.
+
+    Examples
+    --------
+    Use stars on nonstationary circular orbits in the xy plane.
+
+    >>> from pynbodyext.properties import KappaRotMean
+    >>> import numpy as np
+    >>> value = KappaRotMean()(stars)
+    >>> assert np.isclose(value, 1)
     """
 
     signature_name = "pynbodyext.properties.KappaRotMean"
@@ -156,14 +282,39 @@ class KappaRotMean(PropertyBase[float]):
 
 @PropertyBase.dataclass
 class VirialRadius(PropertyBase[float]):
-    """Virial radius property
+    """Find the spherical overdensity radius of a centred halo.
 
     Parameters
     ----------
-    overdensity: float, default: 178.
+    overdensity : float, default: 178.
         Overdensity threshold for defining the virial radius.
-    rho_def: {"critical", "matter"}, default: "critical"
+    rho_def : {"critical", "matter"}, default: "critical"
         Whether the overdensity is relative to the critical density or the mean matter density.
+
+    Returns
+    -------
+    float
+        ``.run(sim).value`` returns a radius in the input position units.
+
+    See Also
+    --------
+    RotationCurve : Inspect the enclosed mass at fixed radii.
+
+    Notes
+    -----
+    pynbody searches for 3 M(<r)/(4 pi r³) equal to the threshold times
+    the reference density at the snapshot redshift. Supply cosmological
+    metadata, unit-bearing masses and positions, and sufficient radial
+    coverage. Changing the particle selection changes the enclosed mass.
+
+    Examples
+    --------
+    Use a centred z=0 sample in kpc with two 1e7 Msol stars each at 1 and 3 kpc.
+
+    >>> from pynbodyext.properties import VirialRadius
+    >>> stars.properties.update(a=1.0, h=0.7, omegaM0=0.3, omegaL0=0.7)
+    >>> radius = VirialRadius(overdensity=1000)(stars)
+    >>> assert 3 < radius < 6
     """
 
     signature_name = "pynbodyext.properties.VirialRadius"
@@ -181,16 +332,35 @@ class VirialRadius(PropertyBase[float]):
 
 @PropertyBase.dataclass
 class SpinParam(PropertyBase[float]):
-    """The spin parameter is defined as in eq. (5) of Bullock et al. (2001) [1]_.
+    """Measure the Bullock spin parameter of a centred halo.
+
+    Returns
+    -------
+    float
+        ``.run(sim).value`` returns the dimensionless spin magnitude.
+
+    See Also
+    --------
+    AngMomVec : Measure the dimensional angular momentum.
 
     Notes
     -----
-    This calculator assumes the halo has been centered on the coordinate
-    origin and its bulk velocity is zero.
+    Use pynbody's spin_parameter, |J| / sqrt(2 G M³ R), where M is the
+    total mass and R the maximum three-dimensional particle radius [1]_.
+    Centre and remove bulk velocity before measuring. The input selection
+    sets the halo boundary. Supply positive mass and nonzero extent.
 
     References
     ----------
     .. [1] Bullock, J. S., et al. 2001, MNRAS, 321, 559
+
+    Examples
+    --------
+    For centred stars on prograde circular orbits, check the sign of the result.
+
+    >>> from pynbodyext.properties import SpinParam
+    >>> spin = SpinParam()(stars)
+    >>> assert spin > 0
     """
 
     signature_name = "pynbodyext.properties.SpinParam"

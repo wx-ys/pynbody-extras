@@ -210,6 +210,30 @@ def leaf_deposit(
 ) -> dict[str, SimArray]:
     """Accumulate another particle field on existing leaves, without changing the tree.
 
+    Parameters
+    ----------
+    tree : mapping
+        LeafGrid result with physical geometry and leaf indices.
+    positions : array-like
+        Particle xyz positions in kpc with shape (N, 3).
+    values : array-like
+        One scalar or vector per particle.
+    weights : array-like, optional
+        Nonnegative scalar averaging weights of length N.
+    smooth : array-like, optional
+        Particle smoothing lengths in kpc for spline deposition.
+
+    Returns
+    -------
+    dict
+        Leaf values and either density per cubic kpc or the accumulated weight.
+
+    See Also
+    --------
+    leaf_sample : Query a field at arbitrary points.
+
+    Notes
+    -----
     Use (n, 3) positions and optional smoothing lengths in physical kpc.
     With nonnegative weights return the weighted mean and weight sum.
     Otherwise return totals and totals per volume. Empty means are NaN.
@@ -217,6 +241,16 @@ def leaf_deposit(
     use a volume-weighted cubic spline at leaf centers, normalized per
     particle. If no center is reached use CIC on uniformly refined trees
     and the containing leaf on mixed levels.
+
+    Examples
+    --------
+    Use two 1 Msol gas particles at (0.5, 0.5, 0.5) and (1.5, 0.5, 0.5) kpc.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import leaf_deposit, LeafGrid
+    >>> tree = LeafGrid([0] * 3, [2] * 3, max_particles=1)(gas)
+    >>> out = leaf_deposit(tree, gas["pos"], gas["mass"])
+    >>> np.testing.assert_allclose(out["values"].in_units("Msol"), tree["mass"])
     """
     xyz = _points(positions, 3)
     if xyz.ndim != 2 or np.ma.is_masked(positions):
@@ -240,6 +274,39 @@ def leaf_deposit(
 class LeafGrid(PropertyBase[dict[str, Any]]):
     """Deposit particles on a sparse octree spanning lower to upper in kpc.
 
+    Parameters
+    ----------
+    lower, upper : array-like
+        Opposite xyz corners in physical kpc.
+    max_particles : int, default 32
+        Refine cells exceeding this count until the depth limit.
+    max_depth : int, default 8
+        Maximum subdivision level, starting with root level zero.
+    min_depth : int, default 0
+        Refine all cells through this level.
+    max_leaves : int, default 1000000
+        Safety limit on the number of terminal cells.
+    fields : sequence of str, optional
+        Additional particle fields to average with mass weights.
+    periodic : bool, default False
+        Wrap positions into the root box.
+    method : {"ngp", "sph"}
+        Use geometric assignment (default) or normalized SPH deposits.
+    smooth_field : str, default "smooth"
+        SPH smoothing length h in position-compatible units.
+
+    Returns
+    -------
+    dict
+        .run(sim).value contains tree links and per-leaf geometry, mass (Msol),
+        volume (kpc³), density and optional mass-weighted fields.
+
+    See Also
+    --------
+    leaf_sample : Locate points in the same octree without loading particles.
+
+    Notes
+    -----
     Each internal node owns eight consecutive children in xyz C order.
     Node arrays parent, first_child and leaf_index use -1 for missing links.
     leaf_node maps leaf rows back to nodes. center, width, volume, level,
@@ -253,6 +320,16 @@ class LeafGrid(PropertyBase[dict[str, Any]]):
     count is geometric membership. mass and density are conservative NGP
     deposits or normalized center SPH deposits. Additional fields are mass
     weighted and undefined in zero-mass leaves. Filter or transform upstream.
+
+    Examples
+    --------
+    Use two 1 Msol gas particles at (0.5, 0.5, 0.5) and (1.5, 0.5, 0.5) kpc.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import LeafGrid
+    >>> tree = LeafGrid([0] * 3, [2] * 3, max_particles=1)(gas)
+    >>> np.testing.assert_allclose(tree["volume"].sum(), 8)
+    >>> np.testing.assert_allclose(tree["mass"].sum(), 2)
     """
 
     signature_name = "pynbodyext.properties.LeafGrid"
@@ -325,7 +402,43 @@ def _field(tree: _Grid, name: str) -> SimArray:
 
 
 def leaf_sample(tree: _Grid, points: Any, *, field: str = "density") -> dict[str, Any]:
-    """Look up containing leaves in xyz order. Outside yields index -1 and NaN."""
+    """Read the scalar or vector field of the leaf containing each point.
+
+    Parameters
+    ----------
+    tree : mapping
+        LeafGrid result with physical geometry and leaf indices.
+    points : array-like
+        Physical positions in kpc, shape (..., 3) with xyz last.
+    field : str, default "density"
+        Name of the quantity indexed by leaf.
+
+    Returns
+    -------
+    dict
+        Containing leaf index, inside and valid masks and values in the original
+        field units.
+
+    See Also
+    --------
+    sample_grid : Interpolate regular grid values instead.
+
+    Notes
+    -----
+    Each sample inherits its containing leaf value without interpolation. Outside
+    a nonperiodic tree the index is -1 and the value is NaN.
+
+    Examples
+    --------
+    Use two 1 Msol gas particles at (0.5, 0.5, 0.5) and (1.5, 0.5, 0.5) kpc.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import leaf_sample, LeafGrid
+    >>> tree = LeafGrid([0] * 3, [2] * 3, max_particles=1)(gas)
+    >>> out = leaf_sample(tree, [[0.5, 0.5, 0.5], [3, 3, 3]])
+    >>> np.testing.assert_allclose(out["values"], [1, np.nan])
+    >>> assert out["index"][1] == -1
+    """
     xyz = _points(points, 3)
     if np.ma.is_masked(points):
         raise ValueError("Supply unmasked points.")
@@ -405,8 +518,44 @@ def leaf_ray(
 ) -> dict[str, Any]:
     """Integrate along a finite segment through leaf cells, in traversal order.
 
+    Parameters
+    ----------
+    tree : mapping
+        LeafGrid result with physical geometry and leaf indices.
+    start, end : array-like
+        Distinct xyz endpoints in physical kpc.
+    field : str, default "density"
+        Name of the quantity indexed by leaf.
+    weight_field : str, optional
+        Leaf weight for moments along the path.
+
+    Returns
+    -------
+    dict
+        Leaf indices, traversed lengths in kpc, integral in field units times kpc,
+        moments and coverage.
+
+    See Also
+    --------
+    grid_ray : Integrate through a Cartesian grid.
+
+    Notes
+    -----
     Bare coordinates are physical kpc. Statistics and coverage follow grid_ray.
     Indices address leaf rows. Periodic segments keep their full displacement.
+
+    For each intersected leaf multiply its field value by the chord length before
+    summing.
+
+    Examples
+    --------
+    Use two 1 Msol gas particles at (0.5, 0.5, 0.5) and (1.5, 0.5, 0.5) kpc.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import leaf_ray, LeafGrid
+    >>> tree = LeafGrid([0] * 3, [2] * 3, max_particles=1)(gas)
+    >>> ray = leaf_ray(tree, [0, 0.5, 0.5], [2, 0.5, 0.5])
+    >>> np.testing.assert_allclose(ray["integral"].in_units("Msol kpc^-2"), 2)
     """
     data = _field(tree, field)
     weight = None if weight_field is None else _field(tree, weight_field)
@@ -434,9 +583,40 @@ def leaf_ray(
 def leaf_gradient(tree: _Grid, *, field: str = "density") -> dict[str, Any]:
     """Fit scalar or vector derivatives from finite face neighbors.
 
+    Parameters
+    ----------
+    tree : mapping
+        LeafGrid result with physical geometry and leaf indices.
+    field : str, default "density"
+        Name of the quantity indexed by leaf.
+
+    Returns
+    -------
+    dict
+        Per-leaf gradient in field units per kpc, with a valid mask for the
+        derivative fits.
+
+    See Also
+    --------
+    leaf_sample : Read the original field at specific locations.
+
+    Notes
+    -----
     Each row fits differences per unit separation with shared area weights.
     The last axis is the derivative along physical xyz. Missing cells and
     neighborhoods that do not span three dimensions give NaN gradients.
+
+    Examples
+    --------
+    Use two 1 Msol gas particles at (0.5, 0.5, 0.5) and (1.5, 0.5, 0.5) kpc.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import leaf_gradient, LeafGrid
+    >>> tree = LeafGrid([0] * 3, [2] * 3, max_particles=1)(gas)
+    >>> tree["height"] = tree["center"][:, 2]
+    >>> out = leaf_gradient(tree, field="height")
+    >>> np.testing.assert_allclose(out["gradient"][:, 2], 1)
+    >>> np.testing.assert_allclose(out["gradient"][:, :2], 0, atol=1e-14)
     """
     data = _field(tree, field)
     values = np.asarray(data, dtype=float).reshape(len(data), -1)

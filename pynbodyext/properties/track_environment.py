@@ -32,11 +32,60 @@ _PRESSURE = "dyn cm^-2"
 class TrajectoryEnvironment:
     """Field arrays ordered by snapshot, target query, then vector component.
 
+    Attributes
+    ----------
+    snapshots : tuple of int
+        Increasing output numbers.
+    ids : tuple of int
+        Query identifiers of the targets.
+    id_field : str
+        Identifier field of the tracks.
+    refs : tuple
+        Saved target measurement reference or None per frame.
+    present : ndarray
+        Target presence by snapshot and query.
+    method : str
+        Ambient field sampling method.
+    fields : dict
+        Physical gas properties in the requested units.
+    coverage : SimArray
+        Dimensionless sampling support by snapshot and query.
+    reasons : tuple
+        Per-sample cause of incomplete or unavailable ambient data, otherwise None.
+    relative_velocity : SimArray or None
+        Target minus ambient velocity in km/s when velocity is sampled.
+    ram_pressure : SimArray or None
+        Density times squared relative speed in dyn/cm² when both fields are sampled.
+    distance : SimArray or None
+        Nearest generator distance in kpc for nearest sampling.
+    generator_ids : tuple or None
+        Nearest generator ID per sample, with None for missing sites, only in nearest mode.
+
+    See Also
+    --------
+    trajectory_environment : Sample the gas around each tracked target.
+    phase_residence : Integrate exposure over valid intervals.
+
+    Notes
+    -----
+    Check target presence separately from ambient support. A present target can be outside the
+    measured gas volume.
+
     The original presence mask and receipts refer to tracked objects. For
     ambient measurements, reasons gives one status per snapshot and query.
     Coverage is the sum of volume-kernel weights for SPH, or one for a
     complete grid or nearest sample. No support gives zero and NaN fields.
     Partial grid samples have zero joint coverage but retain usable fields.
+
+    Examples
+    --------
+    Use the ParticleSample result frame for a target at the origin and
+    a gas snapshot gas with a generator at the origin.
+
+    >>> from pynbodyext.properties import particle_trajectories, trajectory_environment
+    >>> tracks = particle_trajectories({1: frame})
+    >>> env = trajectory_environment(tracks, {1: gas}, method="nearest")
+    >>> assert env.present[0, 0] and env.coverage[0, 0] == 1 and env.distance[0, 0] == 0
     """
 
     snapshots: tuple[int, ...]
@@ -162,6 +211,38 @@ def trajectory_environment(
 ) -> TrajectoryEnvironment:
     """Gather external gas fields for all present target positions once per frame.
 
+    Parameters
+    ----------
+    tracks : ParticleTrajectories
+        Target positions in physical kpc and velocities in km/s.
+    snapshots : mapping or callable
+        Snapshot number to gas view, grid or None, in the track frame.
+    fields : sequence or mapping
+        Names or names mapped to output units. Defaults to temp, rho and vel.
+    method : {'sph', 'nearest', 'grid'}
+        Normalized gas interpolation by default, nearest generator or Cartesian interpolation.
+    box_size : scalar or mapping, optional
+        Physical cubic side in kpc, fixed or per snapshot, for particle methods.
+    smooth_field : str
+        SPH smoothing length column, default smooth.
+    id_field : str
+        Exact generator ID column for nearest sampling, default iord.
+
+    Returns
+    -------
+    TrajectoryEnvironment
+        Snapshot by query fields, coverage, reasons and optional relative velocity, pressure or
+        generator diagnostics. Missing samples have NaN values.
+
+    See Also
+    --------
+    phase_residence : Integrate sampled phases over supported intervals.
+
+    Notes
+    -----
+    For target velocity v and local gas velocity u the ram pressure is rho * |v - u|^2. It
+    depends on the gas reconstruction and on which gas was included.
+
     Supply snapshots or a loader in the same position and velocity frame as
     tracks. By default interpolate gas temperature, mass density and velocity
     with normalized SPH volume weights. Additional scalar fields default to
@@ -176,6 +257,17 @@ def trajectory_environment(
     be supplied per snapshot. Use method="grid" for Cartesian products with
     axes, edges and the requested arrays. These use the grid's own periodicity
     and trilinear interpolation. Vector components always follow xyz.
+
+    Examples
+    --------
+    The ParticleSample value frame holds one target at the origin.
+    The matching gas view has a generator there at 10000 K.
+
+    >>> from pynbodyext.properties import particle_trajectories, trajectory_environment
+    >>> tracks = particle_trajectories({1: frame})
+    >>> env = trajectory_environment(tracks, {1: gas}, method="nearest")
+    >>> assert float(env.distance[0, 0]) == 0
+    >>> assert float(env.fields["temp"][0, 0]) == 10000
     """
     if method not in ("sph", "nearest", "grid"):
         raise ValueError("Choose sph, nearest or grid.")
@@ -257,6 +349,33 @@ def phase_residence(
 ) -> dict[str, Any]:
     """Estimate residence and pressure exposure on observed adjacent intervals.
 
+    Parameters
+    ----------
+    environment : TrajectoryEnvironment
+        Sampled temperatures and pressures along trajectories.
+    times_gyr : mapping
+        Snapshot numbers mapped to cosmic times.
+    temperature_cuts : array-like, optional
+        Increasing phase boundaries in K.
+    max_snapshot_gap : int or None, optional
+        Largest allowed step in output number.
+    pressure_threshold : scalar, optional
+        Pressure cut in dyn/cm² for exposure time.
+
+    Returns
+    -------
+    dict
+        Residence times in Gyr, phase transitions and pressure statistics per target.
+
+    See Also
+    --------
+    trajectory_environment : Sample gas around each target.
+
+    Notes
+    -----
+    Each accepted interval adds Δt/2 to both endpoint bins. This quadrature cannot resolve short
+    excursions.
+
     Times in Gyr must increase. Skip intervals where either endpoint is
     missing or the snapshot-number gap exceeds max_snapshot_gap. None allows
     arbitrary spacing between recorded frames. Assign half the interval to
@@ -268,6 +387,20 @@ def phase_residence(
     Pressure uses its own valid intervals. Its trapezoidal integral is NaN
     with no observed time. Optional time at or above pressure_threshold
     (bare dyn/cm²) uses the same half-interval convention as residence.
+
+    Examples
+    --------
+    Use a gas snapshot named gas with two particles on the x axis at
+    0 and 1 kpc. Their masses are 1 and 2 Msol, temperatures 10000 K,
+    densities equal, x velocities +3 and -3 km/s and IDs consecutive.
+
+    Use a ParticleSample result frame for one target at the origin.
+
+    >>> from pynbodyext.properties import particle_trajectories, trajectory_environment, phase_residence
+    >>> tracks = particle_trajectories({1: frame, 2: frame})
+    >>> env = trajectory_environment(tracks, {1: gas, 2: gas}, method="nearest")
+    >>> phases = phase_residence(env, times_gyr={1: 0., 2: 1.}, temperature_cuts=[10000.])
+    >>> assert float(phases["residence_time"][0, 1]) == 1
     """
     env = environment
     if "temp" not in env.fields:

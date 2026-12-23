@@ -72,9 +72,38 @@ def _sky(grid: _Layout, sky: _Map) -> dict[str, Any]:
 def sky_coordinates(result: _Map, pixels: Any) -> SimArray:
     """ICRS (RA, Dec) in degrees at zero-based bin-order pixel centers.
 
+    Parameters
+    ----------
+    result : mapping
+        Grid with sky center and angular scale.
+    pixels : array-like
+        Pairs of horizontal and vertical bin indices.
+
+    Returns
+    -------
+    SimArray
+        Right ascension and declination in degrees.
+
+    See Also
+    --------
+    write_fields : Persist sky geometry with the data.
+
+    Notes
+    -----
+    Inverse tangent-plane projection maps the physical origin to the supplied reference
+    direction.
+
     Axis one runs toward decreasing RA, axis two toward increasing Dec.
     The tangent point is at the given physical origin. Supply integer
     indices of shape (..., 2), including for cubes with a velocity axis.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from pynbodyext.properties import sky_coordinates
+    >>> grid = {"axes": ("x", "y"), "edges": ([-1, 1], [-1, 1]), "values": np.zeros((1, 1)),
+    ...         "sky": {"center": (15., 30.), "angular_scale": "1 kpc arcsec^-1"}}
+    >>> assert np.allclose(sky_coordinates(grid, [0, 0]), [15, 30])
     """
     if result.get("sky") is None:
         raise ValueError("A sky geometry is required.")
@@ -150,6 +179,37 @@ def write_fields(
 ) -> None:
     """Write aligned scalar or xyz vector fields in one new file.
 
+    Parameters
+    ----------
+    result : mapping
+        Co-registered arrays and shared axes and edges, or PPV geometry.
+    path : path-like
+        New HDF5 or FITS destination. Existing products must be preserved.
+    fields : sequence of str, optional
+        Select named scalar or three-component arrays for output.
+    masks : mapping, optional
+        Boolean invalidity masks by field.
+    uncertainties : mapping, optional
+        Per-element standard deviations in compatible units.
+    sky : mapping, optional
+        ICRS tangent point and angular scale for the first two spatial axes.
+    chunks : tuple of int, optional
+        Requested chunk lengths along the HDF5 grid dimensions.
+
+    Returns
+    -------
+    None
+        Writes a new file containing the selected arrays, units and common geometry.
+
+    See Also
+    --------
+    read_fields : Reopen selected columns or a cropped region.
+
+    Notes
+    -----
+    For a constant angular scale S in kpc per arcsecond, the tangent-plane offset in arcseconds
+    is the physical displacement divided by S. This conversion assumes one scale over the map.
+
     Use .fits for regular image HDUs and .h5 for chunked arrays. Pass
     fields by name alongside shared axes and edges in bin order. PPVCube
     geometry is also accepted. A True mask denotes a missing cell or
@@ -161,6 +221,18 @@ def write_fields(
     The first two axes must be spatial. Physical coordinates are retained
     as alternate WCS A in sky FITS images. Vector components use distinct
     images and remain in their original xyz frame.
+
+    Examples
+    --------
+    Use a writable temporary directory folder with no existing maps.h5.
+
+    >>> import numpy as np
+    >>> from pynbody.array import SimArray
+    >>> from pynbodyext.properties import write_fields, read_fields
+    >>> grid = {"axes": ("x", "y"), "edges": ([0, 1], [0, 1, 2]), "T": SimArray([[1., 3.]], "K")}
+    >>> write_fields(grid, folder / "maps.h5", fields=["T"])
+    >>> data = read_fields(folder / "maps.h5")
+    >>> assert np.allclose(data["T"].in_units("K"), [[1, 3]])
     """
     grid = _layout(result, None)
     keys = _names(result.get("fields", (grid.field,)) if fields is None else fields)
@@ -479,9 +551,44 @@ def _read_fits(path: _Path, region: _Region | None, fields: Sequence[str] | None
 def read_fields(path: _Path, region: _Region | None = None, *, fields: Sequence[str] | None = None) -> dict[str, Any]:
     """Read a write_fields product, including a legacy write_ppv, write_product or write_fits file.
 
+    Parameters
+    ----------
+    path : str or Path
+        Input product file.
+    region : tuple of slices, optional
+        Subvolume in axis order.
+    fields : sequence of str, optional
+        Field names to load.
+
+    Returns
+    -------
+    dict
+        Grid metadata and selected fields.
+
+    See Also
+    --------
+    write_fields : Store several aligned observables.
+
+    Notes
+    -----
+    All selected observables are cropped to the same cells.
+
     Select named fields or all fields. Supply a forward slice per grid
     axis to crop. HDF5 reads only requested data. FITS support is limited
     to the uncompressed image headers and data produced by this package.
+
+    Examples
+    --------
+    Use a writable empty directory folder (a Path).
+
+    >>> from pynbody.array import SimArray
+    >>> grid = {"axes": ("x", "y"), "edges": ([0, 1], [0, 1, 2]),
+    ...         "T": SimArray([[1., 3.]], "K")}
+    >>> from pynbodyext.properties import write_product
+    >>> path = folder / "t.h5"
+    >>> write_product(grid, path, field="T")
+    >>> from pynbodyext.properties import read_fields
+    >>> assert read_fields(path)["T"].tolist() == [[1., 3.]]
     """
     if fields is not None:
         fields = _names(fields)

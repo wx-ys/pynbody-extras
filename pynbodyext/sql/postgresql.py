@@ -14,6 +14,25 @@ if TYPE_CHECKING:
 
 
 class PostgreSQLBackend(OnConflictBackend):
+    """Configure PostgreSQL connections and repeatable-read snapshots.
+
+    See Also
+    --------
+    open_database : Open the SQLAlchemy engine for a PostgreSQL target.
+    SQLiteBackend : Apply file-backed transaction policies.
+
+    Notes
+    -----
+    Normal work starts at READ COMMITTED on engines opened here.
+    A snapshot sets REPEATABLE READ before the first query so multiple
+    reads see the same committed state. The server database must exist.
+
+    Examples
+    --------
+    >>> from pynbodyext.sql import PostgreSQLBackend
+    >>> PostgreSQLBackend().dialect
+    'postgresql'
+    """
     dialect = "postgresql"
     insert = staticmethod(insert)
 

@@ -29,7 +29,38 @@ def _default(name: str) -> SQLBackend:
 
 
 def backend_for(bind: Connection | Engine) -> SQLBackend:
-    """Read the engine-local override, including from an ORM session's connection."""
+    """Resolve the dialect policy for a SQLAlchemy engine or connection.
+
+    Parameters
+    ----------
+    bind : Connection or Engine
+        Active SQLAlchemy bind. For session work pass session.connection().
+
+    Returns
+    -------
+    SQLBackend
+        Matching explicit override or the built-in dialect policy.
+
+    See Also
+    --------
+    open_database : Bind a backend when creating an engine.
+
+    Notes
+    -----
+    The pynbodyext_backend execution option takes priority. An unsupported dialect without a
+    policy or a mismatched override raises ValueError. Resolution leaves transaction control
+    with the caller.
+
+    Examples
+    --------
+    >>> from sqlalchemy import create_engine
+    >>> from pynbodyext.sql import backend_for
+    >>> engine = create_engine("sqlite://")
+    >>> with engine.connect() as conn:
+    ...     policy = backend_for(conn)
+    >>> assert policy.dialect == "sqlite"
+    >>> engine.dispose()
+    """
     policy = bind.get_execution_options().get("pynbodyext_backend")
     if policy is None:
         return _default(bind.dialect.name)
@@ -58,7 +89,46 @@ def open_database(
     wal_autocheckpoint: int | None,
     backend: SQLBackend | None,
 ) -> tuple[Engine, Path | None]:
-    """Resolve paths without reparsing file names as URLs or exposing URL passwords."""
+    """Create a SQLAlchemy engine and attach the selected database backend.
+
+    Parameters
+    ----------
+    target : str, path-like or URL
+        SQLite file path or SQLAlchemy URL. Use sqlite:// for an in-memory engine.
+    read_only : bool
+        Require read-only connections. SQLite needs an existing file for this mode.
+    journal_mode : str or None
+        SQLite journal policy, wal or delete, or None to retain the existing mode.
+    wal_autocheckpoint : int or None
+        SQLite page threshold per connection. Zero disables automatic checkpointing.
+    backend : SQLBackend or None
+        Matching dialect policy override or None for the built-in policy.
+
+    Returns
+    -------
+    tuple of Engine and Path or None
+        Engine with an absolute path for file-backed SQLite, otherwise no local path.
+        Dispose the engine after use.
+
+    See Also
+    --------
+    backend_for : Retrieve the attached policy.
+    pynbodyext.Database : Prepare the journal and initialize application tables.
+
+    Notes
+    -----
+    A plain path is resolved locally. A bare PostgreSQL URL selects the psycopg driver.
+    SQLite journal settings require writable access. Opening the engine alone performs no
+    schema initialization and a connection may be established lazily.
+
+    Examples
+    --------
+    >>> from pynbodyext.sql import open_database, backend_for
+    >>> engine, path = open_database("sqlite://", read_only=False, journal_mode=None,
+    ...                              wal_autocheckpoint=None, backend=None)
+    >>> assert path is None and backend_for(engine).dialect == "sqlite"
+    >>> engine.dispose()
+    """
     # A single letter followed by :// can be a Windows drive with a repeated slash.
     if isinstance(target, URL) or isinstance(target, str) and re.match(r"^[\w+.-]{2,}://", target):
         url = _sql_url(target)
@@ -76,5 +146,44 @@ def open_database(
 
 
 def insert_once(session: Session, target: Any) -> Insert:
-    """Construct idempotent inserts using the active bind and caller's transaction."""
+    """Build a dialect-specific insert that ignores uniqueness conflicts.
+
+    Parameters
+    ----------
+    session : Session
+        SQLAlchemy session whose connection determines the backend.
+    target : Table or mapped class
+        Destination understood by the dialect's insert builder.
+
+    Returns
+    -------
+    Insert
+        Unexecuted statement supporting values and returning.
+
+    See Also
+    --------
+    backend_for : Select the policy using the session connection.
+
+    Notes
+    -----
+    Execution and commit remain with the caller. On a uniqueness conflict the existing row
+    survives unchanged. Validate its contents separately if the application requires
+    equivalence.
+
+    Examples
+    --------
+    >>> from sqlalchemy import Column, Integer, MetaData, Table, create_engine, select
+    >>> from sqlalchemy.orm import Session
+    >>> from pynbodyext.sql import insert_once
+    >>> engine = create_engine("sqlite://")
+    >>> table = Table("ids", MetaData(), Column("id", Integer, primary_key=True))
+    >>> table.metadata.create_all(engine)
+    >>> with Session(engine) as session, session.begin():
+    ...     statement = insert_once(session, table).values(id=7)
+    ...     _ = session.execute(statement)
+    ...     _ = session.execute(statement)
+    ...     found = session.scalars(select(table.c.id)).all()
+    >>> assert found == [7]
+    >>> engine.dispose()
+    """
     return backend_for(session.connection()).insert_once(target)

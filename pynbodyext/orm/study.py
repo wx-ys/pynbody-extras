@@ -85,6 +85,43 @@ class StudyCell:
     ``ref`` is the actual saved/reused pinned reference on success, owned by the
     report's named store. Failed cells retain Run IDs and structured diagnostics
     but never claim a saved result association.
+
+    Attributes
+    ----------
+    input_id : int
+        Registered root input in the source repository.
+    label : str
+        Requested calculator column label.
+    run_id : str
+        Unique metadata invocation identifier.
+    status : str
+        Terminal status, succeeded or failed.
+    value : object
+        Returned scientific value, possibly None.
+    ref : RecordRef or None
+        Pinned result reference for a successful cell.
+    errors : tuple
+        Structured error diagnostics for a failed cell.
+
+    See Also
+    --------
+    StudyReport.cell : Look up a completed attempt by input and label.
+
+    Notes
+    -----
+    The same input and calculation can be attempted multiple times. Use run_id to identify
+    this invocation and ref to identify the exact payload version.
+
+    Examples
+    --------
+    Assume repo is an AnalysisRepository bound to a store named results.
+    Its registered snapshot root_id loads two particles of 2 and 4 Msol.
+
+    >>> from pynbodyext.properties import ParamSum
+    >>> from pynbodyext.orm import run_study
+    >>> report = run_study(repo, [root_id], {"mass": ParamSum("mass")}, "results")
+    >>> cell = report.cell(root_id, "mass")
+    >>> assert cell.status == "succeeded" and cell.ref.version_id is not None
     """
 
     input_id: int
@@ -105,6 +142,42 @@ class StudyReport:
     completed cells. Loading restores values and validates references without
     reconstructing calculators, locating backends, loading inputs or changing
     Runs. Explicitly bind the owning store before fetching a historical ref.
+
+    Attributes
+    ----------
+    store_name : str
+        Binding name of the owning result store.
+    input_ids : tuple of int
+        Registered root identifiers in requested order.
+    identities : tuple
+        Typed snapshot identity for each requested input.
+    columns : tuple
+        Ordered pairs of calculator label and signature hash.
+    cells : tuple of StudyCell
+        Completed attempts, including recorded failures.
+
+    See Also
+    --------
+    run_study : Create a report through serial recorded execution.
+    StudyPersistenceError : Inspect the partial report after an interruption.
+
+    Notes
+    -----
+    The requested grid size is len(input_ids) times len(columns). For an interrupted grid,
+    cell lookup raises KeyError for unfinished coordinates. JSON round trips carry
+    scientific values without reopening the repository.
+
+    Examples
+    --------
+    Assume repo is an AnalysisRepository bound to a store named results.
+    Its registered snapshot root_id loads two particles of 2 and 4 Msol.
+
+    >>> from pynbodyext.properties import ParamSum
+    >>> from pynbodyext.orm import run_study
+    >>> report = run_study(repo, [root_id], {"mass": ParamSum("mass")}, "results")
+    >>> from pynbodyext.orm import StudyReport
+    >>> saved = StudyReport.from_json(report.to_json())
+    >>> assert float(saved.cell(root_id, "mass").value) == 6 and len(saved.cells) == 1
     """
 
     store_name: str
@@ -277,6 +350,46 @@ class StudyPersistenceError(RuntimeError):
     ``report`` includes prior completed attempts, not the interrupted cell.
     ``receipt`` retains its metadata cause; result/ref/run_id aliases are copied
     unchanged. The caller must inspect and explicitly recover the pending Run.
+
+    Attributes
+    ----------
+    report : StudyReport
+        Requested axes and attempts completed before the interruption.
+    input_id : int
+        Interrupted root input identifier.
+    label : str
+        Interrupted calculation column.
+    receipt : RunPersistenceError
+        Original finalization failure and its cause.
+    run_id : str
+        Identifier copied from the interrupted run.
+    result : Result or None
+        Available calculation outcome, if returned.
+    result_ref : RecordRef or None
+        Exact saved version when one was returned.
+
+    See Also
+    --------
+    RunPersistenceError : Inspect the original run-level receipt.
+    run_study : Execute independent attempts in input-major order.
+
+    Notes
+    -----
+    The record error policy can continue past recorded execution failures. This exception
+    always stops serial execution because the metadata state is unconfirmed.
+
+    Examples
+    --------
+    Use a prepared repo with a results store and root_id. In this example
+    the first finalization fails after saving the payload.
+
+    >>> from pynbodyext.orm import StudyPersistenceError, run_study
+    >>> from pynbodyext.properties import ParamSum
+    >>> try:
+    ...     _ = run_study(repo, [root_id], {"mass": ParamSum("mass")}, "results", errors="record")
+    ... except StudyPersistenceError as error:
+    ...     partial, receipt = error.report, error.receipt
+    >>> assert partial.cells == () and receipt.result_ref.version_id is not None
     """
 
     def __init__(self, report: StudyReport, input_id: int, label: str, receipt: RunPersistenceError) -> None:
@@ -376,6 +489,49 @@ def run_study(
     Empty axes create no work after validating the supplied request. Resume is a
     new explicit invocation: every requested cell creates a new Run, with existing
     cache reuse controlled by ``reuse``. Report loading does not resume execution.
+
+    Parameters
+    ----------
+    repo : AnalysisRepository
+        Source of input metadata, loader bindings and result stores.
+    input_ids : iterable of int
+        Unique registered root IDs, in execution order.
+    calculators : mapping
+        Ordered nonempty labels mapped to stable calculators.
+    store_name : str
+        Target store bound to the repository.
+    location_ids : mapping, optional
+        Explicit location ID for each root with multiple candidate locations.
+    reuse : bool, optional
+        Allow reuse of current payloads by default.
+    errors : {'raise', 'record'}, optional
+        Stop at an execution failure by default, or collect recorded failures.
+
+    Returns
+    -------
+    StudyReport
+        Requested axes and completed StudyCell records with terminal status and pinned
+        references on success.
+
+    See Also
+    --------
+    JobSpec : Prepare one replayable root calculation.
+    StudyPersistenceError : Retrieve completed work after a metadata failure.
+
+    Notes
+    -----
+    A grid with N inputs and M calculators requests N × M runs. Even aliases of one
+    calculator occupy distinct columns and yield separate invocation records.
+
+    Examples
+    --------
+    Assume repo is an AnalysisRepository bound to a store named results.
+    Its registered snapshot root_id loads two particles of 2 and 4 Msol.
+
+    >>> from pynbodyext.properties import ParamSum
+    >>> from pynbodyext.orm import run_study
+    >>> report = run_study(repo, [root_id], {"mass": ParamSum("mass")}, "results")
+    >>> assert len(report.cells) == 1 and float(report.cells[0].value) == 6
     """
     ids, identities, columns, locations = _preflight(
         repo, input_ids, calculators, store_name, location_ids, reuse, errors

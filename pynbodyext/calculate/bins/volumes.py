@@ -48,6 +48,43 @@ class VolumeData(Measurement):
     The selected field is stored under the key "values". Use from_fields
     to choose all column names. A mass sum remains a mass sum. For a
     column density, project a density field instead.
+
+    Attributes
+    ----------
+    axes : tuple of str
+        Three Cartesian axis names in array dimension order.
+    edges : tuple of SimArray
+        Physical boundaries in kpc, one more than the cell count on each axis.
+    include_rightmost : tuple of bool
+        Whether the final right boundary belongs to each bin axis.
+    periodic : bool
+        Whether rays repeat the box beyond the supplied boundaries.
+
+    See Also
+    --------
+    VolumeData.from_arrays : Copy numeric columns with declared units and masks.
+    VolumeData.from_fields : Combine three-dimensional bin fields on one grid.
+    View : Apply multiple line-of-sight measurements to the same volume.
+
+    Notes
+    -----
+    Read a scalar column by name. Its dimensions follow axes even when the
+    order differs from xyz. A mask in from_arrays turns the selected entries
+    into NaN. For a cell with mass M and physical widths Δx, Δy and Δz, the
+    uniform density is M / (Δx Δy Δz). A ray integral multiplies this density
+    by each traversed length, so variable cell widths affect the column.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from pynbodyext.calculate import VolumeData, view
+    >>> from pynbodyext.util.camera import Camera
+    >>> rho = np.array([[[2., 5.]]])
+    >>> volume = VolumeData.from_arrays(rho, edges=([0, 1], [0, 1], [0, 1, 3]),
+    ...                                 units="Msol kpc^-3")
+    >>> camera = Camera([0.5, 0.5, 1.5], [0, 0, 1], 1, 3, 1)
+    >>> result = volume.observe(view(camera).integral(name="surface"))
+    >>> assert np.isclose(result.image("surface").data[0, 0], 2 * 1 + 5 * 2)
     """
 
     axes: tuple[str, ...]
@@ -190,7 +227,42 @@ T = TypeVar("T")
 
 
 class VolumePost(Post[VolumeData, T], Generic[T]):
-    """A reusable measurement on a detached Cartesian grid."""
+    """Define a reusable operation on a measured Cartesian volume.
+
+    Returns
+    -------
+    object
+        The concrete process method determines the return type. Calling apply
+        evaluates the operation on a VolumeData value.
+
+    See Also
+    --------
+    VolumeSlice : Extract a physical plane as an image.
+
+    Notes
+    -----
+    The operation receives a volume with read-only array views, including the
+    physical bin edges. Implement process on a named subclass. Declare a
+    VolumeTransform when later grid operations should remain available on the
+    bound result.
+
+    Examples
+    --------
+    Use a stellar snapshot sim at x = [0.25, 0.75, 1.5] kpc with y = z = 0.5 kpc
+    and masses [1, 3, 5] Msol.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins.volumes import VolumePost, VolumeSlice
+    >>> from pynbodyext.calculate import Bin1D
+    >>> x = Bin1D("x", edges=[0, 1, 2])
+    >>> y = Bin1D("y", edges=[0, 1])
+    >>> z = Bin1D("z", edges=[0, 1])
+    >>> volume = (x @ y @ z)["mass.sum.density"].volume
+    >>> data = volume(sim)
+    >>> op = VolumeSlice("z", 0)
+    >>> assert isinstance(op, VolumePost)
+    >>> np.testing.assert_allclose(op.apply(data).data, [[4, 5]])
+    """
 
     family = "volume"
 
@@ -209,7 +281,51 @@ class VolumePost(Post[VolumeData, T], Generic[T]):
 
 
 class VolumePlan(BoundPost[VolumeData]):
-    """A replayable volume that can feed other volume or image operations."""
+    """Keep a three-dimensional field as a replayable volume for transformations and projection.
+
+    Parameters
+    ----------
+    operation : str
+        Registered operation identifier, supplied by the binding operation.
+    version : int
+        Operation revision required when reconstructing the recipe.
+    _config : dict
+        Serialized operation settings. Use the public binding syntax below.
+    source : calculator
+        Cartesian field plan or another volume-producing operation.
+
+    Returns
+    -------
+    VolumeData
+        .run(sim).value contains detached scalar fields and physical axis edges in
+        bin order.
+
+    See Also
+    --------
+    VolumeProjection : Project a named field with a fixed camera.
+
+    Notes
+    -----
+    Select .volume on a scalar field from three contiguous Cartesian axes. A sum
+    of masses remains a mass. For a line integral producing mass per area, select
+    a density field before binding a projection. Slicing a plane returns an image
+    plan.
+
+    Examples
+    --------
+    Use a stellar snapshot sim at x = [0.25, 0.75, 1.5] kpc with y = z = 0.5 kpc
+    and masses [1, 3, 5] Msol.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins.volumes import VolumePlan
+    >>> from pynbodyext.calculate import Bin1D
+    >>> x = Bin1D("x", edges=[0, 1, 2])
+    >>> y = Bin1D("y", edges=[0, 1])
+    >>> z = Bin1D("z", edges=[0, 1])
+    >>> volume = (x @ y @ z)["mass.sum.density"].volume
+    >>> assert isinstance(volume, VolumePlan)
+    >>> np.testing.assert_allclose(volume.slice("z", 0)(sim).data, [[4, 5]])
+    """
 
     signature_name = "pynbodyext.calculate.VolumePlan"
 
@@ -239,7 +355,43 @@ class AsVolumePlan(AsVolume, name="volume_plan"):
 
 
 class VolumeTransform(VolumePost[VolumeData]):
-    """A VolumePost that returns another grid."""
+    """Define a volume operation that returns another Cartesian grid.
+
+    Returns
+    -------
+    VolumeData
+        A concrete transform returns a grid when applied to data. Binding a source
+        returns a VolumePlan.
+
+    See Also
+    --------
+    VolumeGradient : Replace a field by a physical derivative.
+
+    Notes
+    -----
+    Implement process with a volume result and avoid modifying the read-only input
+    arrays. Retain axis order and physical units or explicitly adjust them when
+    the transformation changes dimensions.
+
+    Examples
+    --------
+    Use a stellar snapshot sim at x = [0.25, 0.75, 1.5] kpc with y = z = 0.5 kpc
+    and masses [1, 3, 5] Msol.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins.volumes import VolumeTransform, VolumeGradient
+    >>> from pynbodyext.calculate import Bin1D
+    >>> x = Bin1D("x", edges=[0, 1, 2])
+    >>> y = Bin1D("y", edges=[0, 1])
+    >>> z = Bin1D("z", edges=[0, 1])
+    >>> volume = (x @ y @ z)["mass.sum.density"].volume
+    >>> data = volume(sim)
+    >>> op = VolumeGradient("x")
+    >>> assert isinstance(op, VolumeTransform)
+    >>> out = op.apply(data)
+    >>> np.testing.assert_allclose(out["values"], 1)
+    >>> np.testing.assert_allclose(data["values"][:, 0, 0], [4, 5])
+    """
 
     def _node_type(self) -> type[VolumePlan]:
         return VolumePlan
@@ -250,7 +402,51 @@ class VolumeTransform(VolumePost[VolumeData]):
 
 @dataclass(frozen=True)
 class VolumeSmooth(VolumeTransform, name="smooth"):
-    """Smooth a scalar field with a Gaussian of physical standard deviation sigma."""
+    """Smooth a Cartesian scalar field with a Gaussian in physical distance.
+
+    Parameters
+    ----------
+    sigma : length
+        Nonnegative Gaussian standard deviation in kpc. Zero leaves values
+        unchanged.
+    field : str, default "values"
+        Name of the scalar column in the volume.
+
+    Returns
+    -------
+    VolumeData
+        Applying the transform gives a new volume with the smoothed column in the
+        original units.
+
+    See Also
+    --------
+    VolumeGradient : Differentiate the resulting field.
+
+    Notes
+    -----
+    Use a grid with uniform spacing along each axis for nonzero smoothing. Convert
+    sigma to cell units separately per axis. Divide the filtered finite values by
+    the filtered support. Periodic boundaries wrap. Original missing cells remain
+    NaN.
+
+    Examples
+    --------
+    Use a stellar snapshot sim at x = [0.25, 0.75, 1.5] kpc with y = z = 0.5 kpc
+    and masses [1, 3, 5] Msol.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins.volumes import VolumeSmooth
+    >>> from pynbodyext.calculate import Bin1D
+    >>> x = Bin1D("x", edges=[0, 1, 2])
+    >>> y = Bin1D("y", edges=[0, 1])
+    >>> z = Bin1D("z", edges=[0, 1])
+    >>> volume = (x @ y @ z)["mass.sum.density"].volume
+    >>> data = volume(sim)
+    >>> out = VolumeSmooth(0.5).apply(data)
+    >>> a, b = out["values"][:, 0, 0]
+    >>> assert 4 < a < b < 5
+    >>> np.testing.assert_allclose(data["values"][:, 0, 0], [4, 5])
+    """
 
     sigma: float | UnitLike | SimArray
     field: str = "values"
@@ -268,7 +464,48 @@ class VolumeSmooth(VolumeTransform, name="smooth"):
 
 @dataclass(frozen=True)
 class VolumeGradient(VolumeTransform, name="gradient"):
-    """Replace a scalar column with its partial derivative per kpc."""
+    """Compute one partial derivative at Cartesian cell centres per physical kpc.
+
+    Parameters
+    ----------
+    axis : {"x", "y", "z"}
+        Physical Cartesian axis, independent of storage order.
+    field : str, default "values"
+        Name of the scalar column in the volume.
+
+    Returns
+    -------
+    VolumeData
+        Applying this transform replaces the selected column in a new grid by a
+        derivative in field units per kpc.
+
+    See Also
+    --------
+    VolumeSmooth : Reduce small-scale fluctuations before differentiating.
+
+    Notes
+    -----
+    Use at least two cells along the selected axis. Interior finite differences
+    combine adjacent secant slopes using centre separations. Finite boundaries use
+    one-sided differences, periodic boundaries wrap. Missing stencil values can
+    invalidate the gradient.
+
+    Examples
+    --------
+    Use a stellar snapshot sim at x = [0.25, 0.75, 1.5] kpc with y = z = 0.5 kpc
+    and masses [1, 3, 5] Msol.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins.volumes import VolumeGradient
+    >>> from pynbodyext.calculate import Bin1D
+    >>> x = Bin1D("x", edges=[0, 1, 2])
+    >>> y = Bin1D("y", edges=[0, 1])
+    >>> z = Bin1D("z", edges=[0, 1])
+    >>> volume = (x @ y @ z)["mass.sum.density"].volume
+    >>> data = volume(sim)
+    >>> out = VolumeGradient("x").apply(data)
+    >>> np.testing.assert_allclose(out["values"].in_units("Msol kpc^-4"), 1)
+    """
 
     axis: str
     field: str = "values"
@@ -289,7 +526,51 @@ class _VolumeImage(VolumePost["ImageData"]):
 
 @dataclass(frozen=True)
 class VolumeSlice(_VolumeImage, name="slice"):
-    """Select one Cartesian plane without integrating its thickness."""
+    """Extract one Cartesian plane without integrating its thickness.
+
+    Parameters
+    ----------
+    axis : {"x", "y", "z"}
+        Physical Cartesian axis, independent of storage order.
+    index : int
+        Zero-based cell number along the selected dimension. Negative indices
+        count from the end.
+    field : str, default "values"
+        Name of the scalar column in the volume.
+
+    Returns
+    -------
+    ImageData
+        Applying to a volume produces a copy of the plane in image order with
+        original field units and kpc edges.
+
+    See Also
+    --------
+    VolumeProjection : Integrate over a finite line of sight.
+
+    Notes
+    -----
+    The remaining two axes retain their relative order as horizontal and vertical
+    coordinates. Transpose their bin-order values to form image rows and columns.
+    No multiplication by cell width is performed.
+
+    Examples
+    --------
+    Use a stellar snapshot sim at x = [0.25, 0.75, 1.5] kpc with y = z = 0.5 kpc
+    and masses [1, 3, 5] Msol.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins.volumes import VolumeSlice
+    >>> from pynbodyext.calculate import Bin1D
+    >>> x = Bin1D("x", edges=[0, 1, 2])
+    >>> y = Bin1D("y", edges=[0, 1])
+    >>> z = Bin1D("z", edges=[0, 1])
+    >>> volume = (x @ y @ z)["mass.sum.density"].volume
+    >>> data = volume(sim)
+    >>> image = VolumeSlice("z", 0).apply(data)
+    >>> np.testing.assert_allclose(image.data, [[4, 5]])
+    >>> np.testing.assert_allclose(image.units.ratio("Msol kpc^-3"), 1)
+    """
 
     axis: str
     index: int
@@ -324,7 +605,54 @@ class _FixedView:
 
 @dataclass(frozen=True)
 class VolumeProjection(_FixedView, _VolumeImage, name="project"):
-    """Project a Cartesian scalar field through a fixed physical camera."""
+    """Project a Cartesian scalar field through a fixed physical camera.
+
+    Parameters
+    ----------
+    camera : Camera or tuple
+        Physical detector for a finite ray through each pixel.
+    field : str, default "values"
+        Name of the scalar column in the volume.
+    statistic : str, default "integral"
+        Ray reduction, for example integral or mean.
+    weight_field : str, optional
+        Aligned nonnegative weight for supported statistics.
+
+    Returns
+    -------
+    ImageData
+        Applying to VolumeData yields an oriented image. An integral carries field
+        units times kpc. A mean retains the field units.
+
+    See Also
+    --------
+    VolumeSlice : Extract one cell layer without path weighting.
+
+    Notes
+    -----
+    The integral sums the piecewise constant field times chord length in each
+    intersected cell. A mean weights by traversed length and any specified
+    weighting field. Use the same physical coordinate frame for grid and camera.
+
+    Examples
+    --------
+    Use a stellar snapshot sim at x = [0.25, 0.75, 1.5] kpc with y = z = 0.5 kpc
+    and masses [1, 3, 5] Msol.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins.volumes import VolumeProjection
+    >>> from pynbodyext.calculate import Bin1D
+    >>> x = Bin1D("x", edges=[0, 1, 2])
+    >>> y = Bin1D("y", edges=[0, 1])
+    >>> z = Bin1D("z", edges=[0, 1])
+    >>> volume = (x @ y @ z)["mass.sum.density"].volume
+    >>> data = volume(sim)
+    >>> from pynbodyext import viz
+    >>> camera = viz.Camera([1, 0.5, 0.5], [0, 0, 1], [2, 1], 1, [2, 1])
+    >>> image = VolumeProjection(camera).apply(data)
+    >>> np.testing.assert_allclose(image.data, [[4, 5]])
+    >>> np.testing.assert_allclose(image.units.ratio("Msol kpc^-2"), 1)
+    """
 
     field: str = "values"
     statistic: str = "integral"
@@ -336,7 +664,53 @@ class VolumeProjection(_FixedView, _VolumeImage, name="project"):
 
 @dataclass(frozen=True)
 class VoronoiProjection(_FixedView, Post[VoronoiData, "ImageData"], name="voronoi_project"):
-    """Rebuild a detached gas scene only when its image is requested."""
+    """Project a scalar carried by detached Voronoi generators through a fixed camera.
+
+    Parameters
+    ----------
+    camera : Camera or tuple
+        Physical detector for a finite ray through each pixel.
+    field : str, default "rho"
+        Name of the scalar field at each site.
+    statistic : str, default "integral"
+        Ray reduction, for example integral or mean.
+    weight_field : str, optional
+        Aligned nonnegative weight for supported statistics.
+    batch_size : int, default 4096
+        Positive number of rays to process in a batch.
+
+    Returns
+    -------
+    ImageData
+        Applying to VoronoiData gives an oriented image in row and column order. A
+        density integral gives column mass per area.
+
+    See Also
+    --------
+    VolumeProjection : Use a Cartesian grid instead of nearest-site cells.
+
+    Notes
+    -----
+    Each segment takes its value from the nearest site. Integrate by summing the
+    product of field and physical segment length. The spatial index is rebuilt on
+    demand from the detached sites. Reuse a scene for many camera requests.
+
+    Examples
+    --------
+    Two generators at neighbouring unit cell centres have densities 4 and 5
+    Msol/kpc³. Each vertical ray spans 1 kpc.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins.volumes import VoronoiProjection
+    >>> from pynbodyext import viz
+    >>> camera = viz.Camera([1, 0.5, 0.5], [0, 0, 1], [2, 1], 1, [2, 1])
+    >>> from pynbody.array import SimArray
+    >>> from pynbodyext.calculate.bins.voronoi import VoronoiData
+    >>> sites = [[0.5, 0.5, 0.5], [1.5, 0.5, 0.5]]
+    >>> mesh = VoronoiData.from_fields(sites, rho=SimArray([4.0, 5.0], "Msol kpc^-3"))
+    >>> image = VoronoiProjection(camera).apply(mesh)
+    >>> np.testing.assert_allclose(image.data, [[4, 5]])
+    """
 
     field: str = "rho"
     statistic: str = "integral"

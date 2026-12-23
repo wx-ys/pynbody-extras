@@ -32,7 +32,34 @@ _P = TypeVar("_P", bound=Panel)
 
 @dataclass(frozen=True, eq=False)
 class Partition(Generic[_P]):
-    """One detector with a Panel for each field. Index by layer ID for field-specific overlays."""
+    """Expose named layers sharing a detector and a single Matplotlib axes.
+
+    Attributes
+    ----------
+    _layers : dict of Panel
+        Registered layers indexed by display ID.
+    colorbars : dict[str, Colorbar]
+        Optional colour bars, keyed by layer ID.
+
+    See Also
+    --------
+    partition : Mask the layers by a template or full detector labels.
+
+    Notes
+    -----
+    Each layer keeps its own scalar normalization fitted before masking. Use the
+    layer ID to draw annotations on the same axes. Template rows are ordered from
+    the top.
+
+    Examples
+    --------
+    Compare two registered temperature layers on the same detector.
+
+    >>> from pynbodyext.plot.panels import Partition
+    >>> from pynbodyext.plot.panels import partition
+    >>> p = partition({"a": image, "b": image}, regions=["ab"])
+    >>> assert isinstance(p, Partition) and p["a"].ax is p["b"].ax
+    """
 
     _layers: dict[str, _P]
     colorbars: dict[str, Colorbar] = field(default_factory=dict)
@@ -138,11 +165,62 @@ def partition(
 ) -> Partition[Panel]:
     """Draw one scalar field per pixel of a common uniform detector.
 
+    Parameters
+    ----------
+    images : Mapping[str, ImageData | RGBImage]
+        Registered scalar or RGB images keyed by field name.
+    regions : Template | None, optional
+        Named template rows read from top to bottom. Choose this or labels.
+    labels : ArrayLike | None, optional
+        Full-resolution panel IDs in [y, x] order.
+    fields : sequence or mapping, optional
+        Field names or a mapping from panel IDs to measured field names.
+    ax : Axes, optional
+        Existing Matplotlib axes. Omit to create axes.
+    figsize : tuple[float, float] | None, optional
+        Figure dimensions in inches.
+    style : Style | None, optional
+        Common image drawing options.
+    styles : Mapping[str, Style] | None, optional
+        Per-panel settings keyed by panel ID.
+    shared : bool, default False
+        Share a scale across all compatible panels.
+    scale_groups : Sequence[Sequence[str]] | None, optional
+        Separate sets of panel IDs sharing limits and normalization.
+    unit : Unit or str, optional
+        Target display unit for compatible layers.
+    units : Mapping[str, Any] | None, optional
+        Per-panel display units by ID.
+
+    Returns
+    -------
+    Partition
+        One Matplotlib axes with an addressable Panel per layer.
+
+    See Also
+    --------
+    draw : Place fields on separate axes.
+
+    Notes
+    -----
     Supply a top-to-bottom template such as regions=["DDDD", "DGGD",
     "TGGB", "TTBB"] or a full-resolution [y, x] array of string labels.
     Each selected layer must occur. All maps must be in the same frame.
     The display fits scales to the entire selected fields before masking.
     Use view.colorbar(key, bounds=...) for an inset or pass cax explicitly.
+
+    Check physical registration before combining maps. Full-resolution labels use
+    [y, x] order. Colour limits are determined on each full scalar image before
+    region masks hide any pixels.
+
+    Examples
+    --------
+    Show a measured temperature and its box average on opposite sides of one
+    detector.
+
+    >>> from pynbodyext.plot.panels import partition
+    >>> p = partition({"a": image, "b": image.process.smooth.box(size=3)}, regions=["ab"])
+    >>> assert p["a"].ax is p["b"].ax
     """
     selection = select_fields(images, fields)
     layers_by_id = {}

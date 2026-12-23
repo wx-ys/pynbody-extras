@@ -57,6 +57,31 @@ def _interleave(groups: np.ndarray, phase: np.ndarray) -> np.ndarray:
 class SpatialIndex:
     """Index a detached particle selection for nested preview samples.
 
+    Parameters
+    ----------
+    positions : array_like
+        Finite xyz positions, shape (N, 3), in physical kpc.
+    cells : int, default 16
+        Positive number of grid divisions per axis for stratification.
+    seed : int, default 42
+        Seed for reproducible local permutations.
+    boxsize : quantity, optional
+        Constant periodic box length or xyz periods in kpc. Omit for open
+        geometry.
+    support : array_like, default 0.0
+        One nonnegative length or one radius per row in kpc.
+
+    Returns
+    -------
+    SpatialIndex
+        Reusable sample order and spatial selection index into the original rows.
+
+    See Also
+    --------
+    particle_preview : Accumulate sampled rows on an orthographic camera.
+
+    Notes
+    -----
     Supply finite (N, 3) positions, an optional scalar or xyz periodic boxsize
     and a nonnegative support radius per particle (or one common radius).
     For a compact SPH kernel of radius 2h use ``support=2 * gas["smooth"]``.
@@ -67,6 +92,14 @@ class SpatialIndex:
     generator. Rows from different cells are interleaved in proportion to
     occupancy. A partial preview can miss rare structures. Use the full source
     selection for physical measurements.
+
+    Examples
+    --------
+    Index two particles separated by 3 kpc.
+
+    >>> from pynbodyext import viz
+    >>> idx = viz.SpatialIndex([[0, 0, 0], [3, 0, 0]])
+    >>> assert idx.sphere([0, 0, 0], 1).tolist() == [0] and idx.sample(1).size == 2
     """
 
     def __init__(

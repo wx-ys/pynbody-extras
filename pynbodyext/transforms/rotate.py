@@ -11,8 +11,7 @@ __all__ = ["AlignVec"]
 
 @TransformBase.dataclass
 class AlignVec(TransformBase[Rotation]):
-    """
-    Generic transformation to align a vector (e.g., angular momentum) with the z-axis.
+    """Rotate the selected frame to align a nonzero vector with positive z.
 
     Parameters
     ----------
@@ -23,6 +22,35 @@ class AlignVec(TransformBase[Rotation]):
     move_all : bool, default: True
         Whether to move all particles or only a subset.
 
+    Returns
+    -------
+    Transformation
+        A reversible handle for a direct call. Use handle.revert() when finished.
+
+    See Also
+    --------
+    pynbodyext.calculate.Pipeline : Share the frame across outputs and restore it on exit.
+
+    Notes
+    -----
+    The orthonormal rotation maps vector/|vector| to the z unit vector.
+    A parallel up vector leaves the in-plane reference undefined and is rejected.
+    With move_all=True the transformation affects the ancestor snapshot.
+    With move_all=False it acts on the current view.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> sim = pynbody.new(star=3)
+    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+    >>> sim["pos"][:, 0] = [0., 1., 3.]
+    >>> sim["mass"][:] = [1., 2., 3.]
+    >>> sim["vel"].units = "km s^-1"
+    >>> from pynbodyext.transforms import AlignVec
+    >>> handle = AlignVec([1., 0., 0.])(sim)
+    >>> assert abs(float(sim['pos'][1, 2]) - 1.) < 1e-10
+    >>> handle.revert()
+    >>> assert float(sim["pos"][-1, 0]) == 3.
     """
 
     signature_name = "pynbodyext.transforms.AlignVec"

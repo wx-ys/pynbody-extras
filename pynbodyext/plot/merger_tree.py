@@ -42,10 +42,38 @@ class _Tree(Protocol):
 class MergerTreeLayout:
     """Coordinates and links for one root and all its recorded progenitors.
 
+    Attributes
+    ----------
+    positions : Mapping[Key, tuple[float, int]]
+        Node keys mapped to (horizontal coordinate, snapshot number).
+    edges : tuple[tuple[Key, Key], ...]
+        Ordered progenitor and direct descendant pairs.
+    main_branch : tuple[Key, ...]
+        Root followed by its first progenitors.
+
+    See Also
+    --------
+    layout_merger_tree : Compute positions from the progenitor links.
+
+    Notes
+    -----
     All keys are (SnapNum, SubfindID) pairs. ``positions`` maps each key to
     (horizontal position, SnapNum). ``edges`` pairs progenitors with their
     direct descendants. ``main_branch`` starts at the root and runs backwards
     in time along the FirstProgenitorID links.
+
+    The horizontal coordinate separates branches for readability. Vertical spacing
+    follows snapshot indices. Convert indices to physical times before estimating
+    merger durations.
+
+    Examples
+    --------
+    Use tree, a SubLink tree rooted at (99, 7) with first progenitor (97, 8).
+
+    >>> from pynbodyext.plot.merger_tree import MergerTreeLayout
+    >>> from pynbodyext.plot.merger_tree import layout_merger_tree
+    >>> l = layout_merger_tree(tree, root=(99, 7))
+    >>> assert isinstance(l, MergerTreeLayout) and l.positions[(97, 8)][1] == 97
     """
 
     positions: Mapping[Key, tuple[float, int]]
@@ -76,10 +104,33 @@ def layout_merger_tree(tree: _Tree, root: Key | None = None) -> MergerTreeLayout
     KeyError
         The root or a required progenitor lies outside the tree or cutout.
 
+    See Also
+    --------
+    pynbodyext.sublink.SubLinkTree : Validate topology from pointer columns.
+    plot_merger_tree : Draw the resulting ancestry in snapshot coordinates.
+
+    Notes
+    -----
+    Place each parent halfway between its outermost descendant leaf columns
+    in the plotted ancestry. Snapshot gaps remain gaps, so vertical distance
+    is not a physical time interval.
+
     Examples
     --------
+    >>> from pynbodyext.sublink import SubLinkTree
+    >>> tree = SubLinkTree.read(
+    ...     dict(
+    ...         SubhaloID=[10, 11],
+    ...         SnapNum=[99, 97],
+    ...         SubfindID=[7, 3],
+    ...         DescendantID=[-1, 10],
+    ...         FirstProgenitorID=[11, -1],
+    ...         NextProgenitorID=[-1, -1],
+    ...     )
+    ... )
+    >>> from pynbodyext.plot.merger_tree import layout_merger_tree
     >>> layout = layout_merger_tree(tree, root=(99, 7))
-    >>> x, snap = layout.positions[99, 7]
+    >>> assert layout.positions[97, 3] == (0, 97)
     """
     if root is None:
         root = getattr(tree, "root_key", None)
@@ -119,10 +170,6 @@ def plot_merger_tree(
 ) -> Axes:
     """Draw a merger tree with the latest snapshot at the top.
 
-    A dashed link spans skipped snapshots. Only recorded subhalos have
-    markers. A missing progenitor in a cutout raises ``KeyError`` before
-    anything is drawn.
-
     Parameters
     ----------
     tree : SubLinkTree or StoredTree
@@ -142,10 +189,27 @@ def plot_merger_tree(
     matplotlib.axes.Axes
         The destination panel with the links and markers.
 
+    See Also
+    --------
+    layout_merger_tree : Inspect snapshot spacing and edges without drawing.
+
+    Notes
+    -----
+    A dashed link spans skipped snapshots. Only recorded subhalos have
+    markers. A missing progenitor in a cutout raises ``KeyError`` before
+    anything is drawn.
+
+    The vertical coordinate is a snapshot number. Unequal physical time intervals
+    require a separate index-to-time mapping. Branch spacing has no spatial units.
+
     Examples
     --------
+    Use a measured SubLink tree named tree with the subhalo (99, 7).
+
+    >>> from pynbodyext.plot.merger_tree import plot_merger_tree
     >>> ax = plot_merger_tree(tree, root=(99, 7), labels=True)
-    >>> ax.set_title("Ancestry of subhalo 7")
+    >>> _ = ax.set_title("Ancestry of subhalo 7")
+    >>> assert len(ax.texts) > 0 and 99 <= ax.get_ylim()[1]
     """
     layout = layout_merger_tree(tree, root)
     from matplotlib.collections import LineCollection

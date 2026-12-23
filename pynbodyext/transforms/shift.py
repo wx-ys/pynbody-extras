@@ -15,12 +15,11 @@ __all__ = ["ShiftPosTo", "ShiftVelTo"]
 
 @TransformBase.dataclass
 class ShiftPosTo(TransformBase[GenericTranslation]):
-    """
-    Shift the positions of particles to a specified center.
+    """Translate positions into a chosen spatial frame.
 
     Parameters
     ----------
-    mode : str, callable, or array-like, default: "ssc"
+    mode : str, callable, or ndarray, default: "ssc"
         Method to determine the center. Options are:
         - "ssc": Shrinking sphere center
         - "com": Center of mass
@@ -30,6 +29,37 @@ class ShiftPosTo(TransformBase[GenericTranslation]):
         - array-like: Directly specify the center coordinates
     move_all : bool, default: True
         Whether to move all particles or only a subset.
+
+    Returns
+    -------
+    Transformation
+        A reversible handle for a direct call. Use handle.revert() when finished.
+
+    See Also
+    --------
+    pynbodyext.calculate.Pipeline : Share the frame across outputs and restore it on exit.
+
+    Notes
+    -----
+    Subtract the resolved centre from each selected position. For a
+    centre of mass use sum(m_i x_i)/sum(m_i) after resolving any box seam.
+    With move_all=True the transformation affects the ancestor snapshot.
+    With move_all=False it acts on the current view.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> sim = pynbody.new(star=3)
+    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+    >>> sim["pos"][:, 0] = [0., 1., 3.]
+    >>> sim["mass"][:] = [1., 2., 3.]
+    >>> sim["vel"].units = "km s^-1"
+    >>> from pynbodyext.transforms import ShiftPosTo
+    >>> import numpy as np
+    >>> handle = ShiftPosTo(np.array([1., 0., 0.]))(sim)
+    >>> assert float(sim['pos'][0, 0]) == -1.
+    >>> handle.revert()
+    >>> assert float(sim["pos"][-1, 0]) == 3.
     """
 
     signature_name = "pynbodyext.transforms.ShiftPosTo"
@@ -56,12 +86,11 @@ class ShiftPosTo(TransformBase[GenericTranslation]):
 
 @TransformBase.dataclass
 class ShiftVelTo(TransformBase[GenericTranslation]):
-    """
-    Shift the velocities of particles to a specified center.
+    """Subtract a reference velocity from the active particle velocities.
 
     Parameters
     ----------
-    mode : str, callable, or array-like, default: "com"
+    mode : str, callable, or ndarray, default: "com"
         Method to determine the velocity center. Options are:
         - "com": Center of mass velocity
         - callable: A function that returns the velocity center
@@ -69,6 +98,37 @@ class ShiftVelTo(TransformBase[GenericTranslation]):
     move_all : bool, default: True
         Whether to move all particles or only a subset.
 
+    Returns
+    -------
+    Transformation
+        A reversible handle for a direct call. Use handle.revert() when finished.
+
+    See Also
+    --------
+    pynbodyext.calculate.Pipeline : Share the frame across outputs and restore it on exit.
+
+    Notes
+    -----
+    For a mass-weighted rest frame the offset is sum(m_i v_i)/sum(m_i).
+    Resolve the reference on the intended tracer population before computing
+    angular momentum or radial velocities.
+    With move_all=True the transformation affects the ancestor snapshot.
+    With move_all=False it acts on the current view.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> sim = pynbody.new(star=3)
+    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+    >>> sim["pos"][:, 0] = [0., 1., 3.]
+    >>> sim["mass"][:] = [1., 2., 3.]
+    >>> sim["vel"].units = "km s^-1"
+    >>> from pynbodyext.transforms import ShiftVelTo
+    >>> import numpy as np
+    >>> handle = ShiftVelTo(np.array([1., 0., 0.]))(sim)
+    >>> assert float(sim['vel'][0, 0]) == -1.
+    >>> handle.revert()
+    >>> assert float(sim["pos"][-1, 0]) == 3.
     """
 
     signature_name = "pynbodyext.transforms.ShiftVelTo"

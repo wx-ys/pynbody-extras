@@ -15,6 +15,37 @@ __all__ = ["AbundanceProfile"]
 class AbundanceProfile(PropertyBase[dict[str, Any]]):
     """Measure mass budgets and an elemental number ratio on the current view.
 
+    Parameters
+    ----------
+    numerator : str
+        Element X mass fraction field.
+    denominator : str
+        Element Y mass fraction field.
+    bins : Bin1D, keyword-only, optional
+        Optional spherical or cylindrical radial grid.
+    atomic_masses : tuple, keyword-only, optional
+        Masses of X and Y in the same atomic units.
+    solar_ratio : float, keyword-only, optional
+        Solar X/Y number ratio.
+    weight_field : str, keyword-only, default mass
+        Nonnegative statistical weight.
+    source_fields : sequence, keyword-only, default ()
+        Distinct source contributions to X per total mass.
+    fit_range_kpc : tuple, keyword-only, optional
+        Inclusive physical radial fit limits in kpc.
+
+    Returns
+    -------
+    dict
+        ``.run(sim).value`` contains element masses in Msol and dimensionless number
+        ratios, integrated or per bin. A profile also gives a log gradient per kpc.
+
+    See Also
+    --------
+    ChemicalEvolution : Average individual logarithmic abundances by mass.
+
+    Notes
+    -----
     numerator and denominator name particle mass-fraction fields X and Y.
     Atomic masses in u default to H 1.008, He 4.003, C 12.011, N 14.007,
     O 15.999, Ne 20.180, Mg 24.305, Si 28.085, S 32.06, Ca 40.078 and
@@ -42,6 +73,16 @@ class AbundanceProfile(PropertyBase[dict[str, Any]]):
     The gradient fits log abundance against physical bin midpoints, with
     equal weight per finite bin and optional inclusive fit_range_kpc.
     Fewer than two distinct valid midpoints give a NaN slope.
+
+    Examples
+    --------
+    For gas totalling 6e7 Msol with oxygen and hydrogen mass fractions of 0.01 and 0.7,
+    check the oxygen budget.
+
+    >>> from pynbodyext.properties import AbundanceProfile
+    >>> import numpy as np
+    >>> out = AbundanceProfile("O", "H")(gas)
+    >>> assert np.isclose(out["numerator_mass"], 6e5)
     """
 
     signature_name = "pynbodyext.properties.AbundanceProfile"

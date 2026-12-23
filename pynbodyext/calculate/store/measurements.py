@@ -8,7 +8,20 @@ _RECORDS: dict[str, type[Measurement]] = {}
 
 
 class Measurement(dict[str, Any]):
-    """A mapping with named measurement fields and attribute access."""
+    """A mapping with named measurement fields and attribute access.
+
+    Notes
+    -----
+    Use item access for names that collide with mapping methods. Attribute
+    lookup of an absent field raises AttributeError. Inspect the record type
+    before restoring a typed result.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate.store.measurements import Measurement
+    >>> data = Measurement(count=3)
+    >>> assert data["count"] == data.count == 3
+    """
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)

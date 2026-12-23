@@ -90,7 +90,35 @@ if TYPE_CHECKING:
 
 @dataclass(slots=True)
 class TraceEvent:
-    """One trace event emitted by the evaluation engine."""
+    """One trace event emitted by the evaluation engine.
+
+    Attributes
+    ----------
+    timestamp : float
+        Recorded event time.
+    node_id : str
+        Execution node identifier.
+    node_name : str
+        Optional descriptive node name.
+    phase : str
+        Active phase within this node.
+    event : str
+        Lifecycle transition or diagnostic label.
+    depth : int
+        Current evaluation nesting depth.
+    payload : dict[str, Any]
+        Event-specific diagnostic values.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate import TraceCollector
+    >>> trace = TraceCollector()
+    >>> with trace.phase("node", "Mass", "calculate"):
+    ...     pass
+    >>> events = trace.events_for("node")
+    >>> assert [e.event for e in events] == ["enter", "leave"]
+    >>> assert events[0].timestamp <= events[1].timestamp
+    """
 
     timestamp: float
     node_id: str
@@ -103,7 +131,26 @@ class TraceEvent:
 
 @dataclass(slots=True)
 class TraceCollector:
-    """Collect phase and cache trace events during one run."""
+    """Collect phase and cache trace events during one run.
+
+    Attributes
+    ----------
+    events : list[TraceEvent]
+        Ordered lifecycle events captured by this collector.
+
+    See Also
+    --------
+    TraceEvent : Inspect the phase, nesting depth and event payload.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate import TraceCollector
+    >>> trace = TraceCollector()
+    >>> with trace.phase("root", "Mass", "calculate"):
+    ...     with trace.phase("child", "Selection", "filter"):
+    ...         pass
+    >>> assert [e.depth for e in trace.events] == [0, 1, 1, 0]
+    """
 
     events: list[TraceEvent] = field(default_factory=list)
     _stack: list[str] = field(default_factory=list)

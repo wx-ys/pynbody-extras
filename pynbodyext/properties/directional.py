@@ -92,6 +92,35 @@ def _candidates(mean: np.ndarray, edges: np.ndarray, weights: np.ndarray, params
 class DirectionalCGM(PropertyBase[dict[str, Any]]):
     """Measure mass-weighted gas fields in spherical shells and angular cells.
 
+    Parameters
+    ----------
+    radial_edges : sequence or calculator
+        Increasing nonnegative shell edges in position units or labelled lengths.
+    directions : array-like
+        Unit directions with shape (cells, 3).
+    solid_angles : array-like
+        Positive solid angle per direction in steradians.
+    field : str, keyword-only, default temp
+        Nonnegative scalar gas field.
+    field_units : unit-like, keyword-only, default K
+        Target unit of the measured field.
+    threshold : float, keyword-only, optional
+        Optional crossing level in field units.
+    min_jump : float, keyword-only, default 2.0
+        Minimum ratio between adjacent positive means.
+
+    Returns
+    -------
+    dict
+        ``.run(sim).value`` contains count, mass and mean per shell and direction,
+        dimensionless coverage per shell and candidate_radius in kpc per direction.
+
+    See Also
+    --------
+    DirectionalShocks : Check thermodynamic jump candidates.
+
+    Notes
+    -----
     Centre, unwrap and select gas upstream. Bare radial_edges use position
     units. Half-open shells exclude the final edge. The origin has no
     direction and is omitted. Particles go to the nearest supplied unit
@@ -112,6 +141,16 @@ class DirectionalCGM(PropertyBase[dict[str, Any]]):
     at each internal edge and candidate_fraction over all edges both use
     the full supplied solid angle. These are candidate boundaries only.
     Shock identification requires separate physical diagnostics.
+
+    Examples
+    --------
+    Use a centred gas sample at 1 kpc with positive mass and temperature of 10000 K.
+
+    >>> from pynbodyext.properties import DirectionalCGM
+    >>> import numpy as np
+    >>> model = DirectionalCGM([0, 2], [[1, 0, 0], [-1, 0, 0]], [2 * np.pi, 2 * np.pi])
+    >>> out = model(gas)
+    >>> assert np.allclose(out["mean"], 1e4)
     """
 
     signature_name = "pynbodyext.properties.DirectionalCGM"

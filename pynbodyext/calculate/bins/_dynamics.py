@@ -102,6 +102,36 @@ def epicyclic_frequency(radius: Any, v_circ: Any) -> SimArray:
     vectors in physical kpc and km/s. Use a log-slope central difference at
     internal points and one-sided differences at the ends. Zero or missing
     speeds break the fit. Isolated points and negative kappa² give NaN.
+
+    Parameters
+    ----------
+    radius : array-like
+        Positive, finite and strictly increasing radii in kpc.
+    v_circ : array-like
+        Aligned nonnegative speeds in km/s. NaN marks missing samples.
+
+    Returns
+    -------
+    SimArray
+        Radial frequency in km/s/kpc, with the input shape.
+
+    See Also
+    --------
+    RotationCurve : Supply the circular speed in a chosen mass model.
+    ToomreQ : Combine the frequency with surface density and velocity support.
+
+    Notes
+    -----
+    For near-circular orbits use kappa² = 2 (v_c/R)² d ln(R v_c)/d ln R.
+    The derivative uses neighbouring log slopes weighted for unequal spacing.
+    It is undefined across gaps and does not fit a smoothed rotation model.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from pynbodyext.properties import epicyclic_frequency
+    >>> k = epicyclic_frequency([1, 2, 4], [10, 20, 40])
+    >>> np.testing.assert_allclose(k, [20, 20, 20])
     """
     return _frequencies(_array(radius, "kpc"), _array(v_circ, _SPEED))["kappa"]
 

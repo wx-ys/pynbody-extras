@@ -68,6 +68,16 @@ class RunOptions(InfoView):
     auto_record_small_value_bytes : int or None, default: 1_000_000
         Maximum public-value size for automatic SUMMARY recording of cached
         values. ``None`` disables auto-recording.
+
+    Examples
+    --------
+    Turn off field observation for an independent run on a snapshot sim.
+
+    >>> from pynbodyext.calculate import EvalEngine, RunOptions
+    >>> from pynbodyext.properties import ParamSum
+    >>> opts = RunOptions(observe=False, cache=False)
+    >>> r = EvalEngine().run(ParamSum("mass"), sim, options=opts)
+    >>> assert r.ok and r.perf_summary.cache_store_count == 0
     """
 
     cache: bool = True

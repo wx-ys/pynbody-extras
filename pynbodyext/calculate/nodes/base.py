@@ -173,6 +173,17 @@ class CalculatorBase(
     -----
     Subclasses should make :meth:`signature_payload` stable for calculators
     that should share cache entries across equivalent instances.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> from pynbodyext.properties import ParamSum
+    >>> sim = pynbody.new(2)
+    >>> sim["mass"] = [2., 4.]
+    >>> calc = ParamSum("mass")
+    >>> from pynbodyext.calculate import CalculatorBase
+    >>> replay = CalculatorBase.from_key(calc.signature_key)
+    >>> assert float(replay(sim)) == 6
     """
 
     node_kind: NodeKind = BuiltinKinds.CALCULATOR
@@ -365,10 +376,16 @@ class CombinedCalculator(CalculatorBase[tuple[Unpack[Ts]], tuple[Unpack[Ts]]], G
 
     Examples
     --------
-    Combine two outputs with the ``&`` operator::
+    Combine two totals in the same particle selection with the ``&`` operator.
 
-        calc = ParamSum("mass") & KappaRot()
-        mass, krot = calc.value(sim)
+    >>> import pynbody
+    >>> from pynbodyext.properties import ParamSum
+    >>> sim = pynbody.new(2)
+    >>> sim["mass"] = [2., 4.]
+    >>> sim["x"][:] = [1., 3.]
+    >>> calc = ParamSum("mass") & ParamSum("x")
+    >>> mass, x_sum = calc.value(sim)
+    >>> assert float(mass) == 6 and float(x_sum) == 4
     """
 
     node_kind = BuiltinKinds.COMBINED

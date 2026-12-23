@@ -41,7 +41,39 @@ def _field_names(value: Any, *, fallback_to_string: bool = False) -> tuple[str, 
 
 @dataclass(slots=True)
 class AccessEvent:
-    """One observed pynbody snapshot access event."""
+    """One observed pynbody snapshot access event.
+
+    Attributes
+    ----------
+    timestamp : float
+        Time recorded at the access hook.
+    operation : FieldOperation
+        Type of observed field access.
+    field : str
+        Snapshot field name.
+    sim_id : int
+        In-process identifier of the accessed simulation object.
+    sim_type : str
+        Class label for the simulation or view.
+    phase : str or None
+        Active calculation phase, if known.
+    key_repr : str or None
+        Text description of the accessed key, when captured.
+
+    Notes
+    -----
+    An observed access identifies a particular execution. Other configurations
+    can exercise different dependencies.
+
+    Examples
+    --------
+    Use a local snapshot sim containing a mass field and enable field observation.
+
+    >>> from pynbodyext.properties import ParamSum
+    >>> result = ParamSum("mass").run(sim, observe=True)
+    >>> reads = [e.field for e in result.root.run.observation.events if e.operation == "read"]
+    >>> assert "mass" in reads
+    """
 
     timestamp: float
     operation: FieldOperation
@@ -65,7 +97,34 @@ class AccessEvent:
 
 @dataclass(slots=True, repr=False)
 class AccessObservation(InfoView):
-    """Observed snapshot fields for one calculator node execution."""
+    """Observed snapshot fields for one calculator node execution.
+
+    Attributes
+    ----------
+    node_id : str
+        Identifier of the observed execution node.
+    node_label : str
+        Human-readable node label.
+    reads : set[str]
+        Fields observed on read.
+    dirty_fields : set[str]
+        Fields observed as modified.
+    deletes : set[str]
+        Fields observed on deletion.
+    derived_fields : set[str]
+        Derived fields encountered in this evaluation.
+    events : list[AccessEvent]
+        Ordered underlying access events.
+
+    Examples
+    --------
+    Read the field summary of a mass measurement on a local snapshot sim.
+
+    >>> from pynbodyext.properties import ParamSum
+    >>> result = ParamSum("mass").run(sim, observe=True)
+    >>> obs = result.root.run.observation
+    >>> assert "mass" in obs.reads and not obs.deletes
+    """
 
     node_id: str
     node_label: str

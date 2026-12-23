@@ -42,6 +42,27 @@ if TYPE_CHECKING:
 class ResultRepr:
     # ── Status helpers ─────────────────────────────────────────────────────────
 
+    """Build text and HTML representations from an existing result and its nodes.
+
+    Rendering consumes recorded metadata and summaries. Use result reports
+    when a performance table or cache diagnostics are needed as plain text.
+
+    See Also
+    --------
+    ResultQuery : Select a node or subtree before rendering.
+
+    Examples
+    --------
+    Use a two-star snapshot sim with masses 1 and 3 Msol. Render a concise
+    summary for inspection. Use the structured value for computations.
+
+    >>> from pynbodyext.calculate.result.repr import ResultRepr
+    >>> from pynbodyext.properties import ParamSum
+    >>> result = ParamSum("mass").run(sim)
+    >>> text = ResultRepr.result_repr(result)
+    >>> assert isinstance(text, str) and "Result" in text
+    >>> assert float(result.value) == 4
+    """
     @staticmethod
     def _tone_for_status(status: Any) -> str:
         text = str(display_value(status)).lower()

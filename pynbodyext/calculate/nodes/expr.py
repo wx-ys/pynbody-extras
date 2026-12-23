@@ -112,7 +112,31 @@ def make_associative_op(op_name: str, left: PropertyBase[Any], right: PropertyBa
 
 
 class ConstantProperty(PropertyBase[TValue]):
-    """Property expression that always returns a constant value."""
+    """Property expression that always returns a constant value.
+
+    Parameters
+    ----------
+    value : object
+        Literal supplied unchanged for every input.
+    name : str, optional
+        Display label for the node.
+
+    Returns
+    -------
+    object
+        The stored literal. Mutating a shared array will affect later calls.
+
+    See Also
+    --------
+    OpProperty : Combine a literal with a measured operand.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> sim = pynbody.new(star=2)
+    >>> from pynbodyext.calculate.nodes.expr import ConstantProperty
+    >>> assert ConstantProperty(4)(sim) == 4
+    """
 
     node_kind = BuiltinKinds.PROPERTY
 
@@ -141,7 +165,36 @@ class ConstantProperty(PropertyBase[TValue]):
 
 
 class LambdaProperty(PropertyBase[TValue]):
-    """Property expression backed by a callable ``func(sim)``."""
+    """Property expression backed by a callable ``func(sim)``.
+
+    Parameters
+    ----------
+    func : callable
+        Function accepting a snapshot or selected view.
+    name : str, optional
+        Label used when displaying the calculation.
+
+    Returns
+    -------
+    object
+        Value returned by func on the current input.
+
+    See Also
+    --------
+    PropertyBase : Define a named calculator for repeatable recipes.
+
+    Notes
+    -----
+    A local function may have no portable reconstruction path. Check the
+    signature before saving a reusable recipe.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> sim = pynbody.new(star=2)
+    >>> from pynbodyext.calculate.nodes.expr import LambdaProperty
+    >>> assert LambdaProperty(len)(sim) == 2
+    """
 
     signature_name = "pynbodyext.core.calculate.LambdaProperty"
 
@@ -220,7 +273,39 @@ _OP_TREE_SYMBOLS = {
 
 
 class OpProperty(PropertyBase[Any]):
-    """Symbolic property operation evaluated by the execution engine."""
+    """Symbolic property operation evaluated by the execution engine.
+
+    Parameters
+    ----------
+    op_name : str
+        Operation identifier used by the expression engine.
+    operands : list of PropertyBase
+        Ordered input nodes.
+    name : str, optional
+        Label for the composed result.
+
+    Returns
+    -------
+    object
+        Computed value with units and broadcasting determined by the operator.
+
+    See Also
+    --------
+    ConstantProperty : Supply a scalar scale factor.
+
+    Notes
+    -----
+    Use arithmetic on property nodes to build the graph. Evaluate the
+    expression through the engine so each dependency is resolved in scope.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> sim = pynbody.new(star=2)
+    >>> from pynbodyext.calculate.nodes.expr import LambdaProperty
+    >>> count = LambdaProperty(len)
+    >>> assert (2 * count + 1)(sim) == 5
+    """
 
     node_kind = BuiltinKinds.OP
 

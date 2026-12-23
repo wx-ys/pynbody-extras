@@ -142,7 +142,33 @@ TransformTarget: TypeAlias = SimSnap | Transformation
 
 @dataclass(slots=True)
 class TransformStep:
-    """One step recorded inside a :class:`TransformChain` handle."""
+    """One step recorded inside a :class:`TransformChain` handle.
+
+    Attributes
+    ----------
+    transform : TransformBase[Any]
+        Transform invoked at this position in the chain.
+    result : TransformResult[Any]
+        Execution result holding the corresponding cleanup handle.
+
+    See Also
+    --------
+    TransformChain : Undo the recorded steps in reverse order.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> import numpy as np
+    >>> from pynbodyext.transforms import ShiftPosTo
+    >>> from pynbodyext.calculate import TransformChain, TransformStep
+    >>> sim = pynbody.new(2)
+    >>> sim["pos"].units = "kpc"
+    >>> shift = ShiftPosTo(np.array([1., 0., 0.]))
+    >>> step, = TransformChain(shift)(sim)
+    >>> assert isinstance(step, TransformStep) and step.transform is shift
+    >>> step.result.handle.revert()
+    >>> assert np.allclose(sim["pos"], 0)
+    """
 
     transform: TransformBase[Any]
     result: TransformResult[Any]
@@ -159,6 +185,12 @@ class TransformBase(RuntimeCalculatorBase[TransformResult[HandleT], HandleT], Ge
     free: it is declared once here and the dataclass decorator materialises it as
     a field of each subclass, so subclasses neither redeclare it nor lose their own
     positional parameters (``ShiftPosTo("ssc", move_all=False)``).
+
+    Examples
+    --------
+    >>> from pynbodyext.transforms import ShiftPosTo
+    >>> local = ShiftPosTo("com", move_all=False)
+    >>> assert not local.move_all
     """
 
     frame_operation: ClassVar[str | None] = None
@@ -382,7 +414,38 @@ class TransformBase(RuntimeCalculatorBase[TransformResult[HandleT], HandleT], Ge
 
 
 class TransformChain(TransformBase[tuple[TransformStep, ...]]):
-    """Sequence of transform nodes executed in order and cleaned in reverse."""
+    """Sequence of transform nodes executed in order and cleaned in reverse.
+
+    Parameters
+    ----------
+    *transforms : TransformBase
+        At least one transform, in application order.
+    name : str, optional
+        Label for the chain.
+
+    Returns
+    -------
+    tuple of TransformStep
+        Handles for the executed steps, in application order.
+
+    See Also
+    --------
+    chain_transforms : Build a chain without a custom name.
+
+    Notes
+    -----
+    Apply translations and rotations in the intended physical frame. The
+    order can change the result. Check reversibility and revert policy
+    before reusing the same mutable snapshot.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate import TransformChain
+    >>> from pynbodyext.transforms import ShiftPosTo, ShiftVelTo
+    >>> centre, rest = ShiftPosTo("com"), ShiftVelTo("com")
+    >>> chain = TransformChain(centre, rest)
+    >>> assert chain.declared_dependencies() == [centre, rest]
+    """
 
     signature_name = "pynbodyext.core.calculate.TransformChain"
 
@@ -500,13 +563,57 @@ class TransformChain(TransformBase[tuple[TransformStep, ...]]):
 
 
 class TransformPlan(TransformChain):
-    """Named alias for a planned transform chain."""
+    """Named alias for a planned transform chain.
+
+    Parameters
+    ----------
+    *transforms : TransformBase
+        Operations to apply in sequence.
+    name : str, optional
+        Label for the planned sequence.
+
+    See Also
+    --------
+    TransformChain : Inspect ordering and cleanup of the resulting steps.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate import TransformPlan
+    >>> from pynbodyext.transforms import ShiftPosTo, ShiftVelTo
+    >>> plan = TransformPlan(ShiftPosTo("com"), name="centre")
+    >>> both = plan.then(ShiftVelTo("com"))
+    >>> assert len(plan.transforms) == 1 and len(both.transforms) == 2
+    """
 
     signature_name = "pynbodyext.core.calculate.TransformPlan"
 
 
 def chain_transforms(*transforms: TransformBase[Any]) -> TransformBase[Any]:
-    """Return a transform chain from one or more transform calculators."""
+    """Return a transform chain from one or more transform calculators.
+
+    Parameters
+    ----------
+    *transforms : TransformBase
+        Operations to apply in the order supplied.
+
+    Returns
+    -------
+    TransformChain
+        Unevaluated transform sequence. Construction leaves coordinates intact.
+
+    Raises
+    ------
+    ValueError
+        If the sequence is empty.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate.nodes.transforms import chain_transforms
+    >>> from pynbodyext.transforms import ShiftPosTo, ShiftVelTo
+    >>> import numpy as np
+    >>> plan = chain_transforms(ShiftPosTo(np.zeros(3)), ShiftVelTo(np.zeros(3)))
+    >>> assert len(plan.transforms) == 2
+    """
     if not transforms:
         raise ValueError("At least one transform must be provided.")
     return TransformChain(*transforms)

@@ -55,10 +55,46 @@ def observation_geometry(
 ) -> dict[str, Any]:
     """Infer distances from a scale, distance or flat matter plus Lambda cosmology.
 
+    Choose one explicit distance, angular scale or cosmology.
+
+    Parameters
+    ----------
+    redshift : float
+        Nonnegative source redshift relative to the observer.
+    luminosity_distance : length, optional
+        Explicit luminosity distance in Mpc.
+    angular_diameter_distance : length, optional
+        Explicit angular diameter distance in Mpc.
+    angular_scale : float, optional
+        Physical transverse kpc per arcsecond.
+    cosmology : mapping or SimSnap, optional
+        Flat background specified by h, omegaM0 and omegaL0.
+
+    Returns
+    -------
+    dict
+        Redshift, luminosity and angular diameter distances in Mpc, and angular
+        scale in kpc per arcsecond.
+
+    See Also
+    --------
+    xray_observation : Convert luminosity to flux with this geometry.
+
+    Notes
+    -----
     Bare distances are Mpc and angular scale is physical kpc per arcsecond.
     Provide a Pynbody snapshot or a mapping with h, omegaM0 and omegaL0
     for cosmology. At z=0 give an explicit local distance or scale.
     The observer is at zero redshift and DL=(1+z)^2 DA.
+
+    Examples
+    --------
+    Use a specified angular diameter distance at redshift one.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import observation_geometry
+    >>> geo = observation_geometry(1, angular_diameter_distance=1000)
+    >>> np.testing.assert_allclose(geo["luminosity_distance"], 4000)
     """
     z = _scalar(redshift, "1", "redshift")
     if z < 0:
@@ -86,10 +122,43 @@ def observation_geometry(
 def absorption_path(z_min: Any, z_max: Any, *, cosmology: Any, coverage: Any = 1.0) -> dict[str, SimArray]:
     """Absorption distance per sightline in a flat matter plus Lambda cosmology.
 
+    Parameters
+    ----------
+    z_min, z_max : array-like
+        Redshift limits with 0 <= z_min < z_max.
+    cosmology : mapping or SimSnap
+        Flat background with h, omegaM0 and omegaL0.
+    coverage : array-like, default 1
+        Fraction between zero and one per sightline.
+
+    Returns
+    -------
+    dict
+        Dimensionless full_delta_x, coverage and observed delta_x.
+
+    See Also
+    --------
+    column_density_distribution : Normalize counts by observed absorption distance.
+
+    Notes
+    -----
     Endpoints and coverage broadcast. Coverage is the observed fraction
     of *absorption distance*. For redshift gaps sum the individual observed
     intervals instead. Pass delta_x to column_density_distribution, masking
     columns without observed path.
+
+    Integrate dX/dz = (1+z)² H₀/H(z) over the redshift interval before scaling by
+    coverage.
+
+    Examples
+    --------
+    Observe half the absorption path over the interval from z=0 to 1.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import absorption_path
+    >>> model = dict(h=0.7, omegaM0=0.3, omegaL0=0.7)
+    >>> path = absorption_path(0, 1, cosmology=model, coverage=0.5)
+    >>> np.testing.assert_allclose(path["delta_x"], 0.5 * path["full_delta_x"])
     """
     _, m = _background(cosmology)
     a, b, f = np.broadcast_arrays(
@@ -113,7 +182,42 @@ def absorption_path(z_min: Any, z_max: Any, *, cosmology: Any, coverage: Any = 1
 
 
 def survey_volume(z_min: float, z_max: float, solid_angle: Any, *, cosmology: Any) -> SimArray:
-    """Comoving volume in Mpc³ for a single shell and a fixed field in sr."""
+    """Comoving volume in Mpc³ for a single shell and a fixed field in sr.
+
+    Parameters
+    ----------
+    z_min, z_max : float
+        Redshift limits with 0 <= z_min < z_max.
+    solid_angle : quantity
+        Positive field of view up to 4 pi sr, bare in sr.
+    cosmology : mapping or SimSnap
+        Flat background with h, omegaM0 and omegaL0.
+
+    Returns
+    -------
+    SimArray
+        Comoving shell volume in cubic Mpc.
+
+    See Also
+    --------
+    observation_geometry : Convert to luminosity and angular distances.
+
+    Notes
+    -----
+    For comoving radial distances r₁ and r₂ in a flat geometry, the volume is
+    solid_angle times (r₂³ - r₁³)/3. No survey completeness correction is applied.
+
+    Examples
+    --------
+    Compare a footprint of one steradian with the entire sky.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import survey_volume
+    >>> model = dict(h=0.7, omegaM0=0.3, omegaL0=0.7)
+    >>> v = survey_volume(0, 1, 1, cosmology=model)
+    >>> full = survey_volume(0, 1, 4 * np.pi, cosmology=model)
+    >>> np.testing.assert_allclose(full, 4 * np.pi * v)
+    """
     a, b = _scalar(z_min, "1", "z_min"), _scalar(z_max, "1", "z_max")
     omega = _positive(solid_angle, "sr", "solid_angle")
     if a < 0 or b <= a or omega > 4 * np.pi:
@@ -202,6 +306,33 @@ def xray_observation(
 ) -> dict[str, Any]:
     """Observe an existing XRayBands result at the same band-selection redshift.
 
+    Parameters
+    ----------
+    result : mapping
+        Measured luminosities and band metadata from XRayBands.
+    geometry : mapping
+        Distances from observation_geometry at the band table redshift.
+    aperture : length, optional
+        Circular aperture radius for mapped observations, bare in kpc.
+    center : pair, default (0, 0)
+        Physical aperture centre in map coordinates, bare in kpc.
+    effective_area : mapping, optional
+        Collecting area by band in cm², required with exposure.
+    exposure : time, optional
+        Integration time in seconds, required with effective_area.
+
+    Returns
+    -------
+    dict
+        Energy flux (erg/s/cm²) and photon flux (1/s/cm²) per band, with optional
+        expected_counts and aperture totals.
+
+    See Also
+    --------
+    XRayObservation : Bind a distance and detector model to a source.
+
+    Notes
+    -----
     The energy and photon fluxes use 1/(4 pi DL²) and (1+z)/(4 pi DL²).
     Pixel brightness is per arcsec² in the small-angle approximation.
     An optional circular aperture uses physical kpc and includes pixel
@@ -209,6 +340,20 @@ def xray_observation(
     Supplying effective area by band (cm²) and exposure (s) predicts mean
     counts assuming constant throughput in each band. No energy redistribution,
     attenuation, point spread function or stochastic noise is applied.
+
+    Examples
+    --------
+    Use two gas particles of volume 1 kpc³ each at 10^7 K with ne = nH = 1 cm^-3.
+    Use synthetic coefficients to check the normalization.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import xray_observation, XRayBands, xray_band_table, observation_geometry
+    >>> table = xray_band_table([1e6, 1e8], [0.5, 1.5], [[1.0], [9.0]], bands={"soft": (0.5, 1.5)})
+    >>> src = XRayBands(table, hardness=None)
+    >>> geo = observation_geometry(0, luminosity_distance=10)
+    >>> out = xray_observation(src(gas), geo, effective_area={"soft": 2}, exposure=3)
+    >>> band = out["bands"]["soft"]
+    >>> np.testing.assert_allclose(band["expected_counts"], 6 * band["photon_flux"])
     """
     distances = _observing_distances(geometry)
     z = distances["redshift"]
@@ -233,7 +378,53 @@ def xray_observation(
 
 @PostprocessorBase.dataclass
 class XRayObservation(PostprocessorBase[dict[str, Any]]):
-    """Apply xray_observation to a scalar or mapped XRayBands source."""
+    """Apply xray_observation to a scalar or mapped XRayBands source.
+
+    Parameters
+    ----------
+    geometry : mapping
+        Distances from observation_geometry at the band table redshift.
+    aperture : length, optional
+        Circular aperture radius for mapped observations, bare in kpc.
+    center : pair, default (0, 0)
+        Physical aperture centre in map coordinates, bare in kpc.
+    effective_area : mapping, optional
+        Collecting area by band in cm², required with exposure.
+    exposure : time, optional
+        Integration time in seconds, required with effective_area.
+    source : calculator
+        XRayBands measurement returning intrinsic luminosities.
+
+    Returns
+    -------
+    dict
+        .run(sim).value contains energy flux (erg/s/cm²) and photon flux (1/s/cm²)
+        per band, with optional expected_counts and aperture totals.
+
+    See Also
+    --------
+    xray_observation : Observe an existing luminosity result.
+
+    Notes
+    -----
+    Energy flux is luminosity divided by 4 pi D_L². Multiply the photon luminosity
+    by 1+z before applying the same dilution. Expected counts assume constant band
+    response without detector noise or absorption.
+
+    Examples
+    --------
+    Use two gas particles of volume 1 kpc³ each at 10^7 K with ne = nH = 1 cm^-3.
+    Use synthetic coefficients to check the normalization.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import XRayObservation, XRayBands, xray_band_table, observation_geometry
+    >>> table = xray_band_table([1e6, 1e8], [0.5, 1.5], [[1.0], [9.0]], bands={"soft": (0.5, 1.5)})
+    >>> src = XRayBands(table, hardness=None)
+    >>> geo = observation_geometry(0, luminosity_distance=10)
+    >>> obs = XRayObservation(geo, source=src, effective_area={"soft": 2}, exposure=3)
+    >>> band = obs(gas)["bands"]["soft"]
+    >>> np.testing.assert_allclose(band["expected_counts"], 6 * band["photon_flux"])
+    """
 
     signature_name = "pynbodyext.properties.XRayObservation"
     geometry: Mapping[str, Any]

@@ -36,7 +36,41 @@ def _bincount_nan(bins: np.ndarray, values: np.ndarray, nbins: int) -> tuple[np.
 
 
 class Mean(BinStatisticBase):
-    """Weighted arithmetic mean."""
+    """Reduce a particle sample to its weighted arithmetic mean.
+
+    Parameters
+    ----------
+    key : str
+        Registered terminal token for this reduction, such as "mean".
+
+    Returns
+    -------
+    float
+        Calling the instance with a numerical values array and weights or None
+        returns a scalar. An empty input gives NaN.
+
+    See Also
+    --------
+    Sum : Accumulate weighted values without dividing by total weight.
+
+    Notes
+    -----
+    Compute sum(w x)/sum(w), with w = 1 for uniform weighting. A zero total weight
+    gives NaN. Per-bin queries preserve the measured field units. Pass finite
+    pairs when calling the numerical reducer directly.
+
+    Examples
+    --------
+    Use a finite sample with explicit nonnegative weights.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins.statistics import Mean
+    >>> x = np.array([1.0, 3.0])
+    >>> w = np.array([1.0, 3.0])
+    >>> mean = Mean("mean")
+    >>> np.testing.assert_allclose(mean(x, w), 2.5)
+    >>> np.testing.assert_allclose(mean(x, None), 2)
+    """
 
     example_name = "mean"
 
@@ -64,7 +98,41 @@ class Mean(BinStatisticBase):
 
 
 class Sum(BinStatisticBase):
-    """Sum of values, multiplied by the supplied weights when present."""
+    """Sum particle values with optional multiplicative weights.
+
+    Parameters
+    ----------
+    key : str
+        Registered terminal token for this reduction, such as "sum".
+
+    Returns
+    -------
+    float
+        Calling the instance with a numerical values array and weights or None
+        returns a scalar. An empty input gives NaN.
+
+    See Also
+    --------
+    Mean : Normalize the same sum by the total weight.
+
+    Notes
+    -----
+    Compute sum(w x), using w = 1 for an unweighted sample. A signed sum can
+    cancel to zero. In a grid query the product carries both field and weight
+    units. Supply finite arrays to the low-level reducer.
+
+    Examples
+    --------
+    Use a finite sample with explicit nonnegative weights.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins.statistics import Sum
+    >>> x = np.array([1.0, 3.0])
+    >>> w = np.array([1.0, 3.0])
+    >>> total = Sum("sum")
+    >>> np.testing.assert_allclose(total(x, w), 10)
+    >>> np.testing.assert_allclose(total(x, None), 4)
+    """
 
     example_name = "sum"
 
@@ -94,7 +162,48 @@ class Sum(BinStatisticBase):
 
 
 class Percentile(BinStatisticBase):
-    """Weighted/unweighted percentile.  Matches keys like ``p16``, ``p84``."""
+    """Interpolate a particle percentile with optional legacy weighting.
+
+    Parameters
+    ----------
+    key : str
+        Registered terminal token for this reduction, such as "p16" or "p84".
+    percentile : float
+        Percentage in [0, 100] matching the query token.
+
+    Returns
+    -------
+    float
+        Calling the instance with a numerical values array and weights or None
+        returns a scalar. An empty input gives NaN.
+
+    See Also
+    --------
+    weighted_percentiles : Compare legacy and inverse CDF conventions.
+
+    Notes
+    -----
+    For sorted values x_i with positive weights w_i, let C_i be the inclusive
+    cumulative weight. Legacy interpolation uses coordinates (C_i - w_1)/(C_n -
+    w_1) and linearly interpolates x at percentile/100. A single supported point
+    returns its own value.
+
+    Without weights, use NumPy linear interpolation on finite values at fractional
+    zero-based rank (n - 1) percentile/100. A weighted grid query using icdf
+    instead selects an observed value.
+
+    Examples
+    --------
+    Use a finite sample with explicit nonnegative weights.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins.statistics import Percentile
+    >>> x = np.array([1.0, 3.0])
+    >>> w = np.array([1.0, 3.0])
+    >>> q = Percentile("p25", 25)
+    >>> np.testing.assert_allclose(q(x, w), 1.5)
+    >>> np.testing.assert_allclose(q(x, None), 1.5)
+    """
 
     example_name = "p16"
 
@@ -128,7 +237,42 @@ class Percentile(BinStatisticBase):
 
 
 class Median(BinStatisticBase):
-    """Median (equivalent to p50)."""
+    """Compute the interpolated 50th percentile of particle values.
+
+    Parameters
+    ----------
+    key : str
+        Registered terminal token for this reduction, such as "median" or "med".
+
+    Returns
+    -------
+    float
+        Calling the instance with a numerical values array and weights or None
+        returns a scalar. An empty input gives NaN.
+
+    See Also
+    --------
+    Percentile : Specify a different interpolation level.
+
+    Notes
+    -----
+    This is the p50 reduction. With weights, interpolation shifts cumulative
+    weights by the first supported weight. Two distinct supported values therefore
+    return their midpoint irrespective of relative weights. Choose icdf50 for the
+    first value reaching half the total weight.
+
+    Examples
+    --------
+    Use a finite sample with explicit nonnegative weights.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins.statistics import Median
+    >>> x = np.array([1.0, 3.0])
+    >>> w = np.array([1.0, 3.0])
+    >>> median = Median("median")
+    >>> np.testing.assert_allclose(median(x, w), 2)
+    >>> np.testing.assert_allclose(median(x, None), 2)
+    """
 
     example_name = "median"
     percentile = 50.0
@@ -142,7 +286,41 @@ class Median(BinStatisticBase):
 
 
 class RMS(BinStatisticBase):
-    """Root-mean-square."""
+    """Compute the root mean square about zero, optionally weighted.
+
+    Parameters
+    ----------
+    key : str
+        Registered terminal token for this reduction, such as "rms".
+
+    Returns
+    -------
+    float
+        Calling the instance with a numerical values array and weights or None
+        returns a scalar. An empty input gives NaN.
+
+    See Also
+    --------
+    Dispersion : Remove the sample mean before squaring.
+
+    Notes
+    -----
+    Return sqrt(sum(w x²)/sum(w)) with unit weights when omitted. The result
+    includes bulk motion for a velocity field. A zero total weight gives NaN. Pass
+    finite pairs to the direct reducer.
+
+    Examples
+    --------
+    Use a finite sample with explicit nonnegative weights.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins.statistics import RMS
+    >>> x = np.array([1.0, 3.0])
+    >>> w = np.array([1.0, 3.0])
+    >>> rms = RMS("rms")
+    >>> np.testing.assert_allclose(rms(x, w), np.sqrt(7))
+    >>> np.testing.assert_allclose(rms(x, None), np.sqrt(5))
+    """
 
     example_name = "rms"
 
@@ -171,11 +349,45 @@ class RMS(BinStatisticBase):
 
 
 class Dispersion(BinStatisticBase):
-    """Population dispersion from the weighted mean of squared deviations.
+    """Compute the weighted population standard deviation about the sample mean.
+
+    Parameters
+    ----------
+    key : str
+        Registered terminal token for this reduction, such as "disp", "dispersion"
+        or "std".
+
+    Returns
+    -------
+    float
+        Calling the instance with a numerical values array and weights or None
+        returns a scalar. An empty input gives NaN.
+
+    See Also
+    --------
+    RMS : Include the mean when measuring the second moment.
+
+    Notes
+    -----
+    Compute sqrt(sum(w (x - mean)²)/sum(w)) with unit weights when omitted and no
+    sample-size correction. The dispersion of a constant sample is zero. A zero
+    total weight gives NaN. Supply finite pairs to the direct reducer.
 
     Work relative to a sample in each bin so a large offset cannot round
     away the mean of a small spread. A particle with negligible weight
     should not set the velocity origin for the rest of the bin.
+
+    Examples
+    --------
+    Use a finite sample with explicit nonnegative weights.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins.statistics import Dispersion
+    >>> x = np.array([1.0, 3.0])
+    >>> w = np.array([1.0, 3.0])
+    >>> disp = Dispersion("disp")
+    >>> np.testing.assert_allclose(disp(x, w), np.sqrt(0.75))
+    >>> np.testing.assert_allclose(disp(x, None), 1)
     """
 
     example_name = "disp"

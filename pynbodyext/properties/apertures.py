@@ -89,6 +89,31 @@ def gas_aperture(
 ) -> dict[str, Any]:
     """Integrate one circular aperture on a live or detached GasProjection.
 
+    Parameters
+    ----------
+    result : mapping
+        GasProjection maps with physical pixel areas and x/y edges.
+    radius : length
+        Positive aperture radius, bare in kpc.
+    center : pair, default (0, 0)
+        Aperture centre in physical map coordinates, bare in kpc.
+    r500 : length, optional
+        Scale for dimensionless offsets, bare in kpc.
+    mask : array of bool, optional
+        True for observed pixels in bin order (nx, ny).
+
+    Returns
+    -------
+    dict
+        Covered area (kpc²), coverage and per-signal integral, peak and centroid
+        diagnostics.
+
+    See Also
+    --------
+    GasAperture : Bind the same measurement to a gas projection plan.
+
+    Notes
+    -----
     Numeric radii and the two center coordinates use kpc in projection axis
     order. A boolean mask in (nx, ny) order selects observed pixels. Assume
     uniform signal within each pixel. covered_area is the observed intersection
@@ -103,6 +128,17 @@ def gas_aperture(
     Centroids use the first moments of clipped pixels. Kinetic locations use
     absolute signal. A zero map has undefined positions. With no coverage
     the integral is also NaN.
+
+    Examples
+    --------
+    Use gas at x = 0.5 and 1.5 kpc, y = 0.5 kpc, with opposite z velocities of -10
+    and 10 km/s. The xy bin plan sky has edges [0, 1, 2] and [0, 1] kpc.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import gas_aperture, GasProjection
+    >>> maps = GasProjection(sky)(gas)
+    >>> data = gas_aperture(maps, 2, center=(1, 0.5))
+    >>> np.testing.assert_allclose(data["covered_area"], 2)
     """
     radius = _scalar(radius, "kpc", "radius")
     if r500 is not None:
@@ -165,7 +201,44 @@ def gas_aperture(
 
 @PostprocessorBase.dataclass
 class GasAperture(PostprocessorBase[dict[str, Any]]):
-    """Apply gas_aperture to a GasProjection source in a calculator graph."""
+    """Apply gas_aperture to a GasProjection source in a calculator graph.
+
+    Parameters
+    ----------
+    radius : length
+        Positive aperture radius, bare in kpc.
+    center : pair, default (0, 0)
+        Aperture centre in physical map coordinates, bare in kpc.
+    r500 : length, optional
+        Scale for dimensionless offsets, bare in kpc.
+    source : calculator
+        GasProjection plan providing binned gas signals.
+
+    Returns
+    -------
+    dict
+        .run(sim).value contains covered_area in kpc² and per-signal integrals and
+        morphology.
+
+    See Also
+    --------
+    gas_aperture : Evaluate an existing map with an optional mask.
+
+    Notes
+    -----
+    Integrate over the available aperture area. A finite frame can truncate the
+    aperture, so check the coverage before comparing signal totals.
+
+    Examples
+    --------
+    Use gas at x = 0.5 and 1.5 kpc, y = 0.5 kpc, with opposite z velocities of -10
+    and 10 km/s. The xy bin plan sky has edges [0, 1, 2] and [0, 1] kpc.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import GasAperture, GasProjection
+    >>> plan = GasAperture(2, center=(1, 0.5), source=GasProjection(sky))
+    >>> np.testing.assert_allclose(plan(gas)["covered_area"], 2)
+    """
 
     signature_name = "pynbodyext.properties.GasAperture"
     radius: Any

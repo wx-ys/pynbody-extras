@@ -101,8 +101,12 @@ class SelfBinding(PropertyBase[dict[str, SimArray | bool]]):
     Returns
     -------
     dict
-        Scalar energies in Msol km²/s² under "potential", "kinetic", "thermal"
+        ``.run(sim).value`` returns scalar energies in Msol km²/s² under "potential", "kinetic", "thermal"
         and "total". The "is_bound" flag is true for a strictly negative total.
+
+    See Also
+    --------
+    IterativeUnbinding : Remove particles by individual specific energy.
 
     Notes
     -----
@@ -115,8 +119,11 @@ class SelfBinding(PropertyBase[dict[str, SimArray | bool]]):
 
     Examples
     --------
-    >>> budget = SelfBinding(softening="100 pc", thermal_field="u")
-    >>> budget(sim)["is_bound"]  # doctest: +SKIP
+    With the gravity extension, measure distinct moving stars with positive masses.
+
+    >>> from pynbodyext.properties import SelfBinding
+    >>> energy = SelfBinding(method="direct")(stars)
+    >>> assert energy["potential"] < 0 and energy["kinetic"] > 0
     """
 
     signature_name = "pynbodyext.properties.SelfBinding"

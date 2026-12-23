@@ -25,7 +25,35 @@ __all__ = [
 
 @dataclass(frozen=True, slots=True, eq=False)
 class ParticleMembership:
-    """Family rows, FoF and subhalo catalogue indices, and particle classes."""
+    """Family rows, FoF and subhalo catalogue indices, and particle classes.
+
+    Attributes
+    ----------
+    rows : ndarray
+        Queried zero-based family rows in request order, with −1 for an unknown row.
+    fof : ndarray
+        Friends-of-friends index per query, or −1 without a match.
+    subhalo : ndarray
+        Bound subhalo index per query, or −1 without a match.
+    category : ndarray
+        One of central, satellite, diffuse, outside or unknown for each query.
+
+    See Also
+    --------
+    particle_membership : Look up catalogue intervals for the family rows.
+
+    Notes
+    -----
+    A particle inside a group but outside its subhaloes is diffuse. The clean mask removes
+    satellite and unknown rows and can restrict to one group.
+
+    Examples
+    --------
+    >>> from pynbodyext.properties import particle_membership
+    >>> host = particle_membership([0, 2, 3], family_size=4, fof_offsets=[0],
+    ...     fof_lengths=[3], subhalo_offsets=[0], subhalo_lengths=[2], central_subhalos=[0])
+    >>> assert host.clean(fof=0).tolist() == [True, True, False]
+    """
 
     rows: np.ndarray
     fof: np.ndarray
@@ -33,7 +61,34 @@ class ParticleMembership:
     category: np.ndarray
 
     def clean(self, fof: int | None = None) -> np.ndarray:
-        """Keep known nonsatellites, optionally restricting to a particular FoF."""
+        """Keep known nonsatellites, optionally restricting to a particular FoF.
+
+        Parameters
+        ----------
+        fof : int, optional
+            Nonnegative index of the required friends-of-friends group.
+
+        Returns
+        -------
+        ndarray of bool
+            Mask aligned with the queried rows, including repeated entries.
+
+        See Also
+        --------
+        particle_membership : Obtain the row classifications and host indices.
+
+        Notes
+        -----
+        Both satellite and unknown rows are excluded. Without a group
+        restriction, the remaining rows include particles outside all hosts.
+
+        Examples
+        --------
+        >>> from pynbodyext.properties import particle_membership
+        >>> host = particle_membership([0, 1], family_size=2, fof_offsets=[0],
+        ...     fof_lengths=[1], subhalo_offsets=[0], subhalo_lengths=[1], central_subhalos=[0])
+        >>> assert host.clean().all() and host.clean(fof=0).tolist() == [True, False]
+        """
         mask = (self.category != "satellite") & (self.category != "unknown")
         if fof is not None:
             mask &= self.fof == as_integer(fof, "fof", 0)
@@ -87,6 +142,37 @@ def particle_membership(
 ) -> ParticleMembership:
     """Look up family-local row indices in two catalogues of contiguous ranges.
 
+    Parameters
+    ----------
+    rows : array-like of int
+        Zero-based row queries, with -1 for missing rows.
+    family_size : int
+        Total particle count in this family before selection.
+    fof_offsets : array-like of int
+        Start of each friends-of-friends group in family order.
+    fof_lengths : array-like of int
+        Member counts aligned with fof_offsets.
+    subhalo_offsets : array-like of int
+        Subhalo starts relative to the entire family.
+    subhalo_lengths : array-like of int
+        Subhalo counts in catalogue order.
+    central_subhalos : array-like of int
+        Designated central per group, or -1 if unknown.
+
+    Returns
+    -------
+    ParticleMembership
+        Query-aligned rows, fof, subhalo and category arrays.
+
+    See Also
+    --------
+    map_tracer_parents : Attach these host labels to tracer parents.
+
+    Notes
+    -----
+    For start s and length n a row i is a member exactly when s <= i < s + n. Reordering a
+    selected snapshot invalidates catalogue offsets unless the original row labels are retained.
+
     All offsets and lengths refer to the same complete particle family.
     Nonempty ranges are half open. Zero lengths are ignored, including
     repeated offsets. Catalogue IDs are input row numbers. Supply the
@@ -97,6 +183,14 @@ def particle_membership(
     FoF), and unknown (missing row or ambiguous central status). Absent
     catalogue indices are -1. Every populated subhalo must be fully
     contained in one FoF.
+
+    Examples
+    --------
+    >>> from pynbodyext.properties import particle_membership
+    >>> host = particle_membership([0, 2, 3], family_size=4, fof_offsets=[0],
+    ...     fof_lengths=[3], subhalo_offsets=[0], subhalo_lengths=[2], central_subhalos=[0])
+    >>> assert list(host.category) == ["central", "diffuse", "outside"]
+    >>> assert list(host.subhalo) == [0, -1, -1]
     """
     size = as_integer(family_size, "family_size", 0)
     if size > np.iinfo(np.int64).max:
@@ -134,7 +228,41 @@ def particle_membership(
 
 @dataclass(frozen=True, slots=True, eq=False)
 class ZoomContamination:
-    """Nearest low-resolution row and shell masses in physical kpc and Msol."""
+    """Nearest low-resolution row and shell masses in physical kpc and Msol.
+
+    Attributes
+    ----------
+    edges : SimArray
+        Physical radial shell boundaries in kpc.
+    nearest_row : int or None
+        Input index of the nearest low-resolution particle, absent for a clean selection.
+    nearest_radius : SimArray
+        Distance in kpc, NaN when no contaminant is present.
+    low_mass : SimArray
+        Low-resolution mass per shell in Msol.
+    high_mass : SimArray
+        High-resolution mass per shell in Msol.
+    low_over_high : ndarray
+        Low-resolution mass divided by high-resolution mass.
+    low_over_total : ndarray
+        Low-resolution fraction of the combined mass.
+
+    See Also
+    --------
+    zoom_contamination : Compute the shell masses and search the full selection.
+
+    Notes
+    -----
+    Both ratios have NaN at zero denominator. A shell containing only low-resolution mass
+    therefore has a defined total fraction of one but no finite low-to-high ratio.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from pynbodyext.properties import zoom_contamination
+    >>> z = zoom_contamination([1.], [2.], [True], [0, 2])
+    >>> assert np.isnan(z.low_over_high[0]) and z.low_over_total[0] == 1
+    """
 
     edges: SimArray
     nearest_row: int | None
@@ -150,12 +278,43 @@ def zoom_contamination(
 ) -> ZoomContamination:
     """Measure low-resolution contamination in a centred and wrapped selection.
 
+    Parameters
+    ----------
+    radii : array-like
+        Particle distances in physical kpc from a common centre.
+    masses : array-like
+        Nonnegative particle masses in solar masses.
+    low_resolution : array-like of bool
+        True for low-resolution members in the same row order.
+    edges : array-like
+        Increasing shell boundaries in kpc.
+
+    Returns
+    -------
+    ZoomContamination
+        Nearest contaminant row and distance, two mass sums and two dimensionless ratios per shell.
+
+    See Also
+    --------
+    particle_membership : Check which host contains a contaminated row.
+
+    Notes
+    -----
+    For low-resolution mass L and high-resolution mass H, the contamination measures are L/H and
+    L/(L+H). Their denominators differ even in a shell containing only contaminants.
+
     Provide a boolean low-resolution flag for every particle. Bare radii and
     shell edges are physical kpc, bare masses are Msol. Shells include the
     lower edge and the last includes its upper edge. Ratios with zero
     denominators are NaN. The nearest low-resolution row uses the entire
     input selection with ties resolved in input order. Absence yields None
     and a NaN distance.
+
+    Examples
+    --------
+    >>> from pynbodyext.properties import zoom_contamination
+    >>> z = zoom_contamination([1, 2], [3, 1], [False, True], [0, 2])
+    >>> assert z.nearest_row == 1 and z.low_over_total[0] == 0.25
     """
     r = _array(radii, "radii", "kpc")
     mass = _array(masses, "masses", "Msol")
@@ -195,7 +354,40 @@ def zoom_contamination(
 
 @dataclass(frozen=True, slots=True)
 class TracerParent:
-    """Exact association in one frame. Missing parents have no family or row."""
+    """Exact association in one frame. Missing parents have no family or row.
+
+    Attributes
+    ----------
+    tracer_id : int
+        Requested tracer identifier.
+    parent_id : int
+        Recorded parent particle identifier at this output.
+    family : str or None
+        Matching family, if found.
+    row : int or None
+        Zero-based row within that family when matched.
+    fof : int or None
+        Parent group index when a catalogue match exists.
+    subhalo : int or None
+        Bound subhalo index when assigned.
+    category : str
+        Parent classification, defaulting to unknown without membership labels.
+
+    See Also
+    --------
+    map_tracer_parents : Locate each parent in the available families.
+
+    Notes
+    -----
+    Particle transfer can change a tracer's parent between snapshots. A missing catalogue
+    assignment is compatible with an exact particle match.
+
+    Examples
+    --------
+    >>> from pynbodyext.properties import map_tracer_parents
+    >>> parent, = map_tracer_parents([42], [8], {"gas": [7, 8]})
+    >>> assert parent.family == "gas" and parent.row == 1 and parent.fof is None
+    """
 
     tracer_id: int
     parent_id: int
@@ -215,10 +407,41 @@ def map_tracer_parents(
 ) -> tuple[TracerParent, ...]:
     """Join tracer IDs to parents, family-local rows and optional host labels.
 
+    Parameters
+    ----------
+    tracer_ids : array-like of int
+        Distinct tracer identifiers.
+    parent_ids : array-like of int
+        One parent ID per tracer, in query order.
+    particles : mapping
+        Family names to unique particle IDs for the same snapshot.
+    membership : mapping, optional
+        ParticleMembership per family in complete row order.
+
+    Returns
+    -------
+    tuple of TracerParent
+        One association per tracer. Missing parents have no row or family.
+
+    See Also
+    --------
+    particle_membership : Supply catalogue host assignments.
+
+    Notes
+    -----
+    The join tests exact integer equality. A reused parent ID in different families can make a
+    queried association ambiguous and raises ValueError.
+
     Map family names to their integer particle ID vectors. Parent IDs share
     one namespace across families. Membership, if supplied, must cover the
     corresponding family in row order. Multiple tracers can share a parent.
     Keep every association, with no mass aggregation or inference of ancestry.
+
+    Examples
+    --------
+    >>> from pynbodyext.properties import map_tracer_parents
+    >>> a, b = map_tracer_parents([42, 99], [8, 9], {"gas": [7, 8]})
+    >>> assert a.row == 1 and b.row is None
     """
     tracers = tuple(map(int, _id_array(tracer_ids, "tracer_ids")))
     parents = tuple(map(int, _id_array(parent_ids, "parent_ids")))

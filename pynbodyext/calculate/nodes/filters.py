@@ -133,6 +133,13 @@ class FilterBase(RuntimeCalculatorBase[FilterResult, MaskArray], PynbodyFilter, 
     Subclasses usually override :meth:`build_mask`.
     The framework materializes the mask, creates a
     filtered simulation view, and returns the mask as the public value.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> from pynbodyext.filters import FamilyFilter
+    >>> sim = pynbody.new(gas=2, star=1)
+    >>> assert FamilyFilter("gas")(sim).sum() == 2
     """
 
     node_kind = BuiltinKinds.FILTER
@@ -258,7 +265,33 @@ class FilterBase(RuntimeCalculatorBase[FilterResult, MaskArray], PynbodyFilter, 
 
 
 class AndFilter(FilterBase):
-    """Logical intersection of two filters."""
+    """Logical intersection of two filters.
+
+    Parameters
+    ----------
+    left, right : FilterBase
+        Two masks evaluated on the same input view.
+
+    Returns
+    -------
+    array of bool
+        One entry per particle, true for both selections.
+
+    See Also
+    --------
+    FilterBase : Combine selections before measuring a population.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> sim = pynbody.new(star=3)
+    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+    >>> sim["pos"][:, 0] = [0., 1., 3.]
+    >>> sim["mass"][:] = [1., 2., 3.]
+    >>> from pynbodyext.filters import Sphere
+    >>> mask = (Sphere(1.5) & ~Sphere(0.5))(sim)
+    >>> assert mask.tolist() == [False, True, False]
+    """
 
     def __init__(self, left: FilterBase, right: FilterBase) -> None:
         super().__init__()
@@ -283,7 +316,33 @@ class AndFilter(FilterBase):
 
 
 class OrFilter(FilterBase):
-    """Logical union of two filters."""
+    """Logical union of two filters.
+
+    Parameters
+    ----------
+    left, right : FilterBase
+        Two masks evaluated on the same input view.
+
+    Returns
+    -------
+    array of bool
+        One entry per particle, true for at least one selection.
+
+    See Also
+    --------
+    FilterBase : Combine selections before measuring a population.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> sim = pynbody.new(star=3)
+    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+    >>> sim["pos"][:, 0] = [0., 1., 3.]
+    >>> sim["mass"][:] = [1., 2., 3.]
+    >>> from pynbodyext.filters import Sphere
+    >>> mask = (Sphere(1.5) | ~Sphere(0.5))(sim)
+    >>> assert mask.tolist() == [True, True, True]
+    """
 
     def __init__(self, left: FilterBase, right: FilterBase) -> None:
         super().__init__()
@@ -301,7 +360,33 @@ class OrFilter(FilterBase):
 
 
 class NotFilter(FilterBase):
-    """Logical negation of a filter."""
+    """Logical negation of a filter.
+
+    Parameters
+    ----------
+    child : FilterBase
+        Mask to complement within the current view.
+
+    Returns
+    -------
+    array of bool
+        One entry per particle, true for the complement of the selection.
+
+    See Also
+    --------
+    FilterBase : Combine selections before measuring a population.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> sim = pynbody.new(star=3)
+    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+    >>> sim["pos"][:, 0] = [0., 1., 3.]
+    >>> sim["mass"][:] = [1., 2., 3.]
+    >>> from pynbodyext.filters import Sphere
+    >>> mask = (~Sphere(1.5))(sim)
+    >>> assert mask.tolist() == [False, False, True]
+    """
 
     def __init__(self, child: FilterBase) -> None:
         super().__init__()

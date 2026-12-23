@@ -233,7 +233,36 @@ class StudyRow:
 
 @dataclass(frozen=True, slots=True)
 class StudyTable:
-    """An invocation or cache observation, with detached values and exact refs."""
+    """Inspect a single study run or cache observation with pinned result references.
+
+    Attributes
+    ----------
+    origin : str
+        Source of the table, such as a run or a cache read.
+    started_at, finished_at : float
+        Timestamps delimiting this observation, in seconds.
+    mode : str or None
+        Execution mode recorded for the operation.
+    errors, missing : str or None
+        Policies for failures and absent values when applicable.
+
+    Notes
+    -----
+    Inspect a cell before aggregating a column. Detached values and saved
+    version references describe this observation even after a cache entry
+    changes. Use `timeline` for an ordered series and `align_redshift`
+    when comparing objects on a shared redshift grid.
+
+    Examples
+    --------
+    Read an exported table at path with one object and a mass column.
+    Inspect the recorded calculation even if the original store is offline.
+
+    >>> from pynbodyext import StudyTable
+    >>> table = StudyTable.load(path)
+    >>> obj, = table.objects
+    >>> assert table.cell(obj, "mass").status == "not_run"
+    """
 
     _definition: StudyDefinition
     origin: str

@@ -135,6 +135,41 @@ class PreparedSPH:
 
     Create with :func:`prepare_sph`. The grid validates these inputs when
     building its render plan. Rebuild views after changing a snapshot.
+
+    Attributes
+    ----------
+    smooth : str
+        Source of the smoothing lengths, either snapshot or kdtree.
+    cache_hit : bool
+        True when preparation reused a verified disk entry. Repeated use
+        of this in-memory object leaves the flag unchanged.
+
+    See Also
+    --------
+    prepare_sph : Prepare lengths for one selection with optional disk reuse.
+    Bin1D : Build a projection grid for that same particle sample.
+
+    Notes
+    -----
+    Pass this object as prepared to a live grid's sph_render view. Detector
+    dimensions may change between projections, but particle order, source
+    and neighbourhood definition must match. The resolve method validates
+    the sample and returns a read-only vector in the requested length unit.
+    With target=None the vector uses the position unit.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> import pynbody
+    >>> from pynbody.array import SimArray
+    >>> from pynbodyext.calculate import prepare_sph
+    >>> gas = pynbody.new(gas=2)
+    >>> gas["pos"].units = "kpc"
+    >>> gas["mass"] = SimArray([1., 2.], "Msol")
+    >>> gas["smooth"] = SimArray([100., 200.], "pc")
+    >>> lengths = prepare_sph(gas)
+    >>> h = lengths.resolve(gas, source="snapshot", target=None)
+    >>> assert np.allclose(h, [0.1, 0.2]) and not h.flags.writeable
     """
 
     smooth: str
@@ -174,6 +209,58 @@ def prepare_sph(sim: Any, *, smooth: str = "snapshot", cache: str | Path | None 
     for pynbody's estimate over this selection. A path opts into an atomic
     local disk cache. Both None and "memory" keep only the returned object.
     An invalid record is recomputed. The cache never sets a snapshot field.
+
+    Parameters
+    ----------
+    sim : SimSnap
+        Snapshot or particle selection with numeric, unmasked pos and mass.
+        Use the same ordered sample that will be passed to the projection.
+    smooth : {'snapshot', 'kdtree'}, optional
+        Use the snapshot's smooth field by default, including supplied
+        values. The kdtree option estimates lengths over the current sample
+        even when a snapshot field exists.
+    cache : str, Path or None, optional
+        Directory for local smoothing files. None and "memory" disable disk IO.
+
+    Returns
+    -------
+    PreparedSPH
+        One detached length per particle with the source and disk reuse status.
+        Pass it to grid.sph_render(prepared=lengths) on a live result.
+
+    Raises
+    ------
+    ValueError
+        The source is unknown, lengths are missing, nonfinite or nonpositive,
+        or an existing tree has an inconsistent periodic box.
+
+    See Also
+    --------
+    PreparedSPH : Resolve the validated lengths in a grid's units.
+
+    Notes
+    -----
+    Snapshot smoothing on a slice can depend on neighbours outside the
+    slice. For that reason the parent field is checked even on a cache hit.
+    Reuse checks include positions, masses, available particle IDs, units,
+    family and row order, periodicity, conversion context and solver settings.
+    Disk entries contain lengths and validation metadata only. After particle
+    edits, refresh stale smoothing fields before preparing the sample again.
+
+    Examples
+    --------
+    >>> from tempfile import TemporaryDirectory
+    >>> import pynbody
+    >>> from pynbody.array import SimArray
+    >>> from pynbodyext.calculate import prepare_sph
+    >>> gas = pynbody.new(gas=2)
+    >>> gas["pos"].units = "kpc"
+    >>> gas["mass"] = SimArray([1., 2.], "Msol")
+    >>> gas["smooth"] = SimArray([0.1, 0.2], "kpc")
+    >>> with TemporaryDirectory() as folder:
+    ...     first = prepare_sph(gas, cache=folder)
+    ...     again = prepare_sph(gas, cache=folder)
+    >>> assert not first.cache_hit and again.cache_hit
     """
     if smooth not in ("snapshot", "kdtree"):
         raise ValueError("Choose smooth='snapshot' or smooth='kdtree'.")

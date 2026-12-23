@@ -64,6 +64,39 @@ def _freeze_points(node: Any, *, preserve_units: bool = False) -> None:
 class ParticleDeposit(PropertyBase[dict[str, Any]]):
     """Distribute particle quantities on one to three distinct Cartesian bin axes.
 
+    Select particles and choose the deposition frame upstream. The example uses
+    two unit solar masses.
+
+    Parameters
+    ----------
+    bins : BinND
+        One to three distinct Cartesian axes in the active particle frame.
+    field : str, default "mass"
+        Extensive quantity for sums or particle values for weighted means.
+    method : {"ngp", "cic", "sph"}
+        Use containing cells, cloud-in-cell (default) or normalized spline
+        weights.
+    weight_field : str, optional
+        Choose weighted means by supplying a particle weight.
+    field_units : str, optional
+        Convert the deposited values before accumulation.
+    smooth_field : str, default "smooth"
+        SPH smoothing length h in position-compatible units.
+    periodic : bool, default False
+        Repeat the grid using its edge spans as box lengths.
+
+    Returns
+    -------
+    dict
+        .run(sim).value contains axes, physical edges in kpc, values, and either
+        density or weight. The leading array axes follow the bin plan.
+
+    See Also
+    --------
+    sample_grid : Interpolate measured fields at specified points.
+
+    Notes
+    -----
     Use method='ngp' to fill the containing bin or 'cic' to distribute
     linearly between cell centres, clamping at the outer centres. 'sph'
     uses a cubic spline of support 2h (projected on two axes), normalized
@@ -78,6 +111,16 @@ class ParticleDeposit(PropertyBase[dict[str, Any]]):
     the physical cell measure. With weight_field, values contains weighted
     means and weight gives their denominator. Empty means are NaN. Arrays
     follow bin order, followed by any particle field component dimensions.
+
+    Examples
+    --------
+    Use gas at x = 0.5 and 1.5 kpc, y = 0.5 kpc, with opposite z velocities of -10
+    and 10 km/s. The xy bin plan sky has edges [0, 1, 2] and [0, 1] kpc.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import ParticleDeposit
+    >>> data = ParticleDeposit(sky)(gas)
+    >>> np.testing.assert_allclose(data["values"].sum().in_units("Msol"), 2)
     """
 
     signature_name = "pynbodyext.properties.ParticleDeposit"
@@ -115,11 +158,43 @@ class ParticleDeposit(PropertyBase[dict[str, Any]]):
 def sample_grid(result: Mapping[str, Any], points: Any, field: str = "values", *, method: str = "cic") -> SimArray:
     """Sample a deposited field, projected map or stack of spectral channels.
 
+    Parameters
+    ----------
+    result : mapping
+        Deposited values and bin edges, with optional periodicity.
+    points : array-like
+        Sample coordinates in kpc with spatial dimensions last, in bin order.
+    field : str, default "values"
+        Name of a measured array on the input grid.
+    method : {"cic", "ngp"}
+        Interpolate linearly (default) or take the containing cell.
+
+    Returns
+    -------
+    SimArray
+        Field samples in original units, preserving vector or channel dimensions.
+
+    See Also
+    --------
+    GridSample : Attach interpolation to a measurement graph.
+
+    Notes
+    -----
     Points have shape (..., ndim) in bin order in kpc or convertible units.
     Trailing field dimensions survive sampling. Use method='ngp' for cell
     ownership or 'cic' for multilinear interpolation. Positions outside a
     nonperiodic grid and positive-weight contributions from missing cells
     return NaN. A grid's periodic flag wraps coordinates before sampling.
+
+    Examples
+    --------
+    Use a uniform 2 x 2 x 2 xyz grid with unit-kpc cells spanning [0, 2] per axis.
+    The values field is 1 K everywhere.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import sample_grid
+    >>> out = sample_grid(grid, [[1, 1, 1]])
+    >>> np.testing.assert_allclose(out.in_units("K"), [1])
     """
     bounds = result.get("edges", tuple(result[k] for k in ("x_edges", "y_edges", "z_edges") if k in result))
     include = result.get("include_rightmost", (True,) * len(bounds))
@@ -158,7 +233,44 @@ def sample_grid(result: Mapping[str, Any], points: Any, field: str = "values", *
 
 @PostprocessorBase.dataclass
 class GridSample(PostprocessorBase[SimArray]):
-    """Apply sample_grid to a live or stored upstream mapping."""
+    """Interpolate a live or stored grid at physical sample coordinates.
+
+    Parameters
+    ----------
+    points : array-like
+        Sample coordinates in kpc with spatial dimensions last, in bin order.
+    field : str, default "values"
+        Name of a measured array on the input grid.
+    method : {"cic", "ngp"}
+        Interpolate linearly (default) or take the containing cell.
+    source : calculator
+        Upstream grid, map or spectral cube.
+
+    Returns
+    -------
+    SimArray
+        .run(sim).value has the point shape without the last coordinate axis,
+        followed by any field components, in the input field units.
+
+    See Also
+    --------
+    sample_grid : Interpolate an existing mapping.
+
+    Notes
+    -----
+    The example deposits unit solar masses. Multilinear interpolation combines
+    cell-centred values. Out-of-domain positions on a nonperiodic grid return NaN.
+
+    Examples
+    --------
+    Use gas at x = 0.5 and 1.5 kpc, y = 0.5 kpc, with opposite z velocities of -10
+    and 10 km/s. The xy bin plan sky has edges [0, 1, 2] and [0, 1] kpc.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import GridSample, ParticleDeposit
+    >>> plan = GridSample([[0.5, 0.5]], source=ParticleDeposit(sky))
+    >>> np.testing.assert_allclose(plan(gas).in_units("Msol"), [1])
+    """
 
     signature_name = "pynbodyext.properties.GridSample"
     points: Any
@@ -188,6 +300,35 @@ def _sample_sph(
 class SPHSample(PropertyBase[dict[str, SimArray]]):
     """Interpolate gas fields at (...,3) physical points in the current frame.
 
+    Parameters
+    ----------
+    points : array-like
+        Physical xyz positions with shape (..., 3).
+    field : str, default "temp"
+        Gas quantity to interpolate.
+    point_units : str, optional
+        Units for bare coordinates, default kpc.
+    field_units : str, optional
+        Requested output units for the field.
+    smooth_field : str, default "smooth"
+        SPH smoothing length h in position-compatible units.
+    normalize : bool, default True
+        Divide by the local sum of kernel weights.
+    box_size : length, optional
+        Cubic period, bare in kpc.
+
+    Returns
+    -------
+    dict
+        .run(sim).value contains interpolated values and dimensionless coverage at
+        each point.
+
+    See Also
+    --------
+    ParticleDeposit : Spread particle weights over spatial bins.
+
+    Notes
+    -----
     Each contributing particle has weight m/rho times the 3D cubic spline
     with support radius twice smooth. coverage gives the dimensionless sum
     of these weights. The normalized field is NaN without support. Choose
@@ -195,6 +336,16 @@ class SPHSample(PropertyBase[dict[str, SimArray]]):
     Bare positions default to kpc unless point_units is provided. The
     optional cubic box_size defaults to kpc. Periodic sampling
     uses only the nearest image of each particle.
+
+    Examples
+    --------
+    Use two 1 Msol gas particles at (0.5, 0.5, 0.5) and (1.5, 0.5, 0.5) kpc. Both
+    have temperature 10^7 K, density 1 Msol/kpc³ and smoothing length 0.4 kpc.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import SPHSample
+    >>> out = SPHSample([[0.5, 0.5, 0.5]])(gas)
+    >>> np.testing.assert_allclose(out["values"].in_units("K"), [1e7])
     """
 
     signature_name = "pynbodyext.properties.SPHSample"

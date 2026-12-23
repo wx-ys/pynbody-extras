@@ -59,8 +59,37 @@ def black_hole_accretion(
     transition: tuple[float, float, float, float] | None = None,
     low_efficiency: float | None = None,
 ) -> dict[str, SimArray | np.ndarray]:
-    """Per-object measurements from subgrid masses and actual rest-mass inflow rates.
+    """Compute black hole luminosity and model feedback from rest-mass inflow.
 
+    Parameters
+    ----------
+    mass : array-like
+        Positive subgrid black hole mass in solar masses.
+    accretion_rate : array-like
+        Matching actual rest-mass inflow in Msol/yr.
+    radiative_efficiency : float, keyword-only
+        Fraction of rest energy radiated, in (0, 1].
+    coupling : float, keyword-only
+        Fraction of radiated energy coupled to gas.
+    bondi_rate : array-like, keyword-only, optional
+        Alternative supply for state selection in Msol/yr.
+    transition : tuple, keyword-only, optional
+        Four parameters of the capped transition law.
+    low_efficiency : float, keyword-only, optional
+        Rest-energy fraction coupled below the transition.
+
+    Returns
+    -------
+    dict
+        Per-object eddington_rate (Msol/yr), eddington_ratio, luminosities and
+        feedback_power (erg/s) following the mass array shape.
+
+    See Also
+    --------
+    BlackHoleAccretion : Read the rates from a particle selection.
+
+    Notes
+    -----
     Bare masses are in Msol and rates in Msol/yr. Use positive masses and
     nonnegative rates. L_bol = radiative_efficiency * Mdot * c², without a
     luminosity cap. The Eddington ratio uses this same measured rate. The
@@ -72,6 +101,14 @@ def black_hole_accretion(
     comparison uses the Bondi rate when given. In low state the model power
     is low_efficiency * Mdot * c². Both powers describe instantaneous rates.
     Actual deposited energy requires a history of injection events.
+
+    Examples
+    --------
+    Check a dormant black hole of ten million solar masses.
+
+    >>> from pynbodyext.properties import black_hole_accretion
+    >>> out = black_hole_accretion([1e7], [0], radiative_efficiency=0.1, coupling=0.05)
+    >>> assert out["feedback_power"][0] == 0
     """
     epsilon = _fraction(radiative_efficiency, "radiative_efficiency")
     fraction = _fraction(coupling, "coupling")
@@ -119,9 +156,54 @@ def black_hole_accretion(
 class BlackHoleAccretion(PropertyBase[dict[str, Any]]):
     """Apply black_hole_accretion to an explicitly selected black-hole view.
 
-    Specify physical subgrid mass and rest-mass inflow fields. The optional
-    Bondi supply selects the state only. Recipe version 1 uses the capped
-    power-law threshold defined in black_hole_accretion.
+    Parameters
+    ----------
+    mass_field : str
+        Positive subgrid black hole mass field.
+    rate_field : str
+        Actual rest-mass inflow rate convertible to Msol/yr.
+    radiative_efficiency : float, keyword-only
+        Fraction of rest energy radiated, in (0, 1].
+    coupling : float, keyword-only
+        Fraction of radiated energy coupled to gas.
+    bondi_field : str, keyword-only, optional
+        Optional Bondi supply rate for state selection.
+    transition : tuple, keyword-only, optional
+        Four parameters of the capped transition law.
+    low_efficiency : float, keyword-only, optional
+        Rest-energy fraction coupled below the transition.
+
+    Returns
+    -------
+    dict
+        ``.run(sim).value`` contains Eddington rates in Msol/yr, dimensionless
+        ratios, luminosities and feedback powers in erg/s per object.
+
+    See Also
+    --------
+    black_hole_accretion : Use arrays and inspect the transition model.
+
+    Notes
+    -----
+    Supply a black-hole-only selection. The luminosity is radiative
+    efficiency times measured rest-mass inflow times c². The optional
+    Bondi supply determines the state only. Use transition and
+    low_efficiency together. Recipe version 1 uses the capped power law
+    in black_hole_accretion. Model power is instantaneous. It does not
+    measure the energy actually deposited over a timestep.
+
+    Examples
+    --------
+    Create one mock black hole with zero inflow.
+
+    >>> from pynbodyext.properties import BlackHoleAccretion
+    >>> import pynbody
+    >>> from pynbody.array import SimArray
+    >>> bh = pynbody.new(dm=1)
+    >>> bh["mass"] = SimArray([1e7], "Msol")
+    >>> bh["mdot"] = SimArray([0.0], "Msol yr^-1")
+    >>> calc = BlackHoleAccretion("mass", "mdot", radiative_efficiency=0.1, coupling=0.05)
+    >>> assert calc(bh)["eddington_ratio"][0] == 0
     """
 
     signature_name = "pynbodyext.properties.BlackHoleAccretion"

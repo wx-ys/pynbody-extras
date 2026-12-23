@@ -65,6 +65,12 @@ def card_style() -> str:
 
     Notebook output has to be self-contained (there is no URL a ``<link>`` could
     point at), so the stylesheet is inlined once per rendered card.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate.display import card_style
+    >>> css = card_style().strip()
+    >>> assert css.startswith("<style>") and css.endswith("</style>")
     """
     return f"<style>\n{_card_css()}</style>\n"
 
@@ -103,7 +109,25 @@ def _canonical_style(style: str) -> str:
 
 
 def get_repr_style() -> str:
-    """Return the active display style (``"rich"`` or ``"simple"``)."""
+    """Return the active display style (``"rich"`` or ``"simple"``).
+
+    Returns
+    -------
+    str
+        Active context override or, outside an override, the global style.
+
+    See Also
+    --------
+    repr_style : Limit a style change to one block.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate.display import get_repr_style, repr_style
+    >>> previous = get_repr_style()
+    >>> with repr_style("simple"):
+    ...     assert get_repr_style() == "simple"
+    >>> assert get_repr_style() == previous
+    """
     override = _STYLE_OVERRIDE.get()
     return override if override is not None else _GLOBAL_STYLE["style"]
 
@@ -124,14 +148,36 @@ def set_repr_style(style: str) -> None:
 
     Examples
     --------
+    >>> from pynbodyext.calculate.display import get_repr_style, set_repr_style
+    >>> previous = get_repr_style()
     >>> set_repr_style("simple")
-    >>> set_repr_style("rich")
+    >>> assert get_repr_style() == "simple"
+    >>> set_repr_style(previous)
     """
     _GLOBAL_STYLE["style"] = _canonical_style(style)
 
 
 def reset_repr_style() -> None:
-    """Reset the display style back to the default ``"rich"``."""
+    """Reset the display style back to the default ``"rich"``.
+
+    See Also
+    --------
+    get_repr_style : Read the effective setting.
+
+    Notes
+    -----
+    Changes the global setting. A nested `repr_style` context retains
+    its own choice until it exits.
+
+    Examples
+    --------
+    Outside any temporary override, restore the default for the session.
+
+    >>> from pynbodyext.calculate.display import set_repr_style, get_repr_style, reset_repr_style
+    >>> set_repr_style("simple")
+    >>> reset_repr_style()
+    >>> assert get_repr_style() == "rich"
+    """
     _GLOBAL_STYLE["style"] = DEFAULT_REPR_STYLE
 
 
@@ -146,6 +192,14 @@ def repr_style(style: str) -> Iterator[str]:
     >>> with repr_style("simple"):
     ...     get_repr_style()
     'simple'
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate.display import repr_style, get_repr_style
+    >>> with repr_style("rich"):
+    ...     with repr_style("simple"):
+    ...         assert get_repr_style() == "simple"
+    ...     assert get_repr_style() == "rich"
     """
     token = _STYLE_OVERRIDE.set(_canonical_style(style))
     try:
@@ -164,7 +218,26 @@ def _style() -> str:
 
 
 def compact_repr(value: Any, *, max_length: int = 80) -> str:
-    """Return a compact single-line string representation of a value, truncating if necessary."""
+    """Return a compact single-line string representation of a value, truncating if necessary.
+
+    Parameters
+    ----------
+    value : object
+        Object whose repr may contain line breaks or raise an exception.
+    max_length : int
+        Character budget including the three dots. Use at least three.
+
+    Returns
+    -------
+    str
+        Single line, falling back to the type name on repr failure.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate.display import compact_repr
+    >>> compact_repr([1, 2, 3], max_length=6)
+    '[1,...'
+    """
     try:
         text = repr(value)
     except Exception:
@@ -176,12 +249,41 @@ def compact_repr(value: Any, *, max_length: int = 80) -> str:
 
 
 def display_value(value: Any) -> Any:
-    """Return value.value if it exists, otherwise value itself."""
+    """Return value.value if it exists, otherwise value itself.
+
+    Returns
+    -------
+    object
+        The object's `value` attribute when present, otherwise the object.
+
+    See Also
+    --------
+    html_escape : Escape the label before inserting it in HTML.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate.display import display_value
+    >>> from pynbodyext.calculate import ErrorPolicy
+    >>> assert display_value(ErrorPolicy.RAISE) == ErrorPolicy.RAISE.value
+    >>> assert display_value("mass") == "mass"
+    """
     return getattr(value, "value", value)
 
 
 def html_escape(value: Any) -> str:
-    """Return an HTML-escaped string representation of value."""
+    """Return an HTML-escaped string representation of value.
+
+    Returns
+    -------
+    str
+        Text with HTML metacharacters and quotes escaped for a card.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate.display import html_escape
+    >>> html_escape("x < 2")
+    'x &lt; 2'
+    """
     return escape(str(value), quote=True)
 
 
@@ -194,7 +296,21 @@ BADGE_TONES = frozenset({"neutral", "info", "ok", "warn", "error"})
 
 @dataclass(frozen=True, slots=True)
 class Badge:
-    """A short status token: a coloured pill in ``rich``, ``<code>`` in ``simple``."""
+    """A short status token: a coloured pill in ``rich``, ``<code>`` in ``simple``.
+
+    Attributes
+    ----------
+    text : Any
+        Visible content of the badge.
+    tone : str
+        Semantic colour category, neutral by default.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate.display import Badge, Card
+    >>> card = Card("Run", rows=[("State", Badge("ready"))])
+    >>> assert "<code>ready</code>" in card.html("simple")
+    """
 
     text: Any
     tone: str = "neutral"
@@ -202,7 +318,19 @@ class Badge:
 
 @dataclass(frozen=True, slots=True)
 class Code:
-    """A value shown in monospace (hashes, expressions, identifiers)."""
+    """A value shown in monospace (hashes, expressions, identifiers).
+
+    Attributes
+    ----------
+    text : Any
+        Identifier, expression or short value to render in monospace.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate.display import Card, Code
+    >>> row = ("Cut", Code("r < 2 kpc"))
+    >>> assert "r &lt; 2 kpc" in Card("Selection", rows=[row]).html("simple")
+    """
 
     text: Any
 
@@ -214,7 +342,26 @@ Fragment: TypeAlias = Any
 
 @dataclass(frozen=True, slots=True)
 class Fields:
-    """A two-column ``label -> value`` table."""
+    """A two-column ``label -> value`` table.
+
+    Attributes
+    ----------
+    rows : Sequence[tuple[str, Fragment]]
+        Ordered pairs of labels and display fragments.
+    nowrap : bool
+        Whether long cells should resist line wrapping.
+    monospace : bool
+        Whether to display values in a fixed-width font.
+    min_width : str or None
+        Optional minimum width in the rich scrolling view.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate.display import Card, Fields
+    >>> block = Fields([("Radius", "5 kpc"), ("Family", "gas")])
+    >>> html = Card("Input", blocks=[block]).html("simple")
+    >>> assert html.index("Radius") < html.index("Family")
+    """
 
     rows: Sequence[tuple[str, Fragment]]
     nowrap: bool = False
@@ -225,7 +372,28 @@ class Fields:
 
 @dataclass(frozen=True, slots=True)
 class Table:
-    """A multi-column table with a header row."""
+    """A multi-column table with a header row.
+
+    Attributes
+    ----------
+    headers : Sequence[str]
+        Column labels in reading order.
+    rows : Sequence[Sequence[Fragment]]
+        Display fragments in row-major order.
+    nowrap : bool
+        Whether long cells should resist line wrapping.
+    monospace : bool
+        Whether to display values in a fixed-width font.
+    min_width : str or None
+        Optional minimum width in the rich scrolling view.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate.display import Table, Card
+    >>> rows = Table(["Name", "Unit"], [("mass", "Msol"), ("time", "Gyr")])
+    >>> html = Card("Catalogue", blocks=[rows]).html("simple")
+    >>> assert html.count("<th>") == 2 and html.count("<td>") == 4
+    """
 
     headers: Sequence[str]
     rows: Sequence[Sequence[Fragment]]
@@ -236,7 +404,22 @@ class Table:
 
 @dataclass(frozen=True, slots=True)
 class Metrics:
-    """A row of ``label: value`` counters."""
+    """A row of ``label: value`` counters.
+
+    Attributes
+    ----------
+    items : Sequence[tuple[str, Fragment]]
+        Ordered metric names and displayed values.
+    strip : bool
+        Display one scrolling line in rich mode when True.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate.display import Card, Metrics
+    >>> counts = Metrics([("hits", 3), ("misses", 1)])
+    >>> html = Card("Cache", blocks=[counts]).html("simple")
+    >>> assert "hits" in html and "misses" in html
+    """
 
     items: Sequence[tuple[str, Fragment]]
     #: One scrolling line (``True``) instead of a wrapping grid (rich only).
@@ -245,7 +428,19 @@ class Metrics:
 
 @dataclass(frozen=True, slots=True)
 class Pre:
-    """Preformatted text (trees, reports, tracebacks)."""
+    """Preformatted text (trees, reports, tracebacks).
+
+    Attributes
+    ----------
+    text : str
+        Literal text with line breaks and indentation preserved for display.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate.display import Card, Pre
+    >>> block = Pre("gas < 10 K")
+    >>> assert "<pre>gas &lt; 10 K</pre>" in Card("Cut", blocks=[block]).html("simple")
+    """
 
     text: str
 
@@ -285,6 +480,13 @@ class Section:
 
     ``collapsible`` sections become ``<details>`` in the rich card (``open``
     controls their initial state); the others are plain titled groups.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate.display import Card, Section, Pre
+    >>> detail = Section("Selection", [Pre("family = gas")])
+    >>> card = Card("Input", blocks=[detail])
+    >>> assert card.sections() == [detail] and "family = gas" in card.html("simple")
     """
 
     title: str
@@ -312,7 +514,27 @@ Block: TypeAlias = _ContentBlock | Section
 
 @dataclass(frozen=True, slots=True)
 class Card:
-    """What an object shows in a notebook, independent of the repr style."""
+    """What an object shows in a notebook, independent of the repr style.
+
+    Attributes
+    ----------
+    title : str
+        Heading for the complete display.
+    rows : Sequence[tuple[str, Fragment]]
+        Ordered label and value pairs in the header.
+    blocks : Sequence[Block]
+        Content blocks and nested sections in display order.
+
+    See Also
+    --------
+    CardRenderer : Render the same structured content using a selected style.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate.display import Card
+    >>> card = Card("Selection", rows=[("Family", "stars")])
+    >>> assert all("stars" in card.html(mode) for mode in ("simple", "rich"))
+    """
 
     title: str
     rows: Sequence[tuple[str, Fragment]] = ()
@@ -352,7 +574,19 @@ class Card:
 
 
 class CardRenderer(Protocol):
-    """Turns a :class:`Card` into one HTML dialect."""
+    """Turns a :class:`Card` into one HTML dialect.
+
+    Notes
+    -----
+    Implement card(card) to produce HTML from structured blocks. Escape
+    user text and maintain nested section order in custom renderers.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate.display import Card, CardRenderer, SimpleRenderer
+    >>> renderer: CardRenderer = SimpleRenderer()
+    >>> assert "mass" in renderer.card(Card("mass"))
+    """
 
     def card(self, card: Card) -> str: ...
 
@@ -386,7 +620,19 @@ class _BlockDispatch:
 
 
 class RichRenderer(_BlockDispatch):
-    """Full notebook card: inlined CSS, ``<details>``, badges and grids."""
+    """Full notebook card: inlined CSS, ``<details>``, badges and grids.
+
+    Notes
+    -----
+    The rich renderer includes its own style sheet and supports nested
+    expandable sections. Use the simple renderer for restricted HTML clients.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate.display import RichRenderer, Card
+    >>> html = RichRenderer().card(Card("Flux < limit"))
+    >>> assert "<style>" in html and "Flux &lt; limit" in html
+    """
 
     css_prefix = "pynbodyext-calc"
 
@@ -492,6 +738,12 @@ class SimpleRenderer(_BlockDispatch):
     Emits no attributes and none of ``<style>``, ``<div>``, ``<span>`` or
     ``<details>``.  Drill-down sections (those with an ``attr``) are listed as
     attributes under the card instead of being inlined.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate.display import Card, SimpleRenderer
+    >>> html = SimpleRenderer().card(Card("T < 100 K"))
+    >>> assert "T &lt; 100 K" in html and "<style>" not in html
     """
 
     #: Plain values up to this length are shown as ``<code>`` tokens.
@@ -545,14 +797,51 @@ _RENDERERS: dict[str, CardRenderer] = {"rich": RichRenderer(), "simple": SimpleR
 
 
 def register_repr_style(name: str, renderer: CardRenderer) -> None:
-    """Register (or replace) the renderer behind repr style *name*."""
+    """Register (or replace) the renderer behind repr style *name*.
+
+    Parameters
+    ----------
+    name : str
+        Registry key. Registering a key again replaces its renderer.
+    renderer : CardRenderer
+        Object with a card method that renders a Card to HTML.
+
+    Raises
+    ------
+    ValueError
+        If the key is a retired style alias.
+
+    See Also
+    --------
+    repr_styles : Inspect available names before registering a key.
+
+    Examples
+    --------
+    Register a new session-wide name for the plain renderer.
+
+    >>> from pynbodyext.calculate.display import register_repr_style, Card, SimpleRenderer
+    >>> register_repr_style("example_plain", SimpleRenderer())
+    >>> card = Card("Input")
+    >>> assert card.html("example_plain") == card.html("simple")
+    """
     if name in _STYLE_ALIASES:
         raise ValueError(f"{name!r} is a retired style name and cannot be registered")
     _RENDERERS[name] = renderer
 
 
 def repr_styles() -> tuple[str, ...]:
-    """Return the registered repr style names."""
+    """Return the registered repr style names.
+
+    Returns
+    -------
+    tuple of str
+        Registered renderer names, including user-installed styles.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate.display import repr_styles
+    >>> assert {"simple", "rich"} <= set(repr_styles())
+    """
     return tuple(_RENDERERS)
 
 
@@ -561,7 +850,26 @@ REPR_STYLES: tuple[str, ...] = ("rich", "simple")
 
 
 def mimebundle(text: str, html: str) -> dict[str, str]:
-    """Return a MIME bundle with plain text and HTML representations."""
+    """Return a MIME bundle with plain text and HTML representations.
+
+    Parameters
+    ----------
+    text : str
+        Plain fallback for terminal clients.
+    html : str
+        Already rendered, trusted HTML for notebook clients.
+
+    Returns
+    -------
+    dict
+        MIME type to representation, with text/plain and text/html entries.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate.display import mimebundle
+    >>> bundle = mimebundle("gas", "<strong>gas</strong>")
+    >>> assert bundle["text/plain"] == "gas" and "<strong>" in bundle["text/html"]
+    """
     return {"text/plain": text, "text/html": html}
 
 
@@ -578,6 +886,16 @@ class ViewObject:
     its value and every section as preformatted text — collapsible in ``rich``,
     inlined in ``simple`` (a view exposes its detail directly, so there is no
     drill-down attribute to name).
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate.display import ViewObject
+    >>> class Warnings(ViewObject):
+    ...     def _summary(self):
+    ...         return "One warning"
+    ...     def _sections(self):
+    ...         return [("Input", "Empty selection")]
+    >>> assert str(Warnings()) == "One warning" and "Empty selection" in Warnings()._repr_html_()
     """
 
     def _summary(self) -> str:
@@ -633,6 +951,14 @@ class InfoView:
     ...         return [("x", self.x), ("y", self.y)]
     >>> repr(Point(1, 2))
     'Point(x=1, y=2)'
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate.display import InfoView
+    >>> class Sample(InfoView):
+    ...     def _display_rows(self):
+    ...         return [("particles", 12)]
+    >>> assert "particles" in repr(Sample()) and "12" in str(Sample())
     """
 
     __slots__ = ()
@@ -678,6 +1004,12 @@ class TextReport(str):
     every existing ``report_*`` caller are unchanged — but remembers a title and
     renders as a card holding the text.  This lets a report attribute be the
     single entry point for both the text and the notebook view.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate.display import TextReport
+    >>> report = TextReport("Counts", "stars = 3")
+    >>> assert report.splitlines() == ["stars = 3"] and "Counts" in report._repr_html_()
     """
 
     #: Title of the report (``str.title`` is a method, hence the distinct name).
@@ -710,7 +1042,24 @@ class TextReport(str):
 
 
 def format_time(value: float | None) -> str:
-    """Format a time value in a human-friendly unit."""
+    """Format a time value in a human-friendly unit.
+
+    Parameters
+    ----------
+    value : float or None
+        Elapsed seconds, or None for missing timing data.
+
+    Returns
+    -------
+    str
+        Display duration from microseconds to hours, or "-" when unknown.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate.display import format_time
+    >>> format_time(0.012)
+    '12.00 ms'
+    """
     if value is None:
         return "-"
     if value < 1e-3:
@@ -725,7 +1074,24 @@ def format_time(value: float | None) -> str:
 
 
 def format_mem(value: int | None) -> str:
-    """Format a memory size in a human-friendly unit."""
+    """Format a memory size in a human-friendly unit.
+
+    Parameters
+    ----------
+    value : int or None
+        Byte count or signed change in memory use.
+
+    Returns
+    -------
+    str
+        Human-readable binary units chosen by magnitude, or "-" when unknown.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate.display import format_mem
+    >>> format_mem(-2048)
+    '-2.0 KiB'
+    """
     if value is None:
         return "-"
     value_abs = abs(value)
@@ -744,7 +1110,27 @@ def format_mem(value: int | None) -> str:
 
 
 def validate_tree_limits(max_depth: int | None, max_children: int | None) -> None:
-    """Refuse a negative truncation limit, for every tree renderer."""
+    """Refuse a negative truncation limit, for every tree renderer.
+
+    Parameters
+    ----------
+    max_depth, max_children : int or None
+        Depth and per-parent fan-out budgets. None removes the respective limit.
+
+    Raises
+    ------
+    ValueError
+        If either supplied limit is negative.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate.display import validate_tree_limits
+    >>> assert validate_tree_limits(None, 3) is None
+    >>> try:
+    ...     validate_tree_limits(-1, None)
+    ... except ValueError as exc:
+    ...     assert "depth" in str(exc)
+    """
     if max_depth is not None and max_depth < 0:
         raise ValueError("max_depth must be non-negative or None")
     if max_children is not None and max_children < 0:
@@ -761,6 +1147,13 @@ def subtree_nodes(
 
     *key* identifies a node, so a graph that shares one node between two parents
     counts it once — which is what the hidden-count summaries report.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate.display import subtree_nodes
+    >>> edges = {"a": ["mass"], "b": ["mass"], "mass": []}
+    >>> nodes = subtree_nodes(["a", "b"], edges.__getitem__, key=str)
+    >>> assert nodes.count("mass") == 1 and len(nodes) == 3
     """
     out: list[T] = []
     seen: set[Any] = set()
@@ -782,7 +1175,28 @@ def hidden_summary(
     key: Callable[[T], Any],
     children: Callable[[T], Sequence[T]],
 ) -> str:
-    """Describe the *nodes* a truncated tree leaves out, by subtree size."""
+    """Describe the *nodes* a truncated tree leaves out, by subtree size.
+
+    Parameters
+    ----------
+    nodes : list
+        Roots of omitted branches.
+    key : callable
+        Hashable identity for de-duplicating shared nodes.
+    children : callable
+        Return the immediate children of one node.
+
+    Returns
+    -------
+    str
+        Omission label including the number of distinct descendants and roots.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate.display import hidden_summary
+    >>> hidden_summary([1, 1], key=int, children=lambda n: [])
+    '... 1 node hidden'
+    """
     count = len(subtree_nodes(nodes, children, key=key))
     suffix = "node" if count == 1 else "nodes"
     return f"... {count} {suffix} hidden"
@@ -811,6 +1225,15 @@ def tree_lines(
     nodes are visited depth-first in pre-order, ``label(node)`` is called before
     ``children(node)``, and ``children`` is called **at most once** per rendered
     line.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate.display import tree_lines
+    >>> edges = {"root": ["a", "b"], "a": [], "b": []}
+    >>> text = tree_lines(
+    ...     "root", children=edges.__getitem__, label=str, hidden=lambda rest: f"{len(rest)} hidden", max_children=1
+    ... )
+    >>> assert text[0] == "root" and text[-1].endswith("1 hidden")
     """
     validate_tree_limits(max_depth, max_children)
     lines: list[str] = [label(root)]

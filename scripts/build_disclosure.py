@@ -269,7 +269,12 @@ def _measurements(nodes: dict, guides: dict, aliases: dict) -> None:
         references = re.findall(r"\(\.\./\.\./(docs/[\w/]+\.md)\)", body)
         if subject == "dynamics":
             references.append("docs/agent/bars.md")
+        workflow = "docs/agent/workflows.md"
+        references.append(workflow)
         nodes[key] = _pair("topic", title, translation, children=[], references=references)
+        for lang in ("en", "zh-CN"):
+            view = nodes[key] if lang == "en" else nodes[key][lang]
+            view["sections"] = {"Workflow": guides[workflow][lang]["sections"][subject]}
         translated = _table(chinese)
         for module, (label, names) in _table(body).items():
             child = key + "/" + module
@@ -280,6 +285,44 @@ def _measurements(nodes: dict, guides: dict, aliases: dict) -> None:
             nodes[child] = _pair("task", label, local, children=[aliases["pynbodyext.properties." + n] for n in names])
         if translated:
             raise ValueError(f"Unpaired property topics: {translated.keys()}")
+
+
+def _contracts(nodes: dict, aliases: dict) -> None:
+    """Attach reviewed input and validity checks to targets without copying their docstrings."""
+    topics = json.loads((ROOT / "docs/agent/topics.json").read_text(encoding="utf-8"))
+    paths = {
+        child: child.rsplit("/", 1)[1] for subject in SUBJECTS for child in nodes["measure/" + subject]["children"]
+    }
+    paths.update({key: key for key in topics if key.startswith("compose/") or key in ACTIONS})
+    for path, name in paths.items():
+        node = nodes[path]
+        record = topics.pop(name)
+        local = record.pop("zh-CN")
+        target = aliases[record["entry"]]
+        if path.startswith("measure/") and target not in node["children"]:
+            raise ValueError(f"Entry outside topic {path}: {target}")
+        api = nodes[target]
+        sections = api["sections"]
+        links = {
+            "Inputs": "Parameters",
+            "Definition": "Notes",
+            "Output": "Returns",
+            "Composition": "See Also",
+            "Worked example" if path in ACTIONS else "Example": "Examples",
+        }
+        for heading in links.values():
+            if not sections.get(heading):
+                raise ValueError(f"Missing {heading} for {path} at {target}")
+        if ">>>" not in sections["Examples"] or api["visibility"] != "export":
+            raise ValueError(f"Expected a public worked example at {target}")
+        node["details"] = record
+        node["zh-CN"]["details"] = {**record, **local}
+        node["section_links"] = links
+        node["keywords"] = [record["entry"], record["input_kind"], record["requires"], local["requires"]]
+        if target not in node["children"]:
+            node.setdefault("references", []).append(target)
+    if topics:
+        raise ValueError(f"Unlinked disclosure topics: {sorted(topics)}")
 
 
 def _bars(nodes: dict, aliases: dict) -> None:
@@ -355,6 +398,7 @@ def build() -> dict:
     version = _registries(nodes, aliases)
     _actions(nodes, guides, aliases)
     _measurements(nodes, guides, aliases)
+    _contracts(nodes, aliases)
     _bars(nodes, aliases)
     for key, node in nodes.items():
         for child in node.get("children", []) + node.get("references", []):

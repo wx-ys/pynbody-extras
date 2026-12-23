@@ -83,11 +83,43 @@ class _Sources:
 class StellarLayer:
     """Detached point sources with positions in kpc and intrinsic linear RGB.
 
+    Parameters
+    ----------
+    positions : array_like
+        Finite physical xyz coordinates in kpc with shape (N, 3).
+    rgb : array_like
+        Nonnegative intrinsic detector signals of shape (N, 3).
+
+    Returns
+    -------
+    StellarLayer
+        Detached read-only source arrays in matching row order.
+
+    See Also
+    --------
+    population_rgb : Synthesize intrinsic population luminosities.
+
+    Notes
+    -----
     Give the desired unattenuated detector signal per star. The camera
     distributes it bilinearly across adjacent pixel centers, conserving
     the signal of sources inside the field, including at image edges.
     Positions outside the field or depth are omitted. Supply periodic
     images explicitly if needed. No distance dimming is applied.
+
+    Gas absorption depends on the depth of each source. Use compatible signal units
+    for stellar and gas contributions.
+
+    Examples
+    --------
+    Verify the layer keeps a detached copy of the input intensities.
+
+    >>> from pynbodyext.imaging.volume import StellarLayer
+    >>> import numpy as np
+    >>> a = np.array([[1.0, 0.0, 0.0]])
+    >>> s = StellarLayer([[0, 0, 0]], a)
+    >>> a[0, 0] = 2
+    >>> assert s.rgb[0, 0] == 1 and not s.rgb.flags.writeable
     """
 
     def __init__(self, positions: Any, rgb: Any) -> None:

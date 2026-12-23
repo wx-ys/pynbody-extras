@@ -31,13 +31,37 @@ def _vectors(sim: SimSnap, name: str, target: str) -> np.ndarray:
 
 @PropertyBase.dataclass
 class KappaCo(PropertyBase[float]):
-    """Fraction of total kinetic energy in prograde azimuthal motion.
+    """Measure the prograde fraction of kinetic energy about a supplied axis.
 
-    The reference is a nonzero direction (default +z) or an angular momentum
-    such as AngMomVec() evaluated in this frame. Center the positions and
-    subtract the systemic velocity before measuring. All particles enter
-    the denominator. Particles on the axis contribute no rotational energy.
-    Returns NaN when there is no kinetic energy.
+    Parameters
+    ----------
+    reference : array-like or calculator, default (0.0, 0.0, 1.0)
+        Finite nonzero direction or angular momentum in the measurement frame.
+
+    Returns
+    -------
+    float
+        ``.run(sim).value`` returns a dimensionless energy fraction.
+
+    See Also
+    --------
+    KappaRot : Include both senses of azimuthal motion.
+
+    Notes
+    -----
+    Sum m v_phi² for positive projected angular momentum and divide by
+    sum(m |v|²) for the full selection. Centre positions and remove bulk
+    motion first. On-axis particles contribute only to the denominator.
+    A vanishing kinetic energy gives NaN.
+
+    Examples
+    --------
+    Use stars on circular prograde xy orbits with no bulk velocity.
+
+    >>> from pynbodyext.properties import KappaCo
+    >>> import numpy as np
+    >>> kappa = KappaCo()(stars)
+    >>> assert np.isclose(kappa, 1)
     """
 
     signature_name = "pynbodyext.properties.KappaCo"
@@ -144,6 +168,31 @@ def _fit_shell(xyz: np.ndarray, mass: np.ndarray, index: int, params: Any, resul
 class EllipsoidProfile(PropertyBase[dict[str, Any]]):
     """Fit independent, concentric ellipsoidal shells about the origin.
 
+    Parameters
+    ----------
+    bins : Bin1D
+        Untransformed radial grid on the same selection and frame.
+    shell : {"major", "volume"}, keyword-only, default major
+        Meaning of the supplied shell radii.
+    min_particles : int, keyword-only, default 20
+        Required positive-mass particles per shell, at least three.
+    tolerance : float, keyword-only, default 0.001
+        Relative tolerance on the specified numerical checks.
+    max_iterations : int, keyword-only, default 100
+        Maximum passes before reporting incomplete convergence.
+
+    Returns
+    -------
+    dict
+        ``.run(sim).value`` contains b_over_a, c_over_a, axes of shape (shell, 3, 3)
+        and converged per shell.
+
+    See Also
+    --------
+    PrincipalAxes : Diagonalize a single inertia tensor.
+
+    Notes
+    -----
     Use an untransformed Bin1D("r", ...) on the active view to set the
     radial intervals. Each shell starts spherical. At every iteration
     select positive-mass members using the current ellipsoid, then fit
@@ -158,6 +207,18 @@ class EllipsoidProfile(PropertyBase[dict[str, Any]]):
     or an exhausted iteration budget give NaN ratios and axes. Columns of
     axes are major, intermediate and minor directions. Directions within
     a repeated eigenspace (relative separation <= tolerance) are NaN.
+
+    Examples
+    --------
+    For six equal gas masses at opposite ends of all Cartesian axes at 1 kpc, test
+    spherical symmetry.
+
+    >>> from pynbodyext.properties import EllipsoidProfile
+    >>> from pynbodyext.calculate import Bin1D
+    >>> import numpy as np
+    >>> bins = Bin1D("r", edges=[0, 2])
+    >>> out = EllipsoidProfile(bins, min_particles=6)(gas)
+    >>> assert out["converged"][0] and np.isclose(out["c_over_a"][0], 1)
     """
 
     signature_name = "pynbodyext.properties.EllipsoidProfile"

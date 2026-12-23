@@ -186,20 +186,19 @@ class Param(Generic[T]):
 
     Examples
     --------
-        .. code-block:: python
+    Combine a dynamic scale with a fixed field name.
 
-        @CalculatorBase.dataclass
-        class MyCalculator(CalculatorBase[MyParams, MyResult]):
-            # Required dynamic parameter with no default
-            radius: Param[float]
-            # Optional dynamic parameter with default
-            mass: Param[float] = 1.0
-            # Dynamic parameter with default and associated field for unit handling
-            pos: Param[SimArray] = Param(default=(0, 0, 0), field_name="pos")
-            # Not a Param, treated as a static parameter
-            description: str = 'A simple calculator'
-            #
-
+    >>> import pynbody
+    >>> from pynbodyext.calculate import Param, PropertyBase
+    >>> @PropertyBase.dataclass
+    ... class ScaledTotal(PropertyBase[float]):
+    ...     scale: Param[float] = 1.0
+    ...     field: str = "mass"
+    ...     def calculate(self, sim, params=None):
+    ...         return params.scale * float(sim[params.field].sum())
+    >>> sim = pynbody.new(2)
+    >>> sim["mass"] = [2., 4.]
+    >>> assert ScaledTotal(scale=2.)(sim) == 12
     """
 
     @overload
@@ -309,7 +308,33 @@ def record_init_value(instance: Any, name: str, value: Any) -> None:
 
 @dataclass(frozen=True, slots=True)
 class ParamSpec:
-    """Declarative metadata for one calculator constructor field."""
+    """Declarative metadata for one calculator constructor field.
+
+    Attributes
+    ----------
+    name : str
+        Public parameter key.
+    kind : Literal['static', 'dynamic']
+        Parameter category used when resolving the input.
+    field_name : str or None
+        Underlying storage attribute.
+    target_units : Any or None
+        Requested units for conversion, if any.
+    optional_units : bool
+        Whether a value may omit unit information.
+    signature : bool
+        Whether the field participates in the calculator signature.
+
+    See Also
+    --------
+    ParamView : Inspect actual parameter values.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate import ParamSpec
+    >>> spec = ParamSpec("radius", "dynamic", field_name="pos", target_units="kpc")
+    >>> assert spec.as_dynamic_param_spec().target_units == "kpc"
+    """
 
     name: str
     kind: Literal["static", "dynamic"]
@@ -327,7 +352,27 @@ class ParamSpec:
 
 @dataclass(frozen=True, slots=True)
 class ParamView:
-    """Attribute and item access wrapper for resolved calculator parameters."""
+    """Attribute and item access wrapper for resolved calculator parameters.
+
+    Attributes
+    ----------
+    dynamic : dict[str, Any]
+        Parameters evaluated in the execution context.
+    static : dict[str, Any]
+        Configuration values fixed before execution.
+    data : dict[str, Any]
+        Additional calculator data exposed for inspection.
+
+    See Also
+    --------
+    ParamSpec : Inspect the declaration behind each parameter.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate import ParamView
+    >>> params = ParamView(dynamic={"radius": 3.}, static={"field": "mass"})
+    >>> assert params.radius == params["radius"] and params.field == "mass"
+    """
 
     dynamic: dict[str, Any]
     static: dict[str, Any] = field(default_factory=dict)
@@ -404,6 +449,12 @@ def collect_param_specs(cls: type[Any]) -> tuple[ParamSpec, ...]:
     The cache is per class and read from ``vars(cls)``: reading it with
     ``getattr`` finds a *base* class's cached specs, so a decorated subclass of a
     decorated class silently lost its own parameters.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate import collect_param_specs
+    >>> from pynbodyext.properties import ParamSum
+    >>> assert "parameter" in [s.name for s in collect_param_specs(ParamSum)]
     """
     cached = vars(cls).get("__calculate_param_specs__")
     if cached is not None:

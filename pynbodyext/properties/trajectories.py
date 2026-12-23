@@ -23,6 +23,11 @@ __all__ = ["ParticleSample", "ParticleTrajectories", "RecyclingEvent", "particle
 class ParticleSample(PropertyBase[dict[str, Any]]):
     """Sample particles in query order in the current frame.
 
+    Apply centering, wrapping and rest-frame corrections before measurement.
+    Supply pos, vel, the identifier and any extra fields in memory or on disk.
+    To follow particles leaving an aperture, use the full gas family or a
+    selection wide enough to cover their subsequent paths.
+
     Parameters
     ----------
     ids : sequence of integers
@@ -30,22 +35,36 @@ class ParticleSample(PropertyBase[dict[str, Any]]):
     id_field : str, default "iord"
         Field of unique integer IDs in the current selection.
     fields : mapping of str to str, optional
-        Additional scalar fields and desired physical units, for example
-        {"mass": "Msol", "temp": "K"}. Supply fields in memory or on disk.
+        Additional scalar fields mapped to physical units, for example
+        {"mass": "Msol", "temp": "K"}.
 
     Returns
     -------
     dict
-        Query IDs, ID field, presence mask, positions in kpc, velocities in
-        km/s and extra fields. Missing rows have NaN values. An absent ID
-        means only that it was not found in this selection.
+        Both calc(sim) and calc.run(sim).value give ids, id_field, a present
+        mask per query, position in kpc and velocity in km/s of shape (N, 3),
+        plus extra fields of length N. Missing rows have NaN values.
+
+    See Also
+    --------
+    particle_trajectories : Join sampled frames by query.
 
     Notes
     -----
-    Apply centering, wrapping and rest-frame corrections before measurement.
-    Use the full gas family or a selection wide enough to follow particles
-    outside the aperture. Disappearance from a bound-membership catalogue
-    cannot establish ejection. Matching IDs alone cannot establish gas ancestry.
+    Lookup matches IDs exactly. An absent ID in a restricted selection does not establish
+    physical ejection. Matching IDs alone cannot establish gas ancestry.
+
+    Examples
+    --------
+    Use a gas snapshot named gas with two particles on the x axis at
+    0 and 1 kpc. Their masses are 1 and 2 Msol, temperatures 10000 K,
+    densities equal, x velocities +3 and -3 km/s and IDs consecutive.
+
+    The first gas ID is 2**63 + 1.
+
+    >>> from pynbodyext.properties import ParticleSample
+    >>> sample = ParticleSample([2**63 + 1, 42])(gas)
+    >>> assert sample["present"].tolist() == [True, False]
     """
 
     signature_name = "pynbodyext.properties.ParticleSample"
@@ -106,8 +125,42 @@ class ParticleSample(PropertyBase[dict[str, Any]]):
 class RecyclingEvent:
     """One observed inside-to-outside crossing and its possible return.
 
+    Attributes
+    ----------
+    particle_id : int
+        Tracked identifier.
+    query_index : int
+        Zero-based query row.
+    ejection : tuple of int
+        Output numbers bracketing the outward transition.
+    return_interval : tuple or None
+        Output numbers around re-entry, absent for an open cycle.
+    duration_bounds_gyr : tuple or None
+        Time outside bounded in Gyr for a closed cycle with a clock.
+    reason : str or None
+        Interruption or missing return status, absent for a closed cycle.
+
+    See Also
+    --------
+    ParticleTrajectories.recycling_events : Find cycles in a spherical aperture.
+
+    Notes
+    -----
+    For ejection times bounded by a and b and return times by c and d, the duration ranges from
+    c − b to d − a.
+
     Crossing intervals are snapshot pairs. A completed cycle has no reason.
     Otherwise the reason identifies a coverage break or the end of the series.
+
+    Examples
+    --------
+    Use a ParticleTrajectories instance track. Its first query has radii
+    2, 10, 11, 4, 3 kpc at snapshots 1 through 5, with cosmic times in times.
+
+    >>> from pynbodyext.properties import RecyclingEvent
+    >>> event = track.recycling_events(10, times_gyr=times)[0]
+    >>> assert isinstance(event, RecyclingEvent)
+    >>> assert event.ejection == (1, 2) and event.return_interval == (3, 4)
     """
 
     particle_id: int
@@ -122,8 +175,47 @@ class RecyclingEvent:
 class ParticleTrajectories:
     """Detached tracks ordered by snapshot, query row, then vector component.
 
+    Attributes
+    ----------
+    snapshots : tuple of int
+        Increasing snapshot numbers.
+    ids : tuple of int
+        Particle identifiers in original query order, including repetitions.
+    id_field : str
+        Name of the identifier column.
+    present : ndarray
+        Presence by snapshot and query.
+    position : SimArray
+        Cartesian coordinates in kpc with final dimension three.
+    velocity : SimArray
+        Cartesian velocities in km/s with final dimension three.
+    fields : dict
+        Additional scalar arrays with their requested physical units.
+    reasons : tuple
+        Missing-frame status or None per snapshot.
+    refs : tuple
+        Saved result reference or None per snapshot.
+
+    See Also
+    --------
+    particle_trajectories : Combine ParticleSample results into ordered tracks.
+    first_infall : Estimate nested aperture entry times.
+
+    Notes
+    -----
+    A missing query can reflect selection boundaries or unavailable particles. Use the mask and
+    frame status together before inferring a trajectory break.
+
     Frame reasons and pinned refs follow the snapshot axis. The two-dimensional
     present mask also records losses of individual particles in valid frames.
+
+    Examples
+    --------
+    Use a ParticleSample result frame for one present object.
+
+    >>> from pynbodyext.properties import particle_trajectories
+    >>> tracks = particle_trajectories({4: frame, 3: None})
+    >>> assert tracks.snapshots == (3, 4) and tracks.reasons == ("missing", None)
     """
 
     snapshots: tuple[int, ...]
@@ -161,6 +253,30 @@ class ParticleTrajectories:
     ) -> tuple[RecyclingEvent, ...]:
         """Find outward crossings and subsequent returns in each query row.
 
+        Parameters
+        ----------
+        radius_kpc : float or mapping
+            Positive physical radius in kpc or a radius by snapshot.
+        times_gyr : mapping, optional
+            Cosmic times in Gyr by snapshot for duration bounds.
+        max_snapshot_gap : int or None, optional
+            Largest allowed increment between successive output numbers.
+
+        Returns
+        -------
+        tuple of RecyclingEvent
+            Observed ejections by query then time. Each includes a return
+            bracket or a reason why the cycle could not be closed.
+
+        See Also
+        --------
+        first_infall : Measure the first inward transitions at two radii.
+
+        Notes
+        -----
+        Distances are measured from the coordinate origin in each frame.
+        Center all measurements on the same physical system before sampling.
+
         Radius can be constant or supplied by snapshot. A position on the
         boundary is outside. Moving the boundary can itself cause a crossing.
         Missing frames and absent particles break continuity. Times and radii
@@ -172,6 +288,16 @@ class ParticleTrajectories:
         bounds on the time outside, assuming one crossing per transition
         interval. No interpolation is performed. At the last output, an
         open cycle is marked "not_returned".
+
+        Examples
+        --------
+        Use a ParticleTrajectories instance track whose first query has radii
+        2, 10, 11, 4, 3 kpc at snapshots 1 through 5, with cosmic times in times.
+
+        >>> import numpy as np
+        >>> event = track.recycling_events(10, times_gyr=times)[0]
+        >>> bounds = (times[3] - times[2], times[4] - times[1])
+        >>> assert np.allclose(event.duration_bounds_gyr, bounds)
         """
         radii = self._coordinates(radius_kpc, "radius_kpc")
         if np.any(radii <= 0):
@@ -262,10 +388,42 @@ def particle_trajectories(
 ) -> ParticleTrajectories:
     """Stack ParticleSample results in increasing snapshot order.
 
+    Parameters
+    ----------
+    source : StudyTable or mapping
+        Branch or snapshot numbers mapped to ParticleSample outputs and explicit gaps.
+    label : str, optional
+        ParticleSample column for table input. Omit for a mapping.
+
+    Returns
+    -------
+    ParticleTrajectories
+        Position in kpc and velocity in km/s with shape (snapshots, queries, 3), presence mask,
+        extra fields, reasons and receipts. Missing coordinates are NaN.
+
+    See Also
+    --------
+    trajectory_environment : Sample gas around the resulting tracks.
+
+    Notes
+    -----
+    Stack on the snapshot axis without reordering query rows. Presence refers to the selected
+    family and aperture at each epoch. An absent row alone cannot establish destruction or
+    ejection.
+
     Pass a detached branch StudyTable and column label, or a snapshot-number
     mapping with None for known gaps. All frames must use the same ID namespace,
     query order, field set and reference-frame convention. At least one sample
     is needed to define the axes. No skipped snapshots are inserted.
+
+    Examples
+    --------
+    The preloaded frame is a ParticleSample value for one present object.
+
+    >>> from pynbodyext.properties import particle_trajectories
+    >>> tracks = particle_trajectories({4: frame, 3: None})
+    >>> assert tracks.position.shape == (2, 1, 3)
+    >>> assert tracks.present[:, 0].tolist() == [False, True]
     """
     frames, reasons, refs = _collect_frames(source, label)
     snapshots = tuple(sorted(frames.keys() | reasons.keys()))

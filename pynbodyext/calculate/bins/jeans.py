@@ -46,6 +46,38 @@ def jeans_scales(density: Any, sound_speed: Any, *, dispersion: Any = None) -> d
     squared effective speed c_s² + dispersion² / 3. Density must be positive.
     The Jeans mass is the mass of a uniform sphere of diameter lambda_J.
     Inputs broadcast to a common shape.
+
+    Parameters
+    ----------
+    density : array-like
+        Positive finite gas density, bare values in Msol/kpc³.
+    sound_speed : array-like
+        Nonnegative finite thermal sound speed in km/s.
+    dispersion : array-like, optional
+        Nonnegative finite three-dimensional RMS random speed in km/s.
+
+    Returns
+    -------
+    dict of SimArray
+        Broadcast effective_sound_speed (km/s), jeans_length (kpc) and jeans_mass (Msol).
+
+    See Also
+    --------
+    JeansAnalysis : Compare these scales with particle or cell resolution.
+
+    Notes
+    -----
+    For uniform density rho, c_eff² = c_s² + dispersion²/3,
+    lambda_J = c_eff sqrt(pi/(G rho)) and M_J = pi rho lambda_J³/6.
+    The isotropic dispersion term assumes unresolved support. A coherent
+    bulk flow should be removed before estimating dispersion.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from pynbodyext.properties import jeans_scales
+    >>> j = jeans_scales([1e6, 4e6], 10)
+    >>> np.testing.assert_allclose(j["jeans_mass"][0], 2*j["jeans_mass"][1])
     """
     rho = _values(density, _DENSITY)
     if np.any(rho == 0):

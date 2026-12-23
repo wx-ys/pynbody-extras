@@ -99,7 +99,41 @@ if TYPE_CHECKING:
 
 @dataclass(slots=True, repr=False)
 class PhaseRecord(InfoView):
-    """Timing and memory information for one node phase."""
+    """Timing and memory information for one node phase.
+
+    Attributes
+    ----------
+    phase : str
+        Name of the operation being timed.
+    started_at : float
+        Monotonic start time in seconds.
+    finished_at : float or None
+        Monotonic finish time, once complete.
+    elapsed_s : float or None
+        Difference of finish and start in seconds.
+    memory_used : int or None
+        Change in traced allocations in bytes, if tracing was enabled.
+    memory_peak : int or None
+        Traced peak above the starting allocation in bytes.
+    rss_used : int or None
+        Change in resident process memory in bytes, if available.
+    status : str
+        Phase completion or failure state.
+
+    Notes
+    -----
+    Memory deltas can be negative. A missing measurement is distinct from zero.
+    Nested phase durations may overlap, so their sum need not equal wall time.
+
+    Examples
+    --------
+    Inspect timing only after the measured block has finished.
+
+    >>> from pynbodyext.calculate import PerfCollector
+    >>> with PerfCollector().phase("load", measure_time=False) as p:
+    ...     pass
+    >>> assert p.status == "ok" and p.elapsed_s is None
+    """
 
     phase: str
     started_at: float
@@ -123,7 +157,35 @@ class PhaseRecord(InfoView):
 
 @dataclass(slots=True, repr=False)
 class PerfSummary(InfoView):
-    """Aggregate performance counters for a calculator run."""
+    """Aggregate performance counters for a calculator run.
+
+    Attributes
+    ----------
+    total_time_s : float or None
+        Overall measured elapsed seconds, when collected.
+    node_count : int
+        Number of recorded execution nodes.
+    phase_count : int
+        Number of recorded node phases.
+    cache_hit_count : int
+        Successful runtime cache lookups.
+    cache_miss_count : int
+        Unsuccessful runtime cache lookups.
+    cache_store_count : int
+        Insertions into the runtime cache.
+
+    See Also
+    --------
+    pynbodyext.calculate.result.reports.perf_table : Inspect individual phases.
+
+    Examples
+    --------
+    Check a successful single-node calculation on a snapshot sim.
+
+    >>> from pynbodyext.properties import ParamSum
+    >>> run = ParamSum("mass").run(sim)
+    >>> assert run.perf_summary.node_count == len(run.nodes) == 1
+    """
 
     total_time_s: float | None = None
     node_count: int = 0
@@ -171,7 +233,28 @@ class PerfFormatter:
 
 @dataclass(slots=True)
 class PerfCollector:
-    """Collect timing and optional memory information for node phases."""
+    """Collect timing and optional memory information for node phases.
+
+    Attributes
+    ----------
+    tracemalloc_nframe : int
+        Number of traceback frames requested when starting allocation tracing.
+
+    Notes
+    -----
+    Use recorded phase durations to locate costly operations. Compare
+    runs made under equivalent tracing and cache settings.
+
+    Examples
+    --------
+    Time a phase without enabling memory tracing.
+
+    >>> from pynbodyext.calculate import PerfCollector
+    >>> timer = PerfCollector()
+    >>> with timer.phase("aggregate") as record:
+    ...     total = sum(range(5))
+    >>> assert total == 10 and record.elapsed_s >= 0 and record.status == "ok"
+    """
 
     tracemalloc_nframe: int = 1
     _tracing_started_here: bool = False

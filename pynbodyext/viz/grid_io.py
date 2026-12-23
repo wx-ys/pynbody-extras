@@ -78,6 +78,53 @@ def write_grid(
 ) -> ExternalFileRef:
     """Write a measured mesh or prepared sampler to a new, chunked HDF5 file.
 
+    Parameters
+    ----------
+    path : str | Path
+        Path of a new HDF5 file. Existing files are rejected.
+    source : mesh or sampler
+        Measured Voronoi source, prepared geometry or bound sampler.
+    method : str | None, optional
+        Choose 'natural_neighbor' or 'dtfe'. Omit with prepared geometry.
+    field : str | None, optional
+        One scalar column, defaulting to rho when no columns are specified.
+    mass : str | None, optional
+        Single site mass column to convert to density instead of a scalar.
+    fields : str, sequence or mapping, optional
+        Joint scalar selections by source name or output-to-source mapping.
+    masses : str, sequence or mapping, optional
+        Joint mass selections as names or output-to-source mappings.
+    bounds : array_like, optional
+        Optional lower and upper xyz corners in kpc for finite natural
+        neighbours. Omit with DTFE or prepared geometry.
+    name : str, default 'values'
+        Output key for a single column. Use mappings for multiple channels.
+    resolution : int or sequence, optional
+        Positive number of cells per side or three counts in xyz order.
+    edges : sequence, optional
+        Three increasing vectors of physical edges in kpc instead of resolution.
+    conservative : bool | None, optional
+        Conserve per-site masses over the complete domain by default. Choose
+        False to sample densities at centres on a subvolume.
+    batch_size : int, default 4096
+        Maximum rays or query points per batch. Use a positive integer.
+    block_shape : tuple[int, int, int], default (32, 32, 32)
+        Positive write-block dimensions in xyz order.
+    cache_weights : bool, default True
+        Use temporary disk space to avoid a second computation of conservative
+        weights.
+
+    Returns
+    -------
+    ExternalFileRef
+        Checksummed file reference readable via HDF5Storage in its directory.
+
+    See Also
+    --------
+    resample : Build an equivalent Cartesian volume in memory.
+
+    Notes
+    -----
     Field selection, kpc edges, resolution and mass conservation follow
     `viz.resample`. Blocks and file axes use xyz order. A conservative remap
     reuses sparse weights through a temporary file beside the output by
@@ -87,6 +134,21 @@ def write_grid(
     Return a checksummed reference for HDF5Storage in the parent directory.
     Use read_fields(path) to access the same product directly. Existing paths
     are never replaced. Atomic publication requires hard links on POSIX.
+
+    Use the full source domain for conservative mass remapping. Scalar values at
+    cell centres are point samples. Block dimensions affect memory use and disk
+    access.
+
+    Examples
+    --------
+    Let mesh be a periodic measured mesh with a constant 40 K temp column and
+    tmp_path an empty directory.
+
+    >>> from pynbodyext import viz
+    >>> import numpy as np
+    >>> ref = viz.write_grid(tmp_path / "grid.h5", mesh, method="dtfe", field="temp", resolution=3)
+    >>> m = viz.HDF5Storage(tmp_path).read(ref)
+    >>> assert np.allclose(m["values"], 40) and m.axes == tuple("xyz")
     """
     import h5py
 

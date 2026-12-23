@@ -23,7 +23,40 @@ from .scenes import scene
 
 @dataclass(frozen=True, eq=False)
 class Surface:
-    """Near-to-entry distances in kpc and optional scalar values from the same cells."""
+    """Near-to-entry distances in kpc and optional scalar values from the same cells.
+
+    Attributes
+    ----------
+    camera : Camera
+        Detector pose, extent and (nx, ny) resolution. Bare lengths are kpc.
+    field : str
+        Scalar field to inspect in the measured volume.
+    threshold : SimArray
+        Scalar cutoff in field units.
+    depth : ImageData
+        Near-plane distance in kpc, shape (ny, nx). Misses are NaN.
+    values : ImageData | None
+        Optional aligned colour field, in its original units.
+
+    See Also
+    --------
+    first_surface : Measure entrance depth from the camera near plane.
+
+    Notes
+    -----
+    A zero depth means the first cell already qualified. Test for finite depth to
+    distinguish hits from empty rays. The colour field can be missing
+    independently.
+
+    Examples
+    --------
+    Let cam see two unit-kpc layers of volume with rho equal to 1 then 3.
+
+    >>> from pynbodyext import viz
+    >>> import numpy as np
+    >>> hit = viz.first_surface(volume, cam, threshold=2, color_by="rho")
+    >>> assert np.allclose(hit.depth.data, 1) and np.allclose(hit.values.data, 3)
+    """
 
     camera: Camera
     field: str
@@ -123,10 +156,49 @@ def first_surface(
 ) -> Surface:
     """Locate the entrance to the first finite cell with field >= threshold.
 
+    Parameters
+    ----------
+    source : measured source
+        Physical volume in the camera frame, or its Scene adapter.
+    camera : Camera
+        Detector pose, extent and (nx, ny) resolution. Bare lengths are kpc.
+    field : str, default 'rho'
+        Scalar field to inspect in the measured volume.
+    threshold : quantity
+        Inclusive cutoff in the measured field units.
+    color_by : str, optional
+        Additional scalar field sampled in the first qualifying cell.
+    batch_size : int, default 4096
+        Maximum rays or query points per batch. Use a positive integer.
+
+    Returns
+    -------
+    Surface
+        Depth and optional scalar maps in [y, x] detector order.
+
+    See Also
+    --------
+    surface_rgb : Shade the returned depth for display.
+
+    Notes
+    -----
     Supply a bare threshold in field units or a compatible physical quantity.
     Depth starts at the camera near plane, including any empty foreground.
     The first sample can already qualify at depth zero. A ray with no match
     has NaN depth. A missing colour value leaves the measured depth intact.
+
+    This is a cell boundary estimate. A smooth isosurface inside a cell can occur
+    at a different depth.
+
+    Examples
+    --------
+    Let cam cross volume along +z through two 1 kpc layers with rho of 1 then 3 in
+    field units.
+
+    >>> from pynbodyext import viz
+    >>> import numpy as np
+    >>> hit = viz.first_surface(volume, cam, field="rho", threshold=2)
+    >>> assert np.allclose(hit.depth.data, 1)
     """
     if not isinstance(camera, Camera):
         raise TypeError("Supply a Camera.")

@@ -122,19 +122,36 @@ _ensure_handler()
 
 
 def setlevel(level: int | str = logging.INFO) -> None:
-    """
-    Set the logger level.
+    """Set the minimum severity of the shared pynext logger.
 
     Parameters
     ----------
-    level : int, optional
-        Logging level to set for the logger. Valid values are:
-            - logging.DEBUG: 10
-            - logging.INFO: 20
-            - logging.WARNING: 30
-            - logging.ERROR: 40
-            - logging.CRITICAL: 50
-        Default is logging.INFO.
+    level : int or str, optional
+        Numeric logging level or a name such as DEBUG, INFO, WARNING, ERROR or CRITICAL.
+        Names are case insensitive. The default is INFO.
+
+    Returns
+    -------
+    None
+        Updates the package logger in place.
+
+    See Also
+    --------
+    set_format : Show the severity in console output.
+
+    Notes
+    -----
+    A handler can impose its own higher threshold. Unknown level names raise ValueError.
+    Save and restore the previous level when a change should apply only to one analysis.
+
+    Examples
+    --------
+    >>> import logging
+    >>> from pynbodyext.log import logger, setlevel
+    >>> previous = logger.level
+    >>> setlevel("warning")
+    >>> assert logger.level == logging.WARNING
+    >>> setlevel(previous)
     """
     if isinstance(level, str):
         level = level.upper()
@@ -146,17 +163,41 @@ def setlevel(level: int | str = logging.INFO) -> None:
 
 
 def set_color(enabled: bool = True, palette: dict | None = None) -> None:
-    """
-    Set colors and restore the compact format on all stream handlers.
+    """Set ANSI colors and restore compact formatting on the package stream handlers.
 
     Parameters
     ----------
     enabled : bool or None, optional
-        True (default) to force colors on, False to force off,
-        None to auto-detect TTY.
+        Force color on by default or off with False. None selects automatic terminal
+        detection.
     palette : dict or None, optional
-        A nonempty mapping replaces previous overrides on top of the defaults.
-        Color codes can come from `colorama.Fore` or raw ANSI strings.
+        Level-to-color mapping. A nonempty mapping applies overrides to the default ANSI
+        palette. Empty or absent mappings retain existing overrides.
+
+    Returns
+    -------
+    None
+        Updates shared color settings and resets the stream format.
+
+    See Also
+    --------
+    set_format : Choose the final format after changing color settings.
+
+    Notes
+    -----
+    Colors affect formatting only. The setting applies across the process, including
+    existing stream handlers. Automatic detection checks standard output. Disable color for
+    plain text logs.
+
+    Examples
+    --------
+    Use the default package stream handler.
+
+    >>> import logging
+    >>> from pynbodyext.log import logger, set_color
+    >>> set_color(False)
+    >>> record = logging.LogRecord("pynext", logging.INFO, "demo.py", 1, "done", (), None)
+    >>> assert logger.handlers[0].format(record) == "pynext: done"
     """
     _config["colors_enabled"] = enabled
 
@@ -173,11 +214,36 @@ def set_format(style: str = "compact", fmt: str | None = None) -> None:
 
     Parameters
     ----------
-    style:
-        One of ``"compact"``, ``"level"`` or ``"time"``.
-    fmt:
-        Optional explicit logging format string. When provided, it overrides
-        ``style``.
+    style : {'compact', 'level', 'time'}, optional
+        Preset controlling whether severity and time are shown. The default is compact.
+    fmt : str or None, optional
+        Explicit percent-style logging template overriding the named style.
+
+    Returns
+    -------
+    None
+        Replaces formatters on the package logger's stream handlers.
+
+    See Also
+    --------
+    set_color : Control color and reset the stream style.
+    setlevel : Set the logger severity threshold.
+
+    Notes
+    -----
+    A custom format takes precedence. An unknown preset without an explicit template raises
+    ValueError. Set colors before choosing the final template.
+
+    Examples
+    --------
+    Use the default package stream handler.
+
+    >>> import logging
+    >>> from pynbodyext.log import logger, set_color, set_format
+    >>> set_color(False)
+    >>> set_format("level")
+    >>> record = logging.LogRecord("pynext", logging.INFO, "demo.py", 1, "done", (), None)
+    >>> assert logger.handlers[0].format(record) == "pynext [INFO]: done"
     """
     format_string = fmt if fmt is not None else _formats.get(style)
     if format_string is None:

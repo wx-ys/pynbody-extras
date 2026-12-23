@@ -28,8 +28,52 @@ def _positive(value: Any, unit: str, name: str) -> float:
 class XRayMaps:
     """Band maps in detector order and an emission eligibility mask in site order.
 
+    Attributes
+    ----------
+    camera : Camera
+        Detector pose, extent and (nx, ny) resolution. Bare lengths are kpc.
+    redshift : float
+        Nonnegative source redshift used for shifting bands and dimming.
+    limits_keV : dict[str, tuple[float, float]]
+        Observer energy interval in keV per band.
+    energy : dict[str, ImageData]
+        Energy intensity by band in erg s^-1 cm^-2 sr^-1.
+    photon : dict[str, ImageData]
+        Photon intensity by band in s^-1 cm^-2 sr^-1.
+    temperature : dict[str, ImageData]
+        Energy-weighted temperature in K by band. Zero support yields NaN.
+    valid : ndarray
+        Boolean emission eligibility per generator in the original site order.
+
+    See Also
+    --------
+    xray_maps : Measure optically thin emission along Voronoi chords.
+
+    Notes
+    -----
     Energy and photon intensities are per second, square cm and steradian.
     Temperature is the energy-emissivity weighted mean in K.
+
+    Each band uses [y, x] image order. Detector counts require additional
+    instrumental response, exposure and pixel solid angle.
+
+    Examples
+    --------
+    Use cam and a soft-band table at 1e6 K. Exclude one of two generators without
+    removing its cell.
+
+    >>> from pynbodyext import viz
+    >>> import numpy as np
+    >>> sky = viz.xray_maps(
+    ...     cam,
+    ...     [[1, 1, 0], [1, 1, 2]],
+    ...     table,
+    ...     temperature=[1e6] * 2,
+    ...     electron_density=[1] * 2,
+    ...     hydrogen_density=[1] * 2,
+    ...     include=[True, False],
+    ... )
+    >>> assert sky.valid.tolist() == [True, False] and np.allclose(sky.temperature["soft"].data, 1e6)
     """
 
     camera: Camera
@@ -101,11 +145,62 @@ def xray_maps(
 ) -> XRayMaps:
     """Project all bands of a compressed spectrum in one camera traversal.
 
+    Parameters
+    ----------
+    camera : Camera
+        Detector pose, extent and (nx, ny) resolution. Bare lengths are kpc.
+    sites : array_like
+        Voronoi generator positions in physical kpc, shape (N, 3).
+    table : Mapping
+        Compressed xray_band_table for the observer bands and source redshift.
+    temperature : array_like
+        One gas temperature per site in K.
+    electron_density : array_like
+        Electron number density per site in cm^-3.
+    hydrogen_density : array_like
+        Hydrogen number density per site in cm^-3.
+    metallicity : array_like, optional
+        Metal abundance in solar units if required by the emissivity table.
+    include : array_like, optional
+        Boolean site mask for emission. Omit to include every site.
+    bounds : str, default 'raise'
+        Raise outside the table or choose 'zero' to suppress such contributions.
+    boxsize : quantity, optional
+        Constant periodic box length or xyz periods in kpc. Omit for open
+        geometry.
+    batch_size : int, default 4096
+        Maximum rays or query points per batch. Use a positive integer.
+
+    Returns
+    -------
+    XRayMaps
+        Energy and photon intensities and emission-weighted temperatures by band
+        in [y, x] order, with a valid mask per generator.
+
+    See Also
+    --------
+    XRayMaps : Inspect intensity maps and compute instrument-dependent counts.
+
+    Notes
+    -----
     Sites and boxsize use physical kpc. Supply K, cm^-3, cm^-3 and Z/Zsun.
     With include=False for a site the cell retains its geometry and emits
     zero. Use bounds="zero" to explicitly suppress out-of-table samples.
     Every band uses the same redshift and gas selection. The table already
     incorporates the energy band shift. Apply only surface brightness dimming.
+
+    Integrate each volume emissivity over physical path length and divide by 4 pi
+    (1+z)^p. Use p=4 for energy and p=3 for photon number. Zero energy support
+    leaves temperature undefined.
+
+    Examples
+    --------
+    Use a 3 by 2 camera cam and a soft-band table covering 1e6 K.
+
+    >>> from pynbodyext import viz
+    >>> import numpy as np
+    >>> sky = viz.xray_maps(cam, [[1, 1, 1]], table, temperature=[1e6], electron_density=[1], hydrogen_density=[1])
+    >>> assert sky.energy["soft"].data.shape == (2, 3) and np.allclose(sky.temperature["soft"].data, 1e6)
     """
     keep = np.ones(len(sites), dtype=bool) if include is None else np.asarray(include)
     if keep.dtype.kind != "b" or keep.shape != (len(sites),) or np.ma.is_masked(include):

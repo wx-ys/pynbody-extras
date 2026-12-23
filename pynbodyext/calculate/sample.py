@@ -61,7 +61,27 @@ _ERROR_POLICIES = ("raise", "record")
 
 @dataclass(slots=True)
 class SampleRow:
-    """One object of the sample: its name, simulation identity and values by column label."""
+    """Store measured values for one identified sample object.
+
+    Attributes
+    ----------
+    name : str
+        Object label used by the sample.
+    identity : tuple[Any, ...]
+        Simulation identity associated with the row.
+    values : dict[str, Any]
+        Successful values indexed by column label.
+    errors : dict[str, str]
+        Error descriptions by failed column.
+    refs : dict[str, RecordRef]
+        Stored result references where available.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate.sample import SampleRow
+    >>> row = SampleRow("a", ("snapshot", 1), {"count": 4})
+    >>> assert row.values["count"] == 4
+    """
 
     name: str
     identity: tuple[Any, ...]
@@ -132,6 +152,17 @@ class SampleTable(InfoView):
         :func:`~pynbodyext.calculate.runtime.sim_identity.snapshot_identity`.
     catalog : SignatureCatalog, optional
         Catalog to record the columns in (a new one by default).
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> from pynbodyext.properties import ParamSum
+    >>> sim = pynbody.new(2)
+    >>> sim["mass"] = [2., 4.]
+    >>> calc = ParamSum("mass")
+    >>> from pynbodyext.calculate import SampleTable
+    >>> table = SampleTable({"mass": calc}).compute([sim], names=["box"])
+    >>> assert table.rows[0].name == "box" and float(table.column("mass")[0]) == 6
     """
 
     def __init__(

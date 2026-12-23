@@ -59,13 +59,37 @@ def draw_frame(
 
 @dataclass(frozen=True)
 class DisplayOps(ImageOps):
-    """The display family of an image: ``image.display.imshow(...)``.
+    """Normalize or draw a measured scalar image without modifying its source pixels.
 
+    Attributes
+    ----------
+    image : ImageData
+        Measured scalar image in [y, x] order with its existing units and
+        geometry.
+
+    See Also
+    --------
+    ImageData : Access the underlying measurement.
+
+    Notes
+    -----
     Everything that turns values into a figure lives here — the stretch
     (:meth:`normalize`), the colours (:meth:`to_rgba`), the artists
     (:meth:`imshow`, :meth:`pcolormesh`, :meth:`draw`, :meth:`contour`) and
     :meth:`add_colorbar` — so "what does this image look like" is one namespace,
     next to the families that change the values.
+
+    Normalization is numerical. Requesting an artist or a named colour map loads
+    Matplotlib. Uniform maps use imshow and uneven maps use pcolormesh.
+
+    Examples
+    --------
+    Use a measured image spanning 1 to 12 K.
+
+    >>> from pynbodyext.plot.image.display import DisplayOps
+    >>> v = DisplayOps(image)
+    >>> scaled = v.normalize()
+    >>> assert scaled.data.min() == 0 and scaled.data.max() == 1 and image.data.max() == 12
     """
 
     def normalize(

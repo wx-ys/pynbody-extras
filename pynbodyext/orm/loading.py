@@ -82,6 +82,36 @@ class LoadedInput:
     Providers preserve root/view/transformation semantics. For load_selection,
     input names the view while location belongs to its root. Path inputs use
     snapshot_identity; configured inputs use ConfiguredSnapshotIdentity.
+
+    Attributes
+    ----------
+    sim : SimSnap
+        Live root snapshot or selected particle view.
+    input : DataObject
+        Registered metadata for the root or view.
+    location : DataLocation
+        Root location used by the loader.
+    sim_identity : SimIdentityProvider
+        Callable providing calculation identity for the loaded snapshot and views.
+
+    See Also
+    --------
+    AnalysisRepository.load_input : Materialize a registered root without running a calculator.
+    SelectionSpec : Describe a replayable particle selection.
+
+    Notes
+    -----
+    Pass the provider with the live snapshot when evaluating calculations. A transformed
+    view can have a different identity from its untransformed source.
+
+    Examples
+    --------
+    Use repo with an accessible two-particle root registered as root_id.
+
+    >>> from pynbodyext.orm import LoadedInput
+    >>> loaded = repo.load_input(root_id)
+    >>> assert isinstance(loaded, LoadedInput) and len(loaded.sim) == 2
+    >>> assert loaded.input.id == root_id and loaded.sim_identity(loaded.sim) == loaded.input.signature
     """
 
     sim: SimSnap

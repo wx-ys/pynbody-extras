@@ -44,6 +44,15 @@ class LogicalSnapshotIdentity:
     IDs are literal strings. ``revision=None`` intentionally permits reuse after
     data changes until explicit refresh. ``loader_id`` labels loading options;
     it is not automatically derived from pynbody configuration or plugins.
+
+    Examples
+    --------
+    Treat a corrected snapshot as a distinct revision of the same timestep.
+
+    >>> from pynbodyext.calculate import LogicalSnapshotIdentity
+    >>> original = LogicalSnapshotIdentity("project", "halo", "015", revision="v1")
+    >>> corrected = LogicalSnapshotIdentity("project", "halo", "015", revision="v2")
+    >>> assert original.signature() != corrected.signature()
     """
 
     project_id: str
@@ -95,6 +104,16 @@ class ConfiguredSnapshotIdentity:
     The mapping is copied; construct a new provider to change configuration.
     Unknown snapshots use the existing path/session fallback. External
     transformations remain session-only, including for configured snapshots.
+
+    Examples
+    --------
+    Keep a path binding through a configuration round trip without opening a snapshot.
+
+    >>> from pynbodyext.calculate import ConfiguredSnapshotIdentity, LogicalSnapshotIdentity
+    >>> key = LogicalSnapshotIdentity("project", "run", "042")
+    >>> provider = ConfiguredSnapshotIdentity({"snapshot_042": key})
+    >>> restored = ConfiguredSnapshotIdentity.from_json(provider.to_json())
+    >>> assert restored.to_json() == provider.to_json()
     """
 
     def __init__(self, locations: Mapping[_Path, LogicalSnapshotIdentity]) -> None:

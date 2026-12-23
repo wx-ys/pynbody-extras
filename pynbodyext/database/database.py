@@ -167,6 +167,34 @@ class Database:
     wal_autocheckpoint : int, optional
         Page threshold for automatic WAL checkpoints on each connection.
         Zero disables them. Omit to keep SQLite's default.
+
+    Returns
+    -------
+    Database
+        A coordinator for registered inputs, results and recorded studies.
+        Close it explicitly or use a context manager.
+
+    See Also
+    --------
+    pynbodyext.calculate.InMemoryResultStore : Keep results in the current process.
+    pynbodyext.StudyTable : Inspect detached study results.
+
+    Notes
+    -----
+    A named result follows the current version. Fetch a pinned RecordRef
+    to reproduce a particular version. Confirm input identity and loader
+    revision before reuse. Payload writes and metadata commits are separate.
+    Recovery after an interrupted association requires the receipt.
+
+    Examples
+    --------
+    >>> from pathlib import Path
+    >>> from tempfile import TemporaryDirectory
+    >>> from pynbodyext import Database
+    >>> with TemporaryDirectory() as d:
+    ...     path = Path(d) / "analysis.sqlite"
+    ...     with Database(path) as db:
+    ...         assert path.is_file()
     """
 
     def __init__(

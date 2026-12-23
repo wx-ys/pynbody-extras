@@ -118,7 +118,46 @@ def bin_summaries(payload: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 class SavedBins(BinPlotMixin, BinValue, GridOperations[_FieldT]):
-    """One version of a grid. Only previously measured fields can be read."""
+    """A detached grid containing only the measured fields retained at save time.
+
+    Attributes
+    ----------
+    axes : BinAxisAccessor
+        Materialized geometry in bin order.
+    shape_bins : tuple of int
+        One interval count for each axis.
+    ndim : int
+        Number of axes.
+    subsets : dict
+        Named subgrids retained with their own measured columns.
+    conversion_context : dict
+        Available scale factor and Hubble conversion factors for physical units.
+
+    See Also
+    --------
+    BinNDResult : Query additional particle fields while the snapshot is available.
+
+    Notes
+    -----
+    Use select on a live grid or load a stored result. The archive contains no
+    underlying snapshot or particle membership. Requesting a missing field raises
+    KeyError. Use keys() to inspect the available measurements before running
+    offline operations.
+
+    Examples
+    --------
+    Use a stellar snapshot sim at x = [0.25, 0.75, 1.5] kpc with y = z = 0.5 kpc
+    and masses [1, 3, 5] Msol.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins import SavedBins, Bin1D
+    >>> x = Bin1D("x", edges=[0, 1, 2])
+    >>> grid = x(sim)
+    >>> archive = grid.select("count", "mass.sum")
+    >>> assert isinstance(archive, SavedBins)
+    >>> assert set(archive.keys()) == {"count", "mass.sum"}
+    >>> np.testing.assert_allclose(archive["mass.sum"].in_units("Msol"), [4, 5])
+    """
 
     def __init__(self, axes: BinAxisAccessor, fields: dict[str, Any]) -> None:
         self.axes = axes

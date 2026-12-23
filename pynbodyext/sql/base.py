@@ -12,7 +12,31 @@ if TYPE_CHECKING:
 
 
 class SQLBackend(ABC):
-    """One dialect policy per engine. Implementations must be safe to share across connections."""
+    """Define the dialect policy shared by connections of a SQLAlchemy engine.
+
+    Attributes
+    ----------
+    dialect : str
+        SQLAlchemy dialect name implemented by this backend, such as sqlite.
+
+    See Also
+    --------
+    backend_for : Resolve a policy on the active bind.
+    open_database : Build an engine with an optional local policy.
+
+    Notes
+    -----
+    Subclass this abstract base to provide engine configuration, registration locking,
+    consistent read snapshots, bind limits and conflict handling. Callers own commits and
+    rollbacks. Publish a result pointer in the transaction writing its immutable version.
+    Keep connection-specific state off the shared backend.
+
+    Examples
+    --------
+    >>> from pynbodyext.sql import SQLBackend, SQLiteBackend
+    >>> policy = SQLiteBackend()
+    >>> assert isinstance(policy, SQLBackend) and policy.dialect == "sqlite"
+    """
 
     dialect: str
 

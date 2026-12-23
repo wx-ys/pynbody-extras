@@ -56,7 +56,43 @@ def draw_artist(
 
 @dataclass(frozen=True, eq=False)
 class Panel:
-    """One displayed image with access to its registered measurement layers."""
+    """One displayed image with access to its registered measurement layers.
+
+    Attributes
+    ----------
+    ax : Axes
+        Matplotlib axes holding this layer.
+    artist : Artist
+        Matplotlib artist for the displayed data.
+    image : ImageData | RGBImage
+        Scalar or RGB image represented by the layer.
+    field : str
+        Name of the measured layer.
+    _images : Mapping[str, ImageData | RGBImage]
+        Source image mapping available for overlays.
+    indicator : Artist, optional
+        Optional inset marker.
+
+    See Also
+    --------
+    draw : Obtain named panels on a regular grid or mosaic.
+
+    Notes
+    -----
+    Use detector coordinates for overlays and axes fractions for inset placement.
+    Reusing an existing image in a magnified inset preserves its pixel sampling.
+    Scalar data remain accessible through image.data.
+
+    Examples
+    --------
+    Use a scalar image with a temperature field in K.
+
+    >>> from pynbodyext.plot.panels import Panel
+    >>> import numpy as np
+    >>> from pynbodyext.plot.panels import draw
+    >>> p = draw({"T": image})["T"]
+    >>> assert isinstance(p, Panel) and np.array_equal(p.image.data, image.data)
+    """
 
     ax: Any
     artist: Any

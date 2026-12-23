@@ -12,10 +12,42 @@ from pynbodyext.sql.types import INT64
 
 
 class Base(DeclarativeBase):
-    pass
+    """Provide shared SQLAlchemy metadata for the analysis repository.
+
+    Use the repository to manage tables. Importing this mapping layer requires SQLAlchemy.
+
+    Examples
+    --------
+    Inspect mapped tables without opening a connection.
+
+    >>> from pynbodyext.orm import Base, Simulation
+    >>> assert Simulation.__table__.metadata is Base.metadata
+    """
 
 
 class Simulation(Base):
+    """Identify one simulation within its project.
+
+    Attributes
+    ----------
+    project_id : str
+        Project namespace for the simulation.
+    logical_id : str
+        Provider's simulation identifier, distinct from the database key.
+    timesteps : list
+        Related epochs, each scoped by this simulation.
+
+    See Also
+    --------
+    AnalysisRepository : Register and query metadata through repository transactions.
+
+    Examples
+    --------
+    >>> from pynbodyext.orm import Simulation, Timestep
+    >>> sim = Simulation(project_id="local", logical_id="box")
+    >>> epoch = Timestep(simulation=sim, logical_id="099")
+    >>> assert sim.timesteps == [epoch] and epoch.simulation.project_id == "local"
+    """
     __tablename__ = "pynbodyext_orm_simulations"
     __table_args__ = (UniqueConstraint("project_id", "logical_id"),)
 
@@ -26,6 +58,28 @@ class Simulation(Base):
 
 
 class Timestep(Base):
+    """Identify a provider epoch within one registered simulation.
+
+    Attributes
+    ----------
+    simulation : Simulation
+        Owner of the logical timestep identifier.
+    logical_id : str
+        Provider's timestep identifier.
+    inputs : list
+        Inputs associated with this epoch.
+
+    See Also
+    --------
+    AnalysisRepository : Register and query metadata through repository transactions.
+
+    Examples
+    --------
+    >>> from pynbodyext.orm import Timestep, DataObject
+    >>> epoch = Timestep(logical_id="099")
+    >>> root = DataObject(timestep=epoch, kind="snapshot")
+    >>> assert epoch.inputs == [root] and root.timestep.logical_id == "099"
+    """
     __tablename__ = "pynbodyext_orm_timesteps"
     __table_args__ = (UniqueConstraint("simulation_id", "logical_id"),)
 
@@ -37,6 +91,32 @@ class Timestep(Base):
 
 
 class DataObject(Base):
+    """Associate a typed input identity with a snapshot or particle view.
+
+    Attributes
+    ----------
+    identity_key : str
+        Canonical key used for exact identity comparisons.
+    identity_json : str
+        Serialized logical or stable path identity.
+    parent : DataObject or None
+        Root relationship for a materialized view.
+    locations : list
+        Recorded locations. A URI alone need not identify one revision.
+
+    See Also
+    --------
+    AnalysisRepository : Register and query metadata through repository transactions.
+
+    Examples
+    --------
+    Inspect a root and its selected view as transient, uncommitted rows.
+
+    >>> from pynbodyext.orm import DataObject
+    >>> root = DataObject(kind="snapshot")
+    >>> child = DataObject(kind="subset", parent=root)
+    >>> assert child.parent is root and child in root.children
+    """
     __tablename__ = "pynbodyext_orm_data_objects"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -58,6 +138,28 @@ class DataObject(Base):
 
 
 class DataLocation(Base):
+    """Record one possible URI for a registered root input.
+
+    Attributes
+    ----------
+    uri : str
+        Load location metadata. Recording the URI does not read or fingerprint a snapshot.
+    data_object : DataObject
+        Input associated with this location.
+
+    See Also
+    --------
+    AnalysisRepository : Register and query metadata through repository transactions.
+
+    Examples
+    --------
+    A transient location records the intended path without opening it.
+
+    >>> from pynbodyext.orm import DataObject, DataLocation
+    >>> root = DataObject(kind="snapshot")
+    >>> location = DataLocation(uri="/data/snap_099", data_object=root)
+    >>> assert root.locations == [location]
+    """
     __tablename__ = "pynbodyext_orm_data_locations"
     __table_args__ = (UniqueConstraint("data_object_id", "uri"),)
 
@@ -68,6 +170,32 @@ class DataLocation(Base):
 
 
 class Catalogue(Base):
+    """Describe one revision of a halo finder catalogue on a root input.
+
+    Attributes
+    ----------
+    root_input : DataObject
+        Validated root associated with the catalogue.
+    catalogue_id, finder : str
+        Scientific catalogue identifier and finder.
+    revision : str or None
+        Catalogue revision, independent of the snapshot revision.
+    loader_id : str
+        Identity of the catalogue loader.
+    objects : list
+        Associated halo and subhalo descriptors.
+
+    See Also
+    --------
+    AnalysisRepository : Register and query metadata through repository transactions.
+
+    Examples
+    --------
+    >>> from pynbodyext.orm import Catalogue, DataObject
+    >>> root = DataObject(kind="snapshot")
+    >>> catalogue = Catalogue(root_input=root, finder="subfind", revision="1")
+    >>> assert catalogue.root_input is root and catalogue.revision == "1"
+    """
     __tablename__ = "pynbodyext_orm_catalogues"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -82,6 +210,31 @@ class Catalogue(Base):
 
 
 class CatalogueObject(Base):
+    """Associate a typed halo or subhalo identifier with one catalogue.
+
+    Attributes
+    ----------
+    catalogue : Catalogue
+        Owner that scopes the object identity.
+    kind : str
+        Halo or subhalo classification.
+    typed_object_key : str
+        Canonical key distinguishing, for example, integer and string identifiers.
+    host : CatalogueObject or None
+        Optional host halo in the same catalogue. This link does not establish particle membership.
+
+    See Also
+    --------
+    AnalysisRepository : Register and query metadata through repository transactions.
+
+    Examples
+    --------
+    >>> from pynbodyext.orm import Catalogue, CatalogueObject
+    >>> cat = Catalogue(finder="subfind", revision="1")
+    >>> halo = CatalogueObject(catalogue=cat, kind="halo")
+    >>> small = CatalogueObject(catalogue=cat, kind="subhalo", host=halo)
+    >>> assert small in halo.subhalos and len(cat.objects) == 2
+    """
     __tablename__ = "pynbodyext_orm_catalogue_objects"
     __table_args__ = (
         UniqueConstraint("catalogue_fk", "kind", "typed_object_key"),
@@ -104,6 +257,30 @@ class CatalogueObject(Base):
 
 
 class Selection(Base):
+    """Store the root-relative definition used to reproduce a particle view.
+
+    Attributes
+    ----------
+    root_input, view_input : DataObject
+        Untransformed input and materialized particle view.
+    definition_json : str
+        Serialized indices, family or reconstructible filter definition.
+    expected_count : int
+        Expected particle count of the root before selection.
+    descriptor_key : str
+        Canonical descriptor that distinguishes different definitions of the same view.
+
+    See Also
+    --------
+    AnalysisRepository : Register and query metadata through repository transactions.
+
+    Examples
+    --------
+    >>> from pynbodyext.orm import Selection, SelectionSpec
+    >>> spec = SelectionSpec.indices([2, 0, 2])
+    >>> row = Selection(definition_json=spec.to_json(), expected_count=3)
+    >>> assert SelectionSpec.from_json(row.definition_json) == spec
+    """
     __tablename__ = "pynbodyext_orm_selections"
     __table_args__ = (CheckConstraint("expected_count >= 0"),)
 
@@ -119,6 +296,29 @@ class Selection(Base):
 
 
 class Recipe(Base):
+    """Identify an executable calculator graph by its stable signature.
+
+    Attributes
+    ----------
+    hash : str
+        Full CalculatorSignature hash used for lookup.
+    signature_text : str
+        Serialized graph, including its parameter and dependency definitions.
+    runs : list
+        Invocations recorded separately, including cache hits.
+
+    See Also
+    --------
+    AnalysisRepository : Register and query metadata through repository transactions.
+
+    Examples
+    --------
+    >>> from pynbodyext.orm import Recipe
+    >>> from pynbodyext.properties import ParamSum
+    >>> sig = ParamSum("mass").to_signature()
+    >>> recipe = Recipe(hash=sig.hash, signature_text=sig.to_json(full=True))
+    >>> assert recipe.hash == sig.hash and "mass" in recipe.signature_text
+    """
     __tablename__ = "pynbodyext_orm_recipes"
 
     hash: Mapped[str] = mapped_column(String(64), primary_key=True)
@@ -127,6 +327,36 @@ class Recipe(Base):
 
 
 class Run(Base):
+    """Track one attempted calculation, including reuse and failure.
+
+    Attributes
+    ----------
+    input : DataObject
+        Input associated with this invocation.
+    recipe : Recipe
+        Stable calculation definition.
+    status : str
+        Running, succeeded or failed. A retry creates another run.
+    reused : bool or None
+        Whether this call reused a result, when known.
+    execution_context : dict or None
+        Invocation environment, which may differ from that of a cached payload.
+    result_link : ResultLink or None
+        Pinned output if the association succeeded.
+
+    See Also
+    --------
+    AnalysisRepository : Register and query metadata through repository transactions.
+
+    Examples
+    --------
+    Construct transient metadata to inspect a failed attempt without a database.
+
+    >>> from pynbodyext.orm import Run, DataObject
+    >>> root = DataObject(kind="snapshot")
+    >>> attempt = Run(input=root, status="failed", error_type="ValueError")
+    >>> assert root.runs == [attempt] and attempt.result_link is None
+    """
     __tablename__ = "pynbodyext_orm_runs"
     __table_args__ = (
         CheckConstraint("status IN ('running', 'succeeded', 'failed')"),
@@ -161,6 +391,31 @@ class Run(Base):
 
 
 class ResultLink(Base):
+    """Pin a run to an immutable output version held by a result store.
+
+    Attributes
+    ----------
+    run : Run
+        Owning invocation and its named result store.
+    ref_json : str
+        Serialized RecordRef for the exact result version.
+    store_schema : str
+        Store schema for interpreting the receipt.
+
+    See Also
+    --------
+    AnalysisRepository : Register and query metadata through repository transactions.
+
+    Examples
+    --------
+    Inspect the pinned version in a detached association.
+
+    >>> from pynbodyext.orm import ResultLink
+    >>> from pynbodyext.calculate import RecordRef
+    >>> ref = RecordRef(("sim", "box"), "a" * 64, version_id="v2")
+    >>> link = ResultLink(run_id="r1", ref_json=ref.to_json())
+    >>> assert RecordRef.from_json(link.ref_json).version_id == "v2"
+    """
     __tablename__ = "pynbodyext_orm_result_links"
 
     run_id: Mapped[str] = mapped_column(ForeignKey(Run.id, ondelete="RESTRICT"), primary_key=True)

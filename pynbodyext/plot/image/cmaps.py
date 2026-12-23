@@ -76,7 +76,37 @@ __all__ = [
 
 @dataclass(frozen=True)
 class CmapInfo:
-    """Intended use, design credit and reference for one named colour map."""
+    """Intended use, design credit and reference for one named colour map.
+
+    Attributes
+    ----------
+    kind : Literal['sequential', 'diverging', 'cyclic', 'kinematic']
+        Palette family describing the suitable data topology.
+    usage : str
+        Suggested quantity and related display convention.
+    source : str
+        Design credit or upstream package.
+    url : str
+        Reference for the palette design.
+
+    See Also
+    --------
+    cmap_info : Look up the metadata by catalogue name.
+
+    Notes
+    -----
+    The suggested quantity guides palette choice. Select limits and normalization
+    on the artist. Reversed palettes retain the original design credit.
+
+    Examples
+    --------
+    Read the design category for signed line-of-sight velocities.
+
+    >>> from pynbodyext.plot.image.cmaps import CmapInfo
+    >>> from pynbodyext.plot.image.cmaps import cmap_info
+    >>> info = cmap_info("sauron")
+    >>> assert isinstance(info, CmapInfo) and info.kind == "kinematic"
+    """
 
     kind: Literal["sequential", "diverging", "cyclic", "kinematic"]
     usage: str
@@ -137,10 +167,33 @@ CMAPS = MappingProxyType(
 
 
 def cmap_info(name: str) -> CmapInfo:
-    """Return the catalogue entry for a base or reversed name, e.g. ``'sauron_r'``.
+    """Retrieve the usage and design credit for a catalogue colour map.
 
+    Parameters
+    ----------
+    name : str
+        Catalogue key, optionally suffixed by '_r' for a reversed map.
+
+    Returns
+    -------
+    CmapInfo
+        Usage, palette family, design credit and reference URL.
+
+    See Also
+    --------
+    get_cmap : Resolve the actual colours for a Matplotlib artist.
+
+    Notes
+    -----
     Raises ``KeyError`` for names outside :data:`CMAPS`. Additional registered
     Matplotlib maps are still usable through :func:`get_cmap`.
+
+    Examples
+    --------
+    Confirm that reversing a palette preserves its provenance.
+
+    >>> from pynbodyext.plot.image.cmaps import cmap_info
+    >>> assert cmap_info("sauron_r") == cmap_info("sauron")
     """
     return CMAPS[name.removesuffix("_r")]
 
@@ -149,16 +202,55 @@ def cmap_info(name: str) -> CmapInfo:
 class ColorScheme:
     """Reusable map names and annotation colours for one project or figure.
 
+    Attributes
+    ----------
+    density : str, default 'arepo_cubehelix'
+        Map for positive densities or intensities.
+    temperature : str, default 'inferno'
+        Map for temperature.
+    velocity : str, default 'sauron'
+        Diverging or kinematic map for signed velocities.
+    dispersion : str, default 'viridis'
+        Map for nonnegative velocity dispersion.
+    depth : str, default 'cividis'
+        Map for camera depth.
+    residual : str, default 'RdBu_r'
+        Diverging map for signed residuals.
+    phase : str, default 'twilight_shifted'
+        Cyclic map for angles over one period.
+    xray : str, default 'inferno'
+        Map for X-ray intensity.
+    background : str, default '#0e1724'
+        Canvas background colour.
+    foreground : str, default '#f5f8ff'
+        Primary text colour.
+    muted : str, default '#bfcede'
+        Secondary annotation colour.
+    accent : str, default '#76f0df'
+        Highlight colour for markers.
+
+    See Also
+    --------
+    get_cmap : Resolve a palette name for drawing.
+
+    Notes
+    -----
     Pass the selected map name to ``cmap=`` and annotation colours to Matplotlib.
     Choose limits and normalization separately on the artist or MapStyle.
     The dark background, text and muted labels follow examples/viz_arepo.py.
     The accent comes from examples/viz_mesh.py.
 
+    Reusing a palette does not synchronize the numerical limits across
+    observations. Also choose a shared scale and compatible units for comparisons.
+
     Examples
     --------
+    Customize density and highlight colours while retaining the velocity palette.
+
+    >>> from pynbodyext.plot.image.cmaps import ColorScheme
+    >>> from pynbodyext.plot.image.cmaps import get_cmap
     >>> colors = ColorScheme(density="magma", accent="gold")
-    >>> get_cmap(colors.velocity).name
-    'sauron'
+    >>> assert get_cmap(colors.velocity).name == "sauron" and colors.density == "magma"
     """
 
     density: str = "arepo_cubehelix"
@@ -235,13 +327,7 @@ def as_norm(norm: Normalize | str) -> Normalize: ...
 
 
 def as_norm(norm: Normalize | str | None) -> Normalize | None:
-    """Resolve a norm that may be given as a matplotlib scale *name*.
-
-    Matplotlib lets ``norm=`` be a string (``"log"``, ``"symlog"``, ``"linear"``, …)
-    as well as a ``Normalize`` instance, and plotting code uses both.  This layer
-    needs an instance: it has to know whether the scale is logarithmic (to space
-    contour levels geometrically) and it has to apply the norm itself when mapping
-    values to colours.
+    """Resolve a Matplotlib scale name or existing normalization object.
 
     Parameters
     ----------
@@ -258,6 +344,30 @@ def as_norm(norm: Normalize | str | None) -> Normalize | None:
     ------
     ValueError
         If a string is not the name of a scale this layer knows.
+
+    See Also
+    --------
+    is_log_norm : Identify a logarithmic scale before drawing contours.
+
+    Notes
+    -----
+    Matplotlib lets ``norm=`` be a string (``"log"``, ``"symlog"``, ``"linear"``, …)
+    as well as a ``Normalize`` instance, and plotting code uses both.  This layer
+    needs an instance: it has to know whether the scale is logarithmic (to space
+    contour levels geometrically) and it has to apply the norm itself when mapping
+    values to colours.
+
+    A name resolves to a normalization instance. The artist supplies the data
+    range. For log scales select positive finite values before fitting limits.
+
+    Examples
+    --------
+    Use a decade scale with a midpoint one decade above unity.
+
+    >>> from pynbodyext.plot.image.cmaps import as_norm
+    >>> import numpy as np
+    >>> norm = as_norm("log")
+    >>> assert np.allclose(norm([1, 10, 100]), [0, 0.5, 1])
     """
     if norm is None or not isinstance(norm, str):
         return norm
@@ -271,7 +381,34 @@ def as_norm(norm: Normalize | str | None) -> Normalize | None:
 
 
 def is_log_norm(norm: Normalize | str | None) -> bool:
-    """Whether *norm* asks for a logarithmic scale, as a name or an instance."""
+    """Recognize logarithmic normalization from a scale name or a Matplotlib object.
+
+    Parameters
+    ----------
+    norm : Normalize | str | None
+        Normalization instance, scale name or None for no explicit scale.
+
+    Returns
+    -------
+    bool
+        True for the log scale name or an instance of LogNorm.
+
+    See Also
+    --------
+    as_norm : Construct the normalization from a scale name.
+
+    Notes
+    -----
+    A symmetric logarithmic scale allows a linear core around zero. It does not use
+    positive-only logarithmic contour levels.
+
+    Examples
+    --------
+    Distinguish ordinary log and symmetric log scales.
+
+    >>> from pynbodyext.plot.image.cmaps import is_log_norm
+    >>> assert is_log_norm("log") and not is_log_norm("symlog")
+    """
     return norm == "log" or isinstance(norm, mcolors.LogNorm)
 
 
@@ -321,6 +458,25 @@ def cmap_from_colors(
     -------
     matplotlib.colors.LinearSegmentedColormap
         The colour map (not registered; use :func:`register_cmap`).
+
+    See Also
+    --------
+    register_cmap : Make the returned palette available by name.
+
+    Notes
+    -----
+    Control points interpolate colour channels on a normalized coordinate. The
+    lookup table discretizes that ramp. Data limits and physical units belong to
+    the artist.
+
+    Examples
+    --------
+    Inspect the endpoints of a two-colour intensity ramp.
+
+    >>> from pynbodyext.plot.image import cmap_from_colors
+    >>> import numpy as np
+    >>> c = cmap_from_colors("brightness", ["black", "white"])
+    >>> assert np.allclose(c(0.0)[:3], 0) and np.allclose(c(1.0)[:3], 1)
     """
     color_list = [mcolors.to_rgba(color) for color in colors]
     if positions is None:
@@ -335,15 +491,42 @@ def cmap_from_colors(
 
 
 def register_cmap(cmap: Colormap, name: str | None = None, *, overwrite: bool = False) -> Colormap:
-    """Register *cmap* with matplotlib so it can be named in ``cmap=`` arguments.
+    """Register a colour map by name in Matplotlib's process-wide catalogue.
 
-    Registering an already-known name is a no-op unless *overwrite* is set, which
-    keeps module re-imports (and repeated test runs) harmless.
+    Parameters
+    ----------
+    cmap : Colormap
+        Matplotlib colormap or registered name.
+    name : str | None, optional
+        Override the object's own registry name.
+    overwrite : bool, default False
+        Replace an existing registration under this name.
 
     Returns
     -------
     matplotlib.colors.Colormap
         The colour map passed in, for chaining.
+
+    See Also
+    --------
+    get_cmap : Retrieve a registered name.
+
+    Notes
+    -----
+    Registering an already-known name is a no-op unless *overwrite* is set, which
+    keeps module re-imports (and repeated test runs) harmless.
+
+    Registration changes the Matplotlib registry for this Python process. Use a
+    unique name for a new palette. The separate usage catalogue stays fixed.
+
+    Examples
+    --------
+    Reuse an existing registration without replacing it.
+
+    >>> from pynbodyext.plot.image.cmaps import register_cmap
+    >>> from pynbodyext.plot.image import get_cmap
+    >>> c = get_cmap("sauron")
+    >>> assert register_cmap(c) is c
     """
     try:
         matplotlib.colormaps.register(cmap, name=name or cmap.name, force=overwrite)
@@ -356,11 +539,7 @@ def register_cmap(cmap: Colormap, name: str | None = None, *, overwrite: bool = 
 def norm_from_stretch(
     stretch: str = "linear", *, vmin: float, vmax: float, asinh_a: float = 10.0
 ) -> matplotlib.colors.Normalize:
-    """A matplotlib norm whose mapping matches the *stretch* of :func:`to_rgba`.
-
-    Drawing a stretched image with the matching norm is what makes its colour bar
-    tell the truth: without it a ``stretch="log"`` image would be labelled by a
-    linear scale, and the ticks would sit where the colours are not.
+    """Match an invertible display stretch to a Matplotlib colour-bar scale.
 
     Parameters
     ----------
@@ -379,6 +558,29 @@ def norm_from_stretch(
         ``"linear"`` and for ``"hist"`` — the latter equalises over the whole image,
         so no per-value scale can represent it (stretch the image with
         ``display.normalize`` first if the bar must match exactly).
+
+    See Also
+    --------
+    to_rgba : Apply the matched palette and stretch to the image.
+
+    Notes
+    -----
+    Drawing a stretched image with the matching norm is what makes its colour bar
+    tell the truth: without it a ``stretch="log"`` image would be labelled by a
+    linear scale, and the ticks would sit where the colours are not.
+
+    For an invertible stretch, convert physical values to unit coordinates before
+    applying the transform. Histogram equalization has no corresponding pointwise
+    inverse and needs an empirical colour key.
+
+    Examples
+    --------
+    Place the value 11 halfway along a square-root scale from 10 to 14.
+
+    >>> from pynbodyext.plot.image.cmaps import norm_from_stretch
+    >>> import numpy as np
+    >>> n = norm_from_stretch("sqrt", vmin=10, vmax=14)
+    >>> assert np.isclose(n(11), 0.5) and np.isclose(n.inverse(0.5), 11)
     """
     functions = stretch_functions(stretch, asinh_a=asinh_a)
     if functions is None or stretch == "linear":
@@ -408,9 +610,15 @@ def norm_from_stretch(
 def get_cmap(cmap: Colormap | str | None = None) -> Colormap:
     """Resolve *cmap* to a colour map object.
 
-    ``None`` yields the default :data:`sauron_cmap`; a string is looked up in
-    the matplotlib registry. A colour map is returned unchanged.
-    Requesting a missing ``cmyt.*`` name loads yt's optional map provider.
+    Parameters
+    ----------
+    cmap : Colormap | str | None, optional
+        Matplotlib colormap or registered name.
+
+    Returns
+    -------
+    Colormap
+        Matplotlib colour table for normalized intensities.
 
     Raises
     ------
@@ -418,6 +626,27 @@ def get_cmap(cmap: Colormap | str | None = None) -> Colormap:
         If a name is not registered with matplotlib.
     ImportError
         If a yt map is requested without the image extra.
+
+    See Also
+    --------
+    cmap_info : Read physical usage suggestions and attribution.
+
+    Notes
+    -----
+    ``None`` yields the default :data:`sauron_cmap`; a string is looked up in
+    the matplotlib registry. A colour map is returned unchanged.
+    Requesting a missing ``cmyt.*`` name loads yt's optional map provider.
+
+    A palette only maps normalized values to channel intensities. Supply symmetric
+    data limits separately for a velocity plot centred on zero.
+
+    Examples
+    --------
+    Resolve the default and check its midpoint colour.
+
+    >>> from pynbodyext.plot.image.cmaps import get_cmap
+    >>> c = get_cmap()
+    >>> assert c.name == "sauron" and c(0.5)[1] > c(0.5)[0]
     """
     if cmap is None:
         return sauron_cmap
@@ -478,12 +707,24 @@ def to_rgba(
     numpy.ndarray
         Float RGBA array with the shape ``(*data.shape, 4)``.
 
+    See Also
+    --------
+    norm_from_stretch : Build a matching key for an invertible display scale.
+
+    Notes
+    -----
+    Input order is [y, x]. Normalization and clipping can map distinct physical
+    samples onto the same colour. Preserve the original measurement for numerical
+    analysis.
+
     Examples
     --------
+    Convert one row of four linear intensities to display channels.
+
+    >>> from pynbodyext.plot.image.cmaps import to_rgba
     >>> import numpy as np
     >>> rgba = to_rgba(np.linspace(0, 1, 4).reshape(1, 4))
-    >>> rgba.shape
-    (1, 4, 4)
+    >>> assert rgba.shape == (1, 4, 4) and np.allclose(rgba[..., 3], 1)
     """
     array = np.asarray(data, dtype=float)
     if array.ndim != 2:

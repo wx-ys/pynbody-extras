@@ -55,7 +55,46 @@ def _registered_child(parent: Camera, footprint: np.ndarray, detail: Observation
 
 @dataclass(frozen=True, eq=False)
 class Panel(ImagePanel):
-    """One measured panel with optional camera registration and an observation definition."""
+    """One measured panel with optional camera registration and an observation definition.
+
+    Attributes
+    ----------
+    ax : Axes
+        Matplotlib axes holding this layer.
+    artist : Artist
+        Matplotlib artist for the displayed data.
+    image : ImageData | RGBImage
+        Registered pixels, with any requested unit conversion.
+    field : str
+        Name of the measured layer.
+    _images : Mapping[str, ImageData | RGBImage]
+        Source image mapping available for overlays.
+    indicator : Artist, optional
+        Optional inset marker.
+    camera : Camera | None, optional
+        Camera registration if known.
+    _definition : tuple[Any, ...] | None, optional
+        Optional observation definition for checking layer compatibility.
+
+    See Also
+    --------
+    panels : Create panels from measured images.
+
+    Notes
+    -----
+    Overlay markers in the same frame as the source. A physical scale bar requires
+    calibrated axes and compatible camera geometry. An inset reusing pixels cannot
+    recover subpixel structure.
+
+    Examples
+    --------
+    Use a named map on a 3 by 2 detector.
+
+    >>> from pynbodyext import viz
+    >>> import numpy as np
+    >>> p = viz.panels({"m": viz.image(np.arange(6).reshape(2, 3))})["m"]
+    >>> assert p.image.data[1, 2] == 5
+    """
 
     camera: Camera | None = None
     _definition: tuple[Any, ...] | None = None

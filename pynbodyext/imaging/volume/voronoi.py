@@ -26,10 +26,46 @@ __all__ = ["VoronoiVolume"]
 class VoronoiVolume:
     """Copy scalar fields in generator order and build a reusable nearest-site index.
 
+    Parameters
+    ----------
+    sites : array_like
+        Distinct generator positions in physical kpc with shape (N, 3).
+    boxsize : quantity, optional
+        Constant periodic box length or xyz periods in kpc. Omit for open
+        geometry.
+    **fields : keyword arguments
+        Named scalar columns aligned with sites, each of length N.
+
+    Returns
+    -------
+    VoronoiVolume
+        Reusable geometry and copied fields for projection and rendering.
+
+    See Also
+    --------
+    MeshInterpolator : Replace nearest-site values with continuous point samples.
+
+    Notes
+    -----
     Supply all sites affecting the view. Bare coordinates are physical kpc.
     The nearest site extends to the ends of a finite ray, even outside the
     convex hull. Set boxsize to a physical length or an xyz triple to use
     periodic images. The index requires distinct generators.
+
+    For a piecewise constant scalar f the ray integral sums f times chord length. A
+    path mean divides the weighted sum by the valid path weight. Excluding nearby
+    sites can move cell boundaries.
+
+    Examples
+    --------
+    Use a camera centred on (1, 1, 1) kpc looking along +z through two equal 1 kpc
+    layers.
+
+    >>> from pynbodyext.imaging.volume import VoronoiVolume
+    >>> import numpy as np
+    >>> v = VoronoiVolume([[1, 1, 0.5], [1, 1, 1.5]], rho=[1.0, 3.0])
+    >>> m = v.project(camera, field="rho", statistic="integral")
+    >>> assert np.allclose(m.data, 4)
     """
 
     def __init__(self, sites: Any, *, boxsize: Any = None, **fields: Any) -> None:

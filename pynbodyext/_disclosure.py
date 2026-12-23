@@ -74,6 +74,32 @@ def _search(nodes: dict[str, Any], path: str, query: str) -> list[str]:
     return [hit[-1] for hit in sorted(hits)]
 
 
+def _section(
+    result: dict[str, Any], node: dict[str, Any], section: str, start: int, max_chars: int
+) -> dict[str, Any]:
+    """Read one heading locally or follow its link to the canonical English API."""
+    key = result["path"]
+    view = node.get(result["lang"], node)
+    sections = view.get("sections", {})
+    links = node.get("section_links", {})
+    if section in links:
+        # Topic pages reference the same English sections as the audited API.
+        entry = node["details"]["entry"]
+        catalog = _catalog()
+        target = catalog["nodes"][catalog["aliases"][entry]]
+        body = target["sections"][links[section]]
+        result.update(lang="en", entry=entry, source_section=links[section])
+    elif section in sections:
+        body = sections[section]
+    else:
+        raise KeyError(f"Unknown section {section!r} for {key!r}. Choose from {[*sections, *links]}")
+    end = start + max_chars
+    result.update(section=section, content=body[start:end])
+    if end < len(body):
+        result["next_start"] = end
+    return result
+
+
 def disclose(
     path: str = "",
     *,
@@ -129,6 +155,9 @@ def disclose(
     >>> disclose("measure/bars/window/stars")["details"]["requires"]
     ['pos', 'mass', 'vel']
     >>> notes = disclose("pynbodyext.properties.DehnenBar", section="Notes")
+    >>> disclose("measure/gas/flows", section="Definition")["entry"]
+    'pynbodyext.properties.RadialMassFlux'
+    >>> workflow = disclose("measure/gas", section="Workflow", lang="zh-CN")
     """
     from copy import deepcopy
 
@@ -158,20 +187,12 @@ def disclose(
     }
     if node.get("visibility") == "member" and path != key:
         result["title"] = path
-    sections = view.get("sections", {})
     if section is not None:
-        if section not in sections:
-            raise KeyError(f"Unknown section {section!r} for {key!r}. Choose from {list(sections)}")
-        body = sections[section]
-        end = start + max_chars
-        result.update(section=section, content=body[start:end])
-        if end < len(body):
-            result["next_start"] = end
-        return result
+        return _section(result, node, section, start, max_chars)
 
     if query is None:
         keys = node.get("children", [])
-        result["sections"] = list(sections)
+        result["sections"] = [*view.get("sections", {}), *node.get("section_links", {})]
         for field in (
             "summary",
             "role",

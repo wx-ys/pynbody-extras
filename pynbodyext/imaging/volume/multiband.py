@@ -141,11 +141,38 @@ def _to_rgb(
 class MultibandImage(Mapping[str, ImageData]):
     """A read-only mapping of band names to spatially aligned linear images.
 
+    Parameters
+    ----------
+    images : Mapping[str, ImageData]
+        Mapping of band names to co-registered scalar ImageData.
+
+    Returns
+    -------
+    MultibandImage
+        Named measured bands retaining [y, x] geometry.
+
+    See Also
+    --------
+    RenderResult : Obtain linear channels from a volume render.
+
+    Notes
+    -----
     Supply at least one real-valued ImageData on the same grid, including axis
     labels, units, edges and conversion context. Input pixel buffers are shared.
     Index a band to use scalar image operations, e.g. ``obs["i"].gini()``.
     Each operation returns new images. The portable ValueCodec preserves
     the band order and the individual operation histories.
+
+    Convert to display RGB after making any linear channel measurements.
+
+    Examples
+    --------
+    Use one calibrated image in two registered channels.
+
+    >>> from pynbodyext.imaging.volume import MultibandImage
+    >>> import numpy as np
+    >>> m = MultibandImage({"red": image, "blue": image})
+    >>> assert np.array_equal(m["red"].data, m["blue"].data)
     """
 
     def __init__(self, images: Mapping[str, ImageData]) -> None:

@@ -76,43 +76,52 @@ else:
 
 
 class BinsArray(_ArrayBase):
-    """Per-bin result array with ND grid shape.
+    """A unit-bearing array of measured values aligned to a complete bin grid.
 
-    The stored values are shaped as ``(axis0_nbins, axis1_nbins, ...)`` (C-order,
-    last axis varies fastest), matching the bin grid.  Flat indexing is still
-    available via ``np.asarray(arr).ravel()``.
+    Attributes
+    ----------
+    bins : BinNDResult or SavedBins
+        Owning grid with the axis geometry and conversion context.
+    name : str or None
+        Query label when available. Arithmetic can clear the label.
+    shape_bins : tuple of int
+        Leading dimensions in bin order.
+    provenance : dict
+        Metadata for the measurement when recorded.
+    axis_aliases : tuple of str
+        Axis lookup names in storage order.
+    grid : SimArray
+        Values arranged over the original grid.
 
-    Use :meth:`grid` or :meth:`reshape_bins` for an explicit ND view.
+    See Also
+    --------
+    Field2D : Use image operations on a complete scalar map.
 
-    The type is a promise — *these values are a map over this result's bin grid* —
-    so it survives the operations that keep that true and is dropped by the ones
-    that do not.  Arithmetic keeps it (``mass / count`` is a map too, though its
-    :attr:`name` goes, since it is no longer that query), :meth:`in_units` keeps
-    it along with the name, and a slice, reshape or transpose drops it: the grid
-    operations then refuse with a sentence rather than draw values over bin edges
-    they no longer line up with.  ``image``, ``plot`` and ``grid`` are the ones
-    that need it::
+    Notes
+    -----
+    In C order the last axis varies fastest. Use grid or reshape_bins for the grid
+    view and np.asarray(field).ravel() for flat values. Scalar one-, two- and
+    three-dimensional fields provide dimension-specific operations.
 
-        bins2d["mass.sum"].in_units("kg").image.display.imshow(colorbar=True)
-        (bins2d["mass.sum"] / bins2d["count"]).image.process.smooth.gaussian(fwhm=1.0)
-
-    A reduction (``.sum()``, ``.mean()``) is a number, not a map, and comes back
-    as the plain :class:`~pynbody.array.SimArray` it is.
+    Arithmetic over the full grid keeps the geometry but drops the query name.
+    Unit conversion retains the label. A slice, reshape or transpose loses its
+    guarantee of alignment. Reductions such as sum return a SimArray without grid
+    operations.
 
     Examples
     --------
-    >>> import pynbody
-    >>> sim = pynbody.new(dm=6)
-    >>> sim["r"] = [0.5, 1.5, 2.5, 3.5, 4.5, 5.5]
-    >>> sim["mass"] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
-    >>> bins = Bin1D("r", vmin=0, vmax=6, nbins=3)(sim)
-    >>> mass_sum = bins["mass.sum"]
-    >>> mass_sum.shape_bins
-    (3,)
-    >>> mass_sum.axis_aliases
-    ('r',)
-    >>> mass_sum.grid.tolist()
-    [3.0, 7.0, 11.0]
+    Use a stellar snapshot sim at x = [0.25, 0.75, 1.5] kpc with y = z = 0.5 kpc
+    and masses [1, 3, 5] Msol.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins import BinsArray, Bin1D
+    >>> x = Bin1D("x", edges=[0, 1, 2])
+    >>> grid = x(sim)
+    >>> field = grid["mass.sum"]
+    >>> assert isinstance(field, BinsArray)
+    >>> assert field.axis_aliases == ("x",)
+    >>> np.testing.assert_allclose(field.grid, [4, 5])
+    >>> np.testing.assert_allclose(field / grid["count"], [2, 5])
     """
 
     __slots__ = ["_bins", "_name", "_field", "_mode", "_shape_bins", "_axis_aliases", "_provenance"]
@@ -406,7 +415,45 @@ class BinsArray(_ArrayBase):
 
 
 class Field1D(BinsArray):
-    """A complete scalar curve."""
+    """A unit-bearing scalar curve on one complete bin axis.
+
+    Attributes
+    ----------
+    bins : BinNDResult or SavedBins
+        Owning grid with the axis geometry and conversion context.
+    name : str or None
+        Query label when available. Arithmetic can clear the label.
+    shape_bins : tuple of int
+        Leading dimensions in bin order.
+    provenance : dict
+        Metadata for the measurement when recorded.
+    profile : ProfileData
+        Detached bin centres, boundaries and measured values.
+
+    See Also
+    --------
+    ProfileData : Fit or compare detached curves.
+
+    Notes
+    -----
+    One entry corresponds to one interval. A midpoint describes the bin geometry,
+    while the value depends on its measurement. The profile retains both edges to
+    represent non-contiguous intervals.
+
+    Examples
+    --------
+    Use a stellar snapshot sim at x = [0.25, 0.75, 1.5] kpc with y = z = 0.5 kpc
+    and masses [1, 3, 5] Msol.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins import Field1D, Bin1D
+    >>> x = Bin1D("x", edges=[0, 1, 2])
+    >>> grid = x(sim)
+    >>> field = grid["mass.sum"]
+    >>> assert isinstance(field, Field1D)
+    >>> np.testing.assert_allclose(field.profile.x, [0.5, 1.5])
+    >>> np.testing.assert_allclose(field.profile.y, [4, 5])
+    """
 
     __slots__ = ()
 
@@ -417,7 +464,45 @@ class Field1D(BinsArray):
 
 
 class Field2D(BinsArray):
-    """A complete scalar map."""
+    """A unit-bearing scalar map in two-dimensional bin order.
+
+    Attributes
+    ----------
+    bins : BinNDResult or SavedBins
+        Owning grid with the axis geometry and conversion context.
+    name : str or None
+        Query label when available. Arithmetic can clear the label.
+    shape_bins : tuple of int
+        Leading dimensions in bin order.
+    provenance : dict
+        Metadata for the measurement when recorded.
+    image : ImageData
+        Oriented data with physical pixel boundaries in image order.
+
+    See Also
+    --------
+    BinsArray : Inspect the owning grid and measurement metadata.
+
+    Notes
+    -----
+    A grid field has shape (nx, ny). The image adapter transposes the values into
+    (ny, nx) for horizontal x and vertical y. Pass masks in the order required by
+    the receiving operation.
+
+    Examples
+    --------
+    Use a stellar snapshot sim at x = [0.25, 0.75, 1.5] kpc with y = z = 0.5 kpc
+    and masses [1, 3, 5] Msol.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins import Field2D, Bin1D
+    >>> x = Bin1D("x", edges=[0, 1, 2])
+    >>> y = Bin1D("y", edges=[0, 1])
+    >>> field = (x @ y)(sim)["mass.sum"]
+    >>> assert isinstance(field, Field2D)
+    >>> assert field.shape_bins == (2, 1)
+    >>> np.testing.assert_allclose(field.image.data, [[4, 5]])
+    """
 
     __slots__ = ()
 
@@ -434,7 +519,46 @@ class Field2D(BinsArray):
 
 
 class Field3D(BinsArray):
-    """A complete scalar volume."""
+    """A unit-bearing scalar field on a three-dimensional bin grid.
+
+    Attributes
+    ----------
+    bins : BinNDResult or SavedBins
+        Owning grid with the axis geometry and conversion context.
+    name : str or None
+        Query label when available. Arithmetic can clear the label.
+    shape_bins : tuple of int
+        Leading dimensions in bin order.
+    provenance : dict
+        Metadata for the measurement when recorded.
+    volume : VolumeData
+        Detached Cartesian data with physical edges in kpc.
+
+    See Also
+    --------
+    Field2D : Work with a two-dimensional measurement.
+
+    Notes
+    -----
+    Use three spatial axes for volume operations. A mass sum per cell and a volume
+    density have different units. For a line integral yielding a surface density,
+    project a density field. The volume adapter retains grid axis order.
+
+    Examples
+    --------
+    Use a stellar snapshot sim at x = [0.25, 0.75, 1.5] kpc with y = z = 0.5 kpc
+    and masses [1, 3, 5] Msol.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins import Field3D, Bin1D
+    >>> x = Bin1D("x", edges=[0, 1, 2])
+    >>> y = Bin1D("y", edges=[0, 1])
+    >>> z = Bin1D("z", edges=[0, 1])
+    >>> field = (x @ y @ z)(sim)["mass.sum"]
+    >>> assert isinstance(field, Field3D)
+    >>> assert field.volume.axes == ("x", "y", "z")
+    >>> np.testing.assert_allclose(field[:, 0, 0], [4, 5])
+    """
 
     __slots__ = ()
 

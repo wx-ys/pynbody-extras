@@ -30,7 +30,35 @@ _FORMAT = "pynbodyext.viz/tiles/v1"
 
 @dataclass(frozen=True)
 class TileProgress:
-    """Number of flushed detector tiles. The file is readable once complete."""
+    """Track flushed tiles and completion of a single HDF5 detector file.
+
+    Attributes
+    ----------
+    path : Path
+        Path to the HDF5 detector file.
+    completed : int
+        Number of tiles already flushed.
+    total : int
+        Total number of detector tiles.
+
+    See Also
+    --------
+    write_tiles : Continue a partially written observation.
+
+    Notes
+    -----
+    Check complete before reading. The count includes previously flushed tiles when
+    resuming. A checksum reference requires a finished file.
+
+    Examples
+    --------
+    Let volume and request cover a three by two detector and tmp_path be an empty
+    directory.
+
+    >>> from pynbodyext import viz
+    >>> p = viz.write_tiles(tmp_path / "a.h5", volume, request, tile_shape=(1, 2), max_tiles=1)
+    >>> assert p.completed == 1 and p.total == 4 and not p.complete
+    """
 
     path: Path
     completed: int
@@ -179,9 +207,51 @@ def write_tiles(
 ) -> TileProgress:
     """Write a measured scene in image-order (rows, columns) tiles, keeping all geometry.
 
+    Parameters
+    ----------
+    path : str | Path
+        Path to the HDF5 detector file.
+    source : measured source
+        Physical volume in the camera frame, or its Scene adapter.
+    request : View
+        Projection and optional transfer settings with their camera.
+    tile_shape : tuple[int, int], default (256, 256)
+        Positive row and column counts per tile.
+    resume : bool, default False
+        Continue a matching incomplete file.
+    max_tiles : int | None, optional
+        Positive limit on new tiles in this call. Omit to finish.
+    batch_size : int, default 4096
+        Maximum rays or query points per batch. Use a positive integer.
+
+    Returns
+    -------
+    TileProgress
+        Flushed tile count, total count and output path.
+
+    See Also
+    --------
+    read_tiles : Recover a complete observation or read selected pixels.
+
+    Notes
+    -----
     Use one writer. With resume=True only matching settings and identical measured
     inputs are accepted. max_tiles limits new work per call. Do not mutate input
     buffers while rendering. Completion bits follow a flush of all tile outputs.
+
+    The tile shape is in array order (ny, nx), opposite to camera resolution.
+    Scientific maps retain their units. Rendering stores linear channels.
+
+    Examples
+    --------
+    Use a measured volume with a three by two detector request and an empty
+    directory tmp_path.
+
+    >>> from pynbodyext import viz
+    >>> p = tmp_path / "rays.h5"
+    >>> a = viz.write_tiles(p, volume, request, tile_shape=(1, 2), max_tiles=1)
+    >>> b = viz.write_tiles(p, volume, request, tile_shape=(1, 2), resume=True)
+    >>> assert not a.complete and b.complete and b.completed == 4
     """
     import h5py
 
@@ -270,9 +340,38 @@ def _read_tiles(f: Any) -> Observation:
 class TileWindow:
     """Selected maps or linear bands in image order, with the original detector.
 
+    Attributes
+    ----------
+    camera : Camera
+        Detector pose, extent and (nx, ny) resolution. Bare lengths are kpc.
+    geometry : str
+        Source geometry label retained from the observation.
+    region : tuple of slice
+        Detector row and column bounds before subsampling.
+    level : int
+        Preview exponent. A stride of 2**level starts at level zero.
+    images : dict[str, ImageData]
+        Selected detector maps with their measured units.
+    bands : dict[str, ImageData]
+        Selected linear channels before display stretching.
+
+    See Also
+    --------
+    read_tiles : Select measured pixels and bands from disk.
+
+    Notes
+    -----
     Level zero retains each pixel. Higher levels display the lower-left
     sample in each block, including truncated blocks at the image edge.
     Use pixel() to recover the original detector index of that sample.
+
+    Examples
+    --------
+    Use a completed 3 by 2 detector file path with a column map.
+
+    >>> from pynbodyext import viz
+    >>> w = viz.read_tiles(path, fields=["column"], level=1)
+    >>> assert w.image("column").data.shape == (1, 2) and w.pixel(1, 0) == (2, 0)
     """
 
     camera: Camera
@@ -402,9 +501,46 @@ def read_tiles(
 ) -> Observation | TileWindow:
     """Open a completed detector, optionally reading only selected datasets and pixels.
 
+    Parameters
+    ----------
+    path : str | Path
+        Path to the HDF5 detector file.
+    fields : Sequence[str] | None, optional
+        Named science maps to include. Omit both selectors to include all.
+    bands : Sequence[str] | None, optional
+        Named linear bands to include. Omit both selectors to include all.
+    region : tuple[slice, slice] | None, optional
+        Row and column slices in full detector coordinates.
+    level : int | None, optional
+        Preview exponent. A stride of 2**level starts at level zero.
+
+    Returns
+    -------
+    Observation or TileWindow
+        Complete measured observation or selected detector pixels in [y, x]
+        order.
+
+    See Also
+    --------
+    TileBrowser : Inspect subsampled regions interactively.
+
+    Notes
+    -----
     With no options this returns a full Observation as before. A selection
     returns a TileWindow. Use region=(rows, columns) and level=0 for exact
     pixel data. Higher levels subsample by 2**level for quick previews.
+
+    A preview samples the lower-left pixel per block without averaging. Use level
+    zero for quantitative work. Supplying just one kind of output excludes the
+    other kind.
+
+    Examples
+    --------
+    Let path contain a completed column projection with at least two columns.
+
+    >>> from pynbodyext import viz
+    >>> w = viz.read_tiles(path, fields=["column"], region=(slice(0, 1), slice(1, 2)))
+    >>> assert w.image("column").data.shape == (1, 1) and w.pixel(0, 0) == (1, 0)
     """
     import h5py
 

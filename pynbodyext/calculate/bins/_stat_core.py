@@ -54,8 +54,26 @@ STAT_REGISTRY = StatRegistry()
 
 
 class BinStatisticBase:
-    """Abstract base for per-bin statistics.
+    """Define the numerical reduction and token matching protocol for a bin statistic.
 
+    Parameters
+    ----------
+    key : str
+        Terminal query token identifying an instance of the concrete statistic.
+
+    Returns
+    -------
+    BinStatisticBase
+        A subclass instance consumes a values array and optional weights. Its
+        scalar result is used for each bin when no vectorized implementation is
+        supplied.
+
+    See Also
+    --------
+    statistic : Register a function without implementing the subclass protocol.
+
+    Notes
+    -----
     Subclass and implement ``__call__``.  Override ``valid`` to control which
     string key(s) this statistic matches.  Set ``example_name`` to a
     representative key string (used for autocomplete). Registration probes
@@ -66,6 +84,27 @@ class BinStatisticBase:
     *not* be registered::
 
         class MyWeightedBase(BinStatisticBase, abstract=True): ...
+
+    Set a positive integer version on reusable implementations and load their
+    definitions before replay. Override output_units if the result changes
+    dimensions. Guard empty samples and validate support for weights explicitly.
+
+    Examples
+    --------
+    Register an unweighted range in a fresh process.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins.statistics import BinStatisticBase, get_statistic
+    >>> class ExampleRange(BinStatisticBase):
+    ...     example_name = "example_range"
+    ...     version = 1
+    ...
+    ...     def __call__(self, arr, weight):
+    ...         if weight is not None:
+    ...             raise ValueError("An unweighted sample is required")
+    ...         return float(np.ptp(arr)) if len(arr) else np.nan
+    >>> reduce_range = get_statistic("example_range")
+    >>> assert reduce_range(np.array([3.0, 1.0, 8.0]), None) == 7
     """
 
     example_name: str | None = None

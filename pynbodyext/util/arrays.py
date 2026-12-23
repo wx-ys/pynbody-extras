@@ -164,6 +164,35 @@ def get_array(sim: Any, name: str, default: Any = None) -> Any:
     Unlike ``name in sim.keys()``, this probes ``sim[name]`` directly, so
     pynbody *derived* arrays (which are not listed by ``keys()``) are returned
     rather than wrongly treated as missing.
+
+    Parameters
+    ----------
+    sim : mapping or SimSnap
+        Source supporting particle field lookup.
+    name : str
+        Requested field.
+    default : object, optional
+        Value to return when the lookup raises KeyError.
+
+    Returns
+    -------
+    object
+        Original field or the supplied default.
+
+    See Also
+    --------
+    has_array : Probe the same lookup when only availability matters.
+
+    Notes
+    -----
+    Field access can trigger lazy loading or derivation. Exceptions other
+    than KeyError propagate. A returned array can share snapshot storage.
+
+    Examples
+    --------
+    >>> from pynbodyext.util.arrays import get_array
+    >>> get_array({}, "mass", default="missing")
+    'missing'
     """
     try:
         return sim[name]
@@ -172,7 +201,35 @@ def get_array(sim: Any, name: str, default: Any = None) -> Any:
 
 
 def has_array(sim: Any, name: str) -> bool:
-    """Whether ``sim[name]`` is available (including derived arrays)."""
+    """Test whether a field lookup succeeds, including derived arrays.
+
+    Parameters
+    ----------
+    sim : mapping or SimSnap
+        Input that can load or derive the named field.
+    name : str
+        Field to request.
+
+    Returns
+    -------
+    bool
+        False on KeyError. Other exceptions propagate.
+
+    See Also
+    --------
+    get_array : Return the field or a fallback in one lookup.
+
+    Notes
+    -----
+    The lookup can trigger IO or derivation. Presence alone does not
+    establish that values are finite or use the required units.
+
+    Examples
+    --------
+    >>> from pynbodyext.util.arrays import has_array
+    >>> has_array({"mass": [2]}, "mass")
+    True
+    """
     try:
         sim[name]
     except KeyError:
@@ -213,6 +270,7 @@ def match_ids(reference: ArrayLike, query: ArrayLike) -> tuple[_IndexArray, _Ind
 
     Examples
     --------
+    >>> from pynbodyext.util.arrays import match_ids
     >>> i, j = match_ids([42, 7, 18], [18, 99, 42, 18])
     >>> i.tolist(), j.tolist()
     ([2, 0, 2], [0, 2, 3])

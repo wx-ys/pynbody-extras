@@ -24,7 +24,12 @@ class InertiaTensor(PropertyBase[SimArray]):
     Returns
     -------
     pynbody.array.SimArray
-        Symmetric 3 by 3 tensor in Msol kpc^2. An empty selection gives zero.
+        ``.run(sim).value`` returns a symmetric 3 by 3 tensor in Msol kpc^2.
+        An empty selection gives zero.
+
+    See Also
+    --------
+    PrincipalAxes : Obtain principal moments and directions.
 
     Notes
     -----
@@ -34,9 +39,12 @@ class InertiaTensor(PropertyBase[SimArray]):
 
     Examples
     --------
-    >>> from pynbodyext.filters import FamilyFilter
-    >>> tensor = InertiaTensor().filter(FamilyFilter("star"))
-    >>> matrix = tensor(sim)  # doctest: +SKIP
+    For a planar stellar selection stars, use the perpendicular-axis theorem.
+
+    >>> from pynbodyext.properties import InertiaTensor
+    >>> import numpy as np
+    >>> matrix = InertiaTensor()(stars)
+    >>> assert np.isclose(matrix[2, 2], matrix[0, 0] + matrix[1, 1])
     """
 
     signature_name = "pynbodyext.properties.InertiaTensor"
@@ -108,18 +116,34 @@ class PrincipalAxes(PostprocessorBase[tuple[SimArray, np.ndarray]]):
     Returns
     -------
     moments : pynbody.array.SimArray
-        Ascending principal moments in the source units. Negative moments
-        within roundoff of zero are clipped to zero. Larger negative
-        moments indicate an invalid inertia tensor and raise ValueError.
+        The first item of ``.run(sim).value`` holds the principal moments
+        in ascending order in the source units. Negative moments within
+        roundoff of zero are clipped to zero. Larger negative moments
+        indicate an invalid inertia tensor and raise ValueError.
     axes : numpy.ndarray
         Right-handed orthonormal frame. Column i is the unit eigenvector
         for moments[i]. Axis signs are arbitrary. Within a repeated
         eigenspace the basis is non-unique, including for a zero tensor.
 
+    See Also
+    --------
+    InertiaTensor : Supply the upstream tensor.
+
+    Notes
+    -----
+    Diagonalize the symmetric tensor with orthonormal eigenvectors. The
+    direction of any individual axis in a degenerate subspace is arbitrary.
+    Compare the subspace projector when principal moments coincide.
+
     Examples
     --------
-    >>> frame = PrincipalAxes(source=InertiaTensor())
-    >>> moments, axes = frame(sim)  # doctest: +SKIP
+    A centred planar stellar distribution gives a right-handed principal frame.
+
+    >>> from pynbodyext.properties import PrincipalAxes
+    >>> import numpy as np
+    >>> from pynbodyext.properties import InertiaTensor
+    >>> moments, axes = PrincipalAxes(source=InertiaTensor())(stars)
+    >>> assert np.isclose(np.linalg.det(axes), 1)
     """
 
     signature_name = "pynbodyext.properties.PrincipalAxes"

@@ -49,7 +49,46 @@ __all__ = [
 
 
 class BinQueryService:
-    """Orchestrates query resolution over a model, using the owner for extensions."""
+    """Orchestrates query resolution over a model, using the owner for extensions.
+
+    Parameters
+    ----------
+    model : BinResultModel
+        Binned input and geometry.
+    owner : BinNDResult
+        Result that owns the resolved arrays.
+    diagnostics : object
+        Recorder for query activity.
+    extensions : registry, optional
+        Available derived fields. Defaults to the installed bin extensions.
+
+    See Also
+    --------
+    QueryCache : Understand the lifetime of computed arrays.
+    DensityResolver : Determine normalization by the cell measure.
+
+    Notes
+    -----
+    Request a batch through `resolve_many` to share statistics. Inspect
+    `materialized` for already computed columns and `property_keys` for
+    available properties.
+
+    Examples
+    --------
+    Use the owning result to resolve a statistic with both spellings.
+
+    >>> import pynbody
+    >>> from pynbodyext.calculate import Bin1D
+    >>> sim = pynbody.new(star=3)
+    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+    >>> sim["pos"][:, 0] = [0.5, 1.5, 2.5]
+    >>> sim["mass"][:] = [2., 4., 6.]
+    >>> x = Bin1D("x", 0, 3, 3)
+    >>> grid = x(sim)
+    >>> import numpy as np
+    >>> np.testing.assert_allclose(grid.stat("mass", "sum"), grid["mass.sum"])
+    >>> assert grid.cache.num_cached > 0
+    """
 
     def __init__(self, model: BinResultModel, owner: BinNDResult, diagnostics: Any, *, extensions: Any = None) -> None:
         self._model = model

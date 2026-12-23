@@ -51,6 +51,34 @@ def _radii(sorted_radius: np.ndarray, weights: np.ndarray, fractions: tuple[tupl
 class StellarPhotometry(PropertyBase[dict[str, Any]]):
     """Measure stellar light radii on the full input view and colours in radial bins.
 
+    Select stars and centre the positions before evaluation. Supply mass and
+    calibrated bands.
+
+    Parameters
+    ----------
+    fields : sequence of str
+        Ordered luminosity or magnitude fields on the stellar sample.
+    radial_edges : sequence
+        Increasing physical radii in kpc for the colour profiles.
+    magnitudes : bool, default False
+        Convert stellar magnitudes to linear weights before addition.
+    projected : bool, default True
+        Use xy radii. False includes the z displacement.
+    zero_points : sequence, optional
+        Additive magnitude offsets for the linear bands.
+
+    Returns
+    -------
+    dict
+        .run(sim).value contains per-band r20, r50, r80 (kpc), concentration,
+        half_light_to_mass and the magnitude and colour profiles.
+
+    See Also
+    --------
+    isophote_shape : Measure projected shape from a brightness image.
+
+    Notes
+    -----
     Select and centre stars upstream. projected=True uses the current xy plane,
     False the spherical radius. Bare radial_edges are physical kpc. Bins are
     left-closed and include the very last edge. Edges restrict colours only.
@@ -65,6 +93,16 @@ class StellarPhotometry(PropertyBase[dict[str, Any]]):
     difference of consecutive rows. Empty or dark rings have undefined magnitudes.
     concentration is 5 log10(r80/r20). half_light_to_mass divides r50 by the
     stellar half-mass radius. Undefined radii and ratios are NaN.
+
+    Examples
+    --------
+    For centred stars at radii 1 and 2 kpc emitting 2 and 1 W respectively, find
+    the discrete half-light radius.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import StellarPhotometry
+    >>> result = StellarPhotometry(("light",), [0, 3])(stars)
+    >>> np.testing.assert_allclose(result["r50"].in_units("kpc"), [1])
     """
 
     signature_name = "pynbodyext.properties.StellarPhotometry"
@@ -145,6 +183,31 @@ def isophote_shape(
 ) -> dict[str, Any]:
     """Area and unweighted geometric shape of a surface-brightness selection.
 
+    Parameters
+    ----------
+    data : array-like
+        Brightness image with shape (ny, nx).
+    threshold : scalar
+        Inclusive lower limit in the image units.
+    upper : scalar, optional
+        Exclusive upper limit for an isophotal band.
+    x_edges : array-like, optional
+        Increasing pixel boundaries along columns, length nx + 1.
+    y_edges : array-like, optional
+        Increasing pixel boundaries along rows, length ny + 1.
+
+    Returns
+    -------
+    dict
+        Selected area in squared edge units, centroid,
+        axis_ratio, ellipticity and pa_deg.
+
+    See Also
+    --------
+    segment_image : Separate disconnected regions before studying their morphology.
+
+    Notes
+    -----
     Pass a 2-D image in (row y, column x) order. Include every finite pixel
     at or above threshold, or in [threshold, upper) for a brightness band.
     Edges default to unit pixels starting at zero. Supply both axes in common
@@ -152,6 +215,16 @@ def isophote_shape(
     each rectangle, including its finite width. Ellipticity is 1-b/a from
     principal RMS lengths. Position angles run from +x towards +y modulo
     180 degrees and are undefined for round or empty selections.
+
+    Examples
+    --------
+    A uniform rectangle twice as wide as it is high has axis ratio one half.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import isophote_shape
+    >>> shape = isophote_shape([[1.0, 1.0]], 1)
+    >>> np.testing.assert_allclose(shape["axis_ratio"], 0.5)
+    >>> np.testing.assert_allclose(shape["area"], 2)
     """
     from pynbodyext.imaging.image.isophotes import isophote_shape as measure_shape
 

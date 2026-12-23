@@ -272,6 +272,47 @@ def covering_fraction(
     are in cm^-2 and radii in kpc. Masks use bin order. Finite measured zeros
     count as valid area. Optional opposing sectors are measured in degrees
     from the first coordinate towards the second.
+
+    Parameters
+    ----------
+    result : Field2D or mapping
+        Column map in bin order, with x_edges, y_edges and pixel_area.
+    threshold : scalar
+        Inclusive column cut in cm^-2.
+    radial_edges : array-like
+        Increasing annular boundaries about the origin in kpc.
+    mask : ndarray of bool, optional
+        True selects observed pixels, with the column shape.
+    pa_deg : float, optional
+        Sector centre angle measured from x toward y.
+    half_angle_deg : float, optional
+        Half-width of each opposing sector. 90 uses all azimuths.
+
+    Returns
+    -------
+    dict of SimArray
+        valid_area and covered_area in kpc² and their dimensionless covering_fraction,
+        with radial_edges and threshold. No valid area yields NaN.
+
+    See Also
+    --------
+    ColumnDensity : Project a species into a column map.
+    pynbodyext.calculate.bins.gas_maps.ColumnCoverage : Attach coverage to a field plan.
+
+    Notes
+    -----
+    Assign whole pixels by centre to [R_i, R_{i+1}). Divide the sum of
+    valid areas with N >= threshold by the sum of all valid areas.
+    Discard nonfinite values. Sectors exclude the undefined azimuth at R=0.
+
+    Examples
+    --------
+    >>> from pynbody.array import SimArray as A
+    >>> from pynbodyext.properties import covering_fraction
+    >>> result = dict(x_edges=A([0, 1, 3], "kpc"), y_edges=A([0, 1], "kpc"),
+    ...               column_density=A([[0], [3]], "cm^-2"), pixel_area=A([[1], [2]], "kpc^2"))
+    >>> round(float(covering_fraction(result, 3, [0, 4])["covering_fraction"][0]), 3)
+    0.667
     """
     if isinstance(result, Field2D):
         grid = result._require_grid("covering_fraction")
@@ -283,7 +324,53 @@ def covering_fraction(
 
 @dataclass(frozen=True)
 class ColumnCoverage(Post[Field2D, dict[str, SimArray]], name="covering_fraction"):
-    """Covering fraction of one live or stored column map in native bin order."""
+    """Measure annular area coverage from a live or stored column-density field.
+
+    Parameters
+    ----------
+    threshold : scalar
+        Inclusive lower limit, bare in cm^-2.
+    radial_edges : array-like
+        Increasing radial boundaries in kpc around the origin.
+    mask : Boolean array, optional
+        True for observed pixels in native bin order.
+    pa_deg : float, default 0
+        Sector angle from the first axis toward the second, in degrees.
+    half_angle_deg : float, default 90
+        Half-width of each opposing sector in degrees.
+
+    Returns
+    -------
+    dict
+        Applying to a Field2D yields covered_area and valid_area in kpc² and
+        dimensionless covering_fraction per annulus.
+
+    See Also
+    --------
+    covering_fraction : Apply the same cut to an existing projection.
+
+    Notes
+    -----
+    Divide the area meeting threshold by the measured area of each selected
+    region. A finite zero is a measurement. No observed area gives NaN. Use a
+    bin-order mask even when displaying a transposed image.
+
+    Examples
+    --------
+    Use a stellar snapshot sim at x = [0.25, 0.75, 1.5] kpc with y = z = 0.5 kpc
+    and masses [1, 3, 5] Msol.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins.gas_maps import ColumnCoverage
+    >>> from pynbodyext.calculate import Bin1D
+    >>> x = Bin1D("x", edges=[0, 1, 2])
+    >>> y = Bin1D("y", edges=[0, 1])
+    >>> from pynbody.array import SimArray
+    >>> from pynbodyext.calculate import Field2D
+    >>> field = Field2D((x @ y)(sim), SimArray([[1.0], [3.0]], "cm^-2"))
+    >>> out = ColumnCoverage(2, [0, 2]).apply(field)
+    >>> np.testing.assert_allclose(out["covering_fraction"], [0.5])
+    """
 
     family = "field"
     threshold: Any

@@ -58,18 +58,7 @@ _METHODS = ("mean", "median", "sum", "weighted")
 
 @dataclass(frozen=True)
 class AdaptiveMap(ImageDataView):
-    """The result of :func:`adaptive_bin_map`.
-
-    The painted map is an ordinary :class:`~pynbodyext.imaging.image.data.ImageData`
-    (``.image``), so it keeps the geometry, units and labels of the grid it was
-    binned from and can be processed further; the attributes below describe the
-    partition itself.
-
-    Two names reach the painted values, and they are the same array: :attr:`value`,
-    which is what this class calls it, and :attr:`data`, which every view of an image
-    exposes (see :class:`~pynbodyext.imaging.image.ops.ImageDataView`).  Use ``value``
-    when you are thinking about the binning, ``data`` when you are feeding the map
-    into something that takes any image.
+    """Store an adaptive image, one bin assignment per pixel and one measurement per bin.
 
     Attributes
     ----------
@@ -100,6 +89,39 @@ class AdaptiveMap(ImageDataView):
         Percent scatter of the achieved bin capacities (from PowerBin).
     label, units : str, object
         Description and units of ``value``, taken from ``image``.
+
+    See Also
+    --------
+    adaptive_bin_map : Construct the partition from measured arrays.
+
+    Notes
+    -----
+    The painted map is an ordinary :class:`~pynbodyext.imaging.image.data.ImageData`
+    (``.image``), so it keeps the geometry, units and labels of the grid it was
+    binned from and can be processed further; the attributes below describe the
+    partition itself.
+
+    Two names reach the painted values, and they are the same array: :attr:`value`,
+    which is what this class calls it, and :attr:`data`, which every view of an image
+    exposes (see :class:`~pynbodyext.imaging.image.ops.ImageDataView`).  Use ``value``
+    when you are thinking about the binning, ``data`` when you are feeding the map
+    into something that takes any image.
+
+    Compare per-bin estimates using bin_value. Counting repeated painted pixels
+    weights larger groups more heavily. The optional PowerBin implementation is
+    needed to create the partition.
+
+    Examples
+    --------
+    With PowerBin installed, partition a constant signal and check the assigned
+    pixel count.
+
+    >>> from pynbodyext.imaging.image import AdaptiveMap
+    >>> import numpy as np
+    >>> from pynbodyext.imaging.image.adaptive import adaptive_bin_map
+    >>> a = np.ones((20, 20))
+    >>> m = adaptive_bin_map(a, a, target_nbins=4)
+    >>> assert isinstance(m, AdaptiveMap) and m.bin_count.sum() == 400
     """
 
     image: ImageData
@@ -307,12 +329,26 @@ def adaptive_bin_map(
     AdaptiveMap
         The binned map, its per-bin statistics and its geometry.
 
+    See Also
+    --------
+    adaptive_map_from_bins : Assemble registered maps from typed bin queries.
+
+    Notes
+    -----
+    PowerBin groups pixels in cell coordinates using additive capacity. When noise
+    is supplied the individual squared signal-to-noise ratios add. This convention
+    assumes independent contributions. A weighted output uses these capacities as
+    weights. A requested bin count is approximate.
+
     Examples
     --------
-    >>> velocity, mass = np.ones((20, 20)), np.ones((20, 20))  # doctest: +SKIP
-    >>> binned = adaptive_bin_map(velocity, mass, target_nbins=4)  # doctest: +SKIP
-    >>> binned.n_bins  # doctest: +SKIP
-    4
+    Use PowerBin on uniform velocity and mass maps.
+
+    >>> from pynbodyext.imaging.image.adaptive import adaptive_bin_map
+    >>> import numpy as np
+    >>> velocity, mass = np.ones((20, 20)), np.ones((20, 20))
+    >>> binned = adaptive_bin_map(velocity, mass, target_nbins=4)
+    >>> assert binned.n_bins > 0 and np.allclose(binned.bin_value, 1)
     """
     if method not in _METHODS:
         raise ValueError(f"Unknown method {method!r}; choose from {', '.join(_METHODS)}.")
@@ -427,7 +463,7 @@ def adaptive_map_from_bins(
         e.g. ``"vz.mean"`` and ``"mass.sum"``.
     noise : str, optional
         Query for a per-bin noise map, turning the capacity into ``(S/N)**2``.
-    **kwargs
+    **kwargs : keyword arguments
         Forwarded to :func:`adaptive_bin_map`.
 
     Returns
@@ -435,9 +471,25 @@ def adaptive_map_from_bins(
     AdaptiveMap
         The binned map, with the axes' physical extent attached.
 
+    See Also
+    --------
+    adaptive_bin_map : Supply detached arrays for the same partition.
+
+    Notes
+    -----
+    Both typed fields are transposed from bin order to [y, x]. Choose a common
+    selection and a positive capacity. The optional PowerBin package builds the
+    spatial partition.
+
     Examples
     --------
-    >>> binned = adaptive_map_from_bins(bins2d, "vz.mean", "mass.sum", target_nbins=200)  # doctest: +SKIP
+    Use a measured 20 by 20 bins2d with unit mass in each cell and vz equal to 2
+    everywhere.
+
+    >>> from pynbodyext.imaging.image.adaptive import adaptive_map_from_bins
+    >>> import numpy as np
+    >>> binned = adaptive_map_from_bins(bins2d, "vz.mean", "mass.sum", target_nbins=4)
+    >>> assert np.allclose(binned.bin_value, 2)
     """
     from .data import ImageData  # local import: data.py composes this module
 
@@ -457,7 +509,36 @@ def adaptive_map_from_bins(
 
 @dataclass(frozen=True)
 class AdaptiveOps(ImageOps):
-    """The adaptive-binning family of an image: ``image.process.adaptive.bin(signal, …)``."""
+    """Partition a scalar image into spatial bins using a signal or noise map.
+
+    Attributes
+    ----------
+    image : ImageData
+        Measured scalar image in [y, x] order with its existing units and
+        geometry.
+
+    See Also
+    --------
+    adaptive_bin_map : Pass detached values and signal arrays directly.
+
+    Notes
+    -----
+    A single adaptive estimate is repeated over the pixels in its bin. A target
+    number of bins sets an approximate capacity. Creating the tessellation requires
+    PowerBin.
+
+    Examples
+    --------
+    With PowerBin installed, bin a constant image against unit signal.
+
+    >>> from pynbodyext.imaging.image.adaptive import AdaptiveOps
+    >>> import numpy as np
+    >>> from pynbodyext.imaging.image import ImageData
+    >>> a = np.ones((20, 20))
+    >>> v = AdaptiveOps(ImageData(a))
+    >>> m = v.bin(a, target_nbins=4)
+    >>> assert np.allclose(m.bin_value, 1)
+    """
 
     def bin(
         self,

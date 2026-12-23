@@ -25,8 +25,38 @@ _Source = Renderable | Callable[[], Renderable]
 class CameraSample:
     """One view, its physical time in Gyr and the contributing snapshot indices.
 
+    Attributes
+    ----------
+    camera : Camera
+        Detector pose, extent and (nx, ny) resolution. Bare lengths are kpc.
+    time : SimArray
+        Scalar physical time in Gyr.
+    source_indices : tuple[int, int]
+        Left and right zero-based source indices.
+    fraction : float
+        Weight of the right image from 0 to 1.
+
+    See Also
+    --------
+    CameraTimeline : Generate samples without loading volumes.
+
+    Notes
+    -----
     The right snapshot has weight `fraction`. At an exact snapshot the two
     indices coincide. Planning a sample requires only times and camera poses.
+
+    A nonzero fraction denotes a display blend with no independently measured
+    snapshot at that time.
+
+    Examples
+    --------
+    Use a static camera and two measured gas volumes one Gyr apart.
+
+    >>> from pynbodyext.imaging.volume import CameraSample
+    >>> from pynbodyext.imaging.volume import VolumeSequence
+    >>> seq = VolumeSequence([(0, gas), (1, gas)])
+    >>> s = next(iter(seq.timeline(camera, times=[0.5])))
+    >>> assert isinstance(s, CameraSample) and s.fraction == 0.5 and not s.is_snapshot
     """
 
     camera: Camera
@@ -47,10 +77,46 @@ _Transfer = TransferFunction | Callable[[CameraSample], TransferFunction]
 class EvolutionFrame(RenderResult):
     """A volume frame at a physical time, with the provenance of its pixels.
 
+    Attributes
+    ----------
+    camera : Camera
+        Detector pose, extent and (nx, ny) resolution. Bare lengths are kpc.
+    rgb : ndarray
+        Linear colour channels in (ny, nx, 3) order.
+    transmittance : ndarray
+        Surviving fraction of background light in [y, x] order.
+    coverage : ndarray
+        Fraction of ray length with valid support in [y, x] order.
+    time : SimArray
+        Scalar physical time in Gyr.
+    source_indices : tuple[int, int]
+        Left and right zero-based source indices.
+    fraction : float
+        Weight of the right image from 0 to 1.
+
+    See Also
+    --------
+    CameraSample : Inspect scheduling before loading scenes.
+
+    Notes
+    -----
     `time` is a scalar in Gyr. At a snapshot, both zero-based source
     indices coincide and `fraction` is zero. Between snapshots the right
     source has weight `fraction`. RGB, transmittance and coverage are all
     display blends in that case and cannot be used as physical predictions.
+
+    Apply display stretches only after blending the linear frames.
+
+    Examples
+    --------
+    Render a midpoint with a fixed camera and the same measured gas at 0 and 1 Gyr.
+
+    >>> from pynbodyext.imaging.volume import EvolutionFrame
+    >>> from pynbodyext.imaging.volume import VolumeSequence, TransferFunction
+    >>> seq = VolumeSequence([(0, gas), (1, gas)])
+    >>> tf = TransferFunction().constant(color=(1, 0, 0))
+    >>> frame = next(seq.timeline(camera, times=[0.5]).render(tf))
+    >>> assert isinstance(frame, EvolutionFrame) and frame.source_indices == (0, 1) and frame.fraction == 0.5
     """
 
     time: SimArray
@@ -118,6 +184,22 @@ def _frame(a: RenderResult, b: RenderResult, sample: CameraSample, keep_images: 
 class VolumeSequence:
     """Replay prealigned snapshots in increasing physical time.
 
+    Parameters
+    ----------
+    snapshots : iterable
+        Pairs of physical time and measured source or zero-argument loader.
+
+    Returns
+    -------
+    VolumeSequence
+        Snapshot schedule in Gyr with lazy loading when callables are supplied.
+
+    See Also
+    --------
+    CameraTimeline : Request specific poses and output times.
+
+    Notes
+    -----
     Supply pairs of `(time, scene)` or `(time, loader)`. Times are physical
     Gyr or compatible unit-bearing scalars such as a snapshot's
     `sim.properties["time"]`. For a SimArray timeline use `from_times` to
@@ -129,11 +211,20 @@ class VolumeSequence:
     For bounded memory use zero-argument loaders that build one scene on demand
     from a file path. Passing resident scenes keeps those inputs in memory.
 
+    A cross-fade between two images describes a transition on screen. Compute
+    physical trends using exact snapshots.
+
     Examples
     --------
-    >>> series = VolumeSequence([("10 Myr", load_early), ("50 Myr", load_late)])
-    >>> for frame in series.render(camera, transfer):
-    ...     print(frame.time, frame.source_indices)
+    Use the same detached gas for both load functions and provide a fixed camera.
+
+    >>> from pynbodyext.imaging.volume import VolumeSequence
+    >>> import numpy as np
+    >>> from pynbodyext.imaging.volume import TransferFunction
+    >>> series = VolumeSequence([("10 Myr", lambda: gas), ("50 Myr", lambda: gas)])
+    >>> tf = TransferFunction().constant(color=(1, 0, 0))
+    >>> times = [float(frame.time) for frame in series.render(camera, tf)]
+    >>> assert np.allclose(times, [0.01, 0.05])
     """
 
     def __init__(self, snapshots: Iterable[tuple[Any, _Source]]) -> None:
@@ -227,6 +318,29 @@ class VolumeSequence:
 class CameraTimeline:
     """Replay a sequence of camera samples at physical output times.
 
+    Parameters
+    ----------
+    series : VolumeSequence
+        Measured scenes or loaders in increasing physical time.
+    camera : Camera or CameraPath
+        Fixed camera or one pose per requested time.
+    times : Iterable[Any] | None, optional
+        Physical times in Gyr within the source interval.
+    dissolve_frames : int | None, optional
+        Number of uniformly spaced output times instead of explicit times.
+
+    Returns
+    -------
+    CameraTimeline
+        Iterable of CameraSample records with separate snapshot and rendering
+        iterators.
+
+    See Also
+    --------
+    VolumeSequence : Provide the underlying time-ordered sources.
+
+    Notes
+    -----
     By default each output coincides with one snapshot. For arbitrary times
     pass `times`, or choose `dissolve_frames` for equal spacing. A CameraPath
     must supply one pose per output. Its poses are never interpolated.
@@ -237,10 +351,19 @@ class CameraTimeline:
     both at the requested pose. Supply loaders instead of resident volumes
     to bound memory. Iteration over the samples alone does no scene I/O.
 
-    >>> path = CameraPath.orbit(camera, frames=24)
+    Display interpolation uses linear images rendered at a shared pose. Use
+    snapshots() for measurements at recorded source times.
+
+    Examples
+    --------
+    Use an orbit of three poses, a camera and two gas snapshots at 0 and 1 Gyr.
+
+    >>> from pynbodyext.imaging.volume import CameraTimeline
+    >>> from pynbodyext.imaging.volume import CameraPath, VolumeSequence
+    >>> path = CameraPath.orbit(camera, frames=3)
+    >>> series = VolumeSequence([(0, gas), (1, gas)])
     >>> movie = series.timeline(path, dissolve_frames=len(path))
-    >>> for frame in movie.render(transfer):
-    ...     print(frame.time, frame.source_indices)
+    >>> assert isinstance(movie, CameraTimeline) and [s.is_snapshot for s in movie] == [True, False, True]
     """
 
     def __init__(

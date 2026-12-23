@@ -69,8 +69,7 @@ def calculate_potential(
     kernel: KernelKind = KernelKind.No,
     **kwargs: Any,
 ) -> SimArray:
-    """
-    Compute gravitational potentials for a pynbody snapshot.
+    """Compute gravitational potentials for a pynbody snapshot.
 
     Parameters
     ----------
@@ -104,24 +103,38 @@ def calculate_potential(
     SimArray
         Potentials with units of ``G * mass / length`` (returned in ``km^2 s^-2``).
 
+    See Also
+    --------
+    calculate_acceleration : Evaluate the other gravitational observable for the same sources.
+    Gravity : Reuse a solver when querying many target sets.
+
+    Notes
+    -----
+    For unsoftened sources, Phi(x) = -G sum_i m_i/|x_i-x|.
+    This expression assumes distinct source and target positions. Specify
+    a kernel and compatible softening when modelling finite sources.
+    Tree grouping is approximate. Compare against direct summation with
+    the same kernel, inputs and units before adjusting the opening angle.
+
     Examples
     --------
-    Potentials for all particles (TreeBH):
+    With the native gravity extension, compare both methods away from the sources.
 
-    >>> pot = calculate_potential(sim, method="tree", theta=0.7)
-
-    Direct summation (small N, debugging / validation):
-
-    >>> pot_d = calculate_potential(sim, method="direct", threads=8)
-
-    Potentials at custom target points (in the same units as sim["pos"]):
-
-    >>> targets = np.array([[0.0, 0.0, 0.0], [10.0, 0.0, 0.0]], dtype=np.float64)
-    >>> pot_t = calculate_potential(sim, positions=targets, method="tree", theta=0.6)
-
-    With softening + kernel:
-
-    >>> pot_soft = calculate_potential(sim, softening=0.01, kernel=KernelKind.Plummer, method="tree")
+    >>> import numpy as np
+    >>> import pynbody
+    >>> from pynbodyext.gravity import calculate_potential, KernelKind
+    >>> sim = pynbody.new(dm=2)
+    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+    >>> sim["pos"][:, 0] = [-1., 1.]
+    >>> sim["mass"][:] = 1e7
+    >>> target = np.array([[3., 0., 0.]])
+    >>> pot = calculate_potential(sim, positions=target, method="direct", threads=1)
+    >>> tree = calculate_potential(sim, positions=target, method="tree", theta=0.6, threads=1)
+    >>> assert float(pot.flat[0]) < 0
+    >>> np.testing.assert_allclose(tree, pot, rtol=1e-6)
+    >>> soft = calculate_potential(sim, positions=target, softening=0.02,
+    ...     kernel=KernelKind.Plummer, method="tree", threads=1)
+    >>> assert np.isfinite(soft).all()
     """
     grav_helper, positions = _prepare_gravity(sim, positions, softening, kernel, kwargs)
 
@@ -149,8 +162,7 @@ def calculate_acceleration(
     kernel: KernelKind = KernelKind.No,
     **kwargs: Any,
 ) -> SimArray:
-    """
-    Compute gravitational accelerations for a pynbody snapshot.
+    """Compute gravitational accelerations for a pynbody snapshot.
 
     Parameters
     ----------
@@ -184,24 +196,38 @@ def calculate_acceleration(
     SimArray
         Accelerations with units of ``G * mass / length^2`` (returned in ``km s^-2``).
 
+    See Also
+    --------
+    calculate_potential : Evaluate the other gravitational observable for the same sources.
+    Gravity : Reuse a solver when querying many target sets.
+
+    Notes
+    -----
+    For unsoftened sources, a(x) = G sum_i m_i (x_i-x)/|x_i-x|³.
+    This expression assumes distinct source and target positions. Specify
+    a kernel and compatible softening when modelling finite sources.
+    Tree grouping is approximate. Compare against direct summation with
+    the same kernel, inputs and units before adjusting the opening angle.
+
     Examples
     --------
-    Accelerations for all particles (TreeBH):
+    With the native gravity extension, compare both methods away from the sources.
 
-    >>> acc = calculate_acceleration(sim, method="tree", theta=0.7)
-
-    Direct summation:
-
-    >>> acc_d = calculate_acceleration(sim, method="direct", threads=8)
-
-    Accelerations at custom target points:
-
-    >>> targets = sim["pos"][:1024]  # SimArray is OK
-    >>> acc_t = calculate_acceleration(sim, positions=targets, method="tree", theta=0.6)
-
-    With softening + kernel:
-
-    >>> acc_soft = calculate_acceleration(sim, softening=0.02, kernel=KernelKind.Spline, method="tree")
+    >>> import numpy as np
+    >>> import pynbody
+    >>> from pynbodyext.gravity import calculate_acceleration, KernelKind
+    >>> sim = pynbody.new(dm=2)
+    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+    >>> sim["pos"][:, 0] = [-1., 1.]
+    >>> sim["mass"][:] = 1e7
+    >>> target = np.array([[3., 0., 0.]])
+    >>> acc = calculate_acceleration(sim, positions=target, method="direct", threads=1)
+    >>> tree = calculate_acceleration(sim, positions=target, method="tree", theta=0.6, threads=1)
+    >>> assert float(acc.flat[0]) < 0
+    >>> np.testing.assert_allclose(tree, acc, rtol=1e-6)
+    >>> soft = calculate_acceleration(sim, positions=target, softening=0.02,
+    ...     kernel=KernelKind.Spline, method="tree", threads=1)
+    >>> assert np.isfinite(soft).all()
     """
     grav_helper, positions = _prepare_gravity(sim, positions, softening, kernel, kwargs)
 

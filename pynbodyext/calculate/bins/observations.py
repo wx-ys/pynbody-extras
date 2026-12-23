@@ -69,10 +69,55 @@ def _vectors(items: Sequence[_Vector]) -> tuple[_Vector, ...]:
 
 
 class Observation(Measurement):
-    """Detached images and the settings that produced them.
+    """Collect scientific projections and optional linear render bands from one camera.
 
-    Coverage and transmittance refer to the optional linear render. Request
-    coverage(field) for a particular scientific column's finite path fraction.
+    Use image(name) to read a detached scientific map. Request
+    View.coverage(field) for a particular column's finite path fraction.
+    The separate coverage and transmittance attributes describe the render.
+
+    Attributes
+    ----------
+    images : dict of ImageData
+        Scientific maps by output name, each in (ny, nx) image order with
+        the units appropriate to its statistic.
+    projections : tuple
+        Output name, statistic, field and optional weight for each map.
+    geometry : str
+        Source geometry, for example cartesian or voronoi.
+    camera : dict
+        Serialized detector geometry used for all images.
+    transfer : dict or None
+        Serialized transfer function if a render was requested.
+    bands : MultibandImage or None
+        Named linear render channels in RGB order, before display stretching.
+    coverage : ndarray or None
+        Fraction of the ray with valid render support per pixel.
+    transmittance : ndarray or None
+        Surviving fraction of background light for the optional render.
+
+    See Also
+    --------
+    View : Choose the projections, camera and optional render.
+    ObservationPlan : Bind these measurements to a volume calculator.
+
+    Notes
+    -----
+    A density integral sums density times physical path length in each
+    traversed cell. Attenuation changes rendered light independently of
+    this map. Without a render, band(name) and to_frame() raise ValueError.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from pynbodyext.calculate import VolumeData, view
+    >>> from pynbodyext.util.camera import Camera
+    >>> grid = VolumeData.from_arrays(np.full((2, 1, 1), 3.), units="Msol kpc^-3",
+    ...                               edges=([0, 1, 2], [0, 1], [0, 2]))
+    >>> camera = Camera([1, 0.5, 1], [0, 0, 1], [2, 1], 2, [2, 1])
+    >>> observed = view(camera).integral(name="column").apply(grid)
+    >>> column = observed.image("column")
+    >>> assert column.data.shape == (1, 2) and np.allclose(column.data, 6.)
+    >>> assert np.isclose(column.units.ratio("Msol kpc^-2"), 1.) and observed.bands is None
     """
 
     images: dict[str, ImageData]
@@ -108,7 +153,53 @@ class Observation(Measurement):
 
 
 class ObservationPlan(BoundPost[Observation]):
-    """Replay a set of projections and bind a selected output to ImagePost."""
+    """Bind several named camera projections to a volume-producing calculator.
+
+    Parameters
+    ----------
+    operation : str
+        Registered operation identifier, supplied by the binding operation.
+    version : int
+        Operation revision required when reconstructing the recipe.
+    _config : dict
+        Serialized operation settings. Use the public binding syntax below.
+    source : calculator
+        A calculator producing a supported volume in the camera frame.
+
+    Returns
+    -------
+    Observation
+        .run(sim).value contains named scientific images, camera geometry and the
+        projection settings.
+
+    See Also
+    --------
+    view : Configure the detector and select the required statistics.
+
+    Notes
+    -----
+    Bind a configured View to its source. The measurements share the same
+    sightlines. Selecting image(name) on the plan creates a new image calculator.
+    A request with a transfer function also provides rendered bands.
+
+    Examples
+    --------
+    Use a stellar snapshot sim at x = [0.25, 0.75, 1.5] kpc with y = z = 0.5 kpc
+    and masses [1, 3, 5] Msol.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins.observations import ObservationPlan, view
+    >>> from pynbodyext.calculate import Bin1D
+    >>> x = Bin1D("x", edges=[0, 1, 2])
+    >>> y = Bin1D("y", edges=[0, 1])
+    >>> z = Bin1D("z", edges=[0, 1])
+    >>> volume = (x @ y @ z)["mass.sum.density"].volume
+    >>> from pynbodyext import viz
+    >>> camera = viz.Camera([1, 0.5, 0.5], [0, 0, 1], [2, 1], 1, [2, 1])
+    >>> obs = view(camera).integral(name="column")(volume)
+    >>> assert isinstance(obs, ObservationPlan)
+    >>> np.testing.assert_allclose(obs.image("column")(sim).data, [[4, 5]])
+    """
 
     signature_name = "pynbodyext.calculate.ObservationPlan"
 
@@ -129,7 +220,56 @@ class ObservationPlan(BoundPost[Observation]):
 
 
 class RenderPlan(ObservationPlan):
-    """An observation recipe including a linear render."""
+    """Evaluate a shared observation with an additional linear colour render.
+
+    Parameters
+    ----------
+    operation : str
+        Registered operation identifier, supplied by the binding operation.
+    version : int
+        Operation revision required when reconstructing the recipe.
+    _config : dict
+        Serialized operation settings. Use the public binding syntax below.
+    source : calculator
+        Volume-producing calculator for the configured camera.
+
+    Returns
+    -------
+    Observation
+        .run(sim).value includes linear bands, render coverage and transmittance
+        alongside any named scientific images.
+
+    See Also
+    --------
+    ObservationPlan : Request scalar maps on the same camera without a render.
+
+    Notes
+    -----
+    Call render on the View before binding it to the volume. The transfer function
+    specifies the emission and any absorption. Use band(name) for one linear
+    channel, and image(name) for a scalar projection. Coverage of a render and
+    finite support for a particular grid field can differ.
+
+    Examples
+    --------
+    Use a stellar snapshot sim at x = [0.25, 0.75, 1.5] kpc with y = z = 0.5 kpc
+    and masses [1, 3, 5] Msol.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins.observations import RenderPlan, view
+    >>> from pynbodyext.calculate import Bin1D
+    >>> x = Bin1D("x", edges=[0, 1, 2])
+    >>> y = Bin1D("y", edges=[0, 1])
+    >>> z = Bin1D("z", edges=[0, 1])
+    >>> volume = (x @ y @ z)["mass.sum.density"].volume
+    >>> from pynbodyext import viz
+    >>> camera = viz.Camera([1, 0.5, 0.5], [0, 0, 1], [2, 1], 1, [2, 1])
+    >>> tf = viz.TransferFunction().constant(color="red")
+    >>> obs = view(camera).render(tf, bands=("R", "G", "B"))(volume)
+    >>> assert isinstance(obs, RenderPlan)
+    >>> assert np.all(obs.band("R")(sim).data > 0)
+    >>> np.testing.assert_allclose(obs.band("G")(sim).data, 0)
+    """
 
     signature_name = "pynbodyext.calculate.RenderPlan"
 
@@ -158,6 +298,54 @@ class View:
     Pass a Calculator to bind this request as a Post, or apply it to a
     measured volume. Scalar maps retain the independent projection rules of
     their source and are unaffected by attenuation in the RGB render.
+
+    Parameters
+    ----------
+    camera : Camera
+        Detector in the same physical frame as the volume. Resolution is
+        (nx, ny) and bare camera lengths are in kpc.
+    projections : tuple, optional
+        Requests of the form (output, statistic, field, weight). Build these
+        with integral, mean, coverage or query. Output names must be unique.
+    transfer : TransferFunction or None, optional
+        Enable emission and attenuation along the same rays when supplied.
+    bands : tuple of str, optional
+        Three distinct names for the render channels, default R, G, B.
+    vectors : tuple, optional
+        Pairs of vector name and three physical component names in xyz order.
+        The los component is positive from the near plane to the far plane.
+
+    Returns
+    -------
+    View
+        Each added measurement returns a new request. Calling request(source)
+        binds an ObservationPlan to a calculator. Calling request.apply(data)
+        on a measured volume computes an Observation immediately.
+
+    See Also
+    --------
+    VolumeData : Prepare Cartesian fields in bin order.
+    VoronoiData : Retain scalar values in generator order.
+    Observation : Access the resulting images and settings.
+
+    Notes
+    -----
+    Request at least one projection or render before evaluating. Compatible
+    maps share ray segments. A weighted mean of f uses the sum of f w Δℓ
+    divided by the sum of w Δℓ, where w is a physical weight column and Δℓ
+    the sampled path length. The source_fields property lists the required
+    inputs. The serialized request contains no volume samples.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate import View, VolumeData
+    >>> from pynbodyext.util.camera import Camera
+    >>> camera = Camera([0.5, 0.5, 1], [0, 0, 1], 1, 2, 1)
+    >>> request = View(camera).mean("temp", weight="rho", name="T")
+    >>> grid = VolumeData.from_arrays({"rho": [[[1., 3.]]], "temp": [[[10., 30.]]]},
+    ...     edges=([0, 1], [0, 1], [0, 1, 2]), units={"rho": "Msol kpc^-3", "temp": "K"})
+    >>> restored = View.from_dict(request.to_dict())
+    >>> assert restored.apply(grid).image("T").data[0, 0] == 25
     """
 
     _viz_kind: ClassVar[str] = "view_v1"
@@ -450,5 +638,46 @@ class _Observe(Post[Any, Observation], name="observe"):
 
 
 def view(camera: Camera) -> View:
-    """Start an observation with the same physical camera for all outputs."""
+    """Start a set of scientific projections and optional rendering on a shared physical camera.
+
+    Parameters
+    ----------
+    camera : Camera
+        Physical detector centre, direction, extent, depth and pixel resolution.
+
+    Returns
+    -------
+    View
+        A request builder. Add named products, then call apply on a measured
+        volume or bind a calculator to obtain an observation plan.
+
+    See Also
+    --------
+    ObservationPlan : Bind configured projections to a reusable source.
+
+    Notes
+    -----
+    All requested images use the same camera and finite paths. A density integral
+    sums density times segment length. A mean divides a weighted line integral by
+    its support. Give each requested map a distinct name.
+
+    Examples
+    --------
+    Use a stellar snapshot sim at x = [0.25, 0.75, 1.5] kpc with y = z = 0.5 kpc
+    and masses [1, 3, 5] Msol.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins.observations import view
+    >>> from pynbodyext.calculate import Bin1D
+    >>> x = Bin1D("x", edges=[0, 1, 2])
+    >>> y = Bin1D("y", edges=[0, 1])
+    >>> z = Bin1D("z", edges=[0, 1])
+    >>> volume = (x @ y @ z)["mass.sum.density"].volume
+    >>> data = volume(sim)
+    >>> from pynbodyext import viz
+    >>> camera = viz.Camera([1, 0.5, 0.5], [0, 0, 1], [2, 1], 1, [2, 1])
+    >>> request = view(camera).integral(name="column")
+    >>> out = request.apply(data)
+    >>> np.testing.assert_allclose(out.image("column").data, [[4, 5]])
+    """
     return View(camera)

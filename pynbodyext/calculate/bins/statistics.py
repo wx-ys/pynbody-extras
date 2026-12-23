@@ -214,25 +214,43 @@ PIPELINE_PARSER = PipelineParser(_PIPELINE_TRANSFORMS)
 def register_pipeline_transform(
     name: str, func: Callable[[np.ndarray], np.ndarray], *, overwrite: bool = False
 ) -> None:
-    """Register a named element-wise transform for use in pipeline queries.
-
-    After registration, queries like ``"field.{name}.mean"`` apply *func*
-    element-wise to the particle array before the terminal statistic.
+    """Register a named element-wise operation before a per-bin reduction.
 
     Parameters
     ----------
-    name:
-        Token string used in dot-notation queries (e.g. ``"log10"``).
-    func:
-        A callable ``(np.ndarray) -> np.ndarray`` applied element-wise.
-    overwrite:
-        If ``False`` (default), raise :exc:`KeyError` if *name* is already registered.
+    name : str
+        Transform token in field.transform.statistic queries.
+    func : callable
+        Map a particle array to an aligned array with compatible units.
+    overwrite : bool, default False
+        Permit replacing an existing operation. Duplicate registration otherwise
+        raises KeyError.
+
+    Returns
+    -------
+    None
+        Registration changes the process-wide query parser.
+
+    See Also
+    --------
+    statistic : Add a final scalar reduction to the query language.
+
+    Notes
+    -----
+    The parser applies transforms in written order before reducing values in each
+    bin. A transformed mean can differ from applying the same operation after
+    averaging. Load the registration before executing or replaying queries.
 
     Examples
     --------
+    Use a stellar snapshot sim at x = [0.25, 0.75, 1.5] kpc with y = z = 0.5 kpc
+    and masses [1, 3, 5] Msol. Register the example transform once.
+
     >>> import numpy as np
-    >>> register_pipeline_transform("double", lambda a: a * 2)
-    >>> bins["mass.double.sum"]  # per-bin sum of doubled mass
+    >>> from pynbodyext.calculate.bins import register_pipeline_transform, Bin1D
+    >>> register_pipeline_transform("example_double", lambda values: values * 2)
+    >>> grid = Bin1D("x", edges=[0, 1, 2])(sim)
+    >>> np.testing.assert_allclose(grid["mass.example_double.sum"], [8, 10])
     """
     PIPELINE_PARSER.register(name, func, overwrite=overwrite)
 
@@ -243,7 +261,39 @@ def register_pipeline_transform(
 
 
 def get_statistic(key: str) -> BinStatisticBase | None:
-    """Return the first registered statistic matching *key*, or ``None``."""
+    """Resolve a registered reduction token to a numerical statistic.
+
+    Parameters
+    ----------
+    key : str
+        Terminal statistic name, optionally including a percentile level.
+
+    Returns
+    -------
+    BinStatisticBase or None
+        An initialized reducer for the matching token, or None when unrecognized.
+
+    See Also
+    --------
+    parse_pipeline_key : Resolve field, transforms and weights as well.
+
+    Notes
+    -----
+    A matcher receives only the terminal token. Ambiguous matches raise
+    ValueError. Pass a finite values array and an optional weight array to the
+    returned reducer, or use a grid query for unit-aware processing.
+
+    Examples
+    --------
+    Resolve an interpolated percentile by name.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins.statistics import get_statistic
+    >>> q = get_statistic("p25")
+    >>> assert q.percentile == 25
+    >>> np.testing.assert_allclose(q(np.array([1.0, 3.0]), None), 1.5)
+    >>> assert get_statistic("mass.sum") is None
+    """
     return STAT_REGISTRY.get(key)
 
 
@@ -253,18 +303,40 @@ def get_statistic(key: str) -> BinStatisticBase | None:
 
 
 def parse_pipeline_key(key: str) -> tuple[str, list[str], BinStatisticBase, str | None] | None:
-    """Parse a dot-notation query into ``(field, transforms, terminal_stat, weight_field)``.
+    """Resolve a bin query into its field, transformations, reduction and weight.
 
-    ``"vz.abs.mean"``     → ``("vz", ["abs"], Mean, None)``
-    ``"mass.sum"``        → ``("mass", [], Sum, None)``
-    ``"age.mean@mass"``   → ``("age", [], Mean, "mass")``   # mass-weighted mean
+    Parameters
+    ----------
+    key : str
+        Query of the form field.transform.statistic@weight. Transforms and weight
+        are optional.
 
-    The optional ``@weight_field`` suffix specifies the SimSnap field to use as
-    per-particle weights. Dots in the weight name are literal. Use the
-    explicit statistic accessor for field names containing whitespace or @.
+    Returns
+    -------
+    tuple or None
+        Field name, ordered transform list, statistic instance and optional weight
+        field. Unrecognized syntax or operations give None.
 
-    Returns ``None`` if the key has no ``"."`` or the suffix is not a
-    recognised statistic.
+    See Also
+    --------
+    apply_pipeline : Apply only the ordered transformations.
+
+    Notes
+    -----
+    Dots separate operations before the terminal statistic, with decimal
+    percentile levels kept together. Dots after @ belong to the literal weight
+    field. For field names with whitespace, dots or @ use the explicit stat
+    accessor. Parsing does not read particles.
+
+    Examples
+    --------
+    Parse a weighted absolute-velocity percentile without a snapshot.
+
+    >>> from pynbodyext.calculate.bins.statistics import parse_pipeline_key
+    >>> field, ops, stat, weight = parse_pipeline_key("vz.abs.p84.5@mass")
+    >>> assert (field, ops, stat.percentile, weight) == ("vz", ["abs"], 84.5, "mass")
+    >>> assert parse_pipeline_key("mass.sum")[1] == []
+    >>> assert parse_pipeline_key("age.mean@mass")[3] == "mass"
     """
     return PIPELINE_PARSER.parse(key)
 
@@ -280,7 +352,40 @@ def parse_stat_key(key: str) -> tuple[str, str] | None:
 
 
 def apply_pipeline(arr: np.ndarray, transforms: list[str]) -> np.ndarray:
-    """Apply named element-wise transforms to *arr*."""
+    """Apply an ordered sequence of registered transforms before reduction.
+
+    Parameters
+    ----------
+    arr : ndarray
+        Input particle values, optionally carrying units.
+    transforms : list of str
+        Transform names in evaluation order.
+
+    Returns
+    -------
+    ndarray
+        Transformed sample values before grouping. With no operations the input
+        itself is returned.
+
+    See Also
+    --------
+    parse_pipeline_key : Identify transformations from a query string.
+
+    Notes
+    -----
+    Each transform consumes the previous result. Built-in logarithms use numerical
+    values relative to one current unit. Unknown transform names raise KeyError.
+    Use the query interface for per-bin aggregation and weights.
+
+    Examples
+    --------
+    Compute a square root after taking absolute values.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins.statistics import apply_pipeline
+    >>> out = apply_pipeline(np.array([-4.0, 9.0]), ["abs", "sqrt"])
+    >>> np.testing.assert_allclose(out, [2, 3])
+    """
     return PIPELINE_PARSER.apply(arr, transforms)
 
 
@@ -368,10 +473,44 @@ _FieldT = TypeVar("_FieldT", bound="BinsArray")
 
 
 class BinNDStatAccessor(Generic[_FieldT]):
-    """Accessor returned by ``bins.stat`` that dispatches string pipeline keys.
+    """Evaluate explicit per-bin reductions with optional transformations and weights.
 
-    For extended documentation and examples of supported query syntax, see
-    :class:`BinStatisticBase` and :func:`parse_pipeline_key`.
+    Parameters
+    ----------
+    owner : BinNDResult
+        Live grid providing the particle sample and cached measurements.
+
+    Returns
+    -------
+    BinNDStatAccessor
+        The grid.stat interface returns a measured field when called with a field
+        name and reduction.
+
+    See Also
+    --------
+    parse_pipeline_key : Inspect the string form before evaluation.
+
+    Notes
+    -----
+    Pass a literal field name to the callable interface when it contains dots or
+    other query delimiters. A weight may be a particle field or an aligned array.
+    Use method="inverted_cdf" for the lower weighted quantile. Indexing this
+    accessor parses a full pipeline key.
+
+    Examples
+    --------
+    Use a stellar snapshot sim at x = [0.25, 0.75, 1.5] kpc with y = z = 0.5 kpc
+    and masses [1, 3, 5] Msol.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins.statistics import BinNDStatAccessor
+    >>> from pynbodyext.calculate import Bin1D
+    >>> x = Bin1D("x", edges=[0, 1, 2])
+    >>> grid = x(sim)
+    >>> assert isinstance(grid.stat, BinNDStatAccessor)
+    >>> means = grid.stat("mass", "mean", weight="mass")
+    >>> np.testing.assert_allclose(means, [2.5, 5])
+    >>> np.testing.assert_allclose(grid.stat["mass.sum"], [4, 5])
     """
 
     def __init__(self, owner: BinNDResult[_FieldT]) -> None:
@@ -421,7 +560,40 @@ class BinNDStatAccessor(Generic[_FieldT]):
 
 
 def evaluate_statistic(values: Any, statistic: str, weights: Any | None = None) -> float:
-    """Compatibility shim.  Prefer :func:`get_statistic`."""
+    """Evaluate a registered numerical reduction on one array for compatibility.
+
+    Parameters
+    ----------
+    values : array-like
+        One finite scalar value per sample in a common unit.
+    statistic : str
+        Terminal reduction key such as "mean".
+    weights : array-like, optional
+        One numerical weight per value.
+
+    Returns
+    -------
+    float
+        Numerical scalar from the chosen reduction. Unknown tokens raise KeyError.
+
+    See Also
+    --------
+    get_statistic : Resolve a statistic before evaluation.
+
+    Notes
+    -----
+    The compatibility helper converts inputs to floating-point arrays, without
+    unit conversion or particle selection. Use get_statistic to reuse the reducer
+    across several samples. Use bins.stat for the full grid and unit semantics.
+
+    Examples
+    --------
+    Compute a mass-weighted velocity from values already in km/s.
+
+    >>> from pynbodyext.calculate.bins.statistics import evaluate_statistic
+    >>> v = evaluate_statistic([10, 30], "mean", weights=[1, 3])
+    >>> assert v == 25
+    """
     stat = get_statistic(statistic)
     if stat is None:
         raise KeyError(f"Unknown statistic {statistic!r}.")
@@ -431,7 +603,37 @@ def evaluate_statistic(values: Any, statistic: str, weights: Any | None = None) 
 
 
 def is_statistic_name(name: str) -> bool:
-    """Return True if *name* is a recognised statistic key."""
+    """Test whether a terminal token resolves to a registered reduction.
+
+    Parameters
+    ----------
+    name : str
+        Single statistic token, including aliases and parameterized levels.
+
+    Returns
+    -------
+    bool
+        True if get_statistic resolves the name.
+
+    See Also
+    --------
+    get_statistic : Retrieve the initialized reduction.
+
+    Notes
+    -----
+    Lookup checks the current registry. Recognition of a terminal token does not
+    establish whether a snapshot supplies the input fields or whether the
+    requested weighting is supported.
+
+    Examples
+    --------
+    Distinguish terminal names from full queries.
+
+    >>> from pynbodyext.calculate.bins.statistics import is_statistic_name
+    >>> assert is_statistic_name("p84.5")
+    >>> assert not is_statistic_name("p101")
+    >>> assert not is_statistic_name("mass.sum")
+    """
     return get_statistic(name) is not None
 
 
@@ -443,12 +645,52 @@ def statistic(
     batch: Callable[..., np.ndarray] | None = None,
     sph: Callable[..., np.ndarray] | None = None,
 ) -> Callable[[Callable[..., float]], Callable[..., float]]:
-    """Register a scalar particle reduction without subclassing.
+    """Register a scalar reduction for particle samples within bins.
 
-    A second argument opts into weights (None for an unweighted call). Batch
-    implementations take values, integer cell IDs, weights and the number of
-    cells. An SPH implementation must explicitly accept kernel-weighted pairs.
-    Custom unit functions receive transformed field and optional weight units.
+    Parameters
+    ----------
+    name : str, optional
+        Unique statistic token, defaulting to the function name.
+    version : int
+        Positive algorithm revision used for recipe identity.
+    units : str or callable, default "input"
+        Preserve transformed field units, choose "dimensionless", or map field and
+        weight units to output units.
+    batch : callable, optional
+        Vectorized reduction of values, integer bin IDs, weights and cell count to
+        one result per cell.
+    sph : callable, optional
+        Explicit batch implementation for kernel-weighted pairs. Requires a
+        weight-aware scalar function.
+
+    Returns
+    -------
+    callable
+        Decorator registering the statistic and returning the original function.
+
+    See Also
+    --------
+    derived : Build a new field from existing grid measurements.
+
+    Notes
+    -----
+    Define a function of one values array. A second argument opts into weights and
+    receives None on an unweighted call. The scalar wrapper returns NaN for an
+    empty input. Register the definition in each execution process and increment
+    the version if the formula changes.
+
+    Examples
+    --------
+    Use a stellar snapshot sim at x = [0.25, 0.75, 1.5] kpc with y = z = 0.5 kpc
+    and masses [1, 3, 5] Msol. Register the example reduction once.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins import statistic, Bin1D
+    >>> @statistic(version=1)
+    ... def example_spread(values):
+    ...     return np.ptp(values)
+    >>> grid = Bin1D("x", edges=[0, 1, 2])(sim)
+    >>> np.testing.assert_allclose(grid["mass.example_spread"].in_units("Msol"), [2, 0])
     """
     if type(version) is not int or version < 1:
         raise ValueError("Statistic version must be a positive integer.")

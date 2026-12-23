@@ -83,6 +83,48 @@ def _chords(sim: SimSnap, params: Any) -> tuple[dict[str, Any], np.ndarray, np.n
 class Sightline(PropertyBase[dict[str, Any]]):
     """Integrate a directed segment from start to end in the active gas frame.
 
+    Parameters
+    ----------
+    start, end : array-like
+        Directed xyz endpoints, bare in kpc.
+    number_field : str or field, optional
+        Physical species number density in cm^-3.
+    element_field : str, optional
+        Element mass fraction as an alternative to number_field.
+    atomic_mass : mass, optional
+        Mass of one atom, bare in g, required for converting mass to number.
+    ion_fraction_field : str, optional
+        Fraction of the selected element in the target ionization state.
+    smooth_field : str, default "smooth"
+        SPH smoothing length h in position-compatible units.
+    velocity_edges : sequence, optional
+        Channel boundaries in km/s for species columns.
+    thermal_broadening : bool, default False
+        Use the particle temperature and atomic mass for Gaussian widths.
+    temperature_field : str, default "temp"
+        Particle temperatures in K.
+    instrumental_sigma : velocity, default 0
+        Gaussian channel broadening in km/s.
+    electron_field : str or field, optional
+        Physical electron number density in cm^-3.
+    magnetic_field : str, optional
+        Vector field for Faraday rotation with electron weighting.
+    magnetic_unit : unit, optional
+        Explicit magnetic unit used for conversion.
+
+    Returns
+    -------
+    dict
+        .run(sim).value contains index and effective path_length (pc) per
+        intersected kernel, with optional column_density (cm^-2), velocity_column
+        and electron diagnostics.
+
+    See Also
+    --------
+    voigt_spectrum : Resolve individual components with intrinsic line profiles.
+
+    Notes
+    -----
     Numeric coordinates are physical kpc. Supply smooth=h for Pynbody's
     cubic spline with support radius 2h, mass and rho. Unwrap periodic
     boundaries first. index refers to the filtered input. distance orders
@@ -102,6 +144,16 @@ class Sightline(PropertyBase[dict[str, Any]]):
     for rotation_measure. Magnetic units follow MagneticDiagnostics. Positive
     rotation denotes a field pointing to end. No cosmological redshift factors,
     background ionization model or radiation transfer are applied.
+
+    Examples
+    --------
+    For gas with h = 0.4 kpc at (0.5, 0.5, 0.5) and (1.5, 0.5, 0.5) kpc, the +z
+    ray intersects only the first particle moving at -10 km/s.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import Sightline
+    >>> ray = Sightline([0.5, 0.5, -1], [0.5, 0.5, 2], "nH")(gas)
+    >>> np.testing.assert_allclose(ray["velocity"], [-10])
     """
 
     signature_name = "pynbodyext.properties.Sightline"

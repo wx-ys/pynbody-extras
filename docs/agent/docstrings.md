@@ -66,6 +66,18 @@ eight-star fixture and `rings`. The [advanced workflow](bars.md#verify) has a se
 
 For the ten pilot objects the test checks names against real signatures or annotated fields,
 checks sections, and executes every prompt without skips. The [scientific tests](../../tests/test_stellar_bars_example.py)
-check numerical meaning. Outside that set the [inventory](inventory.csv) reports coverage only.
-Adopt the role contract with a fixture and numerical assertions as each family is migrated.
-A heading count cannot validate a formula or establish that an example works.
+check numerical meaning. The [package checks](../../tests/test_package_docstring_contracts.py)
+also cover every name on the properties index, field descriptions on runtime records
+and the summary and Examples of every exported class and routine. For a type
+created by the engine, show how to inspect its role through a real consumer.
+State when the example expects a preloaded snapshot, result or session.
+
+When adding a measurement family, include a bilingual entry and input check in
+[topics.json](topics.json). Put the calculation and its limitations in the owning API's
+Notes. Give the compatible upstream or downstream operation in See Also. Reuse those
+sections in the topic reader. Include the public import, the physical assumptions
+and a checked output in Examples. Test preloaded inputs alongside the example under
+`tests/test_science_docs_*.py`. Keep [cross-family workflows](workflows.md) self-contained
+and identical in both languages. [Topic tests](../../tests/test_topic_disclosure.py)
+follow the installed references and run the combinations. Coverage alone cannot
+establish scientific validity.

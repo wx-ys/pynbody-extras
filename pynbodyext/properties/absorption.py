@@ -78,6 +78,33 @@ def absorption_line(
 ) -> dict[str, SimArray]:
     """Integrate a single absorption line with piecewise constant channels.
 
+    Parameters
+    ----------
+    wavelength_edges : array-like
+        Increasing positive observed wavelength boundaries in Angstrom.
+    flux : array-like, optional
+        Continuum-normalized transmission per bin.
+    rest_wavelength : length
+        Transition wavelength in the source frame, bare in Angstrom.
+    optical_depth : array-like, optional
+        Finite optical depths in place of flux.
+    redshift : float, default 0
+        Source redshift relative to the observer.
+    weight : {"depth", "optical_depth"}
+        Use the continuum deficit or optical depth for velocity percentiles.
+
+    Returns
+    -------
+    dict
+        Rest and observed equivalent widths (Angstrom), velocity_percentiles and
+        dv90 (km/s), and channel transmission and depth.
+
+    See Also
+    --------
+    sightline_absorption : Start from a velocity-resolved species column.
+
+    Notes
+    -----
     Supply observed wavelength edges and the line's rest wavelength in
     Angstrom or length units. Give either continuum-normalized flux in
     [0, 1] or finite nonnegative optical depth. EW uses observed channel
@@ -85,6 +112,16 @@ def absorption_line(
     linear optical convention about the redshifted line. The 5th, 50th
     and 95th percentiles use 1-flux or optical depth times channel width.
     Zero absorption gives zero EW and undefined velocity percentiles.
+
+    Examples
+    --------
+    Half transmission over two observed Angstrom at redshift one gives half an
+    Angstrom in the rest frame.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import absorption_line
+    >>> line = absorption_line([1999, 2001], [0.5], rest_wavelength=1000, redshift=1)
+    >>> np.testing.assert_allclose(line["rest_ew"], 0.5)
     """
     wave, stretch = _frame(rest_wavelength, redshift)
     edges = _edges(wavelength_edges, "wavelength_edges", _ANGSTROM)
@@ -118,11 +155,47 @@ def sightline_absorption(
 ) -> dict[str, SimArray]:
     """Convert a Sightline's velocity-resolved column to a binned absorption line.
 
+    Parameters
+    ----------
+    result : mapping
+        Velocity edges in km/s and columns in cm^-2 per channel.
+    rest_wavelength : length
+        Transition wavelength in the source frame, bare in Angstrom.
+    integrated_cross_section : quantity
+        Line strength integrated over velocity, in cm² km/s.
+    redshift : float, default 0
+        Source redshift relative to the observer.
+    weight : {"depth", "optical_depth"}
+        Use the continuum deficit or optical depth for velocity percentiles.
+
+    Returns
+    -------
+    dict
+        Channel optical_depth and normalized_flux, rest and observed equivalent
+        widths in angstrom, velocity percentiles and dv90 in km/s.
+
+    See Also
+    --------
+    voigt_spectrum : Construct profiles from individual absorbing components.
+
+    Notes
+    -----
     The velocity-integrated line cross section is in cm² km/s. Each
     channel's optical depth is its column times this cross section divided
     by its width. Broadening belongs in the upstream column profile. This
     approximation assumes uniform optical depth within each channel and
     includes only the velocities covered by that profile.
+
+    Examples
+    --------
+    A unit optical depth over one channel transmits a fraction exp(-1).
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import sightline_absorption
+    >>> ray = dict(velocity_edges=[-5, 5], velocity_column=[1e14])
+    >>> out = sightline_absorption(ray, rest_wavelength=1000, integrated_cross_section=1e-13)
+    >>> np.testing.assert_allclose(out["normalized_flux"], [np.exp(-1)])
+    >>> np.testing.assert_allclose(out["dv90"], 9)
     """
     wave, stretch = _frame(rest_wavelength, redshift)
     strength = _number(integrated_cross_section, "cm^2 km s^-1", "integrated_cross_section")
@@ -139,7 +212,51 @@ def sightline_absorption(
 
 @PostprocessorBase.dataclass
 class SightlineAbsorption(PostprocessorBase[dict[str, SimArray]]):
-    """Measure absorption downstream of a Sightline with velocity channels."""
+    """Measure absorption downstream of a Sightline with velocity channels.
+
+    Parameters
+    ----------
+    rest_wavelength : length
+        Transition wavelength in the source frame, bare in Angstrom.
+    integrated_cross_section : quantity
+        Line strength integrated over velocity, in cm² km/s.
+    redshift : float, default 0
+        Source redshift relative to the observer.
+    weight : {"depth", "optical_depth"}
+        Use the continuum deficit or optical depth for velocity percentiles.
+    source : calculator
+        Sightline providing velocity_edges and velocity_column for the selected
+        species.
+
+    Returns
+    -------
+    dict
+        .run(sim).value contains channel optical_depth and normalized_flux, rest
+        and observed equivalent widths in Angstrom, velocity percentiles and dv90
+        in km/s.
+
+    See Also
+    --------
+    sightline_absorption : Analyze existing velocity channels.
+
+    Notes
+    -----
+    Each channel uses constant optical depth equal to column times line strength
+    divided by velocity width. The single-channel example therefore measures 90
+    percent of the bin width regardless of the intrinsic line width.
+
+    Examples
+    --------
+    For gas with hydrogen at (0.5, 0.5, 0.5) kpc, use one velocity channel
+    enclosing the -10 km/s line. The smoothing length is 0.4 kpc and nH is 1
+    cm^-3.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import SightlineAbsorption, Sightline
+    >>> src = Sightline([0.5, 0.5, -1], [0.5, 0.5, 2], "nH", velocity_edges=[-20, 0])
+    >>> out = SightlineAbsorption(1000, 1e-21, source=src)(gas)
+    >>> np.testing.assert_allclose(out["dv90"], 18)
+    """
 
     signature_name = "pynbodyext.properties.SightlineAbsorption"
 
@@ -161,12 +278,45 @@ class SightlineAbsorption(PostprocessorBase[dict[str, SimArray]]):
 def column_density_distribution(column: ArrayLike, edges: ArrayLike, *, delta_x: ArrayLike) -> dict[str, Any]:
     """Count one column per representative sightline per absorption path.
 
+    Parameters
+    ----------
+    column : array-like
+        One linear column per sightline in cm^-2.
+    edges : array-like
+        Positive increasing linear bin edges in cm^-2.
+    delta_x : array-like
+        Dimensionless path per sightline, scalar or matching column.
+
+    Returns
+    -------
+    dict
+        Binned counts and density per linear column and unit absorption path, in
+        cm².
+
+    See Also
+    --------
+    absorption_path : Obtain the path from a redshift interval.
+
+    Notes
+    -----
     Inputs and bin edges are linear columns in cm^-2. delta_x is the
     dimensionless absorption distance per sightline, scalar or the same
     shape as column. A masked or NaN column removes that sightline's path.
     Measured zeros and columns outside the requested bins retain their
     paths. Bins include the lower and final upper edges. Density is
     counts / (sum(delta_x) * delta_N), undefined without measured paths.
+
+    Divide counts by bin width and the total retained path. Logarithmic bins still
+    give a density per linear column.
+
+    Examples
+    --------
+    One absorber in a bin of width 2 cm^-2 over total path 4.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import column_density_distribution
+    >>> out = column_density_distribution([2.0], [1, 3], delta_x=4)
+    >>> np.testing.assert_allclose(out["density"], [0.125])
     """
     n = _array(column, "column", "cm^-2", vector=False)
     valid = ~np.isnan(n)

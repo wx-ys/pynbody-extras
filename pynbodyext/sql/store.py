@@ -51,6 +51,38 @@ class SQLAlchemyResultStore(ResultStore):
     table_prefix : str, default: ``"pynbodyext_"``
         Prefix prepended to both table names, to avoid clashing with other tables
         in the same database.
+
+    Returns
+    -------
+    SQLAlchemyResultStore
+        Store supporting current cache lookups and retrieval by immutable
+        version. The caller retains ownership of an engine it supplies.
+
+    See Also
+    --------
+    pynbodyext.orm.AnalysisRepository : Associate recorded runs with stored versions.
+    pynbodyext.Database : Manage the metadata and payload store together.
+
+    Notes
+    -----
+    A write publishes its version and updates the current pointer in one
+    transaction. Keep the pinned RecordRef returned by store for a historical
+    lookup. The same database and table prefix must be accessible on reopen.
+    An in-memory SQLite engine is useful for isolated calculations only.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> from pynbodyext.properties import ParamSum
+    >>> from pynbodyext.sql import SQLAlchemyResultStore
+    >>> sim = pynbody.new(2)
+    >>> sim["mass"] = [2., 4.]
+    >>> calc = ParamSum("mass")
+    >>> store = SQLAlchemyResultStore("sqlite://")
+    >>> ref = store.store(calc.run(sim), sim_signature=("sim", "demo"),
+    ...                   calculator_signature=calc.to_signature())
+    >>> assert ref.version_id is not None and float(store.fetch(ref).value) == 6
+    >>> store.engine.dispose()
     """
 
     def __init__(

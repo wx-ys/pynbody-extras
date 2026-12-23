@@ -107,26 +107,39 @@ class ImageData:
     ops : tuple of ImageOp, optional
         Operations already applied, oldest first.  Filled in by the processing
         methods; plain construction starts empty.
+    conversion_context : mapping, optional
+        Unit conversion factors for this image, including cosmological factors.
+
+    Returns
+    -------
+    ImageData
+        Scalar measurement in [y, x] order with metadata and processing history.
+
+    See Also
+    --------
+    as_image : Adapt existing images or typed bin results.
+
+    Notes
+    -----
+    Use data[y, x] for measurement. Detector pixel size is (dy, dx) on uniform
+    grids. Individual bin edges define the sampling on uneven axes. Display methods
+    derive colours or artists without changing the measurement.
 
     Examples
     --------
-    The simple map — one extent, one set of units:
+    Compare uniform spatial axes with a logarithmic x grid and linear temperature
+    axis.
 
+    >>> from pynbodyext.imaging.image import ImageData
+    >>> import numpy as np
     >>> image = ImageData(np.zeros((4, 5)), extent=(0, 5, 0, 4), x_units="kpc", y_units="kpc")
-    >>> image.shape
-    (4, 5)
-    >>> image.pixel_size
-    (1.0, 1.0)
-    >>> image.display.imshow(colorbar=True)  # doctest: +SKIP
-
-    The general map — per-axis units and logarithmic bins:
-
-    >>> image = ImageData(np.zeros((3, 3)), x_edges=[1, 2, 4, 8], x_units="kpc", y_edges=[0, 1, 2, 3], y_units="K")
-    >>> image.x_centers
-    array([1.5, 3. , 6. ])
-    >>> image.uniform
-    False
-    >>> image.display.draw()  # picks pcolormesh on its own  # doctest: +SKIP
+    >>> assert image.shape == (4, 5) and image.pixel_size == (1, 1)
+    >>> art = image.display.imshow(colorbar=True)
+    >>> assert np.allclose(art.get_extent(), (0, 5, 0, 4))
+    >>> other = ImageData(np.zeros((3, 3)), x_edges=[1, 2, 4, 8], x_units="kpc", y_edges=[0, 1, 2, 3], y_units="K")
+    >>> assert not other.uniform and np.allclose(other.x_centers, [1.5, 3, 6])
+    >>> artist = other.display.draw()
+    >>> assert type(artist).__name__ == "QuadMesh"
     """
 
     data: np.ndarray
@@ -606,16 +619,6 @@ def _axis_name(axis: BinAxis) -> str:
 def as_image(value: MapLike) -> ImageData:
     """Interpret *value* as an image: an :class:`ImageData`, a binned array, or an array.
 
-    A binned array — what ``bins2d["mass.sum"]`` returns — is laid out ``(x, y)``,
-    so it is transposed into the image convention ``(row=y, column=x)`` and brings
-    its bin edges, units and labels with it.  That is why passing one can never be
-    silently the wrong way round, and why ``velocity.adaptive.bin(bins.s["count"])``
-    reads the way it looks.
-
-    A plain 2-D array is taken to be in image orientation already, since nothing
-    about it says otherwise; pass an :class:`ImageData` when orientation matters and
-    you want to be explicit.
-
     Parameters
     ----------
     value : ImageData, BinsArray or array_like
@@ -631,11 +634,34 @@ def as_image(value: MapLike) -> ImageData:
     TypeError
         If *value* is neither image-like nor a 2-D array.
 
+    See Also
+    --------
+    ImageData : Specify explicit physical edges on construction.
+
+    Notes
+    -----
+    A binned array — what ``bins2d["mass.sum"]`` returns — is laid out ``(x, y)``,
+    so it is transposed into the image convention ``(row=y, column=x)`` and brings
+    its bin edges, units and labels with it.  That is why passing one can never be
+    silently the wrong way round, and why ``velocity.adaptive.bin(bins.s["count"])``
+    reads the way it looks.
+
+    A plain 2-D array is taken to be in image orientation already, since nothing
+    about it says otherwise; pass an :class:`ImageData` when orientation matters and
+    you want to be explicit.
+
+    Raw arrays already have shape (ny, nx). A typed two-dimensional bin column such
+    as bins2d["mass.sum"] is in (nx, ny) order and gets transposed once even when
+    the grid is square.
+
     Examples
     --------
-    >>> density = as_image(bins2d["mass.sum"])  # doctest: +SKIP
-    >>> density.shape == bins2d.shape_bins[::-1]  # doctest: +SKIP
-    True
+    Preserve row order when adapting a plain array.
+
+    >>> from pynbodyext.imaging.image import as_image
+    >>> import numpy as np
+    >>> a = as_image(np.arange(6).reshape(2, 3))
+    >>> assert a.data[1, 2] == 5 and as_image(a) is a
     """
     if isinstance(value, ImageData):
         return value

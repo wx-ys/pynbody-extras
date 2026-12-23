@@ -16,9 +16,57 @@ from pynbodyext.util.arrays import array_unit_source, scalar_in_units
 class TransferProfile:
     """Per-kpc source and grey extinction, plus the response of one homogeneous slab.
 
+    Attributes
+    ----------
+    field : str
+        Named transfer input varied along the scan.
+    values : SimArray
+        Increasing physical coordinates of the transfer scan.
+    length_kpc : float
+        Slab thickness in physical kpc.
+    emission : ndarray
+        Linear RGB emissivity per kpc with shape (N, 3).
+    opacity : ndarray
+        Grey optical depth per kpc for each coordinate.
+    layers : tuple[ndarray, ...]
+        Per-layer coefficients in scan order before colouring.
+    rgb : ndarray
+        Emergent slab RGB intensities in (N, 3) order.
+    transmittance : ndarray
+        Fraction of incident light transmitted through the slab.
+    stellar_transmittance : ndarray
+        RGB transmission of stellar light through the slab.
+    histogram : ndarray | None
+        Optional counts or total sample weights in each bin.
+    edges : SimArray | None
+        Bin boundaries in field units when samples were supplied.
+    weight_label : str
+        Label indicating counts or weights for plotting.
+    log : bool
+        Use positive scan coordinates and logarithmic bins and axes.
+
+    See Also
+    --------
+    transfer_profile : Scan the response at fixed physical conditions.
+
+    Notes
+    -----
     Histogram entries are sums of sample weights or counts in field units.
     Each row of layers contains the coefficient of one gas layer before color.
     Stellar dust is reported separately through stellar_transmittance.
+
+    Transmission for a homogeneous slab of length L and opacity k is exp(-k L). The
+    profile isolates one transfer function from line-of-sight mixing.
+
+    Examples
+    --------
+    Scan a red emitter with no absorption.
+
+    >>> from pynbodyext import viz
+    >>> import numpy as np
+    >>> tf = viz.TransferFunction().constant(color="red", weight_field="rho", reference=1)
+    >>> p = viz.transfer_profile(tf, "rho", [1.0, 2.0])
+    >>> assert np.allclose(p.transmittance, 1) and p.rgb.shape == (2, 3)
     """
 
     field: str
@@ -131,9 +179,55 @@ def transfer_profile(
 ) -> TransferProfile:
     """Scan one field, holding all other inputs at explicit scalar values.
 
+    Parameters
+    ----------
+    transfer : TransferFunction
+        Gas emission and absorption prescription to evaluate.
+    field : str
+        Named transfer input varied along the scan.
+    values : array_like
+        At least two finite increasing sample coordinates in field units.
+    fixed : Mapping[str, Any] | None, optional
+        Finite scalar for every other field used by the transfer.
+    length : quantity, default 1.0
+        Positive physical slab thickness, bare in kpc.
+    samples : array_like, optional
+        Optional distribution to histogram in the scan coordinate units.
+    weights : array_like, optional
+        Nonnegative sample weights, one per histogram sample.
+    bins : int, default 64
+        Positive number of histogram intervals.
+    log : bool, default False
+        Use positive scan coordinates and logarithmic bins and axes.
+
+    Returns
+    -------
+    TransferProfile
+        Linear RGB response and transmission per scan point, with an optional
+        weighted histogram.
+
+    See Also
+    --------
+    TransferProfile : Inspect homogeneous slab intensities and transmission.
+
+    Notes
+    -----
     Supply strictly increasing finite coordinates with the same units as the renderer input.
     Bare samples share those units. Use log=True for logarithmic histogram edges and axes.
     The histogram excludes masked or nonfinite samples and samples outside the scan range.
+
+    The histogram summarizes supplied samples independently of the slab response.
+    For a non-absorbing gas the emitted intensity grows linearly with slab length.
+
+    Examples
+    --------
+    Double the relative density at fixed depth and inspect the red channel.
+
+    >>> from pynbodyext import viz
+    >>> import numpy as np
+    >>> tf = viz.TransferFunction().constant(color="red", weight_field="rho", reference=1)
+    >>> p = viz.transfer_profile(tf, "rho", [1.0, 2.0], length="500 pc")
+    >>> assert p.rgb[0, 0] > 0 and np.isclose(p.rgb[1, 0], 2 * p.rgb[0, 0])
     """
     fixed = {} if fixed is None else fixed
     if field not in transfer.fields or set(fixed) != set(transfer.fields) - {field}:

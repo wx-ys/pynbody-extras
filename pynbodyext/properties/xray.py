@@ -60,6 +60,34 @@ def xray_band_table(
 ) -> dict[str, Any]:
     """Compress an explicit differential energy coefficient table into bands.
 
+    Parameters
+    ----------
+    temperature : array-like
+        Positive temperature knots in K.
+    energy_edges : array-like
+        Positive rest-frame channel edges in keV.
+    emissivity : array-like
+        Differential energy coefficients in erg cm³/s/keV.
+    bands : mapping, optional
+        Names mapped to observer energy limits in keV.
+    hydrogen_density : array-like, optional
+        Hydrogen number-density knots in cm^-3.
+    metal_emissivity : array-like, optional
+        Additive solar metal term with the same shape and units.
+    redshift : float, default 0
+        Source redshift relative to the observer.
+
+    Returns
+    -------
+    dict
+        Band coefficients and interpolation axes for xray_emissivity.
+
+    See Also
+    --------
+    xray_emissivity : Evaluate the plasma emissivity at intermediate temperatures.
+
+    Notes
+    -----
     Temperature (K), optional hydrogen nucleus density (cm^-3), and energy
     (keV) are increasing, positive axes. Coefficients in erg cm^3/s/keV
     multiply n_e n_H. Their shape is (nT, [nH,] nE-1), constant per channel.
@@ -67,6 +95,16 @@ def xray_band_table(
     Observed band limits in keV are multiplied by 1+z before integration.
     Photon rates integrate the reciprocal photon energy over each overlap.
     The returned plain mapping is small enough to retain in recipe keys.
+
+    Examples
+    --------
+    Integrate one 1 keV channel, then evaluate the lower temperature knot.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import xray_band_table, xray_emissivity
+    >>> table = xray_band_table([1e6, 1e8], [0.5, 1.5], [[1.0], [9.0]], bands={"soft": (0.5, 1.5)})
+    >>> out = xray_emissivity(table, 1e6, 1, 1)
+    >>> np.testing.assert_allclose(out["energy"], 1)
     """
     return _compress(
         temperature, energy_edges, emissivity, bands, hydrogen_density, metal_emissivity, redshift, apec=False
@@ -139,6 +177,30 @@ def apec_band_table(
 ) -> dict[str, Any]:
     """Read an explicitly supplied local yt-format APEC v3 HDF5 spectrum.
 
+    Parameters
+    ----------
+    path : path-like
+        Local HDF5 file with APEC version 3 metadata, energies and temperature
+        grid.
+    bands : mapping, optional
+        Band names mapped to observer energy intervals in keV.
+    redshift : float, default 0
+        Source redshift relative to the observer.
+    use_metals : bool, default True
+        Read the solar metal component as well as primordial emission.
+
+    Returns
+    -------
+    dict
+        Integrated band limits, coefficients and redshift for repeated
+        interpolation.
+
+    See Also
+    --------
+    xray_band_table : Integrate generic differential coefficients with a different interpolation convention.
+
+    Notes
+    -----
     The optically thin, collisionally ionized plasma coefficients multiply
     physical electron and hydrogen nucleus number densities. Supply named
     observed bands in keV (default soft 0.5–2 and hard 2–8). Integration
@@ -148,6 +210,24 @@ def apec_band_table(
     Return a compact table for xray_emissivity or XRayBands. With metals
     enabled, both require a metallicity in solar units. All coefficients
     enter the recipe. Neither replay nor evaluation reopens the HDF5 file.
+
+    Examples
+    --------
+    Use an empty temporary directory tmp_path. This minimal synthetic HDF5 file
+    tests band integration only.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import apec_band_table, xray_emissivity
+    >>> import h5py
+    >>> path = tmp_path / "example-apec.h5"
+    >>> with h5py.File(path, "x") as f:
+    ...     f.attrs["version"] = 3
+    ...     f["log_T"] = [6.0, 8.0]
+    ...     f["E"] = [0.5, 1.5, 2.0]
+    ...     f["emissivity_primordial"] = [[1.0, 0.0], [9.0, 0.0]]
+    >>> bands = {"soft": (0.5, 1.5)}
+    >>> table = apec_band_table(path, bands=bands, use_metals=False)
+    >>> np.testing.assert_allclose(xray_emissivity(table, 1e7, 1, 1)["energy"], 3)
     """
     import h5py
 
@@ -273,6 +353,35 @@ def xray_emissivity(
 ) -> dict[str, Any]:
     """Evaluate source-frame energy and photon emission per physical volume.
 
+    Parameters
+    ----------
+    table : mapping
+        Integrated coefficients from xray_band_table or apec_band_table.
+    temperature : array-like
+        Positive plasma temperature in K.
+    electron_density, hydrogen_density : array-like
+        Electron and hydrogen nucleus number densities in cm^-3.
+    band : str, default "soft"
+        Name of a band in the table.
+    metallicity : array-like, optional
+        Abundance in solar units for tables with a metal contribution.
+    bounds : {"raise", "nan", "zero"}
+        Policy for unsupported plasma conditions.
+    batch_size : int, default 262144
+        Maximum samples per interpolation batch.
+
+    Returns
+    -------
+    dict
+        Energy (erg cm^-3 s^-1) and photon (cm^-3 s^-1) rates and valid mask,
+        matching the input sample shape.
+
+    See Also
+    --------
+    XRayBands : Sum particle luminosities using the same coefficients.
+
+    Notes
+    -----
     Supply a compact apec_band_table or xray_band_table, positive temperature
     (K), nonnegative electron and hydrogen nucleus densities (cm^-3) and,
     for a metal table, nonnegative metallicity (Z/Zsun). Scalars broadcast
@@ -288,6 +397,16 @@ def xray_emissivity(
     With bounds="nan" both become NaN. With bounds="zero" only physically
     valid out-of-table coordinates are zeroed. Either replacement sets valid
     to False. A band outside the tabulated energy grid fails at table creation.
+
+    Examples
+    --------
+    Interpolate midway in log temperature with both number densities at 1 cm^-3.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import xray_emissivity, xray_band_table
+    >>> table = xray_band_table([1e6, 1e8], [0.5, 1.5], [[1.0], [9.0]], bands={"soft": (0.5, 1.5)})
+    >>> out = xray_emissivity(table, 1e7, 1, 1)
+    >>> np.testing.assert_allclose(out["energy"], 5)
     """
     if bounds not in ("raise", "nan", "zero"):
         raise ValueError("Choose bounds='raise', 'nan' or 'zero'.")
@@ -352,6 +471,37 @@ def _hardness(hard: Any, soft: Any) -> SimArray:
 class XRayBands(PropertyBase[dict[str, Any]]):
     """Measure energy and photon luminosities from xray_band_table or apec_band_table.
 
+    Parameters
+    ----------
+    table : mapping
+        Band coefficients from xray_band_table or apec_band_table.
+    bins : BinND, optional
+        Two Cartesian axes for a map, otherwise sum the whole selection.
+    temperature_field : str, default "temp"
+        Particle temperatures in K.
+    electron_field : str or field, default "ne"
+        Electron number density in cm^-3.
+    hydrogen_field : str or field, default "nH"
+        Hydrogen nucleus number density in cm^-3.
+    metallicity_field : str, optional
+        Metal abundance in solar units, required for metal tables.
+    hardness : pair of str or None
+        Soft and hard band names, default ("soft", "hard"). Disable for a single
+        band.
+
+    Returns
+    -------
+    dict
+        .run(sim).value contains bands keyed by name with luminosity (erg/s),
+        photon_luminosity (1/s), optional brightness maps, and count for the
+        selection or each pixel.
+
+    See Also
+    --------
+    xray_observation : Predict flux and expected detector counts.
+
+    Notes
+    -----
     Generic coefficients are interpolated linearly in log T and optional log n_H.
     APEC uses logarithmic coefficients in log T, linear across a zero endpoint.
     Number densities accept field names or matching GasSpecies.field inputs.
@@ -359,6 +509,21 @@ class XRayBands(PropertyBase[dict[str, Any]]):
     tables with metals. Supply a Cartesian grid for intrinsic brightness
     per steradian. No distance, attenuation, response or dimming is applied.
     Hardness is (hard-soft)/(hard+soft) for the selected pair of band names.
+
+    Sum n_e n_H times the integrated band coefficient times the particle volume
+    mass/rho. Select gas with positive density and temperatures within the table.
+
+    Examples
+    --------
+    Use two gas particles of volume 1 kpc³ each at 10^7 K with ne = nH = 1 cm^-3.
+    Use synthetic coefficients to check the normalization.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import XRayBands, xray_band_table
+    >>> table = xray_band_table([1e6, 1e8], [0.5, 1.5], [[1.0], [9.0]], bands={"soft": (0.5, 1.5)})
+    >>> out = XRayBands(table, hardness=None)(gas)
+    >>> L = out["bands"]["soft"]["luminosity"]
+    >>> np.testing.assert_allclose(L.in_units("erg cm^-3 s^-1 kpc^3"), 10)
     """
 
     signature_name = "pynbodyext.properties.XRayBands"

@@ -383,7 +383,47 @@ def _image_batch(
 def project_grid(
     grid: _Grid, camera: Camera, *, field: str = "values", weight_field: str | None = None
 ) -> dict[str, Any]:
-    """Compute the finite-ray statistics of one scalar field in horizontal, vertical order."""
+    """Compute the finite-ray statistics of one scalar field in horizontal, vertical order.
+
+    Parameters
+    ----------
+    grid : mapping
+        Scalar cell values, axis labels and monotonically increasing edges in kpc.
+    camera : Camera
+        Finite detector and ray geometry in the same physical frame.
+    field : str, optional
+        Scalar grid key, default "values".
+    weight_field : str, optional
+        Aligned nonnegative field for weighted ray statistics.
+
+    Returns
+    -------
+    dict
+        Camera metadata and SimArray maps in horizontal, vertical order.
+        Lengths are kpc. The integral carries field units times kpc.
+
+    See Also
+    --------
+    Camera : Set the detector resolution and depth.
+    pynbodyext.calculate.ProjectionImage : Convert one map to row, column order.
+
+    Notes
+    -----
+    For intersected lengths l_i and piecewise constant values f_i, the
+    line integral is sum(l_i f_i). The mean weights each valid segment
+    by l_i times its optional weight. Inspect coverage and valid_length
+    before interpreting a partial ray. This is a centre-ray estimate.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from pynbody.array import SimArray
+    >>> from pynbodyext.properties import Camera, project_grid
+    >>> grid = dict(axes=("x", "y", "z"), edges=([0, 1], [0, 1], [0, 2]),
+    ...             values=SimArray([[[3.]]], "K"))
+    >>> cam = Camera([0.5, 0.5, 1], [0, 0, 1], 1, 2, 1)
+    >>> np.testing.assert_allclose(project_grid(grid, cam)["integral"], [[6]])
+    """
     return _project_grid(grid, camera, field, weight_field, _RAY_BATCH_SIZE, _native_projection())
 
 

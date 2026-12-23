@@ -49,6 +49,33 @@ def _dissipation(sim: SimSnap, field: str, basis: str) -> np.ndarray:
 class ShockDiagnostics(PropertyBase[dict[str, Any]]):
     """Summarize supplied shock flags and resolved dissipation on selected gas.
 
+    Parameters
+    ----------
+    flag_field : str
+        Simulator shock indicator.
+    frame : str, keyword-only
+        Shared velocity frame label. No shift is applied.
+    mach_field : str, keyword-only, optional
+        Shock Mach number per flagged element.
+    normal_field : str, keyword-only, optional
+        Signed front normals with three components.
+    dissipation_field : str, keyword-only, optional
+        Unit-bearing energy loss field.
+    dissipation_basis : str, keyword-only, optional
+        Power normalization, required with dissipation_field.
+
+    Returns
+    -------
+    dict
+        ``.run(sim).value`` contains the flagged mask, flagged_count and any supplied
+        diagnostics in selection order.
+
+    See Also
+    --------
+    shock_jumps : Test jump conditions on matched states.
+
+    Notes
+    -----
     A positive flag marks a gas element. flagged_count is an element count.
     The Mach field must represent shock strength in the simulator's convention.
     frame records the supplied reference frame without transforming data.
@@ -60,6 +87,14 @@ class ShockDiagnostics(PropertyBase[dict[str, Any]]):
     for power per element. Rates must be unit bearing and nonnegative on
     flagged elements. The result sums only their power, in erg/s. An unknown
     normalization or time unit should be left unspecified to omit the budget.
+
+    Examples
+    --------
+    Use gas with two positive entries in its shock flag field.
+
+    >>> from pynbodyext.properties import ShockDiagnostics
+    >>> out = ShockDiagnostics("shock", frame="box")(gas)
+    >>> assert out["flagged_count"] == 2
     """
 
     signature_name = "pynbodyext.properties.ShockDiagnostics"
@@ -208,6 +243,33 @@ def shock_jumps(
 ) -> dict[str, Any]:
     """Check matched upstream and downstream states for ideal gas jumps.
 
+    Parameters
+    ----------
+    upstream : mapping
+        Gas state before the jump.
+    downstream : mapping
+        Matched gas state after the jump.
+    normal : array-like
+        Nonzero vector from upstream to downstream, shared or per state.
+    frame : str, keyword-only
+        Shared velocity frame label. No shift is applied.
+    gamma : float, keyword-only, default 1.6666666666666667
+        Adiabatic index greater than one.
+    tolerance : float, keyword-only, default 0.1
+        Relative tolerance on the specified numerical checks.
+
+    Returns
+    -------
+    dict
+        Aligned candidate, contact and consistent masks, mach, velocity_drop and
+        shock_speed in the supplied frame (km/s for speeds).
+
+    See Also
+    --------
+    ShockDiagnostics : Read a simulator-provided shock catalogue.
+
+    Notes
+    -----
     Each mapping supplies aligned rho (g/cm³), temp (K), pressure (erg/cm³)
     and vel (km/s, trailing xyz) as arrays or scalars. A normal points from
     upstream to downstream. Give one direction or one per state. frame names
@@ -221,6 +283,17 @@ def shock_jumps(
     ideal, adiabatic, fixed-composition jump ratios and velocity differences.
     tolerance applies to the predicted ratios and to velocity errors relative
     to the predicted normal drop. These checks do not identify distinct shocks.
+
+    Examples
+    --------
+    An ideal stationary front at Mach three has a pressure ratio of eleven.
+
+    >>> from pynbodyext.properties import shock_jumps
+    >>> import numpy as np
+    >>> a = dict(rho=1e-24, pressure=6e-15, temp=100, vel=[3, 0, 0])
+    >>> b = dict(rho=3e-24, pressure=66e-15, temp=1100 / 3, vel=[1, 0, 0])
+    >>> out = shock_jumps(a, b, [1, 0, 0], frame="box")
+    >>> assert out["consistent"] and np.isclose(out["mach"], 3)
     """
     gamma, tolerance = _assumptions(frame, gamma, tolerance)
     a, b = _state(upstream), _state(downstream)
@@ -281,6 +354,33 @@ def _pairs(sim: SimSnap, params: Any) -> tuple[dict[str, np.ndarray], dict[str, 
 class DirectionalShocks(PropertyBase[dict[str, Any]]):
     """Review DirectionalCGM candidates on the same gas selection.
 
+    Parameters
+    ----------
+    source : DirectionalCGM
+        Unfiltered, untransformed boundary detector for this gas sample.
+    frame : str, keyword-only
+        Shared velocity frame label. No shift is applied.
+    pressure_field : str, keyword-only, default p
+        Thermal pressure field in physical units.
+    temperature_field : str, keyword-only, default temp
+        Gas temperature field convertible to K.
+    gamma : float, keyword-only, default 1.6666666666666667
+        Adiabatic index greater than one.
+    tolerance : float, keyword-only, default 0.1
+        Relative tolerance on the specified numerical checks.
+
+    Returns
+    -------
+    dict
+        ``.run(sim).value`` contains candidate_radius in kpc, valid and ideal-gas
+        jump diagnostics per direction.
+
+    See Also
+    --------
+    shock_jumps : Inspect already matched upstream and downstream states.
+
+    Notes
+    -----
     Compare mass-weighted means in the two angular cells bordering each
     voted radius. The assumed normal follows the supplied radial direction
     from lower to higher density. Positive density, thermal pressure and
@@ -288,6 +388,18 @@ class DirectionalShocks(PropertyBase[dict[str, Any]]):
     angular row with valid=False, missing ratios and no classification.
     The tests in shock_jumps assume an ideal gas and a locally planar front.
     No new candidate radii are sought. Apply filters and transforms jointly.
+
+    Examples
+    --------
+    Select uniform gas with physical rho, p, temp and vel at 1 kpc. A single populated
+    shell yields no pair.
+
+    >>> from pynbodyext.properties import DirectionalShocks
+    >>> import numpy as np
+    >>> from pynbodyext.properties import DirectionalCGM
+    >>> source = DirectionalCGM([0, 2, 4], [[1, 0, 0]], [4 * np.pi])
+    >>> out = DirectionalShocks(source, frame="box")(gas)
+    >>> assert not out["valid"].any()
     """
 
     signature_name = "pynbodyext.properties.DirectionalShocks"

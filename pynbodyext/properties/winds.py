@@ -55,6 +55,39 @@ def _quantiles(
 class WindProfile(PropertyBase[dict[str, Any]]):
     """Split each spherical shell into two polar caps and an equatorial belt.
 
+    Parameters
+    ----------
+    radial_edges : sequence or calculator
+        Increasing nonnegative shell edges in position units or labelled lengths.
+    axis : array-like or calculator, keyword-only, default (0.0, 0.0, 1.0)
+        Nonzero polar direction.
+    polar_angle_deg : float, keyword-only, default 45.0
+        Half-angle of each polar cap in degrees.
+    vmin : speed or calculator, keyword-only, default 0.0
+        Minimum radial speed magnitude in velocity units.
+    v200 : speed or calculator, keyword-only, optional
+        Halo speed used for the relative threshold.
+    min_v200 : float, keyword-only, default 0.0
+        Minimum speed in multiples of v200.
+    line_of_sight : array-like, keyword-only, optional
+        Optional direction for projected speeds.
+    hubble_rate : float or quantity, keyword-only, default 0.0
+        Expansion rate, Gyr^-1 for bare values.
+    percentiles : sequence, keyword-only, default (10.0, 50.0, 90.0)
+        Requested percentiles from 0 to 100.
+
+    Returns
+    -------
+    dict
+        ``.run(sim).value`` contains mass_flux in Msol/yr and momentum rates by shell
+        and zone, with a final percentile axis on speed arrays.
+
+    See Also
+    --------
+    RadialTransport : Split a flow by temperature rather than angle.
+
+    Notes
+    -----
     The second output axis is (polar, equatorial). Polar directions lie
     within polar_angle_deg of either pole of axis. Use bare directions or
     a spin calculator in the same frame. Shells include their lower edge
@@ -76,6 +109,15 @@ class WindProfile(PropertyBase[dict[str, Any]]):
     mass_los_velocity and flux_los_velocity projected along that direction
     without changing the selection or weights. Empty rates are zero and
     empty percentiles NaN.
+
+    Examples
+    --------
+    Use centred gas at 1 kpc flowing outwards in both polar and equatorial directions.
+
+    >>> from pynbodyext.properties import WindProfile
+    >>> import numpy as np
+    >>> out = WindProfile(["0 kpc", "2 kpc"])(gas)
+    >>> assert np.all(out["mass_flux"] > 0)
     """
 
     signature_name = "pynbodyext.properties.WindProfile"

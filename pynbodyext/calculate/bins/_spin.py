@@ -42,6 +42,38 @@ def spin_angle_deg(first: ArrayLike, second: ArrayLike) -> float:
     Both inputs must be finite, nonzero real vectors of shape (3,) in the
     same coordinate frame. Magnitudes and units may differ. Opposite spins
     give 180 degrees and invalid directions raise ValueError.
+
+    Parameters
+    ----------
+    first, second : array-like
+        Directed angular momenta of two selections, each with three components.
+
+    Returns
+    -------
+    float
+        Unsigned angular separation in [0, 180] degrees.
+
+    Raises
+    ------
+    ValueError
+        A vector is nonfinite, zero or has the wrong shape.
+
+    See Also
+    --------
+    AngMomVec : Measure the angular momentum of each component.
+    SpinProfile : Retain radius-dependent misalignments.
+
+    Notes
+    -----
+    For unit directions u and v compute atan2(|u × v|, u · v) in degrees.
+    Retain the sign of the dot product to distinguish counter-rotation.
+    Subtract a common centre and bulk velocity before measuring the spins.
+
+    Examples
+    --------
+    >>> from pynbodyext.properties import spin_angle_deg
+    >>> spin_angle_deg([0, 0, 2], [0, 0, -1])
+    180.0
     """
     return float(_angles(_direction(first), _direction(second)))
 

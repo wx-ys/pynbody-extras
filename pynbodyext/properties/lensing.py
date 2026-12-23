@@ -26,10 +26,43 @@ _PREFACTOR = units.c.in_units("km s^-1") ** 2 / (4 * np.pi * units.G.in_units("k
 def lensing_geometry(lens_redshift: float, source_redshift: float, *, cosmology: Any) -> dict[str, Any]:
     """Angular diameter distances and physical critical surface density.
 
+    Parameters
+    ----------
+    lens_redshift : float
+        Redshift of the deflector.
+    source_redshift : float
+        Redshift of the source.
+    cosmology : mapping or SimSnap
+        Flat background with h, omegaM0 and omegaL0.
+
+    Returns
+    -------
+    dict
+        Angular diameter distances in Mpc and sigma_crit in Msol/kpc².
+
+    See Also
+    --------
+    lensing_profile : Apply the critical density to an annular mass distribution.
+
+    Notes
+    -----
     Use a flat matter plus cosmological constant model as in
     observation_geometry. For a foreground or coincident source the
     lensing efficiency is zero, sigma_crit infinite and the effective
     lens-to-source distance zero. The observer is at z=0.
+
+    For a background source, sigma_crit = c² D_s / (4 pi G D_l D_ls) using angular
+    diameter distances.
+
+    Examples
+    --------
+    A foreground source experiences no lensing by the more distant plane.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import lensing_geometry
+    >>> model = dict(h=0.7, omegaM0=0.3, omegaL0=0.7)
+    >>> geo = lensing_geometry(0.4, 0.2, cosmology=model)
+    >>> assert np.isinf(geo["sigma_crit"])
     """
     zl = _positive(lens_redshift, "1", "lens_redshift")
     zs = _scalar(source_redshift, "1", "source_redshift")
@@ -56,10 +89,47 @@ def lensing_geometry(lens_redshift: float, source_redshift: float, *, cosmology:
 def lensing_map(projection: Mapping[str, Any], sigma_crit: Any, *, background: Any = 0.0) -> dict[str, Any]:
     """Convergence of a 2-D ParticleDeposit total mass map.
 
+    Parameters
+    ----------
+    projection : mapping
+        Two-dimensional total mass deposit with a unit-bearing density.
+    sigma_crit : surface density
+        Critical physical density in Msol/kpc². Positive infinity gives zero
+        lensing.
+    background : surface density, default 0
+        Uniform sheet to subtract, in Msol/kpc².
+
+    Returns
+    -------
+    dict
+        Physical surface densities in Msol/kpc² and dimensionless convergence
+        kappa in bin order.
+
+    See Also
+    --------
+    LensingMap : Attach convergence to a projected mass measurement.
+
+    Notes
+    -----
     Select depth, center and orientation upstream. Physical surface density,
     sigma_crit and any uniform background are in Msol/kpc². Conversion
     from comoving positions is handled by ParticleDeposit. A background
     sheet is subtracted before computing kappa. Missing pixels remain NaN.
+
+    Apply kappa = (surface density - background)/sigma_crit after projecting the
+    chosen mass and depth. The example uses unit solar masses with one particle
+    per square kpc.
+
+    Examples
+    --------
+    Use gas at x = 0.5 and 1.5 kpc, y = 0.5 kpc, with opposite z velocities of -10
+    and 10 km/s. The xy bin plan sky has edges [0, 1, 2] and [0, 1] kpc.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import lensing_map, ParticleDeposit
+    >>> mass = ParticleDeposit(sky)(gas)
+    >>> out = lensing_map(mass, 10)
+    >>> np.testing.assert_allclose(out["kappa"], 0.1)
     """
     if "density" not in projection or not units.has_unit(projection["density"]):
         raise ValueError("Supply a total mass deposition with physical density units.")
@@ -98,6 +168,32 @@ def lensing_profile(
 ) -> dict[str, Any]:
     """Annular lensing estimates from projected masses and contiguous edges.
 
+    Parameters
+    ----------
+    edges : array-like
+        Increasing nonnegative annular edges, bare in kpc.
+    annular_mass : array-like
+        One total mass per annulus, bare in Msol.
+    sigma_crit : surface density
+        Critical physical density in Msol/kpc². Positive infinity gives zero
+        lensing.
+    inner_mass : mass, optional
+        Mass within the first edge, bare in Msol.
+    background : surface density, default 0
+        Uniform sheet to subtract, in Msol/kpc².
+
+    Returns
+    -------
+    dict
+        Per-annulus sigma and delta_sigma in Msol/kpc², dimensionless kappa and
+        tangential_shear.
+
+    See Also
+    --------
+    LensingProfile : Measure annular masses from selected particles.
+
+    Notes
+    -----
     Bare inputs use kpc, Msol and Msol/kpc² in physical coordinates.
     At each outer radius R, estimate DeltaSigma as the mean density
     enclosed by R minus the local annular mean. Tangential shear is
@@ -107,6 +203,17 @@ def lensing_profile(
     When the first edge is positive, provide the mass inside that edge
     or leave enclosed quantities undefined. Masses include any uniform
     background sheet, which is removed from both surface densities.
+
+    Examples
+    --------
+    A uniform sheet has nonzero convergence and zero shear.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import lensing_profile
+    >>> r = np.array([0, 1, 2])
+    >>> data = lensing_profile(r, 2 * np.pi * np.diff(r**2), 10)
+    >>> np.testing.assert_allclose(data["kappa"], 0.2)
+    >>> np.testing.assert_allclose(data["tangential_shear"], 0, atol=1e-14)
     """
     radii, _ = _axis(edges, "kpc")
     mass = _array(annular_mass, "annular_mass", "Msol")
@@ -131,7 +238,44 @@ def _freeze(node: Any) -> None:
 
 @PostprocessorBase.dataclass
 class LensingMap(PostprocessorBase[dict[str, Any]]):
-    """Apply lensing_map to a projected mass deposit."""
+    """Apply lensing_map to a projected mass deposit.
+
+    Parameters
+    ----------
+    sigma_crit : surface density
+        Critical physical density in Msol/kpc². Positive infinity gives zero
+        lensing.
+    background : surface density, default 0
+        Uniform sheet to subtract, in Msol/kpc².
+    source : calculator
+        ParticleDeposit of mass onto a physical two-dimensional grid.
+
+    Returns
+    -------
+    dict
+        .run(sim).value contains physical surface densities in Msol/kpc² and
+        dimensionless convergence kappa in bin order.
+
+    See Also
+    --------
+    lensing_geometry : Determine the critical density from redshifts.
+
+    Notes
+    -----
+    Apply kappa = (surface density - background)/sigma_crit after projecting the
+    chosen mass and depth. The example uses unit solar masses with one particle
+    per square kpc.
+
+    Examples
+    --------
+    Use gas at x = 0.5 and 1.5 kpc, y = 0.5 kpc, with opposite z velocities of -10
+    and 10 km/s. The xy bin plan sky has edges [0, 1, 2] and [0, 1] kpc.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import LensingMap, ParticleDeposit
+    >>> node = LensingMap(10, source=ParticleDeposit(sky))
+    >>> np.testing.assert_allclose(node(gas)["kappa"], 0.1)
+    """
 
     signature_name = "pynbodyext.properties.LensingMap"
     sigma_crit: Any
@@ -148,11 +292,48 @@ class LensingMap(PostprocessorBase[dict[str, Any]]):
 class LensingProfile(PropertyBase[dict[str, Any]]):
     """Compute lensing_profile on contiguous Bin1D annuli over rxy.
 
+    Parameters
+    ----------
+    bins : Bin1D
+        Contiguous circular annuli in projected rxy with physical edges in kpc.
+    sigma_crit : surface density
+        Critical physical density in Msol/kpc². Positive infinity gives zero
+        lensing.
+    background : surface density, default 0
+        Uniform sheet to subtract, in Msol/kpc².
+
+    Returns
+    -------
+    dict
+        .run(sim).value contains sigma and delta_sigma in Msol/kpc² plus
+        dimensionless kappa and tangential_shear per annulus.
+
+    See Also
+    --------
+    lensing_profile : Use previously accumulated annular masses.
+
+    Notes
+    -----
     The xy origin sets the lens center. Select the redshift plane,
     viewing direction and full line-of-sight depth on this node or its
     pipeline. Include all mass inside the innermost annulus in that view.
     The inner mass is measured even when the radial axis starts above zero.
     Use lensing_profile for annular data with unknown inner coverage.
+
+    Divide annular mass by annular area and subtract the specified sheet before
+    dividing by sigma_crit. Interpret tangential shear as a contrast with the
+    enclosed mean.
+
+    Examples
+    --------
+    Use two 1 Msol gas particles at (0.5, 0.5, 0.5) and (1.5, 0.5, 0.5) kpc.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import LensingProfile
+    >>> from pynbodyext.calculate import Bin1D
+    >>> annuli = Bin1D("rxy", edges=[0, 1, 2])
+    >>> out = LensingProfile(annuli, 10)(gas)
+    >>> np.testing.assert_allclose(out["kappa"], 1 / (10 * np.pi * np.array([1, 3])))
     """
 
     signature_name = "pynbodyext.properties.LensingProfile"

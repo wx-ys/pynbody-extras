@@ -29,7 +29,57 @@ def _detach(values: Any) -> SimArray:
 
 
 class ProfileData(Measurement):
-    """Coordinates and measured columns only. Edges retain disjoint intervals."""
+    """Detached coordinates and measured columns for a one-dimensional profile.
+
+    Attributes
+    ----------
+    x : SimArray
+        Midpoint of each interval in axis units.
+    lower : SimArray
+        Lower boundary of each interval.
+    upper : SimArray
+        Upper boundary of each interval.
+    columns : dict of SimArray
+        Named unit-bearing scalar curves on the same axis.
+    axis : str or None
+        Physical coordinate name for a string field.
+    provenance : dict
+        Measurement metadata by column name.
+    context : dict
+        Saved cosmological unit conversion factors.
+    y : SimArray
+        Only column, available when exactly one was selected.
+    valid : ndarray of bool
+        Finite coordinate and value pairs for a single curve.
+    gaps : ndarray of bool
+        Whether adjacent intervals fail to touch.
+
+    See Also
+    --------
+    Field1D : Select a measured curve from a grid.
+
+    Notes
+    -----
+    Detaching from a measured field copies coordinates and values into read-only
+    arrays. A single curve supports y and valid. With several aligned columns
+    choose one explicitly from columns. Separate lower and upper boundaries
+    preserve gaps that centres alone cannot reveal.
+
+    Examples
+    --------
+    Use a stellar snapshot sim at x = [0.25, 0.75, 1.5] kpc with y = z = 0.5 kpc
+    and masses [1, 3, 5] Msol.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins import ProfileData, Bin1D
+    >>> x = Bin1D("x", edges=[0, 1, 2])
+    >>> grid = x(sim)
+    >>> profile = grid["mass.sum"].profile
+    >>> assert isinstance(profile, ProfileData)
+    >>> np.testing.assert_allclose(profile.x, [0.5, 1.5])
+    >>> np.testing.assert_allclose(profile.y.in_units("Msol"), [4, 5])
+    >>> assert profile.valid.all() and not profile.gaps.any()
+    """
 
     x: SimArray
     lower: SimArray
@@ -84,7 +134,39 @@ class ProfileData(Measurement):
 
 
 class ProfilePost(Post[ProfileData, T], Generic[T]):
-    """An operation requiring only a detached curve or named profile columns."""
+    """Define a measurement on a detached one-dimensional curve or named profile columns.
+
+    Returns
+    -------
+    object
+        The concrete process method determines the output type. Apply to a
+        ProfileData value directly or bind to a source plan.
+
+    See Also
+    --------
+    ProfileData : Inspect measured columns and interval boundaries.
+
+    Notes
+    -----
+    Declare required column names and compatible physical axes on a named
+    subclass. The operation receives read-only array views. A single curve
+    supports y and valid. Multiple requested columns are available by name.
+
+    Examples
+    --------
+    Use a stellar snapshot sim at x = [0.25, 0.75, 1.5] kpc with y = z = 0.5 kpc
+    and masses [1, 3, 5] Msol.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins.profiles import ProfilePost, Fit
+    >>> from pynbodyext.calculate import Bin1D
+    >>> x = Bin1D("x", edges=[0, 1, 2])
+    >>> grid = x(sim)
+    >>> op = Fit()
+    >>> assert isinstance(op, ProfilePost)
+    >>> fit = op.apply(grid["mass.sum"].profile)
+    >>> np.testing.assert_allclose(fit.slope, 1)
+    """
 
     family = "profile"
     axis: ClassVar[str | tuple[str, ...] | None] = None
@@ -146,6 +228,44 @@ class ProfilePost(Post[ProfileData, T], Generic[T]):
 
 
 class ProfilePlan(BoundPost[ProfileData]):
+    """Bind a one-dimensional profile operation to its upstream calculator.
+
+    Use the profile property of a CurveJob or select named columns from
+    a one-dimensional bin plan. A detached profile retains bin geometry.
+
+    Parameters
+    ----------
+    operation : str
+        Registered operation identifier.
+    version : int
+        Operation version required for replay.
+    _config : tuple
+        Encoded operation settings.
+    source : calculator
+        Upstream calculator, supplied by keyword.
+
+    Returns
+    -------
+    ProfileData
+        Detached coordinates and aligned columns under .run(sim).value.
+
+    See Also
+    --------
+    ProfileData : Inspect stored columns and edges.
+    Fit : Fit one column after applying the validity mask.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> from pynbodyext.calculate import Bin1D
+    >>> sim = pynbody.new(star=3)
+    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+    >>> sim["pos"][:, 0] = [0.5, 1.5, 2.5]
+    >>> sim["mass"][:] = [2., 4., 6.]
+    >>> x = Bin1D("x", 0, 3, 3)
+    >>> profile = x["mass.sum"].profile(sim)
+    >>> assert profile.valid.all()
+    """
     signature_name = "pynbodyext.calculate.ProfilePlan"
 
     @property
@@ -185,13 +305,82 @@ class AsProfile(Post[Any, ProfileData], name="as_profile"):
 
 
 class AbundanceGradientResult(Measurement):
-    """Unweighted log-abundance slope and number of finite midpoints in the fit."""
+    """Unweighted logarithmic abundance slope and count of finite radial samples.
+
+    Attributes
+    ----------
+    fit_count : int
+        Number of finite bin midpoints and abundances included in the fit.
+    gradient_dex_per_kpc : float
+        Slope per physical kpc, NaN if too few points constrain it.
+
+    See Also
+    --------
+    AbundanceGradient : Fit a measured log-abundance profile.
+
+    Notes
+    -----
+    A one-dex change means a factor of ten in the abundance ratio. The estimate
+    uses equal weights per selected bin. Check fit_count before interpreting the
+    slope. The result does not supply a slope uncertainty.
+
+    Examples
+    --------
+    Use a stellar snapshot sim at x = [0.25, 0.75, 1.5] kpc with y = z = 0.5 kpc
+    and masses [1, 3, 5] Msol. Set oxygen mass fractions [0.01, 0.01, 0.1] and
+    hydrogen mass fraction 0.5.
+
+    >>> import numpy as np
+    >>> from pynbodyext.calculate.bins.profiles import AbundanceGradientResult
+    >>> from pynbodyext.calculate import Bin1D
+    >>> rings = Bin1D("rxy", edges=[0, 1, 2])
+    >>> query = rings.queries.abundance("O", "H")
+    >>> profile = rings(sim)[query.log_abundance].profile
+    >>> fit = profile.abundance_gradient()
+    >>> assert isinstance(fit, AbundanceGradientResult)
+    >>> assert fit.fit_count == 2
+    >>> np.testing.assert_allclose(fit.gradient_dex_per_kpc, 1)
+    """
 
     fit_count: int
     gradient_dex_per_kpc: float
 
 
 class FitResult(Measurement):
+    """Report the coefficients and usable samples of a linear profile fit.
+
+    Attributes
+    ----------
+    slope : SimArray
+        Change in the ordinate per physical unit of the abscissa.
+    intercept : SimArray
+        Ordinate at zero in physical ordinate units.
+    mask : ndarray of bool
+        Finite input pairs, in profile order.
+    status : str
+        "ok" for a finite slope, "insufficient_data" otherwise.
+
+    See Also
+    --------
+    Fit : Fit a single detached column with equal weights.
+
+    Notes
+    -----
+    The predicted ordinate is slope * x + intercept. The mask records
+    the input pairs even when the coefficients are undefined.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> from pynbodyext.calculate import Bin1D
+    >>> sim = pynbody.new(star=3)
+    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+    >>> sim["pos"][:, 0] = [0.5, 1.5, 2.5]
+    >>> sim["mass"][:] = [2., 4., 6.]
+    >>> x = Bin1D("x", 0, 3, 3)
+    >>> fit = x["mass.sum"].profile.fit()(sim)
+    >>> assert fit.status == "ok" and fit.mask.sum() == 3
+    """
     slope: SimArray
     intercept: SimArray
     mask: np.ndarray
@@ -200,6 +389,45 @@ class FitResult(Measurement):
 
 @dataclass(frozen=True)
 class Fit(ProfilePost[FitResult], name="fit"):
+    """Fit one detached real-valued profile with equal weights at finite bin centres.
+
+    Select one curve. The fit uses the current bin centres, with no interpolation
+    through missing samples or weighting by bin width.
+
+    Parameters
+    ----------
+    model : str, optional
+        Only "linear" is supported.
+
+    Returns
+    -------
+    FitResult
+        Slope, intercept, validity mask and status, from apply(profile) or a bound plan.
+
+    See Also
+    --------
+    ProfilePlan : Attach a fit to a selected field before evaluation.
+    FitResult : Inspect status before using the fitted coefficients.
+
+    Notes
+    -----
+    For valid coordinates x and y, a = sum((x-x̄)(y-ȳ))/sum((x-x̄)²)
+    and b = ȳ - a x̄. Convert to physical units using the profile context.
+    A nonfinite slope yields status "insufficient_data".
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> from pynbodyext.calculate import Bin1D
+    >>> sim = pynbody.new(star=3)
+    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+    >>> sim["pos"][:, 0] = [0.5, 1.5, 2.5]
+    >>> sim["mass"][:] = [2., 4., 6.]
+    >>> x = Bin1D("x", 0, 3, 3)
+    >>> from pynbodyext.calculate import Fit
+    >>> fit = Fit().apply(x(sim)["mass.sum"].profile)
+    >>> assert fit.status == "ok" and abs(float(fit.slope) - 2) < 1e-10
+    """
     model: str = "linear"
 
     def __post_init__(self) -> None:

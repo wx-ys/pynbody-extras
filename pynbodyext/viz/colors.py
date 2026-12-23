@@ -39,7 +39,42 @@ def _bounds(values: np.ndarray, scale: str, percentiles: tuple[float, float]) ->
 def color_limits(
     first: ImageData, *others: ImageData, scale: str = "linear", percentiles: tuple[float, float] = (1, 99)
 ) -> tuple[float, float]:
-    """Fit finite pixel percentiles over any number of maps, in the first map's units."""
+    """Fit finite pixel percentiles over any number of maps, in the first map's units.
+
+    Parameters
+    ----------
+    first : ImageData
+        Reference map whose units define the output scale.
+    *others : ImageData
+        Further maps convertible to the first map's units.
+    scale : {"linear", "symmetric", "log"}
+        Rule for sample inclusion and symmetry.
+    percentiles : pair of float
+        Increasing lower and upper percentiles between 0 and 100.
+
+    Returns
+    -------
+    tuple of float
+        Increasing lower and upper bounds in reference units.
+
+    See Also
+    --------
+    pynbodyext.viz.panels : Display maps with a common scale.
+
+    Notes
+    -----
+    Pool finite pixels, giving each pixel equal weight. A log scale excludes
+    nonpositive pixels. For a symmetric scale use ±max(|low|, |high|),
+    with unit radius at zero. Constant ranges receive padding.
+    An empty valid sample raises ValueError.
+
+    Examples
+    --------
+    >>> from pynbodyext.imaging.image import as_image
+    >>> from pynbodyext.viz import color_limits
+    >>> color_limits(as_image([[-4.0, 2.0], [1.0, 0.0]]), scale="symmetric", percentiles=(0, 100))
+    (-4.0, 4.0)
+    """
     if not all(isinstance(m, ImageData) for m in (first, *others)):
         raise TypeError("Supply measured ImageData maps.")
     values = first.data.ravel()
@@ -74,7 +109,43 @@ def _label(image: ImageData, axis: str) -> str:
 
 @dataclass(frozen=True, eq=False)
 class Bivariate:
-    """Display-only RGBA pixels and their two physical coordinate scales."""
+    """Display-only RGBA pixels and their two physical coordinate scales.
+
+    Attributes
+    ----------
+    x : ImageData
+        Intensity input in [y, x] image order, retaining physical units.
+    y : ImageData
+        Registered hue input, sharing x's detector shape and physical edges.
+    xnorm : Normalize
+        Mapping from physical coordinates to clipped palette coordinates.
+    ynorm : Normalize
+        Mapping from physical coordinates to clipped palette coordinates.
+    palette : ndarray
+        Colour table ordered by normalized y then x with four channels.
+    rgba : ndarray
+        Display intensities and alpha in (ny, nx, 4) order.
+
+    See Also
+    --------
+    bivariate : Build this display from two registered measurements.
+
+    Notes
+    -----
+    Use the original maps for physical measurements. Lookup and clipping can assign
+    many distinct pairs the same colour. Jointly invalid pixels are transparent.
+
+    Examples
+    --------
+    Map two pixels with one missing intensity.
+
+    >>> from pynbodyext import viz
+    >>> import numpy as np
+    >>> x = viz.image([[1.0, np.nan]])
+    >>> y = viz.image([[1.0, 3.0]])
+    >>> pair = viz.bivariate(x, y, xlim=(0, 2), ylim=(0, 4))
+    >>> assert pair.rgba[0, 1, 3] == 0 and y.data[0, 1] == 3
+    """
 
     x: ImageData
     y: ImageData
@@ -120,7 +191,53 @@ def bivariate(
     ylim: tuple[float, float] | None = None,
     percentiles: tuple[float, float] = (1, 99),
 ) -> Bivariate:
-    """Map x to intensity and y to hue or supply a [y, x, RGB(A)] colour table."""
+    """Map x to intensity and y to hue or supply a [y, x, RGB(A)] colour table.
+
+    Parameters
+    ----------
+    x : ImageData
+        Intensity input in [y, x] image order, retaining physical units.
+    y : ImageData
+        Registered hue input, sharing x's detector shape and physical edges.
+    cmap : str or array_like, default 'coolwarm'
+        Matplotlib map or [y, x, 3 or 4] lookup table in [0, 1].
+    xscale : str, default 'linear'
+        Choose linear, symmetric about zero or positive-only log scaling.
+    yscale : str, default 'linear'
+        Choose linear, symmetric about zero or positive-only log scaling.
+    xlim : tuple[float, float] | None, optional
+        Fixed increasing limits in the corresponding field units.
+    ylim : tuple[float, float] | None, optional
+        Fixed increasing limits in the corresponding field units.
+    percentiles : tuple[float, float], default (1, 99)
+        Lower and upper percentages for automatic bounds.
+
+    Returns
+    -------
+    Bivariate
+        Source maps, Matplotlib normalizations, palette and display RGBA array.
+
+    See Also
+    --------
+    color_limits : Choose consistent display bounds across images.
+
+    Notes
+    -----
+    Use finite pixel pairs for both scales. Log axes additionally exclude
+    nonpositive values. Invalid pairs stay transparent. With a named palette y
+    selects hue and x scales RGB intensity from 0.08 to 1.
+
+    Examples
+    --------
+    Use equal hue at two opposite ends of the intensity scale.
+
+    >>> from pynbodyext import viz
+    >>> import numpy as np
+    >>> x = viz.image([[0.0, 1.0]])
+    >>> y = viz.image([[1.0, 1.0]])
+    >>> p = viz.bivariate(x, y, xlim=(0, 1), ylim=(0, 2))
+    >>> assert np.allclose(p.rgba[0, 0, :3], 0.08 * p.rgba[0, 1, :3])
+    """
     if not isinstance(x, ImageData) or not isinstance(y, ImageData) or x.shape != y.shape:
         raise ValueError("Choose two ImageData maps of equal shape.")
     check_edges(y, (x.x_edges, x.y_edges), (x.x_units, x.y_units), x.conversion_context)
