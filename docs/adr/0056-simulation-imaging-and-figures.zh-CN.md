@@ -2,8 +2,9 @@
 
 [English](0056-simulation-imaging-and-figures.md) · [SPIKE-0007](../work/SPIKE-0007/zh-CN.md) · [验证记录](../work/SPIKE-0007/handoff.md) · [议题 #118](https://github.com/wx-ys/pynbody-extras/issues/118)
 
-**架构决策草案，待人工评审 · 2026-12-23。** 本次不改运行时行为。
-实施前需要确认分层顺序、唯一一条延迟绘图导入和像素坐标约定。标有“拟议”的接口尚未实现。
+**已接受 · 2026-12-23**，实施见 [FEAT-0068](../work/FEAT-0068/zh-CN.md)。
+维护者同意分层顺序、唯一一条延迟绘图导入和像素坐标约定。开发期允许移除旧实现子模块路径。
+保留常用包级导出和测量身份。历史 Python pickle 和已迁移文件的旧导入路径不保证兼容。
 
 ## 决策
 
@@ -162,13 +163,12 @@ util  <  imaging  <  plot  <  calculate  <  properties  <  …  <  viz
 `plot` 和 `imaging` 禁止在运行时导入 `calculate` 或 `viz`，函数内部导入也算。
 把数值实现直接移到 `viz` 会颠倒上述依赖。
 
-**一处兼容决策需要评审。** 现有代码无需预先导入 `plot` 就能绘制分箱图像。
+**绘图兼容性。** 现有代码无需预先导入 `plot` 就能绘制分箱图像。
 建议把带类型的轻量显示方法和已注册的 `DisplayOps` 放入 `imaging._display`，
 仅允许该模块在显式绘制、颜色映射或合成时延迟导入 `plot._adapters`。
 `AdaptiveMap.display`、`ProcessOps.compose`、`RenderResult.draw` 和传递函数色名解析也走这唯一入口。
 纯数值归一化、`repr` 和 RGB 三元组回放保持独立。在[分层契约](../../tests/test_package_layers_contract.py)
 中逐条记录并验证该导入及产生的延迟循环。禁止启动时导入、按包整体豁免或用字符串动态导入绕过检查。
-若评审不接受这条依赖，保留图像类型的现有归属，另行讨论兼容方案。
 仅在用户先导入 `plot` 时注册绘图能力会破坏旧调用。
 
 当前导入 `calculate` 不加载 Matplotlib，导入 `viz` 会加载 Matplotlib，但不会加载 pyplot 和 SQLAlchemy。
@@ -184,7 +184,7 @@ util  <  imaging  <  plot  <  calculate  <  properties  <  …  <  viz
 2. **先提取绘图功能。** 让现有面板委托新的布局和色标代码，验证归一化对象、已有坐标轴、
    非均匀边界和分片点击结果不变。重画时一旦追踪射线就让测试失败。插图和分组色标单独提交。
 3. **先移图像值，再移体渲染内核。** 首次迁移时声明 `imaging` 层和精确许可的导入边。
-   旧模块保留真实文件，重新导出相同对象。测试 `__all__`、模块路径、类型提示、插件注册、
+   保留 `plot.image` 和 `plot.volume` 的包级名称，重新导出相同对象。测试 `__all__`、类型提示、插件注册、
    原生与回退分派。实现扫描及替换内核的测试要指向新定义，防止覆盖丢失。
 4. **切换其余计算器和入口导入。** 比较直接求值、绑定、分片和恢复结果。
    保留 `signature_name`、Post 标识与版本、相机配方元组、View 字典以及 `view_v1` 内的标量 v1 和矢量 v2。
@@ -210,7 +210,7 @@ util  <  imaging  <  plot  <  calculate  <  properties  <  …  <  viz
 再增加一套字段缓存会与 Calculator 的复用机制重叠。动态注入标注方法会削弱类型提示。
 万能的 `render(method=...)` 会掩盖粒子、核与射线段的取样差异。因此保留各条测量路径，共用实测图像接口。
 
-若通过，本决策将调整 [ADR-033](0033-bin-measurements-and-posts.md)、
+本决策调整 [ADR-033](0033-bin-measurements-and-posts.md)、
 [ADR-039](0039-cartesian-volume-rendering.md) 和 [ADR-044](0044-volume-posts-and-multiband.md)
 中的数值实现归属。继续遵循[场景边界](0045-visualization-and-field-storage.md)、
 [共用射线](0046-shared-rays-and-camera-time.md)和[交互观测规则](0055-interactive-observations.md)。

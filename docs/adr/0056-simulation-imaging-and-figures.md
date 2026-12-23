@@ -2,9 +2,11 @@
 
 [简体中文](0056-simulation-imaging-and-figures.zh-CN.md) · [SPIKE-0007](../work/SPIKE-0007/en.md) · [Evidence](../work/SPIKE-0007/handoff.md) · [Issue #118](https://github.com/wx-ys/pynbody-extras/issues/118)
 
-**Draft for human review · 2026-12-23.** This proposal changes no runtime behaviour.
-Review the layer order, the single deferred display import and the pixel convention
-before implementing them. Names marked *proposed* are design sketches.
+**Accepted · 2026-12-23** for [FEAT-0068](../work/FEAT-0068/en.md).
+The maintainer approved the layer order, the single deferred display import
+and the pixel convention. During development the old implementation submodule
+paths may be removed. Preserve useful package exports and measurement identities.
+Historical Python pickles or imports of relocated files have no compatibility guarantee.
 
 ## Decision
 
@@ -183,7 +185,7 @@ Preserve the internal [calculator order](../../tests/test_layering_contract.py).
 import counts. Moving numerical work directly into `viz` would reverse these
 dependencies.
 
-**One compatibility decision needs review.** Existing code can draw a binned
+**Display compatibility.** Existing code can draw a binned
 image without importing `plot` first. Keep lightweight typed display methods
 and the registered `DisplayOps` in `imaging._display`. Allow exactly one deferred
 edge from there to `plot._adapters` for explicit drawing, colour mapping or
@@ -191,9 +193,8 @@ composition. Route `AdaptiveMap.display`, `ProcessOps.compose`, `RenderResult.dr
 and named transfer colour resolution through it too. Numerical normalization,
 `repr` and RGB triple replay stay independent. Test and record that edge and
 all resulting deferred cycles in the [layer contract](../../tests/test_package_layers_contract.py).
-No eager edge, package-wide exemption or dynamic import by string. If the edge
-is declined, retain the existing public image owner until a separate compatibility
-decision. Registration only when users first import `plot` would break old calls.
+No eager edge, package-wide exemption or dynamic import by string. Registration
+only when users first import `plot` would break old calls.
 
 Today `calculate` imports without Matplotlib, while `viz` loads Matplotlib but
 leaves pyplot and SQLAlchemy unloaded. The target is that importing `viz` and
@@ -215,8 +216,8 @@ external `ImagePost` subclasses.
    edges and tile clicks. Fail a redraw test on any new ray. Add insets and
    grouped scales in separate changes.
 3. **Move image values, then volume kernels.** Declare `imaging` and the exact
-   permitted edge with the first move. Keep legacy modules as real re-exports
-   of identical objects. Test `__all__`, module paths, type hints, plugin
+   permitted edge with the first move. Keep `plot.image` and `plot.volume` as
+   package-level exports of identical objects. Test `__all__`, type hints, plugin
    registration and both native and fallback dispatch. Point implementation
    scans and kernel patches at the actual new owners so tests still exercise them.
 4. **Switch remaining calculator and facade imports.** Compare direct, bound, tiled and
@@ -251,7 +252,7 @@ methods would obscure typed panel APIs. A universal `render(method=...)` would
 hide the different support of particles, kernels and ray segments. Keep the
 existing paths and share their measured output.
 
-If accepted, this revises where numerical code lives in [ADR-033](0033-bin-measurements-and-posts.md),
+This revises where numerical code lives in [ADR-033](0033-bin-measurements-and-posts.md),
 [ADR-039](0039-cartesian-volume-rendering.md) and [ADR-044](0044-volume-posts-and-multiband.md).
 Preserve the [scene boundary](0045-visualization-and-field-storage.md),
 [shared traversal](0046-shared-rays-and-camera-time.md) and
