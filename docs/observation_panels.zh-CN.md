@@ -2,7 +2,7 @@
 
 [English](observation_panels.md) · [可视化指南](../pynbodyext/viz/README.zh-CN.md) · [探测器物理](volume_rendering.zh-CN.md)
 
-`viz.panels` 绘制已测得的标量图。通过返回的 `PanelGrid` 可访问画布，也可用面板 ID 取得对应的 `Panel`。选择已有字段、修改配色或叠加标注都不会改变观测结果和计算签名。查询射线需要原始实测体数据，只追踪选中的视线。
+`viz.panels` 绘制已测得的标量图以及 RGB 或 RGBA 图像。通过返回的 `PanelGrid` 可访问画布，也可用面板 ID 取得对应的 `Panel`。选择已有字段、修改配色或叠加标注都不会改变观测结果和计算签名。查询射线需要原始实测体数据，只追踪选中的视线。
 
 ## 绘制旋转盘并检查一列气体
 
@@ -123,9 +123,58 @@ assert custom.colorbars["column"].ax is cax
 也可传入 `axes={"column": image_ax, "bar": cax}` 和 `cbar_axes={"column": "bar"}`。
 使用 `axes` 时，在创建 Matplotlib 画布时设置尺寸和间距。
 
+## 连接标量图与 RGB 局部放大图
+
+下面用同一个合成星系盘生成面密度图和彩色图。右侧面板放大中心 8 kpc 的区域。
+两个方框在探测器坐标中标出同一块边长为 6 kpc 的正方形。
+
+```python
+import numpy as np
+from pynbodyext import viz
+
+sky_y, sky_x = np.mgrid[-32:32, -32:32] + 0.5
+light = np.exp(-(sky_x / 13)**2 - (sky_y / 8)**2)
+rgb = np.dstack((light, light**2, np.sqrt(light)))
+geometry = {"extent": (-8, 8, -8, 8), "x_units": "kpc", "y_units": "kpc"}
+zoom = viz.panels(
+    {
+        "wide": viz.ImageData(100 * light, units="Msol pc^-2", **geometry),
+        "detail": viz.RGBImage(rgb, **geometry),
+    },
+    mosaic=[["wide", "detail"], ["bar", "."]],
+    gridspec_kw={"height_ratios": [1, 0.06]},
+    styles={"wide": "magma"}, cbar_axes={"wide": "bar"}, figsize=(9, 5),
+)
+zoom["detail"].ax.set(xlim=(-4, 4), ylim=(-4, 4))
+zoom["detail"].contour("wide", levels=[60], colors="white", linewidths=0.8)
+roi = (-3, 3, -3, 3)
+outer = zoom["wide"].box(roi, edgecolor="deepskyblue")
+inner = zoom["detail"].box(roi, edgecolor="deepskyblue")
+lines = zoom.connect(outer, inner, color="deepskyblue", linewidth=1)
+assert len(lines) == 2 and set(zoom.colorbars) == {"wide"}
+zoom.figure.canvas.draw()
+```
+
+`viz.RGBImage` 接收均匀网格上已确定的显示颜色。数组形状为 `(ny, nx, 3)` 或
+`(ny, nx, 4)`，各通道（包括透明度）使用 `uint8` 或 `[0, 1]` 内的有限浮点数。
+使用共动坐标时，随轴单位一起传入快照的 `conversion_context`。RGB 面板支持文字、
+比例尺和 `inset` 局部放大。白色等值线取自对齐的标量图。只有标量图参与色标拟合并显示色条。`styles`、`units`、
+`scale_groups` 和 `cbar_axes` 中只填写标量面板的 ID。`shared=True` 也只作用于标量图。
+
+`grid.connect(first, second)` 接收同一布局中两个不同坐标轴上的标记。
+传入两个方框时自动连接相向的角点（`mode="corners"`），传入两个 `aperture` 圆时
+自动绘制两条外公切线（`mode="tangent"`）。重绘画布时连线会跟随标记。
+可传入 Matplotlib `ConnectionPatch` 的选项，例如用 `arrowstyle="->"` 添加箭头。
+对返回的两个绘图对象分别调用 `line.remove()` 即可移除连线。
+
+两个标记的对应关系由绘图者指定。若面板采用不同视角，需要在各自的探测器坐标中确定标记范围。
+连线本身无法证明两幅图已经空间配准。只有选中的图像都来自同一相机时才传入统一的 `camera=`。
+在[六面板放大示例](../examples/zoom_panels.py)中，前五幅图使用模拟盒坐标，
+中心星系的正面图使用以 kpc 为单位的局部坐标。直接裁剪星系群图像会保留原来的视角。
+
 ## 在同一视场分区显示多个物理量
 
-`mosaic` 排布独立坐标轴，`viz.partition` 在同一个坐标轴上为每个像素指定显示的字段。
+`mosaic` 排布独立坐标轴，`viz.partition` 在同一个坐标轴上为每个像素指定显示的标量场。
 下面在中心显示温度，外围显示气体面密度。两个图层都复用前面旋转盘的观测结果，
 改变分区边界不会改动实测数组。
 
@@ -206,7 +255,7 @@ assert bar.mappable is temperature.artist
 
 ## 在统一单位下比较字段
 
-对可直接比较的物理量使用同一种样式并指定 `shared=True`。未指定 `unit` 时，沿用第一张图的单位。共享色条按所有显示字段转换后的数值确定范围。对数归一化在自动确定上下限时只取有限正数。缺失单位与显式单位不能混用。
+对可直接比较的物理量使用同一种样式并指定 `shared=True`。未指定 `unit` 时，沿用第一张标量图的单位。共享色条按所有显示的标量字段转换后的数值确定范围。对数归一化在自动确定上下限时只取有限正数。缺失单位与显式单位不能混用。
 
 ```python
 a = viz.ImageData(np.array([[10., 20.], [40., 30.]]), units="km s^-1")

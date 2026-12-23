@@ -2,8 +2,8 @@
 
 [English](README.md) · [包导航](../README.zh-CN.md) · [数值成像](../imaging/README.zh-CN.md) · [维护指引](AGENTS.zh-CN.md)
 
-单图用 [image.display.draw()](image/README.zh-CN.md) 按像素边界选择绘图方式。
-多幅已测量的图只需传入以名称为键的 `ImageData`，调用 [plot.panels.draw](panels/layout.py)。
+单幅标量图用 [image.display.draw()](image/README.zh-CN.md) 按像素边界选择绘图方式。
+[plot.panels.draw](panels/layout.py) 接收按名称组织的 `ImageData` 标量图和 `RGBImage` 彩色图，可在同一布局中混排。
 要通过相机配准或标注三维位置，可把观测结果或瓦片窗口交给 [viz.panels](../viz/README.zh-CN.md)。
 
 要在**同一坐标轴上**对照多个配准后的场，可用
@@ -49,6 +49,47 @@ assert child.artist.norm is panel.artist.norm
 grid.figure.canvas.draw()
 ```
 
+## 在已有坐标轴上连接两个圆孔径
+
+左侧面板显示标量图，右侧面板在合成的 RGBA 彩图上放大同一个中心区域。
+两个坐标轴都用 kpc，两个圆的实际半径均为 1 kpc，在纸面上显示的大小则不同。
+
+```python
+import numpy as np
+import matplotlib.pyplot as plt
+from pynbodyext.imaging.image import ImageData
+from pynbodyext.plot.panels import RGBImage, draw
+
+y, x = np.mgrid[-40:40, -40:40] + 0.5
+flux = np.exp(-(x*x + y*y) / 180)
+rgba = np.dstack((flux, flux**2, np.sqrt(flux), np.ones_like(flux)))
+frame = {"extent": (-4, 4, -4, 4), "x_units": "kpc", "y_units": "kpc"}
+fig, (left, right) = plt.subplots(1, 2, figsize=(8, 4), layout="constrained")
+right.set(xlim=(-2, 2), ylim=(-2, 2))
+pair = draw(
+    {
+        "flux": ImageData(flux, **frame),
+        "colour": RGBImage(np.round(255 * rgba).astype(np.uint8), **frame),
+    },
+    axes={"flux": left, "colour": right}, colorbar=False,
+)
+first = pair["flux"].aperture("1 kpc", edgecolor="orange")
+second = pair["colour"].aperture("1 kpc", edgecolor="orange")
+links = pair.connect(first, second, mode="tangent", color="orange", linewidth=1)
+pair["colour"].scalebar("1 kpc")
+fig.canvas.draw()
+```
+
+`connect` 自动为两个圆绘制外公切线，为两个 `box` 矩形连接相向的角点。
+两个标记必须位于同一布局的不同坐标轴上。返回的两条连线随重绘更新，
+可分别调用 `remove()` 移除。若要连接不同视角下的同一目标，
+请先在各个投影中分别定位。参见 [zoom_panels.py](../../examples/zoom_panels.py)。
+
+`RGBImage` 接收均匀采样的 `(ny, nx, 3)` 或 `(ny, nx, 4)` 数组，
+支持 `uint8` 或 `[0, 1]` 内的有限浮点数，可用于规则网格、`mosaic` 或 `axes`。
+图像直接使用传入的颜色。`styles`、`units`、`scale_groups` 和 `cbar_axes`
+只用于标量图。RGB 面板同样可以添加标注，或用 `inset` 放大已有像素。
+
 ## 在拼图下方放置共享色条
 
 沿用上面的 `images`。左侧全图跨两行，右侧两图对比同一区域卷积前后的结果。
@@ -77,7 +118,7 @@ detail.figure.canvas.draw()
 | --- | --- |
 | 排布面板 | 规则网格用 `ncols`，矩形跨格用 `mosaic`，拼图中用 `"."` 留白。两种布局都可以设置 `figsize` 和 `gridspec_kw`。 |
 | 重复展示同一个场或指定坐标轴 | 用 `fields={"left": "raw", "right": "raw"}` 分配不同面板名。已有同一张图中的坐标轴时，用 `axes={"left": ax1, "right": ax2}`，此时省略 `ncols`、`mosaic`、`figsize` 和 `gridspec_kw`。 |
-| 对比多种物理量 | [色标分组](panels/scales.py)使用面板名。按面板名设置 `styles` 和 `units`，每组指定一次即可。未分组的面板使用独立色标。用 `shared=True` 让所有面板共用一个色标。共用色标无法证明各图已经空间配准。 |
+| 对比多种物理量 | [色标分组](panels/scales.py)使用标量面板名。按面板名设置 `styles` 和 `units`，每组指定一次即可。未分组的标量面板使用独立色标。用 `shared=True` 让所有标量面板共用一个色标。共用色标无法证明各图已经空间配准。 |
 | 添加注记 | [面板图层](panels/layers.py)中 `text` 的坐标可用 `"axes"` 或 `"figure"` 相对位置、`"data"` 数据坐标、`"pixel"` 像素索引 `(x, y)`。绘制物理圆孔径和比例尺要求两轴使用相同的长度单位。 |
 | 放大已有像素 | [inset](panels/insets.py) 接收父图数据坐标下的 `(xmin, xmax, ymin, ymax)`。`bounds` 为相对父坐标轴的 `(左边距, 下边距, 宽度, 高度)`。如需复用同一张图中已有的独立坐标轴，传入 `ax=`。 |
 | 重新测量细节 | 正交观测可在同一场景上执行 `detail = scene.observe(request.subview(roi, resolution=(400, 200)))`。再把 `detail=detail` 传给 `viz.panels` 面板的 `inset`。指示框使用父图范围，细节图使用自己的局部坐标。 |

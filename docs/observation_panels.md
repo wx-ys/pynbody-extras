@@ -2,7 +2,7 @@
 
 [简体中文](observation_panels.zh-CN.md) · [Visualization guide](../pynbodyext/viz/README.md) · [Detector physics](volume_rendering.md)
 
-`viz.panels` draws scalar maps that have already been measured. The returned `PanelGrid` gives access to the figure and a `Panel` for each panel ID. Selecting an existing field, changing colours or adding annotations leaves the observation and calculator signature unchanged. A ray query needs the original measured volume and traces just the selected sightline.
+`viz.panels` draws measured scalar maps and RGB or RGBA images. The returned `PanelGrid` gives access to the figure and a `Panel` for each panel ID. Selecting an existing field, changing colours or adding annotations leaves the observation and calculator signature unchanged. A ray query needs the original measured volume and traces just the selected sightline.
 
 ## Draw a rotating disc and inspect a gas column
 
@@ -131,10 +131,65 @@ Alternatively, pass `axes={"column": image_ax, "bar": cax}` and
 `cbar_axes={"column": "bar"}`. With `axes`, set figure size and spacing when
 creating the Matplotlib figure.
 
+## Connect a scalar map to an RGB detail
+
+This example uses the same synthetic disc for a surface density map and
+a colour image. The right panel magnifies the central 8 kpc. The two boxes
+mark the same 6 kpc square in detector coordinates.
+
+```python
+import numpy as np
+from pynbodyext import viz
+
+sky_y, sky_x = np.mgrid[-32:32, -32:32] + 0.5
+light = np.exp(-(sky_x / 13)**2 - (sky_y / 8)**2)
+rgb = np.dstack((light, light**2, np.sqrt(light)))
+geometry = {"extent": (-8, 8, -8, 8), "x_units": "kpc", "y_units": "kpc"}
+zoom = viz.panels(
+    {
+        "wide": viz.ImageData(100 * light, units="Msol pc^-2", **geometry),
+        "detail": viz.RGBImage(rgb, **geometry),
+    },
+    mosaic=[["wide", "detail"], ["bar", "."]],
+    gridspec_kw={"height_ratios": [1, 0.06]},
+    styles={"wide": "magma"}, cbar_axes={"wide": "bar"}, figsize=(9, 5),
+)
+zoom["detail"].ax.set(xlim=(-4, 4), ylim=(-4, 4))
+zoom["detail"].contour("wide", levels=[60], colors="white", linewidths=0.8)
+roi = (-3, 3, -3, 3)
+outer = zoom["wide"].box(roi, edgecolor="deepskyblue")
+inner = zoom["detail"].box(roi, edgecolor="deepskyblue")
+lines = zoom.connect(outer, inner, color="deepskyblue", linewidth=1)
+assert len(lines) == 2 and set(zoom.colorbars) == {"wide"}
+zoom.figure.canvas.draw()
+```
+
+Pass display colours on a uniform grid to `viz.RGBImage`. Give it an array
+of shape `(ny, nx, 3)` or `(ny, nx, 4)` with `uint8` channels or finite
+floating-point channels in `[0, 1]`, including alpha. For comoving axes,
+pass the snapshot's `conversion_context` with the axis units. RGB panels
+support text, scale bars and `inset`. The white contour comes from the aligned
+scalar map. Only scalar maps participate in colour fitting, `shared=True` and
+colour bars. Use scalar IDs in `styles`, `units`, `scale_groups` and `cbar_axes`.
+
+`grid.connect(first, second)` takes two marks on different axes of the same
+grid. For two boxes it joins facing corners (`mode="corners"`). For two
+circles from `aperture` it draws their common external tangents
+(`mode="tangent"`). The lines follow the marks when the figure is redrawn.
+Pass Matplotlib `ConnectionPatch` options such as `arrowstyle="->"` to
+add arrowheads. Call `line.remove()` on each returned artist to remove them.
+
+The marks specify the correspondence. For different projections, determine
+each footprint in its own detector coordinates. The lines alone establish no
+spatial registration. Pass `camera=` only when all selected maps share that
+camera. In the six-panel [zoom example](../examples/zoom_panels.py), the
+first five maps use box coordinates. The face-on galaxy has its own local
+frame in kpc. A crop of the group image would preserve the original view.
+
 ## Show several fields on one detector
 
 Use `mosaic` to arrange independent axes. Use `viz.partition` to choose which
-field appears at each pixel of one axes. Here the centre shows temperature
+scalar field appears at each pixel of one axes. Here the centre shows temperature
 and the surrounding region shows gas surface density. Both layers reuse the
 disc observation. Changing the boundary leaves the measured arrays intact.
 
@@ -223,7 +278,7 @@ For an existing scalar artist from `ax.imshow`, use
 
 ## Compare fields in a common unit
 
-Use one style and `shared=True` for comparable fields. The first map determines the unit unless you set `unit`. A shared bar uses the converted values of all displayed fields. A logarithmic normalization uses only finite positive values when deriving limits. Missing and explicit units cannot be mixed.
+Use one style and `shared=True` for comparable fields. The first scalar map determines the unit unless you set `unit`. A shared bar uses the converted values of all displayed scalar fields. A logarithmic normalization uses only finite positive values when deriving limits. Missing and explicit units cannot be mixed.
 
 ```python
 a = viz.ImageData(np.array([[10., 20.], [40., 30.]]), units="km s^-1")

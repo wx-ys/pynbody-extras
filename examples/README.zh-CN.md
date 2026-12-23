@@ -66,6 +66,29 @@ uv run --no-sync python examples/box_plot.py --snapshot output/snapdir_099/snap_
 uv run --no-sync python examples/partition_layouts.py --bundle .cache/partition/maps.npz --output .cache/partition/compare.png
 ```
 
+## 从模拟盒逐级放大到中心星系
+
+[zoom_panels.py](zoom_panels.py) 用一张 3 × 4 的 `mosaic` 排布四张面密度标量图
+和两张已着色的恒星光图，只对标量图拟合对数色标。`grid.connect` 连接橙色选框
+相对边上的角点，并绘制两个白色暗物质晕圆圈的外公切线。默认运行时使用合成
+数据和示意质量标注。
+
+```sh
+uv run --no-sync python examples/zoom_panels.py --output .cache/zoom/panels.png
+```
+
+使用 TNG50 局部加密模拟快照时，请先核对[测量脚本](_zoom_maps.py)中的盒坐标平移量
+和目标选区。橙框标出选取的长方体。更宽的 5 cMpc/h 视场以更细的采样间距重新投影同一
+薄层。晕半径对应宇宙平均物质密度的 200 倍。星系群面板标注该半径八分之一以内的
+恒星质量、气体质量和黑洞粒子动力学质量。无尘 I/V/U 恒星光图排除形成尺度因子非正的
+风粒子。50 物理 kpc 的视场沿中心 5 物理 kpc 内各粒子单位角动量的平均方向正视，
+优先使用气体，保留整体运动。用 `--bundle` 回放六张图和几何信息，调整布局时无需重新加载模拟。
+
+```sh
+uv run --no-sync python examples/zoom_panels.py --snapshot output/snapdir_099/snap_099 --resolution 1000 --save-maps .cache/zoom/maps.npz --output .cache/zoom/frame.png
+uv run --no-sync python examples/zoom_panels.py --bundle .cache/zoom/maps.npz --output .cache/zoom/frame.pdf
+```
+
 ## 在同一张旋涡星系盘上比较配色
 
 安装 `image` 扩展后，可固定色标范围[比较四种密度配色](viz_colors.py)，同时查看速度和方位角。来源见[配色指南](../docs/plot_colors.zh-CN.md)。给 `viz_explore.py` 或 `viz_arepo.py` 传入 `--colors examples/colors.json` 即可[共用配置](colors.json)。
