@@ -36,7 +36,7 @@ def transfer():
 
 
 def test_schedule_is_replayable_and_independent_of_snapshot_io():
-    from pynbodyext.plot.volume import CameraSample, CameraTimeline
+    from pynbodyext.imaging.volume import CameraSample, CameraTimeline
 
     assert viz.CameraSample is CameraSample and viz.CameraTimeline is CameraTimeline
     series = viz.VolumeSequence((t, lambda: pytest.fail("loaded a scene")) for t in ("10 Myr", 0.03, 0.11))

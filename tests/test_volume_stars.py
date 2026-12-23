@@ -8,7 +8,7 @@ import pytest
 from pynbody.array import SimArray
 
 from pynbodyext.calculate import VolumeData
-from pynbodyext.plot.volume import Camera, CameraPath, JointScene, StellarLayer, TransferFunction, VoronoiVolume
+from pynbodyext.imaging.volume import Camera, CameraPath, JointScene, StellarLayer, TransferFunction, VoronoiVolume
 
 
 def test_stellar_depth_reverses_without_changing_gas_coverage():

@@ -5,13 +5,13 @@ import pytest
 from native_helpers import require_native
 
 from pynbodyext.plot.image import ImageData
-from pynbodyext.plot.volume import transfer
+from pynbodyext.imaging.volume import transfer
 
 
 @pytest.mark.parametrize("softening", [None, 0.35])
 def test_native_rgb_ratio_colour_match_reference_on_strides_and_missing_data(monkeypatch, softening):
     require_native()
-    from pynbodyext.plot.volume import MultibandImage
+    from pynbodyext.imaging.volume import MultibandImage
 
     rng = np.random.default_rng(27)
     r = rng.normal(size=(277, 310))[::-1, ::-1]
@@ -47,7 +47,7 @@ def test_native_rgb_ratio_colour_match_reference_on_strides_and_missing_data(mon
 def test_native_buffer_checks_and_declined_fallback():
     require_native()
     from pynbodyext import _native
-    from pynbodyext.plot.volume import MultibandImage
+    from pynbodyext.imaging.volume import MultibandImage
 
     rgb, compare = _native.multiband_rgb, _native.multiband_compare
     a = np.ones((2, 3))

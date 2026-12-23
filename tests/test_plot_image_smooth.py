@@ -1,4 +1,4 @@
-"""Tests for ``pynbodyext.plot.image.smooth``.
+"""Tests for ``pynbodyext.imaging.image.smooth``.
 
 Covers NaN-aware smoothing, unit-aware kernel sizes, display stretches, and
 block downsampling.
@@ -9,7 +9,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from pynbodyext.plot.image.smooth import box_smooth, downsample, gaussian_smooth, median_filter, normalize
+from pynbodyext.imaging.image.smooth import box_smooth, downsample, gaussian_smooth, median_filter, normalize
 
 
 def impulse(shape: tuple[int, int] = (15, 15), value: float = 1.0) -> np.ndarray:
@@ -291,7 +291,7 @@ def test_constant_median_keeps_representable_extreme_values(value, masked):
 
 @pytest.mark.parametrize("size", [(3, 5), (7, 9)])
 def test_constant_median_bounds_temporary_window_batches(monkeypatch, size):
-    import pynbodyext.plot.image.smooth as smooth_module
+    import pynbodyext.imaging.image.smooth as smooth_module
 
     budget = 32
     monkeypatch.setattr(smooth_module, "_MEDIAN_BATCH_ELEMENTS", budget, raising=False)

@@ -5,7 +5,7 @@ import pytest
 from pynbody.array import SimArray
 
 from pynbodyext import viz
-from pynbodyext.plot.volume import transfer
+from pynbodyext.imaging.volume import transfer
 
 
 def diagnostics(cam):

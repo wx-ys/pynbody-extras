@@ -153,6 +153,6 @@ def isophote_shape(
     principal RMS lengths. Position angles run from +x towards +y modulo
     180 degrees and are undefined for round or empty selections.
     """
-    from pynbodyext.plot.image.isophotes import isophote_shape as measure_shape
+    from pynbodyext.imaging.image.isophotes import isophote_shape as measure_shape
 
     return measure_shape(data, threshold, upper=upper, x_edges=x_edges, y_edges=y_edges)

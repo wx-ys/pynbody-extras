@@ -10,13 +10,12 @@ from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.calculate import VolumeData
-from pynbodyext.plot.image import ImageData, get_cmap
-from pynbodyext.plot.volume import Camera, JointScene, VoronoiVolume
-from pynbodyext.plot.volume.render import _check_batch_size, _detector_image, _entry_depths, _grid_trace, _Segments
+from pynbodyext.imaging.image import ImageData
+from pynbodyext.imaging.volume import Camera, JointScene, VoronoiVolume
+from pynbodyext.imaging.volume.render import _check_batch_size, _detector_image, _entry_depths, _grid_trace, _Segments
 from pynbodyext.util.arrays import scalar_in_units
 from pynbodyext.util.rays import _prepare
 
-from .colors import _norm, color_limits
 from .effects import surface_rgb
 from .leaves import LeafVolume
 from .scenes import scene
@@ -49,6 +48,10 @@ class Surface:
         if self.camera.projection != "orthographic":
             raise ValueError("Depth shading requires an orthographic camera with physical detector axes.")
         if self.values is not None:
+            from pynbodyext.plot.image import get_cmap
+
+            from .colors import _norm, color_limits
+
             if "color" in lighting:
                 raise ValueError("Choose either a solid color or a color_by field.")
             data = self.values.data

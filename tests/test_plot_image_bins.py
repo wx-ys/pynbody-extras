@@ -196,7 +196,7 @@ def test_compose_aligns_each_map_once_even_with_colorbars(draw: bool) -> None:
     expected = matplotlib.colormaps["gray"](pixels / 32.0)
     expected[0] = (0.0, 0.0, 0.0, 1.0)
     options = {"mask": weights, "style": style, "other_style": style}
-    with patch("pynbodyext.plot.image.data.as_image", wraps=as_image) as align:
+    with patch("pynbodyext.imaging.image.data.as_image", wraps=as_image) as align:
         if draw:
             fig, ax = plt.subplots()
             try:
@@ -222,7 +222,7 @@ def test_adaptive_aligns_value_signal_noise_and_mask_once_each() -> None:
     source = ImageData(np.arange(pixels.size, dtype=np.int16).reshape(pixels.shape))
     noise = np.full(pixels.shape, 2.0, dtype=np.float32)
     mask = counts > 10
-    with patch("pynbodyext.plot.image.data.as_image", wraps=as_image) as align:
+    with patch("pynbodyext.imaging.image.data.as_image", wraps=as_image) as align:
         result = source.process.adaptive.bin(counts, noise=noise, mask=mask, target_nbins=3)
     np.testing.assert_array_equal(result.mask, pixels > 10)
     assert result.bin_capacity.sum() == pytest.approx(((pixels[pixels > 10] / 2.0) ** 2).sum())
@@ -233,7 +233,7 @@ def test_adaptive_aligns_value_signal_noise_and_mask_once_each() -> None:
 
 
 def test_adaptive_method_checks_map_inputs_before_the_optional_backend(monkeypatch: pytest.MonkeyPatch) -> None:
-    from pynbodyext.plot.image import adaptive
+    from pynbodyext.imaging.image import adaptive
 
     monkeypatch.setattr(adaptive, "POWERBIN_AVAILABLE", False)
     source = ImageData(np.ones((3, 5)))

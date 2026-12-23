@@ -49,7 +49,7 @@ def test_live_projection_plan():
 
 
 def test_render_order_matches_physical_scalar_transfer():
-    from pynbodyext.plot.volume import Camera, TransferFunction, render
+    from pynbodyext.imaging.volume import Camera, TransferFunction, render
 
     grid = asymmetric()
     grid["alpha"] = SimArray(np.full((2, 3, 2), 0.4), "kpc^-1")
@@ -79,7 +79,7 @@ def test_render_order_matches_physical_scalar_transfer():
 
 @pytest.mark.parametrize("periodic", [False, True])
 def test_perspective_agrees_with_scalar_rays(periodic):
-    from pynbodyext.plot.volume import Camera, TransferFunction, render
+    from pynbodyext.imaging.volume import Camera, TransferFunction, render
     from pynbodyext.util.rays import project_grid
 
     grid = asymmetric()
@@ -101,7 +101,7 @@ def test_perspective_agrees_with_scalar_rays(periodic):
 
 
 def test_coverage_uses_actual_endpoints_at_large_world_coordinates():
-    from pynbodyext.plot.volume import Camera, TransferFunction, render
+    from pynbodyext.imaging.volume import Camera, TransferFunction, render
     from pynbodyext.properties import project_grid
 
     grid = dict(asymmetric(), periodic=True)
@@ -112,7 +112,7 @@ def test_coverage_uses_actual_endpoints_at_large_world_coordinates():
 
 def test_mixed_coordinates_in_recipe_and_masked_axes():
     from pynbodyext.calculate import Bin1D
-    from pynbodyext.plot.volume import Camera, TransferFunction, render
+    from pynbodyext.imaging.volume import Camera, TransferFunction, render
     from pynbodyext.properties import ParticleDeposit
 
     camera = Camera([0, 0, 0], [0, 0, 1], 1, 1, (2, 3))
@@ -129,7 +129,7 @@ def test_mixed_coordinates_in_recipe_and_masked_axes():
 
 
 def test_masked_column_units_and_zero_coverage():
-    from pynbodyext.plot.volume import Camera, TransferFunction, render
+    from pynbodyext.imaging.volume import Camera, TransferFunction, render
 
     grid = asymmetric()
     grid["values"] = np.ma.array(grid["values"], mask=True)

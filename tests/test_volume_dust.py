@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from pynbody.array import SimArray
 
-from pynbodyext.plot.volume import TransferFunction
+from pynbodyext.imaging.volume import TransferFunction
 
 
 def test_direct_dust_preserves_gas_and_converts_extinction_per_kpc():

@@ -5,7 +5,7 @@ import pytest
 from pynbody.array import SimArray
 from scipy.spatial import ConvexHull, Voronoi
 
-from pynbodyext.plot.volume import Camera, TransferFunction, VoronoiVolume
+from pynbodyext.imaging.volume import Camera, TransferFunction, VoronoiVolume
 
 
 def _slabs():
@@ -115,7 +115,7 @@ def test_conservation_requires_consistent_geometry_and_integral_units():
 
 
 def test_sparse_boundary_cell_fallback_does_not_materialize_the_whole_cloud(monkeypatch):
-    from pynbodyext.plot.volume import cells
+    from pynbodyext.imaging.volume import cells
 
     # A sparse boundary generator far from a long line of dense sites.
     # Only the first and last site of the line bound the isolated cell.

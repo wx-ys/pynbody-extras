@@ -11,8 +11,8 @@ import numpy as np
 import pytest
 
 from pynbodyext.plot.image import AdaptiveMap, ImageData, ImageOp, MapStyle, gaussian_smooth, median_filter
-from pynbodyext.plot.image.psf import convolve_psf, gaussian_psf
-from pynbodyext.plot.image.smooth import box_smooth, downsample, normalize
+from pynbodyext.imaging.image.psf import convolve_psf, gaussian_psf
+from pynbodyext.imaging.image.smooth import box_smooth, downsample, normalize
 
 
 def image(shape: tuple[int, int] = (8, 8), **kwargs: object) -> ImageData:

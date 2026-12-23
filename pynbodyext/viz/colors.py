@@ -8,9 +8,9 @@ from typing import Any
 import numpy as np
 from matplotlib.colors import LogNorm, Normalize
 
-from pynbodyext.plot.image import ImageData, get_cmap
-
-from .layers import _check_edges, _factor
+from pynbodyext.imaging.image import ImageData
+from pynbodyext.imaging.registration import check_edges, factor
+from pynbodyext.plot.image import get_cmap
 
 
 def _bounds(values: np.ndarray, scale: str, percentiles: tuple[float, float]) -> tuple[float, float]:
@@ -48,7 +48,7 @@ def color_limits(
             [
                 values,
                 *(
-                    m.data.ravel() * _factor(m.units, first.units, m.conversion_context, first.conversion_context)
+                    m.data.ravel() * factor(m.units, first.units, m.conversion_context, first.conversion_context)
                     for m in others
                 ),
             ]
@@ -123,7 +123,7 @@ def bivariate(
     """Map x to intensity and y to hue or supply a [y, x, RGB(A)] colour table."""
     if not isinstance(x, ImageData) or not isinstance(y, ImageData) or x.shape != y.shape:
         raise ValueError("Choose two ImageData maps of equal shape.")
-    _check_edges(y, (x.x_edges, x.y_edges), (x.x_units, x.y_units), x.conversion_context)
+    check_edges(y, (x.x_edges, x.y_edges), (x.x_units, x.y_units), x.conversion_context)
     valid = np.isfinite(x.data) & np.isfinite(y.data)
     if xscale == "log":
         valid &= x.data > 0

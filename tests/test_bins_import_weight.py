@@ -24,7 +24,7 @@ from import_graph import runtime_importers
 
 import pynbodyext
 
-_HEAVY = ("matplotlib",)
+_HEAVY = ("matplotlib", "pynbodyext.plot")
 
 
 def test_the_calculator_import_stays_free_of_the_drawing_stack() -> None:

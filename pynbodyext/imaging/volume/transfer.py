@@ -2,10 +2,10 @@
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from numbers import Real
 from typing import Any, ClassVar, NamedTuple, Self
 
 import numpy as np
-from matplotlib.colors import to_rgb
 from pynbody import units
 from pynbody.array import SimArray
 
@@ -52,16 +52,31 @@ def _convert(value: _Value, field: SimArray, name: str, *, positive: bool = Fals
     return value
 
 
+def _channel(value: object) -> float:
+    if not isinstance(value, Real):
+        raise ValueError("Supply real RGB color components.")
+    component = float(value)
+    if not 0 <= component <= 1:
+        raise ValueError("Supply three finite RGB color components in [0, 1].")
+    return component
+
+
 def _color(color: _Color) -> _RGB:
-    if (isinstance(color, str) and color.lower() == "none") or (not isinstance(color, str) and len(color) != 3):
-        raise ValueError("Supply a color name or three RGB components.")
+    """Resolve colour names on request. Stored RGB values need no plotting backend."""
+    if isinstance(color, str):
+        from pynbodyext.imaging._display import named_color
+
+        if color.lower() == "none":
+            raise ValueError("Supply a color name or three RGB components.")
+        try:
+            return named_color(color)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"Invalid color {color!r}.") from exc
     try:
-        rgb = to_rgb(color if isinstance(color, str) else (color[0], color[1], color[2]))
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"Invalid color {color!r}.") from exc
-    if not np.isfinite(rgb).all():
-        raise ValueError("Supply a finite color.")
-    return rgb
+        red, green, blue = color
+        return _channel(red), _channel(green), _channel(blue)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("Supply a color name or three RGB components.") from exc
 
 
 def _dust_values(data: SimArray, target: str, name: str) -> np.ndarray:

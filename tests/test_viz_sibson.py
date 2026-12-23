@@ -6,12 +6,12 @@ import numpy as np
 import pytest
 from scipy.sparse import csr_matrix
 
-from pynbodyext.plot.volume.cells import _geometry
+from pynbodyext.imaging.volume.cells import _geometry
 from pynbodyext.util.voronoi import VoronoiIndex
 
 
 def dense(index, points, bounds):
-    from pynbodyext.plot.volume._sibson import weights
+    from pynbodyext.imaging.volume._sibson import weights
 
     offsets, ids, values = weights(index, np.asarray(points, dtype=float), bounds)
     assert ids.dtype == offsets.dtype == np.intp

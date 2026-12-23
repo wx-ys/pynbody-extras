@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from pynbody.array import SimArray
 
-from pynbodyext.plot.volume import Camera, TransferFunction, VoronoiVolume
+from pynbodyext.imaging.volume import Camera, TransferFunction, VoronoiVolume
 
 
 def clipped(sites, a, b, side):

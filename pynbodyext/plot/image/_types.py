@@ -21,8 +21,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, TypeAlias, Union
 
 from numpy.typing import ArrayLike
-from pynbody.units import UnitBase
 
+from pynbodyext.imaging.image._types import KernelWidth, MapLike, MaskLike
 from pynbodyext.util._type import UnitLike, annotation_names
 
 if TYPE_CHECKING:
@@ -32,20 +32,8 @@ if TYPE_CHECKING:
     from matplotlib.contour import ContourSet
     from matplotlib.image import AxesImage
 
-    from .data import ImageData
 
 __all__ = ["Artist", "KernelWidth", "MapLike", "MaskLike", "UnitLike", "resolve_type_hints"]
-
-#: A map as the layer accepts it: an image, a binned array, or an array.
-MapLike: TypeAlias = Union["ImageData", ArrayLike]
-
-#: A per-pixel mask: an array, an image, a binned array — or nothing at all.
-MaskLike: TypeAlias = Union[ArrayLike, "ImageData", None]
-
-#: A kernel width: a number (in pixels or in the units of the axes), a pynbody unit,
-#: or a ``(y, x)`` pair.  Strings are *not* accepted — ``"1 kpc"`` has to be a
-#: number or a unit, so that the conversion is never a guess.
-KernelWidth: TypeAlias = float | UnitBase | tuple[float, float]
 
 #: Anything the drawing methods return, and so anything a colour bar can describe:
 #: an image, a mesh, a contour set, a scatter collection or a bar — or a bare
@@ -82,14 +70,16 @@ def annotation_namespace() -> dict[str, object]:
     from matplotlib.typing import ColorType
     from mpl_toolkits.axes_grid1.axes_divider import AxesDivider
 
-    from .adaptive import AdaptiveMap, AdaptiveOps
+    from pynbodyext.imaging._display import DisplayOps
+    from pynbodyext.imaging.image.adaptive import AdaptiveMap, AdaptiveOps
+    from pynbodyext.imaging.image.data import ImageData
+    from pynbodyext.imaging.image.noise import NoiseOps
+    from pynbodyext.imaging.image.ops import ImageDataView, ImageOp, ImageOps, ProcessOps
+    from pynbodyext.imaging.image.psf import PsfOps
+    from pynbodyext.imaging.image.smooth import SmoothOps
+    from pynbodyext.imaging.volume import RenderResult
+
     from .compose import ComposeOps, MapStyle
-    from .data import ImageData
-    from .display import DisplayOps
-    from .noise import NoiseOps
-    from .ops import ImageDataView, ImageOp, ImageOps, ProcessOps
-    from .psf import PsfOps
-    from .smooth import SmoothOps
 
     namespace: dict[str, object] = {
         "AdaptiveMap": AdaptiveMap,
@@ -106,6 +96,7 @@ def annotation_namespace() -> dict[str, object]:
         "ComposeOps": ComposeOps,
         "ContourSet": ContourSet,
         "DisplayOps": DisplayOps,
+        "RenderResult": RenderResult,
         "ImageData": ImageData,
         "ImageDataView": ImageDataView,
         "ImageOp": ImageOp,
@@ -156,7 +147,7 @@ def resolve_type_hints(obj: object) -> dict[str, object]:
     --------
     >>> from pynbodyext.plot.image.display import draw_image
     >>> resolve_type_hints(draw_image)["image"]
-    <class 'pynbodyext.plot.image.data.ImageData'>
+    <class 'pynbodyext.imaging.image.data.ImageData'>
     """
     import sys
     import typing

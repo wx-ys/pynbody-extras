@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from pynbodyext.plot.image import ImageData
-from pynbodyext.plot.volume import Camera, RenderResult
+from pynbodyext.imaging.volume import Camera, RenderResult
 
 
 def _frame(*, perspective=False):
@@ -41,7 +41,7 @@ def test_camera_channels_are_linear_in_row_column_order_and_reach_image_post(per
 
 
 def test_per_band_effects_preserve_history_and_draw_independent_noise():
-    from pynbodyext.plot.volume import MultibandImage
+    from pynbodyext.imaging.volume import MultibandImage
 
     frame = _frame()
     obs = frame.multiband()
@@ -71,7 +71,7 @@ def test_per_band_effects_preserve_history_and_draw_independent_noise():
 
 
 def test_unit_aware_ratio_and_colour_are_scalar_maps_with_distinct_domains():
-    from pynbodyext.plot.volume import MultibandImage
+    from pynbodyext.imaging.volume import MultibandImage
 
     a = ImageData(np.array([[1, -1, 0, np.nan], [2, -1, 1, np.inf]]), units="kpc", extent=(1, 5, -1, 1))
     b = a.with_data([[100, 100, 10, 1], [0, -2, np.inf, 3]], units="pc")
@@ -92,7 +92,7 @@ def test_unit_aware_ratio_and_colour_are_scalar_maps_with_distinct_domains():
 
 
 def test_display_order_and_peak_stretch_are_independent_of_measurement_data():
-    from pynbodyext.plot.volume import MultibandImage
+    from pynbodyext.imaging.volume import MultibandImage
 
     base = _frame().multiband()
     obs = MultibandImage({**base, "u": base["B"]}).expose(2)
@@ -106,7 +106,7 @@ def test_display_order_and_peak_stretch_are_independent_of_measurement_data():
 
 
 def test_invalid_pixels_are_dark_only_at_display_and_only_in_their_channel():
-    from pynbodyext.plot.volume import MultibandImage
+    from pynbodyext.imaging.volume import MultibandImage
 
     red = ImageData(np.array([[np.nan, np.inf, -0.5, 0.0]]))
     green = red.with_data(np.full(red.shape, 0.5))
@@ -119,7 +119,7 @@ def test_invalid_pixels_are_dark_only_at_display_and_only_in_their_channel():
 
 @pytest.mark.parametrize("reference", [True, False])
 def test_extreme_display_and_unit_scales_preserve_representable_values(monkeypatch, reference):
-    from pynbodyext.plot.volume import MultibandImage, transfer
+    from pynbodyext.imaging.volume import MultibandImage, transfer
 
     if reference:
         monkeypatch.setattr(transfer, "_volume_kernel", lambda name: None)
@@ -134,7 +134,7 @@ def test_extreme_display_and_unit_scales_preserve_representable_values(monkeypat
 
 
 def test_bad_names_grids_and_parameters_fail_explicitly():
-    from pynbodyext.plot.volume import MultibandImage
+    from pynbodyext.imaging.volume import MultibandImage
 
     frame = _frame()
     for names in (("R", "G", "R"), ("i", "g"), (" ", "r", "g")):
@@ -163,7 +163,7 @@ def test_bad_names_grids_and_parameters_fail_explicitly():
 
 def test_ordered_band_pairs_round_trip_through_portable_codec():
     from pynbodyext.calculate.store.codec import ValueCodec
-    from pynbodyext.plot.volume import MultibandImage
+    from pynbodyext.imaging.volume import MultibandImage
 
     obs = _frame().multiband(("i", "r", "g")).noise(sigma=0.5, seed=12)
     codec = ValueCodec(portable_only=True)

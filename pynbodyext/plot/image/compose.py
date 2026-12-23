@@ -31,11 +31,12 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from ._arrays import aligned_mask, aligned_values, shape_hint, value_limits
+from pynbodyext.imaging.image._arrays import aligned_mask, aligned_values, shape_hint, value_limits
+from pynbodyext.imaging.image.ops import ImageOps
+from pynbodyext.imaging.image.smooth import STRETCHES
+
 from .cmaps import as_norm, get_cmap, norm_from_stretch, to_rgba
 from .display import add_colorbar
-from .ops import ImageOps
-from .smooth import STRETCHES
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -68,7 +69,7 @@ class MapStyle:
     vmin, vmax : float, optional
         Value limits; default to the data range, or to *percentiles*.
     stretch : {"linear", "sqrt", "log", "asinh", "hist"}, default: "linear"
-        Display stretch, see :func:`~pynbodyext.plot.image.smooth.normalize`.
+        Display stretch, see :func:`~pynbodyext.imaging.image.smooth.normalize`.
     norm : matplotlib.colors.Normalize or str, optional
         An explicit colour scale — a ``LogNorm`` for a map that spans decades, say.
         A scale name such as ``"log"`` creates a fresh norm for each map on each

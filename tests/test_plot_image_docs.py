@@ -13,13 +13,13 @@ import re
 
 import pytest
 
-from pynbodyext.plot.image.adaptive import AdaptiveOps
+from pynbodyext.imaging.image.adaptive import AdaptiveOps
 from pynbodyext.plot.image.compose import ComposeOps
 from pynbodyext.plot.image.display import DisplayOps
-from pynbodyext.plot.image.noise import NoiseOps
-from pynbodyext.plot.image.ops import ImageOps
-from pynbodyext.plot.image.psf import PsfOps
-from pynbodyext.plot.image.smooth import SmoothOps
+from pynbodyext.imaging.image.noise import NoiseOps
+from pynbodyext.imaging.image.ops import ImageOps
+from pynbodyext.imaging.image.psf import PsfOps
+from pynbodyext.imaging.image.smooth import SmoothOps
 
 #: The classes users touch: every public method of theirs must be self-documenting.
 USER_FACING = (DisplayOps, SmoothOps, PsfOps, NoiseOps, ComposeOps, AdaptiveOps, ImageOps)

@@ -8,7 +8,7 @@ module merges pixels into regions of comparable *capacity* with PowerBin
 diagrams, the modern successor of Voronoi binning), and paints every pixel with
 the value of its region::
 
-    from pynbodyext.plot import image
+    from pynbodyext.imaging import image
 
     binned = image.adaptive_map_from_bins(bins2d, "vz.mean", "mass.sum", target_nbins=200)
     binned.display.draw(cmap="sauron", symmetric=True)
@@ -39,13 +39,13 @@ import numpy as np
 from pynbodyext.util.deps import POWERBIN_AVAILABLE
 
 from ._arrays import aligned_mask, aligned_values, bin_centers, resolve_edges, shape_hint, typical_width
-from .display import DisplayOps
 from .ops import ImageDataView, ImageOps
 
 if TYPE_CHECKING:
     from numpy.typing import ArrayLike
 
     from pynbodyext.calculate.bins.result import BinNDResult
+    from pynbodyext.imaging._display import DisplayOps
     from pynbodyext.util._type import UnitLike
 
     from ._types import MapLike, MaskLike
@@ -60,14 +60,14 @@ _METHODS = ("mean", "median", "sum", "weighted")
 class AdaptiveMap(ImageDataView):
     """The result of :func:`adaptive_bin_map`.
 
-    The painted map is an ordinary :class:`~pynbodyext.plot.image.data.ImageData`
+    The painted map is an ordinary :class:`~pynbodyext.imaging.image.data.ImageData`
     (``.image``), so it keeps the geometry, units and labels of the grid it was
     binned from and can be processed further; the attributes below describe the
     partition itself.
 
     Two names reach the painted values, and they are the same array: :attr:`value`,
     which is what this class calls it, and :attr:`data`, which every view of an image
-    exposes (see :class:`~pynbodyext.plot.image.ops.ImageDataView`).  Use ``value``
+    exposes (see :class:`~pynbodyext.imaging.image.ops.ImageDataView`).  Use ``value``
     when you are thinking about the binning, ``data`` when you are feeding the map
     into something that takes any image.
 
@@ -142,7 +142,7 @@ class AdaptiveMap(ImageDataView):
         return self.bin_count <= 1
 
     def to_image_data(self) -> ImageData:
-        """The painted map as an :class:`~pynbodyext.plot.image.data.ImageData`.
+        """The painted map as an :class:`~pynbodyext.imaging.image.data.ImageData`.
 
         This is the image the binned values were painted onto; because it is an
         ordinary image, it can be smoothed, stretched or composited like any other.
@@ -152,7 +152,7 @@ class AdaptiveMap(ImageDataView):
     @property
     def display(self) -> DisplayOps:
         """Display family of the painted map: ``binned.display.imshow(...)``."""
-        return DisplayOps(self.image)
+        return self.image.display
 
 
 def _aggregate(
@@ -530,9 +530,9 @@ class AdaptiveOps(ImageOps):
 
         See Also
         --------
-        :func:`~pynbodyext.plot.image.adaptive.adaptive_bin_map` :
+        :func:`~pynbodyext.imaging.image.adaptive.adaptive_bin_map` :
             The array-level form, with the binning details.
-        :class:`~pynbodyext.plot.image.adaptive.AdaptiveMap` :
+        :class:`~pynbodyext.imaging.image.adaptive.AdaptiveMap` :
             What comes back: the regions, their statistics and the painted map.
         """
         return adaptive_bin_map(

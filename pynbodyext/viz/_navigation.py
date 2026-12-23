@@ -6,9 +6,9 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from pynbodyext.plot.volume import Camera, JointScene, VoronoiVolume
-from pynbodyext.plot.volume._reduce import _relative_paths
-from pynbodyext.plot.volume.animation import _rotate
+from pynbodyext.imaging.volume import Camera, JointScene, VoronoiVolume
+from pynbodyext.imaging.volume._reduce import _relative_paths
+from pynbodyext.imaging.volume.animation import _rotate
 from pynbodyext.util.arrays import scalar_in_units
 from pynbodyext.util.camera import _coordinates
 

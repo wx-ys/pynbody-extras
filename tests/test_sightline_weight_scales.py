@@ -5,7 +5,7 @@ import pytest
 from native_helpers import require_native
 
 from pynbodyext import viz
-from pynbodyext.plot.volume import _distribution, transfer
+from pynbodyext.imaging.volume import _distribution, transfer
 
 
 @pytest.fixture(params=["reference", "native"])
@@ -122,7 +122,7 @@ def test_finite_affine_weight_integral_survives_endpoint_sum_overflow(engine):
 
 
 def test_shared_moment_batch_uses_one_reconstruction(monkeypatch):
-    from pynbodyext.plot.volume import _observation
+    from pynbodyext.imaging.volume import _observation
 
     def unexpected(*args):
         pytest.fail("Moments should share the same piecewise distribution")

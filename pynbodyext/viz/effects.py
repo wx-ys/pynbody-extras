@@ -8,13 +8,13 @@ from typing import Any, Literal
 import numpy as np
 from pynbody import units
 
-from pynbodyext.plot.image import ImageData
-from pynbodyext.plot.volume import Camera, RenderResult
-from pynbodyext.plot.volume.multiband import _number
+from pynbodyext.imaging.image import ImageData
+from pynbodyext.imaging.registration import factor
+from pynbodyext.imaging.volume import Camera, RenderResult
+from pynbodyext.imaging.volume.multiband import _number
 from pynbodyext.util.arrays import array_unit_source, lengths_in_kpc, unit_label_for_storage
 
 from . import _gpu
-from .layers import _factor
 
 __all__ = ["hdr_rgb", "particle_preview", "surface_rgb"]
 
@@ -169,7 +169,7 @@ def surface_rgb(
 
     labels = (depth.x_units, depth.y_units, depth.units)
     target = "kpc" if any(unit_label_for_storage(label) is not None for label in labels) else None
-    sx, sy, sz = (_factor(label, target, depth.conversion_context) for label in labels)
+    sx, sy, sz = (factor(label, target, depth.conversion_context) for label in labels)
     x = (depth.x_centers - depth.x_centers[0]) * sx
     y = (depth.y_centers - depth.y_centers[0]) * sy
     z = np.asarray(depth.data, dtype=float)

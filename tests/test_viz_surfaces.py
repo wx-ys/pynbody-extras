@@ -114,7 +114,7 @@ def test_leaf_bounds_and_periodic_entry(periodic, fallback, monkeypatch):
 @pytest.mark.parametrize("fallback", [False, True])
 def test_fisheye_uses_distance_from_near_endpoint_and_aperture(fallback, monkeypatch):
     if fallback:
-        monkeypatch.setattr("pynbodyext.plot.volume.transfer._volume_kernel", lambda name: None)
+        monkeypatch.setattr("pynbodyext.imaging.volume.transfer._volume_kernel", lambda name: None)
     gas = slab()
     cam = viz.Camera.fisheye((0, 0, -1), (0, 0, 1), 7, (11, 9), near=0.25, fov=100)
     hit = viz.first_surface(gas, cam, field="speed", threshold=1, batch_size=5)

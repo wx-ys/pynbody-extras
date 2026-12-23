@@ -45,7 +45,7 @@ import matplotlib.colors as mcolors
 import numpy as np
 from matplotlib.colors import Colormap, LinearSegmentedColormap, Normalize
 
-from .smooth import normalize, stretch_functions
+from pynbodyext.imaging.image.smooth import normalize, stretch_functions
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -366,7 +366,7 @@ def norm_from_stretch(
     ----------
     stretch : {"linear", "sqrt", "log", "asinh", "hist"}, default: "linear"
         The display stretch, as in
-        :func:`~pynbodyext.plot.image.smooth.normalize`.
+        :func:`~pynbodyext.imaging.image.smooth.normalize`.
     vmin, vmax : float
         Limits the stretch was applied over.
     asinh_a : float, default: 10.0
@@ -464,7 +464,7 @@ def to_rgba(
     cmap : str or Colormap, optional
         Colour map; defaults to :data:`sauron_cmap`.
     vmin, vmax, stretch, percentiles :
-        Passed to :func:`~pynbodyext.plot.image.smooth.normalize` to map the
+        Passed to :func:`~pynbodyext.imaging.image.smooth.normalize` to map the
         values onto ``[0, 1]``.
     norm : matplotlib.colors.Normalize, optional
         A ready-made norm, used instead of ``vmin``/``vmax``/``stretch``.

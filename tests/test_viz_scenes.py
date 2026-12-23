@@ -8,7 +8,7 @@ from pynbody.array import SimArray
 from pynbodyext import viz
 from pynbodyext.calculate import Bin1D, Bin2D, Bin3D, CalculatorBase, ImagePlan, VolumeData, VolumePlan, VoronoiData
 from pynbodyext.plot.image import ImageData
-from pynbodyext.plot.volume import Camera, TransferFunction
+from pynbodyext.imaging.volume import Camera, TransferFunction
 
 
 @pytest.fixture

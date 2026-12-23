@@ -16,7 +16,7 @@ from matplotlib.figure import Figure
 from pynbody.array import SimArray
 from scipy.ndimage import gaussian_filter
 
-from pynbodyext.plot.volume import JointScene, RenderResult, StellarLayer, TransferFunction, VoronoiVolume
+from pynbodyext.imaging.volume import JointScene, RenderResult, StellarLayer, TransferFunction, VoronoiVolume
 
 if __package__:
     from .evolve_volume import elapsed_time, fixed_camera

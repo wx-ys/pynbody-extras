@@ -20,7 +20,7 @@ def workloads():
     from pynbodyext.calculate import VolumeData
     from pynbodyext.calculate.bins import _volume_ops
     from pynbodyext.plot.image import ImageData
-    from pynbodyext.plot.volume import MultibandImage, transfer
+    from pynbodyext.imaging.volume import MultibandImage, transfer
 
     rng = np.random.default_rng(42)
     values = rng.random((128, 96, 80))

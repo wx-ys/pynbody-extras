@@ -7,7 +7,7 @@ from typing import Any, ClassVar, Protocol
 import numpy as np
 from pynbody.array import SimArray
 
-from pynbodyext.plot.image import ImageData
+from pynbodyext.imaging.image import ImageData
 from pynbodyext.util._integers import is_integer
 from pynbodyext.util.camera import Camera
 from pynbodyext.util.rays import _geometry, _prepare, _segments
@@ -99,13 +99,9 @@ class RenderResult:
         coordinates. Supply white and softening as in to_rgb. Other options
         are forwarded to imshow.
         """
-        if ax is None:
-            from matplotlib import pyplot as plt
+        from pynbodyext.imaging._display import draw_frame
 
-            ax = plt.gca()
-        x, y = self.camera.edges
-        extent = (float(x[0]), float(x[-1]), float(y[0]), float(y[-1]))
-        return ax.imshow(self.to_rgb(white=white, softening=softening), origin="lower", extent=extent, **kwargs)
+        return draw_frame(self, ax, white=white, softening=softening, **kwargs)
 
 
 class _GasScene(Protocol):

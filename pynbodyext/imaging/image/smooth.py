@@ -393,7 +393,7 @@ def _factor_pair(factor: int | tuple[int, int]) -> tuple[int, int]:
 class SmoothOps(ImageOps):
     """The smoothing family of an image: ``image.smooth.gaussian(fwhm=2)``.
 
-    Each method returns a new :class:`~pynbodyext.plot.image.data.ImageData`, so
+    Each method returns a new :class:`~pynbodyext.imaging.image.data.ImageData`, so
     calls chain and the geometry, units and provenance travel along with the
     values.  ``sigma``/``fwhm`` are in the units of the axes whenever the grid is
     evenly spaced (the image's own ``pixel_size`` is used for the conversion), and
@@ -443,7 +443,7 @@ class SmoothOps(ImageOps):
         --------
         box, median, downsample :
             The other kernels.
-        :func:`~pynbodyext.plot.image.smooth.gaussian_smooth` :
+        :func:`~pynbodyext.imaging.image.smooth.gaussian_smooth` :
             The array-level form, with the kernel details.
         """
         smoothed = gaussian_smooth(
@@ -484,7 +484,7 @@ class SmoothOps(ImageOps):
 
         See Also
         --------
-        :func:`~pynbodyext.plot.image.smooth.box_smooth` : the array-level form.
+        :func:`~pynbodyext.imaging.image.smooth.box_smooth` : the array-level form.
         """
         smoothed = box_smooth(self.image.data, size, mode=mode, mask=aligned_mask(mask))
         return self.image._derived(smoothed, "box_smooth", {"size": size, "mode": mode, "mask": mask})
@@ -519,7 +519,7 @@ class SmoothOps(ImageOps):
 
         See Also
         --------
-        :func:`~pynbodyext.plot.image.smooth.median_filter` : the array-level form.
+        :func:`~pynbodyext.imaging.image.smooth.median_filter` : the array-level form.
         """
         filtered = median_filter(self.image.data, size, mode=mode, mask=aligned_mask(mask))
         return self.image._derived(filtered, "median_filter", {"size": size, "mode": mode, "mask": mask})
@@ -551,7 +551,7 @@ class SmoothOps(ImageOps):
 
         See Also
         --------
-        :func:`~pynbodyext.plot.image.smooth.downsample` : the array-level form.
+        :func:`~pynbodyext.imaging.image.smooth.downsample` : the array-level form.
         """
         reduced = downsample(self.image.data, factor, func=func)
         factor_y, factor_x = _factor_pair(factor)

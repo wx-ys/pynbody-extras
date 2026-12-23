@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from native_helpers import require_native
 
-from pynbodyext.plot.volume import gradients, transfer
+from pynbodyext.imaging.volume import gradients, transfer
 
 
 @pytest.mark.parametrize("directions", [True, False])

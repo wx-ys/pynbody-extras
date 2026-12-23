@@ -5,7 +5,7 @@ import pynbody
 import pytest
 from pynbody.array import SimArray
 
-from pynbodyext.plot.volume import Camera, TransferFunction, VoronoiVolume
+from pynbodyext.imaging.volume import Camera, TransferFunction, VoronoiVolume
 
 
 def test_reference_positions_and_supplied_gradients_have_units_and_are_detached():
@@ -164,7 +164,7 @@ def test_limited_fit_across_a_density_jump_respects_the_local_baseline():
 
 
 def test_chord_midpoints_do_not_lose_short_rays_after_long_ones():
-    from pynbodyext.plot.volume.gradients import _midpoints
+    from pynbodyext.imaging.volume.gradients import _midpoints
 
     start = np.array([[0, 0, 0], [4, 0, 0]])
     end = np.array([[0, 0, 1e16], [2, 0, 0]])

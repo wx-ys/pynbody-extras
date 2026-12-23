@@ -12,7 +12,7 @@ import numpy as np
 import pynbody
 import pytest
 
-from pynbodyext.plot.volume import Camera, TransferFunction, VoronoiVolume
+from pynbodyext.imaging.volume import Camera, TransferFunction, VoronoiVolume
 
 
 def _check_ray(scene, density, start, end, count, column):

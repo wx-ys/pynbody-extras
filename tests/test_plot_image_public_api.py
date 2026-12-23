@@ -70,9 +70,12 @@ def test_the_plot_package_exposes_the_image_namespace() -> None:
 
 
 def test_the_submodules_are_reachable() -> None:
-    from pynbodyext.plot.image import adaptive, cmaps, compose, data, smooth, psf
+    from pynbodyext.imaging.image import adaptive, data, smooth, psf
+    from pynbodyext.plot.image import cmaps, compose
 
-    for module in (adaptive, cmaps, compose, data, smooth, psf):
+    for module in (adaptive, data, smooth, psf):
+        assert module.__name__.startswith("pynbodyext.imaging.image.")
+    for module in (cmaps, compose):
         assert module.__name__.startswith("pynbodyext.plot.image.")
 
 
@@ -91,7 +94,7 @@ def test_importing_the_package_does_not_need_the_optional_powerbin() -> None:
 def test_adaptive_binning_reports_a_missing_powerbin(monkeypatch: pytest.MonkeyPatch) -> None:
     import numpy as np
 
-    from pynbodyext.plot.image import adaptive
+    from pynbodyext.imaging.image import adaptive
 
     monkeypatch.setattr(adaptive, "POWERBIN_AVAILABLE", False)
     with pytest.raises(ImportError, match="powerbin"):

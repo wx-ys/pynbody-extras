@@ -8,7 +8,7 @@ from pynbodyext.calculate.interfaces import register_node_factory
 from pynbodyext.util.camera import Camera
 
 from .observations import View
-from .volumes import _volume_plot
+from .voronoi import _volume_backend
 
 
 def _frame(data: dict[str, Any], *, evolving: bool) -> Any:
@@ -21,13 +21,13 @@ def _frame(data: dict[str, Any], *, evolving: bool) -> Any:
         expected = (*shape, 3) if name == "rgb" else shape
         if not isinstance(values, np.ndarray) or values.shape != expected or values.dtype.kind not in "fiu":
             raise ValueError(f"Stored {name} must match the camera resolution.")
-    cls = _volume_plot().EvolutionFrame if evolving else _volume_plot().RenderResult
+    cls = _volume_backend().EvolutionFrame if evolving else _volume_backend().RenderResult
     return cls(**data)
 
 
 register_node_factory("camera_v1", Camera.from_dict)
 register_node_factory("view_v1", View.from_dict)
-register_node_factory("transfer_v1", lambda data: _volume_plot().TransferFunction.from_dict(data))
-register_node_factory("camera_path_v1", lambda data: _volume_plot().CameraPath(**data))
+register_node_factory("transfer_v1", lambda data: _volume_backend().TransferFunction.from_dict(data))
+register_node_factory("camera_path_v1", lambda data: _volume_backend().CameraPath(**data))
 register_node_factory("render_frame_v1", lambda data: _frame(data, evolving=False))
 register_node_factory("evolution_frame_v1", lambda data: _frame(data, evolving=True))

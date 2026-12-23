@@ -6,14 +6,13 @@ from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
-from matplotlib.colors import to_rgb
 from pynbody.array import SimArray
 
 from pynbodyext.calculate import VolumeData
-from pynbodyext.plot.image import ImageData  # noqa: TC001 - public annotations
-from pynbodyext.plot.volume import Camera, JointScene, MeshFields, MeshIndex, MeshInterpolator, VoronoiVolume
-from pynbodyext.plot.volume.render import _detector_image
-from pynbodyext.plot.volume.transfer import _volume_kernel
+from pynbodyext.imaging.image import ImageData  # noqa: TC001 - public annotations
+from pynbodyext.imaging.volume import Camera, JointScene, MeshFields, MeshIndex, MeshInterpolator, VoronoiVolume
+from pynbodyext.imaging.volume.render import _detector_image
+from pynbodyext.imaging.volume.transfer import _volume_kernel
 from pynbodyext.properties import leaf_grid
 from pynbodyext.util._integers import is_integer
 from pynbodyext.util.arrays import scalar_in_units
@@ -46,6 +45,8 @@ class MeshSlice:
 
     def overlay(self, rgb: Any, *, color: Any = "white", alpha: float = 1.0) -> np.ndarray:
         """Draw boundaries on a new display RGB array with matching pixel geometry."""
+        from matplotlib.colors import to_rgb
+
         data = np.asarray(rgb)
         if data.shape != (*self.cell_ids.shape, 3) or data.dtype.kind not in "iuf" or not 0 <= alpha <= 1:
             raise ValueError("Supply a matching (ny, nx, 3) RGB array and an opacity between zero and one.")

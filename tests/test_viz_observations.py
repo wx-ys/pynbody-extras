@@ -10,7 +10,7 @@ from pynbody.array import SimArray
 from pynbodyext.calculate import Bin1D, CalculatorBase, ImagePlan, InMemoryResultStore, VolumeData, VoronoiData
 from pynbodyext.calculate.bins.observations import Observation, ObservationPlan, RenderPlan, View, view
 from pynbodyext.calculate.store.codec import ValueCodec
-from pynbodyext.plot.volume import Camera, TransferFunction
+from pynbodyext.imaging.volume import Camera, TransferFunction
 from pynbodyext.properties import VoronoiMeasurement
 
 

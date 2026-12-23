@@ -5,35 +5,35 @@ numbers: where its axes sit, what they are measured in, what to call them, what
 the values are, and how they were produced.  :class:`ImageData` keeps those
 together and is the entry point for the whole image layer::
 
-    from pynbodyext.plot import image
+    from pynbodyext.imaging import image
 
     velocity = image.ImageData.from_bins(bins2d, "vz.mean")
-    velocity.smooth.gaussian(fwhm=2.0).psf.convolve(fwhm=3.0).display.imshow(colorbar=True)
+    velocity.process.smooth.gaussian(fwhm=2.0).process.psf.convolve(fwhm=3.0).display.imshow(colorbar=True)
 
 How it is put together:
 
 - :class:`ImageData` is a single class: it owns the values, the geometry, the
   metadata, the provenance (``.ops``) and the display methods, and it *composes*
   the capability families instead of inheriting them.  Each family is a small view
-  object — :class:`~pynbodyext.plot.image.smooth.SmoothOps`,
-  :class:`~pynbodyext.plot.image.psf.PsfOps`,
+  object — :class:`~pynbodyext.imaging.image.smooth.SmoothOps`,
+  :class:`~pynbodyext.imaging.image.psf.PsfOps`,
   :class:`~pynbodyext.plot.image.compose.ComposeOps`,
-  :class:`~pynbodyext.plot.image.adaptive.AdaptiveOps` — reached through
+  :class:`~pynbodyext.imaging.image.adaptive.AdaptiveOps` — reached through
   ``image.process`` (``.smooth.gaussian(fwhm=2)``, ``.psf.convolve(...)``,
   ``.noise.poisson(...)``, ``.compose(other)``, ``.adaptive.bin(signal)``).
-- Every view derives from :class:`~pynbodyext.plot.image.ops.ImageOps`, which
-  hands it the image's geometry, :meth:`~pynbodyext.plot.image.ops.ImageOps.derive`
+- Every view derives from :class:`~pynbodyext.imaging.image.ops.ImageOps`, which
+  hands it the image's geometry, :meth:`~pynbodyext.imaging.image.ops.ImageOps.derive`
   (return a new image with the operation recorded) and the pixel-size helper.  A
   new family is therefore a new module plus a registration —
   ``ImageData.register_ops("tessellation", TessellationOps)`` — with no change to
   this class and no base-class list to edit.
-- Single-call, everyday operations are methods of :class:`ImageData` itself
+- Everyday display operations are grouped under ``image.display``
   (``normalize``, ``to_rgba``, ``draw``, ``imshow``, ``pcolormesh``,
   ``add_colorbar``), so no operation has two spellings.
 - Methods that produce an image return a new :class:`ImageData` with the
   operation appended to :attr:`ops`; everything else returns what the free
   function returns (an array, a mask pair, an
-  :class:`~pynbodyext.plot.image.adaptive.AdaptiveMap`).  The free functions stay
+  :class:`~pynbodyext.imaging.image.adaptive.AdaptiveMap`).  The free functions stay
   the implementation and the tested contract.
 
 Three things vary between maps, and all three are supported here:
@@ -58,11 +58,12 @@ from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
+from pynbodyext.imaging import _display
 from pynbodyext.util._type import ImageWidth  # noqa: TC001 - public annotations
 from pynbodyext.util.arrays import grid_context, physical_quantity, scalar_in_units, unit_label_for_storage
 
 from ._arrays import bin_centers, edges_are_uniform, pixel_width, resolve_edges, shape_hint
-from .display import DisplayOps, _unit_text
+from ._units import _unit_text
 from .ops import OPERATIONS, ImageDataView, ImageOp, ImageOps, OpRegistrar, ProcessOps, register_ops
 
 if TYPE_CHECKING:
@@ -116,7 +117,7 @@ class ImageData:
     (4, 5)
     >>> image.pixel_size
     (1.0, 1.0)
-    >>> image.imshow(colorbar=True)  # doctest: +SKIP
+    >>> image.display.imshow(colorbar=True)  # doctest: +SKIP
 
     The general map — per-axis units and logarithmic bins:
 
@@ -125,7 +126,7 @@ class ImageData:
     array([1.5, 3. , 6. ])
     >>> image.uniform
     False
-    >>> image.draw()  # picks pcolormesh on its own  # doctest: +SKIP
+    >>> image.display.draw()  # picks pcolormesh on its own  # doctest: +SKIP
     """
 
     data: np.ndarray
@@ -233,7 +234,7 @@ class ImageData:
                 def cells(self): ...
 
         Usable as a decorator or as a call; see
-        :func:`~pynbodyext.plot.image.ops.register_ops`.
+        :func:`~pynbodyext.imaging.image.ops.register_ops`.
         """
         return register_ops(name, view, overwrite=overwrite)
 
@@ -274,9 +275,9 @@ class ImageData:
         return ProcessOps(self)
 
     @property
-    def display(self) -> DisplayOps:
+    def display(self) -> _display.DisplayOps:
         """Display family: ``image.display.imshow(...)``, ``.contour(...)``, ``.to_rgba(...)``."""
-        return DisplayOps(self)
+        return _display.DisplayOps(self)
 
     # ------------------------------------------------------------------
     # derivation
@@ -323,7 +324,7 @@ class ImageData:
 
         Notes
         -----
-        The processing methods (:meth:`~pynbodyext.plot.image.smooth.SmoothOps.gaussian`
+        The processing methods (:meth:`~pynbodyext.imaging.image.smooth.SmoothOps.gaussian`
         and friends) are the same idea with the operation recorded; use this one when
         the values come from somewhere else.
         """

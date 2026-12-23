@@ -1,4 +1,4 @@
-"""Post operations for one image. Plotting is imported only when needed."""
+"""Post operations for one image. Resolve image types on demand for calculator nodes and stored values."""
 
 from __future__ import annotations
 
@@ -16,8 +16,8 @@ from pynbodyext.util._image_views import image_views
 from pynbodyext.util._type import ImageWidth, UnitLike  # noqa: TC001 - public annotations
 
 if TYPE_CHECKING:
-    from pynbodyext.plot.image import ImageData
-    from pynbodyext.plot.image._types import MaskLike
+    from pynbodyext.imaging.image import ImageData
+    from pynbodyext.imaging.image._types import MaskLike
 else:
     from typing import ForwardRef
 
@@ -27,7 +27,7 @@ else:
 
 
 def _mask_type() -> Any:
-    from pynbodyext.plot.image._types import MaskLike
+    from pynbodyext.imaging.image._types import MaskLike
 
     return MaskLike
 
@@ -36,7 +36,7 @@ T = TypeVar("T")
 
 
 def _restore_image(payload: dict[str, Any]) -> ImageData:
-    from pynbodyext.plot.image.ops import ImageOp
+    from pynbodyext.imaging.image.ops import ImageOp
 
     payload["ops"] = tuple(ImageOp(name, params) for name, params in payload["ops"])
     return image_type()(**payload)
@@ -48,14 +48,14 @@ register_node_factory("image_v1", _restore_image)
 @cache
 def image_type() -> type[ImageData]:
     """Resolve the image class without loading the plotting stack at startup."""
-    from pynbodyext.plot.image import ImageData
+    from pynbodyext.imaging.image import ImageData
 
     return ImageData
 
 
 def _install_post_view() -> None:
-    from pynbodyext.plot.image import ImageData
-    from pynbodyext.plot.image.ops import ImageOps
+    from pynbodyext.imaging.image import ImageData
+    from pynbodyext.imaging.image.ops import ImageOps
 
     if "post" not in ImageData.views():
 
@@ -151,7 +151,7 @@ class _Masked:
 
     def __post_init__(self) -> None:
         if self.mask is not None:
-            from pynbodyext.plot.image._arrays import aligned_mask
+            from pynbodyext.imaging.image._arrays import aligned_mask
 
             # Preserve (row, column) orientation through signature round trips.
             mask = np.array(aligned_mask(self.mask), copy=True)

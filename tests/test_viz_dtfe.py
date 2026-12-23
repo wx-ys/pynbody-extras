@@ -7,7 +7,7 @@ import pytest
 from scipy.interpolate import LinearNDInterpolator
 from scipy.spatial import ConvexHull, Delaunay
 
-from pynbodyext.plot.volume._dtfe import DelaunayMesh
+from pynbodyext.imaging.volume._dtfe import DelaunayMesh
 from pynbodyext.util.voronoi import VoronoiIndex
 
 

@@ -7,7 +7,7 @@ from typing import Any, Self
 import numpy as np
 from pynbody import units
 
-from pynbodyext.plot.image import ImageData, ImageOps
+from pynbodyext.imaging.image import ImageData, ImageOps
 from pynbodyext.util._type import ImageWidth
 from pynbodyext.util.arrays import unit_label_for_storage
 

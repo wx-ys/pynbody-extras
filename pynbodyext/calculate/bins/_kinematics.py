@@ -159,7 +159,7 @@ def measure(
 def _blur(
     weight: np.ndarray, v: np.ndarray, s: np.ndarray, psf: ArrayLike
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    from pynbodyext.plot.image.psf import normalize_psf
+    from pynbodyext.imaging.image.psf import normalize_psf
 
     kernel = np.asarray(psf)
     if (

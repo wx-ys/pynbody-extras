@@ -5,7 +5,7 @@ import pytest
 from native_helpers import require_native
 from pynbody.array import SimArray
 
-from pynbodyext.plot.volume import Camera, TransferFunction, render, transfer
+from pynbodyext.imaging.volume import Camera, TransferFunction, render, transfer
 
 
 @pytest.mark.parametrize("periodic", [False, True])

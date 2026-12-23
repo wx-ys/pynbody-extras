@@ -17,21 +17,21 @@ from pynbodyext.util.rays import UNWEIGHTED_PROJECTIONS, WEIGHTED_PROJECTIONS, p
 
 from .images import ImagePlan, image_type  # noqa: F401 - resolve deferred annotations
 from .statistics import PIPELINE_PARSER, Percentile
-from .volumes import VolumeData, _volume_plot
-from .voronoi import VoronoiData
+from .volumes import VolumeData
+from .voronoi import VoronoiData, _volume_backend
 
 if TYPE_CHECKING:
-    from pynbodyext.plot.image import ImageData
-    from pynbodyext.plot.volume import JointScene, MultibandImage, RenderResult, TransferFunction, VoronoiVolume
+    from pynbodyext.imaging.image import ImageData
+    from pynbodyext.imaging.volume import JointScene, MultibandImage, RenderResult, TransferFunction, VoronoiVolume
 else:
     from typing import ForwardRef
 
     ImageData = ForwardRef("image_type()")
-    JointScene = ForwardRef("_volume_plot().JointScene")
-    MultibandImage = ForwardRef("_volume_plot().MultibandImage")
-    RenderResult = ForwardRef("_volume_plot().RenderResult")
-    TransferFunction = ForwardRef("_volume_plot().TransferFunction")
-    VoronoiVolume = ForwardRef("_volume_plot().VoronoiVolume")
+    JointScene = ForwardRef("_volume_backend().JointScene")
+    MultibandImage = ForwardRef("_volume_backend().MultibandImage")
+    RenderResult = ForwardRef("_volume_backend().RenderResult")
+    TransferFunction = ForwardRef("_volume_backend().TransferFunction")
+    VoronoiVolume = ForwardRef("_volume_backend().VoronoiVolume")
 
 # Preserve tuple order even though the portable dictionary codec sorts keys.
 _Projection = tuple[str, str, str, str | None]
@@ -104,7 +104,7 @@ class Observation(Measurement):
         if self.bands is None or self.transmittance is None or self.coverage is None:
             raise ValueError("No render was requested.")
         rgb = np.stack([band.data for band in self.bands.values()], axis=-1)
-        return _volume_plot().RenderResult(Camera.from_dict(self.camera), rgb, self.transmittance, self.coverage)
+        return _volume_backend().RenderResult(Camera.from_dict(self.camera), rgb, self.transmittance, self.coverage)
 
 
 class ObservationPlan(BoundPost[Observation]):
@@ -170,7 +170,7 @@ class View:
     def __post_init__(self) -> None:
         if not isinstance(self.camera, Camera):
             raise TypeError("Supply a Camera for the view.")
-        if self.transfer is not None and not isinstance(self.transfer, _volume_plot().TransferFunction):
+        if self.transfer is not None and not isinstance(self.transfer, _volume_backend().TransferFunction):
             raise TypeError("Supply a TransferFunction for rendering.")
         if (
             not isinstance(self.bands, (list, tuple))
@@ -207,6 +207,15 @@ class View:
             outputs.add(output)
             validated.append((output, statistic, _name(field), _name(weight) if weight is not None else None))
         object.__setattr__(self, "projections", tuple(validated))
+
+    def subview(self, roi: Any, *, resolution: int | tuple[int, int]) -> Self:
+        """Keep all measurements and resample a parent detector rectangle.
+
+        Pass (xmin, xmax, ymin, ymax) in kpc or compatible lengths and an
+        output resolution in (x, y) order. Call scene.observe with the returned
+        request to measure the detail. Only orthographic cameras support this.
+        """
+        return replace(self, camera=self.camera.subview(roi, resolution=resolution))
 
     def vector(self, name: str, *, components: Sequence[str]) -> Self:
         """Declare three Cartesian fields for name.los, name.horizontal and name.vertical.
@@ -355,7 +364,7 @@ class View:
             raise ValueError("Expected a version 1 or 2 observation request.")
         transfer = None
         if data["transfer"] is not None:
-            transfer = _volume_plot().TransferFunction.from_dict(data["transfer"])
+            transfer = _volume_backend().TransferFunction.from_dict(data["transfer"])
         return cls(
             Camera.from_dict(data["camera"]),
             tuple(data["projections"]),
@@ -381,13 +390,13 @@ class View:
         if not is_integer(batch_size, 1):
             raise ValueError("batch_size must be a positive integer.")
         renderer = value.scene() if isinstance(value, VoronoiData) else value
-        source = renderer.gas if isinstance(renderer, _volume_plot().JointScene) else renderer
-        if not isinstance(source, (VolumeData, _volume_plot().VoronoiVolume)):
+        source = renderer.gas if isinstance(renderer, _volume_backend().JointScene) else renderer
+        if not isinstance(source, (VolumeData, _volume_backend().VoronoiVolume)):
             raise TypeError("Supply a Cartesian volume, VoronoiData or a reusable VoronoiVolume.")
         if self.projections:
-            from pynbodyext.plot.volume._observation import observe
+            from pynbodyext.imaging.volume._observation import observe
 
-            stars = renderer.stars if isinstance(renderer, _volume_plot().JointScene) else None
+            stars = renderer.stars if isinstance(renderer, _volume_backend().JointScene) else None
             images, frame = observe(
                 source,
                 self.camera,

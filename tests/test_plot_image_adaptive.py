@@ -1,4 +1,4 @@
-"""Tests for ``pynbodyext.plot.image.adaptive`` (signal-weighted binning)."""
+"""Tests for ``pynbodyext.imaging.image.adaptive`` (signal-weighted binning)."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import matplotlib
 import numpy as np
 import pytest
 
-from pynbodyext.plot.image.adaptive import AdaptiveMap, adaptive_bin_map, adaptive_map_from_bins
+from pynbodyext.imaging.image.adaptive import AdaptiveMap, adaptive_bin_map, adaptive_map_from_bins
 
 powerbin = pytest.importorskip("powerbin", reason="PowerBin is an optional dependency of the image layer")
 

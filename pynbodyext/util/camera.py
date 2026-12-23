@@ -170,6 +170,27 @@ class Camera:
     def __init__(self, center: Any, normal: Any, width: Any, depth: Any, resolution: Any, *, north: Any = None) -> None:
         self._initialize(center, normal, north, _pixels(width, resolution), depth, None)
 
+    def subview(self, roi: Any, *, resolution: int | tuple[int, int]) -> Camera:
+        """Resample a rectangle in this orthographic camera's detector plane.
+
+        Pass (xmin, xmax, ymin, ymax) in parent coordinates. Bare lengths are
+        kpc. The new (nx, ny) detector has its own local origin and the same
+        orientation and line-of-sight depth. This operation traces no rays.
+        """
+        if self.projection != "orthographic":
+            raise ValueError("A rectangular subview requires an orthographic camera.")
+        region = _coordinates(roi, "kpc")
+        if region.shape != (4,):
+            raise ValueError("Supply (xmin, xmax, ymin, ymax) in parent detector coordinates.")
+        x0, x1, y0, y1 = region
+        x, y = self.edges
+        if not (x[0] <= x0 < x1 <= x[-1] and y[0] <= y0 < y1 <= y[-1]):
+            raise ValueError("Choose an increasing rectangle inside the parent detector.")
+        center = self.center + (x0 + x1) * 0.5 * self.horizontal + (y0 + y1) * 0.5 * self.vertical
+        # Using the input directions avoids normalizing the rounded basis twice.
+        original = self.to_dict()
+        return Camera(center, original["normal"], (x1 - x0, y1 - y0), self.depth, resolution, north=original["north"])
+
     @classmethod
     def perspective(
         cls, observer: Any, normal: Any, fov: Any, depth: Any, resolution: Any, *, north: Any = None, near: Any = 0.0

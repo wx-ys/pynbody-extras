@@ -3,10 +3,10 @@
 Two kinds of object in this package mean "an :class:`ImageData`, seen from a
 particular angle":
 
-- a **capability view** — ``ImageData.smooth``, ``.psf``, ``.compose``, ``.adaptive``
+- a **capability view** — ``image.process.smooth``, ``.psf``, ``.compose``, ``.adaptive``
   — which exposes one family of operations (all of them derive from
   :class:`ImageOps`);
-- a **result that is also an image** — :class:`~pynbodyext.plot.image.adaptive.AdaptiveMap`,
+- a **result that is also an image** — :class:`~pynbodyext.imaging.image.adaptive.AdaptiveMap`,
   whose painted map is an ``ImageData``.
 
 Both need the image's geometry, units and labels, so that forwarding lives here,
@@ -15,7 +15,7 @@ once, in :class:`ImageDataView`.  Subclasses only add what is theirs.
 New capability families do not require touching :class:`ImageData` (and certainly
 not its base classes): define a subclass and register it::
 
-    from pynbodyext.plot.image import ImageData, ImageOps
+    from pynbodyext.imaging.image import ImageData, ImageOps
 
 
     @ImageData.register_ops("tessellation")
@@ -40,11 +40,11 @@ from ._arrays import aligned_values, validity_mask, value_limits
 if TYPE_CHECKING:
     from numpy.typing import ArrayLike
 
+    from pynbodyext.plot.image.compose import ComposeOps
     from pynbodyext.util._type import UnitLike
 
     from ._types import MapLike, MaskLike
     from .adaptive import AdaptiveOps
-    from .compose import ComposeOps
     from .data import ImageData
     from .noise import NoiseOps
     from .psf import PsfOps
@@ -301,7 +301,7 @@ class ImageOps(ImageDataView):
     def limits(self) -> tuple[float, float]:
         """The value range this image would be drawn with.
 
-        The ``(vmin, vmax)`` that :func:`~pynbodyext.plot.image.smooth.normalize` and
+        The ``(vmin, vmax)`` that :func:`~pynbodyext.imaging.image.smooth.normalize` and
         the drawing methods would use by default — handy for setting a colour scale or
         labelling a colour bar in a plugin.
 
@@ -349,7 +349,7 @@ class MorphologyOps(ImageOps):
         return valid
 
     def gini(self, *, mask: MaskLike = None, surface_brightness: bool = False) -> float:
-        """Measure the Gini coefficient with :func:`~pynbodyext.plot.image.morphology.gini`.
+        """Measure the Gini coefficient with :func:`~pynbodyext.imaging.image.morphology.gini`.
 
         Parameters
         ----------
@@ -374,7 +374,7 @@ class MorphologyOps(ImageOps):
         return gini(self.image, self._segment(mask), surface_brightness)
 
     def m20(self, *, mask: MaskLike = None, surface_brightness: bool = False) -> float:
-        """Measure the brightest pixels' moment around the flux centroid with :func:`~pynbodyext.plot.image.morphology.m20`.
+        """Measure the brightest pixels' moment around the flux centroid with :func:`~pynbodyext.imaging.image.morphology.m20`.
 
         Parameters
         ----------
@@ -442,9 +442,9 @@ class ProcessOps(ImageDataView):
     @property
     def compose(self) -> ComposeOps:
         """Stitching family: ``image.process.compose(other)``."""
-        from .compose import ComposeOps
+        from pynbodyext.imaging._display import _compose
 
-        return ComposeOps(self.image)
+        return _compose(self.image)
 
     @property
     def adaptive(self) -> AdaptiveOps:
