@@ -45,7 +45,7 @@ def _pattern(mosaic: str | Sequence[Sequence[str]]) -> str | list[HashableList[s
     return rows
 
 
-def _check_native(axes: Mapping[str, Axes], bars: Mapping[str, Axes]) -> Any:
+def check_native(axes: Mapping[str, Axes], bars: Mapping[str, Axes]) -> Any:
     """Reject aliasing before a colour bar can change a caller's axis limits."""
     all_axes = [*axes.values(), *bars.values()]
     if not all(isinstance(ax, Axes) for ax in all_axes):
@@ -79,7 +79,7 @@ def make_axes(
             raise ValueError("Supply either matching named axes or automatic layout options.")
         images = {name: axes[name] for name in names}
         bars = {name: axes[slot] if isinstance(slot, str) else slot for name, slot in targets.items()}
-        return _check_native(images, bars), images, bars
+        return check_native(images, bars), images, bars
 
     if any(not isinstance(slot, str) for slot in targets.values()):
         raise ValueError("Use native colour-bar axes together with native panel axes.")

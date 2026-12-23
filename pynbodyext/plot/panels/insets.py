@@ -54,9 +54,15 @@ def inset_axes(parent: Any, image: ImageData, roi: Region, bounds: Region | None
         ):
             raise ValueError("Use independent inset axes in the same figure.")
         return ax
+    return place_inset(parent, bounds)
+
+
+def place_inset(parent: Any, bounds: Region | None) -> Any:
+    """Create a detail or colour-bar axes in parent axes fractions."""
     placement = np.asarray(bounds)
     if (
         placement.shape != (4,)
+        or np.ma.is_masked(bounds)
         or placement.dtype.kind not in "iuf"
         or not np.isfinite(placement).all()
         or np.any(placement[2:] <= 0)

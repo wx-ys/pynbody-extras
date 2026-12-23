@@ -11,7 +11,7 @@ import numpy as np
 from pynbodyext.calculate import Observation
 from pynbodyext.imaging.image import ImageData
 from pynbodyext.imaging.registration import check_edges, factor
-from pynbodyext.plot.panels import PanelGrid as ImageGrid, draw
+from pynbodyext.plot.panels import PanelGrid as ImageGrid, Partition, draw, partition as draw_partition
 from pynbodyext.plot.panels.layout import select_fields
 from pynbodyext.util.camera import Camera
 
@@ -23,7 +23,9 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from matplotlib.axes import Axes
+    from numpy.typing import ArrayLike
 
+    from pynbodyext.plot.panels.regions import Template
     from pynbodyext.plot.panels.scales import Style
 
 
@@ -62,6 +64,64 @@ def _maps(
         for name in selected.values():
             check_edges(images[name], edges, (x.units, y.units))
     return images, selected, camera
+
+
+def partition(
+    source: _Maps,
+    *,
+    regions: Template | None = None,
+    labels: ArrayLike | None = None,
+    fields: Sequence[str] | Mapping[str, str] | None = None,
+    camera: Camera | None = None,
+    ax: Axes | None = None,
+    figsize: tuple[float, float] | None = None,
+    style: Style | None = None,
+    styles: Mapping[str, Style] | None = None,
+    shared: bool = False,
+    scale_groups: Sequence[Sequence[str]] | None = None,
+    unit: Any = None,
+    units: Mapping[str, Any] | None = None,
+) -> Partition[Panel]:
+    """Display different registered maps in separate regions of a single detector.
+
+    Use regions=["ab", "aa"] for a template read from the top, or labels
+    for a full-resolution array of layer IDs in [y, x] order. Pass a measured
+    observation, tile window or named images in the same frame. A camera on
+    bare images asserts that registration. Index the result by ID for a Panel
+    with the recorded camera. No new rays are traced.
+    """
+    images, selection, camera = _maps(source, fields, camera)
+    definitions = (
+        {key: definition(source, name) for key, name in selection.items()} if isinstance(source, Observation) else {}
+    )
+    view = draw_partition(
+        images,
+        regions=regions,
+        labels=labels,
+        fields=selection,
+        ax=ax,
+        figsize=figsize,
+        style=style,
+        styles=styles,
+        shared=shared,
+        scale_groups=scale_groups,
+        unit=unit,
+        units=units,
+    )
+    return Partition(
+        {
+            key: Panel(
+                view.ax,
+                view[key].artist,
+                view[key].image,
+                name,
+                images,
+                camera=camera,
+                _definition=definitions.get(key),
+            )
+            for key, name in selection.items()
+        }
+    )
 
 
 @dataclass(frozen=True, eq=False)
