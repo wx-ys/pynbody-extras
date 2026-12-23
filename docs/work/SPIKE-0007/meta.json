@@ -10,7 +10,7 @@
   "updated": "2026-12-23",
   "completed": null,
   "resolution": null,
-  "pr": null,
+  "pr": 119,
   "related": [
     "FEAT-0044",
     "FEAT-0056",
@@ -18,7 +18,8 @@
     "FEAT-0065",
     "FEAT-0066",
     "FEAT-0067",
-    "TASK-0015"
+    "TASK-0015",
+    "FEAT-0068"
   ],
   "locales": [
     "en",

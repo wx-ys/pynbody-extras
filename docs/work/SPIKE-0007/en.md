@@ -16,7 +16,10 @@ subsequent work.
 - [x] Record a dependency order, a compatibility option for display calls, the replay risks, a staged rollout and a way to stop each stage.
 - [x] Compare relevant yt designs with existing contracts. Supply runnable baseline evidence and checks for later implementation.
 
-## Reproduce the current boundary
+The maintainer accepted ADR-056 on 2026-12-23. Implementation and updated
+checks are tracked in [FEAT-0068](../FEAT-0068/en.md).
+
+## Reproduce the baseline at `1ff5ab9`
 
 Run this block in the project environment with the Agg backend. The 24 sites
 occupy unit cubes. At a fixed x and y the two unit-length chords make the

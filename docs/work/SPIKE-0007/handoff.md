@@ -62,3 +62,10 @@ single = image.display.draw()
 panel = viz.panels({"m": image})["m"]
 np.testing.assert_allclose(single.get_extent(), panel.artist.get_extent())
 ```
+
+## 2026-12-23 — Decision accepted
+
+The maintainer accepted ADR-056 including calculator and import migration,
+and allowed changes to historical implementation paths. The probes above
+describe `1ff5ab9`. See [FEAT-0068](../FEAT-0068/en.md) and
+[PR #119](https://github.com/wx-ys/pynbody-extras/pull/119) for the implementation.
