@@ -23,3 +23,7 @@ Check the paired proposal, local links, work item metadata and index.
 The numerical and performance checks in the proposal belong to future
 implementation reviews. Existing [weighted queries](../FEAT-0065/en.md)
 and [extreme support](../BUG-0023/en.md) constrain both phases.
+
+## Outcome
+
+[Draft PR #128](https://github.com/wx-ys/pynbody-extras/pull/128) submits [ADR-058](../../adr/0058-centre-sampled-sph.md) for review. Both implementation phases remain pending.

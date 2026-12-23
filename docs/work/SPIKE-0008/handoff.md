@@ -31,3 +31,8 @@
 - Next, review the indexing strategy, memory limits and the first set of
   additive statistics. Track implementation and its numerical acceptance
   separately after approval.
+
+## 2026-12-23 — [PR #128](https://github.com/wx-ys/pynbody-extras/pull/128)
+
+- Submitted the independent bilingual proposal for maintainer review.
+- P4 and P5 remain unimplemented. Review the three questions in the proposal before changing native code.
