@@ -1,12 +1,10 @@
-"""Select a stellar-bar analysis from declared inputs without importing pynbodyext or reading particles."""
+"""Select a stellar-bar analysis from declared inputs and read its packaged API reference."""
 
 from __future__ import annotations
 
 import argparse
-import ast
-import csv
 import json
-import re
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -86,27 +84,26 @@ def select(goal, source, fields=None, *, frame="unknown", geometry="unknown", mo
 
 
 def extract(entry, section):
-    """Follow an export to its actual source and read only the requested NumPy sections."""
-    with (GUIDES / "inventory.csv").open(encoding="utf-8", newline="") as stream:
-        row = next(
-            r
-            for r in csv.DictReader(stream)
-            if r["role"] != "module" and (entry == r["definition"] or entry in r["exports"].split())
-        )
-    path = Path(row["source"])
-    module = ".".join(path.with_suffix("").parts).removesuffix(".__init__")
-    node: ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef = ast.parse((ROOT / path).read_bytes())
-    for name in row["definition"].removeprefix(module + ".").split("."):
-        node = next(
-            item
-            for item in node.body
-            if isinstance(item, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and item.name == name
-        )
-    parts = re.split(r"^([A-Za-z ]+)\n-+\n", ast.get_docstring(node) or "", flags=re.MULTILINE)
+    """Read complete NumPy sections through the package's paginated disclosure interface."""
+    from pynbodyext import disclose
+
+    row = disclose(entry)
     if section == "decision":
         return {"summary": row["summary"], "role": row["role"]}
-    blocks = dict(zip(parts[1::2], parts[2::2], strict=True))
-    return {k: blocks[k].strip() for k in SECTIONS[section] if k in blocks}
+    blocks = {}
+    for title in SECTIONS[section]:
+        if title not in row["sections"]:
+            continue
+        chunks = []
+        start = 0
+        while True:
+            page = disclose(entry, section=title, start=start, max_chars=4000)
+            chunks.append(page["content"])
+            if "next_start" not in page:
+                break
+            start = page["next_start"]
+        blocks[title] = "".join(chunks)
+    return blocks
 
 
 def describe(result, section):
@@ -175,4 +172,6 @@ def main():
 
 
 if __name__ == "__main__":
+    # Direct script invocation with -S has only the scripts directory on the import path.
+    sys.path.insert(0, str(ROOT))
     main()

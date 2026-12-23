@@ -1,0 +1,68 @@
+# Query the installed analysis catalogue
+
+[简体中文](disclosure.zh-CN.md) · [Five worked actions](actions.md) · [Scientific API contract](docstrings.md) · [ADR-060](../adr/0060-packaged-disclosure.md)
+
+Use `pynbodyext.disclose` from an installed core package. A caller needs neither a repository nor a snapshot to browse. The external agent chooses the estimator and decides which code to write or run. The function returns JSON-compatible data. It never runs examples or assesses a live dataset.
+
+## Choose one action
+
+```python
+from pynbodyext import disclose
+
+root = disclose()
+actions = root["children"]
+options = disclose("measure")
+topics = disclose("measure/dynamics")
+hits = disclose(query="stellar bar", limit=3)
+```
+
+Start with `measure`. If the definition is ambiguous or data are missing, clarify them. Use `advance_when` to decide whether to follow `next`. Stop as soon as a step satisfies the requirement.
+
+| Path | Question to resolve |
+| --- | --- |
+| `measure` | Does a dedicated measurement match the physical definition, frame and available fields? |
+| `compose` | Can a pipeline of existing filters, transforms, measurements and measured values produce it? |
+| `derive` | Can a registered bin field or a postprocessor on an existing value supply the missing transformation? |
+| `calculator` | Is direct particle access necessary to implement the definition? |
+| `native` | Does profiling identify a kernel preventing a correct implementation from meeting a specific performance target? |
+
+Read `disclose("derive", section="Example")["content"]` to inspect one worked step. Each action has an independently tested example on the same stellar disc. The order above describes implementation choices. The levels in [ADR-059](../adr/0059-progressive-disclosure.md) describe how much detail to read at each choice.
+
+## Follow a measurement from inputs to science
+
+```python
+from pynbodyext import disclose
+
+goals = disclose("measure/bars")["children"]
+sources = disclose("measure/bars/window")["children"]
+route = disclose(sources[0]["path"])
+requirements = route["details"]
+entry = requirements["entry"]
+overview = disclose(entry)
+notes = disclose(entry, section="Notes")["content"]
+```
+
+A windowed estimate needs stars with position, mass and velocity. Verify the centred face-on selection, rest frame and consistent units. Check `detected`, `reason` and the finite rate. A saved profile can yield a different peak-ring estimate. Inspect `measure/bars/peak/profile` and `registry/posts/profile.bar` for its constraints. The alternatives are distinct estimators. A route describes required evidence. It cannot confirm that the input satisfies it.
+
+## Read only the requested detail
+
+For composition, explore `compose/prepare`, `compose/pipeline`, `compose/bins`, `compose/observe` or `compose/replay`. Class summaries keep methods in a separate child. Expand that child to see the available members, including inherited ones.
+
+- Follow `children` and `references` using the returned IDs as `path`. An ID resembling a file name is a catalogue key. The reader never opens it as a path. Root references lead to `api`, `registry`, `guides` and `examples`. The `api` tree includes the whole audit. Prefer a documented public export. A private definition, candidate or unlisted name in the inventory carries no public guarantee.
+- Use `query` for a case-insensitive substring of a name, topic, keyword or summary. Inside a branch, it searches descendants. Check the qualified path before choosing among collisions. Use a known public name directly, e.g. `disclose("pynbodyext.properties.FourierModes.run")`. Explicit `api/` keys identify source definitions, including same-named modules. Read `Aliases` when present for import paths and method owners.
+- An API overview includes its summary, signature, documentation status and available sections. `?` means an unavailable signature. Symbolic defaults describe omitted arguments. Only request headings that are present, e.g. `Description` for prerequisites, `Parameters`, `Returns`, `Notes` for formulae and algorithms, or `Examples`. For a full script, read `disclose("examples/stellar_bars.py", section="Source")`. Read the first guide section for setup shared by later sections.
+- `lang="zh-CN"` selects Chinese where authored. Inspect the returned `lang` for fallback, and use the exact section names in that language. API docstrings are English. Use `offset=next_offset` to continue a list and `start=next_start` to continue the same section until the corresponding key disappears. Default pages contain up to 12 entries or 4,000 characters. Limits count characters, not model tokens.
+- `disclose("registry", section="Scope")` explains default registration limits. Hidden columns support factories. Verify actual geometry, versions and plugin availability separately. Missing documentation or empty dependencies never establish suitability.
+
+## Refresh the release resource
+
+Maintain the bilingual property tables together. They define the subject branches. Keep the [action guide](actions.md), [bar rules](bars.json) and public [docstrings](docstrings.md) in sync with verified examples. In the full development environment run these in order.
+
+```sh
+python scripts/audit_api.py
+python scripts/audit_registries.py
+python scripts/build_disclosure.py
+python scripts/build_disclosure.py --check
+```
+
+Commit the generated inventory, registry and core resource with their sources. Schema version 1 identifies this disclosure format. The package version identifies the documented build. The catalogue is loaded into memory on first use and remains fixed for the process.

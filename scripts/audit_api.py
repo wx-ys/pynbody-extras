@@ -32,7 +32,7 @@ COLUMNS = (
     "documentation",
     "summary",
 )
-ROOT_NAMES = ("logger", "__version__", "Database", "StudyTable")
+ROOT_NAMES = ("logger", "__version__", "disclose", "Database", "StudyTable")
 DEFINITIONS = (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
 PROTOCOLS = {"__call__", "__getitem__", "__iter__", "__enter__", "__exit__"}
 

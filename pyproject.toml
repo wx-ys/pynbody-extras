@@ -53,11 +53,9 @@ where = ["."]
 include = ["pynbodyext*"]
 #exclude = []
 
-# Non-code assets shipped inside the package. `display.css` is the card theme
-# read by `pynbodyext/calculate/display.py`; without this entry wheels and
-# sdists drop it (non-`.py` files are not package data by default).
+# Ship the card theme, typing marker and one generated documentation resource.
 [tool.setuptools.package-data]
-pynbodyext = ["**/*.css", "py.typed"]
+pynbodyext = ["**/*.css", "py.typed", "_disclosure.json.gz"]
 
 [tool.setuptools.dynamic]
 version = {attr = "pynbodyext.__version__"}

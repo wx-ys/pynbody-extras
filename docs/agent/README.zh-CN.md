@@ -2,6 +2,8 @@
 
 [English](README.md) · [包导航](../../pynbodyext/README.zh-CN.md) · [恒星棒试点](bars.zh-CN.md)
 
+从安装包的 [`pynbodyext.disclose()`](disclosure.zh-CN.md) 开始。浏览[五级行动](actions.zh-CN.md)，每次按需读取一节。
+
 先确定想测的量、可用数据和参考系，每次只读一个分支。候选方法对应不同物理量时，先明确选择再写代码。
 
 | 任务 | 优先阅读 |
@@ -19,7 +21,7 @@
 
 ## 在源码仓库中选择恒星棒测量方法
 
-目前只有这个分支提供机器可读的试点。[选择脚本](../../scripts/bar_discovery.py)仅依赖标准库。
+若要额外核对声明的输入，可用[试点选择脚本](../../scripts/bar_discovery.py)。脚本仅依赖标准库和包内目录。
 从仓库根目录运行，脚本读取声明并打印 JSON，不打开快照，也不执行返回的调用。
 
 ```sh

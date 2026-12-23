@@ -9,7 +9,7 @@ The declaration below orders layers from low to high.
 
 Notes a reader will want:
 
-- **``root`` is low, not high.**  ``pynbodyext/__init__.py`` exports the logger and two lazy public handles
+- **``root`` is low, not high.**  ``pynbodyext/__init__.py`` exports the logger and three lazy public handles
   (and hosts the compiled ``_native`` module), and ``gravity`` and
   ``bins`` reach into it for the extension — so it belongs underneath them.  The
   calculation package exposes its own public API from its __init__.
@@ -23,7 +23,7 @@ Notes a reader will want:
   upper one, move the module down (that is why ``plot`` sits below ``calculate``) or
   register a hook the way ``calculate/interfaces.py`` does.
 
-Only the two lazy package exports and ADR-056's display adapter may reach up.
+Only the database and study exports and ADR-056's display adapter may reach up.
 """
 
 from __future__ import annotations
@@ -36,11 +36,12 @@ from import_graph import LAZY_EXPORTS, cyclic_components, runtime_importers, run
 
 import pynbodyext
 
-# Ordered by dependency. The package itself and its two non-public helpers
+# Ordered by dependency. The package itself and its non-public helpers
 # have explicit entries so an unknown subsystem never inherits the root layer.
 _LAYERS = {
     "pynbodyext.log": "log",
     "pynbodyext": "root",
+    "pynbodyext._disclosure": "root",
     "pynbodyext._mypy_plugin": "root",
     "pynbodyext._native": "root",
     "pynbodyext.util": "util",

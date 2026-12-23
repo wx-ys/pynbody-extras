@@ -2,7 +2,7 @@
   "schema_version": 1,
   "topic": "galaxy.structure.bars",
   "also_under": ["dynamics.disc"],
-  "keywords": ["stellar bar", "恒星棒", "模式速度", "棒长", "pattern speed", "A2"],
+  "keywords": ["bar", "stellar bar", "bar length", "bar pattern speed", "恒星棒", "模式速度", "棒长", "pattern speed", "A2"],
   "composition": {
     "pynbodyext.properties.FourierModes": "pynbodyext.properties.BarStructure"
   },

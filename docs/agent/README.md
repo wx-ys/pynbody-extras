@@ -2,6 +2,9 @@
 
 [简体中文](README.zh-CN.md) · [Package map](../../pynbodyext/README.md) · [Stellar-bar pilot](bars.md)
 
+Start with [`pynbodyext.disclose()`](disclosure.md) in the installed package. Browse the
+[five actions](actions.md) and request a single section at a time.
+
 Start from the quantity, the available data and the intended reference frame. Follow one branch.
 If two methods measure different physical quantities, resolve that choice before writing code.
 
@@ -20,7 +23,7 @@ If two methods measure different physical quantities, resolve that choice before
 
 ## Stellar bars from a checkout
 
-Only this branch has a machine-readable pilot. The [selector](../../scripts/bar_discovery.py)
+For an extra check against declared inputs, the [pilot selector](../../scripts/bar_discovery.py)
 uses the standard library. Run from the repository root. It reads declarations and prints JSON.
 It never opens a snapshot or executes a returned call.
 

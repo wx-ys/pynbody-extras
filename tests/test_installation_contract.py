@@ -14,7 +14,7 @@ from tempfile import TemporaryDirectory
 import pytest
 from packaging.requirements import Requirement
 
-from scripts.check_installation_artifacts import core_sdist, full_wheel
+from scripts.check_installation_artifacts import _check_guide_paths, core_sdist, full_wheel
 
 ROOT = Path(__file__).resolve().parents[1]
 EXTRAS = {"image", "store", "postgres", "dev", "bench", "gpu"}
@@ -43,6 +43,19 @@ def test_core_owns_the_existing_import_package_without_mandatory_orm():
     assert data["project"]["optional-dependencies"]["gpu"] == ["wgpu>=0.31,<0.32"]
     assert data["project"]["optional-dependencies"]["store"] == ["sqlalchemy>=2.0"]
     assert set(data["project"]["optional-dependencies"]["postgres"]) == {"sqlalchemy>=2.0", "psycopg[binary]>=3.1"}
+
+
+def test_core_declares_the_single_generated_disclosure_resource():
+    package_data = metadata(ROOT / "pyproject.toml")["tool"]["setuptools"]["package-data"]
+    assert set(package_data["pynbodyext"]) == {"**/*.css", "py.typed", "_disclosure.json.gz"}
+
+
+def test_artifact_checker_rejects_missing_duplicate_and_raw_guide_data():
+    resource = "pynbodyext/_disclosure.json.gz"
+    _check_guide_paths(["README.md", "pynbodyext/py.typed", resource])
+    for files in ([], [resource, resource], [resource, "pynbodyext/calculate/README.md"]):
+        with pytest.raises(AssertionError, match="_disclosure"):
+            _check_guide_paths(files)
 
 
 def test_full_is_metadata_only_and_forwards_exact_version_extras():
@@ -147,12 +160,13 @@ def test_full_sdist_rebuild_has_exact_portable_metadata_and_no_code(source_artif
         assert full_wheel(wheel)["version"] == source_version()
 
 
-def test_artifact_checker_rejects_code_ownership_in_full_wheel(tmp_path):
+@pytest.mark.parametrize("owned_file", ["pynbodyext/__init__.py", "pynbodyext/_disclosure.json.gz"])
+def test_artifact_checker_rejects_code_ownership_in_full_wheel(tmp_path, owned_file):
     script = ROOT / "scripts/check_installation_artifacts.py"
     assert script.is_file(), "artifact checker must exist"
     bad = tmp_path / "bad.whl"
     with zipfile.ZipFile(bad, "w") as wheel:
-        wheel.writestr("pynbodyext/__init__.py", "")
+        wheel.writestr(owned_file, "")
         wheel.writestr("pynbodyext-0.0.1.dist-info/METADATA", "Name: pynbodyext\nVersion: 0.0.1\n")
     result = subprocess.run([sys.executable, str(script), "full-wheel", str(bad)], check=False, capture_output=True, text=True)
     assert result.returncode != 0

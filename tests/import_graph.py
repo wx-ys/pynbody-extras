@@ -28,8 +28,9 @@ if TYPE_CHECKING:
 #: The package the helpers below resolve names against.
 PACKAGE = "pynbodyext"
 
-# ADR-020 and ADR-021. Importing a lazy name invokes the package __getattr__.
+# ADR-020, ADR-021 and ADR-060. A lazy name invokes the package __getattr__.
 LAZY_EXPORTS = {
+    "pynbodyext.disclose": "pynbodyext._disclosure",
     "pynbodyext.Database": "pynbodyext.database",
     "pynbodyext.StudyTable": "pynbodyext.calculate.study.table",
 }

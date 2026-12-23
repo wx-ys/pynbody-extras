@@ -28,7 +28,7 @@ They describe current source after the pilot. An area is the defining package, s
 a re-export can contribute to a different area's count.
 
 - **export** covers `__all__` in every non-private module, including conditional native
-  and lazy names, plus root `__version__`, `logger`, `Database` and `StudyTable`.
+  and lazy names, plus root `__version__`, `logger`, `disclose`, `Database` and `StudyTable`.
   Group package classes and routines by defining module and qualified name. List
   value and type-alias bindings per path. These can refer to the same value.
 - **candidate** covers directly defined public-spelling functions and classes in
@@ -52,18 +52,19 @@ a re-export can contribute to a different area's count.
 
 <!-- api-audit -->
 
-342 modules · 1252 export paths · 730 export records · 350 candidates · 38 unlisted · 1739 members
+343 modules · 1253 export paths · 731 export records · 350 candidates · 38 unlisted · 1739 members
 
 | Scope | Total | Exported | Missing | One line | Parameters | Returns | Attributes | Notes | Examples |
 |---|---|---|---|---|---|---|---|---|---|
 | `candidate` | 350 | 0 | 98 | 208 | 1 | 0 | 2 | 0 | 1 |
-| `export` | 674 | 674 | 39 | 242 | 103 | 63 | 3 | 29 | 65 |
+| `export` | 675 | 675 | 39 | 242 | 104 | 64 | 3 | 30 | 66 |
 | `member` | 1739 | 0 | 822 | 685 | 81 | 74 | 0 | 9 | 68 |
 | `unlisted` | 38 | 0 | 4 | 26 | 2 | 2 | 0 | 0 | 0 |
-| **Σ** | 2801 | 674 | 963 | 1161 | 187 | 139 | 5 | 38 | 134 |
+| **Σ** | 2802 | 675 | 963 | 1161 | 188 | 140 | 5 | 39 | 135 |
 
 | Source area | Total | Exported | Missing | One line | Parameters | Returns | Attributes | Notes | Examples |
 |---|---|---|---|---|---|---|---|---|---|
+| `_disclosure` | 1 | 1 | 0 | 0 | 1 | 1 | 0 | 1 | 1 |
 | `calculate` | 1464 | 261 | 534 | 685 | 66 | 40 | 1 | 14 | 45 |
 | `database` | 204 | 4 | 104 | 89 | 1 | 0 | 0 | 0 | 0 |
 | `filters` | 39 | 10 | 26 | 5 | 6 | 0 | 0 | 0 | 0 |
@@ -78,7 +79,7 @@ a re-export can contribute to a different area's count.
 | `transforms` | 11 | 4 | 4 | 2 | 4 | 0 | 0 | 0 | 0 |
 | `util` | 50 | 9 | 1 | 26 | 5 | 4 | 2 | 0 | 2 |
 | `viz` | 131 | 46 | 15 | 79 | 0 | 0 | 0 | 0 | 1 |
-| **Σ** | 2801 | 674 | 963 | 1161 | 187 | 139 | 5 | 38 | 134 |
+| **Σ** | 2802 | 675 | 963 | 1161 | 188 | 140 | 5 | 39 | 135 |
 
 | Role | Total | Exported | Missing | One line | Parameters | Returns | Attributes | Notes | Examples |
 |---|---|---|---|---|---|---|---|---|---|
@@ -88,7 +89,7 @@ a re-export can contribute to a different area's count.
 | `enum` | 7 | 7 | 0 | 6 | 0 | 0 | 0 | 1 | 0 |
 | `exception` | 12 | 12 | 0 | 10 | 0 | 0 | 0 | 0 | 0 |
 | `filter` | 14 | 13 | 0 | 6 | 6 | 0 | 0 | 0 | 0 |
-| `function` | 494 | 260 | 66 | 199 | 52 | 48 | 0 | 1 | 30 |
+| `function` | 495 | 261 | 66 | 199 | 53 | 49 | 0 | 2 | 31 |
 | `interface` | 26 | 23 | 3 | 13 | 1 | 0 | 0 | 1 | 0 |
 | `measurement` | 75 | 74 | 0 | 8 | 18 | 14 | 0 | 17 | 12 |
 | `method` | 1414 | 0 | 679 | 523 | 81 | 70 | 0 | 8 | 61 |
@@ -99,7 +100,7 @@ a re-export can contribute to a different area's count.
 | `record` | 182 | 126 | 18 | 112 | 5 | 0 | 1 | 1 | 8 |
 | `result` | 17 | 17 | 1 | 7 | 1 | 0 | 2 | 3 | 3 |
 | `transform` | 6 | 6 | 0 | 2 | 4 | 0 | 0 | 0 | 0 |
-| **Σ** | 2801 | 674 | 963 | 1161 | 187 | 139 | 5 | 38 | 134 |
+| **Σ** | 2802 | 675 | 963 | 1161 | 188 | 140 | 5 | 39 | 135 |
 
 ### Distinct definitions with a shared export name
 
@@ -149,5 +150,6 @@ not a numerical validation of every operation.
 ```sh
 uv run --no-sync python scripts/audit_api.py --check
 uv run --no-sync python scripts/audit_registries.py --check
+uv run --no-sync python scripts/build_disclosure.py --check
 uv run --no-sync python -m pytest -q tests/test_api_audit.py tests/test_registry_audit.py
 ```
