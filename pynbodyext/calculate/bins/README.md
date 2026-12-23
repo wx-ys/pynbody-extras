@@ -123,6 +123,45 @@ recipe = (x @ y).with_active(["vz.icdf50@mass", "vz.p50@mass"])
   chord records by pixel and use `vz.icdf50@column` with `column = rho * length`.
   Batch compatible queries to share the neighbor list, sorting and moment calculations.
 
+## Reuse SPH smoothing lengths across maps
+
+Prepare the gas once, then change the projection or resolution while keeping
+the particle selection fixed. The grid converts the lengths to its own units.
+
+```python
+from pynbodyext.calculate import Bin1D, prepare_sph
+
+gas = sim.gas
+lengths = prepare_sph(gas, cache=".cache/sph")
+print(lengths.smooth, lengths.cache_hit)
+x, y, z = (Bin1D(axis, "-8 kpc", "8 kpc", 256) for axis in "xyz")
+face = (x @ y)(gas).sph_render(prepared=lengths, sampling="pynbody", workers=2)
+maps = face.query("vx.mean@mass", "vy.mean@mass", "vz.rms@mass")
+edge = (x @ z)(gas).sph_render(prepared=lengths)["mass.sum"]
+```
+
+For a single grid, `bins.sph_render(cache=".cache/sph")` prepares lengths on demand.
+Choose either a directory or `prepared=lengths` on the view. With `cache=None`
+or `"memory"`, keep the returned `PreparedSPH` object for reuse across grids.
+Only smoothing lengths go to disk. `cache_hit` reports a verified disk read.
+
+- The default `smooth="snapshot"` honours `sim["smooth"]`, including manually set
+  values. A hit can skip the neighbour search for a whole family without stored
+  lengths. Slices still check the parent field because neighbours may lie outside
+  the selection. Use `smooth="kdtree"` to estimate lengths on the selection itself,
+  ignoring stored values. The view inherits the prepared source.
+- Validation checks the snapshot, families, selection and order, positions, masses,
+  available IDs, units, conversion context, periodic box, solver settings and versions.
+  Missing or damaged disk entries are rebuilt atomically. A mismatched prepared
+  object raises `ValueError` when the grid builds its render plan. After editing
+  the snapshot, refresh any stale `smooth` field and rebuild the preparation and views.
+- Only `sampling="pynbody"` runs independent projections concurrently. In one
+  `.query()`, means and RMS share a denominator only when weights and finite
+  sample masks match. Each image retains particle order. Use `workers=1` for
+  serial execution, `None` (default) for up to four workers or a positive integer
+  for an explicit limit. Kernel instances run serially. Default `sampling="center"`
+  keeps its original cell-centre sampling and ignores the worker limit.
+
 ## Measure and process an image
 
 ```python

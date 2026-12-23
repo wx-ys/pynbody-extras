@@ -138,13 +138,14 @@ from __future__ import annotations
 
 import warnings
 from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
 from pynbodyext.util.arrays import has_negative_weight
 
-from . import _sph_scatter
+from . import _sph_scatter, _sph_upstream
 from ._pynbody_render import projected_kernel_sum, volume_kernel_sum
 from ._sph_geometry import SPATIAL, images, layout, slab_grid, smoothing_floor, to_axis_order, wrap_offsets
 from ._sph_scatter import pairs_for_slab
@@ -170,6 +171,7 @@ if TYPE_CHECKING:
 
     from ._sph_geometry import SlabGrid
     from ._stat_core import BinStatisticBase
+    from .prepared import PreparedSPH
     from .result import BinNDResult
 
 __all__ = ["BinSphRenderMixin", "SphRender"]
@@ -233,6 +235,26 @@ class _Column:
         return cells, values, weights, shift
 
 
+def _cache_path(cache: str | Path | None) -> Path | None:
+    if cache is None or cache == "memory":
+        return None
+    if not isinstance(cache, (str, Path)) or not str(cache):
+        raise ValueError("Use a cache directory, 'memory' or None.")
+    return Path(cache).resolve()
+
+
+def _source(smooth: str | None, prepared: PreparedSPH | None, cache: Path | None) -> str:
+    if prepared is not None:
+        from .prepared import PreparedSPH
+
+        if not isinstance(prepared, PreparedSPH):
+            raise TypeError("Use prepare_sph to prepare smoothing lengths.")
+        if cache is not None or (smooth is not None and smooth != prepared.smooth):
+            raise ValueError("Choose prepared lengths or a cache directory and use the matching smoothing source.")
+        return prepared.smooth
+    return "snapshot" if smooth is None else smooth
+
+
 class SphRender:
     """Kernel-smoothed queries over a binned result.
 
@@ -255,6 +277,17 @@ class SphRender:
     sampling : {"center", "pynbody"}, default: "center"
         Use every supported cell centre, or request upstream assignment for
         a comparison of kernel sums and their ratios.
+    workers : int or None
+        Limit independent upstream projections. None uses at most four workers.
+        Set 1 for serial execution. Custom kernel instances run serially.
+        Each image retains its original particle order for every worker count.
+    prepared : PreparedSPH or None
+        Reuse lengths from prepare_sph on the same ordered particle set.
+        The smoothing source defaults to the prepared source when supplied.
+    cache : path, "memory" or None
+        Optionally reuse verified smoothing lengths in a local directory.
+        None and "memory" keep the live view in memory. Choose either a
+        directory or a prepared input. Rebuild the view after snapshot edits.
     smooth : {"snapshot", "kdtree"}, default: "snapshot"
         Where the smoothing lengths come from.  ``"snapshot"`` reads
         ``sim["smooth"]``: on-disk values where the snapshot has them, and
@@ -292,9 +325,16 @@ class SphRender:
         kernel: str | KernelBase | None = None,
         smooth_floor: float = 0.0,
         wrap: bool = True,
-        smooth: str = "snapshot",
+        smooth: str | None = None,
         sampling: str = "center",
+        workers: int | None = None,
+        prepared: PreparedSPH | None = None,
+        cache: str | Path | None = None,
     ) -> None:
+        self._workers = _sph_upstream.worker_count(workers)
+        self._prepared = prepared
+        self._cache = _cache_path(cache)
+        smooth = _source(smooth, prepared, self._cache)
         if smooth not in _SMOOTH_SOURCES:
             raise ValueError(f"smooth must be one of {list(_SMOOTH_SOURCES)}; got {smooth!r}.")
         if sampling not in ("center", "pynbody"):
@@ -324,6 +364,9 @@ class SphRender:
         wrap: Any = _INHERIT,
         smooth: Any = _INHERIT,
         sampling: Any = _INHERIT,
+        workers: Any = _INHERIT,
+        prepared: Any = _INHERIT,
+        cache: Any = _INHERIT,
     ) -> SphRender:
         """This view with some settings changed: ``bins.sph_render(smooth="kdtree")``.
 
@@ -335,7 +378,7 @@ class SphRender:
 
         Parameters
         ----------
-        kernel, smooth_floor, wrap, smooth, sampling : optional
+        kernel, smooth_floor, wrap, smooth, sampling, workers, prepared, cache : optional
             As in :class:`SphRender`.  ``smooth="kdtree"`` is the one that changes
             what a render can be answered at all: it derives a smoothing length for
             every particle, which a *mixed* particle set needs.
@@ -350,16 +393,22 @@ class SphRender:
         >>> bins.sph_render(smooth="kdtree")["gas_fraction"]  # doctest: +SKIP
         >>> bins.sph_render(smooth_floor=1.0, kernel="WendlandC2")["count"]  # doctest: +SKIP
         """
+        if smooth is _INHERIT:
+            smooth = self._smooth_source if prepared is _INHERIT or prepared is None else None
         return self._result._sph_render_view(
             kernel=self._kernel_spec if kernel is _INHERIT else kernel,
             smooth_floor=self._smooth_floor if smooth_floor is _INHERIT else smooth_floor,
             wrap=self._wrap if wrap is _INHERIT else wrap,
-            smooth=self._smooth_source if smooth is _INHERIT else smooth,
+            smooth=smooth,
             sampling=self._sampling if sampling is _INHERIT else sampling,
+            workers=self._workers if workers is _INHERIT else workers,
+            prepared=self._prepared if prepared is _INHERIT else prepared,
+            cache=self._cache if cache is _INHERIT else cache,
         )
 
     def invalidate(self) -> None:
         """Keep already-held render views in sync with changed grid definitions."""
+        self._plan = None
         self._renders.clear()
         self._statistics.clear()
         self._density_cache.clear()
@@ -496,7 +545,11 @@ class SphRender:
                 self._prepare(group, [stat for stat, _ in missing.values()]) for group, missing in groups.items()
             ]
             if self._sampling == "pynbody":
-                results = [[self._upstream(stat, col.values, col.weights) for stat in col.stats] for col in columns]
+                workers = self._workers if self._kernel_spec is None or isinstance(self._kernel_spec, str) else 1
+                if workers > 1:
+                    # Build pynbody's shared kernel table before entering the worker pool.
+                    self._kernel(projected=len(self._layout()["present"]) == 2).get_samples(dtype=np.float32)
+                results = _sph_upstream.batch(columns, self._render_cells, workers)
             else:
                 results = self._scatter(columns, self._layout())
             for ((field, _, _), missing), column, arrays in zip(groups.items(), columns, results, strict=True):
@@ -610,28 +663,9 @@ class SphRender:
             wrap=self._wrap,
             smooth=self._smooth_source,
             sampling=self._sampling,
+            workers=self._workers,
+            cache=self._cache,
         )
-
-    def _upstream(self, statistic: BinStatisticBase, values: np.ndarray, weights: np.ndarray | None) -> np.ndarray:
-        """Upstream footprint for direct comparisons, including its float32 accumulation."""
-        weight = np.ones_like(values) if weights is None else weights
-        valid = np.isfinite(values) & np.isfinite(weight)
-        weight = np.where(valid, weight, 0.0)
-        values = np.where(valid, values, 0.0)
-        # Remove common powers of two before entering the float32 renderer.
-        value_exp = np.frexp(np.max(np.abs(values), initial=0.0))[1]
-        weight_exp = np.frexp(np.max(np.abs(weight), initial=0.0))[1]
-        values = np.ldexp(values, -value_exp)
-        weight = np.ldexp(weight, -weight_exp)
-        if isinstance(statistic, Sum):
-            return np.ldexp(self._render_cells(values * weight).astype(float), value_exp + weight_exp)
-        total = self._render_cells(weight).astype(float)
-        with np.errstate(invalid="ignore", divide="ignore"):
-            if isinstance(statistic, Mean):
-                return np.ldexp(self._render_cells(values * weight) / total, value_exp)
-            if isinstance(statistic, RMS):
-                return np.ldexp(np.sqrt(self._render_cells(values * values * weight) / total), value_exp)
-        raise TypeError(f"{statistic!r} has no kernel-weighted form.")
 
     def _scatter(self, columns: list[_Column], plan: dict[str, Any]) -> list[list[np.ndarray]]:
         """Reduce kernel-weighted neighbours, including periodic images, one slab at a time."""
@@ -758,7 +792,12 @@ class SphRender:
         """Validate the result once, and cache what a render needs from it."""
         if self._plan is not None:
             return self._plan
-        self._plan = layout(self._result.model, wrap=self._wrap, smooth_source=self._smooth_source)
+        prepared = self._prepared
+        if self._cache is not None:
+            from .prepared import prepare_sph
+
+            prepared = prepare_sph(self._result.model.sim, smooth=self._smooth_source, cache=self._cache)
+        self._plan = layout(self._result.model, wrap=self._wrap, smooth_source=self._smooth_source, prepared=prepared)
         return self._plan
 
     def _kernel(self, *, projected: bool) -> Any:
@@ -768,7 +807,7 @@ class SphRender:
         return kernel.projection() if projected else kernel
 
     def _smoothing(self, smooth: np.ndarray) -> np.ndarray:
-        return np.maximum(smooth, self._smooth_floor)
+        return smooth if self._smooth_floor == 0 else np.maximum(smooth, self._smooth_floor)
 
     # ----------------------------------------------------------------- render
     def _render_cells(self, quantity: np.ndarray) -> np.ndarray:
@@ -846,7 +885,7 @@ class BinSphRenderMixin:
     """Provides the :attr:`sph_render` view for :class:`~.result.BinNDResult`."""
 
     def _measured_renders(self):
-        for (kernel, floor, wrap, smooth, sampling), view in self.__dict__.get("_sph_render_views", {}).items():
+        for (kernel, floor, wrap, smooth, sampling, *_), view in self.__dict__.get("_sph_render_views", {}).items():
             if view._renders:
                 label = kernel if isinstance(kernel, (str, type(None))) else type(kernel).__name__
                 yield (
@@ -920,8 +959,11 @@ class BinSphRenderMixin:
         kernel: str | KernelBase | None = None,
         smooth_floor: float = 0.0,
         wrap: bool = True,
-        smooth: str = "snapshot",
+        smooth: str | None = None,
         sampling: str = "center",
+        workers: int | None = None,
+        prepared: PreparedSPH | None = None,
+        cache: str | Path | None = None,
     ) -> SphRender:
         """A :class:`SphRender` over this result, cached by its settings.
 
@@ -934,10 +976,23 @@ class BinSphRenderMixin:
         views = self.__dict__.setdefault("_sph_render_views", {})
         owner = cast("BinNDResult", self)
         floor = smoothing_floor(smooth_floor, owner.model)
-        key = (kernel, floor, wrap, smooth, sampling)
+        workers = _sph_upstream.worker_count(workers)
+        cache = _cache_path(cache)
+        smooth = _source(smooth, prepared, cache)
+        key = (kernel, floor, wrap, smooth, sampling, workers, prepared, cache)
         render = views.get(key)
         if render is None:
-            render = SphRender(owner, kernel=kernel, smooth_floor=floor, wrap=wrap, smooth=smooth, sampling=sampling)
+            render = SphRender(
+                owner,
+                kernel=kernel,
+                smooth_floor=floor,
+                wrap=wrap,
+                smooth=smooth,
+                sampling=sampling,
+                workers=workers,
+                prepared=prepared,
+                cache=cache,
+            )
             views[key] = render
         return render
 

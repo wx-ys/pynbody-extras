@@ -19,3 +19,6 @@
 
 Defer plotting imports until the call, as checked by the [import test](../../../tests/test_bins_import_weight.py).
 Only [_pynbody_render.py](_pynbody_render.py) may call `pynbody.sph._render`. Check its [signature contract](../../../tests/test_pynbody_render_contract.py).
+Follow [ADR-057](../../../docs/adr/0057-compatible-sph-execution.md) for projection scheduling and smoothing lengths.
+Check [batch arithmetic](../../../tests/test_sph_execution.py) and [cache identity](../../../tests/test_sph_prepared.py)
+before changing either path.

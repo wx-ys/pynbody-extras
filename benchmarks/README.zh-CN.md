@@ -13,10 +13,24 @@
 | 连续和反向步长网格的单位转换与遮罩耗时 | [viz_arrays.py](compare/viz_arrays.py) |
 | AGORA 多物理量共享观测的射线数、内存与耗时 | [viz_observations.py](compare/viz_observations.py) |
 | 共享 SPH 邻域时各图的一致性与重复计算开销 | [sph_fields.py](compare/sph_fields.py) |
+| 上游 SPH 投影的并发、平滑长度缓存和局部放大误差 | [sph_render.py](compare/sph_render.py) |
 | WebGPU 与 NumPy 的预览总耗时和像素差异 | [viz_preview.py](compare/viz_preview.py)，需 gpu 扩展和可用适配器 |
 | 点插值对已知场的重建效果 | [viz_reconstruction.py](compare/viz_reconstruction.py) 在小网格上检验常数场、线性场、周期性和采样质量。 |
 | 周期 DTFE 构网的内存和 Sibson 查询耗时 | [viz_mesh_scaling.py](compare/viz_mesh_scaling.py) |
 | 日志模式和事务大小对 SQLite 的影响 | [独立 CI 脚本](../scripts/benchmark_sqlite.py)仅依赖标准库。 |
+
+## 核对 SPH 投影与局部放大图
+
+第一条命令使用固定随机种子生成粒子。第二条需要本地快照，与[四图示例](../examples/README.zh-CN.md)使用相同的视场和物理量。先选空缓存目录，重复运行时保留目录并换一个输出文件名，检查两个粒子族各自的 `cache_hit`。
+
+```sh
+uv run --no-sync python benchmarks/compare/sph_render.py --workers 4 --repeats 3
+uv run --no-sync python benchmarks/compare/sph_render.py --snapshot output/snapdir_099/snap_099 --cache .cache/sph --resolution 1000 --workers 4 --repeats 3 --output .cache/sph/measurements.json
+```
+
+记录加载、分箱、平滑长度准备和出图的墙钟秒数。气体三图先预热，再新建视图比较逐项、合批串行和合批并行的投影次数及耗时中位数，逐像素检查结果和单位。可以用 `--box-reference maps.npz` 对照先前同一快照和分辨率的四图数据包。保持邻居数、线程配置、粒子顺序和软件版本一致。
+
+加 `--zoom` 比较全分辨率和近似六图。`--zoom-reference old.npz` 还会严格核对旧近似结果。报告单独统计有限值掩码变化、零值变化、共同有限像素的最大绝对误差和相对 L1 误差。相对误差第 99 百分位仅使用共同有限且参考值非零的像素。
 
 ## 测量周期网格
 

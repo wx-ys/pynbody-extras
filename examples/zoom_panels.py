@@ -178,15 +178,21 @@ def plot(data):
     return grid.figure, grid
 
 
-if __name__ == "__main__":
+def main(argv=None):
+    """Measure or replay the six maps and save one figure."""
     parser = ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--snapshot", type=Path, help="TNG-style prefix such as output/snapdir_099/snap_099")
     source.add_argument("--bundle", type=Path, help="Replay six saved images and their geometry")
     parser.add_argument("--resolution", type=int, help="Pixels per side (384 synthetic, 1000 from a snapshot)")
+    parser.add_argument(
+        "--approximate", action="store_true", help="Use the earlier multilevel zoom, halo and stellar projections"
+    )
     parser.add_argument("--save-maps", type=Path, help="Save new measurements for --bundle")
     parser.add_argument("--output", type=Path, default=Path(".cache/zoom/panels.png"))
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+    if args.approximate and not args.snapshot:
+        parser.error("--approximate requires --snapshot")
     if args.bundle:
         if args.save_maps or args.resolution is not None:
             parser.error("--save-maps and --resolution apply only when generating maps")
@@ -194,10 +200,18 @@ if __name__ == "__main__":
     else:
         if args.resolution is not None and args.resolution < 4:
             parser.error("Use at least four pixels per side")
-        data = measure(args.snapshot, args.resolution or 1000) if args.snapshot else synthetic(args.resolution or 384)
+        data = (
+            measure(args.snapshot, args.resolution or 1000, approximate=args.approximate)
+            if args.snapshot
+            else synthetic(args.resolution or 384)
+        )
         if args.save_maps:
             save(args.save_maps, data)
     fig, _ = plot(data)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(args.output, dpi=160)
     plt.close(fig)
+
+
+if __name__ == "__main__":
+    main()

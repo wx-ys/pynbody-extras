@@ -23,6 +23,7 @@ from .gas_maps import ColumnCoverage
 from .images import M20, PSF, Clumps, Gini, ImageClumps, ImagePost, ImageTransform
 from .nodes import Bin1D, Bin2D, Bin3D, BinND
 from .plot import BinPlotMixin
+from .prepared import PreparedSPH, prepare_sph
 from .profiles import Fit, FitResult, PeakBar, PeakBarResult, ProfileData, ProfilePost
 from .result import Bin1DResult, Bin2DResult, Bin3DResult, BinNDResult, BinsResultEngine, SubBinNDResult
 from .sph_render import SphRender
@@ -79,4 +80,6 @@ __all__ = [
     "BinParticlesAccessor",
     "BinPlotMixin",
     "SphRender",
+    "PreparedSPH",
+    "prepare_sph",
 ]
