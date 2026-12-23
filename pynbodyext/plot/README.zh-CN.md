@@ -6,6 +6,13 @@
 多幅已测量的图只需传入以名称为键的 `ImageData`，调用 [plot.panels.draw](panels/layout.py)。
 要通过相机配准或标注三维位置，可把观测结果或瓦片窗口交给 [viz.panels](../viz/README.zh-CN.md)。
 
+要在**同一坐标轴上**对照多个配准后的场，可用
+[plot.panels.partition](panels/partition.py) 或 `viz.partition`。
+可传入从上往下的区域模板，也可以按 `[y, x]` 顺序提供每个像素的标签。
+每层都保留独立的标量绘图对象，色条可用 `bounds=` 或 `cax=` 定位。
+[面板指南](../../docs/observation_panels.zh-CN.md) 介绍了两种用法，
+[模拟盒示例](../../examples/box_plot.py) 展示了四个场的组合。
+
 ## 对照原图和点扩散函数卷积结果
 
 两幅图共用对数色标和色条。插图沿用原图色标，展示其中一块区域。
