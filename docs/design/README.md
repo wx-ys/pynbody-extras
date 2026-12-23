@@ -20,6 +20,7 @@ comes from `docs/work/<ID>/meta.json`.
 | Simulation imaging and figure layout | [Scenes](../../pynbodyext/viz/README.md), [panels](../observation_panels.md) | [ADR-056](../adr/0056-simulation-imaging-and-figures.md), [three-method comparison](../work/SPIKE-0007/en.md) |
 | SPH projection scheduling, smoothing lengths and zooms | [Bins](../../pynbodyext/calculate/bins/README.md), [benchmarks](../../benchmarks/README.md) | [ADR-057](../adr/0057-compatible-sph-execution.md) |
 | Native kernels and array ownership | [C++ guide](../../cpp/README.md), [array tests](../../tests/test_gravity_views.py) | [Particle measurements](../adr/0034-particle-measurement-kernels.md), [projections](../adr/0035-projection-kernels.md), [deposition](../adr/0036-deposition-and-catalogue-reductions.md), [binning and gravity](../adr/0037-bin-assignment-and-direct-gravity.md), [buffer ownership](../adr/0038-native-array-ownership.md) |
+| Centre-sampled SPH | [Pair builder](../../cpp/image/scatter.cpp), [shared slabs](../../tests/test_sph_multifield.py) | [ADR-058](../adr/0058-centre-sampled-sph.md), [SPIKE-0008](../work/SPIKE-0008/en.md) |
 
 ## Reproduce a scientific result
 
