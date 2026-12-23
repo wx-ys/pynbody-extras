@@ -46,7 +46,15 @@ Compare the candidates. For one path, `disclose(path)` returns the final signatu
 scope, checks and upstream steps. Check `details.requires` against available fields
 **and** settings, including supplied radii or bin edges. Use `fields` and `checks` on
 this overview only. Request `disclose(path, section="Output")` separately for the
-return contract. Only use exact `goal` and `source` identifiers from a matrix.
+return contract. API paths accept the same short headings where available.
+For example, `Output` links to `Returns` or `Yields`. The response identifies
+the original `source_section`. An API's `Inputs` describes its parameters.
+On a route, `Inputs` covers the starting data for the entire workflow.
+
+Use exact `goal` and `source` identifiers from a matrix. A pair without a path
+opens the unique matching route. For multiple matches, select one of the
+returned paths before supplying evidence. For repeatable workflows keep
+the explicit path, since new routes may share existing identifiers.
 
 `routes=True` searches the English and Chinese route labels, input names, API
 summaries and constraints. It ranks words and adjacent Han character pairs,

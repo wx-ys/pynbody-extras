@@ -120,7 +120,7 @@
           "checks": {
             "units": ["Use consistent raw units across shards. Numeric edges use the first block's units after cosmological conversion.", "各分片使用一致的原始单位。数值边界采用首块经宇宙学换算后的单位。"]
           },
-          "scope": ["Memory scales with block and grid sizes. A single pass requires known edges and cannot produce exact quantiles.", "内存需求取决于块与网格大小。单遍处理需要预先给定边界，不能由累计矩得到精确分位数。"],
+          "scope": ["Stream HDF5 shards on fixed edges, retaining only blocks and grid accumulators. Use the field sum for total mass. Moments cannot recover an exact median.", "对 HDF5 分片按预设边界流式分箱，只需存储数据块与网格累计量。用质量字段的 sum 读取质量总和，累计矩无法恢复精确中位数。"],
           "via": ["iter_hdf5_particles"],
           "how": ["Map each axis name to a stored dataset. Stream iter_hdf5_particles(paths, datasets, field_units=field_units) into chunked_profile with the same axis names.", "将每个轴名映射到存储的数据集。把 iter_hdf5_particles(paths, datasets, field_units=field_units) 的输出流传给轴名一致的 chunked_profile。"]
         },

@@ -148,6 +148,16 @@ def _section(result: dict[str, Any], node: dict[str, Any], section: str, start: 
     view = node.get(result["lang"], node)
     sections = _sections(node, view)
     links = view.get("section_links", node.get("section_links", {}))
+    heading = section
+    if node["kind"] == "api" and section not in sections:
+        aliases = {
+            "Example": "Examples",
+            "Definition": "Notes",
+            "Output": "Returns" if "Returns" in sections else "Yields",
+            "Inputs": "Parameters",
+            "Composition": "See Also",
+        }
+        heading = aliases.get(section, section)
     if section in links:
         # Route sections link to English API text. A matrix links to its bilingual guide.
         entry = node.get("section_owner") or node["details"]["entry"]
@@ -156,9 +166,11 @@ def _section(result: dict[str, Any], node: dict[str, Any], section: str, start: 
         language = result["lang"] if result["lang"] in target else "en"
         body = target.get(language, target)["sections"][links[section]]
         result.update(lang=language, entry=entry, source_section=links[section])
-    elif section in sections:
-        body = sections[section]
-        if section in node.get("sections", {}) and section not in view.get("sections", {}):
+    elif heading in sections:
+        body = sections[heading]
+        if heading != section:
+            result["source_section"] = heading
+        if heading in node.get("sections", {}) and heading not in view.get("sections", {}):
             result["lang"] = "en"
     else:
         raise KeyError(f"Unknown section {section!r} for {key!r}. Choose from {[*sections, *links]}")
@@ -201,7 +213,23 @@ def _choice(
     if goal is None and source is None:
         choice = node["kind"] == "matrix" or "goal" in node or node.get("matrix") == key
         return key, None, {"status": "choose"} if choice else None
-    key = node.get("matrix", key)
+    if not key and goal is not None and source is not None:
+        matches = [
+            path
+            for path, record in nodes.items()
+            if record["kind"] == "route" and record["details"]["goal"] == goal and record["details"]["source"] == source
+        ]
+        if len(matches) == 1:
+            return matches[0], None, None
+        if matches:
+            return "measure", matches, {"status": "choose", "goal": goal, "source": source}
+    return _family_choice(nodes, node.get("matrix", key), goal, source)
+
+
+def _family_choice(
+    nodes: dict[str, Any], key: str, goal: str | None, source: str | None
+) -> tuple[str, list[str] | None, dict[str, Any] | None]:
+    """Match identifiers only within a selected family, matrix or goal."""
     node = nodes[key]
     if node["kind"] != "matrix" and node.get("matrix") != key:
         if goal is not None or "goal" not in node:
@@ -308,10 +336,14 @@ def disclose(
         input names and scientific prerequisites. Search both languages.
         A match is a candidate and makes no claim about data availability.
     section : str, optional
-        Read one exact heading from the selected node instead of its overview.
+        Read one heading from the selected node. APIs also accept the route
+        headings Example, Definition, Inputs, Output and Composition for the
+        corresponding docstring sections. Check source_section for the original.
     goal, source : str, optional
         Exact identifiers from a family matrix. Omit the source to compare
         alternatives, or supply just a source to list compatible goals.
+        Without a path, an exact pair must be unique to open a route.
+        Otherwise choose among the returned matches before declaring inputs.
     fields : list or tuple of str, optional
         Known available input names for one route, including required arguments.
         Omission leaves availability unknown. An empty list declares none.

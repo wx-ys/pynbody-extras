@@ -509,7 +509,7 @@
   },
   "velocity_spectrum": {
     "spectrum": {
-      "title": ["Separate longitudinal and transverse velocity energy", "分离纵向和横向速度能量"],
+      "title": ["Split unweighted velocity power spectrum into longitudinal and transverse energy", "分离不加权速度功率谱的纵向和横向能量"],
       "sources": {
         "periodic_velocity": {
           "entry": "velocity_spectrum",

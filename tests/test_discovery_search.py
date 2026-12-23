@@ -72,3 +72,36 @@ def test_route_search_is_scoped_pageable_and_independent_of_api_search():
     for args in ({"routes": True}, {"query": "x", "routes": 1}, {"query": "x", "routes": True, "fields": []}):
         with pytest.raises(ValueError):
             disclose(**args)
+
+
+@pytest.mark.parametrize(
+    ("entry", "alias", "heading"),
+    [
+        ("DehnenBar", "Example", "Examples"),
+        ("first_infall", "Definition", "Notes"),
+        ("first_infall", "Output", "Returns"),
+        ("iter_hdf5_particles", "Output", "Yields"),
+        ("velocity_spectrum", "Inputs", "Parameters"),
+        ("ppv_spectrum", "Composition", "See Also"),
+    ],
+)
+def test_route_headings_follow_the_corresponding_api_text(entry, alias, heading):
+    api = "pynbodyext.properties." + entry
+    page = disclose(api, section=alias, lang="zh-CN", start=2, max_chars=32)
+    assert page["section"] == alias and page["source_section"] == heading
+    assert page["lang"] == "en"
+    assert page["content"] == disclose(api, section=heading, start=2, max_chars=32)["content"]
+    with pytest.raises(KeyError):
+        disclose(api, section="Missing heading")
+
+
+def test_exact_unscoped_identifiers_require_a_unique_route():
+    answer = disclose(goal="peak", source="profile", fields=["A2", "angle2"])
+    assert answer == disclose("measure/bars/peak/profile", fields=["A2", "angle2"])
+    multiple = disclose(goal="ray", source="particles")
+    assert multiple["assessment"]["status"] == "choose" and multiple["total"] == 2
+    assert all(c["kind"] == "route" for c in multiple["children"])
+    with pytest.raises(ValueError):
+        disclose(goal="ray", source="particles", fields=[])
+    with pytest.raises(ValueError, match="query"):
+        disclose(goal="fake", source="particles")

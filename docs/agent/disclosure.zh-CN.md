@@ -41,7 +41,9 @@ for option in options:
     print(option["path"], option["title"], option["requires"])
 ```
 
-先比较候选项。选中路径后，`disclose(path)` 给出最终调用的签名、适用范围、前提和上游操作。对照 `details.requires` 核实已有字段和参数，包括给定的半径或分箱边界。仅在概览中使用 `fields` 和 `checks`。另用 `disclose(path, section="Output")` 查返回值。`goal` 和 `source` 只使用矩阵列出的准确标识。
+先比较候选项。选中路径后，`disclose(path)` 给出最终调用的签名、适用范围、前提和上游操作。对照 `details.requires` 核实已有字段和参数，包括给定的半径或分箱边界。仅在概览中使用 `fields` 和 `checks`。另用 `disclose(path, section="Output")` 查返回值。API 页面也可使用有对应正文的路径章节名。例如，`Output` 对应 `Returns` 或 `Yields`，原始标题见 `source_section`。API 的 `Inputs` 描述函数参数，测量路径的 `Inputs` 描述整个流程的起始输入。
+
+`goal` 和 `source` 只使用矩阵列出的准确标识。省略路径时，唯一匹配的组合可以直接打开。若有多个匹配，先选定返回的路径再提交证据。可复现流程应保留完整路径，以免新增路径也使用同一组标识。
 
 `routes=True` 在中英文路径标题、输入名称、API 摘要和前提中检索。按单词和相邻汉字对排序，较少出现的词及标题匹配权重更高。词面匹配无法判断否定、核实单位或保证同义词覆盖。建议用短语，可以指定专题路径缩小范围，用 `next_offset` 继续翻页。没有合适结果时先浏览矩阵，或用普通 `query` 查 API 与指南，再判断是否需要扩展。
 
