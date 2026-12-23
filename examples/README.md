@@ -68,11 +68,19 @@ snapshot, then projects the whole periodic box with `sph_render`. D and G
 are dark matter and gas surface densities. T and B are mass-weighted gas
 temperature and magnetic field magnitude. The example assumes that multiplying
 the raw field magnitude by `2.6e-6` gives its value in `G h/a²`. Check this
-factor and the shift for your simulation. Both scripts accept `--bundle`
-to redraw the saved arrays without reading the snapshot.
+factor and the shift for your simulation.
+
+With `--snapshot`, `box_plot.py` uses `sampling="pynbody"`. The temperature
+and magnetic field projections share a mass denominator when their effective
+weights match. Use `--workers 4` for up to four independent field projections
+or `--workers 1` for serial execution. Each image keeps its particle order.
+The optional `--cache .cache/sph` stores verified smoothing lengths for
+reuse when projecting the same particles at another resolution. For layout
+changes, both scripts accept `--bundle` to redraw the saved arrays without
+reading the snapshot.
 
 ```sh
-uv run --no-sync python examples/box_plot.py --snapshot output/snapdir_099/snap_099 --resolution 1000 --save-maps .cache/partition/maps.npz --output .cache/partition/box.pdf
+uv run --no-sync python examples/box_plot.py --snapshot output/snapdir_099/snap_099 --resolution 1000 --workers 4 --cache .cache/sph --save-maps .cache/partition/maps.npz --output .cache/partition/box.pdf
 uv run --no-sync python examples/partition_layouts.py --bundle .cache/partition/maps.npz --output .cache/partition/compare.png
 ```
 
@@ -97,11 +105,19 @@ dynamical black-hole particle masses within one eighth of that radius.
 The dust-free I/V/U images exclude wind particles with nonpositive formation
 scale factors. The 50 proper kpc view looks along the mean of the individual
 unit angular momenta within 5 proper kpc, preferring gas and retaining bulk
-motion. Replay the six images and their geometry with `--bundle` to revise
-the layout without reloading the simulation.
+motion.
+
+All six projections use full resolution by default. With `--snapshot`,
+`--approximate` restores the earlier multilevel sampling for the zoom,
+halo and both stellar images. The box and slab stay at full resolution.
+Both modes use the same particles and retain the depth cuts on the zoom
+and halo. Indexed slab arrays are reused only within each translated frame.
+New snapshot bundles record the `approximate` flag. Use `--bundle` to replay
+the saved images and geometry, including older bundles without that flag.
 
 ```sh
 uv run --no-sync python examples/zoom_panels.py --snapshot output/snapdir_099/snap_099 --resolution 1000 --save-maps .cache/zoom/maps.npz --output .cache/zoom/frame.png
+uv run --no-sync python examples/zoom_panels.py --snapshot output/snapdir_099/snap_099 --approximate --output .cache/zoom/approximate.png
 uv run --no-sync python examples/zoom_panels.py --bundle .cache/zoom/maps.npz --output .cache/zoom/frame.pdf
 ```
 

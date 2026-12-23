@@ -87,7 +87,7 @@ def read(path):
         return dict(bundle)
 
 
-def _dm_maps(sim, focus, radius, region_center, region_size, n):
+def _dm_maps(sim, focus, radius, region_center, region_size, n, *, approximate=False):
     """The same z-slab selection is used for both slice and zoom."""
     from pynbody.sph.renderers import make_render_pipeline
 
@@ -103,7 +103,7 @@ def _dm_maps(sim, focus, radius, region_center, region_size, n):
             resolution=n,
             out_units=SURFACE,
             threaded=True,
-            approximate_fast=local,
+            approximate_fast=local and approximate,
             restrict_depth=local,
         )
         return np.asarray(renderer.render())
@@ -112,8 +112,10 @@ def _dm_maps(sim, focus, radius, region_center, region_size, n):
     # Coordinates in [0, L) are translated by -L/2 for a centred camera.
     with sim.translate(np.full(3, -box / 2)):
         maps["box"] = project(dm, box)
-        maps["slab"] = project(slab, box)
-    with sim.translate(-region_center):
+        # Keep indexed arrays across threads and levels only within this frame.
+        with slab.immediate_mode:
+            maps["slab"] = project(slab, box)
+    with sim.translate(-region_center), slab.immediate_mode:
         maps["zoom"] = project(slab, ZOOM_WIDTH, local=True)
     with sim.translate(-focus):
         maps["halo"] = project(dm, 6 * radius, local=True)
@@ -139,7 +141,33 @@ def _spin(region, focus, kpc):
     raise ValueError("The 5 kpc aperture has no usable angular momentum.")
 
 
-def _starlight(region, focus, kpc, radius, spin, n):
+def _stellar_rgb(snap, width, n, dynamic_range, *, approximate):
+    """Use the dust-free pynbody I/V/U convention with explicit per-call sampling."""
+    from pynbody.sph.renderers import make_render_pipeline
+
+    # stars.render uses a process-wide default for approximation. Set the
+    # sampling once on the pipeline for all three bands of this star sample.
+    renderer = make_render_pipeline(
+        snap.s, quantity="I_lum_den", width=float(width), resolution=n, out_units="pc^-2", approximate_fast=approximate
+    )
+    flux = [np.asarray(renderer.render()) * 0.5]
+    for field in ("V_lum_den", "U_lum_den"):
+        renderer.set_quantity(field)
+        flux.append(np.asarray(renderer.render()))
+
+    # Surface brightness in negative mag/arcsec². An arcsecond at the
+    # absolute-magnitude distance of 10 pc subtends this area in pc².
+    with np.errstate(divide="ignore"):
+        brightness = 2.5 * np.log10(np.stack(flux, axis=-1) * (10 * np.pi / 648000) ** 2)
+    # Match stars.render's bright limit without sorting the entire image.
+    pixels = brightness.reshape(-1, 3)
+    rank = -len(pixels) // 5000
+    brightest = np.partition(pixels, rank, axis=0)[rank].max()
+    faintest = brightest - 2.5 * dynamic_range
+    return np.clip((brightness - faintest) / (brightest - faintest), 0, 1).astype(np.float32, copy=False)
+
+
+def _starlight(region, focus, kpc, radius, spin, n, *, approximate=False):
     """Isolate stellar particles for age conversion and rotate only the local view."""
     import pynbody
     from pynbody.array import SimArray
@@ -163,16 +191,7 @@ def _starlight(region, focus, kpc, radius, spin, n):
         snap["mass"] = SimArray(masses[take], "Msol")
         snap["metals"] = SimArray(metals[take], "1")
         snap["age"] = SimArray(np.maximum(ages[take], 1e-9), "Gyr")
-        rgb = pynbody.plot.stars.render(
-            snap,
-            with_dust=False,
-            resolution=n,
-            width=float(width),
-            dynamic_range=dynamic_range,
-            return_image=True,
-            noplot=True,
-        )
-        return np.asarray(rgb, dtype=np.float32)
+        return _stellar_rgb(snap, width, n, dynamic_range, approximate=approximate)
 
     group = render(slice(None), xyz, 2 * radius * kpc, 3)
     take = np.linalg.norm(xyz, axis=1) < 1.5 * GALAXY_WIDTH
@@ -181,8 +200,8 @@ def _starlight(region, focus, kpc, radius, spin, n):
     return {"group": group, "galaxy": galaxy, "faceon": faceon}
 
 
-def measure(snapshot, resolution=1000):
-    """Measure this TNG zoom selection from a fresh snapshot, leaving the input files untouched."""
+def measure(snapshot, resolution=1000, *, approximate=False):
+    """Project all six views at full resolution or use the earlier multilevel zoom and stellar projections."""
     import pynbody
     from pynbody.analysis import halo
 
@@ -216,6 +235,7 @@ def measure(snapshot, resolution=1000):
     spin, family = _spin(region, focus, kpc)
     data = {
         "source": str(snapshot),
+        "approximate": approximate,
         "n": resolution,
         "boxsize": box,
         "a": ctx["a"],
@@ -234,6 +254,6 @@ def measure(snapshot, resolution=1000):
         "spin": spin,
         "spin_family": family,
     }
-    data.update(_starlight(region, focus, kpc, radius, spin, resolution))
-    data.update(_dm_maps(sim, focus, radius, region_center, region_size, resolution))
+    data.update(_starlight(region, focus, kpc, radius, spin, resolution, approximate=approximate))
+    data.update(_dm_maps(sim, focus, radius, region_center, region_size, resolution, approximate=approximate))
     return data

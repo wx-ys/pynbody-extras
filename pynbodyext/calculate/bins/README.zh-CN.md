@@ -106,6 +106,42 @@ recipe = (x @ y).with_active(["vz.icdf50@mass", "vz.p50@mass"])
   要复现常值场的 `vz.p50@rho`，应将相同的射线段按像素分组，再用 `vz.icdf50@column` 和 `column = rho * length`。
   将兼容的查询合批可以复用邻居、排序和矩的计算。
 
+## 在多张图中复用 SPH 平滑长度
+
+对同一批气体粒子只准备一次平滑长度，之后可以改变投影方向或分辨率。
+每个网格会把长度换算到自己的坐标单位。
+
+```python
+from pynbodyext.calculate import Bin1D, prepare_sph
+
+gas = sim.gas
+lengths = prepare_sph(gas, cache=".cache/sph")
+print(lengths.smooth, lengths.cache_hit)
+x, y, z = (Bin1D(axis, "-8 kpc", "8 kpc", 256) for axis in "xyz")
+face = (x @ y)(gas).sph_render(prepared=lengths, sampling="pynbody", workers=2)
+maps = face.query("vx.mean@mass", "vy.mean@mass", "vz.rms@mass")
+edge = (x @ z)(gas).sph_render(prepared=lengths)["mass.sum"]
+```
+
+只用一个网格时，直接写 `bins.sph_render(cache=".cache/sph")` 即可按需准备。
+同一个渲染视图中，缓存目录和 `prepared=lengths` 二选一。`cache=None` 或 `"memory"`
+只用内存，跨网格复用时请保留返回的 `PreparedSPH` 对象。
+磁盘只缓存平滑长度，`cache_hit` 表示是否读到了通过校验的磁盘记录。
+
+- 默认的 `smooth="snapshot"` 以 `sim["smooth"]` 为准，包括手工赋的值。
+  整个粒子族没有预存平滑长度时，缓存命中可跳过近邻搜索。
+  切片仍要核对父级的平滑长度，因为邻居可能在选区外。
+  `smooth="kdtree"` 忽略预存值，在当前选区内估算长度。视图继承准备时选定的来源。
+- 校验涵盖快照、粒子族、选区及顺序、位置、质量、可用的粒子 ID、单位、换算参数、
+  周期盒、求解设置和版本。磁盘记录缺失或损坏时会重新生成并原子写入。
+  若传入的准备对象不匹配，网格会在构建渲染计划时抛出 `ValueError`。
+  修改快照后，请先更新已失效的 `smooth` 字段，再重新准备长度和创建视图。
+- 只有 `sampling="pynbody"` 会并行执行独立投影。同一次 `.query()` 中，均值和 RMS
+  只有在权重和有限值样本掩码均一致时才共享分母。每张图保留原粒子顺序。
+  `workers=1` 串行执行，默认的 `None` 最多用 4 个工作线程，也可用正整数指定上限。
+  传入核函数实例时始终串行。默认的 `sampling="center"` 保持原有网格中心采样，
+  不受线程上限影响。
+
 ## 选择一张图
 
 ```python

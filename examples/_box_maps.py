@@ -52,8 +52,8 @@ def synthetic(resolution=384):
     return _images(arrays, half=17.5, a=1.0, h=0.6774), 0.0, 13.8
 
 
-def measure(snapshot, resolution=1000):
-    """Project a fresh TNG-style snapshot through the full periodic box."""
+def load_snapshot(snapshot, resolution):
+    """Prepare the shifted box and detector shared by the example and benchmark."""
     import pynbody
     from pynbody.array import SimArray
 
@@ -72,17 +72,28 @@ def measure(snapshot, resolution=1000):
     opts = {"vmin": -half, "vmax": half, "nbins": resolution}
     plane = Bin1D("x", **opts) @ Bin1D("y", **opts)
 
-    def sph(family):
-        return plane(family).sph_render(wrap=True, sampling="pynbody")
+    return sim, plane
 
-    dm = sph(sim.dm)["mass.density"].in_units(SURFACE).image
-    gas = sph(sim.gas).query("mass.density", "temp.mean@mass", "Bmag.mean@mass")
-    maps = {
-        "D": dm,
+
+def gas_images(view):
+    """Project three fields on the same gas sample."""
+    gas = view.query("mass.density", "temp.mean@mass", "Bmag.mean@mass")
+    return {
         "G": gas["mass.density"].in_units(SURFACE).image,
         "T": gas["temp.mean@mass"].image,
         "B": gas["Bmag.mean@mass"].image,
     }
+
+
+def measure(snapshot, resolution=1000, *, workers=None, cache=None):
+    """Project the periodic box, optionally reusing verified smoothing lengths."""
+    sim, plane = load_snapshot(snapshot, resolution)
+
+    def sph(family):
+        return plane(family).sph_render(wrap=True, sampling="pynbody", workers=workers, cache=cache)
+
+    dm = sph(sim.dm)["mass.density"].in_units(SURFACE).image
+    maps = {"D": dm, **gas_images(sph(sim.gas))}
     gyr = sim.properties["time"].ratio("Gyr", **sim.conversion_context())
     return maps, float(sim.properties["z"]), float(gyr)
 
