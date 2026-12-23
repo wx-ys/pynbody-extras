@@ -7,7 +7,8 @@ Start with [`pynbodyext.disclose()`](disclosure.md) in the installed package. Br
 [seven worked analyses](workflows.md) through `disclose("measure/gas", section="Workflow")`
 or request a single definition with `disclose("measure/gas/flows", section="Definition")`.
 
-Start from the quantity, the available data and the intended reference frame. Follow one branch.
+Use the [goal and input matrices](matrices.md) to compare reusable products and
+particle measurements. Start from the quantity, available data and reference frame.
 If two methods measure different physical quantities, resolve that choice before writing code.
 
 | Task | Read first |

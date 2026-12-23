@@ -74,23 +74,35 @@ def _search(nodes: dict[str, Any], path: str, query: str) -> list[str]:
     return [hit[-1] for hit in sorted(hits)]
 
 
-def _section(
-    result: dict[str, Any], node: dict[str, Any], section: str, start: int, max_chars: int
-) -> dict[str, Any]:
-    """Read one heading locally or follow its link to the canonical English API."""
+def _sections(node: dict[str, Any], view: dict[str, Any]) -> dict[str, str]:
+    """Show the initial inputs separately from the final operation's arguments."""
+    sections: dict[str, str] = view.get("sections", node.get("sections", {}))
+    if node["kind"] != "route":
+        return sections
+    route = view["details"]
+    names = ", ".join(route["requires"])
+    checks = [f"- {key}: {text}" for key, text in route["checks"].items()]
+    return {"Inputs": "\n".join([names, *checks]), **sections}
+
+
+def _section(result: dict[str, Any], node: dict[str, Any], section: str, start: int, max_chars: int) -> dict[str, Any]:
+    """Read one heading locally or follow a link to its API or guide."""
     key = result["path"]
     view = node.get(result["lang"], node)
-    sections = view.get("sections", {})
-    links = node.get("section_links", {})
+    sections = _sections(node, view)
+    links = view.get("section_links", node.get("section_links", {}))
     if section in links:
-        # Topic pages reference the same English sections as the audited API.
-        entry = node["details"]["entry"]
+        # Route sections link to English API text. A matrix links to its bilingual guide.
+        entry = node.get("section_owner") or node["details"]["entry"]
         catalog = _catalog()
-        target = catalog["nodes"][catalog["aliases"][entry]]
-        body = target["sections"][links[section]]
-        result.update(lang="en", entry=entry, source_section=links[section])
+        target = catalog["nodes"][catalog["aliases"].get(entry, entry)]
+        language = result["lang"] if result["lang"] in target else "en"
+        body = target.get(language, target)["sections"][links[section]]
+        result.update(lang=language, entry=entry, source_section=links[section])
     elif section in sections:
         body = sections[section]
+        if section in node.get("sections", {}) and section not in view.get("sections", {}):
+            result["lang"] = "en"
     else:
         raise KeyError(f"Unknown section {section!r} for {key!r}. Choose from {[*sections, *links]}")
     end = start + max_chars
@@ -100,11 +112,86 @@ def _section(
     return result
 
 
+def _assessment(
+    route: dict[str, Any], fields: list[str] | tuple[str, ...] | None, checks: dict[str, bool] | None
+) -> dict[str, Any]:
+    """Compare explicit declarations only. Never infer a scientific prerequisite from a field name."""
+    if fields is not None and (
+        not isinstance(fields, (list, tuple)) or any(not isinstance(f, str) or not f.strip() for f in fields)
+    ):
+        raise ValueError("fields must be a list or tuple of nonempty input names")
+    if checks is not None and (
+        not isinstance(checks, dict) or any(k not in route["checks"] or type(v) is not bool for k, v in checks.items())
+    ):
+        raise ValueError(f"Supply booleans for the listed checks: {list(route['checks'])}")
+    checks = checks or {}
+    available = set(fields or ())
+    missing = [] if fields is None else [f for f in route["requires"] if f not in available]
+    unknown = ["fields"] if fields is None else []
+    unknown.extend(k for k in route["checks"] if k not in checks)
+    failed = [k for k in route["checks"] if checks.get(k) is False]
+    status = "blocked" if missing or failed else "verify" if unknown else "ready"
+    return {"status": status, "missing": missing, "unknown": unknown, "failed": failed}
+
+
+def _choice(
+    nodes: dict[str, Any], key: str, goal: str | None, source: str | None
+) -> tuple[str, list[str] | None, dict[str, Any] | None]:
+    """Resolve only declared edges. A source without a goal leaves a list of choices."""
+    if any(s is not None and (not isinstance(s, str) or not s.strip()) for s in (goal, source)):
+        raise ValueError("Use a nonempty goal or source identifier")
+    node = nodes[key]
+    if goal is None and source is None:
+        choice = node["kind"] == "matrix" or "goal" in node or node.get("matrix") == key
+        return key, None, {"status": "choose"} if choice else None
+    key = node.get("matrix", key)
+    node = nodes[key]
+    if node["kind"] != "matrix" and node.get("matrix") != key:
+        if goal is not None or "goal" not in node:
+            raise ValueError("Select a measurement family or matrix before specifying a goal and source")
+        goals = [key]
+    else:
+        goals = node["children"]
+        if goal is not None:
+            goals = [p for p in goals if nodes[p]["goal"] == goal]
+            if not goals:
+                return key, None, {"status": "unlisted", "goal": goal}
+            key = goals[0]
+    if source is None:
+        return key, None, {"status": "choose"}
+    routes = [r for g in goals for r in nodes[g]["children"] if nodes[r]["details"]["source"] == source]
+    if not routes:
+        return key, None, {"status": "blocked", "source": source, "missing": ["source"]}
+    if "goal" in nodes[key]:
+        return routes[0], None, None
+    return key, routes, {"status": "choose", "source": source}
+
+
+def _child(nodes: dict[str, Any], key: str, lang: str, owner: str | None) -> dict[str, Any]:
+    """Show only the identifiers needed to select the next level."""
+    target = nodes[key]
+    title = target.get(lang, target)["title"]
+    if owner is not None and target.get("visibility") == "member":
+        receiver = owner + "." + title.rsplit(".", 1)[-1]
+        if _catalog()["aliases"].get(receiver) == key:
+            key = title = receiver
+    item = {"path": key, "title": title, "kind": target["kind"]}
+    if "goal" in target:
+        item.update(goal=target["goal"], sources=[nodes[r]["details"]["source"] for r in target["children"]])
+    if target["kind"] == "route":
+        item.update({k: target["details"][k] for k in ("goal", "source", "action")})
+    return item
+
+
 def disclose(
     path: str = "",
     *,
     query: str | None = None,
     section: str | None = None,
+    goal: str | None = None,
+    source: str | None = None,
+    fields: list[str] | tuple[str, ...] | None = None,
+    checks: dict[str, bool] | None = None,
     lang: str = "en",
     limit: int = 12,
     offset: int = 0,
@@ -121,6 +208,15 @@ def disclose(
         Search names, summaries and topics globally or below path, case insensitively.
     section : str, optional
         Read one exact heading from the selected node instead of its overview.
+    goal, source : str, optional
+        Exact identifiers from a family matrix. Omit the source to compare
+        alternatives, or supply just a source to list compatible goals.
+    fields : list or tuple of str, optional
+        Known available input names for one route, including required arguments.
+        Omission leaves availability unknown. An empty list declares none.
+    checks : dict of str to bool, optional
+        Confirm or reject named scientific prerequisites on the chosen route.
+        An omitted check remains unknown. Keep evidence separate from section reads.
     lang : {'en', 'zh-CN'}
         Preferred language. The response reports the actual language after fallback.
     limit, offset : int
@@ -132,14 +228,17 @@ def disclose(
     -------
     dict
         JSON-compatible copy. Follow children and references by path. Continue with
-        next_offset or next_start when present. Missing documentation stays missing.
+        next_offset or next_start when present. A matrix offers goal and source
+        choices. A route describes scope, inputs, checks and any upstream steps.
+        Its assessment compares declarations only. Even a ready result requires
+        independent scientific verification.
 
     Raises
     ------
     KeyError
         Unknown path or section.
     ValueError
-        Unsupported language, invalid page or conflicting query and section.
+        Invalid language, page, evidence, selector or combination of options.
 
     Notes
     -----
@@ -158,6 +257,8 @@ def disclose(
     >>> disclose("measure/gas/flows", section="Definition")["entry"]
     'pynbodyext.properties.RadialMassFlux'
     >>> workflow = disclose("measure/gas", section="Workflow", lang="zh-CN")
+    >>> flow = disclose("measure/gas/flows", goal="shell_flux", source="particles", fields=["pos", "mass"])
+    >>> assert "vel" in flow["assessment"]["missing"]
     """
     from copy import deepcopy
 
@@ -174,7 +275,15 @@ def disclose(
     key = catalog["aliases"].get(path, path)
     if key not in nodes:
         raise KeyError(f"Unknown disclosure path {path!r}. Try disclose(query=...)")
+    evidence = fields is not None or checks is not None
+    if query is not None and (goal is not None or source is not None or evidence):
+        raise ValueError("Search and input selection are separate operations")
+    key, choices, assessment = _choice(nodes, key, goal, source)
     node = nodes[key]
+    if evidence and (section is not None or (node["kind"] != "route" and assessment is None)):
+        raise ValueError("Provide evidence on a route overview")
+    if evidence and assessment is not None and assessment["status"] == "choose":
+        raise ValueError("Choose a goal and source before declaring inputs")
     locale = lang if lang in node else "en"
     view = node.get(locale, node)
     result = {
@@ -188,11 +297,17 @@ def disclose(
     if node.get("visibility") == "member" and path != key:
         result["title"] = path
     if section is not None:
+        if assessment is not None and (source is not None or goal is not None):
+            raise ValueError("Select a supported route before reading a section")
         return _section(result, node, section, start, max_chars)
 
     if query is None:
-        keys = node.get("children", [])
-        result["sections"] = [*view.get("sections", {}), *node.get("section_links", {})]
+        if node["kind"] == "route":
+            result["assessment"] = _assessment(node["details"], fields, checks)
+        elif assessment is not None:
+            result["assessment"] = assessment
+        keys = choices if choices is not None else node.get("children", [])
+        result["sections"] = [*_sections(node, view), *node.get("section_links", {})]
         for field in (
             "summary",
             "role",
@@ -203,6 +318,8 @@ def disclose(
             "references",
             "next",
             "advance_when",
+            "matrix",
+            "goal",
         ):
             if field in node:
                 result[field] = deepcopy(view.get(field, node[field]))
@@ -210,16 +327,8 @@ def disclose(
         keys = _search(nodes, key, query.strip().casefold())
         result.update(kind="search", query=query)
     result["total"] = len(keys)
-    result["children"] = []
-    for child in keys[offset : offset + limit]:
-        child_path = child
-        target = nodes[child]
-        title = target.get(lang, target)["title"]
-        if node["kind"] == "members" and target.get("visibility") == "member":
-            receiver = node["owner"] + "." + title.rsplit(".", 1)[-1]
-            if catalog["aliases"].get(receiver) == child:
-                child_path = title = receiver
-        result["children"].append({"path": child_path, "title": title, "kind": target["kind"]})
+    owner = node["owner"] if node["kind"] == "members" else None
+    result["children"] = [_child(nodes, child, lang, owner) for child in keys[offset : offset + limit]]
     if offset + limit < len(keys):
         result["next_offset"] = offset + limit
     return result

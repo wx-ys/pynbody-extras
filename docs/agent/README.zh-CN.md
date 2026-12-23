@@ -6,7 +6,7 @@
 可以用 `disclose("measure/gas", section="Workflow", lang="zh-CN")` 查看[七个组合示例](workflows.zh-CN.md)中的气体分析，
 也可以用 `disclose("measure/gas/flows", section="Definition")` 单独查看流率的定义。
 
-先确定想测的量、可用数据和参考系，每次只读一个分支。候选方法对应不同物理量时，先明确选择再写代码。
+通过[目标与输入矩阵](matrices.zh-CN.md)比较已有产品和粒子测量路径。先确定目标量、可用数据和参考系。候选方法对应不同物理量时，先明确选择再写代码。
 
 | 任务 | 优先阅读 |
 | --- | --- |

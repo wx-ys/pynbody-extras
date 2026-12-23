@@ -64,8 +64,11 @@ workflow = disclose("measure/gas", section="Workflow", lang="zh-CN")["content"]
 Here the selected calculator is `pynbodyext.properties.RadialMassFlux`. Check
 `requires` and `check` in `details` before inspecting its call signature with
 `disclose(entry)`. Compare other children if the task calls for phase-separated
-transport. Each [family record](topics.json) gives a starting point. Only
-`measure/bars` has a separate goal and input matrix.
+transport. Each [family record](topics.json) gives a starting point. Follow
+`disclose(route["matrix"])` for the [goal and input choices](matrices.md).
+For instance, `disclose(task, goal="shell_flux", source="particles")` gives
+the required inputs and checks for one shell. The original `measure/bars`
+paths remain shared by the corresponding dynamics branches.
 
 | Family section | Source on the selected API |
 | --- | --- |

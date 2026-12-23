@@ -1,0 +1,548 @@
+{
+  "fields": {
+    "deposit": {
+      "title": ["Deposit particles onto Cartesian bins", "将粒子沉积到笛卡尔网格"],
+      "sources": {
+        "particles": {
+          "entry": "ParticleDeposit",
+          "requires": ["pos", "mass", "bins"],
+          "checks": {
+            "domain": ["Use one to three distinct Cartesian axes. Choose whether the grid bounds define a periodic domain.", "使用一至三个不同的笛卡尔坐标轴。确认网格边界是否定义周期区域。"]
+          },
+          "scope": ["With default mass deposition, values holds cell masses and density divides by physical cell measure. Check the total over the selected domain.", "默认质量沉积时 values 保存单元质量，density 再除以单元的物理尺度、面积或体积。核对选定区域内的总质量。"]
+        },
+        "weighted_particles": {
+          "entry": "ParticleDeposit",
+          "requires": ["pos", "field", "weight_field", "bins"],
+          "checks": {
+            "weights": ["Align the field and weights on the selected particles and use a common frame for vectors.", "在所选粒子上对齐字段和权重，矢量须采用同一参考系。"]
+          },
+          "scope": ["Set weight_field to measure weighted means. Check weight before using values. Empty means are NaN.", "设置 weight_field 计算加权均值。读取 values 前检查 weight，空单元的均值为 NaN。"]
+        }
+      }
+    },
+    "sample": {
+      "title": ["Interpolate scalar or vector data at points", "在指定位置插值标量或矢量场"],
+      "sources": {
+        "grid": {
+          "entry": "sample_grid",
+          "requires": ["grid", "points"],
+          "checks": {
+            "coordinates": ["List coordinates in bin order in kpc or compatible units.", "按分箱顺序给出坐标，单位采用 kpc 或与之兼容的单位。"]
+          },
+          "scope": ["Use cic for multilinear interpolation or ngp for cell membership. Nonperiodic exterior points give NaN.", "cic 采用多线性插值，ngp 读取所处单元。非周期网格外的点返回 NaN。"]
+        },
+        "particles": {
+          "entry": "GridSample",
+          "requires": ["pos", "mass", "bins", "points"],
+          "checks": {
+            "quantity": ["Decide whether points should sample mass or mass per cell measure.", "先确定要采样单元质量，还是除以单元几何量后的质量密度。"]
+          },
+          "scope": ["Coordinates follow the upstream axis order. The interpolation samples a deposited grid and inherits its resolution.", "坐标遵循上游轴顺序。插值基于沉积网格，分辨率受网格限制。"],
+          "via": ["ParticleDeposit"],
+          "how": ["Pass ParticleDeposit(bins) as source to GridSample(points, field='density', source=...) for a density sample.", "将 ParticleDeposit(bins) 作为 GridSample(points, field='density', source=...) 的上游以采样密度。"]
+        },
+        "sph_gas": {
+          "entry": "SPHSample",
+          "requires": ["pos", "mass", "rho", "smooth", "field", "points"],
+          "checks": {
+            "kernel": ["Supply gas with physical smoothing length h and query positions in xyz order.", "提供有物理平滑长度 h 的气体和 xyz 顺序的查询点。"]
+          },
+          "scope": ["Set field to the gas quantity. Normalized sampling uses volume times kernel weight. A point without support has zero coverage and NaN values.", "用 field 指定气体量。归一化采样按体积乘核函数加权。无核覆盖的点其 coverage 为零，values 为 NaN。"]
+        }
+      }
+    }
+  },
+  "leaf_grid": {
+    "build": {
+      "title": ["Construct an adaptive octree", "构建自适应八叉树"],
+      "sources": {
+        "particles": {
+          "entry": "LeafGrid",
+          "requires": ["pos", "mass", "lower", "upper"],
+          "checks": {
+            "box": ["Use opposite box corners in physical xyz coordinates. Filter and transform particles before refinement.", "采用物理 xyz 坐标给出盒子对角点，细分前完成粒子筛选与变换。"]
+          },
+          "scope": ["Check total leaf mass and volume. Nonperiodic exterior particles are ignored. Empty leaves still represent volume.", "核对叶单元质量和体积之和。忽略非周期边界外的粒子，空叶单元仍占有体积。"]
+        },
+        "sph_particles": {
+          "entry": "LeafGrid",
+          "requires": ["pos", "mass", "smooth", "lower", "upper"],
+          "checks": {
+            "support": ["Supply smoothing lengths in position-compatible units and set method='sph'.", "提供与位置单位兼容的平滑长度，设置 method='sph'。"]
+          },
+          "scope": ["SPH deposition normalizes contributions per particle. count still refers to geometric membership.", "SPH 沉积逐粒子归一化，count 仍表示按几何位置归属的粒子数。"]
+        }
+      }
+    },
+    "deposit": {
+      "title": ["Deposit another quantity on existing leaves", "在已有叶单元上沉积其他物理量"],
+      "sources": {
+        "tree_and_particles": {
+          "entry": "leaf_deposit",
+          "requires": ["tree", "positions", "values"],
+          "checks": {
+            "alignment": ["Supply one value or vector per xyz position in the same frame as the tree.", "每个 xyz 位置对应一个标量或矢量，参考系与树一致。"]
+          },
+          "scope": ["Reuse the hierarchy. Without weights, read totals and density per volume. With nonnegative weights, read means and weight sums.", "复用现有层次结构。无权重时读取总量及单位体积密度，提供非负权重时读取均值与权重和。"]
+        }
+      }
+    },
+    "sample": {
+      "title": ["Locate points in octree leaves", "查找点所在的八叉树叶单元"],
+      "sources": {
+        "tree": {
+          "entry": "leaf_sample",
+          "requires": ["tree", "points"],
+          "checks": {
+            "order": ["Give physical xyz coordinates with the coordinate axis last.", "使用物理 xyz 坐标，坐标分量放在最后一维。"]
+          },
+          "scope": ["Read the containing leaf value without interpolation. Check inside and valid before using the index. Exterior index -1 is a sentinel.", "直接读取点所在叶单元的值，不做插值。使用索引前检查 inside 和 valid，外部索引 -1 是哨兵值。"]
+        }
+      }
+    },
+    "ray": {
+      "title": ["Integrate a field through adaptive cells", "对自适应单元做沿线积分"],
+      "sources": {
+        "tree": {
+          "entry": "leaf_ray",
+          "requires": ["tree", "start", "end"],
+          "checks": {
+            "path": ["Use distinct physical endpoints. For periodic rays retain the intended unwrapped displacement.", "使用不同的物理端点，周期射线应保留所需的展开位移。"]
+          },
+          "scope": ["The default density integral gives column mass. Returned indices refer to leaf rows. Check traversal coverage.", "默认对密度积分得到面质量密度。索引指向叶单元行，需核对射线覆盖率。"]
+        },
+        "particles": {
+          "entry": "leaf_ray",
+          "requires": ["pos", "mass", "lower", "upper", "start", "end"],
+          "checks": {
+            "resolution": ["Choose the box and refinement to resolve the segment and target structures.", "选择能覆盖射线并分辨目标结构的盒子和细分尺度。"]
+          },
+          "scope": ["A chord uses one density per leaf. Test convergence by varying refinement.", "每段弦使用所在叶单元的单一密度，改变细分程度检验收敛性。"],
+          "via": ["LeafGrid"],
+          "how": ["Evaluate tree = LeafGrid(lower, upper)(sim), then pass tree, start and end to leaf_ray.", "先计算 tree = LeafGrid(lower, upper)(sim)，再将 tree、start 和 end 传给 leaf_ray。"]
+        }
+      }
+    },
+    "gradient": {
+      "title": ["Estimate derivatives on unequal leaves", "在不等大小的叶单元上估计导数"],
+      "sources": {
+        "tree": {
+          "entry": "leaf_gradient",
+          "requires": ["tree"],
+          "checks": {
+            "support": ["Keep shared-face geometry and one finite value per contributing leaf.", "保留公共面几何信息，参与拟合的叶单元须有有限值。"]
+          },
+          "scope": ["The last axis indexes xyz derivatives per kpc. Read valid because insufficient three-dimensional neighbour support gives NaN.", "最后一维为每 kpc 的 xyz 方向导数。检查 valid，邻居无法提供三维约束时返回 NaN。"]
+        }
+      }
+    }
+  },
+  "grid_rays": {
+    "ray": {
+      "title": ["Measure a finite ray through Cartesian cells", "测量穿过笛卡尔单元的有限射线"],
+      "sources": {
+        "grid": {
+          "entry": "grid_ray",
+          "requires": ["grid", "start", "end"],
+          "checks": {
+            "coordinates": ["Specify xyz endpoints in physical kpc and an aligned scalar grid.", "提供单位为物理 kpc 的 xyz 端点及对齐的标量网格。"]
+          },
+          "scope": ["Each cell contributes value times chord length. Inspect coverage relative to requested length. Optional weights change the moments.", "每个单元贡献场值乘穿过的弦长。按请求长度核对覆盖率，可选权重改变加权矩。"]
+        },
+        "particles": {
+          "entry": "GridRay",
+          "requires": ["pos", "mass", "bins", "start", "end"],
+          "checks": {
+            "axes": ["Use three Cartesian axes spanning the desired physical path.", "使用覆盖预期物理路径的三个笛卡尔轴。"]
+          },
+          "scope": ["The mass density integral has units Msol/kpc². It depends on the deposition resolution.", "质量密度积分以 Msol/kpc² 表示，依赖沉积分辨率。"],
+          "via": ["ParticleDeposit"],
+          "how": ["Bind ParticleDeposit(bins) as source of GridRay(start, end, field='density', source=...).", "将 ParticleDeposit(bins) 绑定为 GridRay(start, end, field='density', source=...) 的上游。"]
+        }
+      }
+    },
+    "projection": {
+      "title": ["Project a scalar along arbitrary parallel rays", "沿任意方向的平行射线投影标量场"],
+      "sources": {
+        "grid": {
+          "entry": "off_axis_projection",
+          "requires": ["grid", "center", "normal", "width", "depth", "resolution"],
+          "checks": {
+            "view": ["Use a nonzero normal and positive physical spans. A supplied north vector must project onto the detector.", "法向量须非零，物理跨度须为正。若提供向北矢量，它在探测平面上的投影须非零。"]
+          },
+          "scope": ["One finite ray samples each pixel centre. Inspect integral or mean in horizontal, vertical bin order.", "每个像素中心采样一条有限射线。按水平、竖直分箱顺序读取积分或均值。"]
+        },
+        "detector": {
+          "entry": "project_grid",
+          "requires": ["grid", "camera"],
+          "checks": {
+            "frame": ["Use a Camera in the same physical frame as the grid edges and axes.", "使用与网格物理边界和坐标轴同一参考系的 Camera。"]
+          },
+          "scope": ["Reuse the detector for comparable maps. Check valid_length and coverage before comparing partial rays.", "复用同一探测器获得可比的图。比较部分覆盖的射线前检查 valid_length 和 coverage。"]
+        },
+        "particles": {
+          "entry": "OffAxisProjection",
+          "requires": ["pos", "mass", "bins", "center", "normal", "width", "depth", "resolution"],
+          "checks": {
+            "domain": ["Use an xyz volume covering the detector slab, with a common physical origin.", "使用覆盖探测层的 xyz 体网格，各坐标采用共同的物理原点。"]
+          },
+          "scope": ["An integrated density map samples the central rays. Pixel sums need not exactly conserve projected mass.", "积分密度图采样中心射线，像素和未必严格守恒投影质量。"],
+          "via": ["ParticleDeposit"],
+          "how": ["Set field='density' on OffAxisProjection with source=ParticleDeposit(bins) and supply the detector geometry.", "为 OffAxisProjection 设置 field='density' 和 source=ParticleDeposit(bins)，并指定探测器几何参数。"]
+        }
+      }
+    },
+    "transfer": {
+      "title": ["Transport intensity along one directed segment", "沿有向线段计算辐射转移"],
+      "sources": {
+        "emitting_grid": {
+          "entry": "ray_transfer",
+          "requires": ["grid", "emissivity", "opacity", "start", "end"],
+          "checks": {
+            "opacity": ["Use aligned emissivity per length and nonnegative opacity in inverse length.", "对齐单位长度发射率与非负吸收系数，后者采用长度倒数单位。"]
+          },
+          "scope": ["The solver omits scattering and treats the exterior as vacuum. Missing internal layers invalidate the intensity.", "求解忽略散射并将外部视作真空，内部层缺测会导致强度无效。"]
+        }
+      }
+    }
+  },
+  "voronoi": {
+    "cells": {
+      "title": ["Retain physical Voronoi sites and scalar fields", "保存物理 Voronoi 生成点和标量场"],
+      "sources": {
+        "gas": {
+          "entry": "VoronoiMeasurement",
+          "requires": ["pos", "fields"],
+          "checks": {
+            "sites": ["Use a nonempty gas selection with distinct sites and one scalar per selected site for each named field.", "选择非空且生成点互异的气体，每个指定字段对每个生成点提供一个标量。"]
+          },
+          "scope": ["The detached result keeps physical sites and fields. Build the spatial index only when needed for a scene or projection.", "脱离快照的结果保留物理生成点和字段，场景或投影需要时才构建空间索引。"]
+        },
+        "periodic_gas": {
+          "entry": "VoronoiMeasurement",
+          "requires": ["pos", "fields", "boxsize"],
+          "checks": {
+            "periodicity": ["Supply the physical cubic or three-axis box size and retain a representative generator set across seams.", "提供物理立方盒边长或三轴周期长度，跨边界须保留有代表性的生成点。"]
+          },
+          "scope": ["Pass boxsize explicitly. Removing sites changes nearest-site cell boundaries, including artificial edges around a cutout.", "显式传入 boxsize。移除生成点会改变最近邻单元边界，包括截取区域周围的人为边界。"]
+        }
+      }
+    }
+  },
+  "streamlines": {
+    "trace": {
+      "title": ["Trace a streamline through a frozen vector field", "在静态矢量场中追踪流线"],
+      "sources": {
+        "grid": {
+          "entry": "streamline",
+          "requires": ["grid", "seed", "step", "length"],
+          "checks": {
+            "vector": ["Use a three-dimensional grid with physical xyz vector components last and a seed in the same frame.", "使用末维为物理 xyz 矢量分量的三维网格，种子点与网格同参考系。"]
+          },
+          "scope": ["Integration follows normalized vectors. Length is measured per branch in kpc. Check the termination reason before using the endpoint.", "沿归一化矢量积分，每支长度以 kpc 计。使用端点前检查终止原因。"]
+        },
+        "particles": {
+          "entry": "Streamline",
+          "requires": ["pos", "vel", "mass", "bins", "seed", "step", "length"],
+          "checks": {
+            "resolution": ["Choose a three-dimensional grid and integration step resolving the flow.", "选择足以分辨流动的三维网格和积分步长。"]
+          },
+          "scope": ["Mass-weighted cell velocities can be undefined in empty cells. A streamline is a snapshot diagnostic, not a time trajectory.", "空单元内质量加权速度可能无定义。流线描述快照内的流动，不能解释为粒子的时间轨迹。"],
+          "via": ["ParticleDeposit"],
+          "how": ["Use ParticleDeposit(bins, 'vel', weight_field='mass') as source of Streamline(seed, step, length, source=...).", "用 ParticleDeposit(bins, 'vel', weight_field='mass') 作为 Streamline(seed, step, length, source=...) 的上游。"]
+        },
+        "sph_gas": {
+          "entry": "SPHStreamline",
+          "requires": ["pos", "vel", "mass", "rho", "smooth", "seed", "step", "length"],
+          "checks": {
+            "support": ["Use a seed within the kernel support and physical lengths in kpc.", "种子点须在核支撑范围内，物理长度采用 kpc。"]
+          },
+          "scope": ["Interpolate velocities directly with volume-weighted kernels. Stagnation or lost support can end a branch early.", "用体积加权核直接插值速度。停滞或失去核支撑可使分支提前结束。"]
+        }
+      }
+    }
+  },
+  "clumps": {
+    "segment": {
+      "title": ["Segment connected bright pixels", "识别相连的亮像素区域"],
+      "sources": {
+        "image": {
+          "entry": "segment_image",
+          "requires": ["image", "threshold"],
+          "checks": {
+            "orientation": ["Use row-y, column-x image order and an inclusive threshold in the field units.", "图像按 y 行、x 列排列，阈值包含等号且与字段单位一致。"]
+          },
+          "scope": ["Check connectivity and minimum pixel count. For surface brightness, account for pixel area when measuring morphology.", "检查连通方式和最小像素数。若输入为面亮度，测量形态时应计入像素面积。"]
+        },
+        "column_particles": {
+          "entry": "ImageClumps",
+          "requires": ["pos", "mass", "rho", "number_field", "sky", "threshold"],
+          "checks": {
+            "units": ["Select gas with a physical number density and use a threshold in cm^-2.", "选择具有物理数密度的气体，阈值采用 cm^-2。"]
+          },
+          "scope": ["Output labels follow image order. Region counts depend on pixel size and the connectivity rule.", "输出标签采用图像顺序。区域数量取决于像素大小和连通准则。"],
+          "via": ["ColumnDensity"],
+          "how": ["Bind ColumnDensity(sky, number_field) as source to ImageClumps with field='column_density'.", "将 ColumnDensity(sky, number_field) 作为 ImageClumps 的 source，并指定 field='column_density'。"]
+        }
+      }
+    },
+    "group": {
+      "title": ["Find linked particles and nested density contours", "识别相连粒子和嵌套密度轮廓"],
+      "sources": {
+        "particles": {
+          "entry": "ParticleClumps",
+          "requires": ["pos", "mass", "linking_length"],
+          "checks": {
+            "scale": ["Use the current position units for a bare linking length and set the physical selection upstream.", "无单位连接长度采用当前位置单位，先完成物理选择。"]
+          },
+          "scope": ["Single-link groups can span many linking lengths. Label zero denotes unassigned particles. Binding is a separate option.", "单链接粒子群可跨越多个连接长度。零标签表示未归组粒子，束缚性需另行启用。"]
+        },
+        "density_levels": {
+          "entry": "ParticleClumps",
+          "requires": ["pos", "mass", "linking_length", "density_field", "density_thresholds"],
+          "checks": {
+            "levels": ["Supply strictly increasing density cuts and an aligned density field.", "提供严格递增的密度阈值和对齐的密度场。"]
+          },
+          "scope": ["Higher levels can repeat lower-level members. Do not add masses across the full hierarchy.", "高层与低层可能包含相同粒子，不可直接跨所有层级累加质量。"]
+        }
+      }
+    }
+  },
+  "clump_catalogue": {
+    "catalogue": {
+      "title": ["Measure and select clumps", "测量并筛选团块"],
+      "sources": {
+        "particles": {
+          "entry": "ClumpCatalogue",
+          "requires": ["pos", "mass", "linking_length"],
+          "checks": {
+            "selection": ["Build the groups and catalogue on the same particle selection in the same frame.", "分组与编目应基于同一粒子选择和参考系。"]
+          },
+          "scope": ["Inspect selected and rejection reasons. A bound-only cut requires upstream binding diagnostics.", "检查 selected 与剔除原因。仅保留束缚团块时，上游须计算束缚性。"],
+          "via": ["ParticleClumps"],
+          "how": ["Pass ParticleClumps(linking_length) as source to ClumpCatalogue. Enable binding there if require_bound is requested.", "将 ParticleClumps(linking_length) 作为 ClumpCatalogue 的 source。要求 require_bound 时在分组阶段启用 binding。"]
+        },
+        "labelled_grid": {
+          "entry": "grid_clump_catalogue",
+          "requires": ["groups", "grid"],
+          "checks": {
+            "alignment": ["Use grid labels and physical density with identical cell geometry and order.", "网格标签与物理密度的单元几何和顺序须完全一致。"]
+          },
+          "scope": ["Mass sums density times volume. Sound speed enables Jeans resolution checks. Particle binding is outside this estimator.", "按密度乘体积累加质量。提供声速后可检查金斯分辨率，此方法不判定粒子束缚性。"]
+        },
+        "particles_on_grid": {
+          "entry": "GridClumpCatalogue",
+          "requires": ["pos", "mass", "bins", "thresholds"],
+          "checks": {
+            "resolution": ["Choose a Cartesian volume and increasing density thresholds matched to its cell resolution.", "选择笛卡尔体网格，使用适合单元分辨率的递增密度阈值。"]
+          },
+          "scope": ["The catalogue can retain rejected rows. Check selected_count before interpreting totals.", "目录可保留未通过筛选的行。解释汇总值前检查 selected_count。"],
+          "via": ["ParticleDeposit", "GridClumps", "pynbodyext.calculate.Pipeline"],
+          "how": ["Set grid = ParticleDeposit(bins), groups = GridClumps(thresholds, source=grid) and pass Pipeline({'grid': grid, 'groups': groups}) as source.", "令 grid = ParticleDeposit(bins)，groups = GridClumps(thresholds, source=grid)，将 Pipeline({'grid': grid, 'groups': groups}) 作为 source。"]
+        }
+      }
+    }
+  },
+  "surfaces": {
+    "regions": {
+      "title": ["Label connected regions above field thresholds", "标记超过场强阈值的连通区域"],
+      "sources": {
+        "grid": {
+          "entry": "grid_clumps",
+          "requires": ["grid", "thresholds"],
+          "checks": {
+            "connectivity": ["Use a scalar field with ordered xyz edges and increasing inclusive cutoffs.", "使用边界有序的三维标量场以及递增且包含等号的阈值。"]
+          },
+          "scope": ["Connectivity 6, 18 or 26 determines whether edge and corner contacts link groups. Volumes use actual cell widths.", "连通数 6、18 或 26 决定共边、共角单元能否归入同一组。体积按真实单元宽度计算。"]
+        },
+        "particles": {
+          "entry": "GridClumps",
+          "requires": ["pos", "mass", "bins", "thresholds"],
+          "checks": {
+            "units": ["Use three Cartesian axes and thresholds in deposited mass density units.", "使用三个笛卡尔轴，阈值与沉积质量密度单位一致。"]
+          },
+          "scope": ["Labels are global across levels. Compare counts and volumes at a fixed level before summing.", "标签跨层级统一编号。汇总前须在同一层级内比较计数和体积。"],
+          "via": ["ParticleDeposit"],
+          "how": ["Bind ParticleDeposit(bins) as source of GridClumps(thresholds, source=...) to segment the density field.", "将 ParticleDeposit(bins) 作为 GridClumps(thresholds, source=...) 的上游，对密度场分区。"]
+        }
+      }
+    },
+    "hierarchy": {
+      "title": ["Trace group ancestry and membership", "追踪粒子群或团块的层次与成员"],
+      "sources": {
+        "group_labels": {
+          "entry": "clump_tree",
+          "requires": ["groups"],
+          "checks": {
+            "identity": ["Preserve level, parent and label arrays from the same particle or grid grouping.", "保留同一次粒子或网格分组的层级、父节点和标签数组。"]
+          },
+          "scope": ["Use the returned ClumpTree to query one-based group IDs. Each mask uses the original particle or cell order.", "用返回的 ClumpTree 查询从 1 开始的群组编号。掩膜沿用原粒子或单元顺序。"]
+        }
+      }
+    },
+    "mesh": {
+      "title": ["Build an oriented triangular surface", "构建有向三角网格曲面"],
+      "sources": {
+        "triangles": {
+          "entry": "triangular_surface",
+          "requires": ["vertices", "faces"],
+          "checks": {
+            "winding": ["Supply xyz vertices in kpc and ordered zero-based face triples. Reject degenerate triangles.", "提供单位为 kpc 的 xyz 顶点和有序、从零编号的三元面索引。排除退化三角形。"]
+          },
+          "scope": ["Vertex order sets each normal. Inspect the orientation before interpreting signed fluxes.", "顶点顺序决定法向，解释带符号通量前须检查朝向。"]
+        },
+        "grid": {
+          "entry": "iso_surface",
+          "requires": ["grid", "level"],
+          "checks": {
+            "domain": ["Choose a level in scalar field units with finite samples on both sides.", "按标量场单位指定等值面，阈值两侧均须有有限采样。"]
+          },
+          "scope": ["The reconstruction interpolates between cell centres. Missing regions and exterior half-cells are not extrapolated.", "在单元中心之间插值重建，缺测区域和外边缘半个单元不做外推。"]
+        },
+        "particles": {
+          "entry": "IsoSurface",
+          "requires": ["pos", "mass", "bins", "level"],
+          "checks": {
+            "sampling": ["Choose a three-dimensional grid resolving the target density contour.", "选用能够分辨目标密度轮廓的三维网格。"]
+          },
+          "scope": ["Default normals point toward decreasing density. Inspect the area and test sensitivity to bin size.", "默认法向朝向低密度侧。检查面积及其对网格尺度的敏感性。"],
+          "via": ["ParticleDeposit"],
+          "how": ["Use source=ParticleDeposit(bins) on IsoSurface(level, source=...) to extract the density contour.", "用 IsoSurface(level, source=ParticleDeposit(bins)) 提取密度等值面。"]
+        }
+      }
+    },
+    "flux": {
+      "title": ["Integrate volume or mass flux through a surface", "计算穿过曲面的体积或质量通量"],
+      "sources": {
+        "mesh_and_velocity": {
+          "entry": "surface_flux",
+          "requires": ["surface", "velocity"],
+          "checks": {
+            "orientation": ["Match physical xyz vectors to the surface frame and check its normals.", "物理 xyz 速度矢量须与曲面参考系一致，并检查法向。"]
+          },
+          "scope": ["The default volume flow is in kpc³/yr. Supply density for Msol/yr. Positive flux follows the normal, inflow is negative.", "默认体积流率以 kpc³/yr 表示，提供密度后得到 Msol/yr。沿法向为正，流入为负。"]
+        },
+        "aligned_plans": {
+          "entry": "SurfaceFlux",
+          "requires": ["surface_plan", "velocity_plan"],
+          "checks": {
+            "frame": ["Ensure the mesh and velocity calculator cover the same physical region.", "确保网格曲面和速度计算器覆盖同一物理区域。"]
+          },
+          "scope": ["Use a density branch for mass flux and inspect supported area. Face-centroid sampling can miss small-scale structure.", "质量通量需要密度分支。检查有效面积，面心采样可能遗漏小尺度结构。"],
+          "via": ["pynbodyext.calculate.Pipeline"],
+          "how": ["Pass a Pipeline with keys surface and velocity as source. Add density for mass flow.", "将含 surface 和 velocity 键的 Pipeline 作为 source。计算质量流率时再加入 density。"]
+        }
+      }
+    }
+  },
+  "surface_transport": {
+    "moments": {
+      "title": ["Measure scalar statistics over a surface", "测量曲面上的标量统计量"],
+      "sources": {
+        "mesh_and_fields": {
+          "entry": "surface_statistics",
+          "requires": ["surface", "data"],
+          "checks": {
+            "geometry": ["Supply named scalar face samples or spatially aligned physical grids.", "提供按名称区分的面标量采样或空间对齐的物理网格。"]
+          },
+          "scope": ["Each field uses its own valid area. Check coverage before comparing area-weighted means or integrals.", "每个字段按自身有效面积计算。比较面积加权均值或积分前检查覆盖率。"]
+        },
+        "aligned_plans": {
+          "entry": "SurfaceStatistics",
+          "requires": ["surface_plan", "scalar_plans"],
+          "checks": {
+            "fields": ["Match each grid key to its physical scalar and use the same spatial frame.", "核对每个网格键对应的物理标量，并采用相同空间参考系。"]
+          },
+          "scope": ["Each integral carries field units times kpc². Use fields to override the default scalar key.", "积分单位为原场单位乘 kpc²。用 fields 指定非默认标量键。"],
+          "via": ["pynbodyext.calculate.Pipeline"],
+          "how": ["Use a Pipeline with surface and named scalar branches as the source of SurfaceStatistics.", "将包含 surface 与命名标量分支的 Pipeline 作为 SurfaceStatistics 的 source。"]
+        }
+      }
+    },
+    "integral": {
+      "title": ["Integrate an oriented vector through a mesh", "在有向网格曲面上积分矢量场"],
+      "sources": {
+        "mesh_and_vector": {
+          "entry": "surface_integral",
+          "requires": ["surface", "vector"],
+          "checks": {
+            "normal": ["Use physical xyz components and verify consistent triangle winding.", "使用物理 xyz 分量，检查三角面顶点绕序一致。"]
+          },
+          "scope": ["Sum the signed normal component times area and any scalar multiplier. Check the separate positive and negative contributions.", "累加有符号法向分量乘面积及指定的标量因子。分别检查正负贡献。"]
+        },
+        "aligned_plans": {
+          "entry": "SurfaceIntegral",
+          "requires": ["surface_plan", "vector_plan"],
+          "checks": {
+            "components": ["Keep vector components in physical xyz order even when grid axes are permuted.", "即使网格轴顺序发生变化，矢量分量仍须按物理 xyz 排列。"]
+          },
+          "scope": ["Weights multiply the integrand without normalization. The net integral can vanish through cancellation.", "权重直接乘入被积量，不做归一化。正负贡献可能相消使净积分为零。"],
+          "via": ["pynbodyext.calculate.Pipeline"],
+          "how": ["Bind a Pipeline containing surface and vector, plus weight when needed, as the source of SurfaceIntegral.", "将含 surface 和 vector 的 Pipeline 作为 SurfaceIntegral 的 source。需要加权时再加入 weight。"]
+        }
+      }
+    },
+    "budgets": {
+      "title": ["Measure advected mass, energy and angular momentum", "测量平流输运的质量、能量与角动量"],
+      "sources": {
+        "mesh_and_gas": {
+          "entry": "surface_transport",
+          "requires": ["surface", "velocity", "density"],
+          "checks": {
+            "frame": ["Fix the velocity frame and angular momentum origin. Provide surface_velocity for a moving boundary.", "固定速度参考系和角动量原点。边界移动时提供 surface_velocity。"]
+          },
+          "scope": ["Only normal crossing uses relative velocity. Enthalpy needs pressure and specific internal energy. Ideal Poynting flux requires a stationary surface.", "仅穿面法向速度使用相对速度。焓通量需要压强与比内能。理想磁流体坡印廷通量要求曲面静止。"]
+        },
+        "aligned_plans": {
+          "entry": "SurfaceTransport",
+          "requires": ["surface_plan", "velocity_plan", "density_plan"],
+          "checks": {
+            "coverage": ["Ensure the density and velocity support the same face centroids in a common frame.", "确保密度和速度在同一参考系中覆盖相同的面心。"]
+          },
+          "scope": ["Check the sign and coverage of each budget. Advective angular momentum excludes stress torques.", "核对每项输运量的符号与覆盖率。平流角动量不含应力力矩。"],
+          "via": ["pynbodyext.calculate.Pipeline"],
+          "how": ["Bind Pipeline branches named surface, velocity and density to SurfaceTransport via source.", "将名为 surface、velocity 和 density 的分支组合成 Pipeline，传给 SurfaceTransport 的 source。"]
+        }
+      }
+    }
+  },
+  "velocity_spectrum": {
+    "spectrum": {
+      "title": ["Separate longitudinal and transverse velocity energy", "分离纵向和横向速度能量"],
+      "sources": {
+        "periodic_velocity": {
+          "entry": "velocity_spectrum",
+          "requires": ["velocity", "box_size", "k_edges"],
+          "checks": {
+            "sampling": ["Use a real uniform periodic xyz grid with velocity components last. Give angular wavenumber edges in inverse kpc.", "使用均匀周期 xyz 实数网格，速度分量位于最后一维，角波数边界以 kpc 的倒数表示。"]
+          },
+          "scope": ["Shell sums give specific energy in km²/s². Check the removed mean mode and excluded_energy before closing the energy budget.", "球壳求和给出以 km²/s² 表示的比能。核对能量总量前检查去除的平均模和 excluded_energy。"]
+        }
+      }
+    },
+    "density_weighted": {
+      "title": ["Decompose density-weighted velocity modes", "分解密度加权的速度模"],
+      "sources": {
+        "aligned_arrays": {
+          "entry": "density_velocity_spectrum",
+          "requires": ["velocity", "density", "box_size"],
+          "checks": {
+            "mass": ["Require coincident uniform periodic grids, nonnegative density everywhere and positive total mass.", "两场须位于重合的均匀周期网格上，各处密度非负，总质量为正。"]
+          },
+          "scope": ["At density_power=0.5 the energy is per volume. The weighted zero mode can remain after velocity centring. Check zero_energy.", "density_power=0.5 时能量按体积计。扣除平均速度后加权零模仍可能存在，需检查 zero_energy。"]
+        },
+        "particles": {
+          "entry": "DensityVelocitySpectrum",
+          "requires": ["pos", "vel", "mass", "bins"],
+          "checks": {
+            "periodicity": ["Use three regular Cartesian axes. The transform periodically repeats the supplied domain.", "使用三个规则笛卡尔轴。变换会周期重复所给区域。"]
+          },
+          "scope": ["A finite cutout can introduce artificial discontinuities. Check empty cells and choose the reference velocity deliberately.", "截取有限区域可能引入人为间断。检查空单元并明确参考速度。"],
+          "via": ["ParticleDeposit", "pynbodyext.calculate.Pipeline"],
+          "how": ["Use ParticleDeposit(bins, 'vel', weight_field='mass') for velocity and ParticleDeposit(bins) for density. Pass both named Pipeline branches as source.", "用 ParticleDeposit(bins, 'vel', weight_field='mass') 生成 velocity，用 ParticleDeposit(bins) 生成 density。将这两个命名分支的 Pipeline 作为 source。"]
+        }
+      }
+    }
+  }
+}

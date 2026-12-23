@@ -59,7 +59,7 @@ example = disclose(task, section="Example")["content"]
 workflow = disclose("measure/gas", section="Workflow", lang="zh-CN")["content"]
 ```
 
-此处推荐的入口是 `pynbodyext.properties.RadialMassFlux`。先核对 `details` 中的 `requires` 和 `check`，再用 `disclose(entry)` 查看签名。如果目标是分相输运，还需比较同一分支的其他子项。[分支清单](topics.json)给出建议起点。只有 `measure/bars` 额外提供按目标和输入类型细分的选择矩阵。
+此处推荐的入口是 `pynbodyext.properties.RadialMassFlux`。先核对 `details` 中的 `requires` 和 `check`，再用 `disclose(entry)` 查看签名。如果目标是分相输运，还需比较同一分支的其他子项。[分支清单](topics.json)给出建议起点。用 `disclose(route["matrix"], lang="zh-CN")` 查看[目标和输入选项](matrices.zh-CN.md)，或通过 `disclose(task, goal="shell_flux", source="particles")` 查询单个球壳所需的输入和检查项。动力学的相关分支共用原 `measure/bars` 路径。
 
 | 分支节名 | 关联的 API 文档 |
 | --- | --- |

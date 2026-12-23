@@ -16,6 +16,7 @@ if __name__ == "__main__":
 from scripts import bar_discovery as bars
 from scripts.disclosure_api import api_records
 from scripts.disclosure_guides import guide_records
+from scripts.disclosure_matrices import add_matrices, make_route
 
 TARGET = ROOT / "pynbodyext/_disclosure.json.gz"
 ACTIONS = ("measure", "compose", "derive", "calculator", "native")
@@ -325,6 +326,49 @@ def _contracts(nodes: dict, aliases: dict) -> None:
         raise ValueError(f"Unlinked disclosure topics: {sorted(topics)}")
 
 
+def _bar_route(nodes: dict, aliases: dict, goal: str, source: str, titles: list[str], route: dict) -> dict:
+    """Reuse the pilot's source-specific requirements, checks and worked example."""
+    fields = bars.required_fields(goal, source)
+    frame = "centred face-on stellar disc in physical units" + (", rest-frame velocities" if goal != "shape" else "")
+    local = "使用已定中心、正面朝向的恒星盘和物理单位" + ("，速度已转到静止系" if goal != "shape" else "")
+    checks = {"frame": [frame, local]}
+    evidence = {"frame": "confirmed"}
+    if goal in ("shape", "peak"):
+        evidence["geometry"] = "rxy"
+        checks["geometry"] = [
+            "Choose or verify ordered rxy annuli in the same frame.",
+            "指定或核实同一参考系内有序的 rxy 环边界。",
+        ]
+    if source == "modes":
+        evidence["mode2"] = "confirmed"
+        checks["mode2"] = ["Require a single m=2 column.", "确认恰好有一列 m=2 模式。"]
+    decision = bars.select(goal, source, fields, **evidence)
+    if decision["status"] != "ready":
+        raise ValueError(f"Invalid example for {goal}/{source}")
+    limits = {
+        "shape": "先核对 detected 再读长度和角度。相干旋臂也可能通过筛选。",
+        "peak": "只测峰值环的瞬时转速。检查 detected 和转速是否有限，固定成员的估计不含径向流项。",
+        "window": "平滑窗口含径向流项。检查 detected、reason 和转速，误差以已选窗口为条件。",
+        "inertia": "检查平面四极矩是否退化。全样本惯量轴转速不能证明存在恒星棒。",
+    }
+    entries = [aliases[route["entry"]]]
+    spec = {"entry": route["entry"], "requires": fields, "checks": checks, "scope": [decision["check"], limits[goal]]}
+    cell = make_route(nodes, aliases, entries, goal, source, titles, spec)
+    cell["section_links"].pop("Example")
+    cell["sections"] = {"Example": bars.describe(decision, "example")["doc"]}
+    cell["references"].append("docs/agent/bars.md")
+    if "science" in route:
+        cell["children"].append(aliases[route["science"]])
+    for part in (cell, cell["zh-CN"]):
+        details = part["details"]
+        details.update(required_frame=details["checks"]["frame"], check=details["scope"])
+        if "geometry" in evidence:
+            details["geometry"] = "rxy"
+        if "mode2" in evidence:
+            details["required_mode"] = 2
+    return cell
+
+
 def _bars(nodes: dict, aliases: dict) -> None:
     """Package the pilot's input matrix as conditional examples, never as a readiness claim."""
     catalog = bars.CATALOG
@@ -333,6 +377,7 @@ def _bars(nodes: dict, aliases: dict) -> None:
         "Stellar bars",
         "恒星棒",
         keywords=catalog["keywords"],
+        matrix="measure/bars",
         children=[],
         references=["docs/agent/bars.md", "examples/stellar_bars.py", "registry/posts/profile.bar"],
         details={name: catalog[name] for name in ("composition", "products")},
@@ -347,46 +392,15 @@ def _bars(nodes: dict, aliases: dict) -> None:
     for goal, title in catalog["goals"].items():
         parent = "measure/bars/" + goal
         nodes["measure/bars"]["children"].append(parent)
-        nodes[parent] = _pair("task", title, labels[goal], children=[])
+        nodes[parent] = _pair("task", title, labels[goal], goal=goal, children=[])
         for source, routes in catalog["sources"].items():
             if goal not in routes:
                 continue
             key = parent + "/" + source
             nodes[parent]["children"].append(key)
             route = catalog["routes"][routes[goal]]
-            fields = bars.required_fields(goal, source)
-            evidence = {"frame": "confirmed"}
-            if goal in ("shape", "peak"):
-                evidence["geometry"] = "rxy"
-            if source == "modes":
-                evidence["mode2"] = "confirmed"
-            decision = bars.select(goal, source, fields, **evidence)
-            if decision["status"] != "ready":
-                raise ValueError(f"Invalid example for {key}")
-            entries = [route["entry"]]
-            if "science" in route:
-                entries.append(route["science"])
-            example = bars.describe(decision, "example")["doc"]
-            requirements = {
-                "requires": fields,
-                "required_frame": "centred face-on stellar disc in physical units"
-                + (", rest-frame velocities" if goal != "shape" else ""),
-                "check": decision["check"],
-                "entry": entries[0],
-            }
-            if "geometry" in evidence:
-                requirements["geometry"] = evidence["geometry"]
-            if "mode2" in evidence:
-                requirements["required_mode"] = 2
-            nodes[key] = {
-                "kind": "route",
-                "title": source + " · " + title,
-                "details": requirements,
-                "sections": {"Example": example},
-                "children": [aliases[entry] for entry in entries],
-                "references": ["docs/agent/bars.md"],
-                "keywords": [inputs[source]],
-            }
+            nodes[key] = _bar_route(nodes, aliases, goal, source, [title, labels[goal]], route)
+            nodes[key]["keywords"].append(inputs[source])
 
 
 def build() -> dict:
@@ -400,6 +414,7 @@ def build() -> dict:
     _measurements(nodes, guides, aliases)
     _contracts(nodes, aliases)
     _bars(nodes, aliases)
+    add_matrices(nodes, aliases, SUBJECTS, ROOT / "docs/agent/matrices")
     for key, node in nodes.items():
         for child in node.get("children", []) + node.get("references", []):
             if child not in nodes:

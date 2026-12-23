@@ -1,0 +1,412 @@
+{
+  "bin_statistics": {
+    "co_located_extrema": {
+      "title": ["Sample fields at each group's extremum", "在各组极值所在成员处提取其他字段"],
+      "sources": {
+        "labelled_arrays": {
+          "entry": "sample_at_extrema",
+          "requires": ["values", "groups"],
+          "checks": {
+            "alignment": ["Use one scalar per member and aligned integer group labels. Positive labels identify groups and zero marks background.", "每个成员提供一个标量及对应的整数组标签。正值代表分组，零代表背景。"]
+          },
+          "scope": ["The first finite tied winner sets the index for all fields. Inspect valid and tie_count before using placeholder IDs.", "并列的有限极值取首个成员，所有字段共用该索引。使用占位 ID 前检查 valid 和 tie_count。"]
+        },
+        "live_bins": {
+          "entry": "sample_at_extrema",
+          "requires": ["values", "groups", "fields"],
+          "checks": {
+            "membership": ["Use a live BinNDResult or ParticleClumps result aligned with all supplied arrays.", "使用与全部输入数组逐行对齐的实时 BinNDResult 或 ParticleClumps 结果。"]
+          },
+          "scope": ["Bin results retain grid shape and clump results keep all levels. Empty groups have index -1 and valid=False.", "分箱结果保留网格形状，团块结果保留各层级。空组的索引为 -1 且 valid=False。"]
+        },
+        "particle_bins": {
+          "entry": "ParticleExtrema",
+          "requires": ["axis", "edges", "field", "pos", "iord"],
+          "checks": {
+            "selection": ["Use one common particle selection. Scope filters and transforms around the entire measurement.", "使用同一粒子选区，将过滤与坐标变换应用于整个测量。"]
+          },
+          "scope": ["By default the winning particle supplies its position and ID. For data lacking particle IDs set id_field=None.", "默认返回极值粒子的位置及 ID。无粒子 ID 的数据应设置 id_field=None。"],
+          "via": ["pynbodyext.calculate.Bin1D"],
+          "how": ["Pass an unscoped Bin1D(axis, edges=edges) as groups to ParticleExtrema with the scalar ranking field, then evaluate on the particles.", "将未限定选区的 Bin1D(axis, edges=edges) 作为 groups，与排序标量字段一同传给 ParticleExtrema，再在粒子上求值。"]
+        }
+      }
+    },
+    "conditional_distribution": {
+      "title": ["Normalize additive bins and form cumulative distributions", "归一化分箱总量并计算累积分布"],
+      "sources": {
+        "cell_totals": {
+          "entry": "conditional_distribution",
+          "requires": ["values", "axis", "edges"],
+          "checks": {
+            "weights": ["Use finite nonnegative totals and increasing edges along the selected integer axis. Convert densities to totals first.", "沿指定整数轴提供有限非负总量及递增边界。先将密度换算为总量。"]
+          },
+          "scope": ["Fractions normalize each slice separately. Empty slices are undefined. A threshold must coincide with an edge.", "每个切片分别归一化。空切片的比例未定义。阈值必须与箱边界重合。"]
+        },
+        "binned_array": {
+          "entry": "conditional_distribution",
+          "requires": ["values", "axis"],
+          "checks": {
+            "metadata": ["Use a BinsArray carrying additive sums or counts, axis aliases and physical edges.", "使用携带可加总量或计数、轴别名及物理边界的 BinsArray。"]
+          },
+          "scope": ["Both cumulative directions include the current cell. Per-dex density requires strictly positive edges.", "正反两个方向的累积均含当前箱。每 dex 密度要求所有边界严格为正。"]
+        },
+        "weighted_totals": {
+          "entry": "conditional_distribution",
+          "requires": ["values", "axis", "edges", "numerator"],
+          "checks": {
+            "weighting": ["Pair additive weights with sums of weight times observable. Require zero numerator wherever weight is zero.", "将可加权重与权重乘观测量的总和配对。权重为零的位置分子也须为零。"]
+          },
+          "scope": ["Read forward_mean and reverse_mean as inclusive cumulative weighted means. Zero cumulative weight gives NaN.", "forward_mean 和 reverse_mean 表示含当前箱的累积加权均值。累积权重为零时返回 NaN。"]
+        },
+        "snapshot_mass_bins": {
+          "entry": "ConditionalDistribution",
+          "requires": ["axis", "edges", "mass"],
+          "checks": {
+            "axis": ["Use an axis field defined on the same particles as mass, with boundaries in compatible units.", "分箱轴字段须与质量对应同一批粒子，边界单位须兼容。"]
+          },
+          "scope": ["The default mass.sum normalizes the measured mass within the grid. Excluded particles do not enter the denominator.", "默认的 mass.sum 以网格内实测质量归一化。被排除的粒子不计入分母。"],
+          "via": ["pynbodyext.calculate.Bin1D"],
+          "how": ["Construct bins = Bin1D(axis, edges=edges) and evaluate ConditionalDistribution(axis, source=bins) on the selected snapshot.", "构建 bins = Bin1D(axis, edges=edges)，再在快照选区上运行 ConditionalDistribution(axis, source=bins)。"]
+        }
+      }
+    }
+  },
+  "particle_chunks": {
+    "particle_blocks": {
+      "title": ["Read aligned particle columns in blocks", "分块读取对齐的粒子列"],
+      "sources": {
+        "sliceable_columns": {
+          "entry": "iter_particle_chunks",
+          "requires": ["source", "fields"],
+          "checks": {
+            "ordering": ["Use a snapshot selection or sliceable columns sharing one row order.", "使用快照选区或具有统一行序的可切片列。"]
+          },
+          "scope": ["Blocks preserve row order. Deriving a snapshot field can still load its entire column. Block boundaries have no spatial meaning.", "分块保留行序。派生快照字段时仍可能加载整列。块边界没有空间含义。"]
+        },
+        "hdf5_shards": {
+          "entry": "iter_hdf5_particles",
+          "requires": ["paths", "datasets", "field_units"],
+          "checks": {
+            "units": ["Order the shards and declare every dataset's raw unit, including '1' for dimensionless data. Supply a and h for cosmological conversions.", "按顺序给出分片并声明所有数据集的原始单位，无量纲用 '1'。涉及宇宙学换算时提供 a 和 h。"]
+          },
+          "scope": ["Reads are bounded and sequential. Rows within each shard must align. Dataset paths must refer to stored data, with no implicit mass-table substitution.", "按顺序限量读取，各分片内部的行须对齐。路径必须指向实际存储的数据，不会自动从质量表补值。"]
+        }
+      }
+    },
+    "fixed_profiles": {
+      "title": ["Accumulate fixed-bin counts and moments", "累积分箱边界固定的计数和矩"],
+      "sources": {
+        "particle_stream": {
+          "entry": "chunked_profile",
+          "requires": ["chunks", "axes"],
+          "checks": {
+            "grid": ["Fix increasing edges and a common coordinate frame before consuming the stream. Supply a zero-row block for empty input.", "消费数据流前固定递增边界及公共参考系。空输入提供一个零行块。"]
+          },
+          "scope": ["The reduction keeps counts and requested moments without retaining memberships. Zero total weight leaves means and variances undefined.", "归约保留计数及指定的矩，不保留成员表。总权重为零时均值和方差未定义。"]
+        },
+        "aligned_columns": {
+          "entry": "chunked_profile",
+          "requires": ["source", "fields", "axes"],
+          "checks": {
+            "alignment": ["Include every coordinate and requested value column in the iterator's fields.", "迭代器的 fields 须包括全部坐标列和待统计的数值列。"]
+          },
+          "scope": ["Nonfinite and out-of-grid coordinates are excluded. The last upper edge is included by default. Check count against accepted rows.", "排除非有限及越界坐标，默认纳入最后一个上边界。将 count 与有效行数核对。"],
+          "via": ["iter_particle_chunks"],
+          "how": ["Feed iter_particle_chunks(source, fields) to chunked_profile as chunks. Name only the desired moment columns in the reducer's fields.", "将 iter_particle_chunks(source, fields) 作为 chunks 传给 chunked_profile，归约器的 fields 仅列出需要计算矩的列。"]
+        },
+        "hdf5_shards": {
+          "entry": "chunked_profile",
+          "requires": ["paths", "datasets", "field_units", "axes"],
+          "checks": {
+            "units": ["Use consistent raw units across shards. Numeric edges use the first block's units after cosmological conversion.", "各分片使用一致的原始单位。数值边界采用首块经宇宙学换算后的单位。"]
+          },
+          "scope": ["Memory scales with block and grid sizes. A single pass requires known edges and cannot produce exact quantiles.", "内存需求取决于块与网格大小。单遍处理需要预先给定边界，不能由累计矩得到精确分位数。"],
+          "via": ["iter_hdf5_particles"],
+          "how": ["Map each axis name to a stored dataset. Stream iter_hdf5_particles(paths, datasets, field_units=field_units) into chunked_profile with the same axis names.", "将每个轴名映射到存储的数据集。把 iter_hdf5_particles(paths, datasets, field_units=field_units) 的输出流传给轴名一致的 chunked_profile。"]
+        },
+        "snapshot_selection": {
+          "entry": "ChunkedProfile",
+          "requires": ["axes", "axis_fields"],
+          "checks": {
+            "selection": ["Select and centre particles before evaluation and provide fixed edges for the available coordinate fields.", "求值前完成粒子选择和定心，为已有坐标字段给出固定边界。"]
+          },
+          "scope": ["The axis mapping fixes output order. Chunking the reduction alone cannot guarantee bounded reads of derived snapshot fields.", "轴映射决定输出顺序。分块归约本身不能保证快照派生字段也按块读取。"]
+        }
+      }
+    }
+  },
+  "arepo": {
+    "snapshot_schema": {
+      "title": ["Check AREPO shards, fields and physical scaling", "检查 AREPO 分片、字段和物理量换算"],
+      "sources": {
+        "cosmological_snapshot": {
+          "entry": "inspect_arepo",
+          "requires": ["path", "fields"],
+          "checks": {
+            "layout": ["Use a cosmological AREPO HDF5 snapshot with the TNG six-family convention. Name datasets relative to the selected family.", "使用遵循 TNG 六族约定的宇宙学 AREPO HDF5 快照。给出相对所选粒子族的数据集名称。"]
+          },
+          "scope": ["Inspect ordered shards, a, h, physical box length and field metadata. Header totals precede spatial cuts and star or wind selection.", "检查分片顺序、a、h、物理盒长与字段元数据。头部总数尚未经过空间及恒星或风粒子筛选。"]
+        }
+      }
+    },
+    "physical_rows": {
+      "title": ["Stream AREPO particles in physical units", "流式读取物理单位下的 AREPO 粒子"],
+      "sources": {
+        "snapshot_family": {
+          "entry": "iter_arepo_particles",
+          "requires": ["path", "fields"],
+          "checks": {
+            "family": ["Use native dataset names and identify the intended family. For extra fields declare raw units including cosmological factors.", "使用原生数据集名并确定所需粒子族。额外字段须声明含宇宙学因子的原始单位。"]
+          },
+          "scope": ["The star selection keeps positive formation times. Raw PartType4 includes winds. Rows retain shard and source order.", "star 仅保留形成时刻为正的粒子。原始 PartType4 包含风粒子。行序保留分片及源文件顺序。"]
+        },
+        "spherical_region": {
+          "entry": "iter_arepo_particles",
+          "requires": ["path", "fields", "center", "radius"],
+          "checks": {
+            "geometry": ["Give the centre and positive radius in physical kpc. Periodic cuts use the minimum image by default.", "中心和正半径采用物理 kpc。周期筛选默认使用最小镜像。"]
+          },
+          "scope": ["Particle centres must satisfy r < radius. Overlapping cell volumes alone do not qualify. Returned coordinates remain absolute.", "粒子中心须满足 r < radius。仅单元体积与区域相交不足以入选。返回的坐标仍为绝对坐标。"]
+        },
+        "rectangular_region": {
+          "entry": "iter_arepo_particles",
+          "requires": ["path", "fields", "center", "width"],
+          "checks": {
+            "geometry": ["Use physical kpc for the centre and full side lengths, with one length or three Cartesian components.", "中心及完整边长采用物理 kpc，边长可为单值或三个笛卡尔分量。"]
+          },
+          "scope": ["The lower face is included and the upper face excluded. An empty selection yields one zero-row block with field metadata.", "包含下界面，排除上界面。空选区仍返回一个保留字段信息的零行块。"]
+        }
+      }
+    }
+  },
+  "products": {
+    "scalar_storage": {
+      "title": ["Save one scalar grid with its physical axes", "保存单个标量网格及其物理坐标轴"],
+      "sources": {
+        "in_memory_grid": {
+          "entry": "write_product",
+          "requires": ["result", "path"],
+          "checks": {
+            "geometry": ["Provide a new HDF5 destination and one more edge than cells per axis in bin order.", "指定新的 HDF5 文件路径，按分箱顺序为每个轴提供比单元数多一的边界。"]
+          },
+          "scope": ["Select a scalar field, defaulting to cube or values for ordinary inputs. Spatial axes use physical kpc and velocity uses km/s.", "选取标量字段，常规输入默认使用 cube 或 values。空间轴用物理 kpc，速度轴用 km/s。"]
+        },
+        "block_producer": {
+          "entry": "write_product",
+          "requires": ["axes", "edges", "producer", "path"],
+          "checks": {
+            "blocks": ["Attach a callable to the result field. It must accept a tuple of global slices and return blocks with consistent dtype and units.", "将可调用对象放入结果字段。它须接收全局切片元组，并返回数据类型和单位一致的块。"]
+          },
+          "scope": ["The writer streams blocks to a new HDF5 file. A failed producer leaves an incomplete product rejected by readers.", "写入器将数据逐块写入新 HDF5 文件。生产函数失败时会留下读取器拒绝打开的不完整产品。"]
+        }
+      }
+    },
+    "load_scalar_grid": {
+      "title": ["Read a scalar grid or selected region", "读取标量网格或指定区域"],
+      "sources": {
+        "hdf5_product": {
+          "entry": "read_product",
+          "requires": ["path"],
+          "checks": {
+            "format": ["Use a complete write_product or write_ppv file. For a crop give one forward unit-step slice per bin axis.", "使用完整的 write_product 或 write_ppv 文件。裁剪时每个分箱轴提供一个向前且步长为一的切片。"]
+          },
+          "scope": ["The selected cells and outer edges retain the original physical frame. The selected field is also available as values.", "选中单元及其外边界保留原物理参考系。选中字段也可通过 values 访问。"]
+        },
+        "hdf5_blocks": {
+          "entry": "iter_product_chunks",
+          "requires": ["path"],
+          "checks": {
+            "ordering": ["Read a complete HDF5 product and specify any region or block lengths in bin order.", "使用完整的 HDF5 产品，按分箱顺序指定所需区域或块长。"]
+          },
+          "scope": ["Each block carries global slices and local edges. Boundary blocks can be smaller than the nominal chunk size.", "各块带有全局切片和局部边界。边缘块可能小于设定的块长。"]
+        }
+      }
+    },
+    "axis_reduction": {
+      "title": ["Collapse a grid axis in bounded memory", "在有限内存中沿网格轴归约"],
+      "sources": {
+        "channel_totals": {
+          "entry": "reduce_product",
+          "requires": ["path", "axis"],
+          "checks": {
+            "quantity": ["Use sum for channel-integrated values and select the axis by name or index.", "通道内已积分的量使用求和，按名称或索引选取归约轴。"]
+          },
+          "scope": ["The default sum retains field units. Nonfinite inputs propagate. The reduced output and one block must fit in memory.", "默认求和保留字段单位。非有限值会传播。内存须能容纳归约结果和一个数据块。"]
+        },
+        "differential_samples": {
+          "entry": "reduce_product",
+          "requires": ["path", "axis", "reduction"],
+          "checks": {
+            "units": ["Set reduction='integral' for samples per unit coordinate. Check the collapsed axis unit.", "对每单位坐标的采样值设置 reduction='integral'，并核对归约轴单位。"]
+          },
+          "scope": ["Each cell contributes its value times its own width, including on uneven grids. The result gains the coordinate unit.", "各单元按自身宽度乘以采样值累加，适用于不等宽网格。结果单位乘上坐标单位。"]
+        },
+        "cell_samples": {
+          "entry": "reduce_product",
+          "requires": ["path", "axis", "reduction"],
+          "checks": {
+            "weighting": ["Set reduction='mean' only when equal cell weights are intended.", "仅当各单元需等权时设置 reduction='mean'。"]
+          },
+          "scope": ["A cell mean ignores physical widths. On nonuniform axes it can differ from a path average.", "单元均值忽略物理宽度。在不等宽轴上可能与路径平均值不同。"]
+        }
+      }
+    },
+    "fits_export": {
+      "title": ["Export a physical grid with linear FITS coordinates", "以线性 FITS 坐标导出物理网格"],
+      "sources": {
+        "regular_scalar_grid": {
+          "entry": "write_fits",
+          "requires": ["result", "path"],
+          "checks": {
+            "spacing": ["Require uniform spacing along every axis and a new FITS destination.", "各轴均须等间距并指定新 FITS 文件路径。"]
+          },
+          "scope": ["FITS axis one follows the first bin axis. C-order readers see reversed dimensions. No sky projection or spectral frame is inferred.", "FITS 第一轴对应第一个分箱轴。C 顺序读取器看到的维度顺序相反。不会推断天空投影或光谱参考系。"]
+        }
+      }
+    },
+    "power_spectrum": {
+      "title": ["Estimate an isotropic spatial auto spectrum", "估计各向同性空间自功率谱"],
+      "sources": {
+        "uniform_grid": {
+          "entry": "power_spectrum",
+          "requires": ["result"],
+          "checks": {
+            "geometry": ["Use finite scalar samples on a uniformly spaced periodic spatial grid with lengths in physical kpc.", "使用物理 kpc 下等间距周期空间网格中的有限标量样本。"]
+          },
+          "scope": ["The FFT needs the full grid in memory. With mean subtraction and all modes included, shell variance contributions sum to the field variance.", "快速傅里叶变换需要完整网格驻留内存。减去均值且保留全部模式时，各壳层方差贡献之和等于场方差。"]
+        },
+        "hdf5_grid": {
+          "entry": "power_spectrum",
+          "requires": ["path"],
+          "checks": {
+            "periodicity": ["Read a full periodic spatial field with uniform spacing. A cropped boundary can mix Fourier modes.", "读取完整、等间距的周期空间场。裁剪造成的边界可能混合傅里叶模式。"]
+          },
+          "scope": ["Wave numbers are angular frequencies in inverse kpc. Empty shells have undefined mean power and zero variance contribution.", "波数为以 kpc⁻¹ 计的角波数。空壳层的平均功率未定义，方差贡献为零。"],
+          "via": ["read_product"],
+          "how": ["Load the entire scalar grid with read_product(path) and pass the returned mapping to power_spectrum.", "用 read_product(path) 加载整个标量网格，再将返回的映射传给 power_spectrum。"]
+        },
+        "particle_counts": {
+          "entry": "PowerSpectrum",
+          "requires": ["axes", "axis_fields"],
+          "checks": {
+            "geometry": ["Use uniform spatial edges spanning the periodic domain and a consistently wrapped particle selection.", "使用覆盖周期区域的均匀空间边界，粒子选区须统一处理周期边界。"]
+          },
+          "scope": ["This spectrum describes counts per cell. Density contrast or shot-noise subtraction requires a separate convention.", "该功率谱描述逐格计数。密度反差或散粒噪声扣除需要另行约定。"],
+          "via": ["ChunkedProfile"],
+          "how": ["Use ChunkedProfile(axes) as source in PowerSpectrum with field='count', then run the combined calculator on the particles.", "将 ChunkedProfile(axes) 作为 PowerSpectrum 的 source 并设置 field='count'，再在粒子上运行组合计算器。"]
+        }
+      }
+    }
+  },
+  "field_products": {
+    "save_fields": {
+      "title": ["Save aligned fields, masks and uncertainties", "保存对齐的字段、掩码和不确定度"],
+      "sources": {
+        "shared_grid": {
+          "entry": "write_fields",
+          "requires": ["result", "path"],
+          "checks": {
+            "layout": ["Use co-registered scalars or xyz vectors and a new .h5 or .fits file. FITS image axes must be regular.", "使用共用网格的标量或 xyz 向量，目标为新的 .h5 或 .fits 文件。FITS 图像各轴须等间距。"]
+          },
+          "scope": ["A true mask marks invalid data and writes NaN. Uncertainties must be standard deviations matching each field's shape and units.", "掩码为真表示数据无效并写入 NaN。不确定度须为与各字段形状、单位匹配的标准差。"]
+        },
+        "tangent_plane_map": {
+          "entry": "write_fields",
+          "requires": ["result", "path", "sky_center", "angular_scale"],
+          "checks": {
+            "geometry": ["Provide sky with center in ICRS degrees and angular_scale in physical kpc per arcsecond. The first two axes must be spatial.", "提供 sky，其中 center 用 ICRS 度数，angular_scale 用物理 kpc 每角秒。前两轴须为空间轴。"]
+          },
+          "scope": ["One angular scale applies to the entire map. FITS preserves physical coordinates as alternate WCS A. Vector components stay in the original xyz frame.", "整幅图使用同一角尺度。FITS 以备用 WCS A 保留物理坐标。向量分量维持原 xyz 参考系。"]
+        }
+      }
+    },
+    "load_fields": {
+      "title": ["Read selected fields on common cells", "在共同网格单元上读取所选字段"],
+      "sources": {
+        "saved_product": {
+          "entry": "read_fields",
+          "requires": ["path"],
+          "checks": {
+            "format": ["Use a package-written product. For a crop supply a forward slice per grid axis.", "使用本包写出的产品。裁剪时每个网格轴提供一个正向切片。"]
+          },
+          "scope": ["Selected fields share the same crop. HDF5 supports selective reads. FITS support covers this package's uncompressed image format.", "所选字段使用同一裁剪区域。HDF5 支持按需读取。FITS 支持限于本包的未压缩图像格式。"]
+        }
+      }
+    },
+    "sky_coordinates": {
+      "title": ["Map pixel centres to ICRS coordinates", "将像素中心转换为 ICRS 坐标"],
+      "sources": {
+        "sky_grid": {
+          "entry": "sky_coordinates",
+          "requires": ["result", "pixels"],
+          "checks": {
+            "indices": ["Use a grid carrying sky metadata and zero-based integer pairs in horizontal, vertical bin order.", "使用含天空坐标元数据的网格，按水平、竖直分箱顺序提供从零开始的整数索引对。"]
+          },
+          "scope": ["Right ascension decreases along axis one and declination increases along axis two near the tangent point. Results are in degrees.", "在切点附近，赤经沿第一轴递减，赤纬沿第二轴递增。结果单位为度。"]
+        },
+        "saved_sky_map": {
+          "entry": "sky_coordinates",
+          "requires": ["path", "pixels"],
+          "checks": {
+            "projection": ["Use a saved map with an ICRS tangent point and a known angular scale.", "使用已保存且具有 ICRS 切点与已知角尺度的地图。"]
+          },
+          "scope": ["Even for a velocity cube the query has two indices. For a cropped map use indices local to the returned grid.", "即使是速度立方体，查询也只用两个索引。裁剪后按返回网格的局部索引查询。"],
+          "via": ["read_fields"],
+          "how": ["Use read_fields(path) to restore bin order and sky metadata. Pass the returned grid and integer pixel pairs to sky_coordinates.", "用 read_fields(path) 恢复分箱顺序和天空坐标元数据，再将网格及整数像素索引对传给 sky_coordinates。"]
+        }
+      }
+    }
+  },
+  "lightcone": {
+    "radial_shells": {
+      "title": ["Assign light-cone shells to snapshot epochs", "将光锥径向壳层分配给快照时刻"],
+      "sources": {
+        "snapshot_redshifts": {
+          "entry": "lightcone_shells",
+          "requires": ["redshifts", "source_redshift", "cosmology"],
+          "checks": {
+            "cosmology": ["Supply distinct snapshot redshifts, a positive source redshift and a flat background specified by h, omegaM0 and omegaL0.", "提供各不相同的快照红移、正的源红移及由 h、omegaM0 和 omegaL0 指定的平直背景宇宙学。"]
+          },
+          "scope": ["Default boundaries use comoving distance midpoints and clip to the source. The final contributing epoch can lie beyond the source redshift.", "默认边界取共动距离中点并裁至光源处。最后一个有贡献的快照红移可高于源红移。"]
+        },
+        "prescribed_shells": {
+          "entry": "lightcone_shells",
+          "requires": ["redshifts", "source_redshift", "cosmology", "redshift_edges"],
+          "checks": {
+            "coverage": ["Use increasing contiguous edges from redshift zero to the source with one interval containing each ordered epoch.", "从零红移到源红移提供递增连续边界，按红移排序后每个区间包含其对应快照。"]
+          },
+          "scope": ["Compare returned comoving kpc widths before assigning path weights. Equal redshift widths generally imply unequal distances.", "分配路径权重前检查返回的共动 kpc 宽度。相等的红移宽度通常对应不等的距离。"]
+        }
+      }
+    },
+    "angular_projection": {
+      "title": ["Integrate a scalar along light-cone rays", "沿光锥射线积分标量场"],
+      "sources": {
+        "cartesian_snapshots": {
+          "entry": "lightcone_projection",
+          "requires": ["snapshots", "redshifts", "source_redshift", "cosmology", "normal", "fov", "resolution"],
+          "checks": {
+            "frame": ["Use a shared world frame, a flat cosmology and full angular extents in degrees. Periodic grids must span one common comoving box.", "采用统一世界坐标系和平直宇宙学，完整视场角用度。周期网格须覆盖同一个共动盒。"]
+          },
+          "scope": ["Physical edges are converted to comoving distance by default. Periodic copies repeat without randomization. Inspect coverage before comparing integrals.", "默认将物理边界换算为共动距离。周期副本未经随机化直接重复。比较积分前检查路径覆盖率。"]
+        },
+        "adaptive_grids": {
+          "entry": "lightcone_projection",
+          "requires": ["leaf_grids", "redshifts", "source_redshift", "cosmology", "normal", "fov", "resolution"],
+          "checks": {
+            "geometry": ["Map snapshot numbers to LeafGrid products in one world frame. Set coordinates='comoving' only for already comoving edges.", "将快照号映射到同一世界坐标系的 LeafGrid 产品。仅当边界已是共动坐标时设置 coordinates='comoving'。"]
+          },
+          "scope": ["Pass the mapping as snapshots. With segments=True inspect leaf indices and path lengths. Missing coverage contributes no signal and zero coverage yields NaN.", "将映射作为 snapshots 传入。设置 segments=True 可检查叶单元索引和路径长度。未覆盖部分不贡献积分，零覆盖返回 NaN。"]
+        },
+        "study_branch": {
+          "entry": "lightcone_projection",
+          "requires": ["table", "label", "redshifts", "source_redshift", "cosmology", "normal", "fov", "resolution"],
+          "checks": {
+            "coverage": ["Pass the branch as snapshots and select its grid column by label. Include expected redshifts for missing epochs and supply field_unit if all grids are absent.", "以主支表作为 snapshots，通过 label 选取网格列。保留缺测时期的预期红移，网格全部缺失时提供 field_unit。"]
+          },
+          "scope": ["The default path is comoving. A proper path uses the shell scale factor. Snapshots are piecewise constant in time with no photon dimming correction.", "路径默认采用共动长度，固有长度路径采用各壳层的尺度因子。快照在时间上分段恒定，未进行光子变暗修正。"]
+        }
+      }
+    }
+  }
+}
