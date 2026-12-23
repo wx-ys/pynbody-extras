@@ -14,6 +14,7 @@ owns its source data. Rebuild it after changing positions, masses or softening l
 | Check extension loading | [bindings/module.cpp](bindings/module.cpp) | [util/deps.py](../pynbodyext/util/deps.py) | [Availability](../tests/test_native_availability.py) |
 | Compute potential or acceleration | [Direct sum](gravity/direct.cpp), [softening kernels](gravity/kernel.cpp), [octree](gravity/octree.cpp), [traversal](gravity/traversal.cpp), [multipoles](gravity/multipole/) | [Snapshot conversion](../pynbodyext/gravity/pyn_gravity.py), [solver](../pynbodyext/gravity/base.py) | [Solvers](../tests/test_gravity.py), [array views](../tests/test_gravity_views.py) |
 | Build SPH particle–cell pairs per slab | [image/scatter.cpp](image/scatter.cpp) | [_sph_scatter.py](../pynbodyext/calculate/bins/_sph_scatter.py) | [Support limits](../tests/test_scatter_support.py), [views](../tests/test_scatter_views.py) |
+| Select 2-D SPH images and fuse totals | [Event index](image/scatter_index.hpp), [reductions](image/scatter_sums.hpp) | [Slab dispatch](../pynbodyext/calculate/bins/sph_render.py) | [Index](../tests/test_scatter_index.py), [totals](../tests/test_scatter_sums.py), [maps](../tests/test_sph_centre.py) |
 | Reduce ordinary bin percentiles | [measurements/percentile.cpp](measurements/percentile.cpp) | [_query_engines.py](../pynbodyext/calculate/bins/_query_engines.py) | [Percentiles](../tests/test_bin_native_percentiles.py) |
 | Select ellipsoidal shells | [measurements/ellipsoid.cpp](measurements/ellipsoid.cpp) | [shape.py](../pynbodyext/properties/shape.py) | [Shell membership](../tests/test_ellipsoid_native.py) |
 | Project Cartesian grids and light-cone shells | [measurements/grid_projection.cpp](measurements/grid_projection.cpp) | [grid_rays.py](../pynbodyext/properties/grid_rays.py) | [Rays](../tests/test_grid_projection_native.py), [shells](../tests/test_lightcone_native.py) |
@@ -40,6 +41,18 @@ owns its source data. Rebuild it after changing positions, masses or softening l
 [measurements/kernels.hpp](measurements/kernels.hpp) declares the registration functions.
 [measurements/column.hpp](measurements/column.hpp) provides strided views of floating-point columns.
 Measurement and scatter adapters retain fallback implementations. Gravity and `bins["vcirc"]` require the extension.
+
+## SPH slabs
+
+[ADR-058](../docs/adr/0058-centre-sampled-sph.md) applies to two-dimensional centre sampling.
+Try the event bitset with at least 4096 images and eight slabs when estimated
+active occupancy is below half. Enumerate original image ordinals, including
+distinct periodic copies. Release the index at batch end. Built-in additive
+batches with at least 4096 images independently qualify for fusion. Each worker
+owns disjoint pixels, preserving addition order and double product rounding.
+Index and fused slab scratch have separate 512 MiB limits. Snapshot data,
+outputs and fallback pair storage are additional. Retain full scans if the index
+cannot be built. Use pairs for unsupported batches or overflowing slabs.
 
 ## Periodic reconstruction
 

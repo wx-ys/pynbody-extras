@@ -14,10 +14,31 @@
 | AGORA 多物理量共享观测的射线数、内存与耗时 | [viz_observations.py](compare/viz_observations.py) |
 | 共享 SPH 邻域时各图的一致性与重复计算开销 | [sph_fields.py](compare/sph_fields.py) |
 | 上游 SPH 投影的并发、平滑长度缓存和局部放大误差 | [sph_render.py](compare/sph_render.py) |
+| 网格中心采样的全量扫描、事件索引与融合归约 | [sph_centre.py](compare/sph_centre.py) |
 | WebGPU 与 NumPy 的预览总耗时和像素差异 | [viz_preview.py](compare/viz_preview.py)，需 gpu 扩展和可用适配器 |
 | 点插值对已知场的重建效果 | [viz_reconstruction.py](compare/viz_reconstruction.py) 在小网格上检验常数场、线性场、周期性和采样质量。 |
 | 周期 DTFE 构网的内存和 Sibson 查询耗时 | [viz_mesh_scaling.py](compare/viz_mesh_scaling.py) |
 | 日志模式和事务大小对 SQLite 的影响 | [独立 CI 脚本](../scripts/benchmark_sqlite.py)仅依赖标准库。 |
+
+## 比较二维中心采样
+
+先[重建原生扩展](../cpp/README.zh-CN.md)，固定 `OMP_NUM_THREADS`。各模式独立运行，以便比较进程峰值内存。
+`scan` 强制全量扫描并保留配对，`index` 允许保序行块筛选，`auto` 还允许对加总类批次使用融合内核。
+
+```sh
+uv run --no-sync python benchmarks/compare/sph_centre.py --case sparse --variant scan --save .cache/sph/scan.npz
+uv run --no-sync python benchmarks/compare/sph_centre.py --case sparse --variant index --compare .cache/sph/scan.npz
+uv run --no-sync python benchmarks/compare/sph_centre.py --case sparse --variant auto --compare .cache/sph/scan.npz
+```
+
+合成数据可选 `small`、`sparse`、`dense` 或 `wide`。将三条命令中的 `--case sparse` 都换为
+`--snapshot output/snapdir_099/snap_099 --cache .cache/sph --resolution 1000 --repeats 1` 可检查完整气体族。
+使用相同缓存，区分首次准备和命中。默认查询计数、面密度和温度的质量加权总和。
+三条命令都加 `--mixed` 可检查面密度及温度、磁场模长的质量加权均值。
+
+记录准备耗时和每个新视图的墙钟时间，包括索引构建、配对、归约和融合调用计时。各分项不包含所有筛选、复制和换算开销。
+检查实际命中的路径。`indexed` 为假或 `fused_slabs` 为零可能表示工作量不足或存在不支持的字段。
+核对字段顺序、名称、单位、图像范围和原始像素（含 NaN）。默认重复三次，`peak_mib` 包含导入、数据和验证开销。
 
 ## 核对 SPH 投影与局部放大图
 

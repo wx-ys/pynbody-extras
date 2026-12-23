@@ -24,3 +24,5 @@
 只有 [_pynbody_render.py](_pynbody_render.py) 能调用 `pynbody.sph._render`，见[接口契约](../../../tests/test_pynbody_render_contract.py)。
 投影调度和平滑长度复用遵循 [ADR-057](../../../docs/adr/0057-compatible-sph-execution.zh-CN.md)。
 改动前核对[批处理计算](../../../tests/test_sph_execution.py)和[缓存匹配条件](../../../tests/test_sph_prepared.py)。
+中心采样的原生分派遵循 [ADR-058](../../../docs/adr/0058-centre-sampled-sph.zh-CN.md)。
+检查[逐像素一致性](../../../tests/test_sph_centre.py)和[树复用](../../../tests/test_sph_tree_reuse.py)。
