@@ -131,6 +131,96 @@ Alternatively, pass `axes={"column": image_ax, "bar": cax}` and
 `cbar_axes={"column": "bar"}`. With `axes`, set figure size and spacing when
 creating the Matplotlib figure.
 
+## Show several fields on one detector
+
+Use `mosaic` to arrange independent axes. Use `viz.partition` to choose which
+field appears at each pixel of one axes. Here the centre shows temperature
+and the surrounding region shows gas surface density. Both layers reuse the
+disc observation. Changing the boundary leaves the measured arrays intact.
+
+```python
+fields = {"G": "column", "T": "T"}
+styles = {"G": {"cmap": "magma", "norm": "log"}, "T": "viridis"}
+view = viz.partition(
+    obs, fields=fields, styles=styles, figsize=(8, 6),
+    regions=["GGGG", "GTTG", "GTTG", "GGGG"],
+)
+view.labels(x="x [kpc]", y="y [kpc]")
+view.ticks(direction="in")
+view.text("Gas surface density")
+view.scalebar("5 kpc")
+view.colorbar("T", bounds=(.32, .29, .36, .02), label="Temperature [K]")
+assert view.colorbars["T"].mappable is view.artists["T"]
+assert view["G"].ax is view.ax
+view.figure.canvas.draw()
+```
+
+Read `regions` from top to bottom. For longer IDs use a rectangular table
+such as `[["gas", "gas"], ["gas", "temperature"]]`. Repeated IDs can form
+disconnected shapes. Each cell needs at least one detector pixel. The IDs
+must match the selected layers. Use `fields` to map layer IDs to field names.
+The same field can supply several layers.
+
+For curved boundaries, supply `labels` instead. This array has one ID per
+pixel in native image order `[y, x]`, with row zero at the bottom of a
+standard detector. Pass it directly without flipping or transposing it.
+Here [`plot.panels.partition`](../pynbodyext/plot/README.md) draws the same
+measurements on an existing Matplotlib axes with a separate colour-bar axes.
+
+```python
+from pynbodyext.plot import panels
+
+images = {key: obs.image(field) for key, field in fields.items()}
+xx = images["T"].x_centers[None, :]
+yy = images["T"].y_centers[:, None]
+ids = np.where(xx**2 + yy**2 <= 7**2, "T", "G")
+fig, (ax, cax) = plt.subplots(1, 2, width_ratios=(20, 1), layout="constrained")
+circle = panels.partition(images, labels=ids, styles=styles, ax=ax)
+circle.aperture("7 kpc")
+circle.colorbar("G", cax=cax, location="right", label=r"$\Sigma_{\rm gas}\ [M_\odot\,\mathrm{kpc}^{-2}]$")
+np.testing.assert_array_equal(circle.artists["T"].get_alpha(), ids == "T")
+```
+
+- Supply uniformly spaced maps with the same shape and aligned pixel edges
+  after unit conversion. For bare images, ensure the origin and orientation
+  agree. `viz.partition` retains the observation camera for layers such as
+  `view["G"].particles(...)`. For registered bare maps, pass `camera=cam`.
+- Use `figsize` to create a figure or pass `ax` to draw on a single existing
+  axes. The first selected layer sets the display coordinates.
+- The scale settings from `viz.panels` apply to complete fields before
+  masking. Moving a boundary keeps the same colour limits. Use `shared=True`
+  or `scale_groups` only for compatible quantities.
+- Use `view.box`, `view.aperture` and `view.inset` on the whole partition.
+  The inset keeps all masks and colour scales. Access an individual
+  `Panel` through `view[key]` and its Matplotlib artist through `view.artists[key]`.
+
+See [box_plot.py](../examples/box_plot.py) for four fields with inset bars
+and [partition_layouts.py](../examples/partition_layouts.py) for three
+partitions of the same maps.
+
+## Place a colour bar inside a panel
+
+Use `view.colorbar(key, ...)` once per layer or `panel.colorbar(...)` on an
+ordinary panel. Each bar uses the chosen artist's colour map and normalization.
+For an ordinary grid, pass `colorbar=False` to omit the automatic bars.
+
+```python
+temperature = viz.panels(obs, fields=["T"], colorbar=False)["T"]
+bar = temperature.colorbar(
+    bounds=(.15, .85, .7, .025), location="bottom", label="Temperature [K]",
+)
+bar.ax.tick_params(labelsize=8)
+assert bar.mappable is temperature.artist
+```
+
+Choose `bounds=(left, bottom, width, height)` in parent axes fractions or
+`cax=` for a dedicated axes in the same figure with independent x and y
+limits. `location` sets the tick and label side. Use `"top"` (default) or
+`"bottom"` for a horizontal bar, `"left"` or `"right"` for a vertical bar.
+Options such as `ticks` and `extend` go to Matplotlib.
+For an existing scalar artist from `ax.imshow`, use
+`panels.colorbar(artist, bounds=(.1, .1, .4, .02))` directly.
+
 ## Compare fields in a common unit
 
 Use one style and `shared=True` for comparable fields. The first map determines the unit unless you set `unit`. A shared bar uses the converted values of all displayed fields. A logarithmic normalization uses only finite positive values when deriving limits. Missing and explicit units cannot be mixed.

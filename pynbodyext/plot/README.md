@@ -7,6 +7,13 @@ from the pixel edges. For multiple measured arrays, [plot.panels.draw](panels/la
 needs only named `ImageData` objects. Use [viz.panels](../viz/README.md) with an
 observation or tile window for camera registration and world coordinates.
 
+To compare several registered fields **on one axes**, use
+[plot.panels.partition](panels/partition.py) or `viz.partition`. Supply a
+top-to-bottom region template or full-resolution labels in `[y, x]` order.
+Each layer retains a scalar artist. Place its colour bar with `bounds=` or
+`cax=`. The [panel guide](../../docs/observation_panels.md) covers both
+options and the [box example](../../examples/box_plot.py) combines four maps.
+
 ## Compare a map with its PSF convolution
 
 The panels share a logarithmic scale and a colour bar. The inset shows part of

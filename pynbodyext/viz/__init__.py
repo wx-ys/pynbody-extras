@@ -50,7 +50,7 @@ from .tracking import GalaxyTrack
 from .xray import XRayMaps, xray_maps
 
 if TYPE_CHECKING:
-    from ._panels import PanelGrid, RayLink, panels
+    from ._panels import PanelGrid, Partition, RayLink, panels, partition
     from .browser import TileBrowser
     from .colors import Bivariate, bivariate, color_limits
     from .interactive import CameraLink, Explorer, explore, link, replay
@@ -59,7 +59,7 @@ if TYPE_CHECKING:
 
 def __getattr__(name: str) -> Any:
     """Import a presentation module only when one of its exports is requested."""
-    if name in {"PanelGrid", "RayLink", "panels"}:
+    if name in {"PanelGrid", "Partition", "RayLink", "panels", "partition"}:
         from . import _panels
 
         return getattr(_panels, name)
@@ -107,8 +107,10 @@ __all__ = [
     "xray_maps",
     "Panel",
     "PanelGrid",
+    "Partition",
     "RayLink",
     "panels",
+    "partition",
     "LeafVolume",
     "TransferProfile",
     "transfer_profile",

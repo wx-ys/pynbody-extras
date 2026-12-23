@@ -13,20 +13,24 @@ from pynbodyext.plot.image import ImageData
 from pynbodyext.plot.image.cmaps import _resolve_cmap
 from pynbodyext.util.arrays import scalar_in_units
 
+from .colorbars import colorbar
 from .insets import detector_region, inset_axes, rectangle, show_region
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
+    from matplotlib.axes import Axes
+    from matplotlib.colorbar import Colorbar
+
     from .insets import Region
 
 
-def draw_artist(ax: Any, image: ImageData, cmap: Any, norm: Any) -> Any:
+def draw_artist(ax: Any, image: ImageData, cmap: Any, norm: Any, **kwargs: Any) -> Any:
     """Preserve explicit viewports and inverted axes through imshow or pcolormesh."""
     xlim = None if ax.get_autoscalex_on() else ax.get_xlim()
     ylim = None if ax.get_autoscaley_on() else ax.get_ylim()
     reverse_x, reverse_y = ax.xaxis_inverted(), ax.yaxis_inverted()
-    artist = image.display.draw(ax=ax, norm=norm, cmap=cmap, aspect="equal")
+    artist = image.display.draw(ax=ax, norm=norm, cmap=cmap, aspect="equal", **kwargs)
     if not image.uniform:
         ax.autoscale_view()
     if xlim is not None:
@@ -51,6 +55,14 @@ class Panel:
     field: str
     _images: Mapping[str, ImageData]
     indicator: Any = None
+
+    def colorbar(
+        self, *, bounds: Region | None = None, cax: Axes | None = None, location: str = "top", **kwargs: Any
+    ) -> Colorbar:
+        """Add a bar in axes fractions or a dedicated cax using this panel's actual artist."""
+        unit = self.image.units
+        kwargs.setdefault("label", "" if unit is None else str(unit))
+        return colorbar(self.artist, bounds=bounds, cax=cax, location=location, **kwargs)
 
     def _image(self, value: str | ImageData) -> ImageData:
         image = self._images[value] if isinstance(value, str) else value

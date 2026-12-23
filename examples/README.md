@@ -47,6 +47,35 @@ so the maps' outer edges stay aligned.
 uv run --no-sync python examples/panel_mosaic.py --output .cache/panel-mosaic/left-large.png
 ```
 
+## Show four physical quantities on one detector
+
+[box_plot.py](box_plot.py) assigns each pixel to one of four maps with
+`viz.partition`. Edit `REGIONS` from top to bottom to move the boundaries.
+Each colour bar belongs to its layer and uses `bounds` in axes fractions.
+[partition_layouts.py](partition_layouts.py) compares these regions with
+quadrants and a circular centre. The circle uses `labels` in image `[y, x]`
+order. GridSpec supplies three native axes and four external colour bars.
+Both scripts default to the same synthetic fields and need no download.
+
+```sh
+uv run --no-sync python examples/box_plot.py --output .cache/partition/box.png
+uv run --no-sync python examples/partition_layouts.py --output .cache/partition/layouts.png
+```
+
+For a real projection, replace the snapshot prefix below with your local one.
+The [measurement helper](_box_maps.py) shifts and wraps a fresh TNG-style
+snapshot, then projects the whole periodic box with `sph_render`. D and G
+are dark matter and gas surface densities. T and B are mass-weighted gas
+temperature and magnetic field magnitude. The example assumes that multiplying
+the raw field magnitude by `2.6e-6` gives its value in `G h/a²`. Check this
+factor and the shift for your simulation. Both scripts accept `--bundle`
+to redraw the saved arrays without reading the snapshot.
+
+```sh
+uv run --no-sync python examples/box_plot.py --snapshot output/snapdir_099/snap_099 --resolution 1000 --save-maps .cache/partition/maps.npz --output .cache/partition/box.pdf
+uv run --no-sync python examples/partition_layouts.py --bundle .cache/partition/maps.npz --output .cache/partition/compare.png
+```
+
 ## Compare colours on one spiral disc
 
 With the `image` extra, [compare four density maps](viz_colors.py) at fixed limits alongside velocity and azimuth. The [colour guide](../docs/plot_colors.md) lists sources. Pass `--colors examples/colors.json` to `viz_explore.py` or `viz_arepo.py` to share the [same settings](colors.json).

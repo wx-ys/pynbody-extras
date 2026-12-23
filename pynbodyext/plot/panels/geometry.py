@@ -45,7 +45,19 @@ def _pattern(mosaic: str | Sequence[Sequence[str]]) -> str | list[HashableList[s
     return rows
 
 
-def _check_native(axes: Mapping[str, Axes], bars: Mapping[str, Axes]) -> Any:
+def check_image_axes(ax: Axes) -> None:
+    """Matplotlib stores the owning bar on its axes, even across separate plots."""
+    if getattr(ax, "_colorbar", None) is not None:
+        raise ValueError("A colour-bar axes cannot also display an image.")
+
+
+def check_independent(ax: Axes) -> None:
+    """Changing limits in a detail or bar must not resize another viewport."""
+    if any(len(group.get_siblings(ax)) > 1 for group in (ax.get_shared_x_axes(), ax.get_shared_y_axes())):
+        raise ValueError("Use independent axes that do not share x or y coordinates.")
+
+
+def check_native(axes: Mapping[str, Axes], bars: Mapping[str, Axes]) -> Any:
     """Reject aliasing before a colour bar can change a caller's axis limits."""
     all_axes = [*axes.values(), *bars.values()]
     if not all(isinstance(ax, Axes) for ax in all_axes):
@@ -53,9 +65,12 @@ def _check_native(axes: Mapping[str, Axes], bars: Mapping[str, Axes]) -> Any:
     figure = all_axes[0].figure
     if figure is None or len(set(all_axes)) != len(all_axes) or any(ax.figure is not figure for ax in all_axes):
         raise ValueError("Use distinct axes in the same figure.")
+    for ax in axes.values():
+        check_image_axes(ax)
     for bar in bars.values():
-        if any(len(group.get_siblings(bar)) > 1 for group in (bar.get_shared_x_axes(), bar.get_shared_y_axes())):
-            raise ValueError("Colour-bar axes must not share x or y coordinates with other axes.")
+        if bar.has_data():
+            raise ValueError("Use an empty, dedicated axes for each colour bar.")
+        check_independent(bar)
     return figure
 
 
@@ -79,7 +94,7 @@ def make_axes(
             raise ValueError("Supply either matching named axes or automatic layout options.")
         images = {name: axes[name] for name in names}
         bars = {name: axes[slot] if isinstance(slot, str) else slot for name, slot in targets.items()}
-        return _check_native(images, bars), images, bars
+        return check_native(images, bars), images, bars
 
     if any(not isinstance(slot, str) for slot in targets.values()):
         raise ValueError("Use native colour-bar axes together with native panel axes.")

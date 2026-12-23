@@ -9,6 +9,8 @@ from pynbody import units
 
 from pynbodyext.imaging.registration import factor
 
+from .geometry import check_image_axes, check_independent
+
 if TYPE_CHECKING:
     from pynbodyext.plot.image import ImageData
 
@@ -46,17 +48,20 @@ def inset_axes(parent: Any, image: ImageData, roi: Region, bounds: Region | None
     if (ax is None) == (bounds is None):
         raise ValueError("Supply inset bounds or existing axes.")
     if ax is not None:
-        if (
-            ax is parent
-            or ax.figure is not parent.figure
-            or ax.get_shared_x_axes().joined(ax, parent)
-            or ax.get_shared_y_axes().joined(ax, parent)
-        ):
+        check_image_axes(ax)
+        check_independent(ax)
+        if ax is parent or ax.figure is not parent.figure:
             raise ValueError("Use independent inset axes in the same figure.")
         return ax
+    return place_inset(parent, bounds)
+
+
+def place_inset(parent: Any, bounds: Region | None) -> Any:
+    """Create a detail or colour-bar axes in parent axes fractions."""
     placement = np.asarray(bounds)
     if (
         placement.shape != (4,)
+        or np.ma.is_masked(bounds)
         or placement.dtype.kind not in "iuf"
         or not np.isfinite(placement).all()
         or np.any(placement[2:] <= 0)

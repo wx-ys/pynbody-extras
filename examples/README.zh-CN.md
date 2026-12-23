@@ -42,6 +42,30 @@ uv run --no-sync python examples/imaging_panels.py --output-dir .cache/imaging-p
 uv run --no-sync python examples/panel_mosaic.py --output .cache/panel-mosaic/left-large.png
 ```
 
+## 在同一视场中分区展示四个物理量
+
+[box_plot.py](box_plot.py) 用 `viz.partition` 指定每个像素显示四张图中的哪一张。
+从上往下编辑 `REGIONS` 即可改变分界线。每根色条绑定到自己的图层，`bounds` 按主轴比例定位。
+[partition_layouts.py](partition_layouts.py) 将这种分区与四象限、圆形中心两种布局并排比较。
+圆形区域使用与图像 `[y, x]` 顺序一致的 `labels`。GridSpec 提供三套原生绘图轴和四根外置色条。
+两个脚本默认使用同一组合成场，无需下载数据。
+
+```sh
+uv run --no-sync python examples/box_plot.py --output .cache/partition/box.png
+uv run --no-sync python examples/partition_layouts.py --output .cache/partition/layouts.png
+```
+
+使用真实模拟时，将下方快照前缀替换为本地路径。[测量脚本](_box_maps.py) 读取一份新的
+TNG 格式快照，平移坐标并按周期边界包裹，再用 `sph_render` 投影整个模拟盒。D、G 是暗物质
+和气体面密度，T、B 是按质量加权的气体温度和磁场模长。示例假设原始磁场模长乘以
+`2.6e-6` 后的单位为 `G h/a²`。请按模拟设置核对换算系数和平移量。两个脚本都能用
+`--bundle` 读取保存的数组，无需重读快照。
+
+```sh
+uv run --no-sync python examples/box_plot.py --snapshot output/snapdir_099/snap_099 --resolution 1000 --save-maps .cache/partition/maps.npz --output .cache/partition/box.pdf
+uv run --no-sync python examples/partition_layouts.py --bundle .cache/partition/maps.npz --output .cache/partition/compare.png
+```
+
 ## 在同一张旋涡星系盘上比较配色
 
 安装 `image` 扩展后，可固定色标范围[比较四种密度配色](viz_colors.py)，同时查看速度和方位角。来源见[配色指南](../docs/plot_colors.zh-CN.md)。给 `viz_explore.py` 或 `viz_arepo.py` 传入 `--colors examples/colors.json` 即可[共用配置](colors.json)。

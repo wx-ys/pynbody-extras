@@ -5,13 +5,52 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
+from .geometry import check_native
+from .insets import place_inset
+
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from matplotlib.axes import Axes
+    from matplotlib.colorbar import Colorbar
 
+    from .insets import Region
     from .layers import Panel
     from .scales import Scale
+
+
+def colorbar(
+    artist: Any, *, bounds: Region | None = None, cax: Axes | None = None, location: str = "top", **kwargs: Any
+) -> Colorbar:
+    """Bind a drawn scalar artist to an inset or a dedicated Matplotlib axes.
+
+    Supply (left, bottom, width, height) in parent axes fractions or an
+    independent cax. Location sets the orientation and tick side. Other
+    keywords such as ticks, extend and label go to Figure.colorbar.
+    """
+    if (bounds is None) == (cax is None):
+        raise ValueError("Choose either bounds or cax for the colour bar.")
+    if location not in ("left", "right", "top", "bottom"):
+        raise ValueError("Choose a colour-bar location of left, right, top or bottom.")
+    if kwargs.get("extend") not in (None, "neither", "min", "max", "both"):
+        raise ValueError("Choose a colour-bar extension of neither, min, max or both.")
+    parent = artist.axes
+    if cax is not None:
+        check_native({"parent": parent}, {"bar": cax})
+    previous = artist.colorbar
+    connection = getattr(artist, "colorbar_cid", None)
+    target = cax if cax is not None else place_inset(parent, bounds)
+    try:
+        return parent.figure.colorbar(artist, cax=target, location=location, **kwargs)
+    except Exception:
+        # Matplotlib connects the mappable before validating all options.
+        # A dangling callback on an unfinished bar breaks later set_clim calls.
+        if artist.colorbar is not previous:
+            artist.callbacks.disconnect(artist.colorbar_cid)
+            artist.colorbar, artist.colorbar_cid = previous, connection
+        if cax is None:
+            target.remove()
+        raise
 
 
 def bar_targets(
