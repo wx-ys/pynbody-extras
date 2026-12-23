@@ -111,7 +111,7 @@
   },
   "neighbours": {
     "companions": {
-      "title": ["Measure neighbour ranks, companion mass ratios and isolation", "测量各阶近邻距离、邻体质量比和孤立性"],
+      "title": ["Measure neighbour ranks, companion mass ratios and isolation in a periodic box", "在周期盒中统计星系邻居、各阶近邻距离、质量比和孤立性"],
       "sources": {
         "periodic_catalogue": {
           "entry": "neighbour_environment",
@@ -127,7 +127,7 @@
           "checks": {
             "projection": ["Choose axis 0, 1 or 2 and a positive line-of-sight half-depth in position units.", "选择视线轴 0、1 或 2，并按位置单位给出正的视线半深度。"]
           },
-          "scope": ["Ranks use transverse distances after the periodic depth cut and self exclusion. Check available before interpreting empty apertures.", "先按周期视线深度筛选并排除自身，再按横向距离排序。解释空孔径前检查 available。"]
+          "scope": ["For a projected cylinder, rank transverse distances after the periodic depth cut and self exclusion. Check available before interpreting empty apertures.", "投影圆柱先按周期视线深度筛选并排除自身，再按横向距离排序。解释空孔径前检查 available。"]
         }
       }
     }

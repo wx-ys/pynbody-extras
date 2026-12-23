@@ -160,6 +160,19 @@ class GasSpecies(PropertyBase[dict[str, SimArray]]):
     >>> gas["molecular"] = SimArray(np.ones(len(gas)), "1")
     >>> out = model(gas)
     >>> assert np.allclose(2 * out["nH2"], out["nH"])
+
+    For a signed specific loss with positive cooling, supply the thermal
+    energy per unit mass as well. Only the first row cools.
+
+    >>> import pynbody
+    >>> cells = pynbody.new(gas=2)
+    >>> cells["rho"] = SimArray([1e-26, 1e-26], "g cm^-3")
+    >>> cells["loss"] = SimArray([2., -2.], "erg g^-1 s^-1")
+    >>> cells["energy"] = SimArray([8., 8.], "erg g^-1")
+    >>> model = GasSpecies(0.7, cooling_field="loss", cooling_basis="specific",
+    ...                    positive="cooling", thermal_field="energy")
+    >>> times = model(cells)["cooling_time"].in_units("s")
+    >>> assert np.isclose(times[0], 4.) and np.isnan(times[1])
     """
 
     signature_name = "pynbodyext.properties.GasSpecies"

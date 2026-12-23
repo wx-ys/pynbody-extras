@@ -1,0 +1,19 @@
+{
+  "id": "TASK-0018",
+  "type": "task",
+  "status": "review",
+  "title_en": "Blind evaluation of scientific discovery from the installed reader",
+  "title_zh": "从安装包披露入口盲测科学分析路径",
+  "owner": "",
+  "issue": 0,
+  "created": "2026-12-24",
+  "updated": "2026-12-24",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": ["FEAT-0074", "FEAT-0075", "TASK-0017"],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

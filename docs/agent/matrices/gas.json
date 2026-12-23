@@ -34,6 +34,27 @@
         }
       }
     },
+    "cooling_time": {
+      "title": ["Measure gas cooling time from signed radiative losses and specific energy", "用有符号辐射损失率和比内能计算气体冷却时间"],
+      "sources": {
+        "gas": {
+          "entry": "GasSpecies",
+          "requires": ["rho", "hydrogen_fraction", "cooling_field", "cooling_basis", "positive", "thermal_field"],
+          "checks": {
+            "normalization": ["Confirm the sign, physical units and a specific, volume or nH_squared basis. Use the electron coefficient route for ne_nH.", "核实正号含义、物理单位和 specific、volume 或 nH_squared 归一化。ne_nH 需要电子系数路径。"]
+          },
+          "scope": ["Divide specific thermal energy by positive specific energy loss. Read cooling_time in Gyr. A zero or negative loss has no cooling time.", "比热能除以正的单位质量能量损失率，读取以 Gyr 计的 cooling_time。净损失非正时冷却时间无定义。"]
+        },
+        "electron_coefficient": {
+          "entry": "GasSpecies",
+          "requires": ["rho", "hydrogen_fraction", "cooling_field", "cooling_basis", "positive", "thermal_field", "electron_field"],
+          "checks": {
+            "normalization": ["Verify sign, units and the ne_nH coefficient basis. Supply electron_field as either electron_abundance (ne/nH) or electron_mass_fraction, never both.", "核实符号、单位和 ne_nH 系数约定。electron_field 指 electron_abundance（ne/nH）或 electron_mass_fraction，两者只选其一。"]
+          },
+          "scope": ["Multiply the signed coefficient by ne times nH and divide by gas mass density for specific loss. Only a positive loss defines cooling_time in Gyr.", "将有符号系数乘以 ne 和 nH 后除以气体质量密度得到比损失率。只有正净损失才定义以 Gyr 计的 cooling_time。"]
+        }
+      }
+    },
     "species_column": {
       "title": ["Supply one chemistry field to another measurement", "为下游测量提供单个化学字段"],
       "sources": {

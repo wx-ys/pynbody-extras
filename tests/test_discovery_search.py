@@ -105,3 +105,28 @@ def test_exact_unscoped_identifiers_require_a_unique_route():
         disclose(goal="ray", source="particles", fields=[])
     with pytest.raises(ValueError, match="query"):
         disclose(goal="fake", source="particles")
+
+
+@pytest.mark.parametrize(
+    ("phrase", "goal", "source"),
+    [
+        ("恒星 气体 角动量 自旋夹角", "misalignment", "vectors"),
+        ("周期盒 星系 位置 质量 圆柱 邻居", "companions", "projected_cylinder"),
+        ("离子柱密度 覆盖率 气体粒子 数密度", "covering_fraction", "particles"),
+        ("覆盖率", "covering_fraction", "column_map"),
+    ],
+)
+def test_chinese_scientific_terms_find_the_corresponding_input(phrase, goal, source):
+    hits = disclose(query=phrase, routes=True, limit=3, lang="zh-CN")
+    assert (goal, source) in {(row["goal"], row["source"]) for row in hits["children"]}
+
+
+def test_cooling_time_needs_specific_energy_in_addition_to_the_rate():
+    family = "measure/gas/species"
+    rate = disclose(family, goal="signed_cooling", source="gas")["details"]["requires"]
+    assert "thermal_field" not in rate
+    times = disclose(family, goal="cooling_time", source="gas", fields=rate)
+    assert times["assessment"]["missing"] == ["thermal_field"]
+    electron = disclose(family, goal="cooling_time", source="electron_coefficient", fields=rate + ["thermal_field"])
+    assert electron["assessment"]["missing"] == ["electron_field"]
+    assert "cooling_time" in disclose(times["path"], section="Example")["content"]

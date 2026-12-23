@@ -397,7 +397,7 @@
       }
     },
     "covering_fraction": {
-      "title": ["Measure area above a column-density threshold", "测量超过柱密度阈值的面积比例"],
+      "title": ["Measure the area covering fraction at or above a column-density threshold", "测量柱密度达到或超过阈值的面积覆盖率"],
       "sources": {
         "column_map": {
           "entry": "covering_fraction",

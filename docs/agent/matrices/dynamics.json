@@ -260,7 +260,7 @@
       }
     },
     "misalignment": {
-      "title": ["Compare two directed spin vectors", "比较两个有向自旋向量"],
+      "title": ["Measure the angle between two directed spin vectors", "测量两个角动量向量之间的自旋夹角"],
       "sources": {
         "vectors": {
           "entry": "spin_angle_deg",
