@@ -11,7 +11,7 @@ from pynbodyext import viz
 from pynbodyext.calculate import Bin1D, ValueCodec
 from pynbodyext.calculate.bins import _query_engines
 from pynbodyext.calculate.bins.extensions import encode_key
-from pynbodyext.calculate.bins.statistics import parse_pipeline_key, register_pipeline_transform
+from pynbodyext.calculate.bins.statistics import PIPELINE_PARSER, parse_pipeline_key, register_pipeline_transform
 
 CODEC = ValueCodec(portable_only=True)
 
@@ -46,7 +46,10 @@ def test_archive_distinguishes_literal_fields_from_transforms(literal_first):
     assert set(saved.keys()) == {"v.abs.mean", literal.name}
 
 
-def test_explicit_dotted_transform_cannot_shadow_a_registered_pipeline():
+def test_explicit_dotted_transform_cannot_shadow_a_registered_pipeline(monkeypatch):
+    # Keep local callbacks out of other tests' public registry and its serialized copies.
+    monkeypatch.setattr(PIPELINE_PARSER, "_transforms", PIPELINE_PARSER._transforms.copy())
+    monkeypatch.setattr(PIPELINE_PARSER, "versions", PIPELINE_PARSER.versions.copy())
     grid = bins()
     name = "probe_priority_scale"
     register_pipeline_transform(name, lambda v: 2 * v)
