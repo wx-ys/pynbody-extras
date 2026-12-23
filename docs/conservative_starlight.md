@@ -8,7 +8,7 @@
 from pathlib import Path
 import numpy as np
 import pynbody
-from pynbodyext.plot.volume import VoronoiVolume
+from pynbodyext.imaging.volume import VoronoiVolume
 
 path = Path("testdata/arepo/agora_100.hdf5")
 sim = pynbody.load(str(path))
@@ -102,7 +102,7 @@ validate with `bounds="raise"`. The cosmobox test uses 28 in-grid stars.
 from pathlib import Path
 from examples.evolve_volume import fixed_camera
 from examples.render_stellar_dust import load_population_scene, KAPPA
-from pynbodyext.plot.volume import TransferFunction
+from pynbodyext.imaging.volume import TransferFunction
 
 path = Path("testdata/arepo/agora_100.hdf5")
 scene, masses = load_population_scene(path)

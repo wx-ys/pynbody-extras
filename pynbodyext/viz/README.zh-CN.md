@@ -8,6 +8,11 @@
 
 图像、面板、瓦片预览和录制视图可以[共用一套配色](../../docs/plot_colors.zh-CN.md)。
 
+只做[数值分析](../imaging/README.zh-CN.md)时，取 `obs.image(name).data` 即可。
+相机接收 `(nx, ny)`，数组按 `[y, x]` 索引。[组合面板](../../docs/observation_panels.zh-CN.md)时，
+把实测图像传给 `pynbodyext.plot.panels.draw`，或把观测结果传给 `viz.panels` 以保留相机。
+`panel.inset` 可直接复用原像素。需要更密的采样时，先执行 `scene.observe(request.subview(roi, resolution=(nx, ny)))`。
+
 ## 观测笛卡尔数组
 
 ```python

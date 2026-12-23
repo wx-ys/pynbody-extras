@@ -13,7 +13,7 @@ still own part of a ray inside the view.
 from pathlib import Path
 import numpy as np
 import pynbody
-from pynbodyext.plot.volume import (
+from pynbodyext.imaging.volume import (
     Camera, JointScene, StellarLayer, TransferFunction, VoronoiVolume,
 )
 
@@ -109,7 +109,7 @@ to VolumeSequence. Do not pass scale factors as ages.
 from functools import partial
 from pathlib import Path
 from examples.evolve_volume import elapsed_time, fixed_camera, load_scene, transfer_function
-from pynbodyext.plot.volume import VolumeSequence
+from pynbodyext.imaging.volume import VolumeSequence
 
 def snapshot_views(files: list[Path]):
     series = VolumeSequence((elapsed_time(p), partial(load_scene, p)) for p in files)

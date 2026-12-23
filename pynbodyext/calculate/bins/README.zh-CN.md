@@ -1,6 +1,6 @@
 # 分箱、曲线与图像
 
-[English](README.md) · [计算器](../README.zh-CN.md) · [属性迁移与科学约定](MIGRATION.zh-CN.md) · [测量与后处理决策](../../../docs/adr/0033-bin-measurements-and-posts.md) · [图像操作](../../plot/image/README.zh-CN.md) · [维护指引](AGENTS.zh-CN.md)
+[English](README.md) · [计算器](../README.zh-CN.md) · [属性迁移与科学约定](MIGRATION.zh-CN.md) · [测量与后处理决策](../../../docs/adr/0033-bin-measurements-and-posts.md) · [图像操作](../../imaging/README.zh-CN.md) · [维护指引](AGENTS.zh-CN.md)
 
 可以先运行[三颗恒星的示例](../../../README.zh-CN.md#第一次分箱)，无需快照文件。
 
@@ -162,7 +162,7 @@ receipt = shape.run(sim.star)
 from dataclasses import dataclass
 import numpy as np
 from pynbodyext.calculate import derived, statistic, ImagePost, ProfilePost, ProfileData
-from pynbodyext.plot.image import ImageData
+from pynbodyext.imaging.image import ImageData
 
 @statistic(version=1)
 def spread(values):

@@ -14,7 +14,9 @@
 ## 依赖图
 
 以下两图按子系统汇总主要的直接导入，箭头从调用方指向依赖方。
-虚线标出根包的两个延迟导出。第二张图包含函数内导入，例如分箱在绘图时才加载图像层。
+虚线标出根包的两个延迟导出和唯一的延迟绘图适配器。第二张图包含函数内导入。
+[ADR-056](../adr/0056-simulation-imaging-and-figures.zh-CN.md) 将数值成像和 Matplotlib 分开。
+标量观测流程只在请求绘图时才由 `viz` 加载绘图层。
 
 ```mermaid
 flowchart TD
@@ -44,7 +46,15 @@ flowchart TD
     API --> Nodes["Nodes"]
     API --> Bins["Bins"]
     Bins --> Nodes
-    Bins --> Image["plot.image"]
+    Bins --> Image["imaging.image"]
+    Bins --> Volume["imaging.volume"]
+    Viz["viz"] --> Bins
+    Viz --> Panels["plot.panels"]
+    Panels --> Drawing["plot.image"]
+    Drawing --> Image
+    Image --> Display["imaging._display"]
+    Display -.-> Adapter["plot._adapters"]
+    Adapter --> Drawing
     Bins --> Gravity["gravity"]
     Nodes --> Runtime["Runtime"]
     Gravity --> Native["_native"]
@@ -100,7 +110,7 @@ python -m pytest tests/test_package_layers_contract.py tests/test_layering_contr
 | 在同一连接上分页读取元数据 | [database/_query_batch.py](../../pynbodyext/database/_query_batch.py)、[database/result_queries.py](../../pynbodyext/database/result_queries.py) | [database_bind_limits](../../tests/test_database_bind_limits.py)、[study_receipt_reads](../../tests/test_study_receipt_reads.py) |
 | 关联目录对象、实测成员与输出 | [database/catalogues.py](../../pynbodyext/database/catalogues.py)、[database/members.py](../../pynbodyext/database/members.py)、[database/member_storage.py](../../pynbodyext/database/member_storage.py)、[database/recipe_queries.py](../../pynbodyext/database/recipe_queries.py)、[database/result_queries.py](../../pynbodyext/database/result_queries.py) | [database_catalogues](../../tests/test_database_catalogues.py)、[database_result_queries](../../tests/test_database_result_queries.py) |
 | 追溯主分支并固定研究定义 | [_sublink_io.py](../../pynbodyext/_sublink_io.py)、[sublink.py](../../pynbodyext/sublink.py)、[database/trees.py](../../pynbodyext/database/trees.py)、[database/study.py](../../pynbodyext/database/study.py)、[calculate/study/](../../pynbodyext/calculate/study/) | [branch_study](../../tests/test_branch_study.py)、[study_batches](../../tests/test_study_batches.py) |
-| 渲染笔记本卡片与对齐像素 | [calculate/display.py](../../pynbodyext/calculate/display.py)、[calculate/display.css](../../pynbodyext/calculate/display.css)、[plot/image/data.py](../../pynbodyext/plot/image/data.py)、[plot/image/_arrays.py](../../pynbodyext/plot/image/_arrays.py)、[plot/image/display.py](../../pynbodyext/plot/image/display.py) | [display_styles](../../tests/test_display_styles.py)、[plot_image_bins](../../tests/test_plot_image_bins.py)、[plot_image_logscale](../../tests/test_plot_image_logscale.py) |
+| 渲染笔记本卡片与对齐像素 | [calculate/display.py](../../pynbodyext/calculate/display.py)、[calculate/display.css](../../pynbodyext/calculate/display.css)、[imaging/image/data.py](../../pynbodyext/imaging/image/data.py)、[imaging/image/_arrays.py](../../pynbodyext/imaging/image/_arrays.py)、[plot/image/display.py](../../pynbodyext/plot/image/display.py) | [display_styles](../../tests/test_display_styles.py)、[plot_image_bins](../../tests/test_plot_image_bins.py)、[plot_image_logscale](../../tests/test_plot_image_logscale.py) |
 | 换算引力输入并调用原生内核 | [gravity/pyn_gravity.py](../../pynbodyext/gravity/pyn_gravity.py)、[gravity/base.py](../../pynbodyext/gravity/base.py)、[cpp/bindings/module.cpp](../../cpp/bindings/module.cpp)、[cpp/measurements/](../../cpp/measurements/) | [pyn_gravity](../../tests/test_pyn_gravity.py)、[gravity_views](../../tests/test_gravity_views.py)、[grid_projection_native](../../tests/test_grid_projection_native.py) |
 | 配置日志和可选依赖 | [log.py](../../pynbodyext/log.py)、[util/deps.py](../../pynbodyext/util/deps.py)、[util/_type.py](../../pynbodyext/util/_type.py) | [native_availability](../../tests/test_native_availability.py)、[bins_import_weight](../../tests/test_bins_import_weight.py) |
 | 构建并同步两个发行包 | [__init__.py](../../pynbodyext/__init__.py)、[pyproject.toml](../../pyproject.toml)、[setup.py](../../setup.py)、[scripts/sync_distribution_versions.py](../../scripts/sync_distribution_versions.py) | [installation_contract](../../tests/test_installation_contract.py)、[native_build_flags](../../tests/test_native_build_flags.py) |

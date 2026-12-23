@@ -5,6 +5,8 @@
 `pynbodyext` 通过可组合的 calculator、分箱 profile 和可直接发布的二维图来扩展
 [pynbody](https://github.com/pynbody/pynbody)。
 通过 `pynbodyext.viz` 统一使用[模拟场景、相机观测和大数组](pynbodyext/viz/README.zh-CN.md)。
+获取数组见[数值成像](pynbodyext/imaging/README.zh-CN.md)，对比多图、分组色条和局部放大见
+[Matplotlib 面板](docs/observation_panels.zh-CN.md)。
 无需快照即可[旋转合成星系盘并回放速度图](docs/interactive_observations.zh-CN.md)。
 
 **注意：项目仍在积极开发中，欢迎反馈和贡献！**
@@ -235,7 +237,7 @@ moments, axes = result["frame"]
 
 ```python
 import numpy as np
-from pynbodyext.plot.image import ImageData
+from pynbodyext.imaging.image import ImageData
 
 image = ImageData(np.array([[1, 0], [0, 3]]))
 segment = np.ones(image.shape, dtype=bool)

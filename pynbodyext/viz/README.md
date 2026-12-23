@@ -8,6 +8,13 @@ Use `from pynbodyext import viz`. A scene wraps a selected source. With a measur
 
 Use [one colour scheme](../../docs/plot_colors.md) across images, panels, tile previews and recorded views.
 
+For [numerical work](../imaging/README.md), stop at `obs.image(name).data`.
+The camera takes `(nx, ny)`. Index the resulting array as `[y, x]`.
+To [compose panels](../../docs/observation_panels.md), pass measured images to
+`pynbodyext.plot.panels.draw` or pass an observation to `viz.panels` to keep
+its camera. `panel.inset` can reuse existing pixels. To request finer samples,
+measure `scene.observe(request.subview(roi, resolution=(nx, ny)))` first.
+
 ## Observe a Cartesian array
 
 ```python

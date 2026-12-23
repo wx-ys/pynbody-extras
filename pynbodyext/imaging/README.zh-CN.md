@@ -1,0 +1,47 @@
+# 从数值场到图像
+
+[English](README.md) · [包导航](../README.zh-CN.md) · [绘图](../plot/README.zh-CN.md) · [维护指引](AGENTS.zh-CN.md)
+
+已有测量数组或脱离模拟的体数据时，可直接使用 `pynbodyext.imaging`。选择粒子、绑定计算器，
+或沿同一批射线测量多个场时，从 [viz](../viz/README.zh-CN.md) 开始。
+标量图使用 [ImageData](image/data.py)。用 `image.data[y, x]` 读取数值，
+保留图像对象以便查询分箱边界、坐标轴和物理量的单位、标签与处理历史。
+
+| 输入 | 获取图像 |
+| --- | --- |
+| 二维[分箱结果](../calculate/bins/README.zh-CN.md) | `bins["mass.sum"].image` 将带类型的网格转置一次。非空间轴可以表示温度等物理量。 |
+| 仍与粒子关联的等距空间分箱结果 | `bins.sph_render(wrap=False)["mass.density"].image` 使用选中的粒子及其平滑核。按计算域设置周期环绕。二维 SPH 投影不按相机深度截断。 |
+| 按行、列排列的数组 | 先 `from pynbodyext.imaging.image import ImageData`，再用 `ImageData(array, extent=(xmin, xmax, ymin, ymax))`。非等距网格传入 `x_edges` 和 `y_edges`。 |
+| 笛卡尔或 Voronoi 体数据 | 指定[相机](../util/camera.py)、场和统计量。多个输出可用 `viz.scene(volume).observe(request)`，保留观测结果以便按相机配准。 |
+
+## 用已知穿行长度计算柱密度
+
+这台正交相机覆盖 4 × 2 kpc，采样 8 × 4 个像素。每条射线在两个单元内各穿行 1 kpc，
+每个像素的柱密度都是每平方千秒差距 5 个太阳质量。点扩散函数卷积生成一幅新图。
+
+```python
+import numpy as np
+from pynbody.array import SimArray
+from pynbodyext.imaging.volume import Camera, VoronoiVolume
+
+gas = VoronoiVolume(
+    [[0, 0, -0.5], [0, 0, 0.5]],
+    rho=SimArray([2.0, 3.0], "Msol kpc^-3"),
+)
+camera = Camera((0, 0, 0), (0, 0, 1), (4, 2), 2, (8, 4))
+column = gas.project(camera, field="rho", statistic="integral")
+assert column.data.shape == (4, 8)
+np.testing.assert_allclose(column.data, 5.0)
+np.testing.assert_allclose(column.pixel_size, (0.5, 0.5))
+blurred = column.psf(fwhm="1 kpc")
+```
+
+相机分辨率按 `(nx, ny)` 传入，数组形状按 `(ny, nx)` 排列，像素尺寸按 `(dy, dx)` 排列。
+探测器采样间距与出图 DPI 无关。非等距网格需逐个查看边界。
+没有边界时，像素中心为 `i + 0.5`，绘制范围为 `[0, nx] × [0, ny]`。
+
+## 后续操作
+
+- [图像操作](../plot/image/README.zh-CN.md)涵盖平滑、噪声、自适应分箱、形态测量与自定义操作。`image.display.normalize()` 也可在不加载 Matplotlib 的情况下执行。
+- [体渲染](../../docs/volume_rendering.zh-CN.md)、[时间序列](../../docs/evolving_volumes.zh-CN.md)与[恒星发光](../../docs/conservative_starlight.zh-CN.md)介绍有序传输和线性颜色通道。传递函数中指定颜色名会调用 Matplotlib 查询颜色，已保存的 RGB 三元组可直接进行数值回放。
+- 用 `column.display.draw()` 或 `plot.panels.draw` [绘制图形](../plot/README.zh-CN.md)。绘图包和数值包导出同一个 `ImageData` 类。直接导入内部数值模块时，请使用 `imaging.image` 和 `imaging.volume` 下的新路径。

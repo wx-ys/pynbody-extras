@@ -58,8 +58,8 @@ grid = viz.panels(maps, shared=True, unit="Msol kpc^-2")
 | [BinND](../../pynbodyext/calculate/bins/README.zh-CN.md) | 由选定的轴和边界决定成员。允许非均匀轴和非空间轴。只有两个空间轴上的总量除以面积才具有面密度含义。 | `Field2D.image` 或 `MapJob.image` 得到 `ImageData` 或 `ImagePlan`。三维场用三个轴。 |
 | [直接 SPH](../../pynbodyext/calculate/bins/sph_render.py) | 从实时分箱结果取得各不相同、等距且长度单位一致的空间轴。保留中心落在边界外但核覆盖网格的粒子。默认在格心取样，复现上游算法需显式选 `sampling="pynbody"`。 | 用 `sph_render.query` 合批，再适配选中字段。二维核投影本身没有相机深度裁剪。 |
 | [笛卡尔沉积](../../pynbodyext/viz/scenes.py) | `viz.scene(gas).grid(method="sph", ...)`、NGP 或 CIC 先确定三维盒及网格间距。后续相机再定义探测器采样。 | 从三维场切片、投影或观测。两种分辨率分别保留。 |
-| [共用射线](../../pynbodyext/plot/volume/_observation.py) | 笛卡尔网格、Voronoi 单元和实测自适应叶网格提供有序穿胞段。沿程积分，或以“权重 × 路径长度”计算矩。同一批次复用穿胞结果。 | `project` 给出单张图，`observe` 给出具名图和可选线性波段。叶网格继续只接受实测值。 |
-| [辐射传递](../../pynbodyext/plot/volume/transfer.py) | 气体发射、吸收和恒星前景消光依赖顺序。传递参数影响线性波段和请求签名。 | `RenderResult` 或具名线性通道。不透明度不能截断标量积分。显示拉伸放在最后。 |
+| [共用射线](../../pynbodyext/imaging/volume/_observation.py) | 笛卡尔网格、Voronoi 单元和实测自适应叶网格提供有序穿胞段。沿程积分，或以“权重 × 路径长度”计算矩。同一批次复用穿胞结果。 | `project` 给出单张图，`observe` 给出具名图和可选线性波段。叶网格继续只接受实测值。 |
+| [辐射传递](../../pynbodyext/imaging/volume/transfer.py) | 气体发射、吸收和恒星前景消光依赖顺序。传递参数影响线性波段和请求签名。 | `RenderResult` 或具名线性通道。不透明度不能截断标量积分。显示拉伸放在最后。 |
 
 保留[加权查询契约](0054-weighted-query-contract.md)。粒子 `p50` 沿用历史插值，
 粒子 `icdf50` 和视线 `p50` 分别对各自的分布取逆。按字段保留有效样本和零分母的处理规则。
@@ -77,12 +77,12 @@ grid = viz.panels(maps, shared=True, unit="Msol kpc^-2")
 
 ## 2 · 怎样排图与放大
 
-按职责拆分现有[面板](../../pynbodyext/viz/panels.py)和[图层](../../pynbodyext/viz/layers.py)。
-拟议的 `plot.panels` 包接收具名实测图像。`viz.panels` 适配观测、分片窗口和图像映射，
+按职责拆分现有[面板](../../pynbodyext/viz/_panels.py)和[图层](../../pynbodyext/viz/layers.py)。
+`plot.panels` 包接收具名实测图像。`viz.panels` 适配观测、分片窗口和图像映射，
 校验相机配准后委托绘图。保留 `Panel.ax`、`Panel.artist`、`PanelGrid.axes` 和调用者传入的坐标轴。
 面板中只有显式的 `link_ray` 可以查询传入的数据源。
 
-| 拟议模块 | 职责 |
+| 模块 | 职责 |
 | --- | --- |
 | `plot.panels.layout` | 面板标识与字段名分开，允许同一字段出现两次。接受命名坐标轴或自动排布。保留用户指定的范围、标签和反向轴。 |
 | `plot.panels.scales` | 按组解析 `MapStyle`、显示单位和色限。用每张图自己的宇宙学上下文换算。组内共用拟合好的归一化对象和色图，色条绑定实际绘图对象。`shared=True` 表示全部一组。 |
@@ -90,7 +90,7 @@ grid = viz.panels(maps, shared=True, unit="Msol kpc^-2")
 | `plot.panels.insets` | 用 `Axes.inset_axes` 创建插入坐标轴或接受已有轴，显示局部范围，在母图标出对应区域并连接两轴。默认继承母图色标。 |
 | `viz` 适配器 | 用记录的相机投影三维标记，校验单位和边界，换算分片索引，管理交互查询、录制和预览的生命周期。 |
 
-**拟议排布接口**。两行对应两个时刻，两列对应两种物理量。
+**排布接口**。两行对应两个时刻，两列对应两种物理量。
 `early` 和 `late` 是由实测 `ImageData` 组成的映射，独立绘图入口无需计算器。
 每组按面板标识列出可比的图像，共用一根色条。绘制前拒绝重复分组、单位不相容或组内样式冲突。
 
@@ -111,7 +111,7 @@ grid["v0"].ax.tick_params(direction="in", top=True, right=True)
 物理圆和比例尺要求长度轴配准、单位一致且投影适用。比例尺要检查当前**可见**宽度。
 仅凭形状或边界数值一致无法确认朝向。
 
-**拟议接口**。另取 40 × 20 kpc 视场，设 `scene` 是覆盖该区域且带 `rho` 密度场的实测体数据场景。
+**放大与重新采样**。另取 40 × 20 kpc 视场，设 `scene` 是覆盖该区域且带 `rho` 密度场的实测体数据场景。
 第一张插图复用母图像素，第二张在绘制前显式向原始场景请求更密的采样。
 
 ```python
@@ -144,13 +144,13 @@ panel.inset(roi, bounds=(.60, .05, .35, .30), detail=detail, indicator=True)
 
 ## 3 · 计算和导入层迁移
 
-拟议**依赖层级**从低到高排列，省略无关层。
+**依赖层级**从低到高排列，省略无关层。
 
 ```text
 util  <  imaging  <  plot  <  calculate  <  properties  <  …  <  viz
 ```
 
-| 现有归属 | 拟议去向与边界 |
+| 迁移前归属 | 去向与边界 |
 | --- | --- |
 | `util.camera`、`util.rays` | 几何与共用射线运算继续位于两类调用方下层。在这里增加正交子视场的纯几何计算。 |
 | `plot.image` | `ImageData`、数组对齐、单位文本、`ImageOp`、操作注册表和数值处理移到 `imaging.image`。Matplotlib 绘制、配色注册、`MapStyle` 和 RGBA 合成留在 `plot.image`。 |
@@ -164,15 +164,15 @@ util  <  imaging  <  plot  <  calculate  <  properties  <  …  <  viz
 把数值实现直接移到 `viz` 会颠倒上述依赖。
 
 **绘图兼容性。** 现有代码无需预先导入 `plot` 就能绘制分箱图像。
-建议把带类型的轻量显示方法和已注册的 `DisplayOps` 放入 `imaging._display`，
+把带类型的轻量显示方法和已注册的 `DisplayOps` 放入 `imaging._display`，
 仅允许该模块在显式绘制、颜色映射或合成时延迟导入 `plot._adapters`。
 `AdaptiveMap.display`、`ProcessOps.compose`、`RenderResult.draw` 和传递函数色名解析也走这唯一入口。
 纯数值归一化、`repr` 和 RGB 三元组回放保持独立。在[分层契约](../../tests/test_package_layers_contract.py)
 中逐条记录并验证该导入及产生的延迟循环。禁止启动时导入、按包整体豁免或用字符串动态导入绕过检查。
 仅在用户先导入 `plot` 时注册绘图能力会破坏旧调用。
 
-当前导入 `calculate` 不加载 Matplotlib，导入 `viz` 会加载 Matplotlib，但不会加载 pyplot 和 SQLAlchemy。
-目标是导入 `viz` 和执行标量成像时也不加载 `plot` 或 Matplotlib。
+迁移前导入 `calculate` 不加载 Matplotlib，导入 `viz` 会加载 Matplotlib，但不会加载 pyplot 和 SQLAlchemy。
+导入 `viz` 和执行标量成像时也不加载 `plot` 或 Matplotlib。
 用新进程验证两种导入顺序。保持唯一的 `OPERATIONS` 注册表和一次[视图就绪通知](../../pynbodyext/util/_image_views.py)。
 第 3 步移动类时，同步迁移 `image_type()`、`_install_post_view`、注解注册和 `image_views.ready()`，
 否则原有回调可能重新加载 `plot`。验证导入计算层之前已创建图像的 `.post` 和外部 `ImagePost` 子类。
@@ -193,7 +193,7 @@ util  <  imaging  <  plot  <  calculate  <  properties  <  …  <  viz
    [Measurement](../../pynbodyext/calculate/store/measurements.py) 的键包含类路径，
    `Observation`、`VolumeData` 和 `VoronoiData` 的定义留在原处。断言恢复后的确切类型和方法。
    仅重新导出无法修复缺失的记录键。
-5. **单独评审可见变化。** 对无显式边界的图像，建议统一为 `[0, nx] × [0, ny]`，中心为 `i + 0.5`。
+5. **单独评审可见变化。** 对无显式边界的图像，统一为 `[0, nx] × [0, ny]`，中心为 `i + 0.5`。
    这会使现有单图的默认坐标平移半个像素。保留显式范围，说明怎样用
    `extent=(-0.5, nx-0.5, -0.5, ny-0.5)` 指定旧范围，并联测等高线、
    放大和点击。每次运行时迁移都做仓库检查和全量测试。

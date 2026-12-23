@@ -63,8 +63,8 @@ matching particles, depths, sampling measures or spatial registration.
 | [BinND](../../pynbodyext/calculate/bins/README.md) | The selected axes and their edges define membership. Axes can be uneven or non-spatial. A 2-D sum divided by area is a surface density only for spatial axes. | `Field2D.image` or `MapJob.image` → `ImageData` or `ImagePlan`. Use three axes for a volume. |
 | [Direct SPH](../../pynbodyext/calculate/bins/sph_render.py) | A live bin result supplies distinct, uniform spatial axes in one length unit. Include kernels reaching the grid from outside. The default uses centre samples. Keep `sampling="pynbody"` explicit. | Batch `sph_render.query`, then adapt the selected fields. A 2-D kernel projection has no camera depth cut. |
 | [Cartesian deposition](../../pynbodyext/viz/scenes.py) | `viz.scene(gas).grid(method="sph", ...)`, NGP or CIC fixes a 3-D box and spacing. A subsequent camera defines a second sampling grid. | A volume followed by a slice, projection or observation. Preserve both resolutions. |
-| [Shared rays](../../pynbodyext/plot/volume/_observation.py) | Cartesian cells, Voronoi cells and measured adaptive leaves supply ordered segments. Integrate by length, or form moments with `weight × length`. Share crossings within a batch. | `project` gives one map. `observe` gives named maps and optional linear bands. Preserve eager-only leaf support. |
-| [Transfer](../../pynbodyext/plot/volume/transfer.py) | Gas emission, absorption and foreground stellar attenuation depend on ordering. Transfer settings affect linear bands and the request signature. | `RenderResult` or named linear channels. Opacity never truncates scalar integrals. Display stretch is terminal. |
+| [Shared rays](../../pynbodyext/imaging/volume/_observation.py) | Cartesian cells, Voronoi cells and measured adaptive leaves supply ordered segments. Integrate by length, or form moments with `weight × length`. Share crossings within a batch. | `project` gives one map. `observe` gives named maps and optional linear bands. Preserve eager-only leaf support. |
+| [Transfer](../../pynbodyext/imaging/volume/transfer.py) | Gas emission, absorption and foreground stellar attenuation depend on ordering. Transfer settings affect linear bands and the request signature. | `RenderResult` or named linear channels. Opacity never truncates scalar integrals. Display stretch is terminal. |
 
 Preserve [the weighted query contract](0054-weighted-query-contract.md).
 Particle `p50` uses historical interpolation, particle `icdf50` and ray `p50`
@@ -89,13 +89,13 @@ Voronoi generators to the visible rectangle.
 
 ## 2 · How to draw and zoom
 
-Split [panels](../../pynbodyext/viz/panels.py) and [layers](../../pynbodyext/viz/layers.py)
-by responsibility. The proposed `plot.panels` package receives named measured
+Split [panels](../../pynbodyext/viz/_panels.py) and [layers](../../pynbodyext/viz/layers.py)
+by responsibility. The `plot.panels` package receives named measured
 images. `viz.panels` adapts observations, windows and mappings, validates camera
 registration and delegates. Keep `Panel.ax`, `Panel.artist`, `PanelGrid.axes`
 and caller-owned axes. Only explicit `link_ray` may query the supplied source.
 
-| Proposed module | Responsibility |
+| Module | Responsibility |
 | --- | --- |
 | `plot.panels.layout` | Resolve panel IDs separately from field names so a field can appear twice. Accept named axes or create a grid. Preserve caller limits, labels and reversed axes. |
 | `plot.panels.scales` | Resolve `MapStyle`, display units and limits per group. Convert with each image's cosmological context. Share one fitted norm and colour map per group. Bind its bar to the actual artist. Keep `shared=True` as the single-group case. |
@@ -103,7 +103,7 @@ and caller-owned axes. Only explicit `link_ray` may query the supplied source.
 | `plot.panels.insets` | Create inset axes with `Axes.inset_axes` or accept existing axes. Show a region, mark its footprint and connect the two axes. Reuse the parent scale by default. |
 | `viz` adapters | Project world markers with the recorded camera, validate units and edges, translate tile indices and manage interactive queries, recordings and preview lifetimes. |
 
-**Proposed layout API.** Compare two epochs in rows and two quantities in
+**Layout API.** Compare two epochs in rows and two quantities in
 columns. Here `early` and `late` are mappings of measured `ImageData`.
 The independent plotting entry point needs no calculator. Each group lists
 panel IDs with compatible values and uses a single colour bar. Reject duplicate
@@ -127,7 +127,7 @@ figure fractions. A physical circle or scale bar needs registered length axes
 in matching units and a suitable projection. Check the **visible** width for
 a scale bar. Shape or matching edge numbers alone cannot establish orientation.
 
-**Proposed API** for a separate 40 × 20 kpc field. Assume `scene` is a measured
+**Zoom and resampling** for a separate 40 × 20 kpc field. Assume `scene` is a measured
 volume covering that field with a density column `rho`. The first inset reuses
 measured pixels. The second asks the source for more samples before drawing.
 
@@ -165,13 +165,13 @@ automatic rectangular correspondence for a changed orientation or radial lens.
 
 ## 3 · Calculation and import migration
 
-Proposed **dependency order**, low to high, omitting unrelated layers.
+Accepted **dependency order**, low to high, omitting unrelated layers.
 
 ```text
 util  <  imaging  <  plot  <  calculate  <  properties  <  …  <  viz
 ```
 
-| Current owner | Proposed destination and boundary |
+| Previous owner | Destination and boundary |
 | --- | --- |
 | `util.camera`, `util.rays` | Keep geometry and common ray operations below both consumers. Add a pure orthographic subview calculation here. |
 | `plot.image` | Move `ImageData`, array alignment, unit text, `ImageOp`, the operation registry and numerical families into `imaging.image`. Keep Matplotlib drawing, colour registration, `MapStyle` and RGBA composition in `plot.image`. |
@@ -196,9 +196,9 @@ all resulting deferred cycles in the [layer contract](../../tests/test_package_l
 No eager edge, package-wide exemption or dynamic import by string. Registration
 only when users first import `plot` would break old calls.
 
-Today `calculate` imports without Matplotlib, while `viz` loads Matplotlib but
-leaves pyplot and SQLAlchemy unloaded. The target is that importing `viz` and
-measuring scalar maps also leaves `plot` and Matplotlib unloaded. Check fresh
+Before migration `calculate` imports without Matplotlib, while `viz` loads Matplotlib but
+leaves pyplot and SQLAlchemy unloaded. Importing `viz` and
+measuring scalar maps must also leave `plot` and Matplotlib unloaded. Check fresh
 processes, including both import orders. Keep one `OPERATIONS` registry and
 one [view readiness notification](../../pynbodyext/util/_image_views.py).
 Move `image_type()`, `_install_post_view`, annotation registration and
@@ -229,8 +229,8 @@ external `ImagePost` subclasses.
    keys include class paths. Keep `Observation`, `VolumeData` and `VoronoiData`
    defined in place. Assert exact restored types and methods. Re-exports alone
    cannot repair a missing record key.
-5. **Review visible changes separately.** For edgeless images propose
-   `[0, nx] × [0, ny]` and centres `i + 0.5` everywhere. This shifts the current
+5. **Review visible changes separately.** For edgeless images use
+   `[0, nx] × [0, ny]` and centres `i + 0.5` everywhere. This shifts the former
    standalone default by half a pixel. Preserve explicit extents, document
    the old `extent=(-0.5, nx-0.5, -0.5, ny-0.5)` override and test contours,
    zoom and clicks together. Run repository checks and the full suite for each

@@ -1,12 +1,58 @@
-# 绘图
+# Matplotlib 绘图与并合树
 
-[English](README.md) · [包导航](../README.zh-CN.md) · [维护指引](AGENTS.zh-CN.md)
+[English](README.md) · [包导航](../README.zh-CN.md) · [数值成像](../imaging/README.zh-CN.md) · [维护指引](AGENTS.zh-CN.md)
 
-二维数组、分箱图和掩码的处理见[图像与扩展操作](image/README.zh-CN.md)。
-笛卡尔与 Voronoi 直接成像、多场传递函数和相机轨迹动画见[体渲染](../../docs/volume_rendering.zh-CN.md)。
-单元内梯度、前景气体对星光的衰减和固定相机时间序列见[星气联合渲染与多快照演化](../../docs/evolving_volumes.zh-CN.md)。
-整单元质量守恒、AB 波段恒星族合成和前景尘埃消光见[直接星光](../../docs/conservative_starlight.zh-CN.md)。
-并合树的布局与绘制见 [merger_tree.py](merger_tree.py)。
+单图用 [image.display.draw()](image/README.zh-CN.md) 按像素边界选择绘图方式。
+多幅已测量的图只需传入以名称为键的 `ImageData`，调用 [plot.panels.draw](panels/layout.py)。
+要通过相机配准或标注三维位置，可把观测结果或瓦片窗口交给 [viz.panels](../viz/README.zh-CN.md)。
+
+## 对照原图和点扩散函数卷积结果
+
+两幅图共用对数色标和色条。插图沿用原图色标，展示其中一块区域。
+可通过 `grid.figure`、`grid.axes`、`panel.ax`、`panel.artist` 和 `child.indicator`
+继续调整返回的 Matplotlib 对象。
+
+```python
+import numpy as np
+from pynbodyext.imaging.image import ImageData
+from pynbodyext.plot.panels import draw
+
+y, x = np.mgrid[-40:40, -60:60] + 0.5
+column = ImageData(
+    np.exp(-(x*x + y*y) / 200), extent=(-6, 6, -4, 4),
+    x_units="kpc", y_units="kpc", units="Msol kpc^-2",
+)
+grid = draw(
+    {"raw": column, "blurred": column.psf(fwhm="1 kpc")},
+    ncols=2, scale_groups=[("raw", "blurred")],
+    style={"cmap": "magma", "norm": "log"},
+)
+panel = grid["raw"]
+panel.labels(x="x [kpc]", y="y [kpc]", title="Column density")
+panel.ticks(direction="in", top=True, right=True)
+panel.scalebar("2 kpc")
+panel.aperture("1 kpc")
+panel.text("A", at=(0.05, 0.95))
+panel.box((-4, -3, -1, 1))
+child = panel.inset((1, 3, -1, 1), bounds=(0.62, 0.58, 0.32, 0.36), indicator=True)
+grid.colorbars["raw"].set_label("Surface density [Msol / kpc²]")
+assert grid.colorbars["raw"] is grid.colorbars["blurred"]
+assert child.artist.norm is panel.artist.norm
+grid.figure.canvas.draw()
+```
+
+| 任务 | 选项 |
+| --- | --- |
+| 重复展示同一个场或指定坐标轴 | 用 `fields={"left": "raw", "right": "raw"}` 分配不同面板名。已有同一张图中的坐标轴时，用 `axes={"left": ax1, "right": ax2}`，此时省略 `ncols` 和 `figsize`。 |
+| 对比多种物理量 | [色标分组](panels/scales.py)使用面板名。按面板名设置 `styles` 和 `units`，每组指定一次即可。未分组的面板使用独立色标。用 `shared=True` 让所有面板共用一个色标。共用色标无法证明各图已经空间配准。 |
+| 添加注记 | [面板图层](panels/layers.py)中 `text` 的坐标可用 `"axes"` 或 `"figure"` 相对位置、`"data"` 数据坐标、`"pixel"` 像素索引 `(x, y)`。绘制物理圆孔径和比例尺要求两轴使用相同的长度单位。 |
+| 放大已有像素 | [inset](panels/insets.py) 接收父图数据坐标下的 `(xmin, xmax, ymin, ymax)`。`bounds` 为相对父坐标轴的 `(左边距, 下边距, 宽度, 高度)`。如需复用同一张图中已有的独立坐标轴，传入 `ax=`。 |
+| 重新测量细节 | 正交观测可在同一场景上执行 `detail = scene.observe(request.subview(roi, resolution=(400, 200)))`。再把 `detail=detail` 传给 `viz.panels` 面板的 `inset`。指示框使用父图范围，细节图使用自己的局部坐标。 |
+
+[数值成像层](../imaging/README.zh-CN.md)负责数组、点扩散函数和体渲染。
+调整画布尺寸或放大已有像素不会改变科学测量。
+
+## 并合树
 
 给定一棵包含目标子晕的 `SubLinkTree` 或 `StoredTree`，用快照编号和
 该快照内的 `SubfindID` 指定根节点。
@@ -20,5 +66,5 @@ print(layout.main_branch)
 ax = plot_merger_tree(tree, root=root, labels=True)
 ```
 
-布局按叶节点数分配横向宽度，纵坐标保留实际快照间距。虚线标出跨越一个或多个
-中间快照的连边。只需要坐标或主分支时，调用 `layout_merger_tree` 即可。
+[并合树布局](merger_tree.py)按叶节点数分配横向宽度，纵坐标保留实际快照间距。
+虚线标出跨越一个或多个中间快照的连边。只需要坐标或主分支时，调用 `layout_merger_tree` 即可。

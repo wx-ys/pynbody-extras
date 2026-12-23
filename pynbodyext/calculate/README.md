@@ -39,7 +39,7 @@ includes the root and visits a shared child under each parent.
 | --- | --- |
 | Choose particles or a reference frame | [Filters](../filters/README.md) and [transforms](../transforms/README.md) |
 | Measure a quantity or process a result | `PropertyBase` and `PostprocessorBase` examples in [properties](../properties/README.md) |
-| Query bins, fit profiles, find bars or process images | [Examples and plugins](bins/README.md), [Bin1D and BinND](bins/nodes.py), [ImageData](../plot/image/README.md) |
+| Query bins, fit profiles, find bars or process images | [Examples and plugins](bins/README.md), [Bin1D and BinND](bins/nodes.py), [ImageData](../imaging/README.md) |
 | Trace evaluation order, cache hits or errors | [Runtime](runtime/README.md) |
 | Reuse a result or retrieve a saved version | [ResultStore](store/README.md) |
 | Compare objects and measurements | [SampleTable](sample.py) or [StudyTable](study/table.py) |

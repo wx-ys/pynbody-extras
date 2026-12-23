@@ -17,9 +17,11 @@ See [ADR-045](../adr/0045-visualization-and-field-storage.md).
 ## Dependency graph
 
 The diagrams show selected direct imports grouped by subsystem. Arrows point
-from the caller to its dependency. Dashed arrows mark the two lazy root
-exports. The second diagram includes function-local imports. For example,
-bins load the image layer when plotting.
+from the caller to its dependency. Dashed arrows mark the lazy root exports
+and the single display adapter. The second diagram includes function-local
+imports. [ADR-056](../adr/0056-simulation-imaging-and-figures.md) separates
+numeric measurements from Matplotlib. For scalar observations `viz` loads
+the drawing layer only when requested.
 
 ```mermaid
 flowchart TD
@@ -49,7 +51,15 @@ flowchart TD
     API --> Nodes["Nodes"]
     API --> Bins["Bins"]
     Bins --> Nodes
-    Bins --> Image["plot.image"]
+    Bins --> Image["imaging.image"]
+    Bins --> Volume["imaging.volume"]
+    Viz["viz"] --> Bins
+    Viz --> Panels["plot.panels"]
+    Panels --> Drawing["plot.image"]
+    Drawing --> Image
+    Image --> Display["imaging._display"]
+    Display -.-> Adapter["plot._adapters"]
+    Adapter --> Drawing
     Bins --> Gravity["gravity"]
     Nodes --> Runtime["Runtime"]
     Gravity --> Native["_native"]
@@ -113,7 +123,7 @@ at the repository root. The test links open the corresponding pytest modules.
 | Page through metadata on one connection | [database/_query_batch.py](../../pynbodyext/database/_query_batch.py), [database/result_queries.py](../../pynbodyext/database/result_queries.py) | [database_bind_limits](../../tests/test_database_bind_limits.py), [study_receipt_reads](../../tests/test_study_receipt_reads.py) |
 | Match catalogue objects to observed particle sets and outputs | [database/catalogues.py](../../pynbodyext/database/catalogues.py), [database/members.py](../../pynbodyext/database/members.py), [database/member_storage.py](../../pynbodyext/database/member_storage.py), [database/recipe_queries.py](../../pynbodyext/database/recipe_queries.py), [database/result_queries.py](../../pynbodyext/database/result_queries.py) | [database_catalogues](../../tests/test_database_catalogues.py), [database_result_queries](../../tests/test_database_result_queries.py) |
 | Trace a main branch and freeze a study | [_sublink_io.py](../../pynbodyext/_sublink_io.py), [sublink.py](../../pynbodyext/sublink.py), [database/trees.py](../../pynbodyext/database/trees.py), [database/study.py](../../pynbodyext/database/study.py), [calculate/study/](../../pynbodyext/calculate/study/) | [branch_study](../../tests/test_branch_study.py), [study_batches](../../tests/test_study_batches.py) |
-| Render notebook cards and align pixels | [calculate/display.py](../../pynbodyext/calculate/display.py), [calculate/display.css](../../pynbodyext/calculate/display.css), [plot/image/data.py](../../pynbodyext/plot/image/data.py), [plot/image/_arrays.py](../../pynbodyext/plot/image/_arrays.py), [plot/image/display.py](../../pynbodyext/plot/image/display.py) | [display_styles](../../tests/test_display_styles.py), [plot_image_bins](../../tests/test_plot_image_bins.py), [plot_image_logscale](../../tests/test_plot_image_logscale.py) |
+| Render notebook cards and align pixels | [calculate/display.py](../../pynbodyext/calculate/display.py), [calculate/display.css](../../pynbodyext/calculate/display.css), [imaging/image/data.py](../../pynbodyext/imaging/image/data.py), [imaging/image/_arrays.py](../../pynbodyext/imaging/image/_arrays.py), [plot/image/display.py](../../pynbodyext/plot/image/display.py) | [display_styles](../../tests/test_display_styles.py), [plot_image_bins](../../tests/test_plot_image_bins.py), [plot_image_logscale](../../tests/test_plot_image_logscale.py) |
 | Convert gravity inputs and dispatch native kernels | [gravity/pyn_gravity.py](../../pynbodyext/gravity/pyn_gravity.py), [gravity/base.py](../../pynbodyext/gravity/base.py), [cpp/bindings/module.cpp](../../cpp/bindings/module.cpp), [cpp/measurements/](../../cpp/measurements/) | [pyn_gravity](../../tests/test_pyn_gravity.py), [gravity_views](../../tests/test_gravity_views.py), [grid_projection_native](../../tests/test_grid_projection_native.py) |
 | Configure logging and optional dependencies | [log.py](../../pynbodyext/log.py), [util/deps.py](../../pynbodyext/util/deps.py), [util/_type.py](../../pynbodyext/util/_type.py) | [native_availability](../../tests/test_native_availability.py), [bins_import_weight](../../tests/test_bins_import_weight.py) |
 | Build and synchronize both distributions | [__init__.py](../../pynbodyext/__init__.py), [pyproject.toml](../../pyproject.toml), [setup.py](../../setup.py), [scripts/sync_distribution_versions.py](../../scripts/sync_distribution_versions.py) | [installation_contract](../../tests/test_installation_contract.py), [native_build_flags](../../tests/test_native_build_flags.py) |

@@ -1,6 +1,6 @@
 # Bin queries, profiles and images
 
-[简体中文](README.zh-CN.md) · [Calculators](../README.md) · [Property migration and conventions](MIGRATION.md) · [ADR-033](../../../docs/adr/0033-bin-measurements-and-posts.md) · [Image operations](../../plot/image/README.md) · [Maintenance](AGENTS.md)
+[简体中文](README.zh-CN.md) · [Calculators](../README.md) · [Property migration and conventions](MIGRATION.md) · [ADR-033](../../../docs/adr/0033-bin-measurements-and-posts.md) · [Image operations](../../imaging/README.md) · [Maintenance](AGENTS.md)
 
 Start with the [three-star example](../../../README.md#your-first-two-bins) to try the API without a snapshot file.
 
@@ -186,7 +186,7 @@ axis field names.
 from dataclasses import dataclass
 import numpy as np
 from pynbodyext.calculate import derived, statistic, ImagePost, ProfilePost, ProfileData
-from pynbodyext.plot.image import ImageData
+from pynbodyext.imaging.image import ImageData
 
 @statistic(version=1)
 def spread(values):
