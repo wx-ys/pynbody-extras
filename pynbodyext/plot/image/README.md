@@ -7,6 +7,9 @@ For a binned map, use `bins2d["mass.sum"].image` to transpose the axes and
 retain edges, units and labels. `image.display.draw()` chooses a drawing
 method based on the grid spacing.
 
+[Choose colour maps and annotation colours](../../../docs/plot_colors.md) with
+`cmaps.ColorScheme`. Use `cmaps.cmap_info("sauron")` to look up a map's credits.
+
 | Task | Implementation |
 | --- | --- |
 | Draw an image or contour and set its colour scale | [display.py](display.py), [cmaps.py](cmaps.py) |

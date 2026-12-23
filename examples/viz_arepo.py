@@ -15,6 +15,7 @@ from matplotlib.ticker import LogLocator, MaxNLocator, StrMethodFormatter
 from pynbody.array import SimArray
 
 from pynbodyext import viz
+from pynbodyext.plot.image.cmaps import ColorScheme
 from pynbodyext.properties import inspect_arepo, iter_arepo_particles
 
 
@@ -73,8 +74,12 @@ def _scale(value):
     return min(decade * np.array([1, 2, 5, 10]), key=lambda x: abs(x - value))
 
 
-def draw(result: viz.Observation, output: Path, title: str = "AREPO gas kinematics") -> None:
+def draw(
+    result: viz.Observation, output: Path, title: str = "AREPO gas kinematics", *, colors: ColorScheme | None = None
+) -> None:
     """Display four registered maps and the transverse velocity on the same detector."""
+    if colors is None:
+        colors = ColorScheme(density="magma", velocity="RdBu_r")
     cam = viz.Camera.from_dict(result.camera)
     width = cam.depth
     images = dict(result.images)
@@ -83,10 +88,10 @@ def draw(result: viz.Observation, output: Path, title: str = "AREPO gas kinemati
     speed = max(1.0, np.max(np.abs(images["velocity"].data)))
     dispersion = max(1.0, np.max(images["sigma_v"].data))
     styles = {
-        "Sigma": {"cmap": "magma", "norm": "log"},
-        "velocity": {"cmap": "RdBu_r", "vmin": -speed, "vmax": speed},
-        "sigma_v": {"cmap": "viridis", "vmin": 0, "vmax": dispersion},
-        "depth": {"cmap": "cividis", "vmin": 0, "vmax": width},
+        "Sigma": {"cmap": colors.density, "norm": "log"},
+        "velocity": {"cmap": colors.velocity, "vmin": -speed, "vmax": speed},
+        "sigma_v": {"cmap": colors.dispersion, "vmin": 0, "vmax": dispersion},
+        "depth": {"cmap": colors.depth, "vmin": 0, "vmax": width},
     }
     labels = [
         ("Gas surface density", r"$M_\odot$ pc$^{-2}$"),
@@ -94,8 +99,8 @@ def draw(result: viz.Observation, output: Path, title: str = "AREPO gas kinemati
         ("Line-of-sight dispersion", r"km s$^{-1}$"),
         ("Depth of peak density", "kpc from near plane"),
     ]
-    ink, muted = "#f5f8ff", "#bfcede"
-    fig = Figure(figsize=(11, 13.5), facecolor="#0e1724")
+    ink, muted = colors.foreground, colors.muted
+    fig = Figure(figsize=(11, 13.5), facecolor=colors.background)
     FigureCanvasAgg(fig)
     fig.text(0.05, 0.952, title, color=ink, size=21, weight="bold")
     fig.text(0.95, 0.955, f"{width:g} kpc cube    ·    {cam.resolution[0]}² pixels", ha="right", color=muted, size=11)
@@ -155,6 +160,7 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, default=Path("arepo-gas.png"))
     parser.add_argument("--tiles", type=Path, help="Write all six scientific maps to a new tiled HDF5 file")
     parser.add_argument("--title", default="AREPO gas kinematics")
+    parser.add_argument("--colors", type=ColorScheme.from_json, metavar="FILE", help="JSON map and annotation colours")
     args = parser.parse_args()
     obs = observe(
         args.snapshot,
@@ -166,5 +172,5 @@ if __name__ == "__main__":
         north=args.north,
         tiles=args.tiles,
     )
-    draw(obs, args.output, args.title)
+    draw(obs, args.output, args.title, colors=args.colors)
     print(args.output)

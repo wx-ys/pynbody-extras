@@ -1,16 +1,20 @@
-"""Colour maps and colour helpers for image display.
+"""Colour maps, source credits and local colour choices for image display.
+
+Use :class:`ColorScheme` to share names across figures, :data:`CMAPS` to
+browse the curated maps and :func:`get_cmap` to resolve any registered name.
+The optional image extra supplies the original yt maps under ``cmyt.*``.
 
 The headline entry is :data:`sauron_cmap` — the **SAURON colormap**: black → blue
 → cyan → green → yellow → red → light grey, with green on zero.  It is the map
 used for the stellar velocity fields of the SAURON and ATLAS³D integral-field
-surveys, which is why it is the default for velocity maps here::
+surveys. Choose symmetric limits to put zero at the midpoint::
 
     ax.imshow(velocity_map, cmap="sauron", vmin=-200, vmax=200)
 
 Source and citation
 -------------------
 The colours are Michele Cappellari & Eric Emsellem's SAURON colormap (Leiden,
-2001).  :data:`SAURON_POSITIONS` and :data:`SAURON_RGB` below are that published
+10 July 2001).  :data:`SAURON_POSITIONS` and :data:`SAURON_RGB` below are that published
 table verbatim — eleven control points — and the map is built from them exactly as
 the reference implementation does, so the two look-up tables are identical (a test
 asserts it whenever ``plotbin`` is installed).
@@ -30,7 +34,11 @@ table is exact in the continuous definition, and matplotlib interpolates it onto
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Literal, cast, overload
+import json
+from dataclasses import dataclass
+from pathlib import Path
+from types import MappingProxyType
+from typing import TYPE_CHECKING, Literal, Self, cast, overload
 
 import matplotlib
 import matplotlib.colors as mcolors
@@ -46,10 +54,14 @@ if TYPE_CHECKING:
     from numpy.typing import ArrayLike
 
 __all__ = [
+    "CMAPS",
     "SAURON_POSITIONS",
     "SAURON_RGB",
+    "CmapInfo",
+    "ColorScheme",
     "as_norm",
     "cmap_from_colors",
+    "cmap_info",
     "get_cmap",
     "is_log_norm",
     "norm_from_stretch",
@@ -60,6 +72,142 @@ __all__ = [
     "vel_cmap",
     "vel_cmap_r",
 ]
+
+
+@dataclass(frozen=True)
+class CmapInfo:
+    """Intended use, design credit and reference for one named colour map."""
+
+    kind: Literal["sequential", "diverging", "cyclic", "kinematic"]
+    usage: str
+    source: str
+    url: str
+
+
+_AREPO = "https://github.com/dnelson/ArepoVTK/blob/10b14c15fd864f01fcf1f3af893f8c740163f61f/colortables/"
+_CUBEHELIX = "D. A. Green (2011), Cubehelix with Dylan Nelson's ArepoVTK parameters"
+_CMYT = "https://github.com/yt-project/cmyt/blob/v2.0.4/cmyt/colormaps/"
+_MPL = "https://matplotlib.org/stable/users/explain/colors/colormaps.html"
+_VIRIDIS = "Matplotlib, Stéfan van der Walt and Nathaniel Smith"
+
+# Base names only. Keep optional maps discoverable even in a core installation.
+CMAPS = MappingProxyType(
+    {
+        "sauron": CmapInfo(
+            "kinematic",
+            "Line-of-sight velocity with symmetric limits",
+            "Michele Cappellari and Eric Emsellem (Leiden, 10 July 2001), plotbin/sauron_colormap.py",
+            "https://pypi.org/project/plotbin/",
+        ),
+        "arepo_cubehelix": CmapInfo("sequential", "Density or intensity", _CUBEHELIX, _AREPO + "cubehelix_1.tbl"),
+        "arepo_cubehelix_50": CmapInfo(
+            "sequential", "Density with a brighter low end", _CUBEHELIX, _AREPO + "cubehelix_1_50.tbl"
+        ),
+        "cmyt.arbre": CmapInfo("sequential", "Gas density", "Nathan Goldbaum, yt / cmyt", _CMYT + "arbre.py"),
+        "cmyt.dusk": CmapInfo(
+            "sequential", "Dark-background projections", "Cameron Hummels, yt / cmyt", _CMYT + "dusk.py"
+        ),
+        "cmyt.kelp": CmapInfo("sequential", "Column density", "John ZuHone, yt / cmyt", _CMYT + "kelp.py"),
+        "cmyt.xray": CmapInfo(
+            "sequential",
+            "X-ray surface brightness",
+            "yt / cmyt variant of a map used by Maxim Markevitch",
+            _CMYT + "xray.py",
+        ),
+        "twilight_shifted": CmapInfo(
+            "cyclic",
+            "Phase or azimuth over one period",
+            "Bastian Bechtold's Twilight, shifted in Matplotlib and used by Topsy",
+            _MPL,
+        ),
+        "RdBu": CmapInfo(
+            "diverging", "Signed residuals", "Cynthia Brewer, ColorBrewer via Matplotlib", "https://colorbrewer2.org/"
+        ),
+        "inferno": CmapInfo("sequential", "Temperature or X-ray brightness", _VIRIDIS, _MPL),
+        "magma": CmapInfo("sequential", "Surface density", _VIRIDIS, _MPL),
+        "viridis": CmapInfo("sequential", "Velocity dispersion", _VIRIDIS, _MPL),
+        "cividis": CmapInfo(
+            "sequential",
+            "Depth",
+            "Nuñez, Anderton and Renslow (2018) via Matplotlib",
+            "https://doi.org/10.1371/journal.pone.0199239",
+        ),
+    }
+)
+
+
+def cmap_info(name: str) -> CmapInfo:
+    """Return the catalogue entry for a base or reversed name, e.g. ``'sauron_r'``.
+
+    Raises ``KeyError`` for names outside :data:`CMAPS`. Additional registered
+    Matplotlib maps are still usable through :func:`get_cmap`.
+    """
+    return CMAPS[name.removesuffix("_r")]
+
+
+@dataclass(frozen=True, kw_only=True)
+class ColorScheme:
+    """Reusable map names and annotation colours for one project or figure.
+
+    Pass the selected map name to ``cmap=`` and annotation colours to Matplotlib.
+    Choose limits and normalization separately on the artist or MapStyle.
+    The dark background, text and muted labels follow examples/viz_arepo.py.
+    The accent comes from examples/viz_mesh.py.
+
+    Examples
+    --------
+    >>> colors = ColorScheme(density="magma", accent="gold")
+    >>> get_cmap(colors.velocity).name
+    'sauron'
+    """
+
+    density: str = "arepo_cubehelix"
+    temperature: str = "inferno"
+    velocity: str = "sauron"
+    dispersion: str = "viridis"
+    depth: str = "cividis"
+    residual: str = "RdBu_r"
+    phase: str = "twilight_shifted"
+    xray: str = "inferno"
+    background: str = "#0e1724"
+    foreground: str = "#f5f8ff"
+    muted: str = "#bfcede"
+    accent: str = "#76f0df"
+
+    def __post_init__(self) -> None:
+        for field in ("density", "temperature", "velocity", "dispersion", "depth", "residual", "phase", "xray"):
+            name = getattr(self, field)
+            if not isinstance(name, str):
+                raise TypeError(f"{field} requires a colour map name.")
+            get_cmap(name)
+        for field in ("background", "foreground", "muted", "accent"):
+            color = getattr(self, field)
+            if not isinstance(color, str) or not mcolors.is_color_like(color):
+                raise ValueError(f"Invalid {field} colour {color!r}.")
+
+    @classmethod
+    def from_json(cls, path: str | Path) -> Self:
+        """Load one project's colours from a UTF-8 JSON object.
+
+        Parameters
+        ----------
+        path : str or Path
+            File containing colour scheme field names and string values.
+
+        Returns
+        -------
+        ColorScheme
+            A validated scheme with defaults for omitted fields.
+
+        Examples
+        --------
+        >>> colors = ColorScheme.from_json("examples/colors.json")  # doctest: +SKIP
+        """
+        settings = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+        if not isinstance(settings, dict):
+            raise ValueError("A colour scheme must be a JSON object.")
+        return cls(**settings)
+
 
 #: Matplotlib scale names accepted where a norm is expected (``norm="log"`` and
 #: friends), mapped to the matching public norm class — the ones this matplotlib
@@ -261,21 +409,38 @@ def get_cmap(cmap: Colormap | str | None = None) -> Colormap:
     """Resolve *cmap* to a colour map object.
 
     ``None`` yields the default :data:`sauron_cmap`; a string is looked up in
-    the matplotlib registry; a colour map is returned unchanged.
+    the matplotlib registry. A colour map is returned unchanged.
+    Requesting a missing ``cmyt.*`` name loads yt's optional map provider.
 
     Raises
     ------
     ValueError
         If a name is not registered with matplotlib.
+    ImportError
+        If a yt map is requested without the image extra.
     """
     if cmap is None:
         return sauron_cmap
     if isinstance(cmap, Colormap):
         return cmap
+    if cmap.startswith("cmyt.") and cmap not in matplotlib.colormaps:
+        try:
+            import cmyt  # noqa: F401 - registers its own maps with Matplotlib
+        except ModuleNotFoundError as exc:
+            if exc.name != "cmyt":
+                raise
+            raise ImportError(f"Colour map {cmap!r} requires cmyt. Install pynbodyext-core[image].") from exc
     try:
         return matplotlib.colormaps[cmap]
     except KeyError as exc:
         raise ValueError(f"Unknown colour map {cmap!r}.") from exc
+
+
+def _resolve_cmap(kwargs: dict[str, object]) -> None:
+    """Load named maps on demand, leaving an omitted or None cmap to Matplotlib."""
+    name = kwargs.get("cmap")
+    if isinstance(name, str):
+        kwargs["cmap"] = get_cmap(name)
 
 
 def to_rgba(
@@ -381,3 +546,26 @@ vel_cmap_r: LinearSegmentedColormap = sauron_cmap_r
 
 register_cmap(sauron_cmap)
 register_cmap(sauron_cmap_r)
+
+
+def _register_arepo_cubehelix() -> None:
+    """Sample Green (2011, arXiv:1108.5083) using the two ArepoVTK table headers."""
+    # start=2, rotations=1.5, hue=1, gamma=0.75. Phase uses the uncorrected fraction.
+    x = np.linspace(0.0, 1.0, 256)
+    intensity = x**0.75
+    phase = 2 * np.pi * (2 / 3 + 1.5 * x)
+    amplitude = intensity * (1.0 - intensity) / 2
+    c, s = amplitude * np.cos(phase), amplitude * np.sin(phase)
+    rgb = np.column_stack(
+        (intensity - 0.14861 * c + 1.78277 * s, intensity - 0.29227 * c - 0.90649 * s, intensity + 1.97294 * c)
+    )
+    # ArepoVTK stores 8-bit channels. The shorter table drops the first 50 samples.
+    table = np.rint(np.clip(rgb, 0, 1) * 255) / 255
+    table.flags.writeable = False
+    for name, start in (("arepo_cubehelix", 0), ("arepo_cubehelix_50", 50)):
+        # ListedColormap.reversed() would share a mutable list between registry copies.
+        register_cmap(mcolors.ListedColormap(table[start:], name=name))
+        register_cmap(mcolors.ListedColormap(table[start:][::-1], name=name + "_r"))
+
+
+_register_arepo_cubehelix()

@@ -1,0 +1,14 @@
+{
+  "density": "arepo_cubehelix",
+  "velocity": "sauron",
+  "dispersion": "viridis",
+  "depth": "cividis",
+  "phase": "twilight_shifted",
+  "temperature": "inferno",
+  "xray": "inferno",
+  "residual": "RdBu_r",
+  "background": "#0e1724",
+  "foreground": "#f5f8ff",
+  "muted": "#bfcede",
+  "accent": "#76f0df"
+}

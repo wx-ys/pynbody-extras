@@ -66,7 +66,7 @@ same core version plus SQLAlchemy >=2.0. Imports remain `pynbodyext.*`.
 The `postgres` extra adds SQLAlchemy and psycopg 3.
 Both also expose `image`, `store`, `dev`, `bench` and `gpu` extras.
 `gpu` adds wgpu for [optional display effects](docs/preview_effects.md).
-`image` adds `powerbin`,
+`image` adds `powerbin` and the [yt colour maps](docs/plot_colors.md) from `cmyt`,
 and core's `store` adds SQLAlchemy. Installing core in an existing full environment
 does not remove SQLAlchemy. `--no-deps` is not the lightweight installation path.
 The distribution names are approved but no registry publication is implied;
@@ -374,10 +374,12 @@ gas.process.compose.imshow(
 
 Every step returns a new `ImageData` with the operation recorded in `.ops` (so
 `repr` shows the chain), and the free functions (`gaussian_smooth`,
-`compose_maps`, …) stay available for plain arrays. `cmap="sauron"` is the
-Cappellari & Emsellem SAURON/ATLAS³D velocity map (green on zero); the masks
-behind the stitching are exposed too (`mask1, mask2 = gas.process.compose.masks()`).
-Adaptive binning needs the optional `powerbin` (`pip install pynbodyext[image]`);
-everything else only needs `numpy`, `scipy` and `matplotlib`.
+`compose_maps`, …) stay available for plain arrays. Obtain the two masks with
+`mask1, mask2 = gas.process.compose.masks()`.
+
+[Choose colours and check their sources](docs/plot_colors.md) with
+`image.cmaps.ColorScheme`. Try `arepo_cubehelix` for density, Cappellari and
+Emsellem's `sauron` with symmetric limits for velocity, and `twilight_shifted`
+for a full period. Install the `image` extra for adaptive binning and `cmyt.*` maps.
 
 ---

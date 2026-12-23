@@ -324,6 +324,19 @@ wheels = [
 ]
 
 [[package]]
+name = "cmyt"
+version = "2.0.4"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "matplotlib" },
+    { name = "numpy" },
+]
+sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/07/6e/42dc4082667c7729823e54c3f96d18e550d5f6d0cde7aa628492f56a61e7/cmyt-2.0.4.tar.gz", hash = "sha256:3cb83424adf95337840d9dd6eef5f0e2f6d53e9618cd11a2cb31218227e40b27", size = 28728, upload-time = "2026-10-08T16:08:57.288Z" }
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/1b/e6/0fad2ac741a1fa5fbe1f788c86cfc078d825e135f7ea92e905b7e4d2c5ba/cmyt-2.0.4-py3-none-any.whl", hash = "sha256:598e000f438f4c9a10eca3e5c71e4f136a0f0008f1ae02d1dcef2b2c566d998a", size = 30170, upload-time = "2026-10-08T16:08:55.992Z" },
+]
+
+[[package]]
 name = "colorama"
 version = "0.4.6"
 source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
@@ -1429,6 +1442,7 @@ gpu = [
     { name = "wgpu" },
 ]
 image = [
+    { name = "cmyt" },
     { name = "powerbin" },
 ]
 postgres = [
@@ -1442,6 +1456,7 @@ store = [
 [package.metadata]
 requires-dist = [
     { name = "asv", marker = "extra == 'bench'", specifier = ">=0.6.4" },
+    { name = "cmyt", marker = "extra == 'image'", specifier = ">=2,<3" },
     { name = "h5py", specifier = ">=3.8.0" },
     { name = "matplotlib" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.17" },

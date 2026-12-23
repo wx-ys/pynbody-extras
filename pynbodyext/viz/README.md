@@ -6,6 +6,8 @@ Use `from pynbodyext import viz`. A scene wraps a selected source. With a measur
 
 [Explore and replay a camera](../../docs/interactive_observations.md) to compare a density map and a velocity map in linked windows. See [SPH sampling](../../docs/particle_previews.md), [threshold surfaces](../../docs/threshold_surfaces.md) and [optional GPU effects](../../docs/preview_effects.md).
 
+Use [one colour scheme](../../docs/plot_colors.md) across images, panels, tile previews and recorded views.
+
 ## Observe a Cartesian array
 
 ```python

@@ -64,7 +64,7 @@ python -m pip install -e '.[image]'
 Python 导入路径仍为 `pynbodyext.*`。两者都提供 image、store、postgres、dev、bench、gpu extras。
 gpu 增加 wgpu，用于[可选显示效果](docs/preview_effects.zh-CN.md)。
 postgres 增加 SQLAlchemy 和 psycopg 3。
-image 增加 powerbin，core 的 store 增加 SQLAlchemy。现有完整环境安装 core 不会自动
+image 增加 powerbin 和提供 [yt 色图](docs/plot_colors.zh-CN.md)的 cmyt，core 的 store 增加 SQLAlchemy。现有完整环境安装 core 不会自动
 移除 SQLAlchemy；`--no-deps` 不是轻量安装方式。发行名称已批准，但不代表已经发布到
 registry；仅安装 `./packages/pynbodyext` 可能从索引查找 core。
 
@@ -344,10 +344,11 @@ gas.process.compose.imshow(
 
 每一步都返回新的 `ImageData`，操作记录在 `.ops` 里（所以 `repr` 会显示操作链）；
 自由函数（`gaussian_smooth`、`compose_maps` 等）仍然可用于普通数组。
-`cmap="sauron"` 是 Cappellari & Emsellem 的 SAURON/ATLAS³D 速度图（零值处为
-绿色）；stitching 背后的 mask 也暴露出来
-（`mask1, mask2 = gas.process.compose.masks()`）。Adaptive binning 需要可选的
-`powerbin`（`pip install pynbodyext[image]`）；其余只需要 `numpy`、`scipy` 和
-`matplotlib`。
+通过 `mask1, mask2 = gas.process.compose.masks()` 可以取得拼接用的两张掩膜。
+
+用 `image.cmaps.ColorScheme` [统一配色并查询来源](docs/plot_colors.zh-CN.md)。
+密度图可用 `arepo_cubehelix`，速度图可用 Cappellari 与 Emsellem 设计的
+`sauron` 并设置对称范围，完整周期的角度可用 `twilight_shifted`。
+自适应分箱和 `cmyt.*` 色图需要安装 `image` 可选依赖。
 
 ---

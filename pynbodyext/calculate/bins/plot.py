@@ -79,6 +79,9 @@ class BinPlotMixin:
 
         plot_kind = "plot" if kind is None else kind
         if plot_kind == "scatter":
+            from pynbodyext.plot.image.cmaps import _resolve_cmap
+
+            _resolve_cmap(kwargs)
             return ax.scatter(x_values, y_arr, **kwargs)
         if plot_kind == "plot":
             return ax.plot(x_values, y_arr, **kwargs)
