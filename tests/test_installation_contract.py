@@ -17,7 +17,7 @@ from packaging.requirements import Requirement
 from scripts.check_installation_artifacts import core_sdist, full_wheel
 
 ROOT = Path(__file__).resolve().parents[1]
-EXTRAS = {"image", "store", "postgres", "dev", "bench"}
+EXTRAS = {"image", "store", "postgres", "dev", "bench", "gpu"}
 
 
 def metadata(path):
@@ -39,6 +39,8 @@ def test_core_owns_the_existing_import_package_without_mandatory_orm():
     assert str(deps["pynbody"].specifier) == ">=2.8.0"
     assert data["tool"]["setuptools"]["dynamic"]["version"] == {"attr": "pynbodyext.__version__"}
     assert set(data["project"]["optional-dependencies"]) == EXTRAS
+    assert "wgpu" not in deps
+    assert data["project"]["optional-dependencies"]["gpu"] == ["wgpu>=0.31,<0.32"]
     assert data["project"]["optional-dependencies"]["store"] == ["sqlalchemy>=2.0"]
     assert set(data["project"]["optional-dependencies"]["postgres"]) == {"sqlalchemy>=2.0", "psycopg[binary]>=3.1"}
 
