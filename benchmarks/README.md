@@ -13,10 +13,24 @@
 | How fast is masked grid conversion for contiguous and reversed arrays? | [viz_arrays.py](compare/viz_arrays.py) |
 | How many rays, bytes and milliseconds does one shared AGORA observation use? | [viz_observations.py](compare/viz_observations.py) |
 | Does sharing SPH neighbourhoods preserve all maps and reduce repeated work? | [sph_fields.py](compare/sph_fields.py) |
+| How much do parallel projections and cached lengths save, and how accurate are zooms? | [sph_render.py](compare/sph_render.py) |
 | When does WebGPU improve end-to-end preview time and how do pixels differ? | [viz_preview.py](compare/viz_preview.py) with the gpu extra and a working adapter |
 | How well do point interpolators reproduce a known field? | [viz_reconstruction.py](compare/viz_reconstruction.py) checks constants, linear data, periodicity and sampled mass on tiny test meshes. |
 | How much memory does periodic DTFE construction require, and how fast are Sibson queries? | [viz_mesh_scaling.py](compare/viz_mesh_scaling.py) |
 | How do journal modes and transaction sizes affect SQLite? | The [standalone CI script](../scripts/benchmark_sqlite.py) runs with the standard library alone. |
+
+## Check SPH projections and zooms
+
+The first command generates particles with a fixed seed. The second uses a local snapshot with the same fields and frame as the [four-map example](../examples/README.md). Start with an empty cache directory. Repeat with the same directory and a different output filename to check `cache_hit` for each family.
+
+```sh
+uv run --no-sync python benchmarks/compare/sph_render.py --workers 4 --repeats 3
+uv run --no-sync python benchmarks/compare/sph_render.py --snapshot output/snapdir_099/snap_099 --cache .cache/sph --resolution 1000 --workers 4 --repeats 3 --output .cache/sph/measurements.json
+```
+
+The report separates wall seconds for loading, binning, preparing lengths and forming maps. After warming the gas fields, each measurement starts a fresh view. Compare the call counts and median seconds for independent fields, serial batches and parallel batches. Pixel values and units must match. Add `--box-reference maps.npz` to check a previous four-map bundle at the same snapshot and resolution. Keep neighbour counts, thread settings, particle order and software versions fixed.
+
+Add `--zoom` to compare full and approximate zooms. Passing `--zoom-reference old.npz` also checks the previous approximate images for equality. The report counts finite-mask and zero changes separately. Maximum absolute error and relative L1 use common finite samples. The 99th percentile of relative error also excludes zero reference values.
 
 ## Profile a periodic mesh
 

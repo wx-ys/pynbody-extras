@@ -75,7 +75,13 @@ if __name__ == "__main__":
     parser.add_argument("--resolution", type=int, help="Pixels per side (384 synthetic, 1000 from a snapshot)")
     parser.add_argument("--save-maps", type=Path, help="Save the new maps for reuse in partition_layouts.py")
     parser.add_argument("--output", type=Path, default=Path(".cache/partition/box.png"))
+    parser.add_argument("--workers", type=int, help="Maximum independent SPH field jobs")
+    parser.add_argument("--cache", type=Path, help="Directory for verified smoothing lengths")
     args = parser.parse_args()
+    if (args.cache or args.workers is not None) and not args.snapshot:
+        parser.error("--cache and --workers require --snapshot")
+    if args.workers is not None and args.workers < 1:
+        parser.error("--workers must be positive")
     if args.bundle:
         if args.save_maps or args.resolution is not None:
             parser.error("--save-maps and --resolution apply only when generating maps")
@@ -83,7 +89,11 @@ if __name__ == "__main__":
     else:
         if args.resolution is not None and args.resolution < 4:
             parser.error("Use at least four pixels per side")
-        data = measure(args.snapshot, args.resolution or 1000) if args.snapshot else synthetic(args.resolution or 384)
+        data = (
+            measure(args.snapshot, args.resolution or 1000, workers=args.workers, cache=args.cache)
+            if args.snapshot
+            else synthetic(args.resolution or 384)
+        )
         if args.save_maps:
             save(args.save_maps, *data, snapshot=args.snapshot)
     fig, _ = plot(*data)

@@ -25,6 +25,7 @@ from pynbody import units
 
 if TYPE_CHECKING:
     from .model import BinResultModel
+    from .prepared import PreparedSPH
 
 __all__ = [
     "AXIS_COLUMN",
@@ -51,7 +52,9 @@ SPATIAL = ("x", "y", "z")
 AXIS_COLUMN = {"x": 0, "y": 1, "z": 2}
 
 
-def layout(model: BinResultModel, *, wrap: bool, smooth_source: str) -> dict[str, Any]:
+def layout(
+    model: BinResultModel, *, wrap: bool, smooth_source: str, prepared: PreparedSPH | None = None
+) -> dict[str, Any]:
     """Validate the result once, and cache what a render needs from it."""
     axes = model.axes
     props = [str(axis.prop) for axis in axes]
@@ -73,7 +76,11 @@ def layout(model: BinResultModel, *, wrap: bool, smooth_source: str) -> dict[str
     target = getattr(axes[0].mins, "units", None)
     if any(getattr(axis.mins, "units", None) != target for axis in axes[1:]):
         raise ValueError("SPH axes must use a common length unit.")
-    smooth = smooth_array(sim, source=smooth_source, target=target)
+    smooth = (
+        smooth_array(sim, source=smooth_source, target=target)
+        if prepared is None
+        else prepared.resolve(sim, source=smooth_source, target=target)
+    )
     if not np.all(np.isfinite(smooth)) or np.any(smooth <= 0.0):
         raise ValueError(
             "sph_render needs finite, positive smoothing lengths; this snapshot's 'smooth' array "
@@ -143,8 +150,13 @@ def smooth_array(sim: Any, *, source: str, target: Any = None) -> np.ndarray:
                 f"pynbody.sph.smooth: {type(exc).__name__}: {exc}"
             ) from exc
         return np.asarray(_length(derived, sim, target), dtype=float)
+    return np.asarray(_length(_snapshot_smoothing(sim), sim, target), dtype=float)
+
+
+def _snapshot_smoothing(sim: Any) -> Any:
+    """Read the original snapshot field before conversion to detector units."""
     try:
-        stored = sim["smooth"]
+        return sim["smooth"]
     except Exception as exc:  # noqa: BLE001 - the spelling of "no such array" is the subclass's business
         # pynbody spells it KeyError, but a snapshot wrapper may raise anything
         # (a custom ``__getitem__`` often falls through to TypeError).  Type is
@@ -158,7 +170,6 @@ def smooth_array(sim: Any, *, source: str, target: Any = None) -> np.ndarray:
             'bins.sph_render(smooth="kdtree") to derive one for the whole set.  '
             f"(reading sim['smooth'] raised {type(exc).__name__}.)"
         ) from exc
-    return np.asarray(_length(stored, sim, target), dtype=float)
 
 
 def position_array(sim: Any, axes: dict[str, Any]) -> np.ndarray:

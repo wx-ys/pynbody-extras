@@ -58,11 +58,16 @@ uv run --no-sync python examples/partition_layouts.py --output .cache/partition/
 使用真实模拟时，将下方快照前缀替换为本地路径。[测量脚本](_box_maps.py) 读取一份新的
 TNG 格式快照，平移坐标并按周期边界包裹，再用 `sph_render` 投影整个模拟盒。D、G 是暗物质
 和气体面密度，T、B 是按质量加权的气体温度和磁场模长。示例假设原始磁场模长乘以
-`2.6e-6` 后的单位为 `G h/a²`。请按模拟设置核对换算系数和平移量。两个脚本都能用
-`--bundle` 读取保存的数组，无需重读快照。
+`2.6e-6` 后的单位为 `G h/a²`。请按模拟设置核对换算系数和平移量。
+
+传入 `--snapshot` 时，`box_plot.py` 使用 `sampling="pynbody"`。温度和磁场投影的有效权重
+相同时，两者共用质量分母。`--workers 4` 允许最多四个独立的场投影并行执行，`--workers 1`
+采用串行计算，每幅图内的粒子顺序保持不变。可用 `--cache .cache/sph` 保存经过校验的平滑长，
+方便以其他分辨率重新投影同一组粒子。仅调整布局时，两个脚本都能用 `--bundle` 读取保存的
+数组，无需重读快照。
 
 ```sh
-uv run --no-sync python examples/box_plot.py --snapshot output/snapdir_099/snap_099 --resolution 1000 --save-maps .cache/partition/maps.npz --output .cache/partition/box.pdf
+uv run --no-sync python examples/box_plot.py --snapshot output/snapdir_099/snap_099 --resolution 1000 --workers 4 --cache .cache/sph --save-maps .cache/partition/maps.npz --output .cache/partition/box.pdf
 uv run --no-sync python examples/partition_layouts.py --bundle .cache/partition/maps.npz --output .cache/partition/compare.png
 ```
 
@@ -82,10 +87,17 @@ uv run --no-sync python examples/zoom_panels.py --output .cache/zoom/panels.png
 薄层。晕半径对应宇宙平均物质密度的 200 倍。星系群面板标注该半径八分之一以内的
 恒星质量、气体质量和黑洞粒子动力学质量。无尘 I/V/U 恒星光图排除形成尺度因子非正的
 风粒子。50 物理 kpc 的视场沿中心 5 物理 kpc 内各粒子单位角动量的平均方向正视，
-优先使用气体，保留整体运动。用 `--bundle` 回放六张图和几何信息，调整布局时无需重新加载模拟。
+优先使用气体，保留整体运动。
+
+六张图默认都按全分辨率投影。传入 `--snapshot` 时，可加 `--approximate` 让局部放大图、
+暗物质晕和两张恒星光图沿用此前的多级近似采样。全盒和薄层图始终使用全分辨率。两种模式
+选择相同的粒子，局部放大图和暗物质晕均保留原有的视线深度限制。薄层选区的索引数组只在
+同一平移坐标系内复用。新快照生成的 NPZ 记录 `approximate` 标志。`--bundle` 可直接回放
+保存的图像和几何信息，也兼容没有该标志的旧文件。
 
 ```sh
 uv run --no-sync python examples/zoom_panels.py --snapshot output/snapdir_099/snap_099 --resolution 1000 --save-maps .cache/zoom/maps.npz --output .cache/zoom/frame.png
+uv run --no-sync python examples/zoom_panels.py --snapshot output/snapdir_099/snap_099 --approximate --output .cache/zoom/approximate.png
 uv run --no-sync python examples/zoom_panels.py --bundle .cache/zoom/maps.npz --output .cache/zoom/frame.pdf
 ```
 
