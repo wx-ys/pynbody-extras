@@ -9,6 +9,7 @@ import numpy as np
 from pynbody import units
 
 from pynbodyext.plot.image import ImageData
+from pynbodyext.plot.image.cmaps import _resolve_cmap
 from pynbodyext.util.arrays import lengths_in_kpc, physical_unit, scalar_in_units
 
 if TYPE_CHECKING:
@@ -186,6 +187,7 @@ class Panel:
         if not {"c", "color", "facecolor", "facecolors"}.intersection(kwargs):
             kwargs["color"] = "white"
         kwargs.setdefault("s", 4)
+        _resolve_cmap(kwargs)
         return self.ax.scatter(xy[:, 0], xy[:, 1], **kwargs)
 
     def halos(self, positions: Any, radii: Any, **kwargs: Any) -> list[Any]:
@@ -230,6 +232,7 @@ class Panel:
             raise ValueError("Use a positive integer spacing in pixels.")
         dx, dy = self._components(u, v, w)
         kwargs.setdefault("angles", "xy")
+        _resolve_cmap(kwargs)
         kwargs.setdefault("color", "white")
         dx, dy = dx[::step, ::step], dy[::step, ::step]
         if not np.any(np.isfinite(dx) & np.isfinite(dy) & ((dx != 0) | (dy != 0))):
@@ -245,4 +248,5 @@ class Panel:
             raise ValueError("Streamlines require at least two pixels per axis on a uniform grid.")
         dx, dy = self._components(u, v, w)
         kwargs.setdefault("color", "white")
+        _resolve_cmap(kwargs)
         return self.ax.streamplot(self.image.x_centers, self.image.y_centers, dx, dy, **kwargs)

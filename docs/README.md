@@ -10,6 +10,7 @@
 | Star formation and gas | [Star formation and feedback](formation_and_feedback.md) · [Hot gas and particle histories](gas_and_histories.md) · [Cloud stability and surface transport](gas_dynamics.md) |
 | Observations | [Environments and spectra](environments_and_spectra.md) · [Projected signals, flows and conditional statistics](observations_and_flows.md) |
 | Gas visualization | [Shared projections and ordered volume rendering](volume_rendering.md) |
+| Plot colours | [Field choices, project settings and source credits](plot_colors.md) |
 | Interactive observation | [Camera controls and replay](interactive_observations.md) · [Vector fields](vector_views.md) · [SPH sampling](particle_previews.md) · [Threshold surfaces](threshold_surfaces.md) · [GPU previews](preview_effects.md) |
 | Gas and stars | [Gradients, stellar absorption and time sequences](evolving_volumes.md) |
 | Stellar photometry | [Cell mass, stellar populations and dust extinction](conservative_starlight.md) |

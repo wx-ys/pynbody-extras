@@ -5,6 +5,8 @@ from typing import Any
 
 import numpy as np
 
+from pynbodyext.plot.image.cmaps import _resolve_cmap
+
 from .tiles import TileWindow, _header, read_tiles
 
 
@@ -33,6 +35,7 @@ class TileBrowser:
             request, _ = _header(handle)
         if field not in {name for name, *_ in request.projections}:
             raise ValueError("Choose an available map name.")
+        _resolve_cmap(style)
         if ax is None:
             import matplotlib.pyplot as plt
 

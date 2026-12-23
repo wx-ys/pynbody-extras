@@ -16,6 +16,7 @@ if __name__ == "__main__" and not sys.flags.utf8_mode and codecs.lookup(locale.g
 import numpy as np
 
 from pynbodyext import viz
+from pynbodyext.plot.image.cmaps import ColorScheme
 
 
 def disc():
@@ -44,8 +45,10 @@ def disc():
     return viz.scene(gas)
 
 
-def viewers(source, *, resolution=201, replay=None):
+def viewers(source, *, resolution=201, replay=None, colors: ColorScheme | None = None):
     """Use independent requests so the two windows measure only their own fields."""
+    if colors is None:
+        colors = ColorScheme(density="inferno", velocity="RdBu_r")
     cam = viz.Camera((0, 0, 0), (0, 0, 1), 25.2, 27.5, resolution)
     if replay is None:
         request = viz.view(cam).vector("v", components=("vx", "vy", "vz"))
@@ -54,7 +57,7 @@ def viewers(source, *, resolution=201, replay=None):
             request.mean("v.los", weight="rho", name="Mean velocity").std("v.los", weight="rho", name="Dispersion"),
             preview_size=48,
         )
-        motion.set_colormap("RdBu_r", scale="symmetric", limits=(-200, 200))
+        motion.set_colormap(colors.velocity, scale="symmetric", limits=(-200, 200))
         motion.record()
         motion.bookmark("face-on")
         motion.rotate(0, -55)
@@ -62,7 +65,7 @@ def viewers(source, *, resolution=201, replay=None):
     else:
         motion = viz.replay(replay, source=source)
     column = viz.explore(source, viz.view(motion.camera).integral("rho", name="Surface density"), preview_size=48)
-    column.set_colormap("inferno", scale="log", limits=(1e6, 4e8))
+    column.set_colormap(colors.density, scale="log", limits=(1e6, 4e8))
     viz.link(motion, column)
     return column, motion
 
@@ -73,6 +76,7 @@ def main():
     parser.add_argument("--output", type=Path, help="Save a complete figure instead of opening a window")
     parser.add_argument("--recipe", type=Path, help="Write the velocity session as JSON")
     parser.add_argument("--replay", type=Path, help="Reopen an earlier velocity session")
+    parser.add_argument("--colors", type=ColorScheme.from_json, metavar="FILE", help="JSON colours for new views")
     args = parser.parse_args()
     if args.output:
         import matplotlib
@@ -81,7 +85,7 @@ def main():
     import matplotlib.pyplot as plt
 
     source = disc()
-    column, motion = viewers(source, resolution=args.resolution, replay=args.replay)
+    column, motion = viewers(source, resolution=args.resolution, replay=args.replay, colors=args.colors)
     fig, axes = plt.subplots(1, 2, figsize=(12, 5.6), layout="constrained")
     for ax, viewer in zip(axes, (column, motion), strict=True):
         if args.output:

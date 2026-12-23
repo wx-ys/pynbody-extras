@@ -6,6 +6,8 @@
 
 通过[交互探索和相机回放](../../docs/interactive_observations.zh-CN.md)联动比较面密度图与速度图。另见 [SPH 抽样](../../docs/particle_previews.zh-CN.md)、[阈值表面](../../docs/threshold_surfaces.zh-CN.md)与[可选 GPU 效果](../../docs/preview_effects.zh-CN.md)。
 
+图像、面板、瓦片预览和录制视图可以[共用一套配色](../../docs/plot_colors.zh-CN.md)。
+
 ## 观测笛卡尔数组
 
 ```python

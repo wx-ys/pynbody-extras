@@ -6,6 +6,9 @@
 `bins2d["mass.sum"].image`，自动转换轴顺序并保留边界、单位和标签。
 `image.display.draw()` 会按网格是否等距选择绘图方式。
 
+通过 `cmaps.ColorScheme` [设置色图与标注颜色](../../../docs/plot_colors.zh-CN.md)，
+用 `cmaps.cmap_info("sauron")` 查询设计者和来源。
+
 | 任务 | 实现 |
 | --- | --- |
 | 绘图、画等值线与设置色标 | [display.py](display.py)、[cmaps.py](cmaps.py) |

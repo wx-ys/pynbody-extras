@@ -22,6 +22,14 @@ These replace `docs/database_quickstart.py`, `docs/branch_quickstart.py` and
 `docs/galaxy_quickstart.py` in the same order. The assigned memberships and redshifts
 are illustrative.
 
+## Compare colours on one spiral disc
+
+With the `image` extra, [compare four density maps](viz_colors.py) at fixed limits alongside velocity and azimuth. The [colour guide](../docs/plot_colors.md) lists sources. Pass `--colors examples/colors.json` to `viz_explore.py` or `viz_arepo.py` to share the [same settings](colors.json).
+
+```sh
+uv run --no-sync python -X utf8 examples/viz_colors.py --output .cache/colors.png
+```
+
 ## Rotate a disc and save the camera
 
 [viz_explore.py](viz_explore.py) generates an inclined disc, links surface density to the velocity map and verifies a saved pose. See the [controls and physical conventions](../docs/interactive_observations.md).

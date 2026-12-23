@@ -15,7 +15,7 @@ tessellation) into publication-ready figures:
 - :mod:`.morphology` measures the Gini coefficient and M20 of a galaxy.
 - :mod:`.adaptive` adaptively bins a noisy map by signal (PowerBin) so that each
   region of the figure carries a comparable amount of signal.
-- :mod:`.cmaps` provides the ``sauron_cmap`` SAURON colour map.
+- :mod:`.cmaps` provides SAURON, ArepoVTK Cubehelix, colour credits and project settings.
 - :mod:`.compose` joins two maps drawn with different colour maps through a soft
   transition mask (:class:`MapStyle` says how each one becomes colours).
 - :mod:`.display` is the matplotlib side: artist choice, axis labels, colour bars.

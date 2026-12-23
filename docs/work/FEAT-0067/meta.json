@@ -1,0 +1,19 @@
+{
+  "id": "FEAT-0067",
+  "type": "feature",
+  "status": "review",
+  "title_en": "Share colour choices and sources across astronomy plots",
+  "title_zh": "统一天文绘图的配色配置与来源说明",
+  "owner": "",
+  "issue": 116,
+  "created": "2026-12-23",
+  "updated": "2026-12-23",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": ["FEAT-0062", "FEAT-0066"],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

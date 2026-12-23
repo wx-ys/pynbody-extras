@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any, Literal, cast
 import numpy as np
 
 from ._arrays import edges_are_uniform, value_limits
-from .cmaps import as_norm, get_cmap, is_log_norm
+from .cmaps import _resolve_cmap, as_norm, get_cmap, is_log_norm
 from .ops import ImageOps, register_ops
 from .smooth import normalize
 
@@ -398,6 +398,7 @@ def draw_imshow(
 
     if not (edges_are_uniform(image.x_edges) and edges_are_uniform(image.y_edges)):
         raise ValueError("These bins are not evenly spaced; use pcolormesh() or draw() instead.")
+    _resolve_cmap(kwargs)
     resolved = _image_norm(image.data, norm=norm, log=log, vmin=vmin, vmax=vmax)
     figsize = kwargs.pop("figsize", (5.0, 5.0))
     if ax is None:
@@ -456,6 +457,7 @@ def draw_pcolormesh(
     """
     import matplotlib.pyplot as plt
 
+    _resolve_cmap(kwargs)
     resolved = _image_norm(image.data, norm=norm, log=log, vmin=vmin, vmax=vmax)
     figsize = kwargs.pop("figsize", (5.0, 5.0))
     if ax is None:
@@ -528,6 +530,7 @@ def draw_contour(
     """
     import matplotlib.pyplot as plt
 
+    _resolve_cmap(kwargs)
     figsize = kwargs.pop("figsize", (5.0, 5.0))
     if ax is None:
         _, ax = plt.subplots(figsize=figsize)

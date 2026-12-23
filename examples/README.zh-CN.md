@@ -20,6 +20,14 @@ uv run --no-sync python examples/compare_galaxies.py
 三个脚本依次对应旧路径 `docs/database_quickstart.py`、`docs/branch_quickstart.py` 和
 `docs/galaxy_quickstart.py`。示例中的成员关系和红移仅用于演示。
 
+## 在同一张旋涡星系盘上比较配色
+
+安装 `image` 扩展后，可固定色标范围[比较四种密度配色](viz_colors.py)，同时查看速度和方位角。来源见[配色指南](../docs/plot_colors.zh-CN.md)。给 `viz_explore.py` 或 `viz_arepo.py` 传入 `--colors examples/colors.json` 即可[共用配置](colors.json)。
+
+```sh
+uv run --no-sync python -X utf8 examples/viz_colors.py --output .cache/colors.png
+```
+
 ## 旋转星系盘并保存相机
 
 [viz_explore.py](viz_explore.py) 生成倾斜的星系盘，将面密度图与速度图联动，并验证保存的视角。详见[交互操作与物理约定](../docs/interactive_observations.zh-CN.md)。
