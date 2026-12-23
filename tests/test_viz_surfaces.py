@@ -62,6 +62,19 @@ def test_periodic_start_inside_and_missing_color_preserve_depth():
     np.testing.assert_array_equal(empty.rgb(scale="log"), 0)
 
 
+def test_surface_focus_agrees_with_full_detector_without_rounding_threshold_down():
+    gas = slab()
+    gas["speed"] = gas["speed"].astype(np.float32)
+    cam = camera()
+    limit = np.nextafter(2.0, np.inf)
+    hit = viz.first_surface(gas, cam, field="speed", threshold=limit)
+    viewer = viz.explore(gas, viz.view(cam).maximum("speed"), focus_field="speed", preview_size=1)
+    target = viewer.focus((1, 0), method="first_surface", threshold=limit)
+    assert hit.depth.data[0, 1] == pytest.approx(5)
+    start, _ = cam.rays(1, 2)
+    np.testing.assert_allclose(target, start[0] + hit.depth.data[0, 1] * cam.normal)
+
+
 def test_voronoi_single_walk_and_no_gradient_approximation(monkeypatch):
     gas = viz.VoronoiVolume([[0, 0, 0], [0, 0, 2], [0, 0, 4]], rho=[1, 2, 5], T=[10, 20, 30])
     trace = gas._trace

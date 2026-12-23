@@ -82,6 +82,19 @@ def test_camera_timeline_updates_xyz_and_keeps_covariance():
     np.testing.assert_allclose(second.image("vel.horizontal.disp").data, np.sqrt(2))
 
 
+def test_interactive_camera_reprojects_after_recipe_replay():
+    gas = mesh()
+    request = velocity(camera()).query("vel.los.mean@rho")
+    viewer = viz.explore(gas, request, preview_size=2)
+    np.testing.assert_allclose(viewer.preview().data, 5)
+    viewer.rotate(90, 0)
+    replay = viz.replay(json.loads(json.dumps(viewer.export_recipe())), source=gas)
+    assert replay.view.vectors == request.vectors
+    np.testing.assert_allclose(replay.observe().image("vel.los.mean@rho").data, 3)
+    replay.home()
+    np.testing.assert_allclose(replay.observe().image("vel.los.mean@rho").data, 5)
+
+
 def test_grid_common_finite_support_and_empty_rays():
     gas = viz.grid(
         {"vx": np.array([[[2.0, np.nan]]]), "vy": np.array([[[3, 4]]]), "vz": np.array([[[5, 9]]])},

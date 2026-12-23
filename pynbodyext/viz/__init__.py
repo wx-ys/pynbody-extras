@@ -39,6 +39,7 @@ from .colors import Bivariate, bivariate, color_limits
 from .diagnostics import MeshSlice, RayProfile, mesh_slice, mesh_slices, ray_profile
 from .effects import hdr_rgb, particle_preview, surface_rgb
 from .grid_io import write_grid
+from .interactive import CameraLink, Explorer, explore, link, replay
 from .layers import Panel
 from .leaves import LeafVolume
 from .panels import PanelGrid, RayLink, panels
@@ -54,6 +55,11 @@ from .xray import XRayMaps, xray_maps
 __all__ = [
     "Surface",
     "first_surface",
+    "Explorer",
+    "CameraLink",
+    "explore",
+    "link",
+    "replay",
     "hdr_rgb",
     "particle_preview",
     "surface_rgb",
