@@ -20,6 +20,17 @@ uv run --no-sync python examples/compare_galaxies.py
 三个脚本依次对应旧路径 `docs/database_quickstart.py`、`docs/branch_quickstart.py` 和
 `docs/galaxy_quickstart.py`。示例中的成员关系和红移仅用于演示。
 
+## 对比两期星系盘并放大旋臂
+
+[imaging_panels.py](imaging_panels.py) 使用合成的三维气体盘，无需快照。
+`epochs.png` 比较两个时刻的面密度和密度加权视向速度，每列共用一根色条。
+`zoom.png` 在同一块 5 kpc 见方的区域对比 250 pc 原图像素与 50 pc 重新采样。
+见[面板与配准](../docs/observation_panels.zh-CN.md)。
+
+```sh
+uv run --no-sync python examples/imaging_panels.py --output-dir .cache/imaging-panels
+```
+
 ## 在同一张旋涡星系盘上比较配色
 
 安装 `image` 扩展后，可固定色标范围[比较四种密度配色](viz_colors.py)，同时查看速度和方位角。来源见[配色指南](../docs/plot_colors.zh-CN.md)。给 `viz_explore.py` 或 `viz_arepo.py` 传入 `--colors examples/colors.json` 即可[共用配置](colors.json)。

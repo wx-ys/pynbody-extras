@@ -64,7 +64,7 @@ fig.canvas.draw()
 link.disconnect()
 ```
 
-- `text` positions are axes fractions. `aperture` takes a detector centre and radius. Bare lengths for `aperture` and `scalebar` use the image axes' unit. Both axes need explicit edges and the same physical length unit.
+- `text` positions default to axes fractions. `aperture` takes a detector centre and radius. Bare lengths for `aperture` and `scalebar` use the image axes' unit. Both axes need explicit edges and the same physical length unit.
 - `particles` and `halos` take world coordinates of shape `(n, 3)`. Give one radius per halo. Bare positions and halo radii are in kpc. Only centres inside the camera depth and visible detector rectangle are plotted. Supply any periodic copies explicitly.
 - `vectors(u, v)` and `streamlines(u, v)` take screen components. Supply a third field to project Cartesian components onto the camera's horizontal and vertical axes. Use aligned velocity or magnetic maps with common weighting and sample support. Values convert to the first component's unit. Arrow spacing is in pixels. Streamlines require a uniform grid and describe the projected field. They do not follow individual gas parcels.
 - Physical layers and vector overlays require orthographic geometry. Text, registered contours and ray queries also work on wide detectors. In a named mapping of `ImageData`, pass `camera=cam` for world layers or queries. The adapter checks edges and units. Supplying the camera asserts the original orientation and origin. For an `Observation` the recorded camera is authoritative.
@@ -72,7 +72,7 @@ link.disconnect()
 
 ## Compare fields in a common unit
 
-Use one style and `shared=True` for comparable fields. The first map determines the unit unless you set `unit`. A shared bar uses the converted values of all displayed fields. A logarithmic normalization uses only finite positive values when deriving limits. Missing and explicit units cannot be mixed. Set `styles` by field only for independent panels.
+Use one style and `shared=True` for comparable fields. The first map determines the unit unless you set `unit`. A shared bar uses the converted values of all displayed fields. A logarithmic normalization uses only finite positive values when deriving limits. Missing and explicit units cannot be mixed.
 
 ```python
 a = viz.ImageData(np.array([[10., 20.], [40., 30.]]), units="km s^-1")
@@ -86,6 +86,53 @@ comparison = viz.panels(
 assert comparison["early"].artist.norm is comparison["late"].artist.norm
 np.testing.assert_allclose(comparison["late"].image.data[0, 0], 15.)
 ```
+
+## Group panels and compare a crop with a new measurement
+
+Use panel IDs to show the same field twice. Here the two panels share one
+colour bar. A `styles` or `units` entry for either member applies to the whole
+group. Conflicting settings or overlapping groups raise before drawing.
+Ungrouped panels have their own scales. For a two-epoch example that draws
+directly from arrays wrapped as `ImageData`, see [imaging_panels.py](../examples/imaging_panels.py).
+
+```python
+pair = viz.panels(
+    obs, fields={"crop": "column", "fine": "column"},
+    scale_groups=[("crop", "fine")], styles={"crop": {"norm": "log"}},
+)
+assert pair.colorbars["crop"] is pair.colorbars["fine"]
+pair.colorbars["crop"].set_label("Column density")
+roi = (2, 10, -6, 2)
+for key in ("crop", "fine"):
+    p = pair[key]
+    p.labels(x="x [kpc]", y="y [kpc]")
+    p.ticks(direction="in", top=True, right=True)
+    p.scalebar("5 kpc")
+    p.aperture("1 kpc", center=(0, 0))
+    p.box((-8, -4, -6, -2), edgecolor="cyan")
+
+placement = (.04, .62, .34, .34)
+crop = pair["crop"].inset(roi, bounds=placement, indicator=True)
+detail = viz.scene(gas).observe(request.subview(roi, resolution=(80, 80)))
+fine = pair["fine"].inset(roi, bounds=placement, detail=detail, indicator=True)
+assert fine.image.shape == (80, 80)
+```
+
+The crop retains the original 1 kpc pixels. The new detector samples every
+100 pc across the same 8 kpc square. Finer sampling cannot recover structure
+below the source grid. Use the same source and frame. The adapter checks the
+measurement definition, camera orientation, depth and footprint. Detached
+observations cannot verify source identity.
+
+`bounds` gives left, bottom, width and height in parent axes fractions.
+Pass `ax=` instead for an existing independent axes. Use `fine.indicator` for
+the rectangle and connector handles. A new detector uses local coordinates
+centred on the region. The indicator stays in parent coordinates. Only
+orthographic cameras support `subview`. Bare lengths there are in kpc.
+For text, select `coords="axes"`, `"figure"`, `"data"` or `"pixel"`. Pixel
+indices are integer `(x, y)`. Without explicit edges their centres are at
+`(x + 0.5, y + 0.5)`. For the older standalone display convention, pass
+`extent=(-0.5, nx-0.5, -0.5, ny-0.5)` to `image.display.imshow`.
 
 ## Link a cropped preview to the full detector
 
