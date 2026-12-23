@@ -9,9 +9,9 @@ import pytest
 from pynbody.array import SimArray
 
 from pynbodyext import viz
-from pynbodyext.plot.volume import _dtfe, _sibson
-from pynbodyext.plot.volume._mesh_grid import _Deposits
-from pynbodyext.plot.volume.voronoi import VoronoiVolume
+from pynbodyext.imaging.volume import _dtfe, _sibson
+from pynbodyext.imaging.volume._mesh_grid import _Deposits
+from pynbodyext.imaging.volume.voronoi import VoronoiVolume
 
 SIDE = np.array([1.2, 2.1, 0.8])
 EDGES = tuple(s * (np.linspace(0, 1, n) ** 1.7 - 0.41) for s, n in zip(SIDE, (6, 4, 5), strict=True))

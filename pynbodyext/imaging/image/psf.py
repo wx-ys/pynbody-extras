@@ -9,7 +9,7 @@ Two directions are supported, both on plain 2-D arrays:
   one to use when comparing to data; the inverse is a visualisation tool.
 
 Non-finite pixels (empty bins, masked regions) are handled the same way as in
-:mod:`~pynbodyext.plot.image.smooth`: they neither contribute to nor receive
+:mod:`~pynbodyext.imaging.image.smooth`: they neither contribute to nor receive
 signal, and stay non-finite in the result.
 """
 
@@ -341,7 +341,7 @@ def deconvolve_psf(image: ArrayLike, psf: ArrayLike, *, method: str = "wiener", 
 class PsfOps(ImageOps):
     """The observational family of an image: ``image.process.psf.convolve(fwhm=3)``.
 
-    Each method returns a new :class:`~pynbodyext.plot.image.data.ImageData`.  As
+    Each method returns a new :class:`~pynbodyext.imaging.image.data.ImageData`.  As
     with smoothing, a Gaussian width is given in the units of the axes whenever
     the grid is evenly spaced, and in pixels otherwise.
     """
@@ -398,7 +398,7 @@ class PsfOps(ImageOps):
         --------
         wiener, richardson_lucy :
             Going the other way, to undo a known blur.
-        :func:`~pynbodyext.plot.image.psf.convolve_psf` :
+        :func:`~pynbodyext.imaging.image.psf.convolve_psf` :
             The array-level form.
         """
         blurred = convolve_psf(
@@ -447,7 +447,7 @@ class PsfOps(ImageOps):
         --------
         richardson_lucy, deconvolve :
             The iterative alternative, and the dispatcher.
-        :func:`~pynbodyext.plot.image.psf.wiener_deconvolve` :
+        :func:`~pynbodyext.imaging.image.psf.wiener_deconvolve` :
             The array-level form.
         """
         restored = wiener_deconvolve(self.image.data, psf, balance=balance, mask=aligned_mask(mask))
@@ -484,14 +484,10 @@ class PsfOps(ImageOps):
 
         See Also
         --------
-        :func:`~pynbodyext.plot.image.psf.richardson_lucy` : the array-level form.
+        :func:`~pynbodyext.imaging.image.psf.richardson_lucy` : the array-level form.
         """
         restored = richardson_lucy(
-            self.image.data,
-            psf,
-            iterations=iterations,
-            epsilon=epsilon,
-            mask=aligned_mask(mask),
+            self.image.data, psf, iterations=iterations, epsilon=epsilon, mask=aligned_mask(mask)
         )
         return self.image._derived(restored, "richardson_lucy", {"iterations": iterations, "mask": mask})
 
@@ -520,7 +516,7 @@ class PsfOps(ImageOps):
         --------
         wiener, richardson_lucy :
             The two algorithms, called directly.
-        :func:`~pynbodyext.plot.image.psf.deconvolve_psf` :
+        :func:`~pynbodyext.imaging.image.psf.deconvolve_psf` :
             The array-level form.
         """
         params = {"method": method, **kwargs}

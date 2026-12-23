@@ -8,7 +8,7 @@ import numpy as np
 from pynbody import units
 from pynbody.array import SimArray
 
-from pynbodyext.plot.volume.transfer import TransferFunction, _Layer
+from pynbodyext.imaging.volume.transfer import TransferFunction, _Layer
 from pynbodyext.util.arrays import array_unit_source, scalar_in_units
 
 

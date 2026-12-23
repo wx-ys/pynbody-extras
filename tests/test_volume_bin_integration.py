@@ -88,7 +88,7 @@ import sys
 if {calculate_first}:
     import pynbodyext.calculate
     assert 'pynbodyext.plot.image' not in sys.modules
-from pynbodyext.plot.volume import Camera, VoronoiVolume
+from pynbodyext.imaging.volume import Camera, VoronoiVolume
 scene = VoronoiVolume([[0, 0, 0], [1, 0, 0]], values=[1, 3])
 image = scene.project(Camera([0.5, 0, 0], [0, 0, 1], 2, 1, (2, 3)))
 if not {calculate_first}:

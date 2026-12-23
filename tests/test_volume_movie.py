@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from pynbodyext.plot.volume import Camera, CameraPath, TransferFunction, VoronoiVolume
+from pynbodyext.imaging.volume import Camera, CameraPath, TransferFunction, VoronoiVolume
 
 
 def test_ordered_movie_frames_keep_orientation_in_parallel():

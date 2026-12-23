@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from native_helpers import require_native
 
-from pynbodyext.plot.volume import Camera, TransferFunction, VoronoiVolume, gradients, transfer
+from pynbodyext.imaging.volume import Camera, TransferFunction, VoronoiVolume, gradients, transfer
 from pynbodyext.util.voronoi import VoronoiIndex
 
 

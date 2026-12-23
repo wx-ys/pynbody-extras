@@ -39,7 +39,7 @@ for node in nodes:
 | --- | --- |
 | 为测量选择粒子或参考系 | [筛选](../filters/README.zh-CN.md)、[变换](../transforms/README.zh-CN.md) |
 | 新增测量或处理上游结果 | [物理量](../properties/README.zh-CN.md)中的 `PropertyBase` 与 `PostprocessorBase` 用例 |
-| 查询分箱、拟合剖面、找棒或处理图像 | [入门与插件示例](bins/README.zh-CN.md)、[Bin1D 与 BinND](bins/nodes.py)、[ImageData](../plot/image/README.zh-CN.md) |
+| 查询分箱、拟合剖面、找棒或处理图像 | [入门与插件示例](bins/README.zh-CN.md)、[Bin1D 与 BinND](bins/nodes.py)、[ImageData](../imaging/README.zh-CN.md) |
 | 查明依赖求值顺序、缓存命中或异常 | [运行时](runtime/README.zh-CN.md) |
 | 重用单个结果或按版本回读 | [ResultStore](store/README.zh-CN.md) |
 | 比较多个对象和测量 | [SampleTable](sample.py) 或 [StudyTable](study/table.py) |

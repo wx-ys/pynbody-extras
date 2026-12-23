@@ -5,7 +5,7 @@ import numpy as np
 import pynbody
 import pytest
 
-from pynbodyext.plot.volume import Camera, StellarLayer, TransferFunction, VoronoiVolume
+from pynbodyext.imaging.volume import Camera, StellarLayer, TransferFunction, VoronoiVolume
 
 
 @pytest.mark.data

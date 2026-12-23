@@ -16,7 +16,7 @@ from pynbodyext.util.rays import _prepare
 from .images import image_type
 
 if TYPE_CHECKING:
-    from pynbodyext.plot.image import ImageData
+    from pynbodyext.imaging.image import ImageData
 
     from .volumes import VolumeData
 

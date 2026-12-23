@@ -35,8 +35,8 @@ def test_native_moments_checked_inputs_and_replay():
 def test_native_borrows_strided_and_readonly_buffers(monkeypatch, cartesian):
     require_native()
     from pynbodyext import _native
-    from pynbodyext.plot.volume import transfer
-    from pynbodyext.plot.volume._reduce import reduce_projections
+    from pynbodyext.imaging.volume import transfer
+    from pynbodyext.imaging.volume._reduce import reduce_projections
 
     rng = np.random.default_rng(17)
     rays = 1500

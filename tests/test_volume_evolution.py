@@ -9,7 +9,7 @@ from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.calculate import VolumeData
-from pynbodyext.plot.volume import (
+from pynbodyext.imaging.volume import (
     Camera,
     EvolutionFrame,
     JointScene,

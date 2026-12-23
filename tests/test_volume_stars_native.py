@@ -6,8 +6,8 @@ from native_helpers import require_native
 from pynbody.array import SimArray
 
 from pynbodyext.calculate import VolumeData
-from pynbodyext.plot.volume import Camera, StellarLayer, TransferFunction, VoronoiVolume, transfer
-from pynbodyext.plot.volume.stars import _Sources
+from pynbodyext.imaging.volume import Camera, StellarLayer, TransferFunction, VoronoiVolume, transfer
+from pynbodyext.imaging.volume.stars import _Sources
 
 
 @pytest.mark.parametrize("cartesian", [True, False])

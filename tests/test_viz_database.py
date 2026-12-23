@@ -12,7 +12,7 @@ from pynbodyext import Database, viz
 from pynbodyext.calculate import Bin1D, Bin2D, Bin3D, Pipeline, Post, VoronoiData
 from pynbodyext.calculate.store.codec import ValueCodec
 from pynbodyext.database import DatabasePersistenceError
-from pynbodyext.plot.volume import MultibandImage, TransferFunction
+from pynbodyext.imaging.volume import MultibandImage, TransferFunction
 from pynbodyext.properties import Camera
 
 

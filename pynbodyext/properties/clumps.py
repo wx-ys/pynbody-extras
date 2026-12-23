@@ -37,7 +37,7 @@ def segment_image(
     Row i of count, gini and m20 describes label i+1. Undefined morphology
     is NaN, including M20 on signed flux or fewer than two positive pixels.
     """
-    from pynbodyext.plot.image import as_image
+    from pynbodyext.imaging.image import as_image
 
     return _ImageClumpsPost(
         threshold, connectivity=connectivity, min_pixels=min_pixels, surface_brightness=surface_brightness

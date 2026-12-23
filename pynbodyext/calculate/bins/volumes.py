@@ -21,24 +21,18 @@ from ._gas_maps import _edges_kpc
 from ._values import _array, _unit
 from .arrays import Field3D
 from .images import ImagePlan, ProjectionImage, image_type  # noqa: F401 - resolve deferred image annotations
-from .voronoi import VoronoiData  # noqa: TC001 - public annotations
+from .voronoi import VoronoiData, _volume_backend  # noqa: TC001 - public annotations
 
 if TYPE_CHECKING:
-    from pynbodyext.plot.image import ImageData
-    from pynbodyext.plot.volume import RenderResult, StellarLayer, TransferFunction
+    from pynbodyext.imaging.image import ImageData
+    from pynbodyext.imaging.volume import RenderResult, StellarLayer, TransferFunction
 else:
     from typing import ForwardRef
 
     ImageData = ForwardRef("image_type()")
-    RenderResult = ForwardRef("_volume_plot().RenderResult")
-    StellarLayer = ForwardRef("_volume_plot().StellarLayer")
-    TransferFunction = ForwardRef("_volume_plot().TransferFunction")
-
-
-def _volume_plot() -> Any:
-    from pynbodyext.plot import volume
-
-    return volume
+    RenderResult = ForwardRef("_volume_backend().RenderResult")
+    StellarLayer = ForwardRef("_volume_backend().StellarLayer")
+    TransferFunction = ForwardRef("_volume_backend().TransferFunction")
 
 
 T_co = TypeVar("T_co", covariant=True)
@@ -158,7 +152,7 @@ class VolumeData(Measurement):
         self, camera: Camera, *, field: str = "values", weight_field: str | None = None, statistic: str = "integral"
     ) -> ImageData:
         """Project one scalar using the same validation and reduction as a View."""
-        from pynbodyext.plot.volume._observation import observe
+        from pynbodyext.imaging.volume._observation import observe
         from pynbodyext.util.rays import projection_statistic
 
         mode = projection_statistic(statistic, weight_field)
@@ -169,7 +163,7 @@ class VolumeData(Measurement):
         self, camera: Camera, transfer: TransferFunction, *, batch_size: int = 4096, stars: StellarLayer | None = None
     ) -> RenderResult:
         """Render gas and optional stellar point sources with the shared scientific camera."""
-        return _volume_plot().render(self, camera, transfer, batch_size=batch_size, stars=stars)
+        return _volume_backend().render(self, camera, transfer, batch_size=batch_size, stars=stars)
 
 
 def _restore_multiband(pairs: tuple[tuple[str, ImageData], ...]) -> Any:
@@ -177,7 +171,7 @@ def _restore_multiband(pairs: tuple[tuple[str, ImageData], ...]) -> Any:
     bands = dict(pairs)
     if len(bands) != len(pairs):
         raise ValueError("Cannot restore duplicate band names.")
-    return _volume_plot().MultibandImage(bands)
+    return _volume_backend().MultibandImage(bands)
 
 
 register_node_factory("multiband_v1", _restore_multiband)
@@ -406,7 +400,7 @@ class VoronoiResample(Post[VoronoiData, VolumeData], name="voronoi_resample"):
         for key in (self.output, self.field, self.mass):
             if key is not None and (not isinstance(key, str) or not key.isidentifier()):
                 raise ValueError("Use field identifiers.")
-        size, axes = _volume_plot().interpolation.grid_spec(self.resolution, self.edges)
+        size, axes = _volume_backend().interpolation.grid_spec(self.resolution, self.edges)
         object.__setattr__(self, "resolution", size)
         object.__setattr__(self, "edges", axes)
         if self.bounds is not None:
@@ -421,7 +415,7 @@ class VoronoiResample(Post[VoronoiData, VolumeData], name="voronoi_resample"):
     def process(self, value: VoronoiData) -> VolumeData:
         if not isinstance(value, VoronoiData):
             raise TypeError("VoronoiResample requires a VoronoiData measurement.")
-        model = _volume_plot().MeshInterpolator(
+        model = _volume_backend().MeshInterpolator(
             value.scene(), method=self.method, field=self.field, mass=self.mass, bounds=self.bounds
         )
         return _sampled_volume(model, self.resolution, self.edges, self.output, self.conservative, 4096)
@@ -455,7 +449,7 @@ class VoronoiResampleFields(Post[VoronoiData, VolumeData], name="voronoi_resampl
             raise ValueError("Choose natural_neighbor or dtfe.")
         if not isinstance(self.conservative, bool):
             raise TypeError("conservative must be a Boolean.")
-        interpolation = _volume_plot().interpolation
+        interpolation = _volume_backend().interpolation
         fields, masses = interpolation.field_spec(self.fields, self.masses)
         if self.conservative and not masses:
             raise ValueError("A conservative grid requires at least one mass column.")
@@ -477,7 +471,7 @@ class VoronoiResampleFields(Post[VoronoiData, VolumeData], name="voronoi_resampl
     def process(self, value: VoronoiData) -> VolumeData:
         if not isinstance(value, VoronoiData):
             raise TypeError("VoronoiResampleFields requires a VoronoiData measurement.")
-        model = _volume_plot().MeshFields(
+        model = _volume_backend().MeshFields(
             value.scene(), method=self.method, fields=self.fields, masses=self.masses, bounds=self.bounds
         )
         return _sampled_fields(model, self.resolution, self.edges, self.conservative, 4096)

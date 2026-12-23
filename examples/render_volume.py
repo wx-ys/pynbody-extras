@@ -14,7 +14,7 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate import Bin1D, VolumeData
 from pynbodyext.plot.image import ImageData
-from pynbodyext.plot.volume import Camera, RenderResult, TransferFunction
+from pynbodyext.imaging.volume import Camera, RenderResult, TransferFunction
 
 LENGTHS = (36.0, 24.0, 36.0)  # physical kpc
 WINDOWS = ((-160, "#339fff"), (0, "#d8e5df"), (160, "#ff5927"))

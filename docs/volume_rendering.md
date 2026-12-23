@@ -25,7 +25,7 @@ not recover original AREPO Voronoi faces.
 ```python
 from pathlib import Path
 from examples.render_volume import build_scene, velocity_transfer
-from pynbodyext.plot.volume import Camera
+from pynbodyext.imaging.volume import Camera
 
 scene, camera, mass = build_scene(Path("testdata/arepo/agora_100.hdf5"))
 surface = scene.project(camera, field="density")
@@ -50,7 +50,7 @@ Use the remaining positive z direction for the receding velocity in this view.
 
 ```python
 from pynbodyext.calculate import Bin1D, VolumeData
-from pynbodyext.plot.volume import Camera, TransferFunction
+from pynbodyext.imaging.volume import Camera, TransferFunction
 
 x, y, z = [Bin1D(k, "-12 kpc", "12 kpc", 64) for k in "xyz"]
 cube = x @ y @ z
@@ -267,7 +267,7 @@ foreground absorption can change which velocity component is visible.
 from pathlib import Path
 import numpy as np
 from examples.render_volume import build_scene, velocity_transfer
-from pynbodyext.plot.volume import Camera
+from pynbodyext.imaging.volume import Camera
 
 disk, front, _ = build_scene(Path("testdata/arepo/agora_100.hdf5"), inclination=83)
 back = Camera(front.center, -front.normal, (36, 24), front.depth, front.resolution)
@@ -299,7 +299,7 @@ view uses all 119,065 gas cells in the AGORA snapshot.
 from pathlib import Path
 import numpy as np
 import pynbody
-from pynbodyext.plot.volume import Camera, TransferFunction, VoronoiVolume
+from pynbodyext.imaging.volume import Camera, TransferFunction, VoronoiVolume
 
 source = Path("testdata/arepo/agora_100.hdf5")
 sim = pynbody.load(str(source))
@@ -347,7 +347,7 @@ a cell does not measure the cell's full projected area.
 ## Stream an orbit
 
 ```python
-from pynbodyext.plot.volume import CameraPath
+from pynbodyext.imaging.volume import CameraPath
 
 path = CameraPath.orbit(camera, frames=120, axis=(1, 0, 0))
 first = next(path.render(mesh, tf))

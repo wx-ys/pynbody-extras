@@ -18,7 +18,7 @@
 | AnalysisRepository | DataObject 标识输入，Selection 记录成员，Run 记录一次调用，ResultLink 关联固定版本。仓库持有加载器与存储绑定。 | [ORM、加载器、作业和研究记录](pynbodyext/orm/REFERENCE.md) |
 | Database | 协调 manual、auto 和 refresh。粒子读写在写事务外进行。载荷与元数据独立提交，恢复需要固定版本回执。 | [输入句柄、目录、成员与恢复](pynbodyext/database/REFERENCE.md) |
 | Study | 冻结的定义固定对象与计算顺序。StudyTable 保存可独立使用的观测及固定引用。SubLink 指针独立于目录成员关系定义树拓扑。 | [研究、时间线和粒子复用](pynbodyext/database/REFERENCE.md#database-studies-adr-021) |
-| ImageData | 二维图像按 y 行、x 列排列。带类型的分箱网格按 x、y 排列。图像适配层负责转换。 | [几何、操作与展示](pynbodyext/plot/image/REFERENCE.md) |
+| ImageData | 二维图像按 y 行、x 列排列。带类型的分箱网格按 x、y 排列。图像适配层负责转换。 | [几何、操作与展示](pynbodyext/plot/image/REFERENCE.zh-CN.md) |
 | Scene 与 Observation | 场景适配测量值或 Calculator。固定的 View 定义具名科学图和可选的线性波段。存储的 Observation 保留相机与传递设置。 | [可视化与文件存储](pynbodyext/viz/README.zh-CN.md) |
 
 [ADR-032](docs/adr/0032-flat-packages-and-sql-backends.md) 记录导入迁移。
@@ -55,7 +55,8 @@
 | SQL 批次遵守当前连接的参数上限，保留调用方事务 | [参数上限](tests/test_database_bind_limits.py) |
 | 两种卡片样式共用分发逻辑，分别管理标签和转义 | [卡片样式](tests/test_display_styles.py) |
 | 图像按类型确定网格掩码方向，包括方形网格。图层与色条共用具名尺度 | [方向](tests/test_plot_image_bins.py)、[对数尺度](tests/test_plot_image_logscale.py)、[合成](tests/test_plot_image_compose.py) |
-| 图像层仅在 plot/image/data.py 的类型标注中引用计算器 | [图像边界](tests/test_image_boundary_contract.py) |
+| `imaging` 与 `plot` 在运行时不能导入计算器。仅允许 `imaging._display` 在显式显示时导入 `plot._adapters` | [分层](tests/test_package_layers_contract.py)、[注解桥接](tests/test_image_boundary_contract.py) |
+| 导入 `viz`、测量标量图和处理像素均不加载 Matplotlib。显示放大不重新采样 | [冷启动](tests/test_imaging_boundaries.py)、[面板](tests/test_viz_panels.py)、[ADR-056](docs/adr/0056-simulation-imaging-and-figures.zh-CN.md) |
 | bins 仅在函数内导入绘图，导入计算器时不加载 matplotlib | [导入成本](tests/test_bins_import_weight.py) |
 | 仅 bins/_pynbody_render.py 按固定签名调用 pynbody.sph._render | [渲染契约](tests/test_pynbody_render_contract.py) |
 | 每种节点都能编解码和打印，编码器与打印器支持的种类一致 | [签名回放](tests/test_signature_roundtrip.py)、[计算契约](tests/test_calculate_contract.py) |

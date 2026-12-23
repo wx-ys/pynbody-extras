@@ -1,7 +1,7 @@
 """Array and grid helpers shared by the image-processing modules.
 
-Private to :mod:`pynbodyext.plot.image`: the public surface lives in the
-modules that use these helpers.
+The numerical and plotting layers use the same grid orientation and
+alignment rules.
 """
 
 from __future__ import annotations
@@ -128,7 +128,7 @@ def aligned_values(value: MapLike) -> np.ndarray:
     """Values of anything image-like, in the image's own orientation.
 
     A binned array is ``(x, y)`` while an image is ``(row=y, column=x)``, so this is
-    the single place that asks :func:`~pynbodyext.plot.image.data.as_image` to sort
+    the single place that asks :func:`~pynbodyext.imaging.image.data.as_image` to sort
     that out — used by every method that takes a second map (a signal, a noise map,
     a mask, the other side of a composite).
     """
@@ -262,8 +262,8 @@ def value_limits(
 ) -> tuple[float, float]:
     """The ``(vmin, vmax)`` an image of *data* would be drawn with.
 
-    Shared by :func:`~pynbodyext.plot.image.smooth.normalize`, by the colour
-    bars and by :meth:`~pynbodyext.plot.image.ops.ImageOps.limits`, so every colour
+    Shared by :func:`~pynbodyext.imaging.image.smooth.normalize`, by the colour
+    bars and by :meth:`~pynbodyext.imaging.image.ops.ImageOps.limits`, so every colour
     scale in the package is derived by the same rules.
 
     Parameters

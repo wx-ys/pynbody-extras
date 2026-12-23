@@ -13,8 +13,8 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate import Observation, VolumeData, VoronoiData
 from pynbodyext.calculate.store import ExternalFileRef, ValueCodec
-from pynbodyext.plot.image import ImageData
-from pynbodyext.plot.volume import MultibandImage, RenderResult
+from pynbodyext.imaging.image import ImageData
+from pynbodyext.imaging.volume import MultibandImage, RenderResult
 from pynbodyext.properties import read_fields, write_fields
 from pynbodyext.util.arrays import unit_label_for_storage
 

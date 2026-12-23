@@ -1,7 +1,6 @@
 """The image layer's boundary.
 
-``plot/image/`` takes plain 2-D arrays, and ``ImageData`` is the only place that
-knows the calculator layer.  The layer's annotations still *name* the
+``imaging`` and ``plot`` take plain arrays or measured values. Their annotations *name* the
 binning types (``BinNDResult``, ``BinsArray``, ``BinAxis``), which is fine — a
 type-checking-only import costs nothing at run time, and the binning layer registers
 those names with :func:`pynbodyext.util._type.register_annotation_names` so that
@@ -15,6 +14,7 @@ from __future__ import annotations
 
 import pathlib
 
+import pytest
 from import_graph import runtime_importers
 
 import pynbodyext
@@ -23,9 +23,10 @@ import pynbodyext
 _CALCULATOR = "pynbodyext.calculate"
 
 
-def test_the_image_layer_has_no_runtime_calculator_imports() -> None:
+@pytest.mark.parametrize("layer", ["imaging", "plot"])
+def test_the_image_layer_has_no_runtime_calculator_imports(layer: str) -> None:
     package = pathlib.Path(pynbodyext.__file__).parent
-    image_root = package / "plot"
+    image_root = package / layer
     offenders: list[str] = []
     for importer, modules in runtime_importers(image_root, package_root=package.parent).items():
         for module in modules:

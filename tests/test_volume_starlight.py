@@ -5,11 +5,11 @@ import pytest
 from pynbody.array import SimArray
 
 from pynbodyext.calculate import VolumeData
-from pynbodyext.plot.volume import Camera, JointScene, StellarLayer, TransferFunction, VoronoiVolume
+from pynbodyext.imaging.volume import Camera, JointScene, StellarLayer, TransferFunction, VoronoiVolume
 
 
 def test_population_matches_intrinsic_band_luminosities_and_can_be_rendered():
-    from pynbodyext.plot.volume import population_rgb
+    from pynbodyext.imaging.volume import population_rgb
 
     stars = {
         "pos": SimArray([[0, 0, 500], [0, 0, -500]], "pc"),

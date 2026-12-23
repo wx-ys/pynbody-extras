@@ -15,7 +15,7 @@ from pynbodyext.plot.image.compose import (
     create_map_mask,
     imshow_compose,
 )
-from pynbodyext.plot.image.smooth import normalize
+from pynbodyext.imaging.image.smooth import normalize
 
 
 def gradient(shape: tuple[int, int] = (20, 30)) -> np.ndarray:

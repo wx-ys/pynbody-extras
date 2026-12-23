@@ -16,7 +16,7 @@ from pathlib import Path
 import numpy as np
 import pynbody
 
-from pynbodyext.plot.volume import Camera, CameraPath, RenderResult, TransferFunction, VoronoiVolume
+from pynbodyext.imaging.volume import Camera, CameraPath, RenderResult, TransferFunction, VoronoiVolume
 
 
 def build_orbit(snapshot: Path, *, width: int, frames: int) -> tuple[VoronoiVolume, CameraPath, TransferFunction]:

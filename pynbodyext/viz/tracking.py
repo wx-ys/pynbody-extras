@@ -12,8 +12,8 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate.store import RecordRef
 from pynbodyext.calculate.study.table import SavedResultRef, StudyTable, TimelineView
-from pynbodyext.plot.volume import Camera, CameraPath, CameraTimeline, VolumeSequence
-from pynbodyext.plot.volume._time import _gyr, _vector
+from pynbodyext.imaging.volume import Camera, CameraPath, CameraTimeline, VolumeSequence
+from pynbodyext.imaging.volume._time import _gyr, _vector
 from pynbodyext.util.arrays import scalar_in_units
 from pynbodyext.util.camera import _coordinates
 

@@ -5,7 +5,7 @@ from itertools import product
 import numpy as np
 import pytest
 
-from pynbodyext.plot.volume import _dtfe
+from pynbodyext.imaging.volume import _dtfe
 from pynbodyext.util.voronoi import VoronoiIndex
 
 

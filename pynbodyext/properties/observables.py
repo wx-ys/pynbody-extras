@@ -21,7 +21,7 @@ from pynbodyext.calculate.bins.images import ImagePlan, ProjectionImage, project
 from .species import check_gas_input
 
 if TYPE_CHECKING:
-    from pynbodyext.plot.image import ImageData
+    from pynbodyext.imaging.image import ImageData
 
 __all__ = ["GasProjection", "gas_projection_image"]
 

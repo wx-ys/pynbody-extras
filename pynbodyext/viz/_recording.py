@@ -11,9 +11,9 @@ from typing import Any, Self
 import numpy as np
 
 from pynbodyext.calculate import View
+from pynbodyext.imaging.volume import Camera, CameraPath
+from pynbodyext.imaging.volume.multiband import _number
 from pynbodyext.plot.image import get_cmap
-from pynbodyext.plot.volume import Camera, CameraPath
-from pynbodyext.plot.volume.multiband import _number
 from pynbodyext.util._integers import as_integer
 from pynbodyext.util.arrays import scalar_in_units
 

@@ -1,0 +1,227 @@
+"""Validate registered maps, delegate drawing and explicitly link detector rays."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
+
+import numpy as np
+
+from pynbodyext.calculate import Observation
+from pynbodyext.imaging.image import ImageData
+from pynbodyext.imaging.registration import check_edges, factor
+from pynbodyext.plot.panels import PanelGrid as ImageGrid, draw
+from pynbodyext.plot.panels.layout import select_fields
+from pynbodyext.util.camera import Camera
+
+from .diagnostics import RayProfile, ray_profile
+from .layers import Panel, definition
+from .tiles import TileWindow
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from pynbodyext.plot.panels.scales import Style
+
+
+_Maps = Observation | TileWindow | Mapping[str, ImageData]
+
+
+def _window_edges(window: TileWindow) -> tuple[np.ndarray, np.ndarray]:
+    def subset(edge: Any, region: slice) -> np.ndarray:
+        pixels = np.arange(region.start, region.stop, 1 << window.level)
+        return np.asarray(edge)[np.append(pixels, region.stop)]
+
+    rows, columns = window.region
+    x, y = window.camera.edges
+    return subset(x, columns), subset(y, rows)
+
+
+def _maps(
+    source: _Maps, fields: Sequence[str] | Mapping[str, str] | None, camera: Camera | None
+) -> tuple[dict[str, ImageData], dict[str, str], Camera | None]:
+    if isinstance(source, (Observation, TileWindow)):
+        registered = Camera.from_dict(source.camera) if isinstance(source, Observation) else source.camera
+        if camera is not None and camera.to_dict() != registered.to_dict():
+            raise ValueError("The requested camera differs from the recorded observation camera.")
+        camera = registered
+        images = dict(source.images)
+        if not images and source.bands is not None:
+            images = dict(source.bands)
+    elif isinstance(source, Mapping):
+        images = dict(source)
+    else:
+        raise TypeError("Supply a measured Observation, TileWindow or named mapping of ImageData.")
+    selected = select_fields(images, fields)
+    if camera is not None:
+        x, y = camera.edges
+        edges = _window_edges(source) if isinstance(source, TileWindow) else (x, y)
+        for name in selected.values():
+            check_edges(images[name], edges, (x.units, y.units))
+    return images, selected, camera
+
+
+@dataclass(frozen=True, eq=False)
+class PanelGrid(ImageGrid[Panel]):
+    """Named camera-aware panels with optional tiled detector registration."""
+
+    _window: TileWindow | None
+
+    def link_ray(self, source: Any, *, field: str, pixel: tuple[int, int] | None = None, ax: Any = None) -> RayLink:
+        """Link a measured source to the shared camera. Keep the link alive for interactive clicks.
+
+        The source must correspond to these panels in the same physical frame.
+        A detached observation does not contain its original volume. With no
+        profile axes a separate figure is created. Supplying a pixel also
+        draws the profile on non-interactive backends.
+        """
+        return RayLink(self, source, field=field, pixel=pixel, ax=ax)
+
+
+class RayLink:
+    """Link a local display pixel to one global detector_pixel. Call disconnect to stop listening."""
+
+    def __init__(
+        self, grid: PanelGrid, source: Any, *, field: str, pixel: tuple[int, int] | None = None, ax: Any = None
+    ) -> None:
+        from matplotlib.patheffects import withStroke
+
+        camera = next(iter(grid._panels.values())).camera
+        if camera is None:
+            raise ValueError("Linking detector pixels requires a camera.")
+        if not isinstance(field, str) or not field:
+            raise ValueError("Supply one source field name.")
+        if ax in grid.axes.values():
+            raise ValueError("Use separate axes for the ray profile.")
+        self._camera = camera
+        self._grid = grid
+        self._source = source
+        self._field = field
+        initial = None if pixel is None else self._trace(pixel)
+        if ax is None:
+            import matplotlib.pyplot as plt
+
+            _, ax = plt.subplots()
+        self.ax = ax
+        self.pixel: tuple[int, int] | None = None
+        self.detector_pixel: tuple[int, int] | None = None
+        self.profile: RayProfile | None = None
+        (self._line,) = ax.plot([], [], marker="o", ms=3)
+        ax.set_xlabel("Distance from near plane [kpc]")
+        self._marks = {
+            key: axis.plot([], [], marker="+", color="white", ms=11, mew=1.5, zorder=10)[0]
+            for key, axis in grid.axes.items()
+        }
+        for marker in self._marks.values():
+            marker.set_path_effects([withStroke(linewidth=3, foreground="black")])
+        if pixel is not None and initial is not None:
+            self._update(pixel, initial)
+        self._connection = grid.figure.canvas.mpl_connect("button_press_event", self._click)
+
+    def _click(self, event: Any) -> None:
+        if event.button != 1 or event.xdata is None or event.ydata is None:
+            return
+        for panel in self._grid._panels.values():
+            if panel.ax is event.inaxes:
+                assert panel.image.x_edges is not None and panel.image.y_edges is not None
+                x = int(np.searchsorted(panel.image.x_edges, event.xdata, side="right")) - 1
+                y = int(np.searchsorted(panel.image.y_edges, event.ydata, side="right")) - 1
+                ny, nx = panel.image.shape
+                if 0 <= x < nx and 0 <= y < ny:
+                    if self._camera.projection == "fisheye" and not self._camera.valid_pixels[self._global((x, y))]:
+                        return
+                    self.select((x, y))
+                return
+
+    def _global(self, pixel: tuple[int, int]) -> tuple[int, int]:
+        window = self._grid._window
+        return pixel if window is None else window.pixel(*pixel)
+
+    def _trace(self, pixel: tuple[int, int]) -> RayProfile:
+        return ray_profile(self._source, self._camera, pixel=self._global(pixel), fields=(self._field,))
+
+    def _update(self, pixel: tuple[int, int], profile: RayProfile) -> None:
+        detector = self._global(pixel)
+        self.pixel, self.detector_pixel, self.profile = pixel, detector, profile
+        x, y = detector
+        u, v = self._camera.edges
+        for key, marker in self._marks.items():
+            image = self._grid[key].image
+            dx = factor(u.units, image.x_units, image.conversion_context)
+            dy = factor(v.units, image.y_units, image.conversion_context)
+            marker.set_data([0.5 * (u[x] + u[x + 1]) * dx], [0.5 * (v[y] + v[y + 1]) * dy])
+        values = profile.samples[self._field]
+        self._line.set_data(np.asarray(profile.depth), np.asarray(values))
+        self.ax.set_ylabel(f"{self._field} [{values.units}]")
+        self.ax.set_title(f"Pixel ({x}, {y})")
+        self.ax.relim()
+        self.ax.autoscale_view()
+        self.ax.set_xlim(0, self._camera.depth)
+        self._grid.figure.canvas.draw_idle()
+        if self.ax.figure is not self._grid.figure:
+            self.ax.figure.canvas.draw_idle()
+
+    def select(self, pixel: tuple[int, int]) -> RayProfile:
+        """Trace a local (x, y) pixel and show its global detector ray's midpoint samples."""
+        profile = self._trace(pixel)
+        self._update(pixel, profile)
+        return profile
+
+    def disconnect(self) -> None:
+        """Stop handling mouse events. Explicit select calls remain available."""
+        self._grid.figure.canvas.mpl_disconnect(self._connection)
+
+
+def panels(
+    source: _Maps,
+    *,
+    fields: Sequence[str] | Mapping[str, str] | None = None,
+    camera: Camera | None = None,
+    ncols: int | None = None,
+    figsize: tuple[float, float] | None = None,
+    axes: Mapping[str, Any] | None = None,
+    style: Style | None = None,
+    styles: Mapping[str, Style] | None = None,
+    shared: bool = False,
+    scale_groups: Sequence[Sequence[str]] | None = None,
+    unit: Any = None,
+    units: Mapping[str, Any] | None = None,
+    colorbar: bool = True,
+) -> PanelGrid:
+    """Draw an observation, a measured tile window or a mapping of images.
+
+    Use a sequence of field names or a mapping from panel IDs to fields.
+    A camera supplied with bare images asserts their registration. Display
+    groups use panel IDs. Specify styles or units by any member ID, or use
+    shared=True for a single group. Other drawing options follow
+    pynbodyext.plot.panels.draw. No new rays are traced by drawing.
+
+    Examples
+    --------
+    >>> grid = panels(obs, fields=["column", "temperature"], styles={"column": {"norm": "log"}})  # doctest: +SKIP
+    >>> grid["column"].scalebar("2 kpc")  # doctest: +SKIP
+    """
+    images, selection, camera = _maps(source, fields, camera)
+    definitions = (
+        {k: definition(source, field) for k, field in selection.items()} if isinstance(source, Observation) else {}
+    )
+    grid = draw(
+        images,
+        fields=selection,
+        ncols=ncols,
+        figsize=figsize,
+        axes=axes,
+        style=style,
+        styles=styles,
+        shared=shared,
+        scale_groups=scale_groups,
+        unit=unit,
+        units=units,
+        colorbar=colorbar,
+    )
+    drawn = {
+        k: Panel(p.ax, p.artist, p.image, p.field, images, camera=camera, _definition=definitions.get(k))
+        for k, p in grid._panels.items()
+    }
+    return PanelGrid(grid.figure, drawn, grid.colorbars, source if isinstance(source, TileWindow) else None)

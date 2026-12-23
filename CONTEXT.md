@@ -69,7 +69,8 @@ working around it silently.
 | SQL batches respect the current connection limit and preserve the caller’s transaction | [`test_database_bind_limits.py`](tests/test_database_bind_limits.py) |
 | Both card styles use one block dispatcher. The styles retain separate tag and escaping policies | [`test_display_styles.py`](tests/test_display_styles.py) |
 | Image methods orient binned masks by type, including square grids. Named scales match the artist and its color bar | [`test_plot_image_bins.py`](tests/test_plot_image_bins.py), [`test_plot_image_logscale.py`](tests/test_plot_image_logscale.py), [`test_plot_image_compose.py`](tests/test_plot_image_compose.py) |
-| The image layer knows the calculator layer only in `plot/image/data.py`, and only for typing | [`test_image_boundary_contract.py`](tests/test_image_boundary_contract.py) |
+| `imaging` and `plot` never import calculators at runtime. Only explicit display can reach `plot._adapters` from `imaging._display` | [Layer rules](tests/test_package_layers_contract.py), [annotation bridge](tests/test_image_boundary_contract.py) |
+| Importing `viz`, measuring a scalar map and processing its pixels leave Matplotlib unloaded. A display zoom never requests new samples | [Cold import](tests/test_imaging_boundaries.py), [panels](tests/test_viz_panels.py), [ADR-056](docs/adr/0056-simulation-imaging-and-figures.md) |
 | `bins/` reaches `pynbodyext.plot` only inside functions, so the calculator import stays matplotlib-free | [`test_bins_import_weight.py`](tests/test_bins_import_weight.py) |
 | Only `bins/_pynbody_render.py` calls `pynbody.sph._render`, against a pinned upstream signature | [`test_pynbody_render_contract.py`](tests/test_pynbody_render_contract.py) |
 | Every node kind encodes, decodes and prints — and the encoder's kinds are exactly the printers' handlers | [`test_signature_roundtrip.py`](tests/test_signature_roundtrip.py), [`test_calculate_contract.py`](tests/test_calculate_contract.py) |

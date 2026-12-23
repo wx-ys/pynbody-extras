@@ -64,7 +64,7 @@ fig.canvas.draw()
 link.disconnect()
 ```
 
-- `text` 的位置使用坐标轴内的相对坐标。`aperture` 接收探测器上的圆心和半径。`aperture` 与 `scalebar` 中的裸数值沿用图像坐标轴单位。两轴必须有明确的边界，并采用相同的物理长度单位。
+- `text` 默认使用坐标轴内的相对坐标。`aperture` 接收探测器上的圆心和半径。`aperture` 与 `scalebar` 中的裸数值沿用图像坐标轴单位。两轴必须有明确的边界，并采用相同的物理长度单位。
 - `particles` 和 `halos` 接收形状为 `(n, 3)` 的三维世界坐标。每个晕对应一个半径。位置和晕半径的裸数值以 kpc 为单位。只绘制中心落在相机深度范围内及当前可见矩形内的目标。周期副本需显式提供。
 - `vectors(u, v)` 和 `streamlines(u, v)` 接收屏幕分量。若再传入第三个字段，则将三个笛卡尔分量投影到相机的水平轴和竖直轴。速度或磁场图应具有对齐的网格、相同的权重和有效样本。分量值统一到第一分量的单位。箭头间隔以像素计。流线要求均匀网格，并描述二维投影场，不能据此推断单个气体元的运动轨迹。
 - 物理图层和矢量叠加要求正交几何。广角探测器也能使用文字、已对齐的等值线和射线查询。若输入为按名称组织的 `ImageData`，显示三维目标或查询射线时需传入 `camera=cam`。适配器检查边界和单位，原始朝向和原点由调用者保证。对 `Observation` 使用其记录的相机。
@@ -72,7 +72,7 @@ link.disconnect()
 
 ## 在统一单位下比较字段
 
-对可直接比较的物理量使用同一种样式并指定 `shared=True`。未指定 `unit` 时，沿用第一张图的单位。共享色条按所有显示字段转换后的数值确定范围。对数归一化在自动确定上下限时只取有限正数。缺失单位与显式单位不能混用。仅在各面板独立设定色标时使用按字段配置的 `styles`。
+对可直接比较的物理量使用同一种样式并指定 `shared=True`。未指定 `unit` 时，沿用第一张图的单位。共享色条按所有显示字段转换后的数值确定范围。对数归一化在自动确定上下限时只取有限正数。缺失单位与显式单位不能混用。
 
 ```python
 a = viz.ImageData(np.array([[10., 20.], [40., 30.]]), units="km s^-1")
@@ -86,6 +86,46 @@ comparison = viz.panels(
 assert comparison["early"].artist.norm is comparison["late"].artist.norm
 np.testing.assert_allclose(comparison["late"].image.data[0, 0], 15.)
 ```
+
+## 分组排图并对照原图放大和局部重测
+
+用不同的面板 ID 可以把同一个字段画两次。下面两个面板共享一根色条。在 `styles` 或 `units`
+中指定任一成员，设置就对整组生效。组内设置冲突或分组重叠会在绘图前报错。没有分组的面板各用一套色标。
+[两期星系盘示例](../examples/imaging_panels.py)演示如何将数组包装为 `ImageData` 后直接绘图。
+
+```python
+pair = viz.panels(
+    obs, fields={"crop": "column", "fine": "column"},
+    scale_groups=[("crop", "fine")], styles={"crop": {"norm": "log"}},
+)
+assert pair.colorbars["crop"] is pair.colorbars["fine"]
+pair.colorbars["crop"].set_label("Column density")
+roi = (2, 10, -6, 2)
+for key in ("crop", "fine"):
+    p = pair[key]
+    p.labels(x="x [kpc]", y="y [kpc]")
+    p.ticks(direction="in", top=True, right=True)
+    p.scalebar("5 kpc")
+    p.aperture("1 kpc", center=(0, 0))
+    p.box((-8, -4, -6, -2), edgecolor="cyan")
+
+placement = (.04, .62, .34, .34)
+crop = pair["crop"].inset(roi, bounds=placement, indicator=True)
+detail = viz.scene(gas).observe(request.subview(roi, resolution=(80, 80)))
+fine = pair["fine"].inset(roi, bounds=placement, detail=detail, indicator=True)
+assert fine.image.shape == (80, 80)
+```
+
+原图放大保留 1 kpc 的像素间距。新探测器在相同的 8 kpc 见方区域内每 100 pc 采样一次。
+提高采样密度无法恢复源网格以下的结构。请保证两次观测来自同一数据源和坐标系。
+适配层会检查测量定义、相机朝向、深度和覆盖范围，单凭离线观测结果无法确认数据源身份。
+
+`bounds` 按父坐标轴的比例指定左边距、底边距、宽和高。已有独立坐标轴时改传 `ax=`。
+用 `fine.indicator` 取得方框与连线。新探测器按区域中心定义局部坐标，标记框仍使用父图坐标。
+`subview` 仅支持正交相机，裸长度按 kpc 解释。文字标注支持 `coords="axes"`、`"figure"`、
+`"data"` 和 `"pixel"`。像素索引用整数 `(x, y)`，无显式边界时像素中心在
+`(x + 0.5, y + 0.5)`。要恢复旧版单图显示坐标，可给 `image.display.imshow` 传
+`extent=(-0.5, nx-0.5, -0.5, ny-0.5)`。
 
 ## 从裁剪预览定位到完整探测器
 

@@ -1,17 +1,63 @@
-# Plotting images, volumes and merger trees
+# Matplotlib figures and merger trees
 
-[中文](README.zh-CN.md) · [Package map](../README.md) · [Maintenance](AGENTS.md)
+[简体中文](README.zh-CN.md) · [Package map](../README.md) · [Numerical imaging](../imaging/README.md) · [Maintenance](AGENTS.md)
 
-See [image processing](image/README.md) for arrays, binned maps and masks.
-See [volume rendering](../../docs/volume_rendering.md) for Cartesian and direct
-Voronoi images, multi-field transfer functions and animated camera paths.
-For cell gradients, foreground attenuation of stars and fixed-camera
-sequences, see [evolving volumes](../../docs/evolving_volumes.md).
-For whole-cell mass conservation, AB stellar populations and foreground
-dust, see [direct starlight](../../docs/conservative_starlight.md).
-Use [merger_tree.py](merger_tree.py) to compute or draw a tree layout.
+For a single map, [image.display.draw()](image/README.md) chooses an artist
+from the pixel edges. For multiple measured arrays, [plot.panels.draw](panels/layout.py)
+needs only named `ImageData` objects. Use [viz.panels](../viz/README.md) with an
+observation or tile window for camera registration and world coordinates.
 
-Given a `SubLinkTree` or `StoredTree`, select a root by its snapshot number
+## Compare a map with its PSF convolution
+
+The panels share a logarithmic scale and a colour bar. The inset shows part of
+the original map at the same scale. You can customise the returned Matplotlib
+objects through `grid.figure`, `grid.axes`, `panel.ax`, `panel.artist` and
+`child.indicator`.
+
+```python
+import numpy as np
+from pynbodyext.imaging.image import ImageData
+from pynbodyext.plot.panels import draw
+
+y, x = np.mgrid[-40:40, -60:60] + 0.5
+column = ImageData(
+    np.exp(-(x*x + y*y) / 200), extent=(-6, 6, -4, 4),
+    x_units="kpc", y_units="kpc", units="Msol kpc^-2",
+)
+grid = draw(
+    {"raw": column, "blurred": column.psf(fwhm="1 kpc")},
+    ncols=2, scale_groups=[("raw", "blurred")],
+    style={"cmap": "magma", "norm": "log"},
+)
+panel = grid["raw"]
+panel.labels(x="x [kpc]", y="y [kpc]", title="Column density")
+panel.ticks(direction="in", top=True, right=True)
+panel.scalebar("2 kpc")
+panel.aperture("1 kpc")
+panel.text("A", at=(0.05, 0.95))
+panel.box((-4, -3, -1, 1))
+child = panel.inset((1, 3, -1, 1), bounds=(0.62, 0.58, 0.32, 0.36), indicator=True)
+grid.colorbars["raw"].set_label("Surface density [Msol / kpc²]")
+assert grid.colorbars["raw"] is grid.colorbars["blurred"]
+assert child.artist.norm is panel.artist.norm
+grid.figure.canvas.draw()
+```
+
+| Task | Options |
+| --- | --- |
+| Reuse a field or supply axes | `fields={"left": "raw", "right": "raw"}` assigns distinct panel IDs. Use `axes={"left": ax1, "right": ax2}` for existing axes in one figure. Omit `ncols` and `figsize` in that case. |
+| Compare several quantities | [Scale groups](panels/scales.py) list panel IDs. Specify `styles` and `units` by panel ID, once per group. Omitted panels keep independent scales. Use `shared=True` for a single group covering all panels. A common colour scale does not establish spatial alignment. |
+| Annotate a map | [Panel layers](panels/layers.py) accept `text` coordinates in `"axes"` or `"figure"` fractions, `"data"` coordinates or `"pixel"` indices `(x, y)`. Physical apertures and scale bars need matching length units on both axes. |
+| Magnify measured pixels | [inset](panels/insets.py) takes `(xmin, xmax, ymin, ymax)` in parent data coordinates. `bounds` specifies `(left, bottom, width, height)` in parent axes fractions. Use `ax=` for an existing independent axes in the same figure. |
+| Measure finer detail | For an orthographic observation, run `detail = scene.observe(request.subview(roi, resolution=(400, 200)))` on the same scene. Pass `detail=detail` to a `viz.panels` panel's `inset`. The indicator marks the footprint in the parent, while the detail uses its own local coordinates. |
+
+[Image processing](../imaging/README.md) owns the arrays, PSF and volume
+rendering. A figure resize or an inset made from existing pixels does not change
+the scientific measurement.
+
+## Merger trees
+
+Given a `SubLinkTree` or `StoredTree`, select the root by its snapshot number
 and its `SubfindID` within that snapshot.
 
 ```python
@@ -23,6 +69,6 @@ print(layout.main_branch)
 ax = plot_merger_tree(tree, root=root, labels=True)
 ```
 
-The layout assigns horizontal width by leaf count and preserves the actual
-snapshot spacing vertically. Dashed edges skip at least one intermediate
-snapshot. Use `layout_merger_tree` alone for the coordinates or main branch.
+The [tree layout](merger_tree.py) assigns horizontal width by leaf count and
+preserves snapshot spacing vertically. Dashed edges skip at least one
+intermediate snapshot. Use `layout_merger_tree` alone for coordinates or the main branch.

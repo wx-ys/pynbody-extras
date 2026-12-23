@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from pynbody.array import SimArray
 
-from pynbodyext.plot.volume.transfer import TransferFunction
+from pynbodyext.imaging.volume.transfer import TransferFunction
 
 
 def test_velocity_layers_are_immutable_unit_aware_and_additive():

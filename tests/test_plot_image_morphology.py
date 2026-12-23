@@ -5,7 +5,7 @@ import pytest
 from pynbody import units
 
 from pynbodyext.plot.image import ImageData, resolve_type_hints
-from pynbodyext.plot.image.morphology import MorphologyOps, gini, m20
+from pynbodyext.imaging.image.morphology import MorphologyOps, gini, m20
 
 
 def test_gini_uses_absolute_flux_and_finite_sample_normalization():

@@ -75,7 +75,7 @@ def native_unavailable_reason() -> str:
 
 GRAVITY_NATIVE_AVAILABLE: bool = native_import_error() is None
 
-# Adaptive image binning (`pynbodyext.plot.image.adaptive`).
+# Adaptive image binning (`pynbodyext.imaging.image.adaptive`).
 POWERBIN_AVAILABLE: bool = module_available("powerbin")
 
 

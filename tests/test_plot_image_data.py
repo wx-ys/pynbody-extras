@@ -1,4 +1,4 @@
-"""Tests for ``pynbodyext.plot.image.data`` (the ``BinND`` → image bridge).
+"""Tests for ``pynbodyext.imaging.image.data`` (the ``BinND`` → image bridge).
 
 Covers both ends of the range: the simple map (same units on both axes, uniform
 linear bins) and the general one (per-axis units, labels, and bin edges that need
@@ -14,7 +14,7 @@ import pytest
 from matplotlib.collections import QuadMesh
 
 from pynbodyext.calculate import Bin1D
-from pynbodyext.plot.image.data import ImageData
+from pynbodyext.imaging.image.data import ImageData
 
 
 def make_sim(n: int = 300) -> pynbody.SimSnap:
@@ -269,7 +269,7 @@ def test_from_bins_rejects_axes_with_gaps() -> None:
 
 
 def test_from_bins_composes_with_the_smoothers() -> None:
-    from pynbodyext.plot.image.smooth import gaussian_smooth
+    from pynbodyext.imaging.image.smooth import gaussian_smooth
 
     image = ImageData.from_bins(make_bins(make_sim()), "mass.sum")
 

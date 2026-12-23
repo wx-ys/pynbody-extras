@@ -1,11 +1,11 @@
-"""Tests for ``pynbodyext.plot.image.psf`` (observational effects)."""
+"""Tests for ``pynbodyext.imaging.image.psf`` (observational effects)."""
 
 from __future__ import annotations
 
 import numpy as np
 import pytest
 
-from pynbodyext.plot.image.psf import (
+from pynbodyext.imaging.image.psf import (
     convolve_psf,
     deconvolve_psf,
     gaussian_psf,

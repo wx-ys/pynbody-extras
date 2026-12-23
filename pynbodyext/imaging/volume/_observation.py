@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 
     from pynbody.array import SimArray
 
-    from pynbodyext.plot.image import ImageData
+    from pynbodyext.imaging.image import ImageData
     from pynbodyext.util.camera import Camera
 
     from .render import RenderResult, _Segments

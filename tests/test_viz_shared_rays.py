@@ -8,7 +8,7 @@ from pynbody.array import SimArray
 
 from pynbodyext import viz
 
-rendering = importlib.import_module("pynbodyext.plot.volume.render")
+rendering = importlib.import_module("pynbodyext.imaging.volume.render")
 
 
 def camera(tilted=False, perspective=False):
@@ -155,7 +155,7 @@ def test_projection_weight_rules_and_batch_size():
 def test_native_segments_and_reducer_share_geometry(monkeypatch):
     from native_helpers import require_native
 
-    from pynbodyext.plot.volume import transfer
+    from pynbodyext.imaging.volume import transfer
 
     require_native()
     calls = []

@@ -1,7 +1,9 @@
 # Maintaining plots
 
-[Simplified Chinese](AGENTS.zh-CN.md) · [Package guidelines](../AGENTS.md) · [Image operations](image/AGENTS.md)
+[简体中文](AGENTS.zh-CN.md) · [Parent](../AGENTS.md) · [Usage](README.md) · [Image display](image/AGENTS.md) · [Numerical imaging](../imaging/AGENTS.md)
 
-- [Merger tree layout](merger_tree.py) uses the read-only protocol for nodes, progenitors and main branches. [SubLink](../sublink.py) owns topology validation and pointer resolution. Keep traversal iterative so a branch can exceed the Python recursion limit.
-- Finish layout before drawing. Reuse the caller's `ax` when supplied. Importing the layout function must leave `pyplot`, calculators and the database unloaded.
-- [Layout and drawing tests](../../tests/test_plot_merger_tree.py) cover snapshot jumps, missing subtrees and edge order. [Runtime annotations](../../tests/test_galaxy_runtime_hints.py) exercise lazy imports in a fresh process.
+- Follow [ADR-056](../../docs/adr/0056-simulation-imaging-and-figures.md). Draw measured values without runtime imports of `calculate` or `viz`. [The adapter](_adapters.py) receives explicit display requests from `imaging._display`. [Camera-aware layers](../viz/layers.py) remain in `viz`.
+- [Layout](panels/layout.py) separates panel IDs and fields. Check [scale groups](panels/scales.py) and unit conversions before drawing. Reuse provided axes, preserve explicit limits and labels, and attach each bar to its group's artist.
+- [Layers](panels/layers.py) and [insets](panels/insets.py) use registered geometry and reuse measured pixels. Keep parent detector coordinates separate from inset axes fractions and local subview coordinates. Check [panels](../../tests/test_plot_panels.py) and [camera integration](../../tests/test_viz_panels.py).
+- [Merger tree layout](merger_tree.py) uses the read-only node, progenitor and main branch protocol. [SubLink](../sublink.py) owns topology and pointers. Keep traversal iterative. Compute layout before drawing and reuse the caller's `ax`.
+- Importing tree layout must leave pyplot, calculators and the database unloaded. Run [tree tests](../../tests/test_plot_merger_tree.py) for snapshot jumps, missing subtrees and edge order, and [runtime annotation tests](../../tests/test_galaxy_runtime_hints.py) for lazy imports.

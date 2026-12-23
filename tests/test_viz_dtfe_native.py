@@ -35,7 +35,7 @@ def test_optional_locator_numerical_parity(monkeypatch):
     require_native()
     from test_viz_dtfe import dense
 
-    from pynbodyext.plot.volume import _dtfe
+    from pynbodyext.imaging.volume import _dtfe
 
     rng = np.random.default_rng(904)
     sites = rng.random((50, 3))

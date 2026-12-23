@@ -1,0 +1,50 @@
+# From numerical fields to images
+
+[简体中文](README.zh-CN.md) · [Package map](../README.md) · [Figures](../plot/README.md) · [Maintenance](AGENTS.md)
+
+Use `pynbodyext.imaging` for a measured array or a detached volume. To select
+particles, bind a calculator or measure several fields along the same rays,
+start with [viz](../viz/README.md). A scalar image is an
+[ImageData](image/data.py). Read `image.data[y, x]` for values and keep the
+image object for bin edges, axis and value units, labels and processing history.
+
+| Starting point | Obtain an image |
+| --- | --- |
+| A two-dimensional [bin result](../calculate/bins/README.md) | `bins["mass.sum"].image` transposes the typed grid once. A non-spatial axis may describe a quantity such as temperature. |
+| A live spatial bin result with uniform axes | `bins.sph_render(wrap=False)["mass.density"].image` uses the selected particles and smoothing kernels. Set wrapping for your domain. A 2-D SPH projection has no camera depth cut. |
+| An array in row and column order | `from pynbodyext.imaging.image import ImageData`, then `ImageData(array, extent=(xmin, xmax, ymin, ymax))`. Use `x_edges` and `y_edges` for uneven bins. |
+| A Cartesian or Voronoi volume | Specify a [Camera](../util/camera.py) and a field statistic. For several outputs use `viz.scene(volume).observe(request)`. Keep the observation for camera registration. |
+
+## A column density with known path lengths
+
+This orthographic camera spans 4 × 2 kpc and samples 8 × 4 pixels. Each ray
+crosses two cells for 1 kpc each. The column density is 5 solar masses per
+square kpc at every pixel. The PSF produces a separate image.
+
+```python
+import numpy as np
+from pynbody.array import SimArray
+from pynbodyext.imaging.volume import Camera, VoronoiVolume
+
+gas = VoronoiVolume(
+    [[0, 0, -0.5], [0, 0, 0.5]],
+    rho=SimArray([2.0, 3.0], "Msol kpc^-3"),
+)
+camera = Camera((0, 0, 0), (0, 0, 1), (4, 2), 2, (8, 4))
+column = gas.project(camera, field="rho", statistic="integral")
+assert column.data.shape == (4, 8)
+np.testing.assert_allclose(column.data, 5.0)
+np.testing.assert_allclose(column.pixel_size, (0.5, 0.5))
+blurred = column.psf(fwhm="1 kpc")
+```
+
+The camera takes `(nx, ny)`. Array shape and pixel size follow `(ny, nx)` and
+`(dy, dx)`. The detector spacing is independent of the output figure's DPI.
+On uneven grids, use the individual edges. With no edges the pixel centres are
+`i + 0.5` and the drawing spans `[0, nx] × [0, ny]`.
+
+## Next steps
+
+- [Image operations](../plot/image/README.md) cover smoothing, noise, adaptive bins, morphology and custom operations. `image.display.normalize()` also works without loading Matplotlib.
+- [Volume rendering](../../docs/volume_rendering.md), [time sequences](../../docs/evolving_volumes.md) and [stellar emission](../../docs/conservative_starlight.md) cover ordered transfer and linear colour bands. A named transfer colour requests Matplotlib colour lookup. Stored RGB triples replay numerically.
+- [Draw a figure](../plot/README.md) with `column.display.draw()` or `plot.panels.draw`. Plotting and numerical imports expose the same `ImageData` class. For internal imports, the numerical modules now live in `imaging.image` and `imaging.volume`.

@@ -14,9 +14,9 @@ import numpy as np
 from pynbodyext.calculate import Observation, View, VolumeData
 from pynbodyext.calculate.store import RecordRef
 from pynbodyext.calculate.study.table import SavedResultRef
-from pynbodyext.plot.image import ImageData  # noqa: TC001 - public annotations
-from pynbodyext.plot.volume import Camera, CameraPath, JointScene, VoronoiVolume
-from pynbodyext.plot.volume.multiband import _number
+from pynbodyext.imaging.image import ImageData  # noqa: TC001 - public annotations
+from pynbodyext.imaging.volume import Camera, CameraPath, JointScene, VoronoiVolume
+from pynbodyext.imaging.volume.multiband import _number
 from pynbodyext.util._integers import as_integer
 
 from . import _navigation as nav

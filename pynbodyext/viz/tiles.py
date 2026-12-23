@@ -15,10 +15,10 @@ from pynbody import units
 
 from pynbodyext.calculate import Observation, View, VolumeData
 from pynbodyext.calculate.store import ExternalFileRef
-from pynbodyext.plot.image import ImageData  # noqa: TC001 - public annotations
-from pynbodyext.plot.volume import Camera, JointScene, RenderResult, StellarLayer, VoronoiVolume
-from pynbodyext.plot.volume.render import _detector_image
-from pynbodyext.plot.volume.stars import _Sources
+from pynbodyext.imaging.image import ImageData  # noqa: TC001 - public annotations
+from pynbodyext.imaging.volume import Camera, JointScene, RenderResult, StellarLayer, VoronoiVolume
+from pynbodyext.imaging.volume.render import _detector_image
+from pynbodyext.imaging.volume.stars import _Sources
 from pynbodyext.util._integers import is_integer
 from pynbodyext.util.arrays import unit_label_for_storage
 

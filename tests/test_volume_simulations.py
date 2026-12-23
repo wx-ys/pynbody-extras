@@ -5,7 +5,7 @@ import pynbody
 import pytest
 
 from pynbodyext.calculate import Bin1D
-from pynbodyext.plot.volume import Camera, TransferFunction
+from pynbodyext.imaging.volume import Camera, TransferFunction
 
 
 @pytest.mark.data

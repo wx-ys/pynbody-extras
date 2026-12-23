@@ -5,6 +5,8 @@
 `pynbodyext` extends [pynbody](https://github.com/pynbody/pynbody) with composable
 calculators, binned profiles and ready-to-publish 2-D maps.
 Explore [simulation scenes, camera observations and large arrays](pynbodyext/viz/README.md) with `pynbodyext.viz`.
+Use [numerical imaging](pynbodyext/imaging/README.md) to get an array or
+[Matplotlib panels](docs/observation_panels.md) to compare maps, group colour bars and zoom.
 [Rotate a synthetic disc and replay a velocity map](docs/interactive_observations.md) without a snapshot.
 
 **Note: This project is under active development. Feedback and contributions are welcome!**
@@ -255,7 +257,7 @@ For a segmented galaxy image, supply linear flux per pixel. Set
 
 ```python
 import numpy as np
-from pynbodyext.plot.image import ImageData
+from pynbodyext.imaging.image import ImageData
 
 image = ImageData(np.array([[1, 0], [0, 3]]))
 segment = np.ones(image.shape, dtype=bool)

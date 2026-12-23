@@ -7,7 +7,7 @@ import pytest
 from pynbody.array import SimArray
 
 from pynbodyext import viz
-from pynbodyext.plot.volume import transfer
+from pynbodyext.imaging.volume import transfer
 
 
 def camera():
@@ -215,7 +215,7 @@ def test_leaf_quantiles_clipped_empty_and_missing(fallback, monkeypatch):
 @pytest.mark.parametrize("sign", [-1, 1])
 @pytest.mark.parametrize("fallback", [True, False])
 def test_limiter_atoms_and_shared_percentile_order(monkeypatch, sign, fallback):
-    from pynbodyext.plot.volume import _distribution
+    from pynbodyext.imaging.volume import _distribution
 
     if fallback:
         monkeypatch.setattr(transfer, "_volume_kernel", lambda name: None)

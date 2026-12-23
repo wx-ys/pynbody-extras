@@ -5,7 +5,7 @@ import pytest
 from pynbody.array import SimArray
 
 from pynbodyext.calculate import VolumeData
-from pynbodyext.plot.volume import Camera, CameraPath, TransferFunction, VoronoiVolume
+from pynbodyext.imaging.volume import Camera, CameraPath, TransferFunction, VoronoiVolume
 
 
 def _view():

@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from matplotlib.axes import Axes
     from matplotlib.lines import Line2D
 
-    from pynbodyext.plot.image.data import ImageData
+    from pynbodyext.imaging.image.data import ImageData
 
     from .archive import SavedBins
     from .result import BinNDResult
@@ -309,7 +309,7 @@ class BinsArray(_ArrayBase):
         return ProfileData.from_columns(grid, {self.name or "value": self})
 
     def _image(self) -> ImageData:
-        """This query as an image, ready for :mod:`pynbodyext.plot.image`.
+        """This query as an image, ready for :mod:`pynbodyext.imaging.image`.
 
         The values are laid out ``(x, y)`` here and transposed into the image
         convention of rows ``= y``, columns ``= x``, carrying the bin edges, units
@@ -318,7 +318,7 @@ class BinsArray(_ArrayBase):
             bins2d["mass.sum"].image.display.imshow(colorbar=True)
             bins2d["vz.mean"].image.display.contour(ax=ax, levels=[-100, 0, 100])
 
-        The drawing itself lives in :mod:`pynbodyext.plot.image`, which is imported
+        The drawing itself lives in :mod:`pynbodyext.imaging.image`, which is imported
         lazily so that the calculator layer needs no matplotlib to run.
 
         Returns

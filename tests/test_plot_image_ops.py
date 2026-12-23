@@ -6,9 +6,9 @@ import numpy as np
 import pytest
 
 from pynbodyext.plot.image import OPERATIONS, ImageData, ImageOps, register_ops
-from pynbodyext.plot.image._arrays import value_limits
-from pynbodyext.plot.image.adaptive import AdaptiveMap
-from pynbodyext.plot.image.ops import ImageDataView
+from pynbodyext.imaging.image._arrays import value_limits
+from pynbodyext.imaging.image.adaptive import AdaptiveMap
+from pynbodyext.imaging.image.ops import ImageDataView
 
 #: Everything a view re-exposes from the image it is a view of.
 FORWARDED = (

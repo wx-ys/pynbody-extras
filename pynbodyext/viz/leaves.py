@@ -7,11 +7,11 @@ import numpy as np
 from pynbody.array import SimArray
 
 from pynbodyext.calculate import Observation, View
-from pynbodyext.plot.image import ImageData
-from pynbodyext.plot.volume import Camera, RenderResult, TransferFunction
-from pynbodyext.plot.volume._observation import observe
-from pynbodyext.plot.volume.render import _check_batch_size, _Segments
-from pynbodyext.plot.volume.transfer import _volume_kernel
+from pynbodyext.imaging.image import ImageData
+from pynbodyext.imaging.volume import Camera, RenderResult, TransferFunction
+from pynbodyext.imaging.volume._observation import observe
+from pynbodyext.imaging.volume.render import _check_batch_size, _Segments
+from pynbodyext.imaging.volume.transfer import _volume_kernel
 from pynbodyext.properties import leaf_grid
 from pynbodyext.util.arrays import lengths_in_kpc
 

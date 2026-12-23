@@ -15,20 +15,21 @@ from pynbodyext.util.voronoi import prepare_sites, scalar_column
 from .images import image_type  # noqa: F401 - resolve deferred image annotations
 
 if TYPE_CHECKING:
-    from pynbodyext.plot.image import ImageData
-    from pynbodyext.plot.volume import RenderResult, StellarLayer, TransferFunction, VoronoiVolume
+    from pynbodyext.imaging.image import ImageData
+    from pynbodyext.imaging.volume import RenderResult, StellarLayer, TransferFunction, VoronoiVolume
 else:
     from typing import ForwardRef
 
     ImageData = ForwardRef("image_type()")
-    VoronoiVolume = ForwardRef("_volume_plot().VoronoiVolume")
-    RenderResult = ForwardRef("_volume_plot().RenderResult")
-    StellarLayer = ForwardRef("_volume_plot().StellarLayer")
-    TransferFunction = ForwardRef("_volume_plot().TransferFunction")
+    VoronoiVolume = ForwardRef("_volume_backend().VoronoiVolume")
+    RenderResult = ForwardRef("_volume_backend().RenderResult")
+    StellarLayer = ForwardRef("_volume_backend().StellarLayer")
+    TransferFunction = ForwardRef("_volume_backend().TransferFunction")
 
 
-def _volume_plot() -> Any:
-    from pynbodyext.plot import volume
+def _volume_backend() -> Any:
+    """Resolve the numerical volume API for records, Posts and recipe replay on demand."""
+    from pynbodyext.imaging import volume
 
     return volume
 
@@ -81,7 +82,7 @@ class VoronoiData(Measurement):
     def scene(self) -> VoronoiVolume:
         """Build a reusable scene, keeping the spatial index outside the measurement."""
         fields = {k: v for k, v in self.items() if k not in ("sites", "boxsize")}
-        return _volume_plot().VoronoiVolume(self.sites, boxsize=self.boxsize, **fields)
+        return _volume_backend().VoronoiVolume(self.sites, boxsize=self.boxsize, **fields)
 
     def project(
         self,

@@ -17,7 +17,7 @@ from matplotlib import get_data_path
 from PIL import Image, ImageDraw, ImageFont
 from pynbody.array import SimArray
 
-from pynbodyext.plot.volume import (
+from pynbodyext.imaging.volume import (
     Camera,
     EvolutionFrame,
     JointScene,

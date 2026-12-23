@@ -14,7 +14,7 @@ from pynbodyext import viz
 from pynbodyext.calculate import Bin1D, Bin3D, InMemoryResultStore, RecordRef, VolumeData, VoronoiData
 from pynbodyext.calculate.store import ExternalFileRef, ValueCodec
 from pynbodyext.plot.image import ImageData
-from pynbodyext.plot.volume import Camera, CameraPath, EvolutionFrame, MultibandImage, TransferFunction
+from pynbodyext.imaging.volume import Camera, CameraPath, EvolutionFrame, MultibandImage, TransferFunction
 from pynbodyext.properties import VoronoiMeasurement, read_fields
 
 

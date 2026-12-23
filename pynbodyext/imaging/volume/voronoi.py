@@ -8,7 +8,7 @@ import numpy as np
 from pynbody import units
 from pynbody.array import SimArray
 
-from pynbodyext.plot.image import ImageData
+from pynbodyext.imaging.image import ImageData
 from pynbodyext.util.arrays import lengths_in_kpc
 from pynbodyext.util.camera import Camera
 from pynbodyext.util.voronoi import VoronoiIndex, scalar_column

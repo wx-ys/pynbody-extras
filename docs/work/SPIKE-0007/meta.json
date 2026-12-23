@@ -1,0 +1,28 @@
+{
+  "id": "SPIKE-0007",
+  "type": "spike",
+  "status": "review",
+  "title_en": "Separate simulation imaging from Matplotlib figures",
+  "title_zh": "分离模拟成像与 Matplotlib 绘图",
+  "owner": "",
+  "issue": 118,
+  "created": "2026-12-23",
+  "updated": "2026-12-23",
+  "completed": null,
+  "resolution": null,
+  "pr": 119,
+  "related": [
+    "FEAT-0044",
+    "FEAT-0056",
+    "FEAT-0062",
+    "FEAT-0065",
+    "FEAT-0066",
+    "FEAT-0067",
+    "TASK-0015",
+    "FEAT-0068"
+  ],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

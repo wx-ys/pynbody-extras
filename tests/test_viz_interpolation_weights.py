@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from native_helpers import require_native
 
-from pynbodyext.plot.volume import transfer
+from pynbodyext.imaging.volume import transfer
 
 
 @pytest.fixture(params=["numpy", "native"])
@@ -17,7 +17,7 @@ def weights(request, monkeypatch):
 
         assert callable(_native.viz_sample_weights)
         assert callable(_native.viz_weight_support)
-    from pynbodyext.plot.volume import _interpolation_weights
+    from pynbodyext.imaging.volume import _interpolation_weights
 
     return _interpolation_weights
 

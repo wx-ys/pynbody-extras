@@ -8,7 +8,7 @@ from pynbody.array import SimArray
 from pynbodyext.calculate import CalculatorBase, InMemoryResultStore, VoronoiData
 from pynbodyext.calculate.store.codec import ValueCodec
 from pynbodyext.filters import FamilyFilter
-from pynbodyext.plot.volume import Camera, TransferFunction, VoronoiVolume
+from pynbodyext.imaging.volume import Camera, TransferFunction, VoronoiVolume
 from pynbodyext.properties import VoronoiMeasurement
 
 

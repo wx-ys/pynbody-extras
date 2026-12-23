@@ -10,8 +10,8 @@ from pynbody.array import SimArray
 
 from pynbodyext import properties
 from pynbodyext.calculate import view
-from pynbodyext.plot.image import ImageData
-from pynbodyext.plot.volume import Camera, VoronoiVolume
+from pynbodyext.imaging.image import ImageData
+from pynbodyext.imaging.volume import Camera, VoronoiVolume
 from pynbodyext.util.arrays import array_unit_source, scalar_in_units
 
 

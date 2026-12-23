@@ -2,7 +2,7 @@
 
 ``Any`` in a signature tells a reader and a type checker nothing: it silences the
 checker instead of describing the argument.  The layer has its own vocabulary for
-what it accepts — an :class:`~pynbodyext.plot.image.data.ImageData`, a
+what it accepts — an :class:`~pynbodyext.imaging.image.data.ImageData`, a
 ``BinsArray``, a plain array (``MapLike``/``MaskLike``), a kernel width, the artist
 a drawing method returns — so the annotations use it, and these tests keep them
 from drifting back to ``Any``.
@@ -31,15 +31,16 @@ from matplotlib.collections import PathCollection
 
 from pynbodyext.calculate.bins.arrays import BinsArray
 from pynbodyext.calculate.bins.plot import BinPlotMixin
-from pynbodyext.plot.image import ImageData, adaptive, cmaps, compose, data, display, noise, ops, psf, smooth
-from pynbodyext.plot.image import add_colorbar
+from pynbodyext.imaging import _display
+from pynbodyext.imaging.image import adaptive, data, noise, ops, psf, smooth
+from pynbodyext.imaging.image.adaptive import AdaptiveMap
+from pynbodyext.imaging.image.ops import ImageOp
+from pynbodyext.plot.image import ImageData, add_colorbar, cmaps, compose, display
 from pynbodyext.plot.image._types import resolve_type_hints
-from pynbodyext.plot.image.adaptive import AdaptiveMap
 from pynbodyext.plot.image.compose import MapStyle
-from pynbodyext.plot.image.ops import ImageOp
 
 #: Modules whose public functions and classes make up the image layer.
-MODULES = (display, cmaps, compose, data, ops, adaptive, noise, psf, smooth)
+MODULES = (_display, display, cmaps, compose, data, ops, adaptive, noise, psf, smooth)
 
 #: Classes whose fields are user-facing arguments too.
 ANNOTATED_CLASSES = (ImageData, ImageOp, MapStyle, AdaptiveMap)

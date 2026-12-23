@@ -8,7 +8,7 @@ from pynbody import units
 from pynbody.analysis import cosmology, luminosity
 from pynbody.array import SimArray
 
-from pynbodyext.plot.volume.populations import population_rgb
+from pynbodyext.imaging.volume.populations import population_rgb
 
 # A 0 AB mag source at 10 pc, in erg/s/Hz.
 L0 = 4 * np.pi * units.Unit("10 pc").ratio("cm") ** 2 * 3631e-23

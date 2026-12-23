@@ -35,7 +35,7 @@ def mesh():
 @pytest.mark.parametrize("fallback", [False, True])
 def test_project_before_reducing_with_one_walk(monkeypatch, fallback):
     if fallback:
-        monkeypatch.setattr("pynbodyext.plot.volume.transfer._volume_kernel", lambda name: None)
+        monkeypatch.setattr("pynbodyext.imaging.volume.transfer._volume_kernel", lambda name: None)
     gas = mesh()
     calls = []
     trace = gas._trace

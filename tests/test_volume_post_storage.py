@@ -5,7 +5,7 @@ import pytest
 
 from pynbodyext.calculate.store.codec import ValueCodec
 from pynbodyext.plot.image import ImageData
-from pynbodyext.plot.volume import MultibandImage
+from pynbodyext.imaging.volume import MultibandImage
 
 
 def test_ordered_bands_are_portable_and_continue_through_image_post():

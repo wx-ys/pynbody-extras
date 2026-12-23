@@ -5,7 +5,7 @@ import pytest
 from native_helpers import require_native
 from pynbody.array import SimArray
 
-from pynbodyext.plot.volume import TransferFunction, transfer
+from pynbodyext.imaging.volume import TransferFunction, transfer
 
 
 @pytest.mark.parametrize("scalar", [np.float32, np.int64, np.uint32])

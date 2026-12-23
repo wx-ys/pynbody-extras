@@ -21,7 +21,7 @@ def workloads(snapshot):
     from examples.evolve_volume import fixed_camera, transfer_function
     from examples.render_stellar_dust import KAPPA, load_population_scene
     from examples.render_volume import build_scene, velocity_transfer
-    from pynbodyext.plot.volume import StellarLayer, TransferFunction, VoronoiVolume
+    from pynbodyext.imaging.volume import StellarLayer, TransferFunction, VoronoiVolume
 
     grid, aligned, _ = build_scene(snapshot, resolution=(96, 64, 48))
     velocity = velocity_transfer(0.45)
@@ -70,7 +70,7 @@ def compare(result, reference):
 
 def measure(name, call, repeats):
     """Probe successful dispatch during warmup and alternate the order of timed pairs."""
-    from pynbodyext.plot.volume import transfer
+    from pynbodyext.imaging.volume import transfer
 
     lookup = transfer._volume_kernel
     used = set()
@@ -130,7 +130,7 @@ def main() -> None:
         os.environ[key] = "1"
     required = (*KERNELS, "volume_composite", "VoronoiIndex")
     load_source(Path.cwd(), required)
-    from pynbodyext.plot.volume import transfer
+    from pynbodyext.imaging.volume import transfer
 
     if any(transfer._volume_kernel(key) is None for key in required):
         parser.error("Rebuild pynbodyext-core with the current volume kernels")

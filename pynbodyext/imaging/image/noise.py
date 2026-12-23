@@ -12,7 +12,7 @@ Two models, both seeded so a figure can be reproduced:
 
 Both leave non-finite pixels alone and honour a ``mask`` (``True`` = observed), and
 both accept anything the rest of the layer accepts as a map — a plain array, an
-:class:`~pynbodyext.plot.image.data.ImageData`, or a binned array::
+:class:`~pynbodyext.imaging.image.data.ImageData`, or a binned array::
 
     image.process.noise.gaussian(snr=20, rng=0)
     image.process.noise.poisson(exposure=0.5, background=2.0, rng=1)
@@ -197,7 +197,7 @@ class NoiseOps(ImageOps):
         --------
         poisson :
             Counting noise, for a map of expected counts.
-        :func:`~pynbodyext.plot.image.noise.add_noise` :
+        :func:`~pynbodyext.imaging.image.noise.add_noise` :
             The array-level form.
         """
         noisy = add_noise(self.data, sigma=sigma, snr=snr, mask=mask, rng=rng)
@@ -239,7 +239,7 @@ class NoiseOps(ImageOps):
 
         See Also
         --------
-        :func:`~pynbodyext.plot.image.noise.add_poisson_noise` :
+        :func:`~pynbodyext.imaging.image.noise.add_poisson_noise` :
             The array-level form.
         """
         noisy = add_poisson_noise(self.data, exposure=exposure, background=background, mask=mask, rng=rng)

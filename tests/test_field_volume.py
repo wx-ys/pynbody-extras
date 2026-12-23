@@ -108,7 +108,7 @@ def test_scalar_projection(gas):
 
 
 def test_render_stored_volume(gas):
-    from pynbodyext.plot.volume import RenderResult, TransferFunction
+    from pynbodyext.imaging.volume import RenderResult, TransferFunction
 
     assert get_type_hints(VolumeData.render)["return"] is RenderResult
     volume = bins()["temp.mean"].volume(gas)

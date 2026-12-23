@@ -13,9 +13,9 @@ Notes a reader will want:
   (and hosts the compiled ``_native`` module), and ``gravity`` and
   ``bins`` reach into it for the extension — so it belongs underneath them.  The
   calculation package exposes its own public API from its __init__.
-- **``plot`` is low too.**  The image layer is generic 2-D-array work: it
-  takes plain arrays, and the binning layer is one of its callers.  It names the
-  calculator layer only under ``TYPE_CHECKING``, which this test does not count.
+- **``imaging`` and ``plot`` sit below ``calculate``.**  Measured images and
+  numerical kernels can be used independently of drawing. Neither package
+  can import calculators at runtime.
 - **Imports inside a layer** may form cycles through deferred calls. The
   explicit startup graph must remain acyclic even within a layer.
 - **Function-local imports are still imports.**  Reaching upward "only when called"
@@ -23,7 +23,7 @@ Notes a reader will want:
   upper one, move the module down (that is why ``plot`` sits below ``calculate``) or
   register a hook the way ``calculate/interfaces.py`` does.
 
-Only the two lazy package exports have ADR-backed upward edges.
+Only the two lazy package exports and ADR-056's display adapter may reach up.
 """
 
 from __future__ import annotations
@@ -44,6 +44,7 @@ _LAYERS = {
     "pynbodyext._mypy_plugin": "root",
     "pynbodyext._native": "root",
     "pynbodyext.util": "util",
+    "pynbodyext.imaging": "imaging",
     "pynbodyext.plot": "plot",
     "pynbodyext.gravity": "gravity",
     "pynbodyext._sublink_io": "sublink",
@@ -92,10 +93,19 @@ def test_every_import_in_the_package_points_downwards() -> None:
             # ADR-020 and ADR-021 permit these lazy public exports.
             if importer == "pynbodyext" and module in LAZY_EXPORTS.values():
                 continue
+            if (importer, module) == ("pynbodyext.imaging._display", "pynbodyext.plot._adapters"):
+                assert module not in _package_graph(True)[importer]
+                continue
             if _ORDER.index(target) > _ORDER.index(source):
                 violations.append(f"{importer} ({source}) -> {module} ({target})")
 
     assert violations == []
+
+
+def test_imaging_delegates_all_matplotlib_calls_to_plot():
+    for source, imports in _importers().items():
+        if _layer_of(source) == "imaging":
+            assert not any(module.partition(".")[0] == "matplotlib" for module in imports), source
 
 
 def test_every_module_belongs_to_a_declared_layer() -> None:
@@ -244,7 +254,7 @@ def test_deferred_cycles_do_not_spread():
     # participants, so a new shortcut inside an existing group needs review.
     # Remove the corresponding entries in the commit that breaks a cycle.
     known = {
-        "calculate.nodes": {
+        "calculate.nodes.": {
             "base": "declarative mixins",
             "declarative": "base",
             "expr": "base properties",
@@ -254,28 +264,36 @@ def test_deferred_cycles_do_not_spread():
             "recipes": "base",
             "runtime_base": "base",
         },
-        "database": {
+        "database.": {
             "catalogues": "objects",
             "member_storage": "members objects",
             "members": "member_storage objects result_queries",
             "objects": "catalogues members",
             "result_queries": "catalogues member_storage members objects",
         },
-        "plot.image": {
-            "_arrays": "data",
-            "adaptive": "_arrays data display ops",
-            "cmaps": "smooth",
-            "compose": "_arrays cmaps display ops smooth",
-            "data": "_arrays display ops",
-            "display": "_arrays cmaps ops smooth",
-            "noise": "_arrays ops",
-            "ops": "_arrays adaptive compose noise psf smooth",
-            "psf": "_arrays ops",
-            "smooth": "_arrays ops",
+        # ADR-056. The explicit display adapter is the sole upward edge.
+        "": {
+            "imaging._display": "imaging.image.ops imaging.image.smooth plot._adapters",
+            "imaging.image._arrays": "imaging.image.data",
+            "imaging.image.adaptive": "imaging.image._arrays imaging.image.data imaging.image.ops",
+            "imaging.image.data": "imaging._display imaging.image._arrays imaging.image.ops",
+            "imaging.image.noise": "imaging.image._arrays imaging.image.ops",
+            "imaging.image.ops": (
+                "imaging._display imaging.image._arrays imaging.image.adaptive imaging.image.noise "
+                "imaging.image.psf imaging.image.smooth"
+            ),
+            "imaging.image.psf": "imaging.image._arrays imaging.image.ops",
+            "imaging.image.smooth": "imaging.image._arrays imaging.image.ops",
+            "plot._adapters": "plot.image.cmaps plot.image.compose plot.image.display",
+            "plot.image.cmaps": "imaging.image.smooth",
+            "plot.image.compose": (
+                "imaging.image._arrays imaging.image.ops imaging.image.smooth plot.image.cmaps plot.image.display"
+            ),
+            "plot.image.display": "imaging._display imaging.image._arrays plot.image.cmaps",
         },
     }
     inventory = {
-        (f"pynbodyext.{prefix}.{source}", f"pynbodyext.{prefix}.{target}")
+        (f"pynbodyext.{prefix}{source}", f"pynbodyext.{prefix}{target}")
         for prefix, imports in known.items()
         for source, targets in imports.items()
         for target in targets.split()

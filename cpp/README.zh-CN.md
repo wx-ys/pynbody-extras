@@ -16,20 +16,20 @@ Python 负责粒子选择、单位换算和配方定义，C++ 处理数值数组
 | 求普通分箱的分位数 | [measurements/percentile.cpp](measurements/percentile.cpp) | [_query_engines.py](../pynbodyext/calculate/bins/_query_engines.py) | [分位数](../tests/test_bin_native_percentiles.py) |
 | 选择椭球壳成员 | [measurements/ellipsoid.cpp](measurements/ellipsoid.cpp) | [shape.py](../pynbodyext/properties/shape.py) | [壳层成员](../tests/test_ellipsoid_native.py) |
 | 投影笛卡尔网格和光锥壳层 | [measurements/grid_projection.cpp](measurements/grid_projection.cpp) | [grid_rays.py](../pynbodyext/properties/grid_rays.py) | [射线](../tests/test_grid_projection_native.py)、[光锥](../tests/test_lightcone_native.py) |
-| 追踪笛卡尔单元与有序合成发射量 | [穿格](measurements/grid_projection.cpp)、[合成](measurements/volume.cpp) | [渲染](../pynbodyext/plot/volume/render.py)、[传递](../pynbodyext/plot/volume/transfer.py) | [原生结果对照](../tests/test_volume_native.py) |
+| 追踪笛卡尔单元与有序合成发射量 | [穿格](measurements/grid_projection.cpp)、[合成](measurements/volume.cpp) | [渲染](../pynbodyext/imaging/volume/render.py)、[传递](../pynbodyext/imaging/volume/transfer.py) | [原生结果对照](../tests/test_volume_native.py) |
 | 按相机射线顺序追踪自适应叶单元 | [穿越叶网格](measurements/grid_projection.cpp) | [叶网格体数据](../pynbodyext/viz/leaves.py) | [周期与有限路径](../tests/test_leaf_native.py) |
 | 平滑笛卡尔场并沿物理轴求导 | [可分离高斯与有限差分](measurements/volume_ops.cpp) | [体操作](../pynbodyext/calculate/bins/_volume_ops.py) | [参考实现对照](../tests/test_volume_grid_ops.py)、[原生输入](../tests/test_volume_grid_ops_native.py) |
-| 比较两个线性波段或拉伸三个通道 | [比值、色差与 RGB](measurements/multiband.cpp) | [MultibandImage](../pynbodyext/plot/volume/multiband.py) | [原生结果对照](../tests/test_volume_multiband_native.py) |
+| 比较两个线性波段或拉伸三个通道 | [比值、色差与 RGB](measurements/multiband.cpp) | [MultibandImage](../pynbodyext/imaging/volume/multiband.py) | [原生结果对照](../tests/test_volume_multiband_native.py) |
 | 非连续数组换算单位并应用遮罩 | [数组转换](measurements/viz_arrays.cpp) | [图像和网格输入](../pynbodyext/calculate/bins/_viz_arrays.py) | [原生结果对照](../tests/test_viz_array_native.py) |
 | 生成全景和等立体角鱼眼射线 | [探测器方向](measurements/wide_camera.cpp) | [相机](../pynbodyext/util/camera.py) | [射线对照](../tests/test_viz_wide_native.py) |
 | 查找网格轮廓并插值点采样 | [网格诊断](measurements/mesh_diagnostics.cpp) | [切片和剖面](../pynbodyext/viz/diagnostics.py) | [参数与结果验证](../tests/test_viz_diagnostics_native.py) |
-| 计算 Sibson 重叠体积及 Delaunay 四面体定位 | [Voronoi 单元](measurements/voronoi.cpp)、[四面体定位](measurements/dtfe.cpp) | [Sibson](../pynbodyext/plot/volume/_sibson.py)、[DTFE](../pynbodyext/plot/volume/_dtfe.py) | [单元重叠](../tests/test_viz_sibson_native.py)、[重心坐标](../tests/test_viz_dtfe_native.py) |
-| 稀疏行插值与源点支撑体积积分 | [权重归约](measurements/interpolation.cpp) | [守恒重映射](../pynbodyext/plot/volume/interpolation.py) | [稀疏输入](../tests/test_viz_interpolation_weights.py)、[质量和重放](../tests/test_viz_interpolation.py) |
-| 同一批射线分段上同时累积多个投影 | [多量归约](measurements/observation.cpp) | [数值适配](../pynbodyext/plot/volume/_reduce.py) | [原生边界](../tests/test_viz_reduce_native.py)、[共用射线](../tests/test_viz_shared_rays.py) |
-| 共用端点排序并计算射线分位数 | [累计光程逆分布](measurements/ray_percentiles.cpp) | [分布归约](../pynbodyext/plot/volume/_distribution.py) | [视线查询](../tests/test_sightline_queries.py)、[精度](../tests/test_ray_percentiles_precision.py) |
+| 计算 Sibson 重叠体积及 Delaunay 四面体定位 | [Voronoi 单元](measurements/voronoi.cpp)、[四面体定位](measurements/dtfe.cpp) | [Sibson](../pynbodyext/imaging/volume/_sibson.py)、[DTFE](../pynbodyext/imaging/volume/_dtfe.py) | [单元重叠](../tests/test_viz_sibson_native.py)、[重心坐标](../tests/test_viz_dtfe_native.py) |
+| 稀疏行插值与源点支撑体积积分 | [权重归约](measurements/interpolation.cpp) | [守恒重映射](../pynbodyext/imaging/volume/interpolation.py) | [稀疏输入](../tests/test_viz_interpolation_weights.py)、[质量和重放](../tests/test_viz_interpolation.py) |
+| 同一批射线分段上同时累积多个投影 | [多量归约](measurements/observation.cpp) | [数值适配](../pynbodyext/imaging/volume/_reduce.py) | [原生边界](../tests/test_viz_reduce_native.py)、[共用射线](../tests/test_viz_shared_rays.py) |
+| 共用端点排序并计算射线分位数 | [累计光程逆分布](measurements/ray_percentiles.cpp) | [分布归约](../pynbodyext/imaging/volume/_distribution.py) | [视线查询](../tests/test_sightline_queries.py)、[精度](../tests/test_ray_percentiles_precision.py) |
 | 追踪有限及周期 Voronoi 单元 | [最近点穿胞](measurements/voronoi.cpp) | [生成点索引](../pynbodyext/util/voronoi.py) | [结果对照与数组归属](../tests/test_voronoi_native.py) |
-| 定位重建场的采样点并积分 | [中点](measurements/volume.cpp)、[线性采样与积分](measurements/gradient_moments.cpp) | [梯度](../pynbodyext/plot/volume/gradients.py) | [射线](../tests/test_volume_midpoints_native.py)、[加权积分](../tests/test_volume_moments_native.py) |
-| 计算气体传递系数及恒星消光 | [传递](measurements/transfer.cpp)、[星光](measurements/stellar.cpp) | [气体](../pynbodyext/plot/volume/transfer.py)、[恒星](../pynbodyext/plot/volume/stars.py) | [系数](../tests/test_volume_coefficients_native.py)、[前景光深](../tests/test_volume_stars_native.py) |
+| 定位重建场的采样点并积分 | [中点](measurements/volume.cpp)、[线性采样与积分](measurements/gradient_moments.cpp) | [梯度](../pynbodyext/imaging/volume/gradients.py) | [射线](../tests/test_volume_midpoints_native.py)、[加权积分](../tests/test_volume_moments_native.py) |
+| 计算气体传递系数及恒星消光 | [传递](measurements/transfer.cpp)、[星光](measurements/stellar.cpp) | [气体](../pynbodyext/imaging/volume/transfer.py)、[恒星](../pynbodyext/imaging/volume/stars.py) | [系数](../tests/test_volume_coefficients_native.py)、[前景光深](../tests/test_volume_stars_native.py) |
 | 测量 Voronoi 单元的体积、体心与包围半径 | [中垂面裁剪与四面体积分](measurements/voronoi.cpp) | [生成点索引](../pynbodyext/util/voronoi.py) | [解析单元与独立的半空间求交](../tests/test_voronoi_cell_geometry.py) |
 | 积分速度通道 | [measurements/ppv.cpp](measurements/ppv.cpp) | [ppv.py](../pynbodyext/properties/ppv.py) | [PPV](../tests/test_ppv_native.py) |
 | 守恒沉积 SPH 物理量 | [measurements/deposition.cpp](measurements/deposition.cpp) | [_deposition.py](../pynbodyext/calculate/bins/_deposition.py) | [沉积](../tests/test_deposition_native.py) |

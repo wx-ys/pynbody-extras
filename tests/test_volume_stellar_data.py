@@ -5,8 +5,8 @@ import pynbody
 import pytest
 from scipy.spatial import ConvexHull
 
-from pynbodyext.plot.volume import VoronoiVolume
-from pynbodyext.plot.volume.cells import _vertices
+from pynbodyext.imaging.volume import VoronoiVolume
+from pynbodyext.imaging.volume.cells import _vertices
 
 
 @pytest.mark.data

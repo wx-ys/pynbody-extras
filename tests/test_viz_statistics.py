@@ -10,8 +10,8 @@ from pynbody.array import SimArray
 
 from pynbodyext import viz
 from pynbodyext.calculate import Bin1D, CalculatorBase
-from pynbodyext.plot.volume import transfer
-from pynbodyext.plot.volume._reduce import reduce_projections
+from pynbodyext.imaging.volume import transfer
+from pynbodyext.imaging.volume._reduce import reduce_projections
 
 
 def slabs(mesh):

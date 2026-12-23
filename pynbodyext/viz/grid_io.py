@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory, TemporaryFile
 from typing import TYPE_CHECKING, Any, cast
 
 from pynbodyext.calculate.store import ExternalFileRef
-from pynbodyext.plot.volume._mesh_grid import _positive
+from pynbodyext.imaging.volume._mesh_grid import _positive
 from pynbodyext.properties.field_products import _names
 from pynbodyext.properties.products import _blocks, _chunk_size, _layout, _size, _unit_text, _write_layout
 
@@ -19,7 +19,7 @@ from . import scenes
 if TYPE_CHECKING:
     from typing import BinaryIO
 
-    from pynbodyext.plot.volume._mesh_grid import MeshGrid
+    from pynbodyext.imaging.volume._mesh_grid import MeshGrid
 
 
 def _write_blocks(

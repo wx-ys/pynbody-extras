@@ -70,7 +70,8 @@ assert not {"matplotlib.pyplot", "sqlalchemy", "pynbodyext.calculate", "pynbodye
 
 @pytest.mark.parametrize("method", ["gini", "m20"])
 def test_morphology_methods_and_functions_resolve_inner_image_types(method):
-    from pynbodyext.plot.image import ImageData, morphology, resolve_type_hints
+    from pynbodyext.imaging.image import ImageData, morphology
+    from pynbodyext.plot.image import resolve_type_hints
 
     view = morphology.MorphologyOps
     public = getattr(morphology, method)

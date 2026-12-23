@@ -22,6 +22,18 @@ These replace `docs/database_quickstart.py`, `docs/branch_quickstart.py` and
 `docs/galaxy_quickstart.py` in the same order. The assigned memberships and redshifts
 are illustrative.
 
+## Compare two epochs and zoom into one spiral arm
+
+[imaging_panels.py](imaging_panels.py) uses a synthetic gas disc and needs no snapshot.
+`epochs.png` compares surface density and density-weighted line-of-sight velocity
+at two times with one colour bar per column. `zoom.png` compares the original
+250 pc pixels with a new 50 pc sampling of the same 5 kpc square.
+See [panels and registration](../docs/observation_panels.md).
+
+```sh
+uv run --no-sync python examples/imaging_panels.py --output-dir .cache/imaging-panels
+```
+
 ## Compare colours on one spiral disc
 
 With the `image` extra, [compare four density maps](viz_colors.py) at fixed limits alongside velocity and azimuth. The [colour guide](../docs/plot_colors.md) lists sources. Pass `--colors examples/colors.json` to `viz_explore.py` or `viz_arepo.py` to share the [same settings](colors.json).

@@ -3,8 +3,8 @@
 import numpy as np
 import pytest
 
-from pynbodyext.plot.volume import transfer
-from pynbodyext.plot.volume._reduce import reduce_projections
+from pynbodyext.imaging.volume import transfer
+from pynbodyext.imaging.volume._reduce import reduce_projections
 
 
 @pytest.mark.parametrize("cartesian", [True, False])

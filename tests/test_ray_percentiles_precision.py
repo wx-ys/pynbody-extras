@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from native_helpers import require_native
 
-from pynbodyext.plot.volume._distribution import _cdf_inverse
+from pynbodyext.imaging.volume._distribution import _cdf_inverse
 
 
 @pytest.fixture(params=["reference", "native"])

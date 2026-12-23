@@ -35,8 +35,8 @@ from pynbodyext.calculate import (
 )
 from pynbodyext.calculate.bins._viz_arrays import column, unwrapped
 from pynbodyext.calculate.bins.volumes import VoronoiResample, VoronoiResampleFields, _sampled_fields
-from pynbodyext.plot.image import ImageData
-from pynbodyext.plot.volume import (
+from pynbodyext.imaging.image import ImageData
+from pynbodyext.imaging.volume import (
     Camera,
     CameraSample,
     CameraTimeline,
