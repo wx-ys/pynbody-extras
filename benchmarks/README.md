@@ -14,10 +14,35 @@
 | How many rays, bytes and milliseconds does one shared AGORA observation use? | [viz_observations.py](compare/viz_observations.py) |
 | Does sharing SPH neighbourhoods preserve all maps and reduce repeated work? | [sph_fields.py](compare/sph_fields.py) |
 | How much do parallel projections and cached lengths save, and how accurate are zooms? | [sph_render.py](compare/sph_render.py) |
+| How do full scans, event indexing and fused totals compare for centre sampling? | [sph_centre.py](compare/sph_centre.py) |
 | When does WebGPU improve end-to-end preview time and how do pixels differ? | [viz_preview.py](compare/viz_preview.py) with the gpu extra and a working adapter |
 | How well do point interpolators reproduce a known field? | [viz_reconstruction.py](compare/viz_reconstruction.py) checks constants, linear data, periodicity and sampled mass on tiny test meshes. |
 | How much memory does periodic DTFE construction require, and how fast are Sibson queries? | [viz_mesh_scaling.py](compare/viz_mesh_scaling.py) |
 | How do journal modes and transaction sizes affect SQLite? | The [standalone CI script](../scripts/benchmark_sqlite.py) runs with the standard library alone. |
+
+## Compare two-dimensional centre sampling
+
+[Rebuild the native extension](../cpp/README.md) and fix `OMP_NUM_THREADS`. Run each variant in its own
+process to compare peak memory. `scan` forces the full pair scan, `index` allows ordered selection and
+`auto` also allows fused additive reductions.
+
+```sh
+uv run --no-sync python benchmarks/compare/sph_centre.py --case sparse --variant scan --save .cache/sph/scan.npz
+uv run --no-sync python benchmarks/compare/sph_centre.py --case sparse --variant index --compare .cache/sph/scan.npz
+uv run --no-sync python benchmarks/compare/sph_centre.py --case sparse --variant auto --compare .cache/sph/scan.npz
+```
+
+Choose `small`, `sparse`, `dense` or `wide`. To use a complete gas family, replace `--case sparse` in all
+three commands with `--snapshot output/snapdir_099/snap_099 --cache .cache/sph --resolution 1000 --repeats 1`.
+Use the same cache and distinguish preparation from a hit. The default batch measures count, surface
+density and the mass-weighted sum of temperature. Add `--mixed` to all three commands for surface density
+and mass-weighted means of temperature and magnetic field magnitude.
+
+Read setup and fresh-view wall seconds alongside index construction, pair, reduction and fused call timings.
+The component timings omit some filtering, copying and conversion. Check dispatch in the report.
+Small or unsupported workloads can leave `indexed` false or `fused_slabs` zero. Compare field order, names,
+units, extents and raw pixels including NaNs. The default is three repeats. `peak_mib` includes imports,
+input data and verification.
 
 ## Check SPH projections and zooms
 

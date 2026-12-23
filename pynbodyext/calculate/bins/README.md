@@ -162,6 +162,32 @@ Only smoothing lengths go to disk. `cache_hit` reports a verified disk read.
   for an explicit limit. Kernel instances run serially. Default `sampling="center"`
   keeps its original cell-centre sampling and ignores the worker limit.
 
+### Reuse pynbody lengths and trees
+
+For repeated maps of one family in a live snapshot, use the default `gas["smooth"]`.
+If the file lacks the field, pynbody derives and retains it on first access.
+Reading the existing field requires no new preparation or tree. A slice inherits
+its parent neighbourhood. Choose `smooth="kdtree"` to redefine neighbours within
+the selection. This can borrow a tree for that selection and still runs the
+search. Pass the same `prepared` object across grids to reuse that result.
+
+An explicit search preserves the original field and its provenance and restores
+an existing tree smoothing reference so a later `rho` calculation can choose
+compatible neighbours. Disk hits leave the snapshot untouched. First access
+to `rho` can still trigger a search. Avoid concurrent writes to the same tree.
+Refresh stale trees and derived fields after changing positions, box size or
+neighbour count.
+
+### Two-dimensional centre sampling
+
+On suitable grids `sampling="center"` skips particle images that cannot touch
+the current slab, preserving periodic copies and addition order. Query `"count"`,
+`"mass.density"` and `"temp.sum@mass"` together to share kernel weights and
+accumulate directly. Batches with means, dispersions, percentiles, extensions
+or extreme weights keep the pair reduction. Native parallelism follows OpenMP
+and `OMP_NUM_THREADS`. NumPy remains available without the extension.
+See [native implementation](../../../cpp/README.md) and [benchmarks](../../../benchmarks/README.md).
+
 ## Measure and process an image
 
 ```python

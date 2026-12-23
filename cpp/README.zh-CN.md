@@ -13,6 +13,7 @@ Python 负责粒子选择、单位换算和配方定义，C++ 处理数值数组
 | 检查扩展加载 | [bindings/module.cpp](bindings/module.cpp) | [util/deps.py](../pynbodyext/util/deps.py) | [可用性](../tests/test_native_availability.py) |
 | 求引力势或加速度 | [直接求和](gravity/direct.cpp)、[软化核](gravity/kernel.cpp)、[八叉树](gravity/octree.cpp)、[树遍历](gravity/traversal.cpp)、[多极展开](gravity/multipole/) | [快照换算](../pynbodyext/gravity/pyn_gravity.py)、[求解器](../pynbodyext/gravity/base.py) | [求解器](../tests/test_gravity.py)、[数组视图](../tests/test_gravity_views.py) |
 | 按切片生成 SPH 粒子与网格单元的配对 | [image/scatter.cpp](image/scatter.cpp) | [_sph_scatter.py](../pynbodyext/calculate/bins/_sph_scatter.py) | [支撑范围](../tests/test_scatter_support.py)、[数组视图](../tests/test_scatter_views.py) |
+| 选择二维 SPH 粒子图像并融合加总 | [事件索引](image/scatter_index.hpp)、[归约](image/scatter_sums.hpp) | [行块调度](../pynbodyext/calculate/bins/sph_render.py) | [索引](../tests/test_scatter_index.py)、[累加](../tests/test_scatter_sums.py)、[渲染](../tests/test_sph_centre.py) |
 | 求普通分箱的分位数 | [measurements/percentile.cpp](measurements/percentile.cpp) | [_query_engines.py](../pynbodyext/calculate/bins/_query_engines.py) | [分位数](../tests/test_bin_native_percentiles.py) |
 | 选择椭球壳成员 | [measurements/ellipsoid.cpp](measurements/ellipsoid.cpp) | [shape.py](../pynbodyext/properties/shape.py) | [壳层成员](../tests/test_ellipsoid_native.py) |
 | 投影笛卡尔网格和光锥壳层 | [measurements/grid_projection.cpp](measurements/grid_projection.cpp) | [grid_rays.py](../pynbodyext/properties/grid_rays.py) | [射线](../tests/test_grid_projection_native.py)、[光锥](../tests/test_lightcone_native.py) |
@@ -39,6 +40,16 @@ Python 负责粒子选择、单位换算和配方定义，C++ 处理数值数组
 [measurements/kernels.hpp](measurements/kernels.hpp) 声明注册函数，
 [measurements/column.hpp](measurements/column.hpp) 提供带步长的浮点列视图。
 测量和 SPH 配对保留了回退实现。引力求解器和 `bins["vcirc"]` 需要原生扩展。
+
+## SPH 行块
+
+[ADR-058](../docs/adr/0058-centre-sampled-sph.zh-CN.md) 只适用于二维中心采样。
+至少 4096 个粒子图像、至少 8 个行块且预计活跃比例低于一半时，才尝试按事件顺序更新位集。
+按原序号取出图像，保留不同的周期副本。索引在批次结束时释放。
+内置加总类批次在至少 4096 个粒子图像时可单独启用融合归约。
+线程各自负责一组互斥的像素，在每个像素内保持原加法顺序和双精度乘积舍入。
+索引和融合行块的临时工作区分别设 512 MiB 上限，快照、结果和回退配对缓冲区另计。
+构建索引失败时保留全量扫描。无法融合的批次或溢出的行块回退至原配对路径。
 
 ## 周期重建
 

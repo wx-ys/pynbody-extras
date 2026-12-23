@@ -22,3 +22,5 @@ Only [_pynbody_render.py](_pynbody_render.py) may call `pynbody.sph._render`. Ch
 Follow [ADR-057](../../../docs/adr/0057-compatible-sph-execution.md) for projection scheduling and smoothing lengths.
 Check [batch arithmetic](../../../tests/test_sph_execution.py) and [cache identity](../../../tests/test_sph_prepared.py)
 before changing either path.
+Follow [ADR-058](../../../docs/adr/0058-centre-sampled-sph.md) for native centre sampling.
+Check [exact maps](../../../tests/test_sph_centre.py) and [tree reuse](../../../tests/test_sph_tree_reuse.py).
