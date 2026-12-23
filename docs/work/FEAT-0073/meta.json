@@ -1,0 +1,24 @@
+{
+  "id": "FEAT-0073",
+  "type": "feature",
+  "status": "in-progress",
+  "title_en": "Index SPH slabs in stable order and fuse centre-sampled additive reductions",
+  "title_zh": "为 SPH 行块建立保序索引并融合网格中心采样的加总归约",
+  "owner": "",
+  "issue": 130,
+  "created": "2026-12-23",
+  "updated": "2026-12-23",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": [
+    "SPIKE-0008",
+    "FEAT-0072",
+    "FEAT-0065",
+    "BUG-0023"
+  ],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}
