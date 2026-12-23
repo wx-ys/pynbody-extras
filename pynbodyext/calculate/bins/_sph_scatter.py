@@ -33,7 +33,7 @@ import numpy as np
 from pynbodyext.util.deps import _native_symbol
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterator
 
     from ._sph_geometry import SlabGrid
 
@@ -170,6 +170,60 @@ def native_pair_builder() -> Callable[..., tuple[np.ndarray, np.ndarray, np.ndar
     """The compiled pair builder, or ``None`` without the optional extension."""
     builder = _native_symbol("scatter_pairs")
     return cast("Callable[..., tuple[np.ndarray, np.ndarray, np.ndarray]] | None", builder)
+
+
+@lru_cache(maxsize=1)
+def native_slab_index() -> Any:
+    """Return the optional event index on builds that provide it."""
+    return _native_symbol("ScatterIndex")
+
+
+def _index_for_slabs(first: np.ndarray, stop: np.ndarray, slabs: list[tuple[int, int]]) -> Any:
+    """Pay for events only when enough sparse scans can be removed."""
+    n, count = len(first), len(slabs)
+    if n < 4096 or count < 6 or native_pair_builder() is None:
+        return None
+    factory = native_slab_index()
+    if factory is None:
+        return None
+    # Bound native events, temporary spans, the bitset and one selection.
+    # The native constructor also enforces the limit for direct callers.
+    if 16 * (n + count) + 4 + 8 * ((n + 63) // 64) > 512 * 1024**2:
+        return None
+    try:
+        ends = np.fromiter((high for _, high in slabs), dtype=np.intp, count=count)
+        # A half-open interval reaches [low, high) if first < high and
+        # stop > low. Empty intervals only make this estimate conservative.
+        rows = slabs[-1][1]
+        starts = np.bincount(first, minlength=rows + 1).cumsum()[ends - 1]
+        expired = np.bincount(stop, minlength=rows + 1).cumsum()[np.r_[0, ends[:-1]]]
+        if (starts - expired).sum() * 2 >= n * count:
+            return None
+        return factory(first, stop, ends)
+    except (MemoryError, OverflowError):
+        return None
+
+
+def slab_selections(
+    first: np.ndarray, stop: np.ndarray, slabs: list[tuple[int, int]], *, projected: bool
+) -> Iterator[tuple[int, int, np.ndarray | slice]]:
+    """Select periodic *image* ordinals, never deduplicating their source IDs."""
+    index = _index_for_slabs(first, stop, slabs) if projected else None
+    del first, stop
+    for low, high in slabs:
+        selected: np.ndarray | slice = slice(None)
+        if index is not None:
+            try:
+                ordered = index.next()
+            except MemoryError:
+                index = None
+            else:
+                if ordered.size and ordered[-1] - ordered[0] + 1 == ordered.size:
+                    selected = slice(int(ordered[0]), int(ordered[-1]) + 1)
+                else:
+                    selected = ordered
+                del ordered
+        yield low, high, selected
 
 
 def kernel_table(kernel: Any) -> np.ndarray:

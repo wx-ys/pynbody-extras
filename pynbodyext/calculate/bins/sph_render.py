@@ -167,6 +167,8 @@ from .statistics import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
+
     from pynbody.sph.kernels import KernelBase
 
     from ._sph_geometry import SlabGrid
@@ -703,10 +705,19 @@ class SphRender:
         weight = np.broadcast_to(1.0, value.shape) if shared or first.weights is None else first.weights[rows]
         out = [[np.empty(shape, dtype=float) for _ in col.stats] for col in columns]
         row = grid.strides[0]
-        for low, high in self._slabs(position, support, grid):
+        for low, high, selected in self._slabs(position, support, grid):
             slab_cells = (high - low) * row
             cell, data, contribution = pairs_for_slab(
-                position, smoothing, support, value, weight, grid, low, high, kernel, plan["measure"]
+                position[selected],
+                smoothing[selected],
+                support[selected],
+                value[selected],
+                weight[selected],
+                grid,
+                low,
+                high,
+                kernel,
+                plan["measure"],
             )
             active = (contribution != 0) & np.isfinite(contribution) & np.isfinite(data)
             cell, data, contribution = cell[active], data[active], contribution[active]
@@ -722,7 +733,7 @@ class SphRender:
                 for reduced, output in zip(batch, outputs, strict=True):
                     output[low:high] = np.asarray(reduced, dtype=float).reshape((high - low, *shape[1:]))
                 del x, index, w, shift_power, batch
-            del cell, data, contribution
+            del cell, data, contribution, selected
         return out
 
     @staticmethod
@@ -756,7 +767,9 @@ class SphRender:
         return results
 
     @staticmethod
-    def _slabs(position: np.ndarray, support: np.ndarray, grid: SlabGrid) -> list[tuple[int, int]]:
+    def _slabs(
+        position: np.ndarray, support: np.ndarray, grid: SlabGrid
+    ) -> Iterator[tuple[int, int, np.ndarray | slice]]:
         """Keep complete cells together while limiting the temporary pair arrays."""
         rows = grid.shape[0]
         # Each particle contributes its transverse footprint to a contiguous
@@ -766,8 +779,10 @@ class SphRender:
             footprint *= np.minimum(np.ceil(2.0 * support / grid.widths[axis]) + 1, grid.shape[axis])
         first = np.floor((position[:, 0] - support - grid.origins[0]) / grid.widths[0])
         stop = np.ceil((position[:, 0] + support - grid.origins[0]) / grid.widths[0])
-        changes = np.bincount(first.clip(0, rows).astype(np.intp), weights=footprint, minlength=rows + 1)
-        changes -= np.bincount(stop.clip(0, rows).astype(np.intp), weights=footprint, minlength=rows + 1)
+        first = first.clip(0, rows).astype(np.intp)
+        stop = stop.clip(0, rows).astype(np.intp)
+        changes = np.bincount(first, weights=footprint, minlength=rows + 1)
+        changes -= np.bincount(stop, weights=footprint, minlength=rows + 1)
         pairs = np.cumsum(changes[:-1])
         entries = float(pairs.sum())
         if entries > _ENTRY_WARNING:
@@ -785,7 +800,7 @@ class SphRender:
                 low, size = index, 0.0
             size += count
         slabs.append((low, rows))
-        return slabs
+        return _sph_scatter.slab_selections(first, stop, slabs, projected=len(grid.shape) == 2)
 
     # ------------------------------------------------------------------ plan
     def _layout(self) -> dict[str, Any]:
