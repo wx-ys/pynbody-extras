@@ -8,9 +8,10 @@ from typing import TYPE_CHECKING, Any, Self
 import numpy as np
 from pynbody import units
 
+from pynbodyext.imaging.image import ImageData, RGBImage
 from pynbodyext.imaging.registration import check_edges, factor
-from pynbodyext.plot.image import ImageData
 from pynbodyext.plot.image.cmaps import _resolve_cmap
+from pynbodyext.plot.image.display import _apply_axis_labels
 from pynbodyext.util.arrays import scalar_in_units
 
 from .colorbars import colorbar
@@ -25,14 +26,29 @@ if TYPE_CHECKING:
     from .insets import Region
 
 
-def draw_artist(ax: Any, image: ImageData, cmap: Any, norm: Any, **kwargs: Any) -> Any:
+def draw_artist(ax: Any, image: ImageData | RGBImage, cmap: Any = None, norm: Any = None, **kwargs: Any) -> Any:
     """Preserve explicit viewports and inverted axes through imshow or pcolormesh."""
     xlim = None if ax.get_autoscalex_on() else ax.get_xlim()
     ylim = None if ax.get_autoscaley_on() else ax.get_ylim()
     reverse_x, reverse_y = ax.xaxis_inverted(), ax.yaxis_inverted()
-    artist = image.display.draw(ax=ax, norm=norm, cmap=cmap, aspect="equal", **kwargs)
-    if not image.uniform:
-        ax.autoscale_view()
+    if isinstance(image, RGBImage):
+        ny, nx = image.shape
+        pixels = image.data
+        if pixels.dtype.kind == "f" and pixels.dtype.itemsize not in (4, 8):
+            pixels = pixels.astype(np.float32)
+        artist = ax.imshow(
+            pixels,
+            extent=image.extent or (0, nx, 0, ny),
+            origin="lower",
+            aspect="equal",
+            interpolation="nearest",
+            **kwargs,
+        )
+        _apply_axis_labels(ax, image)
+    else:
+        artist = image.display.draw(ax=ax, norm=norm, cmap=cmap, aspect="equal", **kwargs)
+        if not image.uniform:
+            ax.autoscale_view()
     if xlim is not None:
         ax.set_xlim(xlim)
     elif reverse_x:
@@ -51,15 +67,17 @@ class Panel:
 
     ax: Any
     artist: Any
-    image: ImageData
+    image: ImageData | RGBImage
     field: str
-    _images: Mapping[str, ImageData]
+    _images: Mapping[str, ImageData | RGBImage]
     indicator: Any = None
 
     def colorbar(
         self, *, bounds: Region | None = None, cax: Axes | None = None, location: str = "top", **kwargs: Any
     ) -> Colorbar:
         """Add a bar in axes fractions or a dedicated cax using this panel's actual artist."""
+        if isinstance(self.image, RGBImage):
+            raise ValueError("RGB panels have no scalar colour scale.")
         unit = self.image.units
         kwargs.setdefault("label", "" if unit is None else str(unit))
         return colorbar(self.artist, bounds=bounds, cax=cax, location=location, **kwargs)
@@ -145,7 +163,7 @@ class Panel:
         return self._inset(region, bounds, ax, indicator, self.image, region)
 
     def _inset(
-        self, roi: Region, bounds: Region | None, ax: Any, indicator: bool, image: ImageData, local: Region
+        self, roi: Region, bounds: Region | None, ax: Any, indicator: bool, image: ImageData | RGBImage, local: Region
     ) -> Self:
         child = inset_axes(self.ax, self.image, roi, bounds, ax)
         artist = draw_artist(child, image, self.artist.get_cmap(), self.artist.norm)
@@ -189,7 +207,19 @@ class Panel:
     def contour(self, field: str | ImageData, **kwargs: Any) -> Any:
         """Draw registered contours in the overlaid field's own value units."""
         img = self._image(field)
-        aligned = self.image.with_data(img.data, units=img.units, label=img.label)
+        if isinstance(self.image, RGBImage):
+            aligned = ImageData(
+                img.data,
+                units=img.units,
+                label=img.label,
+                x_edges=self.image.x_edges,
+                y_edges=self.image.y_edges,
+                x_units=self.image.x_units,
+                y_units=self.image.y_units,
+                conversion_context=self.image.conversion_context,
+            )
+        else:
+            aligned = self.image.with_data(img.data, units=img.units, label=img.label)
         return aligned.display.contour(ax=self.ax, **kwargs)
 
     def _components(

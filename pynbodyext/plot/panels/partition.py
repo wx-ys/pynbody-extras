@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any, Generic, TypeVar
 
 import numpy as np
 
+from pynbodyext.imaging.image import ImageData, RGBImage
 from pynbodyext.imaging.registration import check_edges, fixed_unit
 
 from .geometry import check_native
@@ -21,8 +22,6 @@ if TYPE_CHECKING:
     from matplotlib.axes import Axes
     from matplotlib.colorbar import Colorbar
     from numpy.typing import ArrayLike
-
-    from pynbodyext.plot.image import ImageData
 
     from .insets import Region
     from .regions import Template
@@ -123,7 +122,7 @@ def _aligned(image: ImageData, base: ImageData) -> ImageData:
 
 
 def partition(
-    images: Mapping[str, ImageData],
+    images: Mapping[str, ImageData | RGBImage],
     *,
     regions: Template | None = None,
     labels: ArrayLike | None = None,
@@ -146,20 +145,20 @@ def partition(
     Use view.colorbar(key, bounds=...) for an inset or pass cax explicitly.
     """
     selection = select_fields(images, fields)
+    layers_by_id = {}
+    for key, name in selection.items():
+        image = images[name]
+        if not isinstance(image, ImageData):
+            raise TypeError("Partition layers require scalar ImageData.")
+        layers_by_id[key] = image
     if ax is not None:
         if figsize is not None:
             raise ValueError("Choose either ax or figsize.")
         check_native({"map": ax}, {})
-    base = images[next(iter(selection.values()))]
+    base = next(iter(layers_by_id.values()))
     ids = owners(base.shape, set(selection), regions, labels)
     scales = fit_scales(
-        {k: images[name] for k, name in selection.items()},
-        style=style,
-        styles=styles,
-        shared=shared,
-        scale_groups=scale_groups,
-        unit=unit,
-        units=units,
+        layers_by_id, style=style, styles=styles, shared=shared, scale_groups=scale_groups, unit=unit, units=units
     )
     by_id = {key: scale for scale in scales for key in scale.images}
     aligned = {key: _aligned(by_id[key].images[key], base) for key in selection}

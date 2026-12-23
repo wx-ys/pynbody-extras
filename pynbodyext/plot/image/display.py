@@ -30,8 +30,8 @@ if TYPE_CHECKING:
     from mpl_toolkits.axes_grid1.axes_divider import AxesDivider
     from numpy.typing import ArrayLike
 
+    from pynbodyext.imaging.image import ImageData, RGBImage
     from pynbodyext.imaging.image.adaptive import AdaptiveMap
-    from pynbodyext.imaging.image.data import ImageData
     from pynbodyext.util._type import UnitLike
 
     from ._types import Artist
@@ -64,7 +64,7 @@ def _annotation(label: str | None, units: UnitLike | None) -> str | None:
     return str(label) if unit_text is None else f"{label} [{unit_text}]"
 
 
-def _apply_axis_labels(ax: Axes, image: ImageData) -> None:
+def _apply_axis_labels(ax: Axes, image: ImageData | RGBImage) -> None:
     """Label the axes from the image metadata, without overwriting the caller's labels."""
     if not ax.get_xlabel():
         annotation = _annotation(image.x_label, image.x_units)

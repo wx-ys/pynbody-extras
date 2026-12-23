@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Generic, TypeVar
 
-from pynbodyext.plot.image import ImageData
+from pynbodyext.imaging.image import ImageData, RGBImage
 
 from .colorbars import bar_targets, draw_colorbars
 from .geometry import make_axes
@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from matplotlib.axes import Axes
+    from matplotlib.patches import ConnectionPatch, Patch
 
     from .scales import Style
 
@@ -39,13 +40,28 @@ class PanelGrid(Generic[_P]):
         """Return the axes of displayed panels, excluding colour bars and insets."""
         return {k: p.ax for k, p in self._panels.items()}
 
+    def connect(
+        self, first: Patch, second: Patch, *, mode: str | None = None, **kwargs: Any
+    ) -> tuple[ConnectionPatch, ConnectionPatch]:
+        """Connect facing rectangle corners or external circle tangents across two panels.
 
-def select_fields(images: Mapping[str, ImageData], fields: Sequence[str] | Mapping[str, str] | None) -> dict[str, str]:
+        Mode is inferred from the marks or specified as "corners" or "tangent".
+        Pass ConnectionPatch styling keywords. Remove either returned artist
+        with its remove() method.
+        """
+        from .connections import connect
+
+        return connect(self.axes, first, second, mode=mode, **kwargs)
+
+
+def select_fields(
+    images: Mapping[str, ImageData | RGBImage], fields: Sequence[str] | Mapping[str, str] | None
+) -> dict[str, str]:
     """Return panel IDs and their source fields in layout order."""
     if not isinstance(images, Mapping) or not all(
-        isinstance(k, str) and k and isinstance(v, ImageData) for k, v in images.items()
+        isinstance(k, str) and k and isinstance(v, (ImageData, RGBImage)) for k, v in images.items()
     ):
-        raise TypeError("Supply named ImageData measurements.")
+        raise TypeError("Supply named ImageData or RGBImage measurements.")
     if isinstance(fields, Mapping):
         selected = dict(fields)
     else:
@@ -58,7 +74,7 @@ def select_fields(images: Mapping[str, ImageData], fields: Sequence[str] | Mappi
 
 
 def draw(
-    images: Mapping[str, ImageData],
+    images: Mapping[str, ImageData | RGBImage],
     *,
     fields: Sequence[str] | Mapping[str, str] | None = None,
     ncols: int | None = None,
@@ -84,9 +100,11 @@ def draw(
     Pass gridspec_kw to either automatic layout. Explicit outer margins turn
     off constrained layout. With axes, configure the figure yourself.
 
+    RGBImage panels keep their supplied colours. Only scalar panels participate
+    in scale groups, colour bars and value-unit conversion.
     Each scale group lists panel IDs and uses the first member's value unit and conversion context by
     default. Ungrouped panels have independent scales. Use shared=True for one
-    group containing all panels. A styles or units entry keyed by any member
+    group containing all scalar panels. A styles or units entry keyed by any member
     overrides style or unit for that group.
 
     Map a group member to a named colour-bar slot with cbar_axes. With axes,
@@ -95,14 +113,9 @@ def draw(
     axes keys must match the selected panel IDs plus all named bar slots.
     """
     selection = select_fields(images, fields)
+    scalar = {k: image for k, field in selection.items() if isinstance(image := images[field], ImageData)}
     scales = fit_scales(
-        {k: images[field] for k, field in selection.items()},
-        style=style,
-        styles=styles,
-        shared=shared,
-        scale_groups=scale_groups,
-        unit=unit,
-        units=units,
+        scalar, style=style, styles=styles, shared=shared, scale_groups=scale_groups, unit=unit, units=units
     )
     targets = bar_targets(scales, colorbar, cbar_axes)
     fig, panel_axes, dedicated = make_axes(
@@ -117,10 +130,14 @@ def draw(
     by_id = {k: scale for scale in scales for k in scale.images}
     drawn = {}
     for name, field in selection.items():
-        scale = by_id[name]
-        image = scale.images[name]
         ax = panel_axes[name]
-        artist = draw_artist(ax, image, scale.cmap, scale.norm)
+        image = images[field]
+        if isinstance(image, RGBImage):
+            artist = draw_artist(ax, image)
+        else:
+            scale = by_id[name]
+            image = scale.images[name]
+            artist = draw_artist(ax, image, scale.cmap, scale.norm)
         if not ax.get_title():
             ax.set_title(name)
         drawn[name] = Panel(ax, artist, image, field, images)

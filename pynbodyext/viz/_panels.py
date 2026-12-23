@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from pynbodyext.calculate import Observation
-from pynbodyext.imaging.image import ImageData
+from pynbodyext.imaging.image import ImageData, RGBImage
 from pynbodyext.imaging.registration import check_edges, factor
 from pynbodyext.plot.panels import PanelGrid as ImageGrid, Partition, draw, partition as draw_partition
 from pynbodyext.plot.panels.layout import select_fields
@@ -29,7 +29,7 @@ if TYPE_CHECKING:
     from pynbodyext.plot.panels.scales import Style
 
 
-_Maps = Observation | TileWindow | Mapping[str, ImageData]
+_Maps = Observation | TileWindow | Mapping[str, ImageData | RGBImage]
 
 
 def _window_edges(window: TileWindow) -> tuple[np.ndarray, np.ndarray]:
@@ -44,7 +44,8 @@ def _window_edges(window: TileWindow) -> tuple[np.ndarray, np.ndarray]:
 
 def _maps(
     source: _Maps, fields: Sequence[str] | Mapping[str, str] | None, camera: Camera | None
-) -> tuple[dict[str, ImageData], dict[str, str], Camera | None]:
+) -> tuple[dict[str, ImageData | RGBImage], dict[str, str], Camera | None]:
+    images: dict[str, ImageData | RGBImage]
     if isinstance(source, (Observation, TileWindow)):
         registered = Camera.from_dict(source.camera) if isinstance(source, Observation) else source.camera
         if camera is not None and camera.to_dict() != registered.to_dict():
@@ -56,7 +57,7 @@ def _maps(
     elif isinstance(source, Mapping):
         images = dict(source)
     else:
-        raise TypeError("Supply a measured Observation, TileWindow or named mapping of ImageData.")
+        raise TypeError("Supply a measured Observation, TileWindow or named mapping of ImageData or RGBImage.")
     selected = select_fields(images, fields)
     if camera is not None:
         x, y = camera.edges

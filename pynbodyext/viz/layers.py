@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any, Self
 import numpy as np
 
 from pynbodyext.calculate import Observation
+from pynbodyext.imaging.image import ImageData
 from pynbodyext.imaging.registration import check_edges, factor
 from pynbodyext.plot.image.cmaps import _resolve_cmap
 from pynbodyext.plot.panels import Panel as ImagePanel
@@ -17,7 +18,6 @@ from pynbodyext.util.arrays import lengths_in_kpc
 from pynbodyext.util.camera import Camera
 
 if TYPE_CHECKING:
-    from pynbodyext.imaging.image import ImageData
     from pynbodyext.plot.panels.insets import Region
 
 
@@ -87,7 +87,12 @@ class Panel(ImagePanel):
         """
         if detail is None:
             return super().inset(roi, bounds=bounds, ax=ax, indicator=indicator)
-        if not isinstance(detail, Observation) or self.camera is None or self._definition is None:
+        if (
+            not isinstance(detail, Observation)
+            or not isinstance(self.image, ImageData)
+            or self.camera is None
+            or self._definition is None
+        ):
             raise ValueError("Use measured parent and detail observations with recorded cameras.")
         if definition(detail, self.field) != self._definition:
             raise ValueError("The selected detail definition must match the parent observation.")

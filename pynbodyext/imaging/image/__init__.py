@@ -1,4 +1,4 @@
-"""Measured scalar maps, image geometry and numerical operations.
+"""Measured scalar maps, pre-coloured images, geometry and numerical operations.
 
 The image array is indexed by row and column. ImageData owns the conversion
 from a binned grid. Display operations load the plotting adapter on demand.
@@ -13,6 +13,7 @@ from .data import OPERATIONS, ImageData, ImageOp, as_image, register_ops
 from .noise import add_noise, add_poisson_noise
 from .ops import ImageDataView, ImageOps
 from .psf import convolve_psf, deconvolve_psf, gaussian_psf, normalize_psf, richardson_lucy, wiener_deconvolve
+from .rgb import RGBImage
 from .smooth import STRETCHES, box_smooth, downsample, gaussian_smooth, median_filter, normalize
 
 # ImageData depends on the view classes. Publish its annotation names once
@@ -27,6 +28,7 @@ __all__ = [
     "ImageOp",
     "ImageOps",
     "OPERATIONS",
+    "RGBImage",
     "STRETCHES",
     "add_noise",
     "add_poisson_noise",

@@ -12,12 +12,12 @@ from pynbodyext.imaging.registration import factor
 from .geometry import check_image_axes, check_independent
 
 if TYPE_CHECKING:
-    from pynbodyext.plot.image import ImageData
+    from pynbodyext.imaging.image import ImageData, RGBImage
 
 Region = tuple[float, float, float, float]
 
 
-def detector_region(image: ImageData, roi: Region) -> Region:
+def detector_region(image: ImageData | RGBImage, roi: Region) -> Region:
     """Express a rectangle in the detector's native horizontal and vertical units."""
     values = np.asarray(roi)
     if values.shape != (4,) or values.dtype.kind not in "iuf" or np.ma.is_masked(roi):
@@ -39,7 +39,7 @@ def rectangle(roi: Region) -> Region:
     return x0, y0, x1 - x0, y1 - y0
 
 
-def inset_axes(parent: Any, image: ImageData, roi: Region, bounds: Region | None, ax: Any) -> Any:
+def inset_axes(parent: Any, image: ImageData | RGBImage, roi: Region, bounds: Region | None, ax: Any) -> Any:
     """Check the footprint and obtain independent axes for the detail."""
     left, right, bottom, top = image.extent or (0, image.shape[1], 0, image.shape[0])
     x0, x1, y0, y1 = roi

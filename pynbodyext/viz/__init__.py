@@ -15,7 +15,7 @@ from pynbodyext.calculate import (
     VoronoiData,
     view,
 )
-from pynbodyext.imaging.image import ImageData
+from pynbodyext.imaging.image import ImageData, RGBImage
 from pynbodyext.imaging.volume import (
     Camera,
     CameraPath,
@@ -140,6 +140,7 @@ __all__ = [
     "load",
     "HDF5Storage",
     "ImageData",
+    "RGBImage",
     "ImagePlan",
     "ImagePost",
     "VolumePlan",
