@@ -343,6 +343,24 @@ def _pixel_extent(shape: tuple[int, ...]) -> tuple[float, float, float, float]:
     return 0.0, float(nx), 0.0, float(ny)
 
 
+def _draw_rgb(ax: Axes, image: RGBImage, **kwargs: Any) -> AxesImage:
+    """Display pre-coloured pixels on the same detector coordinates as scalar rasters."""
+    pixels = image.data
+    if pixels.dtype.kind == "f" and pixels.dtype.itemsize not in (4, 8):
+        # Matplotlib's raster resampler supports single and double precision.
+        pixels = pixels.astype(np.float32)
+    artist = ax.imshow(
+        pixels,
+        extent=image.extent or _pixel_extent(image.shape),
+        origin="lower",
+        aspect="equal",
+        interpolation="nearest",
+        **kwargs,
+    )
+    _apply_axis_labels(ax, image)
+    return artist
+
+
 def draw_imshow(
     image: ImageData,
     ax: Axes | None = None,

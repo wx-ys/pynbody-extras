@@ -11,7 +11,7 @@ from pynbody import units
 from pynbodyext.imaging.image import ImageData, RGBImage
 from pynbodyext.imaging.registration import check_edges, factor
 from pynbodyext.plot.image.cmaps import _resolve_cmap
-from pynbodyext.plot.image.display import _apply_axis_labels
+from pynbodyext.plot.image.display import _draw_rgb
 from pynbodyext.util.arrays import scalar_in_units
 
 from .colorbars import colorbar
@@ -21,30 +21,23 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from matplotlib.axes import Axes
+    from matplotlib.collections import QuadMesh
     from matplotlib.colorbar import Colorbar
+    from matplotlib.image import AxesImage
 
     from .insets import Region
 
 
-def draw_artist(ax: Any, image: ImageData | RGBImage, cmap: Any = None, norm: Any = None, **kwargs: Any) -> Any:
+def draw_artist(
+    ax: Axes, image: ImageData | RGBImage, cmap: Any = None, norm: Any = None, **kwargs: Any
+) -> AxesImage | QuadMesh:
     """Preserve explicit viewports and inverted axes through imshow or pcolormesh."""
     xlim = None if ax.get_autoscalex_on() else ax.get_xlim()
     ylim = None if ax.get_autoscaley_on() else ax.get_ylim()
     reverse_x, reverse_y = ax.xaxis_inverted(), ax.yaxis_inverted()
+    artist: AxesImage | QuadMesh
     if isinstance(image, RGBImage):
-        ny, nx = image.shape
-        pixels = image.data
-        if pixels.dtype.kind == "f" and pixels.dtype.itemsize not in (4, 8):
-            pixels = pixels.astype(np.float32)
-        artist = ax.imshow(
-            pixels,
-            extent=image.extent or (0, nx, 0, ny),
-            origin="lower",
-            aspect="equal",
-            interpolation="nearest",
-            **kwargs,
-        )
-        _apply_axis_labels(ax, image)
+        artist = _draw_rgb(ax, image, **kwargs)
     else:
         artist = image.display.draw(ax=ax, norm=norm, cmap=cmap, aspect="equal", **kwargs)
         if not image.uniform:
