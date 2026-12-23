@@ -1,7 +1,7 @@
 {
   "id": "FEAT-0069",
   "type": "feature",
-  "status": "in-progress",
+  "status": "review",
   "title_en": "Compose panel mosaics with dedicated colour-bar axes",
   "title_zh": "用拼图布局组合面板并独立放置色条",
   "owner": "",
@@ -10,7 +10,7 @@
   "updated": "2026-12-23",
   "completed": null,
   "resolution": null,
-  "pr": null,
+  "pr": 121,
   "related": ["FEAT-0068", "FEAT-0062"],
   "locales": [
     "en",
