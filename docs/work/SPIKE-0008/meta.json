@@ -1,0 +1,23 @@
+{
+  "id": "SPIKE-0008",
+  "type": "spike",
+  "status": "in-progress",
+  "title_en": "Propose stable SPH slab indexing and fused native reductions",
+  "title_zh": "提议保持顺序的 SPH 行块索引与原生融合归约",
+  "owner": "",
+  "issue": 127,
+  "created": "2026-12-23",
+  "updated": "2026-12-23",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": [
+    "FEAT-0065",
+    "FEAT-0049",
+    "BUG-0023"
+  ],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

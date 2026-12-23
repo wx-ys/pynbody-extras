@@ -17,6 +17,7 @@
 | 回放、卡片与图像 | [展示测试](../../tests/test_display_styles.py)、[图像测试](../../tests/test_plot_image_bins.py) | [ADR-031](../adr/0031-replay-and-display-boundaries.md)、[TASK-0007](../work/TASK-0007/zh-CN.md)、[HTML 分发评审](../work/TASK-0005/zh-CN.md) |
 | 模拟成像与图像排布 | [场景](../../pynbodyext/viz/README.zh-CN.md)、[面板](../observation_panels.zh-CN.md) | [ADR-056](../adr/0056-simulation-imaging-and-figures.zh-CN.md)、[三种算法对照](../work/SPIKE-0007/zh-CN.md) |
 | 原生计算与数组归属 | [C++ 指南](../../cpp/README.zh-CN.md)、[数组测试](../../tests/test_gravity_views.py) | [粒子测量](../adr/0034-particle-measurement-kernels.md)、[投影](../adr/0035-projection-kernels.md)、[沉积](../adr/0036-deposition-and-catalogue-reductions.md)、[分箱与引力](../adr/0037-bin-assignment-and-direct-gravity.md)、[缓冲区归属](../adr/0038-native-array-ownership.md) |
+| 网格中心采样 SPH | [配对实现](../../cpp/image/scatter.cpp)、[共用行块](../../tests/test_sph_multifield.py) | [ADR-058 草案](../adr/0058-centre-sampled-sph.zh-CN.md)、[SPIKE-0008](../work/SPIKE-0008/zh-CN.md) |
 
 ## 复现科学结果
 
