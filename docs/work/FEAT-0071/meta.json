@@ -1,7 +1,7 @@
 {
   "id": "FEAT-0071",
   "type": "feature",
-  "status": "in-progress",
+  "status": "review",
   "title_en": "Mix RGB images with scalar panels and connect annotations across axes",
   "title_zh": "混排 RGB 图像和标量面板并连接跨轴标注",
   "owner": "",
@@ -10,7 +10,7 @@
   "updated": "2026-12-23",
   "completed": null,
   "resolution": null,
-  "pr": null,
+  "pr": 125,
   "related": ["FEAT-0070", "FEAT-0069"],
   "locales": [
     "en",
