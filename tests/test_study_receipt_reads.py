@@ -32,7 +32,7 @@ def test_database_fetch_reuses_verified_signature_without_changing_rebuild_polic
         parse.assert_called_once_with(calc.to_signature().to_json())
 
 
-@pytest.mark.parametrize("operation", ["where", "pinned", "get", "recover"])
+@pytest.mark.parametrize("operation", ["where", "pinned", "get", "listing", "recover"])
 def test_pending_halo_receipt_uses_typed_identity_across_signed_zero(tmp_path, monkeypatch, operation):
     sim = write_snapshot(tmp_path / "snap")
     halo = sim[[2, 0, 2]]
@@ -58,6 +58,13 @@ def test_pending_halo_receipt_uses_typed_identity_across_signed_zero(tmp_path, m
             assert not db.results.where()
         elif operation == "pinned":
             assert not db.results.where(ref=receipt)
+        elif operation == "listing":
+            results = next(iter(db.snapshots["snap"].selections)).results
+            assert len(results) == 0
+            assert receipt.version_id not in repr(results)
+            db.recover(other)
+            assert len(results) == 1
+            assert receipt.version_id in repr(results)
         elif operation == "get":
             selected = next(iter(db.snapshots["snap"].selections))
             # One pointer expands to two JSON spellings, forcing separate SQL batches.

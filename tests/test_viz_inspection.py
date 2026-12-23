@@ -10,6 +10,31 @@ from pynbodyext import viz
 from pynbodyext.properties import LeafGrid, leaf_ray
 
 
+def test_camera_geometry_matches_across_maps_slices_and_tiled_bands(tmp_path):
+    grid = viz.grid(np.arange(24.0).reshape(4, 3, 2), edges=(np.arange(5), np.arange(4), np.arange(3)), units="K")
+    camera = viz.Camera.perspective((2, 1.5, -1), (0, 0, 1), (45, 30), 4, (5, 3))
+    transfer = viz.TransferFunction().constant(color="red")
+    request = viz.view(camera).mean(name="T").render(transfer, bands=("i", "r", "g"))
+    direct = request.apply(grid, batch_size=np.int64(2))
+    path = tmp_path / "bands.h5"
+    viz.write_tiles(path, grid, request, tile_shape=(2, 3))
+    restored = viz.read_tiles(path)
+    assert restored.geometry == direct.geometry == "cartesian"
+    assert restored.projections == direct.projections and restored.transfer == direct.transfer
+    np.testing.assert_allclose(restored.image("T").data, direct.image("T").data)
+    np.testing.assert_allclose(restored.to_frame().rgb, direct.to_frame().rgb)
+    plane = viz.mesh_slice(grid, camera, field="values").image
+    for image in (restored.image("T"), viz.image(restored, key="i"), plane):
+        assert image.shape == (3, 5)
+        assert (image.x_label, image.y_label) == camera.axes
+        assert (image.x_units, image.y_units) == tuple(edge.units for edge in camera.edges)
+        np.testing.assert_array_equal(image.x_edges, camera.edges[0])
+        np.testing.assert_array_equal(image.y_edges, camera.edges[1])
+    assert plane.units == restored.image("T").units
+    assert restored.image("T").label == "mean"
+    assert restored.band("i").label == "i" and restored.band("i").units is None
+
+
 def test_tile_window_reads_only_requested_pixels(tmp_path, monkeypatch):
     data = viz.grid(
         {"rho": np.arange(24.0).reshape(4, 3, 2), "T": np.ones((4, 3, 2))},

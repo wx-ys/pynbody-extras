@@ -10,7 +10,7 @@ from pynbodyext.calculate import Observation, View
 from pynbodyext.plot.image import ImageData
 from pynbodyext.plot.volume import Camera, RenderResult, TransferFunction
 from pynbodyext.plot.volume._observation import observe
-from pynbodyext.plot.volume.render import _Segments
+from pynbodyext.plot.volume.render import _check_batch_size, _Segments
 from pynbodyext.plot.volume.transfer import _volume_kernel
 from pynbodyext.properties import leaf_grid
 from pynbodyext.util.arrays import lengths_in_kpc
@@ -119,12 +119,7 @@ class LeafVolume:
     def observe(self, request: View, *, batch_size: int = 4096) -> Observation:
         """Integrate along each leaf path once, including simultaneous rendering."""
         request._check_outputs()
-        if (
-            isinstance(batch_size, (bool, np.timedelta64))
-            or not isinstance(batch_size, (int, np.integer))
-            or batch_size < 1
-        ):
-            raise ValueError("batch_size must be a positive integer.")
+        _check_batch_size(batch_size)
         names = {k for _, _, key, weight in request.projections for k in (key, weight) if k is not None}
         transfer = request.transfer
         if transfer is not None:
@@ -141,16 +136,7 @@ class LeafVolume:
             trace_override=lambda first, stop: self._segments(request.camera, first, stop),
             clipped_grid=None if self.tree["periodic"] else bounds,
         )
-        return Observation(
-            images=images,
-            projections=request.projections,
-            geometry="leaf",
-            camera=request.camera.to_dict(),
-            transfer=None if transfer is None else transfer.to_dict(),
-            bands=None if frame is None else frame.multiband(request.bands),
-            transmittance=None if frame is None else frame.transmittance,
-            coverage=None if frame is None else frame.coverage,
-        )
+        return request._result(images, frame, geometry="leaf")
 
     def project(
         self,

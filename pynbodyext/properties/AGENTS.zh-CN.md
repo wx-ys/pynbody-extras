@@ -7,6 +7,7 @@
 - 读取粒子时实现 `PropertyBase.calculate(sim, params)`。由调用者通过[筛选](../filters/README.zh-CN.md)和[变换](../transforms/README.zh-CN.md)选择粒子和参考系。说明物理单位、空输入和分母为零时的行为。
 - 只处理一个上游结果时采用 `PostprocessorBase.process(value)`，通过 `source=` 声明依赖，见 [ADR-014](../../docs/adr/0014-dag-value-postprocessors.md)。先查阅[分箱查询](../calculate/bins/README.zh-CN.md)，复用现有的剖面和图像操作。
 - 按物理量归类相关算法。共用的气体单位和球壳定义见 [`_gas.py`](_gas.py)，坐标和最小镜像处理见 [`_neighbourhood.py`](_neighbourhood.py)。
+- 处理对齐的目录列、筛选行和按原顺序分组时复用 [`_catalogue.py`](_catalogue.py)，保持该模块独立于具体测量。数值输入可能与调用方共享内存，写入前先复制。用所在列的单位转换上下文处理筛选阈值，并由具体测量明确缺失值规则。参见[目录测试](../../tests/test_catalogue_columns.py)。
 
 ## 公开名称与验证
 

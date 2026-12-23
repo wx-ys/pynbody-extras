@@ -85,6 +85,14 @@ replay and display. [ADR-032](../adr/0032-flat-packages-and-sql-backends.md)
 moved execution to `calculate/runtime/engine.py` and shared receipt types to
 `database/_receipts.py`, removing two cycles present at `0f48836`.
 
+[TASK-0015](../work/TASK-0015/en.md) separated result traversal from model
+construction. [Queries](../../pynbodyext/calculate/result/query.py) read the
+supplied graph. The model registers its annotation names for runtime inspection.
+[Value encoding](../../pynbodyext/calculate/result/_encoding.py) supplies both
+stored signatures and labels. A live label uses the calculator class directly.
+A saved recipe can still display its explicit arguments when its class is unavailable.
+See [result boundary tests](../../tests/test_result_boundaries.py).
+
 ## Find the implementation and its tests
 
 Package paths start under `pynbodyext/`. Build, native and script paths start

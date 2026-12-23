@@ -16,7 +16,8 @@ from pynbodyext.calculate.study.definition import ObjectRef
 from pynbodyext.calculate.study.table import SavedResultRef, StudyTable, TimelineView, _finite_number
 from pynbodyext.sublink import Key
 
-from .events import EvolutionEvent, _number, _series
+from ._catalogue import _number
+from .events import EvolutionEvent, _series
 from .evolution import SpinChange
 
 __all__ = ["EventStack", "EventWindow", "event_windows", "quenching_events", "stack_events"]

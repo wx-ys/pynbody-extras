@@ -11,7 +11,8 @@ from pynbodyext.calculate.study.table import SavedResultRef, StudyCell, StudyTab
 from pynbodyext.sublink import Key
 from pynbodyext.util._integers import as_integer
 
-from .events import _number, _series
+from ._catalogue import _number
+from .events import _series
 from .trajectories import ParticleTrajectories
 
 __all__ = ["AssemblyHistory", "FirstCrossing", "InfallHistory", "assembly_history", "first_infall"]

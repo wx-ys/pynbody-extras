@@ -12,9 +12,8 @@ from pynbody.array import SimArray
 from pynbodyext.calculate.study.table import SavedResultRef, StudyTable
 from pynbodyext.util._integers import as_integer
 
-from .events import _number
-from .matching import _missing
-from .population import _aligned_profiles, _array, _levels, _profile_percentiles, _profiles, _unit, _with_unit
+from ._catalogue import _array, _levels, _missing, _number, _unit, _with_unit
+from .population import _aligned_profiles, _profile_percentiles, _profiles
 from .windows import _matches
 
 __all__ = ["AlignedResults", "ResultStack", "align_results", "stack_results"]

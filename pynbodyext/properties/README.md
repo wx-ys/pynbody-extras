@@ -80,6 +80,24 @@ and the module that exposes it.
 
 [Population comparisons](../../docs/galaxy_populations.md)
 
+Use the same bin edges to draw a sample and summarize the full catalogue.
+Keep the columns in the same row order. Both functions include the last
+upper edge and exclude masked or nonfinite bin coordinates.
+
+```python
+from pynbodyext.properties import conditional_percentiles, stratified_sample
+
+log_mass = [9.2, 9.8, 10.1, 11.0]
+sfr = [0.3, 0.7, 1.2, float("nan")]
+edges = [9, 10, 11]
+sample = stratified_sample(log_mass, edges, per_bin=1, seed=7)
+summary = conditional_percentiles(log_mass, sfr, edges, percentiles=[50])
+print(sample.indices)                  # Original catalogue rows
+print(summary.population, summary.counts)  # [2 2] objects, [2 1] finite SFRs
+```
+
+For a new measurement, see the shared [catalogue helpers](_catalogue.py).
+
 | Source | Measurement | Public names |
 | --- | --- | --- |
 | [membership.py](membership.py) | Particle membership, low-resolution contamination and tracer parents | `particle_membership`, `zoom_contamination`, `map_tracer_parents`, `ParticleMembership`, `TracerParent`, `ZoomContamination` |

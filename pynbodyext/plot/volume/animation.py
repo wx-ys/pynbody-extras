@@ -11,7 +11,7 @@ from pynbodyext.util.camera import Camera, _check_mask, _coordinates, _unit_vect
 
 from ._keyframes import _keyframes, _look_at, _pose
 from ._time import _vector
-from .render import RenderResult
+from .render import RenderResult, _check_batch_size
 from .transfer import TransferFunction
 
 __all__ = ["CameraPath", "Renderable"]
@@ -254,8 +254,7 @@ class CameraPath(Sequence[Camera]):
         >>> for frame in path.render(scene, transfer):
         ...     write_frame(frame.to_rgb(white=5, softening=0.03)[::-1])
         """
-        if isinstance(batch_size, bool) or not isinstance(batch_size, (int, np.integer)) or batch_size < 1:
-            raise ValueError("batch_size must be a positive integer.")
+        _check_batch_size(batch_size)
         for camera in self:
             current = transfer(camera) if callable(transfer) else transfer
             if not isinstance(current, TransferFunction):

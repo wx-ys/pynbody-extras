@@ -24,6 +24,7 @@ from pynbodyext.calculate import (
     MapJob,
     Observation,
     ObservationPlan,
+    RenderPlan,
     Result,
     SavedBins,
     View,  # noqa: TC001 - public annotations
@@ -55,6 +56,8 @@ from .leaves import LeafVolume
 
 __all__ = ["Scene", "grid", "image", "interpolate", "observe_timeline", "prepare_mesh", "resample", "scene"]
 
+_RECIPE_BATCH_ERROR = "Specify batch_size on a measured scene. Recipes use automatic batching."
+
 
 def _select(source: Any, key: Any) -> Any:
     """Unwrap a saved result or select a typed field before considering raw arrays."""
@@ -67,7 +70,13 @@ def _select(source: Any, key: Any) -> Any:
     if key is None:
         return source
     if isinstance(source, (Observation, ObservationPlan)):
-        return source.image(key)
+        # Named scientific maps keep precedence over identically named RGB bands.
+        try:
+            return source.image(key)
+        except KeyError:
+            if isinstance(source, RenderPlan) or (isinstance(source, Observation) and source.bands is not None):
+                return source.band(key)
+            raise
     if isinstance(source, RenderResult):
         source = source.multiband()
     if isinstance(source, MultibandImage):
@@ -150,6 +159,7 @@ def image(source: Any, *, key: Any = None, **options: Any) -> ImageData | ImageP
     Plain 2-D arrays have rows y and columns x by default. Set axes=("x", "y")
     for an array in bin order. Optional edges and a Boolean mask use the
     same order as the input array. Bin fields carry their own geometry.
+    For observations and plans, key selects a map first, then a linear band.
     """
     source = _select(source, key)
     if isinstance(source, (Field2D, MapJob, ImageData, ImagePlan)):
@@ -192,6 +202,13 @@ class Scene:
         # Build an index only when the first view requires it. Reuse that
         # snapshot of the sites and fields until the caller creates a new scene.
         return self.source.scene() if isinstance(self.source, VoronoiData) else self.source
+
+    def _recipe(self, *, explicit_batch: bool) -> CalculatorBase[Any, Any] | None:
+        if not isinstance(self.source, CalculatorBase) or isinstance(self.source, (ImagePlan, ObservationPlan)):
+            return None
+        if explicit_batch:
+            raise TypeError(_RECIPE_BATCH_ERROR)
+        return self.source
 
     def prepare_mesh(self, *, method: str, bounds: Any = None, workers: int = 1) -> MeshIndex:
         """Reuse the gas geometry across field bindings on this measured scene."""
@@ -282,23 +299,22 @@ class Scene:
 
     def render(self, camera: Camera, transfer: TransferFunction, **options: Any) -> RenderResult | ObservationPlan:
         """Render an eager frame or bind a render request to a volume calculator."""
-        if isinstance(self.source, CalculatorBase) and not isinstance(self.source, (ImagePlan, ObservationPlan)):
-            return view(camera).render(transfer, **options)(self.source)
+        if (recipe := self._recipe(explicit_batch="batch_size" in options)) is not None:
+            return view(camera).render(transfer, **options)(recipe)
         if not isinstance(self._backend, (VolumeData, VoronoiVolume, LeafVolume, JointScene)):
             raise TypeError("Rendering requires a measured volume, joint scene or volume recipe.")
         return self._backend.render(camera, transfer, **options)
 
     def observe(self, request: View, *, batch_size: int | None = None) -> Observation | ObservationPlan:
         """Bind a recipe or observe a measured volume with optional ray batching."""
-        if isinstance(self.source, CalculatorBase) and not isinstance(self.source, (ImagePlan, ObservationPlan)):
-            if batch_size is not None:
-                raise TypeError("Specify batch_size on a measured scene. Recipes use automatic batching.")
-            return request(self.source)
+        if (recipe := self._recipe(explicit_batch=batch_size is not None)) is not None:
+            return request(recipe)
+        size = 4096 if batch_size is None else batch_size
         if isinstance(self._backend, LeafVolume):
-            return self._backend.observe(request, batch_size=4096 if batch_size is None else batch_size)
+            return self._backend.observe(request, batch_size=size)
         if not isinstance(self._backend, (VolumeData, VoronoiVolume, JointScene)):
             raise TypeError("An observation requires a volume or volume recipe.")
-        return request.apply(self._backend, batch_size=4096 if batch_size is None else batch_size)
+        return request.apply(self._backend, batch_size=size)
 
 
 def scene(source: Any, *, key: Any = None, **options: Any) -> Scene:
@@ -426,7 +442,7 @@ def resample(
             if method is None:
                 raise ValueError("Choose natural_neighbor or dtfe.")
             if batch_size is not None:
-                raise TypeError("Specify batch_size on a measured scene. Recipes use automatic batching.")
+                raise TypeError(_RECIPE_BATCH_ERROR)
             if fields is not None or masses is not None:
                 if field is not None or mass is not None or name != "values":
                     raise ValueError("Do not combine fields/masses with field, mass or name.")

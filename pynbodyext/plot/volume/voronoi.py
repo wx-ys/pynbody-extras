@@ -16,7 +16,7 @@ from pynbodyext.util.voronoi import VoronoiIndex, scalar_column
 from ._dtfe import DelaunayMesh
 from .cells import CellGeometry, _domain, _geometry
 from .gradients import LinearField, _midpoints, _reconstruct
-from .render import RenderResult, _Reconstructor, _render_batches, _Segments
+from .render import RenderResult, _check_batch_size, _Reconstructor, _render_batches, _Segments
 from .stars import StellarLayer
 from .transfer import TransferFunction
 
@@ -259,8 +259,7 @@ class VoronoiVolume:
         maximum, using the midpoint of a flat peak within that cell.
         Image rows run from the lower edge upwards.
         """
-        if isinstance(batch_size, bool) or not isinstance(batch_size, (int, np.integer)) or batch_size < 1:
-            raise ValueError("batch_size must be a positive integer.")
+        _check_batch_size(batch_size)
         from pynbodyext.util.rays import projection_statistic
 
         from ._observation import observe

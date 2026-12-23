@@ -21,14 +21,7 @@ from pynbodyext.calculate.result.signature import (
 )
 from pynbodyext.calculate.store.base import RecordRef
 from pynbodyext.calculate.store.identity import sim_identity_key
-from pynbodyext.calculate.study.definition import (
-    ObjectRef,
-    StudyDefinition,
-    Timeline,
-    canonical_json,
-    check_name,
-    unique_fields,
-)
+from pynbodyext.calculate.study.definition import ObjectRef, StudyDefinition, Timeline, check_name, unique_fields
 from pynbodyext.calculate.study.table import CellSelector, SavedResultRef, StudyCell, StudyTable
 from pynbodyext.orm.models import Catalogue as CatalogueRow, CatalogueObject, DataObject, Recipe
 from pynbodyext.sql import insert_once
@@ -43,6 +36,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator, Mapping
 
     from pynbodyext.calculate.interfaces import SavedInput
+    from pynbodyext.calculate.study.definition import _StudyColumns
 
     from ._receipts import _CurrentResult
     from .database import Database
@@ -170,7 +164,8 @@ class Study:
         self._database = database
         self._definition = definition
         self._bindings = dict(bindings or {})
-        self._check_bindings(self._bindings)
+        if self._bindings:
+            self._check_bindings(self.calculations)
 
     @classmethod
     def create(
@@ -241,9 +236,8 @@ class Study:
     def definition_id(self) -> str:
         return self._definition.id
 
-    def _check_bindings(self, bindings: Mapping[str, CalculatorBase]) -> None:
-        signatures = self.calculations
-        for label, calculator in bindings.items():
+    def _check_bindings(self, signatures: Mapping[str, CalculatorSignature]) -> None:
+        for label, calculator in self._bindings.items():
             if label not in signatures:
                 raise KeyError(f"unknown study column {label!r}")
             if not isinstance(calculator, CalculatorBase):
@@ -253,7 +247,6 @@ class Study:
     def bind_calculators(self, calculations: Mapping[str, CalculatorBase]) -> Study:
         """Return a binding of the same definition to exact live calculators."""
         bindings = {**self._bindings, **calculations}
-        self._check_bindings(bindings)
         return Study(self._database, self._definition, bindings)
 
     def save(self, *, name: str) -> str:
@@ -261,17 +254,14 @@ class Study:
         check_name(name)
         db = self._database
         db._check_write()
-        digest, text = self.definition_id, canonical_json(self._definition.as_dict())
+        definition = self._definition._export()
+        digest, text = definition.digest, definition.text
         with db._repo.session() as session, session.begin():
-            session.execute(
-                insert_once(session, StudyDefinitionRow).values(digest=digest, definition_json=text)
-            )
+            session.execute(insert_once(session, StudyDefinitionRow).values(digest=digest, definition_json=text))
             row = session.get(StudyDefinitionRow, digest)
             if row is None or row.definition_json != text:
                 raise ValueError("saved definition digest conflicts with its content")
-            session.execute(
-                insert_once(session, StudyName).values(name=name, digest=digest, created_at=time.time())
-            )
+            session.execute(insert_once(session, StudyName).values(name=name, digest=digest, created_at=time.time()))
             saved = session.get(StudyName, name)
             if saved is None or saved.digest != digest:
                 raise ValueError(f"study name {name!r} already refers to a different definition")
@@ -286,13 +276,12 @@ class Study:
             raise ValueError("mode must be manual, auto or refresh")
         return mode
 
-    def _grid(self) -> dict[tuple[str, str], CellSelector]:
-        digest = self.definition_id
-        hashes = {label: sig.hash for label, sig in self.calculations.items()}
+    def _grid(self, columns: _StudyColumns) -> dict[tuple[str, str], CellSelector]:
+        digest = self._definition._export(columns).digest
         return {
-            (obj.key, label): CellSelector(obj.database_id, digest, obj.key, label, sig_hash)
-            for obj in self.objects
-            for label, sig_hash in hashes.items()
+            (key, label): CellSelector(self._definition.database_id, digest, key, label, sig_hash)
+            for key in (obj.key for obj in self.objects)
+            for label, sig_hash in columns.hashes.items()
         }
 
     def _sources(self, *, retain: set[str]) -> dict[str, tuple[Input, SavedInput]]:
@@ -305,22 +294,22 @@ class Study:
         return sources
 
     def _cache_refs(
-        self, coordinates: Iterable[tuple[str, str]], signatures: Mapping[str, CalculatorSignature]
+        self, coordinates: Iterable[tuple[str, str]], hashes: Mapping[str, str]
     ) -> dict[tuple[str, str], _CurrentResult | None]:
         by_key = {obj.key: obj for obj in self.objects}
-        addresses = {
-            (key, label): RecordRef(by_key[key].signature, signatures[label].hash) for key, label in coordinates
-        }
+        addresses = {(key, label): RecordRef(by_key[key].signature, hashes[label]) for key, label in coordinates}
         pinned = self._database._current_refs(addresses.values())
         return {coordinate: pinned.get(ref.cache_key) for coordinate, ref in addresses.items()}
 
-    def _check_recipe(self, label: str, signature: CalculatorSignature, checked: set[str]) -> bool:
+    def _check_recipe(self, label: str, columns: _StudyColumns, checked: set[str]) -> bool:
         """Return true only for the first observation of a missing recipe."""
         if label in checked:
             return False
         with self._database._repo.session() as session:
-            row = session.get(Recipe, signature.hash)
-            if row is not None and not CalculatorSignature.from_json(row.signature_text).same_identity(signature):
+            row = session.get(Recipe, columns.hashes[label])
+            if row is not None and not CalculatorSignature.from_json(row.signature_text).same_identity(
+                columns.signatures[label]
+            ):
                 raise ValueError("registered recipe conflicts with Study signature")
         checked.add(label)
         return row is None
@@ -361,9 +350,10 @@ class Study:
     def plan(self, *, mode: str | None = None) -> tuple[StudyPlanCell, ...]:
         """Inspect cache and binding metadata without constructing or loading anything."""
         mode = self._mode(mode)
-        self._check_bindings(self._bindings)
-        grid, signatures = self._grid(), self.calculations
-        current = self._cache_refs(grid, signatures) if mode == "auto" else {}
+        columns = self._definition._columns()
+        self._check_bindings(columns.signatures)
+        grid = self._grid(columns)
+        current = self._cache_refs(grid, columns.hashes) if mode == "auto" else {}
         reasons = []
         refs = {obj.key: obj for obj in self.objects}
         checked: set[str] = set()
@@ -374,7 +364,7 @@ class Study:
             try:
                 if mode != "manual":
                     self._database._check_write()
-                    self._check_recipe(label, signatures[label], checked)
+                    self._check_recipe(label, columns, checked)
                 if key != previous_key:
                     _, desc = _resolve(self._database, self._definition.database_id, refs[key])
                     previous_key = key
@@ -384,7 +374,12 @@ class Study:
                     action, reason = "reuse", "current saved version"
                 else:
                     self._computable(
-                        label, signatures[label], desc, reconstruct=False, calculators={}, ready_roots=ready_roots
+                        label,
+                        columns.signatures[label],
+                        desc,
+                        reconstruct=False,
+                        calculators={},
+                        ready_roots=ready_roots,
                     )
                     action, reason = "compute", "explicit recomputation" if mode != "auto" else "no current result"
             except (
@@ -428,8 +423,8 @@ class Study:
             raise ValueError("missing must be raise or keep")
         started = time.time()
         self._sources(retain=set())
-        grid, signatures = self._grid(), self.calculations
-        current = self._cache_refs(grid, signatures)
+        columns = self._definition._columns()
+        current = self._cache_refs(self._grid(columns), columns.hashes)
         outcomes = {}
         db = self._database
         for coordinate, cached in current.items():
@@ -437,7 +432,7 @@ class Study:
                 outcomes[coordinate] = StudyCell("missing", reason="no current result")
             else:
                 ref = cached.confirmed_ref()
-                record = db._read_version(ref, signatures[coordinate[1]])
+                record = db._read_version(ref, columns.signatures[coordinate[1]])
                 # Collect only the public value, without constructing the recipe.
                 outcomes[coordinate] = StudyCell(
                     "succeeded",
@@ -470,19 +465,19 @@ class Study:
         ordered: list[tuple[str, str]],
         mode: str,
         sources: Mapping[str, tuple[Input, SavedInput]],
-        signatures: Mapping[str, CalculatorSignature],
+        columns: _StudyColumns,
     ) -> tuple[dict[str, CalculatorBase], tuple[CalculatorSignature, ...]]:
         db = self._database
-        current = self._cache_refs(ordered, signatures) if mode == "auto" else {}
+        current = self._cache_refs(ordered, columns.hashes) if mode == "auto" else {}
         calculators: dict[str, CalculatorBase] = {}
         checked: set[str] = set()
         missing: dict[str, CalculatorSignature] = {}
         ready_roots: set[str] = set()
         for coordinate in ordered:
             key, label = coordinate
-            signature = signatures[label]
-            if mode != "manual" and self._check_recipe(label, signature, checked):
-                missing[signature.hash] = signature
+            signature = columns.signatures[label]
+            if mode != "manual" and self._check_recipe(label, columns, checked):
+                missing[columns.hashes[label]] = signature
             cached = current.get(coordinate)
             if cached is not None:
                 db._read_version(cached.confirmed_ref(), signature)
@@ -541,8 +536,9 @@ class Study:
             raise ValueError("errors must be raise or collect")
         if mode != "manual":
             db._check_write()
-        self._check_bindings(self._bindings)
-        grid, signatures = self._grid(), self.calculations
+        columns = self._definition._columns()
+        self._check_bindings(columns.signatures)
+        grid = self._grid(columns)
         ordered = self._selection(grid, cells)
         outcomes = dict.fromkeys(grid, StudyCell("not_run"))
 
@@ -552,12 +548,12 @@ class Study:
         if not ordered:
             return report()
         sources = self._sources(retain={key for key, _ in ordered})
-        calculators, recipes = self._preflight(ordered, mode, sources, signatures)
+        calculators, recipes = self._preflight(ordered, mode, sources, columns)
         for coordinate in ordered:
             selector = grid[coordinate]
             key, label = coordinate
             source, desc = sources[key]
-            signature = signatures[label]
+            signature = columns.signatures[label]
             # Recheck missing columns in the first Run transaction. Later cells
             # still validate their own recipe and get a Run only when attempted.
             invocation = _Invocation(recipes=recipes)

@@ -21,12 +21,35 @@ with Database("analysis.sqlite") as db:
 The name `"mass"` identifies one calculator signature for this input.
 `db.snapshots[key].results["mass"]` follows the current version after reopening.
 `db.fetch(first)` looks up the exact saved version, even after a refresh.
+The count and preview of `snap.results` hide writes awaiting confirmation.
+A low-level store can still publish a version without a summary. It appears
+as `summary unavailable`.
 
 | Mode | When to use it |
 | --- | --- |
 | `manual` | Compute only, with the option to call `.save()` later. This is the default without a database. |
 | `auto` | Reuse a hit or compute and save on a miss. Passing `database=db` selects this by default. |
 | `refresh` | Compute and save a new version. Use this or a new input revision after editing particles in place. |
+
+## Compare registered snapshots
+
+Read the saved masses without loading particles. The column masks missing
+values, and each selector identifies one missing measurement.
+
+```python
+with Database("analysis.sqlite") as db:
+    study = db.study(objects=db.snapshots, calculations={"mass": mass})
+    table = study.collect(missing="keep")
+    print(table.column("mass"))
+    missing = table.cells(status="missing")
+```
+
+While the database is open, inspect `study.plan()` before calling
+`study.run(cells=missing)`. The run returns a new table with unselected cells
+marked `not_run`. Call `study.collect()` again for a complete view.
+Each access to `study.calculations` returns independent signatures. Use
+`study.bind_calculators({"mass": mass})` to supply a live implementation
+matching a saved signature.
 
 ## Find a saved image or volume
 

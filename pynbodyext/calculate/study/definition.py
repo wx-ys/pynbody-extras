@@ -160,6 +160,23 @@ class Timeline:
 
 
 @dataclass(frozen=True, slots=True)
+class _StudyColumns:
+    """One operation's decoded signatures. Their payloads must not escape to later reads."""
+
+    signatures: Mapping[str, CalculatorSignature]
+    hashes: Mapping[str, str]
+
+
+@dataclass(frozen=True, slots=True)
+class _EncodedDefinition:
+    """The same content embedded in a table and saved as canonical database text."""
+
+    data: dict[str, Any]
+    text: str
+    digest: str
+
+
+@dataclass(frozen=True, slots=True)
 class StudyDefinition:
     database_id: str
     objects: tuple[ObjectRef, ...]
@@ -193,14 +210,25 @@ class StudyDefinition:
     def calculations(self) -> Mapping[str, CalculatorSignature]:
         return MappingProxyType({label: CalculatorSignature.from_json(text) for label, text in self.columns})
 
+    @property
+    def _labels(self) -> tuple[str, ...]:
+        return tuple(label for label, _ in self.columns)
+
+    def _columns(self) -> _StudyColumns:
+        signatures = self.calculations
+        return _StudyColumns(signatures, {label: sig.hash for label, sig in signatures.items()})
+
     def as_dict(self) -> dict[str, Any]:
+        return self._as_dict(self._columns())
+
+    def _as_dict(self, columns: _StudyColumns) -> dict[str, Any]:
         data: dict[str, Any] = {
             "schema": DEFINITION_SCHEMA,
             "database_id": self.database_id,
             "objects": [obj.as_dict() for obj in self.objects],
             "columns": [
-                {"label": label, "hash": sig.hash, "signature": sig.as_dict(full=True)}
-                for label, sig in self.calculations.items()
+                {"label": label, "hash": columns.hashes[label], "signature": sig.as_dict(full=True)}
+                for label, sig in columns.signatures.items()
             ],
         }
 
@@ -217,7 +245,12 @@ class StudyDefinition:
 
     @property
     def id(self) -> str:
-        return hashlib.sha256(canonical_json(self.as_dict()).encode()).hexdigest()
+        return self._export().digest
+
+    def _export(self, columns: _StudyColumns | None = None) -> _EncodedDefinition:
+        data = self._as_dict(columns if columns is not None else self._columns())
+        text = canonical_json(data)
+        return _EncodedDefinition(data, text, hashlib.sha256(text.encode()).hexdigest())
 
     @classmethod
     def from_dict(cls, data: Any) -> StudyDefinition:

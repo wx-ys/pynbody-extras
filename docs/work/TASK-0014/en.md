@@ -21,6 +21,8 @@ Run focused regressions before and after the changes, then the Makefile checks a
 
 ## Outcome
 
+[PR #111](https://github.com/wx-ys/pynbody-extras/pull/111) merged at `32fadd6`.
+
 | Area | Result | Compatibility |
 | --- | --- | --- |
 | [Cuboid bounds](../../../pynbodyext/filters/README.md#cuboid-bounds-and-volume) | `c559de8` resolves the same defaults and single periodic wrap as the mask. Convert the endpoints of each detached axis together. | Geometric volume includes repeated images for widths larger than one period. Recheck the private pynbody boundary helper on upgrades. |

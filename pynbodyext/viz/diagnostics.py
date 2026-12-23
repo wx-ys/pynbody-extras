@@ -10,10 +10,12 @@ from matplotlib.colors import to_rgb
 from pynbody.array import SimArray
 
 from pynbodyext.calculate import VolumeData
-from pynbodyext.plot.image import ImageData
+from pynbodyext.plot.image import ImageData  # noqa: TC001 - public annotations
 from pynbodyext.plot.volume import Camera, JointScene, MeshFields, MeshIndex, MeshInterpolator, VoronoiVolume
+from pynbodyext.plot.volume.render import _detector_image
 from pynbodyext.plot.volume.transfer import _volume_kernel
 from pynbodyext.properties import leaf_grid
+from pynbodyext.util._integers import is_integer
 from pynbodyext.util.arrays import scalar_in_units
 from pynbodyext.util.rays import _bin_axis, _chords, _prepare
 
@@ -227,11 +229,7 @@ def mesh_slice(
     d = camera.depth / 2 if depth is None else scalar_in_units(depth, "kpc", "depth")
     if not 0 <= d <= camera.depth or method not in ("cell", "reconstructed", "idw", "natural_neighbor", "dtfe"):
         raise ValueError("Select a depth on the ray and a supported mesh sampling method.")
-    if (
-        any(type(i) is bool or not isinstance(i, (int, np.integer)) or i < 1 for i in (batch_size, neighbors))
-        or not np.isfinite(power)
-        or power <= 0
-    ):
+    if not is_integer(batch_size, 1) or not is_integer(neighbors, 1) or not np.isfinite(power) or power <= 0:
         raise ValueError("Use positive integers for batch_size and neighbors and a positive finite power.")
     if method == "idw" and not isinstance(volume, VoronoiVolume):
         raise ValueError("Inverse distance weighting requires a Voronoi volume.")
@@ -280,18 +278,7 @@ def _detector(
     camera: Camera, field: str, output: np.ndarray, units: Any, labels: np.ndarray, boundaries: np.ndarray
 ) -> MeshSlice:
     nx, ny = camera.resolution
-    x, y = camera.edges
-    image = ImageData(
-        data=output.reshape(nx, ny).T,
-        units=units,
-        x_edges=np.asarray(x),
-        y_edges=np.asarray(y),
-        x_units=x.units,
-        y_units=y.units,
-        x_label=camera.axes[0],
-        y_label=camera.axes[1],
-        label=field,
-    )
+    image = _detector_image(camera, output.reshape(nx, ny).T, field, units)
     return MeshSlice(image, labels, boundaries)
 
 
@@ -304,7 +291,7 @@ def mesh_slices(
     d = camera.depth / 2 if depth is None else scalar_in_units(depth, "kpc", "depth")
     if not 0 <= d <= camera.depth:
         raise ValueError("Choose a depth inside the camera.")
-    if type(batch_size) is bool or not isinstance(batch_size, (int, np.integer)) or batch_size < 1:
+    if not is_integer(batch_size, 1):
         raise ValueError("Use a positive integer batch_size.")
     nx, ny = camera.resolution
     ids = np.empty(nx * ny, dtype=np.intp)

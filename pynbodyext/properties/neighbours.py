@@ -6,14 +6,12 @@ from typing import Any
 
 import numpy as np
 from numpy.typing import ArrayLike
-from pynbody import units
 from pynbody.array import SimArray
 from scipy.spatial import cKDTree
 
 from pynbodyext.util._integers import as_integer
 
-from .events import _number
-from .matching import _column_number, _identities, _real_column, _rows
+from ._catalogue import _array, _check_dimension, _column_number, _identities, _number, _rows
 
 __all__ = ["NeighbourEnvironment", "neighbour_environment"]
 
@@ -32,21 +30,14 @@ class NeighbourEnvironment:
     isolated: np.ndarray
 
 
-def _check_dimension(array: Any, expected: str, name: str) -> None:
-    # Check the dimension only. Preserve any common cosmological factors.
-    if units.has_units(array):
-        try:
-            array.units.ratio(expected, a=1, h=1)
-        except units.UnitsException as exc:
-            raise ValueError(f"Incompatible {name} units.") from exc
-
-
 def _catalogue(positions: ArrayLike, masses: ArrayLike) -> tuple[np.ndarray, np.ndarray]:
     raw = np.asarray(positions)
     if raw.ndim != 2 or raw.shape[1] != 3 or raw.dtype.kind not in "iuf":
         raise ValueError("Expected a real (N, 3) position array.")
-    pos = np.where(np.ma.getmaskarray(positions), np.nan, raw.astype(float, copy=False))
-    mass = _real_column(masses, "masses")
+    # Position wrapping below needs writable storage. Masses are read only.
+    pos = np.array(raw, dtype=float, copy=True)
+    pos[np.ma.getmask(positions)] = np.nan
+    mass = _array(masses, "masses")
     if len(mass) != len(pos):
         raise ValueError("Provide one mass per position.")
     _check_dimension(positions, "kpc", "position")

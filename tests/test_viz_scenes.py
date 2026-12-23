@@ -77,6 +77,59 @@ def test_scene_render_and_observe_bind_or_evaluate(gas):
     assert viz.image(plan, key="projected").signature_key == plan.image("projected").signature_key
 
 
+def test_render_band_selection_preserves_plans_and_prefers_named_maps(gas):
+    recipe = viz.scene(Bin3D(*axes()), key="mass.sum.density")
+    transfer = TransferFunction().constant(color="red")
+    request = viz.view(camera()).integral(name="r").render(transfer, bands=("i", "r", "g"))
+    plan = recipe.observe(request)
+    assert viz.image(plan, key="r").signature_key == plan.image("r").signature_key
+    selected = viz.scene(plan, key="i").image()
+    assert selected.signature_key == plan.band("i").signature_key
+    result = plan.run(gas)
+    assert viz.image(result, key="r") is result.value.image("r")
+    assert viz.scene(result).image(key="i") is result.value.band("i")
+    np.testing.assert_array_equal(
+        CalculatorBase.from_key(selected.signature_key)(gas).data, result.value.band("i").data
+    )
+    for source in (plan, result, recipe.observe(viz.view(camera()).integral())):
+        with pytest.raises(KeyError, match="missing"):
+            viz.image(source, key="missing")
+
+
+def test_render_only_band_selection_matches_a_frame(gas):
+    recipe = viz.scene(Bin3D(*axes()), key="mass.sum.density")
+    transfer = TransferFunction().constant(color="red")
+    plan = recipe.render(camera(), transfer)
+    output = plan(gas)
+    assert viz.image(output, key="R") is output.band("R")
+    np.testing.assert_array_equal(viz.image(plan, key="R")(gas).data, viz.image(output.to_frame(), key="R").data)
+
+
+def test_recipe_render_explains_when_to_set_batch_size():
+    recipe = viz.scene(Bin3D(*axes()), key="mass.sum.density")
+    transfer = TransferFunction().constant(color="red")
+    with pytest.raises(TypeError, match="batch_size on a measured scene"):
+        recipe.render(camera(), transfer, batch_size=1)
+    with pytest.raises(TypeError, match="batch_size on a measured scene"):
+        recipe.observe(viz.view(camera()).render(transfer), batch_size=1)
+
+
+@pytest.mark.parametrize("kind", ["grid", "voronoi", "path", "slice"])
+def test_elapsed_time_is_not_a_ray_batch_size(kind):
+    source = viz.scene(np.ones((4, 3, 2)), edges=tuple(np.arange(n + 1) for n in (4, 3, 2)))
+    transfer = TransferFunction().constant(color="red")
+    size = np.timedelta64(2, "s")
+    with pytest.raises(ValueError, match="batch_size"):
+        if kind == "grid":
+            source.render(camera(), transfer, batch_size=size)
+        elif kind == "voronoi":
+            viz.VoronoiVolume([[0, 0, 1], [0, 0, 2]], values=[1, 3]).project(camera(), batch_size=size)
+        elif kind == "path":
+            next(viz.CameraPath([camera()]).render(source, transfer, batch_size=size))
+        else:
+            viz.mesh_slice(source, camera(), field="values", batch_size=size)
+
+
 def test_scene_slice_bound_and_measured(gas):
     scene = viz.scene(Bin3D(*axes()), key="mass.sum.density")
     measured = viz.scene(scene.source(gas))

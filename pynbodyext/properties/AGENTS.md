@@ -7,6 +7,7 @@
 - For a particle measurement implement `PropertyBase.calculate(sim, params)`. Use [filters](../filters/README.md) and [transformations](../transforms/README.md) to make selection and frame explicit. Document physical units, empty inputs and zero denominators.
 - For one upstream result use `PostprocessorBase.process(value)` with `source=` per [ADR-014](../../docs/adr/0014-dag-value-postprocessors.md). Check [bin queries](../calculate/bins/README.md) before duplicating an existing profile or image operation.
 - Group related calculations by the physical quantity. [`_gas.py`](_gas.py) shares units and shell definitions. [`_neighbourhood.py`](_neighbourhood.py) shares coordinate and minimum-image handling.
+- Use [`_catalogue.py`](_catalogue.py) for aligned columns, row selection and stable bin groups. Keep it independent of individual measurements. Treat numeric inputs as borrowed and copy before writing. Use the column's conversion context for cuts and keep the measurement's missing-value policy explicit. Check [catalogue tests](../../tests/test_catalogue_columns.py).
 
 ## Public names and checks
 

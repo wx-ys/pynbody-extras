@@ -8,7 +8,7 @@ from numpy.typing import ArrayLike
 
 from pynbodyext.util.arrays import _id_array, match_ids
 
-from .matching import _identities
+from ._catalogue import _identities
 
 __all__ = ["CatalogueMatches", "CataloguePair", "crossmatch_catalogues", "external_matches"]
 

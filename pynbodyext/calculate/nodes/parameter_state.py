@@ -7,7 +7,7 @@ from dataclasses import fields
 from typing import Any
 
 from pynbodyext.calculate.params.fields import collect_param_specs
-from pynbodyext.calculate.result.signature import _Encoder
+from pynbodyext.calculate.result._encoding import _Encoder
 
 
 def _state(value: Any) -> str | None:

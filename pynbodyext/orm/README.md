@@ -50,3 +50,21 @@ Each invocation creates a new `Run`. Two successful runs can point to the same
 version through their `ResultLink` rows when the second call reuses the first.
 Reopen with the same loader and store bindings. Change the input revision if
 the particle data changes.
+
+## Repeat a measurement on a particle family
+
+For a snapshot with dark matter, insert this example after `register_input`
+in the `try` block above.
+
+```python
+from pynbodyext.orm import SelectionSpec
+
+root = repo.load_input(data.id)
+selection = repo.register_selection(root, SelectionSpec.family("dm"))
+recorded = repo.run_selection(ParamSum("mass"), selection.id, store_name="results")
+```
+
+Keep `selection.id` to repeat the same request. Each run reloads the root
+and checks the selected particles before reusing a result. Use
+`SelectionSpec.indices([...])` for ordered root indices or
+`SelectionSpec.filter(calculator)` for a reproducible filter.

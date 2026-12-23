@@ -8,20 +8,20 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from pynbody import units
 
-from pynbodyext.plot.image import ImageData
 from pynbodyext.util.arrays import has_negative_weight
 from pynbodyext.util.rays import _prepare
 
 from ._distribution import distribution
 from ._reduce import _relative_paths, reduce_projections
 from .gradients import _Chords, _midpoints, _moments
-from .render import _entry_depths, _grid_trace, _render_batches
+from .render import _detector_image, _entry_depths, _grid_trace, _render_batches
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
     from pynbody.array import SimArray
 
+    from pynbodyext.plot.image import ImageData
     from pynbodyext.util.camera import Camera
 
     from .render import RenderResult, _Segments
@@ -233,7 +233,6 @@ def _images(
 ) -> dict[str, ImageData]:
     """Keep detector validity and map units independent of the traversal used."""
     nx, ny = camera.resolution
-    x, y = camera.edges
     images = {}
     invalid = ~camera.valid_pixels.ravel() if camera.projection == "fisheye" else None
     for out, statistic, key, weight in projections:
@@ -250,15 +249,5 @@ def _images(
             unit = units.kpc
         elif statistic == "weight_integral":
             unit = units.kpc if weight is None else fields[weight].units * units.kpc
-        images[out] = ImageData(
-            data=outputs[out].reshape(nx, ny).T,
-            x_edges=np.asarray(x),
-            y_edges=np.asarray(y),
-            x_units=x.units,
-            y_units=y.units,
-            x_label=camera.axes[0],
-            y_label=camera.axes[1],
-            label=statistic,
-            units=unit,
-        )
+        images[out] = _detector_image(camera, outputs[out].reshape(nx, ny).T, statistic, unit)
     return images

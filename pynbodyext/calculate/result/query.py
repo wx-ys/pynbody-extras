@@ -20,22 +20,24 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from pynbodyext.calculate.diagnostics.observer import format_observation_access
-from pynbodyext.calculate.display import (
-    display_value,
-    format_time,
-    hidden_summary,
-    subtree_nodes,
-    tree_lines,
-    validate_tree_limits,
-)
+from pynbodyext.calculate.diagnostics.perf import PhaseRecord  # noqa: TC001 - runtime type hints
+from pynbodyext.calculate.display import display_value, format_time, hidden_summary, subtree_nodes, tree_lines
 from pynbodyext.calculate.interfaces import signature_type_name
 from pynbodyext.util._type import class_path
 
 from .enums import NodeStatus
-from .result import PhaseRecord, Result, ResultNode
+from .exceptions import CycleError
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+
+    from .result import Result, ResultNode
+else:
+    # The model registers its public types before loading the query helpers.
+    from pynbodyext.util._type import annotation_names
+
+    Result = annotation_names()["Result"]
+    ResultNode = annotation_names()["ResultNode"]
 
 
 class ResultQuery:
@@ -74,7 +76,7 @@ class ResultQuery:
                 return lambda node: node.run.error is not None
             if query in ("*", "all"):
                 return lambda node: True
-            if isinstance(query, ResultNode):
+            if result._is_node(query):
                 return lambda node: node.node_id == query.node_id
             if isinstance(query, str):
                 return lambda node: query in {
@@ -97,22 +99,15 @@ class ResultQuery:
                     )
                     or node.class_info.calculator_type == class_name
                 )
-            cache_key_factory = getattr(query, "cache_key", None)
-            signature_factory = getattr(query, "signature", None)
-            if callable(cache_key_factory):
-                try:
-                    cache_key = cache_key_factory()
-                except TypeError:
-                    cache_key = None
-                if isinstance(cache_key, tuple):
-                    return lambda node: node.signature == cache_key
-            if callable(signature_factory):
-                try:
-                    signature = signature_factory()
-                except TypeError:
-                    signature = None
-                if isinstance(signature, tuple):
-                    return lambda node: node.signature == signature
+            for method in ("cache_key", "signature"):
+                factory = getattr(query, method, None)
+                if callable(factory):
+                    try:
+                        key = factory()
+                    except TypeError:
+                        continue
+                    if isinstance(key, tuple):
+                        return lambda node: node.signature == key
             if callable(query):
                 return lambda node: bool(query(node))
             return None
@@ -127,8 +122,10 @@ class ResultQuery:
 
     @staticmethod
     def resolve_node(result: Result[Any], node: str | ResultNode) -> ResultNode:
-        if isinstance(node, ResultNode):
+        if result._is_node(node):
             return node
+        if not isinstance(node, str):
+            raise KeyError(node)
         if node in result.nodes:
             return result.nodes[node]
         if node in result.named:
@@ -162,44 +159,19 @@ class ResultQuery:
 
     @staticmethod
     def ancestors_of(result: Result[Any], node: str | ResultNode) -> list[ResultNode]:
-        resolved = ResultQuery.resolve_node(result, node)
-        out: list[ResultNode] = []
-        seen: set[str] = set()
-        stack = list(reversed(ResultQuery.parents_of(result, resolved)))
-
-        while stack:
-            current = stack.pop()
-            if current.node_id in seen:
-                continue
-            seen.add(current.node_id)
-            out.append(current)
-            stack.extend(reversed(ResultQuery.parents_of(result, current)))
-
-        return out
+        return subtree_nodes(
+            ResultQuery.parents_of(result, node),
+            lambda parent: ResultQuery.parents_of(result, parent),
+            key=lambda parent: parent.node_id,
+        )
 
     @staticmethod
     def descendants_of(result: Result[Any], node: str | ResultNode) -> list[ResultNode]:
-        resolved = ResultQuery.resolve_node(result, node)
-        out: list[ResultNode] = []
-        seen: set[str] = set()
-        stack = list(reversed(ResultQuery.children_of(result, resolved)))
-
-        while stack:
-            current = stack.pop()
-            if current.node_id in seen:
-                continue
-            seen.add(current.node_id)
-            out.append(current)
-            stack.extend(reversed(ResultQuery.children_of(result, current)))
-
-        return out
+        return ResultQuery._subtree_nodes(result, ResultQuery.children_of(result, node))
 
     @staticmethod
     def display_children_of(result: Result[Any], node: str | ResultNode) -> list[ResultNode]:
-        resolved = ResultQuery.resolve_node(result, node)
-        children = ResultQuery.children_of(result, resolved)
-
-        return children
+        return ResultQuery.children_of(result, node)
 
     @staticmethod
     def phases_of(result: Result[Any], node: str | ResultNode) -> list[PhaseRecord]:
@@ -207,14 +179,21 @@ class ResultQuery:
 
     @staticmethod
     def walk_depth_first(result: Result[Any]) -> list[ResultNode]:
+        """Visit each path in pre-order, including repeated visits to shared children."""
         out: list[ResultNode] = []
-
-        def visit(current: ResultNode) -> None:
+        path: set[str] = set()
+        stack = [(result.root, False)]
+        while stack:
+            current, leaving = stack.pop()
+            if leaving:
+                path.remove(current.node_id)
+                continue
+            if current.node_id in path:
+                raise CycleError(f"cycle in result graph at node {current.node_id!r}")
             out.append(current)
-            for child in ResultQuery.children_of(result, current):
-                visit(child)
-
-        visit(result.root)
+            path.add(current.node_id)
+            stack.append((current, True))
+            stack.extend((child, False) for child in reversed(ResultQuery.children_of(result, current)))
         return out
 
     @staticmethod
@@ -277,54 +256,44 @@ class ResultQuery:
         return label
 
     @staticmethod
-    def _validate_tree_limits(max_depth: int | None, max_children: int | None) -> None:
-        validate_tree_limits(max_depth, max_children)
-
-    @staticmethod
     def _subtree_nodes(result: Result[Any], roots: list[ResultNode]) -> list[ResultNode]:
         return subtree_nodes(
-            roots,
-            lambda node: ResultQuery.display_children_of(result, node),
-            key=lambda node: node.node_id,
+            roots, lambda node: ResultQuery.display_children_of(result, node), key=lambda node: node.node_id
         )
 
     @staticmethod
     def _hidden_count_label(result: Result[Any], roots: list[ResultNode]) -> str:
         return hidden_summary(
-            roots,
-            key=lambda node: node.node_id,
-            children=lambda node: ResultQuery.display_children_of(result, node),
+            roots, key=lambda node: node.node_id, children=lambda node: ResultQuery.display_children_of(result, node)
         )
 
     @staticmethod
     def _visible_tree_nodes(
         result: Result[Any], start: ResultNode, *, max_depth: int | None = None, max_children: int | None = None
     ) -> tuple[list[ResultNode], int]:
+        """List unique report rows in first-visit order and count wholly hidden nodes."""
         visible: list[ResultNode] = []
-        hidden_ids: set[str] = set()
-        visible_ids: set[str] = set()
-
-        def hide(roots: list[ResultNode]) -> None:
-            for node in ResultQuery._subtree_nodes(result, roots):
-                if node.node_id not in visible_ids:
-                    hidden_ids.add(node.node_id)
-
-        def visit(node: ResultNode, depth: int) -> None:
-            visible.append(node)
-            visible_ids.add(node.node_id)
+        depths: dict[str, int] = {}
+        hidden: list[ResultNode] = []
+        stack = [(start, 0)]
+        while stack:
+            node, depth = stack.pop()
+            previous = depths.get(node.node_id)
+            if previous is None:
+                visible.append(node)
+            elif max_depth is None or previous <= depth:
+                continue
+            # A shorter route to a shared node can expose more of its subtree.
+            depths[node.node_id] = depth
             children = ResultQuery.display_children_of(result, node)
-            if max_depth is not None and depth >= max_depth and children:
-                hide(children)
-                return
+            limit = 0 if max_depth is not None and depth >= max_depth else max_children
+            if limit is not None:
+                hidden.extend(children[limit:])
+                children = children[:limit]
+            stack.extend((child, depth + 1) for child in reversed(children))
 
-            visible_children = children if max_children is None else children[:max_children]
-            hidden_children = [] if max_children is None else children[max_children:]
-            for child in visible_children:
-                visit(child, depth + 1)
-            hide(hidden_children)
-
-        visit(start, 0)
-        return visible, len(hidden_ids)
+        unseen = sum(node.node_id not in depths for node in ResultQuery._subtree_nodes(result, hidden))
+        return visible, unseen
 
     @staticmethod
     def _node_elapsed_s(node: ResultNode) -> float | None:
@@ -568,11 +537,6 @@ class ResultQuery:
 
         return "\n".join(
             tree_lines(
-                start,
-                children=children_of,
-                label=label,
-                hidden=hidden,
-                max_depth=max_depth,
-                max_children=max_children,
+                start, children=children_of, label=label, hidden=hidden, max_depth=max_depth, max_children=max_children
             )
         )

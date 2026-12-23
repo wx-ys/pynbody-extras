@@ -74,6 +74,12 @@ python -m pytest tests/test_package_layers_contract.py tests/test_layering_contr
 [ADR-032](../adr/0032-flat-packages-and-sql-backends.md) 将执行入口移入 `calculate/runtime/engine.py`，
 让 Study 和 Database 共用 `database/_receipts.py`，消除了 `0f48836` 中的两组循环。
 
+[TASK-0015](../work/TASK-0015/zh-CN.md) 将结果遍历和模型构造分开。
+[查询](../../pynbodyext/calculate/result/query.py) 读取传入的图，模型负责登记运行时解析类型注解所需的名称。
+存储签名与标签共用[值编码](../../pynbodyext/calculate/result/_encoding.py)。
+实时标签直接读取计算器类。即使当前环境缺少原来的类，已保存的配方仍能显示显式参数。
+见[结果边界测试](../../tests/test_result_boundaries.py)。
+
 ## 按变更定位实现和测试
 
 包内路径相对于 `pynbodyext/`，构建、原生代码与脚本路径相对于仓库根目录。

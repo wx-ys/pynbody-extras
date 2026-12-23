@@ -12,67 +12,9 @@ from pynbodyext.calculate import BinAxis
 from pynbodyext.calculate.study.table import StudyTable
 from pynbodyext.util._integers import as_integer
 
-from .events import _number
+from ._catalogue import _array, _column_number, _group_rows, _identities, _missing, _rows
 
 __all__ = ["ControlMatch", "StratifiedSample", "match_controls", "stratified_sample"]
-
-
-def _missing(value: Any) -> bool:
-    return (
-        value is None or value is np.ma.masked or (isinstance(value, (float, np.floating)) and not np.isfinite(value))
-    )
-
-
-def _identities(ids: Iterable[Hashable] | None, size: int) -> tuple[Hashable, ...]:
-    # A numpy cast can coerce heterogeneous IDs to strings or round large integers.
-    if ids is None:
-        return tuple(range(size))
-    keys = tuple(ids)
-    if len(keys) != size or any(_missing(key) or not isinstance(key, Hashable) for key in keys):
-        raise ValueError("Expected one non-missing, hashable ID per row.")
-    if len(set(keys)) != size:
-        raise ValueError("Catalogue IDs must be unique.")
-    return keys
-
-
-def _rows(selection: ArrayLike | None, size: int, name: str) -> np.ndarray:
-    if selection is None:
-        return np.arange(size, dtype=np.intp)
-    values = np.asarray(selection)
-    if values.ndim != 1 or np.ma.is_masked(selection):
-        raise ValueError(f"{name} requires unmasked one-dimensional indices or a boolean mask.")
-    if values.dtype.kind == "b":
-        if len(values) != size:
-            raise ValueError(f"{name} mask must match the catalogue length.")
-        return np.flatnonzero(values)
-    if values.size and (values.dtype.kind not in "iu" or np.any(values < 0) or np.any(values >= size)):
-        raise ValueError(f"{name} indices must be integers in the catalogue range.")
-    if len(np.unique(values)) != len(values):
-        raise ValueError(f"{name} cannot contain duplicate rows.")
-    return values.astype(np.intp, copy=False)
-
-
-def _real_column(column: ArrayLike, name: str) -> np.ndarray:
-    values = np.asarray(column)
-    if values.ndim != 1 or values.dtype.kind not in "iuf":
-        raise ValueError(f"{name} must be a real, one-dimensional column.")
-    return np.where(np.ma.getmaskarray(column), np.nan, values.astype(float, copy=False))
-
-
-def _column_number(value: Any, column: Any, name: str) -> float:
-    """Convert a cut to the column frame while its a and h are available."""
-    if np.ma.is_masked(value):
-        raise ValueError(f"{name} requires an unmasked value.")
-    unit = column.units if units.has_units(column) else None
-    if unit is not None and hasattr(column, "conversion_context"):
-        try:
-            if isinstance(value, str):
-                value = units.Unit(value)
-            if units.has_units(value) or units.is_unit(value):
-                value = value.in_units(unit, **column.conversion_context())
-        except (units.UnitsException, KeyError) as exc:
-            raise ValueError(f"Incompatible {name} units.") from exc
-    return _number(value, unit, name)
 
 
 @dataclass(frozen=True, slots=True)
@@ -99,25 +41,22 @@ def stratified_sample(
     Use `ids=table.objects` to retain the identity of a detached Study.
     The inverse sampling weights sum to the number of eligible objects.
     """
-    x = _real_column(values, "values")
+    x = _array(values, "values")
     keys = _identities(ids, len(x))
     cap = as_integer(per_bin, "per_bin")
     seed = as_integer(seed, "seed", 0)
     rng = np.random.default_rng(seed)
-    cuts = _real_column(edges, "edges")
+    cuts = _array(edges, "edges")
     if units.has_units(edges):
         if not units.has_units(values):
             raise ValueError("Unit-bearing edges require a unit-bearing column.")
-        cuts *= _column_number(getattr(edges, "units", None), values, "edges")
+        cuts = cuts * _column_number(getattr(edges, "units", None), values, "edges")
     if cuts.size < 2 or not np.isfinite(cuts).all():
         raise ValueError("Expected at least two finite bin edges.")
     axis = BinAxis("stratum", "stratum", cuts[:-1], cuts[1:], include_rightmost=True)
-    group, valid = axis.assign(x)
-    eligible = np.flatnonzero(valid)
-    population = np.bincount(group[eligible], minlength=axis.nbins)
+    group, _ = axis.assign(x)
+    population, strata = _group_rows(group, axis.nbins)
     selected = np.minimum(population, cap)
-    ordered = eligible[group[eligible].argsort(kind="stable")]
-    strata = np.split(ordered, population.cumsum()[:-1])
     draws = [rows if len(rows) <= cap else rng.choice(rows, cap, replace=False) for rows in strata]
     indices = np.concatenate(draws)
     bins = group[indices]
@@ -145,8 +84,8 @@ def _category(column: ArrayLike) -> tuple[np.ndarray, np.ndarray]:
     values = np.asarray(column, dtype=object)
     if values.ndim != 1:
         raise ValueError("Exact columns must be one-dimensional.")
-    valid = ~np.ma.getmaskarray(column)
-    valid &= np.array([not _missing(value) for value in values], dtype=bool)
+    valid = np.array([not _missing(value) for value in values], dtype=bool)
+    valid[np.ma.getmask(column)] = False
     return values, valid
 
 
@@ -154,7 +93,7 @@ def _eligible_controls(columns: Mapping[str, Any], limits: Mapping[str, tuple[An
     eligible = np.ones(size, dtype=bool)
     for key, (lower, upper) in limits.items():
         col = columns[key]
-        x = _real_column(col, key)
+        x = _array(col, key)
         low = _column_number(lower, col, key) if lower is not None else -np.inf
         high = _column_number(upper, col, key) if upper is not None else np.inf
         if low > high:
@@ -261,7 +200,7 @@ def match_controls(
     controls_mask[_rows(controls, size, "controls")] = True
     controls_mask &= _eligible_controls(columns, limits, size)
 
-    values = np.column_stack([_real_column(columns[key], key) for key in scales])
+    values = np.column_stack([_array(columns[key], key) for key in scales])
     valid = np.isfinite(values).all(axis=1)
     categories = []
     for key in exact:

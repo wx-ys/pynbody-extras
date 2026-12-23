@@ -22,6 +22,19 @@ result = measure.run(sim)
 print(result.value, result.execution_tree)
 ```
 
+用 `result.get("total")` 读取命名结果。要查看计算过程，可以直接查询已有的依赖图。
+下面的列表中，每个共享依赖只出现一次。
+
+```python
+nodes = result.find("descendants", relative_to=result.root)
+for node in nodes:
+    print(node.label, node.status, result.observations.of(node))
+```
+
+节点没有观测记录时，`of` 返回 `None`。要沿每条路径查看节点，可以从
+[calculate.result](result/) 导入 `ResultQuery`，调用
+`ResultQuery.walk_depth_first(result)`。它从根节点开始，在每个父节点下分别访问共享子节点。
+
 | 目的 | 从这里开始 |
 | --- | --- |
 | 为测量选择粒子或参考系 | [筛选](../filters/README.zh-CN.md)、[变换](../transforms/README.zh-CN.md) |

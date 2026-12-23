@@ -11,9 +11,7 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate import PostprocessorBase
 
-from ._gas import _boundaries
-from .events import _number
-from .population import _array, _axis
+from ._catalogue import _array, _axis, _edges, _number
 
 __all__ = ["SightlineAbsorption", "absorption_line", "column_density_distribution", "sightline_absorption"]
 
@@ -89,7 +87,7 @@ def absorption_line(
     Zero absorption gives zero EW and undefined velocity percentiles.
     """
     wave, stretch = _frame(rest_wavelength, redshift)
-    edges = _boundaries(_array(wavelength_edges, "wavelength_edges", _ANGSTROM), "wavelength_edges")
+    edges = _edges(wavelength_edges, "wavelength_edges", _ANGSTROM)
     if len(edges) < 2 or edges[0] <= 0 or (flux is None) == (optical_depth is None):
         raise ValueError("Provide positive wavelength edges and exactly one of flux or optical_depth.")
     if flux is not None:
@@ -128,7 +126,7 @@ def sightline_absorption(
     """
     wave, stretch = _frame(rest_wavelength, redshift)
     strength = _number(integrated_cross_section, "cm^2 km s^-1", "integrated_cross_section")
-    edges = _boundaries(_array(result["velocity_edges"], "velocity_edges", _SPEED), "velocity_edges")
+    edges = _edges(result["velocity_edges"], "velocity_edges", _SPEED)
     column = _channel(result["velocity_column"], "velocity_column", "cm^-2", edges)
     if strength <= 0 or edges[0] <= -_C:
         raise ValueError("Require positive cross section and positive implied wavelengths.")

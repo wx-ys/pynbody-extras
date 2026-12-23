@@ -8,6 +8,7 @@ import numpy as np
 from pynbody.array import SimArray
 
 from pynbodyext.plot.image import ImageData
+from pynbodyext.util._integers import is_integer
 from pynbodyext.util.camera import Camera
 from pynbodyext.util.rays import _geometry, _prepare, _segments
 
@@ -19,6 +20,34 @@ from .transfer import TransferFunction
 _Segments = tuple[tuple[np.ndarray, ...], np.ndarray, np.ndarray, np.ndarray]
 _Reconstructor = Callable[[int, int, _Segments], tuple[dict[str, SimArray], np.ndarray, np.ndarray]]
 _Collector = Callable[[int, int, _Segments, Mapping[str, SimArray]], None]
+
+
+def _check_batch_size(batch_size: int) -> None:
+    if not is_integer(batch_size, 1):
+        raise ValueError("batch_size must be a positive integer.")
+
+
+def _detector_image(
+    camera: Camera,
+    data: np.ndarray,
+    label: str,
+    units: Any = None,
+    *,
+    edges: tuple[np.ndarray, np.ndarray] | None = None,
+) -> ImageData:
+    """Attach detector geometry to rows of pixels, optionally cropped to a window."""
+    x, y = camera.edges if edges is None else edges
+    return ImageData(
+        data=data,
+        x_edges=x,
+        y_edges=y,
+        x_units=camera.edges[0].units,
+        y_units=camera.edges[1].units,
+        x_label=camera.axes[0],
+        y_label=camera.axes[1],
+        label=label,
+        units=units,
+    )
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -50,21 +79,8 @@ class RenderResult:
         names = _rgb_names(bands)
         if len(set(names)) != 3:
             raise ValueError("Supply three distinct band names.")
-        x, y = self.camera.edges
         return MultibandImage(
-            {
-                name: ImageData(
-                    self.rgb[..., k],
-                    x_edges=x,
-                    y_edges=y,
-                    x_units=x.units,
-                    y_units=y.units,
-                    x_label=self.camera.axes[0],
-                    y_label=self.camera.axes[1],
-                    label=name,
-                )
-                for k, name in enumerate(names)
-            }
+            {name: _detector_image(self.camera, self.rgb[..., k], name) for k, name in enumerate(names)}
         )
 
     def to_rgb(self, *, white: float = 1.0, softening: float | None = None) -> np.ndarray:
@@ -189,8 +205,7 @@ def _render_batches(
     collect: _Collector | None = None,
 ) -> RenderResult:
     """Collect ordered segments in bounded batches and transpose the frame to image order."""
-    if isinstance(batch_size, bool) or not isinstance(batch_size, (int, np.integer)) or batch_size < 1:
-        raise ValueError("batch_size must be a positive integer.")
+    _check_batch_size(batch_size)
     names = transfer.fields
     nx, ny = camera.resolution
     rgb = np.empty((nx * ny, 3))

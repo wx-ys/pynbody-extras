@@ -12,8 +12,8 @@ from scipy.integrate import quad
 from pynbodyext.calculate import PostprocessorBase
 from pynbodyext.calculate.params.fields import record_init_value
 
+from ._catalogue import _array
 from .columns import _scalar
-from .population import _array
 
 __all__ = ["XRayObservation", "absorption_path", "observation_geometry", "survey_volume", "xray_observation"]
 

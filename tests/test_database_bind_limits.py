@@ -57,6 +57,47 @@ def test_alias_listing_reserves_a_bind_for_input_id(named_results):
     assert {line.split(" | ", 1)[0] for line in lines} == set(refs)
 
 
+def test_listing_filters_pending_refreshes_in_one_bounded_metadata_snapshot(named_results, monkeypatch):
+    writer, reader, calculations, refs = named_results
+    source = next(iter(writer.snapshots))
+    results = next(iter(reader.snapshots)).results
+    pending = []
+
+    def fail(*args):
+        raise OSError("confirmation unavailable")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(writer, "_finish_save", fail)
+        for calc in list(calculations.values())[:9]:
+            with pytest.raises(DatabasePersistenceError) as error:
+                calc.run(source, mode="refresh")
+            pending.append(error.value.result_ref)
+
+    assert len(results) == 3
+    statements, connections = [], []
+    event.listen(reader._engine, "checkout", lambda conn, *_: connections.append(conn))
+
+    @event.listens_for(reader._engine, "after_cursor_execute")
+    def publish_during_listing(conn, cursor, statement, *args):
+        if statement.lstrip().startswith("SELECT"):
+            statements.append(statement)
+            if len(statements) == 1:
+                writer.recover(pending[0])
+
+    listing = repr(results)
+    assert listing.startswith("<3 results")
+    assert all(ref.version_id not in listing for ref in pending)
+    assert all(ref.version_id in listing for ref in list(refs.values())[9:])
+    assert len(connections) == 1
+    assert len(statements) <= 7
+    assert all("record_json" not in sql for sql in statements)
+    assert len(results) == 4
+    assert pending[0].version_id in repr(results)
+    # Each count query can run with one key, even while publishers are pending.
+    limit_binds(reader, 1)
+    assert len(results) == 4
+
+
 def test_grouped_members_keep_only_their_parents_and_unpinned_children(tmp_path):
     sim = write_snapshot(tmp_path / "snap")
     with pe.Database(tmp_path / "db") as db:
