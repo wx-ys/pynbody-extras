@@ -1,0 +1,71 @@
+# Scientific API docstrings
+
+[简体中文](docstrings.zh-CN.md) · [Analysis guide](README.md) · [Audit](audit.md) · [Decision](../adr/0059-progressive-disclosure.md)
+
+Use English NumPy-style docstrings. Keep guides and worked workflows in paired English
+and Simplified Chinese files. Start with the shortest statement that distinguishes this
+operation from its neighbours. An agent may see only that sentence.
+
+## Contract for a public entry
+
+1. **Summary.** One sentence ending in a period. Name the action, physical quantity and
+   distinguishing scope or estimator. A result class names the product and its scope.
+2. **Extended summary.** State the minimum input, prerequisites and when to choose this
+   entry. For particles specify the family, selection, required and conditional fields,
+   geometry, centre, orientation, velocity frame and units. Name any mutation, IO, cost
+   that affects the choice or optional dependency. Keep decisive caveats above the formula.
+3. **Parameters.** Match the effective signature including inherited keyword-only parameters
+   such as `source`. Omit `self` and `cls`. Give type, allowed values, default meaning,
+   bare-number units, shape, boundaries and which inputs may be calculators. Group names
+   only if all meanings and restrictions agree. Separate constructor settings from fields
+   read at evaluation. Never copy a second signature into the summary.
+4. **Returns** (or **Yields**). Describe type, dimensions in order, units, mapping keys,
+   status flags, masks and missing or degenerate results. For a calculator document the
+   measured value under `.run(sim).value`, also returned by `calc(sim)`. Distinguish
+   a plan, a measured value, a `Result` and a saved reference. Use **Attributes** for
+   result records, including optional fields and when each exists.
+5. **Raises** and **Warnings** where applicable. Separate invalid requests from a valid
+   non-detection. Say when to stop, when a zero has meaning and when a NaN is expected.
+6. **See Also.** Name compatible upstream or downstream operations and explain how
+   alternatives differ. Use qualified public paths for ambiguous names. A link alone
+   gives no guarantee that types, shapes, frames or scientific conventions agree.
+7. **Notes.** Give the physical definition or equation, define symbols and sign, units,
+   weighting and normalization. Describe the implemented estimator, selection order,
+   approximation, numerical safeguards and validity limits. State which uncertainty
+   sources are included. Use literal expressions or raw strings for math markup. Link
+   longer derivations. Use **References** for attributable methods with a verifiable
+   section or equation when available.
+8. **Examples.** Include imports and a minimal calculation with an observable check.
+   Name preloaded inputs. Test the example with a deterministic fixture or run it
+   standalone. Keep advanced composition, replay and performance comparisons in a
+   linked guide and executable script. Label illustrative pseudocode explicitly.
+
+Use a heading on its own line followed by hyphens of equal length. Omit inapplicable
+sections. Public methods document their own arguments, even when delegating.
+
+## Select by role
+
+| Role | What the reader needs in addition to the summary |
+| --- | --- |
+| Measurement or numerical function | Parameters when present, returns, conventions, estimator and failure limits in Notes, worked example |
+| Plan, Filter or Transform | Order, target and scope, preserved fields, side effects and restoration lifetime |
+| Post or postprocessor | Upstream value type, required columns and conditions, output shape, direct use versus a bound plan, offline limits |
+| Result, record or configuration | Attributes or constructor options, dimensions, units, validity, lifetime and a read example |
+| Pipeline, study or store | Dependency sharing, identity, cache or snapshot semantics, writes and replay restrictions |
+| Image or display | Axis order, physical extent, sampling versus display operations, returned object, display dependencies |
+| Extension protocol or private helper | Contract and unusual invariants. Keep internal numerical details near their implementation |
+
+## Examples and enforcement
+
+The [FourierModes class](../../pynbodyext/properties/bars.py) separates particle inputs
+from configuration. [bar_structure](../../pynbodyext/calculate/bins/_bars.py) documents the
+detached function. [DehnenResult](../../pynbodyext/properties/bar_pattern_speed.py) shows
+how to name optional attributes. [GridProfiles.bar](../../pynbodyext/calculate/bins/profiles.py)
+shows an instance method. Their [examples](../../tests/test_bar_docstrings.py) run with an
+eight-star fixture and `rings`. The [advanced workflow](bars.md#verify) has a separate sample.
+
+For the ten pilot objects the test checks names against real signatures or annotated fields,
+checks sections, and executes every prompt without skips. The [scientific tests](../../tests/test_stellar_bars_example.py)
+check numerical meaning. Outside that set the [inventory](inventory.csv) reports coverage only.
+Adopt the role contract with a fixture and numerical assertions as each family is migrated.
+A heading count cannot validate a formula or establish that an example works.

@@ -18,6 +18,13 @@ Read the guide for each affected area. It identifies the source files, contracts
 - [`__init__.py`](__init__.py) owns the version and exposes the [logger](log.py). Only `Database` and `StudyTable` are lazy root exports. Keep the [mypy plugin](_mypy_plugin.py) out of application imports.
 - [`_sublink_io.py`](_sublink_io.py) validates HDF5 columns. [sublink.py](sublink.py) follows tree pointers independently of calculators. Check [input](../tests/test_sublink_io.py), [topology](../tests/test_sublink.py) and [fresh imports](../tests/test_flat_packages.py).
 
+## Public documentation
+
+Follow the [scientific docstring contract](../docs/agent/docstrings.md) when adding or migrating an entry.
+After changes to indexed names, parameters, fields, summaries or registry declarations,
+[regenerate and check the API inventory](../docs/agent/audit.md#reproduce). For analysis tasks use
+[task navigation](../docs/agent/README.md).
+
 ## Naming and dependencies
 
 Choose a module name that describes the operation or quantity. Use `snake_case` for files and functions,

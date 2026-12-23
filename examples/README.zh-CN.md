@@ -20,6 +20,17 @@ uv run --no-sync python examples/compare_galaxies.py
 三个脚本依次对应旧路径 `docs/database_quickstart.py`、`docs/branch_quickstart.py` 和
 `docs/galaxy_quickstart.py`。示例中的成员关系和红移仅用于演示。
 
+## 从单个快照测量恒星棒
+
+[stellar_bars.py](stellar_bars.py) 在四个圆环上放置 32 颗恒星，另加入一个气体粒子。
+恒星棒长度为 3.5 kpc，峰值环的模式速度为 30 km/s/kpc。将它与 Dehnen 固定窗及
+整个恒星样本的惯量主轴转速比较，再用已保存的列重新测量形态。
+[估计方法指南](../docs/agent/bars.zh-CN.md)解释了三种转速为何不同，以及自动搜索为何报告粒子不足。
+
+```sh
+uv run --no-sync python -X utf8 examples/stellar_bars.py
+```
+
 ## 对比两期星系盘并放大旋臂
 
 [imaging_panels.py](imaging_panels.py) 使用合成的三维气体盘，无需快照。

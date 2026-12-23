@@ -22,6 +22,19 @@ These replace `docs/database_quickstart.py`, `docs/branch_quickstart.py` and
 `docs/galaxy_quickstart.py` in the same order. The assigned memberships and redshifts
 are illustrative.
 
+## Measure a stellar bar from one snapshot
+
+[stellar_bars.py](stellar_bars.py) builds 32 stars in four rings and one gas particle.
+The stellar bar reaches 3.5 kpc. Its peak ring rotates at 30 km/s/kpc.
+Compare this with the fixed Dehnen window and the inertia of the whole stellar
+sample, then repeat the shape measurement from saved columns.
+The [estimator guide](../docs/agent/bars.md) explains the different speeds
+and why the automatic search reports too few particles.
+
+```sh
+uv run --no-sync python -X utf8 examples/stellar_bars.py
+```
+
 ## Compare two epochs and zoom into one spiral arm
 
 [imaging_panels.py](imaging_panels.py) uses a synthetic gas disc and needs no snapshot.

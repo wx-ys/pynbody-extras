@@ -210,15 +210,44 @@ class SpinParam(PropertyBase[float]):
 
 @PropertyBase.dataclass
 class PatternSpeed(PropertyBase[SimArray]):
-    """Calculate pattern speed in Z direction, assuming disk in x-y plane.
+    """Measure the instantaneous rotation rate of the sample's planar inertia axes.
+
+    Use a centred stellar selection in the xy plane, with ``mass``, ``pos``
+    and rest-frame ``vel``. All selected particles contribute to one tensor.
+
+    Returns
+    -------
+    pynbody.array.SimArray
+        ``.run(sim).value`` is a scalar angular rate about +z in the input
+        velocity divided by the input length unit, positive from +x to +y.
+
+    See Also
+    --------
+    pynbodyext.properties.FourierModes : Compare inertia and harmonic rates by ring.
+    pynbodyext.properties.DehnenBar : Measure a smooth-window rate with errors.
 
     Notes
     -----
-    The calculation is based on eq. 46 of Pfenniger & Romero-Gómez (2023) [1]_.
+    With ``z = x + i y`` and ``Q = sum(M z^2)``, the orientation is half
+    the argument of Q. Differentiating at fixed mass gives
+    ``Omega = Im(sum(M z (vx + i vy)) / Q)`` [1]_. The implementation
+    uses real moments and includes radial motion. It makes no bar
+    detection or radial cut. When Q vanishes the orientation is undefined
+    and the unguarded division can yield NaN. Nearly circular samples
+    can have unstable rates.
 
     References
     ----------
-    .. [1] Pfenniger, D., & Romero-Gómez, M. 2023, A&A, 673, A36
+    .. [1] Pfenniger, D., & Romero-Gómez, M. 2023, A&A, 673, A36, Eq. 46.
+
+    Examples
+    --------
+    For a face-on stellar sample ``sim``, request a common physical unit.
+
+    >>> from pynbodyext.properties.generic import PatternSpeed
+    >>> omega = PatternSpeed().run(sim).value.in_units("km s^-1 kpc^-1")
+    >>> omega.shape
+    ()
     """
 
     def calculate(self, sim: SimSnap, params: Any = None) -> SimArray:

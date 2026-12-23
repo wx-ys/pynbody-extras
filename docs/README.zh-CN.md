@@ -2,6 +2,8 @@
 
 [English](README.md) · [包导航](../pynbodyext/README.zh-CN.md) · [可运行示例](../examples/README.zh-CN.md) · [设计](design/README.zh-CN.md) · [工作项](#工作项与交接)
 
+[用智能体规划分析](agent/README.zh-CN.md) · [科学文档字符串](agent/docstrings.zh-CN.md) · [公开 API 审计](agent/audit.zh-CN.md)
+
 ## 按分析问题查找示例
 
 | 分析对象 | 指南 |

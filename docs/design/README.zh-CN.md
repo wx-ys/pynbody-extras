@@ -6,6 +6,8 @@
 下方的设计评审记录了这些契约的演变过程。采用提案前，先核对相应的[架构决策](../adr/)及其状态。
 工作项的当前状态由 `docs/work/<ID>/meta.json` 记录。
 
+[渐进式披露提案](../adr/0059-progressive-disclosure.zh-CN.md) · [API 审计依据](../agent/audit.zh-CN.md)
+
 ## 按变更查找实现
 
 | 领域 | 实现与测试 | 决策与依据 |

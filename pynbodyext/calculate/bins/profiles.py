@@ -219,6 +219,49 @@ class Fit(ProfilePost[FitResult], name="fit"):
 
 
 class PeakBarResult(Measurement):
+    """Report the extent of a coherent m=2 interval and properties of its peak ring.
+
+    Attributes
+    ----------
+    method : str
+        ``"peak_ring"`` identifies the annular estimator.
+    detected : bool
+        Whether the coherent interval passed all requested cuts.
+    mask : numpy.ndarray
+        Boolean selection of shape (ring,), all false on non-detection.
+    strength : float
+        Dimensionless m=2 amplitude at the peak.
+    length : SimArray
+        Outer edge of the last accepted ring in kpc.
+    peak_radius : SimArray
+        Midpoint of the peak ring in kpc.
+    angle : SimArray
+        Physical orientation at the peak in radians, modulo pi.
+    peak_pattern_speed : SimArray or None
+        Peak ring rate in km s^-1 kpc^-1, positive from +x to +y, or
+        None if ``pattern_speed`` was false.
+
+    See Also
+    --------
+    PeakBar : Configure the coherence and strength thresholds.
+    pynbodyext.properties.DehnenResult : Windowed particle estimate and errors.
+
+    Notes
+    -----
+    On non-detection all scalar measurements, including the speed if
+    requested, are NaN. A coherent interval can also trace spiral structure.
+
+    Examples
+    --------
+    With a face-on stellar sample ``sim`` and ``rxy`` plan ``rings``, check
+    for detection before using the measured length.
+
+    >>> result = rings(sim).profile.bar()
+    >>> length = result.length if result.detected else None
+    >>> result.peak_pattern_speed is None
+    True
+    """
+
     method: str
     detected: bool
     mask: np.ndarray
@@ -231,7 +274,52 @@ class PeakBarResult(Measurement):
 
 @dataclass(frozen=True)
 class PeakBar(ProfilePost[PeakBarResult], name="bar", requires=("A2", "angle2"), axis="rxy"):
-    """Detect the contiguous coherent interval containing the strongest annulus."""
+    """Detect a coherent bar around the strongest m=2 ring in a radial profile.
+
+    Apply to a detached ``rxy`` profile containing ``A2`` and ``angle2``
+    from a centred, face-on stellar sample, or bind to its profile plan.
+
+    Parameters
+    ----------
+    min_amplitude : float, default 0.2
+        Inclusive lower bound on dimensionless ``A2`` in [0, 1].
+    phase_tolerance_deg : float, default 10
+        Maximum physical angle difference from the peak in [0, 90] degrees.
+    min_bins : int, default 2
+        Minimum number of contiguous qualifying rings, at least one.
+    pattern_speed : bool, default False
+        Also require ``pattern_speed2`` and report its value at the peak.
+
+    Returns
+    -------
+    PeakBarResult
+        ``.apply(profile)`` reports detection, the ring mask, strength,
+        outer extent and peak radius (kpc), orientation (rad) and optional
+        peak speed (km s^-1 kpc^-1).
+
+    See Also
+    --------
+    pynbodyext.properties.bar_structure : Apply the criterion to Fourier arrays.
+    pynbodyext.properties.DehnenBar : Include radial flux using particles.
+
+    Notes
+    -----
+    Convert ring edges to kpc with the profile's stored context. The
+    ``bar_structure`` calculation compares angles modulo 180 degrees
+    on either side of the peak and stops at gaps or failed cuts.
+    Too few qualifying rings give ``detected=False`` and NaN measurements.
+
+    Examples
+    --------
+    Given a face-on stellar sample ``sim`` and ``rxy`` plan ``rings``, select
+    columns once and apply the operation without further particle access.
+
+    >>> from pynbodyext.calculate import PeakBar
+    >>> profile = rings(sim).profile.select("A2", "angle2")
+    >>> result = PeakBar(min_amplitude=0.3).apply(profile)
+    >>> result.method
+    'peak_ring'
+    """
 
     min_amplitude: float = 0.2
     phase_tolerance_deg: float = 10.0
@@ -319,6 +407,53 @@ class GridProfiles:
         min_bins: int = 2,
         pattern_speed: bool = False,
     ) -> PeakBarResult:
+        """Measure the coherent m=2 interval on a live or saved annular grid.
+
+        Parameters
+        ----------
+        min_amplitude : float, default 0.2
+            Inclusive lower bound on dimensionless ``A2`` in [0, 1].
+        phase_tolerance_deg : float, default 10
+            Maximum physical angle difference from the peak in [0, 90] degrees.
+        min_bins : int, default 2
+            Minimum number of contiguous qualifying rings, at least one.
+        pattern_speed : bool, default False
+            Read ``pattern_speed2`` and return the peak ring rate.
+
+        Returns
+        -------
+        PeakBarResult
+            Detection flag, mask, length and peak radius (kpc), peak strength,
+            angle (rad) and optional ``peak_pattern_speed`` (km s^-1 kpc^-1).
+
+        Raises
+        ------
+        KeyError
+            If a saved grid lacks ``A2``, ``angle2`` or the requested speed.
+
+        See Also
+        --------
+        PeakBar : Configure the operation for detached profile columns.
+        GridProfilePlan.bar : Bind a measurement before evaluating the grid.
+
+        Notes
+        -----
+        Use a one-dimensional ``rxy`` grid from a centred, face-on disc.
+        ``PeakBar`` compares physical angles modulo 180 degrees and stops
+        at gaps or failed cuts. Check ``detected`` before interpreting
+        the length or rate. Saved grids cannot compute missing columns.
+
+        Examples
+        --------
+        For a prepared stellar sample ``sim`` and ``rxy`` plan ``rings``,
+        measure the rate in the peak ring.
+
+        >>> grid = rings(sim)
+        >>> result = grid.profile.bar(pattern_speed=True)
+        >>> speed = result.peak_pattern_speed if result.detected else None
+        >>> result.method
+        'peak_ring'
+        """
         return self.apply(PeakBar(min_amplitude, phase_tolerance_deg, min_bins, pattern_speed))
 
 
@@ -349,4 +484,47 @@ class GridProfilePlan:
         min_bins: int = 2,
         pattern_speed: bool = False,
     ) -> BoundPost[PeakBarResult]:
+        """Build a calculator for the coherent m=2 interval on an annular grid.
+
+        Parameters
+        ----------
+        min_amplitude : float, default 0.2
+            Inclusive lower bound on dimensionless ``A2`` in [0, 1].
+        phase_tolerance_deg : float, default 10
+            Maximum physical angle difference from the peak in [0, 90] degrees.
+        min_bins : int, default 2
+            Minimum number of contiguous qualifying rings, at least one.
+        pattern_speed : bool, default False
+            Request ``pattern_speed2`` as well as ``A2`` and ``angle2``.
+            This requires stellar velocities in the disc rest frame.
+
+        Returns
+        -------
+        BoundPost[PeakBarResult]
+            A calculator whose ``.run(sim).value`` contains a detection flag,
+            mask, length and peak radius (kpc), strength, angle (rad) and
+            optional peak rate (km s^-1 kpc^-1).
+
+        See Also
+        --------
+        GridProfiles.bar : Measure an existing live or saved grid.
+        PeakBar : Apply the same thresholds to detached profile columns.
+
+        Notes
+        -----
+        Use a ``Bin1D("rxy")`` plan on a centred, face-on stellar selection.
+        The plan requests the columns before applying ``PeakBar``. Physical
+        angles are compared modulo 180 degrees around the peak. Gaps break
+        coherence and too few qualifying rings give ``detected=False``.
+
+        Examples
+        --------
+        Bind a morphology measurement to the ``rxy`` plan ``rings`` and run
+        it on a prepared stellar sample ``sim``.
+
+        >>> job = rings.profile.bar(min_bins=2)
+        >>> result = job.run(sim).value
+        >>> result.peak_pattern_speed is None
+        True
+        """
         return self.apply(PeakBar(min_amplitude, phase_tolerance_deg, min_bins, pattern_speed))

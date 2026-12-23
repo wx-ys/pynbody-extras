@@ -1,0 +1,34 @@
+# TASK-0016 · Audit public APIs and pilot progressive disclosure for stellar bars
+
+[简体中文](zh-CN.md) · [Evidence](handoff.md)
+
+## Scope
+
+An analysis agent needs to find a scientific operation, check its inputs and reuse existing calculations.
+The package guides map responsibilities but an export can be a result, a configuration,
+a function, or a node. A query may also exist only through a registry.
+
+## Acceptance criteria
+
+- [x] Produce a reproducible package-wide inventory with export paths, aliasing and collisions, source locations, roles, public members, documentation gaps and built-in query operations. State scope and limitations.
+- [x] Specify NumPy-style docstrings by role and the source of truth for each discovery layer. Keep task navigation independent of Python imports, recipe identity and execution.
+- [x] Pilot stellar bars with bilingual decision guidance, machine-readable routing, selective retrieval, checked docstrings and a reproducible example. Distinguish geometry, available columns, particle access, frames, estimators and uncertainty.
+- [x] Exercise positive, ambiguous and unavailable cases, archived data, composition and non-detections. Preserve public behavior, imports, numerical algorithms, dependency boundaries and stored recipes.
+
+## Verification
+
+Run failing contract tests first, then check reproducibility, signature and example tests,
+guide links, the standard Makefile checks and the full suite. Use synthetic stars for the pilot.
+A production discovery API, an MCP service, package-wide docstring migration and model benchmarking
+are separate work. See [TASK-0012](../TASK-0012/en.md) and [TASK-0015](../TASK-0015/en.md).
+
+## Outcome
+
+See the [audit](../../agent/audit.md), [role-specific contract](../../agent/docstrings.md),
+[ADR-059](../../adr/0059-progressive-disclosure.md) and [stellar-bar workflow](../../agent/bars.md).
+Use the [selector](../../../scripts/bar_discovery.py) with a source and goal or read a single
+pilot entry by name. The new documentation covers ten entries. The five edited library
+files have identical syntax trees to 08388d3 after removing docstrings.
+
+The requested delivery is a local commit. Review remains local, without a GitHub issue
+or pull request. See the [handoff](handoff.md) for test evidence and limits.
