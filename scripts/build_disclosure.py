@@ -130,6 +130,14 @@ def _actions(nodes: dict, guides: dict, aliases: dict) -> None:
         children=list(ACTIONS),
         references=["api", "registry", "guides", "examples", "docs/agent/disclosure.md"],
     )
+    nodes[""]["hint"] = (
+        'Try disclose(query="quantity + input", routes=True, limit=3). Follow a path for the signature and checks. '
+        "Use fields/checks on that overview only. Read one section separately."
+    )
+    nodes[""]["zh-CN"]["hint"] = (
+        '先用 disclose(query="物理量 输入类型", routes=True, limit=3)，再按 path 查签名和前提。'
+        "仅在路径概览提交 fields/checks，另用 section 取正文。"
+    )
     links = {
         "measure": [
             "measure/bars",
@@ -384,7 +392,7 @@ def _bars(nodes: dict, aliases: dict) -> None:
     )
     labels = {
         "shape": "相干棒区间、长度、峰值强度和方向",
-        "peak": "最强合格环的瞬时模式速度",
+        "peak": "恒星棒峰值环的瞬时模式速度（最强合格环）",
         "window": "Dehnen 平滑窗口模式速度及条件误差",
         "inertia": "整个样本平面惯量主轴的转速",
     }

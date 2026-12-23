@@ -126,7 +126,7 @@
   },
   "flows": {
     "shell_flux": {
-      "title": ["Measure signed mass flux through one shell", "测量单个球壳的有符号质量通量"],
+        "title": ["Measure instantaneous shell mass flux, inflow or net outflow", "测量球壳瞬时质量通量、流入率或净流出率"],
       "sources": {
         "particles": {
           "entry": "RadialMassFlux",

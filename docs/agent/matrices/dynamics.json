@@ -449,7 +449,7 @@
   },
   "bar_pattern_speed": {
     "fixed_window": {
-      "title": ["Measure a rate in a specified radial window", "测量指定径向窗口的模式速度"],
+        "title": ["Measure bar pattern speed in a fixed radial window", "在固定径向窗内测量恒星棒转速（模式速度）"],
       "sources": {
         "stars": {
           "entry": "DehnenBar",
@@ -458,7 +458,7 @@
             "frame": ["Centre the stellar disc face-on in physical units with rest-frame velocities.", "使用定心正面恒星盘和静止系速度，采用物理单位。"],
             "region": ["Specify ordered inner and outer radii in kpc, optionally an interior centre. Verify sufficient distinct radii in the window.", "以 kpc 指定递增的内外半径，可选窗口内部的中心半径。核实窗口内有足够多不同的半径。"]
           },
-          "scope": ["Supplying region bypasses automatic detection. Check reason and finite pattern_speed. The result and sampling error are conditional on this window and do not establish bar existence.", "指定 region 将跳过自动检测。检查 reason 和 pattern_speed 是否有限。测量值和抽样误差以该窗口为条件，不能据此判定棒存在。"]
+            "scope": ["Set region to bypass detection. The smooth window includes radial flux. Check reason and finite pattern_speed. The rate and sampling error are conditional on the window and do not establish bar existence.", "指定 region 将跳过自动检测。平滑窗口包含径向穿窗项。检查 reason 并确认 pattern_speed 有限。测量值和抽样误差以该窗口为条件，不能据此判定棒存在。"]
         }
       }
     }

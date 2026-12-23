@@ -123,6 +123,10 @@ def iter_hdf5_particles(
 ) -> Iterator[_Chunk]:
     """Read only the requested datasets, sequentially from each HDF5 shard.
 
+    Use stored columns from the same selection and snapshot. For a radial
+    profile, store radii about a common centre or compute them per block
+    in a consistent frame before passing the stream to ``chunked_profile``.
+
     Parameters
     ----------
     paths : path or iterable
@@ -139,10 +143,13 @@ def iter_hdf5_particles(
     Yields
     ------
     dict
-        Selected column data with units.
+        Each key in ``datasets`` maps to an aligned SimArray with at most
+        ``chunk_size`` rows. Conversion removes a and h factors while
+        preserving the remaining unit scale, e.g. 10¹⁰ Msol.
 
     See Also
     --------
+    chunked_profile : Reduce these blocks on fixed edges in one pass.
     iter_arepo_particles : Apply AREPO format conventions.
 
     Notes
@@ -157,13 +164,31 @@ def iter_hdf5_particles(
 
     Examples
     --------
-    Use an HDF5 path snapshot containing four gas masses in 10¹⁰ Msol/h.
+    Sum masses from two shards in the radial bins [0, 1) and [1, 2] kpc.
+    Here h = 0.5, so one raw mass unit is 2 × 10¹⁰ Msol.
 
-    >>> from pynbodyext.properties import iter_hdf5_particles
-    >>> blocks = iter_hdf5_particles(snapshot, {"mass": "PartType0/Masses"},
-    ...     field_units={"mass": "1e10 Msol h^-1"}, chunk_size=2,
-    ...     conversion_context={"h": 0.5, "a": 0.25})
-    >>> assert [len(b["mass"]) for b in blocks] == [2, 2]
+    >>> from pathlib import Path
+    >>> from tempfile import TemporaryDirectory
+    >>> import h5py
+    >>> import numpy as np
+    >>> from pynbodyext.properties import chunked_profile, iter_hdf5_particles
+    >>> with TemporaryDirectory() as folder:
+    ...     paths = [Path(folder) / f"part{i}.h5" for i in range(2)]
+    ...     for i, path in enumerate(paths):
+    ...         with h5py.File(path, "w") as shard:
+    ...             shard["Radius"] = [0.25 + 0.5 * i, 1.0 + i]
+    ...             shard["Masses"] = [1 + 2 * i, 2 + 2 * i]
+    ...     blocks = iter_hdf5_particles(
+    ...         paths,
+    ...         {"r": "Radius", "mass": "Masses"},
+    ...         field_units={"r": "kpc", "mass": "1e10 Msol h^-1"},
+    ...         conversion_context={"h": 0.5},
+    ...         chunk_size=1,
+    ...     )
+    ...     profile = chunked_profile(blocks, {"r": [0, 1, 2]}, fields=("mass",))
+    >>> assert profile["count"].tolist() == [2, 2]
+    >>> totals = profile["fields"]["mass"]["sum"].in_units("Msol")
+    >>> np.testing.assert_allclose(totals, [8e10, 12e10])
     """
     import h5py
 
@@ -338,6 +363,10 @@ def chunked_profile(
 ) -> dict[str, Any]:
     """Consume a single pass of aligned particle blocks on fixed bin edges.
 
+    Request ``fields=("mass",)`` for mass per bin. No weight column is
+    needed for this sum. An exact median cannot be recovered in general
+    from the accumulated moments.
+
     Parameters
     ----------
     chunks : iterable of mappings
@@ -354,17 +383,30 @@ def chunked_profile(
     Returns
     -------
     dict
-        Axes, edges, count and per-field statistics on the shared grid. Vector components follow the
-        bin dimensions. Means retain field units and variances have squared units.
+        ``profile["fields"]["mass"]["sum"]`` gives unweighted mass totals
+        when mass is requested. Each field has ``sum``, ``weighted_sum``,
+        ``mean``, ``m2``, ``variance`` and ``std`` arrays in axis order with
+        vector components last. Sum, mean and std retain the field unit.
+        Weighted sum has field times weight units, variance has squared
+        field units and m2 also carries the weight unit.
+
+        ``profile["weight"]`` is the per-bin sum of weights, equal to
+        ``profile["count"]`` for unit weights. ``weight_field`` records the
+        chosen column. ``axes``, ``edges`` and ``include_rightmost`` describe
+        the grid. ``total_count`` and ``excluded_count`` count input and
+        rejected rows across all blocks.
 
     See Also
     --------
+    iter_hdf5_particles : Stream selected HDF5 columns with explicit units.
     iter_particle_chunks : Produce aligned blocks from columns or a snapshot.
 
     Notes
     -----
-    The weighted population mean is sum(w*x)/sum(w). Merging centered moments keeps
-    between-block differences even when each block is individually constant.
+    The weighted population mean is sum(w*x)/sum(w). With ``weight_field="mass"``
+    the ``weighted_sum`` of mass is the sum of squared masses. Merging centered
+    moments keeps between-block differences even when each block is individually
+    constant.
 
     Each block maps column names to real arrays. An empty input should yield
     one zero-length block to specify its units and component counts. Axis
@@ -379,9 +421,20 @@ def chunked_profile(
 
     Examples
     --------
+    Sum each particle's mass once, including the particle at the upper edge.
+
     >>> import numpy as np
+    >>> from pynbody.array import SimArray
     >>> from pynbodyext.properties import chunked_profile, iter_particle_chunks
-    >>> data = {"x": [0., 1.], "T": [2., 6.], "w": [1., 3.]}
+    >>> data = {"r": SimArray([0.5, 1, 2], "kpc"), "mass": SimArray([2, 3, 4], "Msol")}
+    >>> blocks = iter_particle_chunks(data, ("r", "mass"), chunk_size=1)
+    >>> profile = chunked_profile(blocks, {"r": [0, 1, 2]}, fields=("mass",))
+    >>> assert profile["fields"]["mass"]["sum"].in_units("Msol").tolist() == [2, 7]
+    >>> assert profile["weight"].tolist() == [1, 2]
+
+    Use a separate weight column for a weighted mean and population variance.
+
+    >>> data = {"x": [0.0, 1.0], "T": [2.0, 6.0], "w": [1.0, 3.0]}
     >>> blocks = iter_particle_chunks(data, ("x", "T", "w"), chunk_size=1)
     >>> profile = chunked_profile(blocks, {"x": [0, 1]}, ["T"], weight_field="w")
     >>> assert float(profile["fields"]["T"]["mean"][0]) == 5

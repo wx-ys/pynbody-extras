@@ -470,9 +470,19 @@ class DehnenBar(PropertyBase[DehnenResult]):
     Returns
     -------
     DehnenResult
-        ``.run(sim).value`` reports ``detected``, ``reason``, effective radii
-        (kpc), angle (rad), pattern speed (km s^-1 kpc^-1), standard errors
-        and their correlation. A fixed region tests measurability only.
+        Check ``detected`` and ``reason`` on ``.run(sim).value``. On success
+        ``reason`` is None. Read the signed ``pattern_speed`` and its standard
+        error ``pattern_speed_error`` in km s^-1 kpc^-1, and ``angle`` and
+        ``angle_error`` in rad. The dimensionless ``angle_speed_correlation``
+        is NaN if either error vanishes.
+
+        Record ``method="dehnen"``, reference ``version="0.6.3"``, harmonic
+        ``mode``, ``selection`` ("fixed", "fft" or "direct") and particle
+        ``count`` in the final window. The effective inner edge ``R0``, centre
+        ``Rm`` and outer edge ``R1`` are in kpc. If no window was selected,
+        count is zero and these radii are NaN. With ``diagnostics=True``,
+        ``moments`` holds the final particle moments when computed and
+        ``disc`` holds the search table only for an automatic search.
 
     See Also
     --------
@@ -481,6 +491,14 @@ class DehnenBar(PropertyBase[DehnenResult]):
 
     Notes
     -----
+    An explicit ``region`` gives ``selection="fixed"`` and bypasses the search.
+    Here ``detected=True`` means the chosen harmonic is measurable in that
+    window. It does not establish that the disc hosts a bar. The supplied
+    interval [inner, outer) selects particles by cylindrical radius. Use the
+    returned R0, Rm and R1 to reproduce the weighting. Interior edges lie
+    halfway between adjacent squared radii in R², so the effective window
+    may differ from the requested bounds.
+
     Automatic selection follows patternSpeed 0.6.3. Score overlapping
     windows by the norm of even amplitudes minus the norm of odd amplitudes,
     then grow around the peak while checking m=2 orientation and strength.
@@ -493,10 +511,18 @@ class DehnenBar(PropertyBase[DehnenResult]):
     ``dW/dt`` from radial motion and the angular derivative. Rotation from
     +x to +y is positive.
 
-    Propagate the full moment covariance at fixed window [1]_. Errors
-    exclude region selection, centring and frame uncertainty. An inadequate
-    sample, failed search, degenerate window or weak signal gives
-    ``detected=False`` with a reason and NaN angle and rate.
+    Propagate the full moment covariance at fixed window [1]_. Sampling
+    errors exclude region selection, centring and frame uncertainty.
+    The optional ``moments["sample_id"]`` identifies the ordered planar
+    sample used for the calculation. Keep the snapshot and selection
+    provenance separately.
+
+    On failure ``detected=False`` and the angle, rate and their errors are
+    NaN. Fixed-window reasons are ``too_few_particles`` (fewer than two
+    selected), ``degenerate_window`` (Rm outside the open effective interval)
+    and ``weak_signal`` (zero total weight or relative amplitude at most
+    1e-12). Automatic selection can also report ``no_search_window``,
+    ``weak_peak`` or ``short_region`` and applies its own population cuts.
 
     References
     ----------

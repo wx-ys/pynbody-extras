@@ -2,7 +2,7 @@ definition,visibility,role,exports,source,implemented_by,parameters,attributes,s
 pynbodyext,source,module,,pynbodyext/__init__.py,,,,,multi-line,"Extend pynbody with calculators, scientific measurements and optional result storage."
 pynbodyext.__version__,export,value,pynbodyext.__version__,pynbodyext/__init__.py,,,,,n/a,
 pynbodyext._disclosure,private,module,,pynbodyext/_disclosure.py,,,,,one-line,Read the packaged analysis catalogue on demand using only the standard library.
-pynbodyext._disclosure.disclose,export,function,pynbodyext.disclose,pynbodyext/_disclosure.py,,path query section goal source fields checks lang limit offset max_chars start,,Parameters|Returns|Raises|Notes|Examples,multi-line,"Browse analysis tasks, API contracts, registered operations and examples without executing them."
+pynbodyext._disclosure.disclose,export,function,pynbodyext.disclose,pynbodyext/_disclosure.py,,path query routes section goal source fields checks lang limit offset max_chars start,,Parameters|Returns|Raises|Notes|Examples,multi-line,"Browse analysis tasks, API contracts, registered operations and examples without executing them."
 pynbodyext._mypy_plugin,private,module,,pynbodyext/_mypy_plugin.py,,,,,multi-line,Minimal mypy plugin: unwrap ``Param[T]`` to ``T`` in calculator constructors.
 pynbodyext._sublink_io,private,module,,pynbodyext/_sublink_io.py,,,,,one-line,Read SubLink topology from an HDF5 chunk or an illustris_python.loadTree mapping.
 pynbodyext.calculate,source,module,,pynbodyext/calculate/__init__.py,,,,Where Most Users Should Start|Choosing A Base Class|Package Layout|Quick Start|Result Surface|Notes,multi-line,Core calculator framework for composable pynbody analyses.

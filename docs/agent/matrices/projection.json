@@ -589,7 +589,7 @@
       }
     },
     "spectrum": {
-      "title": ["Extract a spatially integrated channel spectrum", "提取空间积分的速度道光谱"],
+        "title": ["Extract the integrated channel spectrum of a position-position-velocity cube", "提取位置–位置–速度立方体的空间积分光谱"],
       "sources": {
         "particles": {
           "entry": "ppv_spectrum",

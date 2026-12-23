@@ -19,18 +19,75 @@ def _catalog() -> dict[str, Any]:
     return catalog
 
 
+def _descendants(nodes: dict[str, Any], path: str) -> set[str]:
+    """Follow actual links, including pilot routes shared by multiple branches."""
+    pending = [path]
+    found = set()
+    while pending:
+        key = pending.pop()
+        if key not in found:
+            found.add(key)
+            pending.extend(nodes[key].get("children", ()))
+    return found
+
+
+def _terms(text: str) -> set[str]:
+    """Split identifiers and index overlapping Han pairs without a dictionary."""
+    import re
+
+    separated = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", text)
+    words = set(re.findall(r"[a-z][a-z0-9]*", separated.casefold()))
+    words.update(re.findall(r"[a-z][a-z0-9]*", text.casefold()))
+    for run in re.findall(r"[\u3400-\u9fff]+", text):
+        words.update(run[i : i + 2] for i in range(len(run) - 1))
+    return words - {"a", "an", "and", "at", "by", "for", "from", "in", "of", "on", "the", "to", "with"}
+
+
+@cache
+def _route_index() -> dict[str, dict[str, int]]:
+    """Index installed labels once, giving less weight to incidental words in checks."""
+    catalog = _catalog()
+    index: dict[str, dict[str, int]] = {}
+    for key, node in catalog["nodes"].items():
+        if node["kind"] != "route":
+            continue
+        route = node["details"]
+        api = catalog["nodes"][catalog["aliases"][route["entry"]]]
+        views = (node, node["zh-CN"])
+        context = [*route["via"], *node.get("keywords", [])]
+        labels = [route["goal"], route["entry"].rsplit(".", 1)[1]]
+        inputs = [route["source"], *route["requires"], api["summary"]]
+        for view in views:
+            labels.append(view["title"])
+            detail = view["details"]
+            context.extend([detail["scope"], detail.get("how", ""), *detail["checks"].values()])
+        for weight, parts in ((1, context), (2, inputs), (3, labels)):
+            for term in _terms(" ".join(parts)):
+                index.setdefault(term, {})[key] = weight
+    return index
+
+
+def _route_search(nodes: dict[str, Any], path: str, phrase: str) -> list[str]:
+    """Rank textual matches, without treating a matching term as evidence."""
+    from math import log1p
+
+    index = _route_index()
+    scope = _descendants(nodes, path) if path else None
+    scores: dict[str, float] = {}
+    for word in sorted(_terms(phrase)):
+        matches = index.get(word)
+        if not matches:
+            continue
+        rarity = 1 / log1p(len(matches))
+        for key, weight in matches.items():
+            if scope is None or key in scope:
+                scores[key] = scores.get(key, 0) + weight * rarity
+    return sorted(scores, key=lambda k: (-scores[k], k))
+
+
 def _search(nodes: dict[str, Any], path: str, query: str) -> list[str]:
     """Rank exact names and curated terms ahead of partial names and summaries."""
-    if path:
-        pending = [path]
-        candidates = set()
-        while pending:
-            key = pending.pop()
-            if key not in candidates:
-                candidates.add(key)
-                pending.extend(nodes[key].get("children", ()))
-    else:
-        candidates = set(nodes)
+    candidates = _descendants(nodes, path) if path else set(nodes)
     # Inherited methods have one definition across many receivers. A scoped search
     # may match only the receiver classes or member lists reached in that branch.
     owners = {key.replace("members/", "api/", 1) for key in candidates} if path else set()
@@ -148,7 +205,7 @@ def _choice(
     node = nodes[key]
     if node["kind"] != "matrix" and node.get("matrix") != key:
         if goal is not None or "goal" not in node:
-            raise ValueError("Select a measurement family or matrix before specifying a goal and source")
+            raise ValueError("Use query with routes=True for text, or select a family and its exact goal/source IDs")
         goals = [key]
     else:
         goals = node["children"]
@@ -167,7 +224,7 @@ def _choice(
     return key, routes, {"status": "choose", "source": source}
 
 
-def _child(nodes: dict[str, Any], key: str, lang: str, owner: str | None) -> dict[str, Any]:
+def _child(nodes: dict[str, Any], key: str, lang: str, owner: str | None, *, include_inputs: bool) -> dict[str, Any]:
     """Show only the identifiers needed to select the next level."""
     target = nodes[key]
     title = target.get(lang, target)["title"]
@@ -180,13 +237,53 @@ def _child(nodes: dict[str, Any], key: str, lang: str, owner: str | None) -> dic
         item.update(goal=target["goal"], sources=[nodes[r]["details"]["source"] for r in target["children"]])
     if target["kind"] == "route":
         item.update({k: target["details"][k] for k in ("goal", "source", "action")})
+        if include_inputs:
+            item["requires"] = list(target["details"]["requires"])
     return item
+
+
+def _overview(
+    result: dict[str, Any],
+    node: dict[str, Any],
+    view: dict[str, Any],
+    assessment: dict[str, Any] | None,
+    fields: list[str] | tuple[str, ...] | None,
+    checks: dict[str, bool] | None,
+) -> None:
+    """Copy public metadata without embedding full sections or API records."""
+    from copy import deepcopy
+
+    catalog = _catalog()
+    nodes = catalog["nodes"]
+    if node["kind"] == "route":
+        result["assessment"] = _assessment(node["details"], fields, checks)
+        result["signature"] = nodes[catalog["aliases"][node["details"]["entry"]]]["signature"]
+    elif assessment is not None:
+        result["assessment"] = assessment
+    result["sections"] = [*_sections(node, view), *node.get("section_links", {})]
+    for field in (
+        "hint",
+        "summary",
+        "role",
+        "visibility",
+        "signature",
+        "documentation",
+        "details",
+        "references",
+        "next",
+        "advance_when",
+        "matrix",
+        "goal",
+    ):
+        if field in node:
+            result[field] = deepcopy(view.get(field, node[field]))
 
 
 def disclose(
     path: str = "",
     *,
     query: str | None = None,
+    routes: bool = False,
     section: str | None = None,
     goal: str | None = None,
     source: str | None = None,
@@ -206,6 +303,10 @@ def disclose(
         Empty for the five actions, a returned path or a qualified Python name.
     query : str, optional
         Search names, summaries and topics globally or below path, case insensitively.
+    routes : bool, default False
+        With query, rank only measurement paths using words in the quantity,
+        input names and scientific prerequisites. Search both languages.
+        A match is a candidate and makes no claim about data availability.
     section : str, optional
         Read one exact heading from the selected node instead of its overview.
     goal, source : str, optional
@@ -259,16 +360,20 @@ def disclose(
     >>> workflow = disclose("measure/gas", section="Workflow", lang="zh-CN")
     >>> flow = disclose("measure/gas/flows", goal="shell_flux", source="particles", fields=["pos", "mass"])
     >>> assert "vel" in flow["assessment"]["missing"]
+    >>> hits = disclose(query="periodic velocity spectrum", routes=True, limit=3)
+    >>> route = disclose(hits["children"][0]["path"])
+    >>> route["assessment"]["status"]
+    'verify'
     """
-    from copy import deepcopy
-
     if lang not in ("en", "zh-CN"):
         raise ValueError("lang must be 'en' or 'zh-CN'")
     if any(type(value) is not int for value in (limit, offset, max_chars, start)):
         raise ValueError("Page sizes and offsets must be integers")
     if not (1 <= limit <= 100 and 1 <= max_chars <= 16000 and offset >= 0 and start >= 0):
         raise ValueError("Expected limit 1..100, max_chars 1..16000 and nonnegative offsets")
-    if query is not None and (not query.strip() or section is not None):
+    if type(routes) is not bool or (routes and query is None):
+        raise ValueError("routes must be a boolean. For routes=True provide a query")
+    if query is not None and (not isinstance(query, str) or not query.strip() or section is not None):
         raise ValueError("Use a nonempty query or a section separately")
     catalog = _catalog()
     nodes = catalog["nodes"]
@@ -281,7 +386,7 @@ def disclose(
     key, choices, assessment = _choice(nodes, key, goal, source)
     node = nodes[key]
     if evidence and (section is not None or (node["kind"] != "route" and assessment is None)):
-        raise ValueError("Provide evidence on a route overview")
+        raise ValueError("Pass fields/checks only on a route overview. Omit both when reading section text")
     if evidence and assessment is not None and assessment["status"] == "choose":
         raise ValueError("Choose a goal and source before declaring inputs")
     locale = lang if lang in node else "en"
@@ -302,33 +407,26 @@ def disclose(
         return _section(result, node, section, start, max_chars)
 
     if query is None:
-        if node["kind"] == "route":
-            result["assessment"] = _assessment(node["details"], fields, checks)
-        elif assessment is not None:
-            result["assessment"] = assessment
+        _overview(result, node, view, assessment, fields, checks)
         keys = choices if choices is not None else node.get("children", [])
-        result["sections"] = [*_sections(node, view), *node.get("section_links", {})]
-        for field in (
-            "summary",
-            "role",
-            "visibility",
-            "signature",
-            "documentation",
-            "details",
-            "references",
-            "next",
-            "advance_when",
-            "matrix",
-            "goal",
-        ):
-            if field in node:
-                result[field] = deepcopy(view.get(field, node[field]))
     else:
-        keys = _search(nodes, key, query.strip().casefold())
+        if routes:
+            keys = _route_search(nodes, key, query)
+            result["assessment"] = {"status": "choose" if keys else "unlisted"}
+            if not keys:
+                result["hint"] = (
+                    "缩短查询词或浏览 measure。无匹配不能证明缺少功能。"
+                    if lang == "zh-CN"
+                    else "Try fewer words or browse measure. No match does not establish a capability gap."
+                )
+        else:
+            keys = _search(nodes, key, query.strip().casefold())
         result.update(kind="search", query=query)
     result["total"] = len(keys)
     owner = node["owner"] if node["kind"] == "members" else None
-    result["children"] = [_child(nodes, child, lang, owner) for child in keys[offset : offset + limit]]
+    result["children"] = [
+        _child(nodes, child, lang, owner, include_inputs=routes) for child in keys[offset : offset + limit]
+    ]
     if offset + limit < len(keys):
         result["next_offset"] = offset + limit
     return result

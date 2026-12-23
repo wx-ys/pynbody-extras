@@ -28,6 +28,34 @@ Start with `measure`. If the definition is ambiguous or data are missing, clarif
 
 Read `disclose("derive", section="Example")["content"]` to inspect one worked step. Each action has an independently tested example on the same stellar disc. The order above describes implementation choices. The levels in [ADR-059](../adr/0059-progressive-disclosure.md) describe how much detail to read at each choice.
 
+## Find measurements without knowing names
+
+Use a short scientific phrase and the available data type. For example, look for
+a velocity spectrum on a periodic grid.
+
+```python
+from pynbodyext import disclose
+
+page = disclose(query="periodic velocity spectrum", routes=True, limit=3)
+options = page["children"]
+for option in options:
+    print(option["path"], option["title"], option["requires"])
+```
+
+Compare the candidates. For one path, `disclose(path)` returns the final signature,
+scope, checks and upstream steps. Check `details.requires` against available fields
+**and** settings, including supplied radii or bin edges. Use `fields` and `checks` on
+this overview only. Request `disclose(path, section="Output")` separately for the
+return contract. Only use exact `goal` and `source` identifiers from a matrix.
+
+`routes=True` searches the English and Chinese route labels, input names, API
+summaries and constraints. It ranks words and adjacent Han character pairs,
+giving more weight to specific terms and titles. This lexical search cannot
+interpret negation, verify units or guarantee coverage of synonyms. Prefer
+short terms over whole questions. Scope the search with a subject path or
+continue with `next_offset`. If the list is empty or unsuitable, browse the
+matrix or try ordinary `query` for APIs and guides before inferring a gap.
+
 ## Follow a measurement from inputs to science
 
 ```python

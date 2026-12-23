@@ -377,24 +377,37 @@ def first_infall(
     Parameters
     ----------
     tracks : ParticleTrajectories
-        Halo-centered particle samples.
+        Halo-centred samples from particle_trajectories in snapshot order.
     radius_kpc : float or mapping
-        Physical outer aperture by snapshot or a fixed size.
+        Positive physical outer radius in kpc, fixed or keyed by snapshot number.
     times_gyr : mapping
-        Cosmic time at each snapshot.
+        Snapshot numbers to nonnegative, strictly increasing cosmic ages in Gyr.
     inner_fraction : float, optional
-        Ratio of inner to outer aperture radius.
+        Ratio of inner to outer aperture radius in (0, 1), default 0.15.
     temperature_field : str, optional
         Track field used for peak temperature in K.
     sfr_field : str, optional
-        Star formation field used to reject active samples.
+        Star formation rate in Msol yr^-1 used to exclude active samples
+        from the temperature maximum. Requires temperature_field.
     max_snapshot_gap : int or None, optional
-        Largest permitted snapshot increment.
+        Largest permitted snapshot number increment, default 1.
 
     Returns
     -------
     tuple of InfallHistory
-        Outer and inner brackets, delay bounds and optional thermal history per query.
+        One record per query, retaining repeats. Read ``particle_id`` and
+        zero-based ``query_index`` to identify the row. Both ``outer`` and
+        ``inner`` are FirstCrossing records. For example, ``outer.bounds_gyr``
+        gives the lower and upper cosmic ages in Gyr, ``outer.snapshots`` the
+        matching snapshot numbers and ``outer.refs`` the original saved result
+        references. Unavailable endpoints or receipts are None. Check
+        ``outer.reason`` and ``inner.reason`` separately before using the bounds.
+
+        ``delay_bounds_gyr`` gives the minimum and maximum transit times in
+        Gyr, or None unless both entries are resolved. The optional pre-entry
+        peak has ``tmax_k`` (K), ``tmax_snapshot``, ``tmax_time_gyr`` (Gyr)
+        and ``tmax_ref`` (saved reference if available). All four are None
+        without a resolved outer entry and an eligible temperature.
 
     See Also
     --------
@@ -402,22 +415,37 @@ def first_infall(
 
     Notes
     -----
-    Test r(t) < R(t) separately for each surface. Crossing times are interval censored.
+    For ``tracks = particle_trajectories(frames)``, use integer snapshot
+    numbers from ``tracks.snapshots`` as keys in ``frames``, ``times_gyr``
+    and any ``radius_kpc`` mapping. Each ``frames[snap]`` is a ParticleSample
+    value for the same ordered ID query in the same halo frame, or None
+    for a missing output. Supply time and radius for every sampled frame,
+    even if a particular ID is absent. Coordinates may be omitted for a
+    missing output. Only a StudyTable source can supply saved references.
 
-    Pass tracks measured in the same halo frame, physical times by snapshot
-    in Gyr, and a constant radius or one radius per snapshot in kpc. The
-    inner radius is inner_fraction times the outer radius at each frame.
-    An exact boundary is outside. Boundary growth can itself cause an entry.
-    Bounds on the delay assume no unobserved crossing and return between
-    adjacent samples. A missing particle or an excessive snapshot gap before
-    either detection prevents measuring the delay. Set max_snapshot_gap=None
-    to accept any spacing of adjacent recorded outputs.
+    Test r(t) < R(t) at the outer radius and at inner_fraction times that
+    radius. Equality is outside. Boundary growth alone can cause entry.
+    A resolved crossing has ``reason=None`` and spans the last outside and
+    first inside samples without interpolation. With continuous coverage,
+    ``left_censored`` means already inside at the start (upper bound only)
+    and ``right_censored`` means never seen inside (lower bound only).
+
+    The first interruption up to and including detection removes the lower
+    bound. The upper bound survives only if entry was observed. Read
+    ``missing`` for an explicit None frame, ``particle_missing`` for an
+    absent ID, ``snapshot_gap`` for excessive snapshot spacing, or the
+    original StudyTable cell reason or status. Setting max_snapshot_gap=None
+    permits arbitrary spacing but does not repair missing samples.
+
+    For resolved outer and inner intervals (a, b) and (c, d), the delay
+    lies between max(0, c - b) and d - a, assuming no unseen crossing
+    and return between outputs.
 
     To measure thermal history, sample a temperature in physical units with
     ParticleSample and name that field here. Only frames strictly before
     the first inside sample are eligible. Supplying a star formation rate
     field excludes samples with a positive rate. Temperature ties use the
-    earliest frame. Results preserve the query order, including repetitions.
+    earliest frame.
 
     Examples
     --------

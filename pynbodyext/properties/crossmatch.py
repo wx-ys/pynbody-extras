@@ -100,8 +100,7 @@ class CatalogueMatches:
     Examples
     --------
     >>> from pynbodyext.properties import external_matches
-    >>> links = external_matches([("A", 3)], left_ids=["A", "B"], right_ids=[3],
-    ...                          source="mock", version="1")
+    >>> links = external_matches([("A", 3)], left_ids=["A", "B"], right_ids=[3], source="mock", version="1")
     >>> assert links.unmatched_left == ("B",) and links.version == "1"
     """
 
@@ -162,8 +161,7 @@ def external_matches(
     Examples
     --------
     >>> from pynbodyext.properties import external_matches
-    >>> links = external_matches([("A", 3)], left_ids=["A", "B"], right_ids=[3],
-    ...                          source="mock", version="1")
+    >>> links = external_matches([("A", 3)], left_ids=["A", "B"], right_ids=[3], source="mock", version="1")
     >>> assert links.unmatched_left == ("B",) and links.pairs[0].shared is None
     """
     if not all(isinstance(label, str) and label.strip() for label in (source, version)):
@@ -217,11 +215,16 @@ def crossmatch_catalogues(left: Mapping[Hashable, ArrayLike], right: Mapping[Has
     Returns
     -------
     CatalogueMatches
-        Sparse pairs with counts, overlap fractions and rank flags, plus unmatched keys on both
-        sides.
+        Each ``pair`` in ``links.pairs`` gives ``left`` and ``right`` object
+        keys, ``shared`` count, ``left_fraction`` and ``right_fraction``.
+        ``pair.mutual_best`` requires both ``left_best`` and ``right_best``
+        and allows ties. Reject ``pair.left_tied`` or ``pair.right_tied``
+        for a unique reciprocal match. ``links.unmatched_left`` and
+        ``links.unmatched_right`` list objects with no positive overlap.
 
     See Also
     --------
+    CataloguePair : Inspect the directional ranks and overlap statistics.
     external_matches : Record a supplied correspondence without shared particle IDs.
 
     Notes
@@ -233,19 +236,30 @@ def crossmatch_catalogues(left: Mapping[Hashable, ArrayLike], right: Mapping[Has
     Each particle can belong to at most one object per side and occur once.
     Only positive intersections produce pairs, in input catalogue order.
     Fractions use the whole membership of each object as the denominator.
-    Each direction ranks by shared count, retaining all tied maxima. For
-    unique reciprocal matches require mutual_best and neither tie flag.
+    Each direction ranks by shared count, retaining all tied maxima.
+    A left tie means several right objects share the maximum for this
+    left object, and conversely for a right tie. A unique maximum can
+    still have low overlap. Inspect both fractions for match quality.
 
     Memory scales with the members and nonempty intersections. No allocation
     depends on the largest ID or the Cartesian product of catalogues.
 
     Examples
     --------
+    A splits between X and Y. X also has equal overlap with A and B.
+    Only C and Z are each other's unique best partners.
+
     >>> from pynbodyext.properties import crossmatch_catalogues
-    >>> links = crossmatch_catalogues({"A": [1, 2], "B": [7]}, {"C": [2]})
-    >>> pair, = links.pairs
+    >>> left = {"A": [1, 2], "B": [3], "C": [4, 5], "D": [6]}
+    >>> right = {"X": [1, 3], "Y": [2], "Z": [5]}
+    >>> links = crossmatch_catalogues(left, right)
+    >>> first = links.pairs[0]
+    >>> assert first.mutual_best and first.left_tied and first.right_tied
+    >>> unique = [p for p in links.pairs if p.mutual_best and not p.left_tied and not p.right_tied]
+    >>> (pair,) = unique
+    >>> assert (pair.left, pair.right) == ("C", "Z")
     >>> assert (pair.shared, pair.left_fraction, pair.right_fraction) == (1, 0.5, 1)
-    >>> assert links.unmatched_left == ("B",)
+    >>> assert links.unmatched_left == ("D",)
     """
     a, first, sizes_a = _members(left)
     b, second, sizes_b = _members(right)

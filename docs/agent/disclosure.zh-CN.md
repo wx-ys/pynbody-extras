@@ -28,6 +28,23 @@ hits = disclose(query="恒星棒", lang="zh-CN", limit=3)
 
 用 `disclose("derive", section="Example", lang="zh-CN")["content"]` 单独查看一个步骤。每级都有在同一个恒星盘上独立验证的示例。上表描述实现选择的顺序。[ADR-059](../adr/0059-progressive-disclosure.zh-CN.md) 描述每个选择需要读取的细节深度。
 
+## 不知道函数名时怎样找到测量路径
+
+用物理量和已有数据类型组成短语。以周期网格的速度谱为例。
+
+```python
+from pynbodyext import disclose
+
+page = disclose(query="periodic velocity spectrum", routes=True, limit=3)
+options = page["children"]
+for option in options:
+    print(option["path"], option["title"], option["requires"])
+```
+
+先比较候选项。选中路径后，`disclose(path)` 给出最终调用的签名、适用范围、前提和上游操作。对照 `details.requires` 核实已有字段和参数，包括给定的半径或分箱边界。仅在概览中使用 `fields` 和 `checks`。另用 `disclose(path, section="Output")` 查返回值。`goal` 和 `source` 只使用矩阵列出的准确标识。
+
+`routes=True` 在中英文路径标题、输入名称、API 摘要和前提中检索。按单词和相邻汉字对排序，较少出现的词及标题匹配权重更高。词面匹配无法判断否定、核实单位或保证同义词覆盖。建议用短语，可以指定专题路径缩小范围，用 `next_offset` 继续翻页。没有合适结果时先浏览矩阵，或用普通 `query` 查 API 与指南，再判断是否需要扩展。
+
 ## 从输入追踪到物理定义
 
 ```python
