@@ -26,4 +26,4 @@ and [extreme support](../BUG-0023/en.md) constrain both phases.
 
 ## Outcome
 
-[Draft PR #128](https://github.com/wx-ys/pynbody-extras/pull/128) submits [ADR-058](../../adr/0058-centre-sampled-sph.md) for review. Both implementation phases remain pending.
+[PR #128](https://github.com/wx-ys/pynbody-extras/pull/128) records the approved [ADR-058](../../adr/0058-centre-sampled-sph.md). [Issue #130](https://github.com/wx-ys/pynbody-extras/issues/130) tracks implementation and evidence for each phase.

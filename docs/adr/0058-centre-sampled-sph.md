@@ -2,9 +2,9 @@
 
 [简体中文](0058-centre-sampled-sph.zh-CN.md) · [SPIKE-0008](../work/SPIKE-0008/en.md) · [Issue #127](https://github.com/wx-ys/pynbody-extras/issues/127)
 
-**Proposed · 2026-12-23 · Pending human review.** Review P4 and P5 separately.
-This proposal changes no running code. Its reference is the current 2-D
-`sampling="center"` calculation on a fixed grid. Keep 3-D grids, explicit
+**Approved by the maintainer on 2026-12-23.** Implement and verify P4 and P5 in stages.
+The reference is the existing 2-D `sampling="center"` calculation on a fixed grid.
+Keep 3-D grids, explicit
 `sampling="pynbody"` and upstream image pipelines on their existing paths.
 
 ## Problem and evidence
@@ -99,8 +99,8 @@ buffers through worker completion under [ADR-038](0038-native-array-ownership.md
   P5 can revert to ordered P4 pairs. P4 can revert to the full scan. Neither
   changes the scientific recipe or persistent cache identity.
 
-## Questions for review
+## Implementation decisions
 
-1. Should P4 start with an event index or first ship the measured interval filter?
-2. Which peak-memory limit and workload thresholds should select the full scan?
-3. Should P5 initially cover only additive batches and require a separate review for normalized moments?
+1. Use event buckets and an ordered bitset for P4. Retain the original scan for comparisons and fallback.
+2. Bound index workspace per batch. Select dispatch thresholds from measurements including construction and peak memory. Bypass the index above its limit.
+3. Start P5 with built-in counts, sums and density numerators. Require separate equivalence evidence and review for normalized statistics.

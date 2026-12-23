@@ -22,4 +22,4 @@ P5 在原生循环内直接累积部分统计量。本次交付供人工评审�
 
 ## 结果
 
-[草案 PR #128](https://github.com/wx-ys/pynbody-extras/pull/128) 提交了 [ADR-058](../../adr/0058-centre-sampled-sph.zh-CN.md) 供评审。两个阶段均待批准后再实施。
+[PR #128](https://github.com/wx-ys/pynbody-extras/pull/128) 记录了已批准的 [ADR-058](../../adr/0058-centre-sampled-sph.zh-CN.md)。[议题 #130](https://github.com/wx-ys/pynbody-extras/issues/130) 跟踪两个阶段的实施与验证。

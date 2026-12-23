@@ -36,3 +36,7 @@
 
 - Submitted the independent bilingual proposal for maintainer review.
 - P4 and P5 remain unimplemented. Review the three questions in the proposal before changing native code.
+
+## 2026-12-23 — Maintainer approval
+
+- Approved staged implementation of the event index and additive reductions. [Issue #130](https://github.com/wx-ys/pynbody-extras/issues/130) tracks thresholds and numerical verification. Normalized statistics retain ordered pairs.
