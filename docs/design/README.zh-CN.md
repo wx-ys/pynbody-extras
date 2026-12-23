@@ -15,6 +15,7 @@
 | 带类型的分箱测量与后处理 | [分箱扩展](../../pynbodyext/calculate/bins/AGENTS.zh-CN.md)、[迁移测试](../../tests/test_bin_property_migration.py) | [ADR-033](../adr/0033-bin-measurements-and-posts.md)、[FEAT-0044](../work/FEAT-0044/zh-CN.md) |
 | 结果存储、元数据与 SQL 引擎 | [Database](../../pynbodyext/database/AGENTS.zh-CN.md)、[ORM](../../pynbodyext/orm/AGENTS.zh-CN.md)、[SQL](../../pynbodyext/sql/AGENTS.zh-CN.md)、[后端测试](../../tests/test_sql_workflows.py) | [FEAT-0033](../work/FEAT-0033/zh-CN.md)、[SQLite 日志选项](../work/FEAT-0032/zh-CN.md) |
 | 回放、卡片与图像 | [展示测试](../../tests/test_display_styles.py)、[图像测试](../../tests/test_plot_image_bins.py) | [ADR-031](../adr/0031-replay-and-display-boundaries.md)、[TASK-0007](../work/TASK-0007/zh-CN.md)、[HTML 分发评审](../work/TASK-0005/zh-CN.md) |
+| 模拟成像与图像排布 | [场景](../../pynbodyext/viz/README.zh-CN.md)、[面板](../observation_panels.zh-CN.md) | [ADR-056 草案](../adr/0056-simulation-imaging-and-figures.zh-CN.md)、[三种算法对照](../work/SPIKE-0007/zh-CN.md) |
 | 原生计算与数组归属 | [C++ 指南](../../cpp/README.zh-CN.md)、[数组测试](../../tests/test_gravity_views.py) | [粒子测量](../adr/0034-particle-measurement-kernels.md)、[投影](../adr/0035-projection-kernels.md)、[沉积](../adr/0036-deposition-and-catalogue-reductions.md)、[分箱与引力](../adr/0037-bin-assignment-and-direct-gravity.md)、[缓冲区归属](../adr/0038-native-array-ownership.md) |
 
 ## 复现科学结果
