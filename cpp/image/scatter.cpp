@@ -209,8 +209,11 @@ py::tuple scatter_pairs(const py::array& position, const py::array& smoothing, c
     return py::make_tuple(cell, values, weights);
 }
 
+#include "image/scatter_sums.hpp"
+
 void register_scatter(py::module_& m) {
     register_scatter_index(m);
+    register_scatter_sums(m);
     m.def("scatter_pairs", &scatter_pairs, py::arg("position"), py::arg("smoothing"), py::arg("support"),
           py::arg("value"), py::arg("extra"), py::arg("table"), py::arg("h_power"), py::arg("measure"),
           py::arg("origins"), py::arg("widths"), py::arg("counts"), py::arg("strides"), py::arg("low_row"),

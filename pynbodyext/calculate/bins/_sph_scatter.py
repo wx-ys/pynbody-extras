@@ -36,8 +36,15 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
 
     from ._sph_geometry import SlabGrid
+    from .sph_render import _Column
 
 __all__ = ["kernel_table", "kernel_weights", "native_pair_builder", "pairs_for_slab", "scale_pairs", "scatter_pairs"]
+
+# Independent per-operation budgets. The output maps, source arrays and
+# fallback pair buffers are outside these scratch limits.
+_WORKSPACE = 512 * 1024**2
+_MIN_IMAGES = 4096
+_MIN_SLABS = 8
 
 
 def scale_pairs(
@@ -178,17 +185,103 @@ def native_slab_index() -> Any:
     return _native_symbol("ScatterIndex")
 
 
+@lru_cache(maxsize=1)
+def native_sum_builder() -> Any:
+    """Use the optional ordered native reduction only for supported batches."""
+    return _native_symbol("scatter_sums")
+
+
+def additive_builder(columns: list[_Column], images: int, grid: SlabGrid) -> Any:
+    """Keep sensitive reductions and exceptional NumPy arithmetic on explicit pairs."""
+    from .statistics import Sum
+
+    if len(grid.shape) != 2 or images < _MIN_IMAGES or native_pair_builder() is None:
+        return None
+    if any(
+        len(col.stats) != 1
+        or type(col.stats[0]) is not Sum
+        or col.power is not None
+        or col.values.dtype not in (np.float32, np.float64)
+        for col in columns
+    ):
+        return None
+    policy = np.geterr()
+    if policy["under"] != "ignore" or any(
+        mode not in ("warn", "ignore") for mode in (policy["over"], policy["invalid"])
+    ):
+        return None
+    return native_sum_builder()
+
+
+def slab_sums(
+    builder: Any,
+    columns: list[_Column],
+    rows: np.ndarray | slice,
+    position: np.ndarray,
+    smoothing: np.ndarray,
+    support: np.ndarray,
+    selected: np.ndarray | slice,
+    grid: SlabGrid,
+    low: int,
+    high: int,
+    kernel: Any,
+    measure: float,
+) -> np.ndarray | None:
+    """Gather each selected field once per image, retaining repeated periodic sources."""
+    count = len(selected) if isinstance(selected, np.ndarray) else len(range(*selected.indices(len(position))))
+    # Include gathered geometry, source indices, fields, output and padded worker scratch.
+    width, fields = grid.strides[0], len(columns)
+    inputs = count * (5 + 2 * fields)
+    output = fields * (high - low) * width
+    scratch = 2 * (fields + 8) * max(high - low, width)
+    if 8 * (inputs + output + scratch) > _WORKSPACE:
+        return None
+    source: np.ndarray | slice
+    if isinstance(rows, slice):
+        # An unshifted contiguous population has a single base offset.
+        if isinstance(selected, slice):
+            start, stop, _ = selected.indices(len(position))
+            source = slice(rows.start + start, rows.start + stop)
+        else:
+            source = selected + rows.start
+    else:
+        source = rows[selected]
+    ones = np.broadcast_to(1.0, count)
+    try:
+        totals = builder(
+            position[selected],
+            smoothing[selected],
+            support[selected],
+            [col.values[source] for col in columns],
+            [ones if col.weights is None else col.weights[source] for col in columns],
+            kernel_table(kernel),
+            int(getattr(kernel, "h_power", 3)),
+            float(measure),
+            list(grid.origins),
+            list(grid.widths),
+            list(grid.shape),
+            list(grid.strides),
+            low,
+            high,
+            check_overflow=True,
+        )
+    except (OverflowError, MemoryError):
+        # Replay exceptional products through NumPy to retain warning policy.
+        return None
+    return np.asarray(totals)
+
+
 def _index_for_slabs(first: np.ndarray, stop: np.ndarray, slabs: list[tuple[int, int]]) -> Any:
     """Pay for events only when enough sparse scans can be removed."""
     n, count = len(first), len(slabs)
-    if n < 4096 or count < 6 or native_pair_builder() is None:
+    if n < _MIN_IMAGES or count < _MIN_SLABS or native_pair_builder() is None:
         return None
     factory = native_slab_index()
     if factory is None:
         return None
     # Bound native events, temporary spans, the bitset and one selection.
     # The native constructor also enforces the limit for direct callers.
-    if 16 * (n + count) + 4 + 8 * ((n + 63) // 64) > 512 * 1024**2:
+    if 16 * (n + count) + 4 + 8 * ((n + 63) // 64) > _WORKSPACE:
         return None
     try:
         ends = np.fromiter((high for _, high in slabs), dtype=np.intp, count=count)

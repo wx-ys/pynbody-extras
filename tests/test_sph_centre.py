@@ -98,3 +98,55 @@ def test_scan_fallback_keeps_full_slab_inputs(monkeypatch, mode):
     assert len(slabs) >= 8
     assert all(selection == slice(None) for _, _, selection in slabs)
     assert bool(called) == (mode in ("overflow", "no_space"))
+
+
+@pytest.mark.parametrize("keys", [("count",), ("heat.sum@w",), ("mass.density", "heat.sum@w", "count.density")])
+@pytest.mark.parametrize("max_rows", [1, 32])
+def test_fused_maps_have_identical_scientific_results_and_names(keys, max_rows, monkeypatch):
+    require_native()
+    monkeypatch.setattr(sph_render, "_SLAB_ROWS", max_rows)
+    bins = grid(sample())
+    with (
+        patch.object(scatter, "native_sum_builder", return_value=None),
+        patch.object(scatter, "native_slab_index", return_value=None),
+    ):
+        reference = SphRender(bins).query(*keys)
+    with patch.object(sph_render, "pairs_for_slab", side_effect=AssertionError("unexpected pair fallback")):
+        for _ in range(2):
+            actual = SphRender(bins).query(*keys)
+            compare(actual, reference)
+            for name, field in actual.items():
+                np.testing.assert_array_equal(field.image.extent, reference[name].image.extent)
+                np.testing.assert_array_equal(
+                    np.asarray(field).view(np.uint64), np.asarray(reference[name]).view(np.uint64)
+                )
+
+
+@pytest.mark.parametrize("case", ["mixed", "extreme", "missing", "volume", "small", "strict"])
+def test_out_of_scope_queries_use_general_path(case, monkeypatch):
+    require_native()
+    sim = sample(12 if case == "small" else 4500)
+    if case == "extreme":
+        sim["w"][7] = 2.0**600
+    if case == "missing":
+        monkeypatch.setattr(scatter, "native_pair_builder", lambda: None)
+    bins = grid(sim)
+    if case == "volume":
+        bins = (Bin1D("x", 0, 16, 20) @ Bin1D("z", 0, 16, 20) @ Bin1D("y", 0, 16, 20))(sim)
+    keys = ("heat.sum@w", "heat.mean@mass") if case == "mixed" else ("heat.sum@w", "count")
+    with patch.object(sph_render, "pairs_for_slab", wraps=sph_render.pairs_for_slab) as pairs:
+        with np.errstate(over="raise" if case == "strict" else "warn"):
+            assert list(SphRender(bins).query(*keys)) == list(keys)
+        assert pairs.called
+
+
+def test_large_sum_products_keep_numpy_overflow_warnings():
+    require_native()
+    sim = sample()
+    sim["pos"][1] = [0.0625, 0.5, 0.32]
+    sim["smooth"][1] = 0.1
+    sim["w"][1] = 100.0
+    sim["mass"][1] = np.finfo(float).max
+    with np.errstate(over="warn"), pytest.warns(RuntimeWarning, match="overflow"):
+        result = grid(sim).sph_render["mass.sum@w"]
+    assert np.isposinf(result).any()
