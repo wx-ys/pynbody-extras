@@ -8,11 +8,15 @@ from typing import TYPE_CHECKING, Any, Generic, TypeVar
 
 from pynbodyext.plot.image import ImageData
 
+from .colorbars import bar_targets, draw_colorbars
+from .geometry import make_axes
 from .layers import Panel, draw_artist
 from .scales import fit_scales
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
+
+    from matplotlib.axes import Axes
 
     from .scales import Style
 
@@ -53,36 +57,16 @@ def select_fields(images: Mapping[str, ImageData], fields: Sequence[str] | Mappi
     return selected
 
 
-def _layout(
-    names: list[str], axes: Mapping[str, Any] | None, ncols: int | None, figsize: tuple[float, float] | None
-) -> tuple[Any, Mapping[str, Any]]:
-    if axes is not None:
-        if ncols is not None or figsize is not None or set(axes) != set(names):
-            raise ValueError("Supply either matching named axes or automatic layout options.")
-        fig = axes[names[0]].figure
-        if len(set(axes.values())) != len(names) or any(ax.figure is not fig for ax in axes.values()):
-            raise ValueError("Use distinct axes in the same figure.")
-        return fig, axes
-
-    import matplotlib.pyplot as plt
-
-    cols = min(3, len(names)) if ncols is None else ncols
-    if isinstance(cols, bool) or not isinstance(cols, int) or not 1 <= cols <= len(names):
-        raise ValueError("Choose a positive number of columns no greater than the number of panels.")
-    rows = (len(names) + cols - 1) // cols
-    fig, axs = plt.subplots(rows, cols, figsize=figsize or (4.5 * cols, 4 * rows), squeeze=False, layout="constrained")
-    for unused in axs.ravel()[len(names) :]:
-        unused.remove()
-    return fig, dict(zip(names, axs.ravel()[: len(names)], strict=True))
-
-
 def draw(
     images: Mapping[str, ImageData],
     *,
     fields: Sequence[str] | Mapping[str, str] | None = None,
     ncols: int | None = None,
     figsize: tuple[float, float] | None = None,
-    axes: Mapping[str, Any] | None = None,
+    axes: Mapping[str, Axes] | None = None,
+    mosaic: str | Sequence[Sequence[str]] | None = None,
+    gridspec_kw: Mapping[str, Any] | None = None,
+    cbar_axes: Mapping[str, str | Axes] | None = None,
     style: Style | None = None,
     styles: Mapping[str, Style] | None = None,
     shared: bool = False,
@@ -94,12 +78,21 @@ def draw(
     """Draw measured images without a simulation or calculator.
 
     Pass fields as a sequence or a mapping from panel IDs to image names.
-    Omitted images remain available for contours and vectors. Supply distinct
-    named axes in one figure or use ncols and figsize. Each scale group lists
-    panel IDs and uses the first member's value unit and conversion context by
+    Omitted images remain available for contours and vectors. Choose one
+    layout using ncols, a Matplotlib mosaic or caller-owned axes in one figure.
+    A repeated mosaic label spans a rectangle. Use '.' for a blank cell.
+    Pass gridspec_kw to either automatic layout. Explicit outer margins turn
+    off constrained layout. With axes, configure the figure yourself.
+
+    Each scale group lists panel IDs and uses the first member's value unit and conversion context by
     default. Ungrouped panels have independent scales. Use shared=True for one
     group containing all panels. A styles or units entry keyed by any member
     overrides style or unit for that group.
+
+    Map a group member to a named colour-bar slot with cbar_axes. With axes,
+    the target can also be a separate Matplotlib Axes. Wide slots produce
+    horizontal bars. Unassigned groups use automatic bars. The mosaic or
+    axes keys must match the selected panel IDs plus all named bar slots.
     """
     selection = select_fields(images, fields)
     scales = fit_scales(
@@ -111,22 +104,26 @@ def draw(
         unit=unit,
         units=units,
     )
-    fig, axes = _layout(list(selection), axes, ncols, figsize)
+    targets = bar_targets(scales, colorbar, cbar_axes)
+    fig, panel_axes, dedicated = make_axes(
+        list(selection),
+        axes=axes,
+        ncols=ncols,
+        figsize=figsize,
+        mosaic=mosaic,
+        gridspec_kw=gridspec_kw,
+        targets=targets,
+    )
     by_id = {k: scale for scale in scales for k in scale.images}
     drawn = {}
     for name, field in selection.items():
         scale = by_id[name]
         image = scale.images[name]
-        ax = axes[name]
+        ax = panel_axes[name]
         artist = draw_artist(ax, image, scale.cmap, scale.norm)
         if not ax.get_title():
             ax.set_title(name)
         drawn[name] = Panel(ax, artist, image, field, images)
 
-    bars: dict[str, Any] = {}
-    if colorbar:
-        for scale in scales:
-            first = next(iter(scale.images))
-            bar = scale.colorbar(fig, axes, drawn[first].artist)
-            bars.update(dict.fromkeys(scale.images, bar))
+    bars = draw_colorbars(fig, drawn, scales, dedicated) if colorbar else {}
     return PanelGrid(fig, drawn, bars)
