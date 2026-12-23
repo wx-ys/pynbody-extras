@@ -13,6 +13,7 @@ Move a camera over measured data, inspect features quickly and reproduce a selec
 - [x] P2. Link poses selectively, bookmark, record and replay versioned settings with an explicit source. Reuse camera paths.
 - [x] P3. Reuse neighbourhood geometry across compatible SPH fields within bounded slabs. Provide seeded spatial sampling and support-aware queries.
 - [x] P4. Support optional WebGPU previews, first threshold surface entry, depth shading and linear HDR colour with NumPy references. Forward the gpu extra through both distributions.
+- [x] The documented explorer command must start on Windows with the default GBK code page and no PYTHONUTF8 setting. Keep the selected environment, CLI arguments and exit status. Leave the parent shell and installed packages unchanged.
 
 ## Verification
 

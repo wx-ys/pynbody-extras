@@ -1,7 +1,17 @@
 """Rotate a synthetic gas disc in two linked views and replay its velocity map."""
 
+import codecs
+import locale
+import sys
 from argparse import ArgumentParser
 from pathlib import Path
+
+# pynbody 2.8 reads its UTF-8 default_config.ini with Python's default encoding.
+# Enable UTF-8 before importing it, only for this command and its arguments.
+if __name__ == "__main__" and not sys.flags.utf8_mode and codecs.lookup(locale.getencoding()).name != "utf-8":
+    import subprocess
+
+    raise SystemExit(subprocess.call([sys.executable, "-X", "utf8", __file__, *sys.argv[1:]]))
 
 import numpy as np
 

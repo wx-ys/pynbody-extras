@@ -1,6 +1,9 @@
 """Interactive previews, scientific measurements and portable camera choices."""
 
 import json
+import os
+import subprocess
+import sys
 
 import matplotlib
 import numpy as np
@@ -11,6 +14,22 @@ from pynbody.array import SimArray
 from pynbodyext import viz
 
 matplotlib.use("Agg")
+
+
+def test_explorer_script_starts_without_utf8_environment(tmp_path):
+    # Exercise startup in a fresh interpreter. Pytest has already imported pynbody.
+    env = dict(os.environ, MPLBACKEND="Agg", LC_ALL="C", PYTHONCOERCECLOCALE="0")
+    env.pop("PYTHONUTF8", None)
+    cmd = [sys.executable, "-X", "utf8=0", "examples/viz_explore.py"]
+    output = tmp_path / "disc view.png"
+    recipe = tmp_path / "saved pose.json"
+    subprocess.run(
+        [*cmd, "--resolution", "17", "--output", output, "--recipe", recipe], env=env, check=True, timeout=90
+    )
+    assert output.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+    assert json.loads(recipe.read_text(encoding="utf-8"))["home"]["resolution"] == [17, 17]
+    invalid = subprocess.run([*cmd, "--resolution", "bad"], env=env, timeout=60, capture_output=True, check=False)
+    assert invalid.returncode == 2 and b"--resolution" in invalid.stderr
 
 
 def setup_scene(res=(12, 8)):

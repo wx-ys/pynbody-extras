@@ -12,6 +12,8 @@ uv run --no-sync python examples/viz_explore.py --replay view.json --output repl
 
 Use a Matplotlib GUI backend for the first command. The other two run with Agg. To save your own interactive pose, pass just `--recipe view.json` and close the window when ready. The example saves the velocity session and rebuilds the density view from its camera.
 
+On systems with a legacy default encoding such as Windows GBK, this script starts the same Python interpreter in UTF-8 mode before loading pynbody 2.8's configuration. The setting is local to this command. For the Python snippets below or other scripts on such systems, start Python with `uv run --no-sync python -X utf8` or set `$env:PYTHONUTF8 = "1"` in PowerShell before starting Python.
+
 ## Check a result by hand
 
 Run these Python blocks in order. Each ray through the initial cube sees four 1 kpc segments. Densities 1, 2, 3 and 4 yield a column of 10 solar masses per square kpc. The velocities along the initial camera are 0, 10, 20 and 30 km/s. The density-weighted mean is 20 km/s.

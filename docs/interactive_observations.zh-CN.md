@@ -12,6 +12,8 @@ uv run --no-sync python examples/viz_explore.py --replay view.json --output repl
 
 第一条命令需要 Matplotlib 的交互式图形后端，后两条使用 Agg。想保存自己选的视角时，只加 `--recipe view.json`，调整后关闭窗口。示例保存速度图的会话，再用它的相机重建面密度图。
 
+如果系统默认使用 GBK 等旧编码，示例脚本会在加载 pynbody 2.8 的配置前，自动用同一个 Python 解释器以 UTF-8 模式启动。设置仅对本次命令生效。在这类系统中执行下方 Python 片段或其他脚本时，可用 `uv run --no-sync python -X utf8` 启动解释器，或先在当前 PowerShell 窗口执行 `$env:PYTHONUTF8 = "1"` 再启动 Python。
+
 ## 用手算检查测量
 
 依次执行下面的 Python 代码。初始视角下，每条光线穿过四段各长 1 kpc 的网格。密度依次是 1、2、3、4，得到的面密度为 10 Msol/kpc²。初始视向速度是 0、10、20、30 km/s，按密度加权的均值是 20 km/s。

@@ -19,3 +19,14 @@
 - Blockers: No local failures. Human architecture review is required before merge.
 - Files: See en.md and zh-CN.md for links and measured outcomes. Main entry points are pynbodyext/viz, calculate/bins, plot/volume and examples/viz_explore.py.
 - Env: Windows, Python 3.11.15, uv 0.13.9, pynbody 2.8.0, NumPy 2.3.5, Matplotlib 3.10.7, wgpu 0.31.1, Intel Iris Xe Vulkan.
+
+## 2026-12-23 15:49 +08:00 — Codex @ Windows
+
+- State: review
+- Done: Reproduced the reported explorer startup failure with cp936 and no PYTHONUTF8. The standalone command now detects a non-UTF-8 default before importing pynbody and runs the same interpreter with -X utf8 once. It forwards arguments and the exit status. Only the example entry point changes.
+- Next: Review in PR #115. Other scripts on legacy code pages still need the documented Python UTF-8 setting.
+- Commands: Ran uv run --no-sync python examples/viz_explore.py with Agg, verified export and replay with Chinese filenames containing spaces and compared both PNGs byte for byte with the prior UTF-8 baseline. A separate hidden TkAgg run verified linked zoom and idle refinement from 48 × 48 to 201 × 201. The focused explorer, interaction and package guide tests passed all 30 cases. Ruff, both mypy checks, package version, lock and documentation checks passed.
+- Failing test: test_explorer_script_starts_without_utf8_environment raised UnicodeDecodeError on byte 0xa4 in pynbody's default_config.ini before the fix. The same subprocess now writes the image and JSON and returns argparse status 2 for an invalid resolution.
+- Blockers: None for the reported command. ADR-055 remains under review.
+- Files: examples/viz_explore.py, tests/test_viz_explore.py, docs/interactive_observations*.md and FEAT-0066.
+- Env: Windows cp936, uv 0.13.9, CPython 3.11.15, pynbody 2.8.0.
