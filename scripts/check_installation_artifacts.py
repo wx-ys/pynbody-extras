@@ -31,7 +31,7 @@ def full_wheel(path: Path) -> dict:
         requirements = [Requirement(r) for r in message.get_all("Requires-Dist", [])]
         assert {str(r) for r in requirements if r.marker is None} == {f"pynbodyext-core=={version}", "sqlalchemy>=2.0"}
         assert all(r.url is None for r in requirements)
-        for extra in ("image", "store", "postgres", "dev", "bench"):
+        for extra in ("image", "store", "postgres", "dev", "bench", "gpu"):
             forwarded = [r for r in requirements if r.marker and r.marker.evaluate({"extra": extra})]
             assert len(forwarded) == 1 and forwarded[0].name == "pynbodyext-core"
             assert forwarded[0].extras == {extra} and str(forwarded[0].specifier) == f"=={version}"

@@ -143,6 +143,8 @@ def _visual(value: Any, recipe: dict[str, Any]) -> dict[str, Any] | None:
             transfer=value.transfer,
             bands=list(value.bands or ()),
         )
+        if value.vectors:
+            metadata["vectors"] = value.vectors
         if value.bands is not None:
             metadata["band_fields"] = {name: _column(band) for name, band in value.bands.items()}
             metadata["coverage"] = _column(value.coverage)

@@ -33,7 +33,7 @@ run without SQLAlchemy. Database and StudyTable remain lazy root exports.
 `pynbodyext-core` is the root distribution and sole owner of all `pynbodyext/**`
 Python, native and CSS files, including optional ORM code. `pynbodyext` is the
 metadata-only full workspace member in `packages/pynbodyext`; it requires exactly
-the same core version and SQLAlchemy >=2.0. Both retain image/store/postgres/dev/bench
+the same core version and SQLAlchemy >=2.0. Both retain image/store/postgres/dev/bench/gpu
 extras; full forwards each extra to the exact core version. Imports remain
 `pynbodyext.*`. A fresh core installation calculates without SQLAlchemy.
 

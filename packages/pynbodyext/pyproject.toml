@@ -16,6 +16,7 @@ dependencies = ["pynbodyext-core==0.0.1", "sqlalchemy>=2.0"]
 Repository = "https://github.com/wx-ys/pynbody-extras"
 
 [project.optional-dependencies]
+gpu = ["pynbodyext-core[gpu]==0.0.1"]
 image = ["pynbodyext-core[image]==0.0.1"]
 store = ["pynbodyext-core[store]==0.0.1"]
 postgres = ["pynbodyext-core[postgres]==0.0.1"]

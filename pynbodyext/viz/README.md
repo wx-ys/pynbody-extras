@@ -4,6 +4,8 @@
 
 Use `from pynbodyext import viz`. A scene wraps a selected source. With a measurement it computes immediately. With a Calculator it builds another Calculator that supports signatures, cache reuse and replay. The source stays available as `scene.source`.
 
+[Explore and replay a camera](../../docs/interactive_observations.md) to compare a density map and a velocity map in linked windows. See [SPH sampling](../../docs/particle_previews.md), [threshold surfaces](../../docs/threshold_surfaces.md) and [optional GPU effects](../../docs/preview_effects.md).
+
 ## Observe a Cartesian array
 
 ```python
@@ -146,6 +148,7 @@ The [moving camera example](../../examples/viz_timeline.py) runs without simulat
 from pynbody.array import SimArray
 from pynbodyext import viz
 
+request = viz.view(cam).integral("rho", name="column").render(tf)
 series = viz.VolumeSequence.from_times(
     SimArray([0, 40, 100], "Myr"), [load_early, load_middle, load_late]
 )
@@ -164,7 +167,7 @@ There are three measured outputs at 0, 40 and 100 Myr and five display frames. T
 
 - Supply one pose per output. Omit `times` for one pose per snapshot or use `dissolve_frames=len(path)` for equally spaced times. Explicit times must be strictly increasing within the available interval. Bare times are Gyr. No camera interpolation is implicit.
 - Iterating over `movie` yields CameraSample values without opening volumes. `movie.snapshots()` loads only exact samples. A uniform schedule can miss interior snapshots. Include every time you want to measure explicitly. A mixed display frame has no intermediate physical measurement.
-- With loaders, the moving view keeps at most the two contributing scenes. Fixed camera and transfer can reuse linear images. Use `movie.render(lambda sample: tf)` for per-sample transfer settings. The callback runs once for both sides. Recompute camera-dependent fields such as line-of-sight velocity when changing orientation.
+- With loaders, the moving view keeps at most the two contributing scenes. Fixed camera and transfer can reuse linear images. Use `movie.render(lambda sample: tf)` for per-sample transfer settings. The callback runs once for both sides. [View.vector](../../docs/vector_views.md) projects components at each pose. Recompute preprojected scalar and transfer inputs when changing orientation.
 - `series.render(path, tf, times=...)` directly streams the same display frames. `series.render(cam, tf)` keeps the camera fixed. `path.render(scene, tf)` keeps the volume fixed. CameraPath and EvolutionFrame keep their existing storage formats. Keep the pinned input list separately for replay.
 
 ## Camera keys and galaxy tracking
@@ -283,8 +286,8 @@ Cover one complete period per axis, the full finite Sibson box, or the entire fi
 
 ```python
 measurement = viz.VoronoiMeasurement(("mass", "temp"), boxsize=(4, 3, 2))
-plan = viz.resample(measurement, method="dtfe", mass="mass", resolution=(16, 12, 8))
-column_plan = plan.smooth("100 pc").project(cam)
+dtfe_plan = viz.resample(measurement, method="dtfe", mass="mass", resolution=(16, 12, 8))
+column_plan = dtfe_plan.smooth("100 pc").project(cam)
 temp = viz.interpolate(gas, method="natural_neighbor", field="temp")
 temperature_map = viz.mesh_slice(temp, cam).image
 ```
@@ -319,15 +322,15 @@ For a measured input, `viz.write_grid(path, model, ...)` writes a new file at an
 
 ## Store large results
 
-Use an identified input such as a gas selection loaded from a snapshot. Choose bounds and camera coordinates for that snapshot. The [Database guide](../database/README.md) covers identities and discovery.
+Reuse the CIC `density`, `plan` and `cam` from the composition example. Set `snapshot_gas` to an identified gas selection loaded from a snapshot. Choose bounds and camera coordinates for that snapshot. The [Database guide](../database/README.md) covers identities and discovery.
 
 ```python
 from pynbodyext import Database
 
 storage = viz.HDF5Storage("products", threshold_bytes=0)
 with Database("analysis.sqlite", codec=storage) as db:
-    ref = density.run(gas).save(db, name="density")
-    plan.run(gas).save(db, name="projection")
+    ref = density.run(snapshot_gas).save(db, name="density")
+    plan.run(snapshot_gas).save(db, name="projection")
 
 with Database("analysis.sqlite", read_only=True, codec=storage) as db:
     print(db.describe(ref)["viz"]["fields"])

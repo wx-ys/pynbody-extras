@@ -13,7 +13,7 @@ from pynbodyext.calculate.nodes.post import BoundPost, Post
 from pynbodyext.calculate.store.measurements import Measurement
 from pynbodyext.util._integers import is_integer
 from pynbodyext.util.camera import Camera
-from pynbodyext.util.rays import UNWEIGHTED_PROJECTIONS, WEIGHTED_PROJECTIONS, projection_statistic
+from pynbodyext.util.rays import UNWEIGHTED_PROJECTIONS, WEIGHTED_PROJECTIONS, projection_fields, projection_statistic
 
 from .images import ImagePlan, image_type  # noqa: F401 - resolve deferred annotations
 from .statistics import PIPELINE_PARSER, Percentile
@@ -35,6 +35,8 @@ else:
 
 # Preserve tuple order even though the portable dictionary codec sorts keys.
 _Projection = tuple[str, str, str, str | None]
+_Vector = tuple[str, tuple[str, str, str]]
+_AXES = ("los", "horizontal", "vertical")
 _RGB = ("R", "G", "B")
 
 
@@ -42,6 +44,28 @@ def _name(value: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise ValueError("Supply a nonempty field or output name.")
     return value
+
+
+def _vectors(items: Sequence[_Vector]) -> tuple[_Vector, ...]:
+    """Validate and detach versioned declarations, including JSON lists."""
+    if not isinstance(items, (tuple, list)):
+        raise ValueError("Supply a sequence of vector declarations.")
+    names: set[str] = set()
+    result: list[_Vector] = []
+    for item in items:
+        if not isinstance(item, (list, tuple)) or len(item) != 2:
+            raise ValueError("Supply a vector name and three components.")
+        name, components = item
+        if not _name(name).isidentifier() or name in names:
+            raise ValueError("Vector names must be distinct identifiers.")
+        names.add(name)
+        if not isinstance(components, (list, tuple)) or len(components) != 3:
+            raise ValueError("Supply the three Cartesian component names in xyz order.")
+        x, y, z = map(_name, components)
+        if len({x, y, z}) != 3:
+            raise ValueError("Supply three distinct component names.")
+        result.append((name, (x, y, z)))
+    return tuple(result)
 
 
 class Observation(Measurement):
@@ -59,6 +83,11 @@ class Observation(Measurement):
     bands: MultibandImage | None
     coverage: np.ndarray | None
     transmittance: np.ndarray | None
+
+    @property
+    def vectors(self) -> tuple[_Vector, ...]:
+        """Return the input declarations, including an empty tuple for legacy measurements."""
+        return self.get("vectors", ())
 
     def image(self, name: str) -> ImageData:
         """Select one named scientific map in image order."""
@@ -136,6 +165,7 @@ class View:
     projections: tuple[_Projection, ...] = ()
     transfer: TransferFunction | None = None
     bands: tuple[str, ...] = _RGB
+    vectors: tuple[_Vector, ...] = ()
 
     def __post_init__(self) -> None:
         if not isinstance(self.camera, Camera):
@@ -149,6 +179,12 @@ class View:
         ):
             raise ValueError("Supply three distinct band names in RGB order.")
         object.__setattr__(self, "bands", tuple(self.bands))
+        object.__setattr__(self, "vectors", _vectors(self.vectors))
+        virtual = {f"{name}.{axis}" for name, _ in self.vectors for axis in _AXES}
+        if any(virtual.intersection(xyz) for _, xyz in self.vectors):
+            raise ValueError("Vector components must refer to physical input columns.")
+        if virtual and self.transfer is not None and virtual.intersection(self.transfer.fields):
+            raise ValueError("Use physical input columns for transfer functions.")
         outputs: set[str] = set()
         validated: list[_Projection] = []
         for item in self.projections:
@@ -166,9 +202,32 @@ class View:
                     raise ValueError(f"Unknown projection statistic {statistic!r}.")
             if weight is not None and statistic in UNWEIGHTED_PROJECTIONS:
                 raise ValueError(f"{statistic} does not accept a weight.")
+            if weight is not None and _name(weight) in virtual:
+                raise ValueError("Use a physical input column as the weight.")
             outputs.add(output)
             validated.append((output, statistic, _name(field), _name(weight) if weight is not None else None))
         object.__setattr__(self, "projections", tuple(validated))
+
+    def vector(self, name: str, *, components: Sequence[str]) -> Self:
+        """Declare three Cartesian fields for name.los, name.horizontal and name.vertical.
+
+        Each sample must have all three components. Results use the first
+        component's units. Positive LOS points from the near to the far plane.
+        """
+        if isinstance(components, str) or len(components) != 3:
+            raise ValueError("Supply three component names in xyz order.")
+        x, y, z = components
+        return replace(self, vectors=(*self.vectors, (name, (x, y, z))))
+
+    @property
+    def _vector_fields(self) -> dict[str, tuple[str, str, str]]:
+        requested = {field for _, _, field, _ in self.projections}
+        return {key: xyz for name, xyz in self.vectors for axis in _AXES if (key := f"{name}.{axis}") in requested}
+
+    @property
+    def source_fields(self) -> tuple[str, ...]:
+        """Physical columns used for the maps and optional render, in first-use order."""
+        return projection_fields(self.projections, self._vector_fields, self.transfer.fields if self.transfer else ())
 
     def _add(self, statistic: str, field: str, name: str | None, weight: str | None = None) -> Self:
         if name is None:
@@ -191,7 +250,11 @@ class View:
                 raise ValueError(f"Expected field.statistic[@weight], got {key!r}.")
             field, transforms, token, weight = parsed
             if transforms:
-                raise ValueError(f"Projection queries require an explicit scalar field, got {key!r}.")
+                if len(transforms) != 1 or transforms[0] not in _AXES or field not in dict(self.vectors):
+                    raise ValueError(
+                        f"Projection queries require an explicit scalar field or vector component, got {key!r}."
+                    )
+                field = f"{field}.{transforms[0]}"
             mode = projection_statistic(token, weight)
             items.append((key, mode, field, weight))
         return replace(self, projections=(*self.projections, *items))
@@ -266,7 +329,8 @@ class View:
     def to_dict(self) -> dict[str, Any]:
         """Return detached settings for portable replay."""
         return {
-            "version": 1,
+            "version": 2 if self.vectors else 1,
+            **({"vectors": self.vectors} if self.vectors else {}),
             "camera": self.camera.to_dict(),
             "projections": self.projections,
             "transfer": None if self.transfer is None else self.transfer.to_dict(),
@@ -276,18 +340,29 @@ class View:
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Self:
         """Restore one versioned request without importing classes by name."""
+        keys = {"version", "camera", "projections", "transfer", "bands"}
+        if isinstance(data, dict) and type(data.get("version")) is int and data["version"] == 2:
+            keys.add("vectors")
+            if not isinstance(data.get("vectors"), (list, tuple)) or not data["vectors"]:
+                raise ValueError("Expected vector declarations in a version 2 observation request.")
         if (
             not isinstance(data, dict)
-            or data.keys() != {"version", "camera", "projections", "transfer", "bands"}
+            or data.keys() != keys
             or type(data["version"]) is not int
-            or data["version"] != 1
+            or data["version"] not in (1, 2)
             or not isinstance(data["projections"], (list, tuple))
         ):
-            raise ValueError("Expected a version 1 observation request.")
+            raise ValueError("Expected a version 1 or 2 observation request.")
         transfer = None
         if data["transfer"] is not None:
             transfer = _volume_plot().TransferFunction.from_dict(data["transfer"])
-        return cls(Camera.from_dict(data["camera"]), tuple(data["projections"]), transfer, data["bands"])
+        return cls(
+            Camera.from_dict(data["camera"]),
+            tuple(data["projections"]),
+            transfer,
+            data["bands"],
+            data.get("vectors", ()),
+        )
 
     def _check_outputs(self) -> None:
         if not self.projections and self.transfer is None:
@@ -313,7 +388,15 @@ class View:
             from pynbodyext.plot.volume._observation import observe
 
             stars = renderer.stars if isinstance(renderer, _volume_plot().JointScene) else None
-            images, frame = observe(source, self.camera, self.projections, self.transfer, stars, int(batch_size))
+            images, frame = observe(
+                source,
+                self.camera,
+                self.projections,
+                self.transfer,
+                stars,
+                int(batch_size),
+                vectors=self._vector_fields,
+            )
         else:
             images = {}
             frame = (
@@ -326,6 +409,7 @@ class View:
     def _result(self, images: dict[str, ImageData], frame: RenderResult | None, *, geometry: str) -> Observation:
         """Attach the same request metadata to live, adaptive and tiled results."""
         return Observation(
+            **({"vectors": self.vectors} if self.vectors else {}),
             images=images,
             projections=self.projections,
             geometry=geometry,

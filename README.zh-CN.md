@@ -5,6 +5,7 @@
 `pynbodyext` 通过可组合的 calculator、分箱 profile 和可直接发布的二维图来扩展
 [pynbody](https://github.com/pynbody/pynbody)。
 通过 `pynbodyext.viz` 统一使用[模拟场景、相机观测和大数组](pynbodyext/viz/README.zh-CN.md)。
+无需快照即可[旋转合成星系盘并回放速度图](docs/interactive_observations.zh-CN.md)。
 
 **注意：项目仍在积极开发中，欢迎反馈和贡献！**
 
@@ -60,7 +61,8 @@ python -m pip install -e '.[image]'
 
 `pynbodyext-core` 独占所有 Python、native、CSS 文件（包括可选的 ORM 代码）。
 `pynbodyext` 是纯元数据完整发行包，强制依赖精确同版本 core 与 SQLAlchemy >=2.0。
-Python 导入路径仍为 `pynbodyext.*`。两者都提供 image、store、postgres、dev、bench extras。
+Python 导入路径仍为 `pynbodyext.*`。两者都提供 image、store、postgres、dev、bench、gpu extras。
+gpu 增加 wgpu，用于[可选显示效果](docs/preview_effects.zh-CN.md)。
 postgres 增加 SQLAlchemy 和 psycopg 3。
 image 增加 powerbin，core 的 store 增加 SQLAlchemy。现有完整环境安装 core 不会自动
 移除 SQLAlchemy；`--no-deps` 不是轻量安装方式。发行名称已批准，但不代表已经发布到

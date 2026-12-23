@@ -46,18 +46,19 @@ def observe(snapshot, *, center, width=22, resolution=401, bulk=(0, 0, 0), norma
     mesh = viz.VoronoiVolume(
         xyz,
         rho=SimArray(rho, "Msol kpc^-3"),
-        los=SimArray(velocity @ camera.normal, "km s^-1"),
-        u=SimArray(velocity @ camera.horizontal, "km s^-1"),
-        v=SimArray(velocity @ camera.vertical, "km s^-1"),
+        vx=SimArray(velocity[:, 0], "km s^-1"),
+        vy=SimArray(velocity[:, 1], "km s^-1"),
+        vz=SimArray(velocity[:, 2], "km s^-1"),
     )
     request = (
         viz.view(camera)
+        .vector("vel", components=("vx", "vy", "vz"))
         .integral("rho", name="Sigma")
-        .mean("los", weight="rho", name="velocity")
-        .std("los", weight="rho", name="sigma_v")
+        .mean("vel.los", weight="rho", name="velocity")
+        .std("vel.los", weight="rho", name="sigma_v")
         .peak_depth("rho", name="depth")
-        .mean("u", weight="rho", name="U")
-        .mean("v", weight="rho", name="V")
+        .mean("vel.horizontal", weight="rho", name="U")
+        .mean("vel.vertical", weight="rho", name="V")
     )
     print(f"Tracing {len(xyz):,} gas generators from {len(info.paths)} file(s) at a = {info.a:.6g}.")
     if tiles is not None:

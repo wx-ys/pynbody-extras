@@ -10,6 +10,7 @@
 | 恒星形成与气体 | [恒星形成与反馈](formation_and_feedback.zh-CN.md) · [热气体与粒子演化史](gas_and_histories.zh-CN.md) · [云团稳定性与曲面输运](gas_dynamics.zh-CN.md) |
 | 观测量 | [星系环境与光谱](environments_and_spectra.zh-CN.md) · [投影信号、流动与条件统计](observations_and_flows.zh-CN.md) |
 | 气体可视化 | [统一相机投影与有序体渲染](volume_rendering.zh-CN.md) |
+| 交互观测 | [相机控制与回放](interactive_observations.zh-CN.md) · [矢量场](vector_views.zh-CN.md) · [SPH 抽样](particle_previews.zh-CN.md) · [阈值表面](threshold_surfaces.zh-CN.md) · [GPU 预览](preview_effects.zh-CN.md) |
 | 星气联合渲染 | [单元内梯度、星光衰减与多快照演化](evolving_volumes.zh-CN.md) |
 | 恒星测光 | [单元质量守恒、恒星族合成和尘埃消光](conservative_starlight.zh-CN.md) |
 | 目录与大体积数据 | [星系样本](galaxy_populations.zh-CN.md) · [粒子和目录测量](simulation_measurements.zh-CN.md) · [分块剖面、网格与光锥](grids_and_lightcones.zh-CN.md) |

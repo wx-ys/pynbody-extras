@@ -9,7 +9,7 @@ import numpy as np
 from pynbody import units
 
 from pynbodyext.util.arrays import has_negative_weight
-from pynbodyext.util.rays import _prepare
+from pynbodyext.util.rays import _prepare, projection_fields
 
 from ._distribution import distribution
 from ._reduce import _relative_paths, reduce_projections
@@ -30,6 +30,71 @@ if TYPE_CHECKING:
     from .voronoi import VoronoiVolume
 
 _Projection = tuple[str, str, str, str | None]
+_XYZ = tuple[str, str, str]
+
+
+def _vector_scales(fields: Mapping[str, Any], keys: _XYZ, mesh: VoronoiVolume | None) -> np.ndarray:
+    """Convert only gathered samples to the unit of the first physical component."""
+    if mesh is not None and any(key in mesh._gradients for key in keys):
+        raise ValueError("Reconstructed vector components with gradients are unsupported.")
+    target = fields[keys[0]].units
+    try:
+        scale = np.array([fields[key].units.ratio(target) for key in keys], dtype=float)
+    except (units.UnitsException, ArithmeticError, KeyError, ValueError) as exc:
+        raise ValueError(f"Vector components {keys} require compatible units.") from exc
+    if not np.all(np.isfinite(scale) & (scale > 0)):
+        raise ValueError(f"Invalid unit conversion for vector components {keys}.")
+    return scale
+
+
+def _basis(camera: Camera, first: int, stop: int, transverse: bool) -> dict[str, np.ndarray]:
+    """Use a common orthographic frame or independent right-handed frames per radial ray."""
+    if camera.projection == "orthographic":
+        return {"los": camera.normal, "horizontal": camera.horizontal, "vertical": camera.vertical}
+    start, end = camera.rays(first, stop)
+    los = end - start
+    los /= np.linalg.norm(los, axis=1, keepdims=True)
+    basis = {"los": los}
+    if transverse:
+        # Project camera north onto the local tangent plane. At its poles
+        # use camera right to set the otherwise ambiguous roll.
+        right = np.cross(camera.vertical, los)
+        poles = np.linalg.norm(right, axis=1) < 1e-12
+        right[poles] = camera.horizontal - (los[poles] @ camera.horizontal)[:, None] * los[poles]
+        right /= np.linalg.norm(right, axis=1, keepdims=True)
+        basis.update(horizontal=right, vertical=np.cross(los, right))
+    return basis
+
+
+def _project_vectors(
+    camera: Camera,
+    first: int,
+    stop: int,
+    offsets: np.ndarray,
+    samples: dict[str, np.ndarray],
+    vectors: Mapping[str, _XYZ],
+    scales: dict[_XYZ, np.ndarray],
+) -> None:
+    """Project each xyz sample before reducing it, without stacking a second copy of the batch."""
+    basis = _basis(camera, first, stop, any(not key.endswith(".los") for key in vectors))
+    counts = np.diff(offsets)
+    for xyz, scale in scales.items():
+        columns = [np.asarray(samples[key], dtype=float) for key in xyz]
+        valid = np.isfinite(columns[0]) & np.isfinite(columns[1]) & np.isfinite(columns[2])
+        if not valid.all():
+            # Omit the whole sample before arithmetic, including unit conversion.
+            columns = [np.where(valid, col, np.nan) for col in columns]
+        with np.errstate(over="raise", invalid="raise"):
+            x, y, z = (col if factor == 1 else col * factor for col, factor in zip(columns, scale, strict=True))
+            for name, components in vectors.items():
+                if components != xyz:
+                    continue
+                axis = basis[name.rsplit(".", 1)[1]]
+                a, b, c = axis if axis.ndim == 1 else np.repeat(axis.T, counts, axis=1)
+                values = x * a
+                values += y * b
+                values += z * c
+                samples[name] = values
 
 
 def _affine(
@@ -83,9 +148,18 @@ _Groups = dict[tuple[str, str | None], list[tuple[str, str]]]
 
 
 def _partition(
-    projections: tuple[_Projection, ...], mesh: VoronoiVolume | None, rescale: set[str]
+    projections: tuple[_Projection, ...], mesh: VoronoiVolume | None, columns: Mapping[str, np.ndarray]
 ) -> tuple[list[_Projection], list[_Projection], _Groups]:
     """Dispatch by statistic and group path distributions by field and weight."""
+    rescale = set()
+    for name in {weight for _, _, _, weight in projections if weight is not None}:
+        w = columns[name]
+        if has_negative_weight(w):
+            raise ValueError("Weight values must be nonnegative.")
+        # Prefer the fused native mean for ordinary ranges. Extreme units
+        # need the normalized path and centered moments used for RMS.
+        if np.fmax.reduce(w, axis=None, initial=0) > 1e150 or np.any((w > 0) & (w < 1e-150)):
+            rescale.add(name)
     ordinary, affine = [], []
     grouped: _Groups = {}
     moments = {(key, w) for _, mode, key, w in projections if mode in ("rms", "skewness")}
@@ -147,12 +221,14 @@ def observe(
     stars: StellarLayer | None,
     batch_size: int,
     *,
+    vectors: Mapping[str, _XYZ] | None = None,
     trace_override: Callable[[int, int], _Segments] | None = None,
     clipped_grid: Mapping[str, Any] | None = None,
 ) -> tuple[dict[str, ImageData], RenderResult | None]:
     """Use one traversal per batch, with one gathered array per requested scalar."""
     nx, ny = camera.resolution
-    names = tuple(dict.fromkeys(k for _, _, field, weight in projections for k in (field, weight) if k is not None))
+    vectors = {} if vectors is None else vectors
+    names = projection_fields(projections, vectors)
     mesh = None if isinstance(source, Mapping) else source
     trace: Callable[[int, int], _Segments]
     reconstruct = None
@@ -167,6 +243,8 @@ def observe(
         if transfer is not None:
             reconstruct = source._reconstructor(camera, transfer)
     else:
+        if any(key in source for key in vectors):
+            raise ValueError("A projected vector component would shadow a physical input column.")
         all_names = tuple(dict.fromkeys((*names, *(transfer.fields if transfer else ()))))
         # Adaptive leaves already supply validated one-dimensional columns.
         fields = dict(source) if trace_override is not None else _prepare(source, all_names[0], all_names[1:])
@@ -175,22 +253,16 @@ def observe(
             clipped = fields
 
     columns = {key: np.asarray(fields[key]) for key in names}
-    rescale = set()
-    for name in {weight for _, _, _, weight in projections if weight is not None}:
-        w = columns[name]
-        if has_negative_weight(w):
-            raise ValueError("Weight values must be nonnegative.")
-        # Prefer the fused native mean for ordinary ranges. Extreme units
-        # need the normalized path and centered moments used for RMS.
-        if np.fmax.reduce(w, axis=None, initial=0) > 1e150 or np.any((w > 0) & (w < 1e-150)):
-            rescale.add(name)
-    ordinary, affine, grouped = _partition(projections, mesh, rescale)
+    scales = {xyz: _vector_scales(fields, xyz, mesh) for xyz in dict.fromkeys(vectors.values())}
+    ordinary, affine, grouped = _partition(projections, mesh, columns)
     outputs = {out: np.full(nx * ny, np.nan) for out, *_ in projections}
     needs_entry = any(statistic == "peak_depth" for _, statistic, *_ in ordinary)
 
     def collect(first: int, stop: int, batch: _Segments, shared: Mapping[str, SimArray]) -> None:
         idx, lengths, offsets, distance = batch
         samples = {k: np.asarray(shared[k]) if k in shared else field[idx] for k, field in columns.items()}
+        if vectors:
+            _project_vectors(camera, first, stop, offsets, samples, vectors, scales)
         if ordinary:
             entry = _entry_depths(clipped, camera, first, stop) if needs_entry and clipped is not None else None
             result = reduce_projections(
@@ -225,11 +297,15 @@ def observe(
             stop = min(first + batch_size, nx * ny)
             collect(first, stop, trace(first, stop), {})
 
-    return _images(camera, projections, fields, outputs), frame
+    return _images(camera, projections, fields, outputs, vectors), frame
 
 
 def _images(
-    camera: Camera, projections: tuple[_Projection, ...], fields: Mapping[str, Any], outputs: dict[str, np.ndarray]
+    camera: Camera,
+    projections: tuple[_Projection, ...],
+    fields: Mapping[str, Any],
+    outputs: dict[str, np.ndarray],
+    vectors: Mapping[str, _XYZ],
 ) -> dict[str, ImageData]:
     """Keep detector validity and map units independent of the traversal used."""
     nx, ny = camera.resolution
@@ -238,7 +314,7 @@ def _images(
     for out, statistic, key, weight in projections:
         if invalid is not None:
             outputs[out][invalid] = 0.0 if statistic in ("coverage", "weight_integral") else np.nan
-        unit = fields[key].units
+        unit = fields[vectors[key][0] if key in vectors else key].units
         if statistic == "integral":
             unit = unit * units.kpc
         elif statistic in ("coverage", "skewness"):

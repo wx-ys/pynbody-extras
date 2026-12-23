@@ -1,0 +1,19 @@
+{
+  "id": "FEAT-0066",
+  "type": "feature",
+  "status": "review",
+  "title_en": "Explore, record and replay camera-aware scientific observations",
+  "title_zh": "交互探索、记录与回放随相机变化的科学观测",
+  "owner": "",
+  "issue": 114,
+  "created": "2026-12-23",
+  "updated": "2026-12-23",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": ["FEAT-0062", "FEAT-0065", "TASK-0015"],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}
