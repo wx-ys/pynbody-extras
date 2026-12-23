@@ -13,6 +13,7 @@ from pynbodyext.imaging.image import (
     ImageDataView,
     ImageOp,
     ImageOps,
+    RGBImage as RGBImage,
     adaptive_bin_map,
     adaptive_map_from_bins,
     add_noise,

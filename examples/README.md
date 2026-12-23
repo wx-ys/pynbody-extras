@@ -76,6 +76,35 @@ uv run --no-sync python examples/box_plot.py --snapshot output/snapdir_099/snap_
 uv run --no-sync python examples/partition_layouts.py --bundle .cache/partition/maps.npz --output .cache/partition/compare.png
 ```
 
+## Follow a halo from the box to the central galaxy
+
+[zoom_panels.py](zoom_panels.py) puts four scalar surface-density maps and
+two pre-coloured stellar images in one 3 × 4 `mosaic`. It fits logarithmic
+colour scales only to the scalar maps. `grid.connect` joins the facing
+corners of the orange selection boxes and draws the external tangents to
+the two white halo circles. The default data and mass labels are synthetic.
+
+```sh
+uv run --no-sync python examples/zoom_panels.py --output .cache/zoom/panels.png
+```
+
+For a TNG50 zoom-in snapshot, check the box shift and selection in the
+[measurement helper](_zoom_maps.py) before using a different target. The
+orange rectangle marks the selected cuboid. The wider 5 cMpc/h view
+reprojects the same slab at finer spacing. The halo radius uses 200 times
+the cosmic mean matter density. The group panel shows the stellar, gas and
+dynamical black-hole particle masses within one eighth of that radius.
+The dust-free I/V/U images exclude wind particles with nonpositive formation
+scale factors. The 50 proper kpc view looks along the mean of the individual
+unit angular momenta within 5 proper kpc, preferring gas and retaining bulk
+motion. Replay the six images and their geometry with `--bundle` to revise
+the layout without reloading the simulation.
+
+```sh
+uv run --no-sync python examples/zoom_panels.py --snapshot output/snapdir_099/snap_099 --resolution 1000 --save-maps .cache/zoom/maps.npz --output .cache/zoom/frame.png
+uv run --no-sync python examples/zoom_panels.py --bundle .cache/zoom/maps.npz --output .cache/zoom/frame.pdf
+```
+
 ## Compare colours on one spiral disc
 
 With the `image` extra, [compare four density maps](viz_colors.py) at fixed limits alongside velocity and azimuth. The [colour guide](../docs/plot_colors.md) lists sources. Pass `--colors examples/colors.json` to `viz_explore.py` or `viz_arepo.py` to share the [same settings](colors.json).

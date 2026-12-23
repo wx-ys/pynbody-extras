@@ -10,7 +10,7 @@ from pynbody import units
 from pynbodyext.util.arrays import physical_unit
 
 if TYPE_CHECKING:
-    from .image import ImageData
+    from .image import ImageData, RGBImage
 
 
 def factor(
@@ -52,7 +52,7 @@ def fixed_unit(unit: Any, context: dict[str, float]) -> Any:
 
 
 def check_edges(
-    image: ImageData,
+    image: ImageData | RGBImage,
     edges: tuple[Any, Any],
     axis_units: tuple[Any, Any],
     target_context: dict[str, float] | None = None,

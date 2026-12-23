@@ -105,7 +105,7 @@ def _groups(
     if shared:
         if scale_groups is not None:
             raise ValueError("Choose shared=True or explicit scale_groups.")
-        return [tuple(images)]
+        return [tuple(images)] if images else []
     groups: list[tuple[str, ...]] = []
     remaining = set(images)
     for group in scale_groups or ():

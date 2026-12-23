@@ -2,10 +2,11 @@
 
 [简体中文](README.zh-CN.md) · [Package map](../README.md) · [Numerical imaging](../imaging/README.md) · [Maintenance](AGENTS.md)
 
-For a single map, [image.display.draw()](image/README.md) chooses an artist
-from the pixel edges. For multiple measured arrays, [plot.panels.draw](panels/layout.py)
-needs only named `ImageData` objects. Use [viz.panels](../viz/README.md) with an
-observation or tile window for camera registration and world coordinates.
+For a scalar map, [image.display.draw()](image/README.md) chooses an artist
+from the pixel edges. [plot.panels.draw](panels/layout.py) accepts named
+`ImageData` maps and `RGBImage` colour images in the same grid. Use
+[viz.panels](../viz/README.md) with an observation or tile window for
+camera registration and world coordinates.
 
 To compare several registered fields **on one axes**, use
 [plot.panels.partition](panels/partition.py) or `viz.partition`. Supply a
@@ -51,6 +52,50 @@ assert child.artist.norm is panel.artist.norm
 grid.figure.canvas.draw()
 ```
 
+## Link two apertures across existing axes
+
+The left panel shows a scalar map. The right panel magnifies the same
+centre in a synthetic RGBA image. Both axes use kpc, so each circle marks
+a radius of 1 kpc even though they have different sizes on the page.
+
+```python
+import numpy as np
+import matplotlib.pyplot as plt
+from pynbodyext.imaging.image import ImageData
+from pynbodyext.plot.panels import RGBImage, draw
+
+y, x = np.mgrid[-40:40, -40:40] + 0.5
+flux = np.exp(-(x*x + y*y) / 180)
+rgba = np.dstack((flux, flux**2, np.sqrt(flux), np.ones_like(flux)))
+frame = {"extent": (-4, 4, -4, 4), "x_units": "kpc", "y_units": "kpc"}
+fig, (left, right) = plt.subplots(1, 2, figsize=(8, 4), layout="constrained")
+right.set(xlim=(-2, 2), ylim=(-2, 2))
+pair = draw(
+    {
+        "flux": ImageData(flux, **frame),
+        "colour": RGBImage(np.round(255 * rgba).astype(np.uint8), **frame),
+    },
+    axes={"flux": left, "colour": right}, colorbar=False,
+)
+first = pair["flux"].aperture("1 kpc", edgecolor="orange")
+second = pair["colour"].aperture("1 kpc", edgecolor="orange")
+links = pair.connect(first, second, mode="tangent", color="orange", linewidth=1)
+pair["colour"].scalebar("1 kpc")
+fig.canvas.draw()
+```
+
+`connect` infers external tangents for two circles and facing corners for
+two rectangles from `box`. Both marks must belong to different axes in the
+same grid. The two returned artists update on redraw and each supports
+`remove()`. To link different viewing angles, locate the feature in each
+projection separately. See [zoom_panels.py](../../examples/zoom_panels.py).
+
+`RGBImage` takes a uniform `(ny, nx, 3)` or `(ny, nx, 4)` array of `uint8`
+or finite floats in `[0, 1]`. Use it with regular grids, `mosaic` or `axes`.
+The supplied colours pass through directly. Reserve `styles`, `units`,
+`scale_groups` and `cbar_axes` for scalar maps. An RGB panel can still
+display annotations and an `inset` of its pixels.
+
 ## Place a shared colour bar below a mosaic
 
 Reuse `images` above. Let the full map span two rows on the left. The right
@@ -81,7 +126,7 @@ for a synthetic disc with aligned outer edges.
 | --- | --- |
 | Arrange panels | Choose `ncols` for regular grids or `mosaic` for rectangular spans and `"."` for empty cells. Both accept `figsize` and `gridspec_kw`. |
 | Reuse a field or supply axes | `fields={"left": "raw", "right": "raw"}` assigns distinct panel IDs. Use `axes={"left": ax1, "right": ax2}` for existing axes in one figure. Omit `ncols`, `mosaic`, `figsize` and `gridspec_kw` in that case. |
-| Compare several quantities | [Scale groups](panels/scales.py) list panel IDs. Specify `styles` and `units` by panel ID, once per group. Omitted panels keep independent scales. Use `shared=True` for a single group covering all panels. A common colour scale does not establish spatial alignment. |
+| Compare several quantities | [Scale groups](panels/scales.py) list scalar panel IDs. Specify `styles` and `units` by panel ID, once per group. Omitted scalar panels keep independent scales. Use `shared=True` for a single group covering all scalar panels. A common colour scale does not establish spatial alignment. |
 | Annotate a map | [Panel layers](panels/layers.py) accept `text` coordinates in `"axes"` or `"figure"` fractions, `"data"` coordinates or `"pixel"` indices `(x, y)`. Physical apertures and scale bars need matching length units on both axes. |
 | Magnify measured pixels | [inset](panels/insets.py) takes `(xmin, xmax, ymin, ymax)` in parent data coordinates. `bounds` specifies `(left, bottom, width, height)` in parent axes fractions. Use `ax=` for an existing independent axes in the same figure. |
 | Measure finer detail | For an orthographic observation, run `detail = scene.observe(request.subview(roi, resolution=(400, 200)))` on the same scene. Pass `detail=detail` to a `viz.panels` panel's `inset`. The indicator marks the footprint in the parent, while the detail uses its own local coordinates. |

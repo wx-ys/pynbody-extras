@@ -30,8 +30,8 @@ if TYPE_CHECKING:
     from mpl_toolkits.axes_grid1.axes_divider import AxesDivider
     from numpy.typing import ArrayLike
 
+    from pynbodyext.imaging.image import ImageData, RGBImage
     from pynbodyext.imaging.image.adaptive import AdaptiveMap
-    from pynbodyext.imaging.image.data import ImageData
     from pynbodyext.util._type import UnitLike
 
     from ._types import Artist
@@ -64,7 +64,7 @@ def _annotation(label: str | None, units: UnitLike | None) -> str | None:
     return str(label) if unit_text is None else f"{label} [{unit_text}]"
 
 
-def _apply_axis_labels(ax: Axes, image: ImageData) -> None:
+def _apply_axis_labels(ax: Axes, image: ImageData | RGBImage) -> None:
     """Label the axes from the image metadata, without overwriting the caller's labels."""
     if not ax.get_xlabel():
         annotation = _annotation(image.x_label, image.x_units)
@@ -341,6 +341,24 @@ def _pixel_extent(shape: tuple[int, ...]) -> tuple[float, float, float, float]:
     """Match unlabelled raster edges to the pixel centres used by contours."""
     ny, nx = shape
     return 0.0, float(nx), 0.0, float(ny)
+
+
+def _draw_rgb(ax: Axes, image: RGBImage, **kwargs: Any) -> AxesImage:
+    """Display pre-coloured pixels on the same detector coordinates as scalar rasters."""
+    pixels = image.data
+    if pixels.dtype.kind == "f" and pixels.dtype.itemsize not in (4, 8):
+        # Matplotlib's raster resampler supports single and double precision.
+        pixels = pixels.astype(np.float32)
+    artist = ax.imshow(
+        pixels,
+        extent=image.extent or _pixel_extent(image.shape),
+        origin="lower",
+        aspect="equal",
+        interpolation="nearest",
+        **kwargs,
+    )
+    _apply_axis_labels(ax, image)
+    return artist
 
 
 def draw_imshow(

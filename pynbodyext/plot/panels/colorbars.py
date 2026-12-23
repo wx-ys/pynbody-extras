@@ -28,6 +28,10 @@ def colorbar(
     independent cax. Location sets the orientation and tick side. Other
     keywords such as ticks, extend and label go to Figure.colorbar.
     """
+    from matplotlib.image import AxesImage
+
+    if isinstance(artist, AxesImage) and (array := artist.get_array()) is not None and array.ndim == 3:
+        raise ValueError("RGB images have no scalar colour scale.")
     if (bounds is None) == (cax is None):
         raise ValueError("Choose either bounds or cax for the colour bar.")
     if location not in ("left", "right", "top", "bottom"):
