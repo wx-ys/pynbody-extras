@@ -337,6 +337,12 @@ def draw_image(
     )
 
 
+def _pixel_extent(shape: tuple[int, ...]) -> tuple[float, float, float, float]:
+    """Match unlabelled raster edges to the pixel centres used by contours."""
+    ny, nx = shape
+    return 0.0, float(nx), 0.0, float(ny)
+
+
 def draw_imshow(
     image: ImageData,
     ax: Axes | None = None,
@@ -375,8 +381,9 @@ def draw_imshow(
         Limits for the linear or logarithmic colour scale. A supplied linear
         norm instance controls its own limits.
     **kwargs
-        Forwarded to ``matplotlib.axes.Axes.imshow``; ``extent`` defaults to the
-        image's own and ``origin`` to ``"lower"``.
+        Forwarded to ``matplotlib.axes.Axes.imshow``. The origin defaults to
+        ``"lower"``. The default extent follows the image edges, or
+        ``(0, nx, 0, ny)`` for an image without physical edges.
 
     Returns
     -------
@@ -393,7 +400,8 @@ def draw_imshow(
     if ax is None:
         _, ax = plt.subplots(figsize=figsize)
     kwargs.setdefault("origin", "lower")
-    kwargs.setdefault("extent", image.extent)
+    if kwargs.get("extent") is None:
+        kwargs["extent"] = image.extent or _pixel_extent(image.shape)
     artist = ax.imshow(image.data, norm=resolved, **kwargs)
     _finish(ax, image, artist, colorbar, aspect, colorbar_kwargs)
     return artist

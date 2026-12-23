@@ -36,7 +36,7 @@ from pynbodyext.imaging.image.ops import ImageOps
 from pynbodyext.imaging.image.smooth import STRETCHES
 
 from .cmaps import as_norm, get_cmap, norm_from_stretch, to_rgba
-from .display import add_colorbar
+from .display import _pixel_extent, add_colorbar
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -386,7 +386,9 @@ def imshow_compose(
     ax : matplotlib.axes.Axes, optional
         Axes to draw on; a new figure is created when omitted.
     extent : (float, float, float, float), optional
-        ``(xmin, xmax, ymin, ymax)`` of the maps.
+        ``(xmin, xmax, ymin, ymax)`` of the maps. By default use the first
+        image's uniform extent. Uneven grids and plain arrays use pixel
+        coordinates ``(0, nx, 0, ny)``.
     colorbars : bool, default: True
         Draw one colour bar per map, on the left and right of the image.
     style1, style2 : MapStyle, str or dict, optional
@@ -417,6 +419,10 @@ def imshow_compose(
     if ax is None:
         _, ax = plt.subplots(figsize=figsize)
     composite = compose_maps(first, second, style1=styles[0], style2=styles[1], **kwargs)
+    if extent is None and getattr(data1, "uniform", False):
+        extent = getattr(data1, "extent", None)
+    if extent is None:
+        extent = _pixel_extent(first.shape)
     artist = ax.imshow(composite, origin="lower", extent=extent)
     if colorbars:
         bars = (("left", styles[0], label1, first), ("right", styles[1], label2, second))
@@ -558,7 +564,9 @@ class ComposeOps(ImageOps):
         ax : matplotlib.axes.Axes, optional
             Axes to draw on; a new figure is created when omitted.
         extent : (float, float, float, float), optional
-            ``(xmin, xmax, ymin, ymax)`` of the maps.
+            ``(xmin, xmax, ymin, ymax)`` of the maps. Defaults to this
+            image's uniform extent. Missing or uneven edges use pixel
+            coordinates ``(0, nx, 0, ny)``.
         colorbars : bool, default: True
             Draw one colour bar per map, on the left and right of the image.
         style, other_style : MapStyle, str or dict, optional
