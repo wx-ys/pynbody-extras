@@ -21,7 +21,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
-from pynbody import units
+from pynbody import config, units
+from pynbody.array import SimArray
 
 if TYPE_CHECKING:
     from .model import BinResultModel
@@ -132,25 +133,42 @@ def smooth_array(sim: Any, *, source: str, target: Any = None) -> np.ndarray:
     ``source="snapshot"`` (the default) reads ``sim["smooth"]`` — pynbody's on-disk
     values where they exist, and its k-d tree estimate for a single family that has
     none.  A *mixed* set can be refused this way; the error names
-    ``smooth="kdtree"``, which derives the whole array with
-    :func:`pynbody.sph.smooth` instead.  That is the same run pynbody's own ``rho``
-    uses, and the only way to render a particle set whose families do not all carry
-    the block.
+    ``smooth="kdtree"``, which uses the same neighbour search as
+    :func:`pynbody.sph.smooth` over the selected particles. It leaves the
+    snapshot's smoothing field and its provenance intact.
     """
     if target is None:
         target = getattr(sim["pos"], "units", None)
     if source == "kdtree":
-        from pynbody.sph import smooth as derive_smoothing
-
         try:
-            derived = derive_smoothing(sim)
+            derived = _tree_smoothing(sim)
         except Exception as exc:  # noqa: BLE001 - report whatever it was, with the cause attached
             raise ValueError(
                 "sph_render could not derive smoothing lengths for this particle set with "
-                f"pynbody.sph.smooth: {type(exc).__name__}: {exc}"
+                f"pynbody's KDTree: {type(exc).__name__}: {exc}"
             ) from exc
         return np.asarray(_length(derived, sim, target), dtype=float)
     return np.asarray(_length(_snapshot_smoothing(sim), sim, target), dtype=float)
+
+
+def _tree_smoothing(sim: Any) -> SimArray:
+    """Borrow pynbody's tree for a separate smoothing-length calculation."""
+    # Indexed views need concrete position and mass arrays during tree construction.
+    with sim.immediate_mode:
+        sim.build_tree()
+    tree = sim.kdtree
+    pos = sim["pos"]
+    result = SimArray(np.empty(len(sim), dtype=pos.dtype), pos.units)
+    # Calling pynbody.sph.smooth directly would mark any existing snapshot
+    # field as tree-derived, making a later rho calculation trust unrelated h.
+    previous = tree.get_array_ref("smooth")
+    try:
+        tree.set_array_ref("smooth", result)
+        tree.populate("hsm", config["sph"]["smooth-particles"])
+    finally:
+        if previous is not None:
+            tree.set_array_ref("smooth", previous)
+    return result
 
 
 def _snapshot_smoothing(sim: Any) -> Any:
