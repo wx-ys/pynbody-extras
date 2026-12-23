@@ -24,8 +24,9 @@ column = ImageData(
     np.exp(-(x*x + y*y) / 200), extent=(-6, 6, -4, 4),
     x_units="kpc", y_units="kpc", units="Msol kpc^-2",
 )
+images = {"raw": column, "blurred": column.psf(fwhm="1 kpc")}
 grid = draw(
-    {"raw": column, "blurred": column.psf(fwhm="1 kpc")},
+    images,
     ncols=2, scale_groups=[("raw", "blurred")],
     style={"cmap": "magma", "norm": "log"},
 )
@@ -43,9 +44,36 @@ assert child.artist.norm is panel.artist.norm
 grid.figure.canvas.draw()
 ```
 
+## Place a shared colour bar below a mosaic
+
+Reuse `images` above. Let the full map span two rows on the left. The right
+panels show the same region before and after convolution. Name the colour-bar
+slot once for the group. A wide slot gives a horizontal bar.
+
+```python
+detail = draw(
+    images,
+    fields={"main": "raw", "A": "raw", "B": "blurred"},
+    mosaic=[["main", "A"], ["main", "B"], ["bar", "bar"]],
+    gridspec_kw={"width_ratios": [2, 1], "height_ratios": [1, 1, 0.08]},
+    shared=True,
+    cbar_axes={"A": "bar"},
+    figsize=(11, 6),
+)
+for key in ("A", "B"):
+    detail[key].ax.set(xlim=(-3, 3), ylim=(-2, 2))
+assert detail.colorbars["A"] is detail.colorbars["B"]
+detail.figure.canvas.draw()
+```
+
+The [panel guide](../../docs/observation_panels.md) shows how to reserve
+colour-bar axes in an existing figure. See [panel_mosaic.py](../../examples/panel_mosaic.py)
+for a synthetic disc with aligned outer edges.
+
 | Task | Options |
 | --- | --- |
-| Reuse a field or supply axes | `fields={"left": "raw", "right": "raw"}` assigns distinct panel IDs. Use `axes={"left": ax1, "right": ax2}` for existing axes in one figure. Omit `ncols` and `figsize` in that case. |
+| Arrange panels | Choose `ncols` for regular grids or `mosaic` for rectangular spans and `"."` for empty cells. Both accept `figsize` and `gridspec_kw`. |
+| Reuse a field or supply axes | `fields={"left": "raw", "right": "raw"}` assigns distinct panel IDs. Use `axes={"left": ax1, "right": ax2}` for existing axes in one figure. Omit `ncols`, `mosaic`, `figsize` and `gridspec_kw` in that case. |
 | Compare several quantities | [Scale groups](panels/scales.py) list panel IDs. Specify `styles` and `units` by panel ID, once per group. Omitted panels keep independent scales. Use `shared=True` for a single group covering all panels. A common colour scale does not establish spatial alignment. |
 | Annotate a map | [Panel layers](panels/layers.py) accept `text` coordinates in `"axes"` or `"figure"` fractions, `"data"` coordinates or `"pixel"` indices `(x, y)`. Physical apertures and scale bars need matching length units on both axes. |
 | Magnify measured pixels | [inset](panels/insets.py) takes `(xmin, xmax, ymin, ymax)` in parent data coordinates. `bounds` specifies `(left, bottom, width, height)` in parent axes fractions. Use `ax=` for an existing independent axes in the same figure. |

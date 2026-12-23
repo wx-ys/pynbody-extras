@@ -2,7 +2,7 @@
 
 [English](observation_panels.md) · [可视化指南](../pynbodyext/viz/README.zh-CN.md) · [探测器物理](volume_rendering.zh-CN.md)
 
-`viz.panels` 绘制已测得的标量图。返回的 `PanelGrid` 管理整张图，每个显示字段对应一个 `Panel`。选择已有字段、修改配色或叠加标注都不会改变观测结果和计算签名。查询射线需要原始实测体数据，只追踪选中的视线。
+`viz.panels` 绘制已测得的标量图。通过返回的 `PanelGrid` 可访问画布，也可用面板 ID 取得对应的 `Panel`。选择已有字段、修改配色或叠加标注都不会改变观测结果和计算签名。查询射线需要原始实测体数据，只追踪选中的视线。
 
 ## 绘制旋转盘并检查一列气体
 
@@ -68,7 +68,60 @@ link.disconnect()
 - `particles` 和 `halos` 接收形状为 `(n, 3)` 的三维世界坐标。每个晕对应一个半径。位置和晕半径的裸数值以 kpc 为单位。只绘制中心落在相机深度范围内及当前可见矩形内的目标。周期副本需显式提供。
 - `vectors(u, v)` 和 `streamlines(u, v)` 接收屏幕分量。若再传入第三个字段，则将三个笛卡尔分量投影到相机的水平轴和竖直轴。速度或磁场图应具有对齐的网格、相同的权重和有效样本。分量值统一到第一分量的单位。箭头间隔以像素计。流线要求均匀网格，并描述二维投影场，不能据此推断单个气体元的运动轨迹。
 - 物理图层和矢量叠加要求正交几何。广角探测器也能使用文字、已对齐的等值线和射线查询。若输入为按名称组织的 `ImageData`，显示三维目标或查询射线时需传入 `camera=cam`。适配器检查边界和单位，原始朝向和原点由调用者保证。对 `Observation` 使用其记录的相机。
-- 可通过 `grid.axes[name]` 或 `grid[name].artist` 调整 Matplotlib 对象。不指定 `axes` 时自动创建画布，可选 `ncols` 和 `figsize`。不等宽分箱自动选用 `pcolormesh`。若要自行管理色条，可设置 `colorbar=False`。
+- 可通过 `grid.axes[name]` 或 `grid[name].artist` 调整 Matplotlib 对象。不等宽分箱自动选用 `pcolormesh`。
+
+## 左侧放一张大图，右侧放两张局部图
+
+沿用旋转盘示例的 `obs`。在 `mosaic` 中重复 `"main"` 让主图跨两行。
+在 `fields` 中把三个面板 ID 都映射到 `"column"`，就能为同一字段分别设置显示范围。
+右侧两幅图放大已有像素，无需重新追踪射线。
+
+```python
+maps = viz.panels(
+    obs,
+    fields={"main": "column", "A": "column", "B": "column"},
+    mosaic=[["main", "A"], ["main", "B"], ["bar", "bar"]],
+    gridspec_kw={"width_ratios": [2, 1], "height_ratios": [1, 1, 0.07]},
+    figsize=(11, 7),
+    shared=True,
+    cbar_axes={"main": "bar"},
+    style={"cmap": "magma", "norm": "log"},
+)
+for name, bounds in {"A": (2, 12, -4, 4), "B": (-12, -2, -4, 4)}.items():
+    maps["main"].box(bounds)
+    maps[name].ax.set(xlim=bounds[:2], ylim=bounds[2:])
+assert set(maps.axes) == {"main", "A", "B"}
+assert maps.colorbars["A"] is maps.colorbars["main"]
+assert maps.colorbars["B"].orientation == "horizontal"
+maps.figure.canvas.draw()
+```
+
+[`plot.panels.draw`](../pynbodyext/plot/README.zh-CN.md) 支持相同的布局参数。
+三种布局选一种即可。规则网格用 `ncols`，跨格拼图用 `mosaic`，已有 Matplotlib 坐标轴用 `axes`。
+
+- 每个重复的 ID 必须填满一个矩形。用 `"."` 留白。单字符 ID 可以用 `"AB;AC"` 或 `"AB\nAC"`
+  表示两行。布局中的名称应与选中的面板 ID 和具名色条一一对应。省略 `fields` 时选中全部可用图像。
+- 两种自动布局都接受 `figsize` 和 `gridspec_kw`。后者控制列宽比、行高比及间距 `wspace`、`hspace`。
+  设置 `left`、`right`、`top`、`bottom` 中任一外边距时，布局从自动约束切换为手动边距。
+  图像保持坐标等比例。要精确对齐上下边缘，主图高度应包含两幅局部图之间的间距，
+  见 [panel_mosaic.py](../examples/panel_mosaic.py)。
+- `cbar_axes` 用组内任一面板 ID 指定色条位置。每个色标组可指定一个独立位置，省略的组自动放置色条。
+  宽度大于高度时色条横放，其余情况竖放。通过 `maps.colorbars["main"].ax` 访问色条轴。
+  手动设置外边距且同组面板不相邻时，建议给该组预留独立槽位，避免自动色条遮住其他图像。
+  若要关闭色条，省略 `cbar_axes` 并传入 `colorbar=False`。
+
+自行排布时，可直接传入同一张图中的独立色条轴。色条轴的 x、y 坐标范围都应独立。
+
+```python
+fig, (image_ax, cax) = plt.subplots(1, 2, width_ratios=(20, 1), layout="constrained")
+custom = viz.panels(
+    obs, fields=["column"], axes={"column": image_ax}, cbar_axes={"column": cax},
+)
+assert custom.colorbars["column"].ax is cax
+```
+
+也可传入 `axes={"column": image_ax, "bar": cax}` 和 `cbar_axes={"column": "bar"}`。
+使用 `axes` 时，在创建 Matplotlib 画布时设置尺寸和间距。
 
 ## 在统一单位下比较字段
 

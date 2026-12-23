@@ -2,7 +2,7 @@
 
 [简体中文](observation_panels.zh-CN.md) · [Visualization guide](../pynbodyext/viz/README.md) · [Detector physics](volume_rendering.md)
 
-`viz.panels` draws scalar maps that have already been measured. The returned `PanelGrid` owns the figure and provides a `Panel` for each displayed field. Selecting an existing field, changing colours or adding annotations leaves the observation and calculator signature unchanged. A ray query needs the original measured volume and traces just the selected sightline.
+`viz.panels` draws scalar maps that have already been measured. The returned `PanelGrid` gives access to the figure and a `Panel` for each panel ID. Selecting an existing field, changing colours or adding annotations leaves the observation and calculator signature unchanged. A ray query needs the original measured volume and traces just the selected sightline.
 
 ## Draw a rotating disc and inspect a gas column
 
@@ -68,7 +68,68 @@ link.disconnect()
 - `particles` and `halos` take world coordinates of shape `(n, 3)`. Give one radius per halo. Bare positions and halo radii are in kpc. Only centres inside the camera depth and visible detector rectangle are plotted. Supply any periodic copies explicitly.
 - `vectors(u, v)` and `streamlines(u, v)` take screen components. Supply a third field to project Cartesian components onto the camera's horizontal and vertical axes. Use aligned velocity or magnetic maps with common weighting and sample support. Values convert to the first component's unit. Arrow spacing is in pixels. Streamlines require a uniform grid and describe the projected field. They do not follow individual gas parcels.
 - Physical layers and vector overlays require orthographic geometry. Text, registered contours and ray queries also work on wide detectors. In a named mapping of `ImageData`, pass `camera=cam` for world layers or queries. The adapter checks edges and units. Supplying the camera asserts the original orientation and origin. For an `Observation` the recorded camera is authoritative.
-- Use `grid.axes[name]` or `grid[name].artist` for Matplotlib customization. Omit `axes` to create a figure automatically with optional `ncols` and `figsize`. The automatic layout chooses `pcolormesh` for uneven bins. Set `colorbar=False` to manage bars yourself.
+- Use `grid.axes[name]` or `grid[name].artist` for Matplotlib customization. Uneven bins use `pcolormesh`.
+
+## Put a large map beside two details
+
+Reuse `obs` from the disc example. Repeating `"main"` in `mosaic` spans two
+rows. Assigning `"column"` to three panel IDs in `fields` gives each view its
+own limits. The right panels magnify existing pixels without tracing new rays.
+
+```python
+maps = viz.panels(
+    obs,
+    fields={"main": "column", "A": "column", "B": "column"},
+    mosaic=[["main", "A"], ["main", "B"], ["bar", "bar"]],
+    gridspec_kw={"width_ratios": [2, 1], "height_ratios": [1, 1, 0.07]},
+    figsize=(11, 7),
+    shared=True,
+    cbar_axes={"main": "bar"},
+    style={"cmap": "magma", "norm": "log"},
+)
+for name, bounds in {"A": (2, 12, -4, 4), "B": (-12, -2, -4, 4)}.items():
+    maps["main"].box(bounds)
+    maps[name].ax.set(xlim=bounds[:2], ylim=bounds[2:])
+assert set(maps.axes) == {"main", "A", "B"}
+assert maps.colorbars["A"] is maps.colorbars["main"]
+assert maps.colorbars["B"].orientation == "horizontal"
+maps.figure.canvas.draw()
+```
+
+The same layout options work with [`plot.panels.draw`](../pynbodyext/plot/README.md).
+Choose one of `ncols` for a regular grid, `mosaic` for spans or `axes` for
+existing Matplotlib axes.
+
+- Each repeated ID must fill a rectangle. Use `"."` for an empty cell. For
+  single-character IDs, `"AB;AC"` or `"AB\nAC"` describes two rows. Match the
+  layout names to the selected panels and named colour bars. Omitting `fields`
+  selects every available map.
+- Both automatic layouts accept `figsize` and `gridspec_kw`. Pass column and
+  row ratios, `wspace` or `hspace` there. Setting any of `left`, `right`, `top`
+  or `bottom` switches from constrained layout to manual margins. Images keep
+  equal axis scales. For exact alignment, include the gap between the details
+  in the main panel height as in [panel_mosaic.py](../examples/panel_mosaic.py).
+- `cbar_axes` assigns a slot by any panel ID in a scale group. Give each
+  group one distinct slot or let it place its bar automatically. Wide slots
+  produce horizontal bars, all others vertical bars. Access the bar axes
+  through `maps.colorbars["main"].ax`. With manual margins, reserve a slot
+  for groups spanning nonadjacent panels so the automatic bar does not
+  overlap another map. To disable bars, omit `cbar_axes` and pass `colorbar=False`.
+
+For a hand-built layout, pass an independent colour-bar axis from the same
+figure. It must have its own x and y limits.
+
+```python
+fig, (image_ax, cax) = plt.subplots(1, 2, width_ratios=(20, 1), layout="constrained")
+custom = viz.panels(
+    obs, fields=["column"], axes={"column": image_ax}, cbar_axes={"column": cax},
+)
+assert custom.colorbars["column"].ax is cax
+```
+
+Alternatively, pass `axes={"column": image_ax, "bar": cax}` and
+`cbar_axes={"column": "bar"}`. With `axes`, set figure size and spacing when
+creating the Matplotlib figure.
 
 ## Compare fields in a common unit
 

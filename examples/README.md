@@ -34,6 +34,19 @@ See [panels and registration](../docs/observation_panels.md).
 uv run --no-sync python examples/imaging_panels.py --output-dir .cache/imaging-panels
 ```
 
+## Place two detail panels beside one large map
+
+[panel_mosaic.py](panel_mosaic.py) measures the synthetic disc once. The two
+6 kpc crops show the original 50 pc pixels. In `mosaic`, `main` spans both rows
+of maps and `cb` spans the bottom row. `cbar_axes={"main": "cb"}` places the
+shared colour bar there. Adjust `paper_geometry` to set the small panel size,
+gap and bar height in inches. It converts them to `figsize` and `gridspec_kw`
+so the maps' outer edges stay aligned.
+
+```sh
+uv run --no-sync python examples/panel_mosaic.py --output .cache/panel-mosaic/left-large.png
+```
+
 ## Compare colours on one spiral disc
 
 With the `image` extra, [compare four density maps](viz_colors.py) at fixed limits alongside velocity and azimuth. The [colour guide](../docs/plot_colors.md) lists sources. Pass `--colors examples/colors.json` to `viz_explore.py` or `viz_arepo.py` to share the [same settings](colors.json).
