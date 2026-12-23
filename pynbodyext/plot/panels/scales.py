@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from pynbodyext.imaging.registration import factor
+from pynbodyext.imaging.registration import factor, fixed_unit
 from pynbodyext.plot.image import MapStyle, get_cmap
 from pynbodyext.plot.image.cmaps import norm_from_stretch
 from pynbodyext.plot.image.compose import as_map_style
@@ -24,6 +24,10 @@ Style = str | dict[str, Any] | MapStyle
 def convert(image: ImageData, unit: Any, context: dict[str, float]) -> ImageData:
     """Change the value scale only. Keep the original detector units and context."""
     scale = factor(image.units, unit, image.conversion_context, context)
+    if context != image.conversion_context:
+        # A common comoving unit belongs to the first epoch. The detector
+        # still belongs to this image, so bind only the value unit.
+        unit = fixed_unit(unit, context)
     if scale == 1 and image.units == unit:
         return image
     return image.with_data(image.data if scale == 1 else image.data * scale, units=unit)

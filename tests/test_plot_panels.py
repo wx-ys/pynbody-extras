@@ -72,6 +72,9 @@ def test_groups_convert_each_context_and_bind_real_artist():
     assert images["v1"].data[0, 0] == 2000
     common = draw({"a": images["a"], "b": images["b"]}, shared=True)
     assert common["a"].artist.get_clim() == (2, 12)
+    # A second draw must not apply the epoch conversion a second time.
+    again = draw({"b": common["b"].image}, unit="kpc")
+    np.testing.assert_allclose(again["b"].image.data, [[6.0]])
 
 
 @pytest.mark.parametrize(

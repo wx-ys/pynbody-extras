@@ -40,6 +40,17 @@ def factor(
     return scale
 
 
+def fixed_unit(unit: Any, context: dict[str, float]) -> Any:
+    """Bind a display unit to its epoch without changing another map's detector context."""
+    if unit is None or isinstance(unit, units.NoUnit):
+        return unit
+    original = units.Unit(unit)
+    physical = physical_unit(original)
+    if physical == original:
+        return unit
+    return original.ratio(physical, **context) * physical
+
+
 def check_edges(
     image: ImageData,
     edges: tuple[Any, Any],
