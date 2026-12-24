@@ -5,7 +5,35 @@ import pytest
 from native_helpers import require_native
 from test_viz_sibson import dense, reference
 
+from pynbodyext.util import voronoi
 from pynbodyext.util.voronoi import VoronoiIndex
+
+
+def test_native_periodic_cut_closes_at_the_same_vertex(monkeypatch):
+    require_native()
+    # With mixed multiply-add contraction the closing vertex of a clipped
+    # face could be classified on opposite sides of the same bisector.
+    rng = np.random.default_rng(9)
+    sites = rng.random((2, 3))
+    point = rng.random((1, 3))
+    actual = dense(VoronoiIndex(sites, 1.0), point, None)
+
+    # Rebuild both tessellations with SciPy, independent of native clipping.
+    monkeypatch.setattr(voronoi, "_native_voronoi", lambda: None)
+    expected = reference(VoronoiIndex(sites, 1.0), point, None)
+    np.testing.assert_allclose(actual, expected, atol=5e-12, rtol=0)
+
+
+def test_native_sibson_clips_faces_larger_than_the_inline_buffer():
+    require_native()
+    # A central query produces a prism with two 24-sided faces. Each old
+    # cell takes an equal wedge, including when clipping those large faces.
+    n = 24
+    angle = np.arange(n) * (2 * np.pi / n)
+    sites = np.column_stack((np.cos(angle), np.sin(angle), np.zeros(n)))
+    bounds = np.array([[-2.0] * 3, [2.0] * 3])
+    weights = dense(VoronoiIndex(sites), np.zeros((1, 3)), bounds)
+    np.testing.assert_allclose(weights, 1 / n, atol=5e-12, rtol=0)
 
 
 def test_native_batched_periodic_sibson_and_reused_index():
