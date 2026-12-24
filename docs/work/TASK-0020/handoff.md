@@ -30,3 +30,13 @@ The branch `codex/science-contracts` starts at `aeb507e`. The local audit and th
 ### Scope
 
 The regression data cannot identify invalid records in existing users' stores. Recompute affected revisions from the original inputs. Historical versions remain addressable. Detached tables may no longer have the snapshot conversion parameters. The import scan covers explicit Python imports. The checks do not certify every scientific model, hardware backend or platform.
+
+## 2026-12-25 — Integration record for [PR #139](https://github.com/wx-ys/pynbody-extras/pull/139)
+
+This completion record takes effect when the PR merges. Commit `63a38b2` contains the implementation. The remaining changes record evidence and link the PR.
+
+- Distribution version and lock checks, Ruff, mypy over 422 files, the separate typing fixture, docs and disclosure freshness passed. The Git pre-commit checks also passed.
+- Windows fast pytest passed 7,181 tests with 71 deselected. The default full run passed 7,252 tests. After adding the two revision-provider regressions, the expanded unfiltered run with SQLite and temporary loopback PostgreSQL passed 7,273 tests in 527.71 seconds. The server was stopped. The final provider callback parameter spelling was aligned with the typing protocol and 135 identity, selection, sample and guide tests passed again.
+- The 13 warnings cover the SQLite WAL advisory, an empty filtered sample and the upstream angular-momentum deprecation. No Linux or macOS run was requested.
+- Comparing `docs/agent/inventory.csv` at the base and implementation showed identical export mappings for 741 records. Using `tests/import_graph.py` on both trees gave no import-time cycle. Property dependencies on private bin modules fell from 38 distinct edges to 25. The three existing function-local cyclic groups remain.
+- The example confirmed 100 solar masses, 1 kpc, an 8 by 12 image and replay agreement. English and Chinese queries ranked the intended API first for half-mass radius, rotational support, gas mass flux and an SPH camera. A separate unit check preserved rotational support within floating-point precision and surface density at 3.5721442783 solar masses per square kpc across pc, kpc and Mpc.
