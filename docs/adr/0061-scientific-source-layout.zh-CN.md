@@ -1,6 +1,6 @@
 # ADR-061 · 科学计算源码布局
 
-[English](0061-scientific-source-layout.md) · [TASK-0019](../work/TASK-0019/zh-CN.md) · 提交人工评审
+[English](0061-scientific-source-layout.md) · [TASK-0019](../work/TASK-0019/zh-CN.md) · [PR #136](https://github.com/wx-ys/pynbody-extras/pull/136)
 
 ## 决策
 
@@ -19,5 +19,8 @@
 重载时只有限定名和声明模块一致才能替换注册类型，包括两条路径指向同一个已加载模块的情形。
 源码索引指向实际实现，发现接口保留原有查询路径。静态类型检查器通过原位置的存根解析转发的类型。
 代价是包根目录为每条历史导入路径保留一个文件。实现只保存在领域子包中，新建测量模块无需添加平铺别名。
+
+需要定位源文件的工具应使用领域子包路径。在属性包初始化前，`find_spec` 可能查不到历史别名。
+显式重载领域模块后，重新创建的类可能显示新的模块名。普通导入与历史 pickle 引用仍通过别名解析。
 
 保留签名和 [ADR-032](0032-flat-packages-and-sql-backends.md) 的显式名称。仅重新导出 Measurement 无法恢复历史记录键。保留 [ADR-056](0056-simulation-imaging-and-figures.zh-CN.md) 的延迟显示依赖。保持现有依赖、原生代码与估计量。评审前核对相同输入的结果、旧路径导入、类型和科学注册表、冷启动导入图和记录还原。

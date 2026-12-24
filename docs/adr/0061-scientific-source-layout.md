@@ -1,6 +1,6 @@
 # ADR-061 · Scientific source layout
 
-[简体中文](0061-scientific-source-layout.zh-CN.md) · [TASK-0019](../work/TASK-0019/en.md) · Proposed for human review
+[简体中文](0061-scientific-source-layout.zh-CN.md) · [TASK-0019](../work/TASK-0019/en.md) · [PR #136](https://github.com/wx-ys/pynbody-extras/pull/136)
 
 ## Decision
 
@@ -22,5 +22,10 @@ module. The source index follows the implementation path. Discovery keeps the pr
 lookup paths. Static checkers read explicit forwarding stubs at the old locations.
 This retains a file per historical import at the package root. Only the domain files
 contain implementations. Do not create a flat alias for a new measurement module.
+
+Tools that locate source files should use the domain path. Before the properties
+initializer runs, `find_spec` can miss a historical alias. Explicitly reloading a
+domain module can expose the new module name on recreated classes. Ordinary imports
+and historical pickle lookups resolve through the aliases.
 
 Keep signatures and the explicit names in [ADR-032](0032-flat-packages-and-sql-backends.md). Re-exporting a Measurement under another name cannot restore a historical record key. Keep the [ADR-056](0056-simulation-imaging-and-figures.md) lazy display edge. Do not add new dependencies, change native code or alter an estimator. Compare the same inputs and exercise legacy imports, both annotation and scientific registries, cold import graphs and result reconstruction before review.

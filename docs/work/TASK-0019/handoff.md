@@ -34,3 +34,8 @@
 
 - Local branch `codex/science-package-layout`. Commits `e5c15db`, `a500b9a` and `8f36390` cover the baseline, shared kernels and source moves. Check [ADR-061](../../adr/0061-scientific-source-layout.md) against the calculator and import boundaries before merging.
 - Pending authorization to publish the issue and pull request. The local implementation and checks are complete. Link the issue in metadata and move to review when the PR is open.
+
+## 2026-12-24 — Review
+
+- The maintainer authorized publication and integration after passing checks. [Issue #135](https://github.com/wx-ys/pynbody-extras/issues/135) and [PR #136](https://github.com/wx-ys/pynbody-extras/pull/136) track the work. The base is `d43a4b8`.
+- A second inspection verified the import graph, historical discovery aliases, isolated distribution contents and the absence of changes on previously tested public routes. The compatibility boundary for filesystem discovery and explicit reload is documented in ADR-061.
