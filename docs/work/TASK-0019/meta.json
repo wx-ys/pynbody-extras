@@ -1,7 +1,7 @@
 {
   "id": "TASK-0019",
   "type": "task",
-  "status": "in-progress",
+  "status": "blocked",
   "title_en": "Organize scientific source modules and preserve public contracts",
   "title_zh": "重整科学计算源码并保持公开契约",
   "owner": "",
