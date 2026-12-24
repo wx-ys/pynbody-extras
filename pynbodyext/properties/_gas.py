@@ -7,14 +7,14 @@ from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.calculate import BinAxis, CalcRuntime
-from pynbodyext.calculate.bins._gas_maps import (
-    _boundaries as _boundaries,
+from pynbodyext.calculate.bins._measurements._gas_maps import (
     gas_volume as gas_volume,
     temperature_cuts as temperature_cuts,
 )
-from pynbodyext.calculate.bins._radial import gas_scalar as gas_scalar
+from pynbodyext.calculate.bins._measurements._radial import gas_scalar as gas_scalar
 from pynbodyext.calculate.params import RuntimeValueResolver, resolve_value_for
 from pynbodyext.calculate.params.fields import record_init_value
+from pynbodyext.util.arrays import increasing_edges as _boundaries
 
 
 def freeze_axis(calculator: Any, name: str) -> None:

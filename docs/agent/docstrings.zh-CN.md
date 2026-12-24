@@ -31,7 +31,7 @@
 
 ## 实例与检查
 
-[FourierModes 类](../../pynbodyext/properties/bars.py)区分粒子输入与构造选项。[bar_structure](../../pynbodyext/calculate/bins/_bars.py)展示离线函数的写法。[DehnenResult](../../pynbodyext/properties/bar_pattern_speed.py)展示可选属性。[GridProfiles.bar](../../pynbodyext/calculate/bins/profiles.py)展示实例方法。[文档示例测试](../../tests/test_bar_docstrings.py)使用八颗恒星和 `rings`。[高阶工作流](bars.zh-CN.md#verify)使用另一份样本。
+[FourierModes 类](../../pynbodyext/properties/bars.py)区分粒子输入与构造选项。[bar_structure](../../pynbodyext/calculate/bins/_measurements/_bars.py)展示离线函数的写法。[DehnenResult](../../pynbodyext/properties/bar_pattern_speed.py)展示可选属性。[GridProfiles.bar](../../pynbodyext/calculate/bins/profiles.py)展示实例方法。[文档示例测试](../../tests/test_bar_docstrings.py)使用八颗恒星和 `rings`。[高阶工作流](bars.zh-CN.md#verify)使用另一份样本。
 
 十个试点对象会对照实际签名或字段注解检查名称、检查章节，并逐条执行示例，不允许跳过。[科学测试](../../tests/test_stellar_bars_example.py)核对数值意义。
 [包级检查](../../tests/test_package_docstring_contracts.py)还覆盖 properties 索引中的每个名称、运行记录的字段说明以及所有导出类和函数的摘要与示例。对于引擎创建的类型，用实际调用方展示如何查看它的作用。示例需要预先加载快照、结果或会话时应明确说明。

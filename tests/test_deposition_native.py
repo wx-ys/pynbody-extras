@@ -8,7 +8,7 @@ from pynbody.array import SimArray
 from pynbody.sph.kernels import CubicSplineKernel
 
 from pynbodyext.calculate import Bin1D
-from pynbodyext.calculate.bins import _deposition as deposit
+from pynbodyext.calculate.bins._measurements import _deposition as deposit
 from pynbodyext.properties import ParticleDeposit
 
 

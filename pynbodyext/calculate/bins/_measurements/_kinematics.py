@@ -8,12 +8,14 @@ from numpy.typing import ArrayLike
 from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
-from ._gas_maps import _boundaries, _grid
+from pynbodyext.calculate.bins._projection import _grid
+from pynbodyext.calculate.bins.statistics import Dispersion, Mean
+from pynbodyext.util.arrays import increasing_edges as _boundaries
+
 from ._radial import gas_scalar, scalar_weights
-from .statistics import Dispersion, Mean
 
 if TYPE_CHECKING:
-    from .result import BinNDResult
+    from pynbodyext.calculate.bins.result import BinNDResult
 
 _SPEED = "km s^-1"
 

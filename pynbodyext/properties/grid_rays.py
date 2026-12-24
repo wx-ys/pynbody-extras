@@ -10,6 +10,7 @@ from pynbody.array import SimArray
 from pynbodyext.calculate import PostprocessorBase
 from pynbodyext.calculate.bins.images import ImagePlan, ProjectionImage
 from pynbodyext.calculate.params.fields import record_init_value
+from pynbodyext.util.arrays import scalar_in_units as _scalar
 from pynbodyext.util.camera import Camera as Camera, _check_mask, _coordinates
 from pynbodyext.util.rays import (
     _RAY_BATCH_SIZE,
@@ -25,8 +26,6 @@ from pynbodyext.util.rays import (
     _units,
     project_grid as project_grid,
 )
-
-from .columns import _scalar
 
 __all__ = ["Camera", "GridRay", "OffAxisProjection", "grid_ray", "off_axis_projection", "project_grid", "ray_transfer"]
 

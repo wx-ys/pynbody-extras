@@ -7,7 +7,7 @@ from native_helpers import require_native
 from pynbody.array import SimArray
 
 from pynbodyext.calculate import Bin1D
-from pynbodyext.calculate.bins import _deposition
+from pynbodyext.calculate.bins._measurements import _deposition
 from pynbodyext.calculate.bins.arrays import BinsArray
 from pynbodyext.properties import ParticleDeposit, PPVCube, grid_rays
 

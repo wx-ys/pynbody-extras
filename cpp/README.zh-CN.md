@@ -12,7 +12,7 @@ Python 负责粒子选择、单位换算和配方定义，C++ 处理数值数组
 | --- | --- | --- | --- |
 | 检查扩展加载 | [bindings/module.cpp](bindings/module.cpp) | [util/deps.py](../pynbodyext/util/deps.py) | [可用性](../tests/test_native_availability.py) |
 | 求引力势或加速度 | [直接求和](gravity/direct.cpp)、[软化核](gravity/kernel.cpp)、[八叉树](gravity/octree.cpp)、[树遍历](gravity/traversal.cpp)、[多极展开](gravity/multipole/) | [快照换算](../pynbodyext/gravity/pyn_gravity.py)、[求解器](../pynbodyext/gravity/base.py) | [求解器](../tests/test_gravity.py)、[数组视图](../tests/test_gravity_views.py) |
-| 按切片生成 SPH 粒子与网格单元的配对 | [image/scatter.cpp](image/scatter.cpp) | [_sph_scatter.py](../pynbodyext/calculate/bins/_sph_scatter.py) | [支撑范围](../tests/test_scatter_support.py)、[数组视图](../tests/test_scatter_views.py) |
+| 按切片生成 SPH 粒子与网格单元的配对 | [image/scatter.cpp](image/scatter.cpp) | [_sph_scatter.py](../pynbodyext/calculate/bins/_sph/scatter.py) | [支撑范围](../tests/test_scatter_support.py)、[数组视图](../tests/test_scatter_views.py) |
 | 选择二维 SPH 粒子图像并融合加总 | [事件索引](image/scatter_index.hpp)、[归约](image/scatter_sums.hpp) | [行块调度](../pynbodyext/calculate/bins/sph_render.py) | [索引](../tests/test_scatter_index.py)、[累加](../tests/test_scatter_sums.py)、[渲染](../tests/test_sph_centre.py) |
 | 求普通分箱的分位数 | [measurements/percentile.cpp](measurements/percentile.cpp) | [_query_engines.py](../pynbodyext/calculate/bins/_query_engines.py) | [分位数](../tests/test_bin_native_percentiles.py) |
 | 选择椭球壳成员 | [measurements/ellipsoid.cpp](measurements/ellipsoid.cpp) | [shape.py](../pynbodyext/properties/shape.py) | [壳层成员](../tests/test_ellipsoid_native.py) |
@@ -33,7 +33,7 @@ Python 负责粒子选择、单位换算和配方定义，C++ 处理数值数组
 | 计算气体传递系数及恒星消光 | [传递](measurements/transfer.cpp)、[星光](measurements/stellar.cpp) | [气体](../pynbodyext/imaging/volume/transfer.py)、[恒星](../pynbodyext/imaging/volume/stars.py) | [系数](../tests/test_volume_coefficients_native.py)、[前景光深](../tests/test_volume_stars_native.py) |
 | 测量 Voronoi 单元的体积、体心与包围半径 | [中垂面裁剪与四面体积分](measurements/voronoi.cpp) | [生成点索引](../pynbodyext/util/voronoi.py) | [解析单元与独立的半空间求交](../tests/test_voronoi_cell_geometry.py) |
 | 积分速度通道 | [measurements/ppv.cpp](measurements/ppv.cpp) | [ppv.py](../pynbodyext/properties/ppv.py) | [PPV](../tests/test_ppv_native.py) |
-| 守恒沉积 SPH 物理量 | [measurements/deposition.cpp](measurements/deposition.cpp) | [_deposition.py](../pynbodyext/calculate/bins/_deposition.py) | [沉积](../tests/test_deposition_native.py) |
+| 守恒沉积 SPH 物理量 | [measurements/deposition.cpp](measurements/deposition.cpp) | [_deposition.py](../pynbodyext/calculate/bins/_measurements/_deposition.py) | [沉积](../tests/test_deposition_native.py) |
 | 搜索连通粒子群 | [measurements/clumps.cpp](measurements/clumps.cpp) | [clumps.py](../pynbodyext/properties/clumps.py) | [粒子群](../tests/test_clumps_native.py) |
 | 分块累加统计矩 | [measurements/chunk_moments.cpp](measurements/chunk_moments.cpp) | [particle_chunks.py](../pynbodyext/properties/particle_chunks.py) | [统计矩](../tests/test_chunk_moments_native.py) |
 

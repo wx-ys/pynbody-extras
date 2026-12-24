@@ -7,12 +7,7 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import BinNDResult, CalcRuntime, CalculatorBase, Param, PostprocessorBase, PropertyBase
-from pynbodyext.calculate.bins._gas_maps import (
-    _nuclei as _nuclei,
-    _scalar as _scalar,
-    project_columns,
-    validate_columns,
-)
+from pynbodyext.calculate.bins._measurements._gas_maps import _nuclei as _nuclei, project_columns, validate_columns
 from pynbodyext.calculate.bins.arrays import Field2D
 from pynbodyext.calculate.bins.gas_maps import covering_fraction as covering_fraction
 

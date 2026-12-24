@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
     from pynbody.snapshot import SimSnap
 
-    from .result import BinNDResult
+    from pynbodyext.calculate.bins.result import BinNDResult
 
 # Suppress angles of symmetric rings where the signal is roundoff alone.
 _FLOOR = 1.0e-12

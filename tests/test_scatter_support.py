@@ -7,7 +7,8 @@ from native_helpers import require_native
 from pynbody.array import SimArray
 
 from pynbodyext.calculate import Bin1D
-from pynbodyext.calculate.bins import SphRender, _sph_scatter
+from pynbodyext.calculate.bins import SphRender
+from pynbodyext.calculate.bins._sph import scatter as _sph_scatter
 
 
 @pytest.fixture

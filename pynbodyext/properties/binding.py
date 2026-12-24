@@ -7,7 +7,7 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import Param, PropertyBase
-from pynbodyext.calculate.bins._radial import _physical as _physical, _real_scalar as _real_scalar
+from pynbodyext.calculate.bins._measurements._radial import _physical as _physical, _real_scalar as _real_scalar
 from pynbodyext.filters.filt import ValueLike
 from pynbodyext.util import deps
 from pynbodyext.util._integers import is_integer

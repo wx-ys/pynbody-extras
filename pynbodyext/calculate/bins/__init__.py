@@ -7,10 +7,13 @@ registries (``register_bin_algorithm``, ``register_pipeline_transform``), and
 helpers (``has_axis``, ``has_axes``).
 """
 
+import sys as _sys
+
 from pynbodyext.calculate.interfaces import register_node_factory
 from pynbodyext.util._type import register_annotation_names
 
 from . import science
+from ._measurements import _bars, _dynamics, _spin
 from .accessors import BinParticlesAccessor
 from .archive import SavedBins
 from .arrays import BinsArray, Field1D, Field2D, Field3D
@@ -28,6 +31,11 @@ from .profiles import Fit, FitResult, PeakBar, PeakBarResult, ProfileData, Profi
 from .result import Bin1DResult, Bin2DResult, Bin3DResult, BinNDResult, BinsResultEngine, SubBinNDResult
 from .sph_render import SphRender
 from .statistics import register_pipeline_transform, statistic
+
+# Old pickles name the defining modules of three public measurement functions.
+# Alias the existing modules so that no decorators or registrations run twice.
+for _kernel in (_bars, _dynamics, _spin):
+    _sys.modules[f"{__name__}.{_kernel.__name__.rsplit('.', 1)[1]}"] = _kernel
 
 science.register()
 register_node_factory("column_coverage", ColumnCoverage)

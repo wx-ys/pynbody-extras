@@ -12,12 +12,12 @@ from pynbody.snapshot import SimSnap
 from scipy.special import ndtr
 
 from pynbodyext.calculate import BinAxis, BinNDResult, BoundPost, CalcRuntime, CalculatorBase, Param, Post, PropertyBase
-from pynbodyext.calculate.bins._radial import scalar_weights
+from pynbodyext.calculate.bins._measurements._radial import scalar_weights
+from pynbodyext.calculate.bins._projection import _grid
 from pynbodyext.calculate.params import RuntimeValueResolver, resolve_value_for
+from pynbodyext.util.arrays import increasing_edges as _boundaries, scalar_in_units as _scalar
 
-from ._gas import _boundaries, freeze_axis, gas_scalar, gas_volume
-from .columns import _scalar
-from .observables import _grid
+from ._gas import freeze_axis, gas_scalar, gas_volume
 
 __all__ = ["PPVSpectrum", "PositionVelocity", "PPVCube", "position_velocity", "ppv_spectrum", "write_ppv"]
 

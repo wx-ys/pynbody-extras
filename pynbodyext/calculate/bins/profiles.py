@@ -15,7 +15,7 @@ from pynbodyext.calculate.nodes.post import BoundPost, Post, PostNamespace
 from pynbodyext.calculate.store.measurements import Measurement
 from pynbodyext.util.arrays import grid_context, physical_quantity
 
-from ._bars import _thresholds, bar_structure
+from ._measurements._bars import _thresholds, bar_structure
 from ._values import linear_fit
 from .extensions import BinQuery, decode_key, encode_key, query_name
 

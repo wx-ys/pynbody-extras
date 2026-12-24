@@ -9,7 +9,7 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import BinNDResult, CalculatorBase, Param, PostprocessorBase, PropertyBase
-from pynbodyext.calculate.bins._deposition import (
+from pynbodyext.calculate.bins._measurements._deposition import (
     _BATCH,
     _accumulate as _accumulate,
     _kernel_pairs as _sph_pairs,

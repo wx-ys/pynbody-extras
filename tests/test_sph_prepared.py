@@ -11,7 +11,7 @@ from pynbody.array import SimArray
 from pynbody.kdtree import KDTree
 from pynbody.units import Unit
 
-from pynbodyext.calculate.bins._sph_geometry import smooth_array
+from pynbodyext.calculate.bins._sph.geometry import smooth_array
 from pynbodyext.calculate.bins.prepared import prepare_sph
 
 

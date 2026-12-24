@@ -13,7 +13,7 @@ from ._radial import _radial_groups
 if TYPE_CHECKING:
     from pynbody.snapshot import SimSnap
 
-    from .result import BinNDResult
+    from pynbodyext.calculate.bins.result import BinNDResult
 
 
 def _direction(value: ArrayLike) -> np.ndarray:

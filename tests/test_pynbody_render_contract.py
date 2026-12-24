@@ -7,7 +7,7 @@ in the failure message, instead of silently changing the numbers a user sees.
 ``_pynbody_render`` is the only module allowed to call it.
 
 If upstream renames or reorders a parameter, update
-``pynbodyext/calculate/bins/_pynbody_render.py`` and this file together.
+``pynbodyext/calculate/bins/_sph/_pynbody_render.py`` and this file together.
 """
 
 from __future__ import annotations
@@ -43,7 +43,7 @@ def test_pynbody_floor_excludes_the_broken_3d_grid_renderer() -> None:
 def test_render_image_signature_is_pinned() -> None:
     from pynbody.sph import _render
 
-    from pynbodyext.calculate.bins._pynbody_render import RENDER_IMAGE_PARAMS
+    from pynbodyext.calculate.bins._sph._pynbody_render import RENDER_IMAGE_PARAMS
 
     assert tuple(inspect.signature(_render.render_image).parameters) == RENDER_IMAGE_PARAMS
 
@@ -51,7 +51,7 @@ def test_render_image_signature_is_pinned() -> None:
 def test_to_3d_grid_signature_is_pinned() -> None:
     from pynbody.sph import _render
 
-    from pynbodyext.calculate.bins._pynbody_render import TO_3D_GRID_PARAMS
+    from pynbodyext.calculate.bins._sph._pynbody_render import TO_3D_GRID_PARAMS
 
     assert tuple(inspect.signature(_render.to_3d_grid).parameters) == TO_3D_GRID_PARAMS
 

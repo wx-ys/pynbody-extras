@@ -15,9 +15,9 @@ from pynbodyext.calculate.nodes.post import BoundPost, Post
 from pynbodyext.calculate.store.codec import BinValue
 from pynbodyext.calculate.store.measurements import Measurement
 
-from . import _kinematics as kernel
-from ._gas_maps import CARTESIAN_PLANES, cartesian, projection_geometry
 from ._groups import register_columns, requests
+from ._measurements import _kinematics as kernel
+from ._projection import CARTESIAN_PLANES, cartesian, projection_geometry
 from .arrays import BinsArray
 from .extensions import BinQuery
 

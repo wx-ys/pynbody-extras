@@ -72,7 +72,7 @@ working around it silently.
 | `imaging` and `plot` never import calculators at runtime. Only explicit display can reach `plot._adapters` from `imaging._display` | [Layer rules](tests/test_package_layers_contract.py), [annotation bridge](tests/test_image_boundary_contract.py) |
 | Importing `viz`, measuring a scalar map and processing its pixels leave Matplotlib unloaded. A display zoom never requests new samples | [Cold import](tests/test_imaging_boundaries.py), [panels](tests/test_viz_panels.py), [ADR-056](docs/adr/0056-simulation-imaging-and-figures.md) |
 | `bins/` reaches `pynbodyext.plot` only inside functions, so the calculator import stays matplotlib-free | [`test_bins_import_weight.py`](tests/test_bins_import_weight.py) |
-| Only `bins/_pynbody_render.py` calls `pynbody.sph._render`, against a pinned upstream signature | [`test_pynbody_render_contract.py`](tests/test_pynbody_render_contract.py) |
+| Only `bins/_sph/_pynbody_render.py` calls `pynbody.sph._render`, against a pinned upstream signature | [`test_pynbody_render_contract.py`](tests/test_pynbody_render_contract.py) |
 | Every node kind encodes, decodes and prints — and the encoder's kinds are exactly the printers' handlers | [`test_signature_roundtrip.py`](tests/test_signature_roundtrip.py), [`test_calculate_contract.py`](tests/test_calculate_contract.py) |
 | Run options are declared once, and a misspelt override fails by name | [`test_calculate_contract.py`](tests/test_calculate_contract.py) |
 | The three tree renderers (dependency, node, execution) share one walker and one truncation wording | [`test_calculate_render.py`](tests/test_calculate_render.py) |

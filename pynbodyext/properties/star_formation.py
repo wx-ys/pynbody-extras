@@ -9,8 +9,9 @@ from pynbody.snapshot import SimSnap
 from pynbodyext.calculate import BinAxis, BinNDResult, CalcRuntime, CalculatorBase, Param, PropertyBase
 from pynbodyext.calculate.bins.formation import _check_names, _population, _recent, measure
 from pynbodyext.calculate.params import RuntimeValueResolver, resolve_value_for
+from pynbodyext.util.arrays import increasing_edges as _boundaries
 
-from ._gas import _boundaries, gas_scalar
+from ._gas import gas_scalar
 from .cgm import _ratio
 
 __all__ = ["StarFormationHistory", "StarFormationLaw", "StarFormationRate"]

@@ -126,12 +126,12 @@ This module is the *view*: it decides which engine answers a statistic, walks th
 cell slabs, and hands the result back in the bins' own axis order.  The parts a
 maintainer is likely to reach for live beside it:
 
-- :mod:`._sph_geometry` — the plan (validated axes, particle positions, smoothing
+- :mod:`._sph.geometry` — the plan (validated axes, particle positions, smoothing
   lengths, periodic box), the per-axis grid a scatter needs, the periodic images
   that can reach the grid, and the wrap/axis-order conventions.
-- :mod:`._sph_scatter` — the pair engines: the compiled one through
+- :mod:`._sph.scatter` — the pair engines: the compiled one through
   ``pynbodyext._native``, the NumPy fallback, and the kernel lookup both weigh with.
-- :mod:`._pynbody_render` — the upstream comparison sampler.
+- :mod:`._sph._pynbody_render` — the upstream comparison sampler.
 """
 
 from __future__ import annotations
@@ -145,10 +145,10 @@ import numpy as np
 
 from pynbodyext.util.arrays import has_negative_weight
 
-from . import _sph_scatter, _sph_upstream
-from ._pynbody_render import projected_kernel_sum, volume_kernel_sum
-from ._sph_geometry import SPATIAL, images, layout, slab_grid, smoothing_floor, to_axis_order, wrap_offsets
-from ._sph_scatter import pairs_for_slab
+from ._sph import scatter as _sph_scatter, upstream as _sph_upstream
+from ._sph._pynbody_render import projected_kernel_sum, volume_kernel_sum
+from ._sph.geometry import SPATIAL, images, layout, slab_grid, smoothing_floor, to_axis_order, wrap_offsets
+from ._sph.scatter import pairs_for_slab
 from .arrays import BinsArray
 from .builtins import reductions
 from .extensions import density_numerator
@@ -171,7 +171,7 @@ if TYPE_CHECKING:
 
     from pynbody.sph.kernels import KernelBase
 
-    from ._sph_geometry import SlabGrid
+    from ._sph.geometry import SlabGrid
     from ._stat_core import BinStatisticBase
     from .prepared import PreparedSPH
     from .result import BinNDResult
@@ -194,7 +194,7 @@ _ENTRY_WARNING = 50_000_000
 
 #: Where a render gets its smoothing lengths: the snapshot's own array, or a
 #: derivation over the whole particle set.  See
-#: :func:`pynbodyext.calculate.bins._sph_geometry.smooth_array`.
+#: :func:`pynbodyext.calculate.bins._sph.geometry.smooth_array`.
 _SMOOTH_SOURCES = ("snapshot", "kdtree")
 
 #: Sentinel for :meth:`SphRender.__call__`, meaning "keep this view's setting".
@@ -881,7 +881,7 @@ class SphRender:
         strict query rather than pynbody's per-area ones.
 
         The private call itself lives in
-        :mod:`pynbodyext.calculate.bins._pynbody_render`.
+        :mod:`pynbodyext.calculate.bins._sph._pynbody_render`.
         """
         first, second = plan["present"]
         coord = {"x": 0, "y": 1, "z": 2}
@@ -912,7 +912,7 @@ class SphRender:
         keep the units of the strict query.
 
         The private call itself lives in
-        :mod:`pynbodyext.calculate.bins._pynbody_render`.
+        :mod:`pynbodyext.calculate.bins._sph._pynbody_render`.
         """
         axes = plan["axes"]
         position = plan["position"]

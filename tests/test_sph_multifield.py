@@ -9,7 +9,8 @@ from pynbody.array import SimArray
 from pynbody.units import Unit
 
 from pynbodyext.calculate import Bin1D
-from pynbodyext.calculate.bins import SphRender, _sph_scatter, sph_render
+from pynbodyext.calculate.bins import SphRender, sph_render
+from pynbodyext.calculate.bins._sph import scatter as _sph_scatter
 
 
 def _source():

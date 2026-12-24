@@ -7,11 +7,11 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import BinNDResult, CalcRuntime, CalculatorBase, Param, PropertyBase
-from pynbodyext.calculate.bins._radial import shell_radii
+from pynbodyext.calculate.bins._measurements._radial import shell_radii
+from pynbodyext.calculate.bins._projection import _grid
 from pynbodyext.calculate.bins.spectroscopy import inputs, measure
 
 from ._gas import resolve_shell_params, shell_axis
-from .observables import _grid
 from .species import check_gas_input
 
 __all__ = ["SpectroscopicTemperature"]

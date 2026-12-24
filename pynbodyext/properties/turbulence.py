@@ -12,8 +12,9 @@ from scipy.spatial import cKDTree
 from pynbodyext.calculate import BinAxis, CalcRuntime, Param, PropertyBase
 from pynbodyext.calculate.params.fields import record_init_value
 from pynbodyext.util._integers import check_integer
+from pynbodyext.util.arrays import increasing_edges as _boundaries
 
-from ._gas import _boundaries, freeze_axis, gas_scalar, resolve_shell_params
+from ._gas import freeze_axis, gas_scalar, resolve_shell_params
 from ._neighbourhood import coordinates, minimum_image
 from .binding import _physical
 from .fields import _read

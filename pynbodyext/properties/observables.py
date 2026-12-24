@@ -7,12 +7,10 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import BinNDResult, CalculatorBase, Param, PropertyBase
-from pynbodyext.calculate.bins._gas_maps import (
+from pynbodyext.calculate.bins._measurements._gas_maps import (
     _C_CGS as _C_CGS,
     _THOMSON_CM2 as _THOMSON_CM2,
     _band_power as _band_power,
-    _edges_kpc as _edges_kpc,
-    _grid as _grid,
     project_gas,
     validate_projection,
 )

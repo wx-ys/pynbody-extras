@@ -7,7 +7,7 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import CalcRuntime, Param, PropertyBase
-from pynbodyext.calculate.bins._radial import _ratio as _ratio
+from pynbodyext.calculate.bins._measurements._radial import _ratio as _ratio
 from pynbodyext.calculate.bins.halo import measure_cgm
 
 from ._gas import resolve_shell_params, shell_axis

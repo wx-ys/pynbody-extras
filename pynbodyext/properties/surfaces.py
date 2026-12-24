@@ -12,10 +12,10 @@ from scipy import ndimage
 
 from pynbodyext.calculate import PostprocessorBase
 from pynbodyext.util._integers import check_integer
+from pynbodyext.util.arrays import increasing_edges as _boundaries, scalar_in_units as _scalar
 from pynbodyext.util.rays import _axes
 
-from ._gas import _boundaries, freeze_axis
-from .columns import _scalar
+from ._gas import freeze_axis
 from .fields import _lengths, sample_grid
 
 __all__ = [

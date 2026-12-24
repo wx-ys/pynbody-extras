@@ -25,8 +25,8 @@ from pynbody import config, units
 from pynbody.array import SimArray
 
 if TYPE_CHECKING:
-    from .model import BinResultModel
-    from .prepared import PreparedSPH
+    from pynbodyext.calculate.bins.model import BinResultModel
+    from pynbodyext.calculate.bins.prepared import PreparedSPH
 
 __all__ = [
     "AXIS_COLUMN",

@@ -9,9 +9,10 @@ from pynbody.snapshot import SimSnap
 from pynbody.sph.kernels import CubicSplineKernel
 
 from pynbodyext.calculate import CalcRuntime, Param, PropertyBase
+from pynbodyext.util.arrays import scalar_in_units as _scalar
 
 from ._gas import freeze_axis, gas_scalar, gas_volume
-from .columns import _nuclei, _scalar
+from .columns import _nuclei
 from .magnetism import _GAUSS, _vector
 from .ppv import _SPEED, _line_widths, _resolve_sequence, _spectral_sum, _velocity_edges
 from .species import check_gas_input

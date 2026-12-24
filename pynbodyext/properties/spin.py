@@ -6,8 +6,8 @@ from numpy.typing import ArrayLike
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import BinNDResult, CalculatorBase, Param, PropertyBase
-from pynbodyext.calculate.bins._radial import _radial_groups as _radial_groups
-from pynbodyext.calculate.bins._spin import _direction as _direction, measure, spin_angle_deg
+from pynbodyext.calculate.bins._measurements._radial import _radial_groups as _radial_groups
+from pynbodyext.calculate.bins._measurements._spin import _direction as _direction, measure, spin_angle_deg
 
 __all__ = ["SpinProfile", "spin_angle_deg"]
 

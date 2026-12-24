@@ -7,15 +7,16 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from pynbody.array import SimArray
 
+from pynbodyext.calculate.bins._values import linear_fit
+
 from ._radial import _radial_groups, gas_scalar, scalar_weights
-from ._values import linear_fit
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
     from pynbody.snapshot import SimSnap
 
-    from .result import BinNDResult
+    from pynbodyext.calculate.bins.result import BinNDResult
 
 
 # Adopted relative atomic masses. For other element fields or a different

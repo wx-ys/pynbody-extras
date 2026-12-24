@@ -12,9 +12,10 @@ from pynbody.array import SimArray
 from pynbodyext.calculate import BinNDResult, SavedBins
 from pynbodyext.calculate.study.table import SavedResultRef, StudyTable
 from pynbodyext.util._integers import as_integer
+from pynbodyext.util.arrays import increasing_edges as _boundaries
 
 from ._catalogue import _array, _axis, _group_rows, _levels, _number, _unit, _with_unit
-from ._gas import _boundaries, temperature_cuts
+from ._gas import temperature_cuts
 
 __all__ = [
     "ConditionalPercentiles",

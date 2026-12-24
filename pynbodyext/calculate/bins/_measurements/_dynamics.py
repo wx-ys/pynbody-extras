@@ -8,15 +8,15 @@ import numpy as np
 from pynbody import units
 from pynbody.array import SimArray
 
+from pynbodyext.calculate.bins.statistics import Dispersion, Mean
 from pynbodyext.util import deps
 
 from ._radial import _enclosed, _physical, _radial_groups, _ratio, _real_scalar, gas_scalar
-from .statistics import Dispersion, Mean
 
 if TYPE_CHECKING:
     from pynbody.snapshot import SimSnap
 
-    from .result import BinNDResult
+    from pynbodyext.calculate.bins.result import BinNDResult
 
 _G = units.G.in_units("kpc km^2 s^-2 Msol^-1")
 _SPEED = "km s^-1"

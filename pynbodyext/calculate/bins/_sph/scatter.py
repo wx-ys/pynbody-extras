@@ -35,8 +35,9 @@ from pynbodyext.util.deps import _native_symbol
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
 
-    from ._sph_geometry import SlabGrid
-    from .sph_render import _Column
+    from pynbodyext.calculate.bins.sph_render import _Column
+
+    from .geometry import SlabGrid
 
 __all__ = ["kernel_table", "kernel_weights", "native_pair_builder", "pairs_for_slab", "scale_pairs", "scatter_pairs"]
 
@@ -193,7 +194,7 @@ def native_sum_builder() -> Any:
 
 def additive_builder(columns: list[_Column], images: int, grid: SlabGrid) -> Any:
     """Keep sensitive reductions and exceptional NumPy arithmetic on explicit pairs."""
-    from .statistics import Sum
+    from pynbodyext.calculate.bins.statistics import Sum
 
     if len(grid.shape) != 2 or images < _MIN_IMAGES or native_pair_builder() is None:
         return None

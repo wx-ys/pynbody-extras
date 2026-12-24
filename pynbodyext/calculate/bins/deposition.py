@@ -7,8 +7,8 @@ from functools import cache
 from itertools import permutations
 from typing import TYPE_CHECKING, Any
 
-from ._deposition import deposit_fields, validate_options
-from ._sph_geometry import SPATIAL
+from ._measurements._deposition import deposit_fields, validate_options
+from ._sph.geometry import SPATIAL
 from .arrays import BinsArray
 from .extensions import BinQuery, _request, derived
 from .registries import DEFAULT_REGISTRY

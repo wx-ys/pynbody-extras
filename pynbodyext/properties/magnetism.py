@@ -9,10 +9,10 @@ from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import BinAxis, CalcRuntime, Param, PropertyBase
 from pynbodyext.calculate.params.fields import record_init_value
+from pynbodyext.util.arrays import increasing_edges as _boundaries, scalar_in_units as _scalar
 
-from ._gas import _boundaries, freeze_axis, gas_scalar, gas_volume, resolve_shell_params
+from ._gas import freeze_axis, gas_scalar, gas_volume, resolve_shell_params
 from .cgm import _ratio
-from .columns import _scalar
 from .fields import _lengths
 from .star_formation import _check_names
 from .winds import _unit_vector

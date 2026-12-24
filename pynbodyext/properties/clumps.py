@@ -12,9 +12,10 @@ from pynbodyext.calculate import CalcRuntime, ImageClumps as _ImageClumpsPost, P
 from pynbodyext.calculate.params import RuntimeValueResolver, resolve_value_for
 from pynbodyext.filters.filt import ValueLike
 from pynbodyext.util._integers import check_integer
+from pynbodyext.util.arrays import increasing_edges as _boundaries
 from pynbodyext.util.deps import _native_symbol
 
-from ._gas import _boundaries, freeze_axis, gas_scalar
+from ._gas import freeze_axis, gas_scalar
 from ._neighbourhood import coordinates
 from .binding import SelfBinding, _real_scalar
 from .observables import gas_projection_image

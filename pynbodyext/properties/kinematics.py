@@ -8,7 +8,7 @@ from numpy.typing import ArrayLike
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import BinNDResult, CalcRuntime, CalculatorBase, Param, PropertyBase
-from pynbodyext.calculate.bins._kinematics import (
+from pynbodyext.calculate.bins._measurements._kinematics import (
     _SPEED,
     _angle as _angle,
     _weights as _weights,

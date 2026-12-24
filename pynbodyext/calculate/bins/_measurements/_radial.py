@@ -7,15 +7,14 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from pynbody import units
 
+from pynbodyext.calculate.bins.model import BinResultModel
 from pynbodyext.util.arrays import physical_unit
-
-from .model import BinResultModel
 
 if TYPE_CHECKING:
     from pynbody.array import SimArray
     from pynbody.snapshot import SimSnap
 
-    from .result import BinNDResult
+    from pynbodyext.calculate.bins.result import BinNDResult
 
 
 def _real_scalar(value: Any) -> bool:

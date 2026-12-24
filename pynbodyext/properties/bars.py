@@ -6,7 +6,7 @@ from typing import Any
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import BinNDResult, Param, PostprocessorBase, PropertyBase
-from pynbodyext.calculate.bins._bars import _thresholds, bar_structure, fourier_modes
+from pynbodyext.calculate.bins._measurements._bars import _thresholds, bar_structure, fourier_modes
 from pynbodyext.calculate.params.fields import record_init_value
 from pynbodyext.util._integers import check_integer
 

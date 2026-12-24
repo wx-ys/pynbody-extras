@@ -11,13 +11,13 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import BinNDResult, CalculatorBase, Param, PropertyBase
+from pynbodyext.calculate.bins._projection import _grid
 from pynbodyext.calculate.bins.images import ImagePlan, ProjectionImage
 from pynbodyext.calculate.params.fields import record_init_value
 from pynbodyext.util._integers import is_integer
 from pynbodyext.util.arrays import array_unit_source
 
 from ._gas import gas_scalar, gas_volume
-from .observables import _grid
 from .species import check_gas_input
 
 __all__ = ["XRayBands", "apec_band_table", "xray_band_table", "xray_emissivity"]

@@ -7,7 +7,7 @@ import numpy as np
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import BinNDResult, CalcRuntime, CalculatorBase, Param, PropertyBase
-from pynbodyext.calculate.bins._dynamics import (
+from pynbodyext.calculate.bins._measurements._dynamics import (
     _SPEED,
     _array,
     _curve,

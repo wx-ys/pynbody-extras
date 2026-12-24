@@ -5,8 +5,8 @@ from typing import Any
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import BinNDResult, CalculatorBase, Param, PropertyBase
-from pynbodyext.calculate.bins import _abundance
-from pynbodyext.calculate.bins._abundance import _ATOMIC_MASSES as _ATOMIC_MASSES
+from pynbodyext.calculate.bins._measurements import _abundance
+from pynbodyext.calculate.bins._measurements._abundance import _ATOMIC_MASSES as _ATOMIC_MASSES
 
 __all__ = ["AbundanceProfile"]
 

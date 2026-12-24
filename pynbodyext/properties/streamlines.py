@@ -11,10 +11,10 @@ from pynbody.sph.kernels import CubicSplineKernel
 from scipy.spatial import cKDTree
 
 from pynbodyext.calculate import PostprocessorBase, PropertyBase
+from pynbodyext.util.arrays import scalar_in_units as _scalar
 
 from ._gas import gas_scalar, gas_volume
 from ._neighbourhood import coordinates, minimum_image
-from .columns import _scalar
 from .fields import _read, sample_grid
 from .grid_rays import _freeze, _point, _prepare
 

@@ -16,8 +16,6 @@ from pynbody.array import SimArray
 from pynbodyext.util._integers import check_integer
 
 from . import (
-    _bars,
-    _dynamics,
     deposition,
     extrema,
     formation,
@@ -31,6 +29,7 @@ from . import (
     spectroscopy as spectrum_fields,
     stellar,
 )
+from ._measurements import _bars, _dynamics
 from .arrays import BinsArray
 from .extensions import BinQuery, _request, derived
 from .registries import DEFAULT_REGISTRY

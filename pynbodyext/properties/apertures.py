@@ -9,9 +9,7 @@ from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.calculate import PostprocessorBase
-
-from ._gas import _boundaries
-from .columns import _scalar
+from pynbodyext.util.arrays import increasing_edges as _boundaries, scalar_in_units as _scalar
 
 __all__ = ["GasAperture", "gas_aperture"]
 

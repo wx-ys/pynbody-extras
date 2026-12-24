@@ -12,8 +12,10 @@ from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.calculate.nodes.post import Post
+from pynbodyext.util.arrays import scalar_in_units
 
-from . import _gas_maps as _maps
+from . import _projection
+from ._measurements import _gas_maps as _maps
 from .arrays import BinsArray, Field2D
 from .extensions import BinQuery, _request, derived
 from .registries import DEFAULT_REGISTRY
@@ -279,8 +281,8 @@ def column_density(
         temperature_cuts = temperature_cuts.in_units("K")
     if np.ndim(temperature_cuts) != 1:
         raise ValueError("temperature_cuts must be a one-dimensional sequence.")
-    cuts = tuple(_maps._scalar(c, "K", "temperature_cuts") for c in temperature_cuts)
-    mass = None if atomic_mass is None else _maps._scalar(atomic_mass, "g", "atomic_mass")
+    cuts = tuple(scalar_in_units(c, "K", "temperature_cuts") for c in temperature_cuts)
+    mass = None if atomic_mass is None else scalar_in_units(atomic_mass, "g", "atomic_mass")
     params = asdict(_Species(number_field, element_field, mass, ion_fraction_field, cuts, temperature_field))
     return ColumnDensityQueries(
         _query("column_density", **params),
@@ -298,8 +300,8 @@ def _register_projection(name: str) -> None:
     @derived(
         name=name,
         ndim=2,
-        condition=_maps.cartesian,
-        coordinates=_maps.CARTESIAN_PLANES,
+        condition=_projection.cartesian,
+        coordinates=_projection.CARTESIAN_PLANES,
         version=1,
         raw=True,
         particles=("pos", "mass", "rho"),
@@ -332,8 +334,8 @@ def _register_column(name: str) -> None:
     @derived(
         name=name,
         ndim=2,
-        condition=_maps.cartesian,
-        coordinates=_maps.CARTESIAN_PLANES,
+        condition=_projection.cartesian,
+        coordinates=_projection.CARTESIAN_PLANES,
         version=1,
         raw=True,
         particles=("pos", "mass"),
@@ -372,14 +374,14 @@ def register() -> None:
     @derived(
         name="pixel_area",
         ndim=2,
-        condition=_maps.cartesian,
-        coordinates=_maps.CARTESIAN_PLANES,
+        condition=_projection.cartesian,
+        coordinates=_projection.CARTESIAN_PLANES,
         version=1,
         raw=True,
         particles=("pos",),
     )
     def area(bins: BinNDResult) -> SimArray:
-        return _maps._grid(bins.sim, bins)[0]["pixel_area"]
+        return _projection._grid(bins.sim, bins)[0]["pixel_area"]
 
 
 def covering_fraction(
@@ -441,7 +443,7 @@ def covering_fraction(
     """
     if isinstance(result, Field2D):
         grid = result._require_grid("covering_fraction")
-        result = {**_maps.projection_geometry(grid), "column_density": result}
+        result = {**_projection.projection_geometry(grid), "column_density": result}
     return _maps.covering_fraction(
         result, threshold, radial_edges, mask=mask, pa_deg=pa_deg, half_angle_deg=half_angle_deg
     )

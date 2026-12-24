@@ -9,7 +9,7 @@ from pynbody.array import SimArray
 from pynbody.units import Unit
 
 from pynbodyext.calculate.bins import prepare_sph
-from pynbodyext.calculate.bins._sph_geometry import smooth_array
+from pynbodyext.calculate.bins._sph.geometry import smooth_array
 
 
 @pytest.fixture(autouse=True)

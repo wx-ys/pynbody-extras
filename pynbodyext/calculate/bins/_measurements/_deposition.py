@@ -10,18 +10,18 @@ import numpy as np
 from pynbody import units
 from pynbody.array import SimArray
 
+from pynbodyext.calculate.bins._projection import _edges_kpc
+from pynbodyext.calculate.bins._sph.geometry import SPATIAL
+from pynbodyext.calculate.bins._sph.scatter import kernel_weights
 from pynbodyext.util.arrays import physical_unit as _physical_unit
 from pynbodyext.util.deps import _native_symbol
 
-from ._gas_maps import _edges_kpc
 from ._radial import _readonly_column, gas_scalar
-from ._sph_geometry import SPATIAL
-from ._sph_scatter import kernel_weights
 
 if TYPE_CHECKING:
     from pynbody.snapshot import SimSnap
 
-    from .result import BinNDResult
+    from pynbodyext.calculate.bins.result import BinNDResult
 
 _Pairs = Iterator[tuple[np.ndarray, np.ndarray, np.ndarray]]
 _BATCH = 131072

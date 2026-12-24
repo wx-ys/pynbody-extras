@@ -541,8 +541,8 @@ def test_a_quantile_then_a_kernel_sum_still_works() -> None:
 
 def test_the_compiled_pair_builder_matches_the_numpy_one() -> None:
     """The C++ kernel is an optimisation of the fallback, not a second definition."""
-    from pynbodyext.calculate.bins._sph_geometry import images, slab_grid
-    from pynbodyext.calculate.bins._sph_scatter import (
+    from pynbodyext.calculate.bins._sph.geometry import images, slab_grid
+    from pynbodyext.calculate.bins._sph.scatter import (
         kernel_table,
         kernel_weights,
         native_pair_builder,
@@ -604,7 +604,7 @@ def test_the_compiled_pair_builder_matches_the_numpy_one() -> None:
 
 def test_the_numpy_fallback_answers_the_same_quantile(monkeypatch: pytest.MonkeyPatch) -> None:
     """Without the optional extension the NumPy path still answers the same query."""
-    import pynbodyext.calculate.bins._sph_scatter as scatter
+    import pynbodyext.calculate.bins._sph.scatter as scatter
 
     sim = make_sim(3000, h=0.5)
     bins = make_bins(sim)
@@ -844,7 +844,7 @@ def test_the_wrapping_offsets_are_pynbody_s_own() -> None:
     axis = plan["axes"]["x"]
     expected = ImageRenderer(sim)._calculate_wrapping_repeat_array(float(axis.edges[0]), float(axis.edges[-1]))
 
-    from pynbodyext.calculate.bins._sph_geometry import wrap_offsets
+    from pynbodyext.calculate.bins._sph.geometry import wrap_offsets
 
     np.testing.assert_allclose(wrap_offsets(axis, plan["boxsize"]), expected)
 

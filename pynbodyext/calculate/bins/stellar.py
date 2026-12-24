@@ -12,7 +12,7 @@ import numpy as np
 from numpy.typing import ArrayLike  # noqa: TC002 - public spin annotation
 from pynbody.array import SimArray
 
-from . import _abundance, _spin
+from ._measurements import _abundance, _spin
 from .arrays import BinsArray
 from .extensions import BinQuery, derived
 from .profiles import AbundanceGradientResult as AbundanceGradientResult, ProfileData, ProfilePost

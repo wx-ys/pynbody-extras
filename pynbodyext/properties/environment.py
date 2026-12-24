@@ -13,7 +13,7 @@ from pynbodyext.calculate import Param, PropertyBase
 from pynbodyext.util._integers import check_integer
 
 from ._gas import gas_scalar
-from ._neighbourhood import minimum_image
+from ._neighbourhood import _physical, minimum_image
 from .neighbours import NeighbourEnvironment
 from .trajectories import ParticleTrajectories
 
@@ -38,14 +38,6 @@ def _vector(value: Any, name: str) -> np.ndarray:
     if v.shape != (3,) or not np.isfinite(v).all():
         raise ValueError(f"{name} must be a finite three-vector.")
     return v
-
-
-def _physical(value: Any, target: str, **context: float) -> Any:
-    if isinstance(value, str | units.UnitBase):
-        return units.Unit(value).ratio(target, **context)
-    if units.has_unit(value):
-        return np.asarray(value, dtype=float) * value.units.ratio(target, **context)
-    return value
 
 
 def neighbour_density(

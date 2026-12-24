@@ -10,12 +10,12 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from .statistics import RMS, Sum
+from pynbodyext.calculate.bins.statistics import RMS, Sum
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
-    from .sph_render import _Column
+    from pynbodyext.calculate.bins.sph_render import _Column
 
 
 def worker_count(value: int | None) -> int:

@@ -9,13 +9,13 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import BinAxis, Param, PropertyBase
+from pynbodyext.util.arrays import scalar_in_units as _scalar
 
 from ._gas import gas_scalar, gas_volume
+from ._neighbourhood import _physical
 from .cgm import _ratio
-from .columns import _scalar
 from .directional import DirectionalCGM, _cell_groups
 from .dynamics import _total
-from .environment import _physical
 from .magnetism import _vector
 from .star_formation import _check_names
 

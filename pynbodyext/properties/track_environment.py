@@ -15,9 +15,8 @@ from pynbodyext.util.arrays import _id_array
 
 from ._catalogue import _number
 from ._gas import temperature_cuts as _temperature_cuts
-from ._neighbourhood import _box_length, coordinates, minimum_image
+from ._neighbourhood import _box_length, _physical, coordinates, minimum_image
 from .assembly import _axis
-from .environment import _physical
 from .fields import _read, _sample_sph, sample_grid
 from .trajectories import ParticleTrajectories
 

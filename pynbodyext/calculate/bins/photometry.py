@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from pynbody import units
 
-from ._radial import _radial_groups, gas_scalar
+from ._measurements._radial import _radial_groups, gas_scalar
 from .arrays import BinsArray  # noqa: TC001 - query result annotation
 from .extensions import BinQuery, derived
 from .formation import _check_names

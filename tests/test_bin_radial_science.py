@@ -33,7 +33,7 @@ def rings():
 
 
 def test_readonly_particle_inputs_borrow_only_unscaled_double_columns(disc):
-    from pynbodyext.calculate.bins._radial import _physical, gas_scalar
+    from pynbodyext.calculate.bins._measurements._radial import _physical, gas_scalar
 
     for name, read, unit in [("vel", _physical, "km s^-1"), ("mass", gas_scalar, "Msol")]:
         view = disc[::2]
@@ -183,7 +183,7 @@ def test_radial_columns_are_bound_to_real_axes(disc):
 def test_all_columns_of_the_same_group_share_one_computation(disc, monkeypatch):
     from collections import Counter
 
-    from pynbodyext.calculate.bins import _bars, _dynamics
+    from pynbodyext.calculate.bins._measurements import _bars, _dynamics
 
     profile = rings()(disc)
     mode = profile.queries.fourier()
