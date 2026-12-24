@@ -16,7 +16,7 @@ from pynbodyext.plot.panels.layout import select_fields
 from pynbodyext.util.camera import Camera
 
 from .diagnostics import RayProfile, ray_profile
-from .layers import Panel, definition
+from .layers import Panel, definition, detector_images
 from .tiles import TileWindow
 
 if TYPE_CHECKING:
@@ -51,9 +51,9 @@ def _maps(
         if camera is not None and camera.to_dict() != registered.to_dict():
             raise ValueError("The requested camera differs from the recorded observation camera.")
         camera = registered
-        images = dict(source.images)
-        if not images and source.bands is not None:
-            images = dict(source.bands)
+        images = dict(detector_images(source))
+        if fields is None and source.images:
+            fields = tuple(source.images)
     elif isinstance(source, Mapping):
         images = dict(source)
     else:

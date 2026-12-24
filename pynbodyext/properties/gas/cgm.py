@@ -7,9 +7,10 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import CalcRuntime, Param, PropertyBase
-from pynbodyext.calculate.bins._measurements._radial import _ratio as _ratio
 from pynbodyext.calculate.bins.halo import measure_cgm
+from pynbodyext.properties._axes import freeze_axis
 from pynbodyext.properties._gas import resolve_shell_params, shell_axis
+from pynbodyext.util._particle_fields import _ratio as _ratio
 
 from .species import check_gas_input
 
@@ -102,6 +103,8 @@ class CGMProfile(PropertyBase[dict[str, np.ndarray]]):
     thermal_field: str = Param.static(default="u", kw_only=True)
 
     def __post_init__(self) -> None:
+        freeze_axis(self, "radial_edges", preserve_inline=True)
+        freeze_axis(self, "temperature_cuts", preserve_inline=True)
         check_gas_input(self.electron_field, "ne")
         check_gas_input(self.hydrogen_field, "nH")
         _check_cooling_inputs(self.cooling_time_field, self.cooling_rate_field)

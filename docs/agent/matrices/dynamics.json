@@ -14,15 +14,16 @@
       }
     },
     "enclosed_fraction": {
-      "title": ["Locate a cumulative weight fraction", "定位累积权重达到给定比例的位置"],
+      "title": ["Find a stellar half-mass radius or cumulative weight fraction", "求恒星半质量半径或累积权重分数"],
       "sources": {
         "particles": {
           "entry": "ParamContain",
           "requires": ["cal_key", "parameter"],
           "checks": {
-            "weights": ["Use finite sorted coordinates and nonnegative weights with positive weight beyond the first sample.", "坐标应有限，权重非负，且排序后首项以外的总权重须为正。"]
+            "weights": ["Use nonnegative weights. Legacy interpolation needs positive support beyond the first point.", "使用非负权重。历史插值还要求排序后首项以外的权重和为正。"],
+            "selection": ["Centre the intended sample. Choose spherical r or projected rxy and a common aperture.", "先选样并定中心。明确三维半径 r 或投影半径 rxy 及统一孔径。"]
           },
-          "scope": ["Set frac in [0, 1]. Interpolation subtracts the first cumulative weight before normalizing. For a mass radius, centre the view and use cal_key='r', parameter='mass'.", "frac 取 [0, 1]。先减去首项累积权重再归一化插值。求质量半径时先定中心，再用 cal_key='r' 和 parameter='mass'。"]
+          "scope": ["Use 0 < frac < 1. Set method='inverted_cdf' for the first radius reaching the fraction of total mass. The legacy default removes the first cumulative weight before interpolation.", "取 0 < frac < 1。选 method='inverted_cdf' 得到首次达到总质量指定比例的半径。默认历史算法在插值前减去首项累积权重。"]
         }
       }
     },
@@ -141,7 +142,7 @@
       }
     },
     "rotation_energy": {
-      "title": ["Measure the rotational share of total kinetic energy", "求旋转动能占总动能的比例"],
+      "title": ["Measure rotation support from the rotational share of total kinetic energy", "用旋转动能占总动能的比例衡量旋转支撑"],
       "sources": {
         "particles": {
           "entry": "KappaRot",

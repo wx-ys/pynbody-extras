@@ -20,6 +20,17 @@ from pynbodyext.util.camera import Camera
 if TYPE_CHECKING:
     from pynbodyext.plot.panels.insets import Region
 
+    from .tiles import TileWindow
+
+
+def detector_images(source: Observation | TileWindow) -> dict[str, ImageData]:
+    """Make maps and linear channels available together, preferring maps on a name collision."""
+    images = dict(source.images)
+    if source.bands is not None:
+        for name, image in source.bands.items():
+            images.setdefault(name, image)
+    return images
+
 
 def definition(source: Observation, field: str) -> tuple[Any, ...]:
     """Retain the selected output's recipe independently of the parent measurement."""
@@ -32,7 +43,7 @@ def definition(source: Observation, field: str) -> tuple[Any, ...]:
                     if column in {f"{name}.{axis}" for axis in ("horizontal", "vertical", "los")}
                 )
                 return source.geometry, "map", output, statistic, column, weight, vectors
-    elif not source.images and source.bands is not None and field in source.bands:
+    elif source.bands is not None and field in source.bands:
         return source.geometry, "band", field, tuple(source.bands), source.transfer
     raise ValueError(f"Missing measured definition for {field!r}.")
 
@@ -139,7 +150,7 @@ class Panel(ImagePanel):
         roi = detector_region(self.image, roi)
         scale = factor(self.image.x_units, "kpc", self.image.conversion_context)
         child = _registered_child(self.camera, np.asarray(roi) * scale, detail)
-        images = dict(detail.images if detail.images else detail.bands or {})
+        images = detector_images(detail)
         image = images[self.field]
         x, y = child.edges
         check_edges(image, (x, y), (x.units, y.units))

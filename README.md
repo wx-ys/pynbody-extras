@@ -156,54 +156,42 @@ To repeat the measurement on another snapshot, keep the recipe
 [query guide](pynbodyext/calculate/bins/README.md) or
 [register a new measurement](pynbodyext/calculate/bins/README.md#add-a-measurement-or-postprocessor).
 
-The following examples use a loaded `pynbody` snapshot named `sim`.
-
 ### Calculators
 
-Properties, filters and transforms are lazily composed objects: build the graph
-once, evaluate it on as many snapshots as you like.
+Start with a loaded, centred snapshot `sim` with periodic seams resolved. Select stars inside
+30 kpc once so the stellar mass and three-dimensional half-mass radius use the same particles.
+Without a snapshot, run the [complete example](examples/first_analysis.py) to measure principal
+axes, make a projected mass map and replay the recipe as well.
 
 ```python
-import numpy as np
-
+from pynbodyext.calculate import Pipeline
 from pynbodyext.filters import FamilyFilter, Sphere
 from pynbodyext.properties import ParamContain, ParamSum
-from pynbodyext.transforms import ShiftPosTo, WrapBox
 
-# half-mass radius of the stars inside 30 kpc, in a wrapped, centre-shifted frame
-re = ParamContain(0.5).filter(Sphere("30 kpc") & FamilyFilter("star")).transform(
-    WrapBox().then(ShiftPosTo("ssc"))
-)
-
-re(sim)                              # evaluate: the half-mass radius
-stellar_mass = ParamSum("mass").filter(FamilyFilter("star"))
-stellar_mass / (4 * np.pi * re**2)   # arithmetic builds a new calculator, evaluated on call
+stars = FamilyFilter("star") & Sphere("30 kpc")
+mass = ParamSum("mass")
+r50 = ParamContain(0.5, method="inverted_cdf")
+job = Pipeline({"mass": mass, "r50": r50}).filter(stars)
+result = job.run(sim)
+print(result.value["mass"].in_units("Msol"), result.value["r50"].in_units("kpc"))
 ```
 
-Calling a calculator returns its value; `run(...)` returns the whole execution —
-tree, timings, warnings:
+For a single number, use `mass.filter(stars)(sim)`. Call `job(sim)` for the output mapping
+or `job.run(sim)` for a Result with an execution tree and diagnostics. Inspect
+`job.dependency_tree` before running. Arithmetic such as `2 * r50` builds another recipe.
 
-```python
-res = re.run(sim, progress="node", perf_memory=True)   # value + tree, timings, warnings
-print(res.value, res.report_summary())
-```
-
-`re.dependency_tree` prints the graph itself, without running it:
-
-```
-ParamContain(0.5, "r", "mass")<prop>
-├─ TransformChain<trans>
-│  ├─ WrapBox(None, "minirange")<trans>
-│  └─ ShiftPosTo("ssc")<trans>
-│     └─ CenPos("ssc")<prop>
-└─ AndFilter<filt>
-   ├─ Sphere("30 kpc", (0, 0, 0))<filt>
-   └─ FamilyFilter("star")<filt>
-```
-
-One calculator can be reused inside another: `re**2` above is a
-calculator-valued input, resolved automatically at runtime, so you never order the
-computation by hand.
+- **Radius definition**. `inverted_cdf` takes the first sampled radius reaching half of all
+  selected mass, matching `r.icdf50@mass`. Use `cal_key="rxy"` for projected radii.
+  The default `ParamContain(0.5)` preserves historical interpolation after subtracting the
+  first weight. A massive central particle or unequal weights at tied radii can shift it substantially.
+- **Dynamic apertures**. Two chained `.filter()` calls intersect conditions evaluated on the same
+  input. To determine a radius from stars first, use `sim.star` or a [nested selection](pynbodyext/filters/README.md).
+- **Temporary frames**. Bind reversible transforms to a [Pipeline](pynbodyext/transforms/README.md)
+  to restore the frame on exit. A successful standalone property call leaves the transformation active
+  even with the default `revert=True`. Use `axis.select(*keys)` inside the scope to capture binned values.
+- **Reuse and extensions**. Build a new recipe when changing parameters. Explore
+  [measurements by task](pynbodyext/properties/README.md), [bin queries and plugins](pynbodyext/calculate/bins/README.md)
+  and [studies across objects](docs/database.md).
 
 ### Shell flux and particle IDs
 

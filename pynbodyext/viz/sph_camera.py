@@ -15,7 +15,7 @@ from pynbodyext.imaging.image import ImageData
 from pynbodyext.imaging.volume import Camera
 from pynbodyext.imaging.volume._observation import observe
 from pynbodyext.imaging.volume.render import _check_batch_size, _Segments
-from pynbodyext.properties.observing import sightlines
+from pynbodyext.util._sph_chords import sph_chords
 from pynbodyext.util.arrays import array_unit_source, lengths_in_kpc
 from pynbodyext.util.rays import projection_statistic
 from pynbodyext.util.voronoi import scalar_column
@@ -134,31 +134,16 @@ class _ProjectedSupport:
         length = np.linalg.norm(end - start, axis=1)
         ray, row = self._candidates(start, end)
         direction = ((end - start) / length[:, None])[ray]
-        # Measure both signed distances directly. Subtracting a nearly full
-        # chord from its length can lose an entire small kernel at the far end.
-        delta = self.positions[row] - start[ray]
-        far = self.positions[row] - end[ray]
-        distance = np.einsum("ij,ij->i", delta, direction)
-        offset = np.einsum("ij,ij->i", far, direction)
-        closer = np.abs(offset) < np.abs(distance)
-        delta[closer] = far[closer]
-        along = np.where(closer, offset, distance)
-        h = self.smooth[row]
-        impact = np.linalg.norm(delta - along[:, None] * direction, axis=1) / h
-        extent = np.sqrt(np.maximum(0.0, 4.0 - impact**2))
-        lo = np.maximum(-distance / h, -extent)
-        hi = np.minimum(-offset / h, extent)
-        hit = np.flatnonzero(lo < hi)
+        hit, distance, _, kernel = sph_chords(self.positions[row], self.smooth[row], start[ray], end[ray], direction)
         # Stable input order at a fixed depth makes reductions independent of tree layout.
-        hit = hit[np.lexsort((row[hit], distance[hit], ray[hit]))]
+        order = np.lexsort((row[hit], distance, ray[hit]))
+        hit = hit[order]
         row, ray = row[hit], ray[hit]
-        paths = np.empty(0)
-        if len(hit):
-            paths = self.volume[row] * sightlines._integrate(impact[hit], lo[hit], hi[hit], h[hit])
-            if not np.isfinite(paths).all():
-                raise ValueError("SPH effective lengths must be finite.")
-            keep = paths > 0
-            paths, row, ray = paths[keep], row[keep], ray[keep]
+        paths = self.volume[row] * kernel[order]
+        if not np.isfinite(paths).all():
+            raise ValueError("SPH effective lengths must be finite.")
+        keep = paths > 0
+        paths, row, ray = paths[keep], row[keep], ray[keep]
         offsets = np.cumsum(np.r_[0, np.bincount(ray, minlength=len(start))], dtype=np.intp)
         return (row,), paths, offsets, length
 

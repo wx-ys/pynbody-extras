@@ -16,6 +16,11 @@ acc = calculate_acceleration(sim, method="tree", theta=0.7)
 [快照接口](pyn_gravity.py)将带单位的目标坐标和软化长度换算到源位置单位，
 输出单位分别为 km²/s² 和 km/s²。小样本可用 `method="direct"` 做对照。
 
+共动坐标的长度换算使用源快照的尺度因子和哈勃参数。传入物理坐标
+`SimArray([[3., 0., 0.]], "kpc")` 时无需绑定快照。
+树算法允许的额外选项为 `theta`、`leaf_capacity`、`multipole_order`。
+未知选项会触发 `TypeError`，并指明出错的参数名。
+
 要复用同一组源数组建立的树，使用 [Gravity](base.py)。
 可复用求解器在构造时保存位置、质量、软化长度的独立副本。修改原数组后，
 如需使用新数据，请重新构造求解器。单次快照计算和目标点查询可以直接读取传入的数组。

@@ -13,10 +13,11 @@ from .base import Gravity, KernelKind, TreeOptions
 
 def _source_lengths(values: SimArray, sim: SimSnap) -> SimArray:
     unit = sim["pos"].units
-    ratio = values.units.ratio(unit, **values.conversion_context())
+    context = {**values.conversion_context(), **sim.conversion_context()}
+    ratio = values.units.ratio(unit, **context)
     if np.isscalar(ratio) and ratio == 1:
         return values
-    return values.in_units(unit)
+    return values.in_units(unit, **context)
 
 
 def _coerce_softening(
@@ -44,6 +45,9 @@ def _prepare_gravity(
     options: dict[str, Any],
 ) -> tuple[Gravity, NDArray[np.float64] | SimArray | None]:
     """Build the solver and express all lengths in the source snapshot's position units."""
+    unknown = options.keys() - {"theta", "leaf_capacity", "multipole_order"}
+    if unknown:
+        raise TypeError(f"Unknown gravity options: {', '.join(sorted(unknown))}")
     soft = _coerce_softening(sim, softening)
     solver = Gravity(
         sim["pos"],

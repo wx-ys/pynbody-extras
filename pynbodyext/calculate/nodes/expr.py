@@ -124,7 +124,7 @@ class ConstantProperty(PropertyBase[TValue]):
     Returns
     -------
     object
-        The stored literal. Mutating a shared array will affect later calls.
+        The stored literal. Treat shared arrays as read-only once signed.
 
     See Also
     --------
@@ -133,8 +133,8 @@ class ConstantProperty(PropertyBase[TValue]):
     Notes
     -----
     Evaluation ignores the current selection and frame. The stored object participates in
-    the recipe signature and is returned directly. Treat mutable literals as read-only to
-    avoid changing a later evaluation.
+    the recipe signature and is returned directly. Build a new expression after
+    changing an array. A stale signed literal is rejected before result reuse.
 
     Examples
     --------

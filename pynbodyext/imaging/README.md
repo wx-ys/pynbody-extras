@@ -43,6 +43,20 @@ The camera takes `(nx, ny)`. Array shape and pixel size follow `(ny, nx)` and
 On uneven grids, use the individual edges. With no edges the pixel centres are
 `i + 0.5` and the drawing spans `[0, nx] × [0, ny]`.
 
+## Missing pixels and physical scales
+
+A NumPy masked array marks missing samples with `True`. `ImageData`, `as_image`
+and `viz.image` represent these pixels as NaN. When importing an array,
+`viz.image(data, mask=bad)` also excludes pixels where `bad` is true.
+For processing and morphology, `image.gini(mask=galaxy)` and
+`image.smooth(sigma=1, mask=galaxy)` **select** the true pixels. Use
+`galaxy = ~bad` to select all observed pixels.
+
+For mixed physical and comoving axes, supply the image epoch, for example
+`conversion_context={"a": 0.4, "h": 0.8}`. M20 uses it to express both
+coordinates in the same unit. A PSF given in physical units requires
+uniform spacing along each axis, in any choice of length unit.
+
 ## Next steps
 
 - [Image operations](../plot/image/README.md) cover smoothing, noise, adaptive bins, morphology and custom operations. `image.display.normalize()` also works without loading Matplotlib.

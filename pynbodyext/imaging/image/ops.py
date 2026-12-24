@@ -453,10 +453,7 @@ class MorphologyOps(ImageOps):
 
     def _segment(self, mask: MaskLike) -> np.ndarray:
         selected = None if mask is None else aligned_values(mask)
-        valid = validity_mask(self.data, selected)
-        if selected is not None:
-            valid &= np.isfinite(selected)
-        return valid
+        return validity_mask(self.data, selected)
 
     def gini(self, *, mask: MaskLike = None, surface_brightness: bool = False) -> float:
         """Measure the Gini coefficient with :func:`~pynbodyext.imaging.image.morphology.gini`.

@@ -40,6 +40,28 @@ def observation():
     return volume, cam, viz.scene(volume).observe(view)
 
 
+def test_select_maps_and_bands_on_one_registered_detector(tmp_path):
+    volume, cam, _ = observation()
+    request = viz.view(cam).integral("rho", name="G").render(viz.TransferFunction().constant(color=(1, 0, 0)))
+    obs = viz.scene(volume).observe(request)
+    assert list(panels(obs).axes) == ["G"]
+    path = tmp_path / "mixed.h5"
+    viz.write_tiles(path, volume, request, tile_shape=(2, 2))
+    window = viz.read_tiles(path, fields=["G"], bands=["R", "G"])
+    for source in (obs, window):
+        for grid in (
+            panels(source, fields={"gas": "G", "light": "R"}),
+            viz.partition(source, fields={"gas": "G", "light": "R"}, regions=[["gas", "light"]]),
+        ):
+            np.testing.assert_array_equal(grid["gas"].image.data, source.image("G").data)
+            np.testing.assert_array_equal(grid["light"].image.data, source.band("R").data)
+            assert not np.array_equal(grid["gas"].image.data, source.band("G").data)
+    roi = (-1, 1, -1, 1)
+    detail = viz.scene(volume).observe(request.subview(roi, resolution=8))
+    inset = panels(obs, fields=["R"])["R"].inset(roi, detail=detail, bounds=(0, 0, 0.5, 0.5))
+    np.testing.assert_array_equal(inset.image.data, detail.band("R").data)
+
+
 def test_common_units_single_positive_scale_does_not_change_source():
     a = viz.ImageData(np.array([[0.0, 1.0, 2.0], [3.0, 4.0, np.nan]]), units="km s^-1")
     b = viz.ImageData(np.array([[0.0, 500.0], [5000.0, -1.0]]), units="m s^-1")

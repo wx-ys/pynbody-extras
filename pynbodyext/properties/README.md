@@ -37,6 +37,17 @@ and the module that exposes it.
 
 [Frames, units and binding](../../docs/galaxy_diagnostics.md) · [Disc dynamics and field analysis](../../docs/fields_and_dynamics.md)
 
+`KappaRot` divides the rotational energy sum by total kinetic energy.
+`KappaRotMean` gives each particle equal weight. Both compare `vcxy²` and `ke`
+in the same units. `SurfaceDensity` uses position units for bare limits and
+converts them to the units of `rxy` for the strict annular cut. These three
+recipes now use signature version 1. Remeasure older results if the fields
+used different unit scales.
+
+Single `Sightline` measurements and finite SPH cameras clip both ends of each
+ray using the same spline integral. `Sightline` uses signature version 1 so a
+small kernel near the far end of a long ray is remeasured on the next run.
+
 `DehnenBar` measures particles inside a window. Saved annular Fourier profiles alone cannot recover this estimate and its uncertainties.
 
 | Source | Measurement | Public names |
@@ -57,6 +68,14 @@ and the module that exposes it.
 [Star formation and winds](../../docs/formation_and_feedback.md) · [Gas dynamics and resolution](../../docs/gas_dynamics.md)
 
 `RadialMassFlux` uses the current frame with negative inflow and positive outflow. `RadialTransport` returns mass, metal mass and kinetic energy flux by shell and temperature interval.
+
+To reuse a radial grid, pass a list or a one-dimensional numeric array to
+`RadialTransport` or `CGMProfile`. The recipe retains the boundaries and
+temperature cuts, including units, even if you edit the input array later.
+`PlanarTransport` does the same for heights. Gas intervals exclude the upper
+edge. `StarFormationHistory` retains time bins, recent windows and radial bins,
+and includes the final edge in each histogram. A calculator supplied as a
+boundary still runs on the current input.
 
 | Source | Measurement | Public names |
 | --- | --- | --- |

@@ -10,7 +10,7 @@ from pynbody.array import SimArray
 from pynbodyext import viz
 from pynbodyext.calculate.store import ValueCodec
 from pynbodyext.properties import Sightline
-from pynbodyext.properties.observing import sightlines
+from pynbodyext.util import _sph_chords
 
 
 def pair():
@@ -32,13 +32,13 @@ def test_half_kernels_weighted_moments_and_shared_traversal(fallback, monkeypatc
     if fallback:
         monkeypatch.setattr("pynbodyext.imaging.volume.transfer._volume_kernel", lambda name: None)
     calls = []
-    original = sightlines._integrate
+    original = _sph_chords._integrate
 
     def counted(impact, *args):
         calls.append(len(impact))
         return original(impact, *args)
 
-    monkeypatch.setattr(sightlines, "_integrate", counted)
+    monkeypatch.setattr(_sph_chords, "_integrate", counted)
     data = pair()
     scene = viz.scene(data).sph(fields=("temp",), smooth="hsml")
     request = (
@@ -231,13 +231,13 @@ def test_dense_rays_use_bounded_batches_without_dropping_overlapping_kernels(mon
     cam = viz.Camera.panorama((0, 0, 0), (0, 0, 1), 2, (18, 9))
     full = scene.project(cam)
     counts = []
-    original = sightlines._integrate
+    original = _sph_chords._integrate
 
     def counted(impact, *args):
         counts.append(len(impact))
         return original(impact, *args)
 
-    monkeypatch.setattr(sightlines, "_integrate", counted)
+    monkeypatch.setattr(_sph_chords, "_integrate", counted)
     monkeypatch.setattr(sph_camera, "_PAIR_BUDGET", 45)
     bounded = scene.project(cam, batch_size=200)
     assert max(counts) <= 45
@@ -323,6 +323,23 @@ def test_tiny_kernels_centred_on_rounded_camera_endpoints(orthographic):
     h = np.full(len(pos), 1e-10)
     scene = viz.scene({"pos": pos, "mass": np.ones(len(pos)), "rho": np.ones(len(pos)), "smooth": h}).sph()
     np.testing.assert_allclose(scene.project(cam, batch_size=17).data * h[0] ** 2, 1.5 / np.pi, rtol=1e-12)
+
+
+def test_single_sightline_and_camera_resolve_narrow_kernel_at_oblique_far_endpoint():
+    cam = viz.Camera((0, 0, 0), (1, 1, 1), 1, 1000, 1)
+    start, end = cam.rays()
+    gas = pynbody.new(gas=1)
+    gas["pos"] = SimArray(end, "kpc")
+    gas["mass"] = SimArray([1.0], "Msol")
+    gas["rho"] = SimArray([1.0], "Msol kpc^-3")
+    h = 1e-11
+    gas["smooth"] = SimArray([h], "kpc")
+    path = viz.scene(gas).sph().observe(viz.view(cam).weight_integral("rho")).image("rho_weight_integral")
+    np.testing.assert_allclose(path.data.item() * h**2, 0.75 / np.pi, rtol=1e-12)
+    for a, b in ((start[0], end[0]), (end[0], start[0])):
+        sample = Sightline(a, b)(gas)
+        np.testing.assert_array_equal(sample["impact_parameter"], [0])
+        np.testing.assert_allclose(sample["path_length"].in_units("kpc"), [path.data.item()], rtol=1e-12)
 
 
 def test_promote_positions_before_converting_float32_parsecs_to_kpc():

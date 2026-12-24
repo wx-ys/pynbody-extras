@@ -8,11 +8,11 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import BinAxis, CalcRuntime, Param, PropertyBase
-from pynbodyext.calculate.bins._measurements._radial import _ratio
 from pynbodyext.calculate.params.fields import record_init_value
 from pynbodyext.properties._axes import freeze_axis
 from pynbodyext.properties._gas import gas_scalar, gas_volume, resolve_shell_params
 from pynbodyext.properties.fields import _lengths
+from pynbodyext.util._particle_fields import _ratio
 from pynbodyext.util.arrays import increasing_edges as _boundaries, scalar_in_units as _scalar
 
 from .star_formation import _check_names

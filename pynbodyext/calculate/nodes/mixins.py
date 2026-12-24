@@ -37,7 +37,7 @@ from pynbodyext.calculate.display import (
     display_value,
 )
 from pynbodyext.calculate.nodes._tree import render_tree
-from pynbodyext.calculate.nodes.parameter_state import update_parameter
+from pynbodyext.calculate.nodes.parameter_state import parameters_changed, update_parameter
 from pynbodyext.calculate.params import (
     DynamicParamSpec,
     RuntimeValueResolver,
@@ -204,6 +204,11 @@ class _CalculatorSignatureMixin(_CalculatorContract):
         from .recipes import from_key
 
         return from_key(key)
+
+    def _validate_recipe(self) -> None:
+        """Validate live constructor fields before looking up any shared or stored result."""
+        if parameters_changed(self, require_portable=False):
+            raise ValueError("Calculator parameters have changed since construction. Build a new calculator.")
 
     def to_signature(self, *, inline_array_bytes: int = 128) -> CalculatorSignature:
         """Return a structured signature that can reconstruct this calculator when possible."""
@@ -841,7 +846,10 @@ class _CalculatorComposeMixin(_CalculatorContract, Generic[TRaw, TPublic]):
         transform : TransformBase
             A transform node applied to the target before the run.
         revert : bool, default: True
-            If True, the transform is reverted after the run.
+            A Pipeline restores reversible transformations when a branch
+            exits. A successful standalone property call retains its frame
+            even with this default. Use a Pipeline for temporary changes.
+            False explicitly requests that the change remain active.
 
         Returns
         -------

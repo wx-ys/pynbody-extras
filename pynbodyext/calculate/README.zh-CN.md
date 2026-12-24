@@ -44,6 +44,33 @@ for node in nodes:
 | 重用单个结果或按版本回读 | [ResultStore](store/README.zh-CN.md) |
 | 比较多个对象和测量 | [SampleTable](sample.py) 或 [StudyTable](study/table.py) |
 
+## 比较不同快照的质量
+
+对已加载、带质量单位的快照，可以用 `SampleTable` 和同一个计算器逐个测量。
+每次测量保留快照的原始单位。比较数值前先选定目标单位，同一列混有多种单位时必须显式指定。
+
+```python
+from pynbodyext.calculate import SampleTable
+from pynbodyext.properties import ParamSum
+
+sample = SampleTable({"M": ParamSum("mass")}).compute([sim])
+masses = sample.column("M", units="Msol")
+rows = sample.to_records(units={"M": "Msol"})
+```
+
+使用 pandas 时，给 `to_dataframe` 传入相同的单位映射即可。带掩膜的标量在样本数值列中
+显示为 NaN，在记录中显示为 `None`。要固定结果版本、检查每个单元格的状态，可用
+[数据库研究](../../docs/database.zh-CN.md)。即使计算成功，研究表的
+`table.column("M", units="Msol")` 也会保留测量掩膜。实际测得的 NaN 仍不带掩膜。
+
+含 `a` 或 `h` 的量请在各自快照仍可用时换算。离线表格保留单位，但可能缺少逐行换算所需的
+宇宙学参数。要离线比较，请先把测量值换算到物理单位再保存。
+
+使用 `take=` 只加载部分粒子时，根快照和视图的身份仅在本次会话有效。要跨会话复用结果，
+请注册逻辑快照并绑定专用加载器，保证每次按相同顺序加载相同粒子。若旧版本把部分加载的
+结果存到了完整文件的路径下，请对完整快照重新计算受影响的测量。使用 Database 时指定
+`mode="refresh"`，使用结果存储时指定 `reuse=False`。
+
 ## 从配方到结果
 
 - [nodes](nodes/) 定义节点和组合规则。[params/fields.py](params/fields.py) 声明参数，[params/resolution.py](params/resolution.py) 解析依赖。

@@ -125,7 +125,13 @@ from .options import RunOptions
 from .persistence import try_capture_input
 from .progress import NodeProgressEvent, RunProgressEvent
 from .selection_observations import SelectionRecorder
-from .sim_identity import SimIdentityProvider, id_based_sim_identity, is_stable_sim_identity
+from .sim_identity import (
+    SimIdentityProvider,
+    _effective_identity,
+    _pinned_provider,
+    id_based_sim_identity,
+    is_stable_sim_identity,
+)
 from .transform_scope import PipelineTransformScope, freeze_array_views
 
 if TYPE_CHECKING:
@@ -230,8 +236,9 @@ class EvalEngine:
         provider, and the calculator identity is the content-addressed root
         signature.
         """
+        node._validate_recipe()
         opts = options or RunOptions()
-        sim_signature = self.make_sim_signature(sim)
+        sim_signature = _saved_input.signature if _saved_input is not None else self.make_sim_signature(sim)
 
         store_refusal: str | None = None
         if store is not None:
@@ -250,7 +257,9 @@ class EvalEngine:
         )
 
         if isinstance(sim, SimSnap):
-            captured = _saved_input if _saved_input is not None else try_capture_input(sim, self._sim_identity)
+            captured = _saved_input
+            if captured is None:
+                captured = try_capture_input(sim, _pinned_provider(sim, sim_signature, self._sim_identity))
             if captured is not None:
                 ctx.selection_recorder = SelectionRecorder(sim, captured, ctx._node_stack)
 
@@ -296,7 +305,7 @@ class EvalEngine:
         if store is not None and not result.errors:
             if store_refusal is None:
                 result.store_ref = store.store(
-                    result, sim_signature=ctx.sim_signature, calculator_signature=node.to_signature()
+                    result, sim_signature=ctx.sim_signature, calculator_signature=calculator_signature
                 )
             else:
                 # The run itself succeeded; only its key would be meaningless in a
@@ -317,7 +326,7 @@ class EvalEngine:
         if not is_stable_sim_identity(sim_signature):
             return (
                 f"the simulation identity {sim_signature!r} is session-only (a snapshot without a file, "
-                "or with a transformation applied outside the calculator)"
+                "a partial load without a logical loader, or an externally transformed snapshot)"
             )
         if not calculator_signature.stable:
             paths = ", ".join(calculator_signature.unstable_paths) or "unknown"
@@ -359,6 +368,7 @@ class EvalEngine:
         is applied to many sub-snapshots.  Use :meth:`CalculatorBase.batch` to
         obtain a caller that pre-computes the node signature once.
         """
+        node._validate_recipe()
         # Per-bin calls have independent caches and node names, but can mutate
         # the same particles as an enclosing Pipeline.
         if _pipeline_parent is None and not node.dependencies():
@@ -976,4 +986,4 @@ class EvalEngine:
 
     def make_sim_signature(self, sim: Any) -> tuple[Any, ...]:
         """Return the simulation identity fragment used in cache keys and provenance."""
-        return self._sim_identity(sim)
+        return _effective_identity(sim, self._sim_identity)

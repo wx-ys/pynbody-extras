@@ -300,6 +300,18 @@ class Scene:
         # snapshot of the sites and fields until the caller creates a new scene.
         return self.source.scene() if isinstance(self.source, VoronoiData) else self.source
 
+    @property
+    def _overlapping_kernels(self) -> bool:
+        """Overlapping particle contributions have no ordered geometric segments."""
+        return isinstance(self._backend, _SPHVolume)
+
+    def _check_exploration(self, request: View) -> None:
+        """Require measured sources and reject unsupported outputs before starting a session."""
+        if self._overlapping_kernels:
+            self._backend.validate(request)
+        elif not isinstance(self._backend, (VolumeData, VoronoiVolume, JointScene, LeafVolume)):
+            raise TypeError("Supply a measured volume, mesh or SPH scene. An image alone cannot be rotated.")
+
     def _recipe(self, *, explicit_batch: bool) -> CalculatorBase[Any, Any] | None:
         if not isinstance(self.source, CalculatorBase) or isinstance(self.source, (ImagePlan, ObservationPlan)):
             return None
@@ -508,6 +520,22 @@ def scene(source: Any, *, key: Any = None, **options: Any) -> Scene:
     >>> c = viz.Camera((0.5, 0.5, 1), (0, 0, 1), 1, 2, 1)
     >>> m = v.observe(viz.view(c).integral("values", name="I"))
     >>> assert m.image("I").data[0, 0] == 2
+
+    Integrate a single SPH kernel through its full support along a camera ray.
+
+    >>> gas = {"pos": [[0, 0, 0]], "mass": [1], "rho": [1], "smooth": [1]}
+    >>> camera = viz.Camera((0, 0, 0), (0, 0, 1), 1, 4, 1)
+    >>> image = viz.scene(gas).sph().project(camera)
+    >>> np.testing.assert_allclose(image.data, 1.5 / np.pi)
+
+    Discovery
+    ---------
+    {"family":"measure/projection/sightlines","goal":"sph_camera","source":"gas",
+     "title":"Measure a finite SPH camera projection of gas particles",
+     "requires":["pos","mass","rho","smooth","camera"],
+     "checks":{"frame":"Unwrap periodic seams and use one physical frame for particles and camera.",
+               "kernel":"Use positive smoothing lengths h with cubic spline support 2h."},
+     "scope":"Use viz.scene(gas).sph().project(camera) for one map or observe(view) for several. Rays integrate clipped kernels without pixel area averaging or ordered emission."}
     """
     source = _select(source, key)
     if isinstance(source, Scene):

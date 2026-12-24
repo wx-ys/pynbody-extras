@@ -55,6 +55,11 @@ if peak.detected:
 | 一维 `r` | `beta`、`sigma_r`、`sigma_theta`、`sigma_phi` | 各球壳扣除均值，排除原点 |
 | 一维 `rxy` | `toomre_q_star`、`toomre_q_gas`、`toomre_q_rw` | 用当前选区的引力，各自取恒星、气体或两组分。气体需要 `cs` |
 
+比较速度前先确定引力模型。默认球对称模型只需位置和质量。`method="midplane"`
+采样盘面内指向中心的径向加速度分量，可指定物理 Plummer 软化长度。历史列
+`vcirc` 对加速度的模取方位平均，有 `smooth` 时用所选粒子的平滑长度软化。
+两种测力方式都依赖编译的引力求解器。请先对齐盘面、选齐引力源，再指定恒星或气体示踪组分。
+
 `r["toomre_q_star"]` 让整个选区参与引力，`r.star["toomre_q_star"]` 只计恒星引力。
 经典恒星 Q 用 3.36，气体 Q 用 π 和声速的质量加权均方根。双组分
 [薄盘近似](https://arxiv.org/pdf/1101.4519#page=4)的两项均采用 π，气体采用热支撑。

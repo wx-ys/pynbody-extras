@@ -61,15 +61,15 @@ a re-export can contribute to a different area's count.
 
 <!-- api-audit -->
 
-364 modules · 1438 export paths · 741 export records · 350 candidates · 38 unlisted · 1760 members
+367 modules · 1438 export paths · 741 export records · 351 candidates · 38 unlisted · 1760 members
 
 | Scope | Total | Exported | Missing | One line | Parameters | Returns | Attributes | Notes | Examples |
 |---|---|---|---|---|---|---|---|---|---|
-| `candidate` | 350 | 0 | 98 | 203 | 2 | 1 | 3 | 2 | 3 |
+| `candidate` | 351 | 0 | 98 | 204 | 2 | 1 | 3 | 2 | 3 |
 | `export` | 685 | 685 | 0 | 0 | 447 | 444 | 156 | 636 | 685 |
 | `member` | 1760 | 0 | 0 | 1422 | 113 | 111 | 0 | 90 | 146 |
 | `unlisted` | 38 | 0 | 4 | 26 | 2 | 2 | 0 | 0 | 0 |
-| **Σ** | 2833 | 685 | 102 | 1651 | 564 | 558 | 159 | 728 | 834 |
+| **Σ** | 2834 | 685 | 102 | 1652 | 564 | 558 | 159 | 728 | 834 |
 
 | Source area | Total | Exported | Missing | One line | Parameters | Returns | Attributes | Notes | Examples |
 |---|---|---|---|---|---|---|---|---|---|
@@ -87,8 +87,8 @@ a re-export can contribute to a different area's count.
 | `sublink` | 11 | 0 | 0 | 3 | 7 | 5 | 1 | 8 | 8 |
 | `transforms` | 11 | 4 | 0 | 6 | 4 | 4 | 0 | 4 | 4 |
 | `util` | 50 | 9 | 0 | 22 | 10 | 12 | 3 | 9 | 10 |
-| `viz` | 162 | 56 | 0 | 78 | 46 | 42 | 13 | 59 | 59 |
-| **Σ** | 2833 | 685 | 102 | 1651 | 564 | 558 | 159 | 728 | 834 |
+| `viz` | 163 | 56 | 0 | 79 | 46 | 42 | 13 | 59 | 59 |
+| **Σ** | 2834 | 685 | 102 | 1652 | 564 | 558 | 159 | 728 | 834 |
 
 | Role | Total | Exported | Missing | One line | Parameters | Returns | Attributes | Notes | Examples |
 |---|---|---|---|---|---|---|---|---|---|
@@ -98,7 +98,7 @@ a re-export can contribute to a different area's count.
 | `enum` | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 7 | 7 |
 | `exception` | 12 | 12 | 0 | 0 | 0 | 0 | 7 | 12 | 12 |
 | `filter` | 14 | 13 | 0 | 1 | 13 | 13 | 0 | 13 | 13 |
-| `function` | 501 | 267 | 61 | 135 | 247 | 249 | 0 | 244 | 268 |
+| `function` | 502 | 267 | 61 | 136 | 247 | 249 | 0 | 244 | 268 |
 | `interface` | 26 | 23 | 1 | 2 | 4 | 9 | 2 | 16 | 23 |
 | `measurement` | 75 | 74 | 0 | 1 | 69 | 74 | 0 | 74 | 74 |
 | `method` | 1434 | 0 | 0 | 1133 | 113 | 101 | 0 | 73 | 123 |
@@ -109,7 +109,7 @@ a re-export can contribute to a different area's count.
 | `record` | 183 | 127 | 11 | 42 | 7 | 6 | 114 | 121 | 128 |
 | `result` | 17 | 17 | 0 | 0 | 0 | 0 | 15 | 16 | 17 |
 | `transform` | 6 | 6 | 0 | 0 | 6 | 5 | 0 | 6 | 6 |
-| **Σ** | 2833 | 685 | 102 | 1651 | 564 | 558 | 159 | 728 | 834 |
+| **Σ** | 2834 | 685 | 102 | 1652 | 564 | 558 | 159 | 728 | 834 |
 
 ### Distinct definitions with a shared export name
 

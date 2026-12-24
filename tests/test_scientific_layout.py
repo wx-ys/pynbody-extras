@@ -64,6 +64,25 @@ def test_tracking_does_not_load_a_catalogue_measurement_for_box_conversion(graph
     assert not any(t.endswith(".environment") for t in graph[track])
 
 
+def test_stellar_axes_do_not_depend_on_gas_calculators(graph):
+    for module in ("stellar.photometry", "stellar.chemistry"):
+        dependencies = graph[f"{PROPERTIES}.{module}"]
+        assert f"{PROPERTIES}._axes" in dependencies
+        assert f"{PROPERTIES}.gas.star_formation" not in dependencies
+
+
+def test_particle_fields_and_sph_geometry_are_independent_of_calculators(graph):
+    radial = f"{BINS}._measurements._radial"
+    consumers = {m for m, targets in graph.items() if m.startswith(PROPERTIES + ".") and radial in targets}
+    assert consumers == {f"{PROPERTIES}.{m}" for m in ("structure.shape", "structure.spin", "observing.spectroscopy")}
+    rays = "pynbodyext.util._sph_chords"
+    assert rays in graph["pynbodyext.viz.sph_camera"]
+    assert rays in graph[f"{PROPERTIES}.observing.sightlines"]
+    assert f"{PROPERTIES}.observing.sightlines" not in graph["pynbodyext.viz.sph_camera"]
+    for shared in (rays, "pynbodyext.util._particle_fields"):
+        assert not any(dep.startswith((PROPERTIES, BINS, "pynbodyext.viz")) for dep in graph[shared])
+
+
 def test_projection_geometry_is_independent_of_gas_physics(graph):
     gas = f"{BINS}._measurements._gas_maps"
     geometry = f"{BINS}._projection"

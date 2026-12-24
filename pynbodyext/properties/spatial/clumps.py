@@ -9,7 +9,6 @@ from pynbody.snapshot import SimSnap
 from scipy.spatial import cKDTree
 
 from pynbodyext.calculate import CalcRuntime, ImageClumps as _ImageClumpsPost, Param, PostprocessorBase, PropertyBase
-from pynbodyext.calculate.bins._measurements._radial import _real_scalar
 from pynbodyext.calculate.params import RuntimeValueResolver, resolve_value_for
 from pynbodyext.filters.filt import ValueLike
 from pynbodyext.properties._axes import freeze_axis
@@ -18,6 +17,7 @@ from pynbodyext.properties._neighbourhood import coordinates
 from pynbodyext.properties.observing.observables import gas_projection_image
 from pynbodyext.properties.structure.binding import SelfBinding
 from pynbodyext.util._integers import check_integer
+from pynbodyext.util._particle_fields import _real_scalar
 from pynbodyext.util.arrays import increasing_edges as _boundaries
 from pynbodyext.util.deps import _native_symbol
 

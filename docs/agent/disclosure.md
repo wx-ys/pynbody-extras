@@ -47,7 +47,8 @@ and its name are equivalent. The five actions above are independent of depth.
 from pynbodyext import disclose
 
 page = disclose("api")                                  # 12 names, roles and summaries
-public = disclose("api", compact=True, limit=None)        # 675 classes and functions
+public = disclose("api", compact=True, limit=None)
+print(len(public))
 all_tools = disclose("api", role="all", compact=True, limit=None)
 gas = disclose("measure/gas", listing=True)
 flux = disclose("measure/gas/flows", compact=True)
@@ -60,7 +61,7 @@ assert flux[name] == public[name] == disclose(name)["summary"]
 
 An unfiltered API listing selects public classes and functions. `class` covers all class roles.
 Use `function`, a specific role such as `postprocessor`, or `method`, `property` or `member`
-to narrow the selection. `all` adds the 1,739 audited member definitions, including inherited
+to narrow the selection. `all` adds audited member definitions, including inherited
 definitions counted once. Use `listing=True` to flatten a branch. A role or compact mode
 also selects this view. Compact results map qualified names to L1 summaries or L0 roles.
 Use any key as a path. Inspect `Aliases` before importing. A definition without a public
@@ -94,6 +95,17 @@ extension = disclose(entry, level=5)
 output = disclose(path, section="Output")["content"]
 workflow = disclose("measure/gas", section="Workflow")["content"]
 ```
+
+Try `disclose(query="half mass radius", routes=True, limit=3)` and open the
+candidate's `level=2` requirements before choosing an estimator. Route search also
+recognises a small Chinese vocabulary. The returned catalogue stays in English.
+
+| Question | Chinese term | Entry and first decision |
+| --- | --- | --- |
+| Half mass radius | 恒星半质量半径 | `ParamContain` with the same selection as the total mass. Choose 3D or projected radius and a percentile method. |
+| Rotation support | 旋转支撑 | `KappaRot` for the ratio of energies. Set the centre, velocity zero and rotation axis first. |
+| Gas mass flux | 气体质量流率 | `RadialMassFlux` for a spherical shell. Check the sign convention and shell thickness. |
+| SPH camera | SPH 相机 | `viz.scene(gas).sph()` for finite rays through smoothing kernels. Specify the camera and smoothing length. |
 
 Use short English terms with `routes=True` to rank candidates by quantity, input type
 and prerequisites. Ordinary `query` searches names, summaries and keywords.

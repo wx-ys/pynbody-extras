@@ -97,6 +97,12 @@ recombine pixels.
 
 ### When to repeat a measurement
 
+- Supply explicit `edges`, `lows` and `highs` in the current coordinate units on every axis.
+  For a field in kpc, use `edges=[0, 1.5]`. To convert a range automatically,
+  use `Bin1D("r", 0, "1500 pc", 1)`. Check the original units before reusing earlier
+  results. If the explicit boundaries had a different scale, correct the recipe
+  and repeat the measurement from particles. Archives cannot restore membership.
+
 - Anonymous array weights now have their own archive keys. Recompute if the content or units
   change or if earlier weighted statistics were saved under an unweighted key. Each explicit
   array query scans its weights. A named particle field can simplify repeated queries.

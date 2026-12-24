@@ -23,7 +23,8 @@ file, so a halo is matched by its particles and not only by a catalogue number
 that a re-run halo finder may reuse.
 
 What the identity cannot see, and therefore makes session-only: a snapshot with no
-file (``pynbody.new``), and a snapshot with a pynbody transformation still applied
+file (``pynbody.new``), a partial file load without an explicit logical loader,
+and a snapshot with a pynbody transformation still applied
 (``sim.translate``, ``analysis.center``, a rotation) — its positions are no longer
 the file's.  Apply such transformations inside the calculator graph instead
 (``ShiftPosTo``, ``AlignVec`` …), where they are part of the calculator signature.
@@ -39,6 +40,7 @@ from typing import Any, Protocol, TypeAlias
 import numpy as np
 
 from pynbodyext.calculate.interfaces import SESSION_TAG, STABLE_TAG, is_stable_sim_identity
+from pynbodyext.calculate.result._encoding import _session_token
 
 __all__ = [
     "SimIdentity",
@@ -80,9 +82,9 @@ SimIdentity: TypeAlias = tuple[Any, ...]
 def id_based_sim_identity(sim: Any) -> tuple[Any, ...]:
     """Default provider: the object's in-process ``id``.
 
-    Unique within a process and free to compute, so it is right for the transient
-    per-run cache; tagged :data:`SESSION_TAG` because it means nothing after a
-    reload.
+    The address distinguishes live objects in the transient per-run cache.
+    Partial snapshots and their views get a non-recycled lifetime token.
+    Either identity expires across sessions.
 
     Examples
     --------
@@ -93,6 +95,10 @@ def id_based_sim_identity(sim: Any) -> tuple[Any, ...]:
     >>> first, second = pynbody.new(1), pynbody.new(1)
     >>> assert id_based_sim_identity(first) != id_based_sim_identity(second)
     """
+    if _unaddressed_partial(getattr(sim, "ancestor", sim), ()):
+        # A partial view can die while its in-memory result survives. A new
+        # view with the same Python address must not inherit its samples.
+        return (SESSION_TAG, "partial", _session_token(sim))
     return (SESSION_TAG, id(sim))
 
 
@@ -127,7 +133,7 @@ def snapshot_identity(sim: Any) -> tuple[Any, ...]:
     """Stable provider for pynbody snapshots: file path, plus halo or particle subset.
 
     Falls back to :func:`id_based_sim_identity` (a session-only identity) for a
-    snapshot without a file or with a pynbody transformation applied; see the
+    snapshot without a file, a partial load or an active transformation. See the
     module documentation.
 
     Examples
@@ -151,8 +157,50 @@ def snapshot_identity(sim: Any) -> tuple[Any, ...]:
     return _snapshot_view_identity(sim, ancestor, (STABLE_TAG, path))
 
 
+def _unaddressed_partial(root: Any, signature: SimIdentity) -> bool:
+    """Partial root indices require a logical loader that reproduces that particle space."""
+    partial = (
+        getattr(root, "partial_load", False)
+        or getattr(root, "incomplete_file_set", False)
+        or getattr(getattr(root, "_load_control", None), "_ids", None) is not None
+    )
+    return bool(partial) and not (
+        len(signature) >= 7
+        and signature[:2] == (STABLE_TAG, "pynbodyext.logical-snapshot/v1")
+        and signature[6] != "default"
+    )
+
+
+def _effective_identity(sim: Any, provider: SimIdentityProvider) -> SimIdentity:
+    """Apply the same partial-load policy to caller-provided identities as to built-in ones."""
+    signature = tuple(provider(sim))
+    if _unaddressed_partial(getattr(sim, "ancestor", sim), signature):
+        return id_based_sim_identity(sim)
+    return signature
+
+
+def _pinned_provider(source: Any, signature: SimIdentity, provider: SimIdentityProvider) -> SimIdentityProvider:
+    """Keep an input and its root at the same revision throughout a run or sample row."""
+    root = getattr(source, "ancestor", source)
+    root_signature: SimIdentity | None = None
+
+    def pinned(sim: Any) -> SimIdentity:
+        nonlocal root_signature
+        if sim is source:
+            return signature
+        if sim is root:
+            if root_signature is None:
+                root_signature = _effective_identity(root, provider)
+            return root_signature
+        return provider(sim)
+
+    return pinned
+
+
 def _snapshot_view_identity(sim: Any, ancestor: Any, base: tuple[Any, ...]) -> tuple[Any, ...]:
     """Append the existing halo/subset address to a path or logical root identity."""
+    if _unaddressed_partial(ancestor, base):
+        return id_based_sim_identity(sim)
     if sim is ancestor:
         return base
 

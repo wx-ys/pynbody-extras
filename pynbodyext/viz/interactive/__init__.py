@@ -12,19 +12,17 @@ from typing import Any, Literal
 
 import numpy as np
 
-from pynbodyext.calculate import Observation, View, VolumeData
+from pynbodyext.calculate import Observation, View
 from pynbodyext.calculate.store import RecordRef
 from pynbodyext.calculate.study.table import SavedResultRef
 from pynbodyext.imaging.image import ImageData  # noqa: TC001 - public annotations
-from pynbodyext.imaging.volume import Camera, CameraPath, JointScene, VoronoiVolume
+from pynbodyext.imaging.volume import Camera, CameraPath
 from pynbodyext.imaging.volume.multiband import _number
 from pynbodyext.util._integers import as_integer
 from pynbodyext.viz.colors import color_limits
 from pynbodyext.viz.diagnostics import RayProfile, ray_profile
 from pynbodyext.viz.effects import hdr_rgb, surface_rgb
-from pynbodyext.viz.leaves import LeafVolume
 from pynbodyext.viz.scenes import Scene, scene
-from pynbodyext.viz.sph_camera import _SPHVolume
 from pynbodyext.viz.storage import load
 
 from . import _navigation as nav
@@ -188,12 +186,7 @@ class Explorer:
         Empty rays keep the pose. For overlapping SPH kernels give an
         explicit depth in kpc from the near endpoint.
         """
-        if (
-            isinstance(self._scene._backend, _SPHVolume)
-            and depth is None
-            and method == "peak_density"
-            and threshold is None
-        ):
+        if self._scene._overlapping_kernels and depth is None and method == "peak_density" and threshold is None:
             warnings.warn(
                 "Overlapping SPH kernels have no unique peak segment. Use focus(pixel, depth=...) in kpc.",
                 RuntimeWarning,
@@ -565,10 +558,7 @@ def explore(
         ref = source if isinstance(source, SavedResultRef) else SavedResultRef(db.database_id, source)
         source = load(db, ref)
     measured = scene(source)
-    if isinstance(measured._backend, _SPHVolume):
-        measured._backend.validate(view)
-    elif not isinstance(measured._backend, (VolumeData, VoronoiVolume, JointScene, LeafVolume)):
-        raise TypeError("Supply a measured volume, mesh or SPH scene. An image alone cannot be rotated.")
+    measured._check_exploration(view)
     return Explorer(
         measured, state, preview_size=preview_size, fps=fps, backend=backend, ref=ref, focus_field=focus_field
     )

@@ -48,6 +48,12 @@ Bare lengths are kpc. Give edges in the same order as the input dimensions. Supp
 
 The camera looks through four cells of unit depth with densities 1, 2, 3 and 4. Each pixel has column density 10 Msol/kpc². The weighted mean uses density times path length. `obs.image("rho_coverage")` measures the valid path fraction for that field. `obs.coverage` and `obs.transmittance` describe the optional render. Scientific projections are independent of RGB opacity. `obs.band("R")` is linear. Stretch only for display. `viz.View.from_dict(request.to_dict())` restores the settings, including the camera and transfer function.
 
+Use `viz.panels(obs, fields=["column", "R"])` to display the measured column
+beside a linear band. The same selection works with `viz.partition` and a
+tile window containing both outputs. Without `fields`, the figure shows
+the scientific maps if available, otherwise the bands. For a shared name,
+the map takes priority. Use `obs.band("R")` to select that band explicitly.
+
 ## Query distributions along a ray
 
 The direct `project` entry points accept the same reduction names and aliases.

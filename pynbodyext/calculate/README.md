@@ -44,6 +44,38 @@ includes the root and visits a shared child under each parent.
 | Reuse a result or retrieve a saved version | [ResultStore](store/README.md) |
 | Compare objects and measurements | [SampleTable](sample.py) or [StudyTable](study/table.py) |
 
+## Compare masses across snapshots
+
+Use `SampleTable` for loaded snapshots with mass units. The same calculator can
+measure each snapshot in its native units. Choose one target before comparing
+the numbers. A column with mixed units requires an explicit target.
+
+```python
+from pynbodyext.calculate import SampleTable
+from pynbodyext.properties import ParamSum
+
+sample = SampleTable({"M": ParamSum("mass")}).compute([sim])
+masses = sample.column("M", units="Msol")
+rows = sample.to_records(units={"M": "Msol"})
+```
+
+Pass the same mapping to `to_dataframe` when using pandas. Masked scalar
+measurements appear as NaN in numeric sample columns and `None` in records.
+Use a [Database study](../../docs/database.md) to pin versions and inspect each
+cell's status. Its `table.column("M", units="Msol")` preserves the mask even
+when the calculation succeeded. A measured NaN remains unmasked.
+
+Convert quantities that depend on `a` or `h` while each snapshot is attached.
+A detached table stores units but may lack the corresponding conversion context.
+For offline comparisons, save a measurement already converted to physical units.
+
+Loading only selected particles with `take=` gives the root and its views
+session identities. For persistent reuse, register a logical snapshot with a
+dedicated loader that reproduces the same particles in the same order. If a
+previous version cached a partial result under a complete file's path, rerun
+the affected measurements on the complete snapshot with `mode="refresh"`
+for Database or `reuse=False` for a result store.
+
 ## From recipe to result
 
 - [nodes](nodes/) defines calculators and composition rules. [params/fields.py](params/fields.py) declares parameters and [params/resolution.py](params/resolution.py) resolves their dependencies.

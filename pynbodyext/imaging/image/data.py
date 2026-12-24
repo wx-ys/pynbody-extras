@@ -62,7 +62,7 @@ from pynbodyext.imaging import _display
 from pynbodyext.util._type import ImageWidth  # noqa: TC001 - public annotations
 from pynbodyext.util.arrays import grid_context, physical_quantity, scalar_in_units, unit_label_for_storage
 
-from ._arrays import bin_centers, edges_are_uniform, pixel_width, resolve_edges, shape_hint
+from ._arrays import _pixels, bin_centers, edges_are_uniform, pixel_width, resolve_edges, shape_hint
 from ._units import _unit_text
 from .ops import OPERATIONS, ImageDataView, ImageOp, ImageOps, OpRegistrar, ProcessOps, register_ops
 
@@ -156,7 +156,7 @@ class ImageData:
     conversion_context: dict[str, float] = field(default_factory=dict, kw_only=True)
 
     def __post_init__(self) -> None:
-        array = np.asarray(self.data)
+        array = _pixels(self.data)
         if array.ndim != 2:
             raise ValueError(f"ImageData expects a 2-D array, got shape {array.shape}.")
         object.__setattr__(self, "data", array)
@@ -341,7 +341,7 @@ class ImageData:
         """
         recorded = {key: value for key, value in (params or {}).items() if value is not None}
         overrides.setdefault("ops", (*self.ops, ImageOp(op_name, recorded)))
-        return replace(self, data=np.asarray(data), **overrides)
+        return replace(self, data=np.asanyarray(data), **overrides)
 
     def with_data(self, data: ArrayLike, **overrides: Any) -> ImageData:
         """Return a copy with new values, keeping (or overriding) the metadata.
@@ -376,7 +376,7 @@ class ImageData:
         and friends) are the same idea with the operation recorded; use this one when
         the values come from somewhere else.
         """
-        replacement = np.asarray(data)
+        replacement = np.asanyarray(data)
         if replacement.shape != self.shape:
             raise ValueError(shape_hint(self.shape, replacement.shape, name="data"))
         return replace(self, data=replacement, **overrides)
@@ -832,7 +832,7 @@ def as_image(value: MapLike) -> ImageData:
         return value
     if getattr(value, "bins", None) is not None and hasattr(value, "grid"):
         return ImageData.from_bins_array(cast("BinsArray", value))
-    array = np.asarray(value)
+    array = np.asanyarray(value)
     if array.ndim != 2:
         raise TypeError(
             f"as_image expects an ImageData, a binned array or a 2-D array, got {type(value).__name__} "

@@ -4,13 +4,17 @@ Some basic properties that are commonly used as building blocks for more complex
 
 from __future__ import annotations
 
-from typing import Any
+from decimal import Decimal
+from math import nextafter
+from typing import Any, Literal
 
 import numpy as np
 from pynbody.array import SimArray
 
 from pynbodyext.calculate import Param, PropertyBase
+from pynbodyext.calculate.bins._weighted_quantiles import grouped_percentiles
 from pynbodyext.filters.filt import Annulus, BandPass, ValueLike
+from pynbodyext.util.arrays import has_negative_weight
 
 __all__ = ["PropertyBase", "ParamSum", "ParamContain", "VolumeDensity", "SurfaceDensity", "RadiusAtSurfaceDensity"]
 
@@ -24,9 +28,19 @@ def _normalize_frac(frac: Any) -> tuple[np.ndarray, bool]:
     return frac_array, frac_array.size == 1 and isinstance(frac, (int, float, np.floating))
 
 
+def _percentage(fraction: float) -> float:
+    """Keep decimal mass fractions on the same jump as the matching bin query."""
+    # 0.07 * 100 rounds above 7. Convert only the requested levels, never the particles.
+    level = float(Decimal(str(fraction)) * 100)
+    # Conversely, nextafter(0.35, 1) can round back to exactly 35 percent.
+    if float(Decimal(str(level)) / 100) < fraction:
+        return nextafter(level, 100.0)
+    return level
+
+
 @PropertyBase.dataclass
 class ParamContain(PropertyBase[SimArray]):
-    """Interpolate a sorted field at one or more cumulative weight fractions.
+    """Measure an enclosed fraction such as the stellar half-mass radius.
 
     Parameters
     ----------
@@ -37,17 +51,21 @@ class ParamContain(PropertyBase[SimArray]):
         and 1.  Calculator-valued fractions are resolved at run time.
     parameter : str, default: "mass"
         Weight field used for the cumulative sum.
+    method : {"legacy", "inverted_cdf"}, keyword-only, default "legacy"
+        Historical shifted interpolation or the first sampled coordinate
+        at which the full cumulative weight reaches the requested fraction.
 
     Returns
     -------
     SimArray
-        ``.run(sim).value`` returns the interpolated key in its original units,
+        ``.run(sim).value`` returns the measured key in its original units,
         scalar or in requested fraction order.
 
     Raises
     ------
     ValueError
-        If the total weight is not positive, so there is no fraction to locate.
+        For an unknown method, negative weights or insufficient weight beyond
+        the first point in legacy mode.
 
     See Also
     --------
@@ -55,10 +73,17 @@ class ParamContain(PropertyBase[SimArray]):
 
     Notes
     -----
-    Sort by cal_key and form cumulative weights C. Interpolate the key
+    Centre the sample and select the intended particles first. Use r for
+    spherical radii and rxy for radii projected onto the current xy plane.
+    With method="inverted_cdf", ignore nonfinite pairs and zero weights.
+    Each fraction returns NaN when no positive weight remains.
+    Tied radii enter together, as in the binned r.icdf50@mass query.
+
+    The legacy method sorts by cal_key, forms cumulative weights C and interpolates the key
     against (C - C_first)/(C_last - C_first). This places the innermost
     sample at zero and removes its weight from the normalization. Supply
     nonnegative weights and positive weight beyond that first sample.
+    The first weight can depend on input order when radii tie.
     An empty selection triggers a warning followed by IndexError.
 
     Examples
@@ -69,6 +94,8 @@ class ParamContain(PropertyBase[SimArray]):
     >>> import numpy as np
     >>> radius = ParamContain(0.5)(stars)
     >>> assert np.isclose(radius.in_units("kpc"), 2)
+    >>> discrete = ParamContain(0.5, method="inverted_cdf")(stars)
+    >>> assert np.isclose(discrete.in_units("kpc"), 1)
     """
 
     signature_name = "pynbodyext.properties.ParamContain"
@@ -76,22 +103,37 @@ class ParamContain(PropertyBase[SimArray]):
     frac: Param[float] = Param(default=0.5)
     cal_key: str = "r"
     parameter: str = "mass"
+    method: Literal["legacy", "inverted_cdf"] = Param.static(default="legacy", kw_only=True)
+
+    def __post_init__(self) -> None:
+        if self.method not in ("legacy", "inverted_cdf"):
+            raise ValueError("Choose method='legacy' or 'inverted_cdf'.")
 
     def calculate(self, sim, params=None):
-        """Interpolate the sorted key field at the requested normalized cumulative weight fractions."""
+        """Locate all requested fractions with one shared ordering of the particles."""
         frac = params.frac
         frac_array, frac_is_scalar = _normalize_frac(frac)
         key = sim[params.cal_key]
         weight = sim[params.parameter]
-        order = np.argsort(np.asarray(key))
-        key_sorted = np.asarray(key)[order]
-        weight_sorted = np.asarray(weight)[order]
-        cumulative = np.cumsum(weight_sorted)
-        denom = float(cumulative[-1] - cumulative[0])
-        if denom <= 0.0:
-            raise ValueError(f"Non-positive total {params.parameter!r}; cannot compute containment radius.")
-        cumulative = (cumulative - cumulative[0]) / denom
-        values = np.interp(frac_array, cumulative, key_sorted)
+        x, w = np.asarray(key), np.asarray(weight)
+        if x.shape != (len(sim),) or w.shape != x.shape:
+            raise ValueError("Expected one scalar coordinate and weight per particle.")
+        if has_negative_weight(w):
+            raise ValueError("Weight values must be nonnegative.")
+        if params.method == "inverted_cdf":
+            valid = np.isfinite(x) & np.isfinite(w) & (w > 0)
+            groups = np.zeros(np.count_nonzero(valid), dtype=np.intp)
+            levels = [(_percentage(float(f)), True) for f in frac_array]
+            columns = grouped_percentiles(x[valid], groups, w[valid].astype(float), 1, levels)
+            values = np.array([column[0] for column in columns])
+        else:
+            order = np.argsort(x)
+            cumulative = np.cumsum(w[order])
+            denom = float(cumulative[-1] - cumulative[0])
+            if denom <= 0.0:
+                raise ValueError(f"Non-positive total {params.parameter!r}; cannot compute containment radius.")
+            cumulative = (cumulative - cumulative[0]) / denom
+            values = np.interp(frac_array, cumulative, x[order])
         result: float | np.ndarray = float(values[0]) if frac_is_scalar else values
         contained = SimArray(result)
         if hasattr(key, "units"):
@@ -240,6 +282,7 @@ class SurfaceDensity(PropertyBase[SimArray]):
     """
 
     signature_name = "pynbodyext.properties.SurfaceDensity"
+    signature_version = 1
 
     rmax: Param[ValueLike] = Param(field_name="pos")
     rmin: Param[ValueLike] = Param(default=0.0, field_name="pos")
@@ -247,11 +290,18 @@ class SurfaceDensity(PropertyBase[SimArray]):
 
     def calculate_with_params(self, sim, params=None):
         """Divide the selected field sum by the area of the specified cylindrical annulus."""
-        selector = BandPass("rxy", params["rmin"], params["rmax"])
+        inner, outer = params["rmin"], params["rmax"]
+        if not 0 <= inner < outer < np.inf:
+            raise ValueError("Annulus bounds must be finite and satisfy 0 <= rmin < rmax.")
+        # The parameters and area use position units. The cached rxy field
+        # can have been converted independently since it was derived.
+        length = sim["pos"].units
+        scale = length.ratio(sim["rxy"].units, **sim.conversion_context())
+        selector = BandPass("rxy", inner * scale, outer * scale)
         param_sum = sim[selector][self.parameter].sum()
-        area = np.pi * (params["rmax"] ** 2 - params["rmin"] ** 2)
+        area = np.pi * (outer - inner) * (outer + inner)
         den = param_sum / area
-        den.units = sim[self.parameter].units / sim["pos"].units ** 2
+        den.units = sim[self.parameter].units / length**2
         den.sim = sim.ancestor
         return den
 

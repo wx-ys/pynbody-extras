@@ -983,6 +983,7 @@ class Database:
     def run_calculator(self, calculator: Any, source: Any, *, options: Any, mode: str) -> Any:
         """Coordinate lookup before IO, then delegate calculation to EvalEngine."""
         self._check()
+        calculator._validate_recipe()
         if mode != "manual":
             self._check_write()
         if isinstance(source, Input):

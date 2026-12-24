@@ -16,9 +16,9 @@ from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import Measurement, Param, PropertyBase
 from pynbodyext.calculate.bins._measurements._dynamics import _project
-from pynbodyext.calculate.bins._measurements._radial import _physical, _real_scalar, gas_scalar
 from pynbodyext.calculate.params.fields import record_init_value
 from pynbodyext.util._integers import check_integer
+from pynbodyext.util._particle_fields import _physical, _real_scalar, gas_scalar
 
 __all__ = ["DehnenBar", "DehnenResult"]
 

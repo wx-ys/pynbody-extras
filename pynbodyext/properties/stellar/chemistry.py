@@ -7,11 +7,10 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import CalcRuntime, Param, PropertyBase
-from pynbodyext.calculate.bins._measurements._radial import _ratio
-from pynbodyext.calculate.params import RuntimeValueResolver, resolve_value_for
-from pynbodyext.properties._axes import freeze_axis
+from pynbodyext.calculate.bins.formation import _check_names, _population
+from pynbodyext.properties._axes import _resolve_sequence, freeze_axis, stellar_axis
 from pynbodyext.properties._gas import gas_scalar
-from pynbodyext.properties.gas.star_formation import _axis, _check_names, _population
+from pynbodyext.util._particle_fields import _ratio
 
 from .abundance import _ATOMIC_MASSES
 
@@ -174,15 +173,13 @@ class ChemicalEvolution(PropertyBase[dict[str, Any]]):
         """Resolve individual age boundaries in Gyr and radial boundaries in kpc."""
         values = super().resolve_params(runtime)
         for name, target in (("age_edges", "Gyr"), ("radial_edges", "kpc")):
-            if isinstance(values[name], (list, tuple)):
-                resolver = RuntimeValueResolver(runtime.ctx, runtime.input, ("init", name))
-                values[name] = [resolve_value_for(resolver, edge, target_units=target) for edge in values[name]]
+            _resolve_sequence(runtime, values, name, target)
         return values
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
         """Compute radial element budgets and abundance gradients with optional stellar age bins."""
         pop = sim.star if params.family == "star" else sim.gas
-        radial = _axis("radial_edges", params.radial_edges)
+        radial = stellar_axis("radial_edges", params.radial_edges)
         coordinate = "rxy" if params.cylindrical else "r"
         radius = np.asarray(pop[coordinate].in_units("kpc"), dtype=float) if len(pop) else np.empty(0)
         if not np.isfinite(radius).all():
@@ -190,7 +187,7 @@ class ChemicalEvolution(PropertyBase[dict[str, Any]]):
         ring, inside = radial.assign(radius)
         result: dict[str, Any] = {"radial_edges": SimArray(radial.edges, "kpc")}
         if params.age_edges is not None:
-            age = _axis("age_edges", params.age_edges)
+            age = stellar_axis("age_edges", params.age_edges)
             now, birth, mass = _population(pop, params)
             inside &= birth >= 0
             # Compare in formation time. Subtracting two late cosmic times

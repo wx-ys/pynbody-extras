@@ -19,6 +19,7 @@ import numpy as np
 from pynbody import units as pynbody_units
 
 from pynbodyext._sublink_io import validate_key
+from pynbodyext.calculate.result._columns import project_column
 from pynbodyext.calculate.result.result import ErrorInfo
 from pynbodyext.calculate.result.signature import CalculatorSignature  # noqa: TC001 - runtime table annotations
 from pynbodyext.calculate.store.base import RecordRef  # noqa: TC001 - runtime receipt annotation
@@ -99,6 +100,20 @@ def _portable(encoded: Any) -> None:
             _portable(item)
 
 
+def _copy_value(value: Any) -> Any:
+    """NumPy's masked-array deepcopy loses the units of an underlying SimArray."""
+    if np.ma.isMaskedArray(value) and pynbody_units.has_units(value.data):
+        fill = value.fill_value
+        return np.ma.array(
+            deepcopy(value.data),
+            mask=deepcopy(np.ma.getmask(value)),
+            fill_value=None if np.array_equal(fill, np.ma.default_fill_value(value)) else deepcopy(fill),
+            hard_mask=value.hardmask,
+            copy=False,
+        )
+    return deepcopy(value)
+
+
 @dataclass(frozen=True, slots=True, eq=False)
 class StudyCell:
     """One coordinate; successful None is distinct from an absent value."""
@@ -113,7 +128,7 @@ class StudyCell:
     recovery_ref: SavedResultRef | None = None
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "_value", deepcopy(self._value))
+        object.__setattr__(self, "_value", _copy_value(self._value))
         object.__setattr__(self, "_error", deepcopy(self._error))
 
     @property
@@ -126,7 +141,7 @@ class StudyCell:
         """Copy the successful cell value or raise ValueError if the cell did not succeed."""
         if not self.has_value:
             raise ValueError(f"Study cell has no value (status={self.status})")
-        return deepcopy(self._value)
+        return _copy_value(self._value)
 
     @property
     def error(self) -> ErrorInfo | None:
@@ -438,30 +453,23 @@ class StudyTable:
         )
 
     def column(self, label: str, *, units: str | None = None) -> np.ma.MaskedArray:
-        """Extract numeric scalars, masking cells whose status is not succeeded."""
+        """Extract numeric scalars, masking failed, absent and scientifically masked values."""
         if label not in self._definition._labels:
             raise KeyError(label)
         cells = [self._cells[key, label] for key in self._rows]
-        values = [cell.value for cell in cells if cell.has_value]
-        if any(np.ndim(value) != 0 or np.asarray(value).dtype.kind not in "biufc" for value in values):
+        values = [cell.value if cell.has_value else None for cell in cells]
+        if any(
+            cell.has_value and (value is None or np.ndim(value) != 0 or np.asarray(value).dtype.kind not in "biufc")
+            for cell, value in zip(cells, values, strict=True)
+        ):
             raise ValueError("Study column requires numeric scalar values")
-        unit_labels = {str(unit) for value in values if pynbody_units.has_units(value) for unit in (value.units,)}
-        if unit_labels and any(not pynbody_units.has_units(value) for value in values):
-            raise ValueError("cannot mix unitless and unit-bearing values")
-        if units is None and len(unit_labels) > 1:
-            raise ValueError("mixed units require an explicit target unit")
-        if units is not None:
-            if values and not unit_labels:
-                raise ValueError("cannot convert unitless Study values")
-            try:
-                values = [value.in_units(units) for value in values]
-            except pynbody_units.UnitsException as exc:
-                raise ValueError(f"incompatible Study column units: {units}") from exc
-        mask = np.array([not cell.has_value for cell in cells], dtype=bool)
-        data = np.zeros(len(cells), dtype=np.asarray(values).dtype)
-        data[~mask] = values
+        values, unit = project_column(values, label, units)
+        mask = np.array([value is None for value in values], dtype=bool)
+        observed = np.asarray([value for value in values if value is not None])
+        data = np.zeros(len(cells), dtype=observed.dtype)
+        data[~mask] = observed
         projected: Any = np.ma.array(data, mask=mask)
-        projected.units = pynbody_units.Unit(units or next(iter(unit_labels))) if units or unit_labels else None
+        projected.units = pynbody_units.Unit(unit) if unit is not None else None
         return projected
 
     def to_dataframe(
@@ -485,17 +493,12 @@ class StudyTable:
                     for value, missing in zip(projected.data, np.ma.getmaskarray(projected), strict=True)
                 ]
             else:
-                data[label] = [cell.value if cell.has_value else None for cell in cells]
-                unit_labels = {
-                    str(value.units) for value in data[label] if value is not None and pynbody_units.has_units(value)
-                }
-                successful_values = [value for value, cell in zip(data[label], cells, strict=True) if cell.has_value]
-                if unit_labels and any(not pynbody_units.has_units(value) for value in successful_values):
+                values = [cell.value if cell.has_value else None for cell in cells]
+                data[label], unit = project_column(values, label)
+                if unit and any(cell.has_value and value is None for cell, value in zip(cells, values, strict=True)):
                     raise ValueError(f"column {label!r} mixes unitless and unit-bearing values")
-                if len(unit_labels) > 1:
-                    raise ValueError(f"mixed units in {label!r} require an explicit target unit")
-                if unit_labels:
-                    column_units[label] = next(iter(unit_labels))
+                if unit:
+                    column_units[label] = unit
             if include_status:
                 if f"{label}.status" in labels:
                     raise ValueError("status column name collides with a Study column")

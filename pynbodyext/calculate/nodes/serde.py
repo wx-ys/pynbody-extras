@@ -34,6 +34,8 @@ from pynbodyext.calculate.result._encoding import (
 from pynbodyext.calculate.result.enums import BuiltinKinds, RevertPolicy
 from pynbodyext.calculate.result.signature import CalculatorSignature, _Decoder, _pipeline_output_values
 
+from .parameter_state import _validation_encodings
+
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
@@ -312,6 +314,13 @@ def encode_calculator(
     if not _is_calculator(calculator):
         raise TypeError(f"expected CalculatorBase, got {type(calculator)!r}")
 
+    memo = _validation_encodings.get()
+    if memo is not None:
+        previous = memo.get((id(calculator), inline_array_bytes))
+        if previous is not None:
+            _, item = previous
+            return item.value, item.constructible, item.paths, item.unstable
+
     encoded = _encode_special(calculator, path, inline_array_bytes)
     if encoded is None:
         if is_dataclass(calculator):
@@ -332,6 +341,9 @@ def encode_calculator(
         scope_e = _encode_scope(scope_spec, f"{path}.scope", inline_array_bytes)
         encoded = _merge_encoded({"node": "scoped", "base": encoded.value, "scope": scope_e.value}, [encoded, scope_e])
 
+    if memo is not None:
+        # Keep temporary nodes returned by custom hooks alive for this check.
+        memo[id(calculator), inline_array_bytes] = calculator, encoded
     return encoded.value, encoded.constructible, encoded.paths, encoded.unstable
 
 

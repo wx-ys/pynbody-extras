@@ -34,6 +34,14 @@ moments, axes = result.value["frame"]
 
 [参考系、单位与束缚判据](../../docs/galaxy_diagnostics.zh-CN.md) · [盘动力学与空间场](../../docs/fields_and_dynamics.zh-CN.md)
 
+`KappaRot` 计算旋转动能之和与总动能之比，`KappaRotMean` 对每颗粒子的动能占比取等权平均。
+二者都将 `vcxy²` 与 `ke` 换算到相同单位。`SurfaceDensity` 把裸数边界视为位置单位，
+再按 `rxy` 的单位筛选粒子，环带两端均不包含。这三个配方的签名版本已升至 1。
+若旧测量中相关字段使用了不同的单位比例，请重新测量。
+
+单条 `Sightline` 和有限射线 SPH 相机共用样条积分，在射线两端分别裁剪。
+`Sightline` 的签名已升至版本 1，下次运行时会重新测量长射线远端的小核贡献。
+
 `DehnenBar` 在窗口内重新读取粒子，单独保存的环带 Fourier 剖面无法恢复这项估计及其误差。
 
 | 源文件 | 测量内容 | 公开名称 |
@@ -54,6 +62,12 @@ moments, axes = result.value["frame"]
 [恒星形成与盘风](../../docs/formation_and_feedback.zh-CN.md) · [气体动力学与分辨率](../../docs/gas_dynamics.zh-CN.md)
 
 `RadialMassFlux` 在当前参考系中以流入为负、流出为正。`RadialTransport` 按球壳和温度区间返回质量、金属质量与动能通量。
+
+可向 `RadialTransport`、`CGMProfile` 传入列表或一维数值数组来复用径向网格。
+即使后续修改输入数组，配方也会保留原始边界、温度分界和单位。`PlanarTransport`
+以同样方式保存高度边界。气体区间不含上界。`StarFormationHistory` 保存时间分箱、
+近期成星时间窗口和径向分箱，各直方图均包含最后一个上界。若用计算器作为边界，
+它仍会按本次输入求值。
 
 | 源文件 | 测量内容 | 公开名称 |
 | --- | --- | --- |

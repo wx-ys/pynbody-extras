@@ -38,7 +38,7 @@ import numpy as np
 
 from pynbodyext.util.deps import POWERBIN_AVAILABLE
 
-from ._arrays import aligned_mask, aligned_values, bin_centers, resolve_edges, shape_hint, typical_width
+from ._arrays import aligned_mask, aligned_values, bin_centers, resolve_edges, shape_hint, typical_width, validity_mask
 from .ops import ImageDataView, ImageOps
 
 if TYPE_CHECKING:
@@ -375,12 +375,7 @@ def adaptive_bin_map(
             raise ValueError("noise must be positive everywhere.")
         capacity = (signals / noise_array) ** 2
 
-    valid = np.isfinite(values) & np.isfinite(capacity) & (capacity > 0.0)
-    if mask is not None:
-        extra = np.asarray(mask, dtype=bool)
-        if extra.shape != values.shape:
-            raise ValueError(f"mask must have shape {values.shape}, got {extra.shape}.")
-        valid &= extra
+    valid = validity_mask(values, mask) & np.isfinite(capacity) & (capacity > 0.0)
     if min_signal is not None:
         valid &= signals >= float(min_signal)
     if not valid.any():

@@ -46,6 +46,11 @@ linear_frame = obs.to_frame()
 
 相机穿过四个深度为 1 的单元，密度依次为 1、2、3、4。每个像素的柱密度是 10 Msol/kpc²。加权平均以密度乘路径长度为权重。`obs.image("rho_coverage")` 表示该场的有效路径比例。`obs.coverage` 和 `obs.transmittance` 描述可选的渲染结果。RGB 消光不影响科学投影。`obs.band("R")` 是线性通道，显示时再拉伸。`viz.View.from_dict(request.to_dict())` 可恢复相机、传递函数和观测设置。
 
+使用 `viz.panels(obs, fields=["column", "R"])` 并排显示柱密度和线性波段。
+`viz.partition` 和包含两种输出的分块窗口也支持同样的选择方式。
+省略 `fields` 时优先显示科学地图，没有科学地图时显示波段。
+同名时优先选择科学地图，可用 `obs.band("R")` 显式选取波段。
+
 ## 查询沿射线的分布
 
 直接调用 `project` 也可用相同的统计名和别名。`integral`、`coverage`、极值和峰值深度拒绝显式权重。
