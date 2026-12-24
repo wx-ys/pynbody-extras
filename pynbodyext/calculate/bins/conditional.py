@@ -11,9 +11,8 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate.nodes.post import Post
 from pynbodyext.util._integers import is_integer
-from pynbodyext.util.arrays import grid_context, physical_unit, scalar_in_units
+from pynbodyext.util.arrays import grid_context, increasing_edges as _boundaries, physical_unit, scalar_in_units
 
-from ._gas_maps import _boundaries
 from ._values import _array, _reject_masked, _unit
 from .arrays import BinsArray
 

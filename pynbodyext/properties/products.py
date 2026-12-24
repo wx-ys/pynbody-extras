@@ -18,9 +18,9 @@ from pynbodyext.calculate.bins._values import (
     _unit_text as _unit_text,
 )
 from pynbodyext.util._integers import check_integer
+from pynbodyext.util.arrays import increasing_edges as _boundaries, scalar_in_units as _scalar
 
-from ._gas import _boundaries, freeze_axis
-from .columns import _scalar
+from ._axes import freeze_axis
 
 __all__ = [
     "PowerSpectrum",

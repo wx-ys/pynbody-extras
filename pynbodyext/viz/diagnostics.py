@@ -13,7 +13,7 @@ from pynbodyext.imaging.image import ImageData  # noqa: TC001 - public annotatio
 from pynbodyext.imaging.volume import Camera, JointScene, MeshFields, MeshIndex, MeshInterpolator, VoronoiVolume
 from pynbodyext.imaging.volume.render import _detector_image
 from pynbodyext.imaging.volume.transfer import _volume_kernel
-from pynbodyext.properties import leaf_grid
+from pynbodyext.properties.spatial import leaf_grid
 from pynbodyext.util._integers import is_integer
 from pynbodyext.util.arrays import scalar_in_units
 from pynbodyext.util.rays import _bin_axis, _chords, _prepare

@@ -102,7 +102,7 @@ python -m pytest tests/test_package_layers_contract.py tests/test_layering_contr
 | 登记类型、编码签名与重建配方 | [calculate/interfaces.py](../../pynbodyext/calculate/interfaces.py)、[calculate/result/signature.py](../../pynbodyext/calculate/result/signature.py)、[calculate/nodes/serde.py](../../pynbodyext/calculate/nodes/serde.py)、[calculate/nodes/recipes.py](../../pynbodyext/calculate/nodes/recipes.py) | [signature_roundtrip](../../tests/test_signature_roundtrip.py)、[readable_keys](../../tests/test_readable_keys.py) |
 | 执行、记录和恢复粒子参考系 | [calculate/runtime/engine.py](../../pynbodyext/calculate/runtime/engine.py)、[calculate/runtime/scopes.py](../../pynbodyext/calculate/runtime/scopes.py)、[calculate/runtime/transform_scope.py](../../pynbodyext/calculate/runtime/transform_scope.py)、[calculate/runtime/selection_observations.py](../../pynbodyext/calculate/runtime/selection_observations.py) | [pipeline_scope_versions](../../tests/test_pipeline_scope_versions.py)、[selection_observations](../../tests/test_selection_observations.py) |
 | 在实时网格上测量并保存选定字段 | [calculate/bins/query.py](../../pynbodyext/calculate/bins/query.py)、[calculate/bins/executor.py](../../pynbodyext/calculate/bins/executor.py)、[calculate/bins/extensions.py](../../pynbodyext/calculate/bins/extensions.py)、[calculate/bins/archive.py](../../pynbodyext/calculate/bins/archive.py) | [bin_extensions](../../tests/test_bin_extensions.py)、[saved_bins](../../tests/test_saved_bins.py) |
-| 对接上游 SPH 渲染器 | [calculate/bins/_pynbody_render.py](../../pynbodyext/calculate/bins/_pynbody_render.py)、[calculate/bins/sph_render.py](../../pynbodyext/calculate/bins/sph_render.py) | [pynbody_render_contract](../../tests/test_pynbody_render_contract.py)、[bins_sph_render](../../tests/test_bins_sph_render.py) |
+| 对接上游 SPH 渲染器 | [calculate/bins/_sph/_pynbody_render.py](../../pynbodyext/calculate/bins/_sph/_pynbody_render.py)、[calculate/bins/sph_render.py](../../pynbodyext/calculate/bins/sph_render.py) | [pynbody_render_contract](../../tests/test_pynbody_render_contract.py)、[bins_sph_render](../../tests/test_bins_sph_render.py) |
 | 将输入关联到版本并编码数值 | [calculate/runtime/logical_identity.py](../../pynbodyext/calculate/runtime/logical_identity.py)、[calculate/runtime/persistence.py](../../pynbodyext/calculate/runtime/persistence.py)、[calculate/store/identity.py](../../pynbodyext/calculate/store/identity.py)、[calculate/store/base.py](../../pynbodyext/calculate/store/base.py)、[calculate/store/codec.py](../../pynbodyext/calculate/store/codec.py) | [sim_identity_store](../../tests/test_sim_identity_store.py)、[result_versions](../../tests/test_result_versions.py) |
 | 选择 SQL 方言并更新当前指针 | [sql/base.py](../../pynbodyext/sql/base.py)、[sql/backends.py](../../pynbodyext/sql/backends.py)、[sql/store.py](../../pynbodyext/sql/store.py) | [sql_backends](../../tests/test_sql_backends.py)、[sql_workflows](../../tests/test_sql_workflows.py) |
 | 绑定加载器和存储，记录运行和精确版本关联 | [orm/repository.py](../../pynbodyext/orm/repository.py)、[orm/models.py](../../pynbodyext/orm/models.py)、[orm/loading.py](../../pynbodyext/orm/loading.py)、[orm/selections.py](../../pynbodyext/orm/selections.py)、[orm/environment.py](../../pynbodyext/orm/environment.py) | [orm_associations](../../tests/test_orm_associations.py)、[orm_selections](../../tests/test_orm_selections.py) |
@@ -124,6 +124,14 @@ python -m pytest tests/test_package_layers_contract.py tests/test_layering_contr
 - `Catalogues._default` 选择首选目录。登记和回放共享 `_keys_match_membership`，各自保留格式检查。目录宿主、粒子集合与树上的祖先各有独立标识。时间轴保留缺测点及其原因，缺测点没有计算单元。
 - 自适应分箱求解器可修改自己的工作数组。检查[权重隔离](../../tests/test_plot_image_adaptive.py)与[通道广播](../../tests/test_plot_image_compose.py)。[图像层边界](../../tests/test_image_boundary_contract.py)仅允许在类型注解中引用计算器类型。
 - Python 层负责粒子选择和单位。引力、SPH 散射与测量分别有独立内核，见[原生代码指南](../../cpp/README.zh-CN.md)与 [C++ 引力测试](../../cpp/gravity/tests/test_core.cpp)。
+
+### 科学计算源码布局
+
+[测量导航](../../pynbodyext/properties/AGENTS.zh-CN.md)按星表、历史、结构、气体、恒星、观测和空间七个领域定位实现。
+[分箱导航](../../pynbodyext/calculate/bins/AGENTS.zh-CN.md)分别列出投影几何、SPH 执行与科学计算内核。
+交互控制集中在 [viz/interactive](../../pynbodyext/viz/interactive/)，网格导出把数据块交给
+[字段写入模块](../../pynbodyext/properties/_field_blocks.py)。
+[ADR-061](../adr/0061-scientific-source-layout.zh-CN.md)说明如何保留原有的 Python 导入和存储标识。
 
 ## 状态的生命周期
 

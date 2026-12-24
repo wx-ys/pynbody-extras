@@ -23,8 +23,10 @@ from pynbodyext.properties import (
 def test_catalogue_measurements_do_not_import_each_other_for_column_handling():
     root = Path(properties.__file__).parent
     imports = runtime_importers(root, package_root=root.parents[1])
-    names = {"events", "matching", "membership", "clustering", "neighbours", "crossmatch", "population"}
-    modules = {f"pynbodyext.properties.{name}" for name in names}
+    names = {"matching", "membership", "clustering", "neighbours", "crossmatch", "population"}
+    modules = {f"pynbodyext.properties.catalogues.{name}" for name in names}
+    modules.add("pynbodyext.properties.histories.events")
+    assert modules | {"pynbodyext.properties._catalogue"} <= imports.keys()
     dependencies = {
         (source, target)
         for source in modules | {"pynbodyext.properties._catalogue"}
@@ -33,7 +35,7 @@ def test_catalogue_measurements_do_not_import_each_other_for_column_handling():
     }
     assert not dependencies
     for module in ("absorption", "line_profiles"):
-        assert "pynbodyext.properties._gas" not in imports[f"pynbodyext.properties.{module}"]
+        assert "pynbodyext.properties._gas" not in imports[f"pynbodyext.properties.observing.{module}"]
 
 
 def test_conditional_percentiles_count_each_population_once():

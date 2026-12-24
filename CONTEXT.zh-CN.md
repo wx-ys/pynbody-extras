@@ -58,7 +58,7 @@
 | `imaging` 与 `plot` 在运行时不能导入计算器。仅允许 `imaging._display` 在显式显示时导入 `plot._adapters` | [分层](tests/test_package_layers_contract.py)、[注解桥接](tests/test_image_boundary_contract.py) |
 | 导入 `viz`、测量标量图和处理像素均不加载 Matplotlib。显示放大不重新采样 | [冷启动](tests/test_imaging_boundaries.py)、[面板](tests/test_viz_panels.py)、[ADR-056](docs/adr/0056-simulation-imaging-and-figures.zh-CN.md) |
 | bins 仅在函数内导入绘图，导入计算器时不加载 matplotlib | [导入成本](tests/test_bins_import_weight.py) |
-| 仅 bins/_pynbody_render.py 按固定签名调用 pynbody.sph._render | [渲染契约](tests/test_pynbody_render_contract.py) |
+| 仅 bins/_sph/_pynbody_render.py 按固定签名调用 pynbody.sph._render | [渲染契约](tests/test_pynbody_render_contract.py) |
 | 每种节点都能编解码和打印，编码器与打印器支持的种类一致 | [签名回放](tests/test_signature_roundtrip.py)、[计算契约](tests/test_calculate_contract.py) |
 | 运行选项只声明一次，拼错时按名称报错 | [计算契约](tests/test_calculate_contract.py) |
 | 依赖树、节点树、执行树共用遍历与截断提示 | [计算树](tests/test_calculate_render.py) |

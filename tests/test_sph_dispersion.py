@@ -26,7 +26,7 @@ def axis(name, size):
 
 @pytest.mark.parametrize("numpy_only", [False, True])
 def test_dispersion_centres_each_cell_across_slabs(monkeypatch, numpy_only):
-    from pynbodyext.calculate.bins import _sph_scatter
+    from pynbodyext.calculate.bins._sph import scatter as _sph_scatter
 
     if numpy_only:
         monkeypatch.setattr(_sph_scatter, "native_pair_builder", lambda: None)

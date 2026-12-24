@@ -10,7 +10,8 @@ import numpy as np
 from pynbody import units
 from pynbody.array import SimArray
 
-from .columns import _scalar
+from pynbodyext.util.arrays import scalar_in_units as _scalar
+
 from .products import (
     _PPV_SCALARS,
     _TAGS,

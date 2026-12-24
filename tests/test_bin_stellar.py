@@ -78,7 +78,7 @@ def test_spin_angle_after_archiving_only_the_three_vector_components(sample):
 
 
 def test_spin_reuses_native_components_and_accepts_mixed_display_units(sample, monkeypatch):
-    from pynbodyext.calculate.bins import _spin
+    from pynbodyext.calculate.bins._measurements import _spin
 
     original = _spin.measure
     calls = []
@@ -102,7 +102,7 @@ def test_spin_reuses_native_components_and_accepts_mixed_display_units(sample, m
 
 
 def test_abundance_columns_budget_and_one_group(sample, monkeypatch):
-    from pynbodyext.calculate.bins import _abundance
+    from pynbodyext.calculate.bins._measurements import _abundance
 
     axis = shells()
     grid = axis(sample).gas

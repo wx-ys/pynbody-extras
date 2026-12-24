@@ -11,3 +11,11 @@ Delegate measured images to [panel layout](../plot/panels/layout.py). Keep
 registration against the observation and tile offsets here. Never write files while encoding
 a signature. Test both native and fallback paths with [scenes](../../tests/test_viz_scenes.py),
 [observations](../../tests/test_viz_observations.py) and [storage](../../tests/test_viz_storage.py).
+
+Keep [interactive sessions](interactive/__init__.py), canvas events, navigation and
+recording together. Load them on first use through the [viz exports](__init__.py).
+Check [interaction and replay](../../tests/test_viz_interactions.py).
+
+The [grid adapter](grid_io.py) owns sampling, scratch storage and atomic publication.
+The [field writer](../properties/_field_blocks.py) owns HDF5 layout, units and block
+coverage. Verify [streaming and failures](../../tests/test_viz_grid_io.py).

@@ -15,6 +15,7 @@ from pynbody.snapshot import SimSnap
 from pynbodyext.calculate.params.fields import Param, record_init_value  # noqa: F401 - generated source annotation
 from pynbodyext.calculate.result.result import Result
 from pynbodyext.calculate.store.base import RecordRef
+from pynbodyext.util._module_aliases import same_declaration
 
 from .base import CalculatorBase
 from .postprocessors import PostprocessorBase
@@ -107,7 +108,7 @@ class Post(Generic[In, Out], ABC):
         if (
             previous
             and not (rebuilding and previous.process is cls.process)
-            and (previous.__module__, previous.__qualname__) != (cls.__module__, cls.__qualname__)
+            and not same_declaration(previous, cls)
         ):
             raise ValueError(f"Post operation {cls.operation_id!r} is already registered")
         _OPERATIONS[cls.operation_id] = cls

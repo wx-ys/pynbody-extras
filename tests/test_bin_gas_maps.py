@@ -7,7 +7,8 @@ from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.calculate import Bin1D, CalculatorBase
-from pynbodyext.calculate.bins import _gas_maps, gas_maps
+from pynbodyext.calculate.bins._measurements import _gas_maps
+from pynbodyext.calculate.bins import gas_maps
 from pynbodyext.calculate.store.base import ValueCodec
 from pynbodyext.properties import ColumnDensity, CoveringFraction, GasProjection, covering_fraction
 

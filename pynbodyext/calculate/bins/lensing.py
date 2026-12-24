@@ -9,10 +9,11 @@ import numpy as np
 from pynbody import units
 from pynbody.array import SimArray
 
-from ._dynamics import _geometry, _total
-from ._gas_maps import _scalar
+from pynbodyext.util.arrays import scalar_in_units as _scalar
+
 from ._groups import register_columns, requests
-from ._radial import gas_scalar
+from ._measurements._dynamics import _geometry, _total
+from ._measurements._radial import gas_scalar
 from .arrays import BinsArray  # noqa: TC001 - public result annotations
 from .extensions import BinQuery  # noqa: TC001 - public result annotations
 

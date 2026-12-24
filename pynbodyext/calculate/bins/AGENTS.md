@@ -10,6 +10,9 @@
 | Live queries and caching | [result.py](result.py) exposes `BinNDResult`, [query.py](query.py) dispatches queries, [_query_cache.py](_query_cache.py) manages cached values | [Selections and cache](../../../tests/test_bins_cache_view.py) |
 | Field selection and archives | [arrays.py](arrays.py) defines dimension-specific fields, [archive.py](archive.py) creates `SavedBins` | [Saved bins](../../../tests/test_saved_bins.py) |
 | Profiles and image operations | [profiles.py](profiles.py) declares column dependencies, [images.py](images.py) connects to image processing | [Postprocessing](../../../tests/test_composable_measurements.py) |
+| Pixel edges and areas for live and saved fields | [_projection.py](_projection.py) | [Ownership](../../../tests/test_scientific_layout.py) |
+| Scientific kernels | [_measurements/](_measurements/) supplies calculations to [science.py](science.py) and property calculators | [Radial fields](../../../tests/test_bin_radial_science.py) |
+| SPH geometry, scatter and renderer integration | [_sph/geometry.py](_sph/geometry.py), [scatter.py](_sph/scatter.py), [upstream.py](_sph/upstream.py) | [Execution](../../../tests/test_sph_execution.py) |
 
 ## Adding a measurement
 
@@ -18,7 +21,7 @@
 - [Postprocessors](../nodes/post.py) consume public values. Verify [recipe and storage round trips](../../../tests/test_composable_measurements.py) and run the [typing fixture](../../../tests/typing/bin_fields.py) with and without the project plugin.
 
 Defer plotting imports until the call, as checked by the [import test](../../../tests/test_bins_import_weight.py).
-Only [_pynbody_render.py](_pynbody_render.py) may call `pynbody.sph._render`. Check its [signature contract](../../../tests/test_pynbody_render_contract.py).
+Only [_pynbody_render.py](_sph/_pynbody_render.py) may call `pynbody.sph._render`. Check its [signature contract](../../../tests/test_pynbody_render_contract.py).
 Follow [ADR-057](../../../docs/adr/0057-compatible-sph-execution.md) for projection scheduling and smoothing lengths.
 Check [batch arithmetic](../../../tests/test_sph_execution.py) and [cache identity](../../../tests/test_sph_prepared.py)
 before changing either path.

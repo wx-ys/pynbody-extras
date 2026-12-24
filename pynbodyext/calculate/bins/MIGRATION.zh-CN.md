@@ -123,26 +123,26 @@ print(maps.apertures["lambda_r"], direct.apertures["v_over_sigma"])
 
 | 模块 | 公开接口 | 入口和边界 |
 | --- | --- | --- |
-| [spin](../../properties/spin.py) | `SpinProfile`、`spin_angle_deg` | `queries.spin` 与 `.profile.spin_angle`。动态参考方向和全局自旋仍可用属性。 |
-| [abundance](../../properties/abundance.py) | `AbundanceProfile` | `queries.abundance` 与 `.profile.abundance_gradient`。保留全样本预算。 |
-| [kinematics](../../properties/kinematics.py) | `ProjectedKinematics`、`combine_kinematics` | `queries.kinematics` 及 `.kinematics` 共享速度矩、像素合并和孔径算法。 |
-| [bars](../../properties/bars.py) | `BarStructure`、`FourierModes`、`bar_structure` | `queries.fourier` 与 `.profile.bar`。峰值环棒速与加窗测量分开。 |
-| [dynamics](../../properties/dynamics.py) | `RotationCurve`、`ToomreQ`、`VelocityAnisotropy`、`epicyclic_frequency` | 旋转、各向异性及三种 Q 见[入门](README.zh-CN.md)。外部引力曲线仍可传给属性。 |
-| [photometry](../../properties/photometry.py) | `StellarPhotometry`、`isophote_shape` | `queries.photometry` 给星等与颜色，`.image.isophote` 在已测图像上取形状。全样本光半径需逐星排序。 |
-| [star_formation](../../properties/star_formation.py) | `StarFormationHistory`、`StarFormationLaw`、`StarFormationRate` | `queries.star_formation` 给出空间成星律。总体速率与出生时间、里程碑使用原接口。 |
-| [jeans](../../properties/jeans.py) | `JeansAnalysis`、`jeans_scales` | `queries.jeans` 给气体剖面。逐粒子诊断保留。 |
-| [lensing](../../properties/lensing.py) | `LensingMap`、`LensingProfile`、`lensing_geometry`、`lensing_map`、`lensing_profile` | `queries.lensing` 给透镜剖面。几何计算和处理完整质量投影的 `LensingMap` 保留。 |
-| [equilibrium](../../properties/equilibrium.py) | `HaloEquilibrium` | `queries.equilibrium` 使用各组分内含质量和气体压强。缺气壳层截断压强差分。 |
-| [cgm](../../properties/cgm.py) | `CGMProfile` | `queries.cgm` 按温度相选列。动态气体物种依赖仍通过属性传入。 |
-| [freefall](../../properties/freefall.py) | `FreeFallProfile` | `queries.free_fall` 给球壳测量，单粒子时间及动态冷却源仍可用属性。 |
-| [columns](../../properties/columns.py) | `ColumnDensity`、`CoveringFraction`、`covering_fraction` | `queries.column_density` 及单列 `.covering_fraction`，保留相态、掩码与角扇区。 |
-| [observables](../../properties/observables.py) | `GasProjection`、`gas_projection_image` | `queries.gas_projection` 给各个标量图。已有投影配方可用 `.image("compton_y")`。 |
-| [spectroscopy](../../properties/spectroscopy.py) | `SpectroscopicTemperature` | `queries.spectroscopy` 选择温度和视向速度矩，保留原热气体筛选。 |
+| [spin](../../properties/structure/spin.py) | `SpinProfile`、`spin_angle_deg` | `queries.spin` 与 `.profile.spin_angle`。动态参考方向和全局自旋仍可用属性。 |
+| [abundance](../../properties/stellar/abundance.py) | `AbundanceProfile` | `queries.abundance` 与 `.profile.abundance_gradient`。保留全样本预算。 |
+| [kinematics](../../properties/observing/kinematics.py) | `ProjectedKinematics`、`combine_kinematics` | `queries.kinematics` 及 `.kinematics` 共享速度矩、像素合并和孔径算法。 |
+| [bars](../../properties/structure/bars.py) | `BarStructure`、`FourierModes`、`bar_structure` | `queries.fourier` 与 `.profile.bar`。峰值环棒速与加窗测量分开。 |
+| [dynamics](../../properties/structure/dynamics.py) | `RotationCurve`、`ToomreQ`、`VelocityAnisotropy`、`epicyclic_frequency` | 旋转、各向异性及三种 Q 见[入门](README.zh-CN.md)。外部引力曲线仍可传给属性。 |
+| [photometry](../../properties/stellar/photometry.py) | `StellarPhotometry`、`isophote_shape` | `queries.photometry` 给星等与颜色，`.image.isophote` 在已测图像上取形状。全样本光半径需逐星排序。 |
+| [star_formation](../../properties/gas/star_formation.py) | `StarFormationHistory`、`StarFormationLaw`、`StarFormationRate` | `queries.star_formation` 给出空间成星律。总体速率与出生时间、里程碑使用原接口。 |
+| [jeans](../../properties/gas/jeans.py) | `JeansAnalysis`、`jeans_scales` | `queries.jeans` 给气体剖面。逐粒子诊断保留。 |
+| [lensing](../../properties/observing/lensing.py) | `LensingMap`、`LensingProfile`、`lensing_geometry`、`lensing_map`、`lensing_profile` | `queries.lensing` 给透镜剖面。几何计算和处理完整质量投影的 `LensingMap` 保留。 |
+| [equilibrium](../../properties/gas/equilibrium.py) | `HaloEquilibrium` | `queries.equilibrium` 使用各组分内含质量和气体压强。缺气壳层截断压强差分。 |
+| [cgm](../../properties/gas/cgm.py) | `CGMProfile` | `queries.cgm` 按温度相选列。动态气体物种依赖仍通过属性传入。 |
+| [freefall](../../properties/gas/freefall.py) | `FreeFallProfile` | `queries.free_fall` 给球壳测量，单粒子时间及动态冷却源仍可用属性。 |
+| [columns](../../properties/observing/columns.py) | `ColumnDensity`、`CoveringFraction`、`covering_fraction` | `queries.column_density` 及单列 `.covering_fraction`，保留相态、掩码与角扇区。 |
+| [observables](../../properties/observing/observables.py) | `GasProjection`、`gas_projection_image` | `queries.gas_projection` 给各个标量图。已有投影配方可用 `.image("compton_y")`。 |
+| [spectroscopy](../../properties/observing/spectroscopy.py) | `SpectroscopicTemperature` | `queries.spectroscopy` 选择温度和视向速度矩，保留原热气体筛选。 |
 | [fields](../../properties/fields.py) | `GridSample`、`ParticleDeposit`、`SPHSample`、`sample_grid` | `queries.deposit` 覆盖标量 NGP、CIC 和 SPH。向量沉积及任意位置采样保留。 |
 | [bin_statistics](../../properties/bin_statistics.py) | `ConditionalDistribution`、`ParticleExtrema`、`conditional_distribution`、`sample_at_extrema` | `queries.extrema` 与 `.conditional`。任意标签分组、完整向量采样保留。 |
-| [clumps](../../properties/clumps.py) | `ImageClumps`、`ParticleClumps`、`segment_image` | `calculate.ImageClumps` 是 `ImagePost`。`.image.clumps(...)` 可直接调用，原 `properties.ImageClumps(source=..., field=...)` 适配历史配方。粒子连通性需要原始位置。 |
-| [ppv](../../properties/ppv.py) | `PositionVelocity`、`PPVCube`、`PPVSpectrum`、`position_velocity`、`ppv_spectrum`、`write_ppv` | 生成含速度轴的立方体后可接 `.spectrum()` 和 `.position_velocity()`。线宽和通道沉积依赖粒子。 |
-| [xray](../../properties/xray.py) | `XRayBands`、`xray_band_table` | 标定表与波段积分保留在测量层。`.image("soft", field="luminosity")` 将所选波段接到图像分析。 |
+| [clumps](../../properties/spatial/clumps.py) | `ImageClumps`、`ParticleClumps`、`segment_image` | `calculate.ImageClumps` 是 `ImagePost`。`.image.clumps(...)` 可直接调用，原 `properties.ImageClumps(source=..., field=...)` 适配历史配方。粒子连通性需要原始位置。 |
+| [ppv](../../properties/observing/ppv.py) | `PositionVelocity`、`PPVCube`、`PPVSpectrum`、`position_velocity`、`ppv_spectrum`、`write_ppv` | 生成含速度轴的立方体后可接 `.spectrum()` 和 `.position_velocity()`。线宽和通道沉积依赖粒子。 |
+| [xray](../../properties/observing/xray.py) | `XRayBands`、`xray_band_table` | 标定表与波段积分保留在测量层。`.image("soft", field="luminosity")` 将所选波段接到图像分析。 |
 
 ### 保留粒子测量或专用几何
 
@@ -151,51 +151,51 @@ print(maps.apertures["lambda_r"], direct.apertures["v_over_sigma"])
 | [base](../../properties/base.py) | `ParamContain`、`ParamSum`、`PropertyBase`、`RadiusAtSurfaceDensity`、`SurfaceDensity`、`VolumeDensity` | 整体总量、包围分数、指定半径密度及反求半径依赖原始分布或指定孔径。 |
 | [generic](../../properties/generic.py) | `AngMomVec`、`CenPos`、`CenVel`、`KappaRot`、`KappaRotMean`、`SpinParam`、`VirialRadius` | 定心、全局角动量、维里半径和转动能涉及整个样本的参考系。 |
 | [bar_pattern_speed](../../properties/bar_pattern_speed.py) | `DehnenBar`、`DehnenResult` | 确定棒区后重新加窗，需要逐粒子速度和通量。 |
-| [shape](../../properties/shape.py) | `EllipsoidProfile`、`KappaCo` | 全局顺转动能与迭代椭球壳成员。椭球壳的边界每轮变化。 |
-| [inertia](../../properties/inertia.py) | `InertiaTensor`、`PrincipalAxes` | 整体张量和对应本征系。主轴属于已有张量后处理。 |
-| [chemistry](../../properties/chemistry.py) | `ChemicalEvolution` | 空间和年龄联合选择，粒子对数丰度及带权回归。保留独立定义。 |
-| [magnetism](../../properties/magnetism.py) | `CosmicRayPressure`、`DiscMagneticField`、`MagneticDiagnostics` | 粒子矢量、给定盘心和法向决定磁场基底。环反转可作为后续多列分析候选。 |
-| [directional](../../properties/directional.py) | `DirectionalCGM` | 球壳加角向最近邻单元，需要立体角权重和原点排除。 |
-| [winds](../../properties/winds.py) | `WindProfile` | 方向、极帽、速度阈值及通量加权分位数。结果同时含区域轴和分位数轴。 |
-| [flows](../../properties/flows.py) | `MassLoading`、`PlanarTransport`、`RadialMassFlux`、`RadialTransport` | 球壳与平面穿越通量按相态、方向和速度切分。质量负载已是输运结果后处理。 |
-| [species](../../properties/species.py) | `GasSpecies`、`GasSpeciesField` | 物种模型输出粒子字段。`GasSpeciesField` 从上游选列。 |
+| [shape](../../properties/structure/shape.py) | `EllipsoidProfile`、`KappaCo` | 全局顺转动能与迭代椭球壳成员。椭球壳的边界每轮变化。 |
+| [inertia](../../properties/structure/inertia.py) | `InertiaTensor`、`PrincipalAxes` | 整体张量和对应本征系。主轴属于已有张量后处理。 |
+| [chemistry](../../properties/stellar/chemistry.py) | `ChemicalEvolution` | 空间和年龄联合选择，粒子对数丰度及带权回归。保留独立定义。 |
+| [magnetism](../../properties/gas/magnetism.py) | `CosmicRayPressure`、`DiscMagneticField`、`MagneticDiagnostics` | 粒子矢量、给定盘心和法向决定磁场基底。环反转可作为后续多列分析候选。 |
+| [directional](../../properties/gas/directional.py) | `DirectionalCGM` | 球壳加角向最近邻单元，需要立体角权重和原点排除。 |
+| [winds](../../properties/gas/winds.py) | `WindProfile` | 方向、极帽、速度阈值及通量加权分位数。结果同时含区域轴和分位数轴。 |
+| [flows](../../properties/gas/flows.py) | `MassLoading`、`PlanarTransport`、`RadialMassFlux`、`RadialTransport` | 球壳与平面穿越通量按相态、方向和速度切分。质量负载已是输运结果后处理。 |
+| [species](../../properties/gas/species.py) | `GasSpecies`、`GasSpeciesField` | 物种模型输出粒子字段。`GasSpeciesField` 从上游选列。 |
 | [accretion](../../properties/accretion.py) | `BlackHoleAccretion`、`black_hole_accretion` | 黑洞吸积的专用输入和选择。 |
-| [binding](../../properties/binding.py) | `SelfBinding` | 逐粒子束缚能及势能。 |
-| [unbinding](../../properties/unbinding.py) | `IterativeUnbinding` | 每轮剔除非束缚成员并更新势。 |
-| [environment](../../properties/environment.py) | `CenterOffset`、`NeighbourDensity`、`SatelliteEnvironment`、`neighbour_density`、`orbit_environment`、`stripping_pressure` | 中心、邻体、轨道和宿主环境需要空间检索或多个对象。 |
-| [neighbours](../../properties/neighbours.py) | `NeighbourEnvironment`、`neighbour_environment` | 邻域搜索依赖个体位置。 |
-| [clustering](../../properties/clustering.py) | `NeighbourRedFraction`、`PeriodicCorrelation`、`neighbour_red_fraction`、`periodic_correlation` | 邻体颜色与周期边界成对统计。 |
-| [turbulence](../../properties/turbulence.py) | `FieldGradients`、`LocalGasDynamics`、`Turbulence`、`VelocityStructureFunction` | 局域邻域、梯度和粒子对结构函数。 |
-| [shocks](../../properties/shocks.py) | `DirectionalShocks`、`ShockDiagnostics`、`shock_jumps` | 局域跳变和定向采样依赖空间邻域。 |
-| [sightlines](../../properties/sightlines.py) | `Sightline` | 按视线取样并保留沿线粒子信息。 |
+| [binding](../../properties/structure/binding.py) | `SelfBinding` | 逐粒子束缚能及势能。 |
+| [unbinding](../../properties/structure/unbinding.py) | `IterativeUnbinding` | 每轮剔除非束缚成员并更新势。 |
+| [environment](../../properties/catalogues/environment.py) | `CenterOffset`、`NeighbourDensity`、`SatelliteEnvironment`、`neighbour_density`、`orbit_environment`、`stripping_pressure` | 中心、邻体、轨道和宿主环境需要空间检索或多个对象。 |
+| [neighbours](../../properties/catalogues/neighbours.py) | `NeighbourEnvironment`、`neighbour_environment` | 邻域搜索依赖个体位置。 |
+| [clustering](../../properties/catalogues/clustering.py) | `NeighbourRedFraction`、`PeriodicCorrelation`、`neighbour_red_fraction`、`periodic_correlation` | 邻体颜色与周期边界成对统计。 |
+| [turbulence](../../properties/gas/turbulence.py) | `FieldGradients`、`LocalGasDynamics`、`Turbulence`、`VelocityStructureFunction` | 局域邻域、梯度和粒子对结构函数。 |
+| [shocks](../../properties/gas/shocks.py) | `DirectionalShocks`、`ShockDiagnostics`、`shock_jumps` | 局域跳变和定向采样依赖空间邻域。 |
+| [sightlines](../../properties/observing/sightlines.py) | `Sightline` | 按视线取样并保留沿线粒子信息。 |
 | [particle_chunks](../../properties/particle_chunks.py) | `ChunkedProfile`、`chunked_profile`、`iter_hdf5_particles`、`iter_particle_chunks` | 分块读取和有界内存归约使用独立的流式执行方式。 |
-| [leaf_grid](../../properties/leaf_grid.py) | `LeafGrid`、`leaf_deposit`、`leaf_gradient`、`leaf_ray`、`leaf_sample` | 自适应叶单元拓扑，支持专用沉积、射线和梯度。 |
-| [clump_catalogue](../../properties/clump_catalogue.py) | `ClumpCatalogue`、`GridClumpCatalogue`、`grid_clump_catalogue` | 粒子团目录需要原始成员。网格团目录已有专用后处理。 |
-| [trajectories](../../properties/trajectories.py) | `ParticleSample`、`ParticleTrajectories`、`RecyclingEvent`、`particle_trajectories` | 逐 ID 采样后跨快照连接，保留事件与轨迹对象。 |
-| [membership](../../properties/membership.py) | `ParticleMembership`、`TracerParent`、`ZoomContamination`、`map_tracer_parents`、`particle_membership`、`zoom_contamination` | 粒子身份、示踪粒子母体和污染选择依赖目录或粒子 ID。 |
+| [leaf_grid](../../properties/spatial/leaf_grid.py) | `LeafGrid`、`leaf_deposit`、`leaf_gradient`、`leaf_ray`、`leaf_sample` | 自适应叶单元拓扑，支持专用沉积、射线和梯度。 |
+| [clump_catalogue](../../properties/spatial/clump_catalogue.py) | `ClumpCatalogue`、`GridClumpCatalogue`、`grid_clump_catalogue` | 粒子团目录需要原始成员。网格团目录已有专用后处理。 |
+| [trajectories](../../properties/histories/trajectories.py) | `ParticleSample`、`ParticleTrajectories`、`RecyclingEvent`、`particle_trajectories` | 逐 ID 采样后跨快照连接，保留事件与轨迹对象。 |
+| [membership](../../properties/catalogues/membership.py) | `ParticleMembership`、`TracerParent`、`ZoomContamination`、`map_tracer_parents`、`particle_membership`、`zoom_contamination` | 粒子身份、示踪粒子母体和污染选择依赖目录或粒子 ID。 |
 
 ### 保留已有产品处理、跨对象分析和数据接口
 
 | 模块 | 公开接口 | 入口和边界 |
 | --- | --- | --- |
-| [absorption](../../properties/absorption.py) | `SightlineAbsorption`、`absorption_line`、`column_density_distribution`、`sightline_absorption` | 已取样的视线和谱线合成，保留专用视线后处理。 |
-| [line_profiles](../../properties/line_profiles.py) | `voigt_spectrum` | Voigt 谱线卷积依赖谱线参数和波长或速度轴。 |
-| [apertures](../../properties/apertures.py) | `GasAperture`、`gas_aperture` | 气体产品的孔径积分已有后处理。 |
-| [grid_rays](../../properties/grid_rays.py) | `GridRay`、`OffAxisProjection`、`grid_ray`、`off_axis_projection`、`ray_transfer` | 已有体网格射线与离轴投影后处理，需要三维几何。 |
-| [streamlines](../../properties/streamlines.py) | `SPHStreamline`、`Streamline`、`streamline` | 已有网格场积分，SPH 路径重新访问邻域。 |
-| [surfaces](../../properties/surfaces.py) | `ClumpTree`、`GridClumps`、`IsoSurface`、`SurfaceFlux`、`clump_tree`、`grid_clumps`、`iso_surface`、`surface_flux`、`triangular_surface` | 已有三维连通域、等值面和通量计算，需要拓扑与向量场。 |
+| [absorption](../../properties/observing/absorption.py) | `SightlineAbsorption`、`absorption_line`、`column_density_distribution`、`sightline_absorption` | 已取样的视线和谱线合成，保留专用视线后处理。 |
+| [line_profiles](../../properties/observing/line_profiles.py) | `voigt_spectrum` | Voigt 谱线卷积依赖谱线参数和波长或速度轴。 |
+| [apertures](../../properties/observing/apertures.py) | `GasAperture`、`gas_aperture` | 气体产品的孔径积分已有后处理。 |
+| [grid_rays](../../properties/spatial/grid_rays.py) | `GridRay`、`OffAxisProjection`、`grid_ray`、`off_axis_projection`、`ray_transfer` | 已有体网格射线与离轴投影后处理，需要三维几何。 |
+| [streamlines](../../properties/spatial/streamlines.py) | `SPHStreamline`、`Streamline`、`streamline` | 已有网格场积分，SPH 路径重新访问邻域。 |
+| [surfaces](../../properties/spatial/surfaces.py) | `ClumpTree`、`GridClumps`、`IsoSurface`、`SurfaceFlux`、`clump_tree`、`grid_clumps`、`iso_surface`、`surface_flux`、`triangular_surface` | 已有三维连通域、等值面和通量计算，需要拓扑与向量场。 |
 | [surface_transport](../../properties/surface_transport.py) | `SurfaceIntegral`、`SurfaceStatistics`、`SurfaceTransport`、`surface_integral`、`surface_statistics`、`surface_transport` | 已有三角曲面的积分、统计和输运后处理。 |
 | [velocity_spectrum](../../properties/velocity_spectrum.py) | `DensityVelocitySpectrum`、`density_velocity_spectrum`、`velocity_spectrum` | 密度与速度联合谱需要完整的多分量场。 |
 | [products](../../properties/products.py) | `PowerSpectrum`、`iter_product_chunks`、`power_spectrum`、`read_product`、`reduce_product`、`write_fits`、`write_product` | 已有功率谱和产品读写，保留轴与单位元数据。 |
 | [field_products](../../properties/field_products.py) | `read_fields`、`sky_coordinates`、`write_fields` | 场的持久化和天空坐标转换。 |
-| [observation](../../properties/observation.py) | `XRayObservation`、`absorption_path`、`observation_geometry`、`survey_volume`、`xray_observation` | 已有观测响应后处理和观测几何。 |
+| [observation](../../properties/observing/observation.py) | `XRayObservation`、`absorption_path`、`observation_geometry`、`survey_volume`、`xray_observation` | 已有观测响应后处理和观测几何。 |
 | [lightcone](../../properties/lightcone.py) | `lightcone_projection`、`lightcone_shells` | 红移壳和多平面投影。 |
-| [population](../../properties/population.py) | `ConditionalPercentiles`、`MassFunction`、`ProfileStack`、`StarFormingSequence`、`conditional_percentiles`、`mass_function`、`stack_profiles`、`star_forming_sequence` | 星系样本统计、条件分位数和跨对象剖面叠加。 |
-| [alignment](../../properties/alignment.py) | `AlignedResults`、`ResultStack`、`align_results`、`stack_results` | 多个结果对齐、堆叠。 |
-| [assembly](../../properties/assembly.py) | `AssemblyHistory`、`FirstCrossing`、`InfallHistory`、`assembly_history`、`first_infall` | 并合树、组装史和首次穿越。 |
-| [crossmatch](../../properties/crossmatch.py) | `CatalogueMatches`、`CataloguePair`、`crossmatch_catalogues`、`external_matches` | 多目录交叉匹配。 |
-| [matching](../../properties/matching.py) | `ControlMatch`、`StratifiedSample`、`match_controls`、`stratified_sample` | 对照样本和分层抽样。 |
-| [events](../../properties/events.py) | `EvolutionEvent`、`merger_changes`、`threshold_crossings` | 演化序列事件识别。 |
-| [evolution](../../properties/evolution.py) | `SpinChange`、`spin_flips` | 跨时刻自旋变化。 |
-| [track_environment](../../properties/track_environment.py) | `TrajectoryEnvironment`、`phase_residence`、`trajectory_environment` | 沿轨迹积分环境和相态驻留时间。 |
-| [windows](../../properties/windows.py) | `EventStack`、`EventWindow`、`event_windows`、`quenching_events`、`stack_events` | 事件前后时间窗与叠加。 |
+| [population](../../properties/catalogues/population.py) | `ConditionalPercentiles`、`MassFunction`、`ProfileStack`、`StarFormingSequence`、`conditional_percentiles`、`mass_function`、`stack_profiles`、`star_forming_sequence` | 星系样本统计、条件分位数和跨对象剖面叠加。 |
+| [alignment](../../properties/catalogues/alignment.py) | `AlignedResults`、`ResultStack`、`align_results`、`stack_results` | 多个结果对齐、堆叠。 |
+| [assembly](../../properties/histories/assembly.py) | `AssemblyHistory`、`FirstCrossing`、`InfallHistory`、`assembly_history`、`first_infall` | 并合树、组装史和首次穿越。 |
+| [crossmatch](../../properties/catalogues/crossmatch.py) | `CatalogueMatches`、`CataloguePair`、`crossmatch_catalogues`、`external_matches` | 多目录交叉匹配。 |
+| [matching](../../properties/catalogues/matching.py) | `ControlMatch`、`StratifiedSample`、`match_controls`、`stratified_sample` | 对照样本和分层抽样。 |
+| [events](../../properties/histories/events.py) | `EvolutionEvent`、`merger_changes`、`threshold_crossings` | 演化序列事件识别。 |
+| [evolution](../../properties/histories/evolution.py) | `SpinChange`、`spin_flips` | 跨时刻自旋变化。 |
+| [track_environment](../../properties/histories/track_environment.py) | `TrajectoryEnvironment`、`phase_residence`、`trajectory_environment` | 沿轨迹积分环境和相态驻留时间。 |
+| [windows](../../properties/histories/windows.py) | `EventStack`、`EventWindow`、`event_windows`、`quenching_events`、`stack_events` | 事件前后时间窗与叠加。 |

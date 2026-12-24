@@ -50,7 +50,7 @@ def test_deposited_mass_and_density_preserve_boundaries_and_units(gas, method, p
 
 
 def test_cic_differs_from_sum_and_columns_share_one_kernel(gas, monkeypatch):
-    from pynbodyext.calculate.bins import _deposition
+    from pynbodyext.calculate.bins._measurements import _deposition
 
     calls = []
     original = _deposition._accumulate

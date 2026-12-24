@@ -11,7 +11,7 @@ from enum import Enum
 from importlib import import_module
 from typing import Any
 
-from scripts.audit_api import TARGET, source_index
+from scripts.audit_api import TARGET, source_index, source_module
 
 _HEADING = re.compile(r"^([A-Za-z][A-Za-z ]*)\n-{3,}$", re.MULTILINE)
 _NONCALLABLE = {"module", "property", "value", "type-alias"}
@@ -92,7 +92,7 @@ def _member_aliases(cls: type, paths: list[str], records: dict[str, dict]) -> No
     """Follow Python lookup order, including overrides and private implementation mixins."""
     seen = set()
     for base in cls.__mro__:
-        owner = f"{base.__module__}.{base.__qualname__}"
+        owner = f"{source_module(base)}.{base.__qualname__}"
         for name in vars(base):
             if name in seen:
                 continue

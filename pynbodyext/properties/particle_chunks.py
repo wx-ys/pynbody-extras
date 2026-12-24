@@ -13,13 +13,12 @@ from pynbody.snapshot import SimSnap
 from pynbodyext.calculate import BinAxis, Param, PropertyBase
 from pynbodyext.calculate.params.fields import record_init_value
 from pynbodyext.util._integers import check_integer
+from pynbodyext.util.arrays import increasing_edges as _boundaries, scalar_in_units as _scalar
 from pynbodyext.util.deps import _native_symbol
 
-from ._gas import _boundaries
-from .columns import _scalar
 from .fields import _physical_unit
+from .gas.star_formation import _check_names
 from .products import _reject_masked, _unit
-from .star_formation import _check_names
 
 __all__ = ["ChunkedProfile", "chunked_profile", "iter_particle_chunks", "iter_hdf5_particles"]
 

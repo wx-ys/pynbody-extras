@@ -3,35 +3,16 @@
 from typing import Any
 
 import numpy as np
-from pynbody import units
-from pynbody.array import SimArray
 
 from pynbodyext.calculate import BinAxis, CalcRuntime
-from pynbodyext.calculate.bins._gas_maps import (
-    _boundaries as _boundaries,
+from pynbodyext.calculate.bins._measurements._gas_maps import (
     gas_volume as gas_volume,
     temperature_cuts as temperature_cuts,
 )
-from pynbodyext.calculate.bins._radial import gas_scalar as gas_scalar
-from pynbodyext.calculate.params import RuntimeValueResolver, resolve_value_for
-from pynbodyext.calculate.params.fields import record_init_value
+from pynbodyext.calculate.bins._measurements._radial import gas_scalar as gas_scalar
+from pynbodyext.util.arrays import increasing_edges as _boundaries
 
-
-def freeze_axis(calculator: Any, name: str) -> None:
-    """Keep numeric axis values replayable even for long NumPy arrays.
-
-    Large arrays normally contribute only a digest to the recipe. Preserve
-    each boundary and its units so cosmological factors still resolve in
-    the context of the input snapshot.
-    """
-    values = getattr(calculator, name)
-    if not isinstance(values, np.ndarray) or values.ndim != 1 or values.dtype.kind not in "iuf":
-        return
-    edges = tuple(map(float, values))
-    if isinstance(values, SimArray) and units.has_unit(values):
-        edges = tuple(SimArray(x, values.units) for x in edges)
-    setattr(calculator, name, edges)
-    record_init_value(calculator, name, edges)
+from ._axes import _resolve_sequence
 
 
 def resolve_shell_params(
@@ -39,9 +20,8 @@ def resolve_shell_params(
 ) -> dict[str, Any]:
     """Resolve mixed sequences of literal, unit-bearing and calculated boundaries."""
     for name, target in ((spatial_key, runtime.sim["pos"].units), ("temperature_cuts", "K")):
-        if isinstance(values.get(name), (list, tuple)):
-            resolver = RuntimeValueResolver(runtime.ctx, runtime.input, ("init", name))
-            values[name] = [resolve_value_for(resolver, edge, target_units=target) for edge in values[name]]
+        if name in values:
+            _resolve_sequence(runtime, values, name, target)
     return values
 
 

@@ -1,32 +1,36 @@
 """Particle measurements, catalogue statistics and derived observables.
 
 Import calculators and standalone analysis functions here. The export groups
-follow the topics in the package README. Each implementation stays in its
-original module so stored class paths resolve to the same objects.
+follow the topics in the package README. Use these public names when writing recipes.
+Historical module imports refer to the same objects as their domain paths.
 """
 
-from .absorption import SightlineAbsorption, absorption_line, column_density_distribution, sightline_absorption
-from .abundance import AbundanceProfile
+from pynbodyext.util._module_aliases import preserve_imports as _preserve_imports
+
 from .accretion import BlackHoleAccretion, black_hole_accretion
-from .alignment import AlignedResults, ResultStack, align_results, stack_results
-from .apertures import GasAperture, gas_aperture
 from .arepo import ArepoSnapshot, inspect_arepo, iter_arepo_particles
-from .assembly import AssemblyHistory, FirstCrossing, InfallHistory, assembly_history, first_infall
 from .bar_pattern_speed import DehnenBar, DehnenResult
-from .bars import BarStructure, FourierModes, bar_structure
 from .base import ParamContain, ParamSum, PropertyBase, RadiusAtSurfaceDensity, SurfaceDensity, VolumeDensity
 from .bin_statistics import ConditionalDistribution, ParticleExtrema, conditional_distribution, sample_at_extrema
-from .binding import SelfBinding
-from .cgm import CGMProfile
-from .chemistry import ChemicalEvolution
-from .clump_catalogue import ClumpCatalogue, GridClumpCatalogue, grid_clump_catalogue
-from .clumps import ImageClumps, ParticleClumps, segment_image
-from .clustering import NeighbourRedFraction, PeriodicCorrelation, neighbour_red_fraction, periodic_correlation
-from .columns import ColumnDensity, CoveringFraction, covering_fraction
-from .crossmatch import CatalogueMatches, CataloguePair, crossmatch_catalogues, external_matches
-from .directional import DirectionalCGM
-from .dynamics import RotationCurve, ToomreQ, VelocityAnisotropy, epicyclic_frequency
-from .environment import (
+from .catalogues import (
+    alignment as alignment,
+    clustering as clustering,
+    crossmatch as crossmatch,
+    environment as environment,
+    matching as matching,
+    membership as membership,
+    neighbours as neighbours,
+    population as population,
+)
+from .catalogues.alignment import AlignedResults, ResultStack, align_results, stack_results
+from .catalogues.clustering import (
+    NeighbourRedFraction,
+    PeriodicCorrelation,
+    neighbour_red_fraction,
+    periodic_correlation,
+)
+from .catalogues.crossmatch import CatalogueMatches, CataloguePair, crossmatch_catalogues, external_matches
+from .catalogues.environment import (
     CenterOffset,
     NeighbourDensity,
     SatelliteEnvironment,
@@ -34,25 +38,8 @@ from .environment import (
     orbit_environment,
     stripping_pressure,
 )
-from .equilibrium import HaloEquilibrium
-from .events import EvolutionEvent, merger_changes, threshold_crossings
-from .evolution import SpinChange, spin_flips
-from .field_products import read_fields, sky_coordinates, write_fields
-from .fields import GridSample, ParticleDeposit, SPHSample, sample_grid
-from .flows import MassLoading, PlanarTransport, RadialMassFlux, RadialTransport
-from .freefall import FreeFallProfile
-from .generic import AngMomVec, CenPos, CenVel, KappaRot, KappaRotMean, SpinParam, VirialRadius
-from .grid_rays import Camera, GridRay, OffAxisProjection, grid_ray, off_axis_projection, project_grid, ray_transfer
-from .inertia import InertiaTensor, PrincipalAxes
-from .jeans import JeansAnalysis, jeans_scales
-from .kinematics import ProjectedKinematics, combine_kinematics
-from .leaf_grid import LeafGrid, leaf_deposit, leaf_gradient, leaf_ray, leaf_sample
-from .lensing import LensingMap, LensingProfile, lensing_geometry, lensing_map, lensing_profile
-from .lightcone import lightcone_projection, lightcone_shells
-from .line_profiles import voigt_spectrum
-from .magnetism import CosmicRayPressure, DiscMagneticField, MagneticDiagnostics
-from .matching import ControlMatch, StratifiedSample, match_controls, stratified_sample
-from .membership import (
+from .catalogues.matching import ControlMatch, StratifiedSample, match_controls, stratified_sample
+from .catalogues.membership import (
     ParticleMembership,
     TracerParent,
     ZoomContamination,
@@ -60,12 +47,8 @@ from .membership import (
     particle_membership,
     zoom_contamination,
 )
-from .neighbours import NeighbourEnvironment, neighbour_environment
-from .observables import GasProjection, gas_projection_image
-from .observation import XRayObservation, absorption_path, observation_geometry, survey_volume, xray_observation
-from .particle_chunks import ChunkedProfile, chunked_profile, iter_hdf5_particles, iter_particle_chunks
-from .photometry import StellarPhotometry, isophote_shape
-from .population import (
+from .catalogues.neighbours import NeighbourEnvironment, neighbour_environment
+from .catalogues.population import (
     ConditionalPercentiles,
     MassFunction,
     ProfileStack,
@@ -75,7 +58,88 @@ from .population import (
     stack_profiles,
     star_forming_sequence,
 )
-from .ppv import PositionVelocity, PPVCube, PPVSpectrum, position_velocity, ppv_spectrum, write_ppv
+from .field_products import read_fields, sky_coordinates, write_fields
+from .fields import GridSample, ParticleDeposit, SPHSample, sample_grid
+from .gas import (
+    cgm as cgm,
+    directional as directional,
+    equilibrium as equilibrium,
+    flows as flows,
+    freefall as freefall,
+    jeans as jeans,
+    magnetism as magnetism,
+    shocks as shocks,
+    species as species,
+    star_formation as star_formation,
+    turbulence as turbulence,
+    winds as winds,
+)
+from .gas.cgm import CGMProfile
+from .gas.directional import DirectionalCGM
+from .gas.equilibrium import HaloEquilibrium
+from .gas.flows import MassLoading, PlanarTransport, RadialMassFlux, RadialTransport
+from .gas.freefall import FreeFallProfile
+from .gas.jeans import JeansAnalysis, jeans_scales
+from .gas.magnetism import CosmicRayPressure, DiscMagneticField, MagneticDiagnostics
+from .gas.shocks import DirectionalShocks, ShockDiagnostics, shock_jumps
+from .gas.species import GasSpecies, GasSpeciesField
+from .gas.star_formation import StarFormationHistory, StarFormationLaw, StarFormationRate
+from .gas.turbulence import FieldGradients, LocalGasDynamics, Turbulence, VelocityStructureFunction
+from .gas.winds import WindProfile
+from .generic import AngMomVec, CenPos, CenVel, KappaRot, KappaRotMean, SpinParam, VirialRadius
+from .histories import (
+    assembly as assembly,
+    events as events,
+    evolution as evolution,
+    track_environment as track_environment,
+    trajectories as trajectories,
+    windows as windows,
+)
+from .histories.assembly import AssemblyHistory, FirstCrossing, InfallHistory, assembly_history, first_infall
+from .histories.events import EvolutionEvent, merger_changes, threshold_crossings
+from .histories.evolution import SpinChange, spin_flips
+from .histories.track_environment import TrajectoryEnvironment, phase_residence, trajectory_environment
+from .histories.trajectories import ParticleSample, ParticleTrajectories, RecyclingEvent, particle_trajectories
+from .histories.windows import EventStack, EventWindow, event_windows, quenching_events, stack_events
+from .lightcone import lightcone_projection, lightcone_shells
+from .observing import (
+    absorption as absorption,
+    apertures as apertures,
+    columns as columns,
+    kinematics as kinematics,
+    lensing as lensing,
+    line_profiles as line_profiles,
+    observables as observables,
+    observation as observation,
+    ppv as ppv,
+    sightlines as sightlines,
+    spectroscopy as spectroscopy,
+    xray as xray,
+)
+from .observing.absorption import (
+    SightlineAbsorption,
+    absorption_line,
+    column_density_distribution,
+    sightline_absorption,
+)
+from .observing.apertures import GasAperture, gas_aperture
+from .observing.columns import ColumnDensity, CoveringFraction, covering_fraction
+from .observing.kinematics import ProjectedKinematics, combine_kinematics
+from .observing.lensing import LensingMap, LensingProfile, lensing_geometry, lensing_map, lensing_profile
+from .observing.line_profiles import voigt_spectrum
+from .observing.observables import GasProjection, gas_projection_image
+from .observing.observation import (
+    XRayObservation,
+    absorption_path,
+    observation_geometry,
+    survey_volume,
+    xray_observation,
+)
+from .observing.ppv import PositionVelocity, PPVCube, PPVSpectrum, position_velocity, ppv_spectrum, write_ppv
+from .observing.sightlines import Sightline
+from .observing.spectroscopy import SpectroscopicTemperature
+from .observing.xray import XRayBands, apec_band_table, xray_band_table, xray_emissivity
+from .particle_chunks import ChunkedProfile, chunked_profile, iter_hdf5_particles, iter_particle_chunks
 from .products import (
     PowerSpectrum,
     iter_product_chunks,
@@ -85,23 +149,28 @@ from .products import (
     write_fits,
     write_product,
 )
-from .shape import EllipsoidProfile, KappaCo
-from .shocks import DirectionalShocks, ShockDiagnostics, shock_jumps
-from .sightlines import Sightline
-from .species import GasSpecies, GasSpeciesField
-from .spectroscopy import SpectroscopicTemperature
-from .spin import SpinProfile, spin_angle_deg
-from .star_formation import StarFormationHistory, StarFormationLaw, StarFormationRate
-from .streamlines import SPHStreamline, Streamline, streamline
-from .surface_transport import (
-    SurfaceIntegral,
-    SurfaceStatistics,
-    SurfaceTransport,
-    surface_integral,
-    surface_statistics,
-    surface_transport,
+from .spatial import (
+    clump_catalogue as clump_catalogue,
+    clumps as clumps,
+    grid_rays as grid_rays,
+    leaf_grid as leaf_grid,
+    streamlines as streamlines,
+    surfaces as surfaces,
 )
-from .surfaces import (
+from .spatial.clump_catalogue import ClumpCatalogue, GridClumpCatalogue, grid_clump_catalogue
+from .spatial.clumps import ImageClumps, ParticleClumps, segment_image
+from .spatial.grid_rays import (
+    Camera,
+    GridRay,
+    OffAxisProjection,
+    grid_ray,
+    off_axis_projection,
+    project_grid,
+    ray_transfer,
+)
+from .spatial.leaf_grid import LeafGrid, leaf_deposit, leaf_gradient, leaf_ray, leaf_sample
+from .spatial.streamlines import SPHStreamline, Streamline, streamline
+from .spatial.surfaces import (
     ClumpTree,
     GridClumps,
     IsoSurface,
@@ -112,15 +181,100 @@ from .surfaces import (
     surface_flux,
     triangular_surface,
 )
-from .track_environment import TrajectoryEnvironment, phase_residence, trajectory_environment
-from .trajectories import ParticleSample, ParticleTrajectories, RecyclingEvent, particle_trajectories
-from .turbulence import FieldGradients, LocalGasDynamics, Turbulence, VelocityStructureFunction
-from .unbinding import IterativeUnbinding
+from .stellar import (
+    abundance as abundance,
+    chemistry as chemistry,
+    photometry as photometry,
+)
+from .stellar.abundance import AbundanceProfile
+from .stellar.chemistry import ChemicalEvolution
+from .stellar.photometry import StellarPhotometry, isophote_shape
+from .structure import (
+    bars as bars,
+    binding as binding,
+    dynamics as dynamics,
+    inertia as inertia,
+    shape as shape,
+    spin as spin,
+    unbinding as unbinding,
+)
+from .structure.bars import BarStructure, FourierModes, bar_structure
+from .structure.binding import SelfBinding
+from .structure.dynamics import RotationCurve, ToomreQ, VelocityAnisotropy, epicyclic_frequency
+from .structure.inertia import InertiaTensor, PrincipalAxes
+from .structure.shape import EllipsoidProfile, KappaCo
+from .structure.spin import SpinProfile, spin_angle_deg
+from .structure.unbinding import IterativeUnbinding
+from .surface_transport import (
+    SurfaceIntegral,
+    SurfaceStatistics,
+    SurfaceTransport,
+    surface_integral,
+    surface_statistics,
+    surface_transport,
+)
 from .velocity_spectrum import DensityVelocitySpectrum, density_velocity_spectrum, velocity_spectrum
 from .voronoi import VoronoiMeasurement
-from .windows import EventStack, EventWindow, event_windows, quenching_events, stack_events
-from .winds import WindProfile
-from .xray import XRayBands, apec_band_table, xray_band_table, xray_emissivity
+
+# Preserve existing imports and pickle lookups without loading a second copy.
+# Only the original flat modules get aliases. New modules use their domain path.
+_preserve_imports(
+    __name__,
+    alignment,
+    clustering,
+    crossmatch,
+    environment,
+    matching,
+    membership,
+    neighbours,
+    population,
+    assembly,
+    events,
+    evolution,
+    track_environment,
+    trajectories,
+    windows,
+    bars,
+    binding,
+    dynamics,
+    inertia,
+    shape,
+    spin,
+    unbinding,
+    cgm,
+    directional,
+    equilibrium,
+    flows,
+    freefall,
+    jeans,
+    magnetism,
+    shocks,
+    species,
+    star_formation,
+    turbulence,
+    winds,
+    abundance,
+    chemistry,
+    photometry,
+    absorption,
+    apertures,
+    columns,
+    kinematics,
+    lensing,
+    line_profiles,
+    observables,
+    observation,
+    ppv,
+    sightlines,
+    spectroscopy,
+    xray,
+    clump_catalogue,
+    clumps,
+    grid_rays,
+    leaf_grid,
+    streamlines,
+    surfaces,
+)
 
 __all__ = [
     # Particle measurements and dynamics

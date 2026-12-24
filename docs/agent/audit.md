@@ -61,7 +61,7 @@ a re-export can contribute to a different area's count.
 
 <!-- api-audit -->
 
-343 modules · 1253 export paths · 731 export records · 350 candidates · 38 unlisted · 1739 members
+357 modules · 1424 export paths · 731 export records · 350 candidates · 38 unlisted · 1739 members
 
 | Scope | Total | Exported | Missing | One line | Parameters | Returns | Attributes | Notes | Examples |
 |---|---|---|---|---|---|---|---|---|---|
@@ -113,7 +113,7 @@ a re-export can contribute to a different area's count.
 
 ### Distinct definitions with a shared export name
 
-- `pynbodyext.calculate.bins.images.ImageClumps` · `pynbodyext.properties.clumps.ImageClumps`
+- `pynbodyext.calculate.bins.images.ImageClumps` · `pynbodyext.properties.spatial.clumps.ImageClumps`
 - `pynbodyext.plot.panels.layers.Panel` · `pynbodyext.viz.layers.Panel`
 - `pynbodyext.plot.panels.layout.PanelGrid` · `pynbodyext.viz._panels.PanelGrid`
 - `pynbodyext.database.study.StudyPersistenceError` · `pynbodyext.orm.study.StudyPersistenceError`

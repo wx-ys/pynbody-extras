@@ -14,7 +14,7 @@ from pynbody import units
 from pynbody.array import SimArray
 from pynbody.snapshot.subsnap import FamilySubSnap
 
-from ._sph_geometry import _length, _snapshot_smoothing, smooth_array
+from ._sph.geometry import _length, _snapshot_smoothing, smooth_array
 
 __all__ = ["PreparedSPH", "prepare_sph"]
 

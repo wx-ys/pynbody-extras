@@ -9,9 +9,11 @@ import numpy as np
 from pynbody import units
 from pynbody.array import SimArray
 
-from ._gas_maps import _boundaries, _scalar, gas_volume, temperature_cuts as _cuts
+from pynbodyext.util.arrays import increasing_edges as _boundaries, scalar_in_units as _scalar
+
 from ._groups import register_columns, requests
-from ._radial import _enclosed, _ratio, gas_scalar, shell_radii
+from ._measurements._gas_maps import gas_volume, temperature_cuts as _cuts
+from ._measurements._radial import _enclosed, _ratio, gas_scalar, shell_radii
 from .arrays import BinsArray  # noqa: TC001 - public result annotations
 from .axes import BinAxis
 from .extensions import BinQuery  # noqa: TC001 - public result annotations

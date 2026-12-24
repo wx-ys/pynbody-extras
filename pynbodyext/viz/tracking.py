@@ -22,7 +22,7 @@ from .storage import load
 
 if TYPE_CHECKING:
     from pynbodyext.database.study import Study
-    from pynbodyext.properties.trajectories import ParticleTrajectories
+    from pynbodyext.properties.histories.trajectories import ParticleTrajectories
     from pynbodyext.sublink import Key, SubLinkTree
 
 __all__ = ["GalaxyTrack"]

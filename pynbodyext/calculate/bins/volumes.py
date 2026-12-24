@@ -17,7 +17,7 @@ from pynbodyext.util._type import UnitLike  # noqa: TC001 - public annotations
 from pynbodyext.util.arrays import grid_context, increasing_edges, lengths_in_kpc, physical_unit
 from pynbodyext.util.camera import Camera  # noqa: TC001 - public annotations
 
-from ._gas_maps import _edges_kpc
+from ._projection import _edges_kpc
 from ._values import _array, _unit
 from .arrays import Field3D
 from .images import ImagePlan, ProjectionImage, image_type  # noqa: F401 - resolve deferred image annotations

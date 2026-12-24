@@ -13,7 +13,7 @@ from pynbody.array import SimArray
 from pynbodyext.util._integers import is_integer
 from pynbodyext.util.arrays import _id_array
 
-from ._deposition import _read
+from ._measurements._deposition import _read
 from ._values import _array, _reject_masked, _unit
 from .arrays import BinsArray  # noqa: TC001 - public ExtremaQueries annotations
 from .extensions import BinQuery, derived

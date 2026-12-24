@@ -11,8 +11,8 @@ from pynbodyext.calculate import PostprocessorBase
 from pynbodyext.calculate.params.fields import record_init_value
 
 from .fields import _lengths
-from .magnetism import _GAUSS
-from .surfaces import _face_samples, _signed_flux
+from .gas.magnetism import _GAUSS
+from .spatial.surfaces import _face_samples, _signed_flux
 
 __all__ = [
     "SurfaceStatistics",

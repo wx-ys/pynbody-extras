@@ -161,5 +161,5 @@ than the others by construction. The [tests](../../tests/test_stellar_bars_examp
 check the weighted rates, missing velocities and offline results.
 
 [Bin queries](../../pynbodyext/calculate/bins/README.md) ·
-[Harmonics](../../pynbodyext/properties/bars.py) ·
+[Harmonics](../../pynbodyext/properties/structure/bars.py) ·
 [Window and covariance](../../pynbodyext/properties/bar_pattern_speed.py)

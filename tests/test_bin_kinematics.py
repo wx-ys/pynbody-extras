@@ -79,7 +79,7 @@ def test_projected_columns_plan_live_archive_and_pure_post(disc, params):
 
 
 def test_one_pass_per_configuration_and_independent_psf(disc, monkeypatch):
-    from pynbodyext.calculate.bins import _kinematics
+    from pynbodyext.calculate.bins._measurements import _kinematics
 
     original = _kinematics.measure
     calls = []
