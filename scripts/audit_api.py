@@ -109,12 +109,18 @@ def source_index():
     return paths, nodes
 
 
+def source_module(obj):
+    """Find the source owner even when the Python pickle name is a historical alias."""
+    name = getattr(obj, "__module__", None)
+    return getattr(sys.modules.get(name), "__name__", name)
+
+
 def member_records(obj, paths, nodes, seen):
     # Include public methods inherited from package-private mixins once per owner.
     for base in obj.__mro__:
-        if base.__module__ not in paths:
+        if source_module(base) not in paths:
             continue
-        owner = f"{base.__module__}.{base.__qualname__}"
+        owner = f"{source_module(base)}.{base.__qualname__}"
         for name, raw in vars(base).items():
             member = f"{owner}.{name}"
             if (name.startswith("_") and name not in PROTOCOLS) or member in seen:
@@ -126,12 +132,12 @@ def member_records(obj, paths, nodes, seen):
                 # Some public descriptors wrap private getters, others alias class methods.
                 if not inspect.isfunction(method):
                     continue
-                alias = f"{method.__module__}.{method.__qualname__}"
+                alias = f"{source_module(method)}.{method.__qualname__}"
                 if alias not in nodes:
                     continue
             params = "" if descriptor else parameters(method)
             seen.add(member)
-            yield (member, "member", "property" if descriptor else "method", base.__module__, params, alias)
+            yield (member, "member", "property" if descriptor else "method", source_module(base), params, alias)
 
 
 def _local_definitions(module, source, objects, exports):
@@ -142,7 +148,7 @@ def _local_definitions(module, source, objects, exports):
             continue
         key = f"{mod}.{node.name}"
         obj = vars(module).get(node.name)
-        if getattr(obj, "__module__", None) == mod and getattr(obj, "__qualname__", None) == node.name:
+        if source_module(obj) == mod and getattr(obj, "__qualname__", None) == node.name:
             objects[key] = obj
             # Explicit docstring opt-in for a standalone public module.
             # An authored __all__ always takes precedence over implicit exports.
@@ -184,8 +190,8 @@ def audit():
             route = f"{mod}.{name}"
             if inspect.ismodule(obj):
                 key = obj.__name__
-            elif (inspect.isclass(obj) or inspect.isroutine(obj)) and getattr(obj, "__module__", "") in paths:
-                key = f"{obj.__module__}.{obj.__qualname__}"
+            elif (inspect.isclass(obj) or inspect.isroutine(obj)) and source_module(obj) in paths:
+                key = f"{source_module(obj)}.{obj.__qualname__}"
                 objects[key] = obj
             else:
                 # Do not conflate unrelated values by Python's interning of bools or strings.
@@ -194,13 +200,16 @@ def audit():
                 add(key, "export", "type-alias" if get_origin(obj) or inspect.isclass(obj) else "value", mod)
                 continue
             exports[key].add(route)
+            # Keep the original typed import route alongside its new domain path.
+            if legacy := vars(module).get("__legacy_module__"):
+                exports[key].add(f"{legacy}.{name}")
         _local_definitions(module, nodes[mod], objects, exports)
 
     for mod in paths.keys() & exports.keys():
         add(mod, "export", "module", mod)
     seen: set[str] = set()
     for key, obj in objects.items():
-        owner = obj.__module__
+        owner = source_module(obj)
         if key not in nodes:
             raise ValueError(f"Unresolved source definition {key}")
         exposure = "export" if exports[key] else "unlisted" if hasattr(sys.modules[owner], "__all__") else "candidate"

@@ -147,26 +147,26 @@ calculator graph.
 
 | Module | Public API | Entry point and scope |
 | --- | --- | --- |
-| [spin](../../properties/spin.py) | `SpinProfile`, `spin_angle_deg` | `queries.spin` and `.profile.spin_angle`. Use the property for a dynamic reference or global spin. |
-| [abundance](../../properties/abundance.py) | `AbundanceProfile` | `queries.abundance` and `.profile.abundance_gradient`. The property also covers whole-sample budgets. |
-| [kinematics](../../properties/kinematics.py) | `ProjectedKinematics`, `combine_kinematics` | `queries.kinematics` and `.kinematics` share velocity moments, pixel mixing and aperture calculations. |
-| [bars](../../properties/bars.py) | `BarStructure`, `FourierModes`, `bar_structure` | `queries.fourier` and `.profile.bar`. The peak-annulus speed and windowed estimate have different definitions. |
-| [dynamics](../../properties/dynamics.py) | `RotationCurve`, `ToomreQ`, `VelocityAnisotropy`, `epicyclic_frequency` | See the [bin guide](README.md) for rotation, anisotropy and three Q measures. Use the property for external rotation curves. |
-| [photometry](../../properties/photometry.py) | `StellarPhotometry`, `isophote_shape` | `queries.photometry` gives magnitudes and colours. `.image.isophote` measures shape. Global light radii require sorting stars. |
-| [star_formation](../../properties/star_formation.py) | `StarFormationHistory`, `StarFormationLaw`, `StarFormationRate` | `queries.star_formation` covers spatial star formation laws. Use the original interface for global rates, birth times and milestones. |
-| [jeans](../../properties/jeans.py) | `JeansAnalysis`, `jeans_scales` | `queries.jeans` gives gas profiles. Keep the original particle diagnostics. |
-| [lensing](../../properties/lensing.py) | `LensingMap`, `LensingProfile`, `lensing_geometry`, `lensing_map`, `lensing_profile` | `queries.lensing` provides profiles. Keep the geometry functions and `LensingMap` for full projected mass maps. |
-| [equilibrium](../../properties/equilibrium.py) | `HaloEquilibrium` | `queries.equilibrium` combines enclosed component masses with gas pressure. Empty gas shells interrupt pressure differences. |
-| [cgm](../../properties/cgm.py) | `CGMProfile` | `queries.cgm` selects columns by temperature phase. The property accepts dynamic gas species dependencies. |
-| [freefall](../../properties/freefall.py) | `FreeFallProfile` | `queries.free_fall` gives shell measurements. The property also supports particle times and dynamic cooling sources. |
-| [columns](../../properties/columns.py) | `ColumnDensity`, `CoveringFraction`, `covering_fraction` | `queries.column_density` and single-column `.covering_fraction` support phases, masks and angular sectors. |
-| [observables](../../properties/observables.py) | `GasProjection`, `gas_projection_image` | `queries.gas_projection` gives scalar maps. Use `.image("compton_y")` on existing projection recipes. |
-| [spectroscopy](../../properties/spectroscopy.py) | `SpectroscopicTemperature` | `queries.spectroscopy` selects temperature and line-of-sight velocity moments with the hot gas cuts. |
+| [spin](../../properties/structure/spin.py) | `SpinProfile`, `spin_angle_deg` | `queries.spin` and `.profile.spin_angle`. Use the property for a dynamic reference or global spin. |
+| [abundance](../../properties/stellar/abundance.py) | `AbundanceProfile` | `queries.abundance` and `.profile.abundance_gradient`. The property also covers whole-sample budgets. |
+| [kinematics](../../properties/observing/kinematics.py) | `ProjectedKinematics`, `combine_kinematics` | `queries.kinematics` and `.kinematics` share velocity moments, pixel mixing and aperture calculations. |
+| [bars](../../properties/structure/bars.py) | `BarStructure`, `FourierModes`, `bar_structure` | `queries.fourier` and `.profile.bar`. The peak-annulus speed and windowed estimate have different definitions. |
+| [dynamics](../../properties/structure/dynamics.py) | `RotationCurve`, `ToomreQ`, `VelocityAnisotropy`, `epicyclic_frequency` | See the [bin guide](README.md) for rotation, anisotropy and three Q measures. Use the property for external rotation curves. |
+| [photometry](../../properties/stellar/photometry.py) | `StellarPhotometry`, `isophote_shape` | `queries.photometry` gives magnitudes and colours. `.image.isophote` measures shape. Global light radii require sorting stars. |
+| [star_formation](../../properties/gas/star_formation.py) | `StarFormationHistory`, `StarFormationLaw`, `StarFormationRate` | `queries.star_formation` covers spatial star formation laws. Use the original interface for global rates, birth times and milestones. |
+| [jeans](../../properties/gas/jeans.py) | `JeansAnalysis`, `jeans_scales` | `queries.jeans` gives gas profiles. Keep the original particle diagnostics. |
+| [lensing](../../properties/observing/lensing.py) | `LensingMap`, `LensingProfile`, `lensing_geometry`, `lensing_map`, `lensing_profile` | `queries.lensing` provides profiles. Keep the geometry functions and `LensingMap` for full projected mass maps. |
+| [equilibrium](../../properties/gas/equilibrium.py) | `HaloEquilibrium` | `queries.equilibrium` combines enclosed component masses with gas pressure. Empty gas shells interrupt pressure differences. |
+| [cgm](../../properties/gas/cgm.py) | `CGMProfile` | `queries.cgm` selects columns by temperature phase. The property accepts dynamic gas species dependencies. |
+| [freefall](../../properties/gas/freefall.py) | `FreeFallProfile` | `queries.free_fall` gives shell measurements. The property also supports particle times and dynamic cooling sources. |
+| [columns](../../properties/observing/columns.py) | `ColumnDensity`, `CoveringFraction`, `covering_fraction` | `queries.column_density` and single-column `.covering_fraction` support phases, masks and angular sectors. |
+| [observables](../../properties/observing/observables.py) | `GasProjection`, `gas_projection_image` | `queries.gas_projection` gives scalar maps. Use `.image("compton_y")` on existing projection recipes. |
+| [spectroscopy](../../properties/observing/spectroscopy.py) | `SpectroscopicTemperature` | `queries.spectroscopy` selects temperature and line-of-sight velocity moments with the hot gas cuts. |
 | [fields](../../properties/fields.py) | `GridSample`, `ParticleDeposit`, `SPHSample`, `sample_grid` | `queries.deposit` covers scalar NGP, CIC and SPH. Keep the original interfaces for vector deposition and arbitrary sample positions. |
 | [bin_statistics](../../properties/bin_statistics.py) | `ConditionalDistribution`, `ParticleExtrema`, `conditional_distribution`, `sample_at_extrema` | `queries.extrema` and `.conditional`. Use the original functions for arbitrary group labels and full vector samples. |
-| [clumps](../../properties/clumps.py) | `ImageClumps`, `ParticleClumps`, `segment_image` | `calculate.ImageClumps` is an `ImagePost` accessible via `.image.clumps(...)`. `properties.ImageClumps(source=..., field=...)` adapts earlier recipes. Particle connectivity requires positions. |
-| [ppv](../../properties/ppv.py) | `PositionVelocity`, `PPVCube`, `PPVSpectrum`, `position_velocity`, `ppv_spectrum`, `write_ppv` | Apply `.spectrum()` and `.position_velocity()` after building a velocity cube. Line widths and channel deposition require particles. |
-| [xray](../../properties/xray.py) | `XRayBands`, `xray_band_table` | Calibration tables and band integration remain part of measurement. `.image("soft", field="luminosity")` routes a band to image analysis. |
+| [clumps](../../properties/spatial/clumps.py) | `ImageClumps`, `ParticleClumps`, `segment_image` | `calculate.ImageClumps` is an `ImagePost` accessible via `.image.clumps(...)`. `properties.ImageClumps(source=..., field=...)` adapts earlier recipes. Particle connectivity requires positions. |
+| [ppv](../../properties/observing/ppv.py) | `PositionVelocity`, `PPVCube`, `PPVSpectrum`, `position_velocity`, `ppv_spectrum`, `write_ppv` | Apply `.spectrum()` and `.position_velocity()` after building a velocity cube. Line widths and channel deposition require particles. |
+| [xray](../../properties/observing/xray.py) | `XRayBands`, `xray_band_table` | Calibration tables and band integration remain part of measurement. `.image("soft", field="luminosity")` routes a band to image analysis. |
 
 ### Particle measurements and specialized geometries
 
@@ -175,51 +175,51 @@ calculator graph.
 | [base](../../properties/base.py) | `ParamContain`, `ParamSum`, `PropertyBase`, `RadiusAtSurfaceDensity`, `SurfaceDensity`, `VolumeDensity` | Totals, enclosed fractions, density at a radius and inverse radius queries depend on the distribution or a chosen aperture. |
 | [generic](../../properties/generic.py) | `AngMomVec`, `CenPos`, `CenVel`, `KappaRot`, `KappaRotMean`, `SpinParam`, `VirialRadius` | Centring, global angular momentum, virial radius and rotational kinetic energy depend on the sample frame. |
 | [bar_pattern_speed](../../properties/bar_pattern_speed.py) | `DehnenBar`, `DehnenResult` | Reweighting after the bar region is chosen needs individual velocities and fluxes. |
-| [shape](../../properties/shape.py) | `EllipsoidProfile`, `KappaCo` | Global co-rotation energy and iterative ellipsoidal membership. Shell boundaries change at every iteration. |
-| [inertia](../../properties/inertia.py) | `InertiaTensor`, `PrincipalAxes` | Whole-sample tensors and their eigensystems. Principal axes already operate on a measured tensor. |
-| [chemistry](../../properties/chemistry.py) | `ChemicalEvolution` | Joint spatial and age selections with particle log abundances and weighted regression. |
-| [magnetism](../../properties/magnetism.py) | `CosmicRayPressure`, `DiscMagneticField`, `MagneticDiagnostics` | Particle vectors, disc centre and normal determine the magnetic basis. Ring reversals could later use multiple columns. |
-| [directional](../../properties/directional.py) | `DirectionalCGM` | Spherical shells with angular nearest-neighbour cells need solid angle weights and exclusion of the origin. |
-| [winds](../../properties/winds.py) | `WindProfile` | Directions, polar caps, velocity cuts and flux-weighted quantiles produce region and quantile axes. |
-| [flows](../../properties/flows.py) | `MassLoading`, `PlanarTransport`, `RadialMassFlux`, `RadialTransport` | Shell and plane fluxes use phase, direction and velocity cuts. Mass loading already operates on transport results. |
-| [species](../../properties/species.py) | `GasSpecies`, `GasSpeciesField` | Species models yield particle fields. `GasSpeciesField` selects an upstream column. |
+| [shape](../../properties/structure/shape.py) | `EllipsoidProfile`, `KappaCo` | Global co-rotation energy and iterative ellipsoidal membership. Shell boundaries change at every iteration. |
+| [inertia](../../properties/structure/inertia.py) | `InertiaTensor`, `PrincipalAxes` | Whole-sample tensors and their eigensystems. Principal axes already operate on a measured tensor. |
+| [chemistry](../../properties/stellar/chemistry.py) | `ChemicalEvolution` | Joint spatial and age selections with particle log abundances and weighted regression. |
+| [magnetism](../../properties/gas/magnetism.py) | `CosmicRayPressure`, `DiscMagneticField`, `MagneticDiagnostics` | Particle vectors, disc centre and normal determine the magnetic basis. Ring reversals could later use multiple columns. |
+| [directional](../../properties/gas/directional.py) | `DirectionalCGM` | Spherical shells with angular nearest-neighbour cells need solid angle weights and exclusion of the origin. |
+| [winds](../../properties/gas/winds.py) | `WindProfile` | Directions, polar caps, velocity cuts and flux-weighted quantiles produce region and quantile axes. |
+| [flows](../../properties/gas/flows.py) | `MassLoading`, `PlanarTransport`, `RadialMassFlux`, `RadialTransport` | Shell and plane fluxes use phase, direction and velocity cuts. Mass loading already operates on transport results. |
+| [species](../../properties/gas/species.py) | `GasSpecies`, `GasSpeciesField` | Species models yield particle fields. `GasSpeciesField` selects an upstream column. |
 | [accretion](../../properties/accretion.py) | `BlackHoleAccretion`, `black_hole_accretion` | Black hole accretion has specialized inputs and selections. |
-| [binding](../../properties/binding.py) | `SelfBinding` | Individual particle binding energies and gravitational potentials. |
-| [unbinding](../../properties/unbinding.py) | `IterativeUnbinding` | Each iteration removes unbound members and updates the potential. |
-| [environment](../../properties/environment.py) | `CenterOffset`, `NeighbourDensity`, `SatelliteEnvironment`, `neighbour_density`, `orbit_environment`, `stripping_pressure` | Centres, neighbours, orbits and host environments require spatial searches or multiple objects. |
-| [neighbours](../../properties/neighbours.py) | `NeighbourEnvironment`, `neighbour_environment` | Neighbourhood searches depend on individual positions. |
-| [clustering](../../properties/clustering.py) | `NeighbourRedFraction`, `PeriodicCorrelation`, `neighbour_red_fraction`, `periodic_correlation` | Neighbour colours and pair statistics with periodic boundaries. |
-| [turbulence](../../properties/turbulence.py) | `FieldGradients`, `LocalGasDynamics`, `Turbulence`, `VelocityStructureFunction` | Local neighbourhoods, gradients and particle-pair structure functions. |
-| [shocks](../../properties/shocks.py) | `DirectionalShocks`, `ShockDiagnostics`, `shock_jumps` | Local jumps and directional samples depend on spatial neighbours. |
-| [sightlines](../../properties/sightlines.py) | `Sightline` | Sampling along a sightline preserves individual particle information. |
+| [binding](../../properties/structure/binding.py) | `SelfBinding` | Individual particle binding energies and gravitational potentials. |
+| [unbinding](../../properties/structure/unbinding.py) | `IterativeUnbinding` | Each iteration removes unbound members and updates the potential. |
+| [environment](../../properties/catalogues/environment.py) | `CenterOffset`, `NeighbourDensity`, `SatelliteEnvironment`, `neighbour_density`, `orbit_environment`, `stripping_pressure` | Centres, neighbours, orbits and host environments require spatial searches or multiple objects. |
+| [neighbours](../../properties/catalogues/neighbours.py) | `NeighbourEnvironment`, `neighbour_environment` | Neighbourhood searches depend on individual positions. |
+| [clustering](../../properties/catalogues/clustering.py) | `NeighbourRedFraction`, `PeriodicCorrelation`, `neighbour_red_fraction`, `periodic_correlation` | Neighbour colours and pair statistics with periodic boundaries. |
+| [turbulence](../../properties/gas/turbulence.py) | `FieldGradients`, `LocalGasDynamics`, `Turbulence`, `VelocityStructureFunction` | Local neighbourhoods, gradients and particle-pair structure functions. |
+| [shocks](../../properties/gas/shocks.py) | `DirectionalShocks`, `ShockDiagnostics`, `shock_jumps` | Local jumps and directional samples depend on spatial neighbours. |
+| [sightlines](../../properties/observing/sightlines.py) | `Sightline` | Sampling along a sightline preserves individual particle information. |
 | [particle_chunks](../../properties/particle_chunks.py) | `ChunkedProfile`, `chunked_profile`, `iter_hdf5_particles`, `iter_particle_chunks` | Chunked reads and bounded-memory reductions use a streaming execution path. |
-| [leaf_grid](../../properties/leaf_grid.py) | `LeafGrid`, `leaf_deposit`, `leaf_gradient`, `leaf_ray`, `leaf_sample` | Adaptive leaf topology requires specialized deposition, rays and gradients. |
-| [clump_catalogue](../../properties/clump_catalogue.py) | `ClumpCatalogue`, `GridClumpCatalogue`, `grid_clump_catalogue` | Particle catalogues need original members. Grid clump catalogues already have a dedicated postprocessor. |
-| [trajectories](../../properties/trajectories.py) | `ParticleSample`, `ParticleTrajectories`, `RecyclingEvent`, `particle_trajectories` | ID-based samples link across snapshots to preserve events and trajectories. |
-| [membership](../../properties/membership.py) | `ParticleMembership`, `TracerParent`, `ZoomContamination`, `map_tracer_parents`, `particle_membership`, `zoom_contamination` | Particle identities, tracer parents and contamination depend on catalogue entries or particle IDs. |
+| [leaf_grid](../../properties/spatial/leaf_grid.py) | `LeafGrid`, `leaf_deposit`, `leaf_gradient`, `leaf_ray`, `leaf_sample` | Adaptive leaf topology requires specialized deposition, rays and gradients. |
+| [clump_catalogue](../../properties/spatial/clump_catalogue.py) | `ClumpCatalogue`, `GridClumpCatalogue`, `grid_clump_catalogue` | Particle catalogues need original members. Grid clump catalogues already have a dedicated postprocessor. |
+| [trajectories](../../properties/histories/trajectories.py) | `ParticleSample`, `ParticleTrajectories`, `RecyclingEvent`, `particle_trajectories` | ID-based samples link across snapshots to preserve events and trajectories. |
+| [membership](../../properties/catalogues/membership.py) | `ParticleMembership`, `TracerParent`, `ZoomContamination`, `map_tracer_parents`, `particle_membership`, `zoom_contamination` | Particle identities, tracer parents and contamination depend on catalogue entries or particle IDs. |
 
 ### Existing products, multiple objects and data interfaces
 
 | Module | Public API | Entry point and scope |
 | --- | --- | --- |
-| [absorption](../../properties/absorption.py) | `SightlineAbsorption`, `absorption_line`, `column_density_distribution`, `sightline_absorption` | Line synthesis operates on sampled sightlines using specialized postprocessing. |
-| [line_profiles](../../properties/line_profiles.py) | `voigt_spectrum` | Voigt convolution requires line parameters and a wavelength or velocity axis. |
-| [apertures](../../properties/apertures.py) | `GasAperture`, `gas_aperture` | Dedicated aperture integration operates on gas products. |
-| [grid_rays](../../properties/grid_rays.py) | `GridRay`, `OffAxisProjection`, `grid_ray`, `off_axis_projection`, `ray_transfer` | Ray tracing and off-axis projection on volume grids need 3D geometry. |
-| [streamlines](../../properties/streamlines.py) | `SPHStreamline`, `Streamline`, `streamline` | Grid integration uses existing fields. SPH paths revisit neighbourhoods. |
-| [surfaces](../../properties/surfaces.py) | `ClumpTree`, `GridClumps`, `IsoSurface`, `SurfaceFlux`, `clump_tree`, `grid_clumps`, `iso_surface`, `surface_flux`, `triangular_surface` | 3D connectivity, isosurfaces and fluxes require topology and vector fields. |
+| [absorption](../../properties/observing/absorption.py) | `SightlineAbsorption`, `absorption_line`, `column_density_distribution`, `sightline_absorption` | Line synthesis operates on sampled sightlines using specialized postprocessing. |
+| [line_profiles](../../properties/observing/line_profiles.py) | `voigt_spectrum` | Voigt convolution requires line parameters and a wavelength or velocity axis. |
+| [apertures](../../properties/observing/apertures.py) | `GasAperture`, `gas_aperture` | Dedicated aperture integration operates on gas products. |
+| [grid_rays](../../properties/spatial/grid_rays.py) | `GridRay`, `OffAxisProjection`, `grid_ray`, `off_axis_projection`, `ray_transfer` | Ray tracing and off-axis projection on volume grids need 3D geometry. |
+| [streamlines](../../properties/spatial/streamlines.py) | `SPHStreamline`, `Streamline`, `streamline` | Grid integration uses existing fields. SPH paths revisit neighbourhoods. |
+| [surfaces](../../properties/spatial/surfaces.py) | `ClumpTree`, `GridClumps`, `IsoSurface`, `SurfaceFlux`, `clump_tree`, `grid_clumps`, `iso_surface`, `surface_flux`, `triangular_surface` | 3D connectivity, isosurfaces and fluxes require topology and vector fields. |
 | [surface_transport](../../properties/surface_transport.py) | `SurfaceIntegral`, `SurfaceStatistics`, `SurfaceTransport`, `surface_integral`, `surface_statistics`, `surface_transport` | Integrals, statistics and transport on triangular surfaces. |
 | [velocity_spectrum](../../properties/velocity_spectrum.py) | `DensityVelocitySpectrum`, `density_velocity_spectrum`, `velocity_spectrum` | Joint density and velocity spectra require full multicomponent fields. |
 | [products](../../properties/products.py) | `PowerSpectrum`, `iter_product_chunks`, `power_spectrum`, `read_product`, `reduce_product`, `write_fits`, `write_product` | Power spectra and product I/O preserve axes and unit metadata. |
 | [field_products](../../properties/field_products.py) | `read_fields`, `sky_coordinates`, `write_fields` | Persistent field storage and sky-coordinate conversions. |
-| [observation](../../properties/observation.py) | `XRayObservation`, `absorption_path`, `observation_geometry`, `survey_volume`, `xray_observation` | Instrument response on existing products and observation geometry. |
+| [observation](../../properties/observing/observation.py) | `XRayObservation`, `absorption_path`, `observation_geometry`, `survey_volume`, `xray_observation` | Instrument response on existing products and observation geometry. |
 | [lightcone](../../properties/lightcone.py) | `lightcone_projection`, `lightcone_shells` | Redshift shells and multiplane projections. |
-| [population](../../properties/population.py) | `ConditionalPercentiles`, `MassFunction`, `ProfileStack`, `StarFormingSequence`, `conditional_percentiles`, `mass_function`, `stack_profiles`, `star_forming_sequence` | Galaxy statistics, conditional percentiles and profiles stacked across objects. |
-| [alignment](../../properties/alignment.py) | `AlignedResults`, `ResultStack`, `align_results`, `stack_results` | Alignment and stacking across results. |
-| [assembly](../../properties/assembly.py) | `AssemblyHistory`, `FirstCrossing`, `InfallHistory`, `assembly_history`, `first_infall` | Merger trees, assembly histories and first crossings. |
-| [crossmatch](../../properties/crossmatch.py) | `CatalogueMatches`, `CataloguePair`, `crossmatch_catalogues`, `external_matches` | Cross-matching across catalogues. |
-| [matching](../../properties/matching.py) | `ControlMatch`, `StratifiedSample`, `match_controls`, `stratified_sample` | Controls and stratified samples. |
-| [events](../../properties/events.py) | `EvolutionEvent`, `merger_changes`, `threshold_crossings` | Event detection along evolutionary sequences. |
-| [evolution](../../properties/evolution.py) | `SpinChange`, `spin_flips` | Spin changes between epochs. |
-| [track_environment](../../properties/track_environment.py) | `TrajectoryEnvironment`, `phase_residence`, `trajectory_environment` | Environmental exposure and phase residence along trajectories. |
-| [windows](../../properties/windows.py) | `EventStack`, `EventWindow`, `event_windows`, `quenching_events`, `stack_events` | Time windows and stacking around events. |
+| [population](../../properties/catalogues/population.py) | `ConditionalPercentiles`, `MassFunction`, `ProfileStack`, `StarFormingSequence`, `conditional_percentiles`, `mass_function`, `stack_profiles`, `star_forming_sequence` | Galaxy statistics, conditional percentiles and profiles stacked across objects. |
+| [alignment](../../properties/catalogues/alignment.py) | `AlignedResults`, `ResultStack`, `align_results`, `stack_results` | Alignment and stacking across results. |
+| [assembly](../../properties/histories/assembly.py) | `AssemblyHistory`, `FirstCrossing`, `InfallHistory`, `assembly_history`, `first_infall` | Merger trees, assembly histories and first crossings. |
+| [crossmatch](../../properties/catalogues/crossmatch.py) | `CatalogueMatches`, `CataloguePair`, `crossmatch_catalogues`, `external_matches` | Cross-matching across catalogues. |
+| [matching](../../properties/catalogues/matching.py) | `ControlMatch`, `StratifiedSample`, `match_controls`, `stratified_sample` | Controls and stratified samples. |
+| [events](../../properties/histories/events.py) | `EvolutionEvent`, `merger_changes`, `threshold_crossings` | Event detection along evolutionary sequences. |
+| [evolution](../../properties/histories/evolution.py) | `SpinChange`, `spin_flips` | Spin changes between epochs. |
+| [track_environment](../../properties/histories/track_environment.py) | `TrajectoryEnvironment`, `phase_residence`, `trajectory_environment` | Environmental exposure and phase residence along trajectories. |
+| [windows](../../properties/histories/windows.py) | `EventStack`, `EventWindow`, `event_windows`, `quenching_events`, `stack_events` | Time windows and stacking around events. |

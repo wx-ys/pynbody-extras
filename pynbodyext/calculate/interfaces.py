@@ -32,6 +32,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
+from pynbodyext.util._module_aliases import same_declaration
 from pynbodyext.util._type import class_path, import_object
 
 if TYPE_CHECKING:
@@ -482,7 +483,7 @@ def register_signature_type(cls: type) -> None:
 
     for name in names:
         current = _SIGNATURE_TYPES.get(name)
-        if current is not None and current is not cls and class_path(current) != class_path(cls):
+        if current is not None and current is not cls and not same_declaration(current, cls):
             raise TypeError(
                 f"signature name {name!r} is already taken by {class_path(current)}; {class_path(cls)} cannot claim it"
             )

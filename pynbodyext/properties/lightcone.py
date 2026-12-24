@@ -13,11 +13,11 @@ from pynbodyext.util._integers import is_integer
 from pynbodyext.util.arrays import increasing_edges as _boundaries, scalar_in_units as _scalar
 from pynbodyext.util.camera import _sky
 
-from . import grid_rays
-from .grid_rays import _Chords, _chords, _point, _prepare
-from .leaf_grid import _field, _trace
-from .observation import _background, _distance, _positive
+from .observing.observation import _background, _distance, _positive
 from .products import _reject_masked
+from .spatial import grid_rays
+from .spatial.grid_rays import _Chords, _chords, _point, _prepare
+from .spatial.leaf_grid import _field, _trace
 
 __all__ = ["lightcone_projection", "lightcone_shells"]
 

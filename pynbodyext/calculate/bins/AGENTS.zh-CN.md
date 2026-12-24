@@ -10,6 +10,9 @@
 | 现场查询与缓存 | [result.py](result.py) 提供 `BinNDResult`，[query.py](query.py) 分派查询，[_query_cache.py](_query_cache.py) 管理缓存 | [选区与缓存](../../../tests/test_bins_cache_view.py) |
 | 选列与归档 | [arrays.py](arrays.py) 定义各维字段，[archive.py](archive.py) 创建 `SavedBins` | [保存与读取](../../../tests/test_saved_bins.py) |
 | 剖面与图像操作 | [profiles.py](profiles.py) 声明多列依赖，[images.py](images.py) 接入图像处理 | [后处理](../../../tests/test_composable_measurements.py) |
+| 现场与存档字段的像素边界和面积 | [_projection.py](_projection.py) | [职责边界](../../../tests/test_scientific_layout.py) |
+| 科学计算内核 | [_measurements/](_measurements/) 为 [science.py](science.py) 和属性计算器提供算法 | [径向字段](../../../tests/test_bin_radial_science.py) |
+| SPH 几何、散射与渲染接口 | [_sph/geometry.py](_sph/geometry.py)、[scatter.py](_sph/scatter.py)、[upstream.py](_sph/upstream.py) | [执行](../../../tests/test_sph_execution.py) |
 
 ## 添加测量
 

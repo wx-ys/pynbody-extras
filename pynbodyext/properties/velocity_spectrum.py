@@ -9,7 +9,7 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate import PostprocessorBase
 
-from ._gas import freeze_axis
+from ._axes import freeze_axis
 from .products import _XYZ, _k_axis, _layout, _reject_masked
 
 __all__ = ["DensityVelocitySpectrum", "density_velocity_spectrum", "velocity_spectrum"]

@@ -21,7 +21,8 @@ if __name__ == "__main__":
 
 from benchmarks.compare.viz_mesh_scaling import peak_mib
 from pynbodyext.calculate import Bin1D, prepare_sph
-from pynbodyext.calculate.bins import SphRender, _sph_scatter, sph_render
+from pynbodyext.calculate.bins import SphRender, sph_render
+from pynbodyext.calculate.bins._sph import scatter as _sph_scatter
 
 
 def synthetic(case, resolution):

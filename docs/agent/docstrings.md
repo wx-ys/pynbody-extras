@@ -57,7 +57,7 @@ sections. Public methods document their own arguments, even when delegating.
 
 ## Examples and enforcement
 
-The [FourierModes class](../../pynbodyext/properties/bars.py) separates particle inputs
+The [FourierModes class](../../pynbodyext/properties/structure/bars.py) separates particle inputs
 from configuration. [bar_structure](../../pynbodyext/calculate/bins/_measurements/_bars.py) documents the
 detached function. [DehnenResult](../../pynbodyext/properties/bar_pattern_speed.py) shows
 how to name optional attributes. [GridProfiles.bar](../../pynbodyext/calculate/bins/profiles.py)

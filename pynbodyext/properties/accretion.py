@@ -12,7 +12,7 @@ from pynbodyext.calculate import Param, PropertyBase
 
 from ._catalogue import _array, _number
 from ._gas import gas_scalar
-from .observables import _C_CGS, _THOMSON_CM2
+from .observing.observables import _C_CGS, _THOMSON_CM2
 
 __all__ = ["BlackHoleAccretion", "black_hole_accretion"]
 

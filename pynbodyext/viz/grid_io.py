@@ -11,51 +11,12 @@ from typing import TYPE_CHECKING, Any, cast
 
 from pynbodyext.calculate.store import ExternalFileRef
 from pynbodyext.imaging.volume._mesh_grid import _positive
-from pynbodyext.properties.field_products import _names
-from pynbodyext.properties.products import _blocks, _chunk_size, _layout, _size, _unit_text, _write_layout
+from pynbodyext.properties._field_blocks import write_field_blocks
 
 from . import scenes
 
 if TYPE_CHECKING:
     from typing import BinaryIO
-
-    from pynbodyext.imaging.volume._mesh_grid import MeshGrid
-
-
-def _write_blocks(
-    file: Any, plan: MeshGrid, block_shape: tuple[int, ...], batch_size: int, scratch: BinaryIO | None
-) -> None:
-    keys = _names(tuple(plan.units))
-    geometry = {
-        "axes": ("x", "y", "z"),
-        "edges": plan.edges,
-        "periodic": plan.periodic,
-        "include_rightmost": (True, True, True),
-    }
-    grid = _layout(geometry, keys[0])
-    for key in keys[1:]:
-        _layout(geometry, key)
-    size = _chunk_size(block_shape, grid.shape)
-    _write_layout(file, grid, geometry)
-    file.attrs["product_fields"] = keys
-    datasets = {}
-    for key in keys:
-        ds = file.create_dataset(key, shape=grid.shape, dtype="f8", chunks=size, fletcher32=True)
-        ds.attrs["units"] = _unit_text(plan.units[key])
-        datasets[key] = ds
-
-    # Check coverage without a voxel mask. Exhausting the producer also runs
-    # the final global mass checks before we mark the file complete.
-    blocks = plan.blocks(block_shape=size, batch_size=batch_size, scratch=scratch, cache_bytes=0)
-    for expected, (region, values) in zip(_blocks(grid.region(None), size), blocks, strict=True):
-        if region != expected or values.keys() != datasets.keys():
-            raise ValueError("Expected all grid fields in consecutive xyz blocks.")
-        shape = _size(region)
-        for key, data in values.items():
-            if data.shape != shape:
-                raise ValueError("Grid block shape does not match its region.")
-            datasets[key][region] = data
-    file.attrs["complete"] = True
 
 
 def write_grid(
@@ -170,7 +131,15 @@ def write_grid(
         draft = Path(staging) / "fields.h5"
         with h5py.File(draft, "x") as file, TemporaryFile(dir=staging) if cache_weights else nullcontext() as scratch:
             # On Windows TemporaryFile wraps a binary stream in a file proxy.
-            _write_blocks(file, plan, block, batch_size, cast("BinaryIO | None", scratch))
+            stream = cast("BinaryIO | None", scratch)
+            write_field_blocks(
+                file,
+                edges=plan.edges,
+                periodic=plan.periodic,
+                units=plan.units,
+                block_shape=block,
+                blocks=lambda size: plan.blocks(block_shape=size, batch_size=batch_size, scratch=stream, cache_bytes=0),
+            )
         with draft.open("rb") as handle:
             digest = hashlib.file_digest(handle, "sha256").hexdigest()
         ref = ExternalFileRef(str(path), "application/x-hdf5", draft.stat().st_size, digest)

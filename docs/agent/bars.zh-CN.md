@@ -144,5 +144,5 @@ uv run --no-sync python -X utf8 examples/stellar_bars.py
 [测试](../../tests/test_stellar_bars_example.py)校验了加权转速、缺少速度与离线测量的情况。
 
 [分箱查询](../../pynbodyext/calculate/bins/README.zh-CN.md) ·
-[谐波](../../pynbodyext/properties/bars.py) ·
+[谐波](../../pynbodyext/properties/structure/bars.py) ·
 [窗口与协方差](../../pynbodyext/properties/bar_pattern_speed.py)

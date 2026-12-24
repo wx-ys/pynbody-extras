@@ -13,4 +13,14 @@ Keep the package and calculator orders in [CONTEXT](../../CONTEXT.md). Use subpa
 
 ## Compatibility and review
 
+The [properties initializer](../../pynbodyext/properties/__init__.py) lists the relocated
+modules explicitly. [Import aliases](../../pynbodyext/util/_module_aliases.py) point both
+paths to one module object. Keep the old `__module__` of its public functions and classes
+for pickle and evaluated signatures. A reload may replace a registered type only when
+its qualified name and declaring module agree, including two paths to the same loaded
+module. The source index follows the implementation path. Discovery keeps the previous
+lookup paths. Static checkers read explicit forwarding stubs at the old locations.
+This retains a file per historical import at the package root. Only the domain files
+contain implementations. Do not create a flat alias for a new measurement module.
+
 Keep signatures and the explicit names in [ADR-032](0032-flat-packages-and-sql-backends.md). Re-exporting a Measurement under another name cannot restore a historical record key. Keep the [ADR-056](0056-simulation-imaging-and-figures.md) lazy display edge. Do not add new dependencies, change native code or alter an estimator. Compare the same inputs and exercise legacy imports, both annotation and scientific registries, cold import graphs and result reconstruction before review.

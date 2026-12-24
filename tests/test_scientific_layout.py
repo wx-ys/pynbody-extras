@@ -49,13 +49,14 @@ def test_historical_function_pickles_resolve(module, name):
     assert pickle.loads(reference) is getattr(properties, name)
 
 
-def test_column_density_is_not_a_source_of_unit_conversion(graph):
+def test_measurements_do_not_get_shared_kernels_through_column_density(graph):
     consumers = {
         mod.rsplit(".", 1)[-1]
         for mod, targets in graph.items()
-        if mod != PROPERTIES and f"{PROPERTIES}.columns" in targets
+        if mod != PROPERTIES and f"{PROPERTIES}.observing.columns" in targets
     }
-    assert consumers == {"sightlines"}
+    assert not consumers
+    assert f"{BINS}._measurements._gas_maps" in graph[f"{PROPERTIES}.observing.sightlines"]
 
 
 def test_tracking_does_not_load_a_catalogue_measurement_for_box_conversion(graph):
@@ -63,10 +64,20 @@ def test_tracking_does_not_load_a_catalogue_measurement_for_box_conversion(graph
     assert not any(t.endswith(".environment") for t in graph[track])
 
 
-def test_gas_maps_are_only_required_for_gas_physics(graph):
-    (kernels,) = [m for m in graph if m.endswith("._gas_maps")]
-    consumers = {mod.rsplit(".", 1)[-1] for mod, targets in graph.items() if kernels in targets}
-    assert consumers == {"gas_maps", "halo", "spectroscopy", "_gas", "columns", "observables"}
+def test_projection_geometry_is_independent_of_gas_physics(graph):
+    gas = f"{BINS}._measurements._gas_maps"
+    geometry = f"{BINS}._projection"
+    assert geometry in graph[gas]
+    assert gas not in graph[geometry]
+    for module in (
+        f"{BINS}._measurements._deposition",
+        f"{BINS}._measurements._kinematics",
+        f"{BINS}.formation",
+        f"{BINS}.volumes",
+        f"{PROPERTIES}.observing.ppv",
+        f"{PROPERTIES}.observing.xray",
+    ):
+        assert geometry in graph[module] and gas not in graph[module], module
 
 
 def test_private_bin_owners_are_present(graph):
@@ -82,3 +93,25 @@ def test_private_bin_owners_are_present(graph):
             "_projection",
         )
     } <= graph.keys()
+
+
+def test_pickle_in_a_fresh_process_can_load_historical_interactive_records():
+    import subprocess
+    import sys
+
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            r"""
+import pickle, sys
+import pynbodyext.viz
+assert "pynbodyext.viz.interactive" not in sys.modules
+for name in ("Bookmark", "DisplayState", "Recording"):
+    cls = pickle.loads(f"cpynbodyext.viz._recording\n{name}\n.".encode("ascii"))
+    from pynbodyext.viz import interactive
+    assert cls is getattr(interactive, name)
+""",
+        ],
+        check=True,
+    )

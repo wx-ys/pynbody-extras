@@ -138,6 +138,15 @@ at the repository root. The test links open the corresponding pytest modules.
 - An adaptive solver can mutate its own working arrays. Check [weight isolation](../../tests/test_plot_image_adaptive.py) and [channel broadcasting](../../tests/test_plot_image_compose.py). The [image boundary](../../tests/test_image_boundary_contract.py) permits calculator types only in annotations.
 - Python owns selection and units. See the [native guide](../../cpp/README.md) for the separate gravity, SPH scattering and measurement kernels and the [C++ gravity tests](../../cpp/gravity/tests/test_core.cpp).
 
+### Scientific source layout
+
+Use the [measurement map](../../pynbodyext/properties/AGENTS.md) for catalogue, history,
+structure, gas, stellar, observing and spatial work. The [bin map](../../pynbodyext/calculate/bins/AGENTS.md)
+separates projection geometry, SPH execution and scientific kernels. Interactive controls
+live in [viz/interactive](../../pynbodyext/viz/interactive/). Grid export hands blocks to
+the [field writer](../../pynbodyext/properties/_field_blocks.py). [ADR-061](../adr/0061-scientific-source-layout.md)
+describes how existing Python and storage identities survive these moves.
+
 ## State lifetime
 
 | Lifetime | Owner | When to refresh or release |

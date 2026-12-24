@@ -20,7 +20,7 @@ from pynbodyext.calculate.bins._values import (
 from pynbodyext.util._integers import check_integer
 from pynbodyext.util.arrays import increasing_edges as _boundaries, scalar_in_units as _scalar
 
-from ._gas import freeze_axis
+from ._axes import freeze_axis
 
 __all__ = [
     "PowerSpectrum",

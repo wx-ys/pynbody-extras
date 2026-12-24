@@ -90,6 +90,38 @@ def _api(nodes: dict) -> dict[str, str]:
     return aliases
 
 
+def _historical_paths(nodes: dict, aliases: dict) -> None:
+    """Keep existing discovery bookmarks without copying records or importing at read time."""
+    bins = "pynbodyext.calculate.bins"
+    moved = {
+        f"{bins}._measurements.{leaf}": f"{bins}.{leaf}"
+        for leaf in ("_abundance", "_bars", "_deposition", "_dynamics", "_gas_maps", "_kinematics", "_radial", "_spin")
+    }
+    for name in ("geometry", "scatter", "upstream"):
+        moved[f"{bins}._sph.{name}"] = f"{bins}._sph_{name}"
+    moved[f"{bins}._sph._pynbody_render"] = f"{bins}._pynbody_render"
+    for name in ("_canvas", "_navigation"):
+        moved[f"pynbodyext.viz.interactive.{name}"] = f"pynbodyext.viz.{name}"
+    for key, node in nodes.items():
+        if node.get("role") == "module":
+            name = key.removeprefix("api/")
+            if previous := getattr(sys.modules.get(name), "__legacy_module__", None):
+                moved[name] = previous
+
+    for key in nodes:
+        prefix, _, name = key.partition("/")
+        if prefix not in ("api", "members"):
+            continue
+        owner = name
+        while owner and owner not in moved:
+            owner = owner.rpartition(".")[0]
+        if owner:
+            old = moved[owner] + name[len(owner):]
+            alias = old if prefix == "api" else "members/" + old
+            if aliases.setdefault(alias, key) != key:
+                raise ValueError(f"Ambiguous historical route {alias}")
+
+
 def _guides(nodes: dict, guides: dict) -> None:
     nodes["guides"] = _pair("index", "Guides", "指南", children=[])
     nodes["examples"] = _pair("index", "Worked examples", "完整示例", children=[])
@@ -292,7 +324,9 @@ def _table(body: str) -> dict:
     for line in body.splitlines():
         if line.startswith("| ["):
             _, source, title, names, _ = line.split("|")
-            module = source.split("](", 1)[1].split(".py)")[0]
+            module = Path(source.split("](", 1)[1].split(")", 1)[0]).stem
+            if module in rows:
+                raise ValueError(f"Duplicate measurement topic {module!r}")
             rows[module] = (re.sub(r"\[([^\]]+)\]\(.*?\)", r"\1", title.strip()), re.findall(r"`(\w+)`", names))
     return rows
 
@@ -458,6 +492,7 @@ def build() -> dict:
     _bars(nodes, aliases)
     add_matrices(nodes, aliases, SUBJECTS, ROOT / "docs/agent/matrices")
     connect_routes(nodes, aliases, routes)
+    _historical_paths(nodes, aliases)
     # Validate paired contributor sources above, but only ship English records.
     for key, node in nodes.items():
         node.pop("zh-CN", None)

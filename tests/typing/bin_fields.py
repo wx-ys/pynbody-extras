@@ -3,6 +3,15 @@ from typing import assert_type
 from pynbodyext.calculate import PSF, Bin1D, Bin2D, Bin3D, Field1D, Field2D, Field3D, FitResult, Gini, PeakBarResult
 
 
+def check_measurement_imports() -> None:
+    from pynbodyext.properties import InertiaTensor, inertia
+    from pynbodyext.properties.inertia import InertiaTensor as LegacyTensor
+    from pynbodyext.properties.structure.inertia import InertiaTensor as DomainTensor
+
+    assert_type(LegacyTensor(), InertiaTensor)
+    assert_type(inertia.InertiaTensor(), DomainTensor)
+
+
 def check(sim: object) -> None:
     from pynbodyext.calculate import BoundPost, ImagePlan, VolumeData, VolumePlan
 

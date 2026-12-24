@@ -225,6 +225,15 @@ def test_database_owned_portable_scene(tmp_path):
         viz.replay(recipe, db=other)
 
 
+def test_interactive_exports_keep_their_original_module():
+    from pynbodyext.viz import interactive
+
+    for name in ("CameraLink", "Explorer", "explore", "link", "replay"):
+        entry = getattr(viz, name)
+        assert entry is getattr(interactive, name)
+        assert entry.__module__ == "pynbodyext.viz.interactive"
+
+
 def test_public_annotations_resolve():
     for f in (
         viz.replay,
@@ -274,7 +283,7 @@ def test_explorer_colorbar_and_field_units(axes):
 
 def test_extreme_path_weights_preserve_depth(monkeypatch):
     from types import SimpleNamespace
-    from pynbodyext.viz import _navigation
+    from pynbodyext.viz.interactive import _navigation
 
     scene, view = setup_scene()
     lengths = np.array([1e-320, 1e8])

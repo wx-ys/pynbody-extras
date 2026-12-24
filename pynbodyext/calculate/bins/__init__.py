@@ -7,9 +7,8 @@ registries (``register_bin_algorithm``, ``register_pipeline_transform``), and
 helpers (``has_axis``, ``has_axes``).
 """
 
-import sys as _sys
-
 from pynbodyext.calculate.interfaces import register_node_factory
+from pynbodyext.util._module_aliases import preserve_imports as _preserve_imports
 from pynbodyext.util._type import register_annotation_names
 
 from . import science
@@ -34,8 +33,7 @@ from .statistics import register_pipeline_transform, statistic
 
 # Old pickles name the defining modules of three public measurement functions.
 # Alias the existing modules so that no decorators or registrations run twice.
-for _kernel in (_bars, _dynamics, _spin):
-    _sys.modules[f"{__name__}.{_kernel.__name__.rsplit('.', 1)[1]}"] = _kernel
+_preserve_imports(__name__, _bars, _dynamics, _spin)
 
 science.register()
 register_node_factory("column_coverage", ColumnCoverage)

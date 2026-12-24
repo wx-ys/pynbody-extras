@@ -12,8 +12,8 @@ from pynbodyext.calculate.bins.conditional import conditional_distribution as co
 from pynbodyext.calculate.bins.extrema import bin_indices, label_indices, particle_column, samples
 from pynbodyext.calculate.params.fields import record_init_value
 
-from .clump_catalogue import _members
-from .clumps import ParticleClumps
+from .spatial.clump_catalogue import _members
+from .spatial.clumps import ParticleClumps
 
 __all__ = ["ParticleExtrema", "sample_at_extrema", "ConditionalDistribution", "conditional_distribution"]
 

@@ -17,8 +17,8 @@ from pynbodyext.util.arrays import increasing_edges as _boundaries, scalar_in_un
 from pynbodyext.util.deps import _native_symbol
 
 from .fields import _physical_unit
+from .gas.star_formation import _check_names
 from .products import _reject_masked, _unit
-from .star_formation import _check_names
 
 __all__ = ["ChunkedProfile", "chunked_profile", "iter_particle_chunks", "iter_hdf5_particles"]
 

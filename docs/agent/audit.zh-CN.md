@@ -36,7 +36,7 @@
 
 <!-- api-audit -->
 
-346 个模块 · 1253 条导出路径 · 731 条导出记录 · 350 个候选定义 · 38 个未列出定义 · 1739 个成员
+357 个模块 · 1424 条导出路径 · 731 条导出记录 · 350 个候选定义 · 38 个未列出定义 · 1739 个成员
 
 | 范围 | 合计 | 显式导出 | 无文档 | 单行 | Parameters | Returns | Attributes | Notes | Examples |
 |---|---|---|---|---|---|---|---|---|---|
@@ -88,7 +88,7 @@
 
 ### 同名但定义不同的导出
 
-- `pynbodyext.calculate.bins.images.ImageClumps` · `pynbodyext.properties.clumps.ImageClumps`
+- `pynbodyext.calculate.bins.images.ImageClumps` · `pynbodyext.properties.spatial.clumps.ImageClumps`
 - `pynbodyext.plot.panels.layers.Panel` · `pynbodyext.viz.layers.Panel`
 - `pynbodyext.plot.panels.layout.PanelGrid` · `pynbodyext.viz._panels.PanelGrid`
 - `pynbodyext.database.study.StudyPersistenceError` · `pynbodyext.orm.study.StudyPersistenceError`

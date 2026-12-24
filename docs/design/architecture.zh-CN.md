@@ -125,6 +125,14 @@ python -m pytest tests/test_package_layers_contract.py tests/test_layering_contr
 - 自适应分箱求解器可修改自己的工作数组。检查[权重隔离](../../tests/test_plot_image_adaptive.py)与[通道广播](../../tests/test_plot_image_compose.py)。[图像层边界](../../tests/test_image_boundary_contract.py)仅允许在类型注解中引用计算器类型。
 - Python 层负责粒子选择和单位。引力、SPH 散射与测量分别有独立内核，见[原生代码指南](../../cpp/README.zh-CN.md)与 [C++ 引力测试](../../cpp/gravity/tests/test_core.cpp)。
 
+### 科学计算源码布局
+
+[测量导航](../../pynbodyext/properties/AGENTS.zh-CN.md)按星表、历史、结构、气体、恒星、观测和空间七个领域定位实现。
+[分箱导航](../../pynbodyext/calculate/bins/AGENTS.zh-CN.md)分别列出投影几何、SPH 执行与科学计算内核。
+交互控制集中在 [viz/interactive](../../pynbodyext/viz/interactive/)，网格导出把数据块交给
+[字段写入模块](../../pynbodyext/properties/_field_blocks.py)。
+[ADR-061](../adr/0061-scientific-source-layout.zh-CN.md)说明如何保留原有的 Python 导入和存储标识。
+
 ## 状态的生命周期
 
 | 生命周期 | 持有者 | 刷新与释放 |
