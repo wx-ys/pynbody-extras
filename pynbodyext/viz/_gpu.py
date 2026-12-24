@@ -44,8 +44,8 @@ fn evaluate(i: u32) -> u32 {
 }
 """
 
-SPH = """
-@group(0) @binding(0) var<storage, read_write> output: array<f32>;
+_SPH = """
+@group(0) @binding(0) var<storage, read_write> output: array<Sample>;
 @group(0) @binding(1) var<storage, read> sources: array<vec4<f32>>;
 @group(0) @binding(2) var<storage, read> offsets: array<u32>;
 @group(0) @binding(3) var<storage, read> indices: array<u32>;
@@ -53,14 +53,14 @@ SPH = """
 @group(0) @binding(5) var<storage, read> geometry: array<f32>;
 @group(0) @binding(6) var<storage, read> anchors: array<vec2<f32>>;
 
-fn evaluate(i: u32) -> f32 {
+fn evaluate(i: u32) -> Sample {
     let nx = u32(geometry[0]);
     let tileSize = u32(geometry[1]);
     let pixel = vec2<u32>(i % nx, i / nx);
     let tile = (pixel.y / tileSize) * ((nx + tileSize - 1u) / tileSize) + (pixel.x / tileSize);
     let step = vec2<f32>(geometry[2], geometry[3]);
     let n = arrayLength(&kernel);
-    var value = 0.0;
+    var value = Accumulator(0.0);
     for (var k = offsets[tile]; k < offsets[tile + 1u]; k++) {
         let source = indices[k];
         let p = sources[source];
@@ -68,12 +68,37 @@ fn evaluate(i: u32) -> f32 {
         let q = (delta * step + p.xy) / p.z;
         let q2 = dot(q, q);
         if (q2 < 4.0) {
-            value += kernel[u32(0.25 * q2 * f32(n))] * p.w;
+            value += kernel[u32(0.25 * q2 * f32(n))] * signal(source);
         }
     }
-    return value;
+    return pack(value);
 }
 """
+
+SPH = (
+    """
+alias Sample = f32;
+alias Accumulator = f32;
+fn signal(source: u32) -> f32 { return sources[source].w; }
+fn pack(value: f32) -> f32 { return value; }
+"""
+    + _SPH
+)
+
+# Three scalar fields have the same 12-byte stride as a contiguous NumPy
+# RGB triple. WGSL arrays of vec3<f32> would leave four padding bytes.
+SPH_RGB = (
+    """
+struct Sample { red: f32, green: f32, blue: f32 }
+alias Accumulator = vec3<f32>;
+@group(0) @binding(7) var<storage, read> green_blue: array<vec2<f32>>;
+fn signal(source: u32) -> vec3<f32> {
+    return vec3<f32>(sources[source].w, green_blue[source]);
+}
+fn pack(value: vec3<f32>) -> Sample { return Sample(value.x, value.y, value.z); }
+"""
+    + _SPH
+)
 
 SURFACE = """
 @group(0) @binding(0) var<storage, read_write> output: array<f32>;
@@ -141,8 +166,9 @@ def compute(shader: str, count: int, *buffers: np.ndarray) -> np.ndarray:
     width = min(groups, 65535)
     dispatch = (width, (groups + width - 1) // width, 1)
     fmt = "I" if shader == PARTICLES else "f"
+    output = (count, 3, fmt) if shader == SPH_RGB else (count, fmt)
     try:
-        result = compute_with_buffers(inputs, {0: (count, fmt)}, shader + _MAIN, n=dispatch)
+        result = compute_with_buffers(inputs, {0: output}, shader + _MAIN, n=dispatch)
     except (wgpu.GPUError, wgpu.GPUPipelineError, OSError) as exc:
         raise RuntimeError(f"WebGPU preview failed: {exc}") from exc
     values = np.asarray(result[0])

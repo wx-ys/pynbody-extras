@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+import warnings
 import weakref
 from collections.abc import Iterable, Iterator  # noqa: TC003 - public annotations
 from dataclasses import replace
@@ -23,6 +24,7 @@ from pynbodyext.viz.diagnostics import RayProfile, ray_profile
 from pynbodyext.viz.effects import hdr_rgb, surface_rgb
 from pynbodyext.viz.leaves import LeafVolume
 from pynbodyext.viz.scenes import Scene, scene
+from pynbodyext.viz.sph_camera import _SPHVolume
 from pynbodyext.viz.storage import load
 
 from . import _navigation as nav
@@ -183,8 +185,21 @@ class Explorer:
     ) -> np.ndarray | None:
         """Centre a slab or aim a radial camera at a world point.
 
-        Empty rays keep the pose.
+        Empty rays keep the pose. For overlapping SPH kernels give an
+        explicit depth in kpc from the near endpoint.
         """
+        if (
+            isinstance(self._scene._backend, _SPHVolume)
+            and depth is None
+            and method == "peak_density"
+            and threshold is None
+        ):
+            warnings.warn(
+                "Overlapping SPH kernels have no unique peak segment. Use focus(pixel, depth=...) in kpc.",
+                RuntimeWarning,
+                stacklevel=2,
+            )
+            return None
         point = nav.target(
             self._scene,
             self.camera,
@@ -495,7 +510,7 @@ def explore(
     Parameters
     ----------
     source : object
-        Measured volume, mesh, Scene or pinned database reference.
+        Measured volume, mesh, Scene including Scene.sph(), or pinned database reference.
     view : View
         Camera settings and at least one named output.
     field : str | None, optional
@@ -526,7 +541,8 @@ def explore(
     -----
     A flat image cannot support new camera orientations. Keep the volume fixed
     during the session. Shrinking the preview reduces interactive work while the
-    original detector is available through observe().
+    original detector is available through observe(). SPH scenes support
+    explicit focus depths. Use the same detached scene for unpinned replay.
 
     Examples
     --------
@@ -549,8 +565,10 @@ def explore(
         ref = source if isinstance(source, SavedResultRef) else SavedResultRef(db.database_id, source)
         source = load(db, ref)
     measured = scene(source)
-    if not isinstance(measured._backend, (VolumeData, VoronoiVolume, JointScene, LeafVolume)):
-        raise TypeError("Supply a measured volume or mesh. An image alone cannot be rotated.")
+    if isinstance(measured._backend, _SPHVolume):
+        measured._backend.validate(view)
+    elif not isinstance(measured._backend, (VolumeData, VoronoiVolume, JointScene, LeafVolume)):
+        raise TypeError("Supply a measured volume, mesh or SPH scene. An image alone cannot be rotated.")
     return Explorer(
         measured, state, preview_size=preview_size, fps=fps, backend=backend, ref=ref, focus_field=focus_field
     )

@@ -20,6 +20,7 @@ from pynbodyext.util.rays import _bin_axis, _chords, _prepare
 
 from .leaves import LeafVolume
 from .scenes import scene
+from .sph_camera import _SPHVolume
 
 
 @dataclass(frozen=True, eq=False)
@@ -167,7 +168,8 @@ def ray_profile(
     -----
     The pixel is given as (x, y) even though the image is indexed [y, x]. Segment
     depth is measured from the near camera endpoint. Voronoi gradients can shift
-    midpoint samples away from original cell values.
+    midpoint samples away from original cell values. For overlapping SPH
+    kernels use Sightline with the detector ray's endpoints.
 
     Examples
     --------
@@ -179,6 +181,8 @@ def ray_profile(
     >>> assert np.allclose(r.depth, [0.5, 1.5]) and np.isclose(r.length.sum(), 2)
     """
     backend = scene(source)._backend
+    if isinstance(backend, _SPHVolume):
+        raise ValueError("SPH kernels overlap. Use Sightline on the original gas or focus at an explicit depth.")
     volume = backend if isinstance(backend, LeafVolume) else _gas(backend)
     if len(pixel) != 2 or any(
         type(i) is bool or not isinstance(i, (int, np.integer)) or not 0 <= i < n

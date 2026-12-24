@@ -1,0 +1,23 @@
+{
+  "id": "FEAT-0078",
+  "type": "feature",
+  "status": "review",
+  "title_en": "Render particle populations and measure finite SPH rays across cameras and time",
+  "title_zh": "渲染多族粒子并沿不同相机和时刻的有限视线测量 SPH 场",
+  "owner": "",
+  "issue": 137,
+  "created": "2026-12-25",
+  "updated": "2026-12-25",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": [
+    "FEAT-0066",
+    "FEAT-0068",
+    "FEAT-0073"
+  ],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

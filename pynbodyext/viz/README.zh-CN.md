@@ -4,6 +4,8 @@
 
 用 `from pynbodyext import viz` 导入。场景包装选定的数据源。传入测量值时立即计算，传入 Calculator 时生成可签名、可复用缓存、可重放的 Calculator。用 `scene.source` 访问底层对象。
 
+处理粒子时，可用 `viz.particles` [逐粒子着色并叠加多个族](../../docs/particle_rendering.zh-CN.md)，或用 `viz.scene(gas).sph()` [测量有限的 SPH 视线](../../docs/sph_cameras.zh-CN.md)。另见[大规模预览](../../docs/particle_scaling.zh-CN.md)和[粒子运动与相机组](../../docs/particle_motion.zh-CN.md)。
+
 通过[交互探索和相机回放](../../docs/interactive_observations.zh-CN.md)联动比较面密度图与速度图。另见 [SPH 抽样](../../docs/particle_previews.zh-CN.md)、[阈值表面](../../docs/threshold_surfaces.zh-CN.md)与[可选 GPU 效果](../../docs/preview_effects.zh-CN.md)。
 
 图像、面板、瓦片预览和录制视图可以[共用一套配色](../../docs/plot_colors.zh-CN.md)。

@@ -8,6 +8,7 @@ import numpy as np
 from pynbody import units
 
 from pynbodyext.util.arrays import lengths_in_kpc, scalar_in_units
+from pynbodyext.util.camera import Camera
 
 __all__ = ["SpatialIndex"]
 
@@ -52,6 +53,15 @@ def _interleave(groups: np.ndarray, phase: np.ndarray) -> np.ndarray:
     rank = np.arange(len(groups)) - np.repeat(start, count)
     score = (rank + phase[groups]) / np.repeat(count, count)
     return np.argsort(score, kind="stable")
+
+
+def _visible(local: np.ndarray, half: np.ndarray, radius: np.ndarray) -> np.ndarray:
+    """Clip centres in depth and intersect each projected disk with the detector."""
+    gap = np.maximum(np.abs(local[:, :2]) - half[:2], 0.0)
+    overlap = np.hypot(gap[:, 0], gap[:, 1]) <= radius
+    # A point on the top or right edge has no detector pixel.
+    overlap &= (radius > 0) | (local[:, :2] < half[:2]).all(axis=1)
+    return overlap & (local[:, 2] >= -half[2]) & (local[:, 2] < half[2])
 
 
 class SpatialIndex:
@@ -160,6 +170,25 @@ class SpatialIndex:
             np.minimum(delta, self._box - delta, out=delta)
         return delta
 
+    def _gaps(self, point: np.ndarray) -> np.ndarray:
+        """Distances to occupied cell intervals, including across periodic seams."""
+        gap = np.minimum(self._separation(self._low, point), self._separation(self._high, point))
+        gap[(self._low <= point) & (point <= self._high)] = 0
+        return gap
+
+    def _candidates(self, keep: np.ndarray) -> np.ndarray:
+        counts = self._counts[keep]
+        offset = self._start[keep] - (np.cumsum(counts) - counts)
+        return self._rows[np.arange(counts.sum()) + np.repeat(offset, counts)]
+
+    def _select(self, keep: np.ndarray, candidates: np.ndarray, inside: np.ndarray, fraction: float) -> np.ndarray:
+        rows = candidates[inside]
+        if len(rows) == 0:
+            return rows
+        groups = np.repeat(keep, self._counts[keep])[inside]
+        order = _interleave(groups, self._phase)
+        return rows[order[: int(np.ceil(fraction * len(rows)))]]
+
     def sphere(self, center: Any, radius: Any, *, fraction: float = 1.0) -> np.ndarray:
         """Select each source row whose support intersects the closed query ball.
 
@@ -173,21 +202,67 @@ class SpatialIndex:
             raise ValueError("Supply an xyz center and a nonnegative radius.")
         if self._box is not None:
             point = point % self._box
-        # Per-axis distances to occupied bounding intervals give a conservative
-        # shortlist even when a support sphere crosses the periodic boundary.
-        gap = np.minimum(self._separation(self._low, point), self._separation(self._high, point))
-        gap[(self._low <= point) & (point <= self._high)] = 0
-        keep = np.flatnonzero(np.hypot.reduce(gap, axis=1) <= distance + self._support)
+        keep = np.flatnonzero(np.hypot.reduce(self._gaps(point), axis=1) <= distance + self._support)
         if not len(keep) or not fraction:
             return np.empty(0, dtype=np.intp)
-        counts = self._counts[keep]
-        offset = self._start[keep] - (np.cumsum(counts) - counts)
-        candidates = self._rows[np.arange(counts.sum()) + np.repeat(offset, counts)]
+        candidates = self._candidates(keep)
         delta = self._separation(self._xyz[candidates], point)
         inside = np.hypot.reduce(delta, axis=1) <= distance + self._reach[candidates]
-        rows = candidates[inside]
-        if len(rows) == 0:
-            return rows
-        groups = np.repeat(keep, counts)[inside]
-        order = _interleave(groups, self._phase)
-        return rows[order[: int(np.ceil(fraction * len(rows)))]]
+        return self._select(keep, candidates, inside, fraction)
+
+    def camera(self, camera: Camera, *, fraction: float = 1.0) -> np.ndarray:
+        """Select source rows whose projected support intersects an orthographic view.
+
+        Parameters
+        ----------
+        camera : Camera
+            Orthographic detector in the same physical frame as the indexed positions.
+        fraction : float, default 1.0
+            Fraction in [0, 1] of the matching rows to keep, rounded up.
+
+        Returns
+        -------
+        ndarray
+            One-dimensional integer indices into the original selection. Increasing
+            the fraction for a fixed camera appends rows in seeded preview order.
+
+        See Also
+        --------
+        sphere : Intersect three-dimensional support spheres with a ball.
+        particle_preview : Project the coordinates of the selected particles.
+
+        Notes
+        -----
+        Depth includes the near face and excludes the far face for all centres.
+        A positive support is a closed disk on the detector. Set it to twice the
+        effective smoothing length, including any pixel floor. Points exclude
+        the top and right edges. With a periodic box, test one nearest image per
+        row relative to the camera centre, with offsets in [-L/2, L/2) on each
+        simulation axis. Apply these shifts to the coordinates before rendering.
+        To render repeated boxes, index explicitly replicated positions without
+        a box size. This selection does not account for occlusion.
+
+        Examples
+        --------
+        >>> from pynbodyext import viz
+        >>> cam = viz.Camera([0, 0, 0], [0, 0, 1], 2, 1, 32)
+        >>> index = viz.SpatialIndex([[1.1, 0, 0], [2, 0, 0]], support=0.25)
+        >>> assert index.camera(cam).tolist() == [0]
+        """
+        if not isinstance(camera, Camera) or camera.projection != "orthographic":
+            raise ValueError("Choose an orthographic camera for the particle selection.")
+        fraction = _fraction(fraction)
+        point = camera.center if self._box is None else camera.center % self._box
+        axes = np.stack((camera.horizontal, camera.vertical, camera.normal))
+        half = np.array([float(edge[-1]) for edge in camera.edges] + [camera.depth / 2])
+        # A world-axis box around the slab, expanded by each cell's largest disk.
+        extent = half @ np.abs(axes) + self._support[:, None]
+        keep = np.flatnonzero((self._gaps(point) <= extent * (1 + 8 * np.finfo(float).eps)).all(axis=1))
+        if not len(keep) or not fraction:
+            return np.empty(0, dtype=np.intp)
+        candidates = self._candidates(keep)
+        delta = self._xyz[candidates] - point
+        if self._box is not None:
+            delta -= np.floor(delta / self._box + 0.5) * self._box
+        inside = _visible(delta @ axes.T, half, self._reach[candidates])
+        return self._select(keep, candidates, inside, fraction)

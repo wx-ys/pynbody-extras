@@ -37,6 +37,8 @@ uv run --no-sync python -X utf8 examples/stellar_bars.py
 
 ## Compare two epochs and zoom into one spiral arm
 
+[particle_observations.py](particle_observations.py) compares per-particle colours, a second stellar layer and two finite SPH measurements. Run `uv run --no-sync python -X utf8 examples/particle_observations.py --output .cache/particles.png`. See the [worker and streaming guide](../docs/particle_rendering.md).
+
 [imaging_panels.py](imaging_panels.py) uses a synthetic gas disc and needs no snapshot.
 `epochs.png` compares surface density and density-weighted line-of-sight velocity
 at two times with one colour bar per column. `zoom.png` compares the original

@@ -33,6 +33,8 @@ uv run --no-sync python -X utf8 examples/stellar_bars.py
 
 ## 对比两期星系盘并放大旋臂
 
+[particle_observations.py](particle_observations.py) 对比逐粒子配色、恒星叠加图与两张有限 SPH 视线测量图。运行 `uv run --no-sync python -X utf8 examples/particle_observations.py --output .cache/particles.png`。另见[远程预览与分块指南](../docs/particle_rendering.zh-CN.md)。
+
 [imaging_panels.py](imaging_panels.py) 使用合成的三维气体盘，无需快照。
 `epochs.png` 比较两个时刻的面密度和密度加权视向速度，每列共用一根色条。
 `zoom.png` 在同一块 5 kpc 见方的区域对比 250 pc 原图像素与 50 pc 重新采样。

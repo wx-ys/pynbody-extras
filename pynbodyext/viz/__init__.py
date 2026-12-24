@@ -40,7 +40,11 @@ from .diagnostics import MeshSlice, RayProfile, mesh_slice, mesh_slices, ray_pro
 from .effects import hdr_rgb, particle_preview, surface_rgb
 from .grid_io import write_grid
 from .leaves import LeafVolume
+from .motion import ParticleMotion
+from .particle_remote import RemoteParticles, serve_particles
+from .particle_scene import ParticleScene, particles
 from .response import TransferProfile, transfer_profile
+from .rigs import cubemap, stereo, write_frames
 from .sampling import SpatialIndex
 from .scenes import Scene, grid, image, interpolate, observe_timeline, prepare_mesh, resample, scene
 from .storage import HDF5Storage, load
@@ -54,6 +58,7 @@ if TYPE_CHECKING:
     from .browser import TileBrowser
     from .colors import Bivariate, bivariate, color_limits
     from .interactive import CameraLink, Explorer, explore, link, replay
+    from .interactive.particle_viewer import ParticleViewer, explore_particles
     from .layers import Panel
 
 
@@ -79,6 +84,10 @@ def __getattr__(name: str) -> Any:
         from . import interactive
 
         return getattr(interactive, name)
+    if name in {"ParticleViewer", "explore_particles"}:
+        from .interactive import particle_viewer
+
+        return getattr(particle_viewer, name)
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
@@ -97,6 +106,16 @@ __all__ = [
     "replay",
     "hdr_rgb",
     "particle_preview",
+    "ParticleScene",
+    "ParticleMotion",
+    "cubemap",
+    "stereo",
+    "write_frames",
+    "particles",
+    "RemoteParticles",
+    "serve_particles",
+    "ParticleViewer",
+    "explore_particles",
     "surface_rgb",
     "Bivariate",
     "bivariate",

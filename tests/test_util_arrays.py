@@ -49,3 +49,10 @@ def test_coordinate_sequences_preserve_scalar_conversion_and_reject_nested_units
         lengths_in_kpc([[SimArray(500.0, "pc"), 1.0, 1.0]])
     with pytest.raises(ValueError, match="mask"):
         lengths_in_kpc([np.ma.array(500.0, mask=True), "2 kpc", 1.0])
+
+
+def test_convert_single_precision_positions_in_double_precision() -> None:
+    xyz = SimArray([[12_345_678, 0, 0]], "pc", dtype=np.float32)
+    converted = lengths_in_kpc(xyz)
+    np.testing.assert_allclose(converted, [[12_345.678, 0, 0]], atol=1e-11, rtol=0)
+    np.testing.assert_array_equal(xyz, [[12_345_678, 0, 0]])
