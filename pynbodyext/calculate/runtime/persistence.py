@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any
 from pynbodyext.calculate.interfaces import SavedInput
 from pynbodyext.calculate.store.identity import sim_identity_key
 
-from .sim_identity import _is_file_name, id_based_sim_identity, snapshot_identity
+from .sim_identity import _effective_identity, _is_file_name, snapshot_identity
 
 if TYPE_CHECKING:
     from .sim_identity import SimIdentityProvider
@@ -81,19 +81,8 @@ def particle_overlap(left: SavedInput, right: SavedInput) -> ParticleOverlap:
 def capture_input(sim: Any, provider: SimIdentityProvider = snapshot_identity) -> SavedInput:
     """Freeze input identity, selection and unit convention before DAG transforms."""
     root = getattr(sim, "ancestor", sim)
-    signature = tuple(provider(sim))
-    root_signature = tuple(provider(root))
-    partial = (
-        getattr(root, "partial_load", False) or getattr(getattr(root, "_load_control", None), "_ids", None) is not None
-    )
-    # Partial loaders need an explicit logical identity and custom loader binding.
-    if partial and not (
-        len(root_signature) == 7
-        and root_signature[1] == "pynbodyext.logical-snapshot/v1"
-        and root_signature[6] != "default"
-    ):
-        signature = id_based_sim_identity(sim)
-        root_signature = id_based_sim_identity(root)
+    signature = _effective_identity(sim, provider)
+    root_signature = signature if root is sim else _effective_identity(root, provider)
     filename = getattr(root, "filename", None)
     location = os.path.abspath(os.fspath(filename)) if filename is not None and _is_file_name(filename) else None
     indices = None if root is sim else tuple(int(i) for i in sim.get_index_list(root))

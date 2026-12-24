@@ -974,7 +974,7 @@ pynbodyext.calculate.nodes.mixins._CalculatorSignatureMixin.signature_payload,me
 pynbodyext.calculate.nodes.mixins._CalculatorSignatureMixin.signature_text,member,method,,pynbodyext/calculate/nodes/mixins.py,,,,,one-line,Return the canonical JSON representation of this calculator.
 pynbodyext.calculate.nodes.mixins._CalculatorSignatureMixin.to_signature,member,method,,pynbodyext/calculate/nodes/mixins.py,,inline_array_bytes,,,one-line,Return a structured signature that can reconstruct this calculator when possible.
 pynbodyext.calculate.nodes.parameter_state,source,module,,pynbodyext/calculate/nodes/parameter_state.py,,,,,one-line,Detect in-place changes to declared scientific calculator parameters.
-pynbodyext.calculate.nodes.parameter_state.parameters_changed,candidate,function,,pynbodyext/calculate/nodes/parameter_state.py,,calculator,,,one-line,Read the live graph without relying on its cached constructor signature.
+pynbodyext.calculate.nodes.parameter_state.parameters_changed,candidate,function,,pynbodyext/calculate/nodes/parameter_state.py,,calculator require_portable,,,one-line,"Check each dependency once, allowing opaque local inputs only for execution."
 pynbodyext.calculate.nodes.parameter_state.remember_parameters,candidate,function,,pynbodyext/calculate/nodes/parameter_state.py,,node,,,one-line,"Capture the normalized fields, after any constructor conversions."
 pynbodyext.calculate.nodes.parameter_state.update_parameter,candidate,function,,pynbodyext/calculate/nodes/parameter_state.py,,node name value,,,missing,
 pynbodyext.calculate.nodes.pipeline,source,module,,pynbodyext/calculate/nodes/pipeline.py,,,,Basic Example|Why Pipeline Helps|Scoped Pipeline|Inspecting Results|Subclassing|Notes,multi-line,Multi-output calculator pipelines.
@@ -1102,6 +1102,7 @@ pynbodyext.calculate.params.resolution.resolve_dynamic_value,export,function,pyn
 pynbodyext.calculate.params.resolution.resolve_value_for,export,function,pynbodyext.calculate.params.resolve_value_for,pynbodyext/calculate/params/resolution.py,,resolver value field_name target_units optional_units allow_calculator allow_callable coerce_unit_string,,Parameters|Returns|See Also|Notes|Examples,multi-line,"Resolve a literal, callable or calculator with a chosen simulation and unit policy."
 pynbodyext.calculate.result,source,module,,pynbodyext/calculate/result/__init__.py,,,,,one-line,"Structured result, signature, enum, and exception types."
 pynbodyext.calculate.result.NodeKind,export,type-alias,pynbodyext.calculate.result.NodeKind,pynbodyext/calculate/result/__init__.py,,,,,n/a,
+pynbodyext.calculate.result._columns,private,module,,pynbodyext/calculate/result/_columns.py,,,,,one-line,Project scientific scalars for both sample tables and detached study results.
 pynbodyext.calculate.result._encoding,private,module,,pynbodyext/calculate/result/_encoding.py,,,,,multi-line,Encode calculator parameters and nested values for both persistence and display.
 pynbodyext.calculate.result.enums,source,module,,pynbodyext/calculate/result/enums.py,,,,What This Module Defines|Why These Enums Matter|Common Usage Examples|Node Kinds|Normalization Helpers|When This Module Matters|Notes,multi-line,Enums and normalized string kinds used by calculator nodes.
 pynbodyext.calculate.result.enums.BuiltinKinds,export,class,pynbodyext.calculate.BuiltinKinds pynbodyext.calculate.result.BuiltinKinds,pynbodyext/calculate/result/enums.py,,,CALCULATOR FILTER TRANSFORM PROPERTY BINND COMBINED OP,See Also|Notes|Examples,multi-line,Built-in node kind strings.
@@ -1472,7 +1473,7 @@ pynbodyext.calculate.sample.SampleTable.__iter__,member,method,,pynbodyext/calcu
 pynbodyext.calculate.sample.SampleTable.add,member,method,,pynbodyext/calculate/sample.py,,obj name reuse errors,,,multi-line,Compute every column for one object and add (or update) its row.
 pynbodyext.calculate.sample.SampleTable.add_column,member,method,,pynbodyext/calculate/sample.py,,label calculator,,,multi-line,Add a column; return its signature key.
 pynbodyext.calculate.sample.SampleTable.calculator,member,method,,pynbodyext/calculate/sample.py,,label,,,one-line,The calculator of column *label* (rebuilt from the catalog for a loaded table).
-pynbodyext.calculate.sample.SampleTable.column,member,method,,pynbodyext/calculate/sample.py,,label,,,multi-line,"The values of column *label*, one per row."
+pynbodyext.calculate.sample.SampleTable.column,member,method,,pynbodyext/calculate/sample.py,,label units,,,multi-line,"The values of column *label*, one per row."
 pynbodyext.calculate.sample.SampleTable.column_metadata,member,method,,pynbodyext/calculate/sample.py,,,,,one-line,"What each column is: ``{label: {""key"", ""expression"", ""units""}}``."
 pynbodyext.calculate.sample.SampleTable.columns,member,property,,pynbodyext/calculate/sample.py,,,,,one-line,"Column labels, in the order they were added."
 pynbodyext.calculate.sample.SampleTable.compute,member,method,,pynbodyext/calculate/sample.py,,objects names reuse errors,,,multi-line,Add every object in *objects* (see :meth:`add`) and return the table.
@@ -1485,10 +1486,10 @@ pynbodyext.calculate.sample.SampleTable.missing,member,method,,pynbodyext/calcul
 pynbodyext.calculate.sample.SampleTable.row,member,method,,pynbodyext/calculate/sample.py,,name,,,multi-line,Return the sample row called *name*.
 pynbodyext.calculate.sample.SampleTable.rows,member,property,,pynbodyext/calculate/sample.py,,,,,one-line,"Rows, in the order objects were first added."
 pynbodyext.calculate.sample.SampleTable.save,member,method,,pynbodyext/calculate/sample.py,,path,,,one-line,"Write the table (values with units, and every column's signature) as JSON."
-pynbodyext.calculate.sample.SampleTable.to_dataframe,member,method,,pynbodyext/calculate/sample.py,,,,,multi-line,The table as a :class:`pandas.DataFrame` indexed by row name.
+pynbodyext.calculate.sample.SampleTable.to_dataframe,member,method,,pynbodyext/calculate/sample.py,,units,,,multi-line,The table as a :class:`pandas.DataFrame` indexed by row name.
 pynbodyext.calculate.sample.SampleTable.to_dict,member,method,,pynbodyext/calculate/sample.py,,codec,,,one-line,"A lossless JSON-compatible description: catalog, columns, identities, values."
-pynbodyext.calculate.sample.SampleTable.to_records,member,method,,pynbodyext/calculate/sample.py,,identity,,,one-line,"One plain dict per row: ``name``, optionally ``identity``, then the values."
-pynbodyext.calculate.sample.SampleTable.units,member,method,,pynbodyext/calculate/sample.py,,label,,,one-line,"The units of column *label*, read from its first value that has any."
+pynbodyext.calculate.sample.SampleTable.to_records,member,method,,pynbodyext/calculate/sample.py,,identity units,,,one-line,Export rows with optional per-column target units and None for masked scalar values.
+pynbodyext.calculate.sample.SampleTable.units,member,method,,pynbodyext/calculate/sample.py,,label,,,one-line,Return the common units or raise if the column contains mixed units.
 pynbodyext.calculate.sample.SampleTable.where,member,method,,pynbodyext/calculate/sample.py,,predicate,,,multi-line,A new table with the rows for which ``predicate(row)`` is true.
 pynbodyext.calculate.store,source,module,,pynbodyext/calculate/store/__init__.py,,,,,multi-line,Result persistence seam for the calculator system.
 pynbodyext.calculate.store.RESULT_STORE_SCHEMA,export,value,pynbodyext.calculate.store.RESULT_STORE_SCHEMA,pynbodyext/calculate/store/__init__.py,,,,,n/a,
@@ -1614,7 +1615,7 @@ pynbodyext.calculate.study.table.StudyTable.align_redshift,member,method,,pynbod
 pynbodyext.calculate.study.table.StudyTable.calculations,member,property,,pynbodyext/calculate/study/table.py,,,,,one-line,Expose the study definition's read-only mapping of column labels to calculator signatures.
 pynbodyext.calculate.study.table.StudyTable.cell,member,method,,pynbodyext/calculate/study/table.py,,obj_or_ref label,,,one-line,Return the outcome at an exact displayed coordinate.
 pynbodyext.calculate.study.table.StudyTable.cells,member,method,,pynbodyext/calculate/study/table.py,,status,,,one-line,Select exact displayed coordinates for a later explicit invocation.
-pynbodyext.calculate.study.table.StudyTable.column,member,method,,pynbodyext/calculate/study/table.py,,label units,,,one-line,"Extract numeric scalars, masking cells whose status is not succeeded."
+pynbodyext.calculate.study.table.StudyTable.column,member,method,,pynbodyext/calculate/study/table.py,,label units,,,one-line,"Extract numeric scalars, masking failed, absent and scientifically masked values."
 pynbodyext.calculate.study.table.StudyTable.definition_id,member,property,,pynbodyext/calculate/study/table.py,,,,,one-line,"Return the identifier of the underlying study definition, independent of visible rows."
 pynbodyext.calculate.study.table.StudyTable.load,member,method,,pynbodyext/calculate/study/table.py,,path,,,one-line,Read a portable table without locating a database or rebuilding recipes.
 pynbodyext.calculate.study.table.StudyTable.objects,member,property,,pynbodyext/calculate/study/table.py,,,,,one-line,Return the visible object references in their original definition order.
@@ -2403,8 +2404,8 @@ pynbodyext.properties.bar_pattern_speed.find_region,unlisted,function,,pynbodyex
 pynbodyext.properties.bar_pattern_speed.propagate_errors,unlisted,function,,pynbodyext/properties/bar_pattern_speed.py,,moments,,,one-line,Apply equations A4–A5 to the mean and its full covariance at a fixed window.
 pynbodyext.properties.bar_pattern_speed.window_moments,unlisted,function,,pynbodyext/properties/bar_pattern_speed.py,,sample region mode,,,one-line,Joint moments of the five particle contributions in equations A2–A3.
 pynbodyext.properties.base,source,module,,pynbodyext/properties/base.py,,,,,one-line,Some basic properties that are commonly used as building blocks for more complex properties.
-pynbodyext.properties.base.ParamContain,export,measurement,pynbodyext.properties.ParamContain pynbodyext.properties.base.ParamContain,pynbodyext/properties/base.py,,frac cal_key parameter,frac cal_key parameter,Parameters|Returns|Raises|See Also|Notes|Examples,multi-line,Interpolate a sorted field at one or more cumulative weight fractions.
-pynbodyext.properties.base.ParamContain.calculate,member,method,,pynbodyext/properties/base.py,,sim params,,,one-line,Interpolate the sorted key field at the requested normalized cumulative weight fractions.
+pynbodyext.properties.base.ParamContain,export,measurement,pynbodyext.properties.ParamContain pynbodyext.properties.base.ParamContain,pynbodyext/properties/base.py,,frac cal_key parameter method,frac cal_key parameter method,Parameters|Returns|Raises|See Also|Notes|Examples,multi-line,Measure an enclosed fraction such as the stellar half-mass radius.
+pynbodyext.properties.base.ParamContain.calculate,member,method,,pynbodyext/properties/base.py,,sim params,,,one-line,Locate all requested fractions with one shared ordering of the particles.
 pynbodyext.properties.base.ParamContain.declared_dependencies,member,method,,pynbodyext/properties/base.py,pynbodyext.calculate.nodes.declarative._declared_dependencies,instance,,,one-line,Collect calculator dependencies from the declarative fields of this instance.
 pynbodyext.properties.base.ParamSum,export,measurement,pynbodyext.properties.ParamSum pynbodyext.properties.base.ParamSum,pynbodyext/properties/base.py,,parameter,parameter,Parameters|Returns|See Also|Notes|Examples,multi-line,Sum a field across the current particle selection.
 pynbodyext.properties.base.ParamSum.calculate,member,method,,pynbodyext/properties/base.py,,sim params,,,one-line,Sum all entries of the requested field over the active particle view.
@@ -2995,6 +2996,8 @@ pynbodyext.util,source,module,,pynbodyext/util/__init__.py,,,,,one-line,"Shared 
 pynbodyext.util._image_views,private,module,,pynbodyext/util/_image_views.py,,,,,one-line,Connect optional image views when both packages have finished defining them.
 pynbodyext.util._integers,private,module,,pynbodyext/util/_integers.py,,,,,one-line,Scalar integer checks shared by measurements and catalogue analysis.
 pynbodyext.util._module_aliases,private,module,,pynbodyext/util/_module_aliases.py,,,,,one-line,Keep historical Python identities for explicitly relocated scientific modules.
+pynbodyext.util._particle_fields,private,module,,pynbodyext/util/_particle_fields.py,,,,,one-line,"Shared scalar, unit and weight checks for particle measurements."
+pynbodyext.util._sph_chords,private,module,,pynbodyext/util/_sph_chords.py,,,,,one-line,Finite SPH chord geometry shared by individual sightlines and camera rays.
 pynbodyext.util._type,private,module,,pynbodyext/util/_type.py,,,,,one-line,"Resolve class paths, annotations and calculator signatures shared across packages."
 pynbodyext.util.arrays,source,module,,pynbodyext/util/arrays.py,,,,Example,multi-line,Helpers for safely accessing pynbody simulation arrays.
 pynbodyext.util.arrays.array_unit_source,unlisted,function,,pynbodyext/util/arrays.py,,values,,,multi-line,Find the owner of a column's units before NumPy strips metadata.
@@ -3154,6 +3157,7 @@ pynbodyext.viz.layers.Panel.halos,member,method,,pynbodyext/viz/layers.py,,posit
 pynbodyext.viz.layers.Panel.inset,member,method,,pynbodyext/viz/layers.py,,roi bounds ax indicator detail,,,multi-line,Display existing pixels or a separately measured orthographic subview.
 pynbodyext.viz.layers.Panel.particles,member,method,,pynbodyext/viz/layers.py,,positions kwargs,,,multi-line,Scatter world positions inside the slab and detector.
 pynbodyext.viz.layers.definition,candidate,function,,pynbodyext/viz/layers.py,,source field,,,one-line,Retain the selected output's recipe independently of the parent measurement.
+pynbodyext.viz.layers.detector_images,candidate,function,,pynbodyext/viz/layers.py,,source,,,one-line,"Make maps and linear channels available together, preferring maps on a name collision."
 pynbodyext.viz.leaves,source,module,,pynbodyext/viz/leaves.py,,,,,one-line,Feed adaptive leaf crossings to the shared camera reductions and gas renderer.
 pynbodyext.viz.leaves.LeafVolume,export,class,pynbodyext.viz.LeafVolume,pynbodyext/viz/leaves.py,,source,,Parameters|Returns|See Also|Notes|Examples,multi-line,Borrow a measured LeafGrid and freeze its traversal geometry in physical kpc.
 pynbodyext.viz.leaves.LeafVolume.column,member,method,,pynbodyext/viz/leaves.py,,name,,,one-line,Read a named scalar field from the leaf grid after validating its name.
@@ -3207,7 +3211,7 @@ pynbodyext.viz.scenes.interpolate,export,function,pynbodyext.viz.interpolate pyn
 pynbodyext.viz.scenes.observe_timeline,export,function,pynbodyext.viz.observe_timeline pynbodyext.viz.scenes.observe_timeline,pynbodyext/viz/scenes.py,,timeline request batch_size,,Parameters|Yields|See Also|Notes|Examples,multi-line,Observe exact timed volumes using each scheduled pose and a common View template.
 pynbodyext.viz.scenes.prepare_mesh,export,function,pynbodyext.viz.prepare_mesh pynbodyext.viz.scenes.prepare_mesh,pynbodyext/viz/scenes.py,,source method bounds workers,,Parameters|Returns|See Also|Notes|Examples,multi-line,Prepare reusable interpolation geometry on a measured Voronoi mesh.
 pynbodyext.viz.scenes.resample,export,function,pynbodyext.viz.resample pynbodyext.viz.scenes.resample,pynbodyext/viz/scenes.py,,source method field mass fields masses bounds resolution edges name conservative batch_size,,Parameters|Returns|See Also|Notes|Examples,multi-line,"Build a Cartesian volume from a measured mesh, prepared sampler or Calculator."
-pynbodyext.viz.scenes.scene,export,function,pynbodyext.viz.scene pynbodyext.viz.scenes.scene,pynbodyext/viz/scenes.py,,source key options,,Parameters|Returns|See Also|Notes|Examples,multi-line,"Normalize an array, measured result, calculator or particle selection into a scene."
+pynbodyext.viz.scenes.scene,export,function,pynbodyext.viz.scene pynbodyext.viz.scenes.scene,pynbodyext/viz/scenes.py,,source key options,,Parameters|Returns|See Also|Notes|Examples|Discovery,multi-line,"Normalize an array, measured result, calculator or particle selection into a scene."
 pynbodyext.viz.sph_camera,source,module,,pynbodyext/viz/sph_camera.py,,,,,one-line,Adapt finite particle-kernel intersections to the shared camera reductions.
 pynbodyext.viz.storage,source,module,,pynbodyext/viz/storage.py,,,,,one-line,"Explicit, versioned HDF5 storage for visual products alongside ordinary ResultStore records."
 pynbodyext.viz.storage.HDF5Storage,export,class,pynbodyext.viz.HDF5Storage,pynbodyext/viz/storage.py,,directory threshold_bytes verify_checksum portable_only,,Parameters|Returns|See Also|Notes|Examples,multi-line,Opt into local HDF5 files for large numerical results in a trusted directory.

@@ -22,3 +22,5 @@ assert i.tolist() == [2, 0, 2] and j.tolist() == [0, 2, 3]
 - [_type.py](_type.py) shares type aliases, annotation names and class path resolution.
 - [perf.py](perf.py) measures elapsed time and memory usage with `profile_block` and `PerfStats`.
 - [default.mplstyle](default.mplstyle) defines the project's Matplotlib style.
+
+[Particle fields](_particle_fields.py) converts aligned scalar fields with snapshot context. [SPH chords](_sph_chords.py) clips finite rays for sightlines and cameras. These internal helpers take no calculator or display settings.

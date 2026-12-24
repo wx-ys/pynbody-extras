@@ -1,0 +1,24 @@
+{
+  "id": "TASK-0020",
+  "type": "task",
+  "status": "done",
+  "title_en": "Protect scientific results across inputs, units and analysis workflows",
+  "title_zh": "保证不同输入、单位与分析路径下科学结果的一致性",
+  "owner": "",
+  "issue": null,
+  "created": "2026-12-25",
+  "updated": "2026-12-25",
+  "completed": "2026-12-25",
+  "resolution": "implemented",
+  "pr": 139,
+  "related": [
+    "TASK-0015",
+    "TASK-0019",
+    "FEAT-0065",
+    "FEAT-0078"
+  ],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

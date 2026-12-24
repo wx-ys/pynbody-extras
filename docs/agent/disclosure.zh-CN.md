@@ -46,7 +46,8 @@ hits = disclose(query="stellar bar", limit=3)
 from pynbodyext import disclose
 
 page = disclose("api")                                  # 12 names, roles and summaries
-public = disclose("api", compact=True, limit=None)        # 675 classes and functions
+public = disclose("api", compact=True, limit=None)
+print(len(public))
 all_tools = disclose("api", role="all", compact=True, limit=None)
 gas = disclose("measure/gas", listing=True)
 flux = disclose("measure/gas/flows", compact=True)
@@ -59,7 +60,7 @@ assert flux[name] == public[name] == disclose(name)["summary"]
 
 API 清单默认选择公开的类和函数。`class` 包括各种角色的类。可以选择 `function`、
 `postprocessor` 等角色，或用 `method`、`property`、`member` 限定成员。
-`all` 另含 1,739 个审计过的成员定义，继承的同一定义只计一次。
+`all` 另含经审计的成员定义，继承的同一定义只计一次。
 `listing=True` 将分支展开为清单，按角色过滤和紧凑模式也会自动进入清单。
 紧凑字典把完整名称映射到 L1 摘要或 L0 角色。每个键都能作为路径回查。
 导入前查看 `Aliases`，没有公开别名的定义不保证是公开接口。
@@ -91,6 +92,16 @@ extension = disclose(entry, level=5)
 output = disclose(path, section="Output")["content"]
 workflow = disclose("measure/gas", section="Workflow")["content"]
 ```
+
+可先试 `disclose(query="恒星半质量半径", routes=True, limit=3)`，再用候选条目的
+`level=2` 查看前提，选择估计方法。路径搜索支持少量中文术语，结果仍为英文。
+
+| 物理问题 | 英文检索词 | 入口与首要选择 |
+| --- | --- | --- |
+| 恒星半质量半径 | half mass radius | 用 `ParamContain`，与总质量共用选区，指定三维或投影半径和分位数算法。 |
+| 旋转支撑 | rotation support | 用 `KappaRot` 求能量总和之比。先确定中心、速度零点和旋转轴。 |
+| 气体质量流率 | gas mass flux | 用 `RadialMassFlux` 测量球壳流率。核对符号约定和壳层厚度。 |
+| SPH 相机 | SPH camera | 用 `viz.scene(gas).sph()` 沿有限射线积分平滑核。指定相机和平滑长度。 |
 
 用简短英文和 `routes=True` 根据物理量、数据类型和前提查找候选路径。
 普通 `query` 搜索名称、摘要和关键词。两种搜索都可用路径限定范围。

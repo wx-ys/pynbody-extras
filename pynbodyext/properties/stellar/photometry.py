@@ -10,10 +10,8 @@ from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import CalcRuntime, Param, PropertyBase
 from pynbodyext.calculate.bins.photometry import bands, validate
-from pynbodyext.calculate.params import RuntimeValueResolver, resolve_value_for
-from pynbodyext.properties._axes import freeze_axis
+from pynbodyext.properties._axes import _resolve_sequence, freeze_axis, stellar_axis
 from pynbodyext.properties._gas import gas_scalar
-from pynbodyext.properties.gas.star_formation import _axis
 
 __all__ = ["StellarPhotometry", "isophote_shape"]
 
@@ -122,18 +120,14 @@ class StellarPhotometry(PropertyBase[dict[str, Any]]):
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
         """Resolve each stellar photometry bin edge as a physical radius in kpc."""
         values = super().resolve_params(runtime)
-        if isinstance(values["radial_edges"], (list, tuple)):
-            resolver = RuntimeValueResolver(runtime.ctx, runtime.input, ("init", "radial_edges"))
-            values["radial_edges"] = [
-                resolve_value_for(resolver, edge, target_units="kpc") for edge in values["radial_edges"]
-            ]
+        _resolve_sequence(runtime, values, "radial_edges", "kpc")
         return values
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
         """Measure light radii across the stellar view and colours in the specified radial bins."""
         if len(sim.star) != len(sim):
             raise ValueError("Select stars before measuring photometry.")
-        axis = _axis("radial_edges", params.radial_edges)
+        axis = stellar_axis("radial_edges", params.radial_edges)
         pos = sim["pos"]
         dim = 2 if params.projected else 3
         r = np.hypot.reduce(np.asarray(pos, dtype=float)[:, :dim], axis=1) * pos.units.ratio(

@@ -9,6 +9,8 @@ import numpy as np
 from pynbody import units as pynbody_units
 from pynbody.array import SimArray
 
+from pynbodyext.util.arrays import _boundary_values
+
 from .axes import BIN_ALGORITHMS, BinAxis, _as_1d_array
 
 if TYPE_CHECKING:
@@ -139,19 +141,32 @@ class AxisMaterializer:
         self, spec: Bin1D, name: str, *, sim: Any, ctx: ExecutionContext | None, input: NodeInput | None
     ) -> Any:
         if ctx is not None and input is not None and spec.has_dynamic_param(name):
-            return spec.resolve_dynamic_param(ctx, input, name)
+            return _boundary_values(spec.resolve_dynamic_param(ctx, input, name), name)
         if spec.has_dynamic_param(name):
-            return spec.resolve_param_for_sim(sim, name)
+            return _boundary_values(spec.resolve_param_for_sim(sim, name), name)
         return getattr(spec, name)
 
     @staticmethod
     def _explicit_bounds(spec: Bin1D, source: ResolvedAxisSource, name: str, bounds: Any) -> np.ndarray:
         # Assignment uses raw coordinates. Check the resolved bounds before
         # np.asarray drops their units and a detached field loses the spec.
-        if isinstance(spec.prop, str) and spec.prop in ("x", "y", "z") and pynbody_units.has_unit(bounds):
-            target = getattr(source.values, "units", None)
-            if bounds.units != target:
-                raise ValueError(f"Explicit {name} must use the position field's current units ({target}).")
+        target = getattr(source.values, "units", None)
+        message = f"Explicit {name} must use the current units of axis {source.alias!r} ({target})."
+        if (
+            spec.units is not None
+            and pynbody_units.has_unit(source.values)
+            and pynbody_units.Unit(spec.units) != target
+        ):
+            raise ValueError(message)
+        # A sequence of scalar SimArrays has no units attribute of its own.
+        # Never iterate numeric arrays, which can have millions of edges.
+        sequence = isinstance(bounds, (list, tuple)) or (isinstance(bounds, np.ndarray) and bounds.dtype.hasobject)
+        values = bounds if sequence and not pynbody_units.has_unit(bounds) else (bounds,)
+        for value in values:
+            if pynbody_units.is_unit(value) or (
+                pynbody_units.has_unit(value) and (target is None or value.units != target)
+            ):
+                raise ValueError(message)
         return _as_1d_array(bounds, name=name)
 
     def _build_axis(self, spec: Bin1D, source: ResolvedAxisSource, *, mins: Any, maxs: Any) -> tuple[BinAxis, Any]:
@@ -247,7 +262,13 @@ class AxisMaterializer:
                 raise KeyError(f"Unknown bin mode {mode!r}.") from exc
             edges = algorithm(source.values_arr, nbins, vmin, vmax)
 
-        edges = _coerce_edges_like(_as_1d_array(edges, name="edges"), source.values)
+        # Custom algorithms may return masked or unit-bearing boundaries too.
+        edges = _boundary_values(edges, "edges")
+        if isinstance(edges, np.ndarray) and not edges.dtype.hasobject and not pynbody_units.has_unit(edges):
+            edges = _as_1d_array(edges, name="edges")
+        else:
+            edges = self._explicit_bounds(spec, source, "edges", edges)
+        edges = _coerce_edges_like(edges, source.values)
         if len(edges) != nbins + 1:
             raise ValueError("bin algorithm must return nbins + 1 edges.")
         if not np.all(np.asarray(edges)[1:] > np.asarray(edges)[:-1]):

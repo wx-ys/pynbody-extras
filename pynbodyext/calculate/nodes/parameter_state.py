@@ -3,11 +3,19 @@
 from __future__ import annotations
 
 import json
+from contextvars import ContextVar
 from dataclasses import fields
 from typing import Any
 
 from pynbodyext.calculate.params.fields import collect_param_specs
-from pynbodyext.calculate.result._encoding import _Encoder
+from pynbodyext.calculate.result._encoding import _Encoded, _Encoder
+from pynbodyext.calculate.result.signature import calculator_to_signature
+
+# Only a live identity check can reuse an encoding at several paths. Public
+# signatures need occurrence-specific diagnostic paths for opaque values.
+_validation_encodings: ContextVar[dict[tuple[int, int], tuple[Any, _Encoded]] | None] = ContextVar(
+    "_validation_encodings", default=None
+)
 
 
 def _state(value: Any) -> str | None:
@@ -38,8 +46,16 @@ def update_parameter(node: Any, name: str, value: Any) -> None:
         node._normalized_parameter_state = {**states, name: _state(value)}
 
 
-def parameters_changed(calculator: Any) -> bool:
-    """Read the live graph without relying on its cached constructor signature."""
+def parameters_changed(calculator: Any, *, require_portable: bool = True) -> bool:
+    """Check each dependency once, allowing opaque local inputs only for execution."""
+    token = _validation_encodings.set({})
+    try:
+        return _check_graph(calculator, require_portable)
+    finally:
+        _validation_encodings.reset(token)
+
+
+def _check_graph(calculator: Any, require_portable: bool) -> bool:
     seen: set[int] = set()
     pending = [calculator]
     while pending:
@@ -47,7 +63,16 @@ def parameters_changed(calculator: Any) -> bool:
         if id(node) in seen:
             continue
         seen.add(id(node))
+        # Signing a parent encodes its children without filling their caches.
+        # Validate the signed composition as well as the individual leaves.
+        # A plain dataclass already has a snapshot of each normalized field.
+        cached = getattr(node, "_signature_cache", None)
+        if cached is not None and cached.payload.get("node") not in (None, "dataclass"):
+            if not cached.same_identity(calculator_to_signature(node)):
+                return True
         for name, state in getattr(node, "_normalized_parameter_state", {}).items():
+            if state is None and not require_portable:
+                continue
             if state is None or not hasattr(node, name) or _state(getattr(node, name)) != state:
                 return True
         pending.extend(node.dependencies())

@@ -40,6 +40,18 @@ blurred = column.psf(fwhm="1 kpc")
 探测器采样间距与出图 DPI 无关。非等距网格需逐个查看边界。
 没有边界时，像素中心为 `i + 0.5`，绘制范围为 `[0, nx] × [0, ny]`。
 
+## 缺失像素与物理尺度
+
+NumPy 掩码数组用 `True` 表示缺失样本，`ImageData`、`as_image` 和
+`viz.image` 都会把这些像素标记为 NaN。导入数组时，`viz.image(data, mask=bad)`
+同样会排除 `bad` 为真的像素。图像处理与形态测量中的 `image.gini(mask=galaxy)`
+和 `image.smooth(sigma=1, mask=galaxy)` 则**选中**为真的像素。
+若需选择全部有效像素，可用 `galaxy = ~bad`。
+
+若两轴分别使用物理坐标和共动坐标，请提供图像对应时刻的换算参数，例如
+`conversion_context={"a": 0.4, "h": 0.8}`。M20 会据此统一两轴的单位。
+用物理单位指定点扩散函数宽度时，各轴都要等距采样，换用其他长度单位不会改变这项要求。
+
 ## 后续操作
 
 - [图像操作](../plot/image/README.zh-CN.md)涵盖平滑、噪声、自适应分箱、形态测量与自定义操作。`image.display.normalize()` 也可在不加载 Matplotlib 的情况下执行。

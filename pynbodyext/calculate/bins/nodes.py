@@ -21,6 +21,7 @@ from pynbodyext.calculate.nodes.postprocessors import PostprocessorBase
 from pynbodyext.calculate.params.fields import Param, declarative_dependencies, record_init_value
 from pynbodyext.calculate.result.enums import BuiltinKinds, NodeKind
 from pynbodyext.util._type import UnitLike  # noqa: TC001 - runtime annotations
+from pynbodyext.util.arrays import _boundary_values
 
 from .archive import SavedBins, detach_field, select_columns
 from .arrays import Field1D, Field2D, Field3D, _FieldT
@@ -601,6 +602,12 @@ class Bin1D(_BinNodeBase[Field1D]):
     units: Any | None = Param.static(default=None, kw_only=True)
 
     def __post_init__(self) -> None:
+        for name in ("edges", "lows", "highs", "vmin", "vmax"):
+            raw = getattr(self, name)
+            value = _boundary_values(raw, name)
+            if value is not raw:
+                setattr(self, name, value)
+                record_init_value(self, name, value)
         self.active = _active_keys(self.active)
         record_init_value(self, "active", self.active)
 

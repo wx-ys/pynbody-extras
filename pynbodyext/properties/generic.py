@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Literal, cast
 
 import numpy as np
+from pynbody import units
 from pynbody.analysis.halo import hybrid_center, shrink_sphere_center, virial_radius
 from pynbody.array import SimArray
 
@@ -185,6 +186,17 @@ class AngMomVec(PropertyBase[SimArray]):
         return angmom
 
 
+def _specific_energies(sim: SimSnap) -> tuple[np.ndarray, np.ndarray]:
+    """Express both specific energies in the squared azimuthal velocity unit."""
+    velocity, energy = sim["vcxy"], sim["ke"]
+    scale = 1.0
+    if units.has_unit(velocity) or units.has_unit(energy):
+        if not (units.has_unit(velocity) and units.has_unit(energy)):
+            raise ValueError("vcxy and ke must both carry compatible units or both be unlabelled.")
+        scale = energy.units.ratio(velocity.units**2, **sim.conversion_context())
+    return 0.5 * np.square(np.asarray(velocity, dtype=float)), np.asarray(energy, dtype=float) * scale
+
+
 @PropertyBase.dataclass
 class KappaRot(PropertyBase[float]):
     """Calculate the fraction of kinetic energy in ordered rotation.
@@ -221,6 +233,7 @@ class KappaRot(PropertyBase[float]):
     """
 
     signature_name = "pynbodyext.properties.KappaRot"
+    signature_version = 1
 
     def calculate(self, sim: SimSnap, params: Any = None) -> float:
         """Divide the total azimuthal kinetic energy by the selection's total kinetic energy."""
@@ -228,8 +241,10 @@ class KappaRot(PropertyBase[float]):
             self.warning("KappaRot received an empty particle snapshot")
             raise ValueError("Cannot compute kappa_rot for an empty particle snapshot.")
 
-        Krot = np.sum(0.5 * sim["mass"] * (sim["vcxy"] ** 2))
-        K = np.sum(sim["mass"] * sim["ke"])
+        rotational, kinetic = _specific_energies(sim)
+        mass = np.asarray(sim["mass"], dtype=float)
+        Krot = np.sum(mass * rotational)
+        K = np.sum(mass * kinetic)
 
         if not np.isfinite(Krot):
             self.warning(f"KappaRot rotational kinetic energy is non-finite: {Krot}")
@@ -276,11 +291,11 @@ class KappaRotMean(PropertyBase[float]):
     """
 
     signature_name = "pynbodyext.properties.KappaRotMean"
+    signature_version = 1
 
     def calculate(self, sim: SimSnap, params: Any = None) -> float:
         """Take the unweighted mean of individual particles' azimuthal kinetic energy fractions."""
-        krot = 0.5 * sim["vcxy"] ** 2
-        ke = sim["ke"]
+        krot, ke = _specific_energies(sim)
         ratio = krot / ke
         return float(np.mean(ratio))
 

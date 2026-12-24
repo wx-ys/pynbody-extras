@@ -143,52 +143,39 @@ assert columns["mass.mean"].tolist() == [2.0, 5.0]
 `total(sample)`。接下来可以阅读[分箱查询指南](pynbodyext/calculate/bins/README.zh-CN.md)
 或[注册自定义测量](pynbodyext/calculate/bins/README.zh-CN.md#增加一个量或后处理)。
 
-后续示例假定 `sim` 是已加载的 `pynbody` 快照。
-
 ### Calculator
 
-Properties、filters 和 transforms 都是惰性组合对象：构建一次图，可以在任意多个
-snapshot 上求值。
+假设已加载的快照 `sim` 已处理周期边界并定好中心。要计算 30 kpc 球内的恒星质量和三维半质量半径，
+把选区放在外层，让两个测量使用同一批粒子。没有快照时可直接运行
+[完整示例](examples/first_analysis.py)，它还会计算主轴、生成二维质量图并重放配方。
 
 ```python
-import numpy as np
-
+from pynbodyext.calculate import Pipeline
 from pynbodyext.filters import FamilyFilter, Sphere
 from pynbodyext.properties import ParamContain, ParamSum
-from pynbodyext.transforms import ShiftPosTo, WrapBox
 
-# 30 kpc 内恒星的一半质量半径，使用 wrapped、centre-shifted 坐标
-re = ParamContain(0.5).filter(Sphere("30 kpc") & FamilyFilter("star")).transform(
-    WrapBox().then(ShiftPosTo("ssc"))
-)
-
-re(sim)                              # 求值：半质量半径
-stellar_mass = ParamSum("mass").filter(FamilyFilter("star"))
-stellar_mass / (4 * np.pi * re**2)   # 算术运算构建新的 calculator，调用时求值
+stars = FamilyFilter("star") & Sphere("30 kpc")
+mass = ParamSum("mass")
+r50 = ParamContain(0.5, method="inverted_cdf")
+job = Pipeline({"mass": mass, "r50": r50}).filter(stars)
+result = job.run(sim)
+print(result.value["mass"].in_units("Msol"), result.value["r50"].in_units("kpc"))
 ```
 
-调用 calculator 返回值；`run(...)` 返回完整执行结果——树、耗时、警告：
+只要总质量时用 `mass.filter(stars)(sim)`。用 `job(sim)` 直接取多项结果，
+用 `job.run(sim)` 获取带执行树和诊断的 Result。`job.dependency_tree` 可在执行前查看依赖。
+算术表达式如 `2 * r50` 仍是可以组合的配方。
 
-```python
-res = re.run(sim, progress="node", perf_memory=True)   # 值 + 树、耗时、警告
-print(res.value, res.report_summary())
-```
-
-`re.dependency_tree` 不运行计算，直接打印图本身：
-
-```
-ParamContain(0.5, "r", "mass")<prop>
-├─ TransformChain<trans>
-│  ├─ WrapBox(None, "minirange")<trans>
-│  └─ ShiftPosTo("ssc")<trans>
-│     └─ CenPos("ssc")<prop>
-└─ AndFilter<filt>
-   ├─ Sphere("30 kpc", (0, 0, 0))<filt>
-   └─ FamilyFilter("star")<filt>
-```
-
-一个 calculator 可以复用为另一个 calculator 的输入：上面的 `re**2` 是
-calculator 值输入，运行时自动解析，不需要手动安排计算顺序。
+- **半径定义**　`inverted_cdf` 取累计质量首次达到一半的采样半径，与 `r.icdf50@mass` 一致。
+  投影半径用 `cal_key="rxy"`。默认 `ParamContain(0.5)` 保留扣除首粒子权重后的历史插值，
+  中心粒子很重或同半径粒子不等重时，两者可能明显不同。
+- **动态孔径**　连续两次 `.filter()` 表示同一输入上的交集。
+  若要先从恒星求半径，再选孔径内粒子，使用 `sim.star` 或[嵌套选区](pynbodyext/filters/README.zh-CN.md)。
+- **临时坐标系**　将可逆变换绑定到 [Pipeline](pynbodyext/transforms/README.zh-CN.md)，离开时会恢复。
+  单独运行带变换的属性成功后会保留变换，即使使用默认 `revert=True`。需要在临时参考系中保存分箱结果时，
+  在退出作用域前用 `axis.select(*keys)` 取列。
+- **复用和扩展**　修改参数请新建配方。按任务查看[物理量](pynbodyext/properties/README.zh-CN.md)、
+  [分箱与插件](pynbodyext/calculate/bins/README.zh-CN.md)和[跨对象研究](docs/database.zh-CN.md)。
 
 ### 球壳流率与粒子 ID
 

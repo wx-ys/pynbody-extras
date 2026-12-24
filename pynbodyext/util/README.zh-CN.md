@@ -21,3 +21,5 @@ assert i.tolist() == [2, 0, 2] and j.tolist() == [0, 2, 3]
 - [_type.py](_type.py) 提供共用类型别名、注解名称和类路径解析。
 - [perf.py](perf.py) 通过 `profile_block` 和 `PerfStats` 测量耗时和内存。
 - [default.mplstyle](default.mplstyle) 定义项目的 Matplotlib 绘图样式。
+
+[粒子场](_particle_fields.py) 使用快照的单位上下文换算与粒子对齐的标量场。[SPH 弦积分](_sph_chords.py) 为单条视线和相机裁剪有限射线。两个内部工具均不接收计算器或显示设置。

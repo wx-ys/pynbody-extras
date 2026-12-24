@@ -63,6 +63,14 @@ intended selection before saving the result. An archive can only return saved co
 | 1D `r` | `beta`, `sigma_r`, `sigma_theta`, `sigma_phi` | Subtract the mean in each spherical shell and exclude the origin. |
 | 1D `rxy` | `toomre_q_star`, `toomre_q_gas`, `toomre_q_rw` | Use gravity from the current selection with stars, gas or both as tracers. Gas requires `cs`. |
 
+Choose the gravity model before comparing speeds. The spherical default needs only
+positions and masses. `method="midplane"` samples the inward radial component of
+the acceleration in the disc plane. Choose a physical Plummer softening length.
+The historical `vcirc` averages the magnitude of the acceleration instead and
+uses the selected particles' `smooth` lengths when available. Both force models
+need the compiled gravity solver. Align the disc and select all gravity sources
+before choosing stellar or gas tracers.
+
 `r["toomre_q_star"]` uses gravity from the whole selection. `r.star["toomre_q_star"]`
 uses only stellar gravity. Classical stellar Q uses 3.36. Gas Q uses π and the
 mass-weighted RMS sound speed. The two-component [thin-disc approximation](https://arxiv.org/pdf/1101.4519#page=4)

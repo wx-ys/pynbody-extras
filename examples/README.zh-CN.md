@@ -2,6 +2,8 @@
 
 [English](README.md) · [安装](../README.zh-CN.md#安装) · [数据库指南](../docs/database.zh-CN.md)
 
+[第一次分析](first_analysis.py)只需核心包。在仓库根目录运行 `uv run --no-sync python examples/first_analysis.py`。示例会核对球内恒星质量、离散半质量半径、主轴、质量图及配方回放，无需快照或数据库。
+
 安装完整开发环境后，在仓库根目录执行下列命令。下表中的示例都在临时目录生成
 [四粒子快照](_snapshot.py)，并打印路径供检查，不需要下载模拟数据。
 

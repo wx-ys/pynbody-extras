@@ -20,7 +20,6 @@ from pynbodyext.util.rays import _bin_axis, _chords, _prepare
 
 from .leaves import LeafVolume
 from .scenes import scene
-from .sph_camera import _SPHVolume
 
 
 @dataclass(frozen=True, eq=False)
@@ -180,9 +179,10 @@ def ray_profile(
     >>> r = viz.ray_profile(volume, cam, pixel=(1, 0), fields=["rho"])
     >>> assert np.allclose(r.depth, [0.5, 1.5]) and np.isclose(r.length.sum(), 2)
     """
-    backend = scene(source)._backend
-    if isinstance(backend, _SPHVolume):
+    measured = scene(source)
+    if measured._overlapping_kernels:
         raise ValueError("SPH kernels overlap. Use Sightline on the original gas or focus at an explicit depth.")
+    backend = measured._backend
     volume = backend if isinstance(backend, LeafVolume) else _gas(backend)
     if len(pixel) != 2 or any(
         type(i) is bool or not isinstance(i, (int, np.integer)) or not 0 <= i < n

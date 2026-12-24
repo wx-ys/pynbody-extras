@@ -40,9 +40,17 @@ __all__ = [
 FWHM_PER_SIGMA = 2.0 * np.sqrt(2.0 * np.log(2.0))
 
 
+def _pixels(data: ArrayLike) -> np.ndarray:
+    """Preserve missing samples across NumPy adapters, promoting integers only when needed."""
+    values = np.asarray(data)
+    if np.ma.is_masked(data):
+        return np.where(np.ma.getmaskarray(data), np.nan, values)
+    return values
+
+
 def as_2d(data: ArrayLike, *, name: str = "data") -> np.ndarray:
     """Return *data* as a float 2-D array, rejecting anything else."""
-    array = np.asarray(data, dtype=float)
+    array = np.asarray(_pixels(data), dtype=float)
     if array.ndim != 2:
         raise ValueError(f"{name} must be a 2-D image, got shape {array.shape}.")
     return array
@@ -104,10 +112,10 @@ def validity_mask(data: np.ndarray, mask: MaskLike) -> np.ndarray:
     valid = np.isfinite(data)
     if mask is None:
         return valid
-    extra = np.asarray(mask, dtype=bool)
+    extra = _pixels(mask)
     if extra.shape != data.shape:
         raise ValueError(shape_hint(data.shape, extra.shape, name="mask"))
-    return valid & extra
+    return valid & np.isfinite(extra) & (extra != 0)
 
 
 def masked_filter(data: np.ndarray, valid: np.ndarray, apply: Callable[[np.ndarray], np.ndarray]) -> np.ndarray:
@@ -234,7 +242,8 @@ def edges_are_uniform(edges: np.ndarray | None) -> bool:
     if edges is None:
         return True
     widths = np.diff(edges)
-    return bool(np.allclose(widths, widths[0]))
+    # A fixed absolute tolerance would change the answer when converting pc to Mpc.
+    return bool(np.allclose(widths, widths[0], atol=0.0))
 
 
 def pixel_width(edges: np.ndarray | None, count: int) -> float:
@@ -304,7 +313,7 @@ def value_limits(
     >>> import numpy as np
     >>> assert value_limits([np.nan, 2, 8], vmin=1) == (1, 8)
     """
-    array = np.asarray(data, dtype=float)
+    array = np.asarray(_pixels(data), dtype=float)
     finite = np.isfinite(array)
     if percentiles is not None:
         if vmin is None:

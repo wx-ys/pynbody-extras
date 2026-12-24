@@ -77,3 +77,22 @@ def test_snapshot_tree_options_reach_the_native_solver(calculate, quantity, powe
     result = calculate(sim, method="tree", theta=0.7, threads=1, **options)
     expected = native * (units.G * units.Msol / units.kpc**power).in_units(result.units)
     np.testing.assert_allclose(np.asarray(result), expected, rtol=1e-12, atol=0)
+
+
+@pytest.mark.parametrize("calculate", [calculate_potential, calculate_acceleration])
+def test_snapshot_converts_detached_lengths_in_cosmological_context(point_mass, calculate):
+    point_mass.properties.update(a=0.5, h=0.25)
+    point_mass["pos"].units = "kpc a h^-1"
+    options = {"method": "direct", "kernel": KernelKind.Plummer, "threads": 1}
+    reference = calculate(point_mass, np.array([[1.5, 0, 0]]), softening=2.0, **options)
+    points = SimArray([[3.0, 0, 0]], "kpc")
+    soft = SimArray([4000.0], "pc")
+    measured = calculate(point_mass, points, softening=soft, **options)
+    np.testing.assert_allclose(measured, reference)
+    assert points.units == units.kpc and soft.units == units.pc
+
+
+@pytest.mark.parametrize("calculate", [calculate_potential, calculate_acceleration])
+def test_unknown_snapshot_solver_options_fail_by_name(point_mass, calculate):
+    with pytest.raises(TypeError, match="thetta"):
+        calculate(point_mass, thetta=0.2, threads=1)

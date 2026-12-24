@@ -6,7 +6,6 @@ import numpy as np
 from pynbody import units
 from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
-from pynbody.sph.kernels import CubicSplineKernel
 
 from pynbodyext.calculate import CalcRuntime, Param, PropertyBase
 from pynbodyext.calculate.bins._measurements._gas_maps import _nuclei
@@ -14,6 +13,7 @@ from pynbodyext.properties._axes import _resolve_sequence, freeze_axis
 from pynbodyext.properties._gas import gas_scalar, gas_volume
 from pynbodyext.properties.gas.magnetism import _GAUSS, _vector
 from pynbodyext.properties.gas.species import check_gas_input
+from pynbodyext.util._sph_chords import sph_chords
 from pynbodyext.util.arrays import scalar_in_units as _scalar
 
 from .ppv import _SPEED, _line_widths, _spectral_sum, _velocity_edges
@@ -21,29 +21,6 @@ from .ppv import _SPEED, _line_widths, _spectral_sum, _velocity_edges
 __all__ = ["Sightline"]
 
 _PC_CM = units.pc.in_units("cm")
-
-
-def _integrate(impact: np.ndarray, lo: np.ndarray, hi: np.ndarray, smooth: np.ndarray) -> np.ndarray:
-    """Integrate the normalized cubic spline on clipped chords in units of h."""
-    kernel = CubicSplineKernel()
-    nodes, weights = np.polynomial.legendre.leggauss(20)
-    result = np.zeros_like(impact)
-    # Split at closest approach and each spline break. A single full-line
-    # projected kernel would overcount particles near the ray endpoints.
-    for start in range(0, len(impact), 4096):
-        chunk = slice(start, start + 4096)
-        b, left, right = impact[chunk], lo[chunk], hi[chunk]
-        transition = np.sqrt(np.maximum(0, 1 - b**2))
-        for bound in (-transition, 0.0, transition, right):
-            end = np.clip(bound, left, right)
-            half = (end - left) * 0.5
-            keep = half > 0
-            if np.any(keep):
-                x = left[keep, None] + half[keep, None] * (nodes + 1)
-                radii = np.hypot(b[keep, None], x)
-                result[chunk][keep] += half[keep] * (kernel.value(radii, 1.0) @ weights)
-            left = end
-    return result / smooth**2
 
 
 def _chords(sim: SimSnap, params: Any) -> tuple[dict[str, Any], np.ndarray, np.ndarray, np.ndarray]:
@@ -54,17 +31,12 @@ def _chords(sim: SimSnap, params: Any) -> tuple[dict[str, Any], np.ndarray, np.n
     if not np.isfinite(length) or length == 0:
         raise ValueError("A sightline requires distinct endpoints at finite separation.")
     direction = (end - start) / length
-    pos = _vector(sim, "pos", "kpc") - start
+    pos = _vector(sim, "pos", "kpc")
     smooth = gas_scalar(sim, params.smooth_field, "kpc", positive=True)
-    distance = pos @ direction
-    impact = np.linalg.norm(pos - distance[:, None] * direction, axis=1)
-    b = impact / smooth
-    extent = np.sqrt(np.maximum(0, 4 - b**2))
-    lo = np.maximum(-distance / smooth, -extent)
-    hi = np.minimum((length - distance) / smooth, extent)
-    index = np.flatnonzero(lo < hi)
-    index = index[np.argsort(distance[index], kind="stable")]
-    kernel = _integrate(b[index], lo[index], hi[index], smooth[index] * 1000)
+    hit, distance, impact, integral = sph_chords(pos, smooth, start, end, direction)
+    order = np.argsort(distance, kind="stable")
+    index = hit[order]
+    kernel = integral[order] / 1e6  # kpc^-2 to pc^-2
     volume = gas_volume(sim)[index]
     path = volume / _PC_CM**3 * kernel
     if not np.isfinite(path).all():
@@ -74,8 +46,8 @@ def _chords(sim: SimSnap, params: Any) -> tuple[dict[str, Any], np.ndarray, np.n
         "end": SimArray(end, "kpc"),
         "length": SimArray(length, "kpc"),
         "index": index,
-        "distance": SimArray(distance[index], "kpc"),
-        "impact_parameter": SimArray(impact[index], "kpc"),
+        "distance": SimArray(distance[order], "kpc"),
+        "impact_parameter": SimArray(impact[order], "kpc"),
         "path_length": SimArray(path, "pc"),
     }
     return data, direction, index, kernel / _PC_CM**2
@@ -159,6 +131,7 @@ class Sightline(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.Sightline"
+    signature_version = 1
 
     start: Param[Any] = Param(target_units="kpc")
     end: Param[Any] = Param(target_units="kpc")

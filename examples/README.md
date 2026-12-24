@@ -2,6 +2,8 @@
 
 [简体中文](README.zh-CN.md) · [Installation](../README.md#installation) · [Database guide](../docs/database.md)
 
+Run [your first analysis](first_analysis.py) with `uv run --no-sync python examples/first_analysis.py` from the checkout. This core-only example checks enclosed stellar mass, a discrete half-mass radius, principal axes, a mass map and recipe replay without a snapshot file or database.
+
 Run these commands from the repository root after installing the full workspace.
 Each example in the table builds a [four-particle snapshot](_snapshot.py) in a temporary directory
 and prints the path so you can inspect the files. No simulation download is needed.

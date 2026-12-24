@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING, Any, Literal
 import numpy as np
 from scipy import ndimage
 
-from ._arrays import aligned_mask, as_2d, as_pair, masked_filter, resolve_sigma, validity_mask, value_limits
+from ._arrays import _pixels, aligned_mask, as_2d, as_pair, masked_filter, resolve_sigma, validity_mask, value_limits
 from .ops import ImageOps
 
 if TYPE_CHECKING:
@@ -406,7 +406,7 @@ def normalize(
     """
     if stretch not in STRETCHES:
         raise ValueError(f"Unknown stretch {stretch!r}; choose from {', '.join(STRETCHES)}.")
-    array = np.asarray(data, dtype=float)
+    array = np.asarray(_pixels(data), dtype=float)
     finite = np.isfinite(array)
     vmin, vmax = value_limits(array, vmin=vmin, vmax=vmax, percentiles=percentiles)
     if vmax == vmin:

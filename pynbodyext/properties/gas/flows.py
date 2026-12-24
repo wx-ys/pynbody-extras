@@ -9,6 +9,7 @@ from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import CalcRuntime, Param, Pipeline, PostprocessorBase, PropertyBase
 from pynbodyext.filters.filt import ValueLike
+from pynbodyext.properties._axes import freeze_axis
 from pynbodyext.properties._gas import gas_scalar, resolve_shell_params, shell_axis
 
 __all__ = ["MassLoading", "PlanarTransport", "RadialMassFlux", "RadialTransport"]
@@ -196,6 +197,8 @@ class RadialTransport(PropertyBase[dict[str, SimArray]]):
     mass_field: str = Param.static(default="mass", kw_only=True)
 
     def __post_init__(self) -> None:
+        freeze_axis(self, "radial_edges", preserve_inline=True)
+        freeze_axis(self, "temperature_cuts", preserve_inline=True)
         _check_direction(self.direction)
         if self.metal_mass_field is not None and self.metal_fraction_field is not None:
             raise ValueError("Specify only one of metal_mass_field and metal_fraction_field.")
@@ -277,6 +280,8 @@ class PlanarTransport(PropertyBase[dict[str, SimArray]]):
     mass_field: str = Param.static(default="mass", kw_only=True)
 
     def __post_init__(self) -> None:
+        freeze_axis(self, "height_edges", preserve_inline=True)
+        freeze_axis(self, "temperature_cuts", preserve_inline=True)
         _check_direction(self.direction)
         if self.metal_mass_field is not None and self.metal_fraction_field is not None:
             raise ValueError("Specify only one of metal_mass_field and metal_fraction_field.")

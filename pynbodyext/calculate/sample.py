@@ -40,7 +40,13 @@ import numpy as np
 
 from pynbodyext.calculate.display import InfoView
 from pynbodyext.calculate.interfaces import is_calculator_node, is_stable_sim_identity
-from pynbodyext.calculate.runtime.sim_identity import SimIdentityProvider, snapshot_identity
+from pynbodyext.calculate.result._columns import project_column
+from pynbodyext.calculate.runtime.sim_identity import (
+    SimIdentityProvider,
+    _effective_identity,
+    _pinned_provider,
+    snapshot_identity,
+)
 from pynbodyext.calculate.store.base import RecordRef
 from pynbodyext.calculate.store.catalog import SignatureCatalog
 from pynbodyext.calculate.store.codec import ValueCodec
@@ -132,14 +138,6 @@ def _scalar(value: Any) -> Any:
     if isinstance(value, np.generic):
         return value.item()
     return value
-
-
-def _units(value: Any) -> str | None:
-    units = getattr(value, "units", None)
-    if units is None:
-        return None
-    text = str(units)
-    return None if text in {"", "NoUnit()"} else text
 
 
 class SampleTable(InfoView):
@@ -296,7 +294,8 @@ class SampleTable(InfoView):
         """
         if errors not in _ERROR_POLICIES:
             raise ValueError(f"errors must be one of {_ERROR_POLICIES}, got {errors!r}")
-        identity = tuple(self.sim_identity(obj))
+        identity = _effective_identity(obj, self.sim_identity)
+        provider = _pinned_provider(obj, identity, self.sim_identity)
         identity_key = sim_identity_key(identity)
         row = self._rows.get(identity_key)
         if row is None:
@@ -311,7 +310,7 @@ class SampleTable(InfoView):
             row.refs.pop(label, None)
             calculator = self.calculator(label)
             try:
-                result = calculator.run(obj, store=store, sim_identity=self.sim_identity, reuse=reuse)
+                result = calculator.run(obj, store=store, sim_identity=provider, reuse=reuse)
             except Exception as exc:
                 if errors == "raise":
                     raise
@@ -406,15 +405,20 @@ class SampleTable(InfoView):
     # Reading values
     # ------------------------------------------------------------------
 
-    def column(self, label: str) -> Any:
+    def _project(self, label: str, units: str | None = None) -> tuple[list[Any], str | None]:
+        if label not in self._columns:
+            raise KeyError(f"no column {label!r}")
+        return project_column([row.values.get(label) for row in self._rows.values()], label, units)
+
+    def column(self, label: str, *, units: str | None = None) -> Any:
         """The values of column *label*, one per row.
 
         Numeric scalars and one-element numeric arrays produce a float or complex
-        array with ``nan`` for missing values. Other value types produce a list.
+        array with ``nan`` for missing or masked values. Other value types produce a list.
+        Supply a target such as ``units="Msol"`` for measurements with mixed units.
         """
-        if label not in self._columns:
-            raise KeyError(f"no column {label!r}")
-        values = [_scalar(row.values.get(label)) for row in self._rows.values()]
+        projected, _ = self._project(label, units)
+        values = [_scalar(value) for value in projected]
         if all(
             v is None or (isinstance(v, (int, float, complex, np.number)) and not isinstance(v, bool)) for v in values
         ):
@@ -423,12 +427,8 @@ class SampleTable(InfoView):
         return values
 
     def units(self, label: str) -> str | None:
-        """The units of column *label*, read from its first value that has any."""
-        for row in self._rows.values():
-            text = _units(row.values.get(label))
-            if text is not None:
-                return text
-        return None
+        """Return the common units or raise if the column contains mixed units."""
+        return self._project(label)[1]
 
     def missing(self) -> list[tuple[str, str]]:
         """``(row name, column label)`` of every empty cell."""
@@ -456,26 +456,42 @@ class SampleTable(InfoView):
 
     def column_metadata(self) -> dict[str, dict[str, Any]]:
         """What each column is: ``{label: {"key", "expression", "units"}}``."""
+        return self._column_metadata({label: self.units(label) for label in self._columns})
+
+    def _column_metadata(self, units: Mapping[str, str | None]) -> dict[str, dict[str, Any]]:
         return {
-            label: {"key": key, "expression": self.catalog[key].pretty(), "units": self.units(label)}
+            label: {"key": key, "expression": self.catalog[key].pretty(), "units": units[label]}
             for label, key in self._columns.items()
         }
 
-    def to_records(self, *, identity: bool = False) -> list[dict[str, Any]]:
-        """One plain dict per row: ``name``, optionally ``identity``, then the values."""
+    def _records(
+        self, identity: bool, units: Mapping[str, str] | None
+    ) -> tuple[list[dict[str, Any]], dict[str, str | None]]:
+        conversions = {} if units is None else dict(units)
+        if set(conversions) - set(self._columns):
+            raise KeyError("unknown column in unit conversions")
         records = []
         for row in self._rows.values():
             record: dict[str, Any] = {"name": row.name}
             if identity:
                 record["identity"] = row.identity
-            record.update({label: _scalar(row.values.get(label)) for label in self._columns})
             records.append(record)
-        return records
+        labels = {}
+        for label in self._columns:
+            projected, labels[label] = self._project(label, conversions.get(label))
+            for record, value in zip(records, projected, strict=True):
+                record[label] = _scalar(value)
+        return records, labels
 
-    def to_dataframe(self) -> Any:
+    def to_records(self, *, identity: bool = False, units: Mapping[str, str] | None = None) -> list[dict[str, Any]]:
+        """Export rows with optional per-column target units and None for masked scalar values."""
+        return self._records(identity, units)[0]
+
+    def to_dataframe(self, *, units: Mapping[str, str] | None = None) -> Any:
         """The table as a :class:`pandas.DataFrame` indexed by row name.
 
-        One-element arrays become numbers (units are in the metadata).  The
+        Pass target units by column label to convert scalar quantities before
+        export. One-element arrays become numbers (units are in the metadata). The
         column metadata, backend label, typed row identities and pinned reference
         JSON are kept in ``df.attrs["pynbodyext"]``. ``identities`` and ``refs``
         are keyed by :func:`sim_identity_key`; ``identity_keys`` gives their order
@@ -485,11 +501,12 @@ class SampleTable(InfoView):
         """
         import pandas as pd
 
-        df = pd.DataFrame.from_records(self.to_records(), columns=["name", *self._columns]).set_index("name")
+        records, labels = self._records(False, units)
+        df = pd.DataFrame.from_records(records, columns=["name", *self._columns]).set_index("name")
         codec = ValueCodec()
         df.attrs["pynbodyext"] = {
             "schema": SAMPLE_SCHEMA,
-            "columns": self.column_metadata(),
+            "columns": self._column_metadata(labels),
             "store_name": self.store_name,
             "identity_keys": list(self._rows),
             "identities": {key: codec.encode(row.identity) for key, row in self._rows.items()},

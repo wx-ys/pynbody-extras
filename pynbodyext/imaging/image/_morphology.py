@@ -51,7 +51,7 @@ def _y_scale(image: ImageData) -> float:
     if x is None or y is None:
         raise ValueError(message)
     try:
-        return float(units.Unit(y).ratio(x))
+        return float(units.Unit(y).ratio(x, **image.conversion_context))
     except (KeyError, ValueError, units.UnitsException) as exc:
         raise ValueError(message) from exc
 

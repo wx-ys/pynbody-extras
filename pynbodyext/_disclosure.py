@@ -33,6 +33,28 @@ def _descendants(nodes: dict[str, Any], path: str, *, follow_matrices: bool = Tr
     return found
 
 
+# Translate a small vocabulary at query time. The installed API records,
+# operation identifiers and scientific prerequisites stay in English.
+_SEARCH_TERMS = {
+    "半质量半径": "half mass radius",
+    "半光半径": "half light radius",
+    "旋转支撑": "rotation support",
+    "转动支撑": "rotation support",
+    "旋转曲线": "rotation curve",
+    "质量流率": "shell mass flux",
+    "质量通量": "mass flux",
+    "恒星形成率": "star formation rate",
+    "恒星棒": "stellar bar",
+    "恒星": "stellar",
+    "气体": "gas",
+    "视向速度": "line of sight velocity",
+    "视线": "sightline",
+    "相机": "camera",
+    "投影": "projected",
+    "三维": "spherical",
+}
+
+
 def _terms(text: str) -> set[str]:
     """Split English phrases and Python identifiers into search terms."""
     import re
@@ -75,6 +97,9 @@ def _route_search(nodes: dict[str, Any], path: str, phrase: str) -> list[str]:
     index = _route_index()
     scope = _descendants(nodes, path) if path else None
     scores: dict[str, float] = {}
+    if not phrase.isascii():
+        for term, translation in _SEARCH_TERMS.items():
+            phrase = phrase.replace(term, f" {translation} ")
     for word in sorted(_terms(phrase)):
         matches = index.get(word)
         if not matches:

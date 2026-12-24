@@ -251,15 +251,22 @@ class ValueCodec:
         if np.ma.isMaskedArray(value):
             # NumPy's default fill may exceed the dtype's range (e.g. uint8).
             # Reconstruct it as a default, avoiding a lossy explicit cast.
-            fill = np.asarray(value.fill_value)
+            # Reading .fill_value tries to cache the default on NumPy's read-only masked singleton.
+            fill = np.asarray(np.ma.default_fill_value(value) if value is np.ma.masked else value.fill_value)
             default = np.array_equal(fill, np.ma.default_fill_value(value))
-            return {
+            masked = {
                 "__kind": "masked_array_v1",
                 "data": self._encode(value.data),
                 "mask": self._encode(np.ma.getmask(value)),
                 "fill": self._encode(None if default else fill),
                 "hard": bool(value.hardmask),
             }
+            # Study columns carry their unit on the mask wrapper. A wrapped
+            # SimArray already stores its own unit in the nested data payload.
+            label = unit_label_for_storage(getattr(value, "units", None))
+            if label is not None:
+                masked["units"] = label
+            return masked
         if isinstance(value, np.ndarray):
             field_payload = getattr(type(value), "_field_payload", None)
             if field_payload is not None and bool(getattr(value, "shape_bins", ())):
@@ -465,13 +472,18 @@ class ValueCodec:
         if kind in _VISUAL_VALUES:
             return make_node(kind, self._decode(data["data"]))
         if kind == "masked_array_v1":
-            return np.ma.array(
+            masked: Any = np.ma.array(
                 self._decode(data["data"]),
                 mask=self._decode(data["mask"]),
                 fill_value=self._decode(data["fill"]),
                 hard_mask=data["hard"],
                 copy=False,
             )
+            if "units" in data:
+                from pynbody.units import Unit
+
+                masked.units = Unit(data["units"])
+            return masked
         if kind == "viz_hdf5_v1":
             raise ValueError("External visualization data requires an explicit HDF5Storage codec and directory.")
         if kind == "bin_field_v1":

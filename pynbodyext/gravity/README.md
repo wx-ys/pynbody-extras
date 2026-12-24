@@ -18,6 +18,12 @@ converts unit-bearing target positions and softening lengths to the source
 position unit. It returns potential in km²/s² and acceleration in km/s².
 Check a small sample with `method="direct"`.
 
+For comoving coordinates, the source snapshot supplies the scale factor
+and Hubble parameter for length conversions. You can pass physical values
+such as `SimArray([[3., 0., 0.]], "kpc")` without attaching the snapshot.
+The optional tree settings are `theta`, `leaf_capacity` and `multipole_order`.
+An unknown option raises `TypeError` and names the offending key.
+
 To reuse a tree, construct [Gravity](base.py). It copies source positions,
 masses and softening lengths. Rebuild the solver to use changes to the
 original arrays. A single snapshot calculation or target query can borrow

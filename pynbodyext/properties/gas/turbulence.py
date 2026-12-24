@@ -10,13 +10,13 @@ from pynbody.snapshot import SimSnap
 from scipy.spatial import cKDTree
 
 from pynbodyext.calculate import BinAxis, CalcRuntime, Param, PropertyBase
-from pynbodyext.calculate.bins._measurements._radial import _physical
 from pynbodyext.calculate.params.fields import record_init_value
 from pynbodyext.properties._axes import freeze_axis
 from pynbodyext.properties._gas import gas_scalar, resolve_shell_params
 from pynbodyext.properties._neighbourhood import coordinates, minimum_image
 from pynbodyext.properties.fields import _read
 from pynbodyext.util._integers import check_integer
+from pynbodyext.util._particle_fields import _physical
 from pynbodyext.util.arrays import increasing_edges as _boundaries
 
 from .star_formation import _check_names

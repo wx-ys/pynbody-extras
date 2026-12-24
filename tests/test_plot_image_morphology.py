@@ -4,8 +4,48 @@ import numpy as np
 import pytest
 from pynbody import units
 
-from pynbodyext.plot.image import ImageData, resolve_type_hints
 from pynbodyext.imaging.image.morphology import MorphologyOps, gini, m20
+from pynbodyext.plot.image import ImageData, resolve_type_hints
+
+
+@pytest.mark.parametrize("dtype", [int, float])
+def test_missing_bright_source_stays_missing_across_image_adapters(dtype):
+    from pynbodyext import viz
+    from pynbodyext.imaging.image import as_image, gaussian_smooth
+
+    raw = np.ma.array([[1, 1], [1, 100]], mask=[[0, 0], [0, 1]], dtype=dtype)
+    expected = [[1, 1], [1, np.nan]]
+    plane = viz.image(raw)
+    for image in (plane, ImageData(raw), as_image(raw), plane.with_data(raw)):
+        np.testing.assert_array_equal(image.data, expected)
+        assert image.gini() == image.m20() == 0
+    assert gini(raw) == m20(raw) == 0
+    np.testing.assert_array_equal(gaussian_smooth(raw, sigma=0), expected)
+    # A segmentation selects True, while a NumPy mask hides True.
+    selected = np.ma.array(np.ones((2, 2), dtype=bool), mask=raw.mask)
+    assert gini(raw.data, mask=selected) == 0
+    np.testing.assert_array_equal(viz.image(raw.data).smooth(sigma=0, mask=selected).data, expected)
+    assert raw.data[1, 1] == 100 and raw.mask[1, 1]
+
+
+def test_m20_uses_the_image_epoch_for_mixed_axes():
+    data = np.array([[2, 12], [8, 0]])
+    mixed = ImageData(data, x_units="kpc", y_units="kpc a h^-1", conversion_context={"a": 0.4, "h": 0.8})
+    physical = ImageData(data, extent=(0, 2, 0, 1), x_units="kpc", y_units="kpc")
+    assert mixed.m20() == pytest.approx(physical.m20())
+    assert mixed.m20() != pytest.approx(m20(data))
+
+
+@pytest.mark.parametrize("scale, unit", [(1, "pc"), (1e-3, "kpc"), (1e-6, "Mpc")])
+def test_uneven_pixels_do_not_become_uniform_after_unit_conversion(scale, unit):
+    x = np.array([0, 0.001, 0.005]) * scale
+    y = np.array([0, 0.001, 0.002]) * scale
+    image = ImageData(np.ones((2, 2)), x_edges=x, y_edges=y, x_units=unit, y_units=unit)
+    assert image.y_uniform and not image.x_uniform
+    with pytest.raises(ValueError, match="uniform"):
+        _ = image.pixel_size
+    with pytest.raises(ValueError, match="uniform"):
+        image.psf(fwhm="0.001 pc")
 
 
 def test_gini_uses_absolute_flux_and_finite_sample_normalization():
