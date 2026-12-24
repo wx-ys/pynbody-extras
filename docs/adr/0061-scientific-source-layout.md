@@ -1,0 +1,16 @@
+# ADR-061 · Scientific source layout
+
+[简体中文](0061-scientific-source-layout.zh-CN.md) · [TASK-0019](../work/TASK-0019/en.md) · Proposed for human review
+
+## Decision
+
+Keep the package and calculator orders in [CONTEXT](../../CONTEXT.md). Use subpackages within an existing layer when modules share a computational responsibility. File counts help locate crowded directories but do not set architectural limits. Keep imports explicit and subpackage initializers light.
+
+- Import unit conversion and increasing-edge checks from util.arrays. Physical Cartesian edges and pixel areas belong to bin geometry. Gas emission and column densities consume that geometry.
+- Keep one executor, one science registration path and the existing built-in module names. Collect SPH implementation details separately from the scientific bin kernels. Keep the public render and preparation interfaces.
+- Start with catalogue operations and separate history calculations. Shared neighbourhood geometry belongs below both. Preserve existing imports and keep classes with class-path storage keys in place. Preserve topic identifiers independently of Markdown source paths.
+- Group the interactive implementation under its current import name. Keep file publication and stream selection in viz. The product writer owns the on-disk field layout and checks for complete block coverage.
+
+## Compatibility and review
+
+Keep signatures and the explicit names in [ADR-032](0032-flat-packages-and-sql-backends.md). Re-exporting a Measurement under another name cannot restore a historical record key. Keep the [ADR-056](0056-simulation-imaging-and-figures.md) lazy display edge. Do not add new dependencies, change native code or alter an estimator. Compare the same inputs and exercise legacy imports, both annotation and scientific registries, cold import graphs and result reconstruction before review.
