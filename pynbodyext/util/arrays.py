@@ -315,7 +315,14 @@ def lengths_in_kpc(values: Any) -> np.ndarray:
         values = [scalar_in_units(v, "kpc", "coordinate") for v in values]
     else:
         values = array_unit_source(values)
-    values = values.in_units("kpc") if units.has_unit(values) else values
+    if units.has_unit(values):
+        # Converting in float32 can move a distant particle by more than a kernel radius.
+        raw = np.asarray(values)
+        if raw.dtype.kind == "f" and raw.dtype.itemsize < 8:
+            context = values.conversion_context() if hasattr(values, "conversion_context") else {}
+            values = raw.astype(float) * values.units.ratio("kpc", **context)
+        else:
+            values = values.in_units("kpc")
     if np.asarray(values).dtype.kind not in "iuf" or not np.isfinite(values).all():
         raise ValueError("Positions and grid edges must be finite real lengths.")
     return np.asarray(values, dtype=float)

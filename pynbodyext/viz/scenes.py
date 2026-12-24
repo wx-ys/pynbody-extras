@@ -53,6 +53,7 @@ from pynbodyext.properties import VoronoiMeasurement
 from pynbodyext.util.camera import _check_mask, _coordinates
 
 from .leaves import LeafVolume
+from .sph_camera import _SPHVolume
 
 __all__ = ["Scene", "grid", "image", "interpolate", "observe_timeline", "prepare_mesh", "resample", "scene"]
 
@@ -277,7 +278,7 @@ class Scene:
     -----
     Wrap the selected object via scene(). Reuse a measured volume across cameras. A
     mesh index is built lazily, so rebuild the scene after changing its inputs.
-    Live particle selections need deposition or a Voronoi measurement first.
+    Choose sph, grid or voronoi before observing a live gas selection.
 
     Examples
     --------
@@ -367,6 +368,55 @@ class Scene:
             raise TypeError("Measuring Voronoi generators requires a live gas selection.")
         return Scene(VoronoiMeasurement(fields, boxsize=boxsize)(self.source))
 
+    def sph(self, fields: Sequence[str] = ("rho",), *, smooth: str = "smooth") -> Scene:
+        """Integrate gas particle kernels over the finite rays of a physical camera.
+
+        Start from a gas selection or a mapping with pos (N, 3), mass, rho
+        and a smoothing length per particle. Bare values use physical kpc,
+        Msol and Msol kpc^-3. Unwrap periodic images and select the velocity
+        frame before measuring. Reading a live field can trigger derivation.
+
+        Parameters
+        ----------
+        fields : sequence of str, default ("rho",)
+            Scalar columns to copy. Density is always available. For a vector
+            select its three Cartesian fields and declare them in View.vector.
+        smooth : str, default "smooth"
+            Positive smoothing length field h, with cubic spline support 2h.
+
+        Returns
+        -------
+        Scene
+            Detached gas source. Use project for one ImageData or observe
+            for an Observation of several maps, each indexed as [y, x].
+
+        See Also
+        --------
+        grid : Deposit to a Cartesian volume for ordered rendering.
+        pynbodyext.properties.Sightline : Inspect one gas sightline.
+
+        Notes
+        -----
+        Each sample contributes (mass / rho) times the integral of its
+        normalized kernel between the ray endpoints. Weight by rho for
+        mass-weighted statistics. A missing field value omits just that
+        sample. A ray without valid support gives NaN, or zero for a weight
+        integral. Overlapping kernels cannot supply geometric coverage,
+        peak depth or ordered emission. No pixel area averaging is applied.
+
+        Examples
+        --------
+        A central ray runs through the full support of a unit kernel.
+
+        >>> import numpy as np
+        >>> from pynbodyext import viz
+        >>> gas = {"pos": [[0, 0, 0]], "mass": [1], "rho": [1], "smooth": [1]}
+        >>> cam = viz.Camera((0, 0, 0), (0, 0, 1), 1, 4, 1)
+        >>> image = viz.scene(gas).sph().project(cam)
+        >>> np.testing.assert_allclose(image.data, 1.5 / np.pi)
+        """
+        return Scene(_SPHVolume(self.source, fields, smooth))
+
     def image(self, *, key: Any = None) -> ImagePlan | ImageData:
         """Return an image or plan ready for ImagePost."""
         return image(self.source, key=key)
@@ -383,8 +433,8 @@ class Scene:
         if isinstance(self.source, VoronoiData):
             options.setdefault("field", "rho")
         source = self._backend.gas if isinstance(self._backend, JointScene) else self._backend
-        if not isinstance(source, (VolumeData, VolumePlan, VoronoiMeasurement, VoronoiVolume, LeafVolume)):
-            raise TypeError("Projection requires a Cartesian volume, leaf grid or Voronoi source.")
+        if not isinstance(source, (VolumeData, VolumePlan, VoronoiMeasurement, VoronoiVolume, LeafVolume, _SPHVolume)):
+            raise TypeError("Projection requires a Cartesian volume, leaf grid, SPH or Voronoi source.")
         return source.project(camera, **options)
 
     @overload
@@ -408,7 +458,7 @@ class Scene:
         if (recipe := self._recipe(explicit_batch=batch_size is not None)) is not None:
             return request(recipe)
         size = 4096 if batch_size is None else batch_size
-        if isinstance(self._backend, LeafVolume):
+        if isinstance(self._backend, (LeafVolume, _SPHVolume)):
             return self._backend.observe(request, batch_size=size)
         if not isinstance(self._backend, (VolumeData, VoronoiVolume, JointScene)):
             raise TypeError("An observation requires a volume or volume recipe.")
@@ -441,6 +491,8 @@ def scene(source: Any, *, key: Any = None, **options: Any) -> Scene:
     -----
     Select a Bin2D or Bin3D column with key=. A plain 3-D array requires
     physical edges. Inputs that already carry geometry retain their own axes.
+    A mapping with pos (N, 3), mass and rho and no grid options supplies
+    particle columns for Scene.sph.
 
     A measured source evaluates immediately. A compatible recipe yields another
     calculator. Recreate a scene after modifying its mesh because the first view
@@ -470,13 +522,20 @@ def scene(source: Any, *, key: Any = None, **options: Any) -> Scene:
         return Scene(image(source, **options))
     if isinstance(source, (Field3D, FieldJob, VolumePlan, VolumeData)):
         return Scene(grid(source, **options))
-    if isinstance(
+    particle_mapping = (
+        isinstance(source, Mapping)
+        and not options
+        and {"pos", "mass", "rho"} <= source.keys()
+        and np.ndim(source["pos"]) == 2
+    )
+    if particle_mapping or isinstance(
         source,
         (
             SimSnap,
             VoronoiData,
             VoronoiVolume,
             LeafVolume,
+            _SPHVolume,
             JointScene,
             CalculatorBase,
             MultibandImage,

@@ -13,10 +13,10 @@ if TYPE_CHECKING:
     from . import Explorer
 
 
-class Canvas:
+class CameraEvents:
     """Keep one image artist, one idle timer and the latest requested pose."""
 
-    def __init__(self, viewer: Explorer, ax: Any, *, colorbar: bool) -> None:
+    def __init__(self, viewer: Any, ax: Any, *, colorbar: bool) -> None:
         self.viewer = viewer
         self.ax = ax
         self.artist: Any = None
@@ -38,49 +38,6 @@ class Canvas:
                 ("close_event", self.close),
             )
         ]
-
-    def draw(self) -> None:
-        self.timer.stop()
-        v = self.viewer
-        image = v.preview()
-        state = v._state
-        pixels = v._pixels(image)
-        if self.artist is None:
-            self.artist = self.ax.imshow(pixels, origin="lower", interpolation="nearest", extent=image.extent)
-        else:
-            self.artist.set_data(pixels)
-            self.artist.set_extent(image.extent)
-        if pixels.ndim == 2:
-            limits = state.limits
-            if limits is None:
-                try:
-                    limits = color_limits(image, scale=state.scale)
-                except ValueError:
-                    # Blank regions must stay navigable.
-                    limits = (1.0, 10.0) if state.scale == "log" else (-1.0, 1.0)
-            self.artist.set_cmap(get_cmap(state.cmap))
-            self.artist.set_norm(_norm(state.scale, limits))
-            if state.scale == "log":
-                self.artist.set_data(np.ma.masked_less_equal(pixels, 0))
-            if self.colorbar:
-                if self.bar is None:
-                    self.bar = self.ax.figure.colorbar(self.artist, ax=self.ax, shrink=0.83)
-                self.bar.ax.set_visible(True)
-                self.bar.set_label("" if image.units is None else str(image.units))
-        elif self.bar is not None:
-            self.bar.ax.set_visible(False)
-        x, y = v.camera.edges
-        self.ax.set(xlim=(x[0], x[-1]), ylim=(y[0], y[-1]))
-        pending = v._full is None
-        size = f"{image.shape[1]} × {image.shape[0]}"
-        status = "preview" if pending else "full"
-        show_units = image.units is not None and (self.bar is None or state.shade)
-        units = f" [{image.units}]" if show_units else ""
-        label = "RGB" if state.white is not None else f"{v.field}{units}"
-        self.ax.set_title(f"{label} · {status} {size}")
-        self.ax.figure.canvas.draw_idle()
-        if pending and self.drag is None:
-            self.timer.start()
 
     def _inside(self, event: Any) -> bool:
         return event.inaxes is self.ax and not self.ax.get_navigate_mode()
@@ -130,6 +87,74 @@ class Canvas:
             self.viewer.zoom(1.2**event.step)
 
     def key(self, event: Any) -> None:
+        if self._inside(event) and event.key == "0":
+            self.viewer.home()
+
+    def close(self, event: Any) -> None:
+        self.viewer.disconnect()
+
+    def disconnect(self, *, remove: bool = False) -> None:
+        self.timer.stop()
+        self.timer.remove_callback(self.viewer.refine)
+        for handler in self.handlers:
+            self.ax.figure.canvas.mpl_disconnect(handler)
+        self.handlers.clear()
+        if remove:
+            if self.bar is not None:
+                self.bar.remove()
+            if self.artist is not None:
+                self.artist.remove()
+
+
+class Canvas(CameraEvents):
+    """Draw a scientific Explorer on the shared camera controls."""
+
+    viewer: Explorer
+
+    def draw(self) -> None:
+        self.timer.stop()
+        v = self.viewer
+        image = v.preview()
+        state = v._state
+        pixels = v._pixels(image)
+        if self.artist is None:
+            self.artist = self.ax.imshow(pixels, origin="lower", interpolation="nearest", extent=image.extent)
+        else:
+            self.artist.set_data(pixels)
+            self.artist.set_extent(image.extent)
+        if pixels.ndim == 2:
+            limits = state.limits
+            if limits is None:
+                try:
+                    limits = color_limits(image, scale=state.scale)
+                except ValueError:
+                    # Blank regions must stay navigable.
+                    limits = (1.0, 10.0) if state.scale == "log" else (-1.0, 1.0)
+            self.artist.set_cmap(get_cmap(state.cmap))
+            self.artist.set_norm(_norm(state.scale, limits))
+            if state.scale == "log":
+                self.artist.set_data(np.ma.masked_less_equal(pixels, 0))
+            if self.colorbar:
+                if self.bar is None:
+                    self.bar = self.ax.figure.colorbar(self.artist, ax=self.ax, shrink=0.83)
+                self.bar.ax.set_visible(True)
+                self.bar.set_label("" if image.units is None else str(image.units))
+        elif self.bar is not None:
+            self.bar.ax.set_visible(False)
+        x, y = v.camera.edges
+        self.ax.set(xlim=(x[0], x[-1]), ylim=(y[0], y[-1]))
+        pending = v._full is None
+        size = f"{image.shape[1]} × {image.shape[0]}"
+        status = "preview" if pending else "full"
+        show_units = image.units is not None and (self.bar is None or state.shade)
+        units = f" [{image.units}]" if show_units else ""
+        label = "RGB" if state.white is not None else f"{v.field}{units}"
+        self.ax.set_title(f"{label} · {status} {size}")
+        self.ax.figure.canvas.draw_idle()
+        if pending and self.drag is None:
+            self.timer.start()
+
+    def key(self, event: Any) -> None:
         if not self._inside(event):
             return
         v = self.viewer
@@ -146,18 +171,3 @@ class Canvas:
                 v.lock_colors()
             else:
                 v.set_colormap(v._state.cmap, scale=v._state.scale)
-
-    def close(self, event: Any) -> None:
-        self.viewer.disconnect()
-
-    def disconnect(self, *, remove: bool = False) -> None:
-        self.timer.stop()
-        self.timer.remove_callback(self.viewer.refine)
-        for handler in self.handlers:
-            self.ax.figure.canvas.mpl_disconnect(handler)
-        self.handlers.clear()
-        if remove:
-            if self.bar is not None:
-                self.bar.remove()
-            if self.artist is not None:
-                self.artist.remove()

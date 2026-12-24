@@ -4,6 +4,8 @@
 
 Use `from pynbodyext import viz`. A scene wraps a selected source. With a measurement it computes immediately. With a Calculator it builds another Calculator that supports signatures, cache reuse and replay. The source stays available as `scene.source`.
 
+For particles, [colour and combine populations](../../docs/particle_rendering.md) with `viz.particles` or [measure finite SPH sightlines](../../docs/sph_cameras.md) with `viz.scene(gas).sph()`. See [large previews](../../docs/particle_scaling.md) and [particle motion and camera rigs](../../docs/particle_motion.md).
+
 [Explore and replay a camera](../../docs/interactive_observations.md) to compare a density map and a velocity map in linked windows. See [SPH sampling](../../docs/particle_previews.md), [threshold surfaces](../../docs/threshold_surfaces.md) and [optional GPU effects](../../docs/preview_effects.md).
 
 Use [one colour scheme](../../docs/plot_colors.md) across images, panels, tile previews and recorded views.
