@@ -246,30 +246,35 @@ private:
 
         auto cap = buffer();
         cap.reserve(8);
+        std::array<double, 16> small;
+        std::vector<double> large;
         for (auto& f : faces) {
             auto& face = f.vertices;
-            // Uncut polygons need no writes. Evaluate each vertex once
-            // for small faces, leaving arbitrary polygons unrestricted.
-            std::array<double, 16> distances;
-            if (face.size() <= distances.size()) {
-                size_t kept = 0;
-                for (size_t i = 0; i < face.size(); ++i) {
-                    distances[i] = limit - dot(face[i], normal);
-                    kept += distances[i] >= 0;
-                }
-                if (kept == face.size()) continue;
-                if (kept == 0) {
-                    if (id < 0) spare.push_back(std::move(face));
-                    face.clear();
-                    continue;
-                }
+            // Both edges incident to a vertex must see the same signed
+            // distance. Recomputing the closing vertex outside this loop
+            // can change its sign when multiply-add contraction differs.
+            double* distances = small.data();
+            if (face.size() > small.size()) {
+                large.resize(face.size());
+                distances = large.data();
+            }
+            size_t kept = 0;
+            for (size_t i = 0; i < face.size(); ++i) {
+                distances[i] = limit - dot(face[i], normal);
+                kept += distances[i] >= 0;
+            }
+            if (kept == face.size()) continue;
+            if (kept == 0) {
+                if (id < 0) spare.push_back(std::move(face));
+                face.clear();
+                continue;
             }
             scratch.clear();
             Point prev = face.back();
-            double a = limit - dot(prev, normal);
+            double a = distances[face.size() - 1];
             for (size_t i = 0; i < face.size(); ++i) {
                 const auto& p = face[i];
-                const double b = face.size() <= distances.size() ? distances[i] : limit - dot(p, normal);
+                const double b = distances[i];
                 if ((a >= 0) != (b >= 0)) {
                     const auto q = a >= 0 ? crossing(prev, p, a, b, normal, limit)
                                           : crossing(p, prev, b, a, normal, limit);
