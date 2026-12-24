@@ -1,15 +1,15 @@
 {
   "id": "TASK-0019",
   "type": "task",
-  "status": "review",
+  "status": "done",
   "title_en": "Organize scientific source modules and preserve public contracts",
   "title_zh": "重整科学计算源码并保持公开契约",
   "owner": "",
   "issue": 135,
   "created": "2026-12-24",
   "updated": "2026-12-24",
-  "completed": null,
-  "resolution": null,
+  "completed": "2026-12-24",
+  "resolution": "implemented",
   "pr": 136,
   "related": [
     "TASK-0012",

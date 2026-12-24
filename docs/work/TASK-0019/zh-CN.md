@@ -40,4 +40,12 @@ properties 另保留 54 个类型转发存根，让原有平铺导入仍能接�
 
 在 Windows 下启用 SQLite 与 PostgreSQL，快速测试 6,980 项、全量测试 7,051 项均通过。
 本次核对的已有 API 路径未发现差异，189 项基准输出及十对 HDF5 文件逐字节一致。
-覆盖范围和警告详见[验证记录](handoff.md)。尚待 Linux 与 macOS 验证，以及对计算层和导入改动的人工评审。
+覆盖范围和警告详见[验证记录](handoff.md)。
+
+## 结果
+
+[PR #136](https://github.com/wx-ys/pynbody-extras/pull/136) 实现了
+[议题 #135](https://github.com/wx-ys/pynbody-extras/issues/135) 的要求。已有调用可保留原导入路径，
+定位源文件时使用领域子包路径。显式重载和模块查找的行为见
+[ADR-061](../../adr/0061-scientific-source-layout.zh-CN.md)。
+合并前须在待合并分支上通过[跨平台工作流](https://github.com/wx-ys/pynbody-extras/actions/workflows/compatibility.yml)。

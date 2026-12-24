@@ -39,3 +39,8 @@
 
 - The maintainer authorized publication and integration after passing checks. [Issue #135](https://github.com/wx-ys/pynbody-extras/issues/135) and [PR #136](https://github.com/wx-ys/pynbody-extras/pull/136) track the work. The base is `d43a4b8`.
 - A second inspection verified the import graph, historical discovery aliases, isolated distribution contents and the absence of changes on previously tested public routes. The compatibility boundary for filesystem discovery and explicit reload is documented in ADR-061.
+
+## 2026-12-24 — Integration record for PR #136
+
+- This completion record takes effect when PR #136 merges. The release decision covers the measured API and numerical parity above. Preserve the links to issue #135 and the PR in both work item languages.
+- Require a successful `compatibility.yml` run on the exact PR head before merging. The GitHub run records the Linux, macOS, Windows and PostgreSQL results. The optional SQLite comparison inputs are outside the scope of the layout change.

@@ -44,5 +44,13 @@ Compare against the same native build, snapshot and numerical inputs. Verify typ
 On Windows, 6,980 fast tests and 7,051 full tests passed with SQLite and PostgreSQL.
 The API comparison found no changes to the existing routes checked. The 189 benchmark
 outputs and ten pairs of HDF5 files matched byte for byte. See the [verification log](handoff.md)
-for coverage and warnings. Linux and macOS verification and the human review of the
-calculator and import changes remain open.
+for coverage and warnings.
+
+## Outcome
+
+[PR #136](https://github.com/wx-ys/pynbody-extras/pull/136) implements
+[issue #135](https://github.com/wx-ys/pynbody-extras/issues/135). Existing callers can
+keep their imports. Use the domain paths for source navigation. See [ADR-061](../../adr/0061-scientific-source-layout.md)
+for explicit reload and module lookup behavior. The merge requires a passing
+[cross-platform workflow](https://github.com/wx-ys/pynbody-extras/actions/workflows/compatibility.yml)
+on the proposed branch.
