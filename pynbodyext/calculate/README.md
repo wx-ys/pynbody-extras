@@ -90,6 +90,26 @@ and read a previously pinned result. If you suspect an old column or cached
 result was misidentified, rebuild the recipe and recompute on the same input.
 The [runtime guide](runtime/README.md) explains how to force a refresh.
 
+The signature owns a read-only snapshot, including its nested lists and
+dictionaries. Use an export for editable storage or inspection.
+
+```python
+from pynbodyext.calculate import CalculatorSignature
+from pynbodyext.properties import ParamSum
+
+original = ParamSum("mass").to_signature()
+record = original.as_dict(full=True)
+restored = CalculatorSignature.from_dict(record)
+assert restored.same_identity(original)
+```
+
+Changing `record` cannot change either snapshot. To change a centring
+aperture or restoration policy, construct a new transform with
+`measure_with(...)` or `revert(...)` instead of assigning fields on a
+signed transform. Shared subexpressions are encoded once within a signing
+operation. Each output keeps its diagnostic path. A new execution checks
+live inputs again, including between calls in a batch.
+
 ## From recipe to result
 
 - [nodes](nodes/) defines calculators and composition rules. [params/fields.py](params/fields.py) declares parameters and [params/resolution.py](params/resolution.py) resolves their dependencies.

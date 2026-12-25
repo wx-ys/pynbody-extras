@@ -33,7 +33,9 @@ def test_study_batches_consume_one_page_and_freeze_columns_at_first_iteration(tm
         first = next(batches)
         assert tuple(consumed) == first.objects == expected.objects[:2]
         columns.clear()
-        signature.payload.clear()
+        signature.as_dict()["payload"].clear()
+        with pytest.raises(ValueError, match="recipe"):
+            signature.payload.clear()
         last = next(batches)
         assert last.objects == expected.objects[2:]
         assert next(batches, None) is None

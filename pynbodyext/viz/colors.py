@@ -11,6 +11,7 @@ from matplotlib.colors import LogNorm, Normalize
 from pynbodyext.imaging.image import ImageData
 from pynbodyext.imaging.registration import check_edges, converted_pixels
 from pynbodyext.plot.image import get_cmap
+from pynbodyext.util.arrays import linear_percentiles
 
 
 def _bounds(values: np.ndarray, scale: str, percentiles: tuple[float, float]) -> tuple[float, float]:
@@ -24,7 +25,7 @@ def _bounds(values: np.ndarray, scale: str, percentiles: tuple[float, float]) ->
         valid &= values > 0
     if not valid.any():
         raise ValueError("No valid samples for this colour scale.")
-    a, b = map(float, np.percentile(values[valid], q))
+    a, b = map(float, linear_percentiles(values[valid], q))
     if scale == "symmetric":
         radius = max(abs(a), abs(b)) or 1.0
         return -radius, radius

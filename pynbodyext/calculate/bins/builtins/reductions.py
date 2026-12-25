@@ -10,7 +10,7 @@ from pynbody.units import NoUnit, Unit
 
 from pynbodyext.calculate.bins._stat_core import BinStatisticBase
 from pynbodyext.calculate.bins._weighted_quantiles import _as_float, grouped_percentiles, weighted_percentiles
-from pynbodyext.util.arrays import has_negative_weight
+from pynbodyext.util.arrays import has_negative_weight, linear_percentiles
 
 
 def _weighted_mean(arr: np.ndarray, weights: np.ndarray | None) -> float:
@@ -225,11 +225,7 @@ class Percentile(BinStatisticBase):
         a = _as_float(arr)
         if weight is None:
             a = a[np.isfinite(a)]
-            if not len(a):
-                return float("nan")
-            if np.max(np.abs(a)) > np.finfo(float).max / 2:
-                return float(np.percentile(a * 0.5, self.percentile) * 2)
-            return float(np.percentile(a, self.percentile))
+            return float(linear_percentiles(a, (self.percentile,))[0]) if len(a) else float("nan")
         return float(weighted_percentiles(a, _as_float(weight), self.percentile))
 
     @classmethod

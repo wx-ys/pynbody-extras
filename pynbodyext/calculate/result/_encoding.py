@@ -12,6 +12,8 @@ import io
 import json
 import struct
 from collections.abc import Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import MISSING, dataclass, fields
 from enum import Enum
 from threading import RLock
@@ -67,9 +69,22 @@ class _Encoded:
     unstable: tuple[str, ...] = ()
 
 
-# ---------------------------------------------------------------------------
-# Module-level utilities (pure helpers, no encode/decode)
-# ---------------------------------------------------------------------------
+_encodings: ContextVar[dict[tuple[int, int], tuple[Any, str, _Encoded]] | None] = ContextVar(
+    "_encodings", default=None
+)
+
+
+@contextmanager
+def _encoding_scope() -> Iterator[None]:
+    """Share completed children during a single signing or live graph check."""
+    if _encodings.get() is not None:
+        yield
+        return
+    token = _encodings.set({})
+    try:
+        yield
+    finally:
+        _encodings.reset(token)
 
 
 def _merge_encoded(value: Any, children: list[_Encoded]) -> _Encoded:
@@ -107,10 +122,8 @@ def _canonical_identity(value: Any) -> Any:
     calculator parameter that accepts both, so they must not split a key.  Booleans
     stay booleans, and non-integral or non-finite floats are kept as they are.
     """
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, float):
-        return int(value) if value.is_integer() else value
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
     if isinstance(value, dict):
         return {key: _canonical_identity(item) for key, item in value.items()}
     if isinstance(value, (list, tuple)):
@@ -125,12 +138,10 @@ def _short_class_name(path: str) -> str:
     return path.rsplit(".", 1)[-1]
 
 
-def _payload_sort_label(value: Any) -> str:  # noqa: PLR0911
+def _payload_sort_label(value: Any) -> str:
     if not isinstance(value, dict):
         return type(value).__name__
     node_type = value.get("node")
-    if node_type == "dataclass":
-        return _short_class_name(str(value.get("class", "")))
     if node_type == "calculator_value_property":
         return _payload_sort_label(value.get("calculator"))
     if node_type == "op_property":
@@ -142,18 +153,10 @@ def _payload_sort_label(value: Any) -> str:  # noqa: PLR0911
     return str(node_type or value.get("type") or type(value).__name__)
 
 
-def _payload_sort_category(value: Any) -> int:
-    if not isinstance(value, dict):
-        return 0
-    if value.get("node") == "constant_property":
-        return 0
-    if "node" not in value:
-        return 0
-    return 1
-
-
 def _payload_sort_key(value: Any) -> tuple[Any, ...]:
-    return (_payload_sort_category(value), _payload_sort_label(value).casefold(), _canonical_payload(value))
+    # Literals precede non-constant calculators in commutative expressions.
+    node = isinstance(value, dict) and "node" in value and value["node"] != "constant_property"
+    return (node, _payload_sort_label(value).casefold(), _canonical_payload(value))
 
 
 def _sort_encoded_commutative(items: list[_Encoded]) -> list[_Encoded]:

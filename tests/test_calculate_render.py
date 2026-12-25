@@ -848,10 +848,9 @@ def test_both_printers_cover_every_payload_node_type() -> None:
     from pynbodyext.calculate.nodes.serde import _SPECIAL_DECODERS
     from pynbodyext.calculate.result.render import SignaturePrinter, TreePrinter
 
-    # Decoder-known node types, plus the two non-constructible display-only ones.
-    # (The table lives in ``nodes/serde.py``; ``_Decoder._SPECIAL_DECODERS`` in the
-    # result layer is never filled, which made this check vacuous.)
-    node_types = set(_SPECIAL_DECODERS) | {"dataclass", "lambda_property", "generic"}
+    # All reconstructible types and the display-only lambda node.
+    assert {"dataclass", "generic"} <= set(_SPECIAL_DECODERS)
+    node_types = set(_SPECIAL_DECODERS) | {"lambda_property"}
     assert len(node_types) > 3
     assert node_types <= set(SignaturePrinter._CALCULATOR_HANDLERS)
     assert node_types <= set(TreePrinter._CALCULATOR_HEADERS)

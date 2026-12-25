@@ -158,6 +158,17 @@ def test_columns_preserve_independent_missing_reasons_and_unitless_values(branch
     assert per_field.values["n"][1, 0] == 1
 
 
+def test_event_percentile_and_within_galaxy_median_preserve_finite_extremes(branches):
+    table, _, _ = branches
+    events = threshold_crossings(table, "sSFR", 1, direction="falling")[:2]
+    windows = event_windows(table, events, ["M"], times_gyr=TIMES, offsets_gyr=[0])
+    pair = [replace(w, values={"M": np.array([v])}) for w, v in zip(windows, [-1e308, 1e308], strict=True)]
+    with np.errstate(over="raise", invalid="raise"):
+        np.testing.assert_allclose(stack_events(pair, percentiles=[25, 75]).values["M"][:, 0], [-5e307, 5e307])
+        same = [replace(w, values={"M": np.array([1e308])}) for w in windows]
+        assert stack_events(same, weight_by="galaxy", percentiles=[50]).values["M"][0, 0] == 1e308
+
+
 def test_stack_converts_units_counts_unique_measurements_and_weights_galaxies(branches):
     first, _, second = branches
     # First galaxy has M=3,10, the second galaxy has M=9 at sSFR transitions.

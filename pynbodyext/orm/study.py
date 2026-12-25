@@ -10,12 +10,10 @@ from typing import TYPE_CHECKING, Any
 
 from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.result.result import ErrorInfo
-from pynbodyext.calculate.result.signature import CalculatorSignature
 from pynbodyext.calculate.store import RecordRef
 from pynbodyext.calculate.store.codec import ValueCodec
 from pynbodyext.calculate.store.identity import sim_identity_key
 
-from .models import Recipe
 from .records import RunExecutionError, RunPersistenceError
 
 if TYPE_CHECKING:
@@ -437,12 +435,9 @@ def _preflight(
             if not isinstance(calculator, CalculatorBase):
                 raise TypeError("study calculators must be CalculatorBase values")
             signature = calculator._checked_signature()
-            if not signature.stable:
-                raise ValueError("study recipes must have stable CalculatorSignatures")
-            recipe = session.get(Recipe, signature.hash)
-            if recipe is not None and not CalculatorSignature.from_json(recipe.signature_text).same_identity(signature):
-                raise ValueError("stored recipe conflicts with its hash")
-            columns.append((label, calculator, signature.hash))
+            key = signature.hash
+            repo._find_recipe_in(session, key, signature)
+            columns.append((label, calculator, key))
     selected: dict[int, int] = {}
     if location_ids is not None:
         if not isinstance(location_ids, Mapping):

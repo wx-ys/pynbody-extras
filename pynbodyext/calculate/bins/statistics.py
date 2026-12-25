@@ -403,6 +403,16 @@ def prepare_statistic(
     unnormalized sum keeps the weight unit in the result.
     """
 
+    statistic.validate_weight(weights is not None)
+    data, w, units = _prepare_support(values, transforms, weights, borrow_float32=borrow_float32)
+    return data, w, statistic.output_units(units, getattr(weights, "units", None))
+
+
+def _prepare_support(
+    values: Any, transforms: list[str], weights: Any, *, borrow_float32: bool = False
+) -> tuple[np.ndarray, np.ndarray | None, Any]:
+    """Share transformed columns and their input units across prevalidated reductions."""
+
     def column(field: Any) -> np.ndarray:
         # Native scatter promotes each sample to double before arithmetic.
         if borrow_float32 and not transforms and isinstance(field, np.ndarray) and field.dtype == np.float32:
@@ -416,9 +426,6 @@ def prepare_statistic(
         assert isinstance(transformed, SimArray)
         units = transformed.units
         data = np.asarray(transformed)
-    weight_units = getattr(weights, "units", None)
-    statistic.validate_weight(weights is not None)
-    units = statistic.output_units(units, weight_units)
     return data, None if weights is None else column(weights), units
 
 
@@ -450,6 +457,12 @@ _ParsedKey = tuple[str, list[str], BinStatisticBase, str | None]
 
 def resolved_queries(keys: tuple[str, ...], method: str | None) -> list[tuple[str, str, _ParsedKey | None]]:
     """Resolve a batch to requested names, persistent labels and parsed particle queries."""
+    return _parse_queries(keys, method, parse_pipeline_key)
+
+
+def _parse_queries(
+    keys: tuple[str, ...], method: str | None, parse: Callable[[str], _ParsedKey | None]
+) -> list[tuple[str, str, _ParsedKey | None]]:
     from .builtins.reductions import InvertedPercentile
 
     if not keys or not all(isinstance(k, str) and k.strip() for k in keys) or len(set(keys)) != len(keys):
@@ -458,7 +471,7 @@ def resolved_queries(keys: tuple[str, ...], method: str | None) -> list[tuple[st
         raise ValueError("Choose method='legacy' or 'inverted_cdf'.")
     result = []
     for key in keys:
-        parsed = parse_pipeline_key(key)
+        parsed = parse(key)
         label = key
         if parsed is not None:
             field, transforms, stat, weight = parsed
@@ -467,8 +480,9 @@ def resolved_queries(keys: tuple[str, ...], method: str | None) -> list[tuple[st
                 mode = with_method(stat.key, method)
                 if mode != stat.key:
                     label = ".".join([field, *transforms, mode]) + (f"@{weight}" if weight else "")
-                    parsed = parse_pipeline_key(label)
-                    assert parsed is not None
+                    replacement = get_statistic(mode)
+                    assert replacement is not None
+                    parsed = field, transforms, replacement, weight
         result.append((key, label, parsed))
     return result
 
@@ -742,7 +756,10 @@ def statistic(
                 return Unit("1") if units == "dimensionless" else field_units
 
             def __call__(self, arr: np.ndarray, weight: np.ndarray | None) -> float:
-                self.validate_weight(weight is not None)
+                # Prepared queries already checked this once. Reject an unsupported
+                # weight when a user invokes the registered statistic directly.
+                if weight is not None and not accepts_weight:
+                    self.validate_weight(True)
                 if not len(arr):
                     return np.nan
                 if not accepts_weight:
@@ -756,7 +773,8 @@ def statistic(
             ) -> np.ndarray | None:
                 if batch is None:
                     return None
-                self.validate_weight(weights is not None)
+                if weights is not None and not accepts_weight:
+                    self.validate_weight(True)
                 out = np.asarray(batch(values, bins, weights, nbins), dtype=float)
                 if out.shape != (nbins,):
                     raise ValueError(f"Statistic {token!r} must return shape ({nbins},).")

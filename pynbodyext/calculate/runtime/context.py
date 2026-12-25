@@ -404,9 +404,8 @@ class ExecutionContext:
                 node_result.run.artifacts["observer"] = observation.as_dict()
                 self.records.access_observations[node_result.node_id] = observation
 
-    @contextmanager
-    def node_scope(self, node_result: ResultNode, node: CalculatorBase[Any, Any]) -> Iterator[None]:
-        """Context manager for entering an evaluated node."""
+    def _link_parent(self, node_result: ResultNode) -> None:
+        """Record a dependency edge once, including on cache hits."""
         parent = self.current_node
         if parent is not None:
             if node_result.node_id not in parent.children:
@@ -414,6 +413,10 @@ class ExecutionContext:
             if parent.node_id not in node_result.parent_ids:
                 node_result.parent_ids.append(parent.node_id)
 
+    @contextmanager
+    def node_scope(self, node_result: ResultNode, node: CalculatorBase[Any, Any]) -> Iterator[None]:
+        """Context manager for entering an evaluated node."""
+        self._link_parent(node_result)
         node_name = node.log_label
         depth = len(self._node_stack)
         started_at = time.perf_counter()

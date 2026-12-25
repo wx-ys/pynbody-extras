@@ -30,7 +30,7 @@ import hashlib
 import io
 import json
 from dataclasses import dataclass, field, is_dataclass
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, Any, Never
 
 import numpy as np
 from pynbody import units
@@ -47,6 +47,7 @@ from ._encoding import (
     _encode_init_entries,
     _encoded_arguments,
     _Encoder,
+    _encoding_scope,
 )
 
 if TYPE_CHECKING:
@@ -71,10 +72,6 @@ __all__ = [
 # ---------------------------------------------------------------------------
 # Value helpers
 # ---------------------------------------------------------------------------
-
-
-def _make_unit(value: Any) -> Any:
-    return units.Unit(value)
 
 
 def _pipeline_output_values(payload: dict[str, Any], decode: Callable[[Any], Any] | None = None) -> dict[str, Any]:
@@ -138,6 +135,35 @@ def _freeze_signature_value(value: Any) -> Any:
 # ---------------------------------------------------------------------------
 
 
+def _reject_edit(*args: Any, **kwargs: Any) -> Never:
+    raise ValueError("Cannot edit a signed recipe. Use as_dict() for an editable copy.")
+
+
+class _RecipeDict(dict[str, Any]):
+    __setitem__ = __delitem__ = __ior__ = clear = pop = popitem = setdefault = update = _reject_edit
+
+    def __reduce__(self) -> Any:
+        return type(self), (dict(self),)
+
+
+class _RecipeList(list[Any]):
+    __setitem__ = __delitem__ = __iadd__ = __imul__ = append = insert = extend = _reject_edit
+    pop = remove = reverse = sort = clear = _reject_edit
+
+    def __reduce__(self) -> Any:
+        return type(self), (list(self),)
+
+
+def _recipe_tree(value: Any, *, readonly: bool) -> Any:
+    if isinstance(value, dict):
+        return (_RecipeDict if readonly else dict)((k, _recipe_tree(v, readonly=readonly)) for k, v in value.items())
+    if isinstance(value, list):
+        return (_RecipeList if readonly else list)(_recipe_tree(v, readonly=readonly) for v in value)
+    if isinstance(value, tuple):
+        return tuple(_recipe_tree(v, readonly=readonly) for v in value)
+    return value
+
+
 @dataclass(frozen=True, slots=True)
 class CalculatorSignature:
     """Structured signature for one calculator graph.
@@ -181,6 +207,9 @@ class CalculatorSignature:
     #: payload is never ``None``.  Excluded from equality/hash so the memo does
     #: not affect signature identity.
     _frozen_cache: Any = field(default=None, init=False, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "payload", _recipe_tree(self.payload, readonly=True))
 
     @property
     def hash(self) -> str:
@@ -230,7 +259,10 @@ class CalculatorSignature:
         return ("calculator_signature", self.frozen_payload())
 
     def as_dict(self, *, full: bool = False) -> dict[str, Any]:
-        """Return a JSON-compatible dictionary."""
+        """Return an independent, editable JSON-compatible dictionary."""
+        return _recipe_tree(self._envelope(full), readonly=False)
+
+    def _envelope(self, full: bool) -> dict[str, Any]:
         data: dict[str, Any] = {"payload": self.payload}
         if full:
             data["schema"] = SIGNATURE_SCHEMA
@@ -247,7 +279,7 @@ class CalculatorSignature:
     def to_json(self, *, indent: int | None = None, full: bool = False) -> str:
         """Serialize the signature dictionary as sorted JSON with optional indentation and full metadata."""
         return json.dumps(
-            self.as_dict(full=full), sort_keys=True, separators=(",", ":") if indent is None else None, indent=indent
+            self._envelope(full), sort_keys=True, separators=(",", ":") if indent is None else None, indent=indent
         )
 
     def pretty(self) -> str:
@@ -286,118 +318,47 @@ class CalculatorSignature:
         return cls.from_dict(data)
 
 
-# ---------------------------------------------------------------------------
-# _Decoder — decodes JSON-compatible payloads back into Python objects
-# ---------------------------------------------------------------------------
+def _decode_array(payload: dict[str, Any]) -> Any:
+    if payload.get("storage") != "inline":
+        raise ValueError("cannot reconstruct hash-only array signature")
+    raw = base64.b64decode(payload["data"].encode("ascii"))
+    array = np.load(io.BytesIO(raw), allow_pickle=False)
+    if payload.get("simarray"):
+        array = SimArray(array)
+        if payload.get("units") is not None:
+            array.units = units.Unit(payload["units"])
+    return array
 
 
-class _Decoder:
-    """Decodes JSON-compatible signature payloads back into Python objects.
-
-    All methods are static.  Entry points used by ``calculator_from_signature``::
-
-        _Decoder.decode_dataclass(payload)
-        _Decoder.decode_special(payload)
-    """
-
-    #: Dispatch table for value-type payloads (keyed by ``payload["type"]``).
-    _VALUE_DECODERS: ClassVar[dict[str, Callable[[dict[str, Any]], Any]]] = {}
-    #: Dispatch table for special calculator nodes (keyed by ``payload["node"]``).
-    _SPECIAL_DECODERS: ClassVar[dict[str, Callable[[dict[str, Any]], Any]]] = {}
-
-    # ------------------------------------------------------------------
-    # Atomic value decoders
-    # ------------------------------------------------------------------
-
-    @staticmethod
-    def array(payload: dict[str, Any]) -> Any:
-        if payload.get("storage") != "inline":
-            raise ValueError("cannot reconstruct hash-only array signature")
-        raw = base64.b64decode(payload["data"].encode("ascii"))
-        arr = np.load(io.BytesIO(raw), allow_pickle=False)
-        value: Any = arr
-        if payload.get("simarray"):
-            sa = SimArray(arr)
-            if payload.get("units") is not None:
-                sa.units = _make_unit(payload["units"])
-            value = sa
-        return value
-
-    @staticmethod
-    def numpy_scalar(payload: dict[str, Any]) -> Any:
-        return np.dtype(payload["dtype"]).type(payload["value"])
-
-    @staticmethod
-    def enum_(payload: dict[str, Any]) -> Any:
-        return import_object(payload["class"])(payload["value"])
-
-    @staticmethod
-    def family(payload: dict[str, Any]) -> Any:
-        return get_family(payload["name"], False)
-
-    @staticmethod
-    def unit(payload: dict[str, Any]) -> Any:
-        return _make_unit(payload["value"])
-
-    @staticmethod
-    def tuple_(payload: dict[str, Any]) -> Any:
-        return tuple(_Decoder.decode_value(item) for item in payload["items"])
-
-    @staticmethod
-    def list_(payload: dict[str, Any]) -> Any:
-        return [_Decoder.decode_value(item) for item in payload["items"]]
-
-    @staticmethod
-    def dict_(payload: dict[str, Any]) -> Any:
-        return {_Decoder.decode_value(i["key"]): _Decoder.decode_value(i["value"]) for i in payload["items"]}
-
-    @staticmethod
-    def unsupported(payload: dict[str, Any]) -> Any:
+def _decode_value(payload: Any) -> Any:
+    """Decode nested nodes directly. Only a complete envelope needs a signature check."""
+    if not isinstance(payload, dict):
+        return payload
+    if "node" in payload:
+        return decode_calculator_payload(payload)
+    kind = payload.get("type")
+    if kind == "calculator":
+        nested = payload["value"]
+        return calculator_from_signature(nested) if "payload" in nested else decode_calculator_payload(nested)
+    if kind == "unsupported":
         raise ValueError(f"cannot reconstruct unsupported value at {payload.get('class')}: {payload.get('reason')}")
-
-    # ------------------------------------------------------------------
-    # Value dispatch
-    # ------------------------------------------------------------------
-
-    @staticmethod
-    def decode_value(payload: Any) -> Any:
-        """Decode any value payload back into a Python object."""
-        if not isinstance(payload, dict):
-            return payload
-        if "node" in payload:
-            return calculator_from_signature(CalculatorSignature(payload=payload))
-        vtype = payload.get("type")
-        handler = _Decoder._VALUE_DECODERS.get(vtype) if isinstance(vtype, str) else None
-        if handler is None:
-            raise ValueError(f"unsupported encoded value type: {vtype!r}")
-        return handler(payload)
-
-    @staticmethod
-    def decode_calculator_value(payload: dict[str, Any]) -> Any:
-        if "payload" in payload:
-            return calculator_from_signature(CalculatorSignature.from_dict(payload))
-        return calculator_from_signature(CalculatorSignature(payload=payload))
+    handler = _VALUE_DECODERS.get(kind) if isinstance(kind, str) else None
+    if handler is None:
+        raise ValueError(f"unsupported encoded value type: {kind!r}")
+    return handler(payload)
 
 
-# Populate handler dicts after class definition.
-_Decoder._VALUE_DECODERS = {
+_VALUE_DECODERS: dict[str, Callable[[dict[str, Any]], Any]] = {
     "scalar": lambda p: p.get("value"),
-    "numpy_scalar": _Decoder.numpy_scalar,
-    "enum": _Decoder.enum_,
-    "family": _Decoder.family,
-    "unit": _Decoder.unit,
-    "array": _Decoder.array,
-    "tuple": _Decoder.tuple_,
-    "list": _Decoder.list_,
-    "dict": _Decoder.dict_,
-    "calculator": lambda p: _Decoder.decode_calculator_value(p["value"]),
-    "unsupported": _Decoder.unsupported,
+    "numpy_scalar": lambda p: np.dtype(p["dtype"]).type(p["value"]),
+    "enum": lambda p: import_object(p["class"])(p["value"]),
+    "family": lambda p: get_family(p["name"], False),
+    "unit": lambda p: units.Unit(p["value"]),
+    "array": _decode_array,
+    "tuple": lambda p: tuple(_decode_value(item) for item in p["items"]),
+    "list": lambda p: [_decode_value(item) for item in p["items"]],
+    "dict": lambda p: {_decode_value(i["key"]): _decode_value(i["value"]) for i in p["items"]},
 }
-
-
-# ---------------------------------------------------------------------------
-# Public API
-# ---------------------------------------------------------------------------
 
 
 def calculator_to_signature(
@@ -438,9 +399,10 @@ def calculator_to_signature(
     >>> sig = calculator_to_signature(ParamSum("mass"))
     >>> assert sig.constructible and sig.stable
     """
-    payload, constructible, paths, unstable = encode_calculator_payload(
-        calculator, path=_path, inline_array_bytes=inline_array_bytes
-    )
+    with _encoding_scope():
+        payload, constructible, paths, unstable = encode_calculator_payload(
+            calculator, path=_path, inline_array_bytes=inline_array_bytes
+        )
     return CalculatorSignature(
         payload=payload,
         constructible=constructible,

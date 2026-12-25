@@ -219,11 +219,10 @@ class Panel(ImagePanel):
         self, u: str | ImageData, v: str | ImageData, w: str | ImageData | None
     ) -> tuple[np.ndarray, np.ndarray]:
         self._orthographic()
-        a, b = super()._components(u, v, None)
+        first, b = self._component_pair(u, v)
         if w is None:
-            return a, b
+            return first.data, b
         if self.camera is None:
             raise ValueError("Three Cartesian components require a camera.")
-        first, last = self._image(u), self._image(w)
-        xyz = np.stack((a, b, converted_pixels(last, first.units, first.conversion_context)), axis=-1)
+        xyz = np.stack((first.data, b, converted_pixels(self._image(w), first.units, first.conversion_context)), axis=-1)
         return xyz @ self.camera.horizontal, xyz @ self.camera.vertical

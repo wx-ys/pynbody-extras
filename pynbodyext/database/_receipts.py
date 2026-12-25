@@ -58,4 +58,4 @@ class _Invocation:
     started: bool = False
     run_id: str | None = None
     failed: bool = False
-    recipes: tuple[CalculatorSignature, ...] = ()
+    recipes: tuple[tuple[str, CalculatorSignature], ...] = ()

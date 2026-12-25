@@ -194,7 +194,7 @@ def test_unsafe_recipe_versions_and_dynamic_sources_are_rejected(sim):
 
     x, y = axes()
     job = (x @ y)["mass.sum"].image.gini()
-    payload = job.to_signature().payload
+    payload = job.to_signature().as_dict()["payload"]
     payload["init"]["version"] = 42
     with pytest.raises(ValueError, match="version"):
         validate_recipe_types(CalculatorSignature(payload=payload))

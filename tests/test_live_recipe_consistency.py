@@ -159,7 +159,11 @@ def test_validating_signed_shared_subexpressions_visits_the_hook_once():
     factor = Factor()
     child = factor * ParamSum("mass")
     job = Pipeline({str(i): child for i in range(32)})
-    job.to_signature()
+    signature = job.to_signature()
+    assert len(calls) == 1
+    assert len(signature.non_constructible_paths) == 32
+    for i, path in enumerate(signature.non_constructible_paths):
+        assert f"outputs['{i}']" in path
     calls.clear()
     job._validate_recipe()
     assert len(calls) == 1

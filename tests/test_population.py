@@ -38,6 +38,18 @@ def test_counts_use_float64_and_the_final_edge_is_inclusive():
     assert result.counts[0] == len(w)
 
 
+def test_ordinary_percentiles_interpolate_extreme_finite_values_without_overflow():
+    from pynbodyext.calculate.bins.statistics import Percentile
+
+    y = np.array([-1e308, 1e308])
+    profiles = [{"radial_edges": [0, 1], "q": [v]} for v in y]
+    with np.errstate(over="raise", invalid="raise"):
+        assert Percentile("p25", 25)(y, None) == pytest.approx(-5e307)
+        for result in (conditional_percentiles([0, 0], y, [0, 1], percentiles=[25, 50, 75]),
+                       stack_profiles(profiles, "q", percentiles=[25, 50, 75])):
+            np.testing.assert_allclose(result.values[:, 0], [-5e307, 0, 5e307])
+
+
 def test_conditional_percentiles_keep_empty_bins_real_zeros_and_physical_units():
     x = SimArray([0, 5, 10, 10, 30, 31], "kpc")
     y = np.ma.array([0, 8, 1e9, 4, np.nan, 9], mask=[0, 0, 1, 0, 0, 0], dtype=float)

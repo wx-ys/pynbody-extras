@@ -49,11 +49,12 @@ def _json(value: Any) -> str:
 
 def index_recipe(session: Session, signature: CalculatorSignature) -> None:
     """Publish the recipe index atomically with the confirmed result metadata."""
-    if session.get(RecipeOutput, (signature.hash, "[]")) is not None:
+    key = signature.hash
+    if session.get(RecipeOutput, (key, "[]")) is not None:
         return
     rows = [
         {
-            "recipe_hash": signature.hash,
+            "recipe_hash": key,
             "path_json": _json(path),
             "ordinal": index,
             "leaf": leaf,

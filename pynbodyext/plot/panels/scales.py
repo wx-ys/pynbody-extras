@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 from dataclasses import dataclass
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -14,11 +15,19 @@ from pynbodyext.plot.image.cmaps import norm_from_stretch
 from pynbodyext.plot.image.compose import as_map_style
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Callable, Mapping, Sequence
 
     from pynbodyext.plot.image import ImageData
 
 Style = str | dict[str, Any] | MapStyle
+
+
+def map_images(images: Mapping[str, ImageData], transform: Callable[[ImageData], ImageData]) -> dict[str, ImageData]:
+    """Prepare repeated references once per group while retaining every panel's sample weight."""
+    prepared = {id(image): image for image in images.values()}
+    for key, image in prepared.items():
+        prepared[key] = transform(image)
+    return {name: prepared[id(image)] for name, image in images.items()}
 
 
 def convert(image: ImageData, unit: Any, context: dict[str, float]) -> ImageData:
@@ -43,9 +52,8 @@ def _colors(style: Style | None, data: np.ndarray) -> tuple[Any, Any]:
         cmap = cmap.with_extremes(bad=bad)
     if spec.stretch == "hist":
         raise ValueError("Use an invertible stretch for a quantitative panel.")
-    valid = data[np.isfinite(data)]
     if spec.norm is None:
-        low, high = spec.limits(valid)
+        low, high = spec.limits(data)
         if not np.isfinite([low, high]).all() or high < low:
             raise ValueError("Use finite, increasing colour limits.")
         if spec.stretch != "linear" and low == high:
@@ -58,6 +66,7 @@ def _colors(style: Style | None, data: np.ndarray) -> tuple[Any, Any]:
             if spec.vmax is None:
                 high += pad
         return cmap, norm_from_stretch(spec.stretch, vmin=low, vmax=high)
+    valid = data[np.isfinite(data)]
     norm = deepcopy(spec.norm_for(valid))
     auto_low = spec.vmin is None and norm.vmin is None
     auto_high = spec.vmax is None and norm.vmax is None
@@ -141,13 +150,11 @@ def fit_scales(
         if any(spec != specs[0] for spec in specs[1:]) or any(u != targets[0] for u in targets[1:]):
             raise ValueError(f"Conflicting styles or units in scale group {group}.")
         first = images[group[0]]
+        visible = {k: images[k] for k in group}
         target = targets[0] if targets else unit
-        if target is None and len(group) == 1:
-            visible = {group[0]: first}
-        else:
-            if target is None:
-                target = first.units
-            visible = {k: convert(images[k], target, first.conversion_context) for k in group}
+        if target is not None or len(group) > 1:
+            target = first.units if target is None else target
+            visible = map_images(visible, partial(convert, unit=target, context=first.conversion_context))
         arrays = [image.data.ravel() for image in visible.values()]
         data = arrays[0] if len(arrays) == 1 else np.concatenate(arrays)
         cmap, norm = _colors(specs[0] if specs else style, data)

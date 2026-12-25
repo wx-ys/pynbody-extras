@@ -54,6 +54,7 @@ from the edges when only the latter are given.
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
+from functools import cached_property
 from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
@@ -63,6 +64,7 @@ from pynbodyext.imaging.registration import factor
 from pynbodyext.util._type import ImageWidth  # noqa: TC001 - public annotations
 from pynbodyext.util.arrays import (
     array_unit_context,
+    array_unit_source,
     grid_context,
     physical_quantity,
     scalar_in_units,
@@ -251,12 +253,12 @@ class ImageData:
         """
         return bin_centers(self.y_edges, self.shape[0])
 
-    @property
+    @cached_property
     def x_uniform(self) -> bool:
         """Whether the columns are evenly spaced (pixel indices count as even)."""
         return edges_are_uniform(self.x_edges)
 
-    @property
+    @cached_property
     def y_uniform(self) -> bool:
         """Whether the rows are evenly spaced (pixel indices count as even)."""
         return edges_are_uniform(self.y_edges)
@@ -364,6 +366,15 @@ class ImageData:
     # derivation
     # ------------------------------------------------------------------
 
+    def _replace_values(self, data: ArrayLike, overrides: dict[str, Any]) -> ImageData:
+        """Keep inherited coordinates physical when selecting new axis units."""
+        for axis, edges, source in (("x", self.x_edges, self.x_units), ("y", self.y_edges, self.y_units)):
+            key, target = f"{axis}_edges", overrides.get(f"{axis}_units")
+            if key not in overrides and edges is not None and source is not None and target is not None:
+                overrides[key] = scaled_values(edges, factor(source, target, self.conversion_context))
+                overrides.setdefault("extent", None)  # Recompute the span from both axes.
+        return replace(self, data=cast("np.ndarray", data), **overrides)
+
     def _derived(
         self, data: ArrayLike, op_name: str, params: dict[str, Any] | None = None, **overrides: Any
     ) -> ImageData:
@@ -374,7 +385,7 @@ class ImageData:
         """
         recorded = {key: value for key, value in (params or {}).items() if value is not None}
         overrides.setdefault("ops", (*self.ops, ImageOp(op_name, recorded)))
-        return replace(self, data=np.asanyarray(data), **overrides)
+        return self._replace_values(data, overrides)
 
     def with_data(self, data: ArrayLike, **overrides: Any) -> ImageData:
         """Return a copy with new values, keeping (or overriding) the metadata.
@@ -409,10 +420,10 @@ class ImageData:
         and friends) are the same idea with the operation recorded; use this one when
         the values come from somewhere else.
         """
-        replacement = np.asanyarray(data)
-        if replacement.shape != self.shape:
-            raise ValueError(shape_hint(self.shape, replacement.shape, name="data"))
-        return replace(self, data=replacement, **overrides)
+        shape = np.shape(array_unit_source(data))
+        if shape != self.shape:
+            raise ValueError(shape_hint(self.shape, shape, name="data"))
+        return self._replace_values(data, overrides)
 
     # ------------------------------------------------------------------
     # calculator bridge
@@ -448,9 +459,9 @@ class ImageData:
         label : str, optional
             Name of the values; defaults to *query*.
         units : object, optional
-            Units of the values; default to the ones the binned array carries.
+            Convert measured values to this unit or label bare numbers.
         x_label, y_label, x_units, y_units : optional
-            Overrides for the metadata read from the axes.
+            Axis labels and target units. Unit-bearing edges are converted.
 
         Returns
         -------
@@ -508,9 +519,9 @@ class ImageData:
         label : str, optional
             Name of the values; defaults to the array's own name.
         units : object, optional
-            Units of the values; default to the array's.
+            Convert measured values to this unit or label bare numbers.
         x_label, y_label, x_units, y_units : optional
-            Overrides for the metadata read from the axes.
+            Axis labels and target units. Unit-bearing edges are converted.
 
         Returns
         -------
@@ -532,24 +543,28 @@ class ImageData:
         ValueError
             If the result is not 2-D, or an axis has gaps between its bins.
         """
+        from pynbody.array import SimArray
+
         bins = getattr(array, "bins", None)
         if bins is None:
             raise TypeError(f"from_bins_array needs a binned array, got {type(array).__name__}.")
         axes = bins.axes
         if len(axes) != 2:
             raise ValueError(f"from_bins_array needs a 2-D binned result, got {len(axes)} axes.")
-        edges = [_axis_edges(axis, index) for index, axis in enumerate(axes)]
+        if not all(axis.is_continuous for axis in axes):
+            raise ValueError("A grid with gaps between bins is not contiguous and cannot be drawn as an image.")
+        data = array.grid.T
         return cls(
             conversion_context=grid_context(bins),
-            data=np.asarray(array.grid).T,  # (x, y) grid -> (row=y, column=x)
-            x_edges=edges[0],
-            y_edges=edges[1],
-            x_units=_axis_units(axes[0]) if x_units is None else x_units,
-            y_units=_axis_units(axes[1]) if y_units is None else y_units,
+            data=data if units is None else SimArray(data, array.units, copy=False),
+            x_edges=axes[0].edges,
+            y_edges=axes[1].edges,
+            x_units=axes[0].units if x_units is None else x_units,
+            y_units=axes[1].units if y_units is None else y_units,
             x_label=_axis_name(axes[0]) if x_label is None else x_label,
             y_label=_axis_name(axes[1]) if y_label is None else y_label,
             label=getattr(array, "name", None) if label is None else label,
-            units=getattr(array, "units", None) if units is None else units,
+            units=array.units if units is None else units,
         )
 
     # ------------------------------------------------------------------
@@ -787,27 +802,6 @@ class ImageData:
         return f"ImageData({', '.join(parts)})"
 
 
-def _axis_units(axis: BinAxis) -> UnitLike | None:
-    if axis.units is not None:
-        return axis.units
-    from pynbody import units
-
-    return getattr(axis.mins, "units", None) if units.has_unit(axis.mins) else None
-
-
-def _axis_edges(axis: BinAxis, index: int) -> np.ndarray:
-    """Edges of a binned axis, rejecting grids whose bins do not tile the axis."""
-    if not getattr(axis, "is_continuous", False):
-        raise ValueError(
-            f"Axis {getattr(axis, 'alias', index)!r} has gaps between its bins, so its grid is not contiguous "
-            "and cannot be drawn as an image."
-        )
-    edges = np.asarray(axis.edges, dtype=float)
-    if edges.ndim != 1:
-        raise ValueError(f"Axis {getattr(axis, 'alias', index)!r} does not have a single set of edges.")
-    return edges
-
-
 def _axis_name(axis: BinAxis) -> str:
     """Display name of an axis: its property when that is a plain name, else its alias."""
     prop = getattr(axis, "prop", None)
@@ -838,19 +832,9 @@ def as_image(value: MapLike) -> ImageData:
 
     Notes
     -----
-    A binned array — what ``bins2d["mass.sum"]`` returns — is laid out ``(x, y)``,
-    so it is transposed into the image convention ``(row=y, column=x)`` and brings
-    its bin edges, units and labels with it.  That is why passing one can never be
-    silently the wrong way round, and why ``velocity.adaptive.bin(bins.s["count"])``
-    reads the way it looks.
-
-    A plain 2-D array is taken to be in image orientation already, since nothing
-    about it says otherwise; pass an :class:`ImageData` when orientation matters and
-    you want to be explicit.
-
-    Raw arrays already have shape (ny, nx). A typed two-dimensional bin column such
-    as bins2d["mass.sum"] is in (nx, ny) order and gets transposed once even when
-    the grid is square.
+    Raw arrays use image order (ny, nx). A typed bin column such as
+    ``bins2d["mass.sum"]`` carries edges, units and labels. Its (nx, ny) grid
+    is transposed once, even when the grid is square.
 
     Examples
     --------

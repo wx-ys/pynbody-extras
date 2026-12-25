@@ -2,27 +2,20 @@
 
 from __future__ import annotations
 
-import json
-from contextvars import ContextVar
 from dataclasses import fields
 from typing import Any
 
 from pynbodyext.calculate.params.fields import collect_param_specs
-from pynbodyext.calculate.result._encoding import _Encoded, _Encoder
-from pynbodyext.calculate.result.signature import calculator_to_signature
-
-# Only a live identity check can reuse an encoding at several paths. Public
-# signatures need occurrence-specific diagnostic paths for opaque values.
-_validation_encodings: ContextVar[dict[tuple[int, int], tuple[Any, _Encoded]] | None] = ContextVar(
-    "_validation_encodings", default=None
-)
+from pynbodyext.calculate.result._encoding import _canonical_payload, _Encoder, _encoding_scope
+from pynbodyext.calculate.result.enums import BuiltinKinds
+from pynbodyext.calculate.result.signature import CalculatorSignature, calculator_to_signature
 
 
 def _state(value: Any) -> str | None:
     try:
         encoded = _Encoder.encode_value(value, "parameter", 0)
         if not encoded.unstable:
-            return json.dumps(encoded.value, sort_keys=True, separators=(",", ":"))
+            return _canonical_payload(encoded.value)
     except Exception:  # noqa: BLE001
         # Legacy calculations can use arbitrary normalized objects. Study
         # preflight must enforce the stricter identity contract at its boundary.
@@ -46,21 +39,18 @@ def update_parameter(node: Any, name: str, value: Any) -> None:
         node._normalized_parameter_state = {**states, name: _state(value)}
 
 
-def parameters_changed(calculator: Any, *, require_portable: bool = True) -> bool:
+def parameters_changed(
+    calculator: Any, *, require_portable: bool = True, _actual: CalculatorSignature | None = None
+) -> bool:
     """Check each dependency once, allowing opaque local inputs only for execution."""
-    return _checked_graph(calculator, require_portable=require_portable) is None
+    return _checked_graph(calculator, require_portable=require_portable, actual=_actual) is None
 
 
-def _checked_graph(calculator: Any, *, require_portable: bool) -> tuple[int, bool] | None:
+@_encoding_scope()
+def _checked_graph(
+    calculator: Any, *, require_portable: bool, actual: CalculatorSignature | None = None
+) -> tuple[int, bool] | None:
     """Return the unique node count and root dependency flag, or None for a changed recipe."""
-    token = _validation_encodings.set({})
-    try:
-        return _check_graph(calculator, require_portable)
-    finally:
-        _validation_encodings.reset(token)
-
-
-def _check_graph(calculator: Any, require_portable: bool) -> tuple[int, bool] | None:
     seen: set[int] = set()
     has_children = False
     pending = [calculator]
@@ -73,8 +63,11 @@ def _check_graph(calculator: Any, require_portable: bool) -> tuple[int, bool] | 
         # Validate the signed composition as well as the individual leaves.
         # A plain dataclass already has a snapshot of each normalized field.
         cached = getattr(node, "_signature_cache", None)
-        if cached is not None and cached.payload.get("node") not in (None, "dataclass"):
-            if not cached.same_identity(calculator_to_signature(node)):
+        if cached is not None and (
+            cached.payload.get("node") not in (None, "dataclass") or node.kind == BuiltinKinds.TRANSFORM
+        ):
+            live = actual if node is calculator and actual is not None else calculator_to_signature(node)
+            if not cached.same_identity(live):
                 return None
         for name, state in getattr(node, "_normalized_parameter_state", {}).items():
             if state is None and not require_portable:

@@ -14,10 +14,13 @@ import pytest
 from pynbody.array import SimArray
 
 from pynbodyext import viz
+from pynbodyext.calculate import Bin1D
 from pynbodyext.imaging.image import ImageData, as_image
 from pynbodyext.plot import panels as plot
+from pynbodyext.plot.image import MapStyle
 from pynbodyext.plot.panels.layout import select_fields
 from pynbodyext.properties.observing.observables import gas_projection_image
+from pynbodyext.util.camera import Camera
 
 
 @pytest.fixture(autouse=True)
@@ -26,6 +29,87 @@ def close_figures():
     yield
     for figure in set(plt.get_fignums()) - before:
         plt.close(figure)
+
+
+def test_binned_unit_overrides_convert_known_fields_and_label_unmarked_axes():
+    sim = pynbody.new(dm=2)
+    sim["pos"] = SimArray([[0.5, 0.5, 0.0], [1.5, 0.5, 0.0]], "kpc")
+    sim["mass"] = SimArray([1.0, 2.0], "Msol")
+    grid = (Bin1D("x", edges=[0, 1, 2], units="kpc") @ Bin1D("y", edges=[0, 1], units="kpc"))(sim)
+    image = ImageData.from_bins(grid, "mass.sum", units="kg", x_units="pc", y_units="pc")
+    np.testing.assert_allclose(image.data, np.array([[1.0, 2.0]]) * pynbody.units.Msol.ratio("kg"))
+    np.testing.assert_allclose(image.x_edges, [0, 1000, 2000])
+    np.testing.assert_allclose(image.y_edges, [0, 1000])
+    np.testing.assert_array_equal(grid["mass.sum"].grid, [[1], [2]])
+    for options in ({"units": "K"}, {"x_units": "Gyr"}):
+        with pytest.raises(ValueError, match="Incompatible"):
+            ImageData.from_bins_array(grid["mass.sum"], **options)
+    assert ImageData.from_bins(grid, "count", units="objects").units == "objects"
+
+
+@pytest.mark.parametrize("derive", [False, True])
+def test_replacement_does_not_strip_unit_or_mask_from_individual_pixels(derive):
+    image = ImageData([[0.0, 0.0]], units="Msol")
+    for values in ([[SimArray(1.0, "Msol"), SimArray(1.0, "kg")]], [[1.0, np.ma.masked]]):
+        with pytest.raises(ValueError, match="whole array"):
+            if derive:
+                image.process.smooth.derive(values, "source")
+            else:
+                image.with_data(values)
+
+
+def test_isophote_promotes_unitful_threshold_before_scaling():
+    mass = ImageData([[3e40]], units="kg")
+    with np.errstate(over="raise"):
+        assert mass.isophote(SimArray(np.float32(1e10), "Msol"))["area"] == 1
+
+
+def test_inherited_detector_edges_are_converted_on_replacement():
+    image = ImageData([[1, 2]], extent=(0, 2, 0, 1), x_units="kpc", y_units="kpc")
+    for result in (image.with_data(image.data, x_units="pc"), image.process.smooth.derive(image.data, "copy", x_units="pc")):
+        np.testing.assert_allclose(result.x_edges, [0, 1000, 2000])
+        assert result.extent == pytest.approx((0, 2000, 0, 1))
+    assert image.extent == (0, 2, 0, 1)
+    with pytest.raises(ValueError, match="Incompatible"):
+        image.with_data(image.data, y_units="K")
+
+
+def test_full_range_normalization_preserves_finite_endpoints_wider_than_float64_span():
+    image = ImageData([[-1e308, 0, 1e308]])
+    with np.errstate(over="raise", invalid="raise"):
+        np.testing.assert_allclose(image.display.normalize(percentiles=(0, 100)).data, [[0, 0.5, 1]])
+
+
+@pytest.mark.parametrize("values", [np.array([1, 2, np.inf, np.nan]), np.array([-3e38, 3e38], dtype=np.float32)])
+def test_display_percentiles_share_finite_double_precision_samples(values):
+    image = ImageData(values[None])
+    levels = (25, 75)
+    expected = np.percentile(values[np.isfinite(values)].astype(float), levels)
+    with np.errstate(over="raise", invalid="raise"):
+        np.testing.assert_allclose(MapStyle(percentiles=levels).limits(values), expected)
+        np.testing.assert_allclose(viz.color_limits(image, percentiles=levels), expected)
+        np.testing.assert_allclose(image.display.normalize(percentiles=levels).data[0, :2], [0, 1])
+
+
+@pytest.mark.parametrize("kind", ["panels", "partition"])
+def test_repeated_conversion_and_camera_vectors_reuse_preparation(kind, monkeypatch):
+    camera = Camera((0, 0, 0), (0, 0, 1), (2, 2), 2, (2, 2))
+    image = viz.image([[1.0, 2.0], [3.0, 4.0]], units="kg", edges=camera.edges[::-1])
+    options = {"fields": {"a": "m", "b": "m"}, "camera": camera, "shared": True, "unit": "Msol"}
+    maps = {"m": image}
+    grid = viz.panels(maps, **options) if kind == "panels" else viz.partition(maps, regions=["ab"], **options)
+    assert grid["a"].image is grid["b"].image
+    assert grid["a"].artist is not grid["b"].artist
+    calls = []
+    original = viz.Panel._image
+
+    def lookup(self, value):
+        calls.append(value)
+        return original(self, value)
+
+    monkeypatch.setattr(viz.Panel, "_image", lookup)
+    grid["a"].vectors(image, image.with_data(image.data * 2), image.with_data(image.data * 3))
+    assert len(calls) == 3
 
 
 @pytest.mark.parametrize("adapt", [ImageData, as_image, viz.image])

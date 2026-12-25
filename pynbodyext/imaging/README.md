@@ -63,6 +63,12 @@ assert image.isophote("4 Msol")["area"] == 3
 copy a raw array or declare its axis order. Leave typed bin fields in their
 original order. Their adapter handles the transpose.
 
+`ImageData.from_bins(grid, "mass.sum", units="kg", x_units="pc")` converts
+both the masses and the x edges when they carry units. An incompatible target
+raises an error. Bare numbers can still acquire a label without rescaling.
+For `with_data` and `ImageOps.derive`, pass one unit or mask on the entire
+replacement array. Individual pixels with units or masks are rejected.
+
 A NumPy masked array marks missing samples with `True`. `ImageData`, `as_image`
 and `viz.image` represent these pixels as NaN. When importing an array,
 `viz.image(data, mask=bad)` also excludes pixels where `bad` is true.

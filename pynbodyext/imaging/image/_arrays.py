@@ -10,6 +10,8 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from pynbodyext.util.arrays import linear_percentiles
+
 if TYPE_CHECKING:
     from collections.abc import Callable
 
@@ -187,7 +189,9 @@ def checked_edges(edges: ArrayLike | None, name: str, count: int) -> np.ndarray 
 
 def uniform_edges(bounds: tuple[float, float], count: int) -> np.ndarray:
     """Evenly spaced edges spanning *bounds* in *count* steps."""
-    return np.linspace(float(bounds[0]), float(bounds[1]), count + 1)
+    edges = np.linspace(float(bounds[0]), float(bounds[1]), count + 1)
+    edges.setflags(write=False)
+    return edges
 
 
 def resolve_edges(
@@ -209,6 +213,8 @@ def resolve_edges(
     ValueError
         If only one direction has edges, or an extent contradicts given edges.
     """
+    if extent is not None and len(extent) != 4:
+        raise ValueError(f"extent must be (xmin, xmax, ymin, ymax), got {extent!r}.")
     resolved_x = checked_edges(x_edges, "x_edges", shape[1])
     resolved_y = checked_edges(y_edges, "y_edges", shape[0])
     if (resolved_x is None) != (resolved_y is None):
@@ -216,14 +222,9 @@ def resolve_edges(
     if resolved_x is None or resolved_y is None:
         if extent is None:
             return None, None
-        if len(extent) != 4:
-            raise ValueError(f"extent must be (xmin, xmax, ymin, ymax), got {extent!r}.")
-        xmin, xmax, ymin, ymax = (float(bound) for bound in extent)
-        return uniform_edges((xmin, xmax), shape[1]), uniform_edges((ymin, ymax), shape[0])
+        return uniform_edges(extent[:2], shape[1]), uniform_edges(extent[2:], shape[0])
     if extent is not None:
         span = (float(resolved_x[0]), float(resolved_x[-1]), float(resolved_y[0]), float(resolved_y[-1]))
-        if len(extent) != 4:
-            raise ValueError(f"extent must be (xmin, xmax, ymin, ymax), got {extent!r}.")
         requested = tuple(float(bound) for bound in extent)
         if not np.allclose(requested, span):
             raise ValueError(f"extent {requested} contradicts the bin edges, which span {span}.")
@@ -302,8 +303,7 @@ def value_limits(
     scale in the package is derived by the same rules.
 
     Explicit bounds take precedence on each side. All-missing arrays use 0 and 1
-    for unspecified bounds. Replace infinities with NaN before automatic range
-    selection because NumPy's NaN-aware extrema can retain infinity.
+    for unspecified bounds. Automatic limits exclude infinities and NaNs.
 
     Examples
     --------
@@ -313,17 +313,15 @@ def value_limits(
     >>> import numpy as np
     >>> assert value_limits([np.nan, 2, 8], vmin=1) == (1, 8)
     """
-    array = np.asarray(_pixels(data), dtype=float)
-    finite = np.isfinite(array)
-    if percentiles is not None:
-        if vmin is None:
-            vmin = float(np.nanpercentile(array, percentiles[0])) if finite.any() else 0.0
-        if vmax is None:
-            vmax = float(np.nanpercentile(array, percentiles[1])) if finite.any() else 1.0
-    if vmin is None:
-        vmin = float(np.nanmin(array)) if finite.any() else 0.0
-    if vmax is None:
-        vmax = float(np.nanmax(array)) if finite.any() else 1.0
+    if vmin is None or vmax is None:
+        array = np.asarray(_pixels(data), dtype=float)
+        valid = np.isfinite(array)
+        finite = array if valid.all() else array[valid]
+        low, high = 0.0, 1.0
+        if finite.size:
+            low, high = linear_percentiles(finite, percentiles) if percentiles is not None else (finite.min(), finite.max())
+        vmin = low if vmin is None else vmin
+        vmax = high if vmax is None else vmax
     if vmax < vmin:
         raise ValueError(f"vmax ({vmax}) must not be smaller than vmin ({vmin}).")
     return float(vmin), float(vmax)

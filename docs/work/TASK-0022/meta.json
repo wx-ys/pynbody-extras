@@ -1,0 +1,22 @@
+{
+  "id": "TASK-0022",
+  "type": "task",
+  "status": "in-progress",
+  "title_en": "Unify recipe identity, query preparation and numerical rules",
+  "title_zh": "统一配方身份、查询准备与数值规则",
+  "owner": "",
+  "issue": null,
+  "created": "2026-12-25",
+  "updated": "2026-12-25",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": [
+    "TASK-0021",
+    "TASK-0020"
+  ],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

@@ -108,6 +108,11 @@ print(summary.population, summary.counts)  # 各箱有 [2 2] 个对象，其中 
 
 新增测量时可参考共用的[目录辅助函数](_catalogue.py)。
 
+条件百分位数、叠加剖面和事件窗口在有限样本中按从零起算的秩
+`(n - 1) * p / 100` 线性插值。`stack_events(..., weight_by="galaxy")`
+会先对每个星系在该时间偏移处的测量取中位数，每个星系贡献一个值。
+加权分箱和离散逆累积分布查询见[加权测量约定](../../docs/adr/0054-weighted-query-contract.md)。
+
 | 源文件 | 测量内容 | 公开名称 |
 | --- | --- | --- |
 | [membership.py](catalogues/membership.py) | 粒子归属、低分辨率污染和示踪粒子关联 | `particle_membership`、`zoom_contamination`、`map_tracer_parents`、`ParticleMembership`、`TracerParent`、`ZoomContamination` |

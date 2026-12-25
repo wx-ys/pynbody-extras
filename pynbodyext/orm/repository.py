@@ -301,32 +301,32 @@ class AnalysisRepository:
 
     def register_recipe(self, signature: CalculatorSignature) -> Recipe:
         """Register the existing stable DAG signature, not an alternative executor."""
-        if not signature.stable:
-            raise ValueError("ORM recipes must have a stable CalculatorSignature")
         key = signature.hash
         with self.session() as session:
-            recipe = session.get(Recipe, key)
-        if recipe is None:
-            with self._registration() as session:
-                return self._register_recipe_in(session, key, signature)
-        if not CalculatorSignature.from_json(recipe.signature_text).same_identity(signature):
-            raise ValueError("stored recipe conflicts with its hash")
-        return recipe
+            if (recipe := self._find_recipe_in(session, key, signature)) is not None:
+                return recipe
+        with self._registration() as session:
+            return self._register_recipe_in(session, key, signature)
 
     @staticmethod
-    def _register_recipe_in(session: Session, key: str, signature: CalculatorSignature) -> Recipe:
-        """Recheck and register a recipe inside a reserved metadata transaction."""
+    def _find_recipe_in(session: Session, key: str, signature: CalculatorSignature) -> Recipe | None:
+        """Match the complete stored recipe in the caller's current transaction."""
         if not signature.stable:
             raise ValueError("ORM recipes must have a stable CalculatorSignature")
         recipe = session.get(Recipe, key)
+        if recipe is not None and not CalculatorSignature.from_json(recipe.signature_text).same_identity(signature):
+            raise ValueError("stored recipe conflicts with its hash")
+        return recipe
+
+    def _register_recipe_in(self, session: Session, key: str, signature: CalculatorSignature) -> Recipe:
+        """Recheck and register a recipe inside a reserved metadata transaction."""
+        recipe = self._find_recipe_in(session, key, signature)
         if recipe is None:
             text = signature.to_json()
             if CalculatorSignature.from_json(text).hash != key:
                 raise ValueError("recipe changed during registration")
             recipe = Recipe(hash=key, signature_text=text)
             session.add(recipe)
-        elif not CalculatorSignature.from_json(recipe.signature_text).same_identity(signature):
-            raise ValueError("stored recipe conflicts with its hash")
         return recipe
 
     @staticmethod
@@ -863,11 +863,10 @@ class AnalysisRepository:
         creating a Run. Without an explicit location the context URI is null.
         """
         with self.session() as session, session.begin():
-            run = self._begin_run_in(
+            return self._begin_run_in(
                 session, input_id, recipe_hash, store_name=store_name, input_location_id=input_location_id,
-                selection_id=selection_id, execution_metadata=execution_metadata,
+                selection_id=selection_id, execution_metadata=execution_metadata, detach=True,
             )
-        return self.get_run(run.id)
 
     def _begin_run_in(
         self,
@@ -879,17 +878,20 @@ class AnalysisRepository:
         input_location_id: int | None,
         selection_id: int | None,
         execution_metadata: Mapping[str, Any] | None = None,
+        detach: bool = False,
     ) -> Run:
         """Stage one attempted invocation in its metadata transaction."""
         metadata = validate_execution_metadata(execution_metadata)
         self._store(store_name)
         run_id = str(uuid.uuid4())
         data = self._get_input_in(session, input_id)
-        if data is None or session.get(Recipe, recipe_hash) is None:
+        if data is None or (recipe := session.get(Recipe, recipe_hash)) is None:
             raise KeyError("input and recipe must be registered before beginning a run")
         location_owner = input_id
+        selection = None
         if selection_id is not None:
-            selection = session.get(Selection, selection_id)
+            # Only the public detached Run needs all locations on both sides of the selection.
+            selection = session.get(Selection, selection_id, options=_selection_relations() if detach else ())
             if selection is None:
                 raise KeyError(f"unknown selection {selection_id!r}")
             self._validate_selection(selection)
@@ -910,13 +912,18 @@ class AnalysisRepository:
         )
         run = Run(
             id=run_id,
-            input_id=input_id,
-            input_location_id=input_location_id,
-            selection_id=selection_id,
-            recipe_hash=recipe_hash,
+            input=data,
+            input_location=location,
+            selection=selection,
+            recipe=recipe,
+            result_link=None,
             store_name=store_name,
             status="running",
             started_at=time.time(),
+            finished_at=None,
+            reused=None,
+            error_type=None,
+            error_message=None,
             _execution_context_json=context,
         )
         session.add(run)

@@ -14,7 +14,7 @@ from pynbodyext.calculate.study.table import SavedResultRef, StudyTable
 from pynbodyext.properties._catalogue import _array, _axis, _group_rows, _levels, _number, _unit, _with_unit
 from pynbodyext.properties._gas import temperature_cuts
 from pynbodyext.util._integers import as_integer
-from pynbodyext.util.arrays import increasing_edges as _boundaries
+from pynbodyext.util.arrays import increasing_edges as _boundaries, linear_percentiles
 
 __all__ = [
     "ConditionalPercentiles",
@@ -206,7 +206,7 @@ def _group_percentiles(
         sample = sample[np.isfinite(sample)]
         counts[i] = len(sample)
         if len(sample):
-            output[:, i] = np.percentile(sample, levels)
+            output[:, i] = linear_percentiles(sample, levels)
     return output, population, counts
 
 
@@ -511,7 +511,7 @@ def _profile_percentiles(array: np.ndarray, levels: tuple[float, ...]) -> tuple[
     for idx in np.ndindex(counts.shape):
         if counts[idx]:
             column = array[(slice(None), *idx)]
-            result[(slice(None), *idx)] = np.percentile(column[np.isfinite(column)], levels)
+            result[(slice(None), *idx)] = linear_percentiles(column[np.isfinite(column)], levels)
     return result, counts
 
 

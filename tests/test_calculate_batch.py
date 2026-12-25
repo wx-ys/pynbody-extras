@@ -31,6 +31,22 @@ def test_batch_minimal_node_uses_run_minimal_path() -> None:
     assert value == 15.0
 
 
+def test_batch_does_not_store_the_root_just_to_read_it_back(monkeypatch):
+    from pynbodyext.calculate.runtime.context import ExecutionContext
+
+    saved = []
+    register = ExecutionContext.register_runtime_value
+
+    def record(ctx, node_id, raw_value, public_value):
+        saved.append(ctx.nodes.registry[node_id].name)
+        register(ctx, node_id, raw_value, public_value)
+
+    monkeypatch.setattr(ExecutionContext, "register_runtime_value", record)
+    with make_pipeline("one_batch").batch() as run_one:
+        assert run_one(make_sim()) == {"m": 10.0, "t": 20.0}
+    assert saved and "one_batch" not in saved
+
+
 def test_run_light_matches_run_value() -> None:
     """``EvalEngine.run_light`` and ``run`` agree on the public value."""
     from pynbodyext.calculate.runtime.engine import EvalEngine

@@ -1,15 +1,4 @@
-"""The three ways a binned query is answered, and the helpers they share.
-
-``StatPipeline`` reduces particle arrays to per-bin values (a vectorised statistic
-first, a per-bin loop when the statistic cannot be vectorised); ``DensityResolver``
-answers the ``.density`` suffix as a numerator over the cell measure;
-``ApplyComposer`` runs a callable per bin, or once over the bin index.  Each owns
-its cache reads and writes through the shared :class:`~._query_cache.QueryCache`.
-
-They are separate from ``query.py`` (the service) so that "how is a statistic
-computed" does not require reading the dispatcher, and so the service stays a short
-list of which engine answers which spelling.
-"""
+"""Particle reductions, derived columns, density and per-bin application."""
 
 from __future__ import annotations
 
@@ -25,7 +14,7 @@ from pynbodyext.calculate.runtime.options import RunOptions
 from pynbodyext.util.arrays import array_unit_context, array_unit_source, has_negative_weight, scaled_values
 from pynbodyext.util.deps import _native_symbol
 
-from ._query_cache import ApplyKey, DerivedKey, PipelineStatKey, QueryCache
+from ._query_cache import DerivedKey, PipelineStatKey, QueryCache
 from .arrays import BinsArray
 from .extensions import density_base, density_numerator
 
@@ -52,11 +41,7 @@ def scoped_bin_calculator(query: CalculatorBase, parent: ExecutionContext) -> Ca
 
     def run_one(subset: Any) -> Any:
         return parent.engine.run_light(
-            query,
-            subset,
-            _BATCH_RUN_OPTIONS,
-            _precomputed_node_sig=node_key,
-            _pipeline_parent=parent,
+            query, subset, _BATCH_RUN_OPTIONS, _precomputed_node_sig=node_key, _pipeline_parent=parent
         )
 
     return run_one
@@ -253,17 +238,22 @@ class StatPipeline:
         query_key: str | None = None,
     ) -> BinsArray:
         """Resolve a cached or newly computed reduction of the transformed field with optional weights."""
-        from .statistics import PIPELINE_PARSER, Median, Percentile, prepare_statistic
+        terminal_stat.validate_weight(weight is not None)
+        return self._compute_validated(field, transforms, terminal_stat, weight, query_key)
 
-        stat_key = terminal_stat.key
+    def _compute_validated(
+        self, field: str, transforms: list[str], terminal_stat: Any, weight: Any, query_key: str | None
+    ) -> BinsArray:
+        from .statistics import PIPELINE_PARSER, Median, Percentile, _prepare_support
+
         if weight is not None and not isinstance(weight, str) and not callable(weight):
             weight = _weight_column(weight, len(self._model.sim))
         token = weight_cache_token(weight)
         if callable(weight):
             token = self._cache.weight_function(token)
         key = PipelineStatKey(field, tuple(transforms), PIPELINE_PARSER.canonical_stat(terminal_stat), token)
-        label = query_key or key.label(stat_key)
-        cached = self._cache.statistic(key, label, stat_key)
+        label = query_key or key.label(terminal_stat.key)
+        cached = self._cache.statistic(key, label, terminal_stat.key)
         if cached is not None:
             return cached
 
@@ -280,22 +270,26 @@ class StatPipeline:
             # Transforms and custom statistics consume selected values in CSR order.
             indices = self._model.bin_data
             assert indices is not None
-            data, w, units = prepare_statistic(
-                values[indices], transforms, terminal_stat, None if weights is None else weights[indices]
-            )
+            selected = None if weights is None else weights[indices]
+            data, w, units = _prepare_support(values[indices], transforms, selected)
+            units = terminal_stat.output_units(units, getattr(selected, "units", None))
             out = self._reduce(terminal_stat, data, w)
         else:
             units = terminal_stat.output_units(getattr(values, "units", None), getattr(weights, "units", None))
         # Only the built-in percentiles guarantee a fresh numerical output.
         # Custom reducers may return views into the input or their own state.
+        return self._store(
+            key, label, terminal_stat, values, out, units, copy=type(terminal_stat) not in (Percentile, Median)
+        )
+
+    def _store(
+        self, key: PipelineStatKey, name: str, stat: Any, values: Any, out: np.ndarray, units: Any, *, copy: bool = False
+    ) -> BinsArray:
+        from .statistics import PIPELINE_PARSER
+
+        info = PIPELINE_PARSER.percentile_info(stat)
         result = BinsArray._from_values(
-            self._owner,
-            out,
-            name=label,
-            field=field,
-            mode=stat_key,
-            copy=type(terminal_stat) not in (Percentile, Median),
-            provenance=PIPELINE_PARSER.percentile_info(terminal_stat),
+            self._owner, out, name=name, field=key.field, mode=stat.key, copy=copy, provenance=info
         )
         result.units = units
         result.sim = getattr(values, "sim", None)
@@ -306,8 +300,15 @@ class StatPipeline:
         self, field: str, transforms: list[str], terminals: list[Any], *, weight: str | None, query_keys: list[str]
     ) -> list[BinsArray]:
         """Reduce each uncached built-in once on a shared transformed sample."""
+        for stat in terminals:
+            stat.validate_weight(weight is not None)
+        return self._compute_many_validated(field, transforms, terminals, weight=weight, query_keys=query_keys)
+
+    def _compute_many_validated(
+        self, field: str, transforms: list[str], terminals: list[Any], *, weight: str | None, query_keys: list[str]
+    ) -> list[BinsArray]:
         from .builtins.reductions import grouped_statistics
-        from .statistics import PIPELINE_PARSER, Mean, prepare_statistic
+        from .statistics import PIPELINE_PARSER, _prepare_support
 
         keys = [
             PipelineStatKey(field, tuple(transforms), PIPELINE_PARSER.canonical_stat(stat), weight)
@@ -323,26 +324,11 @@ class StatPipeline:
             assert rows is not None and model.particle_bin is not None
             values, weights = self._particles(field, weight)
             selected = None if weights is None else weights[rows]
-            # Mean preserves transformed units. Each reducer declares the
-            # resulting units separately (sum, variance and skewness differ).
-            data, w, units = prepare_statistic(values[rows], transforms, Mean("mean"), selected)
+            data, w, units = _prepare_support(values[rows], transforms, selected)
             stats = [stat for stat, _ in pending.values()]
-            for stat in stats:
-                stat.validate_weight(weight is not None)
             reduced = grouped_statistics(stats, data, model.particle_bin[rows], w, model.nbins)
             for (key, (stat, name)), out in zip(pending.items(), reduced, strict=True):
-                result = BinsArray._from_values(
-                    self._owner,
-                    out,
-                    name=name,
-                    field=field,
-                    mode=stat.key,
-                    copy=False,
-                    provenance=PIPELINE_PARSER.percentile_info(stat),
-                )
-                result.units = stat.output_units(units, getattr(weights, "units", None))
-                result.sim = getattr(values, "sim", None)
-                self._cache.put(key, result)
+                self._store(key, name, stat, values, out, stat.output_units(units, getattr(weights, "units", None)))
         answers = []
         for key, stat, name in zip(keys, terminals, query_keys, strict=True):
             arr = self._cache.statistic(key, name, stat.key)
@@ -456,9 +442,7 @@ class DensityResolver:
     @staticmethod
     def canonical(base_field: str) -> str:
         """Normalize a density query to the field's sum followed by the density suffix."""
-        if base_field.endswith(".sum"):
-            return f"{base_field}.density"
-        return f"{base_field}.sum.density"
+        return f"{base_field.removesuffix('.sum')}.sum.density"
 
     def resolve(self, key: str, base_field: str) -> BinsArray:
         """Reuse or compute the bin sum divided by the bin measure under its canonical density key."""
@@ -483,103 +467,76 @@ class DensityResolver:
         return result
 
 
-class ApplyComposer:
-    """Evaluate a query (callable or calculator) per bin into a :class:`BinsArray`."""
-
-    def __init__(self, model: BinResultModel, owner: BinNDResult, cache: QueryCache, diagnostics: Any) -> None:
-        self._model = model
-        self._owner = owner
-        self._cache = cache
-        self._diagnostics = diagnostics
-
-    def apply(
-        self,
-        query: Callable[[Any], Any] | CalculatorBase[Any, Any],
-        *,
-        name: str | None = None,
-        empty: float = np.nan,
-        vectorized: bool = False,
-    ) -> BinsArray:
-        model = self._model
-        cache_key = ApplyKey(callable_cache_token(query), name, None if np.isnan(empty) else empty, vectorized)
-        cached = self._cache.get(cache_key)
-        if cached is not None:
-            return cached
-
-        if vectorized:
-            assert model.particle_bin is not None
-            if isinstance(query, CalculatorBase):
-                raise TypeError("vectorized=True requires a plain callable, not a CalculatorBase.")
-            raw = query(model.sim, model.particle_bin)  # type: ignore[call-arg]
-            values = self._assemble([raw], empty, vectorized=True)
-            if values.shape != (model.nbins,):
-                raise TypeError(f"Vectorized apply callable must return shape ({model.nbins},), got {values.shape}.")
-        else:
-            values = self._value_nonvectorized(query, empty)
-
-        result_name = str(name or getattr(query, "name", None) or getattr(query, "__name__", "apply"))
-        result = BinsArray(self._owner, values, name=result_name)
-        self._cache.put(cache_key, result)
-        self._diagnostics.record("apply", name=name, query=repr(query), vectorized=vectorized)
-        return result
-
-    def _value_nonvectorized(self, query: Callable[[Any], Any] | CalculatorBase[Any, Any], empty: float) -> np.ndarray:
+def _apply_values(
+    model: BinResultModel, owner: BinNDResult, query: Callable[..., Any] | CalculatorBase, empty: float, vectorized: bool
+) -> np.ndarray:
+    """Apply once to the full index or independently to nonempty particle subsets."""
+    if vectorized:
+        assert model.particle_bin is not None
         if isinstance(query, CalculatorBase):
-            parent = self._owner.root._eager_context
-            if parent is not None:
-                return self._per_bin(scoped_bin_calculator(query, parent), empty)
-            with query.batch(_BATCH_RUN_OPTIONS) as run_one:
-                return self._per_bin(run_one, empty)
-        return self._per_bin(query, empty)
+            raise TypeError("vectorized=True requires a plain callable, not a CalculatorBase.")
+        raw = query(model.sim, model.particle_bin)
+        values = _assemble(model, [raw], empty, vectorized=True)
+        if values.shape != (model.nbins,):
+            raise TypeError(f"Vectorized apply callable must return shape ({model.nbins},), got {values.shape}.")
+        return values
+    if isinstance(query, CalculatorBase):
+        parent = owner.root._eager_context
+        if parent is not None:
+            return _per_bin(model, scoped_bin_calculator(query, parent), empty)
+        with query.batch(_BATCH_RUN_OPTIONS) as run_one:
+            return _per_bin(model, run_one, empty)
+    return _per_bin(model, query, empty)
 
-    def _per_bin(self, run: Callable[[Any], Any], empty: float) -> np.ndarray:
-        """Call *run* once per non-empty bin; every output must have the same shape."""
-        model = self._model
-        assert model.bin_indptr is not None
-        assert model.bin_data is not None
-        outputs: list[Any] = [None] * model.nbins
-        for index in range(model.nbins):
-            start = int(model.bin_indptr[index])
-            stop = int(model.bin_indptr[index + 1])
-            if start == stop:
-                continue
-            outputs[index] = run(model.sim[model.bin_data[start:stop]])
-        return self._assemble(outputs, empty)
 
-    def _assemble(self, outputs: list[Any], empty: float, *, vectorized: bool = False) -> np.ndarray:
-        """Keep units and missing components before stacking scalar or vector observations."""
-        unit = None
-        bare = False
-        sample_shape: tuple[int, ...] | None = None
-        context = dict(self._model.sim.conversion_context())
-        for index, value in enumerate(outputs):
-            if value is None:
-                continue
-            source = array_unit_context(value, context)
-            arr = np.asarray(source)
-            if sample_shape is None:
-                sample_shape = arr.shape
-            elif arr.shape != sample_shape:
-                raise TypeError(f"Inconsistent output shape from query: expected {sample_shape}, got {arr.shape}.")
-            if np.ma.is_masked(value):
-                arr = np.where(np.ma.getmaskarray(value), np.nan, arr)
-            if has_unit(source):
-                if unit is None:
-                    unit = source.units
-                elif unit != source.units:
-                    try:
-                        scale = source.units.ratio(unit, **context)
-                    except UnitsException as exc:
-                        raise ValueError("Incompatible units in per-bin apply results.") from exc
-                    arr = scaled_values(arr, scale)
-            elif not (np.ma.isMaskedArray(value) and np.ma.getmaskarray(value).all()):
-                bare = True
-            if bare and unit is not None:
-                raise ValueError("Cannot combine values with and without units in per-bin apply results.")
-            outputs[index] = arr
-        if vectorized:
-            result = np.asarray(outputs[0])
-        else:
-            fill = np.full(sample_shape or (), empty)
-            result = np.array([out if out is not None else fill for out in outputs])
-        return SimArray(result, unit, sim=self._model.sim) if unit is not None else result
+def _per_bin(model: BinResultModel, run: Callable[[Any], Any], empty: float) -> np.ndarray:
+    """Call *run* once per non-empty bin; every output must have the same shape."""
+    assert model.bin_indptr is not None
+    assert model.bin_data is not None
+    outputs: list[Any] = [None] * model.nbins
+    for index in range(model.nbins):
+        start = int(model.bin_indptr[index])
+        stop = int(model.bin_indptr[index + 1])
+        if start == stop:
+            continue
+        outputs[index] = run(model.sim[model.bin_data[start:stop]])
+    return _assemble(model, outputs, empty)
+
+
+def _assemble(model: BinResultModel, outputs: list[Any], empty: float, *, vectorized: bool = False) -> np.ndarray:
+    """Keep units and missing components before stacking scalar or vector observations."""
+    unit = None
+    bare = False
+    sample_shape: tuple[int, ...] | None = None
+    context = dict(model.sim.conversion_context())
+    for index, value in enumerate(outputs):
+        if value is None:
+            continue
+        source = array_unit_context(value, context)
+        arr = np.asarray(source)
+        if sample_shape is None:
+            sample_shape = arr.shape
+        elif arr.shape != sample_shape:
+            raise TypeError(f"Inconsistent output shape from query: expected {sample_shape}, got {arr.shape}.")
+        if np.ma.is_masked(value):
+            arr = np.where(np.ma.getmaskarray(value), np.nan, arr)
+        if has_unit(source):
+            if unit is None:
+                unit = source.units
+            elif unit != source.units:
+                try:
+                    scale = source.units.ratio(unit, **context)
+                except UnitsException as exc:
+                    raise ValueError("Incompatible units in per-bin apply results.") from exc
+                arr = scaled_values(arr, scale)
+        elif not (np.ma.isMaskedArray(value) and np.ma.getmaskarray(value).all()):
+            bare = True
+        if bare and unit is not None:
+            raise ValueError("Cannot combine values with and without units in per-bin apply results.")
+        outputs[index] = arr
+    if vectorized:
+        result = np.asarray(outputs[0])
+    else:
+        fill = np.full(sample_shape or (), empty)
+        result = np.array([out if out is not None else fill for out in outputs])
+    return SimArray(result, unit, sim=model.sim) if unit is not None else result

@@ -33,6 +33,13 @@ pass its saved `CalculatorSignature` to `snap.results` or its readable recipe
 key to `db.results.where(calculator=key)`. Use `db.fetch(first)` to pin a
 particular result version.
 
+The payload of `mass.to_signature()` is read-only. Use
+`mass.to_signature().as_dict(full=True)` for an editable copy. Editing the
+copy leaves existing lookups and future refreshes on the original recipe.
+If an older release saved a value under an edited signature, recompute the
+affected quantity from its original particles with `mode="refresh"`. Earlier
+pinned versions keep their recorded values.
+
 | Mode | When to use it |
 | --- | --- |
 | `manual` | Compute only, with the option to call `.save()` later. This is the default without a database. |

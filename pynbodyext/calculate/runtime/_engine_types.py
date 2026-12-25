@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from collections.abc import Generator
 
     from pynbodyext.calculate.result.enums import CachePolicy
+    from pynbodyext.calculate.result.signature import CalculatorSignature
     from pynbodyext.calculate.runtime.engine import EvalEngine
     from pynbodyext.calculate.runtime.input import NodeInput
     from pynbodyext.calculate.runtime.options import RunOptions
@@ -29,13 +30,10 @@ class _EvaluationPlan:
     work: NodeInput
     stack_key: tuple[Any, ...]
     cache_key: tuple[Any, ...]
-    observed_cache_prefix: tuple[Any, ...] | None
+    observe: bool
     cacheable: bool
     cache_policy: CachePolicy
-    #: Structured signature computed once for this node evaluation.  Shared with
-    #: the engine's result-node creation (and the root provenance) so a node's
-    #: signature is serialized once per run instead of once per consumer.
-    structured_signature: Any | None = None
+    structured_signature: CalculatorSignature
 
 
 @dataclass(slots=True)
