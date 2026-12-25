@@ -10,8 +10,15 @@ from test_database import write_snapshot
 
 from pynbodyext import Database, StudyTable
 from pynbodyext.calculate import PropertyBase
-from pynbodyext.properties import ParamSum, SpinChange, merger_changes, threshold_crossings
-from pynbodyext.properties.windows import event_windows, quenching_events, stack_events
+from pynbodyext.properties import (
+    ParamSum,
+    SpinChange,
+    event_windows,
+    merger_changes,
+    quenching_events,
+    stack_events,
+    threshold_crossings,
+)
 
 TIMES = dict(enumerate([0.1, 0.2, 0.4, 0.5, 0.65, 0.85, 1.1, 1.3, 1.6], 1))
 

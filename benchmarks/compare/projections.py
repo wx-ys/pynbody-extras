@@ -14,9 +14,9 @@ def run(snapshot: Path, repeats: int) -> tuple[dict, dict]:
     from pynbody.array import SimArray
 
     from pynbodyext.calculate import Bin1D
-    from pynbodyext.properties.grid_rays import off_axis_projection
-    from pynbodyext.properties.lightcone import lightcone_projection
-    from pynbodyext.properties.ppv import PPVCube
+    from pynbodyext.properties import off_axis_projection
+    from pynbodyext.properties import lightcone_projection
+    from pynbodyext.properties import PPVCube
 
     metrics, outputs = {}, {}
 

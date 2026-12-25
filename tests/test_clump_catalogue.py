@@ -9,12 +9,18 @@ from pynbody.array import SimArray
 from pynbodyext.calculate import Bin1D, CalculatorBase, Pipeline
 from pynbodyext.calculate.store.base import ValueCodec
 from pynbodyext.filters import FamilyFilter
-from pynbodyext.properties.binding import SelfBinding
-from pynbodyext.properties.clump_catalogue import ClumpCatalogue, GridClumpCatalogue, grid_clump_catalogue
-from pynbodyext.properties.clumps import ParticleClumps
-from pynbodyext.properties.fields import ParticleDeposit
-from pynbodyext.properties.jeans import JeansAnalysis
-from pynbodyext.properties.surfaces import GridClumps, clump_tree, grid_clumps
+from pynbodyext.properties import (
+    ClumpCatalogue,
+    GridClumpCatalogue,
+    GridClumps,
+    JeansAnalysis,
+    ParticleClumps,
+    ParticleDeposit,
+    SelfBinding,
+    clump_tree,
+    grid_clump_catalogue,
+    grid_clumps,
+)
 
 
 @pytest.fixture

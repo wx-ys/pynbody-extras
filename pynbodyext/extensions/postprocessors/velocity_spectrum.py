@@ -11,7 +11,9 @@ from pynbodyext.calculate.nodes._sequences import freeze_axis
 from pynbodyext.calculate.nodes.base import CalculatorBase  # noqa: F401 - generated source annotation
 from pynbodyext.calculate.nodes.postprocessors import PostprocessorBase
 from pynbodyext.calculate.params.fields import Param  # noqa: F401 - generated source annotation
-from pynbodyext.extensions._shared.products import _XYZ, _k_axis, _layout, _reject_masked
+from pynbodyext.extensions._shared.spectra import _k_axis
+from pynbodyext.kernels.values import _reject_masked
+from pynbodyext.products._layout import _XYZ, _layout
 
 __all__ = ["DensityVelocitySpectrum", "density_velocity_spectrum", "velocity_spectrum"]
 

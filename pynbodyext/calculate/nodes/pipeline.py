@@ -99,7 +99,7 @@ from dataclasses import replace
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
-from pynbodyext.calculate.interfaces import register_node_factory
+from pynbodyext.calculate.interfaces import _register_builtin_factory
 from pynbodyext.calculate.result.enums import BuiltinKinds, ErrorPolicy
 from pynbodyext.calculate.runtime.transform_scope import PipelineTransformScope
 
@@ -152,7 +152,7 @@ class Pipeline(CalculatorBase[dict[str, Any], dict[str, Any]]):
     >>> assert float(output["mass"]) == 6 and float(output["twice"]) == 12
     """
 
-    signature_name = "pynbodyext.core.calculate.Pipeline"
+    signature_name = "pynbodyext.calculate.Pipeline"
 
     node_kind = BuiltinKinds.COMBINED
     _manages_output_scopes = True
@@ -168,16 +168,6 @@ class Pipeline(CalculatorBase[dict[str, Any], dict[str, Any]]):
     def outputs(self) -> Mapping[str, CalculatorBase[Any, Any]]:
         """Ordered outputs fixed at construction, including when this Pipeline is nested."""
         return MappingProxyType(self._outputs)
-
-    def __setstate__(self, state: Any) -> None:
-        """Restore historical pickle attributes and derive the recipe key afresh."""
-        attributes, slots = state if isinstance(state, tuple) else (state, {})
-        self.__dict__.update(attributes or {})
-        if "outputs" in self.__dict__:
-            self._outputs = self.__dict__.pop("outputs")
-        self.__dict__.pop("_signature_cache", None)
-        for name, value in slots.items():
-            setattr(self, name, value)
 
     def _validate_output_names(self) -> None:
         output_keys = set(self.outputs)
@@ -235,4 +225,4 @@ class Pipeline(CalculatorBase[dict[str, Any], dict[str, Any]]):
 
 # ``runtime.scopes`` builds a pipeline without importing this layer; see
 # ``pynbodyext.calculate.interfaces``.
-register_node_factory("pipeline", Pipeline)
+_register_builtin_factory("pipeline", Pipeline)

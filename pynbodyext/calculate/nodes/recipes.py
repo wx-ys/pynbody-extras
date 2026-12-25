@@ -46,7 +46,7 @@ def _trusted_payload(value: Any, trusted_types: dict[str, type], *, initial: boo
     """Check the entire graph before any decoder can invoke a constructor.
 
     The general signature decoder has import fallbacks for calculator and enum
-    classes. Portable recipes accept only explicit registered calculator names/aliases and
+    classes. Portable recipes accept only explicit registered calculator names and
     already loaded Enum classes, so those fallbacks cannot load manifest types.
     Checking the registry narrows portable reconstruction without
     changing general signature reconstruction or importing calculator plugins.
@@ -75,11 +75,8 @@ def _trusted_payload(value: Any, trusted_types: dict[str, type], *, initial: boo
                     f"calculator type {name!r} is not explicitly registered or already vetted; import project code first"
                 )
             if initial:
-                for trusted_name in (name, signature_type_name(candidate)):
-                    previous = trusted_types.get(trusted_name)
-                    if previous is not None and previous is not candidate:
-                        raise ValueError(f"ambiguous trusted calculator name {trusted_name!r}")
-                    trusted_types[trusted_name] = candidate
+                if signature_type_name(candidate) != name or trusted_types.setdefault(name, candidate) is not candidate:
+                    raise ValueError(f"ambiguous trusted calculator name {name!r}")
             version = value.get("version", 0)
             current = signature_type_version(candidate)
             if type(version) is not int or version != current:
@@ -103,21 +100,19 @@ def validate_recipe_types(signature: CalculatorSignature) -> None:
     _trusted_payload(signature.as_dict(full=True), {})
 
 
-def _recipe_payload(value: Any, trusted_types: dict[str, type]) -> Any:
-    """Normalize registered aliases, retaining every scientific parameter.
+def _recipe_payload(value: Any) -> Any:
+    """Normalize the default version while retaining calculator names and scientific parameters.
 
     Version zero is normally omitted by the encoder; an explicit zero is the
     same version. CalculatorSignature's canonical hashing also makes integral
     floats equivalent to integers while keeping booleans distinct.
     """
     if isinstance(value, list):
-        return [_recipe_payload(item, trusted_types) for item in value]
+        return [_recipe_payload(item) for item in value]
     if isinstance(value, dict):
-        result = {key: _recipe_payload(item, trusted_types) for key, item in value.items()}
-        if value.get("node") in _CLASS_NODES:
-            result["class"] = signature_type_name(trusted_types[value["class"]])
-            if result.get("version", 0) == 0:
-                result.pop("version", None)
+        result = {key: _recipe_payload(item) for key, item in value.items()}
+        if value.get("node") in _CLASS_NODES and result.get("version", 0) == 0:
+            result.pop("version", None)
         return result
     return value
 
@@ -157,8 +152,8 @@ def rebuild_recipe(data: dict[str, Any]) -> CalculatorBase:
     if not rebuilt.stable or not rebuilt.constructible:
         raise ValueError("rebuilt calculator must be stable and constructible")
     _trusted_payload(rebuilt.as_dict(full=True), trusted_types, initial=False)
-    expected_key = CalculatorSignature(payload=_recipe_payload(signature.payload, trusted_types)).hash
-    rebuilt_key = CalculatorSignature(payload=_recipe_payload(rebuilt.payload, trusted_types)).hash
+    expected_key = CalculatorSignature(payload=_recipe_payload(signature.payload)).hash
+    rebuilt_key = CalculatorSignature(payload=_recipe_payload(rebuilt.payload)).hash
     if expected_key != rebuilt_key:
         raise ValueError("reconstructed recipe identity differs from its signature")
     return calculator

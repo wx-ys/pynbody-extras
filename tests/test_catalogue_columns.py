@@ -22,25 +22,25 @@ from pynbodyext.properties import (
 
 
 def test_catalogue_measurements_do_not_import_each_other_for_column_handling():
-    root = Path(properties.__file__).parent
-    imports = runtime_importers(root, package_root=root.parents[1])
+    root = Path(properties.__file__).parents[1]
+    imports = runtime_importers(root, package_root=root.parent)
     names = {"matching", "membership", "clustering", "neighbours", "crossmatch", "population"}
-    modules = {f"pynbodyext.properties.catalogues.{name}" for name in names}
-    modules.add("pynbodyext.properties.histories.events")
-    assert modules | {"pynbodyext.properties._catalogue"} <= imports.keys()
+    modules = {f"pynbodyext.analysis.catalogues.{name}" for name in names}
+    modules.add("pynbodyext.analysis.histories.events")
+    assert modules | {"pynbodyext.calculate.bins._adapters.catalogue", "pynbodyext.kernels.catalogue"} <= imports.keys()
     dependencies = {
         (source, target)
-        for source in modules | {"pynbodyext.properties._catalogue"}
+        for source in modules | {"pynbodyext.calculate.bins._adapters.catalogue", "pynbodyext.kernels.catalogue"}
         for target in imports.get(source, ())
         if target in modules
     }
     assert not dependencies
-    for module in ("absorption", "line_profiles"):
-        assert "pynbodyext.properties._gas" not in imports[f"pynbodyext.properties.observing.{module}"]
+    for module in ("pynbodyext.extensions.postprocessors.absorption", "pynbodyext.analysis.line_profiles"):
+        assert "pynbodyext.extensions._shared.gas" not in imports[module]
 
 
 def test_catalogue_cut_converts_before_comparison_and_rejects_missing_or_unitless_targets():
-    from pynbodyext.properties._catalogue import _column_number
+    from pynbodyext.kernels.catalogue import _column_number
 
     mass = SimArray([1.0], "kg")
     cut = SimArray(np.float32(1e10), "Msol")

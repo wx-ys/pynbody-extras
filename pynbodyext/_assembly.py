@@ -13,44 +13,12 @@ from importlib import import_module
 from threading import RLock
 from typing import TYPE_CHECKING, Any
 
+from ._wiring import _ADAPTERS, _BINS, _CALCULATOR_LAYER, _FACTORIES, _GROUPS, _HOSTS, _POST_GROUPS
+
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-_POST_GROUPS = {
-    "value": "posts",
-    "field": "field_posts",
-    "image": "image_posts",
-    "profile": "profile_posts",
-    "volume": "volume_posts",
-}
-_GROUPS = (*_POST_GROUPS.values(), "bin_derived")
 _ready: set[str] = set()
-_BINS = "pynbodyext.calculate.bins."
-_HOSTS = {"image": "images", "profile": "profiles", "volume": "volumes"}
-_ADAPTERS = {
-    "value.as_image": "images",
-    "value.projection_image": "images",
-    "value.as_profile": "profiles",
-    "value.bin_columns": "archive",
-    "value.as_volume": "volumes",
-    "value.volume_plan": "volumes",
-    "value.voronoi_project": "volumes",
-    "value.voronoi_resample": "volumes",
-    "value.voronoi_resample_fields": "volumes",
-    "value.observation_image": "observations",
-    "value.observe": "observations",
-}
-_FACTORIES = {
-    "encode_field": "archive",
-    "saved_bins": "archive",
-    "image_v1": "images",
-    "multiband_v1": "volumes",
-    "volume_type": "volumes",
-    **dict.fromkeys(
-        ("camera_v1", "view_v1", "transfer_v1", "camera_path_v1", "render_frame_v1", "evolution_frame_v1"),
-        "_visual_values",
-    ),
-}
 _loading: set[str] = set()
 _failed: dict[str, str] = {}
 _lock = RLock()
@@ -81,7 +49,7 @@ def builtin_calculator(name: str) -> type[Any]:
 
 
 def prepare_type(name: str) -> None:
-    """Let the defining module install its own canonical name and aliases."""
+    """Let the defining module install its canonical name."""
     from ._routes import SIGNATURES
 
     if name in SIGNATURES:
@@ -108,10 +76,20 @@ def ensure_adapter(operation: str | None) -> bool:
     return True
 
 
+def factory_owner(kind: str) -> str | None:
+    """Return the trusted module owning this factory, if built in."""
+    return _FACTORIES.get(kind)
+
+
 def ensure_factory(kind: str) -> None:
     """Install the built-in reader for this stored payload type on first use."""
-    if kind in _FACTORIES:
-        import_module(_BINS + _FACTORIES[kind])
+    if owner := factory_owner(kind):
+        import_module(owner)
+
+
+def ensure_calculator_layer() -> None:
+    """Install calculator codecs on demand."""
+    import_module(_CALCULATOR_LAYER)
 
 
 def ensure_image_view() -> None:
@@ -146,7 +124,7 @@ def post_order(family: str) -> int:
 
 
 def bind_posts(lookup: Callable[[str], type[Any]]) -> None:
-    """Connect a compatibility facade to the host's qualified operation table."""
+    """Connect the public shortcuts to the host's qualified operation table."""
     _hosts.lookup = lookup
 
 
@@ -163,8 +141,7 @@ def ensure_posts(family: str | None = None) -> None:
 
 def resolve_post(operation: str) -> type[Any]:
     """Resolve a built-in shortcut by its qualified name."""
-    if _hosts.lookup is None:
-        import_module("pynbodyext.calculate.nodes.post")
+    import_module("pynbodyext.calculate.nodes.post")
     assert _hosts.lookup is not None
     return _hosts.lookup(operation)
 
@@ -213,11 +190,3 @@ def ensure(group: str) -> None:
             raise RuntimeError(message) from exc
         finally:
             _loading.remove(group)
-
-
-def provider(group: str, module: str, name: str) -> Any:
-    """Return a historical attribute of a known package provider."""
-    ensure(group)
-    if not module.isidentifier() or module.startswith("_"):
-        raise ValueError(f"Invalid provider {module!r}")
-    return getattr(import_module(f"pynbodyext.extensions.{group}.{module}"), name)

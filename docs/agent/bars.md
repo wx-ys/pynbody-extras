@@ -136,7 +136,7 @@ is undefined. Report `reason` on failure and keep the rate undefined.
 
 ## Measure rotation of the whole selection
 
-`from pynbodyext.properties.generic import PatternSpeed` gives the planar
+`from pynbodyext.extensions.properties.generic import PatternSpeed` gives the planar
 inertia estimator. Use `PatternSpeed()(sim.star).in_units("km s^-1 kpc^-1")`.
 It uses radius-squared weighting and includes radial motion. Select the
 aperture first. It performs no bar detection. Nearly circular samples can
@@ -161,5 +161,5 @@ than the others by construction. The [tests](../../tests/test_stellar_bars_examp
 check the weighted rates, missing velocities and offline results.
 
 [Bin queries](../../pynbodyext/calculate/bins/README.md) ·
-[Harmonics](../../pynbodyext/properties/structure/bars.py) ·
-[Window and covariance](../../pynbodyext/properties/bar_pattern_speed.py)
+[Harmonics](../../pynbodyext/extensions/properties/dynamics.py) ·
+[Window and covariance](../../pynbodyext/extensions/properties/bar_pattern_speed.py)

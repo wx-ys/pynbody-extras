@@ -151,6 +151,7 @@ def test_upgrade_recomputes_auto_and_preserves_frozen_study_cells(tmp_path):
         np.testing.assert_array_equal(cell.value["native"], [3, 4, 5])
         np.testing.assert_array_equal(db.fetch(pinned).value["native"], [3, 4, 5])
         assert historical.run().cell(source, "members").from_store
-        with pytest.raises(ValueError, match="frozen signature"):
+        # ADR-067 retires the type path while keeping pinned results accessible.
+        with pytest.raises(ValueError, match=r"pynbodyext\.core\.calculate\.Pipeline.*not explicitly registered"):
             historical.run(mode="refresh")
         assert db.versions(pinned) == [pinned.record_ref]

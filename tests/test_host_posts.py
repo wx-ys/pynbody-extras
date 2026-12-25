@@ -21,7 +21,7 @@ HOSTS = (
 
 
 @pytest.mark.parametrize("legacy,host,base,names", HOSTS)
-def test_host_declarations_and_historical_operation_paths(legacy, host, base, names):
+def test_host_declarations_and_public_operation_paths(legacy, host, base, names):
     root = Path(pynbodyext.__file__).parent
     old = import_module(f"pynbodyext.calculate.bins.{legacy}")
     operations = getattr(old, base).available()
@@ -33,9 +33,11 @@ def test_host_declarations_and_historical_operation_paths(legacy, host, base, na
     for name in names.split():
         assert name in owners, f"{name} belongs to {host}"
         provider = import_module(f"pynbodyext.extensions.{host}.{owners[name]}")
-        entry = getattr(old, name)
+        assert not hasattr(old, name)
+        entry = getattr(import_module("pynbodyext.calculate"), name)
         assert entry is getattr(provider, name) is operations[entry.name]
-        assert pickle.loads(f"c{old.__name__}\n{name}\n.".encode("ascii")) is entry
+        assert entry.__module__ == provider.__name__
+        assert pickle.loads(pickle.dumps(entry)) is entry
         assert get_type_hints(entry.__init__)["return"] is type(None)
         assert get_type_hints(entry.process)["return"] is not None
 

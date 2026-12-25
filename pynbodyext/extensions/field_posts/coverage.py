@@ -8,10 +8,10 @@ from typing import Any
 import numpy as np
 from pynbody.array import SimArray
 
-from pynbodyext.calculate.bins._measurements import _gas_maps as _maps
 from pynbodyext.calculate.bins.arrays import Field2D
 from pynbodyext.calculate.bins.gas_maps import covering_fraction
 from pynbodyext.calculate.nodes.post import Post
+from pynbodyext.kernels.coverage import coverage_settings
 
 
 @dataclass(frozen=True)
@@ -53,7 +53,7 @@ class ColumnCoverage(Post[Field2D, dict[str, SimArray]], name="covering_fraction
     and masses [1, 3, 5] Msol.
 
     >>> import numpy as np
-    >>> from pynbodyext.calculate.bins.gas_maps import ColumnCoverage
+    >>> from pynbodyext.calculate import ColumnCoverage
     >>> from pynbodyext.calculate import Bin1D
     >>> x = Bin1D("x", edges=[0, 1, 2])
     >>> y = Bin1D("y", edges=[0, 1])
@@ -72,7 +72,7 @@ class ColumnCoverage(Post[Field2D, dict[str, SimArray]], name="covering_fraction
     half_angle_deg: float = 90.0
 
     def __post_init__(self) -> None:
-        cut, edges = _maps.coverage_settings(self.threshold, self.radial_edges, self.pa_deg, self.half_angle_deg)
+        cut, edges = coverage_settings(self.threshold, self.radial_edges, self.pa_deg, self.half_angle_deg)
         object.__setattr__(self, "threshold", cut)
         object.__setattr__(self, "radial_edges", tuple(map(float, edges)))
         if self.mask is not None:

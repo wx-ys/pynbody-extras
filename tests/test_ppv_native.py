@@ -8,7 +8,7 @@ from scipy.special import ndtr
 
 from pynbodyext.calculate import Bin1D
 from pynbodyext.calculate.bins import _spectra
-from pynbodyext.properties import ppv
+from pynbodyext.extensions.properties import ppv
 
 
 @pytest.fixture

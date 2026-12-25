@@ -9,11 +9,11 @@ from pynbody import units
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate.bins._measurements._radial import _radial_groups
-from pynbodyext.calculate.bins._measurements._spin import _direction
 from pynbodyext.calculate.bins.result import BinNDResult
 from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
+from pynbodyext.kernels.vectors import _direction
 from pynbodyext.util._integers import as_integer
 from pynbodyext.util._particle_fields import gas_scalar
 from pynbodyext.util.deps import _native_symbol

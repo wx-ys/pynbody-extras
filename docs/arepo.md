@@ -32,7 +32,7 @@ print(gas_mass, sfr)
 
 ## Units
 
-Use the cosmological AREPO/TNG convention. Time is the scale factor a and HubbleParam is h. An explicit ComovingIntegrationOn of zero is rejected. For other conventions use [iter_hdf5_particles](../pynbodyext/properties/particle_chunks.py) with explicit raw units. The reader uses the header or parameter CGS units and AREPO reference constants of 3.085678e21 cm per kpc and 1.989e33 g per solar mass.
+Use the cosmological AREPO/TNG convention. Time is the scale factor a and HubbleParam is h. An explicit ComovingIntegrationOn of zero is rejected. For other conventions use [iter_hdf5_particles](../pynbodyext/extensions/properties/particle_chunks.py) with explicit raw units. The reader uses the header or parameter CGS units and AREPO reference constants of 3.085678e21 cm per kpc and 1.989e33 g per solar mass.
 
 | Stored column | Physical output | Factor after conversion from code units |
 | --- | --- | --- |

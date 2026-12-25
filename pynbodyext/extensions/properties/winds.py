@@ -16,8 +16,8 @@ from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.extensions._shared.flows import _crossings
 from pynbodyext.extensions._shared.gas import resolve_shell_params
-from pynbodyext.extensions._shared.winds import _unit_vector
 from pynbodyext.filters.filt import ValueLike
+from pynbodyext.kernels.vectors import _unit_vector
 from pynbodyext.util.arrays import increasing_edges as _boundaries
 
 __all__ = ["WindProfile"]

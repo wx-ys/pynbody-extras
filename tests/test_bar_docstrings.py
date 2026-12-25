@@ -10,8 +10,8 @@ import pytest
 
 from pynbodyext.calculate import Bin1D, PeakBar, PeakBarResult
 from pynbodyext.calculate.bins.profiles import GridProfilePlan, GridProfiles
+from pynbodyext.extensions.properties.generic import PatternSpeed
 from pynbodyext.properties import BarStructure, DehnenBar, DehnenResult, FourierModes, bar_structure
-from pynbodyext.properties.generic import PatternSpeed
 
 CALCULATORS = (FourierModes, BarStructure, DehnenBar, PatternSpeed)
 RESULTS = (PeakBarResult, DehnenResult)

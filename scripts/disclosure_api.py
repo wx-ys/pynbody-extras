@@ -11,7 +11,7 @@ from enum import Enum
 from importlib import import_module
 from typing import Any
 
-from scripts.audit_api import TARGET, load_compatibility_modules, source_index, source_module
+from scripts.audit_api import TARGET, source_index, source_module
 
 _HEADING = re.compile(r"^([A-Za-z][A-Za-z ]*)\n-{3,}$", re.MULTILINE)
 _NONCALLABLE = {"module", "property", "value", "type-alias"}
@@ -125,7 +125,6 @@ def api_records() -> dict[str, dict]:
     with (TARGET / "inventory.csv").open(encoding="utf-8", newline="") as stream:
         rows = list(csv.DictReader(stream))
     paths, nodes = source_index()
-    load_compatibility_modules(paths, nodes)
     records: dict[str, dict] = {}
     classes = []
     for row in rows:

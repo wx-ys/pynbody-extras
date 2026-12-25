@@ -149,7 +149,7 @@ class ImageClumps(ImagePost[dict[str, np.ndarray]], name="clumps"):
     and masses [1, 3, 5] Msol.
 
     >>> import numpy as np
-    >>> from pynbodyext.calculate.bins.images import ImageClumps
+    >>> from pynbodyext.calculate import ImageClumps
     >>> from pynbodyext.calculate import Bin1D
     >>> x = Bin1D("x", edges=[0, 1, 2])
     >>> y = Bin1D("y", edges=[0, 1])
@@ -210,7 +210,7 @@ class Isophote(ImagePost[dict[str, Any]], name="isophote"):
     and masses [1, 3, 5] Msol.
 
     >>> import numpy as np
-    >>> from pynbodyext.calculate.bins.images import Isophote
+    >>> from pynbodyext.calculate import Isophote
     >>> from pynbodyext.calculate import Bin1D
     >>> x = Bin1D("x", edges=[0, 1, 2])
     >>> y = Bin1D("y", edges=[0, 1])

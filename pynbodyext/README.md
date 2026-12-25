@@ -31,3 +31,11 @@ An exported [StudyTable](calculate/study/table.py) can be read after closing the
 Calculations and detached tables work without SQLAlchemy. The full installation
 adds database support. See the [import migration](../docs/adr/0032-flat-packages-and-sql-backends.md)
 for earlier module names and stored recipe identifiers.
+
+## Source ownership
+
+[Pure numerical kernels](kernels/README.md) operate on values. [Products](products/README.md)
+own data formats and I/O. [Analysis](analysis/README.md) combines catalogues, histories
+and measured data. [Host declarations](_wiring.py) list trusted protocols.
+[Discovery](_assembly.py) loads host extensions on demand. Independent calculators
+use explicit imports. See [ADR-067](../docs/adr/0067-framework-boundaries.md).

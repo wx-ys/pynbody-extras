@@ -21,6 +21,8 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from scipy import signal
 
+from pynbodyext.kernels.grids import _normalize_psf
+
 from ._arrays import aligned_mask, as_2d, as_pair, masked_filter, resolve_sigma, validity_mask
 from .ops import ImageOps
 
@@ -79,13 +81,7 @@ def normalize_psf(psf: ArrayLike) -> np.ndarray:
     >>> k = normalize_psf([[1.0, 3.0]])
     >>> assert np.allclose(k, [[0.25, 0.75]])
     """
-    array = np.asarray(psf, dtype=float)
-    if array.ndim != 2:
-        raise ValueError(f"psf must be a 2-D kernel, got shape {array.shape}.")
-    total = array.sum()
-    if not np.isfinite(total) or total == 0.0:
-        raise ValueError(f"psf sums to {total}, cannot normalize a zero-sum kernel.")
-    return array / total
+    return _normalize_psf(psf)
 
 
 def gaussian_psf(

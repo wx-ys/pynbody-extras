@@ -8,17 +8,19 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate import Bin1D, CalculatorBase, Pipeline
 from pynbodyext.calculate.store.base import ValueCodec
-from pynbodyext.properties.fields import ParticleDeposit
-from pynbodyext.properties.magnetism import _GAUSS
-from pynbodyext.properties.surface_transport import (
+from pynbodyext.extensions._shared.magnetism import _GAUSS
+from pynbodyext.properties import (
+    IsoSurface,
+    ParticleDeposit,
     SurfaceIntegral,
     SurfaceStatistics,
     SurfaceTransport,
+    surface_flux,
     surface_integral,
     surface_statistics,
     surface_transport,
+    triangular_surface,
 )
-from pynbodyext.properties.surfaces import IsoSurface, surface_flux, triangular_surface
 
 
 @pytest.fixture

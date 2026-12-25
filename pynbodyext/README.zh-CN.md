@@ -29,3 +29,10 @@
 
 单独计算和读取独立结果表都可以不安装 SQLAlchemy。完整安装会加入数据库支持。
 旧模块名和持久化配方标识见[导入路径迁移说明](../docs/adr/0032-flat-packages-and-sql-backends.md)。
+
+## 源码归属
+
+[数值内核](kernels/README.zh-CN.md)处理输入值，[数据产品](products/README.zh-CN.md)负责数据格式和读写，
+[分析函数](analysis/README.zh-CN.md)组合星表、历史序列与测量结果。
+[宿主声明](_wiring.py)列出可信协议，[自动发现](_assembly.py)在首次使用时加载宿主扩展。
+独立计算器显式导入。详见 [ADR-067](../docs/adr/0067-framework-boundaries.zh-CN.md)。

@@ -8,7 +8,7 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate import CalculatorBase, Pipeline
 from pynbodyext.calculate.store.base import ValueCodec
-from pynbodyext.properties.turbulence import FieldGradients, LocalGasDynamics, Turbulence
+from pynbodyext.properties import FieldGradients, LocalGasDynamics, Turbulence
 
 P = "Msol km^2 s^-2 kpc^-3"
 G = "km^2 s^-2 kpc^-1"

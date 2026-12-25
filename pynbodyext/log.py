@@ -58,8 +58,6 @@ _formats = {
     "level": "%(name)s [%(levelname)s]: %(message)s",
     "time": "%(name)s [%(levelname)s] %(asctime)s: %(message)s",
 }
-# Historical module-level names used by direct imports.
-ufstring = cfstring = _formats["compact"]
 
 
 def _default_palette() -> dict[int, str]:
@@ -112,7 +110,7 @@ def _ensure_handler():
         if isinstance(h, logging.StreamHandler):
             return h
     handler = logging.StreamHandler(sys.stdout)
-    handler.setFormatter(ColoredFormatter(ufstring))
+    handler.setFormatter(ColoredFormatter(_formats["compact"]))
     logger.addHandler(handler)
     return handler
 
@@ -209,7 +207,7 @@ def set_color(enabled: bool = True, palette: dict | None = None) -> None:
         _color_palette.update(_default_palette())
         _color_palette.update(palette)
 
-    set_format(fmt=ufstring)
+    set_format(fmt=_formats["compact"])
 
 
 def set_format(style: str = "compact", fmt: str | None = None) -> None:

@@ -9,10 +9,11 @@ from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.calculate.bins.axes import BinAxis
+from pynbodyext.kernels.radial import _enclosed, shell_radii
 from pynbodyext.util._particle_fields import _ratio, gas_scalar
 from pynbodyext.util.arrays import increasing_edges as _boundaries
 
-from ._radial import _enclosed, _radial_groups, shell_radii
+from ._radial import _radial_groups
 
 if TYPE_CHECKING:
     from pynbody.snapshot import SimSnap

@@ -10,6 +10,7 @@ from pynbody.units import NoUnit, Unit
 
 from pynbodyext.calculate.bins._stat_core import BinStatisticBase
 from pynbodyext.calculate.bins._weighted_quantiles import _as_float, grouped_percentiles, weighted_percentiles
+from pynbodyext.kernels.moments import _bincount_nan, grouped_dispersion, grouped_mean
 from pynbodyext.util.arrays import has_negative_weight, linear_percentiles
 
 
@@ -21,13 +22,6 @@ def _weighted_mean(arr: np.ndarray, weights: np.ndarray | None) -> float:
     if denom == 0.0:
         return float("nan")
     return float(np.sum(arr * w) / denom)
-
-
-def _bincount_nan(bins: np.ndarray, values: np.ndarray, nbins: int) -> tuple[np.ndarray, np.ndarray]:
-    """Return (counts, weighted_sums) of length *nbins*; counts dtype is intp."""
-    counts = np.bincount(bins, minlength=nbins).astype(np.intp)
-    sums = np.bincount(bins, weights=values, minlength=nbins)
-    return counts, sums
 
 
 # ---------------------------------------------------------------------------
@@ -84,15 +78,7 @@ class Mean(BinStatisticBase):
         self, values: np.ndarray, bins: np.ndarray, weights: np.ndarray | None, nbins: int
     ) -> np.ndarray:
         """Divide each bin's sum by its count or total weight, returning NaN for zero denominators."""
-        v = values.astype(float, copy=False)
-        if weights is None:
-            denom, sums = _bincount_nan(bins, v, nbins)
-        else:
-            w = weights.astype(float, copy=False)
-            denom = np.bincount(bins, weights=w, minlength=nbins)
-            sums = np.bincount(bins, weights=v * w, minlength=nbins)
-        with np.errstate(invalid="ignore"):
-            return np.divide(sums, denom, out=np.full(nbins, np.nan), where=denom != 0)
+        return grouped_mean(values, bins, weights, nbins)
 
     @classmethod
     def valid(cls, key: str) -> Mean | None:
@@ -413,27 +399,11 @@ class Dispersion(BinStatisticBase):
             residual -= _weighted_mean(residual, weight)
             return float(np.sqrt(_weighted_mean(residual * residual, weight)))
 
-    @staticmethod
-    def _origins(values: np.ndarray, bins: np.ndarray, weights: np.ndarray | None, nbins: int) -> np.ndarray:
-        """Choose the smallest sample among those with the largest weight magnitude."""
-        if weights is not None:
-            magnitude = np.abs(weights)
-            peak = np.zeros(nbins)
-            np.maximum.at(peak, bins, magnitude)
-            values = np.where(magnitude == peak[bins], values, np.inf)
-        origin = np.full(nbins, np.inf)
-        np.minimum.at(origin, bins, values)
-        return origin
-
     def vectorized_call(
         self, values: np.ndarray, bins: np.ndarray, weights: np.ndarray | None, nbins: int
     ) -> np.ndarray:
         """Compute per-bin population dispersions from centred residuals with optional weights."""
-        mean = Mean("mean")
-        with np.errstate(invalid="ignore", divide="ignore"):
-            residual = values - self._origins(values, bins, weights, nbins)[bins]
-            residual -= mean.vectorized_call(residual, bins, weights, nbins)[bins]
-            return np.sqrt(mean.vectorized_call(residual * residual, bins, weights, nbins))
+        return grouped_dispersion(values, bins, weights, nbins)
 
     @classmethod
     def valid(cls, key: str) -> Dispersion | None:

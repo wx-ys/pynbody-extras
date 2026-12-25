@@ -54,10 +54,6 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
 SIGNATURE_SCHEMA = "pynbodyext.calculator.signature/v2"
-#: Schemas whose payloads this module can still read.  v2 changed what the hash
-#: covers (schema + payload, not the JSON envelope) and added the ``pipeline``
-#: node kind; v1 payloads decode unchanged.
-_READABLE_SCHEMAS = frozenset({"pynbodyext.calculator.signature/v1", SIGNATURE_SCHEMA})
 __all__ = [
     "CalculatorSignature",
     "calculator_from_signature",
@@ -87,7 +83,7 @@ def _pipeline_output_values(payload: dict[str, Any], decode: Callable[[Any], Any
 
 
 def _contains_session_identity(value: Any) -> bool:
-    """Recognise session-only leaves in compact v1 payloads, which omit the schema and stability."""
+    """Recognise session-only leaves in compact payloads, which omit the schema and stability."""
     if isinstance(value, list):
         return any(_contains_session_identity(item) for item in value)
     if not isinstance(value, dict):
@@ -292,7 +288,7 @@ class CalculatorSignature:
     def from_dict(cls, data: dict[str, Any]) -> CalculatorSignature:
         """Validate the serialized signature schema and reconstruct the signature from its payload."""
         schema = data.get("schema")
-        if schema is not None and schema not in _READABLE_SCHEMAS:
+        if schema is not None and schema != SIGNATURE_SCHEMA:
             raise ValueError(f"unsupported calculator signature schema: {data.get('schema')!r}")
         payload = data.get("payload")
         if not isinstance(payload, dict):
@@ -300,7 +296,7 @@ class CalculatorSignature:
         if "stable" in data:
             stable = bool(data["stable"])
         else:
-            stable = schema != "pynbodyext.calculator.signature/v1" and not _contains_session_identity(payload)
+            stable = not _contains_session_identity(payload)
         return cls(
             payload=payload,
             constructible=bool(data.get("constructible", True)),

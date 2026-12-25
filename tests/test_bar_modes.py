@@ -7,8 +7,8 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate import Bin1D, CalculatorBase, Pipeline
 from pynbodyext.calculate.store.base import ValueCodec
-from pynbodyext.properties.bars import BarStructure, FourierModes, bar_structure
-from pynbodyext.properties.generic import PatternSpeed
+from pynbodyext.extensions.properties.generic import PatternSpeed
+from pynbodyext.properties import BarStructure, FourierModes, bar_structure
 
 
 def galaxy(angles=(89, -89, -85, -60), contrasts=(0.4, 0.8, 0.5, 0.3), omega=-12.0):

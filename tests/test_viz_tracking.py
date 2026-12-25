@@ -10,8 +10,7 @@ from test_viz_timeline import origin, scene, transfer
 
 from pynbodyext import Database, viz
 from pynbodyext.calculate import Bin1D, Bin3D
-from pynbodyext.properties import CenPos
-from pynbodyext.properties.trajectories import ParticleSample, particle_trajectories
+from pynbodyext.properties import CenPos, ParticleSample, particle_trajectories
 from pynbodyext.sublink import SubLinkTree
 from pynbodyext.viz.tracking import GalaxyTrack
 

@@ -11,26 +11,31 @@ from typing import TYPE_CHECKING, Any
 
 from pynbodyext._assembly import resolve_post as _resolve_post
 from pynbodyext._routes import BINS as _BINS
-from pynbodyext.calculate.interfaces import register_node_factory
+from pynbodyext.calculate.interfaces import _register_builtin_factory
 from pynbodyext.util._module_aliases import lazy_export as _lazy_export
 
-register_node_factory(
+_register_builtin_factory(
     "column_coverage", lambda *args, **kwargs: _resolve_post("field.covering_fraction")(*args, **kwargs)
 )
 
 if TYPE_CHECKING:
+    from pynbodyext.extensions.field_posts.coverage import ColumnCoverage as ColumnCoverage
+    from pynbodyext.extensions.image_posts.morphology import M20, Clumps, Gini, ImageClumps
+    from pynbodyext.extensions.image_posts.transforms import PSF
+    from pynbodyext.extensions.profile_posts.bars import PeakBar
+    from pynbodyext.extensions.profile_posts.fit import Fit
+
     from . import science as science
     from .accessors import BinParticlesAccessor
     from .archive import SavedBins
     from .arrays import BinsArray, Field1D, Field2D, Field3D
     from .axes import BIN_ALGORITHMS, BinAxis, BinAxisAccessor, has_axes, has_axis, register_bin_algorithm
     from .extensions import BinQuery, derived
-    from .gas_maps import ColumnCoverage as ColumnCoverage
-    from .images import M20, PSF, Clumps, Gini, ImageClumps, ImagePost, ImageTransform
+    from .images import ImagePost, ImageTransform
     from .nodes import Bin1D, Bin2D, Bin3D, BinND
     from .plot import BinPlotMixin
     from .prepared import PreparedSPH, prepare_sph
-    from .profiles import Fit, FitResult, PeakBar, PeakBarResult, ProfileData, ProfilePost
+    from .profiles import FitResult, PeakBarResult, ProfileData, ProfilePost
     from .result import Bin1DResult, Bin2DResult, Bin3DResult, BinNDResult, BinsResultEngine, SubBinNDResult
     from .sph_render import SphRender
     from .statistics import register_pipeline_transform, statistic

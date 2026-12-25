@@ -23,10 +23,10 @@ def _format(handler, level=logging.INFO):
 
 
 def test_compact_template_is_declared_once():
-    assert log.ufstring == log.cfstring == log._formats["compact"]
+    assert not {"ufstring", "cfstring"} & vars(log).keys()
     tree = ast.parse(inspect.getsource(log))
     definitions = [
-        node.lineno for node in ast.walk(tree) if isinstance(node, ast.Constant) and node.value == log.ufstring
+        node.lineno for node in ast.walk(tree) if isinstance(node, ast.Constant) and node.value == log._formats["compact"]
     ]
     assert len(definitions) == 1, f"Repeated compact template at lines {definitions}"
 

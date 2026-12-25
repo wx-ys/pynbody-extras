@@ -5,64 +5,17 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
-from pynbody import units
-from pynbody.array import SimArray
 
+from pynbodyext.kernels.dynamics import _total
+from pynbodyext.kernels.lensing import _critical, _sheet, from_annuli
 from pynbodyext.util._particle_fields import gas_scalar
-from pynbodyext.util.arrays import scalar_in_units as _scalar
 
-from ._dynamics import _geometry, _total
+from ._dynamics import _geometry
 
 if TYPE_CHECKING:
     from pynbody.snapshot import SimSnap
 
     from pynbodyext.calculate.bins.result import BinNDResult
-
-_SIGMA = "Msol kpc^-2"
-
-
-def _critical(value: Any) -> float:
-    if isinstance(value, str) and value == "foreground":
-        return np.inf
-    if np.asarray(value).shape == () and np.asarray(value).dtype.kind in "iuf" and np.isposinf(value):
-        if units.has_unit(value):
-            value.units.ratio(_SIGMA)
-        return np.inf
-    critical = _scalar(value, _SIGMA, "sigma_crit")
-    if critical <= 0:
-        raise ValueError("sigma_crit must be positive.")
-    return critical
-
-
-def _sheet(value: Any) -> float:
-    background = _scalar(value, _SIGMA, "background")
-    if background < 0:
-        raise ValueError("Use a nonnegative background surface density.")
-    return background
-
-
-def from_annuli(radii: np.ndarray, mass: np.ndarray, core: float, critical: float, sheet: float) -> dict[str, Any]:
-    enclosed = mass.cumsum() + core
-    lo, hi = radii[:-1], radii[1:]
-    annulus = mass / (np.pi * (hi - lo) * (hi + lo))
-    mean = enclosed / (np.pi * hi**2)
-    delta = mean - annulus
-    return {
-        "r_min": SimArray(lo.copy(), "kpc"),
-        "r_max": SimArray(hi.copy(), "kpc"),
-        "radius": SimArray(hi.copy(), "kpc"),
-        "annular_mass": SimArray(mass.copy(), "Msol"),
-        "enclosed_mass": SimArray(enclosed, "Msol"),
-        "inner_mass": SimArray(core, "Msol"),
-        "inner_known": bool(np.isfinite(core)),
-        "sigma_crit": SimArray(critical, _SIGMA),
-        "background": SimArray(sheet, _SIGMA),
-        "sigma": SimArray(annulus - sheet, _SIGMA),
-        "mean_sigma": SimArray(mean - sheet, _SIGMA),
-        "delta_sigma": SimArray(delta, _SIGMA),
-        "kappa": SimArray((annulus - sheet) / critical, "1"),
-        "tangential_shear": SimArray(delta / critical, "1"),
-    }
 
 
 def measure(bins: BinNDResult, params: Any, *, sim: SimSnap | None = None) -> dict[str, Any]:

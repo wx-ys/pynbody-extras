@@ -9,7 +9,7 @@ from pynbodyext.calculate.bins.result import BinNDResult
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.extensions._shared.axes import _same_frame
-from pynbodyext.extensions._shared.lensing import _freeze
+from pynbodyext.extensions._shared.parameters import _freeze_lensing
 
 __all__ = ["LensingProfile"]
 
@@ -69,7 +69,7 @@ class LensingProfile(PropertyBase[dict[str, Any]]):
 
     def __post_init__(self) -> None:
         _same_frame(self.bins)
-        _freeze(self)
+        _freeze_lensing(self)
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
         """Measure annular surface density, excess density, convergence and tangential shear."""

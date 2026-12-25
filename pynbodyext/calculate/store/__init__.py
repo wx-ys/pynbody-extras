@@ -18,20 +18,36 @@ implements.  The public surface is small:
   required only when the SQL layer is used.
 """
 
-from .base import (
-    RESULT_STORE_SCHEMA,
-    InMemoryResultStore,
-    RecordRef,
-    ResultRecord,
-    ResultStore,
-    SignatureMismatchError,
-    UnstableSignatureError,
-    UnstableSimIdentityError,
-    compute_calculator_key,
-)
-from .catalog import CatalogEntry, SignatureCatalog
-from .codec import ValueCodec
-from .external import ExternalFileInspection, ExternalFileRef
+from typing import TYPE_CHECKING, Any
+
+from pynbodyext._routes import STORE as _STORE
+from pynbodyext.util._module_aliases import lazy_export as _lazy_export
+
+if TYPE_CHECKING:
+    from .base import (
+        RESULT_STORE_SCHEMA,
+        InMemoryResultStore,
+        RecordRef,
+        ResultRecord,
+        ResultStore,
+        SignatureMismatchError,
+        UnstableSignatureError,
+        UnstableSimIdentityError,
+        compute_calculator_key,
+    )
+    from .catalog import CatalogEntry, SignatureCatalog
+    from .codec import ValueCodec
+    from .external import ExternalFileInspection, ExternalFileRef
+
+
+def __getattr__(name: str) -> Any:
+    """Resolve only the defining module of the requested public name."""
+    return _lazy_export(globals(), _STORE, name)
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | _STORE.keys())
+
 
 __all__ = [
     "RESULT_STORE_SCHEMA",

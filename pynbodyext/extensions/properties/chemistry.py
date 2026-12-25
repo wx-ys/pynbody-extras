@@ -6,13 +6,13 @@ import numpy as np
 from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
-from pynbodyext.calculate.bins._measurements._abundance import _ATOMIC_MASSES
 from pynbodyext.calculate.bins._measurements._formation import _population
 from pynbodyext.calculate.nodes._sequences import _resolve_sequence, freeze_axis
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.extensions._shared.axes import stellar_axis
+from pynbodyext.kernels.abundance import _ATOMIC_MASSES
 from pynbodyext.util._particle_fields import _ratio, check_field_names as _check_names, gas_scalar
 
 __all__ = ["ChemicalEvolution"]

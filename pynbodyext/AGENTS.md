@@ -36,3 +36,11 @@ Check the [layer contract](../tests/test_package_layers_contract.py) before addi
 Compare `python tests/import_graph.py --eager --cycles` with `python tests/import_graph.py --cycles`
 to distinguish startup and deferred imports. Run `python -m pytest tests/test_package_guides.py`
 after editing navigation.
+
+## Source ownership
+
+[Pure numerical kernels](kernels/AGENTS.md) operate on values. [Products](products/AGENTS.md)
+own data formats and I/O. [Analysis](analysis/AGENTS.md) combines catalogues, histories
+and measured data. [Host declarations](_wiring.py) list trusted protocols.
+[Discovery](_assembly.py) loads host extensions on demand. Independent calculators
+use explicit imports. See [ADR-067](../docs/adr/0067-framework-boundaries.md).

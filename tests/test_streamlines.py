@@ -7,8 +7,7 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate import Bin1D, CalculatorBase, Pipeline
 from pynbodyext.calculate.store.base import ValueCodec
-from pynbodyext.properties.fields import ParticleDeposit, SPHSample
-from pynbodyext.properties.streamlines import SPHStreamline, Streamline, streamline
+from pynbodyext.properties import ParticleDeposit, SPHSample, SPHStreamline, Streamline, streamline
 
 
 @pytest.fixture
@@ -61,7 +60,7 @@ def test_periodicity_mask_and_boundary(grid):
 
 
 def test_sph_cached_index_and_pipeline_replay(monkeypatch):
-    from pynbodyext.extensions._shared import streamlines as module
+    from pynbodyext.kernels import streamlines as module
 
     sim = pynbody.new(gas=2)
     sim["pos"] = SimArray([[0.5] * 3, [1.5, 0.5, 0.5]], "kpc")

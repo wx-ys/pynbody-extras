@@ -10,10 +10,11 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate.bins._membership import assign_labels
-from pynbodyext.calculate.bins._values import _reject_masked, _unit
 from pynbodyext.calculate.bins.axes import BinAxis
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param, record_init_value
+from pynbodyext.kernels.values import _reject_masked, _unit
+from pynbodyext.products._chunks import _DEFAULT_SIZE, _Chunk, _names, _slices
 from pynbodyext.util._integers import check_integer
 from pynbodyext.util._particle_fields import check_field_names
 from pynbodyext.util.arrays import (
@@ -25,25 +26,7 @@ from pynbodyext.util.deps import _native_symbol
 
 __all__ = ["ChunkedProfile", "chunked_profile", "iter_particle_chunks"]
 
-_Chunk: TypeAlias = Mapping[str, Any]
 _Axes: TypeAlias = tuple[tuple[str, tuple[Any, ...]], ...]
-_DEFAULT_SIZE = 65536
-
-
-def _names(fields: Iterable[str]) -> tuple[str, ...]:
-    if isinstance(fields, str):
-        raise ValueError("Supply a sequence of field names.")
-    names = tuple(fields)
-    check_field_names(*names)
-    if len(set(names)) != len(names):
-        raise ValueError("Use distinct field names.")
-    return names
-
-
-def _slices(n: int, chunk_size: int) -> Iterator[slice]:
-    # Preserve unit and component information for an empty selection.
-    for start in range(0, max(1, n), chunk_size):
-        yield slice(start, min(n, start + chunk_size))
 
 
 def iter_particle_chunks(

@@ -7,8 +7,7 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate import Bin1D, CalculatorBase
 from pynbodyext.calculate.store.base import ValueCodec
-from pynbodyext.properties.apertures import GasAperture, gas_aperture
-from pynbodyext.properties.observables import GasProjection
+from pynbodyext.properties import GasAperture, GasProjection, gas_aperture
 
 
 def maps(x=(0, 1, 4), y=(0, 2)):

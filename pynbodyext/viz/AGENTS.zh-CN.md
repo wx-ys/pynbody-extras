@@ -13,5 +13,5 @@
 通过 [viz 公开入口](__init__.py) 按需加载。检查[交互与回放](../../tests/test_viz_interactions.py)。
 
 [网格适配器](grid_io.py)负责采样、临时存储和原子发布。
-[物理场写入模块](../properties/_field_blocks.py)负责 HDF5 布局、单位和分块覆盖检查。
+[物理场写入模块](../products/_field_blocks.py)负责 HDF5 布局、单位和分块覆盖检查。
 验证[流式写入与失败路径](../../tests/test_viz_grid_io.py)。

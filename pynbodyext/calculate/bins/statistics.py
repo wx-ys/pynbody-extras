@@ -67,8 +67,6 @@ __all__ = [
     "parse_pipeline_key",
     "apply_pipeline",
     "get_statistic",
-    "evaluate_statistic",
-    "is_statistic_name",
     "bucketed_weighted_percentiles",
     "weighted_percentiles",
     "register_pipeline_transform",
@@ -574,89 +572,6 @@ class BinNDStatAccessor(Generic[_FieldT]):
 
     def _ipython_key_completions_(self) -> list[str]:
         return self.keys()
-
-
-# ---------------------------------------------------------------------------
-# Compatibility shims for old code that imported from this module
-# ---------------------------------------------------------------------------
-
-
-def evaluate_statistic(values: Any, statistic: str, weights: Any | None = None) -> float:
-    """Evaluate a registered numerical reduction on one array for compatibility.
-
-    Parameters
-    ----------
-    values : array-like
-        One finite scalar value per sample in a common unit.
-    statistic : str
-        Terminal reduction key such as "mean".
-    weights : array-like, optional
-        One numerical weight per value.
-
-    Returns
-    -------
-    float
-        Numerical scalar from the chosen reduction. Unknown tokens raise KeyError.
-
-    See Also
-    --------
-    get_statistic : Resolve a statistic before evaluation.
-
-    Notes
-    -----
-    The compatibility helper converts inputs to floating-point arrays, without
-    unit conversion or particle selection. Use get_statistic to reuse the reducer
-    across several samples. Use bins.stat for the full grid and unit semantics.
-
-    Examples
-    --------
-    Compute a mass-weighted velocity from values already in km/s.
-
-    >>> from pynbodyext.calculate.bins.statistics import evaluate_statistic
-    >>> v = evaluate_statistic([10, 30], "mean", weights=[1, 3])
-    >>> assert v == 25
-    """
-    stat = get_statistic(statistic)
-    if stat is None:
-        raise KeyError(f"Unknown statistic {statistic!r}.")
-    arr = np.asarray(values, dtype=float)
-    w = None if weights is None else np.asarray(weights, dtype=float)
-    return stat(arr, w)
-
-
-def is_statistic_name(name: str) -> bool:
-    """Test whether a terminal token resolves to a registered reduction.
-
-    Parameters
-    ----------
-    name : str
-        Single statistic token, including aliases and parameterized levels.
-
-    Returns
-    -------
-    bool
-        True if get_statistic resolves the name.
-
-    See Also
-    --------
-    get_statistic : Retrieve the initialized reduction.
-
-    Notes
-    -----
-    Lookup checks the current registry. Recognition of a terminal token does not
-    establish whether a snapshot supplies the input fields or whether the
-    requested weighting is supported.
-
-    Examples
-    --------
-    Distinguish terminal names from full queries.
-
-    >>> from pynbodyext.calculate.bins.statistics import is_statistic_name
-    >>> assert is_statistic_name("p84.5")
-    >>> assert not is_statistic_name("p101")
-    >>> assert not is_statistic_name("mass.sum")
-    """
-    return get_statistic(name) is not None
 
 
 def statistic(

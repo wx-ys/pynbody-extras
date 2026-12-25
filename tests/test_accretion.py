@@ -9,7 +9,7 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate import CalculatorBase
 from pynbodyext.calculate.store.base import ValueCodec
-from pynbodyext.properties.accretion import BlackHoleAccretion, black_hole_accretion
+from pynbodyext.properties import BlackHoleAccretion, black_hole_accretion
 
 # SI reference with the solar mass and Julian year used by the snapshot reader.
 C = 299792458.0

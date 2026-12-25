@@ -50,8 +50,7 @@ Use these terms exactly. Don't drift to synonyms.
   `pynbodyext.filters.Sphere`), else its class path. Not inherited: a subclass
   is another calculator. Registered at class creation
   (`interfaces.register_signature_type`), unique, and resolved back by
-  `interfaces.resolve_signature_type`, which also knows `signature_aliases`, so
-  moving or renaming a class keeps stored keys readable.
+  `interfaces.resolve_signature_type`. A retired name cannot restore a renamed calculator.
 - **Signature version** — a class's own `signature_version` (default 0, omitted
   from the payload). Bump it when what the calculator computes changes for the
   same parameters: the key changes, so stale stored results stop matching.

@@ -10,9 +10,7 @@ from pynbody.array import SimArray
 from pynbodyext.calculate import Bin1D, CalculatorBase
 from pynbodyext.calculate.store.base import ValueCodec
 from pynbodyext.plot.image import ImageData
-from pynbodyext.properties.binding import SelfBinding
-from pynbodyext.properties.clumps import ImageClumps, ParticleClumps, segment_image
-from pynbodyext.properties.columns import ColumnDensity
+from pynbodyext.properties import ColumnDensity, ImageClumps, ParticleClumps, SelfBinding, segment_image
 
 
 @pytest.fixture

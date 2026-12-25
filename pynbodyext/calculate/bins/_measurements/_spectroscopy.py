@@ -9,9 +9,8 @@ from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.calculate.bins.statistics import Dispersion
+from pynbodyext.kernels.gas import _band_power
 from pynbodyext.util._particle_fields import _ratio, gas_scalar, gas_volume
-
-from ._gas_maps import _band_power
 
 if TYPE_CHECKING:
     from pynbody.snapshot import SimSnap

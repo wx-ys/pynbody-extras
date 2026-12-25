@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
-from itertools import product
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -12,115 +10,16 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate.bins._projection import _edges_kpc
 from pynbodyext.calculate.bins._sph.geometry import SPATIAL
-from pynbodyext.calculate.bins._sph.scatter import kernel_weights
-from pynbodyext.util._particle_fields import _readonly_column, gas_scalar
-from pynbodyext.util.arrays import physical_unit as _physical_unit
+from pynbodyext.kernels.grids import _BATCH, _accumulate, _kernel_pairs, _mean, _Pairs, _read, _scale, _stencil
+from pynbodyext.util._particle_fields import gas_scalar
 from pynbodyext.util.deps import _native_symbol
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from pynbody.snapshot import SimSnap
 
     from pynbodyext.calculate.bins.result import BinNDResult
-
-_Pairs = Iterator[tuple[np.ndarray, np.ndarray, np.ndarray]]
-_BATCH = 131072
-
-
-def _read(
-    sim: SimSnap,
-    name: str,
-    target: str | None,
-    *,
-    allow_missing: bool = False,
-    readonly: bool = False,
-    borrow_single: bool = False,
-) -> tuple[np.ndarray, Any]:
-    with sim.lazy_derive_off:
-        array = sim[name]
-    raw = np.asarray(array)
-    if raw.shape[:1] != (len(sim),) or raw.dtype.kind not in "iuf":
-        raise ValueError(f"{name} must have one real scalar or array per particle.")
-    source = array.units if units.has_unit(array) else units.Unit("1")
-    if target is None:
-        target = {"mass": "Msol", "rho": "Msol kpc^-3", "vel": "km s^-1", "pos": "kpc"}.get(name)
-    unit = _physical_unit(source) if target is None else units.Unit(target)
-    scale = source.ratio(unit, **sim.conversion_context())
-    if readonly:
-        values = _readonly_column(raw, scale, borrow_single=borrow_single)
-    else:
-        values = np.asarray(raw, dtype=float) * scale
-    if not allow_missing and not np.isfinite(values).all():
-        raise ValueError(f"{name} must be finite.")
-    return values, unit
-
-
-def _stencil(
-    points: np.ndarray, edges: tuple[np.ndarray, ...], method: str, periodic: bool, *, batch: int = _BATCH
-) -> _Pairs:
-    """Adjoint weights for deposition and sampling, coordinates already in bounds."""
-    if method not in ("ngp", "cic"):
-        raise ValueError("Grid method must be 'ngp' or 'cic'.")
-    strides = tuple(len(edge) - 1 for edge in edges)
-    for start in range(0, len(points), batch):
-        rows = np.arange(start, min(start + batch, len(points)))
-        choices: list[tuple[tuple[np.ndarray, np.ndarray], ...]] = []
-        for coord, edge in zip(points[start : start + batch].T, edges, strict=True):
-            size = len(edge) - 1
-            if method == "ngp" or size == 1:
-                index = np.clip(np.searchsorted(edge, coord, side="right") - 1, 0, size - 1)
-                choices.append(((index, np.ones(len(rows))),))
-                continue
-            centre = (edge[:-1] + edge[1:]) / 2
-            length = edge[-1] - edge[0]
-            extended = np.r_[centre[-1] - length, centre, centre[0] + length]
-            i = np.searchsorted(extended, coord, side="right") - 1
-            frac = (coord - extended[i]) / (extended[i + 1] - extended[i])
-            if not periodic:
-                frac = np.where(i == 0, 1.0, np.where(i == size, 0.0, frac))
-            choices.append((((i - 1) % size, 1 - frac), (i % size, frac)))
-        for corner in product(*choices):
-            vertices, coefficients = zip(*corner, strict=True)
-            weights = np.prod(coefficients, axis=0)
-            use = weights > 0
-            if use.any():
-                yield rows[use], np.asarray(np.ravel_multi_index(vertices, strides))[use], weights[use]
-
-
-def _kernel_pairs(pos: np.ndarray, h: np.ndarray, targets: np.ndarray, box: Any, *, batch: int = _BATCH) -> _Pairs:
-    """Find complete particle supports, bounding the number of live neighbour pairs."""
-    from pynbody.sph.kernels import CubicSplineKernel
-    from scipy.spatial import cKDTree
-
-    if not len(pos) or not len(targets):
-        return
-    if box is not None:
-        pos = (pos % box) % box
-        targets = (targets % box) % box
-    tree = cKDTree(targets, boxsize=box)
-    counts = tree.query_ball_point(pos, 2 * h, return_length=True)
-    active = np.flatnonzero(counts)
-    sizes = counts[active]
-    cumulative = np.cumsum(sizes)
-    kernel = CubicSplineKernel()
-    projected = kernel.projection() if pos.shape[1] == 2 else None
-    first = 0
-    while first < len(active):
-        limit = cumulative[first] - sizes[first] + batch
-        last = max(first + 1, int(np.searchsorted(cumulative, limit, side="right")))
-        source = active[first:last]
-        row = np.repeat(source, sizes[first:last])
-        dest = np.concatenate(tree.query_ball_point(pos[source], 2 * h[source])).astype(np.intp, copy=False)
-        delta = pos[row] - targets[dest]
-        if box is not None:
-            delta -= box * np.rint(delta / box)
-        d = np.linalg.norm(delta, axis=1)
-        if projected is None:
-            w = kernel.value(d / h[row], 1.0) / h[row] ** 3
-        else:
-            w = kernel_weights(d, h[row], projected)
-        keep = w > 0
-        yield row[keep], dest[keep], w[keep]
-        first = last
 
 
 def _sph_stencil(
@@ -153,33 +52,6 @@ def _sph_stencil(
     missing = np.flatnonzero(~resolved)
     for row, dest, weight in _stencil(points[missing], edges, "cic", periodic, batch=batch):
         yield missing[row], dest, weight
-
-
-def _scale(values: np.ndarray, weight: np.ndarray) -> np.ndarray:
-    return values * weight.reshape((-1,) + (1,) * (values.ndim - 1))
-
-
-def _accumulate(
-    values: np.ndarray,
-    pairs: _Pairs,
-    n: int,
-    weights: np.ndarray | None,
-    *,
-    initial: tuple[np.ndarray, np.ndarray] | None = None,
-) -> tuple[np.ndarray, np.ndarray]:
-    total, norm = initial if initial is not None else (np.zeros((n, *values.shape[1:])), np.zeros(n))
-    for row, cell, fraction in pairs:
-        factor = fraction if weights is None else fraction * weights[row]
-        np.add.at(total, cell, _scale(values[row], factor))
-        np.add.at(norm, cell, factor)
-    if not np.isfinite(total).all() or not np.isfinite(norm).all():
-        raise ValueError("Field sums must be finite.")
-    return total, norm
-
-
-def _mean(total: np.ndarray, norm: np.ndarray) -> np.ndarray:
-    den = norm.reshape((-1,) + (1,) * (total.ndim - 1))
-    return np.divide(total, den, out=np.full_like(total, np.nan), where=den > 0)
 
 
 def _native_deposition() -> Callable[..., tuple[np.ndarray, np.ndarray, np.ndarray] | None] | None:

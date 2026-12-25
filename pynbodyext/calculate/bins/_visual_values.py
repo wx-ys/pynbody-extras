@@ -4,11 +4,27 @@ from typing import Any
 
 import numpy as np
 
-from pynbodyext.calculate.interfaces import register_node_factory
+from pynbodyext.calculate.interfaces import _register_builtin_factory
 from pynbodyext.util.camera import Camera
 
-from .observations import View
-from .voronoi import _volume_backend
+
+def _image(data: dict[str, Any]) -> Any:
+    from pynbodyext.imaging.image import ImageData, ImageOp
+
+    ops = tuple(ImageOp(name, params) for name, params in data["ops"])
+    return ImageData(**{**data, "ops": ops})
+
+
+def _view(data: dict[str, Any]) -> Any:
+    from .observations import View
+
+    return View.from_dict(data)
+
+
+def _volume_backend() -> Any:
+    from pynbodyext.imaging import volume
+
+    return volume
 
 
 def _frame(data: dict[str, Any], *, evolving: bool) -> Any:
@@ -25,9 +41,10 @@ def _frame(data: dict[str, Any], *, evolving: bool) -> Any:
     return cls(**data)
 
 
-register_node_factory("camera_v1", Camera.from_dict)
-register_node_factory("view_v1", View.from_dict)
-register_node_factory("transfer_v1", lambda data: _volume_backend().TransferFunction.from_dict(data))
-register_node_factory("camera_path_v1", lambda data: _volume_backend().CameraPath(**data))
-register_node_factory("render_frame_v1", lambda data: _frame(data, evolving=False))
-register_node_factory("evolution_frame_v1", lambda data: _frame(data, evolving=True))
+_register_builtin_factory("image_v1", _image)
+_register_builtin_factory("camera_v1", Camera.from_dict)
+_register_builtin_factory("view_v1", _view)
+_register_builtin_factory("transfer_v1", lambda data: _volume_backend().TransferFunction.from_dict(data))
+_register_builtin_factory("camera_path_v1", lambda data: _volume_backend().CameraPath(**data))
+_register_builtin_factory("render_frame_v1", lambda data: _frame(data, evolving=False))
+_register_builtin_factory("evolution_frame_v1", lambda data: _frame(data, evolving=True))

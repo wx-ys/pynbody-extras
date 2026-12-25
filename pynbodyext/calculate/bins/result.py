@@ -22,6 +22,7 @@ from pynbodyext.calculate.store.codec import BinValue
 from pynbodyext.util._type import register_annotation_names
 
 from ._adapters.fields import grid_profiles_type
+from ._adapters.sph import BinSphRenderMixin
 from .accessors import BinParticlesAccessor
 from .archive import SavedBins, detach_columns, encode_bins
 from .arrays import BinsArray, Field1D, Field2D, Field3D, _FieldT
@@ -35,7 +36,6 @@ from .query import BinQueryService
 from .registries import BinsRegistry
 from .science import ScienceQueries
 from .selectors import is_int_sequence
-from .sph_render import BinSphRenderMixin
 from .statistics import BinNDStatAccessor
 from .subresults import SELECTOR_TYPES, BinSubresultStore
 
@@ -260,7 +260,7 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_Fie
       transforms and derived properties this class's queries accept
 
     The drawing helpers come from :class:`~.plot.BinPlotMixin` and the smoothed
-    queries from :class:`~.sph_render.BinSphRenderMixin`; both are adapters that
+    queries from :class:`~._adapters.sph.BinSphRenderMixin`; both are adapters that
     defer their heavy imports to the call, so importing this module stays free of
     matplotlib (``tests/test_bins_import_weight.py``).
 

@@ -205,7 +205,7 @@ class LambdaProperty(PropertyBase[TValue]):
     >>> assert LambdaProperty(len)(sim) == 2
     """
 
-    signature_name = "pynbodyext.core.calculate.LambdaProperty"
+    signature_name = "pynbodyext.calculate.LambdaProperty"
 
     node_kind = BuiltinKinds.PROPERTY
 

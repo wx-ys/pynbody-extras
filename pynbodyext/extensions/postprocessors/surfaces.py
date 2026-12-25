@@ -8,7 +8,7 @@ from pynbodyext.calculate.nodes._sequences import freeze_axis
 from pynbodyext.calculate.nodes.base import CalculatorBase  # noqa: F401 - inherited source annotation
 from pynbodyext.calculate.nodes.postprocessors import PostprocessorBase
 from pynbodyext.calculate.params.fields import Param  # noqa: F401 - inherited source annotation
-from pynbodyext.extensions._shared.surfaces import grid_clumps, iso_surface, surface_flux
+from pynbodyext.kernels.surfaces import grid_clumps, iso_surface, surface_flux
 
 __all__ = ["GridClumps", "IsoSurface", "SurfaceFlux"]
 

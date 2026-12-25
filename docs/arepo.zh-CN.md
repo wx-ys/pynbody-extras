@@ -32,7 +32,7 @@ print(gas_mass, sfr)
 
 ## 单位
 
-采用 AREPO/TNG 宇宙学约定，Time 为尺度因子 a，HubbleParam 为 h。若 ComovingIntegrationOn 明确为零，读取器会拒绝输入。其他约定可用 [iter_hdf5_particles](../pynbodyext/properties/particle_chunks.py) 并显式声明原始单位。读取器使用头信息或参数中的 CGS 单位，沿用 AREPO 的换算常数，每 kpc 为 3.085678e21 cm，每太阳质量为 1.989e33 g。
+采用 AREPO/TNG 宇宙学约定，Time 为尺度因子 a，HubbleParam 为 h。若 ComovingIntegrationOn 明确为零，读取器会拒绝输入。其他约定可用 [iter_hdf5_particles](../pynbodyext/extensions/properties/particle_chunks.py) 并显式声明原始单位。读取器使用头信息或参数中的 CGS 单位，沿用 AREPO 的换算常数，每 kpc 为 3.085678e21 cm，每太阳质量为 1.989e33 g。
 
 | 存储列 | 物理输出 | 代码单位换算后的因子 |
 | --- | --- | --- |

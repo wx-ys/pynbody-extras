@@ -10,14 +10,8 @@ from typing import TYPE_CHECKING, Any
 
 from numpy.typing import ArrayLike  # noqa: TC002 - public spin annotation
 
+from pynbodyext.calculate.bins._adapters.stellar import _LOG_FIELDS, _MOMENTUM, _NORTH, _from_components, _reference
 from pynbodyext.calculate.bins._measurements import _abundance, _spin
-from pynbodyext.calculate.bins._measurements._stellar import (
-    _LOG_FIELDS,
-    _MOMENTUM,
-    _NORTH,
-    _from_components,
-    _reference,
-)
 from pynbodyext.calculate.bins._particle_inputs import particle_kernel
 from pynbodyext.calculate.bins.arrays import BinsArray
 from pynbodyext.calculate.bins.extensions import BinQuery, derived

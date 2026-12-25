@@ -1,0 +1,37 @@
+# Numerical kernels
+
+[简体中文](README.zh-CN.md) · [Package map](../README.md) · [Maintenance](AGENTS.md)
+
+Live measurements and analysis of stored values use the same numerical routines.
+Import a routine directly to work with arrays. Importing these modules runs no
+calculator registration and requires no bin queries.
+
+```python
+import numpy as np
+from pynbodyext.kernels.vectors import spin_angle_deg
+from pynbodyext.kernels.dynamics import epicyclic_frequency
+
+assert spin_angle_deg([0, 0, 1], [0, 0, -1]) == 180
+np.testing.assert_allclose(epicyclic_frequency([1, 2, 4], [10, 20, 40]), [20, 20, 20])
+```
+
+The frequency example uses radii in kpc, speeds in km/s and returns a
+unit-bearing frequency in km/s/kpc. Consult each routine for its unit and
+missing-value conventions.
+
+| Calculation | Implementation |
+| --- | --- |
+| Vector directions, annuli and orbital frequencies | [Vectors](vectors.py), [dynamics](dynamics.py), [radial mass](radial.py) |
+| Grid assignment, interpolation and projected coverage | [Grids](grids.py), [coverage](coverage.py) |
+| Rays, volume sampling and integral curves | [Cartesian rays](grid_rays.py), [leaf grids](leaf_grid.py), [streamlines](streamlines.py) |
+| Connected regions, boundary surfaces and particle geometry | [Clump catalogues](clump_catalogue.py), [surfaces](surfaces.py), [neighbourhoods](neighbourhood.py) |
+| Local density estimates and particle support | [Neighbour densities](environment.py), [SPH sampling](sampling.py) |
+| Velocity moments and aperture mixing | [Moments](moments.py), [kinematics](kinematics.py) |
+| Bar detection and abundance gradients | [Bars](bars.py), [abundance](abundance.py), [line fits](fitting.py) |
+| Gas, gravitational instability and annular lensing | [Gas](gas.py), [Jeans scales](jeans.py), [lensing](lensing.py) |
+| Physical columns, units and survey distances | [Catalogue](catalogue.py), [values](values.py), [observer distances](observation.py) |
+
+Some routines accept particle arrays from an already selected snapshot.
+[Bin measurements](../calculate/bins/_measurements/) supply membership and
+frame checks. [Scientific extensions](../extensions/README.md) own the
+queries, parameter declarations and postprocessing operations.

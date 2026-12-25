@@ -7,14 +7,14 @@ import numpy as np
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate.bins._measurements._extrema import label_indices, particle_column, samples
-from pynbodyext.calculate.bins._values import _array
 from pynbodyext.calculate.bins.extrema import bin_indices
 from pynbodyext.calculate.bins.result import BinNDResult
 from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param, record_init_value
-from pynbodyext.extensions._shared.clump_catalogue import _members
 from pynbodyext.extensions._shared.contracts import is_measurement
+from pynbodyext.kernels.clump_catalogue import _members
+from pynbodyext.kernels.values import _array
 
 __all__ = ["ParticleExtrema", "sample_at_extrema"]
 

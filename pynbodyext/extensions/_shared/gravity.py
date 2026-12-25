@@ -6,7 +6,7 @@ import numpy as np
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.util import deps
-from pynbodyext.util._particle_fields import _physical as _physical, _real_scalar as _real_scalar
+from pynbodyext.util._particle_fields import _physical
 
 _ENERGY = "Msol km^2 s^-2"
 

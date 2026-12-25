@@ -33,7 +33,7 @@ def rings():
 
 
 def test_readonly_particle_inputs_borrow_only_unscaled_double_columns(disc):
-    from pynbodyext.calculate.bins._measurements._radial import _physical, gas_scalar
+    from pynbodyext.util._particle_fields import _physical, gas_scalar
 
     for name, read, unit in [("vel", _physical, "km s^-1"), ("mass", gas_scalar, "Msol")]:
         view = disc[::2]

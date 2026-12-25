@@ -12,21 +12,6 @@ from typing import TYPE_CHECKING, Any, TypeVar
 
 from pynbodyext import _assembly
 
-from ._groups import query_aliases
-
-if TYPE_CHECKING:
-    from pynbodyext.extensions.bin_derived.radial import (
-        FourierQueries as FourierQueries,
-        RotationQueries as RotationQueries,
-        fourier as fourier,
-        register as register,
-        rotation_curve as rotation_curve,
-    )
-
-__getattr__, __dir__ = query_aliases(
-    globals(), "radial", ("FourierQueries", "RotationQueries", "fourier", "rotation_curve")
-)
-
 _Factory = TypeVar("_Factory", bound=Callable[..., Any])
 _FACTORIES: dict[str, Callable[..., Any]] = {}
 

@@ -62,7 +62,7 @@ class VolumeSlice(_VolumeImage, name="slice"):
     and masses [1, 3, 5] Msol.
 
     >>> import numpy as np
-    >>> from pynbodyext.calculate.bins.volumes import VolumeSlice
+    >>> from pynbodyext.calculate import VolumeSlice
     >>> from pynbodyext.calculate import Bin1D
     >>> x = Bin1D("x", edges=[0, 1, 2])
     >>> y = Bin1D("y", edges=[0, 1])
@@ -127,7 +127,7 @@ class VolumeProjection(_FixedView, _VolumeImage, name="project"):
     and masses [1, 3, 5] Msol.
 
     >>> import numpy as np
-    >>> from pynbodyext.calculate.bins.volumes import VolumeProjection
+    >>> from pynbodyext.calculate import VolumeProjection
     >>> from pynbodyext.calculate import Bin1D
     >>> x = Bin1D("x", edges=[0, 1, 2])
     >>> y = Bin1D("y", edges=[0, 1])

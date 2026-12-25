@@ -66,16 +66,6 @@ def select_columns(grid: Any, encoded: tuple[Any, ...]) -> dict[str, Any]:
     return {query_name(key): grid[key] for key in keys}
 
 
-def recorded_name(metadata: dict[str, Any]) -> str | None:
-    """Read the registered name without consulting a live registry or snapshot."""
-    from pynbodyext.calculate.bins.extensions import _TAG
-
-    recipe = metadata.get("bin_query")
-    if isinstance(recipe, (tuple, list)) and len(recipe) >= 2 and recipe[0] == _TAG and isinstance(recipe[1], str):
-        return recipe[1]
-    return None
-
-
 class _GridPosts:
     """Discover multi-column operations without running a particle query."""
 

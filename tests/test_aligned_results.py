@@ -7,7 +7,7 @@ from test_database import write_snapshot
 
 from pynbodyext import Database, StudyTable
 from pynbodyext.calculate import Bin1D
-from pynbodyext.properties.alignment import align_results, stack_results
+from pynbodyext.properties import align_results, stack_results
 
 
 def test_frames_keep_missing_measurements_and_resolve_ties_before_stacking():

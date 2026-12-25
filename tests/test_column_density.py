@@ -9,8 +9,7 @@ from pynbody.array import SimArray
 from pynbodyext.calculate import Bin1D, CalculatorBase
 from pynbodyext.calculate.store.base import ValueCodec
 from pynbodyext.filters import FamilyFilter
-from pynbodyext.properties.columns import ColumnDensity, CoveringFraction, covering_fraction
-from pynbodyext.properties.observables import gas_projection_image
+from pynbodyext.properties import ColumnDensity, CoveringFraction, covering_fraction, gas_projection_image
 
 
 @pytest.fixture

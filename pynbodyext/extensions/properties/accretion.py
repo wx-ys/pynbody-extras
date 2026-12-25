@@ -8,10 +8,10 @@ from pynbody import units
 from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
-from pynbodyext.calculate.bins._measurements._gas_maps import _C_CGS, _THOMSON_CM2
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
-from pynbodyext.extensions._shared.catalogue import _array, _number
+from pynbodyext.kernels.catalogue import _array, _number
+from pynbodyext.kernels.gas import _C_CGS, _THOMSON_CM2
 from pynbodyext.util._particle_fields import gas_scalar
 
 __all__ = ["BlackHoleAccretion", "black_hole_accretion"]

@@ -21,8 +21,8 @@ from .scenes import Scene, scene
 from .storage import load
 
 if TYPE_CHECKING:
+    from pynbodyext.analysis.histories.trajectories import ParticleTrajectories
     from pynbodyext.database.study import Study
-    from pynbodyext.properties.histories.trajectories import ParticleTrajectories
     from pynbodyext.sublink import Key, SubLinkTree
 
 __all__ = ["GalaxyTrack"]

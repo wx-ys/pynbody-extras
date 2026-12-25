@@ -7,12 +7,13 @@ import numpy as np
 from pynbody import units
 from pynbody.array import SimArray
 
-from pynbodyext.calculate.bins._values import _reject_masked, _unit
 from pynbodyext.calculate.nodes._sequences import freeze_axis
 from pynbodyext.calculate.nodes.base import CalculatorBase  # noqa: F401 - generated source annotation
 from pynbodyext.calculate.nodes.postprocessors import PostprocessorBase
 from pynbodyext.calculate.params.fields import Param  # noqa: F401 - generated source annotation
-from pynbodyext.extensions._shared.products import _XYZ, _blocks, _chunk_size, _k_axis, _layout, _size, _validate
+from pynbodyext.extensions._shared.spectra import _k_axis
+from pynbodyext.kernels.values import _reject_masked, _unit
+from pynbodyext.products._layout import _XYZ, _blocks, _chunk_size, _layout, _size, _validate
 
 __all__ = ["PowerSpectrum", "power_spectrum"]
 
@@ -61,7 +62,7 @@ def power_spectrum(
     --------
     >>> import numpy as np
     >>> from pynbodyext.properties import power_spectrum
-    >>> grid = {"axes": ("x",), "edges": ([0, 1, 2, 3, 4],), "values": np.array([1., 3., 1., 3.])}
+    >>> grid = {"axes": ("x",), "edges": ([0, 1, 2, 3, 4],), "values": np.array([1.0, 3.0, 1.0, 3.0])}
     >>> spectrum = power_spectrum(grid)
     >>> assert spectrum["count"].sum() == 4
     >>> assert np.isclose(spectrum["variance"].sum(), 1)
@@ -153,7 +154,7 @@ class PowerSpectrum(PostprocessorBase[dict[str, Any]]):
     >>> from pynbodyext.properties import ChunkedProfile, PowerSpectrum
     >>> grid = ChunkedProfile({"x": [-500, 500, 1500, 2500]})
     >>> spectrum = PowerSpectrum(source=grid, field="count")(gas)
-    >>> assert np.isclose(spectrum["variance"].sum(), 2/9)
+    >>> assert np.isclose(spectrum["variance"].sum(), 2 / 9)
     """
 
     signature_name = "pynbodyext.properties.PowerSpectrum"

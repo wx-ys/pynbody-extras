@@ -3,8 +3,7 @@
 A payload names a calculator class by its *signature name*: the class's own
 ``signature_name`` (conventionally its public import path) or, failing that, its
 class path.  Built-in calculators declare their public path, so reorganising the
-modules that define them leaves every stored key untouched; ``signature_aliases``
-keep old names readable after a rename, and ``signature_version`` changes the key
+modules that define them preserves the key. Signature versions change the key
 when the algorithm changes.  Hand-written (non-dataclass) nodes become rebuildable
 by defining ``from_signature_payload``.
 """
@@ -68,7 +67,8 @@ def test_every_registered_builtin_name_imports_to_its_class() -> None:
     """A declared name must stay importable, so a payload rebuilds without the registry."""
     builtin = {name: cls for name, cls in interfaces._SIGNATURE_TYPES.items() if name.startswith("pynbodyext.")}
     assert "pynbodyext.filters.Sphere" in builtin
-    assert "pynbodyext.core.calculate.Pipeline" in builtin
+    assert "pynbodyext.calculate.Pipeline" in builtin
+    assert not any(name.startswith("pynbodyext.core.") for name in builtin)
     for name, cls in builtin.items():
         assert import_object(name) is cls, name
         assert resolve_signature_type(name) is cls, name
@@ -116,13 +116,15 @@ def test_moving_a_named_class_keeps_its_key(registry) -> None:
     assert calculator_to_signature(after()).hash == key
 
 
-def test_an_alias_reads_payloads_written_under_the_old_name(registry) -> None:
+def test_retired_name_cannot_rebuild_a_renamed_class(registry) -> None:
     old = _mass_class("OldMass", signature_name="labkit.OldMass")
     text = calculator_to_signature(old()).to_json()
     registry.pop("labkit.OldMass")
-
-    renamed = _mass_class("NewMass", signature_name="labkit.NewMass", signature_aliases=("labkit.OldMass",))
-    rebuilt = calculator_from_signature(text)
+    renamed = _mass_class("NewMass", signature_name="labkit.NewMass")
+    assert "labkit.OldMass" not in registry
+    with pytest.raises((ImportError, ValueError)):
+        calculator_from_signature(text)
+    rebuilt = calculator_from_signature(calculator_to_signature(renamed()))
     assert type(rebuilt) is renamed
     assert rebuilt(make_sim()) == 15.0
 
@@ -143,8 +145,8 @@ def test_re_creating_the_same_class_replaces_its_entry(registry) -> None:
 
 @pytest.mark.parametrize(
     "attributes",
-    [{"signature_name": ""}, {"signature_aliases": "labkit.x"}, {"signature_version": -1}, {"signature_version": 1.5}],
-    ids=["empty-name", "alias-string", "negative-version", "float-version"],
+    [{"signature_name": ""}, {"signature_name": 3}, {"signature_version": -1}, {"signature_version": 1.5}],
+    ids=["empty-name", "non-string-name", "negative-version", "float-version"],
 )
 def test_invalid_declarations_fail_at_class_creation(registry, attributes) -> None:
     with pytest.raises(TypeError):

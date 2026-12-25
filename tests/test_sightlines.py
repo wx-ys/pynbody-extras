@@ -12,7 +12,7 @@ from scipy.integrate import quad
 
 from pynbodyext.calculate import CalculatorBase
 from pynbodyext.calculate.store.base import ValueCodec
-from pynbodyext.properties.sightlines import Sightline
+from pynbodyext.properties import Sightline
 
 
 @pytest.fixture

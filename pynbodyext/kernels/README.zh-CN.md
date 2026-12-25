@@ -1,0 +1,34 @@
+# 数值算法
+
+[English](README.md) · [包结构](../README.zh-CN.md) · [维护指南](AGENTS.zh-CN.md)
+
+实时测量与已存数据分析共用同一套数值算法。处理独立数组时可以直接导入函数。
+导入这些模块不会注册计算器，也不需要执行任何分箱查询。
+
+```python
+import numpy as np
+from pynbodyext.kernels.vectors import spin_angle_deg
+from pynbodyext.kernels.dynamics import epicyclic_frequency
+
+assert spin_angle_deg([0, 0, 1], [0, 0, -1]) == 180
+np.testing.assert_allclose(epicyclic_frequency([1, 2, 4], [10, 20, 40]), [20, 20, 20])
+```
+
+上例的本轮频率计算以 kpc 为半径单位，以 km/s 为速度单位，返回带有 km/s/kpc
+单位的频率。各函数的单位和缺失值约定见对应的文档字符串。
+
+| 计算内容 | 实现 |
+| --- | --- |
+| 向量方向、环带与轨道频率 | [向量](vectors.py)、[动力学](dynamics.py)、[径向质量](radial.py) |
+| 网格分配、插值与投影覆盖率 | [网格](grids.py)、[覆盖率](coverage.py) |
+| 射线、体数据采样与积分曲线 | [直角网格射线](grid_rays.py)、[叶网格](leaf_grid.py)、[流线](streamlines.py) |
+| 连通区域、边界表面与粒子几何 | [团块目录](clump_catalogue.py)、[表面](surfaces.py)、[邻域](neighbourhood.py) |
+| 局部密度估计与粒子支撑域 | [邻域密度](environment.py)、[SPH 采样](sampling.py) |
+| 速度矩与孔径内混合 | [统计矩](moments.py)、[运动学](kinematics.py) |
+| 棒结构检测与丰度梯度 | [棒结构](bars.py)、[丰度](abundance.py)、[直线拟合](fitting.py) |
+| 气体、引力不稳定性与环带透镜效应 | [气体](gas.py)、[金斯尺度](jeans.py)、[引力透镜](lensing.py) |
+| 物理量列、单位与巡天距离 | [目录](catalogue.py)、[数值检查](values.py)、[观测距离](observation.py) |
+
+部分函数可从已选定的快照读取粒子数组。[分箱测量](../calculate/bins/_measurements/)
+负责提供粒子归属并检查参考系。[科学扩展](../extensions/README.zh-CN.md)
+负责定义查询、参数与后处理操作。

@@ -5,7 +5,7 @@ import pytest
 from pynbody.array import SimArray
 from pynbody.units import UnitsException
 
-from pynbodyext.properties.velocity_spectrum import velocity_spectrum
+from pynbodyext.properties import velocity_spectrum
 
 
 def test_orthogonal_waves_mean_and_closed_last_edge():

@@ -5,7 +5,7 @@ import pynbody
 import pytest
 from pynbody.array import SimArray
 
-from pynbodyext.properties.clustering import neighbour_red_fraction, periodic_correlation
+from pynbodyext.properties import neighbour_red_fraction, periodic_correlation
 
 
 def test_cross_catalogues_do_not_use_row_number_as_identity():

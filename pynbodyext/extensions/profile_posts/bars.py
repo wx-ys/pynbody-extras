@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from pynbodyext.calculate.bins._measurements._bars import _thresholds, bar_structure
 from pynbodyext.calculate.bins.profiles import PeakBarResult, ProfileData, ProfilePost
+from pynbodyext.kernels.bars import _thresholds, bar_structure
 
 
 @dataclass(frozen=True)

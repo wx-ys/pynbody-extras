@@ -17,7 +17,7 @@ from dataclasses import is_dataclass
 from typing import TYPE_CHECKING, Any
 
 from pynbodyext.calculate.interfaces import (
-    register_calculator_layer,
+    _register_builtin_calculator_layer,
     resolve_signature_type,
     signature_type_name,
     signature_type_version,
@@ -500,4 +500,4 @@ def decode_calculator(payload: dict[str, Any]) -> Any:
     return handler(payload)
 
 
-register_calculator_layer(is_node=_is_calculator, encode=encode_calculator, decode=decode_calculator)
+_register_builtin_calculator_layer(is_node=_is_calculator, encode=encode_calculator, decode=decode_calculator)

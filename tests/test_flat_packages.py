@@ -40,7 +40,7 @@ assert not {"pynbodyext.database", "pynbodyext.orm", "pynbodyext.sql", "sqlalche
     )
 
 
-def test_explicit_recipe_names_retain_their_stored_keys():
+def test_current_recipe_names_reconstruct_without_the_removed_namespace():
     from pynbodyext.calculate import Bin1D, Pipeline
     from pynbodyext.properties import ParamSum
     from pynbodyext.transforms import ShiftPosTo, ShiftVelTo
@@ -48,9 +48,9 @@ def test_explicit_recipe_names_retain_their_stored_keys():
     mass = ParamSum("mass")
     profile = Bin1D("r", vmin="0 kpc", vmax="30 kpc", nbins=20, mode="equaln")
     shifted = mass.transform(ShiftPosTo("com").then(ShiftVelTo("com")))
-    # Captured on 0f48836, before moving the package.
-    assert (
-        Pipeline({"m": mass}).to_signature().hash == "75b3a68e38d2095a9f91ec44c6950c099933740265eb400265b3fbb351dbf7a9"
-    )
-    assert profile.to_signature().hash == "f93fd60e1d9d42fa5e0b4f96bcf35a4ae6ccd610e90fe578272dde67e6dc518b"
-    assert shifted.to_signature().hash == "1c14506e136ee5acf6111d5869ab9778c8224dceb7434b217cfeb8d18832d09f"
+    from pynbodyext.calculate import CalculatorBase
+
+    for node in (Pipeline({"m": mass}), profile, shifted):
+        assert "pynbodyext.core." not in str(node.to_signature().payload)
+        assert "pynbodyext.calculate." in str(node.to_signature().payload)
+        assert CalculatorBase.from_key(node.signature_key).to_signature().hash == node.to_signature().hash

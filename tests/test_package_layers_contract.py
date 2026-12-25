@@ -42,11 +42,14 @@ _LAYERS = {
     "pynbodyext.log": "log",
     "pynbodyext": "root",
     "pynbodyext._disclosure": "root",
+    "pynbodyext._wiring": "root",
     "pynbodyext._assembly": "root",
     "pynbodyext._routes": "root",
     "pynbodyext._mypy_plugin": "root",
     "pynbodyext._native": "root",
     "pynbodyext.util": "util",
+    "pynbodyext.kernels": "kernels",
+    "pynbodyext.products": "products",
     "pynbodyext.imaging": "imaging",
     "pynbodyext.plot": "plot",
     "pynbodyext.gravity": "gravity",
@@ -54,6 +57,7 @@ _LAYERS = {
     "pynbodyext.sublink": "sublink",
     "pynbodyext.calculate": "calculate",
     "pynbodyext.filters": "filters",
+    "pynbodyext.analysis": "analysis",
     "pynbodyext.extensions": "extensions",
     "pynbodyext.properties": "properties",
     "pynbodyext.transforms": "transforms",
@@ -121,6 +125,14 @@ def test_scientific_providers_depend_on_host_contracts_and_shared_helpers():
                 "pynbodyext.calculate.bins.executor",
                 "pynbodyext.calculate.nodes.recipes",
             }, (source, target)
+
+
+def test_kernels_do_not_depend_on_hosts_or_services():
+    for source, targets in _importers().items():
+        if _layer_of(source) == "kernels":
+            for target in targets:
+                if target.startswith("pynbodyext."):
+                    assert _layer_of(target) in {"kernels", "util", "root", "log"}, (source, target)
 
 
 def test_imaging_delegates_all_matplotlib_calls_to_plot():

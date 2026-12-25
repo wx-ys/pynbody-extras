@@ -6,7 +6,7 @@ import pytest
 from pynbody.array import SimArray
 
 from pynbodyext.calculate import Bin1D, CalculatorBase
-from pynbodyext.calculate.bins.deposition import DepositQueries
+from pynbodyext.extensions.bin_derived.deposition import DepositQueries
 from pynbodyext.calculate.store.base import ValueCodec
 from pynbodyext.properties import ParticleDeposit
 

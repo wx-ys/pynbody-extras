@@ -187,7 +187,7 @@ def leaves(periodic=False):
 
 @pytest.mark.parametrize("periodic", [True, False])
 def test_adaptive_scene_shares_clipped_paths_with_linear_render(periodic, monkeypatch):
-    from pynbodyext.properties import leaf_grid
+    from pynbodyext.kernels import leaf_grid
 
     # Count individual reference calls here. test_leaf_native checks
     # the corresponding shared traversal count for native batches.

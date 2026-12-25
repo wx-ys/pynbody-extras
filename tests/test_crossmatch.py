@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from pynbodyext.properties.crossmatch import crossmatch_catalogues, external_matches
+from pynbodyext.properties import crossmatch_catalogues, external_matches
 
 
 def test_overlap_with_ties_bidirectional_best_missing_and_uint64():

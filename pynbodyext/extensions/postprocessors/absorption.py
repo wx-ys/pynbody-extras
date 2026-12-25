@@ -9,10 +9,11 @@ from numpy.typing import ArrayLike
 from pynbody import units
 from pynbody.array import SimArray
 
+from pynbodyext.calculate.bins._adapters.catalogue import _axis
 from pynbodyext.calculate.nodes.base import CalculatorBase  # noqa: F401 - inherited source annotation
 from pynbodyext.calculate.nodes.postprocessors import PostprocessorBase
 from pynbodyext.calculate.params.fields import Param  # noqa: F401 - inherited source annotation
-from pynbodyext.extensions._shared.catalogue import _array, _axis, _edges, _number
+from pynbodyext.kernels.catalogue import _array, _edges, _number
 
 __all__ = ["SightlineAbsorption", "absorption_line", "column_density_distribution", "sightline_absorption"]
 

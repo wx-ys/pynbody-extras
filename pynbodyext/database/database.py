@@ -16,7 +16,6 @@ import pynbody
 from sqlalchemy import delete, inspect, select
 from sqlalchemy.engine import URL  # noqa: TC002 - runtime Database constructor annotations
 
-from pynbodyext.calculate.bins.archive import bin_summaries
 from pynbodyext.calculate.interfaces import DATABASE_CONTEXT, SavedInput, is_stable_sim_identity
 from pynbodyext.calculate.nodes.base import CalculatorBase  # noqa: TC001 - runtime study_batches annotations
 from pynbodyext.calculate.result.signature import CalculatorSignature
@@ -113,6 +112,8 @@ def _record_summary(summary: dict[str, Any], record: ResultRecord) -> str:
         for product in products:
             if encoded := files.get(tuple(product["output"])):
                 product.update(storage="hdf5", external=encoded["descriptor"])
+    from pynbodyext.calculate.bins.archive import bin_summaries
+
     if grids := bin_summaries(record.value):
         summary["grids"] = grids
     return json.dumps(summary)

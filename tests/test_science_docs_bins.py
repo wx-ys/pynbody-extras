@@ -10,31 +10,18 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate import bins as b
 from pynbodyext.calculate.bins import statistics as st
-from pynbodyext.calculate.bins.conditional import Conditional
-from pynbodyext.calculate.bins.gas_maps import ColumnCoverage
-from pynbodyext.calculate.bins.images import (
-    ImageClumps,
-    ImagePlan,
-    ImagePost,
-    ImageTransform,
-    Isophote,
-    ProjectionImage,
-)
+from pynbodyext.extensions.posts.conditional import Conditional
+from pynbodyext.extensions.field_posts.coverage import ColumnCoverage
+from pynbodyext.extensions.image_posts.morphology import ImageClumps, Isophote
+from pynbodyext.calculate.bins.images import ImagePlan, ImagePost, ImageTransform, ProjectionImage
 from pynbodyext.calculate.bins.kinematics import KinematicsResult
 from pynbodyext.calculate.bins.observations import ObservationPlan, RenderPlan, view
 from pynbodyext.calculate.bins.profiles import AbundanceGradientResult, ProfilePost
 from pynbodyext.calculate.bins.registries import AXIS_MEASURE_TYPES, AXIS_MEASURES, AXIS_PROPERTIES, DEFAULT_REGISTRY
-from pynbodyext.calculate.bins.stellar import AbundanceGradient, SpinAngle
-from pynbodyext.calculate.bins.volumes import (
-    VolumeGradient,
-    VolumePlan,
-    VolumePost,
-    VolumeProjection,
-    VolumeSlice,
-    VolumeSmooth,
-    VolumeTransform,
-    VoronoiProjection,
-)
+from pynbodyext.extensions.profile_posts.stellar import AbundanceGradient, SpinAngle
+from pynbodyext.extensions.volume_posts.transforms import VolumeGradient, VolumeSmooth
+from pynbodyext.calculate.bins.volumes import VolumePlan, VolumePost, VolumeTransform, VoronoiProjection
+from pynbodyext.extensions.volume_posts.projections import VolumeProjection, VolumeSlice
 
 POSTS = (
     Conditional,
@@ -97,9 +84,7 @@ REDUCTIONS = (
     st.RMS,
     st.Dispersion,
     st.get_statistic,
-    st.evaluate_statistic,
     st.parse_pipeline_key,
-    st.is_statistic_name,
     st.apply_pipeline,
     st.BinNDStatAccessor,
     st.BinStatisticBase,
@@ -134,6 +119,8 @@ def particles():
 def local_bin_registries(monkeypatch):
     """Keep example extensions local to their own test."""
     registry = DEFAULT_REGISTRY
+    # A copied table must include the discovered providers before isolating examples.
+    registry.derived_keys()
     monkeypatch.setitem(registry.derived._specs, b.BinNDResult, registry.derived._specs[b.BinNDResult].copy())
     monkeypatch.setattr(registry.stat, "_classes", registry.stat._classes.copy())
     monkeypatch.setattr(registry.pipeline, "_transforms", registry.pipeline._transforms.copy())
@@ -168,3 +155,16 @@ def test_bins_docstrings_and_examples(entry, particles, local_bin_registries):
     assert any(case.want or "assert" in case.source for case in test.examples)
     result = doctest.DocTestRunner().run(test)
     assert result.failed == 0 and result.attempted == len(test.examples)
+
+
+def test_raw_array_statistic_uses_the_same_registered_reducer():
+    import numpy as np
+
+    mean = st.get_statistic("mean")
+    assert mean(np.array([10., 30.]), np.array([1., 3.])) == 25
+
+
+def test_statistic_lookup_distinguishes_tokens_from_queries():
+    assert st.get_statistic("p84.5") is not None
+    assert st.get_statistic("p101") is None
+    assert st.get_statistic("mass.sum") is None

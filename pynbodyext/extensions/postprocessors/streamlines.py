@@ -6,7 +6,8 @@ from typing import Any
 from pynbodyext.calculate.nodes.base import CalculatorBase  # noqa: F401 - inherited source annotation
 from pynbodyext.calculate.nodes.postprocessors import PostprocessorBase
 from pynbodyext.calculate.params.fields import Param  # noqa: F401 - inherited source annotation
-from pynbodyext.extensions._shared.streamlines import _freeze_line, streamline
+from pynbodyext.extensions._shared.parameters import _freeze_line
+from pynbodyext.kernels.streamlines import streamline
 
 __all__ = ["Streamline"]
 

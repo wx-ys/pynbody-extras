@@ -8,10 +8,10 @@ from typing import TYPE_CHECKING, Any, overload
 
 from sqlalchemy import inspect, select
 
+from pynbodyext._assembly import builtin_calculator
 from pynbodyext.calculate.nodes.expr import ConstantProperty
 from pynbodyext.calculate.nodes.filters import FilterBase
 from pynbodyext.calculate.result.signature import CalculatorSignature
-from pynbodyext.filters import FamilyFilter
 from pynbodyext.orm.models import DataObject
 
 from .member_models import SelectionOrigin
@@ -25,7 +25,7 @@ if TYPE_CHECKING:
 
 
 def _selector(selector: Any) -> tuple[FilterBase, CalculatorSignature]:
-    result = FamilyFilter(selector) if isinstance(selector, str) else selector
+    result = builtin_calculator("pynbodyext.filters.FamilyFilter")(selector) if isinstance(selector, str) else selector
     if not isinstance(result, FilterBase):
         raise TypeError("member selector must be a Filter instance or a family name")
     signature = result._checked_signature()

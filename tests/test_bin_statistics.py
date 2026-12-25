@@ -7,14 +7,14 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate import Bin1D, CalculatorBase, Pipeline
 from pynbodyext.calculate.store.base import ValueCodec
-from pynbodyext.properties.bin_statistics import (
+from pynbodyext.properties import (
     ConditionalDistribution,
+    ParticleClumps,
+    ParticleDeposit,
     ParticleExtrema,
     conditional_distribution,
     sample_at_extrema,
 )
-from pynbodyext.properties.clumps import ParticleClumps
-from pynbodyext.properties.fields import ParticleDeposit
 
 
 @pytest.fixture

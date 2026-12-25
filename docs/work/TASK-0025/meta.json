@@ -1,0 +1,22 @@
+{
+  "id": "TASK-0025",
+  "type": "task",
+  "status": "review",
+  "title_en": "Separate core frameworks, shared algorithms and product interfaces",
+  "title_zh": "分离核心框架、共享算法与数据产品入口",
+  "owner": "",
+  "issue": null,
+  "created": "2026-12-25",
+  "updated": "2026-12-25",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": [
+    "TASK-0024",
+    "TASK-0023"
+  ],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

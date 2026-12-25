@@ -59,12 +59,12 @@ def test_measurement_index_maps_public_names_to_their_source(filename):
     from pynbodyext import properties
 
     guide = (PACKAGE / "properties" / filename).read_text(encoding="utf-8")
-    rows = re.findall(r"^\| \[[^\]]+\]\(([\w/]+)\.py\) \| [^|]+ \| (.+) \|$", guide, re.MULTILINE)
+    rows = re.findall(r"^\| `\w+` \| \[[^\]]+\]\(([.\w/]+)\.py\) \| [^|]+ \| (.+) \|$", guide, re.MULTILINE)
     documented = []
     for module, names in rows:
-        # surface_transport is both a module name and a public function.
-        source = import_module("pynbodyext.properties." + module.replace("/", "."))
-        assert Path(source.__file__).resolve() == PACKAGE / "properties" / (module + ".py")
+        path = (PACKAGE / "properties" / (module + ".py")).resolve()
+        source = import_module(".".join(path.relative_to(ROOT).with_suffix("").parts))
+        assert Path(source.__file__).resolve() == path
         for name in re.findall(r"`(\w+)`", names):
             assert getattr(properties, name) is getattr(source, name), name
             documented.append(name)

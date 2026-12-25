@@ -6,7 +6,8 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from ._groups import query_aliases
+from pynbodyext.kernels.values import _array
+
 from ._measurements._extrema import (
     _Winners,
     _winning_rows,
@@ -14,7 +15,6 @@ from ._measurements._extrema import (
     particle_column as particle_column,
     samples as samples,
 )
-from ._values import _array
 
 if TYPE_CHECKING:
     from .result import BinNDResult
@@ -36,13 +36,3 @@ def _measure(bins: BinNDResult, target: str, mode: str) -> dict[str, Any]:
     if values.ndim != 1:
         raise ValueError("Supply a scalar target per member.")
     return samples(column, bin_indices(values, bins, mode))
-
-
-if TYPE_CHECKING:
-    from pynbodyext.extensions.bin_derived.extrema import (
-        ExtremaQueries as ExtremaQueries,
-        extrema as extrema,
-        register as register,
-    )
-
-__getattr__, __dir__ = query_aliases(globals(), "extrema", ("ExtremaQueries", "extrema"))

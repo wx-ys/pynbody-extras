@@ -57,7 +57,7 @@ def test_public_paths_follow_the_first_real_owner_in_the_mro(records, routes):
     assert routes["pynbodyext.calculate.Field2D.image"] is not routes["pynbodyext.calculate.BinsArray.image"]
     assert routes["pynbodyext.calculate.BinsArray.image"]["sections"]["Returns"].startswith("ImageData")
     assert routes["pynbodyext.properties.surface_transport"]["role"] == "function"
-    assert records["pynbodyext.properties.surface_transport"]["role"] == "module"
+    assert records["pynbodyext.extensions.postprocessors.surface_transport"]["role"] == "module"
 
 
 def test_effective_signature_and_scientific_sections_remain_separate(routes):

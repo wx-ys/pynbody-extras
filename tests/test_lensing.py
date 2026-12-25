@@ -8,8 +8,14 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate import Bin1D, CalculatorBase, Pipeline
 from pynbodyext.calculate.store.base import ValueCodec
-from pynbodyext.properties import ParticleDeposit
-from pynbodyext.properties.lensing import LensingMap, LensingProfile, lensing_geometry, lensing_map, lensing_profile
+from pynbodyext.properties import (
+    LensingMap,
+    LensingProfile,
+    ParticleDeposit,
+    lensing_geometry,
+    lensing_map,
+    lensing_profile,
+)
 
 EDS = {"h": 0.7, "omegaM0": 1.0, "omegaL0": 0.0}
 SIGMA = "Msol kpc^-2"

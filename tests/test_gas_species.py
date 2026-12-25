@@ -14,13 +14,13 @@ from pynbodyext.properties import (
     ColumnDensity,
     FreeFallProfile,
     GasProjection,
+    GasSpecies,
     HaloEquilibrium,
     Sightline,
     SpectroscopicTemperature,
     XRayBands,
     xray_band_table,
 )
-from pynbodyext.properties.species import GasSpecies
 
 MP = units.m_p.in_units("g")
 ME = units.m_e.in_units("g")

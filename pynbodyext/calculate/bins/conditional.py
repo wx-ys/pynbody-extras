@@ -2,21 +2,17 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import numpy as np
 from pynbody import units
 from pynbody.array import SimArray
 
-from pynbodyext._assembly import resolve_post
+from pynbodyext.kernels.values import _array, _reject_masked, _unit
 from pynbodyext.util._integers import is_integer
 from pynbodyext.util.arrays import grid_context, increasing_edges as _boundaries, physical_unit, scalar_in_units
 
-from ._values import _array, _reject_masked, _unit
 from .arrays import BinsArray
-
-if TYPE_CHECKING:
-    from pynbodyext.extensions.posts.conditional import Conditional as Conditional
 
 
 def _physical(raw: np.ndarray, source: Any, context: Any) -> tuple[np.ndarray, Any]:
@@ -181,13 +177,3 @@ def conditional_distribution(
         above = np.take(w, np.arange(start, len(widths)), axis=i).sum(axis=i)
         result["above_fraction"] = SimArray(_divide(above, total.squeeze(i)), "1")
     return result
-
-
-def __getattr__(name: str) -> Any:
-    if name == "Conditional":
-        return resolve_post("value.conditional")
-    raise AttributeError(name)
-
-
-def __dir__() -> list[str]:
-    return sorted([*globals(), "Conditional"])

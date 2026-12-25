@@ -4,10 +4,10 @@ from typing import Any
 
 import numpy as np
 
-from pynbodyext.calculate.bins._measurements._gas_maps import temperature_cuts as temperature_cuts
 from pynbodyext.calculate.bins.axes import BinAxis
 from pynbodyext.calculate.nodes._sequences import _resolve_sequence
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
+from pynbodyext.kernels.gas import temperature_cuts
 from pynbodyext.util.arrays import increasing_edges as _boundaries
 
 

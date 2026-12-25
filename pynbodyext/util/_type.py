@@ -127,17 +127,6 @@ def import_object(path: str) -> Any:
     module_name, _, qualname = path.rpartition(".")
     if not module_name or not qualname:
         raise ValueError(f"invalid object path: {path!r}")
-    # ADR-032. These six durable recipe identifiers predate the package move.
-    # Resolve the exact stored names without installing an import alias.
-    if module_name == "pynbodyext.core.calculate" and qualname in {
-        "Bin1D",
-        "BinND",
-        "LambdaProperty",
-        "Pipeline",
-        "TransformChain",
-        "TransformPlan",
-    }:
-        module_name = "pynbodyext.calculate"
     obj: Any = importlib.import_module(module_name)
     for part in qualname.split("."):
         obj = getattr(obj, part)

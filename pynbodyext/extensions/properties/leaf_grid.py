@@ -9,9 +9,9 @@ from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
-from pynbodyext.extensions._shared.fields import _accumulate, _mean, _read, _scale
-from pynbodyext.extensions._shared.grid_rays import _freeze
-from pynbodyext.extensions._shared.leaf_grid import _RESERVED, _build, _faces, _pairs
+from pynbodyext.extensions._shared.parameters import _freeze
+from pynbodyext.kernels.grids import _accumulate, _mean, _read, _scale
+from pynbodyext.kernels.leaf_grid import _RESERVED, _build, _faces, _pairs
 from pynbodyext.util._integers import check_integer
 from pynbodyext.util.rays import _point
 

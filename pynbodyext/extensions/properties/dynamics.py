@@ -8,10 +8,7 @@ from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate.bins._measurements._bars import fourier_modes
 from pynbodyext.calculate.bins._measurements._dynamics import (
-    _SPEED,
-    _array,
     _curve,
-    _frequencies,
     _geometry,
     rotation_curve,
     stability,
@@ -24,6 +21,7 @@ from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param, record_init_value
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.extensions._shared.axes import _same_frame
+from pynbodyext.kernels.dynamics import _SPEED, _array, _frequencies
 from pynbodyext.util._integers import check_integer
 
 __all__ = ["RotationCurve", "ToomreQ", "VelocityAnisotropy", "FourierModes"]
@@ -272,7 +270,7 @@ class FourierModes(PropertyBase[dict[str, Any]]):
     --------
     BarStructure : Find the coherent interval around the strongest m=2 ring.
     DehnenBar : Measure a smooth-window rate including radial flux.
-    pynbodyext.properties.generic.PatternSpeed : Whole-sample inertia rate.
+    pynbodyext.extensions.properties.generic.PatternSpeed : Whole-sample inertia rate.
 
     Notes
     -----

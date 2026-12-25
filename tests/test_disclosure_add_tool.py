@@ -13,7 +13,7 @@ from scripts.disclosure_guides import SOURCES
 ROOT = Path(__file__).resolve().parents[1]
 CALCULATOR = '''"""A local measurement for an already selected outflow."""
 
-from pynbodyext.calculate import PropertyBase
+from pynbodyext.calculate.nodes.properties import PropertyBase
 
 
 @PropertyBase.dataclass
@@ -42,7 +42,7 @@ class FixtureWindMass(PropertyBase[float]):
     Examples
     --------
     >>> import pynbody
-    >>> from pynbodyext.properties.fixture_wind import FixtureWindMass
+    >>> from pynbodyext.extensions.properties.fixture_wind import FixtureWindMass
     >>> sim = pynbody.new(gas=3)
     >>> sim["mass"] = pynbody.array.SimArray([1., 2., 5.], "Msol")
     >>> assert FixtureWindMass(threshold=2.0)(sim.gas) == 5.0
@@ -54,7 +54,7 @@ class FixtureWindMass(PropertyBase[float]):
      "scope":"Use only preselected outflow gas."}
     """
 
-    signature_name = "pynbodyext.properties.fixture_wind.FixtureWindMass"
+    signature_name = "pynbodyext.extensions.properties.fixture_wind.FixtureWindMass"
     threshold: float
 
     def calculate(self, sim, params=None):
@@ -68,7 +68,7 @@ import sys
 sys.path.insert(0, sys.argv[1])
 from pynbodyext import disclose
 
-name = "pynbodyext.properties.fixture_wind.FixtureWindMass"
+name = "pynbodyext.extensions.properties.fixture_wind.FixtureWindMass"
 family = "measure/gas/flows"
 for path in ("api", family):
     matches = disclose(path, role="measurement", query="FixtureWindMass", compact=True)
@@ -125,7 +125,7 @@ def test_new_calculator_discovered_without_changing_indexes(tmp_path):
             if source.suffix == ".md" and (translation := source.with_suffix(".zh-CN.md")).exists():
                 shutil.copyfile(translation, target.with_suffix(".zh-CN.md"))
     shutil.copy(_native.__file__, checkout / "pynbodyext")
-    module = checkout / "pynbodyext/properties/fixture_wind.py"
+    module = checkout / "pynbodyext/extensions/properties/fixture_wind.py"
     module.write_text(CALCULATOR, encoding="utf-8")
 
     def run(*args, stdin=None, success=True):

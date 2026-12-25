@@ -7,10 +7,11 @@ from dataclasses import dataclass
 import numpy as np
 
 from pynbodyext.calculate.bins._groups import register_columns, requests
-from pynbodyext.calculate.bins._measurements._lensing import _critical, _sheet, measure
+from pynbodyext.calculate.bins._measurements._lensing import measure
 from pynbodyext.calculate.bins.arrays import BinsArray  # noqa: TC001 - public result annotations
 from pynbodyext.calculate.bins.extensions import BinQuery  # noqa: TC001 - public result annotations
 from pynbodyext.calculate.bins.science import query_factory
+from pynbodyext.kernels.lensing import _critical, _sheet
 
 
 @dataclass(frozen=True, kw_only=True)

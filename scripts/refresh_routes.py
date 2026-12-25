@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 import ast
-from functools import cache
+from importlib.util import resolve_name
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,34 +28,18 @@ def _owners() -> tuple[dict[str, tuple[str, str]], dict[str, str]]:
                 if isinstance(item, ast.Assign) and isinstance(item.targets[0], ast.Name)
             }
             if any(isinstance(base, ast.Name) and base.id == "Measurement" for base in node.bases):
-                owner = ast.literal_eval(fields["__module__"]) if "__module__" in fields else module
-                records[f"{owner}.{node.name}"] = module
+                records[f"{module}.{node.name}"] = module
             if "signature_name" not in fields:
                 continue
             name = ast.literal_eval(fields["signature_name"])
-            aliases = ast.literal_eval(fields["signature_aliases"]) if "signature_aliases" in fields else ()
-            for key in (name, *aliases):
-                if key in signatures:
-                    raise ValueError(f"Duplicate portable name {key!r} in {module} and {signatures[key][0]}")
-                signatures[key] = (module, node.name)
+            if name in signatures:
+                raise ValueError(f"Duplicate portable name {name!r} in {module} and {signatures[name][0]}")
+            signatures[name] = (module, node.name)
     return signatures, records
 
 
-@cache
-def _reexports(module: str) -> dict[str, str]:
-    """Follow static imports through historical modules that combined unrelated APIs."""
-    path = ROOT.joinpath(*module.split(".")).with_suffix(".py")
-    return {
-        alias.name: node.module
-        for node in ast.parse(path.read_bytes()).body
-        if isinstance(node, ast.ImportFrom) and not node.level and node.module and node.module.startswith("pynbodyext.")
-        for alias in node.names
-        if alias.asname in (None, alias.name)
-    }
-
-
-def _facade(package: str, signatures: dict[str, tuple[str, str]], records: dict[str, str]) -> dict[str, str]:
-    """Use existing static exports as the authority for the public facade."""
+def _facade(package: str) -> dict[str, str]:
+    """Derive public lazy imports from the package's static type declarations."""
     path = PACKAGE.joinpath(*package.split("."), "__init__.py")
     names = {}
     parent = f"pynbodyext.{package}"
@@ -63,23 +47,14 @@ def _facade(package: str, signatures: dict[str, tuple[str, str]], records: dict[
         if not isinstance(block, ast.If) or ast.unparse(block.test) != "TYPE_CHECKING":
             continue
         for node in block.body:
-            if not isinstance(node, ast.ImportFrom) or node.level != 1:
+            if not isinstance(node, ast.ImportFrom):
                 continue
+            owner = resolve_name("." * node.level + (node.module or ""), parent)
             for alias in node.names:
-                name = alias.name
-                owner = f"{parent}.{node.module}" if node.module else parent
-                if package == "properties":
-                    if alias.asname == name:
-                        owner = f"{parent}.{name}"
-                    elif (entry := signatures.get(f"{parent}.{name}")) and entry[1] == name:
-                        owner = entry[0]
-                    elif f"{owner}.{name}" not in records:
-                        owner = _reexports(owner).get(name, owner)
-                    if name == "PropertyBase":
-                        owner = "pynbodyext.calculate.nodes.properties"
-                if not node.module:
-                    owner = f"{parent}.{name}"
-                names[name] = owner
+                name = alias.asname or alias.name
+                if name != alias.name:
+                    raise ValueError(f"Lazy export {name} must match its owner's name in {path}")
+                names[name] = owner if node.module else f"{owner}.{name}"
     return names
 
 
@@ -89,9 +64,12 @@ def render() -> str:
     for name, data in (
         ("SIGNATURES", signatures),
         ("RECORDS", records),
-        ("PROPERTIES", _facade("properties", signatures, records)),
-        ("CALCULATE", _facade("calculate", signatures, records)),
-        ("BINS", _facade("calculate.bins", signatures, records)),
+        ("PROPERTIES", _facade("properties")),
+        ("CALCULATE", _facade("calculate")),
+        ("BINS", _facade("calculate.bins")),
+        ("RUNTIME", _facade("calculate.runtime")),
+        ("STORE", _facade("calculate.store")),
+        ("VIZ", _facade("viz")),
     ):
         rows = [f"    {key!r}: {value!r}," for key, value in sorted(data.items())]
         blocks.append(f"{name} = {{\n" + "\n".join(rows) + "\n}")

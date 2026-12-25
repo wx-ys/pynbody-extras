@@ -1,0 +1,20 @@
+# 已测量数据的分析
+
+[English](README.md) · [包导航](../README.zh-CN.md) · [维护指引](AGENTS.zh-CN.md) · [测量索引](../properties/README.zh-CN.md)
+
+这些函数接受星表列、研究结果和已测量的数组。可以直接导入，也可以使用测量索引里的公开入口。
+
+```python
+from pynbodyext.analysis.catalogues.population import conditional_percentiles
+
+sample = conditional_percentiles([9.1, 9.6, 10.3], [1.0, 2.0, 3.0], [9, 10, 11], percentiles=[50])
+assert sample.counts.tolist() == [2, 1]
+```
+
+| 输入 | 相关模块 |
+| --- | --- |
+| 星表列 | [匹配](catalogues/matching.py)、[样本统计](catalogues/population.py)和[聚类](catalogues/clustering.py) |
+| 快照或研究表 | [粒子轨迹](histories/trajectories.py)、[质量组装](histories/assembly.py)和[事件窗口](histories/windows.py) |
+| 投影结果 | [速度矩](kinematics.py)、[等光度线](photometry.py)、[谱线轮廓](line_profiles.py)和[光锥](lightcone.py) |
+
+粒子测量和依赖上游结果的计算器见[扩展](../extensions/README.zh-CN.md)。读写测量字段见[数据产品](../products/README.zh-CN.md)。

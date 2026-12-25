@@ -33,3 +33,10 @@
 新增导入前阅读[分层契约](../tests/test_package_layers_contract.py)。
 对比 `python tests/import_graph.py --eager --cycles` 和 `python tests/import_graph.py --cycles`，
 区分启动导入和延迟导入。更新导航后运行 `python -m pytest tests/test_package_guides.py`。
+
+## 源码归属
+
+[数值内核](kernels/AGENTS.zh-CN.md)处理输入值，[数据产品](products/AGENTS.zh-CN.md)负责数据格式和读写，
+[分析函数](analysis/AGENTS.zh-CN.md)组合星表、历史序列与测量结果。
+[宿主声明](_wiring.py)列出可信协议，[自动发现](_assembly.py)在首次使用时加载宿主扩展。
+独立计算器显式导入。详见 [ADR-067](../docs/adr/0067-framework-boundaries.zh-CN.md)。

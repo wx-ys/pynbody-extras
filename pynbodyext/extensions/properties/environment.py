@@ -8,8 +8,8 @@ from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
-from pynbodyext.extensions._shared.environment import _density_from_positions, _positive, _validate_neighbours
-from pynbodyext.extensions._shared.neighbourhood import minimum_image
+from pynbodyext.kernels.environment import _AMBIENT, _density_from_positions, _positive, _validate_neighbours
+from pynbodyext.kernels.neighbourhood import minimum_image
 from pynbodyext.util._particle_fields import gas_scalar
 
 __all__ = ["NeighbourDensity", "CenterOffset", "SatelliteEnvironment"]
@@ -123,7 +123,7 @@ class CenterOffset(PropertyBase[dict[str, Any]]):
     densities equal, x velocities +3 and -3 km/s and IDs consecutive.
 
     >>> from pynbodyext.properties import CenterOffset
-    >>> result = CenterOffset(reference=(1., 0., 0.), scale=2.)(gas)
+    >>> result = CenterOffset(reference=(1.0, 0.0, 0.0), scale=2.0)(gas)
     >>> assert float(result["normalized_distance"]) == 0.5
     """
 
@@ -160,16 +160,6 @@ class CenterOffset(PropertyBase[dict[str, Any]]):
         if params.scale is not None:
             result["normalized_distance"] = SimArray(distance / _positive(params.scale, "scale"), "1")
         return result
-
-
-_AMBIENT = {
-    "density": "g cm^-3",
-    "temperature": "K",
-    "gas_velocity": "km s^-1",
-    "relative_velocity": "km s^-1",
-    "relative_speed": "km s^-1",
-    "ram_pressure": "dyn cm^-2",
-}
 
 
 @PropertyBase.dataclass
@@ -222,7 +212,7 @@ class SatelliteEnvironment(PropertyBase[dict[str, Any]]):
     densities equal, x velocities +3 and -3 km/s and IDs consecutive.
 
     >>> from pynbodyext.properties import SatelliteEnvironment
-    >>> sample = SatelliteEnvironment(2.)(gas)
+    >>> sample = SatelliteEnvironment(2.0)(gas)
     >>> assert sample["count"] == 2 and float(sample["gas_velocity"][0]) == -1
     """
 

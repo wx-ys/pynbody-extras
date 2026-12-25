@@ -8,7 +8,6 @@ import numpy as np  # noqa: TC002 - public result annotations
 from pynbody.array import SimArray  # noqa: TC002 - public result annotations
 
 from pynbodyext import _assembly
-from pynbodyext.calculate.bins._groups import query_aliases
 from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.nodes.post import BoundPost  # noqa: TC001 - public shortcut annotation
 from pynbodyext.calculate.store.measurements import Measurement
@@ -129,23 +128,3 @@ def projected_kinematics(
     if isinstance(selected, CalculatorBase):
         return operation(selected)
     return operation.apply(selected)
-
-
-if TYPE_CHECKING:
-    from pynbodyext.extensions.bin_derived.kinematics import (
-        KinematicsQueries as KinematicsQueries,
-        kinematics as kinematics,
-        register as register,
-    )
-
-_query, _query_names = query_aliases(globals(), "kinematics", ("KinematicsQueries", "kinematics"))
-
-
-def __getattr__(name: str) -> Any:
-    if name == "KinematicsPost":
-        return _post_type()
-    return _query(name)
-
-
-def __dir__() -> list[str]:
-    return sorted([*_query_names(), "KinematicsPost"])

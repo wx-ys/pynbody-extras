@@ -184,18 +184,18 @@ def test_short_scratch_io_never_publishes_grid(tmp_path, monkeypatch, operation)
     assert scratch.closed and not list(tmp_path.iterdir())
 
 
-def test_grid_writer_delegates_the_field_format_to_properties():
+def test_grid_writer_delegates_the_field_format_to_products():
     from import_graph import runtime_imports
 
     imports = runtime_imports(Path(grid_io.__file__), grid_io.__package__)
-    assert {name for name in imports if name.startswith("pynbodyext.properties")} == {
-        "pynbodyext.properties._field_blocks"
+    assert {name for name in imports if name.startswith(("pynbodyext.properties","pynbodyext.products"))} == {
+        "pynbodyext.products._field_blocks"
     }
 
 
 @pytest.mark.parametrize("fault", ["missing", "extra", "region", "fields", "shape"])
 def test_invalid_field_stream_never_marks_a_product_complete(tmp_path, fault):
-    from pynbodyext.properties._field_blocks import write_field_blocks
+    from pynbodyext.products._field_blocks import write_field_blocks
 
     def blocks(size):
         assert size == (1, 2, 1)

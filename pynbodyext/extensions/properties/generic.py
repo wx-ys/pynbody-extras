@@ -435,13 +435,11 @@ class PatternSpeed(PropertyBase[SimArray]):
     --------
     For a face-on stellar sample ``sim``, request a common physical unit.
 
-    >>> from pynbodyext.properties.generic import PatternSpeed
+    >>> from pynbodyext.extensions.properties.generic import PatternSpeed
     >>> omega = PatternSpeed().run(sim).value.in_units("km s^-1 kpc^-1")
     >>> omega.shape
     ()
     """
-
-    __source_module__ = __name__
 
     def calculate(self, sim: SimSnap, params: Any = None) -> SimArray:
         """Differentiate the planar second moments to obtain the instantaneous principal-axis rotation rate."""
@@ -456,7 +454,3 @@ class PatternSpeed(PropertyBase[SimArray]):
         omega_Iz = 1 / 2 * (I_minus * d_Ixy - d_I_minus * Ixy) / (I_minus * I_minus + Ixy * Ixy)
         omega_Iz.sim = sim.ancestor
         return omega_Iz
-
-
-# PatternSpeed historically uses its module path, without a portable signature_name.
-PatternSpeed.__module__ = "pynbodyext.properties.generic"

@@ -9,7 +9,7 @@ from pynbody.array import SimArray
 from pynbodyext.calculate import Bin1D, CalculatorBase, Pipeline
 from pynbodyext.calculate.store.base import InMemoryResultStore, ValueCodec
 from pynbodyext.filters import FamilyFilter
-from pynbodyext.properties.star_formation import StarFormationHistory, StarFormationLaw, StarFormationRate
+from pynbodyext.properties import StarFormationHistory, StarFormationLaw, StarFormationRate
 from pynbodyext.transforms import ShiftPosTo
 
 

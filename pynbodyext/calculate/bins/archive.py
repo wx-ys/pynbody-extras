@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any, cast
 import numpy as np
 from pynbody.array import SimArray
 
-from pynbodyext.calculate.interfaces import register_node_factory
+from pynbodyext.calculate.interfaces import _register_builtin_factory
 from pynbodyext.calculate.nodes.post import BoundPost, Post
 from pynbodyext.calculate.store.codec import BinValue, ValueCodec
 from pynbodyext.util.arrays import grid_context, unit_label_for_storage
@@ -90,7 +90,7 @@ def _encode_field(field: BinsArray) -> dict[str, Any]:
     return encode_bins(grid.axes, {"field": field}, (), grid_context(grid))
 
 
-register_node_factory("encode_field", _encode_field)
+_register_builtin_factory("encode_field", _encode_field)
 
 
 def bin_summaries(payload: dict[str, Any]) -> list[dict[str, Any]]:
@@ -318,4 +318,4 @@ def select_columns(source: Any, keys: Iterable[str | BinQuery[Any]]) -> BoundPos
     return AsColumns(tuple(encode_key(key) for key in items))(source._with_queries(items))
 
 
-register_node_factory("saved_bins", SavedBins._from_payload)
+_register_builtin_factory("saved_bins", SavedBins._from_payload)

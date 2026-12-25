@@ -94,6 +94,8 @@ class VoronoiData(Measurement):
     >>> assert np.isclose(temp.data[0, 0], (1 * 1 + 3 * 9) / 4)
     """
 
+    _visual_product = "voronoi"
+
     sites: SimArray
     boxsize: SimArray | None
 

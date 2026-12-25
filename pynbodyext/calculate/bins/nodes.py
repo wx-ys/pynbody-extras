@@ -597,7 +597,7 @@ class Bin1D(_BinNodeBase[Field1D]):
     >>> np.testing.assert_array_equal(fixed["count"](sim), bins["count"])
     """
 
-    signature_name = "pynbodyext.core.calculate.Bin1D"
+    signature_name = "pynbodyext.calculate.Bin1D"
 
     # Editors outside this project do not load the calculator Param plugin.
     if TYPE_CHECKING:
@@ -701,7 +701,7 @@ class BinND(_BinNodeBase[_FieldT]):
     >>> np.testing.assert_allclose((x @ y)["mass.sum"](sim), [[4], [5]])
     """
 
-    signature_name = "pynbodyext.core.calculate.BinND"
+    signature_name = "pynbodyext.calculate.BinND"
 
     axes_specs: tuple[Bin1D, ...]
 

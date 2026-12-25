@@ -8,10 +8,9 @@ import numpy as np
 from pynbody import units
 from pynbody.array import SimArray
 
-from pynbodyext.calculate.bins._values import _array, _reject_masked, _unit
+from pynbodyext.kernels.grids import _read
+from pynbodyext.kernels.values import _array, _reject_masked, _unit
 from pynbodyext.util.arrays import _id_array
-
-from ._deposition import _read
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

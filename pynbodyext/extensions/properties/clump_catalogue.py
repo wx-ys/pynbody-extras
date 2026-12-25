@@ -11,9 +11,9 @@ from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params import RuntimeValueResolver, resolve_value_for
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
-from pynbodyext.extensions._shared.clump_catalogue import _catalogue
 from pynbodyext.extensions._shared.contracts import is_measurement
-from pynbodyext.extensions._shared.neighbourhood import coordinates
+from pynbodyext.kernels.clump_catalogue import _catalogue
+from pynbodyext.kernels.neighbourhood import coordinates
 from pynbodyext.util._particle_fields import _physical, gas_scalar
 
 __all__ = ["ClumpCatalogue"]

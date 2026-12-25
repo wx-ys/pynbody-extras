@@ -8,9 +8,9 @@ from pynbody.units import UnitsException
 
 from pynbodyext.calculate import Bin1D, CalculatorBase, Pipeline
 from pynbodyext.calculate.store.base import ValueCodec
-from pynbodyext.properties.fields import ParticleDeposit
-from pynbodyext.properties.velocity_spectrum import (
+from pynbodyext.properties import (
     DensityVelocitySpectrum,
+    ParticleDeposit,
     density_velocity_spectrum,
     velocity_spectrum,
 )

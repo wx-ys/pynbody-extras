@@ -542,9 +542,9 @@ def test_a_quantile_then_a_kernel_sum_still_works() -> None:
 def test_the_compiled_pair_builder_matches_the_numpy_one() -> None:
     """The C++ kernel is an optimisation of the fallback, not a second definition."""
     from pynbodyext.calculate.bins._sph.geometry import images, slab_grid
+    from pynbodyext.kernels.grids import kernel_weights
     from pynbodyext.calculate.bins._sph.scatter import (
         kernel_table,
-        kernel_weights,
         native_pair_builder,
         scatter_pairs,
     )

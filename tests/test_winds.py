@@ -7,8 +7,7 @@ from pynbody.array import SimArray
 from pynbody.units import UnitsException
 
 from pynbodyext.calculate import CalculatorBase
-from pynbodyext.properties.flows import RadialTransport
-from pynbodyext.properties.winds import WindProfile
+from pynbodyext.properties import RadialTransport, WindProfile
 
 
 @pytest.fixture

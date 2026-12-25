@@ -8,7 +8,7 @@ from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.calculate import CalculatorBase, InMemoryResultStore
-from pynbodyext.properties.unbinding import IterativeUnbinding
+from pynbodyext.properties import IterativeUnbinding
 
 G = units.G.in_units("kpc km^2 s^-2 Msol^-1")
 

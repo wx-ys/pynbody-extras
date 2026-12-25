@@ -14,7 +14,7 @@ from pynbodyext.calculate.params.fields import (
     record_init_value,
 )
 from pynbodyext.extensions._shared.magnetism import _GAUSS
-from pynbodyext.extensions._shared.surfaces import _face_samples, _signed_flux
+from pynbodyext.kernels.surfaces import _face_samples, _signed_flux
 from pynbodyext.util.arrays import lengths_in_kpc as _lengths
 
 __all__ = [

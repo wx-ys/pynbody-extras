@@ -12,7 +12,7 @@
 | Host protocols | [Profiles](profiles.py), [images](images.py) and [volumes](volumes.py) define typed plans and data contracts. [Field2D](arrays.py) and [MapJob](nodes.py) expose field operations. | [Postprocessing](../../../tests/test_composable_measurements.py) |
 | Value conversions and shared column identities | [Adapters](_adapters/) connect selected fields to their target hosts and preserve recorded settings. | [Host isolation](../../../tests/test_post_host_boundaries.py) |
 | Pixel edges and areas for live and saved fields | [_projection.py](_projection.py) | [Ownership](../../../tests/test_scientific_layout.py) |
-| Scientific kernels | [_measurements/](_measurements/) supplies calculations to [science.py](science.py) and property calculators | [Radial fields](../../../tests/test_bin_radial_science.py) |
+| Scientific kernels | [Kernels](../../kernels/AGENTS.md) receive values. [Adapters](_adapters/) handle grid selection and host methods | [Radial fields](../../../tests/test_bin_radial_science.py) |
 | SPH geometry, scatter and renderer integration | [_sph/geometry.py](_sph/geometry.py), [scatter.py](_sph/scatter.py), [upstream.py](_sph/upstream.py) | [Execution](../../../tests/test_sph_execution.py) |
 
 ## Adding a measurement

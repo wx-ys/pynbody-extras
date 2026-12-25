@@ -122,7 +122,10 @@ def test_existing_factory_qualifications_and_runtime_types_are_preserved():
 
     factories = dict(inspect.getmembers(science.ScienceQueries, inspect.isfunction))
     queries = Bin1D("rxy").queries
-    assert factories["fourier"] is science.fourier is queries.fourier
+    from pynbodyext.extensions.bin_derived import radial
+
+    assert not hasattr(science, "fourier")
+    assert factories["fourier"] is radial.fourier is queries.fourier
     assert get_type_hints(queries.fourier)["return"] is type(queries.fourier())
     assert set("fourier rotation_curve spin abundance jeans free_fall deposit extrema".split()) <= factories.keys()
 
@@ -156,14 +159,16 @@ assert query_factory(late_example) is late_example
     )
 
 
-def test_legacy_scientific_columns_are_discovered_without_changing_string_recipes():
+def test_particle_scientific_columns_are_discovered_without_changing_string_recipes():
     from pynbodyext.calculate.bins.builtins import basic
+    from pynbodyext.extensions.bin_derived import particle_fields
     from pynbodyext.calculate.bins.extensions import encode_key
     from pynbodyext.calculate.bins.registries import DEFAULT_REGISTRY
 
     for name, original in (("vcirc", "_vcirc"), ("gas_fraction", "gas_fraction")):
         field = DEFAULT_REGISTRY.definition(name)
         assert field.func.__module__.startswith("pynbodyext.extensions.bin_derived.")
-        assert field.func is getattr(basic, original)
+        assert field.func is getattr(particle_fields, original)
+        assert not hasattr(basic, original)
         assert field.version == 0
         assert encode_key(name) == name

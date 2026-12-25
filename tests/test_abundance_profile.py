@@ -11,8 +11,7 @@ from pynbody.units import UnitsException
 from pynbodyext.calculate import Bin1D, CalculatorBase, Pipeline
 from pynbodyext.calculate.store.base import ValueCodec
 from pynbodyext.filters import FamilyFilter
-from pynbodyext.properties import RadialTransport
-from pynbodyext.properties.abundance import AbundanceProfile
+from pynbodyext.properties import AbundanceProfile, RadialTransport
 from pynbodyext.transforms import ShiftVelTo
 
 

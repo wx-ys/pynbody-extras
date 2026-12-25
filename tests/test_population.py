@@ -10,8 +10,8 @@ from test_database import write_snapshot
 
 from pynbodyext import Database, StudyTable
 from pynbodyext.calculate import Bin1D
-from pynbodyext.properties import ParamSum
-from pynbodyext.properties.population import (
+from pynbodyext.properties import (
+    ParamSum,
     conditional_percentiles,
     mass_function,
     stack_profiles,

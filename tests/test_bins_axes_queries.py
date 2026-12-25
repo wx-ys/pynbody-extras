@@ -34,6 +34,7 @@ def test_consolidated_members_removed() -> None:
 def test_axes_is_a_single_accessor() -> None:
     bins = _bins()
     assert isinstance(bins.axes, BinAxisAccessor)
+    assert not hasattr(bins.axes, "set_axis_measure_type")
     assert len(bins.axes) == 1
     assert [ax.alias for ax in bins.axes] == ["r"]
     assert bins.axes.r is bins.axes["r"] is bins.axes[0]

@@ -5,7 +5,7 @@ import pynbody
 import pytest
 from pynbody.array import SimArray
 
-from pynbodyext.properties.neighbours import neighbour_environment
+from pynbodyext.properties import neighbour_environment
 
 
 def test_wrap_self_coincident_distinct_id_equal_mass_and_units():

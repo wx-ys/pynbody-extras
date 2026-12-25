@@ -7,8 +7,7 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate import CalculatorBase, InMemoryResultStore, Pipeline
 from pynbodyext.filters import FamilyFilter
-from pynbodyext.properties import ParamSum, RadialTransport
-from pynbodyext.properties.flows import MassLoading, PlanarTransport
+from pynbodyext.properties import MassLoading, ParamSum, PlanarTransport, RadialTransport
 from pynbodyext.transforms import ShiftVelTo
 
 

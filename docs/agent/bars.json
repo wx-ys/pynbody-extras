@@ -61,7 +61,7 @@
       "check": "Inspect detected, reason and finite pattern_speed (km/s/kpc). Errors condition on the selected window. A fixed region bypasses detection."
     },
     "tensor": {
-      "entry": "pynbodyext.properties.generic.PatternSpeed",
+      "entry": "pynbodyext.extensions.properties.generic.PatternSpeed",
       "anchor": "inertia",
       "calls": {"inertia": "PatternSpeed()(sim.star)"},
       "check": "Check the planar quadrupole and rate for degeneracy. This scalar gives no bar detection."

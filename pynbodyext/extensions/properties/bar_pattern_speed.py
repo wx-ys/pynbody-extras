@@ -14,10 +14,10 @@ import numpy as np
 from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
-from pynbodyext.calculate.bins._measurements._dynamics import _project
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param, record_init_value
 from pynbodyext.calculate.store.measurements import Measurement
+from pynbodyext.kernels.dynamics import _project
 from pynbodyext.util._integers import check_integer
 from pynbodyext.util._particle_fields import _physical, _real_scalar, gas_scalar
 
@@ -83,11 +83,6 @@ class DehnenResult(Measurement):
     'fixed'
     >>> uncertainty = result.pattern_speed_error if result.detected else None
     """
-
-    # Measurement.restore keys use the historical path, including before facade import.
-    __source_module__ = __name__
-
-    __module__ = "pynbodyext.properties.bar_pattern_speed"
 
     detected: bool
     method: str

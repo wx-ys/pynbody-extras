@@ -9,9 +9,9 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate import Bin1D, CalculatorBase, Pipeline
 from pynbodyext.calculate.store.base import ValueCodec
-from pynbodyext.properties.bin_statistics import ConditionalDistribution
-from pynbodyext.properties.particle_chunks import (
+from pynbodyext.properties import (
     ChunkedProfile,
+    ConditionalDistribution,
     chunked_profile,
     iter_hdf5_particles,
     iter_particle_chunks,

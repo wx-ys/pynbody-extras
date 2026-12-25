@@ -7,8 +7,7 @@ from pynbody.halo.number_array import HaloNumberCatalogue
 from test_database import write_snapshot
 
 from pynbodyext import Database, StudyTable
-from pynbodyext.properties import ParamSum
-from pynbodyext.properties.matching import match_controls, stratified_sample
+from pynbodyext.properties import ParamSum, match_controls, stratified_sample
 
 
 def test_draws_include_final_edge_exclude_missing_and_restore_population():

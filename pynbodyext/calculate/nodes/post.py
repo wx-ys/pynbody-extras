@@ -115,7 +115,12 @@ class Post(Generic[In, Out], ABC):
     ) -> None:
         super().__init_subclass__(**kwargs)
         if _host:
-            if cls.family in _HOSTS or not getattr(cls.process, "__isabstractmethod__", False):
+            # A failed import can leave an old declaration behind. Only its
+            # own module may install this host again when the import retries.
+            previous_host = _HOSTS.get(cls.family)
+            if (previous_host and not same_declaration(previous_host, cls)) or not getattr(
+                cls.process, "__isabstractmethod__", False
+            ):
                 raise TypeError(f"Expected one abstract Post host for {cls.family!r}")
             _HOSTS[cls.family] = cls
         if getattr(cls.process, "__isabstractmethod__", False):

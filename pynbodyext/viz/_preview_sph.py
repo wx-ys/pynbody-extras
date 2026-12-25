@@ -7,8 +7,9 @@ import numpy as np
 from pynbody.sph.kernels import CubicSplineKernel
 
 from pynbodyext.calculate.bins._sph.geometry import SlabGrid
-from pynbodyext.calculate.bins._sph.scatter import kernel_table, kernel_weights, scatter_pairs
+from pynbodyext.calculate.bins._sph.scatter import kernel_table, scatter_pairs
 from pynbodyext.imaging.volume import Camera
+from pynbodyext.kernels.grids import kernel_weights
 from pynbodyext.util.arrays import lengths_in_kpc, scalar_in_units
 
 from . import _gpu

@@ -5,7 +5,7 @@ from typing import Any
 from pynbodyext.calculate.nodes.base import CalculatorBase  # noqa: F401 - inherited source annotation
 from pynbodyext.calculate.nodes.postprocessors import PostprocessorBase
 from pynbodyext.calculate.params.fields import Param  # noqa: F401 - inherited source annotation
-from pynbodyext.extensions._shared.clump_catalogue import grid_clump_catalogue
+from pynbodyext.kernels.clump_catalogue import grid_clump_catalogue
 
 __all__ = ["GridClumpCatalogue"]
 

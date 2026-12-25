@@ -5,10 +5,15 @@ import pynbody
 import pytest
 
 from pynbodyext.calculate import Bin1D, CalculatorBase
-from pynbodyext.properties import EllipsoidProfile, FourierModes, IterativeUnbinding, SelfBinding
-from pynbodyext.properties.bin_statistics import conditional_distribution
-from pynbodyext.properties.environment import neighbour_density
-from pynbodyext.properties.matching import stratified_sample
+from pynbodyext.properties import (
+    EllipsoidProfile,
+    FourierModes,
+    IterativeUnbinding,
+    SelfBinding,
+    conditional_distribution,
+    neighbour_density,
+    stratified_sample,
+)
 
 
 def _radial():

@@ -138,10 +138,11 @@ def test_full_json_carries_the_flags_and_round_trips() -> None:
     assert again.hash == sig.hash
 
 
-def test_a_v1_signature_text_is_still_readable() -> None:
+def test_unsupported_signature_schema_does_not_rebuild() -> None:
     payload = MassSum().to_signature().payload
     old = json.dumps({"schema": "pynbodyext.calculator.signature/v1", "payload": payload})
-    assert calculator_from_signature(old).to_signature().payload == payload
+    with pytest.raises(ValueError, match="unsupported calculator signature schema"):
+        calculator_from_signature(old)
 
 
 # ---------------------------------------------------------------------------
@@ -331,6 +332,9 @@ def test_legacy_signed_and_compact_opaque_payloads_cannot_enter_a_persistent_sto
     sig.pop("unstable_paths")
     if schema:
         sig["schema"] = schema
+        with pytest.raises(ValueError, match="unsupported calculator signature schema"):
+            CalculatorSignature.from_json(json.dumps(sig))
+        return
     legacy = CalculatorSignature.from_json(json.dumps(sig))
     with pytest.raises(UnstableSignatureError):
         _PersistentMemoryStore().store(_result(calc), sim_signature=("sim", "a"), calculator_signature=legacy)
@@ -511,15 +515,18 @@ def test_inherited_pipeline_keeps_extra_dependencies_and_output_instability():
     assert not opaque.to_signature().stable and not opaque.to_signature().constructible
 
 
-def test_pipeline_recovers_an_old_pickled_outputs_attribute():
+def test_pipeline_pickle_uses_current_output_layout_and_preserves_order():
     pipeline = Pipeline({"z": TempMean(), "a": MassSum()})
-    state = vars(pipeline)
-    state["outputs"] = dict(pipeline.outputs)
-    state.pop("_outputs", None)
-    state["_signature_cache"] = MassSum().to_signature()
+    expected = pipeline.to_signature().hash
     rebuilt = pickle.loads(pickle.dumps(pipeline))
     assert list(rebuilt.outputs) == ["z", "a"]
-    assert rebuilt.to_signature().hash == Pipeline(rebuilt.outputs).to_signature().hash
+    assert rebuilt.to_signature().hash == expected
+
+    state = vars(pipeline)
+    state["outputs"] = state.pop("_outputs")
+    retired = pickle.loads(pickle.dumps(pipeline))
+    with pytest.raises(AttributeError):
+        _ = retired.outputs
 
 
 def test_compact_stability_checks_encoded_slots_and_leaves_user_parameter_names_alone():
