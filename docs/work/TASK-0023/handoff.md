@@ -31,3 +31,7 @@
 - Ran the Makefile equivalents in the uv-managed environment. Distribution metadata and lock, Ruff, mypy on 483 source files, the independent typing fixture without the plugin, documentation checks and release catalogue freshness passed.
 - A clean fast run passed 7,383 with 71 deselected. The first full run passed 7,454. Added a factory annotation regression and finished the guide and compatibility checks. The final unfiltered run passed 7,455 in 428.17 seconds with no skips, including data-backed cases, native code, SQLite and a temporary loopback PostgreSQL server. Each server was shut down after its run.
 - Commands used `python -m pytest -m "not data and not slow"` and `python -m pytest -q -rs --durations=8 --tb=short`. The 13 warnings cover the SQLite WAL advisory, an empty particle selection and the upstream angular momentum API deprecation.
+
+## 2026-12-25 — Completion in [PR #142](https://github.com/wx-ys/pynbody-extras/pull/142)
+
+Implementation commit 5333984 passed the recorded checks. The closing commit records the PR, task status and regenerated work index. Future providers can follow the [eight host directories](../../../pynbodyext/extensions/README.md) and their focused tests.
