@@ -1,6 +1,6 @@
 # TASK-0022 · Unify recipe identity, query preparation and numerical rules
 
-[简体中文](zh-CN.md) · [ADR-064](../../adr/0064-recipe-snapshots.md) · [Evidence](handoff.md)
+[简体中文](zh-CN.md) · [PR #141](https://github.com/wx-ys/pynbody-extras/pull/141) · [ADR-064](../../adr/0064-recipe-snapshots.md) · [Evidence](handoff.md)
 
 ## Reproduction
 
@@ -8,10 +8,10 @@ In 604608e, editing a dictionary exported by a mass calculator could redirect a 
 
 ## Acceptance criteria
 
-- [ ] P0. Isolate signature data, include transform settings, preserve masks and physical conversions and make finite unweighted percentiles safe.
-- [ ] P1. Share the preparation of derived fields, statistics and calculator signatures within each operation. Keep replay, plug-ins and live mutation checks.
-- [ ] P2. Reuse prepared database objects, recipe keys, panel conversions and component checks within their valid lifetime. Keep transaction and callback boundaries.
-- [ ] P3. Remove redundant execution paths and forwarding. Measure production changes, complexity and invocation counts. Check public exports, bilingual guides, historical data and the complete Windows suite.
+- [x] P0. Isolate signature data, include transform settings, preserve masks and physical conversions and make finite unweighted percentiles safe.
+- [x] P1. Share the preparation of derived fields, statistics and calculator signatures within each operation. Keep replay, plug-ins and live mutation checks.
+- [x] P2. Reuse prepared database objects, recipe keys, panel conversions and component checks within their valid lifetime. Keep transaction and callback boundaries.
+- [x] P3. Remove redundant execution paths and forwarding. Measure production changes, complexity and invocation counts. Check public exports, bilingual guides, historical data and the complete Windows suite.
 
 ## Measurements against 604608e
 
@@ -45,3 +45,9 @@ Branch counts changed little. The largest gain is avoiding repeated traversal. T
 | Three vector components, alignment checks | 4 | 3 |
 
 Each diamond level contains two derived fields that depend on the preceding pair, starting from `mass.sum`. The cached lookup validates the requested version and settings. Replacing a dependency invalidates results, including on an existing SPH view. Repeated per-bin callbacks can change live inputs, so the next invocation checks again. SQL counts come from SQLAlchemy events on temporary SQLite data. The refresh and automatic cases still use 81 and 50 transactions respectively. No timing or PostgreSQL speedup is implied.
+
+## Outcome
+
+The signature and the result key now describe the same computation. Edit a detached `as_dict()` copy and build a new transform for a different aperture. Existing physical quantities are converted to compatible target units. Bare inputs can still receive labels. Suspect historical measurements should be recomputed from the original input. No archive was rewritten.
+
+All 1,438 export paths resolved. Parameter names, kinds and defaults were unchanged on 1,371 inspectable callable paths and 1,760 methods or property getters. Nine historical recipes retained both JSON forms and their hashes. Independent checks covered 192 percentile results and 4,000 particles in 40 image pixels. On Windows, 7,317 fast tests and 7,407 full tests passed, including the data, native, SQLite and PostgreSQL cases in the full run. See the [verification record](handoff.md) for the 13 warnings and platform limits.

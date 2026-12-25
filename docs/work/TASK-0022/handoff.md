@@ -27,3 +27,7 @@
 - The 13 warnings cover the SQLite WAL advisory, an empty selection and an upstream angular momentum deprecation. No other operating systems were tested. No user data were rewritten.
 - Distribution metadata, uv lock, Ruff, both mypy modes, paired documentation, the refreshed disclosure catalogue and staged whitespace passed. A separate check of 1,760 methods and property getters also found no parameter name, kind or default changes.
 - Commands used the project uv environment with no dependency sync. Ran the Makefile checks individually, then checked the final suites with `python -m pytest -q --tb=short -m "not data and not slow"` and `python -m pytest -q --tb=short --durations=10`.
+
+## 2026-12-25 — Completion in [PR #141](https://github.com/wx-ys/pynbody-extras/pull/141)
+
+Implementation commit 4b5bef2 passed both Windows suites and the repository checks. The closing commit updates only the paired specifications, task metadata, handoff and generated index. Keep the original input when reviewing a suspect archived result.
