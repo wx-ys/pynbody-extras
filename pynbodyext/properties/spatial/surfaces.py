@@ -11,7 +11,7 @@ from pynbody.array import SimArray
 from scipy import ndimage
 
 from pynbodyext.calculate import PostprocessorBase
-from pynbodyext.properties._axes import freeze_axis
+from pynbodyext.calculate.nodes._sequences import freeze_axis
 from pynbodyext.properties.fields import _lengths, sample_grid
 from pynbodyext.util._integers import check_integer
 from pynbodyext.util.arrays import increasing_edges as _boundaries, scalar_in_units as _scalar

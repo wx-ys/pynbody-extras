@@ -1,4 +1,4 @@
-"""Legacy bin columns registered through the public derived hook."""
+"""Structural bin columns registered through the public derived hook."""
 
 from __future__ import annotations
 
@@ -8,22 +8,10 @@ import numpy as np
 
 from pynbodyext.calculate.bins.registries import DEFAULT_REGISTRY
 from pynbodyext.calculate.bins.result import BinNDResult
-from pynbodyext.util.arrays import get_array
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
-
     from pynbodyext.calculate.bins.model import BinResultModel
-
-
-def _has_family(name: str) -> Callable[[Any], bool]:
-    def condition(bins: Any) -> bool:
-        try:
-            return any(getattr(family, "name", str(family)) == name for family in bins.families())
-        except Exception:
-            return False
-
-    return condition
+    from pynbodyext.extensions.bin_derived.legacy import _vcirc as _vcirc, gas_fraction as gas_fraction
 
 
 @BinNDResult.register_derived("measure", scope="geometry")
@@ -45,88 +33,6 @@ def _count(bins: BinNDResult) -> np.ndarray:
     if not valid_mask.any():
         return np.zeros(bins.nbins, dtype=int)
     return np.bincount(bins.particle_bin[valid_mask], minlength=bins.nbins).astype(int)
-
-
-@DEFAULT_REGISTRY.register_derived("vcirc", ndim=1, axes=("r", "rxy"))
-def _vcirc(bins: BinNDResult) -> np.ndarray:
-    """Per-bin circular velocity from the gravitational field.
-
-    Available on 1-D radial (``r`` / ``rxy``) profiles only.  For each bin
-    radius ``R`` the magnitude of the gravitational acceleration is evaluated
-    at a set of points on the mid-plane circle of radius ``R`` (averaging a few
-    azimuthal samples so a lumpy distribution does not bias one azimuth), then
-    ``sqrt(<|a|> * R)`` is returned.
-
-    The acceleration is computed by the gravity backend (``tree`` by default)
-    from ``sim['pos']``, ``sim['mass']`` and ``sim['smooth']`` — i.e. the
-    particles of :attr:`~BinNDResult.sim`.  For a spherically symmetric mass
-    distribution this equals ``sqrt(G * M_enc(<R) / R)``, the classic
-    circular (rotation) velocity.
-
-    Returns a :class:`pynbody.array.SimArray` in ``km s**-1``.
-
-    Raises
-    ------
-    ImportError
-        If the compiled ``pynbodyext._native`` extension (the gravity backend)
-        is not available.  ``vcirc`` stays listed on radial profiles so it can
-        be discovered; calling it without the extension names what is missing.
-    """
-    from pynbody.array import SimArray
-
-    from pynbodyext.util import deps
-
-    # Read the flag at call time (not import time) so tests can monkeypatch it.
-    if not deps.GRAVITY_NATIVE_AVAILABLE:
-        raise ImportError(
-            "bins['vcirc'] needs the compiled pynbodyext._native extension (the gravity backend). "
-            + deps.native_unavailable_reason(),
-            name=deps.NATIVE_MODULE,
-        ) from deps.native_import_error()
-
-    from pynbodyext.gravity import KernelKind, calculate_acceleration
-
-    sim = bins.sim
-    centers = bins.centers
-
-    # Bin-center radii as a unit-bearing array (kpc for a physical r/rxy
-    # profile).  Keep the axis units if present so the kpc→km conversion is
-    # exact; otherwise fall back to the snapshot's position units.
-    if isinstance(centers, SimArray):
-        radii_arr = centers
-        radii = np.asarray(centers)
-    else:
-        radii = np.asarray(centers)
-        radii_arr = SimArray(radii, units=sim["pos"].units)
-
-    # Sample the mid-plane circle at each bin radius.
-    n_azimuth = 8
-    angles = np.linspace(0.0, 2.0 * np.pi, n_azimuth, endpoint=False)
-    rr = np.repeat(radii, n_azimuth)
-    aa = np.tile(angles, radii.size)
-    points = np.zeros((rr.size, 3), dtype=float)
-    points[:, 0] = rr * np.cos(aa)
-    points[:, 1] = rr * np.sin(aa)
-
-    softening = get_array(sim, "smooth")
-    # A softening kernel must accompany any softening length (KernelKind.No is
-    # only valid with no softenings).  Plummer with eps=0 reduces to Newtonian,
-    # so it is exact whenever sim['smooth'] is present.
-    kernel = KernelKind.Plummer if softening is not None else KernelKind.No
-    acc = calculate_acceleration(sim, positions=points, softening=softening, method="tree", kernel=kernel, theta=0.7)
-    # |a| in km s**-2, averaged over the azimuthal samples at each radius.
-    acc_mag = np.linalg.norm(np.asarray(acc), axis=1)
-    mean_a = acc_mag.reshape(radii.size, n_azimuth).mean(axis=1)
-
-    # vcirc = sqrt(|a| * R): a is km/s**2, so R must be in km for the product
-    # to yield km**2/s**2 (and sqrt → km/s).
-    R_km = np.asarray(radii_arr.in_units("km"))
-    with np.errstate(divide="ignore", invalid="ignore"):
-        vcirc = np.sqrt(mean_a * R_km)
-
-    out = SimArray(vcirc, units="km s**-1")
-    out.sim = sim
-    return out
 
 
 @DEFAULT_REGISTRY.register_derived("density", allow_sph=True, requires=("mass.sum", "measure"))
@@ -165,20 +71,14 @@ def _enclosed_mass(bins: BinNDResult) -> np.ndarray:
     return mass.cumsum()
 
 
-@DEFAULT_REGISTRY.register_derived("gas_fraction", condition=_has_family("gas"), requires=("mass.sum",), allow_sph=True)
-def gas_fraction(bins: BinNDResult) -> np.ndarray:
-    """Per-bin gas mass fraction, available through :attr:`sph_render` too.
+def __getattr__(name: str) -> Any:
+    """Resolve old scientific imports without activating providers on startup."""
+    if name not in ("_vcirc", "gas_fraction"):
+        raise AttributeError(name)
+    from pynbodyext._assembly import provider
 
-    Each family's mass is summed in its own cell, so the smoothed version is the
-    ratio of the two *kernel-integrated* masses — a gas fraction that a cell
-    borrows from its neighbours, like every other sph_render query.
-    """
-    gas_mass_sum = bins.gas["mass.sum"]
-    total_mass_sum = bins["mass.sum"]
-    numerator: np.ndarray = np.nan_to_num(np.asarray(gas_mass_sum).ravel(), nan=0.0)
-    denominator: np.ndarray = np.asarray(total_mass_sum).ravel()
-    values = np.full(bins.nbins, np.nan, dtype=float)
-    valid = np.isfinite(denominator) & (denominator != 0)
-    with np.errstate(divide="ignore", invalid="ignore"):
-        values[valid] = numerator[valid] / denominator[valid]
-    return values
+    return provider("bin_derived", "legacy", name)
+
+
+def __dir__() -> list[str]:
+    return sorted([*globals(), "_vcirc", "gas_fraction"])

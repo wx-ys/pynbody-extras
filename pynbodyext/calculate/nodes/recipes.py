@@ -8,6 +8,7 @@ from dataclasses import fields
 from enum import Enum
 from typing import Any
 
+from pynbodyext import _assembly
 from pynbodyext.calculate.interfaces import registered_signature_type, signature_type_name, signature_type_version
 from pynbodyext.calculate.result.signature import CalculatorSignature, calculator_from_signature
 from pynbodyext.calculate.runtime.options import RunOptions
@@ -139,6 +140,10 @@ def check_default_options(calculator: CalculatorBase) -> None:
 
 def rebuild_recipe(data: dict[str, Any]) -> CalculatorBase:
     """Reconstruct only a registered graph with unchanged scientific identity."""
+    # Bootstrap package-owned calculator classes before validation, never
+    # import a module path from the incoming recipe. Reading keys needs none.
+    _assembly.ensure("properties")
+    _assembly.ensure("postprocessors")
     trusted_types: dict[str, type] = {}
     _trusted_payload(data, trusted_types)
     signature = CalculatorSignature.from_dict(data)

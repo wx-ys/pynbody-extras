@@ -181,11 +181,7 @@ from .spatial.surfaces import (
     surface_flux,
     triangular_surface,
 )
-from .stellar import (
-    abundance as abundance,
-    chemistry as chemistry,
-    photometry as photometry,
-)
+from .stellar import abundance as abundance, chemistry as chemistry, photometry as photometry
 from .stellar.abundance import AbundanceProfile
 from .stellar.chemistry import ChemicalEvolution
 from .stellar.photometry import StellarPhotometry, isophote_shape
@@ -510,3 +506,23 @@ __all__ = [
     "lightcone_projection",
     "lightcone_shells",
 ]
+
+
+def __getattr__(name: str) -> object:
+    """Expose new calculator providers without maintaining a second import list."""
+    if name.startswith("_"):
+        raise AttributeError(name)
+    from pynbodyext._assembly import exports
+
+    for group in ("properties", "postprocessors"):
+        cls = exports(group).get(name)
+        if cls is not None:
+            return cls
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def __dir__() -> list[str]:
+    """Include discovered names in interactive completion."""
+    from pynbodyext._assembly import exports
+
+    return sorted(set(globals()) | exports("properties").keys() | exports("postprocessors").keys())

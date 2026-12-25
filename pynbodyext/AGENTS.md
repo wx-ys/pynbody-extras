@@ -1,6 +1,6 @@
 # Choose the owner of a change
 
-[Simplified Chinese](AGENTS.zh-CN.md) · [Repository workflow](../AGENTS.md) · [Package map](README.md)
+[Simplified Chinese](AGENTS.zh-CN.md) · [Repository workflow](../AGENTS.md) · [Package map](README.md) · [Adding scientific providers](extensions/AGENTS.md)
 
 Read the guide for each affected area. It identifies the source files, contracts and focused tests.
 

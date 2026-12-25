@@ -26,6 +26,14 @@ def _parameters(factory: Any) -> dict[str, Any]:
     }
 
 
+def _return_type(factory: Any) -> str:
+    """Keep unannotated, deferred and evaluated factory annotations serializable."""
+    value = inspect.signature(factory).return_annotation
+    if value is inspect.Signature.empty:
+        return "Any"
+    return value if isinstance(value, str) else inspect.formatannotation(value)
+
+
 def _describe(key: str) -> dict[str, Any]:
     from pynbodyext.calculate.bins.extensions import describe
 
@@ -46,7 +54,7 @@ def _columns(registry: Any) -> dict[str, Any]:
             "hidden": spec.hidden,
             "scope": spec.scope,
             "has_condition": spec.condition is not None,
-            "module": spec.func.__module__,
+            "module": spec.provider or spec.func.__module__,
         }
     return columns
 
@@ -75,13 +83,12 @@ def _statistics(registry: Any) -> dict[str, Any]:
 
 
 def _posts() -> dict[str, Any]:
-    from pynbodyext.calculate import PeakBar, ProfilePost
+    from pynbodyext.calculate import PeakBar, Post, ProfilePost
     from pynbodyext.calculate.bins.extensions import query_name
-    from pynbodyext.calculate.nodes.post import _OPERATIONS
 
     # Post.available() uses short names, so e.g. image.smooth would collide with volume.smooth.
     posts = {}
-    for operation_id, cls in _OPERATIONS.items():
+    for operation_id, cls in Post.qualified().items():
         info = _parameters(cls)
         info.update(version=cls.version, implementation=f"{cls.__module__}.{cls.__qualname__}")
         if issubclass(cls, ProfilePost):
@@ -116,10 +123,17 @@ def _image_views() -> dict[str, Any]:
 
 
 def inventory() -> dict[str, Any]:
-    import pynbodyext.properties  # Registers the PPV posts.
+    import pynbodyext
+    from pynbodyext import _assembly
     from pynbodyext.calculate.bins.registries import DEFAULT_REGISTRY as registry
     from pynbodyext.calculate.bins.science import ScienceQueries
 
+    # A release inventory includes every trusted category, independently
+    # of which calculation (if any) first used the package.
+    _assembly.ensure_posts()
+    _assembly.ensure("bin_derived")
+    _assembly.ensure("properties")
+    _assembly.ensure("postprocessors")
     pipeline = registry.pipeline
     tables = {
         "derived": _columns(registry),
@@ -128,7 +142,7 @@ def inventory() -> dict[str, Any]:
         "posts": _posts(),
         "image_views": _image_views(),
         "query_factories": {
-            key: {**_parameters(fn), "module": fn.__module__, "returns": inspect.signature(fn).return_annotation}
+            key: {**_parameters(fn), "module": fn.__module__, "returns": _return_type(fn)}
             for key, fn in inspect.getmembers(ScienceQueries, inspect.isfunction)
             if not key.startswith("_")
         },
@@ -148,7 +162,7 @@ def inventory() -> dict[str, Any]:
         "package_version": pynbodyext.__version__,
         "counts": counts,
         "scope": [
-            "Default bin and Post registries after importing calculate and properties. No external plugins or data.",
+            "Default registrations after discovering all package providers. No external plugins or data.",
             "Hidden columns support factories. Use queries.names() on the intended geometry for suggestions.",
             "Dependencies are declarations. Empty lists do not guarantee that no fields or measurements are needed.",
             "Post requires lists reflect default settings. Null requires configuration. Missing means no declaration.",

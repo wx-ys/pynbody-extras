@@ -14,6 +14,12 @@ if TYPE_CHECKING:
     from pynbody.snapshot import SimSnap
 
 
+def check_field_names(*names: str) -> None:
+    """Validate particle column names without selecting a particle population."""
+    if any(not isinstance(name, str) or not name.strip() for name in names):
+        raise ValueError("Field names must be nonempty strings.")
+
+
 def _real_scalar(value: Any) -> bool:
     return np.isscalar(value) and np.asarray(value).dtype.kind in "iuf"
 
@@ -91,3 +97,12 @@ def scalar_weights(
 
 def _ratio(numerator: np.ndarray, denominator: np.ndarray) -> np.ndarray:
     return np.divide(numerator, denominator, out=np.full(numerator.shape, np.nan), where=denominator > 0)
+
+
+def gas_volume(sim: SimSnap) -> np.ndarray:
+    """Physical volumes m/rho in cm³, retaining the active particle order."""
+    if len(sim.gas) != len(sim):
+        raise ValueError("Select gas particles before measuring gas volumes.")
+    mass = gas_scalar(sim, "mass", "g")
+    density = gas_scalar(sim, "rho", "g cm^-3", positive=True)
+    return mass / density

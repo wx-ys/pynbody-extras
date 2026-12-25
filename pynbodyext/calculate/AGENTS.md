@@ -1,6 +1,6 @@
 # Maintaining calculators
 
-[Simplified Chinese](AGENTS.zh-CN.md) · [Package guide](../AGENTS.md) · [Contracts](REFERENCE.md) · [Runtime](runtime/AGENTS.md) · [Result stores](store/AGENTS.md) · [Bins](bins/AGENTS.md)
+[Simplified Chinese](AGENTS.zh-CN.md) · [Package guide](../AGENTS.md) · [Contracts](REFERENCE.md) · [Runtime](runtime/AGENTS.md) · [Result stores](store/AGENTS.md) · [Bins](bins/AGENTS.md) · [Adding scientific providers](../extensions/AGENTS.md)
 
 The [layering tests](../../tests/test_layering_contract.py) allow runtime imports within the same layer or to its left. Imports inside functions count too.
 

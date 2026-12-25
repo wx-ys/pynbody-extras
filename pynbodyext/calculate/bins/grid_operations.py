@@ -6,8 +6,9 @@ from typing import TYPE_CHECKING, Any, Generic, cast
 
 from numpy.typing import ArrayLike  # noqa: TC002 - public annotations
 
+from pynbodyext._assembly import resolve_post as _resolve_post
+
 from .arrays import Field2D, _FieldT
-from .conditional import Conditional
 from .kinematics import KinematicsResult, projected_kinematics
 
 
@@ -28,7 +29,7 @@ class GridOperations(Generic[_FieldT]):
         numerator: str | None = None,
     ) -> dict[str, Any]:
         """Compute a conditional distribution from sums on this grid."""
-        op = Conditional(axis, field, threshold, per_dex, numerator)
+        op = _resolve_post("value.conditional")(axis, field, threshold, per_dex, numerator)
         return op.apply(self.select(*op.requires))
 
     def kinematics(

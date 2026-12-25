@@ -11,8 +11,8 @@ from pynbody.snapshot import SimSnap
 from pynbodyext.calculate import CalcRuntime, CalculatorBase, Param, PropertyBase
 from pynbodyext.calculate.bins._measurements._spin import _direction
 from pynbodyext.calculate.bins._weighted_quantiles import weighted_percentiles
+from pynbodyext.calculate.nodes._sequences import freeze_axis
 from pynbodyext.filters.filt import ValueLike
-from pynbodyext.properties._axes import freeze_axis
 from pynbodyext.properties._gas import resolve_shell_params
 from pynbodyext.util.arrays import increasing_edges as _boundaries
 

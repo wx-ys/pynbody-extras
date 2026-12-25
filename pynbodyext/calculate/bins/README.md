@@ -1,6 +1,6 @@
 # Bin queries, profiles and images
 
-[简体中文](README.zh-CN.md) · [Calculators](../README.md) · [Property migration and conventions](MIGRATION.md) · [ADR-033](../../../docs/adr/0033-bin-measurements-and-posts.md) · [Image operations](../../imaging/README.md) · [Maintenance](AGENTS.md)
+[简体中文](README.zh-CN.md) · [Calculators](../README.md) · [Property migration and conventions](MIGRATION.md) · [ADR-033](../../../docs/adr/0033-bin-measurements-and-posts.md) · [Image operations](../../imaging/README.md) · [Maintenance](AGENTS.md) · [Adding scientific providers](../../extensions/README.md)
 
 Start with the [three-star example](../../../README.md#your-first-two-bins) to try the API without a snapshot file.
 

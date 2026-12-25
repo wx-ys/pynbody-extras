@@ -20,6 +20,11 @@ moments, axes = result.value["frame"]
 `moments` is in ascending order. Column `axes[:, i]` belongs to `moments[i]`.
 Repeated moments leave the directions in their shared subspace ambiguous.
 
+The public imports above still work across source moves. To add a calculator,
+see the [extension guide](../extensions/README.md). For example, the particle
+measurement lives in [properties/inertia.py](../extensions/properties/inertia.py)
+and the reduction in [postprocessors/inertia.py](../extensions/postprocessors/inertia.py).
+
 For a value per cell or operations on a measured profile, see
 [bin queries and postprocessing](../calculate/bins/README.md).
 Use the index below to find the public calculator, result type or function

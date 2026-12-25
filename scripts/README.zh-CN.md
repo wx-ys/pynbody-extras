@@ -7,6 +7,7 @@
 
 | 用途 | 对应文件 |
 | --- | --- |
+| 刷新发布元数据 | [依次更新或检查](refresh_disclosure.py)[分箱查询的静态类型入口](refresh_query_types.py)、API 清单和随包目录。两个脚本均支持 `--check`。 |
 | [审计 API](../docs/agent/audit.zh-CN.md) 并选择恒星棒估计方法 | [定义和成员](audit_api.py)、[分箱、图像和 Post 操作](audit_registries.py)、[离线选择](bar_discovery.py) |
 | 管理[工作项](../docs/README.zh-CN.md) | [分配编号](new_work_item.py)、[生成索引](render_index.py)、[检查配对](check_docs.py)、[归档](archive_work_item.py)。[work_items.py](work_items.py) 统一定义编号和文件查找规则。 |
 | 构建和验证发行包 | 按核心版本[同步完整包元数据](sync_distribution_versions.py)，在检出目录外[检查 wheel 与安装结果](check_installation_artifacts.py)。 |

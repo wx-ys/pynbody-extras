@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from numpy.typing import ArrayLike
+from pynbody import units
 from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
@@ -17,6 +18,14 @@ if TYPE_CHECKING:
     from pynbodyext.calculate.bins.result import BinNDResult
 
 _SPEED = "km s^-1"
+
+
+def _quantity(value: Any, unit: str, name: str) -> float:
+    if isinstance(value, str) or units.is_unit(value):
+        value = units.Unit(value).ratio(unit)
+    elif units.has_unit(value):
+        value = value.in_units(unit)
+    return _finite_scalar(value, name)
 
 
 def _weights(sim: SimSnap, field: str, band: str | None) -> tuple[np.ndarray, Any]:

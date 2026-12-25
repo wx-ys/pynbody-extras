@@ -12,6 +12,7 @@ from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.calculate import BinAxis
+from pynbodyext.calculate.bins._membership import stable_rows
 from pynbodyext.util.arrays import increasing_edges, scalar_in_units
 
 
@@ -123,8 +124,5 @@ def _levels(percentiles: Iterable[float]) -> tuple[float, ...]:
 
 def _group_rows(index: np.ndarray, size: int) -> tuple[np.ndarray, list[np.ndarray]]:
     """Return counts and original rows per bin, skipping BinAxis's -1 sentinel."""
-    rows = np.flatnonzero(index >= 0)
-    labels = index[rows]
-    counts = np.bincount(labels, minlength=size)
-    ordered = rows[np.argsort(labels, kind="stable")]
+    counts, ordered = stable_rows(index, index >= 0, size)
     return counts, np.split(ordered, counts.cumsum()[:-1])

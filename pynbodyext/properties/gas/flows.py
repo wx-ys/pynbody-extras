@@ -8,8 +8,8 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import CalcRuntime, Param, Pipeline, PostprocessorBase, PropertyBase
+from pynbodyext.calculate.nodes._sequences import freeze_axis
 from pynbodyext.filters.filt import ValueLike
-from pynbodyext.properties._axes import freeze_axis
 from pynbodyext.properties._gas import resolve_shell_params, shell_axis
 from pynbodyext.util._particle_fields import gas_scalar
 

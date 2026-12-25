@@ -12,8 +12,10 @@ from __future__ import annotations
 import logging
 import weakref
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, ClassVar
+
+from pynbodyext import _assembly
 
 from ._stat_core import DOTTED_REGISTRIES
 from .statistics import PIPELINE_PARSER, STAT_REGISTRY, PipelineParser, StatRegistry
@@ -54,6 +56,7 @@ class BinDerivedSpec:
     particles: tuple[str, ...] = ()
     raw: bool = False
     hidden: bool = False
+    provider: str | None = field(default_factory=_assembly.current_provider, init=False, compare=False, repr=False)
 
     def matches(self, props: tuple[Any, ...]) -> bool:
         """Test physical coordinate names before accessing particle data."""
@@ -221,6 +224,10 @@ class DerivedRegistry:
         def decorator(func: Callable[[Any], Any]) -> Callable[[Any], Any]:
             query_name = name or func.__name__
             builtin = func.__module__ == __package__ + ".builtins.basic"
+            if not builtin and self is DEFAULT_REGISTRY.derived:
+                _assembly.check_source(func.__module__, "bin_derived")
+                if not (func.__module__ or "").startswith("pynbodyext.extensions.bin_derived."):
+                    _assembly.ensure("bin_derived")
             # The built-in declaration supplies density's discovery metadata.
             declares_density = (
                 builtin
@@ -256,6 +263,10 @@ class DerivedRegistry:
 
     def get(self, owner: BinNDResult | type[BinNDResult], key: str) -> BinDerivedSpec | None:
         """Find the first available field definition in the grid's method resolution order."""
+        if self is DEFAULT_REGISTRY.derived and key.isidentifier():
+            existing = self._specs.get(DEFAULT_REGISTRY.result_type, {}).get(key)
+            if existing is None or existing.func.__module__ != __package__ + ".builtins.basic":
+                _assembly.ensure("bin_derived")
         for cls in self._mro(owner):
             spec = self._specs.get(cls, {}).get(key)
             if spec is not None and spec.is_available(owner):
@@ -264,6 +275,8 @@ class DerivedRegistry:
 
     def keys(self, owner: BinNDResult | type[BinNDResult]) -> list[str]:
         """List visible, applicable derived fields across the grid's class hierarchy in sorted order."""
+        if self is DEFAULT_REGISTRY.derived:
+            _assembly.ensure("bin_derived")
         out: set[str] = set()
         for cls in self._mro(owner):
             out.update(

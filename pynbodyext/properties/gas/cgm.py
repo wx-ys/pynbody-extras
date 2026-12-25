@@ -7,8 +7,8 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import CalcRuntime, Param, PropertyBase
-from pynbodyext.calculate.bins.halo import measure_cgm
-from pynbodyext.properties._axes import freeze_axis
+from pynbodyext.calculate.bins._measurements._halo import measure_cgm
+from pynbodyext.calculate.nodes._sequences import freeze_axis
 from pynbodyext.properties._gas import resolve_shell_params, shell_axis
 from pynbodyext.util._particle_fields import _ratio as _ratio
 

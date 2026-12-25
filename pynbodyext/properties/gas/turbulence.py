@@ -10,16 +10,14 @@ from pynbody.snapshot import SimSnap
 from scipy.spatial import cKDTree
 
 from pynbodyext.calculate import BinAxis, CalcRuntime, Param, PropertyBase
+from pynbodyext.calculate.nodes._sequences import freeze_axis
 from pynbodyext.calculate.params.fields import record_init_value
-from pynbodyext.properties._axes import freeze_axis
 from pynbodyext.properties._gas import resolve_shell_params
 from pynbodyext.properties._neighbourhood import coordinates, minimum_image
 from pynbodyext.properties.fields import _read
 from pynbodyext.util._integers import check_integer
-from pynbodyext.util._particle_fields import _physical, gas_scalar
+from pynbodyext.util._particle_fields import _physical, check_field_names as _check_names, gas_scalar
 from pynbodyext.util.arrays import increasing_edges as _boundaries
-
-from .star_formation import _check_names
 
 __all__ = ["FieldGradients", "LocalGasDynamics", "Turbulence", "VelocityStructureFunction"]
 

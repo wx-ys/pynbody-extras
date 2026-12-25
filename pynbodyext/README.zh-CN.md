@@ -1,6 +1,6 @@
 # 从分析问题找到实现
 
-[English](README.md) · [安装](../README.zh-CN.md#安装) · [可运行示例](../examples/README.zh-CN.md) · [架构图](../docs/design/architecture.zh-CN.md) · [维护指南](AGENTS.zh-CN.md)
+[English](README.md) · [安装](../README.zh-CN.md#安装) · [可运行示例](../examples/README.zh-CN.md) · [架构图](../docs/design/architecture.zh-CN.md) · [维护指南](AGENTS.zh-CN.md) · [按框架添加科学扩展](extensions/README.zh-CN.md)
 
 ## 从快照开始
 

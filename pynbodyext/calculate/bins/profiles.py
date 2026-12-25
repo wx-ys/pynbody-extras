@@ -4,28 +4,40 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any, ClassVar, Generic, TypeVar, cast
+from typing import TYPE_CHECKING, Any, ClassVar, Generic, TypeVar, cast
 
 import numpy as np
 from numpy.typing import ArrayLike  # noqa: TC002 - public spin_angle annotation
-from pynbody import units
-from pynbody.array import SimArray
+from pynbody.array import SimArray  # noqa: TC002 - public annotations
 
 from pynbodyext.calculate.nodes.post import BoundPost, Post, PostNamespace
 from pynbodyext.calculate.store.measurements import Measurement
-from pynbodyext.util.arrays import grid_context, physical_quantity
 
-from ._measurements._bars import _thresholds, bar_structure
-from ._values import linear_fit
-from .extensions import BinQuery, decode_key, encode_key, query_name
+from ._adapters.profiles import BinQuery, _GridPosts, detached_columns, encode_columns, recorded_name, select_columns
+
+if TYPE_CHECKING:
+    from pynbodyext.extensions.profile_posts.bars import PeakBar as PeakBar
+    from pynbodyext.extensions.profile_posts.fit import Fit as Fit
+
+# Historical imports and pickle GLOBAL references resolve through the same
+# registered classes as the typed accessors. New providers need no aliases.
+_LEGACY_POSTS = {"PeakBar": "profile.bar", "Fit": "profile.fit"}
+
+
+def __getattr__(name: str) -> Any:
+    operation = _LEGACY_POSTS.get(name)
+    if operation is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    from pynbodyext._assembly import resolve_post
+
+    return resolve_post(operation)
+
+
+def __dir__() -> list[str]:
+    return sorted(globals().keys() | _LEGACY_POSTS)
+
 
 T = TypeVar("T")
-
-
-def _detach(values: Any) -> SimArray:
-    array = SimArray(np.array(values, copy=True), getattr(values, "units", None))
-    array.flags.writeable = False
-    return array
 
 
 class ProfileData(Measurement):
@@ -122,20 +134,39 @@ class ProfileData(Measurement):
         >>> data = ProfileData.from_columns(grid, {"mass": grid["mass.sum"]})
         >>> assert data.columns["mass"].in_units("Msol").tolist() == [2, 4]
         """
-        if grid.ndim != 1 or not columns:
-            raise ValueError("A profile requires a 1-D grid with at least one column")
-        if any(field.shape != grid.shape_bins or field.bins is not grid for field in columns.values()):
-            raise ValueError("All columns must be scalar fields of the same 1-D grid")
-        axis = grid.axes[0]
-        return cls(
-            x=_detach(axis.centers),
-            lower=_detach(axis.mins),
-            upper=_detach(axis.maxs),
-            axis=axis.prop if isinstance(axis.prop, str) else None,
-            context=grid_context(grid),
-            columns={key: _detach(field) for key, field in columns.items()},
-            provenance={key: dict(field.provenance) for key, field in columns.items()},
-        )
+        return cls(**detached_columns(grid, columns))
+
+    def query_name(self, key: str) -> str | None:
+        """Read the original query name for a profile column without replaying its recipe.
+
+        Parameters
+        ----------
+        key : str
+            Column name in this profile.
+
+        Returns
+        -------
+        str or None
+            The recorded field name, or None for a column without a versioned query.
+
+        See Also
+        --------
+        ProfileData.from_columns : Detach fields with their measurement metadata.
+
+        Notes
+        -----
+        A detached column may carry a display name different from its original query.
+
+        Examples
+        --------
+        >>> from pynbodyext.calculate import Bin1D, ProfileData
+        >>> rings = Bin1D("rxy", edges=[0, 1, 2])
+        >>> field = rings(sim)["A2"]
+        >>> profile = ProfileData.from_columns(field.bins, {"amplitude": field})
+        >>> profile.query_name("amplitude")
+        'A2'
+        """
+        return recorded_name(self.provenance[key])
 
     @property
     def y(self) -> SimArray:
@@ -270,7 +301,7 @@ class ProfileData(Measurement):
         >>> assert result.status == "ok" and result.mask.all()
         >>> assert abs(float(result.slope.in_units("Msol kpc^-1")) - 2) < 1e-10
         """
-        return Fit(model).apply(self)
+        return self.post.fit(model=model)
 
 
 class ProfilePost(Post[ProfileData, T], Generic[T]):
@@ -404,11 +435,12 @@ class ProfilePlan(BoundPost[ProfileData]):
     >>> sim = pynbody.new(star=3)
     >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
     >>> sim["pos"][:, 0] = [0.5, 1.5, 2.5]
-    >>> sim["mass"][:] = [2., 4., 6.]
+    >>> sim["mass"][:] = [2.0, 4.0, 6.0]
     >>> x = Bin1D("x", 0, 3, 3)
     >>> profile = x["mass.sum"].profile(sim)
     >>> assert profile.valid.all()
     """
+
     signature_name = "pynbodyext.calculate.ProfilePlan"
 
     @property
@@ -489,7 +521,7 @@ class ProfilePlan(BoundPost[ProfileData]):
         >>> assert result.status == "ok" and result.mask.all()
         >>> assert abs(float(result.slope.in_units("Msol kpc^-1")) - 2) < 1e-10
         """
-        return Fit(model)(self)
+        return self.post.fit(model=model)
 
 
 @dataclass(frozen=True)
@@ -499,11 +531,7 @@ class AsProfile(Post[Any, ProfileData], name="as_profile"):
     @classmethod
     def select(cls, keys: tuple[str | BinQuery[Any], ...]) -> AsProfile:
         """Encode a nonempty selection of named fields or typed queries for profile extraction."""
-        if not keys:
-            raise ValueError("Select one or more profile keys")
-        if any(not isinstance(key, (str, BinQuery)) for key in keys):
-            raise TypeError("Select columns using field names or bin queries.")
-        return cls(tuple(encode_key(key) for key in keys))
+        return cls(encode_columns(keys))
 
     def _node_type(self) -> type[ProfilePlan]:
         return ProfilePlan
@@ -512,8 +540,7 @@ class AsProfile(Post[Any, ProfileData], name="as_profile"):
         """Read a single field's profile or assemble the selected grid columns into a profile."""
         if not self.keys:
             return value.profile
-        keys = (decode_key(key) for key in self.keys)
-        return ProfileData.from_columns(value, {query_name(key): value[key] for key in keys})
+        return ProfileData.from_columns(value, select_columns(value, self.keys))
 
 
 class AbundanceGradientResult(Measurement):
@@ -588,75 +615,16 @@ class FitResult(Measurement):
     >>> sim = pynbody.new(star=3)
     >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
     >>> sim["pos"][:, 0] = [0.5, 1.5, 2.5]
-    >>> sim["mass"][:] = [2., 4., 6.]
+    >>> sim["mass"][:] = [2.0, 4.0, 6.0]
     >>> x = Bin1D("x", 0, 3, 3)
     >>> fit = x["mass.sum"].profile.fit()(sim)
     >>> assert fit.status == "ok" and fit.mask.sum() == 3
     """
+
     slope: SimArray
     intercept: SimArray
     mask: np.ndarray
     status: str
-
-
-@dataclass(frozen=True)
-class Fit(ProfilePost[FitResult], name="fit"):
-    """Fit one detached real-valued profile with equal weights at finite bin centres.
-
-    Select one curve. The fit uses the current bin centres, with no interpolation
-    through missing samples or weighting by bin width.
-
-    Parameters
-    ----------
-    model : str, optional
-        Only "linear" is supported.
-
-    Returns
-    -------
-    FitResult
-        Slope, intercept, validity mask and status, from apply(profile) or a bound plan.
-
-    See Also
-    --------
-    ProfilePlan : Attach a fit to a selected field before evaluation.
-    FitResult : Inspect status before using the fitted coefficients.
-
-    Notes
-    -----
-    For valid coordinates x and y, a = sum((x-x̄)(y-ȳ))/sum((x-x̄)²)
-    and b = ȳ - a x̄. Convert to physical units using the profile context.
-    A nonfinite slope yields status "insufficient_data".
-
-    Examples
-    --------
-    >>> import pynbody
-    >>> from pynbodyext.calculate import Bin1D
-    >>> sim = pynbody.new(star=3)
-    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
-    >>> sim["pos"][:, 0] = [0.5, 1.5, 2.5]
-    >>> sim["mass"][:] = [2., 4., 6.]
-    >>> x = Bin1D("x", 0, 3, 3)
-    >>> from pynbodyext.calculate import Fit
-    >>> fit = Fit().apply(x(sim)["mass.sum"].profile)
-    >>> assert fit.status == "ok" and abs(float(fit.slope) - 2) < 1e-10
-    """
-    model: str = "linear"
-
-    def __post_init__(self) -> None:
-        if self.model != "linear":
-            raise ValueError("Supported model: linear. Register another fitter via ProfilePost.")
-
-    def process(self, value: ProfileData) -> FitResult:
-        """Fit a line to finite physical coordinates and return the slope, intercept and fit status."""
-        if value.y.dtype.kind not in "iuf":
-            raise ValueError("Linear fits require real-valued curves")
-        mask = np.asarray(value.valid)
-        coordinates = tuple(physical_quantity(v, value.context) for v in (value.x, value.y))
-        x, y = (np.asarray(v, dtype=float)[mask] for v in coordinates)
-        slope, intercept = linear_fit(x, y)
-        status = "ok" if np.isfinite(slope) else "insufficient_data"
-        ux, uy = (v.units if units.has_unit(v) else units.Unit("1") for v in coordinates)
-        return FitResult(status=status, mask=mask, slope=SimArray(slope, uy / ux), intercept=SimArray(intercept, uy))
 
 
 class PeakBarResult(Measurement):
@@ -713,112 +681,6 @@ class PeakBarResult(Measurement):
     peak_pattern_speed: SimArray | None
 
 
-@dataclass(frozen=True)
-class PeakBar(ProfilePost[PeakBarResult], name="bar", requires=("A2", "angle2"), axis="rxy"):
-    """Detect a coherent bar around the strongest m=2 ring in a radial profile.
-
-    Apply to a detached ``rxy`` profile containing ``A2`` and ``angle2``
-    from a centred, face-on stellar sample, or bind to its profile plan.
-
-    Parameters
-    ----------
-    min_amplitude : float, default 0.2
-        Inclusive lower bound on dimensionless ``A2`` in [0, 1].
-    phase_tolerance_deg : float, default 10
-        Maximum physical angle difference from the peak in [0, 90] degrees.
-    min_bins : int, default 2
-        Minimum number of contiguous qualifying rings, at least one.
-    pattern_speed : bool, default False
-        Also require ``pattern_speed2`` and report its value at the peak.
-
-    Returns
-    -------
-    PeakBarResult
-        ``.apply(profile)`` reports detection, the ring mask, strength,
-        outer extent and peak radius (kpc), orientation (rad) and optional
-        peak speed (km s^-1 kpc^-1).
-
-    See Also
-    --------
-    pynbodyext.properties.bar_structure : Apply the criterion to Fourier arrays.
-    pynbodyext.properties.DehnenBar : Include radial flux using particles.
-
-    Notes
-    -----
-    Convert ring edges to kpc with the profile's stored context. The
-    ``bar_structure`` calculation compares angles modulo 180 degrees
-    on either side of the peak and stops at gaps or failed cuts.
-    Too few qualifying rings give ``detected=False`` and NaN measurements.
-
-    Examples
-    --------
-    Given a face-on stellar sample ``sim`` and ``rxy`` plan ``rings``, select
-    columns once and apply the operation without further particle access.
-
-    >>> from pynbodyext.calculate import PeakBar
-    >>> profile = rings(sim).profile.select("A2", "angle2")
-    >>> result = PeakBar(min_amplitude=0.3).apply(profile)
-    >>> result.method
-    'peak_ring'
-    """
-
-    min_amplitude: float = 0.2
-    phase_tolerance_deg: float = 10.0
-    min_bins: int = 2
-    pattern_speed: bool = False
-
-    def __post_init__(self) -> None:
-        _thresholds(self.min_amplitude, self.phase_tolerance_deg, self.min_bins)
-        if not isinstance(self.pattern_speed, bool):
-            raise ValueError("pattern_speed must be a boolean.")
-
-    @property
-    def requires(self) -> tuple[str, ...]:
-        """Require A2 and angle2, adding pattern_speed2 only for a peak-ring speed estimate."""
-        return self._columns + (("pattern_speed2",) if self.pattern_speed else ())
-
-    def process(self, value: ProfileData) -> PeakBarResult:
-        """Detect a coherent m=2 bar and optionally report the pattern speed of its peak ring."""
-        data = {
-            "modes": (2,),
-            "r_min": value.lower.in_units("kpc", **value.context),
-            "r_max": value.upper.in_units("kpc", **value.context),
-            "amplitude": value.columns["A2"][:, None],
-            "angle": value.columns["angle2"][:, None],
-        }
-        if self.pattern_speed:
-            data["pattern_speed"] = value.columns["pattern_speed2"][:, None]
-        result = bar_structure(
-            data, min_amplitude=self.min_amplitude, phase_tolerance_deg=self.phase_tolerance_deg, min_bins=self.min_bins
-        )
-        return PeakBarResult(result, method="peak_ring", peak_pattern_speed=result.pop("pattern_speed", None))
-
-
-class _GridPosts:
-    """Discover multi-column operations without running a particle query."""
-
-    def __init__(self, owner: GridProfiles | GridProfilePlan, axis: object) -> None:
-        self._owner = owner
-        self._axis = axis
-
-    def __dir__(self) -> list[str]:
-        return sorted(
-            name
-            for name, cls in ProfilePost.available().items()
-            if issubclass(cls, ProfilePost) and cls._columns and cls.supports_axis(self._axis)
-        )
-
-    def __getattr__(self, name: str) -> Any:
-        if name not in dir(self):
-            raise AttributeError(name)
-        cls = ProfilePost.available()[name]
-
-        def call(**settings: Any) -> Any:
-            return self._owner.apply(cast("ProfilePost[Any]", cls(**settings)))
-
-        return call
-
-
 class GridProfiles:
     """Resolve declared fields before applying a joint analysis."""
 
@@ -830,7 +692,7 @@ class GridProfiles:
     @property
     def post(self) -> _GridPosts:
         """Access multi-column profile operations compatible with the measured axis."""
-        return _GridPosts(self, self.grid.axes[0].prop)
+        return _GridPosts(self, self.grid.axes[0].prop, ProfilePost.available)
 
     def apply(self, op: ProfilePost[T]) -> T:
         """Check the measured axis and apply the operation to its required profile columns."""
@@ -957,7 +819,10 @@ class GridProfiles:
         >>> result.method
         'peak_ring'
         """
-        return self.apply(PeakBar(min_amplitude, phase_tolerance_deg, min_bins, pattern_speed))
+        from pynbodyext._assembly import resolve_post
+
+        op = resolve_post("profile.bar")(min_amplitude, phase_tolerance_deg, min_bins, pattern_speed)
+        return self.apply(op)
 
 
 class GridProfilePlan:
@@ -967,7 +832,7 @@ class GridProfilePlan:
     @property
     def post(self) -> _GridPosts:
         """Discover multi-column profile operations compatible with the planned axis."""
-        return _GridPosts(self, self.plan._axes_for_concat()[0].prop)
+        return _GridPosts(self, self.plan._axes_for_concat()[0].prop, ProfilePost.available)
 
     def apply(self, op: ProfilePost[T]) -> BoundPost[T]:
         """Check the planned axis and bind the operation to its required profile columns."""
@@ -1091,4 +956,7 @@ class GridProfilePlan:
         >>> result.peak_pattern_speed is None
         True
         """
-        return self.apply(PeakBar(min_amplitude, phase_tolerance_deg, min_bins, pattern_speed))
+        from pynbodyext._assembly import resolve_post
+
+        op = resolve_post("profile.bar")(min_amplitude, phase_tolerance_deg, min_bins, pattern_speed)
+        return self.apply(op)

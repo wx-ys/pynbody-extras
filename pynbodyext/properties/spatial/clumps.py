@@ -1,6 +1,6 @@
 """Connected image segments and density hierarchies of particle groups."""
 
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator
 from typing import Any
 
 import numpy as np
@@ -8,12 +8,12 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 from scipy.spatial import cKDTree
 
-from pynbodyext.calculate import CalcRuntime, ImageClumps as _ImageClumpsPost, Param, PostprocessorBase, PropertyBase
+from pynbodyext.calculate import CalcRuntime, Param, PropertyBase
+from pynbodyext.calculate.nodes._sequences import freeze_axis
 from pynbodyext.calculate.params import RuntimeValueResolver, resolve_value_for
+from pynbodyext.extensions.postprocessors.clumps import ImageClumps, segment_image
 from pynbodyext.filters.filt import ValueLike
-from pynbodyext.properties._axes import freeze_axis
 from pynbodyext.properties._neighbourhood import coordinates
-from pynbodyext.properties.observing.observables import gas_projection_image
 from pynbodyext.properties.structure.binding import SelfBinding
 from pynbodyext.util._integers import check_integer
 from pynbodyext.util._particle_fields import _real_scalar, gas_scalar
@@ -24,135 +24,6 @@ __all__ = ["ImageClumps", "ParticleClumps", "segment_image"]
 
 _DENSITY = "Msol kpc^-3"
 _GroupKernel = Callable[..., tuple[np.ndarray, np.ndarray] | None]
-
-
-def segment_image(
-    data: Any, threshold: Any, *, connectivity: int = 8, min_pixels: int = 1, surface_brightness: bool = False
-) -> dict[str, np.ndarray]:
-    """Find 4- or 8-connected regions of finite pixels at or above threshold.
-
-    Parameters
-    ----------
-    data : ImageData or array-like
-        Image or typed map to segment. Plain arrays are in row, column order.
-    threshold : scalar
-        Inclusive lower cutoff in the image field units.
-    connectivity : {4, 8}, default 8
-        Connect edge neighbours only or also include diagonal neighbours.
-    min_pixels : int, default 1
-        Minimum component size after thresholding.
-    surface_brightness : bool, default False
-        Weight by pixel area when evaluating morphology.
-
-    Returns
-    -------
-    dict
-        Image-order integer labels and one count, Gini coefficient and M20 value
-        per retained component.
-
-    See Also
-    --------
-    ParticleClumps : Group particle positions by physical separation.
-
-    Notes
-    -----
-    Pass ImageData, a typed binned map, or a plain array in image order.
-    Thresholds use the original pixel values. With surface_brightness=True
-    the morphology statistics weight pixels by physical area. Labels are
-    always in image order (row y, column x). Zero denotes background.
-    Row i of count, gini and m20 describes label i+1. Undefined morphology
-    is NaN, including M20 on signed flux or fewer than two positive pixels.
-
-    Examples
-    --------
-    An eight-connected image merges two diagonal bright pixels.
-
-    >>> import numpy as np
-    >>> from pynbodyext.properties import segment_image
-    >>> image = np.eye(2)
-    >>> regions = segment_image(image, 0.5)
-    >>> np.testing.assert_array_equal(regions["count"], [2])
-    """
-    from pynbodyext.imaging.image import as_image
-
-    return _ImageClumpsPost(
-        threshold, connectivity=connectivity, min_pixels=min_pixels, surface_brightness=surface_brightness
-    ).apply(as_image(data))
-
-
-@PostprocessorBase.dataclass
-class ImageClumps(PostprocessorBase[dict[str, np.ndarray]]):
-    """Segment a map or a named field from a projected measurement or bin grid.
-
-    Parameters
-    ----------
-    threshold : scalar
-        Inclusive lower cutoff in image field units.
-    field : str, optional
-        Named field to select from a multi-field source.
-    connectivity : {4, 8}, default 8
-        Connect edge neighbours only or also include diagonal neighbours.
-    min_pixels : int, default 1
-        Minimum component size after thresholding.
-    surface_brightness : bool, default False
-        Weight by pixel area when evaluating morphology.
-    source : calculator
-        Upstream image, projection or bin grid.
-
-    Returns
-    -------
-    dict
-        .run(sim).value contains image-order labels and per-component pixel count
-        and morphology.
-
-    See Also
-    --------
-    segment_image : Segment a detached image.
-
-    Notes
-    -----
-    This adapter preserves the original source and field recipe. For a selected
-    image use image.clumps(...) or pynbodyext.calculate.ImageClumps.
-    For example, use field="column_density" with a ColumnDensity source,
-    or field="mass.sum" with a two-dimensional bin calculator.
-
-    Connect adjacent pixels that meet the threshold and reject components smaller
-    than min_pixels. Here each particle contributes 1 kpc³ at nH = 1 cm^-3.
-
-    Examples
-    --------
-    Use gas at x = 0.5 and 1.5 kpc, y = 0.5 kpc, with opposite z velocities of -10
-    and 10 km/s. The xy bin plan sky has edges [0, 1, 2] and [0, 1] kpc.
-
-    >>> import numpy as np
-    >>> from pynbodyext.properties import ImageClumps, ColumnDensity
-    >>> src = ColumnDensity(sky, "nH")
-    >>> groups = ImageClumps(1e20, field="column_density", source=src)(gas)
-    >>> np.testing.assert_array_equal(groups["count"], [2])
-    """
-
-    signature_name = "pynbodyext.properties.ImageClumps"
-
-    threshold: Any
-    field: str | None = None
-    connectivity: int = 8
-    min_pixels: int = 1
-    surface_brightness: bool = False
-
-    def process(self, value: Any) -> dict[str, np.ndarray]:
-        """Label connected pixels at or above the threshold in an image or a named projected field."""
-        if self.field is not None:
-            if isinstance(value, Mapping) and "x_edges" in value and "y_edges" in value:
-                value = gas_projection_image(value, self.field)
-            else:
-                value = value[self.field]
-        return segment_image(
-            value,
-            self.threshold,
-            connectivity=self.connectivity,
-            min_pixels=self.min_pixels,
-            surface_brightness=self.surface_brightness,
-        )
 
 
 def _components(xyz: np.ndarray, box_size: float | None, link: float) -> Iterator[np.ndarray]:

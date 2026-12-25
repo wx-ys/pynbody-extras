@@ -492,6 +492,16 @@ _group(
 
 def derived_sections(name: str, metadata: dict) -> dict[str, str]:
     """Compile one scientific definition and a tested measurement on a preloaded snapshot."""
+    if name not in _COLUMNS:
+        # Discovery alone cannot infer the physics or select an appropriate snapshot.
+        return {
+            "Notes": f"Inspect the input requirements and version declared by {metadata['module']} before using this column.",
+            "Examples": (
+                ">>> from pynbodyext.calculate.bins.extensions import describe\n"
+                f">>> column = describe({name!r})\n"
+                f">>> assert column['name'] == {name!r}"
+            ),
+        }
     column = _COLUMNS[name]
     if metadata.get("hidden") and not column.expression.startswith("grid.queries."):
         raise ValueError(f"Use a factory for hidden derived column {name}")

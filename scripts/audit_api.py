@@ -157,6 +157,9 @@ def _local_definitions(module, source, objects, exports):
 
 
 def audit():
+    from pynbodyext.calculate.bins.science import _factories
+
+    _factories()  # Include the lazily installed static methods.
     paths, nodes = source_index()
     exports: dict[str, set[str]] = defaultdict(set)
     objects: dict[str, Any] = {}
@@ -204,6 +207,26 @@ def audit():
             if legacy := vars(module).get("__legacy_module__"):
                 exports[key].add(f"{legacy}.{name}")
         _local_definitions(module, nodes[mod], objects, exports)
+        # Some historical bin helpers now share a registration-free numerical
+        # implementation. Include the definitions visible through a public module.
+        if mod.startswith("pynbodyext.calculate.bins."):
+            for name, obj in vars(module).items():
+                if name.startswith("_") or not inspect.isfunction(obj):
+                    continue
+                owner = source_module(obj)
+                key = f"{owner}.{obj.__qualname__}"
+                if owner == f"pynbodyext.calculate.bins._measurements._{mod.rpartition('.')[2]}" and key in nodes:
+                    objects[key] = obj
+        # Some historical bin helpers now share a registration-free numerical
+        # implementation. Include the definitions visible through a public module.
+        if mod.startswith("pynbodyext.calculate.bins."):
+            for name, obj in vars(module).items():
+                if name.startswith("_") or not inspect.isfunction(obj):
+                    continue
+                owner = source_module(obj)
+                key = f"{owner}.{obj.__qualname__}"
+                if owner == f"pynbodyext.calculate.bins._measurements._{mod.rpartition('.')[2]}" and key in nodes:
+                    objects[key] = obj
 
     for mod in paths.keys() & exports.keys():
         add(mod, "export", "module", mod)

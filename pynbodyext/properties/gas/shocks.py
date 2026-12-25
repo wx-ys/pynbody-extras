@@ -10,14 +10,12 @@ from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import BinAxis, Param, PropertyBase
 from pynbodyext.calculate.bins._measurements._dynamics import _total
-from pynbodyext.properties._gas import gas_volume
 from pynbodyext.properties._neighbourhood import _physical
-from pynbodyext.util._particle_fields import _ratio, gas_scalar
+from pynbodyext.util._particle_fields import _ratio, check_field_names as _check_names, gas_scalar, gas_volume
 from pynbodyext.util.arrays import scalar_in_units as _scalar
 
 from .directional import DirectionalCGM, _cell_groups
 from .magnetism import _vector
-from .star_formation import _check_names
 
 __all__ = ["ShockDiagnostics", "DirectionalShocks", "shock_jumps"]
 

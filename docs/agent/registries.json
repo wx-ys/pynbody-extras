@@ -47,7 +47,7 @@
       },
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [
         "pos",
@@ -69,7 +69,7 @@
       },
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [
         "pos",
@@ -91,7 +91,7 @@
       },
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [
         "pos",
@@ -113,7 +113,7 @@
       },
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [
         "pos",
@@ -135,7 +135,7 @@
       },
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [
         "pos",
@@ -157,7 +157,7 @@
       },
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [
         "pos",
@@ -185,7 +185,7 @@
       },
       "has_condition": false,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins.stellar",
+      "module": "pynbodyext.extensions.bin_derived.stellar",
       "ndim": 1,
       "particles": [
         "mass"
@@ -212,7 +212,7 @@
       },
       "has_condition": false,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins.stellar",
+      "module": "pynbodyext.extensions.bin_derived.stellar",
       "ndim": 1,
       "particles": [
         "mass"
@@ -239,7 +239,7 @@
       },
       "has_condition": false,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins.stellar",
+      "module": "pynbodyext.extensions.bin_derived.stellar",
       "ndim": 1,
       "particles": [
         "mass"
@@ -266,7 +266,7 @@
       },
       "has_condition": false,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins.stellar",
+      "module": "pynbodyext.extensions.bin_derived.stellar",
       "ndim": 1,
       "particles": [
         "mass"
@@ -293,7 +293,7 @@
       },
       "has_condition": false,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins.stellar",
+      "module": "pynbodyext.extensions.bin_derived.stellar",
       "ndim": 1,
       "particles": [
         "mass"
@@ -320,7 +320,7 @@
       },
       "has_condition": false,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins.stellar",
+      "module": "pynbodyext.extensions.bin_derived.stellar",
       "ndim": 1,
       "particles": [
         "mass"
@@ -347,7 +347,7 @@
       },
       "has_condition": false,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins.stellar",
+      "module": "pynbodyext.extensions.bin_derived.stellar",
       "ndim": 1,
       "particles": [
         "mass"
@@ -374,7 +374,7 @@
       },
       "has_condition": false,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins.stellar",
+      "module": "pynbodyext.extensions.bin_derived.stellar",
       "ndim": 1,
       "particles": [
         "mass"
@@ -401,7 +401,7 @@
       },
       "has_condition": false,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins.stellar",
+      "module": "pynbodyext.extensions.bin_derived.stellar",
       "ndim": 1,
       "particles": [
         "mass"
@@ -422,7 +422,7 @@
       },
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [
         "pos",
@@ -444,7 +444,7 @@
       },
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [
         "pos",
@@ -466,7 +466,7 @@
       },
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [
         "pos",
@@ -488,7 +488,7 @@
       },
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [
         "pos",
@@ -510,7 +510,7 @@
       },
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [
         "pos",
@@ -532,7 +532,7 @@
       },
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [
         "pos",
@@ -551,7 +551,7 @@
       "defaults": {},
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [
         "pos",
@@ -580,7 +580,7 @@
       },
       "has_condition": true,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.halo",
       "ndim": 1,
       "particles": [
         "pos",
@@ -609,7 +609,7 @@
       },
       "has_condition": true,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.halo",
       "ndim": 1,
       "particles": [
         "pos",
@@ -638,7 +638,7 @@
       },
       "has_condition": true,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.halo",
       "ndim": 1,
       "particles": [
         "pos",
@@ -667,7 +667,7 @@
       },
       "has_condition": true,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.halo",
       "ndim": 1,
       "particles": [
         "pos",
@@ -696,7 +696,7 @@
       },
       "has_condition": true,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.halo",
       "ndim": 1,
       "particles": [
         "pos",
@@ -725,7 +725,7 @@
       },
       "has_condition": true,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.halo",
       "ndim": 1,
       "particles": [
         "pos",
@@ -754,7 +754,7 @@
       },
       "has_condition": true,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.halo",
       "ndim": 1,
       "particles": [
         "pos",
@@ -783,7 +783,7 @@
       },
       "has_condition": true,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.halo",
       "ndim": 1,
       "particles": [
         "pos",
@@ -812,7 +812,7 @@
       },
       "has_condition": true,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.halo",
       "ndim": 1,
       "particles": [
         "pos",
@@ -841,7 +841,7 @@
       },
       "has_condition": true,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.halo",
       "ndim": 1,
       "particles": [
         "pos",
@@ -892,7 +892,7 @@
       },
       "has_condition": true,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins.gas_maps",
+      "module": "pynbodyext.extensions.bin_derived.gas_maps",
       "ndim": 2,
       "particles": [
         "pos",
@@ -941,7 +941,7 @@
       },
       "has_condition": true,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.gas_maps",
+      "module": "pynbodyext.extensions.bin_derived.gas_maps",
       "ndim": 2,
       "particles": [
         "pos",
@@ -978,7 +978,7 @@
       },
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.lensing",
       "ndim": 1,
       "particles": [
         "pos",
@@ -1046,7 +1046,7 @@
       },
       "has_condition": true,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.formation",
       "ndim": null,
       "particles": [
         "mass"
@@ -1133,7 +1133,7 @@
       },
       "has_condition": true,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.deposition",
+      "module": "pynbodyext.extensions.bin_derived.deposition",
       "ndim": null,
       "particles": [
         "pos"
@@ -1220,7 +1220,7 @@
       },
       "has_condition": true,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.deposition",
+      "module": "pynbodyext.extensions.bin_derived.deposition",
       "ndim": null,
       "particles": [
         "pos"
@@ -1307,7 +1307,7 @@
       },
       "has_condition": true,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.deposition",
+      "module": "pynbodyext.extensions.bin_derived.deposition",
       "ndim": null,
       "particles": [
         "pos"
@@ -1394,7 +1394,7 @@
       },
       "has_condition": true,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.deposition",
+      "module": "pynbodyext.extensions.bin_derived.deposition",
       "ndim": null,
       "particles": [
         "pos"
@@ -1438,7 +1438,7 @@
       },
       "has_condition": true,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.halo",
       "ndim": 1,
       "particles": [
         "pos",
@@ -1466,7 +1466,7 @@
       },
       "has_condition": true,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.halo",
       "ndim": 1,
       "particles": [
         "pos",
@@ -1494,7 +1494,7 @@
       },
       "has_condition": true,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.halo",
       "ndim": 1,
       "particles": [
         "pos",
@@ -1522,7 +1522,7 @@
       },
       "has_condition": true,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.halo",
       "ndim": 1,
       "particles": [
         "pos",
@@ -1550,7 +1550,7 @@
       },
       "has_condition": true,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.halo",
       "ndim": 1,
       "particles": [
         "pos",
@@ -1578,7 +1578,7 @@
       },
       "has_condition": true,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.halo",
       "ndim": 1,
       "particles": [
         "pos",
@@ -1606,7 +1606,7 @@
       },
       "has_condition": true,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.halo",
       "ndim": 1,
       "particles": [
         "pos",
@@ -1634,7 +1634,7 @@
       },
       "has_condition": true,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.halo",
       "ndim": 1,
       "particles": [
         "pos",
@@ -1662,7 +1662,7 @@
       },
       "has_condition": true,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.halo",
       "ndim": 1,
       "particles": [
         "pos",
@@ -1690,7 +1690,7 @@
       },
       "has_condition": true,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.halo",
       "ndim": 1,
       "particles": [
         "pos",
@@ -1718,7 +1718,7 @@
       },
       "has_condition": true,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.halo",
       "ndim": 1,
       "particles": [
         "pos",
@@ -1746,7 +1746,7 @@
       },
       "has_condition": true,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.halo",
       "ndim": 1,
       "particles": [
         "pos",
@@ -1774,7 +1774,7 @@
       },
       "has_condition": true,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.halo",
       "ndim": 1,
       "particles": [
         "pos",
@@ -1802,7 +1802,7 @@
       },
       "has_condition": true,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.halo",
       "ndim": 1,
       "particles": [
         "pos",
@@ -1830,7 +1830,7 @@
       },
       "has_condition": true,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.halo",
       "ndim": 1,
       "particles": [
         "pos",
@@ -1858,7 +1858,7 @@
       },
       "has_condition": true,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.halo",
       "ndim": 1,
       "particles": [
         "pos",
@@ -1886,7 +1886,7 @@
       },
       "has_condition": true,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.halo",
       "ndim": 1,
       "particles": [
         "pos",
@@ -1908,7 +1908,7 @@
       },
       "has_condition": false,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins.extrema",
+      "module": "pynbodyext.extensions.bin_derived.extrema",
       "ndim": null,
       "particles": [],
       "requires": [],
@@ -1927,7 +1927,7 @@
       },
       "has_condition": false,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins.extrema",
+      "module": "pynbodyext.extensions.bin_derived.extrema",
       "ndim": null,
       "particles": [],
       "requires": [],
@@ -1946,7 +1946,7 @@
       },
       "has_condition": false,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins.extrema",
+      "module": "pynbodyext.extensions.bin_derived.extrema",
       "ndim": null,
       "particles": [],
       "requires": [],
@@ -1965,7 +1965,7 @@
       },
       "has_condition": false,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins.extrema",
+      "module": "pynbodyext.extensions.bin_derived.extrema",
       "ndim": null,
       "particles": [],
       "requires": [],
@@ -1984,7 +1984,7 @@
       },
       "has_condition": false,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins.extrema",
+      "module": "pynbodyext.extensions.bin_derived.extrema",
       "ndim": null,
       "particles": [],
       "requires": [],
@@ -2003,7 +2003,7 @@
       },
       "has_condition": false,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins.extrema",
+      "module": "pynbodyext.extensions.bin_derived.extrema",
       "ndim": null,
       "particles": [],
       "requires": [],
@@ -2022,7 +2022,7 @@
       },
       "has_condition": false,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins.extrema",
+      "module": "pynbodyext.extensions.bin_derived.extrema",
       "ndim": null,
       "particles": [],
       "requires": [],
@@ -2041,7 +2041,7 @@
       },
       "has_condition": false,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [
         "pos",
@@ -2063,7 +2063,7 @@
       },
       "has_condition": false,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [
         "pos",
@@ -2085,7 +2085,7 @@
       },
       "has_condition": false,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [
         "pos",
@@ -2107,7 +2107,7 @@
       },
       "has_condition": false,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [
         "pos",
@@ -2129,7 +2129,7 @@
       },
       "has_condition": false,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [
         "pos",
@@ -2152,7 +2152,7 @@
       },
       "has_condition": false,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [
         "pos",
@@ -2174,7 +2174,7 @@
       },
       "has_condition": false,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [
         "pos",
@@ -2197,7 +2197,7 @@
       },
       "has_condition": false,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [
         "pos",
@@ -2222,7 +2222,7 @@
       },
       "has_condition": true,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.freefall",
       "ndim": 1,
       "particles": [
         "pos",
@@ -2247,7 +2247,7 @@
       },
       "has_condition": true,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.freefall",
       "ndim": 1,
       "particles": [
         "pos",
@@ -2272,7 +2272,7 @@
       },
       "has_condition": true,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.freefall",
       "ndim": 1,
       "particles": [
         "pos",
@@ -2297,7 +2297,7 @@
       },
       "has_condition": true,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.freefall",
       "ndim": 1,
       "particles": [
         "pos",
@@ -2322,7 +2322,7 @@
       },
       "has_condition": true,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.freefall",
       "ndim": 1,
       "particles": [
         "pos",
@@ -2347,7 +2347,7 @@
       },
       "has_condition": true,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.freefall",
       "ndim": 1,
       "particles": [
         "pos",
@@ -2372,7 +2372,7 @@
       },
       "has_condition": true,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.freefall",
       "ndim": 1,
       "particles": [
         "pos",
@@ -2397,7 +2397,7 @@
       },
       "has_condition": true,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.freefall",
       "ndim": 1,
       "particles": [
         "pos",
@@ -2422,7 +2422,7 @@
       },
       "has_condition": true,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.freefall",
       "ndim": 1,
       "particles": [
         "pos",
@@ -2473,7 +2473,7 @@
       },
       "has_condition": true,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.formation",
       "ndim": null,
       "particles": [
         "mass"
@@ -2489,7 +2489,7 @@
       "defaults": {},
       "has_condition": true,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.builtins.basic",
+      "module": "pynbodyext.extensions.bin_derived.legacy",
       "ndim": null,
       "particles": [],
       "requires": [
@@ -2539,7 +2539,7 @@
       },
       "has_condition": true,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.formation",
       "ndim": null,
       "particles": [
         "mass"
@@ -2589,7 +2589,7 @@
       },
       "has_condition": true,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.formation",
       "ndim": null,
       "particles": [
         "mass"
@@ -2639,7 +2639,7 @@
       },
       "has_condition": true,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.formation",
       "ndim": null,
       "particles": [
         "mass"
@@ -2689,7 +2689,7 @@
       },
       "has_condition": true,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.formation",
       "ndim": null,
       "particles": [
         "mass"
@@ -2719,7 +2719,7 @@
       },
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.jeans",
       "ndim": 1,
       "particles": [
         "mass",
@@ -2750,7 +2750,7 @@
       },
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.jeans",
       "ndim": 1,
       "particles": [
         "mass",
@@ -2781,7 +2781,7 @@
       },
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.jeans",
       "ndim": 1,
       "particles": [
         "mass",
@@ -2812,7 +2812,7 @@
       },
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.jeans",
       "ndim": 1,
       "particles": [
         "mass",
@@ -2843,7 +2843,7 @@
       },
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.jeans",
       "ndim": 1,
       "particles": [
         "mass",
@@ -2874,7 +2874,7 @@
       },
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.jeans",
       "ndim": 1,
       "particles": [
         "mass",
@@ -2905,7 +2905,7 @@
       },
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.jeans",
       "ndim": 1,
       "particles": [
         "mass",
@@ -2928,7 +2928,7 @@
       },
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [
         "pos",
@@ -2951,7 +2951,7 @@
       },
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [
         "pos",
@@ -3000,7 +3000,7 @@
       },
       "has_condition": true,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.gas_maps",
+      "module": "pynbodyext.extensions.bin_derived.gas_maps",
       "ndim": 2,
       "particles": [
         "pos",
@@ -3023,7 +3023,7 @@
       },
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.lensing",
       "ndim": 1,
       "particles": [
         "pos",
@@ -3045,7 +3045,7 @@
       },
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.lensing",
       "ndim": 1,
       "particles": [
         "pos",
@@ -3067,7 +3067,7 @@
       },
       "has_condition": false,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.lensing",
       "ndim": 1,
       "particles": [
         "pos",
@@ -3089,7 +3089,7 @@
       },
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.lensing",
       "ndim": 1,
       "particles": [
         "pos",
@@ -3111,7 +3111,7 @@
       },
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.lensing",
       "ndim": 1,
       "particles": [
         "pos",
@@ -3133,7 +3133,7 @@
       },
       "has_condition": false,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.lensing",
       "ndim": 1,
       "particles": [
         "pos",
@@ -3179,7 +3179,7 @@
       },
       "has_condition": true,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.kinematics",
       "ndim": 2,
       "particles": [
         "pos",
@@ -3225,7 +3225,7 @@
       },
       "has_condition": true,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.kinematics",
       "ndim": 2,
       "particles": [
         "pos",
@@ -3271,7 +3271,7 @@
       },
       "has_condition": true,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.kinematics",
       "ndim": 2,
       "particles": [
         "pos",
@@ -3317,7 +3317,7 @@
       },
       "has_condition": true,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.kinematics",
       "ndim": 2,
       "particles": [
         "pos",
@@ -3363,7 +3363,7 @@
       },
       "has_condition": true,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.kinematics",
       "ndim": 2,
       "particles": [
         "pos",
@@ -3417,7 +3417,7 @@
       },
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [
         "pos",
@@ -3466,7 +3466,7 @@
       },
       "has_condition": true,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.gas_maps",
+      "module": "pynbodyext.extensions.bin_derived.gas_maps",
       "ndim": 2,
       "particles": [
         "pos",
@@ -3489,7 +3489,7 @@
       },
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [
         "pos",
@@ -3512,7 +3512,7 @@
       },
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [
         "pos",
@@ -3535,7 +3535,7 @@
       },
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [
         "pos",
@@ -3558,7 +3558,7 @@
       },
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [
         "pos",
@@ -3581,7 +3581,7 @@
       },
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [
         "pos",
@@ -3604,7 +3604,7 @@
       },
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [
         "pos",
@@ -3627,7 +3627,7 @@
       },
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [
         "pos",
@@ -3649,7 +3649,7 @@
       },
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [
         "pos",
@@ -3671,7 +3671,7 @@
       },
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [
         "pos",
@@ -3693,7 +3693,7 @@
       },
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [
         "pos",
@@ -3715,7 +3715,7 @@
       },
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [
         "pos",
@@ -3737,7 +3737,7 @@
       },
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [
         "pos",
@@ -3787,7 +3787,7 @@
       },
       "has_condition": true,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins.gas_maps",
+      "module": "pynbodyext.extensions.bin_derived.gas_maps",
       "ndim": 2,
       "particles": [
         "pos",
@@ -3813,7 +3813,7 @@
       },
       "has_condition": false,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins.photometry",
+      "module": "pynbodyext.extensions.bin_derived.photometry",
       "ndim": 1,
       "particles": [],
       "requires": [],
@@ -3852,7 +3852,7 @@
       "defaults": {},
       "has_condition": true,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.gas_maps",
+      "module": "pynbodyext.extensions.bin_derived.gas_maps",
       "ndim": 2,
       "particles": [
         "pos"
@@ -3874,7 +3874,7 @@
       },
       "has_condition": false,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [
         "pos",
@@ -3925,7 +3925,7 @@
       },
       "has_condition": true,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.formation",
       "ndim": null,
       "particles": [
         "mass"
@@ -3975,7 +3975,7 @@
       },
       "has_condition": true,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.formation",
       "ndim": null,
       "particles": [
         "mass"
@@ -3993,7 +3993,7 @@
       "defaults": {},
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [
         "pos",
@@ -4013,7 +4013,7 @@
       "defaults": {},
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [
         "pos",
@@ -4033,7 +4033,7 @@
       "defaults": {},
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [
         "pos",
@@ -4084,7 +4084,7 @@
       },
       "has_condition": true,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.spectroscopy",
       "ndim": 2,
       "particles": [
         "mass",
@@ -4135,7 +4135,7 @@
       },
       "has_condition": true,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.spectroscopy",
       "ndim": 2,
       "particles": [
         "mass",
@@ -4186,7 +4186,7 @@
       },
       "has_condition": true,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.spectroscopy",
       "ndim": 2,
       "particles": [
         "mass",
@@ -4237,7 +4237,7 @@
       },
       "has_condition": true,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.spectroscopy",
       "ndim": 2,
       "particles": [
         "mass",
@@ -4288,7 +4288,7 @@
       },
       "has_condition": true,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.spectroscopy",
       "ndim": 2,
       "particles": [
         "mass",
@@ -4339,7 +4339,7 @@
       },
       "has_condition": true,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.spectroscopy",
       "ndim": 2,
       "particles": [
         "mass",
@@ -4390,7 +4390,7 @@
       },
       "has_condition": true,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.spectroscopy",
       "ndim": 2,
       "particles": [
         "mass",
@@ -4441,7 +4441,7 @@
       },
       "has_condition": true,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.spectroscopy",
       "ndim": 2,
       "particles": [
         "mass",
@@ -4492,7 +4492,7 @@
       },
       "has_condition": true,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.spectroscopy",
       "ndim": 2,
       "particles": [
         "mass",
@@ -4543,7 +4543,7 @@
       },
       "has_condition": true,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.spectroscopy",
       "ndim": 2,
       "particles": [
         "mass",
@@ -4594,7 +4594,7 @@
       },
       "has_condition": true,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins._groups",
+      "module": "pynbodyext.extensions.bin_derived.spectroscopy",
       "ndim": 2,
       "particles": [
         "mass",
@@ -4621,7 +4621,7 @@
       },
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.stellar",
+      "module": "pynbodyext.extensions.bin_derived.stellar",
       "ndim": 1,
       "particles": [],
       "requires": [
@@ -4642,7 +4642,7 @@
       "defaults": {},
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.stellar",
+      "module": "pynbodyext.extensions.bin_derived.stellar",
       "ndim": 1,
       "particles": [
         "pos",
@@ -4663,7 +4663,7 @@
       "defaults": {},
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.stellar",
+      "module": "pynbodyext.extensions.bin_derived.stellar",
       "ndim": 1,
       "particles": [
         "pos",
@@ -4684,7 +4684,7 @@
       "defaults": {},
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.stellar",
+      "module": "pynbodyext.extensions.bin_derived.stellar",
       "ndim": 1,
       "particles": [
         "pos",
@@ -4705,7 +4705,7 @@
       "defaults": {},
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.stellar",
+      "module": "pynbodyext.extensions.bin_derived.stellar",
       "ndim": 1,
       "particles": [
         "pos",
@@ -4726,7 +4726,7 @@
       "defaults": {},
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.stellar",
+      "module": "pynbodyext.extensions.bin_derived.stellar",
       "ndim": 1,
       "particles": [
         "pos",
@@ -4753,7 +4753,7 @@
       },
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.stellar",
+      "module": "pynbodyext.extensions.bin_derived.stellar",
       "ndim": 1,
       "particles": [
         "pos",
@@ -4774,7 +4774,7 @@
       "defaults": {},
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.stellar",
+      "module": "pynbodyext.extensions.bin_derived.stellar",
       "ndim": 1,
       "particles": [
         "pos",
@@ -4795,7 +4795,7 @@
       "defaults": {},
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.stellar",
+      "module": "pynbodyext.extensions.bin_derived.stellar",
       "ndim": 1,
       "particles": [
         "pos",
@@ -4816,7 +4816,7 @@
       "defaults": {},
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.stellar",
+      "module": "pynbodyext.extensions.bin_derived.stellar",
       "ndim": 1,
       "particles": [
         "pos",
@@ -4836,7 +4836,7 @@
       "defaults": {},
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [
         "mass",
@@ -4857,7 +4857,7 @@
       "defaults": {},
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [],
       "requires": [
@@ -4876,7 +4876,7 @@
       "defaults": {},
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [
         "pos",
@@ -4902,7 +4902,7 @@
       },
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "ndim": 1,
       "particles": [
         "pos",
@@ -4922,7 +4922,7 @@
       "defaults": {},
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.calculate.bins.builtins.basic",
+      "module": "pynbodyext.extensions.bin_derived.legacy",
       "ndim": 1,
       "particles": [],
       "requires": [],
@@ -4968,7 +4968,7 @@
       },
       "has_condition": true,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins.gas_maps",
+      "module": "pynbodyext.extensions.bin_derived.gas_maps",
       "ndim": 2,
       "particles": [
         "pos",
@@ -5018,7 +5018,7 @@
       },
       "has_condition": true,
       "hidden": true,
-      "module": "pynbodyext.calculate.bins.gas_maps",
+      "module": "pynbodyext.extensions.bin_derived.gas_maps",
       "ndim": 2,
       "particles": [
         "pos",
@@ -5079,7 +5079,7 @@
         "mask": null,
         "pa_deg": 0.0
       },
-      "implementation": "pynbodyext.calculate.bins.gas_maps.ColumnCoverage",
+      "implementation": "pynbodyext.extensions.field_posts.coverage.ColumnCoverage",
       "keyword_only": [],
       "required_parameters": [
         "threshold",
@@ -5094,7 +5094,7 @@
         "min_pixels": 1,
         "surface_brightness": false
       },
-      "implementation": "pynbodyext.calculate.bins.images.ImageClumps",
+      "implementation": "pynbodyext.extensions.image_posts.morphology.ImageClumps",
       "keyword_only": [],
       "required_parameters": [
         "threshold"
@@ -5107,7 +5107,7 @@
         "mask": null,
         "surface_brightness": false
       },
-      "implementation": "pynbodyext.calculate.bins.images.Gini",
+      "implementation": "pynbodyext.extensions.image_posts.morphology.Gini",
       "keyword_only": [],
       "required_parameters": [],
       "variadic": [],
@@ -5117,7 +5117,7 @@
       "defaults": {
         "upper": null
       },
-      "implementation": "pynbodyext.calculate.bins.images.Isophote",
+      "implementation": "pynbodyext.extensions.image_posts.morphology.Isophote",
       "keyword_only": [],
       "required_parameters": [
         "threshold"
@@ -5130,7 +5130,7 @@
         "mask": null,
         "surface_brightness": false
       },
-      "implementation": "pynbodyext.calculate.bins.images.M20",
+      "implementation": "pynbodyext.extensions.image_posts.morphology.M20",
       "keyword_only": [],
       "required_parameters": [],
       "variadic": [],
@@ -5140,7 +5140,7 @@
       "defaults": {
         "mask": null
       },
-      "implementation": "pynbodyext.calculate.bins.images.Noise",
+      "implementation": "pynbodyext.extensions.image_posts.transforms.Noise",
       "keyword_only": [],
       "required_parameters": [
         "sigma",
@@ -5153,7 +5153,7 @@
       "defaults": {
         "mask": null
       },
-      "implementation": "pynbodyext.calculate.bins.images.PSF",
+      "implementation": "pynbodyext.extensions.image_posts.transforms.PSF",
       "keyword_only": [],
       "required_parameters": [
         "fwhm"
@@ -5165,7 +5165,7 @@
       "defaults": {
         "mask": null
       },
-      "implementation": "pynbodyext.calculate.bins.images.Smooth",
+      "implementation": "pynbodyext.extensions.image_posts.transforms.Smooth",
       "keyword_only": [],
       "required_parameters": [
         "sigma"
@@ -5181,7 +5181,7 @@
       "defaults": {
         "fit_range_kpc": null
       },
-      "implementation": "pynbodyext.calculate.bins.stellar.AbundanceGradient",
+      "implementation": "pynbodyext.extensions.profile_posts.stellar.AbundanceGradient",
       "keyword_only": [],
       "required_parameters": [],
       "requires": [],
@@ -5198,7 +5198,7 @@
         "pattern_speed": false,
         "phase_tolerance_deg": 10.0
       },
-      "implementation": "pynbodyext.calculate.bins.profiles.PeakBar",
+      "implementation": "pynbodyext.extensions.profile_posts.bars.PeakBar",
       "keyword_only": [],
       "pattern_speed_requires": [
         "A2",
@@ -5218,7 +5218,7 @@
       "defaults": {
         "model": "linear"
       },
-      "implementation": "pynbodyext.calculate.bins.profiles.Fit",
+      "implementation": "pynbodyext.extensions.profile_posts.fit.Fit",
       "keyword_only": [],
       "required_parameters": [],
       "requires": [],
@@ -5237,7 +5237,7 @@
           1.0
         ]
       },
-      "implementation": "pynbodyext.calculate.bins.stellar.SpinAngle",
+      "implementation": "pynbodyext.extensions.profile_posts.stellar.SpinAngle",
       "keyword_only": [],
       "required_parameters": [],
       "requires": [
@@ -5291,7 +5291,7 @@
         "per_dex": false,
         "threshold": null
       },
-      "implementation": "pynbodyext.calculate.bins.conditional.Conditional",
+      "implementation": "pynbodyext.extensions.posts.conditional.Conditional",
       "keyword_only": [],
       "required_parameters": [
         "axis"
@@ -5327,7 +5327,7 @@
         "axis": null,
         "mask": null
       },
-      "implementation": "pynbodyext.properties.ppv.PositionVelocity",
+      "implementation": "pynbodyext.extensions.posts.ppv.PositionVelocity",
       "keyword_only": [],
       "required_parameters": [],
       "variadic": [],
@@ -5337,7 +5337,7 @@
       "defaults": {
         "mask": null
       },
-      "implementation": "pynbodyext.properties.ppv.PPVSpectrum",
+      "implementation": "pynbodyext.extensions.posts.ppv.PPVSpectrum",
       "keyword_only": [],
       "required_parameters": [],
       "variadic": [],
@@ -5354,7 +5354,7 @@
         "systemic_velocity": 0.0,
         "weight_field": "mass"
       },
-      "implementation": "pynbodyext.calculate.bins.kinematics.KinematicsPost",
+      "implementation": "pynbodyext.extensions.posts.kinematics.KinematicsPost",
       "keyword_only": [],
       "required_parameters": [],
       "requires": [
@@ -5438,7 +5438,7 @@
       "defaults": {
         "field": "values"
       },
-      "implementation": "pynbodyext.calculate.bins.volumes.VolumeGradient",
+      "implementation": "pynbodyext.extensions.volume_posts.transforms.VolumeGradient",
       "keyword_only": [],
       "required_parameters": [
         "axis"
@@ -5452,7 +5452,7 @@
         "statistic": "integral",
         "weight_field": null
       },
-      "implementation": "pynbodyext.calculate.bins.volumes.VolumeProjection",
+      "implementation": "pynbodyext.extensions.volume_posts.projections.VolumeProjection",
       "keyword_only": [],
       "required_parameters": [
         "camera"
@@ -5464,7 +5464,7 @@
       "defaults": {
         "field": "values"
       },
-      "implementation": "pynbodyext.calculate.bins.volumes.VolumeSlice",
+      "implementation": "pynbodyext.extensions.volume_posts.projections.VolumeSlice",
       "keyword_only": [],
       "required_parameters": [
         "axis",
@@ -5477,7 +5477,7 @@
       "defaults": {
         "field": "values"
       },
-      "implementation": "pynbodyext.calculate.bins.volumes.VolumeSmooth",
+      "implementation": "pynbodyext.extensions.volume_posts.transforms.VolumeSmooth",
       "keyword_only": [],
       "required_parameters": [
         "sigma"
@@ -5500,7 +5500,7 @@
         "weight_field",
         "source_fields"
       ],
-      "module": "pynbodyext.calculate.bins.stellar",
+      "module": "pynbodyext.extensions.bin_derived.stellar",
       "required_parameters": [
         "numerator",
         "denominator"
@@ -5527,7 +5527,7 @@
         "cooling_rate_field",
         "thermal_field"
       ],
-      "module": "pynbodyext.calculate.bins.halo",
+      "module": "pynbodyext.extensions.bin_derived.halo",
       "required_parameters": [],
       "returns": "CGMQueries",
       "variadic": []
@@ -5548,7 +5548,7 @@
         "temperature_cuts",
         "temperature_field"
       ],
-      "module": "pynbodyext.calculate.bins.gas_maps",
+      "module": "pynbodyext.extensions.bin_derived.gas_maps",
       "required_parameters": [],
       "returns": "ColumnDensityQueries",
       "variadic": []
@@ -5569,7 +5569,7 @@
         "smooth_field",
         "periodic"
       ],
-      "module": "pynbodyext.calculate.bins.deposition",
+      "module": "pynbodyext.extensions.bin_derived.deposition",
       "required_parameters": [],
       "returns": "DepositQueries",
       "variadic": []
@@ -5594,7 +5594,7 @@
         "cooling_time_field",
         "cooling_rate_field"
       ],
-      "module": "pynbodyext.calculate.bins.halo",
+      "module": "pynbodyext.extensions.bin_derived.halo",
       "required_parameters": [
         "cosmic_baryon_fraction"
       ],
@@ -5610,7 +5610,7 @@
         "mode",
         "id_field"
       ],
-      "module": "pynbodyext.calculate.bins.extrema",
+      "module": "pynbodyext.extensions.bin_derived.extrema",
       "required_parameters": [
         "field"
       ],
@@ -5626,7 +5626,7 @@
         "m",
         "min_particles"
       ],
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "required_parameters": [],
       "returns": "FourierQueries",
       "variadic": []
@@ -5646,7 +5646,7 @@
         "cooling_rate_field",
         "thermal_field"
       ],
-      "module": "pynbodyext.calculate.bins.freefall",
+      "module": "pynbodyext.extensions.bin_derived.freefall",
       "required_parameters": [],
       "returns": "FreeFallQueries",
       "variadic": []
@@ -5668,7 +5668,7 @@
         "xray_coefficient_field",
         "emissivity_field"
       ],
-      "module": "pynbodyext.calculate.bins.gas_maps",
+      "module": "pynbodyext.extensions.bin_derived.gas_maps",
       "required_parameters": [],
       "returns": "GasProjectionQueries",
       "variadic": []
@@ -5698,7 +5698,7 @@
         "min_length_ratio",
         "min_mass_ratio"
       ],
-      "module": "pynbodyext.calculate.bins.jeans",
+      "module": "pynbodyext.extensions.bin_derived.jeans",
       "required_parameters": [],
       "returns": "JeansQueries",
       "variadic": []
@@ -5714,7 +5714,7 @@
         "band",
         "systemic_velocity"
       ],
-      "module": "pynbodyext.calculate.bins.kinematics",
+      "module": "pynbodyext.extensions.bin_derived.kinematics",
       "required_parameters": [],
       "returns": "KinematicsQueries",
       "variadic": []
@@ -5726,7 +5726,7 @@
       "keyword_only": [
         "background"
       ],
-      "module": "pynbodyext.calculate.bins.lensing",
+      "module": "pynbodyext.extensions.bin_derived.lensing",
       "required_parameters": [
         "sigma_crit"
       ],
@@ -5742,7 +5742,7 @@
         "magnitudes",
         "zero_points"
       ],
-      "module": "pynbodyext.calculate.bins.photometry",
+      "module": "pynbodyext.extensions.bin_derived.photometry",
       "required_parameters": [],
       "returns": "PhotometryQueries",
       "variadic": [
@@ -5758,7 +5758,7 @@
         "method",
         "softening"
       ],
-      "module": "pynbodyext.calculate.bins.science",
+      "module": "pynbodyext.extensions.bin_derived.radial",
       "required_parameters": [],
       "returns": "RotationQueries",
       "variadic": []
@@ -5781,7 +5781,7 @@
         "xray_coefficient_field",
         "emissivity_field"
       ],
-      "module": "pynbodyext.calculate.bins.spectroscopy",
+      "module": "pynbodyext.extensions.bin_derived.spectroscopy",
       "required_parameters": [
         "min_temperature"
       ],
@@ -5797,7 +5797,7 @@
         ]
       },
       "keyword_only": [],
-      "module": "pynbodyext.calculate.bins.stellar",
+      "module": "pynbodyext.extensions.bin_derived.stellar",
       "required_parameters": [],
       "returns": "SpinQueries",
       "variadic": []
@@ -5817,7 +5817,7 @@
         "time_field",
         "now"
       ],
-      "module": "pynbodyext.calculate.bins.formation",
+      "module": "pynbodyext.extensions.bin_derived.formation",
       "required_parameters": [],
       "returns": "StarFormationQueries",
       "variadic": []
@@ -5825,7 +5825,7 @@
   },
   "schema_version": 1,
   "scope": [
-    "Default bin and Post registries after importing calculate and properties. No external plugins or data.",
+    "Default registrations after discovering all package providers. No external plugins or data.",
     "Hidden columns support factories. Use queries.names() on the intended geometry for suggestions.",
     "Dependencies are declarations. Empty lists do not guarantee that no fields or measurements are needed.",
     "Post requires lists reflect default settings. Null requires configuration. Missing means no declaration.",
