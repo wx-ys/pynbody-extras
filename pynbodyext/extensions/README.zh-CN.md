@@ -2,7 +2,7 @@
 
 [English](README.md) · [维护说明](AGENTS.zh-CN.md) · [包导航](../README.zh-CN.md)
 
-根据接收数据的接口选择目录。直接在该目录下新增一个公开 Python 文件，新进程首次请求这类计算时就会发现它。一个文件可声明多项计算。私有辅助文件用下划线开头。无需维护集中导入列表，也无需指定科学领域。
+根据接收数据的接口选择目录。下表六种扩展都有宿主调用入口。直接新增一个公开 Python 文件，新进程首次请求该类扩展时会自动导入并注册。一个文件可以声明多项计算。私有辅助文件用下划线开头。无需指定科学领域。
 
 | 目录 | 声明 | 调用示例 |
 | --- | --- | --- |
@@ -10,9 +10,19 @@
 | [profile_posts](profile_posts/) | `ProfilePost` | `grid.profile.post` |
 | [image_posts](image_posts/) | `ImagePost`, `ImageTransform` | `image.post` |
 | [volume_posts](volume_posts/) | `VolumePost`, `VolumeTransform` | `volume.post` |
-| [field_posts](field_posts/) | `Post`, `family = "field"` | `field.covering_fraction` |
-| [posts](posts/) | `Post` | `Post.available()`, `op.apply(value)` |
-| [properties](properties/) | `PropertyBase` | `from pynbodyext.properties import MyMeasurement` |
+| [field_posts](field_posts/) | `Post`, `family = "field"` | `field.post` |
+| [posts](posts/) | `Post` | `Post.for_family("value")`, `op.apply(value)` |
+
+## 显式导入独立计算器
+
+[粒子测量](properties/)继承 `PropertyBase`，[单源后处理](postprocessors/)继承 `PostprocessorBase`。两个目录都不扫描。从具体模块导入即可注册该模块的配方类型。历史公开名称仍可从 `pynbodyext.properties` 按需导入。新增文件不会自动扩大该入口的公开 API。
+
+```python
+from pynbodyext.extensions.properties.inertia import InertiaTensor
+from pynbodyext.extensions.postprocessors.inertia import PrincipalAxes
+
+axes = PrincipalAxes(source=InertiaTensor())
+```
 | [postprocessors](postprocessors/) | `PostprocessorBase` | `from pynbodyext.properties import MyReduction` |
 
 ## 衍生列与可选快捷方法

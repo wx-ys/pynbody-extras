@@ -12,6 +12,7 @@ import numpy as np
 
 from pynbodyext.calculate.bins._measurements._photometry import bands, validate
 from pynbodyext.calculate.bins._measurements._radial import _radial_groups
+from pynbodyext.calculate.bins._particle_inputs import particle_kernel
 from pynbodyext.calculate.bins.arrays import BinsArray  # noqa: TC001 - query result annotation
 from pynbodyext.calculate.bins.extensions import BinQuery, derived
 from pynbodyext.calculate.bins.science import query_factory
@@ -72,6 +73,7 @@ def _measure(grid: BinNDResult, params: _Options) -> np.ndarray:
 @cache
 def _band() -> Callable[..., BinQuery[BinsArray]]:
     @derived(name="photometry_band", version=1, ndim=1, axis=("rxy", "r"), raw=True, hidden=True)
+    @particle_kernel
     def band(
         grid: BinNDResult,
         *,

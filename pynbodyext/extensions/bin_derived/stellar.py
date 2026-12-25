@@ -18,6 +18,7 @@ from pynbodyext.calculate.bins._measurements._stellar import (
     _from_components,
     _reference,
 )
+from pynbodyext.calculate.bins._particle_inputs import particle_kernel
 from pynbodyext.calculate.bins.arrays import BinsArray
 from pynbodyext.calculate.bins.extensions import BinQuery, derived
 from pynbodyext.calculate.bins.science import query_factory
@@ -86,6 +87,7 @@ def _spin_column(key: str) -> Callable[..., BinQuery[BinsArray]]:
         )(_retrograde)
 
     @derived(name=f"spin_{key}", version=1, ndim=1, axis=("r", "rxy"), particles=("pos", "vel", "mass"), raw=True)
+    @particle_kernel
     def column(bins: BinNDResult) -> np.ndarray:
         values = _moments(bins)
         vector, _, component = key.rpartition("_")
@@ -100,6 +102,7 @@ def _spin_angle(columns: Any, *, reference: tuple[float, float, float] = _NORTH)
     return _from_components(columns, reference)
 
 
+@particle_kernel
 def _retrograde(bins: BinNDResult, *, reference: tuple[float, float, float] = _NORTH) -> np.ndarray:
     return _moments(bins, reference)["retrograde_fraction"]
 
@@ -189,6 +192,7 @@ def _chemical_column(key: str) -> Callable[..., BinQuery[BinsArray]]:
         raw=True,
         hidden=True,
     )
+    @particle_kernel
     def column(
         bins: BinNDResult,
         *,

@@ -8,6 +8,7 @@ from itertools import permutations
 from typing import TYPE_CHECKING, Any
 
 from pynbodyext.calculate.bins._measurements._deposition import deposit_fields, validate_options
+from pynbodyext.calculate.bins._particle_inputs import particle_kernel
 from pynbodyext.calculate.bins._sph.geometry import SPATIAL
 from pynbodyext.calculate.bins.arrays import BinsArray
 from pynbodyext.calculate.bins.extensions import BinQuery, _request, derived
@@ -97,6 +98,7 @@ def _register(name: str) -> None:
     @derived(
         name="deposit_" + name, version=1, coordinates=_COORDINATES, condition=_continuous, particles=("pos",), raw=True
     )
+    @particle_kernel
     def column(
         grid: BinNDResult,
         *,

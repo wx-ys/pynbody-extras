@@ -19,12 +19,18 @@ moments, axes = result.value["frame"]
 `moments` 按主惯量升序排列。第 `i` 列 `axes[:, i]` 对应 `moments[i]`。
 简并子空间中的方向不唯一。
 
-实现迁移后仍可沿用上面的公开导入路径。新增计算器参见[扩展指南](../extensions/README.zh-CN.md)。
-例如，粒子测量的实现位于 [properties/inertia.py](../extensions/properties/inertia.py)，
-后处理的实现位于 [postprocessors/inertia.py](../extensions/postprocessors/inertia.py)。
+上面的公开名称会按需加载实现。也可以直接从实现模块导入同一个类。
 
-每个格子取一个值，或处理已经测得的剖面时，见[分箱查询与后处理](../calculate/bins/README.zh-CN.md)。
-下表按分析任务列出公开的计算器、结果类型、函数及其所在的模块。
+```python
+from pynbodyext.extensions.properties.inertia import InertiaTensor
+from pynbodyext.extensions.postprocessors.inertia import PrincipalAxes
+```
+
+按输入数据浏览[粒子测量](../extensions/properties/)和[单源后处理器](../extensions/postprocessors/)。
+新增的独立计算器直接从定义它的模块导入。哪些具名操作会由所属框架自动发现，见[扩展指南](../extensions/README.zh-CN.md)。
+
+每个格子取一个值或处理已测得的剖面时，见[分箱查询与后处理](../calculate/bins/README.zh-CN.md)。
+下表按分析任务列出原有的导入路径，沿各模块的重新导出路径即可找到对应实现。
 
 [粒子测量与动力学](#粒子测量与动力学) ·
 [气体、恒星与反馈](#气体恒星与反馈) ·
@@ -48,7 +54,7 @@ moments, axes = result.value["frame"]
 
 `DehnenBar` 在窗口内重新读取粒子，单独保存的环带 Fourier 剖面无法恢复这项估计及其误差。
 
-| 源文件 | 测量内容 | 公开名称 |
+| 导入模块 | 测量内容 | 公开名称 |
 | --- | --- | --- |
 | [base.py](base.py) | 总量、包围给定质量比例的半径及密度 | `ParamSum`、`ParamContain`、`VolumeDensity`、`SurfaceDensity`、`RadiusAtSurfaceDensity`、`PropertyBase` |
 | [generic.py](generic.py) | 中心、角动量、旋转支撑和维里半径 | `CenPos`、`CenVel`、`AngMomVec`、`SpinParam`、`VirialRadius`、`KappaRot`、`KappaRotMean` |
@@ -73,7 +79,7 @@ moments, axes = result.value["frame"]
 近期成星时间窗口和径向分箱，各直方图均包含最后一个上界。若用计算器作为边界，
 它仍会按本次输入求值。
 
-| 源文件 | 测量内容 | 公开名称 |
+| 导入模块 | 测量内容 | 公开名称 |
 | --- | --- | --- |
 | [species.py](gas/species.py) | 气体组分、电子和冷却项 | `GasSpecies`、`GasSpeciesField` |
 | [cgm.py](gas/cgm.py) | 各温度相的质量和体积占比、熵代理量、冷却时间与发射量 | `CGMProfile` |
@@ -117,7 +123,7 @@ print(summary.population, summary.counts)  # 各箱有 [2 2] 个对象，其中 
 会先对每个星系在该时间偏移处的测量取中位数，每个星系贡献一个值。
 加权分箱和离散逆累积分布查询见[加权测量约定](../../docs/adr/0054-weighted-query-contract.md)。
 
-| 源文件 | 测量内容 | 公开名称 |
+| 导入模块 | 测量内容 | 公开名称 |
 | --- | --- | --- |
 | [membership.py](catalogues/membership.py) | 粒子归属、低分辨率污染和示踪粒子关联 | `particle_membership`、`zoom_contamination`、`map_tracer_parents`、`ParticleMembership`、`TracerParent`、`ZoomContamination` |
 | [crossmatch.py](catalogues/crossmatch.py) | 用共享 ID 或外部对应表匹配不同目录的天体 | `crossmatch_catalogues`、`external_matches`、`CatalogueMatches`、`CataloguePair` |
@@ -132,7 +138,7 @@ print(summary.population, summary.counts)  # 各箱有 [2 2] 个对象，其中 
 
 [气体与星系演化史](../../docs/gas_and_histories.zh-CN.md)
 
-| 源文件 | 测量内容 | 公开名称 |
+| 导入模块 | 测量内容 | 公开名称 |
 | --- | --- | --- |
 | [assembly.py](histories/assembly.py) | 主支质量组装、粒子首次落入与落入前热历史 | `assembly_history`、`first_infall`、`AssemblyHistory`、`FirstCrossing`、`InfallHistory` |
 | [evolution.py](histories/evolution.py) | 保留缺测区间的主支自旋翻转 | `spin_flips`、`SpinChange` |
@@ -145,7 +151,7 @@ print(summary.population, summary.counts)  # 各箱有 [2 2] 个对象，其中 
 
 [星系环境与光谱](../../docs/environments_and_spectra.zh-CN.md) · [模拟测量](../../docs/simulation_measurements.zh-CN.md)
 
-| 源文件 | 测量内容 | 公开名称 |
+| 导入模块 | 测量内容 | 公开名称 |
 | --- | --- | --- |
 | [photometry.py](stellar/photometry.py) | 恒星多波段光度半径、颜色和等亮度区域 | `StellarPhotometry`、`isophote_shape` |
 | [kinematics.py](observing/kinematics.py) | 投影视向速度、弥散、孔径转动支撑和位置角 | `ProjectedKinematics`、`combine_kinematics` |
@@ -167,7 +173,7 @@ print(summary.population, summary.counts)  # 各箱有 [2 2] 个对象，其中 
 
 若已选好分箱图像，用 [`.image.clumps()`](../calculate/bins/README.zh-CN.md) 或 `calculate.ImageClumps`。`properties.ImageClumps` 保留 `source=` 与 `field=` 形式。
 
-| 源文件 | 测量内容 | 公开名称 |
+| 导入模块 | 测量内容 | 公开名称 |
 | --- | --- | --- |
 | [fields.py](fields.py) | 粒子沉积和任意坐标采样 | `ParticleDeposit`、`GridSample`、`sample_grid`、`SPHSample` |
 | [leaf_grid.py](spatial/leaf_grid.py) | 自适应叶网格、沉积、采样、射线和梯度 | `LeafGrid`、`leaf_deposit`、`leaf_sample`、`leaf_ray`、`leaf_gradient` |
@@ -184,7 +190,7 @@ print(summary.population, summary.counts)  # 各箱有 [2 2] 个对象，其中 
 
 [从粒子分块到观测光锥](../../docs/grids_and_lightcones.zh-CN.md)
 
-| 源文件 | 测量内容 | 公开名称 |
+| 导入模块 | 测量内容 | 公开名称 |
 | --- | --- | --- |
 | [bin_statistics.py](bin_statistics.py) | 同址极值和条件累计分布 | `ParticleExtrema`、`ConditionalDistribution`、`conditional_distribution`、`sample_at_extrema` |
 | [particle_chunks.py](particle_chunks.py) | 分块读取粒子并归并固定分箱剖面 | `ChunkedProfile`、`chunked_profile`、`iter_particle_chunks`、`iter_hdf5_particles` |

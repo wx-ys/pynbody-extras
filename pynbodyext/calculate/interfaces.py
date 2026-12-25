@@ -32,6 +32,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
+from pynbodyext import _assembly
 from pynbodyext.util._module_aliases import same_declaration
 from pynbodyext.util._type import class_path, import_object
 
@@ -347,6 +348,8 @@ def make_node(kind: str, *args: Any, **kwargs: Any) -> Any:
     >>> plan = make_node("pipeline", {"total": ParamSum("mass")})
     >>> assert float(plan(sim)["total"].in_units("Msol")) == 4
     """
+    if kind not in _NODE_FACTORIES:
+        _assembly.ensure_factory(kind)
     factory = _NODE_FACTORIES.get(kind)
     if factory is None:
         raise RuntimeError(f"no node factory registered as {kind!r}")
@@ -481,7 +484,16 @@ def register_signature_type(cls: type) -> None:
     names.extend(aliases)
     signature_type_version(cls)  # validate early, at class creation
 
+    # A cold process must enforce the same ownership as one that has already
+    # imported the shipped calculators. Consulting this table loads no providers.
+    from pynbodyext._routes import SIGNATURES
+
     for name in names:
+        declared_by = SIGNATURES.get(name)
+        if declared_by and declared_by != (cls.__module__, cls.__qualname__):
+            raise TypeError(
+                f"signature name {name!r} is already taken by {'.'.join(declared_by)}; {class_path(cls)} cannot claim it"
+            )
         current = _SIGNATURE_TYPES.get(name)
         if current is not None and current is not cls and not same_declaration(current, cls):
             raise TypeError(
@@ -524,6 +536,7 @@ def resolve_signature_type(name: str) -> Any:
     >>> key = signature_type_name(ParamSum("mass"))
     >>> assert resolve_signature_type(key) is ParamSum
     """
+    _assembly.prepare_type(name)
     registered = registered_signature_type(name)
     if registered is not None:
         return registered

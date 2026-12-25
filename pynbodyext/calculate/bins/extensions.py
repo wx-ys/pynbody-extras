@@ -113,15 +113,20 @@ def _label_parameter(value: Any) -> Any:
 
 def _request(spec: BinDerivedSpec, params: dict[str, Any]) -> BinQuery[BinsArray]:
     assert spec.signature is not None
-    supplied = spec.signature.bind(**params)
+    return BinQuery(spec.name, spec.version, _overrides(spec.signature, params))
+
+
+def _overrides(signature: inspect.Signature, params: dict[str, Any]) -> tuple[tuple[str, Any], ...]:
+    """Normalize field settings identically for live queries and detached value adapters."""
+    supplied = signature.bind(**params)
     supplied.apply_defaults()
     overrides = []
     for key, arg in supplied.arguments.items():
         value = _parameter(arg)
-        default = spec.signature.parameters[key].default
+        default = signature.parameters[key].default
         if not same_key(value, _parameter(default)):
             overrides.append((key, value))
-    return BinQuery(spec.name, spec.version, tuple(overrides))
+    return tuple(overrides)
 
 
 def derived(
@@ -251,8 +256,7 @@ def derived(
             raw=raw,
             hidden=hidden,
         )
-        definition = DEFAULT_REGISTRY.definition(field)
-        assert definition is not None
+        definition = DEFAULT_REGISTRY.derived.declared(field)
 
         @wraps(fn)
         def factory(*args: _P.args, **kwargs: _P.kwargs) -> BinQuery[BinsArray]:

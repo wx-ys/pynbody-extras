@@ -43,6 +43,7 @@ _LAYERS = {
     "pynbodyext": "root",
     "pynbodyext._disclosure": "root",
     "pynbodyext._assembly": "root",
+    "pynbodyext._routes": "root",
     "pynbodyext._mypy_plugin": "root",
     "pynbodyext._native": "root",
     "pynbodyext.util": "util",
@@ -113,7 +114,7 @@ def test_scientific_providers_depend_on_host_contracts_and_shared_helpers():
         own = source.rpartition(".")[0]
         for target in targets:
             if target.startswith(prefix):
-                assert target == own or target.startswith(own + "."), (source, target)
+                assert target == own or target.startswith((own + ".", prefix + "_shared.")) or target == prefix + "_shared", (source, target)
             assert target not in {
                 "pynbodyext.calculate",
                 "pynbodyext.calculate.runtime.engine",

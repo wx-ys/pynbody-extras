@@ -9,6 +9,7 @@ from import_graph import runtime_importers
 ROOT = Path(__file__).resolve().parents[1]
 BINS = "pynbodyext.calculate.bins"
 PROPERTIES = "pynbodyext.properties"
+PARTICLES = "pynbodyext.extensions.properties"
 
 
 @pytest.fixture(scope="module")
@@ -56,29 +57,33 @@ def test_measurements_do_not_get_shared_kernels_through_column_density(graph):
         if mod != PROPERTIES and f"{PROPERTIES}.observing.columns" in targets
     }
     assert not consumers
-    assert f"{BINS}._measurements._gas_maps" in graph[f"{PROPERTIES}.observing.sightlines"]
+    assert f"{BINS}._measurements._gas_maps" in graph[f"{PARTICLES}.sightlines"]
 
 
 def test_tracking_does_not_load_a_catalogue_measurement_for_box_conversion(graph):
-    (track,) = [m for m in graph if m.endswith(".track_environment")]
+    (track,) = [m for m in graph if m.endswith(".histories.track_environment")]
     assert not any(t.endswith(".environment") for t in graph[track])
 
 
 def test_stellar_axes_do_not_depend_on_gas_calculators(graph):
-    for module in ("stellar.photometry", "stellar.chemistry"):
-        dependencies = graph[f"{PROPERTIES}.{module}"]
-        assert f"{PROPERTIES}._axes" in dependencies
+    for module in ("photometry", "chemistry"):
+        dependencies = graph[f"{PARTICLES}.{module}"]
+        assert "pynbodyext.extensions._shared.axes" in dependencies
+        assert f"{PARTICLES}.star_formation" not in dependencies
         assert f"{PROPERTIES}.gas.star_formation" not in dependencies
 
 
 def test_particle_fields_and_sph_geometry_are_independent_of_calculators(graph):
     radial = f"{BINS}._measurements._radial"
     consumers = {m for m, targets in graph.items() if m.startswith(PROPERTIES + ".") and radial in targets}
-    assert consumers == {f"{PROPERTIES}.{m}" for m in ("structure.shape", "structure.spin", "observing.spectroscopy")}
+    assert consumers == {f"{PROPERTIES}.{m}" for m in ("structure.shape", "structure.spin")}
+    assert {m for m, targets in graph.items() if m.startswith(PARTICLES + ".") and radial in targets} == {
+        f"{PARTICLES}.shape", f"{PARTICLES}.spectroscopy"
+    }
     rays = "pynbodyext.util._sph_chords"
     assert rays in graph["pynbodyext.viz.sph_camera"]
-    assert rays in graph[f"{PROPERTIES}.observing.sightlines"]
-    assert f"{PROPERTIES}.observing.sightlines" not in graph["pynbodyext.viz.sph_camera"]
+    assert rays in graph[f"{PARTICLES}.sightlines"]
+    assert f"{PARTICLES}.sightlines" not in graph["pynbodyext.viz.sph_camera"]
     for shared in (rays, "pynbodyext.util._particle_fields"):
         assert not any(dep.startswith((PROPERTIES, BINS, "pynbodyext.viz")) for dep in graph[shared])
 
@@ -93,7 +98,7 @@ def test_particle_field_consumers_import_the_implementation_directly():
         historical = import_module(module)
         assert historical.gas_scalar is _particle_fields.gas_scalar
     indirect = []
-    for directory in ("calculate/bins", "properties"):
+    for directory in ("calculate/bins", "properties", "extensions"):
         for path in (ROOT / "pynbodyext" / directory).rglob("*.py"):
             tree = ast.parse(path.read_text(encoding="utf-8"))
             for node in ast.walk(tree):
@@ -113,7 +118,7 @@ def test_projection_geometry_is_independent_of_gas_physics(graph):
         f"{BINS}._measurements._formation",
         f"{BINS}.volumes",
         "pynbodyext.extensions.properties.ppv",
-        f"{PROPERTIES}.observing.xray",
+        f"{PARTICLES}.xray",
     ):
         assert geometry in graph[module] and gas not in graph[module], module
 

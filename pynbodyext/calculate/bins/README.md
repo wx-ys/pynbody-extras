@@ -272,6 +272,42 @@ a selected two-dimensional column. For a runtime choice of axes, call `as_1d()`,
 `as_2d()` or `as_3d()` to validate and narrow the result. Physical checks use actual
 axis field names.
 
+## Apply an operation to a two-dimensional field
+
+A map job and its measured `Field2D` share the same `.post` operations. These receive
+the original bin order `[x, y]`. Use `.image.post` for algorithms that expect pixels
+in `[y, x]` order. Here we count occupied cells by binding the operation to the
+plan and by applying it directly to a measured field.
+
+```python
+from dataclasses import dataclass
+import numpy as np
+import pynbody
+from pynbodyext.calculate.bins.arrays import Field2D
+from pynbodyext.calculate.nodes.post import Post
+
+@dataclass(frozen=True)
+class OccupiedCells(Post[Field2D, int], name="occupied_cells"):
+    family = "field"
+
+    def process(self, field: Field2D) -> int:
+        return int(np.count_nonzero(np.asarray(field) > 0))
+
+from pynbodyext.calculate import Bin1D
+
+sample = pynbody.new(star=3)
+sample["pos"][:, 0] = [-0.5, -0.5, 0.5]
+x = Bin1D("x", edges=[-1, 0, 1])
+y = Bin1D("y", edges=[-1, 1])
+counts = (x @ y)["count"]
+job = counts.post.occupied_cells()
+assert job(sample) == counts(sample).post.occupied_cells() == 2
+```
+
+To ship this operation, put the imports it needs and the class in a public module under
+[field_posts](../../extensions/field_posts/). Keep the sample and the calling code outside
+that module. In a new process, `Post.for_family("field")` or `dir(counts.post)` discovers it.
+
 ## Add a measurement or postprocessor
 
 ```python
@@ -331,10 +367,10 @@ count_now = r.star.profile.post.strong_rings(threshold=0.3)
 - For operations on measured values only, subclass `Post[InputType, OutputType]`.
   A `ProfilePost` reads `profile.y` for one curve and declares `requires` for multiple columns.
   Use `ImagePost` for image analysis and `ImageTransform` to produce a new chainable image.
-- Import custom modules in both execution and replay processes. Discover imported plugins
-  with `ImagePost.available()`, `ProfilePost.available()` and `dir(image.post)`. Use explicit
-  plugin classes for static type checking. Bump the version when the algorithm changes.
-  Replay resolves only registered operations.
+- For built-in extensions, place each definition under its [host directory](../../extensions/README.md).
+  `ImagePost.available()`, `ProfilePost.available()` and `dir(image.post)` discover the corresponding
+  operations on first use. Import external modules in both execution and replay processes.
+  Use explicit classes for static type checking. Bump the version when the algorithm changes.
 
 ## Choose a bar pattern speed estimator
 

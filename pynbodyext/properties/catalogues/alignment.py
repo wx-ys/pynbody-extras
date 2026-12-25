@@ -13,6 +13,7 @@ from pynbodyext.calculate.study.table import SavedResultRef, StudyTable
 from pynbodyext.properties._catalogue import _array, _levels, _missing, _number, _unit, _with_unit
 from pynbodyext.properties.histories.windows import _matches
 from pynbodyext.util._integers import as_integer
+from pynbodyext.util._module_aliases import legacy_names as _legacy_names
 
 from .population import _aligned_profiles, _profile_percentiles, _profiles
 
@@ -453,3 +454,6 @@ def stack_results(
         _with_unit(np.stack(arrays, axis=1), unit),
         _with_unit(np.stack(estimates), unit) if estimates else None,
     )
+
+
+_legacy_names(__name__)

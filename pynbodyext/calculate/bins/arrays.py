@@ -8,9 +8,10 @@ import numpy as np
 from pynbody.array import SimArray
 
 from pynbodyext.calculate.interfaces import make_node
+from pynbodyext.calculate.nodes.post import PostNamespace
+from pynbodyext.util._type import register_annotation_names
 
-from .images import image_type
-from .profiles import ProfileData
+from ._adapters import fields as _fields
 
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
@@ -19,12 +20,14 @@ if TYPE_CHECKING:
     from pynbodyext.imaging.image.data import ImageData
 
     from .archive import SavedBins
+    from .profiles import ProfileData
     from .result import BinNDResult
     from .volumes import VolumeData
 else:
     from typing import ForwardRef
 
-    ImageData = ForwardRef("image_type()")
+    ImageData = ForwardRef("_fields.image_type()")
+    ProfileData = ForwardRef("_fields.profile_type()")
     VolumeData = ForwardRef("make_node('volume_type')")
 
 
@@ -321,7 +324,7 @@ class BinsArray(_ArrayBase):
     def _profile(self) -> ProfileData:
         """Build a single-column profile from this field and its one-dimensional grid."""
         grid = self._require_grid("profile")
-        return ProfileData.from_columns(grid, {self.name or "value": self})
+        return _fields.profile_type().from_columns(grid, {self.name or "value": self})
 
     def _image(self) -> ImageData:
         """This query as an image, ready for :mod:`pynbodyext.imaging.image`.
@@ -348,7 +351,7 @@ class BinsArray(_ArrayBase):
             no longer the whole bin grid.
         """
         self._require_grid("image")
-        return image_type().from_bins_array(self)
+        return _fields.image_type().from_bins_array(self)
 
     if not TYPE_CHECKING:
         # Retain the original runtime descriptors and their geometry errors.
@@ -517,11 +520,18 @@ class Field2D(BinsArray):
         """Return this oriented scalar map with its pixel geometry."""
         return self._image()
 
+    @property
+    def post(self) -> PostNamespace:
+        """Apply a registered field operation in the original bin order."""
+        return PostNamespace.for_field(self)
+
     def covering_fraction(
         self, threshold: Any, radial_edges: Any, *, mask: Any = None, pa_deg: float = 0.0, half_angle_deg: float = 90.0
     ) -> dict[str, SimArray]:
         """Measure coverage on a column-density field without transposing its grid."""
-        return make_node("column_coverage", threshold, radial_edges, mask, pa_deg, half_angle_deg).apply(self)
+        return self.post.covering_fraction(
+            threshold=threshold, radial_edges=radial_edges, mask=mask, pa_deg=pa_deg, half_angle_deg=half_angle_deg
+        )
 
 
 class Field3D(BinsArray):
@@ -576,3 +586,5 @@ class Field3D(BinsArray):
 
 _FIELD_TYPES: dict[int, type[BinsArray]] = {1: Field1D, 2: Field2D, 3: Field3D}
 _FieldT = TypeVar("_FieldT", bound=BinsArray)
+
+register_annotation_names(BinsArray=BinsArray)

@@ -343,6 +343,10 @@ class ImageData:
 
     def __getattr__(self, name: str) -> ImageDataView:
         """Resolve a registered capability view, e.g. ``image.tessellation``."""
+        if name == "post" and name not in OPERATIONS:
+            from pynbodyext import _assembly
+
+            _assembly.ensure_image_view()
         view = OPERATIONS.get(name)
         if view is not None:
             return view(self)

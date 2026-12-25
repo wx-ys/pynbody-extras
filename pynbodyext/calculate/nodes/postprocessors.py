@@ -84,6 +84,7 @@ class PostprocessorBase(PropertyBase[T], Generic[T], ABC):
     >>> assert MillionSolarMasses(source=ParamSum("mass"))(sim) == 6e-6
     """
 
+    _provider_group = "postprocessors"
     source: Param[CalculatorBase[Any, Any]] = Param(kw_only=True)
 
     def __init_subclass__(cls, **kwargs: Any) -> None:

@@ -7,7 +7,7 @@ from native_helpers import require_native
 from pynbody.array import SimArray
 
 from pynbodyext.calculate import Bin1D
-from pynbodyext.properties import shape
+from pynbodyext.extensions.properties import shape
 
 
 def stars(n=1600):

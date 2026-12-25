@@ -5,7 +5,7 @@ import pytest
 from native_helpers import require_native
 from pynbody.array import SimArray
 
-from pynbodyext.properties import grid_rays as rays
+from pynbodyext.extensions._shared import grid_rays as rays
 
 
 @pytest.mark.parametrize("periodic", [False, True])

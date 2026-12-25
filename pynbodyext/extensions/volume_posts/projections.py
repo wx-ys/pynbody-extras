@@ -9,6 +9,7 @@ from pynbodyext.calculate.bins._adapters.volume_image import (
     ImageData,
     ImagePlan,
     _FixedView,
+    image_plan_type,
     image_type,  # noqa: F401 - resolve ImageData on inspection
 )
 from pynbodyext.calculate.bins.volumes import VolumeData, VolumePost
@@ -18,7 +19,7 @@ from pynbodyext.util.camera import Camera  # noqa: F401 - inherited dataclass co
 
 class _VolumeImage(VolumePost["ImageData"]):
     def _node_type(self) -> type[ImagePlan]:
-        return ImagePlan
+        return image_plan_type()
 
     def __call__(self, source: CalculatorBase[Any, VolumeData]) -> ImagePlan:
         """Bind a volume slice or projection to a source calculator as an image plan."""

@@ -20,24 +20,32 @@ from pynbodyext.util.camera import Camera  # noqa: TC001 - public annotations
 from ._adapters.volume_image import (
     ImageData as ImageData,
     ImagePlan as ImagePlan,
-    ProjectionImage as ProjectionImage,
     _FixedView,
+    image_plan_type,
     image_type as image_type,
     project_volume,
 )
 from ._projection import _edges_kpc
 from ._values import _array, _unit
-from .arrays import Field3D
 from .voronoi import VoronoiData, _volume_backend  # noqa: TC001 - public annotations
 
 if TYPE_CHECKING:
     from pynbodyext.imaging.volume import RenderResult, StellarLayer, TransferFunction
+
+    from .arrays import Field3D
 else:
     from typing import ForwardRef
 
+    Field3D = ForwardRef("_field_type()")
     RenderResult = ForwardRef("_volume_backend().RenderResult")
     StellarLayer = ForwardRef("_volume_backend().StellarLayer")
     TransferFunction = ForwardRef("_volume_backend().TransferFunction")
+
+
+def _field_type() -> type[Field3D]:
+    from .arrays import Field3D
+
+    return Field3D
 
 
 if TYPE_CHECKING:
@@ -61,6 +69,10 @@ _LEGACY_POSTS = {
 
 
 def __getattr__(name: str) -> Any:
+    if name == "ProjectionImage":
+        from pynbodyext._assembly import resolve_post
+
+        return resolve_post("value.projection_image")
     if name == "_VolumeImage":
         from pynbodyext._assembly import provider
 
@@ -183,7 +195,7 @@ class VolumeData(Measurement):
             or name in ("axes", "edges", "include_rightmost", "periodic")
         ):
             raise ValueError("Use a distinct field identifier that does not replace grid geometry.")
-        if not isinstance(field, Field3D):
+        if not isinstance(field, _field_type()):
             raise TypeError("A volume requires a Field3D for each scalar column.")
         grid = field._require_grid("volume")
         axes = tuple(axis.prop for axis in grid.axes)
@@ -303,7 +315,7 @@ register_node_factory("volume_type", lambda: VolumeData)
 
 
 @dataclass(frozen=True)
-class AsVolume(Post[Field3D, VolumeData], name="as_volume"):
+class AsVolume(Post["Field3D", VolumeData], name="as_volume"):
     """Replay the original generic BoundPost exported before VolumePlan."""
 
     def process(self, value: Field3D) -> VolumeData:
@@ -314,7 +326,7 @@ class AsVolume(Post[Field3D, VolumeData], name="as_volume"):
 T = TypeVar("T")
 
 
-class VolumePost(Post[VolumeData, T], Generic[T]):
+class VolumePost(Post[VolumeData, T], Generic[T], _host=True):
     """Define a reusable operation on a measured Cartesian volume.
 
     Returns
@@ -551,7 +563,7 @@ class VoronoiProjection(_FixedView, Post[VoronoiData, "ImageData"], name="vorono
     batch_size: int = 4096
 
     def _node_type(self) -> type[ImagePlan]:
-        return ImagePlan
+        return image_plan_type()
 
     def __call__(self, source: CalculatorBase[Any, VoronoiData]) -> ImagePlan:
         """Bind the Voronoi camera projection to a source calculator as an image plan."""

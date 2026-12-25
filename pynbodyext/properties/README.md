@@ -20,15 +20,24 @@ moments, axes = result.value["frame"]
 `moments` is in ascending order. Column `axes[:, i]` belongs to `moments[i]`.
 Repeated moments leave the directions in their shared subspace ambiguous.
 
-The public imports above still work across source moves. To add a calculator,
-see the [extension guide](../extensions/README.md). For example, the particle
-measurement lives in [properties/inertia.py](../extensions/properties/inertia.py)
-and the reduction in [postprocessors/inertia.py](../extensions/postprocessors/inertia.py).
+The public names above load their implementations on demand. You can also
+import the same classes directly from their source modules.
 
-For a value per cell or operations on a measured profile, see
-[bin queries and postprocessing](../calculate/bins/README.md).
-Use the index below to find the public calculator, result type or function
-and the module that exposes it.
+```python
+from pynbodyext.extensions.properties.inertia import InertiaTensor
+from pynbodyext.extensions.postprocessors.inertia import PrincipalAxes
+```
+
+Browse [particle measurements](../extensions/properties/) and
+[single-source postprocessors](../extensions/postprocessors/) by the data
+they receive. Import new standalone calculators from their defining modules.
+The [extension guide](../extensions/README.md) explains when a host discovers
+a named operation automatically.
+
+For per-cell values or operations on a measured profile, see
+[bin queries and postprocessing](../calculate/bins/README.md). The tables
+below group the historical import paths by analysis task. Follow the
+re-exports in each linked module to find the implementation.
 
 [Particle measurements and dynamics](#particle-measurements-and-dynamics) ·
 [Gas, stars and feedback](#gas-stars-and-feedback) ·
@@ -55,7 +64,7 @@ small kernel near the far end of a long ray is remeasured on the next run.
 
 `DehnenBar` measures particles inside a window. Saved annular Fourier profiles alone cannot recover this estimate and its uncertainties.
 
-| Source | Measurement | Public names |
+| Import module | Measurement | Public names |
 | --- | --- | --- |
 | [base.py](base.py) | Totals, enclosed fractions and densities | `ParamSum`, `ParamContain`, `VolumeDensity`, `SurfaceDensity`, `RadiusAtSurfaceDensity`, `PropertyBase` |
 | [generic.py](generic.py) | Centres, angular momentum, rotational support and virial radius | `CenPos`, `CenVel`, `AngMomVec`, `SpinParam`, `VirialRadius`, `KappaRot`, `KappaRotMean` |
@@ -82,7 +91,7 @@ edge. `StarFormationHistory` retains time bins, recent windows and radial bins,
 and includes the final edge in each histogram. A calculator supplied as a
 boundary still runs on the current input.
 
-| Source | Measurement | Public names |
+| Import module | Measurement | Public names |
 | --- | --- | --- |
 | [species.py](gas/species.py) | Gas composition, electrons and cooling terms | `GasSpecies`, `GasSpeciesField` |
 | [cgm.py](gas/cgm.py) | Phase mass and volume fractions, entropy proxy, cooling time and emission | `CGMProfile` |
@@ -128,7 +137,7 @@ interpolation at rank `(n - 1) * p / 100` over finite samples. With
 at that offset. For weighted bins and discrete inverse CDF queries, see the
 [weighted measurement contract](../../docs/adr/0054-weighted-query-contract.md).
 
-| Source | Measurement | Public names |
+| Import module | Measurement | Public names |
 | --- | --- | --- |
 | [membership.py](catalogues/membership.py) | Particle membership, low-resolution contamination and tracer parents | `particle_membership`, `zoom_contamination`, `map_tracer_parents`, `ParticleMembership`, `TracerParent`, `ZoomContamination` |
 | [crossmatch.py](catalogues/crossmatch.py) | Object links from shared IDs or external tables | `crossmatch_catalogues`, `external_matches`, `CatalogueMatches`, `CataloguePair` |
@@ -143,7 +152,7 @@ at that offset. For weighted bins and discrete inverse CDF queries, see the
 
 [Gas and galaxy histories](../../docs/gas_and_histories.md)
 
-| Source | Measurement | Public names |
+| Import module | Measurement | Public names |
 | --- | --- | --- |
 | [assembly.py](histories/assembly.py) | Main-branch mass assembly, first infall and thermal history before infall | `assembly_history`, `first_infall`, `AssemblyHistory`, `FirstCrossing`, `InfallHistory` |
 | [evolution.py](histories/evolution.py) | Spin flips along a main branch with gaps retained | `spin_flips`, `SpinChange` |
@@ -156,7 +165,7 @@ at that offset. For weighted bins and discrete inverse CDF queries, see the
 
 [Environments and spectra](../../docs/environments_and_spectra.md) · [Simulation measurements](../../docs/simulation_measurements.md)
 
-| Source | Measurement | Public names |
+| Import module | Measurement | Public names |
 | --- | --- | --- |
 | [photometry.py](stellar/photometry.py) | Multiband light radii, colours and isophotal regions | `StellarPhotometry`, `isophote_shape` |
 | [kinematics.py](observing/kinematics.py) | Line-of-sight velocities, dispersion, aperture rotation support and position angles | `ProjectedKinematics`, `combine_kinematics` |
@@ -178,7 +187,7 @@ at that offset. For weighted bins and discrete inverse CDF queries, see the
 
 For a selected binned image use [`.image.clumps()`](../calculate/bins/README.md) or `calculate.ImageClumps`. `properties.ImageClumps` retains the `source=` and `field=` arguments.
 
-| Source | Measurement | Public names |
+| Import module | Measurement | Public names |
 | --- | --- | --- |
 | [fields.py](fields.py) | Particle deposition and sampling at arbitrary coordinates | `ParticleDeposit`, `GridSample`, `sample_grid`, `SPHSample` |
 | [leaf_grid.py](spatial/leaf_grid.py) | Adaptive leaf grids, deposition, sampling, rays and gradients | `LeafGrid`, `leaf_deposit`, `leaf_sample`, `leaf_ray`, `leaf_gradient` |
@@ -195,7 +204,7 @@ For a selected binned image use [`.image.clumps()`](../calculate/bins/README.md)
 
 [Particle blocks to light cones](../../docs/grids_and_lightcones.md)
 
-| Source | Measurement | Public names |
+| Import module | Measurement | Public names |
 | --- | --- | --- |
 | [bin_statistics.py](bin_statistics.py) | Co-located extrema and conditional cumulative distributions | `ParticleExtrema`, `ConditionalDistribution`, `conditional_distribution`, `sample_at_extrema` |
 | [particle_chunks.py](particle_chunks.py) | Particle chunks and fixed-bin profile reductions | `ChunkedProfile`, `chunked_profile`, `iter_particle_chunks`, `iter_hdf5_particles` |

@@ -11,6 +11,7 @@ from scipy.spatial import cKDTree
 
 from pynbodyext.properties._catalogue import _array, _check_dimension, _column_number, _identities, _number, _rows
 from pynbodyext.util._integers import as_integer
+from pynbodyext.util._module_aliases import legacy_names as _legacy_names
 
 __all__ = ["NeighbourEnvironment", "neighbour_environment"]
 
@@ -306,3 +307,6 @@ def neighbour_environment(
         ratio,
         ~(ratio >= threshold),
     )
+
+
+_legacy_names(__name__)

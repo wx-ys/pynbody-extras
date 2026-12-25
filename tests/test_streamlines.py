@@ -61,7 +61,7 @@ def test_periodicity_mask_and_boundary(grid):
 
 
 def test_sph_cached_index_and_pipeline_replay(monkeypatch):
-    from pynbodyext.properties import streamlines as module
+    from pynbodyext.extensions._shared import streamlines as module
 
     sim = pynbody.new(gas=2)
     sim["pos"] = SimArray([[0.5] * 3, [1.5, 0.5, 0.5]], "kpc")

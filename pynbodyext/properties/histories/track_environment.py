@@ -10,11 +10,12 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 from scipy.spatial import cKDTree
 
+from pynbodyext.calculate.bins._measurements._gas_maps import temperature_cuts as _temperature_cuts
 from pynbodyext.calculate.study.table import SavedResultRef
-from pynbodyext.properties._catalogue import _number
-from pynbodyext.properties._gas import temperature_cuts as _temperature_cuts
-from pynbodyext.properties._neighbourhood import _box_length, _physical, coordinates, minimum_image
-from pynbodyext.properties.fields import _read, _sample_sph, sample_grid
+from pynbodyext.extensions._shared.catalogue import _number
+from pynbodyext.extensions._shared.fields import _read, _sample_sph, sample_grid
+from pynbodyext.extensions._shared.neighbourhood import _box_length, _physical, coordinates, minimum_image
+from pynbodyext.util._module_aliases import legacy_names as _legacy_names
 from pynbodyext.util.arrays import _id_array
 
 from .assembly import _axis
@@ -462,3 +463,6 @@ def phase_residence(
     elif pressure_threshold is not None:
         raise ValueError("Pressure threshold requires rho and vel.")
     return report
+
+
+_legacy_names(__name__)

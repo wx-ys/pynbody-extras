@@ -6,6 +6,7 @@ import inspect
 from dataclasses import fields
 from typing import TYPE_CHECKING, Any, TypeVar
 
+from ._particle_inputs import particle_inputs
 from .extensions import _request
 from .registries import DEFAULT_REGISTRY
 
@@ -67,7 +68,7 @@ def register_columns(
     def register(column: str, name: str) -> None:
         def value(grid: BinNDResult, **kwargs: Any) -> Any:
             params = options(**kwargs)
-            data = grid.queries.group((measure, version, params), lambda: measure(grid, params))
+            data = grid.queries.group((measure, version, params), lambda: measure(particle_inputs(grid), params))
             if column not in data:
                 raise ValueError(f"Column {column!r} requires additional input fields.")
             return data[column]

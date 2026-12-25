@@ -11,6 +11,7 @@ from pynbody import units
 
 from pynbodyext.calculate.bins import _projection
 from pynbodyext.calculate.bins._measurements import _gas_maps as _maps
+from pynbodyext.calculate.bins._particle_inputs import particle_kernel
 from pynbodyext.calculate.bins.arrays import BinsArray
 from pynbodyext.calculate.bins.extensions import BinQuery, _request, derived
 from pynbodyext.calculate.bins.registries import DEFAULT_REGISTRY
@@ -308,6 +309,7 @@ def _register_projection(name: str) -> None:
         particles=("pos", "mass", "rho"),
         hidden=name in _XRAY,
     )
+    @particle_kernel
     def projection(
         bins: BinNDResult,
         *,
@@ -342,6 +344,7 @@ def _register_column(name: str) -> None:
         particles=("pos", "mass"),
         hidden=True,
     )
+    @particle_kernel
     def column(
         bins: BinNDResult,
         *,
@@ -381,5 +384,6 @@ def register() -> None:
         raw=True,
         particles=("pos",),
     )
+    @particle_kernel
     def area(bins: BinNDResult) -> SimArray:
         return _projection._grid(bins.sim, bins)[0]["pixel_area"]

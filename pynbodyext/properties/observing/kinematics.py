@@ -8,6 +8,7 @@ from numpy.typing import ArrayLike
 
 from pynbodyext.calculate.bins._measurements._kinematics import _angle as _angle, _weights as _weights, project
 from pynbodyext.extensions.properties.kinematics import ProjectedKinematics
+from pynbodyext.util._module_aliases import legacy_names as _legacy_names
 
 __all__ = ["ProjectedKinematics", "combine_kinematics"]
 
@@ -65,3 +66,6 @@ def combine_kinematics(
         raise ValueError("Supply a psf or bin_num.")
     radii = np.asarray(result["apertures"]["radius"].in_units("kpc"))
     return project(result, radii, result["axis_ratio"], result["pa_deg"], psf, bin_num)
+
+
+_legacy_names(__name__)

@@ -193,8 +193,11 @@ from pynbodyext.calculate import Bin1D
 group, folder, reason = sys.argv[1:]
 import_module("pynbodyext.extensions."+group).__path__.append(folder)
 try:
-    _assembly.ensure(group)
-except RuntimeError as exc:
+    if group == "properties":
+        import_module("pynbodyext.extensions.properties.zz_invalid")
+    else:
+        _assembly.ensure(group)
+except (RuntimeError, ValueError) as exc:
     assert "zz_invalid" in str(exc) and reason in str(exc), str(exc)
 else:
     raise AssertionError("invalid provider was accepted")
@@ -283,3 +286,57 @@ assert CalculatorBase.from_key(job.signature_key)(s) == 2
         str(bins),
         str(profiles),
     )
+
+
+def test_direct_bin_import_does_not_discover_before_its_hook_exists(tmp_path):
+    (tmp_path / "mixed_probe.py").write_text(
+        """
+from pynbodyext.calculate import derived
+calls = 0
+
+@derived(name="mixed_first", version=1, requires=("count",))
+def first(grid):
+    return grid["count"]
+
+def register():
+    global calls
+    calls += 1
+
+    @derived(name="mixed_second", version=1, requires=("count",))
+    def second(grid):
+        return grid["count"]
+""",
+        encoding="utf8",
+    )
+    run_probe("""
+import sys
+import pynbodyext.extensions.bin_derived as family
+family.__path__.append(sys.argv[1])
+from pynbodyext.extensions.bin_derived import mixed_probe
+assert mixed_probe.calls == 0
+from pynbodyext.calculate.bins.registries import DEFAULT_REGISTRY as registry
+for _ in range(2):
+    assert {"mixed_first", "mixed_second"} <= set(registry.derived_keys())
+assert mixed_probe.calls == 1
+assert registry.definition("count").provider is None
+assert registry.definition("mixed_second").provider == mixed_probe.__name__
+""", str(tmp_path))
+
+
+def test_provider_cannot_enumerate_its_own_partially_initialized_family(tmp_path):
+    (tmp_path / "recursive.py").write_text(
+        'from pynbodyext.calculate import Post\nPost.for_family("field")\n', encoding="utf8"
+    )
+    run_probe("""
+import sys
+import pynbodyext.extensions.field_posts as family
+family.__path__.append(sys.argv[1])
+from pynbodyext.calculate import Post
+for _ in range(2):
+    try:
+        Post.for_family("field")
+    except RuntimeError as exc:
+        assert "recursive" in str(exc) and "during discovery" in str(exc)
+    else:
+        raise AssertionError("Returned a partial operation list")
+""", str(tmp_path))

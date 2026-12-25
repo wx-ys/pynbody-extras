@@ -24,15 +24,29 @@ from .postprocessors import PostprocessorBase
 In = TypeVar("In")
 Out = TypeVar("Out")
 _OPERATIONS: dict[str, type[Post[Any, Any]]] = {}
-_assembly.bind_posts(_OPERATIONS.__getitem__)
+_HOSTS: dict[str, type[Post[Any, Any]]] = {}
+
+
+def _lookup(operation: str) -> type[Post[Any, Any]]:
+    """Keep existing value.* adapter keys independent of scientific providers."""
+    if not _assembly.ensure_adapter(operation):
+        _assembly.ensure_posts(operation.partition(".")[0])
+    return _OPERATIONS[operation]
+
+
+_assembly.bind_posts(_lookup)
 
 
 def _operation(operation: str, version: int) -> type[Post[Any, Any]]:
     if not isinstance(operation, str):
         raise ValueError(f"Unknown post operation or version: {operation!r} v{version}.")
-    _assembly.ensure_posts(operation.partition(".")[0])
-    cls = _OPERATIONS.get(operation)
-    if cls is None or type(version) is not int or version != cls.version:
+    try:
+        cls = _lookup(operation)
+    except KeyError:
+        raise ValueError(
+            f"Unknown post operation or version: {operation!r} v{version}. Import its defining module."
+        ) from None
+    if type(version) is not int or version != cls.version:
         raise ValueError(f"Unknown post operation or version: {operation!r} v{version}. Import its defining module.")
     return cls
 
@@ -96,8 +110,14 @@ class Post(Generic[In, Out], ABC):
     family: ClassVar[str] = "value"
     operation_id: ClassVar[str]
 
-    def __init_subclass__(cls, *, name: str | None = None, version: int = 1, **kwargs: Any) -> None:
+    def __init_subclass__(
+        cls, *, name: str | None = None, version: int = 1, _host: bool = False, **kwargs: Any
+    ) -> None:
         super().__init_subclass__(**kwargs)
+        if _host:
+            if cls.family in _HOSTS or not getattr(cls.process, "__isabstractmethod__", False):
+                raise TypeError(f"Expected one abstract Post host for {cls.family!r}")
+            _HOSTS[cls.family] = cls
         if getattr(cls.process, "__isabstractmethod__", False):
             return
         # slots=True rebuilds a dataclass with its existing class attributes.
@@ -105,11 +125,27 @@ class Post(Generic[In, Out], ABC):
         if rebuilding:
             name, version = cls.name, cls.version
         cls.name = name or cls.__name__
+        if not isinstance(cls.family, str) or not cls.family.isidentifier():
+            raise ValueError("Post requires an identifier for its family")
         if not cls.name.isidentifier() or type(version) is not int or version < 1:
             raise ValueError("Post requires an identifier and a positive integer version")
         cls.version = version
         _assembly.check_post(cls.__module__, cls.family)
         cls.operation_id = f"{cls.family}.{cls.name}"
+        for family, owner in _HOSTS.copy().items():
+            if family != cls.family and issubclass(cls, owner):
+                raise TypeError(f"{owner.__name__} operations must use family {family!r}")
+        # Install defaults before accepting an external declaration. A duplicate
+        # must fail here, without leaving an otherwise usable family poisoned.
+        module = cls.__module__ or ""
+        if not module.startswith("pynbodyext.calculate."):
+            adapter = _assembly.ensure_adapter(cls.operation_id)
+            if not adapter and not module.startswith("pynbodyext.extensions."):
+                _assembly.ensure_posts(cls.family)
+        if cls.family in {"image", "profile", "volume"}:
+            host = _HOSTS.get(cls.family)
+            if host is None or not issubclass(cls, host):
+                raise TypeError(f"{cls.operation_id} must inherit {cls.family.title()}Post")
         previous = _OPERATIONS.get(cls.operation_id)
         if previous and not (rebuilding and previous.process is cls.process) and not same_declaration(previous, cls):
             raise ValueError(f"Post operation {cls.operation_id!r} is already registered")
@@ -124,6 +160,23 @@ class Post(Generic[In, Out], ABC):
         return {op.name: op for op in operations.values()}
 
     @classmethod
+    def for_family(cls, family: str) -> dict[str, type[Post[Any, Any]]]:
+        """List short operation names for one host, preserving other hosts' lazy discovery.
+
+        Examples
+        --------
+        >>> from pynbodyext.calculate import Post
+        >>> Post.for_family("field")["covering_fraction"].operation_id
+        'field.covering_fraction'
+        """
+        if not isinstance(family, str) or not family.isidentifier():
+            raise ValueError("Post requires an identifier for its family")
+        if family == "value":
+            _assembly.ensure_adapter(None)
+        _assembly.ensure_posts(family)
+        return {op.name: op for op in _OPERATIONS.copy().values() if op.family == family and issubclass(op, cls)}
+
+    @classmethod
     def qualified(cls) -> dict[str, type[Post[Any, Any]]]:
         """List operations by their complete family and name without collisions.
 
@@ -133,8 +186,11 @@ class Post(Generic[In, Out], ABC):
         >>> operations = Post.qualified()
         >>> assert operations["image.smooth"] is not operations["volume.smooth"]
         """
-        _assembly.ensure_posts(None if cls is Post else cls.family)
-        return {key: op for key, op in _OPERATIONS.items() if issubclass(op, cls)}
+        if cls is not Post:
+            return {op.operation_id: op for op in cls.for_family(cls.family).values()}
+        _assembly.ensure_adapter(None)
+        _assembly.ensure_posts()
+        return _OPERATIONS.copy()
 
     @abstractmethod
     def process(self, value: In) -> Out:
@@ -224,6 +280,11 @@ class PostNamespace:
     def __init__(self, available: Callable[[], dict[str, type[Post[Any, Any]]]], source: Any) -> None:
         self._available = available
         self._source = source
+
+    @classmethod
+    def for_field(cls, source: Any) -> PostNamespace:
+        """Bind field operations to a measured field or a deferred map job."""
+        return cls(lambda: Post.for_family("field"), source)
 
     def __dir__(self) -> list[str]:
         return sorted(self._available())

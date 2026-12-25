@@ -13,11 +13,19 @@ from pynbody.array import SimArray  # noqa: TC002 - public annotations
 from pynbodyext.calculate.nodes.post import BoundPost, Post, PostNamespace
 from pynbodyext.calculate.store.measurements import Measurement
 
-from ._adapters.profiles import BinQuery, _GridPosts, detached_columns, encode_columns, recorded_name, select_columns
+from ._adapters.profiles import _GridPosts, detached_columns, encode_columns, query_type, recorded_name, select_columns
 
 if TYPE_CHECKING:
     from pynbodyext.extensions.profile_posts.bars import PeakBar as PeakBar
     from pynbodyext.extensions.profile_posts.fit import Fit as Fit
+
+    from .extensions import BinQuery
+
+    _Query = BinQuery[Any]
+else:
+    from typing import ForwardRef
+
+    _Query = ForwardRef("query_type()[Any]")
 
 # Historical imports and pickle GLOBAL references resolve through the same
 # registered classes as the typed accessors. New providers need no aliases.
@@ -25,6 +33,8 @@ _LEGACY_POSTS = {"PeakBar": "profile.bar", "Fit": "profile.fit"}
 
 
 def __getattr__(name: str) -> Any:
+    if name == "BinQuery":
+        return query_type()
     operation = _LEGACY_POSTS.get(name)
     if operation is None:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
@@ -304,7 +314,7 @@ class ProfileData(Measurement):
         return self.post.fit(model=model)
 
 
-class ProfilePost(Post[ProfileData, T], Generic[T]):
+class ProfilePost(Post[ProfileData, T], Generic[T], _host=True):
     """Define a measurement on a detached one-dimensional curve or named profile columns.
 
     Returns
@@ -529,7 +539,7 @@ class AsProfile(Post[Any, ProfileData], name="as_profile"):
     keys: tuple[Any, ...] = ()
 
     @classmethod
-    def select(cls, keys: tuple[str | BinQuery[Any], ...]) -> AsProfile:
+    def select(cls, keys: tuple[str | _Query, ...]) -> AsProfile:
         """Encode a nonempty selection of named fields or typed queries for profile extraction."""
         return cls(encode_columns(keys))
 
@@ -699,7 +709,7 @@ class GridProfiles:
         op._check_axis(self.grid.axes[0].prop)
         return op.apply(self.select(*op.requires))
 
-    def select(self, *keys: str | BinQuery[Any]) -> ProfileData:
+    def select(self, *keys: str | _Query) -> ProfileData:
         """Read the requested grid fields into a detached profile.
 
         Parameters
@@ -839,7 +849,7 @@ class GridProfilePlan:
         op._check_axis(self.plan._axes_for_concat()[0].prop)
         return op(self.select(*op.requires))
 
-    def select(self, *keys: str | BinQuery[Any]) -> ProfilePlan:
+    def select(self, *keys: str | _Query) -> ProfilePlan:
         """Plan a profile that requests the specified queries from the bin calculator.
 
         Parameters

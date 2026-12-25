@@ -14,6 +14,7 @@ import numpy as np
 from pynbody.array import SimArray
 
 from pynbodyext.calculate.bins._measurements import _bars, _dynamics
+from pynbodyext.calculate.bins._particle_inputs import particle_kernel
 from pynbodyext.calculate.bins.arrays import BinsArray
 from pynbodyext.calculate.bins.extensions import BinQuery, _request, derived
 from pynbodyext.calculate.bins.registries import DEFAULT_REGISTRY
@@ -108,6 +109,7 @@ def _register_harmonic(prefix: str, column: str, default_mode: int) -> None:
     particles = ("pos", "mass", "vel") if speed else ("pos", "mass")
 
     @derived(name=name, version=1, ndim=1, axis="rxy", particles=particles, raw=True, hidden=not default_mode)
+    @particle_kernel
     def harmonic(bins: BinNDResult, *, m: int = default_mode, min_particles: int = 1) -> np.ndarray:
         check_integer(m, "m", minimum=0)
         check_integer(min_particles, "min_particles")
@@ -136,6 +138,7 @@ def _register_rotation(key: str) -> None:
         raw=True,
         hidden=key == "enclosed_mass",
     )
+    @particle_kernel
     def circular(bins: BinNDResult, *, method: str = "spherical", softening: float = 0.0) -> np.ndarray:
         curve = bins.queries.group(
             ("rotation_curve", method, softening), lambda: _dynamics.rotation_curve(bins.sim, bins, method, softening)
@@ -145,6 +148,7 @@ def _register_rotation(key: str) -> None:
 
 def _register_anisotropy(key: str) -> None:
     @derived(name=key, version=1, ndim=1, axis="r", particles=("pos", "mass", "vel"), raw=True)
+    @particle_kernel
     def anisotropy(bins: BinNDResult) -> np.ndarray:
         values = bins.queries.group("velocity_anisotropy", lambda: _dynamics.velocity_anisotropy(bins.sim, bins))
         return values[key]
@@ -156,21 +160,24 @@ def _tracer(bins: BinNDResult, family: str) -> dict[str, Any]:
     )
 
 
-def _toomre_star(bins: BinNDResult) -> SimArray:
+@particle_kernel
+def _toomre_star(bins: Any) -> SimArray:
     """Stellar Q with mass-weighted radial dispersion and the 3.36 convention."""
-    return _dynamics.stability(_tracer(bins, "star"), "star", bins["kappa"])
+    return _dynamics.stability(_tracer(bins, "star"), "star", bins.columns["kappa"])
 
 
-def _toomre_gas(bins: BinNDResult) -> SimArray:
+@particle_kernel
+def _toomre_gas(bins: Any) -> SimArray:
     """Gas Q with mass-weighted RMS sound speed and the pi convention."""
-    return _dynamics.stability(_tracer(bins, "gas"), "gas", bins["kappa"])
+    return _dynamics.stability(_tracer(bins, "gas"), "gas", bins.columns["kappa"])
 
 
-def _toomre_rw(bins: BinNDResult) -> BinsArray:
+@particle_kernel
+def _toomre_rw(bins: Any) -> BinsArray:
     """Romeo & Wiegert (2011), equations 1 and 6–7, with thermal gas support."""
     # Both terms in the two-fluid approximation use pi, unlike the stellar Q key.
-    star = np.asarray(bins["toomre_q_star"]) * (3.36 / np.pi)
-    gas = np.asarray(bins["toomre_q_gas"])
+    star = np.asarray(bins.columns["toomre_q_star"]) * (3.36 / np.pi)
+    gas = np.asarray(bins.columns["toomre_q_gas"])
     stars = _tracer(bins, "star")
     sigma = np.asarray(stars["sigma_r"])
     sound = np.asarray(_tracer(bins, "gas")["sound_speed"])

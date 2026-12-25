@@ -9,6 +9,7 @@ import numpy as np
 from pynbody import units
 from pynbody.array import SimArray
 
+from pynbodyext.calculate.bins._adapters.kinematics import moment_queries
 from pynbodyext.calculate.bins._measurements import _kinematics as kernel
 from pynbodyext.calculate.bins._projection import projection_geometry
 from pynbodyext.calculate.bins.arrays import BinsArray
@@ -144,11 +145,7 @@ class KinematicsPost(Post["SavedBins", KinematicsResult], name="projected_kinema
     @property
     def requires(self) -> tuple[_Column, ...]:
         """List the count, tracer weight and velocity moment queries for this kinematic measurement."""
-        from pynbodyext.calculate.bins.science import ScienceQueries
-
-        return ScienceQueries.kinematics(
-            weight_field=self.weight_field, band=self.band, systemic_velocity=self.systemic_velocity
-        ).required
+        return moment_queries(self.weight_field, self.band, self.systemic_velocity)
 
     def process(self, value: BinValue) -> KinematicsResult:
         """Measure aperture kinematics from detached count, weight, velocity and dispersion maps."""

@@ -36,7 +36,7 @@ def medium(temp=1e4, density=1):
 
 
 def test_batch_loads_only_observed_snapshots_and_shares_sph_pairs(monkeypatch):
-    from pynbodyext.properties import fields
+    from pynbodyext.extensions._shared import fields
 
     gas = medium()
     calls = []

@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 from pynbody import units
 
+from pynbodyext.calculate.bins._particle_inputs import ParticleMembership
 from pynbodyext.calculate.bins.model import BinResultModel
 from pynbodyext.util._particle_fields import (
     _physical as _physical,
@@ -54,7 +55,7 @@ def _enclosed(radius: np.ndarray, mass: np.ndarray, limits: np.ndarray) -> np.nd
 def _radial_groups(sim: SimSnap, bins: BinNDResult) -> np.ndarray:
     """Return the existing radial assignment after checking its frame and units."""
     if (
-        not isinstance(getattr(bins, "model", None), BinResultModel)
+        not isinstance(getattr(bins, "model", None), (BinResultModel, ParticleMembership))
         or bins.ndim != 1
         or bins.axes[0].prop not in ("r", "rxy")
     ):
@@ -64,7 +65,8 @@ def _radial_groups(sim: SimSnap, bins: BinNDResult) -> np.ndarray:
         raise ValueError("bins must use the same particle view. Select the target with component.")
     # Explicit edges are interpreted numerically by the radial axis.
     # The original spec still carries any units the caller supplied.
-    spec = bins.model.calculator.axes_specs[0]
+    model = bins.model
+    spec = model.axes_specs[0] if isinstance(model, ParticleMembership) else model.calculator.axes_specs[0]
     radial_units = getattr(bins.mins, "units", None)
     if radial_units is None:
         raise ValueError("Radial bins must have length units.")

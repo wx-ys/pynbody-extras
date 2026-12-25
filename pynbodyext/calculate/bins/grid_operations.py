@@ -9,7 +9,15 @@ from numpy.typing import ArrayLike  # noqa: TC002 - public annotations
 from pynbodyext._assembly import resolve_post as _resolve_post
 
 from .arrays import Field2D, _FieldT
-from .kinematics import KinematicsResult, projected_kinematics
+
+if TYPE_CHECKING:
+    from .kinematics import KinematicsResult
+else:
+    from typing import ForwardRef
+
+    from ._adapters.fields import kinematics_type  # noqa: F401 - deferred public annotation
+
+    KinematicsResult = ForwardRef("kinematics_type()")
 
 
 class GridOperations(Generic[_FieldT]):
@@ -45,6 +53,8 @@ class GridOperations(Generic[_FieldT]):
         bin_num: ArrayLike | None = None,
     ) -> KinematicsResult:
         """Measure the LOS velocity distribution, then optionally mix pixels and sum apertures."""
+        from .kinematics import projected_kinematics
+
         result = projected_kinematics(
             self,
             weight_field=weight_field,

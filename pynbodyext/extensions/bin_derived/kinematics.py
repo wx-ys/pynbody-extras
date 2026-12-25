@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, fields
+from dataclasses import dataclass
 from functools import cache
 from typing import TYPE_CHECKING, Any
 
+from pynbodyext.calculate.bins._adapters.kinematics import COLUMNS as _COLUMNS, VERSION, Tracer as _Tracer
 from pynbodyext.calculate.bins._groups import register_columns, requests
 from pynbodyext.calculate.bins._measurements import _kinematics as kernel
 from pynbodyext.calculate.bins._projection import CARTESIAN_PLANES, cartesian
@@ -38,20 +39,6 @@ class KinematicsQueries:
         return self.count, self.weight, self.velocity, self.dispersion
 
 
-_COLUMNS = {field.name: "los_" + field.name for field in fields(KinematicsQueries)}
-
-
-@dataclass(frozen=True, kw_only=True)
-class _Tracer:
-    weight_field: str = "mass"
-    band: str | None = None
-    systemic_velocity: float = 0.0
-
-    def __post_init__(self) -> None:
-        kernel.validate_options(self.weight_field, self.band, 1.0, 0.0)
-        kernel._finite_scalar(self.systemic_velocity, "systemic_velocity")
-
-
 @query_factory
 def kinematics(
     *, weight_field: str = "mass", band: str | None = None, systemic_velocity: float | str = 0.0
@@ -76,7 +63,7 @@ def register() -> None:
         _COLUMNS,
         _Tracer,
         _measure,
-        version=1,
+        version=VERSION,
         ndim=2,
         condition=cartesian,
         coordinates=CARTESIAN_PLANES,

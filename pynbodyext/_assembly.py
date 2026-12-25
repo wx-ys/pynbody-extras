@@ -7,7 +7,6 @@ does not scan packages or start a scientific calculation.
 
 from __future__ import annotations
 
-import inspect
 import pkgutil
 from contextvars import ContextVar
 from importlib import import_module
@@ -24,8 +23,34 @@ _POST_GROUPS = {
     "profile": "profile_posts",
     "volume": "volume_posts",
 }
-_GROUPS = (*_POST_GROUPS.values(), "bin_derived", "properties", "postprocessors")
-_ready: dict[str, dict[str, Any]] = {}
+_GROUPS = (*_POST_GROUPS.values(), "bin_derived")
+_ready: set[str] = set()
+_BINS = "pynbodyext.calculate.bins."
+_HOSTS = {"image": "images", "profile": "profiles", "volume": "volumes"}
+_ADAPTERS = {
+    "value.as_image": "images",
+    "value.projection_image": "images",
+    "value.as_profile": "profiles",
+    "value.bin_columns": "archive",
+    "value.as_volume": "volumes",
+    "value.volume_plan": "volumes",
+    "value.voronoi_project": "volumes",
+    "value.voronoi_resample": "volumes",
+    "value.voronoi_resample_fields": "volumes",
+    "value.observation_image": "observations",
+    "value.observe": "observations",
+}
+_FACTORIES = {
+    "encode_field": "archive",
+    "saved_bins": "archive",
+    "image_v1": "images",
+    "multiband_v1": "volumes",
+    "volume_type": "volumes",
+    **dict.fromkeys(
+        ("camera_v1", "view_v1", "transfer_v1", "camera_path_v1", "render_frame_v1", "evolution_frame_v1"),
+        "_visual_values",
+    ),
+}
 _loading: set[str] = set()
 _failed: dict[str, str] = {}
 _lock = RLock()
@@ -34,12 +59,11 @@ _lock = RLock()
 class _Hosts:
     """Callbacks installed by the owning protocols during package initialization."""
 
-    lookup: Callable[[str], type[Any]]
+    lookup: Callable[[str], type[Any]] | None = None
     publish: Callable[[], None] | None = None
 
 
 _hosts = _Hosts()
-_calculator_bases: dict[str, type[Any]] = {}
 _source: ContextVar[str | None] = ContextVar("provider", default=None)
 
 
@@ -48,9 +72,56 @@ def current_provider() -> str | None:
     return _source.get()
 
 
-def bind_calculators(particle: type[Any], reduction: type[Any]) -> None:
-    """Supply the two calculator protocols without importing their concrete hosts."""
-    _calculator_bases.update(postprocessors=reduction, properties=particle)
+def builtin_calculator(name: str) -> type[Any]:
+    """Import one known shipped calculator by its stable name, never a payload path."""
+    from ._routes import SIGNATURES
+
+    module, symbol = SIGNATURES[name]
+    return getattr(import_module(module), symbol)
+
+
+def prepare_type(name: str) -> None:
+    """Let the defining module install its own canonical name and aliases."""
+    from ._routes import SIGNATURES
+
+    if name in SIGNATURES:
+        builtin_calculator(name)
+
+
+def prepare_record(name: str) -> None:
+    """Resolve only the shipped Measurement record identities."""
+    from ._routes import RECORDS
+
+    if name in RECORDS:
+        import_module(RECORDS[name])
+
+
+def ensure_adapter(operation: str | None) -> bool:
+    """Install framework conversions independently of value operations."""
+    if operation is None:
+        for owner in sorted(set(_ADAPTERS.values())):
+            import_module(_BINS + owner)
+        return True
+    if operation not in _ADAPTERS:
+        return False
+    import_module(_BINS + _ADAPTERS[operation])
+    return True
+
+
+def ensure_factory(kind: str) -> None:
+    """Install the built-in reader for this stored payload type on first use."""
+    if kind in _FACTORIES:
+        import_module(_BINS + _FACTORIES[kind])
+
+
+def ensure_image_view() -> None:
+    """Connect ImageData.post without initializing calculators during ordinary reads."""
+    import_module(_BINS + "images")
+
+
+def ensure_result() -> type[Any]:
+    """The default registry is typed by the result host, bound on first use."""
+    return import_module(_BINS + "result").BinNDResult
 
 
 def bind_factories(publish: Callable[[], None]) -> None:
@@ -74,21 +145,6 @@ def post_order(family: str) -> int:
     return tuple(_POST_GROUPS).index(family) if family in _POST_GROUPS else len(_POST_GROUPS)
 
 
-def _collect(group: str, source: str, namespace: dict[str, Any], names: dict[str, Any]) -> None:
-    for name, cls in namespace.items():
-        if name.startswith("_") or not inspect.isclass(cls) or cls.__module__ != source or inspect.isabstract(cls):
-            continue
-        # A PostprocessorBase is also a PropertyBase. Match the narrower type first.
-        expected = next((key for key, base in _calculator_bases.items() if issubclass(cls, base)), None)
-        if not expected:
-            continue
-        check_source(source, expected)
-        for entries in (names, *(_ready.get(key, {}) for key in _calculator_bases if key != group)):
-            if name in entries and entries[name] is not cls:
-                raise ValueError(f"{name} already provided by {entries[name].__module__}")
-        names[name] = cls
-
-
 def bind_posts(lookup: Callable[[str], type[Any]]) -> None:
     """Connect a compatibility facade to the host's qualified operation table."""
     _hosts.lookup = lookup
@@ -97,15 +153,19 @@ def bind_posts(lookup: Callable[[str], type[Any]]) -> None:
 def ensure_posts(family: str | None = None) -> None:
     """Load the relevant operations, or all families for a complete listing."""
     if family is None:
-        for group in _POST_GROUPS.values():
-            ensure(group)
+        for key in _POST_GROUPS:
+            ensure_posts(key)
     elif family in _POST_GROUPS:
+        if family in _HOSTS:
+            import_module(_BINS + _HOSTS[family])
         ensure(_POST_GROUPS[family])
 
 
 def resolve_post(operation: str) -> type[Any]:
     """Resolve a built-in shortcut by its qualified name."""
-    ensure_posts(operation.partition(".")[0])
+    if _hosts.lookup is None:
+        import_module("pynbodyext.calculate.nodes.post")
+    assert _hosts.lookup is not None
     return _hosts.lookup(operation)
 
 
@@ -116,14 +176,17 @@ def ensure(group: str) -> None:
     if group not in _GROUPS:
         raise ValueError(f"Unknown extension family {group!r}")
     with _lock:
-        if group in _ready or group in _loading:
+        if group in _ready:
             return
+        if group in _loading:
+            raise RuntimeError(f"Cannot query {group} during discovery of {current_provider()}")
         if group in _failed:
             raise RuntimeError(_failed[group])
         _loading.add(group)
         source = f"pynbodyext.extensions.{group}"
-        names: dict[str, Any] = {}
         try:
+            if group == "bin_derived":
+                ensure_result()
             package = import_module(source)
             modules = sorted(
                 item.name
@@ -139,24 +202,17 @@ def ensure(group: str) -> None:
                         register = vars(module).get("register")
                         if callable(register) and getattr(register, "__module__", None) == source:
                             register()
-                    _collect(group, source, vars(module), names)
                 finally:
                     _source.reset(token)
             if group == "bin_derived" and _hosts.publish is not None:
                 _hosts.publish()
-            _ready[group] = names
+            _ready.add(group)
         except Exception as exc:
             message = f"Could not load {source}: {exc}. Restart after correcting the provider."
             _failed[group] = message
             raise RuntimeError(message) from exc
         finally:
             _loading.remove(group)
-
-
-def exports(group: str) -> dict[str, Any]:
-    """Return a snapshot of the calculators contributed by a family."""
-    ensure(group)
-    return _ready.get(group, {}).copy()
 
 
 def provider(group: str, module: str, name: str) -> Any:

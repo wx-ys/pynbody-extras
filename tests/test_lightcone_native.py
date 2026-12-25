@@ -5,7 +5,8 @@ import pytest
 from native_helpers import require_native
 from pynbody.array import SimArray
 
-from pynbodyext.properties import grid_rays, lightcone
+from pynbodyext.extensions._shared import grid_rays
+from pynbodyext.properties import lightcone
 
 
 @pytest.mark.parametrize("path", ["comoving", "proper"])

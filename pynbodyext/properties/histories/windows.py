@@ -16,6 +16,7 @@ from pynbodyext.calculate.study.definition import ObjectRef
 from pynbodyext.calculate.study.table import SavedResultRef, StudyTable, TimelineView, _finite_number
 from pynbodyext.properties._catalogue import _number
 from pynbodyext.sublink import Key
+from pynbodyext.util._module_aliases import legacy_names as _legacy_names
 from pynbodyext.util.arrays import linear_percentiles, scaled_values
 
 from .events import EvolutionEvent, _series
@@ -546,3 +547,6 @@ def quenching_events(
             )
             confirmed, start = active, None
     return tuple(events)
+
+
+_legacy_names(__name__)

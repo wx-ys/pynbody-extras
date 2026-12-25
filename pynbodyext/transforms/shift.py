@@ -7,7 +7,6 @@ from pynbody.array import SimArray
 from pynbody.transformation import GenericTranslation
 
 from pynbodyext.calculate import Param, TransformBase
-from pynbodyext.properties import CenPos, CenVel
 from pynbodyext.util._type import SimNpArray
 
 __all__ = ["ShiftPosTo", "ShiftVelTo"]
@@ -74,6 +73,8 @@ class ShiftPosTo(TransformBase[GenericTranslation]):
             if mode not in ("ssc", "com", "pot", "hyb"):
                 raise ValueError(f"Invalid mode: {mode}. Expected one of ['ssc', 'com', 'pot', 'hyb'].")
             self.description = mode
+            from pynbodyext.properties import CenPos
+
             mode = CenPos(mode)  # type: ignore
         elif not (callable(mode) or isinstance(mode, (np.ndarray, SimArray))):
             raise ValueError(f"Invalid mode type: {type(mode)}. Expected str, callable, or array.")
@@ -144,6 +145,8 @@ class ShiftVelTo(TransformBase[GenericTranslation]):
             if mode != "com":
                 raise ValueError(f"Invalid mode: {mode}. Expected 'com'.")
             self.description = mode
+            from pynbodyext.properties import CenVel
+
             mode = cast("Any", CenVel)(mode)
         elif not (callable(mode) or isinstance(mode, (np.ndarray, SimArray))):
             raise ValueError(f"Invalid mode type: {type(mode)}. Expected str, callable, or array.")

@@ -74,7 +74,7 @@ def test_negative_potential_gradient_and_rigid_rotation(gas):
 
 
 def test_parallel_gradients_and_shared_fits_are_replayable(gas, monkeypatch):
-    import pynbodyext.properties.turbulence as module
+    import pynbodyext.extensions.properties.turbulence as module
 
     gas["pressure"][:] = np.asarray(gas["rho"]) * 5.0
     names = {"rho": "Msol kpc^-3", "pressure": P, "vel": "m s^-1"}

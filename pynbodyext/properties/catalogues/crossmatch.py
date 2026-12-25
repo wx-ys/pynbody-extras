@@ -7,6 +7,7 @@ import numpy as np
 from numpy.typing import ArrayLike
 
 from pynbodyext.properties._catalogue import _identities
+from pynbodyext.util._module_aliases import legacy_names as _legacy_names
 from pynbodyext.util.arrays import _id_array, match_ids
 
 __all__ = ["CatalogueMatches", "CataloguePair", "crossmatch_catalogues", "external_matches"]
@@ -302,3 +303,6 @@ def crossmatch_catalogues(left: Mapping[Hashable, ArrayLike], right: Mapping[Has
         for n, (i, j) in enumerate(occupied)
     )
     return CatalogueMatches(pairs, _unmatched(a, (p.left for p in pairs)), _unmatched(b, (p.right for p in pairs)))
+
+
+_legacy_names(__name__)

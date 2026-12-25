@@ -44,6 +44,27 @@ for node in nodes:
 | 重用单个结果或按版本回读 | [ResultStore](store/README.zh-CN.md) |
 | 比较多个对象和测量 | [SampleTable](sample.py) 或 [StudyTable](study/table.py) |
 
+## 查找适用于已测值的操作
+
+每个宿主在首次使用时发现自己的[科学操作](../extensions/README.zh-CN.md)。
+例如，从像素数组创建图像后即可直接使用 `image.post`。
+
+```python
+from math import isclose
+from pynbodyext.imaging.image import as_image
+
+image = as_image([[1., 2.]])
+assert isclose(image.post.gini(), 1 / 3)
+
+from pynbodyext.calculate import Post
+assert "covering_fraction" in Post.for_family("field")
+```
+
+用 `Post.qualified()` 查看完整清单，其中同时保留 `image.smooth` 和 `volume.smooth`。
+兼容入口 `Post.available()` 仍为每个短名称保留一个条目。
+独立的粒子测量和单源后处理计算器从文档指定的模块显式导入。
+对于包外定义的计算器或操作，在每个执行或回放配方的进程中都要导入其定义模块。
+
 ## 比较不同快照的质量
 
 对已加载、带质量单位的快照，可以用 `SampleTable` 和同一个计算器逐个测量。

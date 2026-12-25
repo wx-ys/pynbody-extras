@@ -8,6 +8,7 @@ import numpy as np
 
 from pynbodyext.extensions.posts.ppv import PositionVelocity, PPVSpectrum, position_velocity, ppv_spectrum
 from pynbodyext.extensions.properties.ppv import PPVCube
+from pynbodyext.util._module_aliases import legacy_names as _legacy_names
 
 __all__ = ["PPVSpectrum", "PositionVelocity", "PPVCube", "position_velocity", "ppv_spectrum", "write_ppv"]
 
@@ -62,3 +63,6 @@ def write_ppv(result: Mapping[str, Any], path: str | PathLike[str]) -> None:
             else:
                 dataset = file.create_dataset(key, data=np.asarray(value))
                 dataset.attrs["units"] = str(value.units)
+
+
+_legacy_names(__name__)

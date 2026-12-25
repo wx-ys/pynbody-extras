@@ -5,7 +5,7 @@ import pynbody
 import pytest
 from pynbody.kdtree import KDTree
 
-from pynbodyext.properties import turbulence
+from pynbodyext.extensions.properties import turbulence
 from pynbodyext.properties.turbulence import VelocityStructureFunction
 
 

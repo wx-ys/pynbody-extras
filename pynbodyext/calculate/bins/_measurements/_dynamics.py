@@ -10,6 +10,7 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate.bins.statistics import Dispersion, Mean
 from pynbodyext.util import deps
+from pynbodyext.util._module_aliases import legacy_names as _legacy_names
 from pynbodyext.util._particle_fields import _physical, _ratio, _real_scalar, gas_scalar
 
 from ._radial import _enclosed, _radial_groups
@@ -324,3 +325,6 @@ def velocity_anisotropy(sim: SimSnap, bins: BinNDResult) -> dict[str, Any]:
     tangential = dispersions["theta"] ** 2 + dispersions["phi"] ** 2
     result["beta"] = SimArray(1 - _ratio(tangential, 2 * dispersions["r"] ** 2), "1")
     return result
+
+
+_legacy_names(__name__)

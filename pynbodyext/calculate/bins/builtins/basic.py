@@ -7,14 +7,14 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from pynbodyext.calculate.bins.registries import DEFAULT_REGISTRY
-from pynbodyext.calculate.bins.result import BinNDResult
 
 if TYPE_CHECKING:
     from pynbodyext.calculate.bins.model import BinResultModel
+    from pynbodyext.calculate.bins.result import BinNDResult
     from pynbodyext.extensions.bin_derived.legacy import _vcirc as _vcirc, gas_fraction as gas_fraction
 
 
-@BinNDResult.register_derived("measure", scope="geometry")
+@DEFAULT_REGISTRY.register_derived("measure", scope="geometry")
 def _bin_measure(bins: BinResultModel) -> np.ndarray:
     """Per-bin physical measure — product of each axis's effective measure.
 
@@ -27,7 +27,7 @@ def _bin_measure(bins: BinResultModel) -> np.ndarray:
     return bins.measure
 
 
-@BinNDResult.register_derived("count", scope="particles")
+@DEFAULT_REGISTRY.register_derived("count", scope="particles")
 def _count(bins: BinNDResult) -> np.ndarray:
     valid_mask = bins.valid_mask
     if not valid_mask.any():

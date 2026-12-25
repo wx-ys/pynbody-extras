@@ -1,0 +1,22 @@
+{
+  "id": "TASK-0024",
+  "type": "task",
+  "status": "in-progress",
+  "title_en": "Isolate host discovery and explicitly import scientific calculators",
+  "title_zh": "隔离宿主扩展发现并显式导入科学计算器",
+  "owner": "",
+  "issue": null,
+  "created": "2026-12-25",
+  "updated": "2026-12-25",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": [
+    "TASK-0023",
+    "TASK-0022"
+  ],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

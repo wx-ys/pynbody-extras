@@ -10,6 +10,7 @@ from pynbody.array import SimArray
 
 from pynbodyext.properties._catalogue import _array, _axis, _group_rows
 from pynbodyext.util._integers import as_integer
+from pynbodyext.util._module_aliases import legacy_names as _legacy_names
 from pynbodyext.util.arrays import _id_array, match_ids
 
 __all__ = [
@@ -470,3 +471,6 @@ def map_tracer_parents(
                 category = str(labels.category[row])
             result[i] = TracerParent(tracers[i], parents[i], name, int(row), group, child, category)
     return tuple(result)
+
+
+_legacy_names(__name__)

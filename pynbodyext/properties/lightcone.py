@@ -8,16 +8,15 @@ from pynbody import units
 from pynbody.array import SimArray
 from scipy.optimize import brentq
 
+from pynbodyext.calculate.bins._values import _reject_masked
 from pynbodyext.calculate.study.table import StudyTable
+from pynbodyext.extensions._shared import grid_rays
+from pynbodyext.extensions._shared.leaf_grid import _field, _trace
+from pynbodyext.extensions._shared.observation import _background, _distance, _positive
 from pynbodyext.util._integers import is_integer
 from pynbodyext.util.arrays import increasing_edges as _boundaries, scalar_in_units as _scalar
 from pynbodyext.util.camera import _sky
-
-from .observing.observation import _background, _distance, _positive
-from .products import _reject_masked
-from .spatial import grid_rays
-from .spatial.grid_rays import _Chords, _chords, _point, _prepare
-from .spatial.leaf_grid import _field, _trace
+from pynbodyext.util.rays import _Chords, _chords, _point, _prepare
 
 __all__ = ["lightcone_projection", "lightcone_shells"]
 

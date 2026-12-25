@@ -1,1 +1,1 @@
-"""Package-local postprocessors providers, discovered together on first use."""
+"""Independent single-source reductions. Import a calculator from its defining module."""

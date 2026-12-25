@@ -225,8 +225,10 @@ class DerivedRegistry:
             query_name = name or func.__name__
             builtin = func.__module__ == __package__ + ".builtins.basic"
             if not builtin and self is DEFAULT_REGISTRY.derived:
+                source = _assembly.current_provider() or func.__module__
+                _assembly.check_source(source, "bin_derived")
                 _assembly.check_source(func.__module__, "bin_derived")
-                if not (func.__module__ or "").startswith("pynbodyext.extensions.bin_derived."):
+                if not (source or "").startswith("pynbodyext.extensions.bin_derived."):
                     _assembly.ensure("bin_derived")
             # The built-in declaration supplies density's discovery metadata.
             declares_density = (
@@ -261,6 +263,10 @@ class DerivedRegistry:
 
         return decorator if fn is None else decorator(fn)
 
+    def declared(self, name: str) -> BinDerivedSpec:
+        """Return a newly declared factory's settings without triggering discovery."""
+        return self._specs[DEFAULT_REGISTRY.result_type][name]
+
     def get(self, owner: BinNDResult | type[BinNDResult], key: str) -> BinDerivedSpec | None:
         """Find the first available field definition in the grid's method resolution order."""
         if self is DEFAULT_REGISTRY.derived and key.isidentifier():
@@ -292,9 +298,16 @@ class DerivedRegistry:
 class BinsRegistry:
     """Bundle of the bins extension registries (single source of truth)."""
 
-    # Bound once by the result facade. The low-level catalogue does not import
-    # the execution layer (even lazily), keeping registry lookup acyclic.
-    result_type: ClassVar[type[BinNDResult]]
+    # The result host replaces the descriptor upon initialization. Other hosts
+    # can import the query protocol without constructing any grids.
+    if TYPE_CHECKING:
+        result_type: ClassVar[type[BinNDResult]]
+    else:
+        class _ResultType:
+            def __get__(self, instance: Any, owner: type) -> type:
+                return _assembly.ensure_result()
+
+        result_type = _ResultType()
 
     def __init__(self, *, stat: StatRegistry | None = None, pipeline: PipelineParser | None = None) -> None:
         self.derived = DerivedRegistry()

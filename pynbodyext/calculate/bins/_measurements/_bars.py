@@ -9,6 +9,7 @@ import numpy as np
 from pynbody.array import SimArray
 
 from pynbodyext.util._integers import check_integer
+from pynbodyext.util._module_aliases import legacy_names as _legacy_names
 from pynbodyext.util._particle_fields import _physical, _real_scalar, gas_scalar
 
 from ._dynamics import _FREQUENCY, _SPEED, _geometry, _total, validate_annuli
@@ -210,3 +211,6 @@ def bar_structure(
         omega = profile("pattern_speed", _FREQUENCY)
         measured["pattern_speed"] = SimArray(omega[peak] if peak is not None else np.nan, _FREQUENCY)
     return measured
+
+
+_legacy_names(__name__)

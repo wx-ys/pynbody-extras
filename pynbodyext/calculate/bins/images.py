@@ -107,7 +107,7 @@ def _install_post_view() -> None:
         ImageData.register_ops("post", PluginView)
 
 
-class ImagePost(Post["ImageData", T], Generic[T]):
+class ImagePost(Post["ImageData", T], Generic[T], _host=True):
     """Define a reusable measurement on an oriented image.
 
     Returns

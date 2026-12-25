@@ -9,6 +9,7 @@ from pynbody import units
 from pynbodyext.calculate.bins._measurements._spin import spin_angle_deg
 from pynbodyext.calculate.study.table import StudyCell, StudyTable
 from pynbodyext.util._integers import is_integer
+from pynbodyext.util._module_aliases import legacy_names as _legacy_names
 
 __all__ = ["SpinChange", "spin_flips"]
 
@@ -157,3 +158,6 @@ def spin_flips(
             angle = spin_angle_deg(first, second)
             changes.append(SpinChange(start, end, angle, bool(angle > threshold_deg), None))
     return tuple(changes)
+
+
+_legacy_names(__name__)

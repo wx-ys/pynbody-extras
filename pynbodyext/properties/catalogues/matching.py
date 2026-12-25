@@ -12,6 +12,7 @@ from pynbodyext.calculate import BinAxis
 from pynbodyext.calculate.study.table import StudyTable
 from pynbodyext.properties._catalogue import _array, _column_number, _group_rows, _identities, _missing, _rows
 from pynbodyext.util._integers import as_integer
+from pynbodyext.util._module_aliases import legacy_names as _legacy_names
 
 __all__ = ["ControlMatch", "StratifiedSample", "match_controls", "stratified_sample"]
 
@@ -380,3 +381,6 @@ def match_controls(
         for rank in range(found, count):
             matches.append(ControlMatch(keys[i], None, rank + 1, None, {}, 0.0, reason))
     return tuple(matches)
+
+
+_legacy_names(__name__)

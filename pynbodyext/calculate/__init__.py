@@ -185,49 +185,9 @@ fields where needed, and the narrowest role-specific hook.
 
 from typing import TYPE_CHECKING, Any
 
-from pynbodyext._assembly import bind_calculators as _bind_calculators, resolve_post as _resolve_post
+from pynbodyext._routes import CALCULATE as _CALCULATE
+from pynbodyext.util._module_aliases import lazy_export as _lazy_export
 
-from .bins import (
-    Bin1D,
-    Bin1DResult,
-    Bin2D,
-    Bin2DResult,
-    Bin3D,
-    Bin3DResult,
-    BinAxis,
-    BinND,
-    BinNDResult,
-    BinParticlesAccessor,
-    BinQuery,
-    BinsArray,
-    Field1D,
-    Field2D,
-    Field3D,
-    FitResult,
-    ImagePost,
-    ImageTransform,
-    PeakBarResult,
-    PreparedSPH,
-    ProfileData,
-    ProfilePost,
-    SavedBins,
-    SubBinNDResult,
-    _visual_values as _visual_values,
-    derived,
-    has_axes,
-    has_axis,
-    prepare_sph,
-    register_bin_algorithm,
-    statistic,
-)
-from .bins.images import ImagePlan, ProjectionImage
-from .bins.kinematics import KinematicsResult
-from .bins.nodes import CurveJob, FieldJob, MapJob
-from .bins.observations import Observation, ObservationPlan, RenderPlan, View, view
-from .bins.profiles import AbundanceGradientResult, ProfilePlan
-from .bins.science import query_factory
-from .bins.volumes import VolumeData, VolumePlan, VolumePost, VolumeTransform, VoronoiProjection
-from .bins.voronoi import VoronoiData
 from .diagnostics.observer import AccessEvent, AccessObservation
 from .diagnostics.perf import PerfCollector
 from .diagnostics.trace import TraceCollector, TraceEvent
@@ -283,50 +243,76 @@ from .store import (
 )
 from .store.measurements import Measurement
 
-_bind_calculators(PropertyBase, PostprocessorBase)
-
 if TYPE_CHECKING:
-    from .bins import M20, PSF, Clumps, Fit, Gini, ImageClumps, PeakBar
+    from .bins import (
+        M20,
+        PSF,
+        Bin1D,
+        Bin1DResult,
+        Bin2D,
+        Bin2DResult,
+        Bin3D,
+        Bin3DResult,
+        BinAxis,
+        BinND,
+        BinNDResult,
+        BinParticlesAccessor,
+        BinQuery,
+        BinsArray,
+        Clumps,
+        Field1D,
+        Field2D,
+        Field3D,
+        Fit,
+        FitResult,
+        Gini,
+        ImageClumps,
+        ImagePost,
+        ImageTransform,
+        PeakBar,
+        PeakBarResult,
+        PreparedSPH,
+        ProfileData,
+        ProfilePost,
+        SavedBins,
+        SubBinNDResult,
+        derived,
+        has_axes,
+        has_axis,
+        prepare_sph,
+        register_bin_algorithm,
+        statistic,
+    )
     from .bins.conditional import Conditional
     from .bins.gas_maps import ColumnCoverage
-    from .bins.images import Isophote, Noise, Smooth
-    from .bins.kinematics import KinematicsPost
+    from .bins.images import ImagePlan, Isophote, Noise, ProjectionImage, Smooth
+    from .bins.kinematics import KinematicsPost, KinematicsResult
+    from .bins.nodes import CurveJob, FieldJob, MapJob
+    from .bins.observations import Observation, ObservationPlan, RenderPlan, View, view
+    from .bins.profiles import AbundanceGradientResult, ProfilePlan
+    from .bins.science import query_factory
     from .bins.stellar import AbundanceGradient, SpinAngle
-    from .bins.volumes import VolumeGradient, VolumeProjection, VolumeSlice, VolumeSmooth
-
-# Only historical shortcuts live here. New operations appear on their host.
-_POST_EXPORTS = {
-    "Conditional": "value.conditional",
-    "KinematicsPost": "value.projected_kinematics",
-    "ColumnCoverage": "field.covering_fraction",
-    "M20": "image.m20",
-    "Gini": "image.gini",
-    "Clumps": "image.clumps",
-    "ImageClumps": "image.clumps",
-    "PSF": "image.psf",
-    "Isophote": "image.isophote",
-    "Noise": "image.noise",
-    "Smooth": "image.smooth",
-    "Fit": "profile.fit",
-    "PeakBar": "profile.bar",
-    "AbundanceGradient": "profile.abundance_gradient",
-    "SpinAngle": "profile.spin_angle",
-    "VolumeGradient": "volume.gradient",
-    "VolumeProjection": "volume.project",
-    "VolumeSlice": "volume.slice",
-    "VolumeSmooth": "volume.smooth",
-}
+    from .bins.volumes import (
+        VolumeData,
+        VolumeGradient,
+        VolumePlan,
+        VolumePost,
+        VolumeProjection,
+        VolumeSlice,
+        VolumeSmooth,
+        VolumeTransform,
+        VoronoiProjection,
+    )
+    from .bins.voronoi import VoronoiData
 
 
 def __getattr__(name: str) -> Any:
-    """Load only the family providing the requested public operation."""
-    if name in _POST_EXPORTS:
-        return _resolve_post(_POST_EXPORTS[name])
-    raise AttributeError(name)
+    """Resolve a public name without importing unrelated implementations."""
+    return _lazy_export(globals(), _CALCULATE, name)
 
 
 def __dir__() -> list[str]:
-    return sorted(set(globals()).union(__all__))
+    return sorted(set(globals()) | _CALCULATE.keys())
 
 
 __all__ = [

@@ -8,6 +8,8 @@ import numpy as np
 from numpy.typing import ArrayLike  # noqa: TC002 - public spin_angle_deg annotation
 from pynbody.array import SimArray
 
+from pynbodyext.util._module_aliases import legacy_names as _legacy_names
+
 from ._radial import _radial_groups
 
 if TYPE_CHECKING:
@@ -149,3 +151,6 @@ def measure(
         result["r_min"] = lower.in_units("kpc", **context)
         result["r_max"] = upper.in_units("kpc", **context)
     return result
+
+
+_legacy_names(__name__)

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from pynbodyext import _assembly
+
 _RECORDS: dict[str, type[Measurement]] = {}
 
 
@@ -44,6 +46,7 @@ class Measurement(dict[str, Any]):
     def restore(name: str, values: dict[str, Any]) -> Measurement:
         # Never import or run a constructor named by a stored payload.
         """Rebuild the registered measurement subclass or fall back to a plain Measurement for an unknown name."""
+        _assembly.prepare_record(name)
         cls = _RECORDS.get(name, Measurement)
         record = dict.__new__(cls)
         dict.update(record, values)

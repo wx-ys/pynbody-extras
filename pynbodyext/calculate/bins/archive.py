@@ -13,6 +13,7 @@ from pynbodyext.calculate.nodes.post import BoundPost, Post
 from pynbodyext.calculate.store.codec import BinValue, ValueCodec
 from pynbodyext.util.arrays import grid_context, unit_label_for_storage
 
+from ._adapters.fields import grid_profiles_type
 from ._query_cache import unique_label
 from ._query_engines import DensityResolver
 from .arrays import BinsArray, Field1D, _FieldT
@@ -20,10 +21,15 @@ from .axes import BinAxis, BinAxisAccessor
 from .extensions import BinQuery, decode_key, encode_key, query_name, same_key
 from .grid_operations import GridOperations
 from .plot import BinPlotMixin
-from .profiles import GridProfiles
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
+
+    from .profiles import GridProfiles
+else:
+    from typing import ForwardRef
+
+    GridProfiles = ForwardRef("grid_profiles_type()")
 
 # A grid never needs an opaque object, even inside a local (pickle-enabled) store.
 _CODEC = ValueCodec(portable_only=True, compress_arrays=True)
@@ -211,7 +217,7 @@ class SavedBins(BinPlotMixin, BinValue, GridOperations[_FieldT]):
     @property
     def profile(self: SavedBins[Field1D]) -> GridProfiles:
         """Access profile operations on the saved one-dimensional grid."""
-        return GridProfiles(self)
+        return grid_profiles_type()(self)
 
     def select(self, *keys: str | BinQuery[Any]) -> SavedBins[_FieldT]:
         """Return just these previously measured columns on a shared offline grid."""

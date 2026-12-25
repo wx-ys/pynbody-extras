@@ -9,6 +9,7 @@ import numpy as np
 from pynbody import units
 from pynbody.array import SimArray
 
+from ._particle_inputs import ParticleMembership
 from .model import BinResultModel
 
 if TYPE_CHECKING:
@@ -71,7 +72,7 @@ def projection_geometry(bins: BinNDResult | SavedBins, *, sim: SimSnap | None = 
 
 
 def _grid(sim: SimSnap, bins: BinNDResult) -> tuple[dict[str, Any], np.ndarray]:
-    if not isinstance(getattr(bins, "model", None), BinResultModel) or bins.ndim != 2:
+    if not isinstance(getattr(bins, "model", None), (BinResultModel, ParticleMembership)) or bins.ndim != 2:
         raise ValueError("bins must define a two-dimensional grid.")
     group = bins.model.particle_bin
     if bins.sim is not sim or group is None:

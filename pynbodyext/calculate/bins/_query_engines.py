@@ -14,6 +14,7 @@ from pynbodyext.calculate.runtime.options import RunOptions
 from pynbodyext.util.arrays import array_unit_context, array_unit_source, has_negative_weight, scaled_values
 from pynbodyext.util.deps import _native_symbol
 
+from ._particle_inputs import particle_inputs
 from ._query_cache import DerivedKey, PipelineStatKey, QueryCache
 from .arrays import BinsArray
 from .extensions import density_base, density_numerator
@@ -82,10 +83,12 @@ def evaluate_derived(
         values = spec.func(model)
         result = values if isinstance(values, BinsArray) else BinsArray(owner, values, name=name)
     else:
-        if spec.raw:
+        if spec.raw and getattr(spec.func, "__bin_particle_inputs__", False):
+            context: Any = particle_inputs(owner, {key: _readonly(owner[key]) for key in spec.requires})
+        elif spec.raw:
             for key in spec.requires:
                 owner[key]
-            context: Any = owner
+            context = owner
         else:
             context = _DerivedInputs(model, spec)
         kwargs = dict(recipe[3]) if recipe else {}
@@ -215,7 +218,7 @@ class StatPipeline:
     >>> sim = pynbody.new(star=3)
     >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
     >>> sim["pos"][:, 0] = [0.5, 1.5, 2.5]
-    >>> sim["mass"][:] = [2., 4., 6.]
+    >>> sim["mass"][:] = [2.0, 4.0, 6.0]
     >>> x = Bin1D("x", 0, 3, 3)
     >>> import numpy as np
     >>> grid = Bin1D("x", 0, 3, 1)(sim)
@@ -283,7 +286,15 @@ class StatPipeline:
         )
 
     def _store(
-        self, key: PipelineStatKey, name: str, stat: Any, values: Any, out: np.ndarray, units: Any, *, copy: bool = False
+        self,
+        key: PipelineStatKey,
+        name: str,
+        stat: Any,
+        values: Any,
+        out: np.ndarray,
+        units: Any,
+        *,
+        copy: bool = False,
     ) -> BinsArray:
         from .statistics import PIPELINE_PARSER
 
@@ -425,7 +436,7 @@ class DensityResolver:
     >>> sim = pynbody.new(star=3)
     >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
     >>> sim["pos"][:, 0] = [0.5, 1.5, 2.5]
-    >>> sim["mass"][:] = [2., 4., 6.]
+    >>> sim["mass"][:] = [2.0, 4.0, 6.0]
     >>> x = Bin1D("x", 0, 3, 3)
     >>> bins = x(sim)
     >>> import numpy as np
@@ -468,7 +479,11 @@ class DensityResolver:
 
 
 def _apply_values(
-    model: BinResultModel, owner: BinNDResult, query: Callable[..., Any] | CalculatorBase, empty: float, vectorized: bool
+    model: BinResultModel,
+    owner: BinNDResult,
+    query: Callable[..., Any] | CalculatorBase,
+    empty: float,
+    vectorized: bool,
 ) -> np.ndarray:
     """Apply once to the full index or independently to nonempty particle subsets."""
     if vectorized:
