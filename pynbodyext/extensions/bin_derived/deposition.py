@@ -18,7 +18,7 @@ from pynbodyext.calculate.bins.science import query_factory
 if TYPE_CHECKING:
     import numpy as np
 
-    from pynbodyext.calculate.bins.result import BinNDResult
+    from pynbodyext.calculate.bins._particle_inputs import ParticleInputs
 
 _Column = BinQuery[BinsArray]
 _COORDINATES = tuple(axes for ndim in (1, 2, 3) for axes in permutations(SPATIAL, ndim))
@@ -96,11 +96,17 @@ def _continuous(grid: Any) -> bool:
 
 def _register(name: str) -> None:
     @derived(
-        name="deposit_" + name, version=1, coordinates=_COORDINATES, condition=_continuous, particles=("pos",), raw=True
+        name="deposit_" + name,
+        version=1,
+        coordinates=_COORDINATES,
+        condition=_continuous,
+        particles=("pos",),
+        raw=True,
+        method_parameter="method",
     )
     @particle_kernel
     def column(
-        grid: BinNDResult,
+        grid: ParticleInputs,
         *,
         field: str = "mass",
         method: str = "cic",

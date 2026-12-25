@@ -11,3 +11,17 @@ def recorded_name(metadata: dict[str, Any]) -> str | None:
     if isinstance(recipe, (tuple, list)) and len(recipe) >= 2 and recipe[0] == QUERY_TAG and isinstance(recipe[1], str):
         return recipe[1]
     return None
+
+
+def unique_label(label: str, fields: dict[str, Any]) -> str:
+    name = label
+    i = 1
+    while name in fields:
+        i += 1
+        name = f"{label}#{i}"
+    return name
+
+
+def canonical_density(base_field: str) -> str:
+    """Normalize a density query to the field's sum followed by the density suffix."""
+    return f"{base_field.removesuffix('.sum')}.sum.density"

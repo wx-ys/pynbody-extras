@@ -17,7 +17,7 @@ from pynbodyext.util.arrays import lengths_in_kpc
 
 
 def _native_leaf() -> Callable[..., _Segments | None] | None:
-    """Older extensions retain the scalar Python traversal."""
+    """Use scalar traversal when the native kernel is unavailable."""
     return _volume_kernel("leaf_segments")
 
 

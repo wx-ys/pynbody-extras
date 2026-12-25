@@ -11,8 +11,9 @@ from scipy.optimize import brentq
 from pynbodyext.calculate.study.table import StudyTable
 from pynbodyext.kernels import grid_rays
 from pynbodyext.kernels.leaf_grid import _field, _trace
-from pynbodyext.kernels.observation import _background, _distance, _positive
+from pynbodyext.kernels.observation import _distance, _positive
 from pynbodyext.kernels.values import _reject_masked
+from pynbodyext.util._cosmology import _background
 from pynbodyext.util._integers import is_integer
 from pynbodyext.util.arrays import increasing_edges as _boundaries, scalar_in_units as _scalar
 from pynbodyext.util.camera import _sky

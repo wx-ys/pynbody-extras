@@ -16,7 +16,7 @@ from pynbodyext.calculate.bins.science import query_factory
 from pynbodyext.kernels.kinematics import _SPEED, _quantity
 
 if TYPE_CHECKING:
-    from pynbodyext.calculate.bins.result import BinNDResult
+    from pynbodyext.calculate.bins._particle_inputs import ParticleInputs
 
 _Column = BinQuery[BinsArray]
 
@@ -54,7 +54,7 @@ def kinematics(
     return requests(KinematicsQueries, _COLUMNS, tracer)
 
 
-def _measure(grid: BinNDResult, tracer: _Tracer) -> dict[str, Any]:
+def _measure(grid: ParticleInputs, tracer: _Tracer) -> dict[str, Any]:
     return _kinematics.measure(grid.sim, grid, tracer.weight_field, tracer.band, tracer.systemic_velocity)
 
 

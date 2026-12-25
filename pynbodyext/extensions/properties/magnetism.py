@@ -12,8 +12,8 @@ from pynbodyext.calculate.nodes._sequences import freeze_axis
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param, record_init_value
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
-from pynbodyext.extensions._shared.gas import resolve_shell_params
 from pynbodyext.extensions._shared.magnetism import _GAUSS, _vector
+from pynbodyext.extensions.properties._gas import resolve_shell_params
 from pynbodyext.kernels.vectors import _unit_vector
 from pynbodyext.util._particle_fields import _ratio, check_field_names as _check_names, gas_scalar, gas_volume
 from pynbodyext.util.arrays import (

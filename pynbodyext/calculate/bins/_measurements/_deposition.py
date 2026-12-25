@@ -10,8 +10,8 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate.bins._projection import _edges_kpc
 from pynbodyext.calculate.bins._sph.geometry import SPATIAL
-from pynbodyext.kernels.grids import _BATCH, _accumulate, _kernel_pairs, _mean, _Pairs, _read, _scale, _stencil
-from pynbodyext.util._particle_fields import gas_scalar
+from pynbodyext.kernels.grids import _BATCH, _accumulate, _kernel_pairs, _mean, _Pairs, _scale, _stencil
+from pynbodyext.util._particle_fields import _read, gas_scalar
 from pynbodyext.util.deps import _native_symbol
 
 if TYPE_CHECKING:
@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 
     from pynbody.snapshot import SimSnap
 
-    from pynbodyext.calculate.bins.result import BinNDResult
+    from pynbodyext.calculate.bins._particle_inputs import ParticleInputs
 
 
 def _sph_stencil(
@@ -136,7 +136,7 @@ def validate_options(method: str, periodic: bool) -> None:
 
 
 def deposit_fields(
-    bins: BinNDResult,
+    bins: ParticleInputs,
     *,
     field: str,
     method: str,

@@ -210,7 +210,11 @@ def test_observer_report_lists_all_nodes_and_phases() -> None:
 def test_perf_summary_is_reachable() -> None:
     """Perf table helper must render a non-empty header/rows for a run."""
     result = _result()
-    table = ResultRepr.perf_table(result)
+    from pynbodyext.calculate.result import reports
+
+    for name in ("perf_table", "cache_section", "summary", "pipeline_report"):
+        assert not hasattr(ResultRepr, name)
+    table = reports.perf_table(result)
     assert table  # non-empty
     assert "Total" in table or "phase" in table.lower()
 

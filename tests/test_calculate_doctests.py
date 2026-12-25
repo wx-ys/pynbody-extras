@@ -15,7 +15,7 @@ import importlib
 import pytest
 
 DOCTYPE_MODULES = (
-    "pynbodyext.calculate.bins._weighted_quantiles",
+    "pynbodyext.kernels.weighted_quantiles",
     "pynbodyext.calculate.display",
     "pynbodyext.calculate.nodes.mixins",
 )

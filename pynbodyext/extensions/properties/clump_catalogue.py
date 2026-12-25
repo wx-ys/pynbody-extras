@@ -4,17 +4,13 @@ from typing import Any, cast
 
 import numpy as np
 from pynbody import units
-from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate.nodes.properties import PropertyBase
-from pynbodyext.calculate.params import RuntimeValueResolver, resolve_value_for
 from pynbodyext.calculate.params.fields import Param
-from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.extensions._shared.contracts import is_measurement
 from pynbodyext.kernels.clump_catalogue import _catalogue
-from pynbodyext.kernels.neighbourhood import coordinates
-from pynbodyext.util._particle_fields import _physical, gas_scalar
+from pynbodyext.util._particle_fields import _physical, coordinates, gas_scalar
 
 __all__ = ["ClumpCatalogue"]
 
@@ -101,24 +97,13 @@ class ClumpCatalogue(PropertyBase[dict[str, Any]]):
         ):
             raise ValueError("Supply a nonempty temperature_field or None.")
 
-    def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
-        """Recover the grouping box size in kpc when the source specifies it but its result omits it."""
-        values = super().resolve_params(runtime)
-        # Only older periodic trees lack the resolved box. Resolve their
-        # original parameter without mutating a shared or stored result.
-        source = cast("Any", self.source)
-        if source.box_size is not None and "box_size" not in values["source"]:
-            resolver = RuntimeValueResolver(runtime.ctx, runtime.input, ("init", "source", "box_size"))
-            box = resolve_value_for(resolver, source.box_size, field_name="pos")
-            if box is not None:
-                scale = runtime.sim["pos"].units.ratio("kpc", **runtime.sim.conversion_context())
-                values["source"] = {**values["source"], "box_size": SimArray(box * scale, "kpc")}
-        return values
-
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
         """Measure particle groups on the original selection and flag groups passing the catalogue cuts."""
         groups = params.source
-        density_field = cast("Any", self.source).density_field
+        source = cast("Any", self.source)
+        if source.box_size is not None and "box_size" not in groups:
+            raise ValueError("Periodic ParticleClumps result is missing its resolved box_size.")
+        density_field = source.density_field
         box = float(groups["box_size"].in_units("kpc")) if "box_size" in groups else None
         xyz, scale = coordinates(sim, None)
         xyz = xyz * scale

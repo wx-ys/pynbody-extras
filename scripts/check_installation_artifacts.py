@@ -164,7 +164,7 @@ def probe(mode: str, native_mode: str) -> dict:
         import pynbodyext._native
         assert deps.GRAVITY_NATIVE_AVAILABLE
         for kernel in (
-            "bin_percentile", "ellipsoid_indices", "grid_projection", "ppv_broaden",
+            "bin_percentile", "ellipsoid_indices", "grid_projection", "ppv_broaden_columns",
             "sph_deposit", "clump_groups", "chunk_moments",
         ):
             assert callable(getattr(pynbodyext._native, kernel)), kernel

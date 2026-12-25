@@ -9,8 +9,8 @@ from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.calculate.bins.axes import BinAxis
-from pynbodyext.kernels.radial import _enclosed, shell_radii
-from pynbodyext.util._particle_fields import _ratio, gas_scalar
+from pynbodyext.kernels.radial import _enclosed
+from pynbodyext.util._particle_fields import _ratio, gas_scalar, shell_radii
 from pynbodyext.util.arrays import increasing_edges as _boundaries
 
 from ._radial import _radial_groups
@@ -18,7 +18,7 @@ from ._radial import _radial_groups
 if TYPE_CHECKING:
     from pynbody.snapshot import SimSnap
 
-    from pynbodyext.calculate.bins.result import BinNDResult
+    from pynbodyext.calculate.bins._particle_inputs import ParticleInputs
 
 _G = units.G.in_units("kpc^3 Msol^-1 Gyr^-2")
 
@@ -150,12 +150,12 @@ def validate(boundary: str, definition: str) -> None:
         raise ValueError("Invalid free-fall definition or enclosed mass boundary.")
 
 
-def _shells(grid: BinNDResult) -> bool:
+def _shells(grid: ParticleInputs) -> bool:
     axis = grid.axes[0]
     return axis.is_continuous and not axis.include_rightmost
 
 
-def shell_geometry(grid: BinNDResult) -> tuple[np.ndarray, np.ndarray]:
+def shell_geometry(grid: ParticleInputs) -> tuple[np.ndarray, np.ndarray]:
     """Return the half-open spherical boundaries in position units and shared membership."""
     sim = grid.sim
     membership = _radial_groups(sim, grid)

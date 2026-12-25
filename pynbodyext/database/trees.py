@@ -8,7 +8,7 @@ from itertools import islice
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import insert, inspect, select, tuple_
+from sqlalchemy import insert, select, tuple_
 
 from pynbodyext.calculate.study.definition import Timeline
 from pynbodyext.orm.catalogues import typed_object_key
@@ -183,8 +183,6 @@ def import_sublink(
 def load_tree(db: Database, name: str, revision: str) -> StoredTree:
     db._check()
     with db._repo.session() as session:
-        if not inspect(session.connection()).has_table(TreeVersion.__tablename__):
-            raise KeyError((name, revision))
         version = session.scalar(select(TreeVersion).filter_by(project=db.project, name=name, revision=revision))
         if version is None:
             raise KeyError((name, revision))

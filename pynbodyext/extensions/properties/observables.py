@@ -7,6 +7,7 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate.bins._measurements._gas_maps import project_gas, validate_projection
+from pynbodyext.calculate.bins._particle_inputs import particle_inputs
 from pynbodyext.calculate.bins.images import ImagePlan, ProjectionImage, projection_image
 from pynbodyext.calculate.bins.result import BinNDResult
 from pynbodyext.calculate.nodes.base import CalculatorBase
@@ -105,7 +106,7 @@ class GasProjection(PropertyBase[dict[str, Any]]):
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
         """Project the selected gas onto Cartesian pixels to obtain the requested SZ or X-ray maps."""
-        return project_gas(sim, params, params.bins)
+        return project_gas(sim, params, particle_inputs(params.bins))
 
     def image(self, field: str) -> ImagePlan:
         """Select a physical map for subsequent image operations.

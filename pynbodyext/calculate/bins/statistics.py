@@ -33,7 +33,6 @@ Empty bin → each statistic returns ``np.nan`` (or 0 for ``count``).
 from __future__ import annotations
 
 import inspect
-import warnings
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, Generic, TypeVar, cast
 
@@ -41,16 +40,17 @@ import numpy as np
 from pynbody.array import SimArray
 from pynbody.units import Unit
 
-from ._stat_core import (
-    DOTTED_REGISTRIES,
-    STAT_REGISTRY as STAT_REGISTRY,
-    BinStatisticBase,
-    StatRegistry as StatRegistry,
-)
+from pynbodyext import _assembly
 
 # The quantile engine lives in its own module; re-exported here because
 # ``bins.statistics`` is the import path the calculators and tests use.
-from ._weighted_quantiles import _as_float as _as_float, bucketed_weighted_percentiles, weighted_percentiles
+from pynbodyext.kernels.weighted_quantiles import (
+    _as_float as _as_float,
+    bucketed_weighted_percentiles,
+    weighted_percentiles,
+)
+
+from ._stat_core import STAT_REGISTRY as STAT_REGISTRY, BinStatisticBase, StatRegistry as StatRegistry
 from .builtins.reductions import RMS, Dispersion, Mean, Median, Percentile, Sum
 
 if TYPE_CHECKING:
@@ -109,11 +109,10 @@ class PipelineParser:
 
     def register(self, name: str, func: Callable[[np.ndarray], np.ndarray], *, overwrite: bool = False) -> None:
         """Register a transform after checking for conflicts with existing query definitions."""
+        if self is PIPELINE_PARSER:
+            _assembly.require_explicit_registration("pipeline transforms")
         if not overwrite and name in self._transforms:
             raise KeyError(f"Pipeline transform {name!r} is already registered.")
-        for registry in DOTTED_REGISTRIES:
-            if registry._pipeline is self:
-                registry._check_pipeline(transforms={**self._transforms, name: func})
         self._transforms[name] = func
         self.versions[name] = object()
         if overwrite and self.on_override is not None:
@@ -342,16 +341,6 @@ def parse_pipeline_key(key: str) -> tuple[str, list[str], BinStatisticBase, str 
     >>> assert parse_pipeline_key("age.mean@mass")[3] == "mass"
     """
     return PIPELINE_PARSER.parse(key)
-
-
-def parse_stat_key(key: str) -> tuple[str, str] | None:
-    """Return the legacy unweighted ``(field, statistic)`` pair, if the query has one."""
-    warnings.warn("parse_stat_key is deprecated; use parse_pipeline_key instead", DeprecationWarning, stacklevel=2)
-    parsed = parse_pipeline_key(key)
-    if parsed is None:
-        return None
-    field, transforms, statistic, weight = parsed
-    return None if transforms or weight is not None else (field, statistic.key)
 
 
 def apply_pipeline(arr: np.ndarray, transforms: list[str]) -> np.ndarray:

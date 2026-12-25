@@ -12,8 +12,8 @@ from pynbodyext.calculate.nodes._sequences import freeze_axis
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param, record_init_value
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
-from pynbodyext.extensions._shared.directional import _cell_groups
-from pynbodyext.extensions._shared.gas import resolve_shell_params
+from pynbodyext.extensions.properties._directional import _cell_groups
+from pynbodyext.extensions.properties._gas import resolve_shell_params
 from pynbodyext.util._particle_fields import _ratio, check_field_names as _check_names, gas_scalar
 from pynbodyext.util.arrays import increasing_edges as _boundaries, scalar_in_units as _scalar
 

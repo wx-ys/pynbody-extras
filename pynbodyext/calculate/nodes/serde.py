@@ -400,7 +400,7 @@ def _decode_pipeline(payload: dict[str, Any]) -> Any:
     from .pipeline import Pipeline
 
     cls = _resolve_class(payload)
-    # Older pipeline payloads may legitimately name a subclass.
+    # Support classes registered as Pipeline subclasses.
     if not isinstance(cls, type) or not issubclass(cls, Pipeline):
         raise ValueError(f"pipeline signature requires a Pipeline class, got {payload['class']!r}")
     return cls(_pipeline_output_values(payload, _decode_value))
@@ -500,4 +500,4 @@ def decode_calculator(payload: dict[str, Any]) -> Any:
     return handler(payload)
 
 
-_register_builtin_calculator_layer(is_node=_is_calculator, encode=encode_calculator, decode=decode_calculator)
+_register_builtin_calculator_layer(encode=encode_calculator, decode=decode_calculator)

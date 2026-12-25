@@ -119,5 +119,6 @@ def test_filter_singleton_units_promote_before_conversion(shape):
     sim["mass"] = SimArray([1.0], "kg")
     value = SimArray(np.full(shape, 1e10, dtype=np.float32), "Msol")
     filt = Sphere("3 kpc")
-    expected = filt.resolve_value_in_units(sim, "1e10 Msol", "mass")
-    assert filt.resolve_value_in_units(sim, value, "mass") == pytest.approx(expected)
+    assert not hasattr(filt, "resolve_value_in_units")
+    expected = filt._in_sim_units("1e10 Msol", "mass", sim)
+    assert filt._in_sim_units(value, "mass", sim) == pytest.approx(expected)

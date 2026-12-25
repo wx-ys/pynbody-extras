@@ -17,7 +17,7 @@ def _state(value: Any) -> str | None:
         if not encoded.unstable:
             return _canonical_payload(encoded.value)
     except Exception:  # noqa: BLE001
-        # Legacy calculations can use arbitrary normalized objects. Study
+        # Calculators can use arbitrary normalized objects. Study
         # preflight must enforce the stricter identity contract at its boundary.
         return None
     return None

@@ -537,7 +537,7 @@ def _read_fits(path: _Path, region: _Region | None, fields: Sequence[str] | None
 
 
 def read_fields(path: _Path, region: _Region | None = None, *, fields: Sequence[str] | None = None) -> dict[str, Any]:
-    """Read a write_fields product, including a legacy write_ppv, write_product or write_fits file.
+    """Read products created by write_fields, write_ppv, write_product or write_fits.
 
     Parameters
     ----------

@@ -33,7 +33,6 @@ from pynbodyext.calculate.display import (
     format_time,
 )
 
-from . import reports
 from .query import ResultQuery
 
 if TYPE_CHECKING:
@@ -348,9 +347,3 @@ class ResultRepr:
     def result_html(result: Result[Any]) -> str:
         """Render the result's display card as HTML using the active style."""
         return ResultRepr.result_card(result).html()
-
-    # Historical entry points share the text builders and their options.
-    perf_table = staticmethod(reports.perf_table)
-    cache_section = staticmethod(reports.cache_section)
-    summary = staticmethod(reports.summary)
-    pipeline_report = staticmethod(reports.pipeline_report)

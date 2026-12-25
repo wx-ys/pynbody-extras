@@ -11,8 +11,8 @@ from pynbodyext.calculate.nodes._sequences import freeze_axis
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
-from pynbodyext.extensions._shared.flows import _check_direction, _crossings
-from pynbodyext.extensions._shared.gas import resolve_shell_params, shell_axis
+from pynbodyext.extensions.properties._flows import _check_direction, _crossings
+from pynbodyext.extensions.properties._gas import resolve_shell_params, shell_axis
 from pynbodyext.filters.filt import ValueLike
 from pynbodyext.util._particle_fields import gas_scalar
 

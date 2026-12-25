@@ -71,10 +71,11 @@ def test_batch_never_probes_the_empty_root_cache(monkeypatch):
     assert value == node.run(sim).value
 
 
-def test_report_aliases_keep_the_builder_options_and_text():
+def test_report_methods_keep_builder_options_and_text_without_renderer_aliases():
     result = make_pipeline().run(make_sim())
     for name in ("perf_table", "cache_section", "summary", "pipeline_report"):
-        assert getattr(ResultRepr, name) is getattr(reports, name)
+        assert not hasattr(ResultRepr, name)
+        assert callable(getattr(reports, name))
     assert result.performance == reports.perf_table(result)
     assert result.cache == reports.cache_section(result)
     assert result.report_summary() == reports.summary(result)

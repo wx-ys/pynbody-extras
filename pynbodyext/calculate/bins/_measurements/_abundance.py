@@ -17,10 +17,10 @@ if TYPE_CHECKING:
 
     from pynbody.snapshot import SimSnap
 
-    from pynbodyext.calculate.bins.result import BinNDResult
+    from pynbodyext.calculate.bins._particle_inputs import ParticleInputs
 
 
-def _count(sim: SimSnap, bins: BinNDResult | None) -> np.ndarray:
+def _count(sim: SimSnap, bins: ParticleInputs | None) -> np.ndarray:
     if bins is None:
         return np.array([len(sim)])
     _radial_groups(sim, bins)
@@ -82,7 +82,7 @@ def validate(settings: Any) -> None:
             raise ValueError("solar_ratio must be a finite positive number ratio.")
 
 
-def measure(sim: SimSnap, bins: BinNDResult | None, params: Any) -> dict[str, Any]:
+def measure(sim: SimSnap, bins: ParticleInputs | None, params: Any) -> dict[str, Any]:
     """Accumulate one set of element and source budgets on the selected particles."""
     x = gas_scalar(sim, params.numerator, "1")
     y = gas_scalar(sim, params.denominator, "1")

@@ -484,8 +484,8 @@ class _Masked:
 
 def projection_image(result: Mapping[str, Any], field: str, *, band: str | None = None) -> ImageData:
     """Read a named map in bin order, retaining physical pixel edges."""
-    legacy = {"x_axis", "y_axis", "x_edges", "y_edges"}
-    if legacy <= result.keys():
+    explicit_xy = {"x_axis", "y_axis", "x_edges", "y_edges"}
+    if explicit_xy <= result.keys():
         horizontal, vertical = result["x_axis"], result["y_axis"]
         x, y = result["x_edges"], result["y_edges"]
         if "axes" in result and "edges" in result and len(result["axes"]) == 2:
@@ -498,7 +498,7 @@ def projection_image(result: Mapping[str, Any], field: str, *, band: str | None 
                 )
             ):
                 raise ValueError("The two projected grid descriptions conflict.")
-    elif not legacy.intersection(result) and len(result.get("axes", ())) == 2 and len(result.get("edges", ())) == 2:
+    elif not explicit_xy.intersection(result) and len(result.get("axes", ())) == 2 and len(result.get("edges", ())) == 2:
         horizontal, vertical = result["axes"]
         x, y = result["edges"]
     else:

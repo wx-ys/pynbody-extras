@@ -1,0 +1,82 @@
+"""Interval assignment shared by binned measurements, catalogues and spectra."""
+
+from dataclasses import dataclass
+
+import numpy as np
+
+
+def assign_intervals(
+    arr: np.ndarray, mins: np.ndarray, maxs: np.ndarray, *, include_rightmost: bool = True
+) -> tuple[np.ndarray, np.ndarray]:
+    """Assign one-dimensional samples to sorted intervals with -1 for misses."""
+    # On contiguous floating-point axes only the two outer edges can
+    # exclude a finite value. Compare arrays to preserve edge precision.
+    if (
+        arr.dtype.kind == mins.dtype.kind == "f"
+        and mins.dtype == maxs.dtype
+        and np.array_equal(maxs[:-1], mins[1:])
+    ):
+        valid = np.isfinite(arr)
+        valid &= arr >= mins[:1]
+        valid &= arr <= maxs[-1:] if include_rightmost else arr < maxs[-1:]
+        indices = np.searchsorted(maxs[:-1], arr, side="right")
+        indices[~valid] = -1
+        return indices, valid
+
+    axis_bin = np.full(arr.shape[0], -1, dtype=int)
+    finite = np.isfinite(arr)
+    if not np.any(finite):
+        return axis_bin, finite
+
+    candidate = np.searchsorted(maxs, arr, side="right")
+    if include_rightmost:
+        candidate[arr == maxs[-1]] = len(maxs) - 1
+
+    candidate_valid = finite & (candidate >= 0) & (candidate < len(maxs))
+    valid_positions = np.nonzero(candidate_valid)[0]
+    if valid_positions.size:
+        selected = candidate[valid_positions]
+        in_interval = arr[valid_positions] >= mins[selected]
+        if include_rightmost:
+            in_interval &= (arr[valid_positions] < maxs[selected]) | (
+                (selected == len(maxs) - 1) & (arr[valid_positions] == maxs[-1])
+            )
+        else:
+            in_interval &= arr[valid_positions] < maxs[selected]
+        accepted = valid_positions[in_interval]
+        axis_bin[accepted] = candidate[accepted]
+
+    return axis_bin, axis_bin >= 0
+
+
+@dataclass(frozen=True)
+class SampleAxis:
+    """Contiguous sample intervals with a closed final endpoint."""
+
+    edges: np.ndarray
+
+    def __post_init__(self) -> None:
+        edges = self.edges
+        if edges.ndim != 1 or edges.size < 2 or not np.isfinite(edges).all() or np.any(edges[1:] <= edges[:-1]):
+            raise ValueError("Expected at least two finite, strictly increasing bin edges.")
+
+    @property
+    def nbins(self) -> int:
+        """Return the number of intervals between sample edges."""
+        return len(self.edges) - 1
+
+    def assign(self, values: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Assign each sample to an interval and flag all valid rows."""
+        arr = np.asarray(values)
+        if arr.ndim != 1:
+            raise ValueError("Sample values must be one-dimensional.")
+        return assign_intervals(arr, self.edges[:-1], self.edges[1:])
+
+
+def stable_rows(labels: np.ndarray, valid: np.ndarray, size: int) -> tuple[np.ndarray, np.ndarray]:
+    """Return counts and original row indices in stable group order, ignoring rejected rows."""
+    if valid.all():
+        return np.bincount(labels, minlength=size), np.argsort(labels, kind="stable")
+    rows = np.flatnonzero(valid)
+    accepted = labels[rows]
+    return np.bincount(accepted, minlength=size), rows[np.argsort(accepted, kind="stable")]

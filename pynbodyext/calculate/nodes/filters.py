@@ -226,11 +226,6 @@ class FilterBase(RuntimeCalculatorBase[FilterResult, MaskArray], PynbodyFilter, 
         mask = self.normalize_mask(runtime.sim, computed)
         return FilterResult(mask=mask, source_sim=runtime.sim)
 
-    @staticmethod
-    def resolve_value(sim: SimSnap, value: Any) -> Any:
-        """Resolve a legacy constant-or-callable filter value."""
-        return value(sim) if callable(value) else value
-
     def resolve_runtime_value(
         self,
         ctx: ExecutionContext,
@@ -242,11 +237,6 @@ class FilterBase(RuntimeCalculatorBase[FilterResult, MaskArray], PynbodyFilter, 
     ) -> Any:
         """Resolve constants, callables, or calculator-valued parameters."""
         return resolve_value(ctx, input, value, field_name=field_name, target_units=target_units)
-
-    def resolve_value_in_units(self, sim: SimSnap, value: Any, field_name: str) -> Any:
-        """Resolve a value and convert it into the units of ``field_name``."""
-        raw = self.resolve_value(sim, value)
-        return self._in_sim_units(raw, field_name, sim)
 
     def with_filter(self, filt: FilterBase) -> NoReturn:
         """Reject pre-filtering filters; compose filters with boolean ops."""

@@ -10,9 +10,10 @@ from pynbody.snapshot import SimSnap
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.extensions._shared.parameters import _freeze
-from pynbodyext.kernels.grids import _accumulate, _mean, _read, _scale
+from pynbodyext.kernels.grids import _accumulate, _mean, _scale
 from pynbodyext.kernels.leaf_grid import _RESERVED, _build, _faces, _pairs
 from pynbodyext.util._integers import check_integer
+from pynbodyext.util._particle_fields import _read
 from pynbodyext.util.rays import _point
 
 __all__ = ["LeafGrid"]
@@ -118,7 +119,17 @@ class LeafGrid(PropertyBase[dict[str, Any]]):
         mass, _ = _read(sim, "mass", "Msol")
         if xyz.shape != (len(sim), 3) or mass.ndim != 1 or np.any(mass < 0):
             raise ValueError("Supply xyz positions and nonnegative particle masses.")
-        tree = _build(xyz, params)
+        tree = _build(
+            xyz,
+            lower=params.lower,
+            upper=params.upper,
+            periodic=params.periodic,
+            method=params.method,
+            min_depth=params.min_depth,
+            max_depth=params.max_depth,
+            max_particles=params.max_particles,
+            max_leaves=params.max_leaves,
+        )
         tree.update(_faces(tree))
         h = _read(sim, params.smooth_field, "kpc")[0] if params.method == "sph" else None
         # Concatenate components so all fields share one kernel search.

@@ -61,7 +61,7 @@ assert "covering_fraction" in Post.for_family("field")
 ```
 
 Use `Post.qualified()` for the complete catalogue, including both `image.smooth` and
-`volume.smooth`. The historical `Post.available()` view retains one entry per short name.
+`volume.smooth`. `Post.available()` uses short names for unique operations and qualified names for collisions.
 Import an independent particle measurement or single-source calculator explicitly from
 its documented module. For external calculators and operations, import the defining
 module in every process that runs or replays the recipe.

@@ -67,7 +67,8 @@ small kernel near the far end of a long ray is remeasured on the next run.
 
 | Topic | Implementation | Measurement | Public names |
 | --- | --- | --- | --- |
-| `base` | [properties/base.py](../extensions/properties/base.py) | Totals, enclosed fractions and densities | `ParamSum`, `ParamContain`, `VolumeDensity`, `SurfaceDensity`, `RadiusAtSurfaceDensity` |
+| `base` | [properties/sums.py](../extensions/properties/sums.py) | Total over the current particle selection | `ParamSum` |
+| `base` | [properties/base.py](../extensions/properties/base.py) | Enclosed fractions and densities | `ParamContain`, `VolumeDensity`, `SurfaceDensity`, `RadiusAtSurfaceDensity` |
 | `base` | [calculate/nodes/properties.py](../calculate/nodes/properties.py) | Particle calculator interface | `PropertyBase` |
 | `generic` | [properties/generic.py](../extensions/properties/generic.py) | Centres, angular momentum, rotational support and virial radius | `CenPos`, `CenVel`, `AngMomVec`, `SpinParam`, `VirialRadius`, `KappaRot`, `KappaRotMean` |
 | `inertia` | [properties/inertia.py](../extensions/properties/inertia.py) | Rotational inertia about the current origin | `InertiaTensor` |
@@ -80,7 +81,8 @@ small kernel near the far end of a long ray is remeasured on the next run.
 | `bars` | [properties/dynamics.py](../extensions/properties/dynamics.py) | Annular Fourier modes | `FourierModes` |
 | `bars` | [postprocessors/bars.py](../extensions/postprocessors/bars.py) | Coherent bar structure from measured modes | `BarStructure` |
 | `bars` | [kernels/bars.py](../kernels/bars.py) | Bar amplitude, phase and extent from arrays | `bar_structure` |
-| `bar_pattern_speed` | [properties/bar_pattern_speed.py](../extensions/properties/bar_pattern_speed.py) | Windowed bar angle and pattern speed from particles, with errors and correlation | `DehnenBar`, `DehnenResult` |
+| `bar_pattern_speed` | [properties/_dehnen_result.py](../extensions/properties/_dehnen_result.py) | Detached pattern speed and uncertainty | `DehnenResult` |
+| `bar_pattern_speed` | [properties/bar_pattern_speed.py](../extensions/properties/bar_pattern_speed.py) | Windowed bar angle and pattern speed from particles, with errors and correlation | `DehnenBar` |
 | `binding` | [properties/binding.py](../extensions/properties/binding.py) | Potential, kinetic, gas internal and total energy of an isolated selection | `SelfBinding` |
 | `unbinding` | [properties/binding.py](../extensions/properties/binding.py) | Iterative removal of unbound particles | `IterativeUnbinding` |
 
@@ -139,7 +141,7 @@ print(sample.indices)                  # Original catalogue rows
 print(summary.population, summary.counts)  # [2 2] objects, [2 1] finite SFRs
 ```
 
-For a new measurement, see the shared [catalogue helpers](../calculate/bins/_adapters/catalogue.py).
+For a new measurement, see the shared [catalogue helpers](../kernels/catalogue_groups.py).
 
 Conditional percentiles, stacked profiles and event windows use linear
 interpolation at rank `(n - 1) * p / 100` over finite samples. With
@@ -198,7 +200,8 @@ at that offset. For weighted bins and discrete inverse CDF queries, see the
 | `absorption` | [postprocessors/absorption.py](../extensions/postprocessors/absorption.py) | Absorption lines and column density distributions | `absorption_line`, `SightlineAbsorption`, `sightline_absorption`, `column_density_distribution` |
 | `line_profiles` | [analysis/line_profiles.py](../analysis/line_profiles.py) | Voigt profiles and instrumental broadening | `voigt_spectrum` |
 | `ppv` | [properties/ppv.py](../extensions/properties/ppv.py) | Position-position-velocity cube | `PPVCube` |
-| `ppv` | [posts/ppv.py](../extensions/posts/ppv.py) | Integrated spectrum and position-velocity diagram | `ppv_spectrum`, `position_velocity`, `PositionVelocity`, `PPVSpectrum` |
+| `ppv` | [kernels/ppv.py](../kernels/ppv.py) | Array reductions on measured PPV cubes | `ppv_spectrum`, `position_velocity` |
+| `ppv` | [posts/ppv.py](../extensions/posts/ppv.py) | Integrated spectrum and position-velocity diagram | `PositionVelocity`, `PPVSpectrum` |
 | `ppv` | [products/ppv.py](../products/ppv.py) | HDF5 cube export | `write_ppv` |
 
 ## Spatial fields and structures

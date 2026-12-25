@@ -119,13 +119,13 @@ if TYPE_CHECKING:
         density_velocity_spectrum,
         velocity_spectrum,
     )
-    from pynbodyext.extensions.posts.ppv import PositionVelocity, PPVSpectrum, position_velocity, ppv_spectrum
+    from pynbodyext.extensions.posts.ppv import PositionVelocity, PPVSpectrum
+    from pynbodyext.extensions.properties._dehnen_result import DehnenResult
     from pynbodyext.extensions.properties.abundance import AbundanceProfile
     from pynbodyext.extensions.properties.accretion import BlackHoleAccretion, black_hole_accretion
-    from pynbodyext.extensions.properties.bar_pattern_speed import DehnenBar, DehnenResult
+    from pynbodyext.extensions.properties.bar_pattern_speed import DehnenBar
     from pynbodyext.extensions.properties.base import (
         ParamContain,
-        ParamSum,
         RadiusAtSurfaceDensity,
         SurfaceDensity,
         VolumeDensity,
@@ -175,6 +175,7 @@ if TYPE_CHECKING:
         StarFormationRate,
     )
     from pynbodyext.extensions.properties.streamlines import SPHStreamline
+    from pynbodyext.extensions.properties.sums import ParamSum
     from pynbodyext.extensions.properties.trajectories import ParticleSample
     from pynbodyext.extensions.properties.turbulence import (
         FieldGradients,
@@ -193,6 +194,7 @@ if TYPE_CHECKING:
     from pynbodyext.kernels.jeans import jeans_scales
     from pynbodyext.kernels.leaf_grid import leaf_deposit, leaf_gradient, leaf_ray, leaf_sample
     from pynbodyext.kernels.lensing import lensing_geometry, lensing_map, lensing_profile
+    from pynbodyext.kernels.ppv import position_velocity, ppv_spectrum
     from pynbodyext.kernels.streamlines import streamline
     from pynbodyext.kernels.surfaces import (
         ClumpTree,

@@ -10,13 +10,13 @@
 | --- | --- |
 | 读取选定的粒子 | [粒子测量](../extensions/properties/)，例如[气体流动](../extensions/properties/flows.py) |
 | 处理一个上游值 | [后处理器](../extensions/postprocessors/)，例如[质量负载因子](../extensions/postprocessors/flows.py) |
-| 在多个测量之间复用计算 | [数值算法](../kernels/)或[共用工具](../extensions/_shared/)，例如[分箱轴](../extensions/_shared/axes.py)、[气体](../extensions/_shared/gas.py)、[坐标](../kernels/neighbourhood.py) |
+| 在多个测量之间复用计算 | [数值算法](../kernels/)或[共用工具](../extensions/_shared/)，例如[分箱轴](../extensions/properties/_axes.py)、[气体](../extensions/properties/_gas.py)、[坐标](../kernels/neighbourhood.py) |
 | 匹配星表行或跨时间追踪粒子 | [分析维护指引](../analysis/AGENTS.zh-CN.md)、[星表匹配](../analysis/catalogues/matching.py)和[粒子轨迹](../analysis/histories/trajectories.py) |
 | 读写数据产品 | [产品维护指引](../products/AGENTS.zh-CN.md)、[网格产品](../products/grid.py)和[字段分块](../products/_field_blocks.py) |
 
 - 读取粒子时实现 `PropertyBase.calculate(sim, params)`，保留调用者指定的[筛选条件](../filters/README.zh-CN.md)和[参考系](../transforms/README.zh-CN.md)。说明物理单位、空输入和分母为零时的行为。
 - 处理一个上游结果时实现 `PostprocessorBase.process(value)`，通过 `source=` 声明依赖，见 [ADR-014](../../docs/adr/0014-dag-value-postprocessors.md)。若要给某类值增加具名操作，请查阅[分箱和 Post 接口](../calculate/bins/README.zh-CN.md)。
-- 新的独立计算器直接从实现模块导入。导入时会注册显式声明的 `signature_name`。共用代码应独立于具体计算器。对齐目录行和按条件筛选时使用[列处理工具](../kernels/catalogue.py)，稳定分组时使用[分箱工具](../calculate/bins/_adapters/catalogue.py)。写入前先复制借用的输入，并保留各列的单位转换上下文。
+- 新的独立计算器直接从实现模块导入。导入时会注册显式声明的 `signature_name`。共用代码应独立于具体计算器。对齐目录行和按条件筛选时使用[列处理工具](../kernels/catalogue.py)，稳定分组时使用[分箱工具](../kernels/catalogue_groups.py)。写入前先复制借用的输入，并保留各列的单位转换上下文。
 
 ## 公开名称与验证
 

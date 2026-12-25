@@ -67,6 +67,7 @@ def render() -> str:
         ("PROPERTIES", _facade("properties")),
         ("CALCULATE", _facade("calculate")),
         ("BINS", _facade("calculate.bins")),
+        ("NODES", _facade("calculate.nodes")),
         ("RUNTIME", _facade("calculate.runtime")),
         ("STORE", _facade("calculate.store")),
         ("VIZ", _facade("viz")),

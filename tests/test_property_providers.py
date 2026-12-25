@@ -147,7 +147,7 @@ def test_property_implementations_do_not_import_sibling_providers():
             assert not any(
                 dep.startswith(("pynbodyext.properties", "pynbodyext.extensions."))
                 for dep in graph[name]
-                if not dep.startswith("pynbodyext.extensions._shared")
+                if not dep.startswith(("pynbodyext.extensions._shared.", prefix + "_"))
             )
             assert "pynbodyext.calculate" not in graph[name]
     chunks = graph["pynbodyext.extensions.properties.particle_chunks"]

@@ -680,7 +680,7 @@ def test_a_user_registered_property_can_opt_in_to_sph() -> None:
         np.testing.assert_allclose(rendered, expected, rtol=1e-12, equal_nan=True)
     finally:
         # a test-only property must not leak into the rest of the suite
-        BIN_RESULT_EXTENSIONS._derived_specs[BinNDResult].pop("dm_mass_fraction", None)
+        BIN_RESULT_EXTENSIONS.derived._specs[BinNDResult].pop("dm_mass_fraction", None)
 
 
 def test_a_derived_property_without_allow_sph_is_refused() -> None:

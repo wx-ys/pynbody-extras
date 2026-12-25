@@ -12,8 +12,8 @@ from numpy.typing import ArrayLike  # noqa: TC002 - public spin annotation
 
 from pynbodyext.calculate.bins._adapters.stellar import _LOG_FIELDS, _MOMENTUM, _NORTH, _from_components, _reference
 from pynbodyext.calculate.bins._measurements import _abundance, _spin
-from pynbodyext.calculate.bins._particle_inputs import particle_kernel
-from pynbodyext.calculate.bins.arrays import BinsArray
+from pynbodyext.calculate.bins._particle_inputs import ParticleColumn, particle_kernel
+from pynbodyext.calculate.bins.arrays import BinsArray  # noqa: TC001 - public query annotations
 from pynbodyext.calculate.bins.extensions import BinQuery, derived
 from pynbodyext.calculate.bins.science import query_factory
 
@@ -23,7 +23,7 @@ if TYPE_CHECKING:
     import numpy as np
     from pynbody.array import SimArray
 
-    from pynbodyext.calculate.bins.result import BinNDResult
+    from pynbodyext.calculate.bins._particle_inputs import ParticleInputs
 
 
 _VECTORS = ("angular_momentum", "specific_angular_momentum")
@@ -62,7 +62,7 @@ def spin(reference: ArrayLike = _NORTH) -> SpinQueries:
     )
 
 
-def _moments(bins: BinNDResult, reference: tuple[float, float, float] = _NORTH) -> dict[str, Any]:
+def _moments(bins: ParticleInputs, reference: tuple[float, float, float] = _NORTH) -> dict[str, Any]:
     return bins.queries.group(("spin", reference), lambda: _spin.measure(bins.sim, bins, reference))
 
 
@@ -82,7 +82,7 @@ def _spin_column(key: str) -> Callable[..., BinQuery[BinsArray]]:
 
     @derived(name=f"spin_{key}", version=1, ndim=1, axis=("r", "rxy"), particles=("pos", "vel", "mass"), raw=True)
     @particle_kernel
-    def column(bins: BinNDResult) -> np.ndarray:
+    def column(bins: ParticleInputs) -> np.ndarray:
         values = _moments(bins)
         vector, _, component = key.rpartition("_")
         if vector in _VECTORS:
@@ -97,7 +97,7 @@ def _spin_angle(columns: Any, *, reference: tuple[float, float, float] = _NORTH)
 
 
 @particle_kernel
-def _retrograde(bins: BinNDResult, *, reference: tuple[float, float, float] = _NORTH) -> np.ndarray:
+def _retrograde(bins: ParticleInputs, *, reference: tuple[float, float, float] = _NORTH) -> np.ndarray:
     return _moments(bins, reference)["retrograde_fraction"]
 
 
@@ -188,7 +188,7 @@ def _chemical_column(key: str) -> Callable[..., BinQuery[BinsArray]]:
     )
     @particle_kernel
     def column(
-        bins: BinNDResult,
+        bins: ParticleInputs,
         *,
         numerator: str = "",
         denominator: str = "",
@@ -197,7 +197,7 @@ def _chemical_column(key: str) -> Callable[..., BinQuery[BinsArray]]:
         weight_field: str = "mass",
         source_fields: tuple[str, ...] = (),
         source: str | None = None,
-    ) -> BinsArray:
+    ) -> ParticleColumn:
         params = _Budget(numerator, denominator, atomic_masses, solar_ratio, weight_field, source_fields)
         if key == "relative_abundance" and solar_ratio is None:
             raise ValueError("Relative abundance requires a solar_ratio.")
@@ -205,7 +205,7 @@ def _chemical_column(key: str) -> Callable[..., BinQuery[BinsArray]]:
             raise ValueError("Select an enrichment channel from source_fields for each source column.")
         values = bins.queries.group(("abundance", params), lambda: _abundance.measure(bins.sim, bins, params))
         field = values[key] if source is None else values[key][source]
-        return BinsArray(bins, field, provenance={"profile_definition": values["profile_definition"]})
+        return ParticleColumn(field, provenance={"profile_definition": values["profile_definition"]})
 
     return column
 

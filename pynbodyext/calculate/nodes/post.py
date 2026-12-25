@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections import Counter
 from copy import deepcopy
 from dataclasses import fields, is_dataclass
 from typing import TYPE_CHECKING, Any, ClassVar, Generic, TypeVar, cast
@@ -101,8 +102,8 @@ class Post(Generic[In, Out], ABC):
     Examples
     --------
     >>> from pynbodyext.calculate import Post
-    >>> from pynbodyext.calculate.bins.volumes import AsVolume
-    >>> assert Post.available()["as_volume"] is AsVolume
+    >>> from pynbodyext.calculate.bins.volumes import AsVolumePlan
+    >>> assert Post.available()["volume_plan"] is AsVolumePlan
     """
 
     name: ClassVar[str]
@@ -151,18 +152,18 @@ class Post(Generic[In, Out], ABC):
             host = _HOSTS.get(cls.family)
             if host is None or not issubclass(cls, host):
                 raise TypeError(f"{cls.operation_id} must inherit {cls.family.title()}Post")
-        previous = _OPERATIONS.get(cls.operation_id)
+        operations = _assembly.declarations(_OPERATIONS) if module.startswith("pynbodyext.extensions.") else _OPERATIONS
+        previous = operations.get(cls.operation_id)
         if previous and not (rebuilding and previous.process is cls.process) and not same_declaration(previous, cls):
             raise ValueError(f"Post operation {cls.operation_id!r} is already registered")
-        _OPERATIONS[cls.operation_id] = cls
+        operations[cls.operation_id] = cls
 
     @classmethod
     def available(cls) -> dict[str, type[Post[Any, Any]]]:
-        """Return the registered concrete subclasses visible to this operation family."""
-        operations = cls.qualified()
-        if cls is Post:
-            return {op.name: op for op in sorted(operations.values(), key=lambda op: _assembly.post_order(op.family))}
-        return {op.name: op for op in operations.values()}
+        """Use short names within a host and qualify collisions in the full inventory."""
+        operations = cls.qualified().values()
+        counts = Counter(op.name for op in operations)
+        return {op.name if counts[op.name] == 1 else op.operation_id: op for op in operations}
 
     @classmethod
     def for_family(cls, family: str) -> dict[str, type[Post[Any, Any]]]:
@@ -240,10 +241,10 @@ class BoundPost(PostprocessorBase[Out], Generic[Out]):
     Examples
     --------
     >>> from pynbodyext.calculate import Bin1D, BoundPost
-    >>> from pynbodyext.calculate.bins.volumes import AsVolume
+    >>> from pynbodyext.calculate.bins.volumes import AsVolumePlan
     >>> x, y, z = (Bin1D(axis, edges=[0, 1]) for axis in "xyz")
-    >>> plan = AsVolume()((x @ y @ z)["mass.sum"])
-    >>> assert isinstance(plan, BoundPost) and plan.operation == "value.as_volume"
+    >>> plan = AsVolumePlan()((x @ y @ z)["mass.sum"])
+    >>> assert isinstance(plan, BoundPost) and plan.operation == "value.volume_plan"
     """
 
     signature_name = "pynbodyext.calculate.BoundPost"

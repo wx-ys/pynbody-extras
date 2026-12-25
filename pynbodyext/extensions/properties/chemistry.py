@@ -6,14 +6,14 @@ import numpy as np
 from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
-from pynbodyext.calculate.bins._measurements._formation import _population
 from pynbodyext.calculate.nodes._sequences import _resolve_sequence, freeze_axis
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
-from pynbodyext.extensions._shared.axes import stellar_axis
+from pynbodyext.extensions.properties._axes import stellar_axis
 from pynbodyext.kernels.abundance import _ATOMIC_MASSES
 from pynbodyext.util._particle_fields import _ratio, check_field_names as _check_names, gas_scalar
+from pynbodyext.util._stellar_inputs import _population
 
 __all__ = ["ChemicalEvolution"]
 
@@ -189,7 +189,7 @@ class ChemicalEvolution(PropertyBase[dict[str, Any]]):
         result: dict[str, Any] = {"radial_edges": SimArray(radial.edges, "kpc")}
         if params.age_edges is not None:
             age = stellar_axis("age_edges", params.age_edges)
-            now, birth, mass = _population(pop, params)
+            now, birth, mass = _population(pop, params.now, params.time_field, params.mass_field)
             inside &= birth >= 0
             # Compare in formation time. Subtracting two late cosmic times
             # can shift a young age by many ULPs at a histogram edge.

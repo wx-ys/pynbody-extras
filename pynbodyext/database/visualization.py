@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from sqlalchemy import select
 
-from pynbodyext.calculate.result.signature import _pipeline_output_values
+from pynbodyext.calculate.result.signature import _pipeline_output_values, _source_method
 from pynbodyext.calculate.store.base import RecordRef
 from pynbodyext.calculate.store.identity import sim_identity_key
 from pynbodyext.calculate.study.table import SavedResultRef
@@ -24,7 +24,7 @@ from .objects import Input
 from .result_queries import _Matches, _objects
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Iterator
+    from collections.abc import Callable, Iterable, Iterator
 
     from pynbodyext.calculate.result.signature import CalculatorSignature
 
@@ -40,34 +40,6 @@ def _column(array: Any) -> dict[str, Any]:
     }
 
 
-def _source_method(node: dict[str, Any] | None) -> str | None:
-    """Read only explicit source links and the versioned BinQuery declaration."""
-    while isinstance(node, dict):
-        if node.get("node") == "scoped":
-            node = node["base"]
-            continue
-        if node.get("class") == "pynbodyext.properties.VoronoiMeasurement":
-            return "voronoi"
-        init = node.get("init", {})
-        key = init.get("key")
-        if node.get("class") in ("pynbodyext.calculate.FieldJob", "pynbodyext.calculate.MapJob") and isinstance(
-            key, dict
-        ):
-            from pynbodyext.calculate.bins.extensions import _query_literal
-
-            parts = _query_literal(key)
-            if (
-                len(parts) == 5
-                and parts[0] == "bin-query/v1"
-                and parts[1] in ("deposit_density", "deposit_values", "deposit_weight", "deposit_cell_measure")
-                and parts[2] == 1
-            ):
-                # bin-query/v1 omits parameters equal to their defaults.
-                return str(dict(parts[3]).get("method", "cic"))
-        node = init.get("source")
-    return None
-
-
 def _image_fields(images: Any) -> dict[str, Any]:
     """Images are stored in (row, column) order. Keep axis labels in that order too."""
     first = next(iter(images.values()))
@@ -80,7 +52,12 @@ def _image_fields(images: Any) -> dict[str, Any]:
     }
 
 
-def _visual(value: Any, recipe: dict[str, Any]) -> dict[str, Any] | None:
+def visual_outputs(summary: dict[str, Any]) -> Iterable[dict[str, Any]]:
+    """Iterate the root or named products from one version's description."""
+    return (summary["viz"],) if "viz" in summary else summary.get("viz_outputs", ())
+
+
+def _visual(value: Any, source_method: Callable[[], str | None]) -> dict[str, Any] | None:
     product = getattr(type(value), "_visual_product", None)
     if product == "volume":
         geometry = {"axes", "edges", "include_rightmost", "periodic"}
@@ -88,7 +65,7 @@ def _visual(value: Any, recipe: dict[str, Any]) -> dict[str, Any] | None:
         return {
             "kind": "volume",
             "geometry": "cartesian",
-            "method": _source_method(recipe) or "cartesian",
+            "method": source_method() or "cartesian",
             "fields": fields,
             "shape": [len(edge) - 1 for edge in value.edges],
             "axes": list(value.axes),
@@ -110,13 +87,13 @@ def _visual(value: Any, recipe: dict[str, Any]) -> dict[str, Any] | None:
             "boxsize_kpc": value.boxsize.tolist() if value.boxsize is not None else None,
         }
     if hasattr(type(value), "_image_payload"):
-        return {"kind": "image", "method": _source_method(recipe), **_image_fields({value.label or "values": value})}
+        return {"kind": "image", "method": source_method(), **_image_fields({value.label or "values": value})}
     kind = getattr(type(value), "_viz_kind", None)
     frame = kind in ("render_frame_v1", "evolution_frame_v1")
     if frame or hasattr(type(value), "_multiband_payload"):
         bands = value.multiband() if frame else value
         metadata = _image_fields(bands)
-        metadata.update(kind="image", method=_source_method(recipe), bands=list(bands))
+        metadata.update(kind="image", method=source_method(), bands=list(bands))
         if frame:
             metadata.update(
                 camera=value.camera.to_dict(),
@@ -136,7 +113,7 @@ def _visual(value: Any, recipe: dict[str, Any]) -> dict[str, Any] | None:
         metadata.update(
             kind="observation",
             geometry=value.geometry,
-            method=_source_method(recipe) or value.geometry,
+            method=source_method() or value.geometry,
             camera=value.camera,
             projections=value.projections,
             transfer=value.transfer,
@@ -154,7 +131,9 @@ def _visual(value: Any, recipe: dict[str, Any]) -> dict[str, Any] | None:
     return None
 
 
-def summarize(value: Any, signature: CalculatorSignature) -> dict[str, Any]:
+def summarize(
+    value: Any, signature: CalculatorSignature, methods: dict[tuple[str, ...], str | None] | None = None
+) -> dict[str, Any]:
     """Summarize the root or named Pipeline leaves before any external write."""
     if isinstance(value, np.ndarray) and value.dtype.kind in "biufc" and not hasattr(type(value), "_field_payload"):
         # Only publish this if the codec actually stores the array externally.
@@ -171,7 +150,11 @@ def summarize(value: Any, signature: CalculatorSignature) -> dict[str, Any]:
                 if key in current:
                     visit(current[key], child, (*path, key))
             return
-        if (metadata := _visual(current, recipe)) is not None:
+        def source_method() -> str | None:
+            # Presence is significant even for an image with no reported method.
+            return methods[path] if methods is not None and path in methods else _source_method(recipe)
+
+        if (metadata := _visual(current, source_method)) is not None:
             items.append({"output": list(path), "storage": "inline", **metadata})
 
     visit(value, signature.payload, ())
@@ -264,8 +247,7 @@ class VisualizationDiscovery:
                 rows = sorted(matching_rows(session, stmt, DataObject.identity_key, inputs), key=attrgetter("id"))
             for row in rows:
                 summary = json.loads(row.summary_json)
-                outputs = [summary["viz"]] if "viz" in summary else summary.get("viz_outputs", ())
-                for meta in outputs:
+                for meta in visual_outputs(summary):
                     if (
                         meta["kind"] != self._kind
                         or (field is not None and field not in meta["fields"])

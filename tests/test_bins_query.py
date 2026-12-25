@@ -4,15 +4,17 @@ import numpy as np
 import pytest
 
 
-@pytest.mark.parametrize(
-    ("query", "expected"),
-    [("vz.p16", ("vz", "p16")), ("vz.abs.mean", None), ("age.mean@mass", None), ("mass", None)],
-)
-def test_legacy_stat_key_keeps_its_two_field_contract(query, expected) -> None:
-    from pynbodyext.calculate.bins.statistics import parse_stat_key
+def test_pipeline_parser_is_the_only_statistic_parser() -> None:
+    from pynbodyext.calculate.bins import statistics
 
-    with pytest.warns(DeprecationWarning, match="parse_pipeline_key"):
-        assert parse_stat_key(query) == expected
+    assert not hasattr(statistics, "parse_stat_key")
+    for query, expected in (("vz.p16", "p16"), ("vz.abs.mean", "mean"), ("age.mean@mass", "mean")):
+        field, transforms, statistic, weight = statistics.parse_pipeline_key(query)
+        assert statistic.key == expected
+        assert field == query.split(".")[0]
+        assert list(transforms) == (["abs"] if ".abs." in query else [])
+        assert weight == ("mass" if "@" in query else None)
+    assert statistics.parse_pipeline_key("mass") is None
 
 
 def test_model_derives_shape_and_root() -> None:

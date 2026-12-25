@@ -5,6 +5,7 @@ from typing import Any
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate.bins._measurements._jeans import evaluate, validate
+from pynbodyext.calculate.bins._particle_inputs import optional_particle_inputs
 from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
@@ -100,4 +101,4 @@ class JeansAnalysis(PropertyBase[dict[str, Any]]):
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
         """Compare the Jeans length and mass with each gas element's resolution and summarize unresolved mass."""
-        return evaluate(sim, params.bins, params)
+        return evaluate(sim, optional_particle_inputs(params.bins), params)

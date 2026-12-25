@@ -8,16 +8,16 @@ from pynbody import units
 from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
-from pynbodyext.calculate.bins._weighted_quantiles import weighted_percentiles
 from pynbodyext.calculate.nodes._sequences import freeze_axis
 from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
-from pynbodyext.extensions._shared.flows import _crossings
-from pynbodyext.extensions._shared.gas import resolve_shell_params
+from pynbodyext.extensions.properties._flows import _crossings
+from pynbodyext.extensions.properties._gas import resolve_shell_params
 from pynbodyext.filters.filt import ValueLike
 from pynbodyext.kernels.vectors import _unit_vector
+from pynbodyext.kernels.weighted_quantiles import weighted_percentiles
 from pynbodyext.util.arrays import increasing_edges as _boundaries
 
 __all__ = ["WindProfile"]

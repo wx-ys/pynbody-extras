@@ -200,6 +200,7 @@ def orbit_environment(
     }
     out["count"] = np.zeros(n, dtype=int)
     reasons = list(tracks.reasons)
+    sampler = None
     for i, snap in enumerate(tracks.snapshots):
         if reasons[i] is not None or not tracks.present[i, query_index]:
             reasons[i] = reasons[i] or "absent"
@@ -208,7 +209,9 @@ def orbit_environment(
         if sim is None:
             reasons[i] = "missing_snapshot"
             continue
-        sample = builtin_calculator("pynbodyext.properties.SatelliteEnvironment")(
+        if sampler is None:
+            sampler = builtin_calculator("pynbodyext.properties.SatelliteEnvironment")
+        sample = sampler(
             radius,
             inner_radius=inner_radius,
             box_size=box_size,

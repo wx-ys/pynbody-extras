@@ -84,7 +84,7 @@ Use these terms exactly. Don't drift to synonyms.
   block): `rich` (cards, `<details>`, badges, inlined CSS) or `simple`
   (GitHub-sanitizer-safe: `<h4>`/`<h5>`/`<p>`/`<table>`/`<pre>`/`<code>`/
   `<strong>`/`<br>` only, no attributes — so a notebook pushed to GitHub renders
-  cleanly). `github` and `plain` are retired names for `simple`.
+  cleanly).
   *Not* a data property: every style shows the same fields, only the markup
   differs.
 - **`Card`** (`display.py`) — the style-neutral description of what an object

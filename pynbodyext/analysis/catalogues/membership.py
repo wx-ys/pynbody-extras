@@ -8,8 +8,8 @@ import numpy as np
 from numpy.typing import ArrayLike
 from pynbody.array import SimArray
 
-from pynbodyext.calculate.bins._adapters.catalogue import _axis, _group_rows
 from pynbodyext.kernels.catalogue import _array
+from pynbodyext.kernels.catalogue_groups import _axis, _group_rows
 from pynbodyext.util._integers import as_integer
 from pynbodyext.util.arrays import _id_array, match_ids
 

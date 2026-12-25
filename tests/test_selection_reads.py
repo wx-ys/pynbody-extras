@@ -27,7 +27,7 @@ def view(tmp_path):
 
 
 @pytest.mark.parametrize("logical", [False, True])
-@pytest.mark.parametrize("kind", ["snapshot", "selection", "inline"])
+@pytest.mark.parametrize("kind", ["snapshot", "selection"])
 def test_description_reads_hierarchy_without_extra_relationship_queries(tmp_path, logical, kind):
     sim = write_snapshot(tmp_path / "snapshot")
     with pe.Database(tmp_path / "db") as db:
@@ -35,10 +35,6 @@ def test_description_reads_hierarchy_without_extra_relationship_queries(tmp_path
         provider = ConfiguredSnapshotIdentity({sim.filename: identity}) if logical else snapshot_identity
         desc = capture_input(sim if kind == "snapshot" else sim[[2, 0, 2]], provider)
         input_id = db._record_input(desc).id
-        if kind == "inline":
-            with db._repo.session() as session, session.begin():
-                session.get(InputInfo, input_id).description = encode_input(desc)
-
         reads = []
         with db._repo.session() as session:
 
@@ -68,12 +64,24 @@ def test_description_checks_replay_before_hierarchy_in_callers_transaction(view)
     assert db._description(input_id) == desc
 
 
-@pytest.mark.parametrize("inline", [False, True])
-def test_exact_description_reads_one_selection(view, inline):
+def test_inline_indices_cannot_substitute_for_a_selection_reference(view):
     db, input_id, desc = view
-    if inline:
-        with db._repo.session() as session, session.begin():
-            session.get(InputInfo, input_id).description = encode_input(desc)
+    with db._repo.session() as session, session.begin():
+        info = session.get(InputInfo, input_id)
+        payload = json.loads(info.description)
+        del payload["indices_selection_id"]
+        payload["indices"] = desc.indices
+        info.description = json.dumps(payload)
+    with pytest.raises(ValueError, match="selection"):
+        db._description(input_id)
+    with pytest.raises(ValueError, match="selection"):
+        db._record_input(desc)
+    with pytest.raises(ValueError, match="selection"):
+        encode_input(desc)
+
+
+def test_exact_description_reads_one_selection(view):
+    db, input_id, desc = view
     assert db._record_input(desc).id == input_id
     reads = []
 
@@ -84,7 +92,7 @@ def test_exact_description_reads_one_selection(view, inline):
 
     assert db._description(input_id) == desc
     assert len(reads) == 1
-    assert (".descriptor_key =" in reads[0]) is inline
+    assert ".descriptor_key =" not in reads[0]
 
 
 @pytest.mark.parametrize(

@@ -10,17 +10,18 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from pynbodyext.calculate.bins._measurements._photometry import bands, validate
 from pynbodyext.calculate.bins._measurements._radial import _radial_groups
 from pynbodyext.calculate.bins._particle_inputs import particle_kernel
 from pynbodyext.calculate.bins.arrays import BinsArray  # noqa: TC001 - query result annotation
 from pynbodyext.calculate.bins.extensions import BinQuery, derived
 from pynbodyext.calculate.bins.science import query_factory
+from pynbodyext.kernels.photometry import bands, validate
+from pynbodyext.util._stellar_inputs import band_columns
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from pynbodyext.calculate.bins.result import BinNDResult
+    from pynbodyext.calculate.bins._particle_inputs import ParticleInputs
 
 
 @dataclass(frozen=True)
@@ -38,7 +39,7 @@ class _Options:
     zero_points: tuple[float, ...] | None
 
     def __post_init__(self) -> None:
-        validate(self)
+        validate(self.fields, self.magnitudes, self.zero_points)
 
 
 @query_factory
@@ -58,7 +59,7 @@ def photometry(
     )
 
 
-def _measure(grid: BinNDResult, params: _Options) -> np.ndarray:
+def _measure(grid: ParticleInputs, params: _Options) -> np.ndarray:
     sim = grid.sim
     if len(sim.star) != len(sim):
         raise ValueError("Select stars before measuring photometry.")
@@ -67,7 +68,8 @@ def _measure(grid: BinNDResult, params: _Options) -> np.ndarray:
     order = rows[np.argsort(groups[rows], kind="stable")]
     count = np.bincount(groups[rows], minlength=grid.nbins)
     starts = np.r_[0, count.cumsum()]
-    return bands(sim, params, order, count, starts)[0]
+    columns, _ = band_columns(sim, params.fields, params.magnitudes)
+    return bands(columns, order, count, starts, magnitudes=params.magnitudes, zero_points=params.zero_points)
 
 
 @cache
@@ -75,7 +77,7 @@ def _band() -> Callable[..., BinQuery[BinsArray]]:
     @derived(name="photometry_band", version=1, ndim=1, axis=("rxy", "r"), raw=True, hidden=True)
     @particle_kernel
     def band(
-        grid: BinNDResult,
+        grid: ParticleInputs,
         *,
         fields: tuple[str, ...] = (),
         magnitudes: bool = False,

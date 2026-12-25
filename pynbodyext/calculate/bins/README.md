@@ -356,12 +356,11 @@ count_now = r.star.profile.post.strong_rings(threshold=0.3)
 - Give a weighted statistic a second argument for weights. A one-argument
   statistic such as `spread` rejects `"mass.spread@mass"`. For an SPH statistic
   supply a separate `sph=` reduction that includes the kernel weights.
-- Give a derived field a distinct identifier such as `mean_stellar_mass`. The legacy
-  decorators `Bin1D.derived` and `BinNDResult.derived` still accept dotted names
-  outside the query grammar. Names such as `mass.mean`, `density` and `mass.density`
-  are reserved even with `overwrite=True`. If a later transform or statistic would
-  turn an existing name into a pipeline query, registration raises `ValueError`
-  and leaves the earlier definition in effect. Rename the conflicting extension.
+- Give a derived field a distinct identifier such as `mean_stellar_mass`.
+  Both `Bin1D.derived` and `BinNDResult.derived` reject dotted names. The query
+  grammar reserves names such as `mass.mean`, `density` and `mass.density` even
+  with `overwrite=True`. Use `bins.stat("v.abs", "mean")` for a literal particle
+  field whose name contains a dot.
 - A custom `BinStatisticBase.valid(cls, key)` can be called during class creation
   to check for reserved names. Refer to the class through `cls` inside this method.
 - For operations on measured values only, subclass `Post[InputType, OutputType]`.

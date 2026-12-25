@@ -3,18 +3,12 @@
 from __future__ import annotations
 
 import warnings
-import weakref
 from typing import TYPE_CHECKING, Any
+
+from pynbodyext import _assembly
 
 if TYPE_CHECKING:
     import numpy as np
-
-    from .registries import DerivedRegistry
-
-
-# Only registries with legacy dotted keys need to preflight a grammar change.
-# Subscriptions are process-local and must not enter a serialized registry.
-DOTTED_REGISTRIES: weakref.WeakSet[DerivedRegistry] = weakref.WeakSet()
 
 
 class StatRegistry:
@@ -26,14 +20,13 @@ class StatRegistry:
     def register(self, cls: type[BinStatisticBase]) -> None:
         if cls in self._classes:
             return
+        if self is STAT_REGISTRY and cls.__module__ != __package__ + ".builtins.reductions":
+            _assembly.require_explicit_registration("statistics")
         if cls.example_name and self.get(cls.example_name) is not None:
             raise KeyError(f"Statistic {cls.example_name!r} is already registered.")
         for token in ("density", *self.keys()):
             if cls.valid(token) is not None:
                 raise ValueError(f"Statistic matcher conflicts with the reserved token {token!r}.")
-        for registry in DOTTED_REGISTRIES:
-            if registry._pipeline._stats is self:
-                registry._check_pipeline(stats=StatRegistry([cls]))
         self._classes.append(cls)
 
     def get(self, key: str) -> BinStatisticBase | None:

@@ -263,25 +263,7 @@ class VolumeData(Measurement):
         return _volume_backend().render(self, camera, transfer, batch_size=batch_size, stars=stars)
 
 
-def _restore_multiband(pairs: tuple[tuple[str, ImageData], ...]) -> Any:
-    # Store ordered pairs because the portable dict codec sorts keys.
-    bands = dict(pairs)
-    if len(bands) != len(pairs):
-        raise ValueError("Cannot restore duplicate band names.")
-    return _volume_backend().MultibandImage(bands)
-
-
-_register_builtin_factory("multiband_v1", _restore_multiband)
 _register_builtin_factory("volume_type", lambda: VolumeData)
-
-
-@dataclass(frozen=True)
-class AsVolume(Post["Field3D", VolumeData], name="as_volume"):
-    """Replay the original generic BoundPost exported before VolumePlan."""
-
-    def process(self, value: Field3D) -> VolumeData:
-        """Read the Cartesian volume representation of a measured three-dimensional field."""
-        return value.volume
 
 
 T = TypeVar("T")
@@ -416,7 +398,13 @@ class VolumePlan(BoundPost[VolumeData]):
 
 
 @dataclass(frozen=True)
-class AsVolumePlan(AsVolume, name="volume_plan"):
+class AsVolumePlan(Post["Field3D", VolumeData], name="volume_plan"):
+    """Adapt a selected Cartesian field to a typed volume plan."""
+
+    def process(self, value: Field3D) -> VolumeData:
+        """Read the Cartesian volume representation of a measured three-dimensional field."""
+        return value.volume
+
     def _node_type(self) -> type[VolumePlan]:
         return VolumePlan
 

@@ -14,7 +14,7 @@ from pynbodyext.calculate.bins.science import query_factory
 from pynbodyext.util.arrays import scalar_in_units as _scalar
 
 if TYPE_CHECKING:
-    from pynbodyext.calculate.bins.result import BinNDResult
+    from pynbodyext.calculate.bins._particle_inputs import ParticleInputs
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -85,7 +85,7 @@ def spectroscopy(
     return requests(SpectroscopicQueries, _NAMES, settings)
 
 
-def _maps(grid: BinNDResult, params: _Options) -> dict[str, Any]:
+def _maps(grid: ParticleInputs, params: _Options) -> dict[str, Any]:
     volume, temp = inputs(grid.sim, params)
     data, group = _grid(grid.sim, grid)
     return measure(grid.sim, params, volume, temp, data, group, grid.shape_bins)

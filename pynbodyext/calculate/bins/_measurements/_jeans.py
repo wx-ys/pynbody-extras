@@ -11,12 +11,12 @@ from pynbodyext.kernels.dynamics import _total
 from pynbodyext.kernels.jeans import _DENSITY, _SPEED, jeans_scales
 from pynbodyext.util._particle_fields import _ratio, _real_scalar, gas_scalar
 
-from ._dynamics import _geometry
+from ._radial import _geometry
 
 if TYPE_CHECKING:
     from pynbody.snapshot import SimSnap
 
-    from pynbodyext.calculate.bins.result import BinNDResult
+    from pynbodyext.calculate.bins._particle_inputs import ParticleInputs
 
 
 def _resolution(sim: SimSnap, fixed: Any, field: str | None, unit: str, default: np.ndarray) -> np.ndarray:
@@ -27,7 +27,7 @@ def _resolution(sim: SimSnap, fixed: Any, field: str | None, unit: str, default:
     return gas_scalar(sim, field, unit, positive=True) if field else default
 
 
-def _profile(sim: SimSnap, bins: BinNDResult, mass: np.ndarray, data: dict[str, Any]) -> dict[str, Any]:
+def _profile(sim: SimSnap, bins: ParticleInputs, mass: np.ndarray, data: dict[str, Any]) -> dict[str, Any]:
     profile = _geometry(sim, bins)
     assigned = bins.model.particle_bin
     if assigned is None:
@@ -68,7 +68,7 @@ def validate(params: Any) -> None:
             raise ValueError("Resolution thresholds must be finite and nonnegative.")
 
 
-def evaluate(sim: SimSnap, bins: BinNDResult | None, params: Any) -> dict[str, Any]:
+def evaluate(sim: SimSnap, bins: ParticleInputs | None, params: Any) -> dict[str, Any]:
     if len(sim.gas) != len(sim):
         raise ValueError("Select gas before measuring Jeans scales.")
     rho = gas_scalar(sim, "rho", _DENSITY, positive=True)

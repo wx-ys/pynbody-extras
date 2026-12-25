@@ -8,13 +8,14 @@ import numpy as np
 from pynbody.array import SimArray
 
 from pynbodyext.calculate.bins._projection import _grid
-from pynbodyext.kernels.gas import _C_CGS, _THOMSON_CM2, _Y_PER_K, _band_power, _nuclei, temperature_cuts
+from pynbodyext.kernels.gas import _C_CGS, _THOMSON_CM2, _Y_PER_K, temperature_cuts
+from pynbodyext.util._gas_inputs import _band_power, _nuclei
 from pynbodyext.util._particle_fields import gas_scalar, gas_volume
 
 if TYPE_CHECKING:
     from pynbody.snapshot import SimSnap
 
-    from pynbodyext.calculate.bins.result import BinNDResult
+    from pynbodyext.calculate.bins._particle_inputs import ParticleInputs
 
 
 def validate_columns(params: Any) -> None:
@@ -41,12 +42,18 @@ def validate_projection(params: Any) -> None:
         raise ValueError("Gas field names must be nonempty strings.")
 
 
-def project_columns(sim: SimSnap, params: Any, bins: BinNDResult) -> dict[str, Any]:
+def project_columns(sim: SimSnap, params: Any, bins: ParticleInputs) -> dict[str, Any]:
     if len(sim.gas) != len(sim):
         raise ValueError("Select gas before measuring columns.")
     data, pixels = _grid(sim, bins)
     inside = pixels >= 0
-    particles = _nuclei(sim, params)
+    particles = _nuclei(
+        sim,
+        number_field=params.number_field,
+        element_field=params.element_field,
+        atomic_mass=params.atomic_mass,
+        ion_fraction_field=params.ion_fraction_field,
+    )
     cuts = temperature_cuts(params.temperature_cuts)
     phases = cuts.size + 1
     group = pixels[inside] * phases
@@ -65,7 +72,7 @@ def project_columns(sim: SimSnap, params: Any, bins: BinNDResult) -> dict[str, A
     return data
 
 
-def project_gas(sim: SimSnap, params: Any, bins: BinNDResult) -> dict[str, Any]:
+def project_gas(sim: SimSnap, params: Any, bins: ParticleInputs) -> dict[str, Any]:
     result, group = _grid(sim, bins)
     inside = group >= 0
     pixels = group[inside]
@@ -93,7 +100,15 @@ def project_gas(sim: SimSnap, params: Any, bins: BinNDResult) -> dict[str, Any]:
     em = None
     if params.xray_coefficient_field is not None:
         em = electrons * gas_scalar(sim, params.hydrogen_field, "cm^-3")
-    luminosity = total(_band_power(sim, params, volume, em))
+    luminosity = total(
+        _band_power(
+            sim,
+            volume,
+            em,
+            xray_coefficient_field=params.xray_coefficient_field,
+            emissivity_field=params.emissivity_field,
+        )
+    )
     result["xray_luminosity"] = SimArray(luminosity, "erg s^-1")
     result["xray_surface_brightness"] = SimArray(luminosity / (4 * np.pi * area), "erg s^-1 cm^-2 sr^-1")
     return result

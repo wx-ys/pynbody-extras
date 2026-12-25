@@ -126,7 +126,6 @@ def test_ppv_preserves_double_systemic_subtraction_and_mass_units(native, monkey
     calc = PPVCube(bins, [-1, 0, 1, 2, 3], instrumental_sigma=0.31, systemic_velocity=0.332987)
     actual = calc(sim)["cube"]
     monkeypatch.delattr(native, "ppv_broaden_columns")
-    monkeypatch.delattr(native, "ppv_broaden")
     expected = calc(sim)["cube"]
     assert actual.units == expected.units
     np.testing.assert_array_equal(actual, expected)
@@ -199,10 +198,10 @@ def test_projection_batches_share_final_output_buffers(native, monkeypatch):
         for key, column in batch.items():
             assert np.shares_memory(column, actual[key])
             np.testing.assert_array_equal(actual[key], expected[key])
-    monkeypatch.delattr(native, "grid_projection_into")
-    legacy = project()
+    monkeypatch.delattr(native, "grid_projection")
+    fallback = project()
     for key in batches[0]:
-        np.testing.assert_array_equal(legacy[key], expected[key])
+        np.testing.assert_allclose(fallback[key], expected[key], equal_nan=True)
 
 
 def test_projection_validates_all_output_buffers_before_writing(native):

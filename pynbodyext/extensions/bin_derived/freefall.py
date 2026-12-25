@@ -12,7 +12,7 @@ from pynbodyext.calculate.bins.extensions import BinQuery  # noqa: TC001 - publi
 from pynbodyext.calculate.bins.science import query_factory
 
 if TYPE_CHECKING:
-    from pynbodyext.calculate.bins.result import BinNDResult
+    from pynbodyext.calculate.bins._particle_inputs import ParticleInputs
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -80,7 +80,7 @@ def free_fall(
     return requests(FreeFallQueries, _NAMES, options)
 
 
-def _measure(grid: BinNDResult, params: _Options) -> dict[str, Any]:
+def _measure(grid: ParticleInputs, params: _Options) -> dict[str, Any]:
     edges, membership = shell_geometry(grid)
     return evaluate(grid.sim, params, edges, membership=membership)
 

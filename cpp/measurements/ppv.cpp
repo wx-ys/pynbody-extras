@@ -154,14 +154,6 @@ py::array_t<double> ppv_broaden_columns(const Vector& edges, const py::array& ve
 }  // namespace
 
 void register_ppv(py::module_& m) {
-    // Keep the original strict double-only entry point for older callers.
-    m.def("ppv_broaden", [](const Vector& edges, const Vector& velocity, const Vector& sigma,
-                           const Vector& weights, const Pixels& pixels, Index size, const py::function& ndtr) {
-              return ppv_broaden_columns(edges, velocity, sigma, weights, pixels, size, ndtr);
-          },
-          "Deposit sharp and broadened lines in input order within each group. Pixel -1 lies outside.",
-          py::arg("edges").noconvert(), py::arg("velocity").noconvert(), py::arg("sigma").noconvert(),
-          py::arg("weights").noconvert(), py::arg("pixels").noconvert(), py::arg("size"), py::arg("ndtr"));
     m.def("ppv_broaden_columns", &ppv_broaden_columns,
           "Borrow float32 or float64 velocities and weights, integrating each channel in double precision.",
           py::arg("edges").noconvert(), py::arg("velocity").noconvert(), py::arg("sigma").noconvert(),

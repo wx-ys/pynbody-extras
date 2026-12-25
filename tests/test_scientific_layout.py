@@ -21,7 +21,7 @@ def test_measurement_classes_decode_under_their_defining_modules():
     from pynbodyext.calculate.store.measurements import Measurement
 
     records = {
-        f"{PARTICLES}.bar_pattern_speed": "DehnenResult",
+        f"{PARTICLES}._dehnen_result": "DehnenResult",
         f"{BINS}.kinematics": "KinematicsResult",
         f"{BINS}.profiles": "ProfileData AbundanceGradientResult FitResult PeakBarResult",
         f"{BINS}.observations": "Observation",
@@ -52,7 +52,7 @@ def test_kernel_function_pickles_resolve(module, name):
 def test_measurements_do_not_get_shared_kernels_through_column_density(graph):
     consumers = {mod.rsplit(".", 1)[-1] for mod, targets in graph.items() if f"{PARTICLES}.columns" in targets}
     assert not consumers
-    assert "pynbodyext.kernels.gas" in graph[f"{PARTICLES}.sightlines"]
+    assert "pynbodyext.util._gas_inputs" in graph[f"{PARTICLES}.sightlines"]
 
 
 def test_tracking_does_not_load_a_catalogue_measurement_for_box_conversion(graph):
@@ -63,7 +63,7 @@ def test_tracking_does_not_load_a_catalogue_measurement_for_box_conversion(graph
 def test_stellar_axes_do_not_depend_on_gas_calculators(graph):
     for module in ("photometry", "chemistry"):
         dependencies = graph[f"{PARTICLES}.{module}"]
-        assert "pynbodyext.extensions._shared.axes" in dependencies
+        assert "pynbodyext.extensions.properties._axes" in dependencies
         assert f"{PARTICLES}.star_formation" not in dependencies
 
 
@@ -72,9 +72,10 @@ def test_particle_fields_and_sph_geometry_are_independent_of_calculators(graph):
     consumers = {m for m, targets in graph.items() if m.startswith(PROPERTIES + ".") and radial in targets}
     assert not consumers
     assert {m for m, targets in graph.items() if m.startswith(PARTICLES + ".") and radial in targets} == {
-        f"{PARTICLES}.shape"
+        f"{PARTICLES}.shape",
+        f"{PARTICLES}.dynamics",
     }
-    assert "pynbodyext.kernels.radial" in graph[f"{PARTICLES}.spectroscopy"]
+    assert "pynbodyext.util._particle_fields" in graph[f"{PARTICLES}.spectroscopy"]
     rays = "pynbodyext.util._sph_chords"
     assert rays in graph["pynbodyext.viz.sph_camera"]
     assert rays in graph[f"{PARTICLES}.sightlines"]

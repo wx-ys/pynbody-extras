@@ -61,7 +61,9 @@ def query_factory(function: _Factory) -> _Factory:
     # During a provider import its register() hook may still be undefined.
     module = getattr(function, "__module__", "") or ""
     _assembly.check_source(module, "bin_derived")
-    factories = _FACTORIES if module.startswith("pynbodyext.extensions.bin_derived.") else _factories()
+    factories = (
+        _assembly.declarations(_FACTORIES) if module.startswith("pynbodyext.extensions.bin_derived.") else _factories()
+    )
     if factories.get(name) is function:
         return function
     if name not in factories and any(
@@ -153,7 +155,7 @@ class ScienceQueries(metaclass=_FactoryMeta):
 
 def _publish_factories() -> None:
     """Make successful registrations visible to static inspection and normal lookup."""
-    for name, function in _FACTORIES.items():
+    for name, function in _assembly.declarations(_FACTORIES).items():
         setattr(ScienceQueries, name, staticmethod(function))
     ScienceQueries._published = True
 

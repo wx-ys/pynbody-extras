@@ -28,7 +28,10 @@ np.testing.assert_allclose(epicyclic_frequency([1, 2, 4], [10, 20, 40]), [20, 20
 | 棒结构检测与丰度梯度 | [棒结构](bars.py)、[丰度](abundance.py)、[直线拟合](fitting.py) |
 | 气体、引力不稳定性与环带透镜效应 | [气体](gas.py)、[金斯尺度](jeans.py)、[引力透镜](lensing.py) |
 | 物理量列、单位与巡天距离 | [目录](catalogue.py)、[数值检查](values.py)、[观测距离](observation.py) |
+| 区间、星表分组、加权分位数 | [边界](intervals.py)、[稳定分组](catalogue_groups.py)、[分位数](weighted_quantiles.py) |
+| 光谱、位置速度与条件分布 | [通道积分](spectra.py)、[PPV](ppv.py)、[归一化](conditional.py) |
+| 恒星形成、测光与极值 | [时间窗](formation.py)、[测光](photometry.py)、[极值](extrema.py) |
 
-部分函数可从已选定的快照读取粒子数组。[分箱测量](../calculate/bins/_measurements/)
+调用方先从选定的快照中提取粒子数组，再调用内核。[分箱测量](../calculate/bins/_measurements/)
 负责提供粒子归属并检查参考系。[科学扩展](../extensions/README.zh-CN.md)
 负责定义查询、参数与后处理操作。

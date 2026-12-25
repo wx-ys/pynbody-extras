@@ -5,6 +5,7 @@ from typing import Any
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate.bins._measurements import _abundance
+from pynbodyext.calculate.bins._particle_inputs import optional_particle_inputs
 from pynbodyext.calculate.bins.result import BinNDResult
 from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.nodes.properties import PropertyBase
@@ -109,7 +110,7 @@ class AbundanceProfile(PropertyBase[dict[str, Any]]):
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
         """Measure elemental mass budgets and number ratios and fit a radial gradient when bins are supplied."""
-        result = _abundance.measure(sim, params.bins, params)
+        result = _abundance.measure(sim, optional_particle_inputs(params.bins), params)
         if params.bins is not None:
             result.update(
                 abundance.gradient(result["r_min"], result["r_max"], result["log_abundance"], params.fit_range_kpc)

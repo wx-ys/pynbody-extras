@@ -137,20 +137,26 @@ def _scope_occurrences(scope: Payload, path: Path) -> Iterator[Payload]:
         yield from _occurrences(scope["filter"], (*path, "scope", "filter"), "output_filter")
 
 
-def output_declarations(signature: CalculatorSignature) -> Iterator[tuple[Path, bool, Payload]]:
+def output_declarations(
+    signature: CalculatorSignature, *, structure_only: bool = False
+) -> Iterator[tuple[Path, bool, Payload]]:
     """Yield root and named outputs in recipe order, inheriting enclosing scope layers."""
 
     def visit(
         node: Payload, output: Path, path: Path, scopes: list[Payload], uses: list[Payload]
     ) -> Iterator[tuple[Path, bool, Payload]]:
         while node.get("node") == "scoped":
-            scope = node["scope"]
-            scopes = [*scopes, scope]
-            uses = [*uses, *_scope_occurrences(scope, path)]
+            if not structure_only:
+                scope = node["scope"]
+                scopes = [*scopes, scope]
+                uses = [*uses, *_scope_occurrences(scope, path)]
             node = node["base"]
         pipeline = node.get("node") == "pipeline" or (node.get("node") == "generic" and "outputs" in node)
-        occurrences = uses if pipeline else [*uses, *_occurrences(node, path, "output")]
-        yield output, not pipeline, {"scopes": scopes, "occurrences": occurrences}
+        if structure_only:
+            yield output, not pipeline, {}
+        else:
+            occurrences = uses if pipeline else [*uses, *_occurrences(node, path, "output")]
+            yield output, not pipeline, {"scopes": scopes, "occurrences": occurrences}
         if pipeline:
             for key, recipe in _pipeline_output_values(node).items():
                 yield from visit(recipe, (*output, key), (*path, "outputs", key), scopes, uses)

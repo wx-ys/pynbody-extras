@@ -13,15 +13,15 @@ import logging
 import weakref
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, ClassVar
+from inspect import Signature
+from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
 from pynbodyext import _assembly
 
-from ._stat_core import DOTTED_REGISTRIES
 from .statistics import PIPELINE_PARSER, STAT_REGISTRY, PipelineParser, StatRegistry
 
 if TYPE_CHECKING:
-    from inspect import Signature
+    from collections.abc import MutableMapping
 
     import numpy as np
 
@@ -48,15 +48,21 @@ class BinDerivedSpec:
     allow_sph: bool = False
 
     version: Any = 0
-    signature: Signature | None = None
+    signature: Signature = field(default_factory=Signature)
+    method_parameter: str | None = None
     ndim: int | None = None
     axes: tuple[str, ...] = ()
     coordinates: tuple[tuple[str, ...], ...] = ()
     requires: tuple[str, ...] = ()
     particles: tuple[str, ...] = ()
-    raw: bool = False
+    inputs: Literal["model", "columns", "grid", "particles"] = "model"
     hidden: bool = False
-    provider: str | None = field(default_factory=_assembly.current_provider, init=False, compare=False, repr=False)
+    provider: str | None = field(default=None, compare=False, repr=False)
+
+    @property
+    def parameterized(self) -> bool:
+        """Query factories can bind settings, including an empty parameter list."""
+        return self.inputs != "model"
 
     def matches(self, props: tuple[Any, ...]) -> bool:
         """Test physical coordinate names before accessing particle data."""
@@ -96,11 +102,17 @@ AXIS_MEASURE_TYPES: dict[str, Callable[[Any], np.ndarray]] = {
 MEASURE_SUBSCRIBERS: weakref.WeakSet = weakref.WeakSet()
 
 #: dynamic axis property -> evaluator (``center``, ``min``, ``width``, ...)
-AXIS_PROPERTIES: dict[str, Callable[[Any], Any]] = {}
+AXIS_PROPERTIES: dict[str, Callable[[Any], Any]] = {
+    "min": lambda axis: axis.mins[0:1],
+    "max": lambda axis: axis.maxs[-1:],
+    "center": lambda axis: 0.5 * (axis.min + axis.max),
+    "width": lambda axis: axis.max - axis.min,
+}
 
 
 def register_axis_property(name: str, func: Callable[[Any], Any], *, overwrite: bool = False) -> None:
     """Add *func* as the evaluator of the ``axis.<name>`` property."""
+    _assembly.require_explicit_registration("axis properties")
     if not overwrite and name in AXIS_PROPERTIES:
         raise KeyError(f"Axis property {name!r} is already registered.")
     AXIS_PROPERTIES[name] = func
@@ -108,6 +120,7 @@ def register_axis_property(name: str, func: Callable[[Any], Any], *, overwrite: 
 
 def register_axis_measure(alias: str, func: Callable[[Any], np.ndarray], *, overwrite: bool = False) -> None:
     """Register a physical measure for one axis alias (or prop string)."""
+    _assembly.require_explicit_registration("axis measures")
     if not overwrite and alias in AXIS_MEASURES:
         raise KeyError(f"Axis measure for alias {alias!r} is already registered.")
     AXIS_MEASURES[alias] = func
@@ -116,6 +129,7 @@ def register_axis_measure(alias: str, func: Callable[[Any], np.ndarray], *, over
 
 def register_measure_type(name: str, func: Callable[[Any], np.ndarray], *, overwrite: bool = False) -> None:
     """Register a named measure type; redefining one notifies the live results."""
+    _assembly.require_explicit_registration("axis measure types")
     if not overwrite and name in AXIS_MEASURE_TYPES:
         raise KeyError(f"Measure type {name!r} is already registered.")
     old_func = AXIS_MEASURE_TYPES.get(name)
@@ -136,7 +150,7 @@ def subscribe_measure_changes(owner: Any) -> None:
 
 
 def invalidate_extensions() -> None:
-    """A legacy override can affect arbitrary downstream columns."""
+    """A callback override can affect arbitrary downstream columns."""
     for subscriber in list(MEASURE_SUBSCRIBERS):
         subscriber._invalidate_extension_caches()
 
@@ -181,30 +195,11 @@ class DerivedRegistry:
 
     def __init__(self) -> None:
         self._specs: dict[type, dict[str, BinDerivedSpec]] = {}
-        self._pipeline = PIPELINE_PARSER
 
-    def __setstate__(self, state: dict[str, Any]) -> None:
-        self.__dict__.update(state)
-        self._pipeline = state.get("_pipeline", PIPELINE_PARSER)
-        if any("." in name for bucket in self._specs.values() for name in bucket):
-            DOTTED_REGISTRIES.add(self)
-
-    def _check_pipeline(
-        self,
-        *,
-        transforms: dict[str, Callable[[np.ndarray], np.ndarray]] | None = None,
-        stats: StatRegistry | None = None,
-    ) -> None:
-        """Check a prospective grammar before publishing a transform or statistic.
-
-        A new statistic only needs to test its own matcher, including aliases.
-        Inspect declarations directly so hidden and conditional fields are protected.
-        """
-        candidate = PipelineParser(transforms or self._pipeline._transforms, stats or self._pipeline._stats)
-        for bucket in self._specs.values():
-            for name in bucket:
-                if "." in name and candidate.parse(name) is not None:
-                    raise ValueError(f"Pipeline would shadow the registered derived field {name!r}.")
+    def _declarations(self, owner_cls: type) -> MutableMapping[str, BinDerivedSpec]:
+        """Read declarations made earlier in the same family transaction."""
+        buckets = _assembly.declarations(self._specs)
+        return _assembly.declarations(buckets.setdefault(owner_cls, {}))
 
     def register(
         self,
@@ -215,6 +210,7 @@ class DerivedRegistry:
         scope: str = "derived",
         condition: Any = None,
         overwrite: bool = False,
+        _builtin: bool = False,
         **options: Any,
     ) -> Any:
         """Register a derived field directly or by decorator while protecting reserved query names."""
@@ -222,10 +218,16 @@ class DerivedRegistry:
             name, fn = fn, None
 
         def decorator(func: Callable[[Any], Any]) -> Callable[[Any], Any]:
-            query_name = name or func.__name__
-            builtin = func.__module__ == __package__ + ".builtins.basic"
+            query_name = func.__name__ if name is None else name
+            if not isinstance(query_name, str) or not query_name.isidentifier():
+                raise ValueError(f"Derived field {query_name!r} must be an identifier.")
+            # A provider may trigger the first import of the built-ins, then
+            # reuse a built-in function under an alias. Only the original
+            # declaration belongs to the host.
+            builtin = _builtin and func.__module__ == __package__ + ".builtins.basic"
+            provider = None if builtin else _assembly.current_provider()
             if not builtin and self is DEFAULT_REGISTRY.derived:
-                source = _assembly.current_provider() or func.__module__
+                source = provider or func.__module__
                 _assembly.check_source(source, "bin_derived")
                 _assembly.check_source(func.__module__, "bin_derived")
                 if not (source or "").startswith("pynbodyext.extensions.bin_derived."):
@@ -238,25 +240,25 @@ class DerivedRegistry:
                 and self is DEFAULT_REGISTRY.derived
                 and owner_cls is DEFAULT_REGISTRY.result_type
             )
-            if (density_base(query_name) is not None and not declares_density) or self._pipeline.parse(query_name):
+            if query_name == "density" and not declares_density:
                 raise ValueError(f"Derived field {query_name!r} conflicts with a reserved bin query.")
-            bucket = self._specs.setdefault(owner_cls, {})
+            bucket = self._specs.setdefault(owner_cls, {}) if builtin else self._declarations(owner_cls)
             previous = bucket.get(query_name)
-            # Existing built-ins retain the original plain-string recipe. Legacy
-            # unversioned plugin callbacks get opaque, session-only identities.
+            # Built-ins have plain-string recipes. Unversioned callbacks use
+            # opaque, session-only identities.
             settings = options.copy()
             if "version" not in settings:
                 settings["version"] = 0 if builtin else object()
-                if previous is not None and not overwrite and previous.func is func and previous.signature is None:
+                if previous is not None and not overwrite and previous.func is func and not previous.parameterized:
                     settings["version"] = previous.version
-            spec = BinDerivedSpec(name=query_name, func=func, scope=scope, condition=condition, **settings)
-            if previous is not None and not overwrite:
+            spec = BinDerivedSpec(
+                name=query_name, func=func, scope=scope, condition=condition, provider=provider, **settings
+            )
+            if previous is not None and (not overwrite or provider is not None):
                 if previous.func is func and previous == spec:
                     return func
                 raise KeyError(f"BinNDResult derived property {query_name!r} is already registered.")
             bucket[query_name] = spec
-            if "." in query_name:
-                DOTTED_REGISTRIES.add(self)
             if previous is not None:
                 invalidate_extensions()
             return func
@@ -265,13 +267,17 @@ class DerivedRegistry:
 
     def declared(self, name: str) -> BinDerivedSpec:
         """Return a newly declared factory's settings without triggering discovery."""
-        return self._specs[DEFAULT_REGISTRY.result_type][name]
+        return self._declarations(DEFAULT_REGISTRY.result_type)[name]
 
     def get(self, owner: BinNDResult | type[BinNDResult], key: str) -> BinDerivedSpec | None:
         """Find the first available field definition in the grid's method resolution order."""
         if self is DEFAULT_REGISTRY.derived and key.isidentifier():
             existing = self._specs.get(DEFAULT_REGISTRY.result_type, {}).get(key)
-            if existing is None or existing.func.__module__ != __package__ + ".builtins.basic":
+            if (
+                existing is None
+                or existing.provider is not None
+                or existing.func.__module__ != __package__ + ".builtins.basic"
+            ):
                 _assembly.ensure("bin_derived")
         for cls in self._mro(owner):
             spec = self._specs.get(cls, {}).get(key)
@@ -303,6 +309,7 @@ class BinsRegistry:
     if TYPE_CHECKING:
         result_type: ClassVar[type[BinNDResult]]
     else:
+
         class _ResultType:
             def __get__(self, instance: Any, owner: type) -> type:
                 return _assembly.ensure_result()
@@ -313,7 +320,6 @@ class BinsRegistry:
         self.derived = DerivedRegistry()
         self.stat = stat or StatRegistry(list(STAT_REGISTRY._classes))
         self.pipeline = pipeline or PipelineParser(dict(PIPELINE_PARSER._transforms), self.stat)
-        self.derived._pipeline = self.pipeline
 
     @property
     def algorithms(self) -> Any:
@@ -361,6 +367,6 @@ class BinsRegistry:
         return self.derived.keys(self.result_type)
 
 
-# Default instance used by exported classmethods/decorators for back-compat.
+# Shared registry used by the public decorators and grid lookups.
 DEFAULT_REGISTRY = BinsRegistry(stat=STAT_REGISTRY, pipeline=PIPELINE_PARSER)
 DEFAULT_REGISTRY.pipeline.on_override = invalidate_extensions

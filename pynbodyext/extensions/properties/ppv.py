@@ -7,8 +7,8 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext._assembly import resolve_post
+from pynbodyext.calculate.bins._particle_inputs import particle_inputs
 from pynbodyext.calculate.bins._projection import _grid
-from pynbodyext.calculate.bins._spectra import _SPEED, _line_widths, _spectral_sum, _velocity_edges
 from pynbodyext.calculate.bins.result import BinNDResult
 from pynbodyext.calculate.nodes._sequences import _resolve_sequence, freeze_axis
 from pynbodyext.calculate.nodes.base import CalculatorBase
@@ -16,8 +16,11 @@ from pynbodyext.calculate.nodes.post import BoundPost
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
+from pynbodyext.kernels.spectra import _spectral_sum
 from pynbodyext.util._particle_fields import gas_scalar, gas_volume, scalar_weights
 from pynbodyext.util.arrays import scalar_in_units as _scalar
+
+from ._spectra import _SPEED, _line_widths, _velocity_edges
 
 __all__ = ["PPVCube"]
 
@@ -115,7 +118,7 @@ class PPVCube(PropertyBase[dict[str, Any]]):
         edges = _velocity_edges(params.velocity_edges)
         systemic = _scalar(params.systemic_velocity, _SPEED, "systemic_velocity")
         widths = _line_widths(sim, params, params.atomic_mass is not None)
-        data, group = _grid(sim, params.bins)
+        data, group = _grid(sim, particle_inputs(params.bins))
         velocity = gas_scalar(sim, "v" + data["los_axis"], _SPEED, signed=True, readonly=True, borrow_single=True)
         if systemic != 0:
             velocity = np.subtract(velocity, systemic, dtype=float)

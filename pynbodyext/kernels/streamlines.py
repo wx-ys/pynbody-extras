@@ -1,20 +1,20 @@
 """Arc-length integration of static vector fields in physical coordinates."""
 
 from collections.abc import Callable, Mapping, Sequence
-from typing import Any, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 import numpy as np
-from pynbody import units
 from pynbody.array import SimArray
-from pynbody.snapshot import SimSnap
 from pynbody.sph.kernels import CubicSplineKernel
 from scipy.spatial import cKDTree
 
 from pynbodyext.kernels.grids import sample_grid
-from pynbodyext.kernels.neighbourhood import coordinates, minimum_image
-from pynbodyext.util._particle_fields import gas_scalar, gas_volume
+from pynbodyext.kernels.neighbourhood import minimum_image
 from pynbodyext.util.arrays import scalar_in_units as _scalar
 from pynbodyext.util.rays import _point, _prepare
+
+if TYPE_CHECKING:
+    from pynbodyext.util._sph_inputs import ParticleSupports
 
 __all__ = ["streamline"]
 
@@ -198,15 +198,12 @@ def streamline(
     return result
 
 
-def _sph_probe(sim: SimSnap, combined: np.ndarray, smooth_field: str, box: float | None) -> _Probe:
+def _sph_probe(supports: "ParticleSupports", combined: np.ndarray, box: float | None) -> _Probe:
     # The source index stays fixed while the integration points move.
-    pos, scale = coordinates(sim, None)
-    pos = pos * scale
+    pos, smooth, volumes = supports
     if box is not None:
         pos = (pos % box) % box
     tree = cKDTree(pos, boxsize=box)
-    smooth = gas_scalar(sim, smooth_field, "kpc", positive=True)
-    volumes = gas_volume(sim) / units.kpc.in_units("cm") ** 3
     radius = 2 * np.max(smooth, initial=0.0)
     kernel = CubicSplineKernel()
     missing = _Sample(np.full(combined.shape[1], np.nan), 0.0, "no_support")

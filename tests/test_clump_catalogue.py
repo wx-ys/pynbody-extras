@@ -102,6 +102,32 @@ def test_periodic_catalogue_reuses_the_grouping_box(clouds):
     assert calls == [4]
 
 
+def test_periodic_catalogue_requires_resolved_box(clouds, monkeypatch):
+    original = ParticleClumps.calculate
+
+    def incomplete(self, sim, params):
+        groups = original(self, sim, params)
+        groups.pop("box_size")
+        return groups
+
+    monkeypatch.setattr(ParticleClumps, "calculate", incomplete)
+    with pytest.raises(ValueError, match="box_size"):
+        ClumpCatalogue(ParticleClumps(350, box_size="10 kpc"))(clouds)
+
+
+def test_bound_catalogue_requires_complete_energy_components(clouds, monkeypatch):
+    original = ParticleClumps.calculate
+
+    def incomplete(self, sim, params):
+        result = original(self, sim, params)
+        result.update(is_bound=result["count"] > 0, total_energy=result["mass"])
+        return result
+
+    monkeypatch.setattr(ParticleClumps, "calculate", incomplete)
+    with pytest.raises(ValueError, match="energy"):
+        ClumpCatalogue(ParticleClumps(350))(clouds)
+
+
 def test_binding_cuts_and_energy_components_take_existing_result(clouds, monkeypatch):
     require_native()
     clouds["mass"][:] *= 1e8

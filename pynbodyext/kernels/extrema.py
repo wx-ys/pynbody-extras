@@ -1,4 +1,4 @@
-"""Common-member extrema on live grids, including unsigned particle IDs."""
+"""Common-member extrema from array labels, including unsigned particle IDs."""
 
 from __future__ import annotations
 
@@ -8,14 +8,11 @@ import numpy as np
 from pynbody import units
 from pynbody.array import SimArray
 
-from pynbodyext.kernels.grids import _read
-from pynbodyext.kernels.values import _array, _reject_masked, _unit
+from pynbodyext.kernels.values import _array, _reject_masked
 from pynbodyext.util.arrays import _id_array
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
-
-    from pynbody.snapshot import SimSnap
 
 
 _Winners = tuple[np.ndarray, np.ndarray, np.ndarray]
@@ -60,16 +57,6 @@ def label_indices(values: np.ndarray, groups: Any, mode: str) -> _Winners:
     rows = np.flatnonzero(raw)
     keys, slot = np.unique(raw[rows], return_inverse=True)
     return _winning_rows(values, keys, rows, slot, mode)
-
-
-def particle_column(sim: SimSnap, name: str) -> Any:
-    """Convert physical units, keeping dimensionless integer targets and companions exact."""
-    with sim.lazy_derive_off:
-        column = sim[name]
-    if column.dtype.kind in "iu" and _unit(column) == units.Unit("1"):
-        return column
-    values, unit = _read(sim, name, None, allow_missing=True)
-    return SimArray(values, unit)
 
 
 def _gather(field: Any, index: np.ndarray, size: int) -> np.ndarray:

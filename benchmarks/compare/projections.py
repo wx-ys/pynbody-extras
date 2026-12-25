@@ -101,4 +101,4 @@ def run(snapshot: Path, repeats: int) -> tuple[dict, dict]:
 
 
 if __name__ == "__main__":
-    run_comparison(__doc__, run, ("grid_projection", "ppv_broaden"), exact_prefixes=("ppv_",))
+    run_comparison(__doc__, run, ("grid_projection", "ppv_broaden_columns"), exact_prefixes=("ppv_",))

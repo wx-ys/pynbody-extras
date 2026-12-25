@@ -13,7 +13,7 @@ if TYPE_CHECKING:
     from pynbodyext.calculate.bins.result import BinNDResult
 
 
-@DEFAULT_REGISTRY.register_derived("measure", scope="geometry")
+@DEFAULT_REGISTRY.register_derived("measure", _builtin=True, scope="geometry")
 def _bin_measure(bins: BinResultModel) -> np.ndarray:
     """Per-bin physical measure — product of each axis's effective measure.
 
@@ -26,7 +26,7 @@ def _bin_measure(bins: BinResultModel) -> np.ndarray:
     return bins.measure
 
 
-@DEFAULT_REGISTRY.register_derived("count", scope="particles")
+@DEFAULT_REGISTRY.register_derived("count", _builtin=True, scope="particles")
 def _count(bins: BinNDResult) -> np.ndarray:
     valid_mask = bins.valid_mask
     if not valid_mask.any():
@@ -34,7 +34,7 @@ def _count(bins: BinNDResult) -> np.ndarray:
     return np.bincount(bins.particle_bin[valid_mask], minlength=bins.nbins).astype(int)
 
 
-@DEFAULT_REGISTRY.register_derived("density", allow_sph=True, requires=("mass.sum", "measure"))
+@DEFAULT_REGISTRY.register_derived("density", _builtin=True, allow_sph=True, requires=("mass.sum", "measure"))
 def _density(bins: BinNDResult) -> np.ndarray:
     """Per-bin mass density: total mass divided by physical measure.
 
@@ -49,7 +49,7 @@ def _density(bins: BinNDResult) -> np.ndarray:
     return bins["mass.sum.density"]
 
 
-@DEFAULT_REGISTRY.register_derived("number_density", requires=("count", "measure"), allow_sph=True)
+@DEFAULT_REGISTRY.register_derived("number_density", _builtin=True, requires=("count", "measure"), allow_sph=True)
 def _number_density(bins: BinNDResult) -> np.ndarray:
     """Per-bin number density: particle count divided by physical measure.
 
@@ -60,7 +60,7 @@ def _number_density(bins: BinNDResult) -> np.ndarray:
         return bins["count"] / bins["measure"]
 
 
-@DEFAULT_REGISTRY.register_derived("enclosed_mass", requires=("mass.sum", "count"))
+@DEFAULT_REGISTRY.register_derived("enclosed_mass", _builtin=True, requires=("mass.sum", "count"))
 def _enclosed_mass(bins: BinNDResult) -> np.ndarray:
     """Accumulate a profile's mass, preserving invalid masses in occupied shells."""
     mass = bins["mass.sum"]

@@ -64,7 +64,7 @@ def scalar_column(field: Any, size: int) -> SimArray:
 
 
 def _native_voronoi() -> Callable[..., Any] | None:
-    """Older extensions keep tracing with the SciPy tree."""
+    """Use the SciPy tree when native traversal is unavailable."""
     from .deps import _native_symbol
 
     return _native_symbol("VoronoiIndex")

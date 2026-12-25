@@ -17,6 +17,7 @@ import numpy as np
 from pynbody.family import get_family
 from pynbody.snapshot import SimSnap
 
+import pynbodyext.calculate.bins as _bins  # noqa: TC001 - resolve SavedBins in runtime annotations
 from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.store.codec import BinValue
 from pynbodyext.util._type import register_annotation_names
@@ -24,7 +25,6 @@ from pynbodyext.util._type import register_annotation_names
 from ._adapters.fields import grid_profiles_type
 from ._adapters.sph import BinSphRenderMixin
 from .accessors import BinParticlesAccessor
-from .archive import SavedBins, detach_columns, encode_bins
 from .arrays import BinsArray, Field1D, Field2D, Field3D, _FieldT
 from .axes import BinAxis, BinAxisAccessor, BinDerivedCondition, BinDerivedFunc, BinMeasureResolver
 from .extensions import BIN_RESULT_EXTENSIONS, BinExtensionRegistry, BinQuery, describe
@@ -484,6 +484,8 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_Fie
                 yield f"{name}/{renderer}", fields
 
     def _bin_payload(self) -> dict[str, Any]:
+        from .archive import encode_bins
+
         return encode_bins(
             self.axes, self._query_service.materialized(), self._measured_groups(), self.sim.conversion_context()
         )
@@ -493,8 +495,10 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_Fie
         """Access single-axis profile measurements on this live grid."""
         return grid_profiles_type()(self)
 
-    def select(self, *keys: str | BinQuery[Any]) -> SavedBins[_FieldT]:
+    def select(self, *keys: str | BinQuery[Any]) -> _bins.SavedBins[_FieldT]:
         """Detach a selection of measured columns on one shared grid."""
+        from .archive import detach_columns
+
         return detach_columns(self, keys)
 
     def as_1d(self) -> BinNDResult[Field1D]:
@@ -863,7 +867,6 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_Fie
         )
 
     derived = register_derived
-    derived_property = register_derived
 
     def __repr__(self) -> str:
         parent_flag = "root" if self.is_root else "sub"

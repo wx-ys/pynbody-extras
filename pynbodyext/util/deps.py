@@ -105,7 +105,7 @@ def native_import_error() -> ImportError | None:
 
     Notes
     -----
-    A successful import establishes module availability only. Older builds can lack
+    A successful import establishes module availability only. Builds can omit
     individual symbols, and kernel execution can still fail independently.
 
     Examples
@@ -122,7 +122,7 @@ def native_import_error() -> ImportError | None:
 
 
 def _native_symbol(name: str, default: Any = None) -> Any:
-    """Look up a kernel or capability on demand, allowing older or missing builds."""
+    """Look up a kernel or capability on demand, using a default for unavailable symbols."""
     try:
         from pynbodyext import _native
     except ImportError:

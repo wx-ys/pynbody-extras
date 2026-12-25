@@ -37,7 +37,12 @@ from pynbody import units
 from pynbody.array import SimArray
 from pynbody.family import get_family
 
-from pynbodyext.calculate.interfaces import decode_calculator_payload, encode_calculator_payload, is_calculator_node
+from pynbodyext.calculate.interfaces import (
+    decode_calculator_payload,
+    encode_calculator_payload,
+    is_calculator_node,
+    registered_signature_type,
+)
 from pynbodyext.util._type import import_object
 
 from ._encoding import (
@@ -80,6 +85,21 @@ def _pipeline_output_values(payload: dict[str, Any], decode: Callable[[Any], Any
             value = item["value"] if decode is None else decode(item["value"])
         outputs[item["key"]] = value
     return outputs
+
+
+def _source_method(node: dict[str, Any] | None) -> str | None:
+    """Ask registered producers along the explicit source chain, without importing or rebuilding a recipe."""
+    while isinstance(node, dict):
+        if node.get("node") == "scoped":
+            node = node["base"]
+            continue
+        init = node.get("init", {})
+        producer = registered_signature_type(node.get("class", ""))
+        describe = getattr(producer, "_source_method", None)
+        if describe is not None and (method := describe(init)) is not None:
+            return str(method)
+        node = init.get("source")
+    return None
 
 
 def _contains_session_identity(value: Any) -> bool:

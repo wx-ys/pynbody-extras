@@ -8,10 +8,10 @@ import numpy as np
 from numpy.typing import ArrayLike
 from pynbody import units
 
-from pynbodyext.calculate.bins._adapters.catalogue import _group_rows
-from pynbodyext.calculate.bins.axes import BinAxis
 from pynbodyext.calculate.study.table import StudyTable
 from pynbodyext.kernels.catalogue import _array, _column_number, _identities, _missing, _rows
+from pynbodyext.kernels.catalogue_groups import _group_rows
+from pynbodyext.kernels.intervals import SampleAxis
 from pynbodyext.util._integers import as_integer
 
 __all__ = ["ControlMatch", "StratifiedSample", "match_controls", "stratified_sample"]
@@ -119,9 +119,7 @@ def stratified_sample(
         if not units.has_units(values):
             raise ValueError("Unit-bearing edges require a unit-bearing column.")
         cuts = cuts * _column_number(getattr(edges, "units", None), values, "edges")
-    if cuts.size < 2 or not np.isfinite(cuts).all():
-        raise ValueError("Expected at least two finite bin edges.")
-    axis = BinAxis("stratum", "stratum", cuts[:-1], cuts[1:], include_rightmost=True)
+    axis = SampleAxis(cuts)
     group, _ = axis.assign(x)
     population, strata = _group_rows(group, axis.nbins)
     selected = np.minimum(population, cap)

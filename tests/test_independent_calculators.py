@@ -202,7 +202,7 @@ import sys
 from importlib.machinery import PathFinder
 from pynbodyext.calculate import CalculatorBase
 key = sys.stdin.read()
-module = "pynbodyext.extensions.properties.base"
+module = "pynbodyext.extensions.properties.sums"
 class Broken:
     def find_spec(self, name, path, *args):
         if name == module:

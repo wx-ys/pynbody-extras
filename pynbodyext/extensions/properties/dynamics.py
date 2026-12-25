@@ -9,18 +9,19 @@ from pynbody.snapshot import SimSnap
 from pynbodyext.calculate.bins._measurements._bars import fourier_modes
 from pynbodyext.calculate.bins._measurements._dynamics import (
     _curve,
-    _geometry,
     rotation_curve,
     stability,
     tracer_moments,
     velocity_anisotropy,
 )
+from pynbodyext.calculate.bins._measurements._radial import _geometry
+from pynbodyext.calculate.bins._particle_inputs import particle_inputs
 from pynbodyext.calculate.bins.result import BinNDResult
 from pynbodyext.calculate.nodes._sequences import _resolve_sequence, freeze_axis
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param, record_init_value
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
-from pynbodyext.extensions._shared.axes import _same_frame
+from pynbodyext.extensions.properties._axes import _same_frame
 from pynbodyext.kernels.dynamics import _SPEED, _array, _frequencies
 from pynbodyext.util._integers import check_integer
 
@@ -84,7 +85,7 @@ class RotationCurve(PropertyBase[dict[str, Any]]):
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
         """Evaluate circular speed and epicyclic frequency at the supplied radial bin centres."""
-        return rotation_curve(sim, params.bins, params.method, params.softening)
+        return rotation_curve(sim, particle_inputs(params.bins), params.method, params.softening)
 
 
 def _use_curve(curve: Any, result: dict[str, Any]) -> None:
@@ -174,7 +175,7 @@ class ToomreQ(PropertyBase[dict[str, Any]]):
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
         """Combine tracer surface density and velocity support with epicyclic frequency to estimate Toomre Q."""
-        bins = params.bins
+        bins = particle_inputs(params.bins)
         result = _geometry(sim, bins, "rxy")
         if params.rotation_curve is None:
             _curve(sim, bins, result, "spherical", 0.0)
@@ -233,7 +234,7 @@ class VelocityAnisotropy(PropertyBase[dict[str, Any]]):
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
         """Combine mass-weighted radial and tangential dispersions into a shell anisotropy profile."""
-        return velocity_anisotropy(sim, params.bins)
+        return velocity_anisotropy(sim, particle_inputs(params.bins))
 
 
 @PropertyBase.dataclass
@@ -318,4 +319,6 @@ class FourierModes(PropertyBase[dict[str, Any]]):
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
         """Compute mass-weighted harmonics in each annulus and optionally their instantaneous pattern speeds."""
-        return fourier_modes(sim, params.bins, params.modes, params.min_particles, params.pattern_speed)
+        return fourier_modes(
+            sim, particle_inputs(params.bins), params.modes, params.min_particles, params.pattern_speed
+        )

@@ -19,7 +19,7 @@ from pynbodyext.util._particle_fields import check_field_names as _check_names
 from pynbodyext.util.arrays import scalar_in_units as _scalar
 
 if TYPE_CHECKING:
-    from pynbodyext.calculate.bins.result import BinNDResult
+    from pynbodyext.calculate.bins._particle_inputs import ParticleInputs
 
 
 @dataclass(frozen=True)
@@ -179,18 +179,18 @@ def cgm(
     return CGMQueries(tuple(requests(CGMPhaseQueries, _PHASE, replace(options, phase=i)) for i in range(len(cuts) + 1)))
 
 
-def _equilibrium(grid: BinNDResult, params: _Equilibrium) -> dict[str, Any]:
+def _equilibrium(grid: ParticleInputs, params: _Equilibrium) -> dict[str, Any]:
     edges, membership = shell_geometry(grid)
     gas = grid.sim.gas
     return measure_equilibrium(grid.sim, params, edges, gas_membership=membership[gas.get_index_list(grid.sim)])
 
 
-def _all_phases(grid: BinNDResult, params: _CGM) -> dict[str, Any]:
+def _all_phases(grid: ParticleInputs, params: _CGM) -> dict[str, Any]:
     edges, membership = shell_geometry(grid)
     return measure_cgm(grid.sim, params, grid.axes[0], edges, _cuts(params.temperature_cuts), membership=membership)
 
 
-def _phase(grid: BinNDResult, params: _CGM) -> dict[str, Any]:
+def _phase(grid: ParticleInputs, params: _CGM) -> dict[str, Any]:
     # Partition once per gas selection and set of cuts, independently of the
     # phase and of the number of scalar columns the user actually selects.
     base = replace(params, phase=0)

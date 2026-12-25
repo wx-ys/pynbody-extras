@@ -6,7 +6,7 @@ from typing import Any
 import numpy as np
 from pynbody.snapshot import SimSnap
 
-from pynbodyext.calculate.bins._measurements._extrema import label_indices, particle_column, samples
+from pynbodyext.calculate.bins._particle_inputs import particle_inputs
 from pynbodyext.calculate.bins.extrema import bin_indices
 from pynbodyext.calculate.bins.result import BinNDResult
 from pynbodyext.calculate.nodes.base import CalculatorBase
@@ -14,7 +14,9 @@ from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param, record_init_value
 from pynbodyext.extensions._shared.contracts import is_measurement
 from pynbodyext.kernels.clump_catalogue import _members
+from pynbodyext.kernels.extrema import label_indices, samples
 from pynbodyext.kernels.values import _array
+from pynbodyext.util._particle_fields import particle_column
 
 __all__ = ["ParticleExtrema", "sample_at_extrema"]
 
@@ -39,7 +41,7 @@ def _indices(values: np.ndarray, groups: Any, mode: str) -> tuple[np.ndarray, np
         return keys, index, ties
 
     if isinstance(groups, BinNDResult):
-        return bin_indices(values, groups, mode)
+        return bin_indices(values, particle_inputs(groups), mode)
     return label_indices(values, groups, mode)
 
 

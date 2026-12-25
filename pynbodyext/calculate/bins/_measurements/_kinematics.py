@@ -7,12 +7,12 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate.bins._projection import _grid
-from pynbodyext.calculate.bins.statistics import Dispersion, Mean
 from pynbodyext.kernels.kinematics import _SPEED, _finite_scalar, _maps
+from pynbodyext.kernels.moments import grouped_dispersion, grouped_mean
 from pynbodyext.util._particle_fields import gas_scalar, scalar_weights
 
 if TYPE_CHECKING:
-    from pynbodyext.calculate.bins.result import BinNDResult
+    from pynbodyext.calculate.bins._particle_inputs import ParticleInputs
 
 
 def _weights(sim: SimSnap, field: str, band: str | None) -> tuple[np.ndarray, Any]:
@@ -33,7 +33,7 @@ def _weights(sim: SimSnap, field: str, band: str | None) -> tuple[np.ndarray, An
 
 
 def measure(
-    sim: SimSnap, bins: "BinNDResult", weight_field: str, band: str | None, systemic_velocity: float
+    sim: SimSnap, bins: "ParticleInputs", weight_field: str, band: str | None, systemic_velocity: float
 ) -> dict[str, Any]:
     """Reduce the selected particles once, preserving centred LOS dispersion."""
     systemic = _finite_scalar(systemic_velocity, "systemic_velocity")
@@ -44,8 +44,8 @@ def measure(
     pixels, f, v = group[inside], weights[inside], velocities[inside]
     size, shape = bins.nbins, bins.shape_bins
     weight = np.bincount(pixels, weights=f, minlength=size).reshape(shape).astype(float, copy=False)
-    mean = Mean("mean").vectorized_call(v, pixels, f, size)
-    sigma = Dispersion("disp").vectorized_call(v, pixels, f, size)
+    mean = grouped_mean(v, pixels, f, size)
+    sigma = grouped_dispersion(v, pixels, f, size)
     result.update(
         count=np.bincount(pixels, minlength=size).reshape(shape),
         weight=SimArray(weight, unit),

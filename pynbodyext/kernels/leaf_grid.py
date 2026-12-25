@@ -51,10 +51,21 @@ def _wrapped(xyz: np.ndarray, lo: np.ndarray, hi: np.ndarray) -> np.ndarray:
     return np.where(wrapped == hi, lo, wrapped)
 
 
-def _build(xyz: np.ndarray, params: Any) -> dict[str, Any]:
+def _build(
+    xyz: np.ndarray,
+    *,
+    lower: Any,
+    upper: Any,
+    periodic: bool,
+    method: str,
+    min_depth: int,
+    max_depth: int,
+    max_particles: int,
+    max_leaves: int,
+) -> dict[str, Any]:
     """Refine all occupied branches in parallel. Empty siblings keep volume."""
-    low, high = np.asarray(params.lower), np.asarray(params.upper)
-    if params.periodic:
+    low, high = np.asarray(lower), np.asarray(upper)
+    if periodic:
         xyz = _wrapped(xyz, low, high)
     else:
         xyz = xyz[np.all((xyz >= low) & (xyz <= high), axis=1)]
@@ -63,15 +74,15 @@ def _build(xyz: np.ndarray, params: Any) -> dict[str, Any]:
     a, b = low[None, :], high[None, :]
     group = np.zeros(len(xyz), dtype=np.intp)
     offset = 0
-    for depth in range(params.max_depth + 1):
+    for depth in range(max_depth + 1):
         count = np.bincount(group, minlength=len(a))
         middle = a + (b - a) * 0.5
         if not ((a < middle) & (middle < b)).all():
             raise ValueError("Requested leaf centers are not representable at this precision.")
-        split = (depth < params.min_depth) | ((count > params.max_particles) & (depth < params.max_depth))
+        split = (depth < min_depth) | ((count > max_particles) & (depth < max_depth))
         refined = np.flatnonzero(split)
         start = offset + len(a)
-        if 1 + 7 * ((start - 1) // 8 + len(refined)) > params.max_leaves:
+        if 1 + 7 * ((start - 1) // 8 + len(refined)) > max_leaves:
             raise ValueError("Refinement exceeds max_leaves. Reduce minimum depth or increase particle capacity.")
         child = np.full(len(a), -1)
         child[split] = start + 8 * np.arange(len(refined))
@@ -104,8 +115,8 @@ def _build(xyz: np.ndarray, params: Any) -> dict[str, Any]:
         "axes": tuple("xyz"),
         "lower": SimArray(low.copy(), "kpc"),
         "upper": SimArray(high.copy(), "kpc"),
-        "periodic": params.periodic,
-        "method": params.method,
+        "periodic": periodic,
+        "method": method,
         "node_center": SimArray(center, "kpc"),
         "parent": np.concatenate(parents),
         "first_child": first,

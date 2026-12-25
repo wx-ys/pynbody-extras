@@ -8,13 +8,14 @@ import numpy as np
 from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
-from pynbodyext.calculate.bins._measurements._photometry import bands, validate
 from pynbodyext.calculate.nodes._sequences import _resolve_sequence, freeze_axis
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
-from pynbodyext.extensions._shared.axes import stellar_axis
+from pynbodyext.extensions.properties._axes import stellar_axis
+from pynbodyext.kernels.photometry import bands, validate
 from pynbodyext.util._particle_fields import gas_scalar
+from pynbodyext.util._stellar_inputs import band_columns
 
 __all__ = ["StellarPhotometry"]
 
@@ -116,7 +117,7 @@ class StellarPhotometry(PropertyBase[dict[str, Any]]):
 
     def __post_init__(self) -> None:
         freeze_axis(self, "radial_edges")
-        validate(self)
+        validate(self.fields, self.magnitudes, self.zero_points)
         if not isinstance(self.projected, bool):
             raise ValueError("magnitudes and projected must be boolean.")
 
@@ -149,7 +150,16 @@ class StellarPhotometry(PropertyBase[dict[str, Any]]):
         def measure_radius(i: int, weights: np.ndarray) -> None:
             radii[i] = _radii(distance, weights, ((1, 5), (1, 2), (4, 5)))
 
-        mags, target = bands(sim, params, order, count, starts, measure_radius)
+        columns, target = band_columns(sim, params.fields, params.magnitudes)
+        mags = bands(
+            columns,
+            order,
+            count,
+            starts,
+            magnitudes=params.magnitudes,
+            zero_points=params.zero_points,
+            radius_measure=measure_radius,
+        )
         r20, r50, r80 = radii.T
         concentration = np.full(len(r20), np.nan)
         ok = r20 > 0

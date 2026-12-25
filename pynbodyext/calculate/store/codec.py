@@ -130,6 +130,15 @@ def _validate_structured_dtype(dtype: np.dtype[Any]) -> None:
         raise TypeError(f"structured dtype header cannot be represented losslessly: {exc}") from exc
 
 
+def _same_key(key: Any, restored: Any) -> bool:
+    """Preserve scalar types inside tuple keys, including bool versus int."""
+    if type(key) is not type(restored):
+        return False
+    if isinstance(key, tuple):
+        return len(key) == len(restored) and all(_same_key(a, b) for a, b in zip(key, restored, strict=True))
+    return bool(key == restored)
+
+
 class BinValue:
     """Nominal hook for live and detached grids. Never probe arbitrary objects for fields."""
 
@@ -215,6 +224,35 @@ class ValueCodec:
                     yield from self.bin_outputs(item, (*path, name["text"]))
         elif data.get("__kind") == "bins_v1":
             yield path, data
+
+    def bin_summaries(self, payload: dict[str, Any]) -> list[dict[str, Any]]:
+        """Project grid metadata at write time without copying array bytes."""
+
+        def units(fields: dict[str, Any]) -> dict[str, str | None]:
+            return {key: item["data"].get("units") for key, item in fields.items()}
+
+        summaries = []
+        for path, node in self.bin_outputs(payload):
+            axes = []
+            for axis in node["axes"]:
+                edges = axis["edges"]
+                shape = edges["shape"]
+                axes.append(
+                    {
+                        "alias": axis["alias"],
+                        "bins": shape[0] - 1 if len(shape) == 1 else shape[0],
+                        "units": edges.get("units", axis["units"]),
+                    }
+                )
+            summaries.append(
+                {
+                    "output": list(path),
+                    "axes": axes,
+                    "fields": units(node["fields"]),
+                    "subsets": {name: units(fields) for name, fields in node["subsets"].items()},
+                }
+            )
+        return summaries
 
     def content_hash(self, value: Any) -> str:
         """Hash the encoded value; external-file hashes describe descriptors only."""
@@ -384,28 +422,22 @@ class ValueCodec:
 
     def _encode_dict_key(self, key: Any) -> dict[str, Any]:
         data = {"kind": type(key).__name__, "text": str(key)}
-        if self._portable_only:
-            try:
-                restored = self._decode_dict_key(data)
-            except (TypeError, ValueError) as exc:
-                raise ValueError("dictionary key is not portable") from exc
-            if type(key) is not type(restored) or key != restored:
-                raise ValueError("dictionary key is not portable")
+        try:
+            restored = self._decode_dict_key(data)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("dictionary key is not portable") from exc
+        if not _same_key(key, restored):
+            raise ValueError("dictionary key is not portable")
         return data
 
-    def _decode_dict_key(self, data: dict[str, Any]) -> Any:  # noqa: PLR0911
-        kind = data.get("kind", "str")
-        text = data.get("text", "")
+    @staticmethod
+    def _decode_dict_key(data: dict[str, Any]) -> Any:
+        if not isinstance(data, dict) or set(data) != {"kind", "text"} or not isinstance(data["text"], str):
+            raise ValueError("invalid dictionary key declaration")
+        kind, text = data["kind"], data["text"]
         if kind == "str":
             return text
-        if kind == "int":
-            return int(text)
-        if kind == "float":
-            return float(text)
-        if kind == "bool":
-            return text.lower() == "true"
-        if kind in ("none", "NoneType"):
-            return None
+        key: Any
         if kind == "tuple":
             try:
                 key = ast.literal_eval(text)
@@ -414,15 +446,35 @@ class ValueCodec:
                 hash(key)
             except (SyntaxError, ValueError, TypeError) as exc:
                 raise ValueError("cannot decode tuple key: expected a hashable Python literal tuple") from exc
-            return key
-        if self._portable_only:
+        elif kind in ("int", "float"):
+            try:
+                key = int(text) if kind == "int" else float(text)
+            except ValueError as exc:
+                raise ValueError("invalid numeric dictionary key") from exc
+            if isinstance(key, float) and math.isnan(key):
+                raise ValueError("non-reflexive dictionary key")
+        elif kind == "bool":
+            key = text == "True"
+        elif kind == "NoneType":
+            key = None
+        else:
             raise ValueError(f"dictionary key type {kind!r} is not portable")
-        # Legacy files support unknown key types as strings.
-        return text
+        if str(key) != text:
+            raise ValueError("noncanonical dictionary key")
+        return key
 
     # ------------------------------------------------------------------
     # Decoding internals
     # ------------------------------------------------------------------
+
+    def _decode_dict(self, items: list[Any]) -> dict[Any, Any]:
+        encoded: dict[Any, Any] = {}
+        for encoded_key, item in items:
+            key = self._decode_dict_key(encoded_key)
+            if key in encoded:
+                raise ValueError("duplicate dictionary key")
+            encoded[key] = item
+        return {key: self._decode(item) for key, item in encoded.items()}
 
     def _decode(self, data: dict[str, Any]) -> Any:  # noqa: PLR0911
         kind = data.get("__kind")
@@ -462,7 +514,7 @@ class ValueCodec:
             items = [self._decode(v) for v in data["items"]]
             return tuple(items) if sequence == "tuple" else items
         if kind == "dict":
-            return {self._decode_dict_key(k): self._decode(v) for k, v in data["items"]}
+            return self._decode_dict(data["items"])
         if kind == "measurement_v1":
             return Measurement.restore(data["record"], self._decode(data["data"]))
         if kind == "image_v1":
@@ -496,8 +548,6 @@ class ValueCodec:
             return self._decode_object_array(data)
         if kind == "structured_array_v1":
             return self._decode_structured_array(data)
-        if kind == "array_objects":
-            return np.array([self._decode(v) for v in data["items"]], dtype=object)
         if kind == "external_file_ref_v1":
             if set(data) != {"__kind", "descriptor"}:
                 raise ValueError("invalid external-file reference envelope fields")

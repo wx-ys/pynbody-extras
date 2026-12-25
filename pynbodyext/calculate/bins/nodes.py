@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Generic, Self, TypeVar, cast, o
 from numpy.typing import ArrayLike  # noqa: TC002 - public annotations
 from pynbody.array import SimArray  # noqa: TC002 - public annotations
 
+import pynbodyext.calculate.bins as _bins  # noqa: TC001 - resolve SavedBins in runtime annotations
 from pynbodyext._assembly import resolve_post as _resolve_post
 from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.nodes.post import BoundPost, PostNamespace
@@ -25,11 +26,9 @@ from pynbodyext.util._type import UnitLike  # noqa: TC001 - runtime annotations
 from pynbodyext.util.arrays import _boundary_values
 
 from ._adapters import fields as _fields
-from .archive import SavedBins, detach_field, select_columns
 from .arrays import Field1D, Field2D, Field3D, _FieldT
 from .axes import AxisPropertyFunc, BinAxis, register_bin_algorithm
-from .executor import BinExecutor
-from .extensions import BinQuery, decode_key, describe, encode_key, same_key, validate_query_init
+from .extensions import BinQuery, decode_key, describe, encode_key, query_method, same_key, validate_query_init
 from .registries import DEFAULT_REGISTRY
 from .result import BinNDResult
 from .science import ScienceQueries
@@ -38,6 +37,7 @@ if TYPE_CHECKING:
     from pynbodyext.calculate.runtime.context import ExecutionContext
     from pynbodyext.calculate.runtime.input import NodeInput
 
+    from .executor import BinExecutor
     from .images import ImagePlan
     from .kinematics import KinematicsResult
     from .profiles import GridProfilePlan, ProfilePlan
@@ -133,11 +133,14 @@ class FieldJob(PostprocessorBase[_FieldT], Generic[_FieldT]):
     """
 
     signature_name = "pynbodyext.calculate.FieldJob"
+    _source_method = staticmethod(query_method)
     _validate_recipe_init = staticmethod(validate_query_init)
     key: Any
 
     def process(self, value: Any) -> _FieldT:
         """Detach the field selected by the decoded query from its measured grid."""
+        from .archive import detach_field
+
         return detach_field(value[decode_key(self.key)])
 
     @property
@@ -270,8 +273,10 @@ class _BinNodeBase(CalculatorBase[BinNDResult[_FieldT], BinNDResult[_FieldT]], G
         """Access query factories configured for the axes in this recipe."""
         return QueryFactories(self._axes_for_concat())
 
-    def select(self, *keys: str | BinQuery[Any]) -> BoundPost[SavedBins[_FieldT]]:
+    def select(self, *keys: str | BinQuery[Any]) -> BoundPost[_bins.SavedBins[_FieldT]]:
         """Measure these fields before restoring the frame, retaining their common geometry."""
+        from .archive import select_columns
+
         return select_columns(self, keys)
 
     def conditional(
@@ -751,6 +756,8 @@ class BinND(_BinNodeBase[_FieldT]):
         return self.axes_specs
 
     def _executor(self) -> BinExecutor:
+        from .executor import BinExecutor
+
         return BinExecutor(self)
 
     def execute(self, ctx: ExecutionContext, input: NodeInput) -> BinNDResult:

@@ -9,12 +9,10 @@ import numpy as np
 from pynbody import units
 from pynbody.array import SimArray
 
-from ._particle_inputs import ParticleMembership
-from .model import BinResultModel
-
 if TYPE_CHECKING:
     from pynbody.snapshot import SimSnap
 
+    from ._particle_inputs import ParticleInputs
     from .archive import SavedBins
     from .result import BinNDResult
 
@@ -32,7 +30,7 @@ def cartesian(bins: Any) -> bool:
     )
 
 
-def _edges_kpc(sim: SimSnap | None, bins: BinNDResult | SavedBins, index: int) -> np.ndarray:
+def _edges_kpc(sim: SimSnap | None, bins: BinNDResult | SavedBins | ParticleInputs, index: int) -> np.ndarray:
     axis = bins.axes[index]
     if not axis.is_continuous:
         raise ValueError("Each projection axis must be continuous.")
@@ -41,15 +39,14 @@ def _edges_kpc(sim: SimSnap | None, bins: BinNDResult | SavedBins, index: int) -
     source_units = getattr(axis.mins, "units", None)
     if source_units is None or (axis.units is not None and units.Unit(axis.units) != source_units):
         raise ValueError("Projection axis units must match the position field.")
-    model = getattr(bins, "model", None)
-    if isinstance(model, BinResultModel):
-        context = model.sim.conversion_context()
-    else:
-        context = getattr(bins, "conversion_context", {})
+    snapshot = getattr(bins, "sim", None)
+    context = snapshot.conversion_context() if snapshot is not None else bins.conversion_context
     return np.asarray(axis.edges, dtype=float) * source_units.ratio("kpc", **context)
 
 
-def projection_geometry(bins: BinNDResult | SavedBins, *, sim: SimSnap | None = None) -> dict[str, Any]:
+def projection_geometry(
+    bins: BinNDResult | SavedBins | ParticleInputs, *, sim: SimSnap | None = None
+) -> dict[str, Any]:
     """Reconstruct physical edges and areas on either a live or a saved Cartesian grid."""
     if bins.ndim != 2:
         raise ValueError("bins must define a two-dimensional grid.")
@@ -71,8 +68,8 @@ def projection_geometry(bins: BinNDResult | SavedBins, *, sim: SimSnap | None = 
     }
 
 
-def _grid(sim: SimSnap, bins: BinNDResult) -> tuple[dict[str, Any], np.ndarray]:
-    if not isinstance(getattr(bins, "model", None), (BinResultModel, ParticleMembership)) or bins.ndim != 2:
+def _grid(sim: SimSnap, bins: ParticleInputs) -> tuple[dict[str, Any], np.ndarray]:
+    if bins.ndim != 2:
         raise ValueError("bins must define a two-dimensional grid.")
     group = bins.model.particle_bin
     if bins.sim is not sim or group is None:

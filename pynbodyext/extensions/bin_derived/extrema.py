@@ -6,21 +6,22 @@ from dataclasses import dataclass
 from functools import cache
 from typing import TYPE_CHECKING
 
-from pynbodyext.calculate.bins._measurements._extrema import _gather, _integer_column, particle_column
 from pynbodyext.calculate.bins._particle_inputs import particle_kernel
 from pynbodyext.calculate.bins.arrays import BinsArray  # noqa: TC001 - public ExtremaQueries annotations
 from pynbodyext.calculate.bins.extensions import BinQuery, derived
 from pynbodyext.calculate.bins.extrema import _measure
 from pynbodyext.calculate.bins.science import query_factory
+from pynbodyext.kernels.extrema import _gather, _integer_column
 from pynbodyext.kernels.values import _reject_masked
 from pynbodyext.util._integers import is_integer
+from pynbodyext.util._particle_fields import particle_column
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
     import numpy as np
 
-    from pynbodyext.calculate.bins.result import BinNDResult
+    from pynbodyext.calculate.bins._particle_inputs import ParticleInputs
 
 
 _COLUMNS = ("group_id", "index", "valid", "tie_count", "value")
@@ -92,7 +93,7 @@ def extrema(field: str, *, mode: str = "max", id_field: str | None = "iord") -> 
     return ExtremaQueries(field, mode, id_field, **{key: _column(key)(target=field, mode=mode) for key in _COLUMNS})
 
 
-def _sample(bins: BinNDResult, index: np.ndarray, key: str, field: str) -> np.ndarray:
+def _sample(bins: ParticleInputs, index: np.ndarray, key: str, field: str) -> np.ndarray:
     if key == "id":
         with bins.sim.lazy_derive_off:
             ids = bins.sim[field]
@@ -118,7 +119,7 @@ def _column(key: str) -> Callable[..., BinQuery[BinsArray]]:
     @derived(name=f"extrema_{key}", version=1, raw=True, hidden=True)
     @particle_kernel
     def measure(
-        bins: BinNDResult, *, target: str = "", mode: str = "max", companion: str = "", component: int | None = None
+        bins: ParticleInputs, *, target: str = "", mode: str = "max", companion: str = "", component: int | None = None
     ) -> np.ndarray:
         _validate(target, mode)
         if key in ("id", "sample"):

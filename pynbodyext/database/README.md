@@ -18,6 +18,8 @@ with Database("analysis.sqlite") as db:
     original = db.fetch(first)
 ```
 
+An existing analysis database must contain the tables required by the current version. A confirmed Pipeline result needs an index covering all declared outputs. An incomplete layout fails explicitly. Preserve the original file and recompute unsupported results from the source snapshots in a new database. See [ADR-068](../../docs/adr/0068-scientific-inputs.md).
+
 The name `"mass"` identifies one calculator signature for this input.
 `db.snapshots[key].results["mass"]` follows the current version after reopening.
 `db.fetch(first)` looks up the exact saved version, even after a refresh.

@@ -16,6 +16,7 @@ from pynbodyext.calculate.bins.registries import DEFAULT_REGISTRY
 @pytest.fixture
 def grid(monkeypatch):
     registry = DEFAULT_REGISTRY
+    registry.derived_keys()  # Snapshot only after the shipped declarations are committed.
     monkeypatch.setitem(registry.derived._specs, BinNDResult, registry.derived._specs[BinNDResult].copy())
     monkeypatch.setattr(registry.stat, "_classes", registry.stat._classes.copy())
     sim = pynbody.new(star=16)

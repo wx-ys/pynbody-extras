@@ -9,8 +9,9 @@ from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.extensions._shared.parameters import _freeze, _freeze_line
-from pynbodyext.kernels.grids import _read
 from pynbodyext.kernels.streamlines import _integrate, _sph_probe
+from pynbodyext.util._particle_fields import _read
+from pynbodyext.util._sph_inputs import particle_supports
 from pynbodyext.util.arrays import scalar_in_units as _scalar
 
 __all__ = ["SPHStreamline"]
@@ -103,7 +104,7 @@ class SPHStreamline(PropertyBase[dict[str, Any]]):
                 raise ValueError(f"{name} must be nonnegative.")
             data.append(values)
             physical.append(unit)
-        probe = _sph_probe(sim, np.column_stack(data), params.smooth_field, params.box_size)
+        probe = _sph_probe(particle_supports(sim, params.smooth_field), np.column_stack(data), params.box_size)
         period = None if params.box_size is None else np.full(3, params.box_size)
         result, extras = _integrate(
             probe, params.seed, params.step, params.length, params.direction, physical[0], period

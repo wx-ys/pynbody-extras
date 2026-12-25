@@ -116,15 +116,12 @@ def test_a27_read_only_does_not_create_or_upgrade(tmp_path, study_env):
         with pytest.raises(PermissionError, match="read.only"):
             reader.register(sim, simulation="no", snapshot="no")
 
-    object_key = obj.key
     db.close()
     with sqlite3.connect(path) as conn:
         conn.execute("DROP TABLE pynbodyext_database_namespace")
     old_bytes = path.read_bytes()
-    with pe.Database(path, read_only=True) as older:
-        assert older.snapshots[object_key].results.get(calc).store_ref == ref
-        with pytest.raises(RuntimeError, match="schema"):
-            _ = older.studies
+    with pytest.raises(RuntimeError, match="schema"):
+        pe.Database(path, read_only=True)
     assert path.read_bytes() == old_bytes
 
 

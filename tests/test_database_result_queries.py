@@ -162,7 +162,7 @@ def test_transform_order_scope_layers_and_declared_use_roles(tmp_path):
         assert paths(q.where(scope=Scope(transforms=(center, face), revert_policy=False))) == []
 
 
-def test_readonly_legacy_recipes_without_new_tables_or_science_reads(tmp_path, monkeypatch):
+def test_readonly_queries_without_science_reads(tmp_path, monkeypatch):
     from pynbodyext.calculate.store.codec import ValueCodec
     from pynbodyext.database.models import Base
 
@@ -170,16 +170,13 @@ def test_readonly_legacy_recipes_without_new_tables_or_science_reads(tmp_path, m
     recipe = Pipeline({"mass": ParamSum("mass").filter(Sphere(20.0)), "plain": ParamSum("x")})
     path = tmp_path / "db"
     with pe.Database(path) as db:
-        assert hasattr(db, "results"), "legacy signatures must be queryable without a schema upgrade"
         ref = recipe.run(sim).save(db)
         from pynbodyext.database.member_models import OutputObservation, SelectionUse
-        from pynbodyext.database.models import RecipeOutput
 
-        tables = {cls.__table__ for cls in (OutputObservation, SelectionUse, RecipeOutput)}
         with db._engine.begin() as conn:
             for table in reversed(Base.metadata.sorted_tables):
-                if table in tables:
-                    table.drop(conn)
+                if table in (OutputObservation.__table__, SelectionUse.__table__):
+                    conn.execute(table.delete())
     with pe.Database(path, read_only=True) as db:
         statements = []
         event.listen(db._engine, "before_cursor_execute", lambda c, cur, stmt, *args: statements.append(stmt))
@@ -192,6 +189,44 @@ def test_readonly_legacy_recipes_without_new_tables_or_science_reads(tmp_path, m
         assert not list(hit.members)
         assert all(s.lstrip().split(None, 1)[0].upper() in {"BEGIN", "SELECT", "PRAGMA"} for s in statements)
         assert all("record_json" not in s for s in statements)
+
+
+@pytest.mark.parametrize("read_only", [True, False])
+def test_missing_recipe_index_table_requires_a_current_database(tmp_path, read_only):
+    from pynbodyext.database.models import RecipeOutput
+
+    path = tmp_path / "db"
+    with pe.Database(path) as db, db._engine.begin() as conn:
+        RecipeOutput.__table__.drop(conn)
+    with pytest.raises(RuntimeError, match="schema"):
+        pe.Database(path, read_only=read_only)
+
+
+@pytest.mark.parametrize("missing", [0, 1, 2])
+def test_confirmed_pipeline_rejects_a_partial_recipe_index(tmp_path, missing):
+    from pynbodyext.database.models import RecipeOutput
+
+    sim = write_snapshot(tmp_path / "particles")
+    with pe.Database(tmp_path / "db") as db:
+        ref = Pipeline({"mass": ParamSum("mass"), "x": ParamSum("x")}).run(sim).save(db)
+        assert paths(db.results.where()) == [("mass",), ("x",)]
+        with db._engine.begin() as conn:
+            conn.execute(RecipeOutput.__table__.delete().where(RecipeOutput.ordinal == missing))
+        with pytest.raises(ValueError, match="missing its output declarations"):
+            db.results.where()
+        assert set(db.fetch(ref).value) == {"mass", "x"}
+
+
+def test_published_recipe_without_declarations_is_rejected(tmp_path):
+    from pynbodyext.database.models import RecipeOutput
+
+    sim = write_snapshot(tmp_path / "particles")
+    with pe.Database(tmp_path / "db") as db:
+        ParamSum("mass").run(sim).save(db)
+        with db._engine.begin() as conn:
+            conn.execute(RecipeOutput.__table__.delete())
+        with pytest.raises(ValueError, match="missing its output declarations"):
+            db.results.where()
 
 
 def test_frozen_study_keeps_actual_members_after_refresh_and_checks_ownership(tmp_path, monkeypatch):

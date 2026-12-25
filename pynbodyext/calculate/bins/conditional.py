@@ -5,12 +5,11 @@ from __future__ import annotations
 from typing import Any
 
 import numpy as np
-from pynbody import units
-from pynbody.array import SimArray
 
+from pynbodyext.kernels.conditional import normalize_cells
 from pynbodyext.kernels.values import _array, _reject_masked, _unit
 from pynbodyext.util._integers import is_integer
-from pynbodyext.util.arrays import grid_context, increasing_edges as _boundaries, physical_unit, scalar_in_units
+from pynbodyext.util.arrays import grid_context, increasing_edges as _boundaries, physical_unit
 
 from .arrays import BinsArray
 
@@ -63,10 +62,6 @@ def _axis_info(values: Any, axis: int | str, edges: Any) -> tuple[int, np.ndarra
         raise ValueError("Supply one more edge than cells.")
     edge, unit = _physical(edge, edges, values if aliases else edges)
     return i, edge, unit
-
-
-def _divide(a: np.ndarray, b: np.ndarray) -> np.ndarray:
-    return np.divide(a, b, out=np.full_like(a, np.nan, dtype=float), where=b > 0)
 
 
 def conditional_distribution(
@@ -135,19 +130,7 @@ def conditional_distribution(
     i, edge, unit = _axis_info(values, axis, edges)
     if per_dex and edge[0] <= 0:
         raise ValueError("Per-dex densities require positive edges.")
-    widths = np.diff(np.log10(edge) if per_dex else edge)
-    shape = [1] * w.ndim
-    shape[i] = len(widths)
-    total = w.sum(axis=i, keepdims=True)
-    fraction = _divide(w, total)
-    result: dict[str, Any] = {
-        "axis": i,
-        "edges": SimArray(edge.copy(), unit),
-        "per_dex": per_dex,
-        "total": SimArray(total.squeeze(i), wunit),
-        "fraction": SimArray(fraction, "1"),
-        "density": SimArray(fraction / widths.reshape(shape), units.Unit("1") if per_dex else unit**-1),
-    }
+    num = nunit = None
     if numerator is not None:
         num, nunit = _additive(numerator)
         if num.shape != w.shape or np.any((w == 0) & (num != 0)):
@@ -158,22 +141,4 @@ def conditional_distribution(
             and numerator.bins is not getattr(values, "bins", None)
         ):
             raise ValueError("Use numerator and weights from the same bin grid.")
-    for name, step in (("forward", 1), ("reverse", -1)):
-        view = (slice(None),) * i + (slice(None, None, step),)
-        summed = w[view].cumsum(axis=i)[view]
-        result[name + "_sum"] = SimArray(summed, wunit)
-        result[name] = SimArray(_divide(summed, total), "1")
-        if numerator is not None:
-            accumulated = num[view].cumsum(axis=i)[view]
-            result[name + "_numerator"] = SimArray(accumulated, nunit)
-            result[name + "_mean"] = SimArray(_divide(accumulated, summed), nunit / wunit)
-    if threshold is not None:
-        cut = scalar_in_units(threshold, unit, "threshold")
-        match = np.flatnonzero(np.isclose(edge, cut, rtol=1e-12, atol=0))
-        if len(match) != 1:
-            raise ValueError("Threshold must coincide with one unique bin edge.")
-        start = int(match[0])
-        result["threshold"] = SimArray(edge[start], unit)
-        above = np.take(w, np.arange(start, len(widths)), axis=i).sum(axis=i)
-        result["above_fraction"] = SimArray(_divide(above, total.squeeze(i)), "1")
-    return result
+    return normalize_cells(w, wunit, i, edge, unit, per_dex=per_dex, threshold=threshold, num=num, nunit=nunit)

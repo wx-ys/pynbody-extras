@@ -10,14 +10,6 @@ _SPEED = "km s^-1"
 _FREQUENCY = "km s^-1 kpc^-1"
 
 
-def validate_annuli(lo: np.ndarray, hi: np.ndarray) -> None:
-    """Apply identical radial checks to live geometry and detached profiles."""
-    if lo.ndim != 1 or lo.shape != hi.shape or not np.isfinite([lo, hi]).all() or np.any(lo < 0) or np.any(hi <= lo):
-        raise ValueError("Require finite nonnegative radii and positive widths.")
-    if np.any(lo[1:] < hi[:-1]):
-        raise ValueError("Radial bins must be ordered and must not overlap.")
-
-
 def _array(values: Any, unit: str) -> np.ndarray:
     if units.has_unit(values):
         values = values.in_units(unit)

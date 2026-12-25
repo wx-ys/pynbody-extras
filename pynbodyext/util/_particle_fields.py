@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from pynbody import units
 
-from pynbodyext.util.arrays import physical_unit
+from pynbodyext.util.arrays import _box_length, physical_unit
 
 if TYPE_CHECKING:
     from pynbody.array import SimArray
@@ -106,3 +106,77 @@ def gas_volume(sim: SimSnap) -> np.ndarray:
     mass = gas_scalar(sim, "mass", "g")
     density = gas_scalar(sim, "rho", "g cm^-3", positive=True)
     return mass / density
+
+
+def _read(
+    sim: SimSnap,
+    name: str,
+    target: str | None,
+    *,
+    allow_missing: bool = False,
+    readonly: bool = False,
+    borrow_single: bool = False,
+) -> tuple[np.ndarray, Any]:
+    with sim.lazy_derive_off:
+        array = sim[name]
+    raw = np.asarray(array)
+    if raw.shape[:1] != (len(sim),) or raw.dtype.kind not in "iuf":
+        raise ValueError(f"{name} must have one real scalar or array per particle.")
+    source = array.units if units.has_unit(array) else units.Unit("1")
+    if target is None:
+        target = {"mass": "Msol", "rho": "Msol kpc^-3", "vel": "km s^-1", "pos": "kpc"}.get(name)
+    unit = physical_unit(source) if target is None else units.Unit(target)
+    scale = source.ratio(unit, **sim.conversion_context())
+    if readonly:
+        values = _readonly_column(raw, scale, borrow_single=borrow_single)
+    else:
+        values = np.asarray(raw, dtype=float) * scale
+    if not allow_missing and not np.isfinite(values).all():
+        raise ValueError(f"{name} must be finite.")
+    return values, unit
+
+
+def coordinates(sim: SimSnap, box_size: Any) -> tuple[np.ndarray, float]:
+    """Native coordinates for distance comparisons and a conversion to physical kpc."""
+    pos = sim["pos"]
+    scale = pos.units.ratio("kpc", **sim.conversion_context())
+    xyz = np.asarray(pos, dtype=float)
+    if xyz.shape != (len(sim), 3) or not np.isfinite(xyz).all():
+        raise ValueError("Positions must be finite three-vectors.")
+    if box_size is not None:
+        length = _box_length(box_size)
+        xyz = xyz % length
+        # A tiny negative coordinate can round all the way up to the box edge.
+        xyz[xyz == length] = 0
+    return xyz, scale
+
+
+def shell_radii(sim: SimSnap) -> np.ndarray:
+    """Use the exact r field that determines shell membership, in position units."""
+    if not len(sim):
+        return np.empty(0)
+    pos = sim["pos"]
+    radial = sim["r"]
+    radius = gas_scalar(sim, radial, pos.units, role="Radial positions")
+    # Recomputing a float32 norm in float64 can move a boundary particle
+    # into a different shell. Use the norm only to reject unrelated r fields.
+    precision = float(np.finfo(float).eps)
+    for array in (pos, radial):
+        if array.dtype.kind == "f":
+            precision = max(precision, float(np.finfo(array.dtype).eps))
+    expected = np.linalg.norm(np.asarray(pos, dtype=float), axis=1)
+    if not np.allclose(radius, expected, rtol=4 * precision, atol=0):
+        raise ValueError("Spherical shells require r to match the distance computed from particle positions.")
+    return radius
+
+
+def particle_column(sim: SimSnap, name: str) -> Any:
+    """Convert physical units, keeping dimensionless integer targets and companions exact."""
+    from pynbody.array import SimArray
+
+    with sim.lazy_derive_off:
+        column = sim[name]
+    if column.dtype.kind in "iu" and (not units.has_unit(column) or column.units == units.Unit("1")):
+        return column
+    values, unit = _read(sim, name, None, allow_missing=True)
+    return SimArray(values, unit)

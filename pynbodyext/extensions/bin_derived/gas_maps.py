@@ -11,8 +11,8 @@ from pynbody import units
 
 from pynbodyext.calculate.bins import _projection
 from pynbodyext.calculate.bins._measurements import _gas_maps as _maps
-from pynbodyext.calculate.bins._particle_inputs import particle_kernel
-from pynbodyext.calculate.bins.arrays import BinsArray
+from pynbodyext.calculate.bins._particle_inputs import ParticleColumn, particle_kernel
+from pynbodyext.calculate.bins.arrays import BinsArray  # noqa: TC001 - public query annotations
 from pynbodyext.calculate.bins.extensions import BinQuery, _request, derived
 from pynbodyext.calculate.bins.registries import DEFAULT_REGISTRY
 from pynbodyext.calculate.bins.science import query_factory
@@ -22,7 +22,7 @@ from pynbodyext.util.arrays import scalar_in_units
 if TYPE_CHECKING:
     from pynbody.array import SimArray
 
-    from pynbodyext.calculate.bins.result import BinNDResult
+    from pynbodyext.calculate.bins._particle_inputs import ParticleInputs
 
 
 def _query(name: str, **params: Any) -> BinQuery[BinsArray]:
@@ -293,10 +293,10 @@ def column_density(
     )
 
 
-def _field(bins: BinNDResult, data: dict[str, Any], name: str, phase: int | None = None) -> BinsArray:
+def _field(data: dict[str, Any], name: str, phase: int | None = None) -> ParticleColumn:
     provenance = {key: data[key] for key in ("x_axis", "y_axis", "los_axis")}
     value = data[name] if phase is None else data["phase_columns"][..., phase]
-    return BinsArray(bins, value, name=name, provenance=provenance)
+    return ParticleColumn(value, provenance)
 
 
 def _register_projection(name: str) -> None:
@@ -312,7 +312,7 @@ def _register_projection(name: str) -> None:
     )
     @particle_kernel
     def projection(
-        bins: BinNDResult,
+        bins: ParticleInputs,
         *,
         sz: bool = True,
         electron_field: str = "ne",
@@ -320,7 +320,7 @@ def _register_projection(name: str) -> None:
         hydrogen_field: str = "nH",
         xray_coefficient_field: str | None = None,
         emissivity_field: str | None = None,
-    ) -> BinsArray:
+    ) -> ParticleColumn:
         settings = gas_projection(
             sz=sz,
             electron_field=electron_field,
@@ -331,7 +331,7 @@ def _register_projection(name: str) -> None:
         )
         settings._require(name)
         data = bins.queries.group(("gas_projection", settings), lambda: _maps.project_gas(bins.sim, settings, bins))
-        return _field(bins, data, name)
+        return _field(data, name)
 
 
 def _register_column(name: str) -> None:
@@ -347,7 +347,7 @@ def _register_column(name: str) -> None:
     )
     @particle_kernel
     def column(
-        bins: BinNDResult,
+        bins: ParticleInputs,
         *,
         number_field: str | None = None,
         element_field: str | None = None,
@@ -356,7 +356,7 @@ def _register_column(name: str) -> None:
         temperature_cuts: tuple[float, ...] = (),
         temperature_field: str = "temp",
         phase: int | None = None,
-    ) -> BinsArray:
+    ) -> ParticleColumn:
         settings = _Species(
             number_field, element_field, atomic_mass, ion_fraction_field, temperature_cuts, temperature_field
         )
@@ -365,7 +365,7 @@ def _register_column(name: str) -> None:
         ):
             raise ValueError("Select one phase per temperature interval.")
         data = bins.queries.group(("column_density", settings), lambda: _maps.project_columns(bins.sim, settings, bins))
-        return _field(bins, data, name, phase)
+        return _field(data, name, phase)
 
 
 @cache
@@ -386,5 +386,5 @@ def register() -> None:
         particles=("pos",),
     )
     @particle_kernel
-    def area(bins: BinNDResult) -> SimArray:
+    def area(bins: ParticleInputs) -> SimArray:
         return _projection._grid(bins.sim, bins)[0]["pixel_area"]

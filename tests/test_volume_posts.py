@@ -11,14 +11,13 @@ from pynbodyext.calculate import (
     Bin1D,
     Bin2D,
     Bin3D,
-    BoundPost,
+    Post,
     CalculatorBase,
     ImagePlan,
     VolumeData,
     VolumePlan,
     VolumePost,
 )
-from pynbodyext.calculate.bins.volumes import AsVolume
 from pynbodyext.properties import Camera, VoronoiMeasurement
 
 
@@ -42,14 +41,13 @@ def replay(plan):
     return copy
 
 
-def test_legacy_bound_post_and_new_plan(gas):
+def test_volume_plan_is_the_only_volume_conversion(gas):
     x, y, z = axes()
     job = Bin3D(z, x, y)["mass.sum"]
-    original = AsVolume()(job)
-    assert type(original) is BoundPost
-    assert original.operation == "value.as_volume"
+    assert "value.as_volume" not in Post.qualified()
     assert isinstance(job.volume, VolumePlan)
-    np.testing.assert_array_equal(replay(original)(gas)["values"], replay(job.volume)(gas)["values"])
+    assert job.volume.operation == "value.volume_plan"
+    np.testing.assert_array_equal(replay(job.volume)(gas)["values"], job(gas).volume["values"])
 
 
 def test_chain_grid_to_image(gas):

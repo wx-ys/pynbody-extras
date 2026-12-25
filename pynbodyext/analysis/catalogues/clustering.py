@@ -11,9 +11,9 @@ from numpy.typing import ArrayLike
 from pynbody.array import SimArray
 from scipy.spatial import cKDTree
 
-from pynbodyext.calculate.bins._adapters.catalogue import _axis
-from pynbodyext.calculate.bins.axes import BinAxis
 from pynbodyext.kernels.catalogue import _array, _check_dimension, _column_number, _identities, _unit
+from pynbodyext.kernels.catalogue_groups import _axis
+from pynbodyext.kernels.intervals import SampleAxis
 from pynbodyext.util._integers import as_integer
 
 __all__ = ["NeighbourRedFraction", "PeriodicCorrelation", "neighbour_red_fraction", "periodic_correlation"]
@@ -147,7 +147,7 @@ class _Pairs:
     auto: bool
     box: float
     edges: np.ndarray
-    axis: BinAxis
+    axis: SampleAxis
 
     def total(self) -> float:
         # Sum the two sides of each excluded index separately. Subtracting

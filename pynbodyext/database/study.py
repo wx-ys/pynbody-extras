@@ -248,7 +248,7 @@ class Study:
         timeline: Timeline | None = None,
     ) -> Study:
         """Freeze the ordered object references and named calculation signatures with an optional timeline."""
-        database_id = db._study_namespace()
+        database_id = db.database_id
         refs = tuple(_study_row(db, database_id, source)[0] for source in objects)
         columns = []
         bindings = {}

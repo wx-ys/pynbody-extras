@@ -7,14 +7,17 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate.bins._measurements._deposition import deposit_fields, validate_options
+from pynbodyext.calculate.bins._particle_inputs import particle_inputs
 from pynbodyext.calculate.bins.result import BinNDResult
 from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.extensions._shared.parameters import _freeze_points
 from pynbodyext.kernels import sampling
-from pynbodyext.kernels.grids import _points, _read
-from pynbodyext.kernels.neighbourhood import _box_length
+from pynbodyext.kernels.grids import _points
+from pynbodyext.util._particle_fields import _read
+from pynbodyext.util._sph_inputs import particle_supports
+from pynbodyext.util.arrays import _box_length
 
 __all__ = ["ParticleDeposit", "SPHSample"]
 
@@ -103,7 +106,7 @@ class ParticleDeposit(PropertyBase[dict[str, Any]]):
         if not isinstance(bins, BinNDResult) or bins.sim is not sim or bins.model.particle_bin is None:
             raise ValueError("bins must share the same particle view.")
         return deposit_fields(
-            bins,
+            particle_inputs(bins),
             field=params.field,
             method=params.method,
             weight_field=params.weight_field,
@@ -191,7 +194,7 @@ class SPHSample(PropertyBase[dict[str, SimArray]]):
         values, unit = _read(sim, params.field, params.field_units)
         box = None if params.box_size is None else _box_length(params.box_size)
         sampled, norm = sampling._sample_sph(
-            sim, points.reshape(-1, 3), values, params.smooth_field, box, params.normalize
+            particle_supports(sim, params.smooth_field), points.reshape(-1, 3), values, box, params.normalize
         )
         return {
             "values": SimArray(sampled.reshape(points.shape[:-1] + values.shape[1:]), unit),
