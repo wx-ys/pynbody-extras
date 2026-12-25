@@ -10,8 +10,9 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate.bins.statistics import Dispersion, Mean
 from pynbodyext.util import deps
+from pynbodyext.util._particle_fields import _physical, _ratio, _real_scalar, gas_scalar
 
-from ._radial import _enclosed, _physical, _radial_groups, _ratio, _real_scalar, gas_scalar
+from ._radial import _enclosed, _radial_groups
 
 if TYPE_CHECKING:
     from pynbody.snapshot import SimSnap

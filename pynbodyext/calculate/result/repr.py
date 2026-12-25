@@ -33,6 +33,7 @@ from pynbodyext.calculate.display import (
     format_time,
 )
 
+from . import reports
 from .query import ResultQuery
 
 if TYPE_CHECKING:
@@ -348,57 +349,8 @@ class ResultRepr:
         """Render the result's display card as HTML using the active style."""
         return ResultRepr.result_card(result).html()
 
-    # ── Reports ────────────────────────────────────────────────────────────────
-    # The text builders live in ``reports.py``; these keep ``ResultRepr`` the one
-    # presentation entry point ``Result.report_*()`` and callers already use.
-
-    @staticmethod
-    def perf_table(
-        result: Result[Any], *, show_ids: bool = False, max_depth: int | None = None, max_children: int | None = None
-    ) -> str:
-        """Format node timing and memory measurements within the requested tree bounds."""
-        from .reports import perf_table
-
-        return perf_table(result, show_ids=show_ids, max_depth=max_depth, max_children=max_children)
-
-    @staticmethod
-    def cache_section(result: Result[Any], *, max_events: int = 12) -> str:
-        """Combine the saved cache report with a bounded list of recent cache events."""
-        from .reports import cache_section
-
-        return cache_section(result, max_events=max_events)
-
-    @staticmethod
-    def summary(result: Result[Any], *, include_cache_counts: bool = True) -> str:
-        """Format a plain-text run summary with optional cache counts."""
-        from .reports import summary
-
-        return summary(result, include_cache_counts=include_cache_counts)
-
-    @staticmethod
-    def pipeline_report(
-        result: Result[Any],
-        *,
-        include_perf: bool = True,
-        include_trace: bool = False,
-        include_cache: bool = False,
-        include_errors: bool = True,
-        include_execution_tree: bool = False,
-        show_ids: bool = False,
-        max_depth: int | None = None,
-        max_children: int | None = None,
-    ) -> str:
-        """Assemble the requested execution, diagnostic and performance sections of a pipeline report."""
-        from .reports import pipeline_report
-
-        return pipeline_report(
-            result,
-            include_perf=include_perf,
-            include_trace=include_trace,
-            include_cache=include_cache,
-            include_errors=include_errors,
-            include_execution_tree=include_execution_tree,
-            show_ids=show_ids,
-            max_depth=max_depth,
-            max_children=max_children,
-        )
+    # Historical entry points share the text builders and their options.
+    perf_table = staticmethod(reports.perf_table)
+    cache_section = staticmethod(reports.cache_section)
+    summary = staticmethod(reports.summary)
+    pipeline_report = staticmethod(reports.pipeline_report)

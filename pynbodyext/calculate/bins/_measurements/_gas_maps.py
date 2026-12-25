@@ -9,9 +9,8 @@ from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.calculate.bins._projection import _grid
+from pynbodyext.util._particle_fields import gas_scalar
 from pynbodyext.util.arrays import increasing_edges as _boundaries, scalar_in_units as _scalar
-
-from ._radial import gas_scalar
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

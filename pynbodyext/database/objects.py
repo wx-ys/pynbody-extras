@@ -17,6 +17,7 @@ from pynbodyext.orm.models import DataObject, Simulation as SimulationRow, Times
 from ._query_batch import matching_rows
 from .member_models import StagedMemberInput
 from .models import ResultAlias, ResultSummary, SaveOperation
+from .recipe_queries import signature_of
 
 if TYPE_CHECKING:
     from sqlalchemy import Select
@@ -228,11 +229,7 @@ class Results:
                 if signature.hash != alias.calculator_hash:
                     raise ValueError("result alias has a mismatched recipe")
         else:
-            signature = (
-                calculator_or_name
-                if isinstance(calculator_or_name, CalculatorSignature)
-                else calculator_or_name.to_signature()
-            )
+            signature = signature_of(calculator_or_name)
         desc = source._exact_description() if binding is None else binding[1]
         record = db._read_current(desc, signature)
         return None if record is None else db._attach(record.to_result(db._store.codec), desc, signature)

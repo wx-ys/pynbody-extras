@@ -9,10 +9,11 @@ import numpy as np
 from pynbody import units
 from pynbody.array import SimArray
 
+from pynbodyext.util._particle_fields import _ratio, gas_scalar
 from pynbodyext.util.arrays import increasing_edges as _boundaries
 
 from ._groups import register_columns, requests
-from ._measurements._radial import _enclosed, _radial_groups, _ratio, gas_scalar, shell_radii
+from ._measurements._radial import _enclosed, _radial_groups, shell_radii
 from .arrays import BinsArray  # noqa: TC001 - public result annotations
 from .axes import BinAxis
 from .extensions import BinQuery  # noqa: TC001 - public result annotations

@@ -11,8 +11,8 @@ from pynbody.snapshot import SimSnap
 from pynbodyext.calculate import BinNDResult, CalculatorBase, Param, PropertyBase
 from pynbodyext.calculate.bins._measurements._radial import _radial_groups
 from pynbodyext.calculate.bins._measurements._spin import _direction
-from pynbodyext.properties._gas import gas_scalar
 from pynbodyext.util._integers import as_integer
+from pynbodyext.util._particle_fields import gas_scalar
 from pynbodyext.util.deps import _native_symbol
 
 __all__ = ["EllipsoidProfile", "KappaCo"]

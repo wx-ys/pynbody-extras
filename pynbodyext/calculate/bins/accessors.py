@@ -91,8 +91,8 @@ class BinParticlesAccessor:
         if flat.size == 0:
             return self._bins.sim[np.asarray([], dtype=int)]
 
-        bin_data = self._bins._bin_data
-        bin_indptr = self._bins._bin_indptr
+        bin_data = self._bins.model.bin_data
+        bin_indptr = self._bins.model.bin_indptr
         assert bin_data is not None and bin_indptr is not None
         groups = [bin_data[bin_indptr[int(i)] : bin_indptr[int(i) + 1]] for i in flat]
         indices = np.concatenate(groups) if groups else np.asarray([], dtype=int)

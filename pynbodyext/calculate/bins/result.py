@@ -170,8 +170,8 @@ class BinQueriesView(ScienceQueries, Generic[_FieldT]):
         ----------
         query:
             A callable ``(SimSnap) -> scalar`` or a :class:`CalculatorBase`.  The
-            callable receives the particle sub-snapshot for each bin and must return
-            a scalar value.
+            callable receives the particle sub-snapshot for each nonempty bin
+            and returns a scalar or an array of the same shape for each bin.
         name:
             Optional name for the resulting array.
         empty:
@@ -187,7 +187,9 @@ class BinQueriesView(ScienceQueries, Generic[_FieldT]):
         Returns
         -------
         BinsArray
-            The per-bin result, one row/entry per bin.
+            The per-bin result. Compatible units convert to the first reported
+            unit. Masked components become NaN. With vectorized=True the
+            callable supplies its own empty-bin values.
 
         Examples
         --------
@@ -276,7 +278,7 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_Fie
     _extensions: ClassVar[BinExtensionRegistry] = BIN_RESULT_EXTENSIONS
     _model: BinResultModel
     _query_service: BinQueryService
-    _geometry: BinGeometry
+    _local_geometry: BinGeometry | None
     _measure_resolver: BinMeasureResolver
     _subresults: BinSubresultStore
 
@@ -319,29 +321,20 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_Fie
             # and the façade wraps it (bind the owner back-reference here).
             model._owner = self
 
-        # Every façade attribute comes off the model, so the two construction
-        # paths above cannot drift apart when a field is added.
+        # Keep the public attributes. Internal assignment and geometry live on the model.
         self._model = model
         self.sim = model.sim
         self.source_sim = model.source_sim
-        self._axes = model.axes
         self.shape_bins = model.shape_bins
         self.nbins = model.nbins
         self.ndim = model.ndim
-        self._bin_data = model.bin_data
-        self._bin_indptr = model.bin_indptr
-        self._particle_bin = model.particle_bin
-        self._valid_mask = model.valid_mask
-        self._calculator = model.calculator
-        self._scope_signature = model.scope_signature
         self._eager_context: ExecutionContext | None = None
-        self._parent = model.parent.owner if model.parent is not None else None
 
         self._diagnostics = BinsResultEngine()
         self._query_service = BinQueryService(self._model, self, self._diagnostics, extensions=type(self)._extensions)
         self._subresults = BinSubresultStore(self)
-        self._measure_resolver = BinMeasureResolver()
-        self._geometry = BinGeometry(self._model, self._measure_resolver)
+        self._measure_resolver = BinMeasureResolver(None if self.is_root else self._subresults._inherited_measure)
+        self._local_geometry = None
 
         # Subscribe to global measure-type redefinitions (e.g.
         # BinAxis.register_measure_type(..., overwrite=True)) so that
@@ -351,14 +344,28 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_Fie
         subscribe_measure_changes(self)
 
     @property
+    def _geometry_owner(self) -> BinNDResult:
+        if self.is_root or self._measure_resolver._has_overrides:
+            return self
+        return self._subresults._measure_parent()._geometry_owner
+
+    @property
+    def _geometry(self) -> BinGeometry:
+        owner = self._geometry_owner
+        if owner._local_geometry is None:
+            owner._local_geometry = BinGeometry(owner._model, owner._measure_resolver)
+        return owner._local_geometry
+
+    @property
     def root(self) -> BinNDResult:
         """Follow the parent chain to the original grid, returning this grid if already at the root."""
-        return self if self._parent is None else self._parent.root
+        parent = self.parent
+        return self if parent is None else parent.root
 
     @property
     def is_root(self) -> bool:
         """Report whether this result has no parent grid."""
-        return self._parent is None
+        return self.parent is None
 
     @property
     def model(self) -> BinResultModel:
@@ -368,7 +375,7 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_Fie
     @property
     def parent(self) -> BinNDResult | None:
         """The parent result this subresult was derived from, or ``None`` for a root."""
-        return self._parent
+        return self._model.parent.owner if self._model.parent is not None else None
 
     @property
     def total_nbins(self) -> int:
@@ -414,12 +421,12 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_Fie
         >>> bins.axes["r"] is bins.axes[0]
         True
         """
-        return BinAxisAccessor(self._axes, owner=self)
+        return BinAxisAccessor(self._model.axes, owner=self)
 
     @property
     def valid_mask(self) -> np.ndarray:
         """Boolean mask marking particles that were successfully assigned to a bin."""
-        mask = self._valid_mask
+        mask = self._model.valid_mask
         if mask is None:  # pragma: no cover - both construction paths set it
             raise RuntimeError("this binned result has no particle assignment")
         return mask
@@ -592,7 +599,7 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_Fie
         if name in {"center", "width", "min", "max", "edges"} and self.ndim == 1:
             # Convenience shortcuts for 1D results – delegate to the axis object
             return getattr(
-                self._axes[0],
+                self._model.axes[0],
                 {"center": "centers", "width": "widths", "min": "mins", "max": "maxs", "edges": "edges"}[name],
             )
         try:
@@ -661,12 +668,12 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_Fie
     def _set_axis_measure_type(self, alias: str, type_name: str | None) -> None:
         """Assign a registered measure type to an axis *alias* — **per-instance**.
 
-        Only affects this :class:`BinNDResult` and its subresults.  Other
-        instances are **not** affected.  Cached density entries that depend
-        on the axis measure are invalidated for this instance only.
+        Subsets inherit the nearest override for each axis. Changing this
+        selection invalidates its dependent columns and those of its
+        descendants, leaving siblings and parents untouched.
 
         Pass ``type_name=None`` to remove a previously set per-instance
-        override, reverting to the global behaviour for *alias*.
+        override and restore inheritance for *alias*.
 
         For a **global** change use :meth:`BinAxis.register_measure_type`
         with ``overwrite=True``.
@@ -707,7 +714,7 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_Fie
         if n > 0:
             unique = sorted(set(names))
             entr = "y" if n == 1 else "ies"
-            self._calculator.warning(
+            self._model.calculator.warning(
                 f"Per-instance measure type for axis {alias!r} changed to "
                 f"{type_name!r}. Cleared {n} cached entr{entr}: "
                 f"{', '.join(unique)}."
@@ -719,22 +726,19 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_Fie
 
         The measure of an axis names what a bin's weight is (a shell volume, an
         annulus, the bin width), so a cached density computed under one measure is
-        wrong under another.  Called when the global measure-type table is
-        redefined and when a per-instance override changes; the two used to walk
-        the sub-results separately.
+        wrong under another. This walk handles a per-instance override.
+        Global changes notify each live result directly.
         """
-        count, names = self._query_service.invalidate_measure_dependent_cache()
-        self._invalidate_sph()
-        for sub in self._subresults.values():
-            sub_count, sub_names = sub._query_service.invalidate_measure_dependent_cache()
-            sub._invalidate_sph()
+        count, names = self._invalidate_local_measure()
+        for sub in self._subresults._descendants():
+            sub_count, sub_names = sub._invalidate_local_measure()
             count += sub_count
             names.extend(sub_names)
         return count, names
 
-    def _invalidate_sph(self) -> None:
-        for view in self.__dict__.get("_sph_render_views", {}).values():
-            view.invalidate()
+    def _invalidate_local_measure(self) -> tuple[int, list[str]]:
+        self._invalidate_sph()
+        return self._query_service.invalidate_measure_dependent_cache()
 
     def _invalidate_extension_caches(self) -> None:
         self._query_service.clear()
@@ -743,10 +747,9 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_Fie
     def _on_axis_measure_change(self, alias: str, type_name: str) -> tuple[int, list[str]]:
         """Called by the global subscriber mechanism when a measure type is redefined.
 
-        Invalidates measure-dependent cache entries on this instance and all
-        subresults.  Returns ``(count, cleared_names)``.
+        Every live result is already subscribed individually.
         """
-        return self._invalidate_measure_dependent_caches()
+        return self._invalidate_local_measure()
 
     @classmethod
     def register_transform(
@@ -857,7 +860,7 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_Fie
 
     def __repr__(self) -> str:
         parent_flag = "root" if self.is_root else "sub"
-        aliases = ",".join(axis.alias for axis in self._axes)
+        aliases = ",".join(axis.alias for axis in self._model.axes)
         return f"<{type(self).__name__} type={parent_flag} ndim={self.ndim} shape={self.shape_bins} axes={aliases} nsubs={self.nsubs} ncache={self.cache.total_cached}>"
 
 

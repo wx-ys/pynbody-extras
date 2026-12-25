@@ -9,8 +9,7 @@ from pynbody.snapshot import SimSnap
 from pynbodyext.calculate import CalcRuntime, Param, PropertyBase
 from pynbodyext.calculate.bins.formation import _check_names, _population
 from pynbodyext.properties._axes import _resolve_sequence, freeze_axis, stellar_axis
-from pynbodyext.properties._gas import gas_scalar
-from pynbodyext.util._particle_fields import _ratio
+from pynbodyext.util._particle_fields import _ratio, gas_scalar
 
 from .abundance import _ATOMIC_MASSES
 

@@ -9,9 +9,9 @@ import numpy as np
 from pynbody.array import SimArray
 
 from pynbodyext.util._integers import check_integer
+from pynbodyext.util._particle_fields import _physical, _real_scalar, gas_scalar
 
 from ._dynamics import _FREQUENCY, _SPEED, _geometry, _total, validate_annuli
-from ._radial import _physical, _real_scalar, gas_scalar
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

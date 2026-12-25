@@ -8,8 +8,8 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import Param, PostprocessorBase, PropertyBase
-from pynbodyext.properties._gas import gas_scalar
 from pynbodyext.util._integers import check_integer
+from pynbodyext.util._particle_fields import gas_scalar
 
 __all__ = ["GasSpecies", "GasSpeciesField"]
 

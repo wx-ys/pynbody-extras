@@ -37,7 +37,7 @@ from pynbodyext.calculate.display import (
     display_value,
 )
 from pynbodyext.calculate.nodes._tree import render_tree
-from pynbodyext.calculate.nodes.parameter_state import parameters_changed, update_parameter
+from pynbodyext.calculate.nodes.parameter_state import _checked_graph, update_parameter
 from pynbodyext.calculate.params import (
     DynamicParamSpec,
     RuntimeValueResolver,
@@ -205,10 +205,17 @@ class _CalculatorSignatureMixin(_CalculatorContract):
 
         return from_key(key)
 
-    def _validate_recipe(self) -> None:
+    def _validate_recipe(self) -> tuple[int, bool]:
         """Validate live constructor fields before looking up any shared or stored result."""
-        if parameters_changed(self, require_portable=False):
+        graph = _checked_graph(self, require_portable=False)
+        if graph is None:
             raise ValueError("Calculator parameters have changed since construction. Build a new calculator.")
+        return graph
+
+    def _checked_signature(self) -> CalculatorSignature:
+        """Get a lookup key from a live recipe. Saved signatures are already historical facts."""
+        self._validate_recipe()
+        return self.to_signature()
 
     def to_signature(self, *, inline_array_bytes: int = 128) -> CalculatorSignature:
         """Return a structured signature that can reconstruct this calculator when possible."""
@@ -727,10 +734,8 @@ class _CalculatorRunMixin(_CalculatorContract, Generic[TRaw, TPublic]):
         :meth:`~pynbodyext.calculate.runtime.engine.EvalEngine.run_light`
         path for each invocation.
 
-        This avoids the per-call overhead of ``uuid.uuid4()``,
-        ``_estimate_total_nodes``, ``_assemble_result``, and duplicate
-        ``to_signature()`` calls, giving a **~4–10×** speedup over calling
-        ``__call__`` or ``run()`` in a tight loop.
+        Each call checks live parameters and starts with a fresh cache.
+        The caller reuses the signature and skips full result assembly.
 
         Example::
 
@@ -752,9 +757,8 @@ class _CalculatorRunMixin(_CalculatorContract, Generic[TRaw, TPublic]):
 
         opts = self._resolve_run_options(options, **overrides)
         engine = EvalEngine()
-        node_sig = self.signature()
-        structured_sig = self.to_signature()
-        yield _BatchCaller(cast("CalculatorBase[Any, TPublic]", self), engine, opts, node_sig, structured_sig)
+        node_sig = self.to_signature().cache_key()
+        yield _BatchCaller(cast("CalculatorBase[Any, TPublic]", self), engine, opts, node_sig)
 
     def _in_sim_units(
         self,

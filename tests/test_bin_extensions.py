@@ -20,6 +20,23 @@ def particles():
     return sim
 
 
+def test_grid_uses_one_model_and_retains_direct_query_methods():
+    grid = Bin1D("x", edges=[0, 1, 2])(particles())
+    child = grid[grid.sim["mass"] > 2]
+    assert child.parent is child.root is grid
+    assert child.model.owner is child and child.model.parent is grid.model
+    np.testing.assert_array_equal(child.particles_at_bin[0]["mass"], [3.0])
+    assert not set(vars(child)).intersection(
+        {"_axes", "_bin_data", "_bin_indptr", "_particle_bin", "_valid_mask", "_calculator", "_scope_signature"}
+    )
+    service = child._query_service
+    direct = service.compute_query("count", scope="particles")
+    np.testing.assert_array_equal(direct, child["count"])
+    np.testing.assert_array_equal(service.wrap([1, 1], name="example"), direct)
+    assert service.weight_cache_token("mass") == "mass"
+    assert service.callable_cache_token(len) != service.callable_cache_token(sum)
+
+
 def test_default_registry_matches_dispatch_and_isolated_registry_does_not_leak():
     @Bin1D.derived("double_count_probe")
     def double_count(b):

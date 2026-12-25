@@ -33,7 +33,7 @@ from pynbodyext.calculate import (
     VoronoiData,
     view,
 )
-from pynbodyext.calculate.bins._viz_arrays import column, unwrapped
+from pynbodyext.calculate.bins._viz_arrays import column
 from pynbodyext.calculate.bins.volumes import VoronoiResample, VoronoiResampleFields, _sampled_fields
 from pynbodyext.imaging.image import ImageData
 from pynbodyext.imaging.volume import (
@@ -168,26 +168,13 @@ def _array_image(
     shape = np.shape(value)
     if len(shape) != 2:
         raise ValueError("An image requires a two-dimensional scalar array.")
-    data, label = column(value, units, mask, shape, physical=False)
+    context = dict(geometry.pop("conversion_context", {}))
+    data, label = column(value, units, mask, shape, physical=False, context=context)
     if edges is not None:
         if len(edges) != 2 or "x_edges" in geometry or "y_edges" in geometry:
             raise ValueError("Supply exactly two edge vectors in array-axis order.")
         geometry.update({f"{axis}_edges": edge for axis, edge in zip(axes, edges, strict=True)})
-    for axis in "xy":
-        key = f"{axis}_edges"
-        if key in geometry:
-            if np.ma.is_masked(geometry[key]):
-                raise ValueError("Image edges cannot be masked.")
-            boundary = unwrapped(geometry[key])
-            if hasattr(boundary, "units"):
-                unit = geometry.setdefault(f"{axis}_units", boundary.units)
-                if unit != boundary.units:
-                    boundary = boundary.in_units(unit)
-            geometry[key] = np.array(boundary, copy=True)
-    raw = unwrapped(value)
-    if hasattr(raw, "conversion_context"):
-        geometry.setdefault("conversion_context", raw.conversion_context())
-    return ImageData(data.T if axes[0] == "x" else data, units=label, **geometry)
+    return ImageData(data.T if axes[0] == "x" else data, units=label, conversion_context=context, **geometry)
 
 
 def image(source: Any, *, key: Any = None, **options: Any) -> ImageData | ImagePlan:

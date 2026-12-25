@@ -179,10 +179,11 @@ def _effective_identity(sim: Any, provider: SimIdentityProvider) -> SimIdentity:
     return signature
 
 
-def _pinned_provider(source: Any, signature: SimIdentity, provider: SimIdentityProvider) -> SimIdentityProvider:
+def _pinned_provider(
+    source: Any, signature: SimIdentity, provider: SimIdentityProvider, *, root_signature: SimIdentity | None = None
+) -> SimIdentityProvider:
     """Keep an input and its root at the same revision throughout a run or sample row."""
     root = getattr(source, "ancestor", source)
-    root_signature: SimIdentity | None = None
 
     def pinned(sim: Any) -> SimIdentity:
         nonlocal root_signature

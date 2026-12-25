@@ -11,9 +11,10 @@ from pynbody.sph.kernels import CubicSplineKernel
 from scipy.spatial import cKDTree
 
 from pynbodyext.calculate import PostprocessorBase, PropertyBase
-from pynbodyext.properties._gas import gas_scalar, gas_volume
+from pynbodyext.properties._gas import gas_volume
 from pynbodyext.properties._neighbourhood import coordinates, minimum_image
 from pynbodyext.properties.fields import _read, sample_grid
+from pynbodyext.util._particle_fields import gas_scalar
 from pynbodyext.util.arrays import scalar_in_units as _scalar
 
 from .grid_rays import _freeze, _point, _prepare

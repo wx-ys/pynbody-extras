@@ -347,7 +347,7 @@ class _BatchCaller(Generic[TPublic]):
     cost (``ExecutionContext`` creation + actual ``execute()`` work).
     """
 
-    __slots__ = ("_node", "_engine", "_options", "_node_sig", "_structured_sig")
+    __slots__ = ("_node", "_engine", "_options", "_node_sig")
 
     def __init__(
         self,
@@ -355,13 +355,11 @@ class _BatchCaller(Generic[TPublic]):
         engine: EvalEngine,
         options: RunOptions,
         node_sig: tuple[Any, ...],
-        structured_sig: Any,
     ) -> None:
         self._node = node
         self._engine = engine
         self._options = options
         self._node_sig = node_sig
-        self._structured_sig = structured_sig
 
     def __call__(self, sim: Any) -> TPublic:
         """Evaluate the node on *sim* using the lightweight engine path."""
@@ -370,7 +368,6 @@ class _BatchCaller(Generic[TPublic]):
             sim,
             self._options,
             _precomputed_node_sig=self._node_sig,
-            _precomputed_structured_sig=self._structured_sig,
         )
 
 

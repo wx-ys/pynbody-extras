@@ -11,7 +11,7 @@ from pynbody.snapshot import SimSnap
 from pynbodyext.calculate import CalcRuntime, Param, PropertyBase
 from pynbodyext.calculate.bins.photometry import bands, validate
 from pynbodyext.properties._axes import _resolve_sequence, freeze_axis, stellar_axis
-from pynbodyext.properties._gas import gas_scalar
+from pynbodyext.util._particle_fields import gas_scalar
 
 __all__ = ["StellarPhotometry", "isophote_shape"]
 

@@ -76,6 +76,20 @@ previous version cached a partial result under a complete file's path, rerun
 the affected measurements on the complete snapshot with `mode="refresh"`
 for Database or `reuse=False` for a result store.
 
+## Change a measurement
+
+Create a new calculator when changing a field, filter or other signed parameter.
+For example, use `SampleTable({"M": ParamSum("mass"), "X": ParamSum("x")})`.
+The two columns have independent units. Editing a calculator in place can leave
+its original key attached to a different measurement. Live lookups reject that
+change, even on a cache hit. This also applies to nested dependencies.
+
+For historical comparisons, keep the original `calc.to_signature()` before
+making changes. You can register that signature with `SignatureCatalog.add`
+and read a previously pinned result. If you suspect an old column or cached
+result was misidentified, rebuild the recipe and recompute on the same input.
+The [runtime guide](runtime/README.md) explains how to force a refresh.
+
 ## From recipe to result
 
 - [nodes](nodes/) defines calculators and composition rules. [params/fields.py](params/fields.py) declares parameters and [params/resolution.py](params/resolution.py) resolves their dependencies.

@@ -152,11 +152,12 @@ def execute(
     provider: SimIdentityProvider | None = None,
     store: ResultStore | None = None,
     reuse: bool = True,
+    _saved_input: SavedInput | None = None,
 ) -> Result[TPublic]:
     """Capture the input before execution and keep the facts needed for a deferred save."""
     catalogue = getattr(sim, "_halo_catalogue", None)
     catalogue_link = None if catalogue is None else (weakref.ref(catalogue), getattr(sim, "_halo_number", None))
-    captured = try_capture_input(sim, provider or id_based_sim_identity)
+    captured = _saved_input if _saved_input is not None else try_capture_input(sim, provider or id_based_sim_identity)
     engine = EvalEngine(sim_identity=provider) if provider is not None else EvalEngine()
     result = engine.run(calculator, sim, options, store=store, reuse=reuse, _saved_input=captured)
     result._save_catalogue = catalogue_link
@@ -236,9 +237,10 @@ class EvalEngine:
         provider, and the calculator identity is the content-addressed root
         signature.
         """
-        node._validate_recipe()
         opts = options or RunOptions()
         sim_signature = _saved_input.signature if _saved_input is not None else self.make_sim_signature(sim)
+        # A user identity provider can run code before the first store lookup.
+        estimated_total_nodes, _ = node._validate_recipe()
 
         store_refusal: str | None = None
         if store is not None:
@@ -250,7 +252,6 @@ class EvalEngine:
                     return hit
 
         started = time.perf_counter()
-        estimated_total_nodes = self._estimate_total_nodes(node)
 
         ctx = ExecutionContext(
             sim=sim, sim_signature=sim_signature, run_id=str(uuid.uuid4()), options=opts, engine=self
@@ -300,6 +301,9 @@ class EvalEngine:
             )
             ctx.log("debug", f"run end: {run_label} status={status}")
 
+        # Custom progress hooks can run between lookup and publication.
+        if opts.progress is not None and not isinstance(opts.progress, (bool, str)):
+            node._validate_recipe()
         result = self._assemble_result(node=node, ctx=ctx, root=root, run_label=run_label, started=started)
 
         if store is not None and not result.errors:
@@ -353,7 +357,7 @@ class EvalEngine:
 
         - uses an empty ``sim_signature`` and ``run_id`` to avoid ``uuid.uuid4()``
           and ``make_sim_signature`` overhead,
-        - skips ``_estimate_total_nodes``, ``on_run_start``, and ``on_run_end``,
+        - skips ``on_run_start`` and ``on_run_end``,
         - uses :meth:`_evaluate_light` which avoids calling ``node.to_signature()``
           when pre-computed values are supplied,
         - skips ``_assemble_result`` and all report/diagnostics collection.
@@ -368,10 +372,10 @@ class EvalEngine:
         is applied to many sub-snapshots.  Use :meth:`CalculatorBase.batch` to
         obtain a caller that pre-computes the node signature once.
         """
-        node._validate_recipe()
+        _, has_children = node._validate_recipe()
         # Per-bin calls have independent caches and node names, but can mutate
         # the same particles as an enclosing Pipeline.
-        if _pipeline_parent is None and not node.dependencies():
+        if _pipeline_parent is None and not has_children:
             return self._run_minimal(node, sim, options)
 
         # Full light path: nested-calculator Param deps, etc.
@@ -384,13 +388,10 @@ class EvalEngine:
             work = replace(work, pipeline_managed=True, transform_owner=owner)
         try:
             with owner.lifetime(ctx, node) if owner is not None else nullcontext():
-                root = self._evaluate_light(
-                    node,
-                    ctx,
-                    work,
-                    node_sig=_precomputed_node_sig if _precomputed_node_sig is not None else node.signature(),
-                    structured_sig=_precomputed_structured_sig,
-                )
+                node_sig = _precomputed_node_sig
+                if _precomputed_structured_sig is not None:
+                    node_sig = _precomputed_structured_sig.cache_key()
+                root = self._evaluate_light(node, ctx, work, node_sig=node.signature() if node_sig is None else node_sig)
         except Exception:
             if _pipeline_parent is not None and ctx.pipeline_frame_failed:
                 _pipeline_parent.pipeline_frame_failed = True
@@ -433,42 +434,17 @@ class EvalEngine:
         work: NodeInput,
         *,
         node_sig: tuple[Any, ...],
-        structured_sig: Any | None,
     ) -> ResultNode:
-        """Like :meth:`evaluate` but uses pre-computed signatures.
-
-        Skips ``node.to_signature()`` / ``node.signature()`` calls (saves ~2
-        serialisation round-trips per invocation).  Also uses
-        :meth:`_execute_node_body_light` which bypasses ``node_scope``
-        (skips per-node progress events and log-event appends).
-
-        Dependencies of *node* (e.g. scope filter/transform or child nodes) are
-        still evaluated through the normal :meth:`evaluate` path so that
-        filters and transforms work correctly.
-        """
-        cache_key = (ctx.sim_signature, work.cache_token, node_sig, work.pipeline_managed)
+        """Evaluate a fresh root. Its dependencies use normal evaluation and cache sharing."""
         stack_key = (id(node), work.cache_token)
 
         if stack_key in ctx._evaluation_stack:
             raise CycleError(f"Cycle detected while evaluating {node.log_label!r}")
 
-        # Cache check (only when cache is enabled in options)
-        if ctx.cache.enabled:
-            cached_runtime = ctx.cache.get(cache_key)
-            if cached_runtime is not None:
-                return ctx.nodes.registry[cached_runtime.node_id]
-
-        # Build a ResultNode using the pre-computed or lightly-computed signature
-        sig_tuple = node_sig
-        if structured_sig is not None:
-            display_sig = structured_sig.cache_key()
-        else:
-            display_sig = sig_tuple
-
         node_result = ResultNode(
             node_id=ctx.new_node_id(),
             kind=node.kind,
-            signature=display_sig,
+            signature=node_sig,
             name=node.name,
             display_name=node.log_label,
             class_info=NodeClassInfo(
@@ -677,26 +653,6 @@ class EvalEngine:
             cache_policy=cache_policy,
             structured_signature=compiled_signature,
         )
-
-    def _estimate_total_nodes(self, node: CalculatorBase[Any, Any]) -> int | None:
-        """Best-effort static estimate of unique nodes in the dependency DAG."""
-        seen: set[int] = set()
-
-        def visit(current: CalculatorBase[Any, Any]) -> int:
-            key = id(current)
-            if key in seen:
-                return 0
-            seen.add(key)
-
-            total = 1
-            for child in current.dependencies():
-                total += visit(child)
-            return total
-
-        try:
-            return visit(node)
-        except Exception:
-            return None
 
     def _semantic_calculator_class_path(self, payload: Any) -> str | None:
         current = payload

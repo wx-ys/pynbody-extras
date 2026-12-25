@@ -10,9 +10,8 @@ from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate.bins._projection import _grid
 from pynbodyext.calculate.bins.statistics import Dispersion, Mean
+from pynbodyext.util._particle_fields import gas_scalar, scalar_weights
 from pynbodyext.util.arrays import increasing_edges as _boundaries
-
-from ._radial import gas_scalar, scalar_weights
 
 if TYPE_CHECKING:
     from pynbodyext.calculate.bins.result import BinNDResult

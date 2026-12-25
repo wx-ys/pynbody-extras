@@ -7,15 +7,10 @@ import numpy as np
 from pynbody import units
 from pynbody.array import SimArray
 
-from pynbodyext.util.arrays import physical_unit
+from pynbodyext.util.arrays import array_unit_context, array_unit_source, physical_unit
 from pynbodyext.util.rays import _geometry
 
 from ._volume_ops import _volume_kernel
-
-
-def unwrapped(value: Any) -> Any:
-    """Recover the SimArray and its conversion context inside a MaskedArray."""
-    return value.data if np.ma.isMaskedArray(value) and not units.has_unit(value) else value
 
 
 def _native_array(data: np.ndarray, mask: np.ndarray | None, scale: float) -> np.ndarray | None:
@@ -31,14 +26,23 @@ def detached_values(data: np.ndarray, mask: np.ndarray | None, scale: float) -> 
         return data.copy(order="C")
     result = _native_array(data, mask, scale)
     if result is None:
-        result = np.multiply(data, scale, dtype=float, order="C")
+        with np.errstate(over="ignore"):
+            result = np.multiply(data, scale, dtype=float, order="C")
         if mask is not None:
             result[mask] = np.nan
+    # Both paths apply the mask before checking for newly infinite measurements.
+    if scale > 1:
+        infinite = np.isinf(result)
+        if infinite.any() and np.isfinite(data[infinite]).any():
+            raise ValueError("Unit conversion would overflow finite array values.")
     return result
 
 
-def column(value: Any, unit: Any, mask: Any, shape: tuple[int, ...], *, physical: bool) -> tuple[np.ndarray, Any]:
-    """Detach a column, retaining an image label or resolving physical volume units."""
+def column(
+    value: Any, unit: Any, mask: Any, shape: tuple[int, ...], *, physical: bool, context: dict[str, float]
+) -> tuple[np.ndarray, Any]:
+    """Detach a column and preserve the original context for image measurements."""
+    raw = array_unit_context(value, context)
     data = np.asarray(value)
     if data.shape != shape or data.dtype.kind not in "iuf" or data.size == 0:
         raise ValueError(f"Expected a nonempty real scalar array of shape {shape}.")
@@ -52,7 +56,6 @@ def column(value: Any, unit: Any, mask: Any, shape: tuple[int, ...], *, physical
         hidden = np.ma.getmaskarray(value)
         mask = hidden if mask is None else hidden | mask
 
-    raw = unwrapped(value)
     scale = 1.0
     if units.has_unit(raw) or physical:
         target = units.Unit(unit) if isinstance(unit, str) else unit
@@ -62,7 +65,6 @@ def column(value: Any, unit: Any, mask: Any, shape: tuple[int, ...], *, physical
             raise ValueError("Supply a pynbody unit or a unit string.")
         source = raw.units if units.has_unit(raw) else target
         unit = physical_unit(target) if physical else target
-        context = raw.conversion_context() if hasattr(raw, "conversion_context") else {}
         scale = source.ratio(unit, **context)
     return detached_values(data, mask, scale), unit
 
@@ -76,7 +78,12 @@ def cartesian_arrays(
     edges = tuple(edges)
     if any(np.ma.is_masked(e) for e in edges):
         raise ValueError("Grid edges cannot be masked.")
-    spec = {"axes": axes, "edges": tuple(unwrapped(e) for e in edges), "include_rightmost": flags, "periodic": periodic}
+    spec = {
+        "axes": axes,
+        "edges": tuple(array_unit_source(e) for e in edges),
+        "include_rightmost": flags,
+        "periodic": periodic,
+    }
     names, bounds, right, repeat = _geometry(spec)
     fields = values if isinstance(values, Mapping) else {"values": values}
     if not fields or any(not isinstance(k, str) or not k.isidentifier() or k in spec for k in fields):
@@ -94,6 +101,6 @@ def cartesian_arrays(
     for name, field in fields.items():
         target = unit.get(name) if isinstance(unit, Mapping) else unit
         hidden = mask.get(name) if isinstance(mask, Mapping) else mask
-        array, label = column(field, target, hidden, shape, physical=True)
+        array, label = column(field, target, hidden, shape, physical=True, context={})
         result[name] = SimArray(array, label, copy=False)
     return result

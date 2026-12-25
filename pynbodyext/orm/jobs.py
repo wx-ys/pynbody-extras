@@ -108,7 +108,7 @@ class JobSpec:
         if not isinstance(calculator, CalculatorBase):
             raise TypeError("job recipe must be a CalculatorBase")
         check_default_options(calculator)
-        return cls(calculator.to_signature().to_json(full=True), input_id, store_name, location_id, reuse)
+        return cls(calculator._checked_signature().to_json(full=True), input_id, store_name, location_id, reuse)
 
     def to_json(self) -> str:
         """Serialize only the six recipe/address fields; no runtime bindings."""

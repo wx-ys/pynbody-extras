@@ -11,8 +11,9 @@ import numpy as np
 from pynbodyext.calculate import Observation
 from pynbodyext.imaging.image import ImageData, RGBImage
 from pynbodyext.imaging.registration import check_edges, factor
-from pynbodyext.plot.panels import PanelGrid as ImageGrid, Partition, draw, partition as draw_partition
-from pynbodyext.plot.panels.layout import select_fields
+from pynbodyext.plot.panels import PanelGrid as ImageGrid, Partition
+from pynbodyext.plot.panels.layout import _draw_selected, _PanelFactory, select_fields
+from pynbodyext.plot.panels.partition import _partition_selected
 from pynbodyext.util.camera import Camera
 
 from .diagnostics import RayProfile, ray_profile
@@ -44,14 +45,14 @@ def _window_edges(window: TileWindow) -> tuple[np.ndarray, np.ndarray]:
 
 def _maps(
     source: _Maps, fields: Sequence[str] | Mapping[str, str] | None, camera: Camera | None
-) -> tuple[dict[str, ImageData | RGBImage], dict[str, str], Camera | None]:
-    images: dict[str, ImageData | RGBImage]
+) -> tuple[Mapping[str, ImageData | RGBImage], dict[str, str], _PanelFactory[Panel]]:
+    images: Mapping[str, ImageData | RGBImage]
     if isinstance(source, (Observation, TileWindow)):
         registered = Camera.from_dict(source.camera) if isinstance(source, Observation) else source.camera
         if camera is not None and camera.to_dict() != registered.to_dict():
             raise ValueError("The requested camera differs from the recorded observation camera.")
         camera = registered
-        images = dict(detector_images(source))
+        images = detector_images(source)
         if fields is None and source.images:
             fields = tuple(source.images)
     elif isinstance(source, Mapping):
@@ -59,12 +60,20 @@ def _maps(
     else:
         raise TypeError("Supply a measured Observation, TileWindow or named mapping of ImageData or RGBImage.")
     selected = select_fields(images, fields)
+    names = dict.fromkeys(selected.values())
     if camera is not None:
         x, y = camera.edges
         edges = _window_edges(source) if isinstance(source, TileWindow) else (x, y)
-        for name in selected.values():
+        for name in names:
             check_edges(images[name], edges, (x.units, y.units))
-    return images, selected, camera
+    definitions = {name: definition(source, name) for name in names} if isinstance(source, Observation) else {}
+
+    def panel(
+        ax: Any, artist: Any, image: ImageData | RGBImage, field: str, layers: Mapping[str, ImageData | RGBImage]
+    ) -> Panel:
+        return Panel(ax, artist, image, field, layers, camera=camera, _definition=definitions.get(field))
+
+    return images, selected, panel
 
 
 def partition(
@@ -141,15 +150,10 @@ def partition(
     >>> p = viz.partition({"a": a, "b": a}, regions=["ab", "aa"])
     >>> assert p["a"].ax is p["b"].ax
     """
-    images, selection, camera = _maps(source, fields, camera)
-    definitions = (
-        {key: definition(source, name) for key, name in selection.items()} if isinstance(source, Observation) else {}
-    )
-    view = draw_partition(
-        images,
+    return _partition_selected(
+        *_maps(source, fields, camera),
         regions=regions,
         labels=labels,
-        fields=selection,
         ax=ax,
         figsize=figsize,
         style=style,
@@ -158,20 +162,6 @@ def partition(
         scale_groups=scale_groups,
         unit=unit,
         units=units,
-    )
-    return Partition(
-        {
-            key: Panel(
-                view.ax,
-                view[key].artist,
-                view[key].image,
-                name,
-                images,
-                camera=camera,
-                _definition=definitions.get(key),
-            )
-            for key, name in selection.items()
-        }
     )
 
 
@@ -454,13 +444,8 @@ def panels(
     >>> p = viz.panels(obs, fields=["column"])
     >>> assert p["column"].image.data.shape == (2, 3)
     """
-    images, selection, camera = _maps(source, fields, camera)
-    definitions = (
-        {k: definition(source, field) for k, field in selection.items()} if isinstance(source, Observation) else {}
-    )
-    grid = draw(
-        images,
-        fields=selection,
+    figure, drawn, bars = _draw_selected(
+        *_maps(source, fields, camera),
         ncols=ncols,
         figsize=figsize,
         axes=axes,
@@ -475,8 +460,4 @@ def panels(
         units=units,
         colorbar=colorbar,
     )
-    drawn = {
-        k: Panel(p.ax, p.artist, p.image, p.field, images, camera=camera, _definition=definitions.get(k))
-        for k, p in grid._panels.items()
-    }
-    return PanelGrid(grid.figure, drawn, grid.colorbars, source if isinstance(source, TileWindow) else None)
+    return PanelGrid(figure, drawn, bars, source if isinstance(source, TileWindow) else None)

@@ -23,6 +23,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Load, Session, contains_eager, joinedload, sessionmaker
 
 from pynbodyext.calculate.result.signature import CalculatorSignature
+from pynbodyext.calculate.runtime.sim_identity import _effective_identity, _is_file_name, _pinned_provider
 from pynbodyext.calculate.store import RESULT_STORE_SCHEMA, RecordRef, ResultStore
 from pynbodyext.calculate.store.identity import sim_identity_key
 from pynbodyext.sql import backend_for
@@ -763,7 +764,7 @@ class AnalysisRepository:
         backend = self._store(store_name)
         selection, spec = self._read_selection(selection_id)
         request = self._prepare_load(selection.root_input_id, location_id)
-        recipe = self.register_recipe(calculator.to_signature())
+        recipe = self.register_recipe(calculator._checked_signature())
         run = self.begin_run(
             selection.view_input_id,
             recipe.hash,
@@ -833,7 +834,7 @@ class AnalysisRepository:
         metadata = validate_execution_metadata(execution_metadata)
         backend = self._store(store_name)
         request = self._prepare_load(input_id, location_id)
-        recipe = self.register_recipe(calculator.to_signature())
+        recipe = self.register_recipe(calculator._checked_signature())
         run = self.begin_run(
             input_id, recipe.hash, store_name=store_name, input_location_id=request[1].id, execution_metadata=metadata
         )
@@ -998,16 +999,18 @@ class AnalysisRepository:
             raise ValueError("stored recipe metadata is inconsistent")
         return signature
 
-    def _validate_ref(self, run: Run, ref: RecordRef) -> ResultStore:
+    def _ref_store(self, run: Run, ref: RecordRef) -> ResultStore:
+        """Check the association before a single existence test or payload read."""
         if ref.version_id is None:
             raise ValueError("ORM result associations require a pinned version")
         signature = self._validate_run_metadata(run)
         if ref.cache_key != RecordRef(signature, run.recipe_hash).cache_key:
             raise ValueError("result reference does not match run input/recipe")
-        backend = self._store(run.store_name)
-        if ref not in backend:  # metadata/identity validation, no value decode
+        return self._store(run.store_name)
+
+    def _validate_ref(self, run: Run, ref: RecordRef) -> None:
+        if ref not in self._ref_store(run, ref):  # metadata/identity validation, no value decode
             raise KeyError(f"missing saved version {ref.version_id!r}")
-        return backend
 
     def finish_run(
         self,
@@ -1083,19 +1086,21 @@ class AnalysisRepository:
         """
         metadata = validate_execution_metadata(execution_metadata)
         backend = self._store(store_name)
-        signature = tuple(sim_identity(sim))
+        measurement = calculator._checked_signature()
+        signature = _effective_identity(sim, sim_identity)
         ancestor = getattr(sim, "ancestor", sim)
-        filename = getattr(ancestor, "filename", None)
-        location = None
-        if filename:
-            path = os.fspath(filename)
-            if not (path.startswith("<") and path.endswith(">")):
-                location = os.path.abspath(path)
+        filename: Any = getattr(ancestor, "filename", None)
+        location = os.path.abspath(os.fspath(filename)) if _is_file_name(filename) else None
         data = self.register_input(signature, location=location)
-        recipe = self.register_recipe(calculator.to_signature())
+        recipe = self.register_recipe(measurement)
         run = self.begin_run(data.id, recipe.hash, store_name=store_name, execution_metadata=metadata)
+        # The registered parent is already pinned, including for nested views.
+        parent = run.input.parent
+        provider = _pinned_provider(
+            sim, signature, sim_identity, root_signature=parent.signature if parent is not None else None
+        )
         return self._execute_run(
-            run, lambda: calculator.run(sim, store=backend, sim_identity=sim_identity, reuse=reuse, options=options)
+            run, lambda: calculator.run(sim, store=backend, sim_identity=provider, reuse=reuse, options=options)
         )
 
     def _execute_run(self, run: Run, execute: Callable[[], Result]) -> RecordedRun:
@@ -1137,7 +1142,7 @@ class AnalysisRepository:
         """Validate and fetch the pinned result linked to a successful run."""
         run = self.get_run(run_id)
         ref = self._link_ref(run)
-        return self._validate_ref(run, ref).fetch(ref)
+        return self._ref_store(run, ref).fetch(ref)
 
     def audit(self) -> list[AssociationIssue]:
         """Inspect associations without decoding values or mutating either store."""

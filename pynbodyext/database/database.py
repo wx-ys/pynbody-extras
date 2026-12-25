@@ -983,7 +983,7 @@ class Database:
     def run_calculator(self, calculator: Any, source: Any, *, options: Any, mode: str) -> Any:
         """Coordinate lookup before IO, then delegate calculation to EvalEngine."""
         self._check()
-        calculator._validate_recipe()
+        signature = calculator._checked_signature()
         if mode != "manual":
             self._check_write()
         if isinstance(source, Input):
@@ -1000,7 +1000,6 @@ class Database:
             def compute() -> Any:
                 return (source, provider), calculator, options
 
-        signature = calculator.to_signature()
         return self._coordinate(desc, signature, mode, compute, source=source)
 
     def _start_run(
@@ -1060,18 +1059,19 @@ class Database:
             raise ValueError("persistent results require a stable calculator signature")
         verified = self._read_current(desc, signature) if mode == "auto" else None
         record = None if verified is None else verified.record
-        hit = None
-        if verified is not None:
-            hit = verified.to_result(self._store.codec, rebuild_calculator=invocation is None)
-        elif prepare is not None:
+        hit = verified.to_result(self._store.codec, rebuild_calculator=invocation is None) if verified else None
+        if verified is None and prepare is not None:
             # A cache entry may have disappeared after whole-grid preflight.
             prepare()
 
+        # Only an already loaded caller snapshot is exactly the input captured above.
+        # A loader can return a new object and must be checked after it runs.
+        captured = desc if invocation is None and not isinstance(source, Input) else None
         if mode == "manual":
             if invocation is not None:
                 invocation.started = True
             (sim, provider), calculator, options = compute()
-            manual_result = execute(calculator, sim, options, provider=provider)
+            manual_result = execute(calculator, sim, options, provider=provider, _saved_input=captured)
             manual_result._database = self
             manual_result._save_source = producer_source(source)
             return manual_result
@@ -1090,7 +1090,7 @@ class Database:
 
         try:
             (sim, provider), calculator, options = compute()
-            result = execute(calculator, sim, options, provider=provider)
+            result = execute(calculator, sim, options, provider=provider, _saved_input=captured)
         except Exception as exc:
             self._repo.fail_run(run_id, exc)
             if invocation is not None:

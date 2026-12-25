@@ -10,7 +10,8 @@ from pynbody.snapshot import SimSnap
 from pynbodyext.calculate import CalcRuntime, Param, Pipeline, PostprocessorBase, PropertyBase
 from pynbodyext.filters.filt import ValueLike
 from pynbodyext.properties._axes import freeze_axis
-from pynbodyext.properties._gas import gas_scalar, resolve_shell_params, shell_axis
+from pynbodyext.properties._gas import resolve_shell_params, shell_axis
+from pynbodyext.util._particle_fields import gas_scalar
 
 __all__ = ["MassLoading", "PlanarTransport", "RadialMassFlux", "RadialTransport"]
 

@@ -83,6 +83,25 @@ def test_particle_fields_and_sph_geometry_are_independent_of_calculators(graph):
         assert not any(dep.startswith((PROPERTIES, BINS, "pynbodyext.viz")) for dep in graph[shared])
 
 
+def test_particle_field_consumers_import_the_implementation_directly():
+    import ast
+
+    from pynbodyext.util import _particle_fields
+
+    shared = {"_physical", "_real_scalar", "_ratio", "_readonly_column", "gas_scalar", "scalar_weights"}
+    for module in (f"{PROPERTIES}._gas", f"{BINS}._measurements._radial"):
+        historical = import_module(module)
+        assert historical.gas_scalar is _particle_fields.gas_scalar
+    indirect = []
+    for directory in ("calculate/bins", "properties"):
+        for path in (ROOT / "pynbodyext" / directory).rglob("*.py"):
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.ImportFrom) and (node.module or "").split(".")[-1] in {"_gas", "_radial"}:
+                    indirect.extend((path.name, n.name) for n in node.names if n.name in shared)
+    assert not indirect
+
+
 def test_projection_geometry_is_independent_of_gas_physics(graph):
     gas = f"{BINS}._measurements._gas_maps"
     geometry = f"{BINS}._projection"

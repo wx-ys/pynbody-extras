@@ -122,7 +122,7 @@ class BinExecutor:
             tuple(parent.axes),
             values,
             source_sim=parent.source_sim,
-            scope_signature=parent._scope_signature,
+            scope_signature=parent.model.scope_signature,
             parent=parent.root,
         )
         if not isinstance(result, SubBinNDResult):

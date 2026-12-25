@@ -24,6 +24,25 @@ Indexing a calculator builds a recipe. The examples use a centred snapshot `sim`
 bulk velocity removed, the disc in the xy plane and the required particle families, positions,
 masses and velocities available.
 
+## Control the measurement on a live grid
+
+Create a fresh calculator or filter when changing its parameters. A live grid
+checks the recipe before reusing a cached column or particle selection.
+
+Use `bins.queries.apply(fn, empty=-1)` for a scalar or fixed-shape result per
+nonempty bin. Return a `SimArray` for physical quantities. Compatible units
+convert to the first reported unit using the snapshot context. A conflicting
+epoch or a conversion that overflows raises an error. Mixed physical
+and bare values, or incompatible units, raise an error. Masked components become
+NaN even when `empty` is different. An entirely empty grid has no reported unit.
+With `vectorized=True`, return one entry per bin, including empty bins.
+
+On spherical bins, `bins.star.axes.set_measure_type("r", "linear")` divides
+stellar mass by radial width instead of shell volume. The parent and siblings
+keep their own definitions. Descendants inherit the nearest override for each
+axis. Pass `None` to restore inheritance. Check `bins.star["measure"]` before
+interpreting the units of `bins.star["mass.density"]`.
+
 ## Measure a radial profile
 
 ```python

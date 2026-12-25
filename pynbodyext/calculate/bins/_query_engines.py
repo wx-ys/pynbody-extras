@@ -18,11 +18,11 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from pynbody.array import SimArray
-from pynbody.units import NoUnit
+from pynbody.units import NoUnit, UnitsException, has_unit
 
 from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.runtime.options import RunOptions
-from pynbodyext.util.arrays import array_unit_source, has_negative_weight
+from pynbodyext.util.arrays import array_unit_context, array_unit_source, has_negative_weight, scaled_values
 from pynbodyext.util.deps import _native_symbol
 
 from ._query_cache import ApplyKey, DerivedKey, PipelineStatKey, QueryCache
@@ -48,8 +48,7 @@ _BATCH_RUN_OPTIONS: RunOptions = RunOptions(
 
 def scoped_bin_calculator(query: CalculatorBase, parent: ExecutionContext) -> Callable[[Any], Any]:
     """Prepare a per-subset call that restores the current eager Pipeline frame."""
-    signature = query.to_signature()
-    node_key = signature.cache_key()
+    node_key = query.to_signature().cache_key()
 
     def run_one(subset: Any) -> Any:
         return parent.engine.run_light(
@@ -57,17 +56,10 @@ def scoped_bin_calculator(query: CalculatorBase, parent: ExecutionContext) -> Ca
             subset,
             _BATCH_RUN_OPTIONS,
             _precomputed_node_sig=node_key,
-            _precomputed_structured_sig=signature,
             _pipeline_parent=parent,
         )
 
     return run_one
-
-
-def _wrap(
-    owner: BinNDResult, values: Any, *, name: str, field: str | None = None, mode: str | None = None
-) -> BinsArray:
-    return BinsArray(owner, values, name=name, field=field, mode=mode)
 
 
 def _readonly(value: Any) -> np.ndarray:
@@ -103,7 +95,7 @@ def evaluate_derived(
     name = name or spec.name
     if spec.signature is None:
         values = spec.func(model)
-        result = values if isinstance(values, BinsArray) else _wrap(owner, values, name=name)
+        result = values if isinstance(values, BinsArray) else BinsArray(owner, values, name=name)
     else:
         if spec.raw:
             for key in spec.requires:
@@ -158,6 +150,8 @@ def weight_cache_token(weight: str | Callable[[Any], Any] | Any | None) -> Any:
     """Key a weight by field name, callable identity or a digest of array values and units."""
     if weight is None or isinstance(weight, str):
         return weight
+    if isinstance(weight, CalculatorBase):
+        return ("calculator", callable_cache_token(weight))
     if callable(weight):
         return ("callable", _CallableToken(weight))
     # An array is mutable and may be a temporary view. Include the physical
@@ -171,7 +165,7 @@ def weight_cache_token(weight: str | Callable[[Any], Any] | Any | None) -> Any:
 def callable_cache_token(query: Any) -> Any:
     """Use a query's callable signature method when available and otherwise track its identity."""
     if isinstance(query, CalculatorBase):
-        return query.signature()
+        return query._checked_signature().cache_key()
     signature = getattr(query, "signature", None)
     if callable(signature):
         return signature()
@@ -484,7 +478,7 @@ class DensityResolver:
         with np.errstate(divide="ignore", invalid="ignore"):
             result_arr = numerator / denominator
 
-        result = _wrap(self._owner, result_arr, name=canonical_key, field=base_field, mode="density")
+        result = BinsArray(self._owner, result_arr, name=canonical_key, field=base_field, mode="density")
         self._cache.put(cache_key, result)
         return result
 
@@ -517,14 +511,14 @@ class ApplyComposer:
             if isinstance(query, CalculatorBase):
                 raise TypeError("vectorized=True requires a plain callable, not a CalculatorBase.")
             raw = query(model.sim, model.particle_bin)  # type: ignore[call-arg]
-            values = np.asarray(raw, dtype=float)
+            values = self._assemble([raw], empty, vectorized=True)
             if values.shape != (model.nbins,):
                 raise TypeError(f"Vectorized apply callable must return shape ({model.nbins},), got {values.shape}.")
         else:
             values = self._value_nonvectorized(query, empty)
 
         result_name = str(name or getattr(query, "name", None) or getattr(query, "__name__", "apply"))
-        result = _wrap(self._owner, values, name=result_name)
+        result = BinsArray(self._owner, values, name=result_name)
         self._cache.put(cache_key, result)
         self._diagnostics.record("apply", name=name, query=repr(query), vectorized=vectorized)
         return result
@@ -543,18 +537,49 @@ class ApplyComposer:
         model = self._model
         assert model.bin_indptr is not None
         assert model.bin_data is not None
-        outputs: list[np.ndarray | None] = [None] * model.nbins
-        sample_shape: tuple[int, ...] | None = None
+        outputs: list[Any] = [None] * model.nbins
         for index in range(model.nbins):
             start = int(model.bin_indptr[index])
             stop = int(model.bin_indptr[index + 1])
             if start == stop:
                 continue
-            arr = np.asarray(run(model.sim[model.bin_data[start:stop]]))
+            outputs[index] = run(model.sim[model.bin_data[start:stop]])
+        return self._assemble(outputs, empty)
+
+    def _assemble(self, outputs: list[Any], empty: float, *, vectorized: bool = False) -> np.ndarray:
+        """Keep units and missing components before stacking scalar or vector observations."""
+        unit = None
+        bare = False
+        sample_shape: tuple[int, ...] | None = None
+        context = dict(self._model.sim.conversion_context())
+        for index, value in enumerate(outputs):
+            if value is None:
+                continue
+            source = array_unit_context(value, context)
+            arr = np.asarray(source)
             if sample_shape is None:
                 sample_shape = arr.shape
             elif arr.shape != sample_shape:
                 raise TypeError(f"Inconsistent output shape from query: expected {sample_shape}, got {arr.shape}.")
+            if np.ma.is_masked(value):
+                arr = np.where(np.ma.getmaskarray(value), np.nan, arr)
+            if has_unit(source):
+                if unit is None:
+                    unit = source.units
+                elif unit != source.units:
+                    try:
+                        scale = source.units.ratio(unit, **context)
+                    except UnitsException as exc:
+                        raise ValueError("Incompatible units in per-bin apply results.") from exc
+                    arr = scaled_values(arr, scale)
+            elif not (np.ma.isMaskedArray(value) and np.ma.getmaskarray(value).all()):
+                bare = True
+            if bare and unit is not None:
+                raise ValueError("Cannot combine values with and without units in per-bin apply results.")
             outputs[index] = arr
-        fill = np.full(sample_shape or (), empty)
-        return np.array([out if out is not None else fill for out in outputs])
+        if vectorized:
+            result = np.asarray(outputs[0])
+        else:
+            fill = np.full(sample_shape or (), empty)
+            result = np.array([out if out is not None else fill for out in outputs])
+        return SimArray(result, unit, sim=self._model.sim) if unit is not None else result

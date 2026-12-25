@@ -9,7 +9,7 @@ import numpy as np
 from matplotlib.colors import LogNorm, Normalize
 
 from pynbodyext.imaging.image import ImageData
-from pynbodyext.imaging.registration import check_edges, factor
+from pynbodyext.imaging.registration import check_edges, converted_pixels
 from pynbodyext.plot.image import get_cmap
 
 
@@ -79,15 +79,8 @@ def color_limits(
         raise TypeError("Supply measured ImageData maps.")
     values = first.data.ravel()
     if others:
-        values = np.concatenate(
-            [
-                values,
-                *(
-                    m.data.ravel() * factor(m.units, first.units, m.conversion_context, first.conversion_context)
-                    for m in others
-                ),
-            ]
-        )
+        converted = [converted_pixels(m, first.units, first.conversion_context).ravel() for m in others]
+        values = np.concatenate([values, *converted])
     return _bounds(values, scale, percentiles)
 
 

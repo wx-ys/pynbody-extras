@@ -8,8 +8,9 @@ import numpy as np
 from pynbody.array import SimArray
 
 from pynbodyext.calculate.bins._values import linear_fit
+from pynbodyext.util._particle_fields import gas_scalar, scalar_weights
 
-from ._radial import _radial_groups, gas_scalar, scalar_weights
+from ._radial import _radial_groups
 
 if TYPE_CHECKING:
     from collections.abc import Callable

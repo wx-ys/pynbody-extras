@@ -1,0 +1,23 @@
+{
+  "id": "TASK-0021",
+  "type": "task",
+  "status": "review",
+  "title_en": "Unify scientific lookups, bin measures and numerical adapters",
+  "title_zh": "统一科学查询、分箱测度和数值适配",
+  "owner": "",
+  "issue": null,
+  "created": "2026-12-25",
+  "updated": "2026-12-25",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": [
+    "TASK-0020",
+    "TASK-0019",
+    "FEAT-0065"
+  ],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

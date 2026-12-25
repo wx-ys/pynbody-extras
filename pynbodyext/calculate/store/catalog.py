@@ -42,6 +42,10 @@ CATALOG_SCHEMA = "pynbodyext.signature.catalog/v1"
 MIN_PREFIX = 8
 
 
+def _lookup_signature(value: Any) -> Any:
+    return value._checked_signature() if is_calculator_node(value) else value
+
+
 @dataclass(frozen=True, slots=True)
 class CatalogEntry:
     """Associate a catalogue key with a calculator signature and optional label.
@@ -121,7 +125,7 @@ class SignatureCatalog(InfoView):
         ValueError
             If *label* already names another key.
         """
-        signature = calculator.to_signature() if is_calculator_node(calculator) else calculator
+        signature = _lookup_signature(calculator)
         if not isinstance(signature, CalculatorSignature):
             raise TypeError(f"expected a calculator or CalculatorSignature, got {type(calculator)!r}")
         key = signature.hash
@@ -208,9 +212,7 @@ class SignatureCatalog(InfoView):
         ]
 
     def __contains__(self, key_or_label: object) -> bool:
-        if is_calculator_node(key_or_label):
-            to_signature = getattr(key_or_label, "to_signature")  # noqa: B009 - a calculator, checked above
-            return to_signature().hash in self._entries
+        key_or_label = _lookup_signature(key_or_label)
         if isinstance(key_or_label, CalculatorSignature):
             return key_or_label.hash in self._entries
         if not isinstance(key_or_label, str):

@@ -9,7 +9,7 @@ import numpy as np
 
 from pynbodyext.calculate import Observation
 from pynbodyext.imaging.image import ImageData
-from pynbodyext.imaging.registration import check_edges, factor
+from pynbodyext.imaging.registration import check_edges, converted_pixels, factor
 from pynbodyext.plot.image.cmaps import _resolve_cmap
 from pynbodyext.plot.panels import Panel as ImagePanel
 from pynbodyext.plot.panels.insets import detector_region
@@ -225,6 +225,5 @@ class Panel(ImagePanel):
         if self.camera is None:
             raise ValueError("Three Cartesian components require a camera.")
         first, last = self._image(u), self._image(w)
-        scale = factor(last.units, first.units, last.conversion_context, first.conversion_context)
-        xyz = np.stack((a, b, last.data * scale), axis=-1)
+        xyz = np.stack((a, b, converted_pixels(last, first.units, first.conversion_context)), axis=-1)
         return xyz @ self.camera.horizontal, xyz @ self.camera.vertical

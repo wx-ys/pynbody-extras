@@ -24,13 +24,14 @@ if TYPE_CHECKING:
     from .database import Database
 
 
-def _selector(selector: Any) -> FilterBase:
+def _selector(selector: Any) -> tuple[FilterBase, CalculatorSignature]:
     result = FamilyFilter(selector) if isinstance(selector, str) else selector
     if not isinstance(result, FilterBase):
         raise TypeError("member selector must be a Filter instance or a family name")
-    if not result.to_signature().stable:
+    signature = result._checked_signature()
+    if not signature.stable:
         raise ValueError("member selector requires a stable filter signature")
-    return result
+    return result, signature
 
 
 class Origin:
@@ -188,10 +189,12 @@ class Members:
         self._database = source._database
 
     def _rows(self, filter_selector: Any = None, transform: Any = None, context: Any = None) -> list[Any]:
-        from .recipe_queries import matches_calculator, matches_transforms
+        from .recipe_queries import _matches_steps, matches_calculator, transform_selector
 
         db = self._database
         db._check()
+        if transform is not None:
+            transform = transform_selector(transform)
         if not inspect(db._engine).has_table(SelectionOrigin.__tablename__):
             return []
         stmt = (
@@ -210,8 +213,7 @@ class Members:
                 parents = {o.id for o in self._source.origins}
                 parents.add(None)
         if filter_selector is not None and not isinstance(filter_selector, type):
-            filter_selector = _selector(filter_selector)
-            stmt = stmt.where(SelectionOrigin.filter_hash == filter_selector.to_signature().hash)
+            stmt = stmt.where(SelectionOrigin.filter_hash == filter_selector.hash)
         result = []
         with db._repo.session() as session:
             for row, key in session.execute(stmt):
@@ -233,24 +235,26 @@ class Members:
                             for step in actual.steps
                             if step.signature is not None
                         ]
-                        if not matches_transforms(methods, transform):
+                        if not _matches_steps(methods, transform):
                             continue
                 result.append((row, key))
         return result
 
     def where(self, *, filter: Any = None, transform: Any = None, context: Any = None) -> MemberMatches:
         """Find member origins matching a filter, transformation or recorded selection context."""
+        if filter is not None and not isinstance(filter, type):
+            _, filter = _selector(filter)
         return MemberMatches(
             member_from_origins(self._database, [row], key=key) for row, key in self._rows(filter, transform, context)
         )
 
     def __getitem__(self, selector: Any) -> Member:
         """Resolve a selector to one registered particle set, retaining all matching origins."""
-        selector = _selector(selector)
-        rows = self._rows(selector)
+        _, signature = _selector(selector)
+        rows = self._rows(signature)
         if not rows:
             raise KeyError(
-                f"no registered member for {selector.to_signature().pretty()}; use members.register(selector)"
+                f"no registered member for {signature.pretty()}; use members.register(selector)"
             )
         if len({row.member_input_id for row, _ in rows}) != 1:
             raise ValueError(f"ambiguous member inputs; choose among origins {[row.id for row, _ in rows]}")
@@ -260,11 +264,12 @@ class Members:
         """Establish a member in snapshot coordinates, keeping no Run or result."""
         db = self._database
         db._check_write()
-        selector = _selector(selector)
+        selector, signature = _selector(selector)
         source = self._source
         parent_id = source.origin.id if isinstance(source, Member) and len(source.origins) == 1 else None
         original = []
-        for candidate in self.where(filter=selector):
+        for existing, key in self._rows(signature):
+            candidate = member_from_origins(db, [existing], key=key)
             if candidate.origin.parent_origin_id == parent_id and not candidate.origin.context.steps:
                 original.append(candidate)
         if len(original) == 1:
@@ -289,7 +294,7 @@ class Members:
             if len(direct) != 1:
                 raise ValueError("explicit registration requires one direct filter consumption")
             row = session.scalars(select(SelectionOrigin).where(SelectionOrigin.id == direct.pop())).one()
-            if row.filter_hash != selector.to_signature().hash:
+            if row.filter_hash != signature.hash:
                 raise ValueError("observed direct filter differs from the registered selector")
         return member_from_origins(db, [row])
 

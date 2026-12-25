@@ -25,6 +25,14 @@ The count and preview of `snap.results` hide writes awaiting confirmation.
 A low-level store can still publish a version without a summary. It appears
 as `summary unavailable`.
 
+Choose a new calculator or filter when you change a measurement. Lookups such
+as `snap.results[mass]`, `db.results.where(calculator=mass)` and
+`snap.members[aperture]` check live parameters before matching. This also
+applies to filters and transforms nested in a scope. For an earlier definition,
+pass its saved `CalculatorSignature` to `snap.results` or its readable recipe
+key to `db.results.where(calculator=key)`. Use `db.fetch(first)` to pin a
+particular result version.
+
 | Mode | When to use it |
 | --- | --- |
 | `manual` | Compute only, with the option to call `.save()` later. This is the default without a database. |
@@ -32,6 +40,11 @@ as `summary unavailable`.
 | `refresh` | Compute and save a new version. Use this or a new input revision after editing particles in place. |
 
 ## Compare registered snapshots
+
+A study checks its bindings by column and prepares the roots it needs before
+starting any runs. In auto mode each cell still reads the current cache pointer
+at execution. The calculator is verified again after a project loader returns. Use `collect()`
+to capture a set of exact saved versions without loading particles.
 
 Read the saved masses without loading particles. The column masks missing
 values, and each selector identifies one missing measurement.

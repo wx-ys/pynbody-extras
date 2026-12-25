@@ -10,12 +10,11 @@ from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import CalcRuntime, Param, PostprocessorBase, PropertyBase
 from pynbodyext.calculate.params import RuntimeValueResolver, resolve_value_for
-from pynbodyext.properties._gas import gas_scalar
 from pynbodyext.properties._neighbourhood import coordinates, minimum_image
 from pynbodyext.properties.fields import _lengths
 from pynbodyext.properties.gas.jeans import JeansAnalysis, jeans_scales
 from pynbodyext.util._integers import check_integer
-from pynbodyext.util._particle_fields import _physical, _real_scalar
+from pynbodyext.util._particle_fields import _physical, _real_scalar, gas_scalar
 from pynbodyext.util.arrays import scalar_in_units as _scalar
 
 from .clumps import ParticleClumps
