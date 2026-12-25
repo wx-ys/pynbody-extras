@@ -589,6 +589,11 @@ class TransformPlan(TransformChain):
     name : str, optional
         Label for the planned sequence.
 
+    Returns
+    -------
+    TransformPlan
+        A chain that applies the steps to the active selection in order.
+
     See Also
     --------
     TransformChain : Inspect ordering and cleanup of the resulting steps.

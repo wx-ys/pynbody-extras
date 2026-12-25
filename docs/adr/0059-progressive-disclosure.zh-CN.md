@@ -2,7 +2,8 @@
 
 [English](0059-progressive-disclosure.md) · [TASK-0016](../work/TASK-0016/zh-CN.md) · [试点](../agent/README.zh-CN.md)
 
-**提请评审。** 本决策覆盖仓库文档和恒星棒试点。运行时发现、发行包改动和通用执行适配器另行决策。
+**历史试点，已由 [ADR-069](0069-flat-disclosure.zh-CN.md) 替代。** 以下保留当时的选择规则与层级定义。
+当前安装包使用[扁平工具目录](../agent/disclosure.zh-CN.md)，不再提供试点中的任务选择器。
 
 ## 问题
 
@@ -17,8 +18,8 @@
 | 层级 | 按需读取 | 归属 |
 | --- | --- | --- |
 | L0 | 任务分支及起点链接 | [分析指南](../agent/README.zh-CN.md) |
-| L1 | 子任务、歧义量和支持的数据类型 | [任务规则](../agent/bars.json) |
-| L2 | 匹配的入口、输入要求、排除条件和结果检查 | [选择脚本](../../scripts/bar_discovery.py)、[注册清单](../agent/registries.json) |
+| L1 | 子任务、歧义量和支持的数据类型 | [原试点规则，现见 ADR-069](0069-flat-disclosure.zh-CN.md) |
+| L2 | 匹配的入口、输入要求、排除条件和结果检查 | [已退役的选择器](0069-flat-disclosure.zh-CN.md)、[注册清单](../agent/registries.json) |
 | L3 | 生效参数、返回形式、有效调用与小示例 | [文档字符串](../agent/docstrings.zh-CN.md)、通过测试的代码段 |
 | L4 | 定义、单位、算法、近似、误差和文献 | 科学实现的 Notes 与 References |
 | L5 | 组合、归档输入、数值检查和源码 | [指南](../agent/bars.zh-CN.md)、[示例](../../examples/stellar_bars.py)和测试 |
@@ -31,7 +32,7 @@
 任务文件将科学选择和源码对象关联起来，供本地读取。改变已有字段的含义时升级格式版本。
 包版本、分箱定义版本和 Post 版本彼此独立。
 
-| [bars.json](../agent/bars.json) 字段 | 约束 |
+| 原试点数据字段 | 约束 |
 | --- | --- |
 | `schema_version`、`topic`、`also_under`、`keywords` | 整数格式版本、稳定任务路径、可选的其他路径及检索词。检索同义词不能用来断定估计方法等价。 |
 | `goals` | 目标与物理定义的映射。含义不明的 `speed` 返回转速定义的选项。 |
@@ -41,7 +42,7 @@
 
 选择脚本结合声明字段和注册条件，返回 `choose`、`blocked`、`verify` 或 `ready`。
 只有条件满足的决策才给出调用。用 `--entry` 查询文档时没有执行状态。返回的代码供调用方审阅。
-[合同测试](../../tests/test_api_audit.py)在合成或独立数据上执行每个受支持组合，并逐项移除必需字段检查拦截结果。
+原试点测试曾在合成或独立数据上执行每个受支持组合，并逐项移除必需字段检查拦截结果。
 
 ## 边界
 

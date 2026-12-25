@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cache
 from itertools import permutations
 from typing import TYPE_CHECKING, Any
 
+from pynbodyext.calculate.bins._column_docs import ColumnGroup, column_metadata
 from pynbodyext.calculate.bins._measurements._deposition import deposit_fields, validate_options
 from pynbodyext.calculate.bins._particle_inputs import particle_kernel
 from pynbodyext.calculate.bins._sph.geometry import SPATIAL
@@ -28,10 +29,35 @@ _COORDINATES = tuple(axes for ndim in (1, 2, 3) for axes in permutations(SPATIAL
 class DepositQueries:
     """One deposition and its physical cell measure, density or weight."""
 
-    values: _Column
-    cell_measure: _Column
-    _density: _Column | None
-    _weight: _Column | None
+    values: _Column = field(
+        metadata=column_metadata(
+            "Deposit a particle field onto the grid as cell sums or weighted means.",
+            "With no weight_field, output Σ K_i F_i in field units with K_i the fraction assigned to this "
+            "cell. With weights w, divide Σ K_i w_i F_i by Σ K_i w_i.",
+        )
+    )
+    cell_measure: _Column = field(
+        metadata=column_metadata(
+            "Return each deposition cell's physical measure for converting totals to densities.",
+            "Multiply physical axis widths for each cell. In 2D with physical kpc edges this yields area in kpc².",
+        )
+    )
+    _density: _Column | None = field(
+        metadata=column_metadata(
+            "Divide the deposited field sum by each cell's physical measure.",
+            "Divide the deposited sum by physical cell measure. For projected mass this gives a surface "
+            "density. Use an unweighted sum.",
+            selector="density",
+        )
+    )
+    _weight: _Column | None = field(
+        metadata=column_metadata(
+            "Accumulate the deposited weight that normalizes a weighted mean in each cell.",
+            "Return Σ K_i w_i in weight units, the deposited denominator of Σ K_i w_i F_i / Σ K_i w_i. "
+            "K_i is the fraction assigned to this cell.",
+            selector="weight",
+        )
+    )
 
     @property
     def density(self) -> _Column:
@@ -60,11 +86,48 @@ def deposit(
 ) -> DepositQueries:
     """Select sums or weighted means with NGP, CIC or normalized SPH deposition.
 
-    NGP uses cell membership. CIC distributes to adjacent centres. SPH
-    distributes to centres within twice the smoothing length in 2D or 3D,
-    falling back to CIC for unresolved kernels. By default only centres
-    inside the grid contribute. With periodic=True all centres wrap into
-    the grid. Use ParticleDeposit for vector and tensor fields.
+    Parameters
+    ----------
+    field : str, optional
+        Scalar field to deposit, defaulting to mass.
+    method : {"ngp", "cic", "sph"}, optional
+        Assignment method. CIC is the default. SPH uses a two- or three-dimensional grid.
+    weight_field : str, optional
+        Set a weight field to request a weighted mean. The default yields sums.
+    field_units : str, optional
+        Convert the deposited field to these units before assignment.
+    smooth_field : str, optional
+        Smoothing length field for SPH, defaulting to smooth.
+    periodic : bool, optional
+        Wrap every particle centre into the domain. The default excludes centres outside the
+        grid.
+
+    Returns
+    -------
+    DepositQueries
+        Cell values and cell_measure, with density for sums or weight for weighted means.
+
+    See Also
+    --------
+    Bin1D : Define a bin axis before constructing a query.
+
+    Notes
+    -----
+    NGP assigns each particle to a cell. CIC distributes to adjacent centres. Normalized SPH
+    uses centres within twice the smoothing length and falls back to CIC for unresolved
+    kernels. With assignment coefficients a, values are sum(a x) or sum(a w x)/sum(a w) when
+    weight_field is set. Enable periodic wrapping only on a complete periodic domain. Use
+    ParticleDeposit for vector and tensor fields.
+
+    Examples
+    --------
+    Build a deferred field. Call plan(sim) after checking the selection, units and input fields.
+
+    >>> from pynbodyext.calculate import Bin1D
+    >>> grid = Bin1D("x", edges=[0, 1, 2]) @ Bin1D("y", edges=[0, 1, 2])
+    >>> key = grid.queries.deposit("mass", method="cic").values
+    >>> plan = grid[key]
+    >>> assert grid.queries.describe(key)["available"] and callable(plan)
     """
     validate_options(method, periodic)
     params = {
@@ -94,7 +157,32 @@ def _continuous(grid: Any) -> bool:
     return all(axis.is_continuous for axis in grid.axes)
 
 
-def _register(name: str) -> None:
+def _register(member: str) -> None:
+    name = member.lstrip("_")
+    example = (
+        ColumnGroup(
+            axis="xy",
+            factory=deposit,
+            arguments='("temp", weight_field="mass")',
+            result=DepositQueries,
+            sample="sim.gas",
+            inputs="gas mass and temperature temp",
+            notes="Set weight_field for a weighted mean. The example uses continuous Cartesian pixels with mass "
+            "weighting.",
+        )
+        if name == "weight"
+        else ColumnGroup(
+            axis="xy",
+            factory=deposit,
+            arguments='("mass", method="cic")',
+            result=DepositQueries,
+            sample="sim.gas",
+            inputs="gas masses",
+            notes="On a continuous Cartesian grid CIC shares the field among adjacent centres. NGP uses cell "
+            "membership. Nonperiodic deposition excludes particle centres outside the grid.",
+        )
+    )
+
     @derived(
         name="deposit_" + name,
         version=1,
@@ -104,6 +192,7 @@ def _register(name: str) -> None:
         raw=True,
         method_parameter="method",
     )
+    @example.document(member)
     @particle_kernel
     def column(
         grid: ParticleInputs,
@@ -135,5 +224,5 @@ def _register(name: str) -> None:
 
 @cache
 def register() -> None:
-    for name in ("values", "cell_measure", "density", "weight"):
-        _register(name)
+    for member in DepositQueries.__annotations__:
+        _register(member)

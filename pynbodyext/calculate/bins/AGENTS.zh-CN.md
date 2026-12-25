@@ -25,6 +25,19 @@
 - [后处理](../nodes/post.py)只消费公开值。检查[配方与存储往返](../../../tests/test_composable_measurements.py)，
   并用[类型用例](../../../tests/typing/bin_fields.py)检查启用和关闭项目插件时的推断。
 
+## 核对自动发现
+
+使用 [query_factories()](science.py) 和 [DEFAULT_REGISTRY.derived_definitions()](registries.py)
+读取已提交注册项的只读快照，后者包含隐藏列。重新生成[发布目录](../../../docs/adr/0069-flat-disclosure.zh-CN.md)
+之前运行 `python scripts/build_disclosure.py --audit-docs`。核对[列文档](../../../tests/test_bin_column_docs.py)
+和[快照关联](../../../tests/test_registry_audit.py)。
+
+在发行版中，用 `disclose(kind="derived", axes=("rxy",))` 按声明的坐标筛选可见列，
+用 `disclose("binnd/derived/A2", level=2)` 查看字段要求。
+得到实测网格后，调用 `grid.queries.names()` 进一步检查实时可用条件。
+
+## 保持延迟导入
+
 将绘图导入推迟到调用时，见[导入测试](../../../tests/test_bins_import_weight.py)。
 只有 [_pynbody_render.py](_sph/_pynbody_render.py) 能调用 `pynbody.sph._render`，见[接口契约](../../../tests/test_pynbody_render_contract.py)。
 投影调度和平滑长度复用遵循 [ADR-057](../../../docs/adr/0057-compatible-sph-execution.zh-CN.md)。

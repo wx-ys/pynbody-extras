@@ -1,5 +1,7 @@
 """Check the built-in registry inventory against public discovery and recipe behavior."""
 
+import doctest
+import inspect
 import json
 import subprocess
 import sys
@@ -89,4 +91,171 @@ def test_post_identity_keeps_both_smooth_operations_and_settings_dependent_colum
     assert posts["profile.fit"]["requires"] == []
     bar = ProfilePost.available()["bar"]
     assert posts["profile.bar"]["requires"] == list(bar().requires)
-    assert posts["profile.bar"]["pattern_speed_requires"] == list(bar(pattern_speed=True).requires)
+    assert posts["profile.bar"]["conditional_requires"] == {"pattern_speed": ["pattern_speed2"]}
+    assert "pattern_speed_requires" not in posts["profile.bar"]
+    assert posts["profile.bar"]["requires"] + posts["profile.bar"]["conditional_requires"]["pattern_speed"] == list(
+        bar(pattern_speed=True).requires
+    )
+
+
+def test_host_snapshots_are_read_only_and_independent_of_late_registrations():
+    subprocess.run(
+        [
+            sys.executable,
+            "-B",
+            "-c",
+            """
+import sys
+from pynbodyext.calculate import Bin1D, derived, query_factory
+from pynbodyext.calculate.bins.registries import DEFAULT_REGISTRY
+from pynbodyext.calculate.bins.science import query_factories
+factories = query_factories()
+definitions = DEFAULT_REGISTRY.derived_definitions()
+assert factories["fourier"] is Bin1D("rxy").queries.fourier
+assert definitions["fourier_amplitude"].hidden
+assert definitions["count"] is DEFAULT_REGISTRY.definition("count")
+assert not any(m.startswith("pynbodyext.extensions.profile_posts.") for m in sys.modules)
+for table in (factories, definitions):
+    try:
+        table["missing"] = None
+    except TypeError:
+        pass
+    else:
+        raise AssertionError("Snapshot should be immutable")
+@derived(name="late_column", version=1, requires=("count",))
+def late(columns):
+    return columns["count"]
+@query_factory
+def late_example():
+    return late()
+assert "late_column" not in definitions and "late_example" not in factories
+assert "late_column" in DEFAULT_REGISTRY.derived_definitions()
+assert query_factories()["late_example"] is late_example
+@query_factory
+@derived(name="one_column", version=1, requires=("count",))
+def direct_example(columns, *, lower=0):
+    return columns["count"] >= lower
+from scripts.audit_registries import inventory
+metadata = inventory()
+assert metadata["query_factories"]["direct_example"]["outputs"] == ["one_column"]
+assert metadata["derived"]["one_column"]["factory"] == "direct_example"
+assert metadata["derived"]["one_column"]["selector"] == "direct_example()"
+""",
+        ],
+        check=True,
+    )
+
+
+def test_another_profile_can_declare_conditional_columns_without_inventory_edits():
+    subprocess.run(
+        [
+            sys.executable,
+            "-B",
+            "-c",
+            """
+from dataclasses import dataclass
+from pynbodyext.calculate import ProfilePost
+from scripts.audit_registries import _posts
+@dataclass(frozen=True)
+class Example(ProfilePost[int], name="optional_field", requires=("count",),
+              conditional_requires={"with_density": ("density",)}):
+    with_density: bool = False
+    def process(self, value):
+        return len(value.x)
+assert Example().requires == ("count",)
+assert Example(with_density=True).requires == ("count", "density")
+info = _posts()["profile.optional_field"]
+assert info["requires"] == ["count"]
+assert info["conditional_requires"] == {"with_density": ["density"]}
+for bad in ({"missing": ("count",)}, {"flag": "count"}, {"flag": ("",)}):
+    try:
+        class Invalid(ProfilePost[int], name="bad_rule", conditional_requires=bad):
+            flag = False
+            def process(self, value):
+                return 1
+    except TypeError:
+        pass
+    else:
+        raise AssertionError("Accepted an invalid dependency declaration")
+assert "bad_rule" not in ProfilePost.available()
+""",
+        ],
+        check=True,
+    )
+
+
+def test_audit_does_not_execute_or_serialize_default_factories():
+    subprocess.run(
+        [
+            sys.executable,
+            "-B",
+            "-c",
+            """
+import json
+from dataclasses import dataclass, field
+from pynbodyext.calculate import ProfilePost, query_factory
+from scripts.audit_registries import inventory
+def explode():
+    raise AssertionError("An audit must not compute a default")
+@dataclass(frozen=True)
+class Example(ProfilePost[int], name="fixture_factory", requires=("count",)):
+    weights: tuple = field(default_factory=explode)
+    def process(self, value):
+        return len(value.x)
+class NoRepresentation:
+    def __repr__(self):
+        raise AssertionError("An audit must not call repr on an opaque default")
+@query_factory
+def opaque_factory(*, data=NoRepresentation(), sentinel=float("nan")):
+    raise AssertionError("An audit must not construct a query")
+report = json.loads(json.dumps(inventory(), allow_nan=False))
+info = report["posts"]["profile.fixture_factory"]
+assert info["defaults"] == {"weights": "<factory>"}
+assert info["requires"] is None
+assert report["query_factories"]["opaque_factory"]["defaults"] == {"data":"<default>", "sentinel":"<default>"}
+""",
+        ],
+        check=True,
+    )
+
+
+def test_factory_outputs_link_back_to_their_registered_columns(inventory):
+    factories = inventory["query_factories"]
+    columns = inventory["derived"]
+    name = Bin1D("rxy").queries.fourier(m=7).amplitude.name
+    assert name in factories["fourier"]["outputs"]
+    assert columns[name]["selector"].startswith("fourier(")
+    for factory, metadata in factories.items():
+        for field in metadata["outputs"]:
+            assert columns[field]["factory"] == factory
+            assert columns[field]["selector"]
+    for field, metadata in columns.items():
+        if "factory" in metadata:
+            assert field in factories[metadata["factory"]]["outputs"]
+
+
+@pytest.mark.parametrize(
+    "operation",
+    [
+        "value.as_image",
+        "value.as_profile",
+        "value.bin_columns",
+        "value.volume_plan",
+        "value.observe",
+        "value.observation_image",
+        "value.voronoi_resample",
+        "value.voronoi_resample_fields",
+    ],
+)
+def test_adapter_examples_bind_the_declared_operation_without_particles(operation):
+    from pynbodyext.calculate import Post
+
+    owner = Post.qualified()[operation]
+    doc = inspect.cleandoc(owner.__doc__)
+    assert "Returns\n-------" in doc and "Notes\n-----" in doc
+    example = doc.split("Examples\n--------", 1)[1]
+    test = doctest.DocTestParser().get_doctest(example, {}, operation, inspect.getsourcefile(owner), 0)
+    assert len(test.examples) >= 3 and operation in test.examples[-1].source
+    outcome = doctest.DocTestRunner().run(test, clear_globs=False)
+    assert outcome.failed == 0 and outcome.attempted == len(test.examples)
+    assert test.globs["plan"].operation == operation

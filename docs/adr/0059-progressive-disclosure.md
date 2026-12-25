@@ -2,8 +2,9 @@
 
 [简体中文](0059-progressive-disclosure.zh-CN.md) · [TASK-0016](../work/TASK-0016/en.md) · [Pilot](../agent/README.md)
 
-**Proposed for review.** This decision covers repository documentation and the stellar-bar pilot.
-Runtime discovery, distribution changes and general-purpose execution adapters remain separate decisions.
+**Historical pilot, superseded by [ADR-069](0069-flat-disclosure.md).** This record preserves the original
+selection rules and levels. The [installed reader](../agent/disclosure.md) now uses a flat
+tool catalogue. The pilot selector has been retired.
 
 ## Problem
 
@@ -22,8 +23,8 @@ Never infer compatibility from a similar name or a See Also link.
 | Layer | Read on demand | Owner |
 | --- | --- | --- |
 | L0 | Task branches, one link per starting point | [Analysis guide](../agent/README.md) |
-| L1 | Subtasks, ambiguous quantities, supported data kinds | [Task rules](../agent/bars.json) |
-| L2 | Matching entry, input requirements, disqualifiers and result checks | [Selector](../../scripts/bar_discovery.py), [registries](../agent/registries.json) |
+| L1 | Subtasks, ambiguous quantities, supported data kinds | [Retired pilot rules, see ADR-069](0069-flat-disclosure.md) |
+| L2 | Matching entry, input requirements, disqualifiers and result checks | [Retired selector](0069-flat-disclosure.md), [registries](../agent/registries.json) |
 | L3 | Effective parameters, return form, valid calls and small examples | [API docstrings](../agent/docstrings.md), tested snippets |
 | L4 | Definition, units, algorithm, approximations, uncertainties, references | Notes and References at the scientific owner |
 | L5 | Composition, archived inputs, numerical checks and source | [Guide](../agent/bars.md), [example](../../examples/stellar_bars.py), tests |
@@ -39,7 +40,7 @@ The task file binds a scientific decision to source objects. It is read locally.
 a change to an existing key's meaning as a schema revision. The Python package version,
 bin definition version and Post version are independent.
 
-| Field in [bars.json](../agent/bars.json) | Invariant |
+| Field in the historical pilot | Invariant |
 | --- | --- |
 | `schema_version`, `topic`, `also_under`, `keywords` | Integer format version, stable task path and optional alternate paths and search terms. Synonyms never imply estimator equivalence. |
 | `goals` | Map of goal to a physical definition. The ambiguous input `speed` produces a choice among rate definitions. |
@@ -50,8 +51,8 @@ bin definition version and Post version are independent.
 The selector joins these records with declared fields and registry requirements. It emits
 `choose`, `blocked`, `verify` or `ready`. Only a ready decision exposes a call. A reference
 lookup via `--entry` has no execution status. Example code is for a caller to inspect.
-The [contract tests](../../tests/test_api_audit.py) exercise every supported pair against
-synthetic or detached data, then remove required fields one at a time.
+The pilot tests exercised every supported pair against synthetic or detached data, then
+removed required fields one at a time.
 
 ## Boundaries
 

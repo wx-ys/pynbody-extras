@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, ClassVar, Generic, TypeVar, cast
 
 import numpy as np
@@ -15,6 +16,8 @@ from pynbodyext.calculate.store.measurements import Measurement
 
 from ._adapters.profiles import _GridPosts, detached_columns, encode_columns, select_columns
 from ._adapters.query_metadata import recorded_name
+
+__catalog_system__ = "profile"
 
 if TYPE_CHECKING:
     from .extensions import BinQuery
@@ -309,8 +312,10 @@ class ProfilePost(Post[ProfileData, T], Generic[T], _host=True):
     Notes
     -----
     Declare required column names and compatible physical axes on a named
-    subclass. The operation receives read-only array views. A single curve
-    supports y and valid. Multiple requested columns are available by name.
+    subclass. Use conditional_requires to map a Boolean setting that defaults
+    to False to additional columns needed when it is True. The operation
+    receives read-only array views. A single curve supports y and valid.
+    Multiple requested columns are available by name.
 
     Examples
     --------
@@ -331,26 +336,50 @@ class ProfilePost(Post[ProfileData, T], Generic[T], _host=True):
     family = "profile"
     axis: ClassVar[str | tuple[str, ...] | None] = None
     _columns: ClassVar[tuple[str, ...]] = ()
+    conditional_requires: ClassVar[Mapping[str, tuple[str, ...]]] = MappingProxyType({})
 
     def __init_subclass__(
-        cls, *, requires: Sequence[str] | None = None, axis: str | tuple[str, ...] | None = None, **kwargs: Any
+        cls,
+        *,
+        requires: Sequence[str] | None = None,
+        conditional_requires: Mapping[str, Sequence[str]] | None = None,
+        axis: str | tuple[str, ...] | None = None,
+        **kwargs: Any,
     ) -> None:
-        if requires is not None:
+        def columns(names: Sequence[str]) -> tuple[str, ...]:
             if (
-                not isinstance(requires, Sequence)
-                or isinstance(requires, str)
-                or not all(isinstance(k, str) and k for k in requires)
+                not isinstance(names, Sequence)
+                or isinstance(names, str)
+                or not all(isinstance(k, str) and k for k in names)
             ):
                 raise TypeError("requires must specify a sequence of column names")
-            cls._columns = tuple(requires)
+            return tuple(names)
+
+        if requires is not None:
+            cls._columns = columns(requires)
+        if conditional_requires is not None:
+            if not isinstance(conditional_requires, Mapping):
+                raise TypeError("conditional_requires must map Boolean settings to column names")
+            rules = {}
+            for flag, names in conditional_requires.items():
+                if not isinstance(flag, str) or getattr(cls, flag, None) is not False:
+                    raise TypeError(f"conditional_requires needs a Boolean setting defaulting to False, got {flag!r}")
+                rules[flag] = columns(names)
+            cls.conditional_requires = MappingProxyType(rules)
         if axis is not None:
             cls.axis = axis
         super().__init_subclass__(**kwargs)
 
     @property
     def requires(self) -> tuple[str, ...]:
-        """List the profile column names declared by this operation."""
-        return self._columns
+        """List the profile columns required for the current operation settings."""
+        if not self.conditional_requires:
+            return self._columns
+        names = list(self._columns)
+        for flag, columns in self.conditional_requires.items():
+            if getattr(self, flag):
+                names.extend(columns)
+        return tuple(dict.fromkeys(names))
 
     @classmethod
     def supports_axis(cls, axis: object) -> bool:
@@ -402,7 +431,7 @@ class ProfilePlan(BoundPost[ProfileData]):
         Registered operation identifier.
     version : int
         Operation version required for replay.
-    _config : tuple
+    _config : dict
         Encoded operation settings.
     source : calculator
         Upstream calculator, supplied by keyword.
@@ -416,6 +445,12 @@ class ProfilePlan(BoundPost[ProfileData]):
     --------
     ProfileData : Inspect stored columns and edges.
     Fit : Fit one column after applying the validity mask.
+
+    Notes
+    -----
+    Coordinates and columns follow the input bin order and preserve their
+    units. Select every column needed for subsequent operations before
+    detaching the profile. A saved profile cannot recover particle membership.
 
     Examples
     --------
@@ -515,6 +550,32 @@ class ProfilePlan(BoundPost[ProfileData]):
 
 @dataclass(frozen=True)
 class AsProfile(Post[Any, ProfileData], name="as_profile"):
+    """Extract selected columns from a one-dimensional grid as a detached profile.
+
+    Parameters
+    ----------
+    keys : tuple, optional
+        Encoded column requests. An empty tuple selects the upstream curve.
+
+    Returns
+    -------
+    ProfileData
+        Aligned values, coordinates and interval boundaries in grid order.
+
+    Notes
+    -----
+    The profile retains measured units and values without live particle
+    membership. Include every column needed by subsequent profile operations
+    before saving. Bind the selection with a one-dimensional bin plan.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate import Bin1D
+    >>> x = Bin1D("x", edges=[0, 1, 2])
+    >>> plan = x.profile.select("count", "mass.sum")
+    >>> assert plan.operation == "value.as_profile"
+    """
+
     keys: tuple[Any, ...] = ()
 
     @classmethod

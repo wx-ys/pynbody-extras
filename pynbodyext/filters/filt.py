@@ -49,6 +49,8 @@ FamilyLike: TypeAlias = Family | str
 class VolumeFilter(FilterBase):
     """A filter that defines a volume in the simulation space."""
 
+    __discover__ = False  # Intermediate base. Only a locally declared flag opts out.
+
     def volume(self, sim: SimSnap | None = None, *, options: Any | None = None) -> float | UnitBase:
         """Return the volume of the filter."""
         raise NotImplementedError

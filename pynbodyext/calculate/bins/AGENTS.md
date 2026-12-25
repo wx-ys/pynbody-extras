@@ -22,6 +22,19 @@
 - Put scientific columns and query factories in [bin_derived](../../extensions/bin_derived/). [science.py](science.py) exposes the discovered shortcuts. Share numerical kernels with equivalent property calculators. Check units, axes, frames and definitions in the [radial measurement tests](../../../tests/test_bin_radial_science.py).
 - [Postprocessors](../nodes/post.py) consume public values. Verify [recipe and storage round trips](../../../tests/test_composable_measurements.py) and run the [typing fixture](../../../tests/typing/bin_fields.py) with and without the project plugin.
 
+## Check discovery
+
+Use [query_factories()](science.py) and [DEFAULT_REGISTRY.derived_definitions()](registries.py)
+to inspect read-only snapshots of committed registrations. The latter includes hidden columns.
+Run `python scripts/build_disclosure.py --audit-docs` before regenerating the [release catalogue](../../../docs/adr/0069-flat-disclosure.md).
+Verify [column documentation](../../../tests/test_bin_column_docs.py) and [snapshot links](../../../tests/test_registry_audit.py).
+
+In a released build, `disclose(kind="derived", axes=("rxy",))` filters visible columns by the
+declared coordinates and `disclose("binnd/derived/A2", level=2)` shows the field requirements.
+On a measured grid use `grid.queries.names()` to account for live availability conditions.
+
+## Keep imports lazy
+
 Defer plotting imports until the call, as checked by the [import test](../../../tests/test_bins_import_weight.py).
 Only [_pynbody_render.py](_sph/_pynbody_render.py) may call `pynbody.sph._render`. Check its [signature contract](../../../tests/test_pynbody_render_contract.py).
 Follow [ADR-057](../../../docs/adr/0057-compatible-sph-execution.md) for projection scheduling and smoothing lengths.

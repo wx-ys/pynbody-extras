@@ -50,6 +50,7 @@ from pynbodyext.kernels.weighted_quantiles import (
     weighted_percentiles,
 )
 
+from ._query_forms import query_form
 from ._stat_core import STAT_REGISTRY as STAT_REGISTRY, BinStatisticBase, StatRegistry as StatRegistry
 from .builtins.reductions import RMS, Dispersion, Mean, Median, Percentile, Sum
 
@@ -83,13 +84,147 @@ __all__ = [
 # Pipeline transform registry
 # ---------------------------------------------------------------------------
 
-_PIPELINE_TRANSFORMS: dict[str, Callable[[np.ndarray], np.ndarray]] = {
-    "abs": np.abs,
-    "log": np.log,
-    "log10": np.log10,
-    "sqrt": np.sqrt,
-    "square": np.square,
-}
+_Transform = Callable[[np.ndarray], np.ndarray]
+_TRANSFORM_SOURCES: dict[str, Callable[[], _Transform]] = {}
+
+
+def _transform(factory: Callable[[], _Transform]) -> Callable[[], _Transform]:
+    """Declare a built-in ufunc at its documentation source, retaining NumPy identity and units."""
+    token = factory.__name__.removeprefix("_")
+    if token in _TRANSFORM_SOURCES:
+        raise ValueError(f"Duplicate built-in transform {token}")
+    _TRANSFORM_SOURCES[token] = factory
+    return factory
+
+
+@_transform
+def _abs() -> _Transform:
+    """Take each particle value's absolute magnitude before bin reduction.
+
+    Notes
+    -----
+    Apply |x|, preserving units and discarding sign to each particle before reduction. Chained
+    transforms run left to right.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> import pynbody
+    >>> from pynbody.array import SimArray
+    >>> from pynbodyext.calculate import Bin1D
+    >>> sim = pynbody.new(star=2)
+    >>> sim["pos"] = SimArray([[0.2, 0, 0], [0.4, 0, 0]], "kpc")
+    >>> sim["mass"] = SimArray([1.0, 3.0], "Msol")
+    >>> sim["signal"] = SimArray([-1.0, 3.0], "1")
+    >>> grid = Bin1D("x", edges=[0, 1])(sim)
+    >>> np.testing.assert_allclose(grid["signal.abs.mean"], [2])
+    """
+    return np.abs
+
+
+@_transform
+def _log() -> _Transform:
+    """Take the natural logarithm of each particle value before bin reduction.
+
+    Notes
+    -----
+    Apply ln(x) with dimensionless output to each particle before reduction. Chained transforms run
+    left to right. Supply positive values in a fixed reference unit. Normalize dimensional
+    quantities before logging.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> import pynbody
+    >>> from pynbody.array import SimArray
+    >>> from pynbodyext.calculate import Bin1D
+    >>> sim = pynbody.new(star=2)
+    >>> sim["pos"] = SimArray([[0.2, 0, 0], [0.4, 0, 0]], "kpc")
+    >>> sim["mass"] = SimArray([1.0, 3.0], "Msol")
+    >>> sim["signal"] = SimArray([1.0, np.e], "1")
+    >>> grid = Bin1D("x", edges=[0, 1])(sim)
+    >>> np.testing.assert_allclose(grid["signal.log.mean"], [0.5])
+    """
+    return np.log
+
+
+@_transform
+def _log10() -> _Transform:
+    """Take the base-ten logarithm of each particle value before bin reduction.
+
+    Notes
+    -----
+    Apply log base 10 of x with dimensionless output to each particle before reduction. Chained
+    transforms run left to right. Supply positive values in a fixed reference unit. Normalize
+    dimensional quantities before logging.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> import pynbody
+    >>> from pynbody.array import SimArray
+    >>> from pynbodyext.calculate import Bin1D
+    >>> sim = pynbody.new(star=2)
+    >>> sim["pos"] = SimArray([[0.2, 0, 0], [0.4, 0, 0]], "kpc")
+    >>> sim["mass"] = SimArray([1.0, 3.0], "Msol")
+    >>> sim["signal"] = SimArray([1.0, 100.0], "1")
+    >>> grid = Bin1D("x", edges=[0, 1])(sim)
+    >>> np.testing.assert_allclose(grid["signal.log10.mean"], [1])
+    """
+    return np.log10
+
+
+@_transform
+def _sqrt() -> _Transform:
+    """Take the square root of each particle value before bin reduction.
+
+    Notes
+    -----
+    Apply sqrt(x) for nonnegative x with square-root units to each particle before reduction.
+    Chained transforms run left to right.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> import pynbody
+    >>> from pynbody.array import SimArray
+    >>> from pynbodyext.calculate import Bin1D
+    >>> sim = pynbody.new(star=2)
+    >>> sim["pos"] = SimArray([[0.2, 0, 0], [0.4, 0, 0]], "kpc")
+    >>> sim["mass"] = SimArray([1.0, 3.0], "Msol")
+    >>> sim["signal"] = SimArray([1.0, 9.0], "1")
+    >>> grid = Bin1D("x", edges=[0, 1])(sim)
+    >>> np.testing.assert_allclose(grid["signal.sqrt.mean"], [2])
+    """
+    return np.sqrt
+
+
+@_transform
+def _square() -> _Transform:
+    """Square each particle value before bin reduction.
+
+    Notes
+    -----
+    Apply x² in squared field units to each particle before reduction. Chained transforms run left
+    to right.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> import pynbody
+    >>> from pynbody.array import SimArray
+    >>> from pynbodyext.calculate import Bin1D
+    >>> sim = pynbody.new(star=2)
+    >>> sim["pos"] = SimArray([[0.2, 0, 0], [0.4, 0, 0]], "kpc")
+    >>> sim["mass"] = SimArray([1.0, 3.0], "Msol")
+    >>> sim["signal"] = SimArray([1.0, 3.0], "1")
+    >>> grid = Bin1D("x", edges=[0, 1])(sim)
+    >>> np.testing.assert_allclose(grid["signal.square.mean"], [5])
+    """
+    return np.square
+
+
+_PIPELINE_TRANSFORMS = {token: factory() for token, factory in _TRANSFORM_SOURCES.items()}
 
 
 class PipelineParser:
@@ -144,8 +279,22 @@ class PipelineParser:
         return out
 
     @staticmethod
+    @query_form("syntax", "examples", ("v.abs.icdf84.5@mass", "v.mean@w.density", "count.density"))
     def split(key: str) -> tuple[str, list[str], str, str | None] | None:
-        """Split a query without resolving a backend-specific reduction or transform."""
+        """Inspect how the query parser separates transforms, weights, percentile levels and density requests.
+
+        Notes
+        -----
+        Describe a query to inspect parsed components without evaluating particle fields. The geometry
+        check cannot establish field availability. Dots after @ belong to the weight name.
+
+        Examples
+        --------
+        >>> from pynbodyext.calculate import Bin1D
+        >>> axis = Bin1D("x", edges=[0, 1])
+        >>> info = axis.queries.describe("v.mean@w.density")
+        >>> assert info["weight"] == "w.density"
+        """
         core_key, separator, weight = key.partition("@")
         if (separator and not weight) or "@" in weight or any(c.isspace() for c in key):
             return None
@@ -173,8 +322,27 @@ class PipelineParser:
         return PROJECTION_ALIASES.get(token, token)
 
     @staticmethod
+    @query_form(
+        "syntax",
+        "statistics",
+        "Example tokens for case-insensitive matchers. p and icdf accept decimal levels from 0 to 100.",
+    )
     def percentile_info(statistic: BinStatisticBase) -> dict[str, Any]:
-        """Keep the estimator and level available without interpreting a stored label."""
+        """Match statistic tokens case-insensitively, including decimal percentile levels from 0 to 100.
+
+        Notes
+        -----
+        Statistic names match without case sensitivity. Decimal levels pQ and icdfQ accept 0 <= Q <=
+        100. The former interpolates with legacy coordinates and the latter selects the lower inverse
+        cumulative distribution.
+
+        Examples
+        --------
+        >>> from pynbodyext.calculate import Bin1D
+        >>> axis = Bin1D("x", edges=[0, 1])
+        >>> info = axis.queries.describe("v.abs.icdf84.5@mass")
+        >>> assert info["method"] == "inverted_cdf" and info["percentile"] == 84.5
+        """
         if statistic.version != 0 or not hasattr(statistic, "percentile"):
             return {}
         method = "inverted_cdf" if statistic.key.lower().startswith("icdf") else "legacy"
@@ -189,8 +357,23 @@ class PipelineParser:
         core = ".".join((field, *transforms, self.canonical_stat(stat)))
         return core if weight is None else f"{core}@{weight}"
 
+    @query_form("syntax", "pipeline", "field[.transform...].statistic[@weight]")
     def parse(self, key: str) -> tuple[str, list[str], BinStatisticBase, str | None] | None:
-        """Resolve a pipeline key into field, transforms, statistic and weight or return None."""
+        """Apply field transforms in order before a per-bin statistic with an optional weight field.
+
+        Notes
+        -----
+        In field.transform.statistic@weight, apply every transform to the field in order, then reduce
+        within each bin using the unchanged weight column. For literal dotted field names use the
+        measured grid's stat method.
+
+        Examples
+        --------
+        >>> from pynbodyext.calculate import Bin1D
+        >>> axis = Bin1D("x", edges=[0, 1])
+        >>> info = axis.queries.describe("v.abs.mean@mass")
+        >>> assert info["transforms"] == ["abs"] and info["weight"] == "mass"
+        """
         parsed = self.split(key)
         if parsed is None:
             return None
@@ -204,6 +387,12 @@ class PipelineParser:
                 return None
 
         return field, transforms, stat, weight_field
+
+    def transform_owner(self, name: str) -> Callable[..., Any]:
+        """Locate the installed transform declaration, including user replacements."""
+        operation = self._transforms[name]
+        factory = _TRANSFORM_SOURCES.get(name)
+        return factory if factory is not None and name not in self.versions and factory() is operation else operation
 
     def transform_keys(self) -> list[str]:
         """List registered array transform names in sorted order."""

@@ -130,6 +130,15 @@ def probe(mode: str, native_mode: str) -> dict:
     import importlib.util
     import warnings
 
+    # Exercise the wheel before even importing its scientific dependencies.
+    from pynbodyext import disclose
+
+    assert "calculator/BinND" in disclose()
+    assert "post/profile.bar" in disclose(kind="post", system="profile")
+    assert "binnd/derived/A2" in disclose(axes=("rxy",))
+    assert "A2" in disclose("binnd/query/fourier", level=2)["details"]["outputs"]
+    assert not {"numpy", "pynbody", "sqlalchemy", "pynbodyext.calculate"} & set(sys.modules)
+
     import numpy as np
     import pynbody
     from pynbody.array import SimArray

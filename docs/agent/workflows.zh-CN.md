@@ -1,8 +1,10 @@
-# 七个专题的组合测量
+# 七个独立的组合测量示例
 
 [English](workflows.md) · [查询指南](disclosure.zh-CN.md) · [恒星棒分析](bars.zh-CN.md)
 
-以下每段都从合成数据开始，可以单独运行。用 `disclose("measure/gas", section="Workflow")` 读取一个专题，替换 `gas` 为相应小节的标识即可。应用到真实数据时，要重新确认选择范围、单位和坐标系。
+每个示例都从合成数据开始，可以单独运行。执行 `from pynbodyext import disclose` 后，
+用 `disclose("docs/agent/workflows.md", section="gas")["content"]` 读取气体示例。
+将 `gas` 替换为其他小节的标题即可切换。应用到真实数据时，重新核对选区、单位和参考系。
 
 ## dynamics
 

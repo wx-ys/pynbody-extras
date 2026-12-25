@@ -1,5 +1,6 @@
 """Add a calculator to a clean copy and exercise the public catalogue workflow."""
 
+import json
 import shutil
 import subprocess
 import sys
@@ -46,15 +47,8 @@ class FixtureWindMass(PropertyBase[float]):
     >>> sim = pynbody.new(gas=3)
     >>> sim["mass"] = pynbody.array.SimArray([1., 2., 5.], "Msol")
     >>> assert FixtureWindMass(threshold=2.0)(sim.gas) == 5.0
-
-    Discovery
-    ---------
-    {"family":"measure/gas/flows","goal":"fixture_wind_mass","source":"particles",
-     "requires":["mass"],"checks":{"units":"Mass must convert to Msol."},
-     "scope":"Use only preselected outflow gas."}
     """
 
-    signature_name = "pynbodyext.extensions.properties.fixture_wind.FixtureWindMass"
     threshold: float
 
     def calculate(self, sim, params=None):
@@ -63,26 +57,57 @@ class FixtureWindMass(PropertyBase[float]):
         return float(mass[mass > params.threshold].sum())
 '''
 
+POST = '''"""Post provider with no facade export."""
+
+from dataclasses import dataclass
+from pynbodyext.calculate.nodes.post import Post
+
+
+@dataclass(frozen=True)
+class FixtureDouble(Post[int, int], name="fixture_double"):
+    """Double an integer count.
+
+    Returns
+    -------
+    int
+        Twice the supplied count.
+
+    Notes
+    -----
+    Operates on a detached scalar count without reading particles.
+
+    Examples
+    --------
+    >>> from pynbodyext.extensions.posts.fixture import FixtureDouble
+    >>> assert FixtureDouble().apply(3) == 6
+    """
+
+    def process(self, value: int) -> int:
+        """Multiply the input count by two."""
+        return 2 * value
+'''
+
 READER = """
 import sys
 sys.path.insert(0, sys.argv[1])
 from pynbodyext import disclose
 
 name = "pynbodyext.extensions.properties.fixture_wind.FixtureWindMass"
-family = "measure/gas/flows"
-for path in ("api", family):
-    matches = disclose(path, role="measurement", query="FixtureWindMass", compact=True)
-    assert matches == {name: "Sum outflow gas mass above a particle mass threshold."}, matches
+key = "calculator/FixtureWindMass"
+matches = disclose(kind="calculator",query="FixtureWindMass")
+assert matches == {key:"Sum outflow gas mass above a particle mass threshold."}, matches
 assert disclose(name)["visibility"] == "export"
-assert "threshold" in disclose(name, level=2)["content"]
-route = disclose(family, goal="fixture_wind_mass", source="particles", fields=[])
-assert route["details"]["entry"] == name
-assert route["assessment"]["missing"] == ["mass"]
-key = route["path"]
-assert disclose(key, fields=["mass"])["assessment"]["unknown"] == ["units"]
-assert disclose(key, fields=["mass"], checks={"units": True})["assessment"]["status"] == "ready"
+assert disclose(key,level=2)["entry"]==name
+assert "threshold" in disclose(key,level=2)["content"]
+assert "demo_populated" in disclose("binnd/query/population",level=2)["id"]
+assert "binnd/query/population" not in disclose()
+assert disclose("population")["id"]=="binnd/derived/demo_populated"
+assert "binnd/derived/demo_populated" in disclose(query="population")
+assert disclose("binnd/derived/demo_populated",level=2)["details"]["factory"]=="population"
+assert disclose(kind="post", system="value")["post/value.fixture_double"] == "Double an integer count."
+assert disclose("post/value.fixture_double",level=5)["implementation"].endswith("fixture.FixtureDouble")
 science = disclose(key, level=3)["content"]
-assert "m > threshold" in science and "Use only preselected outflow gas." in science
+assert "m > threshold" in science and "preselected outflow particles" in science
 example = disclose(key, section="Example")["content"]
 assert "FixtureWindMass(threshold=2.0)" in example
 assert example in disclose(name + ".calculate", level=4)["content"]
@@ -126,7 +151,12 @@ def test_new_calculator_discovered_without_changing_indexes(tmp_path):
                 shutil.copyfile(translation, target.with_suffix(".zh-CN.md"))
     shutil.copy(_native.__file__, checkout / "pynbodyext")
     module = checkout / "pynbodyext/extensions/properties/fixture_wind.py"
-    module.write_text(CALCULATOR, encoding="utf-8")
+    # The example in the contributor guide is the complete provider source.
+    sample = (checkout / "pynbodyext/extensions/README.md").read_text(encoding="utf-8")
+    column = sample.split("# pynbodyext/extensions/bin_derived/population.py", 1)[1].split("```")[0]
+    (checkout / "pynbodyext/extensions/bin_derived/population.py").write_text(column, encoding="utf-8")
+    (checkout / "pynbodyext/extensions/posts/fixture.py").write_text(POST, encoding="utf-8")
+    module.write_text(CALCULATOR.replace("Examples", "Exampels"), encoding="utf-8")
 
     def run(*args, stdin=None, success=True):
         proc = subprocess.run(
@@ -146,6 +176,10 @@ def test_new_calculator_discovered_without_changing_indexes(tmp_path):
     report = run(refresh, "--check", success=False)
     assert "stale" in report.lower(), report
     assert inventory.read_bytes() == original
+    invalid = json.loads(run("scripts/build_disclosure.py", "--audit-docs", success=False))
+    assert any(item["file"].endswith("fixture_wind.py") and item["code"] == "D102" for item in invalid["issues"])
+    assert inventory.read_bytes() == original
+    module.write_text(CALCULATOR, encoding="utf-8")
     run(refresh)
     run(refresh, "--check")
 
@@ -156,3 +190,4 @@ def test_new_calculator_discovered_without_changing_indexes(tmp_path):
         shutil.copyfile(checkout / "pynbodyext" / filename, installed / filename)
     example = run("-I", "-S", "-c", READER, str(installed.parent))
     run("-I", "-c", EXECUTE, str(checkout), stdin=example)
+    run("-c", "from pynbodyext.calculate import Post; assert Post.qualified()['value.fixture_double']().apply(3) == 6")

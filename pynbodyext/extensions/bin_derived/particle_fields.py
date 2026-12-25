@@ -27,7 +27,18 @@ def _has_family(name: str) -> Callable[[Any], bool]:
 
 @DEFAULT_REGISTRY.register_derived("vcirc", version=0, ndim=1, axes=("r", "rxy"))
 def _vcirc(bins: BinNDResult) -> np.ndarray:
-    """Per-bin circular velocity from the gravitational field.
+    """Estimate circular speed from the mean acceleration magnitude sampled around each midplane circle.
+
+    Returns
+    -------
+    BinsArray
+        One value per cell in grid axis order.
+
+    Notes
+    -----
+    At each radial centre R, return sqrt(R mean(|a|)) in km/s from eight evenly spaced
+    points on the xy circle. The tree uses Plummer softening when smooth lengths are
+    supplied. An outward force still contributes positively to this legacy estimator.
 
     Available on 1-D radial (``r`` / ``rxy``) profiles only.  For each bin
     radius ``R`` the magnitude of the gravitational acceleration is evaluated
@@ -49,6 +60,17 @@ def _vcirc(bins: BinNDResult) -> np.ndarray:
         If the compiled ``pynbodyext._native`` extension (the gravity backend)
         is not available.  ``vcirc`` stays listed on radial profiles so it can
         be discovered; calling it without the extension names what is missing.
+
+    Examples
+    --------
+    Use a centred, face-on snapshot sim with physical kpc positions and particle masses and smoothing lengths in smooth. This example requires the compiled gravity solver.
+
+    >>> from pynbodyext.calculate import Bin1D
+    >>> plan = Bin1D("rxy", edges=[0, 1, 2, 3], include_rightmost=False)
+    >>> grid = plan(sim)
+    >>> key = "vcirc"
+    >>> value = grid[key]
+    >>> assert value.shape == grid.shape_bins
     """
     from pynbody.array import SimArray
 
@@ -111,11 +133,33 @@ def _vcirc(bins: BinNDResult) -> np.ndarray:
     "gas_fraction", version=0, condition=_has_family("gas"), requires=("mass.sum",), allow_sph=True
 )
 def gas_fraction(bins: BinNDResult) -> np.ndarray:
-    """Per-bin gas mass fraction, available through :attr:`sph_render` too.
+    """Divide the gas mass by the total mass of all selected families in each bin.
+
+    Returns
+    -------
+    BinsArray
+        One value per cell in grid axis order.
+
+    Notes
+    -----
+    Divide gas mass by all selected mass in the cell. Missing gas in an occupied cell gives
+    zero, while a zero or nonfinite total gives NaN. Use the live grid's membership and
+    effective axis measures.
 
     Each family's mass is summed in its own cell, so the smoothed version is the
     ratio of the two *kernel-integrated* masses — a gas fraction that a cell
     borrows from its neighbours, like every other sph_render query.
+
+    Examples
+    --------
+    Use a centred snapshot sim with physical kpc positions and particle masses and gas among the selected families.
+
+    >>> from pynbodyext.calculate import Bin1D
+    >>> plan = Bin1D("r", edges=[0, 1, 2, 3], include_rightmost=False)
+    >>> grid = plan(sim)
+    >>> key = "gas_fraction"
+    >>> value = grid[key]
+    >>> assert value.shape == grid.shape_bins
     """
     gas_mass_sum = bins.gas["mass.sum"]
     total_mass_sum = bins["mass.sum"]

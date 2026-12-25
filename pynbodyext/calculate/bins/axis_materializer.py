@@ -11,6 +11,7 @@ from pynbody.array import SimArray
 
 from pynbodyext.util.arrays import _boundary_values
 
+from ._query_forms import query_form
 from .axes import BIN_ALGORITHMS, BinAxis, _as_1d_array
 
 if TYPE_CHECKING:
@@ -227,6 +228,7 @@ class AxisMaterializer:
 
         return self._build_axis(spec, source, mins=lows, maxs=highs)
 
+    @query_form("axes", "algorithms")
     def _materialize_generated(
         self,
         spec: Bin1D,
@@ -236,6 +238,26 @@ class AxisMaterializer:
         ctx: ExecutionContext | None,
         input: NodeInput | None,
     ) -> tuple[BinAxis, Any]:
+        """Choose linear, logarithmic or quantile spacing for bin edges.
+
+        Notes
+        -----
+        Linear spacing divides [min, max] into equal widths. Log spacing uses a constant ratio and
+        requires positive bounds. Equaln and quantile use quantiles of finite in-range samples with the
+        requested endpoints. Ties can prevent strictly increasing edges.
+
+        Examples
+        --------
+        >>> import numpy as np
+        >>> import pynbody
+        >>> from pynbody.array import SimArray
+        >>> from pynbodyext.calculate import Bin1D
+        >>> sim = pynbody.new(star=2)
+        >>> sim["pos"] = SimArray([[0.2, 0, 0], [0.4, 0, 0]], "kpc")
+        >>> sim["mass"] = SimArray([1.0, 3.0], "Msol")
+        >>> grid = Bin1D("x", 0.1, 10, 2, mode="log")(sim)
+        >>> np.testing.assert_allclose(grid.edges, [0.1, 1, 10])
+        """
         nbins = self._resolve_spec_value(spec, "nbins", sim=sim, ctx=ctx, input=input)
         if nbins is None:
             raise ValueError("nbins is required when edges or lows/highs are not provided.")

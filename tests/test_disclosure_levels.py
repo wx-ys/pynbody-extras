@@ -11,35 +11,21 @@ import pytest
 
 from pynbodyext import disclose
 
-FLOW = "measure/gas/flows"
 NAME = "pynbodyext.properties.RadialMassFlux"
-ROUTE = FLOW + "/matrix/shell_flux/particles"
 
 
 def test_start_with_summaries_and_defer_every_contract():
-    assert "L1" in disclose()["hint"]
     assert disclose(NAME) == disclose(NAME, level=1) == disclose(NAME, level="summary")
-    names = disclose(FLOW, level="L0")
-    entries = disclose(FLOW)
-    assert entries["level"] == "L1"
-    for a, b in zip(names["children"], entries["children"], strict=True):
-        assert a["path"] == b["path"] and "summary" not in a
-        if b["kind"] == "api":
-            assert b["summary"] == disclose(b["title"])["summary"]
-    for row in (disclose(NAME), disclose(ROUTE), entries, *entries["children"]):
-        assert not {"signature", "content", "details", "checks", "requires", "assessment"} & row.keys()
     assert "summary" not in disclose(NAME, level=0)
-    assert "summary" in disclose(NAME)
     assert "signature" in disclose(NAME, level="contract")
+    for key in ("calculator/RadialMassFlux", "post/profile.bar", "binnd/derived/A2"):
+        assert not {"signature", "content", "details", "requires"} & disclose(key).keys()
+        assert disclose(key)["summary"] == disclose()[key]
 
 
 def test_classification_and_compact_dictionary():
-    table = disclose(FLOW, compact=True, limit=None)
-    assert len(table) >= 4
-    assert table[NAME] == disclose(NAME)["summary"]
-    assert set(table) <= disclose("measure/gas", compact=True, limit=None).keys()
-    posts = disclose(FLOW, role="postprocessor", compact=True, limit=None)
-    assert posts["pynbodyext.properties.MassLoading"] == disclose("pynbodyext.properties.MassLoading")["summary"]
+    assert disclose(kind="calculator")["calculator/RadialMassFlux"] == disclose(NAME)["summary"]
+    posts = disclose("api", role="postprocessor", compact=True)
     assert all(disclose(key)["role"] == "postprocessor" for key in posts)
     from pynbodyext import properties
 
@@ -56,8 +42,8 @@ def test_classification_and_compact_dictionary():
     for role, minimum in [("method", 1414), ("property", 325)]:
         assert disclose("api", role=role)["total"] == sum(r["role"] == role for r in members) >= minimum
     assert disclose("api", role="all")["total"] == len(members) + len(public)
-    assert NAME in disclose("measure/gas", query="RadialMassFlux", role="measurement", compact=True)
-    listing = disclose("measure/gas", listing=True, limit=2)
+    assert NAME in disclose("api", query="RadialMassFlux", role="measurement", compact=True)
+    listing = disclose("api", listing=True, limit=2)
     assert len(listing["children"]) == listing["next_offset"] == 2
     assert all(x["summary"] and x["kind"] == "api" for x in listing["children"])
     data = disclose("api", level="names", compact=True, limit=3)
@@ -119,8 +105,6 @@ def test_levels_are_independent_bounded_and_preserve_implementation_owners():
         in disclose("pynbodyext.properties.FourierModes.declared_dependencies", level=5)["content"]
     )
     assert "Yields" in disclose("pynbodyext.properties.iter_hdf5_particles", level=2)["content"]
-    assert "PPVCube" in disclose("measure/projection/ppv", goal="spectrum", source="particles", level=4)["content"]
-    assert disclose(ROUTE, fields=[])["assessment"]["status"] == "blocked"
 
 
 @pytest.mark.parametrize(
@@ -134,8 +118,8 @@ def test_levels_are_independent_bounded_and_preserve_implementation_owners():
         {"compact": True, "level": 3},
         {"level": 2, "section": "Example"},
         {"lang": "zh-CN"},
-        {"level": "L0", "fields": []},
-        {"routes": True, "query": "flow", "compact": True},
+        {"level": "L0", "axes": []},
+        {"kind": "measurement", "system": "binnd"},
         {"listing": "yes"},
     ],
 )
@@ -145,7 +129,7 @@ def test_incompatible_requests_fail_clearly(bad):
 
 
 def test_compact_registry_keeps_all_registration_keys():
-    entries = disclose("registry", compact=True, limit=None)
+    entries = disclose("registry", compact=True, limit=None, include_hidden=True)
     inventory = json.loads(Path("docs/agent/registries.json").read_text(encoding="utf-8"))
     assert set(entries) == {
         f"registry/{group}/{name}"
@@ -176,18 +160,11 @@ def test_every_tool_role_links_to_extension_guidance():
 
 
 def test_drill_down_avoids_repeating_navigation_and_exposes_fixed_window():
-    path = "measure/bars/window/stars"
+    path = "calculator/DehnenBar"
     assert disclose(path, section="parameters") == disclose(path, section="Parameters")
-    assert "region=(" in disclose(path, level=4)["content"]
+    assert "region" in disclose(path, level=2)["content"]
     for level in (2, 3, 4, 5):
-        result = disclose(path, level=level)
-        assert not {"title", "children", "sections"} & result.keys()
-    for path in ("calculator", "native", "derive"):
-        assert "children" not in disclose(path, level=4)
-    native = disclose("native", level=2)
-    assert "performance target" in native["details"]["requires"]
-    assert "softening" not in str(native)
-    assert "signature" not in native
+        assert not {"title", "children", "sections"} & disclose(path, level=level).keys()
 
 
 def test_contract_reports_member_annotations_and_registry_implementation():
@@ -202,7 +179,10 @@ def test_contract_reports_member_annotations_and_registry_implementation():
     assert "PeakBar" in disclose(route, level=4)["content"]
     assert disclose(route, level=5)["implementation"].endswith("PeakBar")
     derived = disclose("registry/derived/A2", level=5)
-    assert derived["module"] == "pynbodyext.extensions.bin_derived.radial" and "derive" in derived["references"]
+    assert (
+        derived["module"] == "pynbodyext.extensions.bin_derived.radial"
+        and "pynbodyext/extensions/README.md" in derived["references"]
+    )
 
 
 def test_standard_library_only():

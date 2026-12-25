@@ -1,10 +1,11 @@
-# Combine measurements across seven subjects
+# Seven independent measurement workflows
 
 [简体中文](workflows.zh-CN.md) · [Disclosure guide](disclosure.md) · [Stellar bars](bars.md)
 
-Each example builds synthetic inputs and runs independently. Request one with
-`disclose("measure/gas", section="Workflow")`, replacing `gas` with the desired
-section identifier. Recheck selections, units and coordinates for real data.
+Each example builds synthetic inputs and runs independently. After `from pynbodyext import disclose`,
+use `disclose("docs/agent/workflows.md", section="gas")["content"]` for the gas example.
+Replace `gas` with another section heading to switch examples. Recheck selections, units and
+coordinates for real data.
 
 ## dynamics
 

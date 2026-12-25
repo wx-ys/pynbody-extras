@@ -10,18 +10,6 @@ _POST_GROUPS = {
 _GROUPS = (*_POST_GROUPS.values(), "bin_derived")
 _BINS = "pynbodyext.calculate.bins."
 _HOSTS = {"image": "images", "profile": "profiles", "volume": "volumes"}
-_ADAPTERS = {
-    "value.as_image": "images",
-    "value.projection_image": "images",
-    "value.as_profile": "profiles",
-    "value.bin_columns": "archive",
-    "value.volume_plan": "volumes",
-    "value.voronoi_project": "volumes",
-    "value.voronoi_resample": "volumes",
-    "value.voronoi_resample_fields": "volumes",
-    "value.observation_image": "observations",
-    "value.observe": "observations",
-}
 _BIN_FACTORIES = {
     "encode_field": "archive",
     "saved_bins": "archive",

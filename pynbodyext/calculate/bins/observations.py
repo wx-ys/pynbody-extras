@@ -20,6 +20,8 @@ from .statistics import PIPELINE_PARSER, Percentile
 from .volumes import VolumeData
 from .voronoi import VoronoiData, _volume_backend
 
+__catalog_system__ = "observation"
+
 if TYPE_CHECKING:
     from pynbodyext.imaging.image import ImageData
     from pynbodyext.imaging.volume import JointScene, MultibandImage, RenderResult, TransferFunction, VoronoiVolume
@@ -278,6 +280,38 @@ class RenderPlan(ObservationPlan):
 
 @dataclass(frozen=True)
 class _SelectOutput(Post[Observation, "ImageData"], name="observation_image"):
+    """Select a named scalar image or linear band from a measured observation.
+
+    Parameters
+    ----------
+    key : str
+        Name of the requested projection or rendered band.
+    band : bool, default False
+        Select a linear render channel when True.
+
+    Returns
+    -------
+    ImageData
+        The selected detector image in row y, column x order.
+
+    Notes
+    -----
+    Select a scientific output before applying a display stretch. Use
+    observation.image(name) for a scalar projection or observation.band(name)
+    for a rendered linear band. Both use the observation's original camera.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate import Bin1D
+    >>> from pynbodyext import viz
+    >>> x, y, z = (Bin1D(k, edges=[0, 1, 2]) for k in "xyz")
+    >>> volume = (x @ y @ z)["mass.sum.density"].volume
+    >>> camera = viz.Camera([1, 1, 1], [0, 0, 1], 2, 2, (2, 2))
+    >>> observation = viz.view(camera).integral(name="column")(volume)
+    >>> plan = observation.image("column")
+    >>> assert plan.operation == "value.observation_image"
+    """
+
     key: str
     band: bool = False
 
@@ -867,7 +901,36 @@ class View:
 
 @dataclass(frozen=True)
 class _Observe(Post[Any, Observation], name="observe"):
-    """Sign only built-in settings. Scenes and live objects stay outside the recipe."""
+    """Apply a saved camera and output configuration to a volume to produce an observation.
+
+    Parameters
+    ----------
+    request : dict
+        Serialized view with a camera, named scalar projections and optional
+        render configuration. Scenes and live objects stay outside the recipe.
+
+    Returns
+    -------
+    Observation
+        The camera and measured outputs after evaluation of the volume plan.
+
+    Notes
+    -----
+    The view binds the camera and requested scalar maps or rendered bands to
+    a physical volume. An integral map sums the field times each ray segment
+    length. For density in Msol/kpc³ and path lengths in kpc the output has
+    units of Msol/kpc².
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate import Bin1D
+    >>> from pynbodyext import viz
+    >>> x, y, z = (Bin1D(k, edges=[0, 1, 2]) for k in "xyz")
+    >>> volume = (x @ y @ z)["mass.sum.density"].volume
+    >>> camera = viz.Camera([1, 1, 1], [0, 0, 1], 2, 2, (2, 2))
+    >>> plan = viz.view(camera).integral(name="column")(volume)
+    >>> assert plan.operation == "value.observe"
+    """
 
     request: dict[str, Any]
     _view: View = field(init=False, repr=False)

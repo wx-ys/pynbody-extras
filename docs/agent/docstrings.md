@@ -72,28 +72,35 @@ and the summary and Examples of every exported class and routine. For a type
 created by the engine, show how to inspect its role through a real consumer.
 State when the example expects a preloaded snapshot, result or session.
 
-When editing a curated measurement table, include a bilingual entry and input check in
-[topics.json](topics.json). Put the calculation and its limitations in the owning API's
-Notes. Give the compatible upstream or downstream operation in See Also. Reuse those
-sections in the topic reader. Include the public import, the physical assumptions
-and a checked output in Examples. Test preloaded inputs alongside the example under
-`tests/test_science_docs_*.py`. Keep [cross-family workflows](workflows.md) self-contained
-and identical in both languages. [Topic tests](../../tests/test_topic_disclosure.py)
-follow the installed references and run the combinations. Coverage alone cannot
-establish scientific validity.
+## Publish an implementation once
 
-## Discover a new tool from its docstring
+Place a public, concrete class in a direct public module of the trusted properties,
+postprocessors, filters or transforms package. Inherit the appropriate protocol.
+The release collector reads the final object after decorators have run. Its definition
+path is enough. A top-level re-export and a portable signature remain separate choices.
+For an intermediate class, declare `__discover__ = False` on that class alone.
+Use [host declarations](../../pynbodyext/extensions/README.md) for Post, query factories
+and derived columns. The owning signature, version and constraints govern execution.
+Do not add a domain path, a Discovery block or an entry to a central list.
 
-Give a public class or function in a non-private module one English summary sentence ending in a period. Use Parameters, Returns (or Yields), See Also, Notes and Examples for inputs, output, composition, definition and a worked `>>>` example. For calculators include simulation requirements, frame, units, weights and degenerate cases. Test the example with a small real input. Write separate Notes and Examples on members that change the estimator, geometry, units or invalid-value policy. Plain execution hooks can share their class workflow.
+For a single column document the public settings, excluding the injected grid.
+`@query_factory` above `@derived` exposes a second spelling of the same selection.
+Group related columns with their output records. Each field owns its distinct summary
+and definition, while the group supplies the shared frame and example setup.
+Declare conditional dependencies on the host. See [the column group](../../pynbodyext/calculate/bins/_column_docs.py)
+and [Jeans provider](../../pynbodyext/extensions/bin_derived/jeans.py).
+The public factory explains user parameters, even when internal columns take other settings.
 
-A public export joins the API catalogue. To join a goal and input matrix, append English JSON to the class or function docstring. In a module without `__all__` this declaration also opts a public name into discovery at its module path. Respect explicit export lists.
+## Diagnose incomplete documentation
 
-```text
-Discovery
----------
-{"family":"measure/gas/flows","goal":"wind_mass","source":"particles",
- "requires":["mass"],"checks":{"units":"Mass must convert to Msol."},
- "scope":"Use only preselected outflow gas."}
-```
-
-Choose an existing `family` or give a new path under an existing subject with `family_title`. Use lowercase identifiers for goal and source. List required fields in `requires`, predicates the field names alone cannot establish in `checks`, and limitations in `scope`. Use `title` for a goal label and both `via` and `how` for a composition. A JSON array can supply several declarations. A separate object such as `{"registration":"registry/derived/my_quantity"}` links the docs to an actual default registration. Perform registration in the implementation. Duplicate routes, conflicts and unknown registrations fail the build. See the [complete calculator test](../../tests/test_disclosure_add_tool.py) and [refresh instructions](disclosure.md).
+Run `python scripts/build_disclosure.py --audit-docs` in the development environment
+for a read-only JSON report from live declarations. A problem includes the ID,
+file, line, code and message. Resolve D001 (no source doc), D002 (summary),
+D003 (invalid, repeated or empty heading), D101 (definition), D102 (example),
+D103 (missing output) or D104 (parameter mismatch). The same heading schema assigns
+sections to [levels](disclosure.md). Use explicit Notes and worked Examples for tools.
+General reference records can explain themselves through their description and Attributes.
+Only bound members may reuse their receiver's workflow. Demonstrations that merely show
+access do not certify a physical result. Run the corresponding numerical tests, then
+refresh and check the installed resource. Keep [workflow examples](workflows.md)
+executable and equivalent in both languages.

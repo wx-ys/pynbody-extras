@@ -4,23 +4,20 @@ import doctest
 
 import pytest
 
-from scripts.disclosure_operations import operation_sections
+from pynbodyext import disclose
+
+
+def operation_sections(group, name, metadata):
+    return {h: disclose(f"registry/{group}/{name}", section=h)["content"] for h in ("Notes", "Examples")}
 
 
 def _cases():
-    from scripts.build_disclosure import _api, _registries
-    from scripts.disclosure_protocol import collect_declarations
-
-    nodes = {}
-    aliases = _api(nodes)
-    _, declared = collect_declarations(nodes)
-    _registries(nodes, aliases, declared)
-    for path, node in nodes.items():
-        if node["kind"] != "registration" or "section_owner" in node:
+    for key in disclose("registry", compact=True, include_hidden=True):
+        _, group, name = key.split("/")
+        # Public Post examples use their own fixtures. Test all adapter examples here.
+        if group == "derived" or group == "posts" and "entry" in disclose(key, level=2):
             continue
-        _, group, name = path.split("/")
-        if group != "derived":
-            yield pytest.param(group, name, node["details"], id=group + "/" + name)
+        yield pytest.param(group, name, disclose(key, level=2)["details"], id=group + "/" + name)
 
 
 @pytest.mark.parametrize(("group", "name", "metadata"), _cases())

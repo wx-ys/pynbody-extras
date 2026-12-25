@@ -2,7 +2,8 @@
 
 [English](0060-packaged-disclosure.md) · [FEAT-0074](../work/FEAT-0074/zh-CN.md) · [前期试点](0059-progressive-disclosure.zh-CN.md)
 
-**提请人工评审。** 将 ADR-059 的试点扩展至安装环境，方便外部 Agent 从同一入口查找可复用测量并评估扩展成本。
+**历史设计，目录接口已由 [ADR-069](0069-flat-disclosure.zh-CN.md) 更新。** 核心包继续提供延迟加载的只读快照。
+下文记录早期版本。请按[现行指南](../agent/disclosure.zh-CN.md)查询工具。
 
 ## 决策
 

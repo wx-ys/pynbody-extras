@@ -15,11 +15,11 @@ PACKAGE = "pynbodyext.extensions.bin_derived"
 
 def _shortcuts() -> str:
     """Reference the original functions so signatures, overloads and docstrings stay in sync."""
-    from pynbodyext.calculate.bins.science import _factories
+    from pynbodyext.calculate.bins.science import query_factories
 
     modules = set()
     bindings = []
-    for name, factory in sorted(_factories().items()):
+    for name, factory in sorted(query_factories().items()):
         package, _, module = factory.__module__.rpartition(".")
         if package != PACKAGE:
             continue

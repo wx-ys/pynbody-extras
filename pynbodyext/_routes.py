@@ -138,6 +138,19 @@ RECORDS = {
     "pynbodyext.extensions.properties._dehnen_result.DehnenResult": "pynbodyext.extensions.properties._dehnen_result",
 }
 
+ADAPTERS = {
+    "value.as_image": "images",
+    "value.as_profile": "profiles",
+    "value.bin_columns": "archive",
+    "value.observation_image": "observations",
+    "value.observe": "observations",
+    "value.projection_image": "images",
+    "value.volume_plan": "volumes",
+    "value.voronoi_project": "volumes",
+    "value.voronoi_resample": "volumes",
+    "value.voronoi_resample_fields": "volumes",
+}
+
 PROPERTIES = {
     "AbundanceProfile": "pynbodyext.extensions.properties.abundance",
     "AlignedResults": "pynbodyext.analysis.catalogues.alignment",

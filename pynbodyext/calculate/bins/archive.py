@@ -268,7 +268,31 @@ def detach_columns(grid: Any, keys: Iterable[str | BinQuery[Any]]) -> SavedBins[
 
 @dataclass(frozen=True)
 class AsColumns(Post[Any, SavedBins[Any]], name="bin_columns"):
-    """Bind versioned column identities. The source materializes them in its frame."""
+    """Bind versioned column requests for evaluation in the source grid's frame.
+
+    Parameters
+    ----------
+    keys : tuple
+        Encoded column names and queries selected on the grid.
+
+    Returns
+    -------
+    SavedBins
+        Detached columns on a shared grid after the selection runs.
+
+    Notes
+    -----
+    Selection retains grid dimensions, geometry and measured units. New
+    particle-dependent columns require a live grid with its original selection
+    and frame. Bind all needed requests with the plan's select method.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate import Bin1D
+    >>> x, y = (Bin1D(k, edges=[0, 1, 2]) for k in "xy")
+    >>> plan = (x @ y).select("count", "mass.sum")
+    >>> assert plan.operation == "value.bin_columns"
+    """
 
     keys: tuple[Any, ...]
 

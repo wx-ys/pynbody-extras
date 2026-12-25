@@ -2,10 +2,10 @@
 
 [English](actions.md) · [智能体指南](README.zh-CN.md) · [恒星棒测量定义](bars.zh-CN.md)
 
-先执行 `from pynbodyext import disclose`，再用 `disclose("compose")` 查看该级目录。
-用 `disclose("compose", section="Example")["content"]` 单独读取示例。
-由调用方选择行动、运行代码。现有方法满足科学需求时即可停止。缺少数据或定义不清时先澄清，
-这两种情况都不需要另写估计方法。
+先执行 `from pynbodyext import disclose`。通过 `disclose(kind="calculator", query="Fourier")`
+检索已安装的测量。用 `disclose("docs/agent/actions.md", section="compose Combine existing measurements")["content"]`
+单独读取下文的组合示例。安装包返回英文原文，标题前的简写用于定位本文段落。
+根据科学问题选择一种方法。缺少数据或定义不清时先澄清条件。
 
 各示例假定已准备好快照 `sim`。在源码仓库中可用 `from examples.stellar_bars import synthetic_disc`
 和 `sim = synthetic_disc()` 创建示例数据。

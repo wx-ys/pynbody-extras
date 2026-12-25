@@ -7,7 +7,6 @@ import ast
 import csv
 import inspect
 import io
-import re
 import sys
 from collections import Counter, defaultdict
 from dataclasses import is_dataclass
@@ -37,13 +36,34 @@ DEFINITIONS = (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
 PROTOCOLS = {"__call__", "__getitem__", "__iter__", "__enter__", "__exit__"}
 
 
+GRAPH = dict(
+    measurement="calculator",
+    postprocessor="calculator",
+    calculator="calculator",
+    filter="filter",
+    transform="transformer",
+    pipeline="pipeline",
+)
+
+
 def role_of(obj):
     """Classify source objects by protocol, leaving generic records uncommitted."""
     from pynbodyext import calculate as c
 
     if not inspect.isclass(obj):
         return "function"
-    if inspect.isabstract(obj) or obj.__name__.endswith("Base") or getattr(obj, "_is_protocol", False):
+    if inspect.isabstract(obj) or getattr(obj, "_is_protocol", False):
+        return "interface"
+    if obj in (
+        c.FilterBase,
+        c.TransformBase,
+        c.CalculatorBase,
+        c.PostprocessorBase,
+        c.PropertyBase,
+        c.RuntimeCalculatorBase,
+    ):
+        return "interface"
+    if obj.__name__.endswith("Base") and c.CalculatorBase not in obj.__mro__:
         return "interface"
     for typ, role in (
         (c.Pipeline, "pipeline"),
@@ -79,7 +99,9 @@ def parameters(obj):
 def evidence(node):
     """Count authored docstrings only, excluding inherited and generated text."""
     doc = ast.get_docstring(node) or ""
-    headings = re.findall(r"^([A-Za-z][A-Za-z ]*)\n-{3,}$", doc, re.MULTILINE)
+    from scripts.disclosure_docs import parse
+
+    headings = [h for h in parse(doc)[0] if h != "Description"]
     quality = "missing" if not doc else "one-line" if "\n" not in doc else "multi-line"
     return "|".join(headings), quality, doc.partition("\n")[0].strip()
 
@@ -149,16 +171,26 @@ def _local_definitions(module, source, objects, exports):
         obj = vars(module).get(node.name)
         if source_module(obj) == mod and getattr(obj, "__qualname__", None) == node.name:
             objects[key] = obj
-            # Explicit docstring opt-in for a standalone public module.
-            # An authored __all__ always takes precedence over implicit exports.
-            if "__all__" not in vars(module) and "Discovery" in evidence(node)[0].split("|"):
+            # Definition paths suffice for independent tools. Never grant replay authority here.
+            if (
+                mod.rpartition(".")[0]
+                in {
+                    "pynbodyext.extensions.properties",
+                    "pynbodyext.extensions.postprocessors",
+                    "pynbodyext.filters",
+                    "pynbodyext.transforms",
+                }
+                and inspect.isclass(obj)
+                and vars(obj).get("__discover__", True)
+                and role_of(obj) in GRAPH
+            ):
                 exports[key].add(key)
 
 
 def audit():
-    from pynbodyext.calculate.bins.science import _factories
+    from pynbodyext.calculate.bins.science import query_factories
 
-    _factories()  # Include the lazily installed static methods.
+    query_factories()  # Include the lazily installed static methods.
     paths, nodes = source_index()
     exports: dict[str, set[str]] = defaultdict(set)
     objects: dict[str, Any] = {}
@@ -211,7 +243,13 @@ def audit():
         owner = source_module(obj)
         if key not in nodes:
             raise ValueError(f"Unresolved source definition {key}")
-        exposure = "export" if exports[key] else "unlisted" if "._" in owner or hasattr(sys.modules[owner], "__all__") else "candidate"
+        exposure = (
+            "export"
+            if exports[key]
+            else "unlisted"
+            if "._" in owner or hasattr(sys.modules[owner], "__all__")
+            else "candidate"
+        )
         add(key, exposure, role_of(obj), owner, parameters(obj))
         if not inspect.isclass(obj):
             continue

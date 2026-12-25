@@ -9,7 +9,13 @@ from pynbodyext.kernels.bars import _thresholds, bar_structure
 
 
 @dataclass(frozen=True)
-class PeakBar(ProfilePost[PeakBarResult], name="bar", requires=("A2", "angle2"), axis="rxy"):
+class PeakBar(
+    ProfilePost[PeakBarResult],
+    name="bar",
+    requires=("A2", "angle2"),
+    conditional_requires={"pattern_speed": ("pattern_speed2",)},
+    axis="rxy",
+):
     """Detect a coherent bar around the strongest m=2 ring in a radial profile.
 
     Apply to a detached ``rxy`` profile containing ``A2`` and ``angle2``
@@ -66,11 +72,6 @@ class PeakBar(ProfilePost[PeakBarResult], name="bar", requires=("A2", "angle2"),
         _thresholds(self.min_amplitude, self.phase_tolerance_deg, self.min_bins)
         if not isinstance(self.pattern_speed, bool):
             raise ValueError("pattern_speed must be a boolean.")
-
-    @property
-    def requires(self) -> tuple[str, ...]:
-        """Require A2 and angle2, adding pattern_speed2 only for a peak-ring speed estimate."""
-        return self._columns + (("pattern_speed2",) if self.pattern_speed else ())
 
     def process(self, value: ProfileData) -> PeakBarResult:
         """Detect a coherent m=2 bar and optionally report the pattern speed of its peak ring."""

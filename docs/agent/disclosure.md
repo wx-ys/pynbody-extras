@@ -1,142 +1,114 @@
-# Query the installed analysis catalogue
+# Choose a tool from the installed catalogue
 
-[简体中文](disclosure.zh-CN.md) · [Five worked actions](actions.md) · [Scientific API contract](docstrings.md) · [ADR-060](../adr/0060-packaged-disclosure.md)
+[简体中文](disclosure.zh-CN.md) · [Analysis guide](README.md) · [Authoring](docstrings.md) · [ADR-069](../adr/0069-flat-disclosure.md)
 
-Use `pynbodyext.disclose` from an installed core package. A caller needs neither a repository nor a snapshot to browse. The external agent chooses the estimator and decides which code to write or run. The function returns JSON-compatible data. It never runs examples or assesses a live dataset.
+`pynbodyext.disclose()` returns a flat dictionary of selection IDs and English summaries.
+It reads an installed snapshot using only the standard library. Reading a name, contract
+or code sample never invokes a calculation or imports an optional scientific backend.
 
-## Choose one action
+## Select by kind and system
 
 ```python
 from pynbodyext import disclose
 
-root = disclose()
-actions = root["children"]
-options = disclose("measure")
-topics = disclose("measure/dynamics")
-hits = disclose(query="stellar bar", limit=3)
+tools = disclose()
+assert "calculator/BinND" in tools
+assert "filter/Sphere" in disclose(kind="filter")
+assert "transformer/AlignVec" in disclose(kind="transformer")
+assert "post/profile.bar" in disclose(kind="post", system="profile")
+assert "post/image.smooth" in disclose(kind="post", system="image")
+page = disclose(kind="calculator", compact=False, limit=10)
+assert len(page["items"]) == 10 and page["next_offset"] == 10
 ```
 
-Start with `measure`. If the definition is ambiguous or data are missing, clarify them. Use `advance_when` to decide whether to follow `next`. Stop as soon as a step satisfies the requirement.
+`kind` describes the capability. Calculators include measurements and single-source
+postprocessors. Filters, transformers and pipelines have their own kinds. A Post
+acts on a measured value or binds to a plan. For example `calculator/ImageClumps`
+and `post/image.clumps` are distinct even though both have an ImageClumps import.
+An ambiguous short name raises KeyError with candidate IDs. Keep the ID returned
+by the list. It is independent of a Python import path or stored recipe identity.
 
-| Path | Question to resolve |
+`system` describes the host. Use `graph` for general graph tools, `binnd` for grids,
+or `profile`, `image`, `volume`, `observation`, `field` and `value` as appropriate.
+Use `query="smooth"` for a case-insensitive substring of a name, alias or summary.
+Use `level=0` for IDs only. The default returns all matches. Request `compact=False`
+for items, total and next_offset, then pass that offset with the same selectors.
+The last page has a null next_offset. Limit a page to 1–100 entries or use None for all.
+
+## Follow a column to its factory
+
+```python
+from pynbodyext import disclose
+
+columns = disclose(kind="derived", axes=("rxy",))
+assert "binnd/derived/A2" in columns
+assert "binnd/derived/A2" not in disclose(axes=("r",))
+info = disclose("binnd/derived/A2", level=2)["details"]
+assert info["particles"] == ["pos", "mass"] and not info["allow_sph"]
+factory = disclose("binnd/query/" + info["factory"], level=2)["details"]
+assert "A2" in factory["outputs"]
+assert "fourier_amplitude" in factory["outputs"]
+assert "binnd/derived/fourier_amplitude" not in columns
+```
+
+Within binnd, choose `derived`, `query`, `statistic`, `bin_transform`, `axis` or `syntax`.
+The `view` kind lists image receivers. A field transform such as `abs` differs from
+a particle transformer. Grammar examples represent an open space of expressions.
+The interpolated percentile and inverse-CDF percentile keep different definitions.
+
+`axes` filters physical coordinates in order. It never checks a live condition, SPH
+inputs, units, particle family or frame. Check `plan.queries.describe(key)` on
+a plan and `grid.queries.properties()` on a live grid. Check `saved.keys()` before
+reading an archive. A factory's outputs describe possible selections, including
+parameter-specific and hidden columns. Follow the column's `selector` example.
+Use `include_hidden=True` or an exact ID to inspect hidden records. Request them
+through the factory in real calculations.
+
+## Open one contract or section
+
+```python
+from pynbodyext import disclose
+
+key = "post/profile.bar"
+contract = disclose(key, level=2)["details"]
+assert contract["requires"] == ["A2", "angle2"]
+assert contract["conditional_requires"]["pattern_speed"] == ["pattern_speed2"]
+text = disclose(key, section="Notes", max_chars=80)
+assert len(text["content"]) <= 80
+assert ">>>" in disclose(key, level=4)["content"]
+assert "PeakBar" in disclose(key, level=5)["implementation"]
+assert "source" in disclose("calculator/BarStructure", level=2)["signature"]
+```
+
+| Level | Material |
 | --- | --- |
-| `measure` | Does a dedicated measurement match the physical definition, frame and available fields? |
-| `compose` | Can a pipeline of existing filters, transforms, measurements and measured values produce it? |
-| `derive` | Can a registered bin field or a postprocessor on an existing value supply the missing transformation? |
-| `calculator` | Is direct particle access necessary to implement the definition? |
-| `native` | Does profiling identify a kernel preventing a correct implementation from meeting a specific performance target? |
+| L0 | IDs |
+| L1 | Summary and overview |
+| L2 | Effective signature, parameters including Other Parameters, returns, attributes, exceptions, registration constraints |
+| L3 | Description, Notes, Warnings, References and declared conditional requirements |
+| L4 | Examples and See Also. Check stated prerequisites before running them |
+| L5 | Implementation, source location, aliases and extension guidance |
 
-Read `disclose("derive", section="Example")["content"]` to inspect one worked step. Each action has an independently tested example on the same stellar disc. The order above describes implementation choices. The levels in [ADR-059](../adr/0059-progressive-disclosure.md) describe how much detail to read at each choice.
+Use `section=` without `level=` for one heading. Follow `next_start` with `start=`
+to continue a text page of 1–16000 characters. `requires` lists upstream columns
+under default settings. A null value requires configuration, and an absent key
+means there is no declaration. An empty list makes no claim about particle inputs.
 
-## What to request at each stage
+## Migration and release checks
 
-The installed catalogue uses English. Schema 2 changes the default overview to L1.
-Select a path once and request only the relevant level. A numeric level, its L label
-and its name are equivalent. The five actions above are independent of depth.
-
-| Level | Name | Use |
-| --- | --- | --- |
-| L0 | `names` | Check names and roles. |
-| L1 | `summary` | Compare one-sentence summaries and follow links. This is the default. |
-| L2 | `contract` | Inspect the signature, inputs, outputs and errors. A route gives prerequisites, steps and an assessment. |
-| L3 | `science` | Read definitions, formulae, validity limits, warnings and references where documented. |
-| L4 | `examples` | Inspect combinations, related operations and worked calls. |
-| L5 | `implementation` | Locate the implementation, read algorithm notes and follow [extension guidance by role](implementation.md). |
-
-```python
-from pynbodyext import disclose
-
-page = disclose("api")                                  # 12 names, roles and summaries
-public = disclose("api", compact=True, limit=None)
-print(len(public))
-all_tools = disclose("api", role="all", compact=True, limit=None)
-gas = disclose("measure/gas", listing=True)
-flux = disclose("measure/gas/flows", compact=True)
-derived = disclose("registry/derived", compact=True)      # registration paths as keys
-measurements = disclose("pynbodyext.properties", role="measurement", compact=True)
-methods = disclose("pynbodyext.properties.FourierModes", role="method", compact=True)
-name = "pynbodyext.properties.RadialMassFlux"
-assert flux[name] == public[name] == disclose(name)["summary"]
-```
-
-An unfiltered API listing selects public classes and functions. `class` covers all class roles.
-Use `function`, a specific role such as `postprocessor`, or `method`, `property` or `member`
-to narrow the selection. `all` adds audited member definitions, including inherited
-definitions counted once. Use `listing=True` to flatten a branch. A role or compact mode
-also selects this view. Compact results map qualified names to L1 summaries or L0 roles.
-Use any key as a path. Inspect `Aliases` before importing. A definition without a public
-alias carries no public guarantee. The audit also records modules, constants and internal
-candidates outside this tool listing.
-
-Lists default to 12 rows. Pass `offset=next_offset` on ordinary pages, or set a known
-page size and advance `offset` yourself for compact dictionaries. Use `limit=None`
-only for a complete export. Other page sizes range from 1 to 100. Text pages default
-to 4,000 characters. Continue with `start=next_start` and a `max_chars` up to 16,000.
-These are character limits on `content`. The metadata and structured fields are separate.
-
-## Find a measurement without knowing its name
-
-```python
-from pynbodyext import disclose
-
-hits = disclose(query="net mass outflow shell", routes=True, limit=3)
-task = "measure/gas/flows"
-goals = disclose(disclose(task)["matrix"])["children"]
-choice = disclose(task, goal="shell_flux", source="particles")
-path = choice["path"]
-contract = disclose(path, level=2)
-blocked = disclose(path, fields=["pos", "mass", "rmin", "rmax"])
-assert blocked["assessment"]["missing"] == ["vel"]
-entry = contract["details"]["entry"]
-parameters = disclose(entry, level="contract")
-definition = disclose(path, level="L3")
-composition = disclose(path, level=4)
-extension = disclose(entry, level=5)
-output = disclose(path, section="Output")["content"]
-workflow = disclose("measure/gas", section="Workflow")["content"]
-```
-
-Try `disclose(query="half mass radius", routes=True, limit=3)` and open the
-candidate's `level=2` requirements before choosing an estimator. Route search also
-recognises a small Chinese vocabulary. The returned catalogue stays in English.
-
-| Question | Chinese term | Entry and first decision |
-| --- | --- | --- |
-| Half mass radius | 恒星半质量半径 | `ParamContain` with the same selection as the total mass. Choose 3D or projected radius and a percentile method. |
-| Rotation support | 旋转支撑 | `KappaRot` for the ratio of energies. Set the centre, velocity zero and rotation axis first. |
-| Gas mass flux | 气体质量流率 | `RadialMassFlux` for a spherical shell. Check the sign convention and shell thickness. |
-| SPH camera | SPH 相机 | `viz.scene(gas).sph()` for finite rays through smoothing kernels. Specify the camera and smoothing length. |
-
-Use short English terms with `routes=True` to rank candidates by quantity, input type
-and prerequisites. Ordinary `query` searches names, summaries and keywords.
-Scope either search by path. A failed search cannot rule out an operation. Try another
-term or browse a [matrix](matrices.md). Choose an exact goal and source before
-declaring available inputs. With no path, a unique pair opens its route. Several matches
-require a choice. `fields` and `checks` imply L2. Check units, selection and frame
-independently even when the assessment is `ready`. L2 describes initial requirements
-in `details.requires`, conditions in `details.checks`, upstream steps in `details.via`
-and the final operation in `details.entry`. Open that API for its own parameters.
-
-Read a single heading with `section` separately from `level` and evidence.
-Headings accept a unique case-insensitive match. L2 includes declared member
-`annotations` where present. These strings are never evaluated. At an action,
-`details.entry` names an illustrative API. Open that name for its own signature.
-Version metadata lives on the L0 and L1 overview and ordinary listing.
-Use `Inputs`, `Output`, `Definition`, `Composition` or `Example` where listed.
-Linked sections identify `entry` and `source_section`. See the [seven workflows](workflows.md)
-or read `disclose("examples/stellar_bars.py", section="Source")`. For a windowed bar
-estimate use `disclose("measure/bars/window/stars", level=2)`. A saved profile
-supports a different peak-ring estimate only with the required columns.
-
-For a member at L3 or L4, `origin` identifies its own material (`member`), the actual receiver's workflow (`owner`), a factory's operation (`registration`) or the interface (`contract`). Follow `source` for shared material. A contract example assumes a supplied `receiver` or `cls` and named inputs. It checks call binding only. Linked registrations expose `entry` and `source_section`. Other material can still yield `unavailable`. A `?` signature is unknown. Check `disclose("registry", section="Scope")` for limits on default registrations. Paths resembling files are catalogue keys. The reader never opens a caller-supplied file.
-
-## Refresh the release resource
-
-Add the implementation and a [conforming docstring](docstrings.md). The optional Discovery section supplies scientific routes without another topic or matrix entry. Existing curated branches, [action guide](actions.md) and [bar rules](bars.json) remain in effect. Refresh in a trusted checkout with the full development environment including the native extension.
+Schema 3 replaces the five-action root and removes domain, goal, source and evidence
+routing. Look up the API directly and verify the scientific choices independently.
+Use `disclose("api", role="function", compact=True)` to search reference material
+outside the default tools and `disclose("pynbodyext.calculate.Bin1D", role="method", compact=True)`
+for bound members. Guide and example paths still work, for example
+`disclose("docs/agent/workflows.md", section="gas")`. Public Python imports remain valid.
+The runtime snapshot never scans local plugins. Rebuild after changing a provider.
 
 ```sh
-uv run --no-sync python scripts/refresh_disclosure.py
-uv run --no-sync python scripts/refresh_disclosure.py --check
+python scripts/build_disclosure.py --audit-docs
+python scripts/refresh_disclosure.py
+python scripts/refresh_disclosure.py --check
 ```
 
-The first command (or `make disclosure`) regenerates the API inventory, default registry and core resource in order. The second checks freshness without writing and runs under `make check`. Install hooks with `uv run --no-sync pre-commit install` for automatic refresh on relevant commits. Review and stage generated files with the source and rebuild the distribution for release. The reader loads the schema 2 catalogue once per process. Start a fresh process after updating. Runtime registrations do not change the published inventory.
+[Authoring rules](docstrings.md) describe validation and the [audit](audit.md)
+distinguishes the reference inventory from the default tool list.

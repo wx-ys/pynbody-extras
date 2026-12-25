@@ -189,116 +189,189 @@ from pynbodyext._routes import CALCULATE as _CALCULATE
 from pynbodyext.util._module_aliases import lazy_export as _lazy_export
 
 if TYPE_CHECKING:
-    from pynbodyext.extensions.field_posts.coverage import ColumnCoverage
-    from pynbodyext.extensions.image_posts.morphology import Isophote
-    from pynbodyext.extensions.image_posts.transforms import Noise, Smooth
-    from pynbodyext.extensions.posts.conditional import Conditional
-    from pynbodyext.extensions.posts.kinematics import KinematicsPost
-    from pynbodyext.extensions.profile_posts.stellar import AbundanceGradient, SpinAngle
-    from pynbodyext.extensions.volume_posts.projections import VolumeProjection, VolumeSlice
-    from pynbodyext.extensions.volume_posts.transforms import VolumeGradient, VolumeSmooth
+    from pynbodyext.extensions.field_posts.coverage import ColumnCoverage as ColumnCoverage
+    from pynbodyext.extensions.image_posts.morphology import Isophote as Isophote
+    from pynbodyext.extensions.image_posts.transforms import Noise as Noise, Smooth as Smooth
+    from pynbodyext.extensions.posts.conditional import Conditional as Conditional
+    from pynbodyext.extensions.posts.kinematics import KinematicsPost as KinematicsPost
+    from pynbodyext.extensions.profile_posts.stellar import (
+        AbundanceGradient as AbundanceGradient,
+        SpinAngle as SpinAngle,
+    )
+    from pynbodyext.extensions.volume_posts.projections import (
+        VolumeProjection as VolumeProjection,
+        VolumeSlice as VolumeSlice,
+    )
+    from pynbodyext.extensions.volume_posts.transforms import (
+        VolumeGradient as VolumeGradient,
+        VolumeSmooth as VolumeSmooth,
+    )
 
     from .bins import (
-        M20,
-        PSF,
-        Bin1D,
-        Bin1DResult,
-        Bin2D,
-        Bin2DResult,
-        Bin3D,
-        Bin3DResult,
-        BinAxis,
-        BinND,
-        BinNDResult,
-        BinParticlesAccessor,
-        BinQuery,
-        BinsArray,
-        Clumps,
-        Field1D,
-        Field2D,
-        Field3D,
-        Fit,
-        FitResult,
-        Gini,
-        ImageClumps,
-        ImagePost,
-        ImageTransform,
-        PeakBar,
-        PeakBarResult,
-        PreparedSPH,
-        ProfileData,
-        ProfilePost,
-        SavedBins,
-        SubBinNDResult,
-        derived,
-        has_axes,
-        has_axis,
-        prepare_sph,
-        register_bin_algorithm,
-        statistic,
+        M20 as M20,
+        PSF as PSF,
+        Bin1D as Bin1D,
+        Bin1DResult as Bin1DResult,
+        Bin2D as Bin2D,
+        Bin2DResult as Bin2DResult,
+        Bin3D as Bin3D,
+        Bin3DResult as Bin3DResult,
+        BinAxis as BinAxis,
+        BinND as BinND,
+        BinNDResult as BinNDResult,
+        BinParticlesAccessor as BinParticlesAccessor,
+        BinQuery as BinQuery,
+        BinsArray as BinsArray,
+        Clumps as Clumps,
+        Field1D as Field1D,
+        Field2D as Field2D,
+        Field3D as Field3D,
+        Fit as Fit,
+        FitResult as FitResult,
+        Gini as Gini,
+        ImageClumps as ImageClumps,
+        ImagePost as ImagePost,
+        ImageTransform as ImageTransform,
+        PeakBar as PeakBar,
+        PeakBarResult as PeakBarResult,
+        PreparedSPH as PreparedSPH,
+        ProfileData as ProfileData,
+        ProfilePost as ProfilePost,
+        SavedBins as SavedBins,
+        SubBinNDResult as SubBinNDResult,
+        derived as derived,
+        has_axes as has_axes,
+        has_axis as has_axis,
+        prepare_sph as prepare_sph,
+        register_bin_algorithm as register_bin_algorithm,
+        statistic as statistic,
     )
-    from .bins.images import ImagePlan, ProjectionImage
-    from .bins.kinematics import KinematicsResult
-    from .bins.nodes import CurveJob, FieldJob, MapJob
-    from .bins.observations import Observation, ObservationPlan, RenderPlan, View, view
-    from .bins.profiles import AbundanceGradientResult, ProfilePlan
-    from .bins.science import query_factory
-    from .bins.volumes import VolumeData, VolumePlan, VolumePost, VolumeTransform, VoronoiProjection
-    from .bins.voronoi import VoronoiData
-    from .diagnostics.observer import AccessEvent, AccessObservation
-    from .diagnostics.perf import PerfCollector
-    from .diagnostics.trace import TraceCollector, TraceEvent
-    from .display import get_repr_style, repr_style, reset_repr_style, set_repr_style
-    from .nodes.base import CalculatorBase, CombinedCalculator
-    from .nodes.declarative import dataclass_calc
-    from .nodes.expr import ConstantProperty, LambdaProperty, OpProperty
-    from .nodes.filters import AndFilter, FilterBase, NotFilter, OrFilter
-    from .nodes.pipeline import Pipeline
-    from .nodes.post import BoundPost, Post
-    from .nodes.postprocessors import PostprocessorBase
-    from .nodes.properties import PropertyBase
-    from .nodes.runtime_base import RuntimeCalculatorBase
-    from .nodes.transforms import TransformBase, TransformChain, TransformPlan, TransformStep, chain_transforms
-    from .params import DynamicParamSpec, dynamic_value_dependencies, dynamic_value_signature, resolve_dynamic_value
-    from .params.fields import Param, ParamSpec, ParamView, collect_param_specs
+    from .bins.images import ImagePlan as ImagePlan, ProjectionImage as ProjectionImage
+    from .bins.kinematics import KinematicsResult as KinematicsResult
+    from .bins.nodes import CurveJob as CurveJob, FieldJob as FieldJob, MapJob as MapJob
+    from .bins.observations import (
+        Observation as Observation,
+        ObservationPlan as ObservationPlan,
+        RenderPlan as RenderPlan,
+        View as View,
+        view as view,
+    )
+    from .bins.profiles import AbundanceGradientResult as AbundanceGradientResult, ProfilePlan as ProfilePlan
+    from .bins.science import query_factory as query_factory
+    from .bins.volumes import (
+        VolumeData as VolumeData,
+        VolumePlan as VolumePlan,
+        VolumePost as VolumePost,
+        VolumeTransform as VolumeTransform,
+        VoronoiProjection as VoronoiProjection,
+    )
+    from .bins.voronoi import VoronoiData as VoronoiData
+    from .diagnostics.observer import AccessEvent as AccessEvent, AccessObservation as AccessObservation
+    from .diagnostics.perf import PerfCollector as PerfCollector
+    from .diagnostics.trace import TraceCollector as TraceCollector, TraceEvent as TraceEvent
+    from .display import (
+        get_repr_style as get_repr_style,
+        repr_style as repr_style,
+        reset_repr_style as reset_repr_style,
+        set_repr_style as set_repr_style,
+    )
+    from .nodes.base import CalculatorBase as CalculatorBase, CombinedCalculator as CombinedCalculator
+    from .nodes.declarative import dataclass_calc as dataclass_calc
+    from .nodes.expr import (
+        ConstantProperty as ConstantProperty,
+        LambdaProperty as LambdaProperty,
+        OpProperty as OpProperty,
+    )
+    from .nodes.filters import (
+        AndFilter as AndFilter,
+        FilterBase as FilterBase,
+        NotFilter as NotFilter,
+        OrFilter as OrFilter,
+    )
+    from .nodes.pipeline import Pipeline as Pipeline
+    from .nodes.post import BoundPost as BoundPost, Post as Post
+    from .nodes.postprocessors import PostprocessorBase as PostprocessorBase
+    from .nodes.properties import PropertyBase as PropertyBase
+    from .nodes.runtime_base import RuntimeCalculatorBase as RuntimeCalculatorBase
+    from .nodes.transforms import (
+        TransformBase as TransformBase,
+        TransformChain as TransformChain,
+        TransformPlan as TransformPlan,
+        TransformStep as TransformStep,
+        chain_transforms as chain_transforms,
+    )
+    from .params import (
+        DynamicParamSpec as DynamicParamSpec,
+        dynamic_value_dependencies as dynamic_value_dependencies,
+        dynamic_value_signature as dynamic_value_signature,
+        resolve_dynamic_value as resolve_dynamic_value,
+    )
+    from .params.fields import (
+        Param as Param,
+        ParamSpec as ParamSpec,
+        ParamView as ParamView,
+        collect_param_specs as collect_param_specs,
+    )
     from .result.enums import (
-        BuiltinKinds,
-        CachePolicy,
-        EffectPolicy,
-        ErrorPolicy,
-        NodeKind,
-        NodeStatus,
-        RecordPolicy,
-        RevertPolicy,
-        normalize_error_policy,
-        normalize_kind,
-        normalize_revert_policy,
+        BuiltinKinds as BuiltinKinds,
+        CachePolicy as CachePolicy,
+        EffectPolicy as EffectPolicy,
+        ErrorPolicy as ErrorPolicy,
+        NodeKind as NodeKind,
+        NodeStatus as NodeStatus,
+        RecordPolicy as RecordPolicy,
+        RevertPolicy as RevertPolicy,
+        normalize_error_policy as normalize_error_policy,
+        normalize_kind as normalize_kind,
+        normalize_revert_policy as normalize_revert_policy,
     )
-    from .result.exceptions import CalculatorError, CycleError
-    from .result.result import ErrorInfo, PerfSummary, PhaseRecord, ProvenanceInfo, Result, ResultNode, ValueSummary
-    from .result.signature import CalculatorSignature, calculator_from_signature, calculator_to_signature
-    from .runtime import CalcRuntime, TransformRuntime
-    from .runtime.cache import CacheEvent, ExecutionValue, RuntimeCache
-    from .runtime.context import ExecutionContext, LogEvent, resolve_value
-    from .runtime.engine import EvalEngine
-    from .runtime.input import FilterResult, NodeInput, TransformResult
-    from .runtime.logical_identity import ConfiguredSnapshotIdentity, LogicalSnapshotIdentity
-    from .runtime.options import RunOptions
-    from .runtime.progress import NullProgressSink, ProgressSink
-    from .runtime.scopes import Scope, ScopeSpec, TransformScope
-    from .runtime.sim_identity import id_based_sim_identity, snapshot_identity
-    from .sample import SampleRow, SampleTable
+    from .result.exceptions import CalculatorError as CalculatorError, CycleError as CycleError
+    from .result.result import (
+        ErrorInfo as ErrorInfo,
+        PerfSummary as PerfSummary,
+        PhaseRecord as PhaseRecord,
+        ProvenanceInfo as ProvenanceInfo,
+        Result as Result,
+        ResultNode as ResultNode,
+        ValueSummary as ValueSummary,
+    )
+    from .result.signature import (
+        CalculatorSignature as CalculatorSignature,
+        calculator_from_signature as calculator_from_signature,
+        calculator_to_signature as calculator_to_signature,
+    )
+    from .runtime import CalcRuntime as CalcRuntime, TransformRuntime as TransformRuntime
+    from .runtime.cache import CacheEvent as CacheEvent, ExecutionValue as ExecutionValue, RuntimeCache as RuntimeCache
+    from .runtime.context import (
+        ExecutionContext as ExecutionContext,
+        LogEvent as LogEvent,
+        resolve_value as resolve_value,
+    )
+    from .runtime.engine import EvalEngine as EvalEngine
+    from .runtime.input import FilterResult as FilterResult, NodeInput as NodeInput, TransformResult as TransformResult
+    from .runtime.logical_identity import (
+        ConfiguredSnapshotIdentity as ConfiguredSnapshotIdentity,
+        LogicalSnapshotIdentity as LogicalSnapshotIdentity,
+    )
+    from .runtime.options import RunOptions as RunOptions
+    from .runtime.progress import NullProgressSink as NullProgressSink, ProgressSink as ProgressSink
+    from .runtime.scopes import Scope as Scope, ScopeSpec as ScopeSpec, TransformScope as TransformScope
+    from .runtime.sim_identity import (
+        id_based_sim_identity as id_based_sim_identity,
+        snapshot_identity as snapshot_identity,
+    )
+    from .sample import SampleRow as SampleRow, SampleTable as SampleTable
     from .store import (
-        CatalogEntry,
-        InMemoryResultStore,
-        RecordRef,
-        ResultRecord,
-        ResultStore,
-        SignatureCatalog,
-        ValueCodec,
-        compute_calculator_key,
+        CatalogEntry as CatalogEntry,
+        InMemoryResultStore as InMemoryResultStore,
+        RecordRef as RecordRef,
+        ResultRecord as ResultRecord,
+        ResultStore as ResultStore,
+        SignatureCatalog as SignatureCatalog,
+        ValueCodec as ValueCodec,
+        compute_calculator_key as compute_calculator_key,
     )
-    from .store.measurements import Measurement
+    from .store.measurements import Measurement as Measurement
 
 
 def __getattr__(name: str) -> Any:
@@ -310,168 +383,5 @@ def __dir__() -> list[str]:
     return sorted(set(globals()) | _CALCULATE.keys())
 
 
-__all__ = [
-    "CalculatorBase",
-    "get_repr_style",
-    "set_repr_style",
-    "reset_repr_style",
-    "repr_style",
-    "Bin1D",
-    "Bin2D",
-    "Bin3D",
-    "Bin1DResult",
-    "Bin2DResult",
-    "Bin3DResult",
-    "Field1D",
-    "Field2D",
-    "Field3D",
-    "VolumeData",
-    "Observation",
-    "ObservationPlan",
-    "RenderPlan",
-    "View",
-    "view",
-    "VolumeGradient",
-    "VolumePlan",
-    "VolumePost",
-    "VolumeProjection",
-    "VolumeSlice",
-    "VolumeSmooth",
-    "VolumeTransform",
-    "VoronoiData",
-    "VoronoiProjection",
-    "BinQuery",
-    "query_factory",
-    "derived",
-    "statistic",
-    "ProfileData",
-    "ProfilePost",
-    "ImagePost",
-    "ImageTransform",
-    "Gini",
-    "M20",
-    "PSF",
-    "Clumps",
-    "ImageClumps",
-    "PeakBar",
-    "Fit",
-    "PeakBarResult",
-    "FitResult",
-    "BinND",
-    "BinAxis",
-    "BinNDResult",
-    "PreparedSPH",
-    "prepare_sph",
-    "SavedBins",
-    "SubBinNDResult",
-    "BinsArray",
-    "BinParticlesAccessor",
-    "register_bin_algorithm",
-    "has_axis",
-    "has_axes",
-    "RuntimeCalculatorBase",
-    "CombinedCalculator",
-    "EvalEngine",
-    "CalculatorError",
-    "CycleError",
-    "ExecutionContext",
-    "RunOptions",
-    "snapshot_identity",
-    "ConfiguredSnapshotIdentity",
-    "LogicalSnapshotIdentity",
-    "SampleTable",
-    "SampleRow",
-    "SignatureCatalog",
-    "CatalogEntry",
-    "id_based_sim_identity",
-    "NodeInput",
-    "FilterResult",
-    "TransformResult",
-    "ProgressSink",
-    "NullProgressSink",
-    "LogEvent",
-    "resolve_value",
-    "FilterBase",
-    "AndFilter",
-    "OrFilter",
-    "NotFilter",
-    "TransformBase",
-    "TransformChain",
-    "TransformPlan",
-    "TransformStep",
-    "chain_transforms",
-    "CalcRuntime",
-    "TransformRuntime",
-    "ScopeSpec",
-    "Scope",
-    "TransformScope",
-    "Pipeline",
-    "PropertyBase",
-    "PostprocessorBase",
-    "Post",
-    "BoundPost",
-    "ImagePlan",
-    "ProjectionImage",
-    "Isophote",
-    "Conditional",
-    "ColumnCoverage",
-    "KinematicsResult",
-    "KinematicsPost",
-    "SpinAngle",
-    "AbundanceGradient",
-    "AbundanceGradientResult",
-    "Noise",
-    "Smooth",
-    "ProfilePlan",
-    "CurveJob",
-    "MapJob",
-    "FieldJob",
-    "Measurement",
-    "dataclass_calc",
-    "ParamSpec",
-    "ParamView",
-    "Param",
-    "collect_param_specs",
-    "ConstantProperty",
-    "LambdaProperty",
-    "OpProperty",
-    "DynamicParamSpec",
-    "dynamic_value_dependencies",
-    "dynamic_value_signature",
-    "resolve_dynamic_value",
-    "Result",
-    "ResultNode",
-    "AccessEvent",
-    "AccessObservation",
-    "ValueSummary",
-    "PhaseRecord",
-    "ErrorInfo",
-    "ProvenanceInfo",
-    "PerfSummary",
-    "RuntimeCache",
-    "ExecutionValue",
-    "CacheEvent",
-    "CalculatorSignature",
-    "calculator_from_signature",
-    "calculator_to_signature",
-    "TraceCollector",
-    "TraceEvent",
-    "PerfCollector",
-    "NodeKind",
-    "BuiltinKinds",
-    "normalize_kind",
-    "NodeStatus",
-    "RecordPolicy",
-    "RevertPolicy",
-    "normalize_revert_policy",
-    "EffectPolicy",
-    "ErrorPolicy",
-    "normalize_error_policy",
-    "CachePolicy",
-    "ResultStore",
-    "InMemoryResultStore",
-    "ResultRecord",
-    "RecordRef",
-    "ValueCodec",
-    "compute_calculator_key",
-]
+# The trusted lazy routes come from the type imports above.
+__all__ = list(_CALCULATE)

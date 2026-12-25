@@ -29,6 +29,8 @@ from ._adapters.volume_image import (
 from ._projection import _edges_kpc
 from .voronoi import VoronoiData, _volume_backend  # noqa: TC001 - public annotations
 
+__catalog_system__ = "volume"
+
 if TYPE_CHECKING:
     from pynbodyext.imaging.volume import RenderResult, StellarLayer, TransferFunction
 
@@ -399,7 +401,27 @@ class VolumePlan(BoundPost[VolumeData]):
 
 @dataclass(frozen=True)
 class AsVolumePlan(Post["Field3D", VolumeData], name="volume_plan"):
-    """Adapt a selected Cartesian field to a typed volume plan."""
+    """Expose a measured three-dimensional field as a Cartesian volume.
+
+    Returns
+    -------
+    VolumeData
+        The field in xyz order together with its physical axis edges.
+        Binding a calculator produces a volume plan.
+
+    Notes
+    -----
+    Select contiguous Cartesian x, y and z axes. The scalar values retain
+    the measured field units. For a density field divide summed mass by
+    cell volume in the bin query before sampling or projecting.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate import Bin1D
+    >>> x, y, z = (Bin1D(k, edges=[0, 1, 2]) for k in "xyz")
+    >>> plan = (x @ y @ z)["mass.sum.density"].volume
+    >>> assert plan.operation == "value.volume_plan"
+    """
 
     def process(self, value: Field3D) -> VolumeData:
         """Read the Cartesian volume representation of a measured three-dimensional field."""
@@ -549,7 +571,48 @@ def _sampled_volume(
 
 @dataclass(frozen=True)
 class VoronoiResample(Post[VoronoiData, VolumeData], name="voronoi_resample"):
-    """Bind an explicit interpolation or conservative mass remap to a measured mesh."""
+    """Interpolate one Voronoi site field or remap site masses to a Cartesian volume.
+
+    Parameters
+    ----------
+    method : str
+        Choose natural_neighbor or dtfe.
+    resolution : int, sequence or None
+        Number of cells per side, or three counts in xyz order.
+    edges : sequence or None
+        Three increasing edge vectors in kpc as an alternative to resolution.
+    output : str
+        Name of the output column.
+    field : str or None
+        Scalar field to sample, defaulting to rho when no mass is selected.
+    mass : str or None
+        Site mass column for a density calculation.
+    bounds : array_like or None
+        Lower and upper xyz corners in kpc for finite natural neighbours.
+    conservative : bool
+        Normalize each site's deposition across the complete target domain.
+
+    Returns
+    -------
+    VolumeData
+        Cartesian cells in xyz order with scalar units preserved or a mass
+        density in Msol/kpc³. A bound calculator yields a volume plan.
+
+    Notes
+    -----
+    Natural neighbours or DTFE interpolate scalar fields at cell centres
+    without enforcing mass conservation. Selecting a mass through viz.resample
+    enables conservative deposition over the complete domain by default.
+    Verify the volume integral against the total input mass.
+
+    Examples
+    --------
+    >>> from pynbodyext import viz
+    >>> from pynbodyext.properties import VoronoiMeasurement
+    >>> mesh = VoronoiMeasurement(fields=("rho", "temp"))
+    >>> plan = viz.resample(mesh, method="dtfe", field="rho", resolution=16)
+    >>> assert plan.operation == "value.voronoi_resample"
+    """
 
     method: str
     resolution: Any
@@ -605,7 +668,46 @@ _FieldSpec = Mapping[str, str] | Sequence[str] | tuple[tuple[str, str], ...] | N
 
 @dataclass(frozen=True)
 class VoronoiResampleFields(Post[VoronoiData, VolumeData], name="voronoi_resample_fields"):
-    """Bind named point samples and mass densities to one replayable volume."""
+    """Sample multiple named Voronoi fields and mass densities on one Cartesian grid.
+
+    Parameters
+    ----------
+    method : str
+        Choose natural_neighbor or dtfe.
+    resolution : int, sequence or None
+        Number of cells per side, or three counts in xyz order.
+    edges : sequence or None
+        Three increasing edge vectors in kpc as an alternative to resolution.
+    fields : sequence, mapping or None
+        Scalar source names or a mapping of output names to source names.
+    masses : sequence, mapping or None
+        Source mass columns to convert to named densities.
+    bounds : array_like or None
+        Lower and upper xyz corners in kpc for finite natural neighbours.
+    conservative : bool
+        Normalize each site's mass contribution over the complete domain.
+
+    Returns
+    -------
+    VolumeData
+        Named xyz fields on shared cell edges, with each scalar's units
+        preserved and each density in Msol/kpc³.
+
+    Notes
+    -----
+    Binding a mesh calculator through viz.resample creates a deferred plan.
+    Scalar channels use cell-centre interpolation. The mass channels are
+    normalized per source over the entire domain by default. For each
+    conservative channel compare sum(density times cell volume) to total mass.
+
+    Examples
+    --------
+    >>> from pynbodyext import viz
+    >>> from pynbodyext.properties import VoronoiMeasurement
+    >>> mesh = VoronoiMeasurement(fields=("rho", "temp"))
+    >>> plan = viz.resample(mesh, method="dtfe", fields=("rho", "temp"), resolution=16)
+    >>> assert plan.operation == "value.voronoi_resample_fields"
+    """
 
     method: str
     resolution: Any

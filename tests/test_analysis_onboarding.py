@@ -14,28 +14,20 @@ from pynbodyext.properties import RotationCurve
 
 
 @pytest.mark.parametrize(
-    ("phrase", "entry"),
-    [
-        ("half mass radius", "properties.ParamContain"),
-        ("恒星半质量半径", "properties.ParamContain"),
-        ("rotation support", "properties.KappaRot"),
-        ("旋转支撑", "properties.KappaRot"),
-        ("气体质量流率", "properties.RadialMassFlux"),
-        ("SPH camera", "viz.scene"),
-        ("SPH 相机", "viz.scene"),
-    ],
+    ("phrase", "name"),
+    [("half-mass radius", "ParamContain"), ("ordered rotation", "KappaRot"), ("RadialMassFlux", "RadialMassFlux")],
 )
-def test_science_question_finds_the_relevant_definition(phrase, entry):
-    hits = disclose(query=phrase, routes=True, limit=3)["children"]
-    match = next((row for row in hits if row["entry"] == f"pynbodyext.{entry}"), None)
-    assert match is not None, hits
-    page = disclose(match["path"], level=2)
-    assert page["lang"] == "en" and page["assessment"]["status"] == "verify"
-    if entry == "viz.scene":
-        assert ".sph(" in disclose(match["path"], section="Example")["content"]
-        assert "smooth" in page["details"]["requires"]
-    if entry == "properties.ParamContain":
-        assert "inverted_cdf" in disclose(match["path"], level=3)["content"]
+def test_science_question_finds_the_relevant_definition(phrase, name):
+    key = "calculator/" + name
+    assert key in disclose(kind="calculator", query=phrase)
+    assert disclose(key, level=2)["entry"] == "pynbodyext.properties." + name
+    if name == "ParamContain":
+        assert "inverted_cdf" in disclose(key, level=3)["content"]
+
+
+def test_sph_scientific_prerequisites_travel_with_the_api():
+    assert ".sph(" in disclose("pynbodyext.viz.scene", section="Example")["content"]
+    assert "smoothing" in disclose("pynbodyext.viz.scene", level=3)["content"]
 
 
 def test_intro_script_and_both_guides_use_the_same_checked_recipe():

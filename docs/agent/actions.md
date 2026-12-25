@@ -2,11 +2,11 @@
 
 [简体中文](actions.zh-CN.md) · [Agent guide](README.md) · [Stellar bar definitions](bars.md)
 
-After `from pynbodyext import disclose`, inspect `disclose("compose")` and read
-the example with `disclose("compose", section="Example")["content"]`.
-You choose the action and run any code yourself. Stop at the first level that
-meets the scientific requirement. Missing data or an ambiguous definition calls
-for clarification. Neither is a reason to implement a new estimator.
+After `from pynbodyext import disclose`, find installed measurements with
+`disclose(kind="calculator", query="Fourier")`. Read the composition example below with
+`disclose("docs/agent/actions.md", section="compose Combine existing measurements")["content"]`.
+The labels on these headings refer to sections in this guide. Choose the method that meets
+the scientific requirement. Resolve missing data or ambiguous definitions before extending a method.
 
 Each example assumes a prepared snapshot `sim`. In a checkout, try
 `from examples.stellar_bars import synthetic_disc` and `sim = synthetic_disc()`.

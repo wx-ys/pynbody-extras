@@ -11,7 +11,7 @@ from pynbodyext import disclose
 
 @pytest.mark.parametrize("scope", ["api", "registry"])
 def test_all_selected_operations_have_substantive_independent_details(scope):
-    entries = disclose(scope, role="all", compact=True, limit=None)
+    entries = disclose(scope, role="all", compact=True, limit=None, include_hidden=True)
     gaps = []
     for path, summary in entries.items():
         science = disclose(path, level=3, max_chars=16000)
@@ -101,7 +101,9 @@ def test_generated_access_examples_parse_and_bind():
 
 def test_owner_examples_defer_to_explicit_member_docs_and_keep_geometry():
     axis = "pynbodyext.calculate.BinAxis"
-    for method in ("centers", "assign"):
+    centers = disclose(axis + ".centers", level=4)
+    assert centers["origin"] == "member" and ".centers" in centers["content"]
+    for method in ("assign",):
         example = disclose(axis + "." + method, level=4)
         assert example["origin"] == "owner" and example["source"] == axis
         assert "axis." + method in example["content"]

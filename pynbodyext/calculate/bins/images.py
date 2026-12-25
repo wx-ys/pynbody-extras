@@ -15,6 +15,8 @@ from pynbodyext.util._image_views import image_views
 from pynbodyext.util._type import ImageWidth, UnitLike  # noqa: TC001 - public annotations
 from pynbodyext.util.arrays import array_unit_source
 
+__catalog_system__ = "image"
+
 if TYPE_CHECKING:
     from pynbodyext.imaging.image import ImageData
     from pynbodyext.imaging.image._types import MaskLike
@@ -52,6 +54,23 @@ def _install_post_view() -> None:
         return
 
     class PluginView(ImageOps):
+        """Apply registered image postprocessors to measured pixels, including morphology and smoothing.
+
+        Notes
+        -----
+        The calculation package installs this view for measured images. For Gini
+        sort n absolute pixel fluxes f_i with one-based ranks and compute
+        sum((2i-n-1) f_i)/((n-1) sum(f_i)). Require at least two valid pixels and nonzero flux.
+
+        Examples
+        --------
+        >>> import pynbodyext.calculate
+        >>> import numpy as np
+        >>> from pynbodyext.imaging.image.data import ImageData
+        >>> image = ImageData(np.array([[1.0, 2.0], [3.0, 4.0]]))
+        >>> np.testing.assert_allclose(image.post.gini(), 1 / 3)
+        """
+
         _builtin_post = True
 
         def __dir__(self) -> list[str]:
@@ -461,6 +480,28 @@ class ImageTransform(ImagePost["ImageData"]):
 
 @dataclass(frozen=True)
 class AsImage(Post[Any, "ImageData"], name="as_image"):
+    """Convert a measured two-dimensional field into an image in detector row and column order.
+
+    Returns
+    -------
+    ImageData
+        A measured image with the first bin coordinate horizontal and the
+        second vertical. Binding a field calculator produces an image plan.
+
+    Notes
+    -----
+    A two-axis scalar field is indexed by first and second bin axis. The
+    adapter transposes the field to row and column order, preserving physical
+    edges and units. No line-of-sight projection is applied here.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate import Bin1D
+    >>> x, y = (Bin1D(k, edges=[0, 1, 2]) for k in "xy")
+    >>> plan = (x @ y)["mass.sum"].image
+    >>> assert plan.operation == "value.as_image"
+    """
+
     def _node_type(self) -> type[ImagePlan]:
         return ImagePlan
 

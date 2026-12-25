@@ -30,7 +30,7 @@ class Blocked:
 sys.meta_path.insert(0, Blocked())
 {statement}
 """
-    proc = subprocess.run([sys.executable, "-B", "-c", code], capture_output=True, text=True)
+    proc = subprocess.run([sys.executable, "-B", "-c", code], check=False, capture_output=True, text=True)
     assert proc.returncode == 0, proc.stderr
 
 
@@ -77,6 +77,61 @@ def test_runtime_registry_excludes_retired_names():
     for key in ("Bin1D", "BinND", "Pipeline", "TransformPlan", "TransformChain", "LambdaProperty"):
         assert registered_signature_type(f"pynbodyext.core.calculate.{key}") is None
         assert f"pynbodyext.calculate.{key}" in SIGNATURES
+
+
+def test_structural_adapter_routes_load_only_the_declared_package_modules():
+    code = """
+import sys
+from pynbodyext import _assembly
+from pynbodyext._routes import ADAPTERS
+assert not _assembly.ensure_adapter("value.os.system")
+assert "pynbodyext.calculate" not in sys.modules
+prefix = "pynbodyext.calculate.bins."
+for key, owner in ADAPTERS.items():
+    assert owner.isidentifier()
+    operation = _assembly.resolve_post(key)
+    assert operation.__module__ == prefix + owner and operation.operation_id == key
+assert not any(name.startswith("pynbodyext.extensions.") for name in sys.modules)
+from pynbodyext.calculate import Post
+assert ADAPTERS == {
+    op.operation_id: op.__module__.removeprefix(prefix)
+    for op in Post.for_family("value").values() if op.__module__.startswith(prefix)
+}
+"""
+    subprocess.run([sys.executable, "-B", "-c", code], check=True)
+
+
+def test_generated_adapter_owners_use_package_declarations_without_importing(tmp_path, monkeypatch):
+    from scripts import refresh_routes
+
+    package = tmp_path / "pynbodyext"
+    bins = package / "calculate" / "bins"
+    bins.mkdir(parents=True)
+    monkeypatch.setattr(refresh_routes, "ROOT", tmp_path)
+    monkeypatch.setattr(refresh_routes, "PACKAGE", package)
+    declaration = """
+from pynbodyext.calculate.nodes.post import Post as Value
+from abc import abstractmethod
+class Abstract(Value[object, int]):
+    @abstractmethod
+    def process(self, value):
+        pass
+class Demo(Value[object, int], name="sample"):
+    def process(self, value):
+        return 0
+raise AssertionError("Route generation cannot import implementation modules")
+"""
+    (bins / "example.py").write_text(declaration, encoding="utf-8")
+    (bins / "foreign.py").write_text(declaration.replace("pynbodyext.calculate.nodes.post", "other"), encoding="utf-8")
+    (package / "outside.py").write_text(declaration, encoding="utf-8")
+    assert refresh_routes._owners()[2] == {"value.sample": "example"}
+    other = bins / "other.py"
+    other.write_text(declaration, encoding="utf-8")
+    with pytest.raises(ValueError, match="Duplicate.*value.sample"):
+        refresh_routes._owners()
+    other.write_text(declaration.replace('"sample"', "settings.name"), encoding="utf-8")
+    with pytest.raises(ValueError, match="literal"):
+        refresh_routes._owners()
 
 
 def test_removed_module_shortcuts_do_not_reappear():

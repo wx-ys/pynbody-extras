@@ -59,7 +59,7 @@ def draw_frame(
 
 @dataclass(frozen=True)
 class DisplayOps(ImageOps):
-    """Normalize or draw a measured scalar image without modifying its source pixels.
+    """Display an image, draw contours or map values to colours using its detector coordinates.
 
     Attributes
     ----------
@@ -82,14 +82,26 @@ class DisplayOps(ImageOps):
     Normalization is numerical. Requesting an artist or a named colour map loads
     Matplotlib. Uniform maps use imshow and uneven maps use pcolormesh.
 
+    Display maps numerical pixels to RGBA in (row y, column x, channel) order. Colour limits and
+    stretches affect appearance only. Use the original pixels for measurements.
+
     Examples
     --------
     Use a measured image spanning 1 to 12 K.
 
+    >>> import numpy as np
+    >>> from pynbodyext.imaging.image.data import ImageData
+    >>> image = ImageData(np.arange(1.0, 13.0).reshape(3, 4), units="K")
     >>> from pynbodyext.plot.image.display import DisplayOps
     >>> v = DisplayOps(image)
     >>> scaled = v.normalize()
     >>> assert scaled.data.min() == 0 and scaled.data.max() == 1 and image.data.max() == 12
+
+    >>> import numpy as np
+    >>> from pynbodyext.imaging.image.data import ImageData
+    >>> image = ImageData(np.array([[1.0, 2.0], [3.0, 4.0]]))
+    >>> rgba = image.display.to_rgba(cmap="viridis")
+    >>> assert rgba.shape == (2, 2, 4)
     """
 
     def normalize(

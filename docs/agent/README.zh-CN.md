@@ -1,12 +1,22 @@
 # 规划一次模拟分析
 
-[English](README.md) · [包导航](../../pynbodyext/README.zh-CN.md) · [恒星棒试点](bars.zh-CN.md)
+[English](README.md) · [包导航](../../pynbodyext/README.zh-CN.md) · [恒星棒分析](bars.zh-CN.md)
 
-从安装包的 [`pynbodyext.disclose()`](disclosure.zh-CN.md) 开始。浏览[五级行动](actions.zh-CN.md)，每次按需读取一节。
-可以用 `disclose("measure/gas", section="Workflow")` 查看[七个组合示例](workflows.zh-CN.md)中的气体分析，
-也可以用 `disclose("measure/gas/flows", section="Definition")` 单独查看流率的定义。
+从安装包的 [`pynbodyext.disclose()`](disclosure.zh-CN.md) 获取工具 ID 与英文摘要。
+可以按类型和计算系统筛选，再读取单项的输入契约、定义或示例。先确定要测的物理量、可用数据和参考系。
+若多个估计量含义不同，先比较[测量定义](bars.zh-CN.md#choose)。
 
-通过[目标与输入矩阵](matrices.zh-CN.md)比较已有产品和粒子测量路径。先确定目标量、可用数据和参考系。候选方法对应不同物理量时，先明确选择再写代码。
+```python
+from pynbodyext import disclose
+
+filters = disclose(kind="filter")
+profiles = disclose(kind="post", system="profile")
+flux_definition = disclose("calculator/RadialMassFlux", section="Notes")["content"]
+gas_example = disclose("docs/agent/workflows.md", section="gas")["content"]
+```
+
+下表是阅读建议。可从[七个组合示例](workflows.zh-CN.md)选择接近的用例，
+或参考[实现测量的五种方法](actions.zh-CN.md)判断何时需要新增代码。
 
 | 任务 | 优先阅读 |
 | --- | --- |
@@ -21,26 +31,22 @@
 | 复用与回放测量 | [数据库和研究](../database.zh-CN.md) · [结果存储](../../pynbodyext/calculate/store/README.zh-CN.md) |
 | 开发新测量 | [分箱和 Post 扩展](../../pynbodyext/calculate/bins/README.zh-CN.md) · [计算图](../../pynbodyext/calculate/README.zh-CN.md) |
 
-## 在源码仓库中选择恒星棒测量方法
+## 如何选择恒星棒测量方法
 
-若要额外核对声明的输入，可用[试点选择脚本](../../scripts/bar_discovery.py)。脚本仅依赖标准库和包内目录。
-从仓库根目录运行，脚本读取声明并打印 JSON，不打开快照，也不执行返回的调用。
+```python
+from pynbodyext import disclose
 
-```sh
-python scripts/bar_discovery.py
-python scripts/bar_discovery.py --goal speed
-python scripts/bar_discovery.py --entry pynbodyext.properties.DehnenBar --section science
-python scripts/bar_discovery.py --goal peak --source grid --geometry rxy --fields A2,angle2
-python scripts/bar_discovery.py --goal window --source stars --fields pos,mass,vel --frame confirmed --section science
+ring_fields = disclose(kind="derived", axes=("rxy",))
+bar = disclose("post/profile.bar", level=2)["details"]
+assert {"A2", "angle2"} <= set(bar["requires"])
+assert "pattern_speed2" in bar["conditional_requires"]["pattern_speed"]
+window = disclose("calculator/DehnenBar", section="Notes")["content"]
 ```
 
-- 已知名称时用 `--entry` 直接读取摘要或指定章节。查阅文档不会判断数据可用性。用 `--goal` 检查任务条件。
-- `choose` 表示需要明确转速的定义。`blocked` 列出不符合或缺失的条件。`verify` 列出未知项。`ready` 表示所声明的条件匹配。
-- `stars` 使用已准备好的 `sim.star`，涉及圆环时还需选定 `rxy` 分箱配方 `rings`。
-  `grid` 使用带边界的实时或归档恒星分箱结果。`profile` 使用名为 `profile` 的独立 `ProfileData`。两者都需要提供实际分箱轴。
-  `modes` 使用名为 `data` 的 `FourierModes` 结果字典，
-  用 `--mode2 confirmed` 确认有且只有一个二阶模式。字段覆盖情况未知时省略 `--fields`。
-- 只有在[核对选区、单位和参考系](bars.zh-CN.md#inputs)后才使用 `--frame confirmed`。
-  对已匹配的入口用 `--section call`、`science` 或 `example` 单独展开。组合与数值验证见[对照示例](bars.zh-CN.md#verify)。
+- 要从剖面测量形状，先检查 `rxy` 分箱的边界和 `A2`、`angle2` 两列。估计峰值环转速还需要 `pattern_speed2`。
+  目录只能核对声明的几何约束。使用存档时检查实际保存的列和版本。
+- 若已有 `FourierModes` 结果，先确认其中有唯一的二阶模式，再使用 `bar_structure(data)`。
+  Dehnen 窗口法需要逐粒子位置、质量和速度，无法仅凭这几列恢复。
+- 根据[输入条件](bars.zh-CN.md#inputs)核对选区、单位和参考系。组合与数值验证见[对照示例](bars.zh-CN.md#verify)。
 
-维护时请查阅 [API 审计](audit.zh-CN.md)、[文档字符串规范](docstrings.zh-CN.md)和[渐进式披露架构](../adr/0059-progressive-disclosure.zh-CN.md)。
+维护时请查阅 [API 审计](audit.zh-CN.md)、[文档字符串规范](docstrings.zh-CN.md)和[扁平目录架构](../adr/0069-flat-disclosure.zh-CN.md)。

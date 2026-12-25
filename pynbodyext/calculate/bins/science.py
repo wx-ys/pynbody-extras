@@ -6,8 +6,9 @@ namespace activates the bin family on the first factory lookup or listing.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from keyword import iskeyword
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, TypeVar
 
 from pynbodyext import _assembly
@@ -80,6 +81,28 @@ def query_factory(function: _Factory) -> _Factory:
 def _factories() -> dict[str, Callable[..., Any]]:
     _assembly.ensure("bin_derived")
     return _FACTORIES
+
+
+def query_factories() -> Mapping[str, Callable[..., Any]]:
+    """Return a read-only snapshot of the committed bin query constructors.
+
+    Returns
+    -------
+    Mapping
+        Public names mapped to the original functions shared by plans and results.
+
+    Notes
+    -----
+    The first call activates the bin providers. A later registration appears
+    only in subsequent snapshots. Taking a snapshot never evaluates a query.
+
+    Examples
+    --------
+    >>> from pynbodyext.calculate import Bin1D
+    >>> from pynbodyext.calculate.bins.science import query_factories
+    >>> assert query_factories()["fourier"] is Bin1D("rxy").queries.fourier
+    """
+    return MappingProxyType(_factories().copy())
 
 
 def _lookup(name: str) -> Callable[..., Any]:

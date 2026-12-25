@@ -392,6 +392,11 @@ def scene(source: Any, *, key: Any = None, **options: Any) -> Scene:
     calculator. Recreate a scene after modifying its mesh because the first view
     can cache a spatial index.
 
+    A finite SPH camera reads pos, mass, rho and positive smoothing lengths
+    from gas in one physical frame. Unwrap periodic seams first. Its rays
+    integrate clipped cubic spline kernels with support 2h, without pixel
+    area averaging or ordered emission.
+
     Examples
     --------
     Project a uniform scalar through two 1 kpc cells along +z.
@@ -409,15 +414,6 @@ def scene(source: Any, *, key: Any = None, **options: Any) -> Scene:
     >>> camera = viz.Camera((0, 0, 0), (0, 0, 1), 1, 4, 1)
     >>> image = viz.scene(gas).sph().project(camera)
     >>> np.testing.assert_allclose(image.data, 1.5 / np.pi)
-
-    Discovery
-    ---------
-    {"family":"measure/projection/sightlines","goal":"sph_camera","source":"gas",
-     "title":"Measure a finite SPH camera projection of gas particles",
-     "requires":["pos","mass","rho","smooth","camera"],
-     "checks":{"frame":"Unwrap periodic seams and use one physical frame for particles and camera.",
-               "kernel":"Use positive smoothing lengths h with cubic spline support 2h."},
-     "scope":"Use viz.scene(gas).sph().project(camera) for one map or observe(view) for several. Rays integrate clipped kernels without pixel area averaging or ordered emission."}
     """
     source = _select(source, key)
     if isinstance(source, Scene):
