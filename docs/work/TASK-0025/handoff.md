@@ -21,3 +21,7 @@
 - Isolated Windows wheel — 66 core tests and 95 additional tests passed. Compared 465 files in the source release, wheel and installation. Verified 563 lazy exports, 14 built-in factory routes and 25 auto-discovered modules in six families.
 - Distribution and lock checks, Ruff, mypy with and without the project plugin, bilingual documentation, release catalogue freshness and C++ gravity with MSVC/OpenMP passed.
 - Verified under Windows CPython 3.11. Linux and macOS were not exercised. Ready for review and merge.
+
+## 2026-12-25 — Release review
+
+- Implementation ae443e3 passed the repository hooks and was pushed for [PR #144](https://github.com/wx-ys/pynbody-extras/pull/144). The final work-item update records verification and closes TASK-0025 without changing the tested package.
