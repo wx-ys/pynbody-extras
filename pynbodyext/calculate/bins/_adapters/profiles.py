@@ -7,14 +7,20 @@ from typing import TYPE_CHECKING, Any, cast
 import numpy as np
 from pynbody.array import SimArray
 
-from pynbodyext.calculate.bins.extensions import _TAG, BinQuery as BinQuery, decode_key, encode_key, query_name
 from pynbodyext.util.arrays import grid_context
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from pynbodyext.calculate.bins.extensions import BinQuery
     from pynbodyext.calculate.bins.profiles import GridProfilePlan, GridProfiles, ProfilePost
     from pynbodyext.calculate.nodes.post import Post
+
+
+def query_type() -> type[BinQuery[Any]]:
+    from pynbodyext.calculate.bins.extensions import BinQuery
+
+    return BinQuery
 
 
 def _detach(values: Any) -> SimArray:
@@ -43,6 +49,8 @@ def detached_columns(grid: Any, columns: dict[str, Any]) -> dict[str, Any]:
 
 def encode_columns(keys: tuple[str | BinQuery[Any], ...]) -> tuple[Any, ...]:
     """Capture the exact dependencies while building the selection plan."""
+    from pynbodyext.calculate.bins.extensions import BinQuery, encode_key
+
     if not keys:
         raise ValueError("Select one or more profile keys")
     if any(not isinstance(key, (str, BinQuery)) for key in keys):
@@ -52,12 +60,16 @@ def encode_columns(keys: tuple[str | BinQuery[Any], ...]) -> tuple[Any, ...]:
 
 def select_columns(grid: Any, encoded: tuple[Any, ...]) -> dict[str, Any]:
     """Resolve selected names at execution time, within the measurement frame."""
+    from pynbodyext.calculate.bins.extensions import decode_key, query_name
+
     keys = (decode_key(key) for key in encoded)
     return {query_name(key): grid[key] for key in keys}
 
 
 def recorded_name(metadata: dict[str, Any]) -> str | None:
     """Read the registered name without consulting a live registry or snapshot."""
+    from pynbodyext.calculate.bins.extensions import _TAG
+
     recipe = metadata.get("bin_query")
     if isinstance(recipe, (tuple, list)) and len(recipe) >= 2 and recipe[0] == _TAG and isinstance(recipe[1], str):
         return recipe[1]

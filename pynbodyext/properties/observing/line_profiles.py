@@ -10,6 +10,7 @@ from scipy.ndimage import gaussian_filter1d
 from scipy.special import voigt_profile
 
 from pynbodyext.properties._catalogue import _array, _edges, _number
+from pynbodyext.util._module_aliases import legacy_names as _legacy_names
 
 __all__ = ["voigt_spectrum"]
 
@@ -123,3 +124,6 @@ def voigt_spectrum(
         "flux": SimArray(flux, "1"),
         "depth": SimArray(depth, "1"),
     }
+
+
+_legacy_names(__name__)

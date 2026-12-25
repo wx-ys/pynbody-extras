@@ -2,7 +2,7 @@
 
 [简体中文](README.zh-CN.md) · [Maintenance](AGENTS.md) · [Package map](../README.md)
 
-Choose the interface that receives the data. Add a public Python file directly in the appropriate directory. The next process discovers it when that family is requested. A file may contain several declarations. Keep private helpers in files starting with an underscore. There is no central import list or domain classification.
+Choose the interface that receives the data. The six families below have a host lookup. Add a public Python file directly in the directory. A new process discovers it when that family is requested. A file may contain several declarations. Prefix private helper files with an underscore. No domain classification is required.
 
 | Folder | Declaration | Example access |
 | --- | --- | --- |
@@ -10,9 +10,19 @@ Choose the interface that receives the data. Add a public Python file directly i
 | [profile_posts](profile_posts/) | `ProfilePost` | `grid.profile.post` |
 | [image_posts](image_posts/) | `ImagePost`, `ImageTransform` | `image.post` |
 | [volume_posts](volume_posts/) | `VolumePost`, `VolumeTransform` | `volume.post` |
-| [field_posts](field_posts/) | `Post`, `family = "field"` | `field.covering_fraction` |
-| [posts](posts/) | `Post` | `Post.available()`, `op.apply(value)` |
-| [properties](properties/) | `PropertyBase` | `from pynbodyext.properties import MyMeasurement` |
+| [field_posts](field_posts/) | `Post`, `family = "field"` | `field.post` |
+| [posts](posts/) | `Post` | `Post.for_family("value")`, `op.apply(value)` |
+
+## Import independent calculators explicitly
+
+[Particle measurements](properties/) inherit `PropertyBase`. [Single-source reductions](postprocessors/) inherit `PostprocessorBase`. Neither directory is scanned. Import the specific module to register its recipe types. Historical names are available lazily from `pynbodyext.properties`. Adding a file keeps the public facade unchanged.
+
+```python
+from pynbodyext.extensions.properties.inertia import InertiaTensor
+from pynbodyext.extensions.postprocessors.inertia import PrincipalAxes
+
+axes = PrincipalAxes(source=InertiaTensor())
+```
 | [postprocessors](postprocessors/) | `PostprocessorBase` | `from pynbodyext.properties import MyReduction` |
 
 ## A column and its optional shortcut

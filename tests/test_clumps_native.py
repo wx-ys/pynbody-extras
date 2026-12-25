@@ -7,7 +7,7 @@ from native_helpers import require_native
 from pynbody.array import SimArray
 from pynbody.kdtree import KDTree
 
-from pynbodyext.properties import clumps
+from pynbodyext.extensions.properties import clumps
 
 
 @pytest.fixture

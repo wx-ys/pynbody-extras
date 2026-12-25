@@ -1,1 +1,1 @@
-"""Package-local properties providers, discovered together on first use."""
+"""Independent particle measurements. Import a calculator from its defining module."""

@@ -1,0 +1,59 @@
+"""Instantaneous flow measurements in the current particle frame."""
+
+from typing import Any, NamedTuple
+
+import numpy as np
+from pynbody import units
+from pynbody.snapshot import SimSnap
+
+
+def _check_direction(direction: str) -> None:
+    if direction not in ("net", "inflow", "outflow"):
+        raise ValueError("direction must be 'net', 'inflow' or 'outflow'.")
+
+
+class _Crossings(NamedTuple):
+    rows: np.ndarray
+    distances: np.ndarray
+    normal_speed: np.ndarray
+    mass: np.ndarray
+    velocity: np.ndarray
+    rate_units: units.UnitBase
+    velocity_units: units.UnitBase
+
+
+def _crossings(sim: SimSnap, params: Any, rmin: float, rmax: float, *, planar: bool = False) -> _Crossings:
+    vmin = float(params.vmin)
+    if not 0 <= vmin < np.inf:
+        raise ValueError("vmin must be finite and nonnegative.")
+
+    pos, vel, mass = sim["pos"], sim["vel"], sim[params.mass_field]
+    if mass.shape != (len(sim),):
+        raise ValueError("mass_field must contain one mass per particle.")
+    xyz, velocity, weights = np.asarray(pos), np.asarray(vel), np.asarray(mass)
+    if not all(np.isfinite(field).all() for field in (xyz, velocity, weights)):
+        raise ValueError("Positions, velocities and masses must be finite.")
+    if np.any(weights < 0):
+        raise ValueError("mass_field must contain nonnegative masses.")
+
+    # The centre or midplane has no outward direction. Preserve row order
+    # and multiplicity when gathering temperatures and metal abundances.
+    if planar:
+        distance = np.abs(xyz[:, 2].astype(float))
+    else:
+        distance = np.sqrt(np.einsum("ij,ij->i", xyz, xyz, dtype=float))
+    rows = np.flatnonzero((distance > 0) & (distance >= rmin) & (distance < rmax))
+    if planar:
+        vr = np.sign(xyz[rows, 2]) * velocity[rows, 2]
+    else:
+        vr = np.einsum("ij,ij->i", xyz, velocity, dtype=float)[rows] / distance[rows]
+    if params.direction == "inflow":
+        keep = vr <= -vmin
+    elif params.direction == "outflow":
+        keep = vr >= vmin
+    else:
+        keep = np.abs(vr) >= vmin
+    rows = rows[keep]
+    return _Crossings(
+        rows, distance[rows], vr[keep], weights[rows], velocity, mass.units * vel.units / pos.units, vel.units
+    )

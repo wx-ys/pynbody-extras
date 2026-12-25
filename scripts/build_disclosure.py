@@ -50,7 +50,13 @@ def _pair(kind: str, en: str, zh: str, **fields: object) -> dict:
 
 def _api(nodes: dict) -> dict[str, str]:
     """Keep definition paths distinct from public imports, including same-named modules."""
-    records = api_records()
+    # Retain every source file in the audit. Publish redirected modules once,
+    # with the flat names attached to their canonical documentation below.
+    records = {
+        key: record
+        for key, record in api_records().items()
+        if record["role"] != "module" or getattr(sys.modules.get(key), "__name__", key) == key
+    }
     aliases = {key: "api/" + key for key in records}
     aliases.update({alias: "api/" + key for key, row in records.items() for alias in row["aliases"]})
     nodes["api"] = _pair("index", "API by package", "按包查看 API", children=["api/pynbodyext"])
@@ -148,6 +154,20 @@ def _historical_paths(nodes: dict, aliases: dict) -> None:
             if target in nodes:
                 aliases.setdefault(f"{name}.{attr}", target)
 
+    # A few historically importable helper functions are intentionally absent
+    # from __all__. Preserve their links without advertising new public exports.
+    for key, node in nodes.items():
+        name = key.removeprefix("api/")
+        if node.get("role") != "module" or not name.startswith("pynbodyext.properties."):
+            continue
+        for attr, obj in vars(import_module(name)).items():
+            if attr.startswith("_") or not (getattr(obj, "__module__", "") or "").startswith(providers):
+                continue
+            target = "api/" + obj.__module__ + "." + obj.__qualname__
+            if target in nodes:
+                # Keep the verified wheel's alias order independent of the hash seed.
+                for path in sorted({name, moved.get(name, name)}, reverse=True):
+                    aliases.setdefault(f"{path}.{attr}", target)
     previous = {}
     for name, target in tuple(aliases.items()):
         if name.startswith("pynbodyext.") and not name.startswith(roots) and target[4:].startswith(roots):
@@ -161,7 +181,8 @@ def _historical_paths(nodes: dict, aliases: dict) -> None:
         while owner:
             for path in previous.get(owner, ()):
                 old = path + name[len(owner):]
-                aliases.setdefault(prefix + "/" + old, key)
+                if prefix + "/" + old not in nodes:
+                    aliases.setdefault(prefix + "/" + old, key)
                 if prefix == "api":
                     aliases.setdefault(old, key)
             owner = owner.rpartition(".")[0]

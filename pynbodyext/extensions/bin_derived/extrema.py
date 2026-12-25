@@ -7,6 +7,7 @@ from functools import cache
 from typing import TYPE_CHECKING
 
 from pynbodyext.calculate.bins._measurements._extrema import _gather, _integer_column, particle_column
+from pynbodyext.calculate.bins._particle_inputs import particle_kernel
 from pynbodyext.calculate.bins._values import _reject_masked
 from pynbodyext.calculate.bins.arrays import BinsArray  # noqa: TC001 - public ExtremaQueries annotations
 from pynbodyext.calculate.bins.extensions import BinQuery, derived
@@ -115,6 +116,7 @@ def _select(values: np.ndarray, ndim: int, component: int | None) -> np.ndarray:
 @cache
 def _column(key: str) -> Callable[..., BinQuery[BinsArray]]:
     @derived(name=f"extrema_{key}", version=1, raw=True, hidden=True)
+    @particle_kernel
     def measure(
         bins: BinNDResult, *, target: str = "", mode: str = "max", companion: str = "", component: int | None = None
     ) -> np.ndarray:

@@ -132,8 +132,6 @@ def inventory() -> dict[str, Any]:
     # of which calculation (if any) first used the package.
     _assembly.ensure_posts()
     _assembly.ensure("bin_derived")
-    _assembly.ensure("properties")
-    _assembly.ensure("postprocessors")
     pipeline = registry.pipeline
     tables = {
         "derived": _columns(registry),

@@ -91,7 +91,7 @@ def test_empty_results_and_no_sound_model_derivation(flow, monkeypatch):
 
 
 def test_periodic_batches_agree_with_all_pairs_in_cosmological_units(monkeypatch):
-    from pynbodyext.properties import turbulence
+    from pynbodyext.extensions.properties import turbulence
 
     # Exercise individual queries that exceed the batch target and chunks
     # spanning several queries. Take the reference from explicit pair arrays.

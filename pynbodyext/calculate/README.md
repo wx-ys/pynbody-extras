@@ -44,6 +44,28 @@ includes the root and visits a shared child under each parent.
 | Reuse a result or retrieve a saved version | [ResultStore](store/README.md) |
 | Compare objects and measurements | [SampleTable](sample.py) or [StudyTable](study/table.py) |
 
+## Find operations for a measured value
+
+Each host discovers its own [scientific operations](../extensions/README.md) on first use.
+For example, an image created from pixels supports `image.post` directly.
+
+```python
+from math import isclose
+from pynbodyext.imaging.image import as_image
+
+image = as_image([[1., 2.]])
+assert isclose(image.post.gini(), 1 / 3)
+
+from pynbodyext.calculate import Post
+assert "covering_fraction" in Post.for_family("field")
+```
+
+Use `Post.qualified()` for the complete catalogue, including both `image.smooth` and
+`volume.smooth`. The historical `Post.available()` view retains one entry per short name.
+Import an independent particle measurement or single-source calculator explicitly from
+its documented module. For external calculators and operations, import the defining
+module in every process that runs or replays the recipe.
+
 ## Compare masses across snapshots
 
 Use `SampleTable` for loaded snapshots with mass units. The same calculator can

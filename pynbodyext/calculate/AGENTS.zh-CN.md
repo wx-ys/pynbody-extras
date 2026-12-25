@@ -12,6 +12,15 @@ interfaces ← display ← params ← diagnostics ← result ← store ← runti
 - 新增动态参数时查看 [params/fields.py](params/fields.py)。复用 [RuntimeCalculatorBase](nodes/runtime_base.py) 的参数准备和执行流程。只增加科学测量时优先在相应的科学包中扩展。
 - 变更节点类型时同步检查[编码与重建](nodes/serde.py)、[签名](result/signature.py)和[文本渲染](result/render.py)。先跑[签名往返测试](../../tests/test_signature_roundtrip.py)与[计算器契约](../../tests/test_calculate_contract.py)，核对已有配方的完整哈希。
 
+## 宿主边界
+
+遵循 [ADR-066](../../docs/adr/0066-explicit-calculators.zh-CN.md) 和[扩展约定](../extensions/AGENTS.zh-CN.md)。
+导入任何分箱宿主前就应能使用[通用 Post 协议](nodes/post.py)。
+结构转换保留原操作标识，由[装配模块](../_assembly.py)解析。
+科学操作按宿主查找。查看字段操作用 `Post.for_family("field")`，需要完整清单时用
+`Post.qualified()`。独立的粒子测量和单源后处理计算器采用显式导入。
+在新进程中模拟其他扩展损坏，核对[首次导入与回放](../../tests/test_post_host_boundaries.py)。
+
 ## 命名与回放
 
 在 [`__init__.py`](__init__.py) 核对公开名称。把配方标签与 `signature_name` 分开处理。

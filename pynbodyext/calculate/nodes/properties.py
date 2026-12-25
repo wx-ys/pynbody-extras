@@ -100,8 +100,9 @@ it should instead be a :class:`FilterBase`, :class:`TransformBase`,
 from __future__ import annotations
 
 from abc import ABC
-from typing import TYPE_CHECKING, Any, Generic, TypeVar, overload
+from typing import TYPE_CHECKING, Any, ClassVar, Generic, TypeVar, overload
 
+from pynbodyext import _assembly
 from pynbodyext.calculate.result.enums import BuiltinKinds
 
 from .runtime_base import RuntimeCalculatorBase
@@ -165,6 +166,11 @@ class PropertyBase(RuntimeCalculatorBase[TProp, TProp], Generic[TProp], ABC):
     """
 
     node_kind = BuiltinKinds.PROPERTY
+    _provider_group: ClassVar[str] = "properties"
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        _assembly.check_source(cls.__module__, cls._provider_group)
+        super().__init_subclass__(**kwargs)
 
     def calculate(self, sim: SimSnap, params: Any = None) -> TProp:
         """Calculate a value from the active simulation view.

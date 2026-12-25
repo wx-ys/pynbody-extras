@@ -12,6 +12,7 @@ from pynbodyext.calculate.study.table import SavedResultRef, StudyTable, Timelin
 from pynbodyext.properties._catalogue import _number
 from pynbodyext.sublink import Key, SubLinkTree
 from pynbodyext.util._integers import as_integer
+from pynbodyext.util._module_aliases import legacy_names as _legacy_names
 
 __all__ = ["EvolutionEvent", "merger_changes", "threshold_crossings"]
 
@@ -375,3 +376,6 @@ def merger_changes(
             )
         )
     return tuple(events)
+
+
+_legacy_names(__name__)

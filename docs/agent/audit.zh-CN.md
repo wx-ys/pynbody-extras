@@ -36,35 +36,35 @@
 
 <!-- api-audit -->
 
-428 个模块 · 1458 条导出路径 · 742 条导出记录 · 356 个候选定义 · 41 个未列出定义 · 1762 个成员
+562 个模块 · 1563 条导出路径 · 742 条导出记录 · 338 个候选定义 · 60 个未列出定义 · 1767 个成员
 
 | 范围 | 合计 | 显式导出 | 无文档 | 单行 | Parameters | Returns | Attributes | Notes | Examples |
 |---|---|---|---|---|---|---|---|---|---|
-| `candidate` | 356 | 0 | 98 | 209 | 2 | 1 | 3 | 2 | 3 |
+| `candidate` | 338 | 0 | 83 | 206 | 2 | 1 | 3 | 2 | 3 |
 | `export` | 686 | 686 | 0 | 0 | 448 | 445 | 156 | 637 | 686 |
-| `member` | 1762 | 0 | 0 | 1418 | 117 | 115 | 0 | 94 | 152 |
-| `unlisted` | 41 | 0 | 4 | 29 | 2 | 2 | 0 | 0 | 0 |
-| **Σ** | 2845 | 686 | 102 | 1656 | 569 | 563 | 159 | 733 | 841 |
+| `member` | 1767 | 0 | 0 | 1422 | 117 | 115 | 0 | 94 | 153 |
+| `unlisted` | 60 | 0 | 19 | 33 | 2 | 2 | 0 | 0 | 0 |
+| **Σ** | 2851 | 686 | 102 | 1661 | 569 | 563 | 159 | 733 | 842 |
 
 | 源码所属区域 | 合计 | 显式导出 | 无文档 | 单行 | Parameters | Returns | Attributes | Notes | Examples |
 |---|---|---|---|---|---|---|---|---|---|
 | `_disclosure` | 1 | 1 | 0 | 0 | 1 | 1 | 0 | 1 | 1 |
-| `calculate` | 1368 | 244 | 54 | 877 | 173 | 163 | 66 | 248 | 319 |
+| `calculate` | 1373 | 244 | 54 | 881 | 173 | 163 | 66 | 248 | 320 |
 | `database` | 207 | 4 | 31 | 161 | 1 | 1 | 3 | 4 | 4 |
-| `extensions` | 153 | 37 | 9 | 83 | 37 | 42 | 0 | 44 | 44 |
+| `extensions` | 470 | 161 | 9 | 270 | 154 | 164 | 2 | 173 | 173 |
 | `filters` | 39 | 10 | 0 | 29 | 10 | 10 | 0 | 10 | 10 |
 | `gravity` | 11 | 4 | 0 | 0 | 8 | 6 | 0 | 8 | 8 |
 | `imaging` | 204 | 52 | 1 | 82 | 64 | 66 | 17 | 64 | 95 |
 | `log` | 11 | 3 | 3 | 5 | 3 | 3 | 0 | 3 | 3 |
 | `orm` | 80 | 23 | 1 | 40 | 4 | 4 | 18 | 22 | 23 |
 | `plot` | 89 | 32 | 0 | 44 | 30 | 31 | 7 | 32 | 36 |
-| `properties` | 395 | 198 | 0 | 186 | 166 | 168 | 29 | 208 | 208 |
+| `properties` | 79 | 74 | 0 | 0 | 49 | 46 | 27 | 79 | 79 |
 | `sql` | 49 | 9 | 3 | 36 | 5 | 5 | 2 | 9 | 9 |
 | `sublink` | 11 | 0 | 0 | 3 | 7 | 5 | 1 | 8 | 8 |
 | `transforms` | 11 | 4 | 0 | 6 | 4 | 4 | 0 | 4 | 4 |
 | `util` | 53 | 9 | 0 | 25 | 10 | 12 | 3 | 9 | 10 |
 | `viz` | 163 | 56 | 0 | 79 | 46 | 42 | 13 | 59 | 59 |
-| **Σ** | 2845 | 686 | 102 | 1656 | 569 | 563 | 159 | 733 | 841 |
+| **Σ** | 2851 | 686 | 102 | 1661 | 569 | 563 | 159 | 733 | 842 |
 
 | 角色 | 合计 | 显式导出 | 无文档 | 单行 | Parameters | Returns | Attributes | Notes | Examples |
 |---|---|---|---|---|---|---|---|---|---|
@@ -74,18 +74,18 @@
 | `enum` | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 7 | 7 |
 | `exception` | 12 | 12 | 0 | 0 | 0 | 0 | 7 | 12 | 12 |
 | `filter` | 14 | 13 | 0 | 1 | 13 | 13 | 0 | 13 | 13 |
-| `function` | 511 | 268 | 61 | 144 | 248 | 250 | 0 | 245 | 269 |
+| `function` | 512 | 268 | 61 | 145 | 248 | 250 | 0 | 245 | 269 |
 | `interface` | 26 | 23 | 1 | 2 | 4 | 9 | 2 | 16 | 23 |
 | `measurement` | 75 | 74 | 0 | 1 | 69 | 74 | 0 | 74 | 74 |
-| `method` | 1436 | 0 | 0 | 1129 | 117 | 105 | 0 | 77 | 129 |
+| `method` | 1439 | 0 | 0 | 1131 | 117 | 105 | 0 | 77 | 130 |
 | `pipeline` | 1 | 1 | 0 | 0 | 1 | 1 | 0 | 1 | 1 |
 | `post` | 29 | 22 | 3 | 4 | 22 | 22 | 0 | 22 | 22 |
 | `postprocessor` | 33 | 33 | 0 | 0 | 32 | 32 | 1 | 32 | 33 |
-| `property` | 326 | 0 | 0 | 289 | 0 | 10 | 0 | 17 | 23 |
+| `property` | 328 | 0 | 0 | 291 | 0 | 10 | 0 | 17 | 23 |
 | `record` | 183 | 127 | 11 | 42 | 7 | 6 | 114 | 121 | 128 |
 | `result` | 17 | 17 | 0 | 0 | 0 | 0 | 15 | 16 | 17 |
 | `transform` | 6 | 6 | 0 | 0 | 6 | 5 | 0 | 6 | 6 |
-| **Σ** | 2845 | 686 | 102 | 1656 | 569 | 563 | 159 | 733 | 841 |
+| **Σ** | 2851 | 686 | 102 | 1661 | 569 | 563 | 159 | 733 | 842 |
 
 ### 同名但定义不同的导出
 
@@ -97,10 +97,10 @@
 
 ### 与子模块同路径的函数
 
+- `pynbodyext.properties.surface_transport` → `pynbodyext.extensions.postprocessors.surface_transport.surface_transport`
+- `pynbodyext.properties.velocity_spectrum` → `pynbodyext.extensions.postprocessors.velocity_spectrum.velocity_spectrum`
 - `pynbodyext.imaging.volume.render` → `pynbodyext.imaging.volume.render.render`
 - `pynbodyext.plot.panels.partition` → `pynbodyext.plot.panels.partition.partition`
-- `pynbodyext.properties.surface_transport` → `pynbodyext.properties.surface_transport.surface_transport`
-- `pynbodyext.properties.velocity_spectrum` → `pynbodyext.properties.velocity_spectrum.velocity_spectrum`
 
 <!-- /api-audit -->
 

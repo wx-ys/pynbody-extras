@@ -148,7 +148,7 @@ def test_scaled_point_units_are_exact_through_sph_replay(gas):
 
 
 def test_small_batches_preserve_sparse_and_duplicate_queries(gas, monkeypatch):
-    from pynbodyext.properties import fields
+    from pynbodyext.extensions._shared import fields
 
     points = np.array([[1.0, 1.0, 1.0], [0.5, 0.5, 0.5], [1.0, 1.0, 1.0], [9.0, 9.0, 9.0]])
     expected = SPHSample(points, "vel")(gas)

@@ -14,6 +14,7 @@ from scipy.spatial import cKDTree
 from pynbodyext.calculate import BinAxis
 from pynbodyext.properties._catalogue import _array, _axis, _check_dimension, _column_number, _identities, _unit
 from pynbodyext.util._integers import as_integer
+from pynbodyext.util._module_aliases import legacy_names as _legacy_names
 
 __all__ = ["NeighbourRedFraction", "PeriodicCorrelation", "neighbour_red_fraction", "periodic_correlation"]
 
@@ -458,3 +459,6 @@ def neighbour_red_fraction(
     draws = fraction[:-1] if k else None
     error = np.std(draws, axis=0) * np.sqrt(k - 1) if draws is not None else None
     return NeighbourRedFraction(pairs.edges, all_weights[-1], red_weights[-1], fraction[-1], draws, error)
+
+
+_legacy_names(__name__)

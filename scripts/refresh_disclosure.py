@@ -13,7 +13,7 @@ def main() -> None:
     parser.add_argument("--check", action="store_true", help="Check tracked outputs without updating them.")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
-    for script in ("refresh_query_types.py", "audit_api.py", "audit_registries.py", "build_disclosure.py"):
+    for script in ("refresh_routes.py","refresh_query_types.py", "audit_api.py", "audit_registries.py", "build_disclosure.py"):
         command = [sys.executable, "-I", "-X", "utf8", str(root / "scripts" / script)]
         if args.check:
             command.append("--check")

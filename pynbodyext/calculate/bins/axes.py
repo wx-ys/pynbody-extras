@@ -16,6 +16,7 @@ import numpy as np
 from pynbody.array import SimArray
 
 from pynbodyext.util._integers import is_integer
+from pynbodyext.util._type import register_annotation_names
 
 # The edge algorithms live in their own module; re-exported because
 # ``bins.axes`` is the import path the bin nodes and ``bins`` use.
@@ -697,3 +698,6 @@ class BinMeasureResolver:
     def get(self, alias: str) -> str | None:
         """Return the measure type override for an axis alias, if present."""
         return self._overrides.get(alias)
+
+
+register_annotation_names(BinAxis=BinAxis)

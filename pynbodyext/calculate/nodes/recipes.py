@@ -65,6 +65,10 @@ def _trusted_payload(value: Any, trusted_types: dict[str, type], *, initial: boo
             name = value.get("class")
             if type(name) is not str:
                 raise ValueError("calculator type must name an explicitly registered class")
+            # A failed module import can leave classes in the registry. Only
+            # accept a shipped type once its owner has finished importing.
+            if initial:
+                _assembly.prepare_type(name)
             candidate = registered_signature_type(name) if initial else trusted_types.get(name)
             if candidate is None:
                 raise ValueError(
@@ -140,10 +144,6 @@ def check_default_options(calculator: CalculatorBase) -> None:
 
 def rebuild_recipe(data: dict[str, Any]) -> CalculatorBase:
     """Reconstruct only a registered graph with unchanged scientific identity."""
-    # Bootstrap package-owned calculator classes before validation, never
-    # import a module path from the incoming recipe. Reading keys needs none.
-    _assembly.ensure("properties")
-    _assembly.ensure("postprocessors")
     trusted_types: dict[str, type] = {}
     _trusted_payload(data, trusted_types)
     signature = CalculatorSignature.from_dict(data)

@@ -14,6 +14,7 @@ from pynbodyext.calculate.study.table import SavedResultRef, StudyTable
 from pynbodyext.properties._catalogue import _array, _axis, _group_rows, _levels, _number, _unit, _with_unit
 from pynbodyext.properties._gas import temperature_cuts
 from pynbodyext.util._integers import as_integer
+from pynbodyext.util._module_aliases import legacy_names as _legacy_names
 from pynbodyext.util.arrays import increasing_edges as _boundaries, linear_percentiles
 
 __all__ = [
@@ -682,3 +683,6 @@ def stack_profiles(
     return ProfileStack(
         radii, cuts, levels, _with_unit(result, _unit(data)), counts, len(rows), refs, bounds, mass_counts
     )
+
+
+_legacy_names(__name__)

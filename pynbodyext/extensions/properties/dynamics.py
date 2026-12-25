@@ -20,18 +20,13 @@ from pynbodyext.calculate.bins._measurements._dynamics import (
 )
 from pynbodyext.calculate.bins.result import BinNDResult
 from pynbodyext.calculate.nodes._sequences import _resolve_sequence, freeze_axis
-from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param, record_init_value
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
+from pynbodyext.extensions._shared.axes import _same_frame
 from pynbodyext.util._integers import check_integer
 
 __all__ = ["RotationCurve", "ToomreQ", "VelocityAnisotropy", "FourierModes"]
-
-
-def _same_frame(bins: Any) -> None:
-    if isinstance(bins, CalculatorBase) and bins.scope.transforms:
-        raise ValueError("Apply transforms to the measurement or its Pipeline, not the input axis or curve.")
 
 
 @PropertyBase.dataclass

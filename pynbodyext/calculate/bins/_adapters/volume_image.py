@@ -5,16 +5,18 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, cast
 
-from pynbodyext.calculate.bins.images import (
-    ImageData as ImageData,  # noqa: TC001 - deferred annotation re-export for volume hosts
-    ImagePlan as ImagePlan,
-    ProjectionImage as ProjectionImage,
-    image_type as image_type,
-)
 from pynbodyext.util.camera import Camera
 
+from .fields import image_plan_type as image_plan_type, image_type as image_type
+
 if TYPE_CHECKING:
+    from pynbodyext.calculate.bins.images import ImageData as ImageData, ImagePlan as ImagePlan
     from pynbodyext.calculate.bins.volumes import VolumeData
+else:
+    from typing import ForwardRef
+
+    ImageData = ForwardRef("image_type()")
+    ImagePlan = ForwardRef("image_plan_type()")
 
 
 @dataclass(frozen=True)

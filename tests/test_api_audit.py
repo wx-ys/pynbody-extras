@@ -48,7 +48,8 @@ def test_exports_aliases_members_and_callable_roles():
     definitions = {r["definition"]: r for r in rows}
     assert len(definitions) == len(rows)
     assert definitions["pynbodyext.calculate.bins.profiles.GridProfiles.bar"]["role"] == "method"
-    assert "pynbodyext.properties.generic.PatternSpeed" in definitions
+    assert "pynbodyext.extensions.properties.generic.PatternSpeed" in definitions
+    assert "pynbodyext.properties.generic.PatternSpeed" in exports
     assert "pynbodyext.calculate.nodes.mixins._CalculatorRunMixin.__call__" in definitions
     assert "pynbodyext.calculate.bins.result.BinNDResult.__getitem__" in definitions
     assert "pynbodyext.calculate.bins.result.BinNDResult.derived" in definitions

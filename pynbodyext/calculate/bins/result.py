@@ -19,7 +19,9 @@ from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.store.codec import BinValue
+from pynbodyext.util._type import register_annotation_names
 
+from ._adapters.fields import grid_profiles_type
 from .accessors import BinParticlesAccessor
 from .archive import SavedBins, detach_columns, encode_bins
 from .arrays import BinsArray, Field1D, Field2D, Field3D, _FieldT
@@ -29,7 +31,6 @@ from .geometry import BinGeometry
 from .grid_operations import GridOperations
 from .model import BinResultModel
 from .plot import BinPlotMixin
-from .profiles import GridProfiles
 from .query import BinQueryService
 from .registries import BinsRegistry
 from .science import ScienceQueries
@@ -46,6 +47,12 @@ if TYPE_CHECKING:
 
     from pynbodyext.calculate.nodes.filters import FilterBase
     from pynbodyext.calculate.runtime.context import ExecutionContext
+
+    from .profiles import GridProfiles
+else:
+    from typing import ForwardRef
+
+    GridProfiles = ForwardRef("grid_profiles_type()")
 
 
 _Column = TypeVar("_Column")
@@ -484,7 +491,7 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_Fie
     @property
     def profile(self: BinNDResult[Field1D]) -> GridProfiles:
         """Access single-axis profile measurements on this live grid."""
-        return GridProfiles(self)
+        return grid_profiles_type()(self)
 
     def select(self, *keys: str | BinQuery[Any]) -> SavedBins[_FieldT]:
         """Detach a selection of measured columns on one shared grid."""
@@ -914,3 +921,9 @@ class SubBinNDResult(BinNDResult[_FieldT]):
     >>> np.testing.assert_allclose(sub.centers, grid.centers)
     >>> np.testing.assert_allclose(sub["mass.sum"], [3, 5])
     """
+
+
+register_annotation_names(BinNDResult=BinNDResult)
+
+# Register core columns only after binding the host result type.
+from .builtins import basic as _basic  # noqa: E402, F401

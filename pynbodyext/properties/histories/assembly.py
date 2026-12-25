@@ -11,6 +11,7 @@ from pynbodyext.calculate.study.table import SavedResultRef, StudyCell, StudyTab
 from pynbodyext.properties._catalogue import _number
 from pynbodyext.sublink import Key
 from pynbodyext.util._integers import as_integer
+from pynbodyext.util._module_aliases import legacy_names as _legacy_names
 
 from .events import _series
 from .trajectories import ParticleTrajectories
@@ -503,3 +504,6 @@ def first_infall(
             tmax, snap, time, ref = float(temp[k, row]), snaps[k], float(axis.times[k]), tracks.refs[k]
         result.append(InfallHistory(particle_id, row, outer, inner, delay, tmax, snap, time, ref))
     return tuple(result)
+
+
+_legacy_names(__name__)

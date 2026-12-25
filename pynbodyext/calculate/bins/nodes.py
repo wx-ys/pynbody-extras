@@ -16,31 +16,46 @@ from numpy.typing import ArrayLike  # noqa: TC002 - public annotations
 from pynbody.array import SimArray  # noqa: TC002 - public annotations
 
 from pynbodyext._assembly import resolve_post as _resolve_post
-from pynbodyext.calculate.interfaces import make_node
 from pynbodyext.calculate.nodes.base import CalculatorBase
-from pynbodyext.calculate.nodes.post import BoundPost  # noqa: TC001 - resolve public return types
+from pynbodyext.calculate.nodes.post import BoundPost, PostNamespace
 from pynbodyext.calculate.nodes.postprocessors import PostprocessorBase
 from pynbodyext.calculate.params.fields import Param, declarative_dependencies, record_init_value
 from pynbodyext.calculate.result.enums import BuiltinKinds, NodeKind
 from pynbodyext.util._type import UnitLike  # noqa: TC001 - runtime annotations
 from pynbodyext.util.arrays import _boundary_values
 
+from ._adapters import fields as _fields
 from .archive import SavedBins, detach_field, select_columns
 from .arrays import Field1D, Field2D, Field3D, _FieldT
 from .axes import AxisPropertyFunc, BinAxis, register_bin_algorithm
 from .executor import BinExecutor
 from .extensions import BinQuery, decode_key, describe, encode_key, same_key, validate_query_init
-from .images import AsImage, ImagePlan
-from .kinematics import KinematicsResult, projected_kinematics
-from .profiles import AsProfile, GridProfilePlan, ProfilePlan
 from .registries import DEFAULT_REGISTRY
 from .result import BinNDResult
 from .science import ScienceQueries
-from .volumes import AsVolumePlan, VolumePlan
 
 if TYPE_CHECKING:
     from pynbodyext.calculate.runtime.context import ExecutionContext
     from pynbodyext.calculate.runtime.input import NodeInput
+
+    from .images import ImagePlan
+    from .kinematics import KinematicsResult
+    from .profiles import GridProfilePlan, ProfilePlan
+    from .volumes import VolumePlan
+else:
+    from typing import ForwardRef
+
+    ImagePlan = ForwardRef("_fields.image_plan_type()")
+    KinematicsResult = ForwardRef("_fields.kinematics_type()")
+    ProfilePlan = ForwardRef("_fields.profile_plan_type()")
+    GridProfilePlan = ForwardRef("_fields.grid_profile_plan_type()")
+    VolumePlan = ForwardRef("_volume_plan_type()")
+
+
+def _volume_plan_type() -> type[VolumePlan]:
+    from .volumes import VolumePlan
+
+    return VolumePlan
 
 
 TBinNode = TypeVar("TBinNode", bound="_BinNodeBase")
@@ -130,7 +145,7 @@ class FieldJob(PostprocessorBase[_FieldT], Generic[_FieldT]):
         """Bind the Cartesian adapter without changing the field recipe."""
         if not isinstance(self.source, BinND) or len(self.source.axes_specs) != 3:
             raise AttributeError("volume requires a three-dimensional field.")
-        return cast("VolumePlan", AsVolumePlan()(self))
+        return _resolve_post("value.volume_plan")()(self)
 
 
 class CurveJob(FieldJob[Field1D]):
@@ -180,7 +195,7 @@ class CurveJob(FieldJob[Field1D]):
     @property
     def profile(self) -> ProfilePlan:
         """Plan conversion of the measured one-dimensional field to a profile."""
-        return cast("ProfilePlan", AsProfile()(self))
+        return _resolve_post("value.as_profile")()(self)
 
 
 class MapJob(FieldJob[Field2D]):
@@ -227,16 +242,23 @@ class MapJob(FieldJob[Field2D]):
 
     signature_name = "pynbodyext.calculate.MapJob"
 
+    @property
+    def post(self) -> PostNamespace:
+        """Bind a registered field operation before measuring the map."""
+        return PostNamespace.for_field(self)
+
     def covering_fraction(
         self, threshold: Any, radial_edges: Any, *, mask: Any = None, pa_deg: float = 0.0, half_angle_deg: float = 90.0
     ) -> BoundPost[dict[str, SimArray]]:
         """Measure coverage on the selected column-density map in bin order."""
-        return make_node("column_coverage", threshold, radial_edges, mask, pa_deg, half_angle_deg)(self)
+        return self.post.covering_fraction(
+            threshold=threshold, radial_edges=radial_edges, mask=mask, pa_deg=pa_deg, half_angle_deg=half_angle_deg
+        )
 
     @property
     def image(self) -> ImagePlan:
         """Plan conversion of the two-dimensional field to an oriented image."""
-        return cast("ImagePlan", AsImage()(self))
+        return _resolve_post("value.as_image")()(self)
 
 
 class _BinNodeBase(CalculatorBase[BinNDResult[_FieldT], BinNDResult[_FieldT]], Generic[_FieldT]):
@@ -622,7 +644,7 @@ class Bin1D(_BinNodeBase[Field1D]):
     @property
     def profile(self) -> GridProfilePlan:
         """Access profile planning operations on this single-axis bin recipe."""
-        return GridProfilePlan(self)
+        return _fields.grid_profile_plan_type()(self)
 
     def _as_binnd(self) -> BinND[Field1D]:
         return BinND((self,))
@@ -696,6 +718,8 @@ class BinND(_BinNodeBase[_FieldT]):
         bin_num: ArrayLike | None = None,
     ) -> BoundPost[KinematicsResult]:
         """Measure the LOS velocity distribution, then optionally mix pixels and sum apertures."""
+        from .kinematics import projected_kinematics
+
         result = projected_kinematics(
             self,
             weight_field=weight_field,

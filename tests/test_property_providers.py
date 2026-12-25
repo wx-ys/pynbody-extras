@@ -122,10 +122,15 @@ from pynbodyext.calculate import CalculatorBase
 assert not hasattr(properties, '_missing')
 assert 'pynbodyext.extensions.properties.sample_count' not in sys.modules
 assert 'pynbodyext.extensions.postprocessors.double' not in sys.modules
-source = properties.FixtureSampleCount()
+assert not hasattr(properties,'FixtureSampleCount')
+assert not {'FixtureDouble','FixtureSampleCount'}.intersection(dir(properties))
+assert 'pynbodyext.extensions.properties.sample_count' not in sys.modules
+from pynbodyext.extensions.properties.sample_count import FixtureSampleCount
+source = FixtureSampleCount()
 assert 'pynbodyext.extensions.postprocessors.double' not in sys.modules
-plan = properties.FixtureDouble(source=source)
-assert {'FixtureDouble', 'FixtureSampleCount'} <= set(dir(properties))
+from pynbodyext.extensions.postprocessors.double import FixtureDouble
+plan = FixtureDouble(source=source)
+assert not hasattr(properties, 'FixtureDouble')
 assert CalculatorBase.from_key(plan.signature_key)(pynbody.new(gas=4)) == 8
 """
     subprocess.run([sys.executable, "-c", code, str(tmp_path)], check=True)
@@ -139,9 +144,9 @@ def test_property_implementations_do_not_import_sibling_providers():
         modules = [name for name in graph if name.startswith(prefix)]
         assert modules
         for name in modules:
-            assert not any(dep.startswith(("pynbodyext.properties", "pynbodyext.extensions.")) for dep in graph[name])
+            assert not any(dep.startswith(("pynbodyext.properties", "pynbodyext.extensions.")) for dep in graph[name] if not dep.startswith("pynbodyext.extensions._shared"))
             assert "pynbodyext.calculate" not in graph[name]
-    chunks = graph["pynbodyext.properties.particle_chunks"]
+    chunks = graph["pynbodyext.extensions.properties.particle_chunks"]
     assert "pynbodyext.properties.gas.star_formation" not in chunks
     assert "pynbodyext.properties.products" not in chunks
     assert "pynbodyext.properties.fields" not in chunks

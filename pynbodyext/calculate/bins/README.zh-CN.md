@@ -231,6 +231,41 @@ receipt = shape.run(sim.star)
 一维提供 `.profile`，二维选列后提供 `.image`。轴数来自运行时配置时可在结果上用
 `as_1d()`、`as_2d()`、`as_3d()` 检查并收窄。物理轴条件始终检查真实字段名。
 
+## 处理二维字段
+
+二维测量计划和已测得的 `Field2D` 共用同一组 `.post` 操作，输入保持分箱轴序 `[x, y]`。
+若算法要求像素按 `[y, x]` 排列，请用 `.image.post`。
+下面的例子分别在执行前绑定操作、在测量后直接调用，统计含有粒子的网格数。
+
+```python
+from dataclasses import dataclass
+import numpy as np
+import pynbody
+from pynbodyext.calculate.bins.arrays import Field2D
+from pynbodyext.calculate.nodes.post import Post
+
+@dataclass(frozen=True)
+class OccupiedCells(Post[Field2D, int], name="occupied_cells"):
+    family = "field"
+
+    def process(self, field: Field2D) -> int:
+        return int(np.count_nonzero(np.asarray(field) > 0))
+
+from pynbodyext.calculate import Bin1D
+
+sample = pynbody.new(star=3)
+sample["pos"][:, 0] = [-0.5, -0.5, 0.5]
+x = Bin1D("x", edges=[-1, 0, 1])
+y = Bin1D("y", edges=[-1, 1])
+counts = (x @ y)["count"]
+job = counts.post.occupied_cells()
+assert job(sample) == counts(sample).post.occupied_cells() == 2
+```
+
+要把这个操作放入包内，将类和它所需的导入写在 [field_posts](../../extensions/field_posts/)
+下的公开模块中。样本与调用代码单独保留。在新进程中，
+`Post.for_family("field")` 或 `dir(counts.post)` 会自动发现该操作。
+
 ## 增加一个量或后处理
 
 ```python
@@ -287,9 +322,10 @@ count_now = r.star.profile.post.strong_rings(threshold=0.3)
 - 只消费已测值的操作继承 `Post[输入类型, 输出类型]`。曲线用 `ProfilePost`，
   单曲线读取 `profile.y`，联合分析按 `requires` 取列。图像分析用 `ImagePost`，
   返回新图且要继续串接时用 `ImageTransform`。
-- 在执行和回放的进程里都导入自定义模块，导入后可用 `ImagePost.available()`、
-  `ProfilePost.available()` 和 `dir(image.post)` 发现插件。静态类型检查优先用插件类。
-  算法语义变更时提升版本。回放只查已注册操作。
+- 包内扩展分别放入对应的[宿主目录](../../extensions/README.zh-CN.md)。
+  首次调用 `ImagePost.available()`、`ProfilePost.available()` 或 `dir(image.post)`
+  时会发现相应操作。对于包外扩展，在执行和回放的进程里都要导入其定义模块。
+  静态类型检查优先用显式类名。算法语义变更时提升版本。
 
 ## 区分两种棒速
 

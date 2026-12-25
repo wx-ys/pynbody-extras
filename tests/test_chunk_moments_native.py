@@ -5,7 +5,7 @@ import pytest
 from native_helpers import require_native
 from pynbody.array import SimArray
 
-from pynbodyext.properties import particle_chunks as chunks
+from pynbodyext.extensions.properties import particle_chunks as chunks
 
 
 @pytest.mark.parametrize("weighted", [True, False])
