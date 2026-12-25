@@ -1,6 +1,6 @@
 # TASK-0021 · Unify scientific lookups, bin measures and numerical adapters
 
-[简体中文](zh-CN.md) · [ADR-063](../../adr/0063-scientific-lookups.md) · [Verification](handoff.md)
+[简体中文](zh-CN.md) · [PR #140](https://github.com/wx-ys/pynbody-extras/pull/140) · [ADR-063](../../adr/0063-scientific-lookups.md) · [Verification](handoff.md)
 
 ## Reproduction
 
@@ -8,10 +8,10 @@ In 7513b1e a changed mass calculator could supply 10 solar masses for an x colum
 
 ## Acceptance criteria
 
-- P0. Check live recipes before any reuse or binding. Historical keys stay readable. Register and execute the same snapshot revision in one ORM call. Reject unaddressed partial loads before a persistent write.
-- P1. Use one measure definition per effective grid scope. Keep independent child overrides, invalidate dependents once and preserve units, masks and conversion context through bin application and scientific imaging.
-- P2. Remove duplicate reads, repeated work in the same preparation phase, redundant graph traversal, panel assembly and report forwarding. Retain checks around user loaders and concurrent changes.
-- P3. Route shared particle functions through their owner and simplify bin state and query dispatch. Preserve public signatures, extension hooks, legacy imports, lazy dependencies and replay.
+- [x] P0. Check live recipes before any reuse or binding. Historical keys stay readable. Register and execute the same snapshot revision in one ORM call. Reject unaddressed partial loads before a persistent write.
+- [x] P1. Use one measure definition per effective grid scope. Keep independent child overrides, invalidate dependents once and preserve units, masks and conversion context through bin application and scientific imaging.
+- [x] P2. Remove duplicate reads, repeated work in the same preparation phase, redundant graph traversal, panel assembly and report forwarding. Retain checks around user loaders and concurrent changes.
+- [x] P3. Route shared particle functions through their owner and simplify bin state and query dispatch. Preserve public signatures, extension hooks, legacy imports, lazy dependencies and replay.
 
 ## Verification
 

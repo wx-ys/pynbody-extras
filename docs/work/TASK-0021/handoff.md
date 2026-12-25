@@ -21,3 +21,7 @@
 - The first suite overlapped source and catalogue generation. It saw mismatched imports and an obsolete index. The first fast run caught a two-sentence method summary. Rebuilt the catalogue and repeated the suites without further source changes.
 - Ruff, both mypy modes, distribution metadata, uv lock, documentation, disclosure freshness and git diff --check passed. On Windows, 7,267 fast tests and 7,357 full tests passed. The full run included SQLite, a temporary PostgreSQL instance, native extensions and data-backed tests. The 13 warnings cover the SQLite WAL advisory, empty selections and an upstream angular momentum deprecation. Linux and macOS were not exercised.
 - Next step is the PR review and merge. No user database or archived result was rewritten.
+
+## 2026-12-25 — Completion in [PR #140](https://github.com/wx-ys/pynbody-extras/pull/140)
+
+The implementation commit cf73999 passed the full Windows suite, both typing checks, lint, documentation and disclosure verification. The closing commit updates only the paired specifications, status, handoff and generated index. Recompute any suspect historical measurement from the original snapshot.
