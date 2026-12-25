@@ -42,3 +42,13 @@
 - Blockers: none
 - Files: TASK-0026 and ADR-068, implementation, tests, bilingual guides and generated files
 - Env: Windows CPython 3.11.15, pynbody 2.8.0, MSVC/OpenMP.
+
+## 2026-12-25 21:26 +08:00 — Codex @ Windows
+
+- State: done
+- Done: Implementation d4dc2c5 passed all repository hooks and was submitted in [PR #145](https://github.com/wx-ys/pynbody-extras/pull/145) against a701147. The closing commit records the PR and verification without changing the tested package.
+- Commands: Ran the work index generator and documentation checks. Confirmed that only the work item and its index changed since the tested commit.
+- Next: Retain this work item for the repository retention period.
+- Blockers: none
+- Files: docs/work/TASK-0026, docs/work/INDEX.md
+- Env: Windows CPython 3.11.15.
