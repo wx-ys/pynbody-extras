@@ -25,3 +25,13 @@
 - Makefile equivalents on Windows passed. Lockfile and distribution metadata, Ruff, both mypy checks, bilingual documentation checks and the generated catalogue were verified. Fast suite 7451 passed, 71 deselected. Full suite 7522 passed, 13 warnings. The warnings include 11 SQLite WAL notices, an empty particle selection and a pynbody deprecation.
 - uv build produced the core sdist, native core wheel and full wheel. scripts/check_installation_artifacts.py pair and probe passed for core and full. Fresh environments matched byte for byte on the 297 default entries. In each environment, python -I -S with only the installed package location added read all 368 entries at L0 through L5 and each listed heading. The only loaded package modules were pynbodyext, log and _disclosure.
 - No remote publication or non-Windows runs. Dynamic user registrations stay local. Refresh and rebuild to ship updates.
+
+## 2026-12-26 — PR #146 integration
+
+- State: done on integration into main
+- Done: The verified implementation 73e9ac7 passed all repository hooks and was submitted in [PR #146](https://github.com/wx-ys/pynbody-extras/pull/146) against c735729. This closing change links the work item to the PR without modifying the tested package.
+- Commands: python scripts/render_index.py, python scripts/check_docs.py, git diff --cached --check. See the Windows evidence above and the Cross-platform tests workflow for the integration commit.
+- Next: Require a successful compatibility run on the final PR head before merging. Retain the completed work item for the repository retention period.
+- Blockers: none locally
+- Files: docs/work/TASK-0027, docs/work/INDEX.md
+- Env: Windows x64, CPython 3.11.15.
