@@ -2,7 +2,8 @@
 
 [简体中文](0060-packaged-disclosure.zh-CN.md) · [FEAT-0074](../work/FEAT-0074/en.md) · [Prior pilot](0059-progressive-disclosure.md)
 
-**Proposed for human review.** Extend ADR-059 to an installed environment. External agents need one place to find reusable measurements and judge the cost of an extension.
+**Historical design. [ADR-069](0069-flat-disclosure.md) supersedes the catalogue interface.** The core package
+retains the lazy, read-only snapshot. For current queries use the [installed reader guide](../agent/disclosure.md).
 
 ## Decision
 

@@ -5,14 +5,9 @@ import pytest
 
 @pytest.fixture(scope="module")
 def summaries():
-    from scripts.build_disclosure import _api, _registries
-    from scripts.disclosure_protocol import collect_declarations
+    from pynbodyext import disclose
 
-    nodes = {}
-    aliases = _api(nodes)
-    _, declared = collect_declarations(nodes)
-    _registries(nodes, aliases, declared)
-    return {tuple(key.split("/")[1:]): leaf["summary"] for key, leaf in nodes.items() if leaf["kind"] == "registration"}
+    return {tuple(k.split("/")[1:]): v for k, v in disclose("registry", compact=True, include_hidden=True).items()}
 
 
 def test_every_registration_has_one_short_sentence(summaries):
@@ -44,9 +39,9 @@ def test_summaries_distinguish_estimators_and_receivers(summaries):
 
 
 def test_post_description_follows_audited_implementation_alias():
-    from scripts.disclosure_registry import registration_summary
+    from pynbodyext import disclose
 
-    text = "Measure a named aperture in detector order."
-    nodes = {"api/owner": {"summary": text}}
-    metadata = {"implementation": "public.Operation"}
-    assert registration_summary("posts", "image.aperture", metadata, nodes, {"public.Operation": "api/owner"}) == text
+    for key in disclose(kind="post"):
+        details = disclose(key, level=2)
+        if "entry" in details:
+            assert disclose(details["entry"])["summary"] == disclose(key)["summary"]

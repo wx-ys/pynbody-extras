@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from functools import cache
 from typing import TYPE_CHECKING, Any, ClassVar
 
@@ -10,6 +10,7 @@ import numpy as np
 from pynbody import units
 
 from pynbodyext.calculate.bins import _projection
+from pynbodyext.calculate.bins._column_docs import Column, ColumnGroup, column_metadata
 from pynbodyext.calculate.bins._measurements import _gas_maps as _maps
 from pynbodyext.calculate.bins._particle_inputs import ParticleColumn, particle_kernel
 from pynbodyext.calculate.bins.arrays import BinsArray  # noqa: TC001 - public query annotations
@@ -37,8 +38,34 @@ def _require_field(field: str) -> None:
         raise ValueError("Gas map queries require nonempty field names.")
 
 
-_SZ = ("optical_depth", "compton_y", "ksz_delta_t_over_t")
-_XRAY = ("xray_luminosity", "xray_surface_brightness")
+_SZ = {
+    "optical_depth": Column(
+        "Integrate the Thomson scattering optical depth of the projected gas.",
+        "Thomson depth τ = σ_T Σ n_e V / A is dimensionless, with electron number density n_e and "
+        "Thomson cross section σ_T.",
+    ),
+    "compton_y": Column(
+        "Measure the thermal Sunyaev-Zeldovich Compton y parameter from projected electron pressure.",
+        "Thermal SZ y = σ_T Σ n_e V k_B T / (A m_e c²) is dimensionless. Use electron number "
+        "densities and absolute gas temperatures.",
+    ),
+    "ksz_delta_t_over_t": Column(
+        "Estimate the fractional temperature shift from the kinetic Sunyaev-Zeldovich effect.",
+        "Kinetic SZ ΔT/T = −σ_T Σ n_e V v_los / (A c). Positive velocity along the unused axis gives "
+        "a negative contribution.",
+    ),
+}
+_XRAY = {
+    "xray_luminosity": Column(
+        "Sum the source-frame X-ray power emitted by gas in each projected pixel.",
+        "Compute L = Σ ε V in erg/s. The caller supplies the emission model and energy band.",
+    ),
+    "xray_surface_brightness": Column(
+        "Divide source-frame X-ray luminosity by four pi times the physical pixel area.",
+        "Compute Σ ε V / (4π A) in erg s⁻¹ cm⁻² sr⁻¹ for physical area A. Absorption and cosmological "
+        "dimming are omitted.",
+    ),
+}
 
 
 @dataclass(frozen=True)
@@ -227,9 +254,48 @@ def gas_projection(
 ) -> GasProjectionQueries:
     """Select optically thin SZ and X-ray fields on a gas-only Cartesian grid.
 
-    Every particle deposits its full volume in the pixel containing its centre.
-    Set sz=False to use only the supplied band coefficient or emissivity.
-    No ionization, spectral or absorption model is assumed.
+    Parameters
+    ----------
+    sz : bool, optional
+        Enable thermal and kinetic SZ, defaulting to True. Disable for X-ray-only work.
+    electron_field : str, optional
+        Electron number density field in cm^-3, defaulting to ne.
+    temperature_field : str, optional
+        Gas temperature field in K, defaulting to temp.
+    hydrogen_field : str, optional
+        Hydrogen number density field in cm^-3 for the band coefficient, defaulting to nH.
+    xray_coefficient_field : str, optional
+        Band coefficient in erg cm^3 s^-1. Use this or emissivity_field for X-ray requests.
+    emissivity_field : str, optional
+        Band volume emissivity in erg s^-1 cm^-3.
+
+    Returns
+    -------
+    GasProjectionQueries
+        Requests for optical depth, SZ signals and source-frame X-ray maps as enabled by the
+        settings.
+
+    See Also
+    --------
+    Bin1D : Define a bin axis before constructing a query.
+
+    Notes
+    -----
+    For optically thin gas on a Cartesian plane, thermal SZ y = sigma_T sum(n_e k_B T V) /
+    (m_e c² A), with particle volumes V = mass/rho and pixel area A. This is dimensionless.
+    Source-frame X-ray maps require an emissivity or band coefficient field. Select gas
+    only. Each whole gas volume contributes to its centre pixel. No ionization, spectral or
+    absorption model is assumed.
+
+    Examples
+    --------
+    Build a deferred field. Call plan(sim) after checking the selection, units and input fields.
+
+    >>> from pynbodyext.calculate import Bin1D
+    >>> grid = Bin1D("x", edges=[0, 1, 2]) @ Bin1D("y", edges=[0, 1, 2])
+    >>> key = grid.queries.gas_projection().compton_y
+    >>> plan = grid[key]
+    >>> assert grid.queries.describe(key)["available"] and callable(plan)
     """
     return GasProjectionQueries(
         sz, electron_field, temperature_field, hydrogen_field, xray_coefficient_field, emissivity_field
@@ -242,8 +308,20 @@ class ColumnDensityQueries:
 
     pixel_area: ClassVar[str] = "pixel_area"
     count: ClassVar[str] = "count"
-    column_density: BinQuery[BinsArray]
-    phase_columns: tuple[BinQuery[BinsArray], ...]
+    column_density: BinQuery[BinsArray] = field(
+        metadata=column_metadata(
+            "Sum projected species number columns across all temperature phases in inverse square centimetres.",
+            "The total column in cm⁻² adds every temperature phase, including any phase at a cut.",
+        )
+    )
+    phase_columns: tuple[BinQuery[BinsArray], ...] = field(
+        metadata=column_metadata(
+            "Measure the projected species number column contributed by one temperature phase.",
+            "The selected column in cm⁻² includes the lower temperature cut and excludes the upper. The "
+            "example selects T ≥ 10⁶ K.",
+            selector="phase_columns[1]",
+        )
+    )
 
 
 @dataclass(frozen=True)
@@ -276,9 +354,46 @@ def column_density(
 ) -> ColumnDensityQueries:
     """Select a total species map and one scalar map per temperature phase.
 
-    Supply a number density field or an element mass fraction with atomic mass
-    in g and optional ion fraction. Bare temperature cuts are in K. Ties belong
-    to the hotter phase. No ionization model is evaluated.
+    Parameters
+    ----------
+    number_field : str, optional
+        Number density field in cm^-3. Select this or the element mass fraction route.
+    element_field : str, optional
+        Gas field containing the element mass fraction, used with atomic_mass.
+    atomic_mass : float or unit-bearing scalar, optional
+        Mass of one atom, in grams for bare inputs.
+    ion_fraction_field : str, optional
+        Ion fraction multiplying the supplied element abundance.
+    temperature_cuts : array_like, optional
+        Increasing temperature boundaries, in K for bare values. Ties go to the hotter phase.
+    temperature_field : str, optional
+        Temperature field for phase assignment, defaulting to temp.
+
+    Returns
+    -------
+    ColumnDensityQueries
+        Total column_density and phase_columns ordered by temperature, all in cm^-2.
+
+    See Also
+    --------
+    Bin1D : Define a bin axis before constructing a query.
+
+    Notes
+    -----
+    On two Cartesian axes sum species number density times gas volume over the chosen line
+    of sight and divide by pixel area for a column in cm^-2. Alternatively supply an element
+    mass fraction, atomic mass in grams and optionally an ion fraction. No ionization
+    balance is solved.
+
+    Examples
+    --------
+    Build a deferred field. Call plan(sim) after checking the selection, units and input fields.
+
+    >>> from pynbodyext.calculate import Bin1D
+    >>> grid = Bin1D("x", edges=[0, 1, 2]) @ Bin1D("y", edges=[0, 1, 2])
+    >>> key = grid.queries.column_density("nHI").column_density
+    >>> plan = grid[key]
+    >>> assert grid.queries.describe(key)["available"] and callable(plan)
     """
     if units.has_units(temperature_cuts):
         temperature_cuts = temperature_cuts.in_units("K")
@@ -299,7 +414,7 @@ def _field(data: dict[str, Any], name: str, phase: int | None = None) -> Particl
     return ParticleColumn(value, provenance)
 
 
-def _register_projection(name: str) -> None:
+def _register_projection(name: str, docs: Column, example: ColumnGroup) -> None:
     @derived(
         name=name,
         ndim=2,
@@ -310,6 +425,7 @@ def _register_projection(name: str) -> None:
         particles=("pos", "mass", "rho"),
         hidden=name in _XRAY,
     )
+    @example.document(name, docs)
     @particle_kernel
     def projection(
         bins: ParticleInputs,
@@ -335,6 +451,17 @@ def _register_projection(name: str) -> None:
 
 
 def _register_column(name: str) -> None:
+    example = ColumnGroup(
+        axis="xy",
+        factory=column_density,
+        arguments='("nH", temperature_cuts=[1e6])',
+        result=ColumnDensityQueries,
+        sample="sim.gas",
+        inputs="gas mass, density rho, number density nH and temperature temp",
+        notes="Sum particle counts of the species in each Cartesian pixel and divide by physical area in "
+        "cm². A supplied number density n contributes n m/ρ particles per gas element.",
+    )
+
     @derived(
         name=name,
         ndim=2,
@@ -345,6 +472,7 @@ def _register_column(name: str) -> None:
         particles=("pos", "mass"),
         hidden=True,
     )
+    @example.document("phase_columns" if name == "phase_column" else name)
     @particle_kernel
     def column(
         bins: ParticleInputs,
@@ -371,8 +499,27 @@ def _register_column(name: str) -> None:
 @cache
 def register() -> None:
     """Install the gas field recipes once for the live and planned query views."""
-    for name in (*_SZ, *_XRAY):
-        _register_projection(name)
+    sz = ColumnGroup(
+        axis="xy",
+        factory=gas_projection,
+        sample="sim.gas",
+        inputs="gas mass, positive density rho, electron density ne, temperature temp and rest-frame velocities",
+        notes="Use optically thin gas on two Cartesian axes. Assign each full gas volume V = m/ρ to the "
+        "pixel of its centre. A denotes the physical pixel area.",
+    )
+    xray = ColumnGroup(
+        axis="xy",
+        factory=gas_projection,
+        arguments='(sz=False, emissivity_field="emission")',
+        sample="sim.gas",
+        inputs="gas mass, positive density rho and band emissivity emission in erg s⁻¹ cm⁻³",
+        notes="Sum gas elements by centre in Cartesian pixels with V = m/ρ. Supply a source-frame band "
+        "emissivity ε or a coefficient Λ giving ε = n_e n_H Λ.",
+    )
+    for name, definition in _SZ.items():
+        _register_projection(name, definition, sz)
+    for name, definition in _XRAY.items():
+        _register_projection(name, definition, xray)
     for name in ("column_density", "phase_column"):
         _register_column(name)
 
@@ -384,6 +531,13 @@ def register() -> None:
         version=1,
         raw=True,
         particles=("pos",),
+    )
+    @sz.document(
+        "pixel_area",
+        Column(
+            "Return the physical area of each projected gas pixel in square kpc.",
+            "A = Δx Δy in kpc² for an xy grid. The returned shape follows bin axis order.",
+        ),
     )
     @particle_kernel
     def area(bins: ParticleInputs) -> SimArray:

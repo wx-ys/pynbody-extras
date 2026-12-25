@@ -25,19 +25,19 @@ from pynbodyext.util._module_aliases import lazy_export as _lazy_export
 
 if TYPE_CHECKING:
     from .base import (
-        RESULT_STORE_SCHEMA,
-        InMemoryResultStore,
-        RecordRef,
-        ResultRecord,
-        ResultStore,
-        SignatureMismatchError,
-        UnstableSignatureError,
-        UnstableSimIdentityError,
-        compute_calculator_key,
+        RESULT_STORE_SCHEMA as RESULT_STORE_SCHEMA,
+        InMemoryResultStore as InMemoryResultStore,
+        RecordRef as RecordRef,
+        ResultRecord as ResultRecord,
+        ResultStore as ResultStore,
+        SignatureMismatchError as SignatureMismatchError,
+        UnstableSignatureError as UnstableSignatureError,
+        UnstableSimIdentityError as UnstableSimIdentityError,
+        compute_calculator_key as compute_calculator_key,
     )
-    from .catalog import CatalogEntry, SignatureCatalog
-    from .codec import ValueCodec
-    from .external import ExternalFileInspection, ExternalFileRef
+    from .catalog import CatalogEntry as CatalogEntry, SignatureCatalog as SignatureCatalog
+    from .codec import ValueCodec as ValueCodec
+    from .external import ExternalFileInspection as ExternalFileInspection, ExternalFileRef as ExternalFileRef
 
 
 def __getattr__(name: str) -> Any:
@@ -49,19 +49,5 @@ def __dir__() -> list[str]:
     return sorted(set(globals()) | _STORE.keys())
 
 
-__all__ = [
-    "RESULT_STORE_SCHEMA",
-    "ValueCodec",
-    "ExternalFileRef",
-    "ExternalFileInspection",
-    "RecordRef",
-    "ResultRecord",
-    "ResultStore",
-    "InMemoryResultStore",
-    "compute_calculator_key",
-    "UnstableSignatureError",
-    "UnstableSimIdentityError",
-    "SignatureMismatchError",
-    "SignatureCatalog",
-    "CatalogEntry",
-]
+# The trusted lazy routes come from the type imports above.
+__all__ = list(_STORE)

@@ -15,7 +15,7 @@
 
 ## 显式导入独立计算器
 
-[粒子测量](properties/)继承 `PropertyBase`，[单源后处理](postprocessors/)继承 `PostprocessorBase`。从具体模块导入即可注册该模块的配方类型。两个目录都不扫描。[公开测量索引](../properties/README.zh-CN.md)列出可从 `pynbodyext.properties` 按需导入的名称。
+[粒子测量](properties/)继承 `PropertyBase`，[单源后处理](postprocessors/)继承 `PostprocessorBase`。从具体模块导入即可注册该模块的配方类型，运行时跳过无关扩展。构建发行版时，按角色发现这两个目录中定义的公开类，可直接使用定义路径收录。另有一组选定名称可以从 `pynbodyext.properties` 按需导入，见[公开测量索引](../properties/README.zh-CN.md)。
 
 ```python
 from pynbodyext.extensions.properties.inertia import InertiaTensor
@@ -32,39 +32,69 @@ axes = PrincipalAxes(source=InertiaTensor())
 
 ## 衍生列与可选快捷方法
 
-只需新增下面的文件。随后开启新会话，使用位置单位为 kpc 的快照 `sim`。
+将下面的文件直接放在 `bin_derived` 下。示例自行创建一个包含三个粒子的快照。
 
 ```python
 # pynbodyext/extensions/bin_derived/population.py
 """Flag occupied bins in a particle sample."""
 
-from pynbodyext.calculate.bins.arrays import BinsArray
-from pynbodyext.calculate.bins.extensions import BinQuery, derived
+from pynbodyext.calculate.bins.extensions import derived
 from pynbodyext.calculate.bins.science import query_factory
 
 
-@derived(name="demo_populated", version=1, requires=("count",))
-def populated(grid, *, minimum=1):
-    """Flag bins containing at least the requested number of particles."""
-    return grid["count"] >= minimum
-
-
 @query_factory
-def population(*, minimum: int = 1) -> BinQuery[BinsArray]:
-    """Select bins by a minimum particle count."""
-    return populated(minimum=minimum)
+@derived(name="demo_populated", version=1, requires=("count",))
+def population(columns, *, minimum: int = 1):
+    """Flag bins containing at least the requested number of particles.
+
+    Parameters
+    ----------
+    minimum : int, default 1
+        Inclusive lower limit on the number of particles per bin.
+
+    Returns
+    -------
+    BinsArray
+        A dimensionless Boolean in each cell, in bin axis order.
+
+    Notes
+    -----
+    Compare each unweighted count with the limit. Empty cells fail any
+    positive threshold. Only particles in the active selection contribute.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> from pynbody.array import SimArray
+    >>> from pynbodyext.calculate import Bin1D
+    >>> sim = pynbody.new(star=3)
+    >>> sim["x"] = SimArray([0.25, 0.75, 1.25], "kpc")
+    >>> x = Bin1D("x", edges=[0, 1, 2, 3])
+    >>> grid = x(sim)
+    >>> assert grid["demo_populated"].tolist() == [True, True, False]
+    >>> pairs = x.queries.population(minimum=2)
+    >>> assert grid[pairs].tolist() == [True, False, False]
+    """
+    return columns["count"] >= minimum
 ```
+
+`@derived` 注册带版本的列及其 `requires` 依赖。在上方添加 `@query_factory`，计划与实测网格便可直接调用同一查询。Parameters 只记录公开设置 `minimum`，由宿主提供 `columns`。两种访问方式共享一份文档。
+
+成组声明多列时可在模块内定义 `register()`，由装配器调用一次。多输出工厂如何分别说明每个结果字段可参考 [Jeans 扩展](bin_derived/jeans.py)。统计、轴属性和查询语法归 [bins](../calculate/bins/README.zh-CN.md) 管理。
+
+## 查找已发布的工具
 
 ```python
-from pynbodyext.calculate import Bin1D
+from pynbodyext import disclose
 
-x = Bin1D("x", edges=[0, 1, 2, 3])
-grid = x(sim)
-flags = grid["demo_populated"]
-pairs = grid[x.queries.population(minimum=2)]
+profiles = disclose(kind="post", system="profile")
+rings = disclose(kind="derived", axes=("rxy",))
+details = disclose("binnd/derived/A2", level=2)
+assert "post/profile.bar" in profiles and "binnd/derived/A2" in rings
+assert details["details"]["factory"] == "fourier"
 ```
 
-装饰器声明带版本的列。可选的工厂为计划和实测网格同时提供快捷方法。用 `requires` 声明读取的列。相关的多个列可以在模块内定义 `register()` 函数，由装配器调用一次。统计、轴属性和查询语法归 [bins](../calculate/bins/README.zh-CN.md) 管理。
+[随包目录](../../docs/adr/0069-flat-disclosure.zh-CN.md)读取发布快照。轴筛选检查声明的几何约束。获取实测网格后，用 `grid.queries.names()` 进一步核对实时条件。发布新工具前，先运行 `python scripts/build_disclosure.py --audit-docs`，按报告修复文档，再运行 `python scripts/refresh_disclosure.py` 并加 `--check` 复查。
 
 ## 其他接口
 

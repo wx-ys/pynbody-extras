@@ -1,108 +1,49 @@
-"""Test explicit scientific routing independently from legacy tables and file paths."""
-
-import json
+"""Release checks surface defects instead of hiding incomplete tools."""
 
 import pytest
 
-from scripts.disclosure_protocol import collect_declarations, connect_routes
-
-FAMILY = "measure/gas/flows"
-TOOL = "pynbodyext.example.Burst"
-RULE = {
-    "family": FAMILY,
-    "goal": "burst",
-    "source": "particles",
-    "requires": ["mass"],
-    "checks": {"units": "Use physical stellar birth masses."},
-    "scope": "This example requires a preselected age bin.",
-}
-
-
-def fixture(rule):
-    return {
-        "measure/gas": {"children": []},
-        "api/" + TOOL: {
-            "visibility": "export",
-            "kind": "api",
-            "summary": "Measure mass in one age bin.",
-            "title": TOOL,
-            "role": "measurement",
-            "sections": {
-                "Parameters": "field : str",
-                "Returns": "float",
-                "See Also": "ParamSum",
-                "Notes": "Mass is additive.",
-                "Examples": ">>> assert True",
-                "Discovery": json.dumps(rule),
-            },
-        },
-    }
-
-
-def connect(nodes):
-    routes, registrations = collect_declarations(nodes)
-    connect_routes(nodes, {TOOL: "api/" + TOOL}, routes)
-    return registrations
-
-
-def test_create_new_family_and_derive_links_without_a_catalogue_edit():
-    nodes = fixture({**RULE, "family_title": "Burst samples"})
-    connect(nodes)
-    assert nodes["measure/gas"]["children"] == [FAMILY]
-    matrix = nodes[FAMILY]["matrix"]
-    assert nodes[matrix]["children"] == [matrix + "/burst"]
-    route = nodes[matrix + "/burst/particles"]
-    assert route["details"]["entry"] == TOOL
-    assert route["details"]["checks"] == RULE["checks"]
-    assert route["section_links"]["Definition"] == "Notes"
-    assert "Discovery" not in nodes["api/" + TOOL]["sections"]
+from scripts.disclosure_docs import diagnostics, parse, validate
 
 
 @pytest.mark.parametrize(
-    "error",
+    ("body", "reason"),
     [
-        {"family": "measure/unknown/foo"},
-        {"family": "measure/gas/../bad"},
-        {"requires": ["mass", "mass"]},
-        {"checks": {}},
-        {"scope": " "},
-        {"via": [TOOL], "how": "Use self"},
-        {"requires_any": ["mass"]},
-        {"entry": "impersonate"},
+        ("Notes\n----\nText.", "Underline"),
+        ("Parameters\n----------\n", "Empty"),
+        ("Notes\n-----\nA\n\nNotes\n-----\nB", "Repeated"),
+        ("Retunrs\n-------\nfloat", "Unknown"),
+        ("Discovery\n---------\n{}", "Unknown"),
     ],
 )
-def test_reject_invalid_rule(error):
-    with pytest.raises(ValueError):
-        connect(fixture({**RULE, "family_title": "Burst samples", **error}))
+def test_heading_diagnostics(body, reason):
+    _, errors = parse("An example.\n\n" + body)
+    records = diagnostics("calculator/A", "a.py", 15, errors)
+    assert records[0]["id"] == "calculator/A" and records[0]["file"] == "a.py"
+    assert records[0]["line"] == 15 and records[0]["code"] == "D003"
+    assert reason in records[0]["message"]
 
 
-def test_reject_duplicate_routes_and_invalid_or_ambiguous_json():
-    rule = {**RULE, "family_title": "Burst samples"}
-    with pytest.raises(ValueError, match="uplicate"):
-        connect(fixture([rule, rule]))
-    for text in ('{"goal":"x","goal":"y"}', "{}", "[]", "invalid", '["x"]'):
-        nodes = fixture(None)
-        nodes["api/" + TOOL]["sections"]["Discovery"] = text
-        with pytest.raises(ValueError, match="Burst"):
-            collect_declarations(nodes)
+def test_missing_contract_and_mismatched_arguments_are_reported_together():
+    row = {"summary": "Example", "sections": {"Parameters": "*args : float\nother : int"}}
+    issues = dict(validate(row, strict=True, parameters=["args", "source"]))
+    assert set(issues) == {"D002", "D101", "D102", "D103", "D104"}
+    assert "source" in issues["D104"] and "other" in issues["D104"]
+    assert "args" not in issues["D104"]
+    assert validate({"summary": "", "sections": {}})[0][0] == "D001"
 
 
-def test_registration_annotation_claims_one_existing_default_name():
-    nodes = fixture({"registration": "registry/derived/sample_burst"})
-    routes, registrations = collect_declarations(nodes)
-    assert not routes
-    assert registrations == {"registry/derived/sample_burst": "api/" + TOOL}
-    nodes = fixture({"registration": "registry/derived/sample_burst"})
-    nodes["api/" + TOOL]["visibility"] = "unlisted"
-    with pytest.raises(ValueError, match="Burst"):
-        collect_declarations(nodes)
+def test_descriptions_cannot_replace_notes_on_new_providers():
+    row = {
+        "summary": "Select a field.",
+        "sections": {"Description": "A field.", "Returns": "int", "Examples": ">>> value = 1"},
+    }
+    assert not validate(row)
+    assert validate(row, strict=True)[0][0] == "D101"
 
 
-def test_require_documented_composition_for_existing_family():
-    new = fixture({**RULE, "family_title": "Burst samples"})
-    connect(new)
-    nodes = fixture({**RULE, "goal": "second_burst"})
-    del nodes["api/" + TOOL]["sections"]["See Also"]
-    nodes[FAMILY] = new[FAMILY]
-    with pytest.raises(ValueError, match="See Also"):
-        connect(nodes)
+def test_other_parameters_share_the_l2_schema():
+    from pynbodyext import disclose
+
+    name = "pynbodyext.gravity.calculate_potential"
+    other = disclose(name, section="Other Parameters", max_chars=16000)
+    assert other["content"] in disclose(name, level=2, max_chars=16000)["content"]

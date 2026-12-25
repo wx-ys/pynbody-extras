@@ -1,11 +1,11 @@
-"""Build the versioned, read-only catalogue shipped in core from the audited checkout."""
+"""Compile host snapshots and checked API records without any task or domain catalogue."""
 
 from __future__ import annotations
 
 import argparse
 import gzip
+import inspect
 import json
-import re
 import sys
 from importlib import import_module
 from pathlib import Path
@@ -14,46 +14,32 @@ ROOT = Path(__file__).resolve().parents[1]
 if __name__ == "__main__":
     sys.path.insert(0, str(ROOT))
 
-from scripts import bar_discovery as bars
-from scripts.disclosure_api import api_records
-from scripts.disclosure_derived import derived_sections
+from scripts.audit_api import GRAPH
+from scripts.disclosure_api import _signature, api_records
+from scripts.disclosure_docs import LEVELS, diagnostics, parse, validate
 from scripts.disclosure_guides import guide_records
-from scripts.disclosure_matrices import add_matrices, make_route
 from scripts.disclosure_members import add_member_examples
-from scripts.disclosure_operations import operation_sections
-from scripts.disclosure_protocol import collect_declarations, connect_routes
-from scripts.disclosure_registry import registration_summary
+from scripts.disclosure_operations import operation_doc
 
 TARGET = ROOT / "pynbodyext/_disclosure.json.gz"
-ACTIONS = ("measure", "compose", "derive", "calculator", "native")
-SUBJECTS = ("dynamics", "gas", "catalogues", "histories", "projection", "fields", "statistics")
-ADVANCE = (
-    (
-        "No dedicated estimator matches the requested quantity and input contract.",
-        "没有同时符合物理定义和输入契约的现成测量。",
-    ),
-    ("Existing operations cannot express the required transformation.", "组合现有操作仍无法表达所需变换。"),
-    (
-        "The result needs particle information unavailable to a derived field or postprocessor.",
-        "需要直接访问派生字段或后处理器无法取得的粒子信息。",
-    ),
-    (
-        "A verified implementation misses an explicit performance target and profiling locates the bottleneck.",
-        "已有经验证的实现，但达不到明确的性能目标，且性能剖析已定位瓶颈。",
-    ),
+KINDS = dict(
+    derived="derived",
+    query_factories="query",
+    statistics="statistic",
+    transforms="bin_transform",
+    axes="axis",
+    syntax="syntax",
+    posts="post",
+    image_views="view",
 )
 
 
-def _pair(kind: str, en: str, zh: str, **fields: object) -> dict:
-    return {"kind": kind, "title": en, "zh-CN": {"title": zh}, **fields}
-
-
-def _api(nodes: dict) -> dict[str, str]:
+def _api(nodes: dict, issues: list, rows=None) -> dict[str, str]:
     """Keep definition paths distinct from public imports, including same-named modules."""
-    records = api_records()
+    records = api_records(rows=rows, issues=issues)
     aliases = {key: "api/" + key for key in records}
     aliases.update({alias: "api/" + key for key, row in records.items() for alias in row["aliases"]})
-    nodes["api"] = _pair("index", "API by package", "按包查看 API", children=["api/pynbodyext"])
+    nodes["api"] = dict(kind="index", title="API by package", children=["api/pynbodyext"])
     for key, row in records.items():
         names = row.pop("aliases")
         sections = row["sections"]
@@ -84,415 +70,196 @@ def _api(nodes: dict) -> dict[str, str]:
             continue
         path = "members/" + definition
         node = nodes["api/" + definition]
-        nodes[path] = _pair(
-            "members", "Methods and properties", "方法与属性", owner=node["title"], children=node["children"]
+        nodes[path] = dict(
+            kind="members", title="Methods and properties", owner=node["title"], children=node["children"]
         )
         node["children"] = [path]
     return aliases
 
 
 def _guides(nodes: dict, guides: dict) -> None:
-    nodes["guides"] = _pair("index", "Guides", "指南", children=[])
-    nodes["examples"] = _pair("index", "Worked examples", "完整示例", children=[])
+    nodes["guides"] = dict(kind="index", title="Guides", children=[])
+    nodes["examples"] = dict(kind="index", title="Worked examples", children=[])
     for path, versions in guides.items():
         example = not path.endswith(".md")
         parent = "examples" if example else "guides"
         nodes[parent]["children"].append(path)
         nodes[path] = {"kind": "example" if example else "guide", **versions["en"]}
-        if "zh-CN" in versions:
-            nodes[path]["zh-CN"] = versions["zh-CN"]
 
 
-def _registries(nodes: dict, aliases: dict, declared: dict[str, str]) -> str:
-    data = json.loads((ROOT / "docs/agent/registries.json").read_text(encoding="utf-8"))
-    nodes["registry"] = {
-        "kind": "index",
-        "title": "Default registrations",
-        "children": [],
-        "sections": {"Scope": "\n".join(data["scope"])},
-        "details": data["counts"],
-    }
-    for group, entries in data.items():
-        if not isinstance(entries, dict) or group == "counts":
-            continue
-        parent = "registry/" + group
-        nodes["registry"]["children"].append(parent)
-        nodes[parent] = {"kind": "index", "title": group, "children": []}
-        for name, metadata in entries.items():
-            key = parent + "/" + name
-            nodes[parent]["children"].append(key)
-            leaf = {"kind": "registration", "title": name, "details": metadata}
-            implementation = metadata.get("implementation") if isinstance(metadata, dict) else None
-            owner = declared.pop(key, None)
-            if owner and implementation and aliases.get(implementation) != owner:
-                raise ValueError(f"Conflicting implementation for {key}")
-            if owner:
-                leaf["summary"] = nodes[owner]["summary"]
-            else:
-                leaf["summary"] = registration_summary(group, name, metadata, nodes, aliases)
-            target_key = owner or aliases.get(implementation)
-            if target_key:
-                leaf["children"] = [target_key]
-            target = nodes.get(target_key)
-            if target and {"Notes", "Examples"} <= target["sections"].keys():
-                leaf["section_owner"] = target_key
-                leaf["section_links"] = {"Definition": "Notes", "Example": "Examples"}
-            elif group == "derived":
-                leaf["sections"] = derived_sections(name, metadata)
-            else:
-                leaf["sections"] = operation_sections(group, name, metadata)
-            if group == "statistics":
-                words = [metadata["canonical"], *metadata["aliases"]]
-                if "percentile" in metadata:
-                    words.extend([metadata["method"], "weighted percentile", "weighted quantile"])
-                leaf["keywords"] = words
-            nodes[key] = leaf
-    if declared:
-        raise ValueError(f"Unknown default registrations: {sorted(declared)}")
-    return data["package_version"]
+def _source(owner):
+    """Report the defining line even for nested functions and decorated classes."""
+    path = Path(inspect.getfile(inspect.unwrap(owner))).resolve().relative_to(ROOT)
+    return path.as_posix(), inspect.getsourcelines(owner)[1]
 
 
-def _actions(nodes: dict, guides: dict, aliases: dict) -> None:
-    nodes[""] = _pair(
-        "root",
-        "Clarify ambiguous goals or missing inputs first. Stop at the first suitable action.",
-        "先澄清目标和缺失输入。按顺序查找，满足科学要求即可停止。",
-        children=list(ACTIONS),
-        references=["api", "registry", "guides", "examples", "docs/agent/disclosure.md"],
-    )
-    nodes[""]["hint"] = (
-        'Search query="quantity + input", routes=True, limit=3. L0 names, L1 summaries (default). '
-        "Open one path with level=2 for inputs/outputs (fields/checks here only), 3 science, "
-        '4 examples, 5 implementation, or section alone. Try disclose("api", compact=True), role filter, limit=None for all. '
-        'Search bin queries and fields under "registry".'
-    )
-    links = {
-        "measure": [
-            "measure/bars",
-            *("measure/" + topic for topic in SUBJECTS),
-            "pynbodyext/properties/README.md",
-            "docs/simulation_measurements.md",
-        ],
-        "compose": [
-            "compose/prepare",
-            "compose/pipeline",
-            "compose/bins",
-            "compose/observe",
-            "compose/replay",
-            "pynbodyext.calculate.Pipeline",
-            "pynbodyext.calculate.Bin1D",
-            "pynbodyext.calculate.BinND",
-            "pynbodyext/calculate/README.md",
-            "docs/agent/bars.md",
-            "examples/stellar_bars.py",
-        ],
-        "derive": [
-            "registry/derived",
-            "registry/posts",
-            "pynbodyext.calculate.derived",
-            "pynbodyext.calculate.PostprocessorBase",
-            "pynbodyext.calculate.Post",
-            "pynbodyext/calculate/bins/README.md",
-            "pynbodyext/calculate/REFERENCE.md",
-        ],
-        "calculator": [
-            "pynbodyext.calculate.PropertyBase",
-            "pynbodyext.calculate.Param",
-            "pynbodyext/calculate/README.md",
-            "pynbodyext/calculate/REFERENCE.md",
-            "pynbodyext/calculate/runtime/README.md",
-            "docs/agent/docstrings.md",
-            "CONTEXT.md",
-        ],
-        "native": [
-            "cpp/README.md",
-            "pynbodyext/gravity/README.md",
-            "pynbodyext.gravity.Gravity",
-            "pynbodyext.calculate.bins.SphRender",
-            "docs/design/architecture.md",
-        ],
-    }
-    branches = {
-        "prepare": (
-            "Select and align particles",
-            "选择粒子与对齐参考系",
-            [
-                "docs/arepo.md",
-                "pynbodyext/filters/README.md",
-                "pynbodyext/transforms/README.md",
-                "docs/galaxy_diagnostics.md",
-                "examples/_snapshot.py",
-            ],
-        ),
-        "pipeline": (
-            "Share dependencies across results",
-            "在多个测量间共享依赖",
-            [
-                "pynbodyext.calculate.Pipeline",
-                "pynbodyext/calculate/README.md",
-                "pynbodyext.properties.FourierModes",
-                "pynbodyext.properties.BarStructure",
-                "examples/stellar_bars.py",
-            ],
-        ),
-        "bins": (
-            "Combine bin queries and profiles",
-            "组合分箱查询与剖面",
-            [
-                "pynbodyext/calculate/bins/README.md",
-                "registry/axes",
-                "registry/query_factories",
-                "registry/statistics",
-                "registry/transforms",
-                "registry/syntax",
-                "registry/posts",
-            ],
-        ),
-        "observe": (
-            "Project, render and plot measurements",
-            "投影、渲染与制图",
-            [
-                "pynbodyext/imaging/README.md",
-                "pynbodyext/viz/README.md",
-                "pynbodyext/plot/README.md",
-                "registry/image_views",
-                "docs/observation_panels.md",
-                "docs/volume_rendering.md",
-                "docs/conservative_starlight.md",
-                "examples/imaging_panels.py",
-            ],
-        ),
-        "replay": (
-            "Store and reuse measured values",
-            "保存与复用已有测量",
-            [
-                "pynbodyext/calculate/store/README.md",
-                "docs/database.md",
-                "pynbodyext.StudyTable",
-                "pynbodyext.Database",
-                "examples/save_results.py",
-            ],
-        ),
-    }
-    for name, (title, label, entries) in branches.items():
-        nodes["compose/" + name] = _pair("topic", title, label, children=[aliases.get(x, x) for x in entries])
-    for i, key in enumerate(ACTIONS):
-        action = nodes[key] = {"kind": "action", "children": [aliases.get(x, x) for x in links[key]]}
-        for lang, guide in guides["docs/agent/actions.md"].items():
-            view = action if lang == "en" else action.setdefault(lang, {})
-            heading, body = next((h, b) for h, b in guide["sections"].items() if h.startswith(key + " "))
-            view.update(title=heading.split(" ", 1)[1], sections={"Example": body})
-            if i < len(ADVANCE):
-                action["next"] = ACTIONS[i + 1]
-                view["advance_when"] = ADVANCE[i][lang == "zh-CN"]
+def _registries(nodes, data, issues):
+    """Use only host-published definitions. Never call factories to guess their outputs."""
+    from pynbodyext.calculate import Post
+    from pynbodyext.calculate.bins.registries import DEFAULT_REGISTRY
+    from pynbodyext.calculate.bins.science import query_factories
 
-
-def _table(body: str) -> dict:
-    """Group implementation rows by measurement task, independent of file layout."""
-    rows: dict[str, tuple[str, list[str]]] = {}
-    for line in body.splitlines():
-        if line.startswith("| `"):
-            _, topic, _, title, names, _ = line.split("|")
-            key = topic.strip().strip("`")
-            title = re.sub(r"\[([^\]]+)\]\(.*?\)", r"\1", title.strip())
-            label, entries = rows.get(key, ("", []))
-            entries.extend(re.findall(r"`(\w+)`", names))
-            rows[key] = (" · ".join(filter(None, (label, title))), entries)
-    return rows
-
-
-def _measurements(nodes: dict, guides: dict, aliases: dict) -> None:
-    guide = guides["pynbodyext/properties/README.md"]
-    en, zh = (list(guide[lang]["sections"].items())[1:] for lang in ("en", "zh-CN"))
-    for subject, (title, body), (translation, chinese) in zip(SUBJECTS, en, zh, strict=True):
-        key = "measure/" + subject
-        references = re.findall(r"\(\.\./\.\./(docs/[\w/]+\.md)\)", body)
-        if subject == "dynamics":
-            references.append("docs/agent/bars.md")
-        workflow = "docs/agent/workflows.md"
-        references.append(workflow)
-        nodes[key] = _pair("topic", title, translation, children=[], references=references)
-        for lang in ("en", "zh-CN"):
-            view = nodes[key] if lang == "en" else nodes[key][lang]
-            view["sections"] = {"Workflow": guides[workflow][lang]["sections"][subject]}
-        translated = _table(chinese)
-        for module, (label, names) in _table(body).items():
-            child = key + "/" + module
-            local, other_names = translated.pop(module)
-            if not names or names != other_names:
-                raise ValueError(f"Inconsistent property names in {child}")
-            nodes[key]["children"].append(child)
-            nodes[child] = _pair("task", label, local, children=[aliases["pynbodyext.properties." + n] for n in names])
-        if translated:
-            raise ValueError(f"Unpaired property topics: {translated.keys()}")
-
-
-def _contracts(nodes: dict, aliases: dict) -> None:
-    """Attach reviewed input and validity checks to targets without copying their docstrings."""
-    topics = json.loads((ROOT / "docs/agent/topics.json").read_text(encoding="utf-8"))
-    paths = {
-        child: child.rsplit("/", 1)[1] for subject in SUBJECTS for child in nodes["measure/" + subject]["children"]
-    }
-    paths.update({key: key for key in topics if key.startswith("compose/") or key in ACTIONS})
-    for path, name in paths.items():
-        node = nodes[path]
-        record = topics.pop(name)
-        local = record.pop("zh-CN")
-        target = aliases[record["entry"]]
-        if path.startswith("measure/") and target not in node["children"]:
-            raise ValueError(f"Entry outside topic {path}: {target}")
-        api = nodes[target]
-        sections = api["sections"]
-        links = {
-            "Inputs": "Parameters",
-            "Definition": "Notes",
-            "Output": "Returns",
-            "Composition": "See Also",
-            "Worked example" if path in ACTIONS else "Example": "Examples",
-        }
-        for heading in links.values():
-            if not sections.get(heading):
-                raise ValueError(f"Missing {heading} for {path} at {target}")
-        if ">>>" not in sections["Examples"] or api["visibility"] != "export":
-            raise ValueError(f"Expected a public worked example at {target}")
-        node["details"] = record
-        node["zh-CN"]["details"] = {**record, **local}
-        node["section_links"] = links
-        node["keywords"] = [record["entry"], record["input_kind"], record["requires"], local["requires"]]
-        if target not in node["children"]:
-            node.setdefault("references", []).append(target)
-    if topics:
-        raise ValueError(f"Unlinked disclosure topics: {sorted(topics)}")
-
-
-def _bar_route(nodes: dict, aliases: dict, goal: str, source: str, titles: list[str], route: dict) -> dict:
-    """Reuse the pilot's source-specific requirements, checks and worked example."""
-    fields = bars.required_fields(goal, source)
-    frame = "centred face-on stellar disc in physical units" + (", rest-frame velocities" if goal != "shape" else "")
-    local = "使用已定中心、正面朝向的恒星盘和物理单位" + ("，速度已转到静止系" if goal != "shape" else "")
-    checks = {"frame": [frame, local]}
-    evidence = {"frame": "confirmed"}
-    if goal in ("shape", "peak"):
-        evidence["geometry"] = "rxy"
-        checks["geometry"] = [
-            "Choose or verify ordered rxy annuli in the same frame.",
-            "指定或核实同一参考系内有序的 rxy 环边界。",
-        ]
-    if source == "modes":
-        evidence["mode2"] = "confirmed"
-        checks["mode2"] = ["Require a single m=2 column.", "确认恰好有一列 m=2 模式。"]
-    decision = bars.select(goal, source, fields, **evidence)
-    if decision["status"] != "ready":
-        raise ValueError(f"Invalid example for {goal}/{source}")
-    limits = {
-        "shape": "先核对 detected 再读长度和角度。相干旋臂也可能通过筛选。",
-        "peak": "只测峰值环的瞬时转速。检查 detected 和转速是否有限，固定成员的估计不含径向流项。",
-        "window": "平滑窗口含径向流项。检查 detected、reason 和转速，误差以已选窗口为条件。",
-        "inertia": "检查平面四极矩是否退化。全样本惯量轴转速不能证明存在恒星棒。",
-    }
-    entries = [aliases[route["entry"]]]
-    spec = {"entry": route["entry"], "requires": fields, "checks": checks, "scope": [decision["check"], limits[goal]]}
-    cell = make_route(nodes, aliases, entries, goal, source, titles, spec)
-    cell["section_links"].pop("Example")
-    example = bars.describe(decision, "example")["doc"]
-    if goal == "window":
-        example += (
-            "\n# Fixed window in kpc, bypassing automatic detection\nfixed = DehnenBar(region=(1.0, 4.0))(sim.star)"
-        )
-    cell["sections"] = {"Example": example}
-    cell["references"].append("docs/agent/bars.md")
-    if "science" in route:
-        cell["children"].append(aliases[route["science"]])
-    for part in (cell, cell["zh-CN"]):
-        details = part["details"]
-        details.update(required_frame=details["checks"]["frame"], check=details["scope"])
-        if "geometry" in evidence:
-            details["geometry"] = "rxy"
-        if "mode2" in evidence:
-            details["required_mode"] = 2
-    return cell
-
-
-def _bars(nodes: dict, aliases: dict) -> None:
-    """Package the pilot's input matrix as conditional examples, never as a readiness claim."""
-    catalog = bars.CATALOG
-    nodes["measure/bars"] = _pair(
-        "topic",
-        "Stellar bars",
-        "恒星棒",
-        keywords=catalog["keywords"],
-        matrix="measure/bars",
+    columns = DEFAULT_REGISTRY.derived_definitions()
+    factories = query_factories()
+    posts = Post.qualified()
+    nodes["registry"] = dict(
+        kind="index",
+        title="Default registrations",
         children=[],
-        references=["docs/agent/bars.md", "examples/stellar_bars.py", "registry/posts/profile.bar"],
-        details={name: catalog[name] for name in ("composition", "products")},
+        sections={"Scope": "\n".join(data["scope"])},
+        details=data["counts"],
     )
-    labels = {
-        "shape": "相干棒区间、长度、峰值强度和方向",
-        "peak": "恒星棒峰值环的瞬时模式速度（最强合格环）",
-        "window": "Dehnen 平滑窗口模式速度及条件误差",
-        "inertia": "整个样本平面惯量主轴的转速",
-    }
-    inputs = {"stars": "恒星粒子", "grid": "已存或当前网格", "profile": "独立径向剖面", "modes": "傅里叶模式字典"}
-    for goal, title in catalog["goals"].items():
-        parent = "measure/bars/" + goal
-        nodes["measure/bars"]["children"].append(parent)
-        nodes[parent] = _pair("task", title, labels[goal], goal=goal, children=[])
-        for source, routes in catalog["sources"].items():
-            if goal not in routes:
-                continue
-            key = parent + "/" + source
+    for group, entries in data.items():
+        if group == "counts" or not isinstance(entries, dict):
+            continue
+        parent = f"registry/{group}"
+        nodes["registry"]["children"].append(parent)
+        nodes[parent] = dict(kind="index", title=group, children=[])
+        for name, metadata in entries.items():
+            key = f"{parent}/{name}"
             nodes[parent]["children"].append(key)
-            route = catalog["routes"][routes[goal]]
-            nodes[key] = _bar_route(nodes, aliases, goal, source, [title, labels[goal]], route)
-            nodes[key]["keywords"].append(inputs[source])
+            leaf = nodes[key] = dict(kind="registration", title=name, details=metadata)
+            params = None
+            if group == "derived":
+                spec = columns[name]
+                owner = spec.func
+                doc = inspect.cleandoc(owner.__doc__ or "")
+                if not metadata.get("factory") and spec.parameterized:
+                    params = list(spec.signature.parameters)
+            elif group in ("query_factories", "posts"):
+                owner = (posts if group == "posts" else factories)[name]
+                doc = inspect.cleandoc(owner.__doc__ or "")
+                if inspect.isclass(owner) and doc.startswith(owner.__name__ + "("):
+                    doc = ""  # dataclasses synthesize a signature when no docstring was authored
+                leaf["signature"], params = _signature(owner, False, "")
+                if group == "query_factories" and (column := getattr(owner, "__bin_factory__", None)):
+                    if column not in columns or columns[column].func is not inspect.unwrap(owner):
+                        raise ValueError(f"Invalid single-column factory {key} -> {column}")
+                    leaf["alias_of"] = "binnd/derived/" + column
+            else:
+                doc, owner = operation_doc(group, name, metadata)
+            file, line = _source(getattr(owner, "__bin_documented_by__", owner))
+            if group == "derived":
+                leaf["hidden"] = metadata["hidden"]
+            sections, problems = parse(doc)
+            leaf.update(
+                summary=doc.partition("\n")[0].strip(),
+                sections=sections,
+                implemented_by=f"{owner.__module__}.{owner.__qualname__}",
+                file=file,
+                line=line,
+            )
+            problems.extend(validate(leaf, strict=group in ("derived", "posts", "query_factories"), parameters=params))
+            issues.extend(diagnostics(key, file, line, problems))
 
 
-def build() -> dict:
-    """Assemble linked views and validate every link before serializing."""
-    nodes: dict = {}
-    guides = guide_records()
-    aliases = _api(nodes)
-    _guides(nodes, guides)
+def _index(nodes, aliases):
+    """Build unique public IDs and ambiguous short-name choices from definitions."""
+    tools = {}
+    shortcuts = {}
+    choices = {}
+    for path, node in nodes.items():
+        if node.get("visibility") == "export" and node["role"] in GRAPH and node.get("discover", True):
+            kind = GRAPH[node["role"]]
+            module = node["implemented_by"].rpartition(".")[0]
+            system = vars(import_module(module)).get("__catalog_system__", "graph")
+            name = node["title"].rsplit(".", 1)[-1]
+            identity = f"{kind}/{name}"
+        elif node["kind"] == "registration":
+            _, group, name = path.split("/")
+            kind = KINDS[group]
+            if kind == "post":
+                system = name.partition(".")[0]
+                identity = "post/" + name
+            else:
+                system = "image" if kind == "view" else "binnd"
+                part = "transform" if kind == "bin_transform" else kind
+                identity = f"{system}/{part}/{name}"
+            if "alias_of" in node:
+                shortcuts[identity] = node["alias_of"]
+                continue
+            if kind == "post" and (api := aliases.get(node["implemented_by"])):
+                node["api"] = api
+                nodes[api].update(id=identity, tool_kind=kind, system=system)
+        else:
+            continue
+        if identity in tools:
+            raise ValueError(f"Duplicate tool ID {identity!r} in {path} and {tools[identity]}")
+        tools[identity] = path
+        node.update(id=identity, tool_kind=kind, system=system)
+        if kind == "derived" and node["details"]["hidden"]:
+            continue
+        names = {name, name.rsplit(".", 1)[-1]}
+        definition = nodes.get(node.get("api"), node)
+        names.update(alias.rsplit(".", 1)[-1] for alias in definition["sections"].get("Aliases", "").splitlines())
+        for short in sorted(names):
+            choices.setdefault(short, []).append(identity)
+    for alias, target in shortcuts.items():
+        if target not in tools or alias in tools:
+            raise ValueError(f"Invalid tool alias {alias} -> {target}")
+        record = nodes[tools[target]]
+        record.setdefault("shortcuts", []).append(alias)
+        if not record.get("hidden"):
+            candidates = choices.setdefault(alias.rsplit("/", 1)[-1], [])
+            if target not in candidates:
+                candidates.append(target)
+    return dict(tools=dict(sorted(tools.items())), shortcuts=shortcuts, choices=choices)
+
+
+def collect(*, live=False):
+    """Check live sources for diagnostics or use the separately verified release inventories."""
+    rows = None
+    if live:
+        from scripts.audit_api import audit
+        from scripts.audit_registries import inventory
+
+        rows = audit()
+        # Normalize tuple and list metadata exactly as in the installed snapshot.
+        data = json.loads(json.dumps(inventory(), allow_nan=False))
+    else:
+        data = json.loads((ROOT / "docs/agent/registries.json").read_text(encoding="utf-8"))
+    issues = []
+    nodes = {}
+    aliases = _api(nodes, issues, rows)
+    _registries(nodes, data, issues)
+    _guides(nodes, guide_records())
+    index = _index(nodes, aliases)
+    return dict(
+        schema_version=3, package_version=data["package_version"], nodes=nodes, aliases=aliases, levels=LEVELS, **index
+    ), issues
+
+
+def build():
+    catalog, issues = collect()
+    if issues:
+        raise ValueError("\n".join(f"{e['file']}:{e['line']} {e['id']} {e['code']} {e['message']}" for e in issues))
+    nodes = catalog["nodes"]
     add_member_examples(nodes)
-    routes, registrations = collect_declarations(nodes)
-    version = _registries(nodes, aliases, registrations)
-    _actions(nodes, guides, aliases)
-    _measurements(nodes, guides, aliases)
-    _contracts(nodes, aliases)
-    _bars(nodes, aliases)
-    add_matrices(nodes, aliases, SUBJECTS, ROOT / "docs/agent/matrices")
-    connect_routes(nodes, aliases, routes)
-    # Validate paired contributor sources above, but only ship English records.
     for key, node in nodes.items():
-        node.pop("zh-CN", None)
-        if "keywords" in node:
-            node["keywords"] = [s for s in node["keywords"] if not re.search(r"[\u3400-\u9fff]", s)]
-        if node.get("visibility") == "export" and node["role"] not in {"value", "module", "type-alias"}:
-            sections = node["sections"]
-            if not node["summary"].strip() or not (sections.get("Notes") or sections.get("Description")):
-                raise ValueError(f"Missing summary or L3 definition: {key}")
-            if ">>>" not in sections.get("Examples", ""):
-                raise ValueError(f"Missing L4 example: {key}")
-        if node.get("visibility") == "member" and not node["summary"].strip():
-            raise ValueError(f"Missing member summary: {key}")
-        for child in node.get("children", []) + node.get("references", []):
+        for child in node.get("children", ()):
             if child not in nodes:
                 raise ValueError(f"Broken disclosure link {key} -> {child}")
-    return {"schema_version": 2, "package_version": version, "nodes": nodes, "aliases": aliases}
+    return catalog
 
 
-def main() -> None:
+def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true")
+    mode.add_argument("--audit-docs", action="store_true", help="Audit live sources. Print JSON without writing files.")
     args = parser.parse_args()
+    if args.audit_docs:
+        catalog, issues = collect(live=True)
+        print(json.dumps({"tools": len(catalog["tools"]), "issues": issues}, ensure_ascii=False, indent=2))
+        raise SystemExit(int(bool(issues)))
     data = build()
     if args.check:
         if not TARGET.is_file() or json.loads(gzip.decompress(TARGET.read_bytes())) != data:
-            raise SystemExit("Stale catalogue. Run python scripts/build_disclosure.py")
+            raise SystemExit("Stale catalogue. Run python scripts/refresh_disclosure.py")
     else:
         payload = json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode()
         TARGET.write_bytes(gzip.compress(payload, compresslevel=9, mtime=0))
-    print(f"{len(data['nodes'])} nodes, {TARGET.stat().st_size} compressed bytes")
+    print(f"{len(data['tools'])} tools, {len(data['nodes'])} nodes, {TARGET.stat().st_size} compressed bytes")
 
 
 if __name__ == "__main__":

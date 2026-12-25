@@ -1,0 +1,19 @@
+{
+  "id": "TASK-0027",
+  "type": "task",
+  "status": "done",
+  "title_en": "Discover registered tools and publish a flat, typed API catalogue",
+  "title_zh": "自动发现已注册工具并发布按类型查询的扁平 API 目录",
+  "owner": "Codex",
+  "issue": null,
+  "created": "2026-12-26",
+  "updated": "2026-12-26",
+  "completed": "2026-12-26",
+  "resolution": "implemented",
+  "pr": 146,
+  "related": [],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

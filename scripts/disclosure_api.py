@@ -6,25 +6,19 @@ import ast
 import csv
 import dataclasses
 import inspect
-import re
 from enum import Enum
 from importlib import import_module
 from typing import Any
 
-from scripts.audit_api import TARGET, source_index, source_module
+from scripts.audit_api import GRAPH, TARGET, source_index, source_module
+from scripts.disclosure_docs import diagnostics, parse, validate
 
-_HEADING = re.compile(r"^([A-Za-z][A-Za-z ]*)\n-{3,}$", re.MULTILINE)
 _NONCALLABLE = {"module", "property", "value", "type-alias"}
 
 
 def _sections(doc: str) -> dict[str, str]:
     """Keep the summary in its own field and retain the prose before the first heading."""
-    intro, *blocks = _HEADING.split(doc)
-    description = intro.partition("\n")[2].strip()
-    sections = {"Description": description} if description else {}
-    for title, body in zip(blocks[::2], blocks[1::2], strict=True):
-        sections[title] = (sections.get(title, "") + "\n\n" + body.strip()).strip()
-    return sections
+    return parse(doc)[0]
 
 
 class _Symbol(str):
@@ -117,13 +111,14 @@ def _member_annotations(node: ast.AST | None, params: list[str]) -> dict[str, st
     return annotations
 
 
-def api_records() -> dict[str, dict]:
+def api_records(*, rows=None, issues=None) -> dict[str, dict]:
     """Collect source text and call signatures once, leaving no live objects for the reader."""
-    from pynbodyext.calculate.bins.science import _factories
+    from pynbodyext.calculate.bins.science import query_factories
 
-    _factories()  # Inspect the same query namespace as the release inventory.
-    with (TARGET / "inventory.csv").open(encoding="utf-8", newline="") as stream:
-        rows = list(csv.DictReader(stream))
+    query_factories()  # Inspect the same query namespace as the release inventory.
+    if rows is None:
+        with (TARGET / "inventory.csv").open(encoding="utf-8", newline="") as stream:
+            rows = list(csv.DictReader(stream))
     paths, nodes = source_index()
     records: dict[str, dict] = {}
     classes = []
@@ -147,18 +142,34 @@ def api_records() -> dict[str, dict]:
                 if aliases and inspect.isclass(obj):
                     classes.append((obj, aliases))
             signature, params = _signature(obj, receiver, row["parameters"])
+        sections, problems = parse(doc or "")
+        definition = nodes.get(source)
+        line = getattr(definition, "lineno", 1)
         records[key] = {
+            "file": row["source"],
+            "line": line,
             "summary": row["summary"],
             "implemented_by": source,
             "documentation": row["documentation"],
             "role": row["role"],
             "visibility": row["visibility"],
             "aliases": aliases,
-            "sections": _sections(doc or ""),
+            "sections": sections,
             "signature": signature,
             "parameters": params,
             "attributes": row["attributes"].split(),
         }
+        if (
+            issues is not None
+            and row["visibility"] in {"member", "export"}
+            and row["role"] not in {"module", "value", "type-alias"}
+        ):
+            strict = row["role"] in GRAPH or row["role"] == "post"
+            if strict and not vars(obj).get("__discover__", True):
+                records[key]["discover"] = False
+                strict = False
+            problems.extend(validate(records[key], strict=strict, parameters=params if strict else None))
+            issues.extend(diagnostics(key, row["source"], line, problems))
         if row["role"] in {"method", "property"}:
             if annotations := _member_annotations(nodes.get(source), params):
                 records[key]["annotations"] = annotations

@@ -30,7 +30,7 @@ def _weighted_mean(arr: np.ndarray, weights: np.ndarray | None) -> float:
 
 
 class Mean(BinStatisticBase):
-    """Reduce a particle sample to its weighted arithmetic mean.
+    """Compute the arithmetic mean in each bin, optionally weighting individual particles.
 
     Parameters
     ----------
@@ -53,6 +53,10 @@ class Mean(BinStatisticBase):
     gives NaN. Per-bin queries preserve the measured field units. Pass finite
     pairs when calling the numerical reducer directly.
 
+    In a grid, normalized reductions discard nonfinite pairs and zero weights.
+    Negative weights are invalid. Empty support gives NaN. The result retains
+    the field units.
+
     Examples
     --------
     Use a finite sample with explicit nonnegative weights.
@@ -64,6 +68,19 @@ class Mean(BinStatisticBase):
     >>> mean = Mean("mean")
     >>> np.testing.assert_allclose(mean(x, w), 2.5)
     >>> np.testing.assert_allclose(mean(x, None), 2)
+
+    Check the corresponding bin query.
+
+    >>> import numpy as np
+    >>> import pynbody
+    >>> from pynbody.array import SimArray
+    >>> from pynbodyext.calculate import Bin1D
+    >>> sim = pynbody.new(gas=2)
+    >>> sim["pos"] = SimArray([[0.2, 0, 0], [0.4, 0, 0]], "kpc")
+    >>> sim["mass"] = SimArray([1.0, 3.0], "Msol")
+    >>> sim["temp"] = SimArray([1.0, 3.0], "K")
+    >>> grid = Bin1D("x", edges=[0, 1])(sim)
+    >>> np.testing.assert_allclose(grid["temp.mean@mass"], [2.5])
     """
 
     example_name = "mean"
@@ -87,7 +104,7 @@ class Mean(BinStatisticBase):
 
 
 class Sum(BinStatisticBase):
-    """Sum particle values with optional multiplicative weights.
+    """Accumulate particle values or their products with weights without dividing by the total weight.
 
     Parameters
     ----------
@@ -110,6 +127,8 @@ class Sum(BinStatisticBase):
     cancel to zero. In a grid query the product carries both field and weight
     units. Supply finite arrays to the low-level reducer.
 
+    Signed weights are allowed. No division by total weight is applied.
+
     Examples
     --------
     Use a finite sample with explicit nonnegative weights.
@@ -121,6 +140,19 @@ class Sum(BinStatisticBase):
     >>> total = Sum("sum")
     >>> np.testing.assert_allclose(total(x, w), 10)
     >>> np.testing.assert_allclose(total(x, None), 4)
+
+    Check the corresponding bin query.
+
+    >>> import numpy as np
+    >>> import pynbody
+    >>> from pynbody.array import SimArray
+    >>> from pynbodyext.calculate import Bin1D
+    >>> sim = pynbody.new(gas=2)
+    >>> sim["pos"] = SimArray([[0.2, 0, 0], [0.4, 0, 0]], "kpc")
+    >>> sim["mass"] = SimArray([1.0, 3.0], "Msol")
+    >>> sim["temp"] = SimArray([1.0, 3.0], "K")
+    >>> grid = Bin1D("x", edges=[0, 1])(sim)
+    >>> np.testing.assert_allclose(grid["temp.sum@mass"], [10])
     """
 
     example_name = "sum"
@@ -155,7 +187,7 @@ class Sum(BinStatisticBase):
 
 
 class Percentile(BinStatisticBase):
-    """Interpolate a particle percentile with optional legacy weighting.
+    """Interpolate a percentile such as p16 in each bin using the legacy weighting convention.
 
     Parameters
     ----------
@@ -185,6 +217,10 @@ class Percentile(BinStatisticBase):
     zero-based rank (n - 1) percentile/100. A weighted grid query using icdf
     instead selects an observed value.
 
+    In a grid, normalized reductions discard nonfinite pairs and zero weights.
+    Negative weights are invalid. Empty support gives NaN. The result retains
+    the field units.
+
     Examples
     --------
     Use a finite sample with explicit nonnegative weights.
@@ -196,6 +232,19 @@ class Percentile(BinStatisticBase):
     >>> q = Percentile("p25", 25)
     >>> np.testing.assert_allclose(q(x, w), 1.5)
     >>> np.testing.assert_allclose(q(x, None), 1.5)
+
+    Check the corresponding bin query.
+
+    >>> import numpy as np
+    >>> import pynbody
+    >>> from pynbody.array import SimArray
+    >>> from pynbodyext.calculate import Bin1D
+    >>> sim = pynbody.new(gas=2)
+    >>> sim["pos"] = SimArray([[0.2, 0, 0], [0.4, 0, 0]], "kpc")
+    >>> sim["mass"] = SimArray([1.0, 3.0], "Msol")
+    >>> sim["temp"] = SimArray([1.0, 3.0], "K")
+    >>> grid = Bin1D("x", edges=[0, 1])(sim)
+    >>> np.testing.assert_allclose(grid["temp.p16@mass"], [1.32])
     """
 
     example_name = "p16"
@@ -228,7 +277,7 @@ class Percentile(BinStatisticBase):
 
 
 class Median(BinStatisticBase):
-    """Compute the interpolated 50th percentile of particle values.
+    """Interpolate the percentile at 50% in each bin using the legacy weighting convention.
 
     Parameters
     ----------
@@ -252,6 +301,10 @@ class Median(BinStatisticBase):
     return their midpoint irrespective of relative weights. Choose icdf50 for the
     first value reaching half the total weight.
 
+    In a grid, normalized reductions discard nonfinite pairs and zero weights.
+    Negative weights are invalid. Empty support gives NaN. The result retains
+    the field units.
+
     Examples
     --------
     Use a finite sample with explicit nonnegative weights.
@@ -263,6 +316,19 @@ class Median(BinStatisticBase):
     >>> median = Median("median")
     >>> np.testing.assert_allclose(median(x, w), 2)
     >>> np.testing.assert_allclose(median(x, None), 2)
+
+    Check the corresponding bin query.
+
+    >>> import numpy as np
+    >>> import pynbody
+    >>> from pynbody.array import SimArray
+    >>> from pynbodyext.calculate import Bin1D
+    >>> sim = pynbody.new(gas=2)
+    >>> sim["pos"] = SimArray([[0.2, 0, 0], [0.4, 0, 0]], "kpc")
+    >>> sim["mass"] = SimArray([1.0, 3.0], "Msol")
+    >>> sim["temp"] = SimArray([1.0, 3.0], "K")
+    >>> grid = Bin1D("x", edges=[0, 1])(sim)
+    >>> np.testing.assert_allclose(grid["temp.median@mass"], [2])
     """
 
     example_name = "median"
@@ -279,7 +345,7 @@ class Median(BinStatisticBase):
 
 
 class RMS(BinStatisticBase):
-    """Compute the root mean square about zero, optionally weighted.
+    """Take the square root of the optionally weighted mean square about zero in each bin.
 
     Parameters
     ----------
@@ -302,6 +368,10 @@ class RMS(BinStatisticBase):
     includes bulk motion for a velocity field. A zero total weight gives NaN. Pass
     finite pairs to the direct reducer.
 
+    In a grid, normalized reductions discard nonfinite pairs and zero weights.
+    Negative weights are invalid. Empty support gives NaN. The result retains
+    the field units.
+
     Examples
     --------
     Use a finite sample with explicit nonnegative weights.
@@ -313,6 +383,19 @@ class RMS(BinStatisticBase):
     >>> rms = RMS("rms")
     >>> np.testing.assert_allclose(rms(x, w), np.sqrt(7))
     >>> np.testing.assert_allclose(rms(x, None), np.sqrt(5))
+
+    Check the corresponding bin query.
+
+    >>> import numpy as np
+    >>> import pynbody
+    >>> from pynbody.array import SimArray
+    >>> from pynbodyext.calculate import Bin1D
+    >>> sim = pynbody.new(gas=2)
+    >>> sim["pos"] = SimArray([[0.2, 0, 0], [0.4, 0, 0]], "kpc")
+    >>> sim["mass"] = SimArray([1.0, 3.0], "Msol")
+    >>> sim["temp"] = SimArray([1.0, 3.0], "K")
+    >>> grid = Bin1D("x", edges=[0, 1])(sim)
+    >>> np.testing.assert_allclose(grid["temp.rms@mass"], [np.sqrt(7)])
     """
 
     example_name = "rms"
@@ -345,7 +428,7 @@ class RMS(BinStatisticBase):
 
 
 class Dispersion(BinStatisticBase):
-    """Compute the weighted population standard deviation about the sample mean.
+    """Measure the population standard deviation about each bin's optionally weighted mean.
 
     Parameters
     ----------
@@ -373,6 +456,10 @@ class Dispersion(BinStatisticBase):
     away the mean of a small spread. A particle with negligible weight
     should not set the velocity origin for the rest of the bin.
 
+    In a grid, normalized reductions discard nonfinite pairs and zero weights.
+    Negative weights are invalid. Empty support gives NaN. The result retains
+    the field units.
+
     Examples
     --------
     Use a finite sample with explicit nonnegative weights.
@@ -384,6 +471,19 @@ class Dispersion(BinStatisticBase):
     >>> disp = Dispersion("disp")
     >>> np.testing.assert_allclose(disp(x, w), np.sqrt(0.75))
     >>> np.testing.assert_allclose(disp(x, None), 1)
+
+    Check the corresponding bin query.
+
+    >>> import numpy as np
+    >>> import pynbody
+    >>> from pynbody.array import SimArray
+    >>> from pynbodyext.calculate import Bin1D
+    >>> sim = pynbody.new(gas=2)
+    >>> sim["pos"] = SimArray([[0.2, 0, 0], [0.4, 0, 0]], "kpc")
+    >>> sim["mass"] = SimArray([1.0, 3.0], "Msol")
+    >>> sim["temp"] = SimArray([1.0, 3.0], "K")
+    >>> grid = Bin1D("x", edges=[0, 1])(sim)
+    >>> np.testing.assert_allclose(grid["temp.disp@mass"], [np.sqrt(0.75)])
     """
 
     example_name = "disp"
@@ -426,7 +526,27 @@ class _DistributionStatistic(BinStatisticBase, abstract=True):
 
 
 class InvertedPercentile(_DistributionStatistic):
-    """Smallest observed value reaching the requested percentage of the weight."""
+    """Select the first sorted sample reaching a requested cumulative weight fraction, such as 50% for icdf50.
+
+    Notes
+    -----
+    For icdfQ return the smallest sorted value reaching Q percent of the cumulative weight,
+    without interpolation, in field units. Weights default to one. Exclude nonfinite pairs and zero
+    weights. Negative weights are invalid. Empty support gives NaN.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> import pynbody
+    >>> from pynbody.array import SimArray
+    >>> from pynbodyext.calculate import Bin1D
+    >>> sim = pynbody.new(gas=2)
+    >>> sim["pos"] = SimArray([[0.2, 0, 0], [0.4, 0, 0]], "kpc")
+    >>> sim["mass"] = SimArray([1.0, 3.0], "Msol")
+    >>> sim["temp"] = SimArray([1.0, 3.0], "K")
+    >>> grid = Bin1D("x", edges=[0, 1])(sim)
+    >>> np.testing.assert_allclose(grid["temp.icdf50@mass"], [3])
+    """
 
     example_name = "icdf50"
 
@@ -445,7 +565,27 @@ class InvertedPercentile(_DistributionStatistic):
 
 
 class Variance(_DistributionStatistic):
-    """Population variance, in squared field units."""
+    """Measure population variance about each bin's mean in squared field units.
+
+    Notes
+    -----
+    For each particle bin return sum(w (x - mu)²)/sum(w) about the weighted mean mu in squared
+    field units. Weights default to one. Exclude nonfinite pairs and zero weights. Negative weights
+    are invalid. Empty support gives NaN.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> import pynbody
+    >>> from pynbody.array import SimArray
+    >>> from pynbodyext.calculate import Bin1D
+    >>> sim = pynbody.new(gas=2)
+    >>> sim["pos"] = SimArray([[0.2, 0, 0], [0.4, 0, 0]], "kpc")
+    >>> sim["mass"] = SimArray([1.0, 3.0], "Msol")
+    >>> sim["temp"] = SimArray([1.0, 3.0], "K")
+    >>> grid = Bin1D("x", edges=[0, 1])(sim)
+    >>> np.testing.assert_allclose(grid["temp.variance@mass"], [0.75])
+    """
 
     example_name = "variance"
 
@@ -460,7 +600,28 @@ class Variance(_DistributionStatistic):
 
 
 class Skewness(_DistributionStatistic):
-    """Third standardized moment, undefined for zero spread."""
+    """Measure asymmetry through the third standardized moment, undefined for zero spread.
+
+    Notes
+    -----
+    For each particle bin return the dimensionless weighted mean of ((x - mu)/sigma)³ using the
+    population mean and standard deviation, undefined for zero spread. Weights default to one.
+    Exclude nonfinite pairs and zero weights. Negative weights are invalid. Empty support gives
+    NaN.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> import pynbody
+    >>> from pynbody.array import SimArray
+    >>> from pynbodyext.calculate import Bin1D
+    >>> sim = pynbody.new(gas=2)
+    >>> sim["pos"] = SimArray([[0.2, 0, 0], [0.4, 0, 0]], "kpc")
+    >>> sim["mass"] = SimArray([1.0, 3.0], "Msol")
+    >>> sim["temp"] = SimArray([1.0, 3.0], "K")
+    >>> grid = Bin1D("x", edges=[0, 1])(sim)
+    >>> np.testing.assert_allclose(grid["temp.skewness@mass"], [-2 / np.sqrt(3)])
+    """
 
     example_name = "skewness"
 
@@ -482,7 +643,26 @@ class _Extremum(_DistributionStatistic, abstract=True):
 
 
 class Minimum(_Extremum):
-    """Minimum finite sample on the selected support."""
+    """Select the smallest finite particle value in each bin without weighting.
+
+    Notes
+    -----
+    For each particle bin return the smallest finite value in field units. Explicit weights are
+    unsupported. Empty support gives NaN.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> import pynbody
+    >>> from pynbody.array import SimArray
+    >>> from pynbodyext.calculate import Bin1D
+    >>> sim = pynbody.new(gas=2)
+    >>> sim["pos"] = SimArray([[0.2, 0, 0], [0.4, 0, 0]], "kpc")
+    >>> sim["mass"] = SimArray([1.0, 3.0], "Msol")
+    >>> sim["temp"] = SimArray([1.0, 3.0], "K")
+    >>> grid = Bin1D("x", edges=[0, 1])(sim)
+    >>> np.testing.assert_allclose(grid["temp.min"], [1])
+    """
 
     example_name = "min"
 
@@ -493,7 +673,26 @@ class Minimum(_Extremum):
 
 
 class Maximum(_Extremum):
-    """Maximum finite sample on the selected support."""
+    """Select the largest finite particle value in each bin without weighting.
+
+    Notes
+    -----
+    For each particle bin return the largest finite value in field units. Explicit weights are
+    unsupported. Empty support gives NaN.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> import pynbody
+    >>> from pynbody.array import SimArray
+    >>> from pynbodyext.calculate import Bin1D
+    >>> sim = pynbody.new(gas=2)
+    >>> sim["pos"] = SimArray([[0.2, 0, 0], [0.4, 0, 0]], "kpc")
+    >>> sim["mass"] = SimArray([1.0, 3.0], "Msol")
+    >>> sim["temp"] = SimArray([1.0, 3.0], "K")
+    >>> grid = Bin1D("x", edges=[0, 1])(sim)
+    >>> np.testing.assert_allclose(grid["temp.max"], [3])
+    """
 
     example_name = "max"
 

@@ -45,6 +45,7 @@
         "m": 1,
         "min_particles": 1
       },
+      "factory": "fourier",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.radial",
@@ -55,6 +56,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "fourier(m=1).amplitude",
       "version": 1
     },
     "A2": {
@@ -67,6 +69,7 @@
         "m": 2,
         "min_particles": 1
       },
+      "factory": "fourier",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.radial",
@@ -77,6 +80,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "fourier(m=2).amplitude",
       "version": 1
     },
     "A3": {
@@ -89,6 +93,7 @@
         "m": 3,
         "min_particles": 1
       },
+      "factory": "fourier",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.radial",
@@ -99,6 +104,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "fourier(m=3).amplitude",
       "version": 1
     },
     "A4": {
@@ -111,6 +117,7 @@
         "m": 4,
         "min_particles": 1
       },
+      "factory": "fourier",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.radial",
@@ -121,6 +128,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "fourier(m=4).amplitude",
       "version": 1
     },
     "A5": {
@@ -133,6 +141,7 @@
         "m": 5,
         "min_particles": 1
       },
+      "factory": "fourier",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.radial",
@@ -143,6 +152,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "fourier(m=5).amplitude",
       "version": 1
     },
     "A6": {
@@ -155,6 +165,7 @@
         "m": 6,
         "min_particles": 1
       },
+      "factory": "fourier",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.radial",
@@ -165,6 +176,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "fourier(m=6).amplitude",
       "version": 1
     },
     "abundance_count": {
@@ -183,6 +195,7 @@
         "source_fields": [],
         "weight_field": "mass"
       },
+      "factory": "abundance",
       "has_condition": false,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.stellar",
@@ -192,6 +205,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "abundance(\"O\", \"H\", solar_ratio=4.9e-4, source_fields=(\"O_II\",)).count",
       "version": 1
     },
     "abundance_denominator_mass": {
@@ -210,6 +224,7 @@
         "source_fields": [],
         "weight_field": "mass"
       },
+      "factory": "abundance",
       "has_condition": false,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.stellar",
@@ -219,6 +234,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "abundance(\"O\", \"H\", solar_ratio=4.9e-4, source_fields=(\"O_II\",)).denominator_mass",
       "version": 1
     },
     "abundance_log": {
@@ -237,6 +253,7 @@
         "source_fields": [],
         "weight_field": "mass"
       },
+      "factory": "abundance",
       "has_condition": false,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.stellar",
@@ -246,6 +263,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "abundance(\"O\", \"H\", solar_ratio=4.9e-4, source_fields=(\"O_II\",)).log_abundance",
       "version": 1
     },
     "abundance_number_ratio": {
@@ -264,6 +282,7 @@
         "source_fields": [],
         "weight_field": "mass"
       },
+      "factory": "abundance",
       "has_condition": false,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.stellar",
@@ -273,6 +292,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "abundance(\"O\", \"H\", solar_ratio=4.9e-4, source_fields=(\"O_II\",)).number_ratio",
       "version": 1
     },
     "abundance_numerator_mass": {
@@ -291,6 +311,7 @@
         "source_fields": [],
         "weight_field": "mass"
       },
+      "factory": "abundance",
       "has_condition": false,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.stellar",
@@ -300,6 +321,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "abundance(\"O\", \"H\", solar_ratio=4.9e-4, source_fields=(\"O_II\",)).numerator_mass",
       "version": 1
     },
     "abundance_relative": {
@@ -318,6 +340,7 @@
         "source_fields": [],
         "weight_field": "mass"
       },
+      "factory": "abundance",
       "has_condition": false,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.stellar",
@@ -327,6 +350,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "abundance(\"O\", \"H\", solar_ratio=4.9e-4, source_fields=(\"O_II\",)).relative_abundance",
       "version": 1
     },
     "abundance_source_fraction": {
@@ -345,6 +369,7 @@
         "source_fields": [],
         "weight_field": "mass"
       },
+      "factory": "abundance",
       "has_condition": false,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.stellar",
@@ -354,6 +379,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "abundance(\"O\", \"H\", solar_ratio=4.9e-4, source_fields=(\"O_II\",)).source_fraction[\"O_II\"]",
       "version": 1
     },
     "abundance_source_mass": {
@@ -372,6 +398,7 @@
         "source_fields": [],
         "weight_field": "mass"
       },
+      "factory": "abundance",
       "has_condition": false,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.stellar",
@@ -381,6 +408,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "abundance(\"O\", \"H\", solar_ratio=4.9e-4, source_fields=(\"O_II\",)).source_mass[\"O_II\"]",
       "version": 1
     },
     "abundance_weight": {
@@ -399,6 +427,7 @@
         "source_fields": [],
         "weight_field": "mass"
       },
+      "factory": "abundance",
       "has_condition": false,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.stellar",
@@ -408,6 +437,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "abundance(\"O\", \"H\", solar_ratio=4.9e-4, source_fields=(\"O_II\",)).weight",
       "version": 1
     },
     "angle1": {
@@ -420,6 +450,7 @@
         "m": 1,
         "min_particles": 1
       },
+      "factory": "fourier",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.radial",
@@ -430,6 +461,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "fourier(m=1).angle",
       "version": 1
     },
     "angle2": {
@@ -442,6 +474,7 @@
         "m": 2,
         "min_particles": 1
       },
+      "factory": "fourier",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.radial",
@@ -452,6 +485,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "fourier(m=2).angle",
       "version": 1
     },
     "angle3": {
@@ -464,6 +498,7 @@
         "m": 3,
         "min_particles": 1
       },
+      "factory": "fourier",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.radial",
@@ -474,6 +509,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "fourier(m=3).angle",
       "version": 1
     },
     "angle4": {
@@ -486,6 +522,7 @@
         "m": 4,
         "min_particles": 1
       },
+      "factory": "fourier",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.radial",
@@ -496,6 +533,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "fourier(m=4).angle",
       "version": 1
     },
     "angle5": {
@@ -508,6 +546,7 @@
         "m": 5,
         "min_particles": 1
       },
+      "factory": "fourier",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.radial",
@@ -518,6 +557,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "fourier(m=5).angle",
       "version": 1
     },
     "angle6": {
@@ -530,6 +570,7 @@
         "m": 6,
         "min_particles": 1
       },
+      "factory": "fourier",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.radial",
@@ -540,6 +581,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "fourier(m=6).angle",
       "version": 1
     },
     "beta": {
@@ -578,6 +620,7 @@
         "temperature_field": "temp",
         "thermal_field": "u"
       },
+      "factory": "cgm",
       "has_condition": true,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.halo",
@@ -589,6 +632,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "cgm(temperature_cuts=[1e6], cooling_time_field=\"tcool\").phases[1].cooling_mass_fraction",
       "version": 1
     },
     "cgm_cooling_time": {
@@ -607,6 +651,7 @@
         "temperature_field": "temp",
         "thermal_field": "u"
       },
+      "factory": "cgm",
       "has_condition": true,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.halo",
@@ -618,6 +663,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "cgm(temperature_cuts=[1e6], cooling_time_field=\"tcool\").phases[1].cooling_time",
       "version": 1
     },
     "cgm_count": {
@@ -636,6 +682,7 @@
         "temperature_field": "temp",
         "thermal_field": "u"
       },
+      "factory": "cgm",
       "has_condition": true,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.halo",
@@ -647,6 +694,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "cgm(temperature_cuts=[1e6], cooling_time_field=\"tcool\").phases[1].count",
       "version": 1
     },
     "cgm_emission_measure": {
@@ -665,6 +713,7 @@
         "temperature_field": "temp",
         "thermal_field": "u"
       },
+      "factory": "cgm",
       "has_condition": true,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.halo",
@@ -676,6 +725,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "cgm(temperature_cuts=[1e6], cooling_time_field=\"tcool\").phases[1].emission_measure",
       "version": 1
     },
     "cgm_entropy": {
@@ -694,6 +744,7 @@
         "temperature_field": "temp",
         "thermal_field": "u"
       },
+      "factory": "cgm",
       "has_condition": true,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.halo",
@@ -705,6 +756,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "cgm(temperature_cuts=[1e6], cooling_time_field=\"tcool\").phases[1].entropy",
       "version": 1
     },
     "cgm_mass": {
@@ -723,6 +775,7 @@
         "temperature_field": "temp",
         "thermal_field": "u"
       },
+      "factory": "cgm",
       "has_condition": true,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.halo",
@@ -734,6 +787,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "cgm(temperature_cuts=[1e6], cooling_time_field=\"tcool\").phases[1].mass",
       "version": 1
     },
     "cgm_mass_fraction": {
@@ -752,6 +806,7 @@
         "temperature_field": "temp",
         "thermal_field": "u"
       },
+      "factory": "cgm",
       "has_condition": true,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.halo",
@@ -763,6 +818,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "cgm(temperature_cuts=[1e6], cooling_time_field=\"tcool\").phases[1].mass_fraction",
       "version": 1
     },
     "cgm_temperature": {
@@ -781,6 +837,7 @@
         "temperature_field": "temp",
         "thermal_field": "u"
       },
+      "factory": "cgm",
       "has_condition": true,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.halo",
@@ -792,6 +849,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "cgm(temperature_cuts=[1e6], cooling_time_field=\"tcool\").phases[1].temperature",
       "version": 1
     },
     "cgm_volume": {
@@ -810,6 +868,7 @@
         "temperature_field": "temp",
         "thermal_field": "u"
       },
+      "factory": "cgm",
       "has_condition": true,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.halo",
@@ -821,6 +880,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "cgm(temperature_cuts=[1e6], cooling_time_field=\"tcool\").phases[1].volume",
       "version": 1
     },
     "cgm_volume_fraction": {
@@ -839,6 +899,7 @@
         "temperature_field": "temp",
         "thermal_field": "u"
       },
+      "factory": "cgm",
       "has_condition": true,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.halo",
@@ -850,6 +911,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "cgm(temperature_cuts=[1e6], cooling_time_field=\"tcool\").phases[1].volume_fraction",
       "version": 1
     },
     "column_density": {
@@ -890,6 +952,7 @@
         "temperature_cuts": [],
         "temperature_field": "temp"
       },
+      "factory": "column_density",
       "has_condition": true,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.gas_maps",
@@ -900,6 +963,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "column_density(\"nH\", temperature_cuts=[1e6]).column_density",
       "version": 1
     },
     "compton_y": {
@@ -939,6 +1003,7 @@
         "temperature_field": "temp",
         "xray_coefficient_field": null
       },
+      "factory": "gas_projection",
       "has_condition": true,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.gas_maps",
@@ -950,6 +1015,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "gas_projection().compton_y",
       "version": 1
     },
     "count": {
@@ -976,6 +1042,7 @@
         "background": 0.0,
         "sigma_crit": null
       },
+      "factory": "lensing",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.lensing",
@@ -986,6 +1053,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "lensing(\"1e9 Msol kpc^-2\").delta_sigma",
       "version": 1
     },
     "density": {
@@ -1044,6 +1112,7 @@
         "time_field": "tform",
         "window": 0.1
       },
+      "factory": "star_formation",
       "has_condition": true,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.formation",
@@ -1053,6 +1122,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "star_formation(window=\"100 Myr\", now=\"1 Gyr\").depletion_time",
       "version": 1
     },
     "deposit_cell_measure": {
@@ -1131,6 +1201,7 @@
         "smooth_field": "smooth",
         "weight_field": null
       },
+      "factory": "deposit",
       "has_condition": true,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.deposition",
@@ -1140,6 +1211,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "deposit(\"mass\", method=\"cic\").cell_measure",
       "version": 1
     },
     "deposit_density": {
@@ -1218,6 +1290,7 @@
         "smooth_field": "smooth",
         "weight_field": null
       },
+      "factory": "deposit",
       "has_condition": true,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.deposition",
@@ -1227,6 +1300,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "deposit(\"mass\", method=\"cic\").density",
       "version": 1
     },
     "deposit_values": {
@@ -1305,6 +1379,7 @@
         "smooth_field": "smooth",
         "weight_field": null
       },
+      "factory": "deposit",
       "has_condition": true,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.deposition",
@@ -1314,6 +1389,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "deposit(\"mass\", method=\"cic\").values",
       "version": 1
     },
     "deposit_weight": {
@@ -1392,6 +1468,7 @@
         "smooth_field": "smooth",
         "weight_field": "mass"
       },
+      "factory": "deposit",
       "has_condition": true,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.deposition",
@@ -1401,6 +1478,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "deposit(\"temp\", weight_field=\"mass\").weight",
       "version": 1
     },
     "enclosed_mass": {
@@ -1436,6 +1514,7 @@
         "temperature_field": "temp",
         "thermal_field": "u"
       },
+      "factory": "equilibrium",
       "has_condition": true,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.halo",
@@ -1446,6 +1525,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "equilibrium(cosmic_baryon_fraction=0.16, cooling_time_field=\"tcool\").baryon_fraction",
       "version": 1
     },
     "equilibrium_baryon_retention": {
@@ -1464,6 +1544,7 @@
         "temperature_field": "temp",
         "thermal_field": "u"
       },
+      "factory": "equilibrium",
       "has_condition": true,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.halo",
@@ -1474,6 +1555,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "equilibrium(cosmic_baryon_fraction=0.16, cooling_time_field=\"tcool\").baryon_retention",
       "version": 1
     },
     "equilibrium_cooling_mass_fraction": {
@@ -1492,6 +1574,7 @@
         "temperature_field": "temp",
         "thermal_field": "u"
       },
+      "factory": "equilibrium",
       "has_condition": true,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.halo",
@@ -1502,6 +1585,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "equilibrium(cosmic_baryon_fraction=0.16, cooling_time_field=\"tcool\").cooling_mass_fraction",
       "version": 1
     },
     "equilibrium_cooling_time": {
@@ -1520,6 +1604,7 @@
         "temperature_field": "temp",
         "thermal_field": "u"
       },
+      "factory": "equilibrium",
       "has_condition": true,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.halo",
@@ -1530,6 +1615,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "equilibrium(cosmic_baryon_fraction=0.16, cooling_time_field=\"tcool\").cooling_time",
       "version": 1
     },
     "equilibrium_cooling_to_free_fall": {
@@ -1548,6 +1634,7 @@
         "temperature_field": "temp",
         "thermal_field": "u"
       },
+      "factory": "equilibrium",
       "has_condition": true,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.halo",
@@ -1558,6 +1645,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "equilibrium(cosmic_baryon_fraction=0.16, cooling_time_field=\"tcool\").cooling_to_free_fall",
       "version": 1
     },
     "equilibrium_density": {
@@ -1576,6 +1664,7 @@
         "temperature_field": "temp",
         "thermal_field": "u"
       },
+      "factory": "equilibrium",
       "has_condition": true,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.halo",
@@ -1586,6 +1675,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "equilibrium(cosmic_baryon_fraction=0.16, cooling_time_field=\"tcool\").density",
       "version": 1
     },
     "equilibrium_enclosed_gas_mass": {
@@ -1604,6 +1694,7 @@
         "temperature_field": "temp",
         "thermal_field": "u"
       },
+      "factory": "equilibrium",
       "has_condition": true,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.halo",
@@ -1614,6 +1705,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "equilibrium(cosmic_baryon_fraction=0.16, cooling_time_field=\"tcool\").enclosed_gas_mass",
       "version": 1
     },
     "equilibrium_enclosed_mass": {
@@ -1632,6 +1724,7 @@
         "temperature_field": "temp",
         "thermal_field": "u"
       },
+      "factory": "equilibrium",
       "has_condition": true,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.halo",
@@ -1642,6 +1735,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "equilibrium(cosmic_baryon_fraction=0.16, cooling_time_field=\"tcool\").enclosed_mass",
       "version": 1
     },
     "equilibrium_enclosed_stellar_mass": {
@@ -1660,6 +1754,7 @@
         "temperature_field": "temp",
         "thermal_field": "u"
       },
+      "factory": "equilibrium",
       "has_condition": true,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.halo",
@@ -1670,6 +1765,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "equilibrium(cosmic_baryon_fraction=0.16, cooling_time_field=\"tcool\").enclosed_stellar_mass",
       "version": 1
     },
     "equilibrium_free_fall_time": {
@@ -1688,6 +1784,7 @@
         "temperature_field": "temp",
         "thermal_field": "u"
       },
+      "factory": "equilibrium",
       "has_condition": true,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.halo",
@@ -1698,6 +1795,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "equilibrium(cosmic_baryon_fraction=0.16, cooling_time_field=\"tcool\").free_fall_time",
       "version": 1
     },
     "equilibrium_gas_mass": {
@@ -1716,6 +1814,7 @@
         "temperature_field": "temp",
         "thermal_field": "u"
       },
+      "factory": "equilibrium",
       "has_condition": true,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.halo",
@@ -1726,6 +1825,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "equilibrium(cosmic_baryon_fraction=0.16, cooling_time_field=\"tcool\").gas_mass",
       "version": 1
     },
     "equilibrium_hydrostatic_mass": {
@@ -1744,6 +1844,7 @@
         "temperature_field": "temp",
         "thermal_field": "u"
       },
+      "factory": "equilibrium",
       "has_condition": true,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.halo",
@@ -1754,6 +1855,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "equilibrium(cosmic_baryon_fraction=0.16, cooling_time_field=\"tcool\").hydrostatic_mass",
       "version": 1
     },
     "equilibrium_midpoint_mass": {
@@ -1772,6 +1874,7 @@
         "temperature_field": "temp",
         "thermal_field": "u"
       },
+      "factory": "equilibrium",
       "has_condition": true,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.halo",
@@ -1782,6 +1885,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "equilibrium(cosmic_baryon_fraction=0.16, cooling_time_field=\"tcool\").midpoint_mass",
       "version": 1
     },
     "equilibrium_pressure": {
@@ -1800,6 +1904,7 @@
         "temperature_field": "temp",
         "thermal_field": "u"
       },
+      "factory": "equilibrium",
       "has_condition": true,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.halo",
@@ -1810,6 +1915,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "equilibrium(cosmic_baryon_fraction=0.16, cooling_time_field=\"tcool\").pressure",
       "version": 1
     },
     "equilibrium_pressure_gradient": {
@@ -1828,6 +1934,7 @@
         "temperature_field": "temp",
         "thermal_field": "u"
       },
+      "factory": "equilibrium",
       "has_condition": true,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.halo",
@@ -1838,6 +1945,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "equilibrium(cosmic_baryon_fraction=0.16, cooling_time_field=\"tcool\").pressure_gradient",
       "version": 1
     },
     "equilibrium_pressure_support": {
@@ -1856,6 +1964,7 @@
         "temperature_field": "temp",
         "thermal_field": "u"
       },
+      "factory": "equilibrium",
       "has_condition": true,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.halo",
@@ -1866,6 +1975,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "equilibrium(cosmic_baryon_fraction=0.16, cooling_time_field=\"tcool\").pressure_support",
       "version": 1
     },
     "equilibrium_radius": {
@@ -1884,6 +1994,7 @@
         "temperature_field": "temp",
         "thermal_field": "u"
       },
+      "factory": "equilibrium",
       "has_condition": true,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.halo",
@@ -1894,6 +2005,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "equilibrium(cosmic_baryon_fraction=0.16, cooling_time_field=\"tcool\").radius",
       "version": 1
     },
     "extrema_group_id": {
@@ -1906,6 +2018,7 @@
         "mode": "max",
         "target": ""
       },
+      "factory": "extrema",
       "has_condition": false,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.extrema",
@@ -1913,6 +2026,7 @@
       "particles": [],
       "requires": [],
       "scope": "derived",
+      "selector": "extrema(\"rho\", mode=\"max\").group_id",
       "version": 1
     },
     "extrema_id": {
@@ -1925,6 +2039,7 @@
         "mode": "max",
         "target": ""
       },
+      "factory": "extrema",
       "has_condition": false,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.extrema",
@@ -1932,6 +2047,7 @@
       "particles": [],
       "requires": [],
       "scope": "derived",
+      "selector": "extrema(\"rho\", mode=\"max\").id",
       "version": 1
     },
     "extrema_index": {
@@ -1944,6 +2060,7 @@
         "mode": "max",
         "target": ""
       },
+      "factory": "extrema",
       "has_condition": false,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.extrema",
@@ -1951,6 +2068,7 @@
       "particles": [],
       "requires": [],
       "scope": "derived",
+      "selector": "extrema(\"rho\", mode=\"max\").index",
       "version": 1
     },
     "extrema_sample": {
@@ -1963,6 +2081,7 @@
         "mode": "max",
         "target": ""
       },
+      "factory": "extrema",
       "has_condition": false,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.extrema",
@@ -1970,6 +2089,7 @@
       "particles": [],
       "requires": [],
       "scope": "derived",
+      "selector": "extrema(\"rho\", mode=\"max\").sample(\"temp\")",
       "version": 1
     },
     "extrema_tie_count": {
@@ -1982,6 +2102,7 @@
         "mode": "max",
         "target": ""
       },
+      "factory": "extrema",
       "has_condition": false,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.extrema",
@@ -1989,6 +2110,7 @@
       "particles": [],
       "requires": [],
       "scope": "derived",
+      "selector": "extrema(\"rho\", mode=\"max\").tie_count",
       "version": 1
     },
     "extrema_valid": {
@@ -2001,6 +2123,7 @@
         "mode": "max",
         "target": ""
       },
+      "factory": "extrema",
       "has_condition": false,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.extrema",
@@ -2008,6 +2131,7 @@
       "particles": [],
       "requires": [],
       "scope": "derived",
+      "selector": "extrema(\"rho\", mode=\"max\").valid",
       "version": 1
     },
     "extrema_value": {
@@ -2020,6 +2144,7 @@
         "mode": "max",
         "target": ""
       },
+      "factory": "extrema",
       "has_condition": false,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.extrema",
@@ -2027,6 +2152,7 @@
       "particles": [],
       "requires": [],
       "scope": "derived",
+      "selector": "extrema(\"rho\", mode=\"max\").value",
       "version": 1
     },
     "fourier_amplitude": {
@@ -2039,6 +2165,7 @@
         "m": 0,
         "min_particles": 1
       },
+      "factory": "fourier",
       "has_condition": false,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.radial",
@@ -2049,6 +2176,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "fourier(m=7).amplitude",
       "version": 1
     },
     "fourier_angle": {
@@ -2061,6 +2189,7 @@
         "m": 0,
         "min_particles": 1
       },
+      "factory": "fourier",
       "has_condition": false,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.radial",
@@ -2071,6 +2200,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "fourier(m=7).angle",
       "version": 1
     },
     "fourier_coefficient": {
@@ -2083,6 +2213,7 @@
         "m": 0,
         "min_particles": 1
       },
+      "factory": "fourier",
       "has_condition": false,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.radial",
@@ -2093,6 +2224,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "fourier(m=2).coefficient",
       "version": 1
     },
     "fourier_count": {
@@ -2105,6 +2237,7 @@
         "m": 0,
         "min_particles": 1
       },
+      "factory": "fourier",
       "has_condition": false,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.radial",
@@ -2115,6 +2248,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "fourier(m=2).count",
       "version": 1
     },
     "fourier_inertia_pattern_speed": {
@@ -2127,6 +2261,7 @@
         "m": 0,
         "min_particles": 1
       },
+      "factory": "fourier",
       "has_condition": false,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.radial",
@@ -2138,6 +2273,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "fourier(m=2).inertia_pattern_speed",
       "version": 1
     },
     "fourier_mass": {
@@ -2150,6 +2286,7 @@
         "m": 0,
         "min_particles": 1
       },
+      "factory": "fourier",
       "has_condition": false,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.radial",
@@ -2160,6 +2297,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "fourier(m=2).mass",
       "version": 1
     },
     "fourier_pattern_speed": {
@@ -2172,6 +2310,7 @@
         "m": 0,
         "min_particles": 1
       },
+      "factory": "fourier",
       "has_condition": false,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.radial",
@@ -2183,6 +2322,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "fourier(m=7).pattern_speed",
       "version": 1
     },
     "fourier_phase": {
@@ -2195,6 +2335,7 @@
         "m": 0,
         "min_particles": 1
       },
+      "factory": "fourier",
       "has_condition": false,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.radial",
@@ -2205,6 +2346,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "fourier(m=7).phase",
       "version": 1
     },
     "free_fall_cooling_mass_fraction": {
@@ -2220,6 +2362,7 @@
         "definition": "mean_density",
         "thermal_field": "u"
       },
+      "factory": "free_fall",
       "has_condition": true,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.freefall",
@@ -2230,6 +2373,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "free_fall(cooling_time_field=\"tcool\").cooling_mass_fraction",
       "version": 1
     },
     "free_fall_cooling_time": {
@@ -2245,6 +2389,7 @@
         "definition": "mean_density",
         "thermal_field": "u"
       },
+      "factory": "free_fall",
       "has_condition": true,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.freefall",
@@ -2255,6 +2400,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "free_fall(cooling_time_field=\"tcool\").cooling_time",
       "version": 1
     },
     "free_fall_cooling_to_free_fall": {
@@ -2270,6 +2416,7 @@
         "definition": "mean_density",
         "thermal_field": "u"
       },
+      "factory": "free_fall",
       "has_condition": true,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.freefall",
@@ -2280,6 +2427,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "free_fall(cooling_time_field=\"tcool\").cooling_to_free_fall",
       "version": 1
     },
     "free_fall_enclosed_mass": {
@@ -2295,6 +2443,7 @@
         "definition": "mean_density",
         "thermal_field": "u"
       },
+      "factory": "free_fall",
       "has_condition": true,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.freefall",
@@ -2305,6 +2454,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "free_fall(cooling_time_field=\"tcool\").enclosed_mass",
       "version": 1
     },
     "free_fall_mean_cooling_to_free_fall": {
@@ -2320,6 +2470,7 @@
         "definition": "mean_density",
         "thermal_field": "u"
       },
+      "factory": "free_fall",
       "has_condition": true,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.freefall",
@@ -2330,6 +2481,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "free_fall(cooling_time_field=\"tcool\").mean_cooling_to_free_fall",
       "version": 1
     },
     "free_fall_paired_mass": {
@@ -2345,6 +2497,7 @@
         "definition": "mean_density",
         "thermal_field": "u"
       },
+      "factory": "free_fall",
       "has_condition": true,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.freefall",
@@ -2355,6 +2508,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "free_fall(cooling_time_field=\"tcool\").paired_mass",
       "version": 1
     },
     "free_fall_radius": {
@@ -2370,6 +2524,7 @@
         "definition": "mean_density",
         "thermal_field": "u"
       },
+      "factory": "free_fall",
       "has_condition": true,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.freefall",
@@ -2380,6 +2535,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "free_fall(cooling_time_field=\"tcool\").radius",
       "version": 1
     },
     "free_fall_ratio_of_means": {
@@ -2395,6 +2551,7 @@
         "definition": "mean_density",
         "thermal_field": "u"
       },
+      "factory": "free_fall",
       "has_condition": true,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.freefall",
@@ -2405,6 +2562,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "free_fall(cooling_time_field=\"tcool\").ratio_of_means",
       "version": 1
     },
     "free_fall_time": {
@@ -2420,6 +2578,7 @@
         "definition": "mean_density",
         "thermal_field": "u"
       },
+      "factory": "free_fall",
       "has_condition": true,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.freefall",
@@ -2430,6 +2589,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "free_fall(cooling_time_field=\"tcool\").free_fall_time",
       "version": 1
     },
     "gas_depletion_time": {
@@ -2471,6 +2631,7 @@
         "time_field": "tform",
         "window": 0.1
       },
+      "factory": "star_formation",
       "has_condition": true,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.formation",
@@ -2480,6 +2641,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "star_formation(gas_sfr_field=\"instant\").gas_depletion_time",
       "version": 1
     },
     "gas_fraction": {
@@ -2537,6 +2699,7 @@
         "time_field": "tform",
         "window": 0.1
       },
+      "factory": "star_formation",
       "has_condition": true,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.formation",
@@ -2546,6 +2709,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "star_formation(gas_sfr_field=\"instant\").gas_mass",
       "version": 1
     },
     "gas_sfr": {
@@ -2587,6 +2751,7 @@
         "time_field": "tform",
         "window": 0.1
       },
+      "factory": "star_formation",
       "has_condition": true,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.formation",
@@ -2596,6 +2761,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "star_formation(gas_sfr_field=\"instant\").gas_sfr",
       "version": 1
     },
     "gas_sfr_surface_density": {
@@ -2637,6 +2803,7 @@
         "time_field": "tform",
         "window": 0.1
       },
+      "factory": "star_formation",
       "has_condition": true,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.formation",
@@ -2646,6 +2813,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "star_formation(gas_sfr_field=\"instant\").gas_sfr_surface_density",
       "version": 1
     },
     "gas_surface_density": {
@@ -2687,6 +2855,7 @@
         "time_field": "tform",
         "window": 0.1
       },
+      "factory": "star_formation",
       "has_condition": true,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.formation",
@@ -2696,6 +2865,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "star_formation(gas_sfr_field=\"instant\").gas_surface_density",
       "version": 1
     },
     "jeans_count": {
@@ -2717,6 +2887,7 @@
         "sound_speed_field": "cs",
         "sound_speed_model": "supplied"
       },
+      "factory": "jeans",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.jeans",
@@ -2727,6 +2898,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "jeans().count",
       "version": 1
     },
     "jeans_gas_mass": {
@@ -2748,6 +2920,7 @@
         "sound_speed_field": "cs",
         "sound_speed_model": "supplied"
       },
+      "factory": "jeans",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.jeans",
@@ -2758,6 +2931,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "jeans().mass",
       "version": 1
     },
     "jeans_length": {
@@ -2779,6 +2953,7 @@
         "sound_speed_field": "cs",
         "sound_speed_model": "supplied"
       },
+      "factory": "jeans",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.jeans",
@@ -2789,6 +2964,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "jeans().jeans_length",
       "version": 1
     },
     "jeans_length_ratio": {
@@ -2810,6 +2986,7 @@
         "sound_speed_field": "cs",
         "sound_speed_model": "supplied"
       },
+      "factory": "jeans",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.jeans",
@@ -2820,6 +2997,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "jeans().length_ratio",
       "version": 1
     },
     "jeans_mass": {
@@ -2841,6 +3019,7 @@
         "sound_speed_field": "cs",
         "sound_speed_model": "supplied"
       },
+      "factory": "jeans",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.jeans",
@@ -2851,6 +3030,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "jeans().jeans_mass",
       "version": 1
     },
     "jeans_mass_ratio": {
@@ -2872,6 +3052,7 @@
         "sound_speed_field": "cs",
         "sound_speed_model": "supplied"
       },
+      "factory": "jeans",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.jeans",
@@ -2882,6 +3063,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "jeans().mass_ratio",
       "version": 1
     },
     "jeans_unresolved_mass_fraction": {
@@ -2903,6 +3085,7 @@
         "sound_speed_field": "cs",
         "sound_speed_model": "supplied"
       },
+      "factory": "jeans",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.jeans",
@@ -2913,6 +3096,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "jeans().unresolved_mass_fraction",
       "version": 1
     },
     "kappa": {
@@ -2926,6 +3110,7 @@
         "method": "spherical",
         "softening": 0.0
       },
+      "factory": "rotation_curve",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.radial",
@@ -2936,6 +3121,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "rotation_curve().kappa",
       "version": 1
     },
     "kappa_squared": {
@@ -2949,6 +3135,7 @@
         "method": "spherical",
         "softening": 0.0
       },
+      "factory": "rotation_curve",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.radial",
@@ -2959,6 +3146,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "rotation_curve().kappa_squared",
       "version": 1
     },
     "ksz_delta_t_over_t": {
@@ -2998,6 +3186,7 @@
         "temperature_field": "temp",
         "xray_coefficient_field": null
       },
+      "factory": "gas_projection",
       "has_condition": true,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.gas_maps",
@@ -3009,6 +3198,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "gas_projection().ksz_delta_t_over_t",
       "version": 1
     },
     "lensing_annular_mass": {
@@ -3021,6 +3211,7 @@
         "background": 0.0,
         "sigma_crit": null
       },
+      "factory": "lensing",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.lensing",
@@ -3031,6 +3222,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "lensing(\"1e9 Msol kpc^-2\").annular_mass",
       "version": 1
     },
     "lensing_enclosed_mass": {
@@ -3043,6 +3235,7 @@
         "background": 0.0,
         "sigma_crit": null
       },
+      "factory": "lensing",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.lensing",
@@ -3053,6 +3246,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "lensing(\"1e9 Msol kpc^-2\").enclosed_mass",
       "version": 1
     },
     "lensing_kappa": {
@@ -3065,6 +3259,7 @@
         "background": 0.0,
         "sigma_crit": null
       },
+      "factory": "lensing",
       "has_condition": false,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.lensing",
@@ -3075,6 +3270,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "lensing(\"1e9 Msol kpc^-2\").kappa",
       "version": 1
     },
     "lensing_mean_sigma": {
@@ -3087,6 +3283,7 @@
         "background": 0.0,
         "sigma_crit": null
       },
+      "factory": "lensing",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.lensing",
@@ -3097,6 +3294,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "lensing(\"1e9 Msol kpc^-2\").mean_sigma",
       "version": 1
     },
     "lensing_sigma": {
@@ -3109,6 +3307,7 @@
         "background": 0.0,
         "sigma_crit": null
       },
+      "factory": "lensing",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.lensing",
@@ -3119,6 +3318,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "lensing(\"1e9 Msol kpc^-2\").sigma",
       "version": 1
     },
     "lensing_tangential_shear": {
@@ -3131,6 +3331,7 @@
         "background": 0.0,
         "sigma_crit": null
       },
+      "factory": "lensing",
       "has_condition": false,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.lensing",
@@ -3141,6 +3342,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "lensing(\"1e9 Msol kpc^-2\").tangential_shear",
       "version": 1
     },
     "los_count": {
@@ -3177,6 +3379,7 @@
         "systemic_velocity": 0.0,
         "weight_field": "mass"
       },
+      "factory": "kinematics",
       "has_condition": true,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.kinematics",
@@ -3187,6 +3390,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "kinematics().count",
       "version": 1
     },
     "los_dispersion": {
@@ -3223,6 +3427,7 @@
         "systemic_velocity": 0.0,
         "weight_field": "mass"
       },
+      "factory": "kinematics",
       "has_condition": true,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.kinematics",
@@ -3233,6 +3438,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "kinematics().dispersion",
       "version": 1
     },
     "los_v_rms": {
@@ -3269,6 +3475,7 @@
         "systemic_velocity": 0.0,
         "weight_field": "mass"
       },
+      "factory": "kinematics",
       "has_condition": true,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.kinematics",
@@ -3279,6 +3486,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "kinematics().v_rms",
       "version": 1
     },
     "los_velocity": {
@@ -3315,6 +3523,7 @@
         "systemic_velocity": 0.0,
         "weight_field": "mass"
       },
+      "factory": "kinematics",
       "has_condition": true,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.kinematics",
@@ -3325,6 +3534,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "kinematics().velocity",
       "version": 1
     },
     "los_weight": {
@@ -3361,6 +3571,7 @@
         "systemic_velocity": 0.0,
         "weight_field": "mass"
       },
+      "factory": "kinematics",
       "has_condition": true,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.kinematics",
@@ -3371,6 +3582,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "kinematics().weight",
       "version": 1
     },
     "measure": {
@@ -3415,6 +3627,7 @@
         "method": "spherical",
         "softening": 0.0
       },
+      "factory": "rotation_curve",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.radial",
@@ -3425,6 +3638,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "rotation_curve().omega",
       "version": 1
     },
     "optical_depth": {
@@ -3464,6 +3678,7 @@
         "temperature_field": "temp",
         "xray_coefficient_field": null
       },
+      "factory": "gas_projection",
       "has_condition": true,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.gas_maps",
@@ -3475,6 +3690,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "gas_projection().optical_depth",
       "version": 1
     },
     "pattern_speed1": {
@@ -3487,6 +3703,7 @@
         "m": 1,
         "min_particles": 1
       },
+      "factory": "fourier",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.radial",
@@ -3498,6 +3715,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "fourier(m=1).pattern_speed",
       "version": 1
     },
     "pattern_speed2": {
@@ -3510,6 +3728,7 @@
         "m": 2,
         "min_particles": 1
       },
+      "factory": "fourier",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.radial",
@@ -3521,6 +3740,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "fourier(m=2).pattern_speed",
       "version": 1
     },
     "pattern_speed3": {
@@ -3533,6 +3753,7 @@
         "m": 3,
         "min_particles": 1
       },
+      "factory": "fourier",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.radial",
@@ -3544,6 +3765,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "fourier(m=3).pattern_speed",
       "version": 1
     },
     "pattern_speed4": {
@@ -3556,6 +3778,7 @@
         "m": 4,
         "min_particles": 1
       },
+      "factory": "fourier",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.radial",
@@ -3567,6 +3790,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "fourier(m=4).pattern_speed",
       "version": 1
     },
     "pattern_speed5": {
@@ -3579,6 +3803,7 @@
         "m": 5,
         "min_particles": 1
       },
+      "factory": "fourier",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.radial",
@@ -3590,6 +3815,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "fourier(m=5).pattern_speed",
       "version": 1
     },
     "pattern_speed6": {
@@ -3602,6 +3828,7 @@
         "m": 6,
         "min_particles": 1
       },
+      "factory": "fourier",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.radial",
@@ -3613,6 +3840,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "fourier(m=6).pattern_speed",
       "version": 1
     },
     "phase1": {
@@ -3625,6 +3853,7 @@
         "m": 1,
         "min_particles": 1
       },
+      "factory": "fourier",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.radial",
@@ -3635,6 +3864,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "fourier(m=1).phase",
       "version": 1
     },
     "phase2": {
@@ -3647,6 +3877,7 @@
         "m": 2,
         "min_particles": 1
       },
+      "factory": "fourier",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.radial",
@@ -3657,6 +3888,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "fourier(m=2).phase",
       "version": 1
     },
     "phase3": {
@@ -3669,6 +3901,7 @@
         "m": 3,
         "min_particles": 1
       },
+      "factory": "fourier",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.radial",
@@ -3679,6 +3912,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "fourier(m=3).phase",
       "version": 1
     },
     "phase4": {
@@ -3691,6 +3925,7 @@
         "m": 4,
         "min_particles": 1
       },
+      "factory": "fourier",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.radial",
@@ -3701,6 +3936,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "fourier(m=4).phase",
       "version": 1
     },
     "phase5": {
@@ -3713,6 +3949,7 @@
         "m": 5,
         "min_particles": 1
       },
+      "factory": "fourier",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.radial",
@@ -3723,6 +3960,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "fourier(m=5).phase",
       "version": 1
     },
     "phase6": {
@@ -3735,6 +3973,7 @@
         "m": 6,
         "min_particles": 1
       },
+      "factory": "fourier",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.radial",
@@ -3745,6 +3984,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "fourier(m=6).phase",
       "version": 1
     },
     "phase_column": {
@@ -3785,6 +4025,7 @@
         "temperature_cuts": [],
         "temperature_field": "temp"
       },
+      "factory": "column_density",
       "has_condition": true,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.gas_maps",
@@ -3795,6 +4036,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "column_density(\"nH\", temperature_cuts=[1e6]).phase_columns[1]",
       "version": 1
     },
     "photometry_band": {
@@ -3811,6 +4053,7 @@
         "magnitudes": false,
         "zero_points": null
       },
+      "factory": "photometry",
       "has_condition": false,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.photometry",
@@ -3818,6 +4061,7 @@
       "particles": [],
       "requires": [],
       "scope": "derived",
+      "selector": "photometry(\"blue\").magnitude[\"blue\"]",
       "version": 1
     },
     "pixel_area": {
@@ -3850,6 +4094,7 @@
         ]
       ],
       "defaults": {},
+      "factory": "gas_projection",
       "has_condition": true,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.gas_maps",
@@ -3859,6 +4104,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "gas_projection().pixel_area",
       "version": 1
     },
     "rotation_enclosed_mass": {
@@ -3872,6 +4118,7 @@
         "method": "spherical",
         "softening": 0.0
       },
+      "factory": "rotation_curve",
       "has_condition": false,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.radial",
@@ -3882,6 +4129,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "rotation_curve().enclosed_mass",
       "version": 1
     },
     "sfr": {
@@ -3923,6 +4171,7 @@
         "time_field": "tform",
         "window": 0.1
       },
+      "factory": "star_formation",
       "has_condition": true,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.formation",
@@ -3932,6 +4181,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "star_formation(window=\"100 Myr\", now=\"1 Gyr\").sfr",
       "version": 1
     },
     "sfr_surface_density": {
@@ -3973,6 +4223,7 @@
         "time_field": "tform",
         "window": 0.1
       },
+      "factory": "star_formation",
       "has_condition": true,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.formation",
@@ -3982,6 +4233,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "star_formation(window=\"100 Myr\", now=\"1 Gyr\").sfr_surface_density",
       "version": 1
     },
     "sigma_phi": {
@@ -4082,6 +4334,7 @@
         "temperature_field": "temp",
         "xray_coefficient_field": null
       },
+      "factory": "spectroscopy",
       "has_condition": true,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.spectroscopy",
@@ -4093,6 +4346,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "spectroscopy(min_temperature=1e6, emissivity_field=\"emission\").count",
       "version": 1
     },
     "spectroscopy_dispersion": {
@@ -4133,6 +4387,7 @@
         "temperature_field": "temp",
         "xray_coefficient_field": null
       },
+      "factory": "spectroscopy",
       "has_condition": true,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.spectroscopy",
@@ -4144,6 +4399,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "spectroscopy(min_temperature=1e6, emissivity_field=\"emission\").dispersion",
       "version": 1
     },
     "spectroscopy_emission_measure": {
@@ -4184,6 +4440,7 @@
         "temperature_field": "temp",
         "xray_coefficient_field": null
       },
+      "factory": "spectroscopy",
       "has_condition": true,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.spectroscopy",
@@ -4195,6 +4452,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "spectroscopy(min_temperature=1e6, emissivity_field=\"emission\").emission_measure",
       "version": 1
     },
     "spectroscopy_emission_weighted_temperature": {
@@ -4235,6 +4493,7 @@
         "temperature_field": "temp",
         "xray_coefficient_field": null
       },
+      "factory": "spectroscopy",
       "has_condition": true,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.spectroscopy",
@@ -4246,6 +4505,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "spectroscopy(min_temperature=1e6, emissivity_field=\"emission\").emission_weighted_temperature",
       "version": 1
     },
     "spectroscopy_mass": {
@@ -4286,6 +4546,7 @@
         "temperature_field": "temp",
         "xray_coefficient_field": null
       },
+      "factory": "spectroscopy",
       "has_condition": true,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.spectroscopy",
@@ -4297,6 +4558,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "spectroscopy(min_temperature=1e6, emissivity_field=\"emission\").mass",
       "version": 1
     },
     "spectroscopy_mass_weighted_temperature": {
@@ -4337,6 +4599,7 @@
         "temperature_field": "temp",
         "xray_coefficient_field": null
       },
+      "factory": "spectroscopy",
       "has_condition": true,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.spectroscopy",
@@ -4348,6 +4611,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "spectroscopy(min_temperature=1e6, emissivity_field=\"emission\").mass_weighted_temperature",
       "version": 1
     },
     "spectroscopy_spectroscopic_temperature": {
@@ -4388,6 +4652,7 @@
         "temperature_field": "temp",
         "xray_coefficient_field": null
       },
+      "factory": "spectroscopy",
       "has_condition": true,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.spectroscopy",
@@ -4399,6 +4664,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "spectroscopy(min_temperature=1e6, emissivity_field=\"emission\").spectroscopic_temperature",
       "version": 1
     },
     "spectroscopy_spectroscopic_weight": {
@@ -4439,6 +4705,7 @@
         "temperature_field": "temp",
         "xray_coefficient_field": null
       },
+      "factory": "spectroscopy",
       "has_condition": true,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.spectroscopy",
@@ -4450,6 +4717,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "spectroscopy(min_temperature=1e6, emissivity_field=\"emission\").spectroscopic_weight",
       "version": 1
     },
     "spectroscopy_velocity": {
@@ -4490,6 +4758,7 @@
         "temperature_field": "temp",
         "xray_coefficient_field": null
       },
+      "factory": "spectroscopy",
       "has_condition": true,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.spectroscopy",
@@ -4501,6 +4770,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "spectroscopy(min_temperature=1e6, emissivity_field=\"emission\").velocity",
       "version": 1
     },
     "spectroscopy_xray_luminosity": {
@@ -4541,6 +4811,7 @@
         "temperature_field": "temp",
         "xray_coefficient_field": null
       },
+      "factory": "spectroscopy",
       "has_condition": true,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.spectroscopy",
@@ -4552,6 +4823,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "spectroscopy(min_temperature=1e6, emissivity_field=\"emission\").xray_luminosity",
       "version": 1
     },
     "spectroscopy_xray_temperature": {
@@ -4592,6 +4864,7 @@
         "temperature_field": "temp",
         "xray_coefficient_field": null
       },
+      "factory": "spectroscopy",
       "has_condition": true,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.spectroscopy",
@@ -4603,6 +4876,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "spectroscopy(min_temperature=1e6, emissivity_field=\"emission\").xray_temperature",
       "version": 1
     },
     "spin_angle_deg": {
@@ -4619,6 +4893,7 @@
           1.0
         ]
       },
+      "factory": "spin",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.stellar",
@@ -4630,6 +4905,7 @@
         "spin_angular_momentum_z"
       ],
       "scope": "derived",
+      "selector": "spin().angle_deg",
       "version": 1
     },
     "spin_angular_momentum_x": {
@@ -4640,6 +4916,7 @@
       ],
       "coordinates": [],
       "defaults": {},
+      "factory": "spin",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.stellar",
@@ -4651,6 +4928,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "spin().angular_momentum_x",
       "version": 1
     },
     "spin_angular_momentum_y": {
@@ -4661,6 +4939,7 @@
       ],
       "coordinates": [],
       "defaults": {},
+      "factory": "spin",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.stellar",
@@ -4672,6 +4951,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "spin().angular_momentum_y",
       "version": 1
     },
     "spin_angular_momentum_z": {
@@ -4682,6 +4962,7 @@
       ],
       "coordinates": [],
       "defaults": {},
+      "factory": "spin",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.stellar",
@@ -4693,6 +4974,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "spin().angular_momentum_z",
       "version": 1
     },
     "spin_count": {
@@ -4703,6 +4985,7 @@
       ],
       "coordinates": [],
       "defaults": {},
+      "factory": "spin",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.stellar",
@@ -4714,6 +4997,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "spin().count",
       "version": 1
     },
     "spin_mass": {
@@ -4724,6 +5008,7 @@
       ],
       "coordinates": [],
       "defaults": {},
+      "factory": "spin",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.stellar",
@@ -4735,6 +5020,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "spin().mass",
       "version": 1
     },
     "spin_retrograde_fraction": {
@@ -4751,6 +5037,7 @@
           1.0
         ]
       },
+      "factory": "spin",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.stellar",
@@ -4762,6 +5049,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "spin().retrograde_fraction",
       "version": 1
     },
     "spin_specific_angular_momentum_x": {
@@ -4772,6 +5060,7 @@
       ],
       "coordinates": [],
       "defaults": {},
+      "factory": "spin",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.stellar",
@@ -4783,6 +5072,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "spin().specific_angular_momentum_x",
       "version": 1
     },
     "spin_specific_angular_momentum_y": {
@@ -4793,6 +5083,7 @@
       ],
       "coordinates": [],
       "defaults": {},
+      "factory": "spin",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.stellar",
@@ -4804,6 +5095,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "spin().specific_angular_momentum_y",
       "version": 1
     },
     "spin_specific_angular_momentum_z": {
@@ -4814,6 +5106,7 @@
       ],
       "coordinates": [],
       "defaults": {},
+      "factory": "spin",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.stellar",
@@ -4825,6 +5118,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "spin().specific_angular_momentum_z",
       "version": 1
     },
     "toomre_q_gas": {
@@ -4900,6 +5194,7 @@
         "method": "spherical",
         "softening": 0.0
       },
+      "factory": "rotation_curve",
       "has_condition": false,
       "hidden": false,
       "module": "pynbodyext.extensions.bin_derived.radial",
@@ -4910,6 +5205,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "rotation_curve().v_circ",
       "version": 1
     },
     "vcirc": {
@@ -4966,6 +5262,7 @@
         "temperature_field": "temp",
         "xray_coefficient_field": null
       },
+      "factory": "gas_projection",
       "has_condition": true,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.gas_maps",
@@ -4977,6 +5274,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "gas_projection(sz=False, emissivity_field=\"emission\").xray_luminosity",
       "version": 1
     },
     "xray_surface_brightness": {
@@ -5016,6 +5314,7 @@
         "temperature_field": "temp",
         "xray_coefficient_field": null
       },
+      "factory": "gas_projection",
       "has_condition": true,
       "hidden": true,
       "module": "pynbodyext.extensions.bin_derived.gas_maps",
@@ -5027,6 +5326,7 @@
       ],
       "requires": [],
       "scope": "derived",
+      "selector": "gas_projection(sz=False, emissivity_field=\"emission\").xray_surface_brightness",
       "version": 1
     }
   },
@@ -5192,6 +5492,11 @@
       "axis": [
         "rxy"
       ],
+      "conditional_requires": {
+        "pattern_speed": [
+          "pattern_speed2"
+        ]
+      },
       "defaults": {
         "min_amplitude": 0.2,
         "min_bins": 2,
@@ -5200,11 +5505,6 @@
       },
       "implementation": "pynbodyext.extensions.profile_posts.bars.PeakBar",
       "keyword_only": [],
-      "pattern_speed_requires": [
-        "A2",
-        "angle2",
-        "pattern_speed2"
-      ],
       "required_parameters": [],
       "requires": [
         "A2",
@@ -5493,6 +5793,17 @@
         "source_fields"
       ],
       "module": "pynbodyext.extensions.bin_derived.stellar",
+      "outputs": [
+        "abundance_count",
+        "abundance_denominator_mass",
+        "abundance_log",
+        "abundance_number_ratio",
+        "abundance_numerator_mass",
+        "abundance_relative",
+        "abundance_source_fraction",
+        "abundance_source_mass",
+        "abundance_weight"
+      ],
       "required_parameters": [
         "numerator",
         "denominator"
@@ -5520,6 +5831,18 @@
         "thermal_field"
       ],
       "module": "pynbodyext.extensions.bin_derived.halo",
+      "outputs": [
+        "cgm_cooling_mass_fraction",
+        "cgm_cooling_time",
+        "cgm_count",
+        "cgm_emission_measure",
+        "cgm_entropy",
+        "cgm_mass",
+        "cgm_mass_fraction",
+        "cgm_temperature",
+        "cgm_volume",
+        "cgm_volume_fraction"
+      ],
       "required_parameters": [],
       "returns": "CGMQueries",
       "variadic": []
@@ -5541,6 +5864,10 @@
         "temperature_field"
       ],
       "module": "pynbodyext.extensions.bin_derived.gas_maps",
+      "outputs": [
+        "column_density",
+        "phase_column"
+      ],
       "required_parameters": [],
       "returns": "ColumnDensityQueries",
       "variadic": []
@@ -5562,6 +5889,12 @@
         "periodic"
       ],
       "module": "pynbodyext.extensions.bin_derived.deposition",
+      "outputs": [
+        "deposit_cell_measure",
+        "deposit_density",
+        "deposit_values",
+        "deposit_weight"
+      ],
       "required_parameters": [],
       "returns": "DepositQueries",
       "variadic": []
@@ -5587,6 +5920,25 @@
         "cooling_rate_field"
       ],
       "module": "pynbodyext.extensions.bin_derived.halo",
+      "outputs": [
+        "equilibrium_baryon_fraction",
+        "equilibrium_baryon_retention",
+        "equilibrium_cooling_mass_fraction",
+        "equilibrium_cooling_time",
+        "equilibrium_cooling_to_free_fall",
+        "equilibrium_density",
+        "equilibrium_enclosed_gas_mass",
+        "equilibrium_enclosed_mass",
+        "equilibrium_enclosed_stellar_mass",
+        "equilibrium_free_fall_time",
+        "equilibrium_gas_mass",
+        "equilibrium_hydrostatic_mass",
+        "equilibrium_midpoint_mass",
+        "equilibrium_pressure",
+        "equilibrium_pressure_gradient",
+        "equilibrium_pressure_support",
+        "equilibrium_radius"
+      ],
       "required_parameters": [
         "cosmic_baryon_fraction"
       ],
@@ -5603,6 +5955,15 @@
         "id_field"
       ],
       "module": "pynbodyext.extensions.bin_derived.extrema",
+      "outputs": [
+        "extrema_group_id",
+        "extrema_id",
+        "extrema_index",
+        "extrema_sample",
+        "extrema_tie_count",
+        "extrema_valid",
+        "extrema_value"
+      ],
       "required_parameters": [
         "field"
       ],
@@ -5619,6 +5980,40 @@
         "min_particles"
       ],
       "module": "pynbodyext.extensions.bin_derived.radial",
+      "outputs": [
+        "A1",
+        "A2",
+        "A3",
+        "A4",
+        "A5",
+        "A6",
+        "angle1",
+        "angle2",
+        "angle3",
+        "angle4",
+        "angle5",
+        "angle6",
+        "fourier_amplitude",
+        "fourier_angle",
+        "fourier_coefficient",
+        "fourier_count",
+        "fourier_inertia_pattern_speed",
+        "fourier_mass",
+        "fourier_pattern_speed",
+        "fourier_phase",
+        "pattern_speed1",
+        "pattern_speed2",
+        "pattern_speed3",
+        "pattern_speed4",
+        "pattern_speed5",
+        "pattern_speed6",
+        "phase1",
+        "phase2",
+        "phase3",
+        "phase4",
+        "phase5",
+        "phase6"
+      ],
       "required_parameters": [],
       "returns": "FourierQueries",
       "variadic": []
@@ -5639,6 +6034,17 @@
         "thermal_field"
       ],
       "module": "pynbodyext.extensions.bin_derived.freefall",
+      "outputs": [
+        "free_fall_cooling_mass_fraction",
+        "free_fall_cooling_time",
+        "free_fall_cooling_to_free_fall",
+        "free_fall_enclosed_mass",
+        "free_fall_mean_cooling_to_free_fall",
+        "free_fall_paired_mass",
+        "free_fall_radius",
+        "free_fall_ratio_of_means",
+        "free_fall_time"
+      ],
       "required_parameters": [],
       "returns": "FreeFallQueries",
       "variadic": []
@@ -5661,6 +6067,14 @@
         "emissivity_field"
       ],
       "module": "pynbodyext.extensions.bin_derived.gas_maps",
+      "outputs": [
+        "compton_y",
+        "ksz_delta_t_over_t",
+        "optical_depth",
+        "pixel_area",
+        "xray_luminosity",
+        "xray_surface_brightness"
+      ],
       "required_parameters": [],
       "returns": "GasProjectionQueries",
       "variadic": []
@@ -5691,6 +6105,15 @@
         "min_mass_ratio"
       ],
       "module": "pynbodyext.extensions.bin_derived.jeans",
+      "outputs": [
+        "jeans_count",
+        "jeans_gas_mass",
+        "jeans_length",
+        "jeans_length_ratio",
+        "jeans_mass",
+        "jeans_mass_ratio",
+        "jeans_unresolved_mass_fraction"
+      ],
       "required_parameters": [],
       "returns": "JeansQueries",
       "variadic": []
@@ -5707,6 +6130,13 @@
         "systemic_velocity"
       ],
       "module": "pynbodyext.extensions.bin_derived.kinematics",
+      "outputs": [
+        "los_count",
+        "los_dispersion",
+        "los_v_rms",
+        "los_velocity",
+        "los_weight"
+      ],
       "required_parameters": [],
       "returns": "KinematicsQueries",
       "variadic": []
@@ -5719,6 +6149,15 @@
         "background"
       ],
       "module": "pynbodyext.extensions.bin_derived.lensing",
+      "outputs": [
+        "delta_sigma",
+        "lensing_annular_mass",
+        "lensing_enclosed_mass",
+        "lensing_kappa",
+        "lensing_mean_sigma",
+        "lensing_sigma",
+        "lensing_tangential_shear"
+      ],
       "required_parameters": [
         "sigma_crit"
       ],
@@ -5735,6 +6174,9 @@
         "zero_points"
       ],
       "module": "pynbodyext.extensions.bin_derived.photometry",
+      "outputs": [
+        "photometry_band"
+      ],
       "required_parameters": [],
       "returns": "PhotometryQueries",
       "variadic": [
@@ -5751,6 +6193,13 @@
         "softening"
       ],
       "module": "pynbodyext.extensions.bin_derived.radial",
+      "outputs": [
+        "kappa",
+        "kappa_squared",
+        "omega",
+        "rotation_enclosed_mass",
+        "v_circ"
+      ],
       "required_parameters": [],
       "returns": "RotationQueries",
       "variadic": []
@@ -5774,6 +6223,19 @@
         "emissivity_field"
       ],
       "module": "pynbodyext.extensions.bin_derived.spectroscopy",
+      "outputs": [
+        "spectroscopy_count",
+        "spectroscopy_dispersion",
+        "spectroscopy_emission_measure",
+        "spectroscopy_emission_weighted_temperature",
+        "spectroscopy_mass",
+        "spectroscopy_mass_weighted_temperature",
+        "spectroscopy_spectroscopic_temperature",
+        "spectroscopy_spectroscopic_weight",
+        "spectroscopy_velocity",
+        "spectroscopy_xray_luminosity",
+        "spectroscopy_xray_temperature"
+      ],
       "required_parameters": [
         "min_temperature"
       ],
@@ -5790,6 +6252,18 @@
       },
       "keyword_only": [],
       "module": "pynbodyext.extensions.bin_derived.stellar",
+      "outputs": [
+        "spin_angle_deg",
+        "spin_angular_momentum_x",
+        "spin_angular_momentum_y",
+        "spin_angular_momentum_z",
+        "spin_count",
+        "spin_mass",
+        "spin_retrograde_fraction",
+        "spin_specific_angular_momentum_x",
+        "spin_specific_angular_momentum_y",
+        "spin_specific_angular_momentum_z"
+      ],
       "required_parameters": [],
       "returns": "SpinQueries",
       "variadic": []
@@ -5810,6 +6284,16 @@
         "now"
       ],
       "module": "pynbodyext.extensions.bin_derived.formation",
+      "outputs": [
+        "depletion_time",
+        "gas_depletion_time",
+        "gas_mass",
+        "gas_sfr",
+        "gas_sfr_surface_density",
+        "gas_surface_density",
+        "sfr",
+        "sfr_surface_density"
+      ],
       "required_parameters": [],
       "returns": "StarFormationQueries",
       "variadic": []
@@ -5821,6 +6305,7 @@
     "Hidden columns support factories. Use queries.names() on the intended geometry for suggestions.",
     "Dependencies are declarations. Empty lists do not guarantee that no fields or measurements are needed.",
     "Post requires lists reflect default settings. Null requires configuration. Missing means no declaration.",
+    "Each conditional_requires entry adds columns when the named Boolean setting is enabled.",
     "Implementation names identify source, not necessarily public imports. Version 0 preserves built-in keys."
   ],
   "statistics": {

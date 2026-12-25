@@ -21,8 +21,11 @@
 ## 公开文档
 
 新增或迁移接口时遵循[科学文档字符串规范](../docs/agent/docstrings.zh-CN.md)。
-索引中的名称、参数、字段、摘要或注册声明改变后，[重新生成并核对 API 清单](../docs/agent/audit.zh-CN.md#复现)。
-执行分析任务时使用[任务导航](../docs/agent/README.zh-CN.md)。
+摘要和章节写在实现处。[目录构建器](../scripts/build_disclosure.py)读取最终签名与宿主注册表。
+执行 `python scripts/build_disclosure.py --audit-docs` 检查当前源码，再[重新生成并核对发布文件](../docs/agent/audit.zh-CN.md)。
+用 `disclose()` 获取从工具标识到英文摘要的扁平映射。类型和系统可以独立筛选，例如
+`disclose(kind="post", system="profile")`。详见[读取指南](../docs/agent/README.zh-CN.md)和
+[ADR-069](../docs/adr/0069-flat-disclosure.zh-CN.md)。
 
 ## 命名与依赖
 
@@ -39,4 +42,5 @@
 [数值内核](kernels/AGENTS.zh-CN.md)处理输入值，[数据产品](products/AGENTS.zh-CN.md)负责数据格式和读写，
 [分析函数](analysis/AGENTS.zh-CN.md)组合星表、历史序列与测量结果。
 [宿主声明](_wiring.py)列出可信协议，[自动发现](_assembly.py)在首次使用时加载宿主扩展。
-独立计算器显式导入。详见 [ADR-067](../docs/adr/0067-framework-boundaries.zh-CN.md)。
+独立计算器显式导入。构建发行包时可以按定义路径将其收录到目录，保持包级导出和配方标识不变。
+详见 [ADR-067](../docs/adr/0067-framework-boundaries.zh-CN.md)。

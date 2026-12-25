@@ -509,7 +509,7 @@ class MorphologyOps(ImageOps):
 
 @dataclass(frozen=True)
 class ProcessOps(ImageDataView):
-    """Access smoothing, noise, PSF, adaptive and morphology operations on one image.
+    """Access numerical image operations for smoothing, noise, composition and morphology.
 
     Attributes
     ----------
@@ -539,15 +539,26 @@ class ProcessOps(ImageDataView):
     Processing acts on scalar data before any display stretch. Derivations record
     their operation on the returned image.
 
+    The processing view works on measured image values. For example, the morphology view uses
+    selected finite pixels to measure flux concentration. For surface brightness enable area
+    weighting to convert pixels to fluxes before taking the Gini coefficient.
+
     Examples
     --------
     Use a three-row, four-column ImageData and a unit-width box.
 
-    >>> from pynbodyext.imaging.image.ops import ProcessOps
     >>> import numpy as np
+    >>> from pynbodyext.imaging.image.data import ImageData
+    >>> image = ImageData(np.arange(1.0, 13.0).reshape(3, 4), units="K")
+    >>> from pynbodyext.imaging.image.ops import ProcessOps
     >>> v = ProcessOps(image)
     >>> m = v.smooth.box(size=1)
     >>> assert np.allclose(m.data, image.data) and len(m.ops) == len(image.ops) + 1
+
+    >>> import numpy as np
+    >>> from pynbodyext.imaging.image.data import ImageData
+    >>> image = ImageData(np.array([[1.0, 2.0], [3.0, 4.0]]))
+    >>> np.testing.assert_allclose(image.process.morphology.gini(), 1 / 3)
     """
 
     @property

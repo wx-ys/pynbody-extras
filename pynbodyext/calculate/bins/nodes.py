@@ -33,6 +33,8 @@ from .registries import DEFAULT_REGISTRY
 from .result import BinNDResult
 from .science import ScienceQueries
 
+__catalog_system__ = "binnd"
+
 if TYPE_CHECKING:
     from pynbodyext.calculate.runtime.context import ExecutionContext
     from pynbodyext.calculate.runtime.input import NodeInput

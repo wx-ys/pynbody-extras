@@ -372,6 +372,22 @@ class _BatchCaller(Generic[TPublic]):
 class CombinedCalculator(CalculatorBase[tuple[Unpack[Ts]], tuple[Unpack[Ts]]], Generic[Unpack[Ts]]):
     """Calculator that evaluates several calculators and returns a tuple.
 
+    Parameters
+    ----------
+    *items : CalculatorBase
+        Calculators evaluated on the same selected input.
+    name : str, optional
+        Display label for the combined calculation.
+
+    Returns
+    -------
+    tuple
+        Public child values in operand order, preserving their units.
+
+    See Also
+    --------
+    Pipeline : Collect named outputs with shared dependencies.
+
     Notes
     -----
     Each child receives the same input view. Nested combinations flatten into one tuple

@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import inspect
 import json
+import math
 import subprocess
 import sys
 from pathlib import Path
@@ -14,13 +16,34 @@ ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "docs" / "agent" / "registries.json"
 
 
+def _factory_fields(owner: Any) -> set[str]:
+    """Include init=False fields whose factories also run during construction."""
+    if not dataclasses.is_dataclass(owner):
+        return set()
+    return {f.name for f in dataclasses.fields(owner) if f.default_factory is not dataclasses.MISSING}
+
+
+def _default(value: Any) -> Any:
+    """Retain JSON literals without invoking an opaque default's repr or callback."""
+    if value is None or type(value) in (bool, int, str) or type(value) is float and math.isfinite(value):
+        return value
+    if type(value) is tuple:
+        return tuple(_default(item) for item in value)
+    return "<default>"
+
+
 def _parameters(factory: Any) -> dict[str, Any]:
     params = inspect.signature(factory).parameters.values()
+    factories = _factory_fields(factory)
     return {
         "required_parameters": [
             p.name for p in params if p.default is p.empty and p.kind not in (p.VAR_POSITIONAL, p.VAR_KEYWORD)
         ],
-        "defaults": {p.name: p.default for p in params if p.default is not p.empty},
+        "defaults": {
+            p.name: "<factory>" if p.name in factories else _default(p.default)
+            for p in params
+            if p.default is not p.empty
+        },
         "keyword_only": [p.name for p in params if p.kind == p.KEYWORD_ONLY],
         "variadic": [p.name for p in params if p.kind in (p.VAR_POSITIONAL, p.VAR_KEYWORD)],
     }
@@ -44,11 +67,15 @@ def _describe(key: str) -> dict[str, Any]:
 
 
 def _columns(registry: Any) -> dict[str, Any]:
+    from pynbodyext.calculate.bins._column_docs import factory_output
+
     # Public completion deliberately excludes the factory-only registrations.
     columns = {}
-    for key, spec in registry.derived._specs[registry.result_type].items():
+    for key, spec in registry.derived_definitions().items():
         info = _describe(key)
         del info["name"]
+        if output := factory_output(spec.func):
+            info["factory"], info["selector"] = output
         columns[key] = {
             **info,
             "hidden": spec.hidden,
@@ -83,7 +110,7 @@ def _statistics(registry: Any) -> dict[str, Any]:
 
 
 def _posts() -> dict[str, Any]:
-    from pynbodyext.calculate import PeakBar, Post, ProfilePost
+    from pynbodyext.calculate import Post, ProfilePost
     from pynbodyext.calculate.bins.extensions import query_name
 
     # Post.available() uses short names, so e.g. image.smooth would collide with volume.smooth.
@@ -93,13 +120,13 @@ def _posts() -> dict[str, Any]:
         info.update(version=cls.version, implementation=f"{cls.__module__}.{cls.__qualname__}")
         if issubclass(cls, ProfilePost):
             info["axis"] = [cls.axis] if isinstance(cls.axis, str) else cls.axis
+            if cls.conditional_requires:
+                info["conditional_requires"] = {flag: list(names) for flag, names in cls.conditional_requires.items()}
         if hasattr(cls, "requires"):
             info["requires"] = None
-            if not info["required_parameters"]:
+            if not info["required_parameters"] and not _factory_fields(cls):
                 operation: Any = cls()
                 info["requires"] = [query_name(k) for k in operation.requires]
-        if cls is PeakBar:
-            info["pattern_speed_requires"] = PeakBar(pattern_speed=True).requires
         posts[operation_id] = info
     return posts
 
@@ -124,33 +151,37 @@ def _image_views() -> dict[str, Any]:
 
 def inventory() -> dict[str, Any]:
     import pynbodyext
-    from pynbodyext import _assembly
     from pynbodyext.calculate.bins.registries import DEFAULT_REGISTRY as registry
-    from pynbodyext.calculate.bins.science import ScienceQueries
+    from pynbodyext.calculate.bins.science import query_factories
+    from scripts.disclosure_operations import operation_topics
 
-    # A release inventory includes every trusted category, independently
-    # of which calculation (if any) first used the package.
-    _assembly.ensure_posts()
-    _assembly.ensure("bin_derived")
+    # The hosts activate their own providers before publishing snapshots.
+    columns = _columns(registry)
+    factories: dict[str, dict[str, Any]] = {}
+    for key, fn in query_factories().items():
+        factories[key] = {**_parameters(fn), "module": fn.__module__, "returns": _return_type(fn), "outputs": []}
+        # Stacking @query_factory over @derived publishes a shortcut to one
+        # column. All derived settings have defaults, so no probing is needed.
+        if direct := getattr(fn, "__bin_factory__", None):
+            spec = registry.definition(direct)
+            if spec is None or spec.func is not inspect.unwrap(fn):
+                raise ValueError(f"Invalid shortcut {key!r} to derived column {direct!r}")
+            columns[direct].update(factory=key, selector=f"{key}()")
+    for name, column in sorted(columns.items()):
+        if factory := column.get("factory"):
+            if factory not in factories:
+                raise ValueError(f"Column {name!r} refers to unregistered query factory {factory!r}")
+            factories[factory]["outputs"].append(name)
     pipeline = registry.pipeline
     tables = {
-        "derived": _columns(registry),
+        "derived": columns,
         "statistics": _statistics(registry),
         "transforms": {key: {"version": pipeline.versions.get(key, 0)} for key in pipeline.transform_keys()},
         "posts": _posts(),
         "image_views": _image_views(),
-        "query_factories": {
-            key: {**_parameters(fn), "module": fn.__module__, "returns": _return_type(fn)}
-            for key, fn in inspect.getmembers(ScienceQueries, inspect.isfunction)
-            if not key.startswith("_")
-        },
+        "query_factories": factories,
     }
-    axes = {
-        "algorithms": sorted(registry.algorithms),
-        "measure_types": sorted(registry.measure_types),
-        "measures": sorted(registry.measures),
-        "properties": sorted(registry.axis_properties),
-    }
+    axes = operation_topics("axes", registry)
     counts = {name: len(table) for name, table in tables.items()}
     counts.update({f"axis_{name}": len(table) for name, table in axes.items()})
     counts["listed"] = len(registry.derived_keys())
@@ -164,14 +195,10 @@ def inventory() -> dict[str, Any]:
             "Hidden columns support factories. Use queries.names() on the intended geometry for suggestions.",
             "Dependencies are declarations. Empty lists do not guarantee that no fields or measurements are needed.",
             "Post requires lists reflect default settings. Null requires configuration. Missing means no declaration.",
+            "Each conditional_requires entry adds columns when the named Boolean setting is enabled.",
             "Implementation names identify source, not necessarily public imports. Version 0 preserves built-in keys.",
         ],
-        "syntax": {
-            "pipeline": "field[.transform...].statistic[@weight]",
-            "density": "density or field[.transform...][.sum].density",
-            "statistics": "Example tokens for case-insensitive matchers. p and icdf accept decimal levels from 0 to 100.",
-            "examples": {key: _describe(key) for key in ("v.abs.icdf84.5@mass", "v.mean@w.density", "count.density")},
-        },
+        "syntax": operation_topics("syntax", registry),
         "axes": axes,
         **tables,
     }

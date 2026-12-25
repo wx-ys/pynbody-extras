@@ -11,9 +11,10 @@ from __future__ import annotations
 
 import logging
 import weakref
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from inspect import Signature
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
 from pynbodyext import _assembly
@@ -296,6 +297,15 @@ class DerivedRegistry:
             )
         return sorted(out)
 
+    def definitions(self, owner: type[BinNDResult]) -> Mapping[str, BinDerivedSpec]:
+        """Snapshot all committed columns, including hidden ones, in lookup precedence order."""
+        if self is DEFAULT_REGISTRY.derived:
+            _assembly.ensure("bin_derived")
+        definitions: dict[str, BinDerivedSpec] = {}
+        for cls in reversed(self._mro(owner)):
+            definitions.update(self._specs.get(cls, {}))
+        return MappingProxyType(definitions)
+
     @staticmethod
     def _mro(owner: Any) -> list[type]:
         return owner.mro() if isinstance(owner, type) else type(owner).mro()
@@ -365,6 +375,28 @@ class BinsRegistry:
     def derived_keys(self) -> list[str]:
         """List visible derived keys for the registry's result type."""
         return self.derived.keys(self.result_type)
+
+    def derived_definitions(self) -> Mapping[str, BinDerivedSpec]:
+        """Snapshot all registered columns without evaluating live availability conditions.
+
+        Returns
+        -------
+        Mapping
+            Read-only mapping of names to definitions, including factory-only columns.
+
+        Notes
+        -----
+        Use this snapshot to inspect declarations. Use queries.names() on a plan
+        or result to suggest visible columns compatible with a particular grid.
+        Later registrations do not change an existing snapshot.
+
+        Examples
+        --------
+        >>> from pynbodyext.calculate.bins.registries import DEFAULT_REGISTRY
+        >>> columns = DEFAULT_REGISTRY.derived_definitions()
+        >>> assert columns["count"] is DEFAULT_REGISTRY.definition("count")
+        """
+        return self.derived.definitions(self.result_type)
 
 
 # Shared registry used by the public decorators and grid lookups.

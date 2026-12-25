@@ -9,7 +9,7 @@ import pynbody
 import pytest
 from pynbody.array import SimArray
 
-from scripts.disclosure_derived import _COLUMNS, derived_sections
+from pynbodyext import disclose
 
 DERIVED = json.loads(Path("docs/agent/registries.json").read_text(encoding="utf-8"))["derived"]
 
@@ -46,18 +46,20 @@ def sim():
 
 
 def test_builtin_derived_documentation_targets_live_columns():
-    # New operations can instead carry their own owner docstrings.
-    assert len(_COLUMNS) >= 164
-    assert _COLUMNS.keys() <= DERIVED.keys()
+    from pynbodyext.calculate.bins.registries import DEFAULT_REGISTRY
+
+    assert len(DERIVED) >= 164
+    assert set(DEFAULT_REGISTRY.derived_definitions()) >= DERIVED.keys()
+    assert set(disclose(kind="derived", include_hidden=True)) == {"binnd/derived/" + n for n in DERIVED}
 
 
-@pytest.mark.parametrize("name", _COLUMNS)
+@pytest.mark.parametrize("name", DERIVED)
 def test_derived_example_measures_the_named_column(name, sim):
     if name == "vcirc":
         from native_helpers import require_native
 
         require_native()
-    material = derived_sections(name, DERIVED[name])
+    material = {h: disclose("binnd/derived/" + name, section=h)["content"] for h in ("Notes", "Examples")}
     assert set(material) == {"Notes", "Examples"}
     assert len(material["Notes"]) >= 60
     example = material["Examples"]

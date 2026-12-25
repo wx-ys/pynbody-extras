@@ -19,13 +19,15 @@ from pynbodyext.kernels.intervals import assign_intervals
 from pynbodyext.util._integers import is_integer
 from pynbodyext.util._type import register_annotation_names
 
-# The edge algorithms live in their own module; re-exported because
-# ``bins.axes`` is the import path the bin nodes and ``bins`` use.
 from ._axis_edges import (
     BIN_ALGORITHMS as BIN_ALGORITHMS,
     _as_1d_array,
     register_bin_algorithm as register_bin_algorithm,
 )
+
+# The edge algorithms live in their own module; re-exported because
+# ``bins.axes`` is the import path the bin nodes and ``bins`` use.
+from ._query_forms import query_form
 from .registries import (
     AXIS_MEASURE_TYPES,
     AXIS_MEASURES,
@@ -125,8 +127,9 @@ class BinAxisAccessor:
                 return axis
         raise KeyError(f"No axis matching {sorted(aliases)!r}.")
 
+    @query_form("axes", "measure_types")
     def set_measure_type(self, alias: str, type_name: str | None) -> None:
-        """Per-instance override: assign *type_name* to *alias*.
+        """Assign each bin a linear width, projected annular area or spherical shell volume.
 
         Subsets inherit the nearest override for each axis. Changing a subset
         leaves siblings and its parent unchanged. Cached densities on this
@@ -134,13 +137,33 @@ class BinAxisAccessor:
 
         Parameters
         ----------
-        alias:
+        alias : str
             The axis alias (or prop name) to assign the measure type to.
-        type_name:
+        type_name : str or None
             A measure type name previously registered via
             :meth:`BinAxis.register_measure_type`.  Built-in types include
             ``"spherical_shell"``, ``"annulus"``, and ``"linear"``.  Pass
             ``None`` to clear a previously set per-instance override.
+
+        Notes
+        -----
+        For bounds a and b the linear width is b-a, annulus area is pi (b²-a²), and shell volume is 4 pi
+        (b³-a³)/3. Overriding a live grid's measure type changes density normalization without moving
+        the particles. Pass None to restore the default.
+
+        Examples
+        --------
+        >>> import numpy as np
+        >>> import pynbody
+        >>> from pynbody.array import SimArray
+        >>> from pynbodyext.calculate import Bin1D
+        >>> sim = pynbody.new(star=2)
+        >>> sim["pos"] = SimArray([[0.2, 0, 0], [0.4, 0, 0]], "kpc")
+        >>> sim["mass"] = SimArray([1.0, 3.0], "Msol")
+        >>> grid = Bin1D("rxy", edges=[0, 2])(sim)
+        >>> np.testing.assert_allclose(grid["measure"], [4 * np.pi])
+        >>> grid.axes.set_measure_type("rxy", "linear")
+        >>> np.testing.assert_allclose(grid["measure"], [2])
         """
         if self._owner is None:
             raise RuntimeError("BinAxisAccessor.set_measure_type requires an owning BinNDResult.")
@@ -393,8 +416,23 @@ class BinAxis:
         return self.mins.astype(dtype, copy=False), self.maxs.astype(dtype, copy=False)
 
     @property
+    @query_form("axes", "properties", "axis_properties")
     def centers(self) -> np.ndarray:
-        """Bin centers (midpoint of each bin's edges)."""
+        """Return the arithmetic centre between each bin's lower and upper bounds.
+
+        Notes
+        -----
+        Lower and upper bounds a, b yield the arithmetic centre (a+b)/2 and width b-a in coordinate
+        units even for logarithmic spacing. Gaps between bins do not add width.
+
+        Examples
+        --------
+        >>> import numpy as np
+        >>> from pynbodyext.calculate import BinAxis
+        >>> a = BinAxis("x", "x", np.array([0.0, 3.0]), np.array([1.0, 5.0]))
+        >>> np.testing.assert_allclose(a.centers, [0.5, 4])
+        >>> np.testing.assert_allclose(a.widths, [1, 2])
+        """
         low, high = self._bounds()
         return 0.5 * low + 0.5 * high
 
@@ -460,18 +498,23 @@ class BinAxis:
         return (4.0 / 3.0) * np.pi * (high - low) * (high**2 + high * low + low**2)
 
     @property
+    @query_form("axes", "measures")
     def measure(self) -> np.ndarray:
-        """Physical measure per bin — registry lookup with hardcoded fallback.
+        """Resolve the physical measure per bin using axis aliases, field names and default geometry.
 
-        Resolution order:
+        Notes
+        -----
+        An axis resolves registered overrides by alias, then field name. With no override, rxy and R use
+        annular area, r uses spherical shell volume, and other axes use width. Grid density divides by
+        the product of effective axis measures. Use annulus_area or shell_volume to
+        request a specific formula independently of the axis alias.
 
-        1. :data:`~.registries.AXIS_MEASURES` by ``.alias``
-        2. Same registry by string ``.prop``
-        3. Built-in radial geometry for ``rxy``/``R`` → annulus area, ``r`` → shell volume
-        4. Default: bin width ``max − min``
-
-        Use :attr:`annulus_area` or :attr:`shell_volume` to force a specific
-        formula regardless of alias.
+        Examples
+        --------
+        >>> import numpy as np
+        >>> from pynbodyext.calculate import BinAxis
+        >>> a = BinAxis("r", "r", np.array([1.0]), np.array([2.0]))
+        >>> np.testing.assert_allclose(a.measure, [4 * np.pi * (8 - 1) / 3])
         """
         alias = self.alias
         prop_str = self.prop if isinstance(self.prop, str) else ""

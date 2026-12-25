@@ -17,6 +17,7 @@ from pynbodyext.util.deps import _native_symbol
 from ._adapters.query_metadata import canonical_density
 from ._particle_inputs import ParticleColumn, borrow_axes, borrow_values, particle_inputs
 from ._query_cache import DerivedKey, PipelineStatKey, QueryCache
+from ._query_forms import query_form
 from .arrays import BinsArray
 from .extensions import density_base, density_numerator
 
@@ -399,8 +400,9 @@ class StatPipeline:
         return out
 
 
+@query_form("syntax", "density", "density or field[.transform...][.sum].density")
 class DensityResolver:
-    """Resolve ``<field>.density`` queries to the canonical ``<field>.sum.density``.
+    """Divide a field sum or particle count by the physical bin measure.
 
     Parameters
     ----------
@@ -422,22 +424,23 @@ class DensityResolver:
 
     Notes
     -----
-    For an additive field q, density in cell j is sum(q_i) / measure_j.
-    A surface density requires an area and a volume density requires a
-    volume. Inspect non-finite values where the measure vanishes.
+    Bare density divides mass.sum by bin measure. A field with the density suffix takes its
+    transformed sum per measure. count.density measures number per measure. Check whether the grid
+    represents lengths, projected areas or physical volumes. For an additive field q, density
+    in cell j is sum(q_i) / measure_j. Inspect non-finite values where the measure vanishes.
 
     Examples
     --------
-    >>> import pynbody
-    >>> from pynbodyext.calculate import Bin1D
-    >>> sim = pynbody.new(star=3)
-    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
-    >>> sim["pos"][:, 0] = [0.5, 1.5, 2.5]
-    >>> sim["mass"][:] = [2.0, 4.0, 6.0]
-    >>> x = Bin1D("x", 0, 3, 3)
-    >>> bins = x(sim)
     >>> import numpy as np
-    >>> np.testing.assert_allclose(bins["mass.density"], bins["mass.sum"] / bins["measure"])
+    >>> import pynbody
+    >>> from pynbody.array import SimArray
+    >>> from pynbodyext.calculate import Bin1D
+    >>> sim = pynbody.new(star=2)
+    >>> sim["pos"] = SimArray([[0.2, 0, 0], [0.4, 0, 0]], "kpc")
+    >>> sim["mass"] = SimArray([1.0, 3.0], "Msol")
+    >>> grid = Bin1D("x", edges=[0, 1])(sim)
+    >>> np.testing.assert_allclose(grid["mass.density"], grid["mass.sum"] / grid["measure"])
+    >>> np.testing.assert_allclose(grid["mass.sum.density"].in_units("Msol kpc^-1"), [4])
     """
 
     strip = staticmethod(density_base)

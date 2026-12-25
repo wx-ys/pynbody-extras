@@ -20,25 +20,49 @@ _register_builtin_factory(
 
 if TYPE_CHECKING:
     from pynbodyext.extensions.field_posts.coverage import ColumnCoverage as ColumnCoverage
-    from pynbodyext.extensions.image_posts.morphology import M20, Clumps, Gini, ImageClumps
-    from pynbodyext.extensions.image_posts.transforms import PSF
-    from pynbodyext.extensions.profile_posts.bars import PeakBar
-    from pynbodyext.extensions.profile_posts.fit import Fit
+    from pynbodyext.extensions.image_posts.morphology import (
+        M20 as M20,
+        Clumps as Clumps,
+        Gini as Gini,
+        ImageClumps as ImageClumps,
+    )
+    from pynbodyext.extensions.image_posts.transforms import PSF as PSF
+    from pynbodyext.extensions.profile_posts.bars import PeakBar as PeakBar
+    from pynbodyext.extensions.profile_posts.fit import Fit as Fit
 
     from . import science as science
-    from .accessors import BinParticlesAccessor
-    from .archive import SavedBins
-    from .arrays import BinsArray, Field1D, Field2D, Field3D
-    from .axes import BIN_ALGORITHMS, BinAxis, BinAxisAccessor, has_axes, has_axis, register_bin_algorithm
-    from .extensions import BinQuery, derived
-    from .images import ImagePost, ImageTransform
-    from .nodes import Bin1D, Bin2D, Bin3D, BinND
-    from .plot import BinPlotMixin
-    from .prepared import PreparedSPH, prepare_sph
-    from .profiles import FitResult, PeakBarResult, ProfileData, ProfilePost
-    from .result import Bin1DResult, Bin2DResult, Bin3DResult, BinNDResult, BinsResultEngine, SubBinNDResult
-    from .sph_render import SphRender
-    from .statistics import register_pipeline_transform, statistic
+    from .accessors import BinParticlesAccessor as BinParticlesAccessor
+    from .archive import SavedBins as SavedBins
+    from .arrays import BinsArray as BinsArray, Field1D as Field1D, Field2D as Field2D, Field3D as Field3D
+    from .axes import (
+        BIN_ALGORITHMS as BIN_ALGORITHMS,
+        BinAxis as BinAxis,
+        BinAxisAccessor as BinAxisAccessor,
+        has_axes as has_axes,
+        has_axis as has_axis,
+        register_bin_algorithm as register_bin_algorithm,
+    )
+    from .extensions import BinQuery as BinQuery, derived as derived
+    from .images import ImagePost as ImagePost, ImageTransform as ImageTransform
+    from .nodes import Bin1D as Bin1D, Bin2D as Bin2D, Bin3D as Bin3D, BinND as BinND
+    from .plot import BinPlotMixin as BinPlotMixin
+    from .prepared import PreparedSPH as PreparedSPH, prepare_sph as prepare_sph
+    from .profiles import (
+        FitResult as FitResult,
+        PeakBarResult as PeakBarResult,
+        ProfileData as ProfileData,
+        ProfilePost as ProfilePost,
+    )
+    from .result import (
+        Bin1DResult as Bin1DResult,
+        Bin2DResult as Bin2DResult,
+        Bin3DResult as Bin3DResult,
+        BinNDResult as BinNDResult,
+        BinsResultEngine as BinsResultEngine,
+        SubBinNDResult as SubBinNDResult,
+    )
+    from .sph_render import SphRender as SphRender
+    from .statistics import register_pipeline_transform as register_pipeline_transform, statistic as statistic
 
 
 def __getattr__(name: str) -> Any:
@@ -50,48 +74,5 @@ def __dir__() -> list[str]:
     return sorted(set(globals()) | _BINS.keys())
 
 
-__all__ = [
-    "BIN_ALGORITHMS",
-    "register_bin_algorithm",
-    "register_pipeline_transform",
-    "has_axis",
-    "has_axes",
-    "Bin1D",
-    "Bin2D",
-    "Bin3D",
-    "Bin1DResult",
-    "Bin2DResult",
-    "Bin3DResult",
-    "Field1D",
-    "Field2D",
-    "Field3D",
-    "BinQuery",
-    "derived",
-    "statistic",
-    "ProfileData",
-    "ProfilePost",
-    "ImagePost",
-    "ImageTransform",
-    "Gini",
-    "M20",
-    "PSF",
-    "Clumps",
-    "ImageClumps",
-    "PeakBar",
-    "Fit",
-    "PeakBarResult",
-    "FitResult",
-    "BinND",
-    "BinAxis",
-    "BinAxisAccessor",
-    "BinNDResult",
-    "SavedBins",
-    "SubBinNDResult",
-    "BinsArray",
-    "BinsResultEngine",
-    "BinParticlesAccessor",
-    "BinPlotMixin",
-    "SphRender",
-    "PreparedSPH",
-    "prepare_sph",
-]
+# The trusted lazy routes come from the type imports above.
+__all__ = [key for key in _BINS if key not in {"science", "ColumnCoverage"}]

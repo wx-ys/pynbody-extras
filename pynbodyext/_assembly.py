@@ -14,7 +14,7 @@ from importlib import import_module
 from threading import RLock
 from typing import TYPE_CHECKING, Any, TypeVar
 
-from ._wiring import _ADAPTERS, _BINS, _CALCULATOR_LAYER, _FACTORIES, _GROUPS, _HOSTS, _POST_GROUPS
+from ._wiring import _BINS, _CALCULATOR_LAYER, _FACTORIES, _GROUPS, _HOSTS, _POST_GROUPS
 
 if TYPE_CHECKING:
     from collections.abc import Callable, MutableMapping
@@ -92,13 +92,15 @@ def prepare_record(name: str) -> None:
 
 def ensure_adapter(operation: str | None) -> bool:
     """Install framework conversions independently of value operations."""
+    from ._routes import ADAPTERS
+
     if operation is None:
-        for owner in sorted(set(_ADAPTERS.values())):
+        for owner in sorted(set(ADAPTERS.values())):
             import_module(_BINS + owner)
         return True
-    if operation not in _ADAPTERS:
+    if operation not in ADAPTERS:
         return False
-    import_module(_BINS + _ADAPTERS[operation])
+    import_module(_BINS + ADAPTERS[operation])
     return True
 
 

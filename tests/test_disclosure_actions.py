@@ -25,7 +25,9 @@ def test_action_example_is_language_independent_and_runs_in_isolation(action):
     def snippet(suffix):
         content = sections(suffix)[action].strip()
         if not suffix:
-            assert content == disclose(action, section="Example")["content"]
+            guide = "docs/agent/actions.md"
+            heading = next(h for h in disclose(guide)["sections"] if h.startswith(action + " "))
+            assert content == disclose(guide, section=heading, max_chars=16000)["content"].strip()
         (block,) = re.findall(r"```python\n(.*?)```", content, flags=re.DOTALL)
         return block
 

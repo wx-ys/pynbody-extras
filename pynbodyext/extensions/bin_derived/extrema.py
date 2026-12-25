@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from functools import cache
 from typing import TYPE_CHECKING
 
+from pynbodyext.calculate.bins._column_docs import Column, ColumnGroup
 from pynbodyext.calculate.bins._particle_inputs import particle_kernel
 from pynbodyext.calculate.bins.arrays import BinsArray  # noqa: TC001 - public ExtremaQueries annotations
 from pynbodyext.calculate.bins.extensions import BinQuery, derived
@@ -24,7 +25,42 @@ if TYPE_CHECKING:
     from pynbodyext.calculate.bins._particle_inputs import ParticleInputs
 
 
-_COLUMNS = ("group_id", "index", "valid", "tie_count", "value")
+_COLUMNS = {
+    "group_id": Column(
+        "Identify each grid cell by its zero-based flat bin number.",
+        "Use the zero-based flat cell number in grid order to join measurements. It identifies a bin "
+        "even when the bin is empty.",
+    ),
+    "index": Column(
+        "Return the first row attaining the finite extremum or minus one for an invalid cell.",
+        "The index addresses a row of the selected particle view and equals −1 if no finite candidate exists.",
+    ),
+    "valid": Column(
+        "Flag cells containing a finite candidate for the selected minimum or maximum.",
+        "The Boolean mask is true exactly when at least one assigned particle has a finite target value.",
+    ),
+    "tie_count": Column(
+        "Count the members tied for the selected finite extremum in each cell.",
+        "Count candidates equal to the chosen minimum or maximum. A cell without a finite candidate has count zero.",
+    ),
+    "value": Column(
+        "Measure the smallest or largest finite particle value in each cell.",
+        "Read the observed minimum or maximum in the target field's units. Missing floating values "
+        "use NaN and missing integers use zero.",
+    ),
+}
+_EXTRAS = {
+    "id": Column(
+        "Return the winning particle's integer ID, using zero as a placeholder in invalid cells.",
+        "Take the exact integer particle ID at the winning index. Zero can be either a valid ID or a placeholder.",
+    ),
+    "sample": Column(
+        "Sample a companion field or vector component on the particle that attained the extremum.",
+        "Gather a companion field from the winning row without optimizing the companion. Select a "
+        "zero-based component for vector fields.",
+        selector='sample("temp")',
+    ),
+}
 
 
 def _name(field: str) -> None:
@@ -80,12 +116,43 @@ class ExtremaQueries:
 def extrema(field: str, *, mode: str = "max", id_field: str | None = "iord") -> ExtremaQueries:
     """Find a finite min or max in each cell, keeping the first member in input order on ties.
 
-    Use ``peak = grid.queries.extrema("rho")`` and
-    ``grid[peak.sample("vel", component=0)]`` for the x velocity of the
-    densest particle. Indices refer to the current view. Empty cells have
-    index -1, zero integer samples and NaN floating samples. Consult
-    ``grid[peak.valid]`` to distinguish missing members from ID zero.
-    Only requesting an ID or companion reads the corresponding particle field.
+    Parameters
+    ----------
+    field : str
+        Scalar target field used to choose one particle in each cell.
+    mode : {"min", "max"}, optional
+        Choose the smallest or largest finite value. Defaults to max.
+    id_field : str or None, optional
+        Integer particle ID field, defaulting to iord. Set None to disable ID access.
+
+    Returns
+    -------
+    ExtremaQueries
+        Winning values, indices, validity flags, tie counts and optional IDs or companion
+        samples.
+
+    See Also
+    --------
+    Bin1D : Define a bin axis before constructing a query.
+
+    Notes
+    -----
+    For each cell choose the first input member attaining the minimum or maximum finite
+    field value. The value retains field units. Check valid and tie_count before using the
+    view-relative index. Empty cells have index -1 and zero as the particle ID placeholder.
+    The query ``grid.queries.extrema("rho").sample("vel", component=0)`` selects the x
+    velocity of the densest particle. Only requested ID and companion fields are read.
+    Missing floating samples give NaN.
+
+    Examples
+    --------
+    Build a deferred field. Call plan(sim) after checking the selection, units and input fields.
+
+    >>> from pynbodyext.calculate import Bin1D
+    >>> grid = Bin1D("x", edges=[0, 1, 2]) @ Bin1D("y", edges=[0, 1, 2])
+    >>> key = grid.queries.extrema("mass", mode="max").value
+    >>> plan = grid[key]
+    >>> assert grid.queries.describe(key)["available"] and callable(plan)
     """
     _validate(field, mode)
     if id_field is not None:
@@ -116,7 +183,18 @@ def _select(values: np.ndarray, ndim: int, component: int | None) -> np.ndarray:
 
 @cache
 def _column(key: str) -> Callable[..., BinQuery[BinsArray]]:
+    example = ColumnGroup(
+        axis="xy",
+        factory=extrema,
+        arguments='("rho", mode="max")',
+        sample="sim.gas",
+        inputs="gas density rho, temperature temp and integer particle IDs iord",
+        notes="Per cell, compare finite scalar target values and select the first tied row in the input. "
+        "Check valid before interpreting placeholders.",
+    )
+
     @derived(name=f"extrema_{key}", version=1, raw=True, hidden=True)
+    @example.document(key, _COLUMNS[key] if key in _COLUMNS else _EXTRAS[key])
     @particle_kernel
     def measure(
         bins: ParticleInputs, *, target: str = "", mode: str = "max", companion: str = "", component: int | None = None
@@ -143,5 +221,5 @@ def _column(key: str) -> Callable[..., BinQuery[BinsArray]]:
 @cache
 def register() -> None:
     """Register parameterized extrema on ordinary particle grids of any dimension."""
-    for key in (*_COLUMNS, "id", "sample"):
+    for key in (*_COLUMNS, *_EXTRAS):
         _column(key)

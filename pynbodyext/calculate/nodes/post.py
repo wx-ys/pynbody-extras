@@ -222,6 +222,24 @@ class Post(Generic[In, Out], ABC):
 class BoundPost(PostprocessorBase[Out], Generic[Out]):
     """Apply a versioned, registered operation to a calculator's public value.
 
+    Parameters
+    ----------
+    operation : str
+        Qualified operation name, including the input family.
+    version : int
+        Implementation revision required to reconstruct this plan.
+    _config : dict
+        Static operation settings captured when binding the calculator.
+    source : calculator
+        Upstream calculator, supplied by keyword. Its public result is the
+        input to the bound operation.
+
+    Returns
+    -------
+    object
+        The operation's measured output under .run(sim).value. Its type
+        depends on the registered operation.
+
     Attributes
     ----------
     operation : str

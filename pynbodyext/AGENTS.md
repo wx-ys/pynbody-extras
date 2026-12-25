@@ -21,9 +21,12 @@ Read the guide for each affected area. It identifies the source files, contracts
 ## Public documentation
 
 Follow the [scientific docstring contract](../docs/agent/docstrings.md) when adding or migrating an entry.
-After changes to indexed names, parameters, fields, summaries or registry declarations,
-[regenerate and check the API inventory](../docs/agent/audit.md#reproduce). For analysis tasks use
-[task navigation](../docs/agent/README.md).
+Write the summary and sections beside the implementation. The [catalogue builder](../scripts/build_disclosure.py)
+reads the final signatures and the host registries. Run `python scripts/build_disclosure.py --audit-docs`
+for live source diagnostics, then [regenerate and check the release files](../docs/agent/audit.md).
+Use `disclose()` for a flat map of tool identifiers to English summaries. Filter by kind and system
+independently, for example `disclose(kind="post", system="profile")`.
+See [the reader guide](../docs/agent/README.md) and [ADR-069](../docs/adr/0069-flat-disclosure.md).
 
 ## Naming and dependencies
 
@@ -43,4 +46,5 @@ after editing navigation.
 own data formats and I/O. [Analysis](analysis/AGENTS.md) combines catalogues, histories
 and measured data. [Host declarations](_wiring.py) list trusted protocols.
 [Discovery](_assembly.py) loads host extensions on demand. Independent calculators
-use explicit imports. See [ADR-067](../docs/adr/0067-framework-boundaries.md).
+use explicit imports. A release can index a calculator by definition path without adding a
+package-level export or changing its recipe identity. See [ADR-067](../docs/adr/0067-framework-boundaries.md).

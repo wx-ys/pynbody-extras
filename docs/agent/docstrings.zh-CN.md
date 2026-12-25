@@ -36,20 +36,26 @@
 十个试点对象会对照实际签名或字段注解检查名称、检查章节，并逐条执行示例，不允许跳过。[科学测试](../../tests/test_stellar_bars_example.py)核对数值意义。
 [包级检查](../../tests/test_package_docstring_contracts.py)还覆盖 properties 索引中的每个名称、运行记录的字段说明以及所有导出类和函数的摘要与示例。对于引擎创建的类型，用实际调用方展示如何查看它的作用。示例需要预先加载快照、结果或会话时应明确说明。
 
-沿用人工维护的测量表时，在 [topics.json](topics.json) 中写入双语入口和输入检查。把计算定义与适用范围放在实现该方法的 API 的 Notes 中，在 See Also 里指明可衔接的上下游操作。专题读取时复用这些段落。Examples 中给出公开导入方式、物理假设和可核对的输出。需要预载输入时，在 `tests/test_science_docs_*.py` 内同时验证样本和示例。[跨分支组合示例](workflows.zh-CN.md)须可独立运行，双语代码一致。[专题测试](../../tests/test_topic_disclosure.py)沿安装包的引用读取并执行组合。覆盖率本身无法证明科学有效性。
+## 在实现处完成声明
 
-## 用 docstring 声明新工具
+将公开具体类放入受信的 properties、postprocessors、filters 或 transforms 的直属公开模块，
+继承对应协议。构建器在装饰器执行完后读取最终对象，仅需定义路径。顶层快捷导出和可移植签名
+分别管理。中间基类可在本类声明 `__discover__ = False`。Post、查询工厂与派生列使用
+[宿主声明](../../pynbodyext/extensions/README.zh-CN.md)。计算以实现的签名、版本和约束为准。
+无需再添加领域路径、Discovery 段或集中列表项。
 
-在非私有模块中给公开类或函数写英文摘要，以句号结束。用 Parameters、Returns（或 Yields）、See Also、Notes 和 Examples 分别说明输入、输出、衔接方式、定义和带 `>>>` 的用例。对计算器写清模拟数据需求、参考系、单位、加权和退化情况。用真实小样本验证示例。方法和属性若改变估计量、几何、单位或无效值规则，应单独写 Notes 和 Examples。纯调用入口可以复用所属类的工作流。
+单列只写用户可设置的参数，省略内部注入的网格。将 `@query_factory` 置于 `@derived` 上方，
+可为同一个选择提供快捷入口。相关列与输出记录共同声明。每个字段有自己的摘要和定义，
+同组共享参考系及示例设置。条件依赖由宿主声明。参见[列组](../../pynbodyext/calculate/bins/_column_docs.py)
+和 [Jeans 实现](../../pynbodyext/extensions/bin_derived/jeans.py)。即使内部列设置不同，
+工厂仍须说明完整的用户参数。
 
-通过公开导出即可进入 API 目录。要加入分析目标与输入矩阵，在类或函数 docstring 末尾追加一段英文 JSON。没有 `__all__` 的模块可借此声明公开工具。已有显式导出列表时仍须公开导出。
+## 定位文档缺陷
 
-```text
-Discovery
----------
-{"family":"measure/gas/flows","goal":"wind_mass","source":"particles",
- "requires":["mass"],"checks":{"units":"Mass must convert to Msol."},
- "scope":"Use only preselected outflow gas."}
-```
-
-`family` 指定已有分支。创建新分支时使用现有专题下的新路径并给出 `family_title`。目标和输入使用小写标识符，`requires` 列出所需字段，`checks` 记录不能仅靠字段名判断的条件，`scope` 给出适用范围。可用 `title` 命名目标。组合方案同时给出 `via` 和 `how`。多个声明用数组。已注册的操作可用独立对象 `{"registration":"registry/derived/my_quantity"}` 指向其文档。注册逻辑仍归实现负责。重复路径、冲突或不存在的注册项会使构建失败。参见[完整计算器测试](../../tests/test_disclosure_add_tool.py)和[刷新步骤](disclosure.zh-CN.md)。
+在开发环境中运行 `python scripts/build_disclosure.py --audit-docs`，根据现场声明生成只读 JSON 报告。
+每个问题包含 ID、文件、行号、代码和说明。按提示分别处理 D001（无源文档）、D002（摘要）、
+D003（无效、重复或空标题）、D101（定义）、D102（示例）、D103（缺输出）及 D104（参数不符）。
+同一标题规则负责映射[层级](disclosure.zh-CN.md)。工具要写明确的 Notes 和可运行的 Examples。
+一般参考记录可以使用扩展描述与 Attributes。绑定成员可以复用所属对象的工作流。
+仅展示调用方式不能证明科学结果正确。运行对应数值测试后刷新并校验安装快照。
+[组合示例](workflows.zh-CN.md)应当能独立执行，中英文代码一致。

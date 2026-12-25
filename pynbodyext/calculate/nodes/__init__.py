@@ -6,14 +6,20 @@ from pynbodyext._routes import NODES as _NODES
 from pynbodyext.util._module_aliases import lazy_export as _lazy_export
 
 if TYPE_CHECKING:
-    from .base import CalculatorBase, CombinedCalculator
-    from .expr import ConstantProperty, LambdaProperty, OpProperty
-    from .filters import AndFilter, FilterBase, NotFilter, OrFilter
-    from .pipeline import Pipeline
-    from .postprocessors import PostprocessorBase
-    from .properties import PropertyBase
-    from .runtime_base import RuntimeCalculatorBase
-    from .transforms import TransformBase, TransformChain, TransformPlan, TransformStep, chain_transforms
+    from .base import CalculatorBase as CalculatorBase, CombinedCalculator as CombinedCalculator
+    from .expr import ConstantProperty as ConstantProperty, LambdaProperty as LambdaProperty, OpProperty as OpProperty
+    from .filters import AndFilter as AndFilter, FilterBase as FilterBase, NotFilter as NotFilter, OrFilter as OrFilter
+    from .pipeline import Pipeline as Pipeline
+    from .postprocessors import PostprocessorBase as PostprocessorBase
+    from .properties import PropertyBase as PropertyBase
+    from .runtime_base import RuntimeCalculatorBase as RuntimeCalculatorBase
+    from .transforms import (
+        TransformBase as TransformBase,
+        TransformChain as TransformChain,
+        TransformPlan as TransformPlan,
+        TransformStep as TransformStep,
+        chain_transforms as chain_transforms,
+    )
 
 
 def __getattr__(name: str) -> Any:
@@ -25,23 +31,5 @@ def __dir__() -> list[str]:
     return sorted(set(globals()) | _NODES.keys())
 
 
-__all__ = [
-    "CalculatorBase",
-    "RuntimeCalculatorBase",
-    "CombinedCalculator",
-    "PropertyBase",
-    "PostprocessorBase",
-    "FilterBase",
-    "TransformBase",
-    "Pipeline",
-    "ConstantProperty",
-    "LambdaProperty",
-    "OpProperty",
-    "AndFilter",
-    "OrFilter",
-    "NotFilter",
-    "TransformChain",
-    "TransformPlan",
-    "TransformStep",
-    "chain_transforms",
-]
+# The trusted lazy routes come from the type imports above.
+__all__ = list(_NODES)

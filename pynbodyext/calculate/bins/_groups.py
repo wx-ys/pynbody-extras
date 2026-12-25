@@ -13,10 +13,16 @@ from .registries import DEFAULT_REGISTRY
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
+    from ._column_docs import ColumnGroup
     from ._particle_inputs import ParticleInputs
     from .result import BinNDResult
 
 T = TypeVar("T")
+
+
+def column_names(result: type[Any], prefix: str = "", **aliases: str) -> dict[str, str]:
+    """Derive stored names from query members, keeping the few distinct recipe names explicit."""
+    return {f.name: aliases.get(f.name, prefix + f.name.removeprefix(prefix)) for f in fields(result)}
 
 
 def register_columns(
@@ -31,6 +37,7 @@ def register_columns(
     condition: Callable[[Any], bool] | None = None,
     particles: tuple[str, ...] = (),
     hidden: tuple[str, ...] = (),
+    docs: ColumnGroup | None = None,
 ) -> None:
     """Give each scalar column its own versioned key and one common options signature.
 
@@ -48,6 +55,9 @@ def register_columns(
             if column not in data:
                 raise ValueError(f"Column {column!r} requires additional input fields.")
             return data[column]
+
+        if docs is not None:
+            docs.document(column)(value)
 
         DEFAULT_REGISTRY.register_derived(
             value,
