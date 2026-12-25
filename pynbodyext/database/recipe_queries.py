@@ -18,7 +18,12 @@ Path = tuple[str, ...]
 def signature_of(value: Any) -> CalculatorSignature:
     if isinstance(value, str):
         return signature_from_key(value)
-    return value if isinstance(value, CalculatorSignature) else value.to_signature()
+    return value if isinstance(value, CalculatorSignature) else value._checked_signature()
+
+
+def selector_for(value: Any) -> CalculatorSignature | type | None:
+    """Resolve live recipes once before examining any candidate, even on an empty search."""
+    return value if value is None or isinstance(value, type) else signature_of(value)
 
 
 def _node_class(node: Payload) -> str | None:
@@ -48,20 +53,25 @@ def _steps(payloads: Sequence[Payload]) -> Iterator[Payload]:
             yield payload
 
 
-def matches_transforms(payloads: Sequence[Payload], selector: Any) -> bool:
-    """Match the complete ordered transform method, allowing a chain or a sequence."""
+def transform_selector(selector: Any) -> list[Any]:
+    """Freeze the requested transform chain ahead of the read snapshot."""
     requested = selector if isinstance(selector, (tuple, list)) else (selector,)
-    expected = [
-        step
+    return [
+        step if isinstance(step, type) else CalculatorSignature(step)
         for item in requested
         for step in (_steps([signature_of(item).payload]) if not isinstance(item, type) else (item,))
     ]
+
+
+def matches_transforms(payloads: Sequence[Payload], selector: Any) -> bool:
+    """Match the complete ordered transform method, allowing a chain or a sequence."""
+    return _matches_steps(payloads, transform_selector(selector))
+
+
+def _matches_steps(payloads: Sequence[Payload], expected: Sequence[Any]) -> bool:
     actual = tuple(_steps(payloads))
-    if len(actual) != len(expected):
-        return False
-    return all(
-        matches_calculator(left, right if isinstance(right, type) else CalculatorSignature(right))
-        for left, right in zip(actual, expected, strict=True)
+    return len(actual) == len(expected) and all(
+        matches_calculator(left, right) for left, right in zip(actual, expected, strict=True)
     )
 
 
@@ -71,18 +81,24 @@ def _scope_payload(value: Any) -> Payload:
     spec = getattr(value, "spec", value)
     scope: Payload = {}
     if spec.transforms:
-        scope["transforms"] = [item.to_signature().payload for item in spec.transforms]
+        scope["transforms"] = [signature_of(item).payload for item in spec.transforms]
     if spec.filter is not None:
-        scope["filter"] = spec.filter.to_signature().payload
+        scope["filter"] = signature_of(spec.filter).payload
     if spec.revert_policy.value != "always":
         scope["revert_policy"] = spec.revert_policy.value
     return scope
 
 
-def matches_scope(scopes: Sequence[Payload], selector: Any) -> bool:
+def scope_hash(selector: Any) -> str:
     requested = selector if isinstance(selector, (tuple, list)) else (selector,)
     expected = [payload for item in requested if (payload := _scope_payload(item))]
-    return CalculatorSignature({"scopes": list(scopes)}).hash == CalculatorSignature({"scopes": expected}).hash
+    return CalculatorSignature({"scopes": expected}).hash
+
+
+def matches_scope(scopes: Sequence[Payload], selector: Any) -> bool:
+    """Match an ordered set of scope declarations against a live or prepared selector."""
+    expected = selector if isinstance(selector, str) else scope_hash(selector)
+    return CalculatorSignature({"scopes": list(scopes)}).hash == expected
 
 
 def _occurrences(value: Any, path: Path, role: str, operator: str | None = None) -> Iterator[Payload]:

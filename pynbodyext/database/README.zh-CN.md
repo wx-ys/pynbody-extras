@@ -23,6 +23,12 @@ with Database("analysis.sqlite") as db:
 `snap.results` 的计数和预览会隐藏待确认的写入。底层存储直接写入的版本即使
 缺少摘要也能列出，显示为 `summary unavailable`。
 
+改变测量定义时，请新建计算器或筛选器。`snap.results[mass]`、
+`db.results.where(calculator=mass)`、`snap.members[aperture]` 在匹配前会校验
+活动参数，包括作用域内的筛选器和变换。要按早先的定义检索，请将保存的
+`CalculatorSignature` 传给 `snap.results`，或把可读配方键交给
+`db.results.where(calculator=key)`。要读取某个确定的结果版本，使用 `db.fetch(first)`。
+
 | 模式 | 使用场景 |
 | --- | --- |
 | `manual` | 只计算，稍后可以调用 `.save()`。未指定数据库时默认使用此模式。 |
@@ -30,6 +36,10 @@ with Database("analysis.sqlite") as db:
 | `refresh` | 重新计算并保存新版本。原地修改粒子后，选择此模式或使用新的输入修订号。 |
 
 ## 对比已登记的快照
+
+Study 在首次执行前按列校验绑定，并预检需要的根快照。自动模式下，每个单元格在执行时
+仍会读取当前缓存指针，项目加载器返回后也会复验计算器。若要固定一组已保存的版本且
+无需加载粒子，使用 `collect()`。
 
 读取已保存的质量时无需加载粒子。结果列会掩盖缺失值，每个选择器都对应一项缺失的测量。
 

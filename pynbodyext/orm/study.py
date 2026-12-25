@@ -436,7 +436,7 @@ def _preflight(
             labels.add(label)
             if not isinstance(calculator, CalculatorBase):
                 raise TypeError("study calculators must be CalculatorBase values")
-            signature = calculator.to_signature()
+            signature = calculator._checked_signature()
             if not signature.stable:
                 raise ValueError("study recipes must have stable CalculatorSignatures")
             recipe = session.get(Recipe, signature.hash)

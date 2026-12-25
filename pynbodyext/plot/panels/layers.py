@@ -9,7 +9,7 @@ import numpy as np
 from pynbody import units
 
 from pynbodyext.imaging.image import ImageData, RGBImage
-from pynbodyext.imaging.registration import check_edges, factor
+from pynbodyext.imaging.registration import check_edges, converted_pixels, factor
 from pynbodyext.plot.image.cmaps import _resolve_cmap
 from pynbodyext.plot.image.display import _draw_rgb
 from pynbodyext.util.arrays import scalar_in_units
@@ -265,8 +265,7 @@ class Panel:
         if not np.isclose(factor(self.image.x_units, self.image.y_units, self.image.conversion_context), 1.0):
             raise ValueError("Vector layers require equal axis units.")
         first, second = self._image(u), self._image(v)
-        scale = factor(second.units, first.units, second.conversion_context, first.conversion_context)
-        return first.data, second.data * scale
+        return first.data, converted_pixels(second, first.units, first.conversion_context)
 
     def vectors(
         self, u: str | ImageData, v: str | ImageData, w: str | ImageData | None = None, *, step: int = 1, **kwargs: Any

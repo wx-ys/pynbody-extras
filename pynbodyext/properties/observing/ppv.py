@@ -14,8 +14,8 @@ from scipy.special import ndtr
 from pynbodyext.calculate import BinAxis, BinNDResult, BoundPost, CalcRuntime, CalculatorBase, Param, Post, PropertyBase
 from pynbodyext.calculate.bins._projection import _grid
 from pynbodyext.properties._axes import _resolve_sequence, freeze_axis
-from pynbodyext.properties._gas import gas_scalar, gas_volume
-from pynbodyext.util._particle_fields import scalar_weights
+from pynbodyext.properties._gas import gas_volume
+from pynbodyext.util._particle_fields import gas_scalar, scalar_weights
 from pynbodyext.util.arrays import increasing_edges as _boundaries, scalar_in_units as _scalar
 
 __all__ = ["PPVSpectrum", "PositionVelocity", "PPVCube", "position_velocity", "ppv_spectrum", "write_ppv"]

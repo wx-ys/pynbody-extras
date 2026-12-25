@@ -10,9 +10,10 @@ from pynbody.snapshot import SimSnap
 from pynbodyext.calculate import CalcRuntime, Param, PropertyBase
 from pynbodyext.calculate.bins._measurements._gas_maps import _nuclei
 from pynbodyext.properties._axes import _resolve_sequence, freeze_axis
-from pynbodyext.properties._gas import gas_scalar, gas_volume
+from pynbodyext.properties._gas import gas_volume
 from pynbodyext.properties.gas.magnetism import _GAUSS, _vector
 from pynbodyext.properties.gas.species import check_gas_input
+from pynbodyext.util._particle_fields import gas_scalar
 from pynbodyext.util._sph_chords import sph_chords
 from pynbodyext.util.arrays import scalar_in_units as _scalar
 

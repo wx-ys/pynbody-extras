@@ -45,6 +45,24 @@ On uneven grids, use the individual edges. With no edges the pixel centres are
 
 ## Missing pixels and physical scales
 
+Attach one unit to the whole array. `ImageData`, `as_image` and `viz.image` keep
+that unit and any snapshot conversion factors. A requested unit converts the
+values, including on explicit axes. For a detached array, supply missing
+cosmological factors when you create the image.
+
+```python
+from pynbody.array import SimArray
+from pynbodyext.imaging.image import ImageData
+
+mass = SimArray([[1.0, 2.0], [3.0, 4.0]], "Msol h^-1")
+image = ImageData(mass, units="Msol", conversion_context={"h": 0.5})
+assert image.isophote("4 Msol")["area"] == 3
+```
+
+`ImageData` and `as_image` may share unmasked input storage. Use `viz.image` to
+copy a raw array or declare its axis order. Leave typed bin fields in their
+original order. Their adapter handles the transpose.
+
 A NumPy masked array marks missing samples with `True`. `ImageData`, `as_image`
 and `viz.image` represent these pixels as NaN. When importing an array,
 `viz.image(data, mask=bad)` also excludes pixels where `bad` is true.

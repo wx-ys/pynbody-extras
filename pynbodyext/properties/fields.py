@@ -24,9 +24,10 @@ from pynbodyext.calculate.bins._measurements._deposition import (
 )
 from pynbodyext.calculate.bins._values import _unit_text
 from pynbodyext.calculate.params.fields import record_init_value
+from pynbodyext.util._particle_fields import gas_scalar
 from pynbodyext.util.arrays import lengths_in_kpc as _lengths
 
-from ._gas import gas_scalar, gas_volume
+from ._gas import gas_volume
 from ._neighbourhood import _box_length, coordinates
 
 __all__ = ["ParticleDeposit", "sample_grid", "GridSample", "SPHSample"]

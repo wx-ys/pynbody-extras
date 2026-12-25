@@ -14,6 +14,7 @@ from pynbodyext.calculate.nodes.base import CalculatorBase  # noqa: TC001 - publ
 from pynbodyext.calculate.nodes.post import BoundPost, Post, PostNamespace
 from pynbodyext.util._image_views import image_views
 from pynbodyext.util._type import ImageWidth, UnitLike  # noqa: TC001 - public annotations
+from pynbodyext.util.arrays import array_unit_source
 
 if TYPE_CHECKING:
     from pynbodyext.imaging.image import ImageData
@@ -866,22 +867,17 @@ def projection_image(result: Mapping[str, Any], field: str, *, band: str | None 
     values = result[field] if band is None else result["bands"][band][field]
     if np.ndim(values) != 2:
         raise ValueError(f"{field!r} is not a projection map.")
-    data = np.asarray(values)
-    unit = getattr(values, "units", None)
-    if np.ma.isMaskedArray(values):
-        data = np.where(np.ma.getmaskarray(values), np.nan, data)
-        if unit is None:
-            unit = getattr(values.data, "units", None)
+    # Keep masks and SimArray metadata through the single bin-to-image transpose.
+    # An outer MaskedArray may lose a manually attached unit when transposed.
+    raw = array_unit_source(values)
     return image_type()(
-        data=data.T,
-        x_edges=np.asarray(x),
-        y_edges=np.asarray(y),
-        x_units=getattr(x, "units", None),
-        y_units=getattr(y, "units", None),
+        data=np.asanyarray(values).T,
+        x_edges=x,
+        y_edges=y,
         x_label=horizontal,
         y_label=vertical,
         label=field if band is None else f"{band}.{field}",
-        units=unit,
+        units=getattr(raw, "units", None),
     )
 
 

@@ -16,6 +16,15 @@ print(result.value, result.execution_tree)
 `reuse=False` 请求重新测量并保存新版本。通过 `Database` 运行时，使用
 `mode="refresh"` 达到同样目的。请分别使用 `store` 和 `database` 两套参数，勿混用。
 
+多次计算且只需要数值时，可以用 `batch()` 复用配方。每次调用都会重新校验配方，
+缓存仅在当次调用内共享，同一个子节点的结果仍可复用。需要进度、持久化或报告时，
+使用 `run()`。进度估算只统计一次共享节点。
+
+```python
+with calc.batch() as measure:
+    masses = [measure(part) for part in (sim.star, sim.dm)]
+```
+
 1. [节点入口](../nodes/mixins.py)合并 `RunOptions` 和本次覆盖值，确定身份提供者与保存策略。
 2. [engine.execute](engine.py) 在变换前捕获输入，调用 `EvalEngine.run`。命中已存结果时可以直接返回。需要执行时，[ExecutionContext](context.py) 记录节点、缓存和诊断。
 3. [变换作用域](transform_scope.py)管理各输出离开时的坐标恢复。[选择观测](selection_observations.py)记录实际使用的粒子及测量参考系。

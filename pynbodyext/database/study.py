@@ -388,38 +388,37 @@ class Study:
         checked.add(label)
         return row is None
 
-    def _computable(
-        self,
-        label: str,
-        signature: CalculatorSignature,
-        desc: SavedInput,
-        *,
-        reconstruct: bool,
-        calculators: dict[str, CalculatorBase],
-        ready_roots: set[str] | None = None,
-    ) -> None:
+    def _prepare_root(self, desc: SavedInput, ready_roots: set[str] | None = None) -> None:
         db = self._database
         root_key = sim_identity_key(desc.root_signature)
         if ready_roots is None or root_key not in ready_roots:
             db._repo._prepare_load(db._root_id(root_key), None)
             if ready_roots is not None:
                 ready_roots.add(root_key)
-        if label in self._bindings:
-            calculators[label] = self._bindings[label]
-        if label not in calculators:
+
+    def _prepare_column(
+        self, label: str, signature: CalculatorSignature, calculators: dict[str, CalculatorBase] | None = None
+    ) -> None:
+        """Plan a frozen column without constructing it, or bind it once for execution."""
+        if calculators is not None and label in calculators:
+            return
+        # _check_bindings has validated live columns for this preflight. Only
+        # newly reconstructed calculators still need a signature check here.
+        calculator = self._bindings.get(label)
+        if calculator is None:
             if not signature.constructible:
                 raise ValueError("nonconstructible calculator needs an exact live binding")
             validate_recipe_types(signature)
-            if reconstruct:
-                calc = calculator_from_signature(signature)
-                if not isinstance(calc, CalculatorBase) or not calculator_to_signature(calc).same_identity(signature):
-                    raise ValueError("reconstructed calculator does not match its frozen signature")
-                calculators[label] = calc
-        calculator = calculators.get(label)
-        if calculator is not None:
+            if calculators is None:
+                return
+            calculator = calculator_from_signature(signature)
+            if not isinstance(calculator, CalculatorBase):
+                raise ValueError("reconstructed calculator does not match its frozen signature")
             _verify_signature(calculator, signature, label)
-            if calculator._resolve_run_options().errors == "collect_partial":
-                raise ValueError("Study cannot treat collect_partial as whole-cell success")
+        if calculator._resolve_run_options().errors == "collect_partial":
+            raise ValueError("Study cannot treat collect_partial as whole-cell success")
+        if calculators is not None:
+            calculators[label] = calculator
 
     def plan(self, *, mode: str | None = None) -> tuple[StudyPlanCell, ...]:
         """Inspect cache and binding metadata without constructing or loading anything."""
@@ -430,6 +429,7 @@ class Study:
         current = self._cache_refs(grid, columns.hashes) if mode == "auto" else {}
         reasons = []
         refs = {obj.key: obj for obj in self.objects}
+        prepared: set[str] = set()
         checked: set[str] = set()
         ready_roots: set[str] = set()
         previous_key = None
@@ -447,14 +447,10 @@ class Study:
                     cached.confirmed_ref()
                     action, reason = "reuse", "current saved version"
                 else:
-                    self._computable(
-                        label,
-                        columns.signatures[label],
-                        desc,
-                        reconstruct=False,
-                        calculators={},
-                        ready_roots=ready_roots,
-                    )
+                    self._prepare_root(desc, ready_roots)
+                    if label not in prepared:
+                        self._prepare_column(label, columns.signatures[label])
+                        prepared.add(label)
                     action, reason = "compute", "explicit recomputation" if mode != "auto" else "no current result"
             except (
                 KeyError,
@@ -540,7 +536,7 @@ class Study:
         mode: str,
         sources: Mapping[str, tuple[Input, SavedInput]],
         columns: _StudyColumns,
-    ) -> tuple[dict[str, CalculatorBase], tuple[CalculatorSignature, ...]]:
+    ) -> tuple[dict[str, CalculatorBase], tuple[CalculatorSignature, ...], set[tuple[str, str]]]:
         db = self._database
         current = self._cache_refs(ordered, columns.hashes) if mode == "auto" else {}
         calculators: dict[str, CalculatorBase] = {}
@@ -557,17 +553,12 @@ class Study:
                 db._read_version(cached.confirmed_ref(), signature)
             else:
                 try:
-                    self._computable(
-                        label,
-                        signature,
-                        sources[key][1],
-                        reconstruct=True,
-                        calculators=calculators,
-                        ready_roots=ready_roots,
-                    )
+                    self._prepare_root(sources[key][1], ready_roots)
+                    self._prepare_column(label, signature, calculators)
                 except (ValueError, TypeError, KeyError, ImportError) as exc:
                     raise ValueError(f"Study cell {label!r} is blocked for {key}: {exc}") from exc
-        return calculators, tuple(missing.values())
+        # Remember which cells skipped preparation, never reuse an old pointer.
+        return calculators, tuple(missing.values()), {key for key, ref in current.items() if ref is not None}
 
     def _execute_cell(
         self,
@@ -578,11 +569,14 @@ class Study:
         mode: str,
         calculators: dict[str, CalculatorBase],
         invocation: _Invocation,
+        *,
+        preflight_hit: bool,
     ) -> StudyCell:
         db = self._database
 
         def prepare() -> None:
-            self._computable(label, signature, desc, reconstruct=True, calculators=calculators)
+            self._prepare_root(desc)
+            self._prepare_column(label, signature, calculators)
 
         def compute() -> Any:
             loaded = db._load_description(desc)
@@ -594,7 +588,9 @@ class Study:
 
         if label in self._bindings:
             _verify_signature(self._bindings[label], signature, label)
-        result = db._coordinate(desc, signature, mode, compute, source=source, invocation=invocation, prepare=prepare)
+        result = db._coordinate(
+            desc, signature, mode, compute, source=source, invocation=invocation, prepare=prepare if preflight_hit else None
+        )
         return StudyCell(
             "succeeded", result.value, self._scoped_ref(result.store_ref), invocation.run_id, result.from_store
         )
@@ -622,7 +618,7 @@ class Study:
         if not ordered:
             return report()
         sources = self._sources(retain={key for key, _ in ordered})
-        calculators, recipes = self._preflight(ordered, mode, sources, columns)
+        calculators, recipes, preflight_hits = self._preflight(ordered, mode, sources, columns)
         for coordinate in ordered:
             selector = grid[coordinate]
             key, label = coordinate
@@ -634,7 +630,9 @@ class Study:
             recipes = ()
 
             try:
-                outcomes[coordinate] = self._execute_cell(source, desc, label, signature, mode, calculators, invocation)
+                outcomes[coordinate] = self._execute_cell(
+                    source, desc, label, signature, mode, calculators, invocation, preflight_hit=coordinate in preflight_hits
+                )
             except Exception as exc:
                 if invocation.failed or mode == "manual" and invocation.started:
                     outcomes[coordinate] = StudyCell(

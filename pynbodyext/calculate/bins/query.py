@@ -17,11 +17,11 @@ from ._query_engines import (
     ApplyComposer,
     DensityResolver,
     StatPipeline,
-    _wrap,
     callable_cache_token,
     evaluate_derived,
     weight_cache_token,
 )
+from .arrays import BinsArray
 from .extensions import BIN_RESULT_EXTENSIONS, BinExtensionRegistry, BinQuery, describe, encode_key, query_name
 from .statistics import resolved_queries
 
@@ -31,7 +31,6 @@ if TYPE_CHECKING:
     from pynbodyext.calculate.nodes.base import CalculatorBase
 
     from ._stat_core import BinStatisticBase
-    from .arrays import BinsArray
     from .axes import BinDerivedSpec
     from .model import BinResultModel
     from .result import BinNDResult
@@ -155,7 +154,7 @@ class BinQueryService:
         return {key: resolved[key] for key in keys}
 
     def resolve(self, key: str | BinQuery[Any]) -> BinsArray:
-        """Resolve a named or typed query, sharing axis and geometry queries through the root grid."""
+        """Resolve a named or typed query, sharing axes at the root and geometry at the nearest override."""
         spec = self._extensions.get_derived_spec(self._owner, key)
         # The default registry derives scope from this same availability check.
         # A custom registry can define its own sharing policy.
@@ -164,7 +163,9 @@ class BinQueryService:
         else:
             scope = self._extensions.query_scope(self._owner, key)
         if not self._owner.is_root and scope in ("axis", "geometry"):
-            return self._owner.root._query_service.resolve(key)
+            owner = self._owner.root if scope == "axis" else self._owner._geometry_owner
+            if owner is not self._owner:
+                return owner._query_service.resolve(key)
 
         parsed = self._extensions.parse_pipeline_key(key) if isinstance(key, str) else None
         if parsed is not None:
@@ -190,7 +191,7 @@ class BinQueryService:
             raise ValueError("Bin dependency cycle: " + " -> ".join((*self._pending, name)))
         self._pending.append(name)
         try:
-            arr = self._evaluate(key, spec, recipe)
+            arr = self._evaluate(key, spec, name, recipe)
         finally:
             self._pending.pop()
         self._cache.put(cache_key, arr)
@@ -199,21 +200,21 @@ class BinQueryService:
 
     def wrap(self, values: Any, *, name: str, field: str | None = None, mode: str | None = None) -> BinsArray:
         """Attach a field name, source and measurement mode to values on the owning grid."""
-        return _wrap(self._owner, values, name=name, field=field, mode=mode)
+        return BinsArray(self._owner, values, name=name, field=field, mode=mode)
 
     def compute_query(self, key: str | BinQuery[Any], *, scope: str) -> BinsArray:
-        """Evaluate an uncached derived query directly."""
+        """Evaluate locally without caching, regardless of the legacy scope argument."""
         spec = self._extensions.get_derived_spec(self._owner, key)
         if spec is None:
             self._unknown_query(key)
-        return self._evaluate(key, spec, None)
+        return self._evaluate(key, spec, query_name(key), None)
 
-    def _evaluate(self, key: str | BinQuery[Any], spec: BinDerivedSpec, recipe: Any) -> BinsArray:
+    def _evaluate(self, key: str | BinQuery[Any], spec: BinDerivedSpec, name: str, recipe: Any) -> BinsArray:
         if spec.signature is None:
             return self.compute_derived(spec)
         if recipe is None:
             recipe = encode_key(key)
-        return evaluate_derived(self._owner, spec, self._model, name=query_name(key), recipe=recipe)
+        return evaluate_derived(self._owner, spec, self._model, name=name, recipe=recipe)
 
     def _unknown_query(self, key: str | BinQuery[Any]) -> NoReturn:
         # Availability was already checked on this result. Only look up the declaration.

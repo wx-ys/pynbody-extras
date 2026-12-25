@@ -12,7 +12,7 @@ from pynbodyext.imaging.registration import check_edges, fixed_unit
 
 from .geometry import check_native
 from .layers import Panel, draw_artist
-from .layout import select_fields
+from .layout import _PanelFactory, select_fields
 from .regions import owners
 from .scales import fit_scales
 
@@ -227,7 +227,35 @@ def partition(
     >>> p = partition({"a": image, "b": image.process.smooth.box(size=3)}, regions=["ab"])
     >>> assert p["a"].ax is p["b"].ax
     """
-    selection = select_fields(images, fields)
+    return _partition_selected(
+        images,
+        select_fields(images, fields),
+        Panel,
+        regions=regions,
+        labels=labels,
+        ax=ax,
+        figsize=figsize,
+        style=style,
+        styles=styles,
+        shared=shared,
+        scale_groups=scale_groups,
+        unit=unit,
+        units=units,
+    )
+
+
+def _partition_selected(
+    images: Mapping[str, ImageData | RGBImage],
+    selection: Mapping[str, str],
+    panel: _PanelFactory[_P],
+    *,
+    regions: Template | None,
+    labels: ArrayLike | None,
+    ax: Axes | None,
+    figsize: tuple[float, float] | None,
+    **scaling: Any,
+) -> Partition[_P]:
+    """Fit each selected field before applying the detector masks."""
     layers_by_id = {}
     for key, name in selection.items():
         image = images[name]
@@ -240,9 +268,7 @@ def partition(
         check_native({"map": ax}, {})
     base = next(iter(layers_by_id.values()))
     ids = owners(base.shape, set(selection), regions, labels)
-    scales = fit_scales(
-        layers_by_id, style=style, styles=styles, shared=shared, scale_groups=scale_groups, unit=unit, units=units
-    )
+    scales = fit_scales(layers_by_id, **scaling)
     by_id = {key: scale for scale in scales for key in scale.images}
     aligned = {key: _aligned(by_id[key].images[key], base) for key in selection}
     if ax is None:
@@ -256,5 +282,5 @@ def partition(
         artist = draw_artist(
             ax, image, scale.cmap, scale.norm, interpolation="nearest", alpha=(ids == key).astype(np.float32)
         )
-        layers[key] = Panel(ax, artist, image, name, images)
+        layers[key] = panel(ax, artist, image, name, images)
     return Partition(layers)

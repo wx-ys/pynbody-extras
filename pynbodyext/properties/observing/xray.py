@@ -14,9 +14,10 @@ from pynbodyext.calculate import BinNDResult, CalculatorBase, Param, PropertyBas
 from pynbodyext.calculate.bins._projection import _grid
 from pynbodyext.calculate.bins.images import ImagePlan, ProjectionImage
 from pynbodyext.calculate.params.fields import record_init_value
-from pynbodyext.properties._gas import gas_scalar, gas_volume
+from pynbodyext.properties._gas import gas_volume
 from pynbodyext.properties.gas.species import check_gas_input
 from pynbodyext.util._integers import is_integer
+from pynbodyext.util._particle_fields import gas_scalar
 from pynbodyext.util.arrays import array_unit_source
 
 __all__ = ["XRayBands", "apec_band_table", "xray_band_table", "xray_emissivity"]

@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from pynbody import units
 
-from pynbodyext.util.arrays import physical_unit
+from pynbodyext.util.arrays import physical_unit, scaled_values
 
 if TYPE_CHECKING:
     from .image import ImageData, RGBImage
@@ -49,6 +49,11 @@ def fixed_unit(unit: Any, context: dict[str, float]) -> Any:
     if physical == original:
         return unit
     return original.ratio(physical, **context) * physical
+
+
+def converted_pixels(image: ImageData, unit: Any, context: dict[str, float]) -> np.ndarray:
+    """Express an image in the reference epoch's units without changing the original."""
+    return scaled_values(image.data, factor(image.units, unit, image.conversion_context, context))
 
 
 def check_edges(

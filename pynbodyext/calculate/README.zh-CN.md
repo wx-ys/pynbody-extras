@@ -71,6 +71,18 @@ rows = sample.to_records(units={"M": "Msol"})
 结果存到了完整文件的路径下，请对完整快照重新计算受影响的测量。使用 Database 时指定
 `mode="refresh"`，使用结果存储时指定 `reuse=False`。
 
+## 更改测量
+
+更换字段、筛选器或其他参与签名的参数时，请新建计算器。例如，用
+`SampleTable({"M": ParamSum("mass"), "X": ParamSum("x")})` 分别计算质量和 x 坐标的总和，
+两列各自保留单位。原地修改计算器可能让不同测量沿用同一个旧键。
+查询时会检查当前计算器及其嵌套依赖，即使缓存已命中也会拒绝这种改动。
+
+要做历史比较，可以事先保存 `calc.to_signature()`，之后仍可用
+`SignatureCatalog.add` 登记该签名，也可以读取此前固定版本的结果。
+如果怀疑旧列或缓存结果的标识有误，请重新构建配方，在相同输入上重新测量。
+[运行指南](runtime/README.zh-CN.md)介绍了强制刷新的方法。
+
 ## 从配方到结果
 
 - [nodes](nodes/) 定义节点和组合规则。[params/fields.py](params/fields.py) 声明参数，[params/resolution.py](params/resolution.py) 解析依赖。

@@ -12,6 +12,16 @@ from pynbodyext.calculate.bins import register_pipeline_transform
 from pynbodyext.calculate.bins.registries import DEFAULT_REGISTRY
 
 
+@pytest.fixture(autouse=True)
+def isolate_local_query_plugins(monkeypatch):
+    """Local callbacks must not leak into other tests' pickled registries."""
+    pipeline = DEFAULT_REGISTRY.pipeline
+    monkeypatch.setattr(pipeline, "_transforms", pipeline._transforms.copy())
+    monkeypatch.setattr(pipeline, "versions", pipeline.versions.copy())
+    bucket = DEFAULT_REGISTRY.derived._specs
+    monkeypatch.setitem(bucket, BinNDResult, bucket[BinNDResult].copy())
+
+
 def particles():
     sim = pynbody.new(star=3)
     sim["pos"] = SimArray([[0.2, 0, 0], [0.5, 0, 0], [1.5, 0, 0]], "kpc")
@@ -189,10 +199,7 @@ def test_sph_transform_may_not_mutate_the_snapshot():
     np.testing.assert_allclose(doubled, 2 * grid.sph_render["mass.sum"])
 
 
-def test_sph_cycles_are_reported_and_leave_the_view_usable(monkeypatch):
-    bucket = DEFAULT_REGISTRY.derived._specs
-    monkeypatch.setitem(bucket, BinNDResult, dict(bucket[BinNDResult]))
-
+def test_sph_cycles_are_reported_and_leave_the_view_usable():
     @BinNDResult.derived("probe_recursive_sph", allow_sph=True)
     def recursive(grid):
         return grid["probe_recursive_sph"]
@@ -220,9 +227,7 @@ def test_density_discovery_uses_the_actual_dependencies_and_smoothing_contract()
         grid.queries.describe("mass.unknown_transform.density")
 
 
-def test_reusing_legacy_decorator_does_not_reuse_the_opaque_version(monkeypatch):
-    bucket = DEFAULT_REGISTRY.derived._specs
-    monkeypatch.setitem(bucket, BinNDResult, dict(bucket[BinNDResult]))
+def test_reusing_legacy_decorator_does_not_reuse_the_opaque_version():
     decorate = BinNDResult.derived("probe_reusable_override", overwrite=True)
     decorate(lambda grid: grid["count"])
     old = axis().with_active(["probe_reusable_override"])

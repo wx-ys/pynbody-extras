@@ -9,11 +9,11 @@ import numpy as np
 from pynbody import units
 from pynbody.array import SimArray
 
+from pynbodyext.util._particle_fields import _ratio, gas_scalar
 from pynbodyext.util.arrays import scalar_in_units as _scalar
 
 from ._groups import register_columns, requests
 from ._measurements._gas_maps import _band_power, gas_volume
-from ._measurements._radial import _ratio, gas_scalar
 from ._projection import CARTESIAN_PLANES, _grid, cartesian
 from .arrays import BinsArray  # noqa: TC001 - public result annotations
 from .extensions import BinQuery  # noqa: TC001 - public result annotations

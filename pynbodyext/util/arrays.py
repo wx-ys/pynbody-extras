@@ -70,6 +70,31 @@ def array_unit_source(values: Any) -> Any:
     return values
 
 
+def scaled_values(values: np.ndarray, scale: float) -> np.ndarray:
+    """Borrow unchanged values and promote before multiplication for physical units."""
+    import numpy as np
+
+    if not np.isfinite(scale) or scale <= 0:
+        raise ValueError("Unit conversion must have a finite positive scale.")
+    if scale == 1:
+        return values
+    try:
+        with np.errstate(over="raise"):
+            return np.multiply(values, scale, dtype=np.result_type(values.dtype, np.float64))
+    except FloatingPointError as exc:
+        raise ValueError("Unit conversion would overflow finite values.") from exc
+
+
+def array_unit_context(values: Any, context: dict[str, float]) -> Any:
+    """Return the unit source and complete a measurement's local conversion context."""
+    source = array_unit_source(values)
+    if hasattr(source, "conversion_context"):
+        for key, number in source.conversion_context().items():
+            if context.setdefault(key, number) != number:
+                raise ValueError(f"Conflicting conversion context for {key!r}.")
+    return source
+
+
 def _boundary_values(value: Any, name: str) -> Any:
     """Keep underlying units and reject missing boundaries before hashing or assignment."""
     import numpy as np

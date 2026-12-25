@@ -9,9 +9,9 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import Param, PropertyBase
+from pynbodyext.util._particle_fields import gas_scalar
 
 from ._catalogue import _array, _number
-from ._gas import gas_scalar
 from .observing.observables import _C_CGS, _THOMSON_CM2
 
 __all__ = ["BlackHoleAccretion", "black_hole_accretion"]

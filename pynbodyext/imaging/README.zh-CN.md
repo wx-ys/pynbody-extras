@@ -42,6 +42,22 @@ blurred = column.psf(fwhm="1 kpc")
 
 ## 缺失像素与物理尺度
 
+请给整个数组指定一个单位。`ImageData`、`as_image` 和 `viz.image` 都会保留
+该单位和快照中的换算因子。指定目标单位时会换算数值，显式给出的坐标轴边界
+也遵循这条规则。对已脱离快照的数组，可以在构建图像时补上缺失的宇宙学因子。
+
+```python
+from pynbody.array import SimArray
+from pynbodyext.imaging.image import ImageData
+
+mass = SimArray([[1.0, 2.0], [3.0, 4.0]], "Msol h^-1")
+image = ImageData(mass, units="Msol", conversion_context={"h": 0.5})
+assert image.isophote("4 Msol")["area"] == 3
+```
+
+`ImageData` 和 `as_image` 可能与无掩码输入共享内存。要复制原始数组或指定其
+轴顺序，可以用 `viz.image`。带有分箱信息的字段请保持原有顺序，适配器会处理转置。
+
 NumPy 掩码数组用 `True` 表示缺失样本，`ImageData`、`as_image` 和
 `viz.image` 都会把这些像素标记为 NaN。导入数组时，`viz.image(data, mask=bad)`
 同样会排除 `bad` 为真的像素。图像处理与形态测量中的 `image.gini(mask=galaxy)`

@@ -16,6 +16,16 @@ print(result.value, result.execution_tree)
 With a [result store](../store/README.md), use `reuse=False` to recompute and save a new version.
 With `Database`, use `mode="refresh"`. Keep the `store` and `database` options separate.
 
+For repeated value-only calculations, reuse the recipe with `batch()`.
+Each call validates the recipe and gets a fresh cache. Shared children can
+still reuse a result within that call. Use `run()` for progress, persistence
+or a report. The progress estimate counts a shared node once.
+
+```python
+with calc.batch() as measure:
+    masses = [measure(part) for part in (sim.star, sim.dm)]
+```
+
 1. The [node entry point](../nodes/mixins.py) merges `RunOptions` with call-specific overrides, then chooses the identity provider and save policy.
 2. [engine.execute](engine.py) captures the input before any transformations and calls `EvalEngine.run`. A store hit can return immediately. Otherwise [ExecutionContext](context.py) tracks nodes, cache activity and diagnostics.
 3. [Pipeline transform scopes](transform_scope.py) restore the reference frame on exit from each branch. [Selection observations](selection_observations.py) record the particles used and the frame in which each measurement was made.

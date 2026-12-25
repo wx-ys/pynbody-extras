@@ -543,16 +543,16 @@ class Result(Generic[T]):
     @property
     def performance(self) -> TextReport:
         """The formatted performance report (the card's ``Performance`` section)."""
-        from .repr import ResultRepr
+        from .reports import perf_table
 
-        return TextReport("Performance", ResultRepr.perf_table(self))
+        return TextReport("Performance", perf_table(self))
 
     @property
     def cache(self) -> TextReport:
         """The runtime cache report (the card's ``Cache`` section)."""
-        from .repr import ResultRepr
+        from .reports import cache_section
 
-        return TextReport("Runtime Cache", ResultRepr.cache_section(self))
+        return TextReport("Runtime Cache", cache_section(self))
 
     def get_node(self, node_id: str) -> ResultNode:
         """Return a result node by internal node id."""
@@ -678,9 +678,9 @@ class Result(Generic[T]):
 
     def report_summary(self) -> TextReport:
         """Return a compact text summary of the run."""
-        from .repr import ResultRepr
+        from .reports import summary
 
-        return TextReport("Summary", ResultRepr.summary(self))
+        return TextReport("Summary", summary(self))
 
     def report_pipeline(
         self,
@@ -695,11 +695,11 @@ class Result(Generic[T]):
         max_children: int | None = None,
     ) -> TextReport:
         """Return a multi-section text report for the run."""
-        from .repr import ResultRepr
+        from .reports import pipeline_report
 
         return TextReport(
             "Pipeline",
-            ResultRepr.pipeline_report(
+            pipeline_report(
                 self,
                 include_perf=include_perf,
                 include_trace=include_trace,

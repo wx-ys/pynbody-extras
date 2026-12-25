@@ -33,13 +33,26 @@ class BinSubresultStore:
         """Return a live view of the subset results held in this cache."""
         return self._cache.values()
 
-    def measured_subsets(self):
-        """Expose paths relative to this grid without rereading particle indices."""
+    def _measure_parent(self) -> BinNDResult:
+        """Find the immediate selection parent in the root's flat subset cache."""
+        root = self._owner.root
+        return root if len(self._path) <= 1 else root._subresults._cache[self._path[:-1]]
+
+    def _inherited_measure(self, axis: Any) -> np.ndarray:
+        return self._measure_parent()._geometry.axis_measure(axis)
+
+    def _descendants(self):
+        """Visit this selection's descendants once, excluding unrelated branches."""
         depth = len(self._path)
         for path, sub in self._owner.root._subresults._cache.items():
             if len(path) > depth and path[:depth] == self._path:
-                label = sub._subresults._label
-                yield label.removeprefix(self._label + "/") if depth else label, sub
+                yield sub
+
+    def measured_subsets(self):
+        """Expose paths relative to this grid without rereading particle indices."""
+        for sub in self._descendants():
+            label = sub._subresults._label
+            yield label.removeprefix(self._label + "/") if self._path else label, sub
 
     def count(self) -> int:
         """Count all subset paths cached on the root bin result."""
@@ -69,7 +82,7 @@ class BinSubresultStore:
     def spawn(self, subset: Any) -> SubBinNDResult:
         """Build a fresh subset result on the axes of the root grid."""
         owner = self._owner
-        return owner._calculator._executor().spawn_result(owner.root, subset)
+        return owner.model.calculator._executor().spawn_result(owner.root, subset)
 
     def subset_cache_key(self, subset: Any) -> str:
         """Identify the root simulation or hash the subset's ordered particle indices in that root."""
@@ -91,7 +104,7 @@ class BinSubresultStore:
         owner = self._owner
 
         if isinstance(key, FilterBase):
-            signature = key.to_signature()
+            signature = key._checked_signature()
             token = signature.hash
             cached = owner.root._subresults._cache.get((*self._path, token))
             if cached is not None:

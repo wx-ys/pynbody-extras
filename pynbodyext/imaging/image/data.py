@@ -59,8 +59,16 @@ from typing import TYPE_CHECKING, Any, cast
 import numpy as np
 
 from pynbodyext.imaging import _display
+from pynbodyext.imaging.registration import factor
 from pynbodyext.util._type import ImageWidth  # noqa: TC001 - public annotations
-from pynbodyext.util.arrays import grid_context, physical_quantity, scalar_in_units, unit_label_for_storage
+from pynbodyext.util.arrays import (
+    array_unit_context,
+    grid_context,
+    physical_quantity,
+    scalar_in_units,
+    scaled_values,
+    unit_label_for_storage,
+)
 
 from ._arrays import _pixels, bin_centers, edges_are_uniform, pixel_width, resolve_edges, shape_hint
 from ._units import _unit_text
@@ -77,6 +85,19 @@ if TYPE_CHECKING:
     from ._types import MapLike, MaskLike
 
 __all__ = ["ImageData", "ImageOp", "OPERATIONS", "as_image", "register_ops"]
+
+
+def _image_values(value: Any, target: Any, context: dict[str, float]) -> tuple[np.ndarray, Any]:
+    """Capture the input's unit and epoch before adapting its mask or stripping metadata."""
+    from pynbody import units
+
+    raw = array_unit_context(value, context)
+    array = _pixels(value)
+    if not units.has_unit(raw):
+        return array, target
+    if target is None:
+        return array, raw.units
+    return scaled_values(array, factor(raw.units, target, context)), target
 
 
 @dataclass(frozen=True)
@@ -96,19 +117,20 @@ class ImageData:
         Bin edges along each direction, with ``len(edges) == n + 1`` for ``n``
         columns or rows.  Edges need not be evenly spaced.  Give both or neither.
     x_units, y_units : object, optional
-        Units of each axis; they may differ, and each is shown next to the axis
-        label.  Without them the axes are taken to be pixel indices.
+        Target units for each axis. Edges with units retain them by default.
     x_label, y_label : str, optional
         Names of the two axes.
     label : str, optional
         Name of the quantity the values represent (``"mass.sum"``, ``"vz.mean"``).
     units : object, optional
-        Units of the values, shown on the colour bar.
+        Target unit of the values. A unit on the whole input array is inherited
+        by default. An explicit target converts the input values.
     ops : tuple of ImageOp, optional
         Operations already applied, oldest first.  Filled in by the processing
         methods; plain construction starts empty.
     conversion_context : mapping, optional
-        Unit conversion factors for this image, including cosmological factors.
+        Additional unit conversion factors for this image. Any supplied factors
+        must agree with the snapshot's cosmological factors.
 
     Returns
     -------
@@ -156,11 +178,22 @@ class ImageData:
     conversion_context: dict[str, float] = field(default_factory=dict, kw_only=True)
 
     def __post_init__(self) -> None:
-        array = _pixels(self.data)
+        context = dict(self.conversion_context)
+        array, label = _image_values(self.data, self.units, context)
         if array.ndim != 2:
             raise ValueError(f"ImageData expects a 2-D array, got shape {array.shape}.")
         object.__setattr__(self, "data", array)
-        x_edges, y_edges = resolve_edges(array.shape, extent=self.extent, x_edges=self.x_edges, y_edges=self.y_edges)
+        object.__setattr__(self, "units", label)
+        edges = {}
+        for axis in ("x", "y"):
+            boundary = getattr(self, f"{axis}_edges")
+            if boundary is not None:
+                if np.ma.is_masked(boundary):
+                    raise ValueError("Image edges cannot be masked.")
+                name = f"{axis}_units"
+                edges[axis], unit = _image_values(boundary, getattr(self, name), context)
+                object.__setattr__(self, name, unit)
+        x_edges, y_edges = resolve_edges(array.shape, extent=self.extent, x_edges=edges.get("x"), y_edges=edges.get("y"))
         object.__setattr__(self, "x_edges", x_edges)
         object.__setattr__(self, "y_edges", y_edges)
         span = None
@@ -168,7 +201,7 @@ class ImageData:
             span = (float(x_edges[0]), float(x_edges[-1]), float(y_edges[0]), float(y_edges[-1]))
         object.__setattr__(self, "extent", span)
         object.__setattr__(self, "ops", tuple(self.ops))
-        object.__setattr__(self, "conversion_context", dict(self.conversion_context))
+        object.__setattr__(self, "conversion_context", context)
 
     # ------------------------------------------------------------------
     # geometry
@@ -832,10 +865,10 @@ def as_image(value: MapLike) -> ImageData:
         return value
     if getattr(value, "bins", None) is not None and hasattr(value, "grid"):
         return ImageData.from_bins_array(cast("BinsArray", value))
-    array = np.asanyarray(value)
-    if array.ndim != 2:
+    shape = np.shape(value)
+    if len(shape) != 2:
         raise TypeError(
             f"as_image expects an ImageData, a binned array or a 2-D array, got {type(value).__name__} "
-            f"with shape {array.shape}."
+            f"with shape {shape}."
         )
-    return ImageData(array)
+    return ImageData(cast("np.ndarray", value))

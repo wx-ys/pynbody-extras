@@ -137,6 +137,7 @@ maintainer is likely to reach for live beside it:
 from __future__ import annotations
 
 import warnings
+import weakref
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
@@ -177,6 +178,10 @@ if TYPE_CHECKING:
     from .result import BinNDResult
 
 __all__ = ["BinSphRenderMixin", "SphRender"]
+
+# The settings cache owns only factory views. Track every live view separately,
+# without retaining grids, temporary renders or weak references in pickles.
+_LIVE_RENDERS: weakref.WeakKeyDictionary[BinSphRenderMixin, weakref.WeakSet[SphRender]] = weakref.WeakKeyDictionary()
 
 #: Statistics available with upstream pixel assignment.
 _SUM_STATISTICS = (Sum, Mean, RMS)
@@ -368,6 +373,11 @@ class SphRender:
         # The strict query's density definition, reading its numerator from here.
         self._density_cache = QueryCache()
         self._density_resolver = DensityResolver(result, self._density_cache, self.__getitem__)
+        _LIVE_RENDERS.setdefault(result, weakref.WeakSet()).add(self)
+
+    def __setstate__(self, state: dict[str, Any]) -> None:
+        self.__dict__.update(state)
+        _LIVE_RENDERS.setdefault(self._result, weakref.WeakSet()).add(self)
 
     def __repr__(self) -> str:
         return f"<SphRender {self._kernel_spec!r} of {self._result!r}>"
@@ -966,6 +976,10 @@ class BinSphRenderMixin:
     >>> assert rendered.shape == (3, 3)
     >>> assert np.nansum(rendered.in_units("Msol")) > 0
     """
+
+    def _invalidate_sph(self) -> None:
+        for view in _LIVE_RENDERS.get(self, ()):
+            view.invalidate()
 
     def _measured_renders(self):
         for (kernel, floor, wrap, smooth, sampling, *_), view in self.__dict__.get("_sph_render_views", {}).items():

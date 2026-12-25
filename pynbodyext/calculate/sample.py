@@ -216,7 +216,7 @@ class SampleTable(InfoView):
             raise ValueError(f"column {label!r} already exists")
         if not is_calculator_node(calculator):
             raise TypeError(f"column {label!r}: expected a calculator, got {type(calculator)!r}")
-        signature = calculator.to_signature()
+        signature = calculator._checked_signature()
         key = self.catalog.add(signature, label=label)
         if self._persistent() and not signature.stable:
             warnings.warn(

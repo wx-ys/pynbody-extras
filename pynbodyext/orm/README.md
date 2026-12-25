@@ -51,6 +51,17 @@ version through their `ResultLink` rows when the second call reuses the first.
 Reopen with the same loader and store bindings. Change the input revision if
 the particle data changes.
 
+For an already loaded snapshot,
+`repo.run(calc, sim, sim_identity=provider, store_name="results")`
+resolves its identity once. Registration, computation
+and the pinned result share that revision. A partial load such as `take=`
+requires a logical identity with a dedicated loader that reproduces the same
+particles in order. An unaddressed partial load is rejected before registration.
+
+`repo.fetch_result(run_id)` checks the association and reads the exact linked
+version once. `audit()` and `finish_run()` still check that the version exists
+without decoding its scientific value.
+
 ## Repeat a measurement on a particle family
 
 For a snapshot with dark matter, insert this example after `register_input`

@@ -15,6 +15,13 @@ Each layer retains a scalar artist. Place its colour bar with `bounds=` or
 `cax=`. The [panel guide](../../docs/observation_panels.md) covers both
 options and the [box example](../../examples/box_plot.py) combines four maps.
 
+Use `fields={"left": "T", "right": "T"}` to draw one field twice with
+independent artists. This works with both grids and partitions. With
+`shared=True`, compatible scalar images use the first field's unit for display.
+Conversions use double precision so large `float32` values survive a change
+of unit. Overflow raises an error. The original measurements keep their
+values and units.
+
 ## Compare a map with its PSF convolution
 
 The panels share a logarithmic scale and a colour bar. The inset shows part of

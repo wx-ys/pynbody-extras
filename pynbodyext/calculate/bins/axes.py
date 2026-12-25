@@ -126,8 +126,9 @@ class BinAxisAccessor:
     def set_measure_type(self, alias: str, type_name: str | None) -> None:
         """Per-instance override: assign *type_name* to *alias*.
 
-        Only affects the owning :class:`BinNDResult` instance — its cached
-        density entries are invalidated; no other instance is touched.
+        Subsets inherit the nearest override for each axis. Changing a subset
+        leaves siblings and its parent unchanged. Cached densities on this
+        grid and its descendants are invalidated.
 
         Parameters
         ----------
@@ -141,7 +142,11 @@ class BinAxisAccessor:
         """
         if self._owner is None:
             raise RuntimeError("BinAxisAccessor.set_measure_type requires an owning BinNDResult.")
-        self._owner._set_axis_measure_type(alias, type_name)
+        try:
+            axis = self[alias]
+        except KeyError:
+            axis = self.find({alias})
+        self._owner._set_axis_measure_type(axis.alias, type_name)
 
     def set_axis_measure_type(self, alias: str, type_name: str | None) -> None:
         """Backwards-compatible alias for :meth:`set_measure_type`."""
@@ -661,13 +666,17 @@ def _axis_width(axis: BinAxis) -> Any:
 class BinMeasureResolver:
     """Per-instance axis-measure overrides resolved against the global measure registries.
 
-    The resolvers checks the per-instance override (keyed by ``axis.alias``,
-    value is a measure-type name from :data:`~.registries.AXIS_MEASURE_TYPES`) first,
-    then falls back to the global :attr:`BinAxis.measure` property.
+    An override applies to one axis. Other axes keep inheriting from the
+    selection's parent, including later changes to the parent's measures.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, inherited: Callable[[BinAxis], np.ndarray] | None = None) -> None:
         self._overrides: dict[str, str] = {}
+        self._inherited = inherited
+
+    @property
+    def _has_overrides(self) -> bool:
+        return bool(self._overrides)
 
     def resolve(self, axis: BinAxis) -> np.ndarray:
         """Apply the registered override for this axis or use its default bin measure."""
@@ -676,7 +685,7 @@ class BinMeasureResolver:
             func = AXIS_MEASURE_TYPES.get(type_name)
             if func is not None:
                 return func(axis)
-        return axis.measure
+        return axis.measure if self._inherited is None else self._inherited(axis)
 
     def set(self, alias: str, type_name: str | None) -> None:
         """Set an axis measure override or remove it by passing None."""

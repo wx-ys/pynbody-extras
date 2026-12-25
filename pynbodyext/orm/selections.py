@@ -164,7 +164,7 @@ class SelectionSpec:
                 {
                     "schema": SELECTION_SCHEMA,
                     "kind": "filter",
-                    "calculator_signature": calculator.to_signature().as_dict(full=True),
+                    "calculator_signature": calculator._checked_signature().as_dict(full=True),
                 }
             )
         )

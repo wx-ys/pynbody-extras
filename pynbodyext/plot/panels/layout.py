@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Generic, TypeVar
 
@@ -22,6 +22,7 @@ if TYPE_CHECKING:
     from .scales import Style
 
 _P = TypeVar("_P", bound=Panel)
+_PanelFactory = Callable[[Any, Any, ImageData | RGBImage, str, Mapping[str, ImageData | RGBImage]], _P]
 
 
 @dataclass(frozen=True, eq=False)
@@ -199,11 +200,45 @@ def draw(
     >>> g = draw({"raw": image, "smooth": image.process.smooth.box(size=3)}, ncols=2, shared=True)
     >>> assert g["raw"].artist.norm is g["smooth"].artist.norm
     """
-    selection = select_fields(images, fields)
-    scalar = {k: image for k, field in selection.items() if isinstance(image := images[field], ImageData)}
-    scales = fit_scales(
-        scalar, style=style, styles=styles, shared=shared, scale_groups=scale_groups, unit=unit, units=units
+    return PanelGrid(
+        *_draw_selected(
+            images,
+            select_fields(images, fields),
+            Panel,
+            axes=axes,
+            ncols=ncols,
+            figsize=figsize,
+            mosaic=mosaic,
+            gridspec_kw=gridspec_kw,
+            colorbar=colorbar,
+            cbar_axes=cbar_axes,
+            style=style,
+            styles=styles,
+            shared=shared,
+            scale_groups=scale_groups,
+            unit=unit,
+            units=units,
+        )
     )
+
+
+def _draw_selected(
+    images: Mapping[str, ImageData | RGBImage],
+    selection: Mapping[str, str],
+    panel: _PanelFactory[_P],
+    *,
+    colorbar: bool,
+    cbar_axes: Mapping[str, str | Axes] | None,
+    axes: Mapping[str, Axes] | None,
+    ncols: int | None,
+    figsize: tuple[float, float] | None,
+    mosaic: str | Sequence[Sequence[str]] | None,
+    gridspec_kw: Mapping[str, Any] | None,
+    **scaling: Any,
+) -> tuple[Any, dict[str, _P], dict[str, Any]]:
+    """Draw one validated selection and construct each final panel at its artist."""
+    scalar = {k: image for k, field in selection.items() if isinstance(image := images[field], ImageData)}
+    scales = fit_scales(scalar, **scaling)
     targets = bar_targets(scales, colorbar, cbar_axes)
     fig, panel_axes, dedicated = make_axes(
         list(selection),
@@ -227,7 +262,7 @@ def draw(
             artist = draw_artist(ax, image, scale.cmap, scale.norm)
         if not ax.get_title():
             ax.set_title(name)
-        drawn[name] = Panel(ax, artist, image, field, images)
+        drawn[name] = panel(ax, artist, image, field, images)
 
     bars = draw_colorbars(fig, drawn, scales, dedicated) if colorbar else {}
-    return PanelGrid(fig, drawn, bars)
+    return fig, drawn, bars

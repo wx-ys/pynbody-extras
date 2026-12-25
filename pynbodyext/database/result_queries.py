@@ -22,7 +22,16 @@ from ._query_batch import matching_rows
 from .member_models import OutputObservation, SelectionOrigin, SelectionUse
 from .models import RecipeOutput, SaveOperation
 from .objects import Input, input_locator
-from .recipe_queries import matches_calculator, matches_scope, matches_transforms, output_declarations, signature_of
+from .recipe_queries import (
+    _matches_steps,
+    matches_calculator,
+    matches_scope,
+    output_declarations,
+    scope_hash,
+    selector_for,
+    signature_of,
+    transform_selector,
+)
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -115,6 +124,7 @@ class HitMembers(_Matches[MemberUse]):
 
     def where(self, *, role: str | None = None, filter: Any = None, occurrence_path: Path | None = None) -> HitMembers:
         """Restrict observed member uses by role, filter signature or occurrence path."""
+        filter = selector_for(filter)
         rows = (
             item
             for item in self
@@ -300,7 +310,7 @@ class _OutputSelection:
                 continue
             if self.transform is not None:
                 transforms = [step for layer in scopes for step in layer.get("transforms", ())]
-                if not matches_transforms(transforms, self.transform):
+                if not _matches_steps(transforms, self.transform):
                     continue
             if self.scope is not None and not matches_scope(scopes, self.scope):
                 continue
@@ -433,7 +443,13 @@ class ResultDiscovery:
             objects=_objects(db, objects),
             root_hash=signature_of(calculator).hash if calculator is not None else None,
             ref=ref,
-            selection=_OutputSelection(output, filter, transform, scope, uses),
+            selection=_OutputSelection(
+                output,
+                selector_for(filter),
+                transform_selector(transform) if transform is not None else None,
+                scope_hash(scope) if scope is not None else None,
+                selector_for(uses),
+            ),
             context=context,
         )
 

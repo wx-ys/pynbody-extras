@@ -48,6 +48,11 @@ def update_parameter(node: Any, name: str, value: Any) -> None:
 
 def parameters_changed(calculator: Any, *, require_portable: bool = True) -> bool:
     """Check each dependency once, allowing opaque local inputs only for execution."""
+    return _checked_graph(calculator, require_portable=require_portable) is None
+
+
+def _checked_graph(calculator: Any, *, require_portable: bool) -> tuple[int, bool] | None:
+    """Return the unique node count and root dependency flag, or None for a changed recipe."""
     token = _validation_encodings.set({})
     try:
         return _check_graph(calculator, require_portable)
@@ -55,8 +60,9 @@ def parameters_changed(calculator: Any, *, require_portable: bool = True) -> boo
         _validation_encodings.reset(token)
 
 
-def _check_graph(calculator: Any, require_portable: bool) -> bool:
+def _check_graph(calculator: Any, require_portable: bool) -> tuple[int, bool] | None:
     seen: set[int] = set()
+    has_children = False
     pending = [calculator]
     while pending:
         node = pending.pop()
@@ -69,11 +75,14 @@ def _check_graph(calculator: Any, require_portable: bool) -> bool:
         cached = getattr(node, "_signature_cache", None)
         if cached is not None and cached.payload.get("node") not in (None, "dataclass"):
             if not cached.same_identity(calculator_to_signature(node)):
-                return True
+                return None
         for name, state in getattr(node, "_normalized_parameter_state", {}).items():
             if state is None and not require_portable:
                 continue
             if state is None or not hasattr(node, name) or _state(getattr(node, name)) != state:
-                return True
-        pending.extend(node.dependencies())
-    return False
+                return None
+        children = node.dependencies()
+        if node is calculator:
+            has_children = bool(children)
+        pending.extend(children)
+    return len(seen), has_children

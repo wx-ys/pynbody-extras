@@ -13,10 +13,9 @@ from pynbody.array import SimArray
 from pynbodyext.calculate.bins._projection import _edges_kpc
 from pynbodyext.calculate.bins._sph.geometry import SPATIAL
 from pynbodyext.calculate.bins._sph.scatter import kernel_weights
+from pynbodyext.util._particle_fields import _readonly_column, gas_scalar
 from pynbodyext.util.arrays import physical_unit as _physical_unit
 from pynbodyext.util.deps import _native_symbol
-
-from ._radial import _readonly_column, gas_scalar
 
 if TYPE_CHECKING:
     from pynbody.snapshot import SimSnap
