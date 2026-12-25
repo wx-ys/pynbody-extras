@@ -74,7 +74,7 @@ def test_aliases_inheritance_disambiguation_and_missing_text():
     hits = paths(disclose(query="ImageClumps"))
     assert {disclose("pynbodyext." + pkg + ".ImageClumps")["path"] for pkg in ("calculate", "properties")} <= set(hits)
     assert disclose("pynbodyext.properties.surface_transport")["role"] == "function"
-    assert disclose("api/pynbodyext.properties.surface_transport")["role"] == "module"
+    assert disclose("api/pynbodyext.extensions.postprocessors.surface_transport")["role"] == "module"
     assert disclose("pynbodyext.calculate.Bin1D.execute")["summary"].endswith(".")
 
 

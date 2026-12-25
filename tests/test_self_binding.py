@@ -12,8 +12,7 @@ from pynbody.array import SimArray
 from pynbodyext.calculate import CalculatorBase, Pipeline
 from pynbodyext.calculate.store import InMemoryResultStore
 from pynbodyext.filters import FamilyFilter
-from pynbodyext.properties import ParamSum
-from pynbodyext.properties.binding import SelfBinding
+from pynbodyext.properties import ParamSum, SelfBinding
 from pynbodyext.util import deps
 
 G = units.G.in_units("kpc km^2 s^-2 Msol^-1")

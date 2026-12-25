@@ -7,8 +7,7 @@ from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.calculate import CalculatorBase
-from pynbodyext.properties.equilibrium import HaloEquilibrium
-from pynbodyext.properties.freefall import FreeFallProfile
+from pynbodyext.properties import FreeFallProfile, HaloEquilibrium
 
 G = units.G.in_units("kpc^3 Msol^-1 Gyr^-2")
 

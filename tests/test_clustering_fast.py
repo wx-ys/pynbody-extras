@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from pynbodyext.properties import clustering
+from pynbodyext.analysis.catalogues import clustering
 
 
 def test_wrapped_coordinates_are_borrowed_and_wrapping_never_writes_through():

@@ -10,7 +10,7 @@ from pynbody.snapshot import tipsy
 from pynbodyext.calculate import Bin1D, CalculatorBase
 from pynbodyext.calculate.store.base import ValueCodec
 from pynbodyext.filters import FamilyFilter
-from pynbodyext.properties.jeans import JeansAnalysis, jeans_scales
+from pynbodyext.properties import JeansAnalysis, jeans_scales
 
 G = units.G.in_units("kpc km^2 s^-2 Msol^-1")
 

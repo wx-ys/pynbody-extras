@@ -1,1 +1,0 @@
-from .observing.spectroscopy import SpectroscopicTemperature as SpectroscopicTemperature

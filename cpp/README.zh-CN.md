@@ -15,8 +15,8 @@ Python 负责粒子选择、单位换算和配方定义，C++ 处理数值数组
 | 按切片生成 SPH 粒子与网格单元的配对 | [image/scatter.cpp](image/scatter.cpp) | [_sph/scatter.py](../pynbodyext/calculate/bins/_sph/scatter.py) | [支撑范围](../tests/test_scatter_support.py)、[数组视图](../tests/test_scatter_views.py) |
 | 选择二维 SPH 粒子图像并融合加总 | [事件索引](image/scatter_index.hpp)、[归约](image/scatter_sums.hpp) | [行块调度](../pynbodyext/calculate/bins/sph_render.py) | [索引](../tests/test_scatter_index.py)、[累加](../tests/test_scatter_sums.py)、[渲染](../tests/test_sph_centre.py) |
 | 求普通分箱的分位数 | [measurements/percentile.cpp](measurements/percentile.cpp) | [_query_engines.py](../pynbodyext/calculate/bins/_query_engines.py) | [分位数](../tests/test_bin_native_percentiles.py) |
-| 选择椭球壳成员 | [measurements/ellipsoid.cpp](measurements/ellipsoid.cpp) | [shape.py](../pynbodyext/properties/structure/shape.py) | [壳层成员](../tests/test_ellipsoid_native.py) |
-| 投影笛卡尔网格和光锥壳层 | [measurements/grid_projection.cpp](measurements/grid_projection.cpp) | [grid_rays.py](../pynbodyext/properties/spatial/grid_rays.py) | [射线](../tests/test_grid_projection_native.py)、[光锥](../tests/test_lightcone_native.py) |
+| 选择椭球壳成员 | [measurements/ellipsoid.cpp](measurements/ellipsoid.cpp) | [shape.py](../pynbodyext/extensions/properties/shape.py) | [壳层成员](../tests/test_ellipsoid_native.py) |
+| 投影笛卡尔网格和光锥壳层 | [measurements/grid_projection.cpp](measurements/grid_projection.cpp) | [grid_rays.py](../pynbodyext/util/camera.py) | [射线](../tests/test_grid_projection_native.py)、[光锥](../tests/test_lightcone_native.py) |
 | 追踪笛卡尔单元与有序合成发射量 | [穿格](measurements/grid_projection.cpp)、[合成](measurements/volume.cpp) | [渲染](../pynbodyext/imaging/volume/render.py)、[传递](../pynbodyext/imaging/volume/transfer.py) | [原生结果对照](../tests/test_volume_native.py) |
 | 按相机射线顺序追踪自适应叶单元 | [穿越叶网格](measurements/grid_projection.cpp) | [叶网格体数据](../pynbodyext/viz/leaves.py) | [周期与有限路径](../tests/test_leaf_native.py) |
 | 平滑笛卡尔场并沿物理轴求导 | [可分离高斯与有限差分](measurements/volume_ops.cpp) | [体操作](../pynbodyext/calculate/bins/_volume_ops.py) | [参考实现对照](../tests/test_volume_grid_ops.py)、[原生输入](../tests/test_volume_grid_ops_native.py) |
@@ -32,10 +32,10 @@ Python 负责粒子选择、单位换算和配方定义，C++ 处理数值数组
 | 定位重建场的采样点并积分 | [中点](measurements/volume.cpp)、[线性采样与积分](measurements/gradient_moments.cpp) | [梯度](../pynbodyext/imaging/volume/gradients.py) | [射线](../tests/test_volume_midpoints_native.py)、[加权积分](../tests/test_volume_moments_native.py) |
 | 计算气体传递系数及恒星消光 | [传递](measurements/transfer.cpp)、[星光](measurements/stellar.cpp) | [气体](../pynbodyext/imaging/volume/transfer.py)、[恒星](../pynbodyext/imaging/volume/stars.py) | [系数](../tests/test_volume_coefficients_native.py)、[前景光深](../tests/test_volume_stars_native.py) |
 | 测量 Voronoi 单元的体积、体心与包围半径 | [中垂面裁剪与四面体积分](measurements/voronoi.cpp) | [生成点索引](../pynbodyext/util/voronoi.py) | [解析单元与独立的半空间求交](../tests/test_voronoi_cell_geometry.py) |
-| 积分速度通道 | [measurements/ppv.cpp](measurements/ppv.cpp) | [ppv.py](../pynbodyext/properties/observing/ppv.py) | [PPV](../tests/test_ppv_native.py) |
+| 积分速度通道 | [measurements/ppv.cpp](measurements/ppv.cpp) | [ppv.py](../pynbodyext/extensions/properties/ppv.py) | [PPV](../tests/test_ppv_native.py) |
 | 守恒沉积 SPH 物理量 | [measurements/deposition.cpp](measurements/deposition.cpp) | [_deposition.py](../pynbodyext/calculate/bins/_measurements/_deposition.py) | [沉积](../tests/test_deposition_native.py) |
-| 搜索连通粒子群 | [measurements/clumps.cpp](measurements/clumps.cpp) | [clumps.py](../pynbodyext/properties/spatial/clumps.py) | [粒子群](../tests/test_clumps_native.py) |
-| 分块累加统计矩 | [measurements/chunk_moments.cpp](measurements/chunk_moments.cpp) | [particle_chunks.py](../pynbodyext/properties/particle_chunks.py) | [统计矩](../tests/test_chunk_moments_native.py) |
+| 搜索连通粒子群 | [measurements/clumps.cpp](measurements/clumps.cpp) | [clumps.py](../pynbodyext/extensions/postprocessors/clumps.py) | [粒子群](../tests/test_clumps_native.py) |
+| 分块累加统计矩 | [measurements/chunk_moments.cpp](measurements/chunk_moments.cpp) | [particle_chunks.py](../pynbodyext/extensions/properties/particle_chunks.py) | [统计矩](../tests/test_chunk_moments_native.py) |
 
 [measurements/kernels.hpp](measurements/kernels.hpp) 声明注册函数，
 [measurements/column.hpp](measurements/column.hpp) 提供带步长的浮点列视图。

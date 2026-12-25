@@ -9,8 +9,8 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate import CalculatorBase
 from pynbodyext.calculate.store.base import ValueCodec
-from pynbodyext.properties import Sightline
-from pynbodyext.properties.absorption import (
+from pynbodyext.properties import (
+    Sightline,
     SightlineAbsorption,
     absorption_line,
     column_density_distribution,

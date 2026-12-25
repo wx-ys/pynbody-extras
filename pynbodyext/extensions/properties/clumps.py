@@ -14,8 +14,8 @@ from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params import RuntimeValueResolver, resolve_value_for
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
-from pynbodyext.extensions._shared.neighbourhood import coordinates
 from pynbodyext.filters.filt import ValueLike
+from pynbodyext.kernels.neighbourhood import coordinates
 from pynbodyext.util._integers import check_integer
 from pynbodyext.util._particle_fields import _real_scalar, gas_scalar
 from pynbodyext.util.arrays import increasing_edges as _boundaries

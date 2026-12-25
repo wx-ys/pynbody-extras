@@ -50,13 +50,7 @@ def _pair(kind: str, en: str, zh: str, **fields: object) -> dict:
 
 def _api(nodes: dict) -> dict[str, str]:
     """Keep definition paths distinct from public imports, including same-named modules."""
-    # Retain every source file in the audit. Publish redirected modules once,
-    # with the flat names attached to their canonical documentation below.
-    records = {
-        key: record
-        for key, record in api_records().items()
-        if record["role"] != "module" or getattr(sys.modules.get(key), "__name__", key) == key
-    }
+    records = api_records()
     aliases = {key: "api/" + key for key in records}
     aliases.update({alias: "api/" + key for key, row in records.items() for alias in row["aliases"]})
     nodes["api"] = _pair("index", "API by package", "按包查看 API", children=["api/pynbodyext"])
@@ -95,97 +89,6 @@ def _api(nodes: dict) -> dict[str, str]:
         )
         node["children"] = [path]
     return aliases
-
-
-def _historical_paths(nodes: dict, aliases: dict) -> None:
-    """Keep existing discovery bookmarks without copying records or importing at read time."""
-    bins = "pynbodyext.calculate.bins"
-    moved = {
-        f"{bins}._measurements.{leaf}": f"{bins}.{leaf}"
-        for leaf in ("_abundance", "_bars", "_deposition", "_dynamics", "_gas_maps", "_kinematics", "_radial", "_spin")
-    }
-    for name in ("geometry", "scatter", "upstream"):
-        moved[f"{bins}._sph.{name}"] = f"{bins}._sph_{name}"
-    moved[f"{bins}._sph._pynbody_render"] = f"{bins}._pynbody_render"
-    for name in ("_canvas", "_navigation"):
-        moved[f"pynbodyext.viz.interactive.{name}"] = f"pynbodyext.viz.{name}"
-    for key, node in nodes.items():
-        if node.get("role") == "module":
-            name = key.removeprefix("api/")
-            if previous := getattr(sys.modules.get(name), "__legacy_module__", None):
-                moved[name] = previous
-
-    for key in nodes:
-        prefix, _, name = key.partition("/")
-        if prefix not in ("api", "members"):
-            continue
-        owner = name
-        while owner and owner not in moved:
-            owner = owner.rpartition(".")[0]
-        if owner:
-            old = moved[owner] + name[len(owner):]
-            alias = old if prefix == "api" else "members/" + old
-            if aliases.setdefault(alias, key) != key:
-                raise ValueError(f"Ambiguous historical route {alias}")
-
-    # Derive old bookmarks from the live compatibility exports. A provider may
-    # supply more than one class and a facade can draw from several providers.
-    providers = "pynbodyext.extensions."
-    roots = (providers, bins + "._measurements.")
-    for key, node in nodes.items():
-        name = key.removeprefix("api/")
-        if node.get("role") != "module" or not name.startswith(bins + ".") or "._" in name:
-            continue
-        module = import_module(name)
-        if "__getattr__" not in vars(module):
-            continue
-        for attr in dir(module):
-            if attr.startswith("_"):
-                continue
-            obj = getattr(module, attr, None)
-            owner = getattr(obj, "__module__", None)
-            if attr == "register" and obj and owner == bins + "._groups":
-                leaf = name.rpartition(".")[2]
-                target = "api/" + providers + "bin_derived." + ("radial" if leaf == "science" else leaf) + ".register"
-            elif isinstance(owner, str) and owner.startswith(roots):
-                target = "api/" + owner + "." + obj.__qualname__
-            else:
-                continue
-            if target in nodes:
-                aliases.setdefault(f"{name}.{attr}", target)
-
-    # A few historically importable helper functions are intentionally absent
-    # from __all__. Preserve their links without advertising new public exports.
-    for key, node in nodes.items():
-        name = key.removeprefix("api/")
-        if node.get("role") != "module" or not name.startswith("pynbodyext.properties."):
-            continue
-        for attr, obj in vars(import_module(name)).items():
-            if attr.startswith("_") or not (getattr(obj, "__module__", "") or "").startswith(providers):
-                continue
-            target = "api/" + obj.__module__ + "." + obj.__qualname__
-            if target in nodes:
-                # Keep the verified wheel's alias order independent of the hash seed.
-                for path in sorted({name, moved.get(name, name)}, reverse=True):
-                    aliases.setdefault(f"{path}.{attr}", target)
-    previous = {}
-    for name, target in tuple(aliases.items()):
-        if name.startswith("pynbodyext.") and not name.startswith(roots) and target[4:].startswith(roots):
-            previous.setdefault(target[4:], []).append(name)
-    previous[providers + "volume_posts.projections._VolumeImage"] = [bins + ".volumes._VolumeImage"]
-    for key in nodes:
-        prefix, _, name = key.partition("/")
-        if prefix not in ("api", "members") or not name.startswith(roots):
-            continue
-        owner = name
-        while owner:
-            for path in previous.get(owner, ()):
-                old = path + name[len(owner):]
-                if prefix + "/" + old not in nodes:
-                    aliases.setdefault(prefix + "/" + old, key)
-                if prefix == "api":
-                    aliases.setdefault(old, key)
-            owner = owner.rpartition(".")[0]
 
 
 def _guides(nodes: dict, guides: dict) -> None:
@@ -385,15 +288,16 @@ def _actions(nodes: dict, guides: dict, aliases: dict) -> None:
 
 
 def _table(body: str) -> dict:
-    """Read the bilingual property tables, using source labels as stable topic ids."""
-    rows = {}
+    """Group implementation rows by measurement task, independent of file layout."""
+    rows: dict[str, tuple[str, list[str]]] = {}
     for line in body.splitlines():
-        if line.startswith("| ["):
-            _, source, title, names, _ = line.split("|")
-            module = Path(source.split("](", 1)[1].split(")", 1)[0]).stem
-            if module in rows:
-                raise ValueError(f"Duplicate measurement topic {module!r}")
-            rows[module] = (re.sub(r"\[([^\]]+)\]\(.*?\)", r"\1", title.strip()), re.findall(r"`(\w+)`", names))
+        if line.startswith("| `"):
+            _, topic, _, title, names, _ = line.split("|")
+            key = topic.strip().strip("`")
+            title = re.sub(r"\[([^\]]+)\]\(.*?\)", r"\1", title.strip())
+            label, entries = rows.get(key, ("", []))
+            entries.extend(re.findall(r"`(\w+)`", names))
+            rows[key] = (" · ".join(filter(None, (label, title))), entries)
     return rows
 
 
@@ -558,7 +462,6 @@ def build() -> dict:
     _bars(nodes, aliases)
     add_matrices(nodes, aliases, SUBJECTS, ROOT / "docs/agent/matrices")
     connect_routes(nodes, aliases, routes)
-    _historical_paths(nodes, aliases)
     # Validate paired contributor sources above, but only ship English records.
     for key, node in nodes.items():
         node.pop("zh-CN", None)

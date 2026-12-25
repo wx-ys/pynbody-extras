@@ -8,9 +8,9 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate.nodes.properties import PropertyBase
-from pynbodyext.extensions._shared.fields import _read
-from pynbodyext.extensions._shared.grid_rays import _freeze
-from pynbodyext.extensions._shared.streamlines import _freeze_line, _integrate, _sph_probe
+from pynbodyext.extensions._shared.parameters import _freeze, _freeze_line
+from pynbodyext.kernels.grids import _read
+from pynbodyext.kernels.streamlines import _integrate, _sph_probe
 from pynbodyext.util.arrays import scalar_in_units as _scalar
 
 __all__ = ["SPHStreamline"]

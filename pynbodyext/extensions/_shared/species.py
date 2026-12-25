@@ -12,6 +12,18 @@ def _check_name(name: Any) -> None:
         raise ValueError("Supply a nonempty gas field name.")
 
 
+def provides(source: Any, name: str) -> bool:
+    if name in _HYDROGEN:
+        return getattr(source, _HYDROGEN[name]) is not None
+    if name == "ne":
+        return source.electron_abundance is not None or source.electron_mass_fraction is not None
+    if name in ("cooling_rate", "heating_rate"):
+        return source.cooling_field is not None
+    if name == "cooling_time":
+        return source.thermal_field is not None
+    return name == "nH"
+
+
 def check_gas_input(field: Any, role: str) -> None:
     """Accept a field name or a matching calculator on the same gas selection."""
     if not is_measurement(field, "GasSpeciesField"):

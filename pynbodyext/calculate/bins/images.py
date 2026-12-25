@@ -9,7 +9,6 @@ from typing import TYPE_CHECKING, Any, Generic, TypeVar, cast
 
 import numpy as np
 
-from pynbodyext.calculate.interfaces import register_node_factory
 from pynbodyext.calculate.nodes.base import CalculatorBase  # noqa: TC001 - public annotations
 from pynbodyext.calculate.nodes.post import BoundPost, Post, PostNamespace
 from pynbodyext.util._image_views import image_views
@@ -27,43 +26,6 @@ else:
     MaskLike = ForwardRef("_mask_type()")
 
 
-if TYPE_CHECKING:
-    from pynbodyext.extensions.image_posts.morphology import (
-        M20 as M20,
-        Clumps as Clumps,
-        Gini as Gini,
-        ImageClumps as ImageClumps,
-        Isophote as Isophote,
-    )
-    from pynbodyext.extensions.image_posts.transforms import PSF as PSF, Noise as Noise, Smooth as Smooth
-
-# Historical imports and pickle GLOBAL references resolve through the same
-# registered classes as the typed accessors. New providers need no aliases.
-_LEGACY_POSTS = {
-    "ImageClumps": "image.clumps",
-    "Clumps": "image.clumps",
-    "Gini": "image.gini",
-    "M20": "image.m20",
-    "Isophote": "image.isophote",
-    "PSF": "image.psf",
-    "Smooth": "image.smooth",
-    "Noise": "image.noise",
-}
-
-
-def __getattr__(name: str) -> Any:
-    operation = _LEGACY_POSTS.get(name)
-    if operation is None:
-        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-    from pynbodyext._assembly import resolve_post
-
-    return resolve_post(operation)
-
-
-def __dir__() -> list[str]:
-    return sorted(globals().keys() | _LEGACY_POSTS)
-
-
 def _mask_type() -> Any:
     from pynbodyext.imaging.image._types import MaskLike
 
@@ -71,16 +33,6 @@ def _mask_type() -> Any:
 
 
 T = TypeVar("T")
-
-
-def _restore_image(payload: dict[str, Any]) -> ImageData:
-    from pynbodyext.imaging.image.ops import ImageOp
-
-    payload["ops"] = tuple(ImageOp(name, params) for name, params in payload["ops"])
-    return image_type()(**payload)
-
-
-register_node_factory("image_v1", _restore_image)
 
 
 @cache
@@ -95,16 +47,21 @@ def _install_post_view() -> None:
     from pynbodyext.imaging.image import ImageData
     from pynbodyext.imaging.image.ops import ImageOps
 
-    if "post" not in ImageData.views():
+    previous = ImageData.views().get("post")
+    if previous is not None and previous.__module__ != __name__:
+        return
 
-        class PluginView(ImageOps):
-            def __dir__(self) -> list[str]:
-                return sorted(ImagePost.available())
+    class PluginView(ImageOps):
+        _builtin_post = True
 
-            def __getattr__(self, name: str) -> Any:
-                return getattr(PostNamespace(ImagePost.available, self.image), name)
+        def __dir__(self) -> list[str]:
+            return sorted(ImagePost.available())
 
-        ImageData.register_ops("post", PluginView)
+        def __getattr__(self, name: str) -> Any:
+            return getattr(PostNamespace(ImagePost.available, self.image), name)
+
+    # A retry replaces only the view left behind by this same owner.
+    ImageData.register_ops("post", PluginView, overwrite=previous is not None)
 
 
 class ImagePost(Post["ImageData", T], Generic[T], _host=True):
@@ -132,7 +89,7 @@ class ImagePost(Post["ImageData", T], Generic[T], _host=True):
     and masses [1, 3, 5] Msol.
 
     >>> import numpy as np
-    >>> from pynbodyext.calculate.bins.images import ImagePost, Isophote
+    >>> from pynbodyext.calculate import ImagePost, Isophote
     >>> from pynbodyext.calculate import Bin1D
     >>> x = Bin1D("x", edges=[0, 1, 2])
     >>> y = Bin1D("y", edges=[0, 1])
@@ -482,7 +439,7 @@ class ImageTransform(ImagePost["ImageData"]):
     and masses [1, 3, 5] Msol.
 
     >>> import numpy as np
-    >>> from pynbodyext.calculate.bins.images import ImageTransform, Smooth
+    >>> from pynbodyext.calculate import ImageTransform, Smooth
     >>> from pynbodyext.calculate import Bin1D
     >>> x = Bin1D("x", edges=[0, 1, 2])
     >>> y = Bin1D("y", edges=[0, 1])

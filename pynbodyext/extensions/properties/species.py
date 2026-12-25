@@ -10,7 +10,7 @@ from pynbody.snapshot import SimSnap
 from pynbodyext._assembly import builtin_calculator
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
-from pynbodyext.extensions._shared.species import _HYDROGEN, _check_name
+from pynbodyext.extensions._shared.species import _HYDROGEN, _check_name, provides
 from pynbodyext.util._integers import check_integer
 from pynbodyext.util._particle_fields import gas_scalar
 
@@ -234,19 +234,8 @@ class GasSpecies(PropertyBase[dict[str, SimArray]]):
                 raise ValueError("Specify cooling_field before setting cooling options.")
         elif self.cooling_basis not in _BASES or self.positive not in ("cooling", "heating"):
             raise ValueError("Specify cooling_basis and which sign is positive ('cooling' or 'heating').")
-        if self.cooling_basis == "ne_nH" and not self._provides("ne"):
+        if self.cooling_basis == "ne_nH" and not provides(self, "ne"):
             raise ValueError("ne_nH requires an electron input.")
-
-    def _provides(self, name: str) -> bool:
-        if name in _HYDROGEN:
-            return getattr(self, _HYDROGEN[name]) is not None
-        if name == "ne":
-            return self.electron_abundance is not None or self.electron_mass_fraction is not None
-        if name in ("cooling_rate", "heating_rate"):
-            return self.cooling_field is not None
-        if name == "cooling_time":
-            return self.thermal_field is not None
-        return name == "nH"
 
     def field(self, name: str) -> "GasSpeciesField":
         """Pass one quantity through the calculator graph without changing the snapshot."""
@@ -256,7 +245,7 @@ class GasSpecies(PropertyBase[dict[str, SimArray]]):
         """Derive physical species number densities and requested cooling quantities in gas particle order."""
         gas = sim.gas
         if not len(gas):
-            return {k: SimArray([], u) for k, u in _OUTPUT_UNITS.items() if self._provides(k)}
+            return {k: SimArray([], u) for k, u in _OUTPUT_UNITS.items() if provides(self, k)}
         raw = _physical_field(gas, params.density_field, params.density_units)
         rho = gas_scalar(gas, raw, "g cm^-3", positive=True, role=params.density_field)
         x = _hydrogen(gas, params.hydrogen_fraction)

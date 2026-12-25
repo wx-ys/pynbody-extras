@@ -170,8 +170,11 @@ def test_recipe_identity_and_portable_storage(tmp_path):
     x, y, z = (Bin1D(k, edges=[-1, 0, 1]) for k in "xyz")
     source = (x @ y @ z)["mass.sum.density"].volume
     original = viz.view(cam).integral().mean().coverage()(source)
+    # ADR-067 changed only the BinND and Bin1D type paths in this fixed example.
+    assert "core.calculate." not in original.signature_key
+    assert CalculatorBase.from_key(original.signature_key).signature_key == original.signature_key
     assert hashlib.sha256(original.signature_key.encode()).hexdigest() == (
-        "02f959ee214c8409094d4f62817979bcfb595cdaf366152f39f74971bf0bea68"
+        "e63bc782539ffe5f181ae1f768c0482841dffade72272a2291a7ce20a32fe453"
     )
     sim = pynbody.new(gas=2)
     sim["pos"] = SimArray([[0.2, 0.2, -0.5], [0.2, 0.2, 0.5]], "kpc")

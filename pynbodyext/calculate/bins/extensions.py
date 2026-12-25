@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any, Generic, ParamSpec, TypeVar
 
 import numpy as np
 
+from ._adapters.query_metadata import QUERY_TAG as _TAG
 from .registries import DEFAULT_REGISTRY, BinDerivedSpec, DerivedRegistry, density_base as density_base
 from .statistics import PIPELINE_PARSER, get_statistic, parse_pipeline_key, register_pipeline_transform
 
@@ -23,7 +24,6 @@ if TYPE_CHECKING:
 
 _T = TypeVar("_T")
 _P = ParamSpec("_P")
-_TAG = "bin-query/v1"
 
 
 def same_key(first: Any, second: Any) -> bool:

@@ -9,7 +9,7 @@ from scipy.spatial.transform import Rotation
 
 from pynbodyext.calculate import CalculatorBase, Pipeline
 from pynbodyext.calculate.store.base import ValueCodec
-from pynbodyext.properties.magnetism import CosmicRayPressure, DiscMagneticField
+from pynbodyext.properties import CosmicRayPressure, DiscMagneticField
 
 
 @pytest.fixture

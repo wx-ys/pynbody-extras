@@ -8,8 +8,14 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate import Bin1D, CalculatorBase, Pipeline
 from pynbodyext.calculate.store.base import ValueCodec
-from pynbodyext.properties.fields import ParticleDeposit
-from pynbodyext.properties.grid_rays import GridRay, OffAxisProjection, grid_ray, off_axis_projection, ray_transfer
+from pynbodyext.properties import (
+    GridRay,
+    OffAxisProjection,
+    ParticleDeposit,
+    grid_ray,
+    off_axis_projection,
+    ray_transfer,
+)
 
 
 @pytest.fixture

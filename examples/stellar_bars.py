@@ -9,7 +9,7 @@ from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import Bin1D, CalculatorBase, Pipeline, ValueCodec
 from pynbodyext.properties import BarStructure, DehnenBar, FourierModes, bar_structure
-from pynbodyext.properties.generic import PatternSpeed
+from pynbodyext.extensions.properties.generic import PatternSpeed
 
 RATE = "km s^-1 kpc^-1"
 

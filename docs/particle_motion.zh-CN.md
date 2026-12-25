@@ -33,7 +33,7 @@ np.testing.assert_allclose(images[1][0, [0, 3], 0], 1 - np.exp(-0.5))
 ```
 
 - 每个时刻接受一个粒子族、字段映射、
-  [ParticleSample](../pynbodyext/properties/histories/trajectories.py) 结果或无参加载函数。
+  [ParticleSample](../pynbodyext/extensions/properties/trajectories.py) 结果或无参加载函数。
   所有时刻使用同一套稳定的整数 ID，每一帧的 ID 必须唯一。
   自定义输入列用 `id_field` 指定，输出统一用 `iord`。
   采样结果只取实际存在的行。对发生分裂或合并的气体单元，

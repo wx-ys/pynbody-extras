@@ -6,8 +6,8 @@ import inspect
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from pynbodyext.calculate.bins._measurements import _kinematics as kernel
 from pynbodyext.calculate.bins.extensions import BinQuery, _overrides
+from pynbodyext.kernels import kinematics as kernel
 
 if TYPE_CHECKING:
     from pynbodyext.calculate.bins.arrays import BinsArray

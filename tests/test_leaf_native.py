@@ -7,7 +7,8 @@ from native_helpers import require_native
 from pynbody.array import SimArray
 
 from pynbodyext import viz
-from pynbodyext.properties import LeafGrid, leaf_grid
+from pynbodyext.kernels import leaf_grid
+from pynbodyext.properties import LeafGrid
 from pynbodyext.viz import leaves
 
 

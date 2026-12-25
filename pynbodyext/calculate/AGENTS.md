@@ -25,5 +25,5 @@ in a fresh process with a broken sibling provider.
 ## Names and replay
 
 Check public names in [`__init__.py`](__init__.py). Keep display labels separate from `signature_name`.
-When renaming a class, check its explicit persistent name, aliases and [recipe validation](nodes/recipes.py).
+When renaming a class, check its explicit persistent name and [recipe validation](nodes/recipes.py).
 Bump `signature_version` if the same parameters now produce a different measurement.

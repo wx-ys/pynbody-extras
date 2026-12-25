@@ -19,7 +19,7 @@ from pynbodyext.imaging.image import ImageData, as_image
 from pynbodyext.plot import panels as plot
 from pynbodyext.plot.image import MapStyle
 from pynbodyext.plot.panels.layout import select_fields
-from pynbodyext.properties.observing.observables import gas_projection_image
+from pynbodyext.properties import gas_projection_image
 from pynbodyext.util.camera import Camera
 
 

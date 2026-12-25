@@ -9,6 +9,7 @@ from pynbodyext.calculate.bins.result import BinNDResult
 from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
+from pynbodyext.kernels import abundance
 
 __all__ = ["AbundanceProfile"]
 
@@ -100,7 +101,7 @@ class AbundanceProfile(PropertyBase[dict[str, Any]]):
 
     def __post_init__(self) -> None:
         _abundance.validate(self)
-        _abundance.validate_fit_range(self.fit_range_kpc)
+        abundance.validate_fit_range(self.fit_range_kpc)
         if self.fit_range_kpc is not None and self.bins is None:
             raise ValueError("fit_range_kpc requires bins and increasing nonnegative bounds.")
         if isinstance(self.bins, CalculatorBase) and self.bins.scope.transforms:
@@ -111,6 +112,6 @@ class AbundanceProfile(PropertyBase[dict[str, Any]]):
         result = _abundance.measure(sim, params.bins, params)
         if params.bins is not None:
             result.update(
-                _abundance.gradient(result["r_min"], result["r_max"], result["log_abundance"], params.fit_range_kpc)
+                abundance.gradient(result["r_min"], result["r_max"], result["log_abundance"], params.fit_range_kpc)
             )
         return result

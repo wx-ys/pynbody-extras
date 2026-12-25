@@ -6,9 +6,15 @@ import pytest
 from pynbody import units
 from pynbody.array import SimArray
 
-from pynbodyext.properties.field_products import read_fields, sky_coordinates, write_fields
-from pynbodyext.properties.ppv import write_ppv
-from pynbodyext.properties.products import read_product, write_fits, write_product
+from pynbodyext.properties import (
+    read_fields,
+    read_product,
+    sky_coordinates,
+    write_fields,
+    write_fits,
+    write_ppv,
+    write_product,
+)
 
 
 @pytest.fixture

@@ -123,7 +123,7 @@ else:
 
 ## 测量整个选区的惯量主轴转速
 
-用 `from pynbodyext.properties.generic import PatternSpeed` 导入平面惯量估计器，
+用 `from pynbodyext.extensions.properties.generic import PatternSpeed` 导入平面惯量估计器，
 调用 `PatternSpeed()(sim.star).in_units("km s^-1 kpc^-1")`。它按半径平方加权，包含径向运动。
 需预先选定测量孔径，本方法不进行棒检出。近圆对称的样本可能得到不稳定或无定义的转速。
 开启转速计算时，`FourierModes` 还会返回逐环的 `inertia_pattern_speed`。
@@ -144,5 +144,5 @@ uv run --no-sync python -X utf8 examples/stellar_bars.py
 [测试](../../tests/test_stellar_bars_example.py)校验了加权转速、缺少速度与离线测量的情况。
 
 [分箱查询](../../pynbodyext/calculate/bins/README.zh-CN.md) ·
-[谐波](../../pynbodyext/properties/structure/bars.py) ·
-[窗口与协方差](../../pynbodyext/properties/bar_pattern_speed.py)
+[谐波](../../pynbodyext/extensions/properties/dynamics.py) ·
+[窗口与协方差](../../pynbodyext/extensions/properties/bar_pattern_speed.py)

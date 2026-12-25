@@ -8,8 +8,7 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate import CalculatorBase
 from pynbodyext.calculate.store.base import ValueCodec
-from pynbodyext.properties import ParamSum
-from pynbodyext.properties.equilibrium import HaloEquilibrium
+from pynbodyext.properties import HaloEquilibrium, ParamSum
 
 
 @pytest.fixture

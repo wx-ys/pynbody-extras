@@ -4,12 +4,11 @@ from pynbodyext.calculate import PSF, Bin1D, Bin2D, Bin3D, Field1D, Field2D, Fie
 
 
 def check_measurement_imports() -> None:
-    from pynbodyext.properties import InertiaTensor, inertia
-    from pynbodyext.properties.inertia import InertiaTensor as LegacyTensor
-    from pynbodyext.properties.structure.inertia import InertiaTensor as DomainTensor
+    from pynbodyext.extensions.properties.inertia import InertiaTensor as ConcreteTensor
+    from pynbodyext.properties import InertiaTensor
 
-    assert_type(LegacyTensor(), InertiaTensor)
-    assert_type(inertia.InertiaTensor(), DomainTensor)
+    assert_type(ConcreteTensor(), InertiaTensor)
+    assert_type(InertiaTensor(), ConcreteTensor)
 
 
 def check(sim: object) -> None:

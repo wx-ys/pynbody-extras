@@ -10,7 +10,7 @@ from pynbody.array import SimArray
 from pynbodyext.calculate import Bin1D, CalculatorBase, Pipeline
 from pynbodyext.calculate.store.base import InMemoryResultStore, ValueCodec
 from pynbodyext.filters import FamilyFilter
-from pynbodyext.properties.dynamics import RotationCurve, ToomreQ, VelocityAnisotropy, epicyclic_frequency
+from pynbodyext.properties import RotationCurve, ToomreQ, VelocityAnisotropy, epicyclic_frequency
 from pynbodyext.transforms import ShiftPosTo
 
 G = units.G.in_units("kpc km^2 s^-2 Msol^-1")

@@ -22,7 +22,7 @@ class JobSpec:
     """An immutable root job in one explicitly supplied metadata repository.
 
     IDs are local to that repository. Project code must import/register required
-    calculator names or aliases before reading or executing a job; class-path-only
+    calculator names before reading or executing a job; class-path-only
     custom calculators are excluded. Reconstruction invokes those trusted types,
     never automatically imports application modules. Only default RunOptions are
     supported. Loader/store bindings, credentials and live snapshots stay outside

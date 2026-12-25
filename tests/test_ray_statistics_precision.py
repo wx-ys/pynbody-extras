@@ -8,7 +8,8 @@ from pynbody.array import SimArray
 
 from pynbodyext import viz
 from pynbodyext.calculate.bins.statistics import bucketed_weighted_percentiles, weighted_percentiles
-from pynbodyext.properties import LeafGrid, grid_ray, grid_rays, leaf_ray
+from pynbodyext.kernels import grid_rays
+from pynbodyext.properties import LeafGrid, grid_ray, leaf_ray
 from pynbodyext.util import rays
 
 

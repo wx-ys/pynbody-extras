@@ -10,11 +10,11 @@ from pynbody import units
 
 from pynbodyext.calculate.bins._groups import register_columns, requests
 from pynbodyext.calculate.bins._measurements._freefall import _shells, shell_geometry
-from pynbodyext.calculate.bins._measurements._gas_maps import temperature_cuts as _cuts
 from pynbodyext.calculate.bins._measurements._halo import measure_cgm, measure_equilibrium, validate_equilibrium
 from pynbodyext.calculate.bins.arrays import BinsArray  # noqa: TC001 - public result annotations
 from pynbodyext.calculate.bins.extensions import BinQuery  # noqa: TC001 - public result annotations
 from pynbodyext.calculate.bins.science import query_factory
+from pynbodyext.kernels.gas import temperature_cuts as _cuts
 from pynbodyext.util._particle_fields import check_field_names as _check_names
 from pynbodyext.util.arrays import scalar_in_units as _scalar
 

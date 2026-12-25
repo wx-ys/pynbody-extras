@@ -8,8 +8,7 @@ from pynbody.array import SimArray
 from pynbodyext.calculate import Bin1D, CalculatorBase, Pipeline
 from pynbodyext.calculate.store.base import InMemoryResultStore, ValueCodec
 from pynbodyext.filters import FamilyFilter
-from pynbodyext.properties.kinematics import ProjectedKinematics, combine_kinematics
-from pynbodyext.properties.observables import gas_projection_image
+from pynbodyext.properties import ProjectedKinematics, combine_kinematics, gas_projection_image
 from pynbodyext.transforms import AlignVec
 
 

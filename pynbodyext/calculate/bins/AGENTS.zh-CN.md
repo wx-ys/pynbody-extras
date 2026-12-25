@@ -12,7 +12,7 @@
 | 宿主协议 | [剖面](profiles.py)、[图像](images.py)和[体数据](volumes.py)定义带类型的计划与数据约定。[Field2D](arrays.py) 和 [MapJob](nodes.py) 提供字段操作。 | [后处理](../../../tests/test_composable_measurements.py) |
 | 值转换与共享列标识 | [适配器](_adapters/)将所选字段交给目标宿主，并保留测量时记录的设置。 | [宿主隔离](../../../tests/test_post_host_boundaries.py) |
 | 现场与存档字段的像素边界和面积 | [_projection.py](_projection.py) | [职责边界](../../../tests/test_scientific_layout.py) |
-| 科学计算内核 | [_measurements/](_measurements/) 为 [science.py](science.py) 和属性计算器提供算法 | [径向字段](../../../tests/test_bin_radial_science.py) |
+| 科学计算内核 | [数值内核](../../kernels/AGENTS.zh-CN.md)接收输入值，[适配器](_adapters/)处理分箱选择与宿主方法 | [径向字段](../../../tests/test_bin_radial_science.py) |
 | SPH 几何、散射与渲染接口 | [_sph/geometry.py](_sph/geometry.py)、[scatter.py](_sph/scatter.py)、[upstream.py](_sph/upstream.py) | [执行](../../../tests/test_sph_execution.py) |
 
 ## 添加测量

@@ -90,7 +90,7 @@ def test_registered_ndarray_transform_retains_the_units_of_its_input(particles, 
         assert result.grid[2, 2] == pytest.approx(20)
 
 
-def test_eager_measurement_upgrade_preserves_historical_values_and_lazy_keys(particles):
+def test_eager_measurement_keeps_pins_and_uses_current_recipe_names(particles):
     from pynbodyext.calculate.nodes.recipes import signature_from_key
 
     # Public recipe addresses captured at 05ee218.
@@ -100,7 +100,10 @@ def test_eager_measurement_upgrade_preserves_historical_values_and_lazy_keys(par
     )
     old = signature_from_key(old_key)
     axis = Bin1D("x", edges=[-1, 1])
-    assert axis.to_signature().hash == "a6ab51bf028400bde2a0a0f0ea272d0c811c6a0276dd6f267bc54d116fa0dd2a"
+    assert axis.to_signature().payload["class"] == "pynbodyext.calculate.Bin1D"
+    assert CalculatorBase.from_key(axis.signature_key).to_signature().hash == axis.to_signature().hash
+    with pytest.raises(ValueError, match="not explicitly registered"):
+        CalculatorBase.from_key(old_key)
     eager = axis.with_active("vz.square.mean")
     store = InMemoryResultStore()
     previous = eager.run(particles)

@@ -1,0 +1,105 @@
+"""Saved values and pure numerical kernels operate without particle hosts."""
+
+import subprocess
+import sys
+
+import numpy as np
+
+
+def test_numerical_kernels_have_no_calculator_or_extension_imports():
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            """
+import importlib, pkgutil, sys
+from pynbodyext import kernels
+for child in pkgutil.iter_modules(kernels.__path__, kernels.__name__ + "."):
+    importlib.import_module(child.name)
+forbidden = ("pynbodyext.calculate", "pynbodyext.extensions", "pynbodyext.properties", "pynbodyext.database")
+loaded = {name for name in sys.modules if name.startswith(forbidden)}
+assert not loaded, loaded
+""",
+        ],
+        check=True,
+    )
+
+
+def test_detached_analysis_does_not_import_live_bin_measurements():
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            """
+import sys
+from pynbodyext.extensions.profile_posts import bars, stellar
+from pynbodyext.extensions.field_posts import coverage
+from pynbodyext.extensions.posts import kinematics
+from pynbodyext.extensions.postprocessors import bars as bar_calculator
+forbidden = ("pynbodyext.calculate.bins._measurements", "pynbodyext.extensions.bin_derived")
+loaded = {name for name in sys.modules if name.startswith(forbidden)}
+assert not loaded, loaded
+""",
+        ],
+        check=True,
+    )
+
+
+def test_grid_and_lensing_helpers_leave_calculator_imports_to_their_callers():
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            """
+import sys
+from pynbodyext.properties import grid_clump_catalogue, leaf_ray, lensing_geometry, sample_grid, streamline
+forbidden = ("pynbodyext.calculate", "pynbodyext.extensions.properties", "pynbodyext.extensions.postprocessors")
+loaded = {name for name in sys.modules if name.startswith(forbidden)}
+assert not loaded, loaded
+""",
+        ],
+        check=True,
+    )
+
+
+def test_standalone_scientific_functions_come_from_the_kernel_layer():
+    from pynbodyext import properties
+
+    for name in (
+        "ClumpTree",
+        "grid_clump_catalogue",
+        "grid_ray",
+        "ray_transfer",
+        "leaf_ray",
+        "leaf_sample",
+        "lensing_geometry",
+        "lensing_profile",
+        "streamline",
+        "iso_surface",
+        "surface_flux",
+    ):
+        assert getattr(properties, name).__module__.startswith("pynbodyext.kernels."), name
+
+
+def test_grid_sampling_and_deposition_share_the_adjoint_stencil():
+    from pynbodyext.kernels.grids import _accumulate, _stencil, sample_grid
+
+    edges = (np.array([0.0, 1.0, 3.0]),)
+    points = np.array([[0.1], [1.1], [2.5]])
+    values = np.array([1.0, -3.0, 7.0])
+    target = np.array([4.0, 9.0])
+    for periodic in (False, True):
+        for method in ("ngp", "cic"):
+            deposit, _ = _accumulate(values, _stencil(points, edges, method, periodic, batch=2), 2, None)
+            sample = sample_grid({"edges": edges, "periodic": periodic, "values": target}, points, method=method)
+            np.testing.assert_allclose(deposit @ target, values @ sample)
+
+
+def test_species_field_uses_shared_capability_validation():
+    from pynbodyext.extensions._shared.species import provides
+    from pynbodyext.extensions.properties.species import GasSpecies
+
+    source = GasSpecies(0.7)
+    assert provides(source, "nH")
+    assert not provides(source, "ne")
+    assert source.field("nH").name == "nH"

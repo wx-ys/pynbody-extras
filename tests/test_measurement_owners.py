@@ -39,18 +39,17 @@ REDUCTIONS = {
         for module, names in rows.items()
     ],
 )
-def test_particle_and_reduction_imports_retain_historical_identities(group, module, names):
+def test_particle_and_reduction_imports_use_their_defining_modules(group, module, names):
     from pynbodyext import properties
     from pynbodyext.calculate.interfaces import registered_signature_type
 
     provider = import_module(f"pynbodyext.extensions.{group}.{module}")
     for name in names.split():
         implementation = getattr(provider, name)
-        legacy = "unbinding" if name == "IterativeUnbinding" else module
         assert implementation.__module__ == provider.__name__
         assert getattr(properties, name) is implementation
         assert registered_signature_type(f"pynbodyext.properties.{name}") is implementation
-        assert pickle.loads(f"cpynbodyext.properties.{legacy}\n{name}\n.".encode()) is implementation
+        assert pickle.loads(pickle.dumps(implementation)) is implementation
 
 
 def test_direct_particle_import_and_unregistered_pattern_speed():
@@ -63,12 +62,11 @@ from pynbodyext.calculate.store.measurements import Measurement
 assert 'pynbodyext.properties' not in sys.modules
 assert not any(name.startswith('pynbodyext.extensions.postprocessors.') for name in sys.modules)
 assert registered_signature_type('pynbodyext.properties.CenVel') is CenVel
-assert PatternSpeed.__module__ == 'pynbodyext.properties.generic'
-assert registered_signature_type('pynbodyext.properties.generic.PatternSpeed') is None
-key = 'pynbodyext.properties.bar_pattern_speed.DehnenResult'
+assert PatternSpeed.__module__ == 'pynbodyext.extensions.properties.generic'
+assert registered_signature_type('pynbodyext.extensions.properties.generic.PatternSpeed') is None
+key = 'pynbodyext.extensions.properties.bar_pattern_speed.DehnenResult'
 assert DehnenResult.record_type() == key
 assert type(Measurement.restore(key, {})) is DehnenResult
-from pynbodyext.properties.generic import PatternSpeed as previous
-assert previous is PatternSpeed
+assert "pynbodyext.properties" not in sys.modules
 """
     subprocess.run([sys.executable, "-B", "-c", code], check=True)

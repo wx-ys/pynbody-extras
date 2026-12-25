@@ -8,8 +8,7 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate import Bin1D, CalculatorBase, InMemoryResultStore
 from pynbodyext.filters import FamilyFilter
-from pynbodyext.properties import GasProjection
-from pynbodyext.properties.spectroscopy import SpectroscopicTemperature
+from pynbodyext.properties import GasProjection, SpectroscopicTemperature
 
 
 @pytest.fixture

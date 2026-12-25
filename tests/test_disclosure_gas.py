@@ -8,7 +8,7 @@ import pytest
 from pynbody.array import SimArray
 
 from pynbodyext.calculate import Bin1D
-from pynbodyext.calculate.bins.gas_maps import GasProjectionQueries
+from pynbodyext.extensions.bin_derived.gas_maps import GasProjectionQueries
 
 
 @pytest.mark.parametrize(

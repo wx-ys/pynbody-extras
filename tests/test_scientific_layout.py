@@ -1,4 +1,4 @@
-"""Guard scientific ownership and the persistent module names used before ADR-061."""
+"""Guard the current implementations of numerical helpers, calculators and records."""
 
 from importlib import import_module
 from pathlib import Path
@@ -17,11 +17,11 @@ def graph():
     return runtime_importers(ROOT / "pynbodyext", package_root=ROOT)
 
 
-def test_persistent_measurement_classes_still_decode_under_their_historical_names():
+def test_measurement_classes_decode_under_their_defining_modules():
     from pynbodyext.calculate.store.measurements import Measurement
 
     records = {
-        f"{PROPERTIES}.bar_pattern_speed": "DehnenResult",
+        f"{PARTICLES}.bar_pattern_speed": "DehnenResult",
         f"{BINS}.kinematics": "KinematicsResult",
         f"{BINS}.profiles": "ProfileData AbundanceGradientResult FitResult PeakBarResult",
         f"{BINS}.observations": "Observation",
@@ -38,26 +38,21 @@ def test_persistent_measurement_classes_still_decode_under_their_historical_name
 
 
 @pytest.mark.parametrize(
-    "module, name", [("_bars", "bar_structure"), ("_dynamics", "epicyclic_frequency"), ("_spin", "spin_angle_deg")]
+    "module, name", [("bars", "bar_structure"), ("dynamics", "epicyclic_frequency"), ("vectors", "spin_angle_deg")]
 )
-def test_historical_function_pickles_resolve(module, name):
+def test_kernel_function_pickles_resolve(module, name):
     import pickle
 
     from pynbodyext import properties
 
-    # Protocol 0 GLOBAL represents a reference written by the previous package.
-    reference = f"c{BINS}.{module}\n{name}\n.".encode("ascii")
-    assert pickle.loads(reference) is getattr(properties, name)
+    function = getattr(import_module(f"pynbodyext.kernels.{module}"), name)
+    assert pickle.loads(pickle.dumps(function)) is getattr(properties, name)
 
 
 def test_measurements_do_not_get_shared_kernels_through_column_density(graph):
-    consumers = {
-        mod.rsplit(".", 1)[-1]
-        for mod, targets in graph.items()
-        if mod != PROPERTIES and f"{PROPERTIES}.observing.columns" in targets
-    }
+    consumers = {mod.rsplit(".", 1)[-1] for mod, targets in graph.items() if f"{PARTICLES}.columns" in targets}
     assert not consumers
-    assert f"{BINS}._measurements._gas_maps" in graph[f"{PARTICLES}.sightlines"]
+    assert "pynbodyext.kernels.gas" in graph[f"{PARTICLES}.sightlines"]
 
 
 def test_tracking_does_not_load_a_catalogue_measurement_for_box_conversion(graph):
@@ -70,16 +65,16 @@ def test_stellar_axes_do_not_depend_on_gas_calculators(graph):
         dependencies = graph[f"{PARTICLES}.{module}"]
         assert "pynbodyext.extensions._shared.axes" in dependencies
         assert f"{PARTICLES}.star_formation" not in dependencies
-        assert f"{PROPERTIES}.gas.star_formation" not in dependencies
 
 
 def test_particle_fields_and_sph_geometry_are_independent_of_calculators(graph):
     radial = f"{BINS}._measurements._radial"
     consumers = {m for m, targets in graph.items() if m.startswith(PROPERTIES + ".") and radial in targets}
-    assert consumers == {f"{PROPERTIES}.{m}" for m in ("structure.shape", "structure.spin")}
+    assert not consumers
     assert {m for m, targets in graph.items() if m.startswith(PARTICLES + ".") and radial in targets} == {
-        f"{PARTICLES}.shape", f"{PARTICLES}.spectroscopy"
+        f"{PARTICLES}.shape"
     }
+    assert "pynbodyext.kernels.radial" in graph[f"{PARTICLES}.spectroscopy"]
     rays = "pynbodyext.util._sph_chords"
     assert rays in graph["pynbodyext.viz.sph_camera"]
     assert rays in graph[f"{PARTICLES}.sightlines"]
@@ -91,18 +86,13 @@ def test_particle_fields_and_sph_geometry_are_independent_of_calculators(graph):
 def test_particle_field_consumers_import_the_implementation_directly():
     import ast
 
-    from pynbodyext.util import _particle_fields
-
     shared = {"_physical", "_real_scalar", "_ratio", "_readonly_column", "gas_scalar", "scalar_weights"}
-    for module in (f"{PROPERTIES}._gas", f"{BINS}._measurements._radial"):
-        historical = import_module(module)
-        assert historical.gas_scalar is _particle_fields.gas_scalar
     indirect = []
-    for directory in ("calculate/bins", "properties", "extensions"):
+    for directory in ("calculate/bins", "analysis", "products", "extensions", "kernels"):
         for path in (ROOT / "pynbodyext" / directory).rglob("*.py"):
             tree = ast.parse(path.read_text(encoding="utf-8"))
             for node in ast.walk(tree):
-                if isinstance(node, ast.ImportFrom) and (node.module or "").split(".")[-1] in {"_gas", "_radial"}:
+                if isinstance(node, ast.ImportFrom) and (node.module or "").split(".")[-1] in {"gas", "_radial"}:
                     indirect.extend((path.name, n.name) for n in node.names if n.name in shared)
     assert not indirect
 
@@ -138,7 +128,7 @@ def test_private_bin_owners_are_present(graph):
     } <= graph.keys()
 
 
-def test_pickle_in_a_fresh_process_can_load_historical_interactive_records():
+def test_pickle_in_a_fresh_process_loads_interactive_records_by_current_path():
     import subprocess
     import sys
 
@@ -151,7 +141,7 @@ import pickle, sys
 import pynbodyext.viz
 assert "pynbodyext.viz.interactive" not in sys.modules
 for name in ("Bookmark", "DisplayState", "Recording"):
-    cls = pickle.loads(f"cpynbodyext.viz._recording\n{name}\n.".encode("ascii"))
+    cls = pickle.loads(f"cpynbodyext.viz.interactive._recording\n{name}\n.".encode("ascii"))
     from pynbodyext.viz import interactive
     assert cls is getattr(interactive, name)
 """,

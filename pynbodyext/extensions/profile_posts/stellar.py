@@ -8,15 +8,9 @@ import numpy as np
 from numpy.typing import ArrayLike  # noqa: TC002 - public spin annotation
 from pynbody.array import SimArray
 
-from pynbodyext.calculate.bins._measurements import _abundance
-from pynbodyext.calculate.bins._measurements._stellar import (
-    _LOG_FIELDS,
-    _MOMENTUM,
-    _NORTH,
-    _from_components,
-    _reference,
-)
+from pynbodyext.calculate.bins._adapters.stellar import _LOG_FIELDS, _MOMENTUM, _NORTH, _from_components, _reference
 from pynbodyext.calculate.bins.profiles import AbundanceGradientResult, ProfileData, ProfilePost
+from pynbodyext.kernels import abundance
 
 
 @dataclass(frozen=True)
@@ -52,7 +46,7 @@ class SpinAngle(ProfilePost[SimArray], name="spin_angle", requires=_MOMENTUM, ax
     and masses [1, 3, 5] Msol. All particles move along +z at 1 km/s.
 
     >>> import numpy as np
-    >>> from pynbodyext.calculate.bins.stellar import SpinAngle
+    >>> from pynbodyext.calculate import SpinAngle
     >>> from pynbodyext.calculate import Bin1D
     >>> rings = Bin1D("rxy", edges=[0, 1, 2])
     >>> angles = rings(sim).profile.apply(SpinAngle())
@@ -104,7 +98,7 @@ class AbundanceGradient(ProfilePost[AbundanceGradientResult], name="abundance_gr
     hydrogen mass fraction 0.5.
 
     >>> import numpy as np
-    >>> from pynbodyext.calculate.bins.stellar import AbundanceGradient
+    >>> from pynbodyext.calculate import AbundanceGradient
     >>> from pynbodyext.calculate import Bin1D
     >>> rings = Bin1D("rxy", edges=[0, 1, 2])
     >>> query = rings.queries.abundance("O", "H")
@@ -116,7 +110,7 @@ class AbundanceGradient(ProfilePost[AbundanceGradientResult], name="abundance_gr
     fit_range_kpc: tuple[float, float] | None = None
 
     def __post_init__(self) -> None:
-        _abundance.validate_fit_range(self.fit_range_kpc)
+        abundance.validate_fit_range(self.fit_range_kpc)
 
     def process(self, value: ProfileData) -> AbundanceGradientResult:
         """Fit a logarithmic abundance gradient in dex per physical kpc over the selected radii."""
@@ -126,4 +120,4 @@ class AbundanceGradient(ProfilePost[AbundanceGradientResult], name="abundance_gr
             raise ValueError("Select a log_abundance or relative_abundance curve for a gradient in dex per kpc.")
         lower = value.lower.in_units("kpc", **value.context)
         upper = value.upper.in_units("kpc", **value.context)
-        return AbundanceGradientResult(_abundance.gradient(lower, upper, logarithm, self.fit_range_kpc))
+        return AbundanceGradientResult(abundance.gradient(lower, upper, logarithm, self.fit_range_kpc))

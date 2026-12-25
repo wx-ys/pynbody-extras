@@ -7,7 +7,7 @@ import pytest
 from pynbody import units
 from pynbody.array import SimArray
 
-from pynbodyext.properties.winds import _unit_vector
+from pynbodyext.kernels.vectors import _unit_vector
 from pynbodyext.util.camera import Camera, _sky
 
 

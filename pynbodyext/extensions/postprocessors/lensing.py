@@ -6,7 +6,8 @@ from typing import Any
 from pynbodyext.calculate.nodes.base import CalculatorBase  # noqa: F401 - inherited source annotation
 from pynbodyext.calculate.nodes.postprocessors import PostprocessorBase
 from pynbodyext.calculate.params.fields import Param  # noqa: F401 - inherited source annotation
-from pynbodyext.extensions._shared.lensing import _freeze, lensing_map
+from pynbodyext.extensions._shared.parameters import _freeze_lensing
+from pynbodyext.kernels.lensing import lensing_map
 
 __all__ = ["LensingMap"]
 
@@ -57,7 +58,7 @@ class LensingMap(PostprocessorBase[dict[str, Any]]):
     background: Any = 0.0
 
     def __post_init__(self) -> None:
-        _freeze(self)
+        _freeze_lensing(self)
 
     def process(self, value: Mapping[str, Any]) -> dict[str, Any]:
         """Convert a projected mass deposit to convergence using the background and critical surface density."""

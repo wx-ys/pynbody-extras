@@ -12,8 +12,7 @@ import pytest
 from pynbody.array import SimArray
 
 from pynbodyext.filters import Sphere
-from pynbodyext.properties import ParamContain, ParamSum
-from pynbodyext.properties.base import RadiusAtSurfaceDensity
+from pynbodyext.properties import ParamContain, ParamSum, RadiusAtSurfaceDensity
 
 
 def make_galaxy(n: int = 200) -> pynbody.SimSnap:

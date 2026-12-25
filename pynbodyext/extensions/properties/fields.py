@@ -6,14 +6,15 @@ from pynbody import units
 from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
-from pynbodyext.calculate.bins._measurements._deposition import _read, deposit_fields, validate_options
+from pynbodyext.calculate.bins._measurements._deposition import deposit_fields, validate_options
 from pynbodyext.calculate.bins.result import BinNDResult
 from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
-from pynbodyext.extensions._shared import fields
-from pynbodyext.extensions._shared.fields import _freeze_points, _points, _sample_sph
-from pynbodyext.extensions._shared.neighbourhood import _box_length
+from pynbodyext.extensions._shared.parameters import _freeze_points
+from pynbodyext.kernels import sampling
+from pynbodyext.kernels.grids import _points, _read
+from pynbodyext.kernels.neighbourhood import _box_length
 
 __all__ = ["ParticleDeposit", "SPHSample"]
 
@@ -110,7 +111,7 @@ class ParticleDeposit(PropertyBase[dict[str, Any]]):
             smooth_field=params.smooth_field,
             periodic=params.periodic,
             scalar_only=False,
-            batch=fields._BATCH,
+            batch=sampling._BATCH,
         )
 
 
@@ -189,7 +190,9 @@ class SPHSample(PropertyBase[dict[str, SimArray]]):
             points = points * units.Unit(params.point_units).ratio("kpc", **sim.conversion_context())
         values, unit = _read(sim, params.field, params.field_units)
         box = None if params.box_size is None else _box_length(params.box_size)
-        sampled, norm = _sample_sph(sim, points.reshape(-1, 3), values, params.smooth_field, box, params.normalize)
+        sampled, norm = sampling._sample_sph(
+            sim, points.reshape(-1, 3), values, params.smooth_field, box, params.normalize
+        )
         return {
             "values": SimArray(sampled.reshape(points.shape[:-1] + values.shape[1:]), unit),
             "coverage": SimArray(norm.reshape(points.shape[:-1]), "1"),

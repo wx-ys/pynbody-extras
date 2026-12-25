@@ -1,62 +1,20 @@
-"""Physical projected gas quantities shared by live fields and legacy measurements."""
+"""Projected gas measurements on live particle membership."""
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
-from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.calculate.bins._projection import _grid
-from pynbodyext.util._particle_fields import gas_scalar, gas_volume as gas_volume
-from pynbodyext.util.arrays import increasing_edges as _boundaries, scalar_in_units as _scalar
+from pynbodyext.kernels.gas import _C_CGS, _THOMSON_CM2, _Y_PER_K, _band_power, _nuclei, temperature_cuts
+from pynbodyext.util._particle_fields import gas_scalar, gas_volume
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
-
     from pynbody.snapshot import SimSnap
 
     from pynbodyext.calculate.bins.result import BinNDResult
-
-
-_THOMSON_CM2 = 6.6524587321e-25  # CODATA 2018
-_C_CGS = units.c.in_units("cm s^-1")
-_Y_PER_K = units.k.in_units("erg K^-1") / (units.m_e.in_units("g") * _C_CGS**2)
-
-
-def _band_power(sim: SimSnap, params: Any, volume: np.ndarray, em: np.ndarray | None) -> np.ndarray:
-    """Particle luminosities in erg/s for the supplied source-frame band."""
-    if params.xray_coefficient_field is not None:
-        assert em is not None
-        return em * gas_scalar(sim, params.xray_coefficient_field, "erg cm^3 s^-1")
-    return volume * gas_scalar(sim, params.emissivity_field, "erg s^-1 cm^-3")
-
-
-def temperature_cuts(values: Any) -> np.ndarray:
-    cuts = _boundaries(values, "temperature_cuts")
-    if cuts.size and cuts[0] <= 0:
-        raise ValueError("temperature_cuts must be positive.")
-    return cuts
-
-
-def _nuclei(sim: SimSnap, params: Any) -> np.ndarray:
-    if params.number_field is not None:
-        return gas_scalar(sim, params.number_field, "cm^-3") * gas_volume(sim)
-
-    def fraction(field: str) -> np.ndarray:
-        values = gas_scalar(sim, field, "1")
-        if np.any(values > 1):
-            raise ValueError(f"{field} must be a fraction in [0, 1].")
-        return values
-
-    mass = _scalar(params.atomic_mass, "g", "atomic_mass")
-    if mass <= 0:
-        raise ValueError("atomic_mass must be positive.")
-    count = gas_scalar(sim, "mass", "g") * fraction(params.element_field) / mass
-    if params.ion_fraction_field is not None:
-        count *= fraction(params.ion_fraction_field)
-    return count
 
 
 def validate_columns(params: Any) -> None:
@@ -139,74 +97,3 @@ def project_gas(sim: SimSnap, params: Any, bins: BinNDResult) -> dict[str, Any]:
     result["xray_luminosity"] = SimArray(luminosity, "erg s^-1")
     result["xray_surface_brightness"] = SimArray(luminosity / (4 * np.pi * area), "erg s^-1 cm^-2 sr^-1")
     return result
-
-
-def coverage_settings(
-    threshold: Any, radial_edges: Any, pa_deg: float, half_angle_deg: float
-) -> tuple[float, np.ndarray]:
-    cut = _scalar(threshold, "cm^-2", "threshold")
-    if units.has_units(radial_edges):
-        radial_edges = radial_edges.in_units("kpc")
-    if np.ndim(radial_edges) != 1:
-        raise ValueError("radial_edges must be one-dimensional.")
-    edges = _boundaries([_scalar(edge, "kpc", "radius") for edge in radial_edges], "radial_edges")
-    if cut < 0 or len(edges) < 2 or edges[0] < 0:
-        raise ValueError("Use a nonnegative threshold and at least two nonnegative radial_edges.")
-    if not np.isfinite(pa_deg) or not 0 < half_angle_deg <= 90:
-        raise ValueError("Use finite pa_deg and 0 < half_angle_deg <= 90.")
-    return cut, edges
-
-
-def covering_fraction(
-    result: Mapping[str, Any],
-    threshold: Any,
-    radial_edges: Any,
-    *,
-    mask: np.ndarray | None = None,
-    pa_deg: float = 0.0,
-    half_angle_deg: float = 90.0,
-) -> dict[str, SimArray]:
-    """Measure the fraction of valid projected area at or above a column threshold.
-
-    Numeric thresholds use cm^-2, radii kpc. Pixel centres assign whole
-    pixels to half-open annuli about the origin. True entries in mask
-    select observed pixels in bin order, including measured zeros. A
-    finite half-angle below 90 selects opposing sectors around pa_deg,
-    measured from the first axis towards the second. The central pixel
-    at exactly zero radius has no azimuth and is omitted for sectors.
-    Annuli with no valid area have undefined coverage.
-    """
-    cut, edges = coverage_settings(threshold, radial_edges, pa_deg, half_angle_deg)
-    x, y = (np.asarray(result[key].in_units("kpc")) for key in ("x_edges", "y_edges"))
-    dx = ((x[1:] + x[:-1]) / 2)[:, None]
-    dy = (y[1:] + y[:-1]) / 2
-    radius = np.hypot(dx, dy)
-    column = np.asarray(result["column_density"].in_units("cm^-2"))
-    area = np.asarray(result["pixel_area"].in_units("kpc^2"))
-    if column.shape != radius.shape or area.shape != radius.shape or not np.all(np.isfinite(area) & (area > 0)):
-        raise ValueError("Column geometry requires matching maps with positive finite pixel areas.")
-    valid = np.isfinite(column)
-    if mask is not None:
-        mask = np.asarray(mask)
-        if mask.shape != column.shape or mask.dtype.kind != "b":
-            raise ValueError("mask must be boolean with the same shape as the column map.")
-        valid &= mask
-    if half_angle_deg < 90:
-        angle = np.degrees(np.arctan2(dy, dx))
-        valid &= (radius > 0) & (np.abs((angle - pa_deg + 90) % 180 - 90) <= half_angle_deg)
-    index = np.searchsorted(edges, radius, side="right") - 1
-    valid &= (index >= 0) & (index < len(edges) - 1)
-
-    def areas(keep: np.ndarray) -> np.ndarray:
-        return np.bincount(index[keep], weights=area[keep], minlength=len(edges) - 1).astype(float, copy=False)
-
-    total = areas(valid)
-    covered = areas(valid & (column >= cut))
-    fraction = np.divide(covered, total, out=np.full_like(total, np.nan), where=total > 0)
-    return {
-        "radial_edges": SimArray(edges, "kpc"),
-        "threshold": SimArray(cut, "cm^-2"),
-        "valid_area": SimArray(total, "kpc^2"),
-        "covered_area": SimArray(covered, "kpc^2"),
-        "covering_fraction": SimArray(fraction, "1"),
-    }

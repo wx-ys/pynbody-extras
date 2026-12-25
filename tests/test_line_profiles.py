@@ -7,7 +7,7 @@ import pytest
 from pynbody.array import SimArray
 from scipy.integrate import quad
 
-from pynbodyext.properties.line_profiles import voigt_spectrum
+from pynbodyext.properties import voigt_spectrum
 
 
 def test_gaussian_limit_and_integrated_strength_with_a_shifted_component():

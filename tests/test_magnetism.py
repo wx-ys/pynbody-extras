@@ -8,8 +8,7 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate import CalculatorBase
 from pynbodyext.calculate.store.base import ValueCodec
-from pynbodyext.properties.magnetism import MagneticDiagnostics
-from pynbodyext.properties.sightlines import Sightline
+from pynbodyext.properties import MagneticDiagnostics, Sightline
 
 
 @pytest.fixture

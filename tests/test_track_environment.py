@@ -5,8 +5,13 @@ import pynbody
 import pytest
 from pynbody.array import SimArray
 
-from pynbodyext.properties import ParticleSample, SPHSample, particle_trajectories
-from pynbodyext.properties.track_environment import phase_residence, trajectory_environment
+from pynbodyext.properties import (
+    ParticleSample,
+    SPHSample,
+    particle_trajectories,
+    phase_residence,
+    trajectory_environment,
+)
 
 
 def targets(x=(0, 1, 5), ids=(3, 1, 2, 2, 9)):
@@ -36,7 +41,7 @@ def medium(temp=1e4, density=1):
 
 
 def test_batch_loads_only_observed_snapshots_and_shares_sph_pairs(monkeypatch):
-    from pynbodyext.extensions._shared import fields
+    from pynbodyext.kernels import sampling
 
     gas = medium()
     calls = []
@@ -53,14 +58,14 @@ def test_batch_loads_only_observed_snapshots_and_shares_sph_pairs(monkeypatch):
     tracks.position.convert_units("pc")
     tracks.velocity.convert_units("m s^-1")
     reference = SPHSample(tracks.position[0, :4], "vel")(gas)
-    pairs = fields._kernel_pairs
+    pairs = sampling._kernel_pairs
     queries = []
 
     def count(pos, h, points, box):
         queries.append(len(points))
         return pairs(pos, h, points, box)
 
-    monkeypatch.setattr(fields, "_kernel_pairs", count)
+    monkeypatch.setattr(sampling, "_kernel_pairs", count)
     env = trajectory_environment(tracks, load, fields=["temp", "rho", "vel", "metals"])
     assert calls == [1, 3, 4]
     assert queries == [4]

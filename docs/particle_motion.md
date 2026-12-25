@@ -35,7 +35,7 @@ np.testing.assert_allclose(images[1][0, [0, 3], 0], 1 - np.exp(-0.5))
 ```
 
 - Supply a single particle family, a mapping, a
-  [ParticleSample](../pynbodyext/properties/histories/trajectories.py) result
+  [ParticleSample](../pynbodyext/extensions/properties/trajectories.py) result
   or a zero-argument loader at each time. Use unique integer IDs in a stable
   namespace. Set `id_field` for a custom source column. Output IDs use `iord`.
   A sampled result uses only its present rows. For changing gas cells, equal

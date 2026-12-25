@@ -9,12 +9,12 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate import CalculatorBase, PropertyBase
 from pynbodyext.calculate.store.base import ValueCodec
+from pynbodyext.extensions.properties.bar_pattern_speed import _Sample, find_region, propagate_errors, window_moments
 from pynbodyext.properties import DehnenBar, DehnenResult
-from pynbodyext.properties.bar_pattern_speed import _Sample, find_region, propagate_errors, window_moments
 
 
 def test_named_bar_module_keeps_the_public_calculator_identity():
-    from pynbodyext.properties import bar_pattern_speed
+    from pynbodyext.extensions.properties import bar_pattern_speed
 
     assert bar_pattern_speed.DehnenBar is DehnenBar
     assert bar_pattern_speed.DehnenResult is DehnenResult

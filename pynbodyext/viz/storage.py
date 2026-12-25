@@ -15,7 +15,7 @@ from pynbodyext.calculate import Observation, VolumeData, VoronoiData
 from pynbodyext.calculate.store import ExternalFileRef, ValueCodec
 from pynbodyext.imaging.image import ImageData
 from pynbodyext.imaging.volume import MultibandImage, RenderResult
-from pynbodyext.properties import read_fields, write_fields
+from pynbodyext.products.field_products import read_fields, write_fields
 from pynbodyext.util.arrays import unit_label_for_storage
 
 from . import tiles

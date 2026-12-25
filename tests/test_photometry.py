@@ -9,7 +9,7 @@ from pynbody.array import SimArray
 from pynbodyext.calculate import CalculatorBase
 from pynbodyext.calculate.store.base import ValueCodec
 from pynbodyext.filters import FamilyFilter
-from pynbodyext.properties.photometry import StellarPhotometry, isophote_shape
+from pynbodyext.properties import StellarPhotometry, isophote_shape
 
 
 @pytest.fixture

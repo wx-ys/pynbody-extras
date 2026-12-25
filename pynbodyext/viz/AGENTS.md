@@ -17,5 +17,5 @@ recording together. Load them on first use through the [viz exports](__init__.py
 Check [interaction and replay](../../tests/test_viz_interactions.py).
 
 The [grid adapter](grid_io.py) owns sampling, scratch storage and atomic publication.
-The [field writer](../properties/_field_blocks.py) owns HDF5 layout, units and block
+The [field writer](../products/_field_blocks.py) owns HDF5 layout, units and block
 coverage. Verify [streaming and failures](../../tests/test_viz_grid_io.py).

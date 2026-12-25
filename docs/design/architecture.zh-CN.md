@@ -127,11 +127,12 @@ python -m pytest tests/test_package_layers_contract.py tests/test_layering_contr
 
 ### 科学计算源码布局
 
-[测量导航](../../pynbodyext/properties/AGENTS.zh-CN.md)按星表、历史、结构、气体、恒星、观测和空间七个领域定位实现。
-[分箱导航](../../pynbodyext/calculate/bins/AGENTS.zh-CN.md)分别列出投影几何、SPH 执行与科学计算内核。
-交互控制集中在 [viz/interactive](../../pynbodyext/viz/interactive/)，网格导出把数据块交给
-[字段写入模块](../../pynbodyext/properties/_field_blocks.py)。
-[ADR-061](../adr/0061-scientific-source-layout.zh-CN.md)说明如何保留原有的 Python 导入和存储标识。
+[宿主扩展](../../pynbodyext/extensions/AGENTS.zh-CN.md)声明操作并共享输入检查。
+[数值内核](../../pynbodyext/kernels/README.zh-CN.md)只接收数值，不加载计算器。
+[数据产品](../../pynbodyext/products/README.zh-CN.md)负责文件格式，
+[分析函数](../../pynbodyext/analysis/README.zh-CN.md)组合历史序列与测量结果。
+[属性入口](../../pynbodyext/properties/README.zh-CN.md)按需导出选定名称。
+[ADR-067](../adr/0067-framework-boundaries.zh-CN.md)说明当前导入与配方约定。
 
 ## 状态的生命周期
 

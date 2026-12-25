@@ -10,9 +10,7 @@ from test_branch_study import branch
 from pynbodyext import Database, StudyTable
 from pynbodyext.calculate import Bin1D
 from pynbodyext.calculate.store.base import ValueCodec
-from pynbodyext.properties.fields import ParticleDeposit
-from pynbodyext.properties.leaf_grid import LeafGrid
-from pynbodyext.properties.lightcone import lightcone_projection, lightcone_shells
+from pynbodyext.properties import LeafGrid, ParticleDeposit, lightcone_projection, lightcone_shells
 
 # Flat all-Lambda background makes comoving kpc equal redshift * L.
 COSMO = {"omegaM0": 0.0, "omegaL0": 1.0, "h": 0.7}

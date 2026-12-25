@@ -125,7 +125,19 @@ class ScopeLike(Protocol):
 # ---------------------------------------------------------------------------
 
 _CALCULATOR_LAYER: dict[str, Callable[..., Any]] = {}
+_CALCULATOR_OVERRIDES: dict[str, Callable[..., Any]] = {}
 _NODE_FACTORIES: dict[str, Callable[..., Any]] = {}
+_FACTORY_OVERRIDES: dict[str, Callable[..., Any]] = {}
+
+
+def _register_builtin_calculator_layer(
+    *,
+    is_node: Callable[[Any], bool],
+    encode: Callable[..., tuple[Any, bool, tuple[str, ...], tuple[str, ...]]],
+    decode: Callable[[dict[str, Any]], Any],
+) -> None:
+    """Record the shipped callbacks separately from explicit replacements."""
+    _CALCULATOR_LAYER.update(is_node=is_node, encode=encode, decode=decode)
 
 
 def register_calculator_layer(
@@ -138,7 +150,8 @@ def register_calculator_layer(
 
     ``is_node`` recognises a calculator object, ``encode`` turns one into a
     ``(payload, constructible, non_constructible_paths, unstable_paths)`` tuple,
-    and ``decode`` rebuilds one from a payload.  ``nodes/serde.py`` calls this at import.
+    and ``decode`` rebuilds one from a payload. Explicit registrations take
+    precedence even if a later import activates the shipped codecs.
 
     Parameters
     ----------
@@ -168,7 +181,15 @@ def register_calculator_layer(
     >>> payload, ready, _, _ = encode_calculator_payload(plan)
     >>> assert ready and decode_calculator_payload(payload).signature_key == plan.signature_key
     """
-    _CALCULATOR_LAYER.update(is_node=is_node, encode=encode, decode=decode)
+    _CALCULATOR_OVERRIDES.update(is_node=is_node, encode=encode, decode=decode)
+
+
+def _calculator_hook(kind: str) -> Callable[..., Any]:
+    """Do not invoke a shipped hook until its module has finished loading."""
+    if kind in _CALCULATOR_OVERRIDES:
+        return _CALCULATOR_OVERRIDES[kind]
+    _assembly.ensure_calculator_layer()
+    return _CALCULATOR_LAYER[kind]
 
 
 def is_calculator_node(value: Any) -> bool:
@@ -192,8 +213,9 @@ def is_calculator_node(value: Any) -> bool:
     >>> from pynbodyext.properties import ParamSum
     >>> assert is_calculator_node(ParamSum("mass")) and not is_calculator_node("mass")
     """
-    is_node = _CALCULATOR_LAYER.get("is_node")
-    return bool(is_node(value)) if is_node is not None else False
+    if not (_CALCULATOR_OVERRIDES or _CALCULATOR_LAYER):
+        return False
+    return bool(_calculator_hook("is_node")(value))
 
 
 def encode_calculator_payload(
@@ -230,11 +252,7 @@ def encode_calculator_payload(
     >>> assert ready and not missing and not unstable
     >>> assert payload["init"]["parameter"] == "mass"
     """
-    encode = _CALCULATOR_LAYER.get("encode")
-    if encode is None:
-        raise RuntimeError(
-            "no calculator encoder is registered; import pynbodyext.calculate.nodes first"
-        )
+    encode = _calculator_hook("encode")
     return encode(calculator, path=path, inline_array_bytes=inline_array_bytes)
 
 
@@ -275,12 +293,15 @@ def decode_calculator_payload(payload: Mapping[str, Any]) -> Any:
     >>> restored = decode_calculator_payload(payload)
     >>> assert restored.signature_key == plan.signature_key
     """
-    decode = _CALCULATOR_LAYER.get("decode")
-    if decode is None:
-        raise RuntimeError(
-            "no calculator decoder is registered; import pynbodyext.calculate.nodes first"
-        )
+    decode = _calculator_hook("decode")
     return decode(dict(payload))
+
+
+def _register_builtin_factory(kind: str, factory: Callable[..., Any]) -> None:
+    """Store defaults only for keys in the trusted owner table."""
+    if _assembly.factory_owner(kind) is None:
+        raise ValueError(f"Missing built-in factory owner for {kind!r}")
+    _NODE_FACTORIES[kind] = factory
 
 
 def register_node_factory(kind: str, factory: Callable[..., Any]) -> None:
@@ -315,7 +336,9 @@ def register_node_factory(kind: str, factory: Callable[..., Any]) -> None:
     >>> assert isinstance(graph, Pipeline)
     >>> assert float(graph(sim)["stars"]) == 4
     """
-    _NODE_FACTORIES[kind] = factory
+    # An explicit replacement must survive a later import of a sibling
+    # constructor in the shipped module. Keep it separate from those defaults.
+    _FACTORY_OVERRIDES[kind] = factory
 
 
 def make_node(kind: str, *args: Any, **kwargs: Any) -> Any:
@@ -348,9 +371,12 @@ def make_node(kind: str, *args: Any, **kwargs: Any) -> Any:
     >>> plan = make_node("pipeline", {"total": ParamSum("mass")})
     >>> assert float(plan(sim)["total"].in_units("Msol")) == 4
     """
-    if kind not in _NODE_FACTORIES:
+    factory = _FACTORY_OVERRIDES.get(kind)
+    if factory is None:
+        # Registration happens inside the owner's module body. Its import
+        # may still have failed, leaving a callback from an incomplete module.
         _assembly.ensure_factory(kind)
-    factory = _NODE_FACTORIES.get(kind)
+        factory = _NODE_FACTORIES.get(kind)
     if factory is None:
         raise RuntimeError(f"no node factory registered as {kind!r}")
     return factory(*args, **kwargs)
@@ -360,7 +386,7 @@ def make_node(kind: str, *args: Any, **kwargs: Any) -> Any:
 # Signature type names
 # ---------------------------------------------------------------------------
 
-#: Declared signature names and aliases -> the class they identify.
+#: Declared signature names -> the class they identify.
 _SIGNATURE_TYPES: dict[str, type] = {}
 
 
@@ -442,19 +468,16 @@ def signature_type_version(obj: Any) -> int:
 
 
 def register_signature_type(cls: type) -> None:
-    """Register the ``signature_name`` and ``signature_aliases`` *cls* declares.
+    """Register a calculator's own unique signature name.
 
-    Called for every calculator class by ``CalculatorBase.__init_subclass__``; a
-    class that declares neither is identified by its class path and needs no
-    entry.  A name is unique: claiming one another class already holds raises
-    :class:`TypeError`, because two classes behind one name would make a stored
-    signature ambiguous.  Re-creating the same class (a module reload, or the
-    copy ``dataclasses`` makes for ``slots=True``) replaces the entry.
+    CalculatorBase invokes this hook during class creation. Classes without
+    a declared name use their definition path. Reloading a class or creating
+    a slotted dataclass copy can replace its registration at the same path.
 
     Parameters
     ----------
     cls : type
-        Class defining its own signature name or aliases and optional version.
+        Class defining its own signature name and optional version.
 
     Returns
     -------
@@ -472,35 +495,27 @@ def register_signature_type(cls: type) -> None:
     >>> key = signature_type_name(ParamSum)
     >>> assert registered_signature_type(key) is ParamSum
     """
-    names = []
-    declared = _own(cls, "signature_name", None)
-    if declared is not None:
-        if not isinstance(declared, str) or not declared:
-            raise TypeError(f"{cls.__qualname__}.signature_name must be a non-empty string, got {declared!r}")
-        names.append(declared)
-    aliases = _own(cls, "signature_aliases", ())
-    if isinstance(aliases, str) or not all(isinstance(alias, str) and alias for alias in aliases):
-        raise TypeError(f"{cls.__qualname__}.signature_aliases must be a tuple of non-empty strings")
-    names.extend(aliases)
-    signature_type_version(cls)  # validate early, at class creation
+    signature_type_version(cls)
+    name = _own(cls, "signature_name", None)
+    if name is None:
+        return
+    if not isinstance(name, str) or not name:
+        raise TypeError(f"{cls.__qualname__}.signature_name must be a non-empty string, got {name!r}")
 
-    # A cold process must enforce the same ownership as one that has already
-    # imported the shipped calculators. Consulting this table loads no providers.
+    # Enforce the same ownership in cold and initialized processes.
     from pynbodyext._routes import SIGNATURES
 
-    for name in names:
-        declared_by = SIGNATURES.get(name)
-        if declared_by and declared_by != (cls.__module__, cls.__qualname__):
-            raise TypeError(
-                f"signature name {name!r} is already taken by {'.'.join(declared_by)}; {class_path(cls)} cannot claim it"
-            )
-        current = _SIGNATURE_TYPES.get(name)
-        if current is not None and current is not cls and not same_declaration(current, cls):
-            raise TypeError(
-                f"signature name {name!r} is already taken by {class_path(current)}; {class_path(cls)} cannot claim it"
-            )
-    for name in names:
-        _SIGNATURE_TYPES[name] = cls
+    declared_by = SIGNATURES.get(name)
+    if declared_by and declared_by != (cls.__module__, cls.__qualname__):
+        raise TypeError(
+            f"signature name {name!r} is already taken by {'.'.join(declared_by)}; {class_path(cls)} cannot claim it"
+        )
+    current = _SIGNATURE_TYPES.get(name)
+    if current is not None and current is not cls and not same_declaration(current, cls):
+        raise TypeError(
+            f"signature name {name!r} is already taken by {class_path(current)}; {class_path(cls)} cannot claim it"
+        )
+    _SIGNATURE_TYPES[name] = cls
 
 
 def registered_signature_type(name: str) -> type | None:
@@ -509,7 +524,7 @@ def registered_signature_type(name: str) -> type | None:
 
 
 def resolve_signature_type(name: str) -> Any:
-    """Return the class a payload names: a registered name or alias, else an import path.
+    """Resolve a registered calculator name or a trusted import path.
 
     Parameters
     ----------

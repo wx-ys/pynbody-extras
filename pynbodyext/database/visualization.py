@@ -11,10 +11,6 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from sqlalchemy import select
 
-from pynbodyext.calculate.bins.extensions import _query_literal
-from pynbodyext.calculate.bins.observations import Observation
-from pynbodyext.calculate.bins.volumes import VolumeData
-from pynbodyext.calculate.bins.voronoi import VoronoiData
 from pynbodyext.calculate.result.signature import _pipeline_output_values
 from pynbodyext.calculate.store.base import RecordRef
 from pynbodyext.calculate.store.identity import sim_identity_key
@@ -57,6 +53,8 @@ def _source_method(node: dict[str, Any] | None) -> str | None:
         if node.get("class") in ("pynbodyext.calculate.FieldJob", "pynbodyext.calculate.MapJob") and isinstance(
             key, dict
         ):
+            from pynbodyext.calculate.bins.extensions import _query_literal
+
             parts = _query_literal(key)
             if (
                 len(parts) == 5
@@ -83,7 +81,8 @@ def _image_fields(images: Any) -> dict[str, Any]:
 
 
 def _visual(value: Any, recipe: dict[str, Any]) -> dict[str, Any] | None:
-    if isinstance(value, VolumeData):
+    product = getattr(type(value), "_visual_product", None)
+    if product == "volume":
         geometry = {"axes", "edges", "include_rightmost", "periodic"}
         fields = {name: _column(data) for name, data in value.items() if name not in geometry}
         return {
@@ -98,7 +97,7 @@ def _visual(value: Any, recipe: dict[str, Any]) -> dict[str, Any] | None:
             "periodic": bool(value.periodic),
             "include_rightmost": list(value.include_rightmost),
         }
-    if isinstance(value, VoronoiData):
+    if product == "voronoi":
         return {
             "kind": "volume",
             "geometry": "voronoi",
@@ -132,7 +131,7 @@ def _visual(value: Any, recipe: dict[str, Any]) -> dict[str, Any] | None:
                 is_snapshot=bool(value.is_snapshot),
             )
         return metadata
-    if isinstance(value, Observation):
+    if product == "observation":
         metadata = _image_fields(value.images or value.bands)
         metadata.update(
             kind="observation",

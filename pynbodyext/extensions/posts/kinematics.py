@@ -10,13 +10,13 @@ from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.calculate.bins._adapters.kinematics import moment_queries
-from pynbodyext.calculate.bins._measurements import _kinematics as kernel
 from pynbodyext.calculate.bins._projection import projection_geometry
 from pynbodyext.calculate.bins.arrays import BinsArray
 from pynbodyext.calculate.bins.extensions import BinQuery
 from pynbodyext.calculate.bins.kinematics import KinematicsResult
 from pynbodyext.calculate.nodes.post import Post
 from pynbodyext.calculate.store.codec import BinValue
+from pynbodyext.kernels import kinematics as kernel
 
 if TYPE_CHECKING:
     from pynbodyext.calculate.bins.archive import SavedBins

@@ -208,8 +208,6 @@ class CalculatorBase(
     #: module does not change any stored key.  ``None`` means the class path.
     #: Read from the class itself only: a subclass is a different calculator.
     signature_name: ClassVar[str | None] = None
-    #: Earlier names of this class, still resolved when an old payload is read.
-    signature_aliases: ClassVar[tuple[str, ...]] = ()
     #: Bump when what the calculator computes changes for the same parameters;
     #: the version is part of the signature, so stored results stop matching.
     #: Read from the class itself only, like :attr:`signature_name`.

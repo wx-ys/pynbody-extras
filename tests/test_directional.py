@@ -7,7 +7,7 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate import CalculatorBase
 from pynbodyext.calculate.store.base import ValueCodec
-from pynbodyext.properties.directional import DirectionalCGM
+from pynbodyext.properties import DirectionalCGM
 
 
 def particles(pos, temp, mass=None):

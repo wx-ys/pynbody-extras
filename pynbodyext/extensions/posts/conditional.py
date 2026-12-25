@@ -52,7 +52,7 @@ class Conditional(Post["SavedBins", dict[str, Any]], name="conditional"):
     and masses [1, 3, 5] Msol.
 
     >>> import numpy as np
-    >>> from pynbodyext.calculate.bins.conditional import Conditional
+    >>> from pynbodyext.calculate import Conditional
     >>> from pynbodyext.calculate import Bin1D
     >>> x = Bin1D("x", edges=[0, 1, 2])
     >>> grid = x(sim)

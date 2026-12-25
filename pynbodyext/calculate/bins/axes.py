@@ -149,10 +149,6 @@ class BinAxisAccessor:
             axis = self.find({alias})
         self._owner._set_axis_measure_type(axis.alias, type_name)
 
-    def set_axis_measure_type(self, alias: str, type_name: str | None) -> None:
-        """Backwards-compatible alias for :meth:`set_measure_type`."""
-        self.set_measure_type(alias, type_name)
-
     def __iter__(self):
         """Iterate over the axes in grid order."""
         return iter(self._axes)

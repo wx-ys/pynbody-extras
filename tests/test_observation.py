@@ -8,12 +8,15 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate import Bin1D, CalculatorBase, Pipeline
 from pynbodyext.calculate.store.base import ValueCodec
-from pynbodyext.properties import GasProjection, XRayBands, column_density_distribution, xray_band_table
-from pynbodyext.properties.observation import (
+from pynbodyext.properties import (
+    GasProjection,
+    XRayBands,
     XRayObservation,
     absorption_path,
+    column_density_distribution,
     observation_geometry,
     survey_volume,
+    xray_band_table,
     xray_observation,
 )
 

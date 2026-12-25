@@ -34,7 +34,6 @@ def snapshot(uri, mass=(2., 4.)):
 @PropertyBase.dataclass
 class RegisteredTotal(PropertyBase):
     signature_name = "jobtests.RegisteredTotal"
-    signature_aliases = ("jobtests.OldTotal",)
     extra: object = None
     calls = 0
 
@@ -44,8 +43,8 @@ class RegisteredTotal(PropertyBase):
 
 
 @PropertyBase.dataclass
-class AliasOnly(PropertyBase):
-    signature_aliases = ("jobtests.AliasOnly",)
+class RegisteredScale(PropertyBase):
+    signature_name = "jobtests.RegisteredScale"
     amount: float = 2.0
 
     def calculate(self, sim, params=None):
@@ -205,29 +204,31 @@ def test_constructor_created_nondefault_options_are_rejected(registry):
         orm.JobSpec(text, 1, "results")
 
 
-def test_registered_alias_and_loaded_enum_are_accepted():
+def test_job_accepts_current_enum_and_rejects_a_retired_name():
     original = RegisteredTotal(Choice.FIRST)
     sig = original.to_signature().as_dict(full=True)
-    sig["payload"]["class"] = "jobtests.OldTotal"
     spec = orm.JobSpec(json.dumps(sig), 1, "results")
     assert orm.JobSpec.from_json(spec.to_json()) == spec
+    sig["payload"]["class"] = "jobtests.OldTotal"
+    with pytest.raises(ValueError, match="registered"):
+        orm.JobSpec(json.dumps(sig), 1, "results")
 
 
 @pytest.mark.parametrize("nested", [False, True])
-def test_alias_only_class_roundtrips_and_executes_without_global_registration(env, nested):
-    calculator = Pipeline({"total": AliasOnly(3.0)}) if nested else AliasOnly(3.0)
+def test_job_requires_a_registered_name_for_each_calculator(env, nested):
+    calc = RegisteredScale(3.0)
+    calculator = Pipeline({"total": calc}) if nested else calc
     data = json.loads(calculator.to_signature().to_json(full=True))
     target = data["payload"]["outputs"][0]["value"] if nested else data["payload"]
-    canonical = target["class"]
-    assert canonical not in interfaces._SIGNATURE_TYPES
-    target["class"] = "jobtests.AliasOnly"
-    spec = orm.JobSpec(json.dumps(data), env[2].id, "results")
+    assert target["class"] == "jobtests.RegisteredScale"
+    spec = orm.JobSpec.from_calculator(calculator, env[2].id, store_name="results")
     restored = orm.JobSpec.from_json(spec.to_json())
     assert restored == spec
     assert restored.execute(env[1]).result.value == ({"total": 18.0} if nested else 18.0)
-    assert canonical not in interfaces._SIGNATURE_TYPES
+    target["class"] = "jobtests.AliasOnly"
     with pytest.raises(ValueError, match="registered"):
-        orm.JobSpec.from_calculator(calculator, env[2].id, store_name="results")
+        orm.JobSpec(json.dumps(data), env[2].id, "results")
+    assert "jobtests.AliasOnly" not in interfaces._SIGNATURE_TYPES
 
 
 def test_rebuilder_cannot_return_an_unvetted_registered_type(registry):
@@ -353,13 +354,15 @@ def test_parameter_drift_during_reconstruction_is_rejected(registry, kind):
         orm.JobSpec(sig.to_json(), 1, "results")
 
 
-def test_numeric_equivalence_and_nested_alias_preserve_recipe_identity():
+def test_numeric_equivalence_retains_identity_but_a_nested_rename_does_not():
     sig = Pipeline({"total": RegisteredTotal(2)}).to_signature().as_dict(full=True)
     child = sig["payload"]["outputs"][0]["value"]
-    child["class"] = "jobtests.OldTotal"
     child["init"]["extra"] = 2.0
     spec = orm.JobSpec(json.dumps(sig), 1, "results")
     assert orm.JobSpec.from_json(spec.to_json()) == spec
+    child["class"] = "jobtests.OldTotal"
+    with pytest.raises(ValueError, match="registered"):
+        orm.JobSpec(json.dumps(sig), 1, "results")
 
 
 @pytest.mark.parametrize("flag,value", [("stable", False), ("constructible", False), ("stable", "true"), ("constructible", 1)])

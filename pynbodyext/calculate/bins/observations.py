@@ -120,6 +120,8 @@ class Observation(Measurement):
     >>> assert np.isclose(column.units.ratio("Msol kpc^-2"), 1.) and observed.bands is None
     """
 
+    _visual_product = "observation"
+
     images: dict[str, ImageData]
     projections: tuple[_Projection, ...]
     geometry: str

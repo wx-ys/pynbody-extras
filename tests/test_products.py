@@ -9,15 +9,18 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate import Bin1D, CalculatorBase
 from pynbodyext.calculate.store.base import ValueCodec
-from pynbodyext.properties.columns import ColumnDensity
-from pynbodyext.properties.ppv import PPVCube, position_velocity, ppv_spectrum, write_ppv
-from pynbodyext.properties.products import (
+from pynbodyext.properties import (
+    ColumnDensity,
     PowerSpectrum,
+    PPVCube,
     iter_product_chunks,
+    position_velocity,
     power_spectrum,
+    ppv_spectrum,
     read_product,
     reduce_product,
     write_fits,
+    write_ppv,
     write_product,
 )
 
@@ -244,7 +247,7 @@ def test_invalid_chunks(field, tmp_path, bad):
 
 
 def test_deposit_metadata_and_cutout_ownership(tmp_path):
-    from pynbodyext.properties.fields import ParticleDeposit, sample_grid
+    from pynbodyext.properties import ParticleDeposit, sample_grid
 
     sim = pynbody.new(dm=3)
     sim["pos"].units = "kpc"
@@ -349,7 +352,7 @@ def test_fft_matches_independent_full_complex_sum_across_many_blocks():
 
 
 def test_local_ppv_spectra_are_sampled_on_spatial_axes_only(ppv, tmp_path):
-    from pynbodyext.properties.fields import sample_grid
+    from pynbodyext.properties import sample_grid
 
     path = tmp_path / "cube.h5"
     write_ppv(ppv, path)

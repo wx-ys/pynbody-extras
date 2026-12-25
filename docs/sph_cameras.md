@@ -66,7 +66,7 @@ For each ray the effective length of particle i is
 `L_i = (m_i / rho_i) integral W_i(s) ds`, using pynbody's normalized
 cubic spline with support radius 2h. The integral covers only the part of
 the kernel between the ray endpoints. The calculation uses the same
-piecewise Gaussian quadrature as [Sightline](../pynbodyext/properties/observing/sightlines.py).
+piecewise Gaussian quadrature as [Sightline](../pynbodyext/extensions/properties/sightlines.py).
 Overlapping contributions can sum to more than the camera depth.
 
 | Request | Meaning |

@@ -10,7 +10,7 @@ from pynbodyext.calculate import Bin1D, CalculatorBase
 from pynbodyext.calculate.store.base import InMemoryResultStore, ValueCodec
 from pynbodyext.filters import FamilyFilter
 from pynbodyext.plot.image import ImageData, resolve_type_hints
-from pynbodyext.properties.observables import GasProjection, gas_projection_image
+from pynbodyext.properties import GasProjection, gas_projection_image
 from pynbodyext.transforms import ShiftVelTo
 
 SIGMA = 6.6524587321e-25  # cm^2

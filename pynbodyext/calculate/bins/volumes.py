@@ -9,10 +9,11 @@ from typing import TYPE_CHECKING, Any, Generic, Protocol, TypeVar, cast
 import numpy as np
 from pynbody.array import SimArray
 
-from pynbodyext.calculate.interfaces import register_node_factory
+from pynbodyext.calculate.interfaces import _register_builtin_factory
 from pynbodyext.calculate.nodes.base import CalculatorBase  # noqa: TC001 - public annotations
 from pynbodyext.calculate.nodes.post import BoundPost, Post, PostNamespace
 from pynbodyext.calculate.store.measurements import Measurement
+from pynbodyext.kernels.values import _array, _unit
 from pynbodyext.util._type import UnitLike  # noqa: TC001 - public annotations
 from pynbodyext.util.arrays import grid_context, increasing_edges, lengths_in_kpc, physical_unit
 from pynbodyext.util.camera import Camera  # noqa: TC001 - public annotations
@@ -26,7 +27,6 @@ from ._adapters.volume_image import (
     project_volume,
 )
 from ._projection import _edges_kpc
-from ._values import _array, _unit
 from .voronoi import VoronoiData, _volume_backend  # noqa: TC001 - public annotations
 
 if TYPE_CHECKING:
@@ -46,47 +46,6 @@ def _field_type() -> type[Field3D]:
     from .arrays import Field3D
 
     return Field3D
-
-
-if TYPE_CHECKING:
-    from pynbodyext.extensions.volume_posts.projections import (
-        VolumeProjection as VolumeProjection,
-        VolumeSlice as VolumeSlice,
-    )
-    from pynbodyext.extensions.volume_posts.transforms import (
-        VolumeGradient as VolumeGradient,
-        VolumeSmooth as VolumeSmooth,
-    )
-
-# Historical imports and pickle GLOBAL references resolve through the same
-# registered classes as the typed accessors. New providers need no aliases.
-_LEGACY_POSTS = {
-    "VolumeSlice": "volume.slice",
-    "VolumeProjection": "volume.project",
-    "VolumeGradient": "volume.gradient",
-    "VolumeSmooth": "volume.smooth",
-}
-
-
-def __getattr__(name: str) -> Any:
-    if name == "ProjectionImage":
-        from pynbodyext._assembly import resolve_post
-
-        return resolve_post("value.projection_image")
-    if name == "_VolumeImage":
-        from pynbodyext._assembly import provider
-
-        return provider("volume_posts", "projections", name)
-    operation = _LEGACY_POSTS.get(name)
-    if operation is None:
-        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-    from pynbodyext._assembly import resolve_post
-
-    return resolve_post(operation)
-
-
-def __dir__() -> list[str]:
-    return sorted(globals().keys() | _LEGACY_POSTS)
 
 
 T_co = TypeVar("T_co", covariant=True)
@@ -139,6 +98,8 @@ class VolumeData(Measurement):
     >>> result = volume.observe(view(camera).integral(name="surface"))
     >>> assert np.isclose(result.image("surface").data[0, 0], 2 * 1 + 5 * 2)
     """
+
+    _visual_product = "volume"
 
     axes: tuple[str, ...]
     edges: tuple[SimArray, ...]
@@ -310,8 +271,8 @@ def _restore_multiband(pairs: tuple[tuple[str, ImageData], ...]) -> Any:
     return _volume_backend().MultibandImage(bands)
 
 
-register_node_factory("multiband_v1", _restore_multiband)
-register_node_factory("volume_type", lambda: VolumeData)
+_register_builtin_factory("multiband_v1", _restore_multiband)
+_register_builtin_factory("volume_type", lambda: VolumeData)
 
 
 @dataclass(frozen=True)
@@ -352,7 +313,7 @@ class VolumePost(Post[VolumeData, T], Generic[T], _host=True):
     and masses [1, 3, 5] Msol.
 
     >>> import numpy as np
-    >>> from pynbodyext.calculate.bins.volumes import VolumePost, VolumeSlice
+    >>> from pynbodyext.calculate import VolumePost, VolumeSlice
     >>> from pynbodyext.calculate import Bin1D
     >>> x = Bin1D("x", edges=[0, 1, 2])
     >>> y = Bin1D("y", edges=[0, 1])
@@ -485,7 +446,7 @@ class VolumeTransform(VolumePost[VolumeData]):
     and masses [1, 3, 5] Msol.
 
     >>> import numpy as np
-    >>> from pynbodyext.calculate.bins.volumes import VolumeTransform, VolumeGradient
+    >>> from pynbodyext.calculate import VolumeTransform, VolumeGradient
     >>> from pynbodyext.calculate import Bin1D
     >>> x = Bin1D("x", edges=[0, 1, 2])
     >>> y = Bin1D("y", edges=[0, 1])

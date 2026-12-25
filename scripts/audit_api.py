@@ -110,11 +110,8 @@ def source_index():
 
 
 def source_module(obj):
-    """Find the source owner even when the Python pickle name is a historical alias."""
-    if isinstance(obj, type) and (source := vars(obj).get("__source_module__")):
-        return source
-    name = getattr(obj, "__module__", None)
-    return getattr(sys.modules.get(name), "__name__", name)
+    """Identify the Python definition used by imports and records."""
+    return getattr(obj, "__module__", None)
 
 
 def member_records(obj, paths, nodes, seen):
@@ -158,27 +155,11 @@ def _local_definitions(module, source, objects, exports):
                 exports[key].add(key)
 
 
-def load_compatibility_modules(paths, nodes):
-    """Make historical Python identities available in both release passes."""
-    # Publish each historical route once under its actual owner, even in a
-    # source-only checkout without type stubs.
-    redirects = {
-        mod
-        for mod in paths
-        if any(isinstance(n, ast.ImportFrom) and n.module == "pynbodyext.util._module_aliases"
-               and any(a.name == "forward" for a in n.names) for n in nodes[mod].body)
-    }
-    for mod in sorted(redirects):
-        import_module(mod)
-    return redirects
-
-
 def audit():
     from pynbodyext.calculate.bins.science import _factories
 
     _factories()  # Include the lazily installed static methods.
     paths, nodes = source_index()
-    redirects = load_compatibility_modules(paths, nodes)
     exports: dict[str, set[str]] = defaultdict(set)
     objects: dict[str, Any] = {}
     rows: dict[str, dict[str, str]] = {}
@@ -202,12 +183,9 @@ def audit():
 
     for mod in paths:
         add(mod, "private" if "._" in mod else "source", "module", mod)
-        if mod in redirects or "._" in mod:
+        if "._" in mod:
             continue
         module = import_module(mod)
-        if module.__name__ != mod:
-            # Flat import shims have no declarations of their own.
-            continue
         names = ROOT_NAMES if mod == "pynbodyext" else tuple(vars(module).get("__all__", ()))
         for name in names:
             obj = getattr(module, name)
@@ -224,32 +202,7 @@ def audit():
                 add(key, "export", "type-alias" if get_origin(obj) or inspect.isclass(obj) else "value", mod)
                 continue
             exports[key].add(route)
-            # Keep the original typed import route alongside its new domain path.
-            if legacy := vars(module).get("__legacy_module__"):
-                exports[key].add(f"{legacy}.{name}")
         _local_definitions(module, nodes[mod], objects, exports)
-        # Explicit re-exports outside __all__ retain their original bookmarks.
-        if mod.startswith("pynbodyext.properties."):
-            for node in nodes[mod].body:
-                if not isinstance(node, ast.ImportFrom) or not (node.module or "").startswith("pynbodyext.extensions."):
-                    continue
-                for alias in node.names:
-                    if alias.name.startswith("_") or alias.asname != alias.name or alias.name in names:
-                        continue
-                    obj = getattr(module, alias.name)
-                    if inspect.isfunction(obj):
-                        key = f"{source_module(obj)}.{obj.__qualname__}"
-                        objects[key] = obj
-        # Some historical bin helpers now share a registration-free numerical
-        # implementation. Include the definitions visible through a public module.
-        if mod.startswith("pynbodyext.calculate.bins."):
-            for name, obj in vars(module).items():
-                if name.startswith("_") or not inspect.isfunction(obj):
-                    continue
-                owner = source_module(obj)
-                key = f"{owner}.{obj.__qualname__}"
-                if owner == f"pynbodyext.calculate.bins._measurements._{mod.rpartition('.')[2]}" and key in nodes:
-                    objects[key] = obj
 
     for mod in paths.keys() & exports.keys():
         add(mod, "export", "module", mod)

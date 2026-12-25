@@ -49,7 +49,6 @@ from pynbodyext.imaging.volume import (
     TransferFunction,
     VoronoiVolume,
 )
-from pynbodyext.properties import VoronoiMeasurement
 from pynbodyext.util.camera import _check_mask, _coordinates
 
 from .leaves import LeafVolume
@@ -365,6 +364,8 @@ class Scene:
         """Measure a gas selection with explicit periods and defer spatial indexing."""
         if not isinstance(self.source, SimSnap):
             raise TypeError("Measuring Voronoi generators requires a live gas selection.")
+        from pynbodyext.extensions.properties.voronoi import VoronoiMeasurement
+
         return Scene(VoronoiMeasurement(fields, boxsize=boxsize)(self.source))
 
     def sph(self, fields: Sequence[str] = ("rho",), *, smooth: str = "smooth") -> Scene:
@@ -432,8 +433,11 @@ class Scene:
         if isinstance(self.source, VoronoiData):
             options.setdefault("field", "rho")
         source = self._backend.gas if isinstance(self._backend, JointScene) else self._backend
-        if not isinstance(source, (VolumeData, VolumePlan, VoronoiMeasurement, VoronoiVolume, LeafVolume, _SPHVolume)):
-            raise TypeError("Projection requires a Cartesian volume, leaf grid, SPH or Voronoi source.")
+        if not isinstance(source, (VolumeData, VolumePlan, VoronoiVolume, LeafVolume, _SPHVolume)):
+            from pynbodyext.extensions.properties.voronoi import VoronoiMeasurement
+
+            if not isinstance(source, VoronoiMeasurement):
+                raise TypeError("Projection requires a Cartesian volume, leaf grid, SPH or Voronoi source.")
         return source.project(camera, **options)
 
     @overload

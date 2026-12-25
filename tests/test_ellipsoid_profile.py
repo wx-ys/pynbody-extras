@@ -8,8 +8,7 @@ from pynbody.units import UnitsException
 
 from pynbodyext.calculate import Bin1D, CalculatorBase, InMemoryResultStore, Pipeline
 from pynbodyext.filters import FamilyFilter
-from pynbodyext.properties import AngMomVec
-from pynbodyext.properties.shape import EllipsoidProfile, KappaCo
+from pynbodyext.properties import AngMomVec, EllipsoidProfile, KappaCo
 from pynbodyext.transforms import ShiftVelTo
 
 

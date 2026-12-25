@@ -60,7 +60,6 @@ __all__ = ["SAMPLE_SCHEMA", "SampleRow", "SampleTable"]
 #: Discriminator of the sample table's JSON file format.
 SAMPLE_SCHEMA = "pynbodyext.sample.table/v2"
 
-_LEGACY_SAMPLE_SCHEMA = "pynbodyext.sample.table/v1"
 
 _ERROR_POLICIES = ("raise", "record")
 
@@ -550,12 +549,12 @@ class SampleTable(InfoView):
         Column calculators are rebuilt on first use.
         """
         schema = data.get("schema")
-        if schema not in (SAMPLE_SCHEMA, _LEGACY_SAMPLE_SCHEMA):
+        if schema != SAMPLE_SCHEMA:
             raise ValueError(f"unsupported sample table schema: {data.get('schema')!r}")
         codec = codec or ValueCodec()
         table = cls(
             store=store,
-            store_name=data.get("store_name") if schema == SAMPLE_SCHEMA else None,
+            store_name=data.get("store_name"),
             sim_identity=sim_identity,
             catalog=SignatureCatalog.from_dict(data["catalog"]),
         )
@@ -568,7 +567,7 @@ class SampleTable(InfoView):
             identity_key = sim_identity_key(identity)
             values = {label: codec.decode(value) for label, value in item["values"].items()}
             refs = {}
-            for label, text in (item.get("refs", {}) if schema == SAMPLE_SCHEMA else {}).items():
+            for label, text in item.get("refs", {}).items():
                 ref = RecordRef.from_json(text)
                 if (
                     ref.version_id is None

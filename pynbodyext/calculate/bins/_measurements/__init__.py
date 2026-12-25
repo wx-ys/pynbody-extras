@@ -1,1 +1,1 @@
-"""Scientific kernels shared by bin queries and particle measurements."""
+"""Live measurements over particle selections and bin membership."""

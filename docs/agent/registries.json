@@ -2489,7 +2489,7 @@
       "defaults": {},
       "has_condition": true,
       "hidden": false,
-      "module": "pynbodyext.extensions.bin_derived.legacy",
+      "module": "pynbodyext.extensions.bin_derived.particle_fields",
       "ndim": null,
       "particles": [],
       "requires": [
@@ -4922,7 +4922,7 @@
       "defaults": {},
       "has_condition": false,
       "hidden": false,
-      "module": "pynbodyext.extensions.bin_derived.legacy",
+      "module": "pynbodyext.extensions.bin_derived.particle_fields",
       "ndim": 1,
       "particles": [],
       "requires": [],

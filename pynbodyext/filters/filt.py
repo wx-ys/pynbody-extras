@@ -20,7 +20,10 @@ from pynbody.filt import (
 from pynbody.snapshot import SimSnap
 from pynbody.units import UnitBase
 
-from pynbodyext.calculate import CalcRuntime, FilterBase, FilterResult, Param
+from pynbodyext.calculate.nodes.filters import FilterBase
+from pynbodyext.calculate.params.fields import Param
+from pynbodyext.calculate.runtime.input import FilterResult
+from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.util.arrays import scalar_in_units
 
 __all__ = [

@@ -8,7 +8,7 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate import CalculatorBase
 from pynbodyext.calculate.store.base import ValueCodec
-from pynbodyext.properties.chemistry import ChemicalEvolution
+from pynbodyext.properties import ChemicalEvolution
 
 
 @pytest.fixture

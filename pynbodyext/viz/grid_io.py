@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from pynbodyext.calculate.store import ExternalFileRef
 from pynbodyext.imaging.volume._mesh_grid import _positive
-from pynbodyext.properties._field_blocks import write_field_blocks
+from pynbodyext.products._field_blocks import write_field_blocks
 
 from . import scenes
 

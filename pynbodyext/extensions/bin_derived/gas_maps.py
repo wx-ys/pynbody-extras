@@ -16,6 +16,7 @@ from pynbodyext.calculate.bins.arrays import BinsArray
 from pynbodyext.calculate.bins.extensions import BinQuery, _request, derived
 from pynbodyext.calculate.bins.registries import DEFAULT_REGISTRY
 from pynbodyext.calculate.bins.science import query_factory
+from pynbodyext.kernels.gas import temperature_cuts
 from pynbodyext.util.arrays import scalar_in_units
 
 if TYPE_CHECKING:
@@ -260,7 +261,7 @@ class _Species:
             _require_field(self.number_field)
         if self.atomic_mass is not None and self.atomic_mass <= 0:
             raise ValueError("atomic_mass must be positive.")
-        _maps.temperature_cuts(self.temperature_cuts)
+        temperature_cuts(self.temperature_cuts)
 
 
 @query_factory

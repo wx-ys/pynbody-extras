@@ -3,16 +3,14 @@
 from __future__ import annotations
 
 from collections.abc import Mapping  # noqa: TC003 - public annotation
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import numpy as np  # noqa: TC002 - public annotations
 from pynbody.array import SimArray  # noqa: TC002 - public annotations
 
-from pynbodyext._assembly import resolve_post
-from pynbodyext.calculate.bins._groups import query_aliases
+from pynbodyext.kernels import coverage
 
 from . import _projection
-from ._measurements import _gas_maps as _maps
 from .arrays import Field2D
 
 
@@ -56,7 +54,7 @@ def covering_fraction(
     See Also
     --------
     ColumnDensity : Project a species into a column map.
-    pynbodyext.calculate.bins.gas_maps.ColumnCoverage : Attach coverage to a field plan.
+    pynbodyext.calculate.ColumnCoverage : Attach coverage to a field plan.
 
     Notes
     -----
@@ -80,31 +78,6 @@ def covering_fraction(
     if isinstance(result, Field2D):
         grid = result._require_grid("covering_fraction")
         result = {**_projection.projection_geometry(grid), "column_density": result}
-    return _maps.covering_fraction(
+    return coverage.covering_fraction(
         result, threshold, radial_edges, mask=mask, pa_deg=pa_deg, half_angle_deg=half_angle_deg
     )
-
-
-if TYPE_CHECKING:
-    from pynbodyext.extensions.bin_derived.gas_maps import (
-        ColumnDensityQueries as ColumnDensityQueries,
-        GasProjectionQueries as GasProjectionQueries,
-        column_density as column_density,
-        gas_projection as gas_projection,
-        register as register,
-    )
-    from pynbodyext.extensions.field_posts.coverage import ColumnCoverage as ColumnCoverage
-
-_lookup, _entries = query_aliases(
-    globals(), "gas_maps", ("GasProjectionQueries", "ColumnDensityQueries", "gas_projection", "column_density")
-)
-
-
-def __getattr__(name: str) -> Any:
-    if name == "ColumnCoverage":
-        return resolve_post("field.covering_fraction")
-    return _lookup(name)
-
-
-def __dir__() -> list[str]:
-    return sorted([*_entries(), "ColumnCoverage"])

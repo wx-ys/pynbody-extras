@@ -343,11 +343,14 @@ class ImageData:
 
     def __getattr__(self, name: str) -> ImageDataView:
         """Resolve a registered capability view, e.g. ``image.tessellation``."""
-        if name == "post" and name not in OPERATIONS:
+        view = OPERATIONS.get(name)
+        if name == "post" and (view is None or getattr(view, "_builtin_post", False)):
             from pynbodyext import _assembly
 
+            # Module registration can precede a failed import. Confirm its
+            # completion before using a built-in view or a replacement on retry.
             _assembly.ensure_image_view()
-        view = OPERATIONS.get(name)
+            view = OPERATIONS.get(name)
         if view is not None:
             return view(self)
         raise AttributeError(f"{type(self).__name__!r} object has no attribute {name!r}")

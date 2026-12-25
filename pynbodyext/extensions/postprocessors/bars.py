@@ -3,10 +3,10 @@
 from collections.abc import Mapping
 from typing import Any
 
-from pynbodyext.calculate.bins._measurements._bars import _thresholds, bar_structure
 from pynbodyext.calculate.nodes.base import CalculatorBase  # noqa: F401 - inherited source annotation
 from pynbodyext.calculate.nodes.postprocessors import PostprocessorBase
 from pynbodyext.calculate.params.fields import Param  # noqa: F401 - inherited source annotation
+from pynbodyext.kernels.bars import _thresholds, bar_structure
 
 __all__ = ["BarStructure"]
 

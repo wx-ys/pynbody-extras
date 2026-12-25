@@ -8,7 +8,7 @@ from pynbodyext.calculate.nodes.base import CalculatorBase  # noqa: F401 - inher
 from pynbodyext.calculate.nodes.postprocessors import PostprocessorBase
 from pynbodyext.calculate.params.fields import Param  # noqa: F401 - inherited source annotation
 from pynbodyext.extensions._shared.contracts import is_measurement
-from pynbodyext.extensions._shared.species import _check_name
+from pynbodyext.extensions._shared.species import _check_name, provides
 
 __all__ = ["GasSpeciesField"]
 
@@ -58,7 +58,7 @@ class GasSpeciesField(PostprocessorBase[SimArray]):
 
     def __post_init__(self) -> None:
         _check_name(self.name)
-        if not is_measurement(self.source, "GasSpecies") or not self.source._provides(self.name):
+        if not is_measurement(self.source, "GasSpecies") or not provides(self.source, self.name):
             raise ValueError(f"GasSpecies does not provide {self.name!r}.")
 
     def process(self, value: Any) -> SimArray:

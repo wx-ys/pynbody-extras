@@ -140,12 +140,12 @@ at the repository root. The test links open the corresponding pytest modules.
 
 ### Scientific source layout
 
-Use the [measurement map](../../pynbodyext/properties/AGENTS.md) for catalogue, history,
-structure, gas, stellar, observing and spatial work. The [bin map](../../pynbodyext/calculate/bins/AGENTS.md)
-separates projection geometry, SPH execution and scientific kernels. Interactive controls
-live in [viz/interactive](../../pynbodyext/viz/interactive/). Grid export hands blocks to
-the [field writer](../../pynbodyext/properties/_field_blocks.py). [ADR-061](../adr/0061-scientific-source-layout.md)
-describes how existing Python and storage identities survive these moves.
+[Host extensions](../../pynbodyext/extensions/AGENTS.md) declare operations and share input
+checks. [Numerical kernels](../../pynbodyext/kernels/README.md) receive values without
+importing a calculator. [Products](../../pynbodyext/products/README.md) handle file layouts.
+[Analysis](../../pynbodyext/analysis/README.md) combines histories and measured values.
+[Properties](../../pynbodyext/properties/README.md) exposes selected names on demand.
+[ADR-067](../adr/0067-framework-boundaries.md) specifies the current import and recipe contract.
 
 ## State lifetime
 

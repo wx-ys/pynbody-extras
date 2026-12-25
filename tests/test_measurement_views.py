@@ -9,7 +9,7 @@ from pynbody.array import SimArray
 from pynbodyext.calculate import Bin1D
 from pynbodyext.calculate.bins._measurements import _deposition
 from pynbodyext.calculate.bins.arrays import BinsArray
-from pynbodyext.extensions._shared import grid_rays
+from pynbodyext.kernels import grid_rays
 from pynbodyext.properties import ParticleDeposit, PPVCube
 
 

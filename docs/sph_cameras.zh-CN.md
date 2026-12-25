@@ -56,7 +56,7 @@ np.testing.assert_allclose(scene.project(cam).data, obs.image("column").data)
 
 对每条射线，粒子 i 的有效长度为 `L_i = (m_i / rho_i) integral W_i(s) ds`。
 这里使用 pynbody 的归一化三次样条核，支撑半径为 2h。只对落在射线两端点之间的核段积分，
-采用与 [Sightline](../pynbodyext/properties/observing/sightlines.py) 相同的分段高斯求积。
+采用与 [Sightline](../pynbodyext/extensions/properties/sightlines.py) 相同的分段高斯求积。
 各核可能重叠，因此有效长度之和可以超过相机深度。
 
 | 请求 | 含义 |

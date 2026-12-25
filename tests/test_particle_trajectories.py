@@ -11,8 +11,7 @@ from pynbodyext import Database, StudyTable
 from pynbodyext.calculate import CalculatorBase, Pipeline
 from pynbodyext.calculate.store import InMemoryResultStore
 from pynbodyext.filters import FamilyFilter
-from pynbodyext.properties import ParamSum
-from pynbodyext.properties.trajectories import ParticleSample, particle_trajectories
+from pynbodyext.properties import ParamSum, ParticleSample, particle_trajectories
 from pynbodyext.transforms import ShiftPosTo
 
 

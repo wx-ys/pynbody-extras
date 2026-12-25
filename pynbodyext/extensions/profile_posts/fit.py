@@ -8,8 +8,8 @@ import numpy as np
 from pynbody import units
 from pynbody.array import SimArray
 
-from pynbodyext.calculate.bins._values import linear_fit
 from pynbodyext.calculate.bins.profiles import FitResult, ProfileData, ProfilePost
+from pynbodyext.kernels.fitting import linear_fit
 from pynbodyext.util.arrays import physical_quantity
 
 

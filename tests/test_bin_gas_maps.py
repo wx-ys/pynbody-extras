@@ -6,9 +6,9 @@ import pytest
 from pynbody import units
 from pynbody.array import SimArray
 
-from pynbodyext.calculate import Bin1D, CalculatorBase
+from pynbodyext.calculate import Bin1D, CalculatorBase, ColumnCoverage
 from pynbodyext.calculate.bins._measurements import _gas_maps
-from pynbodyext.calculate.bins import gas_maps
+from pynbodyext.extensions.bin_derived import gas_maps
 from pynbodyext.calculate.store.base import ValueCodec
 from pynbodyext.properties import ColumnDensity, CoveringFraction, GasProjection, covering_fraction
 
@@ -108,7 +108,7 @@ def test_coverage_live_detached_and_replayed_with_bin_order_mask(cloud):
     values = field(gas)
     mask = np.array([[True, False, False], [True, False, False]])
     args = ("2 cm^-2", ["0 cm", "4 cm", "5 cm"])
-    op = gas_maps.ColumnCoverage(*args, mask=mask)
+    op = ColumnCoverage(*args, mask=mask)
     bound = op(field)
     expected = covering_fraction(ColumnDensity(xy, "ion")(gas), *args, mask=mask)
     replay = CalculatorBase.from_key(bound.signature_key)
@@ -135,7 +135,7 @@ def test_coverage_uses_physical_area_after_archive(cloud):
     xy = grid()
     query = xy.queries.column_density("ion").column_density
     archived = portable(xy.with_active([query])(cloud.gas))
-    result = gas_maps.ColumnCoverage(0, [0, 10]).apply(archived[query])
+    result = ColumnCoverage(0, [0, 10]).apply(archived[query])
     np.testing.assert_allclose(result["valid_area"].in_units("kpc^2"), [60])
 
 

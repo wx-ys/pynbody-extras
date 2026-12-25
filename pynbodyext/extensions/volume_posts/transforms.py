@@ -45,7 +45,7 @@ class VolumeSmooth(VolumeTransform, name="smooth"):
     and masses [1, 3, 5] Msol.
 
     >>> import numpy as np
-    >>> from pynbodyext.calculate.bins.volumes import VolumeSmooth
+    >>> from pynbodyext.calculate import VolumeSmooth
     >>> from pynbodyext.calculate import Bin1D
     >>> x = Bin1D("x", edges=[0, 1, 2])
     >>> y = Bin1D("y", edges=[0, 1])
@@ -107,7 +107,7 @@ class VolumeGradient(VolumeTransform, name="gradient"):
     and masses [1, 3, 5] Msol.
 
     >>> import numpy as np
-    >>> from pynbodyext.calculate.bins.volumes import VolumeGradient
+    >>> from pynbodyext.calculate import VolumeGradient
     >>> from pynbodyext.calculate import Bin1D
     >>> x = Bin1D("x", edges=[0, 1, 2])
     >>> y = Bin1D("y", edges=[0, 1])

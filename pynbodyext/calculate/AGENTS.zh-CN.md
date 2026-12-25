@@ -24,5 +24,5 @@ interfaces ← display ← params ← diagnostics ← result ← store ← runti
 ## 命名与回放
 
 在 [`__init__.py`](__init__.py) 核对公开名称。把配方标签与 `signature_name` 分开处理。
-重命名类时检查显式持久化名称、别名和[配方校验](nodes/recipes.py)。
+重命名类时检查显式持久化名称和[配方校验](nodes/recipes.py)。
 同样的参数若会产生不同物理量，请同步更新 `signature_version`。

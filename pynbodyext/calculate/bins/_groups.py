@@ -18,31 +18,6 @@ if TYPE_CHECKING:
 T = TypeVar("T")
 
 
-def query_aliases(
-    namespace: dict[str, Any], module: str, names: tuple[str, ...]
-) -> tuple[Callable[[str], Any], Callable[[], list[str]]]:
-    """Retain historical imports without loading a provider while importing a kernel."""
-
-    def register() -> None:
-        from pynbodyext._assembly import ensure
-
-        ensure("bin_derived")
-
-    def lookup(name: str) -> Any:
-        if name == "register":
-            return register
-        if name not in names:
-            raise AttributeError(f"module {namespace['__name__']!r} has no attribute {name!r}")
-        from pynbodyext._assembly import provider
-
-        return provider("bin_derived", module, name)
-
-    def entries() -> list[str]:
-        return sorted(namespace.keys() | set(names) | {"register"})
-
-    return lookup, entries
-
-
 def register_columns(
     names: Mapping[str, str],
     options: type[Any],

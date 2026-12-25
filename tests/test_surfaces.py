@@ -8,10 +8,10 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate import Bin1D, CalculatorBase, Pipeline
 from pynbodyext.calculate.store.base import ValueCodec
-from pynbodyext.properties import ParticleClumps
-from pynbodyext.properties.surfaces import (
+from pynbodyext.properties import (
     GridClumps,
     IsoSurface,
+    ParticleClumps,
     SurfaceFlux,
     clump_tree,
     grid_clumps,
@@ -142,7 +142,7 @@ def test_two_peaks_link_across_thresholds_and_tree_reuses_particle_groups():
 
 
 def test_pipeline_with_shared_deposition_and_portable_geometry():
-    from pynbodyext.properties.fields import ParticleDeposit
+    from pynbodyext.properties import ParticleDeposit
 
     sim = pynbody.new(gas=8)
     sim["pos"].units, sim["mass"].units, sim["vel"].units = "kpc", "Msol", "kpc yr^-1"

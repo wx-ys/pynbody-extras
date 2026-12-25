@@ -7,8 +7,7 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate import CalculatorBase, Pipeline
 from pynbodyext.calculate.store.base import ValueCodec
-from pynbodyext.properties.directional import DirectionalCGM
-from pynbodyext.properties.shocks import DirectionalShocks, ShockDiagnostics, shock_jumps
+from pynbodyext.properties import DirectionalCGM, DirectionalShocks, ShockDiagnostics, shock_jumps
 
 
 def states():

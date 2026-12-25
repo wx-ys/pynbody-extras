@@ -10,7 +10,7 @@ in ``_pynbody_render``.
   block; the blocks of all particles are expanded into flat arrays at once
   (``np.repeat`` plus a mixed-radix decomposition) instead of in a Python loop, and
   nothing is ordered — the caller reduces with a per-entry cell index.
-- :func:`kernel_weights` — pynbody's kernel lookup, i.e. the weight of one pair,
+- :func:`pynbodyext.kernels.grids.kernel_weights` — pynbody's kernel lookup, i.e. the weight of one pair,
   indexed exactly as pynbody's own renderer indexes it.
 - :func:`pairs_for_slab` — the entry point the render calls once per slab: it picks
   the compiled engine (``cpp/image/scatter.cpp`` through ``pynbodyext._native``)
@@ -30,6 +30,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
+from pynbodyext.kernels.grids import kernel_weights
 from pynbodyext.util.deps import _native_symbol
 
 if TYPE_CHECKING:
@@ -39,7 +40,8 @@ if TYPE_CHECKING:
 
     from .geometry import SlabGrid
 
-__all__ = ["kernel_table", "kernel_weights", "native_pair_builder", "pairs_for_slab", "scale_pairs", "scatter_pairs"]
+
+__all__ = ["kernel_table", "native_pair_builder", "pairs_for_slab", "scale_pairs", "scatter_pairs"]
 
 # Independent per-operation budgets. The output maps, source arrays and
 # fallback pair buffers are outside these scratch limits.
@@ -88,7 +90,7 @@ def pairs_for_slab(
     kernel lookup — the ``result[...] += ...`` loop of its renderer, writing
     pair records instead of sums — and is roughly an order of magnitude faster;
     the NumPy fallback keeps the layer working without the optional extension and
-    weighs the pairs with the same lookup in :func:`kernel_weights`.
+    weighs the pairs with the same lookup in :func:`pynbodyext.kernels.grids.kernel_weights`.
     """
     builder = native_pair_builder()
     if builder is not None:
@@ -327,22 +329,3 @@ def kernel_table(kernel: Any) -> np.ndarray:
     Python side: the C loop indexes the same numbers pynbody's renderer indexes.
     """
     return np.asarray(kernel.get_samples())
-
-
-def kernel_weights(distance: np.ndarray, smoothing: np.ndarray, kernel: Any) -> np.ndarray:
-    r"""``W(distance, h)`` for a grid of separations and a matching grid of ``h``.
-
-    The kernel is indexed exactly as pynbody's renderer indexes it — its own
-    lookup table, ``index = len(table) * d²/(2h)²``, zero beyond — so a quantile
-    weighs its neighbours with the very weights the kernel sums use, whether the
-    kernel is three-dimensional or the projected one.  (The C kernel in
-    ``cpp/image/scatter.cpp`` does this same indexing.)
-    """
-    # pynbody caches the sample table per kernel and *not* per dtype, and its C
-    # renderer asks for it as float32 — so ask for the same thing it will, or a
-    # later kernel sum trips over a float64 table.
-    samples = np.asarray(kernel.get_samples(), dtype=float)
-    index = ((distance / smoothing) ** 2 / 4.0 * len(samples)).astype(np.intp)
-    inside = index < len(samples)
-    table = samples[np.clip(index, 0, len(samples) - 1)]
-    return np.where(inside, table, 0.0) / smoothing ** int(getattr(kernel, "h_power", 3))

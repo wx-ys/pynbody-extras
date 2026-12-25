@@ -6,7 +6,7 @@ import pytest
 from pynbody.array import SimArray
 from pynbody.units import UnitsException
 
-from pynbodyext.properties._gas import gas_scalar, gas_volume
+from pynbodyext.util._particle_fields import gas_scalar, gas_volume
 
 
 def test_volume_uses_physical_units_on_repeated_indices():

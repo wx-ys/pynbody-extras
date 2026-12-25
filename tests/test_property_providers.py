@@ -29,7 +29,7 @@ from import_graph import runtime_importers
         ("postprocessors", "clumps", "ImageClumps"),
     ],
 )
-def test_historical_calculators_are_the_discovered_implementations(group, module, names):
+def test_curated_calculators_are_the_declared_implementations(group, module, names):
     from pynbodyext import properties
     from pynbodyext.calculate.interfaces import registered_signature_type
 
@@ -77,7 +77,7 @@ import pynbodyext.extensions.postprocessors as reductions
 particles.__path__.append(sys.argv[1])
 reductions.__path__.append(sys.argv[1])
 from pynbodyext.properties import InertiaTensor, PrincipalAxes
-from pynbodyext.properties.inertia import InertiaTensor as original
+from pynbodyext.extensions.properties.inertia import InertiaTensor as original
 assert InertiaTensor is original
 assert PrincipalAxes(source=InertiaTensor()).source.__class__ is original
 assert not any(name.endswith('.broken') for name in sys.modules)
@@ -144,12 +144,16 @@ def test_property_implementations_do_not_import_sibling_providers():
         modules = [name for name in graph if name.startswith(prefix)]
         assert modules
         for name in modules:
-            assert not any(dep.startswith(("pynbodyext.properties", "pynbodyext.extensions.")) for dep in graph[name] if not dep.startswith("pynbodyext.extensions._shared"))
+            assert not any(
+                dep.startswith(("pynbodyext.properties", "pynbodyext.extensions."))
+                for dep in graph[name]
+                if not dep.startswith("pynbodyext.extensions._shared")
+            )
             assert "pynbodyext.calculate" not in graph[name]
     chunks = graph["pynbodyext.extensions.properties.particle_chunks"]
-    assert "pynbodyext.properties.gas.star_formation" not in chunks
-    assert "pynbodyext.properties.products" not in chunks
-    assert "pynbodyext.properties.fields" not in chunks
+    assert "pynbodyext.extensions.properties.star_formation" not in chunks
+    assert "pynbodyext.products.grid" not in chunks
+    assert "pynbodyext.extensions.properties.fields" not in chunks
     assert "pynbodyext.calculate.bins._membership" in chunks
     assert "pynbodyext.calculate.bins._membership" in graph["pynbodyext.calculate.bins.executor"]
 

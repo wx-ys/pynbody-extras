@@ -11,7 +11,7 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate import Bin1D, CalculatorBase
 from pynbodyext.calculate.store.base import ValueCodec
-from pynbodyext.properties.ppv import PPVCube, position_velocity, ppv_spectrum, write_ppv
+from pynbodyext.properties import PPVCube, position_velocity, ppv_spectrum, write_ppv
 
 
 @pytest.fixture

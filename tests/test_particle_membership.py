@@ -8,7 +8,7 @@ import pynbody
 import pytest
 from pynbody.array import SimArray
 
-from pynbodyext.properties.membership import map_tracer_parents, particle_membership, zoom_contamination
+from pynbodyext.properties import map_tracer_parents, particle_membership, zoom_contamination
 
 
 def sample(rows, **changes):

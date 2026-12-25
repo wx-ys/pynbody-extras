@@ -8,8 +8,14 @@ from pynbody.halo.number_array import HaloNumberCatalogue
 from test_database import write_snapshot
 
 from pynbodyext import Database, StudyTable
-from pynbodyext.properties import CenPos, ParamSum, ParticleSample, particle_trajectories
-from pynbodyext.properties.assembly import assembly_history, first_infall
+from pynbodyext.properties import (
+    CenPos,
+    ParamSum,
+    ParticleSample,
+    assembly_history,
+    first_infall,
+    particle_trajectories,
+)
 
 TIMES = {1: 0.1, 2: 0.35, 3: 0.8, 4: 0.9, 5: 1.1}
 

@@ -112,7 +112,7 @@ from pynbody.snapshot import SimSnap
 from pynbody.transformation import Transformation
 
 from pynbodyext.calculate.display import display_value
-from pynbodyext.calculate.interfaces import register_node_factory
+from pynbodyext.calculate.interfaces import _register_builtin_factory
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.result.enums import (
     BuiltinKinds,
@@ -461,7 +461,7 @@ class TransformChain(TransformBase[tuple[TransformStep, ...]]):
     >>> assert chain.declared_dependencies() == [centre, rest]
     """
 
-    signature_name = "pynbodyext.core.calculate.TransformChain"
+    signature_name = "pynbodyext.calculate.TransformChain"
 
     def __init__(self, *transforms: TransformBase[Any], name: str | None = None) -> None:
         if not transforms:
@@ -608,7 +608,7 @@ class TransformPlan(TransformChain):
     >>> assert len(plan.transforms) == 1 and len(both.transforms) == 2
     """
 
-    signature_name = "pynbodyext.core.calculate.TransformPlan"
+    signature_name = "pynbodyext.calculate.TransformPlan"
 
 
 def chain_transforms(*transforms: TransformBase[Any]) -> TransformBase[Any]:
@@ -650,4 +650,4 @@ def chain_transforms(*transforms: TransformBase[Any]) -> TransformBase[Any]:
 
 # ``runtime.scopes`` builds a chain without importing this layer; see
 # ``pynbodyext.calculate.interfaces``.
-register_node_factory("chain_transforms", chain_transforms)
+_register_builtin_factory("chain_transforms", chain_transforms)

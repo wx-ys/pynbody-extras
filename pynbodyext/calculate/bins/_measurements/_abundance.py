@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from pynbody.array import SimArray
 
-from pynbodyext.calculate.bins._values import linear_fit
+from pynbodyext.kernels.abundance import _ATOMIC_MASSES, _pair
 from pynbodyext.util._particle_fields import gas_scalar, scalar_weights
 
 from ._radial import _radial_groups
@@ -18,30 +18,6 @@ if TYPE_CHECKING:
     from pynbody.snapshot import SimSnap
 
     from pynbodyext.calculate.bins.result import BinNDResult
-
-
-# Adopted relative atomic masses. For other element fields or a different
-# abundance scale pass both masses explicitly as part of the recipe.
-_ATOMIC_MASSES = {
-    "H": 1.008,
-    "He": 4.003,
-    "C": 12.011,
-    "N": 14.007,
-    "O": 15.999,
-    "Ne": 20.180,
-    "Mg": 24.305,
-    "Si": 28.085,
-    "S": 32.06,
-    "Ca": 40.078,
-    "Fe": 55.845,
-}
-
-
-def _pair(values: Any, name: str) -> tuple[float, float]:
-    pair = np.asarray(values)
-    if pair.shape != (2,) or pair.dtype.kind not in "iuf" or not np.isfinite(pair).all():
-        raise ValueError(f"{name} must contain two finite real values.")
-    return float(pair[0]), float(pair[1])
 
 
 def _count(sim: SimSnap, bins: BinNDResult | None) -> np.ndarray:
@@ -79,27 +55,6 @@ def _source_budget(
     if np.any(accounted - x > tolerance):
         raise ValueError("Combined source_fields exceed the numerator element fraction on a particle.")
     return source_mass
-
-
-def gradient(
-    lower: np.ndarray, upper: np.ndarray, logarithm: np.ndarray, fit_range: tuple[float, float] | None
-) -> dict[str, Any]:
-    """Unweighted slope of the logarithmic abundance at physical midpoints in kpc."""
-    result: dict[str, Any] = {}
-    radius = (np.asarray(lower, dtype=float) + np.asarray(upper, dtype=float)) / 2
-    use = np.isfinite(logarithm)
-    if fit_range is not None:
-        use &= (radius >= fit_range[0]) & (radius <= fit_range[1])
-    result["fit_count"] = int(use.sum())
-    result["gradient_dex_per_kpc"], _ = linear_fit(radius[use], logarithm[use])
-    return result
-
-
-def validate_fit_range(bounds: tuple[float, float] | None) -> None:
-    if bounds is not None:
-        low, high = _pair(bounds, "fit_range_kpc")
-        if not 0 <= low < high:
-            raise ValueError("fit_range_kpc requires bins and increasing nonnegative bounds.")
 
 
 def validate(settings: Any) -> None:

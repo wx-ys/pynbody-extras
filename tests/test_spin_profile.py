@@ -11,8 +11,7 @@ from pynbody.units import Unit
 from pynbodyext.calculate import Bin1D, CalculatorBase, Pipeline
 from pynbodyext.calculate.store import InMemoryResultStore
 from pynbodyext.filters import FamilyFilter
-from pynbodyext.properties import AngMomVec
-from pynbodyext.properties.spin import SpinProfile, spin_angle_deg
+from pynbodyext.properties import AngMomVec, SpinProfile, spin_angle_deg
 from pynbodyext.transforms import ShiftVelTo
 
 

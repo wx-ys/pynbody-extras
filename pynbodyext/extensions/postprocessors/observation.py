@@ -13,8 +13,8 @@ from pynbodyext.calculate.params.fields import (
     Param,  # noqa: F401 - inherited source annotation
     record_init_value,
 )
-from pynbodyext.extensions._shared.catalogue import _array
-from pynbodyext.extensions._shared.observation import _background, _distance, _positive
+from pynbodyext.kernels.catalogue import _array
+from pynbodyext.kernels.observation import _background, _distance, _positive
 from pynbodyext.util.arrays import scalar_in_units as _scalar
 
 __all__ = ["XRayObservation", "absorption_path", "observation_geometry", "survey_volume", "xray_observation"]

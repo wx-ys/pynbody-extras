@@ -1,0 +1,259 @@
+"""Conservative assignment and interpolation on regular grids and particle supports."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator, Mapping
+from itertools import product
+from typing import TYPE_CHECKING, Any
+
+import numpy as np
+from pynbody import units
+from pynbody.array import SimArray
+
+from pynbodyext.util._particle_fields import _readonly_column
+from pynbodyext.util.arrays import lengths_in_kpc as _lengths, physical_unit as _physical_unit
+
+if TYPE_CHECKING:
+    from numpy.typing import ArrayLike
+    from pynbody.snapshot import SimSnap
+
+
+_Pairs = Iterator[tuple[np.ndarray, np.ndarray, np.ndarray]]
+_BATCH = 131072
+
+
+def _read(
+    sim: SimSnap,
+    name: str,
+    target: str | None,
+    *,
+    allow_missing: bool = False,
+    readonly: bool = False,
+    borrow_single: bool = False,
+) -> tuple[np.ndarray, Any]:
+    with sim.lazy_derive_off:
+        array = sim[name]
+    raw = np.asarray(array)
+    if raw.shape[:1] != (len(sim),) or raw.dtype.kind not in "iuf":
+        raise ValueError(f"{name} must have one real scalar or array per particle.")
+    source = array.units if units.has_unit(array) else units.Unit("1")
+    if target is None:
+        target = {"mass": "Msol", "rho": "Msol kpc^-3", "vel": "km s^-1", "pos": "kpc"}.get(name)
+    unit = _physical_unit(source) if target is None else units.Unit(target)
+    scale = source.ratio(unit, **sim.conversion_context())
+    if readonly:
+        values = _readonly_column(raw, scale, borrow_single=borrow_single)
+    else:
+        values = np.asarray(raw, dtype=float) * scale
+    if not allow_missing and not np.isfinite(values).all():
+        raise ValueError(f"{name} must be finite.")
+    return values, unit
+
+
+def _stencil(
+    points: np.ndarray, edges: tuple[np.ndarray, ...], method: str, periodic: bool, *, batch: int = _BATCH
+) -> _Pairs:
+    """Adjoint weights for deposition and sampling, coordinates already in bounds."""
+    if method not in ("ngp", "cic"):
+        raise ValueError("Grid method must be 'ngp' or 'cic'.")
+    strides = tuple(len(edge) - 1 for edge in edges)
+    for start in range(0, len(points), batch):
+        rows = np.arange(start, min(start + batch, len(points)))
+        choices: list[tuple[tuple[np.ndarray, np.ndarray], ...]] = []
+        for coord, edge in zip(points[start : start + batch].T, edges, strict=True):
+            size = len(edge) - 1
+            if method == "ngp" or size == 1:
+                index = np.clip(np.searchsorted(edge, coord, side="right") - 1, 0, size - 1)
+                choices.append(((index, np.ones(len(rows))),))
+                continue
+            centre = (edge[:-1] + edge[1:]) / 2
+            length = edge[-1] - edge[0]
+            extended = np.r_[centre[-1] - length, centre, centre[0] + length]
+            i = np.searchsorted(extended, coord, side="right") - 1
+            frac = (coord - extended[i]) / (extended[i + 1] - extended[i])
+            if not periodic:
+                frac = np.where(i == 0, 1.0, np.where(i == size, 0.0, frac))
+            choices.append((((i - 1) % size, 1 - frac), (i % size, frac)))
+        for corner in product(*choices):
+            vertices, coefficients = zip(*corner, strict=True)
+            weights = np.prod(coefficients, axis=0)
+            use = weights > 0
+            if use.any():
+                yield rows[use], np.asarray(np.ravel_multi_index(vertices, strides))[use], weights[use]
+
+
+def kernel_weights(distance: np.ndarray, smoothing: np.ndarray, kernel: Any) -> np.ndarray:
+    r"""``W(distance, h)`` for a grid of separations and a matching grid of ``h``.
+
+    The kernel is indexed exactly as pynbody's renderer indexes it — its own
+    lookup table, ``index = len(table) * d²/(2h)²``, zero beyond — so a quantile
+    weighs its neighbours with the very weights the kernel sums use, whether the
+    kernel is three-dimensional or the projected one.  (The C kernel in
+    ``cpp/image/scatter.cpp`` does this same indexing.)
+    """
+    # pynbody caches the sample table per kernel and *not* per dtype, and its C
+    # renderer asks for it as float32 — so ask for the same thing it will, or a
+    # later kernel sum trips over a float64 table.
+    samples = np.asarray(kernel.get_samples(), dtype=float)
+    index = ((distance / smoothing) ** 2 / 4.0 * len(samples)).astype(np.intp)
+    inside = index < len(samples)
+    table = samples[np.clip(index, 0, len(samples) - 1)]
+    return np.where(inside, table, 0.0) / smoothing ** int(getattr(kernel, "h_power", 3))
+
+
+def _kernel_pairs(pos: np.ndarray, h: np.ndarray, targets: np.ndarray, box: Any, *, batch: int = _BATCH) -> _Pairs:
+    """Find complete particle supports, bounding the number of live neighbour pairs."""
+    from pynbody.sph.kernels import CubicSplineKernel
+    from scipy.spatial import cKDTree
+
+    if not len(pos) or not len(targets):
+        return
+    if box is not None:
+        pos = (pos % box) % box
+        targets = (targets % box) % box
+    tree = cKDTree(targets, boxsize=box)
+    counts = tree.query_ball_point(pos, 2 * h, return_length=True)
+    active = np.flatnonzero(counts)
+    sizes = counts[active]
+    cumulative = np.cumsum(sizes)
+    kernel = CubicSplineKernel()
+    projected = kernel.projection() if pos.shape[1] == 2 else None
+    first = 0
+    while first < len(active):
+        limit = cumulative[first] - sizes[first] + batch
+        last = max(first + 1, int(np.searchsorted(cumulative, limit, side="right")))
+        source = active[first:last]
+        row = np.repeat(source, sizes[first:last])
+        dest = np.concatenate(tree.query_ball_point(pos[source], 2 * h[source])).astype(np.intp, copy=False)
+        delta = pos[row] - targets[dest]
+        if box is not None:
+            delta -= box * np.rint(delta / box)
+        d = np.linalg.norm(delta, axis=1)
+        if projected is None:
+            w = kernel.value(d / h[row], 1.0) / h[row] ** 3
+        else:
+            w = kernel_weights(d, h[row], projected)
+        keep = w > 0
+        yield row[keep], dest[keep], w[keep]
+        first = last
+
+
+def _scale(values: np.ndarray, weight: np.ndarray) -> np.ndarray:
+    return values * weight.reshape((-1,) + (1,) * (values.ndim - 1))
+
+
+def _accumulate(
+    values: np.ndarray,
+    pairs: _Pairs,
+    n: int,
+    weights: np.ndarray | None,
+    *,
+    initial: tuple[np.ndarray, np.ndarray] | None = None,
+) -> tuple[np.ndarray, np.ndarray]:
+    total, norm = initial if initial is not None else (np.zeros((n, *values.shape[1:])), np.zeros(n))
+    for row, cell, fraction in pairs:
+        factor = fraction if weights is None else fraction * weights[row]
+        np.add.at(total, cell, _scale(values[row], factor))
+        np.add.at(norm, cell, factor)
+    if not np.isfinite(total).all() or not np.isfinite(norm).all():
+        raise ValueError("Field sums must be finite.")
+    return total, norm
+
+
+def _mean(total: np.ndarray, norm: np.ndarray) -> np.ndarray:
+    den = norm.reshape((-1,) + (1,) * (total.ndim - 1))
+    return np.divide(total, den, out=np.full_like(total, np.nan), where=den > 0)
+
+
+def _normalize_psf(psf: ArrayLike) -> np.ndarray:
+    """Normalize a two-dimensional point spread function by its integral."""
+    array = np.asarray(psf, dtype=float)
+    if array.ndim != 2:
+        raise ValueError(f"psf must be a 2-D kernel, got shape {array.shape}.")
+    total = array.sum()
+    if not np.isfinite(total) or total == 0.0:
+        raise ValueError(f"psf sums to {total}, cannot normalize a zero-sum kernel.")
+    return array / total
+
+
+def _points(points: Any, dim: int) -> np.ndarray:
+    xyz = _lengths(points)
+    if xyz.shape[-1:] != (dim,):
+        raise ValueError(f"points must have a last dimension of length {dim}.")
+    return xyz
+
+
+def sample_grid(result: Mapping[str, Any], points: Any, field: str = "values", *, method: str = "cic") -> SimArray:
+    """Sample a deposited field, projected map or stack of spectral channels.
+
+    Parameters
+    ----------
+    result : mapping
+        Deposited values and bin edges, with optional periodicity.
+    points : array-like
+        Sample coordinates in kpc with spatial dimensions last, in bin order.
+    field : str, default "values"
+        Name of a measured array on the input grid.
+    method : {"cic", "ngp"}
+        Interpolate linearly (default) or take the containing cell.
+
+    Returns
+    -------
+    SimArray
+        Field samples in original units, preserving vector or channel dimensions.
+
+    See Also
+    --------
+    GridSample : Attach interpolation to a measurement graph.
+
+    Notes
+    -----
+    Points have shape (..., ndim) in bin order in kpc or convertible units.
+    Trailing field dimensions survive sampling. Use method='ngp' for cell
+    ownership or 'cic' for multilinear interpolation. Positions outside a
+    nonperiodic grid and positive-weight contributions from missing cells
+    return NaN. A grid's periodic flag wraps coordinates before sampling.
+
+    Examples
+    --------
+    Use a uniform 2 x 2 x 2 xyz grid with unit-kpc cells spanning [0, 2] per axis.
+    The values field is 1 K everywhere.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import sample_grid
+    >>> out = sample_grid(grid, [[1, 1, 1]])
+    >>> np.testing.assert_allclose(out.in_units("K"), [1])
+    """
+    bounds = result.get("edges", tuple(result[k] for k in ("x_edges", "y_edges", "z_edges") if k in result))
+    include = result.get("include_rightmost", (True,) * len(bounds))
+    axes = result.get("axes", ())
+    # Stored PPV data carry the channel axis alongside both spatial axes.
+    if len(bounds) == 3 and len(axes) == 3 and axes[-1] == "velocity":
+        bounds, include = bounds[:2], include[:2]
+    edges = tuple(_lengths(x) for x in bounds)
+    if not 1 <= len(edges) <= 3 or any(e.ndim != 1 or len(e) < 2 or np.any(np.diff(e) <= 0) for e in edges):
+        raise ValueError("Supply one to three strictly increasing grid axes.")
+    data = result[field]
+    raw = np.asarray(data)
+    dim = len(edges)
+    if raw.shape[:dim] != tuple(len(e) - 1 for e in edges) or raw.dtype.kind not in "iuf":
+        raise ValueError("Field shape must match the spatial grid.")
+    if np.ma.isMaskedArray(data):
+        raw = np.where(np.ma.getmaskarray(data), np.nan, raw)
+    xyz = _points(points, dim)
+    q = xyz.reshape(-1, dim).copy()
+    periodic = result.get("periodic", False)
+    inside = np.ones(len(q), dtype=bool)
+    for coord, edge, right in zip(q.T, edges, include, strict=True):
+        if periodic:
+            coord[:] = (coord - edge[0]) % (edge[-1] - edge[0]) + edge[0]
+        else:
+            inside &= (coord >= edge[0]) & ((coord <= edge[-1]) if right else (coord < edge[-1]))
+    tail = raw.shape[dim:]
+    flat = raw.reshape(-1, *tail)
+    out = np.zeros((len(q), *tail))
+    out[~inside] = np.nan
+    selected = np.flatnonzero(inside)
+    for row, cell, fraction in _stencil(q[inside], edges, method, periodic, batch=_BATCH):
+        out[selected[row]] += _scale(flat[cell], fraction)
+    return SimArray(out.reshape(xyz.shape[:-1] + tail), data.units if units.has_unit(data) else "1")

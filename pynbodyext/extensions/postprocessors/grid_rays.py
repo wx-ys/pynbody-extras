@@ -6,7 +6,8 @@ from pynbodyext.calculate.bins.images import ImagePlan, ProjectionImage
 from pynbodyext.calculate.nodes.base import CalculatorBase  # noqa: F401 - inherited source annotation
 from pynbodyext.calculate.nodes.postprocessors import PostprocessorBase
 from pynbodyext.calculate.params.fields import Param  # noqa: F401 - inherited source annotation
-from pynbodyext.extensions._shared.grid_rays import _freeze, _Grid, grid_ray, off_axis_projection
+from pynbodyext.extensions._shared.parameters import _freeze
+from pynbodyext.kernels.grid_rays import _Grid, grid_ray, off_axis_projection
 from pynbodyext.util.arrays import scalar_in_units as _scalar
 from pynbodyext.util.camera import _check_mask, _coordinates
 from pynbodyext.util.rays import _point

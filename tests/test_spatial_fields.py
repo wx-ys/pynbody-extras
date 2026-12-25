@@ -10,8 +10,7 @@ from pynbody.sph.kernels import CubicSplineKernel
 from pynbodyext.calculate import Bin1D, CalculatorBase, Pipeline
 from pynbodyext.calculate.store.base import ValueCodec
 from pynbodyext.filters import FamilyFilter
-from pynbodyext.properties.fields import GridSample, ParticleDeposit, SPHSample, sample_grid
-from pynbodyext.properties.ppv import PPVCube
+from pynbodyext.properties import GridSample, ParticleDeposit, PPVCube, SPHSample, sample_grid
 
 
 @pytest.fixture
@@ -148,12 +147,12 @@ def test_scaled_point_units_are_exact_through_sph_replay(gas):
 
 
 def test_small_batches_preserve_sparse_and_duplicate_queries(gas, monkeypatch):
-    from pynbodyext.extensions._shared import fields
+    from pynbodyext.kernels import sampling
 
     points = np.array([[1.0, 1.0, 1.0], [0.5, 0.5, 0.5], [1.0, 1.0, 1.0], [9.0, 9.0, 9.0]])
     expected = SPHSample(points, "vel")(gas)
     grids = {method: ParticleDeposit(volume(), method=method)(gas) for method in ("sph", "cic")}
-    monkeypatch.setattr(fields, "_BATCH", 2)
+    monkeypatch.setattr(sampling, "_BATCH", 2)
     for key, values in SPHSample(points, "vel")(gas).items():
         np.testing.assert_allclose(values, expected[key])
     for method, grid in grids.items():

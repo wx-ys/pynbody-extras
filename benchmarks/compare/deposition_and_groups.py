@@ -53,8 +53,8 @@ def particles(rng, measure, record):
     from pynbody.array import SimArray
 
     from pynbodyext.calculate import Bin1D
-    from pynbodyext.properties.clumps import ParticleClumps
-    from pynbodyext.properties.fields import ParticleDeposit
+    from pynbodyext.properties import ParticleClumps
+    from pynbodyext.properties import ParticleDeposit
 
     gas = pynbody.new(gas=20_000)
     gas["pos"] = SimArray(rng.random((len(gas), 3)), "kpc")
@@ -79,7 +79,7 @@ def particles(rng, measure, record):
 def catalogues(rng, measure, record):
     import numpy as np
 
-    from pynbodyext.properties.clustering import neighbour_red_fraction, periodic_correlation
+    from pynbodyext.properties import neighbour_red_fraction, periodic_correlation
 
     pos = rng.random((2000, 3))
     red = rng.random(len(pos)) > 0.5
@@ -96,7 +96,7 @@ def chunks(snapshot, measure, record):
     import numpy as np
     import pynbody
 
-    from pynbodyext.properties.particle_chunks import ChunkedProfile
+    from pynbodyext.properties import ChunkedProfile
 
     snap = pynbody.load(str(snapshot))
     for key in ("pos", "mass", "vel"):

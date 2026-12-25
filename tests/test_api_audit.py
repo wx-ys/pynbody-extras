@@ -44,12 +44,16 @@ def test_exports_aliases_members_and_callable_roles():
     assert "pattern_speed_error" in exports["pynbodyext.properties.DehnenResult"]["attributes"].split()
     assert exports["pynbodyext.properties.FourierModes"]["role"] == "measurement"
     assert "source" in exports["pynbodyext.properties.BarStructure"]["parameters"]
-    assert exports["pynbodyext.properties.bar_structure"]["definition"].endswith("._bars.bar_structure")
+    assert exports["pynbodyext.properties.bar_structure"]["definition"].endswith(".kernels.bars.bar_structure")
     definitions = {r["definition"]: r for r in rows}
     assert len(definitions) == len(rows)
     assert definitions["pynbodyext.calculate.bins.profiles.GridProfiles.bar"]["role"] == "method"
     assert "pynbodyext.extensions.properties.generic.PatternSpeed" in definitions
-    assert "pynbodyext.properties.generic.PatternSpeed" in exports
+    assert "pynbodyext.extensions.properties.generic.PatternSpeed" in exports
+    assert "pynbodyext.properties.generic.PatternSpeed" not in exports
+    assert exports["pynbodyext.properties.DehnenResult"]["definition"] == (
+        "pynbodyext.extensions.properties.bar_pattern_speed.DehnenResult"
+    )
     assert "pynbodyext.calculate.nodes.mixins._CalculatorRunMixin.__call__" in definitions
     assert "pynbodyext.calculate.bins.result.BinNDResult.__getitem__" in definitions
     assert "pynbodyext.calculate.bins.result.BinNDResult.derived" in definitions

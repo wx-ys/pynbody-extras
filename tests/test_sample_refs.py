@@ -239,7 +239,7 @@ def test_loading_restores_receipts_without_backend_access_or_implicit_binding(tm
     assert explicitly_bound.rows[0].refs == table.rows[0].refs
 
 
-def test_legacy_v1_load_retains_values_without_inventing_receipts():
+def test_sample_table_rejects_retired_schema():
     table = SampleTable({"mass": ParamSum("mass")}, store=InMemoryResultStore(), sim_identity=identity)
     table.add(snapshot())
     data = table.to_dict()
@@ -248,6 +248,5 @@ def test_legacy_v1_load_retains_values_without_inventing_receipts():
     data.pop("store_name")
     for item in data["rows"]:
         item.pop("refs")
-    loaded = SampleTable.from_dict(data, store=table.store)
-    assert float(loaded.rows[0]["mass"]) == 6
-    assert loaded.rows[0].refs == {} and loaded.store_name is None
+    with pytest.raises(ValueError, match="unsupported sample table schema"):
+        SampleTable.from_dict(data, store=table.store)

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import numpy as np
 
@@ -11,7 +11,6 @@ from pynbodyext.calculate.bins.registries import DEFAULT_REGISTRY
 if TYPE_CHECKING:
     from pynbodyext.calculate.bins.model import BinResultModel
     from pynbodyext.calculate.bins.result import BinNDResult
-    from pynbodyext.extensions.bin_derived.legacy import _vcirc as _vcirc, gas_fraction as gas_fraction
 
 
 @DEFAULT_REGISTRY.register_derived("measure", scope="geometry")
@@ -69,16 +68,3 @@ def _enclosed_mass(bins: BinNDResult) -> np.ndarray:
         mass = mass.copy()
         mass[bins["count"] == 0] = 0.0
     return mass.cumsum()
-
-
-def __getattr__(name: str) -> Any:
-    """Resolve old scientific imports without activating providers on startup."""
-    if name not in ("_vcirc", "gas_fraction"):
-        raise AttributeError(name)
-    from pynbodyext._assembly import provider
-
-    return provider("bin_derived", "legacy", name)
-
-
-def __dir__() -> list[str]:
-    return sorted([*globals(), "_vcirc", "gas_fraction"])

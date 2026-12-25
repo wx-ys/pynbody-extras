@@ -9,8 +9,7 @@ from pynbody.array import SimArray
 from pynbodyext.calculate import CalculatorBase
 from pynbodyext.calculate.store import InMemoryResultStore
 from pynbodyext.filters import FamilyFilter
-from pynbodyext.properties import ParamSum
-from pynbodyext.properties.cgm import CGMProfile
+from pynbodyext.properties import CGMProfile, ParamSum
 
 
 @pytest.fixture

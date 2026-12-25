@@ -7,7 +7,7 @@ import sys
 
 def probe(code, payload=""):
     result = subprocess.run(
-        [sys.executable, "-B", "-c", code], input=payload, text=True, capture_output=True, timeout=90
+        [sys.executable, "-B", "-c", code], check=False, input=payload, text=True, capture_output=True, timeout=90
     )
     assert result.returncode == 0, result.stdout + result.stderr
     return result.stdout
@@ -28,22 +28,58 @@ assert not any(m.startswith("pynbodyext.extensions.") for m in sys.modules)
 """)
 
 
-def test_historical_names_resolve_only_the_requested_module():
+def test_product_io_needs_no_graph_or_concrete_provider():
+    probe("""
+import sys
+from pynbodyext.products import _field_blocks, arepo, field_products, grid, particle_chunks, ppv
+assert not any(m.startswith(('pynbodyext.extensions.', 'pynbodyext.calculate.')) for m in sys.modules)
+""")
+
+
+def test_catalogue_counts_do_not_import_profile_containers():
+    probe("""
+import sys
+from pynbodyext.properties import mass_function
+mass_function([10, 1, 100], [0, 1, 2], volume_mpc3=1)
+assert 'pynbodyext.calculate.bins.archive' not in sys.modules
+assert 'pynbodyext.calculate.bins.result' not in sys.modules
+""")
+
+
+def test_readers_and_analysis_do_not_import_concrete_calculators():
+    probe("""
+import sys
+from pynbodyext.properties import (
+    inspect_arepo, iter_hdf5_particles, read_product, write_fields, write_ppv,
+    particle_trajectories, neighbour_density, combine_kinematics, isophote_shape, spin_flips,
+)
+loaded = [m for m in sys.modules if m.startswith((
+    'pynbodyext.extensions.properties.', 'pynbodyext.extensions.postprocessors.',
+    'pynbodyext.extensions.posts.',
+))]
+assert not loaded, loaded
+for function in (inspect_arepo, iter_hdf5_particles, read_product, write_fields, write_ppv):
+    assert function.__module__.startswith('pynbodyext.products.'), function
+for function in (particle_trajectories, neighbour_density, combine_kinematics, isophote_shape, spin_flips):
+    assert function.__module__.startswith('pynbodyext.analysis.'), function
+""")
+
+
+def test_curated_names_resolve_only_the_requested_module():
     probe("""
 import sys
 from pynbodyext.properties import InertiaTensor
 assert InertiaTensor.__module__ == "pynbodyext.extensions.properties.inertia"
 assert not any(m.startswith("pynbodyext.extensions.postprocessors.") for m in sys.modules)
 assert "pynbodyext.extensions.properties.ppv" not in sys.modules
-assert "pynbodyext.properties.gas.shocks" not in sys.modules
-from pynbodyext.properties.inertia import InertiaTensor as old
-from pynbodyext.properties.structure.inertia import InertiaTensor as domain
-assert old is domain is InertiaTensor
+assert "pynbodyext.extensions.properties.shocks" not in sys.modules
+from pynbodyext.extensions.properties.inertia import InertiaTensor as implementation
+assert implementation is InertiaTensor
 """)
 
 
 def test_known_portable_keys_bootstrap_only_the_requested_calculators():
-    from pynbodyext.properties import CenPos, ParamSum, InertiaTensor, PrincipalAxes
+    from pynbodyext.properties import CenPos, InertiaTensor, ParamSum, PrincipalAxes
 
     keys = [obj.signature_key for obj in (ParamSum("mass"), CenPos(), PrincipalAxes(source=InertiaTensor()))]
     probe(
@@ -94,7 +130,7 @@ import importlib
 from pynbodyext import properties as p
 for key in ('surface_transport', 'velocity_spectrum'):
     if not {module_first}: assert callable(getattr(p, key))
-    module = importlib.import_module('pynbodyext.properties.' + key)
+    module = importlib.import_module('pynbodyext.extensions.postprocessors.' + key)
     assert getattr(p, key) is getattr(module, key)
     assert callable(getattr(p, key))
 """)
@@ -136,7 +172,7 @@ for key in RECORDS:
 """)
 
 
-def test_detached_exports_skip_unrelated_calculators_in_old_module():
+def test_detached_exports_skip_unrelated_calculators():
     probe("""
 import sys
 blocked = {

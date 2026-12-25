@@ -13,12 +13,10 @@ from pynbody.array import SimArray  # noqa: TC002 - public annotations
 from pynbodyext.calculate.nodes.post import BoundPost, Post, PostNamespace
 from pynbodyext.calculate.store.measurements import Measurement
 
-from ._adapters.profiles import _GridPosts, detached_columns, encode_columns, query_type, recorded_name, select_columns
+from ._adapters.profiles import _GridPosts, detached_columns, encode_columns, select_columns
+from ._adapters.query_metadata import recorded_name
 
 if TYPE_CHECKING:
-    from pynbodyext.extensions.profile_posts.bars import PeakBar as PeakBar
-    from pynbodyext.extensions.profile_posts.fit import Fit as Fit
-
     from .extensions import BinQuery
 
     _Query = BinQuery[Any]
@@ -26,25 +24,6 @@ else:
     from typing import ForwardRef
 
     _Query = ForwardRef("query_type()[Any]")
-
-# Historical imports and pickle GLOBAL references resolve through the same
-# registered classes as the typed accessors. New providers need no aliases.
-_LEGACY_POSTS = {"PeakBar": "profile.bar", "Fit": "profile.fit"}
-
-
-def __getattr__(name: str) -> Any:
-    if name == "BinQuery":
-        return query_type()
-    operation = _LEGACY_POSTS.get(name)
-    if operation is None:
-        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-    from pynbodyext._assembly import resolve_post
-
-    return resolve_post(operation)
-
-
-def __dir__() -> list[str]:
-    return sorted(globals().keys() | _LEGACY_POSTS)
 
 
 T = TypeVar("T")
@@ -339,7 +318,7 @@ class ProfilePost(Post[ProfileData, T], Generic[T], _host=True):
     and masses [1, 3, 5] Msol.
 
     >>> import numpy as np
-    >>> from pynbodyext.calculate.bins.profiles import ProfilePost, Fit
+    >>> from pynbodyext.calculate import ProfilePost, Fit
     >>> from pynbodyext.calculate import Bin1D
     >>> x = Bin1D("x", edges=[0, 1, 2])
     >>> grid = x(sim)

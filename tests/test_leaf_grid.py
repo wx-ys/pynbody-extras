@@ -8,9 +8,16 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate import Bin1D, CalculatorBase, Pipeline
 from pynbodyext.calculate.store.base import ValueCodec
-from pynbodyext.properties.fields import ParticleDeposit, sample_grid
-from pynbodyext.properties.grid_rays import grid_ray
-from pynbodyext.properties.leaf_grid import LeafGrid, leaf_deposit, leaf_gradient, leaf_ray, leaf_sample
+from pynbodyext.properties import (
+    LeafGrid,
+    ParticleDeposit,
+    grid_ray,
+    leaf_deposit,
+    leaf_gradient,
+    leaf_ray,
+    leaf_sample,
+    sample_grid,
+)
 
 
 @pytest.fixture

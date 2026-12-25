@@ -8,7 +8,8 @@ import pytest
 from pynbody.array import SimArray
 
 from pynbodyext.calculate import Bin1D, CalculatorBase, Field2D, Pipeline
-from pynbodyext.calculate.bins.kinematics import KinematicsPost, KinematicsResult
+from pynbodyext.extensions.posts.kinematics import KinematicsPost
+from pynbodyext.calculate.bins.kinematics import KinematicsResult
 from pynbodyext.calculate.store.base import ValueCodec
 from pynbodyext.properties import ProjectedKinematics, combine_kinematics
 from pynbodyext.transforms import AlignVec
