@@ -1,6 +1,6 @@
 # Maintaining bin measurements
 
-[Simplified Chinese](AGENTS.zh-CN.md) · [Calculator guide](../AGENTS.md) · [Examples](README.md) · [ADR-033](../../../docs/adr/0033-bin-measurements-and-posts.md)
+[Simplified Chinese](AGENTS.zh-CN.md) · [Calculator guide](../AGENTS.md) · [Examples](README.md) · [ADR-033](../../../docs/adr/0033-bin-measurements-and-posts.md) · [Adding scientific providers](../../extensions/AGENTS.md)
 
 ## Finding the implementation
 
@@ -17,7 +17,7 @@
 ## Adding a measurement
 
 - See [statistics.py](statistics.py) for `@statistic` and [extensions.py](extensions.py) for `@derived` and query versions. The [extension tests](../../../tests/test_bin_extensions.py) cover dependencies, reconstruction, invalidation and SPH support.
-- [science.py](science.py) registers scientific fields. Share numerical kernels with equivalent property calculators. Check units, axes, frames and definitions in the [radial measurement tests](../../../tests/test_bin_radial_science.py).
+- Put scientific columns and query factories in [bin_derived](../../extensions/bin_derived/). [science.py](science.py) exposes the discovered shortcuts. Share numerical kernels with equivalent property calculators. Check units, axes, frames and definitions in the [radial measurement tests](../../../tests/test_bin_radial_science.py).
 - [Postprocessors](../nodes/post.py) consume public values. Verify [recipe and storage round trips](../../../tests/test_composable_measurements.py) and run the [typing fixture](../../../tests/typing/bin_fields.py) with and without the project plugin.
 
 Defer plotting imports until the call, as checked by the [import test](../../../tests/test_bins_import_weight.py).

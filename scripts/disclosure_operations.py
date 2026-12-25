@@ -415,7 +415,22 @@ _POSTS = {
 
 def operation_sections(group: str, name: str, metadata: object) -> dict[str, str]:
     """Return only reviewed definitions for registrations lacking a documented API."""
-    if group == "query_factories":
+    if group == "query_factories" and name not in _FACTORIES:
+        notes = "Check the factory signature and available parameters before requesting columns on a particular geometry."
+        example = (
+            f"Inspect the available settings before calling plan.queries.{name}(...).\n\n"
+            ">>> from pynbodyext.calculate import Bin1D\n"
+            f">>> factory = Bin1D('x').queries.{name}\n"
+            ">>> assert callable(factory)"
+        )
+    elif group == "posts" and name not in _POSTS:
+        notes = "Check the declared operation and version before binding a compatible calculator or applying a measured value."
+        example = (
+            ">>> from pynbodyext.calculate import Post\n"
+            f">>> operation = Post.qualified()[{name!r}]\n"
+            f">>> assert operation.operation_id == {name!r}"
+        )
+    elif group == "query_factories":
         notes, example = _factory_sections(name)
     elif group == "posts":
         notes, code = _POSTS[name]

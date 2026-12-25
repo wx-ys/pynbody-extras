@@ -7,6 +7,7 @@ from native_helpers import require_native
 from scipy.special import ndtr
 
 from pynbodyext.calculate import Bin1D
+from pynbodyext.calculate.bins import _spectra
 from pynbodyext.properties import ppv
 
 
@@ -38,10 +39,10 @@ def test_full_projection_borrows_velocity_and_skips_outside_pixel(monkeypatch, k
 
     bins = Bin1D("x", edges=[0, 1]) @ Bin1D("y", edges=[0, 0.5, 1])
     calc = ppv.PPVCube(bins, [-15, 0, 3, 20], instrumental_sigma=2.5)
-    monkeypatch.setattr(ppv, "_native_broadener", lambda: check)
+    monkeypatch.setattr(_spectra, "_native_broadener", lambda: check)
     actual = calc(sim)["cube"]
     assert len(calls) == 1 and np.shares_memory(actual, calls[0])
-    monkeypatch.setattr(ppv, "_native_broadener", lambda: None)
+    monkeypatch.setattr(_spectra, "_native_broadener", lambda: None)
     reference = calc(sim)["cube"]
     np.testing.assert_array_equal(actual, reference)
     assert actual.units == reference.units
@@ -97,7 +98,7 @@ def test_strided_read_only_inputs_and_bounded_cdf_workspace(kernel):
     assert len(sizes) > 1 and max(sizes) <= 262144
     assert sum(sizes) <= np.count_nonzero((pixels >= 0) & (widths > 0)) * (len(edges) + 1)
     assert actual.flags.owndata
-    expected = ppv._spectral_sum_python(*arrays, 14)
+    expected = _spectra._spectral_sum_python(*arrays, 14)
     np.testing.assert_array_equal(actual, expected)
 
 
@@ -128,4 +129,4 @@ def test_python_fallback_for_legacy_extension(monkeypatch):
     monkeypatch.setattr(pynbodyext, "_native", object(), raising=False)
     edges = np.array([-2.0, 2.0])
     args = edges, np.zeros(3), np.array([0.0, 1.0, 1.0]), np.ones(3), np.array([0, 0, -1]), 1
-    np.testing.assert_array_equal(ppv._spectral_sum(*args), [[1 + (ndtr(2.0) - ndtr(-2.0))]])
+    np.testing.assert_array_equal(_spectra._spectral_sum(*args), [[1 + (ndtr(2.0) - ndtr(-2.0))]])

@@ -19,6 +19,10 @@ moments, axes = result.value["frame"]
 `moments` 按主惯量升序排列。第 `i` 列 `axes[:, i]` 对应 `moments[i]`。
 简并子空间中的方向不唯一。
 
+实现迁移后仍可沿用上面的公开导入路径。新增计算器参见[扩展指南](../extensions/README.zh-CN.md)。
+例如，粒子测量的实现位于 [properties/inertia.py](../extensions/properties/inertia.py)，
+后处理的实现位于 [postprocessors/inertia.py](../extensions/postprocessors/inertia.py)。
+
 每个格子取一个值，或处理已经测得的剖面时，见[分箱查询与后处理](../calculate/bins/README.zh-CN.md)。
 下表按分析任务列出公开的计算器、结果类型、函数及其所在的模块。
 

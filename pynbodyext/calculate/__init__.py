@@ -183,9 +183,11 @@ When writing new calculators, prefer the style already used in
 fields where needed, and the narrowest role-specific hook.
 """
 
+from typing import TYPE_CHECKING, Any
+
+from pynbodyext._assembly import bind_calculators as _bind_calculators, resolve_post as _resolve_post
+
 from .bins import (
-    M20,
-    PSF,
     Bin1D,
     Bin1DResult,
     Bin2D,
@@ -198,17 +200,12 @@ from .bins import (
     BinParticlesAccessor,
     BinQuery,
     BinsArray,
-    Clumps,
     Field1D,
     Field2D,
     Field3D,
-    Fit,
     FitResult,
-    Gini,
-    ImageClumps,
     ImagePost,
     ImageTransform,
-    PeakBar,
     PeakBarResult,
     PreparedSPH,
     ProfileData,
@@ -223,25 +220,13 @@ from .bins import (
     register_bin_algorithm,
     statistic,
 )
-from .bins.conditional import Conditional
-from .bins.gas_maps import ColumnCoverage
-from .bins.images import ImagePlan, Isophote, Noise, ProjectionImage, Smooth
-from .bins.kinematics import KinematicsPost, KinematicsResult
+from .bins.images import ImagePlan, ProjectionImage
+from .bins.kinematics import KinematicsResult
 from .bins.nodes import CurveJob, FieldJob, MapJob
 from .bins.observations import Observation, ObservationPlan, RenderPlan, View, view
-from .bins.profiles import ProfilePlan
-from .bins.stellar import AbundanceGradient, AbundanceGradientResult, SpinAngle
-from .bins.volumes import (
-    VolumeData,
-    VolumeGradient,
-    VolumePlan,
-    VolumePost,
-    VolumeProjection,
-    VolumeSlice,
-    VolumeSmooth,
-    VolumeTransform,
-    VoronoiProjection,
-)
+from .bins.profiles import AbundanceGradientResult, ProfilePlan
+from .bins.science import query_factory
+from .bins.volumes import VolumeData, VolumePlan, VolumePost, VolumeTransform, VoronoiProjection
 from .bins.voronoi import VoronoiData
 from .diagnostics.observer import AccessEvent, AccessObservation
 from .diagnostics.perf import PerfCollector
@@ -298,6 +283,52 @@ from .store import (
 )
 from .store.measurements import Measurement
 
+_bind_calculators(PropertyBase, PostprocessorBase)
+
+if TYPE_CHECKING:
+    from .bins import M20, PSF, Clumps, Fit, Gini, ImageClumps, PeakBar
+    from .bins.conditional import Conditional
+    from .bins.gas_maps import ColumnCoverage
+    from .bins.images import Isophote, Noise, Smooth
+    from .bins.kinematics import KinematicsPost
+    from .bins.stellar import AbundanceGradient, SpinAngle
+    from .bins.volumes import VolumeGradient, VolumeProjection, VolumeSlice, VolumeSmooth
+
+# Only historical shortcuts live here. New operations appear on their host.
+_POST_EXPORTS = {
+    "Conditional": "value.conditional",
+    "KinematicsPost": "value.projected_kinematics",
+    "ColumnCoverage": "field.covering_fraction",
+    "M20": "image.m20",
+    "Gini": "image.gini",
+    "Clumps": "image.clumps",
+    "ImageClumps": "image.clumps",
+    "PSF": "image.psf",
+    "Isophote": "image.isophote",
+    "Noise": "image.noise",
+    "Smooth": "image.smooth",
+    "Fit": "profile.fit",
+    "PeakBar": "profile.bar",
+    "AbundanceGradient": "profile.abundance_gradient",
+    "SpinAngle": "profile.spin_angle",
+    "VolumeGradient": "volume.gradient",
+    "VolumeProjection": "volume.project",
+    "VolumeSlice": "volume.slice",
+    "VolumeSmooth": "volume.smooth",
+}
+
+
+def __getattr__(name: str) -> Any:
+    """Load only the family providing the requested public operation."""
+    if name in _POST_EXPORTS:
+        return _resolve_post(_POST_EXPORTS[name])
+    raise AttributeError(name)
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()).union(__all__))
+
+
 __all__ = [
     "CalculatorBase",
     "get_repr_style",
@@ -329,6 +360,7 @@ __all__ = [
     "VoronoiData",
     "VoronoiProjection",
     "BinQuery",
+    "query_factory",
     "derived",
     "statistic",
     "ProfileData",

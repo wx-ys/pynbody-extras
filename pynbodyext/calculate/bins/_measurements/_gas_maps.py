@@ -9,7 +9,7 @@ from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.calculate.bins._projection import _grid
-from pynbodyext.util._particle_fields import gas_scalar
+from pynbodyext.util._particle_fields import gas_scalar, gas_volume as gas_volume
 from pynbodyext.util.arrays import increasing_edges as _boundaries, scalar_in_units as _scalar
 
 if TYPE_CHECKING:
@@ -31,15 +31,6 @@ def _band_power(sim: SimSnap, params: Any, volume: np.ndarray, em: np.ndarray | 
         assert em is not None
         return em * gas_scalar(sim, params.xray_coefficient_field, "erg cm^3 s^-1")
     return volume * gas_scalar(sim, params.emissivity_field, "erg s^-1 cm^-3")
-
-
-def gas_volume(sim: SimSnap) -> np.ndarray:
-    """Physical volumes m/rho in cm³, retaining the active particle order."""
-    if len(sim.gas) != len(sim):
-        raise ValueError("Select gas particles before measuring gas volumes.")
-    mass = gas_scalar(sim, "mass", "g")
-    density = gas_scalar(sim, "rho", "g cm^-3", positive=True)
-    return mass / density
 
 
 def temperature_cuts(values: Any) -> np.ndarray:

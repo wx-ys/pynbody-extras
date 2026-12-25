@@ -42,6 +42,7 @@ _LAYERS = {
     "pynbodyext.log": "log",
     "pynbodyext": "root",
     "pynbodyext._disclosure": "root",
+    "pynbodyext._assembly": "root",
     "pynbodyext._mypy_plugin": "root",
     "pynbodyext._native": "root",
     "pynbodyext.util": "util",
@@ -52,6 +53,7 @@ _LAYERS = {
     "pynbodyext.sublink": "sublink",
     "pynbodyext.calculate": "calculate",
     "pynbodyext.filters": "filters",
+    "pynbodyext.extensions": "extensions",
     "pynbodyext.properties": "properties",
     "pynbodyext.transforms": "transforms",
     "pynbodyext.sql": "sql",
@@ -101,6 +103,23 @@ def test_every_import_in_the_package_points_downwards() -> None:
                 violations.append(f"{importer} ({source}) -> {module} ({target})")
 
     assert violations == []
+
+
+def test_scientific_providers_depend_on_host_contracts_and_shared_helpers():
+    prefix = "pynbodyext.extensions."
+    for source, targets in _importers().items():
+        if not source.startswith(prefix):
+            continue
+        own = source.rpartition(".")[0]
+        for target in targets:
+            if target.startswith(prefix):
+                assert target == own or target.startswith(own + "."), (source, target)
+            assert target not in {
+                "pynbodyext.calculate",
+                "pynbodyext.calculate.runtime.engine",
+                "pynbodyext.calculate.bins.executor",
+                "pynbodyext.calculate.nodes.recipes",
+            }, (source, target)
 
 
 def test_imaging_delegates_all_matplotlib_calls_to_plot():
@@ -354,7 +373,11 @@ def test_sql_dialect_policy_and_driver_calls_stay_in_sql():
         for path in (package / area).rglob("*.py"):
             for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
                 if isinstance(node, ast.Attribute) and node.attr in {
-                    "exec_driver_sql", "driver_connection", "dialect", "with_variant", "on_conflict_do_nothing"
+                    "exec_driver_sql",
+                    "driver_connection",
+                    "dialect",
+                    "with_variant",
+                    "on_conflict_do_nothing",
                 }:
                     leaks.append((path.name, node.lineno, node.attr))
     assert not leaks, f"Move dialect-specific behavior to pynbodyext.sql: {leaks}"

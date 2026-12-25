@@ -27,6 +27,43 @@ else:
     MaskLike = ForwardRef("_mask_type()")
 
 
+if TYPE_CHECKING:
+    from pynbodyext.extensions.image_posts.morphology import (
+        M20 as M20,
+        Clumps as Clumps,
+        Gini as Gini,
+        ImageClumps as ImageClumps,
+        Isophote as Isophote,
+    )
+    from pynbodyext.extensions.image_posts.transforms import PSF as PSF, Noise as Noise, Smooth as Smooth
+
+# Historical imports and pickle GLOBAL references resolve through the same
+# registered classes as the typed accessors. New providers need no aliases.
+_LEGACY_POSTS = {
+    "ImageClumps": "image.clumps",
+    "Clumps": "image.clumps",
+    "Gini": "image.gini",
+    "M20": "image.m20",
+    "Isophote": "image.isophote",
+    "PSF": "image.psf",
+    "Smooth": "image.smooth",
+    "Noise": "image.noise",
+}
+
+
+def __getattr__(name: str) -> Any:
+    operation = _LEGACY_POSTS.get(name)
+    if operation is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    from pynbodyext._assembly import resolve_post
+
+    return resolve_post(operation)
+
+
+def __dir__() -> list[str]:
+    return sorted(globals().keys() | _LEGACY_POSTS)
+
+
 def _mask_type() -> Any:
     from pynbodyext.imaging.image._types import MaskLike
 
@@ -106,11 +143,6 @@ class ImagePost(Post["ImageData", T], Generic[T]):
     """
 
     family = "image"
-
-    def __init_subclass__(cls, **kwargs: Any) -> None:
-        super().__init_subclass__(**kwargs)
-        if cls.__module__ != __name__:
-            image_type()
 
     def apply(self, value: ImageData) -> T:
         """Validate the image and give the operation a read-only view of its pixels."""
@@ -204,7 +236,7 @@ class ImagePlan(BoundPost["ImageData"]):
         >>> blurred = plan.psf(fwhm=1.0)(sim).data
         >>> assert blurred.shape == (1, 2) and np.all(blurred > 0)
         """
-        return PSF(fwhm, mask)(self)
+        return self.post.psf(fwhm=fwhm, mask=mask)
 
     def smooth(self, *, sigma: ImageWidth, mask: MaskLike = None) -> ImagePlan:
         """Plan Gaussian image smoothing at the specified standard deviation.
@@ -237,7 +269,7 @@ class ImagePlan(BoundPost["ImageData"]):
         >>> pixels = plan.smooth(sigma=0.5)(sim).data
         >>> assert np.all((pixels > 4) & (pixels < 5))
         """
-        return Smooth(sigma, mask)(self)
+        return self.post.smooth(sigma=sigma, mask=mask)
 
     def noise(self, *, sigma: float, seed: int, mask: MaskLike = None) -> ImagePlan:
         """Append Gaussian image noise with a specified standard deviation and random seed.
@@ -271,7 +303,7 @@ class ImagePlan(BoundPost["ImageData"]):
         >>> trial = plan.noise(sigma=0.2, seed=7)
         >>> np.testing.assert_array_equal(trial(sim).data, trial(sim).data)
         """
-        return Noise(sigma, seed, mask)(self)
+        return self.post.noise(sigma=sigma, seed=seed, mask=mask)
 
     def gini(self, *, mask: MaskLike = None, surface_brightness: bool = False) -> BoundPost[float]:
         """Plan a Gini measurement of absolute flux inequality over the selected pixels.
@@ -304,7 +336,7 @@ class ImagePlan(BoundPost["ImageData"]):
         >>> inequality = plan.gini()
         >>> np.testing.assert_allclose(inequality(sim), 1 / 9)
         """
-        return Gini(mask, surface_brightness)(self)
+        return self.post.gini(mask=mask, surface_brightness=surface_brightness)
 
     def m20(self, *, mask: MaskLike = None, surface_brightness: bool = False) -> BoundPost[float]:
         """Plan the M20 measurement of second moments in the brightest fifth of the image flux.
@@ -338,7 +370,7 @@ class ImagePlan(BoundPost["ImageData"]):
         >>> moment = plan.m20()
         >>> np.testing.assert_allclose(moment(sim), np.log10(4 / 9))
         """
-        return M20(mask, surface_brightness)(self)
+        return self.post.m20(mask=mask, surface_brightness=surface_brightness)
 
     def isophote(
         self, threshold: float | UnitLike, *, upper: float | UnitLike | None = None
@@ -375,7 +407,7 @@ class ImagePlan(BoundPost["ImageData"]):
         >>> np.testing.assert_allclose(band["area"], 1)
         >>> np.testing.assert_allclose(band["centroid"], [0.5, 0.5])
         """
-        return Isophote(threshold, upper)(self)
+        return self.post.isophote(threshold=threshold, upper=upper)
 
     def clumps(
         self,
@@ -420,7 +452,9 @@ class ImagePlan(BoundPost["ImageData"]):
         >>> np.testing.assert_array_equal(groups["count"], [2])
         >>> np.testing.assert_allclose(groups["gini"], [1 / 9])
         """
-        return ImageClumps(threshold, connectivity, min_pixels, surface_brightness)(self)
+        return self.post.clumps(
+            threshold=threshold, connectivity=connectivity, min_pixels=min_pixels, surface_brightness=surface_brightness
+        )
 
 
 class ImageTransform(ImagePost["ImageData"]):
@@ -489,358 +523,6 @@ class _Masked:
             mask = np.array(aligned_mask(self.mask), copy=True)
             mask.flags.writeable = False
             object.__setattr__(self, "mask", mask)
-
-
-@dataclass(frozen=True)
-class PSF(_Masked, ImageTransform, name="psf"):
-    """Convolve an image with a Gaussian point-spread function on a regular grid.
-
-    Use apply(image) on a measured ImageData or bind this operation to
-    an ImagePlan before running the particle calculation.
-
-    Parameters
-    ----------
-    fwhm : scalar or pair
-        Full width at half maximum in physical axis units.
-    mask : array-like of bool, optional
-        True selects pixels in image order [row=y, column=x]. A supplied mask is copied.
-
-    Returns
-    -------
-    ImageData
-        Convolved pixels and the operation history.
-
-    See Also
-    --------
-    ImagePlan : Bind operations to a 2-D field via its image property.
-    pynbodyext.imaging.image.as_image : Normalize array orientation.
-
-    Notes
-    -----
-    A Gaussian with standard deviation s has FWHM = sqrt(8 ln 2) s.
-    The image adapter converts physical widths to pixel widths. Verify
-    sampling and mask support before comparing morphologies.
-
-    Examples
-    --------
-    >>> from pynbodyext.calculate import PSF
-    >>> from pynbodyext.imaging.image import as_image
-    >>> image = as_image([[1., 0.], [0., 3.]])
-    >>> assert PSF(fwhm=1.).apply(image).data.shape == (2, 2)
-    """
-    fwhm: ImageWidth
-    mask: MaskLike = None
-
-    def process(self, value: ImageData) -> ImageData:
-        """Convolve the image with a Gaussian point-spread function of the specified FWHM."""
-        return value.psf(fwhm=self.fwhm, mask=self.mask)
-
-
-@dataclass(frozen=True)
-class Smooth(_Masked, ImageTransform, name="smooth"):
-    """Apply Gaussian smoothing with reflected boundaries to an oriented image.
-
-    Use apply(image) on a measured ImageData or bind this operation to
-    an ImagePlan before running the particle calculation.
-
-    Parameters
-    ----------
-    sigma : scalar or pair
-        Gaussian standard deviation in physical axis units.
-    mask : array-like of bool, optional
-        True selects pixels in image order [row=y, column=x]. A supplied mask is copied.
-
-    Returns
-    -------
-    ImageData
-        Smoothed pixels on the original detector.
-
-    See Also
-    --------
-    ImagePlan : Bind operations to a 2-D field via its image property.
-    pynbodyext.imaging.image.as_image : Normalize array orientation.
-
-    Notes
-    -----
-    The relative Gaussian weight is exp(-d²/(2 sigma²)) for isotropic
-    width. Sigma denotes the width of the kernel, not a target final PSF.
-
-    Examples
-    --------
-    >>> from pynbodyext.calculate import Smooth
-    >>> from pynbodyext.imaging.image import as_image
-    >>> image = as_image([[1., 0.], [0., 3.]])
-    >>> assert Smooth(sigma=1.).apply(image).data.shape == (2, 2)
-    """
-    sigma: ImageWidth
-    mask: MaskLike = None
-
-    def process(self, value: ImageData) -> ImageData:
-        """Smooth the measured image with a Gaussian kernel and reflected boundaries."""
-        return value.smooth(sigma=self.sigma, mask=self.mask)
-
-
-@dataclass(frozen=True)
-class Noise(_Masked, ImageTransform, name="noise"):
-    """Add a reproducible Gaussian perturbation to a measured image.
-
-    Use apply(image) on a measured ImageData or bind this operation to
-    an ImagePlan before running the particle calculation.
-
-    Parameters
-    ----------
-    sigma : float
-        Noise standard deviation in pixel value units.
-    seed : int
-        Nonnegative seed stored in the recipe.
-    mask : array-like of bool, optional
-        True selects pixels in image order [row=y, column=x]. A supplied mask is copied.
-
-    Returns
-    -------
-    ImageData
-        Noisy values with the measured geometry.
-
-    See Also
-    --------
-    ImagePlan : Bind operations to a 2-D field via its image property.
-    pynbodyext.imaging.image.as_image : Normalize array orientation.
-
-    Notes
-    -----
-    The additive model is I' = I + epsilon with epsilon drawn from
-    N(0, sigma²). Reusing the seed repeats the realization for identical
-    inputs. This model does not simulate photon counts.
-
-    Examples
-    --------
-    >>> from pynbodyext.calculate import Noise
-    >>> from pynbodyext.imaging.image import as_image
-    >>> image = as_image([[1., 0.], [0., 3.]])
-    >>> import numpy as np
-    >>> noise = Noise(sigma=0.1, seed=12)
-    >>> np.testing.assert_array_equal(noise.apply(image).data, noise.apply(image).data)
-    """
-    sigma: float
-    seed: int
-    mask: MaskLike = None
-
-    def __post_init__(self) -> None:
-        super().__post_init__()
-        if type(self.seed) is not int or self.seed < 0:
-            raise ValueError("Supply a nonnegative integer seed")
-
-    def process(self, value: ImageData) -> ImageData:
-        """Add seeded Gaussian noise to the selected image pixels."""
-        return value.noise(sigma=self.sigma, seed=self.seed, mask=self.mask)
-
-
-@dataclass(frozen=True)
-class Gini(_Masked, ImagePost[float], name="gini"):
-    """Measure inequality of absolute linear fluxes in a segmented image.
-
-    Use apply(image) on a measured ImageData or bind this operation to
-    an ImagePlan before running the particle calculation.
-
-    Parameters
-    ----------
-    mask : array-like of bool, optional
-        True selects pixels in image order [row=y, column=x]. A supplied mask is copied.
-    surface_brightness : bool, optional
-        Multiply values by pixel area before measuring the flux distribution.
-
-    Returns
-    -------
-    float
-        Dimensionless inequality, zero for equal fluxes.
-
-    See Also
-    --------
-    ImagePlan : Bind operations to a 2-D field via its image property.
-    pynbodyext.imaging.image.as_image : Normalize array orientation.
-
-    Notes
-    -----
-    For n sorted absolute fluxes f_i (i starts at 1) use
-    sum((2i-n-1) f_i) / ((n-1) sum(f_i)). Include measured zeros and
-    exclude nonfinite pixels. Require n >= 2 and positive total absolute flux.
-
-    Examples
-    --------
-    >>> from pynbodyext.calculate import Gini
-    >>> from pynbodyext.imaging.image import as_image
-    >>> image = as_image([[0., 0.], [0., 2.]])
-    >>> assert Gini().apply(image) == 1.0
-    """
-    mask: MaskLike = None
-    surface_brightness: bool = False
-
-    def process(self, value: ImageData) -> float:
-        """Compute the Gini coefficient of absolute pixel flux within the selected region."""
-        return value.gini(mask=self.mask, surface_brightness=self.surface_brightness)
-
-
-@dataclass(frozen=True)
-class M20(_Masked, ImagePost[float], name="m20"):
-    """Measure the concentration of the brightest fifth of an image by second moments.
-
-    Use apply(image) on a measured ImageData or bind this operation to
-    an ImagePlan before running the particle calculation.
-
-    Parameters
-    ----------
-    mask : array-like of bool, optional
-        True selects pixels in image order [row=y, column=x]. A supplied mask is copied.
-    surface_brightness : bool, optional
-        Multiply values by pixel area before measuring the flux distribution.
-
-    Returns
-    -------
-    float
-        Base-ten logarithm of the moment ratio.
-
-    See Also
-    --------
-    ImagePlan : Bind operations to a 2-D field via its image property.
-    pynbodyext.imaging.image.as_image : Normalize array orientation.
-
-    Notes
-    -----
-    About the flux centroid, M_i = f_i |r_i - r_c|². Compute
-    log10(sum_bright M_i / sum_all M_i), accumulating whole pixels and
-    all ties at the 20% cutoff. Require nonnegative flux and positive total
-    moment. A zero numerator gives negative infinity.
-
-    Examples
-    --------
-    >>> from pynbodyext.calculate import M20
-    >>> from pynbodyext.imaging.image import as_image
-    >>> image = as_image([[1., 0.], [0., 3.]])
-    >>> assert M20().apply(image) < 0
-    """
-    mask: MaskLike = None
-    surface_brightness: bool = False
-
-    def process(self, value: ImageData) -> float:
-        """Return the log fraction of the second moment contributed by the brightest 20% of flux."""
-        return value.m20(mask=self.mask, surface_brightness=self.surface_brightness)
-
-
-@dataclass(frozen=True)
-class ImageClumps(ImagePost[dict[str, np.ndarray]], name="clumps"):
-    """Segment connected bright pixels in an oriented image and measure their morphology.
-
-    Parameters
-    ----------
-    threshold : scalar
-        Inclusive lower cutoff in image units.
-    connectivity : {4, 8}, default 8
-        Connect edge neighbours only or include diagonals.
-    min_pixels : int, default 1
-        Minimum number of pixels in a retained region.
-    surface_brightness : bool, default False
-        Convert surface brightness to pixel flux using pixel areas for the
-        morphology calculation.
-
-    Returns
-    -------
-    dict
-        Applying to ImageData yields image-order labels, member counts, Gini and
-        M20 per retained region.
-
-    See Also
-    --------
-    Isophote : Measure one brightness selection without separating components.
-
-    Notes
-    -----
-    Group finite pixels at or above the cutoff before rejecting small components.
-    Connectivity determines whether corner contacts merge regions. For a bin-order
-    map select its image first.
-
-    Examples
-    --------
-    Use a stellar snapshot sim at x = [0.25, 0.75, 1.5] kpc with y = z = 0.5 kpc
-    and masses [1, 3, 5] Msol.
-
-    >>> import numpy as np
-    >>> from pynbodyext.calculate.bins.images import ImageClumps
-    >>> from pynbodyext.calculate import Bin1D
-    >>> x = Bin1D("x", edges=[0, 1, 2])
-    >>> y = Bin1D("y", edges=[0, 1])
-    >>> image = (x @ y)(sim)["mass.sum"].image
-    >>> out = ImageClumps(4).apply(image)
-    >>> np.testing.assert_array_equal(out["count"], [2])
-    """
-
-    threshold: float | UnitLike
-    connectivity: int = 8
-    min_pixels: int = 1
-    surface_brightness: bool = False
-
-    def process(self, value: ImageData) -> dict[str, np.ndarray]:
-        """Measure connected regions meeting the brightness threshold and minimum pixel count."""
-        return value.clumps(
-            self.threshold,
-            connectivity=self.connectivity,
-            min_pixels=self.min_pixels,
-            surface_brightness=self.surface_brightness,
-        )
-
-
-Clumps = ImageClumps
-
-
-@dataclass(frozen=True)
-class Isophote(ImagePost[dict[str, Any]], name="isophote"):
-    """Measure the unweighted geometric shape of a brightness-selected image region.
-
-    Parameters
-    ----------
-    threshold : scalar
-        Inclusive lower limit in image units.
-    upper : scalar, optional
-        Exclusive upper limit for a brightness band.
-
-    Returns
-    -------
-    dict
-        Applying to ImageData returns area, centroid, axis_ratio, ellipticity and
-        pa_deg.
-
-    See Also
-    --------
-    ImageClumps : Measure separate connected regions.
-
-    Notes
-    -----
-    The selection includes all qualifying pixels, even disconnected ones. Compute
-    area moments of the pixel rectangles including their finite widths.
-    Ellipticity is one minus the ratio of minor to major RMS extent. A round or
-    empty region has no defined position angle.
-
-    Examples
-    --------
-    Use a stellar snapshot sim at x = [0.25, 0.75, 1.5] kpc with y = z = 0.5 kpc
-    and masses [1, 3, 5] Msol.
-
-    >>> import numpy as np
-    >>> from pynbodyext.calculate.bins.images import Isophote
-    >>> from pynbodyext.calculate import Bin1D
-    >>> x = Bin1D("x", edges=[0, 1, 2])
-    >>> y = Bin1D("y", edges=[0, 1])
-    >>> image = (x @ y)(sim)["mass.sum"].image
-    >>> out = Isophote(4).apply(image)
-    >>> np.testing.assert_allclose(out["area"], 2)
-    >>> np.testing.assert_allclose(out["axis_ratio"], 0.5)
-    """
-
-    threshold: float | UnitLike
-    upper: float | UnitLike | None = None
-
-    def process(self, value: ImageData) -> dict[str, Any]:
-        """Measure the geometry of pixels at or above the threshold and below any upper bound."""
-        return value.isophote(self.threshold, upper=self.upper)
 
 
 def projection_image(result: Mapping[str, Any], field: str, *, band: str | None = None) -> ImageData:

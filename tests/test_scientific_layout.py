@@ -110,9 +110,9 @@ def test_projection_geometry_is_independent_of_gas_physics(graph):
     for module in (
         f"{BINS}._measurements._deposition",
         f"{BINS}._measurements._kinematics",
-        f"{BINS}.formation",
+        f"{BINS}._measurements._formation",
         f"{BINS}.volumes",
-        f"{PROPERTIES}.observing.ppv",
+        "pynbodyext.extensions.properties.ppv",
         f"{PROPERTIES}.observing.xray",
     ):
         assert geometry in graph[module] and gas not in graph[module], module

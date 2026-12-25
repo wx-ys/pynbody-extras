@@ -9,8 +9,9 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import CalcRuntime, Param, PropertyBase
-from pynbodyext.calculate.bins.photometry import bands, validate
-from pynbodyext.properties._axes import _resolve_sequence, freeze_axis, stellar_axis
+from pynbodyext.calculate.bins._measurements._photometry import bands, validate
+from pynbodyext.calculate.nodes._sequences import _resolve_sequence, freeze_axis
+from pynbodyext.properties._axes import stellar_axis
 from pynbodyext.util._particle_fields import gas_scalar
 
 __all__ = ["StellarPhotometry", "isophote_shape"]

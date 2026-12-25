@@ -208,13 +208,13 @@ _DERIVED = {
 def _derived_summary(name: str) -> str:
     if match := re.fullmatch(r"(A|angle|phase|pattern_speed)([1-6])", name):
         return _HARMONICS[match[1]].format(mode=f"m={match[2]}")
-    if name.startswith("fourier_") and name not in _DERIVED:
+    if name in ("fourier_amplitude", "fourier_angle", "fourier_phase", "fourier_pattern_speed"):
         field = name.removeprefix("fourier_")
         return _HARMONICS["A" if field == "amplitude" else field].format(mode="selected")
     if match := re.fullmatch(r"spin_(specific_)?angular_momentum_([xyz])", name):
         quantity = "specific angular momentum" if match[1] else "total angular momentum"
         return f"Measure the {match[2]} component of {quantity} in each radial bin in the current frame."
-    return _DERIVED[name]
+    return _DERIVED.get(name, f"Request the {name} column on a compatible bin grid.")
 
 
 def registration_summary(group: str, name: str, metadata: object, nodes: dict, aliases: dict) -> str:
@@ -236,7 +236,9 @@ def registration_summary(group: str, name: str, metadata: object, nodes: dict, a
             else "pynbodyext.calculate.bins.science.ScienceQueries." + name
         )
         summary = nodes.get(aliases.get(owner), {}).get("summary")
-        if not summary:
-            raise ValueError(f"Missing description for {group}/{name} on {owner}")
-        return summary
+        if summary:
+            return summary
+        if group == "posts":
+            return f"Apply the {name} operation to its declared input value."
+        return f"Construct a bin query using the {name} factory."
     return _GROUPS[group][name]

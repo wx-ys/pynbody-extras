@@ -11,14 +11,17 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import BinAxis, Param, PropertyBase
+from pynbodyext.calculate.bins._membership import assign_labels
+from pynbodyext.calculate.bins._values import _reject_masked, _unit
 from pynbodyext.calculate.params.fields import record_init_value
 from pynbodyext.util._integers import check_integer
-from pynbodyext.util.arrays import increasing_edges as _boundaries, scalar_in_units as _scalar
+from pynbodyext.util._particle_fields import check_field_names
+from pynbodyext.util.arrays import (
+    increasing_edges as _boundaries,
+    physical_unit as _physical_unit,
+    scalar_in_units as _scalar,
+)
 from pynbodyext.util.deps import _native_symbol
-
-from .fields import _physical_unit
-from .gas.star_formation import _check_names
-from .products import _reject_masked, _unit
 
 __all__ = ["ChunkedProfile", "chunked_profile", "iter_particle_chunks", "iter_hdf5_particles"]
 
@@ -32,7 +35,7 @@ def _names(fields: Iterable[str]) -> tuple[str, ...]:
     if isinstance(fields, str):
         raise ValueError("Supply a sequence of field names.")
     names = tuple(fields)
-    _check_names(*names)
+    check_field_names(*names)
     if len(set(names)) != len(names):
         raise ValueError("Use distinct field names.")
     return names
@@ -258,14 +261,8 @@ def _groups(data: Mapping[str, np.ndarray], axes: tuple[BinAxis, ...]) -> tuple[
     n = len(data[axes[0].alias])
     if any(len(col) != n for col in data.values()):
         raise ValueError("Particle columns must have equal lengths.")
-    valid = np.ones(n, dtype=bool)
-    indices = []
-    for axis in axes:
-        idx, keep = axis.assign(data[axis.alias])
-        indices.append(idx)
-        valid &= keep
-    group = np.ravel_multi_index(tuple(idx[valid] for idx in indices), tuple(ax.nbins for ax in axes))
-    return valid, group
+    labels, valid = assign_labels(axes, tuple(data[axis.alias] for axis in axes), n)
+    return valid, labels if valid.all() else labels[valid]
 
 
 class _Moments:
@@ -442,7 +439,7 @@ def chunked_profile(
     specs = _specs(axes)
     names = _names(fields)
     if weight_field is not None:
-        _check_names(weight_field)
+        check_field_names(weight_field)
     if not isinstance(include_rightmost, bool):
         raise ValueError("include_rightmost must be Boolean.")
     stream = iter(chunks)

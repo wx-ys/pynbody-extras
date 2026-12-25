@@ -12,7 +12,7 @@ from pynbodyext.calculate.store.measurements import Measurement
 from pynbodyext.util.camera import Camera  # noqa: TC001 - public annotations
 from pynbodyext.util.voronoi import prepare_sites, scalar_column
 
-from .images import image_type  # noqa: F401 - resolve deferred image annotations
+from ._adapters.volume_image import image_type  # noqa: F401 - resolve deferred image annotations
 
 if TYPE_CHECKING:
     from pynbodyext.imaging.image import ImageData
@@ -86,8 +86,9 @@ class VoronoiData(Measurement):
     >>> from pynbody.array import SimArray
     >>> from pynbodyext.calculate import VoronoiData
     >>> from pynbodyext.util.camera import Camera
-    >>> data = VoronoiData.from_fields([[0, 0, -0.5], [0, 0, 0.5]],
-    ...     rho=SimArray([1., 3.], "Msol kpc^-3"), temp=SimArray([1., 9.], "K"))
+    >>> data = VoronoiData.from_fields(
+    ...     [[0, 0, -0.5], [0, 0, 0.5]], rho=SimArray([1.0, 3.0], "Msol kpc^-3"), temp=SimArray([1.0, 9.0], "K")
+    ... )
     >>> camera = Camera([0, 0, 0], [0, 0, 1], 1, 2, 1)
     >>> temp = data.project(camera, field="temp", statistic="mean", weight_field="rho")
     >>> assert np.isclose(temp.data[0, 0], (1 * 1 + 3 * 9) / 4)

@@ -199,7 +199,7 @@ def test_contract_reports_member_annotations_and_registry_implementation():
     assert "PeakBar" in disclose(route, level=4)["content"]
     assert disclose(route, level=5)["implementation"].endswith("PeakBar")
     derived = disclose("registry/derived/A2", level=5)
-    assert derived["module"].endswith(".science") and "derive" in derived["references"]
+    assert derived["module"] == "pynbodyext.extensions.bin_derived.radial" and "derive" in derived["references"]
 
 
 def test_standard_library_only():

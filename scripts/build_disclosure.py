@@ -7,6 +7,7 @@ import gzip
 import json
 import re
 import sys
+from importlib import import_module
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -120,6 +121,50 @@ def _historical_paths(nodes: dict, aliases: dict) -> None:
             alias = old if prefix == "api" else "members/" + old
             if aliases.setdefault(alias, key) != key:
                 raise ValueError(f"Ambiguous historical route {alias}")
+
+    # Derive old bookmarks from the live compatibility exports. A provider may
+    # supply more than one class and a facade can draw from several providers.
+    providers = "pynbodyext.extensions."
+    roots = (providers, bins + "._measurements.")
+    for key, node in nodes.items():
+        name = key.removeprefix("api/")
+        if node.get("role") != "module" or not name.startswith(bins + ".") or "._" in name:
+            continue
+        module = import_module(name)
+        if "__getattr__" not in vars(module):
+            continue
+        for attr in dir(module):
+            if attr.startswith("_"):
+                continue
+            obj = getattr(module, attr, None)
+            owner = getattr(obj, "__module__", None)
+            if attr == "register" and obj and owner == bins + "._groups":
+                leaf = name.rpartition(".")[2]
+                target = "api/" + providers + "bin_derived." + ("radial" if leaf == "science" else leaf) + ".register"
+            elif isinstance(owner, str) and owner.startswith(roots):
+                target = "api/" + owner + "." + obj.__qualname__
+            else:
+                continue
+            if target in nodes:
+                aliases.setdefault(f"{name}.{attr}", target)
+
+    previous = {}
+    for name, target in tuple(aliases.items()):
+        if name.startswith("pynbodyext.") and not name.startswith(roots) and target[4:].startswith(roots):
+            previous.setdefault(target[4:], []).append(name)
+    previous[providers + "volume_posts.projections._VolumeImage"] = [bins + ".volumes._VolumeImage"]
+    for key in nodes:
+        prefix, _, name = key.partition("/")
+        if prefix not in ("api", "members") or not name.startswith(roots):
+            continue
+        owner = name
+        while owner:
+            for path in previous.get(owner, ()):
+                old = path + name[len(owner):]
+                aliases.setdefault(prefix + "/" + old, key)
+                if prefix == "api":
+                    aliases.setdefault(old, key)
+            owner = owner.rpartition(".")[0]
 
 
 def _guides(nodes: dict, guides: dict) -> None:

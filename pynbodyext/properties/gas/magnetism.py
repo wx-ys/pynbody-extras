@@ -8,14 +8,13 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import BinAxis, CalcRuntime, Param, PropertyBase
+from pynbodyext.calculate.nodes._sequences import freeze_axis
 from pynbodyext.calculate.params.fields import record_init_value
-from pynbodyext.properties._axes import freeze_axis
-from pynbodyext.properties._gas import gas_volume, resolve_shell_params
+from pynbodyext.properties._gas import resolve_shell_params
 from pynbodyext.properties.fields import _lengths
-from pynbodyext.util._particle_fields import _ratio, gas_scalar
+from pynbodyext.util._particle_fields import _ratio, check_field_names as _check_names, gas_scalar, gas_volume
 from pynbodyext.util.arrays import increasing_edges as _boundaries, scalar_in_units as _scalar
 
-from .star_formation import _check_names
 from .winds import _unit_vector
 
 __all__ = ["MagneticDiagnostics", "CosmicRayPressure", "DiscMagneticField"]

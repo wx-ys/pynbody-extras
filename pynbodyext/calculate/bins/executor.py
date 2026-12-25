@@ -9,6 +9,7 @@ import numpy as np
 
 from pynbodyext.calculate.nodes.base import CalculatorBase
 
+from ._membership import assign_labels, stable_rows
 from ._query_engines import scoped_bin_calculator
 from .axis_materializer import AxisMaterializer
 from .extensions import BinQuery, decode_key
@@ -137,41 +138,9 @@ class BinExecutor:
         ``bin_data[bin_indptr[i] : bin_indptr[i+1]]`` gives the particle indices
         assigned to flat bin *i*.
         """
-        axis_bins: list[np.ndarray] = []
-        valid_mask = np.ones(n_particles, dtype=bool)
-
-        for axis, axis_values in zip(axes, values, strict=True):
-            axis_bin, axis_valid = axis.assign(axis_values)
-            if len(axis_bin) != n_particles:
-                raise ValueError(f"axis {axis.alias!r} prop length must match sim length.")
-            axis_bins.append(axis_bin)
-            valid_mask &= axis_valid
-
-        shape = tuple(axis.nbins for axis in axes)
-        total_nbins = int(np.prod(shape, dtype=int))
-        if not np.any(valid_mask):
-            return BinParticleAssignment(
-                bin_data=np.empty(0, dtype=int),
-                bin_indptr=np.zeros(total_nbins + 1, dtype=int),
-                particle_bin=np.full(n_particles, -1, dtype=int),
-                valid_mask=valid_mask,
-            )
-
-        # Flatten once instead of gathering a copy of every axis. Clipping
-        # only supplies a placeholder for rejected rows until we restore -1.
-        particle_bin = axis_bins[0] if len(axes) == 1 else np.ravel_multi_index(axis_bins, shape, mode="clip")
-        del axis_bins, axis_bin
-        if valid_mask.all():
-            valid_indices = None
-            flat = particle_bin
-        else:
-            particle_bin[~valid_mask] = -1
-            valid_indices = np.flatnonzero(valid_mask)
-            flat = particle_bin[valid_indices]
-
-        counts = np.bincount(flat, minlength=total_nbins)
-        order = np.argsort(flat, kind="stable")
-        bin_data = order if valid_indices is None else valid_indices[order]
+        particle_bin, valid_mask = assign_labels(axes, values, n_particles)
+        total_nbins = int(np.prod(tuple(axis.nbins for axis in axes), dtype=int))
+        counts, bin_data = stable_rows(particle_bin, valid_mask, total_nbins)
         bin_indptr = np.empty(total_nbins + 1, dtype=np.intp)
         bin_indptr[0] = 0
         np.cumsum(counts, out=bin_indptr[1:])

@@ -8,13 +8,11 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import BinAxis, CalcRuntime, Param, PropertyBase
+from pynbodyext.calculate.nodes._sequences import freeze_axis
 from pynbodyext.calculate.params.fields import record_init_value
-from pynbodyext.properties._axes import freeze_axis
 from pynbodyext.properties._gas import resolve_shell_params
-from pynbodyext.util._particle_fields import _ratio, gas_scalar
+from pynbodyext.util._particle_fields import _ratio, check_field_names as _check_names, gas_scalar
 from pynbodyext.util.arrays import increasing_edges as _boundaries, scalar_in_units as _scalar
-
-from .star_formation import _check_names
 
 __all__ = ["DirectionalCGM"]
 

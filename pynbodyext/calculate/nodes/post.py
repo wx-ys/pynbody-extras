@@ -12,6 +12,7 @@ if TYPE_CHECKING:
 
 from pynbody.snapshot import SimSnap
 
+from pynbodyext import _assembly
 from pynbodyext.calculate.params.fields import Param, record_init_value  # noqa: F401 - generated source annotation
 from pynbodyext.calculate.result.result import Result
 from pynbodyext.calculate.store.base import RecordRef
@@ -23,9 +24,13 @@ from .postprocessors import PostprocessorBase
 In = TypeVar("In")
 Out = TypeVar("Out")
 _OPERATIONS: dict[str, type[Post[Any, Any]]] = {}
+_assembly.bind_posts(_OPERATIONS.__getitem__)
 
 
 def _operation(operation: str, version: int) -> type[Post[Any, Any]]:
+    if not isinstance(operation, str):
+        raise ValueError(f"Unknown post operation or version: {operation!r} v{version}.")
+    _assembly.ensure_posts(operation.partition(".")[0])
     cls = _OPERATIONS.get(operation)
     if cls is None or type(version) is not int or version != cls.version:
         raise ValueError(f"Unknown post operation or version: {operation!r} v{version}. Import its defining module.")
@@ -103,20 +108,33 @@ class Post(Generic[In, Out], ABC):
         if not cls.name.isidentifier() or type(version) is not int or version < 1:
             raise ValueError("Post requires an identifier and a positive integer version")
         cls.version = version
+        _assembly.check_post(cls.__module__, cls.family)
         cls.operation_id = f"{cls.family}.{cls.name}"
         previous = _OPERATIONS.get(cls.operation_id)
-        if (
-            previous
-            and not (rebuilding and previous.process is cls.process)
-            and not same_declaration(previous, cls)
-        ):
+        if previous and not (rebuilding and previous.process is cls.process) and not same_declaration(previous, cls):
             raise ValueError(f"Post operation {cls.operation_id!r} is already registered")
         _OPERATIONS[cls.operation_id] = cls
 
     @classmethod
     def available(cls) -> dict[str, type[Post[Any, Any]]]:
         """Return the registered concrete subclasses visible to this operation family."""
-        return {op.name: op for op in _OPERATIONS.values() if issubclass(op, cls)}
+        operations = cls.qualified()
+        if cls is Post:
+            return {op.name: op for op in sorted(operations.values(), key=lambda op: _assembly.post_order(op.family))}
+        return {op.name: op for op in operations.values()}
+
+    @classmethod
+    def qualified(cls) -> dict[str, type[Post[Any, Any]]]:
+        """List operations by their complete family and name without collisions.
+
+        Examples
+        --------
+        >>> from pynbodyext.calculate import Post
+        >>> operations = Post.qualified()
+        >>> assert operations["image.smooth"] is not operations["volume.smooth"]
+        """
+        _assembly.ensure_posts(None if cls is Post else cls.family)
+        return {key: op for key, op in _OPERATIONS.items() if issubclass(op, cls)}
 
     @abstractmethod
     def process(self, value: In) -> Out:

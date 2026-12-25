@@ -1,0 +1,285 @@
+"""End-to-end contracts for independently installed package providers."""
+
+import subprocess
+import sys
+
+import pytest
+
+
+def run_probe(code, *args, stdin=""):
+    probe = subprocess.run(
+        [sys.executable, "-B", "-c", code, *args], check=False, input=stdin, text=True, capture_output=True, timeout=60
+    )
+    assert probe.returncode == 0, probe.stderr
+    return probe.stdout
+
+
+def test_builtin_recipe_is_independent_of_import_order():
+    from pynbodyext.calculate import Bin1D
+    from pynbodyext.properties import PositionVelocity, PPVCube, PPVSpectrum
+
+    grid = Bin1D("x", edges=[0, 1, 2]) @ Bin1D("y", edges=[0, 1])
+    source = PPVCube(grid, [-20, 0, 20])
+    keys = [op(source).signature_key for op in (PPVSpectrum(), PositionVelocity())]
+    run_probe(
+        """
+import sys
+from pynbodyext.calculate import CalculatorBase
+from pynbodyext.calculate.nodes.recipes import signature_from_key
+keys = sys.stdin.read().splitlines()
+assert len(keys) == 2
+for key in keys:
+    signature_from_key(key)
+assert 'pynbodyext.properties' not in sys.modules
+for key in keys:
+    assert CalculatorBase.from_key(key).signature_key == key
+""",
+        stdin="\n".join(keys),
+    )
+
+
+def test_builtin_queries_and_disclosure_do_not_activate_providers():
+    run_probe("""
+import sys
+from pynbodyext import disclose
+disclose("registry/derived/count")
+assert 'pynbodyext.calculate' not in sys.modules
+import pynbody
+from pynbodyext.calculate import Bin1D
+s = pynbody.new(star=2)
+s["mass"][:] = [1, 3]
+g = Bin1D("x", edges=[-1,1])(s)
+assert g["count"][0] == 2 and g["mass.sum"][0] == 4
+assert not any(m.startswith("pynbodyext.extensions.") for m in sys.modules)
+assert 'pynbodyext.imaging.image' not in sys.modules
+assert g.queries.fourier().amplitude.name == 'A2'
+assert 'pynbodyext.extensions.bin_derived' in sys.modules
+assert 'pynbodyext.extensions.image_posts' not in sys.modules
+""")
+
+
+@pytest.mark.parametrize(
+    ("group", "base", "family"),
+    [
+        ("posts", "Post[int, int]", "value"),
+        ("profile_posts", "ProfilePost[int]", "profile"),
+        ("image_posts", "ImagePost[int]", "image"),
+        ("volume_posts", "VolumePost[int]", "volume"),
+        ("field_posts", "Post[int, int]", "field"),
+    ],
+)
+def test_one_new_file_is_sufficient(tmp_path, group, base, family):
+    (tmp_path / "extra.py").write_text(
+        f"""
+from pynbodyext.calculate import Post, ProfilePost, ImagePost, VolumePost
+class Probe({base}, name="first_use_probe", version=4):
+    family = "{family}"
+    def process(self, value):
+        return 8
+""",
+        encoding="utf8",
+    )
+    (tmp_path / "_helper.py").write_text("raise AssertionError('private helper imported')", encoding="utf8")
+    run_probe(
+        """
+from concurrent.futures import ThreadPoolExecutor
+from importlib import import_module
+import sys
+from pynbodyext.calculate import Post, ProfilePost, ImagePost, VolumePost
+group, base, family, folder = sys.argv[1:]
+package = import_module("pynbodyext.extensions." + group)
+package.__path__.append(folder)
+assert package.__name__ + '.extra' not in sys.modules
+def lookup(_):
+    return globals()[base].available()["first_use_probe"]
+with ThreadPoolExecutor(6) as pool:
+    classes = list(pool.map(lookup, range(18)))
+assert all(t is classes[0] for t in classes)
+assert classes[0].operation_id == family + ".first_use_probe"
+assert classes[0].version == 4
+assert "_helper" not in vars(package)
+""",
+        group,
+        base.split("[")[0],
+        family,
+        str(tmp_path),
+    )
+
+
+def test_bad_provider_cannot_leave_a_partly_usable_family(tmp_path):
+    (tmp_path / "broken.py").write_text(
+        """
+from pynbodyext.calculate import ImagePost
+class Partial(ImagePost[int], name="unfinished"):
+    def process(self, image):
+        return 0
+raise ValueError("invalid probe")
+""",
+        encoding="utf8",
+    )
+    run_probe(
+        """
+import sys
+from pynbodyext.calculate import ImagePost, ProfilePost
+import pynbodyext.extensions.image_posts as folder
+folder.__path__.append(sys.argv[1])
+for _ in range(2):
+    try:
+        ImagePost.available()
+    except RuntimeError as exc:
+        assert 'broken' in str(exc), str(exc)
+    else:
+        raise AssertionError('exposed a partial registry')
+assert "bar" in ProfilePost.available()
+""",
+        str(tmp_path),
+    )
+
+
+@pytest.mark.parametrize(
+    ("group", "definition", "reason"),
+    [
+        (
+            "profile_posts",
+            """
+from pynbodyext.calculate import ImagePost
+class Misplaced(ImagePost[int], name="wrong"):
+    def process(self, value):
+        return 0
+""",
+            "extensions/image_posts",
+        ),
+        (
+            "properties",
+            """
+from pynbodyext.calculate import PostprocessorBase
+@PostprocessorBase.dataclass
+class Misplaced(PostprocessorBase[int]):
+    def process(self, value):
+        return 0
+""",
+            "extensions/postprocessors",
+        ),
+        (
+            "posts",
+            """
+from pynbodyext.calculate import Post
+class Duplicate(Post[int, int], name="ppv_spectrum"):
+    def process(self, value):
+        return 0
+""",
+            "already registered",
+        ),
+        (
+            "bin_derived",
+            """
+from pynbodyext.calculate import derived
+@derived(name="A2", version=9, requires=("count",))
+def duplicate(grid):
+    return grid["count"]
+""",
+            "already registered",
+        ),
+    ],
+)
+def test_invalid_providers_report_the_module_and_cause(tmp_path, group, definition, reason):
+    (tmp_path / "zz_invalid.py").write_text(definition, encoding="utf8")
+    run_probe(
+        """
+from importlib import import_module
+import sys
+from pynbodyext import _assembly
+from pynbodyext.calculate import Bin1D
+group, folder, reason = sys.argv[1:]
+import_module("pynbodyext.extensions."+group).__path__.append(folder)
+try:
+    _assembly.ensure(group)
+except RuntimeError as exc:
+    assert "zz_invalid" in str(exc) and reason in str(exc), str(exc)
+else:
+    raise AssertionError("invalid provider was accepted")
+Bin1D("x")["count"]
+""",
+        group,
+        str(tmp_path),
+        reason,
+    )
+
+
+def test_complete_post_catalogue_preserves_shortcut_after_reverse_import_order():
+    run_probe("""
+from pynbodyext.calculate import Post, VolumePost, ImagePost
+volume = VolumePost.available()["smooth"]
+image = ImagePost.available()["smooth"]
+assert Post.available()["smooth"] is volume
+operations = Post.qualified()
+assert operations["image.smooth"] is image
+assert operations["volume.smooth"] is volume
+assert set(ImagePost.qualified()) == {op.operation_id for op in ImagePost.available().values()}
+""")
+
+
+def test_user_registration_cannot_take_a_lazy_default():
+    run_probe("""
+from pynbodyext.calculate import derived, Bin1D
+try:
+    @derived(name='A2',version=2)
+    def override(grid):
+        return grid['count']
+except KeyError as exc:
+    assert 'already registered' in str(exc)
+else:
+    raise AssertionError('unexpected replacement of A2')
+assert Bin1D('rxy').queries.fourier().amplitude.name == 'A2'
+""")
+
+
+def test_cross_host_collaboration_uses_only_declared_columns(tmp_path):
+    bins, profiles = tmp_path / "bins", tmp_path / "profiles"
+    bins.mkdir()
+    profiles.mkdir()
+    (bins / "population.py").write_text(
+        """
+from pynbodyext.calculate.bins.extensions import derived
+@derived(name="demo_populated", version=1, requires=("count",))
+def populated(grid, *, minimum=1):
+    return grid["count"] >= minimum
+""",
+        encoding="utf8",
+    )
+    (profiles / "occupancy.py").write_text(
+        """
+from dataclasses import dataclass
+from pynbodyext.calculate.bins.profiles import ProfilePost
+@dataclass(frozen=True)
+class Occupied(ProfilePost[int], name="demo_occupied", version=1,
+               axis="x", requires=("demo_populated",)):
+    def process(self, value):
+        return int(value.columns["demo_populated"].sum())
+""",
+        encoding="utf8",
+    )
+    run_probe(
+        """
+import sys
+import pynbody
+from pynbody.array import SimArray
+from pynbodyext.calculate import Bin1D, CalculatorBase, ProfilePost
+from pynbodyext.extensions import bin_derived, profile_posts
+bin_derived.__path__.append(sys.argv[1])
+profile_posts.__path__.append(sys.argv[2])
+assert "demo_occupied" in ProfilePost.available()
+assert bin_derived.__name__ + ".population" not in sys.modules
+s = pynbody.new(star=3)
+s["x"] = SimArray([.25,.75,1.25], "kpc")
+x = Bin1D("x", edges=[0,1,2,3])
+grid = x(s)
+assert grid["demo_populated"].tolist() == [True,True,False]
+assert grid.profile.post.demo_occupied() == 2
+assert x.select("demo_populated")(s).profile.post.demo_occupied() == 2
+job = x.profile.post.demo_occupied()
+assert CalculatorBase.from_key(job.signature_key)(s) == 2
+""",
+        str(bins),
+        str(profiles),
+    )

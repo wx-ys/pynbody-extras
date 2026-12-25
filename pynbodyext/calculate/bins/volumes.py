@@ -17,22 +17,64 @@ from pynbodyext.util._type import UnitLike  # noqa: TC001 - public annotations
 from pynbodyext.util.arrays import grid_context, increasing_edges, lengths_in_kpc, physical_unit
 from pynbodyext.util.camera import Camera  # noqa: TC001 - public annotations
 
+from ._adapters.volume_image import (
+    ImageData as ImageData,
+    ImagePlan as ImagePlan,
+    ProjectionImage as ProjectionImage,
+    _FixedView,
+    image_type as image_type,
+    project_volume,
+)
 from ._projection import _edges_kpc
 from ._values import _array, _unit
 from .arrays import Field3D
-from .images import ImagePlan, ProjectionImage, image_type  # noqa: F401 - resolve deferred image annotations
 from .voronoi import VoronoiData, _volume_backend  # noqa: TC001 - public annotations
 
 if TYPE_CHECKING:
-    from pynbodyext.imaging.image import ImageData
     from pynbodyext.imaging.volume import RenderResult, StellarLayer, TransferFunction
 else:
     from typing import ForwardRef
 
-    ImageData = ForwardRef("image_type()")
     RenderResult = ForwardRef("_volume_backend().RenderResult")
     StellarLayer = ForwardRef("_volume_backend().StellarLayer")
     TransferFunction = ForwardRef("_volume_backend().TransferFunction")
+
+
+if TYPE_CHECKING:
+    from pynbodyext.extensions.volume_posts.projections import (
+        VolumeProjection as VolumeProjection,
+        VolumeSlice as VolumeSlice,
+    )
+    from pynbodyext.extensions.volume_posts.transforms import (
+        VolumeGradient as VolumeGradient,
+        VolumeSmooth as VolumeSmooth,
+    )
+
+# Historical imports and pickle GLOBAL references resolve through the same
+# registered classes as the typed accessors. New providers need no aliases.
+_LEGACY_POSTS = {
+    "VolumeSlice": "volume.slice",
+    "VolumeProjection": "volume.project",
+    "VolumeGradient": "volume.gradient",
+    "VolumeSmooth": "volume.smooth",
+}
+
+
+def __getattr__(name: str) -> Any:
+    if name == "_VolumeImage":
+        from pynbodyext._assembly import provider
+
+        return provider("volume_posts", "projections", name)
+    operation = _LEGACY_POSTS.get(name)
+    if operation is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    from pynbodyext._assembly import resolve_post
+
+    return resolve_post(operation)
+
+
+def __dir__() -> list[str]:
+    return sorted(globals().keys() | _LEGACY_POSTS)
 
 
 T_co = TypeVar("T_co", covariant=True)
@@ -79,9 +121,8 @@ class VolumeData(Measurement):
     >>> import numpy as np
     >>> from pynbodyext.calculate import VolumeData, view
     >>> from pynbodyext.util.camera import Camera
-    >>> rho = np.array([[[2., 5.]]])
-    >>> volume = VolumeData.from_arrays(rho, edges=([0, 1], [0, 1], [0, 1, 3]),
-    ...                                 units="Msol kpc^-3")
+    >>> rho = np.array([[[2.0, 5.0]]])
+    >>> volume = VolumeData.from_arrays(rho, edges=([0, 1], [0, 1], [0, 1, 3]), units="Msol kpc^-3")
     >>> camera = Camera([0.5, 0.5, 1.5], [0, 0, 1], 1, 3, 1)
     >>> result = volume.observe(view(camera).integral(name="surface"))
     >>> assert np.isclose(result.image("surface").data[0, 0], 2 * 1 + 5 * 2)
@@ -178,7 +219,7 @@ class VolumeData(Measurement):
 
     def smooth(self, sigma: float | UnitLike | SimArray, *, field: str = "values") -> VolumeData:
         """Smooth one field with a physical Gaussian width in kpc."""
-        return VolumeSmooth(sigma, field).apply(self)
+        return self.post.smooth(sigma=sigma, field=field)
 
     def gradient(self, axis: str, *, field: str = "values") -> VolumeData:
         """Differentiate a field along one named Cartesian direction.
@@ -198,7 +239,7 @@ class VolumeData(Measurement):
         >>> slope = grid.gradient("z", field="temp")
         >>> np.testing.assert_allclose(slope["temp"].in_units("K kpc^-1"), 20)
         """
-        return VolumeGradient(axis, field).apply(self)
+        return self.post.gradient(axis=axis, field=field)
 
     def slice(self, axis: str, index: int, *, field: str = "values") -> ImageData:
         """Extract an oriented plane at one cell index.
@@ -218,7 +259,7 @@ class VolumeData(Measurement):
         >>> plane = grid.slice("z", -1, field="temp")
         >>> np.testing.assert_allclose(plane.data, [[30]])
         """
-        return VolumeSlice(axis, index, field).apply(self)
+        return self.post.slice(axis=axis, index=index, field=field)
 
     def project(
         self, camera: Camera, *, field: str = "values", weight_field: str | None = None, statistic: str = "integral"
@@ -240,12 +281,7 @@ class VolumeData(Measurement):
         >>> image = grid.project(camera, field="temp", statistic="mean", weight_field="rho")
         >>> np.testing.assert_allclose(image.data, [[25]])
         """
-        from pynbodyext.imaging.volume._observation import observe
-        from pynbodyext.util.rays import projection_statistic
-
-        mode = projection_statistic(statistic, weight_field)
-        images, _ = observe(self, camera, ((statistic, mode, field, weight_field),), None, None, 4096)
-        return images[statistic]
+        return project_volume(self, camera, field, weight_field, statistic)
 
     def render(
         self, camera: Camera, transfer: TransferFunction, *, batch_size: int = 4096, stars: StellarLayer | None = None
@@ -389,21 +425,21 @@ class VolumePlan(BoundPost[VolumeData]):
 
     def smooth(self, sigma: float | UnitLike | SimArray, *, field: str = "values") -> VolumePlan:
         """Plan isotropic Gaussian smoothing of a field at the requested physical scale."""
-        return VolumeSmooth(sigma, field)(self)
+        return self.post.smooth(sigma=sigma, field=field)
 
     def gradient(self, axis: str, *, field: str = "values") -> VolumePlan:
         """Plan a spatial derivative of the selected field along a Cartesian axis."""
-        return VolumeGradient(axis, field)(self)
+        return self.post.gradient(axis=axis, field=field)
 
     def slice(self, axis: str, index: int, *, field: str = "values") -> ImagePlan:
         """Plan extraction of a single indexed plane perpendicular to the selected axis."""
-        return VolumeSlice(axis, index, field)(self)
+        return self.post.slice(axis=axis, index=index, field=field)
 
     def project(
         self, camera: Camera, *, field: str = "values", weight_field: str | None = None, statistic: str = "integral"
     ) -> ImagePlan:
         """Plan a camera projection of a volume field with the requested statistic and weights."""
-        return VolumeProjection(camera, field, statistic, weight_field)(self)
+        return self.post.project(camera=camera, field=field, statistic=statistic, weight_field=weight_field)
 
 
 @dataclass(frozen=True)
@@ -457,273 +493,6 @@ class VolumeTransform(VolumePost[VolumeData]):
     def __call__(self, source: CalculatorBase[Any, VolumeData]) -> VolumePlan:
         """Bind the volume transformation to a source calculator and return a chainable volume plan."""
         return cast("VolumePlan", super().__call__(source))
-
-
-@dataclass(frozen=True)
-class VolumeSmooth(VolumeTransform, name="smooth"):
-    """Smooth a Cartesian scalar field with a Gaussian in physical distance.
-
-    Parameters
-    ----------
-    sigma : length
-        Nonnegative Gaussian standard deviation in kpc. Zero leaves values
-        unchanged.
-    field : str, default "values"
-        Name of the scalar column in the volume.
-
-    Returns
-    -------
-    VolumeData
-        Applying the transform gives a new volume with the smoothed column in the
-        original units.
-
-    See Also
-    --------
-    VolumeGradient : Differentiate the resulting field.
-
-    Notes
-    -----
-    Use a grid with uniform spacing along each axis for nonzero smoothing. Convert
-    sigma to cell units separately per axis. Divide the filtered finite values by
-    the filtered support. Periodic boundaries wrap. Original missing cells remain
-    NaN.
-
-    Examples
-    --------
-    Use a stellar snapshot sim at x = [0.25, 0.75, 1.5] kpc with y = z = 0.5 kpc
-    and masses [1, 3, 5] Msol.
-
-    >>> import numpy as np
-    >>> from pynbodyext.calculate.bins.volumes import VolumeSmooth
-    >>> from pynbodyext.calculate import Bin1D
-    >>> x = Bin1D("x", edges=[0, 1, 2])
-    >>> y = Bin1D("y", edges=[0, 1])
-    >>> z = Bin1D("z", edges=[0, 1])
-    >>> volume = (x @ y @ z)["mass.sum.density"].volume
-    >>> data = volume(sim)
-    >>> out = VolumeSmooth(0.5).apply(data)
-    >>> a, b = out["values"][:, 0, 0]
-    >>> assert 4 < a < b < 5
-    >>> np.testing.assert_allclose(data["values"][:, 0, 0], [4, 5])
-    """
-
-    sigma: float | UnitLike | SimArray
-    field: str = "values"
-
-    def __post_init__(self) -> None:
-        from ._volume_ops import _sigma_kpc
-
-        object.__setattr__(self, "sigma", _sigma_kpc(self.sigma))
-
-    def process(self, value: VolumeData) -> VolumeData:
-        """Smooth the selected field with a physical Gaussian while retaining missing cells."""
-        from ._volume_ops import smooth_volume
-
-        return smooth_volume(value, self.sigma, self.field)
-
-
-@dataclass(frozen=True)
-class VolumeGradient(VolumeTransform, name="gradient"):
-    """Compute one partial derivative at Cartesian cell centres per physical kpc.
-
-    Parameters
-    ----------
-    axis : {"x", "y", "z"}
-        Physical Cartesian axis, independent of storage order.
-    field : str, default "values"
-        Name of the scalar column in the volume.
-
-    Returns
-    -------
-    VolumeData
-        Applying this transform replaces the selected column in a new grid by a
-        derivative in field units per kpc.
-
-    See Also
-    --------
-    VolumeSmooth : Reduce small-scale fluctuations before differentiating.
-
-    Notes
-    -----
-    Use at least two cells along the selected axis. Interior finite differences
-    combine adjacent secant slopes using centre separations. Finite boundaries use
-    one-sided differences, periodic boundaries wrap. Missing stencil values can
-    invalidate the gradient.
-
-    Examples
-    --------
-    Use a stellar snapshot sim at x = [0.25, 0.75, 1.5] kpc with y = z = 0.5 kpc
-    and masses [1, 3, 5] Msol.
-
-    >>> import numpy as np
-    >>> from pynbodyext.calculate.bins.volumes import VolumeGradient
-    >>> from pynbodyext.calculate import Bin1D
-    >>> x = Bin1D("x", edges=[0, 1, 2])
-    >>> y = Bin1D("y", edges=[0, 1])
-    >>> z = Bin1D("z", edges=[0, 1])
-    >>> volume = (x @ y @ z)["mass.sum.density"].volume
-    >>> data = volume(sim)
-    >>> out = VolumeGradient("x").apply(data)
-    >>> np.testing.assert_allclose(out["values"].in_units("Msol kpc^-4"), 1)
-    """
-
-    axis: str
-    field: str = "values"
-
-    def process(self, value: VolumeData) -> VolumeData:
-        """Differentiate a volume field along the selected physical axis in units per kpc."""
-        from ._volume_ops import gradient_volume
-
-        return gradient_volume(value, self.axis, self.field)
-
-
-class _VolumeImage(VolumePost["ImageData"]):
-    def _node_type(self) -> type[ImagePlan]:
-        return ImagePlan
-
-    def __call__(self, source: CalculatorBase[Any, VolumeData]) -> ImagePlan:
-        """Bind a volume slice or projection to a source calculator as an image plan."""
-        return cast("ImagePlan", super().__call__(source))
-
-
-@dataclass(frozen=True)
-class VolumeSlice(_VolumeImage, name="slice"):
-    """Extract one Cartesian plane without integrating its thickness.
-
-    Parameters
-    ----------
-    axis : {"x", "y", "z"}
-        Physical Cartesian axis, independent of storage order.
-    index : int
-        Zero-based cell number along the selected dimension. Negative indices
-        count from the end.
-    field : str, default "values"
-        Name of the scalar column in the volume.
-
-    Returns
-    -------
-    ImageData
-        Applying to a volume produces a copy of the plane in image order with
-        original field units and kpc edges.
-
-    See Also
-    --------
-    VolumeProjection : Integrate over a finite line of sight.
-
-    Notes
-    -----
-    The remaining two axes retain their relative order as horizontal and vertical
-    coordinates. Transpose their bin-order values to form image rows and columns.
-    No multiplication by cell width is performed.
-
-    Examples
-    --------
-    Use a stellar snapshot sim at x = [0.25, 0.75, 1.5] kpc with y = z = 0.5 kpc
-    and masses [1, 3, 5] Msol.
-
-    >>> import numpy as np
-    >>> from pynbodyext.calculate.bins.volumes import VolumeSlice
-    >>> from pynbodyext.calculate import Bin1D
-    >>> x = Bin1D("x", edges=[0, 1, 2])
-    >>> y = Bin1D("y", edges=[0, 1])
-    >>> z = Bin1D("z", edges=[0, 1])
-    >>> volume = (x @ y @ z)["mass.sum.density"].volume
-    >>> data = volume(sim)
-    >>> image = VolumeSlice("z", 0).apply(data)
-    >>> np.testing.assert_allclose(image.data, [[4, 5]])
-    >>> np.testing.assert_allclose(image.units.ratio("Msol kpc^-3"), 1)
-    """
-
-    axis: str
-    index: int
-    field: str = "values"
-
-    def __post_init__(self) -> None:
-        from ._volume_ops import _slice_index
-
-        object.__setattr__(self, "index", _slice_index(self.index))
-
-    def process(self, value: VolumeData) -> ImageData:
-        """Extract one indexed plane as an oriented image without integrating along the slice axis."""
-        from ._volume_ops import slice_volume
-
-        return slice_volume(value, self.axis, self.index, self.field)
-
-
-@dataclass(frozen=True)
-class _FixedView:
-    """Persist camera settings as tuples accepted by the signature codec."""
-
-    camera: Camera | tuple[Any, ...]
-
-    def __post_init__(self) -> None:
-        if isinstance(self.camera, Camera):
-            object.__setattr__(self, "camera", self.camera._recipe)
-        elif not isinstance(self.camera, tuple):
-            raise TypeError("Projection requires a Camera.")
-
-    def _view(self) -> Camera:
-        return Camera._from_recipe(cast("tuple[Any, ...]", self.camera))
-
-
-@dataclass(frozen=True)
-class VolumeProjection(_FixedView, _VolumeImage, name="project"):
-    """Project a Cartesian scalar field through a fixed physical camera.
-
-    Parameters
-    ----------
-    camera : Camera or tuple
-        Physical detector for a finite ray through each pixel.
-    field : str, default "values"
-        Name of the scalar column in the volume.
-    statistic : str, default "integral"
-        Ray reduction, for example integral or mean.
-    weight_field : str, optional
-        Aligned nonnegative weight for supported statistics.
-
-    Returns
-    -------
-    ImageData
-        Applying to VolumeData yields an oriented image. An integral carries field
-        units times kpc. A mean retains the field units.
-
-    See Also
-    --------
-    VolumeSlice : Extract one cell layer without path weighting.
-
-    Notes
-    -----
-    The integral sums the piecewise constant field times chord length in each
-    intersected cell. A mean weights by traversed length and any specified
-    weighting field. Use the same physical coordinate frame for grid and camera.
-
-    Examples
-    --------
-    Use a stellar snapshot sim at x = [0.25, 0.75, 1.5] kpc with y = z = 0.5 kpc
-    and masses [1, 3, 5] Msol.
-
-    >>> import numpy as np
-    >>> from pynbodyext.calculate.bins.volumes import VolumeProjection
-    >>> from pynbodyext.calculate import Bin1D
-    >>> x = Bin1D("x", edges=[0, 1, 2])
-    >>> y = Bin1D("y", edges=[0, 1])
-    >>> z = Bin1D("z", edges=[0, 1])
-    >>> volume = (x @ y @ z)["mass.sum.density"].volume
-    >>> data = volume(sim)
-    >>> from pynbodyext import viz
-    >>> camera = viz.Camera([1, 0.5, 0.5], [0, 0, 1], [2, 1], 1, [2, 1])
-    >>> image = VolumeProjection(camera).apply(data)
-    >>> np.testing.assert_allclose(image.data, [[4, 5]])
-    >>> np.testing.assert_allclose(image.units.ratio("Msol kpc^-2"), 1)
-    """
-
-    field: str = "values"
-    statistic: str = "integral"
-    weight_field: str | None = None
-
-    def process(self, value: VolumeData) -> ImageData:
-        """Project the measured Cartesian field through the configured camera with optional weighting."""
-        return value.project(self._view(), field=self.field, statistic=self.statistic, weight_field=self.weight_field)
 
 
 @dataclass(frozen=True)

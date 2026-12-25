@@ -9,7 +9,7 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import BinNDResult, Param, PostprocessorBase, PropertyBase
-from pynbodyext.calculate.bins.lensing import _critical, _sheet, from_annuli, measure
+from pynbodyext.calculate.bins._measurements._lensing import _critical, _sheet, from_annuli, measure
 from pynbodyext.calculate.params.fields import record_init_value
 from pynbodyext.properties._catalogue import _array, _axis
 from pynbodyext.properties.structure.dynamics import _same_frame

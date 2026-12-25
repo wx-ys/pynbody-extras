@@ -1,6 +1,6 @@
 # 分箱、曲线与图像
 
-[English](README.md) · [计算器](../README.zh-CN.md) · [属性迁移与科学约定](MIGRATION.zh-CN.md) · [测量与后处理决策](../../../docs/adr/0033-bin-measurements-and-posts.md) · [图像操作](../../imaging/README.zh-CN.md) · [维护指引](AGENTS.zh-CN.md)
+[English](README.md) · [计算器](../README.zh-CN.md) · [属性迁移与科学约定](MIGRATION.zh-CN.md) · [测量与后处理决策](../../../docs/adr/0033-bin-measurements-and-posts.md) · [图像操作](../../imaging/README.zh-CN.md) · [维护指引](AGENTS.zh-CN.md) · [按框架添加科学扩展](../../extensions/README.zh-CN.md)
 
 可以先运行[三颗恒星的示例](../../../README.zh-CN.md#第一次分箱)，无需快照文件。
 

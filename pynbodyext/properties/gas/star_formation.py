@@ -7,9 +7,10 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate import BinAxis, BinNDResult, CalcRuntime, CalculatorBase, Param, PropertyBase
-from pynbodyext.calculate.bins.formation import _check_names, _population, _recent, measure
-from pynbodyext.properties._axes import _resolve_sequence, freeze_axis, stellar_axis
-from pynbodyext.util._particle_fields import _ratio, gas_scalar
+from pynbodyext.calculate.bins._measurements._formation import _population, _recent, measure
+from pynbodyext.calculate.nodes._sequences import _resolve_sequence, freeze_axis
+from pynbodyext.properties._axes import stellar_axis
+from pynbodyext.util._particle_fields import _ratio, check_field_names as _check_names, gas_scalar
 
 __all__ = ["StarFormationHistory", "StarFormationLaw", "StarFormationRate"]
 

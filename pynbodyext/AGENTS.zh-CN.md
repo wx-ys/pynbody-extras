@@ -1,6 +1,6 @@
 # 选择变更归属
 
-[English](AGENTS.md) · [仓库工作流](../AGENTS.zh-CN.md) · [包导航](README.zh-CN.md)
+[English](AGENTS.md) · [仓库工作流](../AGENTS.zh-CN.md) · [包导航](README.zh-CN.md) · [按框架添加科学扩展](extensions/AGENTS.zh-CN.md)
 
 阅读本次修改涉及的各层指南，定位实现、契约和优先运行的测试。
 

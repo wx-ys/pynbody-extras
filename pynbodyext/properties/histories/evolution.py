@@ -6,8 +6,8 @@ from itertools import pairwise
 import numpy as np
 from pynbody import units
 
+from pynbodyext.calculate.bins._measurements._spin import spin_angle_deg
 from pynbodyext.calculate.study.table import StudyCell, StudyTable
-from pynbodyext.properties.structure.spin import spin_angle_deg
 from pynbodyext.util._integers import is_integer
 
 __all__ = ["SpinChange", "spin_flips"]

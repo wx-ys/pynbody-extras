@@ -7,11 +7,14 @@ registries (``register_bin_algorithm``, ``register_pipeline_transform``), and
 helpers (``has_axis``, ``has_axes``).
 """
 
+from typing import TYPE_CHECKING, Any
+
+from pynbodyext._assembly import resolve_post as _resolve_post
 from pynbodyext.calculate.interfaces import register_node_factory
 from pynbodyext.util._module_aliases import preserve_imports as _preserve_imports
 from pynbodyext.util._type import register_annotation_names
 
-from . import science
+from . import images as _images, profiles as _profiles, science as science
 from ._measurements import _bars, _dynamics, _spin
 from .accessors import BinParticlesAccessor
 from .archive import SavedBins
@@ -21,12 +24,11 @@ from .axes import BIN_ALGORITHMS, BinAxis, BinAxisAccessor, has_axes, has_axis, 
 # Register built-ins once the result type and the query service are available.
 from .builtins import basic as _basic  # noqa: F401
 from .extensions import BinQuery, derived
-from .gas_maps import ColumnCoverage
-from .images import M20, PSF, Clumps, Gini, ImageClumps, ImagePost, ImageTransform
+from .images import ImagePost, ImageTransform
 from .nodes import Bin1D, Bin2D, Bin3D, BinND
 from .plot import BinPlotMixin
 from .prepared import PreparedSPH, prepare_sph
-from .profiles import Fit, FitResult, PeakBar, PeakBarResult, ProfileData, ProfilePost
+from .profiles import FitResult, PeakBarResult, ProfileData, ProfilePost
 from .result import Bin1DResult, Bin2DResult, Bin3DResult, BinNDResult, BinsResultEngine, SubBinNDResult
 from .sph_render import SphRender
 from .statistics import register_pipeline_transform, statistic
@@ -35,8 +37,30 @@ from .statistics import register_pipeline_transform, statistic
 # Alias the existing modules so that no decorators or registrations run twice.
 _preserve_imports(__name__, _bars, _dynamics, _spin)
 
-science.register()
-register_node_factory("column_coverage", ColumnCoverage)
+register_node_factory(
+    "column_coverage", lambda *args, **kwargs: _resolve_post("field.covering_fraction")(*args, **kwargs)
+)
+
+if TYPE_CHECKING:
+    from .gas_maps import ColumnCoverage as ColumnCoverage
+    from .images import M20, PSF, Clumps, Gini, ImageClumps
+    from .profiles import Fit, PeakBar
+
+
+def __getattr__(name: str) -> Any:
+    """Preserve historical names without activating unrelated operations."""
+    if name == "ColumnCoverage":
+        return _resolve_post("field.covering_fraction")
+    if name in {"Gini", "M20", "PSF", "Clumps", "ImageClumps"}:
+        return getattr(_images, name)
+    if name in {"Fit", "PeakBar"}:
+        return getattr(_profiles, name)
+    raise AttributeError(name)
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()).union(__all__))
+
 
 # The image layer's annotations mention these three types without importing this
 # package (ADR-0004); registering the names here is what lets

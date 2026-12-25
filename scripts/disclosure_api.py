@@ -119,6 +119,9 @@ def _member_annotations(node: ast.AST | None, params: list[str]) -> dict[str, st
 
 def api_records() -> dict[str, dict]:
     """Collect source text and call signatures once, leaving no live objects for the reader."""
+    from pynbodyext.calculate.bins.science import _factories
+
+    _factories()  # Inspect the same query namespace as the release inventory.
     with (TARGET / "inventory.csv").open(encoding="utf-8", newline="") as stream:
         rows = list(csv.DictReader(stream))
     _, nodes = source_index()

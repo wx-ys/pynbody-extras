@@ -15,6 +15,8 @@ from typing import TYPE_CHECKING, Any, ClassVar, Generic, Self, TypeVar, cast, o
 from numpy.typing import ArrayLike  # noqa: TC002 - public annotations
 from pynbody.array import SimArray  # noqa: TC002 - public annotations
 
+from pynbodyext._assembly import resolve_post as _resolve_post
+from pynbodyext.calculate.interfaces import make_node
 from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.nodes.post import BoundPost  # noqa: TC001 - resolve public return types
 from pynbodyext.calculate.nodes.postprocessors import PostprocessorBase
@@ -26,10 +28,8 @@ from pynbodyext.util.arrays import _boundary_values
 from .archive import SavedBins, detach_field, select_columns
 from .arrays import Field1D, Field2D, Field3D, _FieldT
 from .axes import AxisPropertyFunc, BinAxis, register_bin_algorithm
-from .conditional import Conditional
 from .executor import BinExecutor
 from .extensions import BinQuery, decode_key, describe, encode_key, same_key, validate_query_init
-from .gas_maps import ColumnCoverage
 from .images import AsImage, ImagePlan
 from .kinematics import KinematicsResult, projected_kinematics
 from .profiles import AsProfile, GridProfilePlan, ProfilePlan
@@ -110,7 +110,7 @@ class FieldJob(PostprocessorBase[_FieldT], Generic[_FieldT]):
     >>> sim = pynbody.new(star=3)
     >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
     >>> sim["pos"][:, 0] = [0.5, 1.5, 2.5]
-    >>> sim["mass"][:] = [2., 4., 6.]
+    >>> sim["mass"][:] = [2.0, 4.0, 6.0]
     >>> x = Bin1D("x", 0, 3, 3)
     >>> import numpy as np
     >>> total = x["mass.sum"](sim)
@@ -169,11 +169,12 @@ class CurveJob(FieldJob[Field1D]):
     >>> sim = pynbody.new(star=3)
     >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
     >>> sim["pos"][:, 0] = [0.5, 1.5, 2.5]
-    >>> sim["mass"][:] = [2., 4., 6.]
+    >>> sim["mass"][:] = [2.0, 4.0, 6.0]
     >>> x = Bin1D("x", 0, 3, 3)
     >>> job = x["mass.sum"]
     >>> assert job(sim).shape == (3,)
     """
+
     signature_name = "pynbodyext.calculate.CurveJob"
 
     @property
@@ -218,18 +219,19 @@ class MapJob(FieldJob[Field2D]):
     >>> sim = pynbody.new(star=3)
     >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
     >>> sim["pos"][:, 0] = [0.5, 1.5, 2.5]
-    >>> sim["mass"][:] = [2., 4., 6.]
+    >>> sim["mass"][:] = [2.0, 4.0, 6.0]
     >>> x = Bin1D("x", 0, 3, 3)
     >>> job = (x @ Bin1D("y", -1, 1, 2))["mass.sum"]
     >>> assert job(sim).shape == (3, 2)
     """
+
     signature_name = "pynbodyext.calculate.MapJob"
 
     def covering_fraction(
         self, threshold: Any, radial_edges: Any, *, mask: Any = None, pa_deg: float = 0.0, half_angle_deg: float = 90.0
     ) -> BoundPost[dict[str, SimArray]]:
         """Measure coverage on the selected column-density map in bin order."""
-        return ColumnCoverage(threshold, radial_edges, mask, pa_deg, half_angle_deg)(self)
+        return make_node("column_coverage", threshold, radial_edges, mask, pa_deg, half_angle_deg)(self)
 
     @property
     def image(self) -> ImagePlan:
@@ -260,7 +262,7 @@ class _BinNodeBase(CalculatorBase[BinNDResult[_FieldT], BinNDResult[_FieldT]], G
         numerator: str | None = None,
     ) -> BoundPost[dict[str, Any]]:
         """Compute a conditional distribution from sums on this grid."""
-        op = Conditional(axis, field, threshold, per_dex, numerator)
+        op = _resolve_post("value.conditional")(axis, field, threshold, per_dex, numerator)
         return op(self.select(*op.requires))
 
     def _with_queries(self, keys: Iterable[Any]) -> Self:
@@ -763,7 +765,7 @@ def Bin2D(x: Bin1D, y: Bin1D) -> BinND[Field2D]:
     >>> sim = pynbody.new(star=3)
     >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
     >>> sim["pos"][:, 0] = [0.5, 1.5, 2.5]
-    >>> sim["mass"][:] = [2., 4., 6.]
+    >>> sim["mass"][:] = [2.0, 4.0, 6.0]
     >>> x = Bin1D("x", 0, 3, 3)
     >>> from pynbodyext.calculate import Bin2D
     >>> grid = Bin2D(x, Bin1D("y", -1, 1, 2))(sim)
@@ -803,7 +805,7 @@ def Bin3D(x: Bin1D, y: Bin1D, z: Bin1D) -> BinND[Field3D]:
     >>> sim = pynbody.new(star=3)
     >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
     >>> sim["pos"][:, 0] = [0.5, 1.5, 2.5]
-    >>> sim["mass"][:] = [2., 4., 6.]
+    >>> sim["mass"][:] = [2.0, 4.0, 6.0]
     >>> x = Bin1D("x", 0, 3, 3)
     >>> from pynbodyext.calculate import Bin3D
     >>> grid = Bin3D(x, Bin1D("y", -1, 1, 2), Bin1D("z", -1, 1, 4))(sim)

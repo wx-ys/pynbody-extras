@@ -6,13 +6,11 @@ import numpy as np
 
 from pynbodyext.calculate import BinAxis, CalcRuntime
 from pynbodyext.calculate.bins._measurements._gas_maps import (
-    gas_volume as gas_volume,
     temperature_cuts as temperature_cuts,
 )
-from pynbodyext.util._particle_fields import gas_scalar as gas_scalar
+from pynbodyext.calculate.nodes._sequences import _resolve_sequence
+from pynbodyext.util._particle_fields import gas_scalar as gas_scalar, gas_volume as gas_volume
 from pynbodyext.util.arrays import increasing_edges as _boundaries
-
-from ._axes import _resolve_sequence
 
 
 def resolve_shell_params(

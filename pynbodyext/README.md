@@ -1,6 +1,6 @@
 # Find a calculation or its implementation
 
-[简体中文](README.zh-CN.md) · [Installation](../README.md#installation) · [Examples](../examples/README.md) · [Architecture](../docs/design/architecture.md) · [Contributor guide](AGENTS.md)
+[简体中文](README.zh-CN.md) · [Installation](../README.md#installation) · [Examples](../examples/README.md) · [Architecture](../docs/design/architecture.md) · [Contributor guide](AGENTS.md) · [Adding scientific providers](extensions/README.md)
 
 ## Start with a snapshot
 

@@ -13,7 +13,7 @@ from pynbodyext.util.arrays import scalar_in_units
 from pynbodyext.util.deps import _native_symbol as _volume_kernel
 from pynbodyext.util.rays import _prepare
 
-from .images import image_type
+from ._adapters.volume_image import image_type
 
 if TYPE_CHECKING:
     from pynbodyext.imaging.image import ImageData
