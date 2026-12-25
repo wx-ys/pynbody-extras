@@ -25,3 +25,7 @@
 - Rechecked the legacy comparisons after the final corrections. All 84 focused import, discovery and historical module cases passed. The final fast command `python -m pytest -m "not data and not slow"` passed 7,458 with 71 deselected in 513.56 seconds.
 - The final unfiltered command `python -m pytest -q -rs --durations=8 --tb=short` passed 7,529 in 611.30 seconds with zero skips. It includes data-backed, native, SQLite and PostgreSQL tests. Each disposable loopback server was stopped by the test harness. The 13 warnings concern the SQLite WAL advisory, an empty particle selection and upstream angular momentum deprecation.
 - The release hook caught nondeterministic ordering of compatibility aliases. Fixed the build script and regenerated with two hash seeds. Both outputs match the catalogue tested in the suite and wheel byte for byte. Repeated the 72 disclosure and historical module checks successfully.
+
+## 2026-12-25 — Completion in [PR #143](https://github.com/wx-ys/pynbody-extras/pull/143)
+
+Implementation commit c59c127 passed all checks. After a parallel mypy hook encountered an internal assertion, a fresh cache and serial execution passed the full hook set. The closing commit records completion and regenerates the work index. For future additions follow the [host and calculator guide](../../../pynbodyext/extensions/README.md).
