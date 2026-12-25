@@ -7,22 +7,23 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate.bins._measurements._spectroscopy import inputs, measure
+from pynbodyext.calculate.bins._particle_inputs import particle_inputs
 from pynbodyext.calculate.bins._projection import _grid
 from pynbodyext.calculate.bins.result import BinNDResult
 from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
-from pynbodyext.extensions._shared.gas import resolve_shell_params, shell_axis
 from pynbodyext.extensions._shared.species import check_gas_input
-from pynbodyext.kernels.radial import shell_radii
+from pynbodyext.extensions.properties._gas import resolve_shell_params, shell_axis
+from pynbodyext.util._particle_fields import shell_radii
 
 __all__ = ["SpectroscopicTemperature"]
 
 
 def _selection(sim: SimSnap, params: Any, temp: np.ndarray) -> tuple[dict[str, Any], np.ndarray, tuple[int, ...]]:
     if params.bins is not None:
-        data, group = _grid(sim, params.bins)
+        data, group = _grid(sim, particle_inputs(params.bins))
         if params.los_axis is not None and params.los_axis != data["los_axis"]:
             raise ValueError("los_axis must be perpendicular to the projection.")
         if np.size(params.temperature_cuts):

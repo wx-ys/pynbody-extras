@@ -12,8 +12,8 @@ from pynbodyext.calculate.bins.axes import BinAxis
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.extensions._shared.contracts import is_measurement
-from pynbodyext.extensions._shared.directional import _cell_groups
 from pynbodyext.extensions._shared.magnetism import _vector
+from pynbodyext.extensions.properties._directional import _cell_groups
 from pynbodyext.kernels.dynamics import _total
 from pynbodyext.kernels.neighbourhood import _physical
 from pynbodyext.util._particle_fields import _ratio, check_field_names as _check_names, gas_scalar, gas_volume

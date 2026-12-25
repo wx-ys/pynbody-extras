@@ -7,7 +7,7 @@ from native_helpers import require_native
 from scipy.special import ndtr
 
 from pynbodyext.calculate import Bin1D
-from pynbodyext.calculate.bins import _spectra
+from pynbodyext.kernels import spectra as _spectra
 from pynbodyext.extensions.properties import ppv
 
 
@@ -16,7 +16,7 @@ def kernel():
     require_native()
     from pynbodyext import _native
 
-    return _native.ppv_broaden
+    return _native.ppv_broaden_columns
 
 
 def test_full_projection_borrows_velocity_and_skips_outside_pixel(monkeypatch, kernel):
@@ -116,14 +116,17 @@ def test_kernel_checks_input_buffers_and_overflow(kernel):
     ):
         with pytest.raises(ValueError):
             kernel(*args, ndtr)
-    with pytest.raises(TypeError):
-        kernel(edge, zero.astype(np.float32), one, one, pixel, 1, ndtr)
+    np.testing.assert_array_equal(
+        kernel(edge, zero.astype(np.float32), one, one, pixel, 1, ndtr), kernel(edge, zero, one, one, pixel, 1, ndtr)
+    )
+    with pytest.raises((TypeError, ValueError)):
+        kernel(edge, zero.astype(np.int32), one, one, pixel, 1, ndtr)
     huge = np.full(3, np.finfo(float).max)
     with pytest.raises(ValueError, match="Channel sums"):
         kernel(np.array([-10.0, 10.0]), np.zeros(3), np.ones(3), huge, np.zeros(3, dtype=np.intp), 1, ndtr)
 
 
-def test_python_fallback_for_legacy_extension(monkeypatch):
+def test_python_fallback_without_native_broadener(monkeypatch):
     import pynbodyext
 
     monkeypatch.setattr(pynbodyext, "_native", object(), raising=False)

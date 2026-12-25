@@ -1,0 +1,69 @@
+"""Read stellar ages, formed masses and calibrated photometric fields."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+import numpy as np
+from pynbody import units
+
+from pynbodyext.util._particle_fields import gas_scalar
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+
+    from pynbody.snapshot import SimSnap
+
+
+def _time(value: Any, label: str) -> float:
+    raw = np.asarray(value)
+    if raw.shape or raw.dtype.kind not in "iuf" or not np.isfinite(raw) or value <= 0:
+        raise ValueError(f"{label} must be a positive finite time.")
+    return float(value)
+
+
+def _birth_times(stars: SimSnap, field: str) -> np.ndarray:
+    try:
+        return gas_scalar(stars, field, "Gyr", signed=True)
+    except KeyError:
+        if field != "tform":
+            raise
+    # Match the Pynbody tform conversion, excluding nonpositive scale
+    # factors before the cosmology calculation (e.g. wind particles).
+    scale = gas_scalar(stars, "aform", "1", signed=True)
+    valid = scale > 0
+    time = np.full(len(stars), -1.0)
+    if valid.any():
+        from pynbody.analysis import cosmology
+
+        time[valid] = cosmology.age(stars, 1.0 / scale[valid] - 1.0, unit="Gyr")
+    if not np.isfinite(time).all():
+        raise ValueError("Nonfinite tform derived from aform.")
+    return time
+
+
+def _population(stars: SimSnap, now: Any, time_field: str, mass_field: str) -> tuple[float, np.ndarray, np.ndarray]:
+    if now is None:
+        stamp = stars.properties.get("time")
+        if not (units.has_units(stamp) or units.is_unit(stamp)):
+            raise ValueError("Supply now or a snapshot time with units.")
+        now = stamp.in_units("Gyr", **stars.conversion_context())
+    now = _time(now, "Observation time")
+    if not len(stars):
+        return now, np.empty(0), np.empty(0)
+    birth = _birth_times(stars, time_field)
+    if np.any(birth > np.nextafter(now, np.inf)):
+        raise ValueError(f"{time_field} exceeds the observation time.")
+    formed = gas_scalar(stars, mass_field, "Msol")
+    return now, np.minimum(birth, now), formed
+
+
+def band_columns(sim: SimSnap, fields: tuple[str, ...], magnitudes: bool) -> tuple[Iterator[np.ndarray], Any]:
+    """Stream one physical column at a time in the first band's units."""
+    target: Any = "1"
+    if not magnitudes:
+        with sim.lazy_derive_off:
+            first = sim[fields[0]]
+        if units.has_unit(first):
+            target = first.units
+    return (gas_scalar(sim, name, target, signed=magnitudes) for name in fields), target

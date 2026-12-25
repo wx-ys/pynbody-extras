@@ -8,8 +8,9 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from pynbodyext.calculate.nodes.base import CalculatorBase
+from pynbodyext.kernels.intervals import stable_rows
 
-from ._membership import assign_labels, stable_rows
+from ._membership import assign_labels
 from ._query_engines import scoped_bin_calculator
 from .axis_materializer import AxisMaterializer
 from .extensions import BinQuery, decode_key

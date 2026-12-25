@@ -8,38 +8,20 @@ import numpy as np
 from pynbody import units
 from pynbody.array import SimArray
 
-from pynbodyext.calculate.bins.statistics import Dispersion, Mean
-from pynbodyext.kernels.dynamics import _SPEED, _frequencies, _project, _total, validate_annuli
+from pynbodyext.kernels.dynamics import _SPEED, _frequencies, _project, _total
+from pynbodyext.kernels.moments import grouped_dispersion, grouped_mean
 from pynbodyext.kernels.radial import _enclosed
 from pynbodyext.util import deps
 from pynbodyext.util._particle_fields import _physical, _ratio, _real_scalar, gas_scalar
 
-from ._radial import _radial_groups
+from ._radial import _geometry
 
 if TYPE_CHECKING:
     from pynbody.snapshot import SimSnap
 
-    from pynbodyext.calculate.bins.result import BinNDResult
+    from pynbodyext.calculate.bins._particle_inputs import ParticleInputs
 
 _G = units.G.in_units("kpc km^2 s^-2 Msol^-1")
-
-
-def _geometry(sim: SimSnap, bins: BinNDResult, prop: str | None = None) -> dict[str, Any]:
-    """Use one radial membership and physical axis, even for comoving coordinates."""
-    _radial_groups(sim, bins)
-    axis = bins.axes[0]
-    if prop is not None and axis.prop != prop:
-        raise ValueError(f"Use a Bin1D axis over {prop}.")
-    length = getattr(bins.mins, "units", None)
-    if length is None or (axis.units is not None and units.Unit(axis.units) != length):
-        raise ValueError("Bin units must match the radial field.")
-    if not np.isfinite(np.asarray(sim[axis.prop])).all():
-        raise ValueError("Radii must be finite.")
-    scale = length.ratio("kpc", **sim.conversion_context())
-    lo, hi = (np.asarray(x, dtype=float) * scale for x in (bins.mins, bins.maxs))
-    validate_annuli(lo, hi)
-    radius = np.asarray(bins.centers, dtype=float) * scale
-    return {"r_min": SimArray(lo, "kpc"), "r_max": SimArray(hi, "kpc"), "radius": SimArray(radius, "kpc")}
 
 
 def _midplane(sim: SimSnap, radius: np.ndarray, softening: float, mass: np.ndarray) -> np.ndarray:
@@ -76,7 +58,7 @@ def _midplane(sim: SimSnap, radius: np.ndarray, softening: float, mass: np.ndarr
     return np.sqrt(squared, where=squared >= 0, out=np.full_like(squared, np.nan))
 
 
-def _curve(sim: SimSnap, bins: BinNDResult, result: dict[str, Any], method: str, softening: float) -> None:
+def _curve(sim: SimSnap, bins: ParticleInputs, result: dict[str, Any], method: str, softening: float) -> None:
     radius = np.asarray(result["radius"])
     # Do not round-trip through physical units. Even a one-ulp shift can
     # turn a coincident gravity sample into a near-singular point force.
@@ -102,7 +84,7 @@ def _moments(group: np.ndarray, mass: np.ndarray, values: np.ndarray, size: int)
     """Reduce only positive masses, while retaining all particles in the counts."""
     positive = mass > 0
     args = (values[positive], group[positive], mass[positive], size)
-    return Mean("mean").vectorized_call(*args), Dispersion("disp").vectorized_call(*args)
+    return grouped_mean(*args), grouped_dispersion(*args)
 
 
 def softening_kpc(method: str, softening: Any) -> float:
@@ -120,7 +102,7 @@ def softening_kpc(method: str, softening: Any) -> float:
     return float(softening)
 
 
-def rotation_curve(sim: SimSnap, bins: BinNDResult, method: str, softening: float) -> dict[str, Any]:
+def rotation_curve(sim: SimSnap, bins: ParticleInputs, method: str, softening: float) -> dict[str, Any]:
     """Evaluate the selected mass distribution at the original radial centres."""
     softening = softening_kpc(method, softening)
     result = _geometry(sim, bins)
@@ -129,7 +111,7 @@ def rotation_curve(sim: SimSnap, bins: BinNDResult, method: str, softening: floa
 
 
 def tracer_moments(
-    sim: SimSnap, bins: BinNDResult, family: str, sound_speed_field: str, *, diagnostics: bool = True
+    sim: SimSnap, bins: ParticleInputs, family: str, sound_speed_field: str, *, diagnostics: bool = True
 ) -> dict[str, Any]:
     """Surface density includes axial mass, while in-plane directions require R > 0."""
     result: dict[str, Any] = {}
@@ -187,7 +169,7 @@ def stability(tracer: dict[str, Any], family: str, kappa: np.ndarray) -> SimArra
     return SimArray(_ratio(np.asarray(tracer[support]) * np.asarray(kappa), coefficient * _G * density), "1")
 
 
-def velocity_anisotropy(sim: SimSnap, bins: BinNDResult) -> dict[str, Any]:
+def velocity_anisotropy(sim: SimSnap, bins: ParticleInputs) -> dict[str, Any]:
     """Spherical velocity moments in shells after subtracting each mean stream."""
     result = _geometry(sim, bins, "r")
     xyz = _physical(sim, "pos", "kpc")

@@ -6,16 +6,17 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from pynbodyext.calculate.bins._groups import register_columns, requests
-from pynbodyext.calculate.bins._measurements._formation import _projected, _time, measure
+from pynbodyext.calculate.bins._measurements._formation import _projected, measure
 from pynbodyext.calculate.bins._projection import CARTESIAN_PLANES
 from pynbodyext.calculate.bins.arrays import BinsArray  # noqa: TC001 - public result annotations
 from pynbodyext.calculate.bins.extensions import BinQuery  # noqa: TC001 - public result annotations
 from pynbodyext.calculate.bins.science import query_factory
 from pynbodyext.util._particle_fields import check_field_names as _check_names
+from pynbodyext.util._stellar_inputs import _time
 from pynbodyext.util.arrays import scalar_in_units as _scalar
 
 if TYPE_CHECKING:
-    from pynbodyext.calculate.bins.result import BinNDResult
+    from pynbodyext.calculate.bins._particle_inputs import ParticleInputs
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -75,11 +76,11 @@ def star_formation(
     return requests(StarFormationQueries, _NAMES, settings)
 
 
-def _gas_only(bins: BinNDResult, params: _Options) -> dict[str, Any]:
+def _gas_only(bins: ParticleInputs, params: _Options) -> dict[str, Any]:
     return measure(bins, params, stellar=False)
 
 
-def _recent_stars(bins: BinNDResult, params: _Options) -> dict[str, Any]:
+def _recent_stars(bins: ParticleInputs, params: _Options) -> dict[str, Any]:
     return measure(bins, params, instantaneous=False)
 
 

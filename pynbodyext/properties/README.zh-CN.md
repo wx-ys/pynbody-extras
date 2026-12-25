@@ -56,7 +56,8 @@ from pynbodyext.extensions.postprocessors.inertia import PrincipalAxes
 
 | 任务 | 实现模块 | 测量内容 | 公开名称 |
 | --- | --- | --- | --- |
-| `base` | [properties/base.py](../extensions/properties/base.py) | 总量、包围给定质量比例的半径及密度 | `ParamSum`、`ParamContain`、`VolumeDensity`、`SurfaceDensity`、`RadiusAtSurfaceDensity` |
+| `base` | [properties/sums.py](../extensions/properties/sums.py) | 当前粒子选择的总量 | `ParamSum` |
+| `base` | [properties/base.py](../extensions/properties/base.py) | 包围给定质量比例的半径及密度 | `ParamContain`、`VolumeDensity`、`SurfaceDensity`、`RadiusAtSurfaceDensity` |
 | `base` | [calculate/nodes/properties.py](../calculate/nodes/properties.py) | 粒子测量接口 | `PropertyBase` |
 | `generic` | [properties/generic.py](../extensions/properties/generic.py) | 中心、角动量、旋转支撑和维里半径 | `CenPos`、`CenVel`、`AngMomVec`、`SpinParam`、`VirialRadius`、`KappaRot`、`KappaRotMean` |
 | `inertia` | [properties/inertia.py](../extensions/properties/inertia.py) | 相对当前原点的惯量张量 | `InertiaTensor` |
@@ -69,7 +70,8 @@ from pynbodyext.extensions.postprocessors.inertia import PrincipalAxes
 | `bars` | [properties/dynamics.py](../extensions/properties/dynamics.py) | 环带傅里叶模 | `FourierModes` |
 | `bars` | [postprocessors/bars.py](../extensions/postprocessors/bars.py) | 由已测量的傅里叶模求相干棒结构 | `BarStructure` |
 | `bars` | [kernels/bars.py](../kernels/bars.py) | 由数组求棒振幅、相位与范围 | `bar_structure` |
-| `bar_pattern_speed` | [properties/bar_pattern_speed.py](../extensions/properties/bar_pattern_speed.py) | 直接用加窗粒子估计棒角度、模式速度、标准误和相关系数 | `DehnenBar`、`DehnenResult` |
+| `bar_pattern_speed` | [properties/_dehnen_result.py](../extensions/properties/_dehnen_result.py) | 保存的模式速度与误差 | `DehnenResult` |
+| `bar_pattern_speed` | [properties/bar_pattern_speed.py](../extensions/properties/bar_pattern_speed.py) | 直接用加窗粒子估计棒角度、模式速度、标准误和相关系数 | `DehnenBar` |
 | `binding` | [properties/binding.py](../extensions/properties/binding.py) | 孤立选区的自引力势能、质心系动能、气体内能和总能量 | `SelfBinding` |
 | `unbinding` | [properties/binding.py](../extensions/properties/binding.py) | 迭代剔除非束缚粒子 | `IterativeUnbinding` |
 
@@ -125,7 +127,7 @@ print(sample.indices)                  # 原目录中的行号
 print(summary.population, summary.counts)  # 各箱有 [2 2] 个对象，其中 [2 1] 个的 SFR 为有限值
 ```
 
-新增测量时可参考共用的[目录辅助函数](../calculate/bins/_adapters/catalogue.py)。
+新增测量时可参考共用的[目录辅助函数](../kernels/catalogue_groups.py)。
 
 条件百分位数、叠加剖面和事件窗口在有限样本中按从零起算的秩
 `(n - 1) * p / 100` 线性插值。`stack_events(..., weight_by="galaxy")`
@@ -183,7 +185,8 @@ print(summary.population, summary.counts)  # 各箱有 [2 2] 个对象，其中 
 | `absorption` | [postprocessors/absorption.py](../extensions/postprocessors/absorption.py) | 吸收线与柱密度分布 | `absorption_line`、`SightlineAbsorption`、`sightline_absorption`、`column_density_distribution` |
 | `line_profiles` | [analysis/line_profiles.py](../analysis/line_profiles.py) | Voigt 轮廓与仪器展宽 | `voigt_spectrum` |
 | `ppv` | [properties/ppv.py](../extensions/properties/ppv.py) | 位置–位置–速度数据立方 | `PPVCube` |
-| `ppv` | [posts/ppv.py](../extensions/posts/ppv.py) | 积分光谱和位置–速度图 | `ppv_spectrum`、`position_velocity`、`PositionVelocity`、`PPVSpectrum` |
+| `ppv` | [kernels/ppv.py](../kernels/ppv.py) | 已测 PPV 数据的数组计算 | `ppv_spectrum`、`position_velocity` |
+| `ppv` | [posts/ppv.py](../extensions/posts/ppv.py) | 积分光谱和位置–速度图 | `PositionVelocity`、`PPVSpectrum` |
 | `ppv` | [products/ppv.py](../products/ppv.py) | 将数据立方写入 HDF5 | `write_ppv` |
 
 ## 空间场与结构

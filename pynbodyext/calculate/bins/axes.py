@@ -15,6 +15,7 @@ from typing import Any, overload
 import numpy as np
 from pynbody.array import SimArray
 
+from pynbodyext.kernels.intervals import assign_intervals
 from pynbodyext.util._integers import is_integer
 from pynbodyext.util._type import register_annotation_names
 
@@ -432,7 +433,7 @@ class BinAxis:
         --------
         >>> import numpy as np
         >>> from pynbodyext.calculate import BinAxis
-        >>> axis = BinAxis("rxy", "rxy", np.array([1., 2.]), np.array([2., 4.]))
+        >>> axis = BinAxis("rxy", "rxy", np.array([1.0, 2.0]), np.array([2.0, 4.0]))
         >>> np.testing.assert_allclose(axis.annulus_area, np.pi * np.array([3, 12]))
         """
         low, high = self._bounds()
@@ -452,7 +453,7 @@ class BinAxis:
         --------
         >>> import numpy as np
         >>> from pynbodyext.calculate import BinAxis
-        >>> axis = BinAxis("r", "r", np.array([0.]), np.array([2.]))
+        >>> axis = BinAxis("r", "r", np.array([0.0]), np.array([2.0]))
         >>> np.testing.assert_allclose(axis.shell_volume, [32 * np.pi / 3])
         """
         low, high = self._bounds()
@@ -466,7 +467,7 @@ class BinAxis:
 
         1. :data:`~.registries.AXIS_MEASURES` by ``.alias``
         2. Same registry by string ``.prop``
-        3. Hardcoded legacy: ``rxy``/``R`` → annulus area, ``r`` → shell volume
+        3. Built-in radial geometry for ``rxy``/``R`` → annulus area, ``r`` → shell volume
         4. Default: bin width ``max − min``
 
         Use :attr:`annulus_area` or :attr:`shell_volume` to force a specific
@@ -483,7 +484,7 @@ class BinAxis:
         if prop_str and prop_str in AXIS_MEASURES:
             return AXIS_MEASURES[prop_str](self)
 
-        # 3. Hardcoded legacy fallback
+        # 3. Built-in radial geometry
         if alias in {"rxy", "R"} or prop_str in {"rxy", "R"}:
             return self.annulus_area
         if alias == "r" or prop_str == "r":
@@ -600,64 +601,7 @@ class BinAxis:
 
         mins = np.asarray(self.mins)
         maxs = np.asarray(self.maxs)
-        # On contiguous floating-point axes only the two outer edges can
-        # exclude a finite value. Compare arrays to preserve edge precision.
-        if (
-            arr.dtype.kind == mins.dtype.kind == "f"
-            and mins.dtype == maxs.dtype
-            and np.array_equal(maxs[:-1], mins[1:])
-        ):
-            valid = np.isfinite(arr)
-            valid &= arr >= mins[:1]
-            valid &= arr <= maxs[-1:] if self.include_rightmost else arr < maxs[-1:]
-            indices = np.searchsorted(maxs[:-1], arr, side="right")
-            indices[~valid] = -1
-            return indices, valid
-
-        axis_bin = np.full(arr.shape[0], -1, dtype=int)
-        finite = np.isfinite(arr)
-        if not np.any(finite):
-            return axis_bin, finite
-
-        candidate = np.searchsorted(maxs, arr, side="right")
-        if self.include_rightmost:
-            candidate[arr == maxs[-1]] = self.nbins - 1
-
-        candidate_valid = finite & (candidate >= 0) & (candidate < self.nbins)
-        valid_positions = np.nonzero(candidate_valid)[0]
-        if valid_positions.size:
-            selected = candidate[valid_positions]
-            in_interval = arr[valid_positions] >= mins[selected]
-            if self.include_rightmost:
-                in_interval &= (arr[valid_positions] < maxs[selected]) | (
-                    (selected == self.nbins - 1) & (arr[valid_positions] == maxs[-1])
-                )
-            else:
-                in_interval &= arr[valid_positions] < maxs[selected]
-            accepted = valid_positions[in_interval]
-            axis_bin[accepted] = candidate[accepted]
-
-        return axis_bin, axis_bin >= 0
-
-
-@BinAxis.register_property("min")
-def _axis_min(axis: BinAxis) -> Any:
-    return axis.mins[0:1]
-
-
-@BinAxis.register_property("max")
-def _axis_max(axis: BinAxis) -> Any:
-    return axis.maxs[-1:]
-
-
-@BinAxis.register_property("center")
-def _axis_center(axis: BinAxis) -> Any:
-    return 0.5 * (axis.min + axis.max)
-
-
-@BinAxis.register_property("width")
-def _axis_width(axis: BinAxis) -> Any:
-    return axis.max - axis.min
+        return assign_intervals(arr, mins, maxs, include_rightmost=self.include_rightmost)
 
 
 class BinMeasureResolver:

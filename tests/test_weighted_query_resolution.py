@@ -97,10 +97,8 @@ def test_old_label_collision_is_explicit_on_read():
     by_field = {record["field"]: record for record in payload["fields"].values()}
     by_field["v.abs"]["name"] = "v.abs.mean"
     payload["fields"] = {"v.abs.mean": by_field["v.abs"], "v.abs.mean#2": by_field["v"]}
-    saved = CODEC.decode(payload)
-    with pytest.raises(KeyError, match="mbiguous"):
-        saved["v.abs.mean"]
-    assert saved["v.abs.mean#2"].item() == 2
+    with pytest.raises(ValueError, match="Ambiguous saved field"):
+        CODEC.decode(payload)
 
 
 @pytest.mark.parametrize("token", ["med", "median", "p50", "p50.0", "P50", "p050"])
@@ -128,7 +126,9 @@ def test_aliases_execute_one_percentile_and_preserve_output_names():
     assert request.projections == tuple((key, "p50", "v", "mass") for key in keys)
 
 
-def test_dotted_weight_resolves_before_density_and_retains_plugin_versions():
+def test_dotted_weight_resolves_before_density_and_retains_plugin_versions(monkeypatch):
+    monkeypatch.setattr(PIPELINE_PARSER, "_transforms", PIPELINE_PARSER._transforms.copy())
+    monkeypatch.setattr(PIPELINE_PARSER, "versions", PIPELINE_PARSER.versions.copy())
     key = "v.mean@w.density"
     axis = Bin1D("x", edges=[-1, 1])
     info = axis.queries.describe(key)

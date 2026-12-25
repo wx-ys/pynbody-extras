@@ -134,7 +134,7 @@ def test_profile_like_keys_registered_derived_and_cache_summary() -> None:
     sim = make_sim()
     bins = Bin1D("x", vmin=0, vmax=6, nbins=3)(sim)
 
-    @BinNDResult.derived_property(name="double_mass_sum_for_test")
+    @BinNDResult.derived(name="double_mass_sum_for_test")
     def double_mass_sum_for_test(result) -> np.ndarray:
         return result["mass.sum"] * 2
 

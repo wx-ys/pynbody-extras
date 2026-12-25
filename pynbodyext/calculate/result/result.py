@@ -463,6 +463,8 @@ class Result(Generic[T]):
     _save_input: Any = field(default=None, compare=False, repr=False)
     _save_source: Any = field(default=None, compare=False, repr=False)
     _save_signature: str | None = field(default=None, compare=False, repr=False)
+    # Retain declared methods when a pinned value is loaded without rebuilding its producers.
+    _save_methods: dict[tuple[str, ...], str | None] = field(default_factory=dict, init=False, compare=False, repr=False)
     _database: Any = field(default=None, compare=False, repr=False)
 
     def save(self, database: Any = None, *, name: str | None = None) -> RecordRef:

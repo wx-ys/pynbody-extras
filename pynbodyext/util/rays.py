@@ -290,7 +290,7 @@ def _sources(grid: _Grid, field: str, weight_field: str | None) -> tuple[_Grid, 
 
 
 def _native_projection() -> Callable[..., dict[str, np.ndarray] | None] | None:
-    """Older wheels and installations without C++ keep the scalar ray path."""
+    """Use scalar ray tracing when the native projection is unavailable."""
     from .deps import _native_symbol
 
     return _native_symbol("grid_projection")
@@ -323,20 +323,7 @@ def _project_rays(
         end,
         length_scale,
     )
-    if output is None:
-        batch = kernel(*args)
-    else:
-        from .deps import _native_symbol
-
-        if _native_symbol("grid_projection_into", False):
-            batch = kernel(*args, output)
-        else:
-            # Legacy builds allocate each batch. Copy only for that interface.
-            batch = kernel(*args)
-            if batch is not None:
-                for key, dest in output.items():
-                    dest[:] = batch[key]
-                    batch[key] = dest
+    batch = kernel(*args) if output is None else kernel(*args, output)
     if batch is not None:
         # Reproduce the ordered dot product for strongly cancelling signed fields.
         for row in batch.pop("_replay", ()):
@@ -362,19 +349,10 @@ def _image_batch(
     trace: Callable[[_Grid, np.ndarray, np.ndarray], _Chords] = _chords,
 ) -> dict[str, np.ndarray]:
     batch = _project_rays(source, data, weight, start, end, output=output, kernel=kernel, trace=trace)
-    if batch is None:
-        batch = output if output is not None else {k: np.empty(len(start)) for k in _units(data, weight)}
-        replay = np.arange(len(start))
-    else:
-        from .deps import _native_symbol
-
-        if _native_symbol("grid_projection_centered_variance", False):
-            return batch
-        # Older extensions form deviations from the rounded mean. Replay
-        # those rays where its uncertainty could affect the variance.
-        error = (64 * np.finfo(float).eps) * np.abs(batch["mean"])
-        replay = np.flatnonzero(error > 1e-7 * np.maximum(1.0, np.sqrt(batch["variance"])))
-    for row in replay:
+    if batch is not None:
+        return batch
+    batch = output if output is not None else {k: np.empty(len(start)) for k in _units(data, weight)}
+    for row in range(len(start)):
         for key, value in _stats(trace(source, start[row], end[row]), data, weight).items():
             batch[key][row] = value
     return batch

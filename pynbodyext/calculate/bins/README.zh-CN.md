@@ -312,11 +312,10 @@ count_now = r.star.profile.post.strong_rings(threshold=0.3)
   包括已持有的 SPH 视图中的列。
 - 加权统计函数用第二个参数接收权重。`spread` 这样只有一个参数的统计函数会拒绝
   `"mass.spread@mass"`。要支持 SPH，还需通过 `sph=` 提供计入核权重的归约函数。
-- 为派生字段选用独立的标识符，例如 `mean_stellar_mass`。旧式装饰器 `Bin1D.derived`
-  和 `BinNDResult.derived` 仍允许使用不与查询语法冲突的含点名称。即使设置
-  `overwrite=True`，也不能占用 `mass.mean`、`density` 或 `mass.density` 等保留名称。
-  若后来注册的变换或统计量会让已有名称被解析成管线查询，注册时会抛出 `ValueError`，
-  原定义继续生效。请为冲突的扩展改名。
+- 为派生字段选用独立的标识符，例如 `mean_stellar_mass`。`Bin1D.derived` 和
+  `BinNDResult.derived` 都拒绝含点号的名称。即使设置 `overwrite=True`，也不能占用
+  `mass.mean`、`density` 或 `mass.density` 等保留查询名。粒子字段的原名若包含点号，
+  请用 `bins.stat("v.abs", "mean")` 指定字段与统计量。
 - 自定义 `BinStatisticBase.valid(cls, key)` 可能在类创建时就被调用，用于检查保留名称。
   请在方法中用 `cls` 引用当前类。
 - 只消费已测值的操作继承 `Post[输入类型, 输出类型]`。曲线用 `ProfilePost`，

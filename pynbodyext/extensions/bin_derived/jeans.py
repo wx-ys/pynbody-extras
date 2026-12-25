@@ -13,7 +13,7 @@ from pynbodyext.calculate.bins.science import query_factory
 from pynbodyext.util.arrays import scalar_in_units as _scalar
 
 if TYPE_CHECKING:
-    from pynbodyext.calculate.bins.result import BinNDResult
+    from pynbodyext.calculate.bins._particle_inputs import ParticleInputs
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -87,7 +87,7 @@ def jeans(
     return requests(JeansQueries, _NAMES, params)
 
 
-def _measure(grid: BinNDResult, params: _Options) -> dict[str, Any]:
+def _measure(grid: ParticleInputs, params: _Options) -> dict[str, Any]:
     return evaluate(grid.sim, grid, params)["profile"]
 
 

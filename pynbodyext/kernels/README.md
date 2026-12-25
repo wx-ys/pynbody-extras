@@ -30,8 +30,11 @@ missing-value conventions.
 | Bar detection and abundance gradients | [Bars](bars.py), [abundance](abundance.py), [line fits](fitting.py) |
 | Gas, gravitational instability and annular lensing | [Gas](gas.py), [Jeans scales](jeans.py), [lensing](lensing.py) |
 | Physical columns, units and survey distances | [Catalogue](catalogue.py), [values](values.py), [observer distances](observation.py) |
+| Intervals, catalogue groups and weighted quantiles | [Edges](intervals.py), [stable groups](catalogue_groups.py), [quantiles](weighted_quantiles.py) |
+| Spectra, position-velocity maps and conditional distributions | [Channels](spectra.py), [PPV](ppv.py), [normalization](conditional.py) |
+| Formation, photometry and extrema | [Time windows](formation.py), [photometry](photometry.py), [extrema](extrema.py) |
 
-Some routines accept particle arrays from an already selected snapshot.
+Callers extract arrays from the selected particle view before invoking a kernel.
 [Bin measurements](../calculate/bins/_measurements/) supply membership and
 frame checks. [Scientific extensions](../extensions/README.md) own the
 queries, parameter declarations and postprocessing operations.

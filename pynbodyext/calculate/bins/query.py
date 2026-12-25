@@ -181,7 +181,7 @@ class BinQueryService:
         if density_base is not None:
             return self._density.resolve(str(key), density_base)
 
-        if isinstance(key, BinQuery) and (spec is None or spec.signature is None):
+        if isinstance(key, BinQuery) and (spec is None or not spec.parameterized):
             _definition(key)
         if spec is None:
             self._unknown_query(key)
@@ -195,7 +195,7 @@ class BinQueryService:
 
         bound = self._bound
         with _resolving(name, self._pending, bound):
-            recipe = _bind_key(key, (), bound) if spec.signature is not None else None
+            recipe = _bind_key(key, (), bound) if spec.parameterized else None
             arr = evaluate_derived(self._owner, spec, self._model, name=name, recipe=recipe)
         if bound is self._bound:  # A callback may have replaced an upstream definition.
             self._cache.put(cache_key, arr)
@@ -206,12 +206,12 @@ class BinQueryService:
         """Attach a field name, source and measurement mode to values on the owning grid."""
         return BinsArray(self._owner, values, name=name, field=field, mode=mode)
 
-    def compute_query(self, key: str | BinQuery[Any], *, scope: str) -> BinsArray:
-        """Evaluate locally without caching, regardless of the legacy scope argument."""
+    def compute_query(self, key: str | BinQuery[Any]) -> BinsArray:
+        """Evaluate a query on this grid without consulting the cache."""
         spec = self._extensions.get_derived_spec(self._owner, key)
         if spec is None:
             self._unknown_query(key)
-        recipe = _bind_key(key, (), {}) if spec.signature is not None else None
+        recipe = _bind_key(key, (), {}) if spec.parameterized else None
         return evaluate_derived(self._owner, spec, self._model, name=query_name(key), recipe=recipe)
 
     def _unknown_query(self, key: str | BinQuery[Any]) -> NoReturn:

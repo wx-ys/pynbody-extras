@@ -10,15 +10,15 @@ from pynbodyext.kernels.dynamics import _total
 from pynbodyext.kernels.lensing import _critical, _sheet, from_annuli
 from pynbodyext.util._particle_fields import gas_scalar
 
-from ._dynamics import _geometry
+from ._radial import _geometry
 
 if TYPE_CHECKING:
     from pynbody.snapshot import SimSnap
 
-    from pynbodyext.calculate.bins.result import BinNDResult
+    from pynbodyext.calculate.bins._particle_inputs import ParticleInputs
 
 
-def measure(bins: BinNDResult, params: Any, *, sim: SimSnap | None = None) -> dict[str, Any]:
+def measure(bins: ParticleInputs, params: Any, *, sim: SimSnap | None = None) -> dict[str, Any]:
     if sim is None:
         sim = bins.sim
     geometry = _geometry(sim, bins, "rxy")

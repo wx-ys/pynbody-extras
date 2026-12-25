@@ -147,8 +147,8 @@ instant = volume(gas).post.smooth(sigma="300 pc").slice("z", 24)
 - 自定义操作时，将 `VolumePost[T]` 的子类声明为冻结的数据类，指定唯一的 `name`，
   实现 `process(self, value: VolumeData) -> T`。返回新网格时可继承 `VolumeTransform`。
   输入数组为只读视图。重放前需导入定义该操作的模块。
-- 已保存的 `value.as_volume` 仍按原绑定方式重放。新建的 `.volume` 配方使用独立的
-  签名键，可能需要重新填充旧缓存。
+- 用三维字段的 `.volume` 属性创建体数据配方，当前使用 `value.volume_plan`。
+  使用旧操作 `value.as_volume` 的配方不再支持重放，请从原始输入重新构建。
 
 ### 保存气体生成点，切换视角
 

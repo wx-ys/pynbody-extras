@@ -9,9 +9,9 @@ import numpy as np
 from numpy.typing import ArrayLike
 from pynbody.array import SimArray
 
-from pynbodyext.calculate.bins._adapters.catalogue import _axis, _group_rows
 from pynbodyext.calculate.study.table import SavedResultRef, StudyTable
 from pynbodyext.kernels.catalogue import _array, _levels, _number, _unit, _with_unit
+from pynbodyext.kernels.catalogue_groups import _axis, _group_rows
 from pynbodyext.kernels.gas import temperature_cuts
 from pynbodyext.util._integers import as_integer
 from pynbodyext.util.arrays import increasing_edges as _boundaries, linear_percentiles
@@ -443,16 +443,16 @@ class ProfileStack:
 
 
 def _profile_grid(profile: Any) -> tuple[np.ndarray, np.ndarray | None, Any]:
-    from pynbodyext.calculate.bins.archive import SavedBins
-    from pynbodyext.calculate.bins.result import BinNDResult
+    if not isinstance(profile, Mapping):
+        from pynbodyext.calculate.bins.archive import SavedBins
+        from pynbodyext.calculate.bins.result import BinNDResult
 
-    if isinstance(profile, (SavedBins, BinNDResult)):
+        if not isinstance(profile, (SavedBins, BinNDResult)):
+            raise ValueError("Expected radial bins or a profile mapping.")
         axis = profile.axes[0]
         if profile.ndim != 1 or axis.prop not in ("r", "rxy") or not axis.is_continuous:
             raise ValueError("Expected a continuous radial grid.")
         return _array(axis.edges, "edges", "kpc"), None, (axis.prop, axis.include_rightmost)
-    if not isinstance(profile, Mapping):
-        raise ValueError("Expected radial bins or a profile mapping.")
     cuts = None
     if "temperature_cuts" in profile:
         cuts = temperature_cuts(_array(profile["temperature_cuts"], "temperature_cuts", "K"))

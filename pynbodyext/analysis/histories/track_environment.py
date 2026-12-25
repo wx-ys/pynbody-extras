@@ -13,10 +13,12 @@ from scipy.spatial import cKDTree
 from pynbodyext.calculate.study.table import SavedResultRef
 from pynbodyext.kernels.catalogue import _number
 from pynbodyext.kernels.gas import temperature_cuts as _temperature_cuts
-from pynbodyext.kernels.grids import _read, sample_grid
-from pynbodyext.kernels.neighbourhood import _box_length, _physical, coordinates, minimum_image
+from pynbodyext.kernels.grids import sample_grid
+from pynbodyext.kernels.neighbourhood import _physical, minimum_image
 from pynbodyext.kernels.sampling import _sample_sph
-from pynbodyext.util.arrays import _id_array
+from pynbodyext.util._particle_fields import _read, coordinates
+from pynbodyext.util._sph_inputs import particle_supports
+from pynbodyext.util.arrays import _box_length, _id_array
 
 from .assembly import _axis
 from .trajectories import ParticleTrajectories
@@ -135,7 +137,7 @@ def _sph(
             raise ValueError("temp must be nonnegative.")
         combined[:, columns[key]] = values
         start += 3 if key == "vel" else 1
-    sampled, coverage = _sample_sph(gas, points, combined, smooth_field, box, True)
+    sampled, coverage = _sample_sph(particle_supports(gas, smooth_field), points, combined, box, True)
     return {key: sampled[:, col] for key, col in columns.items()}, coverage
 
 

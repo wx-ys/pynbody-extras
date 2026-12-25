@@ -12,6 +12,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from ._adapters.query_metadata import unique_label
+
 if TYPE_CHECKING:
     from .arrays import BinsArray
 
@@ -150,15 +152,6 @@ class ApplyKey:
 CacheKey = PipelineStatKey | DerivedKey | ApplyKey
 
 
-def unique_label(label: str, fields: dict[str, Any]) -> str:
-    name = label
-    i = 1
-    while name in fields:
-        i += 1
-        name = f"{label}#{i}"
-    return name
-
-
 class QueryCache:
     """Typed-key cache for resolved queries.
 
@@ -257,7 +250,7 @@ class QueryCache:
     def invalidate_measure_dependent(self) -> tuple[int, list[str]]:
         """Clear cached entries that depend on the axis measure.
 
-        Legacy callbacks have no dependency lists, so invalidate all derived
+        Callbacks can omit dependencies, so invalidate all derived
         values conservatively. Keep particle-only statistics and apply results.
         """
         keys = [k for k in self._cache if isinstance(k, DerivedKey) and k.scope != "particles"]

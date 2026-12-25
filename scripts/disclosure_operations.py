@@ -371,13 +371,6 @@ _POSTS = {
         "columns require a live grid with its original selection and frame.",
         _GRID + '>>> plan = (x @ y).select("count", "mass.sum")',
     ),
-    "value.as_volume": (
-        "Legacy volume binding reorders a Cartesian scalar field into physical xyz order, under "
-        "the key values. This operation neither projects nor divides by cell volume. Use the "
-        "field job's volume property for new volume recipes.",
-        _GRID + ">>> from pynbodyext.calculate.bins.volumes import AsVolume\n"
-        '>>> plan = AsVolume()((x @ y @ z)["mass.sum"])',
-    ),
     "value.volume_plan": (
         "Bind contiguous Cartesian x, y and z axes to an xyz volume recipe. The scalar values "
         "retain the measured field units. For a density field divide summed mass by cell volume "

@@ -6,13 +6,14 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate.bins._measurements._gas_maps import project_columns, validate_columns
+from pynbodyext.calculate.bins._particle_inputs import particle_inputs
 from pynbodyext.calculate.bins.result import BinNDResult
 from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
-from pynbodyext.extensions._shared.gas import resolve_shell_params
 from pynbodyext.extensions._shared.species import check_gas_input
+from pynbodyext.extensions.properties._gas import resolve_shell_params
 
 __all__ = ["ColumnDensity"]
 
@@ -101,4 +102,4 @@ class ColumnDensity(PropertyBase[dict[str, Any]]):
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
         """Accumulate the selected species column per pixel, optionally split by temperature phase."""
-        return project_columns(sim, params, params.bins)
+        return project_columns(sim, params, particle_inputs(params.bins))

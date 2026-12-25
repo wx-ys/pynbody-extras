@@ -10,44 +10,14 @@ import numpy as np
 from pynbody import units
 from pynbody.array import SimArray
 
-from pynbodyext.util._particle_fields import _readonly_column
-from pynbodyext.util.arrays import lengths_in_kpc as _lengths, physical_unit as _physical_unit
+from pynbodyext.util.arrays import lengths_in_kpc as _lengths
 
 if TYPE_CHECKING:
     from numpy.typing import ArrayLike
-    from pynbody.snapshot import SimSnap
 
 
 _Pairs = Iterator[tuple[np.ndarray, np.ndarray, np.ndarray]]
 _BATCH = 131072
-
-
-def _read(
-    sim: SimSnap,
-    name: str,
-    target: str | None,
-    *,
-    allow_missing: bool = False,
-    readonly: bool = False,
-    borrow_single: bool = False,
-) -> tuple[np.ndarray, Any]:
-    with sim.lazy_derive_off:
-        array = sim[name]
-    raw = np.asarray(array)
-    if raw.shape[:1] != (len(sim),) or raw.dtype.kind not in "iuf":
-        raise ValueError(f"{name} must have one real scalar or array per particle.")
-    source = array.units if units.has_unit(array) else units.Unit("1")
-    if target is None:
-        target = {"mass": "Msol", "rho": "Msol kpc^-3", "vel": "km s^-1", "pos": "kpc"}.get(name)
-    unit = _physical_unit(source) if target is None else units.Unit(target)
-    scale = source.ratio(unit, **sim.conversion_context())
-    if readonly:
-        values = _readonly_column(raw, scale, borrow_single=borrow_single)
-    else:
-        values = np.asarray(raw, dtype=float) * scale
-    if not allow_missing and not np.isfinite(values).all():
-        raise ValueError(f"{name} must be finite.")
-    return values, unit
 
 
 def _stencil(

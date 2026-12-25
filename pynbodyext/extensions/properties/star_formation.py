@@ -6,7 +6,8 @@ import numpy as np
 from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
-from pynbodyext.calculate.bins._measurements._formation import _population, _recent, measure
+from pynbodyext.calculate.bins._measurements._formation import measure
+from pynbodyext.calculate.bins._particle_inputs import particle_inputs
 from pynbodyext.calculate.bins.axes import BinAxis
 from pynbodyext.calculate.bins.result import BinNDResult
 from pynbodyext.calculate.nodes._sequences import _resolve_sequence, freeze_axis
@@ -14,8 +15,10 @@ from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
-from pynbodyext.extensions._shared.axes import stellar_axis
+from pynbodyext.extensions.properties._axes import stellar_axis
+from pynbodyext.kernels.formation import _recent
 from pynbodyext.util._particle_fields import _ratio, check_field_names as _check_names, gas_scalar
+from pynbodyext.util._stellar_inputs import _population
 
 __all__ = ["StarFormationHistory", "StarFormationLaw", "StarFormationRate"]
 
@@ -83,7 +86,7 @@ class StarFormationRate(PropertyBase[SimArray]):
     def calculate(self, sim: SimSnap, params: Any = None) -> SimArray:
         """Average recent stellar birth mass per unit time and optionally divide by current stellar mass."""
         stars = sim.star
-        now, birth, formed = _population(stars, params)
+        now, birth, formed = _population(stars, params.now, params.time_field, params.mass_field)
         rate = _recent(now, birth, formed, params.window).sum()
         if params.specific:
             mass = gas_scalar(stars, "mass", "Msol")[birth >= 0].sum() if len(stars) else 0
@@ -189,7 +192,7 @@ class StarFormationHistory(PropertyBase[dict[str, Any]]):
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
         """Bin stellar birth masses by formation time and measure rates over the requested recent windows."""
         stars = sim.star
-        now, birth, formed = _population(stars, params)
+        now, birth, formed = _population(stars, params.now, params.time_field, params.mass_field)
         axis = stellar_axis("time_edges", params.time_edges)
         time_bin, inside = _time_bins(axis, birth)
         windows = np.atleast_1d(np.asarray(params.windows))
@@ -319,4 +322,4 @@ class StarFormationLaw(PropertyBase[dict[str, Any]]):
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
         """Measure gas and star formation rate surface densities and depletion times on a common grid."""
-        return measure(params.bins, params, sim=sim)
+        return measure(particle_inputs(params.bins), params, sim=sim)

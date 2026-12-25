@@ -6,21 +6,15 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from pynbodyext.kernels.extrema import _Winners, _winning_rows, samples
 from pynbodyext.kernels.values import _array
-
-from ._measurements._extrema import (
-    _Winners,
-    _winning_rows,
-    label_indices as label_indices,
-    particle_column as particle_column,
-    samples as samples,
-)
+from pynbodyext.util._particle_fields import particle_column
 
 if TYPE_CHECKING:
-    from .result import BinNDResult
+    from ._particle_inputs import ParticleInputs
 
 
-def bin_indices(values: np.ndarray, groups: BinNDResult, mode: str) -> _Winners:
+def bin_indices(values: np.ndarray, groups: ParticleInputs, mode: str) -> _Winners:
     """Find the finite extremum in each cell. Preserve input order, including repeated indices."""
     assigned = groups.model.particle_bin
     if assigned is None or assigned.shape != values.shape:
@@ -30,7 +24,7 @@ def bin_indices(values: np.ndarray, groups: BinNDResult, mode: str) -> _Winners:
     return _winning_rows(values, keys, rows, assigned[rows], mode)
 
 
-def _measure(bins: BinNDResult, target: str, mode: str) -> dict[str, Any]:
+def _measure(bins: ParticleInputs, target: str, mode: str) -> dict[str, Any]:
     column = particle_column(bins.sim, target)
     values = _array(column)
     if values.ndim != 1:

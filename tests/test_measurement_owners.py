@@ -10,7 +10,8 @@ import pytest
 PARTICLES = {
     "accretion": "BlackHoleAccretion",
     "bar_pattern_speed": "DehnenBar",
-    "base": "ParamContain ParamSum VolumeDensity SurfaceDensity RadiusAtSurfaceDensity",
+    "sums": "ParamSum",
+    "base": "ParamContain VolumeDensity SurfaceDensity RadiusAtSurfaceDensity",
     "bin_statistics": "ParticleExtrema",
     "binding": "SelfBinding IterativeUnbinding",
     "chemistry": "ChemicalEvolution",
@@ -56,7 +57,7 @@ def test_direct_particle_import_and_unregistered_pattern_speed():
     code = """
 import sys
 from pynbodyext.extensions.properties.generic import CenVel, PatternSpeed
-from pynbodyext.extensions.properties.bar_pattern_speed import DehnenResult
+from pynbodyext.extensions.properties._dehnen_result import DehnenResult
 from pynbodyext.calculate.interfaces import registered_signature_type
 from pynbodyext.calculate.store.measurements import Measurement
 assert 'pynbodyext.properties' not in sys.modules
@@ -64,7 +65,7 @@ assert not any(name.startswith('pynbodyext.extensions.postprocessors.') for name
 assert registered_signature_type('pynbodyext.properties.CenVel') is CenVel
 assert PatternSpeed.__module__ == 'pynbodyext.extensions.properties.generic'
 assert registered_signature_type('pynbodyext.extensions.properties.generic.PatternSpeed') is None
-key = 'pynbodyext.extensions.properties.bar_pattern_speed.DehnenResult'
+key = 'pynbodyext.extensions.properties._dehnen_result.DehnenResult'
 assert DehnenResult.record_type() == key
 assert type(Measurement.restore(key, {})) is DehnenResult
 assert "pynbodyext.properties" not in sys.modules

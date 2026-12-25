@@ -14,7 +14,8 @@ from pynbodyext.calculate.params.fields import (
     record_init_value,
 )
 from pynbodyext.kernels.catalogue import _array
-from pynbodyext.kernels.observation import _background, _distance, _positive
+from pynbodyext.kernels.observation import _distance, _positive
+from pynbodyext.util._cosmology import _background
 from pynbodyext.util.arrays import scalar_in_units as _scalar
 
 __all__ = ["XRayObservation", "absorption_path", "observation_geometry", "survey_volume", "xray_observation"]

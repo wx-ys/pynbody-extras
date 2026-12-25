@@ -6,7 +6,7 @@ from itertools import islice
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import func, inspect, select
+from sqlalchemy import func, select
 
 from pynbodyext.calculate.result.signature import CalculatorSignature
 from pynbodyext.calculate.runtime.persistence import particle_overlap
@@ -160,7 +160,7 @@ class InputCollection:
         if self._simulation_id is not None:
             stmt = stmt.join(Timestep).where(Timestep.simulation_id == self._simulation_id)
         with db._repo.session() as session:
-            if not self._roots and inspect(session.connection()).has_table(StagedMemberInput.__tablename__):
+            if not self._roots:
                 stmt = stmt.where(~select(StagedMemberInput.input_id).where(StagedMemberInput.input_id == DataObject.id).exists())
             return list(session.scalars(stmt))
 

@@ -145,11 +145,33 @@ def test_single_active_string_is_one_query():
     assert axis.with_active("count").signature_key == axis.with_active(["count"]).signature_key
 
 
+def test_summary_and_archived_values_skip_live_query_engines():
+    import subprocess
+    import sys
+
+    code = """
+import sys
+from types import SimpleNamespace
+
+class Blocked:
+    def find_spec(self, name, *args):
+        if name in ('pynbodyext.calculate.bins._query_engines', 'pynbodyext.calculate.bins._query_cache'):
+            raise ImportError(name)
+
+sys.meta_path.insert(0, Blocked())
+from pynbodyext.database.database import _record_summary, ValueCodec
+_record_summary({}, SimpleNamespace(value={'__kind':'int','value':1}, created_at='today', pretty_key='x'), ValueCodec())
+assert 'pynbodyext.calculate.bins.archive' not in sys.modules
+from pynbodyext.calculate.bins.archive import SavedBins
+"""
+    result = subprocess.run([sys.executable, "-B", "-c", code], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+
+
 def test_pinned_record_summary_needs_no_arrays_or_constructors(monkeypatch):
     import sqlite3
 
     from pynbodyext.calculate.store.base import ResultRecord
-    from pynbodyext.calculate.bins.archive import bin_summaries
 
     axis = Bin1D("r", edges=[0, 2, 4]).with_active("mass.sum")
     calc = Pipeline({"profile": axis})
@@ -165,7 +187,7 @@ def test_pinned_record_summary_needs_no_arrays_or_constructors(monkeypatch):
     assert text.count('"bins_v1"') == 1
     assert stored.to_result(codec, rebuild_calculator=False).value["profile"].keys() == ["mass.sum"]
     monkeypatch.setattr(ValueCodec, "decode", lambda *args: pytest.fail("decoded payload"))
-    (summary,) = bin_summaries(stored.value)
+    (summary,) = codec.bin_summaries(stored.value)
     assert summary["output"] == ["profile"]
     assert summary["axes"] == [{"alias": "r", "bins": 2, "units": "kpc"}]
     assert summary["fields"] == {"mass.sum": "Msol"}

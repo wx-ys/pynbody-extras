@@ -43,8 +43,13 @@ def test_bin_plan_leaves_scientific_hosts_unloaded():
     probe("""
 from pynbodyext.calculate import Bin1D
 assert Bin1D('x',edges=[0,1])['count'].signature_key
-for module in ('images', 'profiles', 'volumes', 'kinematics', 'observations'):
+for module in ('images', 'profiles', 'volumes', 'kinematics', 'observations', 'archive', 'executor'):
     assert 'pynbodyext.calculate.bins.' + module not in sys.modules, module
+from typing import get_type_hints, get_args, get_origin
+from pynbodyext.calculate import BinNDResult
+from pynbodyext.calculate.bins import SavedBins
+assert get_origin(get_args(get_type_hints(Bin1D.select)["return"])[0]) is SavedBins
+assert get_origin(get_type_hints(BinNDResult.select)["return"]) is SavedBins
 """)
 
 
@@ -121,7 +126,7 @@ else:
 def test_registration_cannot_shadow_a_lazy_operation_or_adapter():
     probe("""
 from pynbodyext.calculate import Post, ImagePost
-for base, name in ((ImagePost[int], 'smooth'), (Post[object,int], 'as_volume')):
+for base, name in ((ImagePost[int], 'smooth'), (Post[object,int], 'volume_plan')):
     try:
         class Duplicate(base, name=name):
             def process(self, value):
@@ -177,3 +182,14 @@ assert abs(KinematicsPost(**settings).apply(saved).velocity[0,0] - 3) < 1e-10
 assert abs(saved.kinematics(**settings).velocity[0,0] - 3) < 1e-10
 assert 'pynbodyext.extensions.bin_derived' not in sys.modules
 """, pickle.dumps(ValueCodec(portable_only=True).encode(saved)))
+
+
+def test_base_nodes_recognize_calculators_without_bootstrapping_readers():
+    probe("""
+from pynbodyext.calculate.nodes import CalculatorBase
+from pynbodyext.calculate.interfaces import is_calculator_node
+assert is_calculator_node(CalculatorBase())
+assert not is_calculator_node(object())
+for module in ("pipeline", "serde", "filters", "expr", "transforms"):
+    assert "pynbodyext.calculate.nodes." + module not in sys.modules, module
+""")

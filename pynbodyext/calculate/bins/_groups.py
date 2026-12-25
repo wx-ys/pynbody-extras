@@ -13,6 +13,7 @@ from .registries import DEFAULT_REGISTRY
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
+    from ._particle_inputs import ParticleInputs
     from .result import BinNDResult
 
 T = TypeVar("T")
@@ -21,7 +22,7 @@ T = TypeVar("T")
 def register_columns(
     names: Mapping[str, str],
     options: type[Any],
-    measure: Callable[[Any, Any], dict[str, Any]],
+    measure: Callable[[ParticleInputs, Any], dict[str, Any]],
     *,
     version: int,
     ndim: int | None = None,
@@ -59,7 +60,7 @@ def register_columns(
             condition=condition,
             particles=particles,
             hidden=column in hidden,
-            raw=True,
+            inputs="grid",
         )
 
     for column, name in names.items():

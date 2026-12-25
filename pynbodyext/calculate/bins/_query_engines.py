@@ -14,7 +14,8 @@ from pynbodyext.calculate.runtime.options import RunOptions
 from pynbodyext.util.arrays import array_unit_context, array_unit_source, has_negative_weight, scaled_values
 from pynbodyext.util.deps import _native_symbol
 
-from ._particle_inputs import particle_inputs
+from ._adapters.query_metadata import canonical_density
+from ._particle_inputs import ParticleColumn, borrow_axes, borrow_values, particle_inputs
 from ._query_cache import DerivedKey, PipelineStatKey, QueryCache
 from .arrays import BinsArray
 from .extensions import density_base, density_numerator
@@ -48,25 +49,19 @@ def scoped_bin_calculator(query: CalculatorBase, parent: ExecutionContext) -> Ca
     return run_one
 
 
-def _readonly(value: Any) -> np.ndarray:
-    array = value.view(SimArray if isinstance(value, SimArray) else np.ndarray)
-    array.flags.writeable = False
-    return array
-
-
 class _DerivedInputs:
     """Declared particle columns and grid dependencies for a local measurement."""
 
     def __init__(self, model: Any, spec: BinDerivedSpec) -> None:
-        self.axes = model.axes
+        self.axes = borrow_axes(model.axes)
         self.ndim = model.ndim
         self.shape_bins = model.shape_bins
         self.nbins = model.nbins
-        self._fields = {key: _readonly(model[key]) for key in spec.requires}
+        self._fields = {key: borrow_values(model[key]) for key in spec.requires}
         if spec.particles:
             valid = model.valid_mask
-            self.particles = {key: _readonly(model.sim[key][valid]) for key in spec.particles}
-            self.particle_bin = _readonly(model.particle_bin[valid])
+            self.particles = {key: borrow_values(model.sim[key][valid]) for key in spec.particles}
+            self.particle_bin = borrow_values(model.particle_bin[valid])
 
     def __getitem__(self, key: str) -> np.ndarray:
         if key not in self._fields:
@@ -77,15 +72,15 @@ class _DerivedInputs:
 def evaluate_derived(
     owner: BinNDResult, spec: BinDerivedSpec, model: Any, *, name: str | None = None, recipe: Any = None
 ) -> BinsArray:
-    """Run a declared field, a trusted scientific kernel, or a legacy callback."""
+    """Supply the registered input view and validate the shape promised by the field."""
     name = name or spec.name
-    if spec.signature is None:
+    if spec.inputs == "model":
         values = spec.func(model)
         result = values if isinstance(values, BinsArray) else BinsArray(owner, values, name=name)
     else:
-        if spec.raw and getattr(spec.func, "__bin_particle_inputs__", False):
-            context: Any = particle_inputs(owner, {key: _readonly(owner[key]) for key in spec.requires})
-        elif spec.raw:
+        if spec.inputs == "particles":
+            context: Any = particle_inputs(owner, {key: borrow_values(owner[key]) for key in spec.requires})
+        elif spec.inputs == "grid":
             for key in spec.requires:
                 owner[key]
             context = owner
@@ -93,9 +88,11 @@ def evaluate_derived(
             context = _DerivedInputs(model, spec)
         kwargs = dict(recipe[3]) if recipe else {}
         values = spec.func(context, **kwargs)
+        info = dict(getattr(values, "provenance", {}))
+        if isinstance(values, ParticleColumn):
+            values = values.values
         if np.shape(values) != model.shape_bins:
             raise ValueError(f"Derived query {name!r} returned shape {np.shape(values)}, expected {model.shape_bins}.")
-        info = dict(getattr(values, "provenance", {}))
         if recipe:
             info["bin_query"] = recipe
         result = BinsArray(owner, values, name=name, provenance=info)
@@ -161,7 +158,7 @@ def callable_cache_token(query: Any) -> Any:
 
 
 def _native_percentile() -> Callable[..., np.ndarray | None] | None:
-    """Support both optional and older builds of the native extension."""
+    """Check whether the optional native query kernel is available."""
     return _native_symbol("bin_percentile")
 
 
@@ -450,10 +447,7 @@ class DensityResolver:
         self._cache = cache
         self._resolve_query = resolve_query
 
-    @staticmethod
-    def canonical(base_field: str) -> str:
-        """Normalize a density query to the field's sum followed by the density suffix."""
-        return f"{base_field.removesuffix('.sum')}.sum.density"
+    canonical = staticmethod(canonical_density)
 
     def resolve(self, key: str, base_field: str) -> BinsArray:
         """Reuse or compute the bin sum divided by the bin measure under its canonical density key."""

@@ -103,7 +103,7 @@ from typing import (
     overload,
 )
 
-from pynbodyext.calculate.interfaces import register_signature_type
+from pynbodyext.calculate.interfaces import _register_builtin_calculator_base, register_signature_type
 from pynbodyext.calculate.nodes.mixins import (
     _CalculatorComposeMixin,
     _CalculatorDisplayMixin,
@@ -430,3 +430,6 @@ class CombinedCalculator(CalculatorBase[tuple[Unpack[Ts]], tuple[Unpack[Ts]]], G
         """Evaluate each child on the same input and return its public value in an ordered tuple."""
         with ctx.phase(self, "calculate"):
             return tuple(ctx.public_value(item, input) for item in self.items)
+
+
+_register_builtin_calculator_base(CalculatorBase)

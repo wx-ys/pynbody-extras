@@ -17,6 +17,8 @@ with Database("analysis.sqlite") as db:
     original = db.fetch(first)
 ```
 
+打开已有分析数据库时，需要具备当前版本要求的表。已确认的 Pipeline 结果必须有覆盖全部声明输出的配方索引。缺少必要信息时会明确报错。请保留原文件，将不再支持的结果从原始快照重新计算并写入新库。详见 [ADR-068](../../docs/adr/0068-scientific-inputs.zh-CN.md)。
+
 名称 `"mass"` 绑定到当前输入的一条计算器签名。重开后，
 `db.snapshots[key].results["mass"]` 返回当前版本。即使刷新过结果，
 `db.fetch(first)` 仍能读取第一次保存的版本。

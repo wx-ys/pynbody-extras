@@ -10,14 +10,14 @@ from pynbody.array import SimArray
 from pynbodyext.kernels.dynamics import _FREQUENCY, _SPEED, _total
 from pynbodyext.util._particle_fields import _physical, gas_scalar
 
-from ._dynamics import _geometry
+from ._radial import _geometry
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from pynbody.snapshot import SimSnap
 
-    from pynbodyext.calculate.bins.result import BinNDResult
+    from pynbodyext.calculate.bins._particle_inputs import ParticleInputs
 
 # Suppress angles of symmetric rings where the signal is roundoff alone.
 _FLOOR = 1.0e-12
@@ -43,7 +43,7 @@ def _inertia_rate(
 
 
 def fourier_modes(
-    sim: SimSnap, bins: BinNDResult, modes: Sequence[int], min_particles: int, pattern_speed: bool
+    sim: SimSnap, bins: ParticleInputs, modes: Sequence[int], min_particles: int, pattern_speed: bool
 ) -> dict[str, Any]:
     """Mass-weighted discrete harmonics. No velocities needed for photometry alone."""
     result = _geometry(sim, bins, "rxy")

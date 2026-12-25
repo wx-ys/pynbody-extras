@@ -8,7 +8,7 @@ from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
-from pynbodyext.extensions._shared.gravity import _ENERGY, _self_potential, _specific_potential, _thermal_energy
+from pynbodyext.extensions.properties._gravity import _ENERGY, _self_potential, _specific_potential, _thermal_energy
 from pynbodyext.filters.filt import ValueLike
 from pynbodyext.util._integers import is_integer
 from pynbodyext.util._particle_fields import _physical, _real_scalar, gas_scalar

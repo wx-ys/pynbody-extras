@@ -170,10 +170,10 @@ def _catalogue(
     columns["parent_distance"][child] = np.linalg.norm(minimum_image(offset, box), axis=1)
     data.update({key: SimArray(array, _UNITS[key]) for key, array in columns.items()})
     if "is_bound" in groups:
-        # Previously stored trees may only contain total_energy and is_bound.
         for key in ("is_bound", "total_energy", "potential_energy", "kinetic_energy", "thermal_energy"):
-            if key in groups:
-                data[key] = groups[key].copy()
+            if key not in groups:
+                raise ValueError(f"Bound ParticleClumps result is missing {key}.")
+            data[key] = groups[key].copy()
     _selection(data, has_jeans=jeans is not None, **cuts)
     return data
 

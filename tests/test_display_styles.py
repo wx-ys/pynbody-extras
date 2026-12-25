@@ -126,16 +126,13 @@ def test_both_styles_render_every_object() -> None:
             assert bundle["text/html"]
 
 
-def test_retired_style_names_mean_simple_with_a_warning() -> None:
-    for retired in ("github", "plain"):
-        with pytest.warns(DeprecationWarning, match="simple"):
-            set_repr_style(retired)
-        try:
-            assert get_repr_style() == "simple"
-        finally:
-            reset_repr_style()
-    with pytest.warns(DeprecationWarning), repr_style("github"):
-        assert get_repr_style() == "simple"
+@pytest.mark.parametrize("name", ["github", "plain"])
+def test_retired_style_names_are_not_builtin(name) -> None:
+    with pytest.raises(ValueError, match="unknown repr style"):
+        set_repr_style(name)
+    with pytest.raises(ValueError, match="unknown repr style"), repr_style(name):
+        pytest.fail("retired style accepted")
+    assert get_repr_style() == "rich"
 
 
 def test_unknown_style_is_refused() -> None:
@@ -272,5 +269,9 @@ def test_a_style_can_be_registered() -> None:
             assert make_pipeline()._repr_html_() == "PIPELINE"
     finally:
         display._RENDERERS.pop("upper")
-    with pytest.raises(ValueError):
-        register_repr_style("github", Upper())
+    register_repr_style("github", Upper())
+    try:
+        with repr_style("github"):
+            assert make_pipeline()._repr_html_() == "PIPELINE"
+    finally:
+        display._RENDERERS.pop("github")

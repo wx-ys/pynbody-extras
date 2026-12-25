@@ -663,13 +663,13 @@ class _CalculatorRunMixin(_CalculatorContract, Generic[TRaw, TPublic]):
 
         owner = getattr(sim, "_database", None)
         ambient = DATABASE_CONTEXT.get()
-        legacy = store is not None or reuse is not None
-        if legacy and (database is not None or mode is not None or owner is not None):
+        explicit_store = store is not None or reuse is not None
+        if explicit_store and (database is not None or mode is not None or owner is not None):
             raise ValueError("store/reuse cannot be combined with database/mode or database inputs")
         if owner is not None and database is not None and owner is not database:
             raise ValueError("input belongs to another database")
-        selected = None if legacy else (database if database is not None else owner)
-        if selected is None and not legacy and ambient is not None:
+        selected = None if explicit_store else (database if database is not None else owner)
+        if selected is None and not explicit_store and ambient is not None:
             selected = ambient[0]
         resolved_mode = mode
         if resolved_mode is None:
@@ -685,7 +685,7 @@ class _CalculatorRunMixin(_CalculatorContract, Generic[TRaw, TPublic]):
             if sim_identity is not None:
                 raise ValueError("register the input identity with Database instead of passing sim_identity")
             return selected.run_calculator(self, sim, options=merged, mode=resolved_mode)
-        if not legacy and resolved_mode != "manual":
+        if not explicit_store and resolved_mode != "manual":
             raise ValueError("auto/refresh requires a database")
         if sim_identity is None and (store is None or getattr(store, "persistent", True)):
             sim_identity = snapshot_identity

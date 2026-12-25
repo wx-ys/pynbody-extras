@@ -6,7 +6,8 @@ from typing import Any
 import numpy as np
 from pynbody.array import SimArray
 
-from pynbodyext.kernels.dynamics import _FREQUENCY, validate_annuli
+from pynbodyext.kernels.dynamics import _FREQUENCY
+from pynbodyext.kernels.radial import validate_annuli
 from pynbodyext.util._integers import check_integer
 from pynbodyext.util._particle_fields import _real_scalar
 

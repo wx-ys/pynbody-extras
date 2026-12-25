@@ -9,6 +9,7 @@ from pynbody import units
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate.bins._measurements._radial import _radial_groups
+from pynbodyext.calculate.bins._particle_inputs import particle_inputs
 from pynbodyext.calculate.bins.result import BinNDResult
 from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.nodes.properties import PropertyBase
@@ -108,7 +109,7 @@ class KappaCo(PropertyBase[float]):
 
 
 def _native_selector() -> Callable[..., np.ndarray | None] | None:
-    """Older wheels and installations without C++ keep the NumPy selector."""
+    """Use the NumPy selector when the native kernel is unavailable."""
     return _native_symbol("ellipsoid_indices")
 
 
@@ -246,7 +247,7 @@ class EllipsoidProfile(PropertyBase[dict[str, Any]]):
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
         """Fit ellipsoidal shells independently from the supplied spherical radial bins."""
         bins = params.bins
-        _radial_groups(sim, bins)
+        _radial_groups(sim, particle_inputs(bins))
         if bins.axes[0].prop != "r" or np.any(bins.mins < 0) or not np.isfinite(bins.maxs).all():
             raise ValueError("bins must define finite nonnegative spherical radii.")
         xyz = _vectors(sim, "pos", "kpc")

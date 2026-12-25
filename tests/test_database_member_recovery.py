@@ -131,34 +131,25 @@ def test_historical_observations_survive_partial_refresh_and_cache_reuse(tmp_pat
         assert len(db.runs) == 3
 
 
-def test_legacy_read_only_browses_without_schema_writes_then_writable_upgrades(tmp_path):
-    from sqlalchemy import inspect
+@pytest.mark.parametrize("read_only", [True, False])
+def test_missing_member_tables_are_rejected_without_schema_writes(tmp_path, read_only):
     from pynbodyext.database.models import Base
 
     sim = write_snapshot(tmp_path / "particles")
     path = tmp_path / "db"
     with pe.Database(path) as db:
         calc = ParamSum("mass")
-        ref = calc.run(sim, database=db).store_ref
-        snap = next(iter(db.snapshots))
-        assert hasattr(snap, "members"), "legacy readers must expose missing observation evidence"
+        calc.run(sim, database=db)
         from pynbodyext.database.member_models import OutputObservation, SelectionOrigin, SelectionUse, StagedMemberInput, StagedObservations
         added = {item.__table__ for item in (SelectionOrigin, SelectionUse, OutputObservation, StagedMemberInput, StagedObservations)}
         with db._engine.begin() as conn:
             for table in reversed(Base.metadata.sorted_tables):
                 if table in added:
                     table.drop(conn)
-    with pe.Database(path, read_only=True) as db:
-        sql = []
-        event.listen(db._engine, "before_cursor_execute", lambda c, cur, stmt, *args: sql.append(stmt))
-        assert float(db.fetch(ref).value) == 10.
-        assert not list(next(iter(db.snapshots)).members.where())
-        assert all(s.lstrip().split(None, 1)[0].upper() in {"SELECT", "PRAGMA", "BEGIN"} for s in sql)
-        assert not inspect(db._engine).has_table(SelectionOrigin.__tablename__)
-    with pe.Database(path) as db:
-        assert inspect(db._engine).has_table(SelectionOrigin.__tablename__)
-        stars = next(iter(db.snapshots)).members.register("star")
-        assert len(stars.load()) == 0
+    contents = path.read_bytes()
+    with pytest.raises(RuntimeError, match="schema"):
+        pe.Database(path, read_only=read_only)
+    assert contents == path.read_bytes()
 
 
 def test_concurrent_first_runs_on_same_catalogue_halo_share_binding_and_origin(tmp_path, monkeypatch):

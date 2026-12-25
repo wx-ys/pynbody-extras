@@ -15,11 +15,11 @@ from ._radial import _radial_groups
 if TYPE_CHECKING:
     from pynbody.snapshot import SimSnap
 
-    from pynbodyext.calculate.bins.result import BinNDResult
+    from pynbodyext.calculate.bins._particle_inputs import ParticleInputs
 
 
 def measure(
-    sim: SimSnap, bins: BinNDResult | None, reference: ArrayLike, component: ArrayLike | None = None
+    sim: SimSnap, bins: ParticleInputs | None, reference: ArrayLike, component: ArrayLike | None = None
 ) -> dict[str, Any]:
     """Measure integrated or binned spin with the reference in the same frame."""
     reference = _direction(reference)

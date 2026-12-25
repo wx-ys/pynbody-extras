@@ -101,7 +101,8 @@ def lensing_geometry(lens_redshift: float, source_redshift: float, *, cosmology:
     >>> geo = lensing_geometry(0.4, 0.2, cosmology=model)
     >>> assert np.isinf(geo["sigma_crit"])
     """
-    from pynbodyext.kernels.observation import _background, _distance, _positive
+    from pynbodyext.kernels.observation import _distance, _positive
+    from pynbodyext.util._cosmology import _background
 
     zl = _positive(lens_redshift, "1", "lens_redshift")
     zs = _scalar(source_redshift, "1", "source_redshift")

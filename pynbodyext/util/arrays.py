@@ -400,3 +400,12 @@ def increasing_edges(values: Any, name: str) -> np.ndarray:
     if edges.ndim != 1 or not np.isfinite(edges).all() or np.any(np.diff(edges) <= 0):
         raise ValueError(f"{name} must be a finite, strictly increasing one-dimensional sequence.")
     return edges
+
+
+def _box_length(box_size: Any) -> float:
+    import numpy as np
+
+    raw = np.asarray(box_size)
+    if raw.shape or raw.dtype.kind not in "iuf" or not 0 < raw < np.inf:
+        raise ValueError("box_size must be a finite positive length.")
+    return float(raw)

@@ -61,7 +61,7 @@ assert "covering_fraction" in Post.for_family("field")
 ```
 
 用 `Post.qualified()` 查看完整清单，其中同时保留 `image.smooth` 和 `volume.smooth`。
-兼容入口 `Post.available()` 仍为每个短名称保留一个条目。
+`Post.available()` 为名称唯一的操作保留短名，重名时分别列出带所属组的完整名称。
 独立的粒子测量和单源后处理计算器从文档指定的模块显式导入。
 对于包外定义的计算器或操作，在每个执行或回放配方的进程中都要导入其定义模块。
 

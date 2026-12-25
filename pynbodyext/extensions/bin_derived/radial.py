@@ -22,7 +22,7 @@ from pynbodyext.calculate.bins.science import query_factory
 from pynbodyext.util._integers import check_integer
 
 if TYPE_CHECKING:
-    from pynbodyext.calculate.bins.result import BinNDResult
+    from pynbodyext.calculate.bins._particle_inputs import ParticleInputs
 
 
 @dataclass(frozen=True)
@@ -58,7 +58,7 @@ _ROTATION = ("v_circ", "omega", "kappa", "kappa_squared", "enclosed_mass")
 
 def _query(name: str, **params: Any) -> BinQuery[BinsArray]:
     spec = DEFAULT_REGISTRY.definition(name)
-    if spec is None or spec.signature is None:
+    if spec is None or not spec.parameterized:
         raise ValueError(f"Missing radial query definition for {name!r}.")
     return _request(spec, params)
 
@@ -110,7 +110,7 @@ def _register_harmonic(prefix: str, column: str, default_mode: int) -> None:
 
     @derived(name=name, version=1, ndim=1, axis="rxy", particles=particles, raw=True, hidden=not default_mode)
     @particle_kernel
-    def harmonic(bins: BinNDResult, *, m: int = default_mode, min_particles: int = 1) -> np.ndarray:
+    def harmonic(bins: ParticleInputs, *, m: int = default_mode, min_particles: int = 1) -> np.ndarray:
         check_integer(m, "m", minimum=0)
         check_integer(min_particles, "min_particles")
         if default_mode and m != default_mode:
@@ -139,7 +139,7 @@ def _register_rotation(key: str) -> None:
         hidden=key == "enclosed_mass",
     )
     @particle_kernel
-    def circular(bins: BinNDResult, *, method: str = "spherical", softening: float = 0.0) -> np.ndarray:
+    def circular(bins: ParticleInputs, *, method: str = "spherical", softening: float = 0.0) -> np.ndarray:
         curve = bins.queries.group(
             ("rotation_curve", method, softening), lambda: _dynamics.rotation_curve(bins.sim, bins, method, softening)
         )
@@ -149,12 +149,12 @@ def _register_rotation(key: str) -> None:
 def _register_anisotropy(key: str) -> None:
     @derived(name=key, version=1, ndim=1, axis="r", particles=("pos", "mass", "vel"), raw=True)
     @particle_kernel
-    def anisotropy(bins: BinNDResult) -> np.ndarray:
+    def anisotropy(bins: ParticleInputs) -> np.ndarray:
         values = bins.queries.group("velocity_anisotropy", lambda: _dynamics.velocity_anisotropy(bins.sim, bins))
         return values[key]
 
 
-def _tracer(bins: BinNDResult, family: str) -> dict[str, Any]:
+def _tracer(bins: ParticleInputs, family: str) -> dict[str, Any]:
     return bins.queries.group(
         ("tracer", family), lambda: _dynamics.tracer_moments(bins.sim, bins, family, "cs", diagnostics=False)
     )

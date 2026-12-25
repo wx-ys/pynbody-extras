@@ -46,6 +46,7 @@ if TYPE_CHECKING:
     from .diagnostics import MeshSlice, RayProfile, mesh_slice, mesh_slices, ray_profile
     from .effects import hdr_rgb, particle_preview, surface_rgb
     from .grid_io import write_grid
+    from .images import image
     from .interactive import CameraLink, Explorer, explore, link, replay
     from .interactive.particle_viewer import ParticleViewer, explore_particles
     from .layers import Panel
@@ -56,7 +57,7 @@ if TYPE_CHECKING:
     from .response import TransferProfile, transfer_profile
     from .rigs import cubemap, stereo, write_frames
     from .sampling import SpatialIndex
-    from .scenes import Scene, grid, image, interpolate, observe_timeline, prepare_mesh, resample, scene
+    from .scenes import Scene, grid, interpolate, observe_timeline, prepare_mesh, resample, scene
     from .storage import HDF5Storage, load
     from .surfaces import Surface, first_surface
     from .tiles import TileProgress, TileWindow, read_tiles, write_tiles

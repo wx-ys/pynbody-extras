@@ -10,6 +10,7 @@ from pynbody import units
 from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
+from pynbodyext.calculate.bins._particle_inputs import particle_inputs
 from pynbodyext.calculate.bins._projection import _grid
 from pynbodyext.calculate.bins.images import ImagePlan, ProjectionImage
 from pynbodyext.calculate.bins.result import BinNDResult
@@ -596,7 +597,7 @@ class XRayBands(PropertyBase[dict[str, Any]]):
         bins = params.bins
         result: dict[str, Any] = {"redshift": table["redshift"], "bands": {}}
         if bins is not None:
-            grid, group = _grid(sim, bins)
+            grid, group = _grid(sim, particle_inputs(bins))
             result.update(grid)
             inside = group >= 0
             indices = group[inside]

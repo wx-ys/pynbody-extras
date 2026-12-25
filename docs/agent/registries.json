@@ -29,7 +29,7 @@
     "hidden": 71,
     "image_views": 3,
     "listed": 93,
-    "posts": 31,
+    "posts": 30,
     "query_factories": 17,
     "statistics": 11,
     "transforms": 5
@@ -5261,14 +5261,6 @@
         "keys": []
       },
       "implementation": "pynbodyext.calculate.bins.profiles.AsProfile",
-      "keyword_only": [],
-      "required_parameters": [],
-      "variadic": [],
-      "version": 1
-    },
-    "value.as_volume": {
-      "defaults": {},
-      "implementation": "pynbodyext.calculate.bins.volumes.AsVolume",
       "keyword_only": [],
       "required_parameters": [],
       "variadic": [],

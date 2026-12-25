@@ -173,8 +173,9 @@ instant = volume(gas).post.smooth(sigma="300 pc").slice("z", 24)
   `name` and implement `process(self, value: VolumeData) -> T`. Use
   `VolumeTransform` when it returns a new grid. The input has read-only array
   views. Import the defining module before replaying custom operations.
-- Older `value.as_volume` keys still replay with the original generic binding.
-  Newly built `.volume` recipes use a dedicated plan key and may miss old caches.
+- Build a volume recipe with the three-dimensional field's `.volume` property.
+  The current key is `value.volume_plan`. Rebuild recipes that used the retired
+  `value.as_volume` operation from their inputs.
 
 ### Keep gas generators for another view
 

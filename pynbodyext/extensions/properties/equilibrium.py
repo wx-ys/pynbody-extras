@@ -11,8 +11,8 @@ from pynbodyext.calculate.nodes._sequences import freeze_axis
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
-from pynbodyext.extensions._shared.cgm import _check_cooling_inputs
-from pynbodyext.extensions._shared.gas import resolve_shell_params
+from pynbodyext.extensions.properties._cgm import _check_cooling_inputs
+from pynbodyext.extensions.properties._gas import resolve_shell_params
 
 __all__ = ["HaloEquilibrium"]
 

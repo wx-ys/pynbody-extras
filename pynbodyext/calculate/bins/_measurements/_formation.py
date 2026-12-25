@@ -1,76 +1,24 @@
-"""Shared stellar populations, formation windows and projected gas rates."""
+"""Stellar formation rates and gas masses on annuli or projected pixels."""
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
-from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.calculate.bins._projection import _edges_kpc, _grid, cartesian
+from pynbodyext.kernels.formation import _recent
 from pynbodyext.util._particle_fields import _ratio, gas_scalar
+from pynbodyext.util._stellar_inputs import _population
 
 if TYPE_CHECKING:
     from pynbody.snapshot import SimSnap
 
-    from pynbodyext.calculate.bins.result import BinNDResult
+    from pynbodyext.calculate.bins._particle_inputs import ParticleInputs
 
 
-def _time(value: Any, label: str) -> float:
-    raw = np.asarray(value)
-    if raw.shape or raw.dtype.kind not in "iuf" or not np.isfinite(raw) or value <= 0:
-        raise ValueError(f"{label} must be a positive finite time.")
-    return float(value)
-
-
-def _birth_times(stars: SimSnap, field: str) -> np.ndarray:
-    try:
-        return gas_scalar(stars, field, "Gyr", signed=True)
-    except KeyError:
-        if field != "tform":
-            raise
-    # Match the Pynbody tform conversion, excluding nonpositive scale
-    # factors before the cosmology calculation (e.g. wind particles).
-    scale = gas_scalar(stars, "aform", "1", signed=True)
-    valid = scale > 0
-    time = np.full(len(stars), -1.0)
-    if valid.any():
-        from pynbody.analysis import cosmology
-
-        time[valid] = cosmology.age(stars, 1.0 / scale[valid] - 1.0, unit="Gyr")
-    if not np.isfinite(time).all():
-        raise ValueError("Nonfinite tform derived from aform.")
-    return time
-
-
-def _population(stars: SimSnap, params: Any) -> tuple[float, np.ndarray, np.ndarray]:
-    now = params.now
-    if now is None:
-        stamp = stars.properties.get("time")
-        if not (units.has_units(stamp) or units.is_unit(stamp)):
-            raise ValueError("Supply now or a snapshot time with units.")
-        now = stamp.in_units("Gyr", **stars.conversion_context())
-    now = _time(now, "Observation time")
-    if not len(stars):
-        return now, np.empty(0), np.empty(0)
-    birth = _birth_times(stars, params.time_field)
-    if np.any(birth > np.nextafter(now, np.inf)):
-        raise ValueError(f"{params.time_field} exceeds the observation time.")
-    formed = gas_scalar(stars, params.mass_field, "Msol")
-    return now, np.minimum(birth, now), formed
-
-
-def _recent(now: float, birth: np.ndarray, formed: np.ndarray, window: float) -> np.ndarray:
-    """Particle rates averaged over the last window in Gyr, including both endpoints."""
-    width = _time(window, "window")
-    # The uncertainty in now - width is set by the larger input, not by
-    # the possibly tiny difference (e.g. 1 Gyr - 0.95 Gyr = 50 Myr).
-    lower = max(0.0, (now - width) - np.spacing(now))
-    return np.where(birth >= lower, formed / (width * 1e9), 0.0)
-
-
-def _geometry(sim: SimSnap, bins: BinNDResult) -> dict[str, Any]:
+def _geometry(sim: SimSnap, bins: ParticleInputs) -> dict[str, Any]:
     if getattr(bins, "sim", None) is not sim:
         raise ValueError("Use the same bins and particle selection for both gas and stars.")
     if bins.ndim == 2:
@@ -91,7 +39,7 @@ def _projected(bins: Any) -> bool:
 
 
 def measure(
-    bins: BinNDResult, params: Any, *, sim: SimSnap | None = None, stellar: bool = True, instantaneous: bool = True
+    bins: ParticleInputs, params: Any, *, sim: SimSnap | None = None, stellar: bool = True, instantaneous: bool = True
 ) -> dict[str, Any]:
     if sim is None:
         sim = bins.sim
@@ -117,7 +65,7 @@ def measure(
         result[prefix + "depletion_time"] = SimArray(_ratio(mass, rate) * 1e-9, "Gyr")
 
     if stellar:
-        now, birth, formed = _population(bins.star.sim, params)
+        now, birth, formed = _population(bins.star.sim, params.now, params.time_field, params.mass_field)
         recent = _recent(now, birth, formed, params.window)
         result["window"] = SimArray(params.window, "Gyr")
         result["now"] = SimArray(now, "Gyr")

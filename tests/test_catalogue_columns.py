@@ -10,7 +10,7 @@ from import_graph import runtime_importers
 from pynbody.array import SimArray
 
 from pynbodyext import properties
-from pynbodyext.calculate import BinAxis
+from pynbodyext.kernels.intervals import SampleAxis
 from pynbodyext.properties import (
     conditional_percentiles,
     mass_function,
@@ -27,16 +27,16 @@ def test_catalogue_measurements_do_not_import_each_other_for_column_handling():
     names = {"matching", "membership", "clustering", "neighbours", "crossmatch", "population"}
     modules = {f"pynbodyext.analysis.catalogues.{name}" for name in names}
     modules.add("pynbodyext.analysis.histories.events")
-    assert modules | {"pynbodyext.calculate.bins._adapters.catalogue", "pynbodyext.kernels.catalogue"} <= imports.keys()
+    assert modules | {"pynbodyext.kernels.catalogue_groups", "pynbodyext.kernels.catalogue"} <= imports.keys()
     dependencies = {
         (source, target)
-        for source in modules | {"pynbodyext.calculate.bins._adapters.catalogue", "pynbodyext.kernels.catalogue"}
+        for source in modules | {"pynbodyext.kernels.catalogue_groups", "pynbodyext.kernels.catalogue"}
         for target in imports.get(source, ())
         if target in modules
     }
     assert not dependencies
     for module in ("pynbodyext.extensions.postprocessors.absorption", "pynbodyext.analysis.line_profiles"):
-        assert "pynbodyext.extensions._shared.gas" not in imports[module]
+        assert "pynbodyext.extensions.properties._gas" not in imports[module]
 
 
 def test_catalogue_cut_converts_before_comparison_and_rejects_missing_or_unitless_targets():
@@ -70,7 +70,7 @@ def test_weighted_mass_function_counts_each_population_once():
 
 
 def test_sequence_reuses_mass_bins_for_reference_and_full_sample():
-    with patch.object(BinAxis, "assign", autospec=True, side_effect=BinAxis.assign) as assign:
+    with patch.object(SampleAxis, "assign", autospec=True, side_effect=SampleAxis.assign) as assign:
         sequence = star_forming_sequence([1, 10, 100, 10, 0], [1, 10, 1, 0, 1], [0, 1, 2])
     np.testing.assert_array_equal(sequence.log_ssfr, [0, -1])
     np.testing.assert_array_equal(sequence.reference_counts, [1, 2])

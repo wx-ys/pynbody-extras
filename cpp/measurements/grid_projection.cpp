@@ -507,8 +507,6 @@ void register_grid_projection(py::module_& m) {
           "Return ordered Cartesian indices, lengths, ray offsets and distances, or None for NumPy fallback.",
           py::arg("edges").noconvert(), py::arg("order"), py::arg("rightmost"), py::arg("periodic"),
           py::arg("start").noconvert(), py::arg("end").noconvert());
-    m.attr("grid_projection_into") = true;
-    m.attr("grid_projection_centered_variance") = true;
     m.def("grid_projection", &grid_projection,
           "Reduce batches of finite Cartesian rays, or return None for NumPy fallback.",
           py::arg("edges").noconvert(), py::arg("order"), py::arg("rightmost"), py::arg("periodic"),

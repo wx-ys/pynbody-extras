@@ -1,5 +1,7 @@
 """Metadata discovery over confirmed visualization results uses no scientific payloads."""
 
+import subprocess
+import sys
 from dataclasses import dataclass
 
 import numpy as np
@@ -174,6 +176,66 @@ def test_codec_and_volume_fields_saved_and_read_without_particle_or_array_io(tmp
         assert db.images.filter(band="r").one().ref.record_ref == bands_ref
         assert not db.observations.filter()
         assert all("record_json" not in query for query in sql)
+
+
+def test_source_producer_describes_method_without_a_database_allowlist(tmp_path, monkeypatch):
+    from pynbodyext.calculate.bins.nodes import FieldJob
+
+    source, _ = plans("ngp")
+    monkeypatch.setattr(FieldJob, "_source_method", staticmethod(lambda init: "custom"), raising=False)
+    sim = write_snapshot(tmp_path / "particles")
+    with Database(tmp_path / "db") as db:
+        ref = source.run(sim).save(db)
+        assert db.describe(ref)["viz"]["method"] == "custom"
+
+
+@pytest.mark.parametrize("nested", [False, True])
+def test_cold_fetch_and_resave_preserves_each_pinned_method(tmp_path, nested):
+    sim = write_snapshot(tmp_path / "particles")
+    source, _ = plans("ngp")
+    if nested:
+        other, _ = plans()
+        source = Pipeline({"first": source, "maps": Pipeline({"second": other})})
+    path = tmp_path / "results.sqlite"
+    with Database(path) as db:
+        source.run(sim).save(db)
+    code = """
+import sys
+from pynbodyext import Database
+
+with Database(sys.argv[1]) as db:
+    hit = db.volumes.filter(method="ngp").one()
+    before = db.describe(hit.ref)
+    loaded = db.fetch(hit.ref)
+    assert "pynbodyext.extensions.bin_derived.deposition" not in sys.modules
+    new = loaded.save(db)
+    assert new.version_id != hit.ref.record_ref.version_id
+    assert new.cache_key == hit.ref.record_ref.cache_key
+    after = db.describe(new)
+    key = "viz_outputs" if hit.output_path else "viz"
+    assert after[key] == before[key], (after[key], before[key])
+    assert db.volumes.filter(method="ngp").one().ref.record_ref == new
+    if hit.output_path:
+        assert db.volumes.filter(method="cic").one().output_path == ("maps", "second")
+    assert "pynbodyext.extensions.bin_derived.deposition" not in sys.modules
+"""
+    proc = subprocess.run([sys.executable, "-B", "-c", code, str(path)], capture_output=True, text=True)
+    assert proc.returncode == 0, proc.stderr
+
+
+def test_fetch_rejects_method_metadata_for_another_receipt(tmp_path):
+    from pynbodyext.database.models import ResultSummary
+
+    sim = write_snapshot(tmp_path / "particles")
+    with Database(tmp_path / "db") as db:
+        source, _ = plans("ngp")
+        first = source.run(sim).save(db)
+        hit = db.volumes.filter(method="ngp").one()
+        second = source.run(sim).save(db)
+        with db._repo.session() as session, session.begin():
+            session.get(ResultSummary, first.version_id).ref_json = second.to_json()
+        with pytest.raises(ValueError, match="summary conflicts with its receipt"):
+            db.fetch(hit.ref)
 
 
 def test_pending_private_pinned_version_recovery_and_snapshot_scope(tmp_path, monkeypatch):

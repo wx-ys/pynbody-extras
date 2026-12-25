@@ -130,14 +130,18 @@ _NODE_FACTORIES: dict[str, Callable[..., Any]] = {}
 _FACTORY_OVERRIDES: dict[str, Callable[..., Any]] = {}
 
 
+def _register_builtin_calculator_base(base: type) -> None:
+    """Recognize nodes without loading their readers or writers."""
+    _CALCULATOR_LAYER["is_node"] = lambda value: isinstance(value, base)
+
+
 def _register_builtin_calculator_layer(
     *,
-    is_node: Callable[[Any], bool],
     encode: Callable[..., tuple[Any, bool, tuple[str, ...], tuple[str, ...]]],
     decode: Callable[[dict[str, Any]], Any],
 ) -> None:
     """Record the shipped callbacks separately from explicit replacements."""
-    _CALCULATOR_LAYER.update(is_node=is_node, encode=encode, decode=decode)
+    _CALCULATOR_LAYER.update(encode=encode, decode=decode)
 
 
 def register_calculator_layer(
@@ -181,6 +185,7 @@ def register_calculator_layer(
     >>> payload, ready, _, _ = encode_calculator_payload(plan)
     >>> assert ready and decode_calculator_payload(payload).signature_key == plan.signature_key
     """
+    _assembly.require_explicit_registration("calculator layer overrides")
     _CALCULATOR_OVERRIDES.update(is_node=is_node, encode=encode, decode=decode)
 
 
@@ -213,9 +218,8 @@ def is_calculator_node(value: Any) -> bool:
     >>> from pynbodyext.properties import ParamSum
     >>> assert is_calculator_node(ParamSum("mass")) and not is_calculator_node("mass")
     """
-    if not (_CALCULATOR_OVERRIDES or _CALCULATOR_LAYER):
-        return False
-    return bool(_calculator_hook("is_node")(value))
+    recognize = _CALCULATOR_OVERRIDES.get("is_node", _CALCULATOR_LAYER.get("is_node"))
+    return bool(recognize(value)) if recognize is not None else False
 
 
 def encode_calculator_payload(
@@ -338,6 +342,7 @@ def register_node_factory(kind: str, factory: Callable[..., Any]) -> None:
     """
     # An explicit replacement must survive a later import of a sibling
     # constructor in the shipped module. Keep it separate from those defaults.
+    _assembly.require_explicit_registration("node factory overrides")
     _FACTORY_OVERRIDES[kind] = factory
 
 

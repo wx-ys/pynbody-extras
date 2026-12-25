@@ -1,0 +1,21 @@
+{
+  "id": "TASK-0026",
+  "type": "task",
+  "status": "review",
+  "title_en": "Isolate scientific inputs and retire obsolete readers",
+  "title_zh": "隔离科学计算输入并移除过时的读取路径",
+  "owner": "",
+  "issue": null,
+  "created": "2026-12-25",
+  "updated": "2026-12-25",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": [
+    "TASK-0025"
+  ],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

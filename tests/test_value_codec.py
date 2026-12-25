@@ -64,7 +64,6 @@ def test_none_and_tuple_keys_do_not_collapse_into_string_keys():
     ("encoded_key", "expected"),
     [
         ({"kind": "NoneType", "text": "None"}, None),
-        ({"kind": "none", "text": "None"}, None),
         ({"kind": "tuple", "text": "(1, 'star', (None, False))"}, (1, "star", (None, False))),
         ({"kind": "tuple", "text": "('a,b',)"}, ("a,b",)),
     ],
@@ -151,11 +150,39 @@ def test_invalid_object_array_shape_or_element_count_is_rejected(shape, items):
         ValueCodec().decode({"__kind": "array_objects_v2", "shape": shape, "items": items})
 
 
-def test_legacy_object_array_tag_remains_readable():
-    restored = ValueCodec().decode({"__kind": "array_objects", "items": [{"__kind": "int", "value": 3}]})
-    assert restored.shape == (1,)
-    assert restored.dtype == object
-    assert restored.tolist() == [3]
+@pytest.mark.parametrize("portable_only", [False, True])
+def test_old_object_array_tag_is_rejected(portable_only):
+    with pytest.raises(ValueError, match="unknown encoded value kind"):
+        ValueCodec(portable_only=portable_only).decode({"__kind": "array_objects", "items": []})
+
+
+@pytest.mark.parametrize("portable_only", [False, True])
+@pytest.mark.parametrize("key", [b"a", (np.int64(3),), np.int64(2), float("nan")])
+def test_dictionary_keys_must_be_reversible(portable_only, key):
+    with pytest.raises(ValueError, match="dictionary key"):
+        ValueCodec(portable_only=portable_only).encode({key: 3, str(key): 4})
+
+
+@pytest.mark.parametrize("portable_only", [False, True])
+@pytest.mark.parametrize("key", [
+    {}, {"kind": "none", "text": "None"}, {"kind": "bytes", "text": "stars"},
+    {"kind": "NoneType", "text": "x"}, {"kind": "int", "text": "01"},
+    {"kind": "str", "text": 1}, {"kind": "bool", "text": "not true"}, {"kind": "float", "text": "nan"},
+])
+def test_invalid_key_declaration_is_rejected(portable_only, key):
+    with pytest.raises(ValueError, match="dictionary key"):
+        ValueCodec(portable_only=portable_only).decode({"__kind": "dict", "items": [[key, {"__kind": "none"}]]})
+
+
+@pytest.mark.parametrize("portable_only", [False, True])
+@pytest.mark.parametrize("kind,text", [("int", "1"), ("bool", "True"), ("float", "1.0")])
+def test_decoding_rejects_colliding_dictionary_keys(portable_only, kind, text):
+    items = [
+        [{"kind": "int", "text": "1"}, {"__kind": "int", "value": 3}],
+        [{"kind": kind, "text": text}, {"__kind": "int", "value": 4}],
+    ]
+    with pytest.raises(ValueError, match="duplicate dictionary key"):
+        ValueCodec(portable_only=portable_only).decode({"__kind": "dict", "items": items})
 
 
 STRUCTURED_DTYPES = [

@@ -8,17 +8,14 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from pynbodyext.calculate import Observation
-from pynbodyext.imaging.image import ImageData, RGBImage
+from pynbodyext.calculate.store.measurements import Measurement
 from pynbodyext.imaging.registration import check_edges, factor
 from pynbodyext.plot.panels import PanelGrid as ImageGrid, Partition
 from pynbodyext.plot.panels.layout import _draw_selected, _PanelFactory, select_fields
 from pynbodyext.plot.panels.partition import _partition_selected
 from pynbodyext.util.camera import Camera
 
-from .diagnostics import RayProfile, ray_profile
 from .layers import Panel, definition, detector_images
-from .tiles import TileWindow
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -26,11 +23,33 @@ if TYPE_CHECKING:
     from matplotlib.axes import Axes
     from numpy.typing import ArrayLike
 
+    from pynbodyext.calculate import Observation
+    from pynbodyext.imaging.image import ImageData, RGBImage
     from pynbodyext.plot.panels.regions import Template
     from pynbodyext.plot.panels.scales import Style
 
+    from .diagnostics import RayProfile
+    from .tiles import TileWindow
 
-_Maps = Observation | TileWindow | Mapping[str, ImageData | RGBImage]
+    _Maps = Observation | TileWindow | Mapping[str, ImageData | RGBImage]
+
+
+def _tile(source: _Maps) -> TileWindow | None:
+    """Ordinary image mappings and observations never need the tile reader."""
+    if isinstance(source, Mapping):
+        return None
+    from .tiles import TileWindow
+
+    return source if isinstance(source, TileWindow) else None
+
+
+def _observation(source: _Maps) -> Observation | None:
+    """Only a typed measurement can carry an observation recipe."""
+    if not isinstance(source, Measurement):
+        return None
+    from pynbodyext.calculate import Observation
+
+    return source if isinstance(source, Observation) else None
 
 
 def _window_edges(window: TileWindow) -> tuple[np.ndarray, np.ndarray]:
@@ -47,14 +66,21 @@ def _maps(
     source: _Maps, fields: Sequence[str] | Mapping[str, str] | None, camera: Camera | None
 ) -> tuple[Mapping[str, ImageData | RGBImage], dict[str, str], _PanelFactory[Panel]]:
     images: Mapping[str, ImageData | RGBImage]
-    if isinstance(source, (Observation, TileWindow)):
-        registered = Camera.from_dict(source.camera) if isinstance(source, Observation) else source.camera
+    observation = _observation(source)
+    window = _tile(source)
+    recorded = observation if observation is not None else window
+    if recorded is not None:
+        if observation is not None:
+            registered = Camera.from_dict(observation.camera)
+        else:
+            assert window is not None
+            registered = window.camera
         if camera is not None and camera.to_dict() != registered.to_dict():
             raise ValueError("The requested camera differs from the recorded observation camera.")
         camera = registered
-        images = detector_images(source)
-        if fields is None and source.images:
-            fields = tuple(source.images)
+        images = detector_images(recorded)
+        if fields is None and recorded.images:
+            fields = tuple(recorded.images)
     elif isinstance(source, Mapping):
         images = dict(source)
     else:
@@ -63,10 +89,10 @@ def _maps(
     names = dict.fromkeys(selected.values())
     if camera is not None:
         x, y = camera.edges
-        edges = _window_edges(source) if isinstance(source, TileWindow) else (x, y)
+        edges = _window_edges(window) if window is not None else (x, y)
         for name in names:
             check_edges(images[name], edges, (x.units, y.units))
-    definitions = {name: definition(source, name) for name in names} if isinstance(source, Observation) else {}
+    definitions = {name: definition(observation, name) for name in names} if observation is not None else {}
 
     def panel(
         ax: Any, artist: Any, image: ImageData | RGBImage, field: str, layers: Mapping[str, ImageData | RGBImage]
@@ -316,6 +342,8 @@ class RayLink:
         return pixel if window is None else window.pixel(*pixel)
 
     def _trace(self, pixel: tuple[int, int]) -> RayProfile:
+        from .diagnostics import ray_profile
+
         return ray_profile(self._source, self._camera, pixel=self._global(pixel), fields=(self._field,))
 
     def _update(self, pixel: tuple[int, int], profile: RayProfile) -> None:
@@ -460,4 +488,4 @@ def panels(
         units=units,
         colorbar=colorbar,
     )
-    return PanelGrid(figure, drawn, bars, source if isinstance(source, TileWindow) else None)
+    return PanelGrid(figure, drawn, bars, _tile(source))

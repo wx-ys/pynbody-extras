@@ -47,13 +47,11 @@ from .models import (
     ResultAlias,
     ResultSummary,
     SaveOperation,
-    StudyDefinitionRow,
-    StudyName,
 )
 from .objects import Input
 from .particle_cache import ParticleCache, isolated_root
 from .study import Studies, Study
-from .visualization import VisualizationDiscovery, summarize
+from .visualization import VisualizationDiscovery, summarize, visual_outputs
 
 if TYPE_CHECKING:
     from pynbodyext.calculate.store.base import _VerifiedRecord
@@ -64,6 +62,8 @@ if TYPE_CHECKING:
 
 
 def encode_input(value: SavedInput, *, selection_id: int | None = None) -> str:
+    if (value.indices is None) != (selection_id is None):
+        raise ValueError("particle selection requires an exact index block")
     data = asdict(value if selection_id is None else replace(value, indices=None))
     if selection_id is not None:
         data["indices_selection_id"] = selection_id
@@ -74,9 +74,11 @@ def decode_input(text: str, session: Any) -> tuple[SavedInput, Selection | None]
     """Keep the referenced block so replay validates the exact row it consumed."""
     value = json.loads(text)
     selection = None
+    if value["indices"] is not None:
+        raise ValueError("particle selection requires an exact index block")
     if "indices_selection_id" in value:
         selection_id = value.pop("indices_selection_id")
-        if type(selection_id) is not int or value["indices"] is not None:
+        if type(selection_id) is not int:
             raise ValueError("invalid index block in particle selection description")
         selection = session.get(Selection, selection_id)
         if selection is None:
@@ -84,23 +86,22 @@ def decode_input(text: str, session: Any) -> tuple[SavedInput, Selection | None]
         spec = json.loads(selection.definition_json)
         if not isinstance(spec, dict) or spec.get("kind") != "indices" or not isinstance(spec.get("indices"), list):
             raise ValueError("particle selection requires an exact index block")
-        value["indices"] = spec["indices"]
+        value["indices"] = tuple(spec["indices"])
     for key in ("signature", "root_signature", "unit_basis"):
         value[key] = tuple(value[key])
-    if value["indices"] is not None:
-        value["indices"] = tuple(value["indices"])
     return SavedInput(**value), selection
 
 
-def _value_summary(value: Any, signature: CalculatorSignature) -> dict[str, Any]:
-    summary: dict[str, Any] = {"type": type(value).__name__, **summarize(value, signature)}
+def _value_summary(result: Any, signature: CalculatorSignature) -> dict[str, Any]:
+    value = result.value
+    summary: dict[str, Any] = {"type": type(value).__name__, **summarize(value, signature, result._save_methods)}
     if "viz" not in summary:
         summary["shape"] = list(getattr(value, "shape_bins", getattr(value, "shape", ())))
         summary["units"] = str(getattr(value, "units", ""))
     return summary
 
 
-def _record_summary(summary: dict[str, Any], record: ResultRecord) -> str:
+def _record_summary(summary: dict[str, Any], record: ResultRecord, codec: ValueCodec) -> str:
     summary.update(saved_at=record.created_at, calculator=record.pretty_key)
     array = summary.pop("_array", None)
     if array is not None or "viz" in summary or "viz_outputs" in summary:
@@ -108,13 +109,10 @@ def _record_summary(summary: dict[str, Any], record: ResultRecord) -> str:
         if array is not None and () in files:
             summary["viz"] = {"kind": "array", "output": [], **array}
             summary["units"] = array["units"] or ""
-        products = [summary["viz"]] if "viz" in summary else summary.get("viz_outputs", ())
-        for product in products:
+        for product in visual_outputs(summary):
             if encoded := files.get(tuple(product["output"])):
                 product.update(storage="hdf5", external=encoded["descriptor"])
-    from pynbodyext.calculate.bins.archive import bin_summaries
-
-    if grids := bin_summaries(record.value):
+    if grids := codec.bin_summaries(record.value):
         summary["grids"] = grids
     return json.dumps(summary)
 
@@ -135,7 +133,7 @@ class _TrackedStore(SQLAlchemyResultStore):
                 if op is None:
                     raise ValueError("missing save operation")
                 op.ref_json = record.ref.to_json()
-                op.summary_json = _record_summary(json.loads(op.summary_json), record)
+                op.summary_json = _record_summary(json.loads(op.summary_json), record, self.codec)
         try:
             return super()._put(record)
         except Exception as exc:
@@ -223,10 +221,21 @@ class Database:
                 self._engine, allow_path_inputs=True, loaders={"default": pynbody.load}, create=False
             )
             self._store = _TrackedStore(self._engine, self._repo.session, codec=codec)
-            if not read_only:
-                with self._engine.begin() as connection:
+            schemas = (OrmBase.metadata, Base.metadata, self._store.metadata)
+            with self._engine.begin() as connection:
+                tables = set(inspect(connection).get_table_names())
+                required = {name for schema in schemas for name in schema.tables}
+                missing = required - tables
+                # A complete standalone ORM or result store may be attached to a new Database.
+                existing = not tables.isdisjoint(Base.metadata.tables)
+                partial = any(
+                    not tables.isdisjoint(schema.tables) and not missing.isdisjoint(schema.tables) for schema in schemas
+                )
+                if missing and (read_only or existing or partial):
+                    raise RuntimeError(f"incomplete database schema, missing tables: {', '.join(sorted(missing))}")
+                if not read_only:
                     self._backend.prepare_database(connection, journal_mode)
-                    self._backend.create_tables(connection, OrmBase.metadata, Base.metadata, self._store.metadata)
+                    self._backend.create_tables(connection, *schemas)
                     namespace = select(DatabaseNamespace.id).where(DatabaseNamespace.id == 1)
                     if connection.scalar(namespace) is None:
                         connection.execute(
@@ -300,8 +309,6 @@ class Database:
     def database_id(self) -> str:
         """Persistent namespace shared by byte-for-byte copies of this database."""
         self._check()
-        if not inspect(self._engine).has_table(DatabaseNamespace.__tablename__):
-            raise RuntimeError("database schema lacks Study metadata; initialize with a writable Database")
         with self._repo.session() as session:
             namespace = session.get(DatabaseNamespace, 1)
             if namespace is None:
@@ -311,14 +318,7 @@ class Database:
     @property
     def studies(self) -> Studies:
         """Browse saved Study definitions."""
-        return Studies(self, self._study_namespace())
-
-    def _study_namespace(self) -> str:
-        namespace = self.database_id
-        schema = inspect(self._engine)
-        if not all(schema.has_table(model.__tablename__) for model in (StudyDefinitionRow, StudyName)):
-            raise RuntimeError("database schema lacks Study definitions; initialize with a writable Database")
-        return namespace
+        return Studies(self, self.database_id)
 
     def study(self, *, objects: Any, calculations: Any) -> Study:
         """Freeze an ordered grid of exact registered inputs and calculators."""
@@ -630,14 +630,6 @@ class Database:
             root_desc = self._description_in(session, data.parent_id)
             if root_desc.root_count != desc.root_count or root_desc.signature != desc.root_signature:
                 raise ValueError("selection root description conflicts with view")
-            if selection is None:
-                # Older descriptions stored inline indices without a Selection ID.
-                spec = SelectionSpec.indices(list(desc.indices))
-                key = descriptor_key(
-                    data.parent_id, desc.root_count, spec,
-                    view_signature=desc.signature if parsed.kind == "halo" else None,
-                )
-                selection = session.scalar(select(Selection).where(Selection.descriptor_key == key))
             if (
                 selection is None
                 or selection.view_input_id != data.id
@@ -702,7 +694,7 @@ class Database:
                     run_id=_run_id,
                     reused=False,
                     completed=False,
-                    summary_json=json.dumps(_value_summary(result.value, signature)),
+                    summary_json=json.dumps(_value_summary(result, signature)),
                 )
             )
             session.flush()
@@ -831,16 +823,32 @@ class Database:
         scoped = isinstance(ref, SavedResultRef)
         ref = self._owned_ref(ref)
         verified = self._store._require_ref(ref)
+        ref = verified.record.ref  # A request for the current pointer now has a pinned version.
         result = verified.to_result(self._store.codec, rebuild_calculator=not scoped)
         with self._repo.session() as session:
-            data = session.scalar(
-                select(DataObject).where(DataObject.identity_key == sim_identity_key(ref.sim_signature))
-            )
-        if data is None:
-            raise KeyError("receipt input is not registered in this database")
+            row = session.execute(
+                select(DataObject.id, ResultSummary)
+                .outerjoin(ResultSummary, ResultSummary.version_id == ref.version_id)
+                .where(DataObject.identity_key == sim_identity_key(ref.sim_signature))
+            ).one_or_none()
+            if row is None:
+                raise KeyError("receipt input is not registered in this database")
+            input_id, summary = row
+            if summary is not None:
+                if (
+                    summary.input_id != input_id
+                    or summary.calculator_hash != verified.signature.hash
+                    or RecordRef.from_json(summary.ref_json) != ref
+                ):
+                    raise ValueError("saved result summary conflicts with its receipt")
+                result._save_methods = {
+                    tuple(meta["output"]): meta["method"]
+                    for meta in visual_outputs(json.loads(summary.summary_json))
+                    if "method" in meta
+                }
         if result.provenance is None or result.provenance.calculator_signature_text is None:
             raise ValueError("stored result has no calculator description")
-        return self._attach(result, self._description(data.id), verified.signature)
+        return self._attach(result, self._description(input_id), verified.signature)
 
     def describe(self, ref: RecordRef | SavedResultRef) -> dict[str, Any]:
         """Read one version's metadata, including grid axes and field units, without its payload."""
@@ -1016,7 +1024,9 @@ class Database:
 
         # A live halo can be racing another first registration. Resolve the
         # direct caller's binding before beginning its invocation as usual.
-        summary = _record_summary(_value_summary(hit.value, signature), record) if record is not None else None
+        summary = (
+            _record_summary(_value_summary(hit, signature), record, self.codec) if record is not None else None
+        )
         bound = None
         if isinstance(source, Halo) and invocation is None:
             bound = self._record_input(desc)

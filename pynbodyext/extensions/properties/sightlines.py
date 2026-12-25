@@ -7,17 +7,19 @@ from pynbody import units
 from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
-from pynbodyext.calculate.bins._spectra import _SPEED, _line_widths, _spectral_sum, _velocity_edges
 from pynbodyext.calculate.nodes._sequences import _resolve_sequence, freeze_axis
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.extensions._shared.magnetism import _GAUSS, _vector
 from pynbodyext.extensions._shared.species import check_gas_input
-from pynbodyext.kernels.gas import _nuclei
+from pynbodyext.kernels.spectra import _spectral_sum
+from pynbodyext.util._gas_inputs import _nuclei
 from pynbodyext.util._particle_fields import gas_scalar, gas_volume
 from pynbodyext.util._sph_chords import sph_chords
 from pynbodyext.util.arrays import scalar_in_units as _scalar
+
+from ._spectra import _SPEED, _line_widths, _velocity_edges
 
 __all__ = ["Sightline"]
 
@@ -191,7 +193,16 @@ class Sightline(PropertyBase[dict[str, Any]]):
                 number = gas_scalar(sim, params.number_field, "cm^-3")[index]
                 column = number * np.asarray(result["path_length"]) * _PC_CM
             else:
-                column = _nuclei(sim, params)[index] * kernel
+                column = (
+                    _nuclei(
+                        sim,
+                        number_field=params.number_field,
+                        element_field=params.element_field,
+                        atomic_mass=params.atomic_mass,
+                        ion_fraction_field=params.ion_fraction_field,
+                    )[index]
+                    * kernel
+                )
             if not np.isfinite(column.sum()):
                 raise ValueError("Column density must be finite.")
             result["particle_column"] = SimArray(column, "cm^-2")

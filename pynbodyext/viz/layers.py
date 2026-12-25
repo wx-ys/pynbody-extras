@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING, Any, Self
 
 import numpy as np
 
-from pynbodyext.calculate import Observation
 from pynbodyext.imaging.image import ImageData
 from pynbodyext.imaging.registration import check_edges, converted_pixels, factor
 from pynbodyext.plot.image.cmaps import _resolve_cmap
@@ -18,6 +17,7 @@ from pynbodyext.util.arrays import lengths_in_kpc
 from pynbodyext.util.camera import Camera
 
 if TYPE_CHECKING:
+    from pynbodyext.calculate import Observation
     from pynbodyext.plot.panels.insets import Region
 
     from .tiles import TileWindow
@@ -137,6 +137,8 @@ class Panel(ImagePanel):
         """
         if detail is None:
             return super().inset(roi, bounds=bounds, ax=ax, indicator=indicator)
+        from pynbodyext.calculate import Observation
+
         if (
             not isinstance(detail, Observation)
             or not isinstance(self.image, ImageData)

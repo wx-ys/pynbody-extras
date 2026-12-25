@@ -48,3 +48,14 @@ _register_builtin_factory("transfer_v1", lambda data: _volume_backend().Transfer
 _register_builtin_factory("camera_path_v1", lambda data: _volume_backend().CameraPath(**data))
 _register_builtin_factory("render_frame_v1", lambda data: _frame(data, evolving=False))
 _register_builtin_factory("evolution_frame_v1", lambda data: _frame(data, evolving=True))
+
+
+def _restore_multiband(pairs: tuple[tuple[str, Any], ...]) -> Any:
+    # Store ordered pairs because the portable dict codec sorts keys.
+    bands = dict(pairs)
+    if len(bands) != len(pairs):
+        raise ValueError("Cannot restore duplicate band names.")
+    return _volume_backend().MultibandImage(bands)
+
+
+_register_builtin_factory("multiband_v1", _restore_multiband)

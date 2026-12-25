@@ -11,13 +11,13 @@ from typing import Any, Literal
 import numpy as np
 from pynbody.array import SimArray
 
-from pynbodyext.calculate.bins._weighted_quantiles import grouped_percentiles
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.filters.filt import Annulus, BandPass, ValueLike
+from pynbodyext.kernels.weighted_quantiles import grouped_percentiles
 from pynbodyext.util.arrays import has_negative_weight
 
-__all__ = ["ParamSum", "ParamContain", "VolumeDensity", "SurfaceDensity", "RadiusAtSurfaceDensity"]
+__all__ = ["ParamContain", "VolumeDensity", "SurfaceDensity", "RadiusAtSurfaceDensity"]
 
 
 def _normalize_frac(frac: Any) -> tuple[np.ndarray, bool]:
@@ -142,47 +142,6 @@ class ParamContain(PropertyBase[SimArray]):
         if hasattr(sim, "ancestor"):
             contained.sim = sim.ancestor
         return contained
-
-
-@PropertyBase.dataclass
-class ParamSum(PropertyBase[Any]):
-    """Sum a field across the current particle selection.
-
-    Parameters
-    ----------
-    parameter : str
-        Field name to sum.
-
-    Returns
-    -------
-    scalar
-        ``.run(sim).value`` returns the scalar total in the input field units.
-
-    See Also
-    --------
-    ParamContain : Find a cumulative fraction instead.
-
-    Notes
-    -----
-    Apply the array sum over all axes. A vector field also loses its component
-    axis. A sum over an empty selection gives zero after the lifecycle warning.
-
-    Examples
-    --------
-    Let stars contain four particles of ten million solar masses each.
-
-    >>> from pynbodyext.properties import ParamSum
-    >>> mass = ParamSum("mass")(stars)
-    >>> assert float(mass.in_units("Msol")) == 4e7
-    """
-
-    signature_name = "pynbodyext.properties.ParamSum"
-
-    parameter: str
-
-    def calculate(self, sim: Any, params: Any = None) -> Any:
-        """Sum all entries of the requested field over the active particle view."""
-        return sim[params.parameter].sum()
 
 
 @PropertyBase.dataclass

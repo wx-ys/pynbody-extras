@@ -112,7 +112,8 @@ def _label_parameter(value: Any) -> Any:
 
 
 def _request(spec: BinDerivedSpec, params: dict[str, Any]) -> BinQuery[BinsArray]:
-    assert spec.signature is not None
+    if not spec.parameterized:
+        raise ValueError(f"Field {spec.name!r} does not accept a BinQuery.")
     return BinQuery(spec.name, spec.version, _overrides(spec.signature, params))
 
 
@@ -142,6 +143,7 @@ def derived(
     allow_sph: bool = False,
     raw: bool = False,
     hidden: bool = False,
+    method_parameter: str | None = None,
 ) -> Callable[[Callable[Concatenate[Any, _P], Any]], Callable[_P, BinQuery[BinsArray]]]:
     """Register a grid-aligned field and return its keyword-only query factory.
 
@@ -170,6 +172,8 @@ def derived(
         dependency view.
     hidden : bool, default False
         Hide the field from ordinary discovery.
+    method_parameter : str, optional
+        Name of the string setting identifying the measurement method in saved visual products.
 
     Returns
     -------
@@ -229,7 +233,7 @@ def derived(
         raise TypeError("Specify requires and particles as tuples of field names.")
 
     def register(fn: Callable[Concatenate[Any, _P], Any]) -> Callable[_P, BinQuery[BinsArray]]:
-        field = name or fn.__name__
+        field = fn.__name__ if name is None else name
         if not field.isidentifier() or field == "density":
             raise ValueError(f"Invalid or reserved bin field {field!r}.")
         signature = inspect.signature(fn)
@@ -241,11 +245,17 @@ def derived(
                 raise TypeError("Derived settings must be keyword-only with defaults.")
             _parameter(p.default)
         settings = signature.replace(parameters=args[1:], return_annotation=BinQuery)
+        if method_parameter is not None and (
+            method_parameter not in settings.parameters
+            or not isinstance(settings.parameters[method_parameter].default, str)
+        ):
+            raise ValueError("method_parameter must name a string setting")
         DEFAULT_REGISTRY.register_derived(
             fn,
             name=field,
             version=version,
             signature=settings,
+            method_parameter=method_parameter,
             ndim=ndim,
             axes=axes,
             coordinates=tuple(tuple(group) for group in coordinates),
@@ -253,7 +263,7 @@ def derived(
             particles=tuple(particles),
             condition=condition,
             allow_sph=allow_sph,
-            raw=raw,
+            inputs="columns" if not raw else "particles" if getattr(fn, "__bin_particle_inputs__", False) else "grid",
             hidden=hidden,
         )
         definition = DEFAULT_REGISTRY.derived.declared(field)
@@ -284,7 +294,7 @@ def _definition(key: str | BinQuery[Any]) -> BinDerivedSpec | None:
     if isinstance(key, str):
         return DEFAULT_REGISTRY.definition(key)
     spec = DEFAULT_REGISTRY.definition(key.name)
-    if spec is None or type(key.version) is not int or spec.version != key.version or spec.signature is None:
+    if spec is None or type(key.version) is not int or spec.version != key.version or not spec.parameterized:
         raise ValueError(f"Bin query {key.name!r} version {key.version} is not registered.")
     if _request(spec, dict(key.params)) != key:
         raise ValueError(f"Invalid settings for bin query {key.name!r}.")
@@ -407,7 +417,7 @@ def describe(key: Any, owner: Any = None) -> dict[str, Any]:
         "coordinates": spec.coordinates,
         "requires": spec.requires if base is None else (density_numerator(base), "measure"),
         "particles": spec.particles,
-        "defaults": {p.name: p.default for p in spec.signature.parameters.values()} if spec.signature else {},
+        "defaults": {p.name: p.default for p in spec.signature.parameters.values()},
         "available": owner is None or spec.is_available(owner),
         "allow_sph": spec.allow_sph,
     }
@@ -418,7 +428,6 @@ class BinExtensionRegistry:
 
     def __init__(self, registry: DerivedRegistry | None = None) -> None:
         self.derived = registry or DerivedRegistry()
-        self._derived_specs = self.derived._specs
 
     def register_transform(
         self, name: str, func: Callable[[np.ndarray], np.ndarray], *, overwrite: bool = False
@@ -457,6 +466,21 @@ def _query_literal(value: Any) -> Any:
     if value is None or type(value) in (int, float, bool, str):
         return value
     raise ValueError("Malformed query in bin recipe.")
+
+
+def query_method(init: dict[str, Any]) -> str | None:
+    """Read a declared method from a bound query without activating any providers."""
+    key = _query_literal(init.get("key"))
+    if not isinstance(key, tuple) or len(key) != 5 or key[0] != _TAG or not isinstance(key[1], str):
+        return None
+    try:
+        spec = DEFAULT_REGISTRY.derived.declared(key[1])
+    except KeyError:
+        return None
+    parameter = spec.method_parameter
+    if parameter is None or not same_key(spec.version, key[2]):
+        return None
+    return str(dict(key[3]).get(parameter, spec.signature.parameters[parameter].default))
 
 
 def validate_query_init(init: dict[str, Any]) -> None:

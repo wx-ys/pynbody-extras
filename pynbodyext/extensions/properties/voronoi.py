@@ -75,6 +75,10 @@ class VoronoiMeasurement(PropertyBase[VoronoiData]):
 
     signature_name = "pynbodyext.properties.VoronoiMeasurement"
 
+    @staticmethod
+    def _source_method(init: dict[str, Any]) -> str:
+        return "voronoi"
+
     fields: Sequence[str] = ("rho",)
     boxsize: Any = Param.static(default=None, kw_only=True)
 

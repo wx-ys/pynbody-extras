@@ -23,7 +23,7 @@ def test_jackknife_reuses_the_pairs_of_a_single_query(monkeypatch):
     flags = rng.random(len(x)) > 0.5
     counts = []
     bin_calls = []
-    assign = clustering.BinAxis.assign
+    assign = clustering.SampleAxis.assign
     bincount = np.bincount
 
     def record(axis, distances):
@@ -34,7 +34,7 @@ def test_jackknife_reuses_the_pairs_of_a_single_query(monkeypatch):
         bin_calls.append(1)
         return bincount(*args, **kwargs)
 
-    monkeypatch.setattr(clustering.BinAxis, "assign", record)
+    monkeypatch.setattr(clustering.SampleAxis, "assign", record)
     monkeypatch.setattr(np, "bincount", track)
     result = clustering.neighbour_red_fraction(x, flags, [0, 0.2, 0.5], boxsize=1, divisions=4)
     assert result.jackknife.shape == (64, 2)

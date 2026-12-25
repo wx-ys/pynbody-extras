@@ -28,7 +28,6 @@ which is what lets the simple style guarantee sanitizer-safe output.
 
 from __future__ import annotations
 
-import warnings
 from collections.abc import Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -83,9 +82,6 @@ HTML_STYLE = card_style()
 # ---------------------------------------------------------------------------
 
 DEFAULT_REPR_STYLE = "rich"
-#: Retired style names, mapped to the style that replaced them.
-_STYLE_ALIASES: dict[str, str] = {"github": "simple", "plain": "simple"}
-
 #: The session-wide style, set by :func:`set_repr_style`.  A module global rather
 #: than a context variable: IPython may run each cell in a copied context, so a
 #: context variable set in one cell would not reach the next.
@@ -95,14 +91,6 @@ _STYLE_OVERRIDE: ContextVar[str | None] = ContextVar("pynbodyext_repr_style", de
 
 
 def _canonical_style(style: str) -> str:
-    if style in _STYLE_ALIASES:
-        replacement = _STYLE_ALIASES[style]
-        warnings.warn(
-            f"repr style {style!r} was merged into {replacement!r}; use {replacement!r} instead",
-            DeprecationWarning,
-            stacklevel=3,
-        )
-        return replacement
     if style not in _RENDERERS:
         raise ValueError(f"unknown repr style {style!r}; expected one of {tuple(_RENDERERS)}")
     return style
@@ -147,9 +135,6 @@ def set_repr_style(style: str) -> None:
           details, badges, metric grids, embedded CSS).
         - ``"simple"``: GitHub-sanitizer-safe HTML (tables, ``<pre>``, ``<code>``,
           headings; no attributes), so notebooks pushed to GitHub render cleanly.
-
-        The retired names ``"github"`` and ``"plain"`` still work for now and mean
-        ``"simple"``, with a :class:`DeprecationWarning`.
 
     Notes
     -----
@@ -896,11 +881,6 @@ def register_repr_style(name: str, renderer: CardRenderer) -> None:
     renderer : CardRenderer
         Object with a card method that renders a Card to HTML.
 
-    Raises
-    ------
-    ValueError
-        If the key is a retired style alias.
-
     See Also
     --------
     repr_styles : Inspect available names before registering a key.
@@ -908,8 +888,7 @@ def register_repr_style(name: str, renderer: CardRenderer) -> None:
     Notes
     -----
     Registration changes the process-wide renderer lookup for subsequent displays. An
-    existing style can acquire a new renderer while retaining its name. Retired aliases
-    cannot be used as registry keys.
+    existing style can acquire a new renderer while retaining its name.
 
     Examples
     --------
@@ -920,8 +899,6 @@ def register_repr_style(name: str, renderer: CardRenderer) -> None:
     >>> card = Card("Input")
     >>> assert card.html("example_plain") == card.html("simple")
     """
-    if name in _STYLE_ALIASES:
-        raise ValueError(f"{name!r} is a retired style name and cannot be registered")
     _RENDERERS[name] = renderer
 
 

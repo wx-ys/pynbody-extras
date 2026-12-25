@@ -15,7 +15,6 @@ _ADAPTERS = {
     "value.projection_image": "images",
     "value.as_profile": "profiles",
     "value.bin_columns": "archive",
-    "value.as_volume": "volumes",
     "value.volume_plan": "volumes",
     "value.voronoi_project": "volumes",
     "value.voronoi_resample": "volumes",
@@ -27,7 +26,7 @@ _BIN_FACTORIES = {
     "encode_field": "archive",
     "saved_bins": "archive",
     "image_v1": "_visual_values",
-    "multiband_v1": "volumes",
+    "multiband_v1": "_visual_values",
     "volume_type": "volumes",
     **dict.fromkeys(
         ("camera_v1", "view_v1", "transfer_v1", "camera_path_v1", "render_frame_v1", "evolution_frame_v1"),

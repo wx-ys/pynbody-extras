@@ -9,7 +9,6 @@ import re
 _POSTS = {
     "value.as_image": "Convert a measured two-dimensional field into an image in detector row and column order.",
     "value.as_profile": "Extract selected columns from a one-dimensional grid as a detached profile.",
-    "value.as_volume": "Recover a Cartesian volume from a measured three-dimensional field in a legacy recipe.",
     "value.bin_columns": "Bind versioned column requests for evaluation in the source grid's frame.",
     "value.observation_image": "Select a named scalar image or linear band from a measured observation.",
     "value.observe": "Apply a saved camera and output configuration to a volume to produce an observation.",

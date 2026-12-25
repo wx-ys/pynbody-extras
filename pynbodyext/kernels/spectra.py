@@ -1,59 +1,20 @@
-"""Channel integration for particle projections and finite sightlines."""
+"""Integrate spectral channels on explicit velocity and weight arrays."""
 
 from collections.abc import Callable
-from typing import Any
 
 import numpy as np
-from pynbody import units
-from pynbody.snapshot import SimSnap
 from scipy.special import ndtr
 
-from pynbodyext.calculate.bins.axes import BinAxis
-from pynbodyext.util._particle_fields import gas_scalar
-from pynbodyext.util.arrays import increasing_edges as _boundaries, scalar_in_units as _scalar
-
-_SPEED = "km s^-1"
-
-
-def _velocity_edges(values: Any) -> np.ndarray:
-    edges = _boundaries(values, "velocity_edges")
-    if len(edges) < 2:
-        raise ValueError("Supply at least two velocity_edges.")
-    return edges
-
-
-def _line_widths(sim: SimSnap, params: Any, thermal: bool) -> np.ndarray:
-    sigma = _scalar(params.instrumental_sigma, _SPEED, "instrumental_sigma")
-    if sigma < 0:
-        raise ValueError("instrumental_sigma must be nonnegative.")
-    if not thermal:
-        return np.broadcast_to(sigma, (len(sim),))
-    mass = _scalar(params.atomic_mass, "g", "atomic_mass")
-    if mass <= 0:
-        raise ValueError("atomic_mass must be positive.")
-    temperature = gas_scalar(sim, params.temperature_field, "K", readonly=True)
-    thermal_variance = units.k.in_units("g km^2 s^-2 K^-1") * temperature / mass
-    if not np.isfinite(thermal_variance).all():
-        raise ValueError("Thermal variances must be finite.")
-    return np.hypot(sigma, np.sqrt(thermal_variance))
+from pynbodyext.kernels.intervals import SampleAxis
 
 
 def _native_broadener() -> Callable[..., np.ndarray] | None:
-    """Older binaries and source-only installations retain the SciPy path."""
+    """Use the column kernel when the native implementation is available."""
     try:
         from pynbodyext import _native
     except ImportError:
         return None
-    if hasattr(_native, "ppv_broaden_columns"):
-        return _native.ppv_broaden_columns
-    legacy = getattr(_native, "ppv_broaden", None)
-    if legacy is None:
-        return None
-
-    def promote(edges: np.ndarray, v: np.ndarray, sigma: np.ndarray, w: np.ndarray, *args: Any) -> np.ndarray:
-        return legacy(edges, np.asarray(v, dtype=float), sigma, np.asarray(w, dtype=float), *args)
-
-    return promote
+    return getattr(_native, "ppv_broaden_columns", None)
 
 
 def _spectral_sum(
@@ -77,7 +38,7 @@ def _spectral_sum(
 def _spectral_sum_python(
     edges: np.ndarray, velocity: np.ndarray, sigma: np.ndarray, weights: np.ndarray, pixels: np.ndarray, size: int
 ) -> np.ndarray:
-    axis = BinAxis("velocity", "velocity", edges[:-1], edges[1:])
+    axis = SampleAxis(edges)
     out = np.zeros((size, axis.nbins))
     inside_grid = pixels >= 0
     sharp = np.flatnonzero(inside_grid & (sigma == 0))

@@ -30,11 +30,16 @@ def test_grid_uses_one_model_and_retains_direct_query_methods():
         {"_axes", "_bin_data", "_bin_indptr", "_particle_bin", "_valid_mask", "_calculator", "_scope_signature"}
     )
     service = child._query_service
-    direct = service.compute_query("count", scope="particles")
+    direct = service.compute_query("count")
     np.testing.assert_array_equal(direct, child["count"])
     np.testing.assert_array_equal(service.wrap([1, 1], name="example"), direct)
     assert service.weight_cache_token("mass") == "mass"
     assert service.callable_cache_token(len) != service.callable_cache_token(sum)
+
+
+def test_manual_callbacks_use_the_standard_registry_only():
+    assert "derived_property" not in vars(BinNDResult)
+    assert not hasattr(BinNDResult._extensions, "_derived_specs")
 
 
 def test_default_registry_matches_dispatch_and_isolated_registry_does_not_leak():
@@ -54,6 +59,7 @@ def test_default_registry_matches_dispatch_and_isolated_registry_does_not_leak()
 @pytest.fixture
 def extension_registry(monkeypatch):
     registry = DEFAULT_REGISTRY
+    registry.derived_keys()  # Snapshot only after the shipped declarations are committed.
     monkeypatch.setitem(registry.derived._specs, BinNDResult, registry.derived._specs[BinNDResult].copy())
     monkeypatch.setattr(registry.stat, "_classes", registry.stat._classes.copy())
     monkeypatch.setattr(registry.pipeline, "_transforms", registry.pipeline._transforms.copy())
@@ -63,7 +69,7 @@ def extension_registry(monkeypatch):
 
 @pytest.mark.parametrize("key", ["mass.mean", "mass.abs.p12.5@mass", "mass.MED", "density", "count.sum.density"])
 @pytest.mark.parametrize("overwrite", [False, True])
-def test_legacy_registration_cannot_claim_a_query(extension_registry, key, overwrite):
+def test_manual_registration_cannot_claim_a_query(extension_registry, key, overwrite):
     axis = Bin1D("rxy", edges=[0, 1, 2])
     plan = axis.with_active([key])
     grid = plan(particles())
@@ -95,15 +101,17 @@ def test_subclass_cannot_publish_a_different_builtin_as_density(extension_regist
     assert Sub not in extension_registry.derived._specs
 
 
-def test_restored_local_registry_keeps_dotted_name_guards():
+def test_restored_local_registry_only_accepts_identifiers():
     from pynbodyext.calculate.bins.statistics import StatRegistry
 
     registry = BinsRegistry(stat=StatRegistry([Mean]))
-    registry.register_derived("mass.probe.mean")(np.abs)
+    registry.register_derived("local_column", version=0)(np.abs)
     restored = pickle.loads(pickle.dumps(registry))
+    assert restored.derived_keys() == ["local_column"]
     with pytest.raises(ValueError, match="mass.probe.mean"):
-        restored.pipeline.register("probe", np.abs)
-    assert not restored.pipeline.known("probe")
+        restored.register_derived("mass.probe.mean")(np.abs)
+    restored.pipeline.register("probe", np.abs)
+    assert restored.pipeline.known("probe")
 
 
 def test_statistic_alias_cannot_replace_density_numerator(extension_registry):
@@ -120,59 +128,21 @@ def test_statistic_alias_cannot_replace_density_numerator(extension_registry):
     assert extension_registry.pipeline.parse("mass.sum") is not None
 
 
-@pytest.mark.parametrize("kind", ["transform", "statistic", "alias"])
-def test_later_pipeline_registration_cannot_capture_a_legacy_name(extension_registry, kind):
-    from pynbodyext.calculate import statistic
-
-    token = "probe_reserved"
-    key = f"mass.{token}.mean@w.density" if kind == "transform" else f"mass.abs.{token}"
-
-    @BinNDResult.derived(key)
-    def legacy(grid):
+@pytest.mark.parametrize("key", ["mass.probe.mean@w.density", "mass.abs.probe", "extra.column", "bad name", ""])
+@pytest.mark.parametrize("overwrite", [False, True])
+def test_non_identifier_columns_are_rejected_before_pipeline_registration(extension_registry, key, overwrite):
+    def custom(grid):
         return 2 * grid["count"]
 
-    axis = Bin1D("rxy", edges=[0, 1, 2])
-    plan = axis.with_active([key])
-    grid = plan(particles())
-    column = grid[key]
-    with pytest.raises(ValueError) as error:
-        if kind == "transform":
-            BinNDResult.register_transform(token, np.abs, overwrite=True)
-        elif kind == "statistic":
-            statistic(token, version=1)(lambda values: np.ptp(values))
-        else:
-
-            class Alias(Mean):
-                example_name = "probe_primary"
-
-                @classmethod
-                def valid(cls, key):
-                    return cls(key) if key in (token, cls.example_name) else None
-
-    assert key in str(error.value)
-    assert not extension_registry.pipeline.known(token)
-    assert token not in extension_registry.pipeline.versions
-    assert extension_registry.stat.get(token) is None
-    assert extension_registry.stat.get("probe_primary") is None
-    assert grid.query(key)[key] is column
-    np.testing.assert_array_equal(plan(particles())[key], [4, 2])
-
-
-def test_legacy_name_conflicts_follow_the_local_pipeline(extension_registry):
-    first, second = BinsRegistry(), BinsRegistry()
-    key = "mass.part.local.sum"
-    first.register_derived(key)(lambda grid: grid["count"])
-    first.pipeline.register("part", np.abs)
-    second.pipeline.register("part", np.abs)
-    second.pipeline.register("local", np.abs)
-    with pytest.raises(ValueError, match="mass.part.local.sum"):
-        first.pipeline.register("local", np.abs)
-    with pytest.raises(ValueError, match="mass.part.local.sum"):
-        second.register_derived(key)(lambda grid: grid["count"])
-    assert first.derived_keys() == [key]
-    assert second.derived_keys() == []
+    local = BinsRegistry()
+    for register in (BinNDResult.derived, local.register_derived):
+        with pytest.raises(ValueError, match="identifier"):
+            register(key, overwrite=overwrite)(custom)
+    assert not local.derived_keys()
     assert extension_registry.definition(key) is None
-    assert not extension_registry.pipeline.known("local")
+    local.pipeline.register("probe", np.abs)
+    assert local.pipeline.known("probe")
+    assert not extension_registry.pipeline.known("probe")
 
 
 def test_statistic_matcher_cannot_claim_density(extension_registry):
@@ -204,6 +174,7 @@ def test_change_measure_invalidates_indirect_and_family_queries():
 
 def test_mixed_batch_checks_an_extension_once_per_selection_and_rechecks_on_read(monkeypatch):
     registry = DEFAULT_REGISTRY.derived
+    registry.keys(BinNDResult)  # Keep shipped declarations when restoring the test registry.
     monkeypatch.setitem(registry._specs, BinNDResult, registry._specs[BinNDResult].copy())
     checks = []
     enabled = True
@@ -263,25 +234,25 @@ def test_custom_scope_can_share_a_registered_field_with_subsets(monkeypatch):
     np.testing.assert_array_equal(subset["mass.sum"], [1, 5])
 
 
-def test_overwriting_legacy_query_cannot_reuse_a_recipe_or_cached_array():
-    @BinNDResult.derived("legacy_override_probe")
+def test_overwriting_unversioned_query_cannot_reuse_a_recipe_or_cached_array():
+    @BinNDResult.derived("manual_override_probe")
     def first(b):
         return b["count"] * 2
 
     axis = Bin1D("rxy", edges=[0, 1, 2])
-    old = axis.with_active(["legacy_override_probe"])
+    old = axis.with_active(["manual_override_probe"])
     before = old.to_signature()
     grid = old(particles())
 
-    @BinNDResult.derived("legacy_override_probe", overwrite=True)
+    @BinNDResult.derived("manual_override_probe", overwrite=True)
     def second(b):
         return b["count"] * 3
 
-    assert before.hash != axis.with_active(["legacy_override_probe"]).to_signature().hash
+    assert before.hash != axis.with_active(["manual_override_probe"]).to_signature().hash
     assert not before.stable
-    with pytest.raises(ValueError, match="legacy_override_probe"):
+    with pytest.raises(ValueError, match="manual_override_probe"):
         old(particles())
-    np.testing.assert_array_equal(grid["legacy_override_probe"], [6, 3])
+    np.testing.assert_array_equal(grid["manual_override_probe"], [6, 3])
 
 
 def test_subclass_does_not_inherit_kernel_support():
@@ -458,3 +429,37 @@ def test_pipeline_transform_overwrite_invalidates_results_and_old_signatures():
     np.testing.assert_array_equal(grid[key], [12, 15])
     with pytest.raises(ValueError, match="probe_transform"):
         old(particles())
+
+
+def test_manual_column_alias_and_source_survive_archive(extension_registry):
+    from pynbodyext.calculate.store.codec import ValueCodec
+
+    @BinNDResult.derived("alias_mass")
+    def alias(model):
+        return model["mass.sum"]
+
+    grid = Bin1D("x", edges=[0, 1, 2])(particles())
+    assert grid["alias_mass"] is grid["mass.sum"]
+    codec = ValueCodec(portable_only=True)
+    restored = codec.decode(codec.encode(grid))
+    for key in ("mass.sum", "alias_mass"):
+        np.testing.assert_array_equal(restored[key], grid[key])
+        assert restored[key].units == grid[key].units
+        assert restored[key].field == grid[key].field
+        assert restored[key].mode == grid[key].mode
+        assert restored[key].provenance == grid[key].provenance
+
+
+@pytest.mark.parametrize("alias, canonical", [
+    ("density", "mass.sum.density"), ("mass.density", "mass.sum.density"), ("count.density", "count.sum.density")
+])
+def test_explicit_density_alias_can_be_saved_with_canonical_name(alias, canonical):
+    from pynbodyext.calculate.store.codec import ValueCodec
+
+    grid = Bin1D("x", edges=[0, 1, 2])(particles())
+    codec = ValueCodec(portable_only=True)
+    saved = codec.decode(codec.encode(grid.select(alias, canonical)))
+    for key in (alias, canonical):
+        np.testing.assert_array_equal(saved[key], grid[key])
+        assert saved[key].units == grid[key].units
+        assert saved[key].name == canonical

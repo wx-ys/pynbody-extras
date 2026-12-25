@@ -52,7 +52,7 @@ def test_exports_aliases_members_and_callable_roles():
     assert "pynbodyext.extensions.properties.generic.PatternSpeed" in exports
     assert "pynbodyext.properties.generic.PatternSpeed" not in exports
     assert exports["pynbodyext.properties.DehnenResult"]["definition"] == (
-        "pynbodyext.extensions.properties.bar_pattern_speed.DehnenResult"
+        "pynbodyext.extensions.properties._dehnen_result.DehnenResult"
     )
     assert "pynbodyext.calculate.nodes.mixins._CalculatorRunMixin.__call__" in definitions
     assert "pynbodyext.calculate.bins.result.BinNDResult.__getitem__" in definitions

@@ -31,12 +31,3 @@ def assign_labels(
     if not valid.all():
         flat[~valid] = -1
     return flat, valid
-
-
-def stable_rows(labels: np.ndarray, valid: np.ndarray, size: int) -> tuple[np.ndarray, np.ndarray]:
-    """Return counts and original row indices in stable group order, ignoring rejected rows."""
-    if valid.all():
-        return np.bincount(labels, minlength=size), np.argsort(labels, kind="stable")
-    rows = np.flatnonzero(valid)
-    accepted = labels[rows]
-    return np.bincount(accepted, minlength=size), rows[np.argsort(accepted, kind="stable")]

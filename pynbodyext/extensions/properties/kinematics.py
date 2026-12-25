@@ -5,6 +5,7 @@ from typing import Any
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate.bins._measurements._kinematics import measure
+from pynbodyext.calculate.bins._particle_inputs import particle_inputs
 from pynbodyext.calculate.bins.result import BinNDResult
 from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.nodes.properties import PropertyBase
@@ -105,5 +106,5 @@ class ProjectedKinematics(PropertyBase[dict[str, Any]]):
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
         """Project velocity moments and measure cumulative kinematics in the specified elliptical apertures."""
         radii = aperture_radii(params.apertures)
-        data = measure(sim, params.bins, params.weight_field, params.band, params.systemic_velocity)
+        data = measure(sim, particle_inputs(params.bins), params.weight_field, params.band, params.systemic_velocity)
         return project(data, radii, params.axis_ratio, params.pa_deg)

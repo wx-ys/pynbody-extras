@@ -133,7 +133,7 @@ class Observation(Measurement):
 
     @property
     def vectors(self) -> tuple[_Vector, ...]:
-        """Return the input declarations, including an empty tuple for legacy measurements."""
+        """Return the input declarations, or an empty tuple when none were specified."""
         return self.get("vectors", ())
 
     def image(self, name: str) -> ImageData:

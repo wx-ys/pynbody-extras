@@ -70,6 +70,12 @@ pairs = grid[x.queries.population(minimum=2)]
 
 - 参考[普通值操作](posts/ppv.py)或[剖面操作](profile_posts/bars.py)。用冻结的数据类声明设置，提供操作名和正整数版本。剖面声明所需列后，可以使用保存的数据，无需导入生成这些列的代码。
 - [InertiaTensor](properties/inertia.py) 负责测量，[PrincipalAxes](postprocessors/inertia.py) 独立处理测量结果，后者通过 `source=` 绑定数据源。可重放计算器应明确声明稳定的 `signature_name`。
-- 通过 `ImagePost.available()` 和 `VolumePost.available()` 分别列出操作。用 `Post.qualified()` 同时查看 `image.smooth` 和 `volume.smooth`。`Post.available()` 返回的短名称在不同类别之间可能重名。
+- 通过 `ImagePost.available()` 和 `VolumePost.available()` 分别列出操作。用 `Post.qualified()` 同时查看 `image.smooth` 和 `volume.smooth`。`Post.available()` 只给不同组之间的重名操作加组名前缀。
 
 仅发现随包发布的受信任代码。若模块导入失败或名称冲突，按报错定位源文件，修复后重启。运行中的进程不会重复扫描。已安装发行包的用户需要安装包含新文件的版本。[发布检查](AGENTS.zh-CN.md) 会重新生成静态补全和离线目录。
+
+### 选择辅助函数的归属
+
+仅本组使用的辅助函数放在组内带下划线的私有模块中。两个及以上扩展组共用的输入和参数约定放在 [_shared](_shared/)。先提取数值与单位，再进入数值内核。两类粒子测量入口通过 [ParticleInputs](../calculate/bins/_particle_inputs.py) 借用成员和几何，已存列仍由分箱适配器读取。
+
+派生字段名必须是标识符。点号留给统计查询。使用 `Post.qualified()` 或 `Post.for_family()` 区分重名操作。体数据转换使用三维字段的 `.volume`。

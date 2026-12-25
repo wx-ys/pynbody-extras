@@ -8,8 +8,8 @@ import numpy as np
 from pynbody import units
 from pynbody.array import SimArray
 
-from pynbodyext.calculate.bins.statistics import Dispersion
-from pynbodyext.kernels.gas import _band_power
+from pynbodyext.kernels.moments import grouped_dispersion
+from pynbodyext.util._gas_inputs import _band_power
 from pynbodyext.util._particle_fields import _ratio, gas_scalar, gas_volume
 
 if TYPE_CHECKING:
@@ -73,14 +73,20 @@ def measure(
     weight = measure("emission_measure", "cm^-3", "emission_weighted_temperature", w)
     data["velocity_weight"] = "emission_measure"
     if params.xray_coefficient_field is not None or params.emissivity_field is not None:
-        w = _band_power(sim, params, volume, em)[selected]
+        w = _band_power(
+            sim,
+            volume,
+            em,
+            xray_coefficient_field=params.xray_coefficient_field,
+            emissivity_field=params.emissivity_field,
+        )[selected]
         weight = measure("xray_luminosity", "erg s^-1", "xray_temperature", w)
         data["velocity_weight"] = "xray_luminosity"
     speed = gas_scalar(sim, "v" + data["los_axis"], "km s^-1", signed=True)[selected]
     mean = _ratio(total(w * speed), weight)
     # The common kinematics reducer centres on a particle before forming the
     # weighted mean. Rounding that mean to an absolute speed can broaden a cold line.
-    sigma = Dispersion("disp").vectorized_call(speed, index, w, size).reshape(shape)
+    sigma = grouped_dispersion(speed, index, w, size).reshape(shape)
     if not np.isfinite(sigma[weight > 0]).all():
         raise ValueError("Weighted sums must be finite.")
     data["velocity"] = SimArray(mean, "km s^-1")

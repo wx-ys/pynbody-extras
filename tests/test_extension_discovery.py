@@ -113,6 +113,9 @@ from pynbodyext.calculate import ImagePost
 class Partial(ImagePost[int], name="unfinished"):
     def process(self, image):
         return 0
+import pynbodyext.extensions.image_posts as folder
+folder.declared.set()
+assert folder.release.wait(15)
 raise ValueError("invalid probe")
 """,
         encoding="utf8",
@@ -122,14 +125,22 @@ raise ValueError("invalid probe")
 import sys
 from pynbodyext.calculate import ImagePost, ProfilePost
 import pynbodyext.extensions.image_posts as folder
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
+from pynbodyext.calculate.nodes.post import _OPERATIONS
 folder.__path__.append(sys.argv[1])
-for _ in range(2):
+folder.declared, folder.release = Event(), Event()
+with ThreadPoolExecutor(max_workers=4) as pool:
+    readers = [pool.submit(ImagePost.available) for _ in range(4)]
     try:
-        ImagePost.available()
-    except RuntimeError as exc:
-        assert 'broken' in str(exc), str(exc)
-    else:
-        raise AssertionError('exposed a partial registry')
+        assert folder.declared.wait(15)
+        assert not any(name.startswith("image.") for name in _OPERATIONS)
+    finally:
+        folder.release.set()
+    for reader in readers:
+        exc = reader.exception(timeout=15)
+        assert isinstance(exc, RuntimeError) and 'invalid probe' in str(exc), exc
+assert not any(name.startswith("image.") for name in _OPERATIONS)
 assert "bar" in ProfilePost.available()
 """,
         str(tmp_path),
@@ -209,12 +220,15 @@ Bin1D("x")["count"]
     )
 
 
-def test_complete_post_catalogue_preserves_shortcut_after_reverse_import_order():
+def test_complete_post_catalogue_qualifies_ambiguous_names_after_reverse_import_order():
     run_probe("""
 from pynbodyext.calculate import Post, VolumePost, ImagePost
 volume = VolumePost.available()["smooth"]
 image = ImagePost.available()["smooth"]
-assert Post.available()["smooth"] is volume
+catalogue = Post.available()
+assert "smooth" not in catalogue
+assert catalogue["volume.smooth"] is volume
+assert catalogue["image.smooth"] is image
 operations = Post.qualified()
 assert operations["image.smooth"] is image
 assert operations["volume.smooth"] is volume
@@ -308,7 +322,8 @@ def register():
 """,
         encoding="utf8",
     )
-    run_probe("""
+    run_probe(
+        """
 import sys
 import pynbodyext.extensions.bin_derived as family
 family.__path__.append(sys.argv[1])
@@ -320,14 +335,17 @@ for _ in range(2):
 assert mixed_probe.calls == 1
 assert registry.definition("count").provider is None
 assert registry.definition("mixed_second").provider == mixed_probe.__name__
-""", str(tmp_path))
+""",
+        str(tmp_path),
+    )
 
 
 def test_provider_cannot_enumerate_its_own_partially_initialized_family(tmp_path):
     (tmp_path / "recursive.py").write_text(
         'from pynbodyext.calculate import Post\nPost.for_family("field")\n', encoding="utf8"
     )
-    run_probe("""
+    run_probe(
+        """
 import sys
 import pynbodyext.extensions.field_posts as family
 family.__path__.append(sys.argv[1])
@@ -339,4 +357,161 @@ for _ in range(2):
         assert "recursive" in str(exc) and "during discovery" in str(exc)
     else:
         raise AssertionError("Returned a partial operation list")
-""", str(tmp_path))
+""",
+        str(tmp_path),
+    )
+
+
+def test_failed_bin_discovery_discards_fields_and_factories(tmp_path):
+    (tmp_path / "zzz_broken.py").write_text(
+        """
+from pynbodyext.calculate import BinNDResult, query_factory
+@BinNDResult.derived("partial_column")
+def early(grid):
+    return grid["count"]
+@query_factory
+def partial_factory():
+    return "partial_column"
+def register():
+    import pynbodyext.extensions.bin_derived as folder
+    from pynbodyext.calculate.bins.builtins.basic import _count
+    BinNDResult.derived("partial_alias")(_count)
+    folder.declared.set()
+    assert folder.release.wait(15)
+    raise RuntimeError("after registration")
+""",
+        encoding="utf8",
+    )
+    run_probe(
+        """
+import sys
+from pynbodyext.calculate import BinNDResult
+from pynbodyext.calculate.bins.registries import DEFAULT_REGISTRY as registry
+from pynbodyext.calculate.bins.science import _FACTORIES, ScienceQueries
+import pynbodyext.extensions.bin_derived as folder
+folder.__path__.append(sys.argv[1])
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
+before = dict(registry.derived._specs[BinNDResult])
+folder.declared, folder.release = Event(), Event()
+with ThreadPoolExecutor(max_workers=4) as pool:
+    readers = [pool.submit(registry.definition, 'partial_column') for _ in range(4)]
+    try:
+        assert folder.declared.wait(15)
+        assert registry.derived._specs[BinNDResult] == before
+        assert _FACTORIES == {}
+        assert registry.definition("count") is before["count"]
+    finally:
+        folder.release.set()
+    for reader in readers:
+        exc = reader.exception(timeout=15)
+        assert isinstance(exc, RuntimeError) and 'after registration' in str(exc), exc
+assert registry.derived._specs[BinNDResult] == before
+assert _FACTORIES == {}
+assert 'partial_factory' not in vars(ScienceQueries)
+assert registry.definition('count') is before['count']
+""",
+        str(tmp_path),
+    )
+
+
+def test_failed_discovery_cannot_change_the_global_bin_language(tmp_path):
+    (tmp_path / "zzz_bad.py").write_text(
+        """
+from pynbodyext.calculate.bins import BinAxis, BinNDResult, register_bin_algorithm, statistic
+from pynbodyext.calculate.bins.statistics import BinStatisticBase
+from pynbodyext.calculate.interfaces import register_node_factory, register_calculator_layer
+
+def register():
+    def statistic_class():
+        class Bad(BinStatisticBase):
+            example_name = 'uncommitted'
+    actions = (
+        lambda: statistic('uncommitted', version=1)(lambda values: 42),
+        statistic_class,
+        lambda: BinNDResult.register_transform('uncommitted', lambda values: values * 2),
+        lambda: BinAxis.register_property('uncommitted', lambda axis: axis.widths),
+        lambda: BinAxis.register_axis_measure('uncommitted', lambda axis: axis.widths),
+        lambda: BinAxis.register_measure_type('linear', lambda axis: axis.widths * 3, overwrite=True),
+        lambda: register_bin_algorithm('uncommitted', lambda *args: [0, 1]),
+        lambda: register_node_factory('pipeline', lambda: None),
+        lambda: register_calculator_layer(is_node=bool, encode=dict, decode=dict),
+    )
+    for action in actions:
+        try:
+            action()
+        except ValueError as exc:
+            assert 'discovery' in str(exc), str(exc)
+        else:
+            raise AssertionError("Accepted a global declaration during discovery")
+    raise RuntimeError('failed after rejecting all global declarations')
+""",
+        encoding="utf8",
+    )
+    run_probe(
+        """
+import sys
+from pynbodyext import _assembly
+from pynbodyext.extensions import bin_derived
+from pynbodyext.calculate.bins import BinAxis, BinNDResult, register_bin_algorithm, statistic
+from pynbodyext.calculate.bins.statistics import get_statistic, PIPELINE_PARSER
+from pynbodyext.calculate.bins.registries import DEFAULT_REGISTRY as registry
+bin_derived.__path__.append(sys.argv[1])
+linear = registry.measure_types["linear"]
+try:
+    _assembly.ensure('bin_derived')
+except RuntimeError as exc:
+    assert 'failed after rejecting all global declarations' in str(exc), str(exc)
+else:
+    raise AssertionError("Expected discovery to fail")
+assert get_statistic('uncommitted') is None
+assert not PIPELINE_PARSER.known('uncommitted')
+assert registry.measure_types["linear"] is linear
+for table in (registry.algorithms, registry.measures, registry.axis_properties):
+    assert "uncommitted" not in table
+assert registry.definition("count") is not None
+statistic("uncommitted", version=1)(lambda values: 42)
+BinNDResult.register_transform("uncommitted", lambda values: values * 2)
+assert PIPELINE_PARSER.known("uncommitted")
+assert get_statistic("uncommitted") is not None
+""",
+        str(tmp_path),
+    )
+
+
+def test_failed_discovery_cannot_consume_another_hosts_declarations(tmp_path):
+    (tmp_path / "zzz_bad.py").write_text(
+        """
+from pynbodyext.calculate import BinNDResult, ProfilePost
+from pynbodyext.calculate.bins.builtins.basic import _count
+assert 'bar' in ProfilePost.available()
+try:
+    BinNDResult.derived('cross_host_count')(_count)
+except ValueError:
+    pass
+from pynbodyext.extensions.volume_posts import transforms
+raise RuntimeError("invalid image provider")
+""",
+        encoding="utf8",
+    )
+    run_probe(
+        """
+import sys
+from pynbodyext.extensions import image_posts
+from pynbodyext.calculate import ImagePost, VolumePost
+image_posts.__path__.append(sys.argv[1])
+try:
+    ImagePost.available()
+except RuntimeError as exc:
+    assert "zzz_bad" in str(exc), str(exc)
+else:
+    raise AssertionError("Expected discovery to fail")
+from pynbodyext.calculate import ProfilePost
+from pynbodyext.calculate.bins.registries import DEFAULT_REGISTRY
+assert 'bar' in ProfilePost.available()
+assert DEFAULT_REGISTRY.definition('count').provider is None
+assert DEFAULT_REGISTRY.definition('cross_host_count') is None
+assert {"smooth", "gradient", "project", "slice"} <= set(VolumePost.available())
+""",
+        str(tmp_path),
+    )

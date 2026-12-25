@@ -9,8 +9,8 @@ import numpy as np
 from pynbody.units import NoUnit, Unit
 
 from pynbodyext.calculate.bins._stat_core import BinStatisticBase
-from pynbodyext.calculate.bins._weighted_quantiles import _as_float, grouped_percentiles, weighted_percentiles
 from pynbodyext.kernels.moments import _bincount_nan, grouped_dispersion, grouped_mean
+from pynbodyext.kernels.weighted_quantiles import _as_float, grouped_percentiles, weighted_percentiles
 from pynbodyext.util.arrays import has_negative_weight, linear_percentiles
 
 

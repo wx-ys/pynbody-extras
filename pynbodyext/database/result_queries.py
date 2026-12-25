@@ -9,7 +9,7 @@ from dataclasses import dataclass, field, replace
 from operator import attrgetter
 from typing import TYPE_CHECKING, Any, Generic, TypeVar, overload
 
-from sqlalchemy import inspect, select
+from sqlalchemy import select
 
 from pynbodyext.calculate.result.signature import CalculatorSignature
 from pynbodyext.calculate.store.base import RecordRef
@@ -282,7 +282,7 @@ def _objects(db: Database, objects: Any) -> dict[str, list[tuple[Path, Path | No
 
 def _indexed_declarations(session: Session, hashes: set[str]) -> dict[str, list[Any]]:
     found: dict[str, list[Any]] = defaultdict(list)
-    if hashes and inspect(session.connection()).has_table(RecipeOutput.__tablename__):
+    if hashes:
         stmt = select(RecipeOutput).order_by(RecipeOutput.ordinal)
         for (row,) in matching_rows(session, stmt, RecipeOutput.recipe_hash, hashes):
             found[row.recipe_hash].append(
@@ -332,25 +332,31 @@ def _selected_recipes(
         signature = CalculatorSignature.from_json(row.signature_text)
         if signature.hash != row.hash:
             raise ValueError("saved recipe metadata conflicts with its address")
-        declarations = index[row.hash] if row.hash in index else output_declarations(signature)
-        selected[row.hash] = (signature, list(selection.select(declarations, include_all_paths=reverse)))
+        # A pending save may already have a recipe but no published declarations.
+        declarations = index.get(row.hash, [])
+        # Compare just the ordered tree, without re-evaluating filter occurrences.
+        # A lost leaf must never look like a valid smaller set of results.
+        actual = [(path, leaf) for path, leaf, _ in declarations]
+        expected = [(path, leaf) for path, leaf, _ in output_declarations(signature, structure_only=True)]
+        paths = (
+            list(selection.select(declarations, include_all_paths=reverse))
+            if actual == expected else None
+        )
+        selected[row.hash] = (signature, paths)
     return selected
 
 
 def _reverse_uses(session: Session, member: Member) -> dict[tuple[str, Path], list[Any]]:
     found: dict[tuple[str, Path], list[Any]] = defaultdict(list)
-    if inspect(session.connection()).has_table(SelectionUse.__tablename__):
-        origins = {origin.id: origin for origin in member.origins}
-        for (use,) in matching_rows(session, select(SelectionUse), SelectionUse.origin_id, origins):
-            found[use.version_id, tuple(json.loads(use.output_path_json))].append((use, origins[use.origin_id]))
-        for uses in found.values():
-            uses.sort(key=lambda pair: (pair[0].occurrence_path_json, pair[0].origin_id))
+    origins = {origin.id: origin for origin in member.origins}
+    for (use,) in matching_rows(session, select(SelectionUse), SelectionUse.origin_id, origins):
+        found[use.version_id, tuple(json.loads(use.output_path_json))].append((use, origins[use.origin_id]))
+    for uses in found.values():
+        uses.sort(key=lambda pair: (pair[0].occurrence_path_json, pair[0].origin_id))
     return found
 
 
 def _output_observations(session: Session, version_ids: list[str]) -> dict[tuple[str, Path], Any]:
-    if not inspect(session.connection()).has_table(OutputObservation.__tablename__):
-        return {}
     return {
         (row.version_id, tuple(json.loads(row.output_path_json))): row
         for (row,) in matching_rows(session, select(OutputObservation), OutputObservation.version_id, version_ids)
@@ -490,6 +496,8 @@ class ResultDiscovery:
                     raise ValueError("saved result input conflicts with registered identity")
                 if pending and not pending.isdisjoint(SaveOperation.receipt_texts(raw)):
                     continue
+                if paths is None:
+                    raise ValueError("saved recipe is missing its output declarations")
                 pinned = SavedResultRef(namespace, raw)
                 # Sibling outputs and repeated uses can share a frame with large
                 # target selections. Keep only the verdict for this one receipt.

@@ -75,6 +75,7 @@ def test_measure_override_inherits_by_selection_path(grid, monkeypatch):
     from pynbodyext.calculate.bins.registries import DEFAULT_REGISTRY
 
     registry = DEFAULT_REGISTRY.derived
+    registry.keys(BinNDResult)  # Keep shipped declarations when restoring the test registry.
     monkeypatch.setitem(registry._specs, BinNDResult, registry._specs[BinNDResult].copy())
 
     @BinNDResult.derived("via_model_measure_probe")

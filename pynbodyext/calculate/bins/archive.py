@@ -14,11 +14,10 @@ from pynbodyext.calculate.store.codec import BinValue, ValueCodec
 from pynbodyext.util.arrays import grid_context, unit_label_for_storage
 
 from ._adapters.fields import grid_profiles_type
-from ._query_cache import unique_label
-from ._query_engines import DensityResolver
+from ._adapters.query_metadata import canonical_density, unique_label
 from .arrays import BinsArray, Field1D, _FieldT
 from .axes import BinAxis, BinAxisAccessor
-from .extensions import BinQuery, decode_key, encode_key, query_name, same_key
+from .extensions import BinQuery, decode_key, density_base, encode_key, query_name, same_key
 from .grid_operations import GridOperations
 from .plot import BinPlotMixin
 
@@ -93,36 +92,6 @@ def _encode_field(field: BinsArray) -> dict[str, Any]:
 _register_builtin_factory("encode_field", _encode_field)
 
 
-def bin_summaries(payload: dict[str, Any]) -> list[dict[str, Any]]:
-    """Project grid metadata at write time without copying array bytes."""
-
-    def units(fields: dict[str, Any]) -> dict[str, str | None]:
-        return {key: item["data"].get("units") for key, item in fields.items()}
-
-    summaries = []
-    for path, node in _CODEC.bin_outputs(payload):
-        axes = []
-        for axis in node["axes"]:
-            edges = axis["edges"]
-            shape = edges["shape"]
-            axes.append(
-                {
-                    "alias": axis["alias"],
-                    "bins": shape[0] - 1 if len(shape) == 1 else shape[0],
-                    "units": edges.get("units", axis["units"]),
-                }
-            )
-        summaries.append(
-            {
-                "output": list(path),
-                "axes": axes,
-                "fields": units(node["fields"]),
-                "subsets": {name: units(fields) for name, fields in node["subsets"].items()},
-            }
-        )
-    return summaries
-
-
 class SavedBins(BinPlotMixin, BinValue, GridOperations[_FieldT]):
     """A detached grid containing only the measured fields retained at save time.
 
@@ -172,19 +141,20 @@ class SavedBins(BinPlotMixin, BinValue, GridOperations[_FieldT]):
         self.ndim = len(axes)
         self.subsets: dict[str, SavedBins] = {}
         self._fields: dict[str, BinsArray] = {}
-        self._ambiguous: set[str] = set()
         for key, item in fields.items():
-            # Older grids could write two pipelines under the same label,
-            # assigning #2 by insertion order. Apply results have no field.
+            # Density shorthands and manual aliases may retain the source name.
+            # A numeric suffix identifies a collision between recorded labels.
             name = item["name"]
             if (
-                name != key
+                isinstance(name, str)
+                and key.startswith(f"{name}#")
+                and key[len(name) + 1 :].isdecimal()
                 and name in fields
                 and item["field"]
                 and fields[name]["field"]
                 and name == fields[name]["name"]
             ):
-                self._ambiguous.add(name)
+                raise ValueError(f"Ambiguous saved field {name!r}. Recompute with distinct names.")
             values = _CODEC.decode(item["data"])
             if not isinstance(values, np.ndarray) or values.shape[: self.ndim] != self.shape_bins:
                 raise ValueError(f"stored field {key!r} does not match bin grid {self.shape_bins}")
@@ -231,8 +201,6 @@ class SavedBins(BinPlotMixin, BinValue, GridOperations[_FieldT]):
         """Read a saved column by name or validate a typed query against its saved definition."""
         query = key
         key = query_name(query)
-        if key in self._ambiguous:
-            raise KeyError(f"Ambiguous saved field {key!r}. Recompute the measurements with distinct names.")
         if key in self._fields:
             column = self._fields[key]
             if isinstance(query, BinQuery):
@@ -240,9 +208,9 @@ class SavedBins(BinPlotMixin, BinValue, GridOperations[_FieldT]):
                 if not recipe or not same_key(recipe[1:4], (query.name, query.version, query.params)):
                     raise KeyError(f"Saved definition for {key!r} does not match the requested version or parameters")
             return cast("_FieldT", column)
-        base = DensityResolver.strip(key)
+        base = density_base(key)
         if base is not None:
-            canonical = DensityResolver.canonical(base)
+            canonical = canonical_density(base)
             if canonical in self._fields:
                 return cast("_FieldT", self._fields[canonical])
         raise KeyError(f"{key!r} was not saved in this version. Available fields: {self.keys()}")

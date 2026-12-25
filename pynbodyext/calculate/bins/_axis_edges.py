@@ -17,8 +17,12 @@ from typing import Any, overload
 
 import numpy as np
 
+from pynbodyext import _assembly
+
 ArrayLike = Any
 BinAlgorithm = Callable[[np.ndarray, int, float, float], ArrayLike]
+
+
 def _as_1d_array(value: Any, *, name: str) -> np.ndarray:
     arr = np.asarray(value)
     if arr.ndim != 1:
@@ -112,6 +116,7 @@ def register_bin_algorithm(
     """
 
     def decorator(algorithm: BinAlgorithm) -> BinAlgorithm:
+        _assembly.require_explicit_registration("bin algorithms")
         if not overwrite and name in BIN_ALGORITHMS:
             raise KeyError(f"Bin algorithm {name!r} is already registered.")
         BIN_ALGORITHMS[name] = algorithm
@@ -120,4 +125,3 @@ def register_bin_algorithm(
     if func is None:
         return decorator
     return decorator(func)
-

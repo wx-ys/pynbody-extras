@@ -6,7 +6,7 @@ import json
 from collections.abc import Iterable, Iterator, Sequence
 from typing import TYPE_CHECKING, Any, overload
 
-from sqlalchemy import inspect, select
+from sqlalchemy import select
 
 from pynbodyext._assembly import builtin_calculator
 from pynbodyext.calculate.nodes.expr import ConstantProperty
@@ -195,8 +195,6 @@ class Members:
         db._check()
         if transform is not None:
             transform = transform_selector(transform)
-        if not inspect(db._engine).has_table(SelectionOrigin.__tablename__):
-            return []
         stmt = (
             select(SelectionOrigin, DataObject.identity_key)
             .join(DataObject, SelectionOrigin.member_input_id == DataObject.id)
