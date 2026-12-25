@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 import numpy as np
 import pynbody
+import pytest
 from import_graph import runtime_importers
 from pynbody.array import SimArray
 
@@ -36,6 +37,20 @@ def test_catalogue_measurements_do_not_import_each_other_for_column_handling():
     assert not dependencies
     for module in ("absorption", "line_profiles"):
         assert "pynbodyext.properties._gas" not in imports[f"pynbodyext.properties.observing.{module}"]
+
+
+def test_catalogue_cut_converts_before_comparison_and_rejects_missing_or_unitless_targets():
+    from pynbodyext.properties._catalogue import _column_number
+
+    mass = SimArray([1.0], "kg")
+    cut = SimArray(np.float32(1e10), "Msol")
+    with np.errstate(over="raise"):
+        assert _column_number(cut, mass, "mass") == pytest.approx(1e10 * pynbody.units.Msol.ratio("kg"))
+    for invalid in (np.ma.masked, np.inf, [2.0], True, "1 kpc"):
+        with pytest.raises(ValueError):
+            _column_number(invalid, mass, "mass")
+    with pytest.raises(ValueError, match="unitless"):
+        _column_number(cut, np.ones(1), "mass")
 
 
 def test_conditional_percentiles_count_each_population_once():

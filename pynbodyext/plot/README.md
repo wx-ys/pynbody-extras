@@ -20,7 +20,9 @@ independent artists. This works with both grids and partitions. With
 `shared=True`, compatible scalar images use the first field's unit for display.
 Conversions use double precision so large `float32` values survive a change
 of unit. Overflow raises an error. The original measurements keep their
-values and units.
+values and units. Repeated panels in one scale group reuse the same converted
+image. Each panel still contributes its finite pixels to the group's
+percentiles. NaNs and infinities stay out of automatic limits.
 
 ## Compare a map with its PSF convolution
 

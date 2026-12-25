@@ -1,10 +1,4 @@
-"""Query resolution, typed caching, statistics, density, and apply.
-
-This module decomposes the former ``query_engine`` into focused collaborating
-pieces: a typed :class:`QueryCache`, a :class:`StatPipeline` (vectorised
-statistics with a per-bin fallback), a :class:`DensityResolver`, an
-:class:`ApplyComposer`, and an orchestrating :class:`BinQueryService`.
-"""
+"""Dispatch direct and grouped measurements on the appropriate bin grid."""
 
 from __future__ import annotations
 
@@ -14,16 +8,25 @@ import numpy as np
 
 from ._query_cache import ApplyKey, DerivedKey, PipelineStatKey, QueryCache
 from ._query_engines import (
-    ApplyComposer,
     DensityResolver,
     StatPipeline,
+    _apply_values,
     callable_cache_token,
     evaluate_derived,
     weight_cache_token,
 )
 from .arrays import BinsArray
-from .extensions import BIN_RESULT_EXTENSIONS, BinExtensionRegistry, BinQuery, describe, encode_key, query_name
-from .statistics import resolved_queries
+from .extensions import (
+    BIN_RESULT_EXTENSIONS,
+    BinExtensionRegistry,
+    BinQuery,
+    _bind_key,
+    _definition,
+    _resolving,
+    describe,
+    query_name,
+)
+from .statistics import _parse_queries
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -34,17 +37,9 @@ if TYPE_CHECKING:
     from .axes import BinDerivedSpec
     from .model import BinResultModel
     from .result import BinNDResult
+    from .statistics import _ParsedKey
 
-# Re-exported: ``sph_render`` and the bin nodes import these from ``.query``.
-__all__ = [
-    "ApplyKey",
-    "BinQueryService",
-    "DerivedKey",
-    "DensityResolver",
-    "PipelineStatKey",
-    "QueryCache",
-    "StatPipeline",
-]
+__all__ = ["ApplyKey", "BinQueryService", "DerivedKey", "DensityResolver", "PipelineStatKey", "QueryCache", "StatPipeline"]
 
 
 class BinQueryService:
@@ -97,9 +92,9 @@ class BinQueryService:
         self._cache = QueryCache()
         self._groups: dict[Any, Any] = {}
         self._pending: list[str] = []
+        self._bound: dict[str, Any] = {}
         self._stat = StatPipeline(model, owner, self._cache)
         self._density = DensityResolver(owner, self._cache, self.resolve)
-        self._apply = ApplyComposer(model, owner, self._cache, diagnostics)
 
     @property
     def num_cached_arr(self) -> int:
@@ -120,13 +115,15 @@ class BinQueryService:
 
     def group(self, key: Any, compute: Callable[[], Any]) -> Any:
         """Compute a shared group once per key and reuse it across related field requests."""
-        if key not in self._groups:
-            self._groups[key] = compute()
-        return self._groups[key]
+        groups = self._groups
+        if key not in groups:
+            groups[key] = compute()
+        return groups[key]
 
     def clear(self) -> None:
         """Discard grouped computations and cached query results for this grid."""
-        self._groups.clear()
+        self._groups = {}
+        self._bound = {}
         self._cache.clear()
 
     def resolve_many(self, keys: tuple[str, ...], *, method: str | None) -> dict[str, BinsArray]:
@@ -135,14 +132,15 @@ class BinQueryService:
 
         groups: dict[tuple[str, tuple[str, ...], str | None], list[tuple[str, str, BinStatisticBase]]] = {}
         resolved = {}
-        for key, label, parsed in resolved_queries(keys, method):
-            if parsed is None or type(parsed[2]) not in GROUPED_STATISTICS:
-                resolved[key] = self.resolve(key)
+        default_scope = type(self._extensions).query_scope is BinExtensionRegistry.query_scope
+        for key, label, parsed in _parse_queries(keys, method, self._extensions.parse_pipeline_key):
+            if parsed is None or type(parsed[2]) not in GROUPED_STATISTICS or not default_scope:
+                resolved[key] = self._resolve(label, parsed)
                 continue
             field, transforms, stat, weight = parsed
             groups.setdefault((field, tuple(transforms), weight), []).append((key, label, stat))
         for (field, pipeline, weight), outputs in groups.items():
-            arrays = self._stat.compute_many(
+            arrays = self._stat._compute_many_validated(
                 field,
                 list(pipeline),
                 [entry[2] for entry in outputs],
@@ -155,6 +153,12 @@ class BinQueryService:
 
     def resolve(self, key: str | BinQuery[Any]) -> BinsArray:
         """Resolve a named or typed query, sharing axes at the root and geometry at the nearest override."""
+        parsed = self._extensions.parse_pipeline_key(key) if isinstance(key, str) else None
+        if parsed is not None:
+            parsed[2].validate_weight(parsed[3] is not None)
+        return self._resolve(key, parsed)
+
+    def _resolve(self, key: str | BinQuery[Any], parsed: _ParsedKey | None) -> BinsArray:
         spec = self._extensions.get_derived_spec(self._owner, key)
         # The default registry derives scope from this same availability check.
         # A custom registry can define its own sharing policy.
@@ -167,10 +171,9 @@ class BinQueryService:
             if owner is not self._owner:
                 return owner._query_service.resolve(key)
 
-        parsed = self._extensions.parse_pipeline_key(key) if isinstance(key, str) else None
         if parsed is not None:
             field, transforms, terminal_stat, weight_field = parsed
-            result = self.stat_pipeline(field, transforms, terminal_stat, weight=weight_field, query_key=str(key))
+            result = self._stat._compute_validated(field, transforms, terminal_stat, weight_field, str(key))
             self._diagnostics.record("query", key=key, scope=scope)
             return result
 
@@ -178,23 +181,24 @@ class BinQueryService:
         if density_base is not None:
             return self._density.resolve(str(key), density_base)
 
-        name = query_name(key)
-        recipe = encode_key(key) if isinstance(key, BinQuery) else None
+        if isinstance(key, BinQuery) and (spec is None or spec.signature is None):
+            _definition(key)
         if spec is None:
             self._unknown_query(key)
+        name = query_name(key)
         cache_key = DerivedKey(scope, name)
         cached = self._cache.get(cache_key)
         if cached is not None:
+            if isinstance(key, BinQuery):
+                _definition(key)
             return cached
 
-        if name in self._pending:
-            raise ValueError("Bin dependency cycle: " + " -> ".join((*self._pending, name)))
-        self._pending.append(name)
-        try:
-            arr = self._evaluate(key, spec, name, recipe)
-        finally:
-            self._pending.pop()
-        self._cache.put(cache_key, arr)
+        bound = self._bound
+        with _resolving(name, self._pending, bound):
+            recipe = _bind_key(key, (), bound) if spec.signature is not None else None
+            arr = evaluate_derived(self._owner, spec, self._model, name=name, recipe=recipe)
+        if bound is self._bound:  # A callback may have replaced an upstream definition.
+            self._cache.put(cache_key, arr)
         self._diagnostics.record("query", key=name, scope=scope)
         return arr
 
@@ -207,14 +211,8 @@ class BinQueryService:
         spec = self._extensions.get_derived_spec(self._owner, key)
         if spec is None:
             self._unknown_query(key)
-        return self._evaluate(key, spec, query_name(key), None)
-
-    def _evaluate(self, key: str | BinQuery[Any], spec: BinDerivedSpec, name: str, recipe: Any) -> BinsArray:
-        if spec.signature is None:
-            return self.compute_derived(spec)
-        if recipe is None:
-            recipe = encode_key(key)
-        return evaluate_derived(self._owner, spec, self._model, name=name, recipe=recipe)
+        recipe = _bind_key(key, (), {}) if spec.signature is not None else None
+        return evaluate_derived(self._owner, spec, self._model, name=query_name(key), recipe=recipe)
 
     def _unknown_query(self, key: str | BinQuery[Any]) -> NoReturn:
         # Availability was already checked on this result. Only look up the declaration.
@@ -271,7 +269,17 @@ class BinQueryService:
         vectorized: bool = False,
     ) -> BinsArray:
         """Evaluate a callable or calculator over bin members and return the resulting field."""
-        return self._apply.apply(query, name=name, empty=empty, vectorized=vectorized)
+        cache_key = ApplyKey(callable_cache_token(query), name, None if np.isnan(empty) else empty, vectorized)
+        cached = self._cache.get(cache_key)
+        if cached is not None:
+            return cached
+
+        values = _apply_values(self._model, self._owner, query, empty, vectorized)
+        result_name = str(name or getattr(query, "name", None) or getattr(query, "__name__", "apply"))
+        result = BinsArray(self._owner, values, name=result_name)
+        self._cache.put(cache_key, result)
+        self._diagnostics.record("apply", name=name, query=repr(query), vectorized=vectorized)
+        return result
 
     weight_cache_token = staticmethod(weight_cache_token)
     callable_cache_token = staticmethod(callable_cache_token)
@@ -287,5 +295,6 @@ class BinQueryService:
 
     def invalidate_measure_dependent_cache(self) -> tuple[int, list[str]]:
         """Clear grouped results and invalidate cached derived fields outside particle scope."""
-        self._groups.clear()
+        self._groups = {}
+        self._bound = {}
         return self._cache.invalidate_measure_dependent()

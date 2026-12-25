@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any, Literal, cast
 import numpy as np
 
 from pynbodyext.imaging._display import DisplayOps
-from pynbodyext.imaging.image._arrays import edges_are_uniform, value_limits
+from pynbodyext.imaging.image._arrays import value_limits
 from pynbodyext.imaging.image._units import _unit_text
 
 from .cmaps import _resolve_cmap, as_norm, get_cmap, is_log_norm
@@ -352,8 +352,7 @@ def draw_image(
     >>> a = draw_image(image, cmap="inferno")
     >>> assert a.get_clim() == (1.0, 12.0) and a.get_array().shape == (3, 4)
     """
-    uniform = edges_are_uniform(image.x_edges) and edges_are_uniform(image.y_edges)
-    draw = draw_imshow if uniform else draw_pcolormesh
+    draw = draw_imshow if image.uniform else draw_pcolormesh
     return draw(
         image,
         ax=ax,
@@ -460,7 +459,7 @@ def draw_imshow(
     """
     import matplotlib.pyplot as plt
 
-    if not (edges_are_uniform(image.x_edges) and edges_are_uniform(image.y_edges)):
+    if not image.uniform:
         raise ValueError("These bins are not evenly spaced; use pcolormesh() or draw() instead.")
     _resolve_cmap(kwargs)
     resolved = _image_norm(image.data, norm=norm, log=log, vmin=vmin, vmax=vmax)

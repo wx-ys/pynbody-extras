@@ -141,15 +141,32 @@ def scalar_in_units(value: Any, target: Any, name: str, **context: float) -> flo
 
     if np.ma.is_masked(value):
         raise ValueError(f"{name} cannot be masked.")
-    value = array_unit_source(value)
+    value = array_unit_context(value, context)
     if isinstance(value, str):
         value = units.Unit(value)
-    if units.has_units(value) or units.is_unit(value):
+    if target is None and (units.has_unit(value) or units.is_unit(value)):
+        raise ValueError(f"{name} has units but the column is unitless.")
+    if units.has_unit(value):
+        value = scaled_values(np.asarray(value), value.units.ratio(target, **context))
+    elif units.is_unit(value):
         value = value.in_units(target, **context)
     raw = np.asarray(value)
     if raw.shape or raw.dtype.kind not in "iuf" or not np.isfinite(raw):
         raise ValueError(f"{name} must be a finite real scalar.")
     return float(raw)
+
+
+def linear_percentiles(values: ArrayLike, levels: tuple[float, ...] | np.ndarray) -> np.ndarray:
+    """Interpolate a nonempty finite sample, promoting before subtracting adjacent ranks."""
+    import numpy as np
+
+    sample = np.asarray(values, dtype=float)
+    try:
+        with np.errstate(over="raise", invalid="raise"):
+            return np.percentile(sample, levels)
+    except FloatingPointError:
+        # Opposite finite extremes can have a difference outside float64.
+        return np.percentile(sample * 0.5, levels) * 2
 
 
 def grid_context(grid: Any) -> dict[str, float]:

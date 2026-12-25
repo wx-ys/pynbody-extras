@@ -16,7 +16,7 @@ class BinResultModel:
     """Holder of the per-run binning data plus a read-only result view.
 
     The raw fields are the source of truth for the data services
-    (``BinGeometry``, ``StatPipeline``, ``ApplyComposer``).  The result-level
+    (``BinGeometry``, ``StatPipeline``, ``BinQueryService``).  The result-level
     read-only accessors (``__getitem__``, ``.gas``, ``.centers``, …) delegate to
     the owning :class:`~.result.BinNDResult` so derived properties can operate on
     the model without reaching into the facade.

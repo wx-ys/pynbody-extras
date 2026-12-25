@@ -13,6 +13,7 @@ from pynbodyext.calculate.interfaces import DATABASE_CONTEXT
 from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.nodes.parameter_state import parameters_changed
 from pynbodyext.calculate.nodes.recipes import validate_recipe_types
+from pynbodyext.calculate.result.enums import ErrorPolicy
 from pynbodyext.calculate.result.result import ErrorInfo
 from pynbodyext.calculate.result.signature import (
     CalculatorSignature,
@@ -23,7 +24,7 @@ from pynbodyext.calculate.store.base import RecordRef
 from pynbodyext.calculate.store.identity import sim_identity_key
 from pynbodyext.calculate.study.definition import ObjectRef, StudyDefinition, Timeline, check_name, unique_fields
 from pynbodyext.calculate.study.table import CellSelector, SavedResultRef, StudyCell, StudyTable
-from pynbodyext.orm.models import Catalogue as CatalogueRow, CatalogueObject, DataObject, Recipe
+from pynbodyext.orm.models import Catalogue as CatalogueRow, CatalogueObject, DataObject
 from pynbodyext.sql import insert_once
 
 from ._receipts import DatabasePersistenceError, _Invocation
@@ -95,7 +96,7 @@ class _BindingChanged(ValueError):
 
 def _verify_signature(calculator: CalculatorBase, signature: CalculatorSignature, label: str) -> None:
     actual = calculator_to_signature(calculator)
-    if parameters_changed(calculator) or not actual.stable or not actual.same_identity(signature):
+    if parameters_changed(calculator, _actual=actual) or not actual.stable or not actual.same_identity(signature):
         raise _BindingChanged(f"calculator parameters could not be verified against the frozen signature for {label!r}")
 
 
@@ -379,12 +380,9 @@ class Study:
         """Return true only for the first observation of a missing recipe."""
         if label in checked:
             return False
-        with self._database._repo.session() as session:
-            row = session.get(Recipe, columns.hashes[label])
-            if row is not None and not CalculatorSignature.from_json(row.signature_text).same_identity(
-                columns.signatures[label]
-            ):
-                raise ValueError("registered recipe conflicts with Study signature")
+        repo = self._database._repo
+        with repo.session() as session:
+            row = repo._find_recipe_in(session, columns.hashes[label], columns.signatures[label])
         checked.add(label)
         return row is None
 
@@ -415,7 +413,7 @@ class Study:
             if not isinstance(calculator, CalculatorBase):
                 raise ValueError("reconstructed calculator does not match its frozen signature")
             _verify_signature(calculator, signature, label)
-        if calculator._resolve_run_options().errors == "collect_partial":
+        if calculator._resolve_run_options().errors == ErrorPolicy.COLLECT_PARTIAL:
             raise ValueError("Study cannot treat collect_partial as whole-cell success")
         if calculators is not None:
             calculators[label] = calculator
@@ -536,7 +534,7 @@ class Study:
         mode: str,
         sources: Mapping[str, tuple[Input, SavedInput]],
         columns: _StudyColumns,
-    ) -> tuple[dict[str, CalculatorBase], tuple[CalculatorSignature, ...], set[tuple[str, str]]]:
+    ) -> tuple[dict[str, CalculatorBase], tuple[tuple[str, CalculatorSignature], ...], set[tuple[str, str]]]:
         db = self._database
         current = self._cache_refs(ordered, columns.hashes) if mode == "auto" else {}
         calculators: dict[str, CalculatorBase] = {}
@@ -558,7 +556,7 @@ class Study:
                 except (ValueError, TypeError, KeyError, ImportError) as exc:
                     raise ValueError(f"Study cell {label!r} is blocked for {key}: {exc}") from exc
         # Remember which cells skipped preparation, never reuse an old pointer.
-        return calculators, tuple(missing.values()), {key for key, ref in current.items() if ref is not None}
+        return calculators, tuple(missing.items()), {key for key, ref in current.items() if ref is not None}
 
     def _execute_cell(
         self,
@@ -582,9 +580,11 @@ class Study:
             loaded = db._load_description(desc)
             calculator = calculators[label]
             _verify_signature(calculator, signature, label)
-            if calculator._resolve_run_options().errors == "collect_partial":
+            options = calculator._resolve_run_options()
+            if options.errors == ErrorPolicy.COLLECT_PARTIAL:
                 raise _BindingChanged("Study cannot treat collect_partial as whole-cell success")
-            return loaded, calculator, calculator._resolve_run_options(errors="raise")
+            options.errors = ErrorPolicy.RAISE
+            return loaded, calculator, options
 
         if label in self._bindings:
             _verify_signature(self._bindings[label], signature, label)

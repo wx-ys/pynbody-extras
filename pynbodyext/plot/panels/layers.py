@@ -262,10 +262,14 @@ class Panel:
     ) -> tuple[np.ndarray, np.ndarray]:
         if w is not None:
             raise ValueError("Use two screen components or a viz panel with a registered camera.")
+        first, second = self._component_pair(u, v)
+        return first.data, second
+
+    def _component_pair(self, u: str | ImageData, v: str | ImageData) -> tuple[ImageData, np.ndarray]:
         if not np.isclose(factor(self.image.x_units, self.image.y_units, self.image.conversion_context), 1.0):
             raise ValueError("Vector layers require equal axis units.")
         first, second = self._image(u), self._image(v)
-        return first.data, converted_pixels(second, first.units, first.conversion_context)
+        return first, converted_pixels(second, first.units, first.conversion_context)
 
     def vectors(
         self, u: str | ImageData, v: str | ImageData, w: str | ImageData | None = None, *, step: int = 1, **kwargs: Any

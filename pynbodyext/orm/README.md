@@ -62,6 +62,12 @@ particles in order. An unaddressed partial load is rejected before registration.
 version once. `audit()` and `finish_run()` still check that the version exists
 without decoding its scientific value.
 
+When managing a run yourself, `repo.begin_run(...)` returns the committed
+attempt with its input, recipe and any selected location or particle selection
+available after the session closes. Keep its ID and call `repo.get_run(run.id)`
+to see later status changes. Only finish an interrupted attempt with its
+exact pinned receipt.
+
 ## Repeat a measurement on a particle family
 
 For a snapshot with dark matter, insert this example after `register_input`

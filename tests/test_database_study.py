@@ -34,8 +34,10 @@ def test_a19_a31_definition_reopens_without_construction(study_env, monkeypatch)
     definition_id = study.save(name="published")
     assert study.save(name="published") == definition_id
     assert study.save(name="another-name") == definition_id
-    signature.payload.clear()
-    study.calculations["mass"].payload.clear()
+    for snapshot in (signature, study.calculations["mass"]):
+        snapshot.as_dict()["payload"].clear()
+        with pytest.raises(ValueError, match="recipe"):
+            snapshot.payload.clear()
     with pytest.raises(ValueError, match="already"):
         db.study(objects=[obj], calculations={"other": cc}).save(name="published")
 

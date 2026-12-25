@@ -117,6 +117,12 @@ print(summary.population, summary.counts)  # [2 2] objects, [2 1] finite SFRs
 
 For a new measurement, see the shared [catalogue helpers](_catalogue.py).
 
+Conditional percentiles, stacked profiles and event windows use linear
+interpolation at rank `(n - 1) * p / 100` over finite samples. With
+`stack_events(..., weight_by="galaxy")`, each galaxy contributes its median
+at that offset. For weighted bins and discrete inverse CDF queries, see the
+[weighted measurement contract](../../docs/adr/0054-weighted-query-contract.md).
+
 | Source | Measurement | Public names |
 | --- | --- | --- |
 | [membership.py](catalogues/membership.py) | Particle membership, low-resolution contamination and tracer parents | `particle_membership`, `zoom_contamination`, `map_tracer_parents`, `ParticleMembership`, `TracerParent`, `ZoomContamination` |

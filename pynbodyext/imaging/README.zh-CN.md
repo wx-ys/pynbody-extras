@@ -58,6 +58,11 @@ assert image.isophote("4 Msol")["area"] == 3
 `ImageData` 和 `as_image` 可能与无掩码输入共享内存。要复制原始数组或指定其
 轴顺序，可以用 `viz.image`。带有分箱信息的字段请保持原有顺序，适配器会处理转置。
 
+`ImageData.from_bins(grid, "mass.sum", units="kg", x_units="pc")` 会换算带单位的
+质量和 x 轴边界。目标单位不相容时会报错。无单位的纯数值仍可以直接添加单位标签。
+使用 `with_data` 或 `ImageOps.derive` 替换数据时，单位和掩码应附在整个数组上。
+单独为某个像素设置单位或掩码会报错。
+
 NumPy 掩码数组用 `True` 表示缺失样本，`ImageData`、`as_image` 和
 `viz.image` 都会把这些像素标记为 NaN。导入数组时，`viz.image(data, mask=bad)`
 同样会排除 `bad` 为真的像素。图像处理与形态测量中的 `image.gini(mask=galaxy)`

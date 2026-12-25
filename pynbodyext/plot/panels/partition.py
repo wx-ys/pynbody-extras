@@ -14,7 +14,7 @@ from .geometry import check_native
 from .layers import Panel, draw_artist
 from .layout import _PanelFactory, select_fields
 from .regions import owners
-from .scales import fit_scales
+from .scales import fit_scales, map_images
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -144,9 +144,9 @@ def _aligned(image: ImageData, base: ImageData) -> ImageData:
     """Draw every layer in the first detector's units without changing its measurements."""
     if image.shape != base.shape or not image.uniform:
         raise ValueError("Partition layers require the same uniform detector grid.")
-    check_edges(image, (base.x_edges, base.y_edges), (base.x_units, base.y_units), base.conversion_context)
     if image is base:
         return image
+    check_edges(image, (base.x_edges, base.y_edges), (base.x_units, base.y_units), base.conversion_context)
     unit = image.units
     if image.conversion_context != base.conversion_context:
         unit = fixed_unit(unit, image.conversion_context)
@@ -266,11 +266,12 @@ def _partition_selected(
         if figsize is not None:
             raise ValueError("Choose either ax or figsize.")
         check_native({"map": ax}, {})
-    base = next(iter(layers_by_id.values()))
-    ids = owners(base.shape, set(selection), regions, labels)
+    first = next(iter(selection))
+    ids = owners(layers_by_id[first].shape, set(selection), regions, labels)
     scales = fit_scales(layers_by_id, **scaling)
     by_id = {key: scale for scale in scales for key in scale.images}
-    aligned = {key: _aligned(by_id[key].images[key], base) for key in selection}
+    displayed = {key: by_id[key].images[key] for key in selection}
+    aligned = map_images(displayed, lambda image: _aligned(image, displayed[first]))
     if ax is None:
         import matplotlib.pyplot as plt
 

@@ -152,17 +152,17 @@ from ._sph.geometry import SPATIAL, images, layout, slab_grid, smoothing_floor, 
 from ._sph.scatter import pairs_for_slab
 from .arrays import BinsArray
 from .builtins import reductions
-from .extensions import density_numerator
+from .extensions import BinQuery, _bind_key, _definition, _resolving, density_numerator, query_name
 from .model import BinResultModel
-from .query import BinQuery, DensityResolver, PipelineStatKey, QueryCache, encode_key, evaluate_derived, query_name
+from .query import DensityResolver, PipelineStatKey, QueryCache, evaluate_derived
 from .statistics import (
     PIPELINE_PARSER,
     RMS,
     Mean,
     Sum,
+    _prepare_support,
     get_statistic,
     parse_pipeline_key,
-    prepare_statistic,
     resolved_queries,
     with_method,
 )
@@ -369,6 +369,7 @@ class SphRender:
         self._renders: dict[str, BinsArray] = {}
         self._statistics = QueryCache()
         self._pending: list[str] = []
+        self._bound: dict[str, Any] = {}
         self._plan: dict[str, Any] | None = None
         # The strict query's density definition, reading its numerator from here.
         self._density_cache = QueryCache()
@@ -435,6 +436,7 @@ class SphRender:
     def invalidate(self) -> None:
         """Keep already-held render views in sync with changed grid definitions."""
         self._plan = None
+        self._bound = {}
         self._renders.clear()
         self._statistics.clear()
         self._density_cache.clear()
@@ -476,22 +478,20 @@ class SphRender:
             if key in self._renders:
                 return self._renders[key]
             return self.query(key)[key]
-        encode_key(key)
         return self._resolve_named(key)
 
     def _resolve_named(self, key: str | BinQuery[Any]) -> BinsArray:
         name = query_name(key)
         cached = self._renders.get(name)
         if cached is not None:
+            if isinstance(key, BinQuery):
+                _definition(key)
             return cached
-        if name in self._pending:
-            raise ValueError("SPH bin dependency cycle: " + " -> ".join((*self._pending, name)))
-        self._pending.append(name)
-        try:
+        bound = self._bound
+        with _resolving(name, self._pending, bound):
             rendered = self._derived(key)
-        finally:
-            self._pending.pop()
-        self._renders[name] = rendered
+        if bound is self._bound:
+            self._renders[name] = rendered
         return rendered
 
     def stat(
@@ -512,6 +512,7 @@ class SphRender:
             raise ValueError("Provide a nonempty SPH field name.")
         if weight is not None and (not isinstance(weight, str) or not weight):
             raise ValueError("Provide an SPH weight field name.")
+        stat.validate_weight(weight is not None)
         steps = transforms or []
         label = PipelineStatKey(field, tuple(steps), token, weight).name
         self._batch({label: (field, steps, stat, weight)})
@@ -528,9 +529,11 @@ class SphRender:
         """
         requested: dict[str, tuple[str, list[str], BinStatisticBase, str | None]] = {}
         resolved = resolved_queries(keys, method)
+        local = {}
         densities = []
         for _, original, query in resolved:
             if original in self._renders:
+                local[original] = self._renders[original]
                 continue
             if query is None and (base := DensityResolver.strip(original)) is not None:
                 densities.append(original)
@@ -543,14 +546,14 @@ class SphRender:
             if label == "count":
                 requested[label] = ("", [], Sum("sum"), None)
             elif parsed is None:
-                self._resolve_named(label)
+                local[label] = self._resolve_named(label)
             else:
                 requested[label] = parsed
         if requested:
             self._batch(requested)
         for label in densities:
-            self._resolve_named(label)
-        return {key: self._renders[label] for key, label, _ in resolved}
+            local[label] = self._resolve_named(label)
+        return {key: local[label] if label in local else self._renders[label] for key, label, _ in resolved}
 
     def _batch(self, queries: dict[str, tuple[str, list[str], BinStatisticBase, str | None]]) -> None:
         groups: dict[_Group, dict[PipelineStatKey, tuple[BinStatisticBase, str]]] = {}
@@ -560,7 +563,6 @@ class SphRender:
                 raise NotImplementedError(f"sph_render does not support the {stat.key!r} statistic.")
             if self._sampling == "pynbody" and type(stat) not in _SUM_STATISTICS:
                 raise ValueError("sampling='pynbody' supports only count, sum, mean and rms.")
-            stat.validate_weight(weight is not None)
             key = PipelineStatKey(field, tuple(steps), PIPELINE_PARSER.canonical_stat(stat), weight)
             if self._statistics.get(key) is None:
                 group = (field, key.transforms, weight)
@@ -592,11 +594,9 @@ class SphRender:
         column = sim[weight] if weight is not None else None
         if np.ma.is_masked(column):
             raise ValueError("An SPH weight field cannot be masked. Use zero weights for omitted samples.")
-        # Mean keeps the transformed unit. Derive each output unit independently below.
-        values, weights, units = prepare_statistic(
+        values, weights, units = _prepare_support(
             source,
             list(transforms),
-            Mean("mean"),
             column,
             borrow_float32=self._sampling == "center" and _sph_scatter.native_pair_builder() is not None,
         )
@@ -656,8 +656,9 @@ class SphRender:
                 "'<field>.density' query, or a derived property the result declares allow_sph=True."
             )
         if spec.allow_sph:
+            recipe = _bind_key(key, (), self._bound)
             return evaluate_derived(
-                self._result, spec, _SphModel(self._result.model, self), name=query_name(key), recipe=encode_key(key)
+                self._result, spec, _SphModel(self._result.model, self), name=query_name(key), recipe=recipe
             )
         if spec.scope == "geometry":
             return self._result[key]

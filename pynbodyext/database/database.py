@@ -32,7 +32,7 @@ from pynbodyext.calculate.study.definition import ObjectRef  # noqa: TC001 - run
 from pynbodyext.calculate.study.table import SavedResultRef
 from pynbodyext.orm import AnalysisRepository
 from pynbodyext.orm.loading import parse_input_identity
-from pynbodyext.orm.models import Base as OrmBase, DataLocation, DataObject, Recipe, Selection
+from pynbodyext.orm.models import Base as OrmBase, DataLocation, DataObject, Selection
 from pynbodyext.orm.selections import SELECTION_SCHEMA, SelectionSpec, descriptor_key, materialize_indices
 from pynbodyext.sql import CheckpointResult, SQLAlchemyResultStore, SQLBackend, SQLiteFile, backend_for, open_database
 
@@ -665,30 +665,30 @@ class Database:
         result._database = self
         return result
 
-    def _alias_check(self, input_id: int, name: str | None, signature: CalculatorSignature) -> None:
+    def _alias_check(self, input_id: int, name: str | None, key: str) -> None:
         if name is None:
             return
         if not isinstance(name, str) or not name.strip():
             raise ValueError("result alias must be a nonempty string")
         with self._repo.session() as session:
             alias = session.get(ResultAlias, (input_id, name))
-            if alias is not None and alias.calculator_hash != signature.hash:
+            if alias is not None and alias.calculator_hash != key:
                 raise ValueError(f"result alias {name!r} already refers to a different calculator")
 
     def save_result(self, result: Any, *, name: str | None = None, _run_id: str | None = None) -> RecordRef:
         """Append an immutable result version using facts captured at run time."""
         self._check_write()
-        desc = result._save_input
-        if desc is None or result._save_signature is None:
+        desc, text = result._save_input, result._save_signature
+        if desc is None or text is None:
             raise ValueError("result has no captured input identity; run the calculator before saving")
         if result.errors:
             raise ValueError("cannot save a failed calculation")
-        signature = CalculatorSignature.from_json(result._save_signature)
+        signature = CalculatorSignature.from_json(text)
         if not signature.stable:
             raise ValueError("persistent results require a stable calculator signature")
         data = self._record_input(desc)
-        self._repo.register_recipe(signature)
-        self._alias_check(data.id, name, signature)
+        recipe = self._repo.register_recipe(signature)
+        self._alias_check(data.id, name, recipe.hash)
         source = self._associate_catalogue(result, data.id)
         op_id = str(uuid.uuid4())
         with self._repo._registration() as session:
@@ -696,7 +696,7 @@ class Database:
                 SaveOperation(
                     id=op_id,
                     input_id=data.id,
-                    signature_text=signature.to_json(),
+                    signature_text=text,
                     name=name,
                     run_id=_run_id,
                     reused=False,
@@ -712,7 +712,7 @@ class Database:
         finally:
             self._store.pending.reset(token)
         result.store_ref = ref
-        self._attach(result, desc, signature)
+        result._database = self
         try:
             self._finish_save(op_id)
         except Exception as exc:
@@ -757,15 +757,15 @@ class Database:
             signature = CalculatorSignature.from_json(op.signature_text)
             # Replay validates the registered hierarchy and typed identity as well.
             description = self._description_in(session, op.input_id)
-            recipe = session.get(Recipe, signature.hash)
-            if recipe is None or not CalculatorSignature.from_json(recipe.signature_text).same_identity(signature):
+            key = signature.hash
+            if self._repo._find_recipe_in(session, key, signature) is None:
                 raise ValueError("saved recipe metadata conflicts with operation")
-        if ref.version_id is None or ref.cache_key != RecordRef(description.signature, signature.hash).cache_key:
+        if ref.version_id is None or ref.cache_key != RecordRef(description.signature, key).cache_key:
             raise ValueError("saved receipt conflicts with input/recipe")
         # finish_run validates the pinned version against the Run's store, including during recovery.
         if op.run_id is None and ref not in self._store:
             raise KeyError("saved payload is absent")
-        self._alias_check(op.input_id, op.name, signature)
+        self._alias_check(op.input_id, op.name, key)
         version_id = ref.version_id
 
         def publish(session: Any) -> None:
@@ -775,7 +775,7 @@ class Database:
                     ResultSummary(
                         version_id=version_id,
                         input_id=op.input_id,
-                        calculator_hash=signature.hash,
+                        calculator_hash=key,
                         ref_json=ref.to_json(),
                         summary_json=op.summary_json,
                     )
@@ -783,8 +783,8 @@ class Database:
             if op.name is not None:
                 alias = session.get(ResultAlias, (op.input_id, op.name))
                 if alias is None:
-                    session.add(ResultAlias(input_id=op.input_id, name=op.name, calculator_hash=signature.hash))
-                elif alias.calculator_hash != signature.hash:
+                    session.add(ResultAlias(input_id=op.input_id, name=op.name, calculator_hash=key))
+                elif alias.calculator_hash != key:
                     raise ValueError("result alias conflict")
             stored = session.get(SaveOperation, operation_id)
             if stored is None:
@@ -958,10 +958,11 @@ class Database:
         """Register selected Study recipes and the current Run before any particle IO."""
         key = signature.hash
         if invocation is not None:
-            for recipe in invocation.recipes:
-                if recipe.hash != key:
-                    self._repo._register_recipe_in(session, recipe.hash, recipe)
-        self._repo._register_recipe_in(session, key, signature)
+            for recipe_key, recipe in invocation.recipes:
+                if recipe_key != key:
+                    self._repo._register_recipe_in(session, recipe_key, recipe)
+        # Keep the row alive in the session's weak identity map until the Run owns it.
+        registered = self._repo._register_recipe_in(session, key, signature)
         root_id = data.id if data.parent_id is None else data.parent_id
         location_id = session.scalar(
             select(DataLocation.id).where(DataLocation.data_object_id == root_id, DataLocation.uri == desc.location)
@@ -977,7 +978,7 @@ class Database:
             )
         )
         return self._repo._begin_run_in(
-            session, data.id, key, store_name="default", input_location_id=location_id, selection_id=selection_id
+            session, data.id, registered.hash, store_name="default", input_location_id=location_id, selection_id=selection_id
         )
 
     def run_calculator(self, calculator: Any, source: Any, *, options: Any, mode: str) -> Any:
@@ -986,19 +987,17 @@ class Database:
         signature = calculator._checked_signature()
         if mode != "manual":
             self._check_write()
+        ready = None
         if isinstance(source, Input):
             if source._database is not self:
                 raise ValueError("input belongs to another database")
             desc = source._exact_description()
-
-            def compute() -> Any:
-                return self._load_description(desc), calculator, options
         else:
-            provider = self._provider(source)
-            desc = capture_input(source, provider)
+            ready = source, self._provider(source)
+            desc = capture_input(*ready)
 
-            def compute() -> Any:
-                return (source, provider), calculator, options
+        def compute() -> Any:
+            return (ready if ready is not None else self._load_description(desc)), calculator, options
 
         return self._coordinate(desc, signature, mode, compute, source=source)
 
@@ -1067,16 +1066,9 @@ class Database:
         # Only an already loaded caller snapshot is exactly the input captured above.
         # A loader can return a new object and must be checked after it runs.
         captured = desc if invocation is None and not isinstance(source, Input) else None
-        if mode == "manual":
-            if invocation is not None:
-                invocation.started = True
-            (sim, provider), calculator, options = compute()
-            manual_result = execute(calculator, sim, options, provider=provider, _saved_input=captured)
-            manual_result._database = self
-            manual_result._save_source = producer_source(source)
-            return manual_result
-
-        run_id, op_id = self._start_run(source, desc, signature, invocation, record, hit)
+        run_id = op_id = None
+        if mode != "manual":
+            run_id, op_id = self._start_run(source, desc, signature, invocation, record, hit)
         if invocation is not None:
             invocation.started, invocation.run_id = True, run_id
         if record is not None:
@@ -1092,12 +1084,17 @@ class Database:
             (sim, provider), calculator, options = compute()
             result = execute(calculator, sim, options, provider=provider, _saved_input=captured)
         except Exception as exc:
+            if run_id is None:
+                raise
             self._repo.fail_run(run_id, exc)
             if invocation is not None:
                 invocation.failed = True
             raise
-        self._attach(result, desc, signature)
         result._save_source = producer_source(source)
+        if run_id is None:
+            result._database = self
+            return result
+        self._attach(result, desc, signature)
         if result.errors:
             self._repo.fail_run(run_id, RuntimeError(str(result.errors)))
             if invocation is not None:

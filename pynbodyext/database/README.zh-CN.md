@@ -29,6 +29,11 @@ with Database("analysis.sqlite") as db:
 `CalculatorSignature` 传给 `snap.results`，或把可读配方键交给
 `db.results.where(calculator=key)`。要读取某个确定的结果版本，使用 `db.fetch(first)`。
 
+`mass.to_signature()` 的 `payload` 只读。用 `mass.to_signature().as_dict(full=True)`
+获取可编辑副本。修改副本后，查询和刷新仍使用原配方。如果旧版本曾把测量值写到
+被修改的签名下，请用原始粒子和 `mode="refresh"` 重新计算受影响的量。
+此前固定的历史版本仍保留当时记录的值。
+
 | 模式 | 使用场景 |
 | --- | --- |
 | `manual` | 只计算，稍后可以调用 `.save()`。未指定数据库时默认使用此模式。 |

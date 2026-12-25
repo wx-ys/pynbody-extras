@@ -312,6 +312,14 @@ count_now = r.star.profile.post.strong_rings(threshold=0.3)
 
 - Use `@statistic` to reduce one bin. Use `@derived` for fields aligned with the grid.
   Retrieve the default result with `r["populated"]` or pass a parameterized query.
+- Declare shared inputs with `requires`. For example, two fields that need
+  `"mass.sum"` can share that column on the same grid. Reuse the request
+  `request = populated(minimum=20)` with `r[request]` or `r.star[request]`. Each selection
+  computes its own counts. Replacing an upstream plug-in invalidates dependent
+  columns, including those on retained SPH views.
+- Give a weighted statistic a second argument for weights. A one-argument
+  statistic such as `spread` rejects `"mass.spread@mass"`. For an SPH statistic
+  supply a separate `sph=` reduction that includes the kernel weights.
 - Give a derived field a distinct identifier such as `mean_stellar_mass`. The legacy
   decorators `Bin1D.derived` and `BinNDResult.derived` still accept dotted names
   outside the query grammar. Names such as `mass.mean`, `density` and `mass.density`

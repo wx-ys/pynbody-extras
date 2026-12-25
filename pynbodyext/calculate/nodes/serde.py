@@ -27,14 +27,13 @@ from pynbodyext.calculate.result._encoding import (
     _encode_init_entries,
     _Encoded,
     _Encoder,
+    _encodings,
     _merge_encoded,
     _session_token,
     _sort_encoded_commutative,
 )
 from pynbodyext.calculate.result.enums import BuiltinKinds, RevertPolicy
-from pynbodyext.calculate.result.signature import CalculatorSignature, _Decoder, _pipeline_output_values
-
-from .parameter_state import _validation_encodings
+from pynbodyext.calculate.result.signature import CalculatorSignature, _decode_value, _pipeline_output_values
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -45,12 +44,6 @@ def _is_calculator(value: Any) -> bool:
     from .base import CalculatorBase
 
     return isinstance(value, CalculatorBase)
-
-
-def _is_transform_base(value: Any) -> bool:
-    from .transforms import TransformBase
-
-    return isinstance(value, TransformBase)
 
 
 def _class_identity(calculator: Any) -> dict[str, Any]:
@@ -94,7 +87,9 @@ def _resolve_class(payload: dict[str, Any]) -> Any:
 
 
 def _transform_state(calculator: Any, inline_bytes: int, path: str) -> tuple[dict[str, Any] | None, list[_Encoded]]:
-    if not _is_transform_base(calculator):
+    from .transforms import TransformBase
+
+    if not isinstance(calculator, TransformBase):
         return None, []
 
     state: dict[str, Any] = {}
@@ -107,9 +102,7 @@ def _transform_state(calculator: Any, inline_bytes: int, path: str) -> tuple[dic
         mf = _Encoder.encode_value(calculator.measure_filter, f"{path}.measure_filter", inline_bytes)
         state["measure_filter"] = mf.value
         children.append(mf)
-    if not state:
-        return None, []
-    return state, children
+    return state or None, children
 
 
 def _encode_scope(scope: Any, path: str, inline_bytes: int) -> _Encoded:
@@ -178,7 +171,6 @@ def _encode_special(calculator: Any, path: str, inline_bytes: int) -> _Encoded |
     from .pipeline import Pipeline
     from .transforms import TransformChain
 
-    ts, ts_children = _transform_state(calculator, inline_bytes, path)
     encoded: _Encoded | None = None
 
     if isinstance(calculator, Pipeline) and type(calculator).__init__ is Pipeline.__init__:
@@ -200,6 +192,7 @@ def _encode_special(calculator: Any, path: str, inline_bytes: int) -> _Encoded |
         encoded = _merge_encoded({"node": "combined", "items": [e.value for e in items]}, items)
 
     elif isinstance(calculator, TransformChain):
+        ts, ts_children = _transform_state(calculator, inline_bytes, path)
         transforms = [
             _Encoder.encode_calculator_value(t, f"{path}.transforms[{i}]", inline_bytes)
             for i, t in enumerate(calculator.transforms)
@@ -314,12 +307,15 @@ def encode_calculator(
     if not _is_calculator(calculator):
         raise TypeError(f"expected CalculatorBase, got {type(calculator)!r}")
 
-    memo = _validation_encodings.get()
+    memo = _encodings.get()
     if memo is not None:
         previous = memo.get((id(calculator), inline_array_bytes))
         if previous is not None:
-            _, item = previous
-            return item.value, item.constructible, item.paths, item.unstable
+            _, prefix, item = previous
+            # Payloads belong to nodes, diagnostics belong to each occurrence.
+            paths = tuple(path + p[len(prefix) :] for p in item.paths)
+            unstable = tuple(path + p[len(prefix) :] for p in item.unstable)
+            return item.value, item.constructible, paths, unstable
 
     encoded = _encode_special(calculator, path, inline_array_bytes)
     if encoded is None:
@@ -343,7 +339,7 @@ def encode_calculator(
 
     if memo is not None:
         # Keep temporary nodes returned by custom hooks alive for this check.
-        memo[id(calculator), inline_array_bytes] = calculator, encoded
+        memo[id(calculator), inline_array_bytes] = calculator, path, encoded
     return encoded.value, encoded.constructible, encoded.paths, encoded.unstable
 
 
@@ -354,7 +350,7 @@ def encode_calculator(
 
 def _decode_scoped(payload: dict[str, Any]) -> Any:
     """Decode a plain calculator wrapped with a scope (see ``encode_calculator``)."""
-    base = _Decoder.decode_value(payload["base"])
+    base = _decode_value(payload["base"])
     base.scope = _decode_scope(payload["scope"])
     return base
 
@@ -365,9 +361,9 @@ def _decode_generic(payload: dict[str, Any]) -> Any:
     rebuild = getattr(cls, "from_signature_payload", None)
     if not callable(rebuild) or "opaque_id" in payload.get("identity", {}):
         raise ValueError(f"cannot reconstruct {payload['class']}: it defines no from_signature_payload()")
-    outputs = _pipeline_output_values(payload, _Decoder.decode_value) if "outputs" in payload else None
+    outputs = _pipeline_output_values(payload, _decode_value) if "outputs" in payload else None
     identity = {
-        key: _Decoder.decode_value(_resolve_output_refs(value, outputs) if outputs is not None else value)
+        key: _decode_value(_resolve_output_refs(value, outputs) if outputs is not None else value)
         for key, value in payload.get("identity", {}).items()
     }
     rebuilt = _apply_transform_state(rebuild(identity), payload.get("transform"))
@@ -407,19 +403,19 @@ def _decode_pipeline(payload: dict[str, Any]) -> Any:
     # Older pipeline payloads may legitimately name a subclass.
     if not isinstance(cls, type) or not issubclass(cls, Pipeline):
         raise ValueError(f"pipeline signature requires a Pipeline class, got {payload['class']!r}")
-    return cls(_pipeline_output_values(payload, _Decoder.decode_value))
+    return cls(_pipeline_output_values(payload, _decode_value))
 
 
 def _decode_combined(payload: dict[str, Any]) -> Any:
     from .base import CombinedCalculator
 
-    return CombinedCalculator(*(_Decoder.decode_value(item) for item in payload["items"]))
+    return CombinedCalculator(*(_decode_value(item) for item in payload["items"]))
 
 
 def _decode_transform_chain(payload: dict[str, Any]) -> Any:
     cls = _resolve_class(payload)
     return _apply_transform_state(
-        cls(*(_Decoder.decode_value(item) for item in payload["transforms"])), payload.get("transform")
+        cls(*(_decode_value(item) for item in payload["transforms"])), payload.get("transform")
     )
 
 
@@ -428,38 +424,37 @@ def _decode_filter_op(payload: dict[str, Any]) -> Any:
 
     op = payload["op"]
     if op == "and":
-        return AndFilter(_Decoder.decode_value(payload["left"]), _Decoder.decode_value(payload["right"]))
+        return AndFilter(_decode_value(payload["left"]), _decode_value(payload["right"]))
     if op == "or":
-        return OrFilter(_Decoder.decode_value(payload["left"]), _Decoder.decode_value(payload["right"]))
+        return OrFilter(_decode_value(payload["left"]), _decode_value(payload["right"]))
     if op == "not":
-        return NotFilter(_Decoder.decode_value(payload["child"]))
+        return NotFilter(_decode_value(payload["child"]))
     raise ValueError(f"unsupported filter op: {op!r}")
 
 
 def _decode_constant_property(payload: dict[str, Any]) -> Any:
     from .expr import ConstantProperty
 
-    return ConstantProperty(_Decoder.decode_value(payload["value"]))
+    return ConstantProperty(_decode_value(payload["value"]))
 
 
 def _decode_calculator_value_property(payload: dict[str, Any]) -> Any:
     from .expr import CalculatorValueProperty
 
-    return CalculatorValueProperty(_Decoder.decode_value(payload["calculator"]))
+    return CalculatorValueProperty(_decode_value(payload["calculator"]))
 
 
 def _decode_op_property(payload: dict[str, Any]) -> Any:
     from .expr import OpProperty
 
-    return OpProperty(payload["op_name"], [_Decoder.decode_value(item) for item in payload["operands"]])
+    return OpProperty(payload["op_name"], [_decode_value(item) for item in payload["operands"]])
 
 
 def _decode_scope(payload: dict[str, Any]) -> Any:
-    from pynbodyext.calculate.result.enums import RevertPolicy
     from pynbodyext.calculate.runtime.scopes import ScopeSpec
 
-    transforms = tuple(_Decoder.decode_value(item) for item in payload.get("transforms", ()))
-    filter_node = _Decoder.decode_value(payload["filter"]) if "filter" in payload else None
+    transforms = tuple(_decode_value(item) for item in payload.get("transforms", ()))
+    filter_node = _decode_value(payload["filter"]) if "filter" in payload else None
     revert_policy = RevertPolicy(payload.get("revert_policy", RevertPolicy.ALWAYS.value))
     return ScopeSpec(transforms=transforms, filter=filter_node, revert_policy=revert_policy)
 
@@ -467,31 +462,21 @@ def _decode_scope(payload: dict[str, Any]) -> Any:
 def _apply_transform_state(calculator: Any, payload: dict[str, Any] | None) -> Any:
     if payload is not None:
         if "revert_policy" in payload:
-            calculator.revert_policy = _Decoder.decode_value(payload["revert_policy"])
+            calculator.revert_policy = _decode_value(payload["revert_policy"])
         if "measure_filter" in payload:
-            calculator.measure_filter = _Decoder.decode_value(payload["measure_filter"])
+            calculator.measure_filter = _decode_value(payload["measure_filter"])
     return calculator
-
-
-def _decode_special(payload: dict[str, Any]) -> Any:
-    """Decode a special (non-dataclass) calculator payload."""
-    node_type = payload["node"]
-    if node_type == "lambda_property":
-        raise ValueError("cannot reconstruct LambdaProperty from signature")
-    handler = _SPECIAL_DECODERS.get(node_type)
-    if handler is None:
-        raise ValueError(f"unsupported special calculator node: {node_type!r}")
-    return handler(payload)
 
 
 def _decode_dataclass(payload: dict[str, Any]) -> Any:
     """Decode a dataclass calculator payload."""
     cls = _resolve_class(payload)
-    values = {name: _Decoder.decode_value(enc) for name, enc in payload.get("init", {}).items()}
+    values = {name: _decode_value(enc) for name, enc in payload.get("init", {}).items()}
     return _apply_transform_state(cls(**values), payload.get("transform"))
 
 
 _SPECIAL_DECODERS: dict[str, Any] = {
+    "dataclass": _decode_dataclass,
     "generic": _decode_generic,
     "pipeline": _decode_pipeline,
     "scoped": _decode_scoped,
@@ -506,9 +491,13 @@ _SPECIAL_DECODERS: dict[str, Any] = {
 
 def decode_calculator(payload: dict[str, Any]) -> Any:
     """Rebuild a calculator from its signature payload."""
-    if payload.get("node") == "dataclass":
-        return _decode_dataclass(payload)
-    return _decode_special(payload)
+    kind = payload["node"]
+    if kind == "lambda_property":
+        raise ValueError("cannot reconstruct LambdaProperty from signature")
+    handler = _SPECIAL_DECODERS.get(kind)
+    if handler is None:
+        raise ValueError(f"unsupported special calculator node: {kind!r}")
+    return handler(payload)
 
 
 register_calculator_layer(is_node=_is_calculator, encode=encode_calculator, decode=decode_calculator)

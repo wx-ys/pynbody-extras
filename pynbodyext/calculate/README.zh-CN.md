@@ -83,6 +83,24 @@ rows = sample.to_records(units={"M": "Msol"})
 如果怀疑旧列或缓存结果的标识有误，请重新构建配方，在相同输入上重新测量。
 [运行指南](runtime/README.zh-CN.md)介绍了强制刷新的方法。
 
+签名保存只读快照，嵌套的列表和字典也受保护。需要检查、编辑或导出记录时，
+用 `as_dict()` 取得独立副本。
+
+```python
+from pynbodyext.calculate import CalculatorSignature
+from pynbodyext.properties import ParamSum
+
+original = ParamSum("mass").to_signature()
+record = original.as_dict(full=True)
+restored = CalculatorSignature.from_dict(record)
+assert restored.same_identity(original)
+```
+
+编辑 `record` 不会改变这两份快照。变更定心孔径或坐标恢复策略时，
+用 `measure_with(...)` 或 `revert(...)` 创建新变换，避免直接给已签名变换的字段赋值。
+一次签名过程中，共享子表达式只编码一次，每个输出仍保留各自的诊断路径。
+每次执行都会重新检查当前输入，批处理中的各次调用也一样。
+
 ## 从配方到结果
 
 - [nodes](nodes/) 定义节点和组合规则。[params/fields.py](params/fields.py) 声明参数，[params/resolution.py](params/resolution.py) 解析依赖。

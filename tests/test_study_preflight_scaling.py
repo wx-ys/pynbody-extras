@@ -109,8 +109,10 @@ def test_study_columns_are_decoded_and_hashed_once_per_operation(sample, monkeyp
     _, study, _ = sample
     table = study.collect(missing="keep")
     columns = tuple(study.calculations.values())
-    study.calculations["mass"].payload.clear()
-    table.calculations["twice"].payload.clear()
+    for snapshot in (study.calculations["mass"], table.calculations["twice"]):
+        snapshot.as_dict()["payload"].clear()
+        with pytest.raises(ValueError, match="recipe"):
+            snapshot.payload.clear()
     decode, digest = CalculatorSignature.from_json, CalculatorSignature.hash.fget
     reads, hashes = Counter(), Counter()
 

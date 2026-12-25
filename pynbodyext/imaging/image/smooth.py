@@ -411,8 +411,12 @@ def normalize(
     vmin, vmax = value_limits(array, vmin=vmin, vmax=vmax, percentiles=percentiles)
     if vmax == vmin:
         return np.where(finite, 0.0, np.nan)
-    with np.errstate(invalid="ignore"):  # non-finite entries are masked out below
-        unit = np.clip((array - vmin) / (vmax - vmin), 0.0, 1.0)
+    unit = np.clip(array, vmin, vmax)
+    if not np.isfinite(vmax - vmin):
+        unit *= 0.5
+        vmin, vmax = 0.5 * vmin, 0.5 * vmax
+    unit -= vmin
+    unit /= vmax - vmin
     return np.where(finite, _apply_stretch(unit, stretch, asinh_a), np.nan)
 
 

@@ -16,6 +16,7 @@ from pynbodyext.calculate.study.definition import ObjectRef
 from pynbodyext.calculate.study.table import SavedResultRef, StudyTable, TimelineView, _finite_number
 from pynbodyext.properties._catalogue import _number
 from pynbodyext.sublink import Key
+from pynbodyext.util.arrays import linear_percentiles, scaled_values
 
 from .events import EvolutionEvent, _series
 from .evolution import SpinChange
@@ -364,7 +365,7 @@ def _common_values(windows: tuple[EventWindow, ...], field: str) -> tuple[np.nda
             rows.append(array)
         else:
             try:
-                rows.append(np.asarray(array) * source.ratio(target))
+                rows.append(scaled_values(np.asarray(array), source.ratio(target)))
             except pu.UnitsException as exc:
                 raise ValueError(f"Incompatible units for {field}.") from exc
     return np.asarray(rows), target
@@ -447,8 +448,8 @@ def stack_events(
                 samples = [list(row.values()) for row in by_galaxy.values()]
                 counts[label][i] = sum(map(len, samples))
                 galaxy_counts[label][i] = len(samples)
-                data = [np.median(s) for s in samples] if weight_by == "galaxy" else np.concatenate(samples)
-                output[:, i] = np.percentile(data, levels)
+                data = [linear_percentiles(s, (50.0,))[0] for s in samples] if weight_by == "galaxy" else np.concatenate(samples)
+                output[:, i] = linear_percentiles(data, levels)
         values[label] = SimArray(output, unit) if unit is not None else output
     return EventStack(offsets, levels, weight_by, values, counts, galaxy_counts)
 

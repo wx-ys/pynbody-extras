@@ -12,7 +12,7 @@ from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.calculate import BinAxis
-from pynbodyext.util.arrays import increasing_edges
+from pynbodyext.util.arrays import increasing_edges, scalar_in_units
 
 
 def _unit(x: Any) -> Any:
@@ -34,26 +34,15 @@ def _check_dimension(array: Any, expected: str, name: str) -> None:
 
 def _number(value: Any, unit: Any, name: str, *, column: Any = None) -> float:
     """Bare numbers use the selected unit. Convert quantities before comparing."""
+    context = column.conversion_context() if hasattr(column, "conversion_context") else {}
     try:
-        if isinstance(value, str):
-            value = units.Unit(value)
-        if units.has_units(value) or units.is_unit(value):
-            if unit is None:
-                raise ValueError(f"{name} has units but the column is unitless.")
-            context = column.conversion_context() if hasattr(column, "conversion_context") else {}
-            value = value.in_units(unit, **context)
+        return scalar_in_units(value, unit, name, **context)
     except (units.UnitsException, KeyError) as exc:
         raise ValueError(f"Incompatible {name} units.") from exc
-    raw = np.asarray(value)
-    if raw.shape or raw.dtype.kind not in "iuf" or not np.isfinite(raw):
-        raise ValueError(f"{name} must be a finite real scalar.")
-    return float(raw)
 
 
 def _column_number(value: Any, column: Any, name: str) -> float:
     """Convert a cut to the column frame while its a and h are available."""
-    if np.ma.is_masked(value):
-        raise ValueError(f"{name} requires an unmasked value.")
     return _number(value, _unit(column), name, column=column)
 
 

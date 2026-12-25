@@ -27,7 +27,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 from pynbodyext.calculate.interfaces import resolve_signature_type
 
-from ._encoding import DEFAULT_INLINE_ARRAY_BYTES, _Encoder, signature_fields
+from ._encoding import DEFAULT_INLINE_ARRAY_BYTES, _Encoder, _short_class_name, signature_fields
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -37,11 +37,6 @@ if TYPE_CHECKING:
 # ---------------------------------------------------------------------------
 # Shared module-level utilities
 # ---------------------------------------------------------------------------
-
-
-def _short_class_name(path: str) -> str:
-    """Return the unqualified class name from a dotted path."""
-    return path.rsplit(".", 1)[-1]
 
 
 def _quote_string(value: str) -> str:

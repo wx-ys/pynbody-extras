@@ -271,6 +271,12 @@ count_now = r.star.profile.post.strong_rings(threshold=0.3)
 
 - 单箱归约用 `@statistic`。同网格上逐箱对应的字段用 `@derived`，
   默认值可直接写 `r["populated"]`，参数化请求使用查询对象。
+- 用 `requires` 声明共用的输入。例如，两个需要 `"mass.sum"` 的字段可以在同一网格上
+  复用该列。定义 `request = populated(minimum=20)` 后，可用 `r[request]` 和 `r.star[request]`
+  分别查询全部粒子和恒星。每个子集独立计数。替换上游插件后，依赖它的缓存列会失效，
+  包括已持有的 SPH 视图中的列。
+- 加权统计函数用第二个参数接收权重。`spread` 这样只有一个参数的统计函数会拒绝
+  `"mass.spread@mass"`。要支持 SPH，还需通过 `sph=` 提供计入核权重的归约函数。
 - 为派生字段选用独立的标识符，例如 `mean_stellar_mass`。旧式装饰器 `Bin1D.derived`
   和 `BinNDResult.derived` 仍允许使用不与查询语法冲突的含点名称。即使设置
   `overwrite=True`，也不能占用 `mass.mean`、`density` 或 `mass.density` 等保留名称。

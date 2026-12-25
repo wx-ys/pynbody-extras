@@ -22,7 +22,6 @@ from typing import TYPE_CHECKING, Any, ClassVar, Generic, TypeVar, cast, overloa
 
 import numpy as np
 from pynbody import units
-from pynbody.array import SimArray
 
 from pynbodyext.calculate.display import (
     Badge,
@@ -57,6 +56,7 @@ from pynbodyext.calculate.runtime.scopes import ScopeSpec  # noqa: TC001 - inher
 from pynbodyext.calculate.runtime.sim_identity import SimIdentityProvider  # noqa: TC001 - public annotations
 from pynbodyext.calculate.store.base import ResultStore  # noqa: TC001 - public annotations
 from pynbodyext.util._type import Self, TypeVarTuple, Unpack
+from pynbodyext.util.arrays import scalar_in_units
 
 if TYPE_CHECKING:
     from pynbodyext.calculate.result.enums import NodeKind
@@ -75,10 +75,6 @@ TPublic = TypeVar("TPublic")
 U = TypeVar("U")
 Ts = TypeVarTuple("Ts")
 Us = TypeVarTuple("Us")
-
-
-def _coerce_unit(value: UnitLike) -> units.UnitBase:
-    return units.Unit(value)
 
 
 def _merge_dependencies(*groups: list[CalculatorBase[Any, Any]]) -> list[CalculatorBase[Any, Any]]:
@@ -767,27 +763,14 @@ class _CalculatorRunMixin(_CalculatorContract, Generic[TRaw, TPublic]):
         sim: Any,
         target_units: UnitLike | None = None,
     ) -> float:
-        target_unit = _coerce_unit(target_units) if target_units is not None else sim[sim_parameter].units
-
-        if isinstance(value, str):
-            value = _coerce_unit(value)
-
-        if isinstance(value, units.UnitBase):
-            value = float(value.in_units(target_unit, **sim.conversion_context()))
-
+        target = units.Unit(target_units) if target_units is not None else sim[sim_parameter].units
         if isinstance(value, np.ndarray):
-            if value.ndim == 0 or value.size == 1:
-                if isinstance(value, SimArray):
-                    value = value.in_units(target_unit, **sim.conversion_context()).item()
-                else:
-                    value = value.item()
-            else:
+            if value.size != 1:
                 raise TypeError(f"value must be scalar-like, got shape {value.shape}")
-
+            value = value.reshape(())
         if isinstance(value, (int, float)):
             return float(value)
-
-        raise TypeError(f"unsupported value type: {type(value)!r}")
+        return scalar_in_units(value, target, sim_parameter, **sim.conversion_context())
 
 
 class _CalculatorComposeMixin(_CalculatorContract, Generic[TRaw, TPublic]):

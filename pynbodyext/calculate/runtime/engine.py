@@ -391,7 +391,7 @@ class EvalEngine:
                 node_sig = _precomputed_node_sig
                 if _precomputed_structured_sig is not None:
                     node_sig = _precomputed_structured_sig.cache_key()
-                root = self._evaluate_light(node, ctx, work, node_sig=node.signature() if node_sig is None else node_sig)
+                return self._evaluate_light(node, ctx, work, node_sig=node.signature() if node_sig is None else node_sig)
         except Exception:
             if _pipeline_parent is not None and ctx.pipeline_frame_failed:
                 _pipeline_parent.pipeline_frame_failed = True
@@ -399,10 +399,6 @@ class EvalEngine:
             if options.errors == ErrorPolicy.RAISE:
                 raise
             return None  # type: ignore[return-value]
-        store = ctx.nodes.runtime.get(root.node_id)
-        if store is None:
-            return None  # type: ignore[return-value]
-        return store.public_value
 
     def _run_minimal(self, node: CalculatorBase[TRaw, TPublic], sim: Any, options: RunOptions) -> TPublic:
         """Absolute minimal execution path for nodes with no child CalculatorBase dependencies.
@@ -428,65 +424,20 @@ class EvalEngine:
             return None  # type: ignore[return-value]
 
     def _evaluate_light(
-        self,
-        node: CalculatorBase[TRaw, TPublic],
-        ctx: ExecutionContext,
-        work: NodeInput,
-        *,
-        node_sig: tuple[Any, ...],
-    ) -> ResultNode:
-        """Evaluate a fresh root. Its dependencies use normal evaluation and cache sharing."""
-        stack_key = (id(node), work.cache_token)
-
-        if stack_key in ctx._evaluation_stack:
-            raise CycleError(f"Cycle detected while evaluating {node.log_label!r}")
-
-        node_result = ResultNode(
-            node_id=ctx.new_node_id(),
-            kind=node.kind,
-            signature=node_sig,
-            name=node.name,
-            display_name=node.log_label,
-            class_info=NodeClassInfo(
-                calculator_type=node.__class__.__name__,
-                calculator_class_path=class_path(node),
-            ),
-            record=NodeRecord(policy=node.record_policy or ctx.options.default_record_policy),
-        )
-        ctx.register_node(node_result)
-
-        ctx._evaluation_stack.append(stack_key)
-        try:
-            state = self._execute_node_body_light(node, ctx, node_result, work)
-        except _NodeExecutionFailure as failure:
-            raise failure.cause from None
-        finally:
-            ctx._evaluation_stack.pop()
-
-        ctx.register_runtime_value(node_result.node_id, state.raw_value, state.public_value)
-        node_result.status = NodeStatus.OK
-        return node_result
-
-    def _execute_node_body_light(
-        self, node: CalculatorBase[T, Any], ctx: ExecutionContext, node_result: ResultNode, work: NodeInput
-    ) -> _NodeExecutionState:
-        """Like :meth:`_execute_node_body` but without progress events or log entries.
-
-        Pushes *node_result* onto the node stack so that ``ctx.phase()`` inside
-        ``node.execute()`` still has a valid current node.  Skips
-        ``ctx.node_scope`` (which emits ``on_node_start``/``on_node_end`` and
-        two ``ctx.log`` calls) and ``ctx.observe_node_access`` (which is
-        irrelevant when ``options.observe=False``).
-        """
+        self, node: CalculatorBase[TRaw, TPublic], ctx: ExecutionContext, work: NodeInput, *, node_sig: tuple[Any, ...]
+    ) -> TPublic:
+        """Only descendants of this fresh root need cache entries and progress events."""
+        result = self._create_node_result(node, ctx, node_sig)
         state = _NodeExecutionState()
-        ctx._node_stack.append(node_result)
+        ctx._evaluation_stack.append((id(node), work.cache_token))
+        ctx._node_stack.append(result)
         try:
             self._execute_scoped_node(node, ctx, work, state)
-        except Exception as exc:
-            raise _NodeExecutionFailure(exc, state) from exc
+            result.status = NodeStatus.OK
+            return state.public_value
         finally:
             ctx._node_stack.pop()
-        return state
+            ctx._evaluation_stack.pop()
 
     @staticmethod
     def _check_node_input(node: CalculatorBase[Any, Any], work: NodeInput) -> Any:
@@ -583,11 +534,8 @@ class EvalEngine:
         if cached_node is not None:
             return cached_node
 
-        structured_signature = (
-            plan.structured_signature if plan.structured_signature is not None else node.to_signature()
-        )
-        node_result = self._create_node_result(node, ctx, structured_signature)
-        ctx.register_node(node_result)
+        structured_signature = plan.structured_signature
+        node_result = self._create_node_result(node, ctx, structured_signature.cache_key(), structured_signature.payload)
         if ctx.selection_recorder is not None:
             ctx.selection_recorder.register(node, node_result.node_id, structured_signature, plan.work.sim_current)
         is_root = ctx.current_node is None
@@ -624,61 +572,43 @@ class EvalEngine:
         cache_policy = getattr(node, "cache_policy", CachePolicy.AUTO)
         cacheable = bool(getattr(node, "cacheable", True)) and cache_policy != CachePolicy.NONE
         compiled_signature = node.to_signature()
-        node_signature = compiled_signature.cache_key()
-        observed_cache_prefix = None
-        if ctx.options.observe:
-            observed_scope = work.observed_scope_cache_token
-            stack_scope = observed_scope
-            # Native transforms can dirty pos while an observed property reads
-            # x, or a derived field. Both apply and revert change that frame.
-            observed_cache_prefix = (
-                ctx.sim_signature,
-                observed_scope,
-                node_signature,
-                work.pipeline_managed,
-                ctx.mutation.pipeline_generation,
-            )
-            cache_key: tuple[Any, ...] = observed_cache_prefix
-        else:
-            cache_token = work.cache_token
-            stack_scope = cache_token  # type: ignore[assignment]
-            cache_key = (ctx.sim_signature, cache_token, node_signature, work.pipeline_managed)
+        observe = ctx.options.observe
+        stack_scope = work.observed_scope_cache_token if observe else work.cache_token
+        cache_key: tuple[Any, ...] = (
+            ctx.sim_signature, stack_scope, compiled_signature.cache_key(), work.pipeline_managed
+        )
+        if observe:
+            # Applying or reverting a native transform changes the frame for derived fields too.
+            cache_key += (ctx.mutation.pipeline_generation,)
 
         return _EvaluationPlan(
             work=work,
             stack_key=(id(node), stack_scope),
             cache_key=cache_key,
-            observed_cache_prefix=observed_cache_prefix,
+            observe=observe,
             cacheable=cacheable,
             cache_policy=cache_policy,
             structured_signature=compiled_signature,
         )
 
     def _semantic_calculator_class_path(self, payload: Any) -> str | None:
-        current = payload
-        while isinstance(current, dict):
-            declared = current.get("class")
+        while isinstance(payload, dict):
+            declared = payload.get("class")
             if isinstance(declared, str):
                 return declared
 
-            if current.get("node") == "calculator_value_property":
-                current = current.get("calculator")
-                continue
-
-            return None
+            if payload.get("node") != "calculator_value_property":
+                break
+            payload = payload.get("calculator")
         return None
 
     def _try_cache_hit(
         self, node: CalculatorBase[Any, Any], ctx: ExecutionContext, plan: _EvaluationPlan
     ) -> ResultNode | None:
         cached_runtime = None
-        cache_key_for_trace = plan.cache_key
         if plan.cacheable:
-            if plan.observed_cache_prefix is not None:
-                cached_runtime = ctx.cache.get_compatible(
-                    plan.observed_cache_prefix, ctx.observed_cache_token_is_current
-                )
-                cache_key_for_trace = plan.observed_cache_prefix
+            if plan.observe:
+                cached_runtime = ctx.cache.get_compatible(plan.cache_key, ctx.observed_cache_token_is_current)
             else:
                 cached_runtime = ctx.cache.get(plan.cache_key)
         if cached_runtime is None:
@@ -686,20 +616,14 @@ class EvalEngine:
                 node_id="pending",
                 node_name=node.log_label,
                 event="miss" if plan.cacheable else "skip",
-                key=repr(cache_key_for_trace),
+                key=repr(plan.cache_key),
             )
             return None
 
         cached_node = ctx.nodes.registry[cached_runtime.node_id]
-        parent = ctx.current_node
-        if parent is not None:
-            if cached_node.node_id not in parent.children:
-                parent.children.append(cached_node.node_id)
-            if parent.node_id not in cached_node.parent_ids:
-                cached_node.parent_ids.append(parent.node_id)
-
+        ctx._link_parent(cached_node)
         node_name = cached_node.label or node.log_label
-        ctx.trace.cache(node_id=cached_node.node_id, node_name=node_name, event="hit", key=repr(cache_key_for_trace))
+        ctx.trace.cache(node_id=cached_node.node_id, node_name=node_name, event="hit", key=repr(plan.cache_key))
         ctx.log("debug", f"cache hit: {node_name}", node_id=cached_node.node_id)
 
         now = time.perf_counter()
@@ -720,21 +644,24 @@ class EvalEngine:
         return cached_node
 
     def _create_node_result(
-        self, node: CalculatorBase[Any, Any], ctx: ExecutionContext, structured_signature: Any
+        self, node: CalculatorBase[Any, Any], ctx: ExecutionContext, signature: tuple[Any, ...], payload: Any = None
     ) -> ResultNode:
-        return ResultNode(
+        result = ResultNode(
             node_id=ctx.new_node_id(),
             kind=node.kind,
-            signature=structured_signature.cache_key(),
+            signature=signature,
             name=node.name,
             display_name=node.log_label,
             class_info=NodeClassInfo(
                 calculator_type=node.__class__.__name__,
                 calculator_class_path=class_path(node),
-                semantic_calculator_class_path=self._semantic_calculator_class_path(structured_signature.payload),
+                semantic_calculator_class_path=self._semantic_calculator_class_path(payload),
             ),
             record=NodeRecord(policy=node.record_policy or ctx.options.default_record_policy),
         )
+
+        ctx.register_node(result)
+        return result
 
     def _execute_node_body(
         self, node: CalculatorBase[T, Any], ctx: ExecutionContext, node_result: ResultNode, work: NodeInput
@@ -804,17 +731,13 @@ class EvalEngine:
             )
         ):
             cache_key = plan.cache_key
-            if plan.observed_cache_prefix is not None:
+            if plan.observe:
                 observed_fields = ctx.observed_cache_fields(node_result)
                 observed_token = ctx.observed_cache_token(observed_fields)
                 node_result.run.artifacts["observed_cache_fields"] = tuple(sorted(observed_fields))
                 node_result.run.artifacts["observed_cache_token"] = observed_token
-                cache_key = (*plan.observed_cache_prefix, observed_token)
-            ctx.cache.set(
-                cache_key,
-                ctx.nodes.runtime[node_result.node_id],
-                index_compatible=plan.observed_cache_prefix is not None,
-            )
+                cache_key = (*plan.cache_key, observed_token)
+            ctx.cache.set(cache_key, ctx.nodes.runtime[node_result.node_id], index_compatible=plan.observe)
             stored_in_runtime_cache = True
 
         node_result.record.value_summary = self.summarize_value(state.public_value)
@@ -843,7 +766,7 @@ class EvalEngine:
     def _build_provenance(
         self, node: CalculatorBase[Any, Any], ctx: ExecutionContext, started: float, finished: float
     ) -> ProvenanceInfo:
-        root_signature = getattr(getattr(ctx, "nodes", None), "root_signature", None) or node.to_signature()
+        root_signature = ctx.nodes.root_signature or node.to_signature()
         return ProvenanceInfo(
             calculator_signature=root_signature.cache_key(),
             calculator_signature_text=root_signature.to_json(),

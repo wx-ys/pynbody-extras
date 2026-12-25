@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import inspect
 import math
+from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import wraps
 from typing import TYPE_CHECKING, Any, Generic, ParamSpec, TypeVar
@@ -14,7 +15,7 @@ from .registries import DEFAULT_REGISTRY, BinDerivedSpec, DerivedRegistry, densi
 from .statistics import PIPELINE_PARSER, get_statistic, parse_pipeline_key, register_pipeline_transform
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Callable, Iterator, Sequence
     from typing import Concatenate
 
     from .arrays import BinsArray
@@ -304,25 +305,53 @@ def encode_key(key: Any, path: tuple[str, ...] = ()) -> Any:
         return key
     if getattr(key, "__bin_factory__", None):
         raise TypeError(f"Call {key.__bin_factory__}() to construct a bin query.")
-    if not isinstance(key, (str, BinQuery)):
-        return key
+    return _bind_key(key, path, {}) if isinstance(key, (str, BinQuery)) else key
+
+
+def _bind_key(key: str | BinQuery[Any], path: tuple[str, ...], bound: dict[str, Any]) -> Any:
+    """Share completed named dependencies without sharing caller settings."""
+    if isinstance(key, str) and key in bound:
+        return bound[key]
+    required: tuple[str, ...]
     if isinstance(key, str) and (base := density_base(key)) is not None:
-        required = (density_numerator(base), "measure")
-        deps = tuple(encode_key(dep, path) for dep in required)
-        return key if deps == required else (_TAG, key, 0, (), deps)
-    spec = _definition(key)
-    if spec is not None:
-        if spec.name in path:
-            raise ValueError("Bin dependency cycle: " + " -> ".join((*path, spec.name)))
-        deps = tuple(encode_key(dep, (*path, spec.name)) for dep in spec.requires)
-        params = key.params if isinstance(key, BinQuery) else ()
-        return key if spec.version == 0 and deps == spec.requires else (_TAG, spec.name, spec.version, params, deps)
-    if isinstance(key, str) and (parsed := parse_pipeline_key(key)) is not None:
+        name, version, required = key, 0, (density_numerator(base), "measure")
+    elif (spec := _definition(key)) is not None:
+        name, version, required = spec.name, spec.version, spec.requires
+    else:
+        assert isinstance(key, str)
+        bound[key] = _stat_recipe(key)
+        return bound[key]
+    if name in path:
+        raise ValueError("Bin dependency cycle: " + " -> ".join((*path, name)))
+    deps = tuple(_bind_key(dep, (*path, name), bound) for dep in required)
+    params = key.params if isinstance(key, BinQuery) else ()
+    recipe = key if version == 0 and deps == required else (_TAG, name, version, params, deps)
+    if isinstance(key, str):
+        bound[key] = recipe
+    return recipe
+
+
+def _stat_recipe(key: str) -> Any:
+    if parsed := parse_pipeline_key(key):
         _, transforms, stat, _ = parsed
         versions = tuple(PIPELINE_PARSER.versions.get(t, 0) for t in transforms)
         if stat.version != 0 or any(versions):
             return (_TAG, key, stat.version, (), versions)
     return key
+
+
+@contextmanager
+def _resolving(name: str, path: list[str], bound: dict[str, Any]) -> Iterator[None]:
+    """Guard callbacks and keep prepared dependencies local to the current request."""
+    if name in path:
+        raise ValueError("Bin dependency cycle: " + " -> ".join((*path, name)))
+    path.append(name)
+    try:
+        yield
+    finally:
+        path.pop()
+        if not path:
+            bound.clear()
 
 
 def decode_key(key: Any) -> Any:
@@ -443,7 +472,7 @@ def validate_query_init(init: dict[str, Any]) -> None:
         encoded = _query_literal(value)
         try:
             key = decode_key(encoded)
-            if not isinstance(key, (str, BinQuery)) or not same_key(encode_key(key), encoded):
+            if not isinstance(key, (str, BinQuery)):
                 raise ValueError(f"Missing or incorrect version for bin query {encoded!r}.")
             if isinstance(key, str) and DEFAULT_REGISTRY.definition(key) is None:
                 base = density_base(key)
