@@ -48,7 +48,8 @@ def branches(tmp_path_factory):
         "FirstProgenitorID": [*range(1, 9), -1, -1],
         "NextProgenitorID": [-1] * 6 + [9] + [-1] * 3,
     }
-    with Database(directory / "events.sqlite") as db:
+    # Only the exported study survives. Opt out of file journal comparisons.
+    with Database("sqlite://", journal_mode=None) as db:
         cats = {}
         for snap, n in enumerate([1, 2, 3, 1, 2, 2, 4, 3, 3], 1):
             particles = write_snapshot(directory / f"snap_{snap}")

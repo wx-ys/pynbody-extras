@@ -126,18 +126,11 @@ def test_both_styles_render_every_object() -> None:
             assert bundle["text/html"]
 
 
-@pytest.mark.parametrize("name", ["github", "plain"])
-def test_retired_style_names_are_not_builtin(name) -> None:
-    with pytest.raises(ValueError, match="unknown repr style"):
-        set_repr_style(name)
-    with pytest.raises(ValueError, match="unknown repr style"), repr_style(name):
-        pytest.fail("retired style accepted")
-    assert get_repr_style() == "rich"
-
-
 def test_unknown_style_is_refused() -> None:
     with pytest.raises(ValueError, match="unknown repr style"):
         set_repr_style("fancy")
+    with pytest.raises(ValueError, match="unknown repr style"), repr_style("fancy"):
+        pytest.fail("accepted an unknown style")
     assert get_repr_style() == "rich"
 
 

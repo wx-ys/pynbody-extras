@@ -122,6 +122,8 @@ example = sys.stdin.read()
 test = doctest.DocTestParser().get_doctest(example, {}, "FixtureWindMass", "<disclose>", 0)
 assert test.examples
 doctest.DebugRunner().run(test)
+from pynbodyext.calculate import Post
+assert Post.qualified()["value.fixture_double"]().apply(3) == 6
 """
 
 
@@ -190,4 +192,3 @@ def test_new_calculator_discovered_without_changing_indexes(tmp_path):
         shutil.copyfile(checkout / "pynbodyext" / filename, installed / filename)
     example = run("-I", "-S", "-c", READER, str(installed.parent))
     run("-I", "-c", EXECUTE, str(checkout), stdin=example)
-    run("-c", "from pynbodyext.calculate import Post; assert Post.qualified()['value.fixture_double']().apply(3) == 6")

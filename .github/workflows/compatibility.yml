@@ -17,8 +17,12 @@ name: Cross-platform tests
 permissions:
   contents: read
 
+# Allow slow dependency downloads to finish without retrying failed tests.
+env:
+  UV_HTTP_TIMEOUT: "90"
+
 jobs:
-  compatibility:
+  installed-core:
     strategy:
       fail-fast: false
       matrix:
@@ -41,6 +45,24 @@ jobs:
         run: |
           uv sync --frozen --package pynbodyext-core --no-default-groups --no-editable
           uv run --no-sync python -I -X utf8 scripts/check_installation_artifacts.py probe core native
+
+  compatibility:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: "1"
+      MPLBACKEND: Agg
+      OMP_NUM_THREADS: "2"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+      - run: uv python install
       - name: Install the full workspace and verify the native and database imports
         run: |
           uv sync --frozen --all-packages --all-extras

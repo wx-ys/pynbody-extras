@@ -30,7 +30,8 @@ def branch_table(tmp_path_factory):
         return sim
 
     folder = tmp_path_factory.mktemp("assembly")
-    with Database(folder / "branch.sqlite") as db:
+    # Only the exported study survives. Opt out of file journal comparisons.
+    with Database("sqlite://", journal_mode=None) as db:
         cats = {}
         for snap, count in enumerate([1, 2, 3, 3, 1], 1):
             sim = write_snapshot(folder / f"snap_{snap}")

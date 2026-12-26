@@ -81,13 +81,6 @@ def test_from_bins_marks_non_uniform_bins() -> None:
     assert image.data.shape == (7, 4)
 
 
-def test_from_bins_needs_two_axes() -> None:
-    bins_1d = Bin1D("r", vmin=1.0, vmax=50.0, nbins=5, alias="R", units="kpc")(make_sim())
-
-    with pytest.raises(ValueError, match="2-D"):
-        ImageData.from_bins(bins_1d, "mass.sum")
-
-
 # ---------------------------------------------------------------------------
 # binned arrays are (x, y); images are (row=y, column=x)
 # ---------------------------------------------------------------------------

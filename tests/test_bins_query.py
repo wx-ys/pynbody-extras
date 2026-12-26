@@ -4,10 +4,9 @@ import numpy as np
 import pytest
 
 
-def test_pipeline_parser_is_the_only_statistic_parser() -> None:
+def test_pipeline_parser_separates_field_transforms_statistic_and_weight() -> None:
     from pynbodyext.calculate.bins import statistics
 
-    assert not hasattr(statistics, "parse_stat_key")
     for query, expected in (("vz.p16", "p16"), ("vz.abs.mean", "mean"), ("age.mean@mass", "mean")):
         field, transforms, statistic, weight = statistics.parse_pipeline_key(query)
         assert statistic.key == expected

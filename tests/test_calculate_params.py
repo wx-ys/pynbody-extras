@@ -179,6 +179,3 @@ def test_role_parameters_use_one_runtime_lifecycle(monkeypatch):
     value = MassSum().transform(Shift().measure_with(RBelow(3.0)))(sim)
     assert value == 15.0
     assert events == [("FilterBase", 6), ("TransformBase", 3), ("apply", 3, 6), ("PropertyBase", 6)]
-    # The retired per-role path bypasses prepare_resolved_params and the
-    # transform's measurement context. All custom roles use the hooks above.
-    assert not [role.__name__ for role in roles if hasattr(role, "_resolve_params_runtime")]

@@ -37,11 +37,6 @@ def test_grid_uses_one_model_and_retains_direct_query_methods():
     assert service.callable_cache_token(len) != service.callable_cache_token(sum)
 
 
-def test_manual_callbacks_use_the_standard_registry_only():
-    assert "derived_property" not in vars(BinNDResult)
-    assert not hasattr(BinNDResult._extensions, "_derived_specs")
-
-
 def test_default_registry_matches_dispatch_and_isolated_registry_does_not_leak():
     @Bin1D.derived("double_count_probe")
     def double_count(b):

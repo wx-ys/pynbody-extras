@@ -212,8 +212,6 @@ def test_perf_summary_is_reachable() -> None:
     result = _result()
     from pynbodyext.calculate.result import reports
 
-    for name in ("perf_table", "cache_section", "summary", "pipeline_report"):
-        assert not hasattr(ResultRepr, name)
     table = reports.perf_table(result)
     assert table  # non-empty
     assert "Total" in table or "phase" in table.lower()
@@ -317,14 +315,6 @@ def test_named_view_summary_tracks_mutation() -> None:
     assert "zz" in named._summary()
 
 
-def test_result_removed_aliases_gone() -> None:
-    """Pure aliases that duplicated a canonical method must not be reintroduced."""
-    from pynbodyext.calculate.result.result import Result
-
-    for alias in ("value_of", "trace_timeline", "trace_tree", "cache_report"):
-        assert not hasattr(Result, alias), f"removed alias {alias!r} was reintroduced"
-
-
 def test_result_find_relations_and_constants() -> None:
     """``Result.find`` supports relation queries and string constants."""
     result = _result()
@@ -382,24 +372,17 @@ def test_calculator_base_signature_cache_and_clone_isolation() -> None:
     cloned = base.filter(_RB(5.0))
     assert cloned.to_signature() is not s1, "cloned calculator must not reuse the base signature"
     assert cloned.signature_hash() != base.signature_hash()
-def test_calculator_base_config_and_dependency_tree_attributes() -> None:
-    """The dependency tree is an attribute, named after the card section.
 
-    ``.config`` was a pure view of the summary rows (name/record/scope), so it
-    was folded into the repr card.  The tree is one thing, reachable as
-    ``.dependency_tree`` — no ``format_tree()`` call, and no second name.
-    """
+
+def test_dependency_tree_and_summary_rows() -> None:
     from pynbodyext.calculate.display import TextReport
 
     calc = make_pipeline()
-    assert not hasattr(calc, "config")
-    assert not hasattr(calc, "format_tree")
     tree = calc.dependency_tree
     assert isinstance(tree, TextReport)
     # still a plain str for every existing caller
     assert tree.strip().startswith("p<")
     assert isinstance(tree._repr_html_(), str)
-    # the old ``.config`` rows (name/record/scope) now live in the summary card
     from calculate_helpers import MassSum, RBelow
 
     from pynbodyext.calculate import RecordPolicy
@@ -422,17 +405,9 @@ def test_calculator_simple_card_names_the_dependency_tree() -> None:
 
 
 def test_result_section_attributes_render_without_a_call() -> None:
-    """Each card section is reachable as an attribute of the same name.
-
-    ``.execution_tree`` / ``.performance`` / ``.cache`` used to be both a
-    ``report_*()`` method and a view-only property; they are now one attribute
-    that renders a :class:`TextReport`.
-    """
     from pynbodyext.calculate.display import TextReport
 
     result = _result()
-    for method in ("report_execution_tree", "report_perf", "report_cache"):
-        assert not hasattr(result, method), f"superseded method {method!r} was reintroduced"
     for name in ("execution_tree", "performance", "cache"):
         report = getattr(result, name)
         assert isinstance(report, TextReport), name

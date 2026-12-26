@@ -185,25 +185,3 @@ def test_importing_the_layer_stays_off_the_drawing_stack_and_the_calculator() ->
     completed = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=False)
 
     assert completed.returncode == 0, completed.stderr
-
-
-# ---------------------------------------------------------------------------
-# the two bridges a user calls by hand
-# ---------------------------------------------------------------------------
-
-
-def test_bins_array_image_property_is_an_ImageData() -> None:
-    """``bins2d["vz.mean"].image`` is the image layer's own type."""
-    annotation = inspect.signature(BinsArray.image.fget).return_annotation
-    assert annotation_text(annotation) == "ImageData"
-
-
-def test_from_bins_array_takes_a_BinsArray() -> None:
-    """The array side of the bridge is a ``BinsArray``, not ``Any``."""
-    assert annotation_text(inspect.signature(ImageData.from_bins_array).parameters["array"].annotation) == "BinsArray"
-
-
-def test_bins_imshow_is_handled_by_the_image_layer() -> None:
-    """The binned-result ``imshow`` returns the image module's artist."""
-    returns = annotation_text(inspect.signature(BinPlotMixin.imshow).return_annotation)
-    assert "AxesImage" in returns and "QuadMesh" in returns

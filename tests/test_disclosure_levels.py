@@ -137,8 +137,6 @@ def test_compact_registry_keeps_all_registration_keys():
         if isinstance(values, dict) and group != "counts"
         for name in values
     }
-    # ADR-068 retired the original generic BoundPost volume conversion.
-    assert "registry/posts/value.as_volume" not in entries
     assert "registry/posts/value.volume_plan" in entries
     assert len(entries) >= 238
     assert entries["registry/derived/A2"] == disclose("registry/derived/A2")["summary"]

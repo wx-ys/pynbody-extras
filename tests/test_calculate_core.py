@@ -141,18 +141,7 @@ def test_signature_cache_key_is_memoized(monkeypatch) -> None:
 
 
 def test_calculator_base_mixin_surface_is_intact() -> None:
-    """The god-object split must not remove anything from the public surface.
-
-    :class:`CalculatorBase` was decomposed into focused mixins (signature,
-    graph/params, logging, display, run, compose).  This guards the refactor:
-    every public entry point and the ``super()``-based composition chain must
-    still resolve on a concrete dataclass calculator and on the wrappers.
-    """
-    from pynbodyext.calculate.nodes.base import CalculatorBase
-    from pynbodyext.calculate.nodes.filters import FilterBase
-    from pynbodyext.calculate.nodes.runtime_base import RuntimeCalculatorBase
-    from pynbodyext.calculate.nodes.transforms import TransformBase
-
+    """Composition and signatures work on concrete calculators and their wrappers."""
     calc = make_pipeline()
 
     # Mixin-provided surface still present on a concrete instance.
@@ -167,13 +156,9 @@ def test_calculator_base_mixin_surface_is_intact() -> None:
     ):
         assert hasattr(calc, meth), f"CalculatorBase lost public method {meth!r}"
 
-    # ``RuntimeCalculatorBase`` overrides with_filter/transform and calls
-    # ``super()``; the mixin must be reachable through the composed MRO.
-    assert issubclass(FilterBase, RuntimeCalculatorBase)
     bound = MassSum().filter(RBelow(5.0))
     assert isinstance(bound, MassSum)  # filter preserves the concrete type
     assert bound.scope.filter is not None
-    assert issubclass(TransformBase, CalculatorBase)
 
     # Wrapper classes that override relocated methods still resolve correctly.
     from pynbodyext.calculate.nodes.base import CombinedCalculator

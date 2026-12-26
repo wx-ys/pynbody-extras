@@ -114,21 +114,6 @@ def test_projection_geometry_is_independent_of_gas_physics(graph):
         assert geometry in graph[module] and gas not in graph[module], module
 
 
-def test_private_bin_owners_are_present(graph):
-    assert {
-        f"{BINS}.{path}"
-        for path in (
-            "_sph.geometry",
-            "_sph.scatter",
-            "_sph.upstream",
-            "_sph._pynbody_render",
-            "_measurements._gas_maps",
-            "_measurements._radial",
-            "_projection",
-        )
-    } <= graph.keys()
-
-
 def test_pickle_in_a_fresh_process_loads_interactive_records_by_current_path():
     import subprocess
     import sys

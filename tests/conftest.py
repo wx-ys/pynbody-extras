@@ -58,6 +58,14 @@ def _data_marked_tests_have_data(request):
 
 
 @pytest.fixture(scope="session")
+def disclosure_records():
+    """Build the source inventory once for read-only documentation checks."""
+    from scripts.disclosure_api import api_records
+
+    return api_records()
+
+
+@pytest.fixture(scope="session")
 def _metadata_schema(tmp_path_factory):
     """Cache only empty schema bytes, never a live engine or a Database UUID."""
     pytest.importorskip("sqlalchemy")
