@@ -1,6 +1,6 @@
 # FEAT-0028 · 用 Study 测量 SubLink 主分支与分批目录样本
 
-[English](en.md) · [Study](../FEAT-0018/zh-CN.md) · [SubLink](../FEAT-0027/zh-CN.md)
+[English](en.md) · [Study](https://github.com/wx-ys/pynbody-extras/blob/b06fdefa70d54fbc06ac57bb515a834eb210f6c8/docs/work/FEAT-0018/zh-CN.md) · [SubLink](../FEAT-0027/zh-CN.md)
 
 ## 目标
 

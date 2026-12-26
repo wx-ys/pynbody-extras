@@ -1,6 +1,6 @@
 # FEAT-0028 · Measure SubLink main branches and catalogue batches with Study
 
-[中文](zh-CN.md) · [Study](../FEAT-0018/en.md) · [SubLink](../FEAT-0027/en.md)
+[中文](zh-CN.md) · [Study](https://github.com/wx-ys/pynbody-extras/blob/b06fdefa70d54fbc06ac57bb515a834eb210f6c8/docs/work/FEAT-0018/en.md) · [SubLink](../FEAT-0027/en.md)
 
 ## Goal
 

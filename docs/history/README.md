@@ -35,7 +35,10 @@ longer exists there.
 
 ## Archiving
 
-The item must already be committed with `status: done` and a `completed` date:
+Check the [retention period](../README.md#completing-and-archiving) before running the command.
+The script checks the committed `done` record and its `completed` date. It does not calculate the
+30-day interval or look up releases. Check for incoming links before removing the local directory.
+For a historical citation, link to the file at the commit in the ledger.
 
 ```bash
 make archive-item ID=BUG-0001

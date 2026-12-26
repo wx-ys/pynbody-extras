@@ -33,7 +33,9 @@ docs/history/
 
 ## 归档
 
-工作项必须已经以 `status: done` 和 `completed` 日期提交：
+先按[保留期规则](../README.zh-CN.md#完成与归档)确认可以归档。
+脚本会检查已提交的 `done` 记录和 `completed` 日期，不会计算 30 天期限或查询发行记录。
+移除目录前先检查哪些文档链接到它。引用历史资料时，请指向月表所列提交中的对应文件。
 
 ```bash
 make archive-item ID=BUG-0001

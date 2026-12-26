@@ -55,3 +55,7 @@
 - State: done
 - Done: Verified ModuleNotFoundError for the optional extension in an isolated export of `30d8098`. The pinned environment passed version sync, uv lock, Ruff, mypy (151 modules), docs and fast pytest (2,163 passed, 14 skipped, 8 deselected). The skips cover native-only checks and optional pandas. The installed extension case passed with PR #62.
 - Next: Retain the verification record until archival.
+
+## 2026-12-26 · Archived reference
+
+- Verification: [TASK-0003 native integration run](https://github.com/wx-ys/pynbody-extras/blob/b06fdefa70d54fbc06ac57bb515a834eb210f6c8/docs/work/TASK-0003/handoff.md) at the last revision before archiving.

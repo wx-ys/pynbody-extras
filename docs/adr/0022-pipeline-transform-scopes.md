@@ -1,6 +1,6 @@
 # ADR-022 · Pipeline transform scopes
 
-2026-11-19 · Phase 1 contract approved for implementation · [BUG-0013](../work/BUG-0013/en.md)
+2026-11-19 · Phase 1 contract approved for implementation · [BUG-0013](https://github.com/wx-ys/pynbody-extras/blob/b06fdefa70d54fbc06ac57bb515a834eb210f6c8/docs/work/BUG-0013/en.md)
 
 A Pipeline evaluates named outputs on a shared particle snapshot. An output
 with a default reversible transform owns that transform through filtering,
