@@ -10,7 +10,7 @@ from enum import Enum
 from importlib import import_module
 from typing import Any
 
-from scripts.audit_api import GRAPH, TARGET, source_index, source_module
+from scripts.audit_api import GRAPH, TARGET, call_signature, source_index, source_module
 from scripts.audit_registries import _factory_fields
 from scripts.disclosure_docs import diagnostics, parse, validate
 
@@ -54,7 +54,7 @@ def _default(value: Any, obj: Any) -> Any:
 def _signature(obj: Any, receiver: bool, names: str) -> tuple[str, list[str]]:
     """Show the bound call with effective positional and keyword boundaries, without annotations."""
     try:
-        signature = inspect.signature(obj)
+        signature = call_signature(obj)
     except (TypeError, ValueError):
         return "?", [] if names == "?" else names.split()
     params = list(signature.parameters.values())

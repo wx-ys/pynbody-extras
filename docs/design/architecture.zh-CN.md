@@ -166,4 +166,15 @@ python -m pytest tests/test_package_layers_contract.py tests/test_layering_contr
 - 通过 Run 查询调用历史，通过结果摘要了解数值元数据，通过[诊断工具](../../pynbodyext/calculate/diagnostics/)查看执行轨迹与耗时，通过日志查看本地输出。
 - 为每个工作树划分独立范围。同一文件按顺序修改，提前协调签名、表结构与公开导出。不同工作树之间没有共享编号锁。合并前核对目标分支的工作项编号，合并记录后从元数据重新生成索引。
 - `PYNBODYEXT_OPENMP` 与 `LIBOMP_PREFIX` 控制原生构建。`OMP_NUM_THREADS`、`MPLBACKEND`、`PYTHONUTF8` 配置测试环境。用 `uv.lock` 固定工作区依赖。
-- 按模块运行定向用例，再执行 `make check`。数据路径、原生代码或公开行为变更另跑 `make test-all`，原生引力变更还需运行 `make cpp-test`。用[基准测试](../../benchmarks/README.zh-CN.md)跟踪性能趋势，用回归测试保障查询次数和数值等价性。[兼容性工作流](../../.github/workflows/compatibility.yml)由人工触发。
+- 按模块运行定向用例，再执行 `make check`。数据路径、原生代码或公开行为变更另跑 `make test-all`，原生引力变更还需运行 `make cpp-test`。用[基准测试](../../benchmarks/README.zh-CN.md)跟踪性能趋势，用回归测试保障查询次数和数值等价性。
+
+## 持续集成
+
+[工作流](../../.github/workflows/compatibility.yml)在每次 PR 更新时并行运行 P0、P1，自动取消该 PR 上一次未完成的运行。手动触发默认为 P2，发布前可选择 P3，也可用 `both` 同时运行 P2、P3。SQLite 对比仍需单独启用。
+
+| 层级 | 环境 | 覆盖范围 |
+| --- | --- | --- |
+| P0 | Ubuntu，Python 3.11–3.14 | 仅安装依赖，验证导入、收集测试，并执行计算器与签名定向测试。依赖原生扩展的模块由 P1、P2 覆盖。 |
+| P1 | Ubuntu，Python 3.11 | 检查锁文件、原生构建、发行元数据、Ruff、mypy、文档、目录和快速测试。 |
+| P2 | Ubuntu 3.11、Windows 3.14、macOS 3.13 | 验证核心包独立安装，运行全部非数据测试，上传测试结果和 SQLite 测量记录。 |
+| P3 | Ubuntu 3.11，每周一 UTC 02:23 或按需触发 | 使用 pandas 和 Gadget、AREPO 快照运行完整测试集，分别验证 PostgreSQL 17 与两个发行包的安装。 |

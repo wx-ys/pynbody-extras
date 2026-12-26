@@ -413,10 +413,11 @@ def test_jobs_reject_reconstructible_selections_and_legacy_views(env):
     assert repo.run_selection(ParamSum("mass"), selection.id, store_name="results").result.value == 2
 
 
-def test_selected_location_and_root_job_receipt(env):
+def test_selected_location_and_root_job_receipt(env, tmp_path):
     _, repo, root, _, calls = env
-    repo.register_input(root.signature, location="/relocated/snap")
-    location = next(item for item in repo.get_input(root.id).locations if item.uri == "/relocated/snap")
+    relocated = str(tmp_path / "relocated" / "snap")
+    repo.register_input(root.signature, location=relocated)
+    location = next(item for item in repo.get_input(root.id).locations if item.uri == relocated)
     spec = replace(job(), location_id=location.id)
     recorded = spec.execute(repo)
     assert recorded.result.value == 6 and RegisteredTotal.calls == 1

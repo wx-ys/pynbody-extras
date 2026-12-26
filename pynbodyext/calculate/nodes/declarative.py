@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any, TypeVar, cast, overload
 
 from pynbodyext.calculate.params.fields import (
     Param,
+    _declared_annotations,
     capture_init_values,
     collect_base_init_fields,
     declarative_dependencies,
@@ -49,16 +50,17 @@ def _materialise_base_init_fields(raw_cls: type[Any]) -> None:
     type checker, which reads the declaration on the base, sees the same
     signature.
     """
-    for name, declared in collect_base_init_fields(raw_cls).items():
-        annotations = raw_cls.__dict__.get("__annotations__")
-        if annotations is None:
-            annotations = {}
-            raw_cls.__annotations__ = annotations
+    inherited = collect_base_init_fields(raw_cls)
+    if not inherited:
+        return
+    annotations = _declared_annotations(raw_cls)
+    for name, declared in inherited.items():
         if name in annotations or name in raw_cls.__dict__:
             # The subclass declares it itself (or already inherits a field).
             continue
         annotations[name] = declared_annotation(raw_cls, name)
         setattr(raw_cls, name, declared_param_field(declared))
+    raw_cls.__annotations__ = annotations
 
 
 @overload
