@@ -35,3 +35,12 @@
 - Checks: Windows equivalents of all make check targets passed. Distribution versions, lockfile, Ruff, both mypy checks, fast suite (7,393 passed, 11 skipped, 71 deselected), work index and disclosure catalogue passed. Run scripts/render_index.py and scripts/check_docs.py after work-item changes.
 - Next: Review the PR. Leave the completion and resolution fields for merge.
 - Blockers: none.
+
+## 2026-12-26 · Integration in PR #148
+
+- State: done on integration into main
+- Done: [PR #148](https://github.com/wx-ys/pynbody-extras/pull/148) records the audit, test changes and parallel core checks. The closing commit changes only TASK-0029 and the generated index.
+- Verification: All seven standard jobs passed on [3f723e0](https://github.com/wx-ys/pynbody-extras/actions/runs/51903893360). Windows reported 7,398 passes, 11 optional skips and 66 deselected data cases. The workflow took 851 s, compared with 522 s for the first run and 1,173 s for the control. Windows file-backed commits with row changes stayed at 4,707.
+- Commands: `scripts/render_index.py`, `scripts/check_docs.py`, `python -m pytest tests/test_docs_work_items.py tests/test_package_guides.py`, `git diff --check`.
+- Next: Retain the completed record for the documented retention period.
+- Blockers: none.

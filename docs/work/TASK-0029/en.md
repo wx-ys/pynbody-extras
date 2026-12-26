@@ -68,3 +68,11 @@ including setup and teardown. The median for these modules fell from 97.8 s
 in the first ten runs to 88.9 s after the changes. The median for the remaining
 modules rose from 386.4 s to 399.7 s. These separate medians exclude process
 startup and collection and need not add up to the wall time.
+
+## Outcome
+
+[PR #148](https://github.com/wx-ys/pynbody-extras/pull/148) retains all 329 protected cases
+and removes 50 cases overall. The [second workflow run](https://github.com/wx-ys/pynbody-extras/actions/runs/51903893360)
+passed all seven standard jobs in 851 s, 27.5% faster than the 1,173 s control.
+Both runs recorded 4,707 Windows file-backed commits with row changes. Total job
+time on the second run reached 2,551 s, slightly above the control's 2,522 s.
