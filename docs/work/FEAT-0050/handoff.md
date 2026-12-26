@@ -27,3 +27,9 @@
 - In the 83 degree view with the same velocity colors, reversing the rays and matching the image columns changes clear linear RGB by at most 9.95e−14. With visual optical depth 0.45 at 10 Msol/pc², the maximum channel change is 1.064 and transmittance agrees. These are arbitrary display intensities.
 - For an extra oblique AGORA check, use the 60 × 40 × 24 example grid, observer (−6, −9.2, −40) kpc, normal (0.15, 0.23, 1), full angles (64, 46) degrees, near 10 kpc, depth 60 kpc and 48 × 32 pixels. White density-weighted transparent emission with reference 1e7 Msol/kpc³ agrees with the normalized scalar integral to 1.78e−15 absolute. All 109 missed rays have zero RGB and NaN integral. The maximum coverage discrepancy is 3.34e−16.
 - The periodic CIC cosmobox_015.hdf5 test independently checks total gas mass, transparent rendering and full coverage. The visual coefficients do not calibrate line or dust emission. Use the physical ray_transfer solver for unit-bearing transport.
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #92](https://github.com/wx-ys/pynbody-extras/pull/92) merged on 2026-12-22 at [`2e8d2aa`](https://github.com/wx-ys/pynbody-extras/commit/2e8d2aa755cdab141e353e6b5fd288d0f10872ec).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

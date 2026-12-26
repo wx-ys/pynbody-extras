@@ -38,11 +38,11 @@ The private CSR view had no callers. [Particle access](../../../pynbodyext/calcu
 - Keep stored recipe names, SampleTable v1 reads, older field product readers and PPV's input promotion for older binaries. Removing them requires a migration and fixtures from the relevant format.
 - A name search alone missed `WrapTransformation._unapply_to_snapshot`. Pynbody invokes this hook on reversal. See [wrapping tests](../../../tests/test_transforms_wrap.py).
 
-## Review queue
+## Follow-up decisions
 
-These are separate decisions. The current changes leave their behavior intact.
+[TASK-0014](../TASK-0014/en.md) resolved these four questions in PR #111. The observations below describe the earlier revision.
 
 1. **Selection volume.** [Cuboid.volume](../../../pynbodyext/filters/filt.py) computes its own omitted corners. `Cuboid(-1).volume()` raises `TypeError` and `Cuboid(-1, -2, -3).volume()` returns −48 for a box of volume 48. Reuse the selector defaults and specify reversed bounds with and without a periodic box. Test physical units and selections crossing a boundary before changing reported volumes.
 2. **Legacy extension conflicts.** Registering `mass.mean` through `BinNDResult.derived` changes the description while execution still uses the statistic. Decide how to warn or reject collisions during registration without invalidating saved versions. The versioned decorator already rejects dotted names.
-3. **Parameter validation.** [Radial validation](../../../pynbodyext/calculate/bins/_radial.py) accepts `np.timedelta64(2, "s")` as an integer. [Events](../../../pynbodyext/properties/events.py) reject it. Move the shared integer predicate below the scientific packages after checking integer coercion, bounds, error text and signatures.
+3. **Parameter validation.** [Radial validation](https://github.com/wx-ys/pynbody-extras/blob/c1e2ccc5655f245e1fa7f8505570577a205a30d5/pynbodyext/calculate/bins/_radial.py) accepts `np.timedelta64(2, "s")` as an integer. [Events](https://github.com/wx-ys/pynbody-extras/blob/c1e2ccc5655f245e1fa7f8505570577a205a30d5/pynbodyext/properties/events.py) reject it. Move the shared integer predicate below the scientific packages after checking integer coercion, bounds, error text and signatures.
 4. **SQL history.** [SQL result listing](../../../pynbodyext/sql/store.py) collects entire rows before extracting references. Measure peak memory on long histories first. Share an ordered iterator only if corruption detection and the same read snapshot hold on both backends.

@@ -194,3 +194,9 @@ Windows Python 3.11.15 全量 4,015 项通过，用时 221.69 秒，九条 SQLit
 重新以 `1a80fad` 对照 3,008 个数值，结果一致。九段文档和 PR 示例均运行通过。
 两套 mypy、Ruff、文档、发行版本、锁文件和暂存差异检查通过。仓库外的独立 core 安装
 在没有 SQLAlchemy 时通过原生探测、导入与类型检查。本轮未运行 Linux 或 macOS。
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #84](https://github.com/wx-ys/pynbody-extras/pull/84) merged on 2026-12-20 at [`0fd87a8`](https://github.com/wx-ys/pynbody-extras/commit/0fd87a8f4d2f20f4de7d1bb53e79fe673a1f8771).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

@@ -10,10 +10,10 @@ Give readers a short, runnable path from installation to measurement and make hi
 
 ## Acceptance criteria
 
-- [ ] Both languages cover installation, a first calculation, links to the current catalogue and all topical guides.
-- [ ] Check examples and local links. Distinguish implemented decisions from proposals and superseded workflows.
-- [ ] Reconcile the queue against merge and acceptance evidence. Keep unfinished validation visible.
-- [ ] Archive only eligible completed items with paired monthly rows pointing to a commit containing each full item. Preserve append-only logs and refresh the index and packaged guides.
+- [x] Both languages cover installation, a first calculation, links to the current catalogue and all topical guides.
+- [x] Check examples and local links. Distinguish implemented decisions from proposals and superseded workflows.
+- [x] Reconcile the queue against merge and acceptance evidence. Keep unfinished validation visible.
+- [x] Archive only eligible completed items with paired monthly rows pointing to a commit containing each full item. Preserve append-only logs and refresh the index and packaged guides.
 
 ## Test plan
 
@@ -22,3 +22,15 @@ Check navigation, run the examples, verify the archived files in Git and run the
 ## Non-goals
 
 No changes to scientific methods, public APIs or the retention policy.
+
+## Outcome
+
+The [entry guide](../../../README.md) now runs from a three-star snapshot through binning,
+half-mass radius, a two-dimensional image and an offline catalogue query. The
+[longer examples](../../particle_recipes.md) share a synthetic star, gas and dark matter snapshot.
+The [science index](../../README.md) covers all topical guides.
+
+The archive commit `af9e956` added 16 paired history rows against `b06fdef`. Separately,
+61 merged items left the open queue after checking acceptance records. The
+[identity decoder](../SPIKE-0005/en.md) still needs a decision. The [real TNG check](../TASK-0006/en.md)
+still needs reference data. See [verification](handoff.md).

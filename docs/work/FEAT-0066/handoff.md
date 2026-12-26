@@ -30,3 +30,9 @@
 - Blockers: None for the reported command. ADR-055 remains under review.
 - Files: examples/viz_explore.py, tests/test_viz_explore.py, docs/interactive_observations*.md and FEAT-0066.
 - Env: Windows cp936, uv 0.13.9, CPython 3.11.15, pynbody 2.8.0.
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #115](https://github.com/wx-ys/pynbody-extras/pull/115) merged on 2026-12-23 at [`2c263a2`](https://github.com/wx-ys/pynbody-extras/commit/2c263a221de4a55ae82b9d335b95b627ae33304b).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

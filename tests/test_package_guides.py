@@ -11,6 +11,30 @@ ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "pynbodyext"
 
 
+@pytest.mark.parametrize("suffix", [".md", ".zh-CN.md"])
+def test_science_index_links_every_topical_guide_in_its_language(suffix):
+    docs = ROOT / "docs"
+    index = docs / f"README{suffix}"
+    targets = set(re.findall(r"\]\(([^)#\s]+)", index.read_text(encoding="utf-8")))
+    for guide in docs.glob("*.md"):
+        if guide.name.startswith("README") or guide.name.endswith(".zh-CN.md"):
+            continue
+        assert guide.with_suffix(suffix).name in targets, index.name
+
+
+def test_documentation_links_survive_source_moves_and_archiving():
+    docs = ROOT / "docs"
+    broken = []
+    for path in docs.rglob("*.md"):
+        if path.name == "handoff.md":  # Append-only logs describe the checkout at the time.
+            continue
+        body = re.sub(r"```.*?```|`[^`\n]*`", "", path.read_text(encoding="utf-8"), flags=re.S)
+        for target in re.findall(r"\[[^\]]+\]\(([^)#\s]+)", body):
+            if "://" not in target and not (path.parent / target).exists():
+                broken.append((path.relative_to(ROOT).as_posix(), target))
+    assert not broken, broken
+
+
 @pytest.mark.parametrize("filename", ["README.md", "AGENTS.md", "README.zh-CN.md", "AGENTS.zh-CN.md"])
 def test_package_guides_are_reachable_and_links_resolve(filename):
     pending = [ROOT / filename]

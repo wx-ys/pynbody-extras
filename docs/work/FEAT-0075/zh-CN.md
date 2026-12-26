@@ -1,5 +1,7 @@
 # FEAT-0075 · 按分析目标和可用数据选择测量路径
 
+> **历史记录。** 本文记录旧版工具发现试验。现行 [ADR-069](../../adr/0069-flat-disclosure.zh-CN.md) 以扁平目录替代原来的行动和主题路由。用法见[随包指南](../../agent/disclosure.zh-CN.md)。
+
 [English](en.md) · [科学契约](../TASK-0017/zh-CN.md) · [读取器决策](../../adr/0060-packaged-disclosure.zh-CN.md)
 
 ## 目标
@@ -19,6 +21,8 @@
 
 ## 结果
 
-[安装包中的矩阵](../../agent/matrices.zh-CN.md)覆盖 68 个分支、175 个分析目标和 303 条输入路径。
+[PR #132](https://github.com/wx-ys/pynbody-extras/pull/132) 于 2026-12-24 合并（`36f0446`）。[验证记录](handoff.md)
+
+[安装包中的矩阵](https://github.com/wx-ys/pynbody-extras/blob/36f0446e555ac1fa7acdba14e773c1b0fcfb3285/docs/agent/matrices.zh-CN.md)覆盖 68 个分支、175 个分析目标和 303 条输入路径。
 242 条直接测量路径与 61 条组合路径复用已审计的操作，恒星棒的 10 条试点路径保持原有标识。
 验证结果与限制见[交接记录](handoff.md)。

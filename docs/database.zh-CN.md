@@ -28,8 +28,11 @@ with Database(os.environ["ANALYSIS_DATABASE_URL"]) as db:
 只读打开跳过建表，PostgreSQL 的每个事务均设为只读。文件日志、检查点和在线文件备份仅适用于 SQLite。
 切换连接目标不会复制数据。更多示例见 [SQL 后端与插件](../pynbodyext/sql/README.zh-CN.md)。
 
-下列代码块按 Notebook 中的顺序复用同一个打开的 `db`，最后再关闭。请将示例路径
-换成你的快照路径；完整的自建数据示例见文末脚本。
+打开已有分析库时，即使只读也要求具备当前版本的全部表。缺表会抛出 `RuntimeError`。
+请保留原库，用原始快照在新库中重新计算已不支持的记录。详见 [ADR-068](adr/0068-scientific-inputs.zh-CN.md)。
+
+从下面的首次计算到登记自定义加载器，各段 Notebook 代码复用同一个打开的 `db`。
+请换成你的快照路径和文件名。若想直接运行自建数据示例，可用 [save_results.py](../examples/save_results.py)。
 
 ## 先计算，再保存
 
@@ -52,7 +55,7 @@ print(saved.calculator)
 particles = snap.load()
 ```
 
-`save()` 自动建表、登记输入与计算器 signature，并编码保存结果。返回值是固定到
+`Database(...)` 初始化新库。`save()` 登记输入与计算器签名，并编码保存结果。返回值是固定到
 该版本的 `RecordRef`，也可通过 `res.store_ref` 访问。`run()` 已经捕获输入身份和
 计算器 signature，因此删除原来的粒子对象后仍可保存结果。
 
@@ -84,6 +87,11 @@ matching = db.results.where(calculator=key)
 存储仍用原有完整哈希。按键查元数据不会调用构造函数。匿名函数、只保留摘要的大数组、
 未注册类型或不匹配的版本会明确报错。自定义计算器应声明稳定的 `signature_name`，
 科学定义改变时更新 `signature_version`。
+
+签名的 JSON 格式为 `pynbodyext.calculator.signature/v2`。签名数据只读，可用
+`aperture.to_signature().as_dict(full=True)` 获取可编辑的副本。使用 v1 签名或已移除
+计算器路径的配方，需要根据可信定义重新构建。只要数据库和载荷格式仍受支持，
+仍能通过 `db.fetch(ref)` 读取固定版本的结果。详见 [ADR-067](adr/0067-framework-boundaries.zh-CN.md)。
 
 ## 分次保存同一条径向剖面
 
@@ -243,8 +251,9 @@ halo = cat.halos[7]
 `db.set_default_catalogue(snap, cat.key)`。不同目录命名空间中的精确粒子选择，若
 输入身份一致，可以共享计算缓存。
 
-登记时逐个提交 halo。中途写入失败，其他连接仍能看到已经登记的 halo。使用相同的
-快照、目录名、版本和粒子归属重试，可以保留已有对象的 ID，继续登记剩余对象。
+登记时分批写入 halo。若某行违反完整性约束，适配器会按目录顺序提交该行之前已接受的
+halo，再抛出 `IntegrityError`。用相同的快照、目录名、版本和粒子归属
+[重试](../tests/test_catalogue_transactions.py)，可以保留已有对象的 ID，继续登记剩余对象。
 同一版本的粒子归属发生冲突时会抛出 `ValueError`。
 
 `cat.subhalos` 和 `halo.subhalos` 展示已登记的 subhalo 元数据。重载 subhalo
@@ -388,10 +397,13 @@ refresh 时指定 `mode="refresh"`，用 `cells=failed` 精确选择失败格。
 计算成功保存后，可以从其输入对象找到实际消费过的 Filter 视图。重新打开数据库，仍可按原顺序取回包括重复索引在内的粒子。以下示例从已知精确成员的子晕开始。导入自己的目录时，可用 `host.subhalos.register(7, particles=view)` 将快照视图绑定到目录原始编号。省略 `particles` 就只登记目录对象，成员状态为未知。
 
 ```python
+from pynbodyext import Database
 from pynbodyext.filters import Disc, FamilyFilter
 from pynbodyext.properties import AngMomVec, KappaRot
 from pynbodyext.transforms import AlignVec
 
+db = Database("analysis.sqlite")
+snap = db.snapshots["snapshot_099"]
 host = snap.catalogues["groups"].halos[42]
 sub = host.subhalos[7]
 stars = sub.members.register("star")
@@ -423,7 +435,11 @@ uses = hit.members.where(role="output_filter", filter=disc)
 original_particles = uses.one().load()
 ```
 
-独立结果的输出路径为 `()`，具名 Pipeline 每个叶子占一行，例如 `("kinematics", "krot")`。这些输出共用根结果的固定版本引用。刷新后要重画旧图，可把 Study 单元格的 `ref` 和所需的 `output` 路径传给 `db.results.where`。早于成员记录功能的历史结果以 `hit.members.recorded == False` 表示当时未记录。
+独立结果的输出路径为 `()`，具名 Pipeline 每个叶子占一行，例如 `("kinematics", "krot")`。这些输出共用根结果的固定版本引用。刷新后要重画旧图，可把 Study 单元格的 `ref` 和所需的 `output` 路径传给 `db.results.where`。
+
+缺少成员观测记录时，`hit.members.recorded == False`。如果已确认结果的配方索引缺失
+某个声明的输出，`db.results.where` 会抛出 `ValueError`。只要载荷完好，仍可用
+`db.fetch(ref)` 直接[读取固定版本的结果](../tests/test_database_result_queries.py)。
 
 完整样本要从目录清单出发做左连接，才能保住缺测子晕。对象与宿主定位键都包含数据库、快照、目录版本和保留类型的原始编号。`to_dataframe(limit=100, offset=0)` 按稳定的目录行顺序分页。元数据查询无需加载粒子。
 
@@ -457,6 +473,7 @@ comparison = comparison.merge(host_mass, on="host_locator", how="left", validate
 overlap = sub.overlap(host)
 print(overlap.intersection_count, overlap.left_fraction, overlap.right_fraction)
 print(overlap.is_subset, overlap.same_sequence)
+db.close()
 ```
 
 两个占比分别以子晕和宿主的去重粒子数为分母，分母为零时返回 `None`。只有 `same_sequence` 同时考虑顺序与重复。两端必须来自同一个打开的数据库、同一个根快照版本。成员未知时无法比较。宿主关系本身不能证明粒子包含关系。
@@ -530,7 +547,7 @@ print(history.cell((97, 8), "M").status)
 | 被表格筛选条件排除 | `missing`，原因为 `filtered_out` |
 | 有精确输入 | 原 Study 单元格，保留状态、固定结果引用和错误信息 |
 
-`timeline.column` 掩盖缺口和未成功的测量，实测零值仍为零。只看已有测量可调用 `study.collect(missing="keep")`，不会触发计算。在打开的库中用 `db.studies["mass-history"]` 取回当初固定的覆盖范围。补录新对象后重新调用 `tree.study`，用新名称保存扩展后的定义。普通研究的 `timeline` 为 `None`，既有文件仍可读取。
+`timeline.column` 掩盖缺口和未成功的测量，实测零值仍为零。只看已有测量可调用 `study.collect(missing="keep")`，不会触发计算。在打开的库中用 `db.studies["mass-history"]` 取回当初固定的覆盖范围。补录新对象后重新调用 `tree.study`，用新名称保存扩展后的定义。普通研究的 `timeline` 为 `None`。
 
 ## 按红移比较两条时间轴
 

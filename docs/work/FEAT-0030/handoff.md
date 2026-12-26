@@ -52,3 +52,9 @@ Applied only FEAT-0030 to the main branch after PR #63 in a separate checkout. V
 The full Windows suite on this baseline passed all 2,310 tests in 237.39 s, including the Gadget and Arepo fixtures, pandas projections and packaging tests. The existing empty-selection warning appeared once.
 
 该基线下的 Windows 全量测试共 2,310 项，全部通过，耗时 237.39 秒。覆盖 Gadget 和 Arepo 数据、pandas 投影和打包检查。原有空选集警告出现一次。
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #65](https://github.com/wx-ys/pynbody-extras/pull/65) merged on 2026-12-16 at [`956f9ce`](https://github.com/wx-ys/pynbody-extras/commit/956f9ce4d44a43e2391cd6bd3bf7ad4cec1467fd).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

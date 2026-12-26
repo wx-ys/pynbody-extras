@@ -28,3 +28,9 @@
 三个常规作业继续提供 `pytest-<runner>` 产物。`ci-metrics.json` 的 `file_sqlite` 字段统计 pytest 进程内 SQLAlchemy 默认文件型 sqlite3 驱动。游标计时包含 execute 和 executemany，排除结果提取。提交计时包含活动事务的提交尝试。扣除回滚的操作后，连接的行变更计数增加且提交成功时计一次。仅建表、内存库、自定义连接工厂、直接 SQL 提交以及子进程不在该计数范围内。线程计时可能重叠。这些数据无法直接衡量物理刷盘次数。
 
 独立基准为每个样本新建数据库并执行相同的 120 次插入。仅在基准中关闭 WAL 自动检查点，写完后单独测量一次 FULL 检查点。两种磁盘模式均使用 FULL 同步。预热一轮后测量五轮。跨版本按同类作业对比，同一台机器的性能仍可能随时间变化。
+
+## 结果
+
+批量写入通过了[跨平台检查和 Windows 同机对照](https://github.com/wx-ys/pynbody-extras/actions/runs/50068081915)。
+
+[PR #70](https://github.com/wx-ys/pynbody-extras/pull/70) 于 2026-12-17 合并（`2fe6d59`）。[验证记录](handoff.md)

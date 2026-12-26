@@ -18,5 +18,7 @@
 
 ## 结果
 
+[PR #76](https://github.com/wx-ys/pynbody-extras/pull/76) 于 2026-12-20 合并（`200f506`）。[验证记录](handoff.md)
+
 [示例](../../formation_and_feedback.zh-CN.md) 介绍六组测量的组合方式、输入字段、权重与覆盖约定。
 [本地验证记录](handoff.md) 汇总回归测试和真实快照核对结果。

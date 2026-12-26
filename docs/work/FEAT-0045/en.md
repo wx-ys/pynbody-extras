@@ -39,3 +39,9 @@ Use the same Gadget test snapshot for both runs. Check the two binding names
 printed at startup. The benchmark excludes loading, uses fresh grids to avoid
 query cache hits and checks outputs before reporting speedups. SPH percentiles,
 FoF grouping, the gravity solver and the definition of each observable remain unchanged.
+
+## Outcome
+
+Native paths cover percentile, velocity-pair and shell-fit measurements. The comparison includes the Python fallback.
+
+[PR #85](https://github.com/wx-ys/pynbody-extras/pull/85) merged on 2026-12-20 (`1f677a5`). [Verification](handoff.md)

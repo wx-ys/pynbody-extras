@@ -19,3 +19,9 @@
 - The offline core sdist, Windows core wheel and metapackage wheel passed the installation artifact pair check. With site packages disabled, the release reader traversed 4,593 nodes and 10,989 named sections including linked and paged text. No scientific modules were imported.
 - See [results](en.md), [criteria](cases.json) and [traces](calls.json). Replays verified all 225 requests from three rounds, including two invalid requests in the middle round. The installed release reproduced the final 69 responses exactly. All six extension implementations passed [synthetic probes](probes.py).
 - Review the schema transition, partial member science and example coverage, and additional cost on Q3 and Q10. The same English tasks were reused for tuning and comparison. Cross-platform execution and generalization to unseen questions remain untested.
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #132](https://github.com/wx-ys/pynbody-extras/pull/132) merged on 2026-12-24 at [`36f0446`](https://github.com/wx-ys/pynbody-extras/commit/36f0446e555ac1fa7acdba14e773c1b0fcfb3285).
+- Verification: Checked the merge against the paired acceptance record and the evidence above. [PR #146](https://github.com/wx-ys/pynbody-extras/pull/146) later replaced the route interface.

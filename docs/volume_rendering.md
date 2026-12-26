@@ -191,13 +191,13 @@ mesh = VoronoiMeasurement(("rho",))
 data = mesh(gas, store=store)
 restored = mesh(gas, store=store, reuse=True)
 column = mesh.project(view, field="rho").psf(fwhm="1 kpc")(gas)
-scene = restored.scene()
-another = scene.project(view, field="rho", statistic="coverage")
+voronoi = restored.scene()
+another = voronoi.project(view, field="rho", statistic="coverage")
 ```
 
 `VoronoiData` stores physical sites, requested scalar fields and any explicit
 periods. It retains sites with missing samples. Storage scales with the gas
-selection and the number of fields. Reuse `scene` for repeated projections,
+selection and the number of fields. Reuse `voronoi` for repeated projections,
 gradient reconstruction and rendering to avoid rebuilding the index.
 Filtering gas changes the tessellation. A smaller camera crop preserves it.
 
@@ -227,7 +227,8 @@ illustrative. Keep linear values for analysis and use `to_rgb` for display.
 
 ## Use the same camera for scalar and RGB products
 
-`Camera` traces parallel finite segments. Center, width and depth are in kpc
+Return to the Cartesian `scene` from the opening example.
+An orthographic `Camera` traces parallel finite segments. Center, width and depth are in kpc
 unless given compatible units. Resolution is (horizontal, vertical).
 North projects up. The observer is at the start of each ray. Perspective
 pixels are uniformly spaced on a tangent plane. Near and depth are radial

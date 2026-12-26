@@ -70,3 +70,9 @@ python docs/work/BUG-0023/verify.py
 96 个结果逐字节一致。关闭树近似时，独立直接求和对照的最大归一化误差小于 3.29e−15。
 逐格核对的 200 组网格中，12,911 个配对的编号、粒子值和权重全部一致。常规负载的
 336 个输出与历史记录相同。Windows 全量 4,207 项通过，另用串行构建验证了新增的 29 项。
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #90](https://github.com/wx-ys/pynbody-extras/pull/90) merged on 2026-12-21 at [`61a7cbe`](https://github.com/wx-ys/pynbody-extras/commit/61a7cbe719690a22ba4bd3000da299109084b16c).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

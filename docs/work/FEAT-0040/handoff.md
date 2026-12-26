@@ -60,3 +60,9 @@ transform still needs memory for its input and transformed array.
 Ruff、变更文件格式、209 个源文件的类型检查、发行版本、依赖锁、文档索引及双语示例均通过。
 本地使用 Windows、Python 3.11.15 和已有原生模块。10 条已有警告涉及 SQLite WAL 版本
 及空粒子选区。未触发远程工作流。
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #80](https://github.com/wx-ys/pynbody-extras/pull/80) merged on 2026-12-20 at [`531b73d`](https://github.com/wx-ys/pynbody-extras/commit/531b73d951e4715686049bf9e12921c8e4dc5265).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

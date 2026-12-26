@@ -2,18 +2,6 @@
 
 [简体中文](audit.zh-CN.md) · [Navigation](README.md) · [Inventory](inventory.csv) · [Registered operations](registries.json)
 
-## Main findings at TASK-0016
-
-The 674 distinct exported Python classes and routines comprise 414 classes and 260 functions.
-Among these, 39 lacked an authored docstring (24 calculation, 13 ORM, 2 SQL), 242 had
-one line and 65 had a standard Examples section. Phase the work by role. A missing
-example for a user operation matters more than a missing formula on a configuration type.
-
-`properties.__all__` exposes 225 names. The pilot raised standard Examples coverage
-from 10 to 15 in that namespace. Its five other documented entries belong to
-`calculate`, profile methods and `extensions.properties.generic`. The [pilot guide](bars.md)
-compares estimators and demonstrates why a shared task label is insufficient for selection.
-
 ## How to read the current inventory
 
 The [installed catalogue](disclosure.md) combines public APIs and registered host operations in a
@@ -124,6 +112,15 @@ a re-export can contribute to a different area's count.
 - `pynbodyext.plot.panels.partition` → `pynbodyext.plot.panels.partition.partition`
 
 <!-- /api-audit -->
+
+## Historical baseline at TASK-0016
+
+The first audit counted 414 exported classes and 260 functions. Of those 674 definitions,
+39 lacked an authored docstring (24 calculation, 13 ORM, 2 SQL), 242 had one line and
+65 had a standard Examples section. The [stellar bar pilot](bars.md) raised Examples
+coverage from 10 to 15 of the 225 names in `properties.__all__`. TASK-0017 then added
+the missing docstrings and examples across the package. The [current catalogue](disclosure.md)
+uses the flat list defined in [ADR-069](../adr/0069-flat-disclosure.md).
 
 ## Check registered operations
 

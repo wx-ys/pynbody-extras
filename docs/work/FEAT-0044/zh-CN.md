@@ -84,3 +84,9 @@ value = gini(sim.star)
   图像物理阈值、核宽和拟合参数在离线状态下仍可换算。
 - [x] 验证整型和浮点边界、近刚体的棒速误差、冷谱线、可变权重、插件版本及只读 SPH 变换输入，
   并记录[历史结果的重算条件](../../../pynbodyext/calculate/bins/MIGRATION.zh-CN.md)。
+
+## 结果
+
+带类型的分箱查询与数值后处理器一同实现，历史列的兼容性见[迁移指南](../../../pynbodyext/calculate/bins/MIGRATION.zh-CN.md)。
+
+[PR #84](https://github.com/wx-ys/pynbody-extras/pull/84) 于 2026-12-20 合并（`0fd87a8`）。[验证记录](handoff.md)

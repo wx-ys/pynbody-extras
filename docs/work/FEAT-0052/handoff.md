@@ -46,3 +46,9 @@ Use AGORA with the camera at the gas potential minimum, normal (1, 2, 3), a 36 �
 | 4 | 705.3 ms | 103.0 ms | 6.85× |
 
 These measurements apply to this machine and gas-only view. Gradient fitting and stellar attenuation incur additional costs.
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #94](https://github.com/wx-ys/pynbody-extras/pull/94) merged on 2026-12-22 at [`d6b6cfd`](https://github.com/wx-ys/pynbody-extras/commit/d6b6cfdd818f1507f7304ef31963f92577c25cd7).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

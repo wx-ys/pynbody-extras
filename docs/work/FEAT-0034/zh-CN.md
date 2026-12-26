@@ -22,6 +22,8 @@
 
 ## 结果
 
+[PR #74](https://github.com/wx-ys/pynbody-extras/pull/74) 于 2026-12-20 合并（`d84b6ef`）。[验证记录](handoff.md)
+
 [用法示例](../../galaxy_diagnostics.zh-CN.md) 在同一 Pipeline 中组合
 `RadialTransport`、`SpinProfile` 和 `SelfBinding`。沿主分支追踪盘翻转时，
 可对已保存的 `AngMomVec` 或未分箱角动量列调用 `spin_flips`。

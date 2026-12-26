@@ -29,6 +29,8 @@ The optional reconstruction assumes complete generator sets in a specified
 domain. Exclude scattered light entering the beam, dust emission and full
 spectra. Preserve the existing generator-based fit and mass proxy.
 
-## Result
+## Outcome
+
+[PR #95](https://github.com/wx-ys/pynbody-extras/pull/95) merged on 2026-12-22 (`37b2e3e`). [Verification](handoff.md)
 
 The [guide](../../conservative_starlight.md) and [example](../../../examples/render_stellar_dust.py) cover the mass and light calculations. The [verification log](handoff.md) separates 3D integration from finite detector sampling and records the stellar table limits.

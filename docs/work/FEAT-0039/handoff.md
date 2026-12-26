@@ -27,3 +27,9 @@ All 184 new cases passed. Regressions caught a rounded growth-curve threshold, l
 Version synchronization, lockfile, Ruff, formatting, mypy (203 source files) and documentation checks passed. The Windows fast suite passed 3,357 tests with 34 deselected. The first full run hit WinError 5 while an archive test replaced a temporary index. The 20 work-item tests passed in isolation. The complete rerun passed 3,391 in 269.84 s without skipping or modifying any test. The existing SQLite WAL version and empty-selection warnings remain.
 
 版本、依赖锁、Ruff、格式、mypy（203 个源文件）和文档检查通过。Windows 快速套件通过 3,357 项，排除 34 项。首次全量测试的一项归档用例替换临时索引时遇到 WinError 5，单独复测工作项文件的 20 项均通过。全量重跑 3,391 项全部通过，用时 269.84 秒，没有修改或跳过任何测试。保留已有 SQLite WAL 版本及空选区警告。
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #79](https://github.com/wx-ys/pynbody-extras/pull/79) merged on 2026-12-20 at [`413a3ca`](https://github.com/wx-ys/pynbody-extras/commit/413a3ca040a7fc4cd106d452d4398227509abfc1).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

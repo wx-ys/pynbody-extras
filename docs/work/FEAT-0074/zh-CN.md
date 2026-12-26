@@ -1,5 +1,7 @@
 # FEAT-0074 · 按任务和行动层级统一披露随包科学文档
 
+> **历史记录。** 本文记录旧版工具发现试验。现行 [ADR-069](../../adr/0069-flat-disclosure.zh-CN.md) 以扁平目录替代原来的行动和主题路由。用法见[随包指南](../../agent/disclosure.zh-CN.md)。
+
 [English](en.md) · [审计](../TASK-0016/zh-CN.md)
 
 ## 背景与目标
@@ -23,4 +25,6 @@
 
 ## 结果
 
-[公开查询入口](../../agent/disclosure.zh-CN.md)随核心包分发。五级[行动示例](../../agent/actions.zh-CN.md)使用同一个经过测试的恒星盘。本地验证与待评审事项见[交接](handoff.md)。
+[PR #132](https://github.com/wx-ys/pynbody-extras/pull/132) 于 2026-12-24 合并（`36f0446`）。[验证记录](handoff.md)
+
+[公开查询入口](../../agent/disclosure.zh-CN.md)随核心包分发。五级[行动示例](../../agent/actions.zh-CN.md)使用同一个经过测试的恒星盘。本地验证见[交接](handoff.md)。

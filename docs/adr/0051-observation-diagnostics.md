@@ -1,6 +1,6 @@
 # ADR-051 · Observation diagnostics and input selection
 
-Proposed for human review under [FEAT-0062](../work/FEAT-0062/en.md).
+Original proposal / 原提案 · [FEAT-0062](../work/FEAT-0062/en.md) · Implementation merged / 实现已合并 · [PR #104](https://github.com/wx-ys/pynbody-extras/pull/104)
 
 Extend the existing versioned View with additive scalar modes. Leave historical requests, output names and fingerprints unchanged. For each batch, combine positive finite path weights with finite samples. Compute dispersion using centered values. Peak depth is the midpoint of the first maximal constant segment measured from the camera near plane. Refuse unsupported statistics on reconstructed fields. An exact scalar projection must be independent of the render.
 
@@ -12,4 +12,4 @@ Inspect and read AREPO snapshots as an opt-in scientific input adapter. Keep raw
 
 ## 中文摘要
 
-在保留旧请求与签名的前提下扩充 View 的标量统计。弥散用中心化数据，峰深为从近端到首个最高常值段中点的距离。明确拒绝无法保证准确的重建组合。实测叶网格复用穿胞、投影和辐射积分。显示状态独立于配方。传递函数诊断显式固定其余字段。分片窗口保留原相机及像素偏移，抽样预览独立于全分辨率测量。AREPO 读取按粒子中心筛选，不推断目标身份或裁剪 Voronoi 几何。无需安装 yt。待人工评审。
+在保留旧请求与签名的前提下扩充 View 的标量统计。弥散用中心化数据，峰深为从近端到首个最高常值段中点的距离。明确拒绝无法保证准确的重建组合。实测叶网格复用穿胞、投影和辐射积分。显示状态独立于配方。传递函数诊断显式固定其余字段。分片窗口保留原相机及像素偏移，抽样预览独立于全分辨率测量。AREPO 读取按粒子中心筛选，不推断目标身份或裁剪 Voronoi 几何。无需安装 yt。

@@ -18,4 +18,6 @@
 
 ## 结果
 
+[PR #81](https://github.com/wx-ys/pynbody-extras/pull/81) 于 2026-12-20 合并（`32ee8de`）。[验证记录](handoff.md)
+
 [气体分析指南](../../gas_dynamics.zh-CN.md) 从原始字段演示到平面通量校验。六个新增测试文件覆盖 90 个用例，范围与限制见[验证记录](handoff.md)。

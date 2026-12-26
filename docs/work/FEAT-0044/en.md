@@ -100,3 +100,9 @@ parameterized columns with common axes, versions, units and cosmological convers
 - [x] Check integer and floating boundaries, near-rigid rotation errors, cold spectra,
   mutable weights, plugin versions and read-only SPH transform inputs. Document when to
   [recompute historical values](../../../pynbodyext/calculate/bins/MIGRATION.md).
+
+## Outcome
+
+Typed bin queries and value postprocessors shipped together. See the [migration guide](../../../pynbodyext/calculate/bins/MIGRATION.md) for saved columns.
+
+[PR #84](https://github.com/wx-ys/pynbody-extras/pull/84) merged on 2026-12-20 (`0fd87a8`). [Verification](handoff.md)

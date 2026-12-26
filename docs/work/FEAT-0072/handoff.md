@@ -18,3 +18,9 @@
 - Four maps took 72.71 s originally, 44.56 s with no disk cache, 49.83 s creating the cache and 23.65 s with a hit. Five projections instead of six. Zero smoothing searches on a hit. All four saved arrays were byte-identical across these runs, with matching units, extents, redshift and age. Retained the existing example unit assumptions and the HDF unit inference warning. An independent process verified both cached families and reproduced the original four maps. With resident gas fields, independent, batched serial and batched parallel runs took 31.37 s, 24.84 s and 8.68 s, with five, four and four calls respectively. All pixels matched.
 - The six full-resolution maps took 44.32 s and matched the original algorithm with approximation disabled (45.69 s). The explicit approximate mode took 41.34 s and matched the previous default (41.99 s). Halo selection, spin, orientation and masses matched. Relative to full resolution the approximate zoom and halo p99 errors were 20.34% and 16.06% on common finite pixels with a nonzero reference.
 - These results compare algorithms on one host and snapshot. They do not establish physical ground truth or cross-platform speedups. A cache hit reuses one search result. Tiny periodic fixtures can vary between independent multithreaded upstream searches. See [ADR-058 draft](https://github.com/wx-ys/pynbody-extras/pull/128) for separate P4 and P5 review.
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #129](https://github.com/wx-ys/pynbody-extras/pull/129) merged on 2026-12-23 at [`13157ab`](https://github.com/wx-ys/pynbody-extras/commit/13157ab4c6c7cfb56137be9b25711a7376734f3d).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

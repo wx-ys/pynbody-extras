@@ -17,7 +17,7 @@
 
 制订计划时主工作区的 HEAD 为 `d862742`，本文的源码位置与验证结果以含 ADR-021 的 `c56120f` 为准。实施从包含该版本的分支开始。各阶段按表中顺序交付。每阶段从所列用例写红灯测试，保留失败证据，接上真实入口后用同一测试验绿。工作项按仓库流程分配 ID，同步 `en.md`、`zh-CN.md` 和 `handoff.md`。涉及 core 的作用域和观察协议由相应 ADR 记录，随实现接受人工审阅。下文路径均相对仓库根，以 `tests/test_pipeline_branch_scopes.py` 等标出的新文件是计划交付物。
 
-2026-11-20 完成六阶段验收。各阶段的红绿证据见 [分支恢复](../work/BUG-0013/handoff.md)、[执行时观察](../work/FEAT-0019/handoff.md)、[保存与恢复](../work/FEAT-0020/handoff.md)、[坐标重放](../work/FEAT-0021/handoff.md)、[结果反查](../work/FEAT-0022/handoff.md) 和 [目录与 Study](../work/FEAT-0023/handoff.md)。用户示例见[数据库指南](../database.zh-CN.md)。
+2026-11-20 完成六阶段验收。各阶段的红绿证据见 [分支恢复](https://github.com/wx-ys/pynbody-extras/blob/b06fdefa70d54fbc06ac57bb515a834eb210f6c8/docs/work/BUG-0013/handoff.md)、[执行时观察](https://github.com/wx-ys/pynbody-extras/blob/b06fdefa70d54fbc06ac57bb515a834eb210f6c8/docs/work/FEAT-0019/handoff.md)、[保存与恢复](https://github.com/wx-ys/pynbody-extras/blob/b06fdefa70d54fbc06ac57bb515a834eb210f6c8/docs/work/FEAT-0020/handoff.md)、[坐标重放](https://github.com/wx-ys/pynbody-extras/blob/b06fdefa70d54fbc06ac57bb515a834eb210f6c8/docs/work/FEAT-0021/handoff.md)、[结果反查](https://github.com/wx-ys/pynbody-extras/blob/b06fdefa70d54fbc06ac57bb515a834eb210f6c8/docs/work/FEAT-0022/handoff.md) 和 [目录与 Study](https://github.com/wx-ys/pynbody-extras/blob/b06fdefa70d54fbc06ac57bb515a834eb210f6c8/docs/work/FEAT-0023/handoff.md)。用户示例见[数据库指南](../database.zh-CN.md)。
 
 ## 1　先恢复 Pipeline 分支的变换
 

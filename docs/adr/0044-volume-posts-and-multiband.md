@@ -1,6 +1,6 @@
 # ADR-044 · Compose volume measurements and named image channels
 
-Proposed for human review · 2026-12-22 · [FEAT-0055](../work/FEAT-0055/en.md)
+Original proposal / 原提案 · 2026-12-22 · [FEAT-0055](../work/FEAT-0055/en.md) · Implementation merged / 实现已合并 · [PR #97](https://github.com/wx-ys/pynbody-extras/pull/97)
 
 ## Context
 
@@ -23,5 +23,5 @@ Grid smoothing assumes a regular grid and normalizes finite support while preser
 
 ## 中文摘要
 
-复用 Post、Calculator 签名和 ImageData，按物理轴处理体网格。气体测量保存脱离快照的生成点、具名标量场与显式周期，索引按需重建。线性通道可做科学测量，最终显示再转换为 RGB。C++ 只处理数值数组，保留 Python 参考路径。规则网格平滑保留缺测单元，颜色指数要求标定可比。待人工评审。
+复用 Post、Calculator 签名和 ImageData，按物理轴处理体网格。气体测量保存脱离快照的生成点、具名标量场与显式周期，索引按需重建。线性通道可做科学测量，最终显示再转换为 RGB。C++ 只处理数值数组，保留 Python 参考路径。规则网格平滑保留缺测单元，颜色指数要求标定可比。
 多波段存储以有序的名称与图像对保留默认 RGB 顺序。历史体配方仍可重放，新建的 VolumePlan 使用独立签名键。

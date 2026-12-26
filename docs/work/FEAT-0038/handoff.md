@@ -27,3 +27,9 @@ Tests first reproduced the wrong shell membership with positions in kpc and a ra
 The seven new test files passed all 177 cases. The fast selection passed 3,046 with 26 deselected. The complete suite passed 3,072 in 281.56 s with no skips. Both runs retained the existing SQLite WAL version and empty-selection warnings. The version, dependency lock, Ruff, formatting, mypy and documentation checks passed. The Makefile commands were run directly on Windows.
 
 七个新增测试文件共 177 项通过。快速测试通过 3,046 项，排除 26 项。全量通过 3,072 项，用时 281.56 秒，无跳过。两次均保留原有 SQLite WAL 版本与空选区警告。版本、依赖锁、Ruff、格式、mypy 和文档检查均通过。Windows 下直接执行了 Makefile 对应命令。
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #77](https://github.com/wx-ys/pynbody-extras/pull/77) merged on 2026-12-20 at [`14ebd3e`](https://github.com/wx-ys/pynbody-extras/commit/14ebd3e01b677ea5e9e4fe3d617ae0e8e7943ad1).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

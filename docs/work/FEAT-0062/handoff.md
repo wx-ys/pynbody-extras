@@ -27,3 +27,9 @@ FEAT-0062 is ready for review. See [ADR-051](../../adr/0051-observation-diagnost
 ### Review boundary
 
 Review the View additions and the adaptive traversal adapter before merge. Leaf observations are eager and still traverse in Python. Extrema and dispersion require piecewise constant inputs. Detector previews sample one pixel per block. Quantitative work uses the unmodified, full-resolution maps. HDF5Storage verifies the entire pinned file by default. The example expects an explicit physical center and reference velocity.
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #104](https://github.com/wx-ys/pynbody-extras/pull/104) merged on 2026-12-23 at [`a3c5468`](https://github.com/wx-ys/pynbody-extras/commit/a3c5468a138f89d9c88b0bb1cf7ed1e89168fcd0).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

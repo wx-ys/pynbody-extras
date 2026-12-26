@@ -35,3 +35,9 @@ Windows, Python 3.11.15, SQLite 3.50.4, SQLAlchemy 2.0.52. The trace showed 51 C
 The 68 focused tests passed. The fast run passed 2,446 tests with seven optional pandas skips and 12 deselections. The final run with pandas and data passed 2,465 tests in 166.68 seconds with one existing empty-selection warning. The JUnit file recorded all 2,465 cases. Distribution and lock checks, package Ruff, mypy for 156 modules, work-item validation and whitespace checks passed.
 
 专项测试通过 68 项。快速测试通过 2,446 项，跳过 7 项可选 pandas 测试，筛除 12 项。最终全量测试启用 pandas 和测试数据，2,465 项全部通过，用时 166.68 秒，出现一条已有的空选区警告。JUnit 文件记录了全部用例。发行版本、依赖锁、包代码 Ruff、156 个模块的 mypy、工作项与空白字符检查均通过。
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #68](https://github.com/wx-ys/pynbody-extras/pull/68) merged on 2026-12-17 at [`1d6d179`](https://github.com/wx-ys/pynbody-extras/commit/1d6d179706ae142fc48552d938b94d7a961fa128).
+- Verification: Checked the merge against the paired acceptance record and the evidence above. See the [compatibility run](https://github.com/wx-ys/pynbody-extras/actions/runs/49850401519).

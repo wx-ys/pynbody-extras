@@ -1,6 +1,14 @@
 # FEAT-0076 · 英文 L0 至 L5 渐进式披露和精简接口清单
 
+> **历史记录。** 本文记录旧版工具发现试验。现行 [ADR-069](../../adr/0069-flat-disclosure.zh-CN.md) 以扁平目录替代原来的行动和主题路由。用法见[随包指南](../../agent/disclosure.zh-CN.md)。
+
 [English](en.md) · [上一次盲测](../TASK-0018/zh-CN.md) · [接口决策](../../adr/0060-packaged-disclosure.zh-CN.md)
+
+## 结果
+
+历史试验评估了精简清单和 L0–L5 各层，测量仅适用于文中列出的读取器版本。
+
+[PR #132](https://github.com/wx-ys/pynbody-extras/pull/132) 于 2026-12-24 合并（`36f0446`）。[验证记录](handoff.md)
 
 ## 需求与兼容性
 

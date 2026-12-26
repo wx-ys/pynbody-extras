@@ -1,6 +1,7 @@
 # ADR-038 · Ownership of arrays at the pybind11 boundary
 
-Proposed for human review under [FEAT-0049](../work/FEAT-0049/en.md).
+Original proposal / 原提案 · [FEAT-0049](../work/FEAT-0049/en.md) · Implementation merged / 实现已合并 · [PR #89](https://github.com/wx-ys/pynbody-extras/pull/89)
+
 Extends [ADR-034](0034-particle-measurement-kernels.md) through
 [ADR-037](0037-bin-assignment-and-direct-gravity.md).
 

@@ -25,3 +25,9 @@ Reuse existing calculators, source postprocessors and detached arrays. Keep the 
 Check independent formulae, units, masks, boundaries, conservation, numerical precision, replay and local snapshots. Run the fast and complete suites.
 
 See the [five executable examples](../../simulation_measurements.md) for the inputs, conventions and interpretation.
+
+## Outcome
+
+The [measurement guide](../../simulation_measurements.md) records the stellar, gas, catalogue and spectral measurements and their input requirements.
+
+[PR #79](https://github.com/wx-ys/pynbody-extras/pull/79) merged on 2026-12-20 (`413a3ca`). [Verification](handoff.md)

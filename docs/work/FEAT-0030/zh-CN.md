@@ -15,6 +15,8 @@
 
 ## 结果
 
-[使用示例](../../../README.zh-CN.md#球壳流率与粒子-id) 演示气体流出测量和重复 ID 查询。流率单位为 Msol/yr，流入为负，流出为正。ID 匹配只给出两侧数组的行号，不能据此推断演化关系。
+[PR #65](https://github.com/wx-ys/pynbody-extras/pull/65) 于 2026-12-16 合并（`956f9ce`）。[验证记录](handoff.md)
+
+[使用示例](../../particle_recipes.zh-CN.md#球壳流率与粒子-id) 演示气体流出测量和重复 ID 查询。流率单位为 Msol/yr，流入为负，流出为正。ID 匹配只给出两侧数组的行号，不能据此推断演化关系。
 
 [流率测试](../../../tests/test_radial_mass_flux.py) 覆盖符号和单位换算，并在真实 Gadget 视图上对照 pynbody 的径向速度。[ID 测试](../../../tests/test_match_ids.py) 覆盖顺序、重复、缺失和整数边界。详见[本地验证记录](handoff.md)。

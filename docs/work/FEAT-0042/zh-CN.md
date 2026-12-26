@@ -20,4 +20,6 @@
 
 ## 结果
 
+[PR #82](https://github.com/wx-ys/pynbody-extras/pull/82) 于 2026-12-20 合并（`6f21ef0`）。[验证记录](handoff.md)
+
 [分析指南](../../observations_and_flows.zh-CN.md) 用九段可连续运行的代码演示八组测量。96 项新增回归和物理假设见[验证记录](handoff.md)。

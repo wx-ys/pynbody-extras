@@ -38,3 +38,9 @@ Use the default scene from render_volume.build_scene with 240 × 160 × 48 cells
 | Aligned example with velocity_transfer(0.45) | 659.9 ms | 439.1 ms | 1.50× |
 
 Both use density reference 1e7 Msol/kpc³ and opacity strength 0.45. The maximum coverage difference was 4.44e−16. RGB and transmittance matched exactly on these runs. These timings measure the Cartesian renderer. The Voronoi k-d tree and recursive bisector queries remain in SciPy and NumPy. Neither timing establishes a speedup on other hardware.
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #93](https://github.com/wx-ys/pynbody-extras/pull/93) merged on 2026-12-22 at [`325b64a`](https://github.com/wx-ys/pynbody-extras/commit/325b64a6c4c45a5ef648a142063e60b9bc548df3).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

@@ -24,3 +24,9 @@ to a few hundred targets. Preserve public calls, units and physical estimators.
 
 No new binding, dependency, option, tree cache or SPH percentile algorithm.
 The [handoff](handoff.md) records the baseline, workload and reproduction steps.
+
+## Outcome
+
+Bin assignment avoids intermediate copies. Direct gravity work is split for large source samples. Timings depend on the batch size.
+
+[PR #88](https://github.com/wx-ys/pynbody-extras/pull/88) merged on 2026-12-21 (`c67556f`). [Verification](handoff.md)

@@ -2,6 +2,12 @@
 
 [English](en.md) · [ADR-056](../../adr/0056-simulation-imaging-and-figures.zh-CN.md) · [议题 #118](https://github.com/wx-ys/pynbody-extras/issues/118) · [验证记录](handoff.md)
 
+## 结果
+
+[FEAT-0068](../FEAT-0068/zh-CN.md) 实现了本次评审提出的数值成像与 Matplotlib 绘图分离。
+
+[PR #119](https://github.com/wx-ys/pynbody-extras/pull/119) 于 2026-12-23 合并（`bdb3692`）。[验证记录](handoff.md)
+
 ## 范围
 
 规划从模拟生成数组、独立排布图形所需的数值层、计算器和导入层变更。

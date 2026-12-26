@@ -20,3 +20,9 @@
 - Files: [Repository map](../../../README.md#repository-map), [examples](../../../examples/README.md), [comparison commands](../../../benchmarks/README.md), [measurements](../../../pynbodyext/properties/README.md).
 - Next: Review the new script paths. The append-only FEAT-0031 handoff still contains one historical link to its former script. A new entry there points to examples/compare_galaxies.py. Current guides and specifications use the new paths.
 - Env: Windows, Python 3.11.15, pynbody 2.8.0, UTF-8, Agg, two OpenMP threads for pytest. No hosted CI or live PostgreSQL run.
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #91](https://github.com/wx-ys/pynbody-extras/pull/91) merged on 2026-12-21 at [`a39852d`](https://github.com/wx-ys/pynbody-extras/commit/a39852dd5835263b87042d513b5d72fda0b3852f).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

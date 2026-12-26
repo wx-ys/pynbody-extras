@@ -2,6 +2,14 @@
 
 [English](en.md) · [TASK-0004](../TASK-0004/zh-CN.md) · [交接记录](handoff.md)
 
+## 待决问题
+
+[PR #64](https://github.com/wx-ys/pynbody-extras/pull/64) 合入了比较结果。
+是否将七字段根身份的拆分集中到同一个函数，仍需维护者决定。
+[快照身份识别](../../../pynbodyext/calculate/runtime/sim_identity.py)、
+[样本名称](../../../pynbodyext/calculate/sample.py)和 [ORM 输入解析](../../../pynbodyext/orm/loading.py)
+各自处理这一格式。下文保留三者的兼容性差异。
+
 ## 背景
 
 运行时、SampleTable 和 ORM 都会读取逻辑快照 v1 元组。在提议共享解析逻辑前，用 `tests/test_logical_snapshot_identity.py` 和 `tests/test_sim_identity_store.py` 核对三方假设。

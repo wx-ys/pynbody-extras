@@ -14,7 +14,7 @@
 ## 依赖图
 
 以下两图按子系统汇总主要的直接导入，箭头从调用方指向依赖方。
-虚线标出根包的两个延迟导出和唯一的延迟绘图适配器。第二张图包含函数内导入。
+虚线标出根包的三个延迟导出和唯一的延迟绘图适配器。第二张图包含函数内导入。
 [ADR-056](../adr/0056-simulation-imaging-and-figures.zh-CN.md) 将数值成像和 Matplotlib 分开。
 标量观测流程只在请求绘图时才由 `viz` 加载绘图层。
 
@@ -23,6 +23,7 @@ flowchart TD
     Root["pynbodyext"] --> Log["log"]
     Root -.-> DB["Database"]
     Root -.-> Study["StudyTable"]
+    Root -.-> Disclosure["disclose"]
     DB --> ORM["ORM"]
     DB --> SQL["sql"]
     ORM --> SQL
@@ -40,11 +41,15 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    Filters["filters"] --> API["calculate"]
-    Properties["properties"] --> API
-    Transforms["transforms"] --> API
-    API --> Nodes["Nodes"]
-    API --> Bins["Bins"]
+    Transforms["transforms"] --> API["calculate"]
+    API --> Routes["_routes"]
+    Properties["properties"] --> Routes
+    Filters["filters"] --> Nodes["calculate.nodes"]
+    Extensions["extensions"] --> Nodes
+    Extensions --> Bins["calculate.bins"]
+    Bins --> Assembly["_assembly"]
+    Assembly --> Wiring["_wiring"]
+    Assembly --> Routes
     Bins --> Nodes
     Bins --> Image["imaging.image"]
     Bins --> Volume["imaging.volume"]
@@ -58,8 +63,8 @@ flowchart TD
     Bins --> Gravity["gravity"]
     Nodes --> Runtime["Runtime"]
     Gravity --> Native["_native"]
-    Bins --> Native
-    Properties --> Native
+    Bins --> Kernels["kernels"]
+    Kernels --> Native
 ```
 
 在仓库根目录运行[导入扫描器](../../tests/import_graph.py)，即可查看当前的邻接表和循环组。
@@ -84,8 +89,7 @@ python -m pytest tests/test_package_layers_contract.py tests/test_layering_contr
 [ADR-032](../adr/0032-flat-packages-and-sql-backends.md) 将执行入口移入 `calculate/runtime/engine.py`，
 让 Study 和 Database 共用 `database/_receipts.py`，消除了 `0f48836` 中的两组循环。
 
-[TASK-0015](../work/TASK-0015/zh-CN.md) 将结果遍历和模型构造分开。
-[查询](../../pynbodyext/calculate/result/query.py) 读取传入的图，模型负责登记运行时解析类型注解所需的名称。
+[结果查询](../../pynbodyext/calculate/result/query.py)遍历传入的图，模型负责登记运行时解析类型注解所需的名称。
 存储签名与标签共用[值编码](../../pynbodyext/calculate/result/_encoding.py)。
 实时标签直接读取计算器类。即使当前环境缺少原来的类，已保存的配方仍能显示显式参数。
 见[结果边界测试](../../tests/test_result_boundaries.py)。
@@ -97,7 +101,10 @@ python -m pytest tests/test_package_layers_contract.py tests/test_layering_contr
 
 | 变更 | 源文件 | 优先测试 |
 | --- | --- | --- |
-| 定义测量 | [filters/filt.py](../../pynbodyext/filters/filt.py)、[properties/](../../pynbodyext/properties/)、[transforms/](../../pynbodyext/transforms/)、[calculate/nodes/pipeline.py](../../pynbodyext/calculate/nodes/pipeline.py) | [calculate_contract](../../tests/test_calculate_contract.py) |
+| 定义粒子测量或归约 | [extensions/properties/](../../pynbodyext/extensions/properties/)、[extensions/postprocessors/](../../pynbodyext/extensions/postprocessors/)、[公开导出](../../pynbodyext/properties/) | [property_providers](../../tests/test_property_providers.py) |
+| 选择粒子与变换坐标系 | [filters/filt.py](../../pynbodyext/filters/filt.py)、[transforms/](../../pynbodyext/transforms/)、[calculate/nodes/pipeline.py](../../pynbodyext/calculate/nodes/pipeline.py) | [calculate_contract](../../tests/test_calculate_contract.py) |
+| 加载一组宿主扩展 | [宿主声明](../../pynbodyext/_wiring.py)、[加载器](../../pynbodyext/_assembly.py)、[扩展实现](../../pynbodyext/extensions/README.zh-CN.md) | [extension_discovery](../../tests/test_extension_discovery.py)、[host_lifecycle](../../tests/test_host_lifecycle.py) |
+| 发布或读取工具目录 | [发布构建脚本](../../scripts/build_disclosure.py)、[安装包读取器](../../pynbodyext/_disclosure.py) | [flat_discovery](../../tests/test_flat_discovery.py)、[disclosure](../../tests/test_disclosure.py) |
 | 解析参数和依赖作用域 | [calculate/params/](../../pynbodyext/calculate/params/)、[calculate/nodes/parameter_state.py](../../pynbodyext/calculate/nodes/parameter_state.py)、[calculate/nodes/runtime_base.py](../../pynbodyext/calculate/nodes/runtime_base.py) | [calculate_params](../../tests/test_calculate_params.py)、[pipeline_branch_scopes](../../tests/test_pipeline_branch_scopes.py) |
 | 登记类型、编码签名与重建配方 | [calculate/interfaces.py](../../pynbodyext/calculate/interfaces.py)、[calculate/result/signature.py](../../pynbodyext/calculate/result/signature.py)、[calculate/nodes/serde.py](../../pynbodyext/calculate/nodes/serde.py)、[calculate/nodes/recipes.py](../../pynbodyext/calculate/nodes/recipes.py) | [signature_roundtrip](../../tests/test_signature_roundtrip.py)、[readable_keys](../../tests/test_readable_keys.py) |
 | 执行、记录和恢复粒子参考系 | [calculate/runtime/engine.py](../../pynbodyext/calculate/runtime/engine.py)、[calculate/runtime/scopes.py](../../pynbodyext/calculate/runtime/scopes.py)、[calculate/runtime/transform_scope.py](../../pynbodyext/calculate/runtime/transform_scope.py)、[calculate/runtime/selection_observations.py](../../pynbodyext/calculate/runtime/selection_observations.py) | [pipeline_scope_versions](../../tests/test_pipeline_scope_versions.py)、[selection_observations](../../tests/test_selection_observations.py) |
@@ -118,7 +125,7 @@ python -m pytest tests/test_package_layers_contract.py tests/test_layering_contr
 
 ### 修改前核对边界
 
-- 持久键使用完整的计算器签名哈希。重建配方需要签名内容和可解析的类型。输入身份、粒子顺序摘要、版本和数值编码各自独立。[外部文件引用](../../pynbodyext/calculate/store/external.py)只记录文件描述。
+- 持久键使用完整的计算器签名哈希。[签名内容](../adr/0064-recipe-snapshots.zh-CN.md)只读，调用 `signature.as_dict()` 可得到可编辑的副本。重建要求配方可构造且类型可解析。输入身份、粒子顺序摘要、版本和数值编码各自独立。[外部文件引用](../../pynbodyext/calculate/store/external.py)只记录文件描述。
 - [流水线作用域](../adr/0022-pipeline-transform-scopes.md)和[粒子选择记录](../adr/0023-selection-observations.md)规定了跨分支借用数组与异常时恢复参考系的规则。[分箱指南](../../pynbodyext/calculate/bins/README.zh-CN.md)说明哪些测量仍需访问粒子。
 - 在调用方事务内回放输入时，用 `AnalysisRepository._get_input_in` 加载身份层级。需要脱离会话使用位置列表时，用 `get_input`。参见[回放与回滚测试](../../tests/test_selection_reads.py)。
 - `Catalogues._default` 选择首选目录。登记和回放共享 `_keys_match_membership`，各自保留格式检查。目录宿主、粒子集合与树上的祖先各有独立标识。时间轴保留缺测点及其原因，缺测点没有计算单元。
@@ -132,7 +139,11 @@ python -m pytest tests/test_package_layers_contract.py tests/test_layering_contr
 [数据产品](../../pynbodyext/products/README.zh-CN.md)负责文件格式，
 [分析函数](../../pynbodyext/analysis/README.zh-CN.md)组合历史序列与测量结果。
 [属性入口](../../pynbodyext/properties/README.zh-CN.md)按需导出选定名称。
-[ADR-067](../adr/0067-framework-boundaries.zh-CN.md)说明当前导入与配方约定。
+
+[加载器](../../pynbodyext/_assembly.py)在首次使用时发现六类宿主扩展。独立计算器需显式导入。
+[ADR-067](../adr/0067-framework-boundaries.zh-CN.md) 和 [ADR-068](../adr/0068-scientific-inputs.zh-CN.md)
+说明当前的导入、输入和配方回放规则。[安装包读取器](../agent/disclosure.zh-CN.md)使用发布时生成的独立英文目录。
+运行时注册只影响当前进程的查询，详见 [ADR-069](../adr/0069-flat-disclosure.zh-CN.md)。
 
 ## 状态的生命周期
 

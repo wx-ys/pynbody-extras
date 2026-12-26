@@ -43,3 +43,9 @@ selected. The separate PostgreSQL 17 CI service runs both modules.
 
 本轮保留显式持久标识，移除旧 Python 导入路径。两种后端分别验证了重开、只读、并发登记与写入、
 跨页一致性、故障恢复和大整数树指针。未进行库间数据迁移。状态为 review，等待架构复核。
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #72](https://github.com/wx-ys/pynbody-extras/pull/72) merged on 2026-12-20 at [`05ee218`](https://github.com/wx-ys/pynbody-extras/commit/05ee21859983a3b395d7390de8eb0438a24ab4b1).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

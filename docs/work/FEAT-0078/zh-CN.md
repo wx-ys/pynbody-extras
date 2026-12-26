@@ -27,3 +27,9 @@
 ## 适用范围
 
 RGB 预览使用正交相机。插值粒子仅用于显示。科学观测支持四种镜头，每个有效像素采样一条有限射线。重叠的 SPH 核不提供有序发射、几何覆盖率或峰值深度。MPI 环境、输入分区与可信连接由调用方提供。工作进程返回每通道 8 位的 RGB。未引入新依赖或 Splotch 源码。
+
+## 结果
+
+[粒子渲染](../../particle_rendering.zh-CN.md)和[有限 SPH 测量](../../sph_cameras.zh-CN.md)各有契约。本地验证未覆盖多节点 MPI 和跨机 SSH。
+
+[PR #138](https://github.com/wx-ys/pynbody-extras/pull/138) 于 2026-12-25 合并（`aeb507e`）。[验证记录](handoff.md)

@@ -28,3 +28,9 @@ In [manual CI](../TASK-0011/en.md), set `sqlite_baseline` to a commit or branch 
 The three standard jobs keep `pytest-<runner>` artifacts. The `file_sqlite` fields in `ci-metrics.json` track SQLAlchemy's standard file-backed sqlite3 driver in the pytest process. The cursor timer includes execute and executemany, excluding result fetching. Commit time includes active commit attempts. A successful commit counts once when the connection's row-change counter increased after accounting for rolled-back work. DDL alone, memory databases, custom connection factories, raw SQL commits and subprocesses are outside this count. Thread timings can overlap. These metrics do not count physical flushes.
 
 The independent benchmark uses fresh databases and the same 120 inserts per sample. It disables automatic WAL checkpoints only in this benchmark and times an explicit FULL checkpoint after each WAL sample. Both disk modes retain FULL synchronization. Five measured rounds follow a warmup. Compare the same job type across revisions. Runner variation remains possible even within a single job.
+
+## Outcome
+
+Batched writes passed the [platform checks and paired Windows run](https://github.com/wx-ys/pynbody-extras/actions/runs/50068081915).
+
+[PR #70](https://github.com/wx-ys/pynbody-extras/pull/70) merged on 2026-12-17 (`2fe6d59`). [Verification](handoff.md)

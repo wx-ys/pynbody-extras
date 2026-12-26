@@ -1,6 +1,6 @@
 # ADR-036 · Conservative deposition, connected groups and catalogue reductions
 
-Proposed for human review under [FEAT-0047](../work/FEAT-0047/en.md).
+Original proposal / 原提案 · [FEAT-0047](../work/FEAT-0047/en.md) · Implementation merged / 实现已合并 · [PR #87](https://github.com/wx-ys/pynbody-extras/pull/87)
 
 ## Decision
 

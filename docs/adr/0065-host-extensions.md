@@ -2,6 +2,8 @@
 
 [简体中文](0065-host-extensions.zh-CN.md) · [TASK-0023](../work/TASK-0023/en.md)
 
+> **Compatibility update.** [ADR-067](0067-framework-boundaries.md) and [ADR-068](0068-scientific-inputs.md) supersede the requirements below to keep legacy module aliases and readers. Use the [package map](../../pynbodyext/README.md) for current imports and extensions.
+
 ## Decision and review
 
 The maintainer reviewed the options and selected family-level discovery (option B) for P0–P7. Retain the existing public facade, numerical definitions, signatures, registered type names and historical imports. This extends [ADR-033](0033-bin-measurements-and-posts.md) and [ADR-061](0061-scientific-source-layout.md). Scientific domains play no role in loading or recipe identity.

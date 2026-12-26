@@ -2,13 +2,6 @@
 
 [English](audit.md) · [导航](README.zh-CN.md) · [清单](inventory.csv) · [注册操作](registries.json)
 
-## TASK-0016 的主要发现
-
-去重后的显式导出包含 414 个 Python 类和 260 个函数，共 674 项。其中 39 项缺少自身文档字符串（计算层 24 项、ORM 13 项、SQL 2 项），242 项只有一行，65 项有标准 Examples 段。后续按角色安排优先级。用户直接调用的操作缺少示例，优先级高于配置类缺少公式。
-
-`properties.__all__` 导出 225 个名称。试点使该命名空间内有标准 Examples 段的数量从 10 增至 15。
-另外五个试点入口分布在 `calculate`、剖面方法与 `extensions.properties.generic` 中。[试点指南](bars.zh-CN.md)对照不同估计方法，说明为何仅凭任务标签无法选对接口。
-
 ## 如何解读当前清单
 
 [当前目录](disclosure.zh-CN.md)从公开接口和已登记的宿主操作生成扁平列表，按类型和计算系统筛选。
@@ -103,6 +96,14 @@
 - `pynbodyext.plot.panels.partition` → `pynbodyext.plot.panels.partition.partition`
 
 <!-- /api-audit -->
+
+## TASK-0016 的历史基线
+
+首次审计统计了 414 个导出类和 260 个函数。共计 674 个定义中，39 项缺少自身文档字符串
+（计算层 24 项、ORM 13 项、SQL 2 项），242 项只有一行，65 项有标准 Examples 段。
+[恒星棒试点](bars.zh-CN.md)将 `properties.__all__` 中 225 个名称的 Examples 覆盖数从 10 增至 15。
+后续的 TASK-0017 补齐了全包导出类和函数的文档字符串与示例。[现行目录](disclosure.zh-CN.md)
+采用 [ADR-069](../adr/0069-flat-disclosure.zh-CN.md) 定义的扁平列表。
 
 ## 注册操作与核对要点
 

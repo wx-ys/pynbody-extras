@@ -69,3 +69,9 @@ The maintainer accepted ADR-056 including calculator and import migration,
 and allowed changes to historical implementation paths. The probes above
 describe `1ff5ab9`. See [FEAT-0068](../FEAT-0068/en.md) and
 [PR #119](https://github.com/wx-ys/pynbody-extras/pull/119) for the implementation.
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #119](https://github.com/wx-ys/pynbody-extras/pull/119) merged on 2026-12-23 at [`bdb3692`](https://github.com/wx-ys/pynbody-extras/commit/bdb3692519b268b02bdc587c4007dc6a80d60cb2).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

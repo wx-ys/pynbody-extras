@@ -24,6 +24,8 @@ Start with regressions and baseline comparisons. Run the import inventories, pub
 
 ## Outcome
 
+[PR #113](https://github.com/wx-ys/pynbody-extras/pull/113) merged on 2026-12-23 (`eeecbcc`). [Verification](handoff.md)
+
 - Reviewed 311 Python modules. The startup graph is acyclic. Extracting value encoding from signature containers and querying the supplied result removed both deferred cycles in `calculate.result`. Three groups remain. Node composition constructs related calculator types, database objects navigate memberships in both directions, and image methods construct new images. Changing class paths or adding registries solely to break these edges would complicate extensions. Keep the directed-edge tests.
 - The default inspection path is [Result.find](../../../pynbodyext/calculate/README.md). It deduplicates shared dependencies. The path walk preserves repeated visits and rejects back edges. Missing observation indexes use the owning graph, including after a dataclass copy. Live labels read local plugin classes directly.
 - Sixteen measurements share catalogue columns, unit checks, masks and stable grouping. The star-forming sequence assigns bins once. Study operations reuse decoded signatures internally. Reading a label needs no signature, and building a table still verifies its input independently.

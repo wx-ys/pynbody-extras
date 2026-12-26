@@ -2,7 +2,12 @@
 
 [中文](calculator-data-2026-12-12.zh-CN.md) · [Examples](../database.md) · [ADR-025](../adr/0025-readable-keys-and-bin-values.md) · [ADR-026](../adr/0026-particle-overlap-and-sublink.md) · [ADR-027](../adr/0027-study-timeline-and-batches.md)
 
-## Current responsibilities
+> **Design review from 2026-12-12.** The proposals at the end reflect that revision.
+> For implemented features see [particle ID matching](../../pynbodyext/util/README.md),
+> [scientific providers](../../pynbodyext/extensions/README.md) and [observations](../../pynbodyext/viz/README.md).
+> Check [replay and file support](../adr/0068-scientific-inputs.md) before opening old data.
+
+## Responsibilities at the time of review
 
 | Task | Interface | Scientific identity or evidence |
 | --- | --- | --- |

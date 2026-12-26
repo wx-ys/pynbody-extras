@@ -21,6 +21,8 @@
 
 ## 结果
 
+[PR #93](https://github.com/wx-ys/pynbody-extras/pull/93) 于 2026-12-22 合并（`325b64a`）。[验证记录](handoff.md)
+
 [指南](../../volume_rendering.zh-CN.md)演示直接投影及逐帧生成轨迹。
 [示例](../../../examples/animate_volume.py)使用 AGORA 全部气体生成点和固定的密度着色窗。
-[验证记录](handoff.md)包含独立积分、本机基准条件和平台限制。ADR-040 待人工复核。
+[验证记录](handoff.md)包含独立积分、本机基准条件和平台限制。

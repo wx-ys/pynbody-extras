@@ -19,6 +19,8 @@
 
 ## 结果
 
+[PR #103](https://github.com/wx-ys/pynbody-extras/pull/103) 于 2026-12-23 合并（`890e34d`）。[验证记录](handoff.md)
+
 [可视化指南](../../../pynbodyext/viz/README.zh-CN.md#复用网格并分块写入多物理量)给出实测网格复用、多物理量选择和 HDF5 分块体数据的局部读回示例。[快照核验脚本](../../../benchmarks/compare/viz_snapshot_mesh.py)对比分列与联合采样，同时核对内存网格与磁盘网格的质量积分。源网格和逐源工作数组仍需放入内存。
 
 见 [ADR-050](../../adr/0050-shared-mesh-grids.md) 与[交接记录](handoff.md)。

@@ -15,6 +15,8 @@ Measure instantaneous mass flow through a spherical shell in a selected snapshot
 
 ## Outcome
 
-The [examples](../../../README.md#shell-flux-and-particle-ids) show a gas outflow measurement and a repeated ID query. The rate is in Msol/yr, with inflow negative and outflow positive. ID matching returns row indices in each array and makes no inference about ancestry.
+[PR #65](https://github.com/wx-ys/pynbody-extras/pull/65) merged on 2026-12-16 (`956f9ce`). [Verification](handoff.md)
+
+The [examples](../../particle_recipes.md#shell-flux-and-particle-ids) show a gas outflow measurement and a repeated ID query. The rate is in Msol/yr, with inflow negative and outflow positive. ID matching returns row indices in each array and makes no inference about ancestry.
 
 [Flow tests](../../../tests/test_radial_mass_flux.py) check the sign, unit conversions and a real Gadget view against pynbody's radial velocity. [ID tests](../../../tests/test_match_ids.py) cover order, repeats, missing IDs and integer boundaries. See the [local verification log](handoff.md).

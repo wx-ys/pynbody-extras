@@ -16,4 +16,6 @@
 
 ## 结果
 
+[PR #83](https://github.com/wx-ys/pynbody-extras/pull/83) 于 2026-12-20 合并（`1a80fad`）。[验证记录](handoff.md)
+
 [可执行示例](../../grids_and_lightcones.zh-CN.md) 串联四组接口。HDF5 按指定单位分块读取。自适应网格在可变分辨率下保持总量守恒。光锥保留缺测路径，壳层内沿用对应快照时刻的场。

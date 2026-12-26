@@ -1,6 +1,6 @@
 # ADR-039 · Shared Cartesian cameras and ordered volume rendering
 
-Proposed for human review under [FEAT-0050](../work/FEAT-0050/en.md).
+Original proposal / 原提案 · [FEAT-0050](../work/FEAT-0050/en.md) · Implementation merged / 实现已合并 · [PR #92](https://github.com/wx-ys/pynbody-extras/pull/92)
 
 ## Decision
 
@@ -36,4 +36,4 @@ Reconstructing AREPO mesh connectivity is outside this decision.
 沿用带类型分箱和 Post，在计算层提供可离线使用的三维场。相机和穿格数值逻辑下沉至
 util，供物理投影与绘图复用。观测者在射线起点，按从近到远的顺序累积，使用前景透射率
 和胞内常系数解。展示用颜色和吸收不参与科学积分。RGB 帧与二维标量图保持独立。
-本次不重建 AREPO 网格连接。架构变更待人工复核。
+本次不重建 AREPO 网格连接。

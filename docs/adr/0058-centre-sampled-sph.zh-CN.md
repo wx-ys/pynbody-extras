@@ -6,6 +6,9 @@
 以固定网格上现有的二维 `sampling="center"` 计算为基准。
 三维网格、显式 `sampling="pynbody"` 和上游图像渲染流程继续使用各自的既有路径。
 
+[PR #131](https://github.com/wx-ys/pynbody-extras/pull/131) 已实现 P4 和加总类 P5。
+归一化统计量仍走保序配对路径。下文的原型数据来自实施前，实测结果见[基准指南](../../benchmarks/README.zh-CN.md)。
+
 ## 问题与证据
 
 [SphRender](../../pynbodyext/calculate/bins/sph_render.py) 已在同一行块内为多个场共用几何信息。
@@ -25,7 +28,7 @@ Python 随后筛选并归约这些数组。两部分各有开销。
 
 ## P4 · 保序选取与行块相交的粒子映像
 
-1. 保持[几何](../../pynbodyext/calculate/bins/_sph_geometry.py)、单位、平滑长下限、轴排列、
+1. 保持[几何](../../pynbodyext/calculate/bins/_sph/geometry.py)、单位、平滑长下限、轴排列、
    周期平移和行块边界不变。以现有周期展开序列中的序号标识每个平移后的映像，另存原粒子编号。
    同一粒子的两个周期映像都可能产生贡献。
 2. 沿用当前的范围计算。在首轴上，以 `x` 为坐标、`x0` 为原点、`dx` 为单元宽度、`r = 2h` 为核支撑半径，
@@ -54,7 +57,7 @@ Python 随后筛选并归约这些数组。两部分各有开销。
 只有有效样本和权重完全一致才能共用分母。
 
 分位数、扩展统计、极端权重、暂未支持的统计量以及混合批次，在各自通过等价性验证之前，继续使用
-[通用配对路径](../../pynbodyext/calculate/bins/_sph_scatter.py)。
+[通用配对路径](../../pynbodyext/calculate/bins/_sph/scatter.py)。
 临时空间应随活跃行块中的场数与单元数的乘积增长。按总临时空间限制并发度。
 遵循 [ADR-038](0038-native-array-ownership.md)，在全部工作线程返回之前保留借用缓冲区的所有者。
 

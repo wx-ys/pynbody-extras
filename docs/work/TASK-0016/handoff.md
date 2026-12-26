@@ -21,3 +21,9 @@
 - Environment: uv-managed Python 3.11 on Windows with native extension, SQLAlchemy, SQLite, Agg and two OpenMP threads. The sandbox could not lock the shared uv cache. Verification used a workspace cache. No live PostgreSQL, Linux or macOS validation.
 - Review: Check scientific wording and scope before extending to another branch. The selector trusts caller declarations and needs the checkout. It cannot establish actual units, frame or particle membership from names. No hosted issue, push or pull request was requested for the local delivery.
 - Suite: The fast run passed 5,751 cases before the final audit additions. The first unfiltered run passed 5,823 and reported one missing ADR link while the paired text was being written. After the link check passed, the unfiltered rerun passed all 5,825 collected cases in 345.26 s, with 11 existing SQLite WAL warnings and one empty-selection warning. The last image-view case was added after collection and passed in the separate 62-case suite. All 20 work-item tests and the staged whitespace check passed.
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #132](https://github.com/wx-ys/pynbody-extras/pull/132) merged on 2026-12-24 at [`36f0446`](https://github.com/wx-ys/pynbody-extras/commit/36f0446e555ac1fa7acdba14e773c1b0fcfb3285).
+- Verification: Checked the merge against the paired acceptance record and the evidence above. [PR #146](https://github.com/wx-ys/pynbody-extras/pull/146) later replaced the route interface.

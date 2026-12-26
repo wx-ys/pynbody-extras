@@ -429,3 +429,9 @@ Existing contract suites passed 477 tests in 11.88 s. No data or slow suite was 
 $env:PYTHONUTF8='1'
 .\.venv\Scripts\python.exe -m pytest -q tests/test_postprocessors.py tests/test_bins_query.py tests/test_bins_axes_queries.py tests/test_bin_signature.py tests/test_saved_bins.py tests/test_bar_modes.py tests/test_disc_dynamics.py tests/test_plot_image_morphology.py tests/test_plot_image_bins.py tests/test_clumps.py tests/test_projected_kinematics.py tests/test_pipeline_branch_scopes.py tests/test_bins_sph_render.py tests/test_image_boundary_contract.py tests/test_plot_image_typehints.py tests/test_bins_import_weight.py tests/test_package_layers_contract.py tests/test_layering_contract.py --tb=short
 ```
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #84](https://github.com/wx-ys/pynbody-extras/pull/84) merged on 2026-12-20 at [`0fd87a8`](https://github.com/wx-ys/pynbody-extras/commit/0fd87a8f4d2f20f4de7d1bb53e79fe673a1f8771).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

@@ -1,16 +1,16 @@
 {
   "id": "TASK-0015",
   "type": "task",
-  "status": "review",
+  "status": "done",
   "title_en": "Simplify analysis APIs and reduce coupling across the package",
   "title_zh": "精简分析接口并减少跨模块耦合",
   "owner": "",
   "issue": 112,
   "created": "2026-12-23",
-  "updated": "2026-12-23",
-  "completed": null,
-  "resolution": null,
-  "pr": null,
+  "updated": "2026-12-26",
+  "completed": "2026-12-23",
+  "resolution": "implemented",
+  "pr": 113,
   "related": [
     "TASK-0014",
     "TASK-0007"

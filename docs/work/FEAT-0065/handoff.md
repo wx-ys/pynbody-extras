@@ -24,3 +24,9 @@
 
 - Identical positive column weights on 4,206,231 segments produced identical inverse P16, P50, P84 and central widths over 160,801 rays. Splitting all constant segments preserved every median. A separate spatial test used 10,260 gas centres. Its six maps shared support after converting smoothing lengths and masses to equivalent units.
 - Six SPH reductions on 4,096 equal-kernel controls took 323 ms separately and 82 ms together in the final local replay. On paired 512 × 128 native samples the 33-level sparse and dense affine workloads improved by factors of 3.68 and 1.09. One constant percentile took 3.74 ms versus 3.28 ms before. These are local measurements.
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #107](https://github.com/wx-ys/pynbody-extras/pull/107) merged on 2026-12-23 at [`0177fd8`](https://github.com/wx-ys/pynbody-extras/commit/0177fd8d577d9a411fd78dbcfae21969726711e7).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

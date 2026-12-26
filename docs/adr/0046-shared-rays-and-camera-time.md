@@ -1,6 +1,6 @@
 # ADR-046 · Shared ray traversal and camera time
 
-Proposed for human review under [FEAT-0057](../work/FEAT-0057/en.md).
+Original proposal / 原提案 · [FEAT-0057](../work/FEAT-0057/en.md) · Implementation merged / 实现已合并 · [PR #99](https://github.com/wx-ys/pynbody-extras/pull/99)
 
 ## Decision
 
@@ -10,4 +10,4 @@ Pair already defined camera poses with explicit physical sample times. Resolve t
 
 ## 中文摘要
 
-保留 View、Observation 与 Post 签名。上层传入观测请求，绘图层按批生成一次有序穿胞结果，C++ 融合常量场归约。梯度场沿用分段积分，显示保持原有中点采样。科学投影不受消光截断。相机位姿与物理采样时间显式配对，相邻快照在同一位姿和传递函数下分别渲染，只混合显示结果。EvolutionFrame 沿用现有存储，带加载器的运行时调度不写入配方。待人工评审。
+保留 View、Observation 与 Post 签名。上层传入观测请求，绘图层按批生成一次有序穿胞结果，C++ 融合常量场归约。梯度场沿用分段积分，显示保持原有中点采样。科学投影不受消光截断。相机位姿与物理采样时间显式配对，相邻快照在同一位姿和传递函数下分别渲染，只混合显示结果。EvolutionFrame 沿用现有存储，带加载器的运行时调度不写入配方。

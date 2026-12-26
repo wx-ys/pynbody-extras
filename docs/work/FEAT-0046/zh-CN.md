@@ -32,3 +32,9 @@ python -X utf8 benchmarks/compare/projections.py --compare .cache/projection-bef
 检查启动时打印的绑定名称。脚本在预热后计时，核对数值图、NaN 位置、
 单位及立方体逐元素结果，另用一次调用测量 Python 分配追踪器可见的峰值。
 运行环境、结果、限制和验证命令见[交接记录](handoff.md)。
+
+## 结果
+
+投影和速度通道内核为数值敏感的输入保留回退路径。
+
+[PR #86](https://github.com/wx-ys/pynbody-extras/pull/86) 于 2026-12-20 合并（`127a3ad`）。[验证记录](handoff.md)

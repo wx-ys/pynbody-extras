@@ -2,6 +2,14 @@
 
 [中文](zh-CN.md) · [TASK-0004](../TASK-0004/en.md) · [Handoff](handoff.md)
 
+## Open decision
+
+[PR #64](https://github.com/wx-ys/pynbody-extras/pull/64) merged the comparison.
+The maintainer still needs to decide whether to share the seven-field split.
+[Snapshot identity](../../../pynbodyext/calculate/runtime/sim_identity.py),
+[sample labels](../../../pynbodyext/calculate/sample.py) and [ORM loading](../../../pynbodyext/orm/loading.py)
+handle the layout separately. The compatibility differences are recorded below.
+
 ## Context
 
 Runtime, SampleTable and ORM read the logical snapshot v1 tuple layout. Compare their assumptions using `tests/test_logical_snapshot_identity.py` and `tests/test_sim_identity_store.py` before changing a shared decoder.

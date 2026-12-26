@@ -22,3 +22,9 @@ The new imports failed initially. Separate failing examples exposed sensitivity 
 - Ruff, formatting of changed Python files, mypy, lock and distribution versions passed. Both [English](../../grids_and_lightcones.md) and [Chinese](../../grids_and_lightcones.zh-CN.md) guides ran five blocks in order. No dependency or workflow changes.
 
 新增 92 项回归，相关契约合计 213 项通过。本地快速测试 3,757 项通过，全量 3,798 项通过，零跳过。十条原有警告来自 SQLite WAL 和空粒子选择。静态检查、版本检查和中英文各五段示例通过。未改依赖与工作流。
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #83](https://github.com/wx-ys/pynbody-extras/pull/83) merged on 2026-12-20 at [`1a80fad`](https://github.com/wx-ys/pynbody-extras/commit/1a80fad1b1eae73fa6777cdcede9393cc099e3d0).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

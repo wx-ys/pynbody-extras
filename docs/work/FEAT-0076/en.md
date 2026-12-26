@@ -1,6 +1,14 @@
 # FEAT-0076 · English L0 to L5 discovery and compact API listings
 
+> **Historical trial.** [ADR-069](../../adr/0069-flat-disclosure.md) replaced the action and domain routes described in this series with a flat catalogue. See the [current reader guide](../../agent/disclosure.md).
+
 [简体中文](zh-CN.md) · [Previous evaluation](../TASK-0018/en.md) · [Reader decision](../../adr/0060-packaged-disclosure.md)
+
+## Outcome
+
+The historical trial evaluated compact listings and levels L0–L5. Its measurements apply to the reader builds named below.
+
+[PR #132](https://github.com/wx-ys/pynbody-extras/pull/132) merged on 2026-12-24 (`36f0446`). [Verification](handoff.md)
 
 ## Requirement and compatibility
 

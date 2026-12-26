@@ -163,12 +163,12 @@ mesh = VoronoiMeasurement(("rho",))
 data = mesh(gas, store=store)
 restored = mesh(gas, store=store, reuse=True)
 column = mesh.project(view, field="rho").psf(fwhm="1 kpc")(gas)
-scene = restored.scene()
-another = scene.project(view, field="rho", statistic="coverage")
+voronoi = restored.scene()
+another = voronoi.project(view, field="rho", statistic="coverage")
 ```
 
 `VoronoiData` 保存物理生成点、所选标量场及显式周期，缺测值对应的生成点仍保留。
-存储量随气体单元数和场数增长。多视角投影、梯度重建和渲染时可复用 `scene`，
+存储量随气体单元数和场数增长。多视角投影、梯度重建和渲染时可复用 `voronoi`，
 避免反复构建索引。筛掉气体会改变剖分，只裁剪相机视野可以保留剖分。
 
 ### 处理线性通道
@@ -194,7 +194,8 @@ rgb = restored.to_rgb(white=5, softening=0.03)
 
 ## 标量投影与 RGB 渲染共用相机
 
-`Camera` 使用长度有限的平行射线。中心、宽度和深度默认以 kpc 为单位，也接受兼容的带单位数值。
+这里重新使用开头示例中的笛卡尔网格 `scene`。
+正交相机 `Camera` 使用长度有限的平行射线。中心、宽度和深度默认以 kpc 为单位，也接受兼容的带单位数值。
 分辨率按（水平，垂直）给出。北向投影到图像上方，观测者在射线起点一侧。
 透视相机在切平面上均匀排列像素。近端距离与深度按径向长度计算，视场角给出以度为单位的全角。
 

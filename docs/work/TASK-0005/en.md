@@ -11,7 +11,7 @@ The two built-in styles originally duplicated block dispatch and iteration in `c
 - [x] Use `tests/test_display_styles.py` and examples with custom nodes, escaped text, nested details and disallowed tags to pin both outputs.
 - [x] Review a shared dispatch against the current implementation. Preserve independent tag restrictions and escaping. Keep Filter and Property parameter resolution outside this change.
 
-## Decision awaiting review
+## Decision
 
 Both built-in renderers inherit `block` and `blocks` from a private `_BlockDispatch`.
 Its ordered `isinstance` checks accept block subclasses and call the renderer's
@@ -23,3 +23,9 @@ Each style still decides whether to render a section body. The simple style list
 nested drill-down names without constructing hidden reports. The rich style can
 expand them. A registered third-party renderer still needs only `card`.
 The [handoff](handoff.md) records the output comparison and regression tests.
+
+## Outcome
+
+The two HTML styles share block dispatch and retain separate escaping policies under [ADR-031](../../adr/0031-replay-and-display-boundaries.md).
+
+[PR #64](https://github.com/wx-ys/pynbody-extras/pull/64) merged on 2026-12-16 (`21ae176`). [Verification](handoff.md)

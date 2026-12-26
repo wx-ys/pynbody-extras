@@ -1,9 +1,11 @@
 # 数据库研究与独立结果表设计
 
-[English](database-study-2026-11-16.md) · [ADR-021](../adr/0021-database-studies-and-detached-tables.md) · [SPIKE-0002](../work/SPIKE-0002/zh-CN.md)
+[English](database-study-2026-11-16.md) · [ADR-021](../adr/0021-database-studies-and-detached-tables.md) · [SPIKE-0002](https://github.com/wx-ys/pynbody-extras/blob/b06fdefa70d54fbc06ac57bb515a834eb210f6c8/docs/work/SPIKE-0002/zh-CN.md)
 
-日期：2026-11-16。**已批准**。实施与验证见 [FEAT-0018](../work/FEAT-0018/zh-CN.md)。
+日期：2026-11-16。**已批准**。实施与验证见 [FEAT-0018](https://github.com/wx-ys/pynbody-extras/blob/b06fdefa70d54fbc06ac57bb515a834eb210f6c8/docs/work/FEAT-0018/zh-CN.md)。
 设计评审基线：`d862742`。已实现接口的用法见[数据库指南](../database.zh-CN.md)。
+
+> 下文兼容性说明对应 2026-11-16 的设计。当前支持的表格式见 [ADR-067](../adr/0067-framework-boundaries.zh-CN.md) 和 [ADR-068](../adr/0068-scientific-inputs.zh-CN.md)。其中 `SampleTable` 需要使用 v2 格式。
 
 本设计覆盖两个工作流：单对象计算、保存与重开；固定样本计算、重试与导出。两者使用同一结果存储地址和执行职责。Study 保存研究请求，StudyTable 保存一次观察或执行的结果。读取两者都不会启动计算。
 

@@ -1,6 +1,6 @@
 # ADR-025 · Readable calculator keys and saved bin measurements
 
-2026-12-12 · User choices confirmed. Implementation pending human review.
+2026-12-12 · User choices confirmed. Implementation merged in [PR #61](https://github.com/wx-ys/pynbody-extras/pull/61).
 
 The user chose a self-contained key for ordinary recipes, the existing full
 hash for cache identity and a snapshot of every materialized bin quantity at

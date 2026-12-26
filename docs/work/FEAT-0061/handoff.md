@@ -53,3 +53,13 @@ A separate 256³ test used 100 uniform periodic sites, lognormal masses and a no
 - `uv run --no-sync python -m pytest -q --tb=short` passed 4,924 tests in 431.18 s. The fast run with `-m "not data and not slow"` passed 4,854 with 70 deselected. The ten existing warnings concern SQLite WAL and an empty particle selection.
 - With the optional extension disabled, 118 interpolation, geometry, grid and recipe checks passed with 38 native and data cases deselected. The eight package guide tests passed. The Python examples in the mesh section of the guide ran successfully.
 - Distribution metadata, `uv lock --offline --check`, Ruff, both Makefile mypy invocations, standalone MSVC gravity tests, `scripts/render_index.py`, `scripts/check_docs.py` and `git diff --cached --check` passed.
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #103](https://github.com/wx-ys/pynbody-extras/pull/103) merged on 2026-12-23 at [`890e34d`](https://github.com/wx-ys/pynbody-extras/commit/890e34df0b66e92c06d2a017dea5c00a371a94b4).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.
+
+## 2026-12-26 · Historical links
+
+- Files: [`pynbodyext/plot/volume/_dtfe.py`](https://github.com/wx-ys/pynbody-extras/blob/890e34df0b66e92c06d2a017dea5c00a371a94b4/pynbodyext/plot/volume/_dtfe.py), [`pynbodyext/plot/volume/_mesh_grid.py`](https://github.com/wx-ys/pynbody-extras/blob/890e34df0b66e92c06d2a017dea5c00a371a94b4/pynbodyext/plot/volume/_mesh_grid.py), [`pynbodyext/plot/volume/interpolation.py`](https://github.com/wx-ys/pynbody-extras/blob/890e34df0b66e92c06d2a017dea5c00a371a94b4/pynbodyext/plot/volume/interpolation.py)

@@ -36,3 +36,9 @@ python -X utf8 benchmarks/compare/deposition_and_groups.py --compare .cache/grou
 The script checks all recorded quantities and units. Native timings include
 tree construction and bin assignment. See the [handoff](handoff.md) for
 repeat counts, peak allocation limits, numerical comparisons and validation.
+
+## Outcome
+
+Native deposition, grouping and catalogue reductions were checked against reference calculations.
+
+[PR #87](https://github.com/wx-ys/pynbody-extras/pull/87) merged on 2026-12-21 (`90be41e`). [Verification](handoff.md)

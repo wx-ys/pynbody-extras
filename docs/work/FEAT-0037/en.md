@@ -22,4 +22,6 @@ Use existing property, filter, bin, observation and storage contracts. Preserve 
 
 ## Outcome
 
+[PR #78](https://github.com/wx-ys/pynbody-extras/pull/78) merged on 2026-12-20 (`90c3031`). [Verification](handoff.md)
+
 The [worked examples](../../environments_and_spectra.md) cover all ten measurements. The [verification record](handoff.md) includes analytic limits, replay and real-snapshot checks.

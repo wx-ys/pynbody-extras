@@ -1,5 +1,7 @@
 # TASK-0017 · Scientific contracts across pynbodyext
 
+> **Historical trial.** [ADR-069](../../adr/0069-flat-disclosure.md) replaced the action and domain routes described in this series with a flat catalogue. See the [current reader guide](../../agent/disclosure.md).
+
 [简体中文](zh-CN.md) · [Disclosure](../FEAT-0074/en.md) · [Conventions](../../agent/docstrings.md)
 
 ## Goal
@@ -18,6 +20,8 @@ Apply the stellar-bar approach across the installed analysis catalogue in batche
 Start with particle and gas calculations, catalogues and histories, projected and spatial measurements. Cover computation and support interfaces in parallel. Check the regenerated inventory and resource, run relevant examples, package checks and full tests. Only commit locally.
 
 ## Outcome
+
+[PR #132](https://github.com/wx-ys/pynbody-extras/pull/132) merged on 2026-12-24 (`36f0446`). [Verification](handoff.md)
 
 The [installed guide](../../agent/disclosure.md) now documents seven topic
 workflows and 68 measurement families. Each family points to one representative

@@ -44,3 +44,9 @@ Windows 快速测试通过 2361 项，跳过 7 项可选 pandas 测试，排除 
 [TASK-0012](../TASK-0012/en.md) moved the runnable example referenced above to
 [examples/compare_galaxies.py](../../../examples/compare_galaxies.py).
 Run `uv run --no-sync python examples/compare_galaxies.py` from the repository root.
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #66](https://github.com/wx-ys/pynbody-extras/pull/66) merged on 2026-12-16 at [`1eb3682`](https://github.com/wx-ys/pynbody-extras/commit/1eb3682db9a17208ea6c2256f963ac148fa18227).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

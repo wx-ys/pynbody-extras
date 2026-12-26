@@ -19,3 +19,9 @@
 - Synthetic comparisons exercised small, sparse, dense and wide kernels. The six-slab wide case showed no reliable index gain. Start at eight slabs, 4096 images and below 50% occupancy. Bound native index and fused slab workspace separately. Retain pairs for unsupported statistics, overflow and extreme weights.
 - First access to gas smoothing took 13.20 s with one tree and one search. The next family view shared storage and tree. Reload and verification took 0.91 s from the local cache. An explicit sample search on the same tree took 12.03 s and preserved the field. All lengths matched. Do not infer provenance from a field name, override the global derived array or reuse a parent's lengths as a selected-sample search.
 - Run `benchmarks/compare/sph_centre.py` with `--variant scan --save …`, then `--variant index` and `--variant auto` with `--compare …`. Keep the source population, resolution, units and thread settings fixed. Linux and macOS have not been tested. Normalized fusion remains subject to separate review.
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #131](https://github.com/wx-ys/pynbody-extras/pull/131) merged on 2026-12-23 at [`08388d3`](https://github.com/wx-ys/pynbody-extras/commit/08388d3243530c260cce7c7d729a0d0844fe1c02).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

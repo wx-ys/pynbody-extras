@@ -2,6 +2,8 @@
 
 [English](0061-scientific-source-layout.md) · [TASK-0019](../work/TASK-0019/zh-CN.md) · [PR #136](https://github.com/wx-ys/pynbody-extras/pull/136)
 
+> **后续变更。** [ADR-067](0067-framework-boundaries.zh-CN.md) 和 [ADR-068](0068-scientific-inputs.zh-CN.md) 已取代下文关于保留旧模块别名和历史读取入口的要求。现行导入和扩展方式见[包导航](../../pynbodyext/README.zh-CN.md)。
+
 ## 决策
 
 保持 [CONTEXT](../../CONTEXT.zh-CN.md) 中的包级和计算层顺序。职责相近的模块可在原层内组成子包。文件数用来发现拥挤的目录，不设硬性上限。显式导入依赖，保持子包初始化轻量。

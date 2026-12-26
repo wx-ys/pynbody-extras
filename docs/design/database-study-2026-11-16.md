@@ -1,9 +1,11 @@
 # Database studies and detached result tables
 
-[中文](database-study-2026-11-16.zh-CN.md) · [ADR-021](../adr/0021-database-studies-and-detached-tables.md) · [SPIKE-0002](../work/SPIKE-0002/en.md)
+[中文](database-study-2026-11-16.zh-CN.md) · [ADR-021](../adr/0021-database-studies-and-detached-tables.md) · [SPIKE-0002](https://github.com/wx-ys/pynbody-extras/blob/b06fdefa70d54fbc06ac57bb515a834eb210f6c8/docs/work/SPIKE-0002/en.md)
 
-Date: 2026-11-16. **Accepted**. See [FEAT-0018](../work/FEAT-0018/en.md) for implementation and verification.
+Date: 2026-11-16. **Accepted**. See [FEAT-0018](https://github.com/wx-ys/pynbody-extras/blob/b06fdefa70d54fbc06ac57bb515a834eb210f6c8/docs/work/FEAT-0018/en.md) for implementation and verification.
 Design review baseline: `d862742`. See the [Database guide](../database.md) for use of the implemented APIs.
+
+> The compatibility notes below describe the 2026-11-16 design. Use [ADR-067](../adr/0067-framework-boundaries.md) and [ADR-068](../adr/0068-scientific-inputs.md) for current table support. In particular, `SampleTable` requires its v2 schema.
 
 This design covers two workflows: one object calculated/saved/reopened, and a fixed sample calculated/retried/exported. Both use the same result-store address and execution owner. A Study saves a request; a StudyTable saves an observation or execution outcome. Reading either never starts a calculation.
 

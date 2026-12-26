@@ -91,3 +91,9 @@ Checked changed Markdown links locally. `git diff --check` passed.
 - `uv run --no-sync python examples/imaging_panels.py --output-dir .cache/adr056/plots`
   produced `epochs.png` and `zoom.png`. Generated arrays, HDF5 files and figures
   are ignored. Only the example and its documentation are tracked.
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #119](https://github.com/wx-ys/pynbody-extras/pull/119) merged on 2026-12-23 at [`bdb3692`](https://github.com/wx-ys/pynbody-extras/commit/bdb3692519b268b02bdc587c4007dc6a80d60cb2).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

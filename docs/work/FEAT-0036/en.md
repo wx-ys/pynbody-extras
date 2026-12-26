@@ -18,6 +18,8 @@ Use the existing scientific properties, filters, frame transforms, bin geometry,
 
 ## Outcome
 
+[PR #76](https://github.com/wx-ys/pynbody-extras/pull/76) merged on 2026-12-20 (`200f506`). [Verification](handoff.md)
+
 The [examples](../../formation_and_feedback.md) connect the six measurements
 and explain their weighting, input and coverage conventions. See the
 [local verification record](handoff.md) for the regression and snapshot checks.

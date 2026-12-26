@@ -1,5 +1,7 @@
 # TASK-0016 · 审计公开 API 并以恒星棒分析试点渐进式披露
 
+> **历史记录。** 本文记录旧版工具发现试验。现行 [ADR-069](../../adr/0069-flat-disclosure.zh-CN.md) 以扁平目录替代原来的行动和主题路由。用法见[随包指南](../../agent/disclosure.zh-CN.md)。
+
 [English](en.md) · [验证记录](handoff.md)
 
 ## 范围
@@ -20,9 +22,11 @@
 
 ## 结果
 
+[PR #132](https://github.com/wx-ys/pynbody-extras/pull/132) 于 2026-12-24 合并（`36f0446`）。[验证记录](handoff.md)
+
 参见[审计](../../agent/audit.zh-CN.md)、[按角色编写文档的规范](../../agent/docstrings.zh-CN.md)、
 [ADR-059](../../adr/0059-progressive-disclosure.zh-CN.md)与[恒星棒工作流](../../agent/bars.zh-CN.md)。
-[选择脚本](../../../scripts/bar_discovery.py)按输入类型和目标选取方法，也可按名称只读一个试点入口的文档。
+[选择脚本](https://github.com/wx-ys/pynbody-extras/blob/36f0446e555ac1fa7acdba14e773c1b0fcfb3285/scripts/bar_discovery.py)按输入类型和目标选取方法，也可按名称只读一个试点入口的文档。
 试点覆盖十个入口。五个改过的库文件剥离文档字符串后，语法树与 08388d3 一致。
 
-按本次要求仅作本地提交并留待本地评审，不创建 GitHub 议题或拉取请求。验证结果与限制见[交接记录](handoff.md)。
+验证结果与限制见[交接记录](handoff.md)。

@@ -23,5 +23,11 @@ Keep the solver, public interfaces and storage unchanged.
   shape. Preserve the existing ownership checks.
 - [x] Verify a periodic clipping regression against independent SciPy cell volumes.
   Retain the relative partition limit of 1e-9 before normalization.
-- [ ] Check bounded and periodic interpolation, translated queries, the 108 geometries,
+- [x] Check bounded and periodic interpolation, translated queries, the 108 geometries,
   grid storage and slices. Run the repository checks and the manual cross-platform workflow.
+
+## Outcome
+
+The 108 geometry cases and Windows suite passed. [Run 33](https://github.com/wx-ys/pynbody-extras/actions/runs/51543464376) passed on Ubuntu, macOS and Windows with PostgreSQL coverage.
+
+[PR #134](https://github.com/wx-ys/pynbody-extras/pull/134) merged on 2026-12-24 (`d43a4b8`). [Verification](handoff.md)

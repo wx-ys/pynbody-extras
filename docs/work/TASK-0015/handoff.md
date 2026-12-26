@@ -34,3 +34,9 @@
 - Fourteen stable recipes matched on full JSON, hash, pretty form, constructor arguments, parameter rows and repr. Examples in both calculation guides executed on a synthetic snapshot. Reviewed 41 production Python files changed, with a net reduction of 66 lines.
 - Used `uv run --no-sync python` for the Makefile equivalents. Distribution sync check, `uv lock --check`, Ruff lint, both mypy modes, index generation and documentation checks passed. The initial fast run passed 5,302 tests with 70 deselected. The first dual-backend run passed 5,396. Added three copy, cycle and local-class tests, and tightened the SQL bind test. Then rechecked 187 targeted tests and 48 documentation and layer tests. Existing format-only differences outside the edited sections were left alone.
 - Final run with `PYNBODYEXT_TEST_POSTGRESQL_URL` set and `uv run --no-sync python -m pytest -q --tb=short -rs --durations=8` passed 5,399 tests in 362.12 seconds. No skips. Eleven warnings concerned the existing SQLite WAL version check. One warned about an empty ParamSum selection. Both test servers stopped and their temporary directories were released.
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #113](https://github.com/wx-ys/pynbody-extras/pull/113) merged on 2026-12-23 at [`eeecbcc`](https://github.com/wx-ys/pynbody-extras/commit/eeecbcc5160e1b2dc1bac75ff3e20a5c04a420f2).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

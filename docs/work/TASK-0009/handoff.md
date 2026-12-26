@@ -32,3 +32,9 @@ uv run --no-sync --with pandas==3.1.2 --default-index https://pypi.org/simple py
 Windows, Python 3.11.15 and SQLite 3.50.4. The fast run passed 2,462 cases with seven optional pandas skips and 12 deselections. Three additional edge cases were then covered in the focused and full runs. With pandas, data and metrics enabled, all 2,484 tests passed in 177.44 seconds with one existing empty-selection warning. Every case had all three phases and matched JUnit within two milliseconds. The observer recorded 31,580 SELECTs, 2,749 BEGIN IMMEDIATE statements and 5,021 active commit events. Package Ruff, mypy for 156 modules, distribution and lock checks, work-item and whitespace checks passed.
 
 本机使用 Windows、Python 3.11.15 和 SQLite 3.50.4。快速验证通过 2,462 项，因缺少可选 pandas 跳过 7 项，筛除 12 项。随后新增的三个边界用例已纳入专项与全量验证。启用 pandas、真实数据和计时插件后，全部 2,484 项测试通过，耗时 177.44 秒，出现一条已有的空选区警告。所有用例均包含三个阶段，阶段耗时之和与 JUnit 的差异小于两毫秒。共记录 31,580 条 SELECT、2,749 条 BEGIN IMMEDIATE 和 5,021 次活动事务提交事件。包代码 Ruff、156 个模块的 mypy、发行版本、依赖锁、工作项和空白字符检查均通过。
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #69](https://github.com/wx-ys/pynbody-extras/pull/69) merged on 2026-12-17 at [`178c369`](https://github.com/wx-ys/pynbody-extras/commit/178c3695ca79c71894fd4ed2141ad518fbf4b286).
+- Verification: Checked the merge against the paired acceptance record and the evidence above. See the [compatibility run](https://github.com/wx-ys/pynbody-extras/actions/runs/50061227180).

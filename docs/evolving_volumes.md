@@ -66,7 +66,7 @@ Neither a local fit nor center sampling guarantees conservation of the
 original cell mass. Check the constant-field map, pixel resolution and
 reference points separately. For the A1 comparison, limiting only to the
 local extrema allowed dense clumps to dominate diffuse neighbours. See the
-[numerical checks](work/FEAT-0052/handoff.md) for the remaining difference.
+[numerical checks](https://github.com/wx-ys/pynbody-extras/blob/b06fdefa70d54fbc06ac57bb515a834eb210f6c8/docs/work/FEAT-0052/handoff.md) for the remaining difference.
 For a bounded domain or a periodic mesh, [conservative reconstruction](conservative_starlight.md)
 keeps each cell integral by centering the slope on the measured volume
 centroid. The same guide covers stellar populations and three-band dust.

@@ -82,3 +82,9 @@ seven measurement bindings. Linux and macOS remain unverified in this run.
 共十次完整调用的中位数。目录统计用更多临时数组换取速度，峰值仅含 tracemalloc
 可见分配。Gadget 实际气体样本的质量守恒，二维速度和权重完全一致。无扩展时
 65 个输出和单位标签均与基线一致。架构决定待人工复核。
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #87](https://github.com/wx-ys/pynbody-extras/pull/87) merged on 2026-12-21 at [`90be41e`](https://github.com/wx-ys/pynbody-extras/commit/90be41e757fc3e766ffa7be5eac99e2bc7fe959f).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

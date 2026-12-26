@@ -1,5 +1,7 @@
 # TASK-0019 · Organize scientific source modules and preserve public contracts
 
+> **Compatibility update.** The import guarantees here describe PR #136. [ADR-067](../../adr/0067-framework-boundaries.md) subsequently retired migration-only aliases.
+
 [简体中文](zh-CN.md) · [Decision](../../adr/0061-scientific-source-layout.md) · [Verification](handoff.md)
 
 ## Goal
@@ -20,7 +22,7 @@ Make the owners of scientific functions easier to find. At d43a4b8, 72 Python fi
 The [measurement map](../../../pynbodyext/properties/AGENTS.md) links to seven domains. The
 [bin map](../../../pynbodyext/calculate/bins/AGENTS.md) identifies shared projection geometry,
 SPH operations and measurement kernels. [Interactive controls](../../../pynbodyext/viz/interactive/)
-and [field serialization](../../../pynbodyext/properties/_field_blocks.py) have separate owners.
+and [field serialization](https://github.com/wx-ys/pynbody-extras/blob/3be1a4f67b9c1481fe7f55474826c70bd5ef921d/pynbodyext/properties/_field_blocks.py) have separate owners.
 
 | Directory | Direct Python implementations before | After |
 | --- | ---: | ---: |
@@ -51,6 +53,4 @@ for coverage and warnings.
 [PR #136](https://github.com/wx-ys/pynbody-extras/pull/136) implements
 [issue #135](https://github.com/wx-ys/pynbody-extras/issues/135). Existing callers can
 keep their imports. Use the domain paths for source navigation. See [ADR-061](../../adr/0061-scientific-source-layout.md)
-for explicit reload and module lookup behavior. The merge requires a passing
-[cross-platform workflow](https://github.com/wx-ys/pynbody-extras/actions/workflows/compatibility.yml)
-on the proposed branch.
+for explicit reload and module lookup behavior. PR #136 merged at `3be1a4f`.

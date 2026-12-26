@@ -1,5 +1,7 @@
 # TASK-0019 · 重整科学计算源码并保持公开契约
 
+> **后续变更。** 此处的导入兼容性结论适用于 PR #136。现行 [ADR-067](../../adr/0067-framework-boundaries.zh-CN.md) 已移除仅用于旧路径迁移的别名。
+
 [English](en.md) · [设计决策](../../adr/0061-scientific-source-layout.zh-CN.md) · [验证记录](handoff.md)
 
 ## 目标
@@ -19,7 +21,7 @@
 
 [测量导航](../../../pynbodyext/properties/AGENTS.zh-CN.md)列出七个领域子包。
 [分箱导航](../../../pynbodyext/calculate/bins/AGENTS.zh-CN.md)区分投影几何、SPH 执行和测量内核。
-[交互控制](../../../pynbodyext/viz/interactive/)和[字段写入](../../../pynbodyext/properties/_field_blocks.py)分别维护。
+[交互控制](../../../pynbodyext/viz/interactive/)和[字段写入](https://github.com/wx-ys/pynbody-extras/blob/3be1a4f67b9c1481fe7f55474826c70bd5ef921d/pynbodyext/properties/_field_blocks.py)分别维护。
 
 | 目录 | 调整前直属 Python 实现文件 | 调整后 |
 | --- | ---: | ---: |
@@ -48,4 +50,4 @@ properties 另保留 54 个类型转发存根，让原有平铺导入仍能接�
 [议题 #135](https://github.com/wx-ys/pynbody-extras/issues/135) 的要求。已有调用可保留原导入路径，
 定位源文件时使用领域子包路径。显式重载和模块查找的行为见
 [ADR-061](../../adr/0061-scientific-source-layout.zh-CN.md)。
-合并前须在待合并分支上通过[跨平台工作流](https://github.com/wx-ys/pynbody-extras/actions/workflows/compatibility.yml)。
+PR #136 已合并至 `3be1a4f`。

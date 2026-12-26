@@ -38,3 +38,9 @@ A separate syntax-tree scan found no remaining exact duplicate function bodies s
 - The writer reads its own inputs, replaces the complete index from a temporary sibling directory and compares against fresh metadata. It retries once and reports repeated changes. Publish before the history writes since completed items already have no index row. Verify the source again before archiving. All 20 work-item tests passed. Independent review confirmed the cases.
 - Five nested identity probes failed during ORM registration as required and three valid controls succeeded. The store permits recursive tuples, while Database inputs use scalar root fields and halo numbers. Twenty-one malformed-ID probes yielded handled errors. A real Git fixture retained only the open row after archive.
 - 并行工作树仍需协调编号。每个任务目录与同一对历史文件各由一名写入者负责。索引替换只保证单个文件完整，不能将两份历史文件和目录删除合并为一个事务。
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #64](https://github.com/wx-ys/pynbody-extras/pull/64) merged on 2026-12-16 at [`21ae176`](https://github.com/wx-ys/pynbody-extras/commit/21ae1769ea451264bc74254953f10d173e4a423d).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

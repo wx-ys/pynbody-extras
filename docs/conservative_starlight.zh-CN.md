@@ -1,6 +1,6 @@
 # 守恒重建单元质量，渲染经尘埃消光的恒星族
 
-[English](conservative_starlight.md) · [梯度与时间序列](evolving_volumes.zh-CN.md) · [示例](../examples/render_stellar_dust.py) · [数值验证](work/FEAT-0053/handoff.md)
+[English](conservative_starlight.md) · [梯度与时间序列](evolving_volumes.zh-CN.md) · [示例](../examples/render_stellar_dust.py) · [数值验证](https://github.com/wx-ys/pynbody-extras/blob/b06fdefa70d54fbc06ac57bb515a834eb210f6c8/docs/work/FEAT-0053/handoff.md)
 
 ## 重建单元平均值
 

@@ -18,6 +18,8 @@
 
 先运行针对性测试，逐项对照本地参考表的 RGB 值并检查示例图片。运行仓库检查与完整测试。
 
-## 待评审结果
+## 结果
+
+[PR #117](https://github.com/wx-ys/pynbody-extras/pull/117) 于 2026-12-23 合并（`cc5fc78`）。[验证记录](handoff.md)
 
 [配色与来源指南](../../plot_colors.zh-CN.md)提供了色图目录、[配置文件](../../../examples/colors.json)和[对比示例](../../../examples/viz_colors.py)。两张 Cubehelix 色图的正反向 RGBA 与 ArepoVTK 参考表逐项一致。让 plotbin 先注册后，正反向 SAURON 的 256 个采样点均完全匹配。在 Windows 上使用同一份配置，交互示例回放前后生成的 PNG 逐字节一致。

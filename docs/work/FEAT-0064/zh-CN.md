@@ -21,4 +21,6 @@
 
 ## 结果
 
+[PR #105](https://github.com/wx-ys/pynbody-extras/pull/105) 于 2026-12-23 合并（`7210a8f`）。[验证记录](handoff.md)
+
 [查询指南](../../../pynbodyext/viz/README.zh-CN.md#查询沿射线的分布)展示共用语法。[数值测试](../../../tests/test_ray_percentiles_precision.py)和[观测测试](../../../tests/test_sightline_queries.py)覆盖分位点边界、裁剪、单位和回放。实测使用 20 条独立射线和单独的 128² 细分对照。科学产物保留在仓库外。

@@ -2,10 +2,11 @@
 
 Date: 2026-11-14. Source baseline: `41dc264`.
 
-Status: implementation authorized by the user, including commit/pull/merge.
-Implementation and validation are tracked in FEAT-0013–0017. The current user guide
-is [docs/database.md](../database.md); this document records the accepted design.
-[中文](database-ux-2026-11-14.zh-CN.md) · [Architecture proposal](../adr/0020-database-user-interface.md)
+[中文](database-ux-2026-11-14.zh-CN.md) · [Architecture decision](../adr/0020-database-user-interface.md)
+
+> **Implemented in [PR #55](https://github.com/wx-ys/pynbody-extras/pull/55).**
+> This document records the original design for FEAT-0013–0017. Use the
+> [Database guide](../database.md) for current examples.
 
 ## 1. The user model
 

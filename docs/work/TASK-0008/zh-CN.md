@@ -23,3 +23,9 @@ Database 创建仓库和结果存储对象时关闭各自的自动建表，在�
 ## 对比方法
 
 pytest 耗时取测试汇总，作业耗时取首尾日志时间戳，排除排队时间。分别对比同类触发事件并记录测试数量变化。托管机器之间存在波动，结果按实测值报告。
+
+## 结果
+
+SQLite 建库开销和各平台耗时见此次合并记录及[兼容性运行](https://github.com/wx-ys/pynbody-extras/actions/runs/49850401519)。
+
+[PR #68](https://github.com/wx-ys/pynbody-extras/pull/68) 于 2026-12-17 合并（`1d6d179`）。[验证记录](handoff.md)

@@ -26,3 +26,9 @@
 - Ruff, formatting on 19 changed Python files, mypy on 220 source files, distribution and lock checks, the work index and nine examples per language passed. No hosted workflow was requested.
 
 Windows 本地快速测试通过 3,667 项，按标记排除 39 项。全量通过 3,706 项，无跳过，10 条已有警告涉及 SQLite WAL 和空选区。Ruff、19 个变更文件的格式、220 个源文件的类型检查、发行版本、依赖锁、工作项索引和双语示例均通过。未请求远程工作流。
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #82](https://github.com/wx-ys/pynbody-extras/pull/82) merged on 2026-12-20 at [`6f21ef0`](https://github.com/wx-ys/pynbody-extras/commit/6f21ef0d4fa0e4262dd1b52d9d42d3ad987a2887).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

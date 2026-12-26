@@ -28,3 +28,9 @@ Continues [FEAT-0062](../FEAT-0062/en.md) on its open review branch. [ADR-052](.
 - The external yt 4.4.4 check used isolated unyt 3.0.4. APEC v3 band emission agreed to 1e-12 in energy. Photon rates differed by 4.5e-8 relative due to the keV conversion constant, or less than 1e-12 with a common constant. Camera tests include dimming, solid angles, dark rays and physical masks. No real observations or instrument response calibration were used.
 
 Linux, macOS and live database services remain untested. Inspect the optional extension and physical conventions before merging. Private products and the external table are outside version control.
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #104](https://github.com/wx-ys/pynbody-extras/pull/104) merged on 2026-12-23 at [`a3c5468`](https://github.com/wx-ys/pynbody-extras/commit/a3c5468a138f89d9c88b0bb1cf7ed1e89168fcd0).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

@@ -24,9 +24,11 @@ piecewise constant fields on AREPO generators as well as Cartesian deposits.
 Single snapshots. No time interpolation, gradients, original mesh connectivity
 recovery or calibrated spectral transfer. Video encoding belongs to the example.
 
-## Result
+## Outcome
+
+[PR #93](https://github.com/wx-ys/pynbody-extras/pull/93) merged on 2026-12-22 (`325b64a`). [Verification](handoff.md)
 
 [The guide](../../volume_rendering.md) shows a direct projection and streaming orbit.
 [The example](../../../examples/animate_volume.py) uses all AGORA gas sites and fixed
 visual density windows. [Verification](handoff.md) records independent integrals,
-local benchmark conditions and platform limits. ADR-040 awaits human review.
+local benchmark conditions and platform limits.

@@ -4,9 +4,10 @@
 
 [Open work](../work/INDEX.md) · [November 2026](2026-11.md) · [October 2026](2026-10.md)
 
-This directory is the permanent, compact ledger of completed work items. It
-keeps `docs/work/` small without losing the decisions, acceptance criteria, or
-handoff notes: those stay in the commit that last contained the full item.
+If an ID is missing from the open queue, look in [retained work](../work/) first.
+Recently completed items stay there until the next release or for 30 days.
+For older items, open the month of completion and follow **Details** to find both
+specifications and the handoff in Git.
 
 ## Layout
 
@@ -28,7 +29,7 @@ item. Do not create a yearly file.
 - `Commit` points at the last commit that still contains
   `docs/work/<ID>/`.
 - `Details` points at the work-item directory in that same commit.
-- `PR` points at the pull request that completed the item.
+- `PR` links to the recorded pull request or, when only an issue is recorded, to that issue. A dash means neither was recorded.
 
 The deletion commit must not be used as the `Commit` link: the work item no
 longer exists there.

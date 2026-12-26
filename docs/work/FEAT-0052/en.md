@@ -25,7 +25,9 @@ cell crossings, linear fields, multiple snapshots and attenuated stellar light.
 No star formation model, calibrated stellar spectra, scattering or simulation
 state interpolation. Existing measurements remain unchanged by default.
 
-## Result
+## Outcome
+
+[PR #94](https://github.com/wx-ys/pynbody-extras/pull/94) merged on 2026-12-22 (`d6b6cfd`). [Verification](handoff.md)
 
 The [guide](../../evolving_volumes.md) and [example](../../../examples/evolve_volume.py)
 cover one AGORA snapshot and a series of isolated disk snapshots. The

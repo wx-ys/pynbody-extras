@@ -1,5 +1,9 @@
 # 完整与轻量发行方案 / Full and lightweight distribution proposal
 
+> **已实施的方案。** [PR #53](https://github.com/wx-ys/pynbody-extras/pull/53) 落实了双发行包方案。当前命令见[安装指南](../../README.zh-CN.md#安装)。
+>
+> **Implemented in [PR #53](https://github.com/wx-ys/pynbody-extras/pull/53).** See the [installation guide](../../README.md#installation) for current commands.
+
 2026-11-09 · SPIKE-0001 · **用户已批准方案与候选名称，见 ADR-019；未发布**。
 基线 `5df15dd`，Python 3.11.9，Linux x86_64；临时实验版本 `0.0.1`。
 正式 `pyproject.toml`、`setup.py`、`uv.lock` 均未修改。

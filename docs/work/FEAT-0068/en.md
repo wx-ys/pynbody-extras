@@ -20,7 +20,9 @@ Move the corresponding implementation scans and patch targets with their owners.
 
 Check orthographic registration, incompatible frames, redraw without tracing, changing units, grouped normalization, plugin registration, numerical parity and storage reopening. Run the repository checks and full suite. See [handoff](handoff.md).
 
-## Migration outcome
+## Outcome
+
+[PR #119](https://github.com/wx-ys/pynbody-extras/pull/119) merged on 2026-12-23 (`bdb3692`). [Verification](handoff.md)
 
 - [Numerical imaging](../../../pynbodyext/imaging/README.md) owns array operations and
   volume rendering. `calculate.bins` retains membership, direct SPH, requests,

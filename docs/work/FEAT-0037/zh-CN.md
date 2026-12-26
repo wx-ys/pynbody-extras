@@ -22,4 +22,6 @@
 
 ## 结果
 
+[PR #78](https://github.com/wx-ys/pynbody-extras/pull/78) 于 2026-12-20 合并（`90c3031`）。[验证记录](handoff.md)
+
 [使用示例](../../environments_and_spectra.zh-CN.md) 覆盖十组测量。[验证记录](handoff.md) 包含解析极限、配方回放和真实快照核对结果。

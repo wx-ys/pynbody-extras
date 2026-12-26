@@ -18,4 +18,6 @@ Reuse particle selections, bins, pipelines and detached results. Preserve the en
 
 ## Outcome
 
+[PR #81](https://github.com/wx-ys/pynbody-extras/pull/81) merged on 2026-12-20 (`32ee8de`). [Verification](handoff.md)
+
 The [gas analysis guide](../../gas_dynamics.md) runs from raw fields through a planar flux check. The six new test files cover 90 cases. See the [verification record](handoff.md) for scope and limits.

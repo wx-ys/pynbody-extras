@@ -1,16 +1,16 @@
 {
   "id": "FEAT-0032",
   "type": "feature",
-  "status": "review",
+  "status": "done",
   "title_en": "Support optional SQLite WAL, checkpoints and online backups",
   "title_zh": "支持可选 SQLite WAL、检查点和在线备份",
   "owner": "",
   "issue": 0,
   "created": "2026-12-17",
-  "updated": "2026-12-17",
-  "completed": null,
-  "resolution": null,
-  "pr": null,
+  "updated": "2026-12-26",
+  "completed": "2026-12-17",
+  "resolution": "implemented",
+  "pr": 71,
   "related": [
     "TASK-0010"
   ],

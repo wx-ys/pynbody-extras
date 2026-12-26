@@ -2,6 +2,12 @@
 
 [简体中文](zh-CN.md) · [ADR-056](../../adr/0056-simulation-imaging-and-figures.md) · [Issue #118](https://github.com/wx-ys/pynbody-extras/issues/118) · [Evidence](handoff.md)
 
+## Outcome
+
+[FEAT-0068](../FEAT-0068/en.md) implemented the separation of numerical imaging and Matplotlib drawing described in this review.
+
+[PR #119](https://github.com/wx-ys/pynbody-extras/pull/119) merged on 2026-12-23 (`bdb3692`). [Verification](handoff.md)
+
 ## Scope
 
 Plan the numerical, calculator and import changes needed to turn a simulation

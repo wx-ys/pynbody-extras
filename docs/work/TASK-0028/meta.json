@@ -1,7 +1,7 @@
 {
   "id": "TASK-0028",
   "type": "task",
-  "status": "in-progress",
+  "status": "blocked",
   "title_en": "Refresh the entry guides and reconcile the work archive",
   "title_zh": "更新入门指南并整理任务归档",
   "owner": "Codex",

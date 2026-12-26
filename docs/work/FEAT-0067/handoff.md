@@ -19,3 +19,9 @@
 - Blockers: None. Linux and macOS were not run.
 - Files: pynbodyext/plot/image/cmaps.py, drawing adapters, examples/colors.json, examples/viz_colors.py, docs/plot_colors.md and docs/plot_colors.zh-CN.md.
 - Env: Windows, Python 3.11.15, uv 0.13.9, NumPy 2.3.5, Matplotlib 3.10.7, pynbody 2.8.0, cmyt 2.0.4 and plotbin 3.2.0.
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #117](https://github.com/wx-ys/pynbody-extras/pull/117) merged on 2026-12-23 at [`cc5fc78`](https://github.com/wx-ys/pynbody-extras/commit/cc5fc7874a941b053efe16ad99f94338b9b02e06).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

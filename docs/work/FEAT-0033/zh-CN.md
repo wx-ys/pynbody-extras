@@ -21,4 +21,10 @@
 参见[包导航](../../../pynbodyext/README.zh-CN.md)和[连接指南](../../database.zh-CN.md#选择后端)。
 
 两个引擎均支持结果版本、输入与成员登记、恢复、目录与 Study。文件维护功能仅适用于 SQLite。
-切换 URL 不会迁移数据库。请重点复核新导入边界、事务隔离与可选驱动。
+切换 URL 不会迁移数据库。
+
+## 结果
+
+扁平包结构和按引擎配置的 SQL 后端保留了存储配方的身份，见 [ADR-032](../../adr/0032-flat-packages-and-sql-backends.md)。
+
+[PR #72](https://github.com/wx-ys/pynbody-extras/pull/72) 于 2026-12-20 合并（`05ee218`）。[验证记录](handoff.md)

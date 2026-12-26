@@ -24,3 +24,9 @@
 ## 验证
 
 参见[导航测试](../../../tests/test_package_guides.py)、[对比脚本测试](../../../tests/test_measurement_benchmarks.py)和[交接记录](handoff.md)。
+
+## 结果
+
+[包导航](../../../pynbodyext/README.zh-CN.md)串联了双语指南、实现位置和针对性测试。
+
+[PR #91](https://github.com/wx-ys/pynbody-extras/pull/91) 于 2026-12-21 合并（`a39852d`）。[验证记录](handoff.md)

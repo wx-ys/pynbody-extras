@@ -1,6 +1,6 @@
 # Conserve cell mass and render stellar populations through dust
 
-[简体中文](conservative_starlight.zh-CN.md) · [Gradients and time sequences](evolving_volumes.md) · [Example](../examples/render_stellar_dust.py) · [Numerical checks](work/FEAT-0053/handoff.md)
+[简体中文](conservative_starlight.zh-CN.md) · [Gradients and time sequences](evolving_volumes.md) · [Example](../examples/render_stellar_dust.py) · [Numerical checks](https://github.com/wx-ys/pynbody-extras/blob/b06fdefa70d54fbc06ac57bb515a834eb210f6c8/docs/work/FEAT-0053/handoff.md)
 
 ## Reconstruct a cell average
 

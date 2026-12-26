@@ -40,3 +40,9 @@
 ## 2026-12-23 — Maintainer approval
 
 - Approved staged implementation of the event index and additive reductions. [Issue #130](https://github.com/wx-ys/pynbody-extras/issues/130) tracks thresholds and numerical verification. Normalized statistics retain ordered pairs.
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #128](https://github.com/wx-ys/pynbody-extras/pull/128) merged on 2026-12-23 at [`4e12d91`](https://github.com/wx-ys/pynbody-extras/commit/4e12d91daa0a9ac8ccf8930a2b2bdd999b7fb2e0).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

@@ -1,6 +1,6 @@
 # ADR-026 · Particle overlap and SubLink trees
 
-2026-12-12 · User requested SubLink input. Implementation pending human review.
+2026-12-12 · User requested SubLink input. Implementation merged in [PR #61](https://github.com/wx-ys/pynbody-extras/pull/61).
 
 1. Compare exact selections inside the same database and typed snapshot revision.
    Count distinct root indices and report sequence equality separately. Missing

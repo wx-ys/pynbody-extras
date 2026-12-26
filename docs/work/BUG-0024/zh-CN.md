@@ -21,5 +21,11 @@
   `atol=1e-12`。要求结果为有限的 float64 数组且形状正确，保留原有内存归属检查。
 - [x] 对周期裁切的回归用例，使用 SciPy 独立重算单元体积作为参照。
   保留归一化前 1e-9 的体积分割相对误差上限。
-- [ ] 检查有限域与周期域插值、平移查询、108 组几何、网格存储与切片。
+- [x] 检查有限域与周期域插值、平移查询、108 组几何、网格存储与切片。
   执行仓库检查并手动触发跨平台工作流。
+
+## 结果
+
+108 组几何和 Windows 全量检查通过。[第 33 次运行](https://github.com/wx-ys/pynbody-extras/actions/runs/51543464376)通过了 Ubuntu、macOS、Windows 及 PostgreSQL 检查。
+
+[PR #134](https://github.com/wx-ys/pynbody-extras/pull/134) 于 2026-12-24 合并（`d43a4b8`）。[验证记录](handoff.md)

@@ -18,3 +18,9 @@
 ## 验证
 
 采用独立数值参照、解析样例、本地快照数据、保存的离线表、配方回放和全量回归测试。按质量分箱叠加剖面，在较粗网格上用直接合并的总量与加权均值核对。详见[使用指南](../../galaxy_populations.zh-CN.md)。
+
+## 结果
+
+[星系样本示例](../../galaxy_populations.zh-CN.md)涵盖匹配、结构、化学性质和组装历史。
+
+[PR #77](https://github.com/wx-ys/pynbody-extras/pull/77) 于 2026-12-20 合并（`14ebd3e`）。[验证记录](handoff.md)

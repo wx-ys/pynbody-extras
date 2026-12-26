@@ -16,6 +16,8 @@ Use existing calculators, gas and radial helpers, grid geometry, ID matching, tr
 
 ## Outcome
 
+[PR #75](https://github.com/wx-ys/pynbody-extras/pull/75) merged on 2026-12-20 (`e267b4d`). [Verification](handoff.md)
+
 The [guide](../../gas_and_histories.md) combines `CGMProfile`, `RadialTransport`
 and `GasProjection` and walks through `ParticleSample`, `particle_trajectories`,
 `threshold_crossings` and `merger_changes`. The [verification record](handoff.md)
