@@ -385,6 +385,117 @@ class ImagePlan(BoundPost["ImageData"]):
         """
         return self.post.isophote(threshold=threshold, upper=upper)
 
+    def fit_isophotes(
+        self,
+        sma: float | tuple[float, ...] | list[float] | np.ndarray | None = None,
+        *,
+        sma0: float | None = None,
+        minsma: float | None = None,
+        maxsma: float | None = None,
+        step: float = 0.1,
+        linear: bool = False,
+        x0: float | None = None,
+        y0: float | None = None,
+        eps: float = 0.2,
+        pa: float = 0.0,
+        fix_center: bool = False,
+        fix_eps: bool = False,
+        fix_pa: bool = False,
+        minit: int = 10,
+        maxit: int = 50,
+        conver: float = 0.05,
+        fflag: float = 0.7,
+        nclip: int = 0,
+        sclip: float = 3.0,
+        mask: MaskLike = None,
+    ) -> BoundPost[dict[str, np.ndarray]]:
+        """Plan an elliptical isophote fit to a scalar image at one or more radii.
+
+        Parameters
+        ----------
+        sma : float or sequence of float, optional
+            One positive semi-major axis or a strictly increasing vector in
+            x-axis units. Omit to generate radii from the image geometry.
+        sma0 : float, optional
+            Starting radius. Choose a member of an explicit sequence. On a
+            generated grid the default is ten pixel widths within the limits.
+        minsma, maxsma : float, optional
+            Inclusive limits for generated radii in x-axis units. Defaults
+            are two pixel widths and half the shorter image span.
+        step : float, default 0.1
+            Fractional increment, or a distance in x-axis units for linear steps.
+        linear : bool, default False
+            Add step between radii instead of multiplying by 1 + step.
+        x0, y0 : float, optional
+            Initial centre in common x-axis units. Defaults to the image centre.
+        eps : float, default 0.2
+            Initial ellipticity, one minus the minor-to-major axis ratio.
+        pa : float, default 0
+            Initial position angle in radians from +x towards +y, modulo pi.
+        fix_center, fix_eps, fix_pa : bool, default False
+            Hold the centre, ellipticity or position angle fixed respectively.
+            Set all three to sample prescribed ellipses.
+        minit, maxit : int, optional
+            Minimum and maximum iterations per fitted ring, default 10 and 50.
+        conver : float, default 0.05
+            Harmonic convergence tolerance relative to the residual scatter.
+        fflag : float, default 0.7
+            Minimum fraction of usable samples on each ring.
+        nclip : int, default 0
+            Number of intensity clipping passes per ring.
+        sclip : float, default 3
+            Clipping threshold in standard deviations.
+        mask : image-like of bool, optional
+            True includes a pixel. Raw masks use row y, column x order.
+            The recipe copies the mask after aligning typed bin grids.
+
+        Returns
+        -------
+        BoundPost
+            Evaluation returns one-dimensional columns in increasing radius
+            order. Use valid and stop_code to select reliable rows before
+            interpreting the geometry, intensity and harmonic coefficients.
+
+        See Also
+        --------
+        pynbodyext.calculate.FitIsophotes : Use the same fit on a saved image.
+
+        Notes
+        -----
+        The compiled extension samples each ellipse with bilinear interpolation.
+        The first two harmonics guide the geometry corrections. Both the
+        inward and outward fits start from the selected seed radius.
+
+        Examples
+        --------
+        >>> from pynbodyext.calculate import Bin1D, CalculatorBase
+        >>> plan = (Bin1D("x", 0, 40, 40) @ Bin1D("y", 0, 32, 32))["mass.sum"].image
+        >>> fit = plan.fit_isophotes([5.0, 8.0, 11.0], sma0=8.0)
+        >>> assert CalculatorBase.from_key(fit.signature_key).operation == "image.fit_isophotes"
+        """
+        return self.post.fit_isophotes(
+            sma=sma,
+            sma0=sma0,
+            minsma=minsma,
+            maxsma=maxsma,
+            step=step,
+            linear=linear,
+            x0=x0,
+            y0=y0,
+            eps=eps,
+            pa=pa,
+            fix_center=fix_center,
+            fix_eps=fix_eps,
+            fix_pa=fix_pa,
+            minit=minit,
+            maxit=maxit,
+            conver=conver,
+            fflag=fflag,
+            nclip=nclip,
+            sclip=sclip,
+            mask=mask,
+        )
+
     def clumps(
         self,
         threshold: float | UnitLike,

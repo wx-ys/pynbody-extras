@@ -40,6 +40,13 @@ blurred = column.psf(fwhm="1 kpc")
 探测器采样间距与出图 DPI 无关。非等距网格需逐个查看边界。
 没有边界时，像素中心为 `i + 0.5`，绘制范围为 `[0, nx] × [0, ny]`。
 
+## 椭圆等光度线
+
+用 `image.fit_isophotes([10, 15, 20], sma0=15)` 测量中心、椭率、方位角与亮度随
+半长轴的变化。距离使用 x 轴单位。分析拟合结果前先用 `profile["valid"]` 筛选有效环。
+[拟合指南](../../docs/isophotes.zh-CN.md) 介绍自动间距、固定几何、掩码与配方回放。
+此操作需要 C++ 扩展。用 `image.isophote(threshold)` 可测量单个亮度选区的面积与几何矩。
+
 ## 缺失像素与物理尺度
 
 请给整个数组指定一个单位。`ImageData`、`as_image` 和 `viz.image` 都会保留

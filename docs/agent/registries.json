@@ -29,7 +29,7 @@
     "hidden": 71,
     "image_views": 3,
     "listed": 93,
-    "posts": 31,
+    "posts": 32,
     "query_factories": 17,
     "statistics": 11,
     "transforms": 5
@@ -5349,6 +5349,7 @@
       "module": "pynbodyext.calculate.bins.images",
       "operations": {
         "clumps": "image.clumps",
+        "fit_isophotes": "image.fit_isophotes",
         "gini": "image.gini",
         "isophote": "image.isophote",
         "m20": "image.m20",
@@ -5399,6 +5400,55 @@
       "required_parameters": [
         "threshold"
       ],
+      "variadic": [],
+      "version": 1
+    },
+    "image.fit_isophotes": {
+      "defaults": {
+        "conver": 0.05,
+        "eps": 0.2,
+        "fflag": 0.7,
+        "fix_center": false,
+        "fix_eps": false,
+        "fix_pa": false,
+        "linear": false,
+        "mask": null,
+        "maxit": 50,
+        "maxsma": null,
+        "minit": 10,
+        "minsma": null,
+        "nclip": 0,
+        "pa": 0.0,
+        "sclip": 3.0,
+        "sma": null,
+        "sma0": null,
+        "step": 0.1,
+        "x0": null,
+        "y0": null
+      },
+      "implementation": "pynbodyext.extensions.image_posts.morphology.FitIsophotes",
+      "keyword_only": [
+        "sma0",
+        "minsma",
+        "maxsma",
+        "step",
+        "linear",
+        "x0",
+        "y0",
+        "eps",
+        "pa",
+        "fix_center",
+        "fix_eps",
+        "fix_pa",
+        "minit",
+        "maxit",
+        "conver",
+        "fflag",
+        "nclip",
+        "sclip",
+        "mask"
+      ],
+      "required_parameters": [],
       "variadic": [],
       "version": 1
     },

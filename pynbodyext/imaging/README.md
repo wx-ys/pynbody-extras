@@ -43,6 +43,16 @@ The camera takes `(nx, ny)`. Array shape and pixel size follow `(ny, nx)` and
 On uneven grids, use the individual edges. With no edges the pixel centres are
 `i + 0.5` and the drawing spans `[0, nx] × [0, ny]`.
 
+## Elliptical isophotes
+
+Use `image.fit_isophotes([10, 15, 20], sma0=15)` to measure how the
+centre, ellipticity, position angle and intensity vary with semimajor
+axis. Distances use the x-axis unit. Select `profile["valid"]` before
+interpreting the fitted rings. The [fitting guide](../../docs/isophotes.md)
+covers automatic spacing, fixed geometry, masks and recipe replay.
+This operation requires the C++ extension. Use `image.isophote(threshold)`
+for the area and moments of one brightness selection.
+
 ## Missing pixels and physical scales
 
 Attach one unit to the whole array. `ImageData`, `as_image` and `viz.image` keep

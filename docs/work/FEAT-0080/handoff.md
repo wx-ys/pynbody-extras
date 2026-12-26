@@ -1,0 +1,21 @@
+## 2026-12-27 — (agent / device)
+
+- State: draft
+- Done: created the work item
+- Next: fill in the acceptance criteria
+- Commands:
+- Failing test: none
+- Blockers: none
+- Files:
+- Env:
+
+## 2026-12-27 02:38 +08:00 — Codex @ Windows
+
+- State: in-progress
+- Done: created a separate worktree from f44e876, implemented the two native sweeps, ImageData and the registered ImagePlan operation. Added ADR-071, user guides, a comparison script and regenerated the API catalogue.
+- Next: complete the repository checks and request human review.
+- Commands: uv sync --frozen --all-packages --all-extras, python -m pytest tests/test_fit_isophotes.py tests/test_fit_isophotes_post.py, python scripts/refresh_disclosure.py, uv run --no-sync --with photutils==3.0.0 python benchmarks/compare/fit_isophotes.py --repeats 5
+- Failing test: the first measured and planned calls raised AttributeError. Flattened discs at PA 0.4 and 1.56 exposed oscillation and overshoot. A PA crossing zero reversed the sign of order three. Scaling intensities by 1e-180 or 1e180 defeated unscaled sums of squares. All 41 new cases passed after the corrections.
+- Blockers: human review is needed before merging the proposed native decision.
+- Files: cpp/image/isophotes.cpp, pynbodyext/imaging/image/_ellipse.py, pynbodyext/imaging/image/data.py, pynbodyext/calculate/bins/images.py, pynbodyext/extensions/image_posts/morphology.py
+- Env: Windows, MSVC 14.44, CPython 3.11.15, NumPy 2.3.5, pynbody 2.8.0. Photutils 3.0.0 ran in an isolated uv environment for comparison only.
