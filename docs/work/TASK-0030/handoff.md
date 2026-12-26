@@ -54,3 +54,17 @@ ADR-070 records the proposed calculator and native decisions for human review.
   the independent numerical checks described in the specifications.
 - Next step is maintainer review of ADR-070 and the linked regressions.
   Record completion, resolution and the PR number on merge.
+
+## 2026-12-26 · Integration in PR #149
+
+- [PR #149](https://github.com/wx-ys/pynbody-extras/pull/149) closes TASK-0030 on merge.
+  The closing commit updates the work item and generated index only.
+- [CI on 0f00a1f](https://github.com/wx-ys/pynbody-extras/actions/runs/51928143909)
+  passed all seven standard jobs. The compatibility suites passed 7,708 cases
+  on Windows, 7,707 on macOS and 7,700 on Ubuntu. Each excluded the 66
+  data-backed cases covered locally. PostgreSQL passed 43 cases.
+- Recheck the work index with `scripts/render_index.py` and `scripts/check_docs.py`.
+  Run `python -m pytest tests/test_docs_work_items.py tests/test_package_guides.py`
+  and `git diff --check` for the closing changes.
+- Retain the completed work item for the documented retention interval.
+  P6-14, T4-05, P10-09 and P14-17 remain separate policy questions.

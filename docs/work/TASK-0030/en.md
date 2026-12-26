@@ -122,3 +122,11 @@ version check. The other two concerned an empty particle selection
 and a deprecated pynbody function. Distribution and lock checks, Ruff,
 both mypy checks, documentation and the offline catalogue passed.
 Cross-platform CI and PostgreSQL are checked separately on GitHub.
+
+## Outcome
+
+[PR #149](https://github.com/wx-ys/pynbody-extras/pull/149) implements P0–P3.
+All seven [standard jobs](https://github.com/wx-ys/pynbody-extras/actions/runs/51928143909)
+passed on `0f00a1f`, covering core installations and compatibility on Windows,
+macOS and Ubuntu, plus PostgreSQL. The four policy questions in the
+[ledger](audit.csv) remain open for separate decisions.

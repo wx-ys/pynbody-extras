@@ -90,3 +90,10 @@ Windows 两轮无筛选测试均为 7,785 项通过，零跳过。最终一轮�
 11 条来自 SQLite 3.50.4 的 WAL 版本检查，另两条涉及空粒子选择和 pynbody
 函数弃用。发行版本与锁文件、Ruff、两套 mypy、文档和离线目录检查均通过。
 跨平台和 PostgreSQL 验证由 GitHub CI 单独执行。
+
+## 结果
+
+[PR #149](https://github.com/wx-ys/pynbody-extras/pull/149) 完成 P0–P3。
+提交 `0f00a1f` 的[七项标准检查](https://github.com/wx-ys/pynbody-extras/actions/runs/51928143909)
+全部通过，覆盖 Windows、macOS 和 Ubuntu 的核心包安装与兼容性，以及 PostgreSQL。
+[清单](audit.csv)中的四项语义问题留待单独决策。
