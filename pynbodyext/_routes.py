@@ -428,6 +428,7 @@ CALCULATE = {
     "FilterBase": "pynbodyext.calculate.nodes.filters",
     "FilterResult": "pynbodyext.calculate.runtime.input",
     "Fit": "pynbodyext.calculate.bins",
+    "FitIsophotes": "pynbodyext.extensions.image_posts.morphology",
     "FitResult": "pynbodyext.calculate.bins",
     "Gini": "pynbodyext.calculate.bins",
     "ImageClumps": "pynbodyext.calculate.bins",

@@ -43,6 +43,27 @@ The camera takes `(nx, ny)`. Array shape and pixel size follow `(ny, nx)` and
 On uneven grids, use the individual edges. With no edges the pixel centres are
 `i + 0.5` and the drawing spans `[0, nx] × [0, ny]`.
 
+## Elliptical isophotes
+
+Run `fit = image.fit_isophotes([10, 15, 20], sma0=15)` on linear
+intensities with the C++ extension. The result is an `IsophoteList`.
+Read `fit.sma`, `fit.ellipticity`, `fit.pa` and `fit.intensity` as
+arrays. Distances use the x-axis unit and angles use radians.
+Each `fit[i]` is an `Isophote` with the same attributes for one ring.
+If `fit.valid.any()`, use `ring = fit[fit.valid].get_closest(15)`
+and `ring.plot(ax, color="orange")` to overlay the nearest valid ring
+on the image axes.
+
+Near a circle, compare `eps * cos(2 * pa)` and `eps * sin(2 * pa)`
+across rings because the position angle alone is poorly constrained.
+Version 4 of the Post supports `method="auto"`, `"classic"` or
+`"simultaneous"` and `sampling="polar"` or `"eccentric"`. Shared pixels
+enter both `int_err` and the geometry-aware mean error `int_err_fit`.
+The [fitting guide](../../docs/isophotes.md) covers noise assumptions,
+aperture sums, masks, fixed geometry and recipe replay.
+Use `image.isophote(threshold)` for the area and moments of one brightness
+selection.
+
 ## Missing pixels and physical scales
 
 Attach one unit to the whole array. `ImageData`, `as_image` and `viz.image` keep

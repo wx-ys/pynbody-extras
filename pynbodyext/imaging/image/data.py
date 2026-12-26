@@ -70,6 +70,7 @@ from pynbodyext.util.arrays import (
 
 from ._arrays import _pixels, bin_centers, edges_are_uniform, pixel_width, resolve_edges, shape_hint
 from ._units import _unit_text
+from .isophote_profile import IsophoteList  # noqa: TC001 - public annotations
 from .ops import OPERATIONS, ImageDataView, ImageOp, ImageOps, OpRegistrar, ProcessOps, register_ops
 
 if TYPE_CHECKING:
@@ -772,6 +773,157 @@ class ImageData:
             upper=None if upper is None else scalar_in_units(upper, target, "upper", **self.conversion_context),
             x_edges=coordinate(self.x_edges, self.x_units),
             y_edges=coordinate(self.y_edges, self.y_units),
+        )
+
+    def fit_isophotes(
+        self,
+        sma: float | tuple[float, ...] | list[float] | np.ndarray | None = None,
+        *,
+        sma0: float | None = None,
+        minsma: float | None = None,
+        maxsma: float | None = None,
+        step: float = 0.1,
+        linear: bool = False,
+        x0: float | None = None,
+        y0: float | None = None,
+        eps: float = 0.2,
+        pa: float = 0.0,
+        fix_center: bool = False,
+        fix_eps: bool = False,
+        fix_pa: bool = False,
+        method: str = "auto",
+        sampling: str = "polar",
+        minit: int = 10,
+        maxit: int = 50,
+        conver: float = 0.05,
+        fflag: float = 0.7,
+        nclip: int = 0,
+        sclip: float = 3.0,
+        mask: MaskLike = None,
+    ) -> IsophoteList:
+        """Fit elliptical isophotes and measure a radial light profile on a linear image.
+
+        Requires the C++ extension and compatible coordinates on both axes.
+        Start near the galaxy centre on a ring with a clear negative gradient.
+
+        Parameters
+        ----------
+        sma : float or sequence of float, optional
+            One positive semimajor axis or an increasing vector. Use bare
+            distances in x-axis units for all coordinates and radii.
+        sma0 : float, optional
+            Starting ring. Defaults to the middle explicit radius or ten
+            pixel widths clamped to the generated interval.
+        minsma, maxsma : float, optional
+            Inclusive bounds when sma is omitted. Defaults are two pixel
+            widths and half the shorter image span.
+        step : float, default 0.1
+            Positive fractional increment or distance for a linear grid.
+        linear : bool, default False
+            Generate radii by adding step or by multiplying by 1 + step.
+        x0, y0 : float, optional
+            Starting centre, defaulting to the midpoint of the image edges.
+        eps : float, default 0.2
+            Ellipticity 1 - b/a in [0, 0.95].
+        pa : float, default 0
+            Major-axis angle in radians from +x towards +y, modulo pi.
+        fix_center, fix_eps, fix_pa : bool, default False
+            Hold the respective geometry parameters constant.
+        method : {"auto", "classic", "simultaneous"}, default "auto"
+            Classic corrects the largest free harmonic term at each step.
+            Simultaneous updates all free geometry parameters together.
+            Auto starts with classic and can switch to simultaneous updates
+            when convergence is slow.
+        sampling : {"polar", "eccentric"}, default "polar"
+            Sample by polar angle or uniformly in eccentric anomaly.
+            The same angular variable defines the harmonic basis.
+        minit, maxit : int, optional
+            Minimum and maximum iterations, default 10 and 50. Double
+            the minimum at the starting radius, up to maxit.
+        conver : float, default 0.05
+            Tolerance relative to the residual scatter times sqrt(2).
+        fflag : float, default 0.7
+            Minimum usable fraction of the angular samples.
+        nclip : int, default 0
+            Number of symmetric intensity clipping passes per sample set.
+        sclip : float, default 3
+            Clipping distance in sample standard deviations.
+        mask : image-like of bool, optional
+            True includes a pixel. Plain masks use (y, x) image order.
+
+        Returns
+        -------
+        IsophoteList
+            Index a ring to plot it or inspect its sampled coordinates.
+            Columns are ordered by sma. Geometry includes x0,
+            y0, eps and pa. Mean intens, rms and both mean intensity
+            errors share image units. int_err conditions on the sampled
+            ellipse. int_err_fit accounts for refitting the free geometry
+            at fixed sma. grad and grad_error are per unit
+            distance. a3, b3, a4 and b4 are dimensionless deviations.
+            x0_err, y0_err, ellip_err, pa_err and a3_err through b4_err
+            give formal uncertainties. tflux_e and tflux_c sum pixels
+            inside the ellipse and the matching circle, respectively.
+            n_data, n_flag and n_iter count used samples, rejected samples
+            and iterations. valid selects converged (stop_code 0) or
+            fixed (4) rings. Other codes indicate poor coverage (1),
+            iteration limit (2), deficient rank (3) or unstable gradient
+            or geometry (5). Unavailable measurements are NaN.
+
+        Notes
+        -----
+        Fit the first two harmonics to bilinear samples. Use their
+        amplitudes and the local gradient to correct the geometry.
+        Normalize higher sine and cosine terms by sma times abs(grad).
+        Propagate shared bilinear pixels into the errors assuming equal
+        noise variance and independent input pixels. Prior smoothing can
+        introduce additional correlations. Fixed parameters report NaN
+        errors. All methods use a stable shape correction near a circle,
+        where the position angle becomes poorly constrained. A circle
+        has no preferred angle.
+        Without edges the first pixel centre is (0.5, 0.5).
+
+        Examples
+        --------
+        >>> import numpy as np
+        >>> from pynbodyext.imaging.image import ImageData
+        >>> y, x = np.indices((81, 81)) - 40
+        >>> image = ImageData(np.exp(-(x**2 + (y / 0.7) ** 2) / 450))
+        >>> fit = image.fit_isophotes([10, 20, 30])
+        >>> assert fit.valid.all() and np.allclose(fit.eps, 0.3, atol=0.002)
+        >>> assert fit.get_closest(19).sma == 20 and fit[0].intensity > fit[1].intensity
+        """
+        from ._arrays import aligned_mask, typical_width, validity_mask
+        from ._ellipse import fit
+
+        pixels = self.data
+        if mask is not None:
+            pixels = np.where(validity_mask(pixels, aligned_mask(mask)), pixels, np.nan)
+        return fit(
+            self,
+            pixels,
+            (typical_width(self.x_edges), typical_width(self.y_edges)),
+            sma,
+            sma0,
+            minsma,
+            maxsma,
+            step,
+            linear,
+            x0,
+            y0,
+            eps=eps,
+            pa=pa,
+            fix_center=fix_center,
+            fix_eps=fix_eps,
+            fix_pa=fix_pa,
+            method=method,
+            sampling=sampling,
+            minit=minit,
+            maxit=maxit,
+            conver=conver,
+            fflag=fflag,
+            nclip=nclip,
+            sclip=sclip,
         )
 
     def _image_payload(self) -> dict[str, object]:

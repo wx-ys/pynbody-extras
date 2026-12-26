@@ -13,7 +13,7 @@
 | 星系结构与演化 | [自旋、束缚能与径向输运](galaxy_diagnostics.zh-CN.md) · [盘稳定性、棒模与空间场](fields_and_dynamics.zh-CN.md) |
 | 恒星形成与气体 | [恒星形成与反馈](formation_and_feedback.zh-CN.md) · [热气体与粒子演化史](gas_and_histories.zh-CN.md) · [云团稳定性与曲面输运](gas_dynamics.zh-CN.md) |
 | 观测量 | [星系环境与光谱](environments_and_spectra.zh-CN.md) · [投影信号、流动与条件统计](observations_and_flows.zh-CN.md) |
-| 模拟成像 | [光学薄 X 射线地图](xray_maps.zh-CN.md) · [用多面板比较观测](observation_panels.zh-CN.md) |
+| 模拟成像 | [光学薄 X 射线地图](xray_maps.zh-CN.md) · [拟合椭圆等光度线](isophotes.zh-CN.md) · [用多面板比较观测](observation_panels.zh-CN.md) |
 | 气体可视化 | [统一相机投影与有序体渲染](volume_rendering.zh-CN.md) |
 | 粒子相机 | [RGB、分块读取与远程交互](particle_rendering.zh-CN.md) · [大规模预览](particle_scaling.zh-CN.md) · [有限 SPH 视线](sph_cameras.zh-CN.md) · [运动、相机组与逐帧输出](particle_motion.zh-CN.md) |
 | 绘图配色 | [物理量选色、项目配置与来源](plot_colors.zh-CN.md) |

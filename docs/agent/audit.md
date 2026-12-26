@@ -45,26 +45,26 @@ a re-export can contribute to a different area's count.
 
 <!-- api-audit -->
 
-484 modules · 1260 export paths · 742 export records · 364 candidates · 40 unlisted · 1774 members
+486 modules · 1265 export paths · 745 export records · 364 candidates · 40 unlisted · 1804 members
 
 | Scope | Total | Exported | Missing | One line | Parameters | Returns | Attributes | Notes | Examples |
 |---|---|---|---|---|---|---|---|---|---|
 | `candidate` | 364 | 0 | 87 | 212 | 24 | 27 | 3 | 33 | 34 |
-| `export` | 686 | 686 | 0 | 0 | 451 | 448 | 156 | 638 | 686 |
-| `member` | 1774 | 0 | 0 | 1427 | 131 | 130 | 0 | 116 | 173 |
+| `export` | 689 | 689 | 0 | 0 | 452 | 449 | 158 | 641 | 689 |
+| `member` | 1804 | 0 | 0 | 1454 | 133 | 132 | 0 | 118 | 175 |
 | `unlisted` | 40 | 0 | 5 | 27 | 2 | 2 | 0 | 0 | 0 |
-| **Σ** | 2864 | 686 | 92 | 1666 | 608 | 607 | 159 | 787 | 893 |
+| **Σ** | 2897 | 689 | 92 | 1693 | 611 | 610 | 161 | 792 | 898 |
 
 | Source area | Total | Exported | Missing | One line | Parameters | Returns | Attributes | Notes | Examples |
 |---|---|---|---|---|---|---|---|---|---|
 | `_disclosure` | 1 | 1 | 0 | 0 | 1 | 1 | 0 | 1 | 1 |
 | `analysis` | 66 | 61 | 0 | 0 | 37 | 37 | 26 | 66 | 66 |
-| `calculate` | 1344 | 235 | 35 | 866 | 184 | 180 | 66 | 273 | 342 |
+| `calculate` | 1345 | 235 | 35 | 866 | 185 | 181 | 66 | 274 | 343 |
 | `database` | 207 | 4 | 31 | 161 | 1 | 1 | 3 | 4 | 4 |
-| `extensions` | 445 | 140 | 9 | 267 | 152 | 162 | 1 | 168 | 168 |
+| `extensions` | 447 | 141 | 9 | 268 | 153 | 163 | 1 | 169 | 169 |
 | `filters` | 39 | 10 | 0 | 29 | 10 | 10 | 0 | 10 | 10 |
 | `gravity` | 11 | 4 | 0 | 0 | 8 | 6 | 0 | 8 | 8 |
-| `imaging` | 212 | 55 | 1 | 87 | 67 | 68 | 17 | 67 | 98 |
+| `imaging` | 242 | 57 | 1 | 113 | 68 | 69 | 19 | 70 | 101 |
 | `kernels` | 58 | 27 | 9 | 17 | 26 | 26 | 1 | 30 | 30 |
 | `log` | 11 | 3 | 3 | 5 | 3 | 3 | 0 | 3 | 3 |
 | `orm` | 80 | 23 | 1 | 40 | 4 | 4 | 18 | 22 | 23 |
@@ -75,7 +75,7 @@ a re-export can contribute to a different area's count.
 | `transforms` | 11 | 4 | 0 | 6 | 4 | 4 | 0 | 4 | 4 |
 | `util` | 53 | 9 | 0 | 26 | 10 | 12 | 3 | 9 | 10 |
 | `viz` | 163 | 56 | 0 | 79 | 46 | 42 | 13 | 59 | 59 |
-| **Σ** | 2864 | 686 | 92 | 1666 | 608 | 607 | 159 | 787 | 893 |
+| **Σ** | 2897 | 689 | 92 | 1693 | 611 | 610 | 161 | 792 | 898 |
 
 | Role | Total | Exported | Missing | One line | Parameters | Returns | Attributes | Notes | Examples |
 |---|---|---|---|---|---|---|---|---|---|
@@ -88,19 +88,20 @@ a re-export can contribute to a different area's count.
 | `function` | 517 | 268 | 54 | 152 | 265 | 269 | 0 | 264 | 288 |
 | `interface` | 26 | 23 | 1 | 2 | 4 | 9 | 2 | 16 | 23 |
 | `measurement` | 75 | 74 | 0 | 1 | 69 | 74 | 0 | 74 | 74 |
-| `method` | 1441 | 0 | 0 | 1132 | 131 | 120 | 0 | 97 | 148 |
+| `method` | 1454 | 0 | 0 | 1142 | 133 | 122 | 0 | 99 | 150 |
 | `pipeline` | 1 | 1 | 0 | 0 | 1 | 1 | 0 | 1 | 1 |
-| `post` | 29 | 22 | 0 | 0 | 27 | 29 | 0 | 29 | 29 |
+| `post` | 30 | 23 | 0 | 0 | 28 | 30 | 0 | 30 | 30 |
 | `postprocessor` | 33 | 33 | 0 | 0 | 33 | 33 | 1 | 33 | 33 |
-| `property` | 333 | 0 | 0 | 295 | 0 | 10 | 0 | 19 | 25 |
-| `record` | 184 | 127 | 11 | 43 | 7 | 6 | 114 | 121 | 128 |
+| `property` | 350 | 0 | 0 | 312 | 0 | 10 | 0 | 19 | 25 |
+| `record` | 186 | 129 | 11 | 43 | 7 | 6 | 116 | 123 | 130 |
 | `result` | 17 | 17 | 0 | 0 | 0 | 0 | 15 | 16 | 17 |
 | `transform` | 6 | 6 | 0 | 0 | 6 | 6 | 0 | 6 | 6 |
-| **Σ** | 2864 | 686 | 92 | 1666 | 608 | 607 | 159 | 787 | 893 |
+| **Σ** | 2897 | 689 | 92 | 1693 | 611 | 610 | 161 | 792 | 898 |
 
 ### Distinct definitions with a shared export name
 
 - `pynbodyext.extensions.image_posts.morphology.ImageClumps` · `pynbodyext.extensions.postprocessors.clumps.ImageClumps`
+- `pynbodyext.extensions.image_posts.morphology.Isophote` · `pynbodyext.imaging.image.isophote_profile.Isophote`
 - `pynbodyext.plot.panels.layers.Panel` · `pynbodyext.viz.layers.Panel`
 - `pynbodyext.plot.panels.layout.PanelGrid` · `pynbodyext.viz._panels.PanelGrid`
 - `pynbodyext.database.study.StudyPersistenceError` · `pynbodyext.orm.study.StudyPersistenceError`

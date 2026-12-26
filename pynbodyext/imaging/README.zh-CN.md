@@ -40,6 +40,22 @@ blurred = column.psf(fwhm="1 kpc")
 探测器采样间距与出图 DPI 无关。非等距网格需逐个查看边界。
 没有边界时，像素中心为 `i + 0.5`，绘制范围为 `[0, nx] × [0, ny]`。
 
+## 椭圆等光度线
+
+在线性亮度图上运行 `fit = image.fit_isophotes([10, 15, 20], sma0=15)`，
+由 C++ 扩展拟合并返回 `IsophoteList`。用 `fit.sma`、`fit.ellipticity`、
+`fit.pa` 和 `fit.intensity` 读取整列数组。距离使用 x 轴单位，角度使用弧度。
+每个 `fit[i]` 都是一个 `Isophote`，同名属性给出单环的测量值。
+若 `fit.valid.any()` 为真，用 `ring = fit[fit.valid].get_closest(15)`
+选出最接近目标半径的有效环，再用 `ring.plot(ax, color="orange")` 将它叠加在原图上。
+
+接近圆形时，方位角本身难以约束。比较多个环时可同时查看
+`eps * cos(2 * pa)` 和 `eps * sin(2 * pa)`。第 4 版 Post 支持
+`method="auto"`、`"classic"` 或 `"simultaneous"`，以及 `sampling="polar"` 或
+`"eccentric"`。`int_err` 与计入几何拟合影响的均值误差 `int_err_fit` 都考虑了共享像素。
+[拟合指南](../../docs/isophotes.zh-CN.md) 介绍噪声假设、孔径求和、掩码、固定几何与配方回放。
+用 `image.isophote(threshold)` 可测量单个亮度选区的面积与几何矩。
+
 ## 缺失像素与物理尺度
 
 请给整个数组指定一个单位。`ImageData`、`as_image` 和 `viz.image` 都会保留

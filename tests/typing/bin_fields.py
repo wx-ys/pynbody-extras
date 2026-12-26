@@ -123,7 +123,8 @@ def products(sim: object) -> None:
 def post_inputs(sim: object) -> None:
     import numpy as np
 
-    from pynbodyext.calculate import BoundPost, ImageClumps, ImagePlan, ProfileData
+    from pynbodyext.calculate import BoundPost, FitIsophotes, ImageClumps, ImagePlan, ProfileData
+    from pynbodyext.imaging.image import Isophote, IsophoteList
 
     rings = Bin1D("rxy", edges=[0, 1, 2])
     q = rings.queries.fourier(m=2, min_particles=3)
@@ -136,5 +137,12 @@ def post_inputs(sim: object) -> None:
     assert_type(ImageClumps("1 Msol")(image), BoundPost[dict[str, np.ndarray]])
     assert_type(ImageClumps("1 Msol").apply(image(sim)), dict[str, np.ndarray])
     assert_type(image(sim).clumps("1 Msol"), dict[str, np.ndarray])
+    assert_type(image.fit_isophotes([0.5, 1.0]), BoundPost[IsophoteList])
+    assert_type(FitIsophotes(0.5)(image)(sim), IsophoteList)
+    profile = image(sim).fit_isophotes(sma=0.5)
+    assert_type(profile, IsophoteList)
+    assert_type(profile[0], Isophote)
+    assert_type(profile[0].a_4_err, float)
+    assert_type(profile[profile.valid], IsophoteList)
     ImageClumps("1 Msol")(rings["mass.sum"].profile)  # type: ignore[arg-type]
     rings.profile.select(123)  # type: ignore[arg-type]
