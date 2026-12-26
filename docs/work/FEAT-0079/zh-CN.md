@@ -58,6 +58,8 @@ assert line_integral_convolution(u, 0 * u).shape == u.shape
 
 ## 结果
 
+[PR #153](https://github.com/wx-ys/pynbody-extras/pull/153) 增加五种静态算法、UFLIC 和可选的 C++ 内核。静态图像与面板调用支持有容量上限的 `LICCache`。对快照 099 的 640 × 480 气流投影，原批处理实现用时 129.9 ms，整图 Fast LIC 内核用时 82.2 ms，缓存命中用时 22.9 ms。以上均为四线程中位数，不含投影与绘图。
+
 [使用指南](../../line_integral_convolution.zh-CN.md)包含六种方法、配方回放、侧视相机投影与两期快照之间的插值。真实快照与测试证据见[交接日志](handoff.md)。
 
 ## 待决问题

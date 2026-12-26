@@ -58,6 +58,8 @@ Run focused tests, documentation and disclosure checks, static checks and the fu
 
 ## Outcome
 
+[PR #153](https://github.com/wx-ys/pynbody-extras/pull/153) adds the five steady methods, UFLIC and optional C++ kernels. Steady image and panel calls accept a bounded `LICCache`. On the 640 × 480 snapshot 099 gas projection, the earlier batch implementation took 129.9 ms, the whole-image Fast LIC kernel took 82.2 ms and a cache hit took 22.9 ms. These four-thread medians exclude projection and plotting.
+
 [The guide](../../line_integral_convolution.md) covers all six methods, replay, side-on camera projections and interpolation between two epochs. See [the handoff](handoff.md) for the real snapshot and test evidence.
 
 ## Open questions

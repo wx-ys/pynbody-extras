@@ -68,3 +68,14 @@
 - Blockers: None known. Check the hosted workflow before merging.
 - Files: FEAT-0079 and the LIC implementation, tests and guides listed above.
 - Env: Windows and the uv-managed project environment.
+
+## 2026-12-27 00:30 +08:00 — Codex @ Windows
+
+- State: done
+- Done: [PR #153](https://github.com/wx-ys/pynbody-extras/pull/153) implements all acceptance criteria. Commit 0e01e2c also rescales extreme finite components when their magnitude or reciprocal overflows. All 159 LIC, image export and guide checks passed after rebuilding. The rebuilt extension reproduced all 90 fresh, first-use and cached renderings across 30 measured maps, plus the 33-frame UFLIC sequence, with zero mismatched values.
+- Next: Retain the completed item for the documented retention window. Refer to the PR for the final hosted checks and the [cross-platform run](https://github.com/wx-ys/pynbody-extras/actions/runs/51975359386) for the implementation revision.
+- Commands: Rebuild the OpenMP extension, run pytest on the LIC modules, test_plot_image_public_api.py and test_package_guides.py, then run render_index.py and check_docs.py.
+- Failing test: Four extreme-vector cases first failed for classic and Fast LIC at 1e-320 and 1.7e308. Each now passes with and without the native extension, including first-use and cached native paths.
+- Blockers: None known.
+- Files: cpp/image/lic.hpp, pynbodyext/imaging/image/_lic_core.py, tests/test_lic_native.py, paired work records and generated index.
+- Env: Windows, Python 3.11.15, MSVC 19.44 and NumPy 2.3.5.
