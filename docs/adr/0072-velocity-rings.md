@@ -10,11 +10,21 @@ and [isophote fitting](0071-native-isophotes.md).
 Accept a detector image of the first LOS moment. Use a fixed centre and independent
 radii as in [Krajnović et al. 2006, §§3, 4.2–4.3](https://doi.org/10.1111/j.1365-2966.2005.09902.x).
 Share axis validation, bilinear sampling, masks and small harmonic systems.
-Photometry keeps its polar-angle stepping and gradient corrections. Sample velocity at
+Photometry keeps its angular options and gradient corrections. Sample velocity at
 uniform eccentric anomaly. Search PA and flattening for the minimum norm of A1, A3
 and B3, then fit the intercept and odd orders through five. Neither B1 nor the
 fifth harmonic is a geometry penalty. Keep a signed reference axis and distinguish
 the receding side from the undirected cumulative gradient PA.
+
+Refine a coarse PA and q grid using bounded Gauss–Newton updates on complete rings
+and direct search on incomplete or nonsmooth ones. Check sample count and rank
+at every trial. Apply the user's coverage threshold to the chosen ellipse only.
+A threshold applied to trial geometry can artificially stretch a ring around a hole.
+
+The default noise model assumes independent detector pixels. An IFU map may
+repeat a single velocity measurement at every pixel of a spatial bin. Optional
+`error_bins` labels group its contributions before squaring both in the sample
+variance and the coefficient covariance. They neither pool nor resample velocities.
 
 Run the profile in one synchronous C++17 call. Python owns axes, conversion context,
 unit restoration and the ImagePost settings. Retain failed rows. Make external

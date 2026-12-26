@@ -13,11 +13,9 @@ from pynbodyext.imaging.registration import factor, fixed_unit
 from pynbodyext.util import deps
 from pynbodyext.util.arrays import array_unit_source
 
-from ._arrays import aligned_mask, typical_width, validity_mask
 from .isophote_profile import IsophoteList
 
 if TYPE_CHECKING:
-    from ._types import MaskLike
     from .data import ImageData
 
 
@@ -110,14 +108,17 @@ class Detector:
     span: float
 
 
-def detector(image: ImageData, mask: MaskLike, x0: float | None, y0: float | None) -> Detector:
-    pixels = image.data
+def detector(
+    image: ImageData,
+    pixels: np.ndarray,
+    widths: tuple[float, float],
+    x0: float | None,
+    y0: float | None,
+) -> Detector:
     if min(image.shape) < 2 or pixels.dtype.kind not in "iuf":
         raise ValueError("Use a real image with at least two rows and columns.")
-    if mask is not None:
-        pixels = np.where(validity_mask(pixels, aligned_mask(mask)), pixels, np.nan)
     scale = factor(image.y_units, image.x_units, image.conversion_context)
-    pixel = min(typical_width(image.x_edges), typical_width(image.y_edges) * scale)
+    pixel = min(widths[0], widths[1] * scale)
     x, y = image.x_centers, image.y_centers * scale
     if x[-1] < x[0]:
         x, pixels = x[::-1], pixels[:, ::-1]
@@ -142,19 +143,16 @@ def native_fit(name: str) -> Any:
 
 def fit(
     image: ImageData,
-    mask: MaskLike,
+    grid: Detector,
     sma: Any,
     sma0: float | None,
     minsma: float | None,
     maxsma: float | None,
     step: float,
     linear: bool,
-    x0: float | None,
-    y0: float | None,
     **options: Any,
 ) -> IsophoteList:
     native = native_fit("fit_isophotes")
-    grid = detector(image, mask, x0, y0)
     for name, choices in (("method", ("auto", "classic", "simultaneous")), ("sampling", ("polar", "eccentric"))):
         if not isinstance(options[name], str) or options[name] not in choices:
             raise ValueError(f"{name} must be one of {choices}.")

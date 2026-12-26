@@ -25,7 +25,7 @@ def test_native_and_fallback_agree_on_cold_streams_and_cumulative_apertures(dtyp
     s["vz"] += 70 * s["x"].view(np.ndarray) - 31 * s["y"].view(np.ndarray) + offset
     before = np.array(s["vel"])
     xy = Bin1D("x", edges=np.linspace(-6, 6, 68) ** 3 / 36) @ Bin1D("y", -5, 5, 47)
-    options = dict(axis_ratio=0.74, pa_deg=38, apertures=np.linspace(0.01, 9, 63))
+    options = {"axis_ratio": 0.74, "pa_deg": 38, "apertures": np.linspace(0.01, 9, 63)}
     original = deps._native_symbol
     calls = []
 
@@ -77,6 +77,47 @@ def test_csr_order_strides_zero_weights_and_native_validation():
         solve(rows, np.array([0, 3, 1, 4], dtype=np.intp), flux, speed, 0.0)
     with pytest.raises(ValueError):
         solve(rows, offsets, flux[:-1], speed, 0.0)
+
+
+def test_extreme_velocity_scale_retains_the_numpy_path():
+    require_native()
+    from pynbodyext import _native
+
+    stars = pynbody.new(star=8)
+    positions = np.repeat([[-1, 0, 0], [1, 0, 0], [0, -1, 0], [0, 1, 0]], 2, axis=0)
+    stars["pos"] = SimArray(positions, "kpc")
+    stars["mass"] = SimArray(np.ones(8), "Msol")
+    stars["vel"].units = "km s^-1"
+    scale = 1e100
+    stars["vz"][:] = scale * (positions[:, 0] * 2 + np.tile([-1, 1], 4))
+    assert (
+        _native.projected_moments(
+            np.arange(8, dtype=np.intp), np.arange(0, 9, 2, dtype=np.intp), stars["mass"], stars["vz"], 0.0
+        )
+        is None
+    )
+    grid = Bin1D("x", -1.5, 1.5, 3) @ Bin1D("y", -1.5, 1.5, 3)
+    result = ProjectedKinematics(grid)(stars)
+    use = result["weight"] > 0
+    np.testing.assert_allclose(result["dispersion"][use], scale)
+    np.testing.assert_allclose(result["apertures"]["lambda_r"], 2 / (np.sqrt(5) + 1))
+    np.testing.assert_allclose(result["apertures"]["v_over_sigma"], np.sqrt(2))
+
+
+def test_outer_pixel_cannot_set_the_velocity_origin_of_inner_apertures():
+    require_native()
+    x, y = np.indices((7, 7)) - 3
+    s = pynbody.new(star=x.size)
+    s["pos"] = SimArray(np.c_[x.ravel(), y.ravel(), np.zeros(x.size)], "kpc")
+    s["mass"] = SimArray(np.ones(x.size), "Msol")
+    s["vel"].units = "km s^-1"
+    s["vz"][:] = (x + 2 * y).ravel()
+    s["vz"][0] = 1e19
+    grid = Bin1D("x", -3.5, 3.5, 7) @ Bin1D("y", -3.5, 3.5, 7)
+    inner = ProjectedKinematics(grid, apertures=[1.5, 2])(s)["apertures"]
+    together = ProjectedKinematics(grid, apertures=[1.5, 2, 4.25])(s)["apertures"]
+    np.testing.assert_allclose(inner["kinematic_pa_deg"], np.degrees(np.arctan2(2, 1)))
+    np.testing.assert_array_equal(together["kinematic_pa_deg"][:2], inner["kinematic_pa_deg"])
 
 
 @pytest.mark.parametrize("largest", [65535, 65536])

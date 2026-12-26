@@ -10,11 +10,18 @@
 #include <unordered_map>
 #include <vector>
 
+#ifdef _OPENMP
+#include <omp.h>
+#endif
+
 namespace image {
 namespace {
 namespace py = pybind11;
 using namespace ellipse;
 using Coefficients = std::array<double, 7>;
+using Label = std::int64_t;
+using Labels = py::array_t<Label, py::array::c_style>;
+constexpr double tolerance = 1.e-8;
 
 struct Settings {
     double x, y, qmin, qmax, coverage;
@@ -32,6 +39,17 @@ struct Ring {
 struct Trial {
     double pa = 0, q = 1, loss = std::numeric_limits<double>::infinity();
     double a1 = 0, a3 = 0, b3 = 0;
+    double scale = 0;
+    int count = 0;
+
+    bool improves(const Trial& other) const {
+        // Only break numerical ties by support. A linear field gives
+        // identical zero loss on many ellipses of different flattening.
+        if (count != other.count && std::abs(loss - other.loss) <=
+                64 * std::numeric_limits<double>::epsilon() * std::max(scale, other.scale))
+            return count > other.count;
+        return loss < other.loss;
+    }
 };
 
 struct Sample {
@@ -42,15 +60,17 @@ struct Sample {
 struct Fit {
     const Detector& image;
     const double* error;
+    const Label* bins;
     const Settings& opt;
     double radius;
     std::vector<Coefficients> basis;
     std::vector<Sample> points;
     std::vector<Detector::Stencil> cells;
     Ring row;
+    bool exhausted = false;
 
-    Fit(const Detector& detector, const double* errors, const Settings& settings, double a)
-        : image(detector), error(errors), opt(settings), radius(a) {
+    Fit(const Detector& detector, const double* errors, const Label* labels, const Settings& settings, double a)
+        : image(detector), error(errors), bins(labels), opt(settings), radius(a) {
         // A multiple of four includes both axes. Form opposite points by
         // negation to keep point-antisymmetric fields paired to roundoff.
         row.total = opt.samples ? opt.samples : 4 * std::clamp(static_cast<int>(std::ceil(pi / 2 * (a / image.pixel))), 8, 1024);
@@ -71,6 +91,29 @@ struct Fit {
         return cell.base + k % 2 + (k / 2) * image.x.n;
     }
 
+    double uncertainty(const Detector::Stencil& cell) const {
+        // A single IFU bin can supply multiple corners of this cell. Add
+        // their signed influences before taking the variance.
+        std::array<double, 4> terms{};
+        std::array<Label, 4> groups;
+        for (int k = 0; k < 4; ++k) {
+            const auto p = pixel(cell, k);
+            if (!(error[p] > 0 && std::isfinite(error[p]))) return missing;
+            int j = k;
+            if (bins) {
+                groups[k] = bins[p];
+                if (groups[k] < 0) return missing;
+                j = 0;
+                while (groups[j] != groups[k]) ++j;
+            }
+            terms[j] += cell.weight[k] * error[p];
+        }
+        const double variance = std::inner_product(terms.begin(), terms.end(), terms.begin(), 0.);
+        if (std::isnormal(variance)) return std::sqrt(variance);
+        // Squaring can underflow or overflow with unusual velocity units.
+        return std::hypot(std::hypot(terms[0], terms[1]), std::hypot(terms[2], terms[3]));
+    }
+
     bool extract(double pa, double q, bool final) {
         const EllipseFrame frame(opt.x, opt.y, pa);
         points.clear();
@@ -83,9 +126,7 @@ struct Fit {
             if (!std::isfinite(value)) continue;
             double sigma = 1;
             if (error) {
-                sigma = 0;
-                for (int k = 0; k < 4; ++k)
-                    sigma = std::hypot(sigma, cell.weight[k] * error[pixel(cell, k)]);
+                sigma = uncertainty(cell);
                 if (!(sigma > 0 && std::isfinite(sigma))) continue;
                 minimum = std::min(minimum, sigma);
                 if (final) cells.push_back(cell);
@@ -94,8 +135,15 @@ struct Fit {
         }
         const int count = static_cast<int>(points.size());
         row.count = final ? count : std::max(row.count, count);
-        if (count < row.total * opt.coverage) return false;
-        row.code = 3;
+        // Coverage is a quality cut, not a geometric constraint. Applying
+        // it to trials would favour ellipses that dodge detector holes.
+        // Compare the same fraction we report. Multiplication can round
+        // the threshold just above the requested sample count.
+        if (static_cast<double>(count) / row.total >= opt.coverage) row.code = 3;
+        else if (final) {
+            row.code = 1;
+            return false;
+        }
         if (count <= 7) return false;
         // Normalize to the largest inverse variance before forming products.
         if (error) for (auto& p : points) p.sigma = minimum / p.sigma;
@@ -121,7 +169,9 @@ struct Fit {
     Trial evaluate(double pa, double q) {
         Trial trial{pa, q};
         if (!extract(pa, q, false)) return trial;
-        if (!error && row.count == row.total && static_cast<int>(points.size()) == row.total) {
+        trial.count = static_cast<int>(points.size());
+        trial.scale = std::max(std::abs(points.front().value), std::abs(points[points.size() / 2].value));
+        if (!error && trial.count == row.total) {
             // On a complete, uniform ring these three columns are orthogonal
             // to each other, the intercept and B1. Opposite samples cancel A0.
             for (int i = 0; i < row.total / 2; ++i) {
@@ -146,6 +196,46 @@ struct Fit {
         return trial;
     }
 
+    // On a fully sampled ring, the three residual coefficients usually vary
+    // smoothly. Try Gauss-Newton steps within one coarse cell. Whenever a
+    // derivative crosses a mask, becomes singular or fails to decrease the
+    // loss, resume the bounded direct search from the best accepted point.
+    bool refine(Trial& best, double da, double dq) {
+        constexpr double delta = 1.e-5;
+        for (; row.iterations < 12 && best.count == row.total; ++row.iterations) {
+            const double qa = best.q > (opt.qmin + opt.qmax) / 2 ? -dq : dq;
+            const auto turn = evaluate(best.pa + da * delta, best.q);
+            const auto shape = evaluate(best.pa, best.q + qa * delta);
+            if (turn.count != row.total || shape.count != row.total ||
+                !std::isfinite(turn.loss) || !std::isfinite(shape.loss))
+                return false;
+            NormalSystem<2> normal;
+            for (auto term : {&Trial::a1, &Trial::a3, &Trial::b3}) {
+                const double f = best.*term;
+                normal.add({(turn.*term - f) / delta, (shape.*term - f) / delta}, -f);
+            }
+            std::array<double, 2> step;
+            const auto& h = normal.matrix;
+            const double scale = std::max(h[0][0], h[1][1]);
+            if (!(scale > 0) || !normal.solve(step, scale)) return false;
+            // Near solid-body rotation a single angular step can span many
+            // grid cells in q. Refit PA at the bounded q using the first
+            // (unchanged) row of the normal system.
+            const double q = std::clamp(best.q + std::clamp(step[1], -1., 1.) * qa, opt.qmin, opt.qmax);
+            const double dpa = da * std::clamp((h[0][2] - h[0][1] * ((q - best.q) / qa)) / h[0][0], -1., 1.);
+            if (std::max(std::abs(dpa), std::abs(q - best.q)) <= tolerance) return true;
+            Trial candidate;
+            for (double fraction = 1.; fraction >= 1. / 16.; fraction *= 0.5) {
+                candidate = evaluate(best.pa + fraction * dpa, best.q + fraction * (q - best.q));
+                if (candidate.count != row.total) return false;
+                if (candidate.loss < best.loss) break;
+            }
+            if (!(candidate.loss < best.loss)) return false;
+            best = candidate;
+        }
+        return false;
+    }
+
     // Keep the geometry penalty independent of the fifth harmonic. A bounded
     // direct search works across discontinuities in the set of masked pixels.
     Trial search() {
@@ -158,11 +248,12 @@ struct Fit {
             for (int j = steps; j >= 0; --j) {
                 const double q = opt.q.value_or(j == steps ? opt.qmax : opt.qmin + j * dq);
                 const Trial current = evaluate(pa, q);
-                if (current.loss < best.loss) best = current;
+                if (current.improves(best)) best = current;
             }
         }
         if (!std::isfinite(best.loss)) return best;
-        for (; row.iterations < 96 && std::max(da, dq) > 1.e-8; ++row.iterations) {
+        if (da && dq && refine(best, da, dq)) return best;
+        for (; row.iterations < 160 && std::max(da, dq) > tolerance; ++row.iterations) {
             const Trial anchor = best;
             for (int i = da ? -1 : 0; i <= (da ? 1 : 0); ++i) {
                 for (int j = dq ? -1 : 0; j <= (dq ? 1 : 0); ++j) {
@@ -170,20 +261,32 @@ struct Fit {
                     const double q = dq ? std::clamp(anchor.q + j * dq, opt.qmin, opt.qmax) : anchor.q;
                     if (!i && q == anchor.q) continue;
                     const Trial current = evaluate(anchor.pa + i * da, q);
-                    if (current.loss < best.loss) best = current;
+                    if (current.improves(best)) best = current;
                 }
             }
-            if (best.loss == anchor.loss) {
+            if (anchor.loss - best.loss <= 32 * std::numeric_limits<double>::epsilon() * anchor.loss) {
                 da *= 0.5;
                 dq *= 0.5;
+            } else if (da && dq && std::max(da, dq) < 0.01) {
+                // Extend a successful direction along a shallow valley.
+                // This avoids hundreds of tiny q steps near a linear core.
+                const double turn = best.pa - anchor.pa, shape = best.q - anchor.q;
+                for (double stride = 1; stride <= 8; stride *= 2) {
+                    const double q = best.q + stride * shape;
+                    if (q < opt.qmin || q > opt.qmax) break;
+                    const auto next = evaluate(best.pa + stride * turn, q);
+                    if (!next.improves(best)) break;
+                    best = next;
+                }
             }
         }
+        exhausted = std::max(da, dq) > tolerance;
         return best;
     }
 
     // For a fixed geometry, h = (X'WX)^-1 X'W B v. Project the derivatives
-    // of k1 and k5 back onto independent pixels via B, including reuse of a
-    // pixel by more than one sample. Retain their covariance in the ratio.
+    // of k1 and k5 back onto independent pixels or IFU bins via B, including
+    // reuse across samples. Retain their covariance in the ratio.
     void uncertainties(const NormalSystem<7>& system) {
         const auto& h = row.h;
         const double k1 = std::hypot(h[1], h[2]), k5 = std::hypot(h[5], h[6]);
@@ -195,7 +298,7 @@ struct Fit {
         };
         const auto d1 = k1 > 0 ? jacobian(1, k1) : Coefficients{};
         const auto d5 = k5 > 0 ? jacobian(5, k5) : Coefficients{};
-        std::unordered_map<py::ssize_t, std::array<double, 2>> influence;
+        std::unordered_map<Label, std::array<double, 2>> influence;
         influence.reserve(3 * cells.size());
         for (std::size_t i = 0; i < cells.size(); ++i) {
             const auto& p = points[i];
@@ -205,7 +308,7 @@ struct Fit {
             for (int j = 0; j < 4; ++j) {
                 const auto slot = pixel(cells[i], j);
                 const double factor = cells[i].weight[j] * p.sigma * p.sigma * error[slot];
-                auto& dv = influence[slot];
+                auto& dv = influence[bins ? bins[slot] : slot];
                 dv[0] += factor * u;
                 dv[1] += factor * v;
             }
@@ -234,13 +337,23 @@ struct Fit {
             if (!opt.pa) {
                 best.pa = std::fmod(best.pa, pi);
                 if (best.pa < 0) best.pa += pi;
+                if (best.pa >= pi) best.pa = 0;
             }
         }
 
         // In a linear velocity field changing q leaves both third-order
         // terms zero. Preserve the observable PA and amplitude, flag q.
-        const auto probe = !opt.q ? evaluate(best.pa, best.q > (opt.qmin + opt.qmax) / 2
-                                                        ? opt.qmin : opt.qmax) : Trial{};
+        Trial probe;
+        if (!opt.q) {
+            double q = best.q > (opt.qmin + opt.qmax) / 2 ? opt.qmin : opt.qmax;
+            // If the outer trial crosses a mask or the edge of the detector,
+            // probe progressively closer ellipses that the image can support.
+            for (int i = 0; i < 8; ++i) {
+                probe = evaluate(best.pa, q);
+                if (std::isfinite(probe.loss)) break;
+                q = 0.5 * (q + best.q);
+            }
+        }
         if (!extract(best.pa, best.q, true)) return row;
         NormalSystem<7> system;
         Coefficients h;
@@ -248,7 +361,7 @@ struct Fit {
         row.pa = best.pa;
         row.q = best.q;
         row.h = h;
-        row.code = fixed ? 4 : (row.iterations == 96 ? 2 : 0);
+        row.code = fixed ? 4 : (exhausted ? 2 : 0);
         const double k1 = std::hypot(h[1], h[2]);
         if (!opt.q && std::isfinite(probe.loss) &&
             std::hypot(probe.a3 - best.a3, probe.b3 - best.b3) <= 1.e-10 * k1) {
@@ -269,7 +382,7 @@ struct Fit {
 
 py::dict fit(Array pixels, Array x, Array y, Array radii, double pixel, double x0, double y0,
              std::optional<double> pa, std::optional<double> q, double qmin, double qmax,
-             double coverage, int samples, std::optional<Array> error) {
+             double coverage, int samples, std::optional<Array> error, std::optional<Labels> bins) {
     align_arrays({&pixels, &x, &y, &radii});
     const Detector image = detector(pixels, x, y, pixel);
     if (error) {
@@ -277,6 +390,9 @@ py::dict fit(Array pixels, Array x, Array y, Array radii, double pixel, double x
         if (error->ndim() != 2 || error->shape(0) != image.y.n || error->shape(1) != image.x.n)
             throw py::value_error("Velocity error shape must match image");
     }
+    if (bins && (!error || bins->ndim() != 2 || bins->shape(0) != image.y.n ||
+                 bins->shape(1) != image.x.n || reinterpret_cast<std::uintptr_t>(bins->data()) % alignof(Label)))
+        throw py::value_error("error_bins must be an aligned label map matching the velocity errors");
     if (!(image.x.contains(x0) && image.y.contains(y0) && pixel > 0 && std::isfinite(pixel)
           && (!pa || std::isfinite(*pa)) && (!q || (*q > 0 && *q <= 1))
           && 0 < qmin && qmin < qmax && qmax <= 1))
@@ -293,13 +409,18 @@ py::dict fit(Array pixels, Array x, Array y, Array radii, double pixel, double x
     const Settings opt{x0, y0, qmin, qmax, coverage, pa, q, samples};
     std::vector<Ring> rows(n);
     const double* errors = error ? error->data() : nullptr;
+    const Label* labels = bins ? bins->data() : nullptr;
     {
         py::gil_scoped_release release;
         std::exception_ptr failure;
-        #pragma omp parallel for schedule(dynamic) if(n >= 4 && !(pa && q))
+        int workers = 1;
+        #ifdef _OPENMP
+        if (n >= 4 && !(pa && q)) workers = static_cast<int>(std::min<py::ssize_t>(n, omp_get_max_threads()));
+        #endif
+        #pragma omp parallel for schedule(dynamic) if(workers > 1) num_threads(workers)
         for (py::ssize_t i = 0; i < n; ++i) {
             try {
-                rows[i] = Fit(image, errors, opt, a[i]).run();
+                rows[i] = Fit(image, errors, labels, opt, a[i]).run();
             } catch (...) {
                 #pragma omp critical(kinemetry_failure)
                 { if (!failure) failure = std::current_exception(); }
@@ -333,6 +454,7 @@ py::dict fit(Array pixels, Array x, Array y, Array radii, double pixel, double x
 void register_kinemetry(py::module_& module) {
     module.def("kinemetry", &fit, py::arg("pixels"), py::arg("x"), py::arg("y"), py::arg("sma"),
                py::arg("pixel"), py::arg("x0"), py::arg("y0"), py::arg("pa"), py::arg("q"),
-               py::arg("qmin"), py::arg("qmax"), py::arg("min_coverage"), py::arg("n_samples"), py::arg("error"));
+               py::arg("qmin"), py::arg("qmax"), py::arg("min_coverage"), py::arg("n_samples"), py::arg("error"),
+               py::arg("error_bins") = py::none());
 }
 }  // namespace image

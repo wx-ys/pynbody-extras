@@ -5483,6 +5483,7 @@
     "image.kinemetry": {
       "defaults": {
         "error": null,
+        "error_bins": null,
         "mask": null,
         "min_coverage": 0.75,
         "min_k1": 0.0,
@@ -5508,7 +5509,8 @@
         "min_coverage",
         "min_k1",
         "mask",
-        "error"
+        "error",
+        "error_bins"
       ],
       "required_parameters": [],
       "variadic": [],

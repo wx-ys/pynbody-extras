@@ -542,6 +542,7 @@ class ImagePlan(BoundPost["ImageData"]):
         min_k1: float = 0.0,
         mask: MaskLike = None,
         error: np.typing.ArrayLike | None = None,
+        error_bins: np.typing.ArrayLike | None = None,
     ) -> BoundPost[KinemetryProfile]:
         """Plan a radial Kinemetry fit to a line-of-sight velocity image.
 
@@ -572,9 +573,13 @@ class ImagePlan(BoundPost["ImageData"]):
             True includes a pixel. Raw masks use image order, typed bin masks
             use bin order. All four interpolation neighbours must be usable.
         error : array-like, optional
-            Independent one-sigma errors of the mean velocity per pixel in
+            One-sigma errors of the mean velocity per pixel in
             image units or a compatible SimArray. Nonpositive or nonfinite
             errors exclude pixels. Omit for unweighted harmonic fits.
+        error_bins : integer array, optional
+            Labels for shared velocity errors, in the same order as error.
+            Pixels in one nonnegative bin share a single error source.
+            Use -1 outside the footprint. Omit for independent pixels.
 
         Returns
         -------
@@ -610,6 +615,7 @@ class ImagePlan(BoundPost["ImageData"]):
             min_k1=min_k1,
             mask=mask,
             error=error,
+            error_bins=error_bins,
         )
 
     def clumps(

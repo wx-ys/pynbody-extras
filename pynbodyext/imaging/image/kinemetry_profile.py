@@ -9,7 +9,7 @@ import numpy as np
 
 from pynbodyext.util.arrays import scalar_in_units
 
-from ._rings import coordinates, scalar
+from ._rings import closest_index, coordinates, scalar
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -167,7 +167,7 @@ class KinemetryProfile(_Columns[np.ndarray, np.ndarray, np.ndarray]):
     k1, k3, k5, k5_over_k1 : ndarray
         Amplitudes in velocity units and dimensionless relative departure from rotation.
     k1_err, k5_err, k5_over_k1_err : ndarray
-        Conditional errors from independent pixel errors, NaN when unavailable.
+        Conditional errors from independent pixels or bins, NaN when unavailable.
     rms : ndarray
         Unweighted RMS of the full model residual in velocity units.
     ndata, nflag, coverage, niter : ndarray
@@ -182,7 +182,8 @@ class KinemetryProfile(_Columns[np.ndarray, np.ndarray, np.ndarray]):
     Read columns by name or attribute. Index with an integer for a KinemetryRing,
     a slice or a Boolean selection for another profile. Inspect k1 and coverage
     before interpreting jumps in PA or k5_over_k1. Formal errors condition on
-    the geometry and ignore any PSF or binning correlations between pixels.
+    the geometry and assume independent pixels or independent labelled
+    bins. Additional correlations introduced by the PSF are excluded.
 
     Examples
     --------
@@ -247,12 +248,21 @@ class KinemetryProfile(_Columns[np.ndarray, np.ndarray, np.ndarray]):
             raise IndexError("Choose a ring index or a one-dimensional selection.")
         return KinemetryProfile(**{key: getattr(self, key)[index] for key in _NAMES}, _y_scale=self._y_scale)
 
-    def get_closest(self, sma: Any) -> KinemetryRing:
-        """Select the closest semimajor axis, retaining failed rings unless filtered."""
-        if not len(self):
-            raise ValueError("Cannot select a ring from an empty profile.")
-        radius = scalar_in_units(sma, getattr(self.sma, "units", None), "sma")
-        return self[int(np.argmin(np.abs(np.asarray(self.sma) - radius)))]
+    def pa_offset_deg(self, reference: float, *, directed: bool = True) -> np.ndarray:
+        """Measure signed changes from a reference angle, leaving invalid rows as NaN.
+
+        Use a receding PA from a reliable ring for a directed difference
+        in [-180, 180) degrees. Set directed=False for an undirected
+        axis such as the cumulative gradient PA, giving [-90, 90).
+        """
+        angle = scalar_in_units(reference, "deg", "reference")
+        period = 360.0 if directed else 180.0
+        offset = (self.pa_deg - angle + period / 2) % period - period / 2
+        return np.where(self.valid, offset, np.nan)
+
+    def get_closest(self, sma: Any, *, valid_only: bool = False) -> KinemetryRing:
+        """Select the nearest radius, optionally restricting the search to usable rings."""
+        return self[closest_index(self.sma, sma, self.valid if valid_only else None)]
 
     def plot(self, ax: Axes, *, n: int = 361, **kwargs: Any) -> list[Line2D]:
         """Draw all usable rings on the input detector and return their line artists."""

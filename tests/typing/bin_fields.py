@@ -146,9 +146,9 @@ def post_inputs(sim: object) -> None:
     assert_type(profile[profile.valid], IsophoteList)
     assert_type(image.kinemetry([0.5, 1.0]), BoundPost[KinemetryProfile])
     assert_type(Kinemetry(0.5)(image)(sim), KinemetryProfile)
-    rings = image(sim).kinemetry(sma=0.5)
-    assert_type(rings, KinemetryProfile)
-    assert_type(rings[0], KinemetryRing)
-    assert_type(rings[rings.valid], KinemetryProfile)
+    velocity_profile = image(sim).kinemetry(sma=0.5)
+    assert_type(velocity_profile, KinemetryProfile)
+    assert_type(velocity_profile[0], KinemetryRing)
+    assert_type(velocity_profile[velocity_profile.valid], KinemetryProfile)
     ImageClumps("1 Msol")(rings["mass.sum"].profile)  # type: ignore[arg-type]
     rings.profile.select(123)  # type: ignore[arg-type]

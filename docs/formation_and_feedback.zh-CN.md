@@ -115,6 +115,9 @@ np.testing.assert_allclose(maps["hot"]["spectroscopic_temperature"], [[1e7], [2e
 光度轴取空间二阶矩的主轴，运动学轴取加权拟合的线性速度梯度方向。
 简并位置角与无定义比值记为 NaN。
 
+用 [Kinemetry](kinemetry.zh-CN.md) 逐半径测量退行侧方向、轴比和奇数阶速度谐波。
+`ProjectedKinematics(grid).image().kinemetry(radii)` 将投影和径向拟合绑定为同一个可回放配方。
+
 `combine_kinematics` 接受均匀网格上的 PSF、分区标签或两者，输入使用图像顺序 (ny, nx)。
 它先合并权重和速度矩，再求弥散。PSF 卷积采用边界补零，部分通量可能落到图像外。
 标签为 −1 的像素不参与分区。

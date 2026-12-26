@@ -7,9 +7,7 @@ from typing import TYPE_CHECKING, Any, Generic, TypeVar, overload
 
 import numpy as np
 
-from pynbodyext.util.arrays import scalar_in_units
-
-from ._rings import coordinates, scalar
+from ._rings import closest_index, coordinates, scalar
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -354,15 +352,7 @@ class IsophoteList(_Measurements[np.ndarray, np.ndarray, np.ndarray]):
 
     def get_closest(self, sma: Any, *, valid_only: bool = False) -> Isophote:
         """Select the nearest radius, optionally restricting the search to usable rings."""
-        if not len(self):
-            raise ValueError("Cannot select a ring from an empty profile.")
-        radius = scalar_in_units(sma, getattr(self.sma, "units", None), "sma")
-        distance = np.abs(np.asarray(self.sma) - radius)
-        if valid_only:
-            if not self.valid.any():
-                raise ValueError("No valid isophotes in this profile.")
-            distance[~self.valid] = np.inf
-        return self[int(np.argmin(distance))]
+        return self[closest_index(self.sma, sma, self.valid if valid_only else None)]
 
     def plot(self, ax: Axes, *, n: int = 361, **kwargs: Any) -> list[Line2D]:
         """Plot valid rings on supplied image axes and return their line artists in profile order."""

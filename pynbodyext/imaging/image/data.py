@@ -82,6 +82,7 @@ if TYPE_CHECKING:
     from pynbodyext.calculate.bins.result import BinNDResult
     from pynbodyext.util._type import UnitLike
 
+    from ._ellipse import Detector
     from ._types import MapLike, MaskLike
 
 __all__ = ["ImageData", "ImageOp", "OPERATIONS", "as_image", "register_ops"]
@@ -776,6 +777,16 @@ class ImageData:
             y_edges=coordinate(self.y_edges, self.y_units),
         )
 
+    def _ellipse_detector(self, mask: MaskLike, x0: float | None, y0: float | None) -> Detector:
+        from ._arrays import aligned_mask, typical_width, validity_mask
+        from ._ellipse import detector
+
+        pixels = self.data
+        if mask is not None:
+            pixels = np.where(validity_mask(pixels, aligned_mask(mask)), pixels, np.nan)
+        widths = typical_width(self.x_edges), typical_width(self.y_edges)
+        return detector(self, pixels, widths, x0, y0)
+
     def fit_isophotes(
         self,
         sma: float | tuple[float, ...] | list[float] | np.ndarray | None = None,
@@ -898,15 +909,13 @@ class ImageData:
 
         return fit(
             self,
-            mask,
+            self._ellipse_detector(mask, x0, y0),
             sma,
             sma0,
             minsma,
             maxsma,
             step,
             linear,
-            x0,
-            y0,
             eps=eps,
             pa=pa,
             fix_center=fix_center,
@@ -936,6 +945,7 @@ class ImageData:
         min_k1: float = 0.0,
         mask: MaskLike = None,
         error: np.typing.ArrayLike | None = None,
+        error_bins: np.typing.ArrayLike | None = None,
     ) -> KinemetryProfile:
         """Fit kinematic ellipses and odd velocity harmonics at a fixed centre.
 
@@ -966,9 +976,13 @@ class ImageData:
             True includes a pixel. Raw masks use image order, typed bin masks
             use bin order. All four interpolation neighbours must be usable.
         error : array-like, optional
-            Independent one-sigma errors of the mean velocity per pixel in
+            One-sigma errors of the mean velocity per pixel in
             image units or a compatible SimArray. Nonpositive or nonfinite
             errors exclude pixels. Omit for unweighted harmonic fits.
+        error_bins : integer array, optional
+            Labels for shared velocity errors, in the same order as error.
+            Pixels in one nonnegative bin share a single error source.
+            Use -1 outside the footprint. Omit for independent pixels.
 
         Returns
         -------
@@ -997,24 +1011,29 @@ class ImageData:
         """
         from ._kinemetry import fit
 
+        uncertainty = None if error is None else as_image(error)
+        labels = None if error_bins is None else as_image(error_bins)
+        for name, auxiliary in (("error", uncertainty), ("error_bins", labels)):
+            if auxiliary is not None and auxiliary.shape != self.shape:
+                raise ValueError(shape_hint(self.shape, auxiliary.shape, name=name))
         return fit(
             self,
+            self._ellipse_detector(mask, x0, y0),
             sma=sma,
-            x0=x0,
-            y0=y0,
             pa_deg=pa_deg,
             q=q,
             q_bounds=q_bounds,
             n_samples=n_samples,
             min_coverage=min_coverage,
             min_k1=min_k1,
-            mask=mask,
-            error=error,
+            error=uncertainty,
+            error_bins=labels,
         )
 
     def _image_payload(self) -> dict[str, object]:
         return {
             "data": self.data,
+            "extent": self.extent,
             "x_edges": self.x_edges,
             "y_edges": self.y_edges,
             "x_units": unit_label_for_storage(self.x_units),

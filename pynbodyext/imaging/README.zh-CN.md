@@ -56,6 +56,13 @@ blurred = column.psf(fwhm="1 kpc")
 [拟合指南](../../docs/isophotes.zh-CN.md) 介绍噪声假设、孔径求和、掩码、固定几何与配方回放。
 用 `image.isophote(threshold)` 可测量单个亮度选区的面积与几何矩。
 
+## 速度场椭圆
+
+在平均视向速度图上调用 `fit = image.kinemetry([2, 4, 6])`。
+检查 `fit.valid` 和 `fit.q_at_bound` 后，再解读退行侧角度 `fit.pa_deg`、
+轴比 `fit.q`、旋转振幅 `fit.k1` 与 `fit.k5_over_k1`。
+参见 [Kinemetry](../../docs/kinemetry.zh-CN.md) 中的 IFU 示例、探测器误差、投影配方与角度约定。
+
 ## 缺失像素与物理尺度
 
 请给整个数组指定一个单位。`ImageData`、`as_image` 和 `viz.image` 都会保留

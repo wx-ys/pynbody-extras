@@ -14,19 +14,21 @@ projected moments and aperture statistics without changing their physical defini
 
 ## Acceptance criteria
 
-- [ ] Fit PA and q per semimajor axis. Recover a twist, a counter-rotating core, a systemic offset
+- [x] Fit PA and q per semimajor axis. Recover a twist, a counter-rotating core, a systemic offset
   and an injected fifth harmonic. Retain signed coefficients, k1, k5 and k5/k1.
-- [ ] Preserve nonuniform and reversed axes, units, coverage, inclusion masks and optional
+- [x] Preserve nonuniform and reversed axes, units, coverage, inclusion masks and optional
   velocity errors. Flag missing arcs, weak rotation and unconstrained q.
-- [ ] Share detector interpolation and harmonic solves with isophotes while keeping their
+- [x] Allow repeated IFU bin measurements to share an error source. Check detector
+  and grouped error propagation independently against a matrix calculation.
+- [x] Share detector interpolation and harmonic solves with isophotes while keeping their
   distinct angular parameters and objectives. Recheck the original isophote contracts.
-- [ ] Expose a typed profile from ImageData, a registered Post and replayable image plans.
+- [x] Expose a typed profile from ImageData, a registered Post and replayable image plans.
   Support direct projection images and portable storage with no drawing dependency.
-- [ ] Compare accelerated particle and aperture kernels with the existing fallback, including
+- [x] Compare accelerated particle and aperture kernels with the existing fallback, including
   cold streams, empty pixels, boundary centres, arbitrary weights and degenerate angles.
-- [ ] Reduce sorting time for large projections with compact labels. Preserve all NumPy
+- [x] Reduce sorting time for large projections with compact labels. Preserve all NumPy
   membership decisions, stable row order and pointer-sized output indices.
-- [ ] Verify analytic results independently, time both measurements, exercise a local galaxy
+- [x] Verify analytic results independently, time both measurements, exercise a local galaxy
   and document reproducible usage, numerical conventions and limits in both languages.
 
 ## Design notes
@@ -41,3 +43,37 @@ Do not infer the number of physical components from one ratio.
 Exercise analytic and masked velocity fields, NumPy least squares, projection parity,
 Post binding, replay, type checking, storage, the full suite and local timing.
 Submit native and framework decisions for human review.
+
+## Verification
+
+See the [guide](../../kinemetry.md) for the API and conventions. The first run of
+the new tests failed in 39 cases, including the missing ImagePost, velocity
+image adapter and native routines. The final tests cover the directed PA
+across zero, a reversal, masked arcs, independent least squares, correlated
+errors within a bin, recipe replay and ill-conditioned projection data.
+
+On Windows x64 with CPython 3.11, NumPy 2.3.5 and four OpenMP threads,
+`benchmarks/compare/kinemetry.py --repeats 7` measured a median 1.32 ms
+for seven free ellipses on the analytic disc. The maximum differences from
+the [MAGPI Python variant](https://github.com/r-bagge/MAGPI_kinematics/blob/7bcba4391649b45131c63a92a0a3e154487ddde9/kinemetry.py#L667-L763)
+were 0.010° in directed PA, 0.00059 in q, 0.075 km/s in k1 and 0.000106
+in k5/k1 after matching angle conventions. The interpolators and samplings
+differ. These numbers apply only to this example.
+
+An alternating local timing comparison used ten warm measurements per path,
+a 128 × 128 map and 48 apertures. The median time for a complete particle
+projection fell from 239.5 ms to 90.2 ms. The count, weight, velocity, dispersion and RMS velocity maps
+agreed elementwise. The largest absolute difference in
+lambda_R was below 8 × 10⁻¹⁶. With a 10 km/s rotation floor the face-on
+projection flagged all 27 rings as weak. At inclinations of 30°, 60° and
+80° all 27 rings passed the coverage and amplitude cuts.
+
+The [MaNGA DR17](https://www.sdss4.org/dr17/manga/manga-data/data-access/)
+MAPS checks used stellar and Hα velocities for 7443-12703 and 8485-12704.
+Reversing both the detector coordinates and input arrays preserved the fits.
+Only 5 and 6 of 16 stellar rings respectively were valid with q away from
+a limit. For the first galaxy at 12.5 arcsec, 1,200 noise realizations
+at fixed geometry gave a k1 scatter of 1.86 km/s. Propagating shared
+stellar bins gave 1.92 km/s. Treating every pixel as independent gave
+1.57 km/s. This check excludes refitting geometry and inter-bin covariance.
+No data, local maps or external source files are distributed.

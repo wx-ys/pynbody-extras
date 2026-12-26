@@ -53,9 +53,13 @@ class Kinemetry(_Masked, ImagePost[KinemetryProfile], name="kinemetry", version=
         True includes a pixel. Raw masks use image order, typed bin masks
         use bin order. All four interpolation neighbours must be usable.
     error : array-like, optional
-        Independent one-sigma errors of the mean velocity per pixel in
+        One-sigma errors of the mean velocity per pixel in
         image units or a compatible SimArray. Nonpositive or nonfinite
         errors exclude pixels. Omit for unweighted harmonic fits.
+    error_bins : integer array, optional
+        Labels for shared velocity errors, in the same order as error.
+        Pixels in one nonnegative bin share a single error source.
+        Use -1 outside the footprint. Omit for independent pixels.
 
     Returns
     -------
@@ -77,7 +81,7 @@ class Kinemetry(_Masked, ImagePost[KinemetryProfile], name="kinemetry", version=
     and sine (A) and cosine (B) pairs of order 1, 3 and 5. Each amplitude
     is hypot(A, B). pa_deg points to the receding side from +x towards +y.
     axis_pa_deg is the reference angle for the signed coefficients.
-    Error propagation assumes independent input pixels at fixed geometry.
+    Error propagation assumes independent pixels or bins at fixed geometry.
     Solid-body rotation cannot constrain q. A large k5/k1 near a reversal
     can reflect the small denominator.
 
@@ -108,15 +112,34 @@ class Kinemetry(_Masked, ImagePost[KinemetryProfile], name="kinemetry", version=
     min_k1: float = 0.0
     mask: MaskLike = None
     error: np.typing.ArrayLike | None = None
+    error_bins: np.typing.ArrayLike | None = None
 
     def __post_init__(self) -> None:
-        from pynbodyext.imaging.image._kinemetry import error_map, ratio_bounds, semimajor_axes
+        from pynbodyext.imaging.image import as_image
+        from pynbodyext.imaging.image._ellipse import _number
+        from pynbodyext.imaging.image._kinemetry import (
+            error_labels,
+            error_map,
+            fit_controls,
+            ratio_bounds,
+            semimajor_axes,
+        )
 
         super().__post_init__()
         object.__setattr__(self, "sma", semimajor_axes(self.sma))
         object.__setattr__(self, "q_bounds", ratio_bounds(self.q_bounds))
+        for name in ("x0", "y0"):
+            if (centre := getattr(self, name)) is not None:
+                object.__setattr__(self, name, _number(centre, name))
+        controls = fit_controls(self.pa_deg, self.q, self.n_samples, self.min_coverage, self.min_k1)
+        for name, value in controls._asdict().items():
+            object.__setattr__(self, name, value)
         if self.error is not None:
-            object.__setattr__(self, "error", error_map(self.error))
+            object.__setattr__(self, "error", error_map(as_image(self.error)))
+        if self.error_bins is not None:
+            if self.error is None:
+                raise ValueError("error_bins requires a velocity error map.")
+            object.__setattr__(self, "error_bins", error_labels(as_image(self.error_bins)))
 
     def process(self, value: ImageData) -> KinemetryProfile:
         """Fit an oriented velocity image with the frozen settings."""
@@ -132,4 +155,5 @@ class Kinemetry(_Masked, ImagePost[KinemetryProfile], name="kinemetry", version=
             min_k1=self.min_k1,
             mask=self.mask,
             error=self.error,
+            error_bins=self.error_bins,
         )

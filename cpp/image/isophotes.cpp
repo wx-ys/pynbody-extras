@@ -115,7 +115,7 @@ struct Samples {
         for (const auto& p : points) sum += p.value - base;
         mean = base + sum / points.size();
         if (points.size() < 2) return;
-        rms = scatter(points, mean, points.size() - 1);
+        rms = scatter(points, mean, static_cast<double>(points.size() - 1));
     }
 
     void extract(const Detector& image, Geometry g, double a, const Options& options) {
@@ -581,7 +581,7 @@ Result fit_one(const Detector& image, double a, Geometry g, const Options& opt, 
         for (int k = 2; k <= 4; ++k)
             if (std::abs(h[k]) > std::abs(h[term])) term = k;
         const double amplitude = std::abs(h[term]);
-        const double tolerance = opt.conver * std::sqrt(2.) * scatter(sample.points, 0., sample.points.size());
+        const double tolerance = opt.conver * std::sqrt(2.) * scatter(sample.points, 0., static_cast<double>(sample.points.size()));
         if (iteration >= minit && amplitude <= tolerance) {
             row.stop_code = row.grad_error <= -0.5 * row.grad ? 0 : 5;
             row.measure_harmonics = true;

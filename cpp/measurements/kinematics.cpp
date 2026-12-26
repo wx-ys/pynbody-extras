@@ -91,12 +91,21 @@ py::object moments(Indices rows, Indices offsets, py::array weights, py::array s
 struct Aperture {
     Index count = 0;
     double area = 0, rotation = 0, norm = 0, v2 = 0, s2 = 0;
-    double flux = 0, x = 0, y = 0, v = 0;
+    double flux = 0, x = 0, y = 0, origin = 0, v = 0;
     double xx = 0, xy = 0, yy = 0, xv = 0, yv = 0, vv = 0;
 
-    void combine(double f, double u, double t, double speed) {
+    void combine(double f, double u, double t, double reference, double offset = 0) {
+        // An outer shell must never set the velocity scale of an inner one.
+        if (flux == 0) {
+            flux = f;
+            x = u;
+            y = t;
+            origin = reference;
+            v = offset;
+            return;
+        }
         const double df = f / (flux + f), scale = flux * df;
-        const double dx = u - x, dy = t - y, dv = speed - v;
+        const double dx = u - x, dy = t - y, dv = (reference - origin) + (offset - v);
         xx += scale * dx * dx;
         xy += scale * dx * dy;
         yy += scale * dy * dy;
@@ -117,7 +126,7 @@ struct Aperture {
         norm += a.norm;
         v2 += a.v2;
         s2 += a.s2;
-        combine(a.flux, a.x, a.y, a.v);
+        combine(a.flux, a.x, a.y, a.origin, a.v);
         xx += a.xx;
         xy += a.xy;
         yy += a.yy;
@@ -140,16 +149,17 @@ struct Aperture {
         out[5] = 0;
         const double trace = xx + yy, split = std::hypot(xx - yy, 2 * xy);
         if (split > 1.e-12 * trace) out[3] = angle(xx - yy, 2 * xy, 0.5);
-        if (count < 3 || !(vv > 0)) return;
-        const double determinant = xx * yy - xy * xy;
+        if (count < 3 || !(vv > 0) || !(trace > 0)) return;
+        const double a = xx / trace, b = xy / trace, d = yy / trace;
+        const double determinant = a * d - b * b;
         // Do not solve normal equations on almost collinear pixels. Ask the
         // caller for its rank-revealing SVD on just the affected apertures.
-        if (!(determinant > 1.e-8 * trace * trace)) {
+        if (!(determinant > 1.e-8)) {
             out[5] = 1;
             return;
         }
-        const double gx = (yy * xv - xy * yv) / determinant;
-        const double gy = (xx * yv - xy * xv) / determinant;
+        const double gx = (d * xv - b * yv) / (determinant * trace);
+        const double gy = (a * yv - b * xv) / (determinant * trace);
         const double power = gx * xv + gy * yv;
         if (power > 1.e-24 * vv) out[4] = angle(gx, gy, 1.);
         if (power > 1.e-26 * vv && power < 1.e-20 * vv) out[5] = 1;
@@ -179,7 +189,6 @@ py::object apertures(Array x, Array y, Array weight, Array velocity, Array sigma
     {
         py::gil_scoped_release release;
         std::vector<Aperture> shells(n);
-        double origin = missing;
         for (Index i = 0; i < nx; ++i) {
             for (Index j = 0; j < ny; ++j) {
                 const double flux = f(i, j);
@@ -192,7 +201,6 @@ py::object apertures(Array x, Array y, Array weight, Array velocity, Array sigma
                 const double speed = v(i, j), dispersion = d(i, j);
                 if (!ordinary(speed) || !ordinary(dispersion) || !ordinary(flux) ||
                     !ordinary(u) || !ordinary(t) || !std::isfinite(a(i, j))) unsafe = true;
-                if (!std::isfinite(origin)) origin = speed;
                 const double fr = flux * std::hypot(u, t);
                 ++bin.count;
                 bin.area += a(i, j);
@@ -200,7 +208,7 @@ py::object apertures(Array x, Array y, Array weight, Array velocity, Array sigma
                 bin.norm += fr * std::hypot(speed, dispersion);
                 bin.v2 += flux * (speed * speed);
                 bin.s2 += flux * (dispersion * dispersion);
-                bin.combine(flux, u, t, speed - origin);
+                bin.combine(flux, u, t, speed);
             }
         }
         Aperture cumulative;

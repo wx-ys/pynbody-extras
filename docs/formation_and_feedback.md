@@ -131,6 +131,11 @@ weight F. V/σ is √(Σ FV² / Σ Fσ²). The photometric axis uses the spatial
 second moments. The kinematic axis uses a weighted linear velocity gradient.
 Degenerate angles and undefined ratios are NaN.
 
+Use [Kinemetry](kinemetry.md) for the receding side, axis ratio and odd
+velocity harmonics at each radius. Bind
+`ProjectedKinematics(grid).image().kinemetry(radii)` to keep the
+projection and radial fit together in a replayable recipe.
+
 `combine_kinematics` accepts a uniform-grid PSF and/or group labels in
 image order (ny, nx). It merges weight and velocity moments before
 computing dispersion. A PSF uses zero padding and may lose flux at
