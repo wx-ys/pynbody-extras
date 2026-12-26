@@ -18,8 +18,14 @@ Two equal-weight speeds of 0 and 100 km/s have a population dispersion of 50 km/
 
 Use the existing bin engine and pynbody unit arithmetic. No new runtime dependency, database migration, image registration or new analysis module.
 
-## Decision for review
+## Decision
 
 Both paths use pynbody's square and square-root operations on particle data before reducing plain float arrays. Ordinary and SPH dispersions measure deviations from the local mean around a representative particle. SPH reuses the quantile neighbour pairs in blocks of complete rows. A crowded row can exceed the target pair budget. The extra work avoids subtracting nearly equal single-precision maps.
 
 As in [the measured grid contract](../../../pynbodyext/calculate/REFERENCE.md#replay-and-measured-bin-grids-adr-025), a stored grid is a snapshot. Grids with nonempty `active` lists include `bin_query_version=1` so that stored measurements cannot mask the fixes, including inside a Pipeline. Rebuild eager recipes from their constructors. Bare axes keep their original keys. Refresh manually saved lazy fields on the particles and save a new version. Historical receipts retain their original data. See [verification](handoff.md).
+
+## Outcome
+
+Binned dispersion, transformed units and cumulative mass now have regression coverage.
+
+[PR #73](https://github.com/wx-ys/pynbody-extras/pull/73) merged on 2026-12-20 (`6087a71`). [Verification](handoff.md)

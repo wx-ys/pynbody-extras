@@ -25,3 +25,9 @@
 核对独立公式、单位、掩码、边界、守恒、数值精度、配方回放和本地快照。运行快速和全量测试。
 
 输入、测量约定和解释见[五组可运行示例](../../simulation_measurements.zh-CN.md)。
+
+## 结果
+
+[测量指南](../../simulation_measurements.zh-CN.md)列出了恒星、气体、目录与光谱测量及其输入要求。
+
+[PR #79](https://github.com/wx-ys/pynbody-extras/pull/79) 于 2026-12-20 合并（`413a3ca`）。[验证记录](handoff.md)

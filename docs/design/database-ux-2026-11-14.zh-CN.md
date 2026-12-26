@@ -2,9 +2,10 @@
 
 日期：2026-11-14。源码基线：`41dc264`。
 
-状态：用户已授权实施以及自主提交、拉取、合并，实施与验证记录于 FEAT-0013–0017。
-当前使用指南见 [docs/database.zh-CN.md](../database.zh-CN.md)；本文保留已接受的设计。
-[English](database-ux-2026-11-14.md) · [架构决策草案](../adr/0020-database-user-interface.md)
+[English](database-ux-2026-11-14.md) · [架构决策](../adr/0020-database-user-interface.md)
+
+> **已在 [PR #55](https://github.com/wx-ys/pynbody-extras/pull/55) 中实施。**
+> 本文保留 FEAT-0013–0017 的原始设计，现行示例见[数据库指南](../database.zh-CN.md)。
 
 ## 1. 用户只需要记住的规则
 

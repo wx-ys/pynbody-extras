@@ -1,6 +1,14 @@
 # FEAT-0077 · 补全披露详情并自动发现符合协议的新工具
 
+> **历史记录。** 本文记录旧版工具发现试验。现行 [ADR-069](../../adr/0069-flat-disclosure.zh-CN.md) 以扁平目录替代原来的行动和主题路由。用法见[随包指南](../../agent/disclosure.zh-CN.md)。
+
 [English](en.md) · [基准](../FEAT-0076/zh-CN.md)
+
+## 结果
+
+试点为上一代目录加入了自动发现与详情检查。
+
+[PR #132](https://github.com/wx-ys/pynbody-extras/pull/132) 于 2026-12-24 合并（`36f0446`）。[验证记录](handoff.md)
 
 ## 范围
 

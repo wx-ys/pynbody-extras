@@ -22,6 +22,8 @@ The user chooses the aperture and specifies the frame. No implicit recentering, 
 
 ## Outcome
 
+[PR #74](https://github.com/wx-ys/pynbody-extras/pull/74) merged on 2026-12-20 (`d84b6ef`). [Verification](handoff.md)
+
 The [examples](../../galaxy_diagnostics.md) combine `RadialTransport`,
 `SpinProfile` and `SelfBinding` in a Pipeline. For branch histories use
 `spin_flips` on a saved `AngMomVec` or integrated spin column.

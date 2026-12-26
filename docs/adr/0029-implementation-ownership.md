@@ -1,6 +1,6 @@
 # ADR-029 · Implementation ownership and dependency checks / 实现归属与依赖检查
 
-2026-12-12 · **Review / 待复核** · [TASK-0004](../work/TASK-0004/en.md)
+2026-12-12 · Implementation merged / 实现已合并 · [PR #62](https://github.com/wx-ys/pynbody-extras/pull/62) · [TASK-0004](../work/TASK-0004/en.md)
 
 This record covers local implementation choices within the existing layers. It grants no approval for changes to the calculator architecture, native code, import order, scientific semantics or durable formats. [Ownership map](../design/architecture.md) · [Evidence](../work/TASK-0004/handoff.md)
 
@@ -41,4 +41,4 @@ This record covers local implementation choices within the existing layers. It g
 
 ## Review boundary / 评审边界
 
-The existing ADRs and [CONTEXT](../../CONTEXT.md) govern production behavior. The [open queue](../work/TASK-0004/zh-CN.md) identifies the changes that require separate decisions. No stored values, calculator keys, table layouts or native algorithms were migrated.
+The existing ADRs and [CONTEXT](../../CONTEXT.md) govern production behavior. The [original audit](../work/TASK-0004/en.md) identified changes for separate decisions. Follow the [current work index](../work/INDEX.md) for outstanding items. No stored values, calculator keys, table layouts or native algorithms were migrated.

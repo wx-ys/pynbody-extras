@@ -1,6 +1,6 @@
 # ADR-024 · Saved members and output discovery
 
-2026-11-20 · [Member storage](../work/FEAT-0020/en.md) · [Frame replay](../work/FEAT-0021/en.md) · [Result discovery](../work/FEAT-0022/en.md) · [Catalogue joins](../work/FEAT-0023/en.md)
+2026-11-20 · [Member storage](https://github.com/wx-ys/pynbody-extras/blob/b06fdefa70d54fbc06ac57bb515a834eb210f6c8/docs/work/FEAT-0020/en.md) · [Frame replay](https://github.com/wx-ys/pynbody-extras/blob/b06fdefa70d54fbc06ac57bb515a834eb210f6c8/docs/work/FEAT-0021/en.md) · [Result discovery](https://github.com/wx-ys/pynbody-extras/blob/b06fdefa70d54fbc06ac57bb515a834eb210f6c8/docs/work/FEAT-0022/en.md) · [Catalogue joins](https://github.com/wx-ys/pynbody-extras/blob/b06fdefa70d54fbc06ac57bb515a834eb210f6c8/docs/work/FEAT-0023/en.md)
 
 A catalogue describes scientific objects and their declared host relationships.
 Several catalogue entries can share one exact particle input. ResultStore

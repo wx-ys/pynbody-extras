@@ -2,6 +2,8 @@
 
 [简体中文](0061-scientific-source-layout.zh-CN.md) · [TASK-0019](../work/TASK-0019/en.md) · [PR #136](https://github.com/wx-ys/pynbody-extras/pull/136)
 
+> **Compatibility update.** [ADR-067](0067-framework-boundaries.md) and [ADR-068](0068-scientific-inputs.md) supersede the requirements below to keep legacy module aliases and readers. Use the [package map](../../pynbodyext/README.md) for current imports and extensions.
+
 ## Decision
 
 Keep the package and calculator orders in [CONTEXT](../../CONTEXT.md). Use subpackages within an existing layer when modules share a computational responsibility. File counts help locate crowded directories but do not set architectural limits. Keep imports explicit and subpackage initializers light.

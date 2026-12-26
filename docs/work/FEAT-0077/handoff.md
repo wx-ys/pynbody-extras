@@ -19,3 +19,9 @@
 - Commands: uv run --no-sync python scripts/refresh_disclosure.py --check, python -m pytest -m "not data and not slow", python -m pytest -m "data or slow", uv run --no-sync python docs/work/FEAT-0077/probes.py. See replay.py for reader selection.
 - Environment: uv-managed CPython 3.11 on Windows with the native extension. No Linux or macOS run. Temporary token meter outside the package dependencies. Scoring covers a single problem set. A bound call does not validate required data or numerical assumptions.
 - Next: review scientific conventions when adding estimators. Existing registration-only definitions remain maintained until public owners declare them.
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #132](https://github.com/wx-ys/pynbody-extras/pull/132) merged on 2026-12-24 at [`36f0446`](https://github.com/wx-ys/pynbody-extras/commit/36f0446e555ac1fa7acdba14e773c1b0fcfb3285).
+- Verification: Checked the merge against the paired acceptance record and the evidence above. [PR #146](https://github.com/wx-ys/pynbody-extras/pull/146) later replaced the route interface.

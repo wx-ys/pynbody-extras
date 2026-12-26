@@ -20,4 +20,10 @@
 ## 范围
 
 不迁移到 Cython，不增加依赖。[ADR-038](../../adr/0038-native-array-ownership.md)
-记录了待人工复核的内存归属规则。修改源数组后需要重建可复用的 Gravity，软化长度也适用。
+记录了内存归属规则。修改源数组后需要重建可复用的 Gravity，软化长度也适用。
+
+## 结果
+
+原生路径借用满足条件的数组，并直接写入 NumPy 引力输出。基准记录了提速和变慢的情形。
+
+[PR #89](https://github.com/wx-ys/pynbody-extras/pull/89) 于 2026-12-21 合并（`039c72d`）。[验证记录](handoff.md)

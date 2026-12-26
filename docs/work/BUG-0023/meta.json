@@ -1,16 +1,16 @@
 {
   "id": "BUG-0023",
   "type": "bug",
-  "status": "review",
+  "status": "done",
   "title_en": "Refresh octree softening bounds and clip extreme SPH support before indexing",
   "title_zh": "刷新八叉树软化上界并在索引前裁剪极端 SPH 支撑范围",
   "owner": "",
   "issue": 0,
   "created": "2026-12-21",
-  "updated": "2026-12-21",
-  "completed": null,
-  "resolution": null,
-  "pr": null,
+  "updated": "2026-12-26",
+  "completed": "2026-12-21",
+  "resolution": "fixed",
+  "pr": 90,
   "related": [
     "FEAT-0049"
   ],

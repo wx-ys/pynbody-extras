@@ -37,3 +37,9 @@
 - The [recipe](../../../examples/README.md) documents the selection and spin
   assumptions. This verification covers one snapshot. Keep camera registration
   explicit for unrelated views. Time series and SPH optimisation remain separate.
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #125](https://github.com/wx-ys/pynbody-extras/pull/125) merged on 2026-12-23 at [`7b327a9`](https://github.com/wx-ys/pynbody-extras/commit/7b327a9ba8b4d927580e23e54e0a35972dbdca29).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

@@ -28,6 +28,7 @@ flowchart TD
     Root["pynbodyext"] --> Log["log"]
     Root -.-> DB["Database"]
     Root -.-> Study["StudyTable"]
+    Root -.-> Disclosure["disclose"]
     DB --> ORM["ORM"]
     DB --> SQL["sql"]
     ORM --> SQL
@@ -45,11 +46,15 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    Filters["filters"] --> API["calculate"]
-    Properties["properties"] --> API
-    Transforms["transforms"] --> API
-    API --> Nodes["Nodes"]
-    API --> Bins["Bins"]
+    Transforms["transforms"] --> API["calculate"]
+    API --> Routes["_routes"]
+    Properties["properties"] --> Routes
+    Filters["filters"] --> Nodes["calculate.nodes"]
+    Extensions["extensions"] --> Nodes
+    Extensions --> Bins["calculate.bins"]
+    Bins --> Assembly["_assembly"]
+    Assembly --> Wiring["_wiring"]
+    Assembly --> Routes
     Bins --> Nodes
     Bins --> Image["imaging.image"]
     Bins --> Volume["imaging.volume"]
@@ -63,8 +68,8 @@ flowchart TD
     Bins --> Gravity["gravity"]
     Nodes --> Runtime["Runtime"]
     Gravity --> Native["_native"]
-    Bins --> Native
-    Properties --> Native
+    Bins --> Kernels["kernels"]
+    Kernels --> Native
 ```
 
 Run the [import scanner](../../tests/import_graph.py) from the repository root
@@ -95,8 +100,7 @@ replay and display. [ADR-032](../adr/0032-flat-packages-and-sql-backends.md)
 moved execution to `calculate/runtime/engine.py` and shared receipt types to
 `database/_receipts.py`, removing two cycles present at `0f48836`.
 
-[TASK-0015](../work/TASK-0015/en.md) separated result traversal from model
-construction. [Queries](../../pynbodyext/calculate/result/query.py) read the
+[Result traversal](../../pynbodyext/calculate/result/query.py) reads the
 supplied graph. The model registers its annotation names for runtime inspection.
 [Value encoding](../../pynbodyext/calculate/result/_encoding.py) supplies both
 stored signatures and labels. A live label uses the calculator class directly.
@@ -110,7 +114,10 @@ at the repository root. The test links open the corresponding pytest modules.
 
 | Change | Source files | First tests |
 | --- | --- | --- |
-| Define a measurement | [filters/filt.py](../../pynbodyext/filters/filt.py), [properties/](../../pynbodyext/properties/), [transforms/](../../pynbodyext/transforms/), [calculate/nodes/pipeline.py](../../pynbodyext/calculate/nodes/pipeline.py) | [calculate_contract](../../tests/test_calculate_contract.py) |
+| Define a particle measurement or reduction | [extensions/properties/](../../pynbodyext/extensions/properties/), [extensions/postprocessors/](../../pynbodyext/extensions/postprocessors/), [public exports](../../pynbodyext/properties/) | [property_providers](../../tests/test_property_providers.py) |
+| Select particles and transform a frame | [filters/filt.py](../../pynbodyext/filters/filt.py), [transforms/](../../pynbodyext/transforms/), [calculate/nodes/pipeline.py](../../pynbodyext/calculate/nodes/pipeline.py) | [calculate_contract](../../tests/test_calculate_contract.py) |
+| Load a family of extensions | [host declarations](../../pynbodyext/_wiring.py), [loader](../../pynbodyext/_assembly.py), [providers](../../pynbodyext/extensions/README.md) | [extension_discovery](../../tests/test_extension_discovery.py), [host_lifecycle](../../tests/test_host_lifecycle.py) |
+| Publish or read the tool catalogue | [release builder](../../scripts/build_disclosure.py), [installed reader](../../pynbodyext/_disclosure.py) | [flat_discovery](../../tests/test_flat_discovery.py), [disclosure](../../tests/test_disclosure.py) |
 | Resolve parameters and dependency scopes | [calculate/params/](../../pynbodyext/calculate/params/), [calculate/nodes/parameter_state.py](../../pynbodyext/calculate/nodes/parameter_state.py), [calculate/nodes/runtime_base.py](../../pynbodyext/calculate/nodes/runtime_base.py) | [calculate_params](../../tests/test_calculate_params.py), [pipeline_branch_scopes](../../tests/test_pipeline_branch_scopes.py) |
 | Register types, encode signatures and reconstruct recipes | [calculate/interfaces.py](../../pynbodyext/calculate/interfaces.py), [calculate/result/signature.py](../../pynbodyext/calculate/result/signature.py), [calculate/nodes/serde.py](../../pynbodyext/calculate/nodes/serde.py), [calculate/nodes/recipes.py](../../pynbodyext/calculate/nodes/recipes.py) | [signature_roundtrip](../../tests/test_signature_roundtrip.py), [readable_keys](../../tests/test_readable_keys.py) |
 | Execute, observe and restore the particle frame | [calculate/runtime/engine.py](../../pynbodyext/calculate/runtime/engine.py), [calculate/runtime/scopes.py](../../pynbodyext/calculate/runtime/scopes.py), [calculate/runtime/transform_scope.py](../../pynbodyext/calculate/runtime/transform_scope.py), [calculate/runtime/selection_observations.py](../../pynbodyext/calculate/runtime/selection_observations.py) | [pipeline_scope_versions](../../tests/test_pipeline_scope_versions.py), [selection_observations](../../tests/test_selection_observations.py) |
@@ -131,7 +138,7 @@ at the repository root. The test links open the corresponding pytest modules.
 
 ### Check the boundary before changing it
 
-- Persistent keys use the full calculator signature hash. Recipe reconstruction requires the signature payload and resolvable types. Keep input identity, particle order digest, version and value encoding separate. [External references](../../pynbodyext/calculate/store/external.py) store a description of the file.
+- Persistent keys use the full calculator signature hash. [Signature payloads](../adr/0064-recipe-snapshots.md) are read-only. Use `signature.as_dict()` for an editable copy. Reconstruction requires a constructible recipe and resolvable types. Keep input identity, particle order digest, version and value encoding separate. [External references](../../pynbodyext/calculate/store/external.py) store a description of the file.
 - [Pipeline scopes](../adr/0022-pipeline-transform-scopes.md) and [selection observations](../adr/0023-selection-observations.md) define when a branch can borrow arrays and how to restore a frame on failure. The [bin guide](../../pynbodyext/calculate/bins/README.md) explains which measurements require live particles.
 - In a caller's transaction, `AnalysisRepository._get_input_in` loads the identity hierarchy. Use `get_input` for detached access to locations. See the [replay and rollback tests](../../tests/test_selection_reads.py).
 - `Catalogues._default` selects a preferred catalogue. Registration and replay share `_keys_match_membership` while retaining separate format checks. A catalogue host, a set of particles and a tree ancestor each have their own identity. Missing timeline points carry reasons and have no calculation cells.
@@ -145,7 +152,13 @@ checks. [Numerical kernels](../../pynbodyext/kernels/README.md) receive values w
 importing a calculator. [Products](../../pynbodyext/products/README.md) handle file layouts.
 [Analysis](../../pynbodyext/analysis/README.md) combines histories and measured values.
 [Properties](../../pynbodyext/properties/README.md) exposes selected names on demand.
-[ADR-067](../adr/0067-framework-boundaries.md) specifies the current import and recipe contract.
+
+The [loader](../../pynbodyext/_assembly.py) discovers six host families on first use.
+Import independent calculators explicitly. [ADR-067](../adr/0067-framework-boundaries.md)
+and [ADR-068](../adr/0068-scientific-inputs.md) describe the current import, input
+and replay rules. The [installed reader](../agent/disclosure.md) uses a separate
+English catalogue built at release time. Registering a provider changes live lookups
+only. See [ADR-069](../adr/0069-flat-disclosure.md).
 
 ## State lifetime
 

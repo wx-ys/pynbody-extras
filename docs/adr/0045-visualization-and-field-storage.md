@@ -1,6 +1,6 @@
 # ADR-045 · Visualization and field storage
 
-Proposed for human review under [FEAT-0056](../work/FEAT-0056/en.md).
+Original proposal / 原提案 · [FEAT-0056](../work/FEAT-0056/en.md) · Implementation merged / 实现已合并 · [PR #98](https://github.com/wx-ys/pynbody-extras/pull/98)
 
 ## Decision
 
@@ -16,4 +16,4 @@ The caller owns a trusted absolute directory. A SHA-256 scan is the default even
 
 ## 中文摘要
 
-新增上层 pynbodyext.viz 入口，复用分箱、观测配方、图像后处理和数据库。底层绘图不依赖上层；SQL 保持可选。科学图与显示量分别计算。静态设置参与配方签名。数据库复用摘要索引，外部 HDF5 使用显式选择和独立版本，普通描述符解码与文件读取分离。待人工评审。
+新增上层 pynbodyext.viz 入口，复用分箱、观测配方、图像后处理和数据库。底层绘图不依赖上层；SQL 保持可选。科学图与显示量分别计算。静态设置参与配方签名。数据库复用摘要索引，外部 HDF5 使用显式选择和独立版本，普通描述符解码与文件读取分离。

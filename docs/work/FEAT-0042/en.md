@@ -20,4 +20,6 @@ Reuse the scientific property, bin and postprocessor contracts. Preserve calcula
 
 ## Outcome
 
+[PR #82](https://github.com/wx-ys/pynbody-extras/pull/82) merged on 2026-12-20 (`6f21ef0`). [Verification](handoff.md)
+
 The [analysis guide](../../observations_and_flows.md) covers eight groups of measurements with nine executable blocks. See the [verification record](handoff.md) for 96 new cases and physical assumptions.

@@ -1,6 +1,6 @@
 # ADR-054 · Weighted measurements and query identity
 
-Proposed for human review under [FEAT-0065](../work/FEAT-0065/en.md).
+Original proposal / 原提案 · [FEAT-0065](../work/FEAT-0065/en.md) · Implementation merged / 实现已合并 · [PR #107](https://github.com/wx-ys/pynbody-extras/pull/107)
 
 Use positive finite weight times the native measure (one observation, a cell-centred kernel contribution, or physical chord length). Exclude missing pairs and zero weights before normalized reductions. Reject negative input weights at public normalized queries, including pairs whose sum vanishes. Preserve signed sums and the historical scalar helpers. Reconstruction can cross zero inside a cell. Restrict its distribution to the positive interval. Minima and maxima take no explicit weight. Use population moments and undefined skewness for a point mass.
 
@@ -14,4 +14,4 @@ The analytic limiter fixture now supplies a zero lower bound on input density. T
 
 ## 中文摘要
 
-公开的归一化统计排除缺测与零权，拒绝负输入权重。保留有符号加总、底层兼容接口和线性重建穿零处的正权区间。默认 SPH 统计按同一组网格中心配对，显式选择上游取样可复现历史对照。对照测试使用相应模式，负输入和零支撑分开测试。粒子查询区分历史插值和经验逆分布，视线继续对连续段积分。显示名与缓存身份分开，归档保留字面字段。仅在批次内复用排序和矩，更新受影响的急切计算签名。待人工评审。
+公开的归一化统计排除缺测与零权，拒绝负输入权重。保留有符号加总、底层兼容接口和线性重建穿零处的正权区间。默认 SPH 统计按同一组网格中心配对，显式选择上游取样可复现历史对照。对照测试使用相应模式，负输入和零支撑分开测试。粒子查询区分历史插值和经验逆分布，视线继续对连续段积分。显示名与缓存身份分开，归档保留字面字段。仅在批次内复用排序和矩，更新受影响的急切计算签名。

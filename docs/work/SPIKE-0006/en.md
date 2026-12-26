@@ -10,6 +10,12 @@ Importing `Bin1D` alone should suffice for profiles, image morphology and batch 
 - `.profile` works with a curve or a set of profiles. `.image` works with a selected 2-D map. The object exposing the operation indicates its input requirements.
 - Pass `sim` first for measured data or last to run a reusable Calculator.
 
+## Outcome
+
+The design led to [ADR-033](../../adr/0033-bin-measurements-and-posts.md) and [FEAT-0044](../FEAT-0044/en.md). The proposal below records the original alternatives.
+
+[PR #84](https://github.com/wx-ys/pynbody-extras/pull/84) merged on 2026-12-20 (`0fd87a8`). [Verification](handoff.md)
+
 ## 1 · First use
 
 Assume a centred, rest-frame, face-on sample containing stars and gas with sound speed `cs`. The four positional arguments remain field, minimum, maximum and bin count.
@@ -157,7 +163,7 @@ r.queries.describe("toomre_q_rw")
 
 **Images.** On a field recipe `mass.image` is an `ImagePlan` producing `ImageData`. Image transforms such as `psf` allow further image operations. `gini`, `m20` and `clumps` produce distinct types with their own consumers. Reuse [image processing](../../../pynbodyext/plot/image/REFERENCE.md) through common low-level functions. `plot.image` works with values and [never imports calculate at runtime](../../../tests/test_image_boundary_contract.py). Adapters in `calculate.bins` lazily import image functions. Keep drawing in `image.display`.
 
-[ImageClumps](../../../pynbodyext/properties/clumps.py) already extends PostprocessorBase. Preserve `source=`, `field=` and projection dictionary support. Extract a shared lower-level segmentation function. `.image.clumps(...)` directly consumes a selected map and returns `labels/count/gini/m20`. Zero marks the background, label i corresponds to row i−1, and threshold units, 4/8 connectivity and minimum size are preserved. Keep `ParticleClumps` at the particle level.
+[ImageClumps](https://github.com/wx-ys/pynbody-extras/blob/0fd87a8f4d2f20f4de7d1bb53e79fe673a1f8771/pynbodyext/properties/clumps.py) already extends PostprocessorBase. Preserve `source=`, `field=` and projection dictionary support. Extract a shared lower-level segmentation function. `.image.clumps(...)` directly consumes a selected map and returns `labels/count/gini/m20`. Zero marks the background, label i corresponds to row i−1, and threshold units, 4/8 connectivity and minimum size are preserved. Keep `ParticleClumps` at the particle level.
 
 **Geometry and masks.** Convert binned fields and matching masks from `(x,y)` to `(row=y,column=x)` once, including square grids. Keep ordinary images in row order. Gradually support replay for smoothing, PSFs, seeded noise, segmentation and adaptive partitioning. Convert physical widths to the respective axis units, then apply `(dy,dx)` pixel scales once. Reject unsupported nonuniform or gapped geometry. Record kernels, normalization, boundary policies, masks and seeds explicitly. `ImageOp` history alone is insufficient.
 
@@ -235,11 +241,11 @@ r[populated(minimum=20)].plot()
 
 | Existing API | Proposed split and invariants |
 | --- | --- |
-| [FourierModes](../../../pynbodyext/properties/bars.py) | A 1-D `rxy` derived group. Keep exact azimuths, positive-mass counts, axis exclusion, complex coefficients, amplitude, phase, orientation and the two optional rates. `pattern_speed=False` never reads velocities. Mode zero has no direction |
-| [ToomreQ](../../../pynbodyext/properties/dynamics.py) | Separate tracer surface density and kinematics from the mass model. Default same-grid Q is one column derived from the tracer and rotation curve. Stars use σR κ/(3.36 G Σ), gas uses mass-weighted RMS sound speed and π. Include central mass in density and exclude undefined radial motion. Keep `ToomreQ(..., rotation_curve=curve)` for external curves. Check physical bounds and frame. Never differentiate across gaps |
+| [FourierModes](https://github.com/wx-ys/pynbody-extras/blob/0fd87a8f4d2f20f4de7d1bb53e79fe673a1f8771/pynbodyext/properties/bars.py) | A 1-D `rxy` derived group. Keep exact azimuths, positive-mass counts, axis exclusion, complex coefficients, amplitude, phase, orientation and the two optional rates. `pattern_speed=False` never reads velocities. Mode zero has no direction |
+| [ToomreQ](https://github.com/wx-ys/pynbody-extras/blob/0fd87a8f4d2f20f4de7d1bb53e79fe673a1f8771/pynbodyext/properties/dynamics.py) | Separate tracer surface density and kinematics from the mass model. Default same-grid Q is one column derived from the tracer and rotation curve. Stars use σR κ/(3.36 G Σ), gas uses mass-weighted RMS sound speed and π. Include central mass in density and exclude undefined radial motion. Keep `ToomreQ(..., rotation_curve=curve)` for external curves. Check physical bounds and frame. Never differentiate across gaps |
 | RotationCurve, VelocityAnisotropy | Strict spherical mass inside each 3-D midpoint includes the interior below the first bin. Midplane gravity uses four signed inward force samples. Preserve distinct definitions of `vcirc` and cumulative `enclosed_mass`. Derive spherical dispersions and β on `r` only |
-| [SpinProfile](../../../pynbodyext/properties/spin.py), [AbundanceProfile](../../../pynbodyext/properties/abundance.py) | Expose binned angular momentum and element budgets. Postprocess known vector angles and abundance gradients. Retrograde fraction still requires individual projections. Keep integrated measurements |
-| [ProjectedKinematics](../../../pynbodyext/properties/kinematics.py), ColumnDensity, GasProjection | Extract reusable weights, velocity moments and projected fields. Postprocess apertures, covering fractions and observations. Mix flux and both velocity moments together under a PSF and preserve cold-stream precision |
+| [SpinProfile](https://github.com/wx-ys/pynbody-extras/blob/0fd87a8f4d2f20f4de7d1bb53e79fe673a1f8771/pynbodyext/properties/spin.py), [AbundanceProfile](https://github.com/wx-ys/pynbody-extras/blob/0fd87a8f4d2f20f4de7d1bb53e79fe673a1f8771/pynbodyext/properties/abundance.py) | Expose binned angular momentum and element budgets. Postprocess known vector angles and abundance gradients. Retrograde fraction still requires individual projections. Keep integrated measurements |
+| [ProjectedKinematics](https://github.com/wx-ys/pynbody-extras/blob/0fd87a8f4d2f20f4de7d1bb53e79fe673a1f8771/pynbodyext/properties/kinematics.py), ColumnDensity, GasProjection | Extract reusable weights, velocity moments and projected fields. Postprocess apertures, covering fractions and observations. Mix flux and both velocity moments together under a PSF and preserve cold-stream precision |
 | EllipsoidProfile, LensingProfile, FreeFallProfile, ParticleDeposit | Preserve specialized particle steps for iterative membership, extra inner mass, global gravity and deposition across cells. Move only operations with complete inputs |
 | ImageClumps, ConditionalDistribution, CoveringFraction | Already postprocessors. Extract common validation first. Preserve lazy access in legacy recipes. Bind the required measurements explicitly for new recipes and keep the additive input requirement for conditional distributions |
 | PPVCube, ChunkedProfile, RadialTransport | Preserve spectral deposition, chunk merging and shell endpoint conventions. Reuse lower-level reductions and geometry first. Postprocess integrated spectra, position–velocity maps and summaries |
@@ -261,7 +267,7 @@ if window.detected:
 ```
 
 
-Reuse the m=2, modulo-π, gap and minimum-ring rules of [bar_structure](../../../pynbodyext/properties/bars.py). The old `BarStructure(source=FourierModes(...))` keeps all fields and defaults. The proposed `profile.bar()` returns `detected=False` on non-detection. It measures morphology by default and names the optional rate `peak_pattern_speed`.
+Reuse the m=2, modulo-π, gap and minimum-ring rules of [bar_structure](https://github.com/wx-ys/pynbody-extras/blob/0fd87a8f4d2f20f4de7d1bb53e79fe673a1f8771/pynbodyext/properties/bars.py). The old `BarStructure(source=FourierModes(...))` keeps all fields and defaults. The proposed `profile.bar()` returns `detected=False` on non-detection. It measures morphology by default and names the optional rate `peak_pattern_speed`.
 
 **Independent Dehnen path.** [Appendix A](https://arxiv.org/pdf/2211.00674#page=7) describes windowed statistics and uncertainty propagation. Appendix B detects bars using A₂. The [0.6.3 reference implementation](https://github.com/WalterDehnen/patternSpeed/blob/b869f301ed93d2d0d09ca479dfb2603584e3ab75/patternSpeed.py#L911-L1116) changed the detector. Use that version as a numerical reference for independent implementation without a pandas runtime dependency.
 

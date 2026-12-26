@@ -25,10 +25,11 @@ The old ProjectionImage rejects live off-axis maps with axes and edges.
 Use existing Cartesian fields. Original Voronoi traversal, animation, GPU
 rendering and calibrated emission models are outside this iteration.
 
-## Result
+## Outcome
+
+[PR #92](https://github.com/wx-ys/pynbody-extras/pull/92) merged on 2026-12-22 (`2e8d2aa`). [Verification](handoff.md)
 
 See the [guide](../../volume_rendering.md) and the [runnable AGORA example](../../../examples/render_volume.py).
 The same measured volume supplies an integral in physical units and a separate RGB display.
 The measured mass check applies to the axis-aligned example with one pixel per cell face.
 The cosmological test also checks a transparent weighted rendering against an independent projection.
-ADR-039 remains proposed for human review.

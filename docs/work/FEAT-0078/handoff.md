@@ -25,3 +25,9 @@
 - The initial sdist-to-wheel test exposed a setuptools path expansion error in a sandbox temporary folder containing braces. Re-ran the full suite in the normal Windows environment. The fast suite passed 7,049 tests with 71 deselected and the complete suite passed 7,120 tests. Each reported 13 warnings. No exclusions were added.
 - Additional check with two independent local Python processes using a pipe-based communicator on the sample gas. At 160 × 120 with multiresolution enabled, alternating rows differed by 5.65 × 10⁻¹⁶ in relative L1. An empty second partition reproduced the image exactly. The worker's filtered RGB8 image stayed within half a quantization step of the local result.
 - Await review. Cluster MPI, an actual SSH connection and non-Windows hosts have not been verified locally.
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #138](https://github.com/wx-ys/pynbody-extras/pull/138) merged on 2026-12-25 at [`aeb507e`](https://github.com/wx-ys/pynbody-extras/commit/aeb507ed8f3898d967c949c68078796fc90443c0).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

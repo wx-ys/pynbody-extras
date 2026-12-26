@@ -13,3 +13,9 @@ from the full 2,696-test run on `ee6ad18`.
 已取消运行中的自动作业，未为验证本次修改额外启动远程任务。
 本地 CI 指标、日志对比、工作项和指南检查共 28 项通过。程序与测试代码
 保持在全量 2,696 项已通过的 `ee6ad18` 版本。
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #74](https://github.com/wx-ys/pynbody-extras/pull/74) merged on 2026-12-20 at [`d84b6ef`](https://github.com/wx-ys/pynbody-extras/commit/d84b6efbf9f5566959a89017a7423c8f6bc7db8c).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

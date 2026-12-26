@@ -5,6 +5,11 @@
 2026-11-09. Final local source after FEAT-0005–FEAT-0012, version **0.0.1**.
 No upload, package-name reservation, commit or version bump occurred.
 
+> **Historical build evidence.** The versions, extras and platform results below describe the November builds.
+> Check [current installation options](../../README.md#installation) and [distribution ownership](../../CONTEXT.md#distribution-ownership-adr-019) for a new environment.
+>
+> **历史构建记录。** 下文的版本、可选依赖和平台结果对应 11 月的构建。新环境请参照[现行安装指南](../../README.zh-CN.md#安装)和[发行包契约](../../CONTEXT.zh-CN.md)。
+
 ## Ownership and version contract
 
 Root distribution `pynbodyext-core` owns every `pynbodyext/**` Python/native/CSS

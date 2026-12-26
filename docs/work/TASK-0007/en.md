@@ -23,6 +23,8 @@ The [decision record](../../adr/0031-replay-and-display-boundaries.md) compares 
 - The image layer aligns typed masks once and fits each named color scale once per draw. Recheck earlier plots that used one-sided named log bounds, named composite color bars, or typed binned masks with generic deconvolution or compositing.
 - Work-item creation, validation and archiving share the same ID rules. Index publication now reads the queue itself and checks it again after replacing the file. Archiving checks for a reopened item before modifying history. Recheck the target branch when integrating concurrent worktrees.
 
-## Review queue
+## Outcome
 
-Review the local core changes together with [TASK-0005](../TASK-0005/en.md). Decide the [runtime import direction](../SPIKE-0004/en.md) and [logical identity layout](../SPIKE-0005/en.md) separately. No execution entry point or parser has moved. [TASK-0006](../TASK-0006/en.md) still needs a matching TNG cutout and independent catalogue reference.
+The import direction proposed in [SPIKE-0004](../SPIKE-0004/en.md) was implemented later. The [identity proposal](../SPIKE-0005/en.md) and [TNG comparison](../TASK-0006/en.md) remain separate.
+
+[PR #64](https://github.com/wx-ys/pynbody-extras/pull/64) merged on 2026-12-16 (`21ae176`). [Verification](handoff.md)

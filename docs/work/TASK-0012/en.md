@@ -29,3 +29,9 @@ handoff commands retain their original format.
 
 See the [guide tests](../../../tests/test_package_guides.py), [comparison tests](../../../tests/test_measurement_benchmarks.py)
 and [handoff](handoff.md).
+
+## Outcome
+
+The [package map](../../../pynbodyext/README.md) links to paired guides, implementation owners and focused tests.
+
+[PR #91](https://github.com/wx-ys/pynbody-extras/pull/91) merged on 2026-12-21 (`a39852d`). [Verification](handoff.md)

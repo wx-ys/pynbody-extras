@@ -161,3 +161,9 @@ tracemalloc 的峰值统计不包含未跟踪的 C++ 分配。另用进程峰值
 一致。单独分位数查询提速，但含建表的完整查询变慢。宽谱线 PPV 和单线程投影的内存下降，
 耗时也有回退。保留求解器、树和数值回退所需的存储。完整测试中有两项打包测试被缓存
 锁阻止，重新运行安装测试后，累计 4,178 项通过。旧扩展可能被缓存，更新后请重新编译。
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #89](https://github.com/wx-ys/pynbody-extras/pull/89) merged on 2026-12-21 at [`039c72d`](https://github.com/wx-ys/pynbody-extras/commit/039c72d043d43916643921655c90ed39bf0fe36c).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

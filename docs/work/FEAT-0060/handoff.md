@@ -58,3 +58,7 @@ Windows full suite passed 4,855 tests in 317.73 s. The fast suite passed 4,785 w
 ## 2026-12-22 — Merge
 
 Merged [#102](https://github.com/wx-ys/pynbody-extras/pull/102) as `3ecc7e36a227433bbdd8c783c4905095399e0017`. [FEAT-0061](../FEAT-0061/en.md) continues work on geometry reuse and blockwise output.
+
+## 2026-12-26 · Historical links
+
+- Files: [`pynbodyext/plot/volume/_dtfe.py`](https://github.com/wx-ys/pynbody-extras/blob/3ecc7e36a227433bbdd8c783c4905095399e0017/pynbodyext/plot/volume/_dtfe.py)

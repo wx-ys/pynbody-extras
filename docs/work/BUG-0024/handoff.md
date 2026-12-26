@@ -36,3 +36,9 @@
 - Files: `cpp/measurements/voronoi.cpp`, `tests/test_gravity_views.py`,
   `tests/test_viz_sibson_native.py`
 - Env: uv workspace, Python 3.11, MSVC and MinGW GCC 14.1
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #134](https://github.com/wx-ys/pynbody-extras/pull/134) merged on 2026-12-24 at [`d43a4b8`](https://github.com/wx-ys/pynbody-extras/commit/d43a4b814db455d5c3ef3207f84411baced361a1).
+- Verification: Checked the merge against the paired acceptance record and the evidence above. See the [compatibility run](https://github.com/wx-ys/pynbody-extras/actions/runs/51543464376).

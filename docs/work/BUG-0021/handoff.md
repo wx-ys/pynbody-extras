@@ -35,3 +35,9 @@ A separate check used 600 rotated tensors across six precision and scale combina
 Windows, Python 3.11.15, pynbody 2.8.0. The focused run passed 46 tests. The fast run passed 2435 tests with seven optional pandas skips and 12 deselections. With pandas enabled, all 2454 tests passed in 252.40 seconds. One existing ParamSum empty-selection warning remains. Version, lock, Ruff lint, mypy across 156 modules and documentation checks passed.
 
 Windows 环境下，专项测试通过 46 项。快速测试通过 2435 项，跳过 7 项可选 pandas 测试，排除 12 项。启用 pandas 后全量通过 2454 项，用时 252.40 秒，保留一条已有的 ParamSum 空选区警告。版本、依赖锁、Ruff 静态检查、156 个模块的 mypy 和文档检查均通过。
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #67](https://github.com/wx-ys/pynbody-extras/pull/67) merged on 2026-12-17 at [`66e8529`](https://github.com/wx-ys/pynbody-extras/commit/66e8529a2f2a958f59faba7a837b1c308a9a6263).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

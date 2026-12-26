@@ -2,6 +2,8 @@
 
 [English](0065-host-extensions.md) · [TASK-0023](../work/TASK-0023/zh-CN.md)
 
+> **后续变更。** [ADR-067](0067-framework-boundaries.zh-CN.md) 和 [ADR-068](0068-scientific-inputs.zh-CN.md) 已取代下文关于保留旧模块别名和历史读取入口的要求。现行导入和扩展方式见[包导航](../../pynbodyext/README.zh-CN.md)。
+
 ## 决策与评审
 
 维护者评审备选架构并选择方案 B，P0–P7 按扩展类别首次加载。保持公开入口、数值定义、签名、已注册类型标识和历史导入路径。此决策扩展 [ADR-033](0033-bin-measurements-and-posts.md) 和 [ADR-061](0061-scientific-source-layout.zh-CN.md)。科学领域不参与加载或配方身份。

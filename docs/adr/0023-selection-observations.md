@@ -1,6 +1,6 @@
 # ADR-023 · Observe consumed particle selections and measurement frames
 
-2026-11-20 · Phase 2 contract · [FEAT-0019](../work/FEAT-0019/en.md)
+2026-11-20 · Phase 2 contract · [FEAT-0019](https://github.com/wx-ys/pynbody-extras/blob/b06fdefa70d54fbc06ac57bb515a834eb210f6c8/docs/work/FEAT-0019/en.md)
 
 A full Calculator run on an addressable particle input returns detached
 `Result.selection_observations`. The same execution records these facts for

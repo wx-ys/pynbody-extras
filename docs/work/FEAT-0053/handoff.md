@@ -66,3 +66,9 @@ The zero-dust check reproduced the clear frame. For AGORA at 128 × 80, increasi
 ### Final checks
 
 192 volume and layering checks and 28 documentation and package-guide checks passed. The fast suite passed 4,362 tests with 62 deselected. The full suite passed 4,424 tests in 311.85 seconds. Both suites used two OpenMP threads and one MKL and OpenBLAS thread, with 10 existing warnings about SQLite WAL and empty selections. The standalone gravity executable passed. Ruff, mypy (275 files and the separate typing contract), distribution versions, offline lock and bilingual work index checks passed.
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #95](https://github.com/wx-ys/pynbody-extras/pull/95) merged on 2026-12-22 at [`37b2e3e`](https://github.com/wx-ys/pynbody-extras/commit/37b2e3ee39725abf594ce40d34fd5bb2b8247fb4).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

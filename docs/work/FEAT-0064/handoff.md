@@ -32,3 +32,9 @@
 
 - The final unfiltered pytest run passed 5,100 cases with 10 existing warnings from SQLite WAL and an empty snapshot. The standalone native suite, Ruff, both mypy configurations, bilingual guide examples, work index, package metadata and lock checks passed.
 - Review the two commits separately for the audit fixes and for the shared query feature.
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #105](https://github.com/wx-ys/pynbody-extras/pull/105) merged on 2026-12-23 at [`7210a8f`](https://github.com/wx-ys/pynbody-extras/commit/7210a8f020deb9021e4098f3bb4f4bceb55cf697).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

@@ -23,3 +23,9 @@ Database creates the repository and tracked store with initialization disabled, 
 ## Measurement
 
 Use elapsed seconds from the pytest summary and the first and last logged timestamps for job time. Queue time is excluded. Compare the same event types separately and record changes in test counts. Treat hosted runner times as observations with machine-to-machine variation.
+
+## Outcome
+
+SQLite setup costs and platform timings are recorded in the PR and the [compatibility run](https://github.com/wx-ys/pynbody-extras/actions/runs/49850401519).
+
+[PR #68](https://github.com/wx-ys/pynbody-extras/pull/68) merged on 2026-12-17 (`1d6d179`). [Verification](handoff.md)

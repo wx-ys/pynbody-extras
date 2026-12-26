@@ -23,4 +23,6 @@
 
 ## 结果
 
+[PR #95](https://github.com/wx-ys/pynbody-extras/pull/95) 于 2026-12-22 合并（`37b2e3e`）。[验证记录](handoff.md)
+
 [指南](../../conservative_starlight.zh-CN.md)和[示例](../../../examples/render_stellar_dust.py)涵盖质量与光度计算。[验证记录](handoff.md)区分了三维积分与有限探测器采样，并列出恒星族表的适用范围。

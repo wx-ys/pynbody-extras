@@ -24,3 +24,9 @@
 - Ruff lint, changed-file formatting, mypy on 214 source files, version and lock checks, work index validation and seven executable blocks per language passed. No hosted workflow was requested.
 
 Windows 本地沿用项目环境和原生模块，快速测试通过 3,572 项，按标记排除 38 项。全量测试通过 3,610 项，无跳过。10 条已有警告涉及 SQLite WAL 和空粒子选区。Ruff、格式、214 个源文件的类型检查、发行版本、依赖锁、工作项索引及每种语言的七段示例均通过。未请求远程工作流。
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #81](https://github.com/wx-ys/pynbody-extras/pull/81) merged on 2026-12-20 at [`32ee8de`](https://github.com/wx-ys/pynbody-extras/commit/32ee8de5064bc577e0cc48069189b619f07b2fb6).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

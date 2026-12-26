@@ -23,3 +23,9 @@
 - Environment: uv-managed Python 3.11.15, Windows, native extension, SQLite, Agg, two OpenMP threads, workspace uv cache. Linux, macOS and live PostgreSQL were outside this verification. A catalogue describes shipped defaults. User plugins and later changes require independent checks.
 - Verification: the unfiltered rerun passed 5,851 cases in 490.46 s. The fast rerun passed 5,781 cases with 70 deselected in 389.04 s. Both reported 11 existing SQLite WAL warnings and one empty-selection warning. During those runs a separate review reproduced a cross-branch match on a shared method and invalid page sizes. Restricted qualified member search to receivers under the selected branch and rejected non-integer offsets and page sizes. After those fixes all 108 focused checks passed, including the added branch regression. Rebuilt both wheels and the sdist, repeated the isolated section comparison and confirmed that `measure/gas` excludes `DehnenBar.run` while `measure/dynamics` finds `FourierModes.run`.
 - Next: review the read-only public contract and bilingual task definitions before expanding curated input matrices to other scientific topics.
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #132](https://github.com/wx-ys/pynbody-extras/pull/132) merged on 2026-12-24 at [`36f0446`](https://github.com/wx-ys/pynbody-extras/commit/36f0446e555ac1fa7acdba14e773c1b0fcfb3285).
+- Verification: Checked the merge against the paired acceptance record and the evidence above. [PR #146](https://github.com/wx-ys/pynbody-extras/pull/146) later replaced the route interface.

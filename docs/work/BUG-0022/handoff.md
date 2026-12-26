@@ -38,3 +38,9 @@ Review eager recipe versioning and SPH memory cost before merging.
 Windows 本机未安装 Make，按上列等价命令运行。快速测试通过 2,577 项，排除 12 项。
 全量测试通过 2,589 项，耗时 241.20 秒。9 条 SQLite WAL 版本警告与 1 条空选区警告。
 本地 SQL 测试使用 SQLite。请评审预计算配方版本和 SPH 额外内存成本。
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #73](https://github.com/wx-ys/pynbody-extras/pull/73) merged on 2026-12-20 at [`6087a71`](https://github.com/wx-ys/pynbody-extras/commit/6087a71b09775bf136cd8010e936739794d19d2b).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

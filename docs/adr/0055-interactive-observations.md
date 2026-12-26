@@ -1,6 +1,6 @@
 # ADR-055 · Interactive observations
 
-Proposed for human review under [FEAT-0066](../work/FEAT-0066/en.md).
+Original proposal / 原提案 · [FEAT-0066](../work/FEAT-0066/en.md) · Implementation merged / 实现已合并 · [PR #115](https://github.com/wx-ys/pynbody-extras/pull/115)
 
 Keep a single observation path. Bind vector declarations to the immutable View, retaining the old encoding when absent. Apply the camera basis before sample statistics. Use per-ray directions for radial lenses. Reject unsupported reconstructions. Preserve the scientific weighting and finite support rules of ADR-054. Share geometric neighbourhoods for compatible SPH requests within a slab while retaining field-specific missingness. Keep the existing upstream sampler separate.
 
@@ -14,4 +14,4 @@ Trace threshold surfaces on the measured field. Select the near entry of the fir
 
 阈值表面取首个达到阈值的有限常值段入口。未命中与零深度分开，拒绝不支持的梯度场。光照只用于显示。
 
-沿用现有观测、分箱与持久化契约，按光线投影矢量后再做统计。无矢量声明时保持旧配方编码。SPH 在单个薄层中共享几何，各字段独立处理缺测。交互状态留在 viz，区分视角与样式变化，预览和设备数据不进入科学结果。联动要求共用参考系。回放记录配置和明确的输入标识，操作时间独立于模拟时间。两种发行包增加可选 gpu 扩展，保留无设备的 NumPy 路径。待人工评审。
+沿用现有观测、分箱与持久化契约，按光线投影矢量后再做统计。无矢量声明时保持旧配方编码。SPH 在单个薄层中共享几何，各字段独立处理缺测。交互状态留在 viz，区分视角与样式变化，预览和设备数据不进入科学结果。联动要求共用参考系。回放记录配置和明确的输入标识，操作时间独立于模拟时间。两种发行包增加可选 gpu 扩展，保留无设备的 NumPy 路径。

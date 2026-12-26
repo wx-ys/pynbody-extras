@@ -91,3 +91,9 @@ PPV 使用 Gadget 快照。两种线宽的全部通道、单位、网格峰值�
 逐元素相等。热展宽对照也通过，温度沿用 pynbody 对电离状态的近似处理。
 大背景上的微小方差与正负项强抵消会按原有 NumPy 顺序重算相应射线。
 保留逐段记录、自适应网格和无扩展回退路径。架构决定待人工复核。
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #86](https://github.com/wx-ys/pynbody-extras/pull/86) merged on 2026-12-20 at [`127a3ad`](https://github.com/wx-ys/pynbody-extras/commit/127a3adff9d00f310e5a8695547eb0c7822501b1).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

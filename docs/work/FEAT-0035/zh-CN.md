@@ -16,6 +16,8 @@
 
 ## 结果
 
+[PR #75](https://github.com/wx-ys/pynbody-extras/pull/75) 于 2026-12-20 合并（`e267b4d`）。[验证记录](handoff.md)
+
 [使用指南](../../gas_and_histories.zh-CN.md) 组合了 `CGMProfile`、`RadialTransport` 与
 `GasProjection`，并演示了 `ParticleSample`、`particle_trajectories`、
 `threshold_crossings` 和 `merger_changes`。[验证记录](handoff.md) 说明了受控输入、限制和本地测试结果。

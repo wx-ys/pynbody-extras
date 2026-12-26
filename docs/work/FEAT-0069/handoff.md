@@ -33,3 +33,9 @@
   reference byte for byte. Checked panel and bar alignment, camera registration
   and reuse of measured pixels without tracing rays. All 20 Python blocks
   across the paired panel and plot guides executed under Agg.
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #121](https://github.com/wx-ys/pynbody-extras/pull/121) merged on 2026-12-23 at [`13c7c8a`](https://github.com/wx-ys/pynbody-extras/commit/13c7c8a13eb37cc5bab234676a879907e97851e7).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

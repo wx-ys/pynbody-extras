@@ -93,3 +93,9 @@ energy and photon luminosities within 3e-16 relative difference.
 格式、190 个源文件的类型检查、版本、锁文件和文档检查均通过。另用 131 个合成
 气体样本、48 个能道和 0.57 的红移核对软硬能段能量与光子光度，逐通道计算的
 相对差异小于 3e-16。
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #78](https://github.com/wx-ys/pynbody-extras/pull/78) merged on 2026-12-20 at [`90c3031`](https://github.com/wx-ys/pynbody-extras/commit/90c3031e26d936b12a6e57bc026a2f36caf973f7).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

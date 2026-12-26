@@ -1,16 +1,16 @@
 {
   "id": "TASK-0016",
   "type": "task",
-  "status": "review",
+  "status": "done",
   "title_en": "Audit public APIs and pilot progressive disclosure for stellar bars",
   "title_zh": "审计公开 API 并以恒星棒分析试点渐进式披露",
   "owner": "",
   "issue": 0,
   "created": "2026-12-23",
-  "updated": "2026-12-23",
-  "completed": null,
-  "resolution": null,
-  "pr": null,
+  "updated": "2026-12-26",
+  "completed": "2026-12-24",
+  "resolution": "implemented",
+  "pr": 132,
   "related": [
     "TASK-0012",
     "TASK-0015"

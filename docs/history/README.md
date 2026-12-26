@@ -4,9 +4,10 @@
 
 [Open work](../work/INDEX.md) · [November 2026](2026-11.md) · [October 2026](2026-10.md)
 
-This directory is the permanent, compact ledger of completed work items. It
-keeps `docs/work/` small without losing the decisions, acceptance criteria, or
-handoff notes: those stay in the commit that last contained the full item.
+If an ID is missing from the open queue, look in [retained work](../work/) first.
+Recently completed items stay there until the next release or for 30 days.
+For older items, open the month of completion and follow **Details** to find both
+specifications and the handoff in Git.
 
 ## Layout
 
@@ -28,14 +29,17 @@ item. Do not create a yearly file.
 - `Commit` points at the last commit that still contains
   `docs/work/<ID>/`.
 - `Details` points at the work-item directory in that same commit.
-- `PR` points at the pull request that completed the item.
+- `PR` links to the recorded pull request or, when only an issue is recorded, to that issue. A dash means neither was recorded.
 
 The deletion commit must not be used as the `Commit` link: the work item no
 longer exists there.
 
 ## Archiving
 
-The item must already be committed with `status: done` and a `completed` date:
+Check the [retention period](../README.md#completing-and-archiving) before running the command.
+The script checks the committed `done` record and its `completed` date. It does not calculate the
+30-day interval or look up releases. Check for incoming links before removing the local directory.
+For a historical citation, link to the file at the commit in the ledger.
 
 ```bash
 make archive-item ID=BUG-0001

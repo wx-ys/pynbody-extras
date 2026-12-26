@@ -28,3 +28,9 @@ grid because two intermediate products used the platform long type.
 
 The correction applies to the native tree setter and the SPH pair builder.
 A reusable Python Gravity still represents the source data it owns.
+
+## Outcome
+
+Octree updates refresh softening bounds. The SPH path clips extreme support before converting to indices.
+
+[PR #90](https://github.com/wx-ys/pynbody-extras/pull/90) merged on 2026-12-21 (`61a7cbe`). [Verification](handoff.md)

@@ -55,7 +55,7 @@ VolumeSequence 时，用 JointScene 绑定恒星。规则网格 VolumeData 同�
 
 局部拟合和像素中心采样都无法保证原有单元质量守恒。应分别检查分片常数图、像素分辨率和参考点。
 在 A1 的对照中，仅限制局部极值时，致密气体会过度影响相邻的稀薄单元。
-限幅后的剩余差异见[数值验证](work/FEAT-0052/handoff.md)。
+限幅后的剩余差异见[数值验证](https://github.com/wx-ys/pynbody-extras/blob/b06fdefa70d54fbc06ac57bb515a834eb210f6c8/docs/work/FEAT-0052/handoff.md)。
 对于有限域或周期网格，可使用[守恒重建](conservative_starlight.zh-CN.md)，将斜率锚定在实测体积
 质心以保留各单元积分。该指南还介绍了恒星族合成与三波段消光。
 

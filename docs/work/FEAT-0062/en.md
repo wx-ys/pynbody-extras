@@ -17,3 +17,9 @@ Turn repeated steps in a zoom snapshot analysis into reusable measurements and d
 ## Verification
 
 Run analytical and malformed-input tests, compare direct and shared observations, trace actual HDF5 selections, exercise the public APIs on a split zoom snapshot and run the repository checks. Use synthetic fixtures in CI.
+
+## Outcome
+
+[AREPO input](../../arepo.md) and [observation panels](../../observation_panels.md) document the region and figure workflows.
+
+[PR #104](https://github.com/wx-ys/pynbody-extras/pull/104) merged on 2026-12-23 (`a3c5468`). [Verification](handoff.md)

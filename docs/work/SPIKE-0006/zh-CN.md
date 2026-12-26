@@ -10,6 +10,12 @@
 - `.profile` 处理曲线或一组剖面，`.image` 处理选定的二维图。要看一个操作需要哪些输入，就看它放在哪个对象上。
 - 传入 `sim` 的位置决定什么时候算。先传得到实测值，最后传就把整个过程变成可复用的 Calculator。
 
+## 结果
+
+这份设计形成了 [ADR-033](../../adr/0033-bin-measurements-and-posts.md) 和 [FEAT-0044](../FEAT-0044/zh-CN.md)。下文保留当时的备选方案。
+
+[PR #84](https://github.com/wx-ys/pynbody-extras/pull/84) 于 2026-12-20 合并（`0fd87a8`）。[验证记录](handoff.md)
+
 ## 1 · 首次使用
 
 假设 `sim` 已居中、扣除系统速度并对齐盘面，同时含恒星与气体，气体有声速 `cs`。分箱的四个位置参数仍是字段、下界、上界、箱数。
@@ -157,7 +163,7 @@ r.queries.describe("toomre_q_rw")
 
 **二维。** `mass.image` 在选列配方上是能产出 `ImageData` 的 `ImagePlan`。`psf` 等图像到图像的操作仍可串接。`gini`、`m20`、`clumps` 返回各自类型，后续只能接收该类型的操作。新入口封装已有 [图像处理](../../../pynbodyext/plot/image/REFERENCE.md)。交互方法和绑定方法使用同一组低层纯函数。`plot.image` 仅处理值，[不在运行时导入 calculate](../../../tests/test_image_boundary_contract.py)。`calculate.bins` 里的适配器按需导入图像函数，显示始终留在 `image.display`。
 
-[ImageClumps](../../../pynbodyext/properties/clumps.py) 已经是 PostprocessorBase。保留旧 `source=`、`field=` 和投影字典适配，在下层共享纯分割函数，`.image.clumps(...)` 直接使用选好的图。结果包含 `labels/count/gini/m20`，背景标签 0，标签 i 对应表的第 i−1 行，保留阈值单位、4/8 邻接和最小像素数。`ParticleClumps` 仍在粒子层。
+[ImageClumps](https://github.com/wx-ys/pynbody-extras/blob/0fd87a8f4d2f20f4de7d1bb53e79fe673a1f8771/pynbodyext/properties/clumps.py) 已经是 PostprocessorBase。保留旧 `source=`、`field=` 和投影字典适配，在下层共享纯分割函数，`.image.clumps(...)` 直接使用选好的图。结果包含 `labels/count/gini/m20`，背景标签 0，标签 i 对应表的第 i−1 行，保留阈值单位、4/8 邻接和最小像素数。`ParticleClumps` 仍在粒子层。
 
 **几何和掩码。** 分箱标量列和同网格掩码从 `(x,y)` 转到 `(row=y,column=x)` 一次，方形图也一样。普通图像保持行列顺序。平滑、PSF、固定种子噪声、分割和自适应分区逐个加入可回放清单。核宽先换成两轴单位，再按 `(dy,dx)` 换算一次。遇到物理核不支持的非等距网格或断带应拒绝。核、归一化、边界策略、掩码和随机种子都进入配方，不能仅靠 `ImageOp` 历史反推。
 
@@ -235,11 +241,11 @@ r[populated(minimum=20)].plot()
 
 | 现有入口 | 拆分建议及必须保留的语义 |
 | --- | --- |
-| [FourierModes](../../../pynbodyext/properties/bars.py) | `rxy` 一维派生组，保留精确粒子角、正质量计数、排除轴心、复系数、振幅、相位、物理角和可选的两种速率。`pattern_speed=False` 不读取速度，`m=0` 方向未定义 |
-| [ToomreQ](../../../pynbodyext/properties/dynamics.py) | 分开测示踪族的面密度、运动学和引力源的旋转曲线。同网格默认 Q 是依赖示踪和旋转曲线的单列派生量。恒星用 σR κ/(3.36 G Σ)，气体用声速质量加权 RMS 和 π。轴心计入面密度，排除无定义的径向运动。外部曲线保留 `ToomreQ(..., rotation_curve=curve)`，校验物理上下界、参考系，κ 求导不跨断带 |
+| [FourierModes](https://github.com/wx-ys/pynbody-extras/blob/0fd87a8f4d2f20f4de7d1bb53e79fe673a1f8771/pynbodyext/properties/bars.py) | `rxy` 一维派生组，保留精确粒子角、正质量计数、排除轴心、复系数、振幅、相位、物理角和可选的两种速率。`pattern_speed=False` 不读取速度，`m=0` 方向未定义 |
+| [ToomreQ](https://github.com/wx-ys/pynbody-extras/blob/0fd87a8f4d2f20f4de7d1bb53e79fe673a1f8771/pynbodyext/properties/dynamics.py) | 分开测示踪族的面密度、运动学和引力源的旋转曲线。同网格默认 Q 是依赖示踪和旋转曲线的单列派生量。恒星用 σR κ/(3.36 G Σ)，气体用声速质量加权 RMS 和 π。轴心计入面密度，排除无定义的径向运动。外部曲线保留 `ToomreQ(..., rotation_curve=curve)`，校验物理上下界、参考系，κ 求导不跨断带 |
 | RotationCurve、VelocityAnisotropy | 全选区球质量严格取三维中心半径以内，含首箱内侧未入箱质量。中面法用四个方向的有符号径向力。`vcirc` 的力模和 `enclosed_mass` 的逐箱累积均不可代换。球坐标弥散和 β 只在 `r` 上派生 |
-| [SpinProfile](../../../pynbodyext/properties/spin.py)、[AbundanceProfile](../../../pynbodyext/properties/abundance.py) | 分箱分支输出角动量向量、元素预算等字段。已知向量间夹角和丰度梯度可后处理。逆行质量分数仍需逐粒子投影。无分箱的积分入口保留 |
-| [ProjectedKinematics](../../../pynbodyext/properties/kinematics.py)、ColumnDensity、GasProjection | 提取网格上的可复用权重、速度矩和投影列。孔径汇总、覆盖率与观测操作放后处理。PSF 联合混合权重和速度分布的前两阶矩，保留低弥散精度 |
+| [SpinProfile](https://github.com/wx-ys/pynbody-extras/blob/0fd87a8f4d2f20f4de7d1bb53e79fe673a1f8771/pynbodyext/properties/spin.py)、[AbundanceProfile](https://github.com/wx-ys/pynbody-extras/blob/0fd87a8f4d2f20f4de7d1bb53e79fe673a1f8771/pynbodyext/properties/abundance.py) | 分箱分支输出角动量向量、元素预算等字段。已知向量间夹角和丰度梯度可后处理。逆行质量分数仍需逐粒子投影。无分箱的积分入口保留 |
+| [ProjectedKinematics](https://github.com/wx-ys/pynbody-extras/blob/0fd87a8f4d2f20f4de7d1bb53e79fe673a1f8771/pynbodyext/properties/kinematics.py)、ColumnDensity、GasProjection | 提取网格上的可复用权重、速度矩和投影列。孔径汇总、覆盖率与观测操作放后处理。PSF 联合混合权重和速度分布的前两阶矩，保留低弥散精度 |
 | EllipsoidProfile、LensingProfile、FreeFallProfile、ParticleDeposit | 迭代重选成员、内侧额外质量、全局引力、跨单元沉积保留专门的粒子步骤。只有输入完整的部分才转为派生或后处理 |
 | ImageClumps、ConditionalDistribution、CoveringFraction | 已是后处理器。先提取共享的输入检查。仍允许惰性字段的旧配方保留原行为。新配方通过预计算或显式适配绑定所需字段，条件分布继续限定可加总的量 |
 | PPVCube、ChunkedProfile、RadialTransport | 谱线沉积、分块归并及壳层端点有独立约定。先复用底层归约和几何，光谱折叠、位置速度图、汇总等消费已测产品 |
@@ -261,7 +267,7 @@ if window.detected:
 ```
 
 
-峰值环路径复用 [bar_structure](../../../pynbodyext/properties/bars.py) 的 m=2、模 π 方位差、断带及最少环数判据。原 `BarStructure(source=FourierModes(...))` 的字段和默认值不变。新 `profile.bar()` 在未检出时返回 `detected=False`。默认只检形态，开启速度时明确输出 `peak_pattern_speed`。
+峰值环路径复用 [bar_structure](https://github.com/wx-ys/pynbody-extras/blob/0fd87a8f4d2f20f4de7d1bb53e79fe673a1f8771/pynbodyext/properties/bars.py) 的 m=2、模 π 方位差、断带及最少环数判据。原 `BarStructure(source=FourierModes(...))` 的字段和默认值不变。新 `profile.bar()` 在未检出时返回 `detected=False`。默认只检形态，开启速度时明确输出 `peak_pattern_speed`。
 
 **另建 Dehnen 路径。** [论文附录 A](https://arxiv.org/pdf/2211.00674#page=7)给出加窗统计和误差传播，附录 B 按 A₂ 识别棒区。[参考实现 0.6.3](https://github.com/WalterDehnen/patternSpeed/blob/b869f301ed93d2d0d09ca479dfb2603584e3ab75/patternSpeed.py#L911-L1116) 已改变识别规则。以该实现为数值对照，独立实现，不增加 pandas 运行时依赖。
 

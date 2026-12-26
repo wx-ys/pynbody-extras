@@ -20,7 +20,9 @@
 检查正交配准、不兼容坐标系、无追踪重画、单位换算、按组归一化、插件注册、数值一致性和存储重开。
 运行仓库检查与全量测试。见[交接记录](handoff.md)。
 
-## 迁移结果
+## 结果
+
+[PR #119](https://github.com/wx-ys/pynbody-extras/pull/119) 于 2026-12-23 合并（`bdb3692`）。[验证记录](handoff.md)
 
 - [数值成像](../../../pynbodyext/imaging/README.zh-CN.md)负责数组及体渲染。
   `calculate.bins` 保留分箱、直接 SPH、请求、计算依赖与实测记录。

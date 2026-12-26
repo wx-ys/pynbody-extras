@@ -82,3 +82,9 @@ pynbody 的独立树，保持周期位移和半开分箱。椭球拟合仍使用
 另用真实 Gadget 恒星样本对照有无本地扩展的结果，速度矩最大相对差小于
 7.3e-15，其余对照数组一致。更新工作项索引后，最终版本在 Windows 上全量通过
 4,044 项测试，独立 core 安装和原生引力测试通过。尚未验证 Linux 和 macOS。
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #85](https://github.com/wx-ys/pynbody-extras/pull/85) merged on 2026-12-20 at [`1f677a5`](https://github.com/wx-ys/pynbody-extras/commit/1f677a57e28ae36c4e0dad809fb0e4276affd3aa).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

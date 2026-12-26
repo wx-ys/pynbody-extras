@@ -48,7 +48,7 @@ cold = stream.preview(cam, cuts={"temp": (1e3, 1e5)})
 assert cold[..., 0].max() == 0 and cold[..., 2].max() > 0
 ```
 
-磁盘数据可以在工厂函数内通过 [iter_hdf5_particles](../pynbodyext/extensions/properties/particle_chunks.py) 读取。将数据集名称映射为 pos、mass 和配色需要的字段。用 [iter_arepo_particles](../pynbodyext/products/arepo.py) 时，需重命名返回的原始列，并逐粒子提供适用的平滑长。保留中心在画幅之外、核能伸进画面的粒子。读取时若按中心裁剪，可能丢失这些粒子。输入内存随块大小变化，完整探测器与归约缓冲仍需驻留内存。
+磁盘数据可以在工厂函数内通过 [iter_hdf5_particles](../pynbodyext/products/particle_chunks.py) 读取。将数据集名称映射为 pos、mass 和配色需要的字段。用 [iter_arepo_particles](../pynbodyext/products/arepo.py) 时，需重命名返回的原始列，并逐粒子提供适用的平滑长。保留中心在画幅之外、核能伸进画面的粒子。读取时若按中心裁剪，可能丢失这些粒子。输入内存随块大小变化，完整探测器与归约缓冲仍需驻留内存。
 
 已有 MPI 通信器的程序可在所有进程上调用 `stream.linear(cam, comm=comm)`。按行或文件划分输入，每行只分给一个进程。无任务的进程也要以空迭代器参与调用。各进程使用相同图层配置、单位刻度、筛选条件与相机。先通过小型 `allgather` 汇报本地错误并核对设置，再以 float64 数组执行 `Allreduce` 求和。每个进程都收到完整结果。`preview(..., comm=comm)` 在合图后于各进程本地统一曝光。仅适用于可加信号。库不会启动 MPI 或分发输入文件，请在目标集群核验通信配置。
 

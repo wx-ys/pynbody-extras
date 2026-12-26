@@ -14,3 +14,9 @@
 - 勾选 `journal_compare` 可在三个系统上分别运行带真实数据的 DELETE 和 WAL 全量对比。
 
 工作流无需 PR 上下文。两种对比都保留常规测试矩阵。
+
+## 结果
+
+[兼容性工作流](../../../.github/workflows/compatibility.yml)改为手动触发。
+
+[PR #74](https://github.com/wx-ys/pynbody-extras/pull/74) 于 2026-12-20 合并（`d84b6ef`）。[验证记录](handoff.md)

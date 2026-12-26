@@ -18,3 +18,9 @@
 - First failures included nine missing search behaviours, six missing result or example contracts, seven incompatible section or selector calls and five Chinese retrieval or cooling prerequisites. Added `tests/test_discovery_search.py`, `tests/test_discovery_outputs.py` and `tests/test_discovery_reports.py`. In `probes.py` the two measurement implementations and both postprocessors ran on synthetic fixtures. The B postprocessor was renamed to coexist with A.
 - Windows CPython 3.11.15, uv environment. B passed 6,550 fast tests with 70 deselected and 6,620 unfiltered tests. C passed 6,627 unfiltered tests. The suites reported 13 warnings for the local SQLite WAL version, an empty selection and an upstream angular momentum deprecation. The final label, gas example and five new test cases were checked separately in a 305-test focused run. Linux and macOS were not tested.
 - Offline `uv build`, the paired installation check, the seven scientific workflows and all 225 property exports passed. With site packages disabled, all 13,513 section and language combinations round-tripped over 16,278 pages. All 305 paths resolved their API signatures and passed individual checks for missing inputs and failed prerequisites. Both B and C replayed without API errors. The full scientific validity of arbitrary data and unseen problem formulations remains for users to verify.
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #132](https://github.com/wx-ys/pynbody-extras/pull/132) merged on 2026-12-24 at [`36f0446`](https://github.com/wx-ys/pynbody-extras/commit/36f0446e555ac1fa7acdba14e773c1b0fcfb3285).
+- Verification: Checked the merge against the paired acceptance record and the evidence above. [PR #146](https://github.com/wx-ys/pynbody-extras/pull/146) later replaced the route interface.

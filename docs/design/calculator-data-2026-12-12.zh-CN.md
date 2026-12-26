@@ -2,7 +2,12 @@
 
 [English](calculator-data-2026-12-12.md) · [可运行入口与用法](../database.zh-CN.md) · [ADR-025](../adr/0025-readable-keys-and-bin-values.md) · [ADR-026](../adr/0026-particle-overlap-and-sublink.md) · [ADR-027](../adr/0027-study-timeline-and-batches.md)
 
-## 已实现的路径
+> **2026-12-12 设计评审。** 文末提案对应当时的版本。
+> 已实现的功能见[粒子 ID 匹配](../../pynbodyext/util/README.zh-CN.md)、
+> [科学扩展](../../pynbodyext/extensions/README.zh-CN.md)与[模拟观测](../../pynbodyext/viz/README.zh-CN.md)。
+> 打开旧数据前，请核对[回放规则和文件支持范围](../adr/0068-scientific-inputs.zh-CN.md)。
+
+## 评审时已实现的路径
 
 | 用户要做什么 | 唯一负责的接口 | 可复现的依据 |
 | --- | --- | --- |

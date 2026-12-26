@@ -1,9 +1,13 @@
 # Established decisions / 既有决策
 
+> **Historical register through ADR-030.** See the [design index](README.md) for later decisions, including [SQL backends](../adr/0032-flat-packages-and-sql-backends.md) and [current database requirements](../adr/0068-scientific-inputs.md).
+>
+> **本历史索引截至 ADR-030。** 后续决策见[设计索引](README.zh-CN.md)，其中包括 [SQL 后端](../adr/0032-flat-packages-and-sql-backends.md)和[现行数据库要求](../adr/0068-scientific-inputs.zh-CN.md)。
+
 These are reconciled records, not new approvals. ADR-001–005 were recorded in
 the supplied V1 design, §21. Their identifiers are reserved; do not reuse them.
 
-| ID | Constraint / 约束 | Current implementation / 现状 |
+| ID | Constraint / 约束 | Implementation at review / 评审时的实现 |
 |---|---|---|
 | ADR-001 | ORM owns metadata/references; ResultStore owns payloads / 分离关系与载荷 | FEAT-0003 implements the first association chain |
 | ADR-002 | Adapt the existing Calculator DAG and EvalEngine / 渐进适配，不重写执行器 | JobSpec uses the existing runner (ADR-017) |

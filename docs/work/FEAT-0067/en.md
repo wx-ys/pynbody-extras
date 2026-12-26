@@ -18,6 +18,8 @@ Give a project one explicit set of field colours and annotation colours. Record 
 
 Run focused tests first. Compare every RGB entry to local references and inspect the rendered example. Run the repository checks and full test suite.
 
-## Outcome for review
+## Outcome
+
+[PR #117](https://github.com/wx-ys/pynbody-extras/pull/117) merged on 2026-12-23 (`cc5fc78`). [Verification](handoff.md)
 
 [Colour choices and references](../../plot_colors.md) link the source catalogue, [settings file](../../../examples/colors.json) and [comparison](../../../examples/viz_colors.py). The two Cubehelix maps matched every RGBA entry of both ArepoVTK tables in both directions. The two SAURON maps matched all 256 entries after plotbin registered first. The explorer produced identical PNG files before and after replay with the same settings on Windows.

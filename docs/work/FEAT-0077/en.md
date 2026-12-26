@@ -1,6 +1,14 @@
 # FEAT-0077 · Complete discovery details and discover documented tools automatically
 
+> **Historical trial.** [ADR-069](../../adr/0069-flat-disclosure.md) replaced the action and domain routes described in this series with a flat catalogue. See the [current reader guide](../../agent/disclosure.md).
+
 [简体中文](zh-CN.md) · [Baseline](../FEAT-0076/en.md)
+
+## Outcome
+
+The trial added automatic discovery and detail checks to the previous catalogue.
+
+[PR #132](https://github.com/wx-ys/pynbody-extras/pull/132) merged on 2026-12-24 (`36f0446`). [Verification](handoff.md)
 
 ## Scope
 

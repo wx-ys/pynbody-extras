@@ -32,3 +32,13 @@
 - Run `uv run --no-sync python scripts/build_disclosure.py` after editing [matrix sources](../../agent/matrices/) or linked API documentation. Run the same command with `--check` to verify the 4,589-node catalogue.
 - Windows, CPython 3.11.15, uv-managed environment. The unfiltered suite passed 6,605 tests. The fast suite passed 6,535 with 70 deselected. Both reported 13 existing warnings for SQLite WAL, an empty selection and an upstream angular momentum deprecation. Those runs began before the final input and output refinements. The final focused run passed all 157 tests covering the matrices, authoring, disclosure, API audit and package guides. Distribution metadata, lockfile, registry, inventory, catalogue, Ruff, mypy and documentation checks passed.
 - An offline build produced the core sdist, core wheel and full metapackage wheel. `scripts/check_installation_artifacts.py pair` passed. In an isolated temporary installation with site packages disabled, all 13,485 section and language combinations round-tripped over 16,176 pages, and every matrix entry passed the declaration checks without loading scientific modules. With dependencies enabled, all seven subject examples ran and all 225 property exports resolved from the wheel. Linux and macOS were not tested.
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #132](https://github.com/wx-ys/pynbody-extras/pull/132) merged on 2026-12-24 at [`36f0446`](https://github.com/wx-ys/pynbody-extras/commit/36f0446e555ac1fa7acdba14e773c1b0fcfb3285).
+- Verification: Checked the merge against the paired acceptance record and the evidence above. [PR #146](https://github.com/wx-ys/pynbody-extras/pull/146) later replaced the route interface.
+
+## 2026-12-26 · Historical links
+
+- Files: [`docs/agent/matrices.md`](https://github.com/wx-ys/pynbody-extras/blob/36f0446e555ac1fa7acdba14e773c1b0fcfb3285/docs/agent/matrices.md), [`docs/agent/matrices`](https://github.com/wx-ys/pynbody-extras/tree/36f0446e555ac1fa7acdba14e773c1b0fcfb3285/docs/agent/matrices)

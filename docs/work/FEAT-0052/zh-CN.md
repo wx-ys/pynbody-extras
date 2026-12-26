@@ -20,6 +20,8 @@
 
 ## 结果
 
+[PR #94](https://github.com/wx-ys/pynbody-extras/pull/94) 于 2026-12-22 合并（`d6b6cfd`）。[验证记录](handoff.md)
+
 [指南](../../evolving_volumes.zh-CN.md)和[示例](../../../examples/evolve_volume.py)涵盖单个 AGORA 快照
 和孤立盘模拟的时间序列。[验证记录](handoff.md)列出耗时、数值一致性、梯度限幅的影响，
 并说明如何区分原始快照帧与混合过渡帧。

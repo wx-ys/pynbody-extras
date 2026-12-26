@@ -1,5 +1,7 @@
 # TASK-0016 · Audit public APIs and pilot progressive disclosure for stellar bars
 
+> **Historical trial.** [ADR-069](../../adr/0069-flat-disclosure.md) replaced the action and domain routes described in this series with a flat catalogue. See the [current reader guide](../../agent/disclosure.md).
+
 [简体中文](zh-CN.md) · [Evidence](handoff.md)
 
 ## Scope
@@ -24,11 +26,12 @@ are separate work. See [TASK-0012](../TASK-0012/en.md) and [TASK-0015](../TASK-0
 
 ## Outcome
 
+[PR #132](https://github.com/wx-ys/pynbody-extras/pull/132) merged on 2026-12-24 (`36f0446`). [Verification](handoff.md)
+
 See the [audit](../../agent/audit.md), [role-specific contract](../../agent/docstrings.md),
 [ADR-059](../../adr/0059-progressive-disclosure.md) and [stellar-bar workflow](../../agent/bars.md).
-Use the [selector](../../../scripts/bar_discovery.py) with a source and goal or read a single
+Use the [selector](https://github.com/wx-ys/pynbody-extras/blob/36f0446e555ac1fa7acdba14e773c1b0fcfb3285/scripts/bar_discovery.py) with a source and goal or read a single
 pilot entry by name. The new documentation covers ten entries. The five edited library
 files have identical syntax trees to 08388d3 after removing docstrings.
 
-The requested delivery is a local commit. Review remains local, without a GitHub issue
-or pull request. See the [handoff](handoff.md) for test evidence and limits.
+See the [handoff](handoff.md) for test evidence and limits.

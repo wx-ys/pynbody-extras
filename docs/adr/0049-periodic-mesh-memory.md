@@ -1,6 +1,8 @@
 # ADR-049 · Compact periodic geometry and exact natural neighbors
 
-Proposed for review under [FEAT-0060](../work/FEAT-0060/en.md). Extends [ADR-048](0048-conservative-mesh-interpolation.md).
+Original proposal / 原提案 · [FEAT-0060](../work/FEAT-0060/en.md) · Implementation merged / 实现已合并 · [PR #102](https://github.com/wx-ys/pynbody-extras/pull/102)
+
+Extends [ADR-048](0048-conservative-mesh-interpolation.md).
 
 Keep SciPy as the tessellator. Bound its input by subdividing large periodic data and completing the vertex stars with periodic neighbors. Encode a translated tetrahedron by its four generator indices and relative image offsets. Check the contributions from all four central corners before accepting the keys. Compute the integral once per canonical tetrahedron. Only the lookup tree needs references to translated cells.
 
@@ -16,4 +18,4 @@ Keep these choices internal to the sampler. Calculator signatures, scientific fi
 
 周期 DTFE 按块构网并补全顶点邻域，使用生成元编号与相对周期偏移编码四面体。验证四个角点的贡献，只对每个四面体积分一次。可选 C++ 定位树按需重建角点，以查询时的计算换取常驻内存下降。自然邻居以三维体积重叠计算。面少时裁切新单元并复用临时空间，面多时用查询平分面与半周期边界裁切各原单元。合并同一源的镜像贡献并核对总体积。
 
-只有一个坐标变化时，沿轴排列的生成元对应平行条带。通过三维裁切直接计算新单元与各条带的交叠体积。周期 DTFE 将相邻两点和横向镜像组成的长方体按六条单调路径剖分，两端各得一半体积。有限共线点仍无法构成三维 DTFE 凸包。沿用现有单位、质量守恒、投影和存储约定。待人工评审。
+只有一个坐标变化时，沿轴排列的生成元对应平行条带。通过三维裁切直接计算新单元与各条带的交叠体积。周期 DTFE 将相邻两点和横向镜像组成的长方体按六条单调路径剖分，两端各得一半体积。有限共线点仍无法构成三维 DTFE 凸包。沿用现有单位、质量守恒、投影和存储约定。

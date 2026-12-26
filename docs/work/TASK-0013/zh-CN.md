@@ -38,11 +38,11 @@
 - 保留持久化配方名、SampleTable v1 读取、旧场文件读取及旧版 PPV 内核的输入精度转换。移除前需有对应的历史样本与迁移方案。
 - 仅按名称搜索会漏掉 `WrapTransformation._unapply_to_snapshot`。pynbody 撤销变换时调用该钩子，见[回退测试](../../../tests/test_transforms_wrap.py)。
 
-## 待评审
+## 后续决定
 
-以下事项需单独决策，本次保留原行为。
+[TASK-0014](../TASK-0014/zh-CN.md) 已在 PR #111 中处理以下四项问题。下文记录修改前的行为。
 
 1. **选区体积。** [Cuboid.volume](../../../pynbodyext/filters/filt.py) 自行推导省略的角坐标。`Cuboid(-1).volume()` 抛出 `TypeError`，`Cuboid(-1, -2, -3).volume()` 把体积为 48 的长方体算成 −48。建议复用选择器的默认值，明确周期盒与非周期情形下上下界逆序的含义，先测试物理单位和跨边界选区。
 2. **旧扩展重名。** 用 `BinNDResult.derived` 注册 `mass.mean` 会改变查询说明，执行时仍走内置均值。需决定注册时如何警告或拒绝重名，并保留已存版本的回放能力。带版本的装饰器已拒绝含点号的名称。
-3. **参数校验。** [径向测量](../../../pynbodyext/calculate/bins/_radial.py)将 `np.timedelta64(2, "s")` 视为整数，[事件分析](../../../pynbodyext/properties/events.py)会拒绝它。建议核对整数转换、下限、报错文字和配方签名，再将整数判定下沉到共用工具层。
+3. **参数校验。** [径向测量](https://github.com/wx-ys/pynbody-extras/blob/c1e2ccc5655f245e1fa7f8505570577a205a30d5/pynbodyext/calculate/bins/_radial.py)将 `np.timedelta64(2, "s")` 视为整数，[事件分析](https://github.com/wx-ys/pynbody-extras/blob/c1e2ccc5655f245e1fa7f8505570577a205a30d5/pynbodyext/properties/events.py)会拒绝它。建议核对整数转换、下限、报错文字和配方签名，再将整数判定下沉到共用工具层。
 4. **SQL 历史查询。** [SQL 结果列表](../../../pynbodyext/sql/store.py)会先读入完整记录，再提取引用。应先测量长版本历史的峰值内存，再考虑共享按序迭代器。两个后端都需保留损坏检查和一致的读快照。

@@ -17,3 +17,9 @@
 ## 验证
 
 运行解析算例及异常输入测试，对照直接与共享观测，追踪 HDF5 实际选择，使用缩放模拟分片验证公开接口，并执行仓库检查。CI 使用合成样本。
+
+## 结果
+
+[AREPO 输入](../../arepo.zh-CN.md)和[观测面板](../../observation_panels.zh-CN.md)介绍了区域读取与绘图方法。
+
+[PR #104](https://github.com/wx-ys/pynbody-extras/pull/104) 于 2026-12-23 合并（`a3c5468`）。[验证记录](handoff.md)

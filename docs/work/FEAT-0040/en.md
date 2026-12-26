@@ -18,4 +18,6 @@ Use scientific properties and postprocessors, public bin geometry, particle sele
 
 ## Outcome
 
+[PR #80](https://github.com/wx-ys/pynbody-extras/pull/80) merged on 2026-12-20 (`531b73d`). [Verification](handoff.md)
+
 The [worked example](../../fields_and_dynamics.md) connects all six measurements on one particle sample. It uses existing bin geometry, selections, postprocessors, units and detached results. The calculation engine, database, dependencies and native interfaces are unchanged.

@@ -1,6 +1,6 @@
 # Scientific API docstrings
 
-[简体中文](docstrings.zh-CN.md) · [Analysis guide](README.md) · [Audit](audit.md) · [Decision](../adr/0059-progressive-disclosure.md)
+[简体中文](docstrings.zh-CN.md) · [Analysis guide](README.md) · [Audit](audit.md) · [Catalogue decision](../adr/0069-flat-disclosure.md)
 
 Use English NumPy-style docstrings. Keep guides and worked workflows in paired English
 and Simplified Chinese files. Start with the shortest statement that distinguishes this
@@ -59,7 +59,7 @@ sections. Public methods document their own arguments, even when delegating.
 
 The [FourierModes class](../../pynbodyext/extensions/properties/dynamics.py) separates particle inputs
 from configuration. [bar_structure](../../pynbodyext/kernels/bars.py) documents the
-detached function. [DehnenResult](../../pynbodyext/extensions/properties/bar_pattern_speed.py) shows
+detached function. [DehnenResult](../../pynbodyext/extensions/properties/_dehnen_result.py) shows
 how to name optional attributes. [GridProfiles.bar](../../pynbodyext/calculate/bins/profiles.py)
 shows an instance method. Their [examples](../../tests/test_bar_docstrings.py) run with an
 eight-star fixture and `rings`. The [advanced workflow](bars.md#verify) has a separate sample.

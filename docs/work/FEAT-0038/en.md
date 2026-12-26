@@ -18,3 +18,9 @@ Compare galaxies at fixed sample selection and in a common physical frame. Reuse
 ## Verification
 
 Use independent numerical references, analytical cases, local snapshot data, saved tables, recipe replay and the full regression suite. Check mass-binned profile stacks against directly combined totals and weighted means on coarser grids. See the [usage guide](../../galaxy_populations.md).
+
+## Outcome
+
+The [population examples](../../galaxy_populations.md) cover matching, structure, chemistry and assembly histories.
+
+[PR #77](https://github.com/wx-ys/pynbody-extras/pull/77) merged on 2026-12-20 (`14ebd3e`). [Verification](handoff.md)

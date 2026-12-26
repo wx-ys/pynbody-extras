@@ -31,7 +31,7 @@ assert "source" in get_type_hints(PrincipalAxes.__init__)
 - [x] Resolve the types of redshift alignment, particle batches, inertia and flux calculators, ID matching, morphology and merger trees with plain `typing.get_type_hints`. Include the inherited calculator fields and generated constructors.
 - [x] Exercise cold imports in separate processes. Reading a detached table requires no database. Layout inspection requires no Matplotlib axes. Drawing annotations resolve an actual `Axes` without importing pyplot.
 
-## Decision for review
+## Decision
 
 For floating tensors, compare the maximum difference across the diagonal to eight input machine epsilons times the largest absolute entry. Normalize first to avoid overflow. A fixed absolute tolerance could accept a badly skewed tensor in small units. Each row of a 3 by 3 matrix changes by at most two half-differences. Allow that measured bound in addition to eigensolver roundoff when clipping a small negative moment. Exactly symmetric tensors keep their previous negative-moment threshold.
 
@@ -40,3 +40,9 @@ Make names already available in the underlying layers visible to runtime introsp
 ## Scope
 
 This repair covers the interfaces above. Other image operations with binning and artist types continue to use `pynbodyext.plot.image.resolve_type_hints`.
+
+## Outcome
+
+Inertia checks tolerate rounding near zero. Deferred public annotations resolve without eagerly importing plotting code.
+
+[PR #67](https://github.com/wx-ys/pynbody-extras/pull/67) merged on 2026-12-17 (`66e8529`). [Verification](handoff.md)

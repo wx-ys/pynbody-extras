@@ -86,7 +86,7 @@ kpc 和 K 表示的半径边界与温度切点。
 用 `method="direct"` 复核。按模拟设置选择软化长度和软化核（`"plummer"` 或
 `"spline"`）。示例长度仅用于演示。软化长度为零时使用牛顿引力，正质量粒子不能重合。
 
-在[一组 15,682 个粒子的对照](work/FEAT-0034/handoff.md)中，取 100 pc 的 Plummer
+在[一组 15,682 个粒子的对照](https://github.com/wx-ys/pynbody-extras/blob/b06fdefa70d54fbc06ac57bb515a834eb210f6c8/docs/work/FEAT-0034/handoff.md)中，取 100 pc 的 Plummer
 软化长度，势能相对直接求和的差异在 `theta=0.5` 时为 0.20%，在 `theta=0.1` 时
 为 0.0037%。这组数据的能量符号一致。实际差异取决于粒子分布和软化设置。
 

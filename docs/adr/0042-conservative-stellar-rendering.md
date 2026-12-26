@@ -1,6 +1,7 @@
 # ADR-042 · Cell means and direct stellar light
 
-Proposed for human review under [FEAT-0053](../work/FEAT-0053/en.md).
+Original proposal / 原提案 · [FEAT-0053](../work/FEAT-0053/en.md) · Implementation merged / 实现已合并 · [PR #95](https://github.com/wx-ys/pynbody-extras/pull/95)
+
 Extends [ADR-041](0041-evolving-volume-scenes.md).
 
 ## Decision
@@ -32,4 +33,4 @@ mass extinction coefficients appropriate to the three bands.
 
 有限域或周期域内按体积质心重建，用包围半径约束整条斜率，保持单元平均值或指定积分。
 不对相机采样图整体归一化。恒星族合成使用 pynbody 表、初始质量、星龄和金属质量分数。
-按恒星深度积分三波段前景尘埃消光，沿用标量气体传输接口。架构决定待人工复核。
+按恒星深度积分三波段前景尘埃消光，沿用标量气体传输接口。

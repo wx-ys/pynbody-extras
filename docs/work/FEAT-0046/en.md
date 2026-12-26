@@ -35,3 +35,9 @@ Check the binding names at startup. The script times calls after warm-up and
 checks numeric maps, NaNs, units and exact cube values. A separate call measures
 the peak bytes visible to Python's allocation tracer. See the [handoff](handoff.md)
 for the machine, results, limitations and verification commands.
+
+## Outcome
+
+The projection and velocity channel kernels retain numerical fallbacks for sensitive inputs.
+
+[PR #86](https://github.com/wx-ys/pynbody-extras/pull/86) merged on 2026-12-20 (`127a3ad`). [Verification](handoff.md)

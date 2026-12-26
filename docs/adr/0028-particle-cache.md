@@ -1,6 +1,6 @@
 # ADR-028 · Explicit particle reuse for serial database workloads
 
-2026-12-12 · The user chose an optional `with db.particle_cache()` across batches, with release at exit and unchanged default loading. Implementation pending review.
+2026-12-12 · The user chose an optional `with db.particle_cache()` across batches, with release at exit and unchanged default loading. Implementation merged in [PR #61](https://github.com/wx-ys/pynbody-extras/pull/61).
 
 1. Keep the existing execution coordinator and result policies. Only requests for particles from registered database handles can touch the cache. Recheck the registered root, location and loader binding on each request. Keep one entry per scope keyed by typed root identity, location ID and URI, and loader instance. Evict before a replacement load. Reject incorrect root counts and discard failed loads.
 2. Retain the untransformed root privately. Make a pynbody copy-on-access root before unit conversion and exact selection. Preserve filename and partial status for ordinary loads. Frame replay keeps its independent synthetic identity. [ADR-016](0016-replayable-particle-selections.md) still governs order and duplicates. Use one implementation to materialize decoded indices in the ORM and Database.

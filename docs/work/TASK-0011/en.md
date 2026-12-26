@@ -16,3 +16,9 @@ Both extra comparisons are off by default.
 - Enable `journal_compare` for full DELETE and WAL runs with data on all three systems.
 
 The workflow requires no PR context. Neither comparison changes the standard test matrix.
+
+## Outcome
+
+The [compatibility workflow](../../../.github/workflows/compatibility.yml) runs on manual dispatch.
+
+[PR #74](https://github.com/wx-ys/pynbody-extras/pull/74) merged on 2026-12-20 (`d84b6ef`). [Verification](handoff.md)

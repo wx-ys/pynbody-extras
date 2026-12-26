@@ -1,5 +1,7 @@
 # TASK-0017 · 扩展全包科学契约
 
+> **历史记录。** 本文记录旧版工具发现试验。现行 [ADR-069](../../adr/0069-flat-disclosure.zh-CN.md) 以扁平目录替代原来的行动和主题路由。用法见[随包指南](../../agent/disclosure.zh-CN.md)。
+
 [English](en.md) · [披露框架](../FEAT-0074/zh-CN.md) · [文档规范](../../agent/docstrings.zh-CN.md)
 
 ## 目标
@@ -18,6 +20,8 @@
 先覆盖粒子与气体、目录与演化史、投影与空间测量。并行处理计算与支持接口。重新生成并检查清单和资源，运行示例、仓库检查和完整测试。仅本地提交。
 
 ## 结果
+
+[PR #132](https://github.com/wx-ys/pynbody-extras/pull/132) 于 2026-12-24 合并（`36f0446`）。[验证记录](handoff.md)
 
 [安装包查询指南](../../agent/disclosure.zh-CN.md)包含七个专题流程和 68 个测量分支。每个分支关联一个代表性 API。
 可直接查阅[组合示例](../../agent/workflows.zh-CN.md)和[覆盖报告](../../agent/audit.zh-CN.md)。

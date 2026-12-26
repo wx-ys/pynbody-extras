@@ -19,11 +19,13 @@
 
 验证解析分布、相机变化、回放、交互回调、数值回退和可选导入。记录计时对照与设备可用性。运行仓库检查和完整测试。
 
-## 待评审结果
+## 结果
+
+[PR #115](https://github.com/wx-ys/pynbody-extras/pull/115) 于 2026-12-23 合并（`2c263a2`）。[验证记录](handoff.md)
 
 [交互指南](../../interactive_observations.zh-CN.md)和[示例](../../../examples/viz_explore.py)沿用批处理中的 View、Scene、CameraPath 和 Observation。标量编码保留 v1，仅声明矢量的请求使用 v2。交互记录单独设定版本，回放需要原始输入或固定版本的数据库引用。
 
 - 对照 eeecbcc 的手工投影，在边长 22 kpc 的立方体内用 644 个生成点，以 161 × 161 像素计算六张 [AREPO 图](../../../examples/viz_arepo.py)。法向分别为 (0, 0, 1)、(1, −2, 3) 和 (0, 0, −1)，单位、面密度与峰值深度一致，速度和弥散图的最大绝对差为 7.11 × 10⁻¹⁴ km/s。
 - 同一系统上，161 × 161 倾斜盘的导出和回放 PNG 逐字节相同。隐藏的 TkAgg 事件循环在连续两次相机变化后自动细化 8 × 8 预览，得到的 32 × 32 图与独立观测一致。
 - [SPH 对照](../../particle_previews.zh-CN.md)的每个像素和单位均一致，邻域配对从 30 次减少到 6 次。原生版示例合批后的内存跟踪峰值有所上升。[设备实测](../../preview_effects.zh-CN.md)包含 GPU 更慢的场景。设备计算只用于显示。
-- [矢量分量](../../vector_views.zh-CN.md)与[表面阈值场](../../threshold_surfaces.zh-CN.md)要求每段取常数。表面光照使用正交几何。交互测量为同步执行。合并前请评审 ADR-055。
+- [矢量分量](../../vector_views.zh-CN.md)与[表面阈值场](../../threshold_surfaces.zh-CN.md)要求每段取常数。表面光照使用正交几何。交互测量为同步执行。

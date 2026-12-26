@@ -2,15 +2,18 @@
 
 [简体中文](README.zh-CN.md) · [Package map](../pynbodyext/README.md) · [Runnable examples](../examples/README.md) · [Design](design/README.md) · [Work items](#work-items-and-handoff)
 
-[Plan an analysis with an agent](agent/README.md) · [Scientific docstrings](agent/docstrings.md) · [Public API audit](agent/audit.md)
+[Look up a tool offline](agent/disclosure.md) · [Plan an analysis with an agent](agent/README.md) · [Scientific docstrings](agent/docstrings.md) · [Public API audit](agent/audit.md)
 
 ## Find a worked example
 
 | What are you analysing? | Guides |
 | --- | --- |
+| First measurement | [Three stars in memory](../README.md#your-first-two-bins) · [Shell flux, shapes, profiles and SPH maps](particle_recipes.md) |
+| Snapshot input | [Read an AREPO region](arepo.md) · [Select particles](../pynbodyext/filters/README.md) · [Choose a frame](../pynbodyext/transforms/README.md) |
 | Galaxy structure and evolution | [Spin, binding and radial transport](galaxy_diagnostics.md) · [Disc stability, bar modes and fields](fields_and_dynamics.md) |
 | Star formation and gas | [Star formation and feedback](formation_and_feedback.md) · [Hot gas and particle histories](gas_and_histories.md) · [Cloud stability and surface transport](gas_dynamics.md) |
 | Observations | [Environments and spectra](environments_and_spectra.md) · [Projected signals, flows and conditional statistics](observations_and_flows.md) |
+| Synthetic imaging | [Optically thin X-ray maps](xray_maps.md) · [Compare observations in panels](observation_panels.md) |
 | Gas visualization | [Shared projections and ordered volume rendering](volume_rendering.md) |
 | Particle cameras | [RGB, streams and remote exploration](particle_rendering.md) · [Scaling](particle_scaling.md) · [Finite SPH rays](sph_cameras.md) · [Motion, camera rigs and frames](particle_motion.md) |
 | Plot colours | [Field choices, project settings and source credits](plot_colors.md) |
@@ -18,7 +21,7 @@
 | Gas and stars | [Gradients, stellar absorption and time sequences](evolving_volumes.md) |
 | Stellar photometry | [Cell mass, stellar populations and dust extinction](conservative_starlight.md) |
 | Catalogues and large volumes | [Galaxy populations](galaxy_populations.md) · [Particle and catalogue measurements](simulation_measurements.md) · [Chunked profiles, grids and light cones](grids_and_lightcones.md) |
-| Saved results | [Database, selections and studies](database.md) · [Calculation and persistence design](design/calculator-data-2026-12-12.md) |
+| Saved results | [Database, selections and studies](database.md) · [Result stores and replay](../pynbodyext/calculate/store/README.md) |
 
 ## Work items and handoff
 
@@ -26,7 +29,7 @@ This directory is the shared record for work that crosses devices, sessions, or
 agents. A new contributor should be able to pick up a task without reading a
 chat log.
 
-Use [Open work](work/INDEX.md) for outstanding tasks and [the design guide](design/README.md) for priorities.
+Use [Open work](work/INDEX.md) for outstanding tasks and [the design guide](design/README.md) for current decisions and historical proposals.
 The index omits `done` and `archived`. Completed records remain in [work](work/) during retention.
 Find older results in [monthly history](history/README.md). All IDs stay reserved.
 
@@ -97,7 +100,9 @@ Status lives only in `meta.json`; do not duplicate it in `en.md` or `zh-CN.md`.
 2. Create the work item and write both language files.
 3. For a bug, reproduce it and record the actual and expected output.
 4. Write the failing test before changing implementation code.
-5. Implement the smallest fix; run `make check` and `make test-all` when needed.
+5. Implement the smallest fix and run `make check`. Run `make test-all` for data paths,
+   native code or public behaviour. After editing packaged guides, run
+   `uv run --no-sync python scripts/refresh_disclosure.py` before checking the catalogue.
 6. Set `status` to `review`, append a `handoff.md` entry, and open a PR.
 7. Update both languages in the same PR.
 
@@ -111,7 +116,9 @@ Status lives only in `meta.json`; do not duplicate it in `en.md` or `zh-CN.md`.
    before archiving.
 5. Keep it in `docs/work/` until the next release or for 30 days, so it can be
    reopened without restoring files.
-6. Archive it:
+6. Check for links to the directory. Point historical references at Commit A and current
+   instructions at maintained guides. The script checks the committed state and date format.
+   Check the retention period yourself before running it.
 
    ```bash
    make archive-item ID=BUG-0001

@@ -53,3 +53,9 @@ multi-output recycling and merger cases use synthetic histories.
 另用 Gadget3 测试数据第一个晕的全部 4,410 个气体粒子，将 32 × 21 像素的投影总光度
 与剖面积分发射量乘以能段系数进行对照，结果一致。电子和氢核数密度及发射系数人为指定，
 只验证积分过程。跨快照物质循环和并合用合成历史验证。
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #75](https://github.com/wx-ys/pynbody-extras/pull/75) merged on 2026-12-20 at [`e267b4d`](https://github.com/wx-ys/pynbody-extras/commit/e267b4dab6c77514f7905b2dc1e27853956a7500).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

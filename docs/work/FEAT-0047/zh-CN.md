@@ -32,3 +32,9 @@ python -X utf8 benchmarks/compare/deposition_and_groups.py --compare .cache/grou
 
 脚本核对所有记录的物理量和单位，原生计时包含建树和分箱过程。
 重复次数、分配峰值的统计范围、数值对照及验证结果见[交接记录](handoff.md)。
+
+## 结果
+
+原生沉积、分组与目录归约已和参考计算核对。
+
+[PR #87](https://github.com/wx-ys/pynbody-extras/pull/87) 于 2026-12-21 合并（`90be41e`）。[验证记录](handoff.md)

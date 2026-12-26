@@ -24,5 +24,11 @@ the original particles.
 ## Scope
 
 No Cython migration or new dependency. [ADR-038](../../adr/0038-native-array-ownership.md)
-records the lifetime rules for human review. Reconstruct a reusable Gravity
+records the lifetime rules. Reconstruct a reusable Gravity
 after changing its input arrays, including softening lengths.
+
+## Outcome
+
+The native paths borrow eligible arrays and fill NumPy gravity outputs directly. The benchmarks record both improvements and regressions.
+
+[PR #89](https://github.com/wx-ys/pynbody-extras/pull/89) merged on 2026-12-21 (`039c72d`). [Verification](handoff.md)

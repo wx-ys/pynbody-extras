@@ -27,3 +27,9 @@
 - Two failure probes reproduced a missing backup progress callback and a propagated SQLITE_BUSY_RECOVERY. Limit repeated lock waits, retry the primary BUSY code and distinguish the two trials' counters in the comparison test. Targeted checks passed 43 cases with one optional pandas skip. Ruff and mypy passed.
 - 首次 PR 提交在本机两种模式均通过 2,520 项测试，无跳过。DELETE 和 WAL 的 JUnit 计时分别为 207.94 和 211.84 秒，两种模式各核对 336 次常规打开，均为 FULL。
 - 两项新测试复现备份无等待上限和恢复扩展忙碌码未重试的问题。现已限制连续锁等待时间、按主错误码重试，并使用两组不同的计数验证对照报告。相关测试通过 43 项，未安装 pandas 时跳过 1 项。Ruff 和 mypy 均通过。
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #71](https://github.com/wx-ys/pynbody-extras/pull/71) merged on 2026-12-17 at [`0f48836`](https://github.com/wx-ys/pynbody-extras/commit/0f48836be995d81c1ee1858e942578bac1e3bad4).
+- Verification: Checked the merge against the paired acceptance record and the evidence above. See the [compatibility run](https://github.com/wx-ys/pynbody-extras/actions/runs/50077378988).

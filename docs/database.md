@@ -33,9 +33,14 @@ on PostgreSQL. File journals, checkpoints and online file backups apply to
 SQLite only. Switching the target does not copy any data.
 [Backend extension points](../pynbodyext/sql/README.md).
 
-The following notebook-style blocks reuse the same open `db` in order and close
-it at the end. Replace the snapshot path with yours. The script at the end creates
-its own data for a complete runnable example.
+An existing analysis database must have the current tables, even for read-only
+access. Opening an incomplete schema raises `RuntimeError`. Preserve the original
+database and recompute unsupported records from the input snapshots in a new
+database. See [ADR-068](adr/0068-scientific-inputs.md).
+
+The notebook examples through custom loader registration share one open `db`.
+Replace the snapshot path and basename with yours. For an example that creates
+its own data, run [save_results.py](../examples/save_results.py).
 
 ## Calculate, then save
 
@@ -58,8 +63,8 @@ print(saved.calculator)
 particles = snap.load()
 ```
 
-`save()` creates the tables and registers the input, calculator signature and
-encoded result. Its return value is a pinned `RecordRef`; the same reference is
+`Database(...)` initializes a new database. `save()` registers the input,
+calculator signature and encoded result. It returns a pinned `RecordRef` which is
 available as `res.store_ref`. You can save after the original particle object is
 gone because `run()` captures the input identity and calculator signature.
 
@@ -94,6 +99,13 @@ catalog. The store uses the original full hash. Lookup by key reads metadata and
 does not run constructors. A lambda, a large array represented only by its digest,
 a missing class or a changed version prevents replay. Use a registered calculator
 with a stable `signature_name` and version changes for scientific changes.
+
+The JSON signature uses schema `pynbodyext.calculator.signature/v2`.
+Use `aperture.to_signature().as_dict(full=True)` for an editable copy of the
+read-only signature data. Rebuild recipes that use v1 signatures or retired
+calculator paths from trusted definitions. A pinned result can still be
+read with `db.fetch(ref)` when its database and payload are supported.
+See [ADR-067](adr/0067-framework-boundaries.md).
 
 ## Save a profile in stages
 
@@ -269,10 +281,12 @@ Multiple catalogues or revisions require a full catalogue key or an explicit
 default: `db.set_default_catalogue(snap, cat.key)`. An exact particle selection
 can share cached results across catalogue namespaces when its identity matches.
 
-Registration commits each halo separately. If a later write fails, other
-connections can see the halos already registered. Retry with the same snapshot,
-catalogue name, revision and membership to reuse those object IDs and finish
-the list. A conflicting membership for that revision raises `ValueError`.
+Registration batches halo inserts. If a row violates an integrity constraint,
+the adapter commits the halos accepted before that row in catalogue order
+and raises `IntegrityError`. [Retry](../tests/test_catalogue_transactions.py)
+with the same snapshot, catalogue name, revision and membership to reuse their
+object IDs and finish the list. A conflicting membership for that revision
+raises `ValueError`.
 
 `cat.subhalos` and `halo.subhalos` browse registered subhalo metadata. Reloading a
 subhalo requires an explicit saved selection binding. The number-array adapter
@@ -438,10 +452,13 @@ to observe the cache. Portable table export rejects opaque values and requires
 A saved calculation records each Filter view it consumed. Open the same database later to load those particle indices in order, including duplicate indices. Start from a catalogue that declares an exact subhalo membership. When importing your own catalogue, `host.subhalos.register(7, particles=view)` binds a snapshot view to the original subhalo ID. Omit `particles` to record an object whose membership is unknown.
 
 ```python
+from pynbodyext import Database
 from pynbodyext.filters import Disc, FamilyFilter
 from pynbodyext.properties import AngMomVec, KappaRot
 from pynbodyext.transforms import AlignVec
 
+db = Database("analysis.sqlite")
+snap = db.snapshots["snapshot_099"]
 host = snap.catalogues["groups"].halos[42]
 sub = host.subhalos[7]
 stars = sub.members.register("star")
@@ -473,7 +490,12 @@ uses = hit.members.where(role="output_filter", filter=disc)
 original_particles = uses.one().load()
 ```
 
-A standalone result has output path `()`. A named Pipeline emits one hit per leaf, with paths such as `("kinematics", "krot")`. These paths share the pinned root receipt. To trace an earlier Study value after a refresh, pass its cell's `ref` and the desired `output` path to `db.results.where`. A historical result that predates membership recording exposes `hit.members.recorded == False`.
+A standalone result has output path `()`. A named Pipeline emits one hit per leaf, with paths such as `("kinematics", "krot")`. These paths share the pinned root receipt. To trace an earlier Study value after a refresh, pass its cell's `ref` and the desired `output` path to `db.results.where`.
+
+Missing member observations give `hit.members.recorded == False`. If the recipe
+index lacks a declared output for a confirmed result, `db.results.where` raises
+`ValueError`. You can still [fetch the pinned value](../tests/test_database_result_queries.py)
+directly with `db.fetch(ref)` if its payload is intact.
 
 Use the catalogue inventory as the left table when the sample denominator includes subhalos with missing measurements. Object and host locators include the database, snapshot and catalogue revision, and preserve the original number's type. `to_dataframe(limit=100, offset=0)` reads a page in catalogue row order. Metadata browsing leaves the particle loader idle.
 
@@ -507,6 +529,7 @@ For the registered subhalo and its host above, compare the saved indices without
 overlap = sub.overlap(host)
 print(overlap.intersection_count, overlap.left_fraction, overlap.right_fraction)
 print(overlap.is_subset, overlap.same_sequence)
+db.close()
 ```
 
 The fractions use distinct particles in the subhalo and host respectively. An empty denominator gives `None`. Only `same_sequence` checks order and duplicates. Both handles must share an open database and the same root snapshot revision. An object without known membership cannot be compared. A catalogue host link alone does not establish containment.
@@ -580,7 +603,7 @@ The axis runs from the selected node to earlier snapshots in SubLink order. Snap
 | Excluded by a table filter | `missing` with reason `filtered_out` |
 | Exact input | Original Study cell, including status, pinned reference and any error |
 
-`timeline.column` masks gaps and unsuccessful cells. A measured zero stays zero. Use `study.collect(missing="keep")` to read existing measurements without execution. With the database open, `db.studies["mass-history"]` returns the original frozen coverage. After adding new registrations, call `tree.study` again and choose a new name to save the expanded definition. Ordinary studies have `timeline is None`. Existing files remain readable.
+`timeline.column` masks gaps and unsuccessful cells. A measured zero stays zero. Use `study.collect(missing="keep")` to read existing measurements without execution. With the database open, `db.studies["mass-history"]` returns the original frozen coverage. After adding new registrations, call `tree.study` again and choose a new name to save the expanded definition. Ordinary studies have `timeline is None`.
 
 ## Compare two histories by redshift
 

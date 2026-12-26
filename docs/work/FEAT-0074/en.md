@@ -1,5 +1,7 @@
 # FEAT-0074 · Disclose packaged scientific documentation by task and action
 
+> **Historical trial.** [ADR-069](../../adr/0069-flat-disclosure.md) replaced the action and domain routes described in this series with a flat catalogue. See the [current reader guide](../../agent/disclosure.md).
+
 [简体中文](zh-CN.md) · [Audit](../TASK-0016/en.md)
 
 ## Context and goal
@@ -23,4 +25,6 @@ Exercise cold imports, navigation, bounded results, translations, examples, pilo
 
 ## Outcome
 
-[The public reader](../../agent/disclosure.md) ships with core. The five [action examples](../../agent/actions.md) share one tested stellar disc. See [handoff](handoff.md) for local verification and outstanding review.
+[PR #132](https://github.com/wx-ys/pynbody-extras/pull/132) merged on 2026-12-24 (`36f0446`). [Verification](handoff.md)
+
+[The public reader](../../agent/disclosure.md) ships with core. The five [action examples](../../agent/actions.md) share one tested stellar disc. See [handoff](handoff.md) for local verification.

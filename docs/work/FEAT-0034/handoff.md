@@ -94,3 +94,9 @@ and one existing empty-selection warning remained.
 中间一次检查处于状态更新与索引重新生成之间。索引更新后，工作项与指南的
 22 项检查全部通过。最终全量验证通过 2,696 项，用时 225.19 秒，没有跳过测试。
 仍有 9 条 SQLite WAL 版本提示与 1 条空选区提示。
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #74](https://github.com/wx-ys/pynbody-extras/pull/74) merged on 2026-12-20 at [`d84b6ef`](https://github.com/wx-ys/pynbody-extras/commit/d84b6efbf9f5566959a89017a7423c8f6bc7db8c).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

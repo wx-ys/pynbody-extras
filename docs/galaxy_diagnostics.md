@@ -98,7 +98,7 @@ Choose the softening length and kernel (`"plummer"` or `"spline"`) for the
 simulation. The example length is illustrative. Zero softening uses Newtonian
 gravity and requires distinct positions for positive masses.
 
-For one [15,682-particle check](work/FEAT-0034/handoff.md) with 100 pc
+For one [15,682-particle check](https://github.com/wx-ys/pynbody-extras/blob/b06fdefa70d54fbc06ac57bb515a834eb210f6c8/docs/work/FEAT-0034/handoff.md) with 100 pc
 Plummer softening, the potential energy differed from direct summation by
 0.20% at `theta=0.5` and 0.0037% at `theta=0.1`. The energy sign agreed in
 this example. These values depend on particle distribution and softening.

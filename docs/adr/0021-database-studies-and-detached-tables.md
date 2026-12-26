@@ -48,5 +48,5 @@ Rejected: implicit Pipeline fusion; input-cardinality-dependent Calculator.run r
 
 ## Review and implementation / 评审与实施
 
-[SPIKE-0002](../work/SPIKE-0002/en.md) records the design review. [FEAT-0018](../work/FEAT-0018/en.md) records implementation and acceptance evidence.
-[SPIKE-0002](../work/SPIKE-0002/zh-CN.md) 记录设计评审，[FEAT-0018](../work/FEAT-0018/zh-CN.md) 记录实施与验收证据。
+[SPIKE-0002](https://github.com/wx-ys/pynbody-extras/blob/b06fdefa70d54fbc06ac57bb515a834eb210f6c8/docs/work/SPIKE-0002/en.md) records the design review. [FEAT-0018](https://github.com/wx-ys/pynbody-extras/blob/b06fdefa70d54fbc06ac57bb515a834eb210f6c8/docs/work/FEAT-0018/en.md) records implementation and acceptance evidence.
+[SPIKE-0002](https://github.com/wx-ys/pynbody-extras/blob/b06fdefa70d54fbc06ac57bb515a834eb210f6c8/docs/work/SPIKE-0002/zh-CN.md) 记录设计评审，[FEAT-0018](https://github.com/wx-ys/pynbody-extras/blob/b06fdefa70d54fbc06ac57bb515a834eb210f6c8/docs/work/FEAT-0018/zh-CN.md) 记录实施与验收证据。

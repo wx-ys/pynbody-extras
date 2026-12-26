@@ -21,3 +21,13 @@
 - All 22,905 lookup aliases resolved to the expected records. Offline builds of the core wheel, source distribution and full metadata wheel passed the artifact checks. The packaged resource contains 4,056 nodes in 1,188,784 compressed bytes. In a clean temporary installation of the core wheel, Python `-I -S` reconstructed 9,723 sections including linked and translated sections from 12,050 pages of at most 768 characters. The Chinese root response serialized to 574 characters. With scientific dependencies enabled, all seven workflows ran using the installed package and all 225 property names resolved.
 - Version synchronization, lockfile, Ruff, both package type checks, tooling type checks, API inventory, registry, packaged documentation and bilingual work checks passed.
 - The unfiltered suite passed 6,559 tests and the fast suite passed 6,494 with 70 deselected. Collection overlapped the last example batch. Five standalone example checks were added after full collection and one runtime example after fast collection. All six are included in the final 733-test documentation run. The suites reported 13 warnings covering the local SQLite WAL version, an intentionally empty selection and an upstream angular momentum deprecation.
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #132](https://github.com/wx-ys/pynbody-extras/pull/132) merged on 2026-12-24 at [`36f0446`](https://github.com/wx-ys/pynbody-extras/commit/36f0446e555ac1fa7acdba14e773c1b0fcfb3285).
+- Verification: Checked the merge against the paired acceptance record and the evidence above. [PR #146](https://github.com/wx-ys/pynbody-extras/pull/146) later replaced the route interface.
+
+## 2026-12-26 · Historical links
+
+- Files: [`docs/agent/topics.json`](https://github.com/wx-ys/pynbody-extras/blob/36f0446e555ac1fa7acdba14e773c1b0fcfb3285/docs/agent/topics.json)

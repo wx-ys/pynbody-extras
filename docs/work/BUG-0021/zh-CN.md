@@ -30,7 +30,7 @@ assert "source" in get_type_hints(PrincipalAxes.__init__)
 - [x] 用标准库 `typing.get_type_hints` 直接解析红移对齐、粒子分批、惯量和流量计算器、ID 匹配、图像形态及并合树接口，覆盖继承的计算器字段和自动生成的构造函数。
 - [x] 用独立进程检查首次导入。读取离线表格无需数据库，解析布局无需 Matplotlib 坐标轴。绘图注解能解析出真实的 `Axes` 类，同时保持 pyplot 延迟加载。
 
-## 待审核的设计决定
+## 设计决定
 
 浮点矩阵允许的最大偏差为输入精度的机器 epsilon 乘以 8，再乘以矩阵元素绝对值的最大值。先归一化再比较，避免相减溢出。固定的绝对容差容易放过数值很小但明显不对称的矩阵。三阶矩阵每行最多有两个非对角项，每项修正量为对应差值的一半。把这一实际偏差上界计入特征值求解的舍入容差，只将误差范围内的微小负主惯量归零。严格对称矩阵沿用原有负值判定。
 
@@ -39,3 +39,9 @@ assert "source" in get_type_hints(PrincipalAxes.__init__)
 ## 范围
 
 修复覆盖上述接口。其他涉及分箱和图形对象的图像操作继续使用 `pynbodyext.plot.image.resolve_type_hints`。
+
+## 结果
+
+惯量检查容许零附近的舍入误差，公开接口的延迟类型标注可解析，无需提前导入绘图库。
+
+[PR #67](https://github.com/wx-ys/pynbody-extras/pull/67) 于 2026-12-17 合并（`66e8529`）。[验证记录](handoff.md)

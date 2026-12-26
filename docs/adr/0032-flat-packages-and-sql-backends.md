@@ -1,6 +1,6 @@
 # ADR-032 · Flat feature packages and SQL backends / 功能包与 SQL 后端
 
-2026-12-20 · [FEAT-0033](../work/FEAT-0033/en.md) · 维护者已选择移除 core 目录、不兼容旧导入路径，并要求实测两个后端。实现待复核。
+2026-12-20 · [FEAT-0033](../work/FEAT-0033/en.md) · 维护者已选择移除 core 目录、不兼容旧导入路径，并要求实测两个后端。实现已合并至 [PR #72](https://github.com/wx-ys/pynbody-extras/pull/72)。
 
 ## Package ownership
 

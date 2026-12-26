@@ -21,4 +21,6 @@ Use analytic slabs, subdivision, translated fields, clipped affine profiles and 
 
 ## Outcome
 
+[PR #105](https://github.com/wx-ys/pynbody-extras/pull/105) merged on 2026-12-23 (`7210a8f`). [Verification](handoff.md)
+
 The [query guide](../../../pynbodyext/viz/README.md#query-distributions-along-a-ray) demonstrates the shared syntax. [Numerical tests](../../../tests/test_ray_percentiles_precision.py) and [observation tests](../../../tests/test_sightline_queries.py) preserve interpolation boundaries, clipping, units and replay. The real-data check used 20 independent rays and a separate 128² subdivision comparison. Scientific products remain external.

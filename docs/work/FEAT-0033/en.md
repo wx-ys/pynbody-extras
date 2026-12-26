@@ -24,5 +24,10 @@ path or PostgreSQL URL, or inject a backend on this engine only. See the
 
 Both engines support versioned results, input and member registration, recovery,
 catalogues and Study. SQLite file maintenance remains SQLite-specific.
-Switching the URL does not migrate a database. Independent review should check
-the new import boundaries, transaction isolation and optional driver.
+Switching the URL does not migrate a database.
+
+## Outcome
+
+The flat package layout and per-engine SQL backends preserve stored recipe identities. See [ADR-032](../../adr/0032-flat-packages-and-sql-backends.md).
+
+[PR #72](https://github.com/wx-ys/pynbody-extras/pull/72) merged on 2026-12-20 (`05ee218`). [Verification](handoff.md)

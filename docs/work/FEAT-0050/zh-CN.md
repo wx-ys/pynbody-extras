@@ -21,7 +21,9 @@
 
 ## 结果
 
+[PR #92](https://github.com/wx-ys/pynbody-extras/pull/92) 于 2026-12-22 合并（`2e8d2aa`）。[验证记录](handoff.md)
+
 见[使用指南](../../volume_rendering.zh-CN.md)和[可运行的 AGORA 示例](../../../examples/render_volume.py)。
 同一份体数据可以生成带物理单位的标量积分和独立的 RGB 展示图。示例的质量检验适用于
 沿网格轴投影且每个像素对应一个网格面的情况。宇宙学盒子测试还将无吸收的加权渲染与
-独立投影对比。ADR-039 待人工复核。
+独立投影对比。

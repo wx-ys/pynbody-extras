@@ -17,3 +17,9 @@ Extend the measurements in [FEAT-0062](../FEAT-0062/en.md) without changing exis
 ## Checks
 
 Use analytic spectra and polynomials, independent line integrals and timing comparisons on the same detector. Run repository and native checks and update both guides.
+
+## Outcome
+
+Adaptive traversal and field integration support [X-ray maps](../../xray_maps.md). The emissivity table remains external.
+
+[PR #104](https://github.com/wx-ys/pynbody-extras/pull/104) merged on 2026-12-23 (`a3c5468`). [Verification](handoff.md)

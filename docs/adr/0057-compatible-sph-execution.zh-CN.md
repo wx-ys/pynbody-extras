@@ -2,7 +2,7 @@
 
 [English](0057-compatible-sph-execution.md) · [FEAT-0072](../work/FEAT-0072/zh-CN.md) · [加权查询](0054-weighted-query-contract.md)
 
-**维护者于 2026-12-23 同意实施范围。具体实现由 PR 评审。**
+**维护者于 2026-12-23 同意实施范围。实现已在 [PR #129](https://github.com/wx-ys/pynbody-extras/pull/129) 合并。**
 
 ## 决策
 

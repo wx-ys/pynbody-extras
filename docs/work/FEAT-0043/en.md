@@ -14,6 +14,8 @@
 
 Extend scientific measurements and standalone products. Reuse the existing BinAxis, grid, study and observation contracts. Keep the calculation runtime, native code, import layers and database unchanged.
 
-## Result
+## Outcome
+
+[PR #83](https://github.com/wx-ys/pynbody-extras/pull/83) merged on 2026-12-20 (`1a80fad`). [Verification](handoff.md)
 
 The [runnable guide](../../grids_and_lightcones.md) combines all four groups. Bounded HDF5 reads use explicit field units. Adaptive grids preserve extensive totals at variable resolution. Light cones report missing path lengths and keep the field constant in time within a shell.

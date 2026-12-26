@@ -20,6 +20,8 @@ Run analytic regressions, replay tests, native checks, repository checks and the
 
 ## Outcome
 
+[PR #107](https://github.com/wx-ys/pynbody-extras/pull/107) merged on 2026-12-23 (`0177fd8`). [Verification](handoff.md)
+
 See the [particle guide](../../../pynbodyext/calculate/bins/README.md#compare-weighted-distributions) and [camera guide](../../../pynbodyext/viz/README.md#query-distributions-along-a-ray). Regressions cover [query identity](../../../tests/test_weighted_query_resolution.py), [grouped measurements](../../../tests/test_weighted_query_batches.py), [SPH](../../../tests/test_sph_joint_statistics.py) and [sightline thresholds](../../../tests/test_sightline_weight_scales.py).
 
 On 160,801 sightlines, matched inverse CDF P16, P50 and P84 values agreed exactly. The median was unchanged by splitting all chords. The separate spatial SPH control used the original gas coordinates with a specified equivalent-volume smoothing length. The measurements and local scripts remain outside version control.

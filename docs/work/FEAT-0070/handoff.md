@@ -39,3 +39,9 @@
   were byte-identical. All layouts assigned each pixel once. The magnetic
   conversion is specific to the source run. Raw snapshots and generated
   artefacts were kept out of version control.
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #123](https://github.com/wx-ys/pynbody-extras/pull/123) merged on 2026-12-23 at [`8ef553e`](https://github.com/wx-ys/pynbody-extras/commit/8ef553e8de1b10dd2056d9cc38faa530764e7216).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

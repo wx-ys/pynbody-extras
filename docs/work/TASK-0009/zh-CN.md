@@ -27,3 +27,9 @@ uv run --no-sync python -I -S scripts/benchmark_sqlite.py --output sqlite-benchm
 各平台的 `pytest-<runner>` 产物包含上述三个文件。按需启用的计时插件按 SQL 首个关键字统计 pytest 进程内 SQLAlchemy 游标成功执行的次数，每次 executemany 计一次。提交事件只统计 SQLite 活动事务，也包含没有行变更的事务。该计数无法测量实际刷盘、直接调用 sqlite3 或子进程中的操作。除了测试标识，只记录计时和计数。
 
 独立基准使用标准库和驱动默认设置。每个样本新建数据库，分别用 120、12 或 1 个事务插入相同的 120 行。计时排除建表和结果校验，各轮交替正序与逆序。预热一轮后记录五个样本和中位数。JSON 同时记录 Python、SQLite 版本及日志和同步模式。PR 与 [PR #68](https://github.com/wx-ys/pynbody-extras/actions/runs/49848778215) 对比，主线推送与上次主线推送对比。分别报告 pytest 与包含独立基准的完整作业耗时。计时用于诊断，托管机器之间存在波动。
+
+## 结果
+
+注册流程调整通过了[三平台检查](https://github.com/wx-ys/pynbody-extras/actions/runs/50061227180)。
+
+[PR #69](https://github.com/wx-ys/pynbody-extras/pull/69) 于 2026-12-17 合并（`178c369`）。[验证记录](handoff.md)

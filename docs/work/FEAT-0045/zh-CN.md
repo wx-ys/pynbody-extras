@@ -31,3 +31,9 @@ python -X utf8 benchmarks/compare/particle_kernels.py --compare .cache/before.np
 两次运行使用同一份 Gadget 测试快照，检查程序启动时显示的两个绑定名称。计时排除读取快照，
 每次使用新网格避开缓存命中，并在输出加速比前核对结果。本次保留 SPH 分位数、FoF 分组、
 引力求解器和各物理量的原有定义。
+
+## 结果
+
+原生路径覆盖分位数、速度配对与壳层拟合，验证包含 Python 回退路径。
+
+[PR #85](https://github.com/wx-ys/pynbody-extras/pull/85) 于 2026-12-20 合并（`1f677a5`）。[验证记录](handoff.md)

@@ -19,6 +19,8 @@ Count geometry and query calls, compare separate and simultaneous fields, and ch
 
 ## Outcome
 
+[PR #103](https://github.com/wx-ys/pynbody-extras/pull/103) merged on 2026-12-23 (`890e34d`). [Verification](handoff.md)
+
 The [visualization guide](../../../pynbodyext/viz/README.md#reuse-a-mesh-and-stream-a-multi-field-grid) shows how to reuse a measured mesh, select several physical fields and read a region from a chunked HDF5 volume. The [snapshot check](../../../benchmarks/compare/viz_snapshot_mesh.py) compares separate and joint samples and verifies both in-memory and disk mass integrals. The source geometry and per-site work arrays still need to fit in memory.
 
 See [ADR-050](../../adr/0050-shared-mesh-grids.md) and the [handoff](handoff.md).

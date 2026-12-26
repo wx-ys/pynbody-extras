@@ -56,3 +56,9 @@ Pipeline 验证各具名输出之间的清理。七个新增测试文件共通�
 近 100 Myr 的形成率为 76.96 M☉/yr，在时间分箱、空间分箱和质量负载的分母中一致。
 气体瞬时形成率为 80.32 M☉/yr。两种气体测量的积分光度一致，使用人为指定的数密度
 与常数能段系数，仅验证积分。氧柱密度测试检验元素质量守恒。本次没有下载其他模型数据。
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #76](https://github.com/wx-ys/pynbody-extras/pull/76) merged on 2026-12-20 at [`200f506`](https://github.com/wx-ys/pynbody-extras/commit/200f506413780552125820246494bf045e6f99f2).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

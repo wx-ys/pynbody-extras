@@ -27,3 +27,9 @@ Follow ADR-056. Keep display approximations independent of measurements. Use the
 ## Boundaries
 
 RGB previews use an orthographic camera. Interpolated particles are display samples. Scientific observations use one finite ray per valid pixel in four lens geometries. Overlapping SPH kernels do not supply ordered emission, coverage or peak depth. The caller supplies MPI, source partitions and a trusted transport. The worker returns 8-bit RGB. No new dependency or Splotch source is included.
+
+## Outcome
+
+The [particle renderer](../../particle_rendering.md) and [finite SPH measurements](../../sph_cameras.md) have separate contracts. Multi-node MPI and cross-machine SSH remain outside the local evidence.
+
+[PR #138](https://github.com/wx-ys/pynbody-extras/pull/138) merged on 2026-12-25 (`aeb507e`). [Verification](handoff.md)

@@ -7,6 +7,10 @@ The reference is the existing 2-D `sampling="center"` calculation on a fixed gri
 Keep 3-D grids, explicit
 `sampling="pynbody"` and upstream image pipelines on their existing paths.
 
+[PR #131](https://github.com/wx-ys/pynbody-extras/pull/131) implemented P4 and the additive part of P5.
+Normalized statistics retain ordered pairs. The prototype numbers below predate implementation.
+See the [benchmarks](../../benchmarks/README.md) for measurements of the merged paths.
+
 ## Problem and evidence
 
 [SphRender](../../pynbodyext/calculate/bins/sph_render.py) shares geometry
@@ -30,7 +34,7 @@ largest slab and concurrent scratch space.
 
 ## P4 · Select intersecting particle images in stable order
 
-1. Keep [geometry](../../pynbodyext/calculate/bins/_sph_geometry.py), units,
+1. Keep [geometry](../../pynbodyext/calculate/bins/_sph/geometry.py), units,
    smoothing floor, axis permutation, periodic shifts and slab boundaries
    unchanged. Identify each shifted image by its ordinal in the current
    expanded sequence. Retain its original particle ID separately. Two
@@ -72,7 +76,7 @@ negative normalized weights, exclude zero weights and return NaN for
 undefined normalized values. Share a denominator only for identical
 effective samples and weights.
 
-Keep the [general pair path](../../pynbodyext/calculate/bins/_sph_scatter.py)
+Keep the [general pair path](../../pynbodyext/calculate/bins/_sph/scatter.py)
 for percentiles, extensions, extreme weights, unsupported statistics and
 mixed batches until each case has its own equivalence evidence. Keep scratch
 proportional to the number of fields and cells in active slabs. Limit

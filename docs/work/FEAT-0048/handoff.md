@@ -133,3 +133,9 @@ the native extension without SQLAlchemy. Linux and macOS were not tested here.
 跟踪的原生分配。实测分箱、速度中位数、旋转曲线、加速度及势的输出字节和单位一致。
 中小批量直接引力最多用四个线程，降低混合负载的开销。单个小查询仍可能变慢，
 大型多核主机的最佳线程数有待评估。SPH 加权分位数和跨快照复用引力树暂缓。
+
+## 2026-12-26 · Integration check
+
+- State: done
+- Done: [PR #88](https://github.com/wx-ys/pynbody-extras/pull/88) merged on 2026-12-21 at [`c67556f`](https://github.com/wx-ys/pynbody-extras/commit/c67556f8bea13050dbdfa823f94e52547d3f1267).
+- Verification: Checked the merge against the paired acceptance record and the evidence above.

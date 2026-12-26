@@ -1,5 +1,7 @@
 # TASK-0018 · Blind evaluation of the installed reader
 
+> **Historical trial.** [ADR-069](../../adr/0069-flat-disclosure.md) replaced the action and domain routes described in this series with a flat catalogue. See the [current reader guide](../../agent/disclosure.md).
+
 [简体中文](zh-CN.md) · [Reader guide](../../agent/disclosure.md) · [Handoff](handoff.md)
 
 ## Goal and acceptance
@@ -14,7 +16,9 @@ Each round used three new agent contexts without the parent conversation. A and 
 
 Score the reported plan against the per-question criterion. A correct stop counts. Check the actual estimator, upstream inputs and important scientific limitations. For Q4 and Q8 run the proposed extensions on synthetic data separately. This measures discovery and judgment. Most plans were reviewed against contracts without executing full analyses. These small same-model trials give no estimate of population accuracy.
 
-## Results
+## Outcome
+
+[PR #132](https://github.com/wx-ys/pynbody-extras/pull/132) merged on 2026-12-24 (`36f0446`). [Verification](handoff.md)
 
 A and B each met **12/12** decision criteria. Both stopped for absent velocities and absent time information, and deferred native work without profiling. B could additionally name the fixed-window result, reciprocal tie flags, crossing bounds and raw mass sum that were incomplete in A. The particle pair calculations and single-channel reductions worked in both rounds. With zero total weight A returned NaN and B explicitly refused the fraction.
 
