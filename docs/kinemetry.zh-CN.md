@@ -136,7 +136,9 @@ if usable.any():
 
 原生求解器按偏近点角 ψ 等间距采样，旋转前坐标为 (a cos ψ, aq sin ψ)。
 利用常数项和一、三阶谐波，最小化 A1、A3 和 B3 的向量范数。
-每个半径独立做网格搜索和有界局部细化。指定 `q` 或 `pa_deg` 可固定其中一个参数，
+每个半径独立做网格搜索和有界局部细化。对采样完整的环，求解器可以从多个初始形状出发，
+比较反旋过渡区附近的几个局部极小值。速度场仍可能有多种合理的物理解释。
+指定 `q` 或 `pa_deg` 可固定其中一个参数，
 同时指定就跳过搜索。自由轴比的默认范围是 `q_bounds=(0.2, 1.0)`。
 最后对拟合出的椭圆检查覆盖率，默认下限为 0.75。最终拟合加入五阶谐波。
 默认每圈 32–4096 点，可用 12 到 65536 之间的偶数 `n_samples` 指定点数。
@@ -165,6 +167,7 @@ ImagePost 会冻结输入数组。若掩膜或误差图较大，保存配方时�
 的固定中心奇数阶速度矩方法。另参见[作者发布页](https://www.aip.de/en/members/davor-krajnovic/kinemetry/)
 和 [GitHub 实例](https://github.com/bderieg/kinemetry_ETG_disks/blob/c621391109ddacc7a8a3cfa450c74db0877aa938/main.py#L320-L398)。
 运行 `uv run --no-sync python benchmarks/compare/kinemetry.py` 检查合成粒子投影与椭圆拟合。
+加 `--stress` 可在带反旋核心的扭转盘上检验 2,916 圈。
 有可信的本地 [MAGPI 版本](https://github.com/r-bagge/MAGPI_kinematics/blob/7bcba4391649b45131c63a92a0a3e154487ddde9/kinemetry.py#L667-L763)
 时可加 `--reference-dir PATH`。脚本会统一角度约定。外部对照使用三角剖分插值，
 采样也有差异，预期数值会略有不同。

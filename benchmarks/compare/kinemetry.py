@@ -126,6 +126,39 @@ def rings(repeats, directory):
         print("  external", np.max(np.abs(actual - external), axis=0))
 
 
+def reversals():
+    """Vary the orientation and flattening of twisted, counter-rotating discs."""
+    import numpy as np
+
+    from pynbodyext.imaging.image import ImageData
+
+    y, x = np.indices((129, 129)) - 64
+    radii = np.array([12, 16, 18, 20, 24, 26, 28, 30, 32, 34, 36, 38, 40, 42, 44, 46, 50, 54])
+    errors = []
+    for ratio in (0.37, 0.53, 0.69, 0.75, 0.87, 0.95):
+        for angle in np.arange(-30, 31, 2.3):
+            # Invert the family of nested ellipses independently at every pixel.
+            lo = np.hypot(x, y)
+            hi = lo / ratio
+            for _ in range(36):
+                r = (lo + hi) / 2
+                pa = np.deg2rad(angle + 27 * np.minimum(r / 60, 1))
+                u = x * np.cos(pa) + y * np.sin(pa)
+                v = (y * np.cos(pa) - x * np.sin(pa)) / ratio
+                outside = np.hypot(u, v) > r
+                lo, hi = np.where(outside, r, lo), np.where(outside, hi, r)
+            velocity = 165 * np.tanh((r - 22) / 4) * u / np.hypot(r, 4)
+            velocity += 9 * np.exp(-(((r - 40) / 6) ** 2)) * np.cos(5 * np.arctan2(v, u))
+            fit = ImageData(velocity).kinemetry(radii, min_k1=10)
+            assert fit.valid.all()
+            expected = angle + 27 * radii / 60 + 180 * (radii < 22)
+            turn = (fit.pa_deg - expected + 180) % 360 - 180
+            errors.append(np.abs(np.c_[fit.q - ratio, turn]))
+    delta = np.vstack(errors)
+    print(f"Twisted discs, {len(delta)} rings, max |dq| and |dPA| (deg)", delta.max(axis=0))
+    print("  rings with |dq| above 0.07", np.count_nonzero(delta[:, 0] > 0.07))
+
+
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, default=Path.cwd())
@@ -134,6 +167,7 @@ def main():
     parser.add_argument("--repeats", type=int, default=5)
     parser.add_argument("--particles", type=int, default=500000)
     parser.add_argument("--projection-only", action="store_true")
+    parser.add_argument("--stress", action="store_true", help="Also check twisted discs with a rotation reversal.")
     args = parser.parse_args()
     if min(args.threads, args.repeats, args.particles) < 1:
         parser.error("Threads, repeats and particles must be positive.")
@@ -142,6 +176,8 @@ def main():
     projection(args.particles, args.repeats)
     if not args.projection_only:
         rings(args.repeats, args.reference_dir)
+        if args.stress:
+            reversals()
 
 
 if __name__ == "__main__":

@@ -52,8 +52,15 @@ image adapter and native routines. The final tests cover the directed PA
 across zero, a reversal, masked arcs, independent least squares, correlated
 errors within a bin, recipe replay and ill-conditioned projection data.
 
+A second synthetic disc combined a smooth twist, a counter-rotating core
+and a localized fifth harmonic. Refining only the best coarse trial produced
+q errors over 0.07 on 454 of 2,916 test rings across six axis ratios and
+27 orientations. Refining competing starting shapes reduced this count to
+zero on the same fields. The largest q error was 0.033. The central reversal
+itself is tested separately as a weak-rotation case.
+
 On Windows x64 with CPython 3.11, NumPy 2.3.5 and four OpenMP threads,
-`benchmarks/compare/kinemetry.py --repeats 7` measured a median 1.32 ms
+`benchmarks/compare/kinemetry.py --repeats 7 --stress` measured a median 1.96 ms
 for seven free ellipses on the analytic disc. The maximum differences from
 the [MAGPI Python variant](https://github.com/r-bagge/MAGPI_kinematics/blob/7bcba4391649b45131c63a92a0a3e154487ddde9/kinemetry.py#L667-L763)
 were 0.010° in directed PA, 0.00059 in q, 0.075 km/s in k1 and 0.000106
@@ -71,8 +78,8 @@ projection flagged all 27 rings as weak. At inclinations of 30°, 60° and
 The [MaNGA DR17](https://www.sdss4.org/dr17/manga/manga-data/data-access/)
 MAPS checks used stellar and Hα velocities for 7443-12703 and 8485-12704.
 Reversing both the detector coordinates and input arrays preserved the fits.
-Only 5 and 6 of 16 stellar rings respectively were valid with q away from
-a limit. For the first galaxy at 12.5 arcsec, 1,200 noise realizations
+In each galaxy 7 of 16 stellar rings were valid with q away from a limit.
+For the first galaxy at 12.5 arcsec, 1,200 noise realizations
 at fixed geometry gave a k1 scatter of 1.86 km/s. Propagating shared
 stellar bins gave 1.92 km/s. Treating every pixel as independent gave
 1.57 km/s. This check excludes refitting geometry and inter-bin covariance.

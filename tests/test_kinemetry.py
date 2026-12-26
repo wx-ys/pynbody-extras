@@ -63,6 +63,31 @@ def test_twisted_nested_ellipses_across_the_angle_seam_and_counter_rotation():
     assert abs(reverse.pa_offset_deg(reverse.pa_deg[-1], directed=False)[0]) < 21
 
 
+@pytest.mark.parametrize("q,start,twist,fifth", [(0.75, -18, 35, 11), (0.53, -2.4, 27, 9)])
+def test_competing_ellipses_in_a_twisted_disc_with_a_counter_rotating_core(q, start, twist, fifth):
+    """The smallest coarse-grid residual can lie in the wrong minimum in q."""
+    require_native()
+    y, x = np.indices((129, 129)) - 64
+    lower = np.hypot(x, y)
+    upper = 2 * lower
+    for _ in range(45):
+        r = (lower + upper) / 2
+        pa = np.deg2rad(start + twist * np.minimum(r / 60, 1.0))
+        u = x * np.cos(pa) + y * np.sin(pa)
+        v = (y * np.cos(pa) - x * np.sin(pa)) / q
+        outside = np.hypot(u, v) > r
+        lower, upper = np.where(outside, r, lower), np.where(outside, upper, r)
+    speed = 165 * np.tanh((r - 22) / 4) * u / np.hypot(r, 4)
+    speed += fifth * np.exp(-(((r - 40) / 6) ** 2)) * np.cos(5 * np.arctan2(v, u))
+    fit = ImageData(speed).kinemetry([18, 22, 24, 26, 32, 36, 40], min_k1=10)
+    np.testing.assert_array_equal(fit.stop_code, [0, 6, 0, 0, 0, 0, 0])
+    np.testing.assert_allclose(fit.q[fit.valid], q, atol=0.005)
+    expected = start + twist * fit.sma / 60 + 180 * (fit.sma < 22)
+    delta = (fit.pa_deg - expected + 180) % 360 - 180
+    np.testing.assert_allclose(delta[fit.valid], 0, atol=0.2)
+    assert fit.k5[-1] == pytest.approx(fifth, abs=0.2)
+
+
 def test_fixed_geometry_recovers_signed_fifth_order_and_systemic_level():
     require_native()
     y, x = np.indices((241, 241)) - 120

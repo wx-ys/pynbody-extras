@@ -20,3 +20,10 @@
 - Blockers: human review required before merging. Calibration of correlated PSF noise and geometry uncertainty is outside the fixed-geometry errors.
 - Files: `cpp/image`, `cpp/measurements`, the calculation, property, imaging and kernel layers, tests, benchmark, docs and the generated catalogue. No external reference implementation, simulation or survey files in Git.
 - Env: Windows x64, uv 0.13.9, CPython 3.11.15, MSVC 14.44, NumPy 2.3.5, pynbody 2.8.0.
+
+## 2026-12-27 05:18 +08:00 — Codex @ Windows
+
+- State: review in PR #158.
+- A combined reversal, twist and localized fifth harmonic exposed competing geometric minima. At three radii on a disc with q = 0.75 the first solver returned 1.00, 0.47 and 0.40. A separate least-squares fit found smaller residuals close to the input q.
+- On complete rings, compare refinements from different starting ratios and stop retrying for a small residual relative to the measured velocity contrast. Added two regression fields and the reproducible `--stress` benchmark. Across 2,916 rings the maximum absolute q error was 0.033. All 206 related tests passed in a fresh serial build.
+- The previous full run passed 8,126 tests with 11 missing-pandas skips. Rerunning with the CI pandas overlay on the final implementation. See the PR for the final counts. Review ADR-072 before merging.

@@ -16,9 +16,14 @@ and B3, then fit the intercept and odd orders through five. Neither B1 nor the
 fifth harmonic is a geometry penalty. Keep a signed reference axis and distinguish
 the receding side from the undirected cumulative gradient PA.
 
-Refine a coarse PA and q grid using bounded Gauss–Newton updates on complete rings
-and direct search on incomplete or nonsmooth ones. Check sample count and rank
-at every trial. Apply the user's coverage threshold to the chosen ellipse only.
+On complete rings start bounded Gauss–Newton refinement at the best grid
+point. If needed, retry the best PA for each remaining trial q in order of
+increasing loss. An ellipse crossing a reversal can give a competing local
+minimum. Stop trying other starts when the residual norm falls below
+10⁻⁴ of the absolute velocity difference across the major axis. This test is
+independent of systemic velocity. Use direct search on incomplete or nonsmooth
+rings. Check sample count and rank at every trial. Apply the user's coverage
+threshold to the chosen ellipse only.
 A threshold applied to trial geometry can artificially stretch a ring around a hole.
 
 The default noise model assumes independent detector pixels. An IFU map may

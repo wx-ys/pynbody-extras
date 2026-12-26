@@ -39,7 +39,7 @@ struct Ring {
 struct Trial {
     double pa = 0, q = 1, loss = std::numeric_limits<double>::infinity();
     double a1 = 0, a3 = 0, b3 = 0;
-    double scale = 0;
+    double scale = 0, contrast = 0;
     int count = 0;
 
     bool improves(const Trial& other) const {
@@ -171,6 +171,8 @@ struct Fit {
         if (!extract(pa, q, false)) return trial;
         trial.count = static_cast<int>(points.size());
         trial.scale = std::max(std::abs(points.front().value), std::abs(points[points.size() / 2].value));
+        if (trial.count == row.total)
+            trial.contrast = std::abs(points.front().value - points[row.total / 2].value);
         if (!error && trial.count == row.total) {
             // On a complete, uniform ring these three columns are orthogonal
             // to each other, the intercept and B1. Opposite samples cancel A0.
@@ -202,7 +204,7 @@ struct Fit {
     // loss, resume the bounded direct search from the best accepted point.
     bool refine(Trial& best, double da, double dq) {
         constexpr double delta = 1.e-5;
-        for (; row.iterations < 12 && best.count == row.total; ++row.iterations) {
+        for (int iteration = 0; iteration < 12 && best.count == row.total; ++iteration, ++row.iterations) {
             const double qa = best.q > (opt.qmin + opt.qmax) / 2 ? -dq : dq;
             const auto turn = evaluate(best.pa + da * delta, best.q);
             const auto shape = evaluate(best.pa, best.q + qa * delta);
@@ -240,7 +242,9 @@ struct Fit {
     // direct search works across discontinuities in the set of masked pixels.
     Trial search() {
         Trial best;
-        const int angles = opt.pa ? 1 : 18, steps = opt.q ? 0 : 8;
+        constexpr int intervals = 8;
+        std::array<Trial, intervals + 1> seeds;
+        const int angles = opt.pa ? 1 : 18, steps = opt.q ? 0 : intervals;
         double da = opt.pa ? 0. : pi / angles;
         double dq = opt.q ? 0. : (opt.qmax - opt.qmin) / steps;
         for (int i = 0; i < angles; ++i) {
@@ -248,12 +252,31 @@ struct Fit {
             for (int j = steps; j >= 0; --j) {
                 const double q = opt.q.value_or(j == steps ? opt.qmax : opt.qmin + j * dq);
                 const Trial current = evaluate(pa, q);
+                if (current.loss < seeds[j].loss) seeds[j] = current;
                 if (current.improves(best)) best = current;
             }
         }
         if (!std::isfinite(best.loss)) return best;
-        if (da && dq && refine(best, da, dq)) return best;
-        for (; row.iterations < 160 && std::max(da, dq) > tolerance; ++row.iterations) {
+        if (da && dq && best.count == row.total) {
+            // A trial ellipse can cross a reversal and sample two components.
+            // Try the best PA at each coarse q, in order of increasing loss.
+            // Stop when the squared residual relative to the diametric
+            // velocity contrast is below tolerance. A systemic offset cancels.
+            const double initial_q = best.q;
+            bool converged = refine(best, da, dq);
+            std::sort(seeds.begin(), seeds.end(), [](const Trial& a, const Trial& b) { return a.loss < b.loss; });
+            for (auto candidate : seeds) {
+                if (best.loss <= std::sqrt(tolerance) * best.contrast) break;
+                if (candidate.q == initial_q || candidate.count != row.total || !std::isfinite(candidate.loss)) continue;
+                const bool done = refine(candidate, da, dq);
+                if (candidate.improves(best)) {
+                    best = candidate;
+                    converged = done;
+                }
+            }
+            if (converged) return best;
+        }
+        for (int iteration = 0; iteration < 160 && std::max(da, dq) > tolerance; ++iteration, ++row.iterations) {
             const Trial anchor = best;
             for (int i = da ? -1 : 0; i <= (da ? 1 : 0); ++i) {
                 for (int j = dq ? -1 : 0; j <= (dq ? 1 : 0); ++j) {

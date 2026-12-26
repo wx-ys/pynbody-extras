@@ -158,7 +158,10 @@ the number of components.
 The native solver samples uniform eccentric anomaly ψ at
 (a cos ψ, aq sin ψ) before rotation. It minimizes the norm of A1, A3
 and B3 from the constant and orders one and three. A grid search and
-bounded local refinement are independent at each radius. Pass `q` or
+bounded local refinement are independent at each radius. On complete rings
+the solver can refine several starting shapes to resolve competing minima
+near a reversal. Multiple physical interpretations can still fit the field.
+Pass `q` or
 `pa_deg` to hold either parameter fixed, or both to skip the search.
 Free q defaults to `q_bounds=(0.2, 1.0)`. The final coverage cut defaults
 to 0.75. The final fit adds order five. Use an even `n_samples` from
@@ -193,7 +196,8 @@ method of [Krajnović et al. (2006), §§3–4](https://doi.org/10.1111/j.1365-2
 See the [author's distribution](https://www.aip.de/en/members/davor-krajnovic/kinemetry/)
 and a [published GitHub workflow](https://github.com/bderieg/kinemetry_ETG_disks/blob/c621391109ddacc7a8a3cfa450c74db0877aa938/main.py#L320-L398).
 For synthetic projection and ring checks run
-`uv run --no-sync python benchmarks/compare/kinemetry.py`. Add
+`uv run --no-sync python benchmarks/compare/kinemetry.py`. Add `--stress`
+to check 2,916 rings in twisted discs with counter-rotating cores. Use
 `--reference-dir PATH` for a trusted local copy of the
 [MAGPI variant](https://github.com/r-bagge/MAGPI_kinematics/blob/7bcba4391649b45131c63a92a0a3e154487ddde9/kinemetry.py#L667-L763).
 The benchmark aligns angular conventions. Its external reference uses
