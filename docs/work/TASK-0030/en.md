@@ -15,7 +15,7 @@ Protect scientific meaning even when stronger validation requires more code.
 - [x] P1. Replace self-comparisons, vacuous assertions and order-dependent fixtures. Preserve the protected scientific checks from TASK-0029.
 - [x] P2. Apply verified direct cuts. Retain public, registered, externally referenced and independently useful code.
 - [x] P3. Consolidate repeated logic where contracts match. Account for changes by audit group. Treat line savings as estimates.
-- [ ] Run the repository checks, rebuilt native tests and unfiltered suite. Record exceptions and submit for review.
+- [x] Run the repository checks, rebuilt native tests and unfiltered suite. Record exceptions and submit for review.
 
 ## Test plan
 
@@ -86,3 +86,39 @@ when a ratio is representable. The extreme-weight path forms the ratio
 before converting totals back to float64. Unequal ray lengths can still
 reach floating-point limits. See [ADR-070](../../adr/0070-audit-correctness.md)
 for the changes requiring human review.
+
+## Additional checks on the installed wheels
+
+The core-only and full installations both loaded the native extension
+and the offline catalogue. Both included the plotting style, which was
+loaded in the full environment. The isolated core check
+ran without SQLAlchemy. The paired artifact check found 481 import
+files in the core wheel, zero in the full wheel, no overlapping files
+and all 46 native inputs in the source distribution.
+
+- With seed 34703, 80 periodic catalogues of 11 objects spanned ordinary
+  and extreme weights. Enumerating all pairs with exact rational weights
+  agreed on 320 shell counts and correlation estimates, plus 2,880 full
+  and leave-one-cell-out red fractions, including empty denominators.
+- With seed 9065, ten 37-body samples and multipole orders 0, 2, 3, 4
+  and 5 matched direct sums for potential and acceleration at an opening
+  angle of 1e-9. The largest absolute difference divided by one plus the
+  absolute reference value was below 6.2e-15. This checks the limit of a
+  fully opened tree. Approximate opening angles have a separate error budget.
+- All 36 integrals across six axis permutations, three axes and both
+  directions matched a direct sum of cell lengths times field values.
+
+Against the baseline, 196 package Python and production C++ files changed
+by +1,784 and −2,412 lines, a net reduction of 628. The C++ test,
+Python tests, scripts, examples, generated resources and documentation
+are outside this measurement.
+
+## Verification
+
+Two unfiltered Windows runs passed all 7,785 tests with zero skips.
+The final run at `cfec384` covered 7,714 regular, 66 data-backed and
+five slow cases. Of 13 warnings, 11 came from the SQLite 3.50.4 WAL
+version check. The other two concerned an empty particle selection
+and a deprecated pynbody function. Distribution and lock checks, Ruff,
+both mypy checks, documentation and the offline catalogue passed.
+Cross-platform CI and PostgreSQL are checked separately on GitHub.

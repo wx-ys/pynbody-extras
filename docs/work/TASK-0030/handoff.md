@@ -36,3 +36,21 @@ ADR-070 records the proposed calculator and native decisions for human review.
 - The new review groups refer to their baseline locations in audit.csv.
   Retain the original data and stores. No old database migration is required
   to review this PR.
+
+
+## 2026-12-26 · Verification of cfec384
+
+- Verified two complete Windows pytest runs with identical sets of 7,785
+  passing test IDs. The last run used the explicit array type guard.
+  No skips, failures or errors. The 13 warnings are listed in both specs.
+- Used the uv-managed Python 3.11.15 environment with OpenMP. Ran
+  `python -m pytest -q -ra --tb=short` without exclusions, and checked
+  the JUnit counts against the collected markers. The full run includes
+  all 7,714 fast cases, 66 data-backed cases and five slow cases.
+- Ran distribution version checks, `uv lock --check`, Ruff, both mypy
+  commands, `scripts/check_docs.py`, `scripts/refresh_disclosure.py --check`,
+  `git diff --check` and the commit hooks. Checked the installed core and
+  full wheels in an isolated environment. Used the installed package for
+  the independent numerical checks described in the specifications.
+- Next step is maintainer review of ADR-070 and the linked regressions.
+  Record completion, resolution and the PR number on merge.
