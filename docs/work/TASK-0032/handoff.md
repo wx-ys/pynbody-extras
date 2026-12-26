@@ -49,3 +49,14 @@
 - Blockers: None known.
 - Files: TASK-0032, native Fast LIC, parity tests, user and native guides and the generated catalogue.
 - Env: Windows x64, Python 3.11.15.
+
+## 2026-12-27 02:18 +08:00 — Codex @ Windows
+
+- State: done
+- Done: Linked the implementation and verification evidence in [PR #155](https://github.com/wx-ys/pynbody-extras/pull/155). All five acceptance criteria are covered. The current source and tests are in commit 9703c74.
+- Next: Refer to the PR for checks on the final revision and the merge commit.
+- Commands: Regenerated the index and checked the paired work items. The earlier entries record the build, tests, timings and memory measurements.
+- Failing test: The interpolation interface and cache storage tests now pass. The isolated Windows archive fixture also passed on rerun.
+- Blockers: No open implementation issues.
+- Files: TASK-0032 and the generated work index.
+- Env: Windows x64, Python 3.11.15.

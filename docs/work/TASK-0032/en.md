@@ -58,4 +58,4 @@ The follow-up keeps both interpolation fractions and encodes the cell step and f
 
 ## Open questions
 
-Review the native implementation before merging.
+None. [PR #155](https://github.com/wx-ys/pynbody-extras/pull/155) records the verification results.

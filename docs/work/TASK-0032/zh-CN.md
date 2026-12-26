@@ -58,4 +58,4 @@ b = lic(u, 0 * u, method="fast", cache=cache, seed=2)
 
 ## 待决问题
 
-合并前审阅原生实现。
+无。[PR #155](https://github.com/wx-ys/pynbody-extras/pull/155) 记录了验证结果。
