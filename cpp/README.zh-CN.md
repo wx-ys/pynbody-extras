@@ -42,6 +42,14 @@ Python 负责粒子选择、单位换算和配方定义，C++ 处理数值数组
 [measurements/column.hpp](measurements/column.hpp) 提供带步长的浮点列视图。
 测量和 SPH 配对保留了回退实现。引力求解器和 `bins["vcirc"]` 需要原生扩展。
 
+## Fast LIC 回放
+
+两个插值分数均保留双精度。根据起始网格和每个采样点的一个字节即可还原原有的带标记地址。低五位编码 5 × 5 邻域内的网格位移，其余三位标记是否恰好落在网格线上以及两轴的最近像素选择。若遇到无法编码的步长，仍完成首次绘制并丢弃该缓存计划。
+
+整图调用每 64 个种子组成一个写入块。公开批处理绑定保留原数组布局。缓存的大批次用两个位平面把每次命中分配给四个输出区域之一。依次遍历采样行、分块和置位的比特，末尾不足一块的部分也要保持顺序。请在启动 Python 前依次将 `OMP_NUM_THREADS` 设为 1、2、4，运行分区测试。
+
+[Fast LIC 内核](image/lic_fast.cpp)在编译目标本身支持 SSE2 时自动启用。编译时定义 `PYNBODYEXT_LIC_SCALAR`，即可检查关闭显式向量指令后的追踪和回放。若单独比较回放，原生计划提供 `simd_width`、`sample_count` 和 `render(noise, kernel, simd=False)`。[一致性测试](../tests/test_lic_fast_simd.py)将两条路径与有序原生批处理逐项比较。缓存容量的估算见[使用指南](../docs/line_integral_convolution.zh-CN.md)。
+
 ## SPH 行块
 
 [ADR-058](../docs/adr/0058-centre-sampled-sph.zh-CN.md) 只适用于二维中心采样。
