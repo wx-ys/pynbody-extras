@@ -1,16 +1,16 @@
 {
   "id": "TASK-0031",
   "type": "task",
-  "status": "review",
+  "status": "done",
   "title_en": "Validate identities, preserve axis replay and define blending and parameter contracts",
   "title_zh": "严格校验快照身份、支持长轴回放并明确图像混合与参数求值契约",
   "owner": "Codex",
   "issue": null,
   "created": "2026-12-26",
   "updated": "2026-12-26",
-  "completed": null,
-  "resolution": null,
-  "pr": null,
+  "completed": "2026-12-26",
+  "resolution": "implemented",
+  "pr": 150,
   "related": [
     "TASK-0030"
   ],

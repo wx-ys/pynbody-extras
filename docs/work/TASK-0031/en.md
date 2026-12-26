@@ -14,7 +14,7 @@ a contract test for the existing fourth behavior.
 - [x] P1 · P10-09. Keep long numeric apertures, radial edges and temperature cuts reconstructible, with their physical units and original values. Preserve short-array recipe keys and the general inline limit.
 - [x] P2 · P14-17. Interpolate display layers using premultiplied alpha. Check opaque, partially transparent and missing pixels, exchanging layers, and both mask endpoints.
 - [x] P3 · P6-14. Keep ordinary dynamic parameters evaluated only at the top level. Show how nested objects affect dependencies and signatures while passing through the default resolver unchanged.
-- [ ] Validate the managed environment, run all tests including data and slow cases, and submit for review.
+- [x] Validate the managed environment, run all tests including data and slow cases, and submit for review.
 
 ## Test plan
 
@@ -68,3 +68,16 @@ Compare the test report with that inventory, including failures and skips.
 Check the installed core without SQLAlchemy, the full distribution and the
 offline catalogue. Record the results in the pull request and close the
 checklist at integration.
+
+## Outcome
+
+[PR #150](https://github.com/wx-ys/pynbody-extras/pull/150) resolves all four
+questions. The unfiltered Windows run passed all 7,811 tests with no skips.
+The installed core and full distributions loaded the native extension and
+offline catalogue. An independent check of 1,192 apertures matched the
+converted radii and covered areas exactly. Both λ_R and V/σ agreed with
+direct sums at a relative tolerance of 2e-13.
+
+All seven [standard CI jobs](https://github.com/wx-ys/pynbody-extras/actions/runs/51932547261)
+passed on `5cf6d95`, covering Windows, macOS, Ubuntu and PostgreSQL.
+The closing commit updates only the work item and its index.

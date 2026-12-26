@@ -34,3 +34,20 @@
 - Review the compatibility notes and verification evidence in the PR.
   On merge record the results, PR number, resolution and completion date
   and regenerate the index.
+
+## 2026-12-26 · Integration in PR #150
+
+- [PR #150](https://github.com/wx-ys/pynbody-extras/pull/150) closes TASK-0031
+  on merge. The closing commit changes only the paired specifications,
+  metadata, this log and the generated index.
+- On Windows the JUnit report matched all 7,811 collected cases with no
+  failures or skips. The fast run passed 7,740 cases. Both wheel probes,
+  distribution checks, Ruff, both mypy checks and the catalogue check passed.
+- All seven [standard jobs on 5cf6d95](https://github.com/wx-ys/pynbody-extras/actions/runs/51932547261)
+  passed. Compatibility runs passed 7,734 cases on Windows, 7,733 on macOS
+  and 7,726 on Ubuntu. All excluded the 66 data cases exercised locally.
+  PostgreSQL passed 43 cases.
+- Recheck the closing records with `scripts/render_index.py`,
+  `scripts/check_docs.py`, `python -m pytest tests/test_docs_work_items.py
+  tests/test_package_guides.py` and `git diff --check`. Retain the completed
+  work item for the documented retention period.
