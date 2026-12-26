@@ -55,7 +55,7 @@ def test_convention_wraps_into_its_documented_range(convention: str, low: float,
 def test_center_matches_the_modular_formula() -> None:
     """An independent check of the wrapping math, far outside the box."""
     sim = make_sim(box=10.0, span=400.0)
-    original = positions(sim)
+    original = positions(sim).copy()
     wrap(sim, convention="center")  # offsets fit in int8, so no promotion
     assert np.allclose(positions(sim), ((original + 5.0) % 10.0) - 5.0, atol=1e-9)
 
@@ -173,7 +173,7 @@ def test_array_path_promotes_the_offset_dtype_like_the_snapshot_path() -> None:
     handle = wrap(sim, convention="center")
 
     sim["pos"] += 5000.0
-    original = positions(sim)
+    original = positions(sim).copy()
     with pytest.warns(UserWarning, match="auto-promote k dtype"):
         handle.apply_transformation_to_array("pos", None)
 
@@ -230,3 +230,39 @@ def test_invalid_convention_is_rejected_when_the_node_is_built() -> None:
         WrapBox(convention="middle")
     with pytest.raises(ValueError, match="Unknown wrapping convention"):
         WrapTransformation(make_sim(), boxsize=10.0, convention="middle")
+
+
+@pytest.mark.parametrize("size", [np.nan, np.inf])
+def test_nonfinite_box_does_not_mutate(size):
+    sim = make_sim(box=size)
+    before = positions(sim).copy()
+    with pytest.warns(UserWarning, match="must be positive"):
+        handle = wrap(sim, convention="center")
+    np.testing.assert_array_equal(positions(sim), before)
+    handle.revert()
+    np.testing.assert_array_equal(positions(sim), before)
+
+
+@pytest.mark.parametrize("x", [np.nan, 1e25])
+def test_invalid_offsets_fail_before_writes(x):
+    sim = make_sim(n=2)
+    sim["pos"][:] = [[5001, 1, x], [1, 2, 3]]
+    before = positions(sim).copy()
+    with pytest.raises(ValueError, match="offset"):
+        WrapTransformation(sim, 10.0, "center")
+    np.testing.assert_array_equal(positions(sim), before)
+
+
+def test_center_preserves_half_box_neighbors():
+    sim = make_sim(n=3)
+    sim["x"][:] = [np.nextafter(5.0, 0.0), 5.0, np.nextafter(5.0, 6.0)]
+    before = positions(sim).copy()
+    handle = wrap(sim, convention="center")
+    np.testing.assert_array_equal(sim["x"], [before[0, 0], -5.0, before[2, 0] - 10])
+    handle.revert()
+    np.testing.assert_array_equal(positions(sim), before)
+
+
+def test_requested_offset_width_is_preserved():
+    sim = make_sim()
+    assert WrapTransformation(sim, 10.0, k_dtype=np.int32)._k_offsets.dtype == np.int32

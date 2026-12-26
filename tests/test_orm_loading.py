@@ -8,10 +8,11 @@ import pytest
 
 sa = pytest.importorskip("sqlalchemy")
 
+from orm_helpers import orm_repositories as orm_repositories, fail_statement
+
 from pynbodyext import orm
 from pynbodyext.calculate import LogicalSnapshotIdentity
 from pynbodyext.calculate import LambdaProperty
-from pynbodyext.sql import SQLAlchemyResultStore
 from pynbodyext.properties import ParamSum
 
 
@@ -24,17 +25,9 @@ def snapshot(path, value=6):
 
 
 @pytest.fixture
-def env(tmp_path, metadata_url, payload_url):
-    store = SQLAlchemyResultStore(payload_url, create=False)
-    repos = []
-    def make(loaders=None):
-        repo = orm.AnalysisRepository(metadata_url, stores={"results": store}, loaders=loaders, create=False)
-        repos.append(repo)
-        return repo
-    yield make, LogicalSnapshotIdentity("project", "sim", "099"), tmp_path / "snap", store
-    for repo in repos:
-        repo.engine.dispose()
-    store.engine.dispose()
+def env(repositories):
+    make, path, store = repositories
+    return make, LogicalSnapshotIdentity("project", "sim", "099"), path, store
 
 
 def test_load_reopen_detached_metadata_and_existing_run(env):
@@ -252,15 +245,9 @@ def test_loader_failure_and_failure_write_recovery(env):
         repo.run_input(ParamSum("mass"), data.id, store_name="results")
     assert isinstance(caught.value.__cause__, OSError)
     assert repo.get_run(caught.value.run_id).error_message == "snapshot unavailable"
-    def block_status(conn, cursor, statement, parameters, context, executemany):
-        if statement.startswith("UPDATE pynbodyext_orm_runs"):
-            raise RuntimeError("metadata unavailable")
-    sa.event.listen(repo.engine, "before_cursor_execute", block_status)
-    try:
+    with fail_statement(repo.engine, "UPDATE pynbodyext_orm_runs", RuntimeError("metadata unavailable")):
         with pytest.raises(orm.RunPersistenceError) as caught:
             repo.run_input(ParamSum("mass"), data.id, store_name="results")
-    finally:
-        sa.event.remove(repo.engine, "before_cursor_execute", block_status)
     assert caught.value.result_ref is None
     pending = repo.get_run(caught.value.run_id)
     assert pending.status == "running" and pending.input_location.uri == str(path)
@@ -271,15 +258,9 @@ def test_final_metadata_failure_preserves_location_and_explicit_receipt(env):
     make, identity, path, _ = env
     repo = make({"default": snapshot})
     data = repo.register_input(identity, location=str(path))
-    def block_link(conn, cursor, statement, parameters, context, executemany):
-        if statement.startswith("INSERT INTO pynbodyext_orm_result_links"):
-            raise RuntimeError("metadata unavailable")
-    sa.event.listen(repo.engine, "before_cursor_execute", block_link)
-    try:
+    with fail_statement(repo.engine, "INSERT INTO pynbodyext_orm_result_links", RuntimeError("metadata unavailable")):
         with pytest.raises(orm.RunPersistenceError) as caught:
             repo.run_input(ParamSum("mass"), data.id, store_name="results")
-    finally:
-        sa.event.remove(repo.engine, "before_cursor_execute", block_link)
     err = caught.value
     pending = repo.get_run(err.run_id)
     assert pending.status == "running" and pending.input_location.uri == str(path)
@@ -334,15 +315,9 @@ def test_begin_commit_failure_prevents_loader_io(env):
     make, identity, path, _ = env
     repo = make({"default": lambda uri: pytest.fail("must not load")})
     data = repo.register_input(identity, location=str(path))
-    def block_begin(conn, cursor, statement, parameters, context, executemany):
-        if statement.startswith("INSERT INTO pynbodyext_orm_runs"):
-            raise RuntimeError("metadata unavailable")
-    sa.event.listen(repo.engine, "before_cursor_execute", block_begin)
-    try:
+    with fail_statement(repo.engine, "INSERT INTO pynbodyext_orm_runs", RuntimeError("metadata unavailable")):
         with pytest.raises(RuntimeError, match="metadata unavailable"):
             repo.run_input(ParamSum("mass"), data.id, store_name="results")
-    finally:
-        sa.event.remove(repo.engine, "before_cursor_execute", block_begin)
     assert repo.runs() == []
 
 

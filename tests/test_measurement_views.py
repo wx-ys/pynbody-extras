@@ -3,7 +3,7 @@
 import numpy as np
 import pynbody
 import pytest
-from native_helpers import require_native
+from native_helpers import native_module as native_module
 from pynbody.array import SimArray
 
 from pynbodyext.calculate import Bin1D
@@ -11,14 +11,6 @@ from pynbodyext.calculate.bins._measurements import _deposition
 from pynbodyext.calculate.bins.arrays import BinsArray
 from pynbodyext.kernels import grid_rays
 from pynbodyext.properties import ParticleDeposit, PPVCube
-
-
-@pytest.fixture
-def native():
-    require_native()
-    from pynbodyext import _native
-
-    return _native
 
 
 def particles(dtype=np.float32):
@@ -195,12 +187,13 @@ def test_projection_batches_share_final_output_buffers(native, monkeypatch):
     actual = project()
     assert len(batches) == 3
     for batch in batches:
+        assert batch.keys() == batches[0].keys()
         for key, column in batch.items():
             assert np.shares_memory(column, actual[key])
-            np.testing.assert_array_equal(actual[key], expected[key])
     monkeypatch.delattr(native, "grid_projection")
     fallback = project()
     for key in batches[0]:
+        np.testing.assert_array_equal(actual[key], expected[key])
         np.testing.assert_allclose(fallback[key], expected[key], equal_nan=True)
 
 

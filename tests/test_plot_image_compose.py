@@ -6,6 +6,7 @@ import matplotlib
 import numpy as np
 import pytest
 
+from pynbodyext.imaging.image.smooth import normalize
 from pynbodyext.plot.image.cmaps import sauron_cmap, to_rgba
 from pynbodyext.plot.image.compose import (
     MapStyle,
@@ -15,7 +16,6 @@ from pynbodyext.plot.image.compose import (
     create_map_mask,
     imshow_compose,
 )
-from pynbodyext.imaging.image.smooth import normalize
 
 
 def gradient(shape: tuple[int, int] = (20, 30)) -> np.ndarray:
@@ -103,8 +103,6 @@ def test_create_map_mask_accepts_rgb_arrays_and_shapes() -> None:
 def test_create_map_mask_honours_an_explicit_centre() -> None:
     mask1, _ = create_map_mask((11, 11), line_angle=0.0, width=0.0, center=(0.0, 0.0))
 
-    assert mask1[0, 0] == 0.0
-    assert mask1[0, -1] == 1.0
     np.testing.assert_allclose(mask1[:, 0], 0.0)  # the line moved from the centre to the left edge
     np.testing.assert_allclose(mask1[:, 1:], 1.0)
 
@@ -344,6 +342,7 @@ def test_imshow_compose_uses_the_style_norm_for_its_colour_bars() -> None:
             style2=MapStyle(cmap="cividis", norm=LogNorm(1e-3, 1.0)),
         )
 
+        assert len(fig.axes) == 3
         assert all(bar.get_yscale() == "log" for bar in fig.axes[1:])
     finally:
         plt.close(fig)
@@ -386,6 +385,7 @@ def test_compose_keeps_explicit_norm_identity_and_bounds() -> None:
         assert style.norm is norm
         assert norm.vmax == data.max()
         np.testing.assert_array_equal(artist.get_array(), compose_maps(data, data, style1=style, style2=style))
+        assert len(fig.axes) == 3
         for bar in fig.axes[1:]:
             assert bar.get_ylim() == pytest.approx((1.0, 50.0))
     finally:

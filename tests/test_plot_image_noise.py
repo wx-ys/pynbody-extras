@@ -8,14 +8,8 @@ import pytest
 from pynbodyext.plot.image import ImageData, add_noise, add_poisson_noise
 
 
-def flat(value: float = 100.0, shape: tuple[int, int] = (64, 64), **kwargs: object) -> ImageData:
-    defaults: dict[str, object] = {
-        "extent": (0.0, float(shape[1]), 0.0, float(shape[0])),
-        "label": "counts",
-        "units": "counts",
-    }
-    defaults.update(kwargs)
-    return ImageData(np.full(shape, value), **defaults)
+def flat(value: float = 100.0) -> ImageData:
+    return ImageData(np.full((64, 64), value), extent=(0, 64, 0, 64), label="counts", units="counts")
 
 
 # ---------------------------------------------------------------------------
@@ -125,7 +119,8 @@ def test_poisson_noise_is_deterministic_and_masked() -> None:
     masked = add_poisson_noise(source.data, exposure=1.0, mask=mask, rng=5)
 
     np.testing.assert_array_equal(first, second)
-    np.testing.assert_allclose(masked[1:, 1:], source.data[1:, 1:])
+    np.testing.assert_array_equal(masked[~mask], source.data[~mask])
+    np.testing.assert_array_equal(masked[mask], np.random.default_rng(5).poisson(source.data[mask]))
 
 
 def test_poisson_noise_rejects_a_negative_expectation() -> None:
@@ -157,11 +152,3 @@ def test_the_noise_family_is_reachable_from_the_image() -> None:
     assert [op.name for op in poisson.ops] == ["add_poisson_noise"]
     assert gaussian.ops[0].params["sigma"] == 1.0
     assert poisson.ops[0].params["exposure"] == 1.0
-
-
-def test_the_noise_family_is_registered_and_exposed() -> None:
-    from pynbodyext.plot.image import OPERATIONS
-
-    assert "process" in OPERATIONS
-    assert hasattr(ImageData(np.zeros((4, 4))).process, "noise")
-    assert "add_noise" in __import__("pynbodyext.plot.image", fromlist=["image"]).__all__

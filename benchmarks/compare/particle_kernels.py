@@ -13,7 +13,7 @@ def run(snapshot: Path, repeats: int) -> tuple[dict, dict]:
     from pynbody.array import SimArray
 
     from pynbodyext.calculate import Bin1D
-    from pynbodyext.properties import shape, turbulence
+    from pynbodyext.extensions.properties import shape, turbulence
 
     timings, outputs = {}, {}
 

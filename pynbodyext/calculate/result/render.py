@@ -1,8 +1,5 @@
 """Pretty and tree rendering helpers for calculator signatures.
 
-Extracted from ``signature.py`` to keep encoding/decoding concerns separate
-from display/rendering concerns.
-
 All functions here are pure string formatters operating on JSON-compatible
 signature payloads.
 
@@ -15,8 +12,6 @@ TreePrinter
     Renders payloads as short node labels for multi-line tree displays,
     e.g. ``MyCalc``.
 
-Both classes are stateless — every method is a ``@staticmethod``.
-Handler dispatch dicts are populated after each class definition.
 """
 
 from __future__ import annotations
@@ -141,46 +136,46 @@ _OP_SYMBOLS: dict[str, str] = {
     "eq": " == ",
     "ne": " != ",
 }
-_OP_PRECEDENCE: dict[str, int] = {"add": 10, "sub": 10, "mul": 20, "truediv": 20, "pow": 30}
+_OP_PRECEDENCE = {
+    **dict.fromkeys(_OP_SYMBOLS, 5),
+    "add": 10,
+    "sub": 10,
+    "mul": 20,
+    "truediv": 20,
+    "neg": 25,
+    "pos": 25,
+    "pow": 30,
+    "clip": 40,
+    "abs": 40,
+}
 _UNARY_SYMBOLS: dict[str, str] = {"neg": "-", "pos": "+", "abs": "abs"}
 
 
-def _op_expression(
-    op_name: Any,
-    operands: Any,
-    *,
-    operand: Callable[..., str],
-    value: Callable[[Any], str],
-    parent_op: str | None = None,
-) -> str:
-    """Render an ``OpProperty`` payload as an infix expression.
+def _op_expression(op_name: str, operands: list[Any], value: Callable[[Any], str]) -> str:
+    """Make the expression parse with the original operation order."""
 
-    The operator table, the precedence rule that decides when parentheses are
-    needed, and the ``clip``/unary spellings live here once: ``operand`` renders
-    one nested operand and ``value`` a leaf, which are the only two things the
-    signature and the tree renderings disagree on.
-    """
-    if op_name in {"add", "mul"}:
-        text = _OP_SYMBOLS[op_name].join(operand(i, parent_op=op_name) for i in operands)
-    elif op_name in _OP_SYMBOLS and len(operands) == 2:
-        left = operand(operands[0], parent_op=op_name)
-        right = operand(operands[1], parent_op=op_name)
-        text = f"{left}{_OP_SYMBOLS[op_name]}{right}"
-    elif op_name in _UNARY_SYMBOLS and len(operands) == 1:
-        child = operand(operands[0], parent_op=op_name)
-        text = f"{_UNARY_SYMBOLS[op_name]}({child})" if op_name == "abs" else f"{_UNARY_SYMBOLS[op_name]}{child}"
-    elif op_name == "clip" and len(operands) == 3:
-        text = f"{operand(operands[0])}.clip({value(operands[1])}, {value(operands[2])})"
-    else:
-        args = ", ".join(value(i) for i in operands)
-        text = f"OpProperty({_quote_string(str(op_name))}, [{args}])"
-    if (
-        parent_op in _OP_PRECEDENCE
-        and op_name in _OP_PRECEDENCE
-        and _OP_PRECEDENCE[op_name] < _OP_PRECEDENCE[parent_op]
-    ):
-        return f"({text})"
-    return text
+    def operand(index: int) -> str:
+        child = operands[index]
+        text = value(child)
+        if not isinstance(child, dict) or child.get("node") != "op_property":
+            return text
+        parent = _OP_PRECEDENCE[op_name]
+        rank = _OP_PRECEDENCE.get(child["op_name"], 40)
+        if rank == parent:
+            # Exponentiation groups to the right. Comparisons otherwise chain.
+            group = parent == 5 or (index == 0 if op_name == "pow" else index > 0)
+        else:
+            group = rank < parent
+        return f"({text})" if group else text
+
+    if op_name in _OP_SYMBOLS:
+        return _OP_SYMBOLS[op_name].join(operand(i) for i in range(len(operands)))
+    if op_name in _UNARY_SYMBOLS and len(operands) == 1:
+        return f"abs({value(operands[0])})" if op_name == "abs" else f"{_UNARY_SYMBOLS[op_name]}{operand(0)}"
+    if op_name == "clip" and len(operands) == 3:
+        return f"{operand(0)}.clip({value(operands[1])}, {value(operands[2])})"
+    args = ", ".join(value(i) for i in operands)
+    return f"OpProperty({_quote_string(str(op_name))}, [{args}])"
 
 
 # ---------------------------------------------------------------------------
@@ -264,23 +259,41 @@ class _ValuePrinter:
         init, order, keywords = _arguments(payload, inline_array_bytes)
         return ", ".join(_dataclass_arg_parts(init, order, cls.value, kw_only=keywords))
 
-    @classmethod
-    def property_operand(cls, payload: Any, *, parent_op: str | None = None) -> str:
-        """Render a nested property operation in context or format a plain operand as a value."""
-        if isinstance(payload, dict) and payload.get("node") == "op_property":
-            return cls.op(payload, parent_op=parent_op)
-        return cls.value(payload)
+    @staticmethod
+    def numpy_scalar(payload: dict[str, Any]) -> str:
+        """Format the encoded NumPy scalar value using its Python representation."""
+        if "parts" in payload:
+            return f"extended({', '.join(payload['parts'])})"
+        if "array" in payload:
+            return f"scalar(dtype={payload['array']['dtype']!r})"
+        return repr(payload.get("value"))
+
+    @staticmethod
+    def enum_(payload: dict[str, Any]) -> str:
+        """Display an enum payload using its short class name and encoded value."""
+        name = _short_class_name(str(payload.get("class", "")))
+        return f"{name}.{payload.get('value')}"
+
+    @staticmethod
+    def family(payload: dict[str, Any]) -> str:
+        """Quote the particle family name for use in a calculator expression."""
+        return _quote_string(str(payload.get("name", "")))
+
+    @staticmethod
+    def unit(payload: dict[str, Any]) -> str:
+        """Render a unit payload as a Unit constructor with a quoted unit expression."""
+        return f"Unit({_quote_string(str(payload.get('value', '')))})"
+
+    @staticmethod
+    def unsupported(payload: dict[str, Any]) -> str:
+        """Identify an unsupported payload by its short type name or a function marker."""
+        name = _short_class_name(str(payload.get("class", "?")))
+        return f"<unsupported {'fn' if name == 'function' else name}>"
 
     @classmethod
-    def op(cls, payload: dict[str, Any], *, parent_op: str | None = None) -> str:
-        """Render a property operation with parentheses determined by its enclosing operator."""
-        return _op_expression(
-            payload.get("op_name"),
-            payload.get("operands", ()),
-            operand=cls.property_operand,
-            value=cls.value,
-            parent_op=parent_op,
-        )
+    def op(cls, payload: dict[str, Any]) -> str:
+        """Render a property operation in the style of this printer."""
+        return _op_expression(payload["op_name"], payload.get("operands", []), cls.value)
 
 
 # ---------------------------------------------------------------------------
@@ -321,27 +334,6 @@ class SignaturePrinter(_ValuePrinter):
     # ------------------------------------------------------------------
     # Atomic value renderers
     # ------------------------------------------------------------------
-
-    @staticmethod
-    def numpy_scalar(payload: dict[str, Any]) -> str:
-        """Format the encoded NumPy scalar value using its Python representation."""
-        return repr(payload.get("value"))
-
-    @staticmethod
-    def enum_(payload: dict[str, Any]) -> str:
-        """Display an enum payload using its short class name and encoded value."""
-        name = _short_class_name(str(payload.get("class", "")))
-        return f"{name}.{payload.get('value')}"
-
-    @staticmethod
-    def family(payload: dict[str, Any]) -> str:
-        """Quote the particle family name for use in a calculator expression."""
-        return _quote_string(str(payload.get("name", "")))
-
-    @staticmethod
-    def unit(payload: dict[str, Any]) -> str:
-        """Render a unit payload as a Unit constructor with a quoted unit expression."""
-        return f"Unit({_quote_string(str(payload.get('value', '')))})"
 
     @staticmethod
     def array(payload: dict[str, Any]) -> str:
@@ -455,8 +447,6 @@ class SignaturePrinter(_ValuePrinter):
         """Show the calculator's short class name and identity fields except its opaque ID."""
         name = _short_class_name(str(payload.get("class", "Calculator")))
         identity = payload.get("identity", {})
-        if not identity or identity == {"opaque_id": identity.get("opaque_id")}:
-            return name
         parts = [f"{k}={SignaturePrinter.value(v)}" for k, v in identity.items() if k != "opaque_id"]
         return f"{name}({', '.join(parts)})" if parts else name
 
@@ -512,21 +502,21 @@ class TreePrinter(_ValuePrinter):
         TreePrinter.dataclass_args(payload)  # -> '42, "ssc", mass=True'
 
     The structural value rendering is inherited from :class:`_ValuePrinter`; what
-    this class decides is how a calculator reads (its head) and two value kinds —
-    an array by its shape, an unsupported value shortly.  Every other kind falls
+    this class decides is how a calculator reads (its head) and an array
+    reads (by shape). Every other kind falls
     back to the signature's spelling through ``_FALLBACK_VALUE_HANDLERS``, so a
     unit reads ``Unit('kpc')`` here exactly as it does there.
     """
 
     #: value kind -> method name; only the kinds this printer overrides
-    _VALUE_HANDLERS: ClassVar[dict[str, str]] = {"array": "array", "unsupported": "unsupported"}
+    _VALUE_HANDLERS: ClassVar[dict[str, str]] = {"array": "array"}
     #: the signature's table, consulted for every kind not named above
     _FALLBACK_VALUE_HANDLERS: ClassVar[dict[str, str]] = SignaturePrinter._VALUE_HANDLERS
     #: Dispatch table for calculator-head payloads.
     _CALCULATOR_HEADERS: ClassVar[dict[str, Callable[[dict[str, Any]], str]]] = {}
 
     # ------------------------------------------------------------------
-    # Atomic value renderers (the two tree-style overrides)
+    # Compact tree-style array labels
     # ------------------------------------------------------------------
 
     @staticmethod
@@ -537,12 +527,6 @@ class TreePrinter(_ValuePrinter):
         if not shape:
             return cls_name
         return f"{cls_name}[{shape[0]}]" if len(shape) == 1 else f"{cls_name}[{shape!r}]"
-
-    @staticmethod
-    def unsupported(payload: dict[str, Any]) -> str:
-        """Identify an unsupported tree payload by its short type name or a function marker."""
-        name = _short_class_name(str(payload.get("class", "?")))
-        return f"<unsupported {'fn' if name == 'function' else name}>"
 
     # ------------------------------------------------------------------
     # Calculator head renderers

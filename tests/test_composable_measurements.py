@@ -169,12 +169,12 @@ def test_real_store_preserves_products(sim):
     mass = (x @ y)["mass.sum"]
     for calc in (mass, mass.image, mass.image.psf(fwhm=0.5), x["mass.sum"].profile, x["mass.sum"].profile.fit()):
         first = calc(sim, store=store)
-        again = calc(sim, store=store, reuse=True)
-        assert type(first) is type(again)
+        again = calc.run(sim, store=store, reuse=True)
+        assert again.from_store and type(again.value) is type(first)
     assert mass(sim, store=store, reuse=True).image.gini() == mass.image.gini()(sim)
 
 
-def test_saved_definition_is_pinned(sim):
+def test_saved_definition_is_pinned(extension_registry, sim):
     from pynbodyext.calculate import derived, BinQuery
 
     @derived(version=4, requires=("count",))

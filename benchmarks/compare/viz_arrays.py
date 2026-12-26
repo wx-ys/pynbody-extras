@@ -1,6 +1,5 @@
 """Compare NumPy and fused C++ import of masked float32 grids in physical units."""
 
-import os
 from argparse import ArgumentParser
 from pathlib import Path
 from statistics import median
@@ -49,11 +48,7 @@ def main():
     args = parser.parse_args()
     if min(args.threads, args.repeats) < 1:
         parser.error("threads and repeats must be positive")
-    os.environ["OMP_NUM_THREADS"] = str(args.threads)
-    os.environ["OMP_DYNAMIC"] = "FALSE"
-    for name in ("OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "BLIS_NUM_THREADS"):
-        os.environ[name] = "1"
-    load_source(Path.cwd(), ("viz_array",))
+    load_source(Path.cwd(), ("viz_array",), threads=args.threads)
     print(f"OMP_NUM_THREADS={args.threads}  repeats={args.repeats}")
     import numpy as np
     from pynbody.array import SimArray

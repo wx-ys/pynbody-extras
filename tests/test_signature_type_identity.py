@@ -13,6 +13,7 @@ from __future__ import annotations
 import inspect
 
 import pytest
+from calculate_helpers import signature_registry as signature_registry
 from calculate_helpers import make_sim
 
 import pynbodyext.filters
@@ -27,15 +28,6 @@ from pynbodyext.calculate.interfaces import (
 from pynbodyext.calculate.result.signature import calculator_from_signature, calculator_to_signature
 from pynbodyext.filters import Sphere
 from pynbodyext.util._type import class_path, import_object
-
-
-@pytest.fixture
-def registry():
-    """Restore the signature-name registry after a test that declares classes."""
-    saved = dict(interfaces._SIGNATURE_TYPES)
-    yield interfaces._SIGNATURE_TYPES
-    interfaces._SIGNATURE_TYPES.clear()
-    interfaces._SIGNATURE_TYPES.update(saved)
 
 
 # ---------------------------------------------------------------------------

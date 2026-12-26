@@ -26,20 +26,14 @@ def kind_label(kind: str, *, compact: bool) -> str:
     )
 
 
-def input_node(node: CalculatorBase[Any, Any]) -> CalculatorBase[Any, Any]:
-    """Return the node whose init args should label the tree entry."""
-    return node
-
-
 def label_for(node: CalculatorBase[Any, Any], *, show_inputs: bool, compact_kinds: bool) -> str:
     """Build the ``name<kind>`` label for a tree entry, optionally with init args."""
     from pynbodyext.calculate.result.signature import calculator_pretty_init_args
 
     label = node.tree_label
-    target = input_node(node)
 
     if show_inputs:
-        init_text = calculator_pretty_init_args(target)
+        init_text = calculator_pretty_init_args(node)
         if init_text:
             label = f"{label}({init_text})"
 

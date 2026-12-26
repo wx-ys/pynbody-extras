@@ -12,7 +12,7 @@ import numpy as np
 from sqlalchemy import select
 
 from pynbodyext.calculate.result.signature import _pipeline_output_values, _source_method
-from pynbodyext.calculate.store.base import RecordRef
+from pynbodyext.calculate.store.base import RecordRef, SignatureMismatchError
 from pynbodyext.calculate.store.identity import sim_identity_key
 from pynbodyext.calculate.study.table import SavedResultRef
 from pynbodyext.orm.loading import parse_input_identity
@@ -222,6 +222,7 @@ class VisualizationDiscovery:
                 versions.c.id,
                 versions.c.version_id,
                 versions.c.record_key,
+                db._store.pointers_table.c.record_key.label("pointer_key"),
                 DataObject.identity_key,
                 DataObject.identity_json,
                 ResultSummary.ref_json,
@@ -246,6 +247,8 @@ class VisualizationDiscovery:
             else:
                 rows = sorted(matching_rows(session, stmt, DataObject.identity_key, inputs), key=attrgetter("id"))
             for row in rows:
+                if row.pointer_key != row.record_key:
+                    raise SignatureMismatchError("current cache pointer conflicts with its saved version")
                 summary = json.loads(row.summary_json)
                 for meta in visual_outputs(summary):
                     if (

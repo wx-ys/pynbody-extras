@@ -3,8 +3,7 @@
 // the pair — which cell, with what weighted value.  The reduction (a weighted
 // quantile, say) then happens in Python, where the definitions live.
 //
-// The Python fallback in `bins/_sph_scatter.py` does exactly this in NumPy; this is
-// the same arithmetic in a tight C++ loop, which is where the cost is.
+// NumPy reference: calculate/bins/_sph/scatter.py and kernels/grids.py.
 
 #include "image/scatter.hpp"
 #include "image/scatter_index.hpp"
@@ -61,6 +60,17 @@ struct Samples {
         return x;
     }
 };
+
+// Match the NumPy sequence of rounded operations at table boundaries.
+inline double table_index(double squared, double h, double size) {
+    const double scaled = std::sqrt(squared) / h;
+    return scaled * scaled / 4.0 * size;
+}
+
+inline double square(double d) {
+    const volatile double result = d * d;
+    return result;
+}
 
 struct Ranges {
     long low[3];
@@ -186,14 +196,14 @@ py::tuple scatter_pairs(const py::array& position, const py::array& smoothing, c
         for (std::size_t entry = 0; entry < r.size; ++entry) {
             std::int64_t flat = 0;
             double squared = 0.0;
-            for (std::size_t axis = 0; axis < dims; ++axis) {
+            for (std::size_t axis = dims; axis-- > 0;) {
                 const long j = r.low[axis] + index[axis];
                 const double centre = origins[axis] + ((double)j + 0.5) * widths[axis];
                 const double delta = centre - centre_pos[axis];
-                squared += delta * delta;
+                squared += square(delta);
                 flat += (axis == 0 ? j - low_row : j) * strides[axis];
             }
-            const double index_f = squared / (4.0 * h * h) * (double)table_size;
+            const double index_f = table_index(squared, h, static_cast<double>(table_size));
             const double kernel_value = index_f >= 0.0 && index_f < (double)table_size
                 ? table_data(static_cast<py::ssize_t>(index_f)) / normalization : 0.0;
             cell_data[at] = flat;

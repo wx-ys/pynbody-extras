@@ -25,14 +25,10 @@ def _bin_measure(bins: BinResultModel) -> np.ndarray:
     Notes
     -----
     Multiply the per-axis measures. For radial edges a and b the defaults are 4π(b³−a³)/3 on
-    r shells and π(b²−a²) on rxy rings. Use the live grid's membership and effective axis
-    measures.
+    r shells and π(b²−a²) on rxy rings.
 
     Respects any per-instance overrides set via
     :meth:`BinAxisAccessor.set_measure_type`.
-
-    For a 1-D radial grid this is the shell volume; for a 1-D projected grid
-    the annulus area; for a generic ND grid the product of per-axis measures.
 
     Examples
     --------
@@ -60,8 +56,7 @@ def _count(bins: BinNDResult) -> np.ndarray:
     Notes
     -----
     Sum one per assigned particle without mass weighting. Empty cells give zero and
-    particles outside all cells are excluded. Use the live grid's membership and effective
-    axis measures.
+    particles outside all cells are excluded.
 
     Examples
     --------
@@ -92,8 +87,7 @@ def _density(bins: BinNDResult) -> np.ndarray:
     Notes
     -----
     Sum mass per cell and divide by its measure. With physical kpc axes and Msol masses this
-    gives Msol/kpc³ on r shells or Msol/kpc² on rxy rings. Use the live grid's membership
-    and effective axis measures.
+    gives Msol/kpc³ on r shells or Msol/kpc² on rxy rings.
 
     Equivalent to ``bins["mass.sum.density"]`` and ``bins["mass.density"]``
     — all three share the same cache entry under the canonical key
@@ -129,8 +123,7 @@ def _number_density(bins: BinNDResult) -> np.ndarray:
     Notes
     -----
     Divide the unweighted count by cell measure, giving inverse volume on spherical shells
-    and inverse area on projected rings. Use the live grid's membership and effective axis
-    measures.
+    and inverse area on projected rings.
 
     A pointwise ratio of two per-cell quantities, so the smoothed version is the
     kernel-integrated count over the same cell measure.
@@ -163,7 +156,7 @@ def _enclosed_mass(bins: BinNDResult) -> np.ndarray:
     -----
     The prefix sum of binned masses starts at the first edge. A 1D empty shell adds zero.
     Unbinned interior mass is excluded, so start at zero for a complete spherical mass
-    profile. Use the live grid's membership and effective axis measures.
+    profile.
 
     Examples
     --------

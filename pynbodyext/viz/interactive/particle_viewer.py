@@ -12,13 +12,15 @@ from pynbodyext.viz.particle_remote import RemoteParticles
 from pynbodyext.viz.particle_scene import ParticleScene, _ranges
 
 from . import _navigation as nav
-from ._canvas import CameraEvents
+from ._canvas import CameraEvents, show_canvas
 
 
 class _PreviewCanvas(CameraEvents):
     viewer: ParticleViewer
 
-    def draw(self, pixels: np.ndarray) -> None:
+    def draw(self, pixels: np.ndarray | None = None) -> None:
+        if pixels is None:
+            pixels = self.viewer.preview()
         self.timer.stop()
         x, y = self.viewer.camera.edges
         extent = (float(x[0]), float(x[-1]), float(y[0]), float(y[-1]))
@@ -157,22 +159,7 @@ class ParticleViewer:
 
     def show(self, *, ax: Any = None, block: bool | None = None) -> Any:
         """Attach drag, Shift-drag, double click, wheel and home controls to axes."""
-        new = ax is None
-        if new:
-            import matplotlib.pyplot as plt
-
-            _, ax = plt.subplots(layout="constrained")
-        if self._canvas is not None:
-            self._canvas.disconnect(remove=True)
-        self._canvas = _PreviewCanvas(self, ax, colorbar=False)
-        try:
-            self._canvas.draw(self.preview())
-        except Exception:
-            self.disconnect()
-            raise
-        if new:
-            plt.show(block=block)
-        return ax
+        return show_canvas(self, _PreviewCanvas, ax, block, colorbar=False)
 
     def disconnect(self) -> None:
         """Release callbacks and the timer while leaving the caller's connection open."""

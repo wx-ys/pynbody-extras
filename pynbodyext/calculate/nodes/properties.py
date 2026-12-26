@@ -236,14 +236,10 @@ class PropertyBase(RuntimeCalculatorBase[TProp, TProp], Generic[TProp], ABC):
         return self._make_op("add", other, reverse=True)
 
     def __sub__(self, other: object) -> PropertyBase[TProp]:
-        from .expr import make_binary_op
-
-        return make_binary_op("sub", self, self.as_property(other))
+        return self._make_op("sub", other)
 
     def __rsub__(self, other: object) -> PropertyBase[TProp]:
-        from .expr import make_binary_op
-
-        return make_binary_op("sub", self.as_property(other), self)
+        return self._make_op("sub", other, reverse=True)
 
     def __mul__(self, other: object) -> PropertyBase[TProp]:
         return self._make_op("mul", other)
@@ -261,19 +257,13 @@ class PropertyBase(RuntimeCalculatorBase[TProp, TProp], Generic[TProp], ABC):
     def __truediv__(self: PropertyBase[float], other: object) -> PropertyBase[float]: ...
 
     def __truediv__(self, other: object) -> PropertyBase[Any]:
-        from .expr import make_binary_op
-
-        return make_binary_op("truediv", self, self.as_property(other))
+        return self._make_op("truediv", other)
 
     def __pow__(self, other: object) -> PropertyBase[Any]:
-        from .expr import make_binary_op
-
-        return make_binary_op("pow", self, self.as_property(other))
+        return self._make_op("pow", other)
 
     def __rpow__(self, other: object) -> PropertyBase[Any]:
-        from .expr import make_binary_op
-
-        return make_binary_op("pow", self.as_property(other), self)
+        return self._make_op("pow", other, reverse=True)
 
     def __neg__(self) -> PropertyBase[TProp]:
         from .expr import make_unary_op
@@ -292,9 +282,7 @@ class PropertyBase(RuntimeCalculatorBase[TProp, TProp], Generic[TProp], ABC):
 
     def ne(self, other: object) -> PropertyBase[Any]:
         """Return a symbolic ``self != other`` comparison."""
-        from .expr import make_binary_op
-
-        return make_binary_op("ne", self, self.as_property(other))
+        return self._make_op("ne", other)
 
     def eq_(self, other: object) -> PropertyBase[Any]:
         """Return a symbolic ``self == other`` comparison.
@@ -302,33 +290,23 @@ class PropertyBase(RuntimeCalculatorBase[TProp, TProp], Generic[TProp], ABC):
         The method is named ``eq_`` because Python's ``__eq__`` is intentionally
         not overloaded for symbolic truth testing.
         """
-        from .expr import make_binary_op
-
-        return make_binary_op("eq", self, self.as_property(other))
+        return self._make_op("eq", other)
 
     def lt(self, other: object) -> PropertyBase[Any]:
         """Return a symbolic ``self < other`` comparison."""
-        from .expr import make_binary_op
-
-        return make_binary_op("lt", self, self.as_property(other))
+        return self._make_op("lt", other)
 
     def le(self, other: object) -> PropertyBase[Any]:
         """Return a symbolic ``self <= other`` comparison."""
-        from .expr import make_binary_op
-
-        return make_binary_op("le", self, self.as_property(other))
+        return self._make_op("le", other)
 
     def gt(self, other: object) -> PropertyBase[Any]:
         """Return a symbolic ``self > other`` comparison."""
-        from .expr import make_binary_op
-
-        return make_binary_op("gt", self, self.as_property(other))
+        return self._make_op("gt", other)
 
     def ge(self, other: object) -> PropertyBase[Any]:
         """Return a symbolic ``self >= other`` comparison."""
-        from .expr import make_binary_op
-
-        return make_binary_op("ge", self, self.as_property(other))
+        return self._make_op("ge", other)
 
     __hash__ = object.__hash__
 

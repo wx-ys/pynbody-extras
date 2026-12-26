@@ -12,7 +12,7 @@ from pynbodyext.util.arrays import has_negative_weight
 from pynbodyext.util.rays import _prepare, projection_fields
 
 from ._distribution import distribution
-from ._reduce import _relative_paths, reduce_projections
+from ._reduce import _normalized_path, reduce_projections
 from .gradients import _Chords, _midpoints, _moments
 from .render import _detector_image, _entry_depths, _grid_trace, _render_batches
 
@@ -202,10 +202,7 @@ def _distributions(
                 offsets,
             )
         else:
-            path = np.where(np.isfinite(values), lengths, 0.0)
-            if weights is not None:
-                w = np.where(np.isfinite(weights) & (weights > 0), weights, 0.0)
-                path, _ = _relative_paths(path, w, w, offsets)
+            path = _normalized_path(values, weights, lengths, offsets)
             pieces = (values, values, path, path, offsets)
             origin = None
         maps = distribution(pieces, [mode for _, mode in requests], origin)

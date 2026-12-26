@@ -3,10 +3,11 @@
 import numpy as np
 import pynbody
 import pytest
+from calculate_helpers import portable
 from pynbody import units
 from pynbody.array import SimArray
 
-from pynbodyext.calculate import Bin1D, CalculatorBase, ValueCodec
+from pynbodyext.calculate import Bin1D, CalculatorBase
 from pynbodyext.properties import (
     ConditionalDistribution,
     JeansAnalysis,
@@ -23,11 +24,6 @@ def replay(node):
     restored = CalculatorBase.from_key(node.signature_key)
     assert restored.signature_key == node.signature_key
     return restored
-
-
-def portable(value):
-    codec = ValueCodec(portable_only=True)
-    return codec.decode(codec.encode(value))
 
 
 @pytest.fixture
@@ -181,7 +177,7 @@ def test_ppv_collapses_are_value_only_stages(galaxy):
     compare(replay(cube.position_velocity("y", mask=mask))(galaxy), position_velocity(value, "y", mask))
 
 
-def test_catalogue_checks_axis_order_before_measurement(galaxy):
+def test_catalogue_checks_axis_order_before_measurement(extension_registry, galaxy):
     from pynbodyext.calculate import derived
 
     xy_plan = xy()

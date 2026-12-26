@@ -242,3 +242,28 @@ def test_full_width_selects_positive_half_period_once(snapshot):
         f["PartType0/Coordinates"][2] = [10, 0, 0]
     block = next(iter_arepo_particles(snapshot, fields=("ParticleIDs",), center=[0, 0, 0], width="10 kpc"))
     assert block["ParticleIDs"].tolist() == list(range(BIG, BIG + 4))
+
+
+def test_header_only_constant_mass(snapshot):
+    with h5py.File(snapshot, "r+") as file:
+        del file["PartType1"]
+    (block,) = iter_arepo_particles(snapshot, family=1, fields=("Masses",))
+    np.testing.assert_allclose(
+        block["Masses"], [inspect_arepo(snapshot, family=1, fields=("Masses",)).constant_mass_msol]
+    )
+
+
+def test_empty_region_preserves_coordinate_dtype(snapshot):
+    with h5py.File(snapshot, "r+") as file:
+        file["Header"].attrs["Time"] = 0.5
+        data = file["PartType0/Coordinates"][:].astype("f4")
+        del file["PartType0/Coordinates"]
+        file["PartType0/Coordinates"] = data
+
+    def select(x):
+        (block,) = iter_arepo_particles(snapshot, fields=("Coordinates",), center=[x, 0, 0], radius=0.1)
+        return block["Coordinates"]
+
+    empty, full = select(6), select(0)
+    assert len(full) == 1 and len(empty) == 0
+    assert empty.dtype == full.dtype

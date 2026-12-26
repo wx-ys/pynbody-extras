@@ -1,4 +1,5 @@
 // Apply sparse interpolation stencils and their volume-weighted transpose.
+#include "measurements/column.hpp"
 #include "measurements/kernels.hpp"
 
 #include <pybind11/numpy.h>
@@ -21,16 +22,14 @@ using Index = py::ssize_t;
 using Indices = py::array_t<Index, py::array::c_style>;
 using Values = py::array_t<double, py::array::c_style>;
 
-void check_vector(const py::array& a) {
-    if (a.ndim() != 1 || !a.attr("flags").attr("aligned").cast<bool>() ||
-        !a.dtype().attr("isnative").cast<bool>())
-        throw py::value_error("Expected an aligned native vector.");
+void check_sparse_vector(const py::array& a) {
+    check_vector(a, "Expected an aligned native vector.");
 }
 
 Index check_stencil(const Indices& offsets, const Indices& ids, const Values& weights, Index sites) {
-    check_vector(offsets);
-    check_vector(ids);
-    check_vector(weights);
+    check_sparse_vector(offsets);
+    check_sparse_vector(ids);
+    check_sparse_vector(weights);
     const Index rows = offsets.size() - 1;
     if (rows < 0 || ids.size() != weights.size() || offsets.data()[0] != 0 ||
         offsets.data()[rows] != ids.size() || sites < 0 ||
@@ -87,7 +86,7 @@ struct Sample {
 
 py::array_t<double> sample(const Indices& offsets, const Indices& ids, const Values& weights,
                            const Values& values) {
-    check_vector(values);
+    check_sparse_vector(values);
     const Index rows = check_stencil(offsets, ids, weights, values.size());
     py::array_t<double> output(rows);
     const auto *ptr = offsets.data(), *index = ids.data();
@@ -117,7 +116,7 @@ py::array_t<double> sample_many(const Indices& offsets, const Indices& ids, cons
     for (const auto item : values) {
         if (!Values::check_(item)) throw py::value_error("Supply contiguous float64 fields.");
         const auto field = py::reinterpret_borrow<Values>(item);
-        check_vector(field);
+        check_sparse_vector(field);
         if (sites >= 0 && field.size() != sites)
             throw py::value_error("Supply one value per site in every field.");
         sites = field.size();
@@ -164,7 +163,7 @@ py::array_t<double> sample_many(const Indices& offsets, const Indices& ids, cons
 
 Index check_support(const Indices& offsets, const Indices& ids, const Values& weights,
                     const Values& volumes, Index sites) {
-    check_vector(volumes);
+    check_sparse_vector(volumes);
     const Index rows = check_stencil(offsets, ids, weights, sites);
     if (volumes.size() != rows)
         throw py::value_error("Supply one voxel volume per interpolation row.");
@@ -204,8 +203,8 @@ bool overlaps(const py::array& a, const py::array& b) {
 
 void accumulate(const Indices& offsets, const Indices& ids, const Values& weights, const Values& volumes,
                 Values norm, Values correction) {
-    check_vector(norm);
-    check_vector(correction);
+    check_sparse_vector(norm);
+    check_sparse_vector(correction);
     if (norm.size() != correction.size() || !norm.writeable() || !correction.writeable())
         throw py::value_error("Supply two writable interpolation vectors of equal size.");
     const Index rows = check_support(offsets, ids, weights, volumes, norm.size());

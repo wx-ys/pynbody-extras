@@ -499,23 +499,23 @@ class _HaloResults:
         binding = self._halo._binding()
         if binding is not None:
             return Results._lookup(self._halo, key, binding=binding)
-        if self._halo.kind != "halo":
-            return None
+        source = self._registered()
+        return None if source is None else Results(source).get(key)
+
+    def _registered(self) -> Input | None:
+        """Resolve an independent registration without materializing a catalogue binding."""
         try:
             desc = self._halo._exact_description()
         except NotImplementedError:
             return None
-        db = self._halo._database
-        source = db._registered_input(desc.signature)
-        # Adapter membership alone does not validate an independently registered input.
-        return None if source is None else Results(source).get(key)
+        return self._halo._database._registered_input(desc.signature)
 
     def __len__(self) -> int:
-        source = self._halo._bound()
+        source = self._registered()
         return 0 if source is None else len(Results(source))
 
     def __repr__(self) -> str:
-        source = self._halo._bound()
+        source = self._registered()
         return "<0 results; membership not yet materialized>" if source is None else repr(Results(source))
 
 

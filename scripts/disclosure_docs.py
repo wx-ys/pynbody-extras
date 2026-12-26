@@ -14,7 +14,7 @@ LEVELS = {
     "L5": ["Implementation"],
 }
 _HEADINGS = {heading for headings in LEVELS.values() for heading in headings}
-_HEADER = re.compile(r"^([A-Za-z][A-Za-z ]*)\n(-+)[ \t]*$", re.MULTILINE)
+_HEADER = re.compile(r"^([A-Za-z][^\n]*)\n(-+)[ \t]*$", re.MULTILINE)
 _PARAM = re.compile(r"^(\*{0,2}\w+(?:,\s*\*{0,2}\w+)*)\s*:\s*\S", re.MULTILINE)
 
 

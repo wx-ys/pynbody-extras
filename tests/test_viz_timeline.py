@@ -108,7 +108,7 @@ def test_snapshot_poses_and_nonuniform_fixed_camera_match_direct_measurements():
     series = viz.VolumeSequence.from_times([0, 0.7, 2], scenes)
     cameras = path(3)
     tf = transfer()
-    for i, frame in enumerate(series.timeline(cameras).render(tf)):
+    for i, frame in zip(range(len(cameras)), series.timeline(cameras).render(tf), strict=True):
         assert frame.camera is cameras[i] and frame.is_snapshot
         assert frame.time == series.times[i]
         np.testing.assert_array_equal(frame.rgb, scenes[i].render(cameras[i], tf).rgb)

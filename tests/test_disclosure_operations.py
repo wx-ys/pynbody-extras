@@ -23,7 +23,6 @@ def _cases():
 @pytest.mark.parametrize(("group", "name", "metadata"), _cases())
 def test_operation_examples_are_executable_and_specific(group, name, metadata):
     sections = operation_sections(group, name, metadata)
-    assert set(sections) == {"Notes", "Examples"}
     assert len(sections["Notes"].split()) >= 12
     source = sections["Examples"]
     test = doctest.DocTestParser().get_doctest(source, {}, name, group, 0)

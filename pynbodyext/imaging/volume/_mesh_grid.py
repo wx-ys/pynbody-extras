@@ -179,8 +179,6 @@ class MeshGrid:
         fallback = None
         if self._masses:
             norm = self._support(block, batch, cache)
-            if not np.isfinite(norm).all():
-                raise ValueError("Unresolved mass support. Rescale the source or grid.")
             if np.any(norm == 0):
                 fallback = _Deposits(self, block, norm == 0)
             for name, mass in self._masses.items():

@@ -129,7 +129,7 @@ python -m pytest tests/test_package_layers_contract.py tests/test_layering_contr
 - [流水线作用域](../adr/0022-pipeline-transform-scopes.md)和[粒子选择记录](../adr/0023-selection-observations.md)规定了跨分支借用数组与异常时恢复参考系的规则。[分箱指南](../../pynbodyext/calculate/bins/README.zh-CN.md)说明哪些测量仍需访问粒子。
 - 在调用方事务内回放输入时，用 `AnalysisRepository._get_input_in` 加载身份层级。需要脱离会话使用位置列表时，用 `get_input`。参见[回放与回滚测试](../../tests/test_selection_reads.py)。
 - `Catalogues._default` 选择首选目录。登记和回放共享 `_keys_match_membership`，各自保留格式检查。目录宿主、粒子集合与树上的祖先各有独立标识。时间轴保留缺测点及其原因，缺测点没有计算单元。
-- 自适应分箱求解器可修改自己的工作数组。检查[权重隔离](../../tests/test_plot_image_adaptive.py)与[通道广播](../../tests/test_plot_image_compose.py)。[图像层边界](../../tests/test_image_boundary_contract.py)仅允许在类型注解中引用计算器类型。
+- 自适应分箱求解器可修改自己的工作数组。检查[权重隔离](../../tests/test_plot_image_adaptive.py)与[通道广播](../../tests/test_plot_image_compose.py)。[图像层边界](../../tests/test_package_layers_contract.py)仅允许在类型注解中引用计算器类型。
 - Python 层负责粒子选择和单位。引力、SPH 散射与测量分别有独立内核，见[原生代码指南](../../cpp/README.zh-CN.md)与 [C++ 引力测试](../../cpp/gravity/tests/test_core.cpp)。
 
 ### 科学计算源码布局

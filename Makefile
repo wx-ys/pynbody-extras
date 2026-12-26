@@ -10,18 +10,12 @@ COLOR ?= 1
 ifeq ($(COLOR),1)
 C_RESET  := \033[0m
 C_BOLD   := \033[1m
-C_DIM    := \033[2m
-C_BLUE   := \033[34m
 C_GREEN  := \033[32m
-C_YELLOW := \033[33m
 C_CYAN   := \033[36m
 else
 C_RESET  :=
 C_BOLD   :=
-C_DIM    :=
-C_BLUE   :=
 C_GREEN  :=
-C_YELLOW :=
 C_CYAN   :=
 endif
 
@@ -134,30 +128,24 @@ bench-check:
 bench-setup:
 	$(PY) -m asv -vv setup
 
-# ---- Generic benchmark entrypoints ----
-# Usage:
-#   make bench BENCH="bench_gravity.TimeGravityRealData"
 BENCH ?=
 ASV_ARGS ?=
 
-# Only pass --bench when BENCH is non-empty
 BENCH_FLAG := $(if $(strip $(BENCH)),--bench "$(BENCH)",)
 
 bench:
-	$(PY) -m asv run $(BENCH_FLAG) -- $(ASV_ARGS)
+	$(PY) -m asv run $(BENCH_FLAG) $(ASV_ARGS)
 
 bench-v:
-	$(PY) -m asv run -v $(BENCH_FLAG) -- $(ASV_ARGS)
+	$(PY) -m asv run -v $(BENCH_FLAG) $(ASV_ARGS)
 
-# Run benchmarks at latest commit only (single revision)
 bench-head:
-	$(PY) -m asv run $(BENCH_FLAG) HEAD^! -- $(ASV_ARGS)
+	$(PY) -m asv run $(BENCH_FLAG) HEAD^! $(ASV_ARGS)
 
 
-# Continuous regression gate
 BASE ?= origin/main
 HEAD ?= HEAD
 FACTOR ?= 1.10
 
 bench-continuous:
-	$(PY) -m asv continuous --factor "$(FACTOR)" --split "$(BASE)" "$(HEAD)" $(BENCH_FLAG) -- $(ASV_ARGS)
+	$(PY) -m asv continuous --factor "$(FACTOR)" --split "$(BASE)" "$(HEAD)" $(BENCH_FLAG) $(ASV_ARGS)

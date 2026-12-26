@@ -207,20 +207,13 @@ class _Axis:
         )
 
 
-def _measurement(value: float, unit: str, name: str) -> float:
-    # Coercion to a plain ndarray would discard a catalogue's missing-value mask.
-    if np.ma.is_masked(value):
-        raise ValueError(f"{name} cannot be masked.")
-    return _number(value, unit, name)
-
-
 def _coordinates(
     snapshots: tuple[int, ...], reasons: Sequence[str | None], values: Mapping[int, float], unit: str, name: str
 ) -> np.ndarray:
     out = np.full(len(snapshots), np.nan)
     for i, snap in enumerate(snapshots):
         if snap in values:
-            out[i] = _measurement(values[snap], unit, name)
+            out[i] = _number(values[snap], unit, name)
         elif reasons[i] is None:
             raise ValueError(f"{name} missing for snapshot {snap}.")
     return out
@@ -308,7 +301,7 @@ def assembly_history(
     >>> assert result.peak[0] == 3
     >>> assert result.assembly.snapshots == (1, 2)
     """
-    fraction = _measurement(fraction, "1", "fraction")
+    fraction = _number(fraction, "1", "fraction")
     if not 0 < fraction <= 1:
         raise ValueError("fraction must lie in (0, 1].")
     if isinstance(at_peak, str):
@@ -456,7 +449,7 @@ def first_infall(
     >>> e = first_infall(infall, 10, times_gyr=times, inner_fraction=0.5)[0]
     >>> assert e.outer.snapshots == (1, 2) and e.inner.snapshots == (2, 3)
     """
-    fraction = _measurement(inner_fraction, "1", "inner_fraction")
+    fraction = _number(inner_fraction, "1", "inner_fraction")
     if not 0 < fraction < 1:
         raise ValueError("inner_fraction must lie in (0, 1).")
     snaps = tracks.snapshots
@@ -464,7 +457,7 @@ def first_infall(
     if isinstance(radius_kpc, Mapping):
         radii = _coordinates(snaps, tracks.reasons, radius_kpc, "kpc", "radius_kpc")
     else:
-        radii = np.full(len(snaps), _measurement(radius_kpc, "kpc", "radius_kpc"))
+        radii = np.full(len(snaps), _number(radius_kpc, "kpc", "radius_kpc"))
     if np.any(radii <= 0):
         raise ValueError("radius_kpc must be positive.")
     temp = None

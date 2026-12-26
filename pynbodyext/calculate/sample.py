@@ -32,7 +32,7 @@ import json
 import os
 import warnings
 from collections.abc import Sized
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from itertools import islice
 from typing import TYPE_CHECKING, Any
 
@@ -278,8 +278,6 @@ class SampleTable(InfoView):
 
     def _store_for(self, identity: tuple[Any, ...]) -> Any:
         """The store to use for one row: none for a session identity in a persistent store."""
-        if self.store is None:
-            return None
         if self._persistent() and not is_stable_sim_identity(identity):
             return None
         return self.store
@@ -439,14 +437,18 @@ class SampleTable(InfoView):
         """A new table with the rows for which ``predicate(row)`` is true.
 
         ``row["m_star"]`` reads a value (``None`` when missing); the new table
-        shares this one's columns, catalog and store.
+        has its own row and column mappings. The measured values, catalog
+        and store remain shared.
         """
         out = SampleTable(
             store=self.store, store_name=self.store_name, sim_identity=self.sim_identity, catalog=self.catalog
         )
         out._columns = dict(self._columns)
-        out._calculators = self._calculators
-        out._rows = {identity: row for identity, row in self._rows.items() if predicate(row)}
+        out._calculators = dict(self._calculators)
+        out._rows = {
+            key: replace(row, values=row.values.copy(), refs=row.refs.copy(), errors=row.errors.copy())
+            for key, row in self._rows.items() if predicate(row)
+        }
         return out
 
     # ------------------------------------------------------------------
@@ -466,6 +468,8 @@ class SampleTable(InfoView):
     def _records(
         self, identity: bool, units: Mapping[str, str] | None
     ) -> tuple[list[dict[str, Any]], dict[str, str | None]]:
+        if "name" in self._columns or (identity and "identity" in self._columns):
+            raise ValueError("Column label conflicts with exported row metadata (name or identity).")
         conversions = {} if units is None else dict(units)
         if set(conversions) - set(self._columns):
             raise KeyError("unknown column in unit conversions")
@@ -544,8 +548,8 @@ class SampleTable(InfoView):
     ) -> SampleTable:
         """Rebuild values and validated pinned refs without reading a backend.
 
-        Version 1 tables load with empty refs. The optional store is bound only
-        when explicitly supplied; ``store_name`` is a label, not a resolver.
+        Only the current schema is accepted. Supply a store explicitly to bind
+        it. The ``store_name`` field only labels the source.
         Column calculators are rebuilt on first use.
         """
         schema = data.get("schema")

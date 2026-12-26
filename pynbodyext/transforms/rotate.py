@@ -90,40 +90,9 @@ class AlignVec(TransformBase[Rotation]):
         return target.rotate(trans, description=self.__class__.__name__)
 
     @staticmethod
-    def _safe_up(ang: np.ndarray, up: np.ndarray | None = None, parallel_tol: float = 1e-6) -> np.ndarray:
-        """
-        Return a safe 'up' vector that is not (nearly) parallel to `ang`.
-
-        Parameters
-        ----------
-        ang : array_like
-            The angular momentum vector.
-        up : array_like or None
-            Preferred up vector. If None, a default of [0,1,0] is used (but possibly replaced
-            if parallel); if provided and nearly parallel to `ang`, a safe axis is chosen.
-        parallel_tol : float
-            Tolerance for considering vectors parallel (default 1e-6).
-
-        Returns
-        -------
-        numpy.ndarray
-            A unit vector usable as `up` that is not (nearly) parallel to `ang`.
-        """
-        angn = AlignVec._unit_direction(ang)
-
-        if up is None:
-            up_arr = np.array([0.0, 1.0, 0.0], dtype=float)
-        else:
-            up_arr = np.asarray(up, dtype=float)
-            if np.linalg.norm(up_arr) == 0 or np.isnan(up_arr).any():
-                up_arr = np.array([0.0, 1.0, 0.0], dtype=float)
-
-        upn = up_arr / np.linalg.norm(up_arr)
-
-        # If up and ang are nearly parallel, pick coordinate axis least aligned with ang
-        if abs(np.dot(angn, upn)) > 1.0 - parallel_tol:
-            axes = np.eye(3, dtype=float)
-            dots = np.abs(axes @ angn)
-            upn = axes[np.argmin(dots)]
-
-        return upn
+    def _safe_up(ang: np.ndarray) -> np.ndarray:
+        """Choose the least aligned axis if the usual y direction is nearly parallel."""
+        direction = AlignVec._unit_direction(ang)
+        if abs(direction[1]) > 1.0 - 1e-6:
+            return np.eye(3)[np.argmin(np.abs(direction))]
+        return np.array([0., 1., 0.])

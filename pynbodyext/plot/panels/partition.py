@@ -214,10 +214,6 @@ def partition(
     The display fits scales to the entire selected fields before masking.
     Use view.colorbar(key, bounds=...) for an inset or pass cax explicitly.
 
-    Check physical registration before combining maps. Full-resolution labels use
-    [y, x] order. Colour limits are determined on each full scalar image before
-    region masks hide any pixels.
-
     Examples
     --------
     Show a measured temperature and its box average on opposite sides of one

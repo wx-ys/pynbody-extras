@@ -113,13 +113,12 @@ class Observation(Measurement):
     >>> import numpy as np
     >>> from pynbodyext.calculate import VolumeData, view
     >>> from pynbodyext.util.camera import Camera
-    >>> grid = VolumeData.from_arrays(np.full((2, 1, 1), 3.), units="Msol kpc^-3",
-    ...                               edges=([0, 1, 2], [0, 1], [0, 2]))
+    >>> grid = VolumeData.from_arrays(np.full((2, 1, 1), 3.0), units="Msol kpc^-3", edges=([0, 1, 2], [0, 1], [0, 2]))
     >>> camera = Camera([1, 0.5, 1], [0, 0, 1], [2, 1], 2, [2, 1])
     >>> observed = view(camera).integral(name="column").apply(grid)
     >>> column = observed.image("column")
-    >>> assert column.data.shape == (1, 2) and np.allclose(column.data, 6.)
-    >>> assert np.isclose(column.units.ratio("Msol kpc^-2"), 1.) and observed.bands is None
+    >>> assert column.data.shape == (1, 2) and np.allclose(column.data, 6.0)
+    >>> assert np.isclose(column.units.ratio("Msol kpc^-2"), 1.0) and observed.bands is None
     """
 
     _visual_product = "observation"
@@ -378,8 +377,11 @@ class View:
     >>> from pynbodyext.util.camera import Camera
     >>> camera = Camera([0.5, 0.5, 1], [0, 0, 1], 1, 2, 1)
     >>> request = View(camera).mean("temp", weight="rho", name="T")
-    >>> grid = VolumeData.from_arrays({"rho": [[[1., 3.]]], "temp": [[[10., 30.]]]},
-    ...     edges=([0, 1], [0, 1], [0, 1, 2]), units={"rho": "Msol kpc^-3", "temp": "K"})
+    >>> grid = VolumeData.from_arrays(
+    ...     {"rho": [[[1.0, 3.0]]], "temp": [[[10.0, 30.0]]]},
+    ...     edges=([0, 1], [0, 1], [0, 1, 2]),
+    ...     units={"rho": "Msol kpc^-3", "temp": "K"},
+    ... )
     >>> restored = View.from_dict(request.to_dict())
     >>> assert restored.apply(grid).image("T").data[0, 0] == 25
     """
@@ -877,11 +879,8 @@ class View:
             )
         else:
             images = {}
-            frame = (
-                renderer.render(self.camera, self.transfer, batch_size=batch_size)
-                if self.transfer is not None
-                else None
-            )
+            assert self.transfer is not None
+            frame = renderer.render(self.camera, self.transfer, batch_size=batch_size)
         return self._result(images, frame, geometry="cartesian" if isinstance(source, VolumeData) else "voronoi")
 
     def _result(self, images: dict[str, ImageData], frame: RenderResult | None, *, geometry: str) -> Observation:

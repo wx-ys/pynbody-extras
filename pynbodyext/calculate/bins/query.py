@@ -39,7 +39,15 @@ if TYPE_CHECKING:
     from .result import BinNDResult
     from .statistics import _ParsedKey
 
-__all__ = ["ApplyKey", "BinQueryService", "DerivedKey", "DensityResolver", "PipelineStatKey", "QueryCache", "StatPipeline"]
+__all__ = [
+    "ApplyKey",
+    "BinQueryService",
+    "DerivedKey",
+    "DensityResolver",
+    "PipelineStatKey",
+    "QueryCache",
+    "StatPipeline",
+]
 
 
 class BinQueryService:
@@ -76,7 +84,7 @@ class BinQueryService:
     >>> sim = pynbody.new(star=3)
     >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
     >>> sim["pos"][:, 0] = [0.5, 1.5, 2.5]
-    >>> sim["mass"][:] = [2., 4., 6.]
+    >>> sim["mass"][:] = [2.0, 4.0, 6.0]
     >>> x = Bin1D("x", 0, 3, 3)
     >>> grid = x(sim)
     >>> import numpy as np
@@ -147,8 +155,9 @@ class BinQueryService:
                 weight=weight,
                 query_keys=[entry[1] for entry in outputs],
             )
-            for (key, _, _), array in zip(outputs, arrays, strict=True):
+            for (key, label, _), array in zip(outputs, arrays, strict=True):
                 resolved[key] = array
+                self._diagnostics.record("query", key=label, scope="particles")
         return {key: resolved[key] for key in keys}
 
     def resolve(self, key: str | BinQuery[Any]) -> BinsArray:

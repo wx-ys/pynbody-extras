@@ -3,19 +3,11 @@
 import numpy as np
 import pynbody
 import pytest
-from native_helpers import require_native
+from native_helpers import scatter_pairs as scatter_pairs
 from pynbody.array import SimArray
 
 from pynbodyext.calculate import Bin1D
 from pynbodyext.calculate.bins._sph import scatter as _sph_scatter
-
-
-@pytest.fixture
-def builder():
-    require_native()
-    from pynbodyext import _native
-
-    return _native.scatter_pairs
 
 
 def test_float32_kernel_samples_are_shared_by_all_slabs():
@@ -29,7 +21,7 @@ def test_float32_kernel_samples_are_shared_by_all_slabs():
 
 
 @pytest.mark.parametrize("weighted", [False, True])
-def test_unshifted_slabs_borrow_projected_coordinates_and_scalar_fields(monkeypatch, builder, weighted):
+def test_unshifted_slabs_borrow_projected_coordinates_and_scalar_fields(monkeypatch, scatter, weighted):
     sim = pynbody.new(dm=4)
     sim["pos"] = SimArray([[0.5, 1, 1.5], [0.5, 2, 1.5], [33.5, 3, 0.5], [33.5, 4, 0.5]], "kpc")
     sim["smooth"] = SimArray(np.full(4, 0.4), "kpc")
@@ -49,7 +41,7 @@ def test_unshifted_slabs_borrow_projected_coordinates_and_scalar_fields(monkeypa
         else:
             assert extra.strides == (0,)
         calls.append(rest[-3:-1])
-        return builder(position, smoothing, support, value, extra, *rest)
+        return scatter(position, smoothing, support, value, extra, *rest)
 
     monkeypatch.setattr(_sph_scatter, "native_pair_builder", lambda: record)
     result = view["vz.disp@mass" if weighted else "vz.disp"]
@@ -72,7 +64,7 @@ def test_single_periodic_shift_never_changes_the_snapshot():
     np.testing.assert_array_equal(np.asarray(sim["pos"]), before)
 
 
-def test_native_scatter_borrows_single_precision_fields_only_without_transforms(monkeypatch, builder):
+def test_native_scatter_borrows_single_precision_fields_only_without_transforms(monkeypatch, scatter):
     sim = pynbody.new(dm=3)
     sim["pos"] = SimArray(np.full((3, 3), 0.5), "kpc")
     sim["smooth"] = SimArray(np.full(3, 0.3), "kpc")
@@ -88,7 +80,7 @@ def test_native_scatter_borrows_single_precision_fields_only_without_transforms(
         if len(calls) == 1:
             assert np.shares_memory(value, sim["signal"])
             assert np.shares_memory(extra, sim["particlew"])
-        return builder(pos, smooth, support, value, extra, *rest)
+        return scatter(pos, smooth, support, value, extra, *rest)
 
     monkeypatch.setattr(_sph_scatter, "native_pair_builder", lambda: record)
     result = view["signal.disp@particlew"]
@@ -102,12 +94,12 @@ def test_native_scatter_borrows_single_precision_fields_only_without_transforms(
     assert result.units == sim["signal"].units
 
 
-def _pairs(builder, *arrays):
-    return builder(*arrays, 2, 0.25, [0.0, 0.0], [0.5, 0.5], [6, 8], [8, 1], 1, 5, 2)
+def _pairs(scatter, *arrays):
+    return scatter(*arrays, 2, 0.25, [0.0, 0.0], [0.5, 0.5], [6, 8], [8, 1], 1, 5, 2)
 
 
 @pytest.mark.parametrize("layout", ["strided", "unaligned", "float32", "mixed", "swapped"])
-def test_pair_order_and_weights_match_contiguous_inputs(builder, layout):
+def test_pair_order_and_weights_match_contiguous_inputs(scatter, layout):
     xyz = np.arange(18, dtype=float).reshape(6, 3) / 8
     inputs = [
         xyz[::-1, ::-2],
@@ -134,8 +126,8 @@ def test_pair_order_and_weights_match_contiguous_inputs(builder, layout):
     for a in inputs:
         a.setflags(write=False)
     copies = [np.array(a, dtype=float, order="C", copy=True) for a in inputs]
-    expected = _pairs(builder, *copies)
-    actual = _pairs(builder, *inputs)
+    expected = _pairs(scatter, *copies)
+    actual = _pairs(scatter, *inputs)
     assert len(actual[0]) > 0
     for result, reference in zip(actual, expected, strict=True):
         assert result.tobytes() == reference.tobytes()
@@ -145,8 +137,8 @@ def test_pair_order_and_weights_match_contiguous_inputs(builder, layout):
 
 
 @pytest.mark.parametrize("index", [1, 2, 3, 4])
-def test_native_pair_fields_must_have_one_scalar_per_row(builder, index):
+def test_native_pair_fields_must_have_one_scalar_per_row(scatter, index):
     inputs = [np.ones((3, 2)), *[np.ones(3) for _ in range(5)]]
     inputs[index] = np.ones((3, 2))
     with pytest.raises(ValueError, match="one entry per row"):
-        _pairs(builder, *inputs)
+        _pairs(scatter, *inputs)

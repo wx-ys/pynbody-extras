@@ -171,7 +171,7 @@ def _listing(path: str, key: str, role: str | None, query: str | None) -> list[t
     scope = None if key in ("", "api", "api/pynbodyext") else _descendants(nodes, key)
     owner = nodes[key].get("owner") if key else None
     if key in tools and nodes[key]["visibility"] == "export":
-        owner = nodes[key]["title"] if path.startswith("api/") else path
+        owner = path if path in tools[key] else nodes[key]["title"]
     module = key.removeprefix("api/") if scope is not None and nodes[key].get("role") == "module" else ""
     rows = []
     for candidate, names in tools.items():
@@ -195,7 +195,7 @@ def _listing(path: str, key: str, role: str | None, query: str | None) -> list[t
                     local = [n for n in names if n.rpartition(".")[0] == owner]
                 if local:
                     name = local[0]
-        if query and query.casefold() not in (name + " " + node["summary"]).casefold():
+        if query and query.casefold() not in " ".join((name, node["summary"], *names)).casefold():
             continue
         rows.append((name, candidate))
     return sorted(rows)

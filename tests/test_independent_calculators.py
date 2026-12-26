@@ -4,6 +4,8 @@ import json
 import subprocess
 import sys
 
+from import_helpers import INTERRUPT
+
 
 def probe(code, payload=""):
     result = subprocess.run(
@@ -151,7 +153,7 @@ except TypeError as exc:
 else:
     raise AssertionError("Unloaded built-in name was claimed")
 assert registered_signature_type(name) is None
-assert "pynbodyext.extensions.properties.base" not in sys.modules
+assert "pynbodyext.extensions.properties.sums" not in sys.modules
 from pynbodyext.properties import ParamSum
 assert registered_signature_type(name) is ParamSum
 """)
@@ -199,31 +201,14 @@ def test_an_incomplete_calculator_import_cannot_be_used_for_replay():
     probe(
         """
 import sys
-from importlib.machinery import PathFinder
 from pynbodyext.calculate import CalculatorBase
 key = sys.stdin.read()
-module = "pynbodyext.extensions.properties.sums"
-class Broken:
-    def find_spec(self, name, path, *args):
-        if name == module:
-            spec = PathFinder.find_spec(name, path)
-            execute = spec.loader.exec_module
-            def fail(mod):
-                execute(mod)
-                raise ImportError("after registration")
-            spec.loader.exec_module = fail
-            return spec
-hook = Broken()
-sys.meta_path.insert(0, hook)
-for _ in range(2):
-    try:
-        CalculatorBase.from_key(key)
-    except ImportError as exc:
-        assert "after registration" in str(exc)
-    else:
-        raise AssertionError("Replayed a partially loaded class")
-    assert module not in sys.modules
-sys.meta_path.remove(hook)
+owner = "pynbodyext.extensions.properties.sums"
+def action():
+    return CalculatorBase.from_key(key)
+"""
+        + INTERRUPT
+        + """
 assert CalculatorBase.from_key(key).signature_key == key
 """,
         ParamSum("mass").signature_key,

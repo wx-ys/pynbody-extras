@@ -11,14 +11,10 @@ from importlib import import_module
 from typing import Any
 
 from scripts.audit_api import GRAPH, TARGET, source_index, source_module
+from scripts.audit_registries import _factory_fields
 from scripts.disclosure_docs import diagnostics, parse, validate
 
 _NONCALLABLE = {"module", "property", "value", "type-alias"}
-
-
-def _sections(doc: str) -> dict[str, str]:
-    """Keep the summary in its own field and retain the prose before the first heading."""
-    return parse(doc)[0]
 
 
 class _Symbol(str):
@@ -69,11 +65,7 @@ def _signature(obj: Any, receiver: bool, names: str) -> tuple[str, list[str]]:
     ):
         # Declarative calculators also bind a generated method whose receiver is named "instance".
         params.pop(0)
-    factories = set()
-    if dataclasses.is_dataclass(obj):
-        factories = {
-            field.name for field in dataclasses.fields(obj) if field.default_factory is not dataclasses.MISSING
-        }
+    factories = _factory_fields(obj)
     visible = []
     for param in params:
         default = _Symbol("<factory>") if param.name in factories else _default(param.default, obj)

@@ -160,7 +160,7 @@ class ToomreQ(PropertyBase[dict[str, Any]]):
 
     def __post_init__(self) -> None:
         _same_frame(self.bins)
-        _same_frame(self.rotation_curve)
+        _same_frame(self.rotation_curve, argument="the rotation curve")
         freeze_axis(self, "rotation_curve")
         if self.family not in ("star", "gas"):
             raise ValueError("family must be star or gas.")

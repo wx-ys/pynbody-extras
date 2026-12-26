@@ -102,9 +102,7 @@ static py::array_t<double> scatter_sums(
                     for (long j = r.low[1]; j < r.high[1]; ++j) {
                         const double cy = origins[1] + (static_cast<double>(j) + 0.5) * widths[1];
                         const double dy = cy - py_coord;
-                        double squared = dx * dx;
-                        squared += dy * dy;
-                        const double index = squared / (4.0 * h * h) * table_size;
+                        const double index = table_index(square(dy) + square(dx), h, table_size);
                         if (!(index >= 0.0 && index < table_size)) continue;
                         const double common = kernel(static_cast<py::ssize_t>(index)) / normalization * measure;
                         if (common == 0.0 || !std::isfinite(common)) continue;

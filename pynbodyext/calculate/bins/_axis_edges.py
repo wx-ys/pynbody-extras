@@ -37,7 +37,9 @@ def _linear_edges(values: np.ndarray, nbins: int, vmin: float, vmax: float) -> n
 def _log_edges(values: np.ndarray, nbins: int, vmin: float, vmax: float) -> np.ndarray:
     if vmin <= 0 or vmax <= 0:
         raise ValueError("log bin mode requires positive vmin and vmax.")
-    return np.logspace(np.log10(vmin), np.log10(vmax), nbins + 1)
+    edges = np.logspace(np.log10(vmin), np.log10(vmax), nbins + 1)
+    edges[0], edges[-1] = vmin, vmax
+    return edges
 
 
 def _equaln_edges(values: np.ndarray, nbins: int, vmin: float, vmax: float) -> np.ndarray:

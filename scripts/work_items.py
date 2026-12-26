@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -16,6 +17,16 @@ HISTORY = ROOT / "docs" / "history"
 PREFIX = {"requirement": "REQ", "feature": "FEAT", "bug": "BUG", "task": "TASK", "spike": "SPIKE"}
 ID_RE = re.compile(r"\b(?:" + "|".join(PREFIX.values()) + r")-\d{4}\b")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def valid_date(value: object) -> bool:
+    if not isinstance(value, str) or not DATE_RE.fullmatch(value):
+        return False
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
 
 
 def active_metadata() -> Iterator[Path]:
@@ -51,6 +62,12 @@ def load_item(path: Path) -> dict[str, Any]:
         if meta.get("id") != path.parent.name:
             raise ValueError(f"meta.id {meta.get('id')!r} does not match {path.parent.name}")
         validate_identity(meta["id"], meta.get("type"))
+        for key in ("title_en", "title_zh"):
+            if not isinstance(meta.get(key), str) or not meta[key].strip():
+                raise ValueError(f"{key} is empty or invalid")
+        for key in ("pr", "issue"):
+            if meta.get(key) is not None and (type(meta[key]) is not int or meta[key] < (1 if key == "pr" else 0)):
+                raise ValueError(f"{key} must be a valid integer or null")
     except (OSError, ValueError) as exc:
         raise ValueError(f"{path}: {exc}") from exc
     return meta
@@ -71,7 +88,7 @@ def history_months() -> list[str]:
 
 
 def table_row(*values: object) -> str:
-    cells = (str(value).replace("|", "\\|").replace("\n", " ") for value in values)
+    cells = (" ".join(str(value).splitlines()).replace("|", "\\|") for value in values)
     return "| " + " | ".join(cells) + " |"
 
 

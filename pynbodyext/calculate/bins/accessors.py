@@ -95,7 +95,4 @@ class BinParticlesAccessor:
         bin_indptr = self._bins.model.bin_indptr
         assert bin_data is not None and bin_indptr is not None
         groups = [bin_data[bin_indptr[int(i)] : bin_indptr[int(i) + 1]] for i in flat]
-        indices = np.concatenate(groups) if groups else np.asarray([], dtype=int)
-        if indices.size:
-            indices = np.unique(indices)
-        return self._bins.sim[np.sort(indices)]
+        return self._bins.sim[np.unique(np.concatenate(groups))]

@@ -38,7 +38,7 @@ def test_host_declarations_and_public_operation_paths(module, host, base, names)
         assert entry.__module__ == provider.__name__
         assert pickle.loads(pickle.dumps(entry)) is entry
         assert get_type_hints(entry.__init__)["return"] is type(None)
-        assert get_type_hints(entry.process)["return"] is not None
+        assert get_type_hints(entry.process)["return"] is not type(None)
 
 
 def test_discovering_image_operations_keeps_pixels_and_other_providers_lazy():
@@ -99,11 +99,3 @@ def test_grid_and_projection_adapters_have_no_provider_back_edges():
             item.startswith(("pynbodyext.extensions.", bins + "profiles", bins + "volumes"))
             for item in graph[path]
         )
-
-
-def test_profile_query_name_only_reads_recorded_metadata():
-    from pynbodyext.calculate import ProfileData
-
-    profile = ProfileData(provenance={"shown": {"bin_query": ("bin-query/v1", "original", 7, (), ())}, "bare": {}})
-    assert profile.query_name("shown") == "original"
-    assert profile.query_name("bare") is None

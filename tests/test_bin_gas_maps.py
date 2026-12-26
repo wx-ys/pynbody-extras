@@ -3,13 +3,13 @@
 import numpy as np
 import pynbody
 import pytest
+from calculate_helpers import portable
 from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.calculate import Bin1D, CalculatorBase, ColumnCoverage
 from pynbodyext.calculate.bins._measurements import _gas_maps
 from pynbodyext.extensions.bin_derived import gas_maps
-from pynbodyext.calculate.store.base import ValueCodec
 from pynbodyext.properties import ColumnDensity, CoveringFraction, GasProjection, covering_fraction
 
 
@@ -33,11 +33,6 @@ def cloud():
 
 def grid():
     return Bin1D("x", edges=[0, 1, 3]) @ Bin1D("y", edges=[-1, 1, 3, 4])
-
-
-def portable(value):
-    codec = ValueCodec(portable_only=True)
-    return codec.decode(codec.encode(value))
 
 
 def test_phase_maps_and_area_are_individually_replayable(cloud):

@@ -28,6 +28,10 @@ def paired_totals(before: dict, after: dict) -> tuple[dict, dict]:
     if not before or missing:
         raise ValueError(f"empty or incomplete baseline comparison: {sorted(missing)}")
 
+    changed = [key for key in before if before[key].get("outcomes") != after[key].get("outcomes")]
+    if changed:
+        raise ValueError(f"baseline outcomes changed: {changed}")
+
     def totals(tests):
         rows = [tests[key] for key in before]
         driver = [item["file_sqlite"] for item in rows]

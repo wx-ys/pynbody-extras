@@ -9,17 +9,16 @@ that from drifting back.
 from __future__ import annotations
 
 import inspect
-import re
 
 import pytest
 
 from pynbodyext.imaging.image.adaptive import AdaptiveOps
-from pynbodyext.plot.image.compose import ComposeOps
-from pynbodyext.plot.image.display import DisplayOps
 from pynbodyext.imaging.image.noise import NoiseOps
 from pynbodyext.imaging.image.ops import ImageOps
 from pynbodyext.imaging.image.psf import PsfOps
 from pynbodyext.imaging.image.smooth import SmoothOps
+from pynbodyext.plot.image.compose import ComposeOps
+from pynbodyext.plot.image.display import DisplayOps
 
 #: The classes users touch: every public method of theirs must be self-documenting.
 USER_FACING = (DisplayOps, SmoothOps, PsfOps, NoiseOps, ComposeOps, AdaptiveOps, ImageOps)
@@ -89,15 +88,15 @@ def parameter_entry(doc: str, parameter: str) -> str:
             break
         block.append((index, lines[index]))
 
-    for position, (index, line) in enumerate(block):
-        header, colon, description = line.partition(":")
+    for position, (_, line) in enumerate(block):
+        header, colon, _ = line.partition(":")
         if not colon:
             continue
         names = [name.strip().strip("*") for name in header.split(",")]
         if parameter not in names:
             continue
         indent = len(line) - len(line.lstrip())
-        text = [description.strip()]
+        text: list[str] = []
         for _, following in block[position + 1 :]:
             if not following.strip():
                 text.append("")
@@ -107,6 +106,12 @@ def parameter_entry(doc: str, parameter: str) -> str:
             text.append(following.strip())
         return " ".join(part for part in text if part).strip()
     return ""
+
+
+def test_parameter_entry_excludes_the_type_and_keeps_grouped_descriptions():
+    doc = "Parameters\n----------\nx, y : float\n    See foo\n    for details.\nsize : int"
+    assert parameter_entry(doc, "size") == ""
+    assert parameter_entry(doc, "y") == "See foo for details."
 
 
 @pytest.mark.parametrize("cls", USER_FACING, ids=lambda cls: cls.__name__)
@@ -131,22 +136,9 @@ def test_every_method_documents_summary_parameters_returns_and_an_example(cls: t
 
 
 @pytest.mark.parametrize("cls", USER_FACING, ids=lambda cls: cls.__name__)
-def test_every_docstring_names_its_parameters(cls: type) -> None:
-    """A parameter list is only useful if it lists the parameters."""
-    undocumented = []
-    for name, member in public_methods(cls):
-        doc = inspect.getdoc(member) or ""
-        for parameter, spec in inspect.signature(member).parameters.items():
-            if parameter == "self" or spec.kind in (spec.VAR_KEYWORD, spec.VAR_POSITIONAL):
-                continue  # ``*args``/``**kwargs`` are described as one block
-            if not parameter_entry(doc, parameter):
-                undocumented.append(f"{name}({parameter})")
-    assert not undocumented, f"{cls.__name__} does not describe: {', '.join(undocumented)}"
-
-
-@pytest.mark.parametrize("cls", USER_FACING, ids=lambda cls: cls.__name__)
 def test_parameter_descriptions_are_self_contained(cls: type) -> None:
     """No "As in ``the_function``" — the method has to explain its own arguments."""
+    undocumented = []
     pointing = []
     for name, member in public_methods(cls):
         doc = inspect.getdoc(member) or ""
@@ -155,9 +147,10 @@ def test_parameter_descriptions_are_self_contained(cls: type) -> None:
                 continue
             entry = parameter_entry(doc, parameter)
             if not entry:
-                continue  # reported by the test above
-            if entry.lower().startswith(POINTER_STARTS):
+                undocumented.append(f"{name}({parameter})")
+            elif entry.lower().startswith(POINTER_STARTS):
                 pointing.append(f"{name}({parameter}) -> {entry[:60]!r}")
+    assert not undocumented, f"{cls.__name__} does not describe: {', '.join(undocumented)}"
     assert not pointing, f"{cls.__name__} sends readers to another function: {'; '.join(pointing)}"
 
 

@@ -180,7 +180,7 @@ def _pairs(tree: _Grid, xyz: np.ndarray, smooth: Any) -> Iterator[tuple[np.ndarr
     inside = np.flatnonzero(cells >= 0)
     if smooth is not None:
         h = _lengths(smooth)
-        if h.shape != (len(xyz),) or np.any(h <= 0) or np.ma.is_masked(smooth):
+        if h.shape != (len(xyz),) or np.any(h <= 0):
             raise ValueError("Supply one positive smoothing length per member.")
         lengths = np.asarray(tree["upper"]) - np.asarray(tree["lower"]) if tree["periodic"] else None
         volume = np.asarray(tree["volume"])
@@ -265,7 +265,7 @@ def leaf_deposit(
     >>> np.testing.assert_allclose(out["values"].in_units("Msol"), tree["mass"])
     """
     xyz = _points(positions, 3)
-    if xyz.ndim != 2 or np.ma.is_masked(positions):
+    if xyz.ndim != 2:
         raise ValueError("Supply positions with shape (n,3).")
     data, unit = _column(values, len(xyz))
     w = None
@@ -331,8 +331,6 @@ def leaf_sample(tree: _Grid, points: Any, *, field: str = "density") -> dict[str
     >>> assert out["index"][1] == -1
     """
     xyz = _points(points, 3)
-    if np.ma.is_masked(points):
-        raise ValueError("Supply unmasked points.")
     data = _field(tree, field)
     shape = xyz.shape[:-1]
     index = _locate(tree, xyz.reshape(-1, 3))
@@ -384,7 +382,7 @@ def _trace(tree: _Grid, start: np.ndarray, end: np.ndarray) -> _Chords:
         a, b = left[~leaf, None], right[~leaf, None]
         cuts = np.divide(mid - origin, delta, where=delta != 0, out=np.full_like(mid, np.inf))
         t = np.hstack((a, np.sort(np.clip(cuts, a, b), axis=1), b))
-        row, col = np.nonzero(np.diff(t, axis=1) > 8 * np.finfo(float).eps)
+        row, col = np.nonzero(np.diff(t, axis=1) > 0)
         left, right = t[row, col], t[row, col + 1]
         origin = origin[row]
         pos = origin + (0.5 * (left + right))[:, None] * delta

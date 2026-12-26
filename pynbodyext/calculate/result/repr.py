@@ -268,9 +268,11 @@ class ResultRepr:
     @staticmethod
     def _result_error_rows(result: Result[Any]) -> list[list[Any]]:
         rows: list[list[Any]] = []
+        seen = set()
         for node in ResultQuery.find_error_nodes(result)[:8]:
             if node.run.error is None:
                 continue
+            seen.add(id(node.run.error))
             rows.append(
                 [
                     ResultQuery.node_label(node, show_ref=True, show_kind=True),
@@ -278,7 +280,12 @@ class ResultRepr:
                     f"{node.run.error.error_type}: {node.run.error.message}",
                 ]
             )
-        for error in result.errors[: max(0, 8 - len(rows))]:
+        for error in result.errors:
+            if len(rows) == 8:
+                break
+            if id(error) in seen:
+                continue
+            seen.add(id(error))
             rows.append(["<run>", error.phase or "-", f"{error.error_type}: {error.message}"])
         return rows
 

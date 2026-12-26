@@ -1,11 +1,8 @@
 """Compare grid projections, light cones and position-position-velocity cubes."""
 
-import gc
-import tracemalloc
 from pathlib import Path
-from time import perf_counter
 
-from _comparison import run_comparison
+from _comparison import run_comparison, timer
 
 
 def run(snapshot: Path, repeats: int) -> tuple[dict, dict]:
@@ -20,24 +17,10 @@ def run(snapshot: Path, repeats: int) -> tuple[dict, dict]:
 
     metrics, outputs = {}, {}
 
+    timed = timer(metrics, repeats)
+
     def measure(name, call, keys):
-        call()  # Warm imports, compiled paths and lazy snapshot fields.
-        times = []
-        for _ in range(repeats):
-            start = perf_counter()
-            result = call()
-            times.append((perf_counter() - start) * 1000)
-            del result
-        gc.collect()
-        tracemalloc.start()
-        try:
-            result = call()
-            _, peak = tracemalloc.get_traced_memory()
-        finally:
-            tracemalloc.stop()
-        metrics["ms_" + name] = np.array(times)
-        metrics["bytes_" + name] = peak
-        print(f"{name:24} {np.median(times):9.3f} ms   traced peak {peak / 2**20:6.2f} MiB", flush=True)
+        result = timed(name, call)
         for key in keys:
             value = result[key]
             outputs[name + "_" + key] = np.asarray(value)

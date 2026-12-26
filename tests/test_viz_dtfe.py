@@ -77,8 +77,11 @@ def test_lattice_face_continuity_and_uniform_vertex_masses():
     sites = np.array(list(product(range(3), repeat=3))) / 3
     mesh = DelaunayMesh(VoronoiIndex(sites, 1))
     np.testing.assert_allclose(mesh.volumes, 1 / 27, atol=1e-12)
-    points = np.random.default_rng(917).random((60, 3))
+    rng = np.random.default_rng(917)
     for axis in range(3):
+        points = rng.random((62, 3))
+        points[-2, (axis + 1) % 3] = 1 - 1e-10  # edge
+        points[-1] = 1 - 1e-10  # corner
         points[:, axis] = 1e-10
         left = dense(mesh, points)
         points[:, axis] = 1 - 1e-10

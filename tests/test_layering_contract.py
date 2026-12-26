@@ -71,8 +71,7 @@ def test_every_import_in_the_calculator_core_points_downwards() -> None:
     violations: list[str] = []
     for importer, modules in importers.items():
         source_layer = _layer(importer)
-        if source_layer is None:
-            continue
+        assert source_layer is not None, importer
         for module in modules:
             target_layer = _layer(module)
             if target_layer is None:

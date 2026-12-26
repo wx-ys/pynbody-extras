@@ -1,4 +1,5 @@
 // Cartesian derivatives and separable Gaussian filtering of scalar fields.
+#include "measurements/column.hpp"
 #include "measurements/kernels.hpp"
 
 #include <pybind11/numpy.h>
@@ -23,10 +24,6 @@ using Index = py::ssize_t;
 using Array = py::array_t<double, 0>;
 using Filters = std::array<Array, 3>;
 constexpr double missing = std::numeric_limits<double>::quiet_NaN();
-
-bool readable(const py::array& a) {
-    return a.attr("flags").attr("aligned").cast<bool>() && a.dtype().attr("isnative").cast<bool>();
-}
 
 bool cube(const py::array& a) {
     if (a.ndim() != 3 || !a.shape(0) || !a.shape(1) || !a.shape(2))

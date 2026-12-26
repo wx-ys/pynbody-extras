@@ -56,6 +56,8 @@ def covering_fraction(
         raise ValueError("Column geometry requires matching maps with positive finite pixel areas.")
     valid = np.isfinite(column)
     if mask is not None:
+        if np.ma.is_masked(mask):
+            raise ValueError("A mask cannot contain missing entries.")
         mask = np.asarray(mask)
         if mask.shape != column.shape or mask.dtype.kind != "b":
             raise ValueError("mask must be boolean with the same shape as the column map.")

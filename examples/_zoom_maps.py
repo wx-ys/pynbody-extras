@@ -163,6 +163,10 @@ def _stellar_rgb(snap, width, n, dynamic_range, *, approximate):
     pixels = brightness.reshape(-1, 3)
     rank = -len(pixels) // 5000
     brightest = np.partition(pixels, rank, axis=0)[rank].max()
+    if np.isneginf(brightest):
+        brightest = pixels.max()
+        if np.isneginf(brightest):
+            return np.zeros_like(brightness, dtype=np.float32)
     faintest = brightest - 2.5 * dynamic_range
     return np.clip((brightness - faintest) / (brightest - faintest), 0, 1).astype(np.float32, copy=False)
 

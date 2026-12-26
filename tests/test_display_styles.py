@@ -104,9 +104,10 @@ def test_simple_html_escapes_values() -> None:
     """Values are text: markup in a message must not reach the page as markup."""
     result = _renderables()[2]
     with repr_style("simple"):
-        html = result._repr_html_()
-    assert "<b>" not in html
-    assert "<warning>" not in html
+        warnings = result.warnings._repr_html_()
+        errors = result.errors._repr_html_()
+    assert "<b>" not in errors and "boom &lt;b&gt;" in errors
+    assert "<warning>" not in warnings and "synthetic &lt;warning&gt; &amp; co" in warnings
 
 
 def test_simple_html_preserves_literal_text_in_visible_names() -> None:
@@ -256,15 +257,10 @@ def test_a_style_can_be_registered() -> None:
         def card(self, card: Card) -> str:
             return card.title.upper()
 
-    register_repr_style("upper", Upper())
-    try:
-        with repr_style("upper"):
-            assert make_pipeline()._repr_html_() == "PIPELINE"
-    finally:
-        display._RENDERERS.pop("upper")
-    register_repr_style("github", Upper())
-    try:
-        with repr_style("github"):
-            assert make_pipeline()._repr_html_() == "PIPELINE"
-    finally:
-        display._RENDERERS.pop("github")
+    for name in ("upper", "github"):
+        register_repr_style(name, Upper())
+        try:
+            with repr_style(name):
+                assert make_pipeline()._repr_html_() == "PIPELINE"
+        finally:
+            display._RENDERERS.pop(name)

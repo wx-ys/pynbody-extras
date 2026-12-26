@@ -18,6 +18,7 @@ from pynbodyext.products._chunks import _DEFAULT_SIZE, _Chunk, _names, _slices
 from pynbodyext.util._integers import check_integer
 from pynbodyext.util._particle_fields import check_field_names
 from pynbodyext.util.arrays import (
+    array_unit_source,
     increasing_edges as _boundaries,
     physical_unit as _physical_unit,
     scalar_in_units as _scalar,
@@ -106,8 +107,8 @@ def _axis(key: str, edges: tuple[Any, ...], unit: Any, include: bool) -> BinAxis
 
 
 def _column(chunk: _Chunk, name: str, unit: Any, *, borrow_single: bool) -> np.ndarray:
-    raw = chunk[name]
-    _reject_masked(raw)
+    raw = array_unit_source(chunk[name])
+    _reject_masked(chunk[name])
     arr = np.asarray(raw)
     if arr.ndim not in (1, 2) or (arr.ndim == 2 and not arr.shape[1]) or arr.dtype.kind not in "iuf":
         raise ValueError(f"Provide a real scalar or vector per row for {name}.")
@@ -164,14 +165,20 @@ class _Moments:
         block = np.zeros_like(self.mean)
         np.add.at(block, ids, centered * w)
         np.divide(block, weight, out=block, where=weight > 0)
-        np.add.at(self.m2, ids, w * (centered - block[ids]) ** 2)
+        np.add.at(self.m2, ids, ((centered - block[ids]) * np.sqrt(w)) ** 2)
         delta = (origin - self.origin) + (block - self.mean)
         larger = weight > old
-        larger_weight = np.maximum(old, weight)
-        fraction = np.divide(np.minimum(old, weight), old + weight, out=np.zeros_like(weight), where=weight > 0)
-        self.m2 += (delta * np.sqrt(larger_weight * fraction)) ** 2
+        small, large, total = np.minimum(old, weight), np.maximum(old, weight), old + weight
+        fraction = np.divide(small, total, out=np.zeros_like(weight), where=weight > 0)
+        ratio = np.divide(large, total, out=np.zeros_like(weight), where=weight > 0)
+        self.m2 += (delta * (np.sqrt(small) * np.sqrt(ratio))) ** 2
+        shift = delta * fraction
+        # A tiny weight ratio can underflow before multiplying a large offset.
+        tiny = (fraction < np.finfo(float).tiny) & (small > 0)
+        np.multiply(delta, small, out=shift, where=tiny)
+        np.divide(shift, total, out=shift, where=tiny)
         # Later native blocks hold references to these same accumulators.
-        self.mean[...] = np.where(larger, block - delta * fraction, self.mean + delta * fraction)
+        self.mean[...] = np.where(larger, block - shift, self.mean + shift)
         np.copyto(self.origin, origin, where=larger)
 
     def result(self, shape: tuple[int, ...], weight: np.ndarray, unit: Any, wunit: Any) -> dict[str, SimArray]:
@@ -310,7 +317,7 @@ def chunked_profile(
     if first is None:
         raise ValueError("Supply a first particle block, even for zero rows.")
     keys = _required(specs, names, weight_field)
-    targets = {k: _physical_unit(_unit(first[k])) for k in keys}
+    targets = {k: _physical_unit(_unit(array_unit_source(first[k]))) for k in keys}
     bins = tuple(_axis(k, e, targets[k], include_rightmost) for k, e in specs)
     shape = tuple(axis.nbins for axis in bins)
     count = np.zeros(int(np.prod(shape)), dtype=np.int64)

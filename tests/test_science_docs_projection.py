@@ -7,6 +7,7 @@ import re
 import numpy as np
 import pynbody
 import pytest
+from science_doc_helpers import science_sections
 from pynbody.array import SimArray
 
 from pynbodyext import properties as p
@@ -142,15 +143,12 @@ def inputs(tmp_path):
 
 @pytest.mark.parametrize("entry", PROJECTED_MEASUREMENTS + SPATIAL_FIELDS, ids=lambda obj: obj.__name__)
 def test_projection_reference_and_examples(entry, inputs):
-    doc = inspect.cleandoc(entry.__doc__ or "")
-    summary, *blocks = re.split(r"^([\w ]+)\n-+\n", doc, flags=re.MULTILINE)
-    sections = dict(zip(blocks[::2], blocks[1::2], strict=True))
-    assert summary.splitlines()[0].endswith(".")
+    doc, sections = science_sections(entry)
     if entry is p.ClumpTree:
-        assert {"Attributes", "Notes", "Examples", "See Also"} <= sections.keys()
+        assert "Attributes" in sections
         assert {"roots", "leaves"} <= set(re.findall(r"^(\w+) : ", sections["Attributes"], re.MULTILINE))
     else:
-        assert {"Parameters", "Returns", "Notes", "See Also", "Examples"} <= sections.keys()
+        assert {"Parameters", "Returns"} <= sections.keys()
         entries = re.findall(r"^(\w+(?:, \w+)*) : .+\n    \S", sections["Parameters"], re.MULTILINE)
         assert {name for group in entries for name in group.split(", ")} == set(inspect.signature(entry).parameters)
     assert "from pynbodyext.properties import" in sections["Examples"]

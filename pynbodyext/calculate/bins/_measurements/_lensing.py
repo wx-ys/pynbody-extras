@@ -27,8 +27,7 @@ def measure(bins: ParticleInputs, params: Any, *, sim: SimSnap | None = None) ->
     edges = np.r_[np.asarray(geometry["r_min"]), float(geometry["r_max"][-1])]
     mass = gas_scalar(sim, "mass", "Msol")
     group = bins.model.particle_bin
-    if group is None:
-        raise ValueError("Annular lensing requires particle membership.")
+    assert group is not None
     inside = group >= 0
     # Compare at the same precision as bin assignment. A Python float cut
     # against float32 radii can otherwise round back onto the last core particle.

@@ -7,10 +7,9 @@ import argparse
 import re
 import shutil
 import subprocess
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING, Any
-
-if TYPE_CHECKING:
-    from pathlib import Path
 
 if TYPE_CHECKING or __package__:
     from . import render_index, work_items as work
@@ -87,12 +86,17 @@ def completed_item(folder: Path) -> dict[str, Any]:
         raise SystemExit("refusing to archive: status must be 'done'")
 
     completed = str(meta.get("completed") or "")
-    if not work.DATE_RE.fullmatch(completed):
+    if not work.valid_date(completed):
         raise SystemExit("refusing to archive: meta.completed must be YYYY-MM-DD")
     for filename in ("en.md", "zh-CN.md", "handoff.md"):
         if not (folder / filename).is_file():
             raise SystemExit(f"refusing to archive: {folder / filename} is missing")
     return meta
+
+
+def _snapshot(folder: Path) -> dict[Path, bytes]:
+    """Cover nested evidence files and untracked additions as well as metadata."""
+    return {p.relative_to(folder): p.read_bytes() for p in folder.rglob("*") if p.is_file()}
 
 
 def main() -> None:
@@ -104,6 +108,7 @@ def main() -> None:
         raise SystemExit(f"refusing to archive: invalid work item ID {args.item_id!r}")
     folder = work.WORK / args.item_id
     meta = completed_item(folder)
+    source = _snapshot(folder)
     head = archive_commit(folder)
     for path in work.HISTORY.glob("*.md"):
         if path.name.startswith("README"):
@@ -136,14 +141,44 @@ def main() -> None:
     except (ValueError, KeyError) as exc:
         raise SystemExit(f"refusing to archive: {exc}") from exc
 
-    for path, chinese, title, details in (
-        (en_path, False, meta.get("title_en", ""), details_en),
-        (zh_path, True, meta.get("title_zh", ""), details_zh),
-    ):
-        row = work.table_row(meta["completed"], args.item_id, meta["type"], title, commit_link, details, pr_link)
-        append_row(path, row, month, chinese=chinese)
+    # Stage both languages before replacing either ledger. Retain the previous
+    # bytes for rollback if the second replacement or source check fails.
+    with TemporaryDirectory(dir=work.HISTORY) as stage:
+        staged = Path(stage)
+        originals = {p: p.read_bytes() if p.exists() else None for p in (en_path, zh_path)}
+        for path, chinese, title, details in (
+            (en_path, False, meta["title_en"], details_en),
+            (zh_path, True, meta["title_zh"], details_zh),
+        ):
+            row = work.table_row(meta["completed"], args.item_id, meta["type"], title, commit_link, details, pr_link)
+            if path.exists():
+                shutil.copyfile(path, staged / path.name)
+            append_row(staged / path.name, row, month, chinese=chinese)
 
-    shutil.rmtree(folder)
+        if _snapshot(folder) != source:
+            raise SystemExit(f"{args.item_id} changed during archive")
+        moved = folder.with_name(f"_{staged.name}-{args.item_id}")
+        folder.rename(moved)
+        published = []
+        try:
+            for path, original in originals.items():
+                if (path.read_bytes() if path.exists() else None) != original:
+                    raise SystemExit(f"{path.name} changed during archive")
+                (staged / path.name).replace(path)
+                published.append(path)
+            if _snapshot(moved) != source:
+                raise SystemExit(f"{args.item_id} changed during archive")
+        except BaseException:
+            if not folder.exists():
+                moved.rename(folder)
+            for path in published:
+                previous = originals[path]
+                if previous is None:
+                    path.unlink()
+                else:
+                    path.write_bytes(previous)
+            raise
+        shutil.rmtree(moved)
 
     print(f"archived {args.item_id} at {head}")
     print(f"history: {en_path.relative_to(work.ROOT)}")

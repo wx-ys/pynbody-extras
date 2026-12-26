@@ -41,18 +41,6 @@ def test_model_derives_shape_and_root() -> None:
     assert model.root is model
 
 
-def test_registry_shell_registers_and_gets_derived() -> None:
-    from pynbodyext.calculate.bins.registries import BinsRegistry
-
-    reg = BinsRegistry()
-
-    @reg.register_derived("double")
-    def double(bins):
-        return [1, 2, 3]
-
-    assert "double" in reg.derived_keys()
-
-
 def test_query_cache_typed_keys_and_invalidation() -> None:
     from pynbodyext.calculate.bins.query import DerivedKey, QueryCache
 
@@ -81,8 +69,6 @@ def test_a_weighted_percentile_of_one_particle_is_that_particle() -> None:
 
 def test_vectorised_percentiles_agree_with_the_statistic_row_by_row() -> None:
     """``weighted_percentiles`` is the statistics' one definition, done in bulk."""
-    import pytest
-
     from pynbodyext.calculate.bins.statistics import Percentile, weighted_percentiles
 
     rng = np.random.default_rng(3)

@@ -7,14 +7,12 @@ import subprocess
 import sys
 from pathlib import Path
 
-import numpy as np
 import pynbody
 import pytest
-from pynbody.halo.number_array import HaloNumberCatalogue
 
 import pynbodyext as pe
 from pynbodyext.properties import ParamSum
-from test_database import CountMass, write_snapshot
+from test_database import numbered_halos, CountMass, write_snapshot
 
 
 @pytest.fixture
@@ -57,8 +55,7 @@ def test_a19_a31_definition_reopens_without_construction(study_env, monkeypatch)
 
 def test_a05_duplicate_exact_catalogue_inputs_are_rejected(study_env):
     db, obj, sim = study_env
-    sim["grp"] = np.array([5, 5, 8, -1])
-    catalogue = HaloNumberCatalogue(sim, array="grp", ignore=-1)
+    catalogue = numbered_halos(sim)
     a = db.register_catalogue(obj, catalogue, name="a").halos[5]
     b = db.register_catalogue(obj, catalogue, name="b").halos[5]
     with pytest.raises(ValueError, match="duplicate"):
@@ -175,8 +172,8 @@ def test_a04_scientific_input_and_calculator_changes_miss(study_env, monkeypatch
     assert CountMass(scale=2).run(obj).store_ref.cache_key != old.cache_key
     changed = db.register(sim, simulation="box", snapshot="99", loader="research", revision="new")
     assert cc.run(changed).store_ref.cache_key != old.cache_key
-    sim["grp"] = np.array([5, 5, 8, -1])
-    cat = db.register_catalogue(obj, HaloNumberCatalogue(sim, array="grp", ignore=-1), name="groups")
+    groups = numbered_halos(sim)
+    cat = db.register_catalogue(obj, groups, name="groups")
     report = db.study(objects=[cat.halos[5], cat.halos[8]], calculations={"mass": cc}).run()
     assert report.cell(cat.halos[5], "mass").value == 3
     assert report.cell(cat.halos[8], "mass").value == 3
@@ -187,8 +184,8 @@ def test_a04_scientific_input_and_calculator_changes_miss(study_env, monkeypatch
 
 def test_a07_unmaterialized_catalogue_reads_are_metadata_only(study_env, monkeypatch):
     db, obj, sim = study_env
-    sim["grp"] = np.array([5, 5, 8, -1])
-    cat = db.register_catalogue(obj, HaloNumberCatalogue(sim, array="grp", ignore=-1), name="groups")
+    groups = numbered_halos(sim)
+    cat = db.register_catalogue(obj, groups, name="groups")
     halo = cat.halos[5]
     calc = ParamSum("mass")
     study = db.study(objects=[halo], calculations={"mass": calc})

@@ -14,10 +14,10 @@ from pynbodyext.calculate.bins._particle_inputs import particle_inputs
 from pynbodyext.calculate.bins._projection import _grid
 from pynbodyext.calculate.bins.images import ImagePlan, ProjectionImage
 from pynbodyext.calculate.bins.result import BinNDResult
-from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param, record_init_value
 from pynbodyext.extensions._shared.species import check_gas_input
+from pynbodyext.extensions.properties._axes import _same_frame
 from pynbodyext.util._integers import is_integer
 from pynbodyext.util._particle_fields import gas_scalar, gas_volume
 from pynbodyext.util.arrays import array_unit_source
@@ -301,8 +301,6 @@ def _rates(
     *,
     apec: bool,
 ) -> np.ndarray:
-    if apec and h is not None:
-        raise ValueError("APEC v3 has no density axis.")
     rates = _interpolate(coefficients, t, h, apec=apec)
     if metals is None:
         return rates
@@ -541,8 +539,7 @@ class XRayBands(PropertyBase[dict[str, Any]]):
     def __post_init__(self) -> None:
         check_gas_input(self.electron_field, "ne")
         check_gas_input(self.hydrogen_field, "nH")
-        if isinstance(self.bins, CalculatorBase) and self.bins.scope.transforms:
-            raise ValueError("Apply transforms to XRayBands or its Pipeline instead of bins.")
+        _same_frame(self.bins, "XRayBands")
         if not isinstance(self.table, Mapping) or not self.table.get("bands"):
             raise ValueError("Use xray_band_table or apec_band_table to supply the spectral coefficients.")
         _is_apec(self.table)

@@ -56,7 +56,6 @@ def test_velocity_structure_splits_ordered_lags_without_double_counts(flow):
     flow["pos"][:, 0] = [0.0, 1.0, 2.0, 0.0, 8.0]
     flow["pos"][:, 1:] = 0.0
     flow["vel"][:] = np.asarray(flow["pos"])[:, :1] * [3.0, 4.0, 0.0]
-    # Ignore the coincident pair, the separation at the upper edge and the distant point.
     data = VelocityStructureFunction([0, 1, "2000 pc", "3 kpc"])(flow)
     np.testing.assert_array_equal(data["count"], [0, 3, 2])
     np.testing.assert_allclose(data["separation_edges"].in_units("kpc"), [0, 1, 2, 3])

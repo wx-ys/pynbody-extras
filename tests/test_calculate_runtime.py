@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import numpy as np
 import pynbody
+import pytest
 from pynbody.transformation import GenericTranslation
 
 from pynbodyext.calculate import ErrorPolicy, Pipeline, PropertyBase, RevertPolicy, TransformBase
@@ -74,12 +75,8 @@ def test_engine_raise_policy_propagates() -> None:
     """Default RAISE policy re-raises the first node error."""
     sim = make_sim()
     pipe = Pipeline({"ok": MassMax(), "bad": AlwaysFails()}, name="p")
-    try:
+    with pytest.raises(RuntimeError, match="boom"):
         pipe.run(sim, errors=ErrorPolicy.RAISE)
-    except RuntimeError as exc:
-        assert "boom" in str(exc)
-    else:
-        raise AssertionError("expected RuntimeError to propagate")
 
 
 def test_engine_collect_policy_records_errors() -> None:
@@ -115,4 +112,4 @@ def test_transform_chain_composes_steps() -> None:
 
     chain = ShiftX(1.0).then(ShiftX(2.0))
     assert isinstance(chain, TransformChain)
-    assert len(chain.transforms) == 2
+    assert [step.dx for step in chain.transforms] == [1.0, 2.0]

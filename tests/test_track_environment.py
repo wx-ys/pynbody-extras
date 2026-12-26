@@ -235,6 +235,7 @@ def test_invalid_trajectory_inputs(kwargs):
         {"times_gyr": {1: 1}},
         {"max_snapshot_gap": 0},
         {"temperature_cuts": [1, 1]},
+        {"temperature_cuts": np.ma.array([100.], mask=True)},
         {"temperature_cuts": [-1]},
         {"pressure_threshold": -1},
     ],

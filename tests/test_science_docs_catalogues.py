@@ -7,6 +7,7 @@ from dataclasses import fields
 from operator import attrgetter
 
 import pytest
+from science_doc_helpers import science_sections
 from test_arepo import _write
 from test_assembly import TIMES, branch_table, tracks  # noqa: F401
 from test_event_windows import (
@@ -47,11 +48,7 @@ EvolutionEvent EventWindow EventStack ArepoSnapshot SubLinkNode
 @pytest.mark.parametrize("name", ENTRIES + RECORDS)
 def test_reference_matches_signature_and_example(name, request, tmp_path):
     obj = attrgetter(name)(sublink if name.startswith("SubLink") else p)
-    doc = inspect.cleandoc(obj.__doc__ or "")
-    summary, *blocks = re.split(r"^([\w ]+)\n-+\n", doc, flags=re.MULTILINE)
-    sections = dict(zip(blocks[::2], blocks[1::2], strict=True))
-    assert summary.splitlines()[0].endswith(".")
-    assert {"Notes", "See Also", "Examples"} <= sections.keys()
+    doc, sections = science_sections(obj)
     if name in RECORDS:
         expected = [field.name for field in fields(obj)]
         heading = "Attributes"

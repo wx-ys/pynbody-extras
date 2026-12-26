@@ -2,17 +2,9 @@
 
 import numpy as np
 import pytest
-from native_helpers import require_native
+from native_helpers import native_module as native_module
 
 from pynbodyext.calculate.bins.sph_render import _Column
-
-
-@pytest.fixture
-def native():
-    require_native()
-    from pynbodyext import _native
-
-    return _native
 
 
 def _inputs(rows=4):

@@ -87,13 +87,16 @@ def role_of(obj):
     return "record" if is_dataclass(obj) else "class"
 
 
-def parameters(obj):
+def parameters(obj, *, receiver=False):
     """Use live signatures for inherited fields. Do not serialize default reprs."""
     try:
         params = inspect.signature(obj).parameters
     except (ValueError, TypeError):
         return "?"
-    return " ".join(p for p in params if p not in {"self", "cls"})
+    names = list(params)
+    if receiver and names and params[names[0]].kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD):
+        names.pop(0)
+    return " ".join(names)
 
 
 def evidence(node):
@@ -156,7 +159,7 @@ def member_records(obj, paths, nodes, seen):
                 alias = f"{source_module(method)}.{method.__qualname__}"
                 if alias not in nodes:
                     continue
-            params = "" if descriptor else parameters(method)
+            params = "" if descriptor else parameters(method, receiver=not isinstance(raw, staticmethod))
             seen.add(member)
             yield (member, "member", "property" if descriptor else "method", source_module(base), params, alias)
 

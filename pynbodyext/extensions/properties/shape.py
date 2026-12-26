@@ -11,9 +11,9 @@ from pynbody.snapshot import SimSnap
 from pynbodyext.calculate.bins._measurements._radial import _radial_groups
 from pynbodyext.calculate.bins._particle_inputs import particle_inputs
 from pynbodyext.calculate.bins.result import BinNDResult
-from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
+from pynbodyext.extensions.properties._axes import _same_frame
 from pynbodyext.kernels.vectors import _direction
 from pynbodyext.util._integers import as_integer
 from pynbodyext.util._particle_fields import gas_scalar
@@ -73,8 +73,7 @@ class KappaCo(PropertyBase[float]):
     reference: Param[ArrayLike] = Param(default=(0.0, 0.0, 1.0))
 
     def __post_init__(self) -> None:
-        if isinstance(self.reference, CalculatorBase) and self.reference.scope.transforms:
-            raise ValueError("Apply transforms to KappaCo or its Pipeline instead of the reference.")
+        _same_frame(self.reference, "KappaCo", "the reference")
 
     def calculate(self, sim: SimSnap, params: Any = None) -> float:
         """Compute the kinetic energy fraction in prograde azimuthal motion about the reference axis."""
@@ -235,8 +234,7 @@ class EllipsoidProfile(PropertyBase[dict[str, Any]]):
     max_iterations: int = Param.static(default=100, kw_only=True)
 
     def __post_init__(self) -> None:
-        if isinstance(self.bins, CalculatorBase) and self.bins.scope.transforms:
-            raise ValueError("Apply transforms to EllipsoidProfile or its Pipeline instead of bins.")
+        _same_frame(self.bins, "EllipsoidProfile")
         if self.shell not in ("major", "volume"):
             raise ValueError("shell must be major or volume.")
         as_integer(self.min_particles, "min_particles", 3)

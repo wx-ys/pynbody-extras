@@ -3,6 +3,7 @@
 import math
 from collections.abc import Hashable, Iterable, Iterator
 from dataclasses import dataclass
+from decimal import Decimal
 from itertools import chain
 from typing import Any
 
@@ -137,6 +138,10 @@ def _coordinates(values: ArrayLike, length: float, primary: ArrayLike) -> np.nda
     return wrapped
 
 
+def _wide(values: np.ndarray) -> np.ndarray:
+    return np.frompyfunc(Decimal.from_float, 1, 1)(values)
+
+
 @dataclass(slots=True)
 class _Pairs:
     primary: np.ndarray
@@ -149,16 +154,25 @@ class _Pairs:
     edges: np.ndarray
     axis: SampleAxis
 
-    def total(self) -> float:
+    def __post_init__(self) -> None:
+        # A global scale can erase an isolated pair if a much larger object
+        # lies outside its shell. Reserve wide exponents for extreme inputs.
+        if any(np.any(np.abs(np.frexp(w)[1]) > 450) for w in (self.w, self.v)):
+            self.w = _wide(self.w)
+            self.v = _wide(self.v)
+
+    def total(self) -> float | Decimal:
         # Sum the two sides of each excluded index separately. Subtracting
         # self products from the squared total can cancel the entire signal.
         after = np.cumsum(self.v[::-1])[::-1]
-        suffix = np.append(after, 0.0)
+        suffix = np.append(after, 0)
         if self.auto:
-            return math.fsum(self.w * suffix[1:])
-        prefix = np.insert(np.cumsum(self.v), 0, 0.0)
-        eligible = np.where(self.excluded < 0, suffix[0], prefix[self.excluded] + suffix[self.excluded + 1])
-        return math.fsum(self.w * eligible)
+            eligible = suffix[1:]
+        else:
+            prefix = np.insert(np.cumsum(self.v), 0, 0)
+            eligible = np.where(self.excluded < 0, suffix[0], prefix[self.excluded] + suffix[self.excluded + 1])
+        products = self.w * eligible
+        return sum(products, Decimal(0)) if products.dtype == object else math.fsum(products)
 
     def batches(self, *, directed: bool) -> Iterator[tuple[np.ndarray, np.ndarray, np.ndarray]]:
         """Yield complete primary rows in tree order, allowing one oversized row."""
@@ -239,12 +253,16 @@ def _pairs(
 
 
 def _divide(numerator: np.ndarray, denominator: np.ndarray) -> np.ndarray:
-    return np.divide(numerator, denominator, out=np.full_like(numerator, np.nan), where=denominator > 0)
+    result = np.divide(numerator, denominator, out=np.full_like(numerator, np.nan), where=denominator > 0)
+    return np.asarray(result, dtype=float)
 
 
 def _add_rows(out: np.ndarray, primary: np.ndarray, bins: np.ndarray, products: np.ndarray) -> None:
     """Match one bincount per primary followed by addition in catalogue order."""
     if not len(primary):
+        return
+    if products.dtype == object:
+        np.add.at(out, bins, products)
         return
     n = len(out)
     rows = primary - primary[0]
@@ -323,7 +341,7 @@ def periodic_correlation(
     pairs = _pairs(positions, edges, boxsize, other, ids, other_ids, weights, other_weights)
     n = pairs.axis.nbins
     count = np.zeros(n, dtype=np.intp)
-    observed = np.zeros(n)
+    observed = np.zeros(n, dtype=pairs.w.dtype)
     weighted = weights is not None or other_weights is not None
     for i, j, bins in pairs.batches(directed=False):
         count += np.bincount(bins, minlength=n)
@@ -335,8 +353,11 @@ def periodic_correlation(
     r = np.asarray(pairs.edges) / pairs.box
     a, b = r[:-1], r[1:]
     volume = (4 * np.pi / 3) * (np.diff(np.asarray(pairs.edges)) / pairs.box) * (a * a + a * b + b * b)
-    expected = total * volume
-    return PeriodicCorrelation(pairs.edges, count, observed, total, expected, _divide(observed, expected) - 1)
+    expected = _wide(volume) * total if isinstance(total, Decimal) else volume * total
+    xi = _divide(observed, expected) - 1
+    return PeriodicCorrelation(
+        pairs.edges, count, np.asarray(observed, dtype=float), float(total), np.asarray(expected, dtype=float), xi
+    )
 
 
 def _regions(pos: np.ndarray, box: float, divisions: int) -> np.ndarray:
@@ -420,7 +441,7 @@ def neighbour_red_fraction(
     n = pairs.axis.nbins
     groups = 0 if divisions is None else as_integer(divisions, "divisions", 2)
     k = groups**3
-    all_weights = np.zeros((k + 1, n))
+    all_weights = np.zeros((k + 1, n), dtype=pairs.w.dtype)
     red_weights = np.zeros_like(all_weights)
     weighted = weights is not None or other_weights is not None
     if groups:
@@ -458,4 +479,7 @@ def neighbour_red_fraction(
     fraction = _divide(red_weights, all_weights)
     draws = fraction[:-1] if k else None
     error = np.std(draws, axis=0) * np.sqrt(k - 1) if draws is not None else None
-    return NeighbourRedFraction(pairs.edges, all_weights[-1], red_weights[-1], fraction[-1], draws, error)
+    return NeighbourRedFraction(
+        pairs.edges, np.asarray(all_weights[-1], dtype=float), np.asarray(red_weights[-1], dtype=float),
+        fraction[-1], draws, error
+    )

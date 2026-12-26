@@ -25,7 +25,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from ._arrays import aligned_mask, as_2d, validity_mask
+from ._arrays import aligned_mask, aligned_values, validity_mask
 from .ops import ImageOps
 
 if TYPE_CHECKING:
@@ -37,16 +37,11 @@ if TYPE_CHECKING:
 __all__ = ["NoiseOps", "add_noise", "add_poisson_noise"]
 
 
-def _generator(rng: int | np.random.Generator | None) -> np.random.Generator:
-    """A generator from a seed, an existing generator, or nothing at all."""
-    return rng if isinstance(rng, np.random.Generator) else np.random.default_rng(rng)
-
-
 def _broadcast(value: MapLike, shape: tuple[int, int], *, name: str) -> np.ndarray:
     """A scalar or an array matching *shape*."""
-    array = np.asarray(value, dtype=float)
-    if array.ndim == 0:
-        return np.full(shape, float(array))
+    if np.ndim(value) == 0:
+        return np.full(shape, float(np.asarray(value)))
+    array = aligned_values(value)
     if array.shape != shape:
         raise ValueError(f"{name} has shape {array.shape}, expected {shape} or a scalar.")
     return array
@@ -102,7 +97,7 @@ def add_noise(
     >>> noisy = add_noise(flux, snr=20, rng=0)
     >>> assert np.allclose(noisy, [[20 + np.random.default_rng(0).normal(), 0]])
     """
-    array = as_2d(data)
+    array = aligned_values(data)
     if (sigma is None) == (snr is None):
         raise ValueError("Pass exactly one of 'sigma' or 'snr'.")
     if sigma is None:
@@ -115,7 +110,7 @@ def add_noise(
         touched &= np.isfinite(noise_sigma) & (noise_sigma > 0.0)
     else:
         touched &= np.isfinite(noise_sigma)
-    drawn = _generator(rng).normal(0.0, 1.0, array.shape) * noise_sigma
+    drawn = np.random.default_rng(rng).normal(0.0, 1.0, array.shape) * noise_sigma
     return np.where(touched, array + drawn, array)
 
 
@@ -172,14 +167,14 @@ def add_poisson_noise(
     >>> noisy = add_poisson_noise(counts, exposure=0.1, rng=0)
     >>> assert np.allclose(noisy, np.random.default_rng(0).poisson(counts * 0.1) / 0.1)
     """
-    array = as_2d(data)
+    array = aligned_values(data)
     if exposure <= 0.0:
         raise ValueError(f"exposure must be positive, got {exposure!r}.")
     expectation = array + float(background)
-    touched = validity_mask(array, aligned_mask(mask)) & (expectation >= 0.0)
-    if mask is None and np.any(np.isfinite(expectation) & (expectation < 0.0)):
-        raise ValueError("add_poisson_noise needs a non-negative expectation; lower the background.")
-    counted = _generator(rng).poisson(np.where(touched, expectation, 0.0) * exposure)
+    touched = validity_mask(array, aligned_mask(mask))
+    if np.any(touched & (expectation < 0.0)):
+        raise ValueError("add_poisson_noise needs a non-negative expectation. Increase the background.")
+    counted = np.random.default_rng(rng).poisson(np.where(touched, expectation, 0.0) * exposure)
     return np.where(touched, counted / exposure - float(background), array)
 
 

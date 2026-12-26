@@ -375,7 +375,7 @@ def adaptive_bin_map(
             raise ValueError("noise must be positive everywhere.")
         capacity = (signals / noise_array) ** 2
 
-    valid = validity_mask(values, mask) & np.isfinite(capacity) & (capacity > 0.0)
+    valid = validity_mask(values, aligned_mask(mask)) & np.isfinite(capacity) & (capacity > 0.0)
     if min_signal is not None:
         valid &= signals >= float(min_signal)
     if not valid.any():
@@ -429,6 +429,7 @@ def adaptive_bin_map(
             y_label=y_label,
             label=label,
             units=units,
+            conversion_context=value.conversion_context if isinstance(value, ImageData) else {},
         ),
         bin_num=painted_bins,
         bin_value=bin_value,
@@ -499,7 +500,7 @@ def adaptive_map_from_bins(
     kwargs.setdefault("units", value_image.units)
     if noise is not None:
         kwargs.setdefault("noise", aligned_values(ImageData.from_bins(bins, noise)))
-    return adaptive_bin_map(aligned_values(value_image), aligned_values(ImageData.from_bins(bins, signal)), **kwargs)
+    return adaptive_bin_map(value_image, aligned_values(ImageData.from_bins(bins, signal)), **kwargs)
 
 
 @dataclass(frozen=True)
@@ -618,7 +619,7 @@ class AdaptiveOps(ImageOps):
             target_capacity=target_capacity,
             target_signal=target_signal,
             target_nbins=target_nbins,
-            mask=aligned_mask(mask),
+            mask=mask,
             min_signal=min_signal,
             method=method,
             x_edges=self.x_edges,

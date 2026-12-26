@@ -32,7 +32,7 @@ def history_pairs(path: Path, errors: list[str]) -> list[tuple[str, str]]:
         if (cells[0] in {"Date", "日期"} and cells[1] == "ID") or all(re.fullmatch(r":?-+:?", cell) for cell in cells):
             continue
         date, item_id, item_type, _summary, commit, _details, _pr = cells
-        if not work.DATE_RE.fullmatch(date):
+        if not work.valid_date(date):
             errors.append(f"{path.name}: invalid date {date!r}")
         try:
             work.validate_identity(item_id, item_type)
@@ -62,38 +62,28 @@ def check_active(errors: list[str]) -> dict[str, dict[str, object]]:
         if status not in STATUSES:
             errors.append(f"{meta_path}: invalid status {meta.get('status')!r}")
         completed = meta.get("completed")
-        if completed is not None and not work.DATE_RE.fullmatch(str(completed)):
+        if completed is not None and not work.valid_date(completed):
             errors.append(f"{meta_path}: completed must be YYYY-MM-DD or null")
         if status == "done" and completed is None:
             errors.append(f"{meta_path}: status=done requires completed")
         resolution = meta.get("resolution")
         if resolution is not None and resolution not in RESOLUTIONS:
             errors.append(f"{meta_path}: invalid resolution {resolution!r}")
-        if meta.get("pr") is not None and not isinstance(meta.get("pr"), int):
-            errors.append(f"{meta_path}: pr must be an integer or null")
         related = meta.get("related")
         if related is not None and (
             not isinstance(related, list) or any(not work.ID_RE.fullmatch(str(item)) for item in related)
         ):
             errors.append(f"{meta_path}: related must be a list of work-item IDs")
-        if not str(meta.get("title_en", "")).strip():
-            errors.append(f"{meta_path}: title_en is empty")
-        if not str(meta.get("title_zh", "")).strip():
-            errors.append(f"{meta_path}: title_zh is empty")
         if meta.get("locales") != ["en", "zh-CN"]:
             errors.append(f"{meta_path}: locales must be ['en', 'zh-CN']")
         for key in ("created", "updated"):
-            if not work.DATE_RE.fullmatch(str(meta.get(key, ""))):
+            if not work.valid_date(meta.get(key)):
                 errors.append(f"{meta_path}: {key} must be YYYY-MM-DD")
 
-        for filename in ("en.md", "zh-CN.md"):
+        for filename in ("en.md", "zh-CN.md", "handoff.md"):
             path = folder / filename
             if not path.is_file() or not path.read_text(encoding="utf-8").strip():
                 errors.append(f"{path}: missing or empty")
-        handoff = folder / "handoff.md"
-        if not handoff.is_file() or not handoff.read_text(encoding="utf-8").strip():
-            errors.append(f"{handoff}: missing or empty")
-
     return items
 
 

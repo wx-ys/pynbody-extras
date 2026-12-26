@@ -151,9 +151,10 @@ class DisplayOps(ImageOps):
         stretched = normalize(
             self.data, vmin=vmin, vmax=vmax, stretch=stretch, percentiles=percentiles, asinh_a=asinh_a
         )
-        return self.derive(
-            stretched, "normalize", {"vmin": vmin, "vmax": vmax, "stretch": stretch, "percentiles": percentiles}
-        )
+        params = {"vmin": vmin, "vmax": vmax, "stretch": stretch, "percentiles": percentiles}
+        if stretch == "asinh":
+            params["asinh_a"] = asinh_a
+        return self.derive(stretched, "normalize", params)
 
     def to_rgba(
         self,
@@ -240,7 +241,7 @@ class DisplayOps(ImageOps):
             Add a colour bar docked to that side, labelled from the image's ``label``
             and ``units``.
         colorbar_kwargs : dict, optional
-            Forwarded to :meth:`add_colorbar`, e.g. ``{"size": "8%", "pad": 0.1}``.
+            Colour bar options such as location, size and padding, e.g. ``{"size": "8%", "pad": 0.1}``.
         aspect : optional
             Axes aspect, e.g. ``"auto"``.
         symmetric : bool, default: False
@@ -311,7 +312,7 @@ class DisplayOps(ImageOps):
         colorbar : bool or {"right", "left", "top", "bottom"}, default: False
             Add a colour bar docked to that side.
         colorbar_kwargs : dict, optional
-            Forwarded to :meth:`add_colorbar`.
+            Colour bar options such as location, size and padding.
         aspect : optional
             Axes aspect, e.g. ``"auto"``.
         symmetric : bool, default: False
@@ -387,7 +388,7 @@ class DisplayOps(ImageOps):
         colorbar : bool or {"right", "left", "top", "bottom"}, default: False
             Add a colour bar docked to that side.
         colorbar_kwargs : dict, optional
-            Forwarded to :meth:`add_colorbar`.
+            Colour bar options such as location, size and padding.
         aspect : optional
             Axes aspect, e.g. ``"auto"``.
         symmetric : bool, default: False
@@ -471,7 +472,7 @@ class DisplayOps(ImageOps):
         colorbar : bool or {"right", "left", "top", "bottom"}, default: False
             Add a colour bar docked to that side.
         colorbar_kwargs : dict, optional
-            Forwarded to :meth:`add_colorbar`.
+            Colour bar options such as location, size and padding.
         aspect : optional
             Axes aspect, e.g. ``"auto"``.
         symmetric : bool, default: False

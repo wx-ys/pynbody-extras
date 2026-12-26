@@ -1,13 +1,8 @@
-"""Characterization tests for the lightweight batch execution path.
-
-``CalculatorBase.batch`` and the underlying ``EvalEngine.run_light`` /
-``_evaluate_light`` path are not covered elsewhere.  These pin the observable
-behavior so that splitting the engine's execution pipeline (evaluate ->
-materialize -> assemble) cannot silently change batch semantics.
-"""
+"""Regression tests for value-only batch execution."""
 
 from __future__ import annotations
 
+import pytest
 from calculate_helpers import MassSum, make_pipeline, make_sim
 
 from pynbodyext.calculate import ErrorPolicy, PropertyBase
@@ -61,31 +56,24 @@ def test_run_light_matches_run_value() -> None:
     assert light == full == 15.0
 
 
+@PropertyBase.dataclass
+class AlwaysFails(PropertyBase[float]):
+    def calculate(self, sim, params=None) -> float:
+        raise RuntimeError("boom")
+
+
 def test_batch_propagates_raise_error_policy() -> None:
     """A failing node under RAISE policy must raise through the batch caller."""
     sim = make_sim()
 
-    @PropertyBase.dataclass
-    class AlwaysFails(PropertyBase[float]):
-        def calculate(self, sim, params=None) -> float:
-            raise RuntimeError("boom")
-
     with AlwaysFails().batch(cache=False, errors=ErrorPolicy.RAISE) as run_one:
-        try:
+        with pytest.raises(RuntimeError, match="boom"):
             run_one(sim)
-            raise AssertionError("expected RuntimeError to propagate")
-        except RuntimeError as exc:
-            assert "boom" in str(exc)
 
 
 def test_batch_collect_policy_returns_none_on_error() -> None:
     """Under a non-RAISE policy the batch caller swallows errors (returns None)."""
     sim = make_sim()
-
-    @PropertyBase.dataclass
-    class AlwaysFails(PropertyBase[float]):
-        def calculate(self, sim, params=None) -> float:
-            raise RuntimeError("boom")
 
     with AlwaysFails().batch(cache=False, errors=ErrorPolicy.COLLECT) as run_one:
         assert run_one(sim) is None

@@ -2,10 +2,10 @@
 
 import numpy as np
 import pytest
-from native_helpers import require_native
+from native_helpers import record_volume_calls, require_native
 
-from pynbodyext.plot.image import ImageData
 from pynbodyext.imaging.volume import transfer
+from pynbodyext.plot.image import ImageData
 
 
 @pytest.mark.parametrize("softening", [None, 0.35])
@@ -21,22 +21,11 @@ def test_native_rgb_ratio_colour_match_reference_on_strides_and_missing_data(mon
     g[0, :4] = [1, 0, -1, 1]
     r.flags.writeable = g.flags.writeable = False
     obs = MultibandImage({k: ImageData(x) for k, x in zip("RGB", (r, g, b), strict=True)})
-    original = transfer._volume_kernel
-    calls = []
-
-    def checked(name):
-        def run(*args):
-            result = original(name)(*args)
-            assert result is not None
-            calls.append(name)
-            return result
-
-        return run
 
     def products():
         return obs.to_rgb(white=1.4, softening=softening), obs.ratio("R", "G").data, obs.color("R", "G").data
 
-    monkeypatch.setattr(transfer, "_volume_kernel", checked)
+    calls = record_volume_calls(monkeypatch)
     actual = products()
     assert calls == ["multiband_rgb", "multiband_compare", "multiband_compare"]
     monkeypatch.setattr(transfer, "_volume_kernel", lambda name: None)

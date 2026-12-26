@@ -35,7 +35,7 @@ from typing import TYPE_CHECKING, Any, TypeAlias
 
 import numpy as np
 
-from ._arrays import aligned_values, validity_mask, value_limits
+from ._arrays import aligned_mask, validity_mask, value_limits
 
 if TYPE_CHECKING:
     from numpy.typing import ArrayLike
@@ -452,8 +452,7 @@ class MorphologyOps(ImageOps):
     """
 
     def _segment(self, mask: MaskLike) -> np.ndarray:
-        selected = None if mask is None else aligned_values(mask)
-        return validity_mask(self.data, selected)
+        return validity_mask(self.data, aligned_mask(mask))
 
     def gini(self, *, mask: MaskLike = None, surface_brightness: bool = False) -> float:
         """Measure the Gini coefficient with :func:`~pynbodyext.imaging.image.morphology.gini`.

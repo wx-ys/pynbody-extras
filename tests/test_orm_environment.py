@@ -15,10 +15,11 @@ import pytest
 
 sa = pytest.importorskip("sqlalchemy")
 
+from orm_helpers import orm_repositories as orm_repositories
+
 from pynbodyext import orm
 from pynbodyext.calculate import ConfiguredSnapshotIdentity, LogicalSnapshotIdentity, PropertyBase
 from pynbodyext.calculate import RunOptions
-from pynbodyext.sql import SQLAlchemyResultStore
 from pynbodyext.properties import ParamSum
 
 
@@ -36,19 +37,9 @@ class Explodes(PropertyBase):
 
 
 @pytest.fixture
-def env(tmp_path, metadata_url, payload_url):
-    store = SQLAlchemyResultStore(payload_url, create=False)
-    repos = []
-
-    def make(loaders=None):
-        repo = orm.AnalysisRepository(metadata_url, stores={"results": store}, loaders=loaders, create=False)
-        repos.append(repo)
-        return repo
-
-    yield make, LogicalSnapshotIdentity("project", "sim", "099", revision="r3", loader_id="custom"), tmp_path / "snap", store
-    for repo in repos:
-        repo.engine.dispose()
-    store.engine.dispose()
+def env(repositories):
+    make, path, store = repositories
+    return make, LogicalSnapshotIdentity("project", "sim", "099", revision="r3", loader_id="custom"), path, store
 
 
 def test_begin_run_context_round_trips_and_copies_metadata(env):
@@ -122,6 +113,15 @@ def test_execution_metadata_defaults_and_accepted_values(env, metadata, seed, to
     assert run.execution_context["tool_versions"] == tools
 
 
+def patch_versions(monkeypatch,versions):
+    def version(name):
+        if name not in versions:
+            raise importlib.metadata.PackageNotFoundError(name)
+        return versions[name]
+
+    monkeypatch.setattr(importlib.metadata, "version", version)
+
+
 def test_missing_package_versions_are_null_and_snapshotted(env, monkeypatch):
     make, identity, _, _ = env
     repo = make()
@@ -129,12 +129,7 @@ def test_missing_package_versions_are_null_and_snapshotted(env, monkeypatch):
     recipe = repo.register_recipe(ParamSum("mass").to_signature())
     versions = {"pynbodyext": "a", "numpy": "b"}
 
-    def version(name):
-        if name not in versions:
-            raise importlib.metadata.PackageNotFoundError(name)
-        return versions[name]
-
-    monkeypatch.setattr(importlib.metadata, "version", version)
+    patch_versions(monkeypatch,versions)
     first = repo.begin_run(data.id, recipe.hash, store_name="results")
     versions["numpy"] = "new"
     second = repo.begin_run(data.id, recipe.hash, store_name="results")
@@ -150,12 +145,7 @@ def test_code_owner_version_is_recorded_independently_of_full_metadata(env, monk
     if full_installed:
         versions["pynbodyext"] = "1.2.3"
 
-    def version(name):
-        if name not in versions:
-            raise importlib.metadata.PackageNotFoundError(name)
-        return versions[name]
-
-    monkeypatch.setattr(importlib.metadata, "version", version)
+    patch_versions(monkeypatch,versions)
     repo = make()
     data = repo.register_input(identity)
     recipe = repo.register_recipe(ParamSum("mass").to_signature())

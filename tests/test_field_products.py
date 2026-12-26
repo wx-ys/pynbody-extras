@@ -200,3 +200,57 @@ def test_missing_complete_extension_and_incompatible_coordinates(ppv, tmp_path):
     path.write_bytes(raw[:last] + raw[last:].replace(b"CTYPE1 ", b"CTYPE2A"))
     with pytest.raises(ValueError):
         read_fields(path)
+
+
+def test_ppv_scale_is_lossless(ppv, tmp_path):
+    path = tmp_path / "scale.h5"
+    write_ppv({"cube": ppv["cube"]}, path)
+    with h5py.File(path) as file:
+        assert units.Unit(file["cube"].attrs["units"]).ratio("Msol") == pytest.approx(1.23456789, rel=1e-14)
+
+
+@pytest.mark.parametrize("name", ["fields", "uncertainties", "masks"])
+def test_legacy_field_name_cannot_overwrite_metadata(tmp_path, name):
+    path = tmp_path / "single.h5"
+    field = np.ones((1, 1))
+    write_product(dict(axes=("x", "y"), edges=([0, 1], [0, 1]), **{name: field}), path, field=name)
+    np.testing.assert_array_equal(read_product(path)["values"], field)
+    with pytest.raises(ValueError, match="field names"):
+        read_fields(path)
+
+
+def test_field_uncertainty_conversion_promotes_before_scaling(tmp_path):
+    grid = dict(axes=("x", "y"), edges=([0, 1], [0, 1]), distance=SimArray([[1.0]], "Mpc"))
+    error = SimArray(np.array([[0.01]], dtype=np.float16), "pc")
+    path = tmp_path / "distance.h5"
+    write_fields(grid, path, fields=("distance",), uncertainties={"distance": error})
+    measured = read_fields(path)["uncertainties"]["distance"]
+    np.testing.assert_allclose(np.asarray(measured.in_units("pc")), np.asarray(error, dtype=float), atol=0)
+    with pytest.raises(ValueError, match="nonnegative"):
+        write_fields(grid, tmp_path / "negative.h5", fields=("distance",), uncertainties={"distance": -error})
+
+
+@pytest.mark.parametrize("values", [[[SimArray(1.0, "K"), SimArray(2.0, "kg")]], [[1.0, np.ma.masked]]])
+def test_column_cannot_drop_individual_units_or_masks(tmp_path, values):
+    grid = dict(axes=("x", "y"), edges=([0, 1], [0, 1, 2]), T=values)
+    with pytest.raises(ValueError, match="units|mask"):
+        write_fields(grid, tmp_path / "bad.h5", fields=("T",))
+
+
+@pytest.mark.parametrize("what", ["center", "edges"])
+def test_sky_input_cannot_drop_per_entry_units(what):
+    sky = {**SKY, "center": (0.0, 0.0)}
+    grid = dict(axes=("x", "y"), edges=([-1, 1], [-1, 1]), sky=sky)
+    if what == "center":
+        sky["center"] = [SimArray(1.0, "rad"), SimArray(0.0, "rad")]
+    else:
+        grid["edges"] = ([SimArray(0.0, "pc"), SimArray(1000.0, "pc")], [-1, 1])
+    with pytest.raises(ValueError, match="units"):
+        sky_coordinates(grid, [0, 0])
+
+
+@pytest.mark.parametrize("pixel", [[False, 1], [0, np.array(True)]])
+def test_boolean_is_not_a_pixel_index(pixel):
+    grid = dict(axes=("x", "y"), edges=([0, 1], [0, 1, 2]), sky=SKY)
+    with pytest.raises(ValueError, match="integer pixel"):
+        sky_coordinates(grid, pixel)

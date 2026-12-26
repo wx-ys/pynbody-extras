@@ -19,26 +19,16 @@ from pynbodyext import Database, viz
 from pynbodyext.calculate import CalculatorBase
 
 if __package__:
-    from .render_volume import REFERENCE, WINDOWS
+    from .render_volume import velocity_transfer
 else:
-    from render_volume import REFERENCE, WINDOWS
+    from render_volume import velocity_transfer
 
 PSF = "450 pc"
 
 
 def velocity_colours() -> viz.TransferFunction:
     """Use gas density and the simulation-frame y velocity in three illustrative emission layers."""
-    transfer = viz.TransferFunction()
-    for velocity, colour in WINDOWS:
-        transfer = transfer.gaussian(
-            "vy",
-            center=f"{velocity} km s^-1",
-            sigma="82 km s^-1",
-            color=colour,
-            weight_field="rho",
-            reference=REFERENCE,
-        )
-    return transfer.opacity("rho", reference=REFERENCE, strength=0.15)
+    return velocity_transfer(0.15, velocity="vy", density="rho")
 
 
 def draw(result: viz.Observation, output: Path) -> None:

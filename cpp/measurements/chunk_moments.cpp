@@ -84,25 +84,32 @@ struct Block {
             for (Index j = 0; j < width; ++j) {
                 const Index k = b * width + j;
                 const double d = (f.x(i, j) - f.x(anchor[b], j)) - mean[k];
-                f.m2[k] += product(weight(i), product(d, d));
+                const double weighted = d * std::sqrt(weight(i));
+                f.m2[k] += product(weighted, weighted);
             }
         }
         for (Index b = 0; b < bins; ++b) {
             const double w = subtotal[b];
             if (w == 0) continue;
-            const double fraction = std::min(old[b], w) / (old[b] + w);
-            const double scale = std::sqrt(std::max(old[b], w) * fraction);
+            const double small = std::min(old[b], w), large = std::max(old[b], w);
+            const double sum = old[b] + w;
+            const double fraction = small / sum;
+            const double scale = std::sqrt(small) * std::sqrt(large / sum);
             for (Index j = 0; j < width; ++j) {
                 const Index k = b * width + j;
                 const double origin = f.x(anchor[b], j);
                 const double delta = (origin - f.origin[k]) + (mean[k] - f.mean[k]);
                 const double cross = delta * scale;
                 f.m2[k] += product(cross, cross);
+                // If the weight ratio is subnormal, multiply before dividing
+                // so a large offset can still give a representable mean shift.
+                const double shift = fraction < std::numeric_limits<double>::min()
+                    ? product(delta, small) / sum : product(delta, fraction);
                 if (w > old[b]) {
                     f.origin[k] = origin;
-                    f.mean[k] = mean[k] - product(delta, fraction);
+                    f.mean[k] = mean[k] - shift;
                 } else {
-                    f.mean[k] += product(delta, fraction);
+                    f.mean[k] += shift;
                 }
             }
         }

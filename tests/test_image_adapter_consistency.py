@@ -7,10 +7,10 @@ import matplotlib
 
 matplotlib.use("Agg")
 
-import matplotlib.pyplot as plt
 import numpy as np
 import pynbody
 import pytest
+from plot_helpers import close_figures as close_figures
 from pynbody.array import SimArray
 
 from pynbodyext import viz
@@ -22,13 +22,7 @@ from pynbodyext.plot.panels.layout import select_fields
 from pynbodyext.properties import gas_projection_image
 from pynbodyext.util.camera import Camera
 
-
-@pytest.fixture(autouse=True)
-def close_figures():
-    before = set(plt.get_fignums())
-    yield
-    for figure in set(plt.get_fignums()) - before:
-        plt.close(figure)
+pytestmark = pytest.mark.usefixtures("close_figures")
 
 
 def test_binned_unit_overrides_convert_known_fields_and_label_unmarked_axes():

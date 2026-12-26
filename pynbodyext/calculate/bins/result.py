@@ -62,7 +62,7 @@ class BinsResultEngine:
     """Collect chronological query diagnostics for a binned result.
 
     Each record appends an event name with its payload. Inspect the result's
-    cache view for aggregate hit and miss counts.
+    cache view for the number of cached columns and subresults.
 
     Attributes
     ----------
@@ -82,12 +82,13 @@ class BinsResultEngine:
     >>> sim = pynbody.new(star=3)
     >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
     >>> sim["pos"][:, 0] = [0.5, 1.5, 2.5]
-    >>> sim["mass"][:] = [2., 4., 6.]
+    >>> sim["mass"][:] = [2.0, 4.0, 6.0]
     >>> x = Bin1D("x", 0, 3, 3)
     >>> grid = x(sim)
     >>> mass = grid["mass.sum"]
     >>> assert grid.cache.queries() and grid.cache.num_cached >= 1
     """
+
     def __init__(self) -> None:
         self.diagnostics: list[dict[str, Any]] = []
 
@@ -107,11 +108,11 @@ class BinCacheView:
     _owner: Any
 
     def report(self) -> dict[str, Any]:
-        """Cache hit/miss/store counters for this result."""
+        """Report local and total query counts and the number of subresults."""
         return self._owner._query_service.cache_report()
 
     def queries(self) -> list[dict[str, Any]]:
-        """Per-query diagnostics (key, node, timing)."""
+        """Recorded events with query keys and scopes where available."""
         return self._owner._query_service.query_report()
 
     @property
@@ -472,9 +473,6 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_Fie
     def widths(self) -> np.ndarray:
         """Return bin widths for this one-dimensional result."""
         return self._geometry.widths
-
-    def _require_1d(self, name: str) -> None:
-        self._geometry._require_1d(name)
 
     def _measured_groups(self):
         yield from self._measured_renders()

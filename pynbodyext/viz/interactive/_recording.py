@@ -17,6 +17,7 @@ from pynbodyext.plot.image import get_cmap
 from pynbodyext.util._integers import as_integer
 from pynbodyext.util.arrays import scalar_in_units
 from pynbodyext.viz.colors import _norm
+from pynbodyext.viz.diagnostics import _detector_pixel
 
 
 def _object(data: Any, keys: str) -> dict[str, Any]:
@@ -101,13 +102,7 @@ class Bookmark:
     def create(cls, state: DisplayState, particle_ids: Any, pixel: Any) -> Self:
         ids = tuple(as_integer(x, "particle ID", 0) for x in particle_ids)
         if pixel is not None:
-            if len(pixel) != 2 or any(
-                as_integer(i, "pixel", 0) >= n for i, n in zip(pixel, state.view.camera.resolution, strict=True)
-            ):
-                raise ValueError("Choose a valid detector pixel.")
-            pixel = (int(pixel[0]), int(pixel[1]))
-            if state.view.camera.projection == "fisheye" and not state.view.camera.valid_pixels[pixel]:
-                raise ValueError("Pixel is outside the fisheye aperture.")
+            pixel = _detector_pixel(state.view.camera, pixel)
         return cls(state, ids, pixel)
 
     def describe(self) -> dict[str, Any]:

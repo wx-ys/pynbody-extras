@@ -3,7 +3,7 @@
 from dataclasses import replace
 
 import numpy as np
-import pynbody
+from calculate_helpers import star_particles as particles
 import pytest
 from pynbody.array import SimArray
 
@@ -12,22 +12,7 @@ from pynbodyext.calculate.bins import register_pipeline_transform
 from pynbodyext.calculate.bins.registries import DEFAULT_REGISTRY
 
 
-@pytest.fixture(autouse=True)
-def isolate_local_query_plugins(monkeypatch):
-    """Local callbacks must not leak into other tests' pickled registries."""
-    pipeline = DEFAULT_REGISTRY.pipeline
-    monkeypatch.setattr(pipeline, "_transforms", pipeline._transforms.copy())
-    monkeypatch.setattr(pipeline, "versions", pipeline.versions.copy())
-    bucket = DEFAULT_REGISTRY.derived._specs
-    monkeypatch.setitem(bucket, BinNDResult, bucket[BinNDResult].copy())
-
-
-def particles():
-    sim = pynbody.new(star=3)
-    sim["pos"] = SimArray([[0.2, 0, 0], [0.5, 0, 0], [1.5, 0, 0]], "kpc")
-    sim["mass"] = SimArray([1.0, 3.0, 5.0], "Msol")
-    sim["smooth"] = SimArray([0.3, 0.3, 0.3], "kpc")
-    return sim
+pytestmark = pytest.mark.usefixtures("extension_registry")
 
 
 def axis():

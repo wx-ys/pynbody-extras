@@ -30,8 +30,7 @@ def _resolution(sim: SimSnap, fixed: Any, field: str | None, unit: str, default:
 def _profile(sim: SimSnap, bins: ParticleInputs, mass: np.ndarray, data: dict[str, Any]) -> dict[str, Any]:
     profile = _geometry(sim, bins)
     assigned = bins.model.particle_bin
-    if assigned is None:
-        raise ValueError("A particle Jeans profile requires bin membership.")
+    assert assigned is not None
     valid = assigned >= 0
     group, weight = assigned[valid], mass[valid]
     n = bins.nbins

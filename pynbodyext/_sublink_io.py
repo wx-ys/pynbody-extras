@@ -9,6 +9,8 @@ from typing import TYPE_CHECKING, Any
 import h5py
 import numpy as np
 
+from .util._integers import is_integer
+
 if TYPE_CHECKING:
     from os import PathLike
 
@@ -30,7 +32,7 @@ def validate_key(root: tuple[int, int]) -> None:
         not isinstance(root, tuple)
         or len(root) != 2
         or any(
-            isinstance(key, bool) or not isinstance(key, (int, np.integer)) or not 0 <= int(key) <= _INT64_MAX
+            not is_integer(key, 0) or int(key) > _INT64_MAX
             for key in root
         )
     ):

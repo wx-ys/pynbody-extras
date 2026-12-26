@@ -217,8 +217,8 @@ def test_perf_summary_is_reachable() -> None:
     assert "Total" in table or "phase" in table.lower()
 
 
-def test_view_object_repr_is_compact() -> None:
-    from pynbodyext.calculate.display import ViewObject
+def test_view_object_html_renders_sections_in_simple() -> None:
+    from pynbodyext.calculate.display import ViewObject, repr_style
 
     class Dummy(ViewObject):
         def _summary(self):
@@ -229,40 +229,19 @@ def test_view_object_repr_is_compact() -> None:
 
     obj = Dummy()
     assert repr(obj) == "Dummy(a=1)"
+    with repr_style("simple"):
+        html = obj._repr_html_()
+        # a view exposes its detail directly: sections are rendered, no hint
+        assert "a=1" in html
+        assert "root{__}child" in html
+        assert "for details" not in html
 
 
-def test_view_object_html_renders_sections_in_simple() -> None:
-    from pynbodyext.calculate.display import ViewObject, reset_repr_style, set_repr_style
-
-    class Dummy(ViewObject):
-        def _summary(self):
-            return "Dummy(a=1)"
-
-        def _sections(self):
-            return [("config", "a=1"), ("tree", "root{__}child")]
-
-    obj = Dummy()
-    for style in ("simple",):
-        set_repr_style(style)
-        try:
-            html = obj._repr_html_()
-            # a view exposes its detail directly: sections are rendered, no hint
-            assert "a=1" in html
-            assert "root{__}child" in html
-            assert "for details" not in html
-        finally:
-            reset_repr_style()
-
-
-def test_result_named_is_named_view() -> None:
+def test_result_named_view_protocol_matches_dict() -> None:
     from pynbodyext.calculate.result.views import NamedView
 
     result = _result()
     assert isinstance(result.named, NamedView)
-
-
-def test_result_named_view_protocol_matches_dict() -> None:
-    result = _result()
     named = result.named
     assert "m" in named
     assert named["m"].label == "MassSum"
@@ -355,21 +334,12 @@ def test_param_repr_is_readable() -> None:
 
 def test_calculator_base_signature_cache_and_clone_isolation() -> None:
     """``to_signature()`` is cached per instance, but clones get fresh signatures."""
-    from pynbodyext.calculate import FilterBase, Param
-
-    @FilterBase.dataclass
-    class _RB(FilterBase):
-        radius: Param[float] = Param(field_name="r")
-
-        def calculate(self, sim, params=None):
-            return sim["r"] < self.radius
-
     base = make_pipeline()
     s1 = base.to_signature()
     s2 = base.to_signature()
     assert s1 is s2, "to_signature() must reuse the memoised result"
 
-    cloned = base.filter(_RB(5.0))
+    cloned = base.filter(RBelow(5.0))
     assert cloned.to_signature() is not s1, "cloned calculator must not reuse the base signature"
     assert cloned.signature_hash() != base.signature_hash()
 
@@ -383,8 +353,6 @@ def test_dependency_tree_and_summary_rows() -> None:
     # still a plain str for every existing caller
     assert tree.strip().startswith("p<")
     assert isinstance(tree._repr_html_(), str)
-    from calculate_helpers import MassSum, RBelow
-
     from pynbodyext.calculate import RecordPolicy
 
     scoped = MassSum().filter(RBelow(5.0)).record(RecordPolicy.SUMMARY)
@@ -392,16 +360,12 @@ def test_dependency_tree_and_summary_rows() -> None:
 
 
 def test_calculator_simple_card_names_the_dependency_tree() -> None:
-    from pynbodyext.calculate.display import reset_repr_style, set_repr_style
+    from pynbodyext.calculate.display import repr_style
 
     calc = make_pipeline()
-    for style in ("simple",):
-        set_repr_style(style)
-        try:
-            html = calc._repr_html_()
-            assert ".dependency_tree" in html
-        finally:
-            reset_repr_style()
+    with repr_style("simple"):
+        html = calc._repr_html_()
+        assert ".dependency_tree" in html
 
 
 def test_result_section_attributes_render_without_a_call() -> None:
@@ -468,7 +432,7 @@ def test_provenance_shows_the_same_fields_in_every_style() -> None:
     ``result.provenance`` itself printed every encoded signature payload.  Both
     must now show the same fields; only the markup differs.
     """
-    from pynbodyext.calculate.display import html_escape, reset_repr_style, set_repr_style
+    from pynbodyext.calculate.display import html_escape, repr_style
 
     result = _result()
     provenance = result.provenance
@@ -481,18 +445,12 @@ def test_provenance_shows_the_same_fields_in_every_style() -> None:
     assert "calculator hash" in summary
     assert "('dict'," not in summary  # no raw encoded payload
 
-    set_repr_style("rich")
-    try:
+    with repr_style("rich"):
         card = result._repr_html_()
-    finally:
-        reset_repr_style()
 
     for style in ("rich", "simple"):
-        set_repr_style(style)
-        try:
+        with repr_style(style):
             standalone = provenance._repr_html_()
-        finally:
-            reset_repr_style()
         for label, value in rows:
             assert html_escape(label) in standalone
             assert html_escape(str(value)) in standalone
@@ -527,7 +485,7 @@ def test_error_info_is_renderable() -> None:
 
 
 def test_text_report_is_a_str_that_renders() -> None:
-    from pynbodyext.calculate.display import TextReport, reset_repr_style, set_repr_style
+    from pynbodyext.calculate.display import TextReport, repr_style
 
     report = TextReport("Node tree", "root\n└─ leaf")
     # str behaviour is preserved for every existing caller
@@ -536,13 +494,10 @@ def test_text_report_is_a_str_that_renders() -> None:
     assert repr(report) == repr("root\n└─ leaf")
 
     for style in ("rich", "simple"):
-        set_repr_style(style)
-        try:
+        with repr_style(style):
             html = report._repr_html_()
             assert "Node tree" in html
             assert "leaf" in html
-        finally:
-            reset_repr_style()
 
 
 def test_run_options_text_and_html_list_the_same_fields() -> None:
@@ -560,16 +515,13 @@ def test_run_options_text_and_html_list_the_same_fields() -> None:
 
 def test_result_card_reuses_the_section_attributes() -> None:
     """The rich card must render exactly what the section attributes return."""
-    from pynbodyext.calculate.display import html_escape, reset_repr_style, set_repr_style
+    from pynbodyext.calculate.display import html_escape, repr_style
 
     result = _result()
     reports = (result.execution_tree, result.performance, result.cache)
 
-    set_repr_style("rich")
-    try:
+    with repr_style("rich"):
         html = result._repr_html_()
-    finally:
-        reset_repr_style()
 
     for report in reports:
         assert html_escape(str(report)) in html, f"{report.report_title!r} body differs from the card"
@@ -779,10 +731,10 @@ def test_label_lists_every_parameter_in_declaration_order() -> None:
 def _scoped_chain():
     """The reported chain: transforms holding scope-filtered properties as args."""
     from pynbodyext.filters import FamilyFilter, Sphere
-    from pynbodyext.properties import AngMomVec, ParamContain
+    from pynbodyext.properties import AngMomVec
     from pynbodyext.transforms import AlignVec, ShiftPosTo, ShiftVelTo, WrapBox
 
-    re = ParamContain().filter(Sphere("30 kpc") & FamilyFilter("stars"))
+    re = _scoped_contain()
     return (
         WrapBox()
         .then(ShiftPosTo("ssc"))
@@ -810,7 +762,6 @@ def test_scoped_chain_renders_no_raw_payloads_anywhere() -> None:
     nested arguments and ``pretty()`` fall back to ``repr(dict)``.
     """
     chain = _scoped_chain()
-    assert "'node'" not in chain.dependency_tree
     for node in _walk(chain):
         assert "'node'" not in node.dependency_tree, node.tree_label
         assert "'node'" not in node.to_signature().pretty(), node.tree_label

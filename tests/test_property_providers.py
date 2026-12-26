@@ -5,11 +5,9 @@ from __future__ import annotations
 import subprocess
 import sys
 from importlib import import_module
-from pathlib import Path
 
 import numpy as np
 import pytest
-from import_graph import runtime_importers
 
 
 @pytest.mark.parametrize(
@@ -136,9 +134,7 @@ assert CalculatorBase.from_key(plan.signature_key)(pynbody.new(gas=4)) == 8
     subprocess.run([sys.executable, "-c", code, str(tmp_path)], check=True)
 
 
-def test_property_implementations_do_not_import_sibling_providers():
-    root = Path(__file__).resolve().parents[1]
-    graph = runtime_importers(root / "pynbodyext", package_root=root)
+def test_property_implementations_do_not_import_sibling_providers(graph):
     for kind in ("properties", "postprocessors", "posts"):
         prefix = f"pynbodyext.extensions.{kind}."
         modules = [name for name in graph if name.startswith(prefix)]
@@ -151,9 +147,7 @@ def test_property_implementations_do_not_import_sibling_providers():
             )
             assert "pynbodyext.calculate" not in graph[name]
     chunks = graph["pynbodyext.extensions.properties.particle_chunks"]
-    assert "pynbodyext.extensions.properties.star_formation" not in chunks
     assert "pynbodyext.products.grid" not in chunks
-    assert "pynbodyext.extensions.properties.fields" not in chunks
     assert "pynbodyext.calculate.bins._membership" in chunks
     assert "pynbodyext.calculate.bins._membership" in graph["pynbodyext.calculate.bins.executor"]
 

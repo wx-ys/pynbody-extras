@@ -37,15 +37,6 @@ Explicit reusable scope::
     hot_mass = aperture.apply(ParamSum("mass"))
     hot_temp = aperture.apply(MeanTemperature())
 
-Why This Module Matters
------------------------
-This module is central when debugging scope composition, especially:
-
-- filter/transform ordering
-- nested scope merges
-- revert behavior through composed transforms
-- repeated scoped execution across pipelines
-
 Notes
 -----
 Prefer fluent calculator APIs for one-off usage. Use explicit :class:`Scope`

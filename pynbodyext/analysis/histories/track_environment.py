@@ -12,7 +12,7 @@ from scipy.spatial import cKDTree
 
 from pynbodyext.calculate.study.table import SavedResultRef
 from pynbodyext.kernels.catalogue import _number
-from pynbodyext.kernels.gas import temperature_cuts as _temperature_cuts
+from pynbodyext.kernels.gas import kelvin_cuts, temperature_cuts as _temperature_cuts
 from pynbodyext.kernels.grids import sample_grid
 from pynbodyext.kernels.neighbourhood import _physical, minimum_image
 from pynbodyext.kernels.sampling import _sample_sph
@@ -425,11 +425,7 @@ def phase_residence(
         w[1:] += half
         return w, pairs
 
-    if units.has_unit(temperature_cuts):
-        temperature_cuts = temperature_cuts.in_units("K")
-    elif isinstance(temperature_cuts, (list, tuple)):
-        temperature_cuts = [_number(c, "K", "temperature_cuts") for c in temperature_cuts]
-    cuts = _temperature_cuts(temperature_cuts)
+    cuts = _temperature_cuts(kelvin_cuts(temperature_cuts))
     nphase = len(cuts) + 1
     phase = np.where(valid, np.searchsorted(cuts, values, side="right"), -1)
     w, observed = weights(valid)

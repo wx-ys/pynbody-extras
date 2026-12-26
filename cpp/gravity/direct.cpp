@@ -14,6 +14,17 @@ namespace gravity {
 // Generic direct-sum implementations
 // ===========================================================================
 
+template<class A>
+inline void add_source(A& acc, const Vec3& source, const Vec3& target, double mass, double h, KernelKind kernel) {
+    const Vec3 d = source - target;
+    const double r2 = norm2(d);
+    if (h <= 0.0 || (kernel == KernelKind::CubicSplineW2 && r2 >= h * h)) {
+        acc.add_newton(d.x, d.y, d.z, mass, inv_r_from_r2(r2));
+    } else {
+        acc.add_softened(d.x, d.y, d.z, mass, std::sqrt(r2 + R2_TINY), h, kernel);
+    }
+}
+
 // Self-gravity: compute quantity on each source particle.
 //
 // For small N (< 512) uses a symmetric pairwise loop (each pair computed once,
@@ -79,28 +90,8 @@ static void sum_self(const Positions& positions, Masses masses, ScalarView softe
                 if (j == static_cast<std::size_t>(i)) {
                     continue;
                 }
-                const Vec3& pj = positions[j];
-                const double mj = masses[j];
-
-                const double dx = pj.x - pi.x;
-                const double dy = pj.y - pi.y;
-                const double dz = pj.z - pi.z;
-                const double r2 = dx * dx + dy * dy + dz * dz;
-
-                if (has_softening) {
-                    const double hj = softenings ? softenings[j] : 0.0;
-                    const double h = std::max(hi, hj);
-                    if (h <= 0.0 || (kernel_is_spline && r2 >= h * h)) {
-                        const double invr = 1.0 / std::sqrt(r2 + R2_TINY);
-                        acc.add_newton(dx, dy, dz, mj, invr);
-                    } else {
-                        const double r = std::sqrt(r2 + R2_TINY);
-                        acc.add_softened(dx, dy, dz, mj, r, h, kernel_kind);
-                    }
-                } else {
-                    const double invr = 1.0 / std::sqrt(r2 + R2_TINY);
-                    acc.add_newton(dx, dy, dz, mj, invr);
-                }
+                const double h = has_softening ? std::max(hi, softenings[j]) : 0.0;
+                add_source(acc, positions[j], pi, masses[j], h, kernel_kind);
             }
 
             store_result(out, static_cast<std::size_t>(i), acc.finish());
@@ -124,7 +115,6 @@ static void sum_targets(const Positions& positions, Masses masses, ScalarView so
 
     const bool has_softening = softenings && kernel.has_value();
     const KernelKind kernel_kind = kernel.value_or(KernelKind::Plummer);
-    const bool kernel_is_spline = kernel_kind == KernelKind::CubicSplineW2;
 
 #ifdef _OPENMP
     const int threads = detail::direct_target_threads(n_src, n_tgt, omp_get_max_threads());
@@ -163,33 +153,10 @@ static void sum_targets(const Positions& positions, Masses masses, ScalarView so
     for (std::ptrdiff_t t = 0; t < static_cast<std::ptrdiff_t>(n_tgt); ++t) {
         A acc;
         const Vec3& tgt = targets[static_cast<std::size_t>(t)];
-        const double tx = tgt.x;
-        const double ty = tgt.y;
-        const double tz = tgt.z;
 
         for (std::size_t j = 0; j < n_src; ++j) {
-            const Vec3& pj = positions[j];
-            const double mj = masses[j];
-
-            const double dx = pj.x - tx;
-            const double dy = pj.y - ty;
-            const double dz = pj.z - tz;
-            const double r2 = dx * dx + dy * dy + dz * dz;
-
-            if (has_softening) {
-                const double hj = softenings ? softenings[j] : 0.0;
-                const double h = std::max(hj, 0.0);
-                if (h <= 0.0 || (kernel_is_spline && r2 >= h * h)) {
-                    const double invr = 1.0 / std::sqrt(r2 + R2_TINY);
-                    acc.add_newton(dx, dy, dz, mj, invr);
-                } else {
-                    const double r = std::sqrt(r2 + R2_TINY);
-                    acc.add_softened(dx, dy, dz, mj, r, h, kernel_kind);
-                }
-            } else {
-                const double invr = 1.0 / std::sqrt(r2 + R2_TINY);
-                acc.add_newton(dx, dy, dz, mj, invr);
-            }
+            const double h = has_softening ? std::max(softenings[j], 0.0) : 0.0;
+            add_source(acc, positions[j], tgt, masses[j], h, kernel_kind);
         }
 
         store_result(out, static_cast<std::size_t>(t), acc.finish());

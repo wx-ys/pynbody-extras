@@ -104,9 +104,11 @@ def test_deposit_distribution_only_accepts_scalar_sums(particles):
 
 
 def test_extrema_invalid_alignment():
-    for bad in [np.zeros(4), [1, -1, 0], [0.0, 1.0, 2.0]]:
-        with pytest.raises(ValueError):
+    for bad in [np.zeros(4, dtype=int), [1, -1, 0]]:
+        with pytest.raises(ValueError, match="label per member"):
             sample_at_extrema([1, 2, 3], bad)
+    with pytest.raises(ValueError, match="integer IDs"):
+        sample_at_extrema([1, 2, 3], [0.0, 1.0, 2.0])
     with pytest.raises(ValueError):
         sample_at_extrema([1, 2, 3], [1, 1, 1], {"u": np.ones(2)})
     with pytest.raises(ValueError):

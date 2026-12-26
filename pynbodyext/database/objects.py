@@ -6,11 +6,11 @@ from itertools import islice
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 
 from pynbodyext.calculate.result.signature import CalculatorSignature
 from pynbodyext.calculate.runtime.persistence import particle_overlap
-from pynbodyext.calculate.store.base import RecordRef
+from pynbodyext.calculate.store.base import RecordRef, SignatureMismatchError
 from pynbodyext.orm.loading import parse_input_identity
 from pynbodyext.orm.models import DataObject, Simulation as SimulationRow, Timestep
 
@@ -242,7 +242,12 @@ class Results:
         versions = db._store.versions_table
         pointers = select(versions.c.record_key, versions.c.version_id).select_from(db._store.current_versions())
         current = pointers.where(versions.c.sim_signature == self._source.key)
-        count = int(session.scalar(current.with_only_columns(func.count())) or 0)
+        mismatch = db._store.pointers_table.c.record_key != versions.c.record_key
+        count, wrong = session.execute(current.with_only_columns(
+            func.count(), func.count(case((mismatch, versions.c.version_id)))
+        )).one()
+        if wrong:
+            raise SignatureMismatchError("current cache pointer conflicts with its saved version")
         if not count:
             return current, 0, set()
 

@@ -154,7 +154,7 @@ def test_convolve_psf_is_nan_aware() -> None:
     blurred = convolve_psf(data, gaussian_psf(fwhm=2.0, size=9))
 
     assert np.isnan(blurred[10, 10])
-    np.testing.assert_allclose(blurred[np.isfinite(blurred)], 1.0)
+    np.testing.assert_allclose(blurred[np.isfinite(data)], 1.0)
 
 
 def test_convolve_psf_normalises_away_a_masked_region() -> None:

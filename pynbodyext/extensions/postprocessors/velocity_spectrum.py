@@ -14,6 +14,7 @@ from pynbodyext.calculate.params.fields import Param  # noqa: F401 - generated s
 from pynbodyext.extensions.postprocessors._spectra import _k_axis
 from pynbodyext.kernels.values import _reject_masked
 from pynbodyext.products._layout import _XYZ, _layout
+from pynbodyext.util.arrays import array_unit_source, scalar_in_units
 
 __all__ = ["DensityVelocitySpectrum", "density_velocity_spectrum", "velocity_spectrum"]
 
@@ -21,9 +22,12 @@ _DENSITY = "Msol kpc^-3"
 
 
 def _physical_array(value: Any, target: str, *, allow_missing: bool = False) -> np.ndarray:
+    if target in ("kpc", "kpc^-1") and isinstance(value, (list, tuple)):
+        return np.asarray([scalar_in_units(x, target, "spectral coordinate") for x in value])
     array = np.asarray(value)
     if array.dtype.kind not in "iuf" or np.ma.is_masked(value):
         raise ValueError("The input grid, box and wavenumbers must be real.")
+    value = array_unit_source(value)
     context = value.conversion_context() if hasattr(value, "conversion_context") else {}
     scale = value.units.ratio(target, **context) if units.has_unit(value) else 1.0
     array = np.asarray(array, dtype=float) * scale

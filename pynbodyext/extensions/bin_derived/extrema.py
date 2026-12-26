@@ -15,7 +15,7 @@ from pynbodyext.calculate.bins.science import query_factory
 from pynbodyext.kernels.extrema import _gather, _integer_column
 from pynbodyext.kernels.values import _reject_masked
 from pynbodyext.util._integers import is_integer
-from pynbodyext.util._particle_fields import particle_column
+from pynbodyext.util._particle_fields import check_field_names as _name, particle_column
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -61,11 +61,6 @@ _EXTRAS = {
         selector='sample("temp")',
     ),
 }
-
-
-def _name(field: str) -> None:
-    if not isinstance(field, str) or not field.strip():
-        raise ValueError("Use a nonempty particle field name.")
 
 
 def _validate(target: str, mode: str) -> None:

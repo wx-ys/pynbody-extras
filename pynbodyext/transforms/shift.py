@@ -3,7 +3,6 @@
 from typing import Any, cast
 
 import numpy as np
-from pynbody.array import SimArray
 from pynbody.transformation import GenericTranslation
 
 from pynbodyext.calculate import Param, TransformBase
@@ -76,7 +75,7 @@ class ShiftPosTo(TransformBase[GenericTranslation]):
             from pynbodyext.properties import CenPos
 
             mode = CenPos(mode)  # type: ignore
-        elif not (callable(mode) or isinstance(mode, (np.ndarray, SimArray))):
+        elif not (callable(mode) or isinstance(mode, np.ndarray)):
             raise ValueError(f"Invalid mode type: {type(mode)}. Expected str, callable, or array.")
         self.mode = mode
 
@@ -121,16 +120,13 @@ class ShiftVelTo(TransformBase[GenericTranslation]):
     --------
     >>> import pynbody
     >>> sim = pynbody.new(star=3)
-    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
-    >>> sim["pos"][:, 0] = [0., 1., 3.]
-    >>> sim["mass"][:] = [1., 2., 3.]
     >>> sim["vel"].units = "km s^-1"
     >>> from pynbodyext.transforms import ShiftVelTo
     >>> import numpy as np
     >>> handle = ShiftVelTo(np.array([1., 0., 0.]))(sim)
     >>> assert float(sim['vel'][0, 0]) == -1.
     >>> handle.revert()
-    >>> assert float(sim["pos"][-1, 0]) == 3.
+    >>> assert float(sim["vel"][0, 0]) == 0.
     """
 
     signature_name = "pynbodyext.transforms.ShiftVelTo"
@@ -148,7 +144,7 @@ class ShiftVelTo(TransformBase[GenericTranslation]):
             from pynbodyext.properties import CenVel
 
             mode = cast("Any", CenVel)(mode)
-        elif not (callable(mode) or isinstance(mode, (np.ndarray, SimArray))):
+        elif not (callable(mode) or isinstance(mode, np.ndarray)):
             raise ValueError(f"Invalid mode type: {type(mode)}. Expected str, callable, or array.")
         self.mode = mode
 

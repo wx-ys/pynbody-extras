@@ -10,17 +10,12 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pytest
 from matplotlib.colors import LogNorm
+from plot_helpers import close_figures as close_figures
 
 from pynbodyext import viz
 from pynbodyext.plot import panels
 
-
-@pytest.fixture(autouse=True)
-def cleanup():
-    before = set(plt.get_fignums())
-    yield
-    for number in set(plt.get_fignums()) - before:
-        plt.close(number)
+pytestmark = pytest.mark.usefixtures("close_figures")
 
 
 @pytest.fixture

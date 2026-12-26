@@ -9,6 +9,7 @@ import numpy as np
 from pynbody import units as pynbody_units
 from pynbody.array import SimArray
 
+from pynbodyext.util._integers import as_integer
 from pynbodyext.util.arrays import _boundary_values
 
 from ._query_forms import query_form
@@ -38,16 +39,12 @@ def _coerce_bound_value(value: Any, reference_values: Any, sim: Any) -> float:
     """
     if isinstance(value, str):
         value = pynbody_units.Unit(value)
-    if isinstance(value, pynbody_units.UnitBase):
+    if isinstance(value, pynbody_units.UnitBase) or getattr(value, "units", None) is not None:
         if hasattr(reference_values, "units"):
             context = sim.conversion_context() if hasattr(sim, "conversion_context") else {}
             return float(value.in_units(reference_values.units, **context))
-        return float(SimArray(1.0).in_units(value))
-    if getattr(value, "units", None) is not None:
-        if hasattr(reference_values, "units"):
-            context = sim.conversion_context() if hasattr(sim, "conversion_context") else {}
-            return float(value.in_units(reference_values.units, **context))
-        return float(value)
+        if isinstance(value, pynbody_units.UnitBase):
+            return float(SimArray(1.0).in_units(value))
     return float(value)
 
 
@@ -261,16 +258,17 @@ class AxisMaterializer:
         nbins = self._resolve_spec_value(spec, "nbins", sim=sim, ctx=ctx, input=input)
         if nbins is None:
             raise ValueError("nbins is required when edges or lows/highs are not provided.")
-        nbins = int(nbins)
-        if nbins <= 0:
-            raise ValueError("nbins must be positive.")
+        nbins = as_integer(nbins, "nbins")
 
-        inferred_min, inferred_max = _finite_minmax(source.values_arr)
         vmin = self._resolve_spec_value(spec, "vmin", sim=sim, ctx=ctx, input=input)
         vmax = self._resolve_spec_value(spec, "vmax", sim=sim, ctx=ctx, input=input)
 
-        vmin = inferred_min if vmin is None else _coerce_bound_value(vmin, source.values, sim)
-        vmax = inferred_max if vmax is None else _coerce_bound_value(vmax, source.values, sim)
+        if vmin is None or vmax is None:
+            low, high = _finite_minmax(source.values_arr)
+            vmin = low if vmin is None else vmin
+            vmax = high if vmax is None else vmax
+        vmin = _coerce_bound_value(vmin, source.values, sim)
+        vmax = _coerce_bound_value(vmax, source.values, sim)
         if vmin >= vmax:
             raise ValueError("vmin must be smaller than vmax.")
 
@@ -286,10 +284,7 @@ class AxisMaterializer:
 
         # Custom algorithms may return masked or unit-bearing boundaries too.
         edges = _boundary_values(edges, "edges")
-        if isinstance(edges, np.ndarray) and not edges.dtype.hasobject and not pynbody_units.has_unit(edges):
-            edges = _as_1d_array(edges, name="edges")
-        else:
-            edges = self._explicit_bounds(spec, source, "edges", edges)
+        edges = self._explicit_bounds(spec, source, "edges", edges)
         edges = _coerce_edges_like(edges, source.values)
         if len(edges) != nbins + 1:
             raise ValueError("bin algorithm must return nbins + 1 edges.")

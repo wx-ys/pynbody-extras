@@ -195,3 +195,33 @@ def test_invalid_grid_and_view(grid):
     grid["weight"][0, 0, 0] = -1
     with pytest.raises(ValueError):
         grid_ray(grid, [0] * 3, [1] * 3, weight_field="weight")
+
+
+@pytest.mark.parametrize("projection", [False, True])
+def test_distinct_thin_cell_survives_ray_intersections(projection):
+    grid = {"axes": tuple("xyz"), "edges": ([0, 1], [0, 1], [0, 1e-15, 1]), "values": np.array([[[1e15, 0.0]]])}
+    if projection:
+        result = off_axis_projection(grid, [0.5] * 3, [0, 0, 1], 1, 1, 1)
+    else:
+        result = grid_ray(grid, [0.5, 0.5, 0], [0.5, 0.5, 1])
+    np.testing.assert_allclose(result["integral"], 1.0)
+
+
+@pytest.mark.parametrize("direction", [-1, 1])
+@pytest.mark.parametrize("projection", [False, True])
+@pytest.mark.parametrize("origin", [0.0, 1024.0])
+def test_adjacent_float_faces_still_enclose_a_cell(direction, projection, origin):
+    lo = np.nextafter(origin + 0.5, np.inf)
+    hi = np.nextafter(lo, np.inf)
+    grid = {
+        "axes": tuple("xyz"),
+        "edges": ([0, 1], [0, 1], [origin, lo, hi, origin + 1]),
+        "values": np.array([[[0.0, 1 / (hi - lo), 0.0]]]),
+    }
+    if projection:
+        result = off_axis_projection(grid, [0.5, 0.5, origin + 0.5], [0, 0, direction], 1, 1, 1)
+    else:
+        start, end = [0.5, 0.5, origin], [0.5, 0.5, origin + 1]
+        result = grid_ray(grid, start, end) if direction > 0 else grid_ray(grid, end, start)
+        np.testing.assert_array_equal(result["indices"][:, 2], np.arange(3)[::direction])
+    np.testing.assert_allclose(result["integral"], 1.0)

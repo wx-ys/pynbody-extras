@@ -9,6 +9,8 @@ import pytest
 
 sa = pytest.importorskip("sqlalchemy")
 
+from orm_helpers import fail_statement
+
 from pynbodyext import orm
 from pynbodyext.calculate import LogicalSnapshotIdentity
 from pynbodyext.calculate.store import InMemoryResultStore
@@ -221,19 +223,12 @@ def test_metadata_insert_failure_rolls_back_and_retry_succeeds(repo, table):
     cat = catalogue(repo) if table == "catalogue_objects" else None
     before = counts(repo)
 
-    def fail(conn, cursor, statement, parameters, context, executemany):
-        if statement.startswith(f"INSERT INTO pynbodyext_orm_{table}"):
-            raise RuntimeError("injected metadata failure")
-
-    sa.event.listen(repo.engine, "before_cursor_execute", fail)
-    try:
+    with fail_statement(repo.engine, f"INSERT INTO pynbodyext_orm_{table}", RuntimeError("injected metadata failure")):
         with pytest.raises(RuntimeError, match="injected"):
             if cat is None:
                 repo.register_catalogue(data.id, "main", finder="finder")
             else:
                 repo.register_catalogue_object(cat.id, 1)
-    finally:
-        sa.event.remove(repo.engine, "before_cursor_execute", fail)
     assert counts(repo) == before
     if cat is None:
         assert repo.register_catalogue(data.id, "main", finder="finder").root_input_id == data.id

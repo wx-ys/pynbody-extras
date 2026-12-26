@@ -66,8 +66,7 @@ class SaveOperation(Base):
         signature = ref.sim_signature
         if len(signature) >= 3 and signature[-3] == "halo" and type(signature[-2]) is float and signature[-2] == 0.0:
             opposite = replace(ref, sim_signature=(*signature[:-2], -signature[-2], signature[-1]))
-            if opposite == ref:
-                return text, opposite.to_json()
+            return text, opposite.to_json()
         return (text,)
 
 

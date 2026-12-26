@@ -11,7 +11,7 @@ from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.kernels.values import _reject_masked, _unit, _unit_text
-from pynbodyext.util.arrays import scalar_in_units as _scalar
+from pynbodyext.util.arrays import array_unit_source, scalar_in_units as _scalar, scaled_values
 
 from ._layout import _PPV_SCALARS, _TAGS, _chunk_size, _Layout, _layout, _Path, _Region
 from .grid import _coordinates, _fits_axes, _fits_card, _fits_unit, _read, _read_layout, _write_image, _write_layout
@@ -25,6 +25,7 @@ _Map = Mapping[str, Any]
 
 def _pair(value: Any, unit: str) -> np.ndarray:
     _reject_masked(value)
+    array_unit_source(value)
     a = np.asarray(value.in_units(unit) if units.has_unit(value) else value)
     if a.shape != (2,) or a.dtype.kind not in "iuf" or not np.isfinite(a).all():
         raise ValueError(f"Supply two finite coordinates in {unit}.")
@@ -98,6 +99,8 @@ def sky_coordinates(result: _Map, pixels: Any) -> SimArray:
     grid = _layout(result, None)
     sky = _sky(grid, result["sky"])
     _reject_masked(pixels)
+    if isinstance(pixels, (list, tuple)) and any(np.asarray(v).dtype.kind not in "iu" for v in np.asarray(pixels,dtype=object).flat):
+        raise ValueError("Supply in-bounds integer pixel pairs.")
     p = np.asarray(pixels)
     if p.shape[-1:] != (2,) or p.dtype.kind not in "iu" or np.any(p < 0) or np.any(p >= grid.shape[:2]):
         raise ValueError("Supply in-bounds integer pixel pairs.")
@@ -126,7 +129,7 @@ def _names(fields: Sequence[str]) -> tuple[str, ...]:
 
 
 def _columns(source: Any, shape: tuple[int, ...], mask: Any, error: Any) -> dict[str, Any]:
-    a = np.asarray(source)
+    a = np.asarray(array_unit_source(source))
     if a.shape not in (shape, (*shape, 3)) or a.dtype.kind not in "iuf":
         raise ValueError(f"Expected a scalar or xyz vector field on {shape}.")
     invalid = np.ma.getmaskarray(source).copy()
@@ -145,10 +148,10 @@ def _columns(source: Any, shape: tuple[int, ...], mask: Any, error: Any) -> dict
     out["data"] = SimArray(a, unit)
     if error is not None:
         _reject_masked(error)
-        raw = np.asarray(error)
+        raw = np.asarray(array_unit_source(error))
         if raw.shape != a.shape or raw.dtype.kind not in "iuf":
             raise ValueError("Uncertainties must match the field shape.")
-        err = raw * _unit(error).ratio(unit)
+        err = scaled_values(raw, _unit(error).ratio(unit))
         if np.any(err[~invalid] < 0) or np.isinf(err[~invalid]).any():
             raise ValueError("Uncertainties must be nonnegative.")
         out["uncertainties"] = SimArray(np.where(invalid, np.nan, err), unit)
@@ -274,7 +277,7 @@ def _read_hdf(path: _Path, region: _Region | None, fields: Sequence[str] | None)
 
     with h5py.File(path, "r") as f:
         grid = _read_layout(f, fields[0] if fields else None, allow_vector=True)
-        keys = tuple(f.attrs.get("product_fields", (grid.field,))) if fields is None else tuple(fields)
+        keys = _names(tuple(f.attrs.get("product_fields", (grid.field,))) if fields is None else fields)
         slices = grid.region(region)
         out = _read(f, grid, slices)
         if "values" not in keys:

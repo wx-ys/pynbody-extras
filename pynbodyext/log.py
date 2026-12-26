@@ -5,7 +5,6 @@ import sys
 
 logger = logging.getLogger("pynext")
 
-# Expose names for import *
 __all__ = ["logger", "setlevel", "set_color", "set_format"]
 
 
@@ -15,7 +14,7 @@ class DuplicateFilter(logging.Filter):
     # https://stackoverflow.com/questions/44691558/suppress-multiple-messages-with-same-content-in-python-logging-module-aka-log-co
     def filter(self, record):
         """Suppress consecutive records matching the previous module, level, message and arguments."""
-        current_log = (record.module, record.levelno, record.msg, record.args)
+        current_log = (record.module, record.levelno, record.getMessage())
         if current_log != getattr(self, "last_log", None):
             self.last_log = current_log
             return True
@@ -30,8 +29,7 @@ class BlankLineFormatter(logging.Formatter):
         return super().format(record)
 
 
-class _Ansi:
-    RESET = "\033[0m"
+class Fore:
     RED = "\033[31m"
     YELLOW = "\033[33m"
     GREEN = "\033[32m"
@@ -40,17 +38,8 @@ class _Ansi:
     BLUE = "\033[34m"
 
 
-class Fore:
-    RED = _Ansi.RED
-    YELLOW = _Ansi.YELLOW
-    GREEN = _Ansi.GREEN
-    CYAN = _Ansi.CYAN
-    MAGENTA = _Ansi.MAGENTA
-    BLUE = _Ansi.BLUE
-
-
 class Style:
-    RESET_ALL = _Ansi.RESET
+    RESET_ALL = "\033[0m"
 
 
 _formats = {
@@ -99,11 +88,9 @@ class ColoredFormatter(BlankLineFormatter):
         if not self._colors_on():
             return base
         color = _color_palette.get(record.levelno, "")
-        reset = getattr(Style, "RESET_ALL", _Ansi.RESET)
-        return f"{color}{base}{reset}"
+        return f"{color}{base}{Style.RESET_ALL}"
 
 
-# configure logger defaults (safe to call multiple times)
 def _ensure_handler():
     # avoid adding duplicate stream handlers if module reloaded
     for h in logger.handlers:
@@ -118,8 +105,6 @@ def _ensure_handler():
 logger.setLevel(logging.INFO)
 logger.addFilter(DuplicateFilter())
 _ensure_handler()
-
-# Public API functions
 
 
 def setlevel(level: int | str = logging.INFO) -> None:

@@ -1,13 +1,5 @@
 """Enums and normalized string kinds used by calculator nodes.
 
-This module centralizes the small set of enums and string-normalization helpers
-used throughout the calculator framework.  These values make execution and
-result behavior more explicit and easier to inspect.
-
-What This Module Defines
-------------------------
-The main exported concepts are:
-
 - :class:`NodeStatus` for result-node state such as pending, ok, and error
 - :class:`RecordPolicy` for controlling stored raw/public values
 - :class:`EffectPolicy` for side-effect classification
@@ -15,19 +7,6 @@ The main exported concepts are:
 - :class:`ErrorPolicy` for run-level error handling
 - :class:`RevertPolicy` for transform cleanup behavior
 - :class:`BuiltinKinds` and :func:`normalize_kind` for node kind labels
-
-Why These Enums Matter
-----------------------
-These enums encode framework decisions that would otherwise appear as ad hoc
-strings or booleans scattered across the codebase.  Using explicit enum values
-makes APIs clearer and debugging easier.
-
-For example:
-
-- ``RecordPolicy.FULL`` means a node keeps raw and public values
-- ``ErrorPolicy.COLLECT_PARTIAL`` allows a pipeline to retain successful outputs
-  even if one child fails
-- ``RevertPolicy.NEVER`` keeps a transform applied after a scoped run
 
 Common Usage Examples
 ---------------------
@@ -58,19 +37,6 @@ friendly user input into validated enum values.
 
 This is why public APIs can often accept either an enum value or a string.
 
-When This Module Matters
-------------------------
-This module is most relevant when you are:
-
-- writing new calculator subclasses
-- customizing result retention behavior
-- tuning error-handling behavior for larger pipelines
-- reasoning about transform cleanup and mutability
-
-Notes
------
-Most end users do not need to import this module often, but it is useful to
-understand because many public APIs accept or expose these enum values directly.
 """
 
 from __future__ import annotations

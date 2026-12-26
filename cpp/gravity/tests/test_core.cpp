@@ -1,4 +1,6 @@
 #include <cstdio>
+#include <cstring>
+#include <type_traits>
 #include <cstdlib>
 #include <cmath>
 #include <vector>
@@ -22,11 +24,12 @@ static int failures = 0;
 #define CHECK(cond) \
     do { if (!(cond)) { std::fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); ++failures; } } while (0)
 #define CHECK_NEAR(a, b, tol) \
-    do { double _a = (a), _b = (b); if (std::fabs(_a - _b) > (tol)) { \
+    do { double _a = (a), _b = (b); if (!(std::fabs(_a - _b) <= (tol))) { \
         std::fprintf(stderr, "FAIL %s:%d: |%g - %g| > %g\n", __FILE__, __LINE__, _a, _b, (double)(tol)); ++failures; } } while (0)
 
 // The array-layout comparison in test_translate_vs_direct relies on MultipoleMoment
 // being exactly 56 contiguous doubles in field order.
+static_assert(std::is_trivially_copyable_v<gravity::MultipoleMoment>);
 static_assert(sizeof(gravity::MultipoleMoment) == 56 * sizeof(double),
               "MultipoleMoment must be 56 contiguous doubles");
 
@@ -154,8 +157,7 @@ static void test_direct_target_threads() {
 
 static void test_direct() {
     using namespace gravity;
-    // Two unit masses at (1,0,0) and (-1,0,0). Potential at each: -1/2 - 1/2 = -1? No:
-    // particle 0 sees particle 1 at distance 2 -> phi = -1*1/2. Self excluded.
+    // Particle 0 sees particle 1 at distance 2 -> phi = -1*1/2. Self excluded.
     std::vector<Vec3> pos = {Vec3(1,0,0), Vec3(-1,0,0)};
     double ones[2] = {1.0, 1.0};
     auto acc = direct_accelerations(pos, ones);
@@ -235,6 +237,28 @@ static void test_octree() {
     CHECK(!tree.hmax.has_value());      // build_hmax_payload returns None when no softenings
     CHECK(tree.multipoles.has_value()); // order 2
     CHECK_NEAR((*tree.bh)[0].mass, 20.0, 1e-12); // root mass = sum
+}
+
+static void test_octree_limits() {
+    using namespace gravity;
+    // These distinct positions separate after ~100 splits. Keep an oversized
+    // terminal leaf instead of recursing to arbitrary depth for such clusters.
+    const std::vector<Vec3> pos{{0, 0, 0}, {1e-30, 0, 0}, {1, 0, 0}};
+    Octree tree = Octree::build(pos, nullptr, 1, 0);
+    CHECK(tree.nodes.size() <= 67);
+    CHECK(tree.bh_payload().front().mass == 3);
+    try {
+        Octree::from_owned(pos, std::vector<double>{1}, std::nullopt, 1, 0, KernelKind::Plummer);
+        CHECK(false);
+    } catch (const std::invalid_argument&) {}
+    try {
+        tree.set_masses(std::vector<double>{1, 2});
+        CHECK(false);
+    } catch (const std::invalid_argument&) {}
+    CHECK(!tree.masses.has_value());
+    const auto identical = Octree::build(std::vector<Vec3>(10, Vec3(1, 2, 3)), nullptr, 1, 3);
+    CHECK(identical.nodes.size() == 1 && identical.nodes.front().indices.size() == 10);
+    CHECK(identical.bh_payload().front().mass == 10);
 }
 
 static void test_softening_updates() {
@@ -345,10 +369,9 @@ static void test_translate_vs_direct() {
     MultipoleMoment aboutB = MultipoleMoment::from_points(pos, mass.data(), idx, B, 5);
     MultipoleMoment translated = translate_multipole(aboutB, A - B, 5);
     MultipoleMoment aboutA = MultipoleMoment::from_points(pos, mass.data(), idx, A, 5);
-    // MultipoleMoment holds exactly 56 doubles in field order, so compare the
-    // layout as arrays (see the static_assert at namespace scope).
-    const double* t = &translated.m000;
-    const double* a = &aboutA.m000;
+    double t[56], a[56];
+    std::memcpy(t, &translated, sizeof(t));
+    std::memcpy(a, &aboutA, sizeof(a));
     for (int i = 0; i < 56; ++i) CHECK_NEAR(t[i], a[i], 1e-10);
 }
 
@@ -420,6 +443,7 @@ int main() {
     test_direct_target_threads();
     test_direct_buffers();
     test_octree();
+    test_octree_limits();
     test_softening_updates();
     test_traversal();
     test_traversal_buffers();

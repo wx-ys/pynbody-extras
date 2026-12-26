@@ -175,8 +175,7 @@ def velocity_anisotropy(sim: SimSnap, bins: ParticleInputs) -> dict[str, Any]:
     xyz = _physical(sim, "pos", "kpc")
     radius = np.linalg.norm(xyz, axis=1)
     group = bins.model.particle_bin
-    if group is None:
-        raise ValueError("Velocity moments require particle membership.")
+    assert group is not None
     inside = (group >= 0) & (radius > 0)
     index = group[inside]
     weights = gas_scalar(sim, "mass", "Msol")[inside]

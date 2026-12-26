@@ -163,6 +163,24 @@ def _encode_outputs(
     return _merge_encoded(entries, children)
 
 
+def _encode_operation(calculator: Any, path: str, inline_bytes: int) -> _Encoded:
+    operands = [
+        _Encoder.encode_calculator_value(op, f"{path}.operands[{i}]", inline_bytes)
+        for i, op in enumerate(calculator.operands)
+    ]
+    if calculator.op_name in _COMMUTATIVE_PROPERTY_OPS:
+        operands = _sort_encoded_commutative(operands)
+    operation: dict[str, Any] = {
+        "node": "op_property",
+        "op_name": calculator.op_name,
+        "operands": [e.value for e in operands],
+    }
+    if calculator.op_name in ("add", "mul", "clip"):
+        # Historical arithmetic sorted operands and clip discarded units on bounds.
+        operation["arithmetic_version"] = 1
+    return _merge_encoded(operation, operands)
+
+
 def _encode_special(calculator: Any, path: str, inline_bytes: int) -> _Encoded | None:
     """Encode known special calculator types; returns None for unknown types."""
     from .base import CombinedCalculator
@@ -219,8 +237,8 @@ def _encode_special(calculator: Any, path: str, inline_bytes: int) -> _Encoded |
         child = _Encoder.encode_calculator_value(calculator.child, f"{path}.child", inline_bytes)
         encoded = _merge_encoded({"node": "filter_op", "op": "not", "child": child.value}, [child])
 
-    elif isinstance(calculator, ConstantProperty):
-        v = _Encoder.encode_value(calculator._value, f"{path}.value", inline_bytes)
+    elif type(calculator) is ConstantProperty:
+        v = _Encoder.encode_value(calculator._value, f"{path}.value", inline_bytes, owner=calculator)
         encoded = _merge_encoded({"node": "constant_property", "value": v.value}, [v])
 
     elif isinstance(calculator, CalculatorValueProperty):
@@ -228,15 +246,7 @@ def _encode_special(calculator: Any, path: str, inline_bytes: int) -> _Encoded |
         encoded = _merge_encoded({"node": "calculator_value_property", "calculator": nested.value}, [nested])
 
     elif isinstance(calculator, OpProperty):
-        operands = [
-            _Encoder.encode_calculator_value(op, f"{path}.operands[{i}]", inline_bytes)
-            for i, op in enumerate(calculator.operands)
-        ]
-        if calculator.op_name in _COMMUTATIVE_PROPERTY_OPS:
-            operands = _sort_encoded_commutative(operands)
-        encoded = _merge_encoded(
-            {"node": "op_property", "op_name": calculator.op_name, "operands": [e.value for e in operands]}, operands
-        )
+        encoded = _encode_operation(calculator, path, inline_bytes)
 
     elif isinstance(calculator, LambdaProperty):
         try:
@@ -275,7 +285,9 @@ def _encode_generic(
         for key, value in payload_items.items():
             # A custom hook may carry its constructor's output mapping in any
             # nested field. Its order is observable when the Pipeline runs.
-            enc = _Encoder.encode_value(value, f"{path}.identity.{key}", inline_bytes, output_names=output_names)
+            enc = _Encoder.encode_value(
+                value, f"{path}.identity.{key}", inline_bytes, output_names=output_names, owner=calculator
+            )
             identity[key] = enc.value
             children.append(enc)
     deps = [

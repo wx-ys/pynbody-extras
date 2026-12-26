@@ -5,9 +5,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 
-import numpy as np
-from pynbody import units
-
 from pynbodyext.calculate.bins._column_docs import ColumnGroup, column_metadata
 from pynbodyext.calculate.bins._groups import column_names, register_columns, requests
 from pynbodyext.calculate.bins._measurements._freefall import _shells, shell_geometry
@@ -15,9 +12,8 @@ from pynbodyext.calculate.bins._measurements._halo import measure_cgm, measure_e
 from pynbodyext.calculate.bins.arrays import BinsArray  # noqa: TC001 - public result annotations
 from pynbodyext.calculate.bins.extensions import BinQuery  # noqa: TC001 - public result annotations
 from pynbodyext.calculate.bins.science import query_factory
-from pynbodyext.kernels.gas import temperature_cuts as _cuts
+from pynbodyext.kernels.gas import kelvin_cuts, temperature_cuts as _cuts
 from pynbodyext.util._particle_fields import check_field_names as _check_names
-from pynbodyext.util.arrays import scalar_in_units as _scalar
 
 if TYPE_CHECKING:
     from pynbodyext.calculate.bins._particle_inputs import ParticleInputs
@@ -396,11 +392,7 @@ def cgm(
     >>> plan = grid[key]
     >>> assert grid.queries.describe(key)["available"] and callable(plan)
     """
-    if units.has_units(temperature_cuts):
-        temperature_cuts = temperature_cuts.in_units("K")
-    if np.ndim(temperature_cuts) != 1:
-        raise ValueError("temperature_cuts must be a one-dimensional sequence.")
-    cuts = tuple(_scalar(v, "K", "temperature_cuts") for v in temperature_cuts)
+    cuts = kelvin_cuts(temperature_cuts)
     options = _CGM(
         temperature_cuts=cuts,
         temperature_field=temperature_field,

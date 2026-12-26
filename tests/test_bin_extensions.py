@@ -3,21 +3,15 @@
 import pickle
 
 import numpy as np
-import pynbody
 import pytest
-from pynbody.array import SimArray
+from calculate_helpers import star_particles as particles
 
 from pynbodyext.calculate import Bin1D, BinNDResult, calculator_from_signature
 from pynbodyext.calculate.bins.registries import DEFAULT_REGISTRY, BinsRegistry
 from pynbodyext.calculate.bins.statistics import Mean
 
 
-def particles():
-    sim = pynbody.new(star=3)
-    sim["pos"] = SimArray([[0.2, 0, 0], [0.5, 0, 0], [1.5, 0, 0]], "kpc")
-    sim["mass"] = SimArray([1.0, 3.0, 5.0], "Msol")
-    sim["smooth"] = SimArray([0.3, 0.3, 0.3], "kpc")
-    return sim
+pytestmark = pytest.mark.usefixtures("extension_registry")
 
 
 def test_grid_uses_one_model_and_retains_direct_query_methods():
@@ -49,17 +43,6 @@ def test_default_registry_matches_dispatch_and_isolated_registry_does_not_leak()
     assert private.derived_keys() == ["isolated"]
     grid = Bin1D("rxy", edges=[0, 1, 2])(particles())
     np.testing.assert_array_equal(grid["double_count_probe"], [4, 2])
-
-
-@pytest.fixture
-def extension_registry(monkeypatch):
-    registry = DEFAULT_REGISTRY
-    registry.derived_keys()  # Snapshot only after the shipped declarations are committed.
-    monkeypatch.setitem(registry.derived._specs, BinNDResult, registry.derived._specs[BinNDResult].copy())
-    monkeypatch.setattr(registry.stat, "_classes", registry.stat._classes.copy())
-    monkeypatch.setattr(registry.pipeline, "_transforms", registry.pipeline._transforms.copy())
-    monkeypatch.setattr(registry.pipeline, "versions", registry.pipeline.versions.copy())
-    return registry
 
 
 @pytest.mark.parametrize("key", ["mass.mean", "mass.abs.p12.5@mass", "mass.MED", "density", "count.sum.density"])

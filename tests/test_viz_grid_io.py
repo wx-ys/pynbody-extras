@@ -175,11 +175,12 @@ def test_short_scratch_io_never_publishes_grid(tmp_path, monkeypatch, operation)
             return super().write(data[:-1] if operation == "write" else data)
 
         def read(self, size=-1):
-            return super().read(size)[:-1]
+            data = super().read(size)
+            return data[:-1] if operation == "read" else data
 
     scratch = ShortStream()
     monkeypatch.setattr(grid_io, "TemporaryFile", lambda **options: scratch)
-    with pytest.raises(OSError):
+    with pytest.raises(OSError, match="Truncated" if operation == "read" else "Short write"):
         viz.write_grid(tmp_path / "out.h5", volume(), method="dtfe", mass="mass", resolution=3)
     assert scratch.closed and not list(tmp_path.iterdir())
 

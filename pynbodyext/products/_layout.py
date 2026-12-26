@@ -12,7 +12,7 @@ from pynbody.array import SimArray
 
 from pynbodyext.kernels.values import _reject_masked, _unit
 from pynbodyext.util._integers import check_integer
-from pynbodyext.util.arrays import increasing_edges as _boundaries
+from pynbodyext.util.arrays import array_unit_source, increasing_edges as _boundaries
 
 _Path: TypeAlias = str | PathLike[str]
 _Region: TypeAlias = tuple[slice, ...]
@@ -24,6 +24,7 @@ _PPV_SCALARS = ("atomic_mass", "systemic_velocity", "instrumental_sigma")
 
 def _edge(name: str, values: Any) -> SimArray:
     _reject_masked(values)
+    array_unit_source(values)
     unit = "kpc" if name in _XYZ else "km s^-1" if name == "velocity" else _unit(values)
     edge = _boundaries(values.in_units(unit) if units.has_unit(values) else values, name)
     if len(edge) < 2:

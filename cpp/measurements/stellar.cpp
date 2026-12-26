@@ -1,4 +1,5 @@
 // Attenuate unresolved stellar sources by grey or RGB extinction up to each source.
+#include "measurements/column.hpp"
 #include "measurements/kernels.hpp"
 
 #include <pybind11/numpy.h>
@@ -20,10 +21,6 @@ using Index = py::ssize_t;
 using Indices = py::array_t<Index, 0>;
 using Array = py::array_t<double, 0>;
 using RGB = std::array<double, 3>;
-
-bool readable(const py::array& input) {
-    return input.attr("flags").attr("aligned").cast<bool>() && input.dtype().attr("isnative").cast<bool>();
-}
 
 struct Edge {
     double distance;

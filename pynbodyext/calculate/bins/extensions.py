@@ -111,6 +111,13 @@ def _label_parameter(value: Any) -> Any:
     return value
 
 
+def _named_request(name: str, **params: Any) -> BinQuery[BinsArray]:
+    spec = DEFAULT_REGISTRY.definition(name)
+    if spec is None:
+        raise ValueError(f"Missing bin query definition for {name!r}.")
+    return _request(spec, params)
+
+
 def _request(spec: BinDerivedSpec, params: dict[str, Any]) -> BinQuery[BinsArray]:
     if not spec.parameterized:
         raise ValueError(f"Field {spec.name!r} does not accept a BinQuery.")

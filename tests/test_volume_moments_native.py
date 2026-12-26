@@ -2,30 +2,14 @@
 
 import numpy as np
 import pytest
-from native_helpers import require_native
+from native_helpers import record_volume_calls, require_native
 
 from pynbodyext.imaging.volume import Camera, TransferFunction, VoronoiVolume, gradients, transfer
 from pynbodyext.util.voronoi import VoronoiIndex
 
 
 def _record_native_calls(monkeypatch):
-    native = transfer._volume_kernel
-    calls = []
-
-    def checked(name):
-        if name not in ("gradient_moments", "gradient_sample", "volume_midpoints"):
-            return native(name)
-
-        def call(*args):
-            result = native(name)(*args)
-            assert result is not None
-            calls.append(name)
-            return result
-
-        return call
-
-    monkeypatch.setattr(transfer, "_volume_kernel", checked)
-    return calls
+    return record_volume_calls(monkeypatch, "gradient_moments", "gradient_sample", "volume_midpoints")
 
 
 def test_weighted_moments_split_at_four_distinct_crossings_in_either_order():

@@ -501,7 +501,7 @@ def iter_arepo_particles(
             n = int(f["Header"].attrs["NumPart_ThisFile"][ptype])
             for start in range(0, n, chunk_size):
                 rows = slice(start, min(n, start + int(chunk_size)))
-                group = f[f"PartType{ptype}"]
+                group = f.get(f"PartType{ptype}")  # Constant masses may reside entirely in the header.
                 keep, cache = _select(group, rows, family, info, region, periodic)
                 if not keep.any():
                     continue
@@ -521,7 +521,7 @@ def iter_arepo_particles(
     if not found:
         yield {
             k: SimArray(
-                np.empty((0, *info.shapes[k]), dtype=float if info.scales[k] != 1 else info.dtypes[k]), info.units[k]
+                np.empty((0, *info.shapes[k]), dtype=float if info.scales[k] != 1 or (k == "Coordinates" and region is not None) else info.dtypes[k]), info.units[k]
             )
             for k in names
         }

@@ -4,6 +4,7 @@ import subprocess
 import sys
 
 import pytest
+from import_helpers import INTERRUPT
 
 
 def probe(source):
@@ -66,32 +67,6 @@ assert "pynbodyext.imaging.volume" not in sys.modules
     )
 
 
-_INTERRUPT = """
-from importlib.machinery import PathFinder
-class Broken:
-    def find_spec(self, name, path, *args):
-        if name == owner:
-            spec = PathFinder.find_spec(name, path)
-            execute = spec.loader.exec_module
-            def fail(mod):
-                execute(mod)
-                raise ImportError("after registration")
-            spec.loader.exec_module = fail
-            return spec
-hook = Broken()
-sys.meta_path.insert(0, hook)
-for _ in range(2):
-    try:
-        action()
-    except ImportError as exc:
-        assert "after registration" in str(exc)
-    else:
-        raise AssertionError("used stale registration after failed import")
-    assert owner not in sys.modules
-sys.meta_path.remove(hook)
-"""
-
-
 def test_interrupted_visual_reader_cannot_be_used_until_import_succeeds():
     probe(
         _VALUES
@@ -101,7 +76,7 @@ payload = codec.encode(camera)
 def action():
     return codec.decode(payload)
 """
-        + _INTERRUPT
+        + INTERRUPT
         + """
 assert action().resolution == camera.resolution
 assert owner in sys.modules
@@ -132,7 +107,7 @@ def action():
     # another module import. A stale callback would raise ValueError here.
     return decode_calculator_payload({"node": "lambda_property"})
 """
-        + _INTERRUPT
+        + INTERRUPT
         + """
 obj = decode_calculator_payload({"node": "constant_property", "value": 42})
 assert encode_calculator_payload(obj)[0]["value"] == 42
@@ -186,7 +161,7 @@ def action():
         return image.post
     return import_module(owner)
 """
-        + _INTERRUPT
+        + INTERRUPT
         + """
 action()
 module = sys.modules[owner]

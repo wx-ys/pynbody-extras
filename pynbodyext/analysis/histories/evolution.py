@@ -74,7 +74,7 @@ def _branch_spin(cell: StudyCell) -> tuple[np.ndarray | None, str | None]:
             vector.units.ratio("Msol kpc km s^-1", a=1, h=1)
         except units.UnitsException as exc:
             raise ValueError("Expected angular momentum units or a dimensionless direction.") from exc
-    if not np.isfinite(raw).all() or not raw.any():
+    if np.ma.is_masked(vector) or not np.isfinite(raw).all() or not raw.any():
         return None, "undefined_spin"
     return raw, None
 

@@ -124,6 +124,7 @@ def test_projected_neighbours_against_periodic_brute_force(axis, depth):
         orders=(1, 5, 15),
         isolation_ratio=0.7,
     )
+    assert set(result.distances) == {1, 5, 15}
     for i, t in enumerate(targets):
         dx = pos[ref] - pos[t]
         wrapped = dx - np.rint(dx / 10) * 10

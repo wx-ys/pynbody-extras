@@ -73,15 +73,11 @@ def _layer_of(module: str) -> str | None:
     return _LAYERS.get(".".join(module.split(".")[:2]))
 
 
-def _package_root() -> pathlib.Path:
-    return pathlib.Path(pynbodyext.__file__).parent.parent
-
-
 @cache
 def _package_graph(eager_only: bool) -> dict[str, list[str]]:
     """Scan the checkout once per mode. Temporary scanner examples stay uncached."""
     package = pathlib.Path(pynbodyext.__file__).parent
-    return runtime_importers(package, package_root=_package_root(), eager_only=eager_only)
+    return runtime_importers(package, package_root=package.parent, eager_only=eager_only)
 
 
 def _importers(*, eager_only: bool = False) -> dict[str, list[str]]:
@@ -133,6 +129,13 @@ def test_kernels_do_not_depend_on_hosts_or_services():
             for target in targets:
                 if target.startswith("pynbodyext."):
                     assert _layer_of(target) in {"kernels", "util", "root", "log"}, (source, target)
+
+
+def test_images_cannot_import_calculators_at_runtime():
+    for source, imports in _importers().items():
+        if _layer_of(source) in {"plot", "imaging"}:
+            for target in imports:
+                assert _layer_of(target) != "calculate", (source, target)
 
 
 def test_imaging_delegates_all_matplotlib_calls_to_plot():

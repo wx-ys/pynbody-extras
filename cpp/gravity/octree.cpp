@@ -98,7 +98,7 @@ Octree Octree::from_owned(std::vector<Vec3> positions,
 
     Octree tree;
     tree.positions = std::move(positions);
-    tree.masses = std::move(masses);
+    tree.set_masses(std::move(masses));
     tree.softenings = std::move(softenings);
     tree.multipole_order = multipole_order;
     tree.leaf_capacity = (leaf_capacity < 1) ? 1 : leaf_capacity;
@@ -139,18 +139,7 @@ void Octree::subdivide_node(size_t node_idx) {
     std::array<std::vector<size_t>, 8> buckets;
 
     for (size_t pi : parent_indices) {
-        const Vec3& p = positions[pi];
-        size_t oct = 0;
-        if (p.x >= center.x) {
-            oct |= 1;
-        }
-        if (p.y >= center.y) {
-            oct |= 2;
-        }
-        if (p.z >= center.z) {
-            oct |= 4;
-        }
-        buckets[oct].push_back(pi);
+        buckets[n.octant(positions[pi])].push_back(pi);
     }
 
     for (size_t oct = 0; oct < 8; ++oct) {
@@ -171,11 +160,16 @@ void Octree::subdivide_node(size_t node_idx) {
     nodes[node_idx].children = child_indices;
 }
 
-void Octree::build_recursive(size_t node_idx) {
-    bool should_subdivide = nodes[node_idx].indices.size() > leaf_capacity;
-    if (!should_subdivide) {
-        return;
-    }
+void Octree::build_recursive(size_t node_idx, unsigned depth) {
+    // Coincident or numerically inseparable sources stay in one direct-sum
+    // leaf. Limit recursion even for extreme ratios of nonzero separations.
+    const auto& ids = nodes[node_idx].indices;
+    if (ids.size() <= leaf_capacity || depth >= 64) return;
+    const auto& p = positions[ids.front()];
+    if (std::all_of(ids.begin() + 1, ids.end(), [&](size_t i) {
+            const auto& q = positions[i];
+            return p.x == q.x && p.y == q.y && p.z == q.z;
+        })) return;
     subdivide_node(node_idx);
     if (nodes[node_idx].children.has_value()) {
         // Copy by value: the recursive build_recursive(c) below push_backs into
@@ -185,7 +179,7 @@ void Octree::build_recursive(size_t node_idx) {
             if (c == NO_INDEX) {
                 continue;
             }
-            build_recursive(c);
+            build_recursive(c, depth + 1);
         }
     }
 }
@@ -195,8 +189,6 @@ void Octree::build_treewalk_links() {
     first_subnode.assign(n, NO_INDEX);
     next_branch.assign(n, NO_INDEX);
 
-    // Root's next branch is the end-of-traversal marker.
-    next_branch[0] = NO_INDEX;
     build_treewalk_links_rec(nodes, first_subnode, next_branch, 0);
 }
 
@@ -239,17 +231,15 @@ void Octree::set_kernel(KernelKind kernel) {
 }
 
 void Octree::set_masses(std::optional<std::vector<double>> masses) {
+    if (masses && masses->size() != positions.size()) {
+        throw std::invalid_argument("masses length must match positions length");
+    }
     this->masses = std::move(masses);
 }
 
 std::vector<NodeBh> Octree::build_bh_payload() const {
     const double* masses_ptr = masses.has_value() ? masses->data() : nullptr;
     std::vector<NodeBh> bh(nodes.size());
-    for (size_t i = 0; i < bh.size(); ++i) {
-        bh[i].com = Vec3(0.0, 0.0, 0.0);
-        bh[i].mass = 0.0;
-    }
-
     for (std::ptrdiff_t idx = static_cast<std::ptrdiff_t>(nodes.size()) - 1; idx >= 0; --idx) {
         double mass = 0.0;
         Vec3 com(0.0, 0.0, 0.0);

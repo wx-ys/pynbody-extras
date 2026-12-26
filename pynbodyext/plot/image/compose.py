@@ -31,7 +31,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from pynbodyext.imaging.image._arrays import aligned_mask, aligned_values, shape_hint, value_limits
+from pynbodyext.imaging.image._arrays import aligned_values, shape_hint, value_limits
 from pynbodyext.imaging.image.ops import ImageOps
 from pynbodyext.imaging.image.smooth import STRETCHES
 
@@ -122,15 +122,25 @@ class MapStyle:
 
     def limits(self, data: ArrayLike) -> tuple[float, float]:
         """The value limits this style uses for *data*, colour bar included."""
-        return value_limits(data, vmin=self.vmin, vmax=self.vmax, percentiles=self.percentiles)
+        low, high = value_limits(data, vmin=self.vmin, vmax=self.vmax, percentiles=self.percentiles)
+        if self.stretch not in ("linear", "hist") and low == high:
+            if self.vmin is not None and self.vmax is not None:
+                raise ValueError("A stretched colour scale requires increasing limits.")
+            pad = abs(low) * 0.1 or 0.1
+            if self.vmin is None:
+                low -= pad
+            if self.vmax is None:
+                high += pad
+        return low, high
 
     def to_rgba(self, data: ArrayLike) -> np.ndarray:
         """Colour *data* with this style."""
+        low, high = (self.vmin, self.vmax) if self.norm is not None else self.limits(data)
         return to_rgba(
             data,
             get_cmap(self.cmap),
-            vmin=self.vmin,
-            vmax=self.vmax,
+            vmin=low,
+            vmax=high,
             stretch=self.stretch,
             norm=self.norm,
             percentiles=self.percentiles,
@@ -425,7 +435,7 @@ def compose_maps(
     if mask is None:
         weight1, weight2 = create_map_mask(first, line_angle=line_angle, width=width)
     else:
-        weight1 = np.asarray(mask, dtype=float)
+        weight1 = aligned_values(mask)
         if weight1.shape != first.shape:
             raise ValueError(f"mask shape {weight1.shape} does not match the data shape {first.shape}.")
         weight1 = np.clip(weight1, 0.0, 1.0)
@@ -623,7 +633,7 @@ class ComposeOps(ImageOps):
             aligned_values(other),
             style1=style,
             style2=other_style,
-            mask=aligned_mask(mask),
+            mask=mask,
             line_angle=line_angle,
             width=width,
         )
@@ -726,8 +736,6 @@ class ComposeOps(ImageOps):
         :func:`~pynbodyext.plot.image.compose.imshow_compose` :
             The array-level form.
         """
-        if "mask" in kwargs:
-            kwargs["mask"] = aligned_mask(kwargs["mask"])
         return imshow_compose(
             self.image,
             aligned_values(other),

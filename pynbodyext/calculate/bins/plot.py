@@ -1,8 +1,4 @@
-"""Visualization mixin for BinNDResult.
-
-Extracted from result.py to reduce the size of the god class.
-``BinNDResult`` inherits from :class:`BinPlotMixin`; no public API changes.
-"""
+"""Provide plotting methods for one- and two-dimensional bin results."""
 
 from __future__ import annotations
 
@@ -57,12 +53,12 @@ class BinPlotMixin:
     >>> sim = pynbody.new(star=3)
     >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
     >>> sim["pos"][:, 0] = [0.5, 1.5, 2.5]
-    >>> sim["mass"][:] = [2., 4., 6.]
+    >>> sim["mass"][:] = [2.0, 4.0, 6.0]
     >>> x = Bin1D("x", 0, 3, 3)
     >>> grid = x(sim)
     >>> from matplotlib.figure import Figure
     >>> ax = Figure().subplots()
-    >>> line, = grid.plot("x", "mass.sum", ax=ax)
+    >>> (line,) = grid.plot("x", "mass.sum", ax=ax)
     >>> assert line.axes is ax and line.get_ydata().tolist() == [2, 4, 6]
     """
 

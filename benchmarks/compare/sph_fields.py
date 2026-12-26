@@ -51,16 +51,21 @@ def measure_fields(separate, batch, repeats):
 
     from pynbodyext.calculate.bins import sph_render
 
-    # Count calls without retaining references to any per-slab arrays.
-    builder = sph_render.pairs_for_slab
+    from pynbodyext.calculate.bins._sph import scatter
+
     calls = 0
 
-    def count(*args):
-        nonlocal calls
-        calls += 1
-        return builder(*args)
+    def counted(builder):
+        def invoke(*args, **kwargs):
+            nonlocal calls
+            calls += 1
+            return builder(*args, **kwargs)
+        return invoke
 
-    with patch.object(sph_render, "pairs_for_slab", count):
+    fused = scatter.native_sum_builder()
+    with patch.object(sph_render, "pairs_for_slab", counted(sph_render.pairs_for_slab)), patch.object(
+        scatter, "native_sum_builder", lambda: counted(fused) if fused is not None else None
+    ):
         ref = separate()
         separate_count, calls = calls, 0
         result = batch()

@@ -11,11 +11,7 @@ def assign_intervals(
     """Assign one-dimensional samples to sorted intervals with -1 for misses."""
     # On contiguous floating-point axes only the two outer edges can
     # exclude a finite value. Compare arrays to preserve edge precision.
-    if (
-        arr.dtype.kind == mins.dtype.kind == "f"
-        and mins.dtype == maxs.dtype
-        and np.array_equal(maxs[:-1], mins[1:])
-    ):
+    if arr.dtype.kind == mins.dtype.kind == "f" and mins.dtype == maxs.dtype and np.array_equal(maxs[:-1], mins[1:]):
         valid = np.isfinite(arr)
         valid &= arr >= mins[:1]
         valid &= arr <= maxs[-1:] if include_rightmost else arr < maxs[-1:]
@@ -28,6 +24,9 @@ def assign_intervals(
     if not np.any(finite):
         return axis_bin, finite
 
+    # NumPy promotes mixed int64/uint64 to float64, merging adjacent large IDs.
+    if {arr.dtype.kind, mins.dtype.kind, maxs.dtype.kind} == {"i", "u"} and np.result_type(arr, mins, maxs).kind == "f":
+        arr, mins, maxs = arr.astype(object), mins.astype(object), maxs.astype(object)
     candidate = np.searchsorted(maxs, arr, side="right")
     if include_rightmost:
         candidate[arr == maxs[-1]] = len(maxs) - 1

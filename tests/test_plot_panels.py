@@ -11,17 +11,12 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pytest
 from matplotlib.collections import QuadMesh
+from plot_helpers import close_figures as close_figures
 from pynbody.array import SimArray
 
 from pynbodyext.plot.image import ImageData
 
-
-@pytest.fixture(autouse=True)
-def close_plots():
-    before = set(plt.get_fignums())
-    yield
-    for f in set(plt.get_fignums()) - before:
-        plt.close(f)
+pytestmark = pytest.mark.usefixtures("close_figures")
 
 
 def test_plot_only_imports():

@@ -44,7 +44,7 @@ def _crossings(sim: SimSnap, params: Any, rmin: float, rmax: float, *, planar: b
         distance = np.sqrt(np.einsum("ij,ij->i", xyz, xyz, dtype=float))
     rows = np.flatnonzero((distance > 0) & (distance >= rmin) & (distance < rmax))
     if planar:
-        vr = np.sign(xyz[rows, 2]) * velocity[rows, 2]
+        vr = np.sign(xyz[rows, 2]) * velocity[rows, 2].astype(float)
     else:
         vr = np.einsum("ij,ij->i", xyz, velocity, dtype=float)[rows] / distance[rows]
     if params.direction == "inflow":

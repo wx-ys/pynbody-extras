@@ -16,7 +16,7 @@ def is_int_sequence(value: Any) -> bool:
         return False
     if not isinstance(value, Sequence):
         return False
-    return all(isinstance(item, (int, np.integer)) for item in value)
+    return all(isinstance(item, (int, np.integer, np.bool_)) for item in value) and not is_bool_array(value)
 
 
 def is_bool_array(value: Any) -> bool:
@@ -83,6 +83,4 @@ def normalize_nd_bin_selector(selector: tuple[Any, ...], shape_bins: tuple[int, 
         return np.asarray([], dtype=int)
     mesh = np.meshgrid(*per_axis, indexing="ij")
     flat = np.ravel_multi_index(tuple(item.ravel() for item in mesh), shape_bins, order="C")
-    if len(np.unique(flat)) != len(flat):
-        raise ValueError("Bin selector produced repeated flat bin indices.")
     return np.asarray(flat, dtype=int)

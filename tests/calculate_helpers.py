@@ -1,16 +1,44 @@
-"""Shared calculator test builders.
-
-Tracked helper module (not collected by pytest) so test files that need the
-standard small snapshot / pipeline no longer depend on a locally-untracked
-module.  Kept import-light: only numpy and pynbodyext.
-"""
+"""Shared calculator test builders."""
 
 from __future__ import annotations
 
 import numpy as np
+import pytest
 import pynbody
 
-from pynbodyext.calculate import FilterBase, Param, Pipeline, PropertyBase
+from pynbodyext.calculate import FilterBase, InMemoryResultStore, Param, Pipeline, PropertyBase
+
+
+class PersistentMemoryStore(InMemoryResultStore):
+    """Apply persistent-store admission checks without a database."""
+
+    persistent = True
+
+
+def radial_grid():
+    from pynbodyext.calculate import Bin1D
+
+    sim = pynbody.new(dm=6)
+    sim["r"] = [0.5, 1.5, 2.5, 3.5, 4.5, 5.5]
+    sim["mass"] = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+    return Bin1D("r", vmin=0, vmax=6, nbins=3)(sim)
+
+
+def star_particles():
+    from pynbody.array import SimArray
+
+    sim = pynbody.new(star=3)
+    sim["pos"] = SimArray([[0.2, 0, 0], [0.5, 0, 0], [1.5, 0, 0]], "kpc")
+    sim["mass"] = SimArray([1.0, 3.0, 5.0], "Msol")
+    sim["smooth"] = SimArray([0.3, 0.3, 0.3], "kpc")
+    return sim
+
+
+def portable(value):
+    from pynbodyext.calculate import ValueCodec
+
+    codec = ValueCodec(portable_only=True)
+    return codec.decode(codec.encode(value))
 
 
 def make_sim() -> pynbody.SimSnap:
@@ -93,3 +121,14 @@ def kind_samples() -> list[object]:
         make_pipeline(),  # pipeline
         OpaqueProperty(),  # generic
     ]
+
+
+@pytest.fixture(name="registry")
+def signature_registry():
+    """Restore the signature-name registry after a test that declares classes."""
+    from pynbodyext.calculate import interfaces
+
+    saved = dict(interfaces._SIGNATURE_TYPES)
+    yield interfaces._SIGNATURE_TYPES
+    interfaces._SIGNATURE_TYPES.clear()
+    interfaces._SIGNATURE_TYPES.update(saved)

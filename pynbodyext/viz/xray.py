@@ -16,8 +16,6 @@ from pynbodyext.util.arrays import array_unit_source, scalar_in_units
 
 
 def _positive(value: Any, unit: str, name: str) -> float:
-    if value is None or np.ma.is_masked(value):
-        raise ValueError(f"Supply an explicit positive {name}.")
     result = scalar_in_units(value, unit, name)
     if result <= 0:
         raise ValueError(f"Supply a positive {name}.")

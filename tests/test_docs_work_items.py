@@ -218,7 +218,7 @@ def test_allocator_refuses_to_create_an_unrepresentable_id(ledger: Path, tmp_pat
     assert not list((tmp_path / "docs/work").glob("TASK-*"))
 
 
-@pytest.mark.parametrize("stage", ["git", "render", "ledger", "reopen"])
+@pytest.mark.parametrize("stage", ["git", "render", "ledger", "reopen", "source", "second"])
 def test_archiving_does_not_restore_a_stale_queue_after_git_checks(ledger: Path, tmp_path: Path, stage: str) -> None:
     shutil.copyfile(ROOT / "pyproject.toml", tmp_path / "pyproject.toml")
     result = run(tmp_path, "scripts/new_work_item.py", "--type", "task", "--title-en", "Work", "--title-zh", "任务")
@@ -263,7 +263,11 @@ if stage in ("render", "reopen"):
 
 append = archive.append_row
 def append_row(*args, **kwargs):
+    if stage == "second" and kwargs["chinese"]:
+        raise OSError("ledger write failed")
     append(*args, **kwargs)
+    if stage == "source" and kwargs["chinese"]:
+        (archive.work.WORK / "TASK-0001" / "en.md").write_text("uncommitted change", encoding="utf-8")
     if stage == "ledger" and kwargs["chinese"]:
         publish_task(archive.work.WORK / "TASK-0001")
 
@@ -272,6 +276,13 @@ archive.append_row = append_row
 archive.main()
 """
     saved = run(tmp_path, "-c", script, stage, "--id", "TASK-0001")
+    if stage in ("source","second"):
+        assert saved.returncode != 0
+        assert path.exists()
+        if stage == "source":
+            assert path.with_name("en.md").read_text(encoding="utf-8") == "uncommitted change"
+        assert not list(ledger.iterdir())
+        return
     if stage == "reopen":
         assert saved.returncode == 1 and "changed" in saved.stderr, saved.stdout + saved.stderr
         assert json.loads(path.read_text(encoding="utf-8"))["status"] == "draft"
@@ -280,3 +291,23 @@ archive.main()
     assert saved.returncode == 0, saved.stderr
     assert "TASK-0002" in (tmp_path / "docs/work/INDEX.md").read_text(encoding="utf-8")
     assert run(tmp_path, "scripts/check_docs.py").returncode == 0
+
+
+@pytest.mark.parametrize("bad", [{"title_en": None}, {"pr": True}, {"completed": "2026-99-99"}])
+def test_reject_invalid_publication_metadata(tmp_path, bad):
+    from scripts.archive_work_item import completed_item
+
+    folder = tmp_path / "TASK-0001"
+    folder.mkdir()
+    meta = dict(status="done", type="task", id=folder.name, completed="2026-10-31", title_en="Work", title_zh="工作")
+    (folder / "meta.json").write_text(json.dumps(meta | bad))
+    for filename in ("en.md", "zh-CN.md", "handoff.md"):
+        (folder / filename).write_text("example")
+    with pytest.raises(SystemExit):
+        completed_item(folder)
+
+
+def test_one_logical_table_row():
+    from scripts.work_items import table_row
+
+    assert table_row("one\rtwo\r\nthree\u2028four") == "| one two three four |"

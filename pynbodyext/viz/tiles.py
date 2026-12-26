@@ -394,7 +394,7 @@ class TileWindow:
         """Convert a local display index to a global detector (x, y) index."""
 
         def index(i: int, part: slice) -> int:
-            if isinstance(i, (bool, np.timedelta64)) or not isinstance(i, (int, np.integer)) or i < 0:
+            if not is_integer(i, 0):
                 raise ValueError("Expected a nonnegative integer pixel index.")
             original = part.start + int(i) * (1 << self.level)
             if original >= part.stop:
@@ -414,7 +414,7 @@ def _window(
         region = (slice(None), slice(None))
     if len(region) != 2 or any(not isinstance(s, slice) or s.step not in (None, 1) for s in region):
         raise ValueError("Use two forward slices in (row, column) order.")
-    if isinstance(level, (bool, np.timedelta64)) or not isinstance(level, (int, np.integer)) or not 0 <= level <= 62:
+    if not is_integer(level, 0) or level > 62:
         raise ValueError("Choose an integer preview level from 0 to 62.")
     step = 1 << int(level)
 

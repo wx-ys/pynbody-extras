@@ -51,11 +51,10 @@ package-dir = {"" = "."}
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["pynbodyext*"]
-#exclude = []
 
-# Ship the card theme, typing marker and one generated documentation resource.
+# Include both display themes, the typing marker and the offline catalogue.
 [tool.setuptools.package-data]
-pynbodyext = ["**/*.css", "py.typed", "_disclosure.json.gz"]
+pynbodyext = ["**/*.css", "py.typed", "_disclosure.json.gz", "util/default.mplstyle"]
 
 [tool.setuptools.dynamic]
 version = {attr = "pynbodyext.__version__"}
@@ -114,7 +113,6 @@ exclude = [
 ]
 
 [tool.ruff.format]
-# Enable reformatting of code snippets in docstrings.
 docstring-code-format = true
 skip-magic-trailing-comma = true
 

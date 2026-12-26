@@ -78,12 +78,6 @@ std::optional<double> weighted(std::vector<Sample>& samples, double q) {
     return missing;
 }
 
-void check_vector(const py::array& array) {
-    if (array.ndim() != 1 || !array.attr("flags").attr("aligned").cast<bool>() ||
-        !array.dtype().attr("isnative").cast<bool>())
-        throw py::value_error("Expected an aligned, native-endian vector");
-}
-
 // A transformed column is already in CSR order. For an untransformed field
 // follow the existing CSR row indices directly into the original snapshot.
 template<class Values, class Weights>

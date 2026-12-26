@@ -1,0 +1,544 @@
+Finding IDs,Phase,Audit decision,Audit risk,Outcome,Subject,Locations at 4af5846
+C1-01,P0,Confirmed defect,high,Corrected,Octree subdivision at coincident points,"cpp/gravity/octree.cpp:141-154,156-168,174-190"
+C1-02,P0,Confirmed defect,high,Corrected,Exclude the target from accepted multipoles,"cpp/gravity/traversal.cpp:325-327,361-367,405-408,442-445"
+C1-03,P0,Confirmed defect,medium,Corrected,Reject nonfinite native reference values,cpp/gravity/tests/test_core.cpp:24-26
+C1-04,P0,Confirmed defect,medium,Corrected,Compare tensor components without pointer arithmetic,cpp/gravity/tests/test_core.cpp:348-352
+C1-15,P0,Confirmed defect,medium,Corrected,Validate mass lengths before updating trees,"cpp/gravity/octree.cpp:94-102,241-243,260-263"
+C1-16,P0,Confirmed defect,high,Corrected,Match native and reference SPH kernel bins,cpp/image/scatter.cpp:196-198|cpp/image/scatter_sums.hpp:107-109
+C1-17,P0,Confirmed defect,medium,Corrected,Restore caller OpenMP settings,"cpp/bindings/module.cpp:29-37,115-119"
+P1-07,P0,Confirmed defect,high,Corrected,Aperture crossings after length conversion,pynbodyext/analysis/histories/trajectories.py:207-208
+P1-08,P0,Confirmed defect,medium,Corrected,Masked trajectory presence,pynbodyext/analysis/histories/trajectories.py:341-344
+P1-09,P0,Confirmed defect,medium,Corrected,Masked spin vectors,pynbodyext/analysis/histories/evolution.py:67-78
+P1-10,P0,Confirmed defect,medium,Corrected,Temperature boundaries,pynbodyext/analysis/histories/track_environment.py:428-432
+P1-11,P0,Confirmed defect,medium,Corrected,Comoving catalogue cuts,pynbodyext/analysis/catalogues/population.py:253-254
+P1-12,P0,Confirmed defect,low,Corrected,Method disclosure by receiver,"pynbodyext/_disclosure.py:173-174,192-197"
+P1-13,P0,Confirmed defect,low,Corrected,Public aliases in search,pynbodyext/_disclosure.py:198-199
+P1-14,P0,Confirmed defect,low,Corrected,Integer tree keys,pynbodyext/_sublink_io.py:28-37
+P1-15,P0,Confirmed defect,low,Corrected,"Stack means, errors and percentiles across scales","pynbodyext/analysis/catalogues/alignment.py:345-345,353-354"
+"P1-16, T2-01",P0,Confirmed defect,medium,Corrected,Pair ratios and normalization across scales,"pynbodyext/analysis/catalogues/clustering.py:155-161,331-331,433-434"
+"P10-04, P10-10",P0,Confirmed defect,medium,Corrected,Use converted volume density,pynbodyext/extensions/properties/base.py:193-203
+P10-07,P0,Confirmed defect,high,Corrected,Physical radii for spectroscopic temperature,"pynbodyext/extensions/properties/spectroscopy.py:62-62,123-123,148-150"
+P10-08,P0,Confirmed defect,medium,Corrected,Missing kinematic apertures,"pynbodyext/extensions/properties/kinematics.py:89-89,93-96,100-104"
+P10-11,P0,Confirmed defect,high,Corrected,Total-mode bracketing independent of shell width,pynbodyext/extensions/properties/base.py:390-390
+P10-12,P0,Confirmed defect,medium,Corrected,Exact sampled roots,pynbodyext/extensions/properties/base.py:395-401
+P10-13,P0,Confirmed defect,medium,Corrected,Scale-independent density tolerance,pynbodyext/extensions/properties/base.py:406-410
+P11-11,P0,Confirmed defect,high,Corrected,Adaptive bin orientation,"pynbodyext/imaging/image/noise.py:47-52,105-105,175-175"
+P11-12,P0,Confirmed defect,high,Corrected,Adaptive mask geometry,pynbodyext/imaging/image/adaptive.py:378-378
+"P11-13, T6-24",P0,Confirmed defect,medium,Corrected,Poisson input validation,pynbodyext/imaging/image/noise.py:179-181
+P11-14,P0,Confirmed defect,medium,Corrected,Cosmological context in adaptive bins,"pynbodyext/imaging/image/adaptive.py:422-432,492-499,624-634"
+P11-15,P0,Confirmed defect,medium,Corrected,Positive pixel widths on reversed axes,"pynbodyext/imaging/image/_arrays.py:192-194,225-225"
+P11-16,P0,Confirmed defect,medium,Corrected,Forward display normalization arguments,pynbodyext/imaging/_display.py:151-156
+P11-17,P0,Confirmed defect,medium,Corrected,Replace cached operation namespaces,pynbodyext/imaging/image/data.py:362-370
+P11-18,P0,Confirmed defect,medium,Corrected,Ellipsoid volume validation,pynbodyext/filters/filt.py:184-187
+P11-19,P0,Confirmed defect,low,Corrected,Float32 gravity softening,pynbodyext/gravity/pyn_gravity.py:35-37
+"P12-07, T10-02",P0,Confirmed defect,high,Corrected,Independent weighted mean and RMS,"pynbodyext/imaging/volume/_observation.py:159-162,165-173|pynbodyext/imaging/volume/_reduce.py:72-72,89-95,128-130"
+P12-08,P0,Confirmed defect,medium,Corrected,Median window validation,"pynbodyext/imaging/image/smooth.py:258-265,272-272"
+P12-09,P0,Confirmed defect,medium,Corrected,Local median padding,"pynbodyext/imaging/image/smooth.py:170-171,253-254"
+P12-10,P0,Confirmed defect,medium,Corrected,Stable smoothing with extreme inputs,pynbodyext/imaging/image/smooth.py:268-271
+P12-11,P0,Confirmed defect,medium,Corrected,Exclude infinities during downsampling,"pynbodyext/imaging/image/smooth.py:472-472,482-484"
+P12-12,P0,Confirmed defect,medium,Corrected,Consistent CDF for ties,"pynbodyext/imaging/image/smooth.py:277-282,414-420"
+"P12-13, P12-14, T6-25",P0,Confirmed defect,high,Corrected,PSF shape versus image metadata,pynbodyext/imaging/image/_arrays.py:132-134|pynbodyext/imaging/image/psf.py:270-276
+P12-15,P0,Confirmed defect,low,Corrected,Honor direct convolution method,pynbodyext/imaging/image/psf.py:283-287
+"P12-16, P12-17",P0,Confirmed defect,medium,Corrected,Forward PSF model parameters,"pynbodyext/imaging/image/psf.py:152-158,558-559"
+P12-18,P0,Confirmed defect,low,Corrected,Reject conflicting PSF geometry,"pynbodyext/imaging/image/psf.py:183-186,194-196"
+P12-19,P0,Confirmed defect,low,Corrected,Validate asinh scale,pynbodyext/imaging/image/smooth.py:348-351
+P13-12,P0,Confirmed defect,medium,Corrected,Distinct integer bin edges above 2**53,pynbodyext/kernels/intervals.py:31-45
+P13-13,P0,Confirmed defect,medium,Corrected,Log deduplication with array arguments,pynbodyext/log.py:18-20
+P13-14,P0,Confirmed defect,low,Corrected,Bound kernel support before integer casts,pynbodyext/kernels/grids.py:68-71
+P13-15,P0,Confirmed defect,low,Corrected,Stable grouped moments,"pynbodyext/kernels/moments.py:20-21,41-43"
+P14-10,P0,Confirmed defect,high,Corrected,Bind colorbars to the source image,"pynbodyext/plot/image/display.py:199-199,255-262"
+P14-11,P0,Confirmed defect,high,Corrected,RGBA alpha for invalid data,"pynbodyext/plot/image/cmaps.py:733-734,739-745"
+P14-12,P0,Confirmed defect,medium,Corrected,Symmetric log defaults,"pynbodyext/plot/image/cmaps.py:313-313,375-375"
+P14-13,P0,Confirmed defect,medium,Corrected,Constant-field composition,"pynbodyext/plot/image/cmaps.py:595-600|pynbodyext/plot/image/compose.py:151-152,530-535"
+P14-14,P0,Confirmed defect,high,Corrected,Release closed figures,"pynbodyext/plot/image/display.py:53-53,234-237"
+P14-15,P0,Confirmed defect,medium,Corrected,Colorbar labels,pynbodyext/plot/image/display.py:282-285
+P14-16,P0,Confirmed defect,medium,Corrected,Typed alpha-mask orientation,pynbodyext/plot/image/compose.py:428-428
+P14-18,P0,Confirmed defect,high,Corrected,Reserved product field names,pynbodyext/products/_layout.py:67-75|pynbodyext/products/field_products.py:279-282
+"P14-19, P14-20",P0,Confirmed defect,medium,Corrected,Constant masses and empty snapshot regions,"pynbodyext/products/arepo.py:339-342,402-405,504-505,510-517,521-525"
+"P15-11, P15-13, T9-01, T9-02",P0,Confirmed defect,high,Corrected,Finite wrapping with reversible shifts,"pynbodyext/transforms/wrap.py:129-139,182-182,210-214"
+"P15-12, P15-14",P0,Confirmed defect,high,Corrected,Reject unrepresentable periodic counters,pynbodyext/transforms/wrap.py:154-169
+P15-15,P0,Confirmed defect,high,Corrected,PPV unit scale on disk,pynbodyext/products/ppv.py:61-61
+P15-16,P0,Confirmed defect,medium,Corrected,Resolve nested imports,pynbodyext/util/_type.py:127-133
+P15-17,P0,Confirmed defect,low,Corrected,Detect callable signature providers,pynbodyext/util/_type.py:144-147
+"P15-18, P15-19",P0,Confirmed defect,medium,Corrected,Profiling lifecycle and tracing ownership,"pynbodyext/util/perf.py:301-307,328-329,336-336,353-360,382-383,386-387,438-440"
+P15-20,P0,Confirmed defect,low,Corrected,Balanced profile representation,pynbodyext/util/perf.py:162-163
+P15-22,P0,Confirmed defect,medium,Corrected,Cycles in merger trees,pynbodyext/sublink.py:216-223
+P15-23,P0,Confirmed defect,medium,Corrected,Orthonormal camera axes,"pynbodyext/util/camera.py:54-58,327-331"
+P15-24,P0,Confirmed defect,medium,Corrected,Thin cells between distinct ray crossings,pynbodyext/util/rays.py:175-179
+P16-01,P0,Confirmed defect,medium,Corrected,Timer callback lifetime,"pynbodyext/viz/interactive/_canvas.py:29-29,98-98|pynbodyext/viz/interactive/particle_viewer.py:151-156"
+P16-02,P0,Confirmed defect,medium,Corrected,Camera-link ownership,pynbodyext/viz/interactive/__init__.py:436-437
+P16-03,P0,Confirmed defect,medium,Corrected,Exact spatial boundary membership,pynbodyext/viz/sampling.py:266-266
+P16-04,P0,Confirmed defect,low,Corrected,Integer spatial index parameters,"pynbodyext/viz/diagnostics.py:187-195|pynbodyext/viz/sampling.py:16-19,118-119"
+P2-01,P0,Confirmed defect,high,Corrected,Units in cached queries,pynbodyext/calculate/bins/_query_engines.py:145-148
+P2-02,P0,Confirmed defect,high,Corrected,Provenance after grid reordering,"pynbodyext/calculate/bins/arrays.py:42-44,203-214"
+P2-03,P0,Confirmed defect,medium,Corrected,Incompatible grids and typed output buffers,"pynbodyext/calculate/bins/arrays.py:57-66,226-233"
+P2-04,P0,Confirmed defect,high,Corrected,SPH spacing at small scales,"pynbodyext/calculate/bins/_sph/geometry.py:69-74,91-94,213-215"
+P2-05,P0,Confirmed defect,medium,Corrected,Validate versions for density requests,pynbodyext/calculate/bins/archive.py:211-215
+P3-01,P0,Confirmed defect,high,Corrected,Exact log-axis endpoints,pynbodyext/calculate/bins/_axis_edges.py:40-40|pynbodyext/calculate/bins/axis_materializer.py:285-285
+P3-02,P0,Confirmed defect,medium,Corrected,Empty and entirely invalid samples,pynbodyext/calculate/bins/axis_materializer.py:268-273
+P3-03,P0,Confirmed defect,medium,Corrected,Convert axis units before binning,pynbodyext/calculate/bins/axis_materializer.py:289-293
+P3-04,P0,Confirmed defect,medium,Corrected,Reject fractional and Boolean bin counts,pynbodyext/calculate/bins/axis_materializer.py:264-266
+P3-05,P0,Confirmed defect,medium,Corrected,Validate out-of-range policy,"pynbodyext/calculate/bins/nodes.py:632-632,635-636"
+P3-06,P0,Confirmed defect,medium,Corrected,Array-like axis bounds,"pynbodyext/calculate/bins/axes.py:394-396,413-416"
+P3-07,P0,Confirmed defect,low,Corrected,Resolve public profile type annotations,"pynbodyext/calculate/bins/profiles.py:17-17,29-29"
+P3-08,P0,Confirmed defect,medium,Corrected,Unsorted grouped extrema,"pynbodyext/calculate/bins/builtins/reductions.py:521-525,638-642"
+P3-09,P0,Confirmed defect,medium,Corrected,Weighted skewness under extreme ratios,pynbodyext/calculate/bins/builtins/reductions.py:748-750
+P4-14,P0,Confirmed defect,high,Corrected,Invalidate dependent density caches,pynbodyext/calculate/bins/registries.py:114-119
+P4-15,P0,Confirmed defect,medium,Corrected,Root timing phases,pynbodyext/calculate/diagnostics/perf.py:315-330
+P4-16,P0,Confirmed defect,medium,Corrected,Tracing across nested phases,"pynbodyext/calculate/diagnostics/perf.py:266-266,286-292,304-313"
+P4-17,P0,Confirmed defect,medium,Corrected,Report text in copies and pickle,pynbodyext/calculate/display.py:1103-1106
+P4-18,P0,Confirmed defect,low,Corrected,Round elapsed time before formatting,pynbodyext/calculate/display.py:1162-1164
+P4-19,P0,Confirmed defect,low,Corrected,Query cache visibility,"pynbodyext/calculate/bins/query.py:142-152|pynbodyext/calculate/bins/result.py:64-65,109-115"
+P4-20,P0,Confirmed defect,medium,Corrected,Boolean bin selections,pynbodyext/calculate/bins/result.py:605-607|pynbodyext/calculate/bins/selectors.py:13-19
+P5-15,P0,Confirmed defect,high,Corrected,Nested scopes in associative expressions,pynbodyext/calculate/nodes/expr.py:88-93
+P5-16,P0,Confirmed defect,high,Corrected,Scopes inside combined calculators,pynbodyext/calculate/nodes/base.py:416-422
+P5-17,P0,Confirmed defect,high,Corrected,Dimensional scalar folding,"pynbodyext/calculate/nodes/expr.py:50-53,102-109"
+P5-18,P0,Confirmed defect,high,Corrected,Ordering and grouping of operands,pynbodyext/calculate/nodes/expr.py:391-397|pynbodyext/calculate/nodes/serde.py:235-238
+P5-19,P0,Confirmed defect,high,Corrected,Scope edits after signing,pynbodyext/calculate/nodes/parameter_state.py:65-71
+P5-20,P0,Confirmed defect,high,Corrected,Transform-chain measurement selection,"pynbodyext/calculate/nodes/transforms.py:475-477,494-507"
+P5-21,P0,Confirmed defect,high,Corrected,Prefiltered filter masks,"pynbodyext/calculate/nodes/filters.py:241-243,310-318|pynbodyext/calculate/nodes/mixins.py:813-826"
+P5-22,P0,Confirmed defect,high,Corrected,Constant subclasses during replay,pynbodyext/calculate/nodes/serde.py:222-224
+P5-23,P0,Confirmed defect,high,Corrected,Clip units and numeric promotion,pynbodyext/calculate/nodes/expr.py:385-388
+P5-24,P0,Confirmed defect,high,Corrected,Slotted constructor parameters,pynbodyext/calculate/nodes/transforms.py:217-223|pynbodyext/calculate/params/fields.py:293-296
+P5-25,P0,Confirmed defect,medium,Corrected,Inherited initialization hooks,pynbodyext/calculate/nodes/declarative.py:100-110
+P6-01,P0,Confirmed defect,high,Corrected,Masked array identity and replay,"pynbodyext/calculate/result/_encoding.py:227-237,250-263|pynbodyext/calculate/result/signature.py:340-346"
+P6-02,P0,Confirmed defect,high,Corrected,Boolean versus integer signature values,"pynbodyext/calculate/result/signature.py:129-133,273-275"
+P6-03,P0,Confirmed defect,high,Corrected,Batch mutation generation,"pynbodyext/calculate/runtime/engine.py:378-379,413-420"
+P6-04,P0,Confirmed defect,high,Corrected,Setup and record failures before cache publication,"pynbodyext/calculate/runtime/_record.py:149-168|pynbodyext/calculate/runtime/engine.py:281-285,309-313,562-564,758-762"
+P6-05,P0,Confirmed defect,high,Corrected,Dependencies of unstored children,pynbodyext/calculate/runtime/context.py:348-358|pynbodyext/calculate/runtime/engine.py:734-739
+P6-06,P0,Confirmed defect,high,Corrected,Effect policy normalization,pynbodyext/calculate/runtime/_record.py:42-47
+P6-07,P0,Confirmed defect,high,Corrected,Colliding parameter representations,pynbodyext/calculate/result/_encoding.py:102-111
+P6-08,P0,Confirmed defect,medium,Corrected,Registration on cached evaluation,"pynbodyext/calculate/runtime/engine.py:623-625,644-644"
+P6-09,P0,Confirmed defect,medium,Corrected,Lazy batch logging,"pynbodyext/calculate/runtime/_engine_types.py:52-61,90-92"
+P6-10,P0,Confirmed defect,medium,Corrected,Consistent printer methods,"pynbodyext/calculate/result/render.py:224-228,306-315,522-524"
+P6-11,P0,Confirmed defect,medium,Corrected,Parentheses for nested expressions,pynbodyext/calculate/result/render.py:163-183
+"P6-12, P6-13",P0,Confirmed defect,medium,Corrected,Enum identity and typed scalar serialization,pynbodyext/calculate/result/_encoding.py:278-283
+P6-15,P0,Confirmed defect,medium,Corrected,Disabled cache event reporting,"pynbodyext/calculate/runtime/engine.py:740-741,751-754"
+P6-16,P0,Confirmed defect,low,Corrected,Hidden cache decorations,pynbodyext/calculate/result/query.py:409-410
+P6-17,P0,Confirmed defect,low,Corrected,Zero event limit,pynbodyext/calculate/result/reports.py:142-148
+P6-18,P0,Confirmed defect,low,Corrected,Result error rows,pynbodyext/calculate/result/repr.py:271-282
+"P7-01, T8-01",P0,Confirmed defect,high,Corrected,Lifetime of transient inputs and views,pynbodyext/calculate/runtime/engine.py:246-252|pynbodyext/calculate/runtime/sim_identity.py:98-102
+P7-02,P0,Confirmed defect,high,Corrected,Independent sample receipts,pynbodyext/calculate/sample.py:447-449
+P7-03,P0,Confirmed defect,medium,Corrected,Exported measurement name collisions,"pynbodyext/calculate/sample.py:474-476,479-482,503-504"
+P7-04,P0,Confirmed defect,medium,Corrected,Unique stored node IDs,"pynbodyext/calculate/store/base.py:430-431,440-441,450-451"
+P7-05,P0,Confirmed defect,medium,Corrected,Long double portability,pynbodyext/calculate/runtime/selection_observations.py:301-304|pynbodyext/calculate/store/codec.py:314-316
+P7-06,P0,Confirmed defect,medium,Corrected,Structured scalar round trips,pynbodyext/calculate/store/codec.py:500-502
+P7-07,P0,Confirmed defect,medium,Corrected,Reject discarded dtype metadata,"pynbodyext/calculate/store/codec.py:348-355,377-382"
+P7-08,P0,Confirmed defect,medium,Corrected,Count registered objects independently of results,pynbodyext/database/catalogues.py:513-519
+P7-09,P0,Confirmed defect,medium,Corrected,Catalogue label collisions,"pynbodyext/calculate/store/catalog.py:132-135,170-173"
+P7-10,P0,Confirmed defect,medium,Corrected,Exact redshift matching,"pynbodyext/calculate/study/table.py:395-397,655-657"
+P7-11,P0,Confirmed defect,low,Corrected,Logger indentation and identifiers,"pynbodyext/calculate/runtime/progress.py:311-315,319-319,338-342,353-357,369-369,377-381"
+P7-12,P0,Confirmed defect,low,Corrected,Single progress notification,"pynbodyext/calculate/runtime/progress.py:419-420,666-672"
+P8-01,P0,Confirmed defect,high,Corrected,Unit-invariant circular velocity,"pynbodyext/extensions/bin_derived/particle_fields.py:95-109,116-116,123-125"
+P8-02,P0,Confirmed defect,high,Corrected,Confirmed versions in unpinned lookups,pynbodyext/database/database.py:823-827
+"P8-03, P15-21",P0,Confirmed defect,medium,Corrected,Validate metadata pointers against record keys,"pynbodyext/database/objects.py:243-245|pynbodyext/database/result_queries.py:410-411|pynbodyext/database/visualization.py:230-238|pynbodyext/sql/store.py:133-135,193-197"
+P8-04,P0,Confirmed defect,medium,Corrected,Propagate gas-family lookup errors,"pynbodyext/extensions/bin_derived/particle_fields.py:13-13,18-25,133-133"
+P9-07,P0,Confirmed defect,high,Corrected,Bar azimuth at the wrap boundary,"pynbodyext/extensions/properties/bar_pattern_speed.py:139-141,148-149"
+P9-08,P0,Confirmed defect,high,Corrected,Promote transport values before products,pynbodyext/extensions/properties/_flows.py:47-47|pynbodyext/extensions/properties/flows.py:272-272
+P9-09,P0,Confirmed defect,medium,Corrected,Power spectrum mean subtraction,pynbodyext/extensions/postprocessors/products.py:81-83
+P9-10,P0,Confirmed defect,high,Corrected,Units in velocity spectrum sequences,"pynbodyext/extensions/postprocessors/velocity_spectrum.py:24-29,111-112,278-278"
+"P9-11, T2-02, T5-01, T5-04",P0,Confirmed defect,high,Corrected,Unit-bearing X-ray aperture parameters,"pynbodyext/analysis/catalogues/matching.py:197-202,216-217,352-352|pynbodyext/analysis/catalogues/neighbours.py:73-73,141-141|pynbodyext/extensions/postprocessors/observation.py:220-222,416-416|pynbodyext/kernels/catalogue.py:51-63"
+P9-12,P0,Confirmed defect,medium,Corrected,Masked coverage values,pynbodyext/extensions/field_posts/coverage.py:78-82|pynbodyext/extensions/postprocessors/apertures.py:71-75|pynbodyext/kernels/coverage.py:58-62
+R1-01,P0,Confirmed defect,medium,Corrected,Load particle benchmarks from the requested checkout,benchmarks/compare/particle_kernels.py:16-16
+"R1-02, R1-03",P0,Confirmed defect,medium,Corrected,"Compare both field sets, units and shapes",benchmarks/compare/_comparison.py:28-33|benchmarks/compare/deposition_and_groups.py:38-41
+R1-04,P0,Confirmed defect,low,Corrected,Count fused slab passes,benchmarks/compare/sph_fields.py:54-71
+R1-05,P0,Confirmed defect,medium,Corrected,Nonempty sparse stellar images,examples/_zoom_maps.py:160-167
+R1-06,P0,Confirmed defect,medium,Corrected,ASV command arguments,"Makefile:147-147,150-150,154-154,163-163"
+R1-07,P0,Confirmed defect,low,Corrected,ASV distribution name,"asv.conf.json:7-7,46-48"
+R2-09,P0,Confirmed defect,medium,Corrected,Instance parameters in generated inventory,"scripts/audit_api.py:90-96,149-150,159-159"
+R2-10,P0,Confirmed defect,medium,Corrected,Physical scale and velocity in AREPO views,"examples/viz_arepo.py:24-36,41-42"
+R2-11,P0,Confirmed defect,medium,Corrected,Sparse dust comparison displays,examples/render_stellar_dust.py:85-88
+"R2-12, R2-13",P0,Confirmed defect,high,Corrected,Archive rollback and concurrent edits,"scripts/archive_work_item.py:59-65,68-75,108-112,132-146"
+R2-14,P0,Confirmed defect,medium,Corrected,Match benchmark test outcomes,scripts/ci_metrics.py:118-123|scripts/compare_sqlite_ci.py:25-42
+R2-15,P0,Confirmed defect,low,Corrected,Validate metadata types,"scripts/archive_work_item.py:121-126|scripts/check_docs.py:72-73,79-82"
+R2-16,P0,Confirmed defect,low,Corrected,Calendar date validation,"scripts/archive_work_item.py:89-91|scripts/check_docs.py:35-36,64-66,85-87|scripts/work_items.py:18-18"
+R2-17,P0,Confirmed defect,low,Corrected,Single-line history rows,scripts/work_items.py:73-75
+R2-18,P0,Confirmed defect,low,Corrected,Detect unsupported documentation headings,"scripts/disclosure_docs.py:17-17,24-33"
+"T1-01, P13-08, P13-09, P13-10, T1-02, T1-03, T1-04",P0,Confirmed defect,high,Corrected,Weighted percentile definitions and endpoints,"pynbodyext/kernels/weighted_quantiles.py:362-377,381-389,396-398,413-425"
+"T1-05, P13-11",P0,Confirmed defect,medium,Corrected,Validate segment indices,pynbodyext/kernels/weighted_quantiles.py:51-56
+T1-06,P0,Confirmed defect,high,Corrected,Cold registration order,tests/test_bin_query_identity.py:15-22
+"T1-07, T2-06, T7-02",P0,Confirmed defect,medium,Corrected,Restore temporary global registrations,"tests/test_bin_extensions.py:41-43,157-159,233-235,242-244,254-255,273-279,312-318,334-335,353-359,377-379,395-401,419-419,423-423|tests/test_bin_native_percentiles.py:66-70,81-81|tests/test_bin_property_migration.py:195-197|tests/test_calculate_bins.py:137-139|tests/test_saved_bins.py:129-140"
+T1-08,P0,Confirmed defect,medium,Corrected,Independent mass-weight oracle,"tests/test_bins_sph_render.py:291-291,525-525"
+T1-09,P0,Confirmed defect,medium,Corrected,Reach invalid-weight validation,tests/test_absorption.py:108-108
+T1-10,P0,Confirmed defect,low,Corrected,Independent pixel-area rejection,tests/test_apertures.py:92-94
+T1-11,P0,Confirmed defect,low,Corrected,Isolate label length checks,tests/test_bin_statistics.py:107-109
+T10-01,P0,Confirmed defect,high,Corrected,Isolate extreme paths across pixels,"pynbodyext/imaging/volume/_observation.py:208-208|pynbodyext/imaging/volume/_reduce.py:40-44,48-60"
+T3-14,P0,Confirmed defect,medium,Corrected,Escaped HTML output,tests/test_display_styles.py:105-109
+T3-16,P0,Confirmed defect,medium,Corrected,Exercise missing velocities,tests/test_disclosure_composition.py:66-70
+T4-01,P0,Confirmed defect,high,Corrected,Convert uncertainties at sufficient precision,pynbodyext/products/field_products.py:151-154
+T4-02,P0,Confirmed defect,high,Corrected,Angular coordinate scale units,pynbodyext/products/_layout.py:25-28|pynbodyext/products/field_products.py:26-29
+T4-03,P0,Confirmed defect,high,Corrected,Reject hidden field masks and units,"pynbodyext/products/field_products.py:129-140,147-148"
+T4-04,P0,Confirmed defect,medium,Corrected,Reject Boolean pixel coordinates,pynbodyext/products/field_products.py:100-103
+T5-02,P0,Confirmed defect,high,Corrected,Units in chunked profile values,"pynbodyext/extensions/properties/particle_chunks.py:109-115,313-313"
+T5-03,P0,Confirmed defect,medium,Corrected,Reject ambiguous Boolean selections,pynbodyext/kernels/catalogue.py:88-94
+T5-05,P0,Confirmed defect,low,Corrected,Chunk-size independent moments,"cpp/measurements/chunk_moments.cpp:87-87,93-94,99-105|pynbodyext/extensions/properties/particle_chunks.py:167-167,171-174"
+T6-20,P0,Confirmed defect,medium,Corrected,Parse parameter descriptions independently of types,"tests/test_plot_image_docs.py:93-93,100-100,108-108"
+T7-01,P0,Confirmed defect,medium,Corrected,Solver options reaching the native binding,tests/test_pyn_gravity.py:71-79
+T7-03,P0,Confirmed defect,medium,Corrected,Detect indirect renderer imports,tests/test_pynbody_render_contract.py:67-72
+T9-11,P0,Confirmed defect,low,Corrected,Release transfer scan figures,tests/test_viz_inspection.py:156-156
+X-01,P0,Confirmed defect,medium,Corrected,Ship the installed plotting style,pynbodyext/util/default.mplstyle:1-4|pyproject.toml:57-58|tests/test_installation_contract.py:47-49
+P15-10,P1,Consolidation,low,Consolidated,Redundant or weak checks,"pynbodyext/transforms/shift.py:124-126,133-133"
+T1-12,P1,No net saving,medium,Revised,Redundant or weak checks,"tests/test_bin_native_percentiles.py:102-106,117-120|tests/test_bins_sph_render.py:611-617"
+T1-13,P1,No net saving,low,Revised,Redundant or weak checks,tests/test_bins_cache_view.py:21-25
+T1-14,P1,Direct removal,low,Removed,Redundant or weak checks,tests/test_bins_query.py:44-53
+T1-15,P1,Direct removal,low,Removed,Redundant or weak checks,"tests/test_bins_sph_render.py:232-233,242-242"
+T1-16,P1,Consolidation,low,Consolidated,Redundant or weak checks,"tests/test_bin_review.py:63-63,110-115"
+T1-17,P1,Consolidation,low,Consolidated,Redundant or weak checks,"tests/test_bins_array.py:102-103,117-130"
+T1-18,P1,Consolidation,low,Consolidated,Redundant or weak checks,tests/test_bins_sph_render.py:190-202
+T1-19,P1,Consolidation,low,Consolidated,Redundant or weak checks,"tests/test_bins_sph_render.py:205-213,532-539"
+T1-20,P1,No net saving,low,Revised,Redundant or weak checks,tests/test_aligned_results.py:64-64
+T1-21,P1,No net saving,low,Revised,Redundant or weak checks,tests/test_analysis_onboarding.py:44-47
+T1-28,P1,No net saving,low,Revised,Repeated logic or setup,tests/test_bin_review.py:88-89
+T10-03,P1,No net saving,medium,Revised,Redundant or weak checks,tests/test_viz_vector_views.py:149-151
+T10-04,P1,Consolidation,low,Consolidated,Redundant or weak checks,"tests/test_viz_statistics.py:104-104,114-115"
+T10-05,P1,No net saving,low,Revised,Redundant or weak checks,tests/test_viz_statistics.py:100-100
+T10-06,P1,No net saving,low,Revised,Redundant or weak checks,tests/test_viz_timeline.py:111-111
+T10-08,P1,No net saving,low,Revised,Repeated logic or setup,tests/test_viz_sibson.py:23-24
+T2-03,P1,No net saving,medium,Revised,Redundant or weak checks,tests/test_calculate_bins.py:129-130
+T2-04,P1,No net saving,medium,Revised,Redundant or weak checks,tests/test_composable_measurements.py:172-173
+T2-05,P1,Direct removal,low,Removed,Redundant or weak checks,tests/test_calculate_bins.py:147-147
+T2-07,P1,Consolidation,low,Consolidated,Redundant or weak checks,"tests/test_bins_units.py:52-53,56-57,77-78|tests/test_bins_vcirc.py:58-59"
+T2-13,P1,Consolidation,low,Consolidated,Redundant or weak checks,tests/test_calculate_batch.py:74-78|tests/test_calculate_runtime.py:77-82
+T2-22,P1,No net saving,medium,Revised,Redundant or weak checks,tests/test_database.py:303-303
+T2-23,P1,Direct removal,low,Removed,Redundant or weak checks,tests/test_calculate_params.py:75-75
+T2-24,P1,No net saving,low,Revised,Redundant or weak checks,tests/test_calculate_runtime.py:118-118
+T3-01,P1,Direct removal,low,Removed,Redundant or weak checks,tests/test_disclosure_derived.py:63-63|tests/test_disclosure_operations.py:26-26
+T3-02,P1,Direct removal,low,Removed,Redundant or weak checks,"tests/test_database_members.py:64-64,143-143,188-188|tests/test_database_result_queries.py:92-92,148-148,245-245"
+T3-03,P1,Consolidation,low,Consolidated,Redundant or weak checks,"tests/test_database_member_recovery.py:55-55,92-93,120-120"
+T3-04,P1,No net saving,low,Revised,Redundant or weak checks,tests/test_database_member_recovery.py:36-36
+T3-17,P1,No net saving,low,Revised,Defects,tests/test_disclosure_levels.py:49-51
+T3-18,P1,No net saving,low,Revised,Redundant or weak checks,tests/test_disclosure_levels.py:29-29
+T3-19,P1,No net saving,low,Revised,Redundant or weak checks,tests/test_disclosure_registry.py:44-47
+T3-20,P1,No net saving,low,Revised,Redundant or weak checks,tests/test_ellipsoid_native.py:35-35
+T4-06,P1,Direct removal,low,Removed,Redundant or weak checks,tests/test_host_posts.py:104-109
+T4-07,P1,No net saving,low,Revised,Redundant or weak checks,tests/test_host_posts.py:41-41
+T4-08,P1,No net saving,low,Revised,Redundant or weak checks,tests/test_independent_calculators.py:154-154
+T4-16,P1,No net saving,low,Revised,Unused code,tests/test_gravity.py:155-155
+T4-19,P1,No net saving,low,Revised,Redundant or weak checks,tests/test_measurement_views.py:200-200
+T5-06,P1,Consolidation,medium,Consolidated,Redundant or weak checks,tests/test_orm_registration_cost.py:104-113
+T5-07,P1,No net saving,medium,Revised,Redundant or weak checks,"tests/test_orm_jobs.py:160-162|tests/test_orm_study.py:498-501,517-517,520-520"
+T5-08,P1,Direct removal,low,Removed,Redundant or weak checks,"tests/test_orm_associations.py:7-8,340-355"
+T5-09,P1,Direct removal,low,Removed,Redundant or weak checks,tests/test_orm_associations.py:148-149
+T5-10,P1,Direct removal,low,Removed,Redundant or weak checks,tests/test_orm_jobs.py:172-172
+T5-11,P1,Consolidation,low,Consolidated,Redundant or weak checks,"tests/test_package_guides.py:95-97,100-102"
+T5-12,P1,No net saving,low,Revised,Redundant or weak checks,tests/test_neighbour_environment.py:139-139
+T5-13,P1,No net saving,low,Revised,Redundant or weak checks,tests/test_particle_chunks.py:116-117
+T5-14,P1,No net saving,low,Revised,Redundant or weak checks,tests/test_particle_trajectories.py:182-183
+T5-15,P1,No net saving,low,Revised,Redundant or weak checks,tests/test_particle_chunks.py:214-214
+T5-16,P1,No net saving,low,Revised,Redundant or weak checks,tests/test_orm_study.py:131-132
+T5-25,P1,No net saving,low,Revised,Unused code,tests/test_orm_jobs.py:246-246
+T6-01,P1,No net saving,low,Revised,Redundant or weak checks,tests/test_plot_image_adaptive.py:143-143
+T6-02,P1,No net saving,medium,Revised,Redundant or weak checks,tests/test_plot_image_cmaps.py:66-71
+T6-03,P1,Direct removal,low,Removed,Redundant or weak checks,tests/test_plot_image_bins.py:248-248
+T6-04,P1,No net saving,low,Revised,Redundant or weak checks,tests/test_plot_image_psf.py:157-157|tests/test_plot_image_smooth.py:55-55
+T6-05,P1,No net saving,low,Revised,Redundant or weak checks,"tests/test_plot_image_compose.py:347-347,389-389"
+T6-06,P1,No net saving,low,Revised,Redundant or weak checks,tests/test_plot_image_noise.py:128-128
+T6-07,P1,No net saving,low,Revised,Redundant or weak checks,tests/test_plot_image_bins.py:367-368
+T6-12,P1,Direct removal,low,Removed,Redundant or weak checks,"tests/test_plot_image_logscale.py:310-310,320-320"
+T6-13,P1,Direct removal,low,Removed,Redundant or weak checks,tests/test_plot_image_ops.py:118-118
+T6-14,P1,Consolidation,low,Consolidated,Redundant or weak checks,tests/test_plot_image_compose.py:106-109
+T6-15,P1,Direct removal,low,Removed,Redundant or weak checks,tests/test_plot_image_bins.py:73-73
+T7-04,P1,Direct removal,low,Removed,Redundant or weak checks,"tests/test_property_providers.py:154-154,156-156"
+T7-05,P1,Consolidation,low,Consolidated,Redundant or weak checks,tests/test_scientific_layout.py:72-73
+T7-06,P1,Direct removal,low,Removed,Redundant or weak checks,tests/test_result_store.py:86-87
+T7-07,P1,Direct removal,low,Removed,Redundant or weak checks,tests/test_result_store.py:230-230
+T7-11,P1,Consolidation,low,Consolidated,Redundant or weak checks,"tests/test_saved_bins.py:172-173,183-184"
+T7-15,P1,Direct removal,low,Removed,Redundant or weak checks,tests/test_sample_recovery.py:81-82
+T7-16,P1,No net saving,low,Revised,Redundant or weak checks,tests/test_sample_table.py:104-104
+T7-17,P1,No net saving,medium,Revised,Redundant or weak checks,"tests/test_selection_observations.py:501-501,595-595"
+T7-18,P1,No net saving,low,Revised,Obsolete compatibility,tests/test_scientific_inputs.py:31-31
+T8-02,P1,No net saving,medium,Revised,Redundant or weak checks,"tests/test_signature_stability.py:240-243,245-248"
+T8-03,P1,No net saving,low,Revised,Redundant or weak checks,tests/test_sph_benchmark.py:17-17
+T8-04,P1,No net saving,low,Revised,Redundant or weak checks,tests/test_store_reuse.py:225-225
+T8-05,P1,No net saving,low,Revised,Redundant or weak checks,tests/test_spatial_fields.py:67-67
+T8-07,P1,Direct removal,low,Removed,Redundant or weak checks,tests/test_sph_centre.py:44-44
+T8-09,P1,No net saving,low,Revised,Repeated logic or setup,tests/test_streamlines.py:147-148
+T8-18,P1,Direct removal,low,Removed,Redundant or weak checks,tests/test_signature_stability.py:125-125
+T8-19,P1,No net saving,low,Revised,Repeated logic or setup,"tests/test_signature_stability.py:228-228,231-231"
+T9-03,P1,No net saving,medium,Revised,Redundant or weak checks,"tests/test_transforms_wrap.py:58-58,176-176"
+T9-04,P1,No net saving,medium,Revised,Redundant or weak checks,"tests/test_viz_grid_io.py:178-178,182-182"
+T9-05,P1,No net saving,low,Revised,Redundant or weak checks,tests/test_viz_dtfe.py:80-81
+T9-10,P1,Direct removal,low,Removed,Redundant or weak checks,tests/test_util_arrays.py:27-27
+C1-08,P2,Direct removal,low,Removed,Unused code,cpp/gravity/multipole/eval.cpp:587-592
+C1-09,P2,Direct removal,low,Removed,Redundant guards,"cpp/gravity/octree.cpp:198-199,248-251"
+C1-13,P2,Direct removal,low,Removed,Comments and stale examples,cpp/gravity/tests/test_core.cpp:157-157
+P1-02,P2,Direct removal,low,Removed,Redundant guards,pynbodyext/analysis/catalogues/population.py:128-129
+P10-01,P2,Direct removal,low,Removed,Comments and stale examples,pynbodyext/extensions/properties/generic.py:449-449
+P11-02,P2,Direct removal,low,Removed,Redundant guards,pynbodyext/extensions/properties/xray.py:304-305
+P11-07,P2,Direct removal,low,Removed,Comments and stale examples,pynbodyext/imaging/image/data.py:302-305
+P12-04,P2,Direct removal,low,Removed,Redundant guards,pynbodyext/imaging/volume/_mesh_grid.py:182-183
+P13-06,P2,Direct removal,low,Removed,Comments and stale examples,"pynbodyext/log.py:8-8,106-106,121-122"
+P14-05,P2,Direct removal,low,Removed,Comments and stale examples,pynbodyext/plot/panels/partition.py:216-219
+P15-04,P2,Direct removal,low,Removed,Comments and stale examples,"pynbodyext/util/_type.py:29-29,31-31,50-50,106-106,157-157"
+P15-05,P2,Direct removal,low,Removed,Comments and stale examples,"pynbodyext/util/perf.py:2-4,6-22,54-55,140-142,151-158,414-414,434-434"
+P16-05,P2,Direct removal,low,Removed,Redundant guards,pynbodyext/viz/xray.py:19-20
+P2-15,P2,Direct removal,low,Removed,Comments and stale examples,pynbodyext/calculate/bins/_query_engines.py:220-220
+P3-19,P2,Direct removal,low,Removed,Comments and stale examples,"pynbodyext/calculate/bins/axes.py:188-188,380-380,522-522,526-526,530-530,536-536,539-542,632-633|pynbodyext/calculate/bins/builtins/reductions.py:27-31"
+P4-01,P2,Direct removal,low,Removed,Unused code,pynbodyext/calculate/display.py:207-208
+P4-02,P2,Direct removal,low,Removed,Unused code,pynbodyext/calculate/bins/result.py:476-477
+P4-03,P2,Direct removal,low,Removed,Forwarding wrappers,pynbodyext/calculate/display.py:1108-1109
+P4-06,P2,Direct removal,low,Removed,Redundant guards,pynbodyext/calculate/bins/selectors.py:86-87
+P4-12,P2,Direct removal,low,Removed,Comments and stale examples,"pynbodyext/calculate/diagnostics/trace.py:27-33,63-70"
+P4-13,P2,Direct removal,low,Removed,Comments and stale examples,"pynbodyext/calculate/diagnostics/perf.py:26-27,37-37,58-65"
+P5-03,P2,Direct removal,low,Removed,Redundant guards,"pynbodyext/calculate/nodes/declarative.py:18-18,121-121"
+P5-04,P2,Direct removal,low,Removed,Comments and stale examples,pynbodyext/calculate/nodes/expr.py:98-98
+P5-11,P2,Direct removal,low,Removed,Redundant guards,pynbodyext/calculate/nodes/transforms.py:651-652
+P6-19,P2,Direct removal,low,Removed,Redundant guards,pynbodyext/calculate/runtime/_record.py:138-141
+P6-20,P2,Direct removal,low,Removed,Unused code,"pynbodyext/calculate/runtime/_record.py:19-19,174-175"
+P6-28,P2,Direct removal,low,Removed,Comments and stale examples,"pynbodyext/calculate/params/resolution.py:7-14,42-54"
+P6-29,P2,Direct removal,low,Removed,Comments and stale examples,"pynbodyext/calculate/result/enums.py:3-10,19-31,61-73"
+P6-30,P2,Direct removal,low,Removed,Comments and stale examples,"pynbodyext/calculate/result/result.py:7-8,51-59"
+P6-31,P2,Direct removal,low,Removed,Comments and stale examples,"pynbodyext/calculate/runtime/cache.py:7-13,18-29,64-77"
+P6-33,P2,Direct removal,low,Removed,Comments and stale examples,"pynbodyext/calculate/runtime/engine.py:11-24,70-83"
+P6-34,P2,Direct removal,low,Removed,Comments and stale examples,"pynbodyext/calculate/result/render.py:3-5,18-19"
+P7-17,P2,Direct removal,low,Removed,Redundant guards,pynbodyext/calculate/sample.py:281-282
+P7-22,P2,Direct removal,low,Removed,Comments and stale examples,pynbodyext/calculate/runtime/scopes.py:40-48
+P9-04,P2,Direct removal,low,Removed,Comments and stale examples,pynbodyext/extensions/postprocessors/inertia.py:8-8
+R1-11,P2,Direct removal,low,Removed,Repeated logic or setup,"benchmarks/bench_gravity.py:5-5,7-7,63-63"
+R1-14,P2,Direct removal,low,Removed,Unused code,"Makefile:13-14,16-16,21-22,24-24"
+R1-16,P2,Direct removal,low,Removed,Comments and stale examples,"asv.conf.json:2-3,6-6,9-9,12-13,28-35,51-52,55-56,59-60,63-64,76-76"
+R1-17,P2,Direct removal,low,Removed,Repeated logic or setup,".gitignore:57-57,79-79"
+R2-01,P2,Direct removal,low,Removed,Unused code,scripts/disclosure_api.py:19-23
+R2-07,P2,Direct removal,low,Removed,Comments and stale examples,"pyproject.toml:54-54,117-117"
+T1-29,P2,Direct removal,low,Removed,Unused code,tests/test_bins_sph_render.py:27-27
+T1-31,P2,Direct removal,low,Removed,Unused code,tests/test_bins_query.py:84-84
+T1-32,P2,Direct removal,low,Removed,Comments and stale examples,tests/calculate_helpers.py:2-5
+T2-11,P2,Direct removal,low,Removed,Obsolete compatibility,"tests/test_calculate_errors.py:5-5,35-35"
+T2-14,P2,Direct removal,low,Removed,Comments and stale examples,tests/test_calculate_batch.py:3-6
+T2-20,P2,Direct removal,low,Now used by unpinned-reference regression,Unused code,tests/test_database.py:8-8
+T3-06,P2,Direct removal,low,Removed,Repeated logic or setup,tests/test_disclosure.py:43-43
+T3-10,P2,Direct removal,low,Removed,Unused code,tests/test_extension_discovery.py:14-14
+T6-08,P2,Direct removal,low,Removed,Repeated logic or setup,tests/test_plot_image_data.py:162-163
+T6-10,P2,Direct removal,low,Removed,Repeated logic or setup,tests/test_plot_image_noise.py:162-167
+T6-16,P2,Direct removal,low,Removed,Unused code,tests/test_plot_image_docs.py:12-12
+T8-17,P2,Direct removal,low,Removed,Unused code,tests/test_study_table.py:223-223
+T9-09,P2,Direct removal,low,Removed,Comments and stale examples,tests/test_turbulence.py:59-59
+C1-10,P3,Consolidation,medium,Consolidated,Repeated logic or setup,"cpp/gravity/traversal.cpp:60-104,140-141,153-154,163-183,242-243,255-256,268-291"
+C1-12,P3,Consolidation,medium,Consolidated,Repeated logic or setup,"cpp/gravity/multipole/eval.cpp:475-513,518-584"
+C1-18,P3,Consolidation,medium,Consolidated,Repeated logic or setup,cpp/gravity/multipole/moment.cpp:269-329
+C1-19,P3,Consolidation,low,Consolidated,Repeated logic or setup,cpp/gravity/multipole/moment.cpp:177-194
+C1-20,P3,Consolidation,medium,Consolidated,Repeated logic or setup,"cpp/gravity/direct.cpp:90-103,179-192"
+C1-22,P3,Consolidation,low,Consolidated,Repeated logic or setup,cpp/measurements/interpolation.cpp:24-28|cpp/measurements/ppv.cpp:21-25
+C1-23,P3,Consolidation,low,Consolidated,Repeated logic or setup,cpp/measurements/deposition.cpp:24-26|cpp/measurements/stellar.cpp:24-26|cpp/measurements/volume_ops.cpp:27-29|cpp/measurements/voronoi.cpp:30-32
+C1-24,P3,Consolidation,medium,Consolidated,Repeated logic or setup,cpp/measurements/observation.cpp:55-65
+C1-26,P3,Consolidation,medium,Consolidated,Repeated logic or setup,cpp/measurements/voronoi.cpp:938-955
+C1-27,P3,Consolidation,low,Consolidated,Comments and stale examples,cpp/image/scatter.cpp:6-7|cpp/measurements/deposition.cpp:98-99
+P1-01,P3,Consolidation,low,Consolidated,Forwarding wrappers,"pynbodyext/analysis/histories/assembly.py:210-214,223-223,311-311,459-459,467-467"
+P10-02,P3,Consolidation,low,Consolidated,Comments and stale examples,pynbodyext/extensions/properties/generic.py:390-396
+"P10-06, P9-02",P3,Consolidation,medium,Consolidated,Repeated logic or setup,"pynbodyext/extensions/properties/_axes.py:18-18,20-20|pynbodyext/extensions/properties/abundance.py:10-10,108-109|pynbodyext/extensions/properties/columns.py:11-11,95-96|pynbodyext/extensions/properties/fields.py:12-12,100-101|pynbodyext/extensions/properties/observables.py:13-13,103-104|pynbodyext/extensions/properties/ppv.py:14-14,102-103|pynbodyext/extensions/properties/shape.py:14-14,76-77,238-239|pynbodyext/extensions/properties/spectroscopy.py:13-13,137-138|pynbodyext/extensions/properties/spin.py:11-11,76-78|pynbodyext/extensions/properties/star_formation.py:14-14,18-18,320-321|pynbodyext/extensions/properties/xray.py:17-17,544-545"
+P11-01,P3,Consolidation,low,Consolidated,Forwarding wrappers,"pynbodyext/imaging/image/noise.py:40-44,118-118,182-182"
+P11-04,P3,Consolidation,low,Consolidated,Comments and stale examples,pynbodyext/gravity/base.py:126-143
+P11-06,P3,Consolidation,low,Consolidated,Repeated logic or setup,"pynbodyext/imaging/image/ops.py:38-38,455-456"
+P11-08,P3,Consolidation,low,Consolidated,Comments and stale examples,pynbodyext/imaging/image/data.py:24-29
+P11-09,P3,No net saving,low,Revised,Obsolete compatibility,"pynbodyext/imaging/image/data.py:487-487,519-519"
+P12-01,P3,Consolidation,low,Consolidated,Repeated logic or setup,pynbodyext/imaging/image/smooth.py:473-474
+P13-01,P3,Consolidation,low,Consolidated,Comments and stale examples,"pynbodyext/kernels/weighted_quantiles.py:6-17,30-33,399-400"
+P13-03,P3,Consolidation,low,Consolidated,Redundant guards,"pynbodyext/kernels/leaf_grid.py:183-183,268-268,334-335"
+P13-05,P3,Consolidation,low,Consolidated,Repeated logic or setup,"pynbodyext/log.py:33-42,44-49,53-53,102-103"
+P14-02,P3,Consolidation,medium,Consolidated,Forwarding wrappers,pynbodyext/plot/_adapters.py:19-23
+P14-06,P3,Consolidation,low,Consolidated,Comments and stale examples,pynbodyext/plot/merger_tree.py:60-63
+P15-01,P3,Consolidation,low,Consolidated,Unused code,"pynbodyext/transforms/rotate.py:93-111,114-121,124-124"
+P15-02,P3,Consolidation,low,Consolidated,Redundant guards,"pynbodyext/transforms/shift.py:6-6,79-79,151-151"
+P15-03,P3,Consolidation,medium,Consolidated,Redundant guards,"pynbodyext/transforms/wrap.py:42-42,238-246"
+P15-08,P3,Consolidation,low,Consolidated,Repeated logic or setup,"pynbodyext/util/perf.py:415-418,427-431,452-456"
+P16-07,P3,Consolidation,low,Consolidated,Repeated logic or setup,"pynbodyext/viz/response.py:138-138|pynbodyext/viz/tiles.py:397-397,417-417|pynbodyext/viz/tracking.py:207-207,283-287"
+P16-08,P3,Consolidation,medium,Consolidated,Repeated logic or setup,pynbodyext/viz/interactive/_navigation.py:59-66|pynbodyext/viz/interactive/_recording.py:104-110
+P16-09,P3,Consolidation,medium,Consolidated,Repeated logic or setup,pynbodyext/viz/interactive/__init__.py:299-314|pynbodyext/viz/interactive/particle_viewer.py:160-175
+P2-06,P3,Consolidation,low,Consolidated,Redundant guards,pynbodyext/calculate/bins/accessors.py:98-101
+P2-07,P3,Consolidation,low,Consolidated,Repeated logic or setup,pynbodyext/calculate/bins/_sph/geometry.py:239-245
+P2-08,P3,Consolidation,low,Consolidated,Redundant guards,pynbodyext/calculate/bins/_measurements/_bars.py:55-56|pynbodyext/calculate/bins/_measurements/_dynamics.py:178-179|pynbodyext/calculate/bins/_measurements/_jeans.py:33-34|pynbodyext/calculate/bins/_measurements/_lensing.py:30-31
+P2-12,P3,No net saving,medium,Revised,Repeated logic or setup,pynbodyext/calculate/bins/_adapters/profiles.py:27-27|pynbodyext/calculate/bins/archive.py:245-245
+P2-14,P3,Consolidation,low,Consolidated,Forwarding wrappers,"pynbodyext/calculate/bins/_measurements/_deposition.py:61-62,161-161"
+P2-16,P3,Consolidation,low,Consolidated,Comments and stale examples,pynbodyext/calculate/bins/_sph/_pynbody_render.py:16-17|pynbodyext/calculate/bins/_sph/scatter.py:23-23
+P3-10,P3,Consolidation,low,Consolidated,Forwarding wrappers,"pynbodyext/calculate/bins/nodes.py:656-658,661-661"
+P3-12,P3,Consolidation,low,Consolidated,Repeated logic or setup,pynbodyext/calculate/bins/axis_materializer.py:41-51
+P3-16,P3,Consolidation,low,Consolidated,Unused code,"pynbodyext/calculate/bins/builtins/reductions.py:715-715,717-717"
+P3-17,P3,Consolidation,low,Consolidated,Redundant guards,pynbodyext/calculate/bins/observations.py:880-884
+P3-18,P3,Consolidation,low,Consolidated,Comments and stale examples,pynbodyext/calculate/bins/geometry.py:1-6|pynbodyext/calculate/bins/plot.py:1-5
+P3-20,P3,Consolidation,low,Consolidated,Comments and stale examples,"pynbodyext/calculate/bins/builtins/basic.py:28-29,34-36,63-64,95-96,132-133,166-166"
+P4-04,P3,Consolidation,low,Consolidated,Forwarding wrappers,"pynbodyext/calculate/bins/sph_render.py:646-646,667-675"
+P4-05,P3,Consolidation,low,Consolidated,Redundant guards,pynbodyext/calculate/bins/sph_render.py:697-699
+P4-07,P3,Consolidation,low,Consolidated,Repeated logic or setup,pynbodyext/calculate/diagnostics/observer.py:26-29
+P4-08,P3,Consolidation,low,Consolidated,Repeated logic or setup,pynbodyext/calculate/diagnostics/observer.py:340-347
+P4-10,P3,Consolidation,medium,Consolidated,Repeated logic or setup,"pynbodyext/calculate/bins/volumes.py:636-643,732-739"
+P4-11,P3,Consolidation,medium,Consolidated,Repeated logic or setup,pynbodyext/calculate/diagnostics/trace.py:230-244
+P5-01,P3,Consolidation,low,Consolidated,Forwarding wrappers,"pynbodyext/calculate/nodes/_tree.py:29-33,39-39,42-42"
+P5-06,P3,Consolidation,low,Consolidated,Repeated logic or setup,pynbodyext/calculate/nodes/expr.py:345-347
+P5-08,P3,Consolidation,medium,Consolidated,Forwarding wrappers,"pynbodyext/calculate/nodes/mixins.py:865-871,903-903"
+P5-09,P3,Consolidation,low,Consolidated,Comments and stale examples,pynbodyext/calculate/nodes/mixins.py:3-10
+P5-10,P3,Consolidation,medium,Consolidated,Repeated logic or setup,"pynbodyext/calculate/nodes/properties.py:239-241,244-246,264-266,269-271,274-276,295-297,305-307,311-313,317-319,323-325,329-331"
+P5-12,P3,Consolidation,low,Consolidated,Forwarding wrappers,"pynbodyext/calculate/params/fields.py:153-153,448-451"
+P6-21,P3,Consolidation,low,Consolidated,Unused code,pynbodyext/calculate/result/query.py:353-358
+P6-22,P3,Consolidation,low,Consolidated,Repeated logic or setup,"pynbodyext/calculate/runtime/cache.py:213-226,241-253"
+P6-23,P3,Consolidation,low,Consolidated,Repeated logic or setup,pynbodyext/calculate/params/resolution.py:191-201
+P6-24,P3,Consolidation,low,Consolidated,Redundant guards,pynbodyext/calculate/result/render.py:457-459
+P6-25,P3,Consolidation,low,Consolidated,Redundant guards,"pynbodyext/calculate/result/reports.py:295-296,305-306"
+P6-27,P3,Consolidation,medium,Consolidated,Unused code,"pynbodyext/calculate/runtime/_engine_types.py:79-79,88-88"
+P6-32,P3,Consolidation,low,Consolidated,Comments and stale examples,"pynbodyext/calculate/runtime/context.py:1-32,47-69"
+P6-35,P3,Consolidation,low,Consolidated,Comments and stale examples,pynbodyext/calculate/runtime/_engine_types.py:73-74
+P6-36,P3,Consolidation,low,Consolidated,Comments and stale examples,pynbodyext/calculate/runtime/_record.py:4-7
+P7-13,P3,Consolidation,low,Consolidated,Forwarding wrappers,pynbodyext/calculate/store/base.py:151-153
+P7-14,P3,Consolidation,low,Consolidated,Forwarding wrappers,"pynbodyext/calculate/runtime/sim_identity.py:121-123,208-208"
+P7-15,P3,Consolidation,low,Consolidated,Repeated logic or setup,"pynbodyext/calculate/runtime/progress.py:299-300,302-303,336-336,348-348"
+P7-16,P3,Consolidation,low,Consolidated,Redundant guards,"pynbodyext/calculate/runtime/progress.py:411-411,421-423"
+P7-21,P3,No net saving,low,Revised,Obsolete compatibility,pynbodyext/calculate/sample.py:547-548
+P7-23,P3,Consolidation,low,Consolidated,Comments and stale examples,pynbodyext/calculate/runtime/input.py:50-51
+P7-24,P3,No net saving,low,Revised,Comments and stale examples,pynbodyext/calculate/store/codec.py:266-266
+P8-05,P3,No net saving,low,Revised,Repeated logic or setup,"pynbodyext/database/database.py:653-653,882-883|pynbodyext/database/study.py:72-72"
+P8-06,P3,Consolidation,medium,Consolidated,Repeated logic or setup,"pynbodyext/database/members.py:7-7,154-154,157-169,175-175"
+P8-07,P3,Consolidation,low,Consolidated,Redundant guards,pynbodyext/database/models.py:69-70
+P8-08,P3,Consolidation,low,Consolidated,Repeated logic or setup,pynbodyext/extensions/_shared/species.py:10-12|pynbodyext/extensions/bin_derived/extrema.py:66-68|pynbodyext/extensions/bin_derived/gas_maps.py:36-38
+P8-09,P3,Consolidation,medium,Consolidated,Repeated logic or setup,"pynbodyext/extensions/bin_derived/gas_maps.py:9-10,398-402|pynbodyext/extensions/bin_derived/halo.py:8-9,20-20,399-403"
+P8-10,P3,Consolidation,medium,Consolidated,Repeated logic or setup,"pynbodyext/extensions/bin_derived/deposition.py:15-16,142-146|pynbodyext/extensions/bin_derived/gas_maps.py:17-18,29-33|pynbodyext/extensions/bin_derived/radial.py:20-21,133-137"
+P8-12,P3,Consolidation,low,Consolidated,Comments and stale examples,"pynbodyext/extensions/bin_derived/particle_fields.py:43-47,55-56,113-114"
+P9-01,P3,Consolidation,low,Consolidated,Repeated logic or setup,pynbodyext/extensions/bin_derived/photometry.py:104-106
+P9-05,P3,Consolidation,low,Consolidated,Comments and stale examples,pynbodyext/extensions/postprocessors/absorption.py:312-313
+P9-06,P3,Consolidation,low,Consolidated,Forwarding wrappers,"pynbodyext/extensions/postprocessors/surface_transport.py:343-344,403-403"
+R1-08,P3,Consolidation,low,Consolidated,Unused code,"benchmarks/bench_gravity.py:8-8,34-41,55-56,70-70,143-146"
+R1-09,P3,Consolidation,medium,Consolidated,Repeated logic or setup,"benchmarks/bench_gravity.py:73-80,84-91"
+R1-10,P3,Consolidation,low,Consolidated,Repeated logic or setup,"benchmarks/bench_gravity.py:150-154,159-161"
+R1-12,P3,Consolidation,low,Consolidated,Repeated logic or setup,"benchmarks/compare/projections.py:3-4,6-6,24-40"
+R1-13,P3,Consolidation,low,Consolidated,Repeated logic or setup,"benchmarks/compare/viz_arrays.py:3-3,52-55|benchmarks/compare/viz_observations.py:4-4,177-180|benchmarks/compare/volume.py:3-3,127-130|benchmarks/compare/volume_posts.py:3-3,97-100"
+R1-15,P3,Consolidation,low,Consolidated,Comments and stale examples,"Makefile:137-139,143-143,152-152,157-157"
+R2-02,P3,No net saving,low,Revised,Unused code,scripts/build_disclosure.py:140-140|scripts/disclosure_operations.py:33-33
+R2-03,P3,Consolidation,low,Consolidated,Repeated logic or setup,scripts/disclosure_api.py:72-76
+R2-04,P3,Consolidation,low,Consolidated,Repeated logic or setup,"scripts/audit_registries.py:60-68,75-76"
+R2-05,P3,Consolidation,low,Consolidated,Repeated logic or setup,scripts/check_docs.py:89-95
+R2-06,P3,Consolidation,medium,Consolidated,Repeated logic or setup,"examples/render_volume.py:59-59,64-64,68-68,71-71|examples/viz_observation.py:22-22,24-24,31-41"
+T1-22,P3,Consolidation,low,Consolidated,Repeated logic or setup,"tests/test_bins_cache_view.py:5-7,11-15"
+T1-23,P3,Consolidation,low,Consolidated,Repeated logic or setup,tests/test_bin_query_identity.py:25-30
+T1-24,P3,Consolidation,low,Consolidated,Repeated logic or setup,tests/test_bin_property_migration.py:28-30|tests/test_bin_review.py:28-30|tests/test_bin_stellar.py:33-35
+T1-27,P3,Consolidation,low,Consolidated,Repeated logic or setup,"tests/test_bins_sph_render.py:41-41,43-43,457-462,488-493"
+T1-30,P3,Consolidation,low,Consolidated,Unused code,"tests/test_bins_array.py:20-20,27-27"
+T1-33,P3,Consolidation,low,Consolidated,Redundant guards,"tests/conftest.py:135-138,151-154"
+T10-07,P3,Consolidation,low,Consolidated,Repeated logic or setup,"tests/native_helpers.py:1-1|tests/test_viz_shared_rays.py:156-156,161-173,177-177|tests/test_volume_moments_native.py:5-5,12-28|tests/test_volume_multiband_native.py:5-5,24-35,39-39|tests/test_volume_native.py:5-5,41-56"
+T2-08,P3,Consolidation,low,Consolidated,Repeated logic or setup,"tests/test_bins_vcirc.py:51-51,55-55,68-74"
+T2-09,P3,Consolidation,low,Consolidated,Repeated logic or setup,"tests/test_calculate_contract.py:88-89,92-92,96-96,99-99,192-192,201-213"
+T2-10,P3,Consolidation,low,Consolidated,Repeated logic or setup,tests/test_calculate_core.py:68-82
+T2-12,P3,Consolidation,low,Consolidated,Repeated logic or setup,tests/test_calculate_batch.py:85-88
+T2-15,P3,Consolidation,low,Consolidated,Repeated logic or setup,tests/test_calculate_render.py:220-230
+T2-16,P3,Consolidation,low,Consolidated,Repeated logic or setup,"tests/test_calculate_render.py:235-235,245-247,253-254,395-395,398-400,403-404,471-471,484-485,487-488,491-492,494-495,530-530,539-540,544-545,563-563,568-569,571-572"
+T2-17,P3,Consolidation,low,Consolidated,Repeated logic or setup,"tests/test_calculate_render.py:257-257,260-260"
+T2-18,P3,Consolidation,low,Consolidated,Repeated logic or setup,"tests/test_calculate_render.py:358-365,372-372,386-386"
+T2-19,P3,Consolidation,low,Consolidated,Repeated logic or setup,"tests/test_calculate_render.py:782-782,785-785,813-813"
+T2-21,P3,Consolidation,low,Consolidated,Repeated logic or setup,"tests/test_database.py:352-357,430-435"
+T3-07,P3,Consolidation,low,Consolidated,Repeated logic or setup,tests/test_disclosure_completion.py:105-108
+T3-08,P3,Consolidation,low,Consolidated,Repeated logic or setup,tests/test_display_styles.py:259-270
+T3-13,P3,Consolidation,medium,Consolidated,Repeated logic or setup,"tests/test_database_member_recovery.py:157-158,162-162,166-166|tests/test_database_members.py:8-8,154-155,208-209,243-244|tests/test_database_overlap.py:5-5,7-7,15-15,19-19|tests/test_database_result_queries.py:419-419,422-423|tests/test_database_study.py:10-10,13-13,60-61,178-179,190-191"
+T4-09,P3,Consolidation,low,Consolidated,Repeated logic or setup,"tests/test_independent_calculators.py:202-202,205-226"
+T4-10,P3,Consolidation,low,Consolidated,Forwarding wrappers,"tests/test_logical_snapshot_identity.py:20-23,50-50,68-68,83-83,101-101,119-119,139-139,148-148,160-160,171-171,189-189,197-197,204-204,223-223,246-246,260-260,272-272,294-294,310-310"
+T4-11,P3,Consolidation,low,Consolidated,Forwarding wrappers,"tests/test_external_file_refs.py:17-19,295-295"
+T4-12,P3,Consolidation,medium,Consolidated,Repeated logic or setup,"tests/test_external_file_refs.py:307-318|tests/test_logical_snapshot_identity.py:34-46|tests/test_sim_identity_store.py:15-15,32-44"
+T4-13,P3,Consolidation,low,Consolidated,Repeated logic or setup,"tests/test_measurement_views.py:6-6,16-21|tests/test_scatter_sums.py:5-5"
+T4-15,P3,Consolidation,low,Consolidated,Repeated logic or setup,"tests/test_gravity.py:109-115,125-131"
+T4-17,P3,Consolidation,low,Consolidated,Repeated logic or setup,tests/test_gravity.py:76-89
+T4-20,P3,Consolidation,low,Consolidated,Redundant guards,tests/test_layering_contract.py:74-75
+T4-21,P3,Consolidation,medium,Consolidated,Repeated logic or setup,"tests/test_image_boundary_contract.py:15-35,51-52"
+T5-17,P3,Consolidation,low,Consolidated,Forwarding wrappers,"tests/test_orm_associations.py:5-5,23-24,90-90"
+T5-18,P3,Consolidation,low,Consolidated,Forwarding wrappers,"tests/test_orm_study.py:26-28,400-400"
+T5-19,P3,Consolidation,low,Consolidated,Forwarding wrappers,"tests/test_package_layers_contract.py:76-77,84-84"
+T5-20,P3,Consolidation,medium,Consolidated,Repeated logic or setup,"tests/test_orm_associations.py:205-210,213-214,424-429,432-433|tests/test_orm_catalogues.py:224-229,235-236|tests/test_orm_loading.py:255-259,262-263,274-278,281-282,337-341,344-345|tests/test_orm_selections.py:264-268,271-272,361-365,368-369,515-519,522-523|tests/test_orm_study.py:368-372,375-376,386-390,393-394"
+"T5-21, T8-15",P3,Consolidation,low,Consolidated,Repeated logic or setup,tests/test_orm_jobs.py:64-69
+T5-22,P3,Consolidation,low,Consolidated,Repeated logic or setup,tests/test_orm_jobs.py:310-320
+T5-23,P3,Consolidation,low,Consolidated,Repeated logic or setup,tests/test_orm_environment.py:153-158
+T5-24,P3,Consolidation,medium,Consolidated,Repeated logic or setup,"tests/test_orm_loading.py:14-14,26-37"
+T6-09,P3,Consolidation,low,Consolidated,Repeated logic or setup,"tests/test_plot_image_methods.py:13-13,215-223"
+T6-11,P3,Consolidation,low,Consolidated,Repeated logic or setup,tests/test_plot_image_ops.py:83-99
+T6-19,P3,Consolidation,low,Consolidated,Repeated logic or setup,"tests/test_plot_image_docs.py:133-144,157-158"
+T6-21,P3,Consolidation,low,Consolidated,Unused code,"tests/test_plot_image_contour.py:17-17,21-27|tests/test_plot_image_logscale.py:25-25,30-36|tests/test_plot_image_noise.py:11-18"
+T6-22,P3,Consolidation,medium,Consolidated,Repeated logic or setup,tests/test_plot_image_bins.py:24-37|tests/test_plot_image_data.py:20-33
+"T6-23, T4-14, T9-07",P3,Consolidation,medium,Consolidated,Repeated logic or setup,tests/test_image_adapter_consistency.py:26-31|tests/test_panel_mosaic.py:16-21|tests/test_panel_partition.py:18-23|tests/test_panel_rgb.py:18-23|tests/test_plot_panels.py:19-24|tests/test_viz_panels.py:19-24
+T7-08,P3,Consolidation,low,Consolidated,Repeated logic or setup,tests/test_result_store.py:129-139
+T7-09,P3,Consolidation,low,Consolidated,Repeated logic or setup,tests/test_result_store.py:109-126
+T7-10,P3,Consolidation,low,Consolidated,Comments and stale examples,tests/test_result_store.py:1-8
+T7-12,P3,Consolidation,low,Consolidated,Repeated logic or setup,"tests/test_self_binding.py:95-99,110-114,120-124"
+T7-13,P3,Consolidation,low,Consolidated,Repeated logic or setup,tests/test_science_docs_bins.py:139-143|tests/test_science_docs_catalogues.py:50-54|tests/test_science_docs_data.py:17-21|tests/test_science_docs_imaging.py:82-86|tests/test_science_docs_particles.py:62-66|tests/test_science_docs_projection.py:145-148|tests/test_science_docs_viz.py:91-95
+T7-14,P3,Consolidation,low,Consolidated,Repeated logic or setup,"tests/test_property_providers.py:8-8,12-12,139-141|tests/test_scientific_inputs.py:3-3,59-63|tests/test_scientific_layout.py:7-7,15-17"
+T7-19,P3,Consolidation,low,Consolidated,Repeated logic or setup,"tests/test_scatter_support.py:6-6,14-19|tests/test_scatter_views.py:6-6,13-18"
+T8-06,P3,Consolidation,low,Consolidated,Unused code,"tests/test_sph_centre.py:16-16,24-25,77-77"
+T8-08,P3,Consolidation,low,Consolidated,Repeated logic or setup,"tests/test_sightline_queries.py:26-29,86-89,193-194,199-200,216-217,220-221,258-261"
+T8-10,P3,Consolidation,low,Consolidated,Repeated logic or setup,"tests/test_sql_store.py:12-12,14-14,23-27"
+T8-11,P3,Consolidation,low,Consolidated,Unused code,"tests/test_sql_store.py:32-33,39-39,59-59,75-75,150-150,210-210,245-245,264-264"
+T8-12,P3,Consolidation,low,Consolidated,Comments and stale examples,"tests/test_sql_store.py:1-7,56-56,86-91"
+T8-13,P3,Consolidation,low,Consolidated,Repeated logic or setup,tests/test_sql_store.py:123-124
+T8-14,P3,Consolidation,low,Consolidated,Repeated logic or setup,"tests/test_store_reuse.py:117-118,133-134,148-149,174-175,191-192,233-233,235-236,244-245"
+T8-16,P3,Consolidation,low,Consolidated,Repeated logic or setup,tests/test_sample_refs.py:42-43|tests/test_sample_table.py:64-65|tests/test_store_reuse.py:41-42
+T8-20,P3,Consolidation,medium,Consolidated,Repeated logic or setup,"tests/test_sqlite_initialization.py:4-4,6-6,89-100"
+T9-06,P3,Consolidation,low,Consolidated,Repeated logic or setup,tests/test_viz_particle_projection.py:150-160
+T9-08,P3,Consolidation,low,Consolidated,Repeated logic or setup,tests/test_viz_multifield_native.py:25-28
+C1-05,,Keep,medium,Preserved,Unused code,"cpp/gravity/common.hpp:4-5,19-46|cpp/gravity/tests/test_core.cpp:50-50"
+C1-06,,Keep,medium,Preserved,Unused code,"cpp/gravity/multipole/eval.cpp:26-89,163-178,196-202,210-221,248-283,320-370,442-455|cpp/gravity/multipole/eval.hpp:24-29,42-45,47-47,60-65,78-83,96-101"
+C1-07,,Keep,high,Preserved,Forwarding wrappers,cpp/gravity/traversal.cpp:634-654|cpp/gravity/traversal.hpp:14-20
+C1-11,,Deferred,high,Deferred,Repeated logic or setup,"cpp/gravity/traversal.cpp:334-360,368-372,378-404,409-441,446-450,459-519,523-549"
+C1-14,,Keep,medium,Preserved,Redundant or weak checks,cpp/gravity/tests/test_core.cpp:403-409
+C1-21,,Keep,low,Preserved,Redundant guards,"cpp/gravity/direct.cpp:50-50,72-72"
+C1-25,,Keep,low,Preserved,Repeated logic or setup,cpp/measurements/ray_percentiles.cpp:220-222|cpp/measurements/volume.cpp:38-41
+C1-28,,Keep,medium,Preserved,Obsolete compatibility,cpp/bindings/module.cpp:206-206
+P1-03,,Keep,medium,Preserved,Redundant guards,pynbodyext/analysis/catalogues/matching.py:119-120
+P1-04,,Keep,low,Preserved,Redundant guards,"pynbodyext/_disclosure.py:171-172,240-240,288-288"
+P1-05,,Keep,low,Preserved,Repeated logic or setup,pynbodyext/_disclosure.py:192-197
+P1-06,,Keep,low,Preserved,Redundant guards,pynbodyext/analysis/histories/assembly.py:319-319
+P10-03,,Keep,low,Preserved,Redundant guards,pynbodyext/extensions/properties/base.py:360-360
+P10-05,,Deferred,medium,Deferred,Repeated logic or setup,"pynbodyext/extensions/properties/clumps.py:12-12,14-14,185-188|pynbodyext/extensions/properties/kinematics.py:13-13,101-103"
+P10-09,,Open question,medium,Open,Defects,"pynbodyext/extensions/properties/kinematics.py:89-89,93-96|pynbodyext/extensions/properties/spectroscopy.py:123-124,132-136"
+P11-03,,Keep,medium,Preserved,Redundant guards,"pynbodyext/gravity/base.py:320-320,368-368,433-433,498-498"
+P11-05,,Keep,low,Preserved,Redundant guards,pynbodyext/imaging/_display.py:511-511
+P11-10,,Keep,medium,Preserved,Repeated logic or setup,"pynbodyext/filters/filt.py:118-119,194-195,259-260,352-353,412-413,463-464,512-513,561-562,618-619"
+P12-02,,Deferred,low,Deferred,Redundant guards,"pynbodyext/imaging/image/smooth.py:285-292,407-408,420-420"
+P12-03,,Keep,low,Preserved,Redundant guards,pynbodyext/imaging/volume/transfer.py:465-465
+P12-05,,Keep,medium,Preserved,Repeated logic or setup,pynbodyext/imaging/image/smooth.py:266-271
+P12-06,,Keep,low,Preserved,Redundant guards,pynbodyext/imaging/volume/_reduce.py:42-42
+P13-02,,Keep,low,Preserved,Redundant guards,pynbodyext/kernels/weighted_quantiles.py:303-303
+P13-04,,Keep,low,Preserved,Redundant guards,pynbodyext/kernels/intervals.py:35-35
+P13-07,,Keep,medium,Preserved,Repeated logic or setup,"pynbodyext/orm/repository.py:531-531,543-543"
+P14-01,,Keep,medium,Preserved,Repeated logic or setup,pynbodyext/orm/selections.py:28-36|pynbodyext/orm/study.py:47-55
+P14-03,,Keep,low,Preserved,Repeated logic or setup,pynbodyext/plot/image/compose.py:131-131
+P14-04,,Keep,low,Preserved,Repeated logic or setup,"pynbodyext/plot/image/compose.py:623-623,733-733"
+P14-07,,Keep,low,Preserved,Repeated logic or setup,pynbodyext/products/field_products.py:374-379|pynbodyext/products/grid.py:448-453
+P14-08,,Keep,medium,Preserved,Repeated logic or setup,pynbodyext/products/_field_blocks.py:32-33|pynbodyext/products/field_products.py:231-232
+P14-09,,Keep,low,Preserved,Redundant guards,pynbodyext/plot/image/cmaps.py:372-372
+P14-17,,Open question,medium,Open,Defects,pynbodyext/plot/image/compose.py:436-446
+P15-06,,Deferred,low,Deferred,Repeated logic or setup,"pynbodyext/util/perf.py:302-305,307-307"
+P15-07,,Keep,medium,Preserved,Repeated logic or setup,pynbodyext/util/perf.py:384-400
+P15-09,,Keep,low,Preserved,Repeated logic or setup,"pynbodyext/util/camera.py:245-248,294-297,377-379"
+P16-06,,Keep,low,Preserved,Redundant guards,pynbodyext/viz/storage.py:117-117
+P16-10,,Keep,medium,Preserved,Repeated logic or setup,"pynbodyext/viz/_particle_projection.py:45-45,47-57|pynbodyext/viz/effects.py:128-128,132-143"
+P2-09,,Keep,medium,Preserved,Redundant guards,pynbodyext/calculate/bins/_projection.py:72-73
+P2-10,,Keep,low,Preserved,Repeated logic or setup,"pynbodyext/calculate/bins/_measurements/_freefall.py:16-16,163-165|pynbodyext/calculate/bins/_measurements/_radial.py:39-41"
+P2-11,,Keep,low,Preserved,Repeated logic or setup,"pynbodyext/calculate/bins/_measurements/_freefall.py:101-104|pynbodyext/calculate/bins/_measurements/_halo.py:20-20,22-22,97-100"
+P2-13,,Keep,low,Preserved,Forwarding wrappers,"pynbodyext/calculate/bins/_viz_arrays.py:16-18,27-27"
+P2-17,,Keep,low,Preserved,Comments and stale examples,pynbodyext/calculate/bins/_measurements/_spin.py:8-8
+P3-11,,Keep,medium,Preserved,Forwarding wrappers,pynbodyext/calculate/bins/nodes.py:515-518
+P3-13,,Keep,low,Preserved,Redundant guards,"pynbodyext/calculate/bins/axis_materializer.py:62-62,65-66"
+P3-14,,Keep,low,Preserved,Redundant guards,pynbodyext/calculate/bins/axis_materializer.py:144-148
+P3-15,,Keep,medium,Preserved,Repeated logic or setup,pynbodyext/calculate/bins/builtins/reductions.py:408-414
+P3-21,,Keep,low,Preserved,Comments and stale examples,"pynbodyext/calculate/bins/model.py:126-126,134-134"
+P3-22,,Keep,low,Preserved,Comments and stale examples,"pynbodyext/calculate/bins/nodes.py:375-375,384-384"
+P4-09,,Keep,medium,Preserved,Forwarding wrappers,pynbodyext/calculate/diagnostics/perf.py:229-237
+P5-02,,Keep,medium,Preserved,Forwarding wrappers,"pynbodyext/calculate/nodes/declarative.py:36-40,119-119"
+P5-05,,Deferred,low,Covered by P5-17,Redundant guards,"pynbodyext/calculate/nodes/expr.py:42-49,104-104"
+P5-07,,Keep,medium,Preserved,Forwarding wrappers,pynbodyext/calculate/nodes/filters.py:187-190|pynbodyext/calculate/nodes/transforms.py:283-286
+P5-13,,Keep,low,Preserved,Repeated logic or setup,pynbodyext/calculate/params/fields.py:417-417
+P5-14,,Keep,medium,Preserved,Unused code,"pynbodyext/calculate/nodes/base.py:136-136,139-139|pynbodyext/calculate/nodes/mixins.py:76-76|pynbodyext/calculate/nodes/runtime_base.py:110-110"
+P6-14,,Open question,medium,Open,Defects,pynbodyext/calculate/params/resolution.py:446-455
+P6-26,,Keep,medium,Preserved,Forwarding wrappers,pynbodyext/calculate/result/query.py:201-204
+P7-18,,Keep,low,Preserved,Redundant guards,pynbodyext/calculate/store/catalog.py:141-141
+P7-19,,Keep,medium,Preserved,Repeated logic or setup,pynbodyext/calculate/runtime/input.py:239-241
+P7-20,,Keep,medium,Preserved,Forwarding wrappers,pynbodyext/calculate/sample.py:600-601|pynbodyext/calculate/store/catalog.py:294-295
+P8-11,,Keep,medium,Preserved,Redundant guards,"pynbodyext/extensions/bin_derived/deposition.py:6-6,225-225|pynbodyext/extensions/bin_derived/extrema.py:221-221|pynbodyext/extensions/bin_derived/gas_maps.py:6-6,499-499|pynbodyext/extensions/bin_derived/kinematics.py:6-6,121-121"
+P9-03,,Keep,low,Preserved,Redundant guards,pynbodyext/extensions/properties/accretion.py:34-34
+R2-08,,Keep,medium,Preserved,Unused code,examples/viz_xray.py:27-27
+T1-25,,Keep,low,Preserved,Repeated logic or setup,tests/test_bin_statistics.py:32-34
+T1-26,,Deferred,medium,Deferred,Repeated logic or setup,"tests/test_bin_extensions.py:171-173|tests/test_bin_live_contracts.py:75-79|tests/test_bin_operation_sources.py:44-46|tests/test_bin_particle_inputs.py:44-48,78-82|tests/test_bin_query_preparation.py:18-21"
+T3-05,,Keep,medium,Preserved,Redundant or weak checks,tests/test_database_member_catalogue_workflows.py:98-99
+T3-09,,Keep,low,Preserved,Repeated logic or setup,tests/test_event_windows.py:269-270
+T3-11,,Keep,low,Preserved,Unused code,"tests/test_disclosure_operations.py:10-10,20-20,23-25,42-43"
+T3-12,,Keep,low,Preserved,Repeated logic or setup,tests/test_disclosure_levels.py:142-142
+T3-15,,Keep,medium,Preserved,Defects,tests/test_database_members.py:257-266
+T4-05,,Open question,medium,Open,Defects,pynbodyext/calculate/runtime/logical_identity.py:157-157
+T4-18,,Keep,low,Preserved,Redundant or weak checks,tests/test_lensing.py:28-28
+T5-26,,Keep,low,Preserved,Unused code,"tests/test_orm_jobs.py:26-26,28-28,98-99"
+T5-27,,Keep,low,Preserved,Unused code,tests/test_orm_study.py:62-62
+T5-28,,Keep,medium,Preserved,Repeated logic or setup,tests/test_orm_selections.py:427-427
+T6-17,,Keep,low,Preserved,Redundant guards,"tests/test_plot_image_docs.py:62-62,84-84"
+T6-18,,Keep,low,Preserved,Redundant guards,tests/test_plot_image_typehints.py:56-56

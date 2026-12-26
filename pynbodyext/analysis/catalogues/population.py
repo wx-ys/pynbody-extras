@@ -10,11 +10,11 @@ from numpy.typing import ArrayLike
 from pynbody.array import SimArray
 
 from pynbodyext.calculate.study.table import SavedResultRef, StudyTable
-from pynbodyext.kernels.catalogue import _array, _levels, _number, _unit, _with_unit
+from pynbodyext.kernels.catalogue import _array, _column_number, _levels, _number, _unit, _with_unit
 from pynbodyext.kernels.catalogue_groups import _axis, _group_rows
 from pynbodyext.kernels.gas import temperature_cuts
 from pynbodyext.util._integers import as_integer
-from pynbodyext.util.arrays import increasing_edges as _boundaries, linear_percentiles
+from pynbodyext.util.arrays import array_unit_source, increasing_edges as _boundaries, linear_percentiles
 
 __all__ = [
     "ConditionalPercentiles",
@@ -125,8 +125,6 @@ def mass_function(
     >>> assert list(mf.counts) == [1, 2]
     >>> assert float(mf.density[1]) == 1.5
     """
-    if np.ma.is_masked(volume_mpc3):
-        raise ValueError("volume_mpc3 cannot be masked.")
     volume = _number(volume_mpc3, "Mpc^3", "volume_mpc3")
     if volume <= 0:
         raise ValueError("volume_mpc3 must be positive.")
@@ -250,7 +248,12 @@ def conditional_percentiles(
     >>> s = conditional_percentiles([1, 1, 2], [2.0, 4.0, float("nan")], [0, 2], percentiles=[50])
     >>> assert s.values[0, 0] == 3 and s.population[0] == 3 and s.counts[0] == 2
     """
-    bounds, axis = _axis(edges, _unit(x) or "1")
+    column = array_unit_source(x)
+    unit = _unit(column)
+    edge_unit = _unit(array_unit_source(edges))
+    if edge_unit is not None and unit is not None:
+        edges = _array(edges, "edges") * _column_number(edge_unit, column, "edges")
+    bounds, axis = _axis(edges, unit or "1")
     index, _ = axis.assign(_array(x, "x"))
     values = _array(y, "y")
     if index.shape != values.shape:
@@ -258,7 +261,7 @@ def conditional_percentiles(
     levels = _levels(percentiles)
     output, population, counts = _group_percentiles(index, axis.nbins, values, levels)
     return ConditionalPercentiles(
-        _with_unit(bounds, _unit(x)), levels, _with_unit(output, _unit(y)), population, counts
+        _with_unit(bounds, unit), levels, _with_unit(output, _unit(array_unit_source(y))), population, counts
     )
 
 

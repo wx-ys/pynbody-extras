@@ -54,6 +54,7 @@ def test_failure():
     raw = (tmp_path / "metrics.json").read_text(encoding="utf-8")
     assert "private_name" not in raw and "private_data" not in raw
     report = json.loads(raw)
+    assert report["tests"]["test_probe.py::test_failure"]["outcomes"]["call"] == "failed"
     counts = {"select": 1, "dml": 2, "create": 1, "begin_immediate": 1, "commit": 1}
     assert report["tests"]["test_probe.py::test_query"]["sqlite"] == counts
     assert report["tests"]["test_probe.py::test_failure"]["sqlite"] == {}

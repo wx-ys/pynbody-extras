@@ -10,6 +10,8 @@ import pytest
 
 sa = pytest.importorskip("sqlalchemy")
 
+from orm_helpers import fail_statement
+
 from pynbodyext import orm
 from pynbodyext.calculate import FilterBase, LogicalSnapshotIdentity, PropertyBase, RunOptions
 from pynbodyext.calculate.store import RecordRef
@@ -261,15 +263,9 @@ def test_registration_rejects_invalid_root_or_definition(validation_root, proble
 
 def test_selection_insert_rolls_back_view(env):
     _, repo, root, _ = env
-    def fail(conn, cursor, statement, parameters, context, executemany):
-        if statement.startswith("INSERT INTO pynbodyext_orm_selections"):
-            raise RuntimeError("injected selection insert")
-    sa.event.listen(repo.engine, "before_cursor_execute", fail)
-    try:
+    with fail_statement(repo.engine, "INSERT INTO pynbodyext_orm_selections", RuntimeError("injected selection insert")):
         with pytest.raises(RuntimeError, match="injected"):
             selection(env)
-    finally:
-        sa.event.remove(repo.engine, "before_cursor_execute", fail)
     assert row_counts(repo) == (1, 0, 0)
     assert selection(env).id
 
@@ -358,15 +354,9 @@ def test_preflight_rejects_metadata_and_locations_without_loading(env):
 def test_finalization_receipt_recovery_revalidates_selection(env):
     make, repo, root, _ = env
     chosen = selection(env)
-    def fail(conn, cursor, statement, parameters, context, executemany):
-        if statement.startswith("INSERT INTO pynbodyext_orm_result_links"):
-            raise RuntimeError("injected link failure")
-    sa.event.listen(repo.engine, "before_cursor_execute", fail)
-    try:
+    with fail_statement(repo.engine, "INSERT INTO pynbodyext_orm_result_links", RuntimeError("injected link failure")):
         with pytest.raises(orm.RunPersistenceError) as caught:
             repo.run_selection(ParamSum("mass"), chosen.id, store_name="results")
-    finally:
-        sa.event.remove(repo.engine, "before_cursor_execute", fail)
     err = caught.value
     pending = make().get_run(err.run_id)
     assert pending.status == "running" and pending.selection_id == chosen.id
@@ -512,15 +502,9 @@ def test_begin_failure_prevents_loading_and_selection(env):
     make, repo, _, _ = env
     chosen = selection(env)
     active = make(lambda uri: pytest.fail("begin failure must not load"))
-    def fail(conn, cursor, statement, parameters, context, executemany):
-        if statement.startswith("INSERT INTO pynbodyext_orm_runs"):
-            raise RuntimeError("begin unavailable")
-    sa.event.listen(active.engine, "before_cursor_execute", fail)
-    try:
+    with fail_statement(active.engine, "INSERT INTO pynbodyext_orm_runs", RuntimeError("begin unavailable")):
         with pytest.raises(RuntimeError, match="begin unavailable"):
             active.run_selection(ParamSum("mass"), chosen.id, store_name="results")
-    finally:
-        sa.event.remove(active.engine, "before_cursor_execute", fail)
     assert repo.runs() == []
 
 

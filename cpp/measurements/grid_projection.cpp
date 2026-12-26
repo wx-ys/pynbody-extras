@@ -1,4 +1,6 @@
+#include "measurements/column.hpp"
 #include "measurements/kernels.hpp"
+#include "measurements/sum.hpp"
 
 #include <pybind11/numpy.h>
 #include <pybind11/stl.h>
@@ -21,10 +23,6 @@ using Array = py::array_t<double, 0>;
 using Index = std::array<py::ssize_t, 3>;
 using Point = std::array<double, 3>;
 constexpr double missing = std::numeric_limits<double>::quiet_NaN();
-
-bool readable(const py::array& a) {
-    return a.attr("flags").attr("aligned").cast<bool>() && a.dtype().attr("isnative").cast<bool>();
-}
 
 // A conservative byte span includes gaps in a strided view. The adapter's
 // output vectors are always independent of every input, including the edges.
@@ -118,17 +116,6 @@ struct Axis {
     }
 };
 
-// Compensated sums keep long paths and small weighted residuals accurate.
-struct Sum {
-    double value = 0, correction = 0;
-    void add(double x) {
-        const double s = value + x;
-        correction += std::abs(value) >= std::abs(x) ? (value - s) + x : (x - s) + value;
-        value = s;
-    }
-    double total() const { return value + correction; }
-};
-
 struct Sample {
     double value, weight;
 };
@@ -163,20 +150,26 @@ struct Grid {
             if (!axes[k].crossings(start[i], end[i], periodic, cuts)) return false;
         }
         std::sort(cuts.begin(), cuts.end());
-        // Match np.diff on the original sorted sequence, including chains
-        // of nearly coincident cuts. Always retain the requested endpoint.
-        std::size_t kept = 1;
-        for (std::size_t i = 1; i < cuts.size(); ++i)
-            if (cuts[i] - cuts[i - 1] > 8 * std::numeric_limits<double>::epsilon())
-                cuts[kept++] = cuts[i];
-        cuts[kept - 1] = 1.0;
+        // Only identical crossings coincide. An arbitrarily thin cell
+        // can still carry finite, non-negligible mass.
+        const auto kept = static_cast<std::size_t>(std::unique(cuts.begin(), cuts.end()) - cuts.begin());
 
         for (std::size_t j = 1; j < kept; ++j) {
             const double mid = (cuts[j - 1] + cuts[j]) / 2;
             Index cell;
             for (int k = 0; k < 3; ++k) {
                 const auto i = order[k];
-                cell[k] = axes[k].locate(offset(start[i], mid, delta[i]), periodic);
+                double x = offset(start[i], mid, delta[i]);
+                // Half-open cells own their lower face. A rounded midpoint
+                // on the upper endpoint must stay on the interior side.
+                if (delta[i] != 0) {
+                    const double upper = delta[i] > 0 ? cuts[j] : cuts[j - 1];
+                    if (x == offset(start[i], upper, delta[i])) {
+                        const double lower = delta[i] > 0 ? cuts[j - 1] : cuts[j];
+                        x = std::nextafter(x, offset(start[i], lower, delta[i]));
+                    }
+                }
+                cell[k] = axes[k].locate(x, periodic);
             }
             if (cell[0] < 0 || cell[1] < 0 || cell[2] < 0) continue;
             visit(cell, (cuts[j] - cuts[j - 1]) * distance, mid, cuts[j - 1], cuts[j]);
@@ -478,7 +471,7 @@ std::optional<py::tuple> leaf_segments(
                     // along each axis, ordered by xyz bits as in LeafGrid.
                     for (int j = 4; j > 0; --j) {
                         const double l = cuts[j - 1], h = cuts[j];
-                        if (h - l <= 8 * std::numeric_limits<double>::epsilon()) continue;
+                        if (h <= l) continue;
                         const double t = (l + h) * 0.5;
                         int octant = 0;
                         for (int k = 0; k < 3; ++k)

@@ -61,7 +61,7 @@ def test_explicit_grid_without_tolerance_defaults_to_exact_union():
 def test_direction_and_tolerance(prefer, expected):
     data = align_results([1, 5], objects=[0, 0], coordinates=[1, 3], targets=[2], prefer=prefer, tolerance=1)
     assert data.values[0, 0] == expected
-    gap = align_results([1, 5], objects=[0, 0], coordinates=[1, 3], targets=[2], tolerance=0.99)
+    gap = align_results([1, 5], objects=[0, 0], coordinates=[1, 3], targets=[2], prefer=prefer, tolerance=0.99)
     assert gap.reasons[0][0] == "outside_tolerance"
     assert np.isnan(gap.values[0, 0])
 

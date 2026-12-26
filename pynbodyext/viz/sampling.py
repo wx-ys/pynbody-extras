@@ -7,16 +7,11 @@ from typing import Any
 import numpy as np
 from pynbody import units
 
+from pynbodyext.util._integers import as_integer
 from pynbodyext.util.arrays import lengths_in_kpc, scalar_in_units
 from pynbodyext.util.camera import Camera
 
 __all__ = ["SpatialIndex"]
-
-
-def _integer(value: Any, name: str, minimum: int) -> int:
-    if isinstance(value, bool) or not isinstance(value, (int, np.integer)) or value < minimum:
-        raise ValueError(f"{name} must be an integer of at least {minimum}.")
-    return int(value)
 
 
 def _fraction(fraction: float) -> float:
@@ -115,8 +110,8 @@ class SpatialIndex:
     def __init__(
         self, positions: Any, *, cells: int = 16, seed: int = 42, boxsize: Any = None, support: Any = 0.0
     ) -> None:
-        cells = _integer(cells, "cells", 1)
-        rng = np.random.default_rng(_integer(seed, "seed", 0))
+        cells = as_integer(cells, "cells", 1)
+        rng = np.random.default_rng(as_integer(seed, "seed", 0))
         xyz = lengths_in_kpc(positions).copy()
         if xyz.ndim != 2 or xyz.shape[1] != 3:
             raise ValueError("Supply an (N, 3) array of particle positions.")
@@ -263,6 +258,10 @@ class SpatialIndex:
         candidates = self._candidates(keep)
         delta = self._xyz[candidates] - point
         if self._box is not None:
-            delta -= np.floor(delta / self._box + 0.5) * self._box
+            # Both points already lie in the primary box. Resolve exact
+            # half-period ties to the negative side without rounding near ties.
+            half_box = self._box * 0.5
+            np.subtract(delta, self._box, out=delta, where=delta >= half_box)
+            np.add(delta, self._box, out=delta, where=delta < -half_box)
         inside = _visible(delta @ axes.T, half, self._reach[candidates])
         return self._select(keep, candidates, inside, fraction)

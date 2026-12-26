@@ -62,7 +62,7 @@ def test_csr_matches_independent_bins_with_extreme_weights_ties_and_strides(kern
         np.testing.assert_allclose(actual, expected, rtol=1e-14, atol=1e-15, equal_nan=True)
 
 
-def test_custom_median_does_not_inherit_builtin_fast_path(monkeypatch):
+def test_custom_median_does_not_inherit_builtin_fast_path(extension_registry, monkeypatch):
     class FirstSample(Median):
         example_name = "first_sample_native_probe"
 
@@ -77,7 +77,7 @@ def test_custom_median_does_not_inherit_builtin_fast_path(monkeypatch):
     np.testing.assert_array_equal(grid["mass.first_sample_native_probe"], [8])
 
 
-def test_transformed_dtype_keeps_scalar_conversion(monkeypatch):
+def test_transformed_dtype_keeps_scalar_conversion(extension_registry, monkeypatch):
     register_pipeline_transform("native_single_probe", lambda a: a.astype(np.float32))
     sim = pynbody.new(dm=2)
     sim["r"] = np.array([0.1, 0.2])
@@ -99,11 +99,18 @@ def test_signed_zero_and_exact_cancellation_match_numpy(monkeypatch, weighted):
         grid = calc(sim)
         return np.array([grid.stat("vz", q, weight="mass" if weighted else None) for q in ("p0", "p50", "p100")])
 
-    actual = percentiles()
+    expected = np.array([[0.0, 0.0, -1.0], [0.5, 0.0, 0.0], [1.0, 0.0, 1.0]])
+    if weighted:
+        # The shifted weighted curve returns the first and last sorted samples exactly.
+        expected[0, 0] = expected[-1, 1] = -0.0
+    if engines._native_percentile() is not None:
+        actual = percentiles()
+        np.testing.assert_array_equal(actual, expected)
+        np.testing.assert_array_equal(np.signbit(actual), np.signbit(expected))
     monkeypatch.setattr(engines, "_native_percentile", lambda: None)
-    reference = percentiles()
-    np.testing.assert_array_equal(actual, reference)
-    np.testing.assert_array_equal(np.signbit(actual), np.signbit(reference))
+    fallback = percentiles()
+    np.testing.assert_array_equal(fallback, expected)
+    np.testing.assert_array_equal(np.signbit(fallback), np.signbit(expected))
 
 
 @pytest.mark.parametrize("weighted", [False, True])
@@ -114,10 +121,13 @@ def test_optional_fallback_preserves_extreme_and_nonfinite_inputs(monkeypatch, w
     sim["mass"] = SimArray([2, 3, 1, 2, 3, 4, 1, np.inf], "Msol")
     calc = Bin1D("r", 0, 4, 4)
     with np.errstate(all="ignore"):
-        actual = calc(sim).stat("vz", "median", weight="mass" if weighted else None)
+        expected = [1.0, 2.0, 0.0, 4.0 if weighted else 5.0]
+        if engines._native_percentile() is not None:
+            actual = calc(sim).stat("vz", "median", weight="mass" if weighted else None)
+            np.testing.assert_array_equal(actual, expected)
         monkeypatch.setattr(engines, "_native_percentile", lambda: None)
-        reference = calc(sim).stat("vz", "median", weight="mass" if weighted else None)
-    np.testing.assert_array_equal(actual, reference)
+        fallback = calc(sim).stat("vz", "median", weight="mass" if weighted else None)
+        np.testing.assert_array_equal(fallback, expected)
 
 
 def test_native_bounds_are_checked(kernel):

@@ -10,9 +10,9 @@ import matplotlib
 import numpy as np
 import pytest
 
-from pynbodyext.plot.image import AdaptiveMap, ImageData, ImageOp, MapStyle, gaussian_smooth, median_filter
 from pynbodyext.imaging.image.psf import convolve_psf, gaussian_psf
 from pynbodyext.imaging.image.smooth import box_smooth, downsample, normalize
+from pynbodyext.plot.image import AdaptiveMap, ImageData, ImageOp, gaussian_smooth, median_filter
 
 
 def image(shape: tuple[int, int] = (8, 8), **kwargs: object) -> ImageData:
@@ -210,17 +210,6 @@ def test_image_op_renders_compact_parameters() -> None:
     op = ImageOp("gaussian_smooth", {"fwhm": 2.0, "mask": np.ones((3, 3), dtype=bool)})
 
     assert repr(op) == "gaussian_smooth(fwhm=2.0, mask=<array (3, 3)>)"
-
-
-def test_compose_and_masks_are_reachable_from_the_image() -> None:
-    first = image((4, 4))
-    second = first.with_data(np.ones((4, 4)))
-
-    masks = first.process.compose.masks(line_angle=0.0, width=0.0)
-    composed = first.process.compose(second, style=MapStyle(cmap="gray"), other_style=MapStyle(cmap="viridis"))
-
-    assert masks[0].shape == first.shape
-    assert composed.shape == (*first.shape, 4)
 
 
 def test_draw_is_the_one_call_that_always_works() -> None:

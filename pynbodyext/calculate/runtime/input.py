@@ -47,8 +47,7 @@ class _SelectedFamilyView(FamilySubSnap):
 class FilterResult:
     """Raw result of a filter calculation.
 
-    The filtered simulation view is derived lazily from source_sim and mask
-    so runtime cache entries do not keep a strong reference to a subsnap.
+    The first access builds a filtered view from source_sim and mask and keeps it for reuse.
 
     Examples
     --------

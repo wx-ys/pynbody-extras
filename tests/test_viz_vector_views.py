@@ -14,8 +14,8 @@ from pynbodyext.calculate.store import ValueCodec
 from pynbodyext.properties import LeafGrid, VoronoiMeasurement
 
 
-def camera(normal=(0, 0, 1)):
-    return viz.Camera((0, 0, 0), normal, 1, 2, (3, 2), north=(0, 1, 0))
+def camera(normal=(0, 0, 1), *, depth=2):
+    return viz.Camera((0, 0, 0), normal, 1, depth, (3, 2), north=(0, 1, 0))
 
 
 def velocity(cam):
@@ -146,9 +146,10 @@ def test_constant_leaf_fields_and_reconstructed_scalar_weight():
     obs = viz.scene(tree).observe(velocity(camera()).query("vel.los.mean"))
     np.testing.assert_allclose(obs.image("vel.los.mean").data, 3)
     gas = mesh().with_gradients(gradients={"rho": [[0, 0, 1], [0, 0, 1]]}, limit=False)
-    result = velocity(camera()).query("vel.los.mean@rho", "vel.los.std@rho").apply(gas)
-    np.testing.assert_allclose(result.image("vel.los.mean@rho").data, 5)
-    np.testing.assert_allclose(result.image("vel.los.std@rho").data, np.sqrt(12))
+    # Half-cell paths sample the gradients asymmetrically, integrating to 5/8 and 11/8.
+    result = velocity(camera(depth=1)).query("vel.los.mean@rho", "vel.los.std@rho").apply(gas)
+    np.testing.assert_allclose(result.image("vel.los.mean@rho").data, 4.5)
+    np.testing.assert_allclose(result.image("vel.los.std@rho").data, np.sqrt(13.75))
 
 
 def test_portable_vectors_and_unchanged_scalar_schema(tmp_path):
@@ -276,3 +277,20 @@ def test_arepo_example_matches_explicit_camera_projection(tmp_path):
     for name, expected in old.images.items():
         assert obs.image(name).units == expected.units
         np.testing.assert_allclose(obs.image(name).data, expected.data, rtol=2e-13, atol=2e-14)
+
+
+def test_arepo_view_is_invariant_to_physical_units(tmp_path):
+    from test_arepo import _write
+
+    from examples.viz_arepo import observe
+
+    path = tmp_path / "snap_198.hdf5"
+    _write(path)
+    out = observe(
+        path,
+        center=SimArray([0., 0., 0.], "pc"),
+        width=SimArray(1000., "pc"),
+        resolution=1,
+        bulk=SimArray([0., 0., 1000.], "m s^-1"),
+    )
+    np.testing.assert_allclose(out.image("velocity").data, 3.)

@@ -52,7 +52,7 @@ def test_gaussian_smooth_is_nan_aware() -> None:
     smoothed = gaussian_smooth(data, sigma=1.5)
 
     assert np.isnan(smoothed[4, 4])
-    np.testing.assert_allclose(smoothed[~np.isnan(smoothed)], 1.0, rtol=1e-9)
+    np.testing.assert_allclose(smoothed[np.isfinite(data)], 1.0, rtol=1e-9)
 
 
 def test_gaussian_smooth_leaves_non_finite_input_non_finite() -> None:

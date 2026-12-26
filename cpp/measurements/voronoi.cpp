@@ -1,4 +1,5 @@
 // Exact nearest-site bisector tracing, sharing the public SciPy spatial order.
+#include "measurements/column.hpp"
 #include "measurements/kernels.hpp"
 
 #include <pybind11/numpy.h>
@@ -26,10 +27,6 @@ using Array = py::array_t<double, 0>;
 using Point = std::array<double, 3>;
 constexpr double inf = std::numeric_limits<double>::infinity();
 constexpr double eps = std::numeric_limits<double>::epsilon();
-
-bool readable(const py::array& a) {
-    return a.attr("flags").attr("aligned").cast<bool>() && a.dtype().attr("isnative").cast<bool>();
-}
 
 Point operator-(const Point& a, const Point& b) {
     return {a[0] - b[0], a[1] - b[1], a[2] - b[2]};
@@ -99,6 +96,34 @@ struct Share {
     Index id;
     double weight;
 };
+
+struct SparseRows {
+    Indices offsets, ids;
+    Array values;
+};
+
+template<class Entry>
+SparseRows flatten(const std::vector<std::vector<Entry>>& rows, double Entry::*value) {
+    const auto n = static_cast<Index>(rows.size());
+    Indices offsets(n + 1);
+    auto offset = offsets.mutable_unchecked<1>();
+    offset(0) = 0;
+    for (Index i = 0; i < n; ++i) offset(i + 1) = offset(i) + static_cast<Index>(rows[i].size());
+    Indices ids(offset(n));
+    Array values(offset(n));
+    auto id = ids.mutable_unchecked<1>();
+    auto data = values.mutable_unchecked<1>();
+    {
+        py::gil_scoped_release release;
+        Index j = 0;
+        for (const auto& row : rows)
+            for (const auto& entry : row) {
+                id(j) = entry.id;
+                data(j++) = entry.*value;
+            }
+    }
+    return {offsets, ids, values};
+}
 
 // Keep the generator at the origin. Each incident face is an ordered
 // polygon, and the cell is convex even when its generator is on a wall.
@@ -841,24 +866,7 @@ public:
             }
             if (failure) std::rethrow_exception(failure);
         }
-        Indices offsets(n + 1);
-        auto offset = offsets.mutable_unchecked<1>();
-        offset(0) = 0;
-        for (Index i = 0; i < n; ++i) offset(i + 1) = offset(i) + static_cast<Index>(rows[i].size());
-        Indices ids(offset(n));
-        Array weights(offset(n));
-        auto id = ids.mutable_unchecked<1>();
-        auto weight = weights.mutable_unchecked<1>();
-        {
-            py::gil_scoped_release release;
-            Index j = 0;
-            for (const auto& row : rows) {
-                for (const auto& share : row) {
-                    id(j) = share.id;
-                    weight(j++) = share.weight;
-                }
-            }
-        }
+        auto [offsets, ids, weights] = flatten(rows, &Share::weight);
         return py::make_tuple(offsets, ids, weights);
     }
 
@@ -935,24 +943,7 @@ public:
             if (failure) std::rethrow_exception(failure);
         }
         if (replay) return std::nullopt;
-        Indices offsets(n + 1);
-        auto offset = offsets.mutable_unchecked<1>();
-        offset(0) = 0;
-        for (Index i = 0; i < n; ++i) offset(i + 1) = offset(i) + static_cast<Index>(hits[i].size());
-        Indices ids(offset(n));
-        Array lengths(offset(n));
-        auto out = ids.mutable_unchecked<1>();
-        auto path = lengths.mutable_unchecked<1>();
-        {
-            py::gil_scoped_release release;
-            Index j = 0;
-            for (const auto& row : hits) {
-                for (const auto& hit : row) {
-                    out(j) = hit.id;
-                    path(j++) = hit.length;
-                }
-            }
-        }
+        auto [offsets, ids, lengths] = flatten(hits, &Chord::length);
         return py::make_tuple(ids, lengths, offsets, distances);
     }
 };

@@ -17,8 +17,7 @@ from pynbodyext.calculate.bins._column_docs import Column, ColumnGroup, column_m
 from pynbodyext.calculate.bins._measurements import _bars, _dynamics
 from pynbodyext.calculate.bins._particle_inputs import particle_kernel
 from pynbodyext.calculate.bins.arrays import BinsArray
-from pynbodyext.calculate.bins.extensions import BinQuery, _request, derived
-from pynbodyext.calculate.bins.registries import DEFAULT_REGISTRY
+from pynbodyext.calculate.bins.extensions import BinQuery, _named_request as _query, derived
 from pynbodyext.calculate.bins.science import query_factory
 from pynbodyext.util._integers import check_integer
 
@@ -128,13 +127,6 @@ _MODES = range(1, 7)
 _COLUMNS = {"A": "amplitude", "phase": "phase", "angle": "angle", "pattern_speed": "pattern_speed"}
 _AUXILIARY = tuple(name for name in FourierQueries.__annotations__ if name not in _COLUMNS.values())
 _ROTATION = tuple(RotationQueries.__annotations__)
-
-
-def _query(name: str, **params: Any) -> BinQuery[BinsArray]:
-    spec = DEFAULT_REGISTRY.definition(name)
-    if spec is None or not spec.parameterized:
-        raise ValueError(f"Missing radial query definition for {name!r}.")
-    return _request(spec, params)
 
 
 @query_factory

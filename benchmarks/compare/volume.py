@@ -1,6 +1,5 @@
 """Compare AGORA volume projections and renders with five optional kernels on and off."""
 
-import os
 from argparse import ArgumentParser
 from pathlib import Path
 from statistics import median
@@ -124,12 +123,8 @@ def main() -> None:
     if not args.snapshot.is_file():
         parser.error("Prepare AGORA with make test-data or supply --snapshot PATH")
 
-    os.environ["OMP_NUM_THREADS"] = str(args.threads)
-    os.environ["OMP_DYNAMIC"] = "FALSE"
-    for key in ("OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "BLIS_NUM_THREADS"):
-        os.environ[key] = "1"
     required = (*KERNELS, "volume_composite", "VoronoiIndex")
-    load_source(Path.cwd(), required)
+    load_source(Path.cwd(), required, threads=args.threads)
     from pynbodyext.imaging.volume import transfer
 
     if any(transfer._volume_kernel(key) is None for key in required):

@@ -150,7 +150,7 @@ class _ParamField(Field, InfoView):
 
 def _make_param_field(spec: ParamSpec, default: Any, *, init: bool, kw_only: bool) -> _ParamField:
     """Build a :class:`_ParamField` with the given spec/default (mirrors ``field()``)."""
-    kwargs: dict[str, Any] = {"metadata": _merge_metadata(spec), "init": init, "kw_only": kw_only}
+    kwargs: dict[str, Any] = {"metadata": {_PARAM_METADATA_KEY: spec}, "init": init, "kw_only": kw_only}
     if default is not MISSING:
         kwargs["default"] = default
     base = field(**kwargs)
@@ -290,10 +290,9 @@ def capture_init_values(instance: Any) -> None:
     read this snapshot, so ``ShiftPosTo()`` and ``ShiftPosTo("ssc")`` both count
     as all-default.
     """
-    try:
-        instance.__dict__[INIT_VALUES_ATTR] = dict(instance.__dict__)
-    except (AttributeError, TypeError):  # pragma: no cover - slots-based subclass
-        pass
+    instance.__dict__[INIT_VALUES_ATTR] = {
+        item.name: getattr(instance, item.name) for item in fields(instance) if item.init
+    }
 
 
 def captured_init_value(instance: Any, name: str) -> tuple[bool, Any]:
@@ -443,10 +442,6 @@ class ParamView:
     def get(self, name: str, default: Any = None) -> Any:
         """Return the resolved parameter value or the supplied default if the name is absent."""
         return self.data.get(name, default)
-
-
-def _merge_metadata(spec: ParamSpec) -> dict[str, Any]:
-    return {_PARAM_METADATA_KEY: spec}
 
 
 def _raw_annotations(cls: type[Any]) -> dict[str, Any]:

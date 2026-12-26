@@ -633,6 +633,8 @@ class Bin1D(_BinNodeBase[Field1D]):
     units: Any | None = Param.static(default=None, kw_only=True)
 
     def __post_init__(self) -> None:
+        if self.out_of_range != "drop":
+            raise ValueError("The only supported out_of_range policy is 'drop'.")
         for name in ("edges", "lows", "highs", "vmin", "vmax"):
             raw = getattr(self, name)
             value = _boundary_values(raw, name)
@@ -653,12 +655,9 @@ class Bin1D(_BinNodeBase[Field1D]):
         """Access profile planning operations on this single-axis bin recipe."""
         return _fields.grid_profile_plan_type()(self)
 
-    def _as_binnd(self) -> BinND[Field1D]:
-        return BinND((self,))
-
     def execute(self, ctx: ExecutionContext, input: NodeInput) -> BinNDResult:
         """Evaluate this axis through the multidimensional bin executor."""
-        return self._as_binnd().execute(ctx, input)
+        return BinND((self,)).execute(ctx, input)
 
 
 @CalculatorBase.dataclass

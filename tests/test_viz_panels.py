@@ -10,18 +10,13 @@ import pytest
 from matplotlib.backend_bases import MouseEvent
 from matplotlib.collections import QuadMesh
 from matplotlib.colors import LogNorm
+from plot_helpers import close_figures as close_figures
 from pynbody.array import SimArray
 
 from pynbodyext import viz
 from pynbodyext.viz import panels
 
-
-@pytest.fixture(autouse=True)
-def close_plots():
-    before = set(plt.get_fignums())
-    yield
-    for f in set(plt.get_fignums()) - before:
-        plt.close(f)
+pytestmark = pytest.mark.usefixtures("close_figures")
 
 
 def observation():

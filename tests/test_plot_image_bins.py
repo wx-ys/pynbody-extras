@@ -11,31 +11,14 @@ from unittest.mock import patch
 
 import matplotlib
 import numpy as np
-import pynbody
 import pytest
 from matplotlib.collections import QuadMesh
 from matplotlib.image import AxesImage
+from plot_helpers import make_bins, make_sim
 
 from pynbodyext.calculate import Bin1D
 from pynbodyext.calculate.bins.arrays import BinsArray
 from pynbodyext.plot.image import ImageData
-
-
-def make_sim(n: int = 400) -> pynbody.SimSnap:
-    rng = np.random.default_rng(2)
-    sim = pynbody.new(dm=n)
-    sim["r"] = rng.uniform(1.0, 50.0, n)
-    sim["K"] = rng.uniform(0.0, 5000.0, n)
-    sim["mass"] = rng.uniform(0.5, 2.0, n)
-    return sim
-
-
-def make_bins(sim: pynbody.SimSnap, *, x_nbins: int = 4, y_nbins: int = 7, x_mode: str = "linear"):
-    """A 2-D binning whose two axes deliberately differ in bin count and units."""
-    x_axis = Bin1D("r", vmin=1.0, vmax=50.0, nbins=x_nbins, alias="X", mode=x_mode, units="kpc")
-    y_axis = Bin1D("K", vmin=0.0, vmax=5000.0, nbins=y_nbins, alias="Y", units="K")
-    return (x_axis @ y_axis)(sim)
-
 
 # ---------------------------------------------------------------------------
 # orientation
@@ -70,7 +53,6 @@ def test_from_bins_keeps_values_on_the_right_pixels() -> None:
     assert image.shape == (1, 2)
     counts = np.asarray(bins["count"].grid)
     np.testing.assert_allclose(image.data, counts.T)
-    assert image.data.shape == (1, 2)
 
 
 def test_from_bins_marks_non_uniform_bins() -> None:
@@ -245,7 +227,6 @@ def test_with_data_hints_at_a_transposed_grid() -> None:
 
 
 def test_masks_can_be_taken_from_an_image() -> None:
-    pytest.importorskip("powerbin")
     bins = make_bins(make_sim())
     velocity = ImageData.from_bins(bins, "vz.mean")
     mask = ImageData.from_bins(bins, "mass.sum").data > 0.0  # already image-oriented
@@ -365,7 +346,10 @@ def test_binnd_imshow_keeps_the_aspect_and_figsize_options() -> None:
         plt.close(fig)
 
     artist = bins.imshow("mass.sum", figsize=(3.0, 3.0))
-    plt.close(artist.figure)
+    try:
+        np.testing.assert_allclose(artist.figure.get_size_inches(), (3.0, 3.0))
+    finally:
+        plt.close(artist.figure)
 
 
 def test_binnd_imshow_switches_to_pcolormesh_for_uneven_bins() -> None:

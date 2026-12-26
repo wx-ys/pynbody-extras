@@ -1,17 +1,10 @@
-"""Tests for the SQLAlchemy-backed result store (the tangos-like relational adapter).
-
-The adapter implements the same four primitives (``_put``, ``_get_by_key``,
-``_delete``, ``_list``) as the in-memory reference, so the guaranteed behaviours
-— round-trip on the structured signature, persistence across engine reopen,
-delete, and simulation-filtered listing — must hold identically.
-"""
+"""SQL store round trips, current pointers, history and persistence across engine reopen."""
 
 from __future__ import annotations
 
 import numpy as np
-import pynbody
 import pytest
-from calculate_helpers import MassSum
+from calculate_helpers import MassSum, make_sim
 
 pytest.importorskip("sqlalchemy")
 
@@ -20,23 +13,19 @@ from pynbodyext.calculate.result.signature import calculator_to_signature
 from pynbodyext.calculate.store import ValueCodec
 
 
-def make_sim() -> pynbody.SimSnap:
-    sim = pynbody.new(6)
-    sim["mass"] = np.arange(6.0)
-    sim["r"] = np.arange(6.0)
-    return sim
+def path_identity(sim) -> tuple:
+    return ("sim", "snapshot_103", "halo_0")
 
 
 def make_result():
     calc = Pipeline({"m": MassSum()}, name="p")
-    sim = make_sim()
-    return calc, sim, calc.run(sim)
+    return calc, calc.run(make_sim())
 
 
 def test_sql_store_roundtrips_result():
     from pynbodyext.sql import SQLAlchemyResultStore
 
-    calc, sim, result = make_result()
+    calc, result = make_result()
     structured = calculator_to_signature(calc)
     store = SQLAlchemyResultStore("sqlite:///:memory:", codec=ValueCodec())
 
@@ -53,10 +42,9 @@ def test_sql_store_roundtrips_result():
 
 
 def test_sql_store_persists_across_engine_reopen(tmp_path):
-    """A result survives closing the engine and reopening the same database file."""
     from pynbodyext.sql import SQLAlchemyResultStore
 
-    calc, sim, result = make_result()
+    calc, result = make_result()
     structured = calculator_to_signature(calc)
     db = tmp_path / "results.sqlite"
 
@@ -72,7 +60,7 @@ def test_sql_store_persists_across_engine_reopen(tmp_path):
 def test_sql_store_delete():
     from pynbodyext.sql import SQLAlchemyResultStore
 
-    calc, sim, result = make_result()
+    calc, result = make_result()
     structured = calculator_to_signature(calc)
     store = SQLAlchemyResultStore("sqlite:///:memory:", codec=ValueCodec())
 
@@ -83,17 +71,9 @@ def test_sql_store_delete():
 
 
 def test_engine_run_persists_to_sql_store_and_reloads(tmp_path):
-    """Full flow: run through the engine, persist to SQLite, reload in a new process.
-
-    This is the tangos-like end-to-end path — the calculator runs, the result is
-    stored keyed on the pluggable sim identity + content-addressed signature, and
-    a fresh engine reading the same database file reconstructs it.
-    """
     from pynbodyext.calculate.runtime.engine import EvalEngine
     from pynbodyext.sql import SQLAlchemyResultStore
 
-    def path_identity(sim) -> tuple:
-        return ("sim", "snapshot_103", "halo_0")
 
     db = tmp_path / "results.sqlite"
     engine = EvalEngine(sim_identity=path_identity)
@@ -120,8 +100,6 @@ def test_sql_store_load_reconstructs_calculator_from_text(tmp_path):
     """
     from pynbodyext.sql import SQLAlchemyResultStore
 
-    def path_identity(sim) -> tuple:
-        return ("sim", "snapshot_103", "halo_0")
 
     db = tmp_path / "results.sqlite"
     store = SQLAlchemyResultStore(f"sqlite:///{db}", codec=ValueCodec())
@@ -147,7 +125,7 @@ def test_sql_store_load_reconstructs_calculator_from_text(tmp_path):
 def test_sql_store_lists_by_sim():
     from pynbodyext.sql import SQLAlchemyResultStore
 
-    calc, sim, result = make_result()
+    calc, result = make_result()
     structured = calculator_to_signature(calc)
     store = SQLAlchemyResultStore("sqlite:///:memory:", codec=ValueCodec())
 
@@ -207,7 +185,7 @@ def test_object_arrays_survive_sqlite_reopen(tmp_path, shape):
 
     from pynbodyext.sql import SQLAlchemyResultStore
 
-    calc, sim, result = make_result()
+    calc, result = make_result()
     value = np.empty(shape, dtype=object)
     for index in range(value.size):
         value.flat[index] = {"nested": (index, [1, 2])}
@@ -242,7 +220,7 @@ def test_structured_arrays_survive_sqlite_reopen(tmp_path, dtype, shape):
 
     from pynbodyext.sql import SQLAlchemyResultStore
 
-    calc, sim, result = make_result()
+    calc, result = make_result()
     value = SimArray(np.ones(shape, dtype=dtype), units="Msol")
     result.value = value
     url = f"sqlite:///{tmp_path / 'structured.sqlite'}"
@@ -261,7 +239,7 @@ def test_structured_arrays_survive_sqlite_reopen(tmp_path, dtype, shape):
 def test_object_bearing_structured_array_is_rejected_before_any_sql_commit(tmp_path):
     from pynbodyext.sql import SQLAlchemyResultStore
 
-    calc, sim, result = make_result()
+    calc, result = make_result()
     result.value = np.zeros(1, dtype=[("unsafe", object)])
     url = f"sqlite:///{tmp_path / 'rejected.sqlite'}"
     store = SQLAlchemyResultStore(url)

@@ -11,11 +11,10 @@ from pynbodyext.calculate.bins._particle_inputs import particle_inputs
 from pynbodyext.calculate.bins.axes import BinAxis
 from pynbodyext.calculate.bins.result import BinNDResult
 from pynbodyext.calculate.nodes._sequences import _resolve_sequence, freeze_axis
-from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
-from pynbodyext.extensions.properties._axes import stellar_axis
+from pynbodyext.extensions.properties._axes import _same_frame, stellar_axis
 from pynbodyext.kernels.formation import _recent
 from pynbodyext.util._particle_fields import _ratio, check_field_names as _check_names, gas_scalar
 from pynbodyext.util._stellar_inputs import _population
@@ -317,8 +316,7 @@ class StarFormationLaw(PropertyBase[dict[str, Any]]):
         _check_names(self.mass_field, self.time_field)
         if self.gas_sfr_field is not None:
             _check_names(self.gas_sfr_field)
-        if isinstance(self.bins, CalculatorBase) and self.bins.scope.transforms:
-            raise ValueError("Apply transforms to StarFormationLaw or its Pipeline instead of bins.")
+        _same_frame(self.bins, "StarFormationLaw")
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
         """Measure gas and star formation rate surface densities and depletion times on a common grid."""

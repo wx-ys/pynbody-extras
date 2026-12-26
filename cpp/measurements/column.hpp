@@ -4,6 +4,14 @@
 
 namespace measurements {
 
+inline bool readable(const pybind11::array& a) {
+    return a.attr("flags").attr("aligned").cast<bool>() && a.dtype().attr("isnative").cast<bool>();
+}
+
+inline void check_vector(const pybind11::array& a, const char* message = "Expected an aligned, native-endian vector") {
+    if (a.ndim() != 1 || !readable(a)) throw pybind11::value_error(message);
+}
+
 // Keep the Python owners alive for the duration of the call. Both component
 // views and scalar columns may be reversed, broadcast or non-contiguous.
 struct Column {
@@ -16,7 +24,7 @@ struct Column {
         : data(static_cast<const char*>(a.data())), row_stride(0), col_stride(0),
           width(1), single(pybind11::array_t<float, 0>::check_(a)) {
         if ((a.ndim() != 1 && (scalar || a.ndim() != 2)) || a.shape(0) != rows ||
-            !a.attr("flags").attr("aligned").cast<bool>() || !a.dtype().attr("isnative").cast<bool>() ||
+            !readable(a) ||
             !(single || pybind11::array_t<double, 0>::check_(a)))
             throw pybind11::value_error("Expected aligned real columns with matching row counts");
         row_stride = a.strides(0);

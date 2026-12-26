@@ -204,8 +204,8 @@ class ParticleTrajectories:
             raise ValueError("max_snapshot_gap must be a positive integer or None.")
 
         snaps = self.snapshots
-        distance_kpc = np.hypot.reduce(np.asarray(self.position), axis=-1) * self.position.units.ratio("kpc")
-        inside = distance_kpc < radii[:, None]
+        distance = np.hypot.reduce(np.asarray(self.position), axis=-1)
+        inside = distance < SimArray(radii, "kpc").in_units(self.position.units).view(np.ndarray)[:, None]
         events = []
         for row, particle_id in enumerate(self.ids):
             start = None
@@ -339,7 +339,7 @@ def particle_trajectories(
         ):
             raise ValueError(f"Inconsistent ParticleSample IDs or fields at snapshot {snap}.")
         mask = np.asarray(frame["present"])
-        if mask.shape != (len(ids),) or mask.dtype.kind != "b":
+        if np.ma.is_masked(frame["present"]) or mask.shape != (len(ids),) or mask.dtype.kind != "b":
             raise ValueError(f"Invalid particle presence mask at snapshot {snap}.")
         present[i] = mask
         pairs = [(position, frame["position"]), (velocity, frame["velocity"])]

@@ -16,9 +16,7 @@ if TYPE_CHECKING:
     from pynbodyext.imaging.volume import RenderResult
 
 
-def named_color(name: str) -> tuple[float, float, float]:
-    """Resolve a Matplotlib colour name as an RGB triple."""
-    return to_rgb(name)
+named_color = to_rgb
 
 
 def draw_frame(

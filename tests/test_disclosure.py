@@ -40,7 +40,6 @@ def test_member_search_respects_receiver_in_selected_branch():
     members = paths(disclose(owner))[0]
     for branch in (owner, members):
         assert disclose(branch, query="DehnenBar.run")["total"] == 0
-    for branch in (owner, members):
         assert disclose(branch, query="FourierModes.run")["total"] == 1
 
 
@@ -150,3 +149,12 @@ def test_packaged_catalog_matches_sources_and_every_node_is_reachable():
         pending.extend(node.get("children", ()))
         pending.extend(node.get("references", ()))
     assert visited == set(catalog["nodes"])
+
+
+def test_tool_method_lookup_preserves_receiver_and_searches_api_aliases():
+    receiver = "pynbodyext.properties.FourierModes"
+    assert receiver + ".run" in disclose("calculator/FourierModes", role="method", compact=True)
+
+
+def test_public_api_alias_is_searchable():
+    assert disclose("api", query="pynbodyext.calculate.bins.Bin1D")["total"] >= 1

@@ -1,16 +1,8 @@
 """Dynamic parameter resolution for calculator-valued arguments.
 
 This module implements runtime resolution for dynamic constructor arguments.
-It allows one parameter field to accept literals, callables, calculators, and
-nested containers with consistent dependency and signature behavior.
-
-Why This Exists
----------------
-Without dynamic parameter support, each calculator would need custom logic to
-differentiate static inputs from runtime-dependent inputs.
-
-With this module, calculator authors can declare dynamic fields and rely on a
-shared resolver pipeline.
+Resolution evaluates a top-level callable or calculator. Containers pass
+through as values. Dependency discovery and signing inspect their contents.
 
 What Can Be Dynamic
 -------------------
@@ -19,7 +11,7 @@ A dynamic value may be:
 - a plain literal (for example ``10.0``)
 - a callable resolved against the active simulation
 - another calculator whose public value is needed first
-- a nested mapping or sequence containing any of the above
+- a mapping or sequence passed through with its nested values intact
 
 Authoring Surface
 -----------------
@@ -39,19 +31,6 @@ The most important helpers for framework-level code are:
 - :func:`resolve_dynamic_value` for one-value resolution in runtime/standalone
   contexts
 
-Debugging Orientation
----------------------
-This module is the first place to inspect when:
-
-- calculator-valued constructor arguments do not resolve as expected
-- dynamic values are not contributing to signatures correctly
-- nested container inputs lose dependency tracking
-
-Notes
------
-Dynamic parameter identity and dependency propagation must remain stable for
-cache correctness. If dynamic signatures are unstable, repeated runs may
-recompute unexpectedly.
 """
 
 from __future__ import annotations
@@ -188,17 +167,10 @@ def dynamic_value_dependencies(value: Any) -> list[CalculatorBase[Any, Any]]:
     """
     if isinstance(value, CalculatorNode):
         return [cast("CalculatorBase[Any, Any]", value)]
-    if isinstance(value, Mapping):
-        deps: list[CalculatorBase[Any, Any]] = []
-        for item in value.values():
-            deps.extend(dynamic_value_dependencies(item))
-        return deps
-    if isinstance(value, (tuple, list)):
-        deps = []
-        for item in value:
-            deps.extend(dynamic_value_dependencies(item))
-        return deps
-    return []
+    if not isinstance(value, (Mapping, tuple, list)):
+        return []
+    items = value.values() if isinstance(value, Mapping) else value
+    return [node for item in items for node in dynamic_value_dependencies(item)]
 
 
 class ValueResolver(Protocol):
@@ -264,7 +236,8 @@ class RuntimeValueResolver:
     >>> calc = ParamSum("mass")
     >>> from pynbodyext.calculate import EvalEngine, ExecutionContext, NodeInput, RunOptions
     >>> from pynbodyext.calculate.params import RuntimeValueResolver
-    >>> ctx = ExecutionContext(sim, ("session", id(sim)), "demo", RunOptions(), EvalEngine())
+    >>> engine = EvalEngine()
+    >>> ctx = ExecutionContext(sim, engine.make_sim_signature(sim), "demo", RunOptions(), engine)
     >>> resolver = RuntimeValueResolver(ctx, NodeInput(sim, sim))
     >>> assert float(resolver.calculator_value(calc)) == 6
     """

@@ -56,19 +56,19 @@ def build_scene(
     return volume, camera, float(mass[inside].sum())
 
 
-def velocity_transfer(tau10: float) -> TransferFunction:
+def velocity_transfer(tau10: float, *, velocity="vlos", density="density") -> TransferFunction:
     """Set the illustrative optical depth at a column of 10 solar masses per pc²."""
     transfer = TransferFunction()
     for center, color in WINDOWS:
         transfer = transfer.gaussian(
-            "vlos",
+            velocity,
             center=f"{center} km s^-1",
             sigma="82 km s^-1",
             color=color,
-            weight_field="density",
+            weight_field=density,
             reference=REFERENCE,
         )
-    return transfer.opacity("density", reference=REFERENCE, strength=tau10)
+    return transfer.opacity(density, reference=REFERENCE, strength=tau10)
 
 
 def draw_example(column: ImageData, frame: RenderResult, output: Path, *, inclination: float, tau10: float) -> None:

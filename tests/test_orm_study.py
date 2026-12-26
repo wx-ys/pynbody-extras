@@ -13,6 +13,8 @@ import pytest
 
 sa = pytest.importorskip("sqlalchemy")
 
+from orm_helpers import fail_statement
+
 from pynbodyext import orm
 from pynbodyext.calculate import LogicalSnapshotIdentity, PropertyBase
 from pynbodyext.calculate import LambdaProperty
@@ -21,11 +23,6 @@ from pynbodyext.calculate.store import InMemoryResultStore, RecordRef
 from pynbodyext.sql import SQLAlchemyResultStore
 from pynbodyext.calculate.store.codec import ValueCodec
 from pynbodyext.properties import ParamSum
-
-
-def api():
-    from pynbodyext.orm import StudyCell, StudyReport, StudyPersistenceError, run_study
-    return SimpleNamespace(Cell=StudyCell, Report=StudyReport, Persistence=StudyPersistenceError, run=run_study)
 
 
 @pytest.fixture
@@ -63,7 +60,7 @@ def _study_env(tmp_path, metadata_url, store, payload_url=None):
 
 
 def run(env, calculators=None, **kwargs):
-    return api().run(env.repo, [item.id for item in env.inputs],
+    return orm.run_study(env.repo, [item.id for item in env.inputs],
                      calculators if calculators is not None else {"mass": ParamSum("mass"), "x": ParamSum("x")},
                      "results", **kwargs)
 
@@ -116,7 +113,7 @@ def test_repeat_refresh_report_reopen_and_current_invalidation_preserve_history(
     store = SQLAlchemyResultStore(env.payload_url)
     repo = orm.AnalysisRepository(env.metadata_url, stores={"results": store})
     try:
-        loaded = api().Report.load(path)
+        loaded = orm.StudyReport.load(path)
         for old, new in zip(loaded.cells, fresh.cells):
             assert store.delete(new.ref)
             assert float(store.fetch(old.ref).value) == float(old.value)
@@ -128,9 +125,16 @@ def test_repeat_refresh_report_reopen_and_current_invalidation_preserve_history(
         store.engine.dispose()
 
 
-def test_alias_labels_are_distinct_runs_and_configured_live_options_survive(env):
+def test_alias_labels_are_distinct_runs_and_configured_live_options_survive(env, monkeypatch):
+    run_input = env.repo.run_input
+    seen = []
+    def traced(calculator,*args,**kwargs):
+        seen.append(calculator.default_options.cache)
+        return run_input(calculator,*args,**kwargs)
+    monkeypatch.setattr(env.repo,"run_input",traced)
     calc = ParamSum("mass").options(cache=False)
     report = run(env, {"one": calc, "two": calc})
+    assert seen == [False]*4
     assert len(report.cells) == 4
     assert report.columns[0][1] == report.columns[1][1]
     assert len({cell.run_id for cell in report.cells}) == 4
@@ -195,7 +199,7 @@ def test_full_list_invalid_late_input_has_no_side_effects(preflight_env, problem
             else:
                 row.parent_id = ids[0]
     with pytest.raises((ValueError, KeyError, TypeError)):
-        api().run(env.repo, ids, {"mass": ParamSum("mass")}, "results")
+        orm.run_study(env.repo, ids, {"mass": ParamSum("mass")}, "results")
     assert_no_work(env)
 
 
@@ -264,7 +268,7 @@ def test_binding_and_location_preflight_rejects_entire_job_list(preflight_env, p
     else:
         options[problem] = 1 if problem == "reuse" else "ignore"
     with pytest.raises((ValueError, TypeError, KeyError)):
-        api().run(env.repo, [i.id for i in env.inputs], {"mass": ParamSum("mass")}, store_name, **options)
+        orm.run_study(env.repo, [i.id for i in env.inputs], {"mass": ParamSum("mass")}, store_name, **options)
     assert_no_work(env)
 
 
@@ -280,7 +284,7 @@ def test_empty_axes_are_valid_readonly_reports(preflight_env, empty):
     env = preflight_env
     ids = [] if empty in ("inputs", "both") else [i.id for i in env.inputs]
     calculators = {} if empty in ("calculators", "both") else {"mass": ParamSum("mass")}
-    report = api().run(env.repo, ids, calculators, "results")
+    report = orm.run_study(env.repo, ids, calculators, "results")
     assert report.cells == () and report.input_ids == tuple(ids)
     assert_no_work(env)
 
@@ -333,7 +337,7 @@ def test_metadata_finalization_halts_with_exact_receipt_partial_report_and_manua
                 raise cause
     sa.event.listen(env.repo.engine, "before_cursor_execute", block_link)
     try:
-        with pytest.raises(api().Persistence) as caught:
+        with pytest.raises(orm.StudyPersistenceError) as caught:
             run(env, errors=policy)
     finally:
         sa.event.remove(env.repo.engine, "before_cursor_execute", block_link)
@@ -350,13 +354,13 @@ def test_metadata_finalization_halts_with_exact_receipt_partial_report_and_manua
     assert pending.status == "running" and pending.result_link is None
     assert float(env.store.fetch(error.result_ref).value) == 1
     assert len(env.store.list_refs()) == 2
-    checkpoint = api().Report.from_json(error.report.to_json())
+    checkpoint = orm.StudyReport.from_json(error.report.to_json())
     with pytest.raises(KeyError):
         checkpoint.cell(error.input_id, error.label)
     # Only caller code attaches the saved receipt after removing the failure.
     assert env.repo.finish_run(error.run_id, error.result_ref).status == "succeeded"
     assert env.repo.audit() == []
-    resumed = api().run(env.repo, [env.inputs[0].id], {"mass": ParamSum("mass"), "x": ParamSum("x")}, "results")
+    resumed = orm.run_study(env.repo, [env.inputs[0].id], {"mass": ParamSum("mass"), "x": ParamSum("x")}, "results")
     assert len(env.repo.runs()) == 4 and len(checkpoint.cells) == 1
     assert resumed.cells[0].run_id != checkpoint.cells[0].run_id
     assert resumed.cells[0].ref == checkpoint.cells[0].ref
@@ -365,15 +369,9 @@ def test_metadata_finalization_halts_with_exact_receipt_partial_report_and_manua
 
 def test_fail_run_persistence_error_stops_even_without_saved_payload(env):
     cause = RuntimeError("failure metadata unavailable")
-    def block_update(conn, cursor, statement, parameters, context, executemany):
-        if statement.startswith("UPDATE pynbodyext_orm_runs"):
-            raise cause
-    sa.event.listen(env.repo.engine, "before_cursor_execute", block_update)
-    try:
-        with pytest.raises(api().Persistence) as caught:
+    with fail_statement(env.repo.engine, "UPDATE pynbodyext_orm_runs", cause):
+        with pytest.raises(orm.StudyPersistenceError) as caught:
             run(env, {"bad": ParamSum("absent"), "later": ParamSum("mass")}, errors="record")
-    finally:
-        sa.event.remove(env.repo.engine, "before_cursor_execute", block_update)
     error = caught.value
     assert error.receipt.__cause__ is cause
     assert error.result_ref is error.result is None
@@ -383,28 +381,21 @@ def test_fail_run_persistence_error_stops_even_without_saved_payload(env):
 
 def test_raw_begin_metadata_failure_never_continues_in_record_mode(env):
     cause = RuntimeError("begin unavailable")
-    def block_begin(conn, cursor, statement, parameters, context, executemany):
-        if statement.startswith("INSERT INTO pynbodyext_orm_runs"):
-            raise cause
-    sa.event.listen(env.repo.engine, "before_cursor_execute", block_begin)
-    try:
+    with fail_statement(env.repo.engine, "INSERT INTO pynbodyext_orm_runs", cause):
         with pytest.raises(RuntimeError, match="begin unavailable") as caught:
             run(env, errors="record")
-    finally:
-        sa.event.remove(env.repo.engine, "before_cursor_execute", block_begin)
     assert caught.value is cause
     assert env.calls == [] and env.repo.runs() == []
 
 
 def portable_report():
-    a = api()
     identities = tuple(("sim", value) for value in (1, True, 1.0, "1"))
     key = "a" * 64
-    cells = tuple(a.Cell(i + 1, "mass", f"run-{i}", "succeeded",
+    cells = tuple(orm.StudyCell(i + 1, "mass", f"run-{i}", "succeeded",
                          pynbody.array.SimArray([i, i + 1], "kpc"), RecordRef(identity, key, version_id=f"version-{i}"))
                   for i, identity in enumerate(identities))
-    failure = a.Cell(1, "bad", "failed-run", "failed", errors=(ErrorInfo("ValueError", "bad input", "compute", "trace"),))
-    return a.Report("results", (1, 2, 3, 4), identities, (("mass", key), ("bad", "b" * 64)), cells + (failure,))
+    failure = orm.StudyCell(1, "bad", "failed-run", "failed", errors=(ErrorInfo("ValueError", "bad input", "compute", "trace"),))
+    return orm.StudyReport("results", (1, 2, 3, 4), identities, (("mass", key), ("bad", "b" * 64)), cells + (failure,))
 
 
 def test_report_json_units_errors_typed_refs_and_load_is_readonly(tmp_path, monkeypatch):
@@ -417,7 +408,7 @@ def test_report_json_units_errors_typed_refs_and_load_is_readonly(tmp_path, monk
     monkeypatch.setattr(SQLAlchemyResultStore, "fetch", blocked)
     monkeypatch.setattr(orm.AnalysisRepository, "load_input", blocked)
     monkeypatch.setattr(ParamSum, "from_signature_payload", blocked, raising=False)
-    restored = api().Report.load(path)
+    restored = orm.StudyReport.load(path)
     assert [type(identity[1]) for identity in restored.identities] == [int, bool, float, str]
     assert [cell.ref for cell in restored.cells] == [cell.ref for cell in report.cells]
     for cell in restored.cells[:4]:
@@ -425,7 +416,7 @@ def test_report_json_units_errors_typed_refs_and_load_is_readonly(tmp_path, monk
         assert str(cell.value.units) == "kpc"
     error = restored.cell(1, "bad").errors[0]
     assert (error.error_type, error.message, error.phase, error.traceback_text) == ("ValueError", "bad input", "compute", "trace")
-    assert restored.to_dict() == api().Report.from_json(restored.to_json()).to_dict()
+    assert restored.to_dict() == orm.StudyReport.from_json(restored.to_json()).to_dict()
 
 
 @pytest.mark.parametrize("problem", ["schema", "unknown", "missing", "duplicateinput", "boolinput", "floatinput",
@@ -492,14 +483,15 @@ def test_malformed_report_rejected_instead_of_silently_changing_cells(problem):
     else:
         cell["extra"] = True
     with pytest.raises((ValueError, TypeError)):
-        api().Report.from_dict(data)
+        orm.StudyReport.from_dict(data)
 
 
 @pytest.mark.parametrize("text", ['[]', '{}', '{"schema":"one","schema":"two"}', '{"schema":NaN}',
                                   '{"schema":Infinity}', '{"schema":-Infinity}', 'null'])
 def test_invalid_report_json_is_rejected(text):
-    with pytest.raises((TypeError, ValueError)):
-        api().Report.from_json(text)
+    message = "non-finite" if "NaN" in text or "Infinity" in text else "duplicate" if text.count("schema")==2 else None
+    with pytest.raises((TypeError, ValueError), match=message):
+        orm.StudyReport.from_json(text)
 
 
 @pytest.mark.parametrize("problem", ["duplicate", "unknown", "missing", "nonfinite"])
@@ -517,15 +509,15 @@ def test_nested_reference_json_does_not_silently_accept_malformed_fields(problem
             raw["extra"] = float("nan")
         text = json.dumps(raw)
     data["cells"][0]["ref"] = text
-    with pytest.raises((TypeError, ValueError)):
-        api().Report.from_dict(data)
+    with pytest.raises((TypeError, ValueError), match="non-finite" if problem=="nonfinite" else None):
+        orm.StudyReport.from_dict(data)
 
 
 def test_successful_none_and_numpy_nested_values_roundtrip():
     report = portable_report()
     values = [None, {"array": np.array([1, 2], dtype=np.int16), "scalar": np.float32(2)}, (1, None), np.nan]
     cells = tuple(replace(cell, value=value) for cell, value in zip(report.cells[:4], values)) + report.cells[4:]
-    restored = api().Report.from_json(replace(report, cells=cells).to_json())
+    restored = orm.StudyReport.from_json(replace(report, cells=cells).to_json())
     assert restored.cells[0].status == "succeeded" and restored.cells[0].value is None and restored.cells[0].ref
     np.testing.assert_array_equal(restored.cells[1].value["array"], np.array([1, 2], dtype=np.int16))
     assert type(restored.cells[1].value["scalar"]) is np.float32

@@ -10,11 +10,11 @@ from pynbodyext.calculate.bins._measurements._spectroscopy import inputs, measur
 from pynbodyext.calculate.bins._particle_inputs import particle_inputs
 from pynbodyext.calculate.bins._projection import _grid
 from pynbodyext.calculate.bins.result import BinNDResult
-from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.extensions._shared.species import check_gas_input
+from pynbodyext.extensions.properties._axes import _same_frame
 from pynbodyext.extensions.properties._gas import resolve_shell_params, shell_axis
 from pynbodyext.util._particle_fields import shell_radii
 
@@ -59,7 +59,7 @@ class SpectroscopicTemperature(PropertyBase[dict[str, Any]]):
     max_temperature : temperature, optional
         Exclusive upper bound, bare in K.
     radial_edges : sequence, optional
-        Physical spherical edges for shell measurements, bare in kpc.
+        Spherical shell edges. Bare numbers use snapshot position units.
     temperature_cuts : sequence, optional
         Increasing phase boundaries in K for shells.
     los_axis : str, optional
@@ -134,8 +134,7 @@ class SpectroscopicTemperature(PropertyBase[dict[str, Any]]):
         check_gas_input(self.hydrogen_field, "nH")
         if (self.bins is None) == (self.radial_edges is None):
             raise ValueError("Specify exactly one of bins or radial_edges.")
-        if isinstance(self.bins, CalculatorBase) and self.bins.scope.transforms:
-            raise ValueError("Apply transforms to the measurement or its Pipeline instead of bins.")
+        _same_frame(self.bins, "the measurement")
         if self.los_axis not in (None, "x", "y", "z"):
             raise ValueError("los_axis must be x, y or z.")
         if self.xray_coefficient_field is not None and self.emissivity_field is not None:

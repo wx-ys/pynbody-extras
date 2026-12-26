@@ -117,10 +117,11 @@ class Metrics:
 
     def pytest_runtest_logstart(self, nodeid):
         self.active = {"sqlite": Counter(), "file_sqlite": Counter()}
-        self.tests[nodeid] = {"seconds": {}, **self.active}
+        self.tests[nodeid] = {"seconds": {}, "outcomes": {}, **self.active}
 
     def pytest_runtest_logreport(self, report):
         self.tests[report.nodeid]["seconds"][report.when] = report.duration
+        self.tests[report.nodeid]["outcomes"][report.when] = report.outcome
 
     def pytest_runtest_logfinish(self):
         self.active = None

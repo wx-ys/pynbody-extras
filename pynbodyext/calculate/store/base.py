@@ -148,13 +148,8 @@ class SignatureMismatchError(RuntimeError):
     """
 
 
-def _sig_text(sig: tuple[Any, ...]) -> str:
-    """Serialize a simulation identity using the shared typed-key contract."""
-    return sim_identity_key(sig)
-
-
 def _record_key(sim_signature: tuple[Any, ...], calculator_signature_hash: str) -> str:
-    return f"{_sig_text(sim_signature)}::{calculator_signature_hash}"
+    return f"{sim_identity_key(sim_signature)}::{calculator_signature_hash}"
 
 
 def _tag_tuples(value: Any) -> Any:
@@ -242,7 +237,7 @@ class RecordRef:
 
     def to_json(self) -> str:
         """Serialize a reference for later use with the same backend."""
-        _sig_text(self.sim_signature)  # validate types before serializing
+        sim_identity_key(self.sim_signature)  # validate types before serializing
         return json.dumps(
             _tag_tuples(
                 {
@@ -263,7 +258,7 @@ class RecordRef:
         if not isinstance(data, dict) or data.get("schema") != "pynbodyext.result.ref/v1":
             raise ValueError("unsupported result-reference schema")
         ref = cls(data["sim_signature"], data["calculator_signature_hash"], version_id=data["version_id"])
-        _sig_text(ref.sim_signature)
+        sim_identity_key(ref.sim_signature)
         if not isinstance(ref.calculator_signature_hash, str) or not ref.calculator_signature_hash:
             raise ValueError("calculator_signature_hash must be a non-empty string")
         return ref
@@ -420,7 +415,7 @@ class ResultRecord:
         value = codec.decode(self.value)
 
         named: dict[str, ResultNode] = {}
-        for name, encoded in (self.named or {}).items():
+        for index, (name, encoded) in enumerate((self.named or {}).items(), start=2):
             if encoded == {"__kind": "root_item_v1"}:
                 if type(value) is not dict or name not in value:
                     raise ValueError(f"missing named root output {name!r}")
@@ -428,7 +423,7 @@ class ResultRecord:
             else:
                 decoded = codec.decode(encoded)
             named[name] = ResultNode(
-                node_id=f"stored:{name}",
+                node_id=f"stored:{index}",
                 kind=BuiltinKinds.CALCULATOR,
                 signature=(self.calculator_signature_hash,),
                 status=NodeStatus.OK,
@@ -447,8 +442,8 @@ class ResultRecord:
             record=NodeRecord(value=value, stored_value=True, value_summary=_value_summary(value)),
         )
 
-        nodes: dict[str, ResultNode] = {"stored:1": root}
-        nodes.update(named)
+        nodes = {root.node_id: root}
+        nodes.update((node.node_id, node) for node in named.values())
 
         provenance: ProvenanceInfo | None = None
         if self.provenance is not None:
@@ -730,7 +725,7 @@ class ResultStore(ABC):
         """Simulation identities in the current cache, in backend listing order."""
         out: dict[str, tuple[Any, ...]] = {}
         for ref in self.list_refs():
-            out.setdefault(_sig_text(ref.sim_signature), ref.sim_signature)
+            out.setdefault(sim_identity_key(ref.sim_signature), ref.sim_signature)
         return list(out.values())
 
     def __contains__(self, ref: RecordRef) -> bool:
@@ -850,9 +845,9 @@ class InMemoryResultStore(ResultStore):
 
     def _list(self, sim_signature: tuple[Any, ...] | None) -> list[RecordRef]:
         refs: list[RecordRef] = []
-        requested = None if sim_signature is None else _sig_text(tuple(sim_signature))
+        requested = None if sim_signature is None else sim_identity_key(tuple(sim_signature))
         for record in self._records.values():
-            if requested is not None and _sig_text(record.sim_signature) != requested:
+            if requested is not None and sim_identity_key(record.sim_signature) != requested:
                 continue
             refs.append(RecordRef(record.sim_signature, record.calculator_signature_hash))
         return refs

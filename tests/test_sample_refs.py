@@ -7,6 +7,7 @@ from dataclasses import replace
 
 import pynbody
 import pytest
+from calculate_helpers import PersistentMemoryStore
 
 from pynbodyext.calculate import InMemoryResultStore, LambdaProperty, PropertyBase, SampleTable
 from pynbodyext.calculate.sample import SAMPLE_SCHEMA, SampleRow
@@ -37,10 +38,6 @@ class PositiveMass(PropertyBase[float]):
         if value < 0:
             raise RuntimeError("negative mass")
         return value
-
-
-class PersistentMemoryStore(InMemoryResultStore):
-    persistent = True
 
 
 def test_sample_row_refs_are_final_defaulted_independent_field():

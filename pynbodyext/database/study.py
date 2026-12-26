@@ -69,7 +69,7 @@ def _resolve(db: Database, db_id: str, ref: ObjectRef) -> tuple[Input, SavedInpu
             pk = session.scalar(select(DataObject.id).where(DataObject.identity_key == ref.key))
             if pk is None:
                 raise KeyError(f"study input is not registered: {ref.key}")
-            obj: Input = Input(db, pk)
+            obj: Input = Input(db, pk, _key=ref.key)
         else:
             _, catalogue_key, kind, typed_id = ref.locator
             row = session.execute(

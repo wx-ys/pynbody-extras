@@ -296,10 +296,7 @@ class LoggerProgressSink:
     show_ids: bool = False
     log: logging.Logger = field(default_factory=lambda: progress_logger)
 
-    def _shows_node_summary(self) -> bool:
-        return self.verbosity in {"node", "phase", "debug"}
-
-    def _shows_node_start(self) -> bool:
+    def _shows_nodes(self) -> bool:
         return self.verbosity in {"node", "phase", "debug"}
 
     def _shows_phase(self) -> bool:
@@ -308,11 +305,10 @@ class LoggerProgressSink:
     def _shows_phase_start(self) -> bool:
         return self.verbosity == "debug"
 
-    def _node_prefix(self, depth: int) -> str:
-        return ("│  " * max(depth, 0)) + "├─ "
-
-    def _phase_prefix(self, depth: int) -> str:
-        return ("│  " * max(depth + 1, 0)) + "├─ "
+    def _prefix(self, event: NodeProgressEvent | PhaseProgressEvent) -> str:
+        depth = event.depth + int(isinstance(event, PhaseProgressEvent))
+        identifier = f"[{_node_ref(event.node_id)}] " if self.show_ids else ""
+        return ("│" + self.indent) * max(depth, 0) + "├─ " + identifier
 
     def on_run_start(self, event: RunProgressEvent) -> None:
         """Log a run start event."""
@@ -333,27 +329,25 @@ class LoggerProgressSink:
 
     def on_node_start(self, event: NodeProgressEvent) -> None:
         """Log a node start event when verbosity includes debug starts."""
-        if not self._shows_node_start():
+        if not self._shows_nodes():
             return
         self.log.info(
-            "%s[%s] %s <%s> start",
-            self._node_prefix(event.depth),
-            _node_ref(event.node_id),
+            "%s%s <%s> start",
+            self._prefix(event),
             event.node_name,
             event.kind,
         )
 
     def on_node_end(self, event: NodeProgressEvent) -> None:
         """Log a node end event when verbosity includes node summaries."""
-        if not self._shows_node_summary():
+        if not self._shows_nodes():
             return
 
         cache_suffix = " cache-hit" if event.from_cache else ""
         access_suffix = f" {event.access_summary}" if event.access_summary else ""
         self.log.info(
-            "%s[%s] %s <%s> %s %s%s%s",
-            self._node_prefix(event.depth),
-            _node_ref(event.node_id),
+            "%s%s <%s> %s %s%s%s",
+            self._prefix(event),
             event.node_name,
             event.kind,
             _status_text(event.status),
@@ -366,7 +360,7 @@ class LoggerProgressSink:
         """Log a phase start event when verbosity includes debug starts."""
         if not self._shows_phase_start():
             return
-        self.log.info("%s[%s] phase %s start", self._phase_prefix(event.depth), _node_ref(event.node_id), event.phase)
+        self.log.info("%sphase %s start", self._prefix(event), event.phase)
 
     def on_phase_end(self, event: PhaseProgressEvent) -> None:
         """Log a phase summary event."""
@@ -374,9 +368,8 @@ class LoggerProgressSink:
             return
         access_suffix = f" {event.access_summary}" if event.access_summary else ""
         self.log.info(
-            "%s[%s] phase %s %s %s%s",
-            self._phase_prefix(event.depth),
-            _node_ref(event.node_id),
+            "%sphase %s %s %s%s",
+            self._prefix(event),
             event.phase,
             _status_text(event.status),
             format_time(event.elapsed_s),
@@ -407,8 +400,8 @@ class TqdmProgressSink:
     show_current: bool = True
 
     _bar: Any = field(init=False, default=None)
-    _fallback: LoggerProgressSink | None = field(init=False, default=None)
-    _warned_fallback: bool = field(init=False, default=False)
+    _fallback: LoggerProgressSink | NullProgressSink | None = field(init=False, default=None)
+    _has_logger: bool = field(init=False, default=False)
 
     def _ensure_backend(self, event: RunProgressEvent) -> None:
         if self._bar is not None or self._fallback is not None:
@@ -417,10 +410,8 @@ class TqdmProgressSink:
         try:
             from tqdm.auto import tqdm
         except Exception:
-            self._fallback = LoggerProgressSink(verbosity=self.verbosity)
-            if not self._warned_fallback:
-                progress_logger.warning("tqdm unavailable, falling back to LoggerProgressSink")
-                self._warned_fallback = True
+            self._fallback = NullProgressSink() if self._has_logger else LoggerProgressSink(verbosity=self.verbosity)
+            progress_logger.warning("tqdm unavailable, falling back to LoggerProgressSink")
             return
 
         self._bar = tqdm(
@@ -663,13 +654,11 @@ def resolve_progress_sink(
         sink = LoggerProgressSink(verbosity="node")
     elif isinstance(progress, str):
         progress_name = progress.lower()
-        if progress_name == "bar":
-            sink = CompositeProgressSink((LoggerProgressSink(verbosity="node"), TqdmProgressSink(verbosity="node")))
-        elif progress_name.startswith("bar:"):
-            verbosity = cast("ProgressVerbosity", progress_name.split(":", 1)[1])
-            sink = CompositeProgressSink(
-                (LoggerProgressSink(verbosity=verbosity), TqdmProgressSink(verbosity=verbosity))
-            )
+        if progress_name == "bar" or progress_name.startswith("bar:"):
+            verbosity = cast("ProgressVerbosity", progress_name.partition(":")[2] or "node")
+            bar = TqdmProgressSink(verbosity=verbosity)
+            bar._has_logger = True
+            sink = CompositeProgressSink((LoggerProgressSink(verbosity=verbosity), bar))
         elif progress_name == "bar-only":
             sink = TqdmProgressSink(verbosity="node")
         else:

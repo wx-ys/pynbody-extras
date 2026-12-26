@@ -1,6 +1,7 @@
 // Accumulate independent scalar projections in one pass over shared ray segments.
 #include "measurements/column.hpp"
 #include "measurements/kernels.hpp"
+#include "measurements/sum.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -49,20 +50,6 @@ Projection projection(py::handle raw, Index n) {
     }
     return result;
 }
-
-// Match the Cartesian camera projector's compensated accumulation. Flag
-// exceptional sums so NumPy can reproduce its own reduction order in place.
-struct Sum {
-    double value = 0, correction = 0;
-
-    void add(double x) {
-        const double next = value + x;
-        correction += std::abs(value) >= std::abs(x) ? (value - next) + x : (x - next) + value;
-        value = next;
-    }
-
-    double total() const { return value + correction; }
-};
 
 struct Moment {
     Sum support, numerator;

@@ -26,7 +26,7 @@ def test_start_with_summaries_and_defer_every_contract():
 def test_classification_and_compact_dictionary():
     assert disclose(kind="calculator")["calculator/RadialMassFlux"] == disclose(NAME)["summary"]
     posts = disclose("api", role="postprocessor", compact=True)
-    assert all(disclose(key)["role"] == "postprocessor" for key in posts)
+    assert posts and all(disclose(key)["role"] == "postprocessor" for key in posts)
     from pynbodyext import properties
 
     assert len(disclose("pynbodyext.properties", compact=True, limit=None)) == len(properties.__all__)
@@ -48,7 +48,7 @@ def test_classification_and_compact_dictionary():
     assert all(x["summary"] and x["kind"] == "api" for x in listing["children"])
     data = disclose("api", level="names", compact=True, limit=3)
     assert list(data) == list(disclose("api", compact=True, limit=3))
-    assert set(data.values()) <= {disclose(name)["role"] for name in data}
+    assert data == {name:disclose(name)["role"] for name in data}
 
 
 def test_full_summary_inventory_is_lossless_and_paginated():

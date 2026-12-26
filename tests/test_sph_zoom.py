@@ -126,3 +126,32 @@ def test_cli_rejects_approximation_without_a_snapshot(flags, capsys):
     with pytest.raises(SystemExit):
         zoom_panels.main([*flags, "--approximate"])
     assert "--approximate requires --snapshot" in capsys.readouterr().err
+
+
+def test_sparse_stars_keep_nonempty_rgb(monkeypatch):
+    from pynbody.sph import renderers
+
+    image = np.zeros((128, 128))
+    image[64, 64] = 1
+    renderer = SimpleNamespace(render=lambda: image, set_quantity=lambda _: None)
+    monkeypatch.setattr(renderers, "make_render_pipeline", lambda *a, **kw: renderer)
+    out = zoom._stellar_rgb(SimpleNamespace(s=None), 50.0, 128, 3, approximate=False)
+    assert np.isfinite(out).all() and out.max() == 1
+    image[:] = 0
+    assert not np.any(zoom._stellar_rgb(SimpleNamespace(s=None), 50.0, 128, 3, approximate=False))
+
+
+def test_single_luminous_pixel_is_visible_after_psf(tmp_path, monkeypatch):
+    from examples import render_stellar_dust as dust
+    from pynbodyext.viz import Camera
+
+    camera = Camera([0] * 3, [0, 0, 1], 1, 1, (416, 260))
+    image = np.zeros((260, 416, 3))
+    image[130, 208] = 1.0
+    frame = SimpleNamespace(
+        camera=camera, rgb=image, transmittance=np.ones(image.shape[:2]), coverage=np.ones(image.shape[:2])
+    )
+    monkeypatch.setattr(dust, "elapsed_time", lambda _: SimArray(1.0, "Myr"))
+    output = tmp_path / "sparse.png"
+    dust.save_comparison(tmp_path, frame, frame, 0.1, output)
+    assert output.is_file()

@@ -8,11 +8,11 @@ from pynbody.snapshot import SimSnap
 from pynbodyext.calculate.bins._measurements._gas_maps import project_columns, validate_columns
 from pynbodyext.calculate.bins._particle_inputs import particle_inputs
 from pynbodyext.calculate.bins.result import BinNDResult
-from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.extensions._shared.species import check_gas_input
+from pynbodyext.extensions.properties._axes import _same_frame
 from pynbodyext.extensions.properties._gas import resolve_shell_params
 
 __all__ = ["ColumnDensity"]
@@ -92,8 +92,7 @@ class ColumnDensity(PropertyBase[dict[str, Any]]):
     def __post_init__(self) -> None:
         if self.number_field is not None:
             check_gas_input(self.number_field, "number")
-        if isinstance(self.bins, CalculatorBase) and self.bins.scope.transforms:
-            raise ValueError("Apply transforms to ColumnDensity or its Pipeline instead of bins.")
+        _same_frame(self.bins, "ColumnDensity")
         validate_columns(self)
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:

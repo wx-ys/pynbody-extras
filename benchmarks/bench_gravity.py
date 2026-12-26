@@ -2,10 +2,7 @@
 
 import os
 import pathlib
-import sys
 import time
-import traceback
-from functools import lru_cache
 
 import numpy as np
 import pynbody
@@ -31,14 +28,8 @@ def _ensure_testdata_in_repo_root():
         os.chdir(old_cwd)
 
 
-@lru_cache(maxsize=2)
-def _load_pos_mass(only_halo: bool = False):
-    """
-    Load the test snapshot once, and prepare BOTH:
-      - full snapshot (pos, mass)
-      - first halo (pos, mass)
-    This avoids re-loading/re-slicing when ASV varies only_halo.
-    """
+def _load_pos_mass():
+    """Load the first halo once for all four ASV benchmarks."""
     try:
         _ensure_testdata_in_repo_root()
 
@@ -51,50 +42,30 @@ def _load_pos_mass(only_halo: bool = False):
                 "  python -c \"import pynbody.test_utils as t; t.ensure_test_data_available('gadget','arepo')\""
             )
 
-        data = pynbody.load(str(testdata_dir))  # Path -> str for compatibility
-        if only_halo:
-            data = data.halos()[0].load_copy()
+        data = pynbody.load(str(testdata_dir)).halos()[0].load_copy()
         pos = np.asarray(data["pos"], dtype=np.float64, order="C")
         mass = np.asarray(data["mass"], dtype=np.float64, order="C")
 
         return pos, mass
 
     except Exception as exc:
-        traceback.print_exc(file=sys.stderr)
         raise RuntimeError("Failed to load pynbody testdata for ASV benchmark") from exc
 
 
 class TimeGravityRealBaseData:
     """Share the first halo and solver construction between gravity benchmarks."""
 
-    pos, mass = _load_pos_mass(only_halo=True)
+    pos, mass = _load_pos_mass()
+
+    def _gravity(self, *, softening=None, kernel=None, leaf_capacity=8, multipole_order=0):
+        return Gravity(self.pos, self.mass, softening=softening, kernel=kernel, leaf_capacity=leaf_capacity, multipole_order=multipole_order)
 
     def _construct_tree(self, **kwargs):
-        grav = Gravity(
-            self.pos,
-            self.mass,
-            softening=kwargs.get("softening", None),
-            kernel=kwargs.get("kernel", None),
-            leaf_capacity=kwargs.get("leaf_capacity", 8),
-            multipole_order=kwargs.get("multipole_order", 0),
-        )
-        _ = grav.tree  # Access builds the lazy tree inside the timed region.
+        _ = self._gravity(**kwargs).tree
 
-    def _construct_and_tree_potentials(self, **kwargs):
-        grav = Gravity(
-            self.pos,
-            self.mass,
-            softening=kwargs.get("softening", None),
-            kernel=kwargs.get("kernel", None),
-            leaf_capacity=kwargs.get("leaf_capacity", 8),
-            multipole_order=kwargs.get("multipole_order", 0),
-        )
-        grav.tree_potentials(
-            theta=kwargs.get("theta", 0.7),
-            leaf_capacity=kwargs.get("leaf_capacity", 8),
-            multipole_order=kwargs.get("multipole_order", 0),
-            kernel=kwargs.get("kernel", None),
-        )
+    def _construct_and_tree_potentials(self, theta=0.7, *, softening=None, kernel=None, leaf_capacity=8, multipole_order=0):
+        options = dict(kernel=kernel, leaf_capacity=leaf_capacity, multipole_order=multipole_order)
+        self._gravity(softening=softening, **options).tree_potentials(theta=theta, **options)
 
 
 class TimeTreeConstruct(TimeGravityRealBaseData):
@@ -140,25 +111,12 @@ class TimeTreeGravityFull(TimeGravityRealBaseData):
         self._construct_and_tree_potentials(theta=0.7, softening=0.001, kernel=1, multipole_order=3)
 
 
-class TimeGravityRealSnapData(TimeGravityRealBaseData):
-    """Use the full snapshot as input for gravity measurements."""
-
-    pos, mass = _load_pos_mass(only_halo=False)
-
-
 def main():
-    bench = TimeGravityRealBaseData()
-    theta = 0.7
-    multipole_order = 3
-    softening = 0.001
-    kernel = 1
-
+    bench = TimeTreeGravityFull()
     n_repeat = 10
     t0 = time.perf_counter()
     for _ in range(n_repeat):
-        bench._construct_and_tree_potentials(
-            theta=theta, softening=softening, kernel=kernel, multipole_order=multipole_order
-        )
+        bench.time_construct_and_tree_potentials()
     t1 = time.perf_counter()
 
     print(f"N={len(bench.pos)} repeat={n_repeat} avg={(t1 - t0) / n_repeat:.6f}s")

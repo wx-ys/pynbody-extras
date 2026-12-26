@@ -21,7 +21,16 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from calculate_helpers import MassSum, OpaqueProperty, RBelow, TempMean, kind_samples, make_pipeline, make_sim
+from calculate_helpers import (
+    MassSum,
+    OpaqueProperty,
+    PersistentMemoryStore as _PersistentMemoryStore,
+    RBelow,
+    TempMean,
+    kind_samples,
+    make_pipeline,
+    make_sim,
+)
 
 from pynbodyext.calculate import LambdaProperty, Param, Pipeline, PropertyBase
 from pynbodyext.calculate.result.signature import (
@@ -122,7 +131,6 @@ def test_the_hash_covers_schema_and_payload_only() -> None:
     identity = {"schema": SIGNATURE_SCHEMA, "payload": sig.identity()}
     expected = hashlib.sha256(json.dumps(identity, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
     assert sig.hash == expected
-    assert len(sig.hash) == 64
     # descriptive flags do not move the key
     relabelled = CalculatorSignature(payload=sig.payload, constructible=False, stable=False)
     assert relabelled.hash == sig.hash
@@ -189,12 +197,6 @@ def test_a_pipeline_subclass_with_its_own_constructor_stays_generic() -> None:
 # ---------------------------------------------------------------------------
 
 
-class _PersistentMemoryStore(InMemoryResultStore):
-    """An in-memory store that behaves like a persistent one, for the refusal path."""
-
-    persistent = True
-
-
 def _result(calc):
     return calc.run(make_sim())
 
@@ -225,10 +227,11 @@ def test_a_run_with_an_unstable_calculator_warns_and_skips_a_persistent_store() 
 def test_records_are_keyed_on_the_full_hash() -> None:
     calc = make_pipeline()
     store = InMemoryResultStore()
-    ref = store.store(_result(calc), sim_signature=("sim", "a"), calculator_signature=calc.to_signature())
+    result = _result(calc)
+    ref = store.store(result, sim_signature=("sim", "a"), calculator_signature=calc.to_signature())
     assert ref.calculator_signature_hash == calc.to_signature().hash
     assert len(ref.calculator_signature_hash) == 64
-    assert _result(calc).provenance.calculator_signature_hash == calc.to_signature().hash
+    assert result.provenance.calculator_signature_hash == calc.to_signature().hash
 
 
 def test_a_record_for_another_calculator_under_the_same_key_is_refused() -> None:
@@ -237,15 +240,14 @@ def test_a_record_for_another_calculator_under_the_same_key_is_refused() -> None
     mass, temp = MassSum(), TempMean()
     store.store(_result(mass), sim_signature=("sim", "a"), calculator_signature=mass.to_signature())
 
-    # Simulate a collision / corrupted row: the temperature key now holds the mass record.
-    (key, record) = next(iter(store._records.items()))
-    record.calculator_signature_hash = temp.to_signature().hash
-    store._records[key.replace(mass.to_signature().hash, temp.to_signature().hash)] = record
-
-    with pytest.raises(SignatureMismatchError):
-        store.get(sim_signature=("sim", "a"), calculator_signature=temp.to_signature())
-    with pytest.raises(SignatureMismatchError):
-        store.has(sim_signature=("sim", "a"), calculator_signature=temp.to_signature())
+    # Corrupt only the signature text of a separate, correctly addressed version.
+    ref = store.store(_result(temp), sim_signature=("sim","a"), calculator_signature=temp.to_signature())
+    saved = store._get_version(ref.version_id)
+    saved.calculator_signature_text = mass.to_signature().to_json()
+    store._versions[ref.version_id] = saved.to_json()
+    for read in (store.get, store.has):
+        with pytest.raises(SignatureMismatchError, match="signature text"):
+            read(sim_signature=("sim","a"),calculator_signature=temp.to_signature())
     assert store.get(sim_signature=("sim", "a"), calculator_signature=mass.to_signature()) is not None
 
 

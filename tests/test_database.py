@@ -300,7 +300,7 @@ def test_failed_encoding_and_failed_refresh_preserve_previous_result(sim, tmp_pa
         first = cc.run(sim, database=db)
         changed = cc.run(sim)
         changed.value = np.array([(1, object())], dtype=[('n', 'i4'), ('value', object)])
-        with pytest.raises(Exception):
+        with pytest.raises(TypeError,match="object"):
             changed.save(db)
         assert db.snapshots['snapshot_099'].results[cc].store_ref == first.store_ref
         assert db.versions(first.store_ref) == [first.store_ref]
@@ -349,12 +349,7 @@ def test_partial_root_cannot_be_cached_as_full_file(sim, tmp_path):
 def test_recovery_rejects_corrupted_input_metadata(sim, tmp_path, monkeypatch):
     from pynbodyext.orm.models import DataObject
     with pe.Database(tmp_path/'db') as db:
-        finish = db._finish_save
-        monkeypatch.setattr(db, '_finish_save', lambda *args: (_ for _ in ()).throw(RuntimeError('injected')))
-        with pytest.raises(Exception) as err:
-            CountMass().run(sim).save(db)
-        ref = err.value.result_ref
-        monkeypatch.setattr(db, '_finish_save', finish)
+        ref = interrupted_save(sim, db, monkeypatch)
         with db._repo.session() as session, session.begin():
             row = session.get(DataObject, next(iter(db.snapshots)).input_id)
             row.identity_key = 'CORRUPT'
@@ -427,12 +422,7 @@ def test_recovery_rejects_corrupted_particle_description(sim, tmp_path, monkeypa
     import json
     from pynbodyext.database.models import InputInfo
     with pe.Database(tmp_path/'db') as db:
-        finish = db._finish_save
-        monkeypatch.setattr(db, '_finish_save', lambda *args: (_ for _ in ()).throw(RuntimeError('injected')))
-        with pytest.raises(Exception) as err:
-            CountMass().run(sim[[0, 1]]).save(db)
-        ref = err.value.result_ref
-        monkeypatch.setattr(db, '_finish_save', finish)
+        ref = interrupted_save(sim[[0, 1]], db, monkeypatch)
         selected = next(iter(db.snapshots['snapshot_099'].selections))
         with db._repo.session() as session, session.begin():
             info = session.get(InputInfo, selected.input_id)
@@ -465,3 +455,59 @@ def test_bin_saves_pin_fields_and_do_not_need_particles_to_reopen(sim, tmp_path)
         assert hit.from_store and hit.store_ref == second
         assert hit.value.keys() == ["count", "mass.sum"]
         np.testing.assert_allclose(hit.value["mass.sum"].in_units("Msol"), mass.in_units("Msol"))
+
+
+def test_current_fetch_requires_confirmed_save(sim, monkeypatch):
+    from pynbodyext.database import DatabasePersistenceError
+
+    with pe.Database("sqlite://") as db:
+        calc = ParamSum("mass")
+        original = calc.run(sim, database=db).store_ref
+        sim["mass"] *= 2
+
+        def interrupt(*args):
+            raise RuntimeError("incomplete publication")
+
+        monkeypatch.setattr(db, "_finish_save", interrupt)
+        with pytest.raises(DatabasePersistenceError):
+            calc.run(sim, database=db, mode="refresh")
+        assert db.fetch(original).value == 10
+        with pytest.raises(DatabasePersistenceError):
+            db.fetch(replace(original, version_id=None))
+
+
+@pytest.mark.parametrize("browse", ["store", "results", "preview"])
+def test_misdirected_current_pointer_cannot_duplicate_results(sim, browse):
+    from pynbodyext.calculate.store.base import SignatureMismatchError
+
+    with pe.Database("sqlite://") as db:
+        mass, x = (ParamSum(key).run(sim, database=db).store_ref for key in ("mass", "x"))
+        ptr = db._store.pointers_table
+        with db._engine.begin() as conn:
+            conn.execute(ptr.update().where(ptr.c.record_key == mass.cache_key).values(version_id=x.version_id))
+        with pytest.raises(SignatureMismatchError):
+            if browse == "store":
+                db._store.list_refs()
+            elif browse == "results":
+                db.results.where()
+            else:
+                repr(db.snapshots["snapshot_099"].results)
+
+
+def interrupted_save(sim, db, monkeypatch):
+    from pynbodyext.database import DatabasePersistenceError
+
+    def interrupt(*args):
+        raise RuntimeError("injected")
+
+    with monkeypatch.context() as patch, pytest.raises(DatabasePersistenceError) as exc:
+        patch.setattr(db, "_finish_save", interrupt)
+        CountMass().run(sim).save(db)
+    return exc.value.result_ref
+
+
+def numbered_halos(sim):
+    from pynbody.halo.number_array import HaloNumberCatalogue
+
+    sim["grp"] = np.array([5, 5, 8, -1])
+    return HaloNumberCatalogue(sim, array="grp", ignore=-1)

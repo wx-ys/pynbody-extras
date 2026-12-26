@@ -42,25 +42,6 @@ class _NodeExecutionState:
     public_value: Any = None
 
 
-class _NodeExecutionFailure(Exception):
-    def __init__(self, cause: Exception, state: _NodeExecutionState) -> None:
-        super().__init__(str(cause))
-        self.cause = cause
-        self.state = state
-
-
-class _DummyNodeResult:
-    """Minimal node placeholder used by :class:`_MinimalBatchContext`."""
-
-    __slots__ = ("phases",)
-
-    def __init__(self) -> None:
-        self.phases: list[Any] = []
-
-
-_DUMMY_NODE_RESULT = _DummyNodeResult()
-
-
 class _MinimalBatchContext:
     """Ultra-minimal execution context for per-batch evaluation.
 
@@ -68,15 +49,13 @@ class _MinimalBatchContext:
     dependencies — i.e. no nested calculators in ``Param`` fields and no
     filter/transform wrappers.
 
-    Eliminates the overhead of the full execution context: runtime cache,
-    trace/perf collectors, result nodes, log events, and node registry
-    allocation.  Compared with :class:`ExecutionContext`, this class creates
-    **zero** sub-objects beyond itself.
+    Mutating operations use a full context to record changes.
     """
 
     selection_recorder = None
+    current_node = None
 
-    __slots__ = ("sim", "sim_signature", "options", "engine", "mutation", "_node_stack", "_evaluation_stack")
+    __slots__ = ("sim", "sim_signature", "options", "engine", "mutation")
 
     def __init__(self, sim: Any, options: RunOptions, engine: EvalEngine) -> None:
         self.sim = sim
@@ -84,12 +63,6 @@ class _MinimalBatchContext:
         self.options = options
         self.engine = engine
         self.mutation = _MutationState()
-        self._node_stack: list[Any] = [_DUMMY_NODE_RESULT]
-        self._evaluation_stack: list[Any] = []
-
-    @property
-    def current_node(self) -> Any:
-        return self._node_stack[-1] if self._node_stack else None
 
     @contextmanager
     def phase(self, node: Any, phase_name: str) -> Generator[None, None, None]:

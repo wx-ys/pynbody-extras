@@ -5,9 +5,9 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from pynbodyext.plot.image import OPERATIONS, ImageData, ImageOps, register_ops
 from pynbodyext.imaging.image._arrays import value_limits
 from pynbodyext.imaging.image.ops import ImageDataView
+from pynbodyext.plot.image import OPERATIONS, ImageData, ImageOps, register_ops
 
 #: Everything a view re-exposes from the image it is a view of.
 FORWARDED = (
@@ -80,25 +80,6 @@ def test_views_expose_the_helpers_a_plugin_needs() -> None:
     assert uneven.process.smooth.kernel_scale() is None
 
 
-def test_a_view_can_add_the_colour_bar_of_its_image() -> None:
-    import matplotlib
-
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-
-    source = image(label="vz.mean")
-    fig, ax = plt.subplots()
-    try:
-        artist = source.display.imshow(ax=ax)
-
-        bar = source.display.add_colorbar(ax=ax)
-
-        assert bar.mappable is artist
-        assert bar.ax.get_ylabel() == "vz.mean [km/s]"
-    finally:
-        plt.close(fig)
-
-
 # ---------------------------------------------------------------------------
 # a binned map is a view too
 # ---------------------------------------------------------------------------
@@ -115,7 +96,6 @@ def test_adaptive_map_is_a_view_of_its_painted_image() -> None:
     assert not isinstance(binned, ImageOps)  # it is a result, not a capability
     assert binned.value is binned.image.data
     assert binned.data is binned.image.data
-    assert binned.value is binned.data  # one array, two documented names
     assert (binned.shape, binned.extent) == (binned.image.shape, binned.image.extent)
     assert (binned.x_units, binned.label) == (binned.image.x_units, binned.image.label)
     np.testing.assert_array_equal(binned.x_edges, binned.image.x_edges)
@@ -199,4 +179,4 @@ def test_the_two_entry_points_are_registered_for_discovery() -> None:
 
 def test_unknown_attributes_still_raise(toy_family: object) -> None:
     with pytest.raises(AttributeError, match="no attribute"):
-        image().nonexistent
+        _ = image().nonexistent

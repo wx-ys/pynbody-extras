@@ -142,7 +142,7 @@ at the repository root. The test links open the corresponding pytest modules.
 - [Pipeline scopes](../adr/0022-pipeline-transform-scopes.md) and [selection observations](../adr/0023-selection-observations.md) define when a branch can borrow arrays and how to restore a frame on failure. The [bin guide](../../pynbodyext/calculate/bins/README.md) explains which measurements require live particles.
 - In a caller's transaction, `AnalysisRepository._get_input_in` loads the identity hierarchy. Use `get_input` for detached access to locations. See the [replay and rollback tests](../../tests/test_selection_reads.py).
 - `Catalogues._default` selects a preferred catalogue. Registration and replay share `_keys_match_membership` while retaining separate format checks. A catalogue host, a set of particles and a tree ancestor each have their own identity. Missing timeline points carry reasons and have no calculation cells.
-- An adaptive solver can mutate its own working arrays. Check [weight isolation](../../tests/test_plot_image_adaptive.py) and [channel broadcasting](../../tests/test_plot_image_compose.py). The [image boundary](../../tests/test_image_boundary_contract.py) permits calculator types only in annotations.
+- An adaptive solver can mutate its own working arrays. Check [weight isolation](../../tests/test_plot_image_adaptive.py) and [channel broadcasting](../../tests/test_plot_image_compose.py). The [image boundary](../../tests/test_package_layers_contract.py) permits calculator types only in annotations.
 - Python owns selection and units. See the [native guide](../../cpp/README.md) for the separate gravity, SPH scattering and measurement kernels and the [C++ gravity tests](../../cpp/gravity/tests/test_core.cpp).
 
 ### Scientific source layout

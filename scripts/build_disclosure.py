@@ -137,7 +137,7 @@ def _registries(nodes, data, issues):
                         raise ValueError(f"Invalid single-column factory {key} -> {column}")
                     leaf["alias_of"] = "binnd/derived/" + column
             else:
-                doc, owner = operation_doc(group, name, metadata)
+                doc, owner = operation_doc(group, name)
             file, line = _source(getattr(owner, "__bin_documented_by__", owner))
             if group == "derived":
                 leaf["hidden"] = metadata["hidden"]

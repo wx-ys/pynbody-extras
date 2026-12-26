@@ -137,6 +137,17 @@ def _fields(source: VolumeData | VoronoiVolume) -> tuple[str, ...]:
     return tuple(k for k in source if k not in ("axes", "edges", "periodic", "include_rightmost"))
 
 
+def _detector_pixel(camera: Camera, pixel: tuple[int, int]) -> tuple[int, int]:
+    if len(pixel) != 2 or any(
+        not is_integer(i, 0) or i >= n for i, n in zip(pixel, camera.resolution, strict=True)
+    ):
+        raise ValueError("Choose a valid integer (x, y) detector pixel.")
+    indices = int(pixel[0]), int(pixel[1])
+    if camera.projection == "fisheye" and not camera.valid_pixels[indices]:
+        raise ValueError("Pixel is outside the fisheye aperture.")
+    return indices
+
+
 def ray_profile(
     source: Any, camera: Camera, *, pixel: tuple[int, int], fields: tuple[str, ...] | list[str] | None = None
 ) -> RayProfile:
@@ -184,14 +195,7 @@ def ray_profile(
         raise ValueError("SPH kernels overlap. Use Sightline on the original gas or focus at an explicit depth.")
     backend = measured._backend
     volume = backend if isinstance(backend, LeafVolume) else _gas(backend)
-    if len(pixel) != 2 or any(
-        type(i) is bool or not isinstance(i, (int, np.integer)) or not 0 <= i < n
-        for i, n in zip(pixel, camera.resolution, strict=True)
-    ):
-        raise ValueError("Choose a valid integer (x, y) detector pixel.")
-    x, y = pixel
-    if camera.projection == "fisheye" and not camera.valid_pixels[x, y]:
-        raise ValueError("Pixel is outside the fisheye aperture.")
+    x, y = _detector_pixel(camera, pixel)
     index = int(x) * camera.resolution[1] + int(y)
     start, end = camera.rays(index, index + 1)
     available = volume.names if isinstance(volume, LeafVolume) else _fields(volume)

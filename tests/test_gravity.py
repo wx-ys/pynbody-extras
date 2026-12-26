@@ -73,20 +73,12 @@ def test_tree_options_override_independently_for_one_call(
     np.testing.assert_array_equal(evaluate(theta=0.7, threads=1), getattr(cached, f"compute_{quantity}")(0.7, 1))
 
 
-def test_tree_accelerations_match_direct(particles):
-    pos, mass = particles
-    g = Gravity(pos, mass, leaf_capacity=8, multipole_order=2)
-    acc_tree = g.tree_accelerations(theta=0.0, threads=1)
-    acc_direct = g.direct_accelerations(threads=1)
-    np.testing.assert_allclose(acc_tree, acc_direct, atol=1e-10)
-
-
-def test_tree_potentials_match_direct(particles):
-    pos, mass = particles
-    g = Gravity(pos, mass, leaf_capacity=8, multipole_order=2)
-    pot_tree = g.tree_potentials(theta=0.0, threads=1)
-    pot_direct = g.direct_potentials(threads=1)
-    np.testing.assert_allclose(pot_tree, pot_direct, atol=1e-10)
+@pytest.mark.parametrize("quantity", ["potentials", "accelerations"])
+def test_exact_tree_matches_direct(particles, quantity):
+    g = Gravity(*particles, leaf_capacity=8, multipole_order=2)
+    tree = getattr(g, f"tree_{quantity}")(theta=0.0, threads=1)
+    direct = getattr(g, f"direct_{quantity}")(threads=1)
+    np.testing.assert_allclose(tree, direct, atol=1e-10)
 
 
 def test_at_points_match_direct(particles):
@@ -106,13 +98,17 @@ def test_at_points_match_direct(particles):
     )
 
 
-def test_multipole_order_convergence_accel(particles):
-    pos, mass = particles
+@pytest.fixture
+def convergence_solver():
     rng = np.random.default_rng(1)
     n = 800
-    big_pos = rng.uniform(-1.0, 1.0, (n, 3))
-    big_mass = 1.0 + rng.uniform(0.0, 1.0, n)
-    g = Gravity(big_pos, big_mass, leaf_capacity=64)
+    pos = rng.uniform(-1.0, 1.0, (n, 3))
+    mass = 1.0 + rng.uniform(0.0, 1.0, n)
+    return Gravity(pos, mass, leaf_capacity=64)
+
+
+def test_multipole_order_convergence_accel(convergence_solver):
+    g = convergence_solver
     direct = g.direct_accelerations(threads=1)
     errs = []
     for order in (0, 3, 4, 5):
@@ -122,13 +118,8 @@ def test_multipole_order_convergence_accel(particles):
     assert errs[-1] <= 0.8 * errs[0]  # order-5 at least 20% better than order-0
 
 
-def test_multipole_order_convergence_potential(particles):
-    pos, mass = particles
-    rng = np.random.default_rng(1)
-    n = 800
-    big_pos = rng.uniform(-1.0, 1.0, (n, 3))
-    big_mass = 1.0 + rng.uniform(0.0, 1.0, n)
-    g = Gravity(big_pos, big_mass, leaf_capacity=64)
+def test_multipole_order_convergence_potential(convergence_solver):
+    g = convergence_solver
     direct = g.direct_potentials(threads=1)
     errs = []
     for order in (0, 2, 3, 4, 5):
@@ -152,7 +143,7 @@ def test_plummer_softening_matches_numpy(particles):
     np.testing.assert_allclose(pot, ref, atol=1e-12)
 
 
-def test_spline_softening_matches_numpy(particles):
+def test_spline_softening_matches_numpy():
     # Port of the W2 kernel. Use a softened (non-Newtonian) pair, u = r/h in [0.5, 1),
     # so this genuinely exercises the spline polynomial (differs from Newtonian).
     pos = np.array([[0.0, 0.0, 0.0], [0.15, 0.0, 0.0]])

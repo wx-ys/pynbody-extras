@@ -5,7 +5,6 @@ from typing import Any  # noqa: F401 - generated source annotation
 import numpy as np
 from pynbody.array import SimArray
 
-# The generated PrincipalAxes constructor inherits source's Param annotation.
 from pynbodyext.calculate.nodes.base import CalculatorBase  # noqa: F401 - inherited source annotation
 from pynbodyext.calculate.nodes.postprocessors import PostprocessorBase
 from pynbodyext.calculate.params.fields import Param  # noqa: F401 - inherited source annotation

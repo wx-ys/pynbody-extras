@@ -116,7 +116,10 @@ def register_axis_property(name: str, func: Callable[[Any], Any], *, overwrite: 
     _assembly.require_explicit_registration("axis properties")
     if not overwrite and name in AXIS_PROPERTIES:
         raise KeyError(f"Axis property {name!r} is already registered.")
+    replacing = name in AXIS_PROPERTIES
     AXIS_PROPERTIES[name] = func
+    if replacing:
+        invalidate_extensions()
 
 
 def register_axis_measure(alias: str, func: Callable[[Any], np.ndarray], *, overwrite: bool = False) -> None:

@@ -387,13 +387,7 @@ class SpinParam(PropertyBase[float]):
     signature_name = "pynbodyext.properties.SpinParam"
 
     def calculate(self, sim: SimSnap, params: Any = None) -> float:
-        """Return the spin parameter lambda' of a centered halo.
-
-        Returns
-        -------
-        float
-            The dimensionless spin parameter lambda' of the halo.
-        """
+        """Return the spin parameter lambda' of a centered halo."""
         from pynbody.analysis.angmom import spin_parameter
 
         return spin_parameter(sim)
@@ -446,7 +440,6 @@ class PatternSpeed(PropertyBase[SimArray]):
         Ixx = (sim["mass"] * sim["x"] * sim["x"]).sum()
         Iyy = (sim["mass"] * sim["y"] * sim["y"]).sum()
         Ixy = (sim["mass"] * sim["x"] * sim["y"]).sum()
-        # I_plus = 1/2*(Ixx+Iyy)
         I_minus = 1 / 2 * (Ixx - Iyy)
         d_Ixy = (sim["mass"] * (sim["x"] * sim["vy"] + sim["y"] * sim["vx"])).sum()
         d_I_minus = (sim["mass"] * (sim["x"] * sim["vx"] - sim["y"] * sim["vy"])).sum()
