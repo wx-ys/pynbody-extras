@@ -5415,10 +5415,12 @@
         "mask": null,
         "maxit": 50,
         "maxsma": null,
+        "method": "auto",
         "minit": 10,
         "minsma": null,
         "nclip": 0,
         "pa": 0.0,
+        "sampling": "polar",
         "sclip": 3.0,
         "sma": null,
         "sma0": null,
@@ -5440,6 +5442,8 @@
         "fix_center",
         "fix_eps",
         "fix_pa",
+        "method",
+        "sampling",
         "minit",
         "maxit",
         "conver",
@@ -5450,7 +5454,7 @@
       ],
       "required_parameters": [],
       "variadic": [],
-      "version": 3
+      "version": 4
     },
     "image.gini": {
       "defaults": {

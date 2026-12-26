@@ -21,7 +21,17 @@ def _isophotes(data: dict[str, Any]) -> Any:
     if type(data["single"]) is not bool:
         raise ValueError("Expected a single ring or an isophote profile.")
     cls = Isophote if data["single"] else IsophoteList
-    return cls(**data["columns"], _samples=data["samples"], _y_scale=data["scale"])
+    columns = dict(data["columns"])
+    if "int_err_fit" not in columns:
+        # Earlier profiles saved the conditional mean error only.
+        columns["int_err_fit"] = columns["int_err"] * np.nan
+    return cls(
+        **columns,
+        _samples=data["samples"],
+        _y_scale=data["scale"],
+        method=data.get("method", "classic"),
+        sampling=data.get("sampling", "polar"),
+    )
 
 
 def _view(data: dict[str, Any]) -> Any:

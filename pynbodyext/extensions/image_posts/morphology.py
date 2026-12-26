@@ -233,7 +233,7 @@ class Isophote(ImagePost[dict[str, Any]], name="isophote"):
 
 
 @dataclass(frozen=True)
-class FitIsophotes(_Masked, ImagePost[IsophoteList], name="fit_isophotes", version=3):
+class FitIsophotes(_Masked, ImagePost[IsophoteList], name="fit_isophotes", version=4):
     """Fit elliptical isophotes to a scalar image and measure the radial intensity profile.
 
     Use apply(image) for measured pixels or bind to an ImagePlan for replay.
@@ -263,6 +263,14 @@ class FitIsophotes(_Masked, ImagePost[IsophoteList], name="fit_isophotes", versi
     fix_center, fix_eps, fix_pa : bool, default False
         Hold the centre, ellipticity or position angle fixed respectively.
         Set all three to sample prescribed ellipses.
+    method : {"auto", "classic", "simultaneous"}, default "auto"
+        Classic corrects the largest free harmonic term at each step.
+        Simultaneous updates all free geometry parameters together.
+        Auto starts with classic and can switch to simultaneous updates
+        when convergence is slow.
+    sampling : {"polar", "eccentric"}, default "polar"
+        Sample by polar angle or uniformly in eccentric anomaly.
+        The same angular variable defines the harmonic basis.
     minit, maxit : int, optional
         Minimum and maximum iterations per fitted ring, default 10 and 50.
     conver : float, default 0.05
@@ -282,8 +290,10 @@ class FitIsophotes(_Masked, ImagePost[IsophoteList], name="fit_isophotes", versi
     IsophoteList
         Select an individual ellipse by index or get_closest(sma).
         Arrays ordered by sma. Geometry includes x0 and y0 in x-axis units,
-        ellipticity eps and angle pa in radians. Intensities intens, int_err and
-        rms share image units. The radial gradient grad is per x-axis unit.
+        ellipticity eps and angle pa in radians. The mean intens, rms and
+        both intensity errors share image units. int_err holds the ellipse
+        fixed. int_err_fit accounts for refitting the free geometry at
+        fixed sma. The radial gradient grad is per x-axis unit.
         The dimensionless a3, b3, a4 and b4 measure higher harmonics.
         Inspect n_data, n_flag, n_iter, stop_code and valid for each ring.
         Formal errors account for shared pixels in bilinear interpolation
@@ -297,7 +307,8 @@ class FitIsophotes(_Masked, ImagePost[IsophoteList], name="fit_isophotes", versi
     Notes
     -----
     Bilinear intensity samples provide first and second harmonics for
-    centre and shape corrections. The default pixel centres of a bare
+    centre and shape corrections. All methods use a stable shape correction
+    near a circle. The default pixel centres of a bare
     array are (column + 0.5, row + 0.5). Only converged fits (code 0)
     and fixed geometry (4) are valid. Other codes mark inadequate coverage
     (1), the iteration limit (2), insufficient or degenerate samples (3),
@@ -328,6 +339,8 @@ class FitIsophotes(_Masked, ImagePost[IsophoteList], name="fit_isophotes", versi
     fix_center: bool = False
     fix_eps: bool = False
     fix_pa: bool = False
+    method: str = "auto"
+    sampling: str = "polar"
     minit: int = 10
     maxit: int = 50
     conver: float = 0.05
@@ -337,6 +350,10 @@ class FitIsophotes(_Masked, ImagePost[IsophoteList], name="fit_isophotes", versi
     mask: MaskLike = None
 
     def __post_init__(self) -> None:
+        if not isinstance(self.method, str) or self.method not in ("auto", "classic", "simultaneous"):
+            raise ValueError("method must be 'auto', 'classic' or 'simultaneous'.")
+        if not isinstance(self.sampling, str) or self.sampling not in ("polar", "eccentric"):
+            raise ValueError("sampling must be 'polar' or 'eccentric'.")
         super().__post_init__()
         if self.sma is None:
             return
@@ -363,6 +380,8 @@ class FitIsophotes(_Masked, ImagePost[IsophoteList], name="fit_isophotes", versi
             fix_center=self.fix_center,
             fix_eps=self.fix_eps,
             fix_pa=self.fix_pa,
+            method=self.method,
+            sampling=self.sampling,
             minit=self.minit,
             maxit=self.maxit,
             conver=self.conver,

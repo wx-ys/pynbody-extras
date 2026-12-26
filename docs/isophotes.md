@@ -9,6 +9,28 @@ Choose an initial centre near the galaxy and a starting ring where the
 brightness clearly decreases outwards. The C++ extension runs the fit.
 You can read the result without the extension, Photutils or Astropy.
 
+## Choosing the fit
+
+For a centred image start with `fit = image.fit_isophotes()`. The first
+ellipse starts at the image centre with ellipticity 0.2 and angle zero.
+To draw the closest usable ring call
+`fit.get_closest(25, valid_only=True).plot(ax, color="cyan")`.
+An empty selection raises ValueError. Inspect `fit.stop_code` if the object
+is off centre, the gradient is weak or the outer image is incomplete.
+
+| Option | Behaviour |
+| --- | --- |
+| `method="auto"` | Start with the largest free harmonic. After half the iteration budget and at least the minimum iteration count, switch to damped simultaneous updates for a slow ring. |
+| `method="classic"` | Keep the single-term iteration with the near-circular correction. Use for comparison with the earlier solver. |
+| `method="simultaneous"` | Update all free parameters from the same fitted harmonics and gradient. |
+| `sampling="polar"` | Use the polar angle and approximately pixel-sized steps by default. |
+| `sampling="eccentric"` | Sample uniformly in eccentric anomaly E at (a cos E, b sin E) before rotation. Useful on flattened sources. This changes the harmonic basis, including the reported third and fourth orders. |
+
+For example, `image.fit_isophotes(method="simultaneous", sampling="eccentric")`
+uses both alternatives. The requested `method` and `sampling` stay on rows,
+slices and stored profiles. Compare harmonic coefficients in the same basis.
+All methods use the same stopping criterion and respect the iteration limit.
+
 ## Recover a rotated exponential disc
 
 ```python
@@ -116,6 +138,7 @@ continues to work. The following names apply to both profiles and rings.
 | `sma`, `x0`, `y0`, `eps`, `pa` | Semimajor axis, centre, ellipticity and position angle. `ellipticity` aliases `eps`. |
 | `n_data`, `n_flag`, `n_iter` | Retained samples, rejected samples and iterations. Also available as `ndata`, `nflag`, `niter`. |
 | `intens`, `rms`, `int_err` | Sample mean, sample standard deviation and standard error of the mean accounting for shared pixels. The mean and its error also have names `intensity`, `intensity_err`. |
+| `int_err_fit` | Linearized error after fitting the free geometry at fixed semimajor axis. Also available as `intensity_err_fit`. |
 | `grad`, `gradient_err`, `gradient_rel_err` | Outward intensity derivative per x-axis unit, propagated error of the difference of two means divided by their radial separation, and `grad_error / abs(grad)`. The error names also accept `grad_error` and `grad_r_error`. |
 | `sarea`, `pix_stddev` | Photutils bilinear approximations for nominal sector area (2 square pixels) and pixel scatter (`sqrt(2) * rms`). |
 | `a3`, `b3`, `a4`, `b4` | Dimensionless shape deviations. The spellings `a_3`, `b_3`, `a_4`, `b_4` also work, including the `_err` suffix. |
@@ -128,7 +151,7 @@ grid, integrate each selected pixel with its own area separately.
 
 ## Fitting and uncertainties
 
-The solver uses the [Photutils polar-angle formulation](https://docs.astropy.org/projects/photutils/en/stable/user_guide/isophote.html#geometry-corrections)
+The default uses the [Photutils polar-angle formulation](https://docs.astropy.org/projects/photutils/en/stable/user_guide/isophote.html#geometry-corrections)
 of Jedrzejewski's method. It samples the ring by bilinear interpolation at
 roughly one-pixel intervals and fits the first two harmonics by ordinary
 least squares. The largest free amplitude usually drives one geometry
@@ -190,6 +213,18 @@ real structure in the galaxy.
   already fitted. If the residuals cannot constrain the variance or the
   fit fails, the corresponding formal errors are NaN.
 
+### Which intensity error should I use?
+
+Use `int_err` for a prescribed ellipse. Use `int_err_fit` to estimate
+repeatability when refitting a galaxy at the same semimajor axis.
+This linearizes the first and second harmonic conditions for the free
+parameters, then projects the resulting mean weights back onto the
+pixels. It includes the covariance of the mean and the geometry changes.
+The two estimates coincide for fixed geometry. The fitted error is NaN
+for failed fits, a singular response, a freely fitted exact circle or
+older profiles that did not store it. Neither estimate models prior
+smoothing, particle clustering or switching between distinct solutions.
+
 ### Comparison with Photutils
 
 The [Photutils 3.2.0 implementation](https://github.com/astropy/photutils/tree/3.2.0/photutils/isophote)
@@ -225,7 +260,7 @@ restored = CalculatorBase.from_key(plan.signature_key)
 assert restored.operation == "image.fit_isophotes"
 ```
 
-Run `restored(sim)` on a snapshot with positions and masses. Version 3 of
+Run `restored(sim)` on a snapshot with positions and masses. Version 4 of
 the `image.fit_isophotes` Post returns an `IsophoteList`. Reading a saved
 profile preserves its original values and errors. To use the revised
 solver, create a new plan and remeasure the image. For a measured

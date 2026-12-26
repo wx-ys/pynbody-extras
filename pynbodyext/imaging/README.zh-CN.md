@@ -50,7 +50,9 @@ blurred = column.psf(fwhm="1 kpc")
 选出最接近目标半径的有效环，再用 `ring.plot(ax, color="orange")` 将它叠加在原图上。
 
 接近圆形时，方位角本身难以约束。比较多个环时可同时查看
-`eps * cos(2 * pa)` 和 `eps * sin(2 * pa)`。第 3 版 Post 的误差估计考虑了采样点共用的像素。
+`eps * cos(2 * pa)` 和 `eps * sin(2 * pa)`。第 4 版 Post 支持
+`method="auto"`、`"classic"` 或 `"simultaneous"`，以及 `sampling="polar"` 或
+`"eccentric"`。`int_err` 与计入几何拟合影响的均值误差 `int_err_fit` 都考虑了共享像素。
 [拟合指南](../../docs/isophotes.zh-CN.md) 介绍噪声假设、孔径求和、掩码、固定几何与配方回放。
 用 `image.isophote(threshold)` 可测量单个亮度选区的面积与几何矩。
 

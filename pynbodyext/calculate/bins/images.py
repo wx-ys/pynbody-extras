@@ -408,6 +408,8 @@ class ImagePlan(BoundPost["ImageData"]):
         fix_center: bool = False,
         fix_eps: bool = False,
         fix_pa: bool = False,
+        method: str = "auto",
+        sampling: str = "polar",
         minit: int = 10,
         maxit: int = 50,
         conver: float = 0.05,
@@ -442,6 +444,14 @@ class ImagePlan(BoundPost["ImageData"]):
         fix_center, fix_eps, fix_pa : bool, default False
             Hold the centre, ellipticity or position angle fixed respectively.
             Set all three to sample prescribed ellipses.
+        method : {"auto", "classic", "simultaneous"}, default "auto"
+            Classic corrects the largest free harmonic term at each step.
+            Simultaneous updates all free geometry parameters together.
+            Auto starts with classic and can switch to simultaneous updates
+            when convergence is slow.
+        sampling : {"polar", "eccentric"}, default "polar"
+            Sample by polar angle or uniformly in eccentric anomaly.
+            The same angular variable defines the harmonic basis.
         minit, maxit : int, optional
             Minimum and maximum iterations per fitted ring, default 10 and 50.
         conver : float, default 0.05
@@ -462,6 +472,9 @@ class ImagePlan(BoundPost["ImageData"]):
             Evaluation returns an IsophoteList in increasing radius order.
             Use valid and stop_code to select reliable rows before
             interpreting the geometry, intensity and harmonic coefficients.
+            The mean intensity errors int_err and int_err_fit are in image
+            units. The former holds the fitted ellipse fixed and the latter
+            accounts for refitting the free geometry at fixed sma.
 
         See Also
         --------
@@ -472,6 +485,8 @@ class ImagePlan(BoundPost["ImageData"]):
         The compiled extension samples each ellipse with bilinear interpolation.
         The first two harmonics guide the geometry corrections. Both the
         inward and outward fits start from the selected seed radius.
+        All methods use a stable shape correction near a circle. Replay
+        preserves the update method and the angular sampling convention.
 
         Examples
         --------
@@ -494,6 +509,8 @@ class ImagePlan(BoundPost["ImageData"]):
             fix_center=fix_center,
             fix_eps=fix_eps,
             fix_pa=fix_pa,
+            method=method,
+            sampling=sampling,
             minit=minit,
             maxit=maxit,
             conver=conver,

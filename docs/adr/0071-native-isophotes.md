@@ -44,3 +44,22 @@ least squares for geometry. Use both second-harmonic components to update a
 free, nearly circular shape without dividing by its vanishing ellipticity.
 Retain the original angular convention and keep stored profiles unchanged.
 These numerical changes require new recipes for remeasurement.
+
+## Solver options and fitted mean errors
+
+Post version 4 records update method and sampling angle in the recipe.
+The default retains the polar basis. At half the iteration limit, once
+the minimum iteration count has also been reached, a slow ring can use
+damped simultaneous corrections. Keep the same stopping test. Expose
+both strategies separately for controlled comparisons. Uniform eccentric
+anomaly changes both positions and the harmonic basis. Retain the choice
+on saved rows so coefficients from different bases remain identifiable.
+
+At fixed semimajor axis, let L map the samples to the free low-order
+harmonics, D give their radial response to each geometry parameter, and w
+average the retained samples. Linearization of the fitted constraints
+gives effective weights wᵀ − wᵀ D (L D)⁻¹ L. Solve the small system with
+pivoting. Apply the same sparse pixel projection used for other errors.
+Report this as int_err_fit alongside the conditional int_err. An undefined
+linearization gives NaN. Older measurements lack the new error, and
+loading them never runs a fit.

@@ -40,6 +40,19 @@ for bilinear sampling, harmonics and geometry updates.
 - [x] Use version 3 of the Post for the revised solver. Keep existing profile
   values readable without silently recomputing their uncertainties.
 
+### Solver controls and default workflow
+
+- [x] Use Post version 4 for measured images and plans. Expose
+  automatic, single-term and simultaneous geometry updates plus polar and
+  eccentric-anomaly sampling. Preserve these choices in replay.
+- [x] Keep the default usable without a starting ellipse. Respect fixed
+  parameters, including zero ellipticity with a specified position angle.
+  Keep explicit iteration limits and convergence criteria.
+- [x] Retain the conditional mean error and also estimate the uncertainty
+  from refitting geometry at fixed radius. Preserve existing saved values.
+- [x] Reduce native sampling and shared-pixel overhead. Compare the new
+  default and explicit choices on common inputs with quality checks.
+
 ## Design notes
 
 Use the existing optional pybind11 module. Keep units, mask alignment, radius
@@ -53,6 +66,17 @@ input validation, recipe reconstruction, native loading and portable results.
 Run repository checks and all tests. Review the numerical boundary before merging.
 
 ## Evidence for review
+
+### Post version 4
+
+All six combinations of sampling and correction method recovered the
+known geometry of the rotated test disc. An independent dense calculation
+checks the linearized mean error on masked arcs with partial parameter
+locks. For 500 Gaussian noise realizations of one model, the observed
+scatter of the refitted mean divided by the RMS formal error was 1.97
+using int_err and 1.03 using int_err_fit. At fixed geometry it was 0.97.
+The same two public benchmark discs again converged at all 28 radii in
+290 iterations, with maximum absolute ellipticity difference below 4.1e-15.
 
 ### Post version 3
 

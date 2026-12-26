@@ -32,9 +32,38 @@ def test_isophote_plan_freezes_radii_and_mask_for_replay():
     assert CalculatorBase.from_key(key).signature_key == key
     restored = calculator_from_signature(signature)
     assert restored.operation == "image.fit_isophotes"
-    assert restored.version == 3
+    assert restored.version == 4
+    assert restored.settings["method"] == "auto"
+    assert restored.settings["sampling"] == "polar"
     assert restored.settings["sma"] == op.sma
     np.testing.assert_array_equal(restored.settings["mask"], op.mask)
+
+
+def test_solver_choices_are_part_of_the_replayed_image_recipe():
+    image = (Bin1D("x", 0, 42, 42) @ Bin1D("y", 0, 32, 32))["mass.sum"].image
+    keys = set()
+    for method in ("auto", "classic", "simultaneous"):
+        for sampling in ("polar", "eccentric"):
+            fit = image.fit_isophotes(8.0, method=method, sampling=sampling)
+            restored = CalculatorBase.from_key(fit.signature_key)
+            assert restored.settings["method"] == method
+            assert restored.settings["sampling"] == sampling
+            assert restored.signature_key == FitIsophotes(8.0, method=method, sampling=sampling)(image).signature_key
+            keys.add(restored.signature_key)
+    assert len(keys) == 6
+    assert (
+        image.fit_isophotes(8.0).signature_key
+        == image.fit_isophotes(8.0, method="auto", sampling="polar").signature_key
+    )
+
+
+@pytest.mark.parametrize(
+    "name, value", [("method", "fast"), ("sampling", "uniform"), ("method", None), ("sampling", ["polar"])]
+)
+def test_invalid_solver_choices_fail_at_binding(name, value):
+    image = (Bin1D("x", 0, 42, 42) @ Bin1D("y", 0, 32, 32))["mass.sum"].image
+    with pytest.raises(ValueError, match=name):
+        image.fit_isophotes(**{name: value})
 
 
 @pytest.mark.parametrize(
@@ -45,7 +74,8 @@ def test_binding_cannot_strip_radius_metadata_or_coerce_invalid_shapes(radii):
         ImagePost.available()["fit_isophotes"](sma=radii)
 
 
-def test_isophotes_match_typed_mask_and_portable_profile():
+@pytest.mark.parametrize("options", [{}, {"method": "simultaneous", "sampling": "eccentric"}])
+def test_isophotes_match_typed_mask_and_portable_profile(options):
     require_native()
     y, x = np.indices((37, 51))
     sim = pynbody.new(star=x.size)
@@ -56,6 +86,7 @@ def test_isophotes_match_typed_mask_and_portable_profile():
     source = (Bin1D("x", 0, 51, 51) @ Bin1D("y", 0, 37, 37))["mass.sum"]
     field = source(sim)
     settings = {
+        **options,
         "sma": (5.0, 8.0, 11.0),
         "x0": 23.5,
         "y0": 17.5,
