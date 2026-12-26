@@ -12,6 +12,8 @@ from pynbodyext.imaging.registration import factor, fixed_unit
 from pynbodyext.util import deps
 from pynbodyext.util.arrays import array_unit_source
 
+from .isophote_profile import IsophoteList
+
 if TYPE_CHECKING:
     from .data import ImageData
 
@@ -104,7 +106,7 @@ def fit(
     x0: float | None,
     y0: float | None,
     **options: Any,
-) -> dict[str, np.ndarray]:
+) -> IsophoteList:
     native = deps._native_symbol("fit_isophotes")
     if native is None:
         reason = deps.native_unavailable_reason() if deps.native_import_error() else "Rebuild pynbodyext._native."
@@ -137,19 +139,28 @@ def fit(
     span = min(abs(right - left), abs(top - bottom) * scale)
     radii, seed = _radii(sma, sma0, minsma, maxsma, step, linear, pixel, span)
     result: dict[str, np.ndarray] = native(pixels, x, y, radii, seed, pixel, xc, yc, **options)
+    if "_samples" not in result:
+        raise ImportError("Rebuild pynbodyext._native to obtain isophote profiles.", name=deps.NATIVE_MODULE)
+    samples = result.pop("_samples")
     result["sma"] = radii
     result["valid"] = (result["stop_code"] == 0) | (result["stop_code"] == 4)
     result["int_err"] = result["rms"] / np.sqrt(np.maximum(result["ndata"], 1))
+    # Photutils assigns an effective area of two pixels to bilinear samples.
+    result["sarea"] = np.full(radii.shape, 2.0)
+    result["pix_stddev"] = np.sqrt(result["sarea"]) * result["rms"]
 
     length, intensity = _unit(image.x_units, context), _unit(image.units, context)
     if length is not None:
-        for key in ("sma", "x0", "y0"):
+        samples = SimArray(samples, length)
+        for key in ("sma", "x0", "y0", "x0_err", "y0_err"):
             result[key] = SimArray(result[key], length)
     if intensity is not None:
-        for key in ("intens", "rms", "int_err"):
+        for key in ("intens", "rms", "int_err", "pix_stddev", "tflux_e", "tflux_c"):
             result[key] = SimArray(result[key], intensity)
     if length is not None or intensity is not None:
         gradient = (intensity or units.Unit("1")) / (length or units.Unit("1"))
         for key in ("grad", "grad_error"):
             result[key] = SimArray(result[key], gradient)
-    return result
+    offsets = np.concatenate(([0], np.cumsum(result["ndata"], dtype=np.intp)))
+    positions = tuple(samples[start:stop] for start, stop in zip(offsets[:-1], offsets[1:], strict=True))
+    return IsophoteList(**result, _samples=positions, _y_scale=scale)

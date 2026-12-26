@@ -29,3 +29,12 @@
 - Evidence: after the base update, three timed calls per case reproduced 28/28 converged radii with 290 iterations for each implementation. Medians on the clean and noisy examples were 5.58 and 5.31 ms in C++ versus 1200.44 and 1150.36 ms for Photutils. Numerical differences matched the five-repeat comparison in the specification.
 - Next: review ADR-071 and the gradient and coverage decisions in the pull request.
 - Blockers: no local test failures remain. Human review is pending.
+
+## 2026-12-27 03:20 +08:00 — Codex @ Windows
+
+- State: review, [PR #156](https://github.com/wx-ys/pynbody-extras/pull/156).
+- Done: revised ADR-071 and the acceptance criteria for a typed result. The version 2 Post and direct calls return IsophoteList. Indexing yields Isophote. Both support the 34 numerical attributes checked against Photutils 3.0.0, formal errors, plotting, retained sample locations and portable storage. Use a fresh plan for the new product.
+- Failing tests: the prototype lacked IsophoteList, raised KeyError on integer indexing and had no plot method or geometry errors. Normalizing aperture coordinates initially excluded eight boundary pixels in a radius-13 circle and four for an axis ratio of 0.5.
+- Checks: rebuilt the extension. All 51 focused cases passed, including masked arcs, independent covariance projection, extreme scales, aperture boundaries and unit-aware offline drawing. Ran the three examples in the guide and the comparison script. The metadata, lock, Ruff, both mypy checks, documentation, catalogue verification and scientific docstring audit passed. The full suite is running.
+- Evidence: five warmed calls on each benchmark disc gave 6.44 and 7.83 ms in C++ versus 1168.14 and 1143.72 ms in Photutils 3.0.0. Rechecked angle and ellipticity uncertainties by SVD of the design matrix on each implementation's own samples. The benchmark now includes that check outside the timing loop.
+- Next: record full-suite and CI results in the PR. Review the independent-sample approximation before using these errors for inference. The proposal requires human review before merge.

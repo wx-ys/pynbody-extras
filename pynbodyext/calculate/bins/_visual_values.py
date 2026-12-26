@@ -15,6 +15,15 @@ def _image(data: dict[str, Any]) -> Any:
     return ImageData(**{**data, "ops": ops})
 
 
+def _isophotes(data: dict[str, Any]) -> Any:
+    from pynbodyext.imaging.image import Isophote, IsophoteList
+
+    if type(data["single"]) is not bool:
+        raise ValueError("Expected a single ring or an isophote profile.")
+    cls = Isophote if data["single"] else IsophoteList
+    return cls(**data["columns"], _samples=data["samples"], _y_scale=data["scale"])
+
+
 def _view(data: dict[str, Any]) -> Any:
     from .observations import View
 
@@ -42,6 +51,7 @@ def _frame(data: dict[str, Any], *, evolving: bool) -> Any:
 
 
 _register_builtin_factory("image_v1", _image)
+_register_builtin_factory("isophotes_v1", _isophotes)
 _register_builtin_factory("camera_v1", Camera.from_dict)
 _register_builtin_factory("view_v1", _view)
 _register_builtin_factory("transfer_v1", lambda data: _volume_backend().TransferFunction.from_dict(data))

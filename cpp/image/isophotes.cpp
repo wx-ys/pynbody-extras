@@ -145,12 +145,41 @@ struct Samples {
     bool covered(double fraction) const { return points.size() >= fraction * total; }
 };
 
+// Keep the small triangular factor for uncertainty estimates on the final
+// ellipse. These formal errors assume independent samples of equal variance.
+template<std::size_t N>
+struct NormalSystem {
+    double matrix[N][N + 1]{};
+
+    std::array<double, N> errors(const Samples& residual, std::size_t fitted) const {
+        std::array<double, N> result;
+        result.fill(missing);
+        const auto n = residual.points.size();
+        if (n <= fitted) return result;
+        const double sigma = scatter(residual.points, 0., n - fitted);
+        // Elimination of X^T X leaves D*U in the upper triangle, where U
+        // has unit diagonal and X^T X = U^T D U. For each harmonic solve
+        // U^T z = e_i. Its unscaled variance is z^T D^{-1} z.
+        for (std::size_t i = 1; i < N; ++i) {
+            double z[N]{}, variance = 0;
+            z[i] = 1;
+            for (std::size_t j = i; j < N; ++j) {
+                const double scaled = z[j] / matrix[j][j];
+                variance += z[j] * scaled;
+                for (std::size_t k = j + 1; k < N; ++k) z[k] -= scaled * matrix[j][k];
+            }
+            result[i] = sigma * std::sqrt(variance);
+        }
+        return result;
+    }
+};
+
 // A small least-squares system with bounded trigonometric columns. Centre
 // intensities first so a bright constant background does not leak into shape.
 template<std::size_t N, class Basis>
-bool subtract_model(Samples& sample, Basis basis, std::array<double, N>& coeff) {
+bool subtract_model(Samples& sample, Basis basis, std::array<double, N>& coeff, NormalSystem<N>& system) {
     if (sample.points.size() <= N) return false;
-    double matrix[N][N + 1]{};
+    auto& matrix = system.matrix;
     for (const auto& p : sample.points) {
         const auto b = basis(p);
         for (std::size_t i = 0; i < N; ++i) {
@@ -193,28 +222,62 @@ double wrap(double angle) {
 
 struct Result {
     Geometry geometry;
+    double tflux_e = missing, tflux_c = missing;
+    py::ssize_t npix_e = 0, npix_c = 0;
     double intens = missing, rms = missing, grad = missing, grad_error = missing;
+    double grad_r_error = missing, x0_err = missing, y0_err = missing, ellip_err = missing, pa_err = missing;
     double a3 = missing, b3 = missing, a4 = missing, b4 = missing;
+    double a3_err = missing, b3_err = missing, a4_err = missing, b4_err = missing;
     int ndata = 0, nflag = 0, niter = 0, stop_code = 3;
+
+    // Empirical projection of the low harmonic errors (Busko 1996,
+    // ASPC 101, 139), as in photutils.isophote.Isophote._compute_errors.
+    void geometry_errors(const Samples& residual, const NormalSystem<5>& low, double a, const Options& opt) {
+        const auto error = low.errors(residual, 5);
+        const double slope = std::abs(grad), q = 1 - geometry.eps;
+        if (!opt.fix_center) {
+            const double major = error[2] / slope, minor = q * error[1] / slope;
+            const double c = std::cos(geometry.pa), s = std::sin(geometry.pa);
+            x0_err = std::hypot(major * c, minor * s);
+            y0_err = std::hypot(major * s, minor * c);
+        }
+        if (!opt.fix_eps) ellip_err = 2 * q * (error[4] / slope) / a;
+        if (!opt.fix_pa && geometry.eps >= 1.e-8)
+            pa_err = 2 * q * (error[3] / slope) / a / (geometry.eps * (1 + q));
+    }
 
     void deviations(Samples& residual, double a) {
         const double norm = a * std::abs(grad);
         if (!(norm > 0 && std::isfinite(norm))) return;
+        // Count all earlier harmonics but only one intercept, as in
+        // Photutils 3.2. Propagate the gradient error even near zero amplitude.
+        const bool estimate = (stop_code == 0 || stop_code == 4) && std::isfinite(grad_r_error);
+        NormalSystem<3> third, fourth;
         std::array<double, 3> h;
         if (!subtract_model(residual, [](const Point& p) {
                 return std::array<double, 3>{1, p.s * (3 - 4 * p.s * p.s), p.c * (4 * p.c * p.c - 3)};
-            }, h)) return;
+            }, h, third)) return;
         // A half-turn leaves the ellipse unchanged but reverses odd terms.
         // Express them relative to the returned major axis in [0, pi).
         const double sign = std::cos(geometry.pa - wrap(geometry.pa)) < 0 ? -1 : 1;
         a3 = sign * h[1] / norm;
         b3 = sign * h[2] / norm;
+        if (estimate) {
+            const auto error = third.errors(residual, 7);
+            a3_err = std::hypot(error[1] / norm, a3 * grad_r_error);
+            b3_err = std::hypot(error[2] / norm, b3 * grad_r_error);
+        }
         if (!subtract_model(residual, [](const Point& p) {
                 const double s2 = 2 * p.s * p.c, c2 = p.c * p.c - p.s * p.s;
                 return std::array<double, 3>{1, 2 * s2 * c2, c2 * c2 - s2 * s2};
-            }, h)) return;
+            }, h, fourth)) return;
         a4 = h[1] / norm;
         b4 = h[2] / norm;
+        if (estimate) {
+            const auto error = fourth.errors(residual, 9);
+            a4_err = std::hypot(error[1] / norm, a4 * grad_r_error);
+            b4_err = std::hypot(error[2] / norm, b4 * grad_r_error);
+        }
     }
 };
 
@@ -227,6 +290,8 @@ void gradient(const Detector& image, double a, const Options& options, Samples& 
         row.grad_error = std::hypot(row.rms / std::sqrt(row.ndata), outer.rms / std::sqrt(outer.points.size())) / delta;
         if (row.grad < 0) break;
     }
+    if (row.grad != 0 && std::isfinite(row.grad) && std::isfinite(row.grad_error))
+        row.grad_r_error = row.grad_error / std::abs(row.grad);
 }
 
 // The first harmonic moves the centre along the minor or major axis.
@@ -277,7 +342,8 @@ Result fit_one(const Detector& image, double a, Geometry g, const Options& opt, 
             return row;
         }
         std::array<double, 5> h;
-        if (!subtract_model(sample, low_orders, h)) return row;
+        NormalSystem<5> low;
+        if (!subtract_model(sample, low_orders, h, low)) return row;
         gradient(image, a, opt, outer, row);
         if (fixed) {
             row.stop_code = 4;
@@ -306,6 +372,7 @@ Result fit_one(const Detector& image, double a, Geometry g, const Options& opt, 
         const double tolerance = opt.conver * std::sqrt(2.) * scatter(sample.points, 0., sample.points.size());
         if (iteration >= minit && amplitude <= tolerance) {
             row.stop_code = row.grad_error <= -0.5 * row.grad ? 0 : 5;
+            if (row.stop_code == 0) row.geometry_errors(sample, low, a, opt);
             row.deviations(sample, a);
             return row;
         }
@@ -330,6 +397,68 @@ Result fit_one(const Detector& image, double a, Geometry g, const Options& opt, 
     best.niter = opt.maxit;
     best.deviations(best_residual, a);
     return best;
+}
+
+// Sum finite pixels by centre membership. Clipping applies to the sampled
+// line only. A photometric aperture keeps all unmasked enclosed pixels.
+void apertures(const Detector& image, double a, Result& row) {
+    const auto& g = row.geometry;
+    const auto& x = image.x;
+    const auto& y = image.y;
+    const double c = std::cos(g.pa), s = std::sin(g.pa), q = 1 - g.eps;
+    // Include boundary centres despite roundoff in the normalized squared
+    // radius. The minor-axis projection amplifies coordinate errors by 1/q.
+    constexpr double roundoff = 8 * std::numeric_limits<double>::epsilon();
+    constexpr double circle_limit = 1 + roundoff;
+    const double ellipse_limit = 1 + roundoff / q;
+    const double reach = a * circle_limit;
+    const auto left = std::lower_bound(x.coord, x.coord + x.n, g.x - reach) - x.coord;
+    const auto right = std::upper_bound(x.coord, x.coord + x.n, g.x + reach) - x.coord;
+    const auto bottom = std::lower_bound(y.coord, y.coord + y.n, g.y - reach) - y.coord;
+    const auto top = std::upper_bound(y.coord, y.coord + y.n, g.y + reach) - y.coord;
+    double ellipse = 0, circle = 0;
+    for (auto j = bottom; j < top; ++j) {
+        const double dy = (y.coord[j] - g.y) / a;
+        for (auto i = left; i < right; ++i) {
+            const double value = image.data[j * x.n + i];
+            const double dx = (x.coord[i] - g.x) / a;
+            if (!std::isfinite(value) || dx * dx + dy * dy > circle_limit) continue;
+            ++row.npix_c;
+            circle += value;
+            const double u = c * dx + s * dy, v = (c * dy - s * dx) / q;
+            if (q == 1 || u * u + v * v <= ellipse_limit) {
+                ++row.npix_e;
+                ellipse += value;
+            }
+        }
+    }
+    if (row.npix_e) row.tflux_e = ellipse;
+    if (row.npix_c) row.tflux_c = circle;
+}
+
+// Replay only the final geometries, preserving the actual angular phase,
+// clipping and exclusions. The profile does not retain the source detector.
+py::array_t<double> sampled_coordinates(const Detector& image, const double* a,
+                                        const std::vector<Result>& rows, const Options& options) {
+    py::ssize_t count = 0;
+    for (const auto& row : rows) count += row.ndata;
+    py::array_t<double> xy({count, py::ssize_t{2}});
+    double* out = xy.mutable_data();
+    py::gil_scoped_release release;
+    Samples sample;
+    for (std::size_t i = 0; i < rows.size(); ++i) {
+        const auto& g = rows[i].geometry;
+        sample.extract(image, g, a[i], options);
+        if (static_cast<int>(sample.points.size()) != rows[i].ndata)
+            throw std::runtime_error("Image samples changed during isophote fitting");
+        const double c = std::cos(g.pa), s = std::sin(g.pa), q = 1 - g.eps;
+        for (const auto& p : sample.points) {
+            const double r = a[i] * q / std::sqrt(q * q * p.c * p.c + p.s * p.s);
+            *out++ = g.x + r * (c * p.c - s * p.s);
+            *out++ = g.y + r * (s * p.c + c * p.s);
+        }
+    }
+    return xy;
 }
 
 py::dict fit(Array pixels, Array x, Array y, Array radii, py::ssize_t seed, double pixel,
@@ -370,6 +499,8 @@ py::dict fit(Array pixels, Array x, Array y, Array radii, py::ssize_t seed, doub
                 if (rows[i].stop_code == 0) g = rows[i].geometry;
             }
         }
+        for (py::ssize_t i = 0; i < n; ++i)
+            if (rows[i].stop_code == 0 || rows[i].stop_code == 4) apertures(image, a[i], rows[i]);
     }
     py::dict columns;
     auto column = [&](const char* name, auto read) {
@@ -386,6 +517,15 @@ py::dict fit(Array pixels, Array x, Array y, Array radii, py::ssize_t seed, doub
     column("rms", [](const Result& r) { return r.rms; });
     column("grad", [](const Result& r) { return r.grad; });
     column("grad_error", [](const Result& r) { return r.grad_error; });
+    column("grad_r_error", [](const Result& r) { return r.grad_r_error; });
+    column("x0_err", [](const Result& r) { return r.x0_err; });
+    column("y0_err", [](const Result& r) { return r.y0_err; });
+    column("ellip_err", [](const Result& r) { return r.ellip_err; });
+    column("pa_err", [](const Result& r) { return r.pa_err; });
+    column("a3_err", [](const Result& r) { return r.a3_err; });
+    column("b3_err", [](const Result& r) { return r.b3_err; });
+    column("a4_err", [](const Result& r) { return r.a4_err; });
+    column("b4_err", [](const Result& r) { return r.b4_err; });
     column("a3", [](const Result& r) { return r.a3; });
     column("b3", [](const Result& r) { return r.b3; });
     column("a4", [](const Result& r) { return r.a4; });
@@ -394,6 +534,11 @@ py::dict fit(Array pixels, Array x, Array y, Array radii, py::ssize_t seed, doub
     column("nflag", [](const Result& r) { return r.nflag; });
     column("niter", [](const Result& r) { return r.niter; });
     column("stop_code", [](const Result& r) { return r.stop_code; });
+    column("tflux_e", [](const Result& r) { return r.tflux_e; });
+    column("tflux_c", [](const Result& r) { return r.tflux_c; });
+    column("npix_e", [](const Result& r) { return r.npix_e; });
+    column("npix_c", [](const Result& r) { return r.npix_c; });
+    columns["_samples"] = sampled_coordinates(image, a, rows, options);
     return columns;
 }
 }  // namespace

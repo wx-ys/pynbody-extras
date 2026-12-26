@@ -8,6 +8,7 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate import Bin1D, CalculatorBase, FitIsophotes, ImagePost, calculator_from_signature
 from pynbodyext.calculate.store.codec import ValueCodec
+from pynbodyext.imaging.image import IsophoteList
 
 
 def test_isophote_plan_freezes_radii_and_mask_for_replay():
@@ -31,6 +32,7 @@ def test_isophote_plan_freezes_radii_and_mask_for_replay():
     assert CalculatorBase.from_key(key).signature_key == key
     restored = calculator_from_signature(signature)
     assert restored.operation == "image.fit_isophotes"
+    assert restored.version == 2
     assert restored.settings["sma"] == op.sma
     np.testing.assert_array_equal(restored.settings["mask"], op.mask)
 
@@ -71,7 +73,9 @@ def test_isophotes_match_typed_mask_and_portable_profile():
     codec = ValueCodec(portable_only=True)
     stored = codec.decode(codec.encode(replayed))
     for actual in (field.image.post.fit_isophotes(**settings, mask=field > 0), replayed, stored):
+        assert isinstance(actual, IsophoteList)
         assert actual.keys() == expected.keys()
-        for column in expected:
+        np.testing.assert_array_equal(actual[1].sampled_coordinates(), expected[1].sampled_coordinates())
+        for column in expected.keys():
             np.testing.assert_array_equal(actual[column], expected[column])
         assert actual["intens"].units == expected["intens"].units

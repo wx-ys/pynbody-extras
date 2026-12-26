@@ -45,13 +45,17 @@ On uneven grids, use the individual edges. With no edges the pixel centres are
 
 ## Elliptical isophotes
 
-Use `image.fit_isophotes([10, 15, 20], sma0=15)` to measure how the
-centre, ellipticity, position angle and intensity vary with semimajor
-axis. Distances use the x-axis unit. Select `profile["valid"]` before
-interpreting the fitted rings. The [fitting guide](../../docs/isophotes.md)
-covers automatic spacing, fixed geometry, masks and recipe replay.
-This operation requires the C++ extension. Use `image.isophote(threshold)`
-for the area and moments of one brightness selection.
+Run `fit = image.fit_isophotes([10, 15, 20], sma0=15)` on linear
+intensities with the C++ extension. The result is an `IsophoteList`.
+Read `fit.sma`, `fit.ellipticity`, `fit.pa` and `fit.intensity` as
+arrays. Distances use the x-axis unit and angles use radians.
+Each `fit[i]` is an `Isophote` with the same attributes for one ring.
+If `fit.valid.any()`, use `ring = fit[fit.valid].get_closest(15)`
+and `ring.plot(ax, color="orange")` to overlay the nearest valid ring
+on the image axes. The [fitting guide](../../docs/isophotes.md) covers
+uncertainties, aperture sums, masks, fixed geometry and recipe replay.
+Use `image.isophote(threshold)` for the area and moments of one brightness
+selection.
 
 ## Missing pixels and physical scales
 

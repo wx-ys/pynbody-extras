@@ -18,14 +18,21 @@ from pynbodyext.util.arrays import array_unit_source
 __catalog_system__ = "image"
 
 if TYPE_CHECKING:
-    from pynbodyext.imaging.image import ImageData
+    from pynbodyext.imaging.image import ImageData, IsophoteList
     from pynbodyext.imaging.image._types import MaskLike
 else:
     from typing import ForwardRef
 
     # Loading the calculator must leave the drawing stack unloaded.
     ImageData = ForwardRef("image_type()")
+    IsophoteList = ForwardRef("_isophote_list_type()")
     MaskLike = ForwardRef("_mask_type()")
+
+
+def _isophote_list_type() -> type[IsophoteList]:
+    from pynbodyext.imaging.image import IsophoteList
+
+    return IsophoteList
 
 
 def _mask_type() -> Any:
@@ -408,7 +415,7 @@ class ImagePlan(BoundPost["ImageData"]):
         nclip: int = 0,
         sclip: float = 3.0,
         mask: MaskLike = None,
-    ) -> BoundPost[dict[str, np.ndarray]]:
+    ) -> BoundPost[IsophoteList]:
         """Plan an elliptical isophote fit to a scalar image at one or more radii.
 
         Parameters
@@ -452,8 +459,8 @@ class ImagePlan(BoundPost["ImageData"]):
         Returns
         -------
         BoundPost
-            Evaluation returns one-dimensional columns in increasing radius
-            order. Use valid and stop_code to select reliable rows before
+            Evaluation returns an IsophoteList in increasing radius order.
+            Use valid and stop_code to select reliable rows before
             interpreting the geometry, intensity and harmonic coefficients.
 
         See Also

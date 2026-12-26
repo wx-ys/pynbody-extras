@@ -23,3 +23,14 @@ as a reference. Keep the detector frame, including nonuniform pixel centres.
 Only converged fits seed neighbours. Preserve failed rows and report their
 reason so radial selections remain aligned across images. Document the
 differences and test recovery on analytic images independently of Photutils.
+
+## Typed profile revision
+
+The user requested a typed radial sequence and error estimates. Advance the
+image Post to version 2 to distinguish the new product from the prototype
+dictionary. Retain named column reads. Integer selection and iteration yield
+single ellipses. Slices and masks yield profiles. Use the existing lazy visual
+value factories to restore both types from numerical columns and retained
+sample coordinates, without the detector or native module. Preserve the
+scale needed to plot y in the original detector frame. Project the native
+least-squares errors and mark unavailable uncertainties with NaN.

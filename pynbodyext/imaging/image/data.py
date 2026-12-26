@@ -70,6 +70,7 @@ from pynbodyext.util.arrays import (
 
 from ._arrays import _pixels, bin_centers, edges_are_uniform, pixel_width, resolve_edges, shape_hint
 from ._units import _unit_text
+from .isophote_profile import IsophoteList  # noqa: TC001 - public annotations
 from .ops import OPERATIONS, ImageDataView, ImageOp, ImageOps, OpRegistrar, ProcessOps, register_ops
 
 if TYPE_CHECKING:
@@ -797,7 +798,7 @@ class ImageData:
         nclip: int = 0,
         sclip: float = 3.0,
         mask: MaskLike = None,
-    ) -> dict[str, np.ndarray]:
+    ) -> IsophoteList:
         """Fit elliptical isophotes and measure a radial light profile on a linear image.
 
         Requires the C++ extension and compatible coordinates on both axes.
@@ -842,12 +843,16 @@ class ImageData:
 
         Returns
         -------
-        dict
-            One array per column ordered by sma. Geometry includes x0,
+        IsophoteList
+            Index a ring to plot it or inspect its sampled coordinates.
+            Columns are ordered by sma. Geometry includes x0,
             y0, eps and pa. Mean intens, rms and nominal standard error
             int_err share image units. grad and grad_error are per unit
             distance. a3, b3, a4 and b4 are dimensionless deviations.
-            ndata, nflag and niter count used samples, rejected samples
+            x0_err, y0_err, ellip_err, pa_err and a3_err through b4_err
+            give formal uncertainties. tflux_e and tflux_c sum pixels
+            inside the ellipse and the matching circle, respectively.
+            n_data, n_flag and n_iter count used samples, rejected samples
             and iterations. valid selects converged (stop_code 0) or
             fixed (4) rings. Other codes indicate poor coverage (1),
             iteration limit (2), deficient rank (3) or unstable gradient
@@ -858,7 +863,8 @@ class ImageData:
         Fit the first two polar harmonics to bilinear samples. Update
         the geometry from the strongest free term and local gradient.
         Normalize higher sine and cosine terms by sma times abs(grad).
-        Adjacent samples can share pixels, so int_err is approximate.
+        Errors assume independent samples. Adjacent samples can share
+        pixels. Fixed parameters have no estimated error and report NaN.
         Without edges the first pixel centre is (0.5, 0.5).
 
         Examples
@@ -868,7 +874,8 @@ class ImageData:
         >>> y, x = np.indices((81, 81)) - 40
         >>> image = ImageData(np.exp(-(x**2 + (y / 0.7) ** 2) / 450))
         >>> fit = image.fit_isophotes([10, 20, 30])
-        >>> assert fit["valid"].all() and np.allclose(fit["eps"], 0.3, atol=0.002)
+        >>> assert fit.valid.all() and np.allclose(fit.eps, 0.3, atol=0.002)
+        >>> assert fit.get_closest(19).sma == 20 and fit[0].intensity > fit[1].intensity
         """
         from ._arrays import aligned_mask, typical_width, validity_mask
         from ._ellipse import fit

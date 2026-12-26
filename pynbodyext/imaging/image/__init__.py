@@ -11,6 +11,7 @@ from ._lic_cache import LICCache
 from ._types import MaskLike
 from .adaptive import AdaptiveMap, adaptive_bin_map, adaptive_map_from_bins
 from .data import OPERATIONS, ImageData, ImageOp, as_image, register_ops
+from .isophote_profile import Isophote, IsophoteList
 from .lic import line_integral_convolution
 from .noise import add_noise, add_poisson_noise
 from .ops import ImageDataView, ImageOps
@@ -30,6 +31,8 @@ __all__ = [
     "ImageDataView",
     "ImageOp",
     "ImageOps",
+    "Isophote",
+    "IsophoteList",
     "LICCache",
     "OPERATIONS",
     "RGBImage",

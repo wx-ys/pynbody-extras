@@ -42,10 +42,14 @@ blurred = column.psf(fwhm="1 kpc")
 
 ## 椭圆等光度线
 
-用 `image.fit_isophotes([10, 15, 20], sma0=15)` 测量中心、椭率、方位角与亮度随
-半长轴的变化。距离使用 x 轴单位。分析拟合结果前先用 `profile["valid"]` 筛选有效环。
-[拟合指南](../../docs/isophotes.zh-CN.md) 介绍自动间距、固定几何、掩码与配方回放。
-此操作需要 C++ 扩展。用 `image.isophote(threshold)` 可测量单个亮度选区的面积与几何矩。
+在线性亮度图上运行 `fit = image.fit_isophotes([10, 15, 20], sma0=15)`，
+由 C++ 扩展拟合并返回 `IsophoteList`。用 `fit.sma`、`fit.ellipticity`、
+`fit.pa` 和 `fit.intensity` 读取整列数组。距离使用 x 轴单位，角度使用弧度。
+每个 `fit[i]` 都是一个 `Isophote`，同名属性给出单环的测量值。
+若 `fit.valid.any()` 为真，用 `ring = fit[fit.valid].get_closest(15)`
+选出最接近目标半径的有效环，再用 `ring.plot(ax, color="orange")` 将它叠加在原图上。
+[拟合指南](../../docs/isophotes.zh-CN.md) 介绍不确定性、孔径求和、掩码、固定几何与配方回放。
+用 `image.isophote(threshold)` 可测量单个亮度选区的面积与几何矩。
 
 ## 缺失像素与物理尺度
 

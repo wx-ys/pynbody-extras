@@ -5450,7 +5450,7 @@
       ],
       "required_parameters": [],
       "variadic": [],
-      "version": 1
+      "version": 2
     },
     "image.gini": {
       "defaults": {

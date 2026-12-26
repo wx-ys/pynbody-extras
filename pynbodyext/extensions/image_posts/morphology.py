@@ -11,7 +11,9 @@ from pynbody import units
 from pynbodyext.calculate.bins.images import (
     ImageData,
     ImagePost,
+    IsophoteList,
     MaskLike,
+    _isophote_list_type,  # noqa: F401 - resolve IsophoteList on inspection
     _mask_type,  # noqa: F401 - resolve MaskLike on inspection
     _Masked,
     image_type,  # noqa: F401 - resolve ImageData on inspection
@@ -231,7 +233,7 @@ class Isophote(ImagePost[dict[str, Any]], name="isophote"):
 
 
 @dataclass(frozen=True)
-class FitIsophotes(_Masked, ImagePost[dict[str, np.ndarray]], name="fit_isophotes"):
+class FitIsophotes(_Masked, ImagePost[IsophoteList], name="fit_isophotes", version=2):
     """Fit elliptical isophotes to a scalar image and measure the radial intensity profile.
 
     Use apply(image) for measured pixels or bind to an ImagePlan for replay.
@@ -277,12 +279,15 @@ class FitIsophotes(_Masked, ImagePost[dict[str, np.ndarray]], name="fit_isophote
 
     Returns
     -------
-    dict
+    IsophoteList
+        Select an individual ellipse by index or get_closest(sma).
         Arrays ordered by sma. Geometry includes x0 and y0 in x-axis units,
         ellipticity eps and angle pa in radians. Intensities intens, int_err and
         rms share image units. The radial gradient grad is per x-axis unit.
         The dimensionless a3, b3, a4 and b4 measure higher harmonics.
-        Inspect ndata, nflag, niter, stop_code and valid for each ring.
+        Inspect n_data, n_flag, n_iter, stop_code and valid for each ring.
+        Geometry and higher harmonics include formal errors assuming
+        independent samples, with NaN for fixed or unavailable estimates.
 
     See Also
     --------
@@ -305,7 +310,7 @@ class FitIsophotes(_Masked, ImagePost[dict[str, np.ndarray]], name="fit_isophote
     >>> y, x = np.indices((41, 41))
     >>> image = ImageData(np.exp(-((x - 20) ** 2 + ((y - 20) / 0.8) ** 2) / 128))
     >>> profile = FitIsophotes([6.0, 10.0], fix_center=True, fix_eps=True, fix_pa=True).apply(image)
-    >>> assert profile["valid"].all() and profile["intens"][0] > profile["intens"][1]
+    >>> assert profile.valid.all() and profile[0].intensity > profile[1].intensity
     """
 
     sma: float | tuple[float, ...] | list[float] | np.ndarray | None = None
@@ -341,7 +346,7 @@ class FitIsophotes(_Masked, ImagePost[dict[str, np.ndarray]], name="fit_isophote
             raise ValueError("sma must be a real scalar or one-dimensional sequence.")
         object.__setattr__(self, "sma", tuple(map(float, radii)) if radii.ndim else float(radii))
 
-    def process(self, value: ImageData) -> dict[str, np.ndarray]:
+    def process(self, value: ImageData) -> IsophoteList:
         """Fit the selected radii using only the measured image and frozen settings."""
         return value.fit_isophotes(
             sma=self.sma,

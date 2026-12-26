@@ -19,6 +19,8 @@ for bilinear sampling, harmonics and geometry updates.
 - [x] Retain axis and intensity units, handle exclusions, fixed geometry and failed rings explicitly.
 - [x] Match direct, registered and replayed results. Preserve the threshold operation.
 - [x] Compare numerical agreement and speed on the same radii with Photutils.
+- [x] Return an IsophoteList of Isophote rows. Support named arrays, integer and slice selection, iteration, nearest-radius lookup and plotting a single ring.
+- [x] Expose geometric and harmonic uncertainties, retained sample positions and aperture diagnostics. Preserve result types and units through portable storage.
 
 ## Design notes
 
@@ -38,13 +40,20 @@ See [ADR-071](../../adr/0071-native-isophotes.md), the [guide](../../isophotes.m
 and the [comparison script](../../../benchmarks/compare/fit_isophotes.py).
 On Windows with CPython 3.11.15, both implementations converged at all
 28 radii of each 257 × 321 disc in 290 iterations. Five warmed public
-calls gave the following medians while other local checks were running.
+calls gave the following medians, including typed profiles, error
+estimates, aperture sums and retained coordinates.
 
 | Input | Photutils 3.0.0 | Native | Max absolute Δeps | Max relative Δintensity |
 | --- | ---: | ---: | ---: | ---: |
-| Exponential disc | 2043.63 ms | 10.20 ms | 1.16e-5 | 2.12e-6 |
-| Gaussian noise σ = 0.001 added | 1894.13 ms | 9.01 ms | 4.56e-5 | 9.94e-5 |
+| Exponential disc | 1168.14 ms | 6.44 ms | 1.16e-5 | 2.12e-6 |
+| Gaussian noise σ = 0.001 added | 1143.72 ms | 7.83 ms | 4.56e-5 | 9.94e-5 |
 
-The two public workflows compute different diagnostics. Photutils also
-measures aperture fluxes and geometry uncertainties. These timings apply
-only to the examples above.
+The 34 numerical properties of Photutils 3.0.0 are available on the
+profile and each ring. Errors can differ substantially. At a radius of
+16.42 pixels on the noisy disc, Photutils reported an ellipticity error
+of 0.000116 and the native fit reported 0.000397. Recomputing the
+least-squares covariance by singular value decomposition (SVD) on each
+fit's own samples gave 0.000397 for both. Across both discs the native
+ellipticity and angle errors agreed with the independent SVD to within
+6e-13 relative. This checks the projection under the independent-sample
+assumption. It does not establish coverage under correlated noise.
