@@ -176,6 +176,8 @@ def probe(mode: str, native_mode: str) -> dict:
         for kernel in (
             "bin_percentile", "ellipsoid_indices", "grid_projection", "ppv_broaden_columns",
             "sph_deposit", "clump_groups", "chunk_moments",
+            "lic_trace", "lic_fast_batch", "lic_disks", "lic_unsteady",
+            "lic_fast", "lic_paths",
         ):
             assert callable(getattr(pynbodyext._native, kernel)), kernel
         assert len(bins["vcirc"]) == 2

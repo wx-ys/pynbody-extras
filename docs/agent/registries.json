@@ -29,7 +29,7 @@
     "hidden": 71,
     "image_views": 3,
     "listed": 93,
-    "posts": 30,
+    "posts": 31,
     "query_factories": 17,
     "statistics": 11,
     "transforms": 5
@@ -5589,6 +5589,31 @@
         "axis"
       ],
       "requires": null,
+      "variadic": [],
+      "version": 1
+    },
+    "value.lic": {
+      "defaults": {
+        "density": null,
+        "kernel": null,
+        "method": "classic",
+        "seed": 0,
+        "step": 1.0,
+        "steps": 16
+      },
+      "implementation": "pynbodyext.extensions.posts.lic.LineIntegralConvolution",
+      "keyword_only": [
+        "steps",
+        "step",
+        "method",
+        "kernel",
+        "density",
+        "seed"
+      ],
+      "required_parameters": [
+        "horizontal",
+        "vertical"
+      ],
       "variadic": [],
       "version": 1
     },

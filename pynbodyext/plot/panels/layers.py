@@ -8,7 +8,8 @@ from typing import TYPE_CHECKING, Any, Self
 import numpy as np
 from pynbody import units
 
-from pynbodyext.imaging.image import ImageData, RGBImage
+from pynbodyext.imaging.image import ImageData, LICCache, RGBImage, line_integral_convolution
+from pynbodyext.imaging.image._arrays import value_limits
 from pynbodyext.imaging.registration import check_edges, converted_pixels, factor
 from pynbodyext.plot.image.cmaps import _resolve_cmap
 from pynbodyext.plot.image.display import _draw_rgb
@@ -24,6 +25,8 @@ if TYPE_CHECKING:
     from matplotlib.collections import QuadMesh
     from matplotlib.colorbar import Colorbar
     from matplotlib.image import AxesImage
+
+    from pynbodyext.imaging.image._types import MaskLike
 
     from .insets import Region
 
@@ -300,3 +303,105 @@ class Panel:
         kwargs.setdefault("color", "white")
         _resolve_cmap(kwargs)
         return self.ax.streamplot(self.image.x_centers, self.image.y_centers, dx, dy, **kwargs)
+
+    def lic(
+        self,
+        u: str | ImageData,
+        v: str | ImageData,
+        w: str | ImageData | None = None,
+        *,
+        steps: int = 16,
+        step: float = 1.0,
+        method: str = "classic",
+        kernel: str | None = None,
+        density: float | None = None,
+        seed: int = 0,
+        mask: MaskLike = None,
+        cache: LICCache | None = None,
+        alpha: float = 0.35,
+    ) -> AxesImage:
+        """Overlay a grayscale line integral convolution on a uniform detector.
+
+        Parameters
+        ----------
+        u, v : str or ImageData
+            Registered horizontal and vertical maps or their field names.
+        w : str or ImageData, optional
+            Supply all three Cartesian components in x, y, z order to project
+            them with the panel's orthographic camera. Use common support.
+        steps : int, default 16
+            Number of integration steps on each side of the pixel.
+        step : float, default 1
+            Step length in pixels, greater than zero and at most one.
+        method : {"classic", "fast", "enhanced", "olic", "frolic"}, default "classic"
+            Direct, shared-streamline, enhanced or oriented texture generation.
+        kernel : {"hann", "box"} or None, optional
+            Symmetric window, default Hann. Omit for oriented methods.
+        density : float or None, optional
+            Droplet probability in (0, 1] for olic and frolic, default 0.005.
+        seed : int, default 0
+            Nonnegative random seed for the noise texture.
+        mask : array-like or ImageData, optional
+            True selects detector pixels for integration.
+        cache : LICCache, optional
+            Reuse native paths across overlays with the same geometry.
+        alpha : float, default 0.35
+            Overlay opacity from zero to one.
+
+        Returns
+        -------
+        matplotlib.image.AxesImage
+            Separate texture artist with transparent missing pixels.
+
+        Notes
+        -----
+        The symmetric methods show orientation, while olic and frolic brighten
+        downstream. Fit contrast to the 2nd and 98th finite percentiles of
+        the texture and keep the colour bar on the original measurement.
+
+        Examples
+        --------
+        >>> import numpy as np
+        >>> from pynbodyext.imaging.image import ImageData
+        >>> from pynbodyext.plot.panels import draw
+        >>> field = ImageData(np.ones((6, 8)))
+        >>> panel = draw({"gas": field})["gas"]
+        >>> assert panel.lic(field, field).axes is panel.ax
+        """
+        dx, dy = self._components(u, v, w)
+        # Components now share a value unit. Draw in the panel's coordinates
+        # even when the measured components use different detector units.
+        horizontal = ImageData(
+            dx,
+            extent=self.image.extent,
+            x_edges=self.image.x_edges,
+            y_edges=self.image.y_edges,
+            x_units=self.image.x_units,
+            y_units=self.image.y_units,
+            conversion_context=self.image.conversion_context,
+        )
+        texture = line_integral_convolution(
+            horizontal,
+            horizontal.with_data(dy),
+            steps=steps,
+            step=step,
+            method=method,
+            kernel=kernel,
+            density=density,
+            seed=seed,
+            mask=mask,
+            cache=cache,
+        )
+        low, high = value_limits(texture.data, percentiles=(2, 98))
+        if high == low and method in ("olic", "frolic"):
+            low, high = value_limits(texture.data)
+        region = self.artist.get_alpha()
+        return texture.display.imshow(
+            ax=self.ax,
+            aspect=self.ax.get_aspect(),
+            cmap="gray",
+            interpolation="nearest",
+            vmin=low,
+            vmax=high,
+            alpha=alpha * region if isinstance(region, np.ndarray) else alpha,
+        )
