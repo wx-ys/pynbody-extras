@@ -233,7 +233,7 @@ class Isophote(ImagePost[dict[str, Any]], name="isophote"):
 
 
 @dataclass(frozen=True)
-class FitIsophotes(_Masked, ImagePost[IsophoteList], name="fit_isophotes", version=2):
+class FitIsophotes(_Masked, ImagePost[IsophoteList], name="fit_isophotes", version=3):
     """Fit elliptical isophotes to a scalar image and measure the radial intensity profile.
 
     Use apply(image) for measured pixels or bind to an ImagePlan for replay.
@@ -286,8 +286,9 @@ class FitIsophotes(_Masked, ImagePost[IsophoteList], name="fit_isophotes", versi
         rms share image units. The radial gradient grad is per x-axis unit.
         The dimensionless a3, b3, a4 and b4 measure higher harmonics.
         Inspect n_data, n_flag, n_iter, stop_code and valid for each ring.
-        Geometry and higher harmonics include formal errors assuming
-        independent samples, with NaN for fixed or unavailable estimates.
+        Formal errors account for shared pixels in bilinear interpolation
+        and assume independent, equal-variance pixel noise. Fixed or
+        unavailable estimates have NaN errors.
 
     See Also
     --------

@@ -9,7 +9,9 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <numeric>
 #include <stdexcept>
+#include <unordered_map>
 #include <vector>
 
 namespace image {
@@ -70,6 +72,7 @@ struct Detector {
 
 struct Geometry {
     double x, y, eps, pa;
+    bool detector_phase = false;
 };
 
 struct Options {
@@ -83,10 +86,12 @@ struct Point {
 };
 
 // Keep the squares in range even for extreme surface brightness units.
-double scatter(const std::vector<Point>& points, double mean, std::size_t divisor) {
+template<class T, class Value>
+double scaled_norm(const std::vector<T>& points, Value value, double divisor = 1.) {
     double scale = 0, sum = 0;
     for (const auto& p : points) {
-        const double d = std::abs(p.value - mean);
+        const double d = std::abs(value(p));
+        if (!std::isfinite(d)) return missing;
         if (d > scale) {
             const double ratio = scale / d;
             sum = 1 + sum * ratio * ratio;
@@ -97,6 +102,10 @@ double scatter(const std::vector<Point>& points, double mean, std::size_t diviso
         }
     }
     return scale * std::sqrt(sum / divisor);
+}
+
+double scatter(const std::vector<Point>& points, double mean, double divisor) {
+    return scaled_norm(points, [mean](const Point& p) { return p.value - mean; }, divisor);
 }
 
 struct Samples {
@@ -119,14 +128,22 @@ struct Samples {
         points.clear();
         total = 0;
         const double cp = std::cos(g.pa), sp = std::sin(g.pa), q = 1 - g.eps;
+        // A change of PA on a nearly round ring must not move the entire
+        // sampling pattern across the pixel grid. Use equal detector angles
+        // in sets of four so each ray has an opposite and orthogonal partner.
+        // Keep phi in the ellipse frame for the harmonic basis.
+        const int rays = g.detector_phase
+            ? 4 * std::max(4, static_cast<int>(std::ceil((pi / 2) * (a / image.pixel)))) : 0;
         const double start = 0.5 * std::clamp(3 * image.pixel / a, 0.05, 0.1);
         // Angular advances approximate one detector pixel, capped for small radii.
-        for (double phi = start; phi < start + 2 * pi;) {
+        for (double phi = start; rays ? total < rays : phi < start + 2 * pi;) {
+            if (rays) phi = (total + 0.5) * (2 * pi / rays) - g.pa;
             const double s = std::sin(phi), c = std::cos(phi);
             const double r = a * q / std::sqrt(q * q * c * c + s * s);
             const double value = image.interpolate(g.x + r * (cp * c - sp * s), g.y + r * (sp * c + cp * s));
             if (std::isfinite(value)) points.push_back({s, c, value});
             ++total;
+            if (rays) continue;
             const double next = phi + std::min(0.5, image.pixel / r);
             if (!(next > phi)) throw std::invalid_argument("Angular sampling cannot advance at this radius");
             phi = next;
@@ -145,32 +162,24 @@ struct Samples {
     bool covered(double fraction) const { return points.size() >= fraction * total; }
 };
 
-// Keep the small triangular factor for uncertainty estimates on the final
-// ellipse. These formal errors assume independent samples of equal variance.
+// Reuse the triangular factor of X^T X for the fitted coefficient weights.
 template<std::size_t N>
 struct NormalSystem {
     double matrix[N][N + 1]{};
 
-    std::array<double, N> errors(const Samples& residual, std::size_t fitted) const {
-        std::array<double, N> result;
-        result.fill(missing);
-        const auto n = residual.points.size();
-        if (n <= fitted) return result;
-        const double sigma = scatter(residual.points, 0., n - fitted);
-        // Elimination of X^T X leaves D*U in the upper triangle, where U
-        // has unit diagonal and X^T X = U^T D U. For each harmonic solve
-        // U^T z = e_i. Its unscaled variance is z^T D^{-1} z.
-        for (std::size_t i = 1; i < N; ++i) {
-            double z[N]{}, variance = 0;
-            z[i] = 1;
-            for (std::size_t j = i; j < N; ++j) {
-                const double scaled = z[j] / matrix[j][j];
-                variance += z[j] * scaled;
-                for (std::size_t k = j + 1; k < N; ++k) z[k] -= scaled * matrix[j][k];
-            }
-            result[i] = sigma * std::sqrt(variance);
+    std::array<double, N> inverse_column(std::size_t i) const {
+        // The upper triangle holds D U, where X^T X = U^T D U.
+        std::array<double, N> z{};
+        z[i] = 1;
+        for (std::size_t j = i; j < N; ++j) {
+            const double scaled = z[j] / matrix[j][j];
+            for (std::size_t k = j + 1; k < N; ++k) z[k] -= scaled * matrix[j][k];
         }
-        return result;
+        for (std::size_t j = N; j-- > 0;) {
+            for (std::size_t k = j + 1; k < N; ++k) z[j] -= z[k] * matrix[j][k];
+            z[j] /= matrix[j][j];
+        }
+        return z;
     }
 };
 
@@ -214,6 +223,111 @@ auto low_orders(const Point& p) {
     return std::array<double, 5>{1, p.s, p.c, 2 * p.s * p.c, p.c * p.c - p.s * p.s};
 }
 
+// Photutils 3.2, isophote._mean_pixel_noise and harmonics._coefficient_covariance.
+// With independent, equally noisy pixels, sample covariance is proportional
+// to W W^T. Keep only the four bilinear entries per row of W. Both rings use
+// the same pixel indices so differencing the means cancels their shared noise.
+struct PixelNoise {
+    struct Stencil {
+        std::array<std::size_t, 4> slot;
+        std::array<double, 4> weight;
+    };
+    std::unordered_map<py::ssize_t, std::size_t> slots;
+    std::vector<Stencil> rows;
+    std::vector<double> projected;
+    std::vector<std::vector<double>> fitted;
+    double trace = 0, remaining = 0;
+
+    std::vector<double> mean_noise(const Detector& image, Geometry g, double a, const Samples& sample,
+                                   double* coordinates = nullptr) {
+        const auto n = sample.points.size();
+        const double c = std::cos(g.pa), s = std::sin(g.pa), q = 1 - g.eps;
+        slots.reserve(slots.size() + 3 * n);
+        if (coordinates) rows.reserve(n);
+        std::vector<double> totals(slots.size());
+        totals.reserve(slots.size() + 3 * n);
+        double sum_squares = 0;
+        for (const auto& p : sample.points) {
+            const double r = a * q / std::sqrt(q * q * p.c * p.c + p.s * p.s);
+            const double x = g.x + r * (c * p.c - s * p.s), y = g.y + r * (s * p.c + c * p.s);
+            double dx, dy;
+            const auto i = image.x.index(x, dx), j = image.y.index(y, dy);
+            const auto base = j * image.x.n + i;
+            Stencil row{{}, {(1 - dx) * (1 - dy), dx * (1 - dy), (1 - dx) * dy, dx * dy}};
+            for (int k = 0; k < 4; ++k) {
+                const auto pixel = base + k % 2 + (k / 2) * image.x.n;
+                const auto [slot, added] = slots.try_emplace(pixel, slots.size());
+                if (added) totals.push_back(0);
+                row.slot[k] = slot->second;
+                totals[row.slot[k]] += row.weight[k];
+                sum_squares += row.weight[k] * row.weight[k];
+            }
+            if (coordinates) {
+                *coordinates++ = x;
+                *coordinates++ = y;
+                rows.push_back(row);
+            }
+        }
+        if (coordinates) {
+            projected.resize(totals.size());
+            trace = remaining = sum_squares;
+        }
+        if (!n) return totals;
+        const double scale = sum_squares - std::inner_product(totals.begin(), totals.end(), totals.begin(), 0.) / n;
+        const double factor = scale > 1.e-10 * sum_squares ? sample.rms * (std::sqrt((n - 1) / scale) / n) : missing;
+        for (double& v : totals) v *= factor;
+        return totals;
+    }
+
+    // Squared norm of W^T v, the variance of the linear combination v
+    // of the samples when each input pixel has unit variance.
+    double variance(const std::vector<double>& v) {
+        std::fill(projected.begin(), projected.end(), 0.);
+        for (std::size_t i = 0; i < rows.size(); ++i)
+            for (int k = 0; k < 4; ++k) projected[rows[i].slot[k]] += rows[i].weight[k] * v[i];
+        return std::inner_product(projected.begin(), projected.end(), projected.begin(), 0.);
+    }
+
+    template<std::size_t N, class Basis>
+    std::array<double, N> errors(const Samples& residual, const NormalSystem<N>& system, Basis basis) {
+        std::array<double, N> result;
+        result.fill(missing);
+        const auto n = rows.size();
+        // Accumulate an orthonormal basis Q for all orders fitted so far.
+        // The higher orders repeat the intercept. Reorthogonalize on short arcs.
+        for (std::size_t j = fitted.empty() ? 0 : 1; j < N; ++j) {
+            if (n <= fitted.size() + 1) return result;
+            std::vector<double> v(n);
+            for (std::size_t i = 0; i < n; ++i) v[i] = basis(residual.points[i])[j];
+            for (int pass = 0; pass < 2; ++pass) {
+                for (const auto& q : fitted) {
+                    const double dot = std::inner_product(v.begin(), v.end(), q.begin(), 0.);
+                    for (std::size_t i = 0; i < n; ++i) v[i] -= dot * q[i];
+                }
+            }
+            const double norm = std::sqrt(std::inner_product(v.begin(), v.end(), v.begin(), 0.));
+            if (!(norm > 0)) return result;
+            for (double& value : v) value /= norm;
+            remaining -= variance(v);
+            fitted.push_back(std::move(v));
+        }
+        // Expected residual sum of squares per unit pixel variance is
+        // tr(W W^T) - ||W^T Q||_F^2. It reduces to n-p for W = I.
+        if (!(remaining > 1.e-10 * trace)) return result;
+        const double sigma = scatter(residual.points, 0., remaining);
+        std::vector<double> v(n);
+        for (std::size_t j = 1; j < N; ++j) {
+            const auto z = system.inverse_column(j);
+            for (std::size_t i = 0; i < n; ++i) {
+                const auto b = basis(residual.points[i]);
+                v[i] = std::inner_product(z.begin(), z.end(), b.begin(), 0.);
+            }
+            result[j] = sigma * std::sqrt(variance(v));
+        }
+        return result;
+    }
+};
+
 double wrap(double angle) {
     angle = std::fmod(angle, pi);
     if (angle < 0) angle += pi;
@@ -224,7 +338,9 @@ struct Result {
     Geometry geometry;
     double tflux_e = missing, tflux_c = missing;
     py::ssize_t npix_e = 0, npix_c = 0;
-    double intens = missing, rms = missing, grad = missing, grad_error = missing;
+    double intens = missing, int_err = missing, rms = missing, grad = missing, grad_error = missing;
+    double gradient_step = 0;
+    bool measure_harmonics = false;
     double grad_r_error = missing, x0_err = missing, y0_err = missing, ellip_err = missing, pa_err = missing;
     double a3 = missing, b3 = missing, a4 = missing, b4 = missing;
     double a3_err = missing, b3_err = missing, a4_err = missing, b4_err = missing;
@@ -232,8 +348,7 @@ struct Result {
 
     // Empirical projection of the low harmonic errors (Busko 1996,
     // ASPC 101, 139), as in photutils.isophote.Isophote._compute_errors.
-    void geometry_errors(const Samples& residual, const NormalSystem<5>& low, double a, const Options& opt) {
-        const auto error = low.errors(residual, 5);
+    void geometry_errors(const std::array<double, 5>& error, double a, const Options& opt) {
         const double slope = std::abs(grad), q = 1 - geometry.eps;
         if (!opt.fix_center) {
             const double major = error[2] / slope, minor = q * error[1] / slope;
@@ -246,52 +361,63 @@ struct Result {
             pa_err = 2 * q * (error[3] / slope) / a / (geometry.eps * (1 + q));
     }
 
-    void deviations(Samples& residual, double a) {
+    void deviations(Samples& residual, double a, const Options& opt, PixelNoise& noise) {
         const double norm = a * std::abs(grad);
         if (!(norm > 0 && std::isfinite(norm))) return;
-        // Count all earlier harmonics but only one intercept, as in
-        // Photutils 3.2. Propagate the gradient error even near zero amplitude.
+        NormalSystem<5> low;
+        std::array<double, 5> coeff;
+        if (!subtract_model(residual, low_orders, coeff, low)) return;
+        if (stop_code == 0 || stop_code == 4) {
+            const auto error = noise.errors(residual, low, low_orders);
+            if (stop_code == 0) geometry_errors(error, a, opt);
+        }
+        // Propagate the gradient error even near zero amplitude.
         const bool estimate = (stop_code == 0 || stop_code == 4) && std::isfinite(grad_r_error);
         NormalSystem<3> third, fourth;
         std::array<double, 3> h;
-        if (!subtract_model(residual, [](const Point& p) {
-                return std::array<double, 3>{1, p.s * (3 - 4 * p.s * p.s), p.c * (4 * p.c * p.c - 3)};
-            }, h, third)) return;
-        // A half-turn leaves the ellipse unchanged but reverses odd terms.
-        // Express them relative to the returned major axis in [0, pi).
-        const double sign = std::cos(geometry.pa - wrap(geometry.pa)) < 0 ? -1 : 1;
-        a3 = sign * h[1] / norm;
-        b3 = sign * h[2] / norm;
+        const auto order3 = [](const Point& p) {
+            return std::array<double, 3>{1, p.s * (3 - 4 * p.s * p.s), p.c * (4 * p.c * p.c - 3)};
+        };
+        if (!subtract_model(residual, order3, h, third)) return;
+        a3 = h[1] / norm;
+        b3 = h[2] / norm;
         if (estimate) {
-            const auto error = third.errors(residual, 7);
+            const auto error = noise.errors(residual, third, order3);
             a3_err = std::hypot(error[1] / norm, a3 * grad_r_error);
             b3_err = std::hypot(error[2] / norm, b3 * grad_r_error);
         }
-        if (!subtract_model(residual, [](const Point& p) {
-                const double s2 = 2 * p.s * p.c, c2 = p.c * p.c - p.s * p.s;
-                return std::array<double, 3>{1, 2 * s2 * c2, c2 * c2 - s2 * s2};
-            }, h, fourth)) return;
+        const auto order4 = [](const Point& p) {
+            const double s2 = 2 * p.s * p.c, c2 = p.c * p.c - p.s * p.s;
+            return std::array<double, 3>{1, 2 * s2 * c2, c2 * c2 - s2 * s2};
+        };
+        if (!subtract_model(residual, order4, h, fourth)) return;
         a4 = h[1] / norm;
         b4 = h[2] / norm;
         if (estimate) {
-            const auto error = fourth.errors(residual, 9);
+            const auto error = noise.errors(residual, fourth, order4);
             a4_err = std::hypot(error[1] / norm, a4 * grad_r_error);
             b4_err = std::hypot(error[2] / norm, b4 * grad_r_error);
         }
     }
 };
 
-void gradient(const Detector& image, double a, const Options& options, Samples& outer, Result& row) {
+void gradient(const Detector& image, double a, const Options& options, Samples& outer, Result& row,
+              double previous) {
     for (const double fraction : {0.1, 0.2}) {
         outer.extract(image, row.geometry, a * (1 + fraction), options);
         if (!outer.covered(options.fflag) || outer.points.size() < 2) continue;
         const double delta = fraction * a;
         row.grad = (outer.mean - row.intens) / delta;
+        row.gradient_step = fraction;
+        // Keep the sample error for the iteration's convergence test.
+        // Correct reported errors for shared pixels only on the final ring.
         row.grad_error = std::hypot(row.rms / std::sqrt(row.ndata), outer.rms / std::sqrt(outer.points.size())) / delta;
-        if (row.grad < 0) break;
+        // As in Photutils 3.2, a sudden flattening may reflect pixel noise.
+        // Retry if the slope lost two thirds of its magnitude and its
+        // relative error is at least 20%. Never synthesize a missing slope.
+        if (row.grad < 0 && (!(previous < 0) || row.grad < previous / 3 || row.grad_error < -0.2 * row.grad))
+            break;
     }
-    if (row.grad != 0 && std::isfinite(row.grad) && std::isfinite(row.grad_error))
-        row.grad_r_error = row.grad_error / std::abs(row.grad);
 }
 
 // The first harmonic moves the centre along the minor or major axis.
@@ -306,11 +432,8 @@ void correct(Geometry& g, int term, double amplitude, double slope, double a, bo
         g.x += damping * d * std::cos(g.pa);
         g.y += damping * d * std::sin(g.pa);
     } else if (term == 3) {
-        const double turn = 2 * q * d / (a * (1 - q * q));
-        // Limit the linearized update before damping. Otherwise successive
-        // large turns can bounce indefinitely between the two angular limits.
-        // Wrap only on output to keep the sampling phase continuous near zero.
-        g.pa += damping * std::clamp(turn, -pi / 8, pi / 8);
+        const double turn = (2 * q * d / a) / (g.eps * (1 + q));
+        g.pa += damping * turn;
     } else {
         g.eps += damping * std::clamp(2 * q * d / a, -0.35, 0.35);
         if (g.eps < 0 && !fix_pa) {
@@ -321,15 +444,43 @@ void correct(Geometry& g, int term, double amplitude, double slope, double a, bo
     }
 }
 
+// Resolve shape in the current major-axis frame rather than dividing the
+// angle correction by eps. The components are eps*cos(2*delta_pa) and
+// eps*sin(2*delta_pa). The latter increment is 2*eps times the linear PA
+// correction, which stays finite all the way to an exact circle.
+void correct_round(Geometry& g, const std::array<double, 5>& h, double slope, double a, double damping) {
+    const double q = 1 - g.eps;
+    const double radial = -2 * q * (h[4] / slope) / a;
+    const double tangential = -4 * q / (1 + q) * (h[3] / slope) / a;
+    const double step = std::hypot(radial, tangential);
+    if (step == 0) return;
+    const double scale = damping * std::min(1., 0.35 / step);
+    const double u = g.eps + scale * radial, v = scale * tangential;
+    g.eps = std::hypot(u, v);
+    if (g.eps > 0) g.pa += 0.5 * std::atan2(v, u);
+}
+
 Result fit_one(const Detector& image, double a, Geometry g, const Options& opt, bool seed) {
-    Samples sample, outer, best_residual;
+    Samples sample, outer;
     Result best{g};
     double minimum = std::numeric_limits<double>::infinity();
     int last_term = 0;
     double last_amplitude = 0;
     const int minit = std::min(opt.maxit, seed ? 2 * opt.minit : opt.minit);
-    const bool fixed = opt.fix_center && opt.fix_eps && (opt.fix_pa || g.eps == 0);
+    const bool angle_fixed = opt.fix_pa || (opt.fix_eps && g.eps < 1.e-8);
+    const bool fixed = opt.fix_center && opt.fix_eps && angle_fixed;
+    g.detector_phase = false;
+    int round_steps = 0;
+    double previous_gradient = missing;
     for (int iteration = 1; iteration <= opt.maxit; ++iteration) {
+        // A transient crossing of eps=0 during a shape correction need
+        // not indicate a round source. Wait for three successive poorly
+        // resolved shapes, except at the angular singularity itself.
+        const bool round = g.eps < 0.01 || (g.eps < 0.05 && a * g.eps <= 0.5 * image.pixel);
+        round_steps = round ? round_steps + 1 : 0;
+        if (!angle_fixed && (round_steps >= 3 || g.eps < 1.e-8))
+            g.detector_phase = true;
+        if (g.eps >= 0.05) g.detector_phase = false;
         sample.extract(image, g, a, opt);
         Result row{g};
         row.ndata = static_cast<int>(sample.points.size());
@@ -344,10 +495,11 @@ Result fit_one(const Detector& image, double a, Geometry g, const Options& opt, 
         std::array<double, 5> h;
         NormalSystem<5> low;
         if (!subtract_model(sample, low_orders, h, low)) return row;
-        gradient(image, a, opt, outer, row);
+        gradient(image, a, opt, outer, row, previous_gradient);
+        previous_gradient = row.grad;
         if (fixed) {
             row.stop_code = 4;
-            row.deviations(sample, a);
+            row.measure_harmonics = true;
             return row;
         }
         if (!(row.grad < 0 && std::isfinite(row.grad))) {
@@ -355,16 +507,8 @@ Result fit_one(const Detector& image, double a, Geometry g, const Options& opt, 
             return row;
         }
         if (opt.fix_center) h[1] = h[2] = 0;
-        if (opt.fix_pa || (opt.fix_eps && g.eps == 0)) h[3] = 0;
+        if (angle_fixed) h[3] = 0;
         if (opt.fix_eps) h[4] = 0;
-        // A circle has no preferred major axis. Use both second-order
-        // coefficients to choose an initial direction before dividing by e.
-        const bool circular = g.eps < 1.e-8 && !opt.fix_pa && !opt.fix_eps;
-        const double direction = circular ? 0.5 * std::atan2(h[3], h[4]) : 0.;
-        if (circular) {
-            h[4] = std::hypot(h[3], h[4]);
-            h[3] = 0;
-        }
         int term = 1;
         for (int k = 2; k <= 4; ++k)
             if (std::abs(h[k]) > std::abs(h[term])) term = k;
@@ -372,21 +516,24 @@ Result fit_one(const Detector& image, double a, Geometry g, const Options& opt, 
         const double tolerance = opt.conver * std::sqrt(2.) * scatter(sample.points, 0., sample.points.size());
         if (iteration >= minit && amplitude <= tolerance) {
             row.stop_code = row.grad_error <= -0.5 * row.grad ? 0 : 5;
-            if (row.stop_code == 0) row.geometry_errors(sample, low, a, opt);
-            row.deviations(sample, a);
+            row.measure_harmonics = true;
             return row;
         }
         if (amplitude < minimum) {
             minimum = amplitude;
             best = row;
             best.stop_code = 2;
-            best_residual.points.swap(sample.points);
-            best_residual.mean = 0;
         }
         if (iteration == opt.maxit) break;
-        if (term == 4 && circular) g.pa += direction;
         const bool reverse = term == last_term && (h[term] < 0) != (last_amplitude < 0);
-        correct(g, term, h[term], row.grad, a, opt.fix_pa, reverse ? 0.5 : 1.);
+        if (term >= 3 && !opt.fix_eps && g.detector_phase)
+            correct_round(g, h, row.grad, a, reverse ? 0.5 : 1.);
+        else
+            correct(g, term, h[term], row.grad, a, opt.fix_pa, reverse ? 0.5 : 1.);
+        // Sample from the reported major-axis direction after every
+        // turn, including 90-degree flips. This also fixes the sign of
+        // the odd harmonics relative to the returned position angle.
+        g.pa = wrap(g.pa);
         last_term = term;
         last_amplitude = h[term];
         if (!image.x.contains(g.x) || !image.y.contains(g.y) || !(g.eps <= 0.95) || !std::isfinite(g.pa)) {
@@ -395,7 +542,7 @@ Result fit_one(const Detector& image, double a, Geometry g, const Options& opt, 
         }
     }
     best.niter = opt.maxit;
-    best.deviations(best_residual, a);
+    best.measure_harmonics = true;
     return best;
 }
 
@@ -438,25 +585,35 @@ void apertures(const Detector& image, double a, Result& row) {
 
 // Replay only the final geometries, preserving the actual angular phase,
 // clipping and exclusions. The profile does not retain the source detector.
-py::array_t<double> sampled_coordinates(const Detector& image, const double* a,
-                                        const std::vector<Result>& rows, const Options& options) {
+py::array_t<double> finish_measurements(const Detector& image, const double* a,
+                                        std::vector<Result>& rows, const Options& options) {
     py::ssize_t count = 0;
     for (const auto& row : rows) count += row.ndata;
     py::array_t<double> xy({count, py::ssize_t{2}});
     double* out = xy.mutable_data();
     py::gil_scoped_release release;
-    Samples sample;
+    Samples sample, outer;
+    const auto identity = [](double v) { return v; };
     for (std::size_t i = 0; i < rows.size(); ++i) {
-        const auto& g = rows[i].geometry;
-        sample.extract(image, g, a[i], options);
-        if (static_cast<int>(sample.points.size()) != rows[i].ndata)
+        auto& row = rows[i];
+        sample.extract(image, row.geometry, a[i], options);
+        if (static_cast<int>(sample.points.size()) != row.ndata)
             throw std::runtime_error("Image samples changed during isophote fitting");
-        const double c = std::cos(g.pa), s = std::sin(g.pa), q = 1 - g.eps;
-        for (const auto& p : sample.points) {
-            const double r = a[i] * q / std::sqrt(q * q * p.c * p.c + p.s * p.s);
-            *out++ = g.x + r * (c * p.c - s * p.s);
-            *out++ = g.y + r * (s * p.c + c * p.s);
+        if (!row.ndata) continue;
+        PixelNoise noise;
+        const auto inner = noise.mean_noise(image, row.geometry, a[i], sample, out);
+        out += 2 * row.ndata;
+        row.int_err = scaled_norm(inner, identity);
+        if (row.gradient_step > 0) {
+            const double radius = a[i] * (1 + row.gradient_step);
+            outer.extract(image, row.geometry, radius, options);
+            auto difference = noise.mean_noise(image, row.geometry, radius, outer);
+            for (std::size_t k = 0; k < inner.size(); ++k) difference[k] -= inner[k];
+            row.grad_error = scaled_norm(difference, identity) / (a[i] * row.gradient_step);
+            if (row.grad != 0 && std::isfinite(row.grad) && std::isfinite(row.grad_error))
+                row.grad_r_error = row.grad_error / std::abs(row.grad);
         }
+        if (row.measure_harmonics) row.deviations(sample, a[i], options, noise);
     }
     return xy;
 }
@@ -503,6 +660,7 @@ py::dict fit(Array pixels, Array x, Array y, Array radii, py::ssize_t seed, doub
             if (rows[i].stop_code == 0 || rows[i].stop_code == 4) apertures(image, a[i], rows[i]);
     }
     py::dict columns;
+    columns["_samples"] = finish_measurements(image, a, rows, options);
     auto column = [&](const char* name, auto read) {
         py::array_t<decltype(read(rows.front()))> values(n);
         auto* out = values.mutable_data();
@@ -514,6 +672,7 @@ py::dict fit(Array pixels, Array x, Array y, Array radii, py::ssize_t seed, doub
     column("eps", [](const Result& r) { return r.geometry.eps; });
     column("pa", [](const Result& r) { return wrap(r.geometry.pa); });
     column("intens", [](const Result& r) { return r.intens; });
+    column("int_err", [](const Result& r) { return r.int_err; });
     column("rms", [](const Result& r) { return r.rms; });
     column("grad", [](const Result& r) { return r.grad; });
     column("grad_error", [](const Result& r) { return r.grad_error; });
@@ -538,7 +697,6 @@ py::dict fit(Array pixels, Array x, Array y, Array radii, py::ssize_t seed, doub
     column("tflux_c", [](const Result& r) { return r.tflux_c; });
     column("npix_e", [](const Result& r) { return r.npix_e; });
     column("npix_c", [](const Result& r) { return r.npix_c; });
-    columns["_samples"] = sampled_coordinates(image, a, rows, options);
     return columns;
 }
 }  // namespace

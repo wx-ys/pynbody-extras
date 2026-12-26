@@ -115,7 +115,7 @@ continues to work. The following names apply to both profiles and rings.
 | --- | --- |
 | `sma`, `x0`, `y0`, `eps`, `pa` | Semimajor axis, centre, ellipticity and position angle. `ellipticity` aliases `eps`. |
 | `n_data`, `n_flag`, `n_iter` | Retained samples, rejected samples and iterations. Also available as `ndata`, `nflag`, `niter`. |
-| `intens`, `rms`, `int_err` | Sample mean, sample standard deviation and standard error `rms / sqrt(n_data)`. The mean and its error also have names `intensity`, `intensity_err`. |
+| `intens`, `rms`, `int_err` | Sample mean, sample standard deviation and standard error of the mean accounting for shared pixels. The mean and its error also have names `intensity`, `intensity_err`. |
 | `grad`, `gradient_err`, `gradient_rel_err` | Outward intensity derivative per x-axis unit, propagated error of the difference of two means divided by their radial separation, and `grad_error / abs(grad)`. The error names also accept `grad_error` and `grad_r_error`. |
 | `sarea`, `pix_stddev` | Photutils bilinear approximations for nominal sector area (2 square pixels) and pixel scatter (`sqrt(2) * rms`). |
 | `a3`, `b3`, `a4`, `b4` | Dimensionless shape deviations. The spellings `a_3`, `b_3`, `a_4`, `b_4` also work, including the `_err` suffix. |
@@ -129,45 +129,88 @@ grid, integrate each selected pixel with its own area separately.
 ## Fitting and uncertainties
 
 The solver uses the [Photutils polar-angle formulation](https://docs.astropy.org/projects/photutils/en/stable/user_guide/isophote.html#geometry-corrections)
-of Jedrzejewski's method. Bilinear samples at approximately one-pixel
-intervals give first and second harmonics. The largest free amplitude
-updates one parameter at a time. The slope uses a ring 10% farther out,
-retrying at 20% if necessary. At convergence a fitted ring requires a
-negative slope with relative error at most 0.5. The tolerance is
-`conver * sqrt(2) * rms_residual`. The first ring doubles `minit` up to
-`maxit`. After removing orders one and two, fit orders three and four
-in sequence. `a3, b3, a4, b4` are sine and cosine coefficients divided by
-`sma * abs(grad)`. Positive `b4` indicates disky deviations, negative
-`b4` boxy ones.
+of Jedrzejewski's method. It samples the ring by bilinear interpolation at
+roughly one-pixel intervals and fits the first two harmonics by ordinary
+least squares. The largest free amplitude usually drives one geometry
+correction. The convergence tolerance is `conver * sqrt(2) * rms_residual`.
+The first ring doubles `minit` up to `maxit`.
 
-The errors assume independent samples. Adjacent bilinear samples can share
-pixels, so formal errors can underestimate the true uncertainty.
+### Nearly circular rings
+
+As a ring approaches a circle, a small change in shape can produce a large
+change in position angle. When both shape parameters are free, the solver
+uses both second-harmonic coefficients to update the two components
+`eps * cos(2 * pa)` and `eps * sin(2 * pa)` near a circle. This avoids
+dividing by a vanishing ellipticity. When the shape is poorly resolved,
+the starting angle for sampling stays fixed on the detector as the major
+axis turns. The convergence tolerance stays the same.
+
+Specifically, the solver switches after three consecutive steps with
+`eps < 0.01` or with both `eps < 0.05` and an axis difference of at most
+half a representative pixel. Below `eps = 1e-8` it switches immediately.
+Equally spaced rays in groups of four preserve the detector's rotational
+symmetry. At `eps >= 0.05` the normal angular walk resumes. Each new radius
+starts a fresh check. A fixed PA always preserves the prescribed direction.
+
+Compare these two shape components across nearly round rings. An apparent
+jump in `pa` alone may have little physical significance. An exact circle
+has no preferred orientation. If you fix `eps=0` with `fix_eps=True`,
+the supplied `pa` still sets the reference direction for the harmonics.
+
+### Shared pixels and errors
+
+The gradient uses a second ring 10% farther out. Retry at 20% if the
+slope is unavailable or nonnegative, or if its magnitude falls to a
+third of the preceding iteration's value or less and the relative error
+is at least 20%. The solver checks for a reliable negative gradient during
+iteration using the scatter of the two samples before the shared-pixel
+correction. The final `gradient_rel_err` includes that correction, so it
+can differ from the value used to decide `stop_code`.
+
+The reported errors assume independent detector pixels with equal noise
+variance before interpolation. Adjacent bilinear samples can use the same
+pixel. The solver propagates each retained sample's interpolation weights
+into the errors of the mean and the harmonic coefficients. The gradient
+error also accounts for pixels shared between the two rings. The model
+does not cover correlations from prior smoothing or variations due to
+real structure in the galaxy.
 
 - `x0_err`, `y0_err`, `ellip_err` and `pa_err` project the standard errors
   of the first two harmonics through the geometry corrections. Centre
   errors use the x-axis unit, ellipticity error is dimensionless and
   angle error is in radians. A fixed parameter has NaN error, as does
   the angle of a circle.
+- After removing orders one and two, the solver fits orders three and
+  four in sequence to the remaining residuals. `a3, b3, a4, b4` are sine
+  and cosine coefficients divided by `sma * abs(grad)`. Positive `b4`
+  indicates disky deviations, negative `b4` boxy ones.
 - `a3_err`, `b3_err`, `a4_err` and `b4_err` combine the normalized
-  coefficient error and the contribution from the gradient error in
-  quadrature. The residual variance estimates use `n_data - 5`,
-  `n_data - 7` and `n_data - 9` degrees of freedom for the joint first
-  and second orders, then the third and fourth orders. Insufficient
-  degrees of freedom or a failed fit leave the corresponding errors NaN.
+  coefficient error and the gradient contribution in quadrature. The
+  residual variance estimate accounts for shared pixels and every order
+  already fitted. If the residuals cannot constrain the variance or the
+  fit fails, the corresponding formal errors are NaN.
 
 ### Comparison with Photutils
 
-The [Photutils 3.0.0 source](https://github.com/astropy/photutils/blob/3.0.0/photutils/isophote/isophote.py)
-uses a population standard deviation for `rms` and fits each higher order
-directly to the sampled intensities. Here `rms` uses `n_data - 1` and each
-higher order uses the preceding residuals. These choices follow the newer
-[Photutils algorithm](https://docs.astropy.org/projects/photutils/en/stable/user_guide/isophote.html#deviations-from-ellipses).
-Photutils 3.2 also [models shared pixels in its errors](https://docs.astropy.org/projects/photutils/en/stable/user_guide/isophote.html#error-estimation).
+The [Photutils 3.2.0 implementation](https://github.com/astropy/photutils/tree/3.2.0/photutils/isophote)
+is the reference for [shared-pixel errors](https://docs.astropy.org/projects/photutils/en/stable/user_guide/isophote.html#error-estimation),
+sample standard deviation (`n_data - 1`) and sequential higher harmonics.
+The [3.0.0 implementation](https://github.com/astropy/photutils/blob/3.0.0/photutils/isophote/isophote.py)
+used a population standard deviation and fitted each higher order directly
+to the sampled intensities.
 
-The implementation limits shape updates and damps reversals, keeps failed
-radii and uses its own gradient checks. It supports bilinear sampling at
-positive radii. It omits a central pixel at zero radius, list mutation and
-model image construction. The [benchmark](../benchmarks/compare/fit_isophotes.py)
+Photutils 3.2 returns `orientation` and `orientation_err` as Astropy
+`Quantity` objects. Convert each with `.to_value("rad")` to compare with
+the bare radians in `pa` and `pa_err`. Compare orientations modulo π.
+Photutils starts a free circular fit with a small nonzero ellipticity
+and uses consecutive gradient errors to control outward growth. The C++
+solver uses the two-component correction near a circle, limits individual
+shape updates and checks each requested radius separately. It retains
+failed rows. Both solvers damp reversals.
+
+The C++ implementation supports bilinear sampling at positive radii. It
+omits a central pixel at zero radius, list mutation and model image
+construction. The [benchmark](../benchmarks/compare/fit_isophotes.py)
 compares public workflows on identical radii and reports differences on
 jointly converged rings. Only this comparison requires Photutils.
 
@@ -182,8 +225,10 @@ restored = CalculatorBase.from_key(plan.signature_key)
 assert restored.operation == "image.fit_isophotes"
 ```
 
-Run `restored(sim)` on a snapshot with positions and masses. Version 2 of
-the `image.fit_isophotes` Post returns an `IsophoteList`. For a measured
+Run `restored(sim)` on a snapshot with positions and masses. Version 3 of
+the `image.fit_isophotes` Post returns an `IsophoteList`. Reading a saved
+profile preserves its original values and errors. To use the revised
+solver, create a new plan and remeasure the image. For a measured
 image, `image.post.fit_isophotes(sma=25)` and `FitIsophotes(25).apply(image)`
 use the same implementation. The `.post` namespace takes keyword arguments.
 Large masks exceed the default 128-byte

@@ -32,7 +32,7 @@ def test_isophote_plan_freezes_radii_and_mask_for_replay():
     assert CalculatorBase.from_key(key).signature_key == key
     restored = calculator_from_signature(signature)
     assert restored.operation == "image.fit_isophotes"
-    assert restored.version == 2
+    assert restored.version == 3
     assert restored.settings["sma"] == op.sma
     np.testing.assert_array_equal(restored.settings["mask"], op.mask)
 

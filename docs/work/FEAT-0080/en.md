@@ -23,6 +23,23 @@ for bilinear sampling, harmonics and geometry updates.
 - [x] Export both result types from pynbodyext.imaging.image and share the same classes with pynbodyext.plot.image.
 - [x] Expose geometric and harmonic uncertainties, retained sample positions and aperture diagnostics. Preserve result types and units through portable storage.
 
+### Revision for correlated samples and almost circular rings
+
+- [x] Use the [Photutils 3.2.0 source](https://github.com/astropy/photutils/tree/3.2.0/photutils/isophote)
+  as the reference for shared bilinear pixels. Verify uncertainties against an
+  independent covariance calculation, including rejected samples. Supersede
+  the prototype independent-sample error checks while retaining their coverage.
+- [x] Stabilize shape updates near zero ellipticity without relaxing the
+  stopping tolerance. Keep fixed parameters fixed and distinguish undefined
+  position angles. Check convergence on synthetic sources with known shapes.
+- [x] Recheck a noisy gradient after a sharp drop in slope within one fit.
+  Propagate the actual separation used for the measured gradient.
+- [x] Reuse the same local face-on map and radii. Compare both C++ revisions
+  and the new Photutils release on errors, stopping codes, timings and profiles.
+  Keep simulation data and local plots outside source control.
+- [x] Use version 3 of the Post for the revised solver. Keep existing profile
+  values readable without silently recomputing their uncertainties.
+
 ## Design notes
 
 Use the existing optional pybind11 module. Keep units, mask alignment, radius
@@ -36,6 +53,22 @@ input validation, recipe reconstruction, native loading and portable results.
 Run repository checks and all tests. Review the numerical boundary before merging.
 
 ## Evidence for review
+
+### Post version 3
+
+The [Photutils 3.2.0 source](https://github.com/astropy/photutils/tree/3.2.0/photutils/isophote)
+provides the reference for bilinear covariance. On both discs below with
+CPython 3.12.16, each solver converged at all 28 radii in 290 iterations.
+Three warmed runs gave median times of 12.34 and 13.71 ms for C++, and
+156.34 and 157.55 ms for Photutils. The largest absolute ellipticity
+difference was 4.06e-15 or less. Native centre, ellipticity and angle
+errors agreed with the separate weighted pixel projection using SVD to
+within 4.3e-13 relative. In a local sweep over three analytic profiles,
+six ellipticities from 0 to 0.03 and 15 radii, the number of converged
+rings increased from 235 to 270 out of 270. These checks do not calibrate
+particle noise or the effect of fitting the geometry on mean intensity.
+
+### Historical results for Post version 2
 
 See [ADR-071](../../adr/0071-native-isophotes.md), the [guide](../../isophotes.md)
 and the [comparison script](../../../benchmarks/compare/fit_isophotes.py).

@@ -863,8 +863,11 @@ class ImageData:
         Fit the first two polar harmonics to bilinear samples. Update
         the geometry from the strongest free term and local gradient.
         Normalize higher sine and cosine terms by sma times abs(grad).
-        Errors assume independent samples. Adjacent samples can share
-        pixels. Fixed parameters have no estimated error and report NaN.
+        Propagate shared bilinear pixels into the errors assuming equal
+        noise variance and independent input pixels. Prior smoothing can
+        introduce additional correlations. Fixed parameters report NaN
+        errors. Near a circle, joint second-harmonic updates avoid a
+        singular angle correction. The angle of a circle is undefined.
         Without edges the first pixel centre is (0.5, 0.5).
 
         Examples

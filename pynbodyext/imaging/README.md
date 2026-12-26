@@ -52,8 +52,13 @@ arrays. Distances use the x-axis unit and angles use radians.
 Each `fit[i]` is an `Isophote` with the same attributes for one ring.
 If `fit.valid.any()`, use `ring = fit[fit.valid].get_closest(15)`
 and `ring.plot(ax, color="orange")` to overlay the nearest valid ring
-on the image axes. The [fitting guide](../../docs/isophotes.md) covers
-uncertainties, aperture sums, masks, fixed geometry and recipe replay.
+on the image axes.
+
+Near a circle, compare `eps * cos(2 * pa)` and `eps * sin(2 * pa)`
+across rings because the position angle alone is poorly constrained.
+Version 3 of the Post accounts for shared pixels in the reported errors.
+The [fitting guide](../../docs/isophotes.md) covers noise assumptions,
+aperture sums, masks, fixed geometry and recipe replay.
 Use `image.isophote(threshold)` for the area and moments of one brightness
 selection.
 

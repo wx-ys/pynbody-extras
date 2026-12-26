@@ -68,7 +68,7 @@ class _Measurements(Generic[_Float, _Count, _Flag]):
 
     @property
     def intensity_err(self) -> _Float:
-        """Nominal standard error of the mean intensity."""
+        """Standard error of the mean intensity accounting for shared bilinear pixels."""
         return self.int_err
 
     @property
@@ -277,8 +277,9 @@ class IsophoteList(_Measurements[np.ndarray, np.ndarray, np.ndarray]):
     Notes
     -----
     Select valid rows before interpreting a profile. Fixed geometry counts
-    as valid and has no fitted geometry errors. Bilinear samples can share
-    pixels, so formal uncertainties assume more independence than is typical.
+    as valid and has no fitted geometry errors. Formal uncertainties account
+    for shared bilinear pixels and assume independent, equal-variance
+    input pixels. Correlations from earlier smoothing are not included.
 
     Examples
     --------

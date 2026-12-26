@@ -48,7 +48,10 @@ blurred = column.psf(fwhm="1 kpc")
 每个 `fit[i]` 都是一个 `Isophote`，同名属性给出单环的测量值。
 若 `fit.valid.any()` 为真，用 `ring = fit[fit.valid].get_closest(15)`
 选出最接近目标半径的有效环，再用 `ring.plot(ax, color="orange")` 将它叠加在原图上。
-[拟合指南](../../docs/isophotes.zh-CN.md) 介绍不确定性、孔径求和、掩码、固定几何与配方回放。
+
+接近圆形时，方位角本身难以约束。比较多个环时可同时查看
+`eps * cos(2 * pa)` 和 `eps * sin(2 * pa)`。第 3 版 Post 的误差估计考虑了采样点共用的像素。
+[拟合指南](../../docs/isophotes.zh-CN.md) 介绍噪声假设、孔径求和、掩码、固定几何与配方回放。
 用 `image.isophote(threshold)` 可测量单个亮度选区的面积与几何矩。
 
 ## 缺失像素与物理尺度

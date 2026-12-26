@@ -45,3 +45,12 @@
 - Failing test: test_the_image_package_exports_its_public_api found two additional public names. The image layer shares its result types with the drawing namespace. Documented this in both specifications and added Isophote and IsophoteList to the exact export set. No existing names or assertions were removed.
 - Checks: all 197 tests covering the solver, profile, replay, public names, class identities, annotations and package guides passed. A separate interpreter restored compressed JSON for a profile, a valid ring and a failed ring with the native module and Photutils disabled. It preserved physical units and drew the saved ellipses.
 - Next: see PR #156 for the full local run and hosted results. Human review of ADR-071 remains pending.
+
+## 2026-12-27 04:03 +08:00 — Codex @ Windows
+
+- State remains review for PR #156 and proposed ADR-071.
+- Red tests exposed underestimated errors when interpolated samples shared pixels, near-circular fits reaching their iteration limit and a shallow noisy gradient returning code 5 instead of recovering after a longer measurement.
+- Post version 3 projects sparse bilinear weights onto the fitted modes, accounts for shared pixels across the gradient rings and switches to two shape components near circularity. A weak gradient can trigger a second measurement at twice the distance. Stored profiles retain the original errors.
+- Rebuilt the extension for CPython 3.11 and 3.12. All 225 solver, image API and guide tests passed on the final build. Metadata, lock, Ruff, mypy, documentation, catalogue and scientific docstring checks passed. The full suite started before the last gradient refinement. See the PR for final test details.
+- Rechecked the analytic benchmark against Photutils 3.2.0 and compared both C++ versions and the reference on identical local maps. Kept private maps, timings and figures out of Git. See the paired specifications for public benchmark evidence.
+- Human review should cover the near-circular transition and the conditional nature of the formal uncertainties.

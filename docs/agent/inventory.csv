@@ -2533,7 +2533,7 @@ pynbodyext.imaging.image.isophote_profile._Measurements.ellipticity,member,prope
 pynbodyext.imaging.image.isophote_profile._Measurements.gradient_err,member,property,,pynbodyext/imaging/image/isophote_profile.py,,,,,one-line,Standard error of the radial gradient.
 pynbodyext.imaging.image.isophote_profile._Measurements.gradient_rel_err,member,property,,pynbodyext/imaging/image/isophote_profile.py,,,,,one-line,Gradient error divided by the absolute slope.
 pynbodyext.imaging.image.isophote_profile._Measurements.intensity,member,property,,pynbodyext/imaging/image/isophote_profile.py,,,,,one-line,Mean intensity of retained samples.
-pynbodyext.imaging.image.isophote_profile._Measurements.intensity_err,member,property,,pynbodyext/imaging/image/isophote_profile.py,,,,,one-line,Nominal standard error of the mean intensity.
+pynbodyext.imaging.image.isophote_profile._Measurements.intensity_err,member,property,,pynbodyext/imaging/image/isophote_profile.py,,,,,one-line,Standard error of the mean intensity accounting for shared bilinear pixels.
 pynbodyext.imaging.image.isophote_profile._Measurements.keys,member,method,,pynbodyext/imaging/image/isophote_profile.py,,,,,one-line,"Return the numerical field names, retaining the original column spelling."
 pynbodyext.imaging.image.isophote_profile._Measurements.n_data,member,property,,pynbodyext/imaging/image/isophote_profile.py,,,,,one-line,Number of retained samples.
 pynbodyext.imaging.image.isophote_profile._Measurements.n_flag,member,property,,pynbodyext/imaging/image/isophote_profile.py,,,,,one-line,Number of rejected samples.

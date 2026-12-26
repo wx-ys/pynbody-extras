@@ -97,7 +97,7 @@ plt.show()
 | --- | --- |
 | `sma`、`x0`、`y0`、`eps`、`pa` | 半长轴、中心、椭率和方位角。`ellipticity` 是 `eps` 的别名。 |
 | `n_data`、`n_flag`、`n_iter` | 保留样本数、排除样本数、迭代次数。也可用 `ndata`、`nflag`、`niter`。 |
-| `intens`、`rms`、`int_err` | 样本均值、样本标准差和均值标准误差 `rms / sqrt(n_data)`。均值与误差也可用 `intensity`、`intensity_err` 读取。 |
+| `intens`、`rms`、`int_err` | 样本均值、样本标准差和考虑共享像素后的均值标准误差。均值与误差也可用 `intensity`、`intensity_err` 读取。 |
 | `grad`、`gradient_err`、`gradient_rel_err` | 每个 x 轴单位的径向亮度梯度、两个环亮度均值之差的传播误差除以半径差、相对误差 `grad_error / abs(grad)`。两种误差也可用 `grad_error` 和 `grad_r_error` 读取。 |
 | `sarea`、`pix_stddev` | 沿用 Photutils 双线性采样的近似值，名义扇区面积为 2 平方像素，像素标准差为 `sqrt(2) * rms`。 |
 | `a3`、`b3`、`a4`、`b4` | 无量纲形状偏离量。也支持 `a_3`、`b_3`、`a_4`、`b_4` 写法及其带 `_err` 后缀的误差。 |
@@ -110,32 +110,64 @@ plt.show()
 ## 拟合方法和不确定性
 
 算法采用 [Photutils 的极角形式](https://docs.astropy.org/projects/photutils/en/stable/user_guide/isophote.html#geometry-corrections)
-实现 Jedrzejewski 方法。沿椭圆以约一个像素的间距进行双线性采样，拟合一阶和二阶谐波。
-每次用振幅绝对值最大的自由项修正一个几何参数。用向外 10% 的环估计梯度，必要时改用 20%。
-收敛时要求梯度为负且相对误差不超过 0.5。收敛容差为 `conver * sqrt(2) * rms_residual`。
-起始环的最小迭代次数为两倍 `minit`，最高取 `maxit`。去除一阶和二阶后依次拟合三阶和四阶。
-`a3, b3, a4, b4` 分别为正弦和余弦系数除以 `sma * abs(grad)`，
-`b4` 为正表示盘状偏离，为负表示盒状偏离。
+实现 Jedrzejewski 方法。沿椭圆以约一个像素的间距进行双线性采样，用普通最小二乘法
+拟合一阶和二阶谐波。通常每次用振幅绝对值最大的自由项修正一个几何参数。
+收敛容差为 `conver * sqrt(2) * rms_residual`。起始环的最小迭代次数为两倍
+`minit`，最高取 `maxit`。
 
-以下误差估计假设采样点相互独立。相邻双线性采样点可能共用像素，因此形式误差可能低估真实不确定性。
+### 近圆等光度线
+
+等光度线接近圆形时，形状的微小变化就可能引起方位角大幅变化。
+当椭率和方位角均可自由变化时，求解器在近圆情形下同时使用二阶谐波的两个系数，
+更新 `eps * cos(2 * pa)` 和 `eps * sin(2 * pa)` 这两个形状分量，
+从而避免除以接近零的椭率。当图像难以分辨椭圆的扁平程度时，
+采样的起始方向固定在探测器坐标系中，长轴转动时也保持不变。收敛容差维持原值。
+
+具体而言，若连续三步满足 `eps < 0.01`，或满足 `eps < 0.05` 且长短半轴之差不超过半个
+代表性像素，求解器切换采样方式。`eps < 1e-8` 时立即切换。采样方向等角间隔排列，
+总数为四的倍数，保持探测器的四重旋转对称性。`eps >= 0.05` 时恢复常规角度步进。
+每个新半径都会重新判断。固定方位角时始终使用指定方向。
+
+比较多个近圆环时，建议同时查看这两个形状分量。仅凭 `pa` 跳变很难判断形状是否发生了显著变化。
+正圆没有唯一的方位角。用 `eps=0` 和 `fix_eps=True` 固定为圆形时，
+传入的 `pa` 仍决定谐波的参考方向。
+
+### 共享像素与误差
+
+求解器使用半长轴大 10% 的外环估计梯度。若梯度缺失或非负，或其绝对值降至上一轮的
+三分之一及以下且相对误差不小于 20%，改用半长轴大 20% 的外环重测。
+迭代时先根据两组样本的离散程度判断负梯度是否可靠，此时尚未校正共享像素的影响。
+最终报告的 `gradient_rel_err` 包含这项校正，因此可能和判断 `stop_code` 时使用的值不同。
+
+误差模型假设插值前各探测器像素的噪声相互独立、方差相同。相邻的双线性采样点可能共用像素。
+计算均值和谐波系数的误差时，求解器会传播每个保留采样点的插值权重。
+梯度误差还考虑了两个环之间共用的像素。模型未包含预先平滑图像引入的相关性，
+也未对星系真实结构造成的亮度起伏建模。
 
 - `x0_err`、`y0_err`、`ellip_err` 和 `pa_err` 由一、二阶谐波系数的标准误差
   通过几何修正公式投影得到。中心误差用 x 轴单位，椭率误差无量纲，方位角误差用弧度。
   固定参数的误差和圆形等光度线的方位角误差为 NaN。
+- 去除一阶和二阶后，在残差上依次拟合三阶和四阶谐波。`a3, b3, a4, b4` 分别为
+  正弦和余弦系数除以 `sma * abs(grad)`，`b4` 为正表示盘状偏离，为负表示盒状偏离。
 - `a3_err`、`b3_err`、`a4_err` 和 `b4_err` 将归一化系数误差与梯度误差的贡献
-  按平方和开方合并。一、二阶联合拟合，随后依次拟合三阶、四阶，
-  估计残差方差时的自由度分别为 `n_data - 5`、`n_data - 7` 和 `n_data - 9`。
-  自由度不足或拟合失败时，相应误差为 NaN。
+  按平方和开方合并。估计残差方差时会考虑共享像素和已经拟合的各阶谐波。
+  残差不足以约束方差或拟合失败时，相应的形式误差为 NaN。
 
 ### 与 Photutils 的差异
 
-[Photutils 3.0.0 源码](https://github.com/astropy/photutils/blob/3.0.0/photutils/isophote/isophote.py)
-计算 `rms` 时采用总体标准差，并直接对采样亮度分别拟合三阶和四阶谐波。
-这里计算 `rms` 时用 `n_data - 1` 作分母，并在上一步的残差上逐阶拟合高阶谐波，
-与[新版 Photutils 算法](https://docs.astropy.org/projects/photutils/en/stable/user_guide/isophote.html#deviations-from-ellipses)一致。
-Photutils 3.2 的[误差估计](https://docs.astropy.org/projects/photutils/en/stable/user_guide/isophote.html#error-estimation)还考虑了共用像素引起的相关性。
+这里参考 [Photutils 3.2.0 源码](https://github.com/astropy/photutils/tree/3.2.0/photutils/isophote)
+处理[共享像素引起的相关误差](https://docs.astropy.org/projects/photutils/en/stable/user_guide/isophote.html#error-estimation)，
+计算样本标准差时用 `n_data - 1` 作分母，并逐阶拟合高阶谐波。
+[Photutils 3.0.0](https://github.com/astropy/photutils/blob/3.0.0/photutils/isophote/isophote.py)
+采用总体标准差，直接对采样亮度分别拟合三阶和四阶谐波。
 
-这里限制单次形状修正幅度，反向更新时减小步长，保留拟合失败的半径，并独立判断梯度是否有效。
+Photutils 3.2 的 `orientation` 和 `orientation_err` 是带角度单位的 Astropy
+`Quantity`。可分别调用 `.to_value("rad")`，再与这里用弧度表示的纯数值
+`pa` 和 `pa_err` 比较。比较方位角时应考虑 π 周期。
+Photutils 会给自由拟合的圆形初值赋予一个较小的非零椭率，并用连续多个环的梯度误差控制向外扩展。
+这里的 C++ 求解器在近圆时采用双分量修正，限制单次形状更新幅度，逐环检查指定的各个半径，
+保留拟合失败的行。两种实现都会在反向更新时减小步长。
+
 当前支持正半径上的双线性采样，未提供零半径中心点、列表原地增删或模型图像重建。
 [性能基准](../benchmarks/compare/fit_isophotes.py) 在相同半径上比较两个公开接口的完整耗时，
 并报告双方均收敛的环上的数值差异。只有运行对照时才需要安装 Photutils。
@@ -151,8 +183,9 @@ restored = CalculatorBase.from_key(plan.signature_key)
 assert restored.operation == "image.fit_isophotes"
 ```
 
-对含位置和质量的快照执行 `restored(sim)`。第 2 版 `image.fit_isophotes` Post 返回
-`IsophoteList`。已有图像也可用 `image.post.fit_isophotes(sma=25)`
+对含位置和质量的快照执行 `restored(sim)`。第 3 版 `image.fit_isophotes` Post 返回
+`IsophoteList`。读取已保存的剖面时，保留原有数值及误差。要使用修订后的求解器，
+请新建计划并重新测量图像。已有图像也可用 `image.post.fit_isophotes(sma=25)`
 或 `FitIsophotes(25).apply(image)` 调用相同实现。`.post` 只接受关键字参数。
 大掩码会超过签名默认的 128 字节内联限额。
 要独立重建此类计划，可从 `pynbodyext.calculate` 导入并调用

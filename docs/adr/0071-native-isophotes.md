@@ -34,3 +34,13 @@ value factories to restore both types from numerical columns and retained
 sample coordinates, without the detector or native module. Preserve the
 scale needed to plot y in the original detector frame. Project the native
 least-squares errors and mark unavailable uncertainties with NaN.
+
+## Correlation and shape revision
+
+Version 3 accounts for the bilinear weights of shared detector pixels under
+an independent, equal-variance pixel noise model. A prior image convolution
+or physical substructure can introduce further correlations. Preserve ordinary
+least squares for geometry. Use both second-harmonic components to update a
+free, nearly circular shape without dividing by its vanishing ellipticity.
+Retain the original angular convention and keep stored profiles unchanged.
+These numerical changes require new recipes for remeasurement.

@@ -139,12 +139,11 @@ def fit(
     span = min(abs(right - left), abs(top - bottom) * scale)
     radii, seed = _radii(sma, sma0, minsma, maxsma, step, linear, pixel, span)
     result: dict[str, np.ndarray] = native(pixels, x, y, radii, seed, pixel, xc, yc, **options)
-    if "_samples" not in result:
-        raise ImportError("Rebuild pynbodyext._native to obtain isophote profiles.", name=deps.NATIVE_MODULE)
+    if "_samples" not in result or "int_err" not in result:
+        raise ImportError("Rebuild pynbodyext._native for shared-pixel isophote errors.", name=deps.NATIVE_MODULE)
     samples = result.pop("_samples")
     result["sma"] = radii
     result["valid"] = (result["stop_code"] == 0) | (result["stop_code"] == 4)
-    result["int_err"] = result["rms"] / np.sqrt(np.maximum(result["ndata"], 1))
     # Photutils assigns an effective area of two pixels to bilinear samples.
     result["sarea"] = np.full(radii.shape, 2.0)
     result["pix_stddev"] = np.sqrt(result["sarea"]) * result["rms"]
