@@ -79,3 +79,14 @@
 - Blockers: None known.
 - Files: cpp/image/lic.hpp, pynbodyext/imaging/image/_lic_core.py, tests/test_lic_native.py, paired work records and generated index.
 - Env: Windows, Python 3.11.15, MSVC 19.44 and NumPy 2.3.5.
+
+## 2026-12-27 00:40 +08:00 — Codex @ Windows
+
+- State: done
+- Done: The first Ubuntu P2 run exposed five exact comparisons between cached and direct dense convolution that differed by a few rounding units. Both paths now round the weighted sample before adding it, following NumPy's separate multiply and add. This prevents implicit multiply-add contraction from depending on inlining. Kept all equality checks intact.
+- Next: See [PR #153](https://github.com/wx-ys/pynbody-extras/pull/153) for verification on the final revision, including the replacement cross-platform run.
+- Commands: Rebuilt the OpenMP extension and ran test_lic_cache.py, test_lic_dense_plan_native.py and test_lic_native.py. All 39 passed locally.
+- Failing test: [Ubuntu 3.11](https://github.com/wx-ys/pynbody-extras/actions/runs/51975359386/job/160699404956) found differences up to 5.64e-16 relative in those five tests. The original Windows full run passed 7,959 cases.
+- Blockers: Check the revised commit on Ubuntu before merge.
+- Files: cpp/image/lic.cpp and this log.
+- Env: Windows, MSVC 19.44 with OpenMP.

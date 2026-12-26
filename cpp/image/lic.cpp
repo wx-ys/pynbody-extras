@@ -19,6 +19,13 @@ Grid validate(Array<Point>& field, Array<T>& texture, double step) {
     return g;
 }
 
+// NumPy rounds the product before adding it. Keep this rounding identical
+// when the compiler inlines the direct walk and cached replay differently.
+inline double weighted_sample(const Grid& g, const double* noise, Point p, double weight) {
+    const volatile double term = weight * g.sample(noise, p);
+    return term;
+}
+
 // Both symmetric windows and the zero-extended OLIC ramp use the same RK2
 // positions. Each seed owns one pixel, with no cross-worker reductions.
 template<bool Ramp>
@@ -55,7 +62,7 @@ Array<double> trace(Array<Point> field, Array<double> texture, Array<double> wei
                     p = g.advance(f, p, tangent, sign * step);
                     if (!valid(p)) break;
                     const double weight = Ramp ? centre - sign * w[k] : w[k];
-                    sum += weight * g.sample(noise, p);
+                    sum += weighted_sample(g, noise, p, weight);
                     if (!Ramp) mass += weight;
                 }
             }
@@ -162,7 +169,7 @@ class Paths {
             double sum = centre * noise[i], mass = 1.0;
             replay(i, [&](Point p, int sign, Index k) {
                 const double weight = Ramp ? centre - sign * w[k] : w[k];
-                sum += weight * g.sample(noise, p);
+                sum += weighted_sample(g, noise, p, weight);
                 if (!Ramp) mass += weight;
             });
             dst[i] = sum / (Ramp ? full_mass : mass);
