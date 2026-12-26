@@ -20,6 +20,7 @@ for bilinear sampling, harmonics and geometry updates.
 - [x] Match direct, registered and replayed results. Preserve the threshold operation.
 - [x] Compare numerical agreement and speed on the same radii with Photutils.
 - [x] Return an IsophoteList of Isophote rows. Support named arrays, integer and slice selection, iteration, nearest-radius lookup and plotting a single ring.
+- [x] Export both result types from pynbodyext.imaging.image and share the same classes with pynbodyext.plot.image.
 - [x] Expose geometric and harmonic uncertainties, retained sample positions and aperture diagnostics. Preserve result types and units through portable storage.
 
 ## Design notes

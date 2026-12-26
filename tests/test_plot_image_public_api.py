@@ -14,6 +14,8 @@ EXPECTED_NAMES = {
     "ImageDataView",
     "ImageOp",
     "ImageOps",
+    "Isophote",
+    "IsophoteList",
     "LICCache",
     "sauron_cmap",
     "sauron_cmap_r",

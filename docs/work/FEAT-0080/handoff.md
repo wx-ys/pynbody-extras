@@ -38,3 +38,10 @@
 - Checks: rebuilt the extension. All 51 focused cases passed, including masked arcs, independent covariance projection, extreme scales, aperture boundaries and unit-aware offline drawing. Ran the three examples in the guide and the comparison script. The metadata, lock, Ruff, both mypy checks, documentation, catalogue verification and scientific docstring audit passed. The full suite is running.
 - Evidence: five warmed calls on each benchmark disc gave 6.44 and 7.83 ms in C++ versus 1168.14 and 1143.72 ms in Photutils 3.0.0. Rechecked angle and ellipticity uncertainties by SVD of the design matrix on each implementation's own samples. The benchmark now includes that check outside the timing loop.
 - Next: record full-suite and CI results in the PR. Review the independent-sample approximation before using these errors for inference. The proposal requires human review before merge.
+
+## 2026-12-27 03:25 +08:00 — Codex @ Windows
+
+- State: review.
+- Failing test: test_the_image_package_exports_its_public_api found two additional public names. The image layer shares its result types with the drawing namespace. Documented this in both specifications and added Isophote and IsophoteList to the exact export set. No existing names or assertions were removed.
+- Checks: all 197 tests covering the solver, profile, replay, public names, class identities, annotations and package guides passed. A separate interpreter restored compressed JSON for a profile, a valid ring and a failed ring with the native module and Photutils disabled. It preserved physical units and drew the saved ellipses.
+- Next: see PR #156 for the full local run and hosted results. Human review of ADR-071 remains pending.
