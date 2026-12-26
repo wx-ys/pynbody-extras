@@ -8,3 +8,15 @@
 - Blockers: none
 - Files:
 - Env:
+
+## 2026-12-27 05:10 +08:00 — Codex @ Windows
+
+- State: review in [PR #158](https://github.com/wx-ys/pynbody-extras/pull/158) for issue #157 and proposed ADR-072.
+- Done: shared detector, mask and harmonic primitives, independent velocity geometry search, conditional pixel and bin uncertainties, typed profiles, image plans, replay, portable values, native projection and stable compact sort keys. Added bilingual guides and the analytic comparison script.
+- Next: review the velocity objective, selection of well-constrained rings and the projection fallback criteria. See the PR for final local suite and hosted checks.
+- Commands: used the Windows equivalents of `make check` and `make test-all`, rebuilt with and without OpenMP, exercised both guides, ran `benchmarks/compare/kinemetry.py --repeats 7` and repeated with an optional local MAGPI reference.
+- Failing test: 39 initial failures for missing public and native entry points. Subsequent cases exposed mask-dependent geometry, unstable velocity origins, mutable Post settings and rounding at coverage and axis ratio limits. All 57 new cases passed. An independent serial build passed 204 related tests.
+- Verification: the paired specifications contain timing and accuracy results. The initial full run overlapped unfinished guide and catalogue updates and reported five failures there. Regenerated the catalogue, completed the links and reran checks. The fast suite passed before the last edge cases and the full rerun was started. Final counts belong in the PR.
+- Blockers: human review required before merging. Calibration of correlated PSF noise and geometry uncertainty is outside the fixed-geometry errors.
+- Files: `cpp/image`, `cpp/measurements`, the calculation, property, imaging and kernel layers, tests, benchmark, docs and the generated catalogue. No external reference implementation, simulation or survey files in Git.
+- Env: Windows x64, uv 0.13.9, CPython 3.11.15, MSVC 14.44, NumPy 2.3.5, pynbody 2.8.0.
