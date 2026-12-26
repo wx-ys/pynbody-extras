@@ -792,6 +792,8 @@ class ImageData:
         fix_center: bool = False,
         fix_eps: bool = False,
         fix_pa: bool = False,
+        method: str = "auto",
+        sampling: str = "polar",
         minit: int = 10,
         maxit: int = 50,
         conver: float = 0.05,
@@ -828,6 +830,14 @@ class ImageData:
             Major-axis angle in radians from +x towards +y, modulo pi.
         fix_center, fix_eps, fix_pa : bool, default False
             Hold the respective geometry parameters constant.
+        method : {"auto", "classic", "simultaneous"}, default "auto"
+            Classic corrects the largest free harmonic term at each step.
+            Simultaneous updates all free geometry parameters together.
+            Auto starts with classic and can switch to simultaneous updates
+            when convergence is slow.
+        sampling : {"polar", "eccentric"}, default "polar"
+            Sample by polar angle or uniformly in eccentric anomaly.
+            The same angular variable defines the harmonic basis.
         minit, maxit : int, optional
             Minimum and maximum iterations, default 10 and 50. Double
             the minimum at the starting radius, up to maxit.
@@ -847,8 +857,10 @@ class ImageData:
         IsophoteList
             Index a ring to plot it or inspect its sampled coordinates.
             Columns are ordered by sma. Geometry includes x0,
-            y0, eps and pa. Mean intens, rms and nominal standard error
-            int_err share image units. grad and grad_error are per unit
+            y0, eps and pa. Mean intens, rms and both mean intensity
+            errors share image units. int_err conditions on the sampled
+            ellipse. int_err_fit accounts for refitting the free geometry
+            at fixed sma. grad and grad_error are per unit
             distance. a3, b3, a4 and b4 are dimensionless deviations.
             x0_err, y0_err, ellip_err, pa_err and a3_err through b4_err
             give formal uncertainties. tflux_e and tflux_c sum pixels
@@ -861,14 +873,15 @@ class ImageData:
 
         Notes
         -----
-        Fit the first two polar harmonics to bilinear samples. Update
-        the geometry from the strongest free term and local gradient.
+        Fit the first two harmonics to bilinear samples. Use their
+        amplitudes and the local gradient to correct the geometry.
         Normalize higher sine and cosine terms by sma times abs(grad).
         Propagate shared bilinear pixels into the errors assuming equal
         noise variance and independent input pixels. Prior smoothing can
         introduce additional correlations. Fixed parameters report NaN
-        errors. Near a circle, joint second-harmonic updates avoid a
-        singular angle correction. The angle of a circle is undefined.
+        errors. All methods use a stable shape correction near a circle,
+        where the position angle becomes poorly constrained. A circle
+        has no preferred angle.
         Without edges the first pixel centre is (0.5, 0.5).
 
         Examples
@@ -899,6 +912,8 @@ class ImageData:
             fix_center=fix_center,
             fix_eps=fix_eps,
             fix_pa=fix_pa,
+            method=method,
+            sampling=sampling,
             minit=minit,
             maxit=maxit,
             conver=conver,

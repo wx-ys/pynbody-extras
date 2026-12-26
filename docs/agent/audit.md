@@ -45,15 +45,15 @@ a re-export can contribute to a different area's count.
 
 <!-- api-audit -->
 
-490 modules · 1270 export paths · 748 export records · 364 candidates · 40 unlisted · 1818 members
+490 modules · 1270 export paths · 748 export records · 364 candidates · 40 unlisted · 1819 members
 
 | Scope | Total | Exported | Missing | One line | Parameters | Returns | Attributes | Notes | Examples |
 |---|---|---|---|---|---|---|---|---|---|
 | `candidate` | 364 | 0 | 87 | 212 | 24 | 27 | 3 | 33 | 34 |
 | `export` | 692 | 692 | 0 | 0 | 453 | 450 | 160 | 644 | 692 |
-| `member` | 1818 | 0 | 0 | 1463 | 137 | 136 | 0 | 120 | 179 |
+| `member` | 1819 | 0 | 0 | 1464 | 137 | 136 | 0 | 120 | 179 |
 | `unlisted` | 40 | 0 | 5 | 27 | 2 | 2 | 0 | 0 | 0 |
-| **Σ** | 2914 | 692 | 92 | 1702 | 616 | 615 | 163 | 797 | 905 |
+| **Σ** | 2915 | 692 | 92 | 1703 | 616 | 615 | 163 | 797 | 905 |
 
 | Source area | Total | Exported | Missing | One line | Parameters | Returns | Attributes | Notes | Examples |
 |---|---|---|---|---|---|---|---|---|---|
@@ -64,7 +64,7 @@ a re-export can contribute to a different area's count.
 | `extensions` | 450 | 142 | 9 | 269 | 155 | 165 | 1 | 170 | 171 |
 | `filters` | 39 | 10 | 0 | 29 | 10 | 10 | 0 | 10 | 10 |
 | `gravity` | 11 | 4 | 0 | 0 | 8 | 6 | 0 | 8 | 8 |
-| `imaging` | 254 | 59 | 1 | 121 | 69 | 70 | 21 | 73 | 104 |
+| `imaging` | 255 | 59 | 1 | 122 | 69 | 70 | 21 | 73 | 104 |
 | `kernels` | 58 | 27 | 9 | 17 | 26 | 26 | 1 | 30 | 30 |
 | `log` | 11 | 3 | 3 | 5 | 3 | 3 | 0 | 3 | 3 |
 | `orm` | 80 | 23 | 1 | 40 | 4 | 4 | 18 | 22 | 23 |
@@ -75,7 +75,7 @@ a re-export can contribute to a different area's count.
 | `transforms` | 11 | 4 | 0 | 6 | 4 | 4 | 0 | 4 | 4 |
 | `util` | 53 | 9 | 0 | 26 | 10 | 12 | 3 | 9 | 10 |
 | `viz` | 163 | 56 | 0 | 79 | 46 | 42 | 13 | 59 | 59 |
-| **Σ** | 2914 | 692 | 92 | 1702 | 616 | 615 | 163 | 797 | 905 |
+| **Σ** | 2915 | 692 | 92 | 1703 | 616 | 615 | 163 | 797 | 905 |
 
 | Role | Total | Exported | Missing | One line | Parameters | Returns | Attributes | Notes | Examples |
 |---|---|---|---|---|---|---|---|---|---|
@@ -92,11 +92,11 @@ a re-export can contribute to a different area's count.
 | `pipeline` | 1 | 1 | 0 | 0 | 1 | 1 | 0 | 1 | 1 |
 | `post` | 31 | 24 | 0 | 0 | 29 | 31 | 0 | 31 | 31 |
 | `postprocessor` | 33 | 33 | 0 | 0 | 33 | 33 | 1 | 33 | 33 |
-| `property` | 349 | 0 | 0 | 311 | 0 | 10 | 0 | 19 | 25 |
+| `property` | 350 | 0 | 0 | 312 | 0 | 10 | 0 | 19 | 25 |
 | `record` | 188 | 131 | 11 | 43 | 7 | 6 | 118 | 125 | 132 |
 | `result` | 17 | 17 | 0 | 0 | 0 | 0 | 15 | 16 | 17 |
 | `transform` | 6 | 6 | 0 | 0 | 6 | 6 | 0 | 6 | 6 |
-| **Σ** | 2914 | 692 | 92 | 1702 | 616 | 615 | 163 | 797 | 905 |
+| **Σ** | 2915 | 692 | 92 | 1703 | 616 | 615 | 163 | 797 | 905 |
 
 ### Distinct definitions with a shared export name
 

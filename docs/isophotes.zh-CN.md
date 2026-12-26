@@ -6,6 +6,26 @@
 请避免使用星等图或对数拉伸后的图像。中心初值应靠近星系中心，起始环处亮度应明显向外下降。
 执行拟合需要 C++ 扩展。读取已有结果无需该扩展、Photutils 或 Astropy。
 
+## 选择拟合方式
+
+目标在图像中央时，先用 `fit = image.fit_isophotes()`。初始椭圆以图像中心为原点，
+椭率为 0.2，位置角为零。用
+`fit.get_closest(25, valid_only=True).plot(ax, color="cyan")`
+绘制最接近给定半长轴的可用环。没有可用环时抛出 ValueError。目标偏离中心、梯度弱或
+外圈图像不完整时，请检查 `fit.stop_code`。
+
+| 选项 | 行为 |
+| --- | --- |
+| `method="auto"` | 先按最大的自由谐波项更新。迭代预算过半且达到最低迭代次数后，对仍未收敛的环同时更新各自由参数，并对更新量施加阻尼。 |
+| `method="classic"` | 保持单项迭代和近圆修正，便于与先前的求解器对照。 |
+| `method="simultaneous"` | 根据同一次拟合的谐波和梯度，同时更新各自由参数。 |
+| `sampling="polar"` | 默认沿极角采样，每步约一个像素。 |
+| `sampling="eccentric"` | 按偏近点角 E 均匀采样，旋转前坐标为 (a cos E, b sin E)，适用于扁长目标。谐波基底随之变化，包括返回的三、四阶项。 |
+
+例如，`image.fit_isophotes(method="simultaneous", sampling="eccentric")`
+同时使用两种可选设置。单环、切片及保存的剖面都会记录所选的 `method` 和 `sampling`。
+比较谐波系数时请统一基底。三种方法遵守相同的收敛条件和迭代上限。
+
 ## 恢复旋转指数盘的几何参数
 
 ```python
@@ -98,6 +118,7 @@ plt.show()
 | `sma`、`x0`、`y0`、`eps`、`pa` | 半长轴、中心、椭率和方位角。`ellipticity` 是 `eps` 的别名。 |
 | `n_data`、`n_flag`、`n_iter` | 保留样本数、排除样本数、迭代次数。也可用 `ndata`、`nflag`、`niter`。 |
 | `intens`、`rms`、`int_err` | 样本均值、样本标准差和考虑共享像素后的均值标准误差。均值与误差也可用 `intensity`、`intensity_err` 读取。 |
+| `int_err_fit` | 固定半长轴，计入重新拟合自由几何参数的一阶影响后的均值误差。也可用 `intensity_err_fit` 读取。 |
 | `grad`、`gradient_err`、`gradient_rel_err` | 每个 x 轴单位的径向亮度梯度、两个环亮度均值之差的传播误差除以半径差、相对误差 `grad_error / abs(grad)`。两种误差也可用 `grad_error` 和 `grad_r_error` 读取。 |
 | `sarea`、`pix_stddev` | 沿用 Photutils 双线性采样的近似值，名义扇区面积为 2 平方像素，像素标准差为 `sqrt(2) * rms`。 |
 | `a3`、`b3`、`a4`、`b4` | 无量纲形状偏离量。也支持 `a_3`、`b_3`、`a_4`、`b_4` 写法及其带 `_err` 后缀的误差。 |
@@ -109,7 +130,7 @@ plt.show()
 
 ## 拟合方法和不确定性
 
-算法采用 [Photutils 的极角形式](https://docs.astropy.org/projects/photutils/en/stable/user_guide/isophote.html#geometry-corrections)
+默认算法采用 [Photutils 的极角形式](https://docs.astropy.org/projects/photutils/en/stable/user_guide/isophote.html#geometry-corrections)
 实现 Jedrzejewski 方法。沿椭圆以约一个像素的间距进行双线性采样，用普通最小二乘法
 拟合一阶和二阶谐波。通常每次用振幅绝对值最大的自由项修正一个几何参数。
 收敛容差为 `conver * sqrt(2) * rms_residual`。起始环的最小迭代次数为两倍
@@ -153,6 +174,14 @@ plt.show()
   按平方和开方合并。估计残差方差时会考虑共享像素和已经拟合的各阶谐波。
   残差不足以约束方差或拟合失败时，相应的形式误差为 NaN。
 
+### 如何选择亮度误差
+
+在指定椭圆上测量时使用 `int_err`。要估计在相同半长轴上重新拟合星系时的测量散布，
+可用 `int_err_fit`。它对自由参数的一、二阶谐波约束做线性化，将调整后的均值权重
+投影回原像素，计入均值与几何变化的协方差。固定全部几何参数时两种误差相同。
+拟合失败、响应矩阵奇异、自由拟合的正圆及未保存此量的旧剖面均返回 NaN。
+两者都没有模拟先前平滑、粒子聚集或在多个局部解之间跳转的影响。
+
 ### 与 Photutils 的差异
 
 这里参考 [Photutils 3.2.0 源码](https://github.com/astropy/photutils/tree/3.2.0/photutils/isophote)
@@ -183,7 +212,7 @@ restored = CalculatorBase.from_key(plan.signature_key)
 assert restored.operation == "image.fit_isophotes"
 ```
 
-对含位置和质量的快照执行 `restored(sim)`。第 3 版 `image.fit_isophotes` Post 返回
+对含位置和质量的快照执行 `restored(sim)`。第 4 版 `image.fit_isophotes` Post 返回
 `IsophoteList`。读取已保存的剖面时，保留原有数值及误差。要使用修订后的求解器，
 请新建计划并重新测量图像。已有图像也可用 `image.post.fit_isophotes(sma=25)`
 或 `FitIsophotes(25).apply(image)` 调用相同实现。`.post` 只接受关键字参数。

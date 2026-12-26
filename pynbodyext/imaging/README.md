@@ -56,7 +56,9 @@ on the image axes.
 
 Near a circle, compare `eps * cos(2 * pa)` and `eps * sin(2 * pa)`
 across rings because the position angle alone is poorly constrained.
-Version 3 of the Post accounts for shared pixels in the reported errors.
+Version 4 of the Post supports `method="auto"`, `"classic"` or
+`"simultaneous"` and `sampling="polar"` or `"eccentric"`. Shared pixels
+enter both `int_err` and the geometry-aware mean error `int_err_fit`.
 The [fitting guide](../../docs/isophotes.md) covers noise assumptions,
 aperture sums, masks, fixed geometry and recipe replay.
 Use `image.isophote(threshold)` for the area and moments of one brightness

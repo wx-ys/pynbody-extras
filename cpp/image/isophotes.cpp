@@ -1,4 +1,4 @@
-// Fit elliptical isophotes using the polar-angle version of Jedrzejewski (1987).
+// Fit elliptical isophotes with the harmonic corrections of Jedrzejewski (1987).
 // See https://docs.astropy.org/projects/photutils/en/stable/user_guide/isophote.html#geometry-corrections
 #include "image/isophotes.hpp"
 #include "image/ellipse.hpp"
@@ -12,7 +12,7 @@
 #include <limits>
 #include <numeric>
 #include <stdexcept>
-#include <unordered_map>
+#include <string>
 #include <vector>
 
 namespace image {
@@ -23,16 +23,59 @@ using namespace ellipse;
 struct Geometry {
     double x, y, eps, pa;
     bool detector_phase = false;
+    bool eccentric = false;
 };
+
+enum class Method { Auto, Classic, Simultaneous };
 
 struct Options {
     bool fix_center, fix_eps, fix_pa;
     int minit, maxit, nclip;
     double conver, fflag, sclip;
+    Method method;
 };
 
 struct Point {
     double s, c, value;
+};
+
+// A sampling grid is independent of the centre. In polar coordinates it
+// depends on flattening, in eccentric anomaly only on the radius. Reuse
+// the trigonometric terms while correcting the centre or position angle.
+struct Ray {
+    double s, c, radius;
+};
+
+struct Grid {
+    std::vector<Ray> rays;
+    double radius = 0, flattening = 0, phase = 0;
+
+    void prepare(double a, Geometry g, double pixel) {
+        const double shape = g.eccentric ? -1. : g.eps;
+        const double offset = g.detector_phase ? g.pa : -1.;
+        if (a == radius && shape == flattening && phase == offset) return;
+        radius = a;
+        flattening = shape;
+        phase = offset;
+        rays.clear();
+        const double q = 1 - g.eps;
+        // A uniform grid in groups of four has opposite and orthogonal
+        // partners. Near circularity its phase stays tied to the detector.
+        const bool uniform = g.detector_phase || g.eccentric;
+        const int count = 4 * std::max(4, static_cast<int>(std::ceil((pi / 2) * (a / pixel))));
+        rays.reserve(count);
+        const double start = 0.5 * std::clamp(3 * pixel / a, 0.05, 0.1);
+        for (double phi = start; uniform ? static_cast<int>(rays.size()) < count : phi < start + 2 * pi;) {
+            if (uniform) phi = (rays.size() + 0.5) * (2 * pi / count) - (g.detector_phase ? g.pa : 0.);
+            const double s = std::sin(phi), c = std::cos(phi);
+            const double r = g.eccentric ? a : a * q / std::sqrt(q * q * c * c + s * s);
+            rays.push_back({s, c, r});
+            if (uniform) continue;
+            const double next = phi + std::min(0.5, pixel / r);
+            if (!(next > phi)) throw std::invalid_argument("Angular sampling cannot advance at this radius");
+            phi = next;
+        }
+    }
 };
 
 // Keep the squares in range even for extreme surface brightness units.
@@ -60,6 +103,7 @@ double scatter(const std::vector<Point>& points, double mean, double divisor) {
 
 struct Samples {
     std::vector<Point> points;
+    Grid grid;
     int total;
     double mean, rms;
 
@@ -76,28 +120,14 @@ struct Samples {
 
     void extract(const Detector& image, Geometry g, double a, const Options& options) {
         points.clear();
-        total = 0;
+        grid.prepare(a, g, image.pixel);
+        total = static_cast<int>(grid.rays.size());
+        points.reserve(total);
         const EllipseFrame frame(g.x, g.y, g.pa);
         const double q = 1 - g.eps;
-        // A change of PA on a nearly round ring must not move the entire
-        // sampling pattern across the pixel grid. Use equal detector angles
-        // in sets of four so each ray has an opposite and orthogonal partner.
-        // Keep phi in the ellipse frame for the harmonic basis.
-        const int rays = g.detector_phase
-            ? 4 * std::max(4, static_cast<int>(std::ceil((pi / 2) * (a / image.pixel)))) : 0;
-        const double start = 0.5 * std::clamp(3 * image.pixel / a, 0.05, 0.1);
-        // Angular advances approximate one detector pixel, capped for small radii.
-        for (double phi = start; rays ? total < rays : phi < start + 2 * pi;) {
-            if (rays) phi = (total + 0.5) * (2 * pi / rays) - g.pa;
-            const double s = std::sin(phi), c = std::cos(phi);
-            const double r = a * q / std::sqrt(q * q * c * c + s * s);
-            const double value = frame.sample(image, r, c, s);
+        for (const auto& [s, c, r] : grid.rays) {
+            const double value = frame.sample(image, r, c, g.eccentric ? q * s : s);
             if (std::isfinite(value)) points.push_back({s, c, value});
-            ++total;
-            if (rays) continue;
-            const double next = phi + std::min(0.5, image.pixel / r);
-            if (!(next > phi)) throw std::invalid_argument("Angular sampling cannot advance at this radius");
-            phi = next;
         }
         statistics();
         for (int round = 0; round < options.nclip && rms > 0; ++round) {
@@ -138,38 +168,85 @@ auto low_orders(const Point& p) {
 // to W W^T. Keep only the four bilinear entries per row of W. Both rings use
 // the same pixel indices so differencing the means cancels their shared noise.
 struct PixelNoise {
+    // Even two fully sampled rings at the radius limit have fewer than
+    // 56 million neighbours. Only the original detector offsets need ssize_t.
+    using Slot = std::uint32_t;
     struct Stencil {
-        std::array<std::size_t, 4> slot;
+        std::array<Slot, 4> slot;
         std::array<double, 4> weight;
     };
-    std::unordered_map<py::ssize_t, std::size_t> slots;
+    std::vector<py::ssize_t> pixels;
+    std::vector<Slot> slots;
+    int shift = 0;
     std::vector<Stencil> rows;
     std::vector<double> projected;
     std::vector<std::vector<double>> fitted;
     double trace = 0, remaining = 0;
+
+    void reset() {
+        pixels.clear();
+        slots.clear();
+        rows.clear();
+        fitted.clear();
+    }
+
+    // Linear probing avoids allocating a node per pixel. Use the high
+    // product bits so detector row strides also affect the initial bucket.
+    Slot& lookup(py::ssize_t pixel) {
+        const auto hash = static_cast<std::uint64_t>(pixel) * 0x9e3779b97f4a7c15ULL;
+        auto i = static_cast<std::size_t>(hash >> shift);
+        while (slots[i] && pixels[slots[i] - 1] != pixel)
+            i = (i + 1) & (slots.size() - 1);
+        return slots[i];
+    }
+
+    void reserve_slots(std::size_t n) {
+        // At most four new pixels per retained sample. Keep the load below
+        // two thirds even if all stencils are disjoint. Rehashing the inner
+        // ring preserves first-visit order and the order of all noise sums.
+        const auto limit = pixels.size() + 4 * n;
+        if (slots.size() >= limit + limit / 2) return;
+        shift = 60;
+        std::size_t size = 16;
+        while (size < limit + limit / 2) {
+            size *= 2;
+            --shift;
+        }
+        slots.assign(size, 0);
+        pixels.reserve(limit);
+        for (std::size_t i = 0; i < pixels.size(); ++i)
+            lookup(pixels[i]) = static_cast<Slot>(i + 1);
+    }
 
     std::vector<double> mean_noise(const Detector& image, Geometry g, double a, const Samples& sample,
                                    double* coordinates = nullptr) {
         const auto n = sample.points.size();
         const EllipseFrame frame(g.x, g.y, g.pa);
         const double q = 1 - g.eps;
-        slots.reserve(slots.size() + 3 * n);
+        reserve_slots(n);
         if (coordinates) rows.reserve(n);
-        std::vector<double> totals(slots.size());
-        totals.reserve(slots.size() + 3 * n);
+        std::vector<double> totals(pixels.size());
+        totals.reserve(pixels.size() + 3 * n);
         double sum_squares = 0;
         for (const auto& p : sample.points) {
-            const double r = a * q / std::sqrt(q * q * p.c * p.c + p.s * p.s);
-            const auto [x, y] = frame.coordinates(r, p.c, p.s);
+            const double r = g.eccentric ? a : a * q / std::sqrt(q * q * p.c * p.c + p.s * p.s);
+            const double v = g.eccentric ? q * p.s : p.s;
+            const auto [x, y] = frame.coordinates(r, p.c, v);
+            if (!image.x.contains(x) || !image.y.contains(y))
+                throw std::runtime_error("Invalid coordinates in isophote uncertainty projection");
             double dx, dy;
             const auto i = image.x.index(x, dx), j = image.y.index(y, dy);
             const auto [base, weights] = image.stencil(i, j, dx, dy);
             Stencil row{{}, weights};
             for (int k = 0; k < 4; ++k) {
                 const auto pixel = base + k % 2 + (k / 2) * image.x.n;
-                const auto [slot, added] = slots.try_emplace(pixel, slots.size());
-                if (added) totals.push_back(0);
-                row.slot[k] = slot->second;
+                auto& slot = lookup(pixel);
+                if (!slot) {
+                    pixels.push_back(pixel);
+                    slot = static_cast<Slot>(pixels.size());
+                    totals.push_back(0);
+                }
+                row.slot[k] = slot - 1;
                 totals[row.slot[k]] += row.weight[k];
                 sum_squares += row.weight[k] * row.weight[k];
             }
@@ -245,12 +322,84 @@ double wrap(double angle) {
     return angle == pi ? 0 : angle;
 }
 
+// Linearize the fit at fixed semimajor axis and with the accepted samples
+// held fixed. L maps sample perturbations to the free low harmonics. D maps
+// geometry changes to intensity changes along the ellipse. Refitting keeps
+// these harmonics zero, so the mean responds as (1^T/n - mean(D) (LD)^-1 L).
+double refit_error(const Samples& residual, const NormalSystem<5>& low, Geometry geometry, const Options& opt,
+                   PixelNoise& noise) {
+    const auto n = residual.points.size();
+    if (noise.fitted.size() != 5 || !(noise.remaining > 1.e-10 * noise.trace)) return missing;
+    const bool round = geometry.eps < 1.e-8;
+    // At a circle the major axis of a freely varying shape is undefined.
+    if (round && !opt.fix_pa && !opt.fix_eps) return missing;
+    std::array<int, 4> modes{};
+    int count = 0;
+    if (!opt.fix_center) {
+        modes[count++] = 1;
+        modes[count++] = 2;
+    }
+    if (!opt.fix_pa && !round) modes[count++] = 3;
+    if (!opt.fix_eps && !(opt.fix_pa && geometry.eps == 0)) modes[count++] = 4;
+    if (!count) return missing;
+
+    // For eccentric anomaly E the derivatives of elliptical radius for
+    // minor/major shifts, rotation and flattening are proportional to
+    // sin E, cos E, sin 2E and -sin² E. Each column scale (including the
+    // radial gradient) cancels, avoiding a division by small ellipticity.
+    const double q = 1 - geometry.eps;
+    std::array<double, 5> cross[4]{}, inverse[4]{};
+    for (const auto& p : residual.points) {
+        const auto x = low_orders(p);
+        const double norm = geometry.eccentric ? 1. : std::sqrt(q * q * p.c * p.c + p.s * p.s);
+        const double s = p.s / norm, c = geometry.eccentric ? p.c : q * p.c / norm;
+        const double d[] = {0., s, c, 2 * s * c, -2 * s * s};
+        for (int i = 0; i < count; ++i)
+            for (int j = 0; j < 5; ++j) cross[i][j] += d[modes[i]] * x[j];
+    }
+
+    // Solve (LD)^T z = mean(D)^T by pivoted elimination. A masked arc
+    // generally couples all free modes and the system need not be symmetric.
+    std::array<double, 5> matrix[4]{};
+    for (int i = 0; i < count; ++i) inverse[i] = low.inverse_column(modes[i]);
+    for (int i = 0; i < count; ++i) {
+        for (int j = 0; j < count; ++j)
+            matrix[i][j] = std::inner_product(cross[i].begin(), cross[i].end(), inverse[j].begin(), 0.);
+        matrix[i][count] = cross[i][0] / n;
+    }
+    for (int i = 0; i < count; ++i) {
+        int pivot = i;
+        for (int j = i + 1; j < count; ++j)
+            if (std::abs(matrix[j][i]) > std::abs(matrix[pivot][i])) pivot = j;
+        std::swap(matrix[i], matrix[pivot]);
+        if (!(std::abs(matrix[i][i]) > 1.e-10)) return missing;
+        for (int j = i + 1; j < count; ++j) {
+            const double ratio = matrix[j][i] / matrix[i][i];
+            for (int k = i + 1; k <= count; ++k) matrix[j][k] -= ratio * matrix[i][k];
+        }
+    }
+    std::array<double, 5> weights{1. / n};
+    for (int i = count - 1; i >= 0; --i) {
+        double& z = matrix[i][count];
+        for (int j = i + 1; j < count; ++j) z -= matrix[i][j] * matrix[j][count];
+        z /= matrix[i][i];
+        for (int j = 0; j < 5; ++j) weights[j] -= z * inverse[i][j];
+    }
+    std::vector<double> response(n);
+    for (std::size_t i = 0; i < n; ++i) {
+        const auto x = low_orders(residual.points[i]);
+        response[i] = std::inner_product(x.begin(), x.end(), weights.begin(), 0.);
+    }
+    const double error = scatter(residual.points, 0., noise.remaining) * std::sqrt(noise.variance(response));
+    return std::isfinite(error) ? error : missing;
+}
+
 struct Result {
     Geometry geometry;
     double tflux_e = missing, tflux_c = missing;
     py::ssize_t npix_e = 0, npix_c = 0;
     double intens = missing, int_err = missing, rms = missing, grad = missing, grad_error = missing;
-    double gradient_step = 0;
+    double gradient_step = 0, int_err_fit = missing;
     bool measure_harmonics = false;
     double grad_r_error = missing, x0_err = missing, y0_err = missing, ellip_err = missing, pa_err = missing;
     double a3 = missing, b3 = missing, a4 = missing, b4 = missing;
@@ -267,7 +416,8 @@ struct Result {
             x0_err = std::hypot(major * c, minor * s);
             y0_err = std::hypot(major * s, minor * c);
         }
-        if (!opt.fix_eps) ellip_err = 2 * q * (error[4] / slope) / a;
+        if (!opt.fix_eps && !(opt.fix_pa && geometry.eps == 0))
+            ellip_err = 2 * q * (error[4] / slope) / a;
         if (!opt.fix_pa && geometry.eps >= 1.e-8)
             pa_err = 2 * q * (error[3] / slope) / a / (geometry.eps * (1 + q));
     }
@@ -280,7 +430,11 @@ struct Result {
         if (!subtract_model(residual, low_orders, coeff, low)) return;
         if (stop_code == 0 || stop_code == 4) {
             const auto error = noise.errors(residual, low, low_orders);
-            if (stop_code == 0) geometry_errors(error, a, opt);
+            if (stop_code == 0) {
+                geometry_errors(error, a, opt);
+                if (!(opt.fix_pa && geometry.eps == 0 && opt.fix_center))
+                    int_err_fit = refit_error(residual, low, geometry, opt, noise);
+            }
         }
         // Propagate the gradient error even near zero amplitude.
         const bool estimate = (stop_code == 0 || stop_code == 4) && std::isfinite(grad_r_error);
@@ -419,7 +573,10 @@ Result fit_one(const Detector& image, double a, Geometry g, const Options& opt, 
         }
         if (opt.fix_center) h[1] = h[2] = 0;
         if (angle_fixed) h[3] = 0;
-        if (opt.fix_eps) h[4] = 0;
+        // At eps=0 a negative correction requires a 90 degree rotation.
+        // When PA is fixed, project that infeasible direction out so the
+        // centre can still converge. Positive corrections remain possible.
+        if (opt.fix_eps || (opt.fix_pa && g.eps == 0 && h[4] < 0)) h[4] = 0;
         int term = 1;
         for (int k = 2; k <= 4; ++k)
             if (std::abs(h[k]) > std::abs(h[term])) term = k;
@@ -437,7 +594,23 @@ Result fit_one(const Detector& image, double a, Geometry g, const Options& opt, 
         }
         if (iteration == opt.maxit) break;
         const bool reverse = term == last_term && (h[term] < 0) != (last_amplitude < 0);
-        if (term >= 3 && !opt.fix_eps && g.detector_phase)
+        // For a slow fit, couple the free corrections without starting a
+        // new iteration budget. All components use the same linearization.
+        const bool together = opt.method == Method::Simultaneous ||
+            (opt.method == Method::Auto && iteration >= std::max(minit, opt.maxit / 2));
+        if (together) {
+            const double damping = reverse ? 0.45 : 0.8;
+            if (!opt.fix_center) {
+                correct(g, 1, h[1], row.grad, a, opt.fix_pa, damping);
+                correct(g, 2, h[2], row.grad, a, opt.fix_pa, damping);
+            }
+            if (!opt.fix_eps && !angle_fixed)
+                correct_round(g, h, row.grad, a, damping);
+            else if (!opt.fix_eps)
+                correct(g, 4, h[4], row.grad, a, true, damping);
+            else if (!angle_fixed)
+                correct(g, 3, h[3], row.grad, a, false, damping);
+        } else if (term >= 3 && !opt.fix_eps && g.detector_phase)
             correct_round(g, h, row.grad, a, reverse ? 0.5 : 1.);
         else
             correct(g, term, h[term], row.grad, a, opt.fix_pa, reverse ? 0.5 : 1.);
@@ -474,12 +647,16 @@ void apertures(const Detector& image, double a, Result& row) {
     const auto right = std::upper_bound(x.coord, x.coord + x.n, g.x + reach) - x.coord;
     const auto bottom = std::lower_bound(y.coord, y.coord + y.n, g.y - reach) - y.coord;
     const auto top = std::upper_bound(y.coord, y.coord + y.n, g.y + reach) - y.coord;
+    // The normalized detector coordinates are the same across scanlines.
+    // Keep the original division and reduction order at aperture boundaries.
+    std::vector<double> offsets(right - left);
+    for (auto i = left; i < right; ++i) offsets[i - left] = (x.coord[i] - g.x) / a;
     double ellipse = 0, circle = 0;
     for (auto j = bottom; j < top; ++j) {
         const double dy = (y.coord[j] - g.y) / a;
         for (auto i = left; i < right; ++i) {
             const double value = image.data[j * x.n + i];
-            const double dx = (x.coord[i] - g.x) / a;
+            const double dx = offsets[i - left];
             if (!std::isfinite(value) || dx * dx + dy * dy > circle_limit) continue;
             ++row.npix_c;
             circle += value;
@@ -504,6 +681,7 @@ py::array_t<double> finish_measurements(const Detector& image, const double* a,
     double* out = xy.mutable_data();
     py::gil_scoped_release release;
     Samples sample, outer;
+    PixelNoise noise;
     const auto identity = [](double v) { return v; };
     for (std::size_t i = 0; i < rows.size(); ++i) {
         auto& row = rows[i];
@@ -511,10 +689,13 @@ py::array_t<double> finish_measurements(const Detector& image, const double* a,
         if (static_cast<int>(sample.points.size()) != row.ndata)
             throw std::runtime_error("Image samples changed during isophote fitting");
         if (!row.ndata) continue;
-        PixelNoise noise;
+        noise.reset();
         const auto inner = noise.mean_noise(image, row.geometry, a[i], sample, out);
         out += 2 * row.ndata;
         row.int_err = scaled_norm(inner, identity);
+        if (row.stop_code == 4 || (row.stop_code == 0 && options.fix_center &&
+                                   options.fix_pa && row.geometry.eps == 0))
+            row.int_err_fit = row.int_err;
         if (row.gradient_step > 0) {
             const double radius = a[i] * (1 + row.gradient_step);
             outer.extract(image, row.geometry, radius, options);
@@ -531,7 +712,8 @@ py::array_t<double> finish_measurements(const Detector& image, const double* a,
 
 py::dict fit(Array pixels, Array x, Array y, Array radii, py::ssize_t seed, double pixel,
              double x0, double y0, double eps, double pa, bool fix_center, bool fix_eps, bool fix_pa,
-             int minit, int maxit, double conver, double fflag, int nclip, double sclip) {
+             int minit, int maxit, double conver, double fflag, int nclip, double sclip,
+             const std::string& method, const std::string& sampling) {
     align_arrays({&pixels, &x, &y, &radii});
     const Detector image = detector(pixels, x, y, pixel);
     if (!(pixel > 0 && std::isfinite(pixel) && image.x.contains(x0) && image.y.contains(y0)
@@ -549,8 +731,14 @@ py::dict fit(Array pixels, Array x, Array y, Array radii, py::ssize_t seed, doub
               && a[i] / pixel <= 1.e6 && (!i || a[i] > a[i - 1])))
             throw py::value_error("sma must increase strictly in (0, 1e6 pixels]");
     }
-    const Geometry initial{x0, y0, eps, wrap(pa)};
-    const Options options{fix_center, fix_eps, fix_pa, minit, maxit, nclip, conver, fflag, sclip};
+    if (method != "auto" && method != "classic" && method != "simultaneous")
+        throw py::value_error("method must be auto, classic or simultaneous");
+    if (sampling != "polar" && sampling != "eccentric")
+        throw py::value_error("sampling must be polar or eccentric");
+    const auto update = method == "auto" ? Method::Auto :
+        (method == "classic" ? Method::Classic : Method::Simultaneous);
+    const Geometry initial{x0, y0, eps, wrap(pa), false, sampling == "eccentric"};
+    const Options options{fix_center, fix_eps, fix_pa, minit, maxit, nclip, conver, fflag, sclip, update};
     const auto n = radii.size();
     std::vector<Result> rows(n);
     {
@@ -580,6 +768,7 @@ py::dict fit(Array pixels, Array x, Array y, Array radii, py::ssize_t seed, doub
     column("pa", [](const Result& r) { return wrap(r.geometry.pa); });
     column("intens", [](const Result& r) { return r.intens; });
     column("int_err", [](const Result& r) { return r.int_err; });
+    column("int_err_fit", [](const Result& r) { return r.int_err_fit; });
     column("rms", [](const Result& r) { return r.rms; });
     column("grad", [](const Result& r) { return r.grad; });
     column("grad_error", [](const Result& r) { return r.grad_error; });
@@ -612,6 +801,7 @@ void register_isophotes(pybind11::module_& module) {
     module.def("fit_isophotes", &fit, py::arg("pixels"), py::arg("x"), py::arg("y"), py::arg("sma"),
                py::arg("seed"), py::arg("pixel"), py::arg("x0"), py::arg("y0"), py::arg("eps"), py::arg("pa"),
                py::arg("fix_center"), py::arg("fix_eps"), py::arg("fix_pa"), py::arg("minit"), py::arg("maxit"),
-               py::arg("conver"), py::arg("fflag"), py::arg("nclip"), py::arg("sclip"));
+               py::arg("conver"), py::arg("fflag"), py::arg("nclip"), py::arg("sclip"),
+               py::arg("method") = "auto", py::arg("sampling") = "polar");
 }
 }  // namespace image

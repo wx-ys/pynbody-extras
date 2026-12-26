@@ -30,6 +30,7 @@ class _Measurements(Generic[_Float, _Count, _Flag]):
     sma: _Float
     intens: _Float
     int_err: _Float
+    int_err_fit: _Float
     eps: _Float
     ellip_err: _Float
     pa: _Float
@@ -71,6 +72,11 @@ class _Measurements(Generic[_Float, _Count, _Flag]):
     def intensity_err(self) -> _Float:
         """Standard error of the mean intensity accounting for shared bilinear pixels."""
         return self.int_err
+
+    @property
+    def intensity_err_fit(self) -> _Float:
+        """Mean intensity uncertainty including the free geometry at fixed radius."""
+        return self.int_err_fit
 
     @property
     def ellipticity(self) -> _Float:
@@ -176,8 +182,9 @@ class Isophote(_Measurements[float, int, bool]):
         Semimajor axis and centre in common x-axis units.
     eps, pa : float
         Ellipticity and position angle in radians from +x towards +y.
-    intensity, int_err : scalar
-        Mean brightness and its nominal standard error.
+    intensity, int_err, int_err_fit : scalar
+        Mean brightness, error conditional on the ellipse, and linearized
+        error including the response of fitted geometry to pixel noise.
     x0_err, y0_err, ellip_err, pa_err : scalar
         Formal geometry errors, NaN for fixed or unmeasured parameters.
     a3, b3, a4, b4 : float
@@ -202,6 +209,8 @@ class Isophote(_Measurements[float, int, bool]):
 
     _samples: np.ndarray
     _y_scale: float
+    method: str = "classic"
+    sampling: str = "polar"
 
     def __post_init__(self) -> None:
         _check_samples(self._samples, self.ndata)
@@ -217,7 +226,7 @@ class Isophote(_Measurements[float, int, bool]):
         return self._field(name)
 
     def _isophote_payload(self) -> dict[str, Any]:
-        return {"columns": self.to_dict(), "samples": self._samples, "scale": self._y_scale, "single": True}
+        return _payload(self, single=True)
 
     def sampled_coordinates(self) -> tuple[np.ndarray, np.ndarray]:
         """Return the retained x and y sample locations in common x-axis units."""
@@ -251,8 +260,9 @@ class IsophoteList(_Measurements[np.ndarray, np.ndarray, np.ndarray]):
         Radius, centre and centre errors in common x-axis units.
     eps, ellip_err, pa, pa_err : ndarray
         Ellipticity, position angle in radians and their respective errors.
-    intens, int_err, rms, pix_stddev : ndarray
-        Mean intensity, its standard error, scatter and estimated pixel scatter.
+    intens, int_err, int_err_fit, rms, pix_stddev : ndarray
+        Mean intensity, its conditional error and its error with fitted
+        geometry, scatter and estimated pixel scatter.
     grad, gradient_err, gradient_rel_err : ndarray
         Slope per x-axis unit, its absolute error and fractional error.
     n_data, n_flag, n_iter, stop_code, valid : ndarray
@@ -280,6 +290,8 @@ class IsophoteList(_Measurements[np.ndarray, np.ndarray, np.ndarray]):
 
     _samples: tuple[np.ndarray, ...]
     _y_scale: float
+    method: str = "classic"
+    sampling: str = "polar"
 
     def __post_init__(self) -> None:
         size = len(self._samples)
@@ -325,23 +337,47 @@ class IsophoteList(_Measurements[np.ndarray, np.ndarray, np.ndarray]):
             if not 0 <= i < len(self):
                 raise IndexError("Isophote index out of range.")
             row = {name: scalar(getattr(self, name), i) for name in _NAMES}
-            return Isophote(**row, _samples=self._samples[i], _y_scale=self._y_scale)
+            return Isophote(
+                **row, _samples=self._samples[i], _y_scale=self._y_scale, method=self.method, sampling=self.sampling
+            )
         indices = np.arange(len(self))[index]
         if indices.ndim != 1:
             raise IndexError("Choose an integer, slice or one-dimensional isophote selection.")
         columns = {name: getattr(self, name)[index] for name in _NAMES}
-        return IsophoteList(**columns, _samples=tuple(self._samples[i] for i in indices), _y_scale=self._y_scale)
+        return IsophoteList(
+            **columns,
+            _samples=tuple(self._samples[i] for i in indices),
+            _y_scale=self._y_scale,
+            method=self.method,
+            sampling=self.sampling,
+        )
 
-    def get_closest(self, sma: Any) -> Isophote:
-        """Select the nearest semimajor axis, including failed rows unless already filtered."""
+    def get_closest(self, sma: Any, *, valid_only: bool = False) -> Isophote:
+        """Select the nearest radius, optionally restricting the search to usable rings."""
         if not len(self):
             raise ValueError("Cannot select a ring from an empty profile.")
         radius = scalar_in_units(sma, getattr(self.sma, "units", None), "sma")
-        return self[int(np.argmin(np.abs(np.asarray(self.sma) - radius)))]
+        distance = np.abs(np.asarray(self.sma) - radius)
+        if valid_only:
+            if not self.valid.any():
+                raise ValueError("No valid isophotes in this profile.")
+            distance[~self.valid] = np.inf
+        return self[int(np.argmin(distance))]
 
     def plot(self, ax: Axes, *, n: int = 361, **kwargs: Any) -> list[Line2D]:
         """Plot valid rings on supplied image axes and return their line artists in profile order."""
         return [ring.plot(ax, n=n, **kwargs) for ring in self if ring.valid]
 
     def _isophote_payload(self) -> dict[str, Any]:
-        return {"columns": self.to_dict(), "samples": self._samples, "scale": self._y_scale, "single": False}
+        return _payload(self, single=False)
+
+
+def _payload(value: Isophote | IsophoteList, *, single: bool) -> dict[str, Any]:
+    return {
+        "columns": value.to_dict(),
+        "samples": value._samples,
+        "scale": value._y_scale,
+        "method": value.method,
+        "sampling": value.sampling,
+        "single": single,
+    }

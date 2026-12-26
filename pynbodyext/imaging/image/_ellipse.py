@@ -155,6 +155,9 @@ def fit(
 ) -> IsophoteList:
     native = native_fit("fit_isophotes")
     grid = detector(image, mask, x0, y0)
+    for name, choices in (("method", ("auto", "classic", "simultaneous")), ("sampling", ("polar", "eccentric"))):
+        if not isinstance(options[name], str) or options[name] not in choices:
+            raise ValueError(f"{name} must be one of {choices}.")
     for name in ("eps", "pa", "fflag", "conver", "sclip"):
         options[name] = _number(options[name], name)
     for name in ("minit", "maxit", "nclip"):
@@ -170,8 +173,8 @@ def fit(
     result: dict[str, np.ndarray] = native(
         grid.pixels, grid.x, grid.y, radii, seed, grid.pixel, grid.xc, grid.yc, **options
     )
-    if "_samples" not in result or "int_err" not in result:
-        raise ImportError("Rebuild pynbodyext._native for shared-pixel isophote errors.", name=deps.NATIVE_MODULE)
+    if "_samples" not in result or "int_err_fit" not in result:
+        raise ImportError("Rebuild pynbodyext._native for isophote fitting.", name=deps.NATIVE_MODULE)
     samples = result.pop("_samples")
     result["sma"] = radii
     result["valid"] = (result["stop_code"] == 0) | (result["stop_code"] == 4)
@@ -185,7 +188,7 @@ def fit(
         for key in ("sma", "x0", "y0", "x0_err", "y0_err"):
             result[key] = SimArray(result[key], length)
     if intensity is not None:
-        for key in ("intens", "rms", "int_err", "pix_stddev", "tflux_e", "tflux_c"):
+        for key in ("intens", "rms", "int_err", "int_err_fit", "pix_stddev", "tflux_e", "tflux_c"):
             result[key] = SimArray(result[key], intensity)
     if length is not None or intensity is not None:
         gradient = (intensity or units.Unit("1")) / (length or units.Unit("1"))
@@ -193,4 +196,6 @@ def fit(
             result[key] = SimArray(result[key], gradient)
     offsets = np.concatenate(([0], np.cumsum(result["ndata"], dtype=np.intp)))
     positions = tuple(samples[start:stop] for start, stop in zip(offsets[:-1], offsets[1:], strict=True))
-    return IsophoteList(**result, _samples=positions, _y_scale=grid.scale)
+    return IsophoteList(
+        **result, _samples=positions, _y_scale=grid.scale, method=options["method"], sampling=options["sampling"]
+    )

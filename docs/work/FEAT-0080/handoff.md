@@ -54,3 +54,11 @@
 - Rebuilt the extension for CPython 3.11 and 3.12. All 225 solver, image API and guide tests passed on the final build. Metadata, lock, Ruff, mypy, documentation, catalogue and scientific docstring checks passed. The full suite started before the last gradient refinement. See the PR for final test details.
 - Rechecked the analytic benchmark against Photutils 3.2.0 and compared both C++ versions and the reference on identical local maps. Kept private maps, timings and figures out of Git. See the paired specifications for public benchmark evidence.
 - Human review should cover the near-circular transition and the conditional nature of the formal uncertainties.
+
+## 2026-12-27 04:20 +08:00 — Codex @ Windows
+
+- State remains review for PR #156. ADR-071 covers the version 4 recipe and the response of the mean to a geometry refit.
+- Initial failures included unexpected method and sampling arguments, missing int_err_fit and missing method metadata after storage. A fixed angle at zero ellipticity could repeatedly select an impossible negative shape correction.
+- Exposed separate geometry and sampling choices, a damped fallback for slow fits, valid-only nearest selection and fitted mean errors. Reuse angular terms and sparse pixel slots. Keep the harmonic basis on detached results.
+- All 113 focused tests passed, including dense noise projections, partial locks, masked arcs, known shapes and plan replay. Both mypy runs, Ruff, metadata, lock, documentation, catalogue and scientific docstring checks passed after regenerating the catalogue. Repeated the analytic comparison against Photutils 3.2.0 and all local map comparisons, with identical inputs for each solver.
+- The previous full run passed 8034 tests with 11 skips, with the final gradient retry tested separately. The version 4 full run is in progress. One additional noisy-disc test was run separately after collection. Check PR #156 for final counts. Await human review before merging.
