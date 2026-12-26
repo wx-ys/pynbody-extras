@@ -192,6 +192,25 @@ print(json.dumps(provider(SimpleNamespace(filename=sys.argv[2]))))
     assert tuple(json.loads(fresh)) == provider(snapshot(path))
 
 
+@pytest.mark.parametrize(
+    "field,earlier",
+    [("entries", []), ("path", "another/snapshot"), ("timestep_id", "050"), ("timestep_id", "099")],
+)
+def test_config_rejects_duplicate_json_fields_at_every_level(tmp_path, field, earlier):
+    saved = Provider({tmp_path / "snap": Identity("p", "s", "099")}).to_json()
+    key = f'"{field}":'
+    duplicate = saved.replace(key, f"{key}{json.dumps(earlier)},{key}", 1)
+    with pytest.raises(ValueError, match=f"duplicate JSON field '{field}'"):
+        Provider.from_json(duplicate)
+
+
+def test_identical_bindings_in_separate_entries_are_valid(tmp_path):
+    saved = Provider({tmp_path / "snap": Identity("p", "s", "099")}).to_json()
+    config = json.loads(saved)
+    config["entries"] *= 2
+    assert Provider.from_json(json.dumps(config)).to_json() == saved
+
+
 @pytest.mark.parametrize("change", ["schema", "missing", "extra", "relative", "conflict", "field", "identity-extra"])
 def test_invalid_json_is_rejected_before_use(tmp_path, change):
     data = json.loads(Provider({tmp_path / "snap": Identity("p", "s", "t")}).to_json())

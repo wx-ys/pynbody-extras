@@ -44,6 +44,21 @@ for node in nodes:
 | 重用单个结果或按版本回读 | [ResultStore](store/README.zh-CN.md) |
 | 比较多个对象和测量 | [SampleTable](sample.py) 或 [StudyTable](study/table.py) |
 
+## 向计算器传入值或配方
+
+假设一个物理量声明了 `value: Param[object]`，并在 `calculate` 中读取
+`params["value"]`。默认解析器会对直接传入的计算器或可调用对象求值，保留普通容器中的内容。
+
+| 实参 | 物理量读取到的值 |
+| --- | --- |
+| 上例中的 `mass` | 测得的总质量 |
+| `[mass]` | 包含计算器本身的列表 |
+| `{"inputs": (mass, callback)}` | 嵌套的计算器和可调用对象，二者均未求值 |
+
+依赖发现会遍历映射的值、列表和元组。配方签名也记录嵌套值，因此将容器中的质量计算换成温度计算
+会改变签名。某个依赖出现在图中，并不意味着默认解析器会执行它。若操作需要逐项取得测量值，
+其实现必须显式解析这些元素。详见[参数解析器](params/resolution.py)。
+
 ## 查找适用于已测值的操作
 
 每个宿主在首次使用时发现自己的[科学操作](../extensions/README.zh-CN.md)。

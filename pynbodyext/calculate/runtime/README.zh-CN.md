@@ -16,6 +16,10 @@ print(result.value, result.execution_tree)
 `reuse=False` 请求重新测量并保存新版本。通过 `Database` 运行时，使用
 `mode="refresh"` 达到同样目的。请分别使用 `store` 和 `database` 两套参数，勿混用。
 
+用 `ConfiguredSnapshotIdentity.from_json` 加载[快照身份](logical_identity.py)时，
+每个 JSON 对象内的字段名都必须唯一。即使两次填写的值相同，重复的 `timestep_id` 也会引发
+`ValueError`。不同条目仍可将规范化后相同的路径绑定到同一身份。
+
 多次计算且只需要数值时，可以用 `batch()` 复用配方。每次调用都会重新校验配方，
 缓存仅在当次调用内共享，同一个子节点的结果仍可复用。需要进度、持久化或报告时，
 使用 `run()`。进度估算只统计一次共享节点。

@@ -409,9 +409,11 @@ def compose_maps(
 
     Notes
     -----
-    Each map is normalised and coloured on its own, then the two are composited
-    through :func:`create_map_mask` (or an explicit *mask*).  Non-finite pixels —
-    empty bins, say — stay transparent.
+    Each map is normalised and coloured independently. For mask weight w,
+    interpolate both alpha and premultiplied RGB with weights w and 1 - w.
+    Divide the mixed RGB by the resulting alpha to return straight RGBA.
+    Pixels with zero coverage return transparent black. Non-finite samples
+    are transparent by default.
 
     Individual scalar stretches are applied before mixing. Preserve the original
     layers for any photometry or statistics. The maps must already share a pixel
@@ -446,10 +448,9 @@ def compose_maps(
     alpha1 = rgba1[..., 3:4] * weight1[..., None]
     alpha2 = rgba2[..., 3:4] * weight2[..., None]
     del weight1, weight2  # Release both full-size masks before allocating the RGB result.
-    uncovered = 1.0 - alpha1
-    out_alpha = alpha1 + alpha2 * uncovered
+    out_alpha = alpha1 + alpha2
     color = np.divide(
-        rgba1[..., :3] * alpha1 + rgba2[..., :3] * alpha2 * uncovered,
+        rgba1[..., :3] * alpha1 + rgba2[..., :3] * alpha2,
         out_alpha,
         out=np.zeros_like(rgba1[..., :3]),
         where=out_alpha > 0.0,

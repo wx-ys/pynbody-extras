@@ -1303,7 +1303,7 @@ pynbodyext.calculate.runtime.input.TransformResult,export,result,pynbodyext.calc
 pynbodyext.calculate.runtime.logical_identity,source,module,,pynbodyext/calculate/runtime/logical_identity.py,,,,,multi-line,"Explicit logical snapshot identities, with locations kept out of cache keys."
 pynbodyext.calculate.runtime.logical_identity.ConfiguredSnapshotIdentity,export,class,pynbodyext.calculate.ConfiguredSnapshotIdentity pynbodyext.calculate.runtime.logical_identity.ConfiguredSnapshotIdentity,pynbodyext/calculate/runtime/logical_identity.py,,locations,,Examples,multi-line,Callable identity provider configured by local snapshot paths/prefixes.
 pynbodyext.calculate.runtime.logical_identity.ConfiguredSnapshotIdentity.__call__,member,method,,pynbodyext/calculate/runtime/logical_identity.py,,sim,,,one-line,"Resolve a configured snapshot identity, using process-local identity for transformed views."
-pynbodyext.calculate.runtime.logical_identity.ConfiguredSnapshotIdentity.from_json,member,method,,pynbodyext/calculate/runtime/logical_identity.py,,text,,,one-line,Load a validated configuration; relative locations and conflicts fail.
+pynbodyext.calculate.runtime.logical_identity.ConfiguredSnapshotIdentity.from_json,member,method,,pynbodyext/calculate/runtime/logical_identity.py,,text,,,one-line,Require unique JSON fields and consistent bindings for absolute paths.
 pynbodyext.calculate.runtime.logical_identity.ConfiguredSnapshotIdentity.to_json,member,method,,pynbodyext/calculate/runtime/logical_identity.py,,,,,multi-line,"Serialize explicit absolute locations and logical fields, without IO."
 pynbodyext.calculate.runtime.logical_identity.LogicalSnapshotIdentity,export,record,pynbodyext.calculate.LogicalSnapshotIdentity pynbodyext.calculate.runtime.logical_identity.LogicalSnapshotIdentity,pynbodyext/calculate/runtime/logical_identity.py,,project_id simulation_id timestep_id revision loader_id,project_id simulation_id timestep_id revision loader_id,Examples,multi-line,"User-maintained snapshot identity, independent of storage location."
 pynbodyext.calculate.runtime.logical_identity.LogicalSnapshotIdentity.signature,member,method,,pynbodyext/calculate/runtime/logical_identity.py,,,,,one-line,"Stable typed identity accepted by the engine, store and SampleTable."
@@ -1567,7 +1567,6 @@ pynbodyext.calculate.study.definition.check_name,candidate,function,,pynbodyext/
 pynbodyext.calculate.study.definition.check_uuid,candidate,function,,pynbodyext/calculate/study/definition.py,,value,,,missing,
 pynbodyext.calculate.study.definition.json_object,candidate,function,,pynbodyext/calculate/study/definition.py,,data fields,,,missing,
 pynbodyext.calculate.study.definition.read_record_ref,candidate,function,,pynbodyext/calculate/study/definition.py,,data,,,missing,
-pynbodyext.calculate.study.definition.unique_fields,candidate,function,,pynbodyext/calculate/study/definition.py,,pairs,,,missing,
 pynbodyext.calculate.study.table,source,module,,pynbodyext/calculate/study/table.py,,,,,one-line,"Read-only, detached observations of a fixed Study definition."
 pynbodyext.calculate.study.table.CellSelector,candidate,record,,pynbodyext/calculate/study/table.py,,database_id definition_id input_key label calculator_hash,database_id definition_id input_key label calculator_hash,,missing,
 pynbodyext.calculate.study.table.RedshiftAlignment,candidate,record,,pynbodyext/calculate/study/table.py,,left right matches,left right matches,,one-line,A detached comparison of two original timelines in left-hand order.
@@ -3118,6 +3117,7 @@ pynbodyext.util._cosmology,private,module,,pynbodyext/util/_cosmology.py,,,,,one
 pynbodyext.util._gas_inputs,private,module,,pynbodyext/util/_gas_inputs.py,,,,,one-line,Source frame luminosity and particle counts from gas fields in physical units.
 pynbodyext.util._image_views,private,module,,pynbodyext/util/_image_views.py,,,,,one-line,Connect optional image views when both packages have finished defining them.
 pynbodyext.util._integers,private,module,,pynbodyext/util/_integers.py,,,,,one-line,Scalar integer checks shared by measurements and catalogue analysis.
+pynbodyext.util._json,private,module,,pynbodyext/util/_json.py,,,,,one-line,"Reject ambiguous object members when loading JSON identities, recipes and studies."
 pynbodyext.util._module_aliases,private,module,,pynbodyext/util/_module_aliases.py,,,,,one-line,Shared helpers for checked lazy exports and declaration identity.
 pynbodyext.util._particle_fields,private,module,,pynbodyext/util/_particle_fields.py,,,,,one-line,"Shared scalar, unit and weight checks for particle measurements."
 pynbodyext.util._sph_chords,private,module,,pynbodyext/util/_sph_chords.py,,,,,one-line,Finite SPH chord geometry shared by individual sightlines and camera rays.

@@ -1,10 +1,11 @@
 """Declarative parameter machinery behind ``@X.dataclass``.
 
-Two contracts live here.  A role base declares a constructor parameter **once**
+A role base declares a constructor parameter **once**
 (``TransformBase.move_all``) and the decorator materialises it on every subclass,
 so a subclass keeps its own fields first and the parameter stays keyword-only.
-And the parameter-spec cache is per class: a decorated base must not shadow the
-parameters its subclasses declare.
+The parameter-spec cache is per class. A decorated base must not shadow the
+parameters its subclasses declare. Dynamic resolution also distinguishes
+top-level calculator inputs from containers holding unevaluated recipes.
 """
 
 from __future__ import annotations
@@ -15,10 +16,12 @@ import inspect
 import textwrap
 
 import pytest
+from calculate_helpers import make_sim
 
+from pynbodyext.calculate import Param, PropertyBase
 from pynbodyext.calculate.nodes.transforms import TransformBase
-from pynbodyext.properties import CenPos
 from pynbodyext.calculate.params.fields import collect_param_specs
+from pynbodyext.properties import CenPos, ParamSum
 from pynbodyext.transforms import AlignVec, ShiftPosTo, ShiftVelTo, WrapBox
 
 TRANSFORMS = (WrapBox, ShiftPosTo, ShiftVelTo, AlignVec)
@@ -149,9 +152,9 @@ def test_parameter_specs_are_cached_per_class() -> None:
 
 def test_role_parameters_use_one_runtime_lifecycle(monkeypatch):
     """Measure a transform on three particles while applying it to all six."""
-    from calculate_helpers import MassSum, RBelow, make_sim
+    from calculate_helpers import MassSum, RBelow
 
-    from pynbodyext.calculate import FilterBase, PropertyBase
+    from pynbodyext.calculate import FilterBase
 
     events = []
 
@@ -178,3 +181,46 @@ def test_role_parameters_use_one_runtime_lifecycle(monkeypatch):
     value = MassSum().transform(Shift().measure_with(RBelow(3.0)))(sim)
     assert value == 15.0
     assert events == [("FilterBase", 6), ("TransformBase", 3), ("apply", 3, 6), ("PropertyBase", 6)]
+
+
+@PropertyBase.dataclass
+class _ReadParam(PropertyBase):
+    value: Param[object]
+
+    def calculate(self, sim, params=None):
+        return params["value"]
+
+
+def test_only_top_level_dynamic_arguments_are_evaluated():
+    sim = make_sim()
+    calls = []
+
+    def particle_count(snapshot):
+        calls.append(len(snapshot))
+        return len(snapshot)
+
+    mass = ParamSum("mass")
+    assert _ReadParam(mass)(sim) == 15
+    assert _ReadParam(particle_count)(sim) == 6
+
+    # Evaluating this child would try to read an absent field.
+    missing = ParamSum("absent_field")
+    node = _ReadParam({"inputs": [(missing, particle_count)]})
+    (dependency,) = node.dependencies()
+    assert dependency is missing
+    child, function = node(sim)["inputs"][0]
+    assert child is missing
+    assert function is particle_count
+    assert calls == [6]
+
+
+def test_nested_calculators_participate_in_recipe_identity_and_replay():
+    node = _ReadParam([ParamSum("mass")])
+    assert node.signature_hash() == _ReadParam([ParamSum("mass")]).signature_hash()
+    assert node.signature_hash() != _ReadParam([ParamSum("temp")]).signature_hash()
+
+    restored = PropertyBase.from_signature(node.to_signature().to_json())
+    (dependency,) = restored.dependencies()
+    (child,) = restored(make_sim())
+    assert child is dependency
+    assert child.signature_key == ParamSum("mass").signature_key

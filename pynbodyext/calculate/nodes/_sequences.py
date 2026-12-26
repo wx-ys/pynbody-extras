@@ -13,7 +13,9 @@ from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.util.arrays import _boundary_values
 
 
-def freeze_axis(calculator: Any, name: str, *, preserve_inline: bool = False) -> None:
+def freeze_axis(
+    calculator: Any, name: str, *, preserve_inline: bool = False, preserve_unit_dtype: bool = False
+) -> None:
     """Keep numeric axis values replayable even for long NumPy arrays.
 
     Large arrays normally contribute only a digest to the recipe. Preserve
@@ -21,6 +23,10 @@ def freeze_axis(calculator: Any, name: str, *, preserve_inline: bool = False) ->
     the context of the input snapshot. Preserve the historical representation
     of short arrays for calculators that accepted them directly. Sequences
     retain calculator dependencies, and a list keeps its original recipe key.
+
+    Use preserve_unit_dtype when replacing direct array conversion. Promoting
+    each boundary before converting units can move particles between shells.
+    Existing providers that signed float64 scalars keep those keys by default.
     """
     values = _boundary_values(getattr(calculator, name), name)
     if isinstance(values, (list, tuple)):
@@ -34,10 +40,11 @@ def freeze_axis(calculator: Any, name: str, *, preserve_inline: bool = False) ->
     if preserve_inline and values.nbytes <= DEFAULT_INLINE_ARRAY_BYTES:
         edges = values.copy()
         edges.flags.writeable = False
+    elif isinstance(values, SimArray) and units.has_unit(values):
+        scalars = np.asarray(values) if preserve_unit_dtype else map(float, values)
+        edges = tuple(SimArray(x, values.units) for x in scalars)
     else:
         edges = tuple(map(float, values))
-        if isinstance(values, SimArray) and units.has_unit(values):
-            edges = tuple(SimArray(x, values.units) for x in edges)
     setattr(calculator, name, edges)
     record_init_value(calculator, name, edges)
 

@@ -44,6 +44,25 @@ includes the root and visits a shared child under each parent.
 | Reuse a result or retrieve a saved version | [ResultStore](store/README.md) |
 | Compare objects and measurements | [SampleTable](sample.py) or [StudyTable](study/table.py) |
 
+## Pass a value or a recipe to a calculator
+
+Suppose a property declares `value: Param[object]` and reads `params["value"]`
+in `calculate`. The default resolver evaluates a calculator or callable supplied
+directly as the argument. It leaves the contents of ordinary containers intact.
+
+| Argument | Value seen by the property |
+| --- | --- |
+| `mass` from the example above | The measured total mass |
+| `[mass]` | A list containing the calculator itself |
+| `{"inputs": (mass, callback)}` | The same nested calculator and callable, both unevaluated |
+
+Dependency discovery follows mapping values, lists and tuples. The recipe
+signature also records nested values, so replacing a nested mass calculation
+with a temperature calculation changes the signature. Seeing a dependency
+in the graph does not imply that the resolver will run it. If an operation
+needs measured values for individual entries, its provider must explicitly
+resolve them. See the [parameter resolver](params/resolution.py).
+
 ## Find operations for a measured value
 
 Each host discovers its own [scientific operations](../extensions/README.md) on first use.

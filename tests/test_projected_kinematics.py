@@ -26,6 +26,35 @@ def grid():
     return Bin1D("x", edges=[-1.5, -0.5, 0.5, 1.5]) @ Bin1D("y", edges=[-1.5, -0.5, 0.5, 1.5])
 
 
+@pytest.mark.parametrize("size", [16, 17])
+def test_aperture_replay_across_inline_limit(stars, size):
+    radii = SimArray(300.0 * np.arange(1, size + 1), "pc")
+    calc = ProjectedKinematics(grid(), apertures=radii)
+    key = calc.signature_key
+    radii[:] = -1
+    restored = CalculatorBase.from_key(key)
+    assert restored.signature_key == key == calc.signature_key
+    if size == 16:
+        assert isinstance(restored.apertures, SimArray)
+    expected = 0.3 * np.arange(1, size + 1)
+    for recipe in (calc, restored):
+        apertures = recipe(stars)["apertures"]
+        np.testing.assert_allclose(apertures["radius"].in_units("kpc"), expected)
+        # Four occupied unit pixels all lie at radius 1 kpc.
+        np.testing.assert_allclose(apertures["covered_area"].in_units("kpc^2"), np.where(expected < 1, 0, 4))
+
+
+@pytest.mark.parametrize("size", [32, 33])
+def test_float32_aperture_boundary_is_independent_of_recipe_size(stars, size):
+    # In float32 the first aperture is exactly 1 kpc after conversion.
+    radii = SimArray(np.arange(1, size + 1) * 0.01, "100 kpc", dtype=np.float32)
+    calc = ProjectedKinematics(grid(), apertures=radii)
+    for recipe in (calc, CalculatorBase.from_key(calc.signature_key)):
+        apertures = recipe(stars)["apertures"]
+        assert apertures["radius"].in_units("kpc")[0] == 1.0
+        assert apertures["covered_area"].in_units("kpc^2")[0] == 4.0
+
+
 def test_rotation_apertures_and_physical_areas(stars):
     data = ProjectedKinematics(grid(), apertures=[0.25, "1 kpc", "2000 pc"], axis_ratio=0.5)(stars)
     np.testing.assert_allclose(data["velocity"].in_units("km s^-1")[:, 1], [-10, np.nan, 10])

@@ -14,6 +14,8 @@ from dataclasses import asdict, dataclass
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, TypeVar
 
+from pynbodyext.util._json import unique_fields as _unique_fields
+
 from .sim_identity import (
     _has_transformations,
     _is_file_name,
@@ -153,8 +155,8 @@ class ConfiguredSnapshotIdentity:
 
     @staticmethod
     def from_json(text: str) -> ConfiguredSnapshotIdentity:
-        """Load a validated configuration; relative locations and conflicts fail."""
-        data = json.loads(text)
+        """Require unique JSON fields and consistent bindings for absolute paths."""
+        data = json.loads(text, object_pairs_hook=_unique_fields)
         if not isinstance(data, dict) or set(data) != {"schema", "entries"} or data["schema"] != _CONFIG_SCHEMA:
             raise ValueError("unsupported snapshot-identity configuration schema or fields")
         if not isinstance(data["entries"], list):

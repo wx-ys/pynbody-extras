@@ -7,8 +7,9 @@ from pynbody.snapshot import SimSnap
 from pynbodyext.calculate.bins._measurements._kinematics import measure
 from pynbodyext.calculate.bins._particle_inputs import particle_inputs
 from pynbodyext.calculate.bins.result import BinNDResult
+from pynbodyext.calculate.nodes._sequences import freeze_axis
 from pynbodyext.calculate.nodes.properties import PropertyBase
-from pynbodyext.calculate.params.fields import Param, record_init_value
+from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.params.resolution import RuntimeValueResolver, resolve_value_for
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.extensions.properties._axes import _same_frame
@@ -94,10 +95,7 @@ class ProjectedKinematics(PropertyBase[dict[str, Any]]):
     def __post_init__(self) -> None:
         _same_frame(self.bins, "ProjectedKinematics")
         validate_options(self.weight_field, self.band, self.axis_ratio, self.pa_deg)
-        radii = _boundary_values(self.apertures, "apertures")
-        if radii is not self.apertures:
-            self.apertures = radii
-            record_init_value(self, "apertures", radii)
+        freeze_axis(self, "apertures", preserve_inline=True, preserve_unit_dtype=True)
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
         """Resolve each projected kinematic aperture radius in kpc."""
