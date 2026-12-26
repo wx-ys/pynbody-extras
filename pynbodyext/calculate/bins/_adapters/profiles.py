@@ -24,7 +24,7 @@ def query_type() -> type[BinQuery[Any]]:
 
 
 def _detach(values: Any) -> SimArray:
-    array = SimArray(np.array(values, copy=True), getattr(values, "units", None))
+    array = SimArray(np.array(values, copy=True), getattr(values, "units", None), copy=False)
     array.flags.writeable = False
     return array
 

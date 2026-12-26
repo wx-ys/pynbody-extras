@@ -3,13 +3,9 @@
 from typing import Any
 
 from pynbodyext.extensions._shared.contracts import is_measurement
+from pynbodyext.util._particle_fields import check_field_names as _check_name
 
 _HYDROGEN = {"nHI": "hi_fraction", "nHII": "hii_fraction", "nH2": "h2_fraction"}
-
-
-def _check_name(name: Any) -> None:
-    if not isinstance(name, str) or not name.strip():
-        raise ValueError("Supply a nonempty gas field name.")
 
 
 def provides(source: Any, name: str) -> bool:

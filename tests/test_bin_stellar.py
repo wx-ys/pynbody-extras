@@ -5,9 +5,10 @@ from typing import get_type_hints
 import numpy as np
 import pynbody
 import pytest
+from calculate_helpers import portable
 from pynbody.array import SimArray
 
-from pynbodyext.calculate import AbundanceGradientResult, Bin1D, CalculatorBase, ProfileData, ValueCodec
+from pynbodyext.calculate import AbundanceGradientResult, Bin1D, CalculatorBase, ProfileData
 from pynbodyext.properties import AbundanceProfile, SpinProfile
 
 
@@ -28,11 +29,6 @@ def sample():
     gas["sfr"] = SimArray([1, 2, 1, 1, 4, 1], "Msol yr^-1")
     sim.star["mass"][:] = 10
     return sim
-
-
-def portable(value):
-    codec = ValueCodec(portable_only=True)
-    return codec.decode(codec.encode(value))
 
 
 def shells(axis="rxy"):

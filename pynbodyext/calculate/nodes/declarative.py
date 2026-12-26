@@ -15,7 +15,6 @@ from pynbodyext.calculate.params.fields import (
     Param,
     capture_init_values,
     collect_base_init_fields,
-    collect_param_specs,
     declarative_dependencies,
     declarative_dynamic_param_specs,
     declared_annotation,
@@ -97,7 +96,8 @@ def dataclass_calc(
 
         _materialise_base_init_fields(raw_cls)
 
-        original_post_init = raw_cls.__dict__.get("__post_init__")
+        hook = getattr(raw_cls, "__post_init__", None)
+        original_post_init = getattr(hook, "__calculator_hook__", hook)
 
         def __post_init__(self: Any) -> None:
             # Before the hook below (and the subclass's own) can normalise fields.
@@ -107,6 +107,7 @@ def dataclass_calc(
                 original_post_init(self)
             remember_parameters(self)
 
+        __post_init__.__calculator_hook__ = original_post_init  # type: ignore[attr-defined]
         raw_cls.__post_init__ = __post_init__  # type: ignore[attr-defined]
         dataclass_kwargs.setdefault("repr", False)
         dc_cls = cast("type[TCalc]", dataclass(raw_cls, **dataclass_kwargs))
@@ -118,7 +119,6 @@ def dataclass_calc(
         if raw_cls.declared_dependencies is CalculatorBase.declared_dependencies:
             type.__setattr__(dc_cls, "declared_dependencies", _declared_dependencies)
 
-        type.__setattr__(dc_cls, "__calculate_param_specs__", collect_param_specs(dc_cls))
         return dc_cls
 
     return wrap if cls is None else wrap(cls)

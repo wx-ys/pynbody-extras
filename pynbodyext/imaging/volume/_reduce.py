@@ -5,6 +5,7 @@ from collections.abc import Mapping, Sequence  # noqa: TC003 - runtime annotatio
 import numpy as np
 
 from . import transfer
+from ._distribution import distribution
 
 _Spec = tuple[str, str, str, str | None]
 _Column = tuple[str, np.ndarray, np.ndarray | None]
@@ -37,20 +38,34 @@ def _relative_paths(
     with np.errstate(over="ignore", under="ignore"):
         left = span * first
         right = left if first is last else span * last
-    if all(
-        np.isfinite(path).all() and not np.any((path < np.finfo(float).tiny) & (span > 0) & (w > 0))
-        for path, w in ((left, first), (right, last))
-    ):
+    unsafe = ~np.isfinite(left) | ((left < np.finfo(float).tiny) & (span > 0) & (first > 0))
+    if first is not last:
+        unsafe |= ~np.isfinite(right) | ((right < np.finfo(float).tiny) & (span > 0) & (last > 0))
+    if not unsafe.any():
         return left, right
 
     # Scale the products once per nonempty ray. Separate mantissas allow
     # both factors to be extreme, including rays with unrelated scales.
     counts = np.diff(offsets)
     starts = offsets[:-1][counts > 0]
+    rescale = np.logical_or.reduceat(unsafe, starts)
+    # A common chord length cancels exactly. Dividing it out before
+    # multiplication avoids rounding subnormal weights to arbitrary multiples.
+    shortest = np.minimum.reduceat(np.where(span > 0, span, np.inf), starts)
+    uniform = rescale & (shortest == np.maximum.reduceat(span, starts))
+    span = np.where(np.repeat(uniform, counts[counts > 0]) & (span > 0), 1.0, span)
     fraction, exponent = np.frexp(span)
     peak = np.maximum(first, last)
-    power = np.where((span > 0) & (peak > 0), exponent + np.frexp(peak)[1], -3000)
-    shift = exponent - np.repeat(np.maximum.reduceat(power, starts), counts[counts > 0])
+    mantissa, peak_exponent = np.frexp(peak)
+    # The product mantissa can fall below 0.5. Normalize it before
+    # choosing the shift so no usable bit is lost at the small end.
+    product_exponent = exponent + peak_exponent + np.frexp(fraction * mantissa)[1]
+    power = np.where((span > 0) & (peak > 0), product_exponent, -3000)
+    # Keep the largest product near the top of the float range. Scaling
+    # to unity can erase a tiny tail with a measurable square root.
+    peak_power = np.maximum.reduceat(power, starts)
+    correction = np.where(rescale, np.finfo(float).maxexp - peak_power, 0)
+    shift = exponent + np.repeat(correction, counts[counts > 0])
 
     def scaled(w: np.ndarray) -> np.ndarray:
         mantissa, exp = np.frexp(w)
@@ -62,6 +77,17 @@ def _relative_paths(
 
     left = scaled(first)
     return left, left if first is last else scaled(last)
+
+
+def _normalized_path(
+    values: np.ndarray, weight: np.ndarray | None, lengths: np.ndarray, offsets: np.ndarray
+) -> np.ndarray:
+    """Piecewise constant valid paths, up to one scale factor per ray."""
+    path = np.where(np.isfinite(values), lengths, 0.0)
+    if weight is not None:
+        w = np.where(np.isfinite(weight) & (weight > 0), weight, 0.0)
+        path, _ = _relative_paths(path, w, w, offsets)
+    return path
 
 
 def _terms(column: _Column, lengths: np.ndarray, cartesian: bool) -> tuple[np.ndarray, np.ndarray]:
@@ -279,6 +305,31 @@ def _moments(
     columns: tuple[_Column, ...], lengths: np.ndarray, offsets: np.ndarray, distances: np.ndarray, cartesian: bool
 ) -> np.ndarray:
     """Keep the original native and reference paths for integrals, means and coverage."""
+    # A finite mean can survive an overflowing numerator or a product
+    # smaller than the least subnormal. Keep three factors and a reduction
+    # of up to intp.max entries within range on the ordinary fused path.
+    def extreme(values: np.ndarray) -> bool:
+        if values.dtype == np.float32:
+            return False
+        magnitude = np.abs(values)
+        return bool(np.any(np.isfinite(values) & ((magnitude > 1e90) | ((magnitude > 0) & (magnitude < 1e-90)))))
+
+    wide_lengths = any(mode == "mean" for mode, _, _ in columns) and extreme(lengths)
+    normalized = [
+        i for i, (mode, values, weight) in enumerate(columns)
+        if mode == "mean" and (wide_lengths or extreme(values) or (weight is not None and extreme(weight)))
+    ]
+    if normalized:
+        _validate_segments(lengths, offsets, distances)
+        result = np.empty((len(columns), len(distances)))
+        ordinary = [i for i in range(len(columns)) if i not in normalized]
+        if ordinary:
+            result[ordinary] = _moments(tuple(columns[i] for i in ordinary), lengths, offsets, distances, cartesian)
+        for i in normalized:
+            _, values, weight = columns[i]
+            path = _normalized_path(values, weight, lengths, offsets)
+            result[i] = distribution((values, values, path, path, offsets), ["mean"])["mean"]
+        return result
     kernel = transfer._volume_kernel("observation_moments")
     reduce = _numpy_batch if kernel is None else kernel
     output, replay = reduce(columns, lengths, offsets, distances, cartesian)

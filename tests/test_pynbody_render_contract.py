@@ -12,6 +12,7 @@ If upstream renames or reorders a parameter, update
 
 from __future__ import annotations
 
+import ast
 import inspect
 
 
@@ -64,10 +65,17 @@ def test_only_the_adapter_calls_pynbody_private_renderers() -> None:
 
     package = pathlib.Path(pynbodyext.__file__).parent
     offenders = []
+    adapter = package / "calculate" / "bins" / "_sph" / "_pynbody_render.py"
     for path in sorted(package.rglob("*.py")):
-        if path.name == "_pynbody_render.py":
+        if path == adapter:
             continue
-        text = path.read_text(encoding="utf-8")
-        if "from pynbody.sph import _render" in text or "import pynbody.sph._render" in text:
-            offenders.append(path.relative_to(package).as_posix())
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom) and not node.level:
+                names = [node.module, *(f"{node.module}.{alias.name}" for alias in node.names)]
+            else:
+                continue
+            if "pynbody.sph._render" in names:
+                offenders.append(f"{path.relative_to(package).as_posix()}:{node.lineno}")
     assert offenders == []

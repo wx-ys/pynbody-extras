@@ -8,20 +8,6 @@ Most users do not call :class:`EvalEngine` directly.  The normal entry point is
 still ``calculator.run(sim)`` or ``calculator(sim)``.  Direct engine use is
 mainly helpful for advanced integration, tests, and low-level debugging.
 
-What The Engine Does
---------------------
-For each run, the engine is responsible for:
-
-- creating an :class:`ExecutionContext`
-- traversing the calculator dependency graph
-- detecting cycles
-- recording per-node execution status and phases
-- storing and reusing runtime cache entries
-- assembling the final :class:`Result`
-
-This means the engine is the layer where the abstract calculator graph becomes
-a concrete execution trace.
-
 Normal Usage
 ------------
 In everyday analysis code, you should usually let the calculator object invoke
@@ -67,20 +53,6 @@ A typical engine-managed run follows this sequence:
 Each node is evaluated in the same runtime context, which is why cache,
 diagnostics, and provenance are coherent across the full graph.
 
-When To Read This Module
-------------------------
-This module is most relevant when you are:
-
-- debugging why a node ran more than once
-- understanding how result trees are assembled
-- checking how cache hits and misses are recorded
-- writing low-level tests for new calculator behaviors
-
-Notes
------
-If you are documenting or teaching the public API, prefer showing
-``calc.run(sim)`` first and introduce :class:`EvalEngine` only as the advanced
-runtime layer underneath.
 """
 
 from __future__ import annotations
@@ -97,7 +69,7 @@ from typing import TYPE_CHECKING, Any, TypeVar, cast
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate.diagnostics.observer import observation_phase, render_observer_report
-from pynbodyext.calculate.result.enums import CachePolicy, ErrorPolicy, NodeStatus
+from pynbodyext.calculate.result.enums import CachePolicy, EffectPolicy, ErrorPolicy, NodeStatus
 from pynbodyext.calculate.result.exceptions import CycleError
 from pynbodyext.calculate.result.result import (
     ErrorInfo,
@@ -114,7 +86,6 @@ from pynbodyext.util._type import class_path
 from ._engine_types import (
     _EvaluationPlan,
     _MinimalBatchContext,
-    _NodeExecutionFailure,
     _NodeExecutionState,
 )
 from ._native_frame_observer import observe_native_frames
@@ -139,7 +110,6 @@ if TYPE_CHECKING:
     from pynbodyext.calculate.nodes.base import CalculatorBase
     from pynbodyext.calculate.store.base import ResultStore
 
-T = TypeVar("T")
 TRaw = TypeVar("TRaw")
 TPublic = TypeVar("TPublic")
 
@@ -174,13 +144,13 @@ class EvalEngine:
     sim_identity : SimIdentityProvider, optional
         Callable mapping a simulation object to the identity tuple used in
         provenance and in-run cache keys.  Defaults to :func:`id_based_sim_identity`,
-        which keys on object ``id``.
+        which assigns a lifetime token to each snapshot and view.
 
     Notes
     -----
     The engine checks an eligible result store before evaluating the graph when reuse is
     enabled. A fresh evaluation has its own execution context and dependency cache. The
-    default identity here uses the in-process object ID, which cannot support
+    default identity here uses a process-local token, which cannot support
     cross-session lookup.
 
     Examples
@@ -280,9 +250,9 @@ class EvalEngine:
                 root = self.evaluate(node, ctx, NodeInput(sim_raw=sim, sim_current=sim))
         except Exception:
             status = "error"
-            if opts.errors == ErrorPolicy.RAISE:
+            if opts.errors == ErrorPolicy.RAISE or ctx.nodes.last_error_id is None:
                 raise
-            root = self._resolve_failed_root(ctx)
+            root = ctx.nodes.registry[ctx.nodes.last_error_id]
         finally:
             finished_for_event = time.perf_counter()
             ctx._progress_sink.on_run_end(
@@ -306,7 +276,7 @@ class EvalEngine:
             node._validate_recipe()
         result = self._assemble_result(node=node, ctx=ctx, root=root, run_label=run_label, started=started)
 
-        if store is not None and not result.errors:
+        if store is not None and root.status == NodeStatus.OK and not result.errors:
             if store_refusal is None:
                 result.store_ref = store.store(
                     result, sim_signature=ctx.sim_signature, calculator_signature=calculator_signature
@@ -375,7 +345,7 @@ class EvalEngine:
         _, has_children = node._validate_recipe()
         # Per-bin calls have independent caches and node names, but can mutate
         # the same particles as an enclosing Pipeline.
-        if _pipeline_parent is None and not has_children:
+        if _pipeline_parent is None and not has_children and node.effect != EffectPolicy.MUTATING:
             return self._run_minimal(node, sim, options)
 
         # Full light path: nested-calculator Param deps, etc.
@@ -543,25 +513,25 @@ class EvalEngine:
             ctx.nodes.root_signature = structured_signature
 
         ctx._evaluation_stack.append(plan.stack_key)
+        state = _NodeExecutionState()
         try:
-            state = self._execute_node_body(node, ctx, node_result, plan.work)
-        except _NodeExecutionFailure as failure:
+            with ctx.node_scope(node_result, node), ctx.observe_node_access(node_result, node):
+                self._execute_scoped_node(node, ctx, plan.work, state)
+            return self._finalize_successful_node(
+                node=node, ctx=ctx, node_result=node_result, state=state, plan=plan, is_root=is_root
+            )
+        except Exception as exc:
             self._record_node_error(
                 ctx=ctx,
                 node_result=node_result,
-                exc=failure.cause,
-                raw_value=failure.state.raw_value,
-                public_value=failure.state.public_value,
+                exc=exc,
+                raw_value=state.raw_value,
+                public_value=state.public_value,
                 is_root=is_root,
             )
-            raise failure.cause from None
-
+            raise
         finally:
             ctx._evaluation_stack.pop()
-
-        return self._finalize_successful_node(
-            node=node, ctx=ctx, node_result=node_result, state=state, plan=plan, is_root=is_root
-        )
 
     def _make_evaluation_plan(
         self, node: CalculatorBase[Any, Any], ctx: ExecutionContext, input: NodeInput | None
@@ -575,7 +545,13 @@ class EvalEngine:
         observe = ctx.options.observe
         stack_scope = work.observed_scope_cache_token if observe else work.cache_token
         cache_key: tuple[Any, ...] = (
-            ctx.sim_signature, stack_scope, compiled_signature.cache_key(), work.pipeline_managed
+            ctx.sim_signature,
+            stack_scope,
+            compiled_signature.cache_key(),
+            work.pipeline_managed,
+            # Sharing a ResultNode also shares its name and retained values.
+            node.name,
+            node.record_policy or ctx.options.default_record_policy,
         )
         if observe:
             # Applying or reverting a native transform changes the frame for derived fields too.
@@ -663,18 +639,6 @@ class EvalEngine:
         ctx.register_node(result)
         return result
 
-    def _execute_node_body(
-        self, node: CalculatorBase[T, Any], ctx: ExecutionContext, node_result: ResultNode, work: NodeInput
-    ) -> _NodeExecutionState:
-        state = _NodeExecutionState()
-        with ctx.node_scope(node_result, node):
-            with ctx.observe_node_access(node_result, node):
-                try:
-                    self._execute_scoped_node(node, ctx, work, state)
-                except Exception as exc:
-                    raise _NodeExecutionFailure(exc, state) from exc
-        return state
-
     def _record_node_error(
         self,
         *,
@@ -703,7 +667,11 @@ class EvalEngine:
 
         summary_source = public_value if public_value is not None else raw_value
         if summary_source is not None:
-            node_result.record.value_summary = self.summarize_value(summary_source)
+            # A broken summary may be the original failure. Keep that exception.
+            try:
+                node_result.record.value_summary = self.summarize_value(summary_source)
+            except Exception:
+                node_result.record.value_summary = None
 
         ValueRecorder.store_recorded_values(
             node_result, raw_value=raw_value, public_value=public_value, is_root=is_root, had_error=True
@@ -719,49 +687,44 @@ class EvalEngine:
         plan: _EvaluationPlan,
         is_root: bool,
     ) -> ResultNode:
-        ctx.register_runtime_value(node_result.node_id, state.raw_value, state.public_value)
+        node_result.record.value_summary = self.summarize_value(state.public_value)
+        observed_fields = ctx.observed_cache_fields(node_result) if plan.observe else frozenset()
+        if plan.observe:
+            # Uncached children still contribute to their parents' invalidation.
+            node_result.run.artifacts["observed_cache_fields"] = tuple(sorted(observed_fields))
 
-        stored_in_runtime_cache = False
         frame_changed = ctx.mutation.pipeline_generation > plan.work.mutation_generation
-        if (
-            plan.cacheable
+        cache_result = (
+            ctx.cache.enabled
+            and plan.cacheable
             and not frame_changed
             and ValueRecorder.should_store_runtime_cache(
                 node, state.raw_value, state.public_value, plan.cache_policy, ctx.options
             )
-        ):
-            cache_key = plan.cache_key
-            if plan.observe:
-                observed_fields = ctx.observed_cache_fields(node_result)
-                observed_token = ctx.observed_cache_token(observed_fields)
-                node_result.run.artifacts["observed_cache_fields"] = tuple(sorted(observed_fields))
-                node_result.run.artifacts["observed_cache_token"] = observed_token
-                cache_key = (*plan.cache_key, observed_token)
-            ctx.cache.set(cache_key, ctx.nodes.runtime[node_result.node_id], index_compatible=plan.observe)
-            stored_in_runtime_cache = True
+        )
+        cache_key = plan.cache_key
+        if cache_result and plan.observe:
+            observed_token = ctx.observed_cache_token(observed_fields)
+            node_result.run.artifacts["observed_cache_token"] = observed_token
+            cache_key = (*cache_key, observed_token)
 
-        node_result.record.value_summary = self.summarize_value(state.public_value)
-        node_result.status = NodeStatus.OK
         ValueRecorder.store_recorded_values(
             node_result=node_result,
             raw_value=state.raw_value,
             public_value=state.public_value,
             is_root=is_root,
             had_error=False,
-            auto_record_public_value=stored_in_runtime_cache
+            auto_record_public_value=cache_result
             and ValueRecorder.should_auto_record_public_value(
                 public_value=state.public_value, record_policy=node_result.record.policy, options=ctx.options
             ),
         )
+        # Summaries and retention checks may fail on user-defined values.
+        ctx.register_runtime_value(node_result.node_id, state.raw_value, state.public_value)
+        if cache_result:
+            ctx.cache.set(cache_key, ctx.nodes.runtime[node_result.node_id], index_compatible=plan.observe)
+        node_result.status = NodeStatus.OK
         return node_result
-
-    def _resolve_failed_root(self, ctx: ExecutionContext) -> ResultNode:
-        if ctx.nodes.last_error_id is not None:
-            return ctx.nodes.registry[ctx.nodes.last_error_id]
-        if ctx.nodes.registry:
-            return next(reversed(ctx.nodes.registry.values()))
-
-        raise RuntimeError("run failed before any result node was registered")
 
     def _build_provenance(
         self, node: CalculatorBase[Any, Any], ctx: ExecutionContext, started: float, finished: float

@@ -10,6 +10,7 @@ from pynbody.array import SimArray
 from pynbodyext.calculate.interfaces import make_node
 from pynbodyext.calculate.nodes.post import PostNamespace
 from pynbodyext.util._type import register_annotation_names
+from pynbodyext.util.arrays import grid_context
 
 from ._adapters import fields as _fields
 
@@ -32,16 +33,37 @@ else:
 
 
 def _still_the_grid(array: Any, shape_bins: tuple[int, ...] | None) -> bool:
-    """Whether *array* is still a map over a grid of *shape_bins*.
-
-    Shape is the test, not the memory: a map whose values no longer line up with
-    its bin edges has nothing to draw, and one drawn transposed is worse than one
-    that refuses.  C-contiguity catches the transposes, which share the shape of a
-    square grid while standing its axes on their heads.
-    """
+    """Reject changed shapes and non-contiguous views, including square transposes."""
     if shape_bins is None or tuple(array.shape) != tuple(shape_bins):
         return False
     return bool(array.flags.c_contiguous)
+
+
+def _aligned(left: BinsArray, right: BinsArray) -> bool:
+    if not left.shape_bins or left.shape_bins != right.shape_bins:
+        return False
+    if left.bins is right.bins:
+        return True
+    if left.axis_aliases != right.axis_aliases or grid_context(left.bins) != grid_context(right.bins):
+        return False
+    for a, b in zip(left.bins.axes, right.bins.axes, strict=True):
+        if a.prop != b.prop or a.include_rightmost != b.include_rightmost or a.units != b.units:
+            return False
+        for lo, hi in ((a.mins, b.mins), (a.maxs, b.maxs)):
+            if getattr(lo, "units", None) != getattr(hi, "units", None) or not np.array_equal(lo, hi):
+                return False
+    return True
+
+
+def _check_grid_write(target: Any, source: Any) -> None:
+    if isinstance(target, BinsArray) and target.shape_bins and isinstance(source, BinsArray):
+        if source.shape_bins and not _aligned(target, source):
+            raise ValueError("Cannot write values from different grids to a typed bin array.")
+
+
+def _check_take_write(args: tuple[Any, ...], kwargs: dict[str, Any]) -> None:
+    # np.take(a, indices, axis, out) and a.take(indices, axis, out) share a destination.
+    _check_grid_write(args[3] if len(args) > 3 else kwargs.get("out"), args[0] if args else kwargs.get("a"))
 
 
 def _as_bins_array(result: Any, source: BinsArray) -> Any:
@@ -56,7 +78,7 @@ def _as_bins_array(result: Any, source: BinsArray) -> Any:
     """
     if isinstance(result, BinsArray) or not isinstance(result, SimArray):
         return result
-    if not _still_the_grid(result, source._shape_bins):
+    if not source.shape_bins or not _still_the_grid(result, source._shape_bins):
         return result
 
     wrapped = result.view(type(source))
@@ -210,8 +232,31 @@ class BinsArray(_ArrayBase):
         # numpy routes every view here — a slice, a reshape, a transpose.  Only one
         # that is still the whole grid is still a map; the rest is plain values that
         # happen to have come from bins.
-        if not _still_the_grid(self, self._shape_bins):
+        if not _still_the_grid(self, self._shape_bins) or not _still_the_grid(obj, self._shape_bins):
             self._forget_grid()
+
+    def __getitem__(self, key: Any) -> Any:
+        """Keep grid metadata only for views that preserve cell order."""
+        result = super().__getitem__(key)
+        if (
+            isinstance(result, BinsArray)
+            and result._shape_bins
+            and not np.shares_memory(np.asarray(self), np.asarray(result))
+        ):
+            result._forget_grid()
+        return result
+
+    def __setitem__(self, key: Any, value: Any) -> None:
+        _check_grid_write(self, value)
+        super().__setitem__(key, value)
+
+    def take(self, *args: Any, **kwargs: Any) -> Any:
+        """Select values by index without claiming the original grid geometry."""
+        _check_take_write((self, *args), kwargs)
+        result = super().take(*args, **kwargs)
+        if isinstance(result, BinsArray):
+            result._forget_grid()
+        return result
 
     def _forget_grid(self) -> None:
         """Drop the bin grid: this value is not a map over it any more."""
@@ -224,9 +269,18 @@ class BinsArray(_ArrayBase):
         self._provenance = {}
 
     def __array_ufunc__(self, ufunc: Any, method: Any, *inputs: Any, **kwargs: Any) -> Any:
-        return _as_bins_array(super().__array_ufunc__(ufunc, method, *inputs, **kwargs), self)
+        outputs = (inputs[0],) if method == "at" else kwargs.get("out", ())
+        mixed = any(isinstance(x, BinsArray) and x is not self and not _aligned(self, x) for x in (*inputs, *outputs))
+        if mixed and any(isinstance(x, BinsArray) and x.shape_bins for x in outputs):
+            raise ValueError("Cannot write values from different grids to a typed bin array.")
+        result = super().__array_ufunc__(ufunc, method, *inputs, **kwargs)
+        return result if mixed else _as_bins_array(result, self)
 
     def __array_function__(self, func: Any, types: Any, args: Any, kwargs: Any) -> Any:
+        if func is np.copyto:
+            _check_grid_write(args[0] if args else kwargs.get("dst"), args[1] if len(args) > 1 else kwargs.get("src"))
+        elif func is np.take:
+            _check_take_write(args, kwargs)
         result = super().__array_function__(func, types, args, kwargs)
         if isinstance(result, tuple):
             return tuple(_as_bins_array(item, self) for item in result)

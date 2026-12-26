@@ -85,18 +85,18 @@ def test_unknown_run_option_is_refused_by_name() -> None:
         MassSum().run(make_sim(), perf_memroy=True)
 
 
-def _payload_kinds(payload, out: set[str] | None = None) -> set[str]:
-    """Collect every ``node`` kind in a signature payload."""
+def _payload_kinds(payload: Any, key: str = "node", out: set[str] | None = None) -> set[str]:
+    """Collect node or value kinds throughout a signature payload."""
     out = set() if out is None else out
     if isinstance(payload, dict):
-        node = payload.get("node")
+        node = payload.get(key)
         if isinstance(node, str):
             out.add(node)
         for value in payload.values():
-            _payload_kinds(value, out)
+            _payload_kinds(value, key, out)
     elif isinstance(payload, (list, tuple)):
         for value in payload:
-            _payload_kinds(value, out)
+            _payload_kinds(value, key, out)
     return out
 
 
@@ -189,25 +189,8 @@ def test_every_value_kind_has_a_renderer_in_both_printers() -> None:
     seen: set[str] = set()
     for calculator in _value_kind_samples():
         payload = calculator_to_signature(calculator).payload
-        seen |= {kind for kind in _payload_value_kinds(payload) if kind != "scalar"}
+        seen |= {kind for kind in _payload_kinds(payload, "type") if kind != "scalar"}
 
     assert seen, "no value kinds were collected — the sample builder went stale"
     assert set(SignaturePrinter._VALUE_HANDLERS) == seen
-    # The tree overrides two kinds and falls back for the rest, so what matters is
-    # that every kind is reachable through one table or the other.
     assert set(TreePrinter._VALUE_HANDLERS) | set(TreePrinter._FALLBACK_VALUE_HANDLERS) == seen
-
-
-def _payload_value_kinds(payload: Any, out: set[str] | None = None) -> set[str]:
-    """Collect every ``type`` key in a signature payload."""
-    out = set() if out is None else out
-    if isinstance(payload, dict):
-        vtype = payload.get("type")
-        if isinstance(vtype, str):
-            out.add(vtype)
-        for value in payload.values():
-            _payload_value_kinds(value, out)
-    elif isinstance(payload, (list, tuple)):
-        for value in payload:
-            _payload_value_kinds(value, out)
-    return out

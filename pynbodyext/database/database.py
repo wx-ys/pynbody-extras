@@ -650,7 +650,7 @@ class Database:
         logical = LogicalSnapshotIdentity(self.project, simulation, snapshot, revision, loader)
         provider = ConfiguredSnapshotIdentity({sim.filename: logical})
         data = self._record_input(capture_input(sim, provider))
-        return Input(self, data.id)
+        return Input(self, data.id, _key=data.identity_key)
 
     def _attach(self, result: Any, desc: SavedInput, signature: CalculatorSignature) -> Any:
         result._save_input = desc
@@ -822,8 +822,12 @@ class Database:
         self._check()
         scoped = isinstance(ref, SavedResultRef)
         ref = self._owned_ref(ref)
+        if ref.version_id is None:
+            current = self._current_refs([ref]).get(ref.cache_key)
+            if current is None:
+                raise KeyError(f"no stored result for {ref.key!r}")
+            ref = current.confirmed_ref()
         verified = self._store._require_ref(ref)
-        ref = verified.record.ref  # A request for the current pointer now has a pinned version.
         result = verified.to_result(self._store.codec, rebuild_calculator=not scoped)
         with self._repo.session() as session:
             row = session.execute(
@@ -879,8 +883,9 @@ class Database:
         return pk
 
     def _registered_input(self, signature: tuple[Any, ...]) -> Any:
-        pk = self._input_id(sim_identity_key(signature))
-        return None if pk is None else Input(self, pk)
+        key = sim_identity_key(signature)
+        pk = self._input_id(key)
+        return None if pk is None else Input(self, pk, _key=key)
 
     def _current_refs(self, addresses: Any) -> dict[str, _CurrentResult]:
         """Select current pinned addresses in one read snapshot, without decoding."""

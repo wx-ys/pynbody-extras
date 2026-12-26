@@ -39,7 +39,6 @@ DEFAULT_CONVENTION: Convention = "minirange"
 
 _NO_BOXSIZE = "wrap: no boxsize specified and snapshot has no 'boxsize' property; skipping wrap"
 _NON_POSITIVE_BOXSIZE = "wrap: boxsize must be positive, got {}; skipping wrap"
-_CANNOT_UNDO = "wrap: cannot undo, the boxsize is unknown; leaving the positions wrapped"
 
 
 def normalize_convention(convention: str) -> Convention:
@@ -101,7 +100,9 @@ class WrapTransformation(transformation.Transformation):
         convention_l = normalize_convention(convention)
         self.boxsize = boxsize
         self.convention = convention_l
-        self._k_dtype = k_dtype
+        self._k_dtype = np.dtype(k_dtype)
+        if self._k_dtype.kind != "i":
+            raise ValueError("Wrap offsets require signed integers.")
         self._k_offsets: np.ndarray | None = None  # shape (N, 3), ints
         self._boxsize_used: float | None = None  # the L the offsets were taken with
         description = f"Wrap{convention_l.capitalize()}"
@@ -132,7 +133,7 @@ class WrapTransformation(transformation.Transformation):
             warnings.warn(_NO_BOXSIZE, stacklevel=3)
             logger.warning(_NO_BOXSIZE)
             return False
-        if boxsize <= 0:
+        if not 0 < boxsize < np.inf:
             warnings.warn(_NON_POSITIVE_BOXSIZE.format(boxsize), stacklevel=3)
             logger.warning(_NON_POSITIVE_BOXSIZE.format(boxsize))
             return False
@@ -156,10 +157,12 @@ class WrapTransformation(transformation.Transformation):
         for k_f in k_f_list:
             if k_f.size:
                 cur = float(np.max(np.abs(k_f)))
+                if not np.isfinite(cur) or cur >= 2**63:
+                    raise ValueError("Invalid or unrepresentable periodic offset.")
                 max_abs = max(max_abs, cur)
 
         new_k_dtype = self._select_k_dtype(max_abs)
-        if new_k_dtype != self._k_dtype:
+        if new_k_dtype.itemsize > self._k_dtype.itemsize:
             warnings.warn(
                 f"wrap: auto-promote k dtype from {self._k_dtype} to {new_k_dtype} (max |k| = {max_abs:.0f})",
                 stacklevel=2,
@@ -176,11 +179,28 @@ class WrapTransformation(transformation.Transformation):
         Both hooks below go through here, so the snapshot path and the array path
         cannot disagree about the convention or about the offset dtype.
         """
+        def counters(coords: np.ndarray, center: bool) -> np.ndarray:
+            values = np.asarray(coords, dtype=float)
+            try:
+                with np.errstate(invalid="raise", over="raise"):
+                    k = np.floor(values / L)
+                    if center:
+                        k += values - k * L >= 0.5 * L
+                    # Check all axes before writing. Even a small integer offset
+                    # can overflow when multiplied by L or stored in float32.
+                    limit = float(np.finfo(coords.dtype).max)
+                    if L > min(limit, np.finfo(float).max / 2**63):
+                        if np.any(np.abs(values - k * L) > limit):
+                            raise ValueError("Periodic offset exceeds position precision.")
+            except FloatingPointError as exc:
+                raise ValueError("Unrepresentable periodic offset.") from exc
+            return k
+
         if self.convention == "minirange":
             # Compute both candidates, promote once over all of them (so every axis
             # is cast to the same dtype), then take the narrower wrapping per axis.
-            center_f = [np.floor((v + 0.5 * L) / L) for v in axes]
-            upper_f = [np.floor(v / L) for v in axes]
+            center_f = [counters(v, True) for v in axes]
+            upper_f = [counters(v, False) for v in axes]
             cast = self._promote_and_cast_k(*center_f, *upper_f)
             center_k, upper_k = cast[: len(axes)], cast[len(axes) :]
             offsets: list[np.ndarray] = []
@@ -207,8 +227,7 @@ class WrapTransformation(transformation.Transformation):
                     offsets.append(k_upper)
             return offsets
 
-        lower = -0.5 * L if self.convention == "center" else 0.0
-        offsets = self._promote_and_cast_k(*(np.floor((v - lower) / L) for v in axes))
+        offsets = self._promote_and_cast_k(*(counters(v, self.convention == "center") for v in axes))
         for coords, offset in zip(axes, offsets, strict=True):
             # Slice assignment writes through pynbody's indexed particle views.
             coords[:] -= offset * L
@@ -235,16 +254,9 @@ class WrapTransformation(transformation.Transformation):
         # Prefer the box size the offsets were taken with: it is the exact inverse even
         # if the snapshot's property has changed or disappeared since.  It is converted
         # into the units the positions are in *now*, so a unit change is undone too.
-        L = (
-            None
-            if self._boxsize_used is None
-            else _boxsize_in_units(self._boxsize_used, f["pos"].units, f.conversion_context())
-        )
-        if L is None:
-            warnings.warn(_CANNOT_UNDO, stacklevel=2)
-            logger.warning(_CANNOT_UNDO)
-            return
-
+        if self._boxsize_used is None:
+            raise RuntimeError("Periodic offsets have no recorded box size.")
+        L = _boxsize_in_units(self._boxsize_used, f["pos"].units, f.conversion_context())
         f["x"] += self._k_offsets[:, 0] * L
         f["y"] += self._k_offsets[:, 1] * L
         f["z"] += self._k_offsets[:, 2] * L

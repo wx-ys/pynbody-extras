@@ -20,7 +20,7 @@ in ``_pynbody_render``.
   and its optionality, in one place.
 
 Numbers and shapes only: nothing here looks at the result, the axis model or the
-snapshot — that is ``_sph_geometry``.
+snapshot. See the sibling geometry module for those inputs.
 """
 
 from __future__ import annotations

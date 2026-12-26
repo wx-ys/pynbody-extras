@@ -9,10 +9,10 @@ from pynbody.snapshot import SimSnap
 from pynbodyext.calculate.bins._measurements._deposition import deposit_fields, validate_options
 from pynbodyext.calculate.bins._particle_inputs import particle_inputs
 from pynbodyext.calculate.bins.result import BinNDResult
-from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.extensions._shared.parameters import _freeze_points
+from pynbodyext.extensions.properties._axes import _same_frame
 from pynbodyext.kernels import sampling
 from pynbodyext.kernels.grids import _points
 from pynbodyext.util._particle_fields import _read
@@ -97,8 +97,7 @@ class ParticleDeposit(PropertyBase[dict[str, Any]]):
 
     def __post_init__(self) -> None:
         validate_options(self.method, self.periodic)
-        if isinstance(self.bins, CalculatorBase) and self.bins.scope.transforms:
-            raise ValueError("Apply transforms to ParticleDeposit or its Pipeline instead of bins.")
+        _same_frame(self.bins, "ParticleDeposit")
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
         """Deposit particle fields on a Cartesian grid sharing the same particle view, with optional weights."""

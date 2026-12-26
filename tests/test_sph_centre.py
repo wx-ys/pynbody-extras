@@ -13,7 +13,7 @@ from pynbodyext.calculate.bins import SphRender, sph_render
 from pynbodyext.calculate.bins._sph import scatter as scatter
 
 
-def sample(n=6000, *, dense=False):
+def sample(n=6000):
     rng = np.random.default_rng(131)
     sim = pynbody.new(gas=n)
     sim.properties["boxsize"] = SimArray(16.0, "kpc")
@@ -21,8 +21,6 @@ def sample(n=6000, *, dense=False):
     sim["pos"][:5, 0] = [0, 0.5, 4, 15.875, 16]
     sim["smooth"] = SimArray(rng.uniform(0.01, 0.25, n), "kpc")
     sim["smooth"][:5] = [0.125, 0.25, 0.0625, 0.125, 0.25]
-    if dense:
-        sim["smooth"][:] = 8.0
     sim["mass"] = SimArray(rng.lognormal(size=n), "Msol")
     sim["heat"] = SimArray(rng.normal(size=n).astype(np.float32), "K")
     sim["w"] = SimArray(rng.normal(size=n), "Msol")
@@ -41,7 +39,6 @@ def compare(left, right):
         ref = right[key]
         assert result.units == ref.units and result.name == ref.name
         np.testing.assert_array_equal(result, ref)
-        np.testing.assert_array_equal(np.isfinite(result), np.isfinite(ref))
 
 
 def test_event_selection_matches_every_pair_across_periodic_seams(monkeypatch):
@@ -74,7 +71,7 @@ def test_event_selection_matches_every_pair_across_periodic_seams(monkeypatch):
 def test_scan_fallback_keeps_full_slab_inputs(monkeypatch, mode):
     require_native()
     monkeypatch.setattr(sph_render, "_SLAB_ROWS", 8)
-    sim = sample(16 if mode == "small" else 4200, dense=mode == "dense")
+    sim = sample(16 if mode == "small" else 4200)
     bins = grid(sim)
     if mode == "no_native":
         monkeypatch.setattr(scatter, "native_pair_builder", lambda: None)

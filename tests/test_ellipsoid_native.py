@@ -32,7 +32,7 @@ def test_unscaled_positive_sample_borrows_positions_and_fallback_preserves_input
     monkeypatch.setattr(shape, "_native_selector", lambda: decline)
     calc = shape.EllipsoidProfile(Bin1D("r", edges=[0, 2, 6]), max_iterations=6)
     result = calc(sim)
-    assert len(borrowed) == result["iterations"].sum() and all(borrowed)
+    assert len(borrowed) == result["iterations"].sum() > 0 and all(borrowed)
     np.testing.assert_array_equal(xyz, original)
 
 

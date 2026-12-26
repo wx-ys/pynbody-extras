@@ -60,7 +60,6 @@ def test_derived_example_measures_the_named_column(name, sim):
 
         require_native()
     material = {h: disclose("binnd/derived/" + name, section=h)["content"] for h in ("Notes", "Examples")}
-    assert set(material) == {"Notes", "Examples"}
     assert len(material["Notes"]) >= 60
     example = material["Examples"]
     parser = doctest.DocTestParser()

@@ -7,9 +7,9 @@ from pynbody.snapshot import SimSnap
 from pynbodyext.calculate.bins._measurements import _abundance
 from pynbodyext.calculate.bins._particle_inputs import optional_particle_inputs
 from pynbodyext.calculate.bins.result import BinNDResult
-from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
+from pynbodyext.extensions.properties._axes import _same_frame
 from pynbodyext.kernels import abundance
 
 __all__ = ["AbundanceProfile"]
@@ -105,8 +105,7 @@ class AbundanceProfile(PropertyBase[dict[str, Any]]):
         abundance.validate_fit_range(self.fit_range_kpc)
         if self.fit_range_kpc is not None and self.bins is None:
             raise ValueError("fit_range_kpc requires bins and increasing nonnegative bounds.")
-        if isinstance(self.bins, CalculatorBase) and self.bins.scope.transforms:
-            raise ValueError("Apply transforms to AbundanceProfile or its Pipeline instead of bins.")
+        _same_frame(self.bins, "AbundanceProfile")
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
         """Measure elemental mass budgets and number ratios and fit a radial gradient when bins are supplied."""

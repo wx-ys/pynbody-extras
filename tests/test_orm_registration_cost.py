@@ -102,15 +102,16 @@ def test_first_registration_and_new_location_recheck_under_reservation(repo, mon
 def test_recipe_cannot_change_while_waiting_for_first_registration(repo, monkeypatch):
     signature = ParamSum("mass").to_signature()
     reserve = repo._registration
+    changed = ParamSum("pos").to_signature().to_json()
 
     @contextmanager
     def after_change():
-        signature.payload.update(ParamSum("pos").to_signature().payload)
-        with reserve() as session:
+        with reserve() as session, monkeypatch.context() as patch:
+            patch.setattr(type(signature), "to_json", lambda self: changed)
             yield session
 
     monkeypatch.setattr(repo, "_registration", after_change)
-    with pytest.raises(ValueError, match="recipe"):
+    with pytest.raises(ValueError, match="recipe changed during registration"):
         repo.register_recipe(signature)
     with repo.session() as session:
         assert session.scalar(sa.select(Recipe)) is None

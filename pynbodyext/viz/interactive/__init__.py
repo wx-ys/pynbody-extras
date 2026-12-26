@@ -26,7 +26,7 @@ from pynbodyext.viz.scenes import Scene, scene
 from pynbodyext.viz.storage import load
 
 from . import _navigation as nav
-from ._canvas import Canvas
+from ._canvas import Canvas, show_canvas
 from ._recording import Bookmark, DisplayState, Recording, _name, fields
 
 _Backend = Literal["numpy", "gpu", "auto"]
@@ -296,22 +296,7 @@ class Explorer:
 
     def show(self, *, ax: Any = None, block: bool | None = None, colorbar: bool = True) -> Any:
         """Attach to supplied axes or create and show a Matplotlib window."""
-        new = ax is None
-        if new:
-            import matplotlib.pyplot as plt
-
-            _, ax = plt.subplots(layout="constrained")
-        if self._canvas is not None:
-            self._canvas.disconnect(remove=True)
-        self._canvas = Canvas(self, ax, colorbar=colorbar)
-        try:
-            self._canvas.draw()
-        except Exception:
-            self.disconnect()
-            raise
-        if new:
-            plt.show(block=block)
-        return ax
+        return show_canvas(self, Canvas, ax, block, colorbar=colorbar)
 
     def disconnect(self) -> None:
         """Release mouse, timer and camera link subscriptions."""
@@ -433,6 +418,8 @@ class CameraLink:
 
     def remove(self, viewer: Explorer) -> None:
         """Unlink a viewer and disconnect the group if fewer than two viewers remain."""
+        if viewer._link is not self:
+            return
         self._members.discard(viewer)
         viewer._link = None
         if len(self._members) < 2:

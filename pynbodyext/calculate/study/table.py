@@ -9,7 +9,7 @@ from bisect import bisect_left
 from collections.abc import Callable, Iterator, Mapping  # noqa: TC003 - runtime table annotations
 from copy import deepcopy
 from dataclasses import asdict, dataclass
-from decimal import Decimal
+from fractions import Fraction
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from types import MappingProxyType
@@ -381,6 +381,7 @@ class StudyTable:
             max_delta_z = _finite_number(max_delta_z, "max_delta_z")
             if max_delta_z < 0:
                 raise ValueError("max_delta_z must be nonnegative")
+        tolerance = None if max_delta_z is None else Fraction(str(max_delta_z))
         zs = _redshifts(left, redshifts)
         other_zs = _redshifts(right, other_redshifts)
         # For each distinct redshift keep the first point in timeline order.
@@ -394,7 +395,7 @@ class StudyTable:
             candidates = ordered[max(0, pos - 1) : pos + 1]
             nearest = min(candidates, key=lambda value: (abs(_delta_z(z, value)), first[value]))
             target = right.points[first[nearest]]
-            accepted = max_delta_z is None or abs(_delta_z(z, nearest)) <= max_delta_z
+            accepted = tolerance is None or abs(_delta_z(z, nearest)) <= tolerance
             matches.append(RedshiftMatch((snap, number), target[:2], z, nearest, accepted))
         return RedshiftAlignment(left, right, tuple(matches))
 
@@ -652,9 +653,9 @@ def _finite_number(value: float, name: str) -> float:
     return number
 
 
-def _delta_z(left: float, right: float) -> float:
+def _delta_z(left: float, right: float) -> Fraction:
     # Keep decimal snapshot spacings such as 0.3 - 0.2 and 0.4 - 0.3 tied.
-    return float(Decimal(str(right)) - Decimal(str(left)))
+    return Fraction(str(right)) - Fraction(str(left))
 
 
 def _redshifts(axis: Timeline, mapping: Mapping[int, float]) -> list[float]:
@@ -683,7 +684,7 @@ class RedshiftMatch:
     @property
     def delta_z(self) -> float:
         """Signed offset of the nearest right snapshot from the left snapshot."""
-        return _delta_z(self.left_z, self.right_z)
+        return float(_delta_z(self.left_z, self.right_z))
 
 
 @dataclass(frozen=True, slots=True)

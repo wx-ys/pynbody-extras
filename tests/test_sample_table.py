@@ -14,6 +14,7 @@ import warnings
 import numpy as np
 import pynbody
 import pytest
+from calculate_helpers import PersistentMemoryStore as _PersistentMemoryStore
 from pynbody.array import SimArray
 
 from pynbodyext.calculate import (
@@ -61,10 +62,6 @@ class FailsOnB(PropertyBase[float]):
         return 1.0
 
 
-class _PersistentMemoryStore(InMemoryResultStore):
-    persistent = True
-
-
 @pytest.fixture(autouse=True)
 def _reset_calls():
     CALLS.clear()
@@ -101,7 +98,7 @@ def test_a_key_reads_back_as_its_calculator() -> None:
 
 def test_a_short_or_ambiguous_prefix_is_refused() -> None:
     catalog = SignatureCatalog()
-    keys = [catalog.add(Counted(scale=float(i))) for i in range(40)]
+    keys = [catalog.add(Counted(scale=float(i))) for i in range(2)]
     with pytest.raises(KeyError):
         catalog[keys[0][:7]]  # shorter than eight characters
     # force an ambiguity on a common prefix

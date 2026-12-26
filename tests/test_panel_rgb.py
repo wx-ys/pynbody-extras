@@ -10,17 +10,12 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pytest
+from plot_helpers import close_figures as close_figures
 
 from pynbodyext import viz
 from pynbodyext.plot import panels
 
-
-@pytest.fixture(autouse=True)
-def close_figures():
-    before = set(plt.get_fignums())
-    yield
-    for number in set(plt.get_fignums()) - before:
-        plt.close(number)
+pytestmark = pytest.mark.usefixtures("close_figures")
 
 
 def test_rgb_construction_keeps_plotting_lazy():

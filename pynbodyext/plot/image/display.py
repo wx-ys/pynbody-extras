@@ -49,8 +49,9 @@ __all__ = [
 #: Places :func:`add_colorbar` can dock a colour bar to.
 COLORBAR_LOCATIONS = ("right", "left", "top", "bottom")
 
-#: One divider per panel, so that several colour bars can be docked to it.
-_DIVIDERS: weakref.WeakKeyDictionary[Axes, AxesDivider] = weakref.WeakKeyDictionary()
+# The axes locator owns its divider, which itself holds the axes.
+_DIVIDERS: weakref.WeakKeyDictionary[Axes, weakref.ReferenceType[AxesDivider]] = weakref.WeakKeyDictionary()
+_SOURCES: weakref.WeakKeyDictionary[Artist, weakref.ReferenceType[ImageData]] = weakref.WeakKeyDictionary()
 
 #: Label of each artist we drew, so ``add_colorbar(artist)`` can name it too.
 _ARTIST_LABELS: weakref.WeakKeyDictionary[Artist, str] = weakref.WeakKeyDictionary()
@@ -231,10 +232,11 @@ def _divider_for(axes: Axes) -> AxesDivider:
     """
     from mpl_toolkits.axes_grid1 import make_axes_locatable
 
-    divider = _DIVIDERS.get(axes)
+    ref = _DIVIDERS.get(axes)
+    divider = ref() if ref is not None else None
     if divider is None:
         divider = make_axes_locatable(axes)
-        _DIVIDERS[axes] = divider
+        _DIVIDERS[axes] = weakref.ref(divider)
     return divider
 
 
@@ -256,8 +258,8 @@ def _artist_in(axes: Axes, image: ImageData) -> Artist | None:
     """The artist in *axes* that was drawn from *image*, if it is still there."""
     candidates = list(getattr(axes, "images", ())) + list(getattr(axes, "collections", ()))
     for artist in reversed(candidates):
-        array = getattr(artist, "get_array", lambda: None)()
-        if array is not None and np.shape(array) == image.shape:
+        ref = _SOURCES.get(artist)
+        if ref is not None and ref() is image:
             return artist
     return None
 
@@ -274,6 +276,7 @@ def _finish(
     _apply_axis_labels(ax, image)
     if aspect is not None:
         ax.set_aspect(cast("Literal['auto', 'equal'] | float", aspect))
+    _SOURCES[artist] = weakref.ref(image)
     annotation = _annotation(image.label, image.units)
     if annotation is not None:
         _ARTIST_LABELS[artist] = annotation  # so a bar added later can name it too
@@ -282,7 +285,8 @@ def _finish(
     options = dict(colorbar_kwargs or {})
     if isinstance(colorbar, str):
         options.setdefault("loc", colorbar)
-    add_colorbar(artist, ax=ax, label=annotation, **options)
+    options.setdefault("label", annotation)
+    add_colorbar(artist, ax=ax, **options)
 
 
 def draw_image(
@@ -311,7 +315,7 @@ def draw_image(
         ``True`` docks it on the right; ``"left"``/``"top"``/``"bottom"`` docks it
         there.
     colorbar_kwargs : dict, optional
-        Forwarded to :func:`add_colorbar`, e.g. ``{"size": "8%", "pad": 0.1}``.
+        Colour bar options such as location, size and padding, e.g. ``{"size": "8%", "pad": 0.1}``.
     aspect : optional
         Axes aspect, e.g. ``"auto"``; matplotlib's default when omitted.
     norm : matplotlib.colors.Normalize, optional
@@ -415,7 +419,7 @@ def draw_imshow(
     colorbar : bool or str, default: False
         Add a docked colour bar; see :func:`draw_image`.
     colorbar_kwargs : dict, optional
-        Forwarded to :func:`add_colorbar`.
+        Colour bar options such as location, size and padding.
     aspect : optional
         Axes aspect, e.g. ``"auto"``.
     norm : matplotlib.colors.Normalize, optional
@@ -499,7 +503,7 @@ def draw_pcolormesh(
     colorbar : bool or str, default: False
         Add a docked colour bar; see :func:`draw_image`.
     colorbar_kwargs : dict, optional
-        Forwarded to :func:`add_colorbar`.
+        Colour bar options such as location, size and padding.
     aspect : optional
         Axes aspect, e.g. ``"auto"``.
     norm : matplotlib.colors.Normalize, optional
@@ -588,7 +592,7 @@ def draw_contour(
     colorbar : bool or str, default: False
         Add a docked colour bar; see :func:`draw_image`.
     colorbar_kwargs : dict, optional
-        Forwarded to :func:`add_colorbar`.
+        Colour bar options such as location, size and padding.
     aspect : optional
         Axes aspect, e.g. ``"auto"``.
     norm : matplotlib.colors.Normalize, optional

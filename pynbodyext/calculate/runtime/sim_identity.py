@@ -8,7 +8,7 @@ trusted:
     A *stable* address: the same simulation object, loaded again in another
     session, gets the same tuple.  Only stable identities may key a persistent
     result store.
-``("session", id(obj))``
+``("session", token)``
     Valid in this process only: the default :func:`id_based_sim_identity`, and the
     answer of :func:`snapshot_identity` for anything it cannot address durably.
 
@@ -36,6 +36,7 @@ from __future__ import annotations
 import hashlib
 import os
 from typing import Any, Protocol, TypeAlias
+from uuid import uuid4
 
 import numpy as np
 
@@ -51,6 +52,7 @@ __all__ = [
     "snapshot_identity",
     "is_stable_sim_identity",
 ]
+
 
 class SimIdentityProvider(Protocol):
     """Maps a simulation object to an identity tuple.
@@ -80,11 +82,10 @@ SimIdentity: TypeAlias = tuple[Any, ...]
 
 
 def id_based_sim_identity(sim: Any) -> tuple[Any, ...]:
-    """Default provider: the object's in-process ``id``.
+    """Identify snapshots and views by a non-recycled process-local token.
 
-    The address distinguishes live objects in the transient per-run cache.
-    Partial snapshots and their views get a non-recycled lifetime token.
-    Either identity expires across sessions.
+    No input is kept alive by the provider. Pass a stable provider for
+    reuse across sessions or for inputs that do not support weak references.
 
     Examples
     --------
@@ -95,11 +96,12 @@ def id_based_sim_identity(sim: Any) -> tuple[Any, ...]:
     >>> first, second = pynbody.new(1), pynbody.new(1)
     >>> assert id_based_sim_identity(first) != id_based_sim_identity(second)
     """
-    if _unaddressed_partial(getattr(sim, "ancestor", sim), ()):
-        # A partial view can die while its in-memory result survives. A new
-        # view with the same Python address must not inherit its samples.
-        return (SESSION_TAG, "partial", _session_token(sim))
-    return (SESSION_TAG, id(sim))
+    try:
+        token = _session_token(sim)
+    except TypeError:
+        # Without a weak reference the input lifetime cannot be tracked safely.
+        token = uuid4().hex
+    return (SESSION_TAG, token)
 
 
 def _is_file_name(filename: Any) -> bool:
@@ -116,11 +118,6 @@ def _is_file_name(filename: Any) -> bool:
 
 def _has_transformations(obj: Any) -> bool:
     return bool(getattr(obj, "_transformations", None))
-
-
-def _index_digest(sim: Any, ancestor: Any) -> str:
-    """A short hash of the particle indices *sim* selects from *ancestor*."""
-    return particle_index_digest(sim.get_index_list(ancestor))
 
 
 def particle_index_digest(indices: Any) -> str:
@@ -205,7 +202,7 @@ def _snapshot_view_identity(sim: Any, ancestor: Any, base: tuple[Any, ...]) -> t
     if sim is ancestor:
         return base
 
-    digest = _index_digest(sim, ancestor)
+    digest = particle_index_digest(sim.get_index_list(ancestor))
     halo_number = getattr(sim, "_halo_number", None)
     if halo_number is not None:
         number = halo_number.item() if isinstance(halo_number, np.generic) else halo_number

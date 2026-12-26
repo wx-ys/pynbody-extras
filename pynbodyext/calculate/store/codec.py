@@ -36,6 +36,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from pynbodyext.calculate.interfaces import make_node
+from pynbodyext.calculate.result._encoding import _extended_scalar, _restore_extended_scalar, _scalar_from_array
 from pynbodyext.util.arrays import dtype_has_metadata, unit_label_for_storage
 
 from .external import ExternalFileRef
@@ -263,7 +264,7 @@ class ValueCodec:
         return len(_canonical_payload(self.encode(value)).encode("utf-8"))
 
     def kind(self, value: Any) -> str:
-        """Return the ``__kind`` tag for ``value`` without fully encoding cheaply."""
+        """Encode the full value and return its ``__kind`` tag."""
         return str(self._encode(value).get("__kind", "unknown"))
 
     # ------------------------------------------------------------------
@@ -312,7 +313,10 @@ class ValueCodec:
             return self._encode_array(value)
 
         if isinstance(value, np.generic):
-            # numpy scalar (e.g. np.float64, np.int64) -> native scalar + dtype
+            if isinstance(value, (np.longdouble, np.clongdouble)):
+                return {"__kind": "np_scalar", **_extended_scalar(value)}
+            if value.dtype.kind in "cmMV":
+                return {"__kind": "np_scalar", "array": self._encode_array(np.asarray(value))}
             return {"__kind": "np_scalar", "dtype": str(value.dtype), "value": self._encode(value.item())}
 
         if isinstance(value, str):
@@ -364,6 +368,8 @@ class ValueCodec:
                 payload["units"] = units
             return payload
 
+        if dtype_has_metadata(value.dtype):
+            raise TypeError("array dtype metadata is unsupported")
         if value.dtype.kind == "O":
             payload = {
                 "__kind": "array_objects_v2",
@@ -498,15 +504,7 @@ class ValueCodec:
                 return float("-inf")
             return float(data["value"])
         if kind == "np_scalar":
-            value = self._decode(data["value"])
-            dtype = np.dtype(data["dtype"])
-            # Array scalar extraction strips trailing NULs and narrows string
-            # dtypes. The stored width restores padding lost by encode's item().
-            if dtype.kind == "U":
-                return np.str_(value.ljust(dtype.itemsize // np.dtype("U1").itemsize, "\0"))
-            if dtype.kind == "S":
-                return np.bytes_(value.ljust(dtype.itemsize, b"\0"))
-            return np.asarray(value, dtype=dtype)[()]
+            return self._decode_numpy_scalar(data)
         if kind == "seq":
             sequence = data.get("seq_kind")
             if self._portable_only and sequence not in ("list", "tuple"):
@@ -559,6 +557,13 @@ class ValueCodec:
         if kind == "unencoded":
             raise ValueError(f"value was stored unencoded ({data.get('type')}); cannot decode")
         raise ValueError(f"unknown encoded value kind: {kind!r}")
+
+    def _decode_numpy_scalar(self, data: dict[str, Any]) -> Any:
+        if "parts" in data:
+            return _restore_extended_scalar(data)
+        if "array" in data:
+            return _scalar_from_array(self._decode(data["array"]))
+        return _scalar_from_array(np.asarray(self._decode(data["value"]), dtype=data["dtype"]))
 
     def _decode_structured_array(self, data: dict[str, Any]) -> Any:
         raw = _unb64(data["data_b64"])

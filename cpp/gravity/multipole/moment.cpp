@@ -164,37 +164,19 @@ void MultipoleMoment::add_assign(const MultipoleMoment& o) {
     m113 += o.m113;
 }
 
+template<class Moment>
+static MultipoleMoments compact(const std::vector<MultipoleMoment>& full) {
+    return std::vector<Moment>(full.begin(), full.end());
+}
+
 MultipoleMoments multipole_moments_from_full(std::vector<MultipoleMoment> full, unsigned char order) {
-    unsigned char o = (order < 5) ? order : 5;
-    switch (o) {
+    switch (order) {
         case 0:
-        case 1: {
-            std::vector<Moment0> v;
-            v.reserve(full.size());
-            for (const MultipoleMoment& m : full) v.emplace_back(m);
-            return MultipoleMoments(std::in_place_index<0>, std::move(v));
-        }
-        case 2: {
-            std::vector<Moment2> v;
-            v.reserve(full.size());
-            for (const MultipoleMoment& m : full) v.emplace_back(m);
-            return MultipoleMoments(std::in_place_index<1>, std::move(v));
-        }
-        case 3: {
-            std::vector<Moment3> v;
-            v.reserve(full.size());
-            for (const MultipoleMoment& m : full) v.emplace_back(m);
-            return MultipoleMoments(std::in_place_index<2>, std::move(v));
-        }
-        case 4: {
-            std::vector<Moment4> v;
-            v.reserve(full.size());
-            for (const MultipoleMoment& m : full) v.emplace_back(m);
-            return MultipoleMoments(std::in_place_index<3>, std::move(v));
-        }
-        default: {
-            return MultipoleMoments(std::in_place_index<4>, std::move(full));
-        }
+        case 1: return compact<Moment0>(full);
+        case 2: return compact<Moment2>(full);
+        case 3: return compact<Moment3>(full);
+        case 4: return compact<Moment4>(full);
+        default: return MultipoleMoments(std::move(full));
     }
 }
 
@@ -204,128 +186,77 @@ MultipoleMoments multipole_moments_from_full(std::vector<MultipoleMoment> full, 
 
 namespace {
 
-double get_moment(const MultipoleMoment& m, int l, int mm, int n) {
+using Coefficient = double MultipoleMoment::*;
+
+Coefficient coefficient(int l, int mm, int n) {
     switch (l * 100 + mm * 10 + n) {
-        case 0: return m.m000;
-        case 100: return m.m100;
-        case 10: return m.m010;
-        case 1: return m.m001;
-        case 200: return m.m200;
-        case 20: return m.m020;
-        case 2: return m.m002;
-        case 110: return m.m110;
-        case 101: return m.m101;
-        case 11: return m.m011;
-        case 300: return m.m300;
-        case 30: return m.m030;
-        case 3: return m.m003;
-        case 210: return m.m210;
-        case 201: return m.m201;
-        case 120: return m.m120;
-        case 102: return m.m102;
-        case 21: return m.m021;
-        case 12: return m.m012;
-        case 111: return m.m111;
-        case 400: return m.m400;
-        case 40: return m.m040;
-        case 4: return m.m004;
-        case 310: return m.m310;
-        case 301: return m.m301;
-        case 130: return m.m130;
-        case 103: return m.m103;
-        case 31: return m.m031;
-        case 13: return m.m013;
-        case 220: return m.m220;
-        case 202: return m.m202;
-        case 22: return m.m022;
-        case 211: return m.m211;
-        case 121: return m.m121;
-        case 112: return m.m112;
-        case 500: return m.m500;
-        case 50: return m.m050;
-        case 5: return m.m005;
-        case 410: return m.m410;
-        case 401: return m.m401;
-        case 140: return m.m140;
-        case 104: return m.m104;
-        case 41: return m.m041;
-        case 14: return m.m014;
-        case 320: return m.m320;
-        case 302: return m.m302;
-        case 230: return m.m230;
-        case 32: return m.m032;
-        case 23: return m.m023;
-        case 203: return m.m203;
-        case 221: return m.m221;
-        case 212: return m.m212;
-        case 122: return m.m122;
-        case 311: return m.m311;
-        case 131: return m.m131;
-        case 113: return m.m113;
-        default: return 0.0;
+        case 0: return &MultipoleMoment::m000;
+        case 100: return &MultipoleMoment::m100;
+        case 10: return &MultipoleMoment::m010;
+        case 1: return &MultipoleMoment::m001;
+        case 200: return &MultipoleMoment::m200;
+        case 20: return &MultipoleMoment::m020;
+        case 2: return &MultipoleMoment::m002;
+        case 110: return &MultipoleMoment::m110;
+        case 101: return &MultipoleMoment::m101;
+        case 11: return &MultipoleMoment::m011;
+        case 300: return &MultipoleMoment::m300;
+        case 30: return &MultipoleMoment::m030;
+        case 3: return &MultipoleMoment::m003;
+        case 210: return &MultipoleMoment::m210;
+        case 201: return &MultipoleMoment::m201;
+        case 120: return &MultipoleMoment::m120;
+        case 102: return &MultipoleMoment::m102;
+        case 21: return &MultipoleMoment::m021;
+        case 12: return &MultipoleMoment::m012;
+        case 111: return &MultipoleMoment::m111;
+        case 400: return &MultipoleMoment::m400;
+        case 40: return &MultipoleMoment::m040;
+        case 4: return &MultipoleMoment::m004;
+        case 310: return &MultipoleMoment::m310;
+        case 301: return &MultipoleMoment::m301;
+        case 130: return &MultipoleMoment::m130;
+        case 103: return &MultipoleMoment::m103;
+        case 31: return &MultipoleMoment::m031;
+        case 13: return &MultipoleMoment::m013;
+        case 220: return &MultipoleMoment::m220;
+        case 202: return &MultipoleMoment::m202;
+        case 22: return &MultipoleMoment::m022;
+        case 211: return &MultipoleMoment::m211;
+        case 121: return &MultipoleMoment::m121;
+        case 112: return &MultipoleMoment::m112;
+        case 500: return &MultipoleMoment::m500;
+        case 50: return &MultipoleMoment::m050;
+        case 5: return &MultipoleMoment::m005;
+        case 410: return &MultipoleMoment::m410;
+        case 401: return &MultipoleMoment::m401;
+        case 140: return &MultipoleMoment::m140;
+        case 104: return &MultipoleMoment::m104;
+        case 41: return &MultipoleMoment::m041;
+        case 14: return &MultipoleMoment::m014;
+        case 320: return &MultipoleMoment::m320;
+        case 302: return &MultipoleMoment::m302;
+        case 230: return &MultipoleMoment::m230;
+        case 32: return &MultipoleMoment::m032;
+        case 23: return &MultipoleMoment::m023;
+        case 203: return &MultipoleMoment::m203;
+        case 221: return &MultipoleMoment::m221;
+        case 212: return &MultipoleMoment::m212;
+        case 122: return &MultipoleMoment::m122;
+        case 311: return &MultipoleMoment::m311;
+        case 131: return &MultipoleMoment::m131;
+        case 113: return &MultipoleMoment::m113;
+        default: return nullptr;
     }
 }
 
+double get_moment(const MultipoleMoment& m, int l, int mm, int n) {
+    const auto field = coefficient(l, mm, n);
+    return field ? m.*field : 0.0;
+}
+
 void set_moment(MultipoleMoment& m, int l, int mm, int n, double value) {
-    switch (l * 100 + mm * 10 + n) {
-        case 0: m.m000 = value; break;
-        case 100: m.m100 = value; break;
-        case 10: m.m010 = value; break;
-        case 1: m.m001 = value; break;
-        case 200: m.m200 = value; break;
-        case 20: m.m020 = value; break;
-        case 2: m.m002 = value; break;
-        case 110: m.m110 = value; break;
-        case 101: m.m101 = value; break;
-        case 11: m.m011 = value; break;
-        case 300: m.m300 = value; break;
-        case 30: m.m030 = value; break;
-        case 3: m.m003 = value; break;
-        case 210: m.m210 = value; break;
-        case 201: m.m201 = value; break;
-        case 120: m.m120 = value; break;
-        case 102: m.m102 = value; break;
-        case 21: m.m021 = value; break;
-        case 12: m.m012 = value; break;
-        case 111: m.m111 = value; break;
-        case 400: m.m400 = value; break;
-        case 40: m.m040 = value; break;
-        case 4: m.m004 = value; break;
-        case 310: m.m310 = value; break;
-        case 301: m.m301 = value; break;
-        case 130: m.m130 = value; break;
-        case 103: m.m103 = value; break;
-        case 31: m.m031 = value; break;
-        case 13: m.m013 = value; break;
-        case 220: m.m220 = value; break;
-        case 202: m.m202 = value; break;
-        case 22: m.m022 = value; break;
-        case 211: m.m211 = value; break;
-        case 121: m.m121 = value; break;
-        case 112: m.m112 = value; break;
-        case 500: m.m500 = value; break;
-        case 50: m.m050 = value; break;
-        case 5: m.m005 = value; break;
-        case 410: m.m410 = value; break;
-        case 401: m.m401 = value; break;
-        case 140: m.m140 = value; break;
-        case 104: m.m104 = value; break;
-        case 41: m.m041 = value; break;
-        case 14: m.m014 = value; break;
-        case 320: m.m320 = value; break;
-        case 302: m.m302 = value; break;
-        case 230: m.m230 = value; break;
-        case 32: m.m032 = value; break;
-        case 23: m.m023 = value; break;
-        case 203: m.m203 = value; break;
-        case 221: m.m221 = value; break;
-        case 212: m.m212 = value; break;
-        case 122: m.m122 = value; break;
-        case 311: m.m311 = value; break;
-        case 131: m.m131 = value; break;
-        case 113: m.m113 = value; break;
-        default: break;
-    }
+    if (const auto field = coefficient(l, mm, n)) m.*field = value;
 }
 
 } // namespace

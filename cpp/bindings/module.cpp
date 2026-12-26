@@ -26,15 +26,18 @@
 
 namespace {
 
-// Set the OpenMP thread count for the next parallel region; a no-op in a
-// single-threaded build (no OpenMP), where `threads` is ignored.
-inline void set_omp_threads(std::size_t threads) {
 #ifdef _OPENMP
-    if (threads > 0) omp_set_num_threads(static_cast<int>(threads));
-#else
-    (void)threads;
+struct ThreadOverride {
+    int previous;
+
+    explicit ThreadOverride(std::size_t threads) : previous(threads ? omp_get_max_threads() : 0) {
+        if (threads) omp_set_num_threads(static_cast<int>(threads));
+    }
+    ~ThreadOverride() {
+        if (previous) omp_set_num_threads(previous);
+    }
+};
 #endif
-}
 
 }  // namespace
 
@@ -114,7 +117,11 @@ static py::array_t<double> evaluate(size_t count, size_t threads, Compute comput
     double* out = a.mutable_data();
     {
         py::gil_scoped_release release;
-        set_omp_threads(threads);
+#ifdef _OPENMP
+        ThreadOverride limit(threads);
+#else
+        (void)threads;
+#endif
         compute(out);
     }
     return a;

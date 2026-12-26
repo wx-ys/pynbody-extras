@@ -56,15 +56,6 @@ def _colors(style: Style | None, data: np.ndarray) -> tuple[Any, Any]:
         low, high = spec.limits(data)
         if not np.isfinite([low, high]).all() or high < low:
             raise ValueError("Use finite, increasing colour limits.")
-        if spec.stretch != "linear" and low == high:
-            # FuncNorm captures the span when built. A later colour bar cannot repair a zero span.
-            if spec.vmin is not None and spec.vmax is not None:
-                raise ValueError("A stretched colour scale requires increasing limits.")
-            pad = abs(low) * 0.1 or 0.1
-            if spec.vmin is None:
-                low -= pad
-            if spec.vmax is None:
-                high += pad
         return cmap, norm_from_stretch(spec.stretch, vmin=low, vmax=high)
     valid = data[np.isfinite(data)]
     norm = deepcopy(spec.norm_for(valid))

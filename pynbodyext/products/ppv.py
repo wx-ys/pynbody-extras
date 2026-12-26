@@ -6,6 +6,8 @@ from typing import Any
 
 import numpy as np
 
+from pynbodyext.util.arrays import unit_label_for_storage
+
 __all__ = ["write_ppv"]
 
 
@@ -58,4 +60,4 @@ def write_ppv(result: Mapping[str, Any], path: str | PathLike[str]) -> None:
                 file.attrs[key] = value
             else:
                 dataset = file.create_dataset(key, data=np.asarray(value))
-                dataset.attrs["units"] = str(value.units)
+                dataset.attrs["units"] = unit_label_for_storage(value.units) or str(value.units)

@@ -42,7 +42,7 @@ _session_token_lock = RLock()
 
 
 def _session_token(value: Any) -> str:
-    """Identify a live node or array without retaining it or recycling its token."""
+    """Identify a live object without retaining it or recycling its token."""
     address = id(value)
 
     def forget(reference: ReferenceType[Any]) -> None:
@@ -65,7 +65,7 @@ class _Encoded:
     constructible: bool = True
     #: parts that cannot be rebuilt
     paths: tuple[str, ...] = ()
-    #: parts identified by something session-specific (``id()``, a function repr)
+    #: parts whose identity is only meaningful in this process
     unstable: tuple[str, ...] = ()
 
 
@@ -99,15 +99,45 @@ def _merge_encoded(value: Any, children: list[_Encoded]) -> _Encoded:
     return _Encoded(value=value, constructible=constructible, paths=tuple(paths), unstable=tuple(unstable))
 
 
-def _non_constructible(value: Any, path: str, reason: str, **metadata: Any) -> _Encoded:
-    """Encode a value the signature can neither rebuild nor identify across sessions.
+def _scalar_from_array(array: np.ndarray) -> Any:
+    """Decode an array scalar without dropping trailing NULs from fixed-width strings."""
+    if not isinstance(array, np.ndarray) or array.shape != () or array.dtype.hasobject:
+        raise ValueError("Expected a zero-dimensional array without objects.")
+    dtype = array.dtype
+    if dtype.kind == "U":
+        return np.str_(array.item().ljust(dtype.itemsize // np.dtype("U1").itemsize, "\0"))
+    if dtype.kind == "S":
+        return np.bytes_(array.item().ljust(dtype.itemsize, b"\0"))
+    return array[()]
 
-    The value is identified by its ``repr``, which separates two values within
-    one run but is not a durable identity: a function's repr carries its memory
-    address, and an arbitrary object's repr need not reflect its state.
-    """
-    payload = {"type": "unsupported", "class": class_path(value), "repr": repr(value), "reason": reason}
-    payload.update(metadata)
+
+def _extended_scalar(value: Any) -> dict[str, Any]:
+    """Avoid platform-specific padding and float64 narrowing of long doubles."""
+    parts = [str(value.real)]
+    if np.iscomplexobj(value):
+        parts.append(str(value.imag))
+    return {"parts": parts, "precision": int(np.finfo(value.dtype).nmant)}
+
+
+def _restore_extended_scalar(payload: dict[str, Any]) -> Any:
+    if payload["precision"] > np.finfo(np.longdouble).nmant:
+        raise ValueError("This platform cannot preserve the stored scalar precision.")
+    parts = np.asarray(payload["parts"], dtype=np.longdouble)
+    if parts.shape == (1,):
+        return parts[0]
+    if parts.shape == (2,):
+        return parts.view(np.clongdouble)[0]
+    raise ValueError("Invalid extended precision scalar.")
+
+
+def _non_constructible(value: Any, path: str, reason: str, owner: Any) -> _Encoded:
+    """Separate unsupported values even if two objects have identical representations."""
+    try:
+        token = _session_token(value)
+    except TypeError:
+        # Builtins without weak references are bound to their owning recipe's lifetime.
+        token = f"{_session_token(owner)}:{id(value)}" if owner is not None else str(id(value))
+    payload = {"type": "unsupported", "class": class_path(value), "session_token": token, "reason": reason}
     return _Encoded(payload, constructible=False, paths=(path,), unstable=(path,))
 
 
@@ -131,7 +161,7 @@ def _canonical_identity(value: Any) -> Any:
     return value
 
 
-_COMMUTATIVE_PROPERTY_OPS = {"add", "mul", "eq", "ne"}
+_COMMUTATIVE_PROPERTY_OPS = {"eq", "ne"}
 
 
 def _short_class_name(path: str) -> str:
@@ -224,6 +254,21 @@ class _Encoder:
     def array_payload(
         value: np.ndarray, path: str, inline_bytes: int, *, ancestors: frozenset[int] = frozenset()
     ) -> _Encoded:
+        if isinstance(value, np.ma.MaskedArray):
+            content = _Encoder.array_payload(value.data, path, inline_bytes, ancestors=ancestors)
+            mask = _Encoder.encode_value(np.ma.getmask(value), path + ".mask", inline_bytes)
+            fill = None if value is np.ma.masked else value.fill_value
+            if fill is not None and np.array_equal(fill, np.ma.default_fill_value(value)):
+                fill = None
+            encoded_fill = _Encoder.encode_value(fill, path + ".fill", inline_bytes)
+            masked = dict(content.value, mask=mask.value, fill=encoded_fill.value, hard=bool(value.hardmask))
+            if masked["storage"] == "opaque":
+                # .data creates a temporary view each time the recipe is signed.
+                masked["session_token"] = _session_token(value)
+            label = unit_label_for_storage(getattr(value, "units", None))
+            if label is not None:
+                masked["mask_units"] = label
+            return _merge_encoded(masked, [content, mask, encoded_fill])
         array = np.asarray(value)
         base: dict[str, Any] = {
             "type": "array",
@@ -237,8 +282,10 @@ class _Encoder:
             base["units"] = unit_label_for_storage(value.units) or str(value.units)
         buf = io.BytesIO()
         try:
+            if dtype_has_metadata(array.dtype):
+                raise ValueError("array dtype metadata cannot be saved losslessly")
             if array.dtype.hasobject:
-                if type(value) not in (np.ndarray, SimArray) or dtype_has_metadata(array.dtype):
+                if type(value) not in (np.ndarray, SimArray):
                     raise ValueError("object array subclass or dtype metadata")
                 digest = hashlib.sha256()
                 ancestors = ancestors | {id(value)}
@@ -268,19 +315,30 @@ class _Encoder:
 
     @staticmethod
     def encode_value(  # noqa: PLR0911
-        value: Any, path: str, inline_bytes: int, *, output_names: dict[int, str] | None = None
+        value: Any, path: str, inline_bytes: int, *, output_names: dict[int, str] | None = None, owner: Any = None
     ) -> _Encoded:
         """Encode an arbitrary Python value into a JSON-compatible payload."""
         if is_calculator_node(value):
             if output_names is not None and id(value) in output_names:
                 return _Encoded({"type": "pipeline_output", "key": output_names[id(value)]})
             return _Encoder.encode_calculator_value(value, path, inline_bytes)
-        if value is None or isinstance(value, (bool, int, float, str)):
-            return _Encoded(value)
-        if isinstance(value, np.generic):
-            return _Encoded({"type": "numpy_scalar", "dtype": str(value.dtype), "value": value.item()})
         if isinstance(value, Enum):
             return _Encoded({"type": "enum", "class": class_path(value), "value": value.value})
+        if isinstance(value, np.generic):
+            if isinstance(value, (np.longdouble, np.clongdouble)):
+                return _Encoded({"type": "numpy_scalar", **_extended_scalar(value)})
+            item = value.item()
+            # Nonfinite fill values need the lossless binary path for strict JSON recipe keys.
+            if value.dtype.kind not in "mM" and (
+                type(item) in (bool, int, str) or (type(item) is float and np.isfinite(item))
+            ):
+                return _Encoded({"type": "numpy_scalar", "dtype": str(value.dtype), "value": item})
+            if value.dtype.hasobject or dtype_has_metadata(value.dtype):
+                raise TypeError("NumPy scalar signatures cannot store objects or dtype metadata.")
+            scalar = _Encoder.array_payload(np.asarray(value), path, inline_bytes)
+            return _merge_encoded({"type": "numpy_scalar", "array": scalar.value}, [scalar])
+        if value is None or isinstance(value, (bool, int, float, str)):
+            return _Encoded(value)
         if isinstance(value, Family):
             return _Encoded({"type": "family", "name": value.name})
         if isinstance(value, units.UnitBase):
@@ -289,7 +347,7 @@ class _Encoder:
             return _Encoder.array_payload(value, path, inline_bytes)
 
         def encode_child(item: Any, child_path: str) -> _Encoded:
-            return _Encoder.encode_value(item, child_path, inline_bytes, output_names=output_names)
+            return _Encoder.encode_value(item, child_path, inline_bytes, output_names=output_names, owner=owner)
 
         if isinstance(value, (tuple, list)):
             items = [encode_child(item, f"{path}[{i}]") for i, item in enumerate(value)]
@@ -306,8 +364,8 @@ class _Encoder:
                 children.extend((ke, ve))
             return _merge_encoded({"type": "dict", "items": pairs}, children)
         if callable(value):
-            return _non_constructible(value, path, "callables cannot be reconstructed from signature")
-        return _non_constructible(value, path, "unsupported value type")
+            return _non_constructible(value, path, "callables cannot be reconstructed from signature", owner)
+        return _non_constructible(value, path, "unsupported value type", owner)
 
 
 def _argument_value(calculator: Any, name: str) -> Any:
@@ -339,9 +397,11 @@ def _encoded_arguments(calculator: Any, path: str, inline_array_bytes: int) -> I
         if not item.init:
             continue
         name = item.name
-        encoded = _Encoder.encode_value(_argument_value(calculator, name), f"{path}.init.{name}", inline_array_bytes)
+        encoded = _Encoder.encode_value(
+            _argument_value(calculator, name), f"{path}.init.{name}", inline_array_bytes, owner=calculator
+        )
         if item.default is not MISSING:
-            default = _Encoder.encode_value(item.default, f"{path}.init.{name}", inline_array_bytes)
+            default = _Encoder.encode_value(item.default, f"{path}.init.{name}", inline_array_bytes, owner=calculator)
             if _canonical_payload(_canonical_identity(encoded.value)) == _canonical_payload(
                 _canonical_identity(default.value)
             ):

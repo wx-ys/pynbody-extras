@@ -417,3 +417,19 @@ def test_first_halo_run_loads_particles_once_and_records_load_failure(env):
     with pytest.raises(OSError, match='offline'):
         ParamSum('mass').run(stored.halos[8])
     assert db.runs[-1].status == 'failed'
+
+
+def test_registered_exact_halo_result_count(env, monkeypatch):
+    db, snap, sim, catalogue = env
+    calc = ParamSum("mass")
+    calc.run(catalogue[5]).save(db)
+    other = db.register_catalogue(snap, catalogue, name="alternate", revision="r1")
+
+    def forbidden(*args):
+        raise AssertionError("loaded particles for a count")
+
+    monkeypatch.setattr(HaloNumberCatalogue, "__getitem__", forbidden)
+    results = other.halos[5].results
+    assert results[calc].value == 3
+    assert len(results) == 1
+    assert "1 result" in repr(results)

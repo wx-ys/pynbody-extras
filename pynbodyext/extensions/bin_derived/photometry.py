@@ -16,6 +16,7 @@ from pynbodyext.calculate.bins._particle_inputs import particle_kernel
 from pynbodyext.calculate.bins.arrays import BinsArray  # noqa: TC001 - query result annotation
 from pynbodyext.calculate.bins.extensions import BinQuery, derived
 from pynbodyext.calculate.bins.science import query_factory
+from pynbodyext.kernels.intervals import stable_rows
 from pynbodyext.kernels.photometry import bands, validate
 from pynbodyext.util._stellar_inputs import band_columns
 
@@ -101,9 +102,7 @@ def _measure(grid: ParticleInputs, params: _Options) -> np.ndarray:
     if len(sim.star) != len(sim):
         raise ValueError("Select stars before measuring photometry.")
     groups = _radial_groups(sim, grid)
-    rows = np.flatnonzero(groups >= 0)
-    order = rows[np.argsort(groups[rows], kind="stable")]
-    count = np.bincount(groups[rows], minlength=grid.nbins)
+    count, order = stable_rows(groups, groups >= 0, grid.nbins)
     starts = np.r_[0, count.cumsum()]
     columns, _ = band_columns(sim, params.fields, params.magnitudes)
     return bands(columns, order, count, starts, magnitudes=params.magnitudes, zero_points=params.zero_points)

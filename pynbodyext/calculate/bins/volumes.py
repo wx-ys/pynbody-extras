@@ -569,6 +569,17 @@ def _sampled_volume(
     return VolumeData.from_arrays({name: data}, edges=xyz, periodic=periodic)
 
 
+def _freeze_grid(plan: VoronoiResample | VoronoiResampleFields) -> None:
+    size, axes = _volume_backend().interpolation.grid_spec(plan.resolution, plan.edges)
+    object.__setattr__(plan, "resolution", size)
+    object.__setattr__(plan, "edges", axes)
+    if plan.bounds is not None:
+        box = lengths_in_kpc(plan.bounds)
+        if plan.method == "dtfe" or box.shape != (2, 3) or np.any(box[0] >= box[1]):
+            raise ValueError("Supply increasing finite bounds only for natural neighbors.")
+        object.__setattr__(plan, "bounds", tuple(tuple(v.tolist()) for v in box))
+
+
 @dataclass(frozen=True)
 class VoronoiResample(Post[VoronoiData, VolumeData], name="voronoi_resample"):
     """Interpolate one Voronoi site field or remap site masses to a Cartesian volume.
@@ -633,14 +644,7 @@ class VoronoiResample(Post[VoronoiData, VolumeData], name="voronoi_resample"):
         for key in (self.output, self.field, self.mass):
             if key is not None and (not isinstance(key, str) or not key.isidentifier()):
                 raise ValueError("Use field identifiers.")
-        size, axes = _volume_backend().interpolation.grid_spec(self.resolution, self.edges)
-        object.__setattr__(self, "resolution", size)
-        object.__setattr__(self, "edges", axes)
-        if self.bounds is not None:
-            box = lengths_in_kpc(self.bounds)
-            if self.method == "dtfe" or box.shape != (2, 3) or np.any(box[0] >= box[1]):
-                raise ValueError("Supply increasing finite bounds only for natural neighbors.")
-            object.__setattr__(self, "bounds", tuple(tuple(v.tolist()) for v in box))
+        _freeze_grid(self)
 
     def _node_type(self) -> type[VolumePlan]:
         return VolumePlan
@@ -729,14 +733,7 @@ class VoronoiResampleFields(Post[VoronoiData, VolumeData], name="voronoi_resampl
         # Keep the requested output order through the key-sorting signature codec.
         object.__setattr__(self, "fields", fields)
         object.__setattr__(self, "masses", masses)
-        size, axes = interpolation.grid_spec(self.resolution, self.edges)
-        object.__setattr__(self, "resolution", size)
-        object.__setattr__(self, "edges", axes)
-        if self.bounds is not None:
-            box = lengths_in_kpc(self.bounds)
-            if self.method == "dtfe" or box.shape != (2, 3) or np.any(box[0] >= box[1]):
-                raise ValueError("Supply increasing finite bounds only for natural neighbors.")
-            object.__setattr__(self, "bounds", tuple(tuple(v.tolist()) for v in box))
+        _freeze_grid(self)
 
     def _node_type(self) -> type[VolumePlan]:
         return VolumePlan

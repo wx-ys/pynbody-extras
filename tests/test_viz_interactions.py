@@ -7,7 +7,7 @@ from typing import get_type_hints
 import matplotlib
 import numpy as np
 import pytest
-from matplotlib.backend_bases import MouseEvent, KeyEvent
+from matplotlib.backend_bases import KeyEvent, MouseEvent
 from test_viz_explore import setup_scene
 
 from pynbodyext import viz
@@ -27,8 +27,9 @@ def axes():
 def test_frame_budget_reduces_next_preview_and_preserves_scientific_results(monkeypatch):
     scene, view = setup_scene((48, 24))
     v = viz.explore(scene, view, preview_size=20, fps=10)
-    from pynbodyext.viz import interactive
     from types import SimpleNamespace
+
+    from pynbodyext.viz import interactive
 
     clock = iter([0, 2, 10, 10.01, 20, 20.02])
     monkeypatch.setattr(interactive, "time", SimpleNamespace(perf_counter=lambda: next(clock)))
@@ -44,6 +45,34 @@ def test_frame_budget_reduces_next_preview_and_preserves_scientific_results(monk
         np.testing.assert_allclose(full.image(key).data, other.image(key).data)
     assert v.preview() is full.image("rho")
     assert v.view.camera.resolution == view.camera.resolution
+
+
+def test_removing_a_stale_link_preserves_a_new_camera_group():
+    scene, request = setup_scene((4, 4))
+    a, b, c = (viz.explore(scene, request) for _ in range(3))
+    first = viz.link(a, b)
+    first.remove(b)
+    second = viz.link(b, c)
+    first.remove(b)
+    b.pan(1, 0)
+    np.testing.assert_array_equal(b.camera.center, c.camera.center)
+    second.disconnect()
+
+
+def test_timedelta_is_not_a_detector_index_or_count():
+    scene, request = setup_scene((4, 4))
+    invalid = np.timedelta64(2, "ns")
+    for key in ("seed", "cells"):
+        with pytest.raises(ValueError, match=key):
+            viz.SpatialIndex([[0, 0, 0]], **{key: invalid})
+    with pytest.raises(ValueError, match="pixel"):
+        viz.ray_profile(scene, request.camera, pixel=(invalid, 0), fields=["rho"])
+
+
+def test_nearest_image_just_below_half_a_period():
+    index = viz.SpatialIndex([[np.nextafter(0.5, 0), 0.25, 0]], boxsize=1)
+    cam = viz.Camera((0, 0, 0), (1, 1, 0), 2, 0.6, 2)
+    assert index.camera(cam).size == 0
 
 
 def test_mouse_drag_double_click_and_camera_group(axes):
@@ -207,6 +236,7 @@ def test_rejected_edits_do_not_change_recipe():
 def test_database_owned_portable_scene(tmp_path):
     from test_database import write_snapshot
     from test_viz_database import plans
+
     from pynbodyext import Database
 
     sim = write_snapshot(tmp_path / "snap")
@@ -283,6 +313,7 @@ def test_explorer_colorbar_and_field_units(axes):
 
 def test_extreme_path_weights_preserve_depth(monkeypatch):
     from types import SimpleNamespace
+
     from pynbodyext.viz.interactive import _navigation
 
     scene, view = setup_scene()

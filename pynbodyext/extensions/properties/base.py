@@ -190,6 +190,8 @@ class VolumeDensity(PropertyBase[SimArray]):
 
     def calculate(self, sim, params=None):
         """Divide the field sum in a spherical shell by its physical volume."""
+        if not 0 <= params.rmin < params.rmax < np.inf:
+            raise ValueError("Shell bounds must be finite and satisfy 0 <= rmin < rmax.")
         selector = Annulus(params.rmin, params.rmax)
 
         param_sum = sim[selector][params.parameter].sum()
@@ -199,7 +201,6 @@ class VolumeDensity(PropertyBase[SimArray]):
         if isinstance(volume, float):
             den.units = sim[params.parameter].units / sim["pos"].units ** 3
         den.sim = sim.ancestor
-        den.in_units(sim[params.parameter].units / sim["pos"].units ** 3)
         return den
 
 
@@ -304,9 +305,10 @@ class RadiusAtSurfaceDensity(PropertyBase[SimArray]):
     Notes
     -----
     Use physical lengths relative to the current centre. The total mode
-    divides enclosed weight by pi r². The shell mode uses the annular
+    divides enclosed weight by pi r². At zero radius a positive central
+    mass gives an infinite right limit. The shell mode uses the annular
     area for a full width eps in position units. Scan 256 radii then bisect
-    the first sign change. A narrow crossing can be missed. Discrete steps
+    the first sign change or take an exact sampled hit. A narrow crossing can be missed. Discrete steps
     may bracket a target without attaining exact equality.
 
     Examples
@@ -338,20 +340,19 @@ class RadiusAtSurfaceDensity(PropertyBase[SimArray]):
 
     @staticmethod
     def _sigma_at_radius(r_val: float, r_sorted: np.ndarray, m_cum: np.ndarray, eps: float, mode: str) -> float:
-        if r_val <= 0:
-            return 0.0
-
         if mode == "total":
             hi = np.searchsorted(r_sorted, r_val, side="right")
             if hi <= 0:
                 return 0.0
             m_inside = m_cum[hi - 1]
             area = np.pi * (r_val**2)
-            return 0.0 if area <= 0 else float(m_inside / area)
+            if area == 0:
+                return float(np.copysign(np.inf, m_inside)) if m_inside else 0.0
+            return float(m_inside / area)
 
         rin = max(r_val - 0.5 * eps, 0.0)
         rout = r_val + 0.5 * eps
-        if rout <= 0:
+        if r_val <= 0 or rout <= 0:
             return 0.0
 
         lo = np.searchsorted(r_sorted, rin, side="left")
@@ -387,32 +388,32 @@ class RadiusAtSurfaceDensity(PropertyBase[SimArray]):
 
         target = self._target_value(sim, params)
 
-        sample_grid = np.linspace(max(r_min, params.eps), r_max, 256)
+        start = r_min if params.mode == "total" else max(r_min, params.eps)
+        sample_grid = np.linspace(start, r_max, 256)
         sigma_grid = np.array(
             [self._sigma_at_radius(r, r_sorted, m_cum, params.eps, params.mode) for r in sample_grid], dtype=float
         )
 
-        diff = sigma_grid - target
-        sign_changes = np.where(np.signbit(diff[:-1]) != np.signbit(diff[1:]))[0]
-        if len(sign_changes) == 0:
+        below = sigma_grid < target
+        candidates = np.flatnonzero((sigma_grid == target) | np.r_[False, below[:-1] != below[1:]])
+        if not candidates.size:
             raise ValueError("Could not bracket target surface density")
-
-        left = float(sample_grid[sign_changes[0]])
-        right = float(sample_grid[sign_changes[0] + 1])
-
-        for _ in range(80):
-            mid = 0.5 * (left + right)
-            sigma_mid = self._sigma_at_radius(mid, r_sorted, m_cum, params.eps, params.mode)
-            if abs(sigma_mid - target) < 1e-10:
-                left = right = mid
+        index = candidates[0]
+        right = float(sample_grid[index])
+        left = right if sigma_grid[index] == target else float(sample_grid[index - 1])
+        while left < right:
+            mid = left + 0.5 * (right - left)
+            if mid in (left, right):
                 break
-            sigma_left = self._sigma_at_radius(left, r_sorted, m_cum, params.eps, params.mode)
-            if (sigma_left - target) * (sigma_mid - target) <= 0:
+            sigma_mid = self._sigma_at_radius(mid, r_sorted, m_cum, params.eps, params.mode)
+            if sigma_mid == target:
+                left = right = mid
+            elif (sigma_mid < target) == below[index]:
                 right = mid
             else:
                 left = mid
 
-        radius = SimArray(0.5 * (left + right))
+        radius = SimArray(left + 0.5 * (right - left))
         radius.units = pos_units
         radius.sim = sim.ancestor
         return radius

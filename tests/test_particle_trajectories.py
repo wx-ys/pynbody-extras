@@ -176,9 +176,12 @@ def test_detached_branch_preserves_receipts_and_gap_reasons(tmp_path):
 
 
 @pytest.mark.parametrize("bad", [[True], [1.0], [[1]], np.ma.array([1], mask=[True])])
-def test_no_lossy_ids_or_duplicate_reference(bad):
+def test_no_lossy_ids(bad):
     with pytest.raises(ValueError, match="integer"):
         ParticleSample(bad)
+
+
+def test_duplicate_reference_id():
     with pytest.raises(ValueError, match="unique"):
         ParticleSample([7])(snapshot(1, ids=(7, 7)).gas)
 
@@ -224,3 +227,17 @@ def test_gadget_particle_sample_preserves_indexed_family_order(subfind):
     np.testing.assert_allclose(data["position"], np.asarray(gas["pos"].in_units("kpc"))[rows], rtol=1e-6)
     np.testing.assert_allclose(data["velocity"], np.asarray(gas["vel"].in_units("km s^-1"))[rows], rtol=1e-6)
     np.testing.assert_allclose(data["fields"]["mass"], np.asarray(gas["mass"].in_units("Msol"))[rows], rtol=1e-6)
+
+
+def test_recycling_is_invariant_at_aperture_boundary():
+    tracks = history([0, 10, 0])
+    (event,) = tracks.recycling_events(10)
+    tracks.position.convert_units("pc")
+    assert tracks.recycling_events(10) == (event,)
+
+
+def test_masked_presence_cannot_create_a_crossing():
+    frame = ParticleSample([7])(snapshot(1).gas)
+    frame["present"] = np.ma.array([True], mask=True)
+    with pytest.raises(ValueError, match="presence"):
+        particle_trajectories({1: frame})

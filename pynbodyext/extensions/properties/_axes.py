@@ -15,6 +15,6 @@ def stellar_axis(name: str, values: Any) -> BinAxis:
     return BinAxis(name, name, edges[:-1], edges[1:], include_rightmost=True)
 
 
-def _same_frame(bins: Any) -> None:
+def _same_frame(bins: Any, measurement: str = "the measurement", argument: str = "bins") -> None:
     if isinstance(bins, CalculatorBase) and bins.scope.transforms:
-        raise ValueError("Apply transforms to the measurement or its Pipeline, not the input axis or curve.")
+        raise ValueError(f"Apply transforms to {measurement} or its Pipeline instead of {argument}.")

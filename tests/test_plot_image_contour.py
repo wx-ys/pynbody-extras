@@ -14,17 +14,11 @@ from matplotlib.contour import ContourSet  # noqa: E402
 from pynbodyext.plot.image import ImageData, add_colorbar  # noqa: E402
 
 
-def blob(shape: tuple[int, int] = (30, 30), **kwargs: object) -> ImageData:
+def blob() -> ImageData:
     """A signed bump, so contours have both positive and negative levels."""
-    rows, cols = np.indices(shape, dtype=float)
+    rows, cols = np.indices((30, 30), dtype=float)
     data = 10.0 * np.exp(-(((cols - 15.0) / 5.0) ** 2 + ((rows - 15.0) / 5.0) ** 2)) - 3.0
-    defaults: dict[str, object] = {
-        "extent": (0.0, float(shape[1]), 0.0, float(shape[0])),
-        "label": "vz.mean",
-        "units": "km/s",
-    }
-    defaults.update(kwargs)
-    return ImageData(data, **defaults)
+    return ImageData(data, extent=(0, 30, 0, 30), label="vz.mean", units="km/s")
 
 
 def test_contour_draws_the_requested_levels() -> None:

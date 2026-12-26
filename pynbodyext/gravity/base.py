@@ -123,24 +123,8 @@ def _build_tree(
     softening: NDArray[np.float64] | None,
     options: TreeOptions,
 ) -> _Octree:
-    """Build an Octree for the given particle positions and masses.
-
-    Parameters
-    ----------
-    positions : ndarray of shape (N, 3), float64
-        Particle positions in simulation units.
-    masses : ndarray of shape (N,), float64
-        Particle masses in simulation units.
-    options : TreeOptions
-        Options for the tree construction.
-
-    Returns
-    -------
-    tree : _Octree
-        The constructed Octree.
-    """
-    tree = _Octree(positions, masses, options.leaf_capacity, options.multipole_order, softening, options.kernel.value)
-    return tree
+    """Construct an owning tree for the current sources and kernel."""
+    return _Octree(positions, masses, options.leaf_capacity, options.multipole_order, softening, options.kernel.value)
 
 
 class Gravity:

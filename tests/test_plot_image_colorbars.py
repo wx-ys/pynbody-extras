@@ -74,12 +74,13 @@ def test_add_colorbar_supports_every_side(loc: str) -> None:
         plt.close(fig)
 
 
-def test_add_colorbar_accepts_an_image_that_was_drawn() -> None:
+@pytest.mark.parametrize("limits", [{}, {"vmin": -200.0, "vmax": 200.0}])
+def test_add_colorbar_accepts_an_image_that_was_drawn(limits) -> None:
     """The complaint that started this: adaptive maps could not get a colour bar."""
     source = image(label="vz.mean", units="km/s")
     fig, ax = plt.subplots()
     try:
-        artist = source.display.imshow(ax=ax, vmin=-200.0, vmax=200.0)
+        artist = source.display.imshow(ax=ax, **limits)
 
         bar = source.display.add_colorbar(ax=ax)
 

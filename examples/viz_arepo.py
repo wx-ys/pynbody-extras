@@ -15,12 +15,20 @@ from matplotlib.ticker import LogLocator, MaxNLocator, StrMethodFormatter
 from pynbody.array import SimArray
 
 from pynbodyext import viz
+from pynbodyext.util.arrays import lengths_in_kpc, scalar_in_units
 from pynbodyext.plot.image.cmaps import ColorScheme
 from pynbodyext.properties import inspect_arepo, iter_arepo_particles
 
 
 def observe(snapshot, *, center, width=22, resolution=401, bulk=(0, 0, 0), normal=(0, 0, 1), north=None, tiles=None):
     """Read gas generators around the camera and retain the measured maps for reuse."""
+    center = lengths_in_kpc(center)
+    width = scalar_in_units(width, "kpc", "width")
+    if isinstance(bulk, SimArray):
+        bulk = bulk.in_units("km s^-1")
+    bulk = np.array([scalar_in_units(value, "km s^-1", "bulk") for value in bulk])
+    if bulk.shape != (3,):
+        raise ValueError("Supply a three-component bulk velocity.")
     camera = viz.Camera((0, 0, 0), normal, width, width, resolution, north=north)
     fields = ("Coordinates", "Density", "Velocities")
     info = inspect_arepo(snapshot, fields=fields)

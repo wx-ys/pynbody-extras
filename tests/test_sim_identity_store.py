@@ -10,9 +10,10 @@ import sys
 import numpy as np
 import pynbody
 import pytest
+from store_helpers import version_store as version_store
 
 from pynbodyext.calculate import SampleTable
-from pynbodyext.calculate.store import InMemoryResultStore, RecordRef, ResultRecord
+from pynbodyext.calculate.store import RecordRef, ResultRecord
 from pynbodyext.properties import ParamSum
 
 
@@ -27,21 +28,6 @@ def snapshot(value):
     sim = pynbody.new(1)
     sim["mass"] = [float(value)]
     return sim
-
-
-@pytest.fixture(params=["memory", "sqlite"])
-def store(request, tmp_path):
-    if request.param == "memory":
-        yield InMemoryResultStore()
-    else:
-        pytest.importorskip("sqlalchemy")
-        from pynbodyext.sql import SQLAlchemyResultStore
-
-        adapter = SQLAlchemyResultStore(f"sqlite:///{tmp_path / 'typed.sqlite'}")
-        try:
-            yield adapter
-        finally:
-            adapter.engine.dispose()
 
 
 def test_refs_distinguish_identity_types():

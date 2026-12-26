@@ -204,10 +204,6 @@ def repr_style(style: str) -> Iterator[str]:
         _STYLE_OVERRIDE.reset(token)
 
 
-def _style() -> str:
-    return get_repr_style()
-
-
 # ---------------------------------------------------------------------------
 # Small text helpers
 # ---------------------------------------------------------------------------
@@ -1105,8 +1101,8 @@ class TextReport(str):
         obj.report_title = title
         return obj
 
-    def __repr__(self) -> str:
-        return str.__repr__(self)
+    def __reduce__(self) -> tuple[Any, tuple[str, str]]:
+        return type(self), (self.report_title, str(self))
 
     def _repr_card(self) -> Card:
         return Card(self.report_title, blocks=[Pre(str(self))])
@@ -1159,6 +1155,7 @@ def format_time(value: float | None) -> str:
         return f"{value * 1e3:.2f} ms"
     if value < 60:
         return f"{value:.3f} s"
+    value = round(value)
     if value < 3600:
         return f"{value // 60:.0f}m {value % 60:.0f}s"
     return f"{value // 3600:.0f}h {(value % 3600) // 60:.0f}m {value % 60:.0f}s"

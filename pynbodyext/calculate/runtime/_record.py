@@ -1,14 +1,7 @@
 """Value and record-policy helpers for the evaluation engine.
 
 These helpers decide what a :class:`ResultNode` should retain (raw / public
-value, value summary) and whether a value is small enough to cache.  They are
-pure functions of their inputs, so they were extracted from
-:class:`~pynbodyext.calculate.runtime.engine.EvalEngine` to keep the engine
-module focused on orchestration.
-
-``EvalEngine`` keeps a thin :meth:`~EvalEngine.summarize_value` wrapper because
-that method is reached externally via ``ctx.engine.summarize_value`` (see
-``nodes/filters.py``).  It delegates here.
+value, value summary) and whether a value is small enough to cache.
 """
 
 from __future__ import annotations
@@ -16,9 +9,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
-from pynbody.array import SimArray
 
-from pynbodyext.calculate.result.enums import CachePolicy, RecordPolicy
+from pynbodyext.calculate.result.enums import CachePolicy, EffectPolicy, RecordPolicy
 from pynbodyext.calculate.result.result import ValueSummary
 from pynbodyext.calculate.runtime.input import FilterResult
 
@@ -43,7 +35,7 @@ class ValueRecorder:
             return False
         if policy == CachePolicy.FULL:
             return True
-        if getattr(node, "effect", None) is not None and str(node.effect) == "mutating":
+        if node.effect == EffectPolicy.MUTATING:
             return False
         size = ValueRecorder.estimate_cache_bytes(public_value)
         if isinstance(raw_value, FilterResult):
@@ -136,10 +128,6 @@ class ValueRecorder:
                 node_result.record.value = public_value
                 node_result.record.stored_value = True
 
-        elif policy == RecordPolicy.NONE:
-            node_result.record.raw_value = None
-            node_result.record.value = None
-
     @staticmethod
     def summarize_value(value: Any) -> ValueSummary | None:
         """Create a compact summary used in reports and result nodes."""
@@ -171,8 +159,6 @@ class ValueRecorder:
             preview = repr(value)
         elif isinstance(value, np.ndarray):
             preview = f"ndarray(shape={value.shape}, dtype={value.dtype})"
-        elif isinstance(value, SimArray):
-            preview = f"SimArray(shape={value.shape}, units={units})"
         else:
             preview = value.__class__.__name__
 

@@ -167,8 +167,8 @@ def box_smooth(
 
 _PAD_MODES: dict[str, Literal["edge", "reflect", "symmetric", "constant"]] = {
     "nearest": "edge",
-    "reflect": "reflect",
-    "mirror": "symmetric",
+    "reflect": "symmetric",
+    "mirror": "reflect",
     "constant": "constant",
 }
 
@@ -176,7 +176,7 @@ _PAD_MODES: dict[str, Literal["edge", "reflect", "symmetric", "constant"]] = {
 _MEDIAN_BATCH_ELEMENTS = 1_000_000
 
 
-def _constant_window_medians(windows: np.ndarray) -> np.ndarray:
+def _window_medians(windows: np.ndarray) -> np.ndarray:
     """Reduce windows without an image-sized stack of temporary neighbourhoods."""
     height, width, kernel_y, kernel_x = windows.shape
     batch_width = max(1, _MEDIAN_BATCH_ELEMENTS // (kernel_y * kernel_x))
@@ -229,8 +229,8 @@ def median_filter(
     -----
     Useful for removing cosmic-ray-like hot pixels before smoothing.  The
     NaN-aware path pads the image and takes a median over every sliding window.
-    Constant mode processes these windows in bounded batches; other NaN-aware
-    modes can be memory-hungry. Keep kernels small to limit the work per pixel.
+    Windows are processed in bounded batches. Keep kernels small to limit
+    the work per pixel.
 
     The median is a nonlinear order statistic. A compact source smaller than half
     the window can disappear completely. Avoid interpreting the result as flux
@@ -251,35 +251,31 @@ def median_filter(
     kernel = as_pair(size, name="size")
     kernel_y, kernel_x = (kernel, kernel) if isinstance(kernel, int) else kernel
     if array.size == 0 or (valid.all() and mode != "constant"):
-        return ndimage.median_filter(array, size=kernel, mode="nearest" if mode == "mirror" else mode)
+        return ndimage.median_filter(array, size=kernel, mode=mode)
     if mode not in _PAD_MODES:
         raise ValueError(f"mode must be one of {', '.join(sorted(_PAD_MODES))}, got {mode!r}.")
     filled = np.where(valid, array, np.nan)
     pad_y, pad_x = kernel_y // 2, kernel_x // 2
+    padding = ((pad_y, kernel_y - pad_y - 1), (pad_x, kernel_x - pad_x - 1))
     if mode == "constant":
-        # Keep origin=0 alignment and the input shape for odd and even windows.
-        padding = ((pad_y, kernel_y - pad_y - 1), (pad_x, kernel_x - pad_x - 1))
         padded = np.pad(filled, padding, mode="constant", constant_values=np.nan)
     else:
-        padded = np.pad(filled, ((pad_y, pad_y), (pad_x, pad_x)), mode=_PAD_MODES[mode])
+        padded = np.pad(filled, padding, mode=_PAD_MODES[mode])
     windows = np.lib.stride_tricks.sliding_window_view(padded, (kernel_y, kernel_x))
-    if mode == "constant":
-        medians = _constant_window_medians(windows)
-    else:
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", RuntimeWarning)  # all-NaN windows are expected at the edges
-            medians = np.nanmedian(windows, axis=(-1, -2))
+    medians = _window_medians(windows)
     return np.where(valid, medians, np.nan)
 
 
 def _hist_stretch(unit: np.ndarray) -> np.ndarray:
     """Rank-based (histogram equalisation) stretch of values already in [0, 1]."""
-    flat = unit.ravel()
-    if flat.size < 2:
-        return np.zeros_like(unit)
-    ranks = np.empty(flat.size, dtype=float)
-    ranks[np.argsort(flat, kind="stable")] = np.arange(flat.size, dtype=float)
-    return (ranks / (flat.size - 1)).reshape(unit.shape)
+    finite = np.isfinite(unit)
+    result = np.full_like(unit, np.nan)
+    values = unit[finite]
+    if values.size:
+        # Empirical CDF with the lowest plateau mapped to zero.
+        _, inverse, counts = np.unique(values, return_inverse=True, return_counts=True)
+        result[finite] = (np.cumsum(counts)[inverse] - counts[0]) / max(1, values.size - counts[0])
+    return result
 
 
 def _apply_stretch(unit: np.ndarray, stretch: str, asinh_a: float) -> np.ndarray:
@@ -345,6 +341,8 @@ def stretch_functions(
         gain = _LOG_GAIN
         denominator = np.log1p(gain)
         return (lambda unit: np.log1p(gain * unit) / denominator, lambda value: np.expm1(value * denominator) / gain)
+    if not np.isfinite(asinh_a) or asinh_a <= 0:
+        raise ValueError("asinh_a must be finite and positive.")
     scale = np.arcsinh(asinh_a)
     return (
         lambda unit: 0.5 * (1.0 + np.arcsinh(asinh_a * (2.0 * unit - 1.0)) / scale),
@@ -411,7 +409,7 @@ def normalize(
     vmin, vmax = value_limits(array, vmin=vmin, vmax=vmax, percentiles=percentiles)
     if vmax == vmin:
         return np.where(finite, 0.0, np.nan)
-    unit = np.clip(array, vmin, vmax)
+    unit = np.clip(np.where(finite, array, np.nan), vmin, vmax)
     if not np.isfinite(vmax - vmin):
         unit *= 0.5
         vmin, vmax = 0.5 * vmin, 0.5 * vmax
@@ -470,8 +468,8 @@ def downsample(data: ArrayLike, factor: int | tuple[int, int] = 2, *, func: str 
     if func not in _REDUCERS:
         raise ValueError(f"Unknown func {func!r}; choose from {', '.join(sorted(_REDUCERS))}.")
     array = as_2d(data)
-    pair = as_pair(factor, name="factor")
-    factor_y, factor_x = (pair, pair) if isinstance(pair, int) else pair
+    array = np.where(np.isfinite(array), array, np.nan)
+    factor_y, factor_x = _factor_pair(factor)
     if factor_y < 1 or factor_x < 1:
         raise ValueError(f"factor must be positive, got {factor!r}.")
     if array.shape[0] % factor_y or array.shape[1] % factor_x:

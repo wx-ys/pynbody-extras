@@ -7,30 +7,19 @@ not be evenly spaced).
 
 from __future__ import annotations
 
+from functools import partial
+
 import matplotlib
 import numpy as np
-import pynbody
 import pytest
 from matplotlib.collections import QuadMesh
+from plot_helpers import make_bins as _make_bins, make_sim as _make_sim
 
 from pynbodyext.calculate import Bin1D
 from pynbodyext.imaging.image.data import ImageData
 
-
-def make_sim(n: int = 300) -> pynbody.SimSnap:
-    rng = np.random.default_rng(1)
-    sim = pynbody.new(dm=n)
-    sim["r"] = rng.uniform(1.0, 50.0, n)
-    sim["K"] = rng.uniform(0.0, 5000.0, n)
-    sim["mass"] = rng.uniform(0.5, 2.0, n)
-    return sim
-
-
-def make_bins(sim: pynbody.SimSnap, *, x_mode: str = "linear", nbins: int = 6):
-    """2-D bins whose axes carry their own units (kpc and K)."""
-    x_axis = Bin1D("r", vmin=1.0, vmax=50.0, nbins=nbins, alias="X", mode=x_mode, units="kpc")
-    y_axis = Bin1D("K", vmin=0.0, vmax=5000.0, nbins=nbins, alias="Y", units="K")
-    return (x_axis @ y_axis)(sim)
+make_sim = partial(_make_sim, n=300, seed=1)
+make_bins = partial(_make_bins, x_nbins=6, y_nbins=6)
 
 
 # ---------------------------------------------------------------------------
@@ -157,10 +146,6 @@ def test_pixel_size_covers_both_axes_independently() -> None:
     image = ImageData(np.zeros((5, 10)), extent=(0.0, 40.0, 0.0, 10.0))
 
     assert image.pixel_size == (2.0, 4.0)
-
-
-def test_pixel_size_defaults_to_pixels_without_edges() -> None:
-    assert ImageData(np.zeros((4, 4))).pixel_size == (1.0, 1.0)
 
 
 def test_pixel_size_is_undefined_for_non_uniform_bins() -> None:

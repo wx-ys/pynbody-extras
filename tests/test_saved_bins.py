@@ -126,7 +126,7 @@ def test_study_copy_detaches_live_grid_in_nested_outputs():
     assert fresh["mass.sum"].bins is fresh
 
 
-def test_saved_derived_vector_and_gapped_bins():
+def test_saved_derived_vector_and_gapped_bins(extension_registry):
     @Bin1D.derived("multi_index_for_archive", overwrite=True)
     def multi_index(model):
         return np.column_stack(np.unravel_index(np.arange(model.nbins), model.shape_bins))
@@ -169,8 +169,6 @@ from pynbodyext.calculate.bins.archive import SavedBins
 
 
 def test_pinned_record_summary_needs_no_arrays_or_constructors(monkeypatch):
-    import sqlite3
-
     from pynbodyext.calculate.store.base import ResultRecord
 
     axis = Bin1D("r", edges=[0, 2, 4]).with_active("mass.sum")
@@ -180,8 +178,7 @@ def test_pinned_record_summary_needs_no_arrays_or_constructors(monkeypatch):
     record = ResultRecord.from_result(
         result, sim_signature=("sim", 42), calculator_signature=calc.to_signature(), codec=codec
     )
-    with sqlite3.connect(":memory:") as connection:
-        (text,) = connection.execute("SELECT ?", (record.to_json(),)).fetchone()
+    text = record.to_json()
     stored = ResultRecord.from_json(text)
     assert stored.ref == record.ref
     assert text.count('"bins_v1"') == 1

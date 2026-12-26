@@ -220,7 +220,6 @@ def test_a21_foreign_live_handles_cannot_select_values(table_env):
     db, obj = table_env
     calc = ParamSum("mass")
     table = db.study(objects=[obj], calculations={"mass": calc}).run()
-    from test_database import write_snapshot
 
     sim = write_snapshot(db.path.parent / "same" / "snap")
     with pe.Database(db.path.with_name("foreign.sqlite")) as foreign:

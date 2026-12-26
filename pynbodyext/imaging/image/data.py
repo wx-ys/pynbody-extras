@@ -21,12 +21,8 @@ How it is put together:
   :class:`~pynbodyext.imaging.image.adaptive.AdaptiveOps` — reached through
   ``image.process`` (``.smooth.gaussian(fwhm=2)``, ``.psf.convolve(...)``,
   ``.noise.poisson(...)``, ``.compose(other)``, ``.adaptive.bin(signal)``).
-- Every view derives from :class:`~pynbodyext.imaging.image.ops.ImageOps`, which
-  hands it the image's geometry, :meth:`~pynbodyext.imaging.image.ops.ImageOps.derive`
-  (return a new image with the operation recorded) and the pixel-size helper.  A
-  new family is therefore a new module plus a registration —
-  ``ImageData.register_ops("tessellation", TessellationOps)`` — with no change to
-  this class and no base-class list to edit.
+- See :mod:`~pynbodyext.imaging.image.ops` for the view hierarchy and
+  registration of new image capabilities.
 - Everyday display operations are grouped under ``image.display``
   (``normalize``, ``to_rgba``, ``draw``, ``imshow``, ``pcolormesh``,
   ``add_colorbar``), so no operation has two spellings.
@@ -59,7 +55,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
-from pynbodyext.imaging import _display
+from pynbodyext.imaging import _display  # noqa: TC001 - register the display family at runtime
 from pynbodyext.imaging.registration import factor
 from pynbodyext.util._type import ImageWidth  # noqa: TC001 - public annotations
 from pynbodyext.util.arrays import (
@@ -299,10 +295,6 @@ class ImageData:
         """Expose the raw values, so ``np.asarray(image)`` does the obvious thing."""
         return np.array(self.data, dtype=dtype, copy=copy)
 
-    # ------------------------------------------------------------------
-    # derivation
-    # ------------------------------------------------------------------
-
     @classmethod
     def register_ops(
         cls, name: str, view: type[ImageOps] | None = None, *, overwrite: bool = False
@@ -362,12 +354,12 @@ class ImageData:
     @property
     def process(self) -> ProcessOps:
         """Everything that changes the values: ``image.process.smooth.gaussian(…)``."""
-        return ProcessOps(self)
+        return cast("ProcessOps", OPERATIONS["process"](self))
 
     @property
     def display(self) -> _display.DisplayOps:
         """Display family: ``image.display.imshow(...)``, ``.contour(...)``, ``.to_rgba(...)``."""
-        return _display.DisplayOps(self)
+        return cast("_display.DisplayOps", OPERATIONS["display"](self))
 
     # ------------------------------------------------------------------
     # derivation
@@ -484,7 +476,7 @@ class ImageData:
         Examples
         --------
         >>> image = ImageData.from_bins(bins2d, "mass.sum")  # doctest: +SKIP
-        >>> image.draw()  # doctest: +SKIP
+        >>> image.display.draw()  # doctest: +SKIP
         """
         ndim = getattr(bins, "ndim", None)
         if ndim != 2:
@@ -516,7 +508,7 @@ class ImageData:
         The array is laid out ``(x, y)``, like every binned result, and is
         transposed into the image convention of rows ``= y``, columns ``= x``; its
         bin edges, per-axis units and axis names come along.  This is what makes
-        ``velocity.adaptive.bin(bins.s["count"])`` mean what it looks like, with no
+        ``velocity.process.adaptive.bin(bins.s["count"])`` mean what it looks like, with no
         ``.T`` for the caller to remember.
 
         Parameters

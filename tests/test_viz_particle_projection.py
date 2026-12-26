@@ -2,6 +2,7 @@
 
 import numpy as np
 import pytest
+from native_helpers import webgpu_device as webgpu_device
 from pynbody.array import SimArray
 
 from pynbodyext import viz
@@ -145,17 +146,6 @@ def test_device_failure_restarts_in_numpy(monkeypatch, h):
     with pytest.warns(RuntimeWarning, match="device unavailable"):
         recovered = _project(cam, xyz, rgb, h, backend="auto")
     np.testing.assert_array_equal(recovered, _project(cam, xyz, rgb, h))
-
-
-@pytest.fixture(scope="module")
-def device():
-    pytest.importorskip("wgpu")
-    from wgpu.utils import get_default_device
-
-    try:
-        return get_default_device()
-    except RuntimeError as exc:
-        pytest.skip(f"No WebGPU adapter: {exc}")
 
 
 @pytest.mark.parametrize("smooth,coarse", [(False, False), (True, False), (True, True)])

@@ -301,7 +301,10 @@ def _parameter(value: Any) -> Any:
     if isinstance(value, np.ndarray):
         return _parameter(value.tolist())
     if isinstance(value, np.generic):
-        return _parameter(value.item())
+        item = value.item()
+        if isinstance(item, np.generic):
+            raise TypeError(f"unsupported resolved parameter dtype {value.dtype}")
+        return _parameter(item)
     if isinstance(value, (Family, units.UnitBase)):
         return str(value)
     if isinstance(value, (list, tuple)):

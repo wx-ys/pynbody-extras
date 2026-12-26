@@ -20,8 +20,9 @@ def dense(index, points, bounds):
     assert (values > 0).all()
     result = csr_matrix((values, ids, offsets), shape=(len(points), len(index.sites)))
     assert result.has_canonical_format
-    np.testing.assert_allclose(result.toarray().sum(axis=1), 1, atol=1e-14, rtol=0)
-    return result.toarray()
+    matrix = result.toarray()
+    np.testing.assert_allclose(matrix.sum(axis=1), 1, atol=1e-14, rtol=0)
+    return matrix
 
 
 def reference(index, points, bounds):

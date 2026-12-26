@@ -88,10 +88,11 @@ def test_invalid_values_and_missing_mask():
     g["compton_y"] = SimArray([[np.nan], [1.0]], "1")
     with pytest.raises(ValueError):
         gas_aperture(g, 10)
-    assert gas_aperture(g, 10, mask=np.array([[False], [True]]))["covered_area"] == 6
+    observed = np.array([[False], [True]])
+    assert gas_aperture(g, 10, mask=observed)["covered_area"] == 6
     g["pixel_area"][0] = 55
-    with pytest.raises(ValueError):
-        gas_aperture(g, 10)
+    with pytest.raises(ValueError, match="pixel_area"):
+        gas_aperture(g, 10, mask=observed)
 
 
 def test_projection_and_postprocessing_replay():

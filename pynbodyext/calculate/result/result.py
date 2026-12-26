@@ -4,8 +4,6 @@ Every calculator run returns a :class:`Result`. A result stores the public root
 value together with node-level execution records, named outputs, summaries,
 reports, and raw diagnostics.
 
-Most users interact with this module after execution has finished.
-
 What A Result Contains
 ----------------------
 A :class:`Result` exposes several layers of output:
@@ -47,15 +45,6 @@ Use ``result.diagnostics`` for raw machine-friendly event streams, such as:
 - cache events
 - emitted logs
 - observed pynbody field access events
-
-When To Read This Module Directly
----------------------------------
-This module matters most when you are:
-
-- debugging a new calculator class
-- inspecting why a node recomputed or reused cache
-- analyzing partial failures in pipelines
-- building custom notebook or reporting helpers on top of run outputs
 
 Notes
 -----

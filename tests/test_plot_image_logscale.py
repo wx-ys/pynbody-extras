@@ -22,18 +22,12 @@ from pynbodyext.plot.image import ImageData  # noqa: E402
 from pynbodyext.plot.image.display import add_colorbar  # noqa: E402
 
 
-def density(shape: tuple[int, int] = (40, 40), **kwargs: object) -> ImageData:
+def density() -> ImageData:
     """A centrally concentrated, decades-spanning map (a density, in effect)."""
-    rows, cols = np.indices(shape, dtype=float)
-    radius = np.hypot(cols - shape[1] / 2, rows - shape[0] / 2) / (shape[0] / 4.0)
+    rows, cols = np.indices((40, 40), dtype=float)
+    radius = np.hypot(cols - 20, rows - 20) / 10
     data = 1e2 * np.exp(-(radius**2)) + 1e-4
-    defaults: dict[str, object] = {
-        "extent": (0.0, float(shape[1]), 0.0, float(shape[0])),
-        "label": "mass.density",
-        "units": "Msol kpc**-2",
-    }
-    defaults.update(kwargs)
-    return ImageData(data, **defaults)
+    return ImageData(data, extent=(0, 40, 0, 40), label="mass.density", units="Msol kpc**-2")
 
 
 # ---------------------------------------------------------------------------
@@ -307,7 +301,6 @@ def test_to_rgba_and_map_style_accept_a_string_norm() -> None:
 
 def test_draw_and_pcolormesh_support_log_too() -> None:
     source = density()
-    uneven = source.with_data(source.data)
     fig, ax = plt.subplots()
     try:
         assert isinstance(source.display.draw(ax=ax, log=True).norm, LogNorm)
@@ -317,7 +310,6 @@ def test_draw_and_pcolormesh_support_log_too() -> None:
             ).display.pcolormesh(ax=ax, log=True).norm,
             LogNorm,
         )
-        assert uneven.shape == source.shape
     finally:
         plt.close(fig)
 

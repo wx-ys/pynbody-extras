@@ -5,6 +5,7 @@ from math import fsum
 import numpy as np
 import pytest
 from native_helpers import require_native
+from test_viz_interpolation_weights import csr
 
 from pynbodyext.imaging.volume import _interpolation_weights as weights, transfer
 
@@ -20,10 +21,6 @@ def kernels(request, monkeypatch):
         assert callable(_native.viz_sample_weights_many)
         assert callable(_native.viz_accumulate_support)
     return weights
-
-
-def csr(offsets, ids, coeff):
-    return np.array(offsets, dtype=np.intp), np.array(ids, dtype=np.intp), np.array(coeff, dtype=float)
 
 
 def test_independent_fields_invalid_samples_and_rounded_unity(kernels):

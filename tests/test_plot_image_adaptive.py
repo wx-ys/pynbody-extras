@@ -140,8 +140,7 @@ def test_adaptive_bin_map_keeps_low_signal_pixels_out() -> None:
     result = adaptive_bin_map(value, signal, target_nbins=8, min_signal=threshold, verbose=0)
 
     faint = signal < threshold
-    assert result.mask[~faint].all() or not result.mask[~faint].all()  # bright pixels may still be split
-    assert not result.mask[faint].any()
+    np.testing.assert_array_equal(result.mask, ~faint)
     assert np.isnan(result.value[faint]).all()
 
 

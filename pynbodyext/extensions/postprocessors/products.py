@@ -79,7 +79,9 @@ def power_spectrum(
     if not np.isfinite(data).all():
         raise ValueError("Power spectra require finite data.")
     if subtract_mean:
-        data = data - data.mean()
+        # A large DC offset can hide a representable difference from the mean.
+        data = data - data.flat[0]
+        data -= data.mean()
     fft = np.fft.rfftn(data, norm="forward")
     freq = [2 * np.pi * np.fft.fftfreq(n, d=step) for n, step in zip(grid.shape, steps, strict=True)]
     freq[-1] = 2 * np.pi * np.fft.rfftfreq(grid.shape[-1], d=steps[-1])

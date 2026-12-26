@@ -12,6 +12,7 @@ from __future__ import annotations
 import numpy as np
 import pynbody
 import pytest
+from calculate_helpers import PersistentMemoryStore as _PersistentMemoryStore
 
 from pynbodyext.calculate import LambdaProperty, Param, PropertyBase, snapshot_identity
 from pynbodyext.calculate.runtime.sim_identity import id_based_sim_identity, is_stable_sim_identity
@@ -38,15 +39,18 @@ class CountedMass(PropertyBase[float]):
         return float(sim["mass"].sum()) * self.scale
 
 
-class _PersistentMemoryStore(InMemoryResultStore):
-    persistent = True
-
-
 @pytest.fixture(autouse=True)
 def _reset_calls():
     CALLS.clear()
     yield
     CALLS.clear()
+
+
+@pytest.fixture
+def sim():
+    sim = pynbody.new(4)
+    sim["mass"] = np.arange(4.0)
+    return sim
 
 
 def file_sim(path, n: int = 6):
@@ -65,7 +69,10 @@ def file_sim(path, n: int = 6):
 
 def test_the_default_identity_is_session_only() -> None:
     sim = pynbody.new(3)
-    assert id_based_sim_identity(sim) == ("session", id(sim))
+    key = id_based_sim_identity(sim)
+    assert key[0] == "session"
+    assert key == id_based_sim_identity(sim)
+    assert key != id_based_sim_identity(pynbody.new(3))
     assert not is_stable_sim_identity(id_based_sim_identity(sim))
 
 
@@ -112,10 +119,8 @@ def test_a_transformed_snapshot_is_session_only_until_reverted(tmp_path) -> None
 # ---------------------------------------------------------------------------
 
 
-def test_a_second_run_reads_the_stored_result_instead_of_computing() -> None:
+def test_a_second_run_reads_the_stored_result_instead_of_computing(sim) -> None:
     store = InMemoryResultStore()
-    sim = pynbody.new(4)
-    sim["mass"] = np.arange(4.0)
     calc = CountedMass()
 
     first = calc.run(sim, store=store)
@@ -128,10 +133,8 @@ def test_a_second_run_reads_the_stored_result_instead_of_computing() -> None:
     assert second.calculator is calc  # the live node, not one rebuilt from text
 
 
-def test_reuse_false_recomputes_and_replaces() -> None:
+def test_reuse_false_recomputes_and_replaces(sim) -> None:
     store = InMemoryResultStore()
-    sim = pynbody.new(4)
-    sim["mass"] = np.arange(4.0)
     calc = CountedMass()
 
     calc.run(sim, store=store)
@@ -143,10 +146,8 @@ def test_reuse_false_recomputes_and_replaces() -> None:
     assert CALLS == ["computed", "computed"]
 
 
-def test_the_call_form_reuses_too() -> None:
+def test_the_call_form_reuses_too(sim) -> None:
     store = InMemoryResultStore()
-    sim = pynbody.new(4)
-    sim["mass"] = np.arange(4.0)
     assert CountedMass()(sim, store=store) == CountedMass()(sim, store=store) == 6.0
     assert CALLS == ["computed"]
 
@@ -169,10 +170,8 @@ def test_a_persistent_store_finds_a_result_again_after_a_reload(tmp_path) -> Non
     assert [ref.sim_signature for ref in store.list_refs()] == [("sim", str(path))]
 
 
-def test_a_persistent_store_skips_a_snapshot_without_a_file() -> None:
+def test_a_persistent_store_skips_a_snapshot_without_a_file(sim) -> None:
     store = _PersistentMemoryStore()
-    sim = pynbody.new(4)
-    sim["mass"] = np.arange(4.0)
     with pytest.warns(UserWarning, match="session-only"):
         result = CountedMass().run(sim, store=store)
     assert result.value == 6.0
@@ -186,13 +185,11 @@ def test_a_persistent_store_skips_an_unstable_calculator(tmp_path) -> None:
     assert store.list_refs() == []
 
 
-def test_storing_directly_under_a_session_identity_is_refused() -> None:
+def test_storing_directly_under_a_session_identity_is_refused(sim) -> None:
     store = _PersistentMemoryStore()
-    sim = pynbody.new(4)
-    sim["mass"] = np.arange(4.0)
     result = CountedMass().run(sim)
     with pytest.raises(UnstableSimIdentityError):
-        store.store(result, sim_signature=("session", id(sim)), calculator_signature=CountedMass().to_signature())
+        store.store(result, sim_signature=id_based_sim_identity(sim), calculator_signature=CountedMass().to_signature())
 
 
 def test_the_sql_store_replaces_a_record_stored_twice(tmp_path) -> None:
@@ -222,7 +219,8 @@ def test_an_integral_float_and_its_int_share_a_key() -> None:
     assert Sphere(30.5).to_signature().hash != Sphere(30).to_signature().hash
     assert CountedMass(scale=True).to_signature().hash != CountedMass(scale=1.0).to_signature().hash  # bool is not 1
     # the payload keeps the value as given, for rebuilding and display
-    assert Sphere(30.0).to_signature().payload["init"]["radius"] == 30.0
+    radius = Sphere(30.0).to_signature().payload["init"]["radius"]
+    assert type(radius) is float and radius == 30.0
 
 
 def test_a_value_equal_to_the_default_is_the_default() -> None:
@@ -230,22 +228,18 @@ def test_a_value_equal_to_the_default_is_the_default() -> None:
     assert CountedMass(scale=1).to_signature().hash == CountedMass().to_signature().hash
 
 
-def test_a_stored_result_answers_an_equal_number(tmp_path) -> None:
+def test_a_stored_result_answers_an_equal_number(sim) -> None:
     store = InMemoryResultStore()
-    sim = pynbody.new(4)
-    sim["mass"] = np.arange(4.0)
     CountedMass(scale=2).run(sim, store=store)
     assert CountedMass(scale=2.0).run(sim, store=store).from_store
     assert CALLS == ["computed"]
 
 
-def test_the_identity_check_still_catches_a_different_calculator() -> None:
+def test_the_identity_check_still_catches_a_different_calculator(sim) -> None:
     store = InMemoryResultStore()
-    sim = pynbody.new(4)
-    sim["mass"] = np.arange(4.0)
     two, three = CountedMass(scale=2), CountedMass(scale=3)
-    store.store(two.run(sim), sim_signature=("session", id(sim)), calculator_signature=two.to_signature())
+    store.store(two.run(sim), sim_signature=id_based_sim_identity(sim), calculator_signature=two.to_signature())
     key, record = next(iter(store._records.items()))
     store._records[key.replace(two.to_signature().hash, three.to_signature().hash)] = record
     with pytest.raises(SignatureMismatchError):
-        store.get(sim_signature=("session", id(sim)), calculator_signature=three.to_signature())
+        store.get(sim_signature=id_based_sim_identity(sim), calculator_signature=three.to_signature())

@@ -65,24 +65,6 @@ def test_provenance_and_result_signatures_stay_correct() -> None:
     assert result.value["t"] == float(sim["temp"][mask].mean())
 
 
-def test_sim_identity_is_pluggable() -> None:
-    """The simulation identity used for provenance is supplied by a pluggable provider.
-
-    The default provider is id-based (unique per object in-process), but a
-    persistence-aware caller can inject a stable, address-based identity so the
-    stored provenance survives restarts.  This is the seam the future database
-    store plugs into.
-    """
-    from pynbodyext.calculate.runtime.engine import EvalEngine
-
-    def path_identity(sim) -> tuple:
-        return ("sim", "snapshot_103", "halo_0")
-
-    engine = EvalEngine(sim_identity=path_identity)
-    sim = make_sim()
-    assert engine.make_sim_signature(sim) == ("sim", "snapshot_103", "halo_0")
-
-
 def test_sim_identity_flows_to_provenance() -> None:
     """An injected identity provider is used in the run's stored provenance."""
     from pynbodyext.calculate.runtime.engine import EvalEngine
@@ -92,6 +74,7 @@ def test_sim_identity_flows_to_provenance() -> None:
 
     engine = EvalEngine(sim_identity=path_identity)
     sim = make_sim()
+    assert engine.make_sim_signature(sim) == ("sim", "snapshot_103", "halo_0")
     result = engine.run(MassSum(), sim)
     assert result.provenance is not None
     assert result.provenance.sim_signature == ("sim", "snapshot_103", "halo_0")
@@ -102,7 +85,10 @@ def test_default_sim_identity_is_id_based() -> None:
     from pynbodyext.calculate.runtime.engine import EvalEngine
 
     sim = make_sim()
-    assert EvalEngine().make_sim_signature(sim) == ("session", id(sim))
+    key = EvalEngine().make_sim_signature(sim)
+    assert key[0] == "session"
+    assert key == EvalEngine().make_sim_signature(sim)
+    assert key != EvalEngine().make_sim_signature(make_sim())
 
 
 def test_signature_cache_key_is_memoized(monkeypatch) -> None:

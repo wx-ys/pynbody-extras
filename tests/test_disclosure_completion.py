@@ -102,10 +102,9 @@ def test_owner_examples_defer_to_explicit_member_docs_and_keep_geometry():
     axis = "pynbodyext.calculate.BinAxis"
     centers = disclose(axis + ".centers", level=4)
     assert centers["origin"] == "member" and ".centers" in centers["content"]
-    for method in ("assign",):
-        example = disclose(axis + "." + method, level=4)
-        assert example["origin"] == "owner" and example["source"] == axis
-        assert "axis." + method in example["content"]
+    example = disclose(axis + ".assign", level=4)
+    assert example["origin"] == "owner" and example["source"] == axis
+    assert "axis.assign" in example["content"]
     assert "max - min" in disclose(axis + ".widths", level=3)["content"]
     for level in (3, 4):
         assert disclose(axis + ".annulus_area", level=level)["origin"] == "member"

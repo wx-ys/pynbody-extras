@@ -120,7 +120,9 @@ def test_remote_matplotlib_events_and_refinement():
         assert not np.allclose(viewer.camera.normal, camera().normal)
         viewer.pan(0.1, 0.2)
         assert not np.allclose(viewer.camera.center, camera().center)
-        viewer.refine()
+        timer = viewer._canvas.timer
+        timer._on_timer()
+        assert timer.callbacks
         assert ax.images[0].get_array().shape == (10, 20, 3)
         px, py = ax.transData.transform((0, 0))
         canvas.callbacks.process("scroll_event", MouseEvent("scroll_event", canvas, px, py, step=1))

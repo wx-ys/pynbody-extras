@@ -12,6 +12,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pytest
+from science_doc_helpers import science_sections
 from pynbody.array import SimArray
 
 from pynbodyext import viz
@@ -88,11 +89,7 @@ def example_inputs(tmp_path, name):
 @pytest.mark.parametrize("name", NAMES)
 def test_visual_science_example(name, example_inputs):
     obj = getattr(viz, name)
-    doc = inspect.cleandoc(obj.__doc__ or "")
-    intro, *parts = re.split(r"^([\w ]+)\n-+\n", doc, flags=re.MULTILINE)
-    sections = dict(zip(parts[::2], parts[1::2], strict=True))
-    assert intro.splitlines()[0].endswith(".")
-    assert {"See Also", "Notes", "Examples"} <= sections.keys()
+    doc, sections = science_sections(obj)
     assert {"Returns", "Yields", "Attributes"} & sections.keys()
     fields = sections.get("Parameters", sections.get("Attributes", ""))
     params = re.findall(r"^\**(\w+) : .+\n    \S", fields, re.MULTILINE)

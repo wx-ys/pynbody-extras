@@ -8,7 +8,7 @@ from numpy.typing import ArrayLike
 from pynbody import units
 from pynbody.array import SimArray
 
-from pynbodyext.util.arrays import increasing_edges, scalar_in_units
+from pynbodyext.util.arrays import array_unit_source, increasing_edges, scalar_in_units
 
 
 def _unit(x: Any) -> Any:
@@ -48,16 +48,19 @@ def _array(x: Any, name: str, target: Any = None, *, vector: bool = True) -> np.
     A plain float column may share memory with the input. Copy before
     writing or returning its contents as an independent result.
     """
-    raw = np.asarray(x)
+    source = array_unit_source(x)
+    raw = np.asarray(source)
     if raw.dtype.kind not in "iuf" or (vector and raw.ndim != 1):
         expected = "a real, one-dimensional column" if vector else "a real array"
         raise ValueError(f"{name} must be {expected}.")
     values = np.asarray(raw, dtype=float)
     if np.ma.isMaskedArray(x):
         values = np.where(np.ma.getmaskarray(x), np.nan, values)
-    if target is not None and units.has_units(x):
+    if target is not None and units.has_units(source):
         try:
-            factor = x.units.ratio(target, **(x.conversion_context() if hasattr(x, "conversion_context") else {}))
+            factor = source.units.ratio(
+                target, **(source.conversion_context() if hasattr(source, "conversion_context") else {})
+            )
         except (units.UnitsException, KeyError) as exc:
             raise ValueError(f"Incompatible units for {name}.") from exc
         values = values * factor
@@ -86,6 +89,12 @@ def _rows(selection: ArrayLike | None, size: int, name: str) -> np.ndarray:
     if selection is None:
         return np.arange(size, dtype=np.intp)
     values = np.asarray(selection)
+    if (
+        isinstance(selection, (tuple, list))
+        and values.dtype.kind != "b"
+        and any(isinstance(x, (bool, np.bool_)) for x in selection)
+    ):
+        raise ValueError(f"{name} cannot mix mask entries and row indices.")
     if values.ndim != 1 or np.ma.is_masked(selection):
         raise ValueError(f"{name} requires unmasked one-dimensional indices or a boolean mask.")
     if values.dtype.kind == "b":

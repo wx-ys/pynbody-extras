@@ -4,17 +4,11 @@ from importlib import import_module
 from pathlib import Path
 
 import pytest
-from import_graph import runtime_importers
 
 ROOT = Path(__file__).resolve().parents[1]
 BINS = "pynbodyext.calculate.bins"
 PROPERTIES = "pynbodyext.properties"
 PARTICLES = "pynbodyext.extensions.properties"
-
-
-@pytest.fixture(scope="module")
-def graph():
-    return runtime_importers(ROOT / "pynbodyext", package_root=ROOT)
 
 
 def test_measurement_classes_decode_under_their_defining_modules():
@@ -69,8 +63,7 @@ def test_stellar_axes_do_not_depend_on_gas_calculators(graph):
 
 def test_particle_fields_and_sph_geometry_are_independent_of_calculators(graph):
     radial = f"{BINS}._measurements._radial"
-    consumers = {m for m, targets in graph.items() if m.startswith(PROPERTIES + ".") and radial in targets}
-    assert not consumers
+    assert radial not in graph[PROPERTIES]
     assert {m for m, targets in graph.items() if m.startswith(PARTICLES + ".") and radial in targets} == {
         f"{PARTICLES}.shape",
         f"{PARTICLES}.dynamics",

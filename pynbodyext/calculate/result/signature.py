@@ -53,6 +53,8 @@ from ._encoding import (
     _encoded_arguments,
     _Encoder,
     _encoding_scope,
+    _restore_extended_scalar,
+    _scalar_from_array,
 )
 
 if TYPE_CHECKING:
@@ -127,7 +129,9 @@ def _contains_session_identity(value: Any) -> bool:
 
 
 def _freeze_signature_value(value: Any) -> Any:
-    if value is None or isinstance(value, (str, bool, int, float)):
+    if isinstance(value, bool):
+        return ("bool", value)
+    if value is None or isinstance(value, (str, int, float)):
         return value
     if isinstance(value, np.generic):
         return value.item()
@@ -343,7 +347,24 @@ def _decode_array(payload: dict[str, Any]) -> Any:
         array = SimArray(array)
         if payload.get("units") is not None:
             array.units = units.Unit(payload["units"])
+    if "mask" in payload:
+        array = np.ma.array(
+            array,
+            mask=_decode_value(payload["mask"]),
+            fill_value=_decode_value(payload["fill"]),
+            hard_mask=payload["hard"],
+        )
+        if "mask_units" in payload:
+            array.units = units.Unit(payload["mask_units"])
     return array
+
+
+def _decode_numpy_scalar(payload: dict[str, Any]) -> Any:
+    if "parts" in payload:
+        return _restore_extended_scalar(payload)
+    if "array" in payload:
+        return _scalar_from_array(_decode_array(payload["array"]))
+    return _scalar_from_array(np.asarray(payload["value"], dtype=payload["dtype"]))
 
 
 def _decode_value(payload: Any) -> Any:
@@ -366,7 +387,7 @@ def _decode_value(payload: Any) -> Any:
 
 _VALUE_DECODERS: dict[str, Callable[[dict[str, Any]], Any]] = {
     "scalar": lambda p: p.get("value"),
-    "numpy_scalar": lambda p: np.dtype(p["dtype"]).type(p["value"]),
+    "numpy_scalar": _decode_numpy_scalar,
     "enum": lambda p: import_object(p["class"])(p["value"]),
     "family": lambda p: get_family(p["name"], False),
     "unit": lambda p: units.Unit(p["value"]),

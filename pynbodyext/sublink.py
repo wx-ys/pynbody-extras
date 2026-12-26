@@ -213,7 +213,19 @@ class SubLinkTree:
         self._by_key = MappingProxyType(by_key)
         self._incoming = MappingProxyType({key: tuple(group) for key, group in incoming.items()})
         del incoming
+        visited: set[int] = set()
         for node in self:
+            if node.next_progenitor_id is not None and node.subhalo_id not in visited:
+                # A cutout can hide the head of a loaded sibling chain.
+                chain: set[int] = set()
+                current: SubLinkNode | None = node
+                while current is not None and current.subhalo_id not in visited:
+                    if current.subhalo_id in chain:
+                        raise ValueError(f"SubLink sibling cycle at {current.key}")
+                    chain.add(current.subhalo_id)
+                    pointer = current.next_progenitor_id
+                    current = by_id.get(pointer) if pointer is not None else None
+                visited.update(chain)
             self._validate(node)
             if node.subhalo_id in self._incoming and node.next_progenitor_id is not None:
                 try:

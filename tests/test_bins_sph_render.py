@@ -24,7 +24,6 @@ from pynbodyext.calculate.bins.statistics import Percentile
 #: Cell size of the 2-D test grids: 10 kpc across, 20 bins.
 SPAN = 10.0
 NBINS = 20
-EDGE = SPAN / NBINS
 
 
 def kernel_value(kernel, distance, h):
@@ -38,9 +37,9 @@ def kernel_value(kernel, distance, h):
     return np.asarray(samples).reshape(distance.shape) / h**kernel.h_power
 
 
-def make_sim(n: int = 4000, *, h: float = 0.5, spread: float = 3.5, stars: int = 0) -> pynbody.SimSnap:
+def make_sim(n: int = 4000, *, h: float = 0.5, spread: float = 3.5, stars: int = 0, seed: int = 7) -> pynbody.SimSnap:
     """A small snapshot with hand-set smoothing lengths (no kdtree needed)."""
-    rng = np.random.default_rng(7)
+    rng = np.random.default_rng(seed)
     sim = pynbody.new(dm=n, star=stars)
     for family, count in ((sim.dm, n), (sim.star, stars)):
         if not count:
@@ -187,30 +186,21 @@ def test_a_snapshot_that_spells_a_missing_array_as_type_error_still_explains_its
     assert isinstance(caught.value.__cause__, TypeError)
 
 
-def test_quantiles_are_not_implemented_yet() -> None:
-    """Statistics that are neither kernel sums nor quantiles are rejected."""
-    bins = make_bins(make_sim(500))
-
-    with pytest.raises(KeyError):
-        bins.sph_render["vz.nonsense"]
-
-
-def test_unknown_keys_are_rejected() -> None:
+@pytest.mark.parametrize("key", ["vz.nonsense", "nonsense"])
+def test_unknown_keys_are_rejected(key) -> None:
     bins = make_bins(make_sim(200))
-
     with pytest.raises(KeyError, match="Unknown sph_render query"):
-        bins.sph_render["nonsense"]
+        bins.sph_render[key]
 
 
-def test_one_view_answers_the_kernel_sums_and_the_quantiles() -> None:
-    """The statistic picks the engine; there is no second entry point to remember."""
-    bins = make_bins(make_sim(500))
-
-    mean = np.asarray(bins.sph_render["vz.mean"])
-    median = np.asarray(bins.sph_render["vz.median"])
-
-    assert mean.shape == median.shape == (NBINS, NBINS)
-    assert np.isfinite(mean).any() and np.isfinite(median).any()
+@pytest.mark.parametrize("order", [("vz.mean", "vz.median"), ("vz.median", "vz.mean")])
+def test_one_view_answers_the_kernel_sums_and_the_quantiles(order) -> None:
+    """Pynbody caches the kernel table by kernel, so its dtype must work in either order."""
+    view = make_bins(make_sim(500)).sph_render
+    for key in order:
+        result = np.asarray(view[key])
+        assert result.shape == (NBINS, NBINS)
+        assert np.isfinite(result).any()
 
 
 # ---------------------------------------------------------------------------
@@ -229,9 +219,6 @@ def test_count_integrates_the_kernel_to_the_particle_number() -> None:
 
 def test_a_render_is_a_neighbour_estimate_not_a_cell_census() -> None:
     """A particle outside the grid still reaches into it, as SPH interpolation does."""
-    sim = make_sim(500, h=0.5)
-    inside = make_bins(sim).sph_render["count"]
-    # one more particle just outside the grid: the strict bins cannot see it ...
     extra = pynbody.new(dm=1)
     extra["pos"] = SimArray(np.array([[-SPAN / 2 - 0.3, 0.0, 0.0]]), "kpc")
     extra["mass"] = SimArray([1.0], "Msol")
@@ -239,7 +226,6 @@ def test_a_render_is_a_neighbour_estimate_not_a_cell_census() -> None:
     assert float(np.asarray(make_bins(extra)["count"]).sum()) == 0.0
     # ... but its kernel reaches the edge cells of the render.
     assert float(np.asarray(make_bins(extra).sph_render["count"]).sum()) > 0.0
-    assert inside.shape == (NBINS, NBINS)
 
 
 def test_mass_sum_keeps_the_units_and_the_total_of_the_strict_query() -> None:
@@ -277,6 +263,12 @@ def test_the_projection_matches_pynbody_kernel_sampling_exactly(h: float) -> Non
     np.testing.assert_allclose(np.asarray(bins.sph_render["count"]), reference, rtol=0.02, atol=1e-3)
 
 
+def _assert_weight_changes_map(plain, weighted):
+    finite = np.isfinite(plain) & np.isfinite(weighted)
+    assert finite.any()
+    assert not np.allclose(plain[finite], weighted[finite]), "@mass should change the answer"
+
+
 def test_mean_is_the_kernel_weighted_average() -> None:
     """``mean`` is ``Σ w f / Σ w``, and a constant field survives it."""
     sim = make_sim(3000)
@@ -288,7 +280,7 @@ def test_mean_is_the_kernel_weighted_average() -> None:
 
     assert plain.shape == (NBINS, NBINS)
     assert bins.sph_render["vz.mean"].units == bins["vz.mean"].units
-    assert not np.allclose(plain, weighted), "@mass should change the answer"
+    _assert_weight_changes_map(plain, weighted)
     assert np.all(absolute[np.isfinite(absolute)] >= 0.0)
     assert np.nanmean(np.abs(absolute)) > np.nanmean(np.abs(plain))
 
@@ -454,12 +446,7 @@ def test_a_constant_field_has_the_same_median_as_mean() -> None:
 def test_quantiles_match_a_brute_force_weighted_quantile() -> None:
     """Every neighbour, every weight, computed by hand in the test."""
     h, nbins, span, n = 0.6, 6, 6.0, 200
-    rng = np.random.default_rng(5)
-    sim = pynbody.new(dm=n)
-    sim["pos"] = SimArray(rng.uniform(-2, 2, (n, 3)), "kpc")
-    sim["mass"] = SimArray(rng.uniform(0.5, 2.0, n), "Msol")
-    sim["vz"] = SimArray(rng.normal(0.0, 100.0, n), "km s**-1")
-    sim["smooth"] = SimArray(np.full(n, h), "kpc")
+    sim = make_sim(n, h=h, spread=2, seed=5)
     x = Bin1D("x", vmin=-span / 2, vmax=span / 2, nbins=nbins, alias="x")
     y = Bin1D("y", vmin=-span / 2, vmax=span / 2, nbins=nbins, alias="y")
     bins = (x @ y)(sim)
@@ -485,12 +472,7 @@ def test_quantiles_match_a_brute_force_weighted_quantile() -> None:
 def test_a_grid_taller_than_one_slab_is_scattered_correctly() -> None:
     """Slabs are an implementation detail: the answer cannot depend on the split."""
     h, nbins_x, nbins_y, span, n = 0.6, 40, 4, 8.0, 400
-    rng = np.random.default_rng(17)
-    sim = pynbody.new(dm=n)
-    sim["pos"] = SimArray(rng.uniform(-3, 3, (n, 3)), "kpc")
-    sim["mass"] = SimArray(rng.uniform(0.5, 2.0, n), "Msol")
-    sim["vz"] = SimArray(rng.normal(0.0, 100.0, n), "km s**-1")
-    sim["smooth"] = SimArray(np.full(n, h), "kpc")
+    sim = make_sim(n, h=h, spread=3, seed=17)
     x = Bin1D("x", vmin=-span / 2, vmax=span / 2, nbins=nbins_x, alias="x")
     y = Bin1D("y", vmin=-span / 2, vmax=span / 2, nbins=nbins_y, alias="y")
     bins = (x @ y)(sim)
@@ -522,21 +504,11 @@ def test_quantiles_respect_transforms_weights_and_units() -> None:
 
     assert absolute.units == bins["vz.mean"].units
     assert np.nanmin(np.asarray(absolute)) >= 0.0, "|vz| percentiles cannot be negative"
-    assert not np.allclose(absolute, weighted), "@mass should move the percentile"
+    _assert_weight_changes_map(absolute, weighted)
     # p50 and median are the same statistic under two names
     np.testing.assert_allclose(
         np.asarray(render["vz.p50"]), np.asarray(render["vz.median"]), equal_nan=True
     )
-
-
-def test_a_quantile_then_a_kernel_sum_still_works() -> None:
-    """pynbody caches its kernel table per kernel: ask for it in its own dtype."""
-    bins = make_bins(make_sim(500))
-
-    median = np.asarray(bins.sph_render["vz.median"])
-    mean = np.asarray(bins.sph_render["vz.mean"])
-
-    assert median.shape == mean.shape == (NBINS, NBINS)
 
 
 def test_the_compiled_pair_builder_matches_the_numpy_one() -> None:
@@ -608,13 +580,20 @@ def test_the_numpy_fallback_answers_the_same_quantile(monkeypatch: pytest.Monkey
 
     sim = make_sim(3000, h=0.5)
     bins = make_bins(sim)
-    native = np.asarray(SphRender(bins)["vz.median"])
+    if scatter.native_pair_builder() is not None:
+        expected = np.asarray(SphRender(bins)["vz.median"])
+    else:
+        expected = reference_quantile(
+            np.asarray(sim["pos"]), np.asarray(sim["mass"]), np.asarray(sim["vz"]),
+            h=0.5, x_edges=np.asarray(bins.axes.x.edges), y_edges=np.asarray(bins.axes.y.edges),
+            percentile=50.0, weight_by_mass=False,
+        )
 
     monkeypatch.setattr(scatter, "native_pair_builder", lambda: None)
     fallback = np.asarray(SphRender(bins)["vz.median"])
 
-    assert np.isfinite(fallback).sum() == np.isfinite(native).sum() > 0
-    np.testing.assert_allclose(fallback, native, rtol=1e-6, atol=1e-6, equal_nan=True)
+    assert np.isfinite(fallback).sum() == np.isfinite(expected).sum() > 0
+    np.testing.assert_allclose(fallback, expected, rtol=1e-6, atol=1e-6, equal_nan=True)
 
 
 # ---------------------------------------------------------------------------

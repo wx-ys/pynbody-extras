@@ -1,11 +1,4 @@
-"""Tests for the result-store seam (codec + store interface + in-memory adapter).
-
-This is the persistence boundary the future database-backed store plugs into:
-a :class:`ValueCodec` turns arbitrary result values (including pynbody arrays
-with units) into a portable dict, and a :class:`ResultStore` persists a
-:class:`~pynbodyext.calculate.result.result.Result` keyed by the
-structured calculator signature.
-"""
+"""Regression tests for the result codec, store interface and in-memory adapter."""
 
 from __future__ import annotations
 
@@ -80,16 +73,14 @@ def test_value_codec_content_hash_is_stable():
 
 
 def test_store_roundtrips_result_keyed_on_signature():
-    from pynbodyext.calculate.store.base import InMemoryResultStore, ValueCodec
+    from pynbodyext.calculate.store.base import InMemoryResultStore, ValueCodec, compute_calculator_key
 
-    calc, sim, result = make_result()
-    sig = calc.signature()
-    assert sig  # non-empty fake identity is fine; structured signature is the key
-
+    calc, _, result = make_result()
     structured = calculator_to_signature(calc)
     store = InMemoryResultStore(codec=ValueCodec())
     ref = store.store(result, sim_signature=("sim", "snap_103"), calculator_signature=structured)
 
+    assert ref.calculator_signature_hash == compute_calculator_key(structured)[0] == structured.hash
     assert store.has(sim_signature=("sim", "snap_103"), calculator_signature=structured)
     fetched = store.fetch(ref)
     np.testing.assert_allclose(dict(fetched.value)["m"], dict(result.value)["m"])
@@ -104,39 +95,6 @@ def test_store_roundtrips_result_keyed_on_signature():
     # different sim identity or calculator -> miss
     assert not store.has(sim_signature=("sim", "other"), calculator_signature=structured)
     assert store.get(sim_signature=("sim", "snap_103"), calculator_signature=calculator_to_signature(MassSum())) is None
-
-
-def test_store_is_injected_with_identity_from_engine():
-    """A store keyed on a stable (address-based) sim identity survives reloads."""
-    from pynbodyext.calculate.runtime.engine import EvalEngine
-    from pynbodyext.calculate.store.base import InMemoryResultStore, ValueCodec
-
-    def path_identity(sim) -> tuple:
-        return ("sim", "snapshot_103", "halo_0")
-
-    engine = EvalEngine(sim_identity=path_identity)
-    sim = make_sim()
-    calc = MassSum()
-    result = engine.run(calc, sim)
-    structured = calculator_to_signature(calc)
-
-    store = InMemoryResultStore(codec=ValueCodec())
-    store.store(result, sim_signature=engine.make_sim_signature(sim), calculator_signature=structured)
-    assert store.has(sim_signature=("sim", "snapshot_103", "halo_0"), calculator_signature=structured)
-    assert not store.has(sim_signature=("session", id(sim)), calculator_signature=structured)
-
-
-def test_stored_key_is_content_addressed_from_signature():
-    from pynbodyext.calculate.store.base import InMemoryResultStore, ValueCodec, compute_calculator_key
-
-    calc, sim, result = make_result()
-    structured = calculator_to_signature(calc)
-    store = InMemoryResultStore(codec=ValueCodec())
-    ref = store.store(result, sim_signature=("sim", "snap_103"), calculator_signature=structured)
-
-    key_hash = compute_calculator_key(structured)[0]
-    assert ref.calculator_signature_hash == key_hash == structured.hash
-    assert store.get(sim_signature=("sim", "snap_103"), calculator_signature=structured) is not None
 
 
 def test_engine_run_stores_result_when_store_provided():
@@ -162,7 +120,9 @@ def test_engine_run_stores_result_when_store_provided():
 
     structured = calculator_to_signature(calc)
     sim_sig = ("sim", "snapshot_103", "halo_0")
+    assert engine.make_sim_signature(sim) == sim_sig
     assert store.has(sim_signature=sim_sig, calculator_signature=structured)
+    assert not store.has(sim_signature=EvalEngine().make_sim_signature(sim), calculator_signature=structured)
 
     refs = store.list_refs(sim_signature=sim_sig)
     assert len(refs) == 1
@@ -227,7 +187,6 @@ def test_result_carries_calculator_backreference() -> None:
     sim = make_sim()
     result = calc.run(sim)
     assert result.calculator is calc
-    assert isinstance(result.calculator, MassSum)
     assert result.calculator.run(sim).value == result.value
 
 

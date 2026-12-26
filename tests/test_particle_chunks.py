@@ -113,8 +113,7 @@ def test_tiny_weight_outlier_does_not_set_reference(size, reverse):
     stats = chunked_profile(blocks, {"x": [0, 1]}, ["v"], weight_field="w")["fields"]["v"]
     np.testing.assert_allclose(stats["mean"], 2, rtol=1e-13)
     np.testing.assert_allclose(stats["variance"], 0.67, rtol=1e-13)
-    with pytest.raises(ValueError):
-        chunked_profile([{"x": [0.0], "v": np.empty((1, 0))}], {"x": [0, 1]}, ["v"])
+
 
 
 def test_unweighted_means_edge_ties_empty_and_unit_conversion():
@@ -178,6 +177,8 @@ def test_invalid_chunk_size(size):
 
 
 def test_reject_dynamic_or_malformed_streams():
+    with pytest.raises(ValueError):
+        chunked_profile([{"x": [0.0], "v": np.empty((1, 0))}], {"x": [0, 1]}, ["v"])
     data = {"x": [1.0, 2.0], "m": [1.0, 3.0]}
     for axes in ({}, {"x": [1]}, {"x": [1, 1]}, {"x": [0, np.nan, 1]}):
         with pytest.raises(ValueError):
@@ -211,7 +212,7 @@ def test_disk_profile_recovers_full_snapshot_statistics(_test_data):
     np.testing.assert_array_equal(result["count"], count)
     stats = result["fields"]["temp"]
     for i, (lo, hi) in enumerate(zip(edges[:-1], edges[1:], strict=True)):
-        selected = (x >= lo) & (x < hi)
+        selected = (x >= lo) & ((x <= hi) if hi == edges[-1] else (x < hi))
         mu = np.average(temp[selected], weights=mass[selected])
         variance = np.average((temp[selected] - mu) ** 2, weights=mass[selected])
         np.testing.assert_allclose(result["weight"][i], mass[selected].sum(), rtol=1e-12)

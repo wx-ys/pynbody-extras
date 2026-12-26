@@ -23,9 +23,6 @@ When performance collection is enabled, each node phase may record:
 - memory change measured through ``tracemalloc``
 - optional RSS change when ``psutil`` is available
 
-These measurements are then folded into node-level phase records and the final
-aggregate performance summary.
-
 Typical User Workflow
 ---------------------
 In normal analysis code, performance reporting is enabled through run options::
@@ -33,8 +30,6 @@ In normal analysis code, performance reporting is enabled through run options::
     result = calc.run(sim, progress="phase", perf_time=True, perf_memory=True)
     print(result.perf_summary)
     print(result.reports["perf"])
-
-This is the recommended public-facing workflow.
 
 Direct Collector Example
 ------------------------
@@ -54,15 +49,6 @@ The formatter helpers are useful when building custom textual reports::
 
     print(PerfFormatter.format_time(0.0025))
     print(PerfFormatter.format_mem(1024 * 1024))
-
-When This Module Matters
-------------------------
-This module is most relevant when you are:
-
-- profiling a large calculator graph
-- checking whether a shared dependency is a bottleneck
-- writing custom performance reports
-- testing framework-level timing and memory instrumentation
 
 Notes
 -----
@@ -124,6 +110,7 @@ class PhaseRecord(InfoView):
     -----
     Memory deltas can be negative. A missing measurement is distinct from zero.
     Nested phase durations may overlap, so their sum need not equal wall time.
+    A borrowed allocation tracer reports usage deltas without a phase peak.
 
     Examples
     --------
@@ -263,7 +250,6 @@ class PerfCollector:
     """
 
     tracemalloc_nframe: int = 1
-    _tracing_started_here: bool = False
 
     @contextmanager
     def phase(
@@ -281,14 +267,14 @@ class PerfCollector:
         record = PhaseRecord(phase=phase_name, started_at=time.perf_counter())
         mem_start = None
         rss_start = None
+        own_tracer = False
 
         try:
             if measure_memory:
                 if not tracemalloc.is_tracing():
                     tracemalloc.start(self.tracemalloc_nframe)
-                    self._tracing_started_here = True
+                    own_tracer = True
                 mem_start, _ = tracemalloc.get_traced_memory()
-                tracemalloc.reset_peak()
                 rss_start = _get_rss()
 
             yield record
@@ -304,30 +290,25 @@ class PerfCollector:
             if measure_memory:
                 mem_end, mem_peak = tracemalloc.get_traced_memory()
                 record.memory_used = None if mem_start is None else mem_end - mem_start
-                record.memory_peak = None if mem_start is None else mem_peak - mem_start
+                # Resetting a borrowed tracer would erase its caller's peak.
+                record.memory_peak = mem_peak - mem_start if own_tracer and mem_start is not None else None
                 rss_end = _get_rss()
                 record.rss_used = None if rss_start is None or rss_end is None else rss_end - rss_start
 
-                if self._tracing_started_here:
+                if own_tracer:
                     tracemalloc.stop()
-                    self._tracing_started_here = False
 
     def summary(self, nodes: dict[str, ResultNode], cache_hit_count: int = 0) -> PerfSummary:
         """Return aggregate performance counters for evaluated nodes."""
-        started: list[float] = []
-        finished: list[float] = []
-
-        for node in nodes.values():
-            for phase in node.run.phases:
-                started.append(phase.started_at)
-                if phase.finished_at is not None:
-                    finished.append(phase.finished_at)
-
+        phases = [phase for node in nodes.values() for phase in node.run.phases]
+        timed = [phase for phase in phases if phase.elapsed_s is not None and phase.finished_at is not None]
         total_time = None
-        if started and finished:
-            total_time = max(finished) - min(started)
-
-        return PerfSummary(total_time_s=total_time, node_count=len(nodes), cache_hit_count=cache_hit_count)
+        if timed:
+            end = max(p.finished_at for p in timed if p.finished_at is not None)
+            total_time = end - min(p.started_at for p in timed)
+        return PerfSummary(
+            total_time_s=total_time, phase_count=len(phases), node_count=len(nodes), cache_hit_count=cache_hit_count
+        )
 
     def report_text(self, nodes: dict[str, ResultNode], title: str = "") -> str:
         """Render a text performance table."""

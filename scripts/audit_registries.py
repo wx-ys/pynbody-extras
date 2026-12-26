@@ -57,23 +57,16 @@ def _return_type(factory: Any) -> str:
     return value if isinstance(value, str) else inspect.formatannotation(value)
 
 
-def _describe(key: str) -> dict[str, Any]:
-    from pynbodyext.calculate.bins.extensions import describe
-
-    info = describe(key)
-    # Without an owner, available=True says nothing about geometry or input data.
-    del info["available"]
-    return info
-
-
 def _columns(registry: Any) -> dict[str, Any]:
     from pynbodyext.calculate.bins._column_docs import factory_output
+    from pynbodyext.calculate.bins.extensions import describe
 
     # Public completion deliberately excludes the factory-only registrations.
     columns = {}
     for key, spec in registry.derived_definitions().items():
-        info = _describe(key)
-        del info["name"]
+        info = describe(key)
+        # Availability depends on the geometry and data of a live owner.
+        del info["name"], info["available"]
         if output := factory_output(spec.func):
             info["factory"], info["selector"] = output
         columns[key] = {

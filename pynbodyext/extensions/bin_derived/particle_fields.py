@@ -10,19 +10,11 @@ from pynbodyext.calculate.bins.registries import DEFAULT_REGISTRY
 from pynbodyext.util.arrays import get_array
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
-
     from pynbodyext.calculate.bins.result import BinNDResult
 
 
-def _has_family(name: str) -> Callable[[Any], bool]:
-    def condition(bins: Any) -> bool:
-        try:
-            return any(getattr(family, "name", str(family)) == name for family in bins.families())
-        except Exception:
-            return False
-
-    return condition
+def _has_gas(bins: Any) -> bool:
+    return any(getattr(family, "name", str(family)) == "gas" for family in bins.families())
 
 
 @DEFAULT_REGISTRY.register_derived("vcirc", version=0, ndim=1, axes=("r", "rxy"))
@@ -40,19 +32,8 @@ def _vcirc(bins: BinNDResult) -> np.ndarray:
     points on the xy circle. The tree uses Plummer softening when smooth lengths are
     supplied. An outward force still contributes positively to this legacy estimator.
 
-    Available on 1-D radial (``r`` / ``rxy``) profiles only.  For each bin
-    radius ``R`` the magnitude of the gravitational acceleration is evaluated
-    at a set of points on the mid-plane circle of radius ``R`` (averaging a few
-    azimuthal samples so a lumpy distribution does not bias one azimuth), then
-    ``sqrt(<|a|> * R)`` is returned.
-
-    The acceleration is computed by the gravity backend (``tree`` by default)
-    from ``sim['pos']``, ``sim['mass']`` and ``sim['smooth']`` — i.e. the
-    particles of :attr:`~BinNDResult.sim`.  For a spherically symmetric mass
-    distribution this equals ``sqrt(G * M_enc(<R) / R)``, the classic
-    circular (rotation) velocity.
-
-    Returns a :class:`pynbody.array.SimArray` in ``km s**-1``.
+    Available on 1-D radial (r or rxy) profiles only. For a spherical mass
+    distribution with zero softening this estimates sqrt(G M_enc(<R) / R).
 
     Raises
     ------
@@ -89,15 +70,8 @@ def _vcirc(bins: BinNDResult) -> np.ndarray:
     sim = bins.sim
     centers = bins.centers
 
-    # Bin-center radii as a unit-bearing array (kpc for a physical r/rxy
-    # profile).  Keep the axis units if present so the kpc→km conversion is
-    # exact; otherwise fall back to the snapshot's position units.
-    if isinstance(centers, SimArray):
-        radii_arr = centers
-        radii = np.asarray(centers)
-    else:
-        radii = np.asarray(centers)
-        radii_arr = SimArray(radii, units=sim["pos"].units)
+    radii_arr = centers if isinstance(centers, SimArray) else SimArray(centers, units=sim["pos"].units)
+    radii = np.asarray(radii_arr.in_units(sim["pos"].units, **sim.conversion_context()))
 
     # Sample the mid-plane circle at each bin radius.
     n_azimuth = 8
@@ -109,9 +83,6 @@ def _vcirc(bins: BinNDResult) -> np.ndarray:
     points[:, 1] = rr * np.sin(aa)
 
     softening = get_array(sim, "smooth")
-    # A softening kernel must accompany any softening length (KernelKind.No is
-    # only valid with no softenings).  Plummer with eps=0 reduces to Newtonian,
-    # so it is exact whenever sim['smooth'] is present.
     kernel = KernelKind.Plummer if softening is not None else KernelKind.No
     acc = calculate_acceleration(sim, positions=points, softening=softening, method="tree", kernel=kernel, theta=0.7)
     # |a| in km s**-2, averaged over the azimuthal samples at each radius.
@@ -120,7 +91,7 @@ def _vcirc(bins: BinNDResult) -> np.ndarray:
 
     # vcirc = sqrt(|a| * R): a is km/s**2, so R must be in km for the product
     # to yield km**2/s**2 (and sqrt → km/s).
-    R_km = np.asarray(radii_arr.in_units("km"))
+    R_km = np.asarray(radii_arr.in_units("km", **sim.conversion_context()))
     with np.errstate(divide="ignore", invalid="ignore"):
         vcirc = np.sqrt(mean_a * R_km)
 
@@ -130,7 +101,7 @@ def _vcirc(bins: BinNDResult) -> np.ndarray:
 
 
 @DEFAULT_REGISTRY.register_derived(
-    "gas_fraction", version=0, condition=_has_family("gas"), requires=("mass.sum",), allow_sph=True
+    "gas_fraction", version=0, condition=_has_gas, requires=("mass.sum",), allow_sph=True
 )
 def gas_fraction(bins: BinNDResult) -> np.ndarray:
     """Divide the gas mass by the total mass of all selected families in each bin.

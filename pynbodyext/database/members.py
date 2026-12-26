@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Iterator, Sequence
-from typing import TYPE_CHECKING, Any, overload
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import select
 
@@ -17,8 +16,11 @@ from pynbodyext.orm.models import DataObject
 from .member_models import SelectionOrigin
 from .member_storage import metadata_json, prepare_observations, publish_origins, read_context
 from .objects import Input
+from .result_queries import _Matches
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable, Iterator, Sequence
+
     from pynbodyext.calculate.runtime.selection_observations import SelectionContext
 
     from .database import Database
@@ -151,28 +153,17 @@ def member_from_origins(db: Database, rows: Iterable[SelectionOrigin], *, key: s
     return Member(db, origins, key)
 
 
-class MemberMatches(Sequence[Member]):
+class MemberMatches(_Matches[Member]):
     """An immutable list with one entry per matching origin."""
 
     def __init__(self, members: Iterable[Member]) -> None:
-        self._members = tuple(members)
-
-    def __len__(self) -> int:
-        return len(self._members)
-
-    @overload
-    def __getitem__(self, index: int) -> Member: ...
-    @overload
-    def __getitem__(self, index: slice) -> tuple[Member, ...]: ...
-    def __getitem__(self, index: int | slice) -> Member | tuple[Member, ...]:
-        """Return one matched member by position or a tuple of members for a slice."""
-        return self._members[index]
+        super().__init__(members)
 
     def one(self) -> Member:
         """Require exactly one matching origin and return the corresponding member."""
         if len(self) != 1:
             raise ValueError(f"expected one member origin, found {len(self)}: {[m.origin.id for m in self]}")
-        return self._members[0]
+        return self[0]
 
 
 class _RegisterMember(ConstantProperty[int]):

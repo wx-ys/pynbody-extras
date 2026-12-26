@@ -46,3 +46,60 @@ def test_saved_measurements_remain_comparable(tmp_path, monkeypatch):
     values["profile_unit"] = "pc"
     with pytest.raises(AssertionError, match="profile_unit"):
         invoke("--compare")
+
+
+@pytest.mark.parametrize("new", [{"mass": np.ones(2)}, {"mass": 1.0, "mass_unit": "kpc"}])
+def test_comparison_rejects_missing_units_or_collapsed_dimensions(tmp_path, monkeypatch, new):
+    from benchmarks.compare import _comparison
+
+    path = tmp_path / "base.npz"
+    np.savez(path, mass=np.ones(2), mass_unit="kpc")
+    monkeypatch.setattr(sys, "argv", ["compare", "--compare", str(path)])
+    monkeypatch.setattr(_comparison, "load_source", lambda *_: None)
+    for key in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "BLIS_NUM_THREADS"):
+        monkeypatch.setenv(key, "2")
+    with pytest.raises(AssertionError, match="mass"):
+        _comparison.run_comparison("check", lambda *_: ({}, new), ())
+
+
+def test_aggregate_slab_builds_include_fused_path(monkeypatch, capsys):
+    from pynbodyext.calculate.bins._sph import scatter
+    from pynbodyext.calculate.bins import sph_render
+
+    monkeypatch.syspath_prepend(str(ROOT / "benchmarks" / "compare"))
+    from benchmarks.compare.sph_fields import measure_fields
+
+    monkeypatch.setattr(scatter, "native_sum_builder", lambda: lambda: None)
+    monkeypatch.setattr(sph_render, "pairs_for_slab", lambda: None)
+
+    def separate():
+        scatter.native_sum_builder()()
+        sph_render.pairs_for_slab()
+        return {}
+
+    def batch():
+        sph_render.pairs_for_slab()
+        return {}
+
+    measure_fields(separate, batch, 1)
+    assert "slab builds 2 -> 1" in capsys.readouterr().out
+
+
+def test_asv_commands_keep_options_and_target_the_code_owner():
+    import shlex
+
+    parser, _ = pytest.importorskip("asv.commands").make_argparser()
+    commands = (ROOT / "Makefile").read_text().splitlines()
+    for command in commands:
+        if "$(ASV_ARGS)" not in command:
+            continue
+        args = command.partition("-m asv ")[2].replace("$(BENCH_FLAG)", "--bench xyz").replace("$(ASV_ARGS)", "--quick")
+        args = args.replace("$(FACTOR)", "1.10").replace("$(BASE)", "main").replace("$(HEAD)", "HEAD")
+        assert parser.parse_args(shlex.split(args)).quick
+
+
+def test_asv_uninstalls_the_code_owner():
+    import json, re
+
+    conf = json.loads(re.sub(r"(?m)^\s*//.*$", "", (ROOT / "asv.conf.json").read_text()))
+    assert "pynbodyext-core" in conf["uninstall_command"][0].format(project=conf["project"])

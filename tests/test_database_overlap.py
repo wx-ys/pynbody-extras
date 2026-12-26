@@ -2,21 +2,19 @@
 
 import json
 
-import numpy as np
 import pytest
-from pynbody.halo.number_array import HaloNumberCatalogue
 
 import pynbodyext as pe
-from test_database import write_snapshot
+from test_database import numbered_halos, write_snapshot
 
 
 def test_catalogue_host_is_distinct_from_particle_containment(tmp_path):
     sim = write_snapshot(tmp_path / "snapshot_099")
-    sim["grp"] = np.array([5, 5, 8, -1])
+    groups = numbered_halos(sim)
     path = tmp_path / "analysis.sqlite"
     with pe.Database(path) as db:
         root = db.register(sim, simulation="box", snapshot="099")
-        catalogue = db.register_catalogue(root, HaloNumberCatalogue(sim, array="grp", ignore=-1), name="groups")
+        catalogue = db.register_catalogue(root, groups, name="groups")
         host = catalogue.halos[5]
         host.subhalos.register(10, particles=sim[[0, 0, 2]])
         host.subhalos.register(11)

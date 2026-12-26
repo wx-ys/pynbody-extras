@@ -32,7 +32,7 @@ def _coerce_softening(
         if arr.ndim == 0:
             return float(arr)
         return arr
-    if isinstance(softening, (float, int)):
+    if isinstance(softening, (float, int, np.floating, np.integer)):
         return float(softening)
     return np.asarray(softening)
 

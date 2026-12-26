@@ -24,7 +24,6 @@ class _FakeSim:
 
 def test_get_array_returns_derived_array_despite_empty_keys() -> None:
     sim = _FakeSim({"smooth": np.array([1.0, 2.0])})
-    assert list(sim.keys()) == []
     arr = get_array(sim, "smooth")
     assert arr is not None
     assert list(arr) == [1.0, 2.0]

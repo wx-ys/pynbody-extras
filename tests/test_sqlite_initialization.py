@@ -1,11 +1,10 @@
 """SQLite schema setup is atomic and ordinary reopens stay read-only."""
 
 import sqlite3
-from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
-from threading import Barrier
 
 import pytest
+from store_helpers import check_concurrent_first_open
 
 sa = pytest.importorskip("sqlalchemy")
 
@@ -87,17 +86,7 @@ def test_complete_reopen_avoids_writes_and_missing_namespace_is_repaired(tmp_pat
 
 
 def test_simultaneous_first_open_uses_one_database_identity(tmp_path):
-    start = Barrier(3)
-
-    def open_db(_):
-        start.wait(timeout=10)
-        with Database(tmp_path / "shared.sqlite") as db:
-            return db.database_id
-
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        ids = set(pool.map(open_db, range(3)))
-    with Database(tmp_path / "shared.sqlite", read_only=True) as db:
-        assert ids == {db.database_id}
+    check_concurrent_first_open(tmp_path / "shared.sqlite")
 
 
 def test_explicit_engine_begin_and_custom_store_prefix_survive_setup(tmp_path):

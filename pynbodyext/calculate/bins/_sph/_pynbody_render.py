@@ -13,8 +13,7 @@ several, and ``tests/test_pynbody_render_contract.py`` pins the exact upstream s
 these functions are written against, so an upstream change fails loudly at test time
 rather than silently changing the numbers.
 
-Relevant decisions: ADR-0013 (``bins.sph_render`` smooths the binned queries) and the
-``sph_render`` section of ``CONTEXT.md``.
+ADR-057 records the compatible SPH execution contract.
 """
 
 from __future__ import annotations

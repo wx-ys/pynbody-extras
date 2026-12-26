@@ -129,6 +129,8 @@ class SignatureCatalog(InfoView):
         if not isinstance(signature, CalculatorSignature):
             raise TypeError(f"expected a calculator or CalculatorSignature, got {type(calculator)!r}")
         key = signature.hash
+        if self._labels.get(key, key) != key or (label in self._entries and label != key):
+            raise ValueError("A label cannot shadow another calculator's full key.")
         if label is not None:
             owner = self._labels.get(label)
             if owner is not None and owner != key:

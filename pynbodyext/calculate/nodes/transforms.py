@@ -113,7 +113,7 @@ from pynbody.transformation import Transformation
 
 from pynbodyext.calculate.display import display_value
 from pynbodyext.calculate.interfaces import _register_builtin_factory
-from pynbodyext.calculate.params.fields import Param
+from pynbodyext.calculate.params.fields import INIT_VALUES_ATTR, Param
 from pynbodyext.calculate.result.enums import (
     BuiltinKinds,
     CachePolicy,
@@ -217,9 +217,7 @@ class TransformBase(RuntimeCalculatorBase[TransformResult[HandleT], HandleT], Ge
     def _init_dataclass_base(self) -> None:
         TransformBase.__init__(
             self,
-            # Read the instance dict, not ``getattr``: the class-level fallback is
-            # the ``Param`` declaration above, not a usable default value.
-            move_all=self.__dict__.get("move_all", True),
+            move_all=getattr(self, INIT_VALUES_ATTR, {}).get("move_all", True),
             name=getattr(self, "name", None),
             revert_policy=getattr(self, "revert_policy", RevertPolicy.ALWAYS),
             measure_filter=getattr(self, "measure_filter", None),
@@ -472,8 +470,16 @@ class TransformChain(TransformBase[tuple[TransformStep, ...]]):
                 raise TypeError(f"TransformChain only accepts transform nodes, got {type(transform)!r}")
         self.transforms = tuple(transforms)
 
+    def measure_with(self, filt: FilterBase | None) -> TransformChain:
+        """Apply measurement filters to individual steps before building the chain."""
+        if filt is not None:
+            raise TypeError("Apply measurement filters to individual transforms before chaining.")
+        return self._clone(measure_filter=None)
+
     def declared_dependencies(self) -> list[CalculatorBase[Any, Any]]:
         """List the child transforms in application order."""
+        if self.measure_filter is not None:
+            raise TypeError("Apply measurement filters to individual transforms before chaining.")
         return list(self.transforms)
 
     def _repr_fields(self) -> list[tuple[str | None, Any]]:
@@ -648,8 +654,6 @@ def chain_transforms(*transforms: TransformBase[Any]) -> TransformBase[Any]:
     >>> plan = chain_transforms(ShiftPosTo(np.zeros(3)), ShiftVelTo(np.zeros(3)))
     >>> assert len(plan.transforms) == 2
     """
-    if not transforms:
-        raise ValueError("At least one transform must be provided.")
     return TransformChain(*transforms)
 
 

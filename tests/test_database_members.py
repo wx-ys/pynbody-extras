@@ -5,7 +5,6 @@ import warnings
 
 import numpy as np
 import pytest
-from pynbody.halo.number_array import HaloNumberCatalogue
 from sqlalchemy import event, select
 
 import pynbodyext as pe
@@ -13,7 +12,7 @@ from pynbodyext.calculate import FilterBase, Pipeline
 from pynbodyext.filters import FamilyFilter
 from pynbodyext.properties import ParamSum
 
-from test_database import write_snapshot
+from test_database import numbered_halos, write_snapshot
 
 
 @FilterBase.dataclass
@@ -61,7 +60,6 @@ def test_explicit_registration_unknown_empty_no_results_and_metadata_only_lookup
     sim = write_snapshot(tmp_path / "particles")
     with pe.Database(tmp_path / "db") as db:
         snap = db.register(sim, simulation="run", snapshot="s")
-        assert hasattr(snap, "members"), "registered inputs must expose their member collection"
         dm = snap.members.register("dm")
         with warnings.catch_warnings(record=True) as emitted:
             empty = snap.members.register(FamilyFilter("star"))
@@ -140,7 +138,6 @@ def test_order_and_multiplicity_survive_nested_runtime_capture(tmp_path):
             pipeline = Pipeline({"mass": ParamSum("mass").filter(MassBelow(5.0))}).filter(FamilyFilter("dm"))
             result = pipeline.run(sim[indices], database=db)
             obj = db._registered_input(result.store_ref.sim_signature)
-            assert hasattr(obj, "members"), "archive the exact input as the observation's direct source"
             selected = obj.members["dm"]
             child = selected.members[MassBelow(5.0)]
             assert child.origin.parent_origin_id == selected.origin.id
@@ -151,8 +148,7 @@ def test_order_and_multiplicity_survive_nested_runtime_capture(tmp_path):
 
 def test_shared_catalogue_cache_hit_retains_only_the_producer_origin(tmp_path):
     sim = write_snapshot(tmp_path / "particles")
-    sim["grp"] = np.array([5, 5, 8, -1])
-    catalogue = HaloNumberCatalogue(sim, array="grp", ignore=-1)
+    catalogue = numbered_halos(sim)
     with pe.Database(tmp_path / "db") as db:
         snap = db.register(sim, simulation="run", snapshot="s")
         cat_a = db.register_catalogue(snap, catalogue, name="a")
@@ -185,7 +181,6 @@ def test_large_index_sequence_is_stored_once_for_ten_outputs(tmp_path):
         db.bind_loader("virtual", lambda _: root)
         calc = Pipeline({f"out_{i}": ParamSum("mass") for i in range(10)}).filter(FamilyFilter("dm"))
         ref = calc.run(snap).store_ref
-        assert hasattr(snap, "members"), "share the index block for all consumers"
         from pynbodyext.database.member_models import SelectionUse
         selected = snap.members["dm"]
         with db._repo.session() as session:
@@ -205,8 +200,7 @@ def test_large_index_sequence_is_stored_once_for_ten_outputs(tmp_path):
 
 def test_deferred_raw_halo_uses_only_its_identified_live_catalogue(tmp_path):
     sim = write_snapshot(tmp_path / "particles")
-    sim["grp"] = np.array([5, 5, 8, -1])
-    catalogue = HaloNumberCatalogue(sim, array="grp", ignore=-1)
+    catalogue = numbered_halos(sim)
     result = ParamSum("mass").filter(FamilyFilter("dm")).run(catalogue[5])
     with pe.Database(tmp_path / "db") as db:
         result.save(db)
@@ -240,8 +234,7 @@ def test_grouped_member_with_multiple_parent_origins_registers_only_an_exact_inp
 def test_unfiltered_output_keeps_its_scientific_producer_when_a_second_halo_hits(tmp_path):
     from pynbodyext.database.member_models import OutputObservation
     sim = write_snapshot(tmp_path / "particles")
-    sim["grp"] = np.array([5, 5, 8, -1])
-    catalogue = HaloNumberCatalogue(sim, array="grp", ignore=-1)
+    catalogue = numbered_halos(sim)
     with pe.Database(tmp_path / "db") as db:
         snap = db.register(sim, simulation="run", snapshot="s")
         a = db.register_catalogue(snap, catalogue, name="a").halos[5]

@@ -22,7 +22,7 @@ Reopening a historical version requires retaining the corresponding file.
 
 - **`sim_signature`** — a pluggable address tuple describing *which* simulation
   object a result belongs to. Its tag says how far it can be trusted: `("sim",
-  ...)` is stable across sessions, `("session", id(obj))` is valid in this
+  ...)` is stable across sessions, `("session", token)` is valid in this
   process only (`interfaces.is_stable_sim_identity`). Produced by
   `EvalEngine.make_sim_signature(sim)`.
 - **Typed simulation key** (`store/identity.py::sim_identity_key`) — versioned
@@ -35,7 +35,7 @@ Reopening a historical version requires retaining the corresponding file.
   calculator-parameter numerical equivalence. See ADR-006: there are no existing
   databases or caches to migrate; no legacy compatibility is required.
 - **`engine.make_sim_signature`** — the stable-identity seam. Default is
-  id-based (`("session", id(sim))`). `snapshot_identity` is the stable provider
+  a per-object lifetime token that survives address reuse. `snapshot_identity` is the stable provider
   for pynbody snapshots: `("sim", <abs path>)`, plus `("halo", <number>,
   <digest>)` or `("subset", <digest>)` for a sub-snapshot, the digest hashing the
   particle indices it selects. It falls back to a session identity for a

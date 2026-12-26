@@ -98,6 +98,13 @@ def test_cddf_uses_linear_column_widths_and_paths_of_observed_sightlines():
     assert np.isnan(column_density_distribution([np.nan], [1, 2], delta_x=1)["density"][0])
 
 
+def test_bad_weight_and_missing_spectrum_are_rejected_independently():
+    with pytest.raises(ValueError, match="exactly one of flux or optical_depth"):
+        absorption_line([1, 2], rest_wavelength=2)
+    with pytest.raises(ValueError, match="weight must"):
+        absorption_line([1, 2], [1], rest_wavelength=2, weight="bad")
+
+
 @pytest.mark.parametrize(
     "call",
     [
@@ -105,7 +112,6 @@ def test_cddf_uses_linear_column_widths_and_paths_of_observed_sightlines():
         lambda: absorption_line([1, 2], [1], rest_wavelength=2, redshift=-1),
         lambda: absorption_line([1, 2], [1.1], rest_wavelength=2),
         lambda: absorption_line([1, 2], [np.nan], rest_wavelength=2),
-        lambda: absorption_line([1, 2], rest_wavelength=2, weight="bad"),
         lambda: absorption_line([1, 2], [1], optical_depth=[0], rest_wavelength=2),
         lambda: absorption_line([1, 2], optical_depth=[-1], rest_wavelength=2),
         lambda: absorption_line([1, 2], optical_depth=[1, 2], rest_wavelength=2),

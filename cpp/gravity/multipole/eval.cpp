@@ -220,21 +220,84 @@ void MultipoleEval<2>::add_assign(Moment& acc, const Moment& other) {
     acc.m011 += other.m011;
 }
 
-double MultipoleEval<2>::potential(const Moment& m, const Derivatives& d) {
+template<int Order, class Moment, class Derivatives>
+static double potential_order(const Moment& m, const Derivatives& d) {
     double phi = -m.m000 * d.d000;
     phi -= m.m200 * d.d200 + m.m020 * d.d020 + m.m002 * d.d002;
     phi -= m.m110 * d.d110 + m.m101 * d.d101 + m.m011 * d.d011;
+    if constexpr (Order >= 3) {
+        phi -= m.m300 * d.d300 + m.m030 * d.d030 + m.m003 * d.d003;
+        phi -= m.m210 * d.d210 + m.m201 * d.d201 + m.m120 * d.d120;
+        phi -= m.m102 * d.d102 + m.m021 * d.d021 + m.m012 * d.d012;
+        phi -= m.m111 * d.d111;
+    }
+    if constexpr (Order >= 4) {
+        phi -= m.m400 * d.d400 + m.m040 * d.d040 + m.m004 * d.d004;
+        phi -= m.m310 * d.d310 + m.m301 * d.d301 + m.m130 * d.d130;
+        phi -= m.m103 * d.d103 + m.m031 * d.d031 + m.m013 * d.d013;
+        phi -= m.m220 * d.d220 + m.m202 * d.d202 + m.m022 * d.d022;
+        phi -= m.m211 * d.d211 + m.m121 * d.d121 + m.m112 * d.d112;
+    }
     return phi;
 }
 
-Vec3 MultipoleEval<2>::acceleration(const Moment& m, const Derivatives& d) {
+template<int Order, class Moment, class Derivatives>
+static Vec3 acceleration_order(const Moment& m, const Derivatives& d) {
     double ax = -m.m000 * d.d100;
     double ay = -m.m000 * d.d010;
     double az = -m.m000 * d.d001;
     ax -= m.m100 * d.d200 + m.m010 * d.d110 + m.m001 * d.d101;
     ay -= m.m100 * d.d110 + m.m010 * d.d020 + m.m001 * d.d011;
     az -= m.m100 * d.d101 + m.m010 * d.d011 + m.m001 * d.d002;
+    if constexpr (Order >= 3) {
+        ax -= m.m200 * d.d300 + m.m020 * d.d120 + m.m002 * d.d102;
+        ax -= m.m110 * d.d210 + m.m101 * d.d201 + m.m011 * d.d111;
+        ay -= m.m200 * d.d210 + m.m020 * d.d030 + m.m002 * d.d012;
+        ay -= m.m110 * d.d120 + m.m101 * d.d111 + m.m011 * d.d021;
+        az -= m.m200 * d.d201 + m.m020 * d.d021 + m.m002 * d.d003;
+        az -= m.m110 * d.d111 + m.m101 * d.d102 + m.m011 * d.d012;
+    }
+    if constexpr (Order >= 4) {
+        ax -= m.m003 * d.d103
+            + m.m012 * d.d112
+            + m.m021 * d.d121
+            + m.m030 * d.d130
+            + m.m102 * d.d202
+            + m.m111 * d.d211
+            + m.m120 * d.d220
+            + m.m201 * d.d301
+            + m.m210 * d.d310
+            + m.m300 * d.d400;
+        ay -= m.m003 * d.d013
+            + m.m012 * d.d022
+            + m.m021 * d.d031
+            + m.m030 * d.d040
+            + m.m102 * d.d112
+            + m.m111 * d.d121
+            + m.m120 * d.d130
+            + m.m201 * d.d211
+            + m.m210 * d.d220
+            + m.m300 * d.d310;
+        az -= m.m003 * d.d004
+            + m.m012 * d.d013
+            + m.m021 * d.d022
+            + m.m030 * d.d031
+            + m.m102 * d.d103
+            + m.m111 * d.d112
+            + m.m120 * d.d121
+            + m.m201 * d.d202
+            + m.m210 * d.d211
+            + m.m300 * d.d301;
+    }
     return Vec3(ax, ay, az);
+}
+
+double MultipoleEval<2>::potential(const Moment& m, const Derivatives& d) {
+    return potential_order<2>(m, d);
+}
+
+Vec3 MultipoleEval<2>::acceleration(const Moment& m, const Derivatives& d) {
+    return acceleration_order<2>(m, d);
 }
 
 MultipoleEval<2>::Derivatives MultipoleEval<2>::derivatives(double dx, double dy, double dz, double eps2) {
@@ -283,30 +346,11 @@ void MultipoleEval<3>::add_assign(Moment& acc, const Moment& other) {
 }
 
 double MultipoleEval<3>::potential(const Moment& m, const Derivatives& d) {
-    double phi = -m.m000 * d.d000;
-    phi -= m.m200 * d.d200 + m.m020 * d.d020 + m.m002 * d.d002;
-    phi -= m.m110 * d.d110 + m.m101 * d.d101 + m.m011 * d.d011;
-    phi -= m.m300 * d.d300 + m.m030 * d.d030 + m.m003 * d.d003;
-    phi -= m.m210 * d.d210 + m.m201 * d.d201 + m.m120 * d.d120;
-    phi -= m.m102 * d.d102 + m.m021 * d.d021 + m.m012 * d.d012;
-    phi -= m.m111 * d.d111;
-    return phi;
+    return potential_order<3>(m, d);
 }
 
 Vec3 MultipoleEval<3>::acceleration(const Moment& m, const Derivatives& d) {
-    double ax = -m.m000 * d.d100;
-    double ay = -m.m000 * d.d010;
-    double az = -m.m000 * d.d001;
-    ax -= m.m100 * d.d200 + m.m010 * d.d110 + m.m001 * d.d101;
-    ay -= m.m100 * d.d110 + m.m010 * d.d020 + m.m001 * d.d011;
-    az -= m.m100 * d.d101 + m.m010 * d.d011 + m.m001 * d.d002;
-    ax -= m.m200 * d.d300 + m.m020 * d.d120 + m.m002 * d.d102;
-    ax -= m.m110 * d.d210 + m.m101 * d.d201 + m.m011 * d.d111;
-    ay -= m.m200 * d.d210 + m.m020 * d.d030 + m.m002 * d.d012;
-    ay -= m.m110 * d.d120 + m.m101 * d.d111 + m.m011 * d.d021;
-    az -= m.m200 * d.d201 + m.m020 * d.d021 + m.m002 * d.d003;
-    az -= m.m110 * d.d111 + m.m101 * d.d102 + m.m011 * d.d012;
-    return Vec3(ax, ay, az);
+    return acceleration_order<3>(m, d);
 }
 
 MultipoleEval<3>::Derivatives MultipoleEval<3>::derivatives(double dx, double dy, double dz, double eps2) {
@@ -370,65 +414,11 @@ void MultipoleEval<4>::add_assign(Moment& acc, const Moment& other) {
 }
 
 double MultipoleEval<4>::potential(const Moment& m, const Derivatives& d) {
-    double phi = -m.m000 * d.d000;
-    phi -= m.m200 * d.d200 + m.m020 * d.d020 + m.m002 * d.d002;
-    phi -= m.m110 * d.d110 + m.m101 * d.d101 + m.m011 * d.d011;
-    phi -= m.m300 * d.d300 + m.m030 * d.d030 + m.m003 * d.d003;
-    phi -= m.m210 * d.d210 + m.m201 * d.d201 + m.m120 * d.d120;
-    phi -= m.m102 * d.d102 + m.m021 * d.d021 + m.m012 * d.d012;
-    phi -= m.m111 * d.d111;
-    phi -= m.m400 * d.d400 + m.m040 * d.d040 + m.m004 * d.d004;
-    phi -= m.m310 * d.d310 + m.m301 * d.d301 + m.m130 * d.d130;
-    phi -= m.m103 * d.d103 + m.m031 * d.d031 + m.m013 * d.d013;
-    phi -= m.m220 * d.d220 + m.m202 * d.d202 + m.m022 * d.d022;
-    phi -= m.m211 * d.d211 + m.m121 * d.d121 + m.m112 * d.d112;
-    return phi;
+    return potential_order<4>(m, d);
 }
 
 Vec3 MultipoleEval<4>::acceleration(const Moment& m, const Derivatives& d) {
-    double ax = -m.m000 * d.d100;
-    double ay = -m.m000 * d.d010;
-    double az = -m.m000 * d.d001;
-    ax -= m.m100 * d.d200 + m.m010 * d.d110 + m.m001 * d.d101;
-    ay -= m.m100 * d.d110 + m.m010 * d.d020 + m.m001 * d.d011;
-    az -= m.m100 * d.d101 + m.m010 * d.d011 + m.m001 * d.d002;
-    ax -= m.m200 * d.d300 + m.m020 * d.d120 + m.m002 * d.d102;
-    ax -= m.m110 * d.d210 + m.m101 * d.d201 + m.m011 * d.d111;
-    ay -= m.m200 * d.d210 + m.m020 * d.d030 + m.m002 * d.d012;
-    ay -= m.m110 * d.d120 + m.m101 * d.d111 + m.m011 * d.d021;
-    az -= m.m200 * d.d201 + m.m020 * d.d021 + m.m002 * d.d003;
-    az -= m.m110 * d.d111 + m.m101 * d.d102 + m.m011 * d.d012;
-    ax -= m.m003 * d.d103
-        + m.m012 * d.d112
-        + m.m021 * d.d121
-        + m.m030 * d.d130
-        + m.m102 * d.d202
-        + m.m111 * d.d211
-        + m.m120 * d.d220
-        + m.m201 * d.d301
-        + m.m210 * d.d310
-        + m.m300 * d.d400;
-    ay -= m.m003 * d.d013
-        + m.m012 * d.d022
-        + m.m021 * d.d031
-        + m.m030 * d.d040
-        + m.m102 * d.d112
-        + m.m111 * d.d121
-        + m.m120 * d.d130
-        + m.m201 * d.d211
-        + m.m210 * d.d220
-        + m.m300 * d.d310;
-    az -= m.m003 * d.d004
-        + m.m012 * d.d013
-        + m.m021 * d.d022
-        + m.m030 * d.d031
-        + m.m102 * d.d103
-        + m.m111 * d.d112
-        + m.m120 * d.d121
-        + m.m201 * d.d202
-        + m.m210 * d.d211
-        + m.m300 * d.d301;
-    return Vec3(ax, ay, az);
+    return acceleration_order<4>(m, d);
 }
 
 MultipoleEval<4>::Derivatives MultipoleEval<4>::derivatives(double dx, double dy, double dz, double eps2) {
@@ -472,123 +462,26 @@ MultipoleEval<5>::Derivatives MultipoleEval<5>::derivatives(double dx, double dy
 
 double gravity_potential_multipole(const MultipoleMoment& m, const PotentialDerivatives& d,
                                    unsigned char order) {
-    unsigned char o = (order < 5) ? order : 5;
-    switch (o) {
+    switch (order) {
         case 0:
-        case 1:
-            return -m.m000 * d.d000;
-        case 2: {
-            double phi = -m.m000 * d.d000;
-            phi -= m.m200 * d.d200 + m.m020 * d.d020 + m.m002 * d.d002;
-            phi -= m.m110 * d.d110 + m.m101 * d.d101 + m.m011 * d.d011;
-            return phi;
-        }
-        case 3: {
-            double phi = -m.m000 * d.d000;
-            phi -= m.m200 * d.d200 + m.m020 * d.d020 + m.m002 * d.d002;
-            phi -= m.m110 * d.d110 + m.m101 * d.d101 + m.m011 * d.d011;
-            phi -= m.m300 * d.d300 + m.m030 * d.d030 + m.m003 * d.d003;
-            phi -= m.m210 * d.d210 + m.m201 * d.d201 + m.m120 * d.d120;
-            phi -= m.m102 * d.d102 + m.m021 * d.d021 + m.m012 * d.d012;
-            phi -= m.m111 * d.d111;
-            return phi;
-        }
-        case 4: {
-            double phi = -m.m000 * d.d000;
-            phi -= m.m200 * d.d200 + m.m020 * d.d020 + m.m002 * d.d002;
-            phi -= m.m110 * d.d110 + m.m101 * d.d101 + m.m011 * d.d011;
-            phi -= m.m300 * d.d300 + m.m030 * d.d030 + m.m003 * d.d003;
-            phi -= m.m210 * d.d210 + m.m201 * d.d201 + m.m120 * d.d120;
-            phi -= m.m102 * d.d102 + m.m021 * d.d021 + m.m012 * d.d012;
-            phi -= m.m111 * d.d111;
-            phi -= m.m400 * d.d400 + m.m040 * d.d040 + m.m004 * d.d004;
-            phi -= m.m310 * d.d310 + m.m301 * d.d301 + m.m130 * d.d130;
-            phi -= m.m103 * d.d103 + m.m031 * d.d031 + m.m013 * d.d013;
-            phi -= m.m220 * d.d220 + m.m202 * d.d202 + m.m022 * d.d022;
-            phi -= m.m211 * d.d211 + m.m121 * d.d121 + m.m112 * d.d112;
-            return phi;
-        }
-        default:
-            return gravity_potential_multipole_o5(m, d);
+        case 1: return -m.m000 * d.d000;
+        case 2: return potential_order<2>(m, d);
+        case 3: return potential_order<3>(m, d);
+        case 4: return potential_order<4>(m, d);
+        default: return gravity_potential_multipole_o5(m, d);
     }
 }
 
 Vec3 gravity_accel_multipole(const MultipoleMoment& m, const PotentialDerivatives& d,
                              unsigned char order) {
-    double ax = -m.m000 * d.d100;
-    double ay = -m.m000 * d.d010;
-    double az = -m.m000 * d.d001;
-    unsigned char o = (order < 5) ? order : 5;
-    switch (o) {
+    switch (order) {
         case 0:
-        case 1:
-            break;
-        case 2: {
-            ax -= m.m100 * d.d200 + m.m010 * d.d110 + m.m001 * d.d101;
-            ay -= m.m100 * d.d110 + m.m010 * d.d020 + m.m001 * d.d011;
-            az -= m.m100 * d.d101 + m.m010 * d.d011 + m.m001 * d.d002;
-            break;
-        }
-        case 3: {
-            ax -= m.m100 * d.d200 + m.m010 * d.d110 + m.m001 * d.d101;
-            ay -= m.m100 * d.d110 + m.m010 * d.d020 + m.m001 * d.d011;
-            az -= m.m100 * d.d101 + m.m010 * d.d011 + m.m001 * d.d002;
-            ax -= m.m200 * d.d300 + m.m020 * d.d120 + m.m002 * d.d102;
-            ax -= m.m110 * d.d210 + m.m101 * d.d201 + m.m011 * d.d111;
-            ay -= m.m200 * d.d210 + m.m020 * d.d030 + m.m002 * d.d012;
-            ay -= m.m110 * d.d120 + m.m101 * d.d111 + m.m011 * d.d021;
-            az -= m.m200 * d.d201 + m.m020 * d.d021 + m.m002 * d.d003;
-            az -= m.m110 * d.d111 + m.m101 * d.d102 + m.m011 * d.d012;
-            break;
-        }
-        case 4: {
-            Vec3 a3 = gravity_accel_multipole(m, d, 3);
-            ax = a3.x;
-            ay = a3.y;
-            az = a3.z;
-            ax -= m.m003 * d.d103
-                + m.m012 * d.d112
-                + m.m021 * d.d121
-                + m.m030 * d.d130
-                + m.m102 * d.d202
-                + m.m111 * d.d211
-                + m.m120 * d.d220
-                + m.m201 * d.d301
-                + m.m210 * d.d310
-                + m.m300 * d.d400;
-            ay -= m.m003 * d.d013
-                + m.m012 * d.d022
-                + m.m021 * d.d031
-                + m.m030 * d.d040
-                + m.m102 * d.d112
-                + m.m111 * d.d121
-                + m.m120 * d.d130
-                + m.m201 * d.d211
-                + m.m210 * d.d220
-                + m.m300 * d.d310;
-            az -= m.m003 * d.d004
-                + m.m012 * d.d013
-                + m.m021 * d.d022
-                + m.m030 * d.d031
-                + m.m102 * d.d103
-                + m.m111 * d.d112
-                + m.m120 * d.d121
-                + m.m201 * d.d202
-                + m.m210 * d.d211
-                + m.m300 * d.d301;
-            break;
-        }
-        default:
-            return gravity_accel_multipole_o5(m, d);
+        case 1: return Vec3(-m.m000 * d.d100, -m.m000 * d.d010, -m.m000 * d.d001);
+        case 2: return acceleration_order<2>(m, d);
+        case 3: return acceleration_order<3>(m, d);
+        case 4: return acceleration_order<4>(m, d);
+        default: return gravity_accel_multipole_o5(m, d);
     }
-    return Vec3(ax, ay, az);
 }
-
-// Explicit instantiations (consumers link against these).
-template struct MultipoleEval<0>;
-template struct MultipoleEval<2>;
-template struct MultipoleEval<3>;
-template struct MultipoleEval<4>;
-template struct MultipoleEval<5>;
 
 } // namespace gravity

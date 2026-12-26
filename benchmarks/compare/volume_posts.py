@@ -1,6 +1,5 @@
 """Time physical volume and linear image operations with their C++ kernels on and off."""
 
-import os
 from argparse import ArgumentParser
 from pathlib import Path
 from statistics import median
@@ -94,11 +93,7 @@ def main():
     args = parser.parse_args()
     if min(args.threads, args.repeats) < 1:
         parser.error("threads and repeats must be positive")
-    os.environ["OMP_NUM_THREADS"] = str(args.threads)
-    os.environ["OMP_DYNAMIC"] = "FALSE"
-    for name in ("OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "BLIS_NUM_THREADS"):
-        os.environ[name] = "1"
-    load_source(Path.cwd(), KERNELS)
+    load_source(Path.cwd(), KERNELS, threads=args.threads)
     print(f"OMP_NUM_THREADS={args.threads}  repeats={args.repeats}")
     for module, key, label, run in workloads():
         measure(module, key, label, run, args.repeats)

@@ -324,14 +324,14 @@ class SphRender:
     >>> from pynbodyext.calculate import Bin1D
     >>> sim = pynbody.new(gas=2)
     >>> sim["pos"].units = "kpc"
-    >>> sim["mass"] = SimArray([1., 1.], "Msol")
+    >>> sim["mass"] = SimArray([1.0, 1.0], "Msol")
     >>> sim["smooth"] = SimArray([0.4, 0.4], "kpc")
-    >>> sim["vz"] = SimArray([-4., 4.], "km s^-1")
-    >>> sim["vol"] = SimArray([1., 3.], "kpc^3")
+    >>> sim["vz"] = SimArray([-4.0, 4.0], "km s^-1")
+    >>> sim["vol"] = SimArray([1.0, 3.0], "kpc^3")
     >>> bins = (Bin1D("x", -1.5, 1.5, 3) @ Bin1D("y", -1.5, 1.5, 3))(sim)
     >>> assert bins.sph_render["mass.sum"][1, 1] > 0
-    >>> np.testing.assert_allclose(bins.gas.sph_render["vz.mean@mass"][1, 1], 0.)
-    >>> np.testing.assert_allclose(bins.sph_render["vz.mean@vol"][1, 1], 2.)
+    >>> np.testing.assert_allclose(bins.gas.sph_render["vz.mean@mass"][1, 1], 0.0)
+    >>> np.testing.assert_allclose(bins.sph_render["vz.mean@vol"][1, 1], 2.0)
     """
 
     def __init__(
@@ -643,7 +643,7 @@ class SphRender:
         """
         base = DensityResolver.strip(key) if isinstance(key, str) else None
         if base is not None:
-            return self._density(str(key), base)
+            return self._density_resolver.resolve(str(key), base)
 
         spec = type(self._result)._extensions.get_derived_spec(self._result, key)
         if spec is None:
@@ -663,16 +663,6 @@ class SphRender:
             "allow_sph=True if it is a per-cell function of the quantities it reads; a smoothed "
             "version of it would otherwise mean something else."
         )
-
-    def _density(self, key: str, base: str) -> BinsArray:
-        """``<field>.density``: the smoothed map divided by the cell measure.
-
-        Reuses :class:`~.query.DensityResolver` — the strict query's own definition
-        of the suffix — with this view as its numerator source, so ``"mass.density"``,
-        ``"mass.sum.density"`` and ``"count.density"`` behave exactly as they do on
-        the result, only smoothed.
-        """
-        return self._density_resolver.resolve(key, base)
 
     def _sibling(self, model: BinResultModel) -> SphRender:
         """A view of a sub-result, with this view's own settings."""
@@ -694,9 +684,7 @@ class SphRender:
         """Reduce kernel-weighted neighbours, including periodic images, one slab at a time."""
         grid = slab_grid(plan)
         shape = grid.shape
-        # The layout already checks for positive lengths. Only a nonzero
-        # floor needs a separate column for this read-only pair builder.
-        smoothing = plan["smooth"] if self._smooth_floor == 0 else self._smoothing(plan["smooth"])
+        smoothing = self._smoothing(plan["smooth"])
         kernel = self._kernel(projected=len(shape) == 2)
         particle, shift = images(plan, smoothing)
         if not len(particle):

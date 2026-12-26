@@ -2,7 +2,7 @@
 
 import numpy as np
 import pytest
-from native_helpers import require_native
+from native_helpers import record_volume_calls, require_native
 from pynbody.array import SimArray
 
 from pynbodyext.imaging.volume import Camera, TransferFunction, render, transfer
@@ -38,22 +38,7 @@ def test_native_batches_match_numpy(monkeypatch, periodic, perspective):
     else:
         camera = Camera([0.5] * 3, [1, -1, 2], [1.5, 2], 2.7, (13, 7))
 
-    native = transfer._volume_kernel
-    calls = []
-
-    def checked(name):
-        kernel = native(name)
-        assert kernel is not None
-
-        def invoke(*args):
-            result = kernel(*args)
-            assert result is not None
-            calls.append(name)
-            return result
-
-        return invoke
-
-    monkeypatch.setattr(transfer, "_volume_kernel", checked)
+    calls = record_volume_calls(monkeypatch)
     actual = render(grid, camera, tf, batch_size=20)
     assert calls == ["grid_segments", "volume_composite"] * 5
     monkeypatch.setattr(transfer, "_volume_kernel", lambda name: None)

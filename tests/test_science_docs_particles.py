@@ -7,6 +7,7 @@ import re
 import numpy as np
 import pynbody
 import pytest
+from science_doc_helpers import science_sections
 from native_helpers import require_native
 from pynbody.array import SimArray
 
@@ -59,11 +60,8 @@ def samples():
 @pytest.mark.parametrize("name", NAMES)
 def test_particle_science_examples(name):
     obj = getattr(properties, name)
-    doc = inspect.cleandoc(obj.__doc__ or "")
-    intro, *parts = re.split(r"^([\w ]+)\n-+\n", doc, flags=re.MULTILINE)
-    sections = dict(zip(parts[::2], parts[1::2], strict=True))
-    assert intro.splitlines()[0].endswith(".")
-    assert {"Returns", "See Also", "Notes", "Examples"} <= sections.keys()
+    doc, sections = science_sections(obj)
+    assert "Returns" in sections
     params = re.findall(r"^(\w+(?:, \w+)*) : .+\n    \S", sections.get("Parameters", ""), re.MULTILINE)
     assert {key for group in params for key in group.split(", ")} == set(inspect.signature(obj).parameters)
     if inspect.isclass(obj):

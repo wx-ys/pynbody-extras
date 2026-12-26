@@ -1,11 +1,10 @@
 """Exercise the same Database workflows against real SQL connections."""
 
 import os
-from concurrent.futures import ThreadPoolExecutor
-from threading import Barrier
 from uuid import uuid4
 
 import pytest
+from store_helpers import check_concurrent_first_open
 from sqlalchemy import URL, create_engine, make_url
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.schema import CreateSchema, DropSchema
@@ -64,15 +63,7 @@ def test_sql_backend_reopen_refresh_and_read_only(url, tmp_path):
 
 
 def test_concurrent_first_open(url):
-    barrier = Barrier(3)
-
-    def open_database(_):
-        barrier.wait(timeout=15)
-        with Database(url) as db:
-            return db.database_id
-
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        assert len(set(pool.map(open_database, range(3)))) == 1
+    check_concurrent_first_open(url)
 
 
 def test_injected_backend_is_scoped_to_one_engine(tmp_path):

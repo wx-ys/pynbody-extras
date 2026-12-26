@@ -138,7 +138,7 @@ def analyse_disc(sample: _Sample, config: "DehnenBar") -> dict[str, Any]:
         # The reference assigns the nearest azimuthal cell in single precision.
         nphi = 1 << (2 * int(config.max_mode) - 1).bit_length()
         azimuth = np.angle(sample.direction.astype(np.complex64))
-        cells = ((azimuth * np.float32(nphi / (2 * np.pi)) + 0.5) % nphi).astype(np.intp)
+        cells = np.floor(azimuth * np.float32(nphi / (2 * np.pi)) + 0.5).astype(np.intp) % nphi
     for row, (a, b) in enumerate(intervals):
         mass = sample.mass[a:b]
         area = np.pi * (edges[row, 1] - edges[row, 0])

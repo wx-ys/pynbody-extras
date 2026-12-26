@@ -1,6 +1,5 @@
 """Exercise detached readers and scientific functions without live calculator hosts."""
 
-from pathlib import Path
 import subprocess
 import sys
 
@@ -28,7 +27,7 @@ import pytest
         ),
         (
             "from pynbodyext.properties import ParamSum; ParamSum('mass')",
-            ("filters.filt", "kernels.weighted_quantiles", "calculate.bins._weighted_quantiles"),
+            ("filters.filt", "kernels.weighted_quantiles"),
         ),
         (
             "from pynbodyext.properties import ppv_spectrum, position_velocity",
@@ -56,11 +55,7 @@ sys.meta_path.insert(0, Block())
     assert proc.returncode == 0, proc.stderr
 
 
-def test_shared_helpers_have_multiple_extension_consumers():
-    from import_graph import runtime_importers
-
-    root = Path(__file__).resolve().parents[1]
-    graph = runtime_importers(root / "pynbodyext", package_root=root)
+def test_shared_helpers_have_multiple_extension_consumers(graph):
     for module in graph:
         if not module.startswith("pynbodyext.extensions._shared."):
             continue

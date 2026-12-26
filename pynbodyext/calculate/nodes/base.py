@@ -415,7 +415,7 @@ class CombinedCalculator(CalculatorBase[tuple[Unpack[Ts]], tuple[Unpack[Ts]]], G
         super().__init__(name=name)
         flat: list[CalculatorBase[Any, Any]] = []
         for item in items:
-            if isinstance(item, CombinedCalculator):
+            if isinstance(item, CombinedCalculator) and item.scope.is_empty:
                 flat.extend(item.items)
             else:
                 flat.append(item)
@@ -445,7 +445,14 @@ class CombinedCalculator(CalculatorBase[tuple[Unpack[Ts]], tuple[Unpack[Ts]]], G
     def execute(self, ctx: ExecutionContext, input: NodeInput) -> tuple[Unpack[Ts]]:
         """Evaluate each child on the same input and return its public value in an ordered tuple."""
         with ctx.phase(self, "calculate"):
-            return tuple(ctx.public_value(item, input) for item in self.items)
+            values = []
+            for item in self.items:
+                value = ctx.public_value(item, input)
+                if isinstance(item, CombinedCalculator):
+                    values.extend(value)
+                else:
+                    values.append(value)
+            return tuple(values)
 
 
 _register_builtin_calculator_base(CalculatorBase)

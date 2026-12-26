@@ -68,13 +68,16 @@ def test_snapshot_self_evaluation_and_unknown_method(point_mass, calculate, shap
     "calculate, quantity, power", [(calculate_potential, "potentials", 1), (calculate_acceleration, "accelerations", 2)]
 )
 def test_snapshot_tree_options_reach_the_native_solver(calculate, quantity, power):
-    sim = pynbody.new(dm=64)
-    sim["pos"] = SimArray(np.random.default_rng(3).normal(size=(64, 3)), "kpc")
-    sim["mass"] = SimArray(np.ones(64), "Msol")
+    # Subdivide far enough that changing order, theta or leaf capacity changes the result.
+    n = 400
+    theta = 0.85
+    sim = pynbody.new(dm=n)
+    sim["pos"] = SimArray(np.random.default_rng(3).normal(size=(n, 3)), "kpc")
+    sim["mass"] = SimArray(np.ones(n), "Msol")
     options = {"leaf_capacity": 63, "multipole_order": 1}
     reference = Gravity(sim["pos"], sim["mass"], **options).tree
-    native = getattr(reference, f"compute_{quantity}")(0.7, 1)
-    result = calculate(sim, method="tree", theta=0.7, threads=1, **options)
+    native = getattr(reference, f"compute_{quantity}")(theta, 1)
+    result = calculate(sim, method="tree", theta=theta, threads=1, **options)
     expected = native * (units.G * units.Msol / units.kpc**power).in_units(result.units)
     np.testing.assert_allclose(np.asarray(result), expected, rtol=1e-12, atol=0)
 

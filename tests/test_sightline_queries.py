@@ -10,6 +10,12 @@ from pynbodyext import viz
 from pynbodyext.imaging.volume import transfer
 
 
+@pytest.fixture(params=["default", "python"])
+def volume_dispatch(request, monkeypatch):
+    if request.param == "python":
+        monkeypatch.setattr(transfer, "_volume_kernel", lambda name: None)
+
+
 def camera():
     return viz.Camera([0] * 3, [0, 0, 1], 1, 2, (2, 3))
 
@@ -23,10 +29,7 @@ def slab(split=False):
     )
 
 
-@pytest.mark.parametrize("fallback", [False, True])
-def test_named_query_and_subdivision(fallback, monkeypatch, tmp_path):
-    if fallback:
-        monkeypatch.setattr(transfer, "_volume_kernel", lambda name: None)
+def test_named_query_and_subdivision(volume_dispatch, tmp_path):
     keys = {
         "v.mean@rho": 2.5,
         "v.disp@rho": np.sqrt(0.75),
@@ -83,10 +86,7 @@ def test_invalid_key(key):
         viz.view(camera()).query(key)
 
 
-@pytest.mark.parametrize("fallback", [False, True])
-def test_continuous_field_and_weight_including_zero_crossing(fallback, monkeypatch):
-    if fallback:
-        monkeypatch.setattr(transfer, "_volume_kernel", lambda name: None)
+def test_continuous_field_and_weight_including_zero_crossing(volume_dispatch):
     # v = z, w = max(z,0) on [-1,1]. Normalized CDF on [0,1] is v**2.
     vol = viz.VoronoiVolume([[0, 0, 0]], v=[0.0], w=[0.0]).with_gradients(
         gradients={"v": [[0, 0, 1]], "w": [[0, 0, 1]]}, limit=False
@@ -190,14 +190,11 @@ def test_query_replay_with_real_calculator_and_explicit_key_order():
     np.testing.assert_allclose(plan.image("v.disp@rho")(sim).data, np.sqrt(3))
 
 
-@pytest.mark.parametrize("fallback", [True, False])
-def test_leaf_quantiles_clipped_empty_and_missing(fallback, monkeypatch):
+def test_leaf_quantiles_clipped_empty_and_missing(volume_dispatch):
     import pynbody
 
     from pynbodyext.properties import LeafGrid
 
-    if fallback:
-        monkeypatch.setattr(transfer, "_volume_kernel", lambda name: None)
     sim = pynbody.new(gas=2)
     sim["pos"] = SimArray([[0.5, 0.5, -0.5], [0.5, 0.5, 0.5]], "kpc")
     sim["mass"] = SimArray([1.0, 3.0], "Msol")
@@ -213,12 +210,9 @@ def test_leaf_quantiles_clipped_empty_and_missing(fallback, monkeypatch):
 
 
 @pytest.mark.parametrize("sign", [-1, 1])
-@pytest.mark.parametrize("fallback", [True, False])
-def test_limiter_atoms_and_shared_percentile_order(monkeypatch, sign, fallback):
+def test_limiter_atoms_and_shared_percentile_order(monkeypatch, sign, volume_dispatch):
     from pynbodyext.imaging.volume import _distribution
 
-    if fallback:
-        monkeypatch.setattr(transfer, "_volume_kernel", lambda name: None)
     g = viz.VoronoiVolume([[0, 0, 0], [0, 0, -10], [0, 0, 10]], v=[0.0, -1.0, 1.0])
     mesh = g.with_gradients(gradients={"v": [[0.0, 0.0, 2.0]] * 3})
     cam = viz.Camera([0] * 3, [0, 0, sign], 1, 2, (3, 2))
@@ -255,10 +249,7 @@ def test_invalid_percentile_and_duplicate_or_empty_keys():
     assert view.projections == ()
 
 
-@pytest.mark.parametrize("fallback", [True, False])
-def test_very_small_quantile_on_linear_ramp(monkeypatch, fallback):
-    if fallback:
-        monkeypatch.setattr(transfer, "_volume_kernel", lambda name: None)
+def test_very_small_quantile_on_linear_ramp(volume_dispatch):
     mesh = viz.VoronoiVolume([[0, 0, 0]], v=[1.0]).with_gradients(gradients={"v": [[0, 0, 1]]}, limit=False)
     obs = viz.view(camera()).percentile("v", 1e-50, name="tail").apply(mesh)
     np.testing.assert_allclose(obs.image("tail").data, 2.0e-52, atol=0, rtol=1.0e-13)

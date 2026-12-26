@@ -23,10 +23,7 @@ _MAX_REPR_LENGTH = 120
 
 
 def _short_repr(value: Any) -> str:
-    text = repr(value)
-    if len(text) > _MAX_REPR_LENGTH:
-        return text[: _MAX_REPR_LENGTH - 3] + "..."
-    return text
+    return _truncate_text(repr(value), _MAX_REPR_LENGTH)
 
 
 def _field_names(value: Any, *, fallback_to_string: bool = False) -> tuple[str, ...]:
@@ -337,14 +334,7 @@ def _candidate_snapshot_classes() -> tuple[type[Any], ...]:
                 classes.append(cls)
                 classes.extend(_all_subclasses(cls))
 
-    seen: set[type[Any]] = set()
-    unique: list[type[Any]] = []
-    for cls in classes:
-        if cls in seen:
-            continue
-        seen.add(cls)
-        unique.append(cls)
-    return tuple(unique)
+    return tuple(dict.fromkeys(classes))
 
 
 class _SnapshotPatchManager:

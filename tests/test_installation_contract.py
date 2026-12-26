@@ -46,7 +46,7 @@ def test_core_owns_the_existing_import_package_without_mandatory_orm():
 
 def test_core_declares_the_single_generated_disclosure_resource():
     package_data = metadata(ROOT / "pyproject.toml")["tool"]["setuptools"]["package-data"]
-    assert set(package_data["pynbodyext"]) == {"**/*.css", "py.typed", "_disclosure.json.gz"}
+    assert set(package_data["pynbodyext"]) == {"**/*.css", "py.typed", "_disclosure.json.gz", "util/default.mplstyle"}
 
 
 def test_artifact_checker_rejects_missing_duplicate_and_raw_guide_data():

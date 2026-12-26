@@ -66,7 +66,9 @@ def test_composed_bar_structure_does_not_require_velocities():
     assert "vel" not in disclose("binnd/derived/A2", level=2)["details"]["particles"]
     rings = Bin1D("rxy", "0.5 kpc", "4.5 kpc", 4)
     plan = BarStructure(source=FourierModes(rings, modes=(2,), pattern_speed=False))
-    bar = plan(synthetic_disc().star)
+    sim = synthetic_disc()
+    del sim["vel"]
+    bar = plan(sim.star)
     assert bar["detected"] and float(bar["length"].in_units("kpc")) == pytest.approx(3.5)
 
 

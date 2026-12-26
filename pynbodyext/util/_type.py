@@ -26,9 +26,7 @@ __all__ += [
     "SimNpArrayFunc",
     "SignatureProvider",
 ]
-# ---------------- General---------------------------------
 
-# can be convert to Unit
 UnitLike: TypeAlias = UnitBase | str
 """A type alias representing values that can be converted to a pynbody Unit."""
 
@@ -47,7 +45,6 @@ FilterLike: TypeAlias = Filter | np.ndarray | Family | slice | int | np.int32 | 
 """A type alias representing valid filters for simulation snapshots."""
 
 
-# TransformLike(sim) -> Transformation
 TransformLike: TypeAlias = Callable[[SimSnap], Transformation]
 """A type alias representing a callable that takes a simulation snapshot and returns a Transformation."""
 
@@ -103,7 +100,6 @@ __all__ += ["register_annotation_names", "annotation_names"]
 
 
 __all__ += ["has_signature", "get_signature_safe"]
-# ---------------helpful functions---------------------
 
 
 def class_path(obj: object) -> str:
@@ -127,7 +123,17 @@ def import_object(path: str) -> Any:
     module_name, _, qualname = path.rpartition(".")
     if not module_name or not qualname:
         raise ValueError(f"invalid object path: {path!r}")
-    obj: Any = importlib.import_module(module_name)
+    while True:
+        try:
+            obj: Any = importlib.import_module(module_name)
+            break
+        except ModuleNotFoundError as exc:
+            if not exc.name or not (module_name == exc.name or module_name.startswith(exc.name + ".")):
+                raise
+            module_name, _, tail = module_name.rpartition(".")
+            if not module_name:
+                raise
+            qualname = f"{tail}.{qualname}"
     for part in qualname.split("."):
         obj = getattr(obj, part)
     return obj
@@ -137,13 +143,7 @@ __all__ += ["class_path", "import_object"]
 
 
 def has_signature(obj: object) -> bool:
-    """
-    Return True if obj appears to provide a signature() call.
-    Uses runtime Protocol check or presence of a callable attribute.
-    """
-    if isinstance(obj, SignatureProvider):
-        return True
-    # fallback: attribute exists and is callable
+    """Return whether the object exposes a callable signature."""
     return callable(getattr(obj, "signature", None))
 
 
@@ -154,7 +154,6 @@ def get_signature_safe(obj: object, *, fallback_to_id: bool = True) -> object | 
     - If calling raises, return ("id", id(obj)) when fallback_to_id True, else return None.
     - If obj has no signature(), return None or id fallback.
     """
-    # None -> None (no signature)
     if obj is None:
         return None
 

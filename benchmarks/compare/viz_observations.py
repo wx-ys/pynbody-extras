@@ -1,7 +1,6 @@
 """Compare separate AGORA maps and RGB against one shared camera traversal."""
 
 import gc
-import os
 import tracemalloc
 from argparse import ArgumentParser
 from contextlib import ExitStack
@@ -174,11 +173,7 @@ def main():
         parser.error("Use positive threads and repeats and at least two pixels across.")
     if not args.snapshot.is_file():
         parser.error("Prepare AGORA with make test-data or supply --snapshot PATH")
-    os.environ["OMP_NUM_THREADS"] = str(args.threads)
-    os.environ["OMP_DYNAMIC"] = "FALSE"
-    for key in ("OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "BLIS_NUM_THREADS"):
-        os.environ[key] = "1"
-    load_source(Path.cwd(), ("grid_projection", "grid_segments", "VoronoiIndex", "observation_moments"))
+    load_source(Path.cwd(), ("grid_projection", "grid_segments", "VoronoiIndex", "observation_moments"), threads=args.threads)
     print(f"{args.snapshot}  OMP_NUM_THREADS={args.threads}  repeats={args.repeats}", flush=True)
     for label, scene, request in workloads(args.snapshot, args.width):
         measure(label, scene, request, args.repeats)

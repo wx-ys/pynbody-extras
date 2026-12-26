@@ -58,10 +58,6 @@ def _native_deposition() -> Callable[..., tuple[np.ndarray, np.ndarray, np.ndarr
     return _native_symbol("sph_deposit")
 
 
-def _supports_single() -> bool:
-    return _native_symbol("sph_deposit_float32", False)
-
-
 def _positions(
     columns: tuple[np.ndarray, ...], selection: np.ndarray | slice, edges: tuple[np.ndarray, ...], periodic: bool
 ) -> np.ndarray:
@@ -158,7 +154,7 @@ def deposit_fields(
         measure = np.multiply.outer(measure, np.diff(edge))
     if not np.isfinite(measure).all() or np.any(measure <= 0):
         raise ValueError("Cell measures must be positive and finite.")
-    borrow_single = method == "sph" and _supports_single()
+    borrow_single = method == "sph" and _native_symbol("sph_deposit_float32", False)
     values, unit = _read(sim, field, field_units, readonly=True, borrow_single=borrow_single)
     if scalar_only and values.ndim != 1:
         raise ValueError("Deposit queries require a scalar field. Use ParticleDeposit for vectors.")

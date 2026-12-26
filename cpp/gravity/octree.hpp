@@ -26,6 +26,10 @@ struct Node {
     std::optional<std::array<size_t, 8>> children;
     // Particle indices in this node's subtree.
     std::vector<size_t> indices;
+
+    size_t octant(const Vec3& p) const {
+        return (p.x >= center.x ? 1u : 0u) | (p.y >= center.y ? 2u : 0u) | (p.z >= center.z ? 4u : 0u);
+    }
 };
 
 // A spatial octree over 3-D points, with optional masses and softenings.
@@ -88,7 +92,7 @@ private:
     static std::pair<Vec3, double> bbox_of_points(const std::vector<Vec3>& pts);
     Node make_node(Vec3 center, double half_size, std::vector<size_t> indices);
     void subdivide_node(size_t node_idx);
-    void build_recursive(size_t node_idx);
+    void build_recursive(size_t node_idx, unsigned depth = 0);
     void build_treewalk_links();
     std::vector<NodeBh> build_bh_payload() const;
     std::optional<std::vector<double>> build_hmax_payload(

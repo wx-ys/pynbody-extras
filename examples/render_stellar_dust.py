@@ -85,6 +85,8 @@ def save_comparison(path: Path, clear: RenderResult, dusty: RenderResult, fracti
     before, after = [gaussian_filter(frame.rgb, sigma, mode="constant") for frame in (clear, dusty)]
     white = float(np.quantile(before.max(axis=-1), 0.998))
     if white <= 0:
+        white = float(before.max())
+    if white <= 0:
         raise ValueError("No stellar light in this view.")
     visible = before[..., 2] > 0.0005 * white
     ratio = np.divide(after[..., 2], before[..., 2], where=visible, out=np.ones_like(visible, dtype=float))

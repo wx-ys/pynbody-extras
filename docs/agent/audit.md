@@ -45,27 +45,27 @@ a re-export can contribute to a different area's count.
 
 <!-- api-audit -->
 
-476 modules · 1252 export paths · 739 export records · 363 candidates · 40 unlisted · 1764 members
+476 modules · 1252 export paths · 739 export records · 364 candidates · 40 unlisted · 1766 members
 
 | Scope | Total | Exported | Missing | One line | Parameters | Returns | Attributes | Notes | Examples |
 |---|---|---|---|---|---|---|---|---|---|
-| `candidate` | 363 | 0 | 88 | 210 | 23 | 26 | 3 | 32 | 33 |
+| `candidate` | 364 | 0 | 88 | 212 | 23 | 26 | 3 | 32 | 33 |
 | `export` | 683 | 683 | 0 | 0 | 448 | 446 | 156 | 635 | 683 |
-| `member` | 1764 | 0 | 0 | 1417 | 130 | 130 | 0 | 115 | 172 |
+| `member` | 1766 | 0 | 0 | 1420 | 130 | 129 | 0 | 115 | 172 |
 | `unlisted` | 40 | 0 | 5 | 27 | 2 | 2 | 0 | 0 | 0 |
-| **Σ** | 2850 | 683 | 93 | 1654 | 603 | 604 | 159 | 782 | 888 |
+| **Σ** | 2853 | 683 | 93 | 1659 | 603 | 603 | 159 | 782 | 888 |
 
 | Source area | Total | Exported | Missing | One line | Parameters | Returns | Attributes | Notes | Examples |
 |---|---|---|---|---|---|---|---|---|---|
 | `_disclosure` | 1 | 1 | 0 | 0 | 1 | 1 | 0 | 1 | 1 |
 | `analysis` | 66 | 61 | 0 | 0 | 37 | 37 | 26 | 66 | 66 |
-| `calculate` | 1342 | 235 | 36 | 863 | 184 | 180 | 66 | 273 | 342 |
-| `database` | 208 | 4 | 31 | 162 | 1 | 1 | 3 | 4 | 4 |
-| `extensions` | 442 | 140 | 9 | 264 | 151 | 162 | 1 | 167 | 167 |
+| `calculate` | 1345 | 235 | 36 | 866 | 184 | 180 | 66 | 273 | 342 |
+| `database` | 207 | 4 | 31 | 161 | 1 | 1 | 3 | 4 | 4 |
+| `extensions` | 442 | 140 | 9 | 265 | 151 | 161 | 1 | 167 | 167 |
 | `filters` | 39 | 10 | 0 | 29 | 10 | 10 | 0 | 10 | 10 |
 | `gravity` | 11 | 4 | 0 | 0 | 8 | 6 | 0 | 8 | 8 |
 | `imaging` | 204 | 52 | 1 | 82 | 64 | 66 | 17 | 64 | 95 |
-| `kernels` | 57 | 27 | 9 | 16 | 26 | 26 | 1 | 30 | 30 |
+| `kernels` | 58 | 27 | 9 | 17 | 26 | 26 | 1 | 30 | 30 |
 | `log` | 11 | 3 | 3 | 5 | 3 | 3 | 0 | 3 | 3 |
 | `orm` | 80 | 23 | 1 | 40 | 4 | 4 | 18 | 22 | 23 |
 | `plot` | 89 | 32 | 0 | 44 | 30 | 31 | 7 | 32 | 36 |
@@ -73,22 +73,22 @@ a re-export can contribute to a different area's count.
 | `sql` | 49 | 9 | 3 | 36 | 5 | 5 | 2 | 9 | 9 |
 | `sublink` | 11 | 0 | 0 | 3 | 7 | 5 | 1 | 8 | 8 |
 | `transforms` | 11 | 4 | 0 | 6 | 4 | 4 | 0 | 4 | 4 |
-| `util` | 53 | 9 | 0 | 25 | 10 | 12 | 3 | 9 | 10 |
+| `util` | 53 | 9 | 0 | 26 | 10 | 12 | 3 | 9 | 10 |
 | `viz` | 163 | 56 | 0 | 79 | 46 | 42 | 13 | 59 | 59 |
-| **Σ** | 2850 | 683 | 93 | 1654 | 603 | 604 | 159 | 782 | 888 |
+| **Σ** | 2853 | 683 | 93 | 1659 | 603 | 603 | 159 | 782 | 888 |
 
 | Role | Total | Exported | Missing | One line | Parameters | Returns | Attributes | Notes | Examples |
 |---|---|---|---|---|---|---|---|---|---|
 | `calculator` | 3 | 3 | 0 | 0 | 3 | 3 | 0 | 3 | 3 |
-| `class` | 157 | 73 | 26 | 39 | 43 | 32 | 18 | 69 | 79 |
+| `class` | 157 | 73 | 26 | 40 | 43 | 32 | 18 | 69 | 79 |
 | `configuration` | 8 | 6 | 0 | 0 | 5 | 2 | 2 | 6 | 6 |
 | `enum` | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 7 | 7 |
 | `exception` | 12 | 12 | 0 | 0 | 0 | 0 | 7 | 12 | 12 |
 | `filter` | 14 | 13 | 0 | 1 | 13 | 13 | 0 | 13 | 13 |
-| `function` | 515 | 266 | 55 | 151 | 263 | 267 | 0 | 262 | 286 |
+| `function` | 516 | 266 | 55 | 152 | 263 | 267 | 0 | 262 | 286 |
 | `interface` | 26 | 23 | 1 | 2 | 4 | 9 | 2 | 16 | 23 |
 | `measurement` | 75 | 74 | 0 | 1 | 69 | 74 | 0 | 74 | 74 |
-| `method` | 1435 | 0 | 0 | 1126 | 130 | 120 | 0 | 96 | 147 |
+| `method` | 1437 | 0 | 0 | 1129 | 130 | 119 | 0 | 96 | 147 |
 | `pipeline` | 1 | 1 | 0 | 0 | 1 | 1 | 0 | 1 | 1 |
 | `post` | 28 | 22 | 0 | 0 | 26 | 28 | 0 | 28 | 28 |
 | `postprocessor` | 33 | 33 | 0 | 0 | 33 | 33 | 1 | 33 | 33 |
@@ -96,7 +96,7 @@ a re-export can contribute to a different area's count.
 | `record` | 184 | 127 | 11 | 43 | 7 | 6 | 114 | 121 | 128 |
 | `result` | 17 | 17 | 0 | 0 | 0 | 0 | 15 | 16 | 17 |
 | `transform` | 6 | 6 | 0 | 0 | 6 | 6 | 0 | 6 | 6 |
-| **Σ** | 2850 | 683 | 93 | 1654 | 603 | 604 | 159 | 782 | 888 |
+| **Σ** | 2853 | 683 | 93 | 1659 | 603 | 603 | 159 | 782 | 888 |
 
 ### Distinct definitions with a shared export name
 

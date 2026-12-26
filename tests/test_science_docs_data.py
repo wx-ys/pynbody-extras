@@ -5,6 +5,7 @@ import inspect
 import re
 
 import pytest
+from science_doc_helpers import science_sections
 
 from pynbodyext import calculate
 
@@ -14,11 +15,7 @@ from pynbodyext import calculate
 )
 def test_public_data_examples(name):
     obj = getattr(calculate, name)
-    doc = inspect.cleandoc(obj.__doc__ or "")
-    summary, *blocks = re.split(r"^([\w ]+)\n-+\n", doc, flags=re.MULTILINE)
-    sections = dict(zip(blocks[::2], blocks[1::2], strict=True))
-    assert summary.splitlines()[0].endswith(".")
-    assert {"See Also", "Notes", "Examples"} <= sections.keys()
+    doc, sections = science_sections(obj)
     if name in {"Observation", "PreparedSPH", "VolumeData", "VoronoiData"}:
         names = [key for key in obj.__annotations__ if not key.startswith("_")]
         block = sections["Attributes"]

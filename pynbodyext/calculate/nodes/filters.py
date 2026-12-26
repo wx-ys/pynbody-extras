@@ -242,6 +242,8 @@ class FilterBase(RuntimeCalculatorBase[FilterResult, MaskArray], PynbodyFilter, 
         """Reject pre-filtering filters; compose filters with boolean ops."""
         raise TypeError("FilterBase do not support pre-filter; please use &, |, ~ to compose filters.")
 
+    filter = with_filter
+
     def __and__(self, other: object) -> AndFilter:
         if not isinstance(other, FilterBase):
             raise TypeError(f"unsupported operand for &: {type(other)!r}")

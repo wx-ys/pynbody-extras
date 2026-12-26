@@ -6,36 +6,21 @@ from dataclasses import asdict, dataclass, field
 from functools import cache
 from typing import TYPE_CHECKING, Any, ClassVar
 
-import numpy as np
-from pynbody import units
-
 from pynbodyext.calculate.bins import _projection
 from pynbodyext.calculate.bins._column_docs import Column, ColumnGroup, column_metadata
 from pynbodyext.calculate.bins._measurements import _gas_maps as _maps
 from pynbodyext.calculate.bins._particle_inputs import ParticleColumn, particle_kernel
 from pynbodyext.calculate.bins.arrays import BinsArray  # noqa: TC001 - public query annotations
-from pynbodyext.calculate.bins.extensions import BinQuery, _request, derived
-from pynbodyext.calculate.bins.registries import DEFAULT_REGISTRY
+from pynbodyext.calculate.bins.extensions import BinQuery, _named_request as _query, derived
 from pynbodyext.calculate.bins.science import query_factory
-from pynbodyext.kernels.gas import temperature_cuts
+from pynbodyext.kernels.gas import kelvin_cuts, temperature_cuts
+from pynbodyext.util._particle_fields import check_field_names as _require_field
 from pynbodyext.util.arrays import scalar_in_units
 
 if TYPE_CHECKING:
     from pynbody.array import SimArray
 
     from pynbodyext.calculate.bins._particle_inputs import ParticleInputs
-
-
-def _query(name: str, **params: Any) -> BinQuery[BinsArray]:
-    spec = DEFAULT_REGISTRY.definition(name)
-    if spec is None:
-        raise ValueError(f"Missing map query definition for {name!r}.")
-    return _request(spec, params)
-
-
-def _require_field(field: str) -> None:
-    if not isinstance(field, str) or not field.strip():
-        raise ValueError("Gas map queries require nonempty field names.")
 
 
 _SZ = {
@@ -395,11 +380,7 @@ def column_density(
     >>> plan = grid[key]
     >>> assert grid.queries.describe(key)["available"] and callable(plan)
     """
-    if units.has_units(temperature_cuts):
-        temperature_cuts = temperature_cuts.in_units("K")
-    if np.ndim(temperature_cuts) != 1:
-        raise ValueError("temperature_cuts must be a one-dimensional sequence.")
-    cuts = tuple(scalar_in_units(c, "K", "temperature_cuts") for c in temperature_cuts)
+    cuts = kelvin_cuts(temperature_cuts)
     mass = None if atomic_mass is None else scalar_in_units(atomic_mass, "g", "atomic_mass")
     params = asdict(_Species(number_field, element_field, mass, ion_fraction_field, cuts, temperature_field))
     return ColumnDensityQueries(

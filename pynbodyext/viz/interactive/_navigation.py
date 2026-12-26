@@ -11,7 +11,7 @@ from pynbodyext.imaging.volume._reduce import _relative_paths
 from pynbodyext.imaging.volume.animation import _rotate
 from pynbodyext.util.arrays import scalar_in_units
 from pynbodyext.util.camera import _coordinates
-from pynbodyext.viz.diagnostics import ray_profile
+from pynbodyext.viz.diagnostics import _detector_pixel, ray_profile
 
 if TYPE_CHECKING:
     from pynbodyext.viz.scenes import Scene
@@ -56,14 +56,7 @@ def target(
     if (method == "first_surface") != (threshold is not None) or (depth is not None and method != "peak_density"):
         raise ValueError("Supply a threshold only for first_surface or select a depth directly.")
     if depth is not None:
-        from pynbodyext.util._integers import is_integer
-
-        if len(pixel) != 2 or any(
-            not is_integer(i, 0) or i >= n for i, n in zip(pixel, camera.resolution, strict=True)
-        ):
-            raise ValueError("Choose a valid detector pixel.")
-        if camera.projection == "fisheye" and not camera.valid_pixels[pixel]:
-            raise ValueError("Pixel is outside the fisheye aperture.")
+        pixel = _detector_pixel(camera, pixel)
         distance = scalar_in_units(depth, "kpc", "depth")
         if not 0 <= distance <= camera.depth:
             raise ValueError("Depth must lie within this detector.")

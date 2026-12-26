@@ -6,7 +6,7 @@ import numpy as np
 import pynbody
 import pytest
 from sqlalchemy import event
-from test_database import write_snapshot
+from test_database import numbered_halos, write_snapshot
 
 import pynbodyext as pe
 from pynbodyext.calculate import Pipeline, PropertyBase
@@ -89,7 +89,6 @@ def test_same_output_predicates_and_pinned_root_with_projected_stellar_measureme
     stars = pynbody.load(str(path))
     stars["r_band_luminosity"] = [1.0, 1.0, 8.0, 2.0, 1.0, 1.0]
     with pe.Database(tmp_path / "db") as db:
-        assert hasattr(db, "results"), "saved outputs must be discoverable without reading their values"
         measured = recipe.run(stars)
         assert measured.value["Re"] == pytest.approx(3)
         assert measured.value["kinematics"]["krot"] == pytest.approx(1)
@@ -145,7 +144,6 @@ def test_transform_order_scope_layers_and_declared_use_roles(tmp_path):
         }
     )
     with pe.Database(tmp_path / "db") as db:
-        assert hasattr(db, "results"), "query declared output scopes independently of execution observations"
         recipe.run(sim).save(db)
         q = db.results
         assert paths(q.where(filter=Sphere)) == [("direct",)]
@@ -242,7 +240,6 @@ def test_frozen_study_keeps_actual_members_after_refresh_and_checks_ownership(tm
     selected = Disc(30.0, 4.5)
     recipe = Pipeline({"mass": ParamSum("mass").filter(selected), "plain": ParamSum("mass")}).transform(face)
     with pe.Database(tmp_path / "db") as db, pe.Database(tmp_path / "other") as other:
-        assert hasattr(db, "results"), "query actual uses by pinned version and scientific output"
         snap = db.register(sim, simulation="galaxies", snapshot="0")
         first = recipe.run(snap)
         study = db.study(objects=[snap], calculations={"profiles": recipe})
@@ -416,11 +413,9 @@ def test_large_reverse_membership_keeps_every_pinned_use_in_version_order(tmp_pa
 
 
 def test_repeating_catalogue_handles_keeps_one_row_per_scientific_locator(tmp_path):
-    from pynbody.halo.number_array import HaloNumberCatalogue
 
     sim = write_snapshot(tmp_path / "particles")
-    sim["grp"] = np.array([5, 5, 8, -1])
-    native = HaloNumberCatalogue(sim, array="grp", ignore=-1)
+    native = numbered_halos(sim)
     with pe.Database(tmp_path / "db") as db:
         snap = db.register(sim, simulation="run", snapshot="0")
         a, b = [db.register_catalogue(snap, native, name=name).halos[5] for name in ("a", "b")]

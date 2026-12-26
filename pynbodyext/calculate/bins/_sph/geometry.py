@@ -212,7 +212,10 @@ def boxsize(sim: Any, *, target: Any = None) -> float | None:
 
 def is_uniform(axis: Any) -> bool:
     edges = np.asarray(axis.edges, dtype=float)
-    return bool(np.allclose(np.diff(edges), np.diff(edges)[0]))
+    if edges.ndim != 1:
+        return False
+    widths = np.diff(edges)
+    return bool(np.all(widths > 0) and np.allclose(widths, widths[0], atol=0))
 
 
 def cell_centres(axis: Any) -> np.ndarray:
@@ -236,13 +239,7 @@ def offset_vectors(boxsize_value: float | None, axes: list[Any]) -> list[tuple[f
     (``_calculate_wrapping_repeat_array``); the same repeats are needed here, and
     ``boxsize is None`` means the single, unshifted case.
     """
-    if boxsize_value is None:
-        return [tuple(0.0 for _ in axes)]
-    per_axis = []
-    for axis in axes:
-        span = float(axis.edges[-1] - axis.edges[0])
-        repeats = int(round(span / (2.0 * boxsize_value))) + 1
-        per_axis.append(np.linspace(-repeats * boxsize_value, repeats * boxsize_value, 2 * repeats + 1))
+    per_axis = [wrap_offsets(axis, boxsize_value) for axis in axes]
     return [tuple(float(component) for component in combination) for combination in itertools.product(*per_axis)]
 
 

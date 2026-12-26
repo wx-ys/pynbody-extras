@@ -71,6 +71,10 @@ def _catalogue(positions: ArrayLike, masses: ArrayLike) -> tuple[np.ndarray, np.
     pos = np.array(raw, dtype=float, copy=True)
     pos[np.ma.getmask(positions)] = np.nan
     mass = _array(masses, "masses")
+    # The strict mass rank must distinguish adjacent integer masses beyond 2**53.
+    raw_mass = np.asarray(masses)
+    if raw_mass.dtype.kind in "iu":
+        mass = raw_mass
     if len(mass) != len(pos):
         raise ValueError("Provide one mass per position.")
     _check_dimension(positions, "kpc", "position")
@@ -255,7 +259,12 @@ def neighbour_environment(
     rows = _rows(targets, size, "targets")
     ref = _rows(neighbours, size, "neighbours")
     used = np.concatenate((rows, ref))
-    if not np.isfinite(pos[used]).all() or not np.isfinite(mass[used]).all():
+    missing = np.ma.getmask(masses)
+    if (
+        (isinstance(missing, np.ndarray) and missing[used].any())
+        or not np.isfinite(pos[used]).all()
+        or not np.isfinite(mass[used]).all()
+    ):
         raise ValueError("Selected masses and positions must be finite.")
     if np.any(mass[rows] <= 0) or np.any(mass[ref] < 0):
         raise ValueError("Target masses must be positive and neighbour masses nonnegative.")

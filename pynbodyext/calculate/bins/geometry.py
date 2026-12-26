@@ -1,9 +1,4 @@
-"""Axis geometry and measure computation over a bin provider.
-
-A *provider* is anything that exposes ``axes``, ``shape_bins``, and ``nbins`` —
-for now the :class:`~.result.BinNDResult` façade, later the ``BinResultModel``.
-This isolates geometry logic so it can be unit-tested independently.
-"""
+"""Compute grid geometry and physical measures for a bin result model."""
 
 from __future__ import annotations
 

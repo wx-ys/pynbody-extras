@@ -102,3 +102,22 @@ def test_main_branch_mapping_can_retain_original_full_tree_offsets():
     assert len(tree.main_branch((99, 7))) == 3
     with pytest.raises(KeyError, match="outside"):
         tree.progenitors((99, 7))
+
+
+def test_external_first_pointer_does_not_hide_sibling_cycles():
+    from pynbodyext.sublink import SubLinkTree
+
+    data = columns()
+    base = int(data["SubhaloID"][-1])
+    data["FirstProgenitorID"][-1] = 42
+    data["NextProgenitorID"][2] = base + 1
+    with pytest.raises(ValueError, match="cyc"):
+        SubLinkTree.read(data)
+
+
+@pytest.mark.parametrize("unit", ["ns", "s"])
+def test_duration_is_not_a_catalogue_key(unit):
+    from pynbodyext._sublink_io import validate_key
+
+    with pytest.raises(ValueError, match="integer pair"):
+        validate_key((np.timedelta64(1, unit), 0))

@@ -6,6 +6,7 @@ import re
 
 import pynbody
 import pytest
+from science_doc_helpers import science_sections
 from pynbody.array import SimArray
 
 from pynbodyext.calculate import bins as b
@@ -17,7 +18,6 @@ from pynbodyext.calculate.bins.images import ImagePlan, ImagePost, ImageTransfor
 from pynbodyext.calculate.bins.kinematics import KinematicsResult
 from pynbodyext.calculate.bins.observations import ObservationPlan, RenderPlan, view
 from pynbodyext.calculate.bins.profiles import AbundanceGradientResult, ProfilePost
-from pynbodyext.calculate.bins.registries import AXIS_MEASURE_TYPES, AXIS_MEASURES, AXIS_PROPERTIES, DEFAULT_REGISTRY
 from pynbodyext.extensions.profile_posts.stellar import AbundanceGradient, SpinAngle
 from pynbodyext.extensions.volume_posts.transforms import VolumeGradient, VolumeSmooth
 from pynbodyext.calculate.bins.volumes import VolumePlan, VolumePost, VolumeTransform, VoronoiProjection
@@ -115,32 +115,9 @@ def particles():
     return sim
 
 
-@pytest.fixture
-def local_bin_registries(monkeypatch):
-    """Keep example extensions local to their own test."""
-    registry = DEFAULT_REGISTRY
-    # A copied table must include the discovered providers before isolating examples.
-    registry.derived_keys()
-    monkeypatch.setitem(registry.derived._specs, b.BinNDResult, registry.derived._specs[b.BinNDResult].copy())
-    monkeypatch.setattr(registry.stat, "_classes", registry.stat._classes.copy())
-    monkeypatch.setattr(registry.pipeline, "_transforms", registry.pipeline._transforms.copy())
-    monkeypatch.setattr(registry.pipeline, "versions", registry.pipeline.versions.copy())
-    original = [
-        (table, table.copy()) for table in (b.BIN_ALGORITHMS, AXIS_MEASURE_TYPES, AXIS_MEASURES, AXIS_PROPERTIES)
-    ]
-    yield
-    for table, saved in original:
-        table.clear()
-        table.update(saved)
-
-
 @pytest.mark.parametrize("entry", PLANS + REDUCTIONS + POSTS, ids=lambda item: item.__name__)
-def test_bins_docstrings_and_examples(entry, particles, local_bin_registries):
-    doc = inspect.cleandoc(entry.__doc__ or "")
-    summary, *blocks = re.split(r"^([\w ]+)\n-+\n", doc, flags=re.MULTILINE)
-    assert summary.splitlines()[0].endswith(".")
-    sections = dict(zip(blocks[::2], blocks[1::2], strict=True))
-    assert {"See Also", "Notes", "Examples"} <= sections.keys()
+def test_bins_docstrings_and_examples(entry, particles, extension_registry):
+    doc, sections = science_sections(entry)
     if entry in RESULTS:
         assert "Attributes" in sections
         assert RESULTS[entry] <= set(re.findall(r"^(\w+) : ", sections["Attributes"], re.MULTILINE))

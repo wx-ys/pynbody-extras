@@ -7,12 +7,13 @@ from pynbody.snapshot import SimSnap
 from pynbodyext.calculate.bins._measurements._kinematics import measure
 from pynbodyext.calculate.bins._particle_inputs import particle_inputs
 from pynbodyext.calculate.bins.result import BinNDResult
-from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.nodes.properties import PropertyBase
-from pynbodyext.calculate.params.fields import Param
+from pynbodyext.calculate.params.fields import Param, record_init_value
 from pynbodyext.calculate.params.resolution import RuntimeValueResolver, resolve_value_for
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
+from pynbodyext.extensions.properties._axes import _same_frame
 from pynbodyext.kernels.kinematics import _SPEED, aperture_radii, project, validate_options
+from pynbodyext.util.arrays import _boundary_values
 
 __all__ = ["ProjectedKinematics"]
 
@@ -86,21 +87,27 @@ class ProjectedKinematics(PropertyBase[dict[str, Any]]):
     weight_field: str = Param.static(default="mass", kw_only=True)
     band: str | None = Param.static(default=None, kw_only=True)
     systemic_velocity: Param[Any] = Param(default=0.0, target_units=_SPEED, kw_only=True)
-    apertures: Param[Any] = Param(default=(), target_units="kpc", kw_only=True)
+    apertures: Param[Any] = Param(default=(), kw_only=True)
     axis_ratio: float = Param.static(default=1.0, kw_only=True)
     pa_deg: float = Param.static(default=0.0, kw_only=True)
 
     def __post_init__(self) -> None:
-        if isinstance(self.bins, CalculatorBase) and self.bins.scope.transforms:
-            raise ValueError("Apply transforms to ProjectedKinematics or its Pipeline instead of bins.")
+        _same_frame(self.bins, "ProjectedKinematics")
         validate_options(self.weight_field, self.band, self.axis_ratio, self.pa_deg)
+        radii = _boundary_values(self.apertures, "apertures")
+        if radii is not self.apertures:
+            self.apertures = radii
+            record_init_value(self, "apertures", radii)
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
         """Resolve each projected kinematic aperture radius in kpc."""
         values = super().resolve_params(runtime)
-        if isinstance(values["apertures"], (list, tuple)):
-            resolver = RuntimeValueResolver(runtime.ctx, runtime.input, ("init", "apertures"))
-            values["apertures"] = [resolve_value_for(resolver, r, target_units="kpc") for r in values["apertures"]]
+        radii = _boundary_values(values["apertures"], "apertures")
+        resolver = RuntimeValueResolver(runtime.ctx, runtime.input, ("init", "apertures"))
+        if isinstance(radii, (list, tuple)):
+            values["apertures"] = [resolve_value_for(resolver, r, target_units="kpc") for r in radii]
+        else:
+            values["apertures"] = resolve_value_for(resolver, radii, target_units="kpc")
         return values
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:

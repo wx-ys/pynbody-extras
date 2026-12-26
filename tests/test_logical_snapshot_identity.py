@@ -10,17 +10,18 @@ from dataclasses import FrozenInstanceError, replace
 import numpy as np
 import pynbody
 import pytest
+from store_helpers import version_store as version_store
 
-from pynbodyext.calculate import SampleTable
-from pynbodyext.calculate import EvalEngine, snapshot_identity
+from pynbodyext.calculate import (
+    ConfiguredSnapshotIdentity as Provider,
+    EvalEngine,
+    LogicalSnapshotIdentity as Identity,
+    SampleTable,
+    id_based_sim_identity,
+    snapshot_identity,
+)
 from pynbodyext.calculate.store import InMemoryResultStore
 from pynbodyext.properties import ParamSum
-
-
-def api():
-    from pynbodyext.calculate import ConfiguredSnapshotIdentity, LogicalSnapshotIdentity
-
-    return LogicalSnapshotIdentity, ConfiguredSnapshotIdentity
 
 
 def snapshot(path, masses=(1, 2, 3)):
@@ -31,23 +32,7 @@ def snapshot(path, masses=(1, 2, 3)):
     return sim
 
 
-@pytest.fixture(params=["memory", "sqlite"])
-def store(request, tmp_path):
-    if request.param == "memory":
-        yield InMemoryResultStore()
-    else:
-        pytest.importorskip("sqlalchemy")
-        from pynbodyext.sql import SQLAlchemyResultStore
-
-        adapter = SQLAlchemyResultStore(f"sqlite:///{tmp_path / 'logical.sqlite'}")
-        try:
-            yield adapter
-        finally:
-            adapter.engine.dispose()
-
-
 def test_relocated_snapshot_reuses_same_saved_version(store, tmp_path):
-    Identity, Provider = api()
     identity = Identity("project", "simulation", "099")
     old_path, new_path = tmp_path / "old/snap", tmp_path / "new/snap"
     before = Provider({old_path: identity})
@@ -65,7 +50,6 @@ def test_relocated_snapshot_reuses_same_saved_version(store, tmp_path):
 
 @pytest.mark.parametrize("field", ["project_id", "simulation_id", "timestep_id", "revision", "loader_id"])
 def test_every_logical_field_separates_cache_keys(field, store, tmp_path):
-    Identity, Provider = api()
     first_id = Identity("project", "simulation", "099")
     second_id = replace(first_id, **{field: "different"})
     path = tmp_path / "snap"
@@ -80,7 +64,6 @@ def test_every_logical_field_separates_cache_keys(field, store, tmp_path):
 
 
 def test_revision_can_be_omitted_and_refresh_is_explicit(store, tmp_path):
-    Identity, Provider = api()
     path = tmp_path / "snap"
     identity = Identity("project", "simulation", "099")
     assert identity.revision is None
@@ -98,7 +81,6 @@ def test_revision_can_be_omitted_and_refresh_is_explicit(store, tmp_path):
 
 
 def test_subsets_order_and_halo_numbers_are_preserved_across_locations(tmp_path):
-    Identity, Provider = api()
     identity = Identity("project", "simulation", "099", revision="r1")
     a, b = tmp_path / "a", tmp_path / "b"
     provider = Provider({a: identity, b: identity})
@@ -116,16 +98,15 @@ def test_subsets_order_and_halo_numbers_are_preserved_across_locations(tmp_path)
 
 
 def test_external_transform_falls_back_until_reverted(store, tmp_path):
-    Identity, Provider = api()
     path = tmp_path / "snap"
     provider = Provider({path: Identity("project", "simulation", "099")})
     sim = snapshot(path)
     initial = provider(sim)
     transformation = sim.translate([1, 0, 0])
     try:
-        assert provider(sim) == ("session", id(sim))
+        assert provider(sim) == id_based_sim_identity(sim)
         view = sim[[0, 1]]
-        assert provider(view) == ("session", id(view))
+        assert provider(view) == id_based_sim_identity(view)
         if store.persistent:
             with pytest.warns(UserWarning, match="session-only"):
                 result = ParamSum("mass").run(sim, store=store, sim_identity=provider)
@@ -136,16 +117,14 @@ def test_external_transform_falls_back_until_reverted(store, tmp_path):
 
 
 def test_unconfigured_objects_retain_existing_fallback(tmp_path):
-    Identity, Provider = api()
     provider = Provider({tmp_path / "registered": Identity("p", "s", "t")})
     unknown = snapshot(tmp_path / "unregistered")
     assert provider(unknown) == snapshot_identity(unknown)
     memory = pynbody.new(1)
-    assert provider(memory) == ("session", id(memory))
+    assert provider(memory) == id_based_sim_identity(memory)
 
 
 def test_config_is_detached_and_identity_is_frozen(tmp_path):
-    Identity, Provider = api()
     identity = Identity("project", "simulation", "099")
     path = tmp_path / "snap"
     config = {path: identity}
@@ -157,7 +136,6 @@ def test_config_is_detached_and_identity_is_frozen(tmp_path):
 
 
 def test_normalized_paths_cannot_have_conflicting_bindings(tmp_path, monkeypatch):
-    Identity, Provider = api()
     monkeypatch.chdir(tmp_path)
     identity = Identity("p", "s", "t")
     provider = Provider({"snap": identity, tmp_path / "snap": identity})
@@ -168,7 +146,6 @@ def test_normalized_paths_cannot_have_conflicting_bindings(tmp_path, monkeypatch
 
 @pytest.mark.parametrize("path", ["", "<created>", b"snap", "https://example.com/snap", "s3://bucket/snap"])
 def test_invalid_locations_are_not_silently_registered(path):
-    Identity, Provider = api()
     with pytest.raises((TypeError, ValueError)):
         Provider({path: Identity("p", "s", "t")})
 
@@ -186,7 +163,6 @@ def test_invalid_locations_are_not_silently_registered(path):
     ],
 )
 def test_invalid_identity_fields_are_rejected(field, value):
-    Identity, _ = api()
     kwargs = dict(project_id="p", simulation_id="s", timestep_id="t")
     kwargs[field] = value
     with pytest.raises((TypeError, ValueError)):
@@ -194,14 +170,12 @@ def test_invalid_identity_fields_are_rejected(field, value):
 
 
 def test_literal_ids_are_preserved_and_revision_none_is_not_string_none():
-    Identity, _ = api()
     identity = Identity(" P ", "s", "001")
     assert identity.signature() == ("sim", "pynbodyext.logical-snapshot/v1", " P ", "s", "001", None, "default")
     assert replace(identity, revision="None").signature() != identity.signature()
 
 
 def test_config_roundtrip_and_fresh_process_stability(tmp_path):
-    Identity, Provider = api()
     path = tmp_path / "snap"
     provider = Provider({path: Identity("项目", "simulation", "099", loader_id="physical-v1")})
     saved = provider.to_json()
@@ -220,7 +194,6 @@ print(json.dumps(provider(SimpleNamespace(filename=sys.argv[2]))))
 
 @pytest.mark.parametrize("change", ["schema", "missing", "extra", "relative", "conflict", "field", "identity-extra"])
 def test_invalid_json_is_rejected_before_use(tmp_path, change):
-    Identity, Provider = api()
     data = json.loads(Provider({tmp_path / "snap": Identity("p", "s", "t")}).to_json())
     if change == "schema":
         data["schema"] = "unknown"
@@ -243,7 +216,6 @@ def test_invalid_json_is_rejected_before_use(tmp_path, change):
 
 
 def test_identity_lookup_does_not_read_snapshot_files(tmp_path, monkeypatch):
-    Identity, Provider = api()
     sim = snapshot(tmp_path / "does-not-exist")
 
     def forbidden(*args, **kwargs):
@@ -257,7 +229,6 @@ def test_identity_lookup_does_not_read_snapshot_files(tmp_path, monkeypatch):
 
 
 def test_engine_and_sample_table_use_existing_identity_seam(store, tmp_path):
-    Identity, Provider = api()
     a, b = tmp_path / "a", tmp_path / "b"
     provider = Provider({a: Identity("p", "s", "t"), b: Identity("p", "s", "t")})
     calc = ParamSum("mass")
@@ -269,7 +240,6 @@ def test_engine_and_sample_table_use_existing_identity_seam(store, tmp_path):
 
 
 def test_sqlite_reopen_with_relocated_config(tmp_path):
-    Identity, Provider = api()
     pytest.importorskip("sqlalchemy")
     from pynbodyext.sql import SQLAlchemyResultStore
 
@@ -291,7 +261,6 @@ def test_sqlite_reopen_with_relocated_config(tmp_path):
 
 
 def test_sample_table_default_labels_identify_logical_rows(tmp_path):
-    Identity, Provider = api()
     a, b, alias = tmp_path / "a", tmp_path / "b", tmp_path / "alias"
     first_id = Identity("project", "simulation", "001")
     second_id = replace(first_id, timestep_id="002")
@@ -307,7 +276,6 @@ def test_sample_table_default_labels_identify_logical_rows(tmp_path):
 
 
 def test_sample_table_labels_include_logical_fields_and_view_suffixes(tmp_path):
-    Identity, Provider = api()
     identity = Identity("halo", "s", "t")  # project label must not be parsed as a view tag
     variants = [identity, replace(identity, revision="None"), replace(identity, loader_id="physical")]
     paths = [tmp_path / str(index) for index in range(len(variants))]

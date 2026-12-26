@@ -14,7 +14,7 @@ from pynbodyext.database.models import ResultSummary, SaveOperation
 from pynbodyext.filters import FamilyFilter
 from pynbodyext.properties import ParamSum
 
-from test_database import write_snapshot
+from test_database import numbered_halos, write_snapshot
 
 
 def pipeline():
@@ -33,7 +33,7 @@ def test_no_receipt_cannot_be_repaired_from_current_cache(tmp_path, monkeypatch)
     with pe.Database(tmp_path / "db") as db:
         first = pipeline().run(sim, database=db)
         snap = next(iter(db.snapshots))
-        assert hasattr(snap, "members"), "membership must be pinned to a confirmed producing version"
+        assert {hit.ref.record_ref for hit in snap.members["dm"].used_by} == {first.store_ref}
         former = counts(db)
         monkeypatch.setattr(db._store, "_put", lambda _: (_ for _ in ()).throw(RuntimeError("before receipt")))
         with pytest.raises(RuntimeError, match="before receipt"):
@@ -52,7 +52,6 @@ def test_failed_publication_is_invisible_and_exact_recovery_idempotent(tmp_path,
     sim = write_snapshot(tmp_path / "particles")
     with pe.Database(tmp_path / "db") as db, pe.Database(tmp_path / "db", read_only=True) as reader:
         snap = db.register(sim, simulation="run", snapshot="s")
-        assert hasattr(snap, "members"), "member publication is part of the final save transaction"
         old_finish = db._finish_save
         if boundary == "before_finalize":
             monkeypatch.setattr(db, "_finish_save", lambda _: (_ for _ in ()).throw(RuntimeError("before finalize")))
@@ -89,8 +88,7 @@ def test_two_connections_share_an_origin_and_pin_independent_uses(tmp_path):
     path = tmp_path / "db"
     gate = Barrier(2)
     with pe.Database(path) as setup:
-        root = setup.register(sim, simulation="run", snapshot="s")
-        assert hasattr(root, "members"), "independent writers must reuse the same archived origin"
+        setup.register(sim, simulation="run", snapshot="s")
     def produce(_):
         with pe.Database(path) as db:
             gate.wait(timeout=10)
@@ -117,7 +115,6 @@ def test_historical_observations_survive_partial_refresh_and_cache_reuse(tmp_pat
     sim = write_snapshot(tmp_path / "particles")
     with pe.Database(tmp_path / "db") as db:
         snap = db.register(sim, simulation="run", snapshot="s")
-        assert hasattr(snap, "members"), "failed scientific refreshes cannot publish observations"
         cc = Pipeline({"good": ParamSum("mass"), "bad": Failable()}).filter(FamilyFilter("dm"))
         first = cc.run(snap)
         before = counts(db)
@@ -154,16 +151,14 @@ def test_missing_member_tables_are_rejected_without_schema_writes(tmp_path, read
 
 def test_concurrent_first_runs_on_same_catalogue_halo_share_binding_and_origin(tmp_path, monkeypatch):
     import inspect
-    import numpy as np
-    from pynbody.halo.number_array import HaloNumberCatalogue
     from pynbodyext.database import catalogues
 
     sim = write_snapshot(tmp_path / "particles")
-    sim["grp"] = np.array([5, 5, 8, -1])
+    groups = numbered_halos(sim)
     path = tmp_path / "db"
     with pe.Database(path) as db:
         snap = db.register(sim, simulation="run", snapshot="s")
-        db.register_catalogue(snap, HaloNumberCatalogue(sim, array="grp", ignore=-1), name="groups")
+        db.register_catalogue(snap, groups, name="groups")
     at_binding = Barrier(2)
     at_unlocked_read = Barrier(2)
     original = catalogues._bind_object

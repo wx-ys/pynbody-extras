@@ -208,7 +208,7 @@ class SavedBins(BinPlotMixin, BinValue, GridOperations[_FieldT]):
                 if not recipe or not same_key(recipe[1:4], (query.name, query.version, query.params)):
                     raise KeyError(f"Saved definition for {key!r} does not match the requested version or parameters")
             return cast("_FieldT", column)
-        base = density_base(key)
+        base = density_base(key) if isinstance(query, str) else None
         if base is not None:
             canonical = canonical_density(base)
             if canonical in self._fields:
@@ -242,7 +242,7 @@ def _detach(grid: Any, fields: dict[str, BinsArray]) -> SavedBins[Any]:
     for key, field in fields.items():
         if field.bins is not grid:
             raise ValueError("All columns must come from the same grid.")
-        values = SimArray(np.array(field, copy=True), field.units)
+        values = SimArray(np.asarray(field), field.units, copy=False)
         result = BinsArray(
             detached, values, name=field.name, field=field.field, mode=field.mode, provenance=field.provenance
         )

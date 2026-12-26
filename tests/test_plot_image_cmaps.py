@@ -61,14 +61,22 @@ def test_sauron_table_is_the_published_one() -> None:
     np.testing.assert_allclose(SAURON_RGB[5], [0.0, 0.9, 0.0])  # green on zero
 
 
-def test_sauron_matches_the_reference_implementation() -> None:
+def test_sauron_matches_the_reference_implementation(monkeypatch) -> None:
     """The whole point of the table: our LUT is ``plotbin``'s, bit for bit."""
+    from types import SimpleNamespace
+
+    from matplotlib.cm import ColormapRegistry
+
     plotbin = pytest.importorskip("plotbin.sauron_colormap")
+    # The default registry already contains our maps. Let plotbin build its own.
+    reference = ColormapRegistry({})
+    monkeypatch.setattr(plotbin, "plt", SimpleNamespace(colormaps=reference))
+    monkeypatch.setattr(plotbin, "colormaps", reference)
     plotbin.register_sauron_colormap()
     sample = np.linspace(0.0, 1.0, 256)
 
-    np.testing.assert_allclose(matplotlib.colormaps["sauron"](sample), sauron_cmap(sample), atol=0.0)
-    np.testing.assert_allclose(matplotlib.colormaps["sauron_r"](sample), sauron_cmap_r(sample), atol=0.0)
+    np.testing.assert_array_equal(reference["sauron"](sample), sauron_cmap(sample))
+    np.testing.assert_array_equal(reference["sauron_r"](sample), sauron_cmap_r(sample))
 
 
 def test_cmap_from_colors_builds_named_map() -> None:

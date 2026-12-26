@@ -144,5 +144,8 @@ def test_negative_temperature_before_interpolation(grid):
 def test_invalid_arguments(grid, kwargs):
     with pytest.raises(ValueError):
         streamline(grid, [0] * 3, 0.1, 1, **kwargs)
+
+
+def test_zero_step(grid):
     with pytest.raises(ValueError):
         streamline(grid, [0] * 3, 0, 1)

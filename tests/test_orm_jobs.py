@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 import pynbody
 import pytest
+from calculate_helpers import signature_registry as signature_registry
 
 pytest.importorskip("sqlalchemy")
 
@@ -59,14 +60,6 @@ class PathOnly(PropertyBase):
 
 class Choice(Enum):
     FIRST = "first"
-
-
-@pytest.fixture
-def registry():
-    saved = dict(interfaces._SIGNATURE_TYPES)
-    yield interfaces._SIGNATURE_TYPES
-    interfaces._SIGNATURE_TYPES.clear()
-    interfaces._SIGNATURE_TYPES.update(saved)
 
 
 @pytest.fixture
@@ -159,7 +152,8 @@ def test_json_rejects_malformed_contract(problem):
 
 @pytest.mark.parametrize("text", ['{"schema":1,"schema":2}', '{"input_id":NaN}', '{"reuse":Infinity}', "not JSON"])
 def test_json_rejects_duplicate_and_nonfinite_constants(text):
-    with pytest.raises(ValueError):
+    message = "duplicate" if "schema" in text else "non-finite" if text.startswith("{") else None
+    with pytest.raises(ValueError, match=message):
         orm.JobSpec.from_json(text)
 
 
@@ -169,7 +163,6 @@ def test_manifest_contains_recipe_and_addresses_but_no_bindings(env):
     data = json.loads(spec.to_json())
     assert set(data) == {"schema", "calculator_signature_text", "input_id", "location_id", "store_name", "reuse"}
     assert "sqlite:" not in spec.to_json() and str(repo.engine.url) not in spec.to_json()
-    assert "loader" not in data and "pickle" not in data and "sim" not in data
     assert json.loads(data["calculator_signature_text"])["payload"] == ParamSum("mass").to_signature().payload
 
 
@@ -243,7 +236,7 @@ def test_rebuilder_cannot_return_an_unvetted_registered_type(registry):
         orm.JobSpec(Switch().to_signature().to_json(), 1, "results")
 
 
-def test_loaded_non_enum_is_not_a_constructor_escape(tmp_path, monkeypatch):
+def test_loaded_non_enum_is_not_a_constructor_escape(monkeypatch):
     import types
     calls = []
     module = types.ModuleType("job_escape")
@@ -285,10 +278,10 @@ def test_manifest_cannot_import_unknown_payload_types(tmp_path, monkeypatch, env
     assert env[4] == [] and env[1].runs() == [] and RegisteredTotal.calls == 0
 
 
-def test_all_nested_types_are_preflighted_before_any_constructor(registry):
+def observed_constructor(name):
     constructions = []
     class Constructor(PropertyBase):
-        signature_name = "jobtests.Constructor"
+        signature_name = name
         def __init__(self):
             super().__init__()
             constructions.append(True)
@@ -297,6 +290,11 @@ def test_all_nested_types_are_preflighted_before_any_constructor(registry):
         @classmethod
         def from_signature_payload(cls, payload):
             return cls()
+    return Constructor, constructions
+
+
+def test_all_nested_types_are_preflighted_before_any_constructor(registry):
+    Constructor, constructions = observed_constructor("jobtests.Constructor")
     sig = Pipeline({"first": Constructor(), "last": RegisteredTotal()}).to_signature().as_dict(full=True)
     sig["payload"]["outputs"][1]["value"]["class"] = "missing.Type"
     constructions.clear()
@@ -307,17 +305,7 @@ def test_all_nested_types_are_preflighted_before_any_constructor(registry):
 
 @pytest.mark.parametrize("nested", [False, True])
 def test_signature_version_mismatch_is_rejected_before_constructors(registry, nested):
-    constructions = []
-    class Constructor(PropertyBase):
-        signature_name = "jobtests.VersionConstructor"
-        def __init__(self):
-            super().__init__()
-            constructions.append(True)
-        def signature_payload(self):
-            return {}
-        @classmethod
-        def from_signature_payload(cls, payload):
-            return cls()
+    Constructor, constructions = observed_constructor("jobtests.VersionConstructor")
     calculator = Pipeline({"first": Constructor(), "last": ParamSum("mass")}) if nested else Constructor()
     sig = calculator.to_signature().as_dict(full=True)
     target = sig["payload"]["outputs"][1]["value"] if nested else sig["payload"]

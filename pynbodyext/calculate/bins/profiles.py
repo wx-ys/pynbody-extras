@@ -26,6 +26,8 @@ if TYPE_CHECKING:
 else:
     from typing import ForwardRef
 
+    from ._adapters.profiles import query_type  # noqa: F401 - resolved by the deferred annotation
+
     _Query = ForwardRef("query_type()[Any]")
 
 

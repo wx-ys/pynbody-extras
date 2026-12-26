@@ -76,6 +76,8 @@ class ColumnCoverage(Post[Field2D, dict[str, SimArray]], name="covering_fraction
         object.__setattr__(self, "threshold", cut)
         object.__setattr__(self, "radial_edges", tuple(map(float, edges)))
         if self.mask is not None:
+            if np.ma.is_masked(self.mask):
+                raise ValueError("A mask cannot contain missing entries.")
             mask = np.asarray(self.mask)
             if mask.ndim != 2 or mask.dtype.kind != "b":
                 raise ValueError("mask must be a two-dimensional boolean array in bin order.")

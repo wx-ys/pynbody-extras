@@ -309,8 +309,7 @@ def column_density_distribution(column: ArrayLike, edges: ArrayLike, *, delta_x:
     paths. Bins include the lower and final upper edges. Density is
     counts / (sum(delta_x) * delta_N), undefined without measured paths.
 
-    Divide counts by bin width and the total retained path. Logarithmic bins still
-    give a density per linear column.
+    Logarithmic bins still give a density per linear column.
 
     Examples
     --------

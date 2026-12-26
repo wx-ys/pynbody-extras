@@ -1,16 +1,10 @@
 {
-    // The version of the config file format.  Do not change, unless
-    // you know what you are doing.
     "version": 1,
 
-    // The name of the project being benchmarked
-    "project": "pynbodyext",
+    "project": "pynbodyext-core",
 
-    // The project's homepage
     "project_url": "https://github.com/wx-ys/pynbody-extras",
 
-    // The URL or local path of the source code repository for the
-    // project being benchmarked
     "repo": ".",
 
     // The DVCS being used.  If not set, it will be automatically
@@ -25,14 +19,6 @@
 
     "environment_type": "virtualenv",
 
-    // Customizable commands for building, installing, and
-    // uninstalling the project. See asv.conf.json documentation.
-    //
-    // "install_command": ["in-dir={env_dir} python -mpip install {wheel_file}"],
-    // "uninstall_command": ["return-code=any python -mpip uninstall -y {project}"],
-    // "build_command": [
-    //     "PIP_NO_BUILD_ISOLATION=false python -m pip install . --no-deps --no-index -w {build_cache_dir} {build_dir}"
-    // ],
     "build_command": [
         "python -m pip install -U pip",
         "python -m pip wheel --no-deps -w {build_cache_dir} {build_dir}"
@@ -48,20 +34,12 @@
     ],
 
 
-    // The directory (relative to the current directory) that benchmarks are
-    // stored in.  If not provided, defaults to "benchmarks"
     "benchmark_dir": "benchmarks",
 
-    // The directory (relative to the current directory) to cache the Python
-    // environments in.  If not provided, defaults to "env"
     "env_dir": ".asv/env",
 
-    // The directory (relative to the current directory) that raw benchmark
-    // results are stored in.  If not provided, defaults to "results".
     "results_dir": ".asv/results",
 
-    // The directory (relative to the current directory) that the html tree
-    // should be written to.  If not provided, defaults to "html".
     "html_dir": ".asv/html",
 
     // The Pythons you'd like to test against.  If not provided, defaults
@@ -73,7 +51,6 @@
     // list indicates to just test against the default (latest)
     // version.
     "matrix": {},
-        //"python": []
 
     // `asv` will cache wheels of the recent builds in each
     // environment, making them faster to install next time.  This is

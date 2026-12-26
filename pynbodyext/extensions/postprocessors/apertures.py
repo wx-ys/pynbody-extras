@@ -69,6 +69,8 @@ def _geometry(result: Mapping[str, Any], origin: np.ndarray, radius: float, mask
         raise ValueError("pixel_area must match the projection edges.")
     covered, xx, yy = _clip(x - origin[0], y - origin[1], area, radius)
     if mask is not None:
+        if np.ma.is_masked(mask):
+            raise ValueError("A mask cannot contain missing entries.")
         mask = np.asarray(mask)
         if mask.dtype.kind != "b" or mask.shape != area.shape:
             raise ValueError("mask must be boolean and match the projection shape.")

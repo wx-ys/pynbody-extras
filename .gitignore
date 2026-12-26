@@ -54,7 +54,6 @@ testdata*
 
 # Virtual environments
 .venv
-.venv/
 venv/
 ENV/
 env/
@@ -75,8 +74,6 @@ Thumbs.db
 
 # Local data
 data/
-
-# uv
 
 # ADRs are shared review records; local agent notes remain private.
 /.notes/

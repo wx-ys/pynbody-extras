@@ -24,8 +24,8 @@ from pynbodyext.calculate.store.base import (
     ResultStore,
     SignatureMismatchError,
     _record_key,
-    _sig_text,
 )
+from pynbodyext.calculate.store.identity import sim_identity_key
 
 from .backends import backend_for, standalone_engine
 from .types import IDENTITY_TEXT
@@ -144,7 +144,7 @@ class SQLAlchemyResultStore(ResultStore):
                 self._versions.insert().values(
                     version_id=record.version_id,
                     record_key=key,
-                    sim_signature=_sig_text(record.sim_signature),
+                    sim_signature=sim_identity_key(record.sim_signature),
                     calculator_signature_hash=record.calculator_signature_hash,
                     record_json=encoded,
                     created_at=record.created_at,
@@ -191,9 +191,9 @@ class SQLAlchemyResultStore(ResultStore):
         return result.rowcount > 0
 
     def _list(self, sim_signature: tuple[Any, ...] | None) -> list[RecordRef]:
-        stmt = self._versions.select().select_from(self.current_versions())
+        stmt = self._versions.select().select_from(self.current_versions()).add_columns(self._table.c.record_key.label("pointer_key"))
         if sim_signature is not None:
-            stmt = stmt.where(self._versions.c.sim_signature == _sig_text(tuple(sim_signature)))
+            stmt = stmt.where(self._versions.c.sim_signature == sim_identity_key(tuple(sim_signature)))
         return self._list_records(stmt, pinned=False)
 
     def _list_versions(self, ref: RecordRef) -> list[RecordRef]:
@@ -211,6 +211,8 @@ class SQLAlchemyResultStore(ResultStore):
             self._backend._prepare_record_stream(conn)
             with conn.execute(stmt) as rows:
                 for row in rows.mappings():
+                    if not pinned and row["pointer_key"] != row["record_key"]:
+                        raise SignatureMismatchError("current cache pointer conflicts with its saved version")
                     record = self._decode_row(row)
                     if record is not None:
                         ref = record.ref if pinned else RecordRef(record.sim_signature, record.calculator_signature_hash)

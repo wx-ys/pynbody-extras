@@ -57,6 +57,33 @@ def _data_marked_tests_have_data(request):
         request.getfixturevalue("_test_data")
 
 
+@pytest.fixture
+def extension_registry(monkeypatch):
+    """Discover shipped bin providers before isolating test registrations."""
+    from pynbodyext.calculate.bins import BIN_ALGORITHMS, BinNDResult
+    from pynbodyext.calculate.bins.registries import AXIS_MEASURE_TYPES, AXIS_MEASURES, AXIS_PROPERTIES, DEFAULT_REGISTRY
+
+    registry = DEFAULT_REGISTRY
+    registry.derived_keys()
+    monkeypatch.setitem(registry.derived._specs, BinNDResult, registry.derived._specs[BinNDResult].copy())
+    monkeypatch.setattr(registry.stat, "_classes", registry.stat._classes.copy())
+    monkeypatch.setattr(registry.pipeline, "_transforms", registry.pipeline._transforms.copy())
+    monkeypatch.setattr(registry.pipeline, "versions", registry.pipeline.versions.copy())
+    originals = [(table, table.copy()) for table in (BIN_ALGORITHMS, AXIS_MEASURE_TYPES, AXIS_MEASURES, AXIS_PROPERTIES)]
+    yield registry
+    for table, saved in originals:
+        table.clear()
+        table.update(saved)
+
+
+@pytest.fixture(scope="session")
+def graph():
+    """Read-only package import graph for layout and dependency checks."""
+    from import_graph import runtime_importers
+
+    return runtime_importers(REPO_ROOT / "pynbodyext", package_root=REPO_ROOT)
+
+
 @pytest.fixture(scope="session")
 def disclosure_records():
     """Build the source inventory once for read-only documentation checks."""
@@ -132,10 +159,8 @@ def snap(_test_data):
     f = pynbody.load(str(_test_data / "gadget3/data/snapshot_103/snap_103.hdf5"))
     yield f
     # explicit cleanup to release memory between modules
-    try:
-        del f
-    finally:
-        gc.collect()
+    del f
+    gc.collect()
 
 
 @pytest.fixture(scope="function")
@@ -148,7 +173,5 @@ def subfind(_test_data):
     # halos count: 4226
     # halos[0] count: 15682 particles, 7869 dm + 4410 gas + 3403 star
     yield f
-    try:
-        del f
-    finally:
-        gc.collect()
+    del f
+    gc.collect()

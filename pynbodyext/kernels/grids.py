@@ -65,9 +65,11 @@ def kernel_weights(distance: np.ndarray, smoothing: np.ndarray, kernel: Any) -> 
     # renderer asks for it as float32 — so ask for the same thing it will, or a
     # later kernel sum trips over a float64 table.
     samples = np.asarray(kernel.get_samples(), dtype=float)
-    index = ((distance / smoothing) ** 2 / 4.0 * len(samples)).astype(np.intp)
-    inside = index < len(samples)
-    table = samples[np.clip(index, 0, len(samples) - 1)]
+    with np.errstate(over="ignore"):
+        position = (distance / smoothing) ** 2 / 4.0 * len(samples)
+    inside = position < len(samples)
+    index = np.where(inside, position, 0).astype(np.intp)
+    table = samples[index]
     return np.where(inside, table, 0.0) / smoothing ** int(getattr(kernel, "h_power", 3))
 
 

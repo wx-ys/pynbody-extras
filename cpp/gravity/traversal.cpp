@@ -57,52 +57,6 @@ void leaf_potential_sum(const LeafArgs& leaf, const TargetArgs& targ, double& ou
     double target_h = std::max(target_h_opt.value_or(MIN_SOFTENING), MIN_SOFTENING);
     bool use_softening = (softenings != nullptr) || (target_h > 0.0);
 
-    // Fast path: masses present + constant target softening (no per-particle softenings).
-    if (use_softening) {
-        if (masses != nullptr && softenings == nullptr) {
-            double h = target_h;
-            if (h <= 0.0) {
-                // fall through to no-softening logic below
-            } else if (kernel == KernelKind::CubicSplineW2) {
-                double hh = h * h;
-                for (size_t pi : indices) {
-                    if (pi == skip) {
-                        continue;
-                    }
-                    const Vec3& p = positions[pi];
-                    double ddx = p.x - tx;
-                    double ddy = p.y - ty;
-                    double ddz = p.z - tz;
-                    double r2 = ddx * ddx + ddy * ddy + ddz * ddz;
-                    double m = masses[pi];
-
-                    if (r2 >= hh) {
-                        out += -m * inv_r_from_r2(r2);
-                    } else {
-                        double r = std::sqrt(r2 + R2_TINY);
-                        out += m * kernel_potential_per_unit_mass(kernel, r, h);
-                    }
-                }
-                return;
-            } else {
-                for (size_t pi : indices) {
-                    if (pi == skip) {
-                        continue;
-                    }
-                    const Vec3& p = positions[pi];
-                    double ddx = p.x - tx;
-                    double ddy = p.y - ty;
-                    double ddz = p.z - tz;
-                    double r2 = ddx * ddx + ddy * ddy + ddz * ddz;
-                    double r = std::sqrt(r2 + R2_TINY);
-                    double m = masses[pi];
-                    out += m * kernel_potential_per_unit_mass(kernel, r, h);
-                }
-                return;
-            }
-        }
-    }
-
     if (!use_softening) {
         if (masses != nullptr) {
             for (size_t pi : indices) {
@@ -137,48 +91,24 @@ void leaf_potential_sum(const LeafArgs& leaf, const TargetArgs& targ, double& ou
 
     bool kernel_is_spline = (kernel == KernelKind::CubicSplineW2);
 
-    if (softenings != nullptr) {
-        const double* hs = softenings;
-        for (size_t pi : indices) {
-            if (pi == skip) {
-                continue;
-            }
-            const Vec3& p = positions[pi];
-            double ddx = p.x - tx;
-            double ddy = p.y - ty;
-            double ddz = p.z - tz;
-            double r2 = ddx * ddx + ddy * ddy + ddz * ddz;
-            double m = (masses != nullptr) ? masses[pi] : 1.0;
-
-            double hi = std::max(hs[pi], MIN_SOFTENING);
-            double h = std::max(hi, target_h);
-
-            if (h <= 0.0 || (kernel_is_spline && r2 >= h * h)) {
-                out += -m * inv_r_from_r2(r2);
-            } else {
-                double r = std::sqrt(r2 + R2_TINY);
-                out += m * kernel_potential_per_unit_mass(kernel, r, h);
-            }
+    for (size_t pi : indices) {
+        if (pi == skip) {
+            continue;
         }
-    } else {
-        double h = target_h;
-        for (size_t pi : indices) {
-            if (pi == skip) {
-                continue;
-            }
-            const Vec3& p = positions[pi];
-            double ddx = p.x - tx;
-            double ddy = p.y - ty;
-            double ddz = p.z - tz;
-            double r2 = ddx * ddx + ddy * ddy + ddz * ddz;
-            double m = (masses != nullptr) ? masses[pi] : 1.0;
+        const Vec3& p = positions[pi];
+        double ddx = p.x - tx;
+        double ddy = p.y - ty;
+        double ddz = p.z - tz;
+        double r2 = ddx * ddx + ddy * ddy + ddz * ddz;
+        double m = (masses != nullptr) ? masses[pi] : 1.0;
 
-            if (h <= 0.0 || (kernel_is_spline && r2 >= h * h)) {
-                out += -m * inv_r_from_r2(r2);
-            } else {
-                double r = std::sqrt(r2 + R2_TINY);
-                out += m * kernel_potential_per_unit_mass(kernel, r, h);
-            }
+        const double h = softenings ? std::max(std::max(softenings[pi], MIN_SOFTENING), target_h) : target_h;
+
+        if (h <= 0.0 || (kernel_is_spline && r2 >= h * h)) {
+            out += -m * inv_r_from_r2(r2);
+        } else {
+            double r = std::sqrt(r2 + R2_TINY);
+            out += m * kernel_potential_per_unit_mass(kernel, r, h);
         }
     }
 }
@@ -239,54 +169,27 @@ void leaf_acceleration_sum(const LeafArgs& leaf, const TargetArgs& targ, Vec3& o
 
     bool kernel_is_spline = (kernel == KernelKind::CubicSplineW2);
 
-    if (softenings != nullptr) {
-        const double* hs = softenings;
-        for (size_t pi : indices) {
-            if (pi == skip) {
-                continue;
-            }
-            const Vec3& p = positions[pi];
-            double ddx = p.x - tx;
-            double ddy = p.y - ty;
-            double ddz = p.z - tz;
-            double r2 = ddx * ddx + ddy * ddy + ddz * ddz;
-            double m = (masses != nullptr) ? masses[pi] : 1.0;
-
-            double hi = std::max(hs[pi], MIN_SOFTENING);
-            double h = std::max(hi, target_h);
-
-            if (h <= 0.0 || (kernel_is_spline && r2 >= h * h)) {
-                double inv_r, inv_r3;
-                inv_r_and_inv_r3_from_r2(r2, inv_r, inv_r3);
-                out += Vec3(m * ddx * inv_r3, m * ddy * inv_r3, m * ddz * inv_r3);
-            } else {
-                double r = std::sqrt(r2 + R2_TINY);
-                double g = kernel_accel_factor(kernel, r, h);
-                out += Vec3(m * ddx * g, m * ddy * g, m * ddz * g);
-            }
+    for (size_t pi : indices) {
+        if (pi == skip) {
+            continue;
         }
-    } else {
-        double h = target_h;
-        for (size_t pi : indices) {
-            if (pi == skip) {
-                continue;
-            }
-            const Vec3& p = positions[pi];
-            double ddx = p.x - tx;
-            double ddy = p.y - ty;
-            double ddz = p.z - tz;
-            double r2 = ddx * ddx + ddy * ddy + ddz * ddz;
-            double m = (masses != nullptr) ? masses[pi] : 1.0;
+        const Vec3& p = positions[pi];
+        double ddx = p.x - tx;
+        double ddy = p.y - ty;
+        double ddz = p.z - tz;
+        double r2 = ddx * ddx + ddy * ddy + ddz * ddz;
+        double m = (masses != nullptr) ? masses[pi] : 1.0;
 
-            if (h <= 0.0 || (kernel_is_spline && r2 >= h * h)) {
-                double inv_r, inv_r3;
-                inv_r_and_inv_r3_from_r2(r2, inv_r, inv_r3);
-                out += Vec3(m * ddx * inv_r3, m * ddy * inv_r3, m * ddz * inv_r3);
-            } else {
-                double r = std::sqrt(r2 + R2_TINY);
-                double g = kernel_accel_factor(kernel, r, h);
-                out += Vec3(m * ddx * g, m * ddy * g, m * ddz * g);
-            }
+        const double h = softenings ? std::max(std::max(softenings[pi], MIN_SOFTENING), target_h) : target_h;
+
+        if (h <= 0.0 || (kernel_is_spline && r2 >= h * h)) {
+            double inv_r, inv_r3;
+            inv_r_and_inv_r3_from_r2(r2, inv_r, inv_r3);
+            out += Vec3(m * ddx * inv_r3, m * ddy * inv_r3, m * ddz * inv_r3);
+        } else {
+            double r = std::sqrt(r2 + R2_TINY);
+            double g = kernel_accel_factor(kernel, r, h);
+            out += Vec3(m * ddx * g, m * ddy * g, m * ddz * g);
         }
     }
 }
@@ -304,6 +207,8 @@ static void potential_traversal_no_multipoles(const Octree& self, const Vec3& ta
     double ty = target.y;
     double tz = target.z;
     bool softening_enabled = (ctx.hmax != nullptr) || target_h_opt.has_value();
+    // Follow the same tie-breaking as subdivision to exclude self exactly.
+    size_t target_branch = skip_self ? node_idx : NO_INDEX;
     size_t idx = node_idx;
     while (idx != NO_INDEX) {
         const NodeBh& node_bh = (*ctx.bh)[idx];
@@ -322,10 +227,11 @@ static void potential_traversal_no_multipoles(const Octree& self, const Vec3& ta
         double dx = node_bh.com.x - tx, dy = node_bh.com.y - ty, dz = node_bh.com.z - tz;
         double dist2 = dx * dx + dy * dy + dz * dz + ctx.multipole_eps2;
         bool soft_ok = softening_enabled ? node_soft_ok(idx, dist2, target_h_opt, ctx) : true;
-        if (soft_ok && node.size2 < ctx.theta2 * dist2) {
+        if (idx != target_branch && soft_ok && node.size2 < ctx.theta2 * dist2) {
             out += -node_bh.mass * inv_r_from_r2(dist2);
             idx = self.next_branch[idx];
         } else {
+            if (idx == target_branch) target_branch = (*node.children)[node.octant(target)];
             idx = self.first_subnode[idx];
         }
     }
@@ -340,6 +246,7 @@ static void acceleration_traversal_no_multipoles(const Octree& self, const Vec3&
     double ty = target.y;
     double tz = target.z;
     bool softening_enabled = (ctx.hmax != nullptr) || target_h_opt.has_value();
+    size_t target_branch = skip_self ? node_idx : NO_INDEX;
     size_t idx = node_idx;
     while (idx != NO_INDEX) {
         const NodeBh& node_bh = (*ctx.bh)[idx];
@@ -358,7 +265,7 @@ static void acceleration_traversal_no_multipoles(const Octree& self, const Vec3&
         double dx = node_bh.com.x - tx, dy = node_bh.com.y - ty, dz = node_bh.com.z - tz;
         double dist2 = dx * dx + dy * dy + dz * dz + ctx.multipole_eps2;
         bool soft_ok = softening_enabled ? node_soft_ok(idx, dist2, target_h_opt, ctx) : true;
-        if (soft_ok && node.size2 < ctx.theta2 * dist2) {
+        if (idx != target_branch && soft_ok && node.size2 < ctx.theta2 * dist2) {
             double inv_r = inv_r_from_r2(dist2);
             double inv_r2 = inv_r * inv_r;
             double inv_r3 = inv_r2 * inv_r;
@@ -366,6 +273,7 @@ static void acceleration_traversal_no_multipoles(const Octree& self, const Vec3&
                         node_bh.mass * dz * inv_r3);
             idx = self.next_branch[idx];
         } else {
+            if (idx == target_branch) target_branch = (*node.children)[node.octant(target)];
             idx = self.first_subnode[idx];
         }
     }
@@ -384,6 +292,7 @@ void potential_traversal_with_multipoles(
     double ty = target.y;
     double tz = target.z;
     bool softening_enabled = (ctx.hmax != nullptr) || target_h_opt.has_value();
+    size_t target_branch = skip_self ? node_idx : NO_INDEX;
     size_t idx = node_idx;
     while (idx != NO_INDEX) {
         const NodeBh& node_bh = (*ctx.bh)[idx];
@@ -402,11 +311,12 @@ void potential_traversal_with_multipoles(
         double dx = node_bh.com.x - tx, dy = node_bh.com.y - ty, dz = node_bh.com.z - tz;
         double dist2 = dx * dx + dy * dy + dz * dz + ctx.multipole_eps2;
         bool soft_ok = softening_enabled ? node_soft_ok(idx, dist2, target_h_opt, ctx) : true;
-        if (soft_ok && node.size2 < ctx.theta2 * dist2) {
+        if (idx != target_branch && soft_ok && node.size2 < ctx.theta2 * dist2) {
             auto d = MultipoleEval<Order>::derivatives(dx, dy, dz, ctx.multipole_eps2);
             out += MultipoleEval<Order>::potential(multipoles[idx], d);
             idx = self.next_branch[idx];
         } else {
+            if (idx == target_branch) target_branch = (*node.children)[node.octant(target)];
             idx = self.first_subnode[idx];
         }
     }
@@ -421,6 +331,7 @@ void acceleration_traversal_with_multipoles(
     double ty = target.y;
     double tz = target.z;
     bool softening_enabled = (ctx.hmax != nullptr) || target_h_opt.has_value();
+    size_t target_branch = skip_self ? node_idx : NO_INDEX;
     size_t idx = node_idx;
     while (idx != NO_INDEX) {
         const NodeBh& node_bh = (*ctx.bh)[idx];
@@ -439,11 +350,12 @@ void acceleration_traversal_with_multipoles(
         double dx = node_bh.com.x - tx, dy = node_bh.com.y - ty, dz = node_bh.com.z - tz;
         double dist2 = dx * dx + dy * dy + dz * dz + ctx.multipole_eps2;
         bool soft_ok = softening_enabled ? node_soft_ok(idx, dist2, target_h_opt, ctx) : true;
-        if (soft_ok && node.size2 < ctx.theta2 * dist2) {
+        if (idx != target_branch && soft_ok && node.size2 < ctx.theta2 * dist2) {
             auto d = MultipoleEval<Order>::derivatives(dx, dy, dz, ctx.multipole_eps2);
             out += MultipoleEval<Order>::acceleration(multipoles[idx], d);
             idx = self.next_branch[idx];
         } else {
+            if (idx == target_branch) target_branch = (*node.children)[node.octant(target)];
             idx = self.first_subnode[idx];
         }
     }

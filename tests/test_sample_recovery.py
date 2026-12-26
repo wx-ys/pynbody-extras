@@ -78,8 +78,6 @@ class UnavailableStore(InMemoryResultStore):
 
 def test_failed_backend_read_preserves_existing_errors():
     sim, calc, table, row = failed_table(InMemoryResultStore())
-    Recoverable.failing = False
-    calc.run(sim, store=table.store, sim_identity=identity)
     table.store = UnavailableStore()
     previous_values, previous_errors = dict(row.values), dict(row.errors)
     with pytest.raises(OSError, match="backend unavailable"):

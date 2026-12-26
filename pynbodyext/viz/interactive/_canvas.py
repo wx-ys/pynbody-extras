@@ -13,6 +13,27 @@ if TYPE_CHECKING:
     from . import Explorer
 
 
+def show_canvas(viewer: Any, canvas: type[CameraEvents], ax: Any, block: bool | None, *, colorbar: bool) -> Any:
+    new = ax is None
+    if new:
+        import matplotlib.pyplot as plt
+
+        _, ax = plt.subplots(layout="constrained")
+    if viewer._canvas is not None:
+        viewer._canvas.disconnect(remove=True)
+    viewer._canvas = canvas(viewer, ax, colorbar=colorbar)
+    try:
+        viewer._canvas.draw()
+    except Exception:
+        viewer.disconnect()
+        if new:
+            plt.close(ax.figure)
+        raise
+    if new:
+        plt.show(block=block)
+    return ax
+
+
 class CameraEvents:
     """Keep one image artist, one idle timer and the latest requested pose."""
 
@@ -26,7 +47,7 @@ class CameraEvents:
         canvas = ax.figure.canvas
         self.timer = canvas.new_timer(interval=240)
         self.timer.single_shot = True
-        self.timer.add_callback(viewer.refine)
+        self.timer.add_callback(self._refine)
         self.handlers = [
             canvas.mpl_connect(event, fn)
             for event, fn in (
@@ -38,6 +59,10 @@ class CameraEvents:
                 ("close_event", self.close),
             )
         ]
+
+    def _refine(self) -> None:
+        # Matplotlib interprets a zero return value as a request to unsubscribe.
+        self.viewer.refine()
 
     def _inside(self, event: Any) -> bool:
         return event.inaxes is self.ax and not self.ax.get_navigate_mode()
@@ -95,7 +120,7 @@ class CameraEvents:
 
     def disconnect(self, *, remove: bool = False) -> None:
         self.timer.stop()
-        self.timer.remove_callback(self.viewer.refine)
+        self.timer.remove_callback(self._refine)
         for handler in self.handlers:
             self.ax.figure.canvas.mpl_disconnect(handler)
         self.handlers.clear()

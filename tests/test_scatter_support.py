@@ -3,20 +3,12 @@
 import numpy as np
 import pynbody
 import pytest
-from native_helpers import require_native
+from native_helpers import scatter_pairs as scatter_pairs
 from pynbody.array import SimArray
 
 from pynbodyext.calculate import Bin1D
 from pynbodyext.calculate.bins import SphRender
 from pynbodyext.calculate.bins._sph import scatter as _sph_scatter
-
-
-@pytest.fixture
-def scatter():
-    require_native()
-    from pynbodyext import _native
-
-    return _native.scatter_pairs
 
 
 @pytest.mark.parametrize("dims", [2, 3])

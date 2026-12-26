@@ -357,7 +357,8 @@ def as_norm(norm: Normalize | str | None) -> Normalize | None:
     contour levels geometrically) and it has to apply the norm itself when mapping
     values to colours.
 
-    A name resolves to a normalization instance. The artist supplies the data
+    Named symlog uses a linear threshold of one data unit. Pass a SymLogNorm
+    instance to choose a different threshold. The artist supplies the data
     range. For log scales select positive finite values before fitting limits.
 
     Examples
@@ -372,7 +373,7 @@ def as_norm(norm: Normalize | str | None) -> Normalize | None:
     if norm is None or not isinstance(norm, str):
         return norm
     try:
-        return _NAMED_NORMS[norm]()
+        return mcolors.SymLogNorm(linthresh=1.0) if norm == "symlog" else _NAMED_NORMS[norm]()
     except KeyError:
         raise ValueError(
             f"Unknown colour scale {norm!r}; pass one of {', '.join(_NAMED_NORMS)} "
@@ -726,12 +727,16 @@ def to_rgba(
     >>> rgba = to_rgba(np.linspace(0, 1, 4).reshape(1, 4))
     >>> assert rgba.shape == (1, 4, 4) and np.allclose(rgba[..., 3], 1)
     """
-    array = np.asarray(data, dtype=float)
+    array = np.ma.asarray(data, dtype=float).filled(np.nan)
     if array.ndim != 2:
         raise ValueError(f"data must be a 2-D image, got shape {array.shape}.")
     colors = get_cmap(cmap)
     if norm is not None:
-        values = np.asarray(as_norm(norm)(array), dtype=float)
+        valid = np.isfinite(array)
+        if is_log_norm(norm):
+            valid &= array > 0
+        mapped = as_norm(norm)(np.ma.array(array, mask=~valid))
+        values = np.ma.masked_invalid(np.ma.array(mapped, mask=~valid))
     else:
         values = normalize(array, vmin=vmin, vmax=vmax, stretch=stretch, percentiles=percentiles)
     if bad is not None:
@@ -739,12 +744,10 @@ def to_rgba(
     rgba = np.asarray(colors(values), dtype=float)
     if alpha is not None:
         alpha_array = np.asarray(alpha, dtype=float)
-        if alpha_array.ndim == 0:
-            rgba[..., 3] = float(alpha_array)
-        elif alpha_array.shape == array.shape:
-            rgba[..., 3] = alpha_array
-        else:
+        if alpha_array.ndim and alpha_array.shape != array.shape:
             raise ValueError(f"alpha must be a scalar or have shape {array.shape}, got {alpha_array.shape}.")
+        valid = ~np.ma.getmaskarray(values) & np.isfinite(np.asarray(values))
+        np.copyto(rgba[..., 3], alpha_array, where=valid)
     return rgba
 
 

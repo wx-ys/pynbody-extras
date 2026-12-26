@@ -4,28 +4,9 @@ The runtime cache is scoped to a single calculator run.  Its purpose is to
 avoid duplicate work when several parts of the graph depend on the same
 calculator node under the same effective input state.
 
-This module defines the lightweight cache objects used internally by the engine
-and exposed indirectly through result diagnostics and cache reports.
-
-What This Module Provides
--------------------------
-The main public types here are:
-
 - :class:`ExecutionValue`, which stores raw and public values for one node
 - :class:`CacheEvent`, which records hits, misses, and stores
 - :class:`RuntimeCache`, the in-memory cache used during one run
-
-Why The Cache Is Per-Run
-------------------------
-The cache is intentionally short-lived.  It is not a persistent memoization
-layer across sessions or across unrelated runs.  Instead, it exists to make one
-graph execution efficient and inspectable.
-
-This design keeps cache semantics simple:
-
-- no stale cross-run state
-- no hidden global memoization
-- cache events are easy to attribute to one result
 
 Basic Mental Model
 ------------------
@@ -61,20 +42,6 @@ you want to understand whether a shared dependency was reused or recomputed.
 The final :class:`Result` exposes those events through diagnostics, while the
 human-readable cache report offers a quick summary.
 
-When This Module Matters
-------------------------
-This module is most relevant when you are:
-
-- debugging repeated evaluation of shared dependencies
-- understanding cache-related performance behavior
-- writing engine-level tests
-- building custom debugging tools on top of cache diagnostics
-
-Notes
------
-Most end users do not need to import this module directly.  It is part of the
-public runtime model, but its main purpose is to support engine behavior,
-reporting, and debugging.
 """
 
 from __future__ import annotations
@@ -210,7 +177,9 @@ class RuntimeCache:
         """Return a cached value and record a hit or miss event."""
         if not self.enabled:
             return None
-        hit = self.store.get(key)
+        return self._record_lookup(key, self.store.get(key))
+
+    def _record_lookup(self, key: tuple[Any, ...], hit: ExecutionValue | None) -> ExecutionValue | None:
         self.events.append(
             CacheEvent(
                 timestamp=time.perf_counter(),
@@ -230,27 +199,10 @@ class RuntimeCache:
         if not self.enabled:
             return None
 
-        hit_key: tuple[Any, ...] | None = None
-        hit: ExecutionValue | None = None
         for key in self.compatible_index.get(prefix, ()):
             if validator(key[-1]):
-                hit_key = key
-                hit = self.store[key]
-                break
-
-        self.events.append(
-            CacheEvent(
-                timestamp=time.perf_counter(),
-                event="hit" if hit is not None else "miss",
-                key=hit_key if hit_key is not None else prefix,
-                node_id=hit.node_id if hit is not None else None,
-            )
-        )
-        if hit is not None:
-            self.hit_count += 1
-        else:
-            self.miss_count += 1
-        return hit
+                return self._record_lookup(key, self.store[key])
+        return self._record_lookup(prefix, None)
 
     def set(self, key: tuple[Any, ...], value: ExecutionValue, *, index_compatible: bool = False) -> None:
         """Store a value and record a store event."""

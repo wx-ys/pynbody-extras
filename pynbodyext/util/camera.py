@@ -55,6 +55,8 @@ def _camera(normal: Any, north: Any) -> tuple[np.ndarray, np.ndarray, np.ndarray
     if np.linalg.norm(horizontal) < 1e-12:
         raise ValueError("North must be distinct from the viewing axis.")
     horizontal = _unit_vector(horizontal)
+    if abs(horizontal @ axis) > 8 * np.finfo(float).eps:
+        horizontal = _unit_vector(horizontal - (axis @ horizontal) * axis)
     return axis, horizontal, np.cross(axis, horizontal)
 
 

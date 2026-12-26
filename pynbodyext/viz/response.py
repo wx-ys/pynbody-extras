@@ -9,6 +9,7 @@ from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.imaging.volume.transfer import TransferFunction, _Layer
+from pynbodyext.util._integers import is_integer
 from pynbodyext.util.arrays import array_unit_source, scalar_in_units
 
 
@@ -135,7 +136,7 @@ def _histogram(
     histogram = edges = None
     label = "Count"
     if samples is not None:
-        if isinstance(bins, (bool, np.timedelta64)) or not isinstance(bins, (int, np.integer)) or bins < 1:
+        if not is_integer(bins, 1):
             raise ValueError("Specify a positive integer number of histogram bins.")
         arr = _values(samples)
         val = np.asarray(

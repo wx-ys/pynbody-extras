@@ -64,7 +64,9 @@ def _checked_graph(
         # A plain dataclass already has a snapshot of each normalized field.
         cached = getattr(node, "_signature_cache", None)
         if cached is not None and (
-            cached.payload.get("node") not in (None, "dataclass") or node.kind == BuiltinKinds.TRANSFORM
+            cached.payload.get("node") not in (None, "dataclass")
+            or node.kind == BuiltinKinds.TRANSFORM
+            or not node.scope.is_empty
         ):
             live = actual if node is calculator and actual is not None else calculator_to_signature(node)
             if not cached.same_identity(live):

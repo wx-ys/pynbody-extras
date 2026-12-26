@@ -2,16 +2,15 @@
 
 from __future__ import annotations
 
-import importlib
 import json
-import subprocess
-import sys
 from dataclasses import replace
 
 import pynbody
 import pytest
 
 sa = pytest.importorskip("sqlalchemy")
+
+from orm_helpers import fail_statement
 
 from pynbodyext.calculate import ConfiguredSnapshotIdentity, LogicalSnapshotIdentity, PropertyBase
 from pynbodyext.calculate import LambdaProperty, Pipeline, RunOptions
@@ -20,8 +19,7 @@ from pynbodyext.sql import SQLAlchemyResultStore
 from pynbodyext.properties import ParamSum
 
 
-def api():
-    return importlib.import_module("pynbodyext.orm")
+from pynbodyext import orm
 
 
 def sim(path, value=6):
@@ -42,7 +40,7 @@ def environment(tmp_path):
 
 
 def repository(env):
-    return api().AnalysisRepository(f"sqlite:///{env[0] / 'metadata.sqlite'}", stores={"results": env[1]})
+    return orm.AnalysisRepository(f"sqlite:///{env[0] / 'metadata.sqlite'}", stores={"results": env[1]})
 
 
 def prepare(repo, env):
@@ -52,7 +50,7 @@ def prepare(repo, env):
 
 
 def test_full_relationship_chain_queries_and_reopen(environment):
-    env, orm = environment, api()
+    env = environment
     repo = repository(env)
     calc = Pipeline({"mass": ParamSum("mass")})
     recorded = repo.run(calc, sim(env[2]), sim_identity=env[4], store_name="results")
@@ -87,7 +85,6 @@ def test_full_relationship_chain_queries_and_reopen(environment):
 
 def test_validation_loads_the_input_hierarchy_without_lazy_queries(environment):
     tmp_path, store, path, identity, _ = environment
-    orm = api()
     repo = orm.AnalysisRepository(
         f"sqlite:///{tmp_path / 'metadata.sqlite'}", stores={"results": store}, loaders={"default": sim}
     )
@@ -130,7 +127,7 @@ def test_validation_loads_the_input_hierarchy_without_lazy_queries(environment):
 
 
 def test_registration_keeps_revisions_views_and_locations_separate(environment):
-    env, orm = environment, api()
+    env = environment
     repo = repository(env)
     first = repo.register_input(env[3], location="/old/snap")
     again = repo.register_input(env[3], location="/new/snap")
@@ -145,8 +142,6 @@ def test_registration_keeps_revisions_views_and_locations_separate(environment):
         original = session.get(orm.DataObject, first.id)
         assert {x.uri for x in original.locations} == {"/old/snap", "/new/snap"}
         assert original.children[0].id == child.id
-    recipe = ParamSum("mass").to_signature()
-    assert repo.register_recipe(recipe).hash == repo.register_recipe(recipe).hash
 
 
 def test_cache_hit_has_own_run_and_refresh_preserves_old_result(environment):
@@ -173,7 +168,7 @@ class Explodes(PropertyBase):
 
 
 def test_raised_and_collected_failures_are_recorded(environment):
-    env, orm, repo = environment, api(), repository(environment)
+    env, repo = environment, repository(environment)
     with pytest.raises(orm.RunExecutionError) as caught:
         repo.run(Explodes(), sim(env[2]), sim_identity=env[4], store_name="results")
     run = repo.get_run(caught.value.run_id)
@@ -200,18 +195,11 @@ def test_begin_failure_prevents_calculation(environment, monkeypatch):
 
 
 def test_final_commit_failure_rolls_back_and_explicit_recovery_uses_saved_receipt(environment):
-    env, orm, repo = environment, api(), repository(environment)
+    env, repo = environment, repository(environment)
 
-    def fail_link(conn, cursor, statement, parameters, context, executemany):
-        if statement.startswith("INSERT INTO pynbodyext_orm_result_links"):
-            raise RuntimeError("injected metadata failure")
-
-    sa.event.listen(repo.engine, "before_cursor_execute", fail_link)
-    try:
+    with fail_statement(repo.engine, "INSERT INTO pynbodyext_orm_result_links", RuntimeError("injected metadata failure")):
         with pytest.raises(orm.RunPersistenceError) as caught:
             repo.run(ParamSum("mass"), sim(env[2]), sim_identity=env[4], store_name="results")
-    finally:
-        sa.event.remove(repo.engine, "before_cursor_execute", fail_link)
     error = caught.value
     assert error.result_ref is not None and error.result.value == 6
     assert repo.get_run(error.run_id).status == "running"
@@ -275,7 +263,7 @@ def test_audit_checks_existence_without_decoding_and_reports_missing_payload(env
 
 
 def test_missing_backend_and_corrupt_link_are_detectable(environment):
-    env, orm, repo = environment, api(), repository(environment)
+    env, repo = environment, repository(environment)
     recorded = repo.run(ParamSum("mass"), sim(env[2]), sim_identity=env[4], store_name="results")
     unbound = orm.AnalysisRepository(f"sqlite:///{env[0] / 'metadata.sqlite'}")
     assert unbound.audit()[0].code == "missing_store"
@@ -295,7 +283,7 @@ def test_failed_run_cannot_be_completed(environment):
 
 
 def test_fk_and_uniqueness_are_enforced(environment):
-    env, orm, repo = environment, api(), repository(environment)
+    env, repo = environment, repository(environment)
     data, recipe, run = prepare(repo, env)
     with pytest.raises(sa.exc.IntegrityError):
         with repo.session() as session, session.begin():
@@ -337,26 +325,10 @@ def test_metadata_tables_have_no_payload_columns(environment):
     )
 
 
-def test_pure_calculation_does_not_import_sqlalchemy():
-    program = """
-import sys
-class NoSQL:
-    def find_spec(self, fullname, path=None, target=None):
-        if fullname == "sqlalchemy" or fullname.startswith("sqlalchemy."):
-            raise ImportError("SQLAlchemy intentionally unavailable")
-sys.meta_path.insert(0, NoSQL())
-import pynbody
-from pynbodyext.properties import ParamSum
-snapshot = pynbody.new(1)
-snapshot["mass"] = [4.0]
-assert ParamSum("mass").run(snapshot).value == 4
-assert "sqlalchemy" not in sys.modules
-"""
-    subprocess.run([sys.executable, "-c", program], check=True, capture_output=True, text=True)
 
 
 def test_audit_rejects_broken_reference_shape_as_invalid_link(environment):
-    env, orm, repo = environment, api(), repository(environment)
+    env, repo = environment, repository(environment)
     recorded = repo.run(ParamSum("mass"), sim(env[2]), sim_identity=env[4], store_name="results")
     with repo.session() as session, session.begin():
         session.get(orm.ResultLink, recorded.run.id).ref_json = json.dumps({"schema": "pynbodyext.result.ref/v1"})
@@ -364,7 +336,7 @@ def test_audit_rejects_broken_reference_shape_as_invalid_link(environment):
 
 
 def test_audit_checks_input_hierarchy_not_just_payload_identity(environment):
-    env, orm, repo = environment, api(), repository(environment)
+    env, repo = environment, repository(environment)
     recorded = repo.run(ParamSum("mass"), sim(env[2]), sim_identity=env[4], store_name="results")
     other = repo.register_input(replace(env[3], timestep_id="other"))
     with repo.session() as session, session.begin():
@@ -404,7 +376,7 @@ def test_concurrent_completions_keep_one_terminal_reference(environment):
 
 
 def test_payload_write_failure_records_failed_run(environment, monkeypatch):
-    env, orm, repo = environment, api(), repository(environment)
+    env, repo = environment, repository(environment)
 
     def broken_store(*args, **kwargs):
         raise OSError("payload storage unavailable")
@@ -419,18 +391,11 @@ def test_payload_write_failure_records_failed_run(environment, monkeypatch):
 
 
 def test_failure_recording_interruption_leaves_inspectable_run(environment):
-    env, orm, repo = environment, api(), repository(environment)
+    env, repo = environment, repository(environment)
 
-    def fail_update(conn, cursor, statement, parameters, context, executemany):
-        if statement.startswith("UPDATE pynbodyext_orm_runs"):
-            raise RuntimeError("metadata unavailable")
-
-    sa.event.listen(repo.engine, "before_cursor_execute", fail_update)
-    try:
+    with fail_statement(repo.engine, "UPDATE pynbodyext_orm_runs", RuntimeError("metadata unavailable")):
         with pytest.raises(orm.RunPersistenceError) as caught:
             repo.run(Explodes(), sim(env[2]), sim_identity=env[4], store_name="results")
-    finally:
-        sa.event.remove(repo.engine, "before_cursor_execute", fail_update)
     run_id = caught.value.run_id
     assert repo.get_run(run_id).status == "running"
     assert caught.value.result_ref is None

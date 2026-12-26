@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import numpy as np
 import pynbody
+from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.calculate import Bin1D, BinsArray
@@ -49,12 +50,10 @@ def test_subresult_axis_measure_and_density_preserve_units():
 
     measure = bins["measure"]
     assert isinstance(measure, BinsArray)
-    assert measure.units is not None, "measure lost its physical units on a sub-snapshot"
-    assert "kpc" in str(measure.units), f"expected length units, got {measure.units!r}"
+    assert measure.units == units.Unit("kpc^2")
 
     density = bins["mass.density"]
-    assert density.units is not None, "density lost its units on a sub-snapshot"
-    assert "Msol" in str(density.units), f"expected mass/length units, got {density.units!r}"
+    assert density.units == units.Unit("Msol kpc^-2")
 
 
 def test_density_preserves_numerator_units_when_measure_is_dimensionless():
@@ -74,5 +73,4 @@ def test_density_preserves_numerator_units_when_measure_is_dimensionless():
     bins = Bin1D("r", vmin=0, vmax=6, nbins=3)(sim)
 
     density = bins["mass.density"]
-    assert density.units is not None, "density lost its units on a dimensionless axis"
-    assert "Msol" in str(density.units), f"expected mass units, got {density.units!r}"
+    assert density.units == units.Unit("Msol")

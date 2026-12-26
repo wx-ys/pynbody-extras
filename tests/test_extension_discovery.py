@@ -11,7 +11,6 @@ def run_probe(code, *args, stdin=""):
         [sys.executable, "-B", "-c", code, *args], check=False, input=stdin, text=True, capture_output=True, timeout=60
     )
     assert probe.returncode == 0, probe.stderr
-    return probe.stdout
 
 
 def test_builtin_recipe_is_independent_of_import_order():

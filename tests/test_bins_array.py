@@ -17,14 +17,13 @@ from pynbodyext.calculate import Bin1D, BinsArray
 
 
 def make_bins(nx: int = 6, ny: int = 9):
-    """A 2-D binned result with mass, count and a velocity."""
+    """A 2-D binned result with mass and count."""
     rng = np.random.default_rng(0)
     n = 400
     sim = pynbody.new(dm=n)
     sim["x"] = SimArray(rng.uniform(0.0, 10.0, n), "kpc")
     sim["y"] = SimArray(rng.uniform(0.0, 10.0, n), "kpc")
     sim["mass"] = SimArray(rng.uniform(1.0, 2.0, n), "Msol")
-    sim["vz"] = SimArray(rng.normal(0.0, 100.0, n), "km s**-1")
     x = Bin1D("x", vmin=0, vmax=10, nbins=nx, alias="x")
     y = Bin1D("y", vmin=0, vmax=10, nbins=ny, alias="y")
     return (x @ y)(sim)
@@ -99,8 +98,11 @@ def test_an_operation_that_leaves_the_grid_drops_the_map(operation) -> None:
     moved = operation(mass)
 
     assert moved.shape_bins == ()
-    with pytest.raises(ValueError, match="no longer the whole bin grid"):
-        moved.image
+    for operation in ("grid", "reshape_bins", "image", "plot"):
+        with pytest.raises(ValueError, match="no longer the whole bin grid"):
+            value = getattr(moved, operation)
+            if operation in ("reshape_bins", "plot"):
+                value()
 
 
 def test_a_transpose_is_not_drawn_as_the_untransposed_grid() -> None:
@@ -112,22 +114,6 @@ def test_a_transpose_is_not_drawn_as_the_untransposed_grid() -> None:
     np.testing.assert_allclose(np.asarray(transposed), np.asarray(square).T)
     with pytest.raises(ValueError, match="transposed"):
         transposed.image
-
-
-def test_the_grid_operations_say_why_they_cannot_continue() -> None:
-    mass = make_bins()["mass.sum"]
-
-    grid_operations = {
-        "grid": lambda array: array.grid,
-        "reshape_bins": lambda array: array.reshape_bins(),
-        "image": lambda array: array.image,
-        "plot": lambda array: array.plot(),
-    }
-    for operation in (lambda a: a[0], lambda a: a.reshape(-1), lambda a: a.T):
-        moved = operation(mass)
-        for name, call in grid_operations.items():
-            with pytest.raises(ValueError, match="no longer the whole bin grid"):
-                call(moved)
 
 
 def test_a_reduction_is_a_number_not_a_map() -> None:

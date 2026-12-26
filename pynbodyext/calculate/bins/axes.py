@@ -185,7 +185,6 @@ class BinAxisAccessor:
         return f"<BinAxisAccessor [{aliases}]>"
 
     def __dir__(self) -> list[str]:
-        # Include axis aliases in dir() for better auto-completion in interactive environments
         return [ax.alias for ax in self._axes] + list(super().__dir__())
 
     def _ipython_key_completions_(self) -> list[str]:
@@ -377,7 +376,6 @@ class BinAxis:
         >>> axis = BinAxis("x", "x", np.array([0, 1]), np.array([1, 3]))
         >>> np.testing.assert_allclose(axis.example_half_width, [0.5, 1])
         """
-        # bare @BinAxis.register_property (name is actually the function)
         if callable(name):
             actual_func = name
             _register_axis_property(actual_func.__name__, actual_func, overwrite=overwrite)
@@ -392,6 +390,8 @@ class BinAxis:
         return decorator(func)
 
     def __post_init__(self) -> None:
+        object.__setattr__(self, "mins", np.asanyarray(self.mins))
+        object.__setattr__(self, "maxs", np.asanyarray(self.maxs))
         mins = _as_1d_array(self.mins, name="mins")
         maxs = _as_1d_array(self.maxs, name="maxs")
         if mins.shape != maxs.shape:
@@ -519,26 +519,18 @@ class BinAxis:
         alias = self.alias
         prop_str = self.prop if isinstance(self.prop, str) else ""
 
-        # 1. Registered function for this alias
         if alias in AXIS_MEASURES:
             return AXIS_MEASURES[alias](self)
 
-        # 2. Registered function for this prop string
         if prop_str and prop_str in AXIS_MEASURES:
             return AXIS_MEASURES[prop_str](self)
 
-        # 3. Built-in radial geometry
         if alias in {"rxy", "R"} or prop_str in {"rxy", "R"}:
             return self.annulus_area
         if alias == "r" or prop_str == "r":
             return self.shell_volume
 
-        # 4. Default: linear
         return self.widths
-
-    # ------------------------------------------------------------------
-    # Axis measure registry classmethods
-    # ------------------------------------------------------------------
 
     @classmethod
     def register_axis_measure(
@@ -629,8 +621,6 @@ class BinAxis:
         _register_measure_type(name, func, overwrite=overwrite)
 
     def __getattr__(self, name: str) -> Any:
-        # Fallback for dynamically registered axis properties.
-        # Only called when normal attribute lookup (fields, @property, methods) fails.
         prop_func = AXIS_PROPERTIES.get(name)
         if prop_func is not None:
             return prop_func(self)

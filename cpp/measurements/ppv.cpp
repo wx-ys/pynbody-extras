@@ -18,12 +18,6 @@ using Index = py::ssize_t;
 using Vector = py::array_t<double, 0>;
 using Pixels = py::array_t<Index, 0>;
 
-void check_vector(const py::array& array) {
-    if (array.ndim() != 1 || !array.attr("flags").attr("aligned").cast<bool>() ||
-        !array.dtype().attr("isnative").cast<bool>())
-        throw py::value_error("Expected an aligned, native-endian vector");
-}
-
 struct Line {
     Index pixel;
     Index first_positive;

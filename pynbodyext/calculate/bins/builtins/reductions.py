@@ -24,11 +24,6 @@ def _weighted_mean(arr: np.ndarray, weights: np.ndarray | None) -> float:
     return float(np.sum(arr * w) / denom)
 
 
-# ---------------------------------------------------------------------------
-# Built-in statistics
-# ---------------------------------------------------------------------------
-
-
 class Mean(BinStatisticBase):
     """Compute the arithmetic mean in each bin, optionally weighting individual particles.
 
@@ -522,6 +517,7 @@ class _DistributionStatistic(BinStatisticBase, abstract=True):
         self, values: np.ndarray, bins: np.ndarray, weights: np.ndarray | None, nbins: int
     ) -> np.ndarray:
         """Reduce values by bin index through the shared distribution statistics kernel."""
+        self.validate_weight(weights is not None)
         return grouped_statistics([self], values, bins, weights, nbins)[0]
 
 
@@ -712,9 +708,8 @@ def _moments(
 ) -> dict[type[BinStatisticBase], np.ndarray]:
     """Compute normalized moments about a heavily weighted sample in each group."""
     w = weight
-    peaks = np.ones(size)
     if w is not None:
-        peaks.fill(0)
+        peaks = np.zeros(size)
         np.maximum.at(peaks, group, w)
         w = w / peaks[group]
     total = np.bincount(group, weights=w, minlength=size)
@@ -747,7 +742,8 @@ def _moments(
                 out[Variance] = np.ldexp(variance, 2 * exponent)
         if Skewness in wanted:
             third = average(residual * residual * residual)
-            out[Skewness] = np.divide(third, variance * std, out=np.full(size, np.nan), where=variance > 0)
+            # variance * std can underflow despite a representable skewness.
+            out[Skewness] = np.divide(third, variance, out=np.full(size, np.nan), where=variance > 0) / std
     return out
 
 

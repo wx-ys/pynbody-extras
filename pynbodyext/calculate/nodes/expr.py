@@ -19,9 +19,11 @@ import operator
 from typing import TYPE_CHECKING, Any, Generic, TypeAlias, TypeVar
 
 import numpy as np
+from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.calculate.result.enums import BuiltinKinds
+from pynbodyext.util.arrays import scaled_values
 
 from .base import CalculatorBase
 from .properties import PropertyBase
@@ -36,21 +38,16 @@ TValue = TypeVar("TValue")
 
 Addable: TypeAlias = SimArray | float | np.ndarray | int | bool | PropertyBase[Any] | None
 
-_NUMERIC_TYPES = (int, float, np.integer, np.floating, bool)
 
-
-def _is_numeric_scalar(x: Any) -> bool:
-    if isinstance(x, _NUMERIC_TYPES):
-        return True
-    if isinstance(x, np.ndarray) and x.ndim == 0:
-        return True
-    return False
-
-
-def _extract_numeric(x: Any) -> Any:
-    if isinstance(x, np.ndarray) and x.ndim == 0:
-        return x.item()
-    return x
+def _clip_bound(bound: Any, value: Any) -> Any:
+    if not (units.has_unit(bound) or units.is_unit(bound)):
+        return bound
+    if not units.has_unit(value):
+        raise ValueError("A unit-bearing clip bound requires a unit-bearing value.")
+    context = value.conversion_context()
+    if units.is_unit(bound):
+        return bound.in_units(value.units, **context)
+    return scaled_values(np.asarray(bound), bound.units.ratio(value.units, **context))
 
 
 def as_property(other: object | None) -> PropertyBase[Any]:
@@ -82,33 +79,21 @@ def make_clip_op(
 
 
 def make_associative_op(op_name: str, left: PropertyBase[Any], right: PropertyBase[Any]) -> PropertyBase[Any]:
-    """Create an associative operation and fold constant operands."""
-    operands: list[PropertyBase[Any]] = []
-
-    def gather(node: PropertyBase[Any]) -> None:
-        if isinstance(node, OpProperty) and node.op_name == op_name:
-            for child in node.operands:
-                gather(child)
-        else:
-            operands.append(node)
-
-    gather(left)
-    gather(right)
-
-    # all_const = all(isinstance(operand, ConstantProperty) for operand in operands)
-    const_operands: list[ConstantProperty[Any]] = [
-        operand for operand in operands if isinstance(operand, ConstantProperty)
-    ]
-    if len(const_operands) == len(operands):
-        raw_values = [operand._value for operand in const_operands]
-        if all(_is_numeric_scalar(value) or isinstance(value, np.ndarray) for value in raw_values):
+    """Flatten only the left spine, preserving grouping, scope and source order."""
+    if (
+        type(left) is ConstantProperty
+        and type(right) is ConstantProperty
+        and left.scope.is_empty
+        and right.scope.is_empty
+    ):
+        numeric = (int, float, np.integer, np.floating, np.ndarray)
+        if isinstance(left._value, numeric) and isinstance(right._value, numeric):
             func = operator.add if op_name == "add" else operator.mul
-            acc = _extract_numeric(raw_values[0])
-            for value in raw_values[1:]:
-                acc = func(acc, _extract_numeric(value))
-            return ConstantProperty(acc)
+            return ConstantProperty(func(left._value, right._value))
 
-    return OpProperty(op_name, operands)
+    if type(left) is OpProperty and left.op_name == op_name and left.scope.is_empty:
+        return OpProperty(op_name, [*left.operands, right])
+    return make_binary_op(op_name, left, right)
 
 
 class ConstantProperty(PropertyBase[TValue]):
@@ -342,9 +327,7 @@ class OpProperty(PropertyBase[Any]):
 
     def declared_dependencies(self) -> list[CalculatorBase[Any, Any]]:
         """List the operation's operand calculators in evaluation order."""
-        deps: list[CalculatorBase[Any, Any]] = []
-        deps.extend(self.operands)
-        return deps
+        return list(self.operands)
 
     def _repr_fields(self) -> list[tuple[str | None, Any]]:
         fields: list[tuple[str | None, Any]] = [("op", self.op_name), ("operands", len(self.operands))]
@@ -380,12 +363,10 @@ class OpProperty(PropertyBase[Any]):
 
             if self.op_name == "clip":
                 value = ctx.public_value(self.operands[0], input)
-                vmin = ctx.public_value(self.operands[1], input)
-                vmax = ctx.public_value(self.operands[2], input)
+                vmin = _clip_bound(ctx.public_value(self.operands[1], input), value)
+                vmax = _clip_bound(ctx.public_value(self.operands[2], input), value)
                 if isinstance(value, SimArray):
-                    clipped = value.copy()
-                    clipped[...] = np.clip(value, vmin, vmax)
-                    return clipped
+                    return SimArray(np.clip(np.asarray(value), vmin, vmax), value.units, sim=value.sim)
                 return np.clip(value, vmin, vmax)
 
             if self.op_name in ("add", "mul"):

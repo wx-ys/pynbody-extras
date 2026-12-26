@@ -21,10 +21,6 @@ using Index = py::ssize_t;
 using Array = py::array_t<double, 0>;
 using Groups = py::array_t<Index, 0>;
 
-bool aligned(const py::array& a) {
-    return a.attr("flags").attr("aligned").cast<bool>() && a.dtype().attr("isnative").cast<bool>();
-}
-
 // Match NumPy's positive-divisor remainder, including the second wrap used
 // before the periodic cKDTree query (a tiny negative can round up to width).
 double mod(double x, double width) {
@@ -96,7 +92,7 @@ struct Axis {
 };
 
 // Keep the operation order of CubicSplineKernel.value(d / h, 1.0) and
-// _sph_scatter.kernel_weights. Projected samples come directly from pynbody.
+// kernels.grids.kernel_weights. Projected samples come directly from pynbody.
 struct Spline {
     const double* samples;
     Index count;
@@ -152,9 +148,9 @@ std::optional<py::tuple> sph_deposit(
         throw py::value_error("Expected aligned particle fields");
     if (projected && (projected->ndim() != 1 || !projected->size()))
         throw py::value_error("Expected a projected sample vector");
-    if (!aligned(values) || !aligned(h) || !aligned(measure) || !(measure.flags() & py::array::c_style) ||
-        (weights && !aligned(*weights)) || (group && !aligned(*group)) ||
-        (projected && (!aligned(*projected) || !(projected->flags() & py::array::c_style))))
+    if (!readable(values) || !readable(h) || !readable(measure) || !(measure.flags() & py::array::c_style) ||
+        (weights && !readable(*weights)) || (group && !readable(*group)) ||
+        (projected && (!readable(*projected) || !(projected->flags() & py::array::c_style))))
         return std::nullopt;
     std::array<Axis, 3> axes;
     std::vector<Column> coordinates;
@@ -165,7 +161,7 @@ std::optional<py::tuple> sph_deposit(
         if (coord.ndim() != 1 || coord.size() != n || edge.ndim() != 1 || edge.size() < 2 ||
             measure.shape(k) != edge.size() - 1)
             throw py::value_error("Grid and particle shapes do not match");
-        if (!aligned(coord) || !aligned(edge) || !axes[k].prepare(edge, periodic)) return std::nullopt;
+        if (!readable(coord) || !readable(edge) || !axes[k].prepare(edge, periodic)) return std::nullopt;
         coordinates.emplace_back(coord, n, true);
     }
     if (dim == 2) axes[2].candidates.push_back({0, 0});

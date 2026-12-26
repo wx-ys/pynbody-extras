@@ -173,17 +173,21 @@ def _chords(grid: _Grid, start: np.ndarray, end: np.ndarray) -> _Chords:
     edges = grid["edges"]
     periodic = grid["periodic"]
     cuts = [_intersections(e, start[i], end[i], periodic) for e, i in zip(edges, order, strict=True)]
-    t = np.sort(np.concatenate(([0.0, 1.0], *cuts)))
-    # Coalesce multiple hits on the same corner to floating-point precision.
-    t = t[np.r_[True, np.diff(t) > 8 * np.finfo(float).eps]]
-    t[-1] = 1.0
+    # Only identical intersections are guaranteed to have zero path length.
+    t = np.unique(np.concatenate(([0.0, 1.0], *cuts)))
     mid = (t[:-1] + t[1:]) / 2
+    points = start + t[:, None] * delta
     keep = np.ones(len(mid), dtype=bool)
     indices = []
     for e, i, right in zip(edges, order, grid["include_rightmost"], strict=True):
         x = start[i] + mid * delta[i]
+        # A half-open cell can be one ULP wide. Keep rounded upper
+        # endpoints on the interior side in either traversal direction.
+        if delta[i] != 0:
+            axis = points[:, i]
+            lo, hi = (axis[:-1], axis[1:]) if delta[i] > 0 else (axis[1:], axis[:-1])
+            np.nextafter(x, lo, out=x, where=x == hi)
         indices.append(_bin_axis(x, e, periodic, right, keep))
-    points = start + t[:, None] * delta
     return _Chords(
         np.column_stack(indices)[keep],
         points[:-1][keep],

@@ -14,6 +14,7 @@ def test_numerical_gate_accepts_nan_support_and_rejects_drift():
     with pytest.raises(AssertionError):
         bench.compare(a, b, exact=True)
     assert bench.compare(a, b, exact=False)["changed"] == 1
+    b = a.copy()
     b[1, 0] = 0.0
     with pytest.raises(AssertionError):
         bench.compare(a, b, exact=True)

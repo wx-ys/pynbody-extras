@@ -11,6 +11,7 @@ from unittest.mock import Mock, call
 import numpy as np
 import pynbody
 import pytest
+from store_helpers import version_store as version_store
 
 from pynbodyext.calculate import CalculatorSignature, PropertyBase
 from pynbodyext.calculate.store import InMemoryResultStore, RecordRef, ResultRecord, SignatureMismatchError
@@ -23,21 +24,6 @@ def snapshot(value):
     sim = pynbody.new(2)
     sim["mass"] = [float(value), 0.0]
     return sim
-
-
-@pytest.fixture(params=["memory", "sqlite"])
-def store(request, tmp_path):
-    if request.param == "memory":
-        yield InMemoryResultStore()
-    else:
-        pytest.importorskip("sqlalchemy")
-        from pynbodyext.sql import SQLAlchemyResultStore
-
-        adapter = SQLAlchemyResultStore(f"sqlite:///{tmp_path / 'versions.sqlite'}")
-        try:
-            yield adapter
-        finally:
-            adapter.engine.dispose()
 
 
 def save(store, value, calc=None):
@@ -328,7 +314,7 @@ def test_session_only_identity_has_no_persistent_receipt(tmp_path):
             result = calc.run(sim, store=adapter)
         assert result.store_ref is None
         assert adapter.list_refs() == []
-        assert adapter.list_versions(RecordRef(("session", id(sim)), calc.to_signature().hash)) == []
+        assert adapter.list_versions(RecordRef(result.provenance.sim_signature, calc.to_signature().hash)) == []
     finally:
         adapter.engine.dispose()
 

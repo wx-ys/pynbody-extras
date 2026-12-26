@@ -153,7 +153,13 @@ def test_transfer_scan_fixes_other_fields_and_uses_physical_length():
     np.testing.assert_allclose(scan.transmittance, np.exp(-0.5))
     np.testing.assert_allclose(scan.rgb[:, 0], scan.emission[:, 0] * (1 - np.exp(-0.5)))
     assert scan.histogram.sum() == 6
-    assert len(scan.draw()) == 3
+    from matplotlib import pyplot as plt
+
+    axes = scan.draw()
+    try:
+        assert len(axes) == 3
+    finally:
+        plt.close(axes[0].figure)
     with pytest.raises(ValueError):
         viz.transfer_profile(tf, "v", values)
     with pytest.raises(ValueError):

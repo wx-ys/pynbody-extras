@@ -14,6 +14,7 @@ from pynbodyext.calculate.store import RecordRef
 from pynbodyext.calculate.study.table import SavedResultRef, StudyTable, TimelineView
 from pynbodyext.imaging.volume import Camera, CameraPath, CameraTimeline, VolumeSequence
 from pynbodyext.imaging.volume._time import _gyr, _vector
+from pynbodyext.util._integers import is_integer
 from pynbodyext.util.arrays import scalar_in_units
 from pynbodyext.util.camera import _coordinates
 
@@ -204,7 +205,7 @@ class GalaxyTrack:
         Repeated queries for the same ID use the first occurrence. A missing
         measurement and an absent tracer in a valid measurement are distinct.
         """
-        if isinstance(particle_id, (bool, np.timedelta64)) or not isinstance(particle_id, (int, np.integer)):
+        if not is_integer(particle_id):
             raise TypeError("particle_id must be an integer.")
         number = int(particle_id)
         try:
@@ -280,13 +281,10 @@ class GalaxyTrack:
 
     def segments(self, *, max_snapshot_gap: int | None = None) -> tuple[Self, ...]:
         """Split at missing targets and optionally limit the snapshot number step."""
-        if max_snapshot_gap is not None and (
-            isinstance(max_snapshot_gap, (bool, np.timedelta64))
-            or not isinstance(max_snapshot_gap, (int, np.integer))
-            or max_snapshot_gap < 1
-        ):
+        if max_snapshot_gap is not None and not is_integer(max_snapshot_gap, 1):
             raise ValueError("max_snapshot_gap must be a positive integer.")
-        return tuple(type(self)(self._targets[s], self._times[s], self.boxsize) for s in self._ranges(max_snapshot_gap))
+        gap = None if max_snapshot_gap is None else int(max_snapshot_gap)
+        return tuple(type(self)(self._targets[s], self._times[s], self.boxsize) for s in self._ranges(gap))
 
     def _require_complete(self) -> None:
         if any(t.center is None for t in self._targets):

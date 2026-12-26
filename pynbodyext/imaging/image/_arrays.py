@@ -129,9 +129,9 @@ def masked_filter(data: np.ndarray, valid: np.ndarray, apply: Callable[[np.ndarr
     """
     numerator = apply(np.where(valid, data, 0.0))
     denominator = apply(valid.astype(float))
-    averaged = np.full(data.shape, np.nan)
+    averaged = np.full(numerator.shape, np.nan)
     np.divide(numerator, denominator, out=averaged, where=denominator > 0.0)
-    return np.where(valid, averaged, np.nan)
+    return np.where(valid, averaged, np.nan) if averaged.shape == valid.shape else averaged
 
 
 def aligned_values(value: MapLike) -> np.ndarray:
@@ -162,7 +162,7 @@ def aligned_mask(mask: MaskLike) -> np.ndarray | None:
 # ---------------------------------------------------------------------------
 
 
-def checked_edges(edges: ArrayLike | None, name: str, count: int) -> np.ndarray | None:
+def checked_edges(edges: ArrayLike | None, name: str, count: int, *, display: bool = False) -> np.ndarray | None:
     """Validate one array of bin edges against *count* bins, and freeze it.
 
     Returns ``None`` when *edges* is ``None``, i.e. when the direction is simply
@@ -172,7 +172,7 @@ def checked_edges(edges: ArrayLike | None, name: str, count: int) -> np.ndarray 
     ------
     ValueError
         If the edges do not number ``count + 1``, are not finite, or do not
-        increase monotonically.
+        increase monotonically. A reversed uniform display extent is also valid.
     """
     if edges is None:
         return None
@@ -181,7 +181,8 @@ def checked_edges(edges: ArrayLike | None, name: str, count: int) -> np.ndarray 
         raise ValueError(f"{name} must hold {count + 1} edges for {count} pixels, got shape {array.shape}.")
     if not np.all(np.isfinite(array)):
         raise ValueError(f"{name} must be finite, got {array}.")
-    if np.any(np.diff(array) <= 0.0):
+    widths = np.diff(array)
+    if np.any(widths <= 0.0) and not (display and np.all(widths < 0) and edges_are_uniform(array)):
         raise ValueError(f"{name} must increase monotonically, got {array}.")
     array.setflags(write=False)
     return array
@@ -189,8 +190,10 @@ def checked_edges(edges: ArrayLike | None, name: str, count: int) -> np.ndarray 
 
 def uniform_edges(bounds: tuple[float, float], count: int) -> np.ndarray:
     """Evenly spaced edges spanning *bounds* in *count* steps."""
-    edges = np.linspace(float(bounds[0]), float(bounds[1]), count + 1)
-    edges.setflags(write=False)
+    if not np.all(np.isfinite(bounds)):
+        raise ValueError("Image extent must be finite.")
+    edges = checked_edges(np.linspace(float(bounds[0]), float(bounds[1]), count + 1), "extent", count, display=True)
+    assert edges is not None
     return edges
 
 
@@ -215,8 +218,8 @@ def resolve_edges(
     """
     if extent is not None and len(extent) != 4:
         raise ValueError(f"extent must be (xmin, xmax, ymin, ymax), got {extent!r}.")
-    resolved_x = checked_edges(x_edges, "x_edges", shape[1])
-    resolved_y = checked_edges(y_edges, "y_edges", shape[0])
+    resolved_x = checked_edges(x_edges, "x_edges", shape[1], display=extent is not None)
+    resolved_y = checked_edges(y_edges, "y_edges", shape[0], display=extent is not None)
     if (resolved_x is None) != (resolved_y is None):
         raise ValueError("Give both x_edges and y_edges, or neither.")
     if resolved_x is None or resolved_y is None:
@@ -253,14 +256,14 @@ def pixel_width(edges: np.ndarray | None, count: int) -> float:
         return 1.0
     if not edges_are_uniform(edges):
         raise ValueError("This direction has bins that are not uniformly spaced, so it has no single pixel size.")
-    return float(edges[1] - edges[0])
+    return float(abs(edges[1] - edges[0]))
 
 
 def typical_width(edges: np.ndarray | None) -> float:
     """A representative bin width, for an algorithm that needs one number."""
     if edges is None:
         return 1.0
-    return float(np.median(np.diff(edges)))
+    return float(abs(np.median(np.diff(edges))))
 
 
 def value_limits(

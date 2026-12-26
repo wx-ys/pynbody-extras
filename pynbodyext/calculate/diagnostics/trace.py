@@ -24,14 +24,6 @@ How Trace Differs From ResultNode
 A :class:`ResultNode` describes the final recorded outcome of one node.
 A :class:`TraceEvent` describes something that happened during execution.
 
-In other words:
-
-- result nodes are structural summaries
-- trace events are runtime timeline records
-
-This makes trace especially useful when debugging execution order and phase
-boundaries.
-
 Indirect Usage Example
 ----------------------
 Most users access trace data through the final :class:`Result`::
@@ -60,15 +52,6 @@ Trace output is especially useful when you want to know:
 - how filter and transform scope changed execution depth
 - whether cache reuse actually happened where expected
 
-When This Module Matters
-------------------------
-This module is most relevant when you are:
-
-- debugging a new calculator subclass
-- inspecting graph execution order
-- comparing two implementations of the same analysis
-- building notebook or logging tools on top of trace output
-
 Notes
 -----
 Trace is intentionally lightweight and text-friendly.  For most debugging
@@ -82,6 +65,8 @@ import time
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
+
+from pynbodyext.calculate.display import tree_lines
 
 if TYPE_CHECKING:
     import logging
@@ -227,20 +212,17 @@ class TraceCollector:
     def render_tree(self, nodes: dict[str, Any], root_id: str) -> str:
         """Render a result-node tree with node ids."""
 
-        def render(node_id: str, prefix: str, is_last: bool) -> list[str]:
-            node = nodes[node_id]
-            branch = "└─" if is_last else "├─"
-            label = node.label
-            lines = [f"{prefix}{branch} {label} [{node.node_id}]"]
-            child_prefix = prefix + ("   " if is_last else "│  ")
-            for index, child_id in enumerate(node.children):
-                lines.extend(render(child_id, child_prefix, index == len(node.children) - 1))
-            return lines
+        def cycle(_: list[str]) -> str:
+            # An acyclic path can visit at most len(nodes) nodes.
+            raise ValueError("cycle in trace tree")
 
-        root = nodes[root_id]
-        lines = [f"{root.label} [{root.node_id}]"]
-        for index, child_id in enumerate(root.children):
-            lines.extend(render(child_id, "", index == len(root.children) - 1))
+        lines = tree_lines(
+            root_id,
+            children=lambda key: nodes[key].children,
+            label=lambda key: f"{nodes[key].label} [{nodes[key].node_id}]",
+            max_depth=len(nodes),
+            hidden=cycle,
+        )
         return "\n".join(lines)
 
     def report_text(self, nodes: dict[str, Any] | None = None, root_id: str | None = None) -> str:

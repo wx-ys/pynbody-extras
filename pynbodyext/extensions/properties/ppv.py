@@ -11,11 +11,11 @@ from pynbodyext.calculate.bins._particle_inputs import particle_inputs
 from pynbodyext.calculate.bins._projection import _grid
 from pynbodyext.calculate.bins.result import BinNDResult
 from pynbodyext.calculate.nodes._sequences import _resolve_sequence, freeze_axis
-from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.nodes.post import BoundPost
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
+from pynbodyext.extensions.properties._axes import _same_frame
 from pynbodyext.kernels.spectra import _spectral_sum
 from pynbodyext.util._particle_fields import gas_scalar, gas_volume, scalar_weights
 from pynbodyext.util.arrays import scalar_in_units as _scalar
@@ -99,8 +99,7 @@ class PPVCube(PropertyBase[dict[str, Any]]):
 
     def __post_init__(self) -> None:
         freeze_axis(self, "velocity_edges")
-        if isinstance(self.bins, CalculatorBase) and self.bins.scope.transforms:
-            raise ValueError("Apply transforms to PPVCube or its Pipeline instead of bins.")
+        _same_frame(self.bins, "PPVCube")
         if self.emissivity_field is not None and self.weight_field != "mass":
             raise ValueError("Choose a custom weight_field or emissivity_field.")
         for field in (self.weight_field, self.emissivity_field, self.temperature_field):

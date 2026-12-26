@@ -10,10 +10,10 @@ from pynbodyext.calculate.bins._measurements._gas_maps import project_gas, valid
 from pynbodyext.calculate.bins._particle_inputs import particle_inputs
 from pynbodyext.calculate.bins.images import ImagePlan, ProjectionImage, projection_image
 from pynbodyext.calculate.bins.result import BinNDResult
-from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.extensions._shared.species import check_gas_input
+from pynbodyext.extensions.properties._axes import _same_frame
 
 if TYPE_CHECKING:
     from pynbodyext.imaging.image import ImageData
@@ -100,8 +100,7 @@ class GasProjection(PropertyBase[dict[str, Any]]):
     def __post_init__(self) -> None:
         check_gas_input(self.electron_field, "ne")
         check_gas_input(self.hydrogen_field, "nH")
-        if isinstance(self.bins, CalculatorBase) and self.bins.scope.transforms:
-            raise ValueError("Apply transforms to GasProjection or its Pipeline instead of bins.")
+        _same_frame(self.bins, "GasProjection")
         validate_projection(self)
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:

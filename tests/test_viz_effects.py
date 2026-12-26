@@ -5,6 +5,7 @@ import sys
 
 import numpy as np
 import pytest
+from native_helpers import webgpu_device as webgpu_device
 from pynbody.array import SimArray
 
 from pynbodyext import viz
@@ -244,17 +245,6 @@ def test_missing_optional_dependency_and_fallback(monkeypatch):
         np.testing.assert_array_equal(actual, particle_preview(cam, points, values, smooth=smooth))
     with pytest.warns(RuntimeWarning, match="gpu extra"):
         np.testing.assert_allclose(surface_rgb(tilted_plane(), backend="auto"), surface_rgb(tilted_plane()))
-
-
-@pytest.fixture(scope="module")
-def device():
-    pytest.importorskip("wgpu")
-    from wgpu.utils import get_default_device
-
-    try:
-        return get_default_device()
-    except RuntimeError as exc:
-        pytest.skip(f"No WebGPU adapter: {exc}")
 
 
 @pytest.mark.parametrize("resolution", [(33, 31), (34, 32)])

@@ -498,6 +498,7 @@ def test_many_transforms_on_one_filtered_target_share_one_index_sequence(monkeyp
     ).filter(FamilyFilter("star"))
     facts = observations(pipe.run(snapshot()))
     assert count == 1
+    assert len(facts.outputs) == 10
     assert all(o.context.steps[0].target_indices is facts.origins[0].indices for o in facts.outputs)
 
 
@@ -592,7 +593,9 @@ def test_joined_worker_transformation_marks_only_the_measurement_on_its_root():
     (step,) = measured.context.steps
     assert (step.kind, step.target_indices) == ("external", (3, 4, 5))
     assert after.context.complete and not after.context.steps
-    assert all(output.context.complete for output in observations(unchanged).outputs)
+    other = observations(unchanged).outputs
+    assert [o.output_path for o in other] == [("science",), ("after",)]
+    assert all(output.context.complete for output in other)
     gc.collect()
     assert sroot() is None and uroot() is None
 

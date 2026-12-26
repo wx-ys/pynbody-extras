@@ -86,6 +86,8 @@ def test_missing_support_and_stable_population_variance():
         cartesian=True,
         entry_depths=np.array([0, 1, 1, 0.25, 0]),
     )
+    # The two extrema differ by a single float64 step.
+    np.testing.assert_array_equal(results[2:4, 1], v[:2])
     np.testing.assert_allclose(
         results,
         [
@@ -101,7 +103,7 @@ def test_missing_support_and_stable_population_variance():
 
 
 @pytest.mark.parametrize("periodic", [False, True])
-def test_oblique_grid_projection_matches_independent_statistics(periodic):
+def test_batched_oblique_grid_statistics_match_single_outputs(periodic):
     rng = np.random.default_rng(238)
     fields = {"v": rng.normal(size=(5, 3, 2)), "w": rng.random((5, 3, 2))}
     fields["v"][2, 1, 1] = np.nan
@@ -111,8 +113,6 @@ def test_oblique_grid_projection_matches_independent_statistics(periodic):
     view = request(cam)
     measured = view.apply(volume, batch_size=11)
     for name, statistic, key, weight in view.projections:
-        if statistic in ("std", "minimum"):
-            continue
         ref = volume.project(cam, field=key, statistic=statistic, weight_field=weight)
         np.testing.assert_allclose(measured.image(name).data, ref.data, rtol=1e-11, atol=1e-13)
 

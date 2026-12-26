@@ -350,12 +350,7 @@ class ResultQuery:
         return grouped
 
     @staticmethod
-    def _cache_suffix(
-        node: ResultNode, cache_events: dict[str, dict[str, int]], *, hit_occurrence: bool = False
-    ) -> str:
-        if hit_occurrence:
-            return "hit"
-
+    def _cache_suffix(node: ResultNode, cache_events: dict[str, dict[str, int]]) -> str:
         events = cache_events.get(node.node_id, {})
         parts: list[str] = []
         hits = events.get("hit", 0)
@@ -407,7 +402,7 @@ class ResultQuery:
         parts: list[str] = []
 
         if hit_occurrence:
-            return f"{label}  [cache=hit]"
+            return f"{label}  [cache=hit]" if include_cache else label
 
         if node.run.error is not None:
             parts.append(f"error={node.run.error.error_type}")

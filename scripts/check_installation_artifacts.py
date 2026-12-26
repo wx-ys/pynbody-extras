@@ -64,7 +64,7 @@ def core_sdist(sdist: Path, source: Path) -> int:
         assert required <= members.keys(), f"missing sdist inputs: {sorted(required - members.keys())}"
         assert {"cpp/gravity/octree.hpp", "cpp/image/scatter.hpp"} <= members.keys()
         css = "pynbodyext/calculate/display.css"
-        assert {css, "pynbodyext/py.typed", "setup.py", "pyproject.toml", "README.md", "LICENSE"} <= members.keys()
+        assert {css, "pynbodyext/util/default.mplstyle", "pynbodyext/py.typed", "setup.py", "pyproject.toml", "README.md", "LICENSE"} <= members.keys()
         theme = archive.extractfile(members[css])
         assert theme and b".pynbodyext-calc-card" in theme.read()
         _check_guide_paths(name.partition("/")[2] for name in archive.getnames())
@@ -93,7 +93,7 @@ def pair(core: Path, full: Path, sdist: Path, source: Path) -> dict:
         native = [n for n in imports if any(n.endswith(s) for s in machinery.EXTENSION_SUFFIXES)]
         assert native, "supported native artifact has no compiled extension"
         css = "pynbodyext/calculate/display.css"
-        assert "pynbodyext/py.typed" in imports
+        assert {"pynbodyext/py.typed", "pynbodyext/util/default.mplstyle"} <= set(imports)
         assert b".pynbodyext-calc-card" in wheel.read(css)
         _check_guide_paths(names)
         assert wheel.read(DISCLOSURE) == (source / DISCLOSURE).read_bytes()
@@ -120,6 +120,7 @@ def _check_installed_resources() -> None:
 
     package = importlib.resources.files("pynbodyext")
     assert package.joinpath("py.typed").is_file()
+    assert package.joinpath("util/default.mplstyle").is_file()
     assert importlib.resources.files("pynbodyext.calculate").joinpath("display.css").is_file()
     assert package.joinpath(Path(DISCLOSURE).name).is_file()
     assert disclose("docs/agent/bars.md")["sections"]

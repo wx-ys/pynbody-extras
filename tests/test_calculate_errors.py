@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import sys
-
 import pytest
 from calculate_helpers import make_sim
 
@@ -32,7 +30,6 @@ def test_collected_error_captures_traceback() -> None:
     assert "boom" in error.traceback_text
 
 
-@pytest.mark.skipif(sys.version_info < (3, 11), reason="add_note requires Python 3.11+")
 def test_raised_error_carries_location_note() -> None:
     """RAISE policy should annotate the propagated exception with node/phase."""
     with pytest.raises(RuntimeError) as excinfo:

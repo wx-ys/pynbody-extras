@@ -153,28 +153,13 @@ def test_projection_weight_rules_and_batch_size():
 
 
 def test_native_segments_and_reducer_share_geometry(monkeypatch):
-    from native_helpers import require_native
-
-    from pynbodyext.imaging.volume import transfer
+    from native_helpers import record_volume_calls, require_native
 
     require_native()
-    calls = []
-    original = transfer._volume_kernel
-
-    def track(name):
-        if name not in ("grid_segments", "observation_moments"):
-            return original(name)
-
-        def call(*args, **kwargs):
-            calls.append(name)
-            return original(name)(*args, **kwargs)
-
-        return call
-
     volume = grid()
     view = request(camera(tilted=True))
     expected = reference(volume, view)
-    monkeypatch.setattr(transfer, "_volume_kernel", track)
+    calls = record_volume_calls(monkeypatch, "grid_segments", "observation_moments")
     result = view.apply(volume, batch_size=12)
     assert calls == ["grid_segments", "observation_moments"] * 3
     check(result, expected)

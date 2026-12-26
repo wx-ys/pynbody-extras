@@ -1,13 +1,5 @@
 """Focused mixins composing :class:`~pynbodyext.calculate.nodes.base.CalculatorBase`.
 
-``CalculatorBase`` grew to span several unrelated concerns.  Each mixin below
-groups a single concern without changing behaviour: every method is relocated
-verbatim from ``CalculatorBase``, and no mixin defines ``__init__`` or
-``__slots__`` (so the dataclass-style subclass machinery and the existing
-``__dict__``/slot layout are untouched).  ``nodes/base.py`` keeps the contract:
-class-kind metadata, ``__init__``, the ``dataclass`` classmethod, the ``kind``
-property, the abstract ``execute``, and the shared unit-conversion helper.
-
 Mixins call each other only through instance attributes, resolved by the MRO of
 ``CalculatorBase``, so they stay import-order independent.
 """
@@ -862,13 +854,6 @@ class _CalculatorComposeMixin(_CalculatorContract, Generic[TRaw, TPublic]):
         """
         return self._clone(name=name, record_policy=policy)
 
-    def _with_options(self: Self, **changes: Unpack[RunOptionKwargs]) -> Self:
-        opts = copy.copy(self.default_options)
-        _refuse_unknown_options(changes, opts)
-        for key, value in changes.items():
-            setattr(opts, key, value)
-        return self._clone(default_options=opts)
-
     def options(self: Self, **changes: Unpack[RunOptionKwargs]) -> Self:
         """Return a copy with run options overridden.
 
@@ -900,7 +885,11 @@ class _CalculatorComposeMixin(_CalculatorContract, Generic[TRaw, TPublic]):
         >>> MassSum().options(errors="collect").default_options.errors
         'collect'
         """
-        return self._with_options(**changes)
+        opts = copy.copy(self.default_options)
+        _refuse_unknown_options(changes, opts)
+        for key, value in changes.items():
+            setattr(opts, key, value)
+        return self._clone(default_options=opts)
 
     def _as_value_property(self) -> PropertyBase[Any]:
         from .expr import as_property

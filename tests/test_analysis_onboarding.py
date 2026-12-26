@@ -41,11 +41,11 @@ def test_intro_script_and_both_guides_use_the_same_checked_recipe():
             part.split("```")[0] for part in text.split("```python\n")[1:] if "inverted_cdf" in part.split("```")[0]
         ]
         blocks.append(block)
-        env = {"sim": example["sample"]()}
-        exec(block, env)
-        assert float(env["result"].value["mass"].in_units("Msol")) == 100
-        assert float(env["result"].value["r50"].in_units("kpc")) == 1
     assert blocks[0] == blocks[1]
+    env = {"sim": example["sample"]()}
+    exec(blocks[0], env)
+    assert float(env["result"].value["mass"].in_units("Msol")) == 100
+    assert float(env["result"].value["r50"].in_units("kpc")) == 1
 
 
 def test_equivalent_spherical_rotation_columns_agree_with_particle_calculator():

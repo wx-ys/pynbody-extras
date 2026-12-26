@@ -12,8 +12,7 @@ from pynbodyext.calculate.bins._measurements._deposition import deposit_fields, 
 from pynbodyext.calculate.bins._particle_inputs import particle_kernel
 from pynbodyext.calculate.bins._sph.geometry import SPATIAL
 from pynbodyext.calculate.bins.arrays import BinsArray
-from pynbodyext.calculate.bins.extensions import BinQuery, _request, derived
-from pynbodyext.calculate.bins.registries import DEFAULT_REGISTRY
+from pynbodyext.calculate.bins.extensions import BinQuery, _named_request, derived
 from pynbodyext.calculate.bins.science import query_factory
 
 if TYPE_CHECKING:
@@ -140,10 +139,7 @@ def deposit(
     }
 
     def query(name: str) -> _Column:
-        spec = DEFAULT_REGISTRY.definition("deposit_" + name)
-        if spec is None:
-            raise ValueError(f"Missing deposit query: deposit_{name}")
-        return _request(spec, params)
+        return _named_request("deposit_" + name, **params)
 
     return DepositQueries(
         query("values"),

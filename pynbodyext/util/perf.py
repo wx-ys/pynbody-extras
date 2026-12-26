@@ -1,25 +1,5 @@
 """
-perf.py
-=======
-
 Profiling utilities for measuring execution time and memory usage in Python code blocks.
-
-This module provides context managers and classes for profiling code, including wall-clock time and memory usage statistics using `tracemalloc`.
-It is designed to be used in scientific and performance-sensitive applications.
-
-Classes
--------
-StatsTool
-    Base class for formatting time and memory statistics.
-ProfileInfo
-    Stores profiling results for a code block.
-PerfStats
-    Profiles multiple steps within a code block and reports statistics.
-
-Functions
----------
-profile_block
-    Context manager for profiling execution time and memory usage.
 """
 
 import contextlib
@@ -51,8 +31,6 @@ def _get_rss() -> int | None:
 class StatsTool:
     """
     Base class for formatting time and memory statistics.
-
-    Provides static methods for formatting time and memory values for display.
     """
 
     @staticmethod
@@ -137,9 +115,6 @@ class ProfileInfo(StatsTool):
     rss_end: int | None
 
     def __init__(self):
-        """
-        Initialize a ProfileInfo object.
-        """
         self.time = None
         self.memory_peak = None
         self.memory_start = None
@@ -148,18 +123,10 @@ class ProfileInfo(StatsTool):
         self.rss_end = None
 
     def __repr__(self):
-        """
-        Return a string representation of the profiling results.
-
-        Returns
-        -------
-        str
-            Formatted profiling information.
-        """
         return (
             f"ProfileInfo(Time={self._format_time(self.time)}, "
             f"Mem={self._format_mem(self.memory_used)}, "
-            f"Peak={self._format_mem(self.max_memory_used)})"
+            f"Peak={self._format_mem(self.max_memory_used)}, "
             f"RSSΔ={self._format_mem(self.rss_used)})"
         )
 
@@ -241,7 +208,8 @@ def profile_block(measure_time=True, measure_memory=True, tracemalloc_nframe=1):
             tracemalloc.start(tracemalloc_nframe)
             _tracemalloc_started = True
         info.memory_start, _ = tracemalloc.get_traced_memory()
-        tracemalloc.reset_peak()
+        if _tracemalloc_started:
+            tracemalloc.reset_peak()
         info.rss_start = _get_rss()
     if measure_time:
         t0 = time.perf_counter()
@@ -298,6 +266,7 @@ class PerfStats(StatsTool):
         self.time_enabled = time
         self.memory_enabled = memory
         self.tracemalloc_nframe = tracemalloc_nframe
+        self._active = False
         self.steps = []
         self._mem_start = None
         self._mem_end = None
@@ -325,7 +294,10 @@ class PerfStats(StatsTool):
         self : PerfStats
             The PerfStats object.
         """
+        if self._active:
+            raise RuntimeError("PerfStats is already active.")
         self.reset()
+        self._active = True
         self._start_time = time.perf_counter() if self.time_enabled else None
         if self.memory_enabled:
             if not tracemalloc.is_tracing():
@@ -350,6 +322,7 @@ class PerfStats(StatsTool):
         exc_tb : traceback
             Exception traceback.
         """
+        self._active = False
         if self.time_enabled and self._start_time is not None:
             self._total_time = time.perf_counter() - self._start_time
         if self.memory_enabled:
@@ -379,12 +352,14 @@ class PerfStats(StatsTool):
         RuntimeError
             If PerfStats is not used as a context manager.
         """
-        if (self.time_enabled and self._start_time is None) or (self.memory_enabled and self._mem_start is None):
+        if not self._active:
             raise RuntimeError("PerfStats must be used as a context manager (with ... as ...) before calling step.")
         info = ProfileInfo()
         if self.memory_enabled:
-            info.memory_start, _ = tracemalloc.get_traced_memory()
-            tracemalloc.reset_peak()
+            info.memory_start, peak = tracemalloc.get_traced_memory()
+            if self._tracemalloc_started:
+                self._step_peaks.append(peak)
+                tracemalloc.reset_peak()
             info.rss_start = _get_rss()
         if self.time_enabled:
             t0 = time.perf_counter()
@@ -411,12 +386,11 @@ class PerfStats(StatsTool):
         """
         if not self.time_enabled and not self.memory_enabled:
             return ""
-        # choose header depending on availability of psutil
-        if _HAS_PSUTIL:
-            header = f"{'Step':<15} | {'Time':>12} | {'Mem Used':>15} | {'Peak Mem':>15} | {'RSS Δ':>10}"
-        else:
-            header = f"{'Step':<15} | {'Time':>12} | {'Mem Used':>15} | {'Peak Mem':>15}"
+        def row(label, elapsed, used, peak, rss):
+            text = f"{label:<15} | {elapsed:>12} | {used:>15} | {peak:>15}"
+            return text + f" | {rss:>10}" if _HAS_PSUTIL else text
 
+        header = row("Step", "Time", "Mem Used", "Peak Mem", "RSS Δ")
         lines = [title] if title else []
         lines.extend(["-" * len(header), header, "-" * len(header)])
 
@@ -424,14 +398,9 @@ class PerfStats(StatsTool):
             time_str = self._format_time(info.time)
             mem_used = self._format_mem(info.memory_used)
             peak_mem = self._format_mem(info.max_memory_used)
-            if _HAS_PSUTIL:
-                rss_delta = self._format_mem(info.rss_used)
-                lines.append(f"{name:<15} | {time_str:>12} | {mem_used:>15} | {peak_mem:>15} | {rss_delta:>10}")
-            else:
-                lines.append(f"{name:<15} | {time_str:>12} | {mem_used:>15} | {peak_mem:>15}")
+            lines.append(row(name, time_str, mem_used, peak_mem, self._format_mem(info.rss_used)))
         lines.append("-" * len(header))
 
-        # total memory/peak
         total_mem_used = (
             (self._mem_end - self._mem_start) if (self._mem_start is not None and self._mem_end is not None) else None
         )
@@ -449,12 +418,9 @@ class PerfStats(StatsTool):
                 else None
             )
             total_rss_str = self._format_mem(total_rss_used)
-            lines.append(
-                f"{'Total':<15} | {total_time:>12} | {total_mem:>15} | {total_peak_str:>15} | {total_rss_str:>10}"
-            )
         else:
-            lines.append(f"{'Total':<15} | {total_time:>12} | {total_mem:>15} | {total_peak_str:>15}")
-
+            total_rss_str = ""
+        lines.append(row("Total", total_time, total_mem, total_peak_str, total_rss_str))
         lines.append("-" * len(header))
 
         msg = "\n" + "\n".join(lines)

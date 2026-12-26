@@ -92,39 +92,35 @@ def test_thermal_energy_only_uses_selected_gas_and_can_change_the_sign():
     assert float(energy["hot"]["total"]) == pytest.approx(2e14 - G * 1e20 / 3)
 
 
-def test_missing_thermal_field_is_never_derived(monkeypatch):
+@pytest.fixture
+def single_gas():
     sim = pynbody.new(gas=1)
     sim["pos"].units = "kpc"
     sim["vel"].units = "km s^-1"
     sim["mass"] = SimArray([1.0], "Msol")
+    return sim
 
+
+def test_missing_thermal_field_is_never_derived(monkeypatch, single_gas):
     def reject_derivation(*args, **kwargs):
         pytest.fail("unexpected field derivation")
 
-    monkeypatch.setattr(sim, "_derive_array", reject_derivation)
+    monkeypatch.setattr(single_gas, "_derive_array", reject_derivation)
     with pytest.raises(KeyError, match="u"):
-        SelfBinding(thermal_field="u")(sim)
+        SelfBinding(thermal_field="u")(single_gas)
 
 
 @pytest.mark.parametrize("bad", [-1.0, np.inf, np.nan])
-def test_invalid_gas_energy_is_rejected(bad):
-    sim = pynbody.new(gas=1)
-    sim["pos"].units = "kpc"
-    sim["vel"].units = "km s^-1"
-    sim["mass"] = SimArray([1.0], "Msol")
-    sim.gas["u"] = SimArray([bad], "km^2 s^-2")
+def test_invalid_gas_energy_is_rejected(bad, single_gas):
+    single_gas.gas["u"] = SimArray([bad], "km^2 s^-2")
     with pytest.raises(ValueError, match="thermal"):
-        SelfBinding(thermal_field="u")(sim)
+        SelfBinding(thermal_field="u")(single_gas)
 
 
-def test_thermal_field_must_be_specific_energy():
-    sim = pynbody.new(gas=1)
-    sim["pos"].units = "kpc"
-    sim["vel"].units = "km s^-1"
-    sim["mass"] = SimArray([1.0], "Msol")
-    sim.gas["heat"] = SimArray([2.0], "J")
+def test_thermal_field_must_be_specific_energy(single_gas):
+    single_gas.gas["heat"] = SimArray([2.0], "J")
     with pytest.raises(units.UnitsException):
-        SelfBinding(thermal_field="heat")(sim)
+        SelfBinding(thermal_field="heat")(single_gas)
 
 
 def test_filtered_cosmological_recipe_and_units_survive_store_replay(pair):

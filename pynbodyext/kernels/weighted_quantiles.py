@@ -1,21 +1,4 @@
-"""Kernel-weighted quantiles: the two ways to take a percentile of weighted samples.
-
-A weighted quantile is not linear in its weights, so it cannot be accumulated on the
-fly the way a mean can — it needs each sample's ``(value, weight)`` pair:
-
-- :func:`weighted_percentiles` is the definition: order the samples, walk the
-  cumulative weight, interpolate.  ``segments`` answers many independent samples at
-  once (one per cell, say), accepting either the segment lengths or a per-sample
-  index.
-- :func:`bucketed_weighted_percentiles` gives the same answer without ordering:
-  it counts weight into value bins and orders only the entries a percentile falls
-  between, which is O(pairs) instead of O(pairs log pairs).  The bin count comes
-  from the caller, so the caller owns the speed/accuracy trade.
-
-Both are used by ``bins`` (the strict queries and the SPH view), and
-``tests/test_bins_query.py`` checks the bucketed form against the exact one.  The
-coercion helper :func:`_as_float` lives here because both halves need it.
-"""
+"""Sorted weighted percentiles and histogram refinement for interleaved samples."""
 
 from __future__ import annotations
 
@@ -25,11 +8,8 @@ from typing import Any
 
 import numpy as np
 
+from pynbodyext.util._integers import as_integer
 from pynbodyext.util.arrays import has_negative_weight
-
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
 
 
 def _as_float(values: Any) -> np.ndarray:
@@ -49,10 +29,16 @@ def _flat_samples(values: Any, weights: Any, segments: Any) -> tuple[np.ndarray,
             f"values and weights must have the same shape, got {values_array.shape} and {weights_array.shape}."
         )
     if segments is not None:
-        lengths = np.asarray(segments, dtype=int)
-        sample_of = np.repeat(np.arange(len(lengths)), lengths)
-        if len(values_array) != len(sample_of):
-            raise ValueError(f"segments describe {len(sample_of)} values, got {len(values_array)}.")
+        lengths = np.asarray(segments)
+        if (
+            values_array.ndim != 1
+            or lengths.ndim != 1
+            or (lengths.size and (lengths.dtype.kind not in "iu" or np.any(lengths < 0)))
+        ):
+            raise ValueError("Provide flat inputs and nonnegative integer lengths for segments.")
+        if sum(map(int, lengths)) != len(values_array):
+            raise ValueError("The lengths of the segments must sum to the number of values.")
+        sample_of = np.repeat(np.arange(len(lengths)), lengths.astype(np.intp, copy=False))
         return values_array.ravel(), weights_array.ravel(), sample_of, len(lengths)
     if values_array.ndim == 1:
         values_array = values_array[None, :]
@@ -306,6 +292,21 @@ def _bracket(
     return base, picked
 
 
+def _sample_ids(sample_of: Any, samples: int, values_array: np.ndarray, weights_array: np.ndarray) -> np.ndarray:
+    sample_all = np.asarray(sample_of)
+    if values_array.shape != weights_array.shape or values_array.shape != sample_all.shape:
+        raise ValueError(
+            "values, weights and sample_of must have the same shape, got "
+            f"{values_array.shape}, {weights_array.shape} and {sample_all.shape}."
+        )
+    if sample_all.ndim != 1 or (
+        sample_all.size
+        and (sample_all.dtype.kind not in "iu" or np.any(sample_all < 0) or np.any(sample_all >= samples))
+    ):
+        raise ValueError("Provide flat integer sample_of IDs in [0, samples).")
+    return sample_all.astype(np.intp, copy=False)
+
+
 def bucketed_weighted_percentiles(
     values: Any, weights: Any, percentile: float, *, sample_of: Any, samples: int, bins: int = 1024
 ) -> np.ndarray:
@@ -361,12 +362,11 @@ def bucketed_weighted_percentiles(
     """
     values_array = np.asarray(values, dtype=float)
     weights_array = np.asarray(weights, dtype=float)
-    sample_all = np.asarray(sample_of, dtype=np.intp)
-    if values_array.shape != weights_array.shape or values_array.shape != sample_all.shape:
-        raise ValueError(
-            "values, weights and sample_of must have the same shape, got "
-            f"{values_array.shape}, {weights_array.shape} and {sample_all.shape}."
-        )
+    samples = as_integer(samples, "samples", 0)
+    bins = as_integer(bins, "bins")
+    if not 0 <= percentile <= 100:
+        raise ValueError("Expected a finite percentile in [0, 100].")
+    sample_all = _sample_ids(sample_of, samples, values_array, weights_array)
     out = np.full(samples, np.nan)
 
     carries = (weights_array > 0.0) & np.isfinite(weights_array) & np.isfinite(values_array)
@@ -378,10 +378,16 @@ def bucketed_weighted_percentiles(
 
     # Endpoints and widely separated scales need the exact sorted curve.
     # The histogram adds back the first weight to locate the target.
-    if percentile in (0, 100) or weight.min() < weight.max() * 1e-8 or weight.max() > np.finfo(float).max / len(weight):
+    low, high = float(value.min()), float(value.max())
+    minimum, maximum = float(weight.min()), float(weight.max())
+    if (
+        percentile in (0, 100)
+        or not np.isfinite(high - low)
+        or minimum < np.finfo(float).tiny
+        or minimum <= maximum * 1e-6
+        or maximum > np.finfo(float).max / len(weight)
+    ):
         return grouped_percentiles(value, sample, weight, samples, [(percentile, False)])[0]
-    low = float(value.min())
-    high = float(value.max())
     if high <= low:  # every value is the same: no distribution to invert
         out[np.unique(sample)] = low
         return out
@@ -396,8 +402,6 @@ def bucketed_weighted_percentiles(
     target = float(percentile) / 100.0
     threshold = lightest + target * (total - lightest)
     crossing = np.clip((cumulative < threshold[:, None]).sum(axis=1), 0, bins - 1)
-    # The lightest bin has already served its purpose and must stay out of the
-    # walk, where its weight is part of ``base``.
     base, picked = _bracket(sample, which, cumulative, occupied, crossing, bins)
     selected = np.flatnonzero(picked)
     selected = selected[np.lexsort((value[selected], sample[selected]))]

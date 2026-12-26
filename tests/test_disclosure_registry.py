@@ -41,6 +41,7 @@ def test_summaries_distinguish_estimators_and_receivers(summaries):
 def test_post_description_follows_audited_implementation_alias():
     from pynbodyext import disclose
 
+    assert "entry" in disclose("post/image.gini", level=2)
     for key in disclose(kind="post"):
         details = disclose(key, level=2)
         if "entry" in details:

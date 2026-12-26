@@ -57,10 +57,8 @@ class MergerTreeLayout:
 
     Notes
     -----
-    All keys are (SnapNum, SubfindID) pairs. ``positions`` maps each key to
-    (horizontal position, SnapNum). ``edges`` pairs progenitors with their
-    direct descendants. ``main_branch`` starts at the root and runs backwards
-    in time along the FirstProgenitorID links.
+    Keys are (SnapNum, SubfindID) pairs. The main branch follows
+    FirstProgenitorID links backward in time.
 
     The horizontal coordinate separates branches for readability. Vertical spacing
     follows snapshot indices. Convert indices to physical times before estimating

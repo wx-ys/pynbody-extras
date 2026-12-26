@@ -11,7 +11,13 @@ from pynbody.units import NoUnit, UnitsException, has_unit
 
 from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.runtime.options import RunOptions
-from pynbodyext.util.arrays import array_unit_context, array_unit_source, has_negative_weight, scaled_values
+from pynbodyext.util.arrays import (
+    array_unit_context,
+    array_unit_source,
+    has_negative_weight,
+    scaled_values,
+    unit_label_for_storage,
+)
 from pynbodyext.util.deps import _native_symbol
 
 from ._adapters.query_metadata import canonical_density
@@ -144,7 +150,7 @@ def weight_cache_token(weight: str | Callable[[Any], Any] | Any | None) -> Any:
     # unit and hash the numerical values without keeping particle data alive.
     values = np.ascontiguousarray(weight, dtype=float)
     digest = blake2b(values.data, digest_size=16)
-    digest.update(str(getattr(weight, "units", None)).encode())
+    digest.update(str(unit_label_for_storage(getattr(weight, "units", None))).encode())
     return ("array", digest.hexdigest())
 
 
@@ -217,7 +223,6 @@ class StatPipeline:
     >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
     >>> sim["pos"][:, 0] = [0.5, 1.5, 2.5]
     >>> sim["mass"][:] = [2.0, 4.0, 6.0]
-    >>> x = Bin1D("x", 0, 3, 3)
     >>> import numpy as np
     >>> grid = Bin1D("x", 0, 3, 1)(sim)
     >>> value = grid.stat("x", "mean", weight="mass")

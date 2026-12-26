@@ -184,6 +184,10 @@ class Ellipsoid(VolumeFilter):
         a, b, c = (
             self.resolve_param_for_sim(sim, key, options=options, coerce_unit_string=True) for key in ("a", "b", "c")
         )
+        for length in (a, b, c):
+            magnitude = length._scale if isinstance(length, UnitBase) else float(length)
+            if not 0 < magnitude < np.inf:
+                raise ValueError("Ellipsoid semiaxes must be finite positive lengths.")
         return (4 * np.pi / 3) * a * b * c
 
 

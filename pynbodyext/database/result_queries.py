@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any, Generic, TypeVar, overload
 from sqlalchemy import select
 
 from pynbodyext.calculate.result.signature import CalculatorSignature
-from pynbodyext.calculate.store.base import RecordRef
+from pynbodyext.calculate.store.base import RecordRef, SignatureMismatchError
 from pynbodyext.calculate.store.identity import sim_identity_key
 from pynbodyext.calculate.study.table import SavedResultRef
 from pynbodyext.orm.models import DataObject, Recipe
@@ -408,7 +408,9 @@ def _saved_versions(
     if ref is not None:
         stmt = stmt.where(versions.c.version_id == ref.version_id, versions.c.record_key == ref.cache_key)
     elif member_versions is None:
-        stmt = stmt.join(current, current.c.version_id == versions.c.version_id)
+        stmt = stmt.join(current, current.c.version_id == versions.c.version_id).add_columns(
+            (current.c.record_key != versions.c.record_key).label("wrong_key")
+        )
     if root_hash is not None:
         stmt = stmt.where(versions.c.calculator_signature_hash == root_hash)
     if member_versions is not None:
@@ -481,6 +483,8 @@ class ResultDiscovery:
             )
             if not saved:
                 return ResultHits(())
+            if ref is None and member_versions is None and any(row.wrong_key for row in saved):
+                raise SignatureMismatchError("current cache pointer conflicts with its saved version")
             hashes = {row.calculator_signature_hash for row in saved}
             recipes = _selected_recipes(session, hashes, selection, reverse=member is not None)
             observations = _output_observations(session, [s.version_id for s in saved])

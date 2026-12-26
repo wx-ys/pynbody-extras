@@ -52,8 +52,7 @@ def fourier_modes(
     z = xyz[:, 0] + 1j * xyz[:, 1]
     mass = gas_scalar(sim, "mass", "Msol")
     group = bins.model.particle_bin
-    if group is None:
-        raise ValueError("Fourier modes require particle membership.")
+    assert group is not None
     keep = (group >= 0) & (z != 0) & (mass > 0)
     index, weight, z = group[keep], mass[keep], z[keep]
     total = _total(index, weight, size)

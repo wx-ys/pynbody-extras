@@ -30,7 +30,7 @@ def operation_topics(group: str, registry: Any) -> dict[str, Any]:
     return result
 
 
-def operation_doc(group: str, name: str, metadata: object = None) -> tuple[str, Any]:
+def operation_doc(group: str, name: str) -> tuple[str, Any]:
     """Resolve a registration to its own NumPy docstring and inspectable implementation."""
     from pynbodyext.calculate.bins.registries import DEFAULT_REGISTRY as registry
 

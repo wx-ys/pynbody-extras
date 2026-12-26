@@ -433,13 +433,15 @@ def stack_results(
     arrays, means, counts, estimates = [], [], [], []
     for indices in grouped.values():
         data = np.asarray(aligned.values)[indices]
+        exponent = np.frexp(np.max(np.abs(data), axis=0, where=np.isfinite(data), initial=0.))[1]
+        scaled = np.ldexp(data, -exponent)
         p, count = _profile_percentiles(data, levels)
-        mean = _average(data, count)
+        mean = _average(scaled, count)
         arrays.append(p)
-        means.append(mean)
+        means.append(np.ldexp(mean, exponent))
         counts.append(count)
         if errors is not None:
-            estimates.append(_errors(data, count, mean, draws, rng))
+            estimates.append(np.ldexp(_errors(scaled, count, mean, draws, rng), exponent))
     total = np.stack(counts)
     coverage = total / populations.reshape((-1,) + (1,) * (total.ndim - 1))
     unit = _unit(aligned.values)

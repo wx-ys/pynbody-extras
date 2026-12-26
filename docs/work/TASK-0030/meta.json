@@ -1,0 +1,22 @@
+{
+  "id": "TASK-0030",
+  "type": "task",
+  "status": "done",
+  "title_en": "Correct scientific results and consolidate audited code",
+  "title_zh": "修复科学计算缺陷并精简已审查的代码",
+  "owner": "Codex",
+  "issue": null,
+  "created": "2026-12-26",
+  "updated": "2026-12-26",
+  "completed": "2026-12-26",
+  "resolution": "implemented",
+  "pr": 149,
+  "related": [
+    "TASK-0029",
+    "TASK-0026"
+  ],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

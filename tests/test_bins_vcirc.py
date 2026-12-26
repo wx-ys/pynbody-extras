@@ -48,30 +48,21 @@ def test_vcirc_available_for_radial_axes_only():
     assert "vcirc" not in x_bins.queries.names(), "vcirc should not be available on an x profile"
 
 
-def test_vcirc_matches_analytic_point_mass():
+@pytest.mark.parametrize("nbins", [2, 4])
+def test_vcirc_matches_analytic_point_mass(nbins):
     """For a central point mass, vcirc(R) = sqrt(G M / R) (km s**-1)."""
     require_native()
     sim = point_mass_sim()
-    bins = Bin1D("rxy", vmin="1 kpc", vmax="3 kpc", nbins=2)(sim)
+    bins = Bin1D("rxy", vmin="1 kpc", vmax="3 kpc", nbins=nbins)(sim)
     vcirc = bins["vcirc"]
 
-    assert vcirc.units is not None, "vcirc must carry units"
-    assert "km" in str(vcirc.units), f"expected km units, got {vcirc.units!r}"
+    assert vcirc.units == units.Unit("km s^-1")
 
     G = float(units.G.in_units("kpc Msol**-1 km**2 s**-2"))
     R = np.asarray(bins.centers)  # kpc
     M = 1e10  # Msol
     expected = np.sqrt(G * M / R)  # km s**-1
     np.testing.assert_allclose(np.asarray(vcirc), expected, rtol=1e-6)
-
-
-def test_vcirc_is_finite_and_nonnegative():
-    require_native()
-    sim = point_mass_sim()
-    bins = Bin1D("rxy", vmin="1 kpc", vmax="3 kpc", nbins=4)(sim)
-    vcirc = np.asarray(bins["vcirc"])
-    assert np.all(np.isfinite(vcirc))
-    assert np.all(vcirc >= 0.0)
 
 
 def test_vcirc_without_native_extension_names_it(monkeypatch):

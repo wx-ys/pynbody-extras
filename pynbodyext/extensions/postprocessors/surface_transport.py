@@ -340,10 +340,6 @@ def surface_transport(
     return result
 
 
-def _inputs(value: _Surface) -> dict[str, Any]:
-    return {key: data for key, data in value.items() if key != "surface"}
-
-
 def _freeze_fields(node: Any) -> None:
     if node.fields is not None:
         node.fields = dict(node.fields)
@@ -400,7 +396,8 @@ class SurfaceStatistics(PostprocessorBase[dict[str, _Budget]]):
 
     def process(self, value: Any) -> dict[str, _Budget]:
         """Compute area-weighted moments and surface integrals for the named scalar fields."""
-        return surface_statistics(value["surface"], _inputs(value), fields=self.fields)
+        fields = {key: data for key, data in value.items() if key != "surface"}
+        return surface_statistics(value["surface"], fields, fields=self.fields)
 
 
 @PostprocessorBase.dataclass

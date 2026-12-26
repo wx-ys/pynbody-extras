@@ -64,7 +64,10 @@ def test_signed_vector_field_weights_and_empty_cells(gas, method):
     assert data["values"].shape == (2, 2, 2, 3) and "density" not in data
     weight = data["weight"].in_units("Msol")
     np.testing.assert_allclose(weight.sum(), 13)
-    assert np.isnan(data["values"][np.asarray(weight) == 0]).all()
+    sparse = ParticleDeposit(bins, "vel", method=method, weight_field="mass")(gas[:1])
+    empty = np.asarray(sparse["weight"]) == 0
+    assert empty.any() and not empty.all()
+    assert np.isnan(sparse["values"][empty]).all()
     total = np.nansum(np.asarray(weight)[..., None] * np.asarray(data["values"].in_units("km s^-1")), axis=(0, 1, 2))
     np.testing.assert_allclose(total, [27, 53, 3])
 

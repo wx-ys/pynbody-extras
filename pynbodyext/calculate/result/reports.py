@@ -139,8 +139,10 @@ def cache_section(result: Result[Any], *, max_events: int = 12) -> str:
         ]
     )
 
+    if max_events < 0:
+        raise ValueError("max_events must be nonnegative.")
     events = result.diagnostics.cache()
-    if not events:
+    if not events or max_events == 0:
         return "\n".join(lines)
 
     lines.append("")
@@ -292,8 +294,7 @@ def pipeline_report(
 
     if include_perf:
         perf_text = perf_table(result, show_ids=show_ids, max_depth=max_depth, max_children=max_children).strip()
-        if perf_text:
-            sections.extend(["Performance", perf_text])
+        sections.extend(["Performance", perf_text])
 
     if include_trace:
         trace_text = result.report_trace_timeline(show_ids=show_ids).strip()
@@ -302,8 +303,7 @@ def pipeline_report(
 
     if include_cache:
         cache_text = cache_section(result).strip()
-        if cache_text:
-            sections.extend(["Cache", cache_text])
+        sections.extend(["Cache", cache_text])
 
     if include_errors and (result.errors or ResultQuery.find_error_nodes(result)):
         error_section: list[str] = []

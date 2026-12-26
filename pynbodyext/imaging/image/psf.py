@@ -152,6 +152,9 @@ def gaussian_psf(
     width = resolve_sigma(sigma, fwhm, pixel_scale)
     if not 0.0 <= e < 1.0:
         raise ValueError(f"Ellipticity e must be in [0, 1), got {e!r}.")
+    supplied = fwhm if sigma is None else sigma
+    if isinstance(width, tuple) and width[0] == width[1] and supplied is not None and np.ndim(supplied) == 0:
+        width = width[0]
     if isinstance(width, tuple):
         if e != 0.0:
             raise ValueError("Ellipticity applies to a circular width; pass a scalar 'sigma' or 'fwhm'.")
@@ -191,9 +194,9 @@ def _kernel_size(
         spread_y = np.hypot(sigma_x * np.sin(angle), sigma_y * np.cos(angle))
         size_y = 2 * int(np.ceil(truncate * spread_y)) + 1
         size_x = 2 * int(np.ceil(truncate * spread_x)) + 1
-        if shape is not None:
-            size_y = min(size_y, shape[0] if shape[0] % 2 else shape[0] - 1)
-            size_x = min(size_x, shape[1] if shape[1] % 2 else shape[1] - 1)
+    if shape is not None:
+        size_y = min(size_y, shape[0] if shape[0] % 2 else shape[0] - 1)
+        size_x = min(size_x, shape[1] if shape[1] % 2 else shape[1] - 1)
     if size_y < 1 or size_x < 1:
         raise ValueError(f"Kernel size {(size_y, size_x)} must be positive.")
     return size_y, size_x
@@ -231,7 +234,7 @@ def convolve_psf(
         Per-pixel validity mask; ``False`` and non-finite pixels neither
         contribute nor receive signal.
     normalize : bool, default: True
-        Scale the kernel to unit sum first, so that flux is preserved.
+        Normalize by local support. False applies the raw kernel with invalid inputs set to zero.
     pixel_scale : float or (float, float), optional
         Physical size of one pixel, for a Gaussian kernel.
     **psf_kwargs : keyword arguments
@@ -267,12 +270,15 @@ def convolve_psf(
         raise ValueError("Pass either 'psf' or one of 'fwhm'/'sigma' (not both).")
     array = as_2d(image)
     if psf is None:
-        kernel = gaussian_psf(fwhm=fwhm, sigma=sigma, shape=array.shape, pixel_scale=pixel_scale, **psf_kwargs)
-        if not normalize:
-            kernel = kernel * kernel.sum()
+        kernel = gaussian_psf(
+            fwhm=fwhm, sigma=sigma, shape=array.shape, pixel_scale=pixel_scale, normalize=normalize, **psf_kwargs
+        )
     else:
         kernel = normalize_psf(psf) if normalize else np.asarray(psf, dtype=float)
-    valid = validity_mask(array, mask)
+    valid = validity_mask(array, aligned_mask(mask))
+    if not normalize:
+        raw = _convolve(np.where(valid, array, 0.0), kernel, mode=mode, method=method)
+        return np.where(valid, raw, np.nan) if mode == "same" else raw
     return masked_filter(array, valid, lambda values: _convolve(values, kernel, mode=mode, method=method))
 
 
@@ -284,7 +290,7 @@ def _convolve(values: np.ndarray, kernel: np.ndarray, *, mode: str, method: str)
         method = "fft" if kernel.size > 64 else "direct"
     if method == "fft":
         return signal.fftconvolve(values, kernel, mode=mode)
-    return signal.convolve(values, kernel, mode=mode)
+    return signal.convolve(values, kernel, mode=mode, method="direct")
 
 
 def _embedded_kernel(kernel: np.ndarray, shape: tuple[int, int]) -> np.ndarray:
@@ -514,7 +520,7 @@ class PsfOps(ImageOps):
             Width of a Gaussian kernel built on the fly, in the units of the axes when
             the grid is evenly spaced, and in pixels otherwise.  Give one of the two.
         mode : str, default: "same"
-            Output size, as in ``scipy.signal.fftconvolve``.
+            Use "same" to retain image geometry. Use convolve_psf for other sizes.
         method : {"auto", "fft", "direct"}, default: "auto"
             Convolution implementation; ``"auto"`` uses FFT for kernels larger than 64
             pixels and a direct convolution otherwise.
@@ -522,7 +528,7 @@ class PsfOps(ImageOps):
             Pixels to include; the rest neither contribute nor receive signal, and an
             image-like mask is oriented for you.
         normalize : bool, default: True
-            Scale the kernel to unit sum first, so that flux is preserved.
+            Normalize by local support. False applies the raw kernel with invalid inputs set to zero.
         **psf_kwargs
             Forwarded to :func:`gaussian_psf` when a Gaussian kernel is built, e.g.
             ``e``, ``theta``, ``size`` or ``pixel_scale``.
@@ -546,6 +552,9 @@ class PsfOps(ImageOps):
         :func:`~pynbodyext.imaging.image.psf.convolve_psf` :
             The array-level form.
         """
+        if mode != "same":
+            raise ValueError("ImageData requires mode='same' to preserve geometry. Use convolve_psf for other sizes.")
+        psf_kwargs.setdefault("pixel_scale", self.kernel_scale())
         blurred = convolve_psf(
             self.image.data,
             psf,
@@ -555,7 +564,6 @@ class PsfOps(ImageOps):
             method=method,
             mask=aligned_mask(mask),
             normalize=normalize,
-            pixel_scale=self.kernel_scale(),
             **psf_kwargs,
         )
         return self.image._derived(

@@ -126,11 +126,11 @@ def test_run_active_query_populates_result_cache() -> None:
     bins = run.value
 
     assert isinstance(bins, BinNDResult)
-    np.testing.assert_allclose(bins["mass.sum"], [3, 7, 11])
     assert bins.cache.report()["queries"] >= 1
+    np.testing.assert_allclose(bins["mass.sum"], [3, 7, 11])
 
 
-def test_profile_like_keys_registered_derived_and_cache_summary() -> None:
+def test_profile_like_keys_registered_derived_and_cache_summary(extension_registry) -> None:
     sim = make_sim()
     bins = Bin1D("x", vmin=0, vmax=6, nbins=3)(sim)
 
@@ -144,7 +144,6 @@ def test_profile_like_keys_registered_derived_and_cache_summary() -> None:
     assert "double_mass_sum_for_test" in keys
     np.testing.assert_allclose(bins["double_mass_sum_for_test"], [6, 14, 22])
     assert "double_mass_sum_for_test" in bins.queries.properties()
-    assert bins.queries.names() == bins.queries.names()
     assert bins._ipython_key_completions_() == bins.queries.names()
 
     first = bins.stat("mass", "mean", weight="mass")
@@ -191,7 +190,7 @@ def test_family_subresult_and_gas_fraction() -> None:
     np.testing.assert_allclose(bins["gas_fraction"], [1, 0, 0])
 
 
-def test_register_custom_bin_algorithm() -> None:
+def test_register_custom_bin_algorithm(extension_registry) -> None:
     sim = make_sim()
 
     @register_bin_algorithm("half_split_for_test", overwrite=True)
@@ -206,7 +205,7 @@ def test_register_custom_bin_algorithm() -> None:
         register_bin_algorithm("half_split_for_test", half_split)
 
 
-def test_register_bin_derived_with_condition() -> None:
+def test_register_bin_derived_with_condition(extension_registry) -> None:
     sim = make_sim()
 
     @Bin1D.derived("x_span_for_test", condition=has_axis({"x"}), overwrite=True)

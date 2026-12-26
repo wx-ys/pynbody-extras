@@ -1,11 +1,8 @@
 """Compare particle deposition, clumps, catalogue pairs and chunked profiles."""
 
-import gc
-import tracemalloc
 from pathlib import Path
-from time import perf_counter
 
-from _comparison import run_comparison
+from _comparison import run_comparison, timer
 
 
 def run(snapshot: Path, repeats: int) -> tuple[dict, dict]:
@@ -13,25 +10,7 @@ def run(snapshot: Path, repeats: int) -> tuple[dict, dict]:
 
     timings, results = {}, {}
 
-    def measure(name, call):
-        call()
-        times = []
-        for _ in range(repeats):
-            t = perf_counter()
-            value = call()
-            times.append(1000 * (perf_counter() - t))
-            del value
-        gc.collect()
-        tracemalloc.start()
-        try:
-            value = call()
-            _, peak = tracemalloc.get_traced_memory()
-        finally:
-            tracemalloc.stop()
-        timings["ms_" + name] = np.array(times)
-        timings["bytes_" + name] = peak
-        print(f"{name:24} {np.median(times):10.3f} ms   traced peak {peak / 2**20:7.2f} MiB", flush=True)
-        return value
+    measure = timer(timings, repeats)
 
     def record(name, data, keys):
         for key in keys:

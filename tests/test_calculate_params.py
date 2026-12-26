@@ -72,7 +72,6 @@ def test_keyword_only_parameter_is_never_rendered_positionally() -> None:
     assert repr(WrapBox(move_all=False)) == 'WrapBox(None, "minirange", move_all=False)'
     assert repr(ShiftPosTo("com", move_all=False)) == 'ShiftPosTo("com", move_all=False)'
     assert ShiftPosTo("com", move_all=False).to_signature().pretty() == 'ShiftPosTo("com", move_all=False)'
-    assert _call_shape(repr(WrapBox(move_all=False)))[1] == ("move_all",)
 
 
 def test_label_lists_positional_parameters_as_argument_or_declared_default() -> None:
