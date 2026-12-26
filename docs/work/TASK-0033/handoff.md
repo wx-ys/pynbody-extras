@@ -26,3 +26,9 @@
 - Benchmark: `uv run --no-sync python benchmarks/compare/isophote_scaling.py --size 1024 --radii 64 --repeats 9`. Automatic execution took 59.10 ms for free geometry and 19.83 ms for fixed geometry. The corresponding single-thread medians were 145.64 ms and 120.00 ms.
 - Next: finish local and hosted regression checks, then review ADR-071 and the optional default omission in Post recipes.
 - Blockers: none.
+
+## 2026-12-27 — Codex / Windows
+
+- State: review in [PR #160](https://github.com/wx-ys/pynbody-extras/pull/160), implementation at `7adb476`.
+- Verification note: keep pytest temporary files outside the checkout. A nested metrics probe inherits the project root when the compiler's temporary directory is reused. The five observer tests passed with the normal system temporary directory. Both suite runs restarted with the corrected environment and unchanged tests.
+- Next: see the PR for final check results. Await maintainer review before merging.
