@@ -23,18 +23,27 @@ def test_audit_is_current():
     run("audit_api", "--check")
 
 
-def test_enum_inventory_and_disclosure_describe_member_lookup():
-    from pynbodyext.calculate import CachePolicy
-    from pynbodyext.gravity import KernelKind
+def _check_member_lookup(enum):
     from scripts.audit_api import parameters
     from scripts.disclosure_api import _signature
 
-    for enum in (CachePolicy, KernelKind):
-        member = next(iter(enum))
-        assert enum(member.value) is enum(value=member.value) is member
-        names = parameters(enum)
-        assert names == "value"
-        assert _signature(enum, False, names) == ("(value)", ["value"])
+    member = next(iter(enum))
+    assert enum(member.value) is enum(value=member.value) is member
+    names = parameters(enum)
+    assert names == "value"
+    assert _signature(enum, False, names) == ("(value)", ["value"])
+
+
+def test_enum_inventory_and_disclosure_describe_member_lookup():
+    from pynbodyext.calculate import CachePolicy
+
+    _check_member_lookup(CachePolicy)
+
+
+def test_native_kernel_inventory_and_disclosure_describe_member_lookup():
+    from pynbodyext.gravity import KernelKind
+
+    _check_member_lookup(KernelKind)
 
 
 def test_exports_aliases_members_and_callable_roles():

@@ -28,3 +28,11 @@
 - On 3.14, /relocated/snap lacked a Windows drive and failed the absolute-path contract in the ORM job test. The study test passed while loading snap2 instead of the alias, as a new loader assertion demonstrated.
 - Both successful-load fixtures now use absolute paths under tmp_path and select the requested URI explicitly. The loader validation and negative tests are unchanged.
 - The first commit hook tried to rebuild an extension in use by the suite. Run the same hooks with UV_NO_SYNC=1 against the installed environment.
+
+## 2026-12-26 · Verify the isolated jobs
+
+- An isolated source tree exposed a native dependency in the new enum test. Check CachePolicy in P0 and keep the separate KernelKind test in compiled jobs. The same P0 commands then passed 140 cases on each of 3.11, 3.12, 3.13 and 3.14, with five native modules skipped during collection.
+- The first Windows 3.11 full run found the stale audit and catalogue during development. Both passed after regeneration. The fast suite passed 7,743 cases before splitting the native enum check. Both enum checks passed independently afterwards.
+- In a fresh 3.14.7 native build, P2 initially found the two generated-file differences and the drive-less location. Rechecking all six affected modules passed 183 cases. Eleven optional pandas cases need the P3 environment.
+- The wheel pair and sdist inspection passed. Isolated mode ignores PYTHONUTF8, so specify -X utf8 on both wheel probes. Core without SQLAlchemy and full with SQLAlchemy both passed. A temporary local PostgreSQL 17.12 instance exercised the two backend files with SQLite, 43 passed. The server was stopped.
+- Next: review the pull request checks and the manual cross-platform and full jobs. Keep the optional SQLite performance comparisons off for this validation.

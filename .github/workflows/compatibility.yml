@@ -222,10 +222,10 @@ jobs:
           uv sync --frozen --package pynbodyext-core --no-install-workspace
           py="$UV_PROJECT_ENVIRONMENT/bin/python"
           uv pip install --python "$py" --no-deps dist/pynbodyext_core-*.whl
-          "$py" -I scripts/check_installation_artifacts.py probe core native
+          "$py" -I -X utf8 scripts/check_installation_artifacts.py probe core native
           uv sync --frozen --package pynbodyext --no-install-workspace
           uv pip install --python "$py" --no-deps dist/*.whl
-          "$py" -I scripts/check_installation_artifacts.py probe full native
+          "$py" -I -X utf8 scripts/check_installation_artifacts.py probe full native
 
   postgresql:
     name: P3 · PostgreSQL 17
