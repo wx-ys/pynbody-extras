@@ -190,6 +190,7 @@ from pynbodyext.util._module_aliases import lazy_export as _lazy_export
 
 if TYPE_CHECKING:
     from pynbodyext.extensions.field_posts.coverage import ColumnCoverage as ColumnCoverage
+    from pynbodyext.extensions.image_posts.kinemetry import Kinemetry as Kinemetry
     from pynbodyext.extensions.image_posts.morphology import FitIsophotes as FitIsophotes, Isophote as Isophote
     from pynbodyext.extensions.image_posts.transforms import Noise as Noise, Smooth as Smooth
     from pynbodyext.extensions.posts.conditional import Conditional as Conditional

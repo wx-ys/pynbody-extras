@@ -64,14 +64,21 @@ def test_fixed_geometry_recovers_signed_fifth_order_and_systemic_level():
     y, x = np.indices((241, 241)) - 120
     angle = np.arctan2(y / 0.7, x)
     image = ImageData(
-        1300 - 200 * np.cos(angle) + 4 * np.sin(angle)
-        + 3 * np.sin(3 * angle) - 2 * np.cos(3 * angle)
-        + 6 * np.sin(5 * angle) + 8 * np.cos(5 * angle)
+        1300
+        - 200 * np.cos(angle)
+        + 4 * np.sin(angle)
+        + 3 * np.sin(3 * angle)
+        - 2 * np.cos(3 * angle)
+        + 6 * np.sin(5 * angle)
+        + 8 * np.cos(5 * angle)
     )
     fit = image.kinemetry(90, pa_deg=0, q=0.7)
     assert fit.valid[0] and fit.stop_code[0] == 4
-    np.testing.assert_allclose([fit.a0, fit.a1, fit.b1, fit.a3, fit.b3, fit.a5, fit.b5],
-                               np.array([1300, 4, -200, 3, -2, 6, 8])[:, None], atol=0.01)
+    np.testing.assert_allclose(
+        [fit.a0, fit.a1, fit.b1, fit.a3, fit.b3, fit.a5, fit.b5],
+        np.array([1300, 4, -200, 3, -2, 6, 8])[:, None],
+        atol=0.01,
+    )
     np.testing.assert_allclose(fit.pa_deg, 180)
     np.testing.assert_allclose(fit.axis_pa_deg, 0)
     np.testing.assert_allclose(fit.k5_over_k1, 10 / np.hypot(200, 4), atol=0.0001)
@@ -96,7 +103,9 @@ def test_nonuniform_physical_axes_and_independent_pa_q_constraints():
         np.testing.assert_allclose(profile.sma.in_units("pc"), [2000, 4000, 6000])
         np.testing.assert_allclose(profile.q, 0.62, atol=0.002)
         np.testing.assert_allclose(profile.pa_deg, 37.2, atol=0.02)
-        np.testing.assert_allclose(profile.k1.in_units("m s^-1"), 180000 / np.hypot(1, 0.4 / np.array([2, 4, 6])), rtol=8e-4)
+        np.testing.assert_allclose(
+            profile.k1.in_units("m s^-1"), 180000 / np.hypot(1, 0.4 / np.array([2, 4, 6])), rtol=8e-4
+        )
         np.testing.assert_allclose(profile[0].y0.in_units("pc"), -300)
         assert not profile.k1.flags.writeable
     np.testing.assert_array_equal(image.post.kinemetry(sma=[2, 4, 6], x0=0.4, y0=-0.3).pa_deg, profile.pa_deg)
@@ -136,7 +145,9 @@ def test_masks_and_errors_agree_with_independent_weighted_design_and_pixel_covar
     dk5 = coeff[-2:] @ noise[-2:] / np.linalg.norm(coeff[-2:])
     np.testing.assert_allclose(fit.k1_err, np.linalg.norm(dk1), rtol=1e-10)
     np.testing.assert_allclose(fit.k5_err, np.linalg.norm(dk5), rtol=1e-10)
-    np.testing.assert_allclose(fit.k5_over_k1_err, np.linalg.norm(dk5 - fit.k5_over_k1[0] * dk1) / fit.k1[0], rtol=1e-10)
+    np.testing.assert_allclose(
+        fit.k5_over_k1_err, np.linalg.norm(dk5 - fit.k5_over_k1[0] * dk1) / fit.k1[0], rtol=1e-10
+    )
 
 
 def test_diagnostics_do_not_silently_treat_missing_or_unconstrained_rings_as_rotation():
@@ -157,13 +168,30 @@ def test_diagnostics_do_not_silently_treat_missing_or_unconstrained_rings_as_rot
     assert not weak.valid[0] and np.isnan(weak.k5_over_k1[0]) and 0 < weak.k1[0] < 200
 
 
-@pytest.mark.parametrize("kwargs", [
-    {"sma": []}, {"sma": [1, 1]}, {"sma": [5, 2]}, {"sma": np.inf}, {"sma": [-1]},
-    {"sma": np.ma.array([2, 3], mask=[False, True])}, {"q": 0}, {"q": 1.2}, {"pa_deg": np.nan},
-    {"x0": -10}, {"q_bounds": (0, 1)}, {"q_bounds": (0.7, 0.2)}, {"min_coverage": 1.1},
-    {"min_k1": -1}, {"n_samples": 10}, {"n_samples": 14.5}, {"n_samples": True},
-    {"mask": np.ones((41, 51))}, {"error": np.ones((51, 40))},
-])
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"sma": []},
+        {"sma": [1, 1]},
+        {"sma": [5, 2]},
+        {"sma": np.inf},
+        {"sma": [-1]},
+        {"sma": np.ma.array([2, 3], mask=[False, True])},
+        {"q": 0},
+        {"q": 1.2},
+        {"pa_deg": np.nan},
+        {"x0": -10},
+        {"q_bounds": (0, 1)},
+        {"q_bounds": (0.7, 0.2)},
+        {"min_coverage": 1.1},
+        {"min_k1": -1},
+        {"n_samples": 10},
+        {"n_samples": 14.5},
+        {"n_samples": True},
+        {"mask": np.ones((41, 51))},
+        {"error": np.ones((51, 40))},
+    ],
+)
 def test_input_contract(kwargs):
     require_native()
     with pytest.raises(ValueError):

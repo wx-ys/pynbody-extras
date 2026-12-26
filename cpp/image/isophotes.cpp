@@ -1,6 +1,7 @@
 // Fit elliptical isophotes using the polar-angle version of Jedrzejewski (1987).
 // See https://docs.astropy.org/projects/photutils/en/stable/user_guide/isophote.html#geometry-corrections
 #include "image/isophotes.hpp"
+#include "image/ellipse.hpp"
 
 #include <pybind11/numpy.h>
 
@@ -17,58 +18,7 @@
 namespace image {
 namespace {
 namespace py = pybind11;
-constexpr double pi = 3.14159265358979323846;
-constexpr double missing = std::numeric_limits<double>::quiet_NaN();
-using Array = py::array_t<double, py::array::c_style | py::array::forcecast>;
-
-struct Axis {
-    const double* coord;
-    py::ssize_t n;
-    double inverse = 0;
-
-    explicit Axis(const Array& values) : coord(values.data()), n(values.size()) {
-        if (values.ndim() != 1 || n < 2 || !std::isfinite(coord[0]))
-            throw py::value_error("Expected at least two finite pixel centres per axis");
-        const double spacing = (coord[n - 1] - coord[0]) / (n - 1);
-        bool regular = std::isfinite(spacing);
-        for (py::ssize_t i = 1; i < n; ++i) {
-            const double delta = coord[i] - coord[i - 1];
-            if (!(delta > 0 && std::isfinite(delta)))
-                throw py::value_error("Pixel centres must increase strictly");
-            if (std::abs(delta - spacing) > 1.e-10 * spacing) regular = false;
-        }
-        if (regular && std::isfinite(1 / spacing)) inverse = 1 / spacing;
-    }
-
-    bool contains(double p) const { return p >= coord[0] && p <= coord[n - 1]; }
-
-    py::ssize_t index(double p, double& fraction) const {
-        // p is in bounds. Check the bracket even for nominally uniform axes.
-        py::ssize_t i = inverse ? std::min(n - 2, static_cast<py::ssize_t>((p - coord[0]) * inverse)) : 0;
-        if (!inverse || p < coord[i] || p > coord[i + 1])
-            i = std::upper_bound(coord, coord + n - 1, p) - coord - 1;
-        fraction = (p - coord[i]) / (coord[i + 1] - coord[i]);
-        return i;
-    }
-};
-
-struct Detector {
-    const double* data;
-    Axis x, y;
-    double pixel;
-
-    double interpolate(double u, double v) const {
-        if (!x.contains(u) || !y.contains(v)) return missing;
-        double dx, dy;
-        const auto i = x.index(u, dx), j = y.index(v, dy);
-        const double* p = data + j * x.n + i;
-        const double* q = p + x.n;
-        // All four neighbours must be usable. Differencing preserves a constant sky.
-        const double bottom = p[0] + dx * (p[1] - p[0]);
-        const double top = q[0] + dx * (q[1] - q[0]);
-        return bottom + dy * (top - bottom);
-    }
-};
+using namespace ellipse;
 
 struct Geometry {
     double x, y, eps, pa;
@@ -127,7 +77,8 @@ struct Samples {
     void extract(const Detector& image, Geometry g, double a, const Options& options) {
         points.clear();
         total = 0;
-        const double cp = std::cos(g.pa), sp = std::sin(g.pa), q = 1 - g.eps;
+        const EllipseFrame frame(g.x, g.y, g.pa);
+        const double q = 1 - g.eps;
         // A change of PA on a nearly round ring must not move the entire
         // sampling pattern across the pixel grid. Use equal detector angles
         // in sets of four so each ray has an opposite and orthogonal partner.
@@ -140,7 +91,7 @@ struct Samples {
             if (rays) phi = (total + 0.5) * (2 * pi / rays) - g.pa;
             const double s = std::sin(phi), c = std::cos(phi);
             const double r = a * q / std::sqrt(q * q * c * c + s * s);
-            const double value = image.interpolate(g.x + r * (cp * c - sp * s), g.y + r * (sp * c + cp * s));
+            const double value = frame.sample(image, r, c, s);
             if (std::isfinite(value)) points.push_back({s, c, value});
             ++total;
             if (rays) continue;
@@ -162,54 +113,13 @@ struct Samples {
     bool covered(double fraction) const { return points.size() >= fraction * total; }
 };
 
-// Reuse the triangular factor of X^T X for the fitted coefficient weights.
-template<std::size_t N>
-struct NormalSystem {
-    double matrix[N][N + 1]{};
-
-    std::array<double, N> inverse_column(std::size_t i) const {
-        // The upper triangle holds D U, where X^T X = U^T D U.
-        std::array<double, N> z{};
-        z[i] = 1;
-        for (std::size_t j = i; j < N; ++j) {
-            const double scaled = z[j] / matrix[j][j];
-            for (std::size_t k = j + 1; k < N; ++k) z[k] -= scaled * matrix[j][k];
-        }
-        for (std::size_t j = N; j-- > 0;) {
-            for (std::size_t k = j + 1; k < N; ++k) z[j] -= z[k] * matrix[j][k];
-            z[j] /= matrix[j][j];
-        }
-        return z;
-    }
-};
-
 // A small least-squares system with bounded trigonometric columns. Centre
 // intensities first so a bright constant background does not leak into shape.
 template<std::size_t N, class Basis>
 bool subtract_model(Samples& sample, Basis basis, std::array<double, N>& coeff, NormalSystem<N>& system) {
     if (sample.points.size() <= N) return false;
-    auto& matrix = system.matrix;
-    for (const auto& p : sample.points) {
-        const auto b = basis(p);
-        for (std::size_t i = 0; i < N; ++i) {
-            for (std::size_t j = i; j < N; ++j) matrix[i][j] += b[i] * b[j];
-            matrix[i][N] += b[i] * (p.value - sample.mean);
-        }
-    }
-    // Symmetric elimination. Reject singular or poorly constrained arcs.
-    for (std::size_t i = 0; i < N; ++i) {
-        if (matrix[i][i] < 1.e-10 * sample.points.size()) return false;
-        for (std::size_t j = i + 1; j < N; ++j) {
-            const double ratio = matrix[i][j] / matrix[i][i];
-            for (std::size_t k = j; k <= N; ++k) matrix[j][k] -= ratio * matrix[i][k];
-        }
-    }
-    for (std::size_t i = N; i-- > 0;) {
-        double rhs = matrix[i][N];
-        for (std::size_t j = i + 1; j < N; ++j) rhs -= matrix[i][j] * coeff[j];
-        coeff[i] = rhs / matrix[i][i];
-        if (!std::isfinite(coeff[i])) return false;
-    }
+    for (const auto& p : sample.points) system.add(basis(p), p.value - sample.mean);
+    if (!system.solve(coeff, static_cast<double>(sample.points.size()))) return false;
     for (auto& p : sample.points) {
         const auto b = basis(p);
         p.value -= sample.mean;
@@ -241,7 +151,8 @@ struct PixelNoise {
     std::vector<double> mean_noise(const Detector& image, Geometry g, double a, const Samples& sample,
                                    double* coordinates = nullptr) {
         const auto n = sample.points.size();
-        const double c = std::cos(g.pa), s = std::sin(g.pa), q = 1 - g.eps;
+        const EllipseFrame frame(g.x, g.y, g.pa);
+        const double q = 1 - g.eps;
         slots.reserve(slots.size() + 3 * n);
         if (coordinates) rows.reserve(n);
         std::vector<double> totals(slots.size());
@@ -249,11 +160,11 @@ struct PixelNoise {
         double sum_squares = 0;
         for (const auto& p : sample.points) {
             const double r = a * q / std::sqrt(q * q * p.c * p.c + p.s * p.s);
-            const double x = g.x + r * (c * p.c - s * p.s), y = g.y + r * (s * p.c + c * p.s);
+            const auto [x, y] = frame.coordinates(r, p.c, p.s);
             double dx, dy;
             const auto i = image.x.index(x, dx), j = image.y.index(y, dy);
-            const auto base = j * image.x.n + i;
-            Stencil row{{}, {(1 - dx) * (1 - dy), dx * (1 - dy), (1 - dx) * dy, dx * dy}};
+            const auto [base, weights] = image.stencil(i, j, dx, dy);
+            Stencil row{{}, weights};
             for (int k = 0; k < 4; ++k) {
                 const auto pixel = base + k % 2 + (k / 2) * image.x.n;
                 const auto [slot, added] = slots.try_emplace(pixel, slots.size());
@@ -621,12 +532,8 @@ py::array_t<double> finish_measurements(const Detector& image, const double* a,
 py::dict fit(Array pixels, Array x, Array y, Array radii, py::ssize_t seed, double pixel,
              double x0, double y0, double eps, double pa, bool fix_center, bool fix_eps, bool fix_pa,
              int minit, int maxit, double conver, double fflag, int nclip, double sclip) {
-    for (auto* array : {&pixels, &x, &y, &radii})
-        if (reinterpret_cast<std::uintptr_t>(array->data()) % alignof(double))
-            *array = array->attr("copy")().cast<Array>();
-    const Detector image{pixels.data(), Axis(x), Axis(y), pixel};
-    if (pixels.ndim() != 2 || pixels.shape(0) != image.y.n || pixels.shape(1) != image.x.n)
-        throw py::value_error("Image shape must match (y, x) centres");
+    align_arrays({&pixels, &x, &y, &radii});
+    const Detector image = detector(pixels, x, y, pixel);
     if (!(pixel > 0 && std::isfinite(pixel) && image.x.contains(x0) && image.y.contains(y0)
           && eps >= 0 && eps <= 0.95 && std::isfinite(pa)))
         throw py::value_error("Invalid pixel scale, centre, eps or pa");

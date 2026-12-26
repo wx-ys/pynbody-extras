@@ -6,6 +6,7 @@ from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate.bins._measurements._kinematics import measure
 from pynbodyext.calculate.bins._particle_inputs import particle_inputs
+from pynbodyext.calculate.bins.images import ImagePlan, ProjectionImage
 from pynbodyext.calculate.bins.result import BinNDResult
 from pynbodyext.calculate.nodes._sequences import freeze_axis
 from pynbodyext.calculate.nodes.properties import PropertyBase
@@ -113,3 +114,27 @@ class ProjectedKinematics(PropertyBase[dict[str, Any]]):
         radii = aperture_radii(params.apertures)
         data = measure(sim, particle_inputs(params.bins), params.weight_field, params.band, params.systemic_velocity)
         return project(data, radii, params.axis_ratio, params.pa_deg)
+
+    def image(self, field: str = "velocity") -> ImagePlan:
+        """Select one projected map for image processing and Kinemetry.
+
+        Parameters
+        ----------
+        field : str, optional
+            Choose velocity (default), dispersion, v_rms, weight, count or pixel_area.
+
+        Returns
+        -------
+        ImagePlan
+            A replayable image with rows along the second bin axis and
+            columns along the first, retaining physical pixel edges.
+
+        Examples
+        --------
+        >>> from pynbodyext.calculate import Bin1D
+        >>> from pynbodyext.properties import ProjectedKinematics
+        >>> sky = Bin1D("x", -8, 8, 64) @ Bin1D("y", -6, 6, 48)
+        >>> rings = ProjectedKinematics(sky).image().kinemetry([2, 4])
+        >>> assert rings.operation == "image.kinemetry"
+        """
+        return ProjectionImage(field)(self)

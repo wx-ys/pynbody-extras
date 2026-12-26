@@ -24,7 +24,7 @@ def test_native_and_fallback_agree_on_cold_streams_and_cumulative_apertures(dtyp
     s["vel"] = SimArray(rng.normal(size=(n, 3)), "km s^-1", dtype=dtype)
     s["vz"] += 70 * s["x"].view(np.ndarray) - 31 * s["y"].view(np.ndarray) + offset
     before = np.array(s["vel"])
-    xy = Bin1D("x", edges=np.linspace(-6, 6, 68)**3 / 36) @ Bin1D("y", -5, 5, 47)
+    xy = Bin1D("x", edges=np.linspace(-6, 6, 68) ** 3 / 36) @ Bin1D("y", -5, 5, 47)
     options = dict(axis_ratio=0.74, pa_deg=38, apertures=np.linspace(0.01, 9, 63))
     original = deps._native_symbol
     calls = []
@@ -45,7 +45,9 @@ def test_native_and_fallback_agree_on_cold_streams_and_cumulative_apertures(dtyp
     monkeypatch.setattr(deps, "_native_symbol", spy)
     actual = ProjectedKinematics(xy, **options)(s)
     assert calls == ["projected_moments", "kinematic_apertures"]
-    monkeypatch.setattr(deps, "_native_symbol", lambda name, default=None: None if name in calls else original(name, default))
+    monkeypatch.setattr(
+        deps, "_native_symbol", lambda name, default=None: None if name in calls else original(name, default)
+    )
     expected = ProjectedKinematics(xy, **options)(s)
     for key in ("count", "weight", "velocity", "dispersion", "v_rms"):
         np.testing.assert_allclose(actual[key], expected[key], rtol=1e-12, atol=1e-12)

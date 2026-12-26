@@ -8,6 +8,7 @@ import numpy as np  # noqa: TC002 - public result annotations
 from pynbody.array import SimArray  # noqa: TC002 - public result annotations
 
 from pynbodyext import _assembly
+from pynbodyext.calculate.bins.images import ImageData, image_type, projection_image  # noqa: F401 - public hints
 from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.nodes.post import BoundPost  # noqa: TC001 - public shortcut annotation
 from pynbodyext.calculate.store.measurements import Measurement
@@ -99,6 +100,28 @@ class KinematicsResult(Measurement):
     axis_ratio: float
     pa_deg: float
     apertures: dict[str, np.ndarray]
+
+    def image(self, field: str = "velocity") -> ImageData:
+        """Select a projected map in detector order, retaining its units and physical edges.
+
+        Parameters
+        ----------
+        field : str, optional
+            Choose velocity (default), dispersion, v_rms, weight, count or pixel_area.
+
+        Returns
+        -------
+        ImageData
+            Map in (ny, nx) order after any PSF convolution and spatial grouping.
+
+        Examples
+        --------
+        Given a measured KinematicsResult named out, check the orientation.
+
+        >>> import numpy as np
+        >>> np.testing.assert_allclose(out.image().data, out.velocity.T)
+        """
+        return projection_image(self, field)
 
 
 def _post_type() -> type[KinematicsPost]:

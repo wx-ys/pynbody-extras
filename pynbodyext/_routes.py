@@ -439,6 +439,7 @@ CALCULATE = {
     "Isophote": "pynbodyext.extensions.image_posts.morphology",
     "KinematicsPost": "pynbodyext.extensions.posts.kinematics",
     "KinematicsResult": "pynbodyext.calculate.bins.kinematics",
+    "Kinemetry": "pynbodyext.extensions.image_posts.kinemetry",
     "LambdaProperty": "pynbodyext.calculate.nodes.expr",
     "LogEvent": "pynbodyext.calculate.runtime.context",
     "LogicalSnapshotIdentity": "pynbodyext.calculate.runtime.logical_identity",

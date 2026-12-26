@@ -284,6 +284,8 @@ class ValueCodec:
             return {"__kind": "image_v1", "data": self._encode(value._image_payload())}
         if hasattr(type(value), "_isophote_payload"):
             return {"__kind": "isophotes_v1", "data": self._encode(value._isophote_payload())}
+        if hasattr(type(value), "_kinemetry_payload"):
+            return {"__kind": "kinemetry_v1", "data": self._encode(value._kinemetry_payload())}
         if hasattr(type(value), "_multiband_payload"):
             return {"__kind": "multiband_v1", "data": self._encode(value._multiband_payload())}
         viz_kind = getattr(type(value), "_viz_kind", None)
@@ -517,7 +519,7 @@ class ValueCodec:
             return self._decode_dict(data["items"])
         if kind == "measurement_v1":
             return Measurement.restore(data["record"], self._decode(data["data"]))
-        if kind in ("image_v1", "multiband_v1", "isophotes_v1"):
+        if kind in ("image_v1", "multiband_v1", "isophotes_v1", "kinemetry_v1"):
             return make_node(kind, self._decode(data["data"]))
         if kind in _VISUAL_VALUES:
             return make_node(kind, self._decode(data["data"]))
