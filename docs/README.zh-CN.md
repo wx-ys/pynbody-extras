@@ -17,7 +17,8 @@
 | 气体可视化 | [统一相机投影与有序体渲染](volume_rendering.zh-CN.md) |
 | 粒子相机 | [RGB、分块读取与远程交互](particle_rendering.zh-CN.md) · [大规模预览](particle_scaling.zh-CN.md) · [有限 SPH 视线](sph_cameras.zh-CN.md) · [运动、相机组与逐帧输出](particle_motion.zh-CN.md) |
 | 绘图配色 | [物理量选色、项目配置与来源](plot_colors.zh-CN.md) |
-| 交互观测 | [相机控制与回放](interactive_observations.zh-CN.md) · [矢量场](vector_views.zh-CN.md) · [SPH 抽样](particle_previews.zh-CN.md) · [阈值表面](threshold_surfaces.zh-CN.md) · [GPU 预览](preview_effects.zh-CN.md) |
+| 矢量场 | [相机分量](vector_views.zh-CN.md) · [线积分卷积](line_integral_convolution.zh-CN.md) |
+| 交互观测 | [相机控制与回放](interactive_observations.zh-CN.md) · [SPH 抽样](particle_previews.zh-CN.md) · [阈值表面](threshold_surfaces.zh-CN.md) · [GPU 预览](preview_effects.zh-CN.md) |
 | 星气联合渲染 | [单元内梯度、星光衰减与多快照演化](evolving_volumes.zh-CN.md) |
 | 恒星测光 | [单元质量守恒、恒星族合成和尘埃消光](conservative_starlight.zh-CN.md) |
 | 目录与大体积数据 | [星系样本](galaxy_populations.zh-CN.md) · [粒子和目录测量](simulation_measurements.zh-CN.md) · [分块剖面、网格与光锥](grids_and_lightcones.zh-CN.md) |

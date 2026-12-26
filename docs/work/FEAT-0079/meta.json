@@ -1,0 +1,19 @@
+{
+  "id": "FEAT-0079",
+  "type": "feature",
+  "status": "done",
+  "title_en": "Line integral convolution on measured vector maps",
+  "title_zh": "二维矢量场图像的线积分卷积",
+  "owner": "Codex",
+  "issue": null,
+  "created": "2026-12-26",
+  "updated": "2026-12-27",
+  "completed": "2026-12-27",
+  "resolution": "implemented",
+  "pr": 153,
+  "related": ["FEAT-0068"],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

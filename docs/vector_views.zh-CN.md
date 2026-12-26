@@ -46,7 +46,7 @@ np.testing.assert_allclose(other.image("velocity").data, -5)
 np.testing.assert_allclose(other.image("sigma").data, np.sqrt(12))
 ```
 
-在正交投影图上可以用
+在正交投影图上可以用[线积分卷积](line_integral_convolution.zh-CN.md)显示连续走向，也可以用
 `viz.panels(maps, fields=["velocity"])["velocity"].vectors("vel.horizontal.mean@rho", "vel.vertical.mean@rho")`
 绘制横向速度箭头。若需扣除系统速度，请在观测前对同一物理参考系内的三个输入分量分别扣除。
 相机不会添加哈勃流，也不会自动校正速度。

@@ -17,7 +17,8 @@
 | Gas visualization | [Shared projections and ordered volume rendering](volume_rendering.md) |
 | Particle cameras | [RGB, streams and remote exploration](particle_rendering.md) · [Scaling](particle_scaling.md) · [Finite SPH rays](sph_cameras.md) · [Motion, camera rigs and frames](particle_motion.md) |
 | Plot colours | [Field choices, project settings and source credits](plot_colors.md) |
-| Interactive observation | [Camera controls and replay](interactive_observations.md) · [Vector fields](vector_views.md) · [SPH sampling](particle_previews.md) · [Threshold surfaces](threshold_surfaces.md) · [GPU previews](preview_effects.md) |
+| Vector fields | [Camera components](vector_views.md) · [Line integral convolution](line_integral_convolution.md) |
+| Interactive observation | [Camera controls and replay](interactive_observations.md) · [SPH sampling](particle_previews.md) · [Threshold surfaces](threshold_surfaces.md) · [GPU previews](preview_effects.md) |
 | Gas and stars | [Gradients, stellar absorption and time sequences](evolving_volumes.md) |
 | Stellar photometry | [Cell mass, stellar populations and dust extinction](conservative_starlight.md) |
 | Catalogues and large volumes | [Galaxy populations](galaxy_populations.md) · [Particle and catalogue measurements](simulation_measurements.md) · [Chunked profiles, grids and light cones](grids_and_lightcones.md) |

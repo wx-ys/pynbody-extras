@@ -47,7 +47,8 @@ np.testing.assert_allclose(other.image("velocity").data, -5)
 np.testing.assert_allclose(other.image("sigma").data, np.sqrt(12))
 ```
 
-For an orthographic map, display transverse flow with
+For an orthographic map, use [line integral convolution](line_integral_convolution.md)
+for dense orientation textures or display transverse flow with
 `viz.panels(maps, fields=["velocity"])["velocity"].vectors("vel.horizontal.mean@rho", "vel.vertical.mean@rho")`.
 Subtract any systemic velocity from the three input columns in the same physical
 frame before observing. The camera adds no Hubble flow or velocity correction.

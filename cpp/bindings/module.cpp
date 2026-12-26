@@ -22,6 +22,7 @@
 #include "gravity/kernel.hpp"
 #include "gravity/vec3.hpp"
 #include "image/scatter.hpp"
+#include "image/lic.hpp"
 #include "measurements/kernels.hpp"
 
 namespace {
@@ -244,6 +245,9 @@ PYBIND11_MODULE(_native, m) {
           py::arg("softenings") = py::none(), py::arg("kernel") = py::none());
 
     image::register_scatter(m);
+    lic::bind_steady(m);
+    lic::bind_fast(m);
+    lic::bind_unsteady(m);
     measurements::register_percentile(m);
     measurements::register_ellipsoid(m);
     measurements::register_grid_projection(m);
