@@ -33,3 +33,13 @@ Reproduce both failures on 3.14, then run focused tests, the repository checks,
 the full local suite and hosted jobs. Record skips and elapsed times separately.
 
 Use the same single-value lookup signature for populated standard enums in both the API inventory and installed catalogue. Python 3.14 changed the metaclass signature reported by introspection.
+
+## Python 3.13 field observation
+
+The first P2 run missed snapshot reads in four macOS tests. The same sequence
+on Windows returned a cached 3 instead of 7 after a mass edit. Observe the
+ordinary field access method called by SimSnap for string keys. Keep the
+existing observation scope and restore the hooks on exit. P0 now checks a
+frequently used read across 600 observation scopes and a mutation through a
+non-cached child. Recompute affected results if an observed run reused a value
+after editing fields in a long-lived Python 3.13 process.

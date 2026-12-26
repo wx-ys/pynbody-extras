@@ -1,8 +1,7 @@
 """Runtime observation of pynbody snapshot field access.
 
-The observer records what a calculator node actually reads or invalidates while
-it runs. It is intentionally diagnostic-only: cache keys and cache invalidation
-continue to use the existing runtime behavior.
+The observer records what a calculator node reads or invalidates while it runs.
+The runtime uses observed reads to invalidate dependent results after mutations.
 """
 
 from __future__ import annotations
@@ -361,7 +360,12 @@ class _SnapshotPatchManager:
     @classmethod
     def _install(cls) -> None:
         for target_cls in _candidate_snapshot_classes():
-            cls._patch_method(target_cls, "__getitem__", _wrap_getitem)
+            # CPython 3.13 can keep using a specialised subscription after
+            # repeated class edits. Observe the ordinary method SimSnap calls
+            # for field names. Keep direct indexing for custom view overrides.
+            accessor = "_get_array_with_lazy_actions"
+            method = accessor if accessor in vars(target_cls) else "__getitem__"
+            cls._patch_method(target_cls, method, _wrap_read)
             cls._patch_method(target_cls, "_dirty", _wrap_dirty)
             cls._patch_method(target_cls, "_derive_array", _wrap_derive_array)
             cls._patch_method(target_cls, "__delitem__", _wrap_delitem)
@@ -384,12 +388,13 @@ class _SnapshotPatchManager:
         cls._originals.clear()
 
 
-def _wrap_getitem(original: Any) -> Any:
+def _wrap_read(original: Any) -> Any:
     @wraps(original)
-    def wrapped(self: Any, key: Any) -> Any:
-        value = original(self, key)
+    def wrapped(self: Any, *args: Any, **kwargs: Any) -> Any:
+        value = original(self, *args, **kwargs)
         observation = current_observation()
         if observation is not None:
+            key = args[0] if args else kwargs.get("name", kwargs.get("key"))
             observation.record_read(self, key)
         return value
 

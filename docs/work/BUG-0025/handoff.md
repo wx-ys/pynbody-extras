@@ -36,3 +36,10 @@
 - In a fresh 3.14.7 native build, P2 initially found the two generated-file differences and the drive-less location. Rechecking all six affected modules passed 183 cases. Eleven optional pandas cases need the P3 environment.
 - The wheel pair and sdist inspection passed. Isolated mode ignores PYTHONUTF8, so specify -X utf8 on both wheel probes. Core without SQLAlchemy and full with SQLAlchemy both passed. A temporary local PostgreSQL 17.12 instance exercised the two backend files with SQLite, 43 passed. The server was stopped.
 - Next: review the pull request checks and the manual cross-platform and full jobs. Keep the optional SQLite performance comparisons off for this validation.
+
+## 2026-12-26 · PR #152 and the Python 3.13 failure
+
+- The first [PR run](https://github.com/wx-ys/pynbody-extras/actions/runs/51954046354) passed in 346 s. The first [P2 and P3 run](https://github.com/wx-ys/pynbody-extras/actions/runs/51954032582) passed 8 jobs. macOS 3.13 failed four observer tests including stale mass reuse. All 7,815 Windows 3.11 cases at that revision had passing results across disjoint fast and slow/data runs plus rechecks.
+- Reproduced a missing mass read on Windows CPython 3.13.18 after repeated subscription specialisation and replacement of SimSnap.__getitem__. Added a failing hot subscription test. The observer now wraps the field accessor. P0 also checks the existing mutation regression. No test exclusion or retry was added.
+- After the fix, 140 focused tests passed with Python 3.13, including the runtime examples, observer report, mutation case and repeated read. The corresponding Python 3.11 run with selection observations passed 172 cases.
+- Next: verify all hosted tiers on the revised branch, then review #152. The pull request contains the final hosted evidence.

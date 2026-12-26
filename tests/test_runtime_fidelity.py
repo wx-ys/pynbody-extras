@@ -155,6 +155,22 @@ def test_failure_before_evaluation_preserves_the_original_exception(monkeypatch)
         ParamSum("mass").run(pynbody.new(1), errors="collect")
 
 
+def test_repeated_observation_keeps_tracking_hot_field_reads():
+    sim = pynbody.new(2)
+
+    def read_mass():
+        return sim["mass"]
+
+    # Keep the same subscription site hot across hook installation and removal.
+    # CPython 3.13 can reuse an earlier __getitem__ after many class changes.
+    for _ in range(600):
+        for _ in range(24):
+            read_mass()
+        with observe_sim_access("mass", "mass") as observed:
+            read_mass()
+        assert [e.field for e in observed.events if e.operation == "read"] == ["mass"]
+
+
 def test_observed_reads_cross_non_cached_children():
     sim = pynbody.new(2)
     sim["mass"][:] = 1

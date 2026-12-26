@@ -76,7 +76,8 @@ jobs:
           uv run --no-sync python -m pytest -q -rs -m "not data and not slow"
           -k "test_calculate_param_imports or test_calculate_params or test_calculate_contract
           or test_signature_roundtrip or test_calculate_render or test_postprocessors
-          or test_projected_kinematics or test_bin_kinematics or test_enum_inventory_and_disclosure"
+          or test_projected_kinematics or test_bin_kinematics or test_enum_inventory_and_disclosure
+          or test_repeated_observation or test_observed_reads_cross_non_cached_children"
 
   fast:
     name: P1 · Fast regression
