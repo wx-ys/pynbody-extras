@@ -1,0 +1,19 @@
+{
+  "id": "BUG-0025",
+  "type": "bug",
+  "status": "review",
+  "title_en": "Restore Python 3.14 calculator imports and tier CI by cost",
+  "title_zh": "修复 Python 3.14 计算器导入并按耗时分层运行 CI",
+  "owner": "Codex",
+  "issue": 151,
+  "created": "2026-12-26",
+  "updated": "2026-12-26",
+  "completed": null,
+  "resolution": null,
+  "pr": 152,
+  "related": [],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

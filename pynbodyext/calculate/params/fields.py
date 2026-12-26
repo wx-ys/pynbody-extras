@@ -91,6 +91,8 @@ If a field seems to affect caching unexpectedly, check whether its
 from __future__ import annotations
 
 import contextlib
+import inspect
+import sys
 from dataclasses import MISSING, Field, dataclass, field, fields, is_dataclass
 from typing import TYPE_CHECKING, Any, Generic, Literal, TypeAlias, TypeVar, get_origin, overload
 
@@ -154,6 +156,8 @@ def _make_param_field(spec: ParamSpec, default: Any, *, init: bool, kw_only: boo
     if default is not MISSING:
         kwargs["default"] = default
     base = field(**kwargs)
+    # Python 3.14 added a required doc argument to Field.__init__.
+    extra: dict[str, Any] = {"doc": base.doc} if hasattr(base, "doc") else {}
     return _ParamField(
         base.default,
         base.default_factory,
@@ -163,6 +167,7 @@ def _make_param_field(spec: ParamSpec, default: Any, *, init: bool, kw_only: boo
         base.compare,
         base.metadata,
         base.kw_only,
+        **extra,
     )
 
 
@@ -444,10 +449,20 @@ class ParamView:
         return self.data.get(name, default)
 
 
+def _declared_annotations(cls: type[Any]) -> dict[str, Any]:
+    """Return a copy of the class's own annotations, including deferred ones."""
+    if sys.version_info >= (3, 14):
+        from annotationlib import Format, get_annotations
+
+        # Match dataclasses even when a referenced type is not defined yet.
+        return get_annotations(cls, format=Format.FORWARDREF)
+    return inspect.get_annotations(cls)
+
+
 def _raw_annotations(cls: type[Any]) -> dict[str, Any]:
     annotations: dict[str, Any] = {}
     for base in reversed(cls.__mro__):
-        annotations.update(getattr(base, "__annotations__", {}))
+        annotations.update(_declared_annotations(base))
     return annotations
 
 
@@ -563,7 +578,7 @@ def collect_base_init_fields(cls: type[Any]) -> dict[str, _ParamField]:
 def declared_annotation(cls: type[Any], name: str) -> Any:
     """Return the annotation *name* was declared with, searching the MRO."""
     for base in cls.__mro__:
-        annotations = vars(base).get("__annotations__", {})
+        annotations = _declared_annotations(base)
         if name in annotations:
             return annotations[name]
     return Any

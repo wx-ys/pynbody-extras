@@ -272,11 +272,13 @@ def test_binding_and_location_preflight_rejects_entire_job_list(preflight_env, p
     assert_no_work(env)
 
 
-def test_selected_locations_owned_by_each_root_are_recorded(env):
-    env.repo.register_input(env.identities[1], location="/data/alias")
-    selected = env.repo.get_input(env.inputs[1].id).locations[-1].id
+def test_selected_locations_owned_by_each_root_are_recorded(env, tmp_path):
+    alias = str(tmp_path / "alias")
+    env.repo.register_input(env.identities[1], location=alias)
+    selected = next(loc.id for loc in env.repo.get_input(env.inputs[1].id).locations if loc.uri == alias)
     report = run(env, {"mass": ParamSum("mass")}, location_ids={env.inputs[1].id: selected})
     assert env.repo.get_run(report.cells[1].run_id).input_location_id == selected
+    assert env.calls[-1] == alias
 
 
 @pytest.mark.parametrize("empty", ["inputs", "calculators", "both"])

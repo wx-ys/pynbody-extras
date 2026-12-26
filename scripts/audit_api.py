@@ -10,7 +10,7 @@ import io
 import sys
 from collections import Counter, defaultdict
 from dataclasses import is_dataclass
-from enum import Enum
+from enum import Enum, EnumType
 from functools import cached_property
 from importlib import import_module
 from pathlib import Path
@@ -87,10 +87,20 @@ def role_of(obj):
     return "record" if is_dataclass(obj) else "class"
 
 
+def call_signature(obj: Any) -> inspect.Signature:
+    """Describe member lookup for populated enums and normal calls elsewhere."""
+    if isinstance(obj, EnumType) and obj.__members__ and type(obj).__call__ is EnumType.__call__:
+        # The metaclass also creates new enum types. Its displayed signature
+        # varies by Python version, while member lookup uses __new__(cls, value).
+        lookup = inspect.signature(obj.__new__)
+        return lookup.replace(parameters=list(lookup.parameters.values())[1:])
+    return inspect.signature(obj)
+
+
 def parameters(obj, *, receiver=False):
     """Use live signatures for inherited fields. Do not serialize default reprs."""
     try:
-        params = inspect.signature(obj).parameters
+        params = call_signature(obj).parameters
     except (ValueError, TypeError):
         return "?"
     names = list(params)

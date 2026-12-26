@@ -181,4 +181,15 @@ only. See [ADR-069](../adr/0069-flat-disclosure.md).
 - Use Run for invocation history, summaries for value metadata, [diagnostics](../../pynbodyext/calculate/diagnostics/) for execution traces and timing, and logs for local output.
 - Give each worktree a distinct scope. Sequence edits to shared files and coordinate signatures, schemas and public exports. Work item IDs are allocated per checkout. Check the target branch for collisions before integrating, then regenerate the index from metadata.
 - `PYNBODYEXT_OPENMP` and `LIBOMP_PREFIX` control native builds. `OMP_NUM_THREADS`, `MPLBACKEND` and `PYTHONUTF8` configure test runs. Use `uv.lock` for reproducibility.
-- Run focused tests, then `make check`. Run `make test-all` for data paths, native code or public behavior and `make cpp-test` for native gravity. Use [benchmarks](../../benchmarks/README.md) for performance trends and tests for query counts and numerical equivalence. The [compatibility workflow](../../.github/workflows/compatibility.yml) runs on manual dispatch.
+- Run focused tests, then `make check`. Run `make test-all` for data paths, native code or public behavior and `make cpp-test` for native gravity. Use [benchmarks](../../benchmarks/README.md) for performance trends and tests for query counts and numerical equivalence.
+
+## Continuous integration
+
+The [workflow](../../.github/workflows/compatibility.yml) runs P0 and P1 in parallel on each pull request. A new revision cancels the previous run for that PR. Manual runs default to P2. Select P3 for release checks or `both` to run P2 and P3 together. SQLite comparisons remain opt-in.
+
+| Tier | Environment | Coverage |
+| --- | --- | --- |
+| P0 | Ubuntu, Python 3.11–3.14 | Install dependencies only, check imports, collect the suite and run focused calculator and signature tests. Native-only modules wait for P1 and P2. |
+| P1 | Ubuntu, Python 3.11 | Check the lock, native build, distribution metadata, Ruff, mypy, documentation, catalogue and fast tests. |
+| P2 | Ubuntu 3.11, Windows 3.14, macOS 3.13 | Exercise isolated core installs and all non-data tests. Upload test results and SQLite measurements. |
+| P3 | Ubuntu 3.11, Mondays at 02:23 UTC or on demand | Run all markers with pandas and Gadget/AREPO snapshots. Check PostgreSQL 17 and both installed distributions independently. |

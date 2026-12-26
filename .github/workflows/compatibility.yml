@@ -1,8 +1,16 @@
 name: Cross-platform tests
 
 "on":
+  pull_request:
+  schedule:
+    - cron: "23 2 * * 1"
   workflow_dispatch:
     inputs:
+      tier:
+        description: "P2 runs cross-platform checks. P3 includes snapshots, pandas, PostgreSQL and wheels."
+        type: choice
+        default: P2
+        options: [P2, P3, both]
       sqlite_baseline:
         description: "Optional baseline commit or branch for the Windows SQLite comparison. Leave blank to skip."
         required: false
@@ -17,63 +25,131 @@ name: Cross-platform tests
 permissions:
   contents: read
 
-# Allow slow dependency downloads to finish without retrying failed tests.
+# Independent manual and scheduled runs must not cancel one another.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   UV_HTTP_TIMEOUT: "90"
+  PYTHONUTF8: "1"
+  MPLBACKEND: Agg
+  OMP_NUM_THREADS: "2"
 
 jobs:
-  installed-core:
+  smoke:
+    name: P0 · Python ${{ matrix.python }}
+    if: &pr github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    env:
-      PYTHONUTF8: "1"
-      MPLBACKEND: Agg
-      OMP_NUM_THREADS: "2"
+        python: ["3.11", "3.12", "3.13", "3.14"]
+    env: &matrix-python
+      UV_PYTHON: ${{ matrix.python }}
     steps:
-      - uses: actions/checkout@v5
+      - &checkout
+        uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@v7
-      - run: uv python install
+      - &uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+          cache-suffix: ${{ env.UV_PYTHON }}
+      - name: Install locked dependencies without compiling the workspace
+        run: uv sync --frozen --all-packages --extra dev --extra image --no-install-workspace
+      - &verify-python
+        name: Verify the selected Python minor
+        run: &verify-version >-
+          uv run --no-sync python -c "import os, sys; print(sys.version);
+          assert '%d.%d' % sys.version_info[:2] == os.environ['UV_PYTHON']"
+      - name: Check public imports in a fresh interpreter
+        run: >-
+          uv run --no-sync python -c "from pynbodyext.extensions.properties.kinematics import ProjectedKinematics;
+          from pynbodyext.transforms import ShiftPosTo"
+      # -k filters after collection, so import errors elsewhere also fail this job.
+      - name: Collect the suite and exercise calculators, transforms and signatures
+        run: >-
+          uv run --no-sync python -m pytest -q -rs -m "not data and not slow"
+          -k "test_calculate_param_imports or test_calculate_params or test_calculate_contract
+          or test_signature_roundtrip or test_calculate_render or test_postprocessors
+          or test_projected_kinematics or test_bin_kinematics or test_enum_inventory_and_disclosure
+          or test_repeated_observation or test_observed_reads_cross_non_cached_children"
+
+  fast:
+    name: P1 · Fast regression
+    if: *pr
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env: &baseline
+      UV_PYTHON: "3.11"
+    steps:
+      - *checkout
+      - *uv
+      - name: Check the lock and install the workspace
+        # uv checks the registry identity as part of lock freshness.
+        run: |
+          uv lock --check --default-index https://pypi.tuna.tsinghua.edu.cn/simple
+          uv sync --frozen --all-packages --all-extras
+      - *verify-python
+      - &imports
+        name: Verify native and database imports
+        run: uv run --no-sync python -c "import sqlalchemy; from pynbodyext import Database, _native"
+      - name: Check distribution metadata, lint, typing and documentation
+        run: |
+          uv run --no-sync python scripts/sync_distribution_versions.py --check
+          uv run --no-sync ruff check --no-fix pynbodyext
+          uv run --no-sync python -m mypy pynbodyext tests/typing/bin_fields.py
+          uv run --no-sync python -m mypy --config-file= --follow-imports=silent --ignore-missing-imports --warn-unused-ignores tests/typing/bin_fields.py
+          uv run --no-sync python scripts/check_docs.py
+          uv run --no-sync python scripts/refresh_disclosure.py --check
+      - name: Run fast tests
+        run: uv run --no-sync python -m pytest -q -rs -m "not data and not slow" --durations=10
+
+  installed-core:
+    name: P2 · Installed core · ${{ matrix.os }} · ${{ matrix.python }}
+    if: &cross-platform github.event_name == 'workflow_dispatch' && inputs.tier != 'P3'
+    strategy: &platforms
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-latest, python: "3.11"}
+          - {os: windows-latest, python: "3.14"}
+          - {os: macos-latest, python: "3.13"}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env: *matrix-python
+    steps:
+      - *checkout
+      - *uv
       - name: Verify the installed core without SQLAlchemy
         env:
           UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/pynbodyext-core
         run: |
           uv sync --frozen --package pynbodyext-core --no-default-groups --no-editable
           uv run --no-sync python -I -X utf8 scripts/check_installation_artifacts.py probe core native
+      - name: Verify the isolated interpreter
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/pynbodyext-core
+        run: *verify-version
 
   compatibility:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+    name: P2 · ${{ matrix.os }} · ${{ matrix.python }}
+    if: *cross-platform
+    strategy: *platforms
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
-    env:
-      PYTHONUTF8: "1"
-      MPLBACKEND: Agg
-      OMP_NUM_THREADS: "2"
+    env: *matrix-python
     steps:
-      - uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@v7
-      - run: uv python install
-      - name: Install the full workspace and verify the native and database imports
-        run: |
-          uv sync --frozen --all-packages --all-extras
-          uv run --no-sync python -c "import sqlalchemy; from pynbodyext import Database, _native"
-      - name: Check distribution metadata, lint and type contracts
-        if: runner.os == 'Linux'
-        run: |
-          uv run --no-sync python scripts/sync_distribution_versions.py --check
-          uv run --no-sync ruff check --no-fix pynbodyext
-          uv run --no-sync python -m mypy pynbodyext tests/typing/bin_fields.py
-          uv run --no-sync python -m mypy --config-file= --follow-imports=silent --ignore-missing-imports --warn-unused-ignores tests/typing/bin_fields.py
+      - *checkout
+      - *uv
+      - &workspace
+        run: uv sync --frozen --all-packages --all-extras
+      - *verify-python
+      - *imports
       - name: Test calculators, SQLite, packaging and native code
         id: pytest
         run: >-
@@ -97,7 +173,65 @@ jobs:
             ${{ runner.temp }}/sqlite-benchmark.json
           if-no-files-found: error
 
+  complete:
+    name: P3 · Full suite with snapshots and pandas
+    if: &weekly github.event_name == 'schedule' || inputs.tier == 'P3' || inputs.tier == 'both'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env: *baseline
+    steps:
+      - *checkout
+      - *uv
+      - *workspace
+      - *verify-python
+      - *imports
+      - name: Cache Gadget and AREPO test snapshots
+        uses: actions/cache@v4
+        with:
+          path: testdata
+          key: pynbody-gadget-arepo-${{ hashFiles('uv.lock') }}
+      - name: Exercise every marker with pandas available
+        run: >-
+          uv run --no-sync --with pandas==3.1.2 python -m pytest -q -rs --durations=15
+          --junitxml="${{ runner.temp }}/full-results.xml"
+      - name: Upload full suite results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: pytest-full
+          path: ${{ runner.temp }}/full-results.xml
+
+  packages:
+    name: P3 · Source and wheel installations
+    if: *weekly
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env: *baseline
+    steps:
+      - *checkout
+      - *uv
+      - name: Build both distributions and inspect their contents
+        run: |
+          uv sync --frozen --package pynbodyext-core --no-install-workspace
+          uv build --all-packages
+          uv run --no-sync python scripts/check_installation_artifacts.py pair dist/pynbodyext_core-*.whl dist/pynbodyext-*.whl dist/pynbodyext_core-*.tar.gz --source .
+      - *verify-python
+      - name: Probe core alone, then install full with its locked dependencies
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/probe
+        run: |
+          uv sync --frozen --package pynbodyext-core --no-install-workspace
+          py="$UV_PROJECT_ENVIRONMENT/bin/python"
+          uv pip install --python "$py" --no-deps dist/pynbodyext_core-*.whl
+          "$py" -I -X utf8 scripts/check_installation_artifacts.py probe core native
+          uv sync --frozen --package pynbodyext --no-install-workspace
+          uv pip install --python "$py" --no-deps dist/*.whl
+          "$py" -I -X utf8 scripts/check_installation_artifacts.py probe full native
+
   postgresql:
+    name: P3 · PostgreSQL 17
+    if: *weekly
+    env: *baseline
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -113,25 +247,19 @@ jobs:
           --health-cmd "pg_isready -U pynbodyext -d pynbodyext_test"
           --health-interval 5s --health-timeout 5s --health-retries 12
     steps:
-      - uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@v7
-      - run: uv python install
+      - *checkout
+      - *uv
       - run: uv sync --frozen --package pynbodyext --extra dev --extra postgres
+      - *verify-python
       - name: Exercise SQL backends against a temporary PostgreSQL database
         env:
           PYNBODYEXT_TEST_POSTGRESQL_URL: postgresql+psycopg://pynbodyext:test@127.0.0.1:${{ job.services.postgres.ports[5432] }}/pynbodyext_test
         run: uv run --no-sync python -m pytest -q -rs tests/test_sql_backends.py tests/test_sql_workflows.py
 
   windows-sqlite-comparison:
-    if: inputs.sqlite_baseline != ''
+    if: github.event_name == 'workflow_dispatch' && inputs.sqlite_baseline != ''
     runs-on: windows-latest
     timeout-minutes: 50
-    env:
-      PYTHONUTF8: "1"
-      MPLBACKEND: Agg
-      OMP_NUM_THREADS: "2"
     steps:
       - uses: actions/checkout@v5
         with:
@@ -162,17 +290,13 @@ jobs:
           if-no-files-found: error
 
   journal-comparison:
-    if: inputs.journal_compare
+    if: github.event_name == 'workflow_dispatch' && inputs.journal_compare
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
-    env:
-      PYTHONUTF8: "1"
-      MPLBACKEND: Agg
-      OMP_NUM_THREADS: "2"
     steps:
       - uses: actions/checkout@v5
         with:
