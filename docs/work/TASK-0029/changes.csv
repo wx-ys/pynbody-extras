@@ -1,0 +1,52 @@
+test_at_6f2d783,decision,reason
+tests/test_bin_extensions.py::test_manual_callbacks_use_the_standard_registry_only,delete,Only checks retired names. Current APIs remain covered.
+tests/test_bin_providers.py::test_existing_factory_qualifications_and_runtime_types_are_preserved,trim,Keep positive current behavior and remove retired-name assertions.
+tests/test_bin_providers.py::test_particle_scientific_columns_are_discovered_without_changing_string_recipes,trim,Keep positive current behavior and remove retired-name assertions.
+tests/test_bins_axes_queries.py::test_axes_is_a_single_accessor,trim,Keep positive current behavior and remove retired-name assertions.
+tests/test_bins_axes_queries.py::test_axes_set_measure_type_is_per_instance,delete,Only calls the setter. test_bins_geometry checks its effect across instances.
+tests/test_bins_axes_queries.py::test_consolidated_members_removed,delete,Only checks retired names. Current APIs remain covered.
+tests/test_bins_cache_view.py::test_cache_view_replaces_flat_members,delete,Only checks retired names. Current APIs remain covered.
+tests/test_bins_query.py::test_pipeline_parser_is_the_only_statistic_parser,trim,Keep positive current behavior and remove retired-name assertions.
+tests/test_calculate_contract.py::test_calculatorbase_remains_instantiable,delete,Concrete calculator construction and dispatch cover mixin availability.
+tests/test_calculate_contract.py::test_mixin_contract_defines_nothing_at_runtime,delete,Concrete calculator construction and dispatch cover mixin availability.
+tests/test_calculate_core.py::test_calculator_base_mixin_surface_is_intact,trim,Retain real composition and signatures while dropping inheritance assertions.
+tests/test_calculate_params.py::test_role_parameters_use_one_runtime_lifecycle,trim,Keep positive current behavior and remove retired-name assertions.
+tests/test_calculate_render.py::test_calculator_base_config_and_dependency_tree_attributes,trim,Keep positive current behavior and remove retired-name assertions.
+tests/test_calculate_render.py::test_perf_summary_is_reachable,trim,Keep positive current behavior and remove retired-name assertions.
+tests/test_calculate_render.py::test_result_removed_aliases_gone,delete,Only checks retired names. Current APIs remain covered.
+tests/test_calculate_render.py::test_result_section_attributes_render_without_a_call,trim,Keep positive current behavior and remove retired-name assertions.
+tests/test_calculate_result_api.py::test_consolidated_result_members_removed,delete,Only checks retired names. Current APIs remain covered.
+tests/test_calculate_result_api.py::test_result_node_fields_are_grouped,delete,Replace hard-coded dataclass layout checks with existing runtime substate and result tests.
+tests/test_disclosure_add_tool.py::test_new_calculator_discovered_without_changing_indexes,trim,Exercise the new post in the isolated example process.
+tests/test_disclosure_api.py::test_disclosure_preserves_the_inventory_and_its_documentation_gaps,trim,Share a single inventory across read-only documentation checks.
+tests/test_disclosure_api.py::test_member_annotations_follow_source_and_bound_parameters,trim,Share a single inventory across read-only documentation checks.
+tests/test_disclosure_api.py::test_public_paths_follow_the_first_real_owner_in_the_mro,trim,Share a single inventory across read-only documentation checks.
+tests/test_disclosure_api.py::test_signatures_have_no_process_specific_representations,trim,Share a single inventory across read-only documentation checks.
+tests/test_disclosure_completion.py::test_generated_access_examples_parse_and_bind,trim,Share a single inventory across read-only documentation checks.
+tests/test_disclosure_exports.py::test_exported_tools_have_own_context_and_worked_example,trim,Share a single inventory across read-only documentation checks.
+tests/test_disclosure_levels.py::test_compact_registry_keeps_all_registration_keys,trim,Compare all current registry keys without a redundant old name.
+tests/test_display_styles.py::test_retired_style_names_are_not_builtin,delete,Both unknown-style paths now use test_unknown_style_is_refused.
+tests/test_display_styles.py::test_unknown_style_is_refused,trim,Test setter and context manager with one unknown style.
+tests/test_execution_preparation.py::test_report_methods_keep_builder_options_and_text_without_renderer_aliases,trim,Keep positive current behavior and remove retired-name assertions.
+tests/test_external_file_refs.py::test_external_file_ref_public_api,delete,Descriptor construction and inspection exercise both public names.
+tests/test_flat_packages.py::test_calculate_is_the_implementation_package_and_does_not_load_sql,trim,Keep positive current behavior and remove retired-name assertions.
+tests/test_flat_packages.py::test_current_recipe_names_reconstruct_without_the_removed_namespace,trim,Keep positive current behavior and remove retired-name assertions.
+tests/test_framework_boundaries.py::test_former_forwarders_are_absent,delete,Only checks retired names. Current APIs remain covered.
+tests/test_framework_boundaries.py::test_public_import_skips_unrelated_implementations,trim,Group blocked dependencies by public import in a fresh interpreter.
+tests/test_framework_boundaries.py::test_removed_module_shortcuts_do_not_reappear,delete,Only checks retired names. Current APIs remain covered.
+tests/test_framework_boundaries.py::test_runtime_registry_excludes_retired_names,trim,Keep positive current behavior and remove retired-name assertions.
+tests/test_host_posts.py::test_host_declarations_and_public_operation_paths,trim,Keep positive current behavior and remove retired-name assertions.
+tests/test_installation_contract.py::test_actual_core_sdist_contains_native_headers_and_css,trim,Keep PEP 517 builds isolated while sharing the uv download cache.
+tests/test_installation_contract.py::test_full_sdist_rebuild_has_exact_portable_metadata_and_no_code,trim,Keep PEP 517 builds isolated while sharing the uv download cache.
+tests/test_plot_image_bins.py::test_from_bins_needs_two_axes,delete,Same 1D rejection as test_plot_image_data.test_from_bins_requires_two_axes.
+tests/test_plot_image_ops.py::test_every_capability_is_a_view_sharing_the_parent,delete,Check forwarding of all properties on actual views instead of declaring-class details.
+tests/test_plot_image_ops.py::test_forwarding_is_declared_once,delete,Check forwarding of all properties on actual views instead of declaring-class details.
+tests/test_plot_image_ops.py::test_image_data_does_not_inherit_its_capabilities,delete,Check forwarding of all properties on actual views instead of declaring-class details.
+tests/test_plot_image_ops.py::test_one_base_forwards_the_image_to_every_view,delete,Check forwarding of all properties on actual views instead of declaring-class details.
+tests/test_plot_image_ops.py::test_views_forward_the_image_itself,trim,Verify all forwarded properties on each concrete image view.
+tests/test_plot_image_typehints.py::test_bins_array_image_property_is_an_ImageData,delete,Checks annotation spelling. Keep runtime resolution and image behavior.
+tests/test_plot_image_typehints.py::test_bins_imshow_is_handled_by_the_image_layer,delete,Checks annotation spelling. Keep runtime resolution and image behavior.
+tests/test_plot_image_typehints.py::test_from_bins_array_takes_a_BinsArray,delete,Checks annotation spelling. Keep runtime resolution and image behavior.
+tests/test_property_domains.py::test_retired_property_imports_do_not_redirect,delete,Only checks retired names. Current APIs remain covered.
+tests/test_runtime_context_state.py::test_execution_context_state_is_grouped,delete,Replace hard-coded dataclass layout checks with existing runtime substate and result tests.
+tests/test_scientific_layout.py::test_private_bin_owners_are_present,delete,File-presence list duplicated by import and ownership tests.
