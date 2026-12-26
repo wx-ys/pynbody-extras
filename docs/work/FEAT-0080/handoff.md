@@ -19,3 +19,13 @@
 - Blockers: human review is needed before merging the proposed native decision.
 - Files: cpp/image/isophotes.cpp, pynbodyext/imaging/image/_ellipse.py, pynbodyext/imaging/image/data.py, pynbodyext/calculate/bins/images.py, pynbodyext/extensions/image_posts/morphology.py
 - Env: Windows, MSVC 14.44, CPython 3.11.15, NumPy 2.3.5, pynbody 2.8.0. Photutils 3.0.0 ran in an isolated uv environment for comparison only.
+
+## 2026-12-27 02:46 +08:00 — Codex @ Windows
+
+- State: review
+- Done: synchronized the branch with 4975026 after PR #155 and rebuilt the extension and catalogue. The combined build passed 87 focused cases including all 41 new cases, the packaged catalogue check, Fast LIC and layer checks. The public examples executed and a fresh direct fit left both calculate and Matplotlib unloaded.
+- Commands: ran the Makefile checks with the worktree uv environment. Metadata, lock, Ruff, both mypy invocations, paired documentation, disclosure refresh verification and pre-commit passed. The scientific docstring audit found zero issues.
+- Failing test: an earlier full run reached 7983 passed and 11 skipped with one failure in test_packaged_catalog_matches_sources_and_every_node_is_reachable after the fitting guide was added. Regenerating from the finished guides fixed it. The final fast selection passed 7919 with 11 skipped. The complementary data or slow selection passed all 71. Seven Fast LIC tests introduced by the base update were covered separately in the 87 focused checks.
+- Evidence: after the base update, three timed calls per case reproduced 28/28 converged radii with 290 iterations for each implementation. Medians on the clean and noisy examples were 5.58 and 5.31 ms in C++ versus 1200.44 and 1150.36 ms for Photutils. Numerical differences matched the five-repeat comparison in the specification.
+- Next: review ADR-071 and the gradient and coverage decisions in the pull request.
+- Blockers: no local test failures remain. Human review is pending.
