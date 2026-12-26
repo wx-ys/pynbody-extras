@@ -57,6 +57,14 @@ shared process registry, as in the [extension example](README.md).
 
 ## Display and colour
 
+`compose_maps` crossfades the two independently coloured layers. A mask value
+`w` gives the first layer weight `w` and the second weight `1 - w`. The same
+weights interpolate alpha and premultiplied RGB. The result uses straight
+RGBA and returns transparent black where both contributions vanish. Two
+opaque layers stay opaque throughout the transition, so equal parts black
+and white give grey `(0.5, 0.5, 0.5, 1)`. Non-finite samples contribute no
+coverage by default. Use the original scalar maps for measurements.
+
 The [display view](../../imaging/_display.py) registers alongside numerical
 operations. `image.display.normalize()` produces a new scalar image with the
 stretch recorded. `to_rgba` maps values to colours. [Drawing](display.py)

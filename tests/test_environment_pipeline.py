@@ -19,8 +19,10 @@ from pynbodyext.properties import (
     NeighbourDensity,
     ParticleClumps,
     PPVCube,
+    ProjectedKinematics,
     SatelliteEnvironment,
     Sightline,
+    SpectroscopicTemperature,
     Turbulence,
     VelocityStructureFunction,
     XRayBands,
@@ -38,6 +40,9 @@ from pynbodyext.properties import (
         lambda edges: VelocityStructureFunction(edges),
         lambda edges: ChemicalEvolution(edges, age_edges=edges),
         lambda edges: ParticleClumps("1 kpc", density_thresholds=edges),
+        lambda edges: ProjectedKinematics(Bin1D("x", nbins=2) @ Bin1D("y", nbins=2), apertures=edges[1:]),
+        lambda edges: SpectroscopicTemperature(min_temperature=1e6, radial_edges=edges),
+        lambda edges: SpectroscopicTemperature(min_temperature=1e6, radial_edges=[0, 1], temperature_cuts=edges[1:]),
     ],
 )
 def test_replay_preserves_long_physical_axes(measurement):

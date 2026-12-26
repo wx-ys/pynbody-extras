@@ -222,6 +222,50 @@ def test_compose_maps_crossfades_in_the_transition_band() -> None:
     assert composed[10, 0, 0] > centremost > composed[10, -1, 0]
 
 
+def test_opaque_crossfade_preserves_coverage_and_linear_colour() -> None:
+    gray = MapStyle(cmap="gray", vmin=0.0, vmax=1.0)
+    white = np.ones((1, 3))
+    result = compose_maps(white, 1 - white, style1=gray, style2=gray, mask=[[0, 0.5, 1]])
+
+    np.testing.assert_allclose(result[0], [[0, 0, 0, 1], [0.5, 0.5, 0.5, 1], [1, 1, 1, 1]])
+
+
+def test_crossfade_of_identical_maps_has_no_seam() -> None:
+    data = gradient()
+    style = MapStyle(cmap="viridis")
+    result = compose_maps(data, data, style1=style, style2=style, width=0.4)
+    np.testing.assert_allclose(result, style.to_rgba(data))
+
+
+def test_crossfade_commutes_with_swapping_maps_and_complementing_weights() -> None:
+    first = gradient((2, 3))
+    second = first[:, ::-1]
+    weights = np.array([[0, 0.25, 1], [0.75, 0.5, 0.125]])
+
+    result = compose_maps(first, second, style1="viridis", style2="magma", mask=weights)
+    swapped = compose_maps(second, first, style1="magma", style2="viridis", mask=1 - weights)
+    np.testing.assert_allclose(result, swapped)
+
+
+def test_crossfade_interpolates_premultiplied_colours() -> None:
+    from matplotlib.colors import ListedColormap
+
+    red = MapStyle(cmap=ListedColormap([(1, 0, 0, 0.5)]))
+    blue = MapStyle(cmap=ListedColormap([(0, 0, 1, 0.25)]))
+    result = compose_maps([[1]], [[1]], style1=red, style2=blue, mask=[[0.25]])
+
+    # Red covers 1/8 and blue 3/16 of the pixel. Return straight RGB for display.
+    np.testing.assert_allclose(result[0, 0], [0.4, 0, 0.6, 5 / 16])
+
+
+def test_crossfade_missing_pixels_contribute_no_colour_or_coverage() -> None:
+    gray = MapStyle(cmap="gray", vmin=0.0, vmax=1.0)
+    first = [[np.nan, 1, np.nan]]
+    second = [[1, np.nan, np.nan]]
+    result = compose_maps(first, second, style1=gray, style2=gray, mask=[[0.25, 0.25, 0.25]])
+    np.testing.assert_allclose(result[0], [[1, 1, 1, 0.75], [1, 1, 1, 0.25], [0, 0, 0, 0]])
+
+
 def test_compose_maps_keeps_empty_bins_transparent() -> None:
     data1 = np.full((8, 8), 0.5)
     data2 = np.full((8, 8), 0.5)

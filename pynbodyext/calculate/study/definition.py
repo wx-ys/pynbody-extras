@@ -14,18 +14,10 @@ from pynbodyext.calculate.interfaces import is_stable_sim_identity
 from pynbodyext.calculate.result.signature import CalculatorSignature
 from pynbodyext.calculate.store.base import RecordRef
 from pynbodyext.calculate.store.identity import sim_identity_key
+from pynbodyext.util._json import unique_fields as unique_fields
 
 DEFINITION_SCHEMA = "pynbodyext.database.study/v1"
 _TIMELINE_SCHEMA = "pynbodyext.database.study/v2"
-
-
-def unique_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-    fields: dict[str, Any] = {}
-    for key, value in pairs:
-        if key in fields:
-            raise ValueError(f"duplicate JSON field {key!r}")
-        fields[key] = value
-    return fields
 
 
 def json_object(data: Any, fields: str) -> dict[str, Any]:

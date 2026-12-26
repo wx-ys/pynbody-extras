@@ -8,7 +8,7 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate import Bin1D, CalculatorBase, InMemoryResultStore
 from pynbodyext.filters import FamilyFilter
-from pynbodyext.properties import GasProjection, SpectroscopicTemperature
+from pynbodyext.properties import GasProjection, ParamSum, SpectroscopicTemperature
 
 
 @pytest.fixture
@@ -29,6 +29,63 @@ def hot():
 
 def sky():
     return Bin1D("x", edges=[-1, 2, 5]) @ Bin1D("y", edges=[-1, 2])
+
+
+@pytest.mark.parametrize("size", [16, 17])
+@pytest.mark.parametrize("name", ["radial_edges", "temperature_cuts"])
+def test_shell_axis_replay_across_inline_limit(hot, name, size):
+    if name == "radial_edges":
+        axis = SimArray(700.0 * np.arange(size), "pc")
+        options = {"radial_edges": axis}
+        expected, unit = 0.7 * np.arange(size), "kpc"
+        # The selected gas within the first two shells has radii 0 and 1 kpc.
+        cells = [(0, 0), (1, 0)]
+    else:
+        axis = SimArray(np.arange(1.0, size + 1), "1e7 K")
+        options = {"radial_edges": [0, 2], "temperature_cuts": axis}
+        expected, unit = 1e7 * np.arange(1, size + 1), "K"
+        # Both temperatures lie exactly on a cut and belong to the higher phase.
+        cells = [(0, 1), (0, 16)]
+    calc = SpectroscopicTemperature(min_temperature=1e7, **options)
+    key = calc.signature_key
+    axis[:] = -1
+    restored = CalculatorBase.from_key(key)
+    assert restored.signature_key == key == calc.signature_key
+    if size == 16:
+        assert isinstance(getattr(restored, name), SimArray)
+    for recipe in (calc, restored):
+        data = recipe(hot.gas)
+        np.testing.assert_allclose(data[name].in_units(unit), expected)
+        for cell, temperature in zip(cells, (1e7, 16e7), strict=True):
+            assert data["count"][cell] == 1
+            assert data["spectroscopic_temperature"].in_units("K")[cell] == pytest.approx(temperature)
+
+
+@pytest.mark.parametrize("size", [32, 33])
+def test_float32_shell_membership_is_independent_of_recipe_size(hot, size):
+    radial = SimArray(np.arange(size) * 0.001, "Mpc", dtype=np.float32)
+    cuts = SimArray(np.arange(1, size + 1) * 0.001, "1e10 K", dtype=np.float32)
+    calc = SpectroscopicTemperature(min_temperature=1e7, radial_edges=radial, temperature_cuts=cuts)
+    for recipe in (calc, CalculatorBase.from_key(calc.signature_key)):
+        data = recipe(hot.gas)
+        # The 1 kpc particle and the 1e7 K particle belong on the upper sides.
+        np.testing.assert_array_equal(data["count"].sum(axis=1)[:2], [1, 1])
+        assert data["count"][0, 1] == 1
+        assert data["count"][1, 16] == 1
+
+
+def test_shell_replay_resolves_calculated_boundaries_with_units(hot):
+    hot.gas["width"] = SimArray(np.full(5, 100.0), "pc")
+    hot.gas["cut"] = SimArray(np.full(5, 1.0), "1e7 K")
+    calc = SpectroscopicTemperature(
+        min_temperature=1e7, radial_edges=(0, ParamSum("width"), "2 kpc"), temperature_cuts=[ParamSum("cut")]
+    )
+    restored = CalculatorBase.from_key(calc.signature_key)
+    assert restored.signature_key == calc.signature_key
+    data = restored(hot.gas)
+    np.testing.assert_allclose(data["radial_edges"].in_units("kpc"), [0, 0.5, 2])
+    np.testing.assert_allclose(data["temperature_cuts"].in_units("K"), [5e7])
+    np.testing.assert_array_equal(data["count"], [[1, 0], [0, 1]])
 
 
 def test_two_temperatures_and_empty_weights(hot):

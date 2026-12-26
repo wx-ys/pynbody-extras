@@ -16,6 +16,10 @@ print(result.value, result.execution_tree)
 With a [result store](../store/README.md), use `reuse=False` to recompute and save a new version.
 With `Database`, use `mode="refresh"`. Keep the `store` and `database` options separate.
 
+When loading [snapshot identities](logical_identity.py) with `ConfiguredSnapshotIdentity.from_json`,
+use each field name once per JSON object. A repeated `timestep_id` raises `ValueError` even
+if the values agree. Separate entries can bind the same normalized path to the same identity.
+
 For repeated value-only calculations, reuse the recipe with `batch()`.
 Each call validates the recipe and gets a fresh cache. Shared children can
 still reuse a result within that call. Use `run()` for progress, persistence
