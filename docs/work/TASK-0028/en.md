@@ -34,3 +34,5 @@ The archive commit `af9e956` added 16 paired history rows against `b06fdef`. Sep
 61 merged items left the open queue after checking acceptance records. The
 [identity decoder](../SPIKE-0005/en.md) still needs a decision. The [real TNG check](../TASK-0006/en.md)
 still needs reference data. See [verification](handoff.md).
+
+[PR #147](https://github.com/wx-ys/pynbody-extras/pull/147) brings the archive and the updated guides together.

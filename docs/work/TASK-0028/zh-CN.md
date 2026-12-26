@@ -32,3 +32,5 @@
 归档提交 `af9e956` 为 16 项工作追加双语月表记录，指向保留完整资料的 `b06fdef`。
 另有 61 项经核对验收记录后从待办中移除。[身份解析方案](../SPIKE-0005/zh-CN.md)仍待决策，
 [真实 TNG 对照](../TASK-0006/zh-CN.md)仍需参考数据。详见[验证记录](handoff.md)。
+
+[PR #147](https://github.com/wx-ys/pynbody-extras/pull/147) 一并提交了归档记录和更新后的指南。

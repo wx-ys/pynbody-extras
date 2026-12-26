@@ -29,3 +29,12 @@
 - Verification: Distribution versions, lockfile, Ruff, both mypy checks, docs and packaged catalogue checks passed. Fast suite 7,454 passed. Data and slow suite 71 passed. The 13 warnings cover SQLite WAL, an empty selection and an upstream deprecation.
 - Blockers: No external issue or PR was published. The branch is available locally for review.
 - Next: Link the PR and record completion after integration. Respect the retention period for December items.
+
+## 2026-12-26 · Integration in PR #147
+
+- State: done on integration into main
+- Done: Published the archive and guide updates in [PR #147](https://github.com/wx-ys/pynbody-extras/pull/147). The closing change updates only this record and the generated work index.
+- Verification: The Windows checks above cover the guide changes. A separate Git tree check confirmed the case of 2,833 local link targets and matched the 16 archive entries and 61 closures to their source commits.
+- Commands: `scripts/render_index.py`, `scripts/check_docs.py`, `python -m pytest tests/test_package_guides.py tests/test_docs_work_items.py`, `git diff --check`.
+- Next: Keep the completed item in the work directory for the retention period.
+- Blockers: none
