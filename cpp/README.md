@@ -43,6 +43,14 @@ owns its source data. Rebuild it after changing positions, masses or softening l
 [measurements/column.hpp](measurements/column.hpp) provides strided views of floating-point columns.
 Measurement and scatter adapters retain fallback implementations. Gravity and `bins["vcirc"]` require the extension.
 
+## Fast LIC replay
+
+Keep the two interpolation fractions in double precision. The first cell and one byte per sample reconstruct the original tagged addresses. The low five bits encode a cell displacement in a 5 × 5 neighbourhood. The other bits flag exact grid coordinates and the two nearest-pixel choices. If a step cannot be encoded, the first render still completes and the plan is discarded.
+
+Whole-image calls write 64-seed tiles. The public batch binding retains its original array layout. Large cached batches use two bit planes to assign each hit to one of four output ranges. Iterate rows, tiles and set bits in order, including the last partial tile. Check the partition test with `OMP_NUM_THREADS` set to 1, 2 and 4 before Python starts.
+
+The [Fast LIC kernel](image/lic_fast.cpp) uses SSE2 where the target already supports it. Define `PYNBODYEXT_LIC_SCALAR` at compile time to check both tracing and replay without explicit intrinsics. For an isolated replay comparison, the native plan exposes `simd_width`, `sample_count` and `render(noise, kernel, simd=False)`. The [parity tests](../tests/test_lic_fast_simd.py) compare both paths with ordered native batches. The [user guide](../docs/line_integral_convolution.md) describes the memory budget.
+
 ## SPH slabs
 
 [ADR-058](../docs/adr/0058-centre-sampled-sph.md) applies to two-dimensional centre sampling.

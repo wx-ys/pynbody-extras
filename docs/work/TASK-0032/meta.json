@@ -1,0 +1,19 @@
+{
+  "id": "TASK-0032",
+  "type": "task",
+  "status": "review",
+  "title_en": "Precompute Fast LIC interpolation and vectorize replay",
+  "title_zh": "预计算 Fast LIC 插值权重并向量化流线回放",
+  "owner": "Codex",
+  "issue": null,
+  "created": "2026-12-27",
+  "updated": "2026-12-27",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": ["FEAT-0079"],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}
