@@ -1,10 +1,4 @@
-"""Regression tests for the ``CalculatorBase`` mixin contract.
-
-``CalculatorBase`` is composed from focused mixins.  Earlier these mixins
-declared type-only method stubs that raised ``NotImplementedError`` at runtime;
-the real implementations come from other mixins via the MRO.  The contract is
-now declared once (``_CalculatorContract``) and defines nothing at runtime.
-"""
+"""Exercise calculator dispatch, option forwarding and renderer coverage."""
 
 from __future__ import annotations
 
@@ -41,19 +35,6 @@ def test_contract_members_resolve_via_mro() -> None:
     assert isinstance(calc.signature_hash(), str)
     assert calc.signature_payload() is None
     assert calc.run(_sim()).value == 6.0
-
-
-def test_calculatorbase_remains_instantiable() -> None:
-    from pynbodyext.calculate.nodes.base import CalculatorBase
-
-    assert CalculatorBase.__abstractmethods__ == frozenset()
-
-
-def test_mixin_contract_defines_nothing_at_runtime() -> None:
-    from pynbodyext.calculate.nodes.mixins import _CalculatorContract
-
-    for name in ("kind", "dependencies", "children", "signature", "to_signature", "signature_payload"):
-        assert name not in vars(_CalculatorContract), f"{name} should be TYPE_CHECKING-only"
 
 
 # ---------------------------------------------------------------------------

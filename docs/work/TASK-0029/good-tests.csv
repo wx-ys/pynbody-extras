@@ -1,0 +1,154 @@
+test,evidence,observed_utc
+tests/test_api_audit.py::test_exports_aliases_members_and_callable_roles,local / export inventory drift,2026-12-25
+tests/test_arepo.py::test_masked_region_extent_rejected_before_reading,local / 1c99b47,2026-12-22
+tests/test_arepo.py::test_unmasked_region_keeps_wrapped_units,local / 1c99b47,2026-12-22
+tests/test_bin_extensions.py::test_batch_fallback_uses_the_same_extension_parser_as_a_single_query,local / f6240ce,2026-12-22
+tests/test_bin_extensions.py::test_custom_scope_can_share_a_registered_field_with_subsets,local / f6240ce,2026-12-22
+tests/test_bin_extensions.py::test_mixed_batch_checks_an_extension_once_per_selection_and_rechecks_on_read,local / f6240ce,2026-12-22
+tests/test_bin_query_preparation.py::test_custom_parser_controls_direct_and_grouped_statistics,local / 4b5bef2,2026-12-25
+tests/test_bin_query_preparation.py::test_registration_during_a_callback_cannot_publish_a_stale_column,local / 4b5bef2,2026-12-25
+tests/test_bin_query_preparation.py::test_reject_unsupported_weight_before_evaluating_any_query,local / 4b5bef2,2026-12-25
+tests/test_bins_import_weight.py::test_the_calculator_import_stays_free_of_the_drawing_stack,local / plotting loaded at startup,2026-12-22
+tests/test_bins_moments.py::test_dispersion_preserves_small_spreads_in_each_bin,local / 6087a71,2026-12-19
+tests/test_bins_moments.py::test_enclosed_mass_counts_empty_shells_as_zero_without_changing_shell_sums,local / 6087a71,2026-12-19
+tests/test_bins_moments.py::test_enclosed_mass_propagates_a_nonfinite_particle_only_from_its_own_shell_onward,local / 6087a71,2026-12-19
+tests/test_bins_moments.py::test_undefined_dispersion_stays_nan,local / 6087a71,2026-12-19
+tests/test_bins_moments.py::test_weighted_dispersion_is_exactly_zero_for_a_constant_field,local / 6087a71,2026-12-19
+tests/test_bins_transform_units.py::test_empty_selection_preserves_pipeline_units,local / 6087a71,2026-12-19
+tests/test_bins_transform_units.py::test_portable_eager_queries_keep_transformed_units,local / 6087a71,2026-12-19
+tests/test_bins_transform_units.py::test_signed_weighted_sum_has_product_units_and_the_same_kernel_as_mass,local / 6087a71,2026-12-19
+tests/test_bins_transform_units.py::test_units_follow_each_particle_transform,local / 6087a71,2026-12-19
+tests/test_catalogue_columns.py::test_catalogue_cut_converts_before_comparison_and_rejects_missing_or_unitless_targets,local / 4b5bef2,2026-12-25
+tests/test_composable_measurements.py::test_unsafe_recipe_versions_and_dynamic_sources_are_rejected,local / unsafe recipe accepted,2026-12-25
+tests/test_cuboid_volume.py::test_calculator_and_callable_corners_use_the_given_snapshot,local / c559de8,2026-12-22
+tests/test_cuboid_volume.py::test_detached_bounds_preserve_common_cosmological_factors,local / c559de8,2026-12-22
+tests/test_cuboid_volume.py::test_detached_bounds_preserve_each_axis_factor,local / c559de8,2026-12-22
+tests/test_cuboid_volume.py::test_different_factors_on_the_same_axis_require_a_snapshot,local / c559de8,2026-12-22
+tests/test_cuboid_volume.py::test_lengths_convert_before_subtraction_including_zero_upper_bound,local / c559de8,2026-12-22
+tests/test_cuboid_volume.py::test_mixed_coordinates_need_a_position_unit_except_at_the_origin,local / c559de8,2026-12-22
+tests/test_cuboid_volume.py::test_omitted_coordinates_match_pynbody_and_survive_replay,local / c559de8,2026-12-22
+tests/test_cuboid_volume.py::test_reversed_axis_crosses_the_periodic_seam_once,local / c559de8,2026-12-22
+tests/test_cuboid_volume.py::test_reversed_bounds_require_a_sufficient_finite_period,local / c559de8,2026-12-22
+tests/test_database_bind_limits.py::test_grouped_members_keep_only_their_parents_and_unpinned_children,local / c28fc00,2026-12-16
+tests/test_database_bind_limits.py::test_listing_filters_pending_refreshes_in_one_bounded_metadata_snapshot,local / 430193f,2026-12-22
+tests/test_database_journal.py::test_journal_open_retries_extended_busy_but_propagates_other_errors,local / 43d53ec,2026-12-17
+tests/test_database_journal.py::test_online_backup_limits_busy_retries_and_cleans_up,local / 43d53ec,2026-12-17
+tests/test_database_recipe_reuse.py::test_editing_an_exported_recipe_cannot_read_or_replace_another_column,local / 4b5bef2,2026-12-25
+tests/test_disclosure.py::test_packaged_catalog_matches_sources_and_every_node_is_reachable,local / catalogue drift,2026-12-25
+tests/test_discovery_search.py::test_route_headings_follow_the_corresponding_api_text,local / 8411024,2026-12-23
+tests/test_docs_work_items.py::test_archiving_does_not_restore_a_stale_queue_after_git_checks,local / fb927f3,2026-12-19
+tests/test_docs_work_items.py::test_work_items_and_index_are_consistent,local / stale work index,2026-12-23
+tests/test_event_windows.py::test_event_percentile_and_within_galaxy_median_preserve_finite_extremes,local / 4b5bef2,2026-12-25
+tests/test_galaxy_runtime_hints.py::test_batch_annotations_resolve_the_concrete_registered_objects_and_study,local / a0e04e4,2026-12-16
+tests/test_galaxy_runtime_hints.py::test_calculator_classes_and_generated_constructors_resolve_inherited_fields,local / a0e04e4,2026-12-16
+tests/test_galaxy_runtime_hints.py::test_detached_alignment_annotations_resolve_without_a_database,local / a0e04e4,2026-12-16
+tests/test_galaxy_runtime_hints.py::test_id_matching_resolves_numpy_only_on_inspection_or_use,local / a0e04e4,2026-12-16
+tests/test_galaxy_runtime_hints.py::test_morphology_methods_and_functions_resolve_inner_image_types,local / a0e04e4,2026-12-16
+tests/test_galaxy_runtime_hints.py::test_tree_annotations_resolve_in_a_fresh_plot_only_process,local / a0e04e4,2026-12-16
+tests/test_image_adapter_consistency.py::test_binned_unit_overrides_convert_known_fields_and_label_unmarked_axes,local / 4b5bef2,2026-12-25
+tests/test_image_adapter_consistency.py::test_display_percentiles_share_finite_double_precision_samples,local / 4b5bef2,2026-12-25
+tests/test_image_adapter_consistency.py::test_full_range_normalization_preserves_finite_endpoints_wider_than_float64_span,local / 4b5bef2,2026-12-25
+tests/test_image_adapter_consistency.py::test_inherited_detector_edges_are_converted_on_replacement,local / 4b5bef2,2026-12-25
+tests/test_image_adapter_consistency.py::test_isophote_promotes_unitful_threshold_before_scaling,local / 4b5bef2,2026-12-25
+tests/test_image_adapter_consistency.py::test_replacement_does_not_strip_unit_or_mask_from_individual_pixels,local / 4b5bef2,2026-12-25
+tests/test_inertia.py::test_axes_average_roundoff_in_both_triangles_at_the_input_scale,local / a0e04e4,2026-12-16
+tests/test_inertia.py::test_single_precision_skew_can_perturb_a_zero_principal_moment,local / a0e04e4,2026-12-16
+tests/test_inertia.py::test_tensor_calculate_annotations_resolve_at_runtime,local / a0e04e4,2026-12-16
+tests/test_leaf_grid.py::test_deposit_rejects_nested_units_in_values_vectors_and_weights,local / 1c99b47,2026-12-22
+tests/test_live_recipe_consistency.py::test_database_validates_before_reuse_and_before_writing,local / 63a38b2,2026-12-24
+tests/test_live_recipe_consistency.py::test_expression_structure_cannot_drift_after_signing,local / 63a38b2,2026-12-24
+tests/test_live_recipe_consistency.py::test_mutable_expression_literal_cannot_reuse_the_previous_result,local / 63a38b2,2026-12-24
+tests/test_live_recipe_consistency.py::test_mutating_a_shared_input_cannot_alias_another_branch,local / 63a38b2,2026-12-24
+tests/test_live_recipe_consistency.py::test_mutation_before_first_run_and_during_batch,local / 63a38b2,2026-12-24
+tests/test_live_recipe_consistency.py::test_nested_filter_is_checked_before_an_engine_store_hit,local / 63a38b2,2026-12-24
+tests/test_live_recipe_consistency.py::test_session_only_branch_does_not_hide_drift_in_a_signed_sibling,local / 63a38b2,2026-12-24
+tests/test_live_recipe_consistency.py::test_signing_only_the_root_protects_an_unexecuted_literal_before_first_store_hit,local / 63a38b2,2026-12-24
+tests/test_live_recipe_consistency.py::test_transport_branches_preserve_their_own_boundaries,local / 63a38b2,2026-12-24
+tests/test_live_recipe_consistency.py::test_validating_signed_shared_subexpressions_visits_the_hook_once,local / 63a38b2,2026-12-24
+tests/test_package_guides.py::test_package_guides_are_reachable_and_links_resolve,local / broken guide links,2026-12-26
+tests/test_package_layers_contract.py::test_deferred_cycles_do_not_spread,local / changed import cycles,2026-12-25
+tests/test_package_layers_contract.py::test_eager_python_imports_are_acyclic_and_root_exports_stay_lazy,local / eager import graph,2026-12-23
+tests/test_package_layers_contract.py::test_every_module_belongs_to_a_declared_layer,local / unassigned module,2026-12-25
+tests/test_partial_snapshot_identity.py::test_one_identity_for_store_execution_and_selection_history,local / 63a38b2,2026-12-24
+tests/test_partial_snapshot_identity.py::test_other_known_partial_load_markers_apply_to_views,local / 63a38b2,2026-12-24
+tests/test_partial_snapshot_identity.py::test_partial_and_full_do_not_share_persistent_results,local / 63a38b2,2026-12-24
+tests/test_partial_snapshot_identity.py::test_partial_views_have_distinct_session_addresses,local / 63a38b2,2026-12-24
+tests/test_partial_snapshot_identity.py::test_recycled_view_address_cannot_reuse_another_partial_selection,local / 63a38b2,2026-12-24
+tests/test_plot_image_morphology.py::test_m20_uses_the_image_epoch_for_mixed_axes,local / 63a38b2,2026-12-24
+tests/test_plot_image_morphology.py::test_missing_bright_source_stays_missing_across_image_adapters,local / 63a38b2,2026-12-24
+tests/test_plot_image_morphology.py::test_uneven_pixels_do_not_become_uniform_after_unit_conversion,local / 63a38b2,2026-12-24
+tests/test_plot_image_typehints.py::test_importing_the_layer_stays_off_the_drawing_stack_and_the_calculator,local / eager imports,2026-12-22
+tests/test_population.py::test_ordinary_percentiles_interpolate_extreme_finite_values_without_overflow,local / 4b5bef2,2026-12-25
+tests/test_ray_statistics_precision.py::test_centered_grid_and_leaf_rays,local / 1c99b47,2026-12-22
+tests/test_ray_statistics_precision.py::test_centered_variance_direct_shared_and_native,local / 1c99b47,2026-12-22
+tests/test_ray_statistics_precision.py::test_missing_weight_affects_only_weighted_ray_statistics,local / f6240ce,2026-12-22
+tests/test_ray_statistics_precision.py::test_nonfinite_weights_have_no_percentile_support,local / 1c99b47,2026-12-22
+tests/test_ray_statistics_precision.py::test_weighted_percentile_segments_are_independent,local / 1c99b47,2026-12-22
+tests/test_recipe_axes.py::test_dynamic_edges_remain_live_but_mutable_values_are_detached,local / 63a38b2,2026-12-24
+tests/test_recipe_axes.py::test_dynamic_shell_edge_is_checked_before_scalar_extraction,local / 63a38b2,2026-12-24
+tests/test_recipe_axes.py::test_existing_short_recipes_keep_constructor_spelling_and_detach_values,local / 63a38b2,2026-12-24
+tests/test_recipe_axes.py::test_history_replays_time_windows_and_radial_limits_in_physical_units,local / 63a38b2,2026-12-24
+tests/test_recipe_axes.py::test_long_shells_and_temperature_cuts_roundtrip,local / 63a38b2,2026-12-24
+tests/test_recipe_axes.py::test_wrapped_transport_boundaries_match_plain_units_and_replay,local / 63a38b2,2026-12-24
+tests/test_recipe_snapshot.py::test_editing_export_cannot_redirect_a_live_signature,local / 4b5bef2,2026-12-25
+tests/test_recipe_snapshot.py::test_filter_singleton_units_promote_before_conversion,local / 4b5bef2,2026-12-25
+tests/test_recipe_snapshot.py::test_transform_aperture_participates_in_live_validation,local / 4b5bef2,2026-12-25
+tests/test_recipe_snapshot.py::test_transform_policy_participates_in_live_validation,local / 4b5bef2,2026-12-25
+tests/test_result_versions.py::test_each_read_parses_the_stored_signature_once,local / 8f93667,2026-12-22
+tests/test_result_versions.py::test_record_conversion_override_receives_original_arguments,local / 8f93667,2026-12-22
+tests/test_result_versions.py::test_store_get_override_can_delegate_to_load,local / 8f93667,2026-12-22
+tests/test_scatter_support.py::test_extreme_smoothing_matches_uniform_dispersion_and_numpy,local / 0d15f96,2026-12-21
+tests/test_scatter_support.py::test_partial_overlap_keeps_ordinary_axis_limits_and_kernel_weights,local / 0d15f96,2026-12-21
+tests/test_scatter_support.py::test_support_spanning_integer_range_covers_only_the_requested_slab,local / 0d15f96,2026-12-21
+tests/test_scientific_table_projections.py::test_projected_study_columns_keep_top_level_units_through_portable_codec,local / 63a38b2,2026-12-24
+tests/test_scientific_table_projections.py::test_read_only_masked_singleton_uses_portable_masked_array_schema,local / 63a38b2,2026-12-24
+tests/test_scientific_table_projections.py::test_sample_converts_each_row_before_scalar_projection,local / 63a38b2,2026-12-24
+tests/test_scientific_table_projections.py::test_sample_dataframe_converts_and_describes_target_unit,local / 63a38b2,2026-12-24
+tests/test_scientific_table_projections.py::test_sample_detects_distinct_scales_with_the_same_display_string,local / 63a38b2,2026-12-24
+tests/test_scientific_table_projections.py::test_sample_preserves_masked_singletons_without_erasing_their_units,local / 63a38b2,2026-12-24
+tests/test_scientific_table_projections.py::test_sample_promotes_small_floats_before_unit_conversion,local / 63a38b2,2026-12-24
+tests/test_scientific_table_projections.py::test_sample_refuses_to_label_mixed_masses_with_first_unit,local / 63a38b2,2026-12-24
+tests/test_scientific_table_projections.py::test_study_preserves_masked_success_in_run_collect_and_portable_tables,local / 63a38b2,2026-12-24
+tests/test_scientific_unit_boundaries.py::test_boundary_masks_are_resolved_before_recipe_lookup,local / 63a38b2,2026-12-24
+tests/test_scientific_unit_boundaries.py::test_corrected_measurements_have_new_replayable_signatures,local / 63a38b2,2026-12-24
+tests/test_scientific_unit_boundaries.py::test_custom_bin_algorithm_preserves_boundary_checks,local / 63a38b2,2026-12-24
+tests/test_scientific_unit_boundaries.py::test_explicit_bounds_reject_foreign_units_before_assignment,local / 63a38b2,2026-12-24
+tests/test_scientific_unit_boundaries.py::test_explicit_metadata_must_match_a_labelled_field,local / 63a38b2,2026-12-24
+tests/test_scientific_unit_boundaries.py::test_mask_wrapped_bin_edges_keep_units_and_never_use_hidden_values,local / 63a38b2,2026-12-24
+tests/test_scientific_unit_boundaries.py::test_nonspatial_field_cannot_accept_explicit_length_or_discard_it,local / 63a38b2,2026-12-24
+tests/test_scientific_unit_boundaries.py::test_object_array_of_scalar_quantities_keeps_unit_checks,local / 63a38b2,2026-12-24
+tests/test_scientific_unit_boundaries.py::test_surface_density_requires_a_positive_finite_annular_area,local / 63a38b2,2026-12-24
+tests/test_sph_dispersion.py::test_dense_dispersion_reduces_whole_rows_in_smaller_slabs,local / 6087a71,2026-12-19
+tests/test_sph_dispersion.py::test_dispersion_can_project_along_x,local / 6087a71,2026-12-19
+tests/test_sph_dispersion.py::test_dispersion_centres_each_cell_across_slabs,local / 6087a71,2026-12-19
+tests/test_sph_dispersion.py::test_dispersion_requires_scalar_particle_samples,local / 6087a71,2026-12-19
+tests/test_sph_dispersion.py::test_dispersion_uses_periodic_kernel_weights_and_smoothing_floor,local / 6087a71,2026-12-19
+tests/test_sph_dispersion.py::test_scattered_statistics_have_no_value_when_all_kernels_miss_the_grid,local / 6087a71,2026-12-19
+tests/test_sph_dispersion.py::test_volume_dispersion_keeps_cyclic_axis_order,local / 6087a71,2026-12-19
+tests/test_sph_dispersion.py::test_zero_kernel_pairs_do_not_enter_the_squared_deviations,local / 6087a71,2026-12-19
+tests/test_study_receipt_reads.py::test_database_fetch_reuses_verified_signature_without_changing_rebuild_policy,local / 8f93667,2026-12-22
+tests/test_study_receipt_reads.py::test_pending_halo_receipt_uses_typed_identity_across_signed_zero,local / 2c0f00f,2026-12-22
+tests/test_tree_softening_updates.py::test_added_plummer_lengths_match_two_source_solution,local / 0d15f96,2026-12-21
+tests/test_tree_softening_updates.py::test_updated_tree_matches_reconstruction,local / 0d15f96,2026-12-21
+tests/test_util_arrays.py::test_coordinate_sequences_preserve_scalar_conversion_and_reject_nested_units,local / 1c99b47,2026-12-22
+tests/test_viz_grid_io.py::test_chunked_grid_matches_separate_fields_on_shifted_periodic_box,CI 51525766466 / b37058b,2026-12-24
+tests/test_viz_inspection.py::test_transfer_rejects_nested_units_in_histogram,local / 1c99b47,2026-12-22
+tests/test_viz_multifield_recipe.py::test_field_only_recipe_detaches_physical_edges_and_bounds,CI 51525766466 / b37058b,2026-12-24
+tests/test_viz_multifield_recipe.py::test_multifield_hdf5_and_sqlite_reopen_with_partial_reads_and_recipe,CI 51525766466 / b37058b,2026-12-24
+tests/test_viz_panels.py::test_constant_stretched_panel_has_invertible_scale,local / 1c99b47,2026-12-22
+tests/test_viz_panels.py::test_overlay_registration_uses_each_maps_own_cosmology,local / 1c99b47,2026-12-22
+tests/test_viz_panels.py::test_particle_selection_preserves_point_style_and_single_rgb,local / 1c99b47,2026-12-22
+tests/test_viz_panels.py::test_tile_browser_recovers_from_blank_preview,local / 1c99b47,2026-12-22
+tests/test_viz_panels.py::test_uneven_map_respects_an_explicit_viewport,local / 1c99b47,2026-12-22
+tests/test_viz_panels.py::test_uneven_preview_exposes_last_detector_pixel_for_clicks,local / 1c99b47,2026-12-22
+tests/test_viz_shared_mesh.py::test_mesh_slices_share_batches_and_geometry,CI 51525766466 / b37058b,2026-12-24
+tests/test_viz_sibson_native.py::test_native_batched_periodic_sibson_and_reused_index,CI 51525766466 / b37058b,2026-12-24
+tests/test_viz_sibson_native.py::test_native_periodic_cut_closes_at_the_same_vertex,local / b37058b,2026-12-24
+tests/test_viz_sibson_performance.py::test_native_general_shapes_match_volume_loss,CI 51525766466 / b37058b,2026-12-24
+tests/test_viz_sibson_performance.py::test_native_sibson_replays_108_geometries,CI 51525766466 / b37058b,2026-12-24
+tests/test_viz_sph_camera.py::test_single_sightline_and_camera_resolve_narrow_kernel_at_oblique_far_endpoint,local / 63a38b2,2026-12-24
+tests/test_viz_xray.py::test_camera_rejects_nested_units_and_converts_wrapped_density,local / 1c99b47,2026-12-22
+tests/test_weighted_query_batches.py::test_percentile_support_is_independent_of_query_order,local / f6240ce,2026-12-22
+tests/test_xray.py::test_masked_xray_band_limits_rejected,local / 1c99b47,2026-12-22
+tests/test_xray.py::test_masked_xray_gas_preserves_underlying_units,local / 1c99b47,2026-12-22
+tests/test_xray.py::test_nested_units_rejected_before_xray_conversion,local / 1c99b47,2026-12-22

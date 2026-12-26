@@ -20,11 +20,11 @@ HOSTS = (
 )
 
 
-@pytest.mark.parametrize("legacy,host,base,names", HOSTS)
-def test_host_declarations_and_public_operation_paths(legacy, host, base, names):
+@pytest.mark.parametrize("module,host,base,names", HOSTS)
+def test_host_declarations_and_public_operation_paths(module, host, base, names):
     root = Path(pynbodyext.__file__).parent
-    old = import_module(f"pynbodyext.calculate.bins.{legacy}")
-    operations = getattr(old, base).available()
+    declarations = import_module(f"pynbodyext.calculate.bins.{module}")
+    operations = getattr(declarations, base).available()
     owners = {}
     for source in (root / "extensions" / host).glob("*.py"):
         for item in ast.parse(source.read_text(encoding="utf-8")).body:
@@ -33,7 +33,6 @@ def test_host_declarations_and_public_operation_paths(legacy, host, base, names)
     for name in names.split():
         assert name in owners, f"{name} belongs to {host}"
         provider = import_module(f"pynbodyext.extensions.{host}.{owners[name]}")
-        assert not hasattr(old, name)
         entry = getattr(import_module("pynbodyext.calculate"), name)
         assert entry is getattr(provider, name) is operations[entry.name]
         assert entry.__module__ == provider.__name__

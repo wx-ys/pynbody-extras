@@ -2,32 +2,8 @@
 
 from __future__ import annotations
 
-import dataclasses
-
 from pynbodyext.calculate.runtime.context import ExecutionContext
 from pynbodyext.calculate.runtime.options import RunOptions
-
-
-def test_execution_context_state_is_grouped() -> None:
-    names = {f.name for f in dataclasses.fields(ExecutionContext)}
-    assert {"nodes", "mutation", "records"} <= names
-    # the previous flat mutables must no longer be top-level fields
-    flat = {
-        "node_registry",
-        "runtime_store",
-        "named_registry",
-        "warnings",
-        "errors",
-        "log_events",
-        "access_observations",
-        "mutation_generation",
-        "unknown_mutation_generation",
-        "field_generations",
-        "last_error_node_id",
-        "root_signature",
-        "_node_counter",
-    }
-    assert names & flat == set(), f"ungrouped fields remain: {names & flat}"
 
 
 def test_execution_context_substate_defaults() -> None:

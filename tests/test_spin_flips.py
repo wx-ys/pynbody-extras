@@ -17,7 +17,8 @@ def history(tmp_path_factory):
     (directory / "units.param").write_text("dKpcUnit = 1\ndMsolUnit = 1\nbComove = 0\n", encoding="utf-8")
     # In chronological order the angular momenta point along +z, -z, +y, gap, -y.
     motion = {2: [0, 1, 0], 4: [0, -2, 0], 5: [0, 0, -1], 9: [0, 0, 1]}
-    with Database(directory / "galaxy.sqlite") as db:
+    # Only the exported study survives. Opt out of file journal comparisons.
+    with Database("sqlite://", journal_mode=None) as db:
         catalogues = {}
         for snap, vel in motion.items():
             path = directory / f"snapshot_{snap:03d}"

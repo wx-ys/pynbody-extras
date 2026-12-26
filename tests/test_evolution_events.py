@@ -28,7 +28,8 @@ def links():
 @pytest.fixture(scope="module")
 def histories(tmp_path_factory, links):
     directory = tmp_path_factory.mktemp("events")
-    with Database(directory / "events.sqlite") as db:
+    # Only the exported study survives. Opt out of file journal comparisons.
+    with Database("sqlite://", journal_mode=None) as db:
         cats = {}
         for snap, count in [(4, 1), (6, 2), (7, 3), (8, 2), (10, 1), (12, 2)]:
             particles = write_snapshot(directory / f"snap_{snap}")

@@ -1,0 +1,27 @@
+## 2026-12-26 — (agent / device)
+
+- State: draft
+- Done: created the work item
+- Next: fill in the acceptance criteria
+- Commands:
+- Failing test: none
+- Blockers: none
+- Files:
+- Env:
+
+## 2026-12-26 13:03 +08:00 — Codex @ Windows
+
+- State: review
+- Done: Classified the full collection and retained the scientific, file recovery, runtime type resolution and import isolation checks. Removed only passing cases. No production package change.
+- Failing test: An audit probe on 6f2d783 found the core install on the full job's critical path, four history fixtures opening files and five sampled retired-name tests. The same probe passed after the edits. All 645 focused cases passed with CI metrics and the WAL observer. The independent file-backed database reported WAL/FULL.
+- Commands: `uv sync --locked --all-packages --all-extras`, then ten fresh `python -m pytest -rs --durations=60 --junitxml=...` processes with the same working directory, Python 3.11.15, pytest 9.0.2, Agg and two OpenMP threads. Wall time includes startup and exit. No data or slow filters.
+- Baseline: b06fdef, seconds 722.818, 538.182, 497.811, 506.769, 495.435, 495.694, 497.853, 501.193, 495.736, 496.259. Median 497.832, total 5,247.750. All ten reported the same 7,511 passes and 11 optional pandas skips. The exact skipped node IDs ran separately ten times under `uv run --no-sync --with pandas==3.1.2`, with 110 passes. Zero observed changes across these runs cannot rule out rare or order-dependent failures.
+- Control: #147 merged during measurement. After fast-forwarding to 6f2d783 the unmodified suite took 541.886 s with 7,514 passes and the same 11 skips. The [manual control](https://github.com/wx-ys/pynbody-extras/actions/runs/51891024290) ran for 1,173 s. Windows took 1,168 s including 137 s for isolated core, 118 s for workspace setup, 850 s for pytest and 34 s for the separate SQLite benchmark. Its 6,033 row-changing file commits spent 289.238 s in the commit observer across all active commit attempts.
+- Next: Compare local and manual CI outcomes and verify the repository gates.
+- Blockers: none.
+
+### Failure evidence from 2026-11-26 03:19:07 to 2026-12-26 03:19:07 UTC
+
+- Reviewed 35 Actions runs including prior attempts, and the check contexts of 253 distinct commits from 91 PRs updated in the window. The 18 automatic PR runs include one cancellation (#74). Of 17 completed runs, one first attempt failed because [Ubuntu timed out downloading certifi](https://github.com/wx-ys/pynbody-extras/actions/runs/49754932736/job/153275278850) on #65. The [same SHA passed](https://github.com/wx-ys/pynbody-extras/actions/runs/49754932736/attempts/2). This gives 1/17 (5.9%) infrastructure failures on first attempts, 0/17 final failures and 0 confirmed flaky pytest failures. Median creation-to-final-update time was 796 s, including the rerun. Three more manual runs matched PR commits (#134, #136, #146) and passed. Including these gives 1/20 (5.0%). Three Sourcery check failures on #70 and #71 were review findings, separate from test runs.
+- The remaining 13 pushes passed. The [manual main failure](https://github.com/wx-ys/pynbody-extras/actions/runs/51525766466) included nine Ubuntu Sibson failures and eight gravity comparisons on each of Ubuntu and macOS. [BUG-0024](../BUG-0024/en.md) documents the geometry defect and the overly strict gravity tolerance. Both suites remain in place. They are excluded from the PR failure denominator.
+- Local evidence came from retained Codex session and archive tool outputs (37,553 in-window outputs) and 238 pytest result logs after cache exclusions. The scan found 1,509 output observations with failure signals. Counts include repeated results, incomplete snippets and expected development failures. No failure rate is inferred from them. Reviewers used normalized test IDs, fix history and the relevant work records to protect concrete regressions, including BUG-0021–0024, FEAT-0064 and TASK-0021–0022. The ledger dates are UTC observation dates. A short SHA identifies the associated correction. Uncertain cases were kept unless the requirement explicitly retired their only check. Private transcripts and raw logs are excluded.

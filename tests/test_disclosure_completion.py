@@ -76,15 +76,14 @@ def test_member_access_examples_distinguish_values_from_calls():
         assert access in text and ".fractional_change(" not in text and ".annulus_area(" not in text
 
 
-def test_generated_access_examples_parse_and_bind():
+def test_generated_access_examples_parse_and_bind(disclosure_records):
     from importlib import import_module
 
-    from scripts.disclosure_api import api_records
     from scripts.disclosure_members import access_example
 
     parser = doctest.DocTestParser()
     checked = 0
-    for name, record in api_records().items():
+    for name, record in disclosure_records.items():
         if record["visibility"] != "member" or record["sections"].get("Examples"):
             continue
         module, owner, member = name.rsplit(".", 2)

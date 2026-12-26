@@ -7,7 +7,6 @@ import pytest
 
 from pynbodyext.plot.image import OPERATIONS, ImageData, ImageOps, register_ops
 from pynbodyext.imaging.image._arrays import value_limits
-from pynbodyext.imaging.image.adaptive import AdaptiveMap
 from pynbodyext.imaging.image.ops import ImageDataView
 
 #: Everything a view re-exposes from the image it is a view of.
@@ -51,33 +50,15 @@ def image(shape: tuple[int, int] = (6, 6), **kwargs: object) -> ImageData:
 # ---------------------------------------------------------------------------
 
 
-def test_one_base_forwards_the_image_to_every_view() -> None:
-    """Views (and the binned map) share ``ImageDataView`` instead of copying it."""
-    assert issubclass(ImageOps, ImageDataView)
-    assert issubclass(AdaptiveMap, ImageDataView)
-
-
-@pytest.mark.parametrize("name", FORWARDED)
-def test_forwarding_is_declared_once(name: str) -> None:
-    assert isinstance(getattr(ImageDataView, name), property), f"{name} should live on ImageDataView"
-    assert name not in ImageOps.__dict__, f"ImageOps must not re-declare {name}"
-    assert name not in AdaptiveMap.__dict__, f"AdaptiveMap must not re-declare {name}"
-
-
 def test_views_forward_the_image_itself() -> None:
     source = image()
 
     for view in (source.process.smooth, source.process.psf, source.process.compose, source.process.adaptive):
+        assert isinstance(view, ImageOps)
         assert view.image is source
         assert view.data is source.data
-        assert view.shape == source.shape
-        assert view.extent == source.extent
-        assert (view.x_units, view.y_units) == ("kpc", "kpc")
-        assert (view.x_label, view.y_label) == (source.x_label, source.y_label)
-        assert (view.label, view.units) == ("vz.mean", "km/s")
-        assert view.uniform is source.uniform
-        assert view.pixel_size == source.pixel_size
-        np.testing.assert_array_equal(view.x_centers, source.x_centers)
+        for name in FORWARDED:
+            np.testing.assert_equal(getattr(view, name), getattr(source, name), err_msg=name)
 
 
 def test_views_are_frozen() -> None:
@@ -87,26 +68,6 @@ def test_views_are_frozen() -> None:
 
     with pytest.raises(FrozenInstanceError):
         source.process.smooth.image = image()  # type: ignore[misc]
-
-
-def test_image_data_does_not_inherit_its_capabilities() -> None:
-    """Capabilities are composed as views, so a new family needs no new base."""
-    assert ImageData.__bases__ == (object,)
-
-
-def test_every_capability_is_a_view_sharing_the_parent() -> None:
-    source = image()
-
-    views = (source.process.smooth, source.process.psf, source.process.compose, source.process.adaptive)
-
-    assert all(isinstance(view, ImageOps) for view in views)
-    for view in views:
-        assert view.image is source
-        assert view.data is source.data
-        assert view.shape == source.shape
-        assert view.extent == source.extent
-        assert (view.x_units, view.y_units) == ("kpc", "kpc")
-        assert view.label == "vz.mean"
 
 
 def test_views_expose_the_helpers_a_plugin_needs() -> None:

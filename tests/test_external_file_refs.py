@@ -14,14 +14,8 @@ import pytest
 from pynbodyext.calculate import Pipeline, PropertyBase, store as store_api
 
 
-def test_external_file_ref_public_api():
-    assert hasattr(store_api, "ExternalFileRef"), "missing ExternalFileRef public API"
-    assert hasattr(store_api, "ExternalFileInspection"), "missing ExternalFileInspection public API"
-
-
 @pytest.fixture
 def ref_type():
-    assert hasattr(store_api, "ExternalFileRef"), "missing ExternalFileRef public API"
     return store_api.ExternalFileRef
 
 

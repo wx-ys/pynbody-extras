@@ -5,7 +5,6 @@ import pickle
 from graphlib import TopologicalSorter
 from pathlib import Path
 
-import pytest
 from import_graph import runtime_importers
 
 from pynbodyext import properties
@@ -25,13 +24,6 @@ def test_property_package_contains_only_the_public_namespace():
     root = Path(properties.__file__).parent
     assert list(root.rglob("*.py")) == [root / "__init__.py"]
     assert not list(root.rglob("*.pyi"))
-
-
-@pytest.mark.parametrize("path", ["generic", "matching", "catalogues.matching", "structure.inertia", "observing.ppv"])
-def test_retired_property_imports_do_not_redirect(path):
-    with pytest.raises(ModuleNotFoundError):
-        importlib.import_module(f"pynbodyext.properties.{path}")
-    assert not hasattr(properties, path)
 
 
 def test_analysis_and_products_do_not_require_concrete_calculator_modules():

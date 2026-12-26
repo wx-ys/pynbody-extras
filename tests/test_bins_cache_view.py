@@ -5,7 +5,7 @@ from __future__ import annotations
 import pynbody
 
 from pynbodyext.calculate.bins.nodes import Bin1D
-from pynbodyext.calculate.bins.result import BinCacheView, BinNDResult
+from pynbodyext.calculate.bins.result import BinCacheView
 
 
 def _bins():
@@ -13,11 +13,6 @@ def _bins():
     sim["r"] = [0.5, 1.5, 2.5, 3.5, 4.5, 5.5]
     sim["mass"] = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
     return Bin1D("r", vmin=0, vmax=6, nbins=3)(sim)
-
-
-def test_cache_view_replaces_flat_members() -> None:
-    for name in ("cache_report", "query_report", "num_cached_arr", "total_cached_arr"):
-        assert not hasattr(BinNDResult, name), f"BinNDResult.{name} should be folded into .cache"
 
 
 def test_cache_view_diagnostics() -> None:

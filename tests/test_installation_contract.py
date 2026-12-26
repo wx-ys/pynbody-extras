@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import ast
-import os
 import shutil
 import subprocess
 import sys
@@ -113,9 +112,9 @@ def test_version_synchronizer_detects_drift_and_updates_all_requirements(tmp_pat
     subprocess.run([*args, "--check"], check=True)
 
 
-def _build(source, output, kind, env):
+def _build(source, output, kind):
     subprocess.run(["uv", "build", "--" + kind, "--out-dir", str(output),
-                    "--default-index", "https://pypi.org/simple", str(source)], env=env, check=True)
+                    "--default-index", "https://pypi.org/simple", str(source)], check=True)
     return next(output.glob("*.tar.gz" if kind == "sdist" else "*.whl"))
 
 
@@ -133,30 +132,27 @@ def source_artifacts(tmp_path_factory):
         if (ROOT / name).exists():
             shutil.copytree(ROOT / name, source / name,
                             ignore=shutil.ignore_patterns("__pycache__", "*.so", "*.pyd", "*.egg-info", "build", "dist"))
-    # Windows process startup needs SystemRoot. Keep temp paths and the
-    # interpreter selected by uv, leaving build isolation to the PEP 517 frontend.
-    env = os.environ.copy()
-    env.setdefault("UV_CACHE_DIR", str(stage / "uv-cache"))
-    return source, _build(source, stage / "artifacts", "sdist", env), env
+    # Keep the source and PEP 517 build environment isolated, but reuse uv's download cache.
+    return source, _build(source, stage / "artifacts", "sdist")
 
 
 @pytest.mark.slow
 def test_actual_core_sdist_contains_native_headers_and_css(source_artifacts):
-    source, sdist, _ = source_artifacts
+    source, sdist = source_artifacts
     core_sdist(sdist, source)
 
 
 @pytest.mark.slow
 def test_full_sdist_rebuild_has_exact_portable_metadata_and_no_code(source_artifacts):
-    source, _, env = source_artifacts
+    source, _ = source_artifacts
     member = source / "packages/pynbodyext"
     assert member.is_dir(), "full member must exist"
     # uv unpacks the sdist below the output directory. Avoid pytest's long
     # per-test directory names plus setuptools' nested Windows egg-info paths.
     with TemporaryDirectory() as temp:
         output = Path(temp)
-        sdist = _build(member, output, "sdist", env)
-        wheel = _build(sdist, output, "wheel", env)
+        sdist = _build(member, output, "sdist")
+        wheel = _build(sdist, output, "wheel")
         assert full_wheel(wheel)["version"] == source_version()
 
 
