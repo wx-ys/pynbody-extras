@@ -39,8 +39,15 @@ inline double magnitude(Point v) {
 }
 
 inline Point direction(Point v) {
-    const double length = magnitude(v);
-    if (!(length > 0 && std::isfinite(length))) return {NAN, 0};
+    double length = magnitude(v);
+    if (!(length > 0)) return {NAN, 0};
+    // A finite vector may have an overflowing norm or reciprocal. Scale
+    // its components separately before normalizing in these rare cases.
+    if (!std::isfinite(length) || length < std::numeric_limits<double>::min()) {
+        const double scale = std::fmax(std::abs(v.real()), std::abs(v.imag()));
+        v = Point(v.real() / scale, v.imag() / scale);
+        length = magnitude(v);
+    }
     return v * (1.0 / length);
 }
 

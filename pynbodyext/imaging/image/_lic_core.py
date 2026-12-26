@@ -62,7 +62,16 @@ def _sample(field: np.ndarray, points: np.ndarray) -> np.ndarray:
 
 def _direction(vector: np.ndarray) -> np.ndarray:
     """Use pixel arc length, ending the trace at a stagnation point."""
-    length = np.abs(vector)
+    with np.errstate(over="ignore"):
+        length = np.abs(vector)
+    # Avoid an infinite magnitude or reciprocal for finite components.
+    extreme = (length > 0) & ((length < np.finfo(float).tiny) | np.isinf(length)) & np.isfinite(vector)
+    if np.any(extreme):
+        values = vector[extreme]
+        scale = np.maximum(np.abs(values.real), np.abs(values.imag))
+        vector = vector.copy()
+        vector[extreme] = values.real / scale + 1j * (values.imag / scale)
+        length[extreme] = np.abs(vector[extreme])
     return np.divide(vector, length, out=np.full_like(vector, np.nan), where=np.isfinite(length) & (length > 0))
 
 

@@ -4,8 +4,26 @@ import numpy as np
 import pytest
 from native_helpers import require_native
 
-from pynbodyext.imaging.image import line_integral_convolution
+from pynbodyext.imaging.image import LICCache, line_integral_convolution
 from pynbodyext.util import deps
+
+
+@pytest.mark.parametrize(("scale", "slope"), [(1e-320, 0.0), (1.7e308, 1.0)])
+@pytest.mark.parametrize("method", ["classic", "fast"])
+def test_finite_extreme_vectors_preserve_direction_and_support(monkeypatch, scale, slope, method):
+    require_native()
+    u = np.ones((5, 8))
+    v = u * slope
+    opts = {"method": method, "steps": 2, "seed": 37}
+    expected = line_integral_convolution(u, v, **opts).data
+    cache = LICCache()
+    for backend in (None, cache, cache):
+        actual = line_integral_convolution(u * scale, v * scale, cache=backend, **opts)
+        np.testing.assert_allclose(actual.data, expected, atol=2e-12, rtol=0)
+    assert cache.hits == 1
+    monkeypatch.setattr(deps, "_native_symbol", lambda name: None)
+    reference = line_integral_convolution(u * scale, v * scale, **opts)
+    np.testing.assert_allclose(reference.data, expected, atol=2e-12, rtol=0)
 
 
 def test_kernel_failure_is_not_silently_retried(monkeypatch):
