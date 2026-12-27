@@ -24,6 +24,13 @@ These replace `docs/database_quickstart.py`, `docs/branch_quickstart.py` and
 `docs/galaxy_quickstart.py` in the same order. The assigned memberships and redshifts
 are illustrative.
 
+## Classify a periodic matter field
+
+Run `uv run --no-sync python examples/cosmic_web.py`. The [periodic example](cosmic_web.py)
+replays a single deposit for both tensor fields, checks all four web classes
+and compares a spin with a filament axis. The [cosmic web guide](../docs/cosmic_web.md)
+covers grid coverage, physical units and smoothing.
+
 ## Measure a stellar bar from one snapshot
 
 [stellar_bars.py](stellar_bars.py) builds 32 stars in four rings and one gas particle.

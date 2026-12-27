@@ -191,7 +191,7 @@ print(summary.population, summary.counts)  # 各箱有 [2 2] 个对象，其中 
 
 ## 空间场与结构
 
-[投影观测量、流动和统计](../../docs/observations_and_flows.zh-CN.md)
+[投影观测量、流动和统计](../../docs/observations_and_flows.zh-CN.md) · [宇宙网与潮汐各向异性](../../docs/cosmic_web.zh-CN.md)
 
 若已选好分箱图像，用 [`.image.clumps()`](../calculate/bins/README.zh-CN.md) 或 `calculate.ImageClumps`。`properties.ImageClumps` 保留 `source=` 与 `field=` 形式。
 
@@ -199,6 +199,7 @@ print(summary.population, summary.counts)  # 各箱有 [2 2] 个对象，其中 
 | --- | --- | --- | --- |
 | `fields` | [properties/fields.py](../extensions/properties/fields.py) | 粒子场沉积和 SPH 场采样 | `ParticleDeposit`、`SPHSample` |
 | `fields` | [postprocessors/fields.py](../extensions/postprocessors/fields.py) | 采样上游网格 | `GridSample` |
+| `cosmic_web` | [postprocessors/cosmic_web.py](../extensions/postprocessors/cosmic_web.py) | 完整周期网格上的引力与速度环境 | `TWeb`、`VWeb`、`TidalAnisotropy`、`t_web`、`v_web`、`tidal_anisotropy` |
 | `fields` | [kernels/grids.py](../kernels/grids.py) | 在网格上对数组插值 | `sample_grid` |
 | `leaf_grid` | [properties/leaf_grid.py](../extensions/properties/leaf_grid.py) | 构建自适应叶网格 | `LeafGrid` |
 | `leaf_grid` | [kernels/leaf_grid.py](../kernels/leaf_grid.py) | 叶网格沉积、梯度、采样和射线 | `leaf_deposit`、`leaf_sample`、`leaf_ray`、`leaf_gradient` |

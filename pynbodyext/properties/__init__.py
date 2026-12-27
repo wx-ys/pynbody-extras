@@ -113,6 +113,14 @@ if TYPE_CHECKING:
     from pynbodyext.extensions.postprocessors.clumps import ImageClumps as ImageClumps, segment_image as segment_image
     from pynbodyext.extensions.postprocessors.columns import CoveringFraction as CoveringFraction
     from pynbodyext.extensions.postprocessors.conditional import ConditionalDistribution as ConditionalDistribution
+    from pynbodyext.extensions.postprocessors.cosmic_web import (
+        TidalAnisotropy as TidalAnisotropy,
+        TWeb as TWeb,
+        VWeb as VWeb,
+        t_web as t_web,
+        tidal_anisotropy as tidal_anisotropy,
+        v_web as v_web,
+    )
     from pynbodyext.extensions.postprocessors.fields import GridSample as GridSample
     from pynbodyext.extensions.postprocessors.flows import MassLoading as MassLoading
     from pynbodyext.extensions.postprocessors.grid_rays import (

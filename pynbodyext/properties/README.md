@@ -206,7 +206,7 @@ at that offset. For weighted bins and discrete inverse CDF queries, see the
 
 ## Spatial fields and structures
 
-[Projected observables, flows and statistics](../../docs/observations_and_flows.md)
+[Projected observables, flows and statistics](../../docs/observations_and_flows.md) · [Cosmic web and tidal anisotropy](../../docs/cosmic_web.md)
 
 For a selected binned image use [`.image.clumps()`](../calculate/bins/README.md) or `calculate.ImageClumps`. `properties.ImageClumps` retains the `source=` and `field=` arguments.
 
@@ -214,6 +214,7 @@ For a selected binned image use [`.image.clumps()`](../calculate/bins/README.md)
 | --- | --- | --- | --- |
 | `fields` | [properties/fields.py](../extensions/properties/fields.py) | Deposit particle fields and sample SPH fields | `ParticleDeposit`, `SPHSample` |
 | `fields` | [postprocessors/fields.py](../extensions/postprocessors/fields.py) | Sample an upstream grid | `GridSample` |
+| `cosmic_web` | [postprocessors/cosmic_web.py](../extensions/postprocessors/cosmic_web.py) | Gravitational and velocity environments on full periodic grids | `TWeb`, `VWeb`, `TidalAnisotropy`, `t_web`, `v_web`, `tidal_anisotropy` |
 | `fields` | [kernels/grids.py](../kernels/grids.py) | Interpolate an array on a grid | `sample_grid` |
 | `leaf_grid` | [properties/leaf_grid.py](../extensions/properties/leaf_grid.py) | Construct an adaptive leaf grid | `LeafGrid` |
 | `leaf_grid` | [kernels/leaf_grid.py](../kernels/leaf_grid.py) | Leaf deposition, gradients, sampling and rays | `leaf_deposit`, `leaf_sample`, `leaf_ray`, `leaf_gradient` |
