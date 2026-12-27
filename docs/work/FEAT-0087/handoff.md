@@ -120,3 +120,32 @@
   adapters, kernels and `tests/test_filament_*.py`.
 - Env: project Python 3.11.15 with optional table support, isolated
   3.12.16, 3.13.18 and 3.14.10 runs and two local zoom regions.
+
+## 2026-12-27 23:59 +08:00 — Codex
+
+- State: done
+- Done: integrated the angular budget and halo histories through
+  `b6ceda2`. Kept the mesh origin and a single crossing law. Shared
+  timeline collection, retained both sets of public routes and rebuilt
+  the combined catalogue. Kept corner coordinates for interpolation
+  and leaf assignment to avoid re-expanding linear indices.
+- Failing test: all three disk and triangle comparisons stopped on a
+  missing mesh angular origin in the pre-integration implementation.
+  Four grid cases reconstructed between 22 and 369 indices each.
+- Verification: the comparisons now agree in both crossing directions
+  and for a comoving surface. Measured 256 additional moving sections
+  and checked 1,536 positive persistence pairs by independent component
+  growth. Cross-checked 625,580 samples and deposits and 216 mesh
+  results. The local suite passed 8,947 fast and 9,018 full cases with
+  no skips. The latter includes the former. 169 filament tests, 528
+  affected tests and 280 integration tests per interpreter passed.
+  Two installed packages replayed the moving-frame example. Checked 105
+  raw or gridded arrays and all 1,206 table rows after integration.
+- Next: verify the final PR and extended CI runs at this head. Recompute
+  previously affected measurements from their inputs.
+- Blockers: none in local checks.
+- Files: ADR-077, FEAT-0087, both measurement guides, surface and
+  history analysis, spatial kernels, the catalogue and tests in
+  `test_filament_measurements.py` and `test_spatial_fields.py`.
+- Env: isolated 3.11 through 3.14 environments, rebuilt native extension
+  and standalone gravity controls at one through four threads.

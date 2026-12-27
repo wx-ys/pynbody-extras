@@ -154,10 +154,29 @@ flux sums. Vary noise, sampling, grid scale, tracer and field coverage.
   largest residual of neutral plus ionized relative to total hydrogen was
   below 4.5 × 10⁻¹⁵ of the respective peak flux. In one region independent
   velocity weights changed the weak neutral lateral rate by about 36%.
-- All 166 filament tests passed. A wider run passed 400 tests and
-  each interpreter from 3.11 through 3.14 passed 210 integration tests.
-  With table support the fast run passed 8,529 tests with 71 deselected.
-  The complete run passed 8,600, including all fast cases and snapshot
+- Integrating the angular momentum budget exposed a missing mesh
+  origin in three disk comparisons. Keep that origin and distinguish
+  crossing velocity from the velocity used to carry angular momentum.
+  Reuse the trajectory timeline reader, including gaps and saved result
+  references. After merging the halo history updates, both sets of
+  public routes and guides were present.
+- For 256 directed sections with uniform flow and independent motions,
+  errors against analytic disk, triangle and lateral rates were below
+  2.13 × 10⁻¹⁵ of the respective characteristic scales. Independent
+  component growth on 192 small grids reproduced 1,536 finite positive
+  pairs. All perturbed height diagrams admitted a matching within
+  the input perturbation plus 2 × 10⁻¹⁴. Only 78 zero-cut forests kept
+  exactly the same set of grid locations.
+- Avoid expanding flattened cell IDs for strided interpolation and
+  uniform leaf assignment. Four controls previously restored between
+  22 and 369 indices per run. After the change, 625,580 samples and
+  deposits agreed with the previous weights. Tracked peak allocation on
+  a masked 128³ profile fell from 26.47 to 8.48 MiB. All 216 measured
+  entries agreed with the main mesh routines, including missing values.
+- All 169 filament tests passed. A wider run passed 528 tests and
+  each interpreter from 3.11 through 3.14 passed 280 integration tests.
+  With table support the fast run passed 8,947 tests with 71 deselected.
+  The complete run passed 9,018, including all fast cases and snapshot
   tests, with no skips. The counts overlap. Both distributions passed
   installed replay. Metadata, lock, lint, typing, paired guides and the
-  386-entry catalogue passed validation.
+  392-entry catalogue passed validation.
