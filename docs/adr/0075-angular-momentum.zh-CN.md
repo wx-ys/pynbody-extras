@@ -1,6 +1,6 @@
 # ADR-075 · 力矩交换与角动量核算
 
-[English](0075-angular-momentum.md) · [FEAT-0085](../work/FEAT-0085/zh-CN.md)
+[English](0075-angular-momentum.md) · FEAT-0085
 
 已在 PR #171 中实现。扩展已有的[引力解算器](../../pynbodyext/gravity/README.zh-CN.md)
 与 [ADR-073](0073-snapshot-orbits.zh-CN.md) 的独立测量结果。

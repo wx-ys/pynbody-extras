@@ -1,6 +1,6 @@
 # ADR-067 · Framework boundaries and current entry points
 
-[简体中文](0067-framework-boundaries.zh-CN.md) · [TASK-0025](../work/TASK-0025/en.md)
+[简体中文](0067-framework-boundaries.zh-CN.md) · TASK-0025
 
 The maintainer reviewed and approved option B, P0–P5. This decision supersedes the migration requirements in ADRs 061, 065 and 066 for retaining relocated modules, pickle identities and retired catalogue bookmarks. Remove compatibility-only redirects, historical module attributes and dedicated legacy resolution. Replace assertions about obsolete paths with ownership, absent path, current signature and fresh-process reconstruction tests. Old scripts, recipes and serialized records may require rewriting or remeasurement. Never rewrite user data automatically.
 

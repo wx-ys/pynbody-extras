@@ -87,7 +87,11 @@ jobs:
     env: &baseline
       UV_PYTHON: "3.11"
     steps:
-      - *checkout
+      - uses: actions/checkout@v5
+        with:
+          # Compare ID reservations with the base tree of the PR merge commit.
+          fetch-depth: 2
+          persist-credentials: false
       - *uv
       - name: Check the lock and install the workspace
         # uv checks the registry identity as part of lock freshness.
@@ -104,7 +108,8 @@ jobs:
           uv run --no-sync ruff check --no-fix pynbodyext
           uv run --no-sync python -m mypy pynbodyext tests/typing/bin_fields.py
           uv run --no-sync python -m mypy --config-file= --follow-imports=silent --ignore-missing-imports --warn-unused-ignores tests/typing/bin_fields.py
-          uv run --no-sync python scripts/check_docs.py
+          uv run --no-sync python scripts/check_docs.py --base "${{ github.event.pull_request.base.sha }}"
+          uv run --no-sync python tests/import_graph.py --private-base "${{ github.event.pull_request.base.sha }}"
           uv run --no-sync python scripts/refresh_disclosure.py --check
       - name: Run fast tests
         run: uv run --no-sync python -m pytest -q -rs -m "not data and not slow" --durations=10

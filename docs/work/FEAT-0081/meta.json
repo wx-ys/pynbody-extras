@@ -15,5 +15,6 @@
   "locales": [
     "en",
     "zh-CN"
-  ]
+  ],
+  "promoted": ["docs/adr/0072-velocity-rings.md", "docs/adr/0072-velocity-rings.zh-CN.md", "docs/kinemetry.md", "docs/kinemetry.zh-CN.md"]
 }

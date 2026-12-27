@@ -11,25 +11,37 @@ from pynbody.array import SimArray
 from pynbodyext.util.arrays import array_unit_source, increasing_edges, scalar_in_units
 
 
-def _unit(x: Any) -> Any:
-    return x.units if units.has_units(x) else None
+def _metadata(column: Any) -> Any:
+    # Only value extraction needs to scan an entire Python sequence.
+    return array_unit_source(column) if np.ma.isMaskedArray(column) else column
 
 
-def _with_unit(values: np.ndarray, unit: Any) -> np.ndarray:
-    return SimArray(values, unit) if unit is not None else values
+def column_unit(x: Any) -> Any:
+    """Return a physical column's unit, including beneath a mask."""
+    source = _metadata(x)
+    return source.units if units.has_units(source) else None
 
 
-def _check_dimension(array: Any, expected: str, name: str) -> None:
-    # Check the dimension only. Preserve any common cosmological factors.
-    if units.has_units(array):
+def with_unit(values: np.ndarray, unit: Any, *, source: Any = None) -> np.ndarray:
+    """Keep a source column's live conversion context when returning derived values."""
+    if unit is None:
+        return values
+    return SimArray(values, unit, sim=getattr(_metadata(source), "sim", None))
+
+
+def check_dimension(array: Any, expected: str, name: str) -> None:
+    """Check dimensions without evaluating shared cosmological factors."""
+    unit = column_unit(array)
+    if unit is not None:
         try:
-            array.units.ratio(expected, a=1, h=1)
+            unit.ratio(expected, a=1, h=1)
         except units.UnitsException as exc:
             raise ValueError(f"Incompatible {name} units.") from exc
 
 
-def _number(value: Any, unit: Any, name: str, *, column: Any = None) -> float:
+def quantity_value(value: Any, unit: Any, name: str, *, column: Any = None) -> float:
     """Bare numbers use the selected unit. Convert quantities before comparing."""
+    column = _metadata(column)
     context = column.conversion_context() if hasattr(column, "conversion_context") else {}
     try:
         return scalar_in_units(value, unit, name, **context)
@@ -37,12 +49,12 @@ def _number(value: Any, unit: Any, name: str, *, column: Any = None) -> float:
         raise ValueError(f"Incompatible {name} units.") from exc
 
 
-def _column_number(value: Any, column: Any, name: str) -> float:
+def cut_in_column(value: Any, column: Any, name: str) -> float:
     """Convert a cut to the column frame while its a and h are available."""
-    return _number(value, _unit(column), name, column=column)
+    return quantity_value(value, column_unit(column), name, column=column)
 
 
-def _array(x: Any, name: str, target: Any = None, *, vector: bool = True) -> np.ndarray:
+def column_values(x: Any, name: str, target: Any = None, *, vector: bool = True) -> np.ndarray:
     """Read real values, mapping masked entries to NaN.
 
     A plain float column may share memory with the input. Copy before
@@ -67,25 +79,35 @@ def _array(x: Any, name: str, target: Any = None, *, vector: bool = True) -> np.
     return values
 
 
-def _missing(value: Any) -> bool:
+def values_in_column(values: ArrayLike, column: ArrayLike, name: str) -> np.ndarray:
+    """Convert edges or coordinates in the primary column's frame, preserving masks as NaN."""
+    unit = column_unit(values)
+    scale = 1.0 if unit is None else cut_in_column(unit, column, name)
+    raw = column_values(values, name, vector=False)
+    return raw if scale == 1 else raw * scale
+
+
+def is_missing(value: Any) -> bool:
+    """Identify a missing catalogue key or exact-match label."""
     return (
         value is None or value is np.ma.masked or (isinstance(value, (float, np.floating)) and not np.isfinite(value))
     )
 
 
-def _identities(ids: Iterable[Hashable] | None, size: int) -> tuple[Hashable, ...]:
-    # A numpy cast can coerce heterogeneous IDs to strings or round large integers.
+def catalogue_ids(ids: Iterable[Hashable] | None, size: int) -> tuple[Hashable, ...]:
+    """Keep heterogeneous unique keys exact, defaulting to input row numbers."""
     if ids is None:
         return tuple(range(size))
     keys = tuple(ids)
-    if len(keys) != size or any(_missing(key) or not isinstance(key, Hashable) for key in keys):
+    if len(keys) != size or any(is_missing(key) or not isinstance(key, Hashable) for key in keys):
         raise ValueError("Expected one non-missing, hashable ID per row.")
     if len(set(keys)) != size:
         raise ValueError("Catalogue IDs must be unique.")
     return keys
 
 
-def _rows(selection: ArrayLike | None, size: int, name: str) -> np.ndarray:
+def selected_rows(selection: ArrayLike | None, size: int, name: str) -> np.ndarray:
+    """Return unique rows in selection order from a mask or exact indices."""
     if selection is None:
         return np.arange(size, dtype=np.intp)
     values = np.asarray(selection)
@@ -108,19 +130,22 @@ def _rows(selection: ArrayLike | None, size: int, name: str) -> np.ndarray:
     return values.astype(np.intp, copy=False)
 
 
-def _edges(values: ArrayLike, name: str, unit: Any) -> np.ndarray:
-    return increasing_edges(_array(values, name, unit), name)
+def edge_values(values: ArrayLike, name: str, unit: Any) -> np.ndarray:
+    """Require finite, strictly increasing coordinates in the given unit."""
+    return increasing_edges(column_values(values, name, unit), name)
 
 
-def _bounds(edges: ArrayLike, unit: Any) -> np.ndarray:
-    bounds = _edges(edges, "edges", unit).copy()
+def bin_bounds(edges: ArrayLike, unit: Any) -> np.ndarray:
+    """Return detached boundaries defining at least one interval."""
+    bounds = edge_values(edges, "edges", unit).copy()
     if len(bounds) < 2:
         raise ValueError("Provide at least two bin edges.")
     return bounds
 
 
-def _levels(percentiles: Iterable[float]) -> tuple[float, ...]:
-    levels = tuple(_number(p, None, "percentile") for p in percentiles)
+def percentile_levels(percentiles: Iterable[float]) -> tuple[float, ...]:
+    """Read a nonempty sequence of percentiles in the closed range [0, 100]."""
+    levels = tuple(quantity_value(p, None, "percentile") for p in percentiles)
     if not levels or not all(0 <= p <= 100 for p in levels):
         raise ValueError("Provide percentiles in [0, 100].")
     return levels

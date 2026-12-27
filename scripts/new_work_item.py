@@ -6,7 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 import shutil
-from datetime import date
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING or __package__:
@@ -38,10 +38,39 @@ def managed_ids() -> set[str]:
     return ids
 
 
-def next_id(kind: str) -> str:
+def reserve_id(kind: str) -> str:
+    """Reserve a number before copying. Linked worktrees share atomic, persistent claims."""
     prefix = work.PREFIX[kind]
-    numbers = [int(item.split("-")[1]) for item in managed_ids() if item.startswith(f"{prefix}-")]
-    return f"{prefix}-{max(numbers, default=0) + 1:04d}"
+    ids = managed_ids()
+    claims = None
+    if (work.ROOT / ".git").exists():
+        common = Path(work.run_git("rev-parse", "--path-format=absolute", "--git-common-dir"))
+        claims = common / "work-item-ids"
+        claims.mkdir(exist_ok=True)
+        ids.update(p.name for p in claims.iterdir())
+        # A linked checkout can predate main, which need not be checked out anywhere.
+        revisions = work.run_git(
+            "for-each-ref", "--format=%(objectname)", "refs/heads/main", "refs/remotes/origin/main"
+        )
+        for revision in set(revisions.splitlines()):
+            ids.update(*work.claims_at(revision))
+        # Also see in-flight work created before the allocator was installed.
+        for field in work.run_git("worktree", "list", "--porcelain", "-z").split("\0"):
+            if field.startswith("worktree "):
+                docs = Path(field.removeprefix("worktree ")) / "docs"
+                ids.update(p.name for p in (docs / "work").glob(f"{prefix}-*"))
+                for ledger in (docs / "history").glob("[0-9]*.md"):
+                    ids.update(work.ID_RE.findall(ledger.read_text(encoding="utf-8")))
+    numbers = [int(item.split("-")[1]) for item in ids if item.startswith(f"{prefix}-") and work.ID_RE.fullmatch(item)]
+    for number in range(max(numbers, default=0) + 1, 10_000):
+        item_id = f"{prefix}-{number:04d}"
+        if claims is not None:
+            try:
+                (claims / item_id).touch(exist_ok=False)
+            except FileExistsError:
+                continue
+        return item_id
+    raise SystemExit(f"cannot allocate {prefix}: no four-digit IDs left")
 
 
 def main() -> None:
@@ -51,17 +80,13 @@ def main() -> None:
     parser.add_argument("--title-zh", required=True)
     args = parser.parse_args()
 
-    item_id = next_id(args.type)
-    try:
-        work.validate_identity(item_id, args.type)
-    except ValueError as exc:
-        raise SystemExit(f"cannot allocate {item_id}: {exc}") from exc
+    item_id = reserve_id(args.type)
     target = work.WORK / item_id
     if target.exists():
         raise SystemExit(f"{target} already exists")
 
     shutil.copytree(TEMPLATE, target)
-    today = date.today().isoformat()
+    today = work.today().isoformat()
 
     meta_path = target / "meta.json"
     meta = json.loads(meta_path.read_text(encoding="utf-8"))

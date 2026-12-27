@@ -4,6 +4,22 @@ import subprocess
 import sys
 
 import numpy as np
+import pytest
+
+
+def test_rectangular_minimum_image_preserves_half_period_ties_and_inputs():
+    from pynbodyext.kernels.neighbourhood import minimum_image
+
+    delta = np.array([[5., -4., 11.], [15., -12., -11.]])
+    delta.flags.writeable = False
+    period = np.array([10., 8., 6.])
+    expected = [[5., -4., -1.], [-5., 4., 1.]]
+    np.testing.assert_array_equal(minimum_image(delta, period), expected)
+    np.testing.assert_array_equal(minimum_image(delta, 10.), minimum_image(delta, np.full(3, 10.)))
+    assert minimum_image(delta, None) is delta
+    for invalid in (np.ones(2), np.ones((2, 3)), [10, 8, 0], [10, np.nan, 6], np.ma.array(period, mask=True)):
+        with pytest.raises(ValueError, match="box_size"):
+            minimum_image(delta, invalid)
 
 
 def test_numerical_kernels_have_no_calculator_or_extension_imports():

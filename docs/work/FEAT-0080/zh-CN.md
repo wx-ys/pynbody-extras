@@ -59,7 +59,7 @@
 [PR #156](https://github.com/wx-ys/pynbody-extras/pull/156) 已合并至
 `26bbb9c`。本地全量测试通过 8068 项，跳过 11 项。远端 5 个任务均通过。
 重新编译后的 main 工作区通过 129 项专项测试。后续性能优化见
-[TASK-0033](../TASK-0033/zh-CN.md)。
+[TASK-0033](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/TASK-0033/zh-CN.md)。
 
 ## 审查依据
 

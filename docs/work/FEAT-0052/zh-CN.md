@@ -4,7 +4,7 @@
 
 ## 目标
 
-在[既有渲染框架](../FEAT-0051/zh-CN.md)上加入原生穿胞、线性场、多快照和受前景气体吸收的星光。
+在[既有渲染框架](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0051/zh-CN.md)上加入原生穿胞、线性场、多快照和受前景气体吸收的星光。
 
 ## 验收标准
 

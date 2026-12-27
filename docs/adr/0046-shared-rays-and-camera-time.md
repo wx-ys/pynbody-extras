@@ -1,6 +1,6 @@
 # ADR-046 · Shared ray traversal and camera time
 
-Original proposal / 原提案 · [FEAT-0057](../work/FEAT-0057/en.md) · Implementation merged / 实现已合并 · [PR #99](https://github.com/wx-ys/pynbody-extras/pull/99)
+Original proposal / 原提案 · FEAT-0057 · Implementation merged / 实现已合并 · [PR #99](https://github.com/wx-ys/pynbody-extras/pull/99)
 
 ## Decision
 

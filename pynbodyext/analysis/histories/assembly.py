@@ -4,17 +4,16 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 import numpy as np
-from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.calculate.study.table import SavedResultRef, StudyCell, StudyTable
-from pynbodyext.kernels.catalogue import _number
+from pynbodyext.kernels.catalogue import quantity_value
 from pynbodyext.kernels.intervals import first_index
 from pynbodyext.sublink import Key
-from pynbodyext.util._integers import as_integer
 
 from .events import _series
-from .trajectories import ParticleTrajectories
+from .timeline import SnapshotAxis, snapshot_axis
+from .trajectories import ParticleTrajectories, aperture_distances, validate_tracks
 
 __all__ = ["AssemblyHistory", "FirstCrossing", "InfallHistory", "assembly_history", "first_infall"]
 
@@ -182,64 +181,23 @@ class InfallHistory:
     tmax_ref: SavedResultRef | None
 
 
-@dataclass(frozen=True, slots=True)
-class _Axis:
-    snapshots: tuple[int, ...]
-    times: np.ndarray
-    refs: tuple[SavedResultRef | None, ...]
-    reasons: tuple[str | None, ...]
-
-    def first(self, hit: int | None, gap: int | None, reason: str | None) -> FirstCrossing:
-        """Only gaps up to and including the candidate affect first attainment."""
-        earlier = None
-        if gap is not None and (hit is None or gap <= hit):
-            status = reason
-        elif hit is None:
-            earlier, status = len(self.snapshots) - 1, "right_censored"
-        elif hit == 0:
-            status = "left_censored"
-        else:
-            earlier, status = hit - 1, None
-        return FirstCrossing(
-            (None if earlier is None else self.snapshots[earlier], None if hit is None else self.snapshots[hit]),
-            (None if earlier is None else float(self.times[earlier]), None if hit is None else float(self.times[hit])),
-            (None if earlier is None else self.refs[earlier], None if hit is None else self.refs[hit]),
-            status,
-        )
-
-
-def _coordinates(
-    snapshots: tuple[int, ...], reasons: Sequence[str | None], values: Mapping[int, float], unit: str, name: str
-) -> np.ndarray:
-    out = np.full(len(snapshots), np.nan)
-    for i, snap in enumerate(snapshots):
-        if snap in values:
-            out[i] = _number(values[snap], unit, name)
-        elif reasons[i] is None:
-            raise ValueError(f"{name} missing for snapshot {snap}.")
-    return out
-
-
-def _axis(
-    snapshots: tuple[int, ...],
-    reasons: Sequence[str | None],
-    refs: tuple[SavedResultRef | None, ...],
-    times_gyr: Mapping[int, float],
-    max_snapshot_gap: int | None,
-) -> _Axis:
-    if not isinstance(times_gyr, Mapping):
-        raise ValueError("times_gyr must map snapshots to physical times.")
-    times = _coordinates(snapshots, reasons, times_gyr, "Gyr", "times_gyr")
-    valid = times[np.isfinite(times)]
-    if np.any(valid < 0) or np.any(valid[1:] <= valid[:-1]):
-        raise ValueError("times_gyr must be nonnegative and strictly increasing.")
-    breaks = list(reasons)
-    if max_snapshot_gap is not None:
-        limit = as_integer(max_snapshot_gap, "max_snapshot_gap")
-        for i in range(1, len(snapshots)):
-            if snapshots[i] - snapshots[i - 1] > limit and breaks[i] is None:
-                breaks[i] = "snapshot_gap"
-    return _Axis(snapshots, times, refs, tuple(breaks))
+def _first(axis: SnapshotAxis, hit: int | None, gap: int | None, reason: str | None) -> FirstCrossing:
+    """Only gaps up to and including the candidate affect first attainment."""
+    earlier = None
+    if gap is not None and (hit is None or gap <= hit):
+        status = reason
+    elif hit is None:
+        earlier, status = len(axis.snapshots) - 1, "right_censored"
+    elif hit == 0:
+        status = "left_censored"
+    else:
+        earlier, status = hit - 1, None
+    return FirstCrossing(
+        (None if earlier is None else axis.snapshots[earlier], None if hit is None else axis.snapshots[hit]),
+        (None if earlier is None else float(axis.times[earlier]), None if hit is None else float(axis.times[hit])),
+        (None if earlier is None else axis.refs[earlier], None if hit is None else axis.refs[hit]),
+        status,
+    )
 
 
 def assembly_history(
@@ -302,7 +260,7 @@ def assembly_history(
     >>> assert result.peak[0] == 3
     >>> assert result.assembly.snapshots == (1, 2)
     """
-    fraction = _number(fraction, "1", "fraction")
+    fraction = quantity_value(fraction, "1", "fraction")
     if not 0 < fraction <= 1:
         raise ValueError("fraction must lie in (0, 1].")
     if isinstance(at_peak, str):
@@ -312,7 +270,9 @@ def assembly_history(
             raise KeyError(name)
     timeline, points, _ = _series(table, label, "Msol", max_snapshot_gap)
     snapshots = tuple(snap for snap, _, _ in reversed(timeline.points))
-    axis = _axis(snapshots, [p.reason for p in points], tuple(p.ref for p in points), times_gyr, max_snapshot_gap)
+    axis = snapshot_axis(
+        snapshots, [p.reason for p in points], tuple(p.ref for p in points), times_gyr, max_snapshot_gap
+    )
     gap = next((i for i, reason in enumerate(axis.reasons) if reason), None)
     coverage = axis.reasons[gap] if gap is not None else None
     mass = np.array([np.nan if p.value is None else float(p.value) for p in points])
@@ -328,7 +288,7 @@ def assembly_history(
         event = FirstCrossing((None, None), (None, None), (None, None), "zero_peak")
     else:
         hit = int(np.argmax(mass / mass[peak] >= fraction))
-        event = axis.first(hit, gap, coverage)
+        event = _first(axis, hit, gap, coverage)
     return AssemblyHistory(
         fraction,
         event,
@@ -443,17 +403,13 @@ def first_infall(
     >>> e = first_infall(infall, 10, times_gyr=times, inner_fraction=0.5)[0]
     >>> assert e.outer.snapshots == (1, 2) and e.inner.snapshots == (2, 3)
     """
-    fraction = _number(inner_fraction, "1", "inner_fraction")
+    fraction = quantity_value(inner_fraction, "1", "inner_fraction")
     if not 0 < fraction < 1:
         raise ValueError("inner_fraction must lie in (0, 1).")
+    validate_tracks(tracks)
     snaps = tracks.snapshots
-    axis = _axis(snaps, tracks.reasons, tracks.refs, times_gyr, max_snapshot_gap)
-    if isinstance(radius_kpc, Mapping):
-        radii = _coordinates(snaps, tracks.reasons, radius_kpc, "kpc", "radius_kpc")
-    else:
-        radii = np.full(len(snaps), _number(radius_kpc, "kpc", "radius_kpc"))
-    if np.any(radii <= 0):
-        raise ValueError("radius_kpc must be positive.")
+    axis = snapshot_axis(snaps, tracks.reasons, tracks.refs, times_gyr, max_snapshot_gap)
+    distance, radii = aperture_distances(tracks, radius_kpc)
     temp = None
     if temperature_field is not None:
         temp = _field(tracks, temperature_field, "K")
@@ -462,12 +418,6 @@ def first_infall(
     elif sfr_field is not None:
         raise ValueError("sfr_field requires temperature_field.")
 
-    # Convert each aperture once, in the same direction as position.convert_units.
-    # Converting a position back to kpc can move an exact boundary inward by an ulp.
-    radii *= units.kpc.ratio(tracks.position.units)
-    distance = np.hypot.reduce(np.asarray(tracks.position, dtype=float), axis=-1)
-    if not np.isfinite(distance[tracks.present]).all():
-        raise ValueError("Observed distances must be finite.")
     gaps = first_index(~tracks.present | np.array([reason is not None for reason in axis.reasons])[:, None])
     outer_hits = first_index(tracks.present & (distance < radii[:, None]))
     inner_hits = first_index(tracks.present & (distance < (radii * fraction)[:, None]))
@@ -477,8 +427,8 @@ def first_infall(
         reason = (axis.reasons[gap] or "particle_missing") if gap is not None else None
         i = int(outer_hits[row]) if outer_hits[row] < len(snaps) else None
         j = int(inner_hits[row]) if inner_hits[row] < len(snaps) else None
-        outer = axis.first(i, gap, reason)
-        inner = axis.first(j, gap, reason)
+        outer = _first(axis, i, gap, reason)
+        inner = _first(axis, j, gap, reason)
         delay = None
         if i is not None and j is not None and outer.reason is None and inner.reason is None:
             lower = max(0.0, float(axis.times[j - 1] - axis.times[i]))

@@ -2,16 +2,17 @@
 
 [中文](README.zh-CN.md) · [Architecture and ownership](architecture.md) · [Open work](../work/INDEX.md) · [History](../history/README.md)
 
-Start with [CONTEXT.md](../../CONTEXT.md) for current contracts and the
-[package map](../../pynbodyext/README.md) for examples. The table connects
-each area to its implementation, tests and [architecture decisions](../adr/).
-Use the [work index](../work/INDEX.md) for outstanding tasks and the
-[monthly ledgers](../history/README.md) for archived specifications.
+Pick an owner in the [package map](../../pynbodyext/AGENTS.md), then [locate](../agent/locate.md)
+the declaration, callers and tests. Usage belongs in topical guides. Local references and tests
+define current behavior. ADRs preserve rationale, assumptions and scope. Later decisions take
+precedence. Dated proposals describe earlier choices. Use the work index for progress and the
+ID in history to recover an earlier checkout.
 
 ## Find the owner of a change
 
 | Area | Implementation and tests | Decisions and evidence |
 | --- | --- | --- |
+| Local changes and shared contracts | [Validation and change scope](locality.md) | [ADR-079](../adr/0079-local-contracts.md) |
 | Imports, ownership and deferred cycles | [Package rules](../../pynbodyext/AGENTS.md), [layer tests](../../tests/test_package_layers_contract.py) | [Module ownership](../adr/0029-implementation-ownership.md), [framework boundaries](../adr/0067-framework-boundaries.md) |
 | Installed tool catalogue | [Reader](../agent/disclosure.md), [API audit](../agent/audit.md), [catalogue tests](../../tests/test_flat_discovery.py) | [ADR-069](../adr/0069-flat-disclosure.md) defines the flat map returned by `disclose()` |
 | Filaments and transport | [Guide](../filaments.md), [numerical controls](../../tests/test_filament_numerics.py) and [section tests](../../tests/test_filament_measurements.py) | [ADR-077](../adr/0077-filaments.md) separates geometry, density ridges and component persistence |
@@ -28,7 +29,7 @@ Use the [work index](../work/INDEX.md) for outstanding tasks and the
 
 ## Reproduce a scientific result
 
-- Before interpreting a new TNG50 timeline, compare the main branch, missing points and pinned versions with an independently checked cutout. [TASK-0006](../work/TASK-0006/en.md) tracks this validation. See [SubLink and overlap](../adr/0026-particle-overlap-and-sublink.md) and [timelines and batches](../adr/0027-study-timeline-and-batches.md).
+- Before interpreting a new TNG50 timeline, compare the main branch, missing points and pinned versions with an independently checked cutout. [TASK-0006](../work/INDEX.md) tracks this validation. See [SubLink and overlap](../adr/0026-particle-overlap-and-sublink.md) and [timelines and batches](../adr/0027-study-timeline-and-batches.md).
 - Before reusing older results, check [gas fields in family views](../adr/0030-filter-family-views.md), [nondefault gravity settings](https://github.com/wx-ys/pynbody-extras/pull/63) and [input revisions](../adr/0062-scientific-consistency.md). Keep pinned observations. If a reader rejects an old schema or the cache identity is uncertain, remeasure from the original inputs in a new database. See [support boundaries](../adr/0068-scientific-inputs.md#support-boundaries).
 
 ## Superseded designs
@@ -41,17 +42,13 @@ Use the [work index](../work/INDEX.md) for outstanding tasks and the
 | Review | Decisions and implementation |
 | --- | --- |
 | [Calculation, persistence and discovery](calculator-data-2026-12-12.md) | [Result stores](../../pynbodyext/calculate/store/README.md) and [current database guide](../database.md) |
-| [Particle membership and output queries](database-member-queries-2026-11-19.md) | [Six acceptance stages in Chinese](2026-11-19-pipeline-membership-and-result-queries-plan.zh-CN.md), [ADR-024](../adr/0024-saved-members-and-output-discovery.md) |
+| [Particle membership and output queries](database-member-queries-2026-11-19.md) | [Six acceptance stages in Chinese](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/design/2026-11-19-pipeline-membership-and-result-queries-plan.zh-CN.md), [ADR-024](../adr/0024-saved-members-and-output-discovery.md) |
 | [Studies and detached tables](database-study-2026-11-16.md) | [ADR-021](../adr/0021-database-studies-and-detached-tables.md) and [PR #56](https://github.com/wx-ys/pynbody-extras/pull/56) cover reuse, failed cells and reopening |
 | [Database user interface](database-ux-2026-11-14.md) | [ADR-020](../adr/0020-database-user-interface.md), [PR #55](https://github.com/wx-ys/pynbody-extras/pull/55) for FEAT-0013–0017 and the [user guide](../database.md) |
 
-## V1 records from 2026-11-09
+## Earlier decisions
 
-The [V1 design](v1-2026-11-09.md) and [implementation review](review-2026-11-09.md)
-used `5df15dd` as their baseline. They drew on the original design, sections 21–22.7,
-project requirements, prior decisions, source and tests. The October 22
-Workspace/Artifact rebuild remains a historical alternative.
-
-- Follow the [roadmap](implementation-roadmap.md), [decision register](decisions.md) and [contract review](implementation-approval.md) for the origins of ADR-011–019. FEAT-0010 records the particle family ordering restriction.
-- The [local delivery review](local-delivery-review-2026-11-09.md) preceded the [integration record](integration-2026-11-09.md). The latter lists the merges and verification for BUG-0010–0012, FEAT-0005–0012 and TASK-0002.
-- Compare the [packaging proposal](packaging-decision.md), [distribution ownership](../adr/0019-full-core-distribution-ownership.md) and [installation matrix](installation-matrix.md). The [November ledger](../history/2026-11.md) links to the archived work items and handoffs.
+The [V1 design](v1-2026-11-09.md), [contract review](implementation-approval.md) and
+[packaging proposal](packaging-decision.md) preserve the original constraints.
+Use ADRs 011–019 and the [installation matrix](installation-matrix.md) for implementation
+contracts. Use the [history index](../history/README.md) to recover delivery records.

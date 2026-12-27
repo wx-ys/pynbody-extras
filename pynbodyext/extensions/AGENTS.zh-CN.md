@@ -17,3 +17,9 @@
 中间基类可用私有名称，或在该类上声明 `__discover__ = False`。收录工具无需增加包级导出。
 公开入口和配方回放使用[生成路由表](../_routes.py)中的受信任名称。已安装的读取器使用发布快照。
 当前进程中新注册的操作只改变宿主的实时查询结果。
+
+## 按角色验证
+
+- `measurement` 用[显式导入与发现测试](../../tests/test_property_providers.py)。
+- `postprocessor` 复用[源与重放契约](../../tests/test_postprocessors.py)和[发现测试](../../tests/test_property_providers.py)。
+- `post` 声明需稳定操作编号与[宿主测试](../../tests/test_host_posts.py)。

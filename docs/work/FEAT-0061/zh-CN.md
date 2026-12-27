@@ -4,7 +4,7 @@
 
 ## 目标
 
-在不同物理量和网格块之间复用 [FEAT-0060](../FEAT-0060/zh-CN.md) 的空间计算。让现有可视化与存储接口支持超大规模的笛卡尔目标网格。
+在不同物理量和网格块之间复用 [FEAT-0060](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0060/zh-CN.md) 的空间计算。让现有可视化与存储接口支持超大规模的笛卡尔目标网格。
 
 ## 验收标准
 

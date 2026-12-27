@@ -4,7 +4,7 @@
 
 ## Goal
 
-Extend the measurements in [FEAT-0062](../FEAT-0062/en.md) without changing existing constant-field requests. See [ADR-052](../../adr/0052-adaptive-and-spectral-observations.md).
+Extend the measurements in [FEAT-0062](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0062/en.md) without changing existing constant-field requests. See [ADR-052](../../adr/0052-adaptive-and-spectral-observations.md).
 
 ## Acceptance criteria
 

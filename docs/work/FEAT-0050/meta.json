@@ -15,5 +15,6 @@
   "locales": [
     "en",
     "zh-CN"
-  ]
+  ],
+  "promoted": ["docs/adr/0039-cartesian-volume-rendering.md", "docs/volume_rendering.md", "docs/volume_rendering.zh-CN.md"]
 }

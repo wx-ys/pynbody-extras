@@ -9,7 +9,7 @@ from pynbody.array import SimArray
 from scipy.ndimage import gaussian_filter1d
 from scipy.special import voigt_profile
 
-from pynbodyext.kernels.catalogue import _array, _edges, _number
+from pynbodyext.kernels.catalogue import column_values, edge_values, quantity_value
 
 __all__ = ["voigt_spectrum"]
 
@@ -79,10 +79,10 @@ def voigt_spectrum(
     >>> data = voigt_spectrum(ray, [-1, 0, 1], integrated_cross_section=1e-14, sigma=1)
     >>> np.testing.assert_allclose(data["optical_depth"][1], 1 / np.sqrt(2 * np.pi))
     """
-    grid = _edges(velocity, "velocity", _SPEED)
-    centers = _array(sightline["velocity"], "component velocities", _SPEED)
-    column = _array(sightline["particle_column"], "particle_column", "cm^-2")
-    widths = _array(sigma, "sigma", _SPEED, vector=False)
+    grid = edge_values(velocity, "velocity", _SPEED)
+    centers = column_values(sightline["velocity"], "component velocities", _SPEED)
+    column = column_values(sightline["particle_column"], "particle_column", "cm^-2")
+    widths = column_values(sigma, "sigma", _SPEED, vector=False)
     if not np.isfinite(widths).all() or np.any(widths <= 0):
         raise ValueError("Gaussian widths must be finite and positive.")
     if widths.ndim == 0:
@@ -91,9 +91,9 @@ def voigt_spectrum(
         raise ValueError("Supply a nonempty velocity grid and aligned component arrays.")
     if not np.isfinite(centers).all() or not np.isfinite(column).all() or np.any(column < 0):
         raise ValueError("Component velocities and nonnegative columns must be finite.")
-    strength = _number(integrated_cross_section, "cm^2 km s^-1", "integrated_cross_section")
-    gamma = _number(lorentz_hwhm, _SPEED, "lorentz_hwhm")
-    lsf = _number(instrumental_sigma, _SPEED, "instrumental_sigma")
+    strength = quantity_value(integrated_cross_section, "cm^2 km s^-1", "integrated_cross_section")
+    gamma = quantity_value(lorentz_hwhm, _SPEED, "lorentz_hwhm")
+    lsf = quantity_value(instrumental_sigma, _SPEED, "instrumental_sigma")
     if strength <= 0 or gamma < 0 or lsf < 0:
         raise ValueError("Require positive cross section and nonnegative line widths.")
     tau = np.zeros_like(grid)

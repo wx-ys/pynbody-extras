@@ -7,7 +7,7 @@ import numpy as np
 from pynbody import units
 from pynbody.array import SimArray
 
-from pynbodyext.kernels.catalogue import _array, _bounds
+from pynbodyext.kernels.catalogue import bin_bounds, column_values
 from pynbodyext.util.arrays import scalar_in_units as _scalar
 
 __all__ = ["lensing_geometry", "lensing_map", "lensing_profile"]
@@ -173,7 +173,7 @@ def lensing_map(projection: Mapping[str, Any], sigma_crit: Any, *, background: A
     """
     if "density" not in projection or not units.has_unit(projection["density"]):
         raise ValueError("Supply a total mass deposition with physical density units.")
-    raw = _array(projection["density"], "density", _SIGMA, vector=False)
+    raw = column_values(projection["density"], "density", _SIGMA, vector=False)
     if raw.ndim != 2 or np.isinf(raw).any() or np.any(raw < 0):
         raise ValueError("Use a nonnegative two-dimensional projected mass density.")
     critical = _critical(sigma_crit)
@@ -255,8 +255,8 @@ def lensing_profile(
     >>> np.testing.assert_allclose(data["kappa"], 0.2)
     >>> np.testing.assert_allclose(data["tangential_shear"], 0, atol=1e-14)
     """
-    radii = _bounds(edges, "kpc")
-    mass = _array(annular_mass, "annular_mass", "Msol")
+    radii = bin_bounds(edges, "kpc")
+    mass = column_values(annular_mass, "annular_mass", "Msol")
     if radii[0] < 0 or len(mass) != len(radii) - 1 or not np.isfinite(mass).all() or np.any(mass < 0):
         raise ValueError("Supply nonnegative radii and one finite nonnegative mass per annulus.")
     core = (0.0 if radii[0] == 0 else np.nan) if inner_mass is None else _scalar(inner_mass, "Msol", "inner_mass")

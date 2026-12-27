@@ -20,6 +20,6 @@ This package exposes a curated namespace. Edit the defining modules listed in th
 
 ## Public names and checks
 
-Declare curated names in `__all__` and import them from their owners inside `TYPE_CHECKING` in [the public namespace](__init__.py). Keep implementation paths accurate. Review `signature_version` when physical meaning changes. Check [defining modules](../../tests/test_property_domains.py), [calculator identities](../../tests/test_measurement_owners.py) and [runtime annotations](../../tests/test_galaxy_runtime_hints.py).
+For a curated alias, import the name once under `TYPE_CHECKING` in [the public namespace](__init__.py). Routes supply `__all__` and both measurement index name columns. Add a localized topic row only for a new owner module. Keep implementation paths accurate. Review `signature_version` when physical meaning changes. Check [defining modules](../../tests/test_property_domains.py), [calculator identities](../../tests/test_measurement_owners.py) and [runtime annotations](../../tests/test_galaxy_runtime_hints.py).
 
 Exercise [empty selections](../../tests/test_properties.py), [rotation and units](../../tests/test_inertia.py) or [shell boundaries and flux signs](../../tests/test_radial_mass_flux.py) as appropriate. Refresh the [trusted replay routes](../../scripts/refresh_routes.py) after changing shipped signatures or imports. Follow the [disclosure protocol](../../docs/agent/docstrings.md) and [refresh the catalogue](../../scripts/refresh_disclosure.py) before release. Keep both measurement indexes in sync.

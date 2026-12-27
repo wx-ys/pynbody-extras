@@ -1,6 +1,6 @@
 # ADR-070 · 在求值及原生调用中保持科学计算身份
 
-[English](0070-audit-correctness.md) · [TASK-0030](../work/TASK-0030/zh-CN.md)
+[English](0070-audit-correctness.md) · TASK-0030
 
 提请维护者审查。保留现有分层和扩展归属。
 

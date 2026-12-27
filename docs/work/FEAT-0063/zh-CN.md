@@ -4,7 +4,7 @@
 
 ## 目标
 
-在 [FEAT-0062](../FEAT-0062/zh-CN.md) 基础上扩展测量，保持已有常值场请求的行为。见 [ADR-052](../../adr/0052-adaptive-and-spectral-observations.md)。
+在 [FEAT-0062](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0062/zh-CN.md) 基础上扩展测量，保持已有常值场请求的行为。见 [ADR-052](../../adr/0052-adaptive-and-spectral-observations.md)。
 
 ## 验收标准
 

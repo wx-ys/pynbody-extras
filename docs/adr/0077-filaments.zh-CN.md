@@ -1,6 +1,6 @@
 # ADR-077 · 空间丝状结构的定义与有向输运
 
-[English](0077-filaments.md) · [FEAT-0087](../work/FEAT-0087/zh-CN.md)
+[English](0077-filaments.md) · FEAT-0087
 
 2026-12-27 已在 PR #173 中实现。
 

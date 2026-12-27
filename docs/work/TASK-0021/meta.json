@@ -19,5 +19,6 @@
   "locales": [
     "en",
     "zh-CN"
-  ]
+  ],
+  "promoted": ["docs/adr/0063-scientific-lookups.md", "docs/adr/0063-scientific-lookups.zh-CN.md"]
 }

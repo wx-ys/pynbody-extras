@@ -20,7 +20,7 @@ Follow [ADR-033](../../adr/0033-bin-measurements-and-posts.md) and the [weighted
 
 ## Outcome
 
-[PR #109](https://github.com/wx-ys/pynbody-extras/pull/109) merged at `c1e2ccc`. [TASK-0014](../TASK-0014/en.md) tracks the four review findings.
+[PR #109](https://github.com/wx-ys/pynbody-extras/pull/109) merged at `c1e2ccc`. [TASK-0014](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/TASK-0014/en.md) tracks the four review findings.
 
 | Area | Implemented change | Contract retained |
 | --- | --- | --- |
@@ -40,7 +40,7 @@ The private CSR view had no callers. [Particle access](../../../pynbodyext/calcu
 
 ## Follow-up decisions
 
-[TASK-0014](../TASK-0014/en.md) resolved these four questions in PR #111. The observations below describe the earlier revision.
+[TASK-0014](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/TASK-0014/en.md) resolved these four questions in PR #111. The observations below describe the earlier revision.
 
 1. **Selection volume.** [Cuboid.volume](../../../pynbodyext/filters/filt.py) computes its own omitted corners. `Cuboid(-1).volume()` raises `TypeError` and `Cuboid(-1, -2, -3).volume()` returns −48 for a box of volume 48. Reuse the selector defaults and specify reversed bounds with and without a periodic box. Test physical units and selections crossing a boundary before changing reported volumes.
 2. **Legacy extension conflicts.** Registering `mass.mean` through `BinNDResult.derived` changes the description while execution still uses the statistic. Decide how to warn or reject collisions during registration without invalidating saved versions. The versioned decorator already rejects dotted names.

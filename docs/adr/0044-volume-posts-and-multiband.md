@@ -1,6 +1,6 @@
 # ADR-044 · Compose volume measurements and named image channels
 
-Original proposal / 原提案 · 2026-12-22 · [FEAT-0055](../work/FEAT-0055/en.md) · Implementation merged / 实现已合并 · [PR #97](https://github.com/wx-ys/pynbody-extras/pull/97)
+Original proposal / 原提案 · 2026-12-22 · FEAT-0055 · Implementation merged / 实现已合并 · [PR #97](https://github.com/wx-ys/pynbody-extras/pull/97)
 
 ## Context
 

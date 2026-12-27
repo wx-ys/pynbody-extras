@@ -160,9 +160,9 @@ def _particle_targets(
             raise ValueError("target_softening requires real lengths and a softening kernel.")
         options["target_softening"] = np.require(lengths, dtype=float, requirements=["C", "A"])
     if box_size is not None:
-        from pynbodyext.util.arrays import _box_length
+        from pynbodyext.util.arrays import box_length
 
-        options["box_size"] = _box_length(box_size)
+        options["box_size"] = box_length(box_size)
     if options and positions is None:
         raise ValueError("Supply explicit positions for particle target options.")
     return options
@@ -210,11 +210,11 @@ class Gravity:
 
     >>> import numpy as np
     >>> from pynbodyext.gravity import Gravity, KernelKind
-    >>> pos = np.array([[-1., 0., 0.], [1., 0., 0.]])
-    >>> mass, target = np.array([2., 2.]), np.zeros((1, 3))
+    >>> pos = np.array([[-1.0, 0.0, 0.0], [1.0, 0.0, 0.0]])
+    >>> mass, target = np.array([2.0, 2.0]), np.zeros((1, 3))
     >>> g = Gravity(pos, mass)
-    >>> np.testing.assert_allclose(g.direct_potentials(target), [-4.])
-    >>> np.testing.assert_allclose(g.direct_accelerations(target), 0.)
+    >>> np.testing.assert_allclose(g.direct_potentials(target), [-4.0])
+    >>> np.testing.assert_allclose(g.direct_accelerations(target), 0.0)
 
     Pass a common softening length or one per source.
 

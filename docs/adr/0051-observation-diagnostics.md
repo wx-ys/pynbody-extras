@@ -1,6 +1,6 @@
 # ADR-051 · Observation diagnostics and input selection
 
-Original proposal / 原提案 · [FEAT-0062](../work/FEAT-0062/en.md) · Implementation merged / 实现已合并 · [PR #104](https://github.com/wx-ys/pynbody-extras/pull/104)
+Original proposal / 原提案 · FEAT-0062 · Implementation merged / 实现已合并 · [PR #104](https://github.com/wx-ys/pynbody-extras/pull/104)
 
 Extend the existing versioned View with additive scalar modes. Leave historical requests, output names and fingerprints unchanged. For each batch, combine positive finite path weights with finite samples. Compute dispersion using centered values. Peak depth is the midpoint of the first maximal constant segment measured from the camera near plane. Refuse unsupported statistics on reconstructed fields. An exact scalar projection must be independent of the render.
 

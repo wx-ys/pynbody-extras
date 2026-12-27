@@ -1,6 +1,6 @@
 # ADR-040 · Ordered kernels, Voronoi generators and camera paths
 
-Original proposal / 原提案 · [FEAT-0051](../work/FEAT-0051/en.md) · Implementation merged / 实现已合并 · [PR #93](https://github.com/wx-ys/pynbody-extras/pull/93)
+Original proposal / 原提案 · FEAT-0051 · Implementation merged / 实现已合并 · [PR #93](https://github.com/wx-ys/pynbody-extras/pull/93)
 
 Extends [ADR-039](0039-cartesian-volume-rendering.md).
 

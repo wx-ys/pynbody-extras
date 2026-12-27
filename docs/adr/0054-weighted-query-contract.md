@@ -1,6 +1,6 @@
 # ADR-054 · Weighted measurements and query identity
 
-Original proposal / 原提案 · [FEAT-0065](../work/FEAT-0065/en.md) · Implementation merged / 实现已合并 · [PR #107](https://github.com/wx-ys/pynbody-extras/pull/107)
+Original proposal / 原提案 · FEAT-0065 · Implementation merged / 实现已合并 · [PR #107](https://github.com/wx-ys/pynbody-extras/pull/107)
 
 Use positive finite weight times the native measure (one observation, a cell-centred kernel contribution, or physical chord length). Exclude missing pairs and zero weights before normalized reductions. Reject negative input weights at public normalized queries, including pairs whose sum vanishes. Preserve signed sums and the historical scalar helpers. Reconstruction can cross zero inside a cell. Restrict its distribution to the positive interval. Minima and maxima take no explicit weight. Use population moments and undefined skewness for a point mass.
 

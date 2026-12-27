@@ -4,7 +4,7 @@
 
 ## 目标
 
-[FEAT-0052](../FEAT-0052/zh-CN.md) 的密度采样图出现 7.7% 的差异。分别检验单元积分、
+[FEAT-0052](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0052/zh-CN.md) 的密度采样图出现 7.7% 的差异。分别检验单元积分、
 探测器采样和视野边界的影响。利用星龄、初始质量和金属丰度合成恒星族亮度，计算光束
 通过前景尘埃后的直接星光。
 

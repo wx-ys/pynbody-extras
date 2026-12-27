@@ -4,7 +4,7 @@
 
 ## Scope
 
-Review the package after [TASK-0014](../TASK-0014/en.md). Compare the entry points for building a measurement, reading its result, analysing a study and displaying an observation. Preserve existing scientific definitions, public imports, signature identities, file formats, optional dependencies and the single evaluation engine.
+Review the package after [TASK-0014](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/TASK-0014/en.md). Compare the entry points for building a measurement, reading its result, analysing a study and displaying an observation. Preserve existing scientific definitions, public imports, signature identities, file formats, optional dependencies and the single evaluation engine.
 
 ## Acceptance
 

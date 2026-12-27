@@ -1,6 +1,6 @@
 # ADR-061 · Scientific source layout
 
-[简体中文](0061-scientific-source-layout.zh-CN.md) · [TASK-0019](../work/TASK-0019/en.md) · [PR #136](https://github.com/wx-ys/pynbody-extras/pull/136)
+[简体中文](0061-scientific-source-layout.zh-CN.md) · TASK-0019 · [PR #136](https://github.com/wx-ys/pynbody-extras/pull/136)
 
 > **Compatibility update.** [ADR-067](0067-framework-boundaries.md) and [ADR-068](0068-scientific-inputs.md) supersede the requirements below to keep legacy module aliases and readers. Use the [package map](../../pynbodyext/README.md) for current imports and extensions.
 

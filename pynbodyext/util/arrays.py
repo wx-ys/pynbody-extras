@@ -134,6 +134,24 @@ def has_negative_weight(weights: ArrayLike, *, selected: ArrayLike | None = None
     return bool(negative.any())
 
 
+def finite_number(value: float, name: str) -> float:
+    """Validate plain scalar coordinates without accepting arrays, booleans or durations."""
+    import math
+
+    import numpy as np
+
+    message = f"{name} must be a finite number"
+    if isinstance(value, (bool, np.timedelta64)) or not isinstance(value, (int, float, np.integer, np.floating)):
+        raise ValueError(message)
+    try:
+        number = float(value)
+    except OverflowError as exc:
+        raise ValueError(message) from exc
+    if not math.isfinite(number):
+        raise ValueError(message)
+    return number
+
+
 def scalar_in_units(value: Any, target: Any, name: str, **context: float) -> float:
     """Validate a finite scalar and convert an explicit unit to the target frame."""
     import numpy as np
@@ -301,7 +319,12 @@ def has_array(sim: Any, name: str) -> bool:
     return True
 
 
-def _id_array(values: ArrayLike, name: str) -> NDArray[Any]:
+def integer_ids(values: ArrayLike, name: str, *, unique: bool = False) -> NDArray[Any]:
+    """Validate an ID column without coercing mixed signed and unsigned integers.
+
+    Repetitions are legal for queries. Require uniqueness for physical cohorts
+    or when using IDs as keys. Array inputs can share memory with the source.
+    """
     import numpy as np
 
     message = f"{name} must be a one-dimensional array of integer IDs"
@@ -309,10 +332,13 @@ def _id_array(values: ArrayLike, name: str) -> NDArray[Any]:
         # NumPy infers float64 for e.g. [0, 2**63 + 1] and integers for [False, 2].
         if any(isinstance(v, (bool, np.timedelta64)) or not isinstance(v, (int, np.integer)) for v in values):
             raise ValueError(message)
-        return np.fromiter(map(int, values), dtype=object, count=len(values))
-    array = np.asarray(values)
-    if array.ndim != 1 or array.dtype.kind not in "iu" or np.ma.is_masked(values):
-        raise ValueError(message)
+        array = np.fromiter(map(int, values), dtype=object, count=len(values))
+    else:
+        array = np.asarray(values)
+        if array.ndim != 1 or array.dtype.kind not in "iu" or np.ma.is_masked(values):
+            raise ValueError(message)
+    if unique and len(set(array)) != len(array):
+        raise ValueError(f"{name} must contain unique IDs.")
     return array
 
 
@@ -348,8 +374,8 @@ def match_ids(reference: ArrayLike, query: ArrayLike) -> tuple[_IndexArray, _Ind
     """
     import numpy as np
 
-    ids = _id_array(reference, "reference")
-    requested = _id_array(query, "query")
+    ids = integer_ids(reference, "reference")
+    requested = integer_ids(query, "query")
     order = np.argsort(ids)
     if not order.size:
         return order, order.copy()
@@ -402,10 +428,11 @@ def increasing_edges(values: Any, name: str) -> np.ndarray:
     return edges
 
 
-def _box_length(box_size: Any) -> float:
+def box_length(box_size: Any) -> float:
+    """Require a finite positive scalar in the caller's coordinate units."""
     import numpy as np
 
     raw = np.asarray(box_size)
-    if raw.shape or raw.dtype.kind not in "iuf" or not 0 < raw < np.inf:
+    if np.ma.is_masked(box_size) or raw.shape or raw.dtype.kind not in "iuf" or not 0 < raw < np.inf:
         raise ValueError("box_size must be a finite positive length.")
     return float(raw)

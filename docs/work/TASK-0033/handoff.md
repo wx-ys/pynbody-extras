@@ -32,3 +32,9 @@
 - State: review in [PR #160](https://github.com/wx-ys/pynbody-extras/pull/160), implementation at `7adb476`.
 - Verification note: keep pytest temporary files outside the checkout. A nested metrics probe inherits the project root when the compiler's temporary directory is reused. The five observer tests passed with the normal system temporary directory. Both suite runs restarted with the corrected environment and unchanged tests.
 - Next: see the PR for final check results. Await maintainer review before merging.
+
+## 2026-12-28 — integration check
+
+- State: done
+- Done: Confirmed #160 in the first-parent history at `c6c8645`.
+- Next: Maintain docs/isophotes.md and its regression coverage.

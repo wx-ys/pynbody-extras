@@ -15,9 +15,13 @@ from pynbodyext.properties import (
     GravitationalTorque,
     IonizationEquilibrium,
     ParticleSample,
+    PhaseSpaceMixing,
     angular_momentum_budget,
+    first_infall,
+    orbit_environment,
     particle_trajectories,
     splashback_events,
+    trajectory_environment,
 )
 
 PARTICLE_ID = 2**63 + 3
@@ -38,6 +42,60 @@ def _two_samples(include_velocity):
         frames[snapshot] = query(sim.dm)
         assert (frames[snapshot]["velocity"] is not None) == include_velocity
     return frames
+
+
+@pytest.mark.parametrize(
+    "consume",
+    [
+        pytest.param(lambda t: t.recycling_events(2), id="recycling"),
+        pytest.param(lambda t: first_infall(t, 2, times_gyr={7: 1, 8: 2}), id="infall"),
+        pytest.param(lambda t: splashback_events(t, 2, times_gyr={7: 1, 8: 2}), id="passage"),
+        pytest.param(lambda t: trajectory_environment(t, {}), id="gas"),
+        pytest.param(lambda t: orbit_environment(t, {}, 2), id="orbit"),
+        pytest.param(PhaseSpaceMixing, id="mixing"),
+        pytest.param(lambda t: angular_momentum_budget(t, [0, 2]), id="budget"),
+    ],
+)
+def test_detached_histories_agree_on_query_axes_and_coverage(consume):
+    tracks = particle_trajectories(_two_samples(True))
+    # A numeric mask can select different rows under integer advanced indexing.
+    # A gap with present rows can silently enter a measured cohort.
+    for error, change in (
+        ("presence mask", dict(present=tracks.present.astype(int))),
+        ("presence mask", dict(present=np.ma.array(tracks.present, mask=[[False], [True]]))),
+        ("present", dict(reasons=("missing", None))),
+        ("snapshot", dict(snapshots=(8, 7))),
+        ("reference", dict(refs=(None,))),
+        ("ids", dict(ids=(float(PARTICLE_ID),))),
+        ("mass", dict(fields={"mass": tracks.fields["mass"][:1]})),
+        ("position", dict(position=np.ma.array(tracks.position, mask=True))),
+    ):
+        with pytest.raises(ValueError, match=error):
+            consume(replace(tracks, **change))
+
+
+def test_budget_samples_each_mapping_only_once():
+    class Observations(dict):
+        projections = 0
+
+        def items(self):
+            self.projections += 1
+            return super().items()
+
+    samples = Observations(_two_samples(True))
+    result = angular_momentum_budget(samples, [0, 2], ids=[PARTICLE_ID])
+    assert samples.projections == 1
+    np.testing.assert_array_equal(result.delta.in_units("Msol kpc km s^-1"), [[0, 0, 24]])
+
+
+def test_stacking_converts_single_precision_mass_in_double_precision():
+    frames = _two_samples(True)
+    frames[7]["fields"]["mass"] = SimArray([2.], "kg")
+    raw = SimArray(np.array([1e10], dtype=np.float32), "Msol")
+    frames[8]["fields"]["mass"] = raw
+    with np.errstate(over="raise"):
+        mass = particle_trajectories(frames).fields["mass"]
+    assert float(mass[1, 0]) == pytest.approx(1e10 * raw.units.ratio("kg"), rel=1e-15)
 
 
 @pytest.mark.parametrize("as_tracks", [True, False], ids=["trajectories", "sample-mapping"])

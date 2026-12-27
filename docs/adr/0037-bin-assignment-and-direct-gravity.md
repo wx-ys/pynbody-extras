@@ -1,6 +1,6 @@
 # ADR-037 · Bin membership and scheduling direct gravity at target points
 
-Original proposal / 原提案 · [FEAT-0048](../work/FEAT-0048/en.md) · Implementation merged / 实现已合并 · [PR #88](https://github.com/wx-ys/pynbody-extras/pull/88)
+Original proposal / 原提案 · FEAT-0048 · Implementation merged / 实现已合并 · [PR #88](https://github.com/wx-ys/pynbody-extras/pull/88)
 
 ## Decision
 
@@ -49,5 +49,5 @@ tolerance. Keep the existing bucketed estimator.
 Building a gravity tree can dominate short queries. Reusing one across
 mutable snapshots requires a reliable invalidation contract. Defer this
 until a workload justifies the additional state. OpenMP overhead and CPU
-contention can affect nearby calls. See the [measurements](../work/FEAT-0048/handoff.md)
+contention can affect nearby calls. See the [measurements](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0048/handoff.md)
 for threaded controls and limits.

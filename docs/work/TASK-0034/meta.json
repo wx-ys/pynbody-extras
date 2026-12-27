@@ -19,5 +19,6 @@
   "locales": [
     "en",
     "zh-CN"
-  ]
+  ],
+  "promoted": ["tests/test_particle_history_integration.py", "tests/test_angular_momentum_budget.py"]
 }

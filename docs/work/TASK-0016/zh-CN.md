@@ -18,7 +18,7 @@
 ## 验证
 
 先用失败测试明确合同，再检查生成结果可复现性、签名、示例、指南链接、Makefile 标准检查及全量测试。试点使用合成恒星盘。
-正式发现 API、MCP 服务、全包文档字符串迁移和模型基准另行处理。参见 [TASK-0012](../TASK-0012/zh-CN.md) 与 [TASK-0015](../TASK-0015/zh-CN.md)。
+正式发现 API、MCP 服务、全包文档字符串迁移和模型基准另行处理。参见 [TASK-0012](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/TASK-0012/zh-CN.md) 与 [TASK-0015](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/TASK-0015/zh-CN.md)。
 
 ## 结果
 

@@ -1,6 +1,6 @@
 # ADR-045 · Visualization and field storage
 
-Original proposal / 原提案 · [FEAT-0056](../work/FEAT-0056/en.md) · Implementation merged / 实现已合并 · [PR #98](https://github.com/wx-ys/pynbody-extras/pull/98)
+Original proposal / 原提案 · FEAT-0056 · Implementation merged / 实现已合并 · [PR #98](https://github.com/wx-ys/pynbody-extras/pull/98)
 
 ## Decision
 

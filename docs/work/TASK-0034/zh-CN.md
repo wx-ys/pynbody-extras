@@ -1,7 +1,7 @@
 # TASK-0034 · 验收暗晕、力矩与气体测量共享的粒子轨迹
 
-[English](en.md) · [暗晕测量](../FEAT-0086/zh-CN.md) ·
-[力矩预算](../FEAT-0085/zh-CN.md) · [气体热化学](../FEAT-0088/zh-CN.md)
+[English](en.md) · [暗晕测量](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0086/zh-CN.md) ·
+[力矩预算](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0085/zh-CN.md) · [气体热化学](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0088/zh-CN.md)
 
 ## 背景
 

@@ -2,7 +2,7 @@
 
 > **历史记录。** 本文记录旧版工具发现试验。现行 [ADR-069](../../adr/0069-flat-disclosure.zh-CN.md) 以扁平目录替代原来的行动和主题路由。用法见[随包指南](../../agent/disclosure.zh-CN.md)。
 
-[English](en.md) · [披露框架](../FEAT-0074/zh-CN.md) · [文档规范](../../agent/docstrings.zh-CN.md)
+[English](en.md) · [披露框架](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0074/zh-CN.md) · [文档规范](../../agent/docstrings.zh-CN.md)
 
 ## 目标
 

@@ -1,6 +1,6 @@
 # ADR-064 · 配方快照和数值输入归属
 
-[English](0064-recipe-snapshots.md) · [TASK-0022](../work/TASK-0022/zh-CN.md)
+[English](0064-recipe-snapshots.md) · TASK-0022
 
 ## 决策
 

@@ -1,6 +1,6 @@
 # ADR-071 · 在图像层拟合径向等光度线
 
-[English](0071-native-isophotes.md) · [FEAT-0080](../work/FEAT-0080/zh-CN.md) · [使用指南](../isophotes.zh-CN.md)
+[English](0071-native-isophotes.md) · FEAT-0080 · [使用指南](../isophotes.zh-CN.md)
 
 提请人工审查。沿用[图像归属](0056-simulation-imaging-and-figures.zh-CN.md)及
 [原生数组生命周期](0038-native-array-ownership.md)约定。
@@ -49,7 +49,7 @@ wᵀ − wᵀ D (L D)⁻¹ L。对小型线性方程组选主元求解，随后�
 
 ## 版本 4 的执行策略
 
-[TASK-0033](../work/TASK-0033/zh-CN.md) 保留模型和停止条件。仅当采样角度不变、
+TASK-0033 保留模型和停止条件。仅当采样角度不变、
 所有样本都保留时复用矩阵分解。到剔除离群点、重试梯度或检验收敛时再按需计算
 残差与离散度。用原有的归一化像素中心判据核对解析求得的孔径边界，
 按探测器上的顺序累加有限像素值。

@@ -4,7 +4,7 @@
 
 ## Goal
 
-Extend [FEAT-0050](../FEAT-0050/en.md) using its Camera, TransferFunction,
+Extend [FEAT-0050](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0050/en.md) using its Camera, TransferFunction,
 ImageData and RenderResult. Keep the extension optional and support direct
 piecewise constant fields on AREPO generators as well as Cartesian deposits.
 

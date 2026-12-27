@@ -61,3 +61,9 @@
 - Verification: 104 orbit and 11 package guide tests passed. The installed native 3.14.7 build passed 104 orbit tests. Its source-only counterpart passed 83 and skipped the 21 native-only cases. Installation probes, standalone gravity, metadata, lock, lint, typing, disclosure and documentation checks passed. The five automatic PR jobs on f3fc95a passed.
 - Full suite: one intermediate run overlapped catalogue changes and flagged a stale catalogue. After regeneration the isolated catalogue check and a clean full run passed. With the epicyclic tests and optional table support the final 3.11.15 run passed 8,299 tests with 13 existing warnings and no skips.
 - Next: obtain human review of ADR-073, including the optional native evaluator, before merging #164.
+
+## 2026-12-28 — integration check
+
+- State: done
+- Done: Confirmed #164 in the first-parent history at `8eea79f`.
+- Next: Maintain docs/orbits.md and its regression coverage.

@@ -1,6 +1,6 @@
 # ADR-055 · Interactive observations
 
-Original proposal / 原提案 · [FEAT-0066](../work/FEAT-0066/en.md) · Implementation merged / 实现已合并 · [PR #115](https://github.com/wx-ys/pynbody-extras/pull/115)
+Original proposal / 原提案 · FEAT-0066 · Implementation merged / 实现已合并 · [PR #115](https://github.com/wx-ys/pynbody-extras/pull/115)
 
 Keep a single observation path. Bind vector declarations to the immutable View, retaining the old encoding when absent. Apply the camera basis before sample statistics. Use per-ray directions for radial lenses. Reject unsupported reconstructions. Preserve the scientific weighting and finite support rules of ADR-054. Share geometric neighbourhoods for compatible SPH requests within a slab while retaining field-specific missingness. Keep the existing upstream sampler separate.
 

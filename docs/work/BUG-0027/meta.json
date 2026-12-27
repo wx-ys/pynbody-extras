@@ -17,5 +17,6 @@
   "locales": [
     "en",
     "zh-CN"
-  ]
+  ],
+  "promoted": ["tests/test_docs_work_items.py", "scripts/work_items.py"]
 }

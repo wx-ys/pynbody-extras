@@ -18,5 +18,6 @@
   "locales": [
     "en",
     "zh-CN"
-  ]
+  ],
+  "promoted": ["docs/adr/0067-framework-boundaries.md", "docs/adr/0067-framework-boundaries.zh-CN.md", "pynbodyext/calculate/bins/AGENTS.md", "pynbodyext/calculate/bins/AGENTS.zh-CN.md"]
 }

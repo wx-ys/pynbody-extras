@@ -1,6 +1,6 @@
 # BUG-0027 · Retry temporary Windows locks when publishing the work index
 
-[简体中文](zh-CN.md) · [Integration](../TASK-0034/en.md)
+[简体中文](zh-CN.md) · [Integration](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/TASK-0034/en.md)
 
 ## Reproduction
 

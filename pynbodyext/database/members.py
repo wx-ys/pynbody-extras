@@ -15,8 +15,7 @@ from pynbodyext.orm.models import DataObject
 
 from .member_models import SelectionOrigin
 from .member_storage import metadata_json, prepare_observations, publish_origins, read_context
-from .objects import Input
-from .result_queries import _Matches
+from .objects import Input, Matches
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator, Sequence
@@ -117,9 +116,7 @@ class Member(Input):
     @property
     def used_by(self) -> Any:
         """Find saved outputs that used any of this member's origins across confirmed versions."""
-        from .result_queries import used_by
-
-        return used_by(self)
+        return self._database.results._used_by(self)
 
     def load(self, *, frame: str = "snapshot", location_id: int | None = None) -> Any:
         """Load original particle coordinates or replay this origin's observed frame."""
@@ -140,6 +137,14 @@ class Member(Input):
         return f"<member of {self.count} particles with {len(self.origins)} origin(s)>"
 
 
+def producer_source(source: Any) -> tuple[tuple[str, ...], str | None] | None:
+    """Capture the caller's scientific source, including a uniquely pinned origin."""
+    if not isinstance(source, Input):
+        return None
+    parent_id = source.origin.id if isinstance(source, Member) and len(source.origins) == 1 else None
+    return source.object_locator, parent_id
+
+
 def member_from_origins(db: Database, rows: Iterable[SelectionOrigin], *, key: str | None = None) -> Member:
     """Construct a handle for rows already selected from one metadata snapshot."""
     origins = tuple(rows)
@@ -153,11 +158,8 @@ def member_from_origins(db: Database, rows: Iterable[SelectionOrigin], *, key: s
     return Member(db, origins, key)
 
 
-class MemberMatches(_Matches[Member]):
+class MemberMatches(Matches[Member]):
     """An immutable list with one entry per matching origin."""
-
-    def __init__(self, members: Iterable[Member]) -> None:
-        super().__init__(members)
 
     def one(self) -> Member:
         """Require exactly one matching origin and return the corresponding member."""

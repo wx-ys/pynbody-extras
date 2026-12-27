@@ -25,6 +25,7 @@ from pynbodyext.calculate.result.signature import CalculatorSignature  # noqa: T
 from pynbodyext.calculate.store.base import RecordRef  # noqa: TC001 - runtime receipt annotation
 from pynbodyext.calculate.store.codec import ValueCodec
 from pynbodyext.calculate.store.identity import sim_identity_key
+from pynbodyext.util.arrays import finite_number
 
 from .definition import (
     ObjectRef,
@@ -284,7 +285,7 @@ class StudyTable:
 
     >>> from pynbodyext import StudyTable
     >>> table = StudyTable.load(path)
-    >>> obj, = table.objects
+    >>> (obj,) = table.objects
     >>> assert table.cell(obj, "mass").status == "not_run"
     """
 
@@ -378,7 +379,7 @@ class StudyTable:
         if left is None or right is None:
             raise ValueError("redshift alignment requires two Study tables with timelines")
         if max_delta_z is not None:
-            max_delta_z = _finite_number(max_delta_z, "max_delta_z")
+            max_delta_z = finite_number(max_delta_z, "max_delta_z")
             if max_delta_z < 0:
                 raise ValueError("max_delta_z must be nonnegative")
         tolerance = None if max_delta_z is None else Fraction(str(max_delta_z))
@@ -609,14 +610,10 @@ class TimelineView(Timeline):
     def cell(self, key: tuple[int, int], label: str) -> StudyCell:
         """Inspect a measurement or the reason a recorded node has no measurement."""
         validate_key(key)
-        if label not in self._table._definition._labels:
-            raise KeyError(label)
+        shown = self._shown_for_label(label)
         for i, (snap, number, reason) in enumerate(self.points):
             if (snap, number) == key:
-                input_key = self._displayed().get(i)
-                if input_key is None:
-                    return StudyCell("missing", reason=reason or "filtered_out")
-                return self._table._cells[input_key, label]
+                return self._observation(shown.get(i), label, reason)
         raise KeyError(key)
 
     def column(self, label: str, *, units: str | None = None) -> np.ma.MaskedArray:
@@ -627,30 +624,27 @@ class TimelineView(Timeline):
         result.units = getattr(values, "units", None)
         return result
 
-    def _cells_for_label(self, label: str) -> dict[tuple[int, int], StudyCell]:
-        """Project a whole column of observations with one pass over the axis."""
-        if label not in self._table._definition._labels:
-            raise KeyError(label)
-        shown = self._displayed()
+    def cells_for_label(self, label: str) -> dict[tuple[int, int], StudyCell]:
+        """Return cells keyed by (snapshot, subhalo) in recorded branch order.
+
+        The mapping is independent of the table. Filtered and unavailable points
+        retain their missing reasons. Only observed points can carry a receipt.
+        """
+        shown = self._shown_for_label(label)
         return {
-            (snap, number): self._table._cells[shown[i], label]
-            if i in shown
-            else StudyCell("missing", reason=reason or "filtered_out")
+            (snap, number): self._observation(shown.get(i), label, reason)
             for i, (snap, number, reason) in enumerate(self.points)
         }
 
+    def _shown_for_label(self, label: str) -> dict[int, str]:
+        if label not in self._table._definition._labels:
+            raise KeyError(label)
+        return self._displayed()
 
-def _finite_number(value: float, name: str) -> float:
-    message = f"{name} must be a finite number"
-    if isinstance(value, (bool, np.timedelta64)) or not isinstance(value, (int, float, np.integer, np.floating)):
-        raise ValueError(message)
-    try:
-        number = float(value)
-    except OverflowError as exc:
-        raise ValueError(message) from exc
-    if not math.isfinite(number):
-        raise ValueError(message)
-    return number
+    def _observation(self, key: str | None, label: str, reason: str | None) -> StudyCell:
+        if key is None:
+            return StudyCell("missing", reason=reason or "filtered_out")
+        return self._table._cells[key, label]
 
 
 def _delta_z(left: float, right: float) -> Fraction:
@@ -664,7 +658,7 @@ def _redshifts(axis: Timeline, mapping: Mapping[int, float]) -> list[float]:
         name = f"redshift for snapshot {snap}"
         if snap not in mapping:
             raise ValueError(f"missing {name}")
-        z = _finite_number(mapping[snap], name)
+        z = finite_number(mapping[snap], name)
         if z <= -1:
             raise ValueError(f"{name} must be greater than -1")
         values.append(z)
@@ -697,8 +691,8 @@ class RedshiftAlignment:
 
     def cells(self, label: str, other_label: str | None = None) -> tuple[tuple[StudyCell, StudyCell], ...]:
         """Pair cells with their original statuses and receipts, using label on both sides by default."""
-        a = self.left._cells_for_label(label)
-        b = self.right._cells_for_label(label if other_label is None else other_label)
+        a = self.left.cells_for_label(label)
+        b = self.right.cells_for_label(label if other_label is None else other_label)
         return tuple(
             (a[m.left], b[m.right] if m.matched else StudyCell("missing", reason="outside_tolerance"))
             for m in self.matches

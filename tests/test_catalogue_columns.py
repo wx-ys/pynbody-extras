@@ -16,6 +16,7 @@ from pynbodyext.properties import (
     mass_function,
     match_controls,
     neighbour_environment,
+    periodic_correlation,
     star_forming_sequence,
     stratified_sample,
 )
@@ -40,17 +41,17 @@ def test_catalogue_measurements_do_not_import_each_other_for_column_handling():
 
 
 def test_catalogue_cut_converts_before_comparison_and_rejects_missing_or_unitless_targets():
-    from pynbodyext.kernels.catalogue import _column_number
+    from pynbodyext.kernels.catalogue import cut_in_column
 
     mass = SimArray([1.0], "kg")
     cut = SimArray(np.float32(1e10), "Msol")
     with np.errstate(over="raise"):
-        assert _column_number(cut, mass, "mass") == pytest.approx(1e10 * pynbody.units.Msol.ratio("kg"))
+        assert cut_in_column(cut, mass, "mass") == pytest.approx(1e10 * pynbody.units.Msol.ratio("kg"))
     for invalid in (np.ma.masked, np.inf, [2.0], True, "1 kpc"):
         with pytest.raises(ValueError):
-            _column_number(invalid, mass, "mass")
+            cut_in_column(invalid, mass, "mass")
     with pytest.raises(ValueError, match="unitless"):
-        _column_number(cut, np.ones(1), "mass")
+        cut_in_column(cut, np.ones(1), "mass")
 
 
 def test_conditional_percentiles_count_each_population_once():
@@ -59,6 +60,51 @@ def test_conditional_percentiles_count_each_population_once():
         np.testing.assert_array_equal(sample.population, [1, 2])
         np.testing.assert_array_equal(sample.counts, [1, 1])
         assert count.call_count == 1
+
+
+@pytest.mark.parametrize("mask_values,mask_edges", [(True, False), (False, True), (True, True)])
+def test_strata_and_conditionals_share_masked_physical_bounds(mask_values, mask_edges):
+    sim = pynbody.new(3)
+    sim.properties.update(a=0.25, h=0.5)
+    sim["pos"].units = "kpc a h^-1"
+    sim["x"][:] = [1, 2, 3]
+    x = sim["x"]
+    if mask_values:
+        x = np.ma.array(x, mask=[True, False, False])
+    edges = SimArray([0.0, 1.0, 2.0], "kpc")
+    if mask_edges:
+        edges = np.ma.array(edges, mask=False)
+    strata = stratified_sample(x, edges, per_bin=3)
+    stats = conditional_percentiles(x, [1, 2, 3], edges)
+    expected = [0 if mask_values else 1, 2]
+    np.testing.assert_array_equal(strata.population, expected)
+    np.testing.assert_array_equal(stats.population, expected)
+    np.testing.assert_array_equal(stats.edges, [0, 2, 4])
+    assert stats.edges.units == sim["x"].units
+    np.testing.assert_allclose(stats.edges.in_units("kpc"), edges)
+
+
+def test_masked_periodic_catalogue_keeps_distances_and_edges_convertible():
+    sim = pynbody.new(dm=2)
+    sim.properties.update(a=0.25, h=0.5)
+    sim["pos"].units = "kpc a h^-1"
+    sim["x"][:] = [1, 9]
+    positions = np.ma.array(sim["pos"], mask=False)
+    edges = SimArray([0., 500., 1500.], "pc")
+    result = periodic_correlation(positions, edges, boxsize="5 kpc")
+    np.testing.assert_array_equal(result.count, [0, 1])
+    np.testing.assert_allclose(result.edges.in_units("pc"), edges)
+    env = neighbour_environment(positions, [1., 2.], boxsize="5 kpc", radius="1.5 kpc", orders=[1])
+    np.testing.assert_allclose(env.distances[1].in_units("pc"), [1000., 1000.])
+
+
+def test_masked_column_retains_physical_scale_and_mass_dimension():
+    mass = np.ma.array(SimArray([1000., 2000., 8000.], "g"), mask=[False, False, True])
+    (pair,) = match_controls({"mass": mass}, [0], [1, 2], scales={"mass": "1 kg"})
+    assert pair.control == 1 and pair.distance == pytest.approx(1)
+    invalid = np.ma.array(SimArray([1., 2.], "km"), mask=False)
+    with pytest.raises(ValueError, match="mass"):
+        neighbour_environment(np.zeros((2, 3)), invalid, boxsize=10, radius=1, orders=[1])
 
 
 def test_weighted_mass_function_counts_each_population_once():

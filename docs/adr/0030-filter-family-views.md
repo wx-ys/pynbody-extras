@@ -1,6 +1,6 @@
 # ADR-030 · Family fields in filtered measurements / 筛选后的粒子族字段
 
-2026-12-13 · Accepted by the maintainer / 用户已确认 · [BUG-0019](../work/BUG-0019/en.md)
+2026-12-13 · Accepted by the maintainer / 用户已确认 · BUG-0019
 
 A boolean mask records membership but cannot tell pynbody which family's
 stored fields to read. For gas, an ordinary indexed view can derive a

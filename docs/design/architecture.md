@@ -107,6 +107,13 @@ stored signatures and labels. A live label uses the calculator class directly.
 A saved recipe can still display its explicit arguments when its class is unavailable.
 See [result boundary tests](../../tests/test_result_boundaries.py).
 
+[ADR-079](../adr/0079-local-contracts.md) assigns collection construction to Database.
+Members and results share ordered matches. Persistence consumes the captured producer address.
+Run `python tests/import_graph.py --private-base origin/main` to compare private names and modules
+across packages in changed files. The guard covers local imports and module aliases, grandfathering
+existing edges and named internal contracts. Check dynamic calls and instance attributes against
+[locator results](../agent/locate.md) and integration tests.
+
 ## Find the implementation and its tests
 
 Package paths start under `pynbodyext/`. Build, native and script paths start
@@ -179,7 +186,7 @@ only. See [ADR-069](../adr/0069-flat-disclosure.md).
 - The library offers notebooks, matplotlib and optional SQL storage. Read-only mode, database UUIDs and input ownership constrain access. Recipe reconstruction and custom loaders require trusted project code. Keep credentials and machine-specific paths out of recipes.
 - Direct SQLAlchemy imports belong in `sql`, `orm` and `database`. The `postgres` extra provides psycopg 3. pandas and PowerBin load on demand. [Database](../../pynbodyext/database/README.md) coordinates `manual`, `auto` and `refresh`. Keep the exact receipt and original error for explicit recovery. Failed loads stay out of the cache.
 - Use Run for invocation history, summaries for value metadata, [diagnostics](../../pynbodyext/calculate/diagnostics/) for execution traces and timing, and logs for local output.
-- Give each worktree a distinct scope. Sequence edits to shared files and coordinate signatures, schemas and public exports. Work item IDs are allocated per checkout. Check the target branch for collisions before integrating, then regenerate the index from metadata.
+- Give each worktree one scope. Reserve IDs through the [work process](../README.md). Edit local declarations first. Regenerate routes, inventories and indexes from the combined source at integration.
 - `PYNBODYEXT_OPENMP` and `LIBOMP_PREFIX` control native builds. `OMP_NUM_THREADS`, `MPLBACKEND` and `PYTHONUTF8` configure test runs. Use `uv.lock` for reproducibility.
 - Run focused tests, then `make check`. Run `make test-all` for data paths, native code or public behavior and `make cpp-test` for native gravity. Use [benchmarks](../../benchmarks/README.md) for performance trends and tests for query counts and numerical equivalence.
 

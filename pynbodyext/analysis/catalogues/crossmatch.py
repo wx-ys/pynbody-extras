@@ -6,8 +6,8 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import ArrayLike
 
-from pynbodyext.kernels.catalogue import _identities
-from pynbodyext.util.arrays import _id_array, match_ids
+from pynbodyext.kernels.catalogue import catalogue_ids
+from pynbodyext.util.arrays import integer_ids, match_ids
 
 __all__ = ["CatalogueMatches", "CataloguePair", "crossmatch_catalogues", "external_matches"]
 
@@ -181,7 +181,7 @@ def external_matches(
     if not all(isinstance(label, str) and label.strip() for label in (source, version)):
         raise ValueError("Provide a nonempty source and version.")
     a, b = tuple(left_ids), tuple(right_ids)
-    left, right = set(_identities(a, len(a))), set(_identities(b, len(b)))
+    left, right = set(catalogue_ids(a, len(a))), set(catalogue_ids(b, len(b)))
     links: dict[tuple[Hashable, Hashable], CataloguePair] = {}
     for i, j in pairs:
         if i not in left or j not in right:
@@ -196,10 +196,10 @@ def external_matches(
 
 
 def _members(catalogue: Mapping[Hashable, ArrayLike]) -> tuple[tuple[Hashable, ...], np.ndarray, np.ndarray]:
-    keys = _identities(catalogue, len(catalogue))
+    keys = catalogue_ids(catalogue, len(catalogue))
     chunks = []
     for key in keys:
-        values = _id_array(catalogue[key], "particle IDs")
+        values = integer_ids(catalogue[key], "particle IDs")
         if values.size and (int(values.min()) < 0 or int(values.max()) > 2**64 - 1):
             raise ValueError("Expected particle IDs in the unsigned 64-bit range.")
         chunks.append(values.astype(np.uint64, copy=False))

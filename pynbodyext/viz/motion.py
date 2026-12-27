@@ -12,7 +12,7 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.imaging.volume._time import _explicit, _gyr
-from pynbodyext.util.arrays import _id_array, array_unit_source, scalar_in_units
+from pynbodyext.util.arrays import array_unit_source, integer_ids, scalar_in_units
 from pynbodyext.util.camera import _coordinates
 
 __all__ = ["ParticleMotion"]
@@ -43,7 +43,7 @@ def _read(source: Any, id_field: str, fields: dict[str, str], hermite: bool) -> 
 
     sample = isinstance(source, Mapping) and "position" in source and "ids" in source
     present: Any = slice(None)
-    ids = _id_array(source["ids" if sample else id_field], id_field)
+    ids = integer_ids(source["ids" if sample else id_field], id_field)
     n = len(ids)
     if sample:
         if source["id_field"] != id_field:

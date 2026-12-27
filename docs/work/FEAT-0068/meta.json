@@ -15,5 +15,6 @@
   "locales": [
     "en",
     "zh-CN"
-  ]
+  ],
+  "promoted": ["docs/adr/0056-simulation-imaging-and-figures.md", "docs/adr/0056-simulation-imaging-and-figures.zh-CN.md", "pynbodyext/imaging/README.md", "pynbodyext/imaging/README.zh-CN.md"]
 }

@@ -21,8 +21,8 @@ sampling choices and native bindings unchanged.
 
 Check the paired proposal, local links, work item metadata and index.
 The numerical and performance checks in the proposal belong to future
-implementation reviews. Existing [weighted queries](../FEAT-0065/en.md)
-and [extreme support](../BUG-0023/en.md) constrain both phases.
+implementation reviews. Existing [weighted queries](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0065/en.md)
+and [extreme support](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/BUG-0023/en.md) constrain both phases.
 
 ## Outcome
 

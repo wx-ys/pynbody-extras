@@ -15,5 +15,6 @@
   "locales": [
     "en",
     "zh-CN"
-  ]
+  ],
+  "promoted": ["docs/adr/0048-conservative-mesh-interpolation.md", "pynbodyext/viz/README.md", "pynbodyext/viz/README.zh-CN.md"]
 }

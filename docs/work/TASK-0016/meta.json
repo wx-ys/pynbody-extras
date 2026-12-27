@@ -18,5 +18,6 @@
   "locales": [
     "en",
     "zh-CN"
-  ]
+  ],
+  "promoted": ["docs/adr/0069-flat-disclosure.md", "docs/adr/0069-flat-disclosure.zh-CN.md", "docs/agent/disclosure.md", "docs/agent/disclosure.zh-CN.md"]
 }

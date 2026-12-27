@@ -15,5 +15,6 @@
   "locales": [
     "en",
     "zh-CN"
-  ]
+  ],
+  "promoted": ["docs/adr/0076-halo-boundaries.md", "docs/adr/0076-halo-boundaries.zh-CN.md", "docs/splashback.md", "docs/splashback.zh-CN.md"]
 }

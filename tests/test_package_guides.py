@@ -103,3 +103,51 @@ def test_python_modules_introduce_their_role():
             if not ast.get_docstring(ast.parse(path.read_bytes(), filename=str(path))):
                 missing.append(path.relative_to(ROOT).as_posix())
     assert not missing, sorted(missing)
+
+
+def test_current_guide_sections_survive_heading_changes():
+    """Follow internal fragments as well as files, without treating fenced samples as headings."""
+    from functools import cache
+    from urllib.parse import unquote
+
+    from scripts.disclosure_guides import markdown_lines
+
+    @cache
+    def anchors(path):
+        body = path.read_text(encoding="utf-8")
+        names = set(re.findall(r'<a\s+(?:id|name)="([^"]+)"', body))
+        for line, outside in markdown_lines(body.splitlines()):
+            if outside and (heading := re.match(r"^#+ (.*)", line)):
+                label = re.sub(r"[^\w -]", "", heading[1].casefold()).replace(" ", "-")
+                unique, index = label, 0
+                while unique in names:
+                    index += 1
+                    unique = f"{label}-{index}"
+                names.add(unique)
+        return names
+
+    broken = []
+    for area in (
+        ROOT,
+        PACKAGE,
+        ROOT / "docs",
+        ROOT / "tests",
+        ROOT / "scripts",
+        ROOT / "benchmarks",
+        ROOT / "cpp",
+        ROOT / "examples",
+    ):
+        for path in area.glob("*.md" if area == ROOT else "**/*.md"):
+            if path.is_relative_to(ROOT / "docs/work") or path.is_relative_to(ROOT / "docs/history"):
+                continue
+            for line, outside in markdown_lines(path.read_text(encoding="utf-8").splitlines()):
+                if not outside:
+                    continue
+                for link in re.findall(r"\]\(([^)\s]*#[^)\s]+)\)", re.sub(r"`[^`]*`", "", line)):
+                    if "://" in link:
+                        continue
+                    filename, _, fragment = unquote(link).partition("#")
+                    target = (path.parent / filename).resolve() if filename else path
+                    if target.suffix == ".md" and (not target.is_file() or fragment not in anchors(target)):
+                        broken.append((path.relative_to(ROOT).as_posix(), link))
+    assert not broken, broken

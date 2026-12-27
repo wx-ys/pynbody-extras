@@ -2,7 +2,7 @@
 
 > **Historical trial.** [ADR-069](../../adr/0069-flat-disclosure.md) replaced the action and domain routes described in this series with a flat catalogue. See the [current reader guide](../../agent/disclosure.md).
 
-[简体中文](zh-CN.md) · [Audit](../TASK-0016/en.md)
+[简体中文](zh-CN.md) · [Audit](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/TASK-0016/en.md)
 
 ## Context and goal
 

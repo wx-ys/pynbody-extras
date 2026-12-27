@@ -32,7 +32,7 @@ from pynbodyext.extensions.properties._thermochemistry import (
     read_value,
     species_units,
 )
-from pynbodyext.kernels.abundance import _ATOMIC_MASSES
+from pynbodyext.kernels.abundance import ATOMIC_MASSES
 from pynbodyext.kernels.ionization import HYDROGEN, SPECIAL, ion_stage
 from pynbodyext.kernels.thermochemistry import PC_CM, UV_BACKGROUNDS, molecular_column, molecular_density
 from pynbodyext.products.ionization import _inline_grid, _validate
@@ -131,7 +131,7 @@ def _check_table_inputs(p: Any) -> None:
         raise ValueError("Supply gas-phase mass fractions and atomic masses only for selected elements.")
     for element, src in p.elements.items():
         _check_fraction_source(src)
-        mass = p.atomic_masses.get(element, _ATOMIC_MASSES.get(element))
+        mass = p.atomic_masses.get(element, ATOMIC_MASSES.get(element))
         if mass is None or scalar_in_units(mass, None, "atomic mass in u") <= 0:
             raise ValueError(f"Supply a positive atomic mass in u for {element}.")
 

@@ -4,7 +4,7 @@
 
 ## Goal
 
-Use the [existing rendering model](../FEAT-0051/en.md) for direct native
+Use the [existing rendering model](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0051/en.md) for direct native
 cell crossings, linear fields, multiple snapshots and attenuated stellar light.
 
 ## Acceptance criteria

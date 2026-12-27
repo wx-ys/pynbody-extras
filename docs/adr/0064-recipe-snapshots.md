@@ -1,6 +1,6 @@
 # ADR-064 · Ownership of recipe snapshots and numerical inputs
 
-[简体中文](0064-recipe-snapshots.zh-CN.md) · [TASK-0022](../work/TASK-0022/en.md)
+[简体中文](0064-recipe-snapshots.zh-CN.md) · TASK-0022
 
 ## Decision
 

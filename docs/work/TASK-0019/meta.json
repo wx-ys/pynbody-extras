@@ -21,5 +21,6 @@
   "locales": [
     "en",
     "zh-CN"
-  ]
+  ],
+  "promoted": ["docs/adr/0067-framework-boundaries.md", "docs/adr/0067-framework-boundaries.zh-CN.md", "docs/adr/0061-scientific-source-layout.md", "docs/adr/0061-scientific-source-layout.zh-CN.md"]
 }

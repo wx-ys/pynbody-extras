@@ -18,7 +18,7 @@ from pynbodyext.extensions.properties._gas_composition import (
     _physical_field,
     _specific_rate,
 )
-from pynbodyext.kernels.abundance import _ATOMIC_MASSES
+from pynbodyext.kernels.abundance import ATOMIC_MASSES
 from pynbodyext.kernels.ionization import HYDROGEN, SPECIAL, ion_stage
 from pynbodyext.kernels.thermochemistry import attenuate, background_rate, hydrogen_balance, ideal_temperature
 from pynbodyext.products.ionization import interpolate_ionization
@@ -222,7 +222,7 @@ def equilibrium_output(gas: SimSnap, p: Any, rho: np.ndarray, x: np.ndarray, nh:
         densities["ne"] = nh * xe
         data["ne"] = SimArray(densities["ne"], "cm^-3")
         data["electron_abundance"] = SimArray(xe, "1")
-    atomic_masses = _ATOMIC_MASSES | p.atomic_masses
+    atomic_masses = ATOMIC_MASSES | p.atomic_masses
     basis = "volume" if p.table is None else p.table["rate_basis"]
     for name, fraction in channels.items():
         if name in ("cooling", "heating"):

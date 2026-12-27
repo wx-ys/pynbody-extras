@@ -19,5 +19,6 @@
   "locales": [
     "en",
     "zh-CN"
-  ]
+  ],
+  "promoted": ["docs/particle_rendering.md", "docs/particle_rendering.zh-CN.md", "docs/particle_scaling.md", "docs/particle_scaling.zh-CN.md"]
 }

@@ -15,7 +15,7 @@ from pynbodyext.analysis.torque import TORQUE, _errors
 from pynbodyext.calculate.store.measurements import Measurement
 from pynbodyext.kernels._orbit_units import ACCELERATION, GRAVITY, SPEED, physical, vectors
 from pynbodyext.kernels.neighbourhood import minimum_image
-from pynbodyext.util.arrays import _box_length, _id_array, scalar_in_units
+from pynbodyext.util.arrays import box_length, integer_ids, scalar_in_units
 from pynbodyext.util.camera import _unit_vector
 
 _Source = np.ndarray | PotentialModel
@@ -116,14 +116,14 @@ def _target_ids(sim: SimSnap, rows: np.ndarray, field: str) -> np.ndarray:
     if not len(rows):
         return np.empty(0, dtype=np.int64)
     if field in sim.keys() or field in sim.loadable_keys():
-        return _id_array(sim[field], field)[rows]
+        return integer_ids(sim[field], field)[rows]
     selected = sim[rows]
     parts = []
     for family in selected.families():
         view = selected[family]
         if field not in view.keys() and field not in view.loadable_keys():
             raise ValueError(f"Target family {family.name} is missing ID field {field!r}.")
-        parts.append((view.get_index_list(selected), _id_array(view[field], field)))
+        parts.append((view.get_index_list(selected), integer_ids(view[field], field)))
     dtype = np.result_type(*(part.dtype for _, part in parts))
     if dtype.kind not in "iu":
         if any(np.any(part < 0) for _, part in parts):
@@ -233,7 +233,7 @@ class Selection:
             return None, True
         if smooth:
             raise ValueError("Unwrap before fitting and evaluating smooth fields. Omit box_size.")
-        period = _box_length(scalar_in_units(self.options.box_size, "kpc", "box_size", **ctx))
+        period = box_length(scalar_in_units(self.options.box_size, "kpc", "box_size", **ctx))
         self.levers = minimum_image(self.levers, period)
         compact = not len(used) or bool(np.all(np.ptp(self.levers[used], axis=0) < period / 2))
         if not compact and self.options.method == "tree":

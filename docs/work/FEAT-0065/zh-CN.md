@@ -4,7 +4,7 @@
 
 ## 目标
 
-按 P6 至 P9 解决 [FEAT-0064](../FEAT-0064/zh-CN.md) 合并后的复核问题。见 [ADR-054](../../adr/0054-weighted-query-contract.md)。此前 SPH 均值与弥散的支撑范围不同，含点号的字面字段在回读时还可能覆盖变换结果。
+按 P6 至 P9 解决 [FEAT-0064](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0064/zh-CN.md) 合并后的复核问题。见 [ADR-054](../../adr/0054-weighted-query-contract.md)。此前 SPH 均值与弥散的支撑范围不同，含点号的字面字段在回读时还可能覆盖变换结果。
 
 ## 验收标准
 

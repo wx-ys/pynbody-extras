@@ -13,10 +13,10 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate.store.identity import sim_identity_key
 from pynbodyext.calculate.study.definition import ObjectRef
-from pynbodyext.calculate.study.table import SavedResultRef, StudyTable, TimelineView, _finite_number
-from pynbodyext.kernels.catalogue import _number
+from pynbodyext.calculate.study.table import SavedResultRef, StudyTable, TimelineView
+from pynbodyext.kernels.catalogue import quantity_value
 from pynbodyext.sublink import Key
-from pynbodyext.util.arrays import linear_percentiles, scaled_values
+from pynbodyext.util.arrays import finite_number, linear_percentiles, scaled_values
 
 from .events import EvolutionEvent, _series
 from .evolution import SpinChange
@@ -148,7 +148,7 @@ class EventStack:
 
 def _time(value: float, name: str) -> Decimal:
     # Preserve ties and inclusive tolerances at decimal output times.
-    return Decimal(str(_finite_number(value, name)))
+    return Decimal(str(finite_number(value, name)))
 
 
 def _times(axis: TimelineView, mapping: Mapping[int, float]) -> list[Decimal]:
@@ -424,7 +424,7 @@ def stack_events(
         raise ValueError("Provide at least one event window.")
     if weight_by not in ("event", "galaxy"):
         raise ValueError("weight_by must be 'event' or 'galaxy'.")
-    levels = tuple(_finite_number(p, "percentile") for p in percentiles)
+    levels = tuple(finite_number(p, "percentile") for p in percentiles)
     if not levels or not all(0 <= p <= 100 for p in levels):
         raise ValueError("Expected percentiles in [0, 100].")
     offsets, labels = group[0].offsets_gyr, group[0].values.keys()
@@ -519,7 +519,7 @@ def quenching_events(
     if duration < 0 or (limit is not None and limit <= 0):
         raise ValueError("min_duration_gyr must be nonnegative and max_gap_gyr positive.")
     axis, points, unit = _series(table, label, "yr^-1", None)
-    cut = _number(threshold, unit, "threshold")
+    cut = quantity_value(threshold, unit, "threshold")
     if cut <= 0:
         raise ValueError("The specific SFR threshold must be positive.")
     times = _times(axis, times_gyr)

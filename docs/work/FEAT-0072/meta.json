@@ -15,5 +15,6 @@
   "locales": [
     "en",
     "zh-CN"
-  ]
+  ],
+  "promoted": ["docs/adr/0057-compatible-sph-execution.md", "docs/adr/0057-compatible-sph-execution.zh-CN.md", "benchmarks/README.md", "benchmarks/README.zh-CN.md"]
 }

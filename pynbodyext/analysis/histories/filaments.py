@@ -6,7 +6,7 @@ from typing import Any
 import numpy as np
 from pynbody.array import SimArray
 
-from pynbodyext.analysis.histories.trajectories import _timeline_values
+from pynbodyext.analysis.histories.timeline import timeline_values
 from pynbodyext.calculate.study.table import StudyTable
 from pynbodyext.kernels.filament_matching import _match_settings, match_filaments
 from pynbodyext.kernels.filaments import _branch
@@ -105,7 +105,7 @@ def filament_history(
     anchor = as_integer(reference, "reference", 0)
     branch = as_integer(branch, "branch", 0)
     _match_settings(tolerance, spacing, min_coverage, min_alignment, landmark_tolerance)
-    graphs, reasons, refs = _timeline_values(source, label, allow_empty=True)
+    graphs, reasons, refs = timeline_values(source, label, allow_empty=True)
     if anchor not in graphs:
         raise ValueError("Choose an available reference snapshot.")
     for snap, g in graphs.items():

@@ -1,6 +1,6 @@
 # ADR-073 · 独立的势展开与轨道测量
 
-[English](0073-snapshot-orbits.md) · [FEAT-0083](../work/FEAT-0083/zh-CN.md)
+[English](0073-snapshot-orbits.md) · FEAT-0083
 
 提请人工评审。沿用 [ADR-038](0038-native-array-ownership.md) 和
 [ADR-067](0067-framework-boundaries.zh-CN.md) 的数值内核与测量边界。

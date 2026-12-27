@@ -61,3 +61,17 @@ def test_equivalent_spherical_rotation_columns_agree_with_particle_calculator():
         field = getattr(q, name)
         for value in (grid[field], axis[field](sim)):
             np.testing.assert_allclose(value.in_units(curve[name].units), curve[name], equal_nan=True)
+
+
+def test_linked_quick_start_blocks_run_in_order_in_both_languages():
+    examples = []
+    for name in ("README.md", "README.zh-CN.md"):
+        blocks = [text.split("```")[0] for text in Path(name).read_text(encoding="utf-8").split("```python\n")[1:]]
+        scope = {}
+        for block in blocks:
+            exec(block, scope)
+        assert float(scope["result"].value["mass"].in_units("Msol")) == 9
+        assert float(scope["result"].value["r50"].in_units("kpc")) == 1.5
+        assert scope["image"].data.shape == (1, 2)
+        examples.append(blocks)
+    assert examples[0] == examples[1]

@@ -147,3 +147,24 @@ Timings include complete projections or renders. Loading, deposition, cell geome
 gradient fitting and validation are excluded. Each run must reproduce the baseline
 velocity map in km/s or the linear RGB, transmittance and coverage arrays with
 `rtol=atol=1e-12`.
+
+## Reproducible numerical checks
+
+Use a built checkout, the same input revision and a fixed thread count. Run from the root.
+[Tree and scatter](compare/tree_scatter.py) uses the local Gadget fixture and seed 23.
+Compare updated and fresh trees bitwise, then check direct accelerations and potentials
+on 20 targets against explicit sums (maximum absolute error divided by peak magnitude below
+1e-13). The 200 slab cases enumerate overlaps independently. Preserve the rounded
+distance-to-smoothing ratio at table boundaries, even when a squared expression looks equivalent.
+
+Run [native arrays](compare/native_arrays.py) with an output JSON path on each checkout.
+Pass `--check old.json` on the second run. Compare shape, unit, dtype and payload before
+timings. Run [peak memory](compare/windows_peak.py) with `f4` and `f8` in separate Windows
+processes. A flat peak for a million resident particles only bounds the high-water mark.
+The durable ownership rules are in [ADR-038](../docs/adr/0038-native-array-ownership.md).
+
+For [equilibrium gas](../docs/thermochemistry.md), pass an unshielded reference table
+first to [validate.py](compare/thermochemistry/validate.py). Cross-check the aperture
+with [observations.py](compare/thermochemistry/observations.py) using the same table,
+snapshot and first catalogue shard. Record the table revision, shielding and aperture.
+These optional checks require local inputs. Both scripts accept `--help`.

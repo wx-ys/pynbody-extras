@@ -1,6 +1,6 @@
 # ADR-077 · Spatial filament definitions and oriented transport
 
-[简体中文](0077-filaments.zh-CN.md) · [FEAT-0087](../work/FEAT-0087/en.md)
+[简体中文](0077-filaments.zh-CN.md) · FEAT-0087
 
 Implemented in PR #173, 2026-12-27.
 

@@ -15,5 +15,6 @@
   "locales": [
     "en",
     "zh-CN"
-  ]
+  ],
+  "promoted": ["docs/adr/0055-interactive-observations.md", "docs/interactive_observations.md", "docs/interactive_observations.zh-CN.md"]
 }

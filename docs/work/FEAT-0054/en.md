@@ -42,5 +42,5 @@ index and the RGB frame remain outside the portable bin recipe.
 Recompute old measurements if their explicit boundaries used the wrong
 units. See the [AGORA benchmark](../../../benchmarks/compare/volume.py) and
 [numerical checks](handoff.md). [PR #96](https://github.com/wx-ys/pynbody-extras/pull/96)
-merged as `baaba7c`. The follow-up [FEAT-0055](../FEAT-0055/en.md)
+merged as `baaba7c`. The follow-up [FEAT-0055](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0055/en.md)
 extends the recipe and storage interfaces.

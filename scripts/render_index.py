@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import argparse
-import time
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING, Any
@@ -61,22 +60,17 @@ def check_index(content: str) -> None:
 
 def _publish(pending: Path, content: str) -> str:
     """Publish a complete index even if a reader briefly blocks replacement."""
-    delays = iter((0.01, 0.02, 0.04, 0.08))
-    pending.write_text(content, encoding="utf-8")
-    while True:
-        try:
-            pending.replace(INDEX)
-            return content
-        except PermissionError as exc:
-            # A short-lived Windows handle can cause access denied or a sharing violation.
-            delay = next(delays, None)
-            if delay is None or getattr(exc, "winerror", None) not in (5, 32):
-                raise
-        time.sleep(delay)
+
+    def refresh() -> None:
+        nonlocal content
         latest = render(load_items())
         if latest != content:
             content = latest
             pending.write_text(content, encoding="utf-8")
+
+    pending.write_text(content, encoding="utf-8")
+    work.replace_staged(pending, INDEX, refresh)
+    return content
 
 
 def write_index() -> None:

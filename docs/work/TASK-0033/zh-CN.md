@@ -3,7 +3,7 @@
 ## 背景
 
 [问题 #159](https://github.com/wx-ys/pynbody-extras/issues/159) 延续
-[FEAT-0080](../FEAT-0080/zh-CN.md)。迭代拟合、像素噪声投影和孔径求和
+[FEAT-0080](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0080/zh-CN.md)。迭代拟合、像素噪声投影和孔径求和
 共用一个线程。图像分辨率越高、径向采样越密，计算开销就越大。
 
 ## 目标
@@ -70,3 +70,5 @@ parallel = image.fit_isophotes(threads=4)
 自由拟合共迭代 650 次。固定几何直接测量给定的椭圆，迭代次数为零。
 两行分别对应不同的测量任务。实际耗时受运行时和主机负载影响，
 给短剖面增加线程可能使其变慢。
+
+已合入 #160 (`c6c8645`).

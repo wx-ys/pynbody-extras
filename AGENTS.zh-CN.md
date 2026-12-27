@@ -1,53 +1,13 @@
-# 仓库维护指南
+# 仓库开发指南
 
-[English](AGENTS.md) · [包维护导航](pynbodyext/AGENTS.zh-CN.md) · [仓库地图](README.zh-CN.md#仓库地图)
+[English](AGENTS.md) · [职责地图](pynbodyext/AGENTS.zh-CN.md) · [检查命令](Makefile)
 
-每次任务从这里开始。`AGENTS.md`、`README.md`、源码介绍和默认指南使用英文。
-中文译本使用同目录下的 `*.zh-CN.md`，两种版本相互链接并同步更新。
+1. 从规格或就绪议题开始。阅读[公共契约](CONTEXT.zh-CN.md)对应行和[待办项](docs/work/INDEX.md)的元数据、双语规格及最后一次交接。新工作遵循[工作流程](docs/README.zh-CN.md)，使用独立分支和工作树。
+2. 运行 `python scripts/locate.py SYMBOL` 或[按能力查询](docs/agent/locate.zh-CN.md)。阅读局部指南、适用契约与测试。原生代码另读 [C++ 指南](cpp/README.zh-CN.md)。
+3. 先复现失败，再修改负责该行为的声明和测试。保留科学定义、单位、有效性、配方身份和固定结果。需求变化先更新规格。计算器、原生代码和导入架构变更需要决策记录与人工审核。
+4. 先跑局部测试，再跑[集成检查](tests/README.zh-CN.md)和 `make check`。数据、原生代码或公开行为变化另跑 `make test-all`。保留失败测试，在 PR 中说明前后结果与限制。
+5. 更新双语工作项，追加交接，运行 `make docs-index`。完成前提炼长期知识。编号永不复用。集成后重新生成共享产物。
 
-## 修改前的阅读顺序
-
-1. 阅读 [CONTEXT.zh-CN.md](CONTEXT.zh-CN.md)，了解共享术语和架构约束。议题、测试和拉取请求沿用其中的术语。
-2. 从[工作项索引](docs/work/INDEX.md)定位任务，阅读 `meta.json`、`en.md`、`zh-CN.md` 和 `handoff.md` 的最新记录。新增任务遵循[工作项流程](docs/README.zh-CN.md)。
-3. 阅读对应测试，确认公开接口的行为契约。
-4. 按[包维护导航](pynbodyext/AGENTS.zh-CN.md)进入要修改的目录，阅读其中链接的契约。涉及原生代码时另读 [C++ 指南](cpp/README.zh-CN.md)。
-
-## 环境与检查
-
-使用 uv 管理的 `.venv`，禁止全局安装项目依赖。在仓库根目录运行命令。
-[pytest 夹具](tests/conftest.py)从根目录定位 `testdata/`，仅数据测试需要下载数据。
-
-| 命令 | 用途 |
-| --- | --- |
-| `make setup` | 安装指定的 Python、工作区全部可选依赖和 Git 钩子 |
-| `make check` | 检查发行包元数据、锁文件、Ruff、mypy、快速测试与文档 |
-| `make test` | 排除带 `data` 和 `slow` 标记的测试 |
-| `make test-data` / `make test-all` | 仅运行数据测试或运行全量测试，首次下载约 1.1 GB |
-| `make cpp-test` | 用 g++ 运行原生引力测试 |
-| `make format` | 用 Ruff 格式化 `pynbodyext/` |
-| `make docs-index` / `make docs-check` | 重新生成工作项索引，或校验双语配对、元数据与索引 |
-| `make work-item TYPE=bug TITLE_EN="..." TITLE_ZH="..."` | 分配未用过的编号并创建双语规格 |
-| `make archive-item ID=BUG-0001` | 保留期结束后归档已完成的任务 |
-
-Windows 的 UTF-8 和 uv 设置见[安装指南](README.zh-CN.md#安装)。
-没有 Make 时按 [Makefile](Makefile) 逐条执行，用 `uv run --no-sync python` 代替 `$(PY)`。
-导航变更可用 `python -m pytest tests/test_package_guides.py` 检查。
-
-## 工作流
-
-1. 从标为 `ready-for-agent` 的 GitHub 议题或明确需求的规格开始。
-2. 把验收条件写成失败测试，运行并确认失败原因符合预期。
-3. 做使测试通过的最小改动，保留原有测试。需求有变化时先更新规格或 ADR，并在 PR 中说明。
-4. 运行 `make check`。变更数据路径、原生代码或公开行为时，另运行 `make test-all`。
-5. 同步更新工作项的两份规格，设置 `meta.json.status`，追加 `handoff.md` 并重新生成索引。按模板创建 PR，附上测试从失败到通过的证据。
-6. `done` 工作项在保留期结束后才能归档。历史记录应链接至最后一个仍含完整工作项的提交。
-
-GitHub Issues 使用 `needs-triage`、`needs-info`、`ready-for-agent`、`ready-for-human` 和 `wontfix` 标签。
-
-## 约束
-
-- 涉及 `pynbodyext/calculate/`、`cpp/` 或导入层级的架构变更需要记录决策并由人工复核。架构归属不明确时先询问。
-- 禁止为通过测试而修改测试。没有明确的需求变化，不得删除或跳过失败测试。
-- 不提交 `testdata/`、`.venv/`、`build/`、`dist/`、覆盖率产物或密钥。
-- 工作项保留 `en.md` 和 `zh-CN.md` 配对，人工核对翻译质量。保留自动生成的双语索引和只追加的交接日志。编号即使已归档也不得重复使用。
-- 新增依赖时同时更新 `pyproject.toml` 和 `uv.lock`。
+在根目录使用托管的 `.venv`。运行 `make setup` 或 `uv sync --locked --all-packages --all-extras`。
+没有 Make 时用 `uv run --no-sync python` 执行[等价命令](Makefile)。
+英文指南与 `*.zh-CN.md` 同步。源码用英文介绍。依赖元数据与锁文件同步更新。密钥、构建产物、数据和环境不入库。

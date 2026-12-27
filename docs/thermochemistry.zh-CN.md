@@ -1,6 +1,6 @@
 # 气体电离、自屏蔽、分子与冷却
 
-[English](thermochemistry.md) · [测量索引](../pynbodyext/properties/README.zh-CN.md) · [验证报告](work/FEAT-0088/zh-CN.md) · [设计决策](adr/0078-thermochemistry.zh-CN.md)
+[English](thermochemistry.md) · [测量索引](../pynbodyext/properties/README.zh-CN.md) · [验证报告](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0088/zh-CN.md) · [设计决策](adr/0078-thermochemistry.zh-CN.md)
 
 先根据已有信息和研究问题选择模型。
 
@@ -124,7 +124,7 @@ ions = IonizationEquilibrium(0.7, table=grid, elements={"O": "XO"}, coordinates=
 - 自定义大型 HDF5 表可用 `ionization_table(axes, {"OVI": "ions/O5"}, path=path, source=source, equilibrium="CIE")`。
   数据集必须存储在指定文件内部。若有红移维度，需在轴定义中提供各红移节点。
   [Gnat 与 Sternberg（2007）](https://doi.org/10.1086/509786) 给出无外部辐射、光学薄、低密度、无尘气体的 CIE 表。
-  [验证脚本](work/FEAT-0088/validate.py) 演示如何从其电子版数据表计算电荷总量，并使用 `ne_nH` 归一化。
+  [验证脚本](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0088/validate.py) 演示如何从其电子版数据表计算电荷总量，并使用 `ne_nH` 归一化。
 
 ### 公开文件
 
@@ -166,7 +166,7 @@ ions = IonizationEquilibrium(
 `log_fields` 仍指定原始节点的存储约定。
 
 应根据关注的最小离子分数选择尺度。例如关注 10⁻⁶ 以上的离子时，可以试用 `asinh_scale=1e-7`。
-请检查[留出节点的检验结果](work/FEAT-0088/zh-CN.md)，并与关闭变换时的结果对照。
+请检查[留出节点的检验结果](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0088/zh-CN.md)，并与关闭变换时的结果对照。
 更低的分数可能被高估。该尺度记录在计算器配方中，也参与文件缓存的区分。
 
 多线性插值在不同通道间共享权重，默认每批 65,536 个点。

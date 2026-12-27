@@ -1,6 +1,6 @@
 # ADR-049 · Compact periodic geometry and exact natural neighbors
 
-Original proposal / 原提案 · [FEAT-0060](../work/FEAT-0060/en.md) · Implementation merged / 实现已合并 · [PR #102](https://github.com/wx-ys/pynbody-extras/pull/102)
+Original proposal / 原提案 · FEAT-0060 · Implementation merged / 实现已合并 · [PR #102](https://github.com/wx-ys/pynbody-extras/pull/102)
 
 Extends [ADR-048](0048-conservative-mesh-interpolation.md).
 

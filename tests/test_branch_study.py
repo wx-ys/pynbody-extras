@@ -148,6 +148,19 @@ def test_timeline_reopens_without_the_database_and_keeps_the_original_coverage(t
         filtered = original.where(lambda row: row.object == original.objects[-1])
         assert filtered.timeline.column("M").mask.tolist() == [True, True, True, True, False]
         assert filtered.timeline.cell((99, 7), "M").reason == "filtered_out"
+        cells = filtered.timeline.cells_for_label("M")
+        assert list(cells) == [(s, n) for s, n, _ in filtered.timeline.points]
+        for key, cell in cells.items():
+            single = filtered.timeline.cell(key, "M")
+            assert (cell.status, cell.reason, cell.ref) == (single.status, single.reason, single.ref)
+            if cell.has_value:
+                assert cell is single
+        assert cells[95, 3].reason == "unknown_membership"
+        assert cells[93, 8].ref == original.timeline.cell((93, 8), "M").ref
+        cells.clear()
+        assert filtered.timeline.cells_for_label("M")[99, 7].reason == "filtered_out"
+        with pytest.raises(KeyError):
+            filtered.timeline.cells_for_label("unmeasured")
         assert filtered.timeline.cell((93, 8), "M").ref == original.timeline.cell((93, 8), "M").ref
     with pe.Database(path, read_only=True) as db:
         db.bind_loader("default", lambda _: pytest.fail("loaded particles"))

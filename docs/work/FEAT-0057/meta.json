@@ -15,5 +15,6 @@
   "locales": [
     "en",
     "zh-CN"
-  ]
+  ],
+  "promoted": ["docs/adr/0046-shared-rays-and-camera-time.md", "pynbodyext/viz/README.md", "pynbodyext/viz/README.zh-CN.md"]
 }

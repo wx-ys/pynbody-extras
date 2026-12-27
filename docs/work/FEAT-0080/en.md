@@ -70,7 +70,7 @@ Run repository checks and all tests. Review the numerical boundary before mergin
 [PR #156](https://github.com/wx-ys/pynbody-extras/pull/156) merged at
 `26bbb9c`. The full local run passed 8068 tests with 11 skips. All five
 hosted jobs passed. The rebuilt main checkout passed 129 focused tests.
-[TASK-0033](../TASK-0033/en.md) tracks subsequent performance work.
+[TASK-0033](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/TASK-0033/en.md) tracks subsequent performance work.
 
 ## Evidence for review
 

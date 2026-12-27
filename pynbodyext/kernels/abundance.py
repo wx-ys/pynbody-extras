@@ -1,5 +1,6 @@
 """Atomic masses and gradients of measured logarithmic abundance profiles."""
 
+from types import MappingProxyType
 from typing import Any
 
 import numpy as np
@@ -8,19 +9,21 @@ from pynbodyext.kernels.fitting import linear_fit
 
 # Adopted relative atomic masses. For other element fields or a different
 # abundance scale pass both masses explicitly as part of the recipe.
-_ATOMIC_MASSES = {
-    "H": 1.008,
-    "He": 4.003,
-    "C": 12.011,
-    "N": 14.007,
-    "O": 15.999,
-    "Ne": 20.180,
-    "Mg": 24.305,
-    "Si": 28.085,
-    "S": 32.06,
-    "Ca": 40.078,
-    "Fe": 55.845,
-}
+ATOMIC_MASSES = MappingProxyType(
+    {
+        "H": 1.008,
+        "He": 4.003,
+        "C": 12.011,
+        "N": 14.007,
+        "O": 15.999,
+        "Ne": 20.180,
+        "Mg": 24.305,
+        "Si": 28.085,
+        "S": 32.06,
+        "Ca": 40.078,
+        "Fe": 55.845,
+    }
+)
 
 
 def _pair(values: Any, name: str) -> tuple[float, float]:
@@ -28,6 +31,18 @@ def _pair(values: Any, name: str) -> tuple[float, float]:
     if pair.shape != (2,) or pair.dtype.kind not in "iuf" or not np.isfinite(pair).all():
         raise ValueError(f"{name} must contain two finite real values.")
     return float(pair[0]), float(pair[1])
+
+
+def atomic_masses(numerator: str, denominator: str, override: tuple[float, float] | None) -> tuple[float, float]:
+    """Resolve both element masses from a single scale, preserving explicit recipe values."""
+    if override is not None:
+        if min(_pair(override, "atomic_masses")) <= 0:
+            raise ValueError("atomic_masses must be positive.")
+        return override
+    try:
+        return ATOMIC_MASSES[numerator], ATOMIC_MASSES[denominator]
+    except KeyError as exc:
+        raise ValueError("Supply atomic_masses for nonstandard element names.") from exc
 
 
 def gradient(

@@ -6,6 +6,8 @@
 [设计索引](docs/design/README.zh-CN.md)区分当前实现、历史评审和待决提案。
 已实现的行为以此处术语、已接受的 ADR 和对应测试为准。早期的 Workspace/Artifact 重建方案仅作历史参考。
 
+只读对应行和本次涉及的约束。通过[源码查询](docs/agent/locate.zh-CN.md)查找消费者与测试。
+
 ## 术语与阅读路径
 
 按修改范围选择下表中的详细契约。
@@ -13,6 +15,8 @@
 | 概念 | 职责与边界 | 详细契约 |
 | --- | --- | --- |
 | 计算器有向无环图 | EvalEngine 执行节点并产生 Result。CalculatorSignature 通过完整哈希标识配方。 | [节点、变换、观测、分箱与展示](pynbodyext/calculate/REFERENCE.md) |
+| Pipeline 与后处理 | Pipeline 共享选择与执行作用域。Postprocessor 从一个源读取公开值，Post 接受已测量的值或绑定计算图。 | [扩展角色](docs/agent/implementation.zh-CN.md) |
+| 粒子历史 | 时间轴保留缺帧原因和回执。粒子身份、采样覆盖与物理量有效性分开验证。 | [局部契约](pynbodyext/analysis/AGENTS.zh-CN.md) |
 | ResultStore | 带类型的 sim_signature 与计算器哈希共同定位当前版本指针。RecordRef 可固定不可变版本，ValueCodec 负责编解码载荷。 | [身份、持久化与回放](pynbodyext/calculate/store/REFERENCE.md) |
 | SQL 后端 | 每个引擎的 SQLBackend 管理连接、读快照、登记、建表和写入。SQLite 路径和 PostgreSQL URL 共用 Database 接口。 | [后端扩展](pynbodyext/sql/AGENTS.zh-CN.md) |
 | AnalysisRepository | DataObject 标识输入，Selection 记录成员，Run 记录一次调用，ResultLink 关联固定版本。仓库持有加载器与存储绑定。 | [ORM、加载器、作业和研究记录](pynbodyext/orm/REFERENCE.md) |

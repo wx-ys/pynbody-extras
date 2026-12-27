@@ -15,5 +15,6 @@
   "locales": [
     "en",
     "zh-CN"
-  ]
+  ],
+  "promoted": ["docs/adr/0075-angular-momentum.md", "docs/adr/0075-angular-momentum.zh-CN.md", "docs/torque.md", "docs/torque.zh-CN.md"]
 }

@@ -94,6 +94,10 @@ python -m pytest tests/test_package_layers_contract.py tests/test_layering_contr
 实时标签直接读取计算器类。即使当前环境缺少原来的类，已保存的配方仍能显示显式参数。
 见[结果边界测试](../../tests/test_result_boundaries.py)。
 
+[ADR-079](../adr/0079-local-contracts.zh-CN.md) 将输入集合构造交给 Database。成员和结果共用匹配逻辑，存储消费固定的生产者地址。
+用 `python tests/import_graph.py --private-base origin/main` 比较变更文件的跨包私有符号和私有模块依赖。
+检查覆盖局部导入和模块别名，保留已有边及显式的包内共享契约。动态调用与实例属性需核对[定位结果](../agent/locate.zh-CN.md)和集成测试。
+
 ## 按变更定位实现和测试
 
 包内路径相对于 `pynbodyext/`，构建、原生代码与脚本路径相对于仓库根目录。
@@ -164,7 +168,7 @@ python -m pytest tests/test_package_layers_contract.py tests/test_layering_contr
 - 本库支持笔记本、matplotlib 和可选 SQL 存储。只读模式、数据库 UUID 和输入归属限制数据访问。配方重建与自定义加载器需要可信的项目代码。避免在配方中写入凭据或本机路径。
 - SQLAlchemy 仅由 `sql`、`orm`、`database` 直接导入。`postgres` 扩展提供 psycopg 3。pandas 和 PowerBin 按需加载。[Database](../../pynbodyext/database/README.zh-CN.md) 协调 `manual`、`auto` 与 `refresh`。写入确认异常时保留精确回执和原始原因，用于显式恢复。加载失败的结果不进入缓存。
 - 通过 Run 查询调用历史，通过结果摘要了解数值元数据，通过[诊断工具](../../pynbodyext/calculate/diagnostics/)查看执行轨迹与耗时，通过日志查看本地输出。
-- 为每个工作树划分独立范围。同一文件按顺序修改，提前协调签名、表结构与公开导出。不同工作树之间没有共享编号锁。合并前核对目标分支的工作项编号，合并记录后从元数据重新生成索引。
+- 工作树按职责分工。用[工作流程](../README.zh-CN.md)预留编号。先改局部声明，集成时从合并后的源码重新生成路由、清单和索引。
 - `PYNBODYEXT_OPENMP` 与 `LIBOMP_PREFIX` 控制原生构建。`OMP_NUM_THREADS`、`MPLBACKEND`、`PYTHONUTF8` 配置测试环境。用 `uv.lock` 固定工作区依赖。
 - 按模块运行定向用例，再执行 `make check`。数据路径、原生代码或公开行为变更另跑 `make test-all`，原生引力变更还需运行 `make cpp-test`。用[基准测试](../../benchmarks/README.zh-CN.md)跟踪性能趋势，用回归测试保障查询次数和数值等价性。
 

@@ -15,5 +15,6 @@
   "locales": [
     "en",
     "zh-CN"
-  ]
+  ],
+  "promoted": ["docs/plot_colors.md", "docs/plot_colors.zh-CN.md"]
 }

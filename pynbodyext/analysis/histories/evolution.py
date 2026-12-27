@@ -144,7 +144,7 @@ def spin_flips(
     axis = table.timeline
     if axis is None:
         raise ValueError("Spin changes require a StudyTable with a branch timeline.")
-    cells = axis._cells_for_label(label)
+    cells = axis.cells_for_label(label)
     spins = ((key, *_branch_spin(cells[key])) for key in reversed(cells))
     changes = []
     for (start, first, left_reason), (end, second, right_reason) in pairwise(spins):

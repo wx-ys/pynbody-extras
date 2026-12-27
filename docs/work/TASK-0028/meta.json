@@ -15,5 +15,6 @@
   "locales": [
     "en",
     "zh-CN"
-  ]
+  ],
+  "promoted": ["README.md", "README.zh-CN.md", "docs/particle_recipes.md", "docs/particle_recipes.zh-CN.md"]
 }

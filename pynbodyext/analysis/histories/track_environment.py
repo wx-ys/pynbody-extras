@@ -11,17 +11,17 @@ from pynbody.snapshot import SimSnap
 from scipy.spatial import cKDTree
 
 from pynbodyext.calculate.study.table import SavedResultRef
-from pynbodyext.kernels.catalogue import _number
+from pynbodyext.kernels.catalogue import quantity_value
 from pynbodyext.kernels.gas import kelvin_cuts, temperature_cuts as _temperature_cuts
 from pynbodyext.kernels.grids import sample_grid
-from pynbodyext.kernels.neighbourhood import _physical, minimum_image
+from pynbodyext.kernels.neighbourhood import minimum_image
 from pynbodyext.kernels.sampling import _sample_sph
 from pynbodyext.util._particle_fields import _read, coordinates
 from pynbodyext.util._sph_inputs import particle_supports
-from pynbodyext.util.arrays import _box_length, _id_array
+from pynbodyext.util.arrays import box_length, integer_ids, scalar_in_units
 
-from .assembly import _axis
-from .trajectories import ParticleTrajectories
+from .timeline import snapshot_axis
+from .trajectories import ParticleTrajectories, validate_tracks
 
 __all__ = ["TrajectoryEnvironment", "trajectory_environment", "phase_residence"]
 
@@ -177,11 +177,11 @@ def _sample_frame(
     gas = source.gas
     if not len(gas):
         return None
-    box = None if size is None else _box_length(_physical(size, "kpc", **gas.conversion_context()))
+    box = None if size is None else box_length(scalar_in_units(size, "kpc", "box_size", **gas.conversion_context()))
     if method == "nearest":
         chosen, dist = _nearest(gas, points, box)
         with gas.lazy_derive_off:
-            ids = _id_array(gas[id_field], id_field)[chosen].tolist()
+            ids = integer_ids(gas[id_field], id_field)[chosen].tolist()
         samples = {name: _read(gas, name, unit)[0][chosen] for name, unit in targets.items()}
         return _Samples(samples, np.ones(len(points)), dist, ids)
     return _Samples(*_sph(gas, points, targets, smooth_field, box))
@@ -199,6 +199,20 @@ def _targets(fields: Sequence[str] | Mapping[str, str]) -> dict[str, str]:
         if name in _STANDARD:
             units.Unit(unit).ratio(_STANDARD[name])
     return targets
+
+
+def _relative_motion(
+    velocity: SimArray | None, fields: Mapping[str, SimArray]
+) -> tuple[SimArray | None, SimArray | None]:
+    """Use each measured field independently of unrelated coverage gaps."""
+    if velocity is None or "vel" not in fields:
+        return None, None
+    relative = velocity.in_units("km s^-1") - fields["vel"].in_units("km s^-1")
+    if "rho" not in fields:
+        return relative, None
+    rho = np.asarray(fields["rho"].in_units("g cm^-3"))
+    speed2 = np.sum(np.asarray(relative.in_units("cm s^-1")) ** 2, axis=-1)
+    return relative, SimArray(rho * speed2, _PRESSURE)
 
 
 def trajectory_environment(
@@ -276,6 +290,7 @@ def trajectory_environment(
         raise ValueError("Choose sph, nearest or grid.")
     if method == "grid" and box_size is not None:
         raise ValueError("Grid samples use the periodicity of the supplied product.")
+    validate_tracks(tracks)
     targets = _targets(fields)
     shape = tracks.present.shape
     output = {
@@ -318,13 +333,7 @@ def trajectory_environment(
         reasons[i, rows] = np.where(count, "partial", "no_support")
         reasons[i, rows[complete]] = None
         coverage[i, rows] = np.where(complete, samples.coverage, 0)
-    relative = pressure = None
-    if "vel" in output and tracks.velocity is not None:
-        relative = tracks.velocity.in_units("km s^-1") - output["vel"].in_units("km s^-1")
-        if "rho" in output:
-            rho = np.asarray(output["rho"].in_units("g cm^-3"))
-            speed2 = np.sum(np.asarray(relative.in_units("cm s^-1")) ** 2, axis=-1)
-            pressure = SimArray(rho * speed2, _PRESSURE)
+    relative, pressure = _relative_motion(tracks.velocity, output)
     return TrajectoryEnvironment(
         tracks.snapshots,
         tracks.ids,
@@ -414,7 +423,7 @@ def phase_residence(
     if env.ram_pressure is not None:
         available |= np.isfinite(np.asarray(env.ram_pressure)).any(axis=1)
     missing = tuple(None if a else "missing" for a in available)
-    axis = _axis(env.snapshots, missing, env.refs, times_gyr, max_snapshot_gap)
+    axis = snapshot_axis(env.snapshots, missing, env.refs, times_gyr, max_snapshot_gap)
     dt = np.diff(axis.times)[:, None]
     usable = np.array([reason is None for reason in axis.reasons[1:]], dtype=bool)[:, None]
 
@@ -455,7 +464,7 @@ def phase_residence(
         report["pressure_interval_mask"] = observed
         report["ram_pressure_integral"] = SimArray(np.where(duration > 0, integral, np.nan), "dyn cm^-2 Gyr")
         if pressure_threshold is not None:
-            threshold = _number(pressure_threshold, _PRESSURE, "pressure_threshold")
+            threshold = quantity_value(pressure_threshold, _PRESSURE, "pressure_threshold")
             if threshold < 0:
                 raise ValueError("pressure_threshold must be nonnegative.")
             report["above_threshold_time"] = SimArray(np.sum(w * (pressure >= threshold), axis=0), "Gyr")

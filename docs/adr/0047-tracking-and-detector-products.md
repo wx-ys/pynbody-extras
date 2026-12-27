@@ -1,6 +1,6 @@
 # ADR-047 · Tracking and detector products
 
-Original proposal / 原提案 · [FEAT-0058](../work/FEAT-0058/en.md) · Implementation merged / 实现已合并 · [PR #100](https://github.com/wx-ys/pynbody-extras/pull/100)
+Original proposal / 原提案 · FEAT-0058 · Implementation merged / 实现已合并 · [PR #100](https://github.com/wx-ys/pynbody-extras/pull/100)
 
 Keep the physical time scheduler and existing CameraPath storage. Interpolate physical camera poses into ordinary cameras. Source adapters in viz join explicit object identities, physical times and positions before constructing a path. Expose missing intervals. Never use a display blend as a galaxy measurement.
 

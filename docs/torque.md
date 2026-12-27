@@ -451,7 +451,7 @@ to produce a signed map, an annular profile and a time-sampling check. The
 example compares a circular binary with its analytic torque integral. One
 quarter-orbit interval misses 21.46% of the true angular momentum change.
 Eight equal intervals miss 0.321%. These percentages use |Δ**L**| alone
-as their denominator. See [validation notes](work/FEAT-0085/en.md) for
+as their denominator. See [validation notes](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0085/en.md) for
 particle cutouts and limitations. Missing feedback, fluid stresses, sampling
 error and omitted sources may all contribute. A residual cannot identify
 their separate effects.

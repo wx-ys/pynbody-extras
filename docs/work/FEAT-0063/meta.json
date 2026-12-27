@@ -15,5 +15,6 @@
   "locales": [
     "en",
     "zh-CN"
-  ]
+  ],
+  "promoted": ["docs/adr/0052-adaptive-and-spectral-observations.md", "docs/xray_maps.md", "docs/xray_maps.zh-CN.md"]
 }

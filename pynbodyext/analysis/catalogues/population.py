@@ -10,11 +10,18 @@ from numpy.typing import ArrayLike
 from pynbody.array import SimArray
 
 from pynbodyext.calculate.study.table import SavedResultRef, StudyTable
-from pynbodyext.kernels.catalogue import _array, _column_number, _levels, _number, _unit, _with_unit
-from pynbodyext.kernels.catalogue_groups import _axis, _group_rows
+from pynbodyext.kernels.catalogue import (
+    column_unit,
+    column_values,
+    percentile_levels,
+    quantity_value,
+    values_in_column,
+    with_unit,
+)
+from pynbodyext.kernels.catalogue_groups import group_rows, sample_axis
 from pynbodyext.kernels.gas import temperature_cuts
 from pynbodyext.util._integers import as_integer
-from pynbodyext.util.arrays import array_unit_source, increasing_edges as _boundaries, linear_percentiles
+from pynbodyext.util.arrays import increasing_edges as _boundaries, linear_percentiles
 
 __all__ = [
     "ConditionalPercentiles",
@@ -29,7 +36,7 @@ __all__ = [
 
 
 def _log_mass(mass: ArrayLike) -> np.ndarray:
-    m = _array(mass, "mass", "Msol")
+    m = column_values(mass, "mass", "Msol")
     if np.any(m < 0) or np.any(np.isinf(m)):
         raise ValueError("Mass must be nonnegative and finite or missing.")
     return np.log10(m, where=m > 0, out=np.where(m == 0, -np.inf, np.nan))
@@ -125,20 +132,20 @@ def mass_function(
     >>> assert list(mf.counts) == [1, 2]
     >>> assert float(mf.density[1]) == 1.5
     """
-    volume = _number(volume_mpc3, "Mpc^3", "volume_mpc3")
+    volume = quantity_value(volume_mpc3, "Mpc^3", "volume_mpc3")
     if volume <= 0:
         raise ValueError("volume_mpc3 must be positive.")
     log_m = _log_mass(mass)
-    edges, axis = _axis(log_edges)
+    edges, axis = sample_axis(log_edges)
     index, inside = axis.assign(log_m)
     if weights is None:
         counts = np.bincount(index[inside], minlength=axis.nbins)
         weighted = counts.astype(float)
     else:
-        w = _array(weights, "weights", "1")
+        w = column_values(weights, "weights", "1")
         if w.shape != log_m.shape or not np.isfinite(w).all() or np.any(w < 0):
             raise ValueError("Provide a finite nonnegative weight for every row.")
-        counts, groups = _group_rows(index, axis.nbins)
+        counts, groups = group_rows(index, axis.nbins)
         weighted = np.asarray([math.fsum(w[rows]) for rows in groups])
     density = SimArray(weighted / volume / np.diff(edges), "Mpc^-3")
     return MassFunction(
@@ -196,7 +203,7 @@ def _group_percentiles(
     index: np.ndarray, size: int, values: np.ndarray, levels: tuple[float, ...]
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Keep bin membership separate from the count of finite measurements."""
-    population, groups = _group_rows(index, size)
+    population, groups = group_rows(index, size)
     counts = np.zeros(size, dtype=np.intp)
     output = np.full((len(levels), size), np.nan)
     for i, rows in enumerate(groups):
@@ -248,20 +255,18 @@ def conditional_percentiles(
     >>> s = conditional_percentiles([1, 1, 2], [2.0, 4.0, float("nan")], [0, 2], percentiles=[50])
     >>> assert s.values[0, 0] == 3 and s.population[0] == 3 and s.counts[0] == 2
     """
-    column = array_unit_source(x)
-    unit = _unit(column)
-    edge_unit = _unit(array_unit_source(edges))
-    if edge_unit is not None and unit is not None:
-        edges = _array(edges, "edges") * _column_number(edge_unit, column, "edges")
-    bounds, axis = _axis(edges, unit or "1")
-    index, _ = axis.assign(_array(x, "x"))
-    values = _array(y, "y")
+    unit = column_unit(x)
+    if unit is not None:
+        edges = values_in_column(edges, x, "edges")
+    bounds, axis = sample_axis(edges, unit or "1")
+    index, _ = axis.assign(column_values(x, "x"))
+    values = column_values(y, "y")
     if index.shape != values.shape:
         raise ValueError("x and y must have the same number of rows.")
-    levels = _levels(percentiles)
+    levels = percentile_levels(percentiles)
     output, population, counts = _group_percentiles(index, axis.nbins, values, levels)
     return ConditionalPercentiles(
-        _with_unit(bounds, unit), levels, _with_unit(output, _unit(array_unit_source(y))), population, counts
+        with_unit(bounds, unit, source=x), levels, with_unit(output, column_unit(y), source=y), population, counts
     )
 
 
@@ -366,15 +371,15 @@ def star_forming_sequence(
     >>> assert seq.offset_dex[0] == 0 and seq.quenched_fraction[0] == 0.5
     """
     minimum = as_integer(min_count, "min_count")
-    threshold = _number(quenched_below, None, "quenched_below")
+    threshold = quantity_value(quenched_below, None, "quenched_below")
     log_m = _log_mass(mass)
-    rates = _array(sfr, "sfr", "Msol yr^-1")
+    rates = column_values(sfr, "sfr", "Msol yr^-1")
     if rates.shape != log_m.shape or np.any(rates < 0) or np.any(np.isinf(rates)):
         raise ValueError("Provide a nonnegative SFR or missing value per mass.")
     selected = np.ones(len(rates), dtype=bool) if reference is None else np.ma.filled(np.asanyarray(reference), False)
     if selected.shape != rates.shape or selected.dtype.kind != "b":
         raise ValueError("reference must be a boolean mask with one entry per mass.")
-    edges, axis = _axis(log_edges)
+    edges, axis = sample_axis(log_edges)
     index, inside = axis.assign(log_m)
     positive = inside & (rates > 0)
     log_ssfr = np.full(len(rates), np.nan)
@@ -455,18 +460,18 @@ def _profile_grid(profile: Any) -> tuple[np.ndarray, np.ndarray | None, Any]:
         axis = profile.axes[0]
         if profile.ndim != 1 or axis.prop not in ("r", "rxy") or not axis.is_continuous:
             raise ValueError("Expected a continuous radial grid.")
-        return _array(axis.edges, "edges", "kpc"), None, (axis.prop, axis.include_rightmost)
+        return column_values(axis.edges, "edges", "kpc"), None, (axis.prop, axis.include_rightmost)
     cuts = None
     if "temperature_cuts" in profile:
-        cuts = temperature_cuts(_array(profile["temperature_cuts"], "temperature_cuts", "K"))
+        cuts = temperature_cuts(column_values(profile["temperature_cuts"], "temperature_cuts", "K"))
     if "radial_edges" in profile:
         return (
-            _array(profile["radial_edges"], "radial_edges", "kpc"),
+            column_values(profile["radial_edges"], "radial_edges", "kpc"),
             cuts,
             ("radial_edges", profile.get("profile_definition")),
         )
-    lo = _array(profile["r_min"], "r_min", "kpc")
-    hi = _array(profile["r_max"], "r_max", "kpc")
+    lo = column_values(profile["r_min"], "r_min", "kpc")
+    hi = column_values(profile["r_max"], "r_max", "kpc")
     if not len(lo) or lo.shape != hi.shape or not np.array_equal(lo[1:], hi[:-1]):
         raise ValueError("Expected contiguous radial grid boundaries.")
     return np.append(lo, hi[-1]), cuts, ("bounds", profile.get("profile_definition"))
@@ -499,7 +504,7 @@ def _coarsen(values: np.ndarray, source: np.ndarray, target: np.ndarray, weights
     slices = [slice(left, right) for left, right in zip(index[:-1], index[1:], strict=True)]
     if weights is None:
         return np.stack([np.sum(values[s], axis=0) for s in slices])
-    w = _array(weights, "weight", vector=False)
+    w = column_values(weights, "weight", vector=False)
     if w.shape != values.shape or np.any(w < 0) or np.any(np.isinf(w)):
         raise ValueError("Expected nonnegative weights matching the profile shape.")
     # Missing values have no effect at exactly zero weight. At positive
@@ -537,8 +542,8 @@ def _aligned_profiles(
         raise ValueError("weight_field requires coarsen_to.")
     target = None
     if coarsen_to is not None:
-        target, _ = _axis(coarsen_to, "kpc" if scales_kpc is None else "1")
-    scales = np.ones(len(rows)) if scales_kpc is None else _array(scales_kpc, "scales_kpc", "kpc")
+        target, _ = sample_axis(coarsen_to, "kpc" if scales_kpc is None else "1")
+    scales = np.ones(len(rows)) if scales_kpc is None else column_values(scales_kpc, "scales_kpc", "kpc")
     if len(scales) != len(rows):
         raise ValueError("Provide one scale per input row.")
     samples: list[np.ndarray] = []
@@ -555,7 +560,7 @@ def _aligned_profiles(
             raise ValueError("A radial grid must contain at least two nonnegative edges.")
         data = _radial_field(profile, field)
         if not samples:
-            unit, cuts, grid, kind = _unit(data), phases, current if target is None else target, geometry
+            unit, cuts, grid, kind = column_unit(data), phases, current if target is None else target, geometry
         if geometry != kind:
             raise ValueError("All profiles require the same radial grid and measurement definition.")
         if grid is None or (
@@ -568,9 +573,9 @@ def _aligned_profiles(
             and (cuts.shape != phases.shape or not np.allclose(cuts, phases, atol=0, rtol=1e-12))
         ):
             raise ValueError("All profiles require matching temperature phases.")
-        if (unit is None) != (_unit(data) is None):
+        if (unit is None) != (column_unit(data) is None):
             raise ValueError("Cannot combine fields with and without units.")
-        values = _array(data, field, unit, vector=False)
+        values = column_values(data, field, unit, vector=False)
         if not values.ndim or len(values) != len(current) - 1 or (samples and samples[0].shape[1:] != values.shape[1:]):
             raise ValueError("Profile shapes must match the grid and each other.")
         if target is not None:
@@ -582,7 +587,7 @@ def _aligned_profiles(
         raise ValueError("At least one profile is required.")
     radii = SimArray(grid, "kpc") if scales_kpc is None else grid
     phases_k = SimArray(cuts, "K") if cuts is not None else None
-    return radii, phases_k, _with_unit(np.stack(samples), unit), available
+    return radii, phases_k, with_unit(np.stack(samples), unit), available
 
 
 def stack_profiles(
@@ -660,7 +665,7 @@ def stack_profiles(
     >>> assert s.values.tolist() == [[3, 5]]
     """
     rows, refs = _profiles(profiles, label)
-    levels = _levels(percentiles)
+    levels = percentile_levels(percentiles)
     if (mass is None) != (log_edges is None):
         raise ValueError("Provide mass and log_edges together.")
     if isinstance(mass, str):
@@ -673,16 +678,16 @@ def stack_profiles(
     if mass is None or log_edges is None:
         result, counts = _profile_percentiles(array, levels)
     else:
-        bounds, axis = _axis(log_edges)
+        bounds, axis = sample_axis(log_edges)
         log_m = _log_mass(mass)
         if len(log_m) != len(rows):
             raise ValueError("Provide one mass per input row.")
         groups, inside = axis.assign(log_m)
         mass_counts = np.bincount(groups[inside], minlength=axis.nbins)
-        _, available_bins = _group_rows(groups[available], axis.nbins)
+        _, available_bins = group_rows(groups[available], axis.nbins)
         bins = [_profile_percentiles(array[s], levels) for s in available_bins]
         result = np.stack([b[0] for b in bins], axis=1)
         counts = np.stack([b[1] for b in bins])
     return ProfileStack(
-        radii, cuts, levels, _with_unit(result, _unit(data)), counts, len(rows), refs, bounds, mass_counts
+        radii, cuts, levels, with_unit(result, column_unit(data)), counts, len(rows), refs, bounds, mass_counts
     )

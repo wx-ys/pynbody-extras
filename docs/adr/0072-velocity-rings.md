@@ -1,6 +1,6 @@
 # ADR-072 · Velocity rings and projected moments
 
-[简体中文](0072-velocity-rings.zh-CN.md) · [FEAT-0081](../work/FEAT-0081/en.md)
+[简体中文](0072-velocity-rings.zh-CN.md) · FEAT-0081
 
 Proposed for human review. Extends [native array ownership](0038-native-array-ownership.md)
 and [isophote fitting](0071-native-isophotes.md).

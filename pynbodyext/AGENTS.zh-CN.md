@@ -2,10 +2,12 @@
 
 [English](AGENTS.md) · [仓库工作流](../AGENTS.zh-CN.md) · [包导航](README.zh-CN.md) · [按框架添加科学扩展](extensions/AGENTS.zh-CN.md)
 
-阅读本次修改涉及的各层指南，定位实现、契约和优先运行的测试。
+先[按符号、模块或问题定位](../docs/agent/locate.zh-CN.md)，只打开命中的局部指南、契约段和测试。
 
 | 变更内容 | 维护入口 |
 | --- | --- |
+| 新增计算器、结果后处理或注册操作 | [按角色选扩展点](../docs/agent/implementation.zh-CN.md) · [扩展宿主](extensions/AGENTS.zh-CN.md) |
+| 轨迹、时间轴、原始数值或独立文件 | [历史分析](analysis/AGENTS.zh-CN.md) · [内核](kernels/AGENTS.zh-CN.md) · [数据产品](products/AGENTS.zh-CN.md) |
 | 计算节点、执行、分箱查询或内存存储 | [计算框架](calculate/AGENTS.zh-CN.md) |
 | 粒子选择、参考系或科学测量 | [筛选](filters/AGENTS.zh-CN.md)、[变换](transforms/AGENTS.zh-CN.md)、[物理量](properties/AGENTS.zh-CN.md) |
 | 引力、数值成像或绘图 | [引力](gravity/AGENTS.zh-CN.md)、[成像](imaging/AGENTS.zh-CN.md)、[绘图](plot/AGENTS.zh-CN.md) |

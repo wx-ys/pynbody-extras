@@ -1,6 +1,6 @@
 # ADR-050 · Shared mesh geometry, field batches and disk grids
 
-Original proposal / 原提案 · [FEAT-0061](../work/FEAT-0061/en.md) · Implementation merged / 实现已合并 · [PR #103](https://github.com/wx-ys/pynbody-extras/pull/103)
+Original proposal / 原提案 · FEAT-0061 · Implementation merged / 实现已合并 · [PR #103](https://github.com/wx-ys/pynbody-extras/pull/103)
 
 Extends [ADR-048](0048-conservative-mesh-interpolation.md) and [ADR-049](0049-periodic-mesh-memory.md).
 

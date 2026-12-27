@@ -125,7 +125,7 @@ def _frames(
         timeline = source.timeline
         if timeline is None or label is None:
             raise ValueError("Supply a branch StudyTable with a column label.")
-        cells = {k[0]: v for k, v in timeline._cells_for_label(label).items()}
+        cells = {k[0]: v for k, v in timeline.cells_for_label(label).items()}
         for snap in snaps:
             cell = cells.get(snap)
             if cell is None:

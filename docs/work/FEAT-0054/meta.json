@@ -15,5 +15,6 @@
   "locales": [
     "en",
     "zh-CN"
-  ]
+  ],
+  "promoted": ["docs/adr/0043-volume-kernels-and-image-views.md", "docs/volume_rendering.md", "docs/volume_rendering.zh-CN.md"]
 }

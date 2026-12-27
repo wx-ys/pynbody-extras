@@ -15,5 +15,6 @@
   "locales": [
     "en",
     "zh-CN"
-  ]
+  ],
+  "promoted": ["docs/adr/0033-bin-measurements-and-posts.md", "docs/adr/0054-weighted-query-contract.md"]
 }

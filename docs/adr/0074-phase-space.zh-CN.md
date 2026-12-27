@@ -1,6 +1,6 @@
 # ADR-074 · 六维相空间密度与混合
 
-[English](0074-phase-space.md) · [FEAT-0084](../work/FEAT-0084/zh-CN.md)
+[English](0074-phase-space.md) · FEAT-0084
 
 已在 PR #167 中实现。遵循 [ADR-067](0067-framework-boundaries.md)，继续由已有提供方处理
 粒子选择和参考系，数值例程独立于存储。

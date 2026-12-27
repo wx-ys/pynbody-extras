@@ -11,7 +11,7 @@ from pynbody.array import SimArray
 from pynbodyext.calculate.bins.profiles import ProfileData, ProfilePost
 from pynbodyext.calculate.store.measurements import Measurement
 from pynbodyext.kernels._steepening import steepening
-from pynbodyext.kernels.catalogue import _number
+from pynbodyext.kernels.catalogue import quantity_value
 from pynbodyext.util._integers import as_integer
 
 _DENSITY = "Msol kpc^-3"
@@ -99,7 +99,7 @@ def _range(values: tuple[float, float] | None, name: str, *, zero: bool) -> tupl
         return None
     if not isinstance(values, (tuple, list)) or len(values) != 2:
         raise ValueError(f"{name} needs two physical limits.")
-    low, high = (_number(value, "kpc", name) for value in values)
+    low, high = (quantity_value(value, "kpc", name) for value in values)
     if low < 0 or (not zero and low == 0) or low >= high:
         raise ValueError(f"{name} must have increasing physical radii.")
     return low, high
@@ -212,7 +212,7 @@ class DensitySteepening(
             raise ValueError("window must be odd.")
         for name in ("min_effective", "min_depth", "alpha", "beta", "background"):
             unit = _DENSITY if name == "background" else "1"
-            object.__setattr__(self, name, _number(getattr(self, name), unit, name))
+            object.__setattr__(self, name, quantity_value(getattr(self, name), unit, name))
         if self.min_effective < 1 or self.min_depth < 0 or self.background < 0:
             raise ValueError("Require min_effective >= 1, nonnegative min_depth and background.")
         if not 0.02 <= self.alpha <= 1 or not 0.5 <= self.beta <= 12:

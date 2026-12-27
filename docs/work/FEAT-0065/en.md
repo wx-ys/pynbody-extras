@@ -4,7 +4,7 @@
 
 ## Goal
 
-Address the review of [FEAT-0064](../FEAT-0064/en.md) in P6 through P9. See [ADR-054](../../adr/0054-weighted-query-contract.md). The old SPH mean used a different support from dispersion. A literal dotted field could shadow a transformed field after saving.
+Address the review of [FEAT-0064](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0064/en.md) in P6 through P9. See [ADR-054](../../adr/0054-weighted-query-contract.md). The old SPH mean used a different support from dispersion. A literal dotted field could shadow a transformed field after saving.
 
 ## Acceptance criteria
 

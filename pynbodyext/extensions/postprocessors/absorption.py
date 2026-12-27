@@ -12,8 +12,8 @@ from pynbody.array import SimArray
 from pynbodyext.calculate.nodes.base import CalculatorBase  # noqa: F401 - inherited source annotation
 from pynbodyext.calculate.nodes.postprocessors import PostprocessorBase
 from pynbodyext.calculate.params.fields import Param  # noqa: F401 - inherited source annotation
-from pynbodyext.kernels.catalogue import _array, _edges, _number
-from pynbodyext.kernels.catalogue_groups import _axis
+from pynbodyext.kernels.catalogue import column_values, edge_values, quantity_value
+from pynbodyext.kernels.catalogue_groups import sample_axis
 
 __all__ = ["SightlineAbsorption", "absorption_line", "column_density_distribution", "sightline_absorption"]
 
@@ -23,15 +23,15 @@ _C = units.c.in_units(_SPEED)
 
 
 def _frame(rest_wavelength: Any, redshift: float) -> tuple[float, float]:
-    wave = _number(rest_wavelength, _ANGSTROM, "rest_wavelength")
-    stretch = 1.0 + _number(redshift, "1", "redshift")
+    wave = quantity_value(rest_wavelength, _ANGSTROM, "rest_wavelength")
+    stretch = 1.0 + quantity_value(redshift, "1", "redshift")
     if wave <= 0 or stretch <= 0 or not np.isfinite(wave * stretch):
         raise ValueError("Supply a positive rest wavelength and finite positive 1 + z.")
     return wave, stretch
 
 
 def _channel(values: ArrayLike, name: str, unit: str, edges: np.ndarray) -> np.ndarray:
-    data = _array(values, name, unit)
+    data = column_values(values, name, unit)
     if len(edges) < 2 or len(data) != len(edges) - 1 or not np.isfinite(data).all() or np.any(data < 0):
         raise ValueError(f"{name} requires one finite nonnegative value per channel.")
     return data
@@ -126,7 +126,7 @@ def absorption_line(
     >>> np.testing.assert_allclose(line["rest_ew"], 0.5)
     """
     wave, stretch = _frame(rest_wavelength, redshift)
-    edges = _edges(wavelength_edges, "wavelength_edges", _ANGSTROM)
+    edges = edge_values(wavelength_edges, "wavelength_edges", _ANGSTROM)
     if len(edges) < 2 or edges[0] <= 0 or (flux is None) == (optical_depth is None):
         raise ValueError("Provide positive wavelength edges and exactly one of flux or optical_depth.")
     if flux is not None:
@@ -200,8 +200,8 @@ def sightline_absorption(
     >>> np.testing.assert_allclose(out["dv90"], 9)
     """
     wave, stretch = _frame(rest_wavelength, redshift)
-    strength = _number(integrated_cross_section, "cm^2 km s^-1", "integrated_cross_section")
-    edges = _edges(result["velocity_edges"], "velocity_edges", _SPEED)
+    strength = quantity_value(integrated_cross_section, "cm^2 km s^-1", "integrated_cross_section")
+    edges = edge_values(result["velocity_edges"], "velocity_edges", _SPEED)
     column = _channel(result["velocity_column"], "velocity_column", "cm^-2", edges)
     if strength <= 0 or edges[0] <= -_C:
         raise ValueError("Require positive cross section and positive implied wavelengths.")
@@ -320,16 +320,16 @@ def column_density_distribution(column: ArrayLike, edges: ArrayLike, *, delta_x:
     >>> out = column_density_distribution([2.0], [1, 3], delta_x=4)
     >>> np.testing.assert_allclose(out["density"], [0.125])
     """
-    n = _array(column, "column", "cm^-2", vector=False)
+    n = column_values(column, "column", "cm^-2", vector=False)
     valid = ~np.isnan(n)
     if np.any(n < 0) or np.any(np.isinf(n)):
         raise ValueError("Use nonnegative finite columns or missing values.")
-    distances = _array(delta_x, "delta_x", "1", vector=False)
+    distances = column_values(delta_x, "delta_x", "1", vector=False)
     if distances.ndim == 0:
         distances = np.broadcast_to(distances, n.shape)
     if distances.shape != n.shape or not np.isfinite(distances[valid]).all() or np.any(distances[valid] <= 0):
         raise ValueError("Provide positive absorption distances per observed column.")
-    bounds, axis = _axis(edges, "cm^-2")
+    bounds, axis = sample_axis(edges, "cm^-2")
     if bounds[0] <= 0:
         raise ValueError("Column density bin edges must be positive.")
     group, inside = axis.assign(n[valid])

@@ -1,8 +1,8 @@
 # ADR-033 · Typed bin measurements and composable postprocessors
 
 Accepted 2026-12-20 following the maintainer's approval of the third
-[SPIKE-0006 proposal](../work/SPIKE-0006/en.md). Implementation and verification
-are tracked under [FEAT-0044](../work/FEAT-0044/en.md).
+[SPIKE-0006 proposal](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/SPIKE-0006/en.md). Implementation and verification
+are tracked under FEAT-0044.
 
 One BinND executor owns geometry. Scalar fields preserve the dimension of the grid.
 The result and the recipe expose matching query syntax. Recipe projections declare

@@ -15,5 +15,6 @@
   "locales": [
     "en",
     "zh-CN"
-  ]
+  ],
+  "promoted": ["docs/adr/0071-native-isophotes.md", "docs/adr/0071-native-isophotes.zh-CN.md", "docs/isophotes.md", "docs/isophotes.zh-CN.md"]
 }

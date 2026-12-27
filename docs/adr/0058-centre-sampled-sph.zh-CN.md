@@ -1,6 +1,6 @@
 # ADR-058 · 网格中心采样 SPH 的保序行块索引与融合归约
 
-[English](0058-centre-sampled-sph.md) · [SPIKE-0008](../work/SPIKE-0008/zh-CN.md) · [议题 #127](https://github.com/wx-ys/pynbody-extras/issues/127)
+[English](0058-centre-sampled-sph.md) · SPIKE-0008 · [议题 #127](https://github.com/wx-ys/pynbody-extras/issues/127)
 
 **维护者已于 2026-12-23 批准。** P4 和 P5 分阶段实施并验证。
 以固定网格上现有的二维 `sampling="center"` 计算为基准。

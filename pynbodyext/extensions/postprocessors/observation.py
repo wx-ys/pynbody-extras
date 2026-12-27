@@ -13,7 +13,7 @@ from pynbodyext.calculate.params.fields import (
     Param,  # noqa: F401 - inherited source annotation
     record_init_value,
 )
-from pynbodyext.kernels.catalogue import _array
+from pynbodyext.kernels.catalogue import column_values
 from pynbodyext.kernels.observation import _distance, _positive
 from pynbodyext.util._cosmology import _background
 from pynbodyext.util.arrays import scalar_in_units as _scalar
@@ -141,7 +141,7 @@ def absorption_path(z_min: Any, z_max: Any, *, cosmology: Any, coverage: Any = 1
     _, m = _background(cosmology)
     a, b, f = np.broadcast_arrays(
         *(
-            _array(x, name, "1", vector=False)
+            column_values(x, name, "1", vector=False)
             for x, name in ((z_min, "z_min"), (z_max, "z_max"), (coverage, "coverage"))
         )
     )
@@ -217,14 +217,14 @@ def _observing_distances(geometry: Mapping[str, Any]) -> dict[str, float]:
 
 
 def _footprint(result: Mapping[str, Any], distance: float, aperture: Any, center: Any) -> dict[str, Any]:
-    xy = _array(center, "center", "kpc")
+    xy = column_values(center, "center", "kpc")
     if xy.shape != (2,) or not np.isfinite(xy).all():
         raise ValueError("Use a finite pair of physical coordinates for center.")
     if "pixel_area" not in result:
         if aperture is not None:
             raise ValueError("An aperture requires an XRayBands map.")
         return {}
-    area = _array(result["pixel_area"], "pixel_area", "kpc^2", vector=False)
+    area = column_values(result["pixel_area"], "pixel_area", "kpc^2", vector=False)
     if area.ndim != 2 or not np.isfinite(area).all() or np.any(area <= 0):
         raise ValueError("Require positive finite pixel areas.")
     out = {key: result[key] for key in ("x_axis", "y_axis", "los_axis", "x_edges", "y_edges")}
@@ -233,7 +233,7 @@ def _footprint(result: Mapping[str, Any], distance: float, aperture: Any, center
         radius = _positive(aperture, "kpc", "aperture")
         axes = []
         for size, field in zip(area.shape, ("x_edges", "y_edges"), strict=True):
-            axis = _array(result[field], field, "kpc")
+            axis = column_values(result[field], field, "kpc")
             if len(axis) != size + 1 or not np.isfinite(axis).all() or np.any(np.diff(axis) <= 0):
                 raise ValueError("Supply ordered edges matching the pixel grid.")
             axes.append((axis[1:] + axis[:-1]) * 0.5)
@@ -250,7 +250,7 @@ def _fluxes(band: Mapping[str, Any], footprint: Mapping[str, Any], dl: float, z:
         ("energy", "luminosity", "erg s^-1", 1),
         ("photon", "photon_luminosity", "s^-1", 1 + z),
     ):
-        lum = _array(band[field], field, unit, vector=False)
+        lum = column_values(band[field], field, unit, vector=False)
         if lum.shape != shape or not np.isfinite(lum).all() or np.any(lum < 0):
             raise ValueError("Require finite nonnegative luminosities matching the map or scalar.")
         flux = SimArray(lum * factor / (4 * np.pi * (dl * units.Mpc.ratio("cm")) ** 2), unit + " cm^-2")
@@ -413,7 +413,7 @@ class XRayObservation(PostprocessorBase[dict[str, Any]]):
 
     def __post_init__(self) -> None:
         self.geometry = _observing_distances(self.geometry)
-        self.center = tuple(_array(self.center, "center", "kpc").tolist())
+        self.center = tuple(column_values(self.center, "center", "kpc").tolist())
         if self.aperture is not None:
             self.aperture = _positive(self.aperture, "kpc", "aperture")
         self.effective_area, self.exposure = _response(self.effective_area, self.exposure)

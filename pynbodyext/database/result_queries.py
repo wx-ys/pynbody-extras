@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import json
 from collections import defaultdict
-from collections.abc import Collection, Iterable, Iterator, Sequence
+from collections.abc import Collection, Iterable, Iterator, Sequence  # noqa: TC003 - runtime query annotations
 from dataclasses import dataclass, field, replace
 from operator import attrgetter
-from typing import TYPE_CHECKING, Any, Generic, TypeVar, overload
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import select
 
@@ -21,7 +21,7 @@ from pynbodyext.sql import insert_once
 from ._query_batch import matching_rows
 from .member_models import OutputObservation, SelectionOrigin, SelectionUse
 from .models import RecipeOutput, SaveOperation
-from .objects import Input, input_locator
+from .objects import Input, Matches, input_locator
 from .recipe_queries import (
     _matches_steps,
     matches_calculator,
@@ -40,7 +40,6 @@ if TYPE_CHECKING:
     from .members import Member, Origin
 
 Path = tuple[str, ...]
-Item = TypeVar("Item")
 
 
 def _json(value: Any) -> str:
@@ -63,34 +62,6 @@ def index_recipe(session: Session, signature: CalculatorSignature) -> None:
         for index, (path, leaf, declaration) in enumerate(output_declarations(signature))
     ]
     session.execute(insert_once(session, RecipeOutput), rows)
-
-
-class _Matches(Sequence[Item], Generic[Item]):
-    def __init__(self, items: Iterable[Item]) -> None:
-        self._items = tuple(items)
-
-    def __len__(self) -> int:
-        return len(self._items)
-
-    def __iter__(self) -> Iterator[Item]:
-        """Iterate over the stored matches in query order."""
-        return iter(self._items)
-
-    @overload
-    def __getitem__(self, index: int) -> Item: ...
-
-    @overload
-    def __getitem__(self, index: slice) -> tuple[Item, ...]: ...
-
-    def __getitem__(self, index: int | slice) -> Item | tuple[Item, ...]:
-        """Return one match by position or a tuple of matches for a slice."""
-        return self._items[index]
-
-    def one(self) -> Item:
-        """Return the sole match or raise ValueError for zero or multiple matches."""
-        if len(self) != 1:
-            raise ValueError(f"expected one match, found {len(self)}")
-        return self._items[0]
 
 
 @dataclass(frozen=True)
@@ -118,7 +89,7 @@ class MemberUse:
         return self.member.used_by
 
 
-class HitMembers(_Matches[MemberUse]):
+class HitMembers(Matches[MemberUse]):
     def __init__(self, items: Iterable[MemberUse], *, recorded: bool) -> None:
         super().__init__(items)
         self.recorded = recorded
@@ -206,7 +177,7 @@ class ResultHit:
             )
 
 
-class ResultHits(_Matches[ResultHit]):
+class ResultHits(Matches[ResultHit]):
     def __repr__(self) -> str:
         return f"<{len(self)} saved output matches>"
 
@@ -550,7 +521,6 @@ class ResultDiscovery:
                             hits.append(hit)
             return ResultHits(hits)
 
-
-def used_by(member: Member) -> ResultHits:
-    """Include each observed use of the selected origins, across confirmed versions."""
-    return ResultDiscovery(member._database)._query(selection=_OutputSelection(), member=member)
+    def _used_by(self, member: Member) -> ResultHits:
+        """Include each observed use of the selected origins, across confirmed versions."""
+        return self._query(selection=_OutputSelection(), member=member)

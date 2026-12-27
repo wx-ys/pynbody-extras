@@ -22,7 +22,7 @@ a function, or a node. A query may also exist only through a registry.
 Run failing contract tests first, then check reproducibility, signature and example tests,
 guide links, the standard Makefile checks and the full suite. Use synthetic stars for the pilot.
 A production discovery API, an MCP service, package-wide docstring migration and model benchmarking
-are separate work. See [TASK-0012](../TASK-0012/en.md) and [TASK-0015](../TASK-0015/en.md).
+are separate work. See [TASK-0012](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/TASK-0012/en.md) and [TASK-0015](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/TASK-0015/en.md).
 
 ## Outcome
 

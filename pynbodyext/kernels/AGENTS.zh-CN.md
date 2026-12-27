@@ -9,3 +9,10 @@
 3. 分别测试共享算法、实时测量和已存数据分析。检查单位、空选择、掩码、边界归属和舍入。
    运行[数值算法测试](../../tests/test_numerical_kernels.py)和
    [依赖检查](../../tests/test_package_layers_contract.py)。
+
+## 共享数组契约
+
+- [星表列转换](catalogue.py)分别读取数据掩码和单位元数据。测量值用 `column_values`，阈值用 `cut_in_column`，换算到主列参考系的坐标用 `values_in_column`。输出仍需宇宙学换算时保留来源。粒子键使用 [integer_ids](../util/arrays.py)，防止大整数舍入。
+- [minimum_image](neighbourhood.py) 接受与位移同单位的标量或逐轴周期长度。正好相差半个周期时，取最近的偶数镜像编号。该点是否可用由估计量决定。绕圈数与覆盖范围的限制在调用处明确处理。
+
+这些契约可用 `python -m pytest tests/test_numerical_kernels.py tests/test_catalogue_columns.py tests/test_filament_numerics.py` 验证。

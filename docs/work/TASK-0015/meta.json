@@ -18,5 +18,6 @@
   "locales": [
     "en",
     "zh-CN"
-  ]
+  ],
+  "promoted": ["docs/adr/0029-implementation-ownership.md", "docs/adr/0031-replay-and-display-boundaries.md"]
 }

@@ -15,5 +15,6 @@
   "locales": [
     "en",
     "zh-CN"
-  ]
+  ],
+  "promoted": ["docs/adr/0044-volume-posts-and-multiband.md", "docs/volume_rendering.md", "docs/volume_rendering.zh-CN.md"]
 }

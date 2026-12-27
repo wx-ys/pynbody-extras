@@ -4,7 +4,7 @@
 
 ## 目标
 
-在 [FEAT-0050](../FEAT-0050/zh-CN.md) 上复用 Camera、TransferFunction、ImageData
+在 [FEAT-0050](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0050/zh-CN.md) 上复用 Camera、TransferFunction、ImageData
 和 RenderResult。保留原生扩展的可选性，同时支持笛卡尔沉积场和 AREPO 生成点上的分片常数场。
 
 ## 验收标准

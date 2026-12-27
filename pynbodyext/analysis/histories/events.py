@@ -9,7 +9,7 @@ import numpy as np
 from pynbody.array import SimArray
 
 from pynbodyext.calculate.study.table import SavedResultRef, StudyTable, TimelineView
-from pynbodyext.kernels.catalogue import _number
+from pynbodyext.kernels.catalogue import quantity_value
 from pynbodyext.sublink import Key, SubLinkTree
 from pynbodyext.util._integers import as_integer
 
@@ -148,7 +148,7 @@ def _series(
     if column.dtype.kind not in "iuf":
         raise ValueError("Expected a real scalar column.")
     unit = getattr(column, "units", None)
-    cells = axis._cells_for_label(label)
+    cells = axis.cells_for_label(label)
     points = []
     for index, (snap, subhalo, _) in enumerate(axis.points):
         key = (snap, subhalo)
@@ -230,7 +230,7 @@ def threshold_crossings(
     if direction not in ("both", "rising", "falling"):
         raise ValueError("direction must be 'both', 'rising' or 'falling'.")
     _, points, unit = _series(table, label, units, max_snapshot_gap)
-    cut = _number(threshold, unit, "threshold")
+    cut = quantity_value(threshold, unit, "threshold")
     events = []
     for a, b in pairwise(points):
         if a.value is None or b.value is None or _gap(a, b, max_snapshot_gap):
@@ -249,7 +249,7 @@ def _mass_ratios(keys: tuple[Key, ...], masses: Mapping[Key, Scalar] | None) -> 
     def mass(key: Key) -> float | None:
         if masses is None or key not in masses:
             return None
-        value = _number(masses[key], "Msol", "progenitor mass")
+        value = quantity_value(masses[key], "Msol", "progenitor mass")
         if value <= 0:
             raise ValueError("Progenitor mass must be positive.")
         return value

@@ -133,3 +133,17 @@ uv run --no-sync python benchmarks/compare/volume.py --threads 4 --repeats 4
 计时涵盖完整投影或渲染，排除加载、沉积、单元几何计算、梯度拟合和结果校验。
 每次运行的视向速度图（km/s）或线性 RGB、透射率和覆盖率数组都必须在
 `rtol=atol=1e-12` 的容差内与基线一致。
+
+## 可复现的数值核对
+
+在已构建的工作区根目录运行，固定输入版本和线程数。[树与散射](compare/tree_scatter.py)使用本地 Gadget 样本与种子 23。
+先逐位比对更新和重建的树，再对 20 个目标点用显式求和核对加速度与势，最大绝对误差除以峰值应小于 1e-13。
+200 组分块测试独立枚举相交区间。查表前先求距离与光滑长度之比，保留舍入顺序，代数等价的平方写法可能跨越表格边界。
+
+分别在两个工作区运行[原生数组对照](compare/native_arrays.py)，指定输出 JSON 路径，第二次加 `--check old.json`。
+先比较形状、单位、数据类型和内容，再比较耗时。在独立 Windows 进程分别用 `f4` 和 `f8` 运行[内存峰值](compare/windows_peak.py)。
+百万粒子驻留内存后峰值未增加只能约束历史最高用量。长期所有权规则见 [ADR-038](../docs/adr/0038-native-array-ownership.md)。
+
+[气体平衡](../docs/thermochemistry.zh-CN.md)核对时，将未屏蔽参考表作为 [validate.py](compare/thermochemistry/validate.py) 的第一个输入。
+用同一张表、快照和首个目录分片运行 [observations.py](compare/thermochemistry/observations.py) 对照孔径结果。
+记录表格版本、屏蔽条件和孔径。两项可选检查需要本地输入，均可用 `--help` 查看参数。

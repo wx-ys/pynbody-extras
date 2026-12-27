@@ -19,5 +19,6 @@
   "locales": [
     "en",
     "zh-CN"
-  ]
+  ],
+  "promoted": ["docs/adr/0065-host-extensions.md", "docs/adr/0065-host-extensions.zh-CN.md", "pynbodyext/extensions/README.md", "pynbodyext/extensions/README.zh-CN.md"]
 }

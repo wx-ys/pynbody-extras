@@ -9,11 +9,18 @@ from typing import Any
 
 import numpy as np
 from numpy.typing import ArrayLike
-from pynbody.array import SimArray
 from scipy.spatial import cKDTree
 
-from pynbodyext.kernels.catalogue import _array, _check_dimension, _column_number, _identities, _unit
-from pynbodyext.kernels.catalogue_groups import _axis
+from pynbodyext.kernels.catalogue import (
+    catalogue_ids,
+    check_dimension,
+    column_unit,
+    column_values,
+    cut_in_column,
+    values_in_column,
+    with_unit,
+)
+from pynbodyext.kernels.catalogue_groups import sample_axis
 from pynbodyext.kernels.intervals import SampleAxis
 from pynbodyext.util._integers import as_integer
 
@@ -111,23 +118,15 @@ class NeighbourRedFraction:
 def _weights(values: ArrayLike | None, size: int) -> np.ndarray:
     if values is None:
         return np.broadcast_to(1.0, size)
-    w = _array(values, "weights", "1")
+    w = column_values(values, "weights", "1")
     if len(w) != size or np.any(w < 0) or not np.isfinite(w).all():
         raise ValueError("Provide one finite nonnegative weight per position.")
     return w
 
 
-def _lengths(values: ArrayLike, primary: ArrayLike, name: str) -> np.ndarray:
-    """Use the primary snapshot's cosmological context for the whole cube."""
-    unit = _unit(values)
-    scale = 1.0 if unit is None else _column_number(unit, primary, name)
-    raw = _array(values, name, vector=False)
-    return raw if scale == 1 else raw * scale
-
-
 def _coordinates(values: ArrayLike, length: float, primary: ArrayLike) -> np.ndarray:
-    _check_dimension(values, "kpc", "position")
-    pos = _lengths(values, primary, "positions")
+    check_dimension(values, "kpc", "position")
+    pos = values_in_column(values, primary, "positions")
     if pos.ndim != 2 or pos.shape[1] != 3 or not np.isfinite(pos).all():
         raise ValueError("Expected finite (N, 3) positions.")
     if not pos.size or (pos.min() >= 0 and pos.max() < length):
@@ -225,18 +224,17 @@ def _pairs(
     weights: ArrayLike | None,
     other_weights: ArrayLike | None,
 ) -> _Pairs:
-    box = _column_number(boxsize, positions, "boxsize")
+    box = cut_in_column(boxsize, positions, "boxsize")
     if box <= 0:
         raise ValueError("Use a positive box length.")
-    unit = _unit(positions)
-    bounds, axis = _axis(_lengths(edges, positions, "edges"))
+    unit = column_unit(positions)
+    bounds, axis = sample_axis(values_in_column(edges, positions, "edges"))
     if bounds[0] < 0 or bounds[-1] > box / 2:
         raise ValueError("Use radii between zero and half the box length.")
-    if unit is not None:
-        bounds = SimArray(bounds, unit, sim=getattr(positions, "sim", None))
+    bounds = with_unit(bounds, unit, source=positions)
     x = _coordinates(positions, box, positions)
     a = _weights(weights, len(x))
-    keys = _identities(ids, len(x)) if ids is not None else ()
+    keys = catalogue_ids(ids, len(x)) if ids is not None else ()
     if other is None:
         if other_ids is not None or other_weights is not None:
             raise ValueError("Secondary labels and weights require a secondary catalogue.")
@@ -247,7 +245,7 @@ def _pairs(
     b = _weights(other_weights, len(y))
     excluded = np.full(len(x), -1, dtype=np.intp)
     if other_ids is not None:
-        index = {key: i for i, key in enumerate(_identities(other_ids, len(y)))}
+        index = {key: i for i, key in enumerate(catalogue_ids(other_ids, len(y)))}
         excluded[:] = [index.get(key, -1) for key in keys]
     return _Pairs(x, y, a, b, excluded, False, box, bounds, axis)
 
@@ -480,6 +478,10 @@ def neighbour_red_fraction(
     draws = fraction[:-1] if k else None
     error = np.std(draws, axis=0) * np.sqrt(k - 1) if draws is not None else None
     return NeighbourRedFraction(
-        pairs.edges, np.asarray(all_weights[-1], dtype=float), np.asarray(red_weights[-1], dtype=float),
-        fraction[-1], draws, error
+        pairs.edges,
+        np.asarray(all_weights[-1], dtype=float),
+        np.asarray(red_weights[-1], dtype=float),
+        fraction[-1],
+        draws,
+        error,
     )

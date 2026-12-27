@@ -68,32 +68,30 @@ small kernel near the far end of a long ray is remeasured on the next run.
 | Topic | Implementation | Measurement | Public names |
 | --- | --- | --- | --- |
 | `base` | [properties/sums.py](../extensions/properties/sums.py) | Total over the current particle selection | `ParamSum` |
-| `base` | [properties/base.py](../extensions/properties/base.py) | Enclosed fractions and densities | `ParamContain`, `VolumeDensity`, `SurfaceDensity`, `RadiusAtSurfaceDensity` |
+| `base` | [properties/base.py](../extensions/properties/base.py) | Enclosed fractions and densities | `ParamContain`, `RadiusAtSurfaceDensity`, `SurfaceDensity`, `VolumeDensity` |
 | `base` | [calculate/nodes/properties.py](../calculate/nodes/properties.py) | Particle calculator interface | `PropertyBase` |
-| `generic` | [properties/generic.py](../extensions/properties/generic.py) | Centres, angular momentum, rotational support and virial radius | `CenPos`, `CenVel`, `AngMomVec`, `SpinParam`, `VirialRadius`, `KappaRot`, `KappaRotMean` |
+| `generic` | [properties/generic.py](../extensions/properties/generic.py) | Centres, angular momentum, rotational support and virial radius | `AngMomVec`, `CenPos`, `CenVel`, `KappaRot`, `KappaRotMean`, `SpinParam`, `VirialRadius` |
 | `inertia` | [properties/inertia.py](../extensions/properties/inertia.py) | Rotational inertia about the current origin | `InertiaTensor` |
 | `inertia` | [postprocessors/inertia.py](../extensions/postprocessors/inertia.py) | Principal moments and axes from a tensor | `PrincipalAxes` |
 | `shape` | [properties/shape.py](../extensions/properties/shape.py) | Ellipsoidal shell shapes and co-rotating kinetic energy fraction | `EllipsoidProfile`, `KappaCo` |
 | `spin` | [properties/spin.py](../extensions/properties/spin.py) | Component misalignment and counter-rotating fractions by radius | `SpinProfile` |
 | `spin` | [kernels/vectors.py](../kernels/vectors.py) | Angle between angular momentum vectors | `spin_angle_deg` |
-| `dynamics` | [properties/dynamics.py](../extensions/properties/dynamics.py) | Rotation curves, disc stability and velocity anisotropy | `RotationCurve`, `ToomreQ`, `VelocityAnisotropy` |
+| `dynamics` | [properties/dynamics.py](../extensions/properties/dynamics.py) | Rotation curves, disc stability, velocity anisotropy and annular Fourier modes | `FourierModes`, `RotationCurve`, `ToomreQ`, `VelocityAnisotropy` |
 | `dynamics` | [kernels/dynamics.py](../kernels/dynamics.py) | Epicyclic frequency from a rotation curve | `epicyclic_frequency` |
-| `potential` | [analysis/potential.py](../analysis/potential.py) | Fit, compare and save [potential models](../../docs/orbits.md) | `PotentialModel`, `fit_potential`, `fit_cylindrical_potential`, `direct_field` |
-| `potential` | [properties/potential.py](../extensions/properties/potential.py) | Spherical and cylindrical expansion calculators | `PotentialExpansion`, `CylindricalExpansion` |
+| `potential` | [analysis/potential.py](../analysis/potential.py) | Fit, compare and save [potential models](../../docs/orbits.md) | `PotentialModel`, `direct_field`, `fit_cylindrical_potential`, `fit_potential` |
+| `potential` | [properties/potential.py](../extensions/properties/potential.py) | Spherical and cylindrical expansion calculators | `CylindricalExpansion`, `PotentialExpansion` |
 | `torque` | [properties/torque.py](../extensions/properties/torque.py) | [Torque measurements](../../docs/torque.md) and source–target exchange | `GravitationalTorque`, `TorqueMatrix` |
 | `torque` | [analysis/torque.py](../analysis/torque.py) | Retain particle forces and reduce them in space | `TorqueResult` |
-| `torque` | [postprocessors/torque.py](../extensions/postprocessors/torque.py) | Radial profiles and signed maps | `TorqueProfile`, `TorqueMap` |
+| `torque` | [postprocessors/torque.py](../extensions/postprocessors/torque.py) | Radial profiles and signed maps | `TorqueMap`, `TorqueProfile` |
 | `orbits` | [analysis/orbits.py](../analysis/orbits.py) | Static and rigidly rotating test-particle orbits | `OrbitTrack`, `integrate_orbit` |
-| `orbits` | [postprocessors/orbits.py](../extensions/postprocessors/orbits.py) | Integrate and analyse an upstream field | `OrbitIntegration`, `OrbitFrequencies` |
+| `orbits` | [postprocessors/orbits.py](../extensions/postprocessors/orbits.py) | Integrate and analyse an upstream field | `OrbitFrequencies`, `OrbitIntegration` |
 | `frequencies` | [analysis/frequencies.py](../analysis/frequencies.py) | Frequency maps, drift, resonances and candidate families | `FrequencyMap`, `frequency_map` |
 | `frequencies` | [kernels/frequencies.py](../kernels/frequencies.py) | Continuous line frequencies, amplitudes and phases | `naff` |
-| `bars` | [properties/dynamics.py](../extensions/properties/dynamics.py) | Annular Fourier modes | `FourierModes` |
 | `bars` | [postprocessors/bars.py](../extensions/postprocessors/bars.py) | Coherent bar structure from measured modes | `BarStructure` |
 | `bars` | [kernels/bars.py](../kernels/bars.py) | Bar amplitude, phase and extent from arrays | `bar_structure` |
 | `bar_pattern_speed` | [properties/_dehnen_result.py](../extensions/properties/_dehnen_result.py) | Detached pattern speed and uncertainty | `DehnenResult` |
 | `bar_pattern_speed` | [properties/bar_pattern_speed.py](../extensions/properties/bar_pattern_speed.py) | Windowed bar angle and pattern speed from particles, with errors and correlation | `DehnenBar` |
-| `binding` | [properties/binding.py](../extensions/properties/binding.py) | Potential, kinetic, gas internal and total energy of an isolated selection | `SelfBinding` |
-| `unbinding` | [properties/binding.py](../extensions/properties/binding.py) | Iterative removal of unbound particles | `IterativeUnbinding` |
+| `binding` | [properties/binding.py](../extensions/properties/binding.py) | Energy of an isolated selection and iterative removal of unbound particles | `IterativeUnbinding`, `SelfBinding` |
 
 ## Gas, stars and feedback
 
@@ -112,15 +110,15 @@ boundary still runs on the current input.
 | Topic | Implementation | Measurement | Public names |
 | --- | --- | --- | --- |
 | `species` | [properties/species.py](../extensions/properties/species.py) | Gas composition, electrons and cooling terms | `GasSpecies` |
-| `thermochemistry` | [properties/thermochemistry.py](../extensions/properties/thermochemistry.py) | [Equilibrium ions, hydrogen and shell masses](../../docs/thermochemistry.md) | `IonizationEquilibrium`, `HydrogenPartition`, `SpeciesBudget` |
-| `ionization` | [products/ionization.py](../products/ionization.py) | Local and inline equilibrium grids | `ionization_table`, `load_ionization_table`, `interpolate_ionization` |
+| `thermochemistry` | [properties/thermochemistry.py](../extensions/properties/thermochemistry.py) | [Equilibrium ions, hydrogen and shell masses](../../docs/thermochemistry.md) | `HydrogenPartition`, `IonizationEquilibrium`, `SpeciesBudget` |
+| `ionization` | [products/ionization.py](../products/ionization.py) | Local and inline equilibrium grids | `interpolate_ionization`, `ionization_table`, `load_ionization_table` |
 | `species` | [postprocessors/species.py](../extensions/postprocessors/species.py) | Extract one component of a species measurement | `GasSpeciesField` |
 | `cgm` | [properties/cgm.py](../extensions/properties/cgm.py) | Phase mass and volume fractions, entropy proxy, cooling time and emission | `CGMProfile` |
 | `directional` | [properties/directional.py](../extensions/properties/directional.py) | Direction-dependent circumgalactic gas profiles | `DirectionalCGM` |
-| `flows` | [properties/flows.py](../extensions/properties/flows.py) | Signed shell flux, transport by phase and disc winds | `RadialMassFlux`, `RadialTransport`, `PlanarTransport` |
+| `flows` | [properties/flows.py](../extensions/properties/flows.py) | Signed shell flux, transport by phase and disc winds | `PlanarTransport`, `RadialMassFlux`, `RadialTransport` |
 | `flows` | [postprocessors/flows.py](../extensions/postprocessors/flows.py) | Mass loading from measured fluxes | `MassLoading` |
 | `winds` | [properties/winds.py](../extensions/properties/winds.py) | Wind speed percentiles and momentum flux | `WindProfile` |
-| `star_formation` | [properties/star_formation.py](../extensions/properties/star_formation.py) | Formation history, recent rates and gas and star formation surface densities | `StarFormationHistory`, `StarFormationRate`, `StarFormationLaw` |
+| `star_formation` | [properties/star_formation.py](../extensions/properties/star_formation.py) | Formation history, recent rates and gas and star formation surface densities | `StarFormationHistory`, `StarFormationLaw`, `StarFormationRate` |
 | `abundance` | [properties/abundance.py](../extensions/properties/abundance.py) | Element masses, number ratios, relative abundances and gradients | `AbundanceProfile` |
 | `chemistry` | [properties/chemistry.py](../extensions/properties/chemistry.py) | Metal budgets, abundance gradients and stellar ages | `ChemicalEvolution` |
 | `accretion` | [properties/accretion.py](../extensions/properties/accretion.py) | Black hole accretion, Eddington ratios and feedback power | `BlackHoleAccretion`, `black_hole_accretion` |
@@ -128,9 +126,9 @@ boundary still runs on the current input.
 | `freefall` | [properties/freefall.py](../extensions/properties/freefall.py) | Free-fall and cooling times | `FreeFallProfile` |
 | `jeans` | [properties/jeans.py](../extensions/properties/jeans.py) | Resolve gravitational collapse in a particle sample | `JeansAnalysis` |
 | `jeans` | [kernels/jeans.py](../kernels/jeans.py) | Jeans scales | `jeans_scales` |
-| `magnetism` | [properties/magnetism.py](../extensions/properties/magnetism.py) | Magnetic pressure, plasma β, Alfvén Mach number, disc fields and cosmic rays | `MagneticDiagnostics`, `DiscMagneticField`, `CosmicRayPressure` |
-| `turbulence` | [properties/turbulence.py](../extensions/properties/turbulence.py) | Mach numbers, gradients, pressure balance, vorticity and structure functions | `Turbulence`, `FieldGradients`, `LocalGasDynamics`, `VelocityStructureFunction` |
-| `shocks` | [properties/shocks.py](../extensions/properties/shocks.py) | Shock flags, dissipation and directional jump candidates | `ShockDiagnostics`, `DirectionalShocks`, `shock_jumps` |
+| `magnetism` | [properties/magnetism.py](../extensions/properties/magnetism.py) | Magnetic pressure, plasma β, Alfvén Mach number, disc fields and cosmic rays | `CosmicRayPressure`, `DiscMagneticField`, `MagneticDiagnostics` |
+| `turbulence` | [properties/turbulence.py](../extensions/properties/turbulence.py) | Mach numbers, gradients, pressure balance, vorticity and structure functions | `FieldGradients`, `LocalGasDynamics`, `Turbulence`, `VelocityStructureFunction` |
+| `shocks` | [properties/shocks.py](../extensions/properties/shocks.py) | Shock flags, dissipation and directional jump candidates | `DirectionalShocks`, `ShockDiagnostics`, `shock_jumps` |
 
 ## Catalogues and populations
 
@@ -162,15 +160,15 @@ at that offset. For weighted bins and discrete inverse CDF queries, see the
 
 | Topic | Implementation | Measurement | Public names |
 | --- | --- | --- | --- |
-| `membership` | [analysis/catalogues/membership.py](../analysis/catalogues/membership.py) | Particle membership, low-resolution contamination and tracer parents | `particle_membership`, `zoom_contamination`, `map_tracer_parents`, `ParticleMembership`, `TracerParent`, `ZoomContamination` |
-| `crossmatch` | [analysis/catalogues/crossmatch.py](../analysis/catalogues/crossmatch.py) | Object links from shared IDs or external tables | `crossmatch_catalogues`, `external_matches`, `CatalogueMatches`, `CataloguePair` |
-| `matching` | [analysis/catalogues/matching.py](../analysis/catalogues/matching.py) | Stratified sampling and matched controls | `stratified_sample`, `match_controls`, `ControlMatch`, `StratifiedSample` |
-| `neighbours` | [analysis/catalogues/neighbours.py](../analysis/catalogues/neighbours.py) | Periodic neighbours, companion mass ratios and isolation | `neighbour_environment`, `NeighbourEnvironment` |
-| `environment` | [properties/environment.py](../extensions/properties/environment.py) | Neighbour density, centre offsets and satellite ram pressure | `NeighbourDensity`, `CenterOffset`, `SatelliteEnvironment` |
+| `membership` | [analysis/catalogues/membership.py](../analysis/catalogues/membership.py) | Particle membership, low-resolution contamination and tracer parents | `ParticleMembership`, `TracerParent`, `ZoomContamination`, `map_tracer_parents`, `particle_membership`, `zoom_contamination` |
+| `crossmatch` | [analysis/catalogues/crossmatch.py](../analysis/catalogues/crossmatch.py) | Object links from shared IDs or external tables | `CatalogueMatches`, `CataloguePair`, `crossmatch_catalogues`, `external_matches` |
+| `matching` | [analysis/catalogues/matching.py](../analysis/catalogues/matching.py) | Stratified sampling and matched controls | `ControlMatch`, `StratifiedSample`, `match_controls`, `stratified_sample` |
+| `neighbours` | [analysis/catalogues/neighbours.py](../analysis/catalogues/neighbours.py) | Periodic neighbours, companion mass ratios and isolation | `NeighbourEnvironment`, `neighbour_environment` |
+| `environment` | [properties/environment.py](../extensions/properties/environment.py) | Neighbour density, centre offsets and satellite ram pressure | `CenterOffset`, `NeighbourDensity`, `SatelliteEnvironment` |
 | `environment` | [analysis/catalogues/environment.py](../analysis/catalogues/environment.py) | Catalogue densities, stripping and orbital environment | `neighbour_density`, `orbit_environment`, `stripping_pressure` |
-| `clustering` | [analysis/catalogues/clustering.py](../analysis/catalogues/clustering.py) | Periodic clustering and red neighbour fractions | `periodic_correlation`, `neighbour_red_fraction`, `NeighbourRedFraction`, `PeriodicCorrelation` |
-| `population` | [analysis/catalogues/population.py](../analysis/catalogues/population.py) | Mass functions, quantiles, main-sequence offsets, quenched fractions and stacked profiles | `mass_function`, `conditional_percentiles`, `star_forming_sequence`, `stack_profiles`, `ConditionalPercentiles`, `MassFunction`, `ProfileStack`, `StarFormingSequence` |
-| `alignment` | [analysis/catalogues/alignment.py](../analysis/catalogues/alignment.py) | Alignment across objects and epochs, grouped statistics and errors | `align_results`, `stack_results`, `AlignedResults`, `ResultStack` |
+| `clustering` | [analysis/catalogues/clustering.py](../analysis/catalogues/clustering.py) | Periodic clustering and red neighbour fractions | `NeighbourRedFraction`, `PeriodicCorrelation`, `neighbour_red_fraction`, `periodic_correlation` |
+| `population` | [analysis/catalogues/population.py](../analysis/catalogues/population.py) | Mass functions, quantiles, main-sequence offsets, quenched fractions and stacked profiles | `ConditionalPercentiles`, `MassFunction`, `ProfileStack`, `StarFormingSequence`, `conditional_percentiles`, `mass_function`, `stack_profiles`, `star_forming_sequence` |
+| `alignment` | [analysis/catalogues/alignment.py](../analysis/catalogues/alignment.py) | Alignment across objects and epochs, grouped statistics and errors | `AlignedResults`, `ResultStack`, `align_results`, `stack_results` |
 
 ## Histories and events
 
@@ -178,21 +176,21 @@ at that offset. For weighted bins and discrete inverse CDF queries, see the
 
 | Topic | Implementation | Measurement | Public names |
 | --- | --- | --- | --- |
-| `assembly` | [analysis/histories/assembly.py](../analysis/histories/assembly.py) | Main-branch mass assembly, first infall and thermal history before infall | `assembly_history`, `first_infall`, `AssemblyHistory`, `FirstCrossing`, `InfallHistory` |
-| `splashback` | [analysis/histories/splashback.py](../analysis/histories/splashback.py) | First orbital passages and particle populations | `splashback_events`, `SplashbackEvents` |
-| `halo_boundary` | [analysis/histories/halo_boundary.py](../analysis/histories/halo_boundary.py) | First-apocentre percentiles, angular cells and recent growth | `splashback_radius`, `SplashbackRadius` |
-| `evolution` | [analysis/histories/evolution.py](../analysis/histories/evolution.py) | Spin flips along a main branch with gaps retained | `spin_flips`, `SpinChange` |
+| `assembly` | [analysis/histories/assembly.py](../analysis/histories/assembly.py) | Main-branch mass assembly, first infall and thermal history before infall | `AssemblyHistory`, `FirstCrossing`, `InfallHistory`, `assembly_history`, `first_infall` |
+| `splashback` | [analysis/histories/splashback.py](../analysis/histories/splashback.py) | First orbital passages and particle populations | `SplashbackEvents`, `splashback_events` |
+| `halo_boundary` | [analysis/histories/halo_boundary.py](../analysis/histories/halo_boundary.py) | First-apocentre percentiles, angular cells and recent growth | `SplashbackRadius`, `splashback_radius` |
+| `evolution` | [analysis/histories/evolution.py](../analysis/histories/evolution.py) | Spin flips along a main branch with gaps retained | `SpinChange`, `spin_flips` |
 | `trajectories` | [properties/trajectories.py](../extensions/properties/trajectories.py) | Sample tracked particle IDs in one snapshot | `ParticleSample` |
 | `phase_space` | [properties/phase_space.py](../extensions/properties/phase_space.py) | Estimate [six-dimensional mass density](../../docs/phase_space.md) | `PhaseSpaceDensity` |
 | `phase_space` | [postprocessors/phase_space.py](../extensions/postprocessors/phase_space.py) | Reduce a density estimate to mass and volume curves | `PhaseSpaceDistribution` |
-| `phase_space` | [analysis/phase_space.py](../analysis/phase_space.py) | Measure source particles, independent probes or excess mass | `phase_space_density`, `phase_space_distribution`, `PhaseSpaceEstimate`, `PhaseSpaceCurve` |
-| `phase_space` | [analysis/histories/phase_space.py](../analysis/histories/phase_space.py) | Compare tracked populations on a shared density grid | `PhaseSpaceMixing`, `MixingHistory` |
-| `trajectories` | [analysis/histories/trajectories.py](../analysis/histories/trajectories.py) | Particle tracks, ejection and return intervals | `particle_trajectories`, `ParticleTrajectories`, `RecyclingEvent` |
+| `phase_space` | [analysis/phase_space.py](../analysis/phase_space.py) | Measure source particles, independent probes or excess mass | `PhaseSpaceCurve`, `PhaseSpaceEstimate`, `phase_space_density`, `phase_space_distribution` |
+| `phase_space` | [analysis/histories/phase_space.py](../analysis/histories/phase_space.py) | Compare tracked populations on a shared density grid | `MixingHistory`, `PhaseSpaceMixing` |
+| `trajectories` | [analysis/histories/trajectories.py](../analysis/histories/trajectories.py) | Particle tracks, ejection and return intervals | `ParticleTrajectories`, `RecyclingEvent`, `particle_trajectories` |
 | `angular_momentum` | [analysis/histories/angular_momentum.py](../analysis/histories/angular_momentum.py) | Fixed-ID and control-volume angular momentum budgets | `AngularMomentumBudget`, `angular_momentum_budget` |
 | `filaments` | [analysis/histories/filaments.py](../analysis/histories/filaments.py) | Compare a reference branch across measured epochs | `filament_history` |
-| `track_environment` | [analysis/histories/track_environment.py](../analysis/histories/track_environment.py) | Ambient fields along tracks, phase residence and integrated ram pressure | `trajectory_environment`, `phase_residence`, `TrajectoryEnvironment` |
-| `events` | [analysis/histories/events.py](../analysis/histories/events.py) | Threshold crossings and changes across mergers | `threshold_crossings`, `merger_changes`, `EvolutionEvent` |
-| `windows` | [analysis/histories/windows.py](../analysis/histories/windows.py) | Event windows, stacking, quenching and rejuvenation | `event_windows`, `stack_events`, `quenching_events`, `EventStack`, `EventWindow` |
+| `track_environment` | [analysis/histories/track_environment.py](../analysis/histories/track_environment.py) | Ambient fields along tracks, phase residence and integrated ram pressure | `TrajectoryEnvironment`, `phase_residence`, `trajectory_environment` |
+| `events` | [analysis/histories/events.py](../analysis/histories/events.py) | Threshold crossings and changes across mergers | `EvolutionEvent`, `merger_changes`, `threshold_crossings` |
+| `windows` | [analysis/histories/windows.py](../analysis/histories/windows.py) | Event windows, stacking, quenching and rejuvenation | `EventStack`, `EventWindow`, `event_windows`, `quenching_events`, `stack_events` |
 
 ## Projected measurements and spectra
 
@@ -206,7 +204,7 @@ at that offset. For weighted bins and discrete inverse CDF queries, see the
 | `kinematics` | [analysis/kinematics.py](../analysis/kinematics.py) | Mix velocity moments over pixels or apertures | `combine_kinematics` |
 | `observables` | [properties/observables.py](../extensions/properties/observables.py) | Intrinsic X-ray surface brightness and thermal and kinetic SZ signals | `GasProjection`, `gas_projection_image` |
 | `apertures` | [postprocessors/apertures.py](../extensions/postprocessors/apertures.py) | X-ray and SZ aperture integrals, peaks and centroid shifts | `GasAperture`, `gas_aperture` |
-| `observation` | [postprocessors/observation.py](../extensions/postprocessors/observation.py) | Survey geometry, X-ray flux, absorption path and volume | `observation_geometry`, `XRayObservation`, `absorption_path`, `survey_volume`, `xray_observation` |
+| `observation` | [postprocessors/observation.py](../extensions/postprocessors/observation.py) | Survey geometry, X-ray flux, absorption path and volume | `XRayObservation`, `absorption_path`, `observation_geometry`, `survey_volume`, `xray_observation` |
 | `lensing` | [kernels/lensing.py](../kernels/lensing.py) | Lensing geometry, maps and radial profiles from arrays | `lensing_geometry`, `lensing_map`, `lensing_profile` |
 | `lensing` | [postprocessors/lensing.py](../extensions/postprocessors/lensing.py) | Lensing map from an upstream value | `LensingMap` |
 | `lensing` | [properties/lensing.py](../extensions/properties/lensing.py) | Projected particle lensing profile | `LensingProfile` |
@@ -216,10 +214,10 @@ at that offset. For weighted bins and discrete inverse CDF queries, see the
 | `columns` | [postprocessors/columns.py](../extensions/postprocessors/columns.py) | Covering fractions from an upstream column map | `CoveringFraction` |
 | `columns` | [calculate/bins/gas_maps.py](../calculate/bins/gas_maps.py) | Threshold area fractions in annuli or sectors | `covering_fraction` |
 | `sightlines` | [properties/sightlines.py](../extensions/properties/sightlines.py) | Columns, velocity distributions, dispersion and rotation measures | `Sightline` |
-| `absorption` | [postprocessors/absorption.py](../extensions/postprocessors/absorption.py) | Absorption lines and column density distributions | `absorption_line`, `SightlineAbsorption`, `sightline_absorption`, `column_density_distribution` |
+| `absorption` | [postprocessors/absorption.py](../extensions/postprocessors/absorption.py) | Absorption lines and column density distributions | `SightlineAbsorption`, `absorption_line`, `column_density_distribution`, `sightline_absorption` |
 | `line_profiles` | [analysis/line_profiles.py](../analysis/line_profiles.py) | Voigt profiles and instrumental broadening | `voigt_spectrum` |
 | `ppv` | [properties/ppv.py](../extensions/properties/ppv.py) | Position-position-velocity cube | `PPVCube` |
-| `ppv` | [kernels/ppv.py](../kernels/ppv.py) | Array reductions on measured PPV cubes | `ppv_spectrum`, `position_velocity` |
+| `ppv` | [kernels/ppv.py](../kernels/ppv.py) | Array reductions on measured PPV cubes | `position_velocity`, `ppv_spectrum` |
 | `ppv` | [posts/ppv.py](../extensions/posts/ppv.py) | Integrated spectrum and position-velocity diagram | `PositionVelocity`, `PPVSpectrum` |
 | `ppv` | [products/ppv.py](../products/ppv.py) | HDF5 cube export | `write_ppv` |
 
@@ -233,13 +231,13 @@ For a selected binned image use [`.image.clumps()`](../calculate/bins/README.md)
 | --- | --- | --- | --- |
 | `fields` | [properties/fields.py](../extensions/properties/fields.py) | Deposit particle fields and sample SPH fields | `ParticleDeposit`, `SPHSample` |
 | `fields` | [postprocessors/fields.py](../extensions/postprocessors/fields.py) | Sample an upstream grid | `GridSample` |
-| `cosmic_web` | [postprocessors/cosmic_web.py](../extensions/postprocessors/cosmic_web.py) | Gravitational and velocity environments on full periodic grids | `TWeb`, `VWeb`, `TidalAnisotropy`, `t_web`, `v_web`, `tidal_anisotropy` |
+| `cosmic_web` | [postprocessors/cosmic_web.py](../extensions/postprocessors/cosmic_web.py) | Gravitational and velocity environments on full periodic grids | `TidalAnisotropy`, `TWeb`, `VWeb`, `t_web`, `tidal_anisotropy`, `v_web` |
 | `fields` | [kernels/grids.py](../kernels/grids.py) | Interpolate an array on a grid | `sample_grid` |
 | `leaf_grid` | [properties/leaf_grid.py](../extensions/properties/leaf_grid.py) | Construct an adaptive leaf grid | `LeafGrid` |
-| `leaf_grid` | [kernels/leaf_grid.py](../kernels/leaf_grid.py) | Leaf deposition, gradients, sampling and rays | `leaf_deposit`, `leaf_sample`, `leaf_ray`, `leaf_gradient` |
+| `leaf_grid` | [kernels/leaf_grid.py](../kernels/leaf_grid.py) | Leaf deposition, gradients, sampling and rays | `leaf_deposit`, `leaf_gradient`, `leaf_ray`, `leaf_sample` |
 | `grid_rays` | [util/camera.py](../util/camera.py) | Viewing geometry | `Camera` |
 | `grid_rays` | [postprocessors/grid_rays.py](../extensions/postprocessors/grid_rays.py) | Process rays or off-axis projections from upstream grids | `GridRay`, `OffAxisProjection` |
-| `grid_rays` | [kernels/grid_rays.py](../kernels/grid_rays.py) | Ray transfer and projections from grid arrays | `ray_transfer`, `grid_ray`, `off_axis_projection` |
+| `grid_rays` | [kernels/grid_rays.py](../kernels/grid_rays.py) | Ray transfer and projections from grid arrays | `grid_ray`, `off_axis_projection`, `ray_transfer` |
 | `grid_rays` | [util/rays.py](../util/rays.py) | Project grid fields along rays | `project_grid` |
 | `voronoi` | [properties/voronoi.py](../extensions/properties/voronoi.py) | Portable physical gas sites and scalar fields with on-demand projection | `VoronoiMeasurement` |
 | `streamlines` | [postprocessors/streamlines.py](../extensions/postprocessors/streamlines.py) | Follow a measured vector field | `Streamline` |
@@ -251,14 +249,14 @@ For a selected binned image use [`.image.clumps()`](../calculate/bins/README.md)
 | `clump_catalogue` | [postprocessors/clump_catalogue.py](../extensions/postprocessors/clump_catalogue.py) | Summarize an upstream grid clump measurement | `GridClumpCatalogue` |
 | `clump_catalogue` | [kernels/clump_catalogue.py](../kernels/clump_catalogue.py) | Build a catalogue from grid clump arrays | `grid_clump_catalogue` |
 | `surfaces` | [postprocessors/surfaces.py](../extensions/postprocessors/surfaces.py) | Find clumps, isosurfaces and fluxes in an upstream field | `GridClumps`, `IsoSurface`, `SurfaceFlux` |
-| `surfaces` | [kernels/surfaces.py](../kernels/surfaces.py) | Clump trees, triangulated surfaces and fluxes from arrays | `clump_tree`, `ClumpTree`, `grid_clumps`, `iso_surface`, `surface_flux`, `triangular_surface` |
-| `surface_transport` | [postprocessors/surface_transport.py](../extensions/postprocessors/surface_transport.py) | Multi-field surface statistics, vector integrals and transport | `SurfaceStatistics`, `SurfaceIntegral`, `SurfaceTransport`, `surface_integral`, `surface_statistics`, `surface_transport`, `AngularMomentumFlux`, `angular_momentum_flux` |
+| `surfaces` | [kernels/surfaces.py](../kernels/surfaces.py) | Clump trees, triangulated surfaces and fluxes from arrays | `ClumpTree`, `clump_tree`, `grid_clumps`, `iso_surface`, `surface_flux`, `triangular_surface` |
+| `surface_transport` | [postprocessors/surface_transport.py](../extensions/postprocessors/surface_transport.py) | Multi-field surface statistics, vector integrals and transport | `AngularMomentumFlux`, `SurfaceIntegral`, `SurfaceStatistics`, `SurfaceTransport`, `angular_momentum_flux`, `surface_integral`, `surface_statistics`, `surface_transport` |
 | `filaments` | [postprocessors/filaments.py](../extensions/postprocessors/filaments.py) | [Filament extraction](../../docs/filaments.md) from spatial grids and maps | `FilamentSkeleton`, `filament_skeleton` |
-| `filaments` | [kernels/filaments.py](../kernels/filaments.py) | Branch geometry, transported frames and distances | `filament_graph`, `filament_frame`, `filament_distance` |
+| `filaments` | [kernels/filaments.py](../kernels/filaments.py) | Branch geometry, transported frames and distances | `filament_distance`, `filament_frame`, `filament_graph` |
 | `filament_matching` | [kernels/filament_matching.py](../kernels/filament_matching.py) | Compare tracers by bidirectional arc coverage | `match_filaments` |
 | `filament_profiles` | [postprocessors/filament_profiles.py](../extensions/postprocessors/filament_profiles.py) | Line mass, width and field profiles along a branch | `FilamentProfile`, `filament_profile` |
 | `filament_transport` | [postprocessors/filament_transport.py](../extensions/postprocessors/filament_transport.py) | Oriented disk and lateral fluxes | `FilamentTransport`, `filament_transport` |
-| `velocity_spectrum` | [postprocessors/velocity_spectrum.py](../extensions/postprocessors/velocity_spectrum.py) | Compressive, solenoidal and density-weighted spectra on periodic grids | `velocity_spectrum`, `DensityVelocitySpectrum`, `density_velocity_spectrum` |
+| `velocity_spectrum` | [postprocessors/velocity_spectrum.py](../extensions/postprocessors/velocity_spectrum.py) | Compressive, solenoidal and density-weighted spectra on periodic grids | `DensityVelocitySpectrum`, `density_velocity_spectrum`, `velocity_spectrum` |
 
 ## Statistics and data products
 
@@ -272,7 +270,7 @@ For a selected binned image use [`.image.clumps()`](../calculate/bins/README.md)
 | `particle_chunks` | [properties/particle_chunks.py](../extensions/properties/particle_chunks.py) | Stream particle chunks into a fixed profile | `ChunkedProfile`, `chunked_profile`, `iter_particle_chunks` |
 | `particle_chunks` | [products/particle_chunks.py](../products/particle_chunks.py) | Read selected particle fields in HDF5 chunks | `iter_hdf5_particles` |
 | `arepo` | [products/arepo.py](../products/arepo.py) | [Cosmological AREPO snapshot checks and region reads](../../docs/arepo.md) | `ArepoSnapshot`, `inspect_arepo`, `iter_arepo_particles` |
-| `products` | [products/grid.py](../products/grid.py) | Grid and cube I/O, chunk iteration and reductions | `write_product`, `read_product`, `iter_product_chunks`, `reduce_product`, `write_fits` |
+| `products` | [products/grid.py](../products/grid.py) | Grid and cube I/O, chunk iteration and reductions | `iter_product_chunks`, `read_product`, `reduce_product`, `write_fits`, `write_product` |
 | `products` | [postprocessors/products.py](../extensions/postprocessors/products.py) | Isotropic spatial power spectra | `PowerSpectrum`, `power_spectrum` |
-| `field_products` | [products/field_products.py](../products/field_products.py) | Multi-field HDF5, FITS and sky coordinates | `write_fields`, `read_fields`, `sky_coordinates` |
-| `lightcone` | [analysis/lightcone.py](../analysis/lightcone.py) | Light cone shells, projections and path coverage | `lightcone_shells`, `lightcone_projection` |
+| `field_products` | [products/field_products.py](../products/field_products.py) | Multi-field HDF5, FITS and sky coordinates | `read_fields`, `sky_coordinates`, `write_fields` |
+| `lightcone` | [analysis/lightcone.py](../analysis/lightcone.py) | Light cone shells, projections and path coverage | `lightcone_projection`, `lightcone_shells` |

@@ -43,3 +43,5 @@ existing observation scope and restore the hooks on exit. P0 now checks a
 frequently used read across 600 observation scopes and a mutation through a
 non-cached child. Recompute affected results if an observed run reused a value
 after editing fields in a long-lived Python 3.13 process.
+
+Merged in #152 (`acfee84`).

@@ -1,6 +1,6 @@
 # ADR-057 · Compatible SPH execution and smoothing-length reuse
 
-[简体中文](0057-compatible-sph-execution.zh-CN.md) · [FEAT-0072](../work/FEAT-0072/en.md) · [Weighted queries](0054-weighted-query-contract.md)
+[简体中文](0057-compatible-sph-execution.zh-CN.md) · FEAT-0072 · [Weighted queries](0054-weighted-query-contract.md)
 
 **Scope approved by the maintainer on 2026-12-23. Implementation merged in [PR #129](https://github.com/wx-ys/pynbody-extras/pull/129).**
 

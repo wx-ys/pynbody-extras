@@ -43,3 +43,9 @@
 - Reproduced a missing mass read on Windows CPython 3.13.18 after repeated subscription specialisation and replacement of SimSnap.__getitem__. Added a failing hot subscription test. The observer now wraps the field accessor. P0 also checks the existing mutation regression. No test exclusion or retry was added.
 - After the fix, 140 focused tests passed with Python 3.13, including the runtime examples, observer report, mutation case and repeated read. The corresponding Python 3.11 run with selection observations passed 172 cases.
 - Next: verify all hosted tiers on the revised branch, then review #152. The pull request contains the final hosted evidence.
+
+## 2026-12-28 — integration check
+
+- State: done
+- Done: Confirmed #152 in the first-parent history at `acfee84`.
+- Next: Maintain docs/design/architecture.md and its regression coverage.

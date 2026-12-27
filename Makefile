@@ -34,7 +34,8 @@ help:
 	@printf "  $(C_CYAN)test-data$(C_RESET)          Run only tests needing testdata$(C_RESET)\n"
 	@printf "  $(C_CYAN)setup$(C_RESET)              Create .venv and install git hooks$(C_RESET)\n"
 	@printf "  $(C_CYAN)docs-check$(C_RESET)         Validate work-item pairs and index$(C_RESET)\n"
-	@printf "  $(C_CYAN)docs-index$(C_RESET)         Regenerate docs/work/INDEX.md$(C_RESET)\n"
+	@printf "  $(C_CYAN)docs-index$(C_RESET)         Refresh the queue and remove expired records$(C_RESET)\n"
+	@printf "  $(C_CYAN)docs-retention$(C_RESET)     Check for overdue work records without writing$(C_RESET)\n"
 	@printf "  $(C_CYAN)work-item$(C_RESET)          Create a bilingual work item$(C_RESET)\n"
 	@printf "  $(C_CYAN)archive-item$(C_RESET)       Archive a done item into docs/history$(C_RESET)\n"
 	@printf "\n"
@@ -46,7 +47,7 @@ help:
 	@printf "  $(C_CYAN)bench-continuous$(C_RESET)   Regression gate: BASE..HEAD (FACTOR)$(C_RESET)\n"
 
 
-.PHONY: packaging-check setup require-dev lint format typecheck test test-all test-data check docs-check docs-index work-item archive-item
+.PHONY: packaging-check setup require-dev lint format typecheck test test-all test-data check docs-check docs-index docs-retention work-item archive-item
 
 # One-command bootstrap for a fresh clone. `.python-version` pins the interpreter.
 setup:
@@ -89,7 +90,10 @@ docs-check:
 	$(PY) scripts/check_docs.py
 
 docs-index:
-	$(PY) scripts/render_index.py
+	$(PY) scripts/archive_work_item.py --expired
+
+docs-retention:
+	$(PY) scripts/check_docs.py --check-retention
 
 work-item:
 	$(PY) scripts/new_work_item.py --type "$(TYPE)" --title-en "$(TITLE_EN)" --title-zh "$(TITLE_ZH)"

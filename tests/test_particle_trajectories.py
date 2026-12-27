@@ -236,6 +236,31 @@ def test_recycling_is_invariant_at_aperture_boundary():
     assert tracks.recycling_events(10) == (event,)
 
 
+def test_recycling_converts_radius_and_clock_before_comparing_and_keeps_explicit_gaps():
+    from pynbodyext.properties import first_infall
+
+    tracks = history([None, 1, 3, 1])
+    tracks.position.convert_units("pc")
+    radius = {2: SimArray(2000.0, "pc"), 3: "2 kpc", 4: 2}
+    times = {2: 0, 3: SimArray(1000.0, "Myr"), 4: 2}
+    (event,) = tracks.recycling_events(radius, times_gyr=times)
+    assert event.ejection == (2, 3) and event.return_interval == (3, 4)
+    assert event.duration_bounds_gyr == pytest.approx((0, 2))
+    shifted = {2: -1., 3: 0., 4: 1.}
+    assert tracks.recycling_events(2, times_gyr=shifted) == (event,)
+    # First infall stays censored even when a later cycle is completely observed.
+    assert first_infall(tracks, radius, times_gyr=times)[0].outer.reason == "missing"
+    with pytest.raises(ValueError, match="radius_kpc"):
+        tracks.recycling_events("1 Myr")
+
+
+def test_recycling_rejects_unmeasured_distance_before_classifying_crossings():
+    tracks = history([1, 1, 1])
+    tracks.position[1, 0, 0] = np.nan
+    with pytest.raises(ValueError, match="finite"):
+        tracks.recycling_events(2)
+
+
 def test_masked_presence_cannot_create_a_crossing():
     frame = ParticleSample([7])(snapshot(1).gas)
     frame["present"] = np.ma.array([True], mask=True)
