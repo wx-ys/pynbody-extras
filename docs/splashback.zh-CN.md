@@ -74,9 +74,10 @@ $N_{\rm eff}=(\sum m)^2/\sum m^2$ 至少为 `min_effective`，默认 10。
 `multiple_minima` 提示存在多个候选极小值。局部法至少需要 `window + 2` 个有效球壳，拟合法至少需要九个。
 
 `resamples` 至少为 2 时，对各壳层乘以相互独立、均值为 1、方差为 $1/N_{\rm eff}$ 的伽马随机数。
-每次重复搜索，或以原拟合解为起点重新拟合。至少两次且不少于一半的抽样得到极小值时，
-`interval` 和 `truncation_interval` 才报告条件分布的第 16 至 84 百分位。
-检查 `resample_success`。这类区间没有计入壳层相关性、定心、子结构、背景和方法选择造成的误差。
+每次重复搜索，或以原拟合解为起点重新拟合。`interval` 和 `truncation_interval` 分别报告条件分布的第 16 至 84 百分位。
+每项都要求有实测值，且相应的成功抽样至少有两次、占比不低于一半。`resample_success` 统计检出极小值的次数，
+`truncation_success` 单独统计截断参数受到约束的拟合次数，后者包括未检出斜率极小值的拟合。
+这类区间没有计入壳层相关性、定心、子结构、背景和方法选择造成的误差。
 
 ## 多个输出时刻
 
@@ -105,7 +106,7 @@ def measure_passages(outputs, ids, ages, centers, boxes, radii, coverage, max_st
 逐时刻换算原始共动目录中的坐标与盒长，包括 $a$ 和 $h$ 因子。粒子查询会换算实测字段。
 每个输出都相对于当时的暗晕中心重新计算最小像。
 示例跳过速度读取。需要速度约束时，用默认的 `ParticleSample(ids)`。
-所有实测帧必须采用相同选项。仅查询位置时，`velocity=None`，无法给出相对速度或冲压。
+所有实测帧必须采用相同选项。仅查询位置时，`velocity=None`，无法给出相对速度、冲压或六维相空间密度。
 
 对于已离线保存的[主分支 StudyTable](database.zh-CN.md)，可用
 `tracks = particle_trajectories(table, "dm")` 代替逐帧查询。该列在各时刻应保存相同 ID 查询的
@@ -172,11 +173,14 @@ def compare_epochs(events, targets, masses, scales):
   在三倍核宽处截断。可按查询顺序提供非负 `weights` 乘以时间权重。
   用加权经验分布的反函数定义百分位。报告 `mean`、`percentile`、`weighted_time_gyr`、`count`、
   `effective_count` 和 `time_weight`。默认有效样本量与时间权重之和都至少为 10。不在端点外推。
+  如果主分支时间轴在目标时刻或之前中断，事件样本留空并给出 `incomplete_history` 警告。
+  粒子重新出现时，先前已确认的近心点仍能证明它已经绕行。
 - `spread` 描述加权事件半径分布。`interval` 和 `mean_interval` 对 ID 做等概率自助重采样，并保留其权重。
   这些区间没有计入相关粒子流、漏检、轨道插值和参考系误差。检查 `coarse_sampling`、
   `time_window_clipped`、`interrupted_tracks` 与 `left_censored`。
-- 首次远心点归到最近的单位方向，距离相同则选靠前的方向。每个方向单独给出 `sector_status` 和自助区间。
-  当方向包围原点且所有分区支持充足时，用 $R_V=(\sum_i\Omega_i R_i^3/4\pi)^{1/3}$ 对分区常数半径图积分。
+- 首次远心点归到最近的单位方向。分配事件和积分立体角前统一归一化合格方向，消除长度舍入误差。
+  距离相同则选靠前的方向。每个方向单独给出 `sector_status` 和自助区间。
+  当方向包围原点且所有分区支持充足时，用 $R_V=\left(\frac{\sum_i\Omega_i R_i^3}{4\pi}\right)^{1/3}$ 对分区常数半径图积分。
   `solid_angles` 用球面度表示。`angular_scatter` 是立体角加权标准差与加权均值之比。
   `volume_interval` 在各分区内重采样。缺测分区保留 NaN。
   旋转和加密方向网格以检验稳定性。离散方向测量无法证明连续焦散面的存在。

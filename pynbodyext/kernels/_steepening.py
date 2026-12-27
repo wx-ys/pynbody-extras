@@ -195,6 +195,7 @@ def steepening(
         "interval": np.full(2, np.nan),
         "truncation_interval": np.full(2, np.nan),
         "resample_success": 0,
+        "truncation_success": 0,
         "log_slope": np.full_like(density, np.nan),
         "model_density": np.full_like(density, np.nan),
         "shell_radius": radius,
@@ -219,19 +220,24 @@ def steepening(
     else:
         model = TruncatedProfile(lower[run], upper[run], neff, alpha, beta, background)
         measure = _fitted_minimum(result, run, x, rho, search, model, min_depth)
-    if result["status"] == "ok" and resamples and measure is not None:
-        draws = []
-        rng = np.random.default_rng(seed)
-        for _ in range(resamples):
-            # Independent positive multipliers with fractional variance 1/N_eff.
-            draw = measure(rho * rng.gamma(neff, 1.0 / neff))
-            if np.isfinite(draw[0]):
-                draws.append(draw)
-        result["resample_success"] = len(draws)
-        if len(draws) >= max(2, resamples / 2):
-            result["interval"] = np.percentile(np.asarray(draws)[:, 0], [16, 84])
-            if method == "truncated":
-                result["truncation_interval"] = np.percentile(np.asarray(draws)[:, 1], [16, 84])
-        else:
-            warnings.append("unstable_resampling")
+    if not resamples or measure is None or (method == "local" and result["status"] != "ok"):
+        return result
+    draws = np.empty((resamples, 2))
+    rng = np.random.default_rng(seed)
+    for i in range(resamples):
+        # Independent positive multipliers with fractional variance 1/N_eff.
+        draws[i] = measure(rho * rng.gamma(neff, 1.0 / neff))
+
+    # Conditioning on a detectable slope can bias the fitted truncation.
+    for column, point, interval, count in (
+        (0, "radius", "interval", "resample_success"),
+        (1, "r_trunc", "truncation_interval", "truncation_success"),
+    ):
+        valid = draws[np.isfinite(draws[:, column]), column]
+        result[count] = len(valid)
+        if np.isfinite(result[point]):
+            if len(valid) >= max(2, resamples / 2):
+                result[interval] = np.percentile(valid, [16, 84])
+            elif "unstable_resampling" not in warnings:
+                warnings.append("unstable_resampling")
     return result

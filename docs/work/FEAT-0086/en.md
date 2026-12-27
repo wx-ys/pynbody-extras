@@ -33,6 +33,7 @@ closed caustic from sparsely sampled directions.
 - [ ] Measure density steepening on a live radial plan and on saved profile
   columns. Check a known profile, irregular bins, physical conversions,
   insufficient support, window boundaries, fitting and seeded uncertainties.
+  Estimate truncation intervals independently of slope detections.
 - [ ] Preserve track identity, output order, saved references and missing
   reasons. Resolve ordered entry, pericentre and first apocentre in a moving
   periodic frame with brackets and explicit cadence limits.
@@ -42,11 +43,14 @@ closed caustic from sparsely sampled directions.
 - [ ] Permit a position-only particle query that skips velocity reads and
   storage. Preserve full sampling by default. Require consistent frames and
   decline velocity-dependent quantities without measured velocities.
+  Avoid per-ID encoding objects for plain integer queries. Preserve exact
+  signatures, parameter validation and registered node references.
 - [ ] Separate first infall, orbiting, uncertain and absent samples. Exclude
   unresolved first events and prevent duplicate queries from inflating counts.
 - [ ] Report time-local statistics, effective support, sampling intervals,
   angular variations and recent logarithmic growth with coverage diagnostics.
-  Verify analytic trajectories, selection effects and temporal convergence.
+  Avoid smoothing across interruptions in the branch timeline. Verify
+  analytic trajectories, selection effects and temporal convergence.
 - [ ] Check available simulation outputs and record limits on their use.
   Supply paired guidance, reproducible examples, review evidence and a PR.
 
@@ -100,6 +104,18 @@ percentile intervals are [1.399, 1.412] locally (256 perturbations) and
 resolution changes and model residuals dominate these small sampling errors.
 No orbital radius is inferred from this table.
 
+Repeat the 72-shell fits for all nine combinations of α in {0.14, 0.18, 0.22}
+and β in {2, 3, 5}, using the full range, dropping the inner five shells,
+or dropping the outer five. Out of 162 fits across the three outputs and two
+selections, 116 satisfy the model constraints. The remaining 46 report
+`unconstrained_fit`. For halo 2429 with both resolutions, 23 of 27 fits
+constrain the model. Their slope radii span 1.671–2.165 and their truncation
+scales span 1.222–1.824. These ranges quantify sensitivity to analyst choices
+without assigning probabilities to the models. With the default model and
+full range, the truncation interval alone is [1.592, 1.630] from 160
+constrained refits. The truncation interval uses all constrained refits,
+even if the slope search is shortened to exclude the minimum.
+
 ### Time and direction
 
 A random sample of 8,192 fine particles at 0.8–2.5 reference radii around
@@ -108,6 +124,12 @@ outputs span only 0.1365 Gyr. There were 5,626 without entry, 2,400 already
 inside, 164 entrants without confirmed pericentre and two boundary sweeps.
 The result is `insufficient_events` and NaN. These outputs cannot validate
 a dynamical radius or a growth trend in real haloes.
+
+For a positive timeline control, store two orbits in an eleven-output branch
+and save the study table. After closing the database, reload the table and
+recover the original query order, saved reference and first apocentres of
+13.2 and 12 kpc. A separate interruption test preserves established orbiting
+labels but prevents a wide kernel from extending older events past the gap.
 
 The [Kepler controls](../../../tests/test_splashback_orbits.py) vary cadence
 and phase for 129 orbits of eccentricity 0.65. At 24 intervals per period,
@@ -125,3 +147,32 @@ radii is below $2.2\times 10^{-8}$ against the integrator's event roots.
 The single trajectory per cell deliberately relaxes the population cuts.
 This experiment checks the estimator under a prescribed force and selection.
 It supplies no cosmological calibration.
+
+### One particle population under different selections
+
+A local control uses 32,768 eccentric two-Gyr orbits with a semimajor axis
+of 10 kpc in a fixed point potential. Draw isotropic major axes, let the
+eccentricity be $0.47 + 0.16 z^2 + 0.22 U$ for axis component $z$ and a
+uniform deviate $U$, and draw pericentre times uniformly from 0.85 to
+1.55 Gyr. Shuffle the particle order at each of 65 outputs spaced by
+0.05 Gyr. Use seed 12974 and the default cuts with a 10 kpc entry radius.
+At 2.2 Gyr a complete 20 kpc sample recovers all first apocentres and a
+75th percentile of 16.875607 kpc. Inverting the weighted distribution of
+the exact events gives 16.875602 kpc. All six Cartesian sector estimates
+agree with the exact directional percentiles within 0.00001 kpc.
+
+| Coverage (kpc) | Accepted events | P75 (kpc) | Conditional bootstrap interval (kpc) |
+| ---: | ---: | ---: | ---: |
+| 20 | 32,768 | 16.876 | 16.871–16.880 |
+| 17 | 26,234 | 16.554 | 16.548–16.557 |
+| 16 | 11,732 | 15.777 | 15.773–15.780 |
+
+The last two selections lose large turns and report interrupted tracks.
+The intervals use 64 independent resamples of accepted IDs with seed 8.
+For density only, add an untracked population with constant mass per unit
+radius from 3 to 32 kpc. In 120 logarithmic shells from 4 to 30 kpc with
+an eleven-shell window, the local minimum moves from 17.945 to 17.523 and
+17.274 kpc as the added mass changes from 0.1 to 1 and 4 times the tracked
+mass. Each profile flags competing minima. The selected orbits and their
+apocentres stay fixed. The experiment isolates selection effects in a
+prescribed potential and omits the gravitational response of the tracers.

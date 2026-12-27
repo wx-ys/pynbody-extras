@@ -91,10 +91,12 @@ $N_{\rm eff}=(\sum m)^2/\sum m^2$. Inspect `mask`, `log_slope` and
 For `resamples` of at least two, independent gamma multipliers with mean
 one and variance $1/N_{\rm eff}$ perturb each shell. Each draw repeats the
 search or refits the model from the fitted solution. `interval` and
-`truncation_interval` are conditional 16th–84th percentiles, available
-when at least two and at least half the draws yield a minimum. Inspect
-`resample_success`. These intervals omit correlations between shells,
-centring, substructure, background and method choices.
+`truncation_interval` give conditional 16th–84th percentiles. Each needs
+a measured value and at least two successful draws covering at least half
+the trials. Inspect `resample_success` for minima and `truncation_success`
+for constrained refits. The latter includes fits without a slope detection.
+These intervals omit correlations between shells, centring, substructure,
+background and method choices.
 
 ## Several outputs
 
@@ -130,7 +132,7 @@ The minimum image is recomputed relative to the moving centre at every output.
 The example skips velocity reads. Use the default `ParticleSample(ids)`
 for velocity-constrained turns. All measured frames must use the same option.
 Position-only tracks retain `velocity=None`. They cannot supply relative
-velocity or ram pressure.
+velocity, ram pressure or six-dimensional phase-space densities.
 
 With a detached [branch StudyTable](database.md) use
 `tracks = particle_trajectories(table, "dm")` in place of the frame loop.
@@ -216,16 +218,20 @@ reference density can cause apparent mass growth.
   weighted empirical inverse CDF defines the percentile. Report `mean`,
   `percentile`, `weighted_time_gyr`, `count`, `effective_count` and
   `time_weight`. Both effective count and the sum of time weights must
-  reach ten by default. There is no endpoint extrapolation.
+  reach ten by default. There is no endpoint extrapolation. A break in
+  the branch timeline at or before the target leaves the event sample empty
+  with an `incomplete_history` warning. An established pericentre can still
+  identify an orbiting particle when it reappears.
 - `spread` describes the weighted event distribution. `interval` and
   `mean_interval` use uniform ID bootstrap draws retaining their weights.
   Correlated streams, missed events, orbit interpolation and frame errors
   lie outside those intervals. Inspect `coarse_sampling`,
   `time_window_clipped`, `interrupted_tracks` and `left_censored`.
-- Directions use nearest unit axes at first apocentre, with the first axis
-  winning ties. Each cell has its own `sector_status` and bootstrap interval.
+- Directions use nearest unit axes at first apocentre. Normalize accepted
+  axes to remove length roundoff before assigning events and integrating
+  areas. The first axis wins ties. Each cell has its own `sector_status` and bootstrap interval.
   For axes surrounding the origin with every cell supported,
-  $R_V=(\sum_i\Omega_i R_i^3/4\pi)^{1/3}$ integrates the piecewise constant
+  $R_V=\left(\frac{\sum_i\Omega_i R_i^3}{4\pi}\right)^{1/3}$ integrates the piecewise constant
   map. `solid_angles` are in sr. `angular_scatter` divides the area-weighted
   standard deviation by the area-weighted mean. `volume_interval` resamples
   within cells. Missing cells stay NaN. Rotate and refine the grid to test

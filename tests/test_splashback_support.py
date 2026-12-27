@@ -189,3 +189,28 @@ def test_repeated_ids_do_not_reorder_an_unsorted_weighted_sample():
     np.testing.assert_allclose(repeated.interval, unique.interval)
     np.testing.assert_allclose(repeated.mean_interval, unique.mean_interval)
     np.testing.assert_allclose(repeated.weights, unique.weights)
+
+
+def test_smoothing_does_not_extend_confirmed_events_across_a_branch_interruption():
+    radii = np.repeat(np.r_[ORBIT, -3][:, None], 48, axis=1)
+    events = splashback_events(_tracks(radii, missing=(10,)), 10, times_gyr={**CLOCK, 11: 11})
+    assert np.isfinite(events.apocentre_radius).all()
+    assert events.masks(11)["orbiting"].all()
+    options = {"dynamical_time_gyr": 15, "directions": [[-1, 0, 0]]}
+    before = splashback_radius(events, 9, **options)
+    assert before.status == "ok" and before.count == 48
+    after = splashback_radius(events, 11, **options)
+    assert "incomplete_history" in after.warnings
+    assert after.status == "insufficient_events" and after.count == 0
+    assert np.isnan(after.radius) and np.isnan(after.sector_radius).all()
+    assert after.time_weight == 0 and np.isnan(after.weighted_time_gyr)
+
+
+def test_direction_tie_uses_orientation_independently_of_unit_roundoff():
+    direction = np.array([[1, 1, 0]]) / np.sqrt(2)
+    events = splashback_events(_tracks(ORBIT, axes=-direction), 10, times_gyr=CLOCK)
+    grid = np.array([[1 - 6e-8, 0, 0], [0, 1, 0]])
+    result = splashback_radius(events, 7, dynamical_time_gyr=4, min_effective=1, directions=grid)
+    assert result.sector_count.tolist() == [1, 0]
+    np.testing.assert_allclose(result.directions, np.eye(3)[:2], rtol=0, atol=1e-14)
+    assert grid[0, 0] == 1 - 6e-8

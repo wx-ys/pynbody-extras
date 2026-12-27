@@ -34,8 +34,9 @@ class DensityMinimum(Measurement):
         Minimum d ln rho / d ln r.
     interval, truncation_interval : SimArray
         Conditional 16th and 84th percentiles in kpc, NaN if unavailable.
-    resample_success : int
-        Number of resampled profiles with usable minima.
+    resample_success, truncation_success : int
+        Numbers of usable slope minima and constrained truncations among
+        resampled profiles, counted separately.
     r_trunc : SimArray
         Fitted inner component truncation scale in kpc or NaN.
     shell_radius, candidate_radii : SimArray
@@ -78,6 +79,7 @@ class DensityMinimum(Measurement):
     interval: SimArray
     truncation_interval: SimArray
     resample_success: int
+    truncation_success: int
     r_trunc: SimArray
     shell_radius: SimArray
     candidate_radii: SimArray
@@ -159,7 +161,9 @@ class DensitySteepening(
     unbracketed or gapped signal gives a non-detection. Mass dispersion yields
     N_eff = (sum m)^2 / sum m^2. Independent gamma multipliers of mean one
     and variance 1/N_eff approximate shot noise conditional on this selection.
-    They omit correlated structure, centring, model choice and incompleteness.
+    Truncation intervals use all constrained refits, including those without
+    a detected slope minimum. The intervals omit correlated structure,
+    centring, model choice and incompleteness.
     Both radii describe density, without a dynamical classification.
 
     References

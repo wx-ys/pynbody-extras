@@ -184,3 +184,18 @@ def test_periodic_profile_uses_the_existing_reversible_frame():
     result = measure(sim)["slope"]
     assert result.status == "ok" and float(result.radius) == pytest.approx(REFERENCE, rel=0.015)
     np.testing.assert_allclose(sim["pos"], before, rtol=0, atol=1e-12)
+
+
+def test_truncation_uncertainty_does_not_select_refits_by_slope_detection():
+    sim, shells = _shells()
+    profile = shells(sim.dm).profile.select("mass.density", "count", "mass.disp", "measure")
+    fit = profile.post.density_steepening
+    options = {"method": "truncated", "background": 12, "resamples": 32, "seed": 6}
+    complete = fit(search_kpc=(75, 255), **options)
+    clipped = _portable(fit(search_kpc=(75, 150), **options))
+    assert clipped.status == "edge_minimum" and np.isnan(clipped.radius)
+    assert clipped.resample_success == 0 and np.isnan(clipped.interval).all()
+    assert float(clipped.r_trunc) == pytest.approx(110, rel=1e-4)
+    assert np.isfinite(clipped.truncation_interval).all()
+    assert clipped.truncation_success == complete.truncation_success >= 26
+    np.testing.assert_allclose(clipped.truncation_interval, complete.truncation_interval)

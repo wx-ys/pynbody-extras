@@ -350,6 +350,10 @@ class _Encoder:
             return _Encoder.encode_value(item, child_path, inline_bytes, output_names=output_names, owner=owner)
 
         if isinstance(value, (tuple, list)):
+            # Repeated particle queries can contain millions of exact IDs.
+            # Plain integers have no child metadata. Preserve registered node references.
+            if type(value) is tuple and all(type(v) is int for v in value) and not any(map(is_calculator_node, value)):
+                return _Encoded({"type": "tuple", "items": list(value)})
             items = [encode_child(item, f"{path}[{i}]") for i, item in enumerate(value)]
             kind = "tuple" if isinstance(value, tuple) else "list"
             return _merge_encoded({"type": kind, "items": [e.value for e in items]}, items)

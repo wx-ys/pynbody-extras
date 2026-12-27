@@ -228,9 +228,12 @@ def _statistics(
 
 
 def _selection(
-    events: SplashbackEvents, time: float, sigma: float, weights: ArrayLike | None
+    events: SplashbackEvents, i: int, sigma: float, weights: ArrayLike | None
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
-    unique = events._unique()
+    # Events are resolved only on the continuous prefix of the branch.
+    # Never smooth those events into a disjoint segment of the timeline.
+    time = events.times_gyr[i]
+    unique = np.empty(0, dtype=np.intp) if any(events.frame_reasons[: i + 1]) else events._unique()
     ages = np.asarray(events.apocentre_time.in_units("Gyr"))
     delta = ages[unique] - time
     take = np.abs(delta) <= 3 * sigma + _CLOCK_RTOL * (time + 3 * sigma)
@@ -357,7 +360,8 @@ def splashback_radius(
     empirical CDF. Only the first occurrence of each ID contributes.
     N_eff = (sum w)^2 / sum w^2. Bootstrap intervals omit stream correlations,
     centre and interpolation errors. The measurement is conditional on observed
-    events, with no extrapolation or endpoint correction. Interpolate log mass
+    events, with no extrapolation or endpoint correction. A break in the
+    branch at or before the target excludes earlier events. Interpolate log mass
     and log scale factor in physical time to form Gamma = Delta ln M / Delta ln a.
     For four or more directions surrounding the origin with all cells
     supported, integrate the piecewise constant radius cubed over solid
@@ -395,10 +399,10 @@ def splashback_radius(
     seed = as_integer(seed, "seed", 0)
     rng = np.random.default_rng(seed)
     gamma, growth_status = _growth(events, i, duration, masses_msol, scale_factors)
-    axes = (
-        np.empty((0, 3)) if directions is None else direction_grid(_array(directions, "directions", "1", vector=False))
-    )
-    indices, window, temporal, age = _selection(events, time, sigma, weights)
+    axes = np.empty((0, 3))
+    if directions is not None:
+        axes = direction_grid(_array(directions, "directions", "1", vector=False), normalize=True)
+    indices, window, temporal, age = _selection(events, i, sigma, weights)
     warnings = _time_warnings(events, i, sigma)
     radii = np.asarray(events.apocentre_radius.in_units("kpc"))[indices]
     global_stats = _statistics(radii, window, temporal, percentile, minimum, time_cut, resamples, rng)

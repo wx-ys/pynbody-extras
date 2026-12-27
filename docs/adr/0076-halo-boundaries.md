@@ -24,6 +24,8 @@ physical boundaries. Keep three separate quantities in the API.
 - The fitted truncation parameter describes the inner component alone. It
   can differ substantially from the total slope minimum. Report both,
   expose competing minima and suppress detections at the search limits.
+  Count usable truncation fits independently when resampling. Restricting
+  the slope search must not condition the truncation uncertainty.
 - A detached history analysis measures the distribution of first apocentres
   following an observed inward crossing and first pericentre. No density
   minimum, fitted component or instantaneous phase-space classifier can
@@ -68,6 +70,7 @@ radii, including for discrete samples. This estimator, the entry cut and
 the position-based turn test are explicit conventions. They can differ
 from the percentile interpolation and orbit selection in Diemer (2017).
 Use the measured age of the weighted events and warn at the time limits.
+A time kernel cannot carry events across an interrupted branch to later targets.
 No extrapolated future passages or automatic merger exclusions are supplied.
 Check the centre track and repeat with a stable host selection during mergers.
 
@@ -104,6 +107,15 @@ at observed positions, while relative velocities and ram pressures require
 the target velocity. Use blocks for turn detection to limit temporary arrays.
 The input trajectory and output phase matrices still scale with particles
 times epochs.
+
+A normalized particle query holds a tuple of exact integers for replay.
+Encoding a separate child object and path for every ID at every output
+can cost more than the turn measurement. For a plain tuple containing
+only built-in integers, retain the existing ordered list payload directly
+when no element is registered as a calculator node. Leave the general
+encoder in charge of mixed types, subclasses and node references. This
+reduces temporary allocations while retaining every ID, validation of
+live parameters and the existing persistent signatures.
 
 ## Ownership
 
