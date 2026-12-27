@@ -27,5 +27,6 @@ void register_clumps(pybind11::module_& m);
 void register_chunk_moments(pybind11::module_& m);
 void register_kinematics(pybind11::module_& m);
 void register_orbit_fields(pybind11::module_& m);
+void register_phase_space(pybind11::module_& m);
 
 }  // namespace measurements

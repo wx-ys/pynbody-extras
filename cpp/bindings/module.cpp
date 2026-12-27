@@ -275,4 +275,5 @@ PYBIND11_MODULE(_native, m) {
     measurements::register_chunk_moments(m);
     measurements::register_kinematics(m);
     measurements::register_orbit_fields(m);
+    measurements::register_phase_space(m);
 }

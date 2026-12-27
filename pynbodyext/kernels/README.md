@@ -28,6 +28,7 @@ missing-value conventions.
 | Rays, volume sampling and integral curves | [Cartesian rays](grid_rays.py), [leaf grids](leaf_grid.py), [streamlines](streamlines.py) |
 | Connected regions, boundary surfaces and particle geometry | [Clump catalogues](clump_catalogue.py), [surfaces](surfaces.py), [neighbourhoods](neighbourhood.py) |
 | Local density estimates and particle support | [Neighbour densities](environment.py), [SPH sampling](sampling.py) |
+| Six-dimensional metrics and phase volumes | [Entropy partition, smoothing and excess mass](_phase_space.py) |
 | Velocity moments and aperture mixing | [Moments](moments.py), [kinematics](kinematics.py) |
 | Bar detection and abundance gradients | [Bars](bars.py), [abundance](abundance.py), [line fits](fitting.py) |
 | Gas, gravitational instability and annular lensing | [Gas](gas.py), [Jeans scales](jeans.py), [lensing](lensing.py) |

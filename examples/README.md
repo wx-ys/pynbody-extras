@@ -39,6 +39,13 @@ to a new directory with `uv run --no-sync python examples/orbits.py --output .ca
 Add `--direct` with native gravity to check the initial forces. See the
 [orbit guide](../docs/orbits.md) for mixed components and rotating frames.
 
+## Track excess mass by stellar population
+
+[phase_space.py](phase_space.py) changes the velocity scale of a fixed stellar
+sample and adds a cold population. Run `uv run --no-sync python examples/phase_space.py`
+to check the factor of eight in phase volume. The [mixing guide](../docs/phase_space.md)
+explains reference masses, missing IDs and orbit selections.
+
 ## Measure a stellar bar from one snapshot
 
 [stellar_bars.py](stellar_bars.py) builds 32 stars in four rings and one gas particle.

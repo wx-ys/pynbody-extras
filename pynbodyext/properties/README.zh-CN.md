@@ -161,6 +161,10 @@ print(summary.population, summary.counts)  # 各箱有 [2 2] 个对象，其中 
 | `assembly` | [analysis/histories/assembly.py](../analysis/histories/assembly.py) | 主支质量组装、粒子首次落入与落入前热历史 | `assembly_history`、`first_infall`、`AssemblyHistory`、`FirstCrossing`、`InfallHistory` |
 | `evolution` | [analysis/histories/evolution.py](../analysis/histories/evolution.py) | 保留缺测区间的主支自旋翻转 | `spin_flips`、`SpinChange` |
 | `trajectories` | [properties/trajectories.py](../extensions/properties/trajectories.py) | 在单个快照中按粒子编号取样 | `ParticleSample` |
+| `phase_space` | [properties/phase_space.py](../extensions/properties/phase_space.py) | 估计[六维相空间质量密度](../../docs/phase_space.zh-CN.md) | `PhaseSpaceDensity` |
+| `phase_space` | [postprocessors/phase_space.py](../extensions/postprocessors/phase_space.py) | 将密度估计归约为质量和相体积曲线 | `PhaseSpaceDistribution` |
+| `phase_space` | [analysis/phase_space.py](../analysis/phase_space.py) | 测量源粒子、独立探针或超额质量 | `phase_space_density`、`phase_space_distribution`、`PhaseSpaceEstimate`、`PhaseSpaceCurve` |
+| `phase_space` | [analysis/histories/phase_space.py](../analysis/histories/phase_space.py) | 在共同密度阈值上比较追踪的粒子群 | `PhaseSpaceMixing`、`MixingHistory` |
 | `trajectories` | [analysis/histories/trajectories.py](../analysis/histories/trajectories.py) | 粒子轨迹、喷出和返回区间 | `particle_trajectories`、`ParticleTrajectories`、`RecyclingEvent` |
 | `track_environment` | [analysis/histories/track_environment.py](../analysis/histories/track_environment.py) | 轨迹环境、相驻留时间和冲压积分 | `trajectory_environment`、`phase_residence`、`TrajectoryEnvironment` |
 | `events` | [analysis/histories/events.py](../analysis/histories/events.py) | 阈值穿越与并合前后变化 | `threshold_crossings`、`merger_changes`、`EvolutionEvent` |

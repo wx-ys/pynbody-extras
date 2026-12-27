@@ -176,6 +176,10 @@ at that offset. For weighted bins and discrete inverse CDF queries, see the
 | `assembly` | [analysis/histories/assembly.py](../analysis/histories/assembly.py) | Main-branch mass assembly, first infall and thermal history before infall | `assembly_history`, `first_infall`, `AssemblyHistory`, `FirstCrossing`, `InfallHistory` |
 | `evolution` | [analysis/histories/evolution.py](../analysis/histories/evolution.py) | Spin flips along a main branch with gaps retained | `spin_flips`, `SpinChange` |
 | `trajectories` | [properties/trajectories.py](../extensions/properties/trajectories.py) | Sample tracked particle IDs in one snapshot | `ParticleSample` |
+| `phase_space` | [properties/phase_space.py](../extensions/properties/phase_space.py) | Estimate [six-dimensional mass density](../../docs/phase_space.md) | `PhaseSpaceDensity` |
+| `phase_space` | [postprocessors/phase_space.py](../extensions/postprocessors/phase_space.py) | Reduce a density estimate to mass and volume curves | `PhaseSpaceDistribution` |
+| `phase_space` | [analysis/phase_space.py](../analysis/phase_space.py) | Measure source particles, independent probes or excess mass | `phase_space_density`, `phase_space_distribution`, `PhaseSpaceEstimate`, `PhaseSpaceCurve` |
+| `phase_space` | [analysis/histories/phase_space.py](../analysis/histories/phase_space.py) | Compare tracked populations on a shared density grid | `PhaseSpaceMixing`, `MixingHistory` |
 | `trajectories` | [analysis/histories/trajectories.py](../analysis/histories/trajectories.py) | Particle tracks, ejection and return intervals | `particle_trajectories`, `ParticleTrajectories`, `RecyclingEvent` |
 | `track_environment` | [analysis/histories/track_environment.py](../analysis/histories/track_environment.py) | Ambient fields along tracks, phase residence and integrated ram pressure | `trajectory_environment`, `phase_residence`, `TrajectoryEnvironment` |
 | `events` | [analysis/histories/events.py](../analysis/histories/events.py) | Threshold crossings and changes across mergers | `threshold_crossings`, `merger_changes`, `EvolutionEvent` |
