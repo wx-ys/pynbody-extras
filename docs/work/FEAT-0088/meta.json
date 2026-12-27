@@ -1,7 +1,7 @@
 {
   "id": "FEAT-0088",
   "type": "feature",
-  "status": "in-progress",
+  "status": "review",
   "title_en": "Equilibrium gas ions, cooling and hydrogen partition",
   "title_zh": "气体平衡电离、冷却与氢物种分配",
   "owner": "Codex",
@@ -10,7 +10,7 @@
   "updated": "2026-12-27",
   "completed": null,
   "resolution": null,
-  "pr": null,
+  "pr": 172,
   "related": [],
   "locales": [
     "en",

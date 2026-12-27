@@ -53,3 +53,24 @@
 - Blockers: none.
 - Files: `observations.py`, `en.md` and `zh-CN.md`.
 - Env: same locked environment as the implementation.
+
+## 2026-12-27 11:42 UTC — Codex, review
+
+- State: review
+- Done: opened [PR #172](https://github.com/wx-ys/pynbody-extras/pull/172)
+  from `codex/gas-thermochemistry` for issue #169. The physical and
+  architectural decision in ADR-078 remains proposed. Two independent
+  full data comparisons reproduced every non-timing value. Both installed
+  variants reproduced the same hydrogen and O VI budgets and relaxation time.
+- Next: human review of the decision, in particular the unit and rate
+  conventions, EOS treatment, shared field alignment and external file
+  identity. See the PR for final local and continuous integration results.
+- Commands: the equivalents of `make check` and `make test-all`, the
+  optional full test configuration, both installed package probes and
+  the documented data comparisons.
+- Failing test: the original collection, catalogue, import-boundary and
+  relaxation-time failures are resolved.
+- Blockers: none for review. Retain the stated limitation on the
+  unverified original Table 6 data file.
+- Files: FEAT-0088, ADR-078 and the paired thermochemistry guides.
+- Env: isolated worktree from `cbdf58f`. No dependency or lockfile changes.
