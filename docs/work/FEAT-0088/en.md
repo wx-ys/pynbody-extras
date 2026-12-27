@@ -247,11 +247,27 @@ to within 3 × 10⁻¹⁶ relative. Shells with edges at 0, 10, 25, 50 and
 100 kpc recover both the ion and total gas masses to 10⁻¹¹. The
 width-weighted mean shell flux matches the single wide shell to 10⁻¹⁰.
 The central ray assumes a smoothing length equal to the radius of an
-equal-volume sphere. With thermal broadening, the optical depth integral
-over ±3000 km/s matches the in-window column times an illustrative line
-strength of 10⁻¹³ cm² km/s to 10⁻¹¹. These checks test units and
-normalization. Cell geometry and line strength require separate
-calibration for an observational prediction.
+equal-volume sphere. Take λ₀ = 1031.926 Å and oscillator strength
+f = 0.1325 from [Howk et al. (2009), Table 1](https://doi.org/10.1111/j.1365-2966.2009.14805.x).
+The velocity-integrated cross section π rₑ c f λ₀ is 3.629 × 10⁻¹³ cm² km/s,
+where rₑ is the classical electron radius. With thermal broadening, the
+optical depth integral over ±3000 km/s matches the in-window column times
+this strength to 10⁻¹¹ relative.
+
+| Velocity bin width (km/s) | Halo 2429 rest equivalent width (mÅ) | Halo 274 (mÅ) |
+| ---: | ---: | ---: |
+| 0.5 | 452.176 | 288.436 |
+| 1 | 452.201 | 288.449 |
+| 5 | 452.996 | 288.870 |
+| 25 | 468.105 | 297.828 |
+
+Combining columns before exponentiating the mean optical depth preserves
+the optical depth integral but smooths saturated structure. Compared with
+0.5 km/s, the coarsest bins increase the equivalent widths by 3.52% and
+3.26%. The 1 km/s results differ by less than 0.006% on these rays.
+This is a discretization check on two idealized profiles. It excludes
+damping wings, instrumental response, uncertain cell shapes and gas
+outside the aperture.
 
 The optional `--fine` pair compares the two fine HM12 grids at identical
 particle coordinates. All cells in each aperture fall inside both grids.

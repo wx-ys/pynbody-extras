@@ -12,6 +12,7 @@ import numpy as np
 import pynbody
 from pynbody import units
 from pynbody.array import SimArray
+from scipy.constants import physical_constants
 from validate import blocks, published_model
 
 from pynbodyext.calculate import Bin1D, CalculatorBase, Pipeline
@@ -24,11 +25,16 @@ from pynbodyext.properties import (
     Sightline,
     SightlineAbsorption,
     SpeciesBudget,
+    sightline_absorption,
 )
 
 EDGES = [0, 10, 25, 50, 100]
 OXYGEN_G = 15.999 * 1.66053906660e-24
-STRENGTH = 1e-13  # Illustrative integrated cross section in cm² km/s.
+# Howk et al. (2009), Table 1. Integrate over velocity in km/s.
+WAVELENGTH = 1031.926  # Angstrom
+OSCILLATOR = 0.1325
+ELECTRON_RADIUS_CM = physical_constants["classical electron radius"][0] * 100
+STRENGTH = np.pi * ELECTRON_RADIUS_CM * units.c.in_units("km s^-1") * OSCILLATOR * WAVELENGTH * 1e-8
 
 
 def aperture(folder, catalogue):
@@ -65,7 +71,7 @@ def measurement(table):
         [-100, 0, 0],
         [100, 0, 0],
         model.field("nOVI"),
-        velocity_edges=np.linspace(-3000, 3000, 241).tolist(),
+        velocity_edges=np.linspace(-3000, 3000, 12001).tolist(),
         thermal_broadening=True,
         temperature_field=model.field("temperature"),
         atomic_mass=OXYGEN_G,
@@ -84,12 +90,29 @@ def measurement(table):
             "transport": RadialTransport(EDGES, mass_field=model.field("mOVI")),
             "flux": RadialMassFlux(0, EDGES[-1], mass_field=model.field("mOVI")),
             "ray": ray,
-            "line": SightlineAbsorption(source=ray, rest_wavelength=1031.93, integrated_cross_section=STRENGTH),
+            "line": SightlineAbsorption(source=ray, rest_wavelength=WAVELENGTH, integrated_cross_section=STRENGTH),
         }
     )
     replay = CalculatorBase.from_key(plan.signature_key)
     assert replay.signature_key == plan.signature_key
     return replay
+
+
+def equivalent_widths(ray, line):
+    """Test binning sensitivity by conserving column before exponentiating optical depth."""
+    column = np.asarray(ray["velocity_column"].in_units("cm^-2"))
+    edges = np.asarray(ray["velocity_edges"].in_units("km s^-1"))
+    widths = {"0.5": float(line["rest_ew"]) * 1000}
+    for dv in (1, 5, 25):
+        factor = 2 * dv
+        data = {"velocity_edges": edges[::factor], "velocity_column": column.reshape(-1, factor).sum(axis=1)}
+        coarse = sightline_absorption(data, rest_wavelength=WAVELENGTH, integrated_cross_section=STRENGTH)
+        widths[str(dv)] = float(coarse["rest_ew"]) * 1000
+        np.testing.assert_allclose(np.sum(coarse["optical_depth"]) * dv, STRENGTH * column.sum(), rtol=1e-11)
+    # The continuum deficit is concave in optical depth. Averaging depth
+    # inside nested, wider channels can only increase the equivalent width.
+    assert (np.diff(list(widths.values())) >= -1e-10).all()
+    return widths
 
 
 def compare(gas, result):
@@ -120,6 +143,8 @@ def compare(gas, result):
         "sightline_OVI_cm2": column,
         "in_window_fraction": velocity_sum / column if column else None,
         "integrated_optical_depth_km_s": float(tau_integral),
+        "line_strength_cm2_km_s": STRENGTH,
+        "rest_ew_mA_by_bin_km_s": equivalent_widths(ray, result["line"]),
     }
 
 

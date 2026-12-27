@@ -36,3 +36,20 @@
   [validation](validate.py) and [aperture comparison](observations.py).
 - Env: Windows, Python 3.11.15 and 3.14.7, uv 0.13.9. Data files, build
   products and temporary environments stay outside the patch.
+
+## 2026-12-27 11:39 UTC — Codex, spectral validation
+
+- State: in-progress
+- Done: replaced the normalization-only line strength in the optional
+  aperture experiment with the O VI transition in Howk et al. (2009).
+  Replayed the graph with 12,000 velocity bins for both snapshots. All
+  shell, map, transport and fine-table comparisons are unchanged.
+  Coarsening from 0.5 to 25 km/s increases the rest equivalent widths by
+  3.52% and 3.26% while preserving integrated optical depth.
+- Next: finish suite and review checks.
+- Commands: run `observations.py` with `--fine` as in the paired specifications.
+- Failing test: none. This step improves the physical reference in the
+  validation script only.
+- Blockers: none.
+- Files: `observations.py`, `en.md` and `zh-CN.md`.
+- Env: same locked environment as the implementation.
