@@ -30,28 +30,28 @@ closed caustic from sparsely sampled directions.
 
 ## Acceptance criteria
 
-- [ ] Measure density steepening on a live radial plan and on saved profile
+- [x] Measure density steepening on a live radial plan and on saved profile
   columns. Check a known profile, irregular bins, physical conversions,
   insufficient support, window boundaries, fitting and seeded uncertainties.
   Estimate truncation intervals independently of slope detections.
-- [ ] Preserve track identity, output order, saved references and missing
+- [x] Preserve track identity, output order, saved references and missing
   reasons. Resolve ordered entry, pericentre and first apocentre in a moving
   periodic frame with brackets and explicit cadence limits.
-- [ ] Test both position-only and velocity-constrained turning points against
+- [x] Test both position-only and velocity-constrained turning points against
   eccentric Kepler orbits. Distinguish proper from peculiar velocities and
   reject conflicting evidence. Report the radial span of each time bracket.
-- [ ] Permit a position-only particle query that skips velocity reads and
+- [x] Permit a position-only particle query that skips velocity reads and
   storage. Preserve full sampling by default. Require consistent frames and
   decline velocity-dependent quantities without measured velocities.
   Avoid per-ID encoding objects for plain integer queries. Preserve exact
   signatures, parameter validation and registered node references.
-- [ ] Separate first infall, orbiting, uncertain and absent samples. Exclude
+- [x] Separate first infall, orbiting, uncertain and absent samples. Exclude
   unresolved first events and prevent duplicate queries from inflating counts.
-- [ ] Report time-local statistics, effective support, sampling intervals,
+- [x] Report time-local statistics, effective support, sampling intervals,
   angular variations and recent logarithmic growth with coverage diagnostics.
   Avoid smoothing across interruptions in the branch timeline. Verify
   analytic trajectories, selection effects and temporal convergence.
-- [ ] Check available simulation outputs and record limits on their use.
+- [x] Check available simulation outputs and record limits on their use.
   Supply paired guidance, reproducible examples, review evidence and a PR.
 
 ## Design notes
@@ -118,6 +118,7 @@ even if the slope search is shortened to exclude the minimum.
 
 ### Time and direction
 
+For a two-output control, use only outputs 98 and 99.
 A random sample of 8,192 fine particles at 0.8–2.5 reference radii around
 halo 274 at output 98 (seed 42) all had positions at output 99. The two
 outputs span only 0.1365 Gyr. There were 5,626 without entry, 2,400 already
@@ -176,3 +177,62 @@ an eleven-shell window, the local minimum moves from 17.945 to 17.523 and
 mass. Each profile flags competing minima. The selected orbits and their
 apocentres stay fixed. The experiment isolates selection effects in a
 prescribed potential and omits the gravitational response of the tracers.
+
+### Review of irregular sampling
+
+Repeat the nine-shell local derivative on 3,600 noise-free $r^{-2.4}$
+profiles from 7 to 440 kpc. Use 17, 30 or 50 shells. Draw relative widths
+in log radius as the exponential of independent normal deviates with
+standard deviations 0.3, 0.6, 1 or 1.5 and normalize to the radial span.
+Use 300 grids per combination and seed 123. Without a shell-average
+correction the geometric-centre derivative identifies 1,087 false
+minima. The corrected derivative identifies none. The largest absolute
+slope error is below $9\times10^{-12}$.
+
+The correction assumes a power law within each window. Repeat with the
+[truncated control](../../../tests/test_halo_steepening.py), continuing
+the same random sequence over 40, 70 or 100 shells and widths with log
+scatter 0.3, 0.7 or 1. The exact slope radius is 203.726 kpc. Across these
+2,700 profiles, for log scatter 1 the median absolute relative radius errors
+among detections are 7.82%, 2.77% and 1.28% respectively. Resolution still
+matters and some curved profiles have larger errors after correction.
+
+Compare the batch event brackets with a separate scalar scan of 57,344
+position histories of one to 32 frames, including repeated radii, missing
+particles and coverage breaks. Disable the angle and excursion cuts to
+isolate the ordering of turns. All brackets agree, including 7,569 measured
+pericentres and 2,570 measured first apocentres. Also replay 30 pre-change
+particle, selection and pipeline recipes. Their signatures and observations
+match direct measurements with velocity sampling enabled.
+
+### Sparse real histories
+
+A further check uses outputs 30, 40, 50, 60, 70, 80, 90, 98 and 99 of
+halo 274. Match 65,536 fine particles selected at output 30 between one and
+four reference radii (seed 275314) and 4,096 innermost core tracers. Read
+all eleven parts of each output. Every queried ID is present. The central
+group and its first subhalo agree in position to within $10^{-4} R_{\rm 200m}$
+at each output. All core tracers stay within the reference radius. These
+checks support the centre choice without proving a unique merger history.
+
+A consecutive-output requirement flags `snapshot_gap`. Permitting jumps
+of ten output numbers while limiting each step to 0.25 Gyr flags `time_gap`.
+Neither supplies an orbital radius. Relaxing the time limit to 1.7 Gyr for
+a sensitivity check admits 5,612 candidate first apocentres, while 47,141
+outer trajectories have unresolved first pericentres. At output 99 the
+time kernel includes 2,006 events. Their weighted age is 12.271 Gyr for a
+target age of 13.803 Gyr. The offset exceeds the 1.039 Gyr kernel width.
+Inspect `event_time_offset`, `coarse_sampling` and `time_window_clipped`.
+This selected population and cadence cannot establish a present-day
+splashback radius or a relation to accretion. The separate mass-history
+interpolation agrees with direct evaluation over the same interval.
+
+## Outcome
+
+[PR #170](https://github.com/wx-ys/pynbody-extras/pull/170) adds the
+[profile and orbit measurements](../../splashback.md) and an
+[executable example](../../../examples/splashback.py). The density-slope
+radius, component truncation and time-local first-apocentre distribution
+have distinct definitions and support checks. Repeat affected analyses
+from the original profiles and particle histories after a change in
+coverage, cadence, frame, estimator or selection.

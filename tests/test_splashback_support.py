@@ -214,3 +214,103 @@ def test_direction_tie_uses_orientation_independently_of_unit_roundoff():
     assert result.sector_count.tolist() == [1, 0]
     np.testing.assert_allclose(result.directions, np.eye(3)[:2], rtol=0, atol=1e-14)
     assert grid[0, 0] == 1 - 6e-8
+
+
+@pytest.mark.parametrize("gap", ["snapshot_gap", "time_gap"])
+def test_growth_can_start_at_the_first_measured_output_after_a_break(gap):
+    snaps = [0, 1, 5, 6, 7, 8]
+    events = splashback_events(
+        _tracks(ORBIT[:6], snaps=snaps),
+        10,
+        times_gyr=dict(zip(snaps, snaps, strict=True)),
+        max_snapshot_gap=1 if gap == "snapshot_gap" else None,
+        max_step_gyr=1,
+    )
+    assert events.frame_reasons[2] == gap
+    scales = {s: np.exp(0.02 * (s - 8)) for s in snaps}
+    masses = {s: 1e12 * a**2 for s, a in scales.items()}
+    for duration in (1.5, 2):
+        result = splashback_radius(events, 7, dynamical_time_gyr=duration, masses_msol=masses, scale_factors=scales)
+        assert result.growth_status == "ok" and result.gamma == pytest.approx(2)
+        assert result.status == "insufficient_events" and "incomplete_history" in result.warnings
+    crosses = splashback_radius(events, 7, dynamical_time_gyr=2.1, masses_msol=masses, scale_factors=scales)
+    assert crosses.growth_status == "incomplete_history" and np.isnan(crosses.gamma)
+
+
+@pytest.mark.parametrize("weights,percentile", [([1, 3], 25), ([1, 9], 10), ([3, 7], 30)])
+def test_exact_cdf_jump_selects_the_lowest_radius_reaching_the_requested_weight(weights, percentile):
+    events = splashback_events(_tracks(ORBIT[:, None] * [1, 1.1]), 10, times_gyr=CLOCK)
+    events = replace(events, apocentre_time=SimArray([7.0, 7.0], "Gyr"))
+    result = splashback_radius(
+        events,
+        7,
+        dynamical_time_gyr=4,
+        min_effective=1,
+        weights=weights,
+        percentile=percentile,
+        directions=[[-1, 0, 0]],
+    )
+    assert float(result.radius) == pytest.approx(12)
+    assert float(result.sector_radius[0]) == pytest.approx(12)
+
+
+def test_a_dominant_weight_does_not_erase_the_opposite_cell_or_its_bootstrap():
+    axes = np.array([[1, 0, 0], [-1, 0, 0]])
+    events = splashback_events(_tracks(ORBIT[:, None] * [1, 1.1], axes=-axes), 10, times_gyr=CLOCK)
+    result = splashback_radius(
+        events,
+        7,
+        dynamical_time_gyr=4,
+        min_effective=1,
+        min_time_weight=0,
+        weights=[1e-250, 1e250],
+        percentile=0,
+        directions=axes,
+        resamples=100,
+        seed=7,
+    )
+    assert result.count == 2 and result.sector_count.tolist() == [1, 1]
+    assert float(result.radius) == pytest.approx(12)
+    np.testing.assert_allclose(result.sector_radius, [12, 13.2])
+    np.testing.assert_allclose(result.sector_interval, [[12, 12], [13.2, 13.2]])
+    np.testing.assert_allclose(result.mean_interval, [12, 13.2])
+
+
+def test_a_populated_but_displaced_time_window_reports_the_effective_epoch():
+    events, _ = _cells()
+    # At output 6, all 117 events are inside three widths but more
+    # than one width late. A high count does not remove the time bias.
+    late = splashback_radius(events, 6, dynamical_time_gyr=4)
+    assert late.status == "ok" and late.count == 117
+    assert late.weighted_time_gyr - late.time_gyr > late.sigma_gyr
+    assert "event_time_offset" in late.warnings
+    nearby = splashback_radius(events, 7, dynamical_time_gyr=4)
+    assert "event_time_offset" not in nearby.warnings
+
+
+def test_other_directions_and_zero_weights_cannot_move_a_sector_cdf_jump():
+    axes = np.array([[-1, 0, 0], [1, 0, 0]])
+    tracks = _tracks(ORBIT[:, None] * [1, 1.1, 1.2], axes=-axes[[0, 0, 1]])
+    events = splashback_events(tracks, 10, times_gyr=CLOCK)
+    # The first two events share an age. Their conditional 25th percentile
+    # is exactly the first radius even when the other cell has a different age.
+    events = replace(events, apocentre_time=SimArray([7.5, 7.5, 7.0], "Gyr"))
+    for other in (0, 1):
+        result = splashback_radius(
+            events, 7, dynamical_time_gyr=4, min_effective=1, weights=[1, 3, other], percentile=25, directions=axes
+        )
+        assert float(result.sector_radius[0]) == pytest.approx(12)
+        if not other:
+            assert float(result.radius) == pytest.approx(12)
+
+
+def test_rescaling_tiny_particle_weights_preserves_support_and_bootstrap():
+    events = splashback_events(_tracks(ORBIT[:, None] * [1, 1.1]), 10, times_gyr=CLOCK)
+    events = replace(events, apocentre_time=SimArray([6.0, 5.8], "Gyr"))
+    tiny = np.nextafter(0.0, 1.0)
+    settings = {"dynamical_time_gyr": 4, "min_effective": 1, "min_time_weight": 0, "resamples": 60}
+    regular = splashback_radius(events, 7, weights=[1, 2], **settings)
+    extreme = splashback_radius(events, 7, weights=[tiny, 2 * tiny], **settings)
+    assert regular.count == extreme.count == 2
+    np.testing.assert_allclose(extreme.weights, regular.weights)
+    np.testing.assert_allclose(extreme.mean_interval, regular.mean_interval)

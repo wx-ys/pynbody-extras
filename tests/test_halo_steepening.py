@@ -199,3 +199,46 @@ def test_truncation_uncertainty_does_not_select_refits_by_slope_detection():
     assert np.isfinite(clipped.truncation_interval).all()
     assert clipped.truncation_success == complete.truncation_success >= 26
     np.testing.assert_allclose(clipped.truncation_interval, complete.truncation_interval)
+
+
+@pytest.mark.parametrize("method", ["local", "truncated"])
+def test_unit_roundoff_at_the_search_limits_does_not_require_an_extra_shell(method):
+    sim, shells = _shells()
+    profile = shells(sim.dm).profile.select("mass.density", "count", "mass.disp", "measure")
+    if method == "truncated":
+        coverage = (float(profile.lower[20]), float(profile.upper[-1]))
+        start, end = coverage[0], 300
+    else:
+        coverage = (7, 440)
+        radius = np.sqrt(np.asarray(profile.lower) * np.asarray(profile.upper))
+        start, end = radius[4], radius[-5]
+    options = {"method": method, "coverage_kpc": coverage, "background": 12}
+    measure = profile.post.density_steepening
+    baseline = measure(search_kpc=(start, end), **options)
+    eps = np.finfo(float).eps
+    rounded = measure(search_kpc=(start * (1 - eps), end * (1 + eps)), **options)
+    assert baseline.status == rounded.status == "ok"
+    assert float(rounded.radius) == pytest.approx(float(baseline.radius))
+    gap = measure(search_kpc=(start * (1 - 1e-9), end), **options)
+    assert gap.status == "incomplete_coverage" and np.isnan(gap.radius)
+
+
+def test_effective_count_equality_does_not_break_a_contiguous_run():
+    sim, shells = _shells(scatter=True, count=20)
+    measure = shells(sim.dm).profile.post.density_steepening
+    # Equal numbers with masses in a ratio of 1 to 3 give N_eff = 16.
+    result = measure(min_effective=16, search_kpc=(75, 255))
+    np.testing.assert_allclose(result.effective_count, 16, atol=1e-13, rtol=0)
+    assert result.mask.all() and result.status == "ok"
+    below = measure(min_effective=16.00001, search_kpc=(75, 255))
+    assert not below.mask.any() and below.status == "insufficient_data"
+
+
+@pytest.mark.parametrize("exponent", [2.4, 3.0, 3.5])
+def test_uneven_shell_widths_do_not_turn_a_power_law_into_a_density_feature(exponent):
+    widths = np.r_[np.ones(11), 5.0, np.ones(7)]
+    edges = 7 * np.exp(np.cumsum(np.r_[0, widths]) / widths.sum() * np.log(440 / 7))
+    sim, shells = _shells(edges=edges, density=lambda r: 2e6 * r**-exponent)
+    result = shells.profile.post.density_steepening()(sim.dm)
+    assert result.status == "no_minimum" and np.isnan(result.radius)
+    np.testing.assert_allclose(result.log_slope[4:-4], -exponent, atol=1e-10, rtol=0)

@@ -58,9 +58,13 @@ For a single live measurement, build `shells.profile.post.density_steepening(**l
 and apply `.filter(FamilyFilter("dm"))` before running it.
 
 - `local` fits a cubic to log density against log geometric radius in each
-  contiguous odd window. It refines a bracketed derivative minimum with a
-  quadratic. The default window is nine shells. Allow half a window of extra
-  data at each end of the search. Repeat across bin counts and widths.
+  contiguous odd window. On unequal log widths it first estimates a power
+  law from the two end shells and corrects for spherical volume averaging
+  within each shell. This removes a bias for a pure power law. Curvature
+  within wide shells can still move a feature. A quadratic refines an
+  interior derivative minimum. The default window is nine shells.
+  Allow half a window of extra data at each end of the search. Repeat
+  across bin counts and widths.
 - `truncated` fits the whole continuous supported run containing the search
   window. Set `coverage_kpc` or choose the grid to control the fitted range.
   The model follows [Diemer (2023), equations 9–10](https://arxiv.org/abs/2205.03420)
@@ -154,19 +158,30 @@ study. Omitting this limit or the coverage records a warning.
    angular progress of at least 60° from the last exterior direction in
    the sampled neighbourhood. Set `max_pericentre_cos=None` to disable
    this rejection of same-side oscillations. These cuts select a population
-   and can lose wide or poorly sampled passages.
+   and can lose wide or poorly sampled passages. An earlier exterior
+   reversal with two inward and two outward steps and sufficient angular
+   progress from the start of the two inward steps gives `prior_reversal`.
+   Later samples of this particle remain unclassified.
 3. By default, a local quadratic uses actual time intervals. A tied pair
    uses its midpoint. An unsafe vertex retains the sampled extremum.
    `pericentre_sampled` and `apocentre_sampled` identify these fallbacks.
    The `*_bracket` fields hold snapshot pairs, with −1 for absent endpoints.
    The `*_span` values give the maximum radial offset to either bracket
    end in kpc. They diagnose sampling and carry no confidence level.
+   The direction uses the interpolated Cartesian offset. The effective
+   coverage radius varies linearly between the same two samples. The
+   periodic limit excludes half the box even after unit conversion.
 4. Optional `velocity_frame="proper"` uses physical velocities including
    expansion. For `"peculiar"`, also provide `hubble_kms_mpc`. Subtract
    `center_velocities_kms` in the same convention, unless the velocities
-   are already relative. Only the peculiar case adds $H(t)\,\Delta\mathbf r$.
+   are already relative. Proper velocities must refer to the same
+   periodic image as the displacement. Only the peculiar case adds
+   $H(t)\,\Delta\mathbf r$.
    A velocity reversal constrains a cubic in $r^2$ using
-   $2\,\Delta\mathbf r\cdot\Delta\mathbf v$. Conflicts censor the turn.
+   $2\,\Delta\mathbf r\cdot\Delta\mathbf v$. An earlier reversal on the
+   same leg, an inconsistent stationary point or a velocity reversal
+   outside a pair of tied extrema prevents confirmation. With velocities
+   enabled, `first_infall` also requires inward physical radial velocity.
 5. Inspect `events.reasons` by ID. Unresolved reversals, gaps and missing
    confirmation cannot be repaired by selecting a later cycle. A measured
    pericentre still establishes orbiting even without an apocentre.
@@ -207,7 +222,9 @@ and dimensionless scale factors. The default crossing time is
 $t_{\rm dyn}=2\sqrt{R^3/(GM)}$. Supply `dynamical_time_gyr` directly when
 appropriate. With both histories, `gamma` measures
 $\Delta\ln M/\Delta\ln a$ over one crossing time by interpolating both logs
-in cosmic time. Read `growth_status` independently. Compare `ratio`,
+in cosmic time. Read `growth_status` independently. The first observation
+after a gap can start a growth interval. A gap within the interval or a
+missing endpoint prevents a measurement. Compare `ratio`,
 `angular_scatter` and `gamma` across supported epochs and haloes with
 consistent selection. Overlapping windows are correlated. Changes in the
 reference density can cause apparent mass growth.
@@ -221,7 +238,10 @@ reference density can cause apparent mass growth.
   reach ten by default. There is no endpoint extrapolation. A break in
   the branch timeline at or before the target leaves the event sample empty
   with an `incomplete_history` warning. An established pericentre can still
-  identify an orbiting particle when it reappears.
+  identify an orbiting particle when it reappears. `event_time_offset`
+  means the weighted event epoch differs from the target by more than
+  one kernel width. A successful support check can coexist with this
+  warning. Check the effective epoch before interpreting a time trend.
 - `spread` describes the weighted event distribution. `interval` and
   `mean_interval` use uniform ID bootstrap draws retaining their weights.
   Correlated streams, missed events, orbit interpolation and frame errors

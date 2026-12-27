@@ -156,8 +156,10 @@ class DensitySteepening(
 
     Notes
     -----
-    The local estimator uses geometric centres. The fitted model integrates
-    density over each shell and differentiates the continuous sum. A weak,
+    The local estimator uses geometric centres. For unequal log widths it
+    corrects the shell averages using a reference power law inferred from
+    the end shells of each window. The fitted model integrates density over
+    each shell and differentiates the continuous sum. A weak,
     unbracketed or gapped signal gives a non-detection. Mass dispersion yields
     N_eff = (sum m)^2 / sum m^2. Independent gamma multipliers of mean one
     and variance 1/N_eff approximate shot noise conditional on this selection.

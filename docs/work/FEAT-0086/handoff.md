@@ -81,3 +81,32 @@
 - Next, review the orbital selection, the density model assumptions and
   the shared encoding change before merge. Keep the work item open for
   review. The local trajectories span only two adjacent outputs at most.
+
+## 2026-12-27 — Scientific review and integration of PR #170
+
+- The maintainer requested another review, direct fixes and integration
+  after validation. The five automatic checks passed on `654dfac`.
+  This follow-up completes the paired outcomes for issue #166. Keep the
+  item in `docs/work/` for the retention period.
+- Review reproduced false minima from shell averaging, rounded shell
+  and count thresholds, a periodic cut applied in the wrong units,
+  a coverage test at the wrong time, inconsistent velocity reversals,
+  a missed exterior passage, a rounded angular threshold, a gap outside
+  the growth interval and changes to exact CDF jumps. Replaying the new
+  cases against `654dfac` reproduced 27 failures. A further control
+  caught underflow of tiny positive weights during the repair.
+- The six focused files now pass 107 tests. For example, run
+  `uv run --no-sync python -m pytest -k "splashback or halo_steepening"`.
+  All 30 pre-change recipe controls replayed without a signature or
+  observation difference.
+- The paired verification sections record 6,300 irregular shell controls,
+  an independent check of 57,344 particle histories and a nine-output
+  sample of halo 274. The extra outputs permit a sparse-cadence check.
+  They give no converged present-day orbital radius. No simulation files
+  or real particle identifiers are included.
+- An intermediate suite run detected a stale guide in the installed
+  catalogue after the guide was edited. Regenerating it with
+  `uv run --no-sync python scripts/refresh_disclosure.py` and repeating
+  the check and all nine disclosure tests resolved the mismatch.
+  Use the commands in the preceding entry for the complete suite.
+  Final test totals and checks for the integration revision belong in PR #170.

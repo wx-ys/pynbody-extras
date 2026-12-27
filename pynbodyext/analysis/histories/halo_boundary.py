@@ -160,7 +160,11 @@ def _growth(
         return np.nan, "incomplete_history"
     j = int(prior[-1])
     snaps = events.snapshots[j : i + 1]
-    if any(events.frame_reasons[j : i + 1]) or any(s not in masses or s not in scales for s in snaps):
+    # A spacing break describes the interval *ending* at its flagged
+    # output. That output can start a subsequent uninterrupted growth window.
+    if events.frame_reasons[j] not in (None, "time_gap", "snapshot_gap"):
+        return np.nan, "incomplete_history"
+    if any(events.frame_reasons[j + 1 : i + 1]) or any(s not in masses or s not in scales for s in snaps):
         return np.nan, "incomplete_history"
     log_m = np.log([_positive(masses[s], "Msol", "masses_msol") for s in snaps])
     log_a = np.log([_positive(scales[s], "1", "scale_factors") for s in snaps])
@@ -184,11 +188,34 @@ class _Statistics:
     interval: np.ndarray
     mean_interval: np.ndarray
     draws: np.ndarray
+    weights: np.ndarray
+
+
+def _event_weights(factors: np.ndarray, temporal: np.ndarray) -> np.ndarray:
+    """Combine within one sample so other cells cannot shift a CDF jump."""
+    if not len(factors) or np.all(temporal == temporal[0]):
+        return factors
+    # Gaussian weights reach exp(-4.5). Shift very small factors by an
+    # exact power of two before multiplication. Only a sample spanning
+    # the entire exponent range can still underflow at its lightest end.
+    limits = np.finfo(float)
+    if factors.min() < 100 * limits.tiny:
+        shift = min(64, limits.maxexp - int(np.frexp(factors.max())[1]))
+        return np.maximum(np.ldexp(factors, shift) * temporal, limits.smallest_subnormal)
+    return factors * temporal
+
+
+def _normalized(weight: np.ndarray) -> np.ndarray:
+    """Scale each sample independently for means and effective counts."""
+    if not weight.size:
+        return weight
+    scaled = weight / weight.max(axis=-1, keepdims=True)
+    return scaled / scaled.sum(axis=-1, keepdims=True)
 
 
 def _statistics(
     radii: np.ndarray,
-    weight: np.ndarray,
+    factors: np.ndarray,
     temporal: np.ndarray,
     percentile: float,
     minimum: float,
@@ -197,20 +224,23 @@ def _statistics(
     rng: np.random.Generator,
 ) -> _Statistics:
     n = len(radii)
-    # Rescale within each cell to avoid underflow when another cell dominates.
-    if n:
-        weight = weight / weight.max()
-    effective = float(weight.sum() ** 2 / (weight @ weight)) if n else 0.0
+    # Keep the original products for CDF inversion. Even a common divisor
+    # can move an exactly attained percentile onto the next particle.
+    weight = _event_weights(factors, temporal)
+    relative = _normalized(weight)
+    effective = float(1 / (relative @ relative)) if n else 0.0
     support = float(temporal.sum())
     empty = np.full(2, np.nan)
     weak = effective < minimum * (1 - 1e-12)
     if weak or support < min_time_weight * (1 - 1e-12):
         status = "insufficient_events" if weak else "weak_time_support"
-        return _Statistics(status, effective, support, np.nan, np.nan, empty, empty.copy(), empty.copy(), np.empty(0))
+        return _Statistics(
+            status, effective, support, np.nan, np.nan, empty, empty.copy(), empty.copy(), np.empty(0), relative
+        )
     draws = np.empty((resamples, 2))
     levels = [(q, True) for q in (percentile, 16.0, 84.0)]
     point, lo, hi = grouped_percentiles(radii, np.zeros(n, dtype=np.intp), weight, 1, levels)
-    mean = float(np.average(radii, weights=weight))
+    mean = float(radii @ relative)
     interval, mean_interval = empty, empty.copy()
     if resamples:
         block = max(1, 100_000 // n)
@@ -220,16 +250,25 @@ def _statistics(
             indices = rng.integers(0, n, (len(part), n))
             values, w = radii[indices], weight[indices]
             part[:, 0] = weighted_percentiles(values, w, percentile, method="inverted_cdf")
-            part[:, 1] = np.average(values, axis=1, weights=w)
+            part[:, 1] = np.sum(values * _normalized(w), axis=1)
         interval, mean_interval = np.percentile(draws, [16, 84], axis=0).T
     return _Statistics(
-        "ok", effective, support, point[0], mean, np.array([lo[0], hi[0]]), interval, mean_interval, draws[:, 0]
+        "ok",
+        effective,
+        support,
+        point[0],
+        mean,
+        np.array([lo[0], hi[0]]),
+        interval,
+        mean_interval,
+        draws[:, 0],
+        relative,
     )
 
 
 def _selection(
     events: SplashbackEvents, i: int, sigma: float, weights: ArrayLike | None
-) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     # Events are resolved only on the continuous prefix of the branch.
     # Never smooth those events into a disjoint segment of the timeline.
     time = events.times_gyr[i]
@@ -239,18 +278,16 @@ def _selection(
     take = np.abs(delta) <= 3 * sigma + _CLOCK_RTOL * (time + 3 * sigma)
     indices = unique[take]
     temporal = np.exp(-0.5 * (delta[take] / sigma) ** 2)
-    window = temporal.copy()
-    if weights is not None:
+    if weights is None:
+        factors = np.ones_like(temporal)
+    else:
         factors = _array(weights, "weights")
         if factors.shape != (len(events.ids),) or not np.all(np.isfinite(factors) & (factors >= 0)):
             raise ValueError("weights must be finite, nonnegative and aligned to query rows.")
-        if len(indices) and (peak := factors[indices].max()) > 0:
-            window *= factors[indices] / peak
-        else:
-            window.fill(0)
-    valid = window > 0
-    age = float(np.average(ages[indices], weights=window)) if valid.any() else np.nan
-    return indices[valid], window[valid], temporal[valid], age
+        factors = factors[indices]
+        valid = factors > 0
+        indices, factors, temporal = indices[valid], factors[valid], temporal[valid]
+    return indices, factors, temporal, ages[indices]
 
 
 def _time_warnings(events: SplashbackEvents, i: int, sigma: float) -> list[str]:
@@ -360,9 +397,12 @@ def splashback_radius(
     empirical CDF. Only the first occurrence of each ID contributes.
     N_eff = (sum w)^2 / sum w^2. Bootstrap intervals omit stream correlations,
     centre and interpolation errors. The measurement is conditional on observed
-    events, with no extrapolation or endpoint correction. A break in the
-    branch at or before the target excludes earlier events. Interpolate log mass
-    and log scale factor in physical time to form Gamma = Delta ln M / Delta ln a.
+    events, with no extrapolation or endpoint correction. The event_time_offset
+    warning marks a weighted mean epoch more than one kernel width from
+    the target. A break in the branch at or before the target excludes
+    earlier events. Interpolate log mass and log scale factor in physical
+    time to form Gamma = Delta ln M / Delta ln a over a continuous window.
+    A spacing break before its first measured sample is allowed.
     For four or more directions surrounding the origin with all cells
     supported, integrate the piecewise constant radius cubed over solid
     angle. The angular grid and this summary do not locate a continuous caustic.
@@ -402,10 +442,13 @@ def splashback_radius(
     axes = np.empty((0, 3))
     if directions is not None:
         axes = direction_grid(_array(directions, "directions", "1", vector=False), normalize=True)
-    indices, window, temporal, age = _selection(events, i, sigma, weights)
-    warnings = _time_warnings(events, i, sigma)
+    indices, factors, temporal, ages = _selection(events, i, sigma, weights)
     radii = np.asarray(events.apocentre_radius.in_units("kpc"))[indices]
-    global_stats = _statistics(radii, window, temporal, percentile, minimum, time_cut, resamples, rng)
+    global_stats = _statistics(radii, factors, temporal, percentile, minimum, time_cut, resamples, rng)
+    age = float(ages @ global_stats.weights) if len(ages) else np.nan
+    warnings = _time_warnings(events, i, sigma)
+    if np.isfinite(age) and abs(age - time) > sigma + _CLOCK_RTOL * (time + sigma):
+        warnings.append("event_time_offset")
     groups = np.empty(0, dtype=int)
     cells: list[np.ndarray] = []
     if len(axes):
@@ -417,7 +460,7 @@ def splashback_radius(
         cell[valid] = nearest_direction(vectors[valid], axes)
         groups, cells = _group_rows(cell, len(axes))
     sectors = [
-        _statistics(radii[k], window[k], temporal[k], percentile, minimum, time_cut, resamples, rng) for k in cells
+        _statistics(radii[k], factors[k], temporal[k], percentile, minimum, time_cut, resamples, rng) for k in cells
     ]
     area, volume, interval, scatter = _shape(axes, sectors, warnings)
     return SplashbackRadius(
@@ -443,7 +486,7 @@ def splashback_radius(
         time_weight=global_stats.time_weight,
         weighted_time_gyr=age,
         query_indices=indices,
-        weights=window / window.sum() if len(window) else window,
+        weights=global_stats.weights,
         directions=axes,
         sector_status=tuple(s.status for s in sectors),
         sector_count=groups,

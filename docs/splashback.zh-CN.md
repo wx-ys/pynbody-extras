@@ -49,7 +49,9 @@ def density_boundaries(sim, edges, r200m, complete, rho_background):
 `shells.profile.post.density_steepening(**limits)`，运行前加上 `.filter(FamilyFilter("dm"))`。
 
 - `local` 在每个连续的奇数宽度窗口内，用三次多项式拟合密度对数与球壳几何中心半径对数的关系，
-  再用二次曲线细化有两侧支撑的斜率极小值。默认窗口为九个壳层。
+  再用二次曲线细化有两侧支撑的斜率极小值。若对数壳宽不等，先从窗口首尾两壳估计参考幂律，
+  据此修正各壳体积平均的影响。这能消除纯幂律的偏差，但宽壳内的曲率仍可能移动极小值。
+  默认窗口为九个壳层。
   搜索区间两侧各预留至少半个窗口。改变分箱数和窗口宽度以检查稳定性。
 - `truncated` 使用包含整个搜索区间的连续有效壳层拟合。可通过 `coverage_kpc` 或分箱网格限制拟合范围。
   模型采用 [Diemer (2023) 公式 9–10](https://arxiv.org/abs/2205.03420)，外部分量采用有限径向范围内的近似。
@@ -122,15 +124,20 @@ def measure_passages(outputs, ids, ages, centers, boxes, radii, coverage, max_st
 2. 转向前后各需连续两段径向变化，且两侧变化方向相反。默认最小径向变化量是进入时边界半径的 2%。
    对近心点，还要求在转向附近采样到与进入前最后一个外部方向相差至少 60° 的位置。
    可用 `max_pericentre_cos=None` 关闭该同侧振荡检查。这些判据会选择特定粒子群，可能遗漏掠过外围或采样稀疏的轨道。
+   若入界前已有连续两步内落、两步外移的折返，且相对这两步内落的起点通过角向检验，
+   则记为 `prior_reversal`，该粒子后续的观测保留为无法判定。
 3. 默认按真实时间间隔局部拟合二次曲线。相邻两个样本并列时取时间中点，顶点不可靠时保留采样极值。
    `pericentre_sampled` 和 `apocentre_sampled` 标记这两种情况。
    `*_bracket` 给出夹住事件的一对快照编号，缺失端点用 −1。
    `*_span` 是相对区间两端的最大半径偏移量（kpc），用于诊断采样，不具有置信水平含义。
+   使用远心点两侧样本的笛卡尔相对位移插值得到方向，同时在这两帧之间线性插值有效覆盖半径。
+   换算单位后仍排除恰在半盒长处的点。
 4. 可选的 `velocity_frame="proper"` 使用包含膨胀项的物理速度。
    使用 `"peculiar"` 时还需提供 `hubble_kms_mpc`。若速度尚未转到暗晕静止系，提供相同约定下的
-   `center_velocities_kms`。只在本动速度情形加上 $H(t)\,\Delta\mathbf r$。
+   `center_velocities_kms`。物理速度须与位移采用同一周期镜像。只在本动速度情形加上 $H(t)\,\Delta\mathbf r$。
    速度反向区间内，用 $2\,\Delta\mathbf r\cdot\Delta\mathbf v$ 约束 $r^2$ 的三次插值。
-   速度与位置证据冲突时不确认转向。
+   同一轨道段中更早的速度反向、驻点曲率矛盾或速度反向落在并列极值区间外都会阻止转向确认。
+   启用速度约束时，`first_infall` 还要求物理径向速度向内。
 5. 逐个检查 `events.reasons`。不能用后续周期代替无法分辨、数据中断或未获确认的首次事件。
    已确认的近心点本身即可支持“已绕行”分类，无需等待远心点。
 
@@ -166,6 +173,7 @@ def compare_epochs(events, targets, masses, scales):
 默认穿越时间为 $t_{\rm dyn}=2\sqrt{R^3/(GM)}$，也可以直接给出 `dynamical_time_gyr`。
 若同时提供两段历史，`gamma` 对质量和尺度因子的对数分别按宇宙时间插值，
 测量一个穿越时间内的 $\Delta\ln M/\Delta\ln a$。单独读出 `growth_status`。
+断档后的首个实测输出可作为增长区间的起点。区间内部有断档或缺少端点时无法测量增长率。
 在选择一致、样本充足的时刻和暗晕之间比较 `ratio`、`angular_scatter` 和 `gamma`。
 时间窗口重叠会引入相关性，参考密度演化也会造成表观质量增长。
 
@@ -175,6 +183,8 @@ def compare_epochs(events, targets, masses, scales):
   `effective_count` 和 `time_weight`。默认有效样本量与时间权重之和都至少为 10。不在端点外推。
   如果主分支时间轴在目标时刻或之前中断，事件样本留空并给出 `incomplete_history` 警告。
   粒子重新出现时，先前已确认的近心点仍能证明它已经绕行。
+  `event_time_offset` 表示事件加权时刻与目标时刻相差超过一个时间核宽度。
+  样本支持度达标时也可能出现此警告。解释时间趋势前应检查实际加权时刻。
 - `spread` 描述加权事件半径分布。`interval` 和 `mean_interval` 对 ID 做等概率自助重采样，并保留其权重。
   这些区间没有计入相关粒子流、漏检、轨道插值和参考系误差。检查 `coarse_sampling`、
   `time_window_clipped`、`interrupted_tracks` 与 `left_censored`。

@@ -233,3 +233,120 @@ def test_a_partial_selection_reports_the_censored_population():
     assert result.status == "ok" and result.count == 1
     assert {"left_censored", "interrupted_tracks"} <= set(result.warnings)
     assert events.masks(7, ids=[2, 1, 0, 5])["missing"].tolist() == [True, False, False, False]
+
+
+@pytest.mark.parametrize("left,right,inside", [(12.01, 11.55, False), (11.97, 12.5, True)])
+def test_usable_radius_is_checked_at_the_interpolated_apocentre(left, right, inside):
+    # The sampled radii lie inside both limits. The peak lies between outputs.
+    coverage = {**dict.fromkeys(CLOCK, 20), 7: left, 8: right}
+    limit = np.interp(7.25, TIME, list(coverage.values()))
+    assert (limit >= 12) == inside
+    events = splashback_events(_tracks(ORBIT), 10, times_gyr=CLOCK, coverage_kpc=coverage)
+    if inside:
+        assert events.reasons[0] is None
+        assert float(events.apocentre_radius[0]) == pytest.approx(12)
+    else:
+        assert events.reasons[0] == "outside_coverage"
+        assert np.isnan(events.apocentre_radius[0]) and np.isnan(events.direction[0]).all()
+        assert events.masks(8)["orbiting"][0]
+
+
+@pytest.mark.parametrize("length,unit", [(23.71, "pc"), (31.27, "Mpc")])
+def test_half_a_box_is_ambiguous_in_the_native_position_units(length, unit):
+    tracks = _tracks([length / 2, 11, 7, 1, -4, -8, -11, -9, -7])
+    tracks.position.convert_units(unit)
+    tracks.position[0, 0, 0] = length * SimArray(1.0, "kpc").in_units(unit) / 2
+    events = splashback_events(tracks, 10, times_gyr=CLOCK, boxsize_kpc=length)
+    assert events.reasons[0] == "outside_coverage"
+    assert events.masks(2)["unknown"][0] and np.isnan(events.apocentre_radius[0])
+
+
+def test_velocity_confirmation_rejects_an_additional_reversal_next_to_a_stationary_sample():
+    tracks = _tracks(np.tile(ORBIT[:, None], 3))
+    tracks.velocity.convert_units("kpc Gyr^-1")
+    speed = np.tile(np.array([-1, -1, -1, 0, 1, 1, 1, 0, -1, -1, -1.0])[:, None], 3)
+    # Either extreme derivative bends r^2 down below the proposed minimum.
+    speed[4, 1] = 6
+    speed[2, 2] = -20
+    tracks.velocity[:, :, 0] = np.sign(ORBIT[:, None]) * speed
+    events = splashback_events(tracks, 10, times_gyr=CLOCK, velocity_frame="proper")
+    assert events.reasons.tolist() == [None, "pericentre_velocity_conflict", "pericentre_velocity_conflict"]
+    assert float(events.pericentre_time[0]) == pytest.approx(3)
+    assert np.isnan(events.pericentre_radius[1:]).all() and np.isnan(events.apocentre_time[1:]).all()
+
+
+def test_outward_velocity_is_not_evidence_of_first_infall():
+    tracks = _tracks([18, 15, 13, 11, 9, 8])
+    tracks.velocity[:, 0, 0] = 1
+    events = splashback_events(tracks, 10, times_gyr=CLOCK, velocity_frame="proper")
+    assert events.masks(2)["unknown"][0] and events.masks(5)["unknown"][0]
+
+
+@pytest.mark.parametrize("tied", [False, True])
+def test_an_earlier_wide_passage_makes_a_later_first_orbit_ambiguous(tied):
+    wide = [18, 15, 12, *([-12] if tied else []), -14, -17, -13, -9, -4, 2, 7, 9, 13, 10, 7]
+    jitter = [abs(x) if i < 8 + tied else -abs(x) for i, x in enumerate(wide)]
+    times = dict(enumerate(range(len(wide))))
+    events = splashback_events(_tracks(np.column_stack([wide, jitter])), 10, times_gyr=times)
+    # The same radial excursion without angular progress is inconclusive
+    # on its own. A clear exterior pass prevents assigning a later first.
+    assert events.reasons.tolist() == ["prior_reversal", None]
+    assert events.masks(1)["first_infall"].all()
+    assert events.masks(6 + tied)["unknown"].tolist() == [True, False]
+    assert events.masks(10 + tied)["orbiting"].tolist() == [False, True]
+    assert np.isnan(events.apocentre_radius[0]) and np.isfinite(events.apocentre_radius[1])
+
+
+def test_a_velocity_reversal_on_an_earlier_leg_cannot_be_skipped():
+    x = [17, 12, 8, 7, 6, 5, 4, 3, 2, -1, -5, -6, -7, -8, -9, -10, -9, -6]
+    tracks = _tracks(np.tile(np.asarray(x)[:, None], 3))
+    tracks.velocity.convert_units("kpc Gyr^-1")
+    speed = np.tile(np.array([-1.0] * 9 + [0] + [1] * 5 + [0, -1, -1])[:, None], 3)
+    speed[3:5, 1] = 1
+    # Keep both outgoing confirmations of the pericentre (10 and 11)
+    # intact so the third track isolates a conflict on the apocentre leg.
+    speed[12:14, 2] = -1
+    tracks.velocity[:, :, 0] = np.sign(x)[:, None] * speed
+    events = splashback_events(tracks, 10, times_gyr=dict(enumerate(range(len(x)))), velocity_frame="proper")
+    assert events.reasons.tolist() == [None, "pericentre_velocity_conflict", "apocentre_velocity_conflict"]
+    assert events.masks(6)["first_infall"].tolist() == [True, False, True]
+    assert events.masks(14)["orbiting"].tolist() == [True, False, True]
+    assert np.isnan(events.apocentre_radius[1:]).all()
+
+
+def test_a_tied_minimum_requires_the_reversal_between_the_equal_samples():
+    x = [17, 12, 8, 4, 2, -1, -1, -5, -8, -10, -9, -6]
+    tracks = _tracks(np.tile(np.asarray(x)[:, None], 2))
+    tracks.velocity.convert_units("kpc Gyr^-1")
+    speed = np.tile(np.array([-1.0] * 6 + [1] * 3 + [0, -1, -1])[:, None], 2)
+    speed[5, 1] = 1
+    tracks.velocity[:, :, 0] = np.sign(x)[:, None] * speed
+    events = splashback_events(tracks, 10, times_gyr=dict(enumerate(range(len(x)))), velocity_frame="proper")
+    assert events.reasons.tolist() == [None, "pericentre_velocity_conflict"]
+    assert float(events.pericentre_time[0]) == pytest.approx(5.5)
+    assert np.isnan(events.pericentre_time[1])
+
+
+@pytest.mark.parametrize("length,unit", [(32.01, "pc"), (23.12, "Mpc")])
+def test_one_native_step_inside_half_a_box_still_has_a_unique_image(length, unit):
+    tracks = _tracks([length / 2, 11, 7, 1, -4, -8, -11, -9, -7])
+    tracks.position.convert_units(unit)
+    half = length * float(SimArray(1.0, "kpc").in_units(unit)) / 2
+    tracks.position[0, 0, 0] = np.nextafter(half, 0)
+    events = splashback_events(tracks, 10, times_gyr=CLOCK, boxsize_kpc=length)
+    assert events.reasons[0] is None and np.isfinite(events.apocentre_radius[0])
+
+
+def test_angular_progress_includes_the_threshold_and_preserves_physical_cosines():
+    tracks = _tracks(np.tile(abs(ORBIT)[:, None], 3))
+    theta = np.deg2rad([59.999, 60, 60.001])
+    axes = np.column_stack([np.cos(theta), np.sin(theta), np.zeros(3)])
+    tracks.position[3:] = abs(ORBIT[3:, None, None]) * axes
+    events = splashback_events(tracks, 10, times_gyr=CLOCK)
+    assert events.reasons.tolist() == ["angular_veto", None, None]
+    axes = np.random.default_rng(0).normal(size=(50, 3))
+    axes /= np.linalg.norm(axes, axis=1, keepdims=True)
+    tracks = _tracks(np.tile(ORBIT[:, None], len(axes)), axes=axes)
+    events = splashback_events(tracks, 10, times_gyr=CLOCK, max_pericentre_cos=-1)
+    assert all(reason is None for reason in events.reasons)
+    assert np.all(np.abs(events.pericentre_cos) <= 1)

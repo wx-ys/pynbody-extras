@@ -24,7 +24,9 @@ def _support(
     if search is None:
         used = np.flatnonzero(mask)
     else:
-        used = np.flatnonzero((upper > search[0]) & (lower < search[1]))
+        # Rounding a limit onto a neighbouring shell must not require
+        # support on the other side of a shared boundary.
+        used = np.flatnonzero((upper > search[0] * (1 + _EDGE_RTOL)) & (lower < search[1] * (1 - _EDGE_RTOL)))
         if (
             not len(used)
             or lower[used[0]] > search[0] * (1 + _EDGE_RTOL)
@@ -48,6 +50,36 @@ def _derivative(x: np.ndarray, window: int) -> np.ndarray:
     span = np.max(np.abs(dx), axis=1)
     matrix = (dx / span[:, None])[:, :, None] ** np.arange(4)
     return np.linalg.pinv(matrix)[:, 1] / span[:, None]
+
+
+def _log_sinhc(x: np.ndarray) -> np.ndarray:
+    """Evaluate log(sinh(x)/x) including the removable singularity at zero."""
+    t = np.abs(x)
+    safe = np.where(t < 1e-3, 1.0, t)
+    large = safe + np.log(-np.expm1(-2 * safe) / (2 * safe))
+    return np.where(t < 1e-3, t**2 * (1 / 6 - t**2 / 180), large)
+
+
+def _centred_logs(values: np.ndarray, widths: np.ndarray, span: np.ndarray) -> np.ndarray:
+    """Undo spherical shell averaging for a reference power law per window."""
+    # For log half-width h, a power law r^s has shell mean divided by
+    # centre value sinhc((s+3)h)/sinhc(3h). Infer s from the end shells.
+    ends = widths[:, [0, -1]]
+    volume = _log_sinhc(3 * widths)
+    delta = values[:, -1] - values[:, 0] + volume[:, -1] - volume[:, 0]
+    slope = delta / span
+    for _ in range(12):
+        # The end-shell log density ratio increases strictly with s for
+        # disjoint shells. Its derivative is their mean log-radius difference.
+        q = (slope[:, None] + 3) * ends
+        b = _log_sinhc(q)
+        z = np.where(np.abs(q) < 1e-3, 1.0, q)
+        d = ends * np.where(np.abs(q) < 1e-3, q * (1 / 3 - q**2 / 45), 1 / np.tanh(z) - 1 / z)
+        step = (slope * span + b[:, 1] - b[:, 0] - delta) / (span + d[:, 1] - d[:, 0])
+        slope -= step
+        if np.all(np.abs(step) <= 1e-12 * (1 + np.abs(slope))):
+            break
+    return values + volume - _log_sinhc((slope[:, None] + 3) * widths)
 
 
 def _minimum(
@@ -83,25 +115,34 @@ def _local_minimum(
     run: slice,
     x: np.ndarray,
     rho: np.ndarray,
+    half_width: np.ndarray,
     search: tuple[float, float] | None,
     window: int,
     min_depth: float,
 ) -> Callable[[np.ndarray], tuple[float, float]] | None:
-    """Measure a local profile and retain the linear operator for resampling."""
+    """Reuse cubic derivative weights and the shell geometry when resampling."""
     weights = _derivative(x, window)
+    # Equal log widths add the same constant to each point in a window.
+    irregular = np.ptp(half_width) > _EDGE_RTOL * (1 + np.max(np.abs(x)))
+    widths = sliding_window_view(half_width, window)
+    span = x[window - 1 :] - x[: 1 - window]
     h = window // 2
     coordinates = x[h:-h]
-    if search is not None and (np.log(search[0]) < coordinates[0] or np.log(search[1]) > coordinates[-1]):
-        result["status"] = "incomplete_coverage"
-        return None
     target = np.ones(len(coordinates), dtype=bool)
     if search is not None:
-        target = (coordinates >= np.log(search[0])) & (coordinates <= np.log(search[1]))
+        lo, hi = np.log(search)
+        if lo < coordinates[0] - _EDGE_RTOL or hi > coordinates[-1] + _EDGE_RTOL:
+            result["status"] = "incomplete_coverage"
+            return None
+        target = (coordinates >= lo - _EDGE_RTOL) & (coordinates <= hi + _EDGE_RTOL)
     if target.sum() < 3:
         return None
 
     def local(values: np.ndarray) -> np.ndarray:
-        return np.einsum("ij,ij->i", weights, sliding_window_view(np.log(values), window))
+        logs = sliding_window_view(np.log(values), window)
+        if irregular:
+            logs = _centred_logs(logs, widths, span)
+        return np.einsum("ij,ij->i", weights, logs)
 
     slopes = local(rho)
     result["log_slope"][run][h:-h] = slopes
@@ -178,7 +219,8 @@ def steepening(
     seed: int,
 ) -> dict[str, Any]:
     """Measure spherical density steepening from physical shell edges and mass moments."""
-    mask = (lower > 0) & np.isfinite(density) & (density > 0) & (effective >= min_effective)
+    # Allow rounding of the two mass moments at an inclusive threshold.
+    mask = (lower > 0) & np.isfinite(density) & (density > 0) & (effective >= min_effective * (1 - 1e-12))
     warnings = []
     if coverage is None:
         warnings.append("coverage_unverified")
@@ -216,7 +258,8 @@ def steepening(
     rho = density[run]
     neff = effective[run]
     if method == "local":
-        measure = _local_minimum(result, run, x, rho, search, window, min_depth)
+        half_width = (np.log(upper[run]) - np.log(lower[run])) / 2
+        measure = _local_minimum(result, run, x, rho, half_width, search, window, min_depth)
     else:
         model = TruncatedProfile(lower[run], upper[run], neff, alpha, beta, background)
         measure = _fitted_minimum(result, run, x, rho, search, model, min_depth)

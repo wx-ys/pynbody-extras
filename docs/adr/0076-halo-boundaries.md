@@ -2,7 +2,7 @@
 
 [简体中文](0076-halo-boundaries.zh-CN.md) · [FEAT-0086](../work/FEAT-0086/en.md)
 
-Proposed for human review under [ADR-067](0067-framework-boundaries.md).
+Implemented in PR #170 under [ADR-067](0067-framework-boundaries.md).
 
 ## Density and dynamics answer different questions
 
@@ -33,6 +33,16 @@ physical boundaries. Keep three separate quantities in the API.
   explore classification with limited snapshots. Such predictions would
   require independent training and validation.
 
+A geometric bin centre alone is insufficient for the local derivative on
+unequal logarithmic widths. Even a pure power law can acquire a spurious
+minimum. For each window infer a reference exponent s from its two end
+shell averages. For log half-width h, the shell average of r^s divided
+by its value at the centre is sinhc((s+3)h) / sinhc(3h), with
+sinhc(x) = sinh(x)/x and sinhc(0) = 1. Remove this factor before fitting
+the local cubic. It cancels for equal widths. This correction is exact
+for a power law and approximate for a curved profile. Repeat it for
+each perturbed profile.
+
 The orbiting and infalling distributions overlap in radius
 ([Salazar et al. 2024](https://arxiv.org/abs/2406.04054)). An instantaneous
 radial-velocity sign cannot distinguish an inward leg of a later orbit
@@ -52,13 +62,24 @@ retain its outer sample times. Optionally constrain a cubic in squared
 separation with the two physical derivatives bracketing a velocity reversal.
 Squaring avoids dividing by radius at a central passage. Peculiar velocities
 require the expansion rate and the local relative displacement. Check
-consistency with the surrounding observations. Never interpolate through a coverage gap.
+consistency with the surrounding observations. An earlier velocity reversal
+on the same leg conflicts with a later candidate. A stationary sample
+must have the correct one-sided curvatures. Interpolate the effective
+radial coverage and direction at the same event time. Never interpolate
+through a coverage gap.
 [Diemer (2022), §2.4](https://arxiv.org/abs/2112.03921) uses angular progress
 to disambiguate pericentres. Check angular motion against the pre-entry
 direction and retain uncertain classifications. Evaluate the largest
 angular separation around the turn because a rapid passage can return near
 the incoming direction by the second outgoing observation. A previous observed
 pericentre still provides positive evidence for orbiting after a gap.
+
+A resolved exterior reversal can precede the first entry. When two
+descending and two ascending steps and the angular test support it, censor
+the track from that reversal as `prior_reversal`. Use the start of the two
+descending steps as the angular reference for this check. It is evidence
+against a unique first approach, insufficient to establish a bound orbit.
+Initial expansion followed by inward motion is still allowed.
 
 This conservative entry-selected sample excludes some wide pericentres
 and trajectories already inside at the start. Selection by final membership
@@ -69,7 +90,12 @@ statistic. Use the inverse weighted empirical CDF to preserve observed
 radii, including for discrete samples. This estimator, the entry cut and
 the position-based turn test are explicit conventions. They can differ
 from the percentile interpolation and orbit selection in Diemer (2017).
-Use the measured age of the weighted events and warn at the time limits.
+Use the measured age of the weighted events and warn at the time limits
+and when the age differs from the target by more than one kernel width.
+Invert the CDF with the original weights. Normalize separately for averages.
+A rounded common divisor can change which radius reaches a CDF jump.
+Remove zero weights before combining the time and particle factors.
+Cancel a common time multiplier independently in each angular cell.
 A time kernel cannot carry events across an interrupted branch to later targets.
 No extrapolated future passages or automatic merger exclusions are supplied.
 Check the centre track and repeat with a stable host selection during mergers.
@@ -93,8 +119,10 @@ equal-weight events cannot masquerade as dense local coverage.
 the same epoch with logarithmic mass growth over one crossing time.
 [Yu et al. (2025)](https://arxiv.org/abs/2507.22102) investigate other
 features of the slope, including width and depth, which can probe different
-parts of the assembly history. Keep growth as a measured covariate. Do not
-impose a radius from an empirical growth law.
+parts of the assembly history. A gap leading into the first output of the
+growth interval does not invalidate that output. Require uninterrupted
+measurements over the interval itself. Keep growth as a measured covariate.
+Do not impose a radius from an empirical growth law.
 
 ## Sampling cost
 

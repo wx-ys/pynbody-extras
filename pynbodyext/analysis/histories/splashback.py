@@ -205,7 +205,7 @@ def _coverage(
     coverage_kpc: float | Mapping[int, float] | None,
     warnings: list[str],
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Restrict the measured sphere to the declared extent and unique periodic image."""
+    """Validate the declared extent and the physical periodic box independently."""
     n = len(tracks.snapshots)
     boxes = np.full(n, np.nan)
     coverage = np.full(n, np.inf)
@@ -213,14 +213,18 @@ def _coverage(
         boxes = _lengths(tracks, boxsize_kpc, "boxsize_kpc")
         if np.any(2 * aperture >= boxes):
             raise ValueError("Entry radii must be smaller than half the periodic boxsize_kpc.")
-        coverage = np.nextafter(boxes / 2, 0)
     if coverage_kpc is None:
         warnings.append("coverage_unverified")
     else:
-        coverage = np.minimum(coverage, _lengths(tracks, coverage_kpc, "coverage_kpc"))
+        coverage = _lengths(tracks, coverage_kpc, "coverage_kpc")
         if np.any(coverage <= aperture):
             warnings.append("limited_aperture")
     return boxes, coverage
+
+
+def _usable_radius(coverage: np.ndarray, periods: np.ndarray) -> np.ndarray:
+    """Keep equality at the survey limit but exclude the half-box in these units."""
+    return np.where(np.isfinite(periods), np.minimum(coverage, np.nextafter(periods / 2, 0)), coverage)
 
 
 def _velocity_frame(
@@ -325,8 +329,9 @@ def splashback_events(
     boxsize_kpc : float or mapping, optional
         Physical cubic period by output or constant. Omit for isolated data.
     coverage_kpc : float or mapping, optional
-        Maximum usable physical radius by output or constant. A missing
-        particle still breaks the track within this radius.
+        Maximum usable physical radius by output or constant. Interpolate
+        the effective limit linearly at apocentre. A missing particle
+        still breaks the track within this radius.
     velocity_frame : {"proper", "peculiar"} or None
         Enable velocity-confirmed turns. Proper velocities include expansion.
         Omit for a reconstruction from physical positions alone.
@@ -367,9 +372,12 @@ def splashback_events(
     With velocities, require consistent sign changes and instead use cubic
     Hermite interpolation of r squared with derivative 2 r dot v. Peculiar
     velocities receive H times the minimum-image physical displacement.
-    An interruption or ambiguous reversal cannot be skipped in a first orbit.
-    An entry-selected population misses some wide orbits. Infall labels are
-    conditional on a continuous observed approach from outside the aperture.
+    Check the full leg for earlier sign reversals. A resolved exterior
+    reversal with angular progress before entry yields prior_reversal,
+    leaving subsequent phases unknown. An interruption or ambiguous reversal
+    cannot be skipped in a first orbit. An entry-selected population misses
+    some wide orbits. Infall labels require a continuous observed approach
+    from outside and, if requested, negative radial velocity.
 
     References
     ----------
@@ -420,12 +428,16 @@ def splashback_events(
     # Keep thresholds in position units until after the comparisons. Avoid
     # rounding a point on a converted aperture into the halo.
     scale = units.kpc.ratio(tracks.position.units)
+    # A unit conversion can round a strict upper limit back onto the
+    # half-period, where two images are equally near.
+    periods = boxes * scale
+    limits = _usable_radius(coverage * scale, periods)
     block = max(1, 500_000 // n)
     for start in range(0, size, block):
         part = slice(start, start + block)
         xyz = np.asarray(tracks.position[:, part], dtype=float) - centers[:, None] * scale
         for i in np.flatnonzero(np.isfinite(boxes)):
-            xyz[i] = minimum_image(xyz[i], boxes[i] * scale)
+            xyz[i] = minimum_image(xyz[i], periods[i])
         passages(
             xyz,
             _velocities(tracks, part, xyz, velocity, scale),
@@ -434,7 +446,7 @@ def splashback_events(
             np.asarray(snaps),
             np.asarray(breaks, dtype=object),
             aperture * scale,
-            coverage * scale,
+            limits,
             min_excursion,
             max_pericentre_cos,
             {k: v[:, part] if k == "phase" else v[part] for k, v in columns.items()},
@@ -465,7 +477,7 @@ def splashback_events(
         min_excursion=min_excursion,
         max_pericentre_cos=max_pericentre_cos,
         boxsize_kpc=boxes,
-        coverage_kpc=coverage,
+        coverage_kpc=_usable_radius(coverage, boxes),
         warnings=tuple(warnings),
         **columns,
     )
