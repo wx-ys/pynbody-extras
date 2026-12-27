@@ -40,7 +40,7 @@ Check focused contracts first, then data, type checks, workflows, documentation,
 
 ## Outcome
 
-Ready for architecture review. The [decision](../../adr/0079-local-contracts.md) records ownership and advice for existing results. The [four exercises](../../design/locality.md) include evidence and limits. The database cycle is gone and the private import count fell from 742 to 661. The seven-day check retained both earlier unfinished items and removed 48 expired records after review. Calendar, reservation, registration, discovery, numerical, data and installation checks ran locally. Preserve the two remaining deferred groups as an explicit review boundary.
+Architecture review is open in [PR #175](https://github.com/wx-ys/pynbody-extras/pull/175). The [decision](../../adr/0079-local-contracts.md) records ownership and advice for existing results. The [four exercises](../../design/locality.md) include evidence and limits. The database cycle is gone and the private import count fell from 742 to 661. The seven-day check retained both earlier unfinished items and removed 48 expired records after review. Calendar, reservation, registration, discovery, numerical, data and installation checks ran locally. Preserve the two remaining deferred groups as an explicit review boundary.
 
 ## Open questions
 

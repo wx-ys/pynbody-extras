@@ -20,3 +20,14 @@
 - Blockers: none for review. Optional external thermochemistry tables were unavailable for comparison. No persisted format change.
 - Files: see ADR-079, the work process, the owner map and the paths in meta.json.
 - Env: Windows, managed interpreter 3.11.15, native build, local simulation fixtures, two computation threads.
+
+## 2026-12-28 — PR #175
+
+- State: review
+- Done: opened [PR #175](https://github.com/wx-ys/pynbody-extras/pull/175) from the isolated branch. The independent final build found 545 core import files, no overlap and 58 native source inputs. The two installations both loaded the native extension and measured mass 6. Every one of the 352 files named by the 88 historical records was present at its linked revision.
+- Next: use the latest checks and validation summary in the PR. Review ADR-079 before merging. After integration, verify the new main and record completion.
+- Commands: scripts/check_docs.py --base origin/main --check-retention and scripts/check_installation_artifacts.py pair followed by separate core and full probes.
+- Failing test: see the local verification entry for the reproductions and fixes.
+- Blockers: none for review.
+- Files: TASK-0035 metadata and language pair.
+- Env: clean isolated installation outside the source tree.
