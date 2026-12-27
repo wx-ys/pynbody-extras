@@ -44,5 +44,13 @@ apply their pairwise maximum. The direct solver also accepts `box_size` for
 nearest-image separations. All lengths here use the same numerical units.
 These low-level routines omit the gravitational constant.
 
+The tree opens a node if the target is within 0.6 node widths of its
+geometric centre along every axis. A distant centre of mass can otherwise
+hide a near neighbour. An accepted spline node must clear the entire support
+at the near side. Plummer derivatives retain the softening length. A separate
+test bounds the spread of mixed pair lengths. These changes affect existing
+wide-angle and softened forces and potentials, including point queries.
+Recompute affected results from original inputs. See [ADR-075](../../docs/adr/0075-angular-momentum.md).
+
 On `NativeExtensionWarning`, check `GRAVITY_NATIVE_AVAILABLE` and the
 [build instructions](../../README.md#installation).

@@ -221,9 +221,8 @@ void Octree::set_softenings(std::optional<std::vector<double>> softenings) {
     }
     // Prepare the opening bounds before publishing either change. Allocation
     // failure leaves the previous lengths and their matching bounds intact.
-    auto bounds = build_hmax_payload(softenings);
+    build_softening_bounds(softenings);
     this->softenings = std::move(softenings);
-    hmax = std::move(bounds);
 }
 
 void Octree::set_kernel(KernelKind kernel) {
@@ -299,42 +298,42 @@ std::vector<NodeBh> Octree::build_bh_payload() const {
     return bh;
 }
 
-std::optional<std::vector<double>> Octree::build_hmax_payload(
-    const std::optional<std::vector<double>>& lengths) const {
+void Octree::build_softening_bounds(const std::optional<std::vector<double>>& lengths) {
     if (!lengths.has_value()) {
-        return std::nullopt;
+        hmin.reset();
+        hmax.reset();
+        return;
     }
     const std::vector<double>& hs = *lengths;
-    std::vector<double> hmax(nodes.size(), 0.0);
-
-    for (std::ptrdiff_t idx = static_cast<std::ptrdiff_t>(nodes.size()) - 1; idx >= 0; --idx) {
-        const Node& node = nodes[static_cast<size_t>(idx)];
+    std::vector<double> lower(nodes.size()), upper(nodes.size());
+    for (size_t idx = nodes.size(); idx-- > 0;) {
+        const Node& node = nodes[idx];
+        double lo = std::numeric_limits<double>::infinity();
+        double hi = MIN_SOFTENING;
         if (!node.children.has_value()) {
-            double m = 0.0;
             for (size_t pi : node.indices) {
-                m = std::max(m, std::max(hs[pi], MIN_SOFTENING));
+                lo = std::min(lo, hs[pi]);
+                hi = std::max(hi, hs[pi]);
             }
-            hmax[static_cast<size_t>(idx)] = m;
         } else {
-            double m = 0.0;
             for (size_t c : *node.children) {
-                if (c == NO_INDEX) {
-                    continue;
-                }
-                m = std::max(m, hmax[c]);
+                if (c == NO_INDEX) continue;
+                lo = std::min(lo, lower[c]);
+                hi = std::max(hi, upper[c]);
             }
-            hmax[static_cast<size_t>(idx)] = m;
         }
+        lower[idx] = std::clamp(lo, MIN_SOFTENING, hi);
+        upper[idx] = hi;
     }
-
-    return hmax;
+    hmin = std::move(lower);
+    hmax = std::move(upper);
 }
 
 void Octree::build_mass_payload() {
     std::vector<NodeBh> payload = build_bh_payload();
     bh = std::move(payload);
 
-    hmax = build_hmax_payload(softenings);
+    build_softening_bounds(softenings);
 
     if (multipole_order > 0) {
         MultipoleMoments payload = build_multipole_payload();

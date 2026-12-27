@@ -14,6 +14,7 @@ from pynbodyext.analysis.potential import PotentialModel, _particle_solver
 from pynbodyext.analysis.torque import TORQUE, _errors
 from pynbodyext.calculate.store.measurements import Measurement
 from pynbodyext.kernels._orbit_units import ACCELERATION, GRAVITY, SPEED, physical, vectors
+from pynbodyext.kernels.neighbourhood import minimum_image
 from pynbodyext.util.arrays import _box_length, _id_array, scalar_in_units
 from pynbodyext.util.camera import _unit_vector
 
@@ -233,7 +234,7 @@ class Selection:
         if smooth:
             raise ValueError("Unwrap before fitting and evaluating smooth fields. Omit box_size.")
         period = _box_length(scalar_in_units(self.options.box_size, "kpc", "box_size", **ctx))
-        self.levers -= period * np.rint(self.levers / period)
+        self.levers = minimum_image(self.levers, period)
         compact = not len(used) or bool(np.all(np.ptp(self.levers[used], axis=0) < period / 2))
         if not compact and self.options.method == "tree":
             raise ValueError("Tree gravity needs a compact common chart. Use direct for minimum images.")
@@ -269,7 +270,10 @@ class Selection:
         overlap = np.array([np.count_nonzero(lookup[t] >= 0) for t in self.targets.values()])
         positive = group[self.mass[group] > 0]
         if not len(positive) or not len(self.rows):
-            return np.zeros_like(self.r), overlap
+            empty = np.zeros_like(self.r)
+            if self.options.check:
+                self._check(name, empty[self.sample], empty[self.sample])
+            return empty, overlap
         if len(positive) != len(group):
             lookup[group] = -1
             lookup[positive] = np.arange(len(positive))
@@ -291,16 +295,22 @@ class Selection:
             raise ValueError("Non-finite force. Distinct coincident particles require positive pair softening.")
         if len(self.sample):
             i = self.sample
-            reference = GRAVITY * solver.direct_accelerations(
-                self.r[i],
-                box_size=self.period,
-                threads=self.options.threads,
-                source_indices=skip[i],
-                target_softening=self.h[self.rows[i]],
-            )
-            arm = self.m[i, None] * self.r[i]
-            self.info["errors"][name] = Measurement(
-                acceleration=_errors(a[i], reference, ACCELERATION),
-                torque=_errors(np.cross(arm, a[i]), np.cross(arm, reference), TORQUE),
-            )
+            sample = a[i]
+            reference = sample
+            if self.options.method == "tree":
+                reference = GRAVITY * solver.direct_accelerations(
+                    self.r[i],
+                    box_size=self.period,
+                    threads=self.options.threads,
+                    source_indices=skip[i],
+                    target_softening=self.h[self.rows[i]],
+                )
+            self._check(name, sample, reference)
         return a, overlap
+
+    def _check(self, name: str, sample: np.ndarray, reference: np.ndarray) -> None:
+        arm = self.m[self.sample, None] * self.r[self.sample]
+        self.info["errors"][name] = Measurement(
+            acceleration=_errors(sample, reference, ACCELERATION),
+            torque=_errors(np.cross(arm, sample), np.cross(arm, reference), TORQUE),
+        )

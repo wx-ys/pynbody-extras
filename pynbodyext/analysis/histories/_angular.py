@@ -11,6 +11,7 @@ from pynbodyext.analysis.histories.trajectories import ParticleTrajectories, _ti
 from pynbodyext.analysis.torque import TORQUE, TorqueResult, _sum_xyz
 from pynbodyext.calculate.study.table import StudyTable
 from pynbodyext.kernels._orbit_units import SPEED, physical
+from pynbodyext.kernels.neighbourhood import minimum_image
 from pynbodyext.util.arrays import _id_array, match_ids, scalar_in_units
 
 MOMENTUM = "Msol kpc km s^-1"
@@ -78,6 +79,13 @@ def unique_ids(values: Any) -> np.ndarray:
     return ids
 
 
+def _same_origin(a: np.ndarray, b: np.ndarray, period: float | None) -> bool:
+    """Allow continuous and wrapped representations of the same physical centre."""
+    error = minimum_image(a - b, period)
+    tolerance = 64 * np.finfo(float).eps * max(1.0, np.max(np.abs(a)), np.max(np.abs(b)), period or 0.0)
+    return bool(np.all(np.abs(error) <= tolerance))
+
+
 @dataclass
 class Frame:
     """Observed members in the translating, non-rotating frame at one epoch."""
@@ -87,6 +95,7 @@ class Frame:
     position: np.ndarray
     velocity: np.ndarray
     gravity: np.ndarray
+    period: float | None
 
     def angular(self) -> np.ndarray:
         return np.cross(self.position, self.velocity)
@@ -98,7 +107,7 @@ class Frame:
 class Samples:
     """Read one epoch at a time and retain timeline gaps and pinned receipts."""
 
-    def __init__(self, source: Any, label: str | None) -> None:
+    def __init__(self, source: Any, label: str | None, box_size: Any) -> None:
         self.tracks: ParticleTrajectories | None = None
         self.sources: tuple[str, ...] = ()
         self.frames: dict[int, Any] = {}
@@ -149,6 +158,36 @@ class Samples:
             self.receipts = tuple(ref.as_dict() if ref is not None else None for ref in t.refs)
             self.id_field = t.id_field
             self.cohort = unique_ids(t.ids)
+        self.periods = self._periods(box_size)
+
+    def _periods(self, box_size: Any) -> np.ndarray | None:
+        if self.tracks is not None:
+            if box_size is None:
+                return None
+            n = len(self.snapshots)
+            if np.ndim(box_size) == 0:
+                lengths = np.full(n, scalar_in_units(box_size, "kpc", "box_size"))
+            elif isinstance(box_size, (list, tuple)):
+                lengths = np.array([scalar_in_units(x, "kpc", "box_size") for x in box_size])
+            else:
+                lengths = physical(box_size, "kpc", "box_size")
+            if lengths.shape != (n,) or not np.all(lengths > 0):
+                raise ValueError("Supply a positive box_size or one physical length per epoch.")
+            return lengths
+        if box_size is not None:
+            raise ValueError("TorqueResult already specifies box_size.")
+        wrapped = [frame["box_size"] is not None for frame in self.frames.values()]
+        if not any(wrapped):
+            return None
+        if not all(wrapped):
+            raise ValueError("Do not mix periodic and isolated torque samples.")
+        periods = np.full(len(self.snapshots), np.nan)
+        for i, snap in enumerate(self.snapshots):
+            if snap in self.frames:
+                periods[i] = scalar_in_units(self.frames[snap]["box_size"], "kpc", "box_size")
+                if periods[i] <= 0:
+                    raise ValueError("The recorded box_size must be positive.")
+        return periods
 
     def gravity_metadata(self) -> tuple[dict[str, Any] | None, ...]:
         """Retain solver conventions and selection limits without retaining particle arrays."""
@@ -177,23 +216,28 @@ class Samples:
     def centers(self, center: Any) -> np.ndarray:
         if self.tracks is not None:
             return series(np.zeros(3) if center is None else center, "kpc", "center", len(self.snapshots))
-        if center is not None:
-            raise ValueError("TorqueResult already defines the center at each snapshot.")
+        path = None if center is None else series(center, "kpc", "center", len(self.snapshots))
         output = np.full((len(self.snapshots), 3), np.nan)
         for i, s in enumerate(self.snapshots):
             if s in self.frames:
                 output[i] = physical(self.frames[s].center, "kpc", "center")
+                if path is not None:
+                    period = self.periods[i] if self.periods is not None else None
+                    if not _same_origin(path[i], output[i], period):
+                        raise ValueError("The supplied center must agree with each torque origin modulo the box.")
+                    output[i] = path[i]
         return output
 
     def read(self, i: int, fixed: np.ndarray | None, center: np.ndarray, bulk: np.ndarray) -> Frame | None:
         if self.reasons[i] is not None:
             return None
+        period = None if self.periods is None else self.periods[i]
         if self.tracks is not None:
             t = self.tracks
             mask = t.present[i]
             ids = self.cohort[mask]
             mass = physical(t.fields["mass"][i, mask], "Msol", "mass")
-            r = physical(t.position[i, mask], "kpc", "position") - center
+            r = minimum_image(physical(t.position[i, mask], "kpc", "position") - center, period)
             v = physical(t.velocity[i, mask], SPEED, "velocity")
             gravity = np.empty((0, len(ids), 3))
         else:
@@ -214,12 +258,17 @@ class Samples:
         if fixed is not None:
             rows, _ = match_ids(_exact(ids), _exact(fixed))
             ids, mass, r, v, gravity = ids[rows], mass[rows], r[rows], v[rows], gravity[:, rows]
-        return Frame(ids, mass, r, v - bulk, gravity)
+        return Frame(ids, mass, r, v - bulk, gravity, period)
 
 
 def changes(a: Frame, b: Frame, *, displacement_error: np.ndarray, boost: np.ndarray, surface: bool) -> dict[str, Any]:
     """Keep the full advective estimate independent of the endpoint membership change."""
     left, right = match_ids(_exact(a.ids), _exact(b.ids))
+    jumps = 0
+    if a.period is not None and b.period is not None:
+        # Test fractional positions so changing physical periods do not fake a seam.
+        delta = b.position[right] / b.period - a.position[left] / a.period
+        jumps = int(np.any(np.abs(delta) >= 0.5, axis=1).sum())
     old = np.ones(len(a.ids), dtype=bool)
     new = np.ones(len(b.ids), dtype=bool)
     old[left] = new[right] = False
@@ -241,6 +290,8 @@ def changes(a: Frame, b: Frame, *, displacement_error: np.ndarray, boost: np.nda
         "entered": int(new.sum()),
         "exited": int(old.sum()),
         "matched": len(left),
+        "common_rows": left,
+        "image_jumps": jumps,
         "incoming": b.mass[new] @ j1[new],
         "outgoing": a.mass[old] @ j0[old],
         "mass_change": mass_term,
@@ -250,7 +301,7 @@ def changes(a: Frame, b: Frame, *, displacement_error: np.ndarray, boost: np.nda
 
 
 def surface_rates(
-    fluxes: Mapping[int, Any] | StudyTable | None,
+    fluxes: Mapping[int, Any] | Sequence[Any] | StudyTable | None,
     label: str | None,
     samples: Samples,
     centers: np.ndarray,
@@ -260,7 +311,11 @@ def surface_rates(
     verified = np.zeros(n, dtype=bool)
     if fluxes is None:
         return {}, {"surface_verified": verified, "surface_coverage": {}, "surface_receipts": (), "surface_reasons": ()}
-    values, reasons, refs = _timeline_values(fluxes, label)
+    if isinstance(fluxes, Sequence):
+        if isinstance(fluxes, str) or len(fluxes) != n:
+            raise ValueError("Supply one surface measurement or None per epoch.")
+        fluxes = dict(zip(samples.snapshots, fluxes, strict=True))
+    values, reasons, refs = _timeline_values(fluxes, label, allow_empty=True)
     if not samples.snapshots or not set(samples.snapshots).intersection(values.keys() | reasons.keys()):
         raise ValueError("Surface snapshots must correspond to the particle timeline.")
     if not all(isinstance(value, Mapping) and "angular_momentum" in value for value in values.values()):
@@ -275,10 +330,17 @@ def surface_rates(
         data = values[snap]
         if data.get("closed") and not data.get("outward"):
             raise ValueError("Use outward normals on a closed control volume.")
-        for key, expected, unit in (("center", centers[i], "kpc"), ("frame_velocity", bulk[i], SPEED)):
-            actual = physical(data.get(key, data["angular_momentum"].get(key, np.zeros(3))), unit, key)
-            if actual.shape != (3,) or not np.allclose(actual, expected, rtol=2e-13, atol=1e-13):
-                raise ValueError(f"Surface and particle {key} must agree.")
+        period = None if samples.periods is None else samples.periods[i]
+        origin = physical(data.get("center", data["angular_momentum"].get("center", np.zeros(3))), "kpc", "center")
+        if origin.shape != (3,) or not _same_origin(origin, centers[i], period):
+            raise ValueError("Surface and particle center must agree modulo the box.")
+        velocity = physical(
+            data.get("frame_velocity", data["angular_momentum"].get("frame_velocity", np.zeros(3))),
+            SPEED,
+            "frame_velocity",
+        )
+        if velocity.shape != (3,) or not np.allclose(velocity, bulk[i], rtol=2e-13, atol=1e-13):
+            raise ValueError("Surface and particle frame_velocity must agree.")
         verified[i] = data.get("closed", False) and data.get("outward", False)
         for key in fields:
             if key not in data:

@@ -9,8 +9,10 @@ from pynbody.array import SimArray
 from pynbodyext.analysis.torque import TORQUE
 from pynbodyext.calculate.store.measurements import Measurement
 from pynbodyext.kernels._orbit_units import FREQUENCY, KPC_PER_MYR, SPEED
+from pynbodyext.util._integers import check_integer
 
 from ._angular import MOMENTUM, Samples, changes, channels, series, surface_rates, times_myr, unique_ids
+from ._kicks import Impulses
 
 __all__ = ["AngularMomentumBudget", "angular_momentum_budget"]
 
@@ -33,12 +35,18 @@ class AngularMomentumBudget(Measurement):
         Sum of applied terms and delta minus that sum. Undefined on invalid intervals.
     matched, entered, exited : ndarray
         Numbers of common members and observed changes of membership per interval.
+    image_jumps, center_jumps : ndarray
+        Count of matched levers and flag for an origin whose fractional
+        displacement reaches half a box on any axis. Such intervals are invalid.
     mass_change, membership : SimArray
         Common-ID mass diagnostic and incoming minus outgoing angular momentum.
     valid, coverage, surface_coverage : array-like or dict
         Finite usable intervals, observed fraction of fixed IDs at each epoch and
         independent area fractions per surface field. Validity does not imply
         complete force data or a resolved time history.
+    kick_coverage : dict
+        Number of recorded and used kicks per interval and channel with
+        optional completeness flags. Missing endpoint pairs have used = -1.
 
     See Also
     --------
@@ -57,6 +65,41 @@ class AngularMomentumBudget(Measurement):
     >>> assert isinstance(budget, AngularMomentumBudget)
     >>> assert budget.residual.shape == (len(budget.time) - 1, 3)
     """
+
+    def cumulative(self, *, start: int = 0) -> Measurement:
+        """Sum the reported changes, contributions and residuals without bridging gaps.
+
+        Parameters
+        ----------
+        start : int, default 0
+            Index of the starting epoch. Use a later index to restart after a gap.
+
+        Returns
+        -------
+        Measurement
+            Cumulative terms, delta, predicted and residual in angular momentum
+            units, ending times and a valid mask. The first invalid interval and
+            all subsequent sums are undefined. When axes vary, sums describe
+            changes in the reported components including the rotation term.
+        """
+        check_integer(start, "start", 0)
+        if start >= len(self["valid"]):
+            raise ValueError("start must leave at least one interval.")
+        valid = np.logical_and.accumulate(self["valid"][start:])
+
+        def total(values: SimArray) -> SimArray:
+            sums = np.cumsum(np.asarray(values.in_units(MOMENTUM))[start:], axis=0)
+            sums[~valid] = np.nan
+            return _amount(sums)
+
+        return Measurement(
+            time=self["time"][start + 1 :].copy(),
+            valid=valid,
+            terms={name: total(value) for name, value in self["terms"].items()},
+            delta=total(self["delta"]),
+            predicted=total(self["predicted"]),
+            residual=total(self["residual"]),
+        )
 
 
 def _cohort(samples: Samples, mode: str, ids: Any, volume: bool) -> np.ndarray | None:
@@ -85,9 +128,15 @@ def _amount(x: np.ndarray) -> SimArray:
 class _Observer:
     """Time-dependent origin, velocity convention and component axes."""
 
-    def __init__(self, samples: Samples, center: Any, frame_velocity: Any, basis: Any, omega: Any, step: np.ndarray):
+    def __init__(
+        self, samples: Samples, center: Any, frame_velocity: Any, basis: Any, omega: Any, step: np.ndarray
+    ) -> None:
         n = len(samples.snapshots)
         self.centers = samples.centers(center)
+        self.center_jumps = np.zeros(n - 1, dtype=bool)
+        if samples.periods is not None:
+            delta = np.diff(self.centers / samples.periods[:, None], axis=0)
+            self.center_jumps = np.any(np.abs(delta) >= 0.5, axis=1)
         self.bulk = series(frame_velocity, SPEED, "frame_velocity", n)
         self.spin = series(omega, FREQUENCY, "omega", n)
         self.axes = series(np.eye(3) if basis is None else basis, "1", "basis", n, matrix=True)
@@ -105,14 +154,18 @@ class _Observer:
 class _Endpoints:
     """Accumulate moments over adjacent observations, retaining at most two particle views."""
 
-    def __init__(self, samples: Samples, observer: _Observer, fixed: np.ndarray | None, volume: bool) -> None:
+    def __init__(
+        self, samples: Samples, observer: _Observer, fixed: np.ndarray | None, volume: bool, kicks: Impulses
+    ) -> None:
         n = len(samples.snapshots)
         orbital = np.full((n, 3), np.nan)
         offset = np.full_like(orbital, np.nan)
         self.counts = np.full(n, -1, dtype=int)
         self.masses = np.full(n, np.nan)
         self.coverage = np.full(n, np.nan)
-        self.changes_by_id = {k: np.full(n - 1, -1, dtype=int) for k in ("matched", "entered", "exited")}
+        self.changes_by_id = {k: np.full(n - 1, -1, dtype=int) for k in ("matched", "entered", "exited", "image_jumps")}
+        self.center_jumps = observer.center_jumps
+        self.kick_support = kicks.supported
         self.moments = {k: np.full((n - 1, 3), np.nan) for k in ("mass_change", "incoming", "outgoing", "translation")}
         self.gravity = np.full((n - 1, len(samples.sources), 3), np.nan)
         axes = observer.axes
@@ -135,6 +188,8 @@ class _Endpoints:
                     for name, values in {**self.moments, **self.changes_by_id}.items():
                         values[j] = change[name]
                     self.gravity[j] = change["gravity"]
+                    for log in kicks.logs.values():
+                        log.measure(j, previous.ids[change["common_rows"]])
             previous = current
         self.membership = self.moments["incoming"] - self.moments["outgoing"]
         self.stock = np.einsum("ijk,ik->ij", axes, orbital) + offset
@@ -145,6 +200,7 @@ class _Endpoints:
         delta = np.diff(self.stock, axis=0)
         predicted = np.sum([np.asarray(t) for t in terms.values()], axis=0)
         valid = np.isfinite(delta).all(axis=1) & np.isfinite(predicted).all(axis=1)
+        valid &= self.kick_support & ~self.center_jumps & (self.changes_by_id["image_jumps"] == 0)
         if fixed:
             valid &= (self.coverage[:-1] == 1) & (self.coverage[1:] == 1)
         predicted[~valid] = np.nan
@@ -172,6 +228,7 @@ def angular_momentum_budget(
     torques: Mapping[str, Any] | None = None,
     impulses: Mapping[str, Any] | None = None,
     center: Any = None,
+    box_size: Any = None,
     frame_velocity: Any = (0.0, 0.0, 0.0),
     basis: Any = None,
     omega: Any = (0.0, 0.0, 0.0),
@@ -194,8 +251,9 @@ def angular_momentum_budget(
         torque sample. Omit for a spatial budget.
     label : str, optional
         Required for a StudyTable with a branch timeline.
-    fluxes : mapping or StudyTable, optional
-        Eulerian surface budgets by snapshot. Supply angular_momentum_flux or
+    fluxes : mapping, sequence or StudyTable, optional
+        Eulerian surface budgets by snapshot or in increasing snapshot order.
+        Include None for missing measurements. Supply angular_momentum_flux or
         surface_transport measurements with outward normals. Their minus net
         replaces the endpoint membership term. Raw transport assumes zero boost, and
         zero origin if absent. It has no mesh verification.
@@ -210,9 +268,19 @@ def angular_momentum_budget(
         units in the same axes. Each replaces the same named estimate.
         Use "boundary" for the signed change inside a control volume. This
         selects full-volume rates even without sampled fluxes.
+        A force channel may instead supply a kick log with physical time,
+        mass, lever and delta_velocity columns. Include integer ids for
+        persistent particles or an inside mask at each kick for a full volume.
+        Optional Boolean complete flags cover one or all time intervals.
     center : array-like, optional
         One origin or a series (N, 3) in kpc for tracks, default zero. Torque
-        results already specify origins. Use a continuous path across seams.
+        results already specify origins. Use a continuous path across seams
+        equivalent to the measured centers modulo the box.
+    box_size : length or array-like, optional
+        For tracks, a cubic period in kpc or one per epoch. Wrap levers about
+        the origin using the nearest image. Torque results supply their own
+        periods. Half-box jumps invalidate the interval. Finer sampling may
+        still be needed to detect complete wraps.
     frame_velocity : array-like, optional
         Translating origin velocity in km/s, constant or (N, 3), default zero.
     basis : array-like, optional
@@ -237,7 +305,10 @@ def angular_momentum_budget(
     Notes
     -----
     Integrate instantaneous torques with endpoint trapezoids. Supplied impulses
-    are already integrated. A fixed cohort requires every requested member on
+    are already integrated or summed as m r cross delta_velocity on (t0, t1].
+    A log with no events in an interval requires an explicit complete flag
+    to interpret the empty sum as zero. False flags invalidate the interval.
+    A fixed cohort requires every requested member on
     both sides. An Eulerian budget without surface data uses observed entries
     and exits and applies rates to persistent members. When using surface data,
     common-ID mass changes are diagnostic only. Supply an explicit mass source
@@ -257,15 +328,16 @@ def angular_momentum_budget(
     >>> b = angular_momentum_budget(tracks, times=5 * np.arange(len(tracks.snapshots)))
     >>> assert len(b.residual) == len(tracks.snapshots) - 1
     """
-    samples = Samples(source, label)
+    samples = Samples(source, label, box_size)
     time = times_myr(times, samples.snapshots)
     n = len(time)
     dt = np.diff(time)
     step = dt * KPC_PER_MYR
     if flux_label is not None and fluxes is None:
         fluxes = source
-    recorded = channels(impulses, n - 1, MOMENTUM)
-    volume = fluxes is not None or "boundary" in recorded
+    volume = fluxes is not None or (isinstance(impulses, Mapping) and "boundary" in impulses)
+    kicks = Impulses(impulses, time, volume)
+    recorded = kicks.totals
     fixed = _cohort(samples, mode, ids, volume)
     observer = _Observer(samples, center, frame_velocity, basis, omega, step)
     measured, coverage = surface_rates(fluxes, flux_label, samples, observer.centers, observer.bulk)
@@ -277,7 +349,7 @@ def angular_momentum_budget(
     if rates.keys() & measured.keys():
         raise ValueError("A surface stress channel was supplied twice.")
     rates.update(measured)
-    endpoints = _Endpoints(samples, observer, fixed, volume)
+    endpoints = _Endpoints(samples, observer, fixed, volume, kicks)
     integrated = {name: _average(rate) * step[:, None] for name, rate in rates.items()}
     gravity = endpoints.gravity * step[:, None, None]
     if samples.sources:
@@ -309,6 +381,8 @@ def angular_momentum_budget(
         reasons=samples.reasons,
         receipts=samples.receipts,
         center=SimArray(observer.centers.copy(), "kpc"),
+        box_size=None if samples.periods is None else SimArray(samples.periods.copy(), "kpc"),
+        center_jumps=observer.center_jumps,
         frame_velocity=SimArray(observer.bulk.copy(), SPEED),
         displacement_error=SimArray(observer.shift, "kpc"),
         basis=observer.axes.copy(),
@@ -318,6 +392,7 @@ def angular_momentum_budget(
         outgoing=observer.express(endpoints.moments["outgoing"]),
         mass_change=observer.express(endpoints.moments["mass_change"]),
         boundary_method=boundary,
+        kick_coverage=kicks.coverage,
         gravity_samples=samples.gravity_metadata(),
         quadrature={k: observer.express(v) for k, v in integrated.items()},
         impulses={k: observer.express(v) for k, v in recorded.items()},

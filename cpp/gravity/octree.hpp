@@ -36,7 +36,7 @@ struct Node {
 //
 // This is the central data structure for tree-based gravity solvers.
 // It owns the particle data and all precomputed node-level payloads
-// (BH center-of-mass, per-node max softening, multipole moments).
+// (BH center-of-mass, per-node softening range, multipole moments).
 class Octree {
 public:
     std::vector<Vec3> positions;
@@ -54,7 +54,8 @@ public:
     // ---- node-level payloads ----
     std::optional<std::vector<NodeBh>> bh;
     std::optional<MultipoleMoments> multipoles;
-    // Per-node maximum softening length.
+    // Bounds on source lengths used to bracket every target's pair lengths.
+    std::optional<std::vector<double>> hmin;
     std::optional<std::vector<double>> hmax;
 
     // ---- configuration ----
@@ -95,8 +96,7 @@ private:
     void build_recursive(size_t node_idx, unsigned depth = 0);
     void build_treewalk_links();
     std::vector<NodeBh> build_bh_payload() const;
-    std::optional<std::vector<double>> build_hmax_payload(
-        const std::optional<std::vector<double>>& lengths) const;
+    void build_softening_bounds(const std::optional<std::vector<double>>& lengths);
     MultipoleMoments build_multipole_payload() const;
 };
 

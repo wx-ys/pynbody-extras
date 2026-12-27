@@ -60,6 +60,34 @@ def test_exchange_is_measured_in_both_directions():
     np.testing.assert_array_equal(result.overlap, np.eye(2))
 
 
+def test_comparison_distinguishes_adjacent_ids_across_signed_and_unsigned_storage():
+    node = GravitationalTorque("all", method="direct", id_field="iord")
+    a, b = node(pair()), node(pair())
+    a["ids"] = np.array([2**62, 42], dtype=np.int64)
+    b["ids"] = np.array([2**62, 42], dtype=np.uint64)
+    assert a.compare(b)["all"].torque.rms == 0
+    b["ids"][0] += np.uint64(1)
+    with pytest.raises(ValueError, match="IDs"):
+        a.compare(b)
+
+
+@pytest.mark.parametrize("method", ["direct", "tree"])
+def test_sample_errors_preserve_zero_sources_and_empty_selections(method):
+    sim = pair()
+    sim["mass"][0] = 0.0
+    result = GravitationalTorque(["dm", "gas", "star"], method=method, check=8)(sim)
+    assert tuple(result.errors) == result.sources
+    for group in ("dm", "gas"):
+        error = result.errors[group]
+        np.testing.assert_array_equal(error.acceleration.absolute, [0.0, 0.0])
+        assert np.isnan(error.torque.relative_rms)
+        assert error.torque.rms == 0
+    empty = TorqueMatrix(["dm", "star"], targets=["gas"], method=method, check=8)(sim)
+    assert tuple(empty.errors) == empty.sources
+    assert len(empty.errors["star"].acceleration.absolute) == 0
+    assert np.isnan(empty.errors["star"].acceleration.rms)
+
+
 def test_bins_keep_target_mass_and_map_rows():
     sim = pair()
     node = GravitationalTorque({"all": "all"}, method="direct")
@@ -220,6 +248,19 @@ def test_coincident_rows_remain_distinct_and_massless_targets_see_acceleration(m
     assert massless.specific[0, 0, 2] > 0
     np.testing.assert_array_equal(massless.torque, 0)
     assert np.isnan(massless.profile([0, 2]).specific).all()
+
+
+@pytest.mark.parametrize("order", [0, 3])
+def test_distinct_unsoftened_coincidence_cannot_hide_inside_an_accepted_tree_node(order):
+    sim = pynbody.new(dm=2, star=1, order="dm,star")
+    sim["pos"] = SimArray([[0.0] * 3, [1.0] * 3, [0.0] * 3], "kpc")
+    sim["mass"] = SimArray([0.01, 1.0, 1.0], "Msol")
+    options = dict(sources="dm", target="star", theta=0.7, leaf_capacity=1, multipole_order=order)
+    with pytest.raises(ValueError, match="coincident"):
+        GravitationalTorque(**options)(sim)
+    softened = GravitationalTorque(**options, softening=0.02)(sim)
+    expected = GravitationalTorque(**options, softening=0.02, method="direct")(sim)
+    np.testing.assert_allclose(softened.acceleration, expected.acceleration, rtol=1e-13)
 
 
 def test_physical_units_are_promoted_with_scale_factor_and_hubble_parameter():
@@ -389,3 +430,43 @@ def test_reconstructed_gravity_and_recorded_angular_impulse_are_alternatives():
         angular_momentum_budget([overlap] * 2, [0, 1])
     with pytest.raises(ValueError, match="consistent"):
         angular_momentum_budget([a, GravitationalTorque("dm", id_field="iord")(sim)], [0, 1])
+
+
+def test_torque_history_rejects_inconsistent_images_and_accepts_equivalent_centers():
+    from pynbodyext.properties import angular_momentum_budget
+
+    sim = pair()
+    sim["pos"][:] = [[0.1, 0.0, 0.0], [0.3, 1.0, 0.0]]
+
+    def torque(center, box=10):
+        return GravitationalTorque(
+            "star", target="dm", method="direct", box_size=box, center=[center, 0, 0], id_field="iord"
+        )(sim)
+
+    a = torque(9.9)
+    sim["pos"][:, 0] += 0.2
+    b = torque(0.1)
+    result = angular_momentum_budget([a, b], [0, 1])
+    assert result.center_jumps[0] and not result.valid[0]
+    corrected = angular_momentum_budget([a, b], [0, 1], center=[[9.9, 0, 0], [10.1, 0, 0]])
+    assert corrected.valid[0] and not corrected.center_jumps[0]
+    np.testing.assert_allclose(corrected.box_size.in_units("kpc"), [10, 10])
+    with pytest.raises(ValueError, match="center"):
+        angular_momentum_budget([a, b], [0, 1], center=[0.0, 0, 0])
+    with pytest.raises(ValueError, match="box_size"):
+        angular_momentum_budget([a, b], [0, 1], box_size=10)
+    with pytest.raises(ValueError, match="periodic"):
+        angular_momentum_budget([a, torque(0.1, box=None)], [0, 1])
+
+
+def test_plummer_concentrated_group_preserves_reciprocal_torque_beyond_2_8_lengths():
+    sim = pynbody.new(dm=2, star=1, order="dm,star")
+    sim["pos"] = SimArray([[1.0, 0, 1e-7], [1.0, 0, -1e-7], [1.0, 2.81, 0]], "kpc")
+    sim["mass"] = SimArray([1.0, 1.0, 1.0], "Msol")
+    options = dict(softening={"dm": 0.1, "star": 1.0}, leaf_capacity=1, theta=0.5)
+    measured = TorqueMatrix(["dm", "star"], **options)(sim)
+    expected = -2 * G * 2.81 / (2.81**2 + 1 + 1e-14) ** 1.5
+    np.testing.assert_allclose(measured.projected[1, 0], expected, rtol=1e-13)
+    assert measured.relative_defect[1, 0] < 1e-13
+    point = GravitationalTorque(["dm"], target="star", check=1, **options)(sim)
+    np.testing.assert_allclose(point.total_projected, [expected], rtol=1e-13)

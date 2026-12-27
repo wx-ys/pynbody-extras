@@ -16,6 +16,13 @@ the field estimator. An aperture need not identify trapped stars.
 additional assumptions about shocks. Do not convert a torque to an inflow rate
 without a dynamical model.
 
+The tracer weighting in [García-Burillo et al. (2005)](https://arxiv.org/abs/astro-ph/0507070)
+and [Ruiz-García et al. (2024)](https://doi.org/10.1051/0004-6361/202450935)
+motivates reporting both a signed sum and a mass-weighted mean specific torque.
+Sum the numerator and the mass over the same particles before dividing. An
+unweighted mean of populated pixels would depend on resolution. Keep the full
+three-dimensional lever even when displaying a projection.
+
 ## Forces and exchange
 
 1. Evaluate each source once on the union of requested targets. Reduce one
@@ -29,7 +36,15 @@ without a dynamical model.
    length is frozen. The adaptive corrections discussed by
    [Price & Monaghan (2007)](https://arxiv.org/abs/astro-ph/0610872) and
    [Hopkins et al. (2023)](https://arxiv.org/abs/2212.06851) require more
-   information. Preserve existing external test-particle defaults.
+   information. Preserve the test-particle defaults and the meaning of θ.
+   A light particle near a corner can sit next to a target even though
+   the node's centre of mass is distant. Following the matched row cannot
+   protect a different target group here. Apply the geometric safeguard of
+   [Springel (2005), eq. 19](https://arxiv.org/pdf/astro-ph/0505010) to the
+   existing walks for both acceleration and potential. Always open a node
+   when all target coordinates are within 0.6 node widths of its geometric
+   centre. This also covers targets just outside the faces. Wide-angle
+   estimates can change. The force law, row exclusion and direct sums do not.
 3. Use isolated forces by default. With a box, wrap levers about one origin.
    Direct sums can use nearest images for the pair displacement. Only use the
    isolated tree when all selected separations fit this common chart. A change
@@ -47,6 +62,34 @@ without a dynamical model.
    exclude an individual contributor. Check errors against a matched particle
    reference separately.
 
+### Softening in an accepted node
+
+The far field of a Plummer particle always depends on h. Even at d = 2.81 h
+the Newtonian acceleration is too large by (1 + h²/d²)³ᐟ² − 1 ≈ 19.59%.
+Decreasing θ alone need not resolve a very compact source. Keep the existing
+2.8 h near-field cut and use softened derivatives beyond it. For the compact
+spline, only accept a Newtonian node if its entire cube clears the largest
+pair support. Use the lower distance bound D from the target to that cube.
+
+[Saitoh & Makino (2012)](https://arxiv.org/abs/1005.1752) analyse an additive
+squared-length law and a separate opening test for the softening spread.
+Our maximum rule needs a different approximation. Following the use of
+node extrema in [Springel et al. (2021)](https://doi.org/10.1093/mnras/stab1855),
+store both extrema. Raise each to at least the target length. Denote the
+resulting squared lengths by a ≤ b. Use s = (a + b)/2 for the Plummer
+derivatives. A common pair length is then exact. Otherwise open unless
+
+    (b − a)/2 ≤ η (D² + s),     η = min(θ, 0.5)⁴ / 32.
+
+For each original pair at separation r ≥ D, replacing its squared length
+by s changes the scalar force factor by a ratio
+[(r² + h²)/(r² + s)]³ᐟ² between (1 − η)³ᐟ² and (1 + η)³ᐟ². The potential
+uses exponent 1/2. The chosen tolerance keeps this part of the pair force
+error below 0.294% and tightens it by a factor of 16 in η per halving of θ
+below 0.5. This bounds only the substitution before spatial expansion.
+Multipole truncation, cancellations and net torque require direct checks.
+Recompute affected softened tree measurements from the original inputs.
+
 ## Time and transport
 
 Use a detached analysis over measured values or a Study timeline. Preserve
@@ -57,6 +100,13 @@ separately. An independent outward flux enters the volume budget with a minus
 sign and replaces the discrete exchange estimate. Pressure and magnetic stress
 are tractions on the volume. Include either recorded impulses or integrated
 rates for each channel, never both. Preserve unassigned discrepancies.
+
+For the separation of gravitational, hydrodynamic and magnetic contributions,
+see [Arroyo-Chávez et al. (2026)](https://arxiv.org/abs/2601.11830). Here a
+symmetric stress tensor permits the volume integral of its torque density to be
+written as a surface integral of lever crossed with traction. This requires
+oriented boundaries and physical face fields. A cell-centre sample is an
+estimate and may differ from the impulses applied in an integration step.
 
 Use physical coordinates in one inertial basis for the inputs. Resolve a
 translating origin and a change of basis explicitly. Keep finite endpoint
@@ -73,8 +123,12 @@ An externally accumulated boundary impulse uses the sign of the change
 inside the volume and selects the full control-volume convention even when
 snapshot surface rates are unavailable.
 
-[Trapp et al. (2024), §2.2](https://arxiv.org/html/2405.01632v2) distinguish
+[Trapp et al. (2024), §2.2](https://doi.org/10.1093/mnras/stae2021) distinguish
 instantaneous accelerations from contributions accumulated on individual kicks.
+For an event log, sum the actual pre-kick mass times the cross product of the
+contemporaneous lever with the velocity increment in a common inertial basis.
+Match IDs or use the volume membership **at the event**. An absent event log
+cannot establish that a channel vanishes.
 [Cadiou et al. (2022)](https://arxiv.org/abs/2110.05384) illustrate why
 spatial cancellation matters. [Kang (2026), preprint](https://arxiv.org/abs/2609.18343)
 compares quadrature with endpoint changes. Test cadence, softening, membership

@@ -203,14 +203,10 @@ class TorqueResult(Measurement):
         for key in ("position", "mass", "center"):
             if not np.array_equal(self[key], reference[key].in_units(self[key].units)):
                 raise ValueError("Target masses, levers and origin must agree.")
-        return {
-            name: Measurement(
-                **{
-                    key: _errors(
-                        np.asarray(self[key].in_units(unit))[i], np.asarray(reference[key].in_units(unit))[i], unit
-                    )
-                    for key, unit in (("acceleration", ACCELERATION), ("torque", TORQUE))
-                }
-            )
-            for i, name in enumerate(self.sources)
-        }
+        result = {name: Measurement() for name in self.sources}
+        for key, unit in (("acceleration", ACCELERATION), ("torque", TORQUE)):
+            values = np.asarray(self[key].in_units(unit))
+            expected = np.asarray(reference[key].in_units(unit))
+            for i, name in enumerate(self.sources):
+                result[name][key] = _errors(values[i], expected[i], unit)
+        return result

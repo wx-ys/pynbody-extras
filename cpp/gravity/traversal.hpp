@@ -49,28 +49,16 @@ struct TraversalCtx {
     const std::vector<NodeBh>* bh;
     const double* masses;      // nullptr when absent
     const double* softenings;  // nullptr when absent
+    const double* hmin;        // nullptr when absent
     const double* hmax;        // nullptr when absent
     double theta2;
-    double multipole_eps2;
+    double spread_tolerance;
     KernelKind kernel;
 };
 
 // Leaf-level direct summation (called when the treewalk reaches a leaf).
 void leaf_potential_sum(const LeafArgs& leaf, const TargetArgs& targ, double& out);
 void leaf_acceleration_sum(const LeafArgs& leaf, const TargetArgs& targ, Vec3& out);
-
-// Generic treewalk over a precomputed multipole payload of fixed order.
-template <int Order>
-void potential_traversal_with_multipoles(
-    const Octree& self, const Vec3& target, std::optional<size_t> skip_self,
-    std::optional<double> target_h_opt, size_t node_idx, double& out, const TraversalCtx& ctx,
-    const std::vector<typename MultipoleEval<Order>::Moment>& multipoles);
-
-template <int Order>
-void acceleration_traversal_with_multipoles(
-    const Octree& self, const Vec3& target, std::optional<size_t> skip_self,
-    std::optional<double> target_h_opt, size_t node_idx, Vec3& out, const TraversalCtx& ctx,
-    const std::vector<typename MultipoleEval<Order>::Moment>& multipoles);
 
 } // namespace detail
 } // namespace gravity
