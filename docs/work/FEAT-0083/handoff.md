@@ -52,3 +52,12 @@
 - Verification: 101 orbit and 11 guide cases passed. The source-only 3.14 run passed 80 and skipped the 21 native-only cases. The same full-window comparison also recovered the cadence exchange in the local rotating sample.
 - Next: check the final installations and suites, repeat the angular sampling and grouped softening tests and retain human review for ADR-073.
 - Env: Windows, managed 3.11.15 and 3.14.7 environments. No particle data or fitted models in version control.
+
+## 2026-12-27 13:16 +08:00 — Codex @ Windows
+
+- State: review
+- Done: tested the epicyclic limits of both reloaded monopoles for prograde and retrograde tracers in two frames. Added matched softening, angular sampling, truncation, single-tracer and zero-pattern-speed controls to the two specifications. Kept particle IDs, fields and trajectories local.
+- Evidence: 199 of 288 tracers passed all four baseline frequency checks. Fixed softening classes improved agreement with the stellar potential differences in both selections. At 64 azimuths, changing the grouped field from order 8 to 24 kept all three lines within 1% for 30, 69 and 66 of 96 tracers respectively. Remeasured the three higher-order maps from the saved trajectories.
+- Verification: 104 orbit and 11 package guide tests passed. The installed native 3.14.7 build passed 104 orbit tests. Its source-only counterpart passed 83 and skipped the 21 native-only cases. Installation probes, standalone gravity, metadata, lock, lint, typing, disclosure and documentation checks passed. The five automatic PR jobs on f3fc95a passed.
+- Full suite: one intermediate run overlapped catalogue changes and flagged a stale catalogue. After regeneration the isolated catalogue check and a clean full run passed. With the epicyclic tests and optional table support the final 3.11.15 run passed 8,299 tests with 13 existing warnings and no skips.
+- Next: obtain human review of ADR-073, including the optional native evaluator, before merging #164.

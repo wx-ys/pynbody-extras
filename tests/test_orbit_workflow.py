@@ -157,6 +157,37 @@ def test_recipe_keeps_the_measured_bar_orientation():
     assert float(result.bar_angle) == pytest.approx(np.deg2rad(20.0))
 
 
+@pytest.mark.parametrize("basis", ["hernquist", "plummer"])
+def test_reloaded_monopole_recovers_epicyclic_frequencies_in_both_frames(tmp_path, basis):
+    # Choose the shell radius so that projection gives exactly the shell mass
+    # in the lowest mode. Predict kappa^2 = R d(Omega^2)/dR + 4 Omega^2.
+    radius, a, mass = 3.0, 1.8, 5e10
+    mu = pynbody.units.G.in_units("kpc km^2 s^-2 Msol^-1") * mass
+    if basis == "hernquist":
+        shell = 2 * a
+        omega = np.sqrt(mu / radius) / (radius + a)
+        kappa = omega * np.sqrt((radius + 3 * a) / (radius + a))
+    else:
+        shell = a * np.sqrt((16 / (3 * np.pi)) ** 2 - 1)
+        omega = np.sqrt(mu / (radius**2 + a**2) ** 1.5)
+        kappa = omega * np.sqrt((radius**2 + 4 * a**2) / (radius**2 + a**2))
+    path = tmp_path / "monopole.npz"
+    fit_potential([[shell, 0, 0]], [mass], scale_radius=a, nmax=0, lmax=0, basis=basis).save(path)
+    model = PotentialModel.load(path)
+    # Perturb R and z while preserving the circular angular momentum magnitude about z.
+    eps = 1e-4
+    q = np.tile([radius * (1 + eps), 0, radius * eps], (2, 1))
+    v = np.array([[0, sign * radius * omega / (1 + eps), 0] for sign in (1, -1)])
+    speed = 0.25 * omega
+    track = model.integrate(q, v, dt=0.75, steps=1536, method="yoshida4", pattern_speed=speed)
+    assert np.max(track.max_relative_error) < 1e-8
+    for frame, shift in [("inertial", 0), ("rotating", speed)]:
+        lines = track.frequency_map(frame=frame, cylindrical=True, n_terms=3)
+        np.testing.assert_allclose(lines.omega_R, kappa, rtol=1e-5)
+        np.testing.assert_allclose(lines.omega_phi, [omega - shift, -omega - shift], rtol=1e-5)
+        np.testing.assert_allclose(lines.omega[:, 2], omega, rtol=1e-5)
+
+
 def test_standalone_example_saves_a_reusable_model_and_frequency_map(tmp_path):
     from examples.orbits import run
 
