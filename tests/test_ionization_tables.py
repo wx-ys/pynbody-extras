@@ -39,6 +39,57 @@ def test_all_grid_nodes_and_multilinear_interior():
         assert float(v["OVI"]) == pytest.approx(10 ** (-10 * expected), rel=2e-14)
 
 
+def test_direct_grid_coordinates_resolve_their_cosmological_units():
+    gas = pynbody.new(gas=2)
+    gas.properties.update(a=0.5, h=0.7)
+    gas["density"] = SimArray([1.0, 2.0], "cm^-3 a^-3 h^2")
+    table = ionization_table({"nH": [1, 10], "T": [1e4]}, {"HI": [[0], [1]]}, source="fixture", equilibrium="CIE")
+    out = interpolate_ionization(table, T=1e4, nH=gas["density"])
+    np.testing.assert_allclose(out["HI"], (np.array([3.92, 7.84]) - 1) / 9)
+
+
+def test_unit_fraction_plateau_survives_multilinear_weight_roundoff():
+    table = ionization_table(
+        {"z": [0, 1], "T": [1, 2], "nH": [1, 2], "Z": [0, 1]},
+        {"OVI": np.ones((2, 2, 2, 2))},
+        source="fixture",
+        equilibrium="PIE",
+        background="uniform",
+    )
+    z, t, n, metal = np.random.default_rng(0).random((4, 1000))
+    f = interpolate_ionization(table, z=z, T=1 + t, nH=1 + n, Z=metal)["OVI"]
+    np.testing.assert_allclose(f, 1, rtol=1e-15)
+    assert (f <= 1).all()
+
+
+@pytest.mark.parametrize("extra", [{}, {"H2": [0.0, 0.0]}])
+def test_log_hydrogen_closure_preserves_ratios_below_machine_range(extra):
+    table = ionization_table(
+        {"log_T": [4, 5]},
+        {"HI": [0, -700], "HII": [-702, 0], **extra},
+        source="trace",
+        equilibrium="CIE",
+        log_fields=("HI", "HII"),
+    )
+    sampled = interpolate_ionization(table, T=10**4.5)
+    # Geometric means of 10^-350 and 10^-351 have the representable ratio 10:1.
+    np.testing.assert_allclose([sampled["HI"], sampled["HII"]], [10 / 11, 1 / 11], rtol=1e-12)
+
+
+def test_closed_log_group_keeps_a_representable_trace_even_with_a_normal_dominant_term():
+    table = ionization_table(
+        {"log_T": [4, 5]},
+        {"HI": [0, -600], "HII": [-700, 0], "OVI": [-9, -7]},
+        source="trace",
+        equilibrium="CIE",
+        log_fields=("HI", "HII", "OVI"),
+    )
+    out = interpolate_ionization(table, T=[1e4, 10**4.5, 1e5])
+    # The unnormalized terms at the midpoint are 10^-300 and 10^-350.
+    np.testing.assert_allclose(out["HII"], [0, 1e-50, 1], atol=0, rtol=1e-12)
+    np.testing.assert_allclose(out["OVI"], [1e-9, 1e-8, 1e-7], atol=0, rtol=1e-12)
+
+
 def test_bounds_batching_and_missing_coordinates():
     q = {"T": np.array([1, 100, 1e4, 1e7, 1e10]), "nH": 1, "Z": 1, "z": 0, "flux": 1}
     table = grid()

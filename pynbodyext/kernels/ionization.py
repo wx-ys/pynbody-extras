@@ -8,7 +8,7 @@ import numpy as np
 from pynbody import units
 
 from pynbodyext.util._integers import check_integer
-from pynbodyext.util.arrays import array_unit_source, increasing_edges
+from pynbodyext.util.arrays import array_unit_context, increasing_edges, scaled_values
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -31,7 +31,8 @@ def ion_stage(name: str) -> tuple[str, int]:
 
 
 def _numeric(values: Any, name: str, target: str | None = None) -> np.ndarray:
-    source = array_unit_source(values)
+    context: dict[str, float] = {}
+    source = array_unit_context(values, context)
     raw = np.asarray(values)
     if raw.dtype.kind not in "fiu" or np.ma.is_masked(values):
         raise ValueError(f"{name} must contain real unmasked values.")
@@ -39,7 +40,7 @@ def _numeric(values: Any, name: str, target: str | None = None) -> np.ndarray:
     if units.has_unit(source):
         if target is None:
             raise ValueError(f"Supply {name} numerically in the declared table convention.")
-        array = array * source.units.ratio(target)
+        array = scaled_values(array, source.units.ratio(target, **context))
     if not np.isfinite(array).all():
         raise ValueError(f"{name} must be finite.")
     return array
@@ -181,15 +182,35 @@ def _interpolate_batches(
     batch_size: int,
 ) -> np.ndarray:
     """Skip constant dimensions once the full domain and output shape have been checked."""
-    softened = [i for i, k in enumerate(names) if asinh_scale is not None and _fraction(k)]
+    fractions = [i for i, k in enumerate(names) if _fraction(k)]
+    softened = fractions if asinh_scale is not None else []
     logs = [i for i, k in enumerate(names) if k in logarithmic and i not in softened]
+    hydrogen = [i for i, k in enumerate(names) if k in HYDROGEN]
+    hydrogen_logs = [i for i in hydrogen if len(hydrogen) > 1 and i in logs]
+    linear_positions = [j for j, i in enumerate(hydrogen) if i not in logs]
 
     def decode(block: np.ndarray) -> np.ndarray:
+        if hydrogen_logs:
+            # Joint closure needs ratios only. If any population risks
+            # underflow, subtract the largest log before exponentiating.
+            # Linear components (e.g. H2) may be exactly zero.
+            tiny = np.minimum.reduce([block[:, i] for i in hydrogen_logs]) < np.log10(np.finfo(float).tiny)
+            if tiny.any():
+                selection = np.ix_(tiny, hydrogen)
+                group = block[selection]
+                with np.errstate(divide="ignore"):
+                    group[:, linear_positions] = np.log10(group[:, linear_positions])
+                group -= group.max(axis=1, keepdims=True)
+                group[:, linear_positions] = 10 ** group[:, linear_positions]
+                block[selection] = group
         if logs:
             block[:, logs] = 10 ** block[:, logs]
         if asinh_scale is not None:
-            # A round trip through sinh(asinh(1 / scale)) can exceed unity by a few ulps.
-            block[:, softened] = np.minimum(asinh_scale * np.sinh(block[:, softened]), 1)
+            block[:, softened] = asinh_scale * np.sinh(block[:, softened])
+        # Convex weights and inverse transforms may exceed unity by a few
+        # ulps on a plateau. Neither electrons nor rates are fractions.
+        for i in fractions:
+            np.minimum(block[:, i], 1, out=block[:, i])
         return block
 
     fixed = tuple(i for i, (_, grid) in enumerate(axes) if len(grid) == 1)

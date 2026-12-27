@@ -9,6 +9,7 @@ from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.extensions.properties._gas_composition import (
+    _BUDGET_LIMIT,
     _SPECIFIC,
     _check_fraction_source,
     _hydrogen_density,
@@ -63,6 +64,12 @@ def _redshift(gas: SimSnap, params: Any) -> float:
         if a <= 0:
             raise ValueError("The scale factor must be positive.")
         value = 1 / a - 1
+        # A rounded scale factor can place an endpoint one ulp outside
+        # the background domain. Do not relax explicit redshift inputs.
+        if -4 * np.spacing(1.0) <= value < 0:
+            value = 0.0
+        if params.background is not None and 5 < value <= 5 + 4 * np.spacing(5.0):
+            value = 5.0
     elif "z" in gas.properties:
         value = gas.properties["z"]
     else:
@@ -104,14 +111,13 @@ def metal_budget(
     gas: SimSnap, source: Any, hydrogen: np.ndarray, abundances: dict[str, np.ndarray]
 ) -> np.ndarray | None:
     """Account for He separately and keep the gas-phase metal sum within total Z."""
-    limit = 1 + 4 * np.finfo(np.float32).eps
     metal = sum(v for element, v in abundances.items() if element != "He")
     total = None
     if source is not None:
         total = _mass_fraction(gas, source, "Metal")
-        if np.any(metal > total * limit):
+        if np.any(metal > total * _BUDGET_LIMIT):
             raise ValueError("Gas-phase element masses exceed the metal budget.")
-    if np.any(hydrogen + abundances.get("He", 0.0) + (metal if total is None else total) > limit):
+    if np.any(hydrogen + abundances.get("He", 0.0) + (metal if total is None else total) > _BUDGET_LIMIT):
         raise ValueError("Element masses exceed the gas mass budget.")
     return total
 
@@ -183,7 +189,7 @@ def hydrogen_fields(
         data["mH"] = SimArray(mh, "Msol")
     group = {k: fractions[k] for k in HYDROGEN if k in fractions}
     if "HI" in group and "HII" in group:
-        group["Neutral"] = group["HI"] + group.get("H2", 0.0)
+        group["Neutral"] = np.minimum(group["HI"] + group.get("H2", 0.0), 1)
     for key, f in group.items():
         data["f" + key] = SimArray(f, "1")
         data["X" + key] = SimArray(x * f, "1")
@@ -217,9 +223,9 @@ def equilibrium_output(gas: SimSnap, p: Any, rho: np.ndarray, x: np.ndarray, nh:
         data["ne"] = SimArray(densities["ne"], "cm^-3")
         data["electron_abundance"] = SimArray(xe, "1")
     atomic_masses = _ATOMIC_MASSES | p.atomic_masses
+    basis = "volume" if p.table is None else p.table["rate_basis"]
     for name, fraction in channels.items():
         if name in ("cooling", "heating"):
-            basis = "volume" if p.table is None else p.table["rate_basis"]
             rate = _specific_rate(fraction, basis, rho, densities)
             data["radiative_" + name] = SimArray(rate, _SPECIFIC)
         elif name not in HYDROGEN and name != "electron_abundance":
@@ -232,7 +238,9 @@ def equilibrium_output(gas: SimSnap, p: Any, rho: np.ndarray, x: np.ndarray, nh:
                 if mass is not None:
                     data["m" + name] = SimArray(mass * gas_fraction, "Msol")
     if "cooling" in channels and "heating" in channels:
-        loss = np.asarray(data["radiative_cooling"]) - np.asarray(data["radiative_heating"])
+        # Scaling the two terms separately can round a small net loss
+        # or gain to zero even when the supplied coefficients differ.
+        loss = _specific_rate(channels["cooling"] - channels["heating"], basis, rho, densities)
         data.update(_net_rates(gas, p, loss, energy))
         if "cooling_time" in data and flagged.any():
             data["cooling_time"][flagged] = np.nan

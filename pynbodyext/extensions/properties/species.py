@@ -11,6 +11,7 @@ from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.extensions._shared.species import _HYDROGEN, _check_name, provides
 from pynbodyext.extensions.properties._gas_composition import (
+    _BUDGET_LIMIT,
     _SPECIFIC,
     _check_fraction_source,
     _composition,
@@ -217,8 +218,7 @@ class GasSpecies(_SpeciesFields, PropertyBase[dict[str, SimArray]]):
             accounted += fraction
             nuclei = densities["nH"] if per_h else rho / _MP
             densities[output] = _hydrogen_density(output, nuclei, fraction)
-        # Snapshot fractions may have been independently rounded to float32.
-        if np.any(accounted > (1 if per_h else x) * (1 + 4 * np.finfo(np.float32).eps)):
+        if np.any(accounted > (1 if per_h else x) * _BUDGET_LIMIT):
             raise ValueError("Supplied species exceed the hydrogen budget.")
         if params.electron_abundance is not None:
             densities["ne"] = densities["nH"] * gas_scalar(gas, params.electron_abundance, "1")

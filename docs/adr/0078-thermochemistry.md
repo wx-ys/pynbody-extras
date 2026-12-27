@@ -20,7 +20,11 @@ A stored neutral fraction already includes any ionization correction.
 An effective pressure on an unresolved equation of state does not identify a
 unique kinetic temperature. Require an explicit decision for flagged rows.
 Mask cooling times that would combine effective energy with a kinetic
-temperature replacement. In the pure-H model, compute thermal rates only
+temperature replacement. Carry that exclusion into profiles that divide
+their own energy field by the model rate. Mask out-of-grid rates for
+the NaN policy and retain explicitly clipped rates. Subtract gross
+terms in the common source units before scaling the net loss.
+In the pure-H model, compute thermal rates only
 with explicit mean photoelectron heat per ionization. Use the same
 collisional rate for particle balance and energy loss.
 Expose the inverse restoring slope of the pure-H rate equation at its

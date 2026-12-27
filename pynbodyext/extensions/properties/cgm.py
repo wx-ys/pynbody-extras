@@ -12,8 +12,8 @@ from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.extensions._shared.species import check_gas_input
-from pynbodyext.extensions.properties._cgm import _check_cooling_inputs
-from pynbodyext.extensions.properties._gas import resolve_shell_params, shell_axis
+from pynbodyext.extensions.properties._cgm import _check_cooling_inputs, resolve_cooling_params
+from pynbodyext.extensions.properties._gas import shell_axis
 
 __all__ = ["CGMProfile"]
 
@@ -41,6 +41,7 @@ class CGMProfile(PropertyBase[dict[str, np.ndarray]]):
         cooling_time that excludes nonpositive losses.
     cooling_rate_field : str or GasSpeciesField, optional
         Specific energy loss per unit time. Positive means cooling.
+        Cooling times exclude replaced EOS rows and masked table values.
         Supply either a cooling time or a rate, or omit both.
     thermal_field : str, default "u"
         Specific thermal energy, read only with a cooling rate.
@@ -106,7 +107,7 @@ class CGMProfile(PropertyBase[dict[str, np.ndarray]]):
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
         """Resolve circumgalactic shell edges in position units and phase boundaries in kelvin."""
-        return resolve_shell_params(runtime, super().resolve_params(runtime))
+        return resolve_cooling_params(runtime, super().resolve_params(runtime), self.cooling_rate_field)
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, np.ndarray]:
         """Sum gas mass, volume and emission measure by spherical shell and temperature phase."""

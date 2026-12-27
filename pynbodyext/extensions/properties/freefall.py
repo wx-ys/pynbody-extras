@@ -11,8 +11,7 @@ from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.extensions._shared.contracts import is_measurement
-from pynbodyext.extensions.properties._cgm import _check_cooling_inputs
-from pynbodyext.extensions.properties._gas import resolve_shell_params
+from pynbodyext.extensions.properties._cgm import _check_cooling_inputs, resolve_cooling_params
 from pynbodyext.util._particle_fields import check_field_names as _check_names
 
 __all__ = ["FreeFallProfile"]
@@ -34,6 +33,7 @@ class FreeFallProfile(PropertyBase[dict[str, Any]]):
         Cooling times, exclusive with a loss rate.
     cooling_rate_field : str or GasSpeciesField, keyword-only, optional
         Specific energy loss rate, positive for cooling.
+        Cooling times exclude replaced EOS rows and masked table values.
     thermal_field : str, keyword-only, default u
         Stored gas specific internal energy field.
 
@@ -97,7 +97,7 @@ class FreeFallProfile(PropertyBase[dict[str, Any]]):
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
         """Resolve optional shell boundaries for the free-fall profile in the active position units."""
-        return resolve_shell_params(runtime, super().resolve_params(runtime))
+        return resolve_cooling_params(runtime, super().resolve_params(runtime), self.cooling_rate_field)
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
         """Evaluate enclosed mass and free-fall time at particle radii or shell midpoints."""

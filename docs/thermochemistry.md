@@ -253,6 +253,12 @@ The stored molecular fraction always means `2 nH2 / nH`. The default
 `molecular="none"` assigns all neutral nuclei to atoms. A joint molecular
 table cannot be partitioned again. A model that starts from a stored
 neutral fraction applies no further ionization or shielding correction.
+Independently stored components can differ by rounding. An excess up to
+four single-precision epsilons relative to the available hydrogen is
+removed on partition. A larger excess raises, as does any positive
+molecular fraction when the total neutral fraction is zero. For fitted
+shares the smaller population is evaluated directly to retain trace H I
+or H₂ near saturation.
 
 | Prescription | Inputs and assumptions |
 | --- | --- |
@@ -293,13 +299,20 @@ replay = CalculatorBase.from_key(view.signature_key)
 measurements = replay(gas)
 ```
 
-Bare shell boundaries use position units. Shells are left-closed and
-right-open. Weight flow by `mOVI` for species mass and kinetic fluxes,
+This example assumes positions in physical kpc. Bare shell boundaries and
+explicit projection bin edges use the current position units. For comoving
+coordinates convert the pixel edges to those units first. Bare sightline
+endpoints always use physical kpc. Volume-based measurements use the
+snapshot's physical `mass / rho`. When supplying alternate fields to the
+model, check that these volumes describe the same gas.
+Shells are left-closed and right-open. Weight flow by `mOVI` for species mass and kinetic fluxes,
 or use `metal_fraction_field=ions.field("XOVI")` with total gas mass.
 With an electron and thermal model use `model.field("ne")`, `"nH"`,
 `"temperature"` and `"cooling_time"` in `CGMProfile`. A rate given to a
-downstream consumer uses that consumer's own energy field. Prefer the
-model's time to preserve its EOS mask. `GasProjection`,
+downstream consumer uses that consumer's own energy field. When deriving
+times from a model rate, `CGMProfile`, `FreeFallProfile` and `HaloEquilibrium`
+exclude replaced EOS rows and rows masked by `bounds="nan"`. Explicitly
+clipped rows still contribute. The original rates are unchanged. `GasProjection`,
 `SpectroscopicTemperature` and `XRayBands` accept the same electron,
 hydrogen and temperature selectors. `HaloEquilibrium` uses the selected
 temperature with an explicit `mean_molecular_weight` for gas pressure.
