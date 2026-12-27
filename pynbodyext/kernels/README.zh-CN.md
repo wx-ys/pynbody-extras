@@ -21,6 +21,7 @@ np.testing.assert_allclose(epicyclic_frequency([1, 2, 4], [10, 20, 40]), [20, 20
 | --- | --- |
 | 向量方向、环带与轨道频率 | [向量](vectors.py)、[动力学](dynamics.py)、[径向质量](radial.py) |
 | 平滑势和测试粒子 | [球谐展开](_scf.py)、[盘样条](_cylindrical.py)、[积分](_orbits.py)、[谱线](frequencies.py) |
+| 暗晕边界 | [局部斜率](_steepening.py)、[球壳积分拟合](_truncated.py)、[轨道转向](_passages.py) |
 | 网格分配、插值与投影覆盖率 | [网格](grids.py)、[覆盖率](coverage.py) |
 | 周期引力势海森矩阵、速度剪切与潮汐不变量 | [宇宙网](cosmic_web.py) |
 | 射线、体数据采样与积分曲线 | [直角网格射线](grid_rays.py)、[叶网格](leaf_grid.py)、[流线](streamlines.py) |

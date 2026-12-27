@@ -174,6 +174,8 @@ at that offset. For weighted bins and discrete inverse CDF queries, see the
 | Topic | Implementation | Measurement | Public names |
 | --- | --- | --- | --- |
 | `assembly` | [analysis/histories/assembly.py](../analysis/histories/assembly.py) | Main-branch mass assembly, first infall and thermal history before infall | `assembly_history`, `first_infall`, `AssemblyHistory`, `FirstCrossing`, `InfallHistory` |
+| `splashback` | [analysis/histories/splashback.py](../analysis/histories/splashback.py) | First orbital passages and particle populations | `splashback_events`, `SplashbackEvents` |
+| `halo_boundary` | [analysis/histories/halo_boundary.py](../analysis/histories/halo_boundary.py) | First-apocentre percentiles, angular cells and recent growth | `splashback_radius`, `SplashbackRadius` |
 | `evolution` | [analysis/histories/evolution.py](../analysis/histories/evolution.py) | Spin flips along a main branch with gaps retained | `spin_flips`, `SpinChange` |
 | `trajectories` | [properties/trajectories.py](../extensions/properties/trajectories.py) | Sample tracked particle IDs in one snapshot | `ParticleSample` |
 | `phase_space` | [properties/phase_space.py](../extensions/properties/phase_space.py) | Estimate [six-dimensional mass density](../../docs/phase_space.md) | `PhaseSpaceDensity` |

@@ -16,6 +16,7 @@
 | Star formation and gas | [Star formation and feedback](formation_and_feedback.md) · [Hot gas and particle histories](gas_and_histories.md) · [Cloud stability and surface transport](gas_dynamics.md) |
 | Observations | [Environments and spectra](environments_and_spectra.md) · [Projected signals, flows and conditional statistics](observations_and_flows.md) |
 | Large-scale structure | [Cosmic web classification, tidal anisotropy and spin alignment](cosmic_web.md) |
+| Halo outskirts | [Density steepening, first apocentres and particle populations](splashback.md) |
 | Synthetic imaging | [Optically thin X-ray maps](xray_maps.md) · [Fit elliptical isophotes](isophotes.md) · [Measure velocity rings](kinemetry.md) · [Compare observations in panels](observation_panels.md) |
 | Gas visualization | [Shared projections and ordered volume rendering](volume_rendering.md) |
 | Particle cameras | [RGB, streams and remote exploration](particle_rendering.md) · [Scaling](particle_scaling.md) · [Finite SPH rays](sph_cameras.md) · [Motion, camera rigs and frames](particle_motion.md) |

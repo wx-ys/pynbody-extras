@@ -15,6 +15,7 @@
 | 科学扩展与独立计算器 | [编写指南](../../pynbodyext/extensions/README.zh-CN.md)、[宿主测试](../../tests/test_host_lifecycle.py) | [显式导入](../adr/0066-explicit-calculators.zh-CN.md)、[输入和注册规则](../adr/0068-scientific-inputs.zh-CN.md) |
 | 计算、回放与结果检索 | [计算器](../../pynbodyext/calculate/AGENTS.zh-CN.md)、[身份测试](../../tests/test_logical_snapshot_identity.py) | [输入身份](../adr/0062-scientific-consistency.zh-CN.md)、[查找与复用](../adr/0063-scientific-lookups.zh-CN.md)、[配方快照](../adr/0064-recipe-snapshots.zh-CN.md) |
 | 带类型的分箱测量与后处理 | [分箱扩展](../../pynbodyext/calculate/bins/AGENTS.zh-CN.md)、[迁移测试](../../tests/test_bin_property_migration.py) | [测量类型](../adr/0033-bin-measurements-and-posts.md)、[加权查询](../adr/0054-weighted-query-contract.md) |
+| 暗晕边界 | [剖面与粒子测量](../splashback.zh-CN.md)、[轨道对照](../../tests/test_splashback_orbits.py) | [ADR-076](../adr/0076-halo-boundaries.zh-CN.md) |
 | 结果存储、元数据与 SQL 引擎 | [Database](../../pynbodyext/database/AGENTS.zh-CN.md)、[ORM](../../pynbodyext/orm/AGENTS.zh-CN.md)、[SQL](../../pynbodyext/sql/AGENTS.zh-CN.md)、[后端测试](../../tests/test_sql_workflows.py) | [SQL 后端](../adr/0032-flat-packages-and-sql-backends.md)、[SQLite 日志选项](../database.zh-CN.md#本地-sqlite-日志检查点与备份) |
 | 回放、卡片与图像 | [展示测试](../../tests/test_display_styles.py)、[图像测试](../../tests/test_plot_image_bins.py) | [ADR-031](../adr/0031-replay-and-display-boundaries.md) |
 | 模拟成像与图像排布 | [场景](../../pynbodyext/viz/README.zh-CN.md)、[面板](../observation_panels.zh-CN.md) | [交互观测](../adr/0055-interactive-observations.md)、[数值成像与绘图](../adr/0056-simulation-imaging-and-figures.zh-CN.md) |

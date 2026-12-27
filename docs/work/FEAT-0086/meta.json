@@ -1,0 +1,19 @@
+{
+  "id": "FEAT-0086",
+  "type": "feature",
+  "status": "in-progress",
+  "title_en": "Halo density steepening, orbital splashback and particle populations",
+  "title_zh": "暗晕密度最陡斜率、动力学回溅半径与粒子分解",
+  "owner": "Codex",
+  "issue": 166,
+  "created": "2026-12-27",
+  "updated": "2026-12-27",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": [],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

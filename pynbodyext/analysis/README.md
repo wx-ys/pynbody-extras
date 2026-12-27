@@ -15,6 +15,7 @@ assert sample.counts.tolist() == [2, 1]
 | --- | --- |
 | Catalogue columns | [Matching](catalogues/matching.py), [population statistics](catalogues/population.py) and [clustering](catalogues/clustering.py) |
 | Snapshots or study tables | [Particle tracks](histories/trajectories.py), [assembly](histories/assembly.py) and [event windows](histories/windows.py) |
+| Halo boundaries | [First passages](histories/splashback.py), [event statistics](histories/halo_boundary.py) and [density measurements](../../docs/splashback.md) |
 | Centred particles or a saved field | [Potential fits](potential.py), [test-particle orbits](orbits.py) and [frequency maps](frequencies.py) |
 | Phase-space samples | [Mass density and excess mass](phase_space.py), [tracked populations](histories/phase_space.py) |
 | Projected values | [Velocity moments](kinematics.py), [isophotes](photometry.py), [line profiles](line_profiles.py) and [light cones](lightcone.py) |

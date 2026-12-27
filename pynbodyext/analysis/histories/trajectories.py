@@ -80,8 +80,9 @@ class ParticleTrajectories:
         Presence by snapshot and query.
     position : SimArray
         Cartesian coordinates in kpc with final dimension three.
-    velocity : SimArray
-        Cartesian velocities in km/s with final dimension three.
+    velocity : SimArray or None
+        Cartesian velocities in km/s with final dimension three, or None
+        for a position-only sample.
     fields : dict
         Additional scalar arrays with their requested physical units.
     reasons : tuple
@@ -116,7 +117,7 @@ class ParticleTrajectories:
     id_field: str
     present: np.ndarray
     position: SimArray
-    velocity: SimArray
+    velocity: SimArray | None
     fields: dict[str, SimArray]
     reasons: tuple[str | None, ...]
     refs: tuple[SavedResultRef | None, ...]
@@ -293,6 +294,7 @@ def particle_trajectories(
     ParticleTrajectories
         Position in kpc and velocity in km/s with shape (snapshots, queries, 3), presence mask,
         extra fields, reasons and receipts. Missing coordinates are NaN.
+        Velocity is None if all sampled frames omit velocities.
 
     See Also
     --------
@@ -306,7 +308,7 @@ def particle_trajectories(
 
     Pass a detached branch StudyTable and column label, or a snapshot-number
     mapping with None for known gaps. All frames must use the same ID namespace,
-    query order, field set and reference-frame convention. At least one sample
+    query order, field set, velocity option and reference frame. At least one sample
     is needed to define the axes. No skipped snapshots are inserted.
 
     Examples
@@ -326,7 +328,7 @@ def particle_trajectories(
     shape = (len(snapshots), len(ids))
     present = np.zeros(shape, dtype=bool)
     position = SimArray(np.full((*shape, 3), np.nan), "kpc")
-    velocity = SimArray(np.full((*shape, 3), np.nan), "km s^-1")
+    velocity = None if first["velocity"] is None else SimArray(np.full((*shape, 3), np.nan), "km s^-1")
     fields = {name: SimArray(np.full(shape, np.nan), array.units) for name, array in first["fields"].items()}
     for i, snap in enumerate(snapshots):
         if snap not in frames:
@@ -342,7 +344,11 @@ def particle_trajectories(
         if np.ma.is_masked(frame["present"]) or mask.shape != (len(ids),) or mask.dtype.kind != "b":
             raise ValueError(f"Invalid particle presence mask at snapshot {snap}.")
         present[i] = mask
-        pairs = [(position, frame["position"]), (velocity, frame["velocity"])]
+        if (frame["velocity"] is None) != (velocity is None):
+            raise ValueError(f"Inconsistent particle velocity sampling at snapshot {snap}.")
+        pairs = [(position, frame["position"])]
+        if velocity is not None:
+            pairs.append((velocity, frame["velocity"]))
         pairs.extend((array, frame["fields"][key]) for key, array in fields.items())
         for output, value in pairs:
             if not isinstance(value, SimArray) or value.shape != output.shape[1:] or value.dtype.kind not in "iuf":
