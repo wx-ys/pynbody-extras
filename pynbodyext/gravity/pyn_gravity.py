@@ -8,16 +8,16 @@ from pynbody import units
 from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
+from pynbodyext.util.arrays import scaled_values
+
 from .base import Gravity, KernelKind, TreeOptions
 
 
-def _source_lengths(values: SimArray, sim: SimSnap) -> SimArray:
+def _source_lengths(values: SimArray, sim: SimSnap) -> np.ndarray:
+    """Pass native units through and promote before rescaling close target coordinates."""
     unit = sim["pos"].units
     context = {**values.conversion_context(), **sim.conversion_context()}
-    ratio = values.units.ratio(unit, **context)
-    if np.isscalar(ratio) and ratio == 1:
-        return values
-    return values.in_units(unit, **context)
+    return scaled_values(np.asarray(values), values.units.ratio(unit, **context))
 
 
 def _coerce_softening(
@@ -27,8 +27,7 @@ def _coerce_softening(
         return None
     if isinstance(softening, SimArray):
         # Convert to same length units as positions, then drop units for C++ backend.
-        soft = _source_lengths(softening, sim)
-        arr = np.asarray(soft)
+        arr = _source_lengths(softening, sim)
         if arr.ndim == 0:
             return float(arr)
         return arr
@@ -96,7 +95,7 @@ def calculate_potential(
     Other Parameters
     ----------------
     theta : float, optional
-        Tree opening angle (tree method only).
+        Finite nonnegative opening angle, capped at one (tree method only).
     leaf_capacity : int, optional
         Octree leaf capacity (tree method only).
     multipole_order : int, optional
@@ -189,7 +188,7 @@ def calculate_acceleration(
     Other Parameters
     ----------------
     theta : float, optional
-        Tree opening angle (tree method only).
+        Finite nonnegative opening angle, capped at one (tree method only).
     leaf_capacity : int, optional
         Octree leaf capacity (tree method only).
     multipole_order : int, optional

@@ -337,7 +337,7 @@ def angular_momentum_budget(
     if flux_label is not None and fluxes is None:
         fluxes = source
     volume = fluxes is not None or (isinstance(impulses, Mapping) and "boundary" in impulses)
-    kicks = Impulses(impulses, time, volume)
+    kicks = Impulses(impulses, times if isinstance(times, SimArray) else time, volume)
     recorded = kicks.totals
     fixed = _cohort(samples, mode, ids, volume)
     observer = _Observer(samples, center, frame_velocity, basis, omega, step)

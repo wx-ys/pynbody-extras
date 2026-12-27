@@ -1,7 +1,7 @@
 {
   "id": "TASK-0034",
   "type": "task",
-  "status": "in-progress",
+  "status": "review",
   "title_en": "Verify shared particle histories across halo, torque and gas measurements",
   "title_zh": "验收暗晕、力矩与气体测量共享的粒子轨迹",
   "owner": "Codex",

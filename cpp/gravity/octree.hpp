@@ -16,12 +16,18 @@ struct NodeBh {
     double mass;
 };
 
+// Source monopole and dipole weighted by h^2, about the same mass centre.
+struct SofteningMoment {
+    double weight = 0.0;
+    Vec3 first;
+};
+
 // A single octree node.
 struct Node {
     Vec3 center;
     double half_size;
-    // Cached (2*half_size)^2 for fast opening-criterion checks.
-    double size2;
+    // Squared maximum of cell width and enclosing radius about the mass centre.
+    double opening_size2 = 0.0;
     // Octant children indices into the nodes vec, or nullopt for a leaf.
     std::optional<std::array<size_t, 8>> children;
     // Particle indices in this node's subtree.
@@ -57,6 +63,7 @@ public:
     // Bounds on source lengths used to bracket every target's pair lengths.
     std::optional<std::vector<double>> hmin;
     std::optional<std::vector<double>> hmax;
+    std::vector<SofteningMoment> length_moments;
 
     // ---- configuration ----
     unsigned char multipole_order;
@@ -96,7 +103,8 @@ private:
     void build_recursive(size_t node_idx, unsigned depth = 0);
     void build_treewalk_links();
     std::vector<NodeBh> build_bh_payload() const;
-    void build_softening_bounds(const std::optional<std::vector<double>>& lengths);
+    void build_opening_sizes();
+    void build_softening_payload(const std::optional<std::vector<double>>& lengths, KernelKind law);
     MultipoleMoments build_multipole_payload() const;
 };
 

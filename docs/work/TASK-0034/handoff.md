@@ -18,3 +18,12 @@
 - Checked 271 property exports against their owning modules. The shared `field` method is recorded once under its defining base. Both existing fully qualified `GasSpecies.field` lookups resolve to that method.
 - Commands: `uv sync --frozen --all-packages --all-extras --reinstall-package pynbodyext-core`, `uv run --no-sync python scripts/refresh_disclosure.py`, `uv run --no-sync python -m pytest tests/test_particle_history_integration.py tests/test_angular_momentum_budget.py`.
 - Next: verify any updated feature heads, repeat the full suite on the combined tree and check the integration PR.
+
+## 2026-12-27 — Combined review
+
+- State: review
+- Pulled `3c868c0` for gas and `887d812` for torque, retaining `24313be` for halo boundaries. Rebuilt the native extension after the gravity changes. The standalone C++ controls and 471 selected regression cases passed on this combination.
+- Rebuilt the generated files. Compared 796 routes and 234 registry entries against the three parents, imported all 271 properties and verified every public discovery alias against its owner. The live documentation audit found no issues.
+- Reran the two-output calculation on halo 274. The largest relative differences were below `6e-12` for pair torques, `2e-12` for angular momenta and `1e-15` for hydrogen conservation. Reopened an eleven-output saved study. Its receipts survived and both budget modes accepted the measured columns and rejected the position column.
+- For 36 randomized periodic timelines with independently permuted rows, changing units, unwrapped centres, irregular times and large integer IDs, all 144 measured budgets agreed with direct sums to `1.3e-14` relative. All 144 position-only calls failed explicitly.
+- Next: run the complete integrated test and installation matrix, then verify the reviewed heads on the default branch.

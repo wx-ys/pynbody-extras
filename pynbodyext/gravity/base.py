@@ -102,12 +102,12 @@ class TreeOptions:
     Parameters
     ----------
     leaf_capacity : int, optional
-        Maximum number of particles stored in a leaf node. Smaller values
-        produce a finer tree (more nodes) and higher accuracy for a given
-        opening criterion.
+        Requested maximum number of particles per leaf. Coincident sources
+        and the depth limit can leave larger leaves. Direct sums apply there.
     multipole_order : int, optional
-        Order of the multipole expansion used for far-field approximations.
-        1 = monopole, 2 = dipole, 3 = quadrupole, ... (implementation max 5).
+        Maximum derivative order (0 to 5). Orders 0 and 1 use the monopole.
+        At order 3 the force includes the quadrupole and the potential also
+        includes the octupole.
     kernel : KernelKind, optional
         Softening kernel kind used by the solver.
     """
@@ -178,8 +178,9 @@ class Gravity:
     masses : ndarray of shape (N,), float64
         Particle masses.
     softening : None | float | ndarray of shape (N,), optional
-        Softening length(s). If a float is given, it is broadcast to all
-        particles. If an array is given, it must be per-particle (shape (N,)).
+        Finite, nonnegative lengths. A scalar applies to all sources.
+        An array supplies one length per source. Choose a kernel explicitly
+        when supplying lengths. For the spline use the full support radius.
     kernel : KernelKind, optional
         Default kernel used by direct and TreeBH methods unless overridden
         per-call (see method ``kernel=...`` arguments).
@@ -320,8 +321,9 @@ class Gravity:
         With G = 1 the unsoftened potential is -sum(m_j / r_j), where
         r_j is the distance from target to source j. At internal positions
         omit the self term. Plummer softening replaces r_j by
-        sqrt(r_j**2 + eps_j**2). The backend uses the stored source
-        softenings. Use calculate_potential for physical snapshot units.
+        sqrt(r_j**2 + eps_j**2) at an external point. For internal targets
+        use the larger length of each pair. Use calculate_potential for
+        physical snapshot units.
 
         Examples
         --------
@@ -425,7 +427,8 @@ class Gravity:
         positions : ndarray (M, 3) or None, optional
             Target positions. If None, evaluate at the internal particle positions.
         theta : float, optional
-            Opening angle; smaller is more accurate (typical 0.3–0.8).
+            Finite nonnegative opening angle, capped at one. Zero opens
+            every cell. Smaller values generally improve accuracy.
         threads : int, optional
             Number of threads (0 uses all available).
         leaf_capacity : int or None, optional
@@ -493,7 +496,8 @@ class Gravity:
         positions : ndarray (M, 3) or None, optional
             Target positions. If None, evaluate at the internal particle positions.
         theta : float, optional
-            Opening angle; smaller is more accurate.
+            Finite nonnegative opening angle, capped at one. Zero opens
+            every cell. Smaller values generally improve accuracy.
         threads : int, optional
             Number of threads (0 uses all available).
         leaf_capacity : int or None, optional

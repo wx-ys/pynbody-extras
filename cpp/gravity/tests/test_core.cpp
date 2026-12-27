@@ -468,6 +468,45 @@ static void test_particle_targets() {
     for (int i = 0; i < 6; ++i) CHECK_NEAR(approx[i], direct[i], 1e-13);
 }
 
+static void test_opening_and_length_updates() {
+    using namespace gravity;
+    const std::vector<Vec3> corner{{0, 0, 0}, {1, 1, 1}};
+    auto tree = Octree::build(corner, nullptr, 1, 3);
+    const double centred = tree.nodes.front().opening_size2;
+    tree.set_masses(std::vector<double>{0.05, 1.0});
+    tree.build_mass_payload();
+    CHECK(tree.nodes.front().opening_size2 > 2.7 * centred);
+    const std::vector<Vec3> target{{0.11, -0.11, 0}};
+    std::vector<Vec3> g(1);
+    tree.accelerations_at_points(target, 0.7, g);
+    const auto ref = direct_accelerations_at_points(corner, tree.masses->data(), target);
+    for (int k = 0; k < 3; ++k) CHECK_NEAR(g[0][k], ref[0][k], 1e-13);
+
+    const std::vector<Vec3> sources{{0, 0, -0.4}, {0, 0, 0.4}};
+    auto mixed = Octree::build(sources, nullptr, 1, 3);
+    const std::vector<double> h{0.2, 1.0};
+    mixed.set_softenings(h);
+    CHECK(mixed.length_moments.size() == mixed.nodes.size());
+    CHECK_NEAR(mixed.length_moments.front().first.z, 0.384, 1e-15);
+    try {
+        mixed.set_softenings(std::vector<double>{1.0, -1.0});
+        CHECK(false);
+    } catch (const std::invalid_argument&) {
+        CHECK(mixed.softenings == h);
+    }
+    const std::vector<Vec3> far{{0, 20, 0}};
+    mixed.accelerations_at_points(far, 0.5, g);
+    const double transverse = 0.4 * (std::pow(401.16, -1.5) - std::pow(400.2, -1.5));
+    CHECK_NEAR(g.front().z, transverse, 2e-10);
+    mixed.set_kernel(KernelKind::CubicSplineW2);
+    CHECK(mixed.length_moments.empty());
+    mixed.set_kernel(KernelKind::Plummer);
+    mixed.accelerations_at_points(far, 0.5, g);
+    CHECK_NEAR(g.front().z, transverse, 2e-10);
+    mixed.set_softenings(std::vector<double>{1.0, 1.0});
+    CHECK(mixed.length_moments.empty());
+}
+
 static void test_softened_node_queries() {
     using namespace gravity;
     const std::vector<Vec3> points{{0, 2.81, 0}};
@@ -488,6 +527,7 @@ static void test_softened_node_queries() {
 }
 
 int main() {
+    test_opening_and_length_updates();
     test_softened_node_queries();
     test_vec3();
     test_common();

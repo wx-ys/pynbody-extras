@@ -4,10 +4,16 @@
 #include <cstdio>
 #include <cstdlib>
 #include <limits>
+#include <stdexcept>
 namespace gravity {
 constexpr double R2_TINY = std::numeric_limits<double>::min();
 constexpr double MIN_SOFTENING = 0.0;
 constexpr size_t NO_INDEX = std::numeric_limits<size_t>::max();
+
+inline void check_softening(double h) {
+    if (!std::isfinite(h) || h < 0.0)
+        throw std::invalid_argument("Source softening must be finite and nonnegative");
+}
 
 inline double inv_r_from_r2(double r2) { return 1.0 / std::sqrt(r2 + R2_TINY); }
 
