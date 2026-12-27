@@ -91,7 +91,7 @@ static inline void leaf_sum(const Octree& tree, const Node& node, const TargetAr
         double h = 0.0;
         if constexpr (Softened) h = ctx.softenings ? std::max(target.h, ctx.softenings[j]) : target.h;
         const Vec3 d = tree.positions[j] - target.point;
-        acc.add(d, m, acc.factor(norm2(d), h, Law));
+        acc.add(d, m, acc.factor(d, h, Law));
     }
     out = acc.finish();
 }

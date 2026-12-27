@@ -16,7 +16,7 @@ namespace gravity {
 
 template<class A>
 inline void add_displacement(A& acc, const Vec3& d, double mass, double h, KernelKind kernel) {
-    acc.add(d, mass, A::factor(norm2(d), h, kernel));
+    acc.add(d, mass, A::factor(d, h, kernel));
 }
 
 // Self-gravity: compute quantity on each source particle.
@@ -53,7 +53,7 @@ static void sum_self(const Positions& positions, Masses masses, ScalarView softe
 
                 const Vec3 d = pj - pi;
                 const double h = has_softening ? std::max(hi, softenings[j]) : 0.0;
-                const double radial = A::factor(norm2(d), h, kernel_kind);
+                const double radial = A::factor(d, h, kernel_kind);
                 accums[i].add(d, mj, radial);
                 accums[j].add(-d, mi, radial);
             }
@@ -84,7 +84,7 @@ static void sum_self(const Positions& positions, Masses masses, ScalarView softe
 template<class A>
 inline void add_newtonian(A& sum, const Vec3& source, const Vec3& target, double mass) {
     const Vec3 d = source - target;
-    sum.add(d, mass, A::factor(norm2(d), 0.0, KernelKind::Plummer));
+    sum.add(d, mass, A::factor(d, 0.0, KernelKind::Plummer));
 }
 
 // Evaluate gravity from source particles at arbitrary target positions.
