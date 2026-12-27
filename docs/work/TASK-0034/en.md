@@ -24,7 +24,7 @@ Preserve the meaning of an omitted velocity across their common timeline.
 - [x] Reject unknown presence flags, misordered or duplicate snapshots and
   truncated frame metadata. Direct trajectories must meet the same
   timeline and array requirements as assembled samples.
-- [ ] Test the combined tree with rebuilt native code, including
+- [x] Test the combined tree with rebuilt native code, including
   the complete regression suite and platform checks.
 
 ## Test plan
@@ -81,3 +81,28 @@ layout comparisons still differed after fixing only the three coordinates.
 With the same rule for the softening term, all 506,160 output components
 matched. This checks layout independence within a build. Different
 hardware may still round the same sum differently.
+
+## Shared timeline and release checks
+
+An unknown presence flag must never act as an observed particle.
+Keep one status and reference per frame, even when their values are
+`None`. Reject duplicate or reversed snapshot numbers. Check the array
+axes before indexing. The two input forms have the same requirements
+for measured quantities and particle presence.
+
+In 36 irregular periodic histories, change the physical box length,
+wrap a moving centre, permute rows and change the input units. Both
+budget modes and both entry points gave 144 successful comparisons
+against independent sums and 144 rejections of missing velocities.
+The largest relative norm difference was below `1.21e-14`. These
+controls test alignment and units. They do not estimate physical
+uncertainties in the forces or time interpolation.
+
+The [first corrected integration](https://github.com/wx-ys/pynbody-extras/commit/6f465ab81658a86f357df3794bd67dd91e1e5a62)
+passed [the base checks](https://github.com/wx-ys/pynbody-extras/actions/runs/52114654925)
+and [the platform suite](https://github.com/wx-ys/pynbody-extras/actions/runs/52114709260).
+A subsequent change evaluated both pair factors before accumulation.
+Without the ordered softening term, 193 of the 1,800 comparisons
+still differed. All matched with both changes together.
+[PR #174](https://github.com/wx-ys/pynbody-extras/pull/174) records
+the full results for the final combined commit.

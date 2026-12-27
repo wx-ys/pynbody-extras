@@ -45,3 +45,12 @@
 - For the previous combined tree at `6f465ab`, rebuilt the release, checked all 533 shared package files in the source archive and installed wheel, and replayed the two-frame check in isolated core and full installations. Both preserved measured zero and rejected missing velocities.
 - Commands: `uv run --no-sync python -m pytest tests/test_particle_history_integration.py tests/test_angular_momentum_budget.py tests/test_angular_momentum_flux.py tests/test_splashback_sampling.py`, `uv run --no-sync python scripts/refresh_disclosure.py`.
 - Next: check any new functional commits and run the complete local and platform suites on the release candidate.
+
+## 2026-12-27 — Combined release verification
+
+- State: done
+- Integrated `24313be`, `6770b93` and `e9d50ae` without changing their branches. The shared projection fix agrees in both histories. Rebuilt discovery, checked all 796 routes and 234 registrations against the three parents, and imported all 271 public properties. The audit reported no documentation issues.
+- The first complete local run covered 8,819 cases with no skips. The first corrected integration at `6f465ab` passed all 14 enabled jobs across the [base](https://github.com/wx-ys/pynbody-extras/actions/runs/52114654925) and [extended](https://github.com/wx-ys/pynbody-extras/actions/runs/52114709260) suites. The hosted data job ran 8,815 tests and skipped eight graphics cases covered locally.
+- Rechecked the new pair loop in `6770b93` with the integrated softening correction. In two builds, all 506,160 output components matched across layouts. Three standalone native builds passed. The 515 focused tests passed with the rebuilt extension. The saved eleven-output study and the two-output local cohort confirmed both accepted and rejected input paths.
+- Commands: `uv run --no-sync python scripts/refresh_disclosure.py`, `uv run --no-sync python scripts/build_disclosure.py --audit-docs` and the platform equivalents of `make cpp-test`, `make check` and `make test-all`.
+- Final results and the exact candidate commit are tracked in [PR #174](https://github.com/wx-ys/pynbody-extras/pull/174). Retain the distinction between a missing measurement, an absent particle and a missing output.
