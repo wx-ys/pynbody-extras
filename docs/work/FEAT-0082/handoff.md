@@ -27,3 +27,10 @@
 - Done: verified all six axis permutations against explicit sums over positive and negative Fourier modes. Five small rectangular grids, two smoothing choices and both estimators gave 120 comparisons. All labels agreed and the largest tensor component error was below 3.3 × 10⁻¹⁴.
 - Checks: 42 tests passed across the new test module and the package guides. Distribution versions, lock, lint, both typing checks, documentation and catalogue validation passed. PR #163 tracks the complete regression and hosted checks.
 - Next: review the numerical conventions and full-volume checks before merging.
+
+## 2026-12-27 11:05 +08:00 — Codex @ Windows
+
+- State: completion record for PR #163 and issue #161.
+- Done: a fresh process reopened the stored recipe and reproduced the saved arrays exactly. The unsmoothed trace recovered the input density contrast spectrum within 4 × 10⁻¹⁵ in every shell's variance contribution.
+- Checks: the default full run passed 8,184 tests with 11 optional dependency skips. With the table dependency available, 8,124 fast tests and 71 data or slow tests passed without skips. All five PR jobs passed at `59b82e0`.
+- Files: paired outcomes, completion metadata, this log and the regenerated work index. Retain the complete item in `docs/work/` through the retention period.

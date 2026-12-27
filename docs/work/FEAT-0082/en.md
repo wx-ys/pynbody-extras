@@ -68,3 +68,11 @@ direct periodic indexing at all 12,662 catalogue positions. On all three 64³
 grids at 4 comoving Mpc/h the largest shear eigenvalue stayed below 0.4.
 This tests the dependence on scale and threshold. The snapshots share a parent
 volume and do not constitute independent statistical samples.
+
+## Outcome
+
+PR #163 adds `TWeb`, `VWeb` and `TidalAnisotropy` to the public catalogue.
+Both classifiers can share one mass-weighted velocity deposit. The recipe
+preserves the Gaussian radius, eigenvalue thresholds and parent dimensions.
+The [guide](../../cosmic_web.md) shows how to check the full volume, replay
+the measurement and sample the filament direction at halo positions.
