@@ -9,7 +9,7 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate.bins._projection import _grid
 from pynbodyext.kernels.gas import _C_CGS, _THOMSON_CM2, _Y_PER_K, temperature_cuts
-from pynbodyext.util._gas_inputs import _band_power, _nuclei
+from pynbodyext.util._gas_inputs import _band_power, _nuclei, check_band_fields
 from pynbodyext.util._particle_fields import gas_scalar, gas_volume
 
 if TYPE_CHECKING:
@@ -24,22 +24,16 @@ def validate_columns(params: Any) -> None:
             raise ValueError("Supply number_field or both element_field and atomic_mass.")
     elif any(field is not None for field in (params.element_field, params.atomic_mass, params.ion_fraction_field)):
         raise ValueError("number_field cannot be combined with element or ion inputs.")
-    for field in (params.element_field, params.ion_fraction_field, params.temperature_field):
-        if field is not None and (not isinstance(field, str) or not field.strip()):
-            raise ValueError("Column field names must be nonempty strings.")
+    if params.element_field is not None and (not isinstance(params.element_field, str) or not params.element_field.strip()):
+        raise ValueError("Column field names must be nonempty strings.")
 
 
 def validate_projection(params: Any) -> None:
     if not isinstance(params.sz, bool):
         raise ValueError("sz must be a boolean.")
-    if params.xray_coefficient_field is not None and params.emissivity_field is not None:
-        raise ValueError("Specify only one of xray_coefficient_field and emissivity_field.")
+    check_band_fields(params.xray_coefficient_field, params.emissivity_field)
     if not params.sz and params.xray_coefficient_field is None and params.emissivity_field is None:
         raise ValueError("Enable SZ or supply an X-ray field.")
-    fields = [params.temperature_field]
-    fields.extend(f for f in (params.xray_coefficient_field, params.emissivity_field) if f is not None)
-    if any(not isinstance(f, str) or not f.strip() for f in fields):
-        raise ValueError("Gas field names must be nonempty strings.")
 
 
 def project_columns(sim: SimSnap, params: Any, bins: ParticleInputs) -> dict[str, Any]:

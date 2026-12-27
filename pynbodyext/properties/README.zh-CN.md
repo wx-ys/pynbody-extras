@@ -96,6 +96,8 @@ from pynbodyext.extensions.postprocessors.inertia import PrincipalAxes
 | 任务 | 实现模块 | 测量内容 | 公开名称 |
 | --- | --- | --- | --- |
 | `species` | [properties/species.py](../extensions/properties/species.py) | 气体组分、电子和冷却项 | `GasSpecies` |
+| `thermochemistry` | [properties/thermochemistry.py](../extensions/properties/thermochemistry.py) | [平衡电离、氢分配与壳层质量](../../docs/thermochemistry.zh-CN.md) | `IonizationEquilibrium`、`HydrogenPartition`、`SpeciesBudget` |
+| `ionization` | [products/ionization.py](../products/ionization.py) | 本地文件与内嵌的平衡表 | `ionization_table`、`load_ionization_table`、`interpolate_ionization` |
 | `species` | [postprocessors/species.py](../extensions/postprocessors/species.py) | 从气体组分测量中提取单个字段 | `GasSpeciesField` |
 | `cgm` | [properties/cgm.py](../extensions/properties/cgm.py) | 各温度相的质量和体积占比、熵代理量、冷却时间与发射量 | `CGMProfile` |
 | `directional` | [properties/directional.py](../extensions/properties/directional.py) | 分方向测量星系周介质剖面 | `DirectionalCGM` |

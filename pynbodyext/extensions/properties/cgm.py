@@ -34,10 +34,10 @@ class CGMProfile(PropertyBase[dict[str, np.ndarray]]):
     electron_field, hydrogen_field : str or GasSpeciesField
         Electron and hydrogen nucleus number densities, default "ne" and "nH".
         Both must have inverse volume units.
-    temperature_field : str, default "temp"
+    temperature_field : str or GasSpeciesField, default "temp"
         Gas temperature.
     cooling_time_field : str or GasSpeciesField, optional
-        Supply nonnegative times for every particle or a GasSpecies
+        Supply nonnegative times for every particle or a gas model's
         cooling_time that excludes nonpositive losses.
     cooling_rate_field : str or GasSpeciesField, optional
         Specific energy loss per unit time. Positive means cooling.
@@ -89,7 +89,7 @@ class CGMProfile(PropertyBase[dict[str, np.ndarray]]):
     temperature_cuts: Param[Any] = Param(default=(), target_units="K", kw_only=True)
     electron_field: Param[str | SimArray] = Param(default="ne", kw_only=True)
     hydrogen_field: Param[str | SimArray] = Param(default="nH", kw_only=True)
-    temperature_field: str = Param.static(default="temp", kw_only=True)
+    temperature_field: Param[str | SimArray] = Param(default="temp", kw_only=True)
     cooling_time_field: Param[str | SimArray] | None = Param(default=None, kw_only=True)
     cooling_rate_field: Param[str | SimArray] | None = Param(default=None, kw_only=True)
     thermal_field: str = Param.static(default="u", kw_only=True)
@@ -100,10 +100,9 @@ class CGMProfile(PropertyBase[dict[str, np.ndarray]]):
         check_gas_input(self.electron_field, "ne")
         check_gas_input(self.hydrogen_field, "nH")
         _check_cooling_inputs(self.cooling_time_field, self.cooling_rate_field)
-        for name in ("temperature_field", "thermal_field"):
-            field = getattr(self, name)
-            if not isinstance(field, str) or not field.strip():
-                raise ValueError(f"{name} must be a nonempty field name.")
+        check_gas_input(self.temperature_field, "temperature")
+        if not isinstance(self.thermal_field, str) or not self.thermal_field.strip():
+            raise ValueError("thermal_field must be a nonempty field name.")
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
         """Resolve circumgalactic shell edges in position units and phase boundaries in kelvin."""

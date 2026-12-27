@@ -1,0 +1,38 @@
+## 2026-12-27 — (agent / device)
+
+- State: draft
+- Done: created the work item
+- Next: fill in the acceptance criteria
+- Commands:
+- Failing test: none
+- Blockers: none
+- Files:
+- Env:
+
+## 2026-12-27 11:31 UTC — Codex, implementation and independent checks
+
+- State: in-progress
+- Done: linked issue #169 and proposed ADR-078. Added equilibrium grids,
+  pure-H balance and relaxation, molecular partitions and shell budgets.
+  Reused the gas composition, field, storage and observing paths. Both
+  guides and the optional validation scripts run with explicit local inputs.
+- Next: complete the final regression suites, update review metadata and
+  request human review of the physical conventions and field integration.
+- Commands: ran the two new test modules, the existing gas consumers,
+  the guide examples in both languages, the repository checks, the
+  validation commands in the specification and both installed package
+  probes. All 55 new tests pass. An isolated 3.14 run also passed all
+  75 equilibrium, table and existing gas-species tests.
+- Failing test: collection originally failed for the two missing public
+  interfaces. The first fast run also exposed a stale catalogue and an
+  import boundary between providers. Three later perturbation checks
+  raised KeyError for the missing relaxation time. All were reproduced
+  and fixed without weakening existing tests.
+- Blockers: none for review. The original Ploeckinger & Schaye (2020)
+  file was inaccessible. Its reader was tested with the published layout
+  only. The other four photoionization tables and the independent
+  collisional catalogue were checked against actual published values.
+- Files: see the [guide](../../thermochemistry.md), [evidence](en.md),
+  [validation](validate.py) and [aperture comparison](observations.py).
+- Env: Windows, Python 3.11.15 and 3.14.7, uv 0.13.9. Data files, build
+  products and temporary environments stay outside the patch.

@@ -12,6 +12,8 @@ from pynbodyext.calculate.bins._projection import CARTESIAN_PLANES, _grid, carte
 from pynbodyext.calculate.bins.arrays import BinsArray  # noqa: TC001 - public result annotations
 from pynbodyext.calculate.bins.extensions import BinQuery  # noqa: TC001 - public result annotations
 from pynbodyext.calculate.bins.science import query_factory
+from pynbodyext.util._gas_inputs import check_band_fields
+from pynbodyext.util._particle_fields import check_field_names
 from pynbodyext.util.arrays import scalar_in_units as _scalar
 
 if TYPE_CHECKING:
@@ -31,12 +33,8 @@ class _Options:
     def __post_init__(self) -> None:
         if self.min_temperature is None:
             raise ValueError("Choose an explicit min_temperature with queries.spectroscopy().")
-        if self.xray_coefficient_field is not None and self.emissivity_field is not None:
-            raise ValueError("Specify only one X-ray field.")
-        fields = [self.electron_field, self.hydrogen_field, self.temperature_field]
-        fields.extend(v for v in (self.xray_coefficient_field, self.emissivity_field) if v is not None)
-        if any(not isinstance(v, str) or not v.strip() for v in fields):
-            raise ValueError("Gas field names must be nonempty strings.")
+        check_band_fields(self.xray_coefficient_field, self.emissivity_field)
+        check_field_names(self.electron_field, self.hydrogen_field, self.temperature_field)
 
 
 @dataclass(frozen=True)

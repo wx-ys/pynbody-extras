@@ -146,7 +146,9 @@ by the physical pixel area. Alternatively use an element mass fraction
 and the mass of an atom, for example `ColumnDensity(grid, element_field="O",
 atomic_mass="16 m_p", ion_fraction_field="O6_fraction")`. The ion fraction
 is relative to its parent element. Supply all physical fields explicitly.
-The calculator does not select an ionization background or download tables.
+For computed ions, pass `model.field("nOVI")` as the number field or
+`model.field("fOVI")` as the ion fraction with the oxygen mass fraction.
+Choose the background in the [upstream model](thermochemistry.md).
 Use `temperature_cuts` for columns by phase. Apply depth cuts before measuring.
 
 Coverage counts the physical area at or above the threshold. Pixel centres

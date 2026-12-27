@@ -40,11 +40,11 @@ class GasProjection(PropertyBase[dict[str, Any]]):
     sz : bool, default True
         Compute Thomson depth, nonrelativistic thermal Compton y and
         kinetic fractional temperature shift. Set False for X-rays only.
-    electron_field, temperature_field, hydrogen_field : str
+    electron_field, temperature_field, hydrogen_field : str or GasSpeciesField
         Electron number density, electron temperature and hydrogen nucleus
         number density. Supply physical fields convertible to cm^-3, K
-        and cm^-3, respectively. Number densities can also come from
-        GasSpecies.field("ne") and GasSpecies.field("nH").
+        and cm^-3, respectively. An equilibrium measurement can provide
+        all three from the same kinetic state.
     xray_coefficient_field, emissivity_field : str, optional
         Request X-rays by supplying one field integrated over the chosen
         source-frame energy band. Give either a coefficient in erg cm^3/s
@@ -92,7 +92,7 @@ class GasProjection(PropertyBase[dict[str, Any]]):
     bins: Param[BinNDResult]
     sz: bool = Param.static(default=True, kw_only=True)
     electron_field: Param[str | SimArray] = Param(default="ne", kw_only=True)
-    temperature_field: str = Param.static(default="temp", kw_only=True)
+    temperature_field: Param[str | SimArray] = Param(default="temp", kw_only=True)
     hydrogen_field: Param[str | SimArray] = Param(default="nH", kw_only=True)
     xray_coefficient_field: str | None = Param.static(default=None, kw_only=True)
     emissivity_field: str | None = Param.static(default=None, kw_only=True)
@@ -100,6 +100,7 @@ class GasProjection(PropertyBase[dict[str, Any]]):
     def __post_init__(self) -> None:
         check_gas_input(self.electron_field, "ne")
         check_gas_input(self.hydrogen_field, "nH")
+        check_gas_input(self.temperature_field, "temperature")
         _same_frame(self.bins, "GasProjection")
         validate_projection(self)
 
