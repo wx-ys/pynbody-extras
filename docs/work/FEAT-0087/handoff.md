@@ -93,3 +93,30 @@
 - Files: ADR-077, the measurement guide, FEAT-0087, measurement kernels,
   postprocessors and `tests/test_filament_conditioning.py`.
 - Env: isolated Python 3.11.15 and double precision analytic controls.
+
+## 2026-12-27 22:57 +08:00 — Codex
+
+- State: done
+- Done: integrated main at `b2a92df`, regenerated the combined catalogue,
+  preserved named-field recipes and enabled aligned mass and velocity
+  weights for derived species. Documented coordinate roundoff, the
+  periodic image convention and the limits of the numerical checks.
+- Failing test: both roles tried to resolve a computed mass by name or
+  accepted invalid inputs. Native and resampled translated circles both
+  retained singular strips with a fixed margin. Tests now cover these
+  failures and the moment-arm transformation of a winding loop.
+- Commands: distribution, lock, lint, type, documentation and disclosure
+  checks, plus fast and full tests in the project environment. The
+  reports contain 8,529 and 8,600 passes respectively, with no skips.
+  All 166 filament tests, 400 affected-area tests and 210 integration
+  tests per interpreter passed. Both installed distributions reproduced
+  the recipe, epoch, species and curvature checks. Replayed five local
+  tables with 1,206 rows. These counts overlap.
+- Next: confirm final PR checks including the cross-platform and full
+  suites before integration. Recompute affected cached measurements from
+  their original inputs.
+- Blockers: none in local checks.
+- Files: ADR-077, FEAT-0087, paired measurement guides, catalogue, field
+  adapters, kernels and `tests/test_filament_*.py`.
+- Env: project Python 3.11.15 with optional table support, isolated
+  3.12.16, 3.13.18 and 3.14.10 runs and two local zoom regions.

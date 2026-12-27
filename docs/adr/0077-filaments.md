@@ -2,7 +2,7 @@
 
 [简体中文](0077-filaments.zh-CN.md) · [FEAT-0087](../work/FEAT-0087/en.md)
 
-Proposed for review, 2026-12-27.
+Implemented in PR #173, 2026-12-27.
 
 ## Decision
 

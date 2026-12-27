@@ -2,7 +2,7 @@
 
 [English](0077-filaments.md) · [FEAT-0087](../work/FEAT-0087/zh-CN.md)
 
-2026-12-27 提交审查。
+2026-12-27 已在 PR #173 中实现。
 
 ## 决策
 

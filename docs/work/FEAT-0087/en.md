@@ -93,6 +93,8 @@ flux sums. Vary noise, sampling, grid scale, tracer and field coverage.
 
 ## Verification
 
+### Initial results
+
 - The first import failed before registration. A face-centred tube then
   exposed an overshoot in the local fit. Further controls covered missing
   neighbours, exact coverage, corner ties, reverse traversal and the epoch
@@ -120,3 +122,37 @@ flux sums. Vary noise, sampling, grid scale, tracer and field coverage.
 - See the [measurement guide](../../filaments.md) for local zoom tests,
   resolution and orientation controls, deposition choices and limits. The
   original data and local validation outputs are excluded from the change.
+
+### Review outcome for PR #173
+
+- Reproduced off-axis tracks on an oblique tube, false support near the
+  focal radius, a lost faint interval and different results after detaching
+  masked arrays and calibrated cuts. Fixed these cases and checked both
+  replay and direct measurements.
+- On 24 isotropic 48³ tubes the greatest interior vertex distance to the
+  true axis dropped from 1.663 kpc to under 0.00178 kpc. With a cell
+  aspect ratio of two, one of 603 interior vertices was still more than
+  1 kpc away. The estimator requires a resolution check.
+- At an offset of 50,000 kpc, a fixed margin missed 351 of 1,024 singular
+  side strips. Accounting for the local precision also worked after
+  resampling. For 105 translated and rotated circles, all 121,920 vertices
+  distinguished radii 4 and 3.9999 kpc. Checked the change in angular
+  momentum at each periodic image of a winding loop.
+- Grouping segments by length reduced exact projections from 1,331,416 to
+  750 for 376 queries on the mixed-length fixture. On a uniform example
+  bidirectional matching used 14,988 projections compared with 14,484
+  before grouping. In a 46³ noise field the peak tracked allocation for
+  persistence fell from 88.95 to 20.03 MiB.
+- On the updated main branch, computed species masses failed in both
+  deposition roles. Reuse the existing selector, alignment checks and
+  particle column reader. With common velocities in two regions, the
+  largest residual of neutral plus ionized relative to total hydrogen was
+  below 4.5 × 10⁻¹⁵ of the respective peak flux. In one region independent
+  velocity weights changed the weak neutral lateral rate by about 36%.
+- All 166 filament tests passed. A wider run passed 400 tests and
+  each interpreter from 3.11 through 3.14 passed 210 integration tests.
+  With table support the fast run passed 8,529 tests with 71 deselected.
+  The complete run passed 8,600, including all fast cases and snapshot
+  tests, with no skips. The counts overlap. Both distributions passed
+  installed replay. Metadata, lock, lint, typing, paired guides and the
+  386-entry catalogue passed validation.
