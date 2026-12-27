@@ -136,6 +136,12 @@ np.testing.assert_allclose(rings.mass.sum(), t.mass.sum())
   zero. `check_indices` gives the active rows. `errors[name]` retains absolute
   errors and ratios by target, RMS error and the ratio of vector norms over
   the entire sample. A zero reference has undefined relative error.
+  For example, a nearly symmetric set of 4,096 source pairs gave a median
+  acceleration error of 0.020% but a specific torque error of 85% at θ = 0.5
+  over twelve orientations. At θ = 0.25 the torque error was 4%. These
+  figures are sample dependent. For a weak signal, check the torque itself
+  against direct sums and repeat at smaller θ. If large terms cancel, also
+  compare the signed total for the same selection.
 - With `box_size` in kpc, levers use the nearest image about the origin. The
   isolated tree requires a span less than half the cubic period in each axis.
   For wider selections use direct pairwise nearest images. At an exact
