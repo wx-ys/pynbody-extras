@@ -26,6 +26,7 @@ np.testing.assert_allclose(epicyclic_frequency([1, 2, 4], [10, 20, 40]), [20, 20
 | 射线、体数据采样与积分曲线 | [直角网格射线](grid_rays.py)、[叶网格](leaf_grid.py)、[流线](streamlines.py) |
 | 连通区域、边界表面与粒子几何 | [团块目录](clump_catalogue.py)、[表面](surfaces.py)、[邻域](neighbourhood.py) |
 | 局部密度估计与粒子支撑域 | [邻域密度](environment.py)、[SPH 采样](sampling.py) |
+| 六维度量和相体积 | [熵划分、平滑与超额质量](_phase_space.py) |
 | 速度矩与孔径内混合 | [统计矩](moments.py)、[运动学](kinematics.py) |
 | 棒结构检测与丰度梯度 | [棒结构](bars.py)、[丰度](abundance.py)、[直线拟合](fitting.py) |
 | 气体、引力不稳定性与环带透镜效应 | [气体](gas.py)、[金斯尺度](jeans.py)、[引力透镜](lensing.py) |

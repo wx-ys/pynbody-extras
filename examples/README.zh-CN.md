@@ -35,6 +35,12 @@ uv run --no-sync python examples/compare_galaxies.py
 将系数、频率表和频率图写入新目录。已构建原生引力模块时，可加 `--direct`
 检查初始加速度。混合分量和旋转参考系的用法见[轨道指南](../docs/orbits.zh-CN.md)。
 
+## 分恒星群追踪超额质量
+
+[phase_space.py](phase_space.py) 改变固定恒星样本的速度尺度，并加入一个冷成分。
+运行 `uv run --no-sync python examples/phase_space.py` 检验相体积的八倍变化。
+[混合诊断指南](../docs/phase_space.zh-CN.md) 介绍参考质量、缺失 ID 和轨道选择。
+
 ## 从单个快照测量恒星棒
 
 [stellar_bars.py](stellar_bars.py) 在四个圆环上放置 32 颗恒星，另加入一个气体粒子。

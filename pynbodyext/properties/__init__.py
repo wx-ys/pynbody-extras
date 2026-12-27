@@ -75,6 +75,10 @@ if TYPE_CHECKING:
         threshold_crossings as threshold_crossings,
     )
     from pynbodyext.analysis.histories.evolution import SpinChange as SpinChange, spin_flips as spin_flips
+    from pynbodyext.analysis.histories.phase_space import (
+        MixingHistory as MixingHistory,
+        PhaseSpaceMixing as PhaseSpaceMixing,
+    )
     from pynbodyext.analysis.histories.track_environment import (
         TrajectoryEnvironment as TrajectoryEnvironment,
         phase_residence as phase_residence,
@@ -99,6 +103,12 @@ if TYPE_CHECKING:
     )
     from pynbodyext.analysis.line_profiles import voigt_spectrum as voigt_spectrum
     from pynbodyext.analysis.orbits import OrbitTrack as OrbitTrack, integrate_orbit as integrate_orbit
+    from pynbodyext.analysis.phase_space import (
+        PhaseSpaceCurve as PhaseSpaceCurve,
+        PhaseSpaceEstimate as PhaseSpaceEstimate,
+        phase_space_density as phase_space_density,
+        phase_space_distribution as phase_space_distribution,
+    )
     from pynbodyext.analysis.photometry import isophote_shape as isophote_shape
     from pynbodyext.analysis.potential import (
         PotentialModel as PotentialModel,
@@ -148,6 +158,7 @@ if TYPE_CHECKING:
         OrbitFrequencies as OrbitFrequencies,
         OrbitIntegration as OrbitIntegration,
     )
+    from pynbodyext.extensions.postprocessors.phase_space import PhaseSpaceDistribution as PhaseSpaceDistribution
     from pynbodyext.extensions.postprocessors.products import (
         PowerSpectrum as PowerSpectrum,
         power_spectrum as power_spectrum,
@@ -247,6 +258,7 @@ if TYPE_CHECKING:
         chunked_profile as chunked_profile,
         iter_particle_chunks as iter_particle_chunks,
     )
+    from pynbodyext.extensions.properties.phase_space import PhaseSpaceDensity as PhaseSpaceDensity
     from pynbodyext.extensions.properties.photometry import StellarPhotometry as StellarPhotometry
     from pynbodyext.extensions.properties.potential import (
         CylindricalExpansion as CylindricalExpansion,
