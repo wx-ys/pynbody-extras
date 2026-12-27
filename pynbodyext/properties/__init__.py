@@ -80,9 +80,17 @@ if TYPE_CHECKING:
     )
     from pynbodyext.analysis.histories.evolution import SpinChange as SpinChange, spin_flips as spin_flips
     from pynbodyext.analysis.histories.filaments import filament_history as filament_history
+    from pynbodyext.analysis.histories.halo_boundary import (
+        SplashbackRadius as SplashbackRadius,
+        splashback_radius as splashback_radius,
+    )
     from pynbodyext.analysis.histories.phase_space import (
         MixingHistory as MixingHistory,
         PhaseSpaceMixing as PhaseSpaceMixing,
+    )
+    from pynbodyext.analysis.histories.splashback import (
+        SplashbackEvents as SplashbackEvents,
+        splashback_events as splashback_events,
     )
     from pynbodyext.analysis.histories.track_environment import (
         TrajectoryEnvironment as TrajectoryEnvironment,

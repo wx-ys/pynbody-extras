@@ -1,0 +1,21 @@
+{
+  "id": "BUG-0027",
+  "type": "bug",
+  "status": "done",
+  "title_en": "Retry temporary Windows locks when publishing the work index",
+  "title_zh": "发布工作索引时重试短暂的 Windows 文件占用",
+  "owner": "Codex",
+  "issue": null,
+  "created": "2026-12-27",
+  "updated": "2026-12-27",
+  "completed": "2026-12-27",
+  "resolution": "fixed",
+  "pr": 174,
+  "related": [
+    "TASK-0034"
+  ],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

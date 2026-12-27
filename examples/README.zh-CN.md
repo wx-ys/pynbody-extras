@@ -34,6 +34,11 @@ uv run --no-sync python examples/compare_galaxies.py
 回放两个张量场共用的一次沉积，核对四类环境并比较自旋与纤维的夹角。
 [宇宙网指南](../docs/cosmic_web.zh-CN.md)介绍网格覆盖范围、物理单位和平滑尺度。
 
+## 比较暗晕边界
+
+运行 `uv run --no-sync python examples/splashback.py`。[示例](splashback.py)先恢复已知的截断密度模型，
+再用另一组偏心轨迹测量首次远心点。[暗晕边界指南](../docs/splashback.zh-CN.md)介绍采样检查和主分支研究流程。
+
 ## 重建引力势并积分轨道
 
 [orbits.py](orbits.py) 拟合一个合成三轴星系，读回势模型并积分 24 条测试粒子轨道。

@@ -164,6 +164,8 @@ print(summary.population, summary.counts)  # 各箱有 [2 2] 个对象，其中 
 | 任务 | 实现模块 | 测量内容 | 公开名称 |
 | --- | --- | --- | --- |
 | `assembly` | [analysis/histories/assembly.py](../analysis/histories/assembly.py) | 主支质量组装、粒子首次落入与落入前热历史 | `assembly_history`、`first_infall`、`AssemblyHistory`、`FirstCrossing`、`InfallHistory` |
+| `splashback` | [analysis/histories/splashback.py](../analysis/histories/splashback.py) | 首次轨道转向与粒子分类 | `splashback_events`、`SplashbackEvents` |
+| `halo_boundary` | [analysis/histories/halo_boundary.py](../analysis/histories/halo_boundary.py) | 首次远心点分位数、角向单元与近期增长率 | `splashback_radius`、`SplashbackRadius` |
 | `evolution` | [analysis/histories/evolution.py](../analysis/histories/evolution.py) | 保留缺测区间的主支自旋翻转 | `spin_flips`、`SpinChange` |
 | `trajectories` | [properties/trajectories.py](../extensions/properties/trajectories.py) | 在单个快照中按粒子编号取样 | `ParticleSample` |
 | `phase_space` | [properties/phase_space.py](../extensions/properties/phase_space.py) | 估计[六维相空间质量密度](../../docs/phase_space.zh-CN.md) | `PhaseSpaceDensity` |

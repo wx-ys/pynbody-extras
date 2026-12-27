@@ -29,7 +29,7 @@
     "hidden": 71,
     "image_views": 3,
     "listed": 93,
-    "posts": 33,
+    "posts": 34,
     "query_factories": 17,
     "statistics": 11,
     "transforms": 5
@@ -5602,6 +5602,35 @@
       "requires": [
         "A2",
         "angle2"
+      ],
+      "variadic": [],
+      "version": 1
+    },
+    "profile.density_steepening": {
+      "axis": [
+        "r"
+      ],
+      "defaults": {
+        "alpha": 0.18,
+        "background": 0,
+        "beta": 3,
+        "coverage_kpc": null,
+        "method": "local",
+        "min_depth": 0.1,
+        "min_effective": 10,
+        "resamples": 0,
+        "search_kpc": null,
+        "seed": 0,
+        "window": 9
+      },
+      "implementation": "pynbodyext.extensions.profile_posts.steepening.DensitySteepening",
+      "keyword_only": [],
+      "required_parameters": [],
+      "requires": [
+        "mass.density",
+        "count",
+        "mass.disp",
+        "measure"
       ],
       "variadic": [],
       "version": 1

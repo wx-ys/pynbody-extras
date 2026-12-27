@@ -68,17 +68,21 @@ struct PairAccumulator {
     using output_type = Result;
     Result value{};
 
-    static double factor(const Vec3& d, double h, KernelKind kernel) {
-        // Fix which square is rounded first. Otherwise contraction can depend
-        // on the input strides or on whether two targets share a source read.
+    static double add_square(double sum, double x) {
 #if defined(FP_FAST_FMA) || defined(__FMA__) || defined(__ARM_FEATURE_FMA)
-        double r2 = std::fma(d.z, d.z, std::fma(d.y, d.y, d.x * d.x));
+        return std::fma(x, x, sum);
 #else
-        double r2 = norm2(d);
+        return sum + x * x;
 #endif
+    }
+
+    static double factor(const Vec3& d, double h, KernelKind kernel) {
+        // Keep the rounding order identical for paired targets, scalar tails
+        // and strided inputs, including the softening term in the distance.
+        double r2 = add_square(add_square(d.x * d.x, d.y), d.z);
         if (h > 0.0) {
             if (kernel == KernelKind::Plummer) {
-                r2 += h * h;
+                r2 = add_square(r2, h);
             } else if (r2 < h * h) {
                 const double r = std::sqrt(r2 + R2_TINY);
                 if constexpr (std::is_same_v<Result, Vec3>) return kernel_accel_factor(kernel, r, h);

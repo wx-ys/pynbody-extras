@@ -5,6 +5,13 @@ from dataclasses import dataclass
 import numpy as np
 
 
+def first_index(mask: np.ndarray) -> np.ndarray:
+    """Index of each query's first True, with one past the final frame for absent hits."""
+    first = np.argmax(mask, axis=0)
+    first[~np.any(mask, axis=0)] = len(mask)
+    return first
+
+
 def assign_intervals(
     arr: np.ndarray, mins: np.ndarray, maxs: np.ndarray, *, include_rightmost: bool = True
 ) -> tuple[np.ndarray, np.ndarray]:

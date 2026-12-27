@@ -9,6 +9,7 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate.study.table import SavedResultRef, StudyCell, StudyTable
 from pynbodyext.kernels.catalogue import _number
+from pynbodyext.kernels.intervals import first_index
 from pynbodyext.sublink import Key
 from pynbodyext.util._integers import as_integer
 
@@ -348,13 +349,6 @@ def _field(tracks: ParticleTrajectories, name: str, unit: str) -> np.ndarray:
     return data
 
 
-def _first_index(mask: np.ndarray) -> np.ndarray:
-    """Index of each query's first True, with one past the final frame for absent hits."""
-    first = np.argmax(mask, axis=0)
-    first[~np.any(mask, axis=0)] = len(mask)
-    return first
-
-
 def first_infall(
     tracks: ParticleTrajectories,
     radius_kpc: float | Mapping[int, float],
@@ -474,9 +468,9 @@ def first_infall(
     distance = np.hypot.reduce(np.asarray(tracks.position, dtype=float), axis=-1)
     if not np.isfinite(distance[tracks.present]).all():
         raise ValueError("Observed distances must be finite.")
-    gaps = _first_index(~tracks.present | np.array([reason is not None for reason in axis.reasons])[:, None])
-    outer_hits = _first_index(tracks.present & (distance < radii[:, None]))
-    inner_hits = _first_index(tracks.present & (distance < (radii * fraction)[:, None]))
+    gaps = first_index(~tracks.present | np.array([reason is not None for reason in axis.reasons])[:, None])
+    outer_hits = first_index(tracks.present & (distance < radii[:, None]))
+    inner_hits = first_index(tracks.present & (distance < (radii * fraction)[:, None]))
     result = []
     for row, particle_id in enumerate(tracks.ids):
         gap = int(gaps[row]) if gaps[row] < len(snaps) else None

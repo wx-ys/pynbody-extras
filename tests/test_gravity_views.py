@@ -130,3 +130,20 @@ def test_packed_float_sources_match_double_in_target_order(count, quantity):
     assert actual.dtype == np.float64 and actual.shape == expected.shape
     assert np.isfinite(actual).all()
     np.testing.assert_allclose(actual, expected, rtol=1e-13, atol=1e-12, equal_nan=False)
+
+
+@pytest.mark.parametrize("dtype", [np.float32, np.float64])
+@pytest.mark.parametrize("quantity", ["accelerations", "potentials"])
+def test_plummer_queries_match_for_strided_masses_and_a_repeated_scalar_tail(dtype, quantity):
+    rng = np.random.default_rng(771)
+    pos = rng.normal(size=(512, 3)).astype(dtype)
+    weights = rng.uniform(0.1, 1.3, size=1024).astype(dtype)[::2]
+    points = np.vstack((pos[::4, ::-1], pos[0, ::-1]))
+    # The square of this softening is inexact. The first and last targets
+    # are identical, but only the first shares a source read with its neighbour.
+    eps = np.full(len(pos), 0.73)
+    solve = getattr(_native, f"direct_{quantity}_at_points_py")
+    paired = solve(pos, points, weights.copy(), 2, eps, 0)
+    strided = solve(pos, points, weights, 2, eps, 0)
+    assert paired.tobytes() == strided.tobytes()
+    assert paired[0].tobytes() == paired[-1].tobytes()

@@ -55,7 +55,7 @@ class TrajectoryEnvironment:
     reasons : tuple
         Per-sample cause of incomplete or unavailable ambient data, otherwise None.
     relative_velocity : SimArray or None
-        Target minus ambient velocity in km/s when velocity is sampled.
+        Target minus ambient velocity in km/s when both velocities are sampled.
     ram_pressure : SimArray or None
         Density times squared relative speed in dyn/cm² when both fields are sampled.
     distance : SimArray or None
@@ -250,7 +250,8 @@ def trajectory_environment(
     with normalized SPH volume weights. Additional scalar fields default to
     dimensionless. Pass a name-to-unit mapping for explicit physical units.
     Relative velocity is target minus gas. With rho and vel, ram pressure
-    equals the local density times the squared relative speed.
+    equals the local density times the squared relative speed. For position-only
+    tracks both derived quantities are None, even if ambient velocity is measured.
 
     Use method="nearest" to sample the closest gas generator, with distance
     in kpc and exact particle IDs from id_field. Ties use the first row.
@@ -318,7 +319,7 @@ def trajectory_environment(
         reasons[i, rows[complete]] = None
         coverage[i, rows] = np.where(complete, samples.coverage, 0)
     relative = pressure = None
-    if "vel" in output:
+    if "vel" in output and tracks.velocity is not None:
         relative = tracks.velocity.in_units("km s^-1") - output["vel"].in_units("km s^-1")
         if "rho" in output:
             rho = np.asarray(output["rho"].in_units("g cm^-3"))

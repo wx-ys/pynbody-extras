@@ -38,6 +38,13 @@ replays a single deposit for both tensor fields, checks all four web classes
 and compares a spin with a filament axis. The [cosmic web guide](../docs/cosmic_web.md)
 covers grid coverage, physical units and smoothing.
 
+## Compare halo boundaries
+
+Run `uv run --no-sync python examples/splashback.py`. The [example](splashback.py)
+recovers a known truncated density law and measures first apocentres on a
+separate ensemble of eccentric trajectories. See [halo boundaries](../docs/splashback.md)
+for the sampling checks and a branch study workflow.
+
 ## Reconstruct a potential and integrate orbits
 
 [orbits.py](orbits.py) fits a synthetic triaxial galaxy, reloads the field and
