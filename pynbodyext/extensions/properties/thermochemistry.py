@@ -15,6 +15,7 @@ from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.extensions._shared.species import require_aligned
 from pynbodyext.extensions.properties._gas import resolve_shell_params, shell_axis
 from pynbodyext.extensions.properties._gas_composition import (
+    _BUDGET_LIMIT,
     _SPECIFIC,
     _check_fraction_source,
     _composition,
@@ -493,27 +494,34 @@ class HydrogenPartition(_SpeciesFields, PropertyBase[dict[str, np.ndarray]]):
             if p.neutral_basis == "atomic":
                 atomic = neutral
                 total = atomic + h2
-                if np.any(total > 1 + 4 * np.finfo(np.float32).eps):
+                if np.any(total > _BUDGET_LIMIT):
                     raise ValueError("Atomic and molecular fractions exceed the hydrogen budget.")
                 scale = np.maximum(total, 1)
                 atomic, h2 = atomic / scale, h2 / scale
                 ionized = np.maximum(1 - total, 0)
             else:
-                if np.any(h2 > neutral):
+                if np.any(h2 > neutral * _BUDGET_LIMIT):
                     raise ValueError("Molecular fraction exceeds the neutral hydrogen budget.")
-                h2 = np.where(np.isnan(neutral), np.nan, h2)
+                h2 = np.minimum(h2, neutral)
                 atomic = neutral - h2
         elif p.molecular == "none":
             atomic, h2 = neutral, neutral * 0
         else:
-            h2 = neutral * _molecular_share(gas, p, x, nh, neutral)
-            atomic = neutral - h2
+            atomic_share, molecular_share = _neutral_shares(gas, p, x, nh, neutral)
+            # Keep the smaller population from the fit. Obtain the larger
+            # by subtraction so the split closes without cancelling a trace.
+            minor = neutral * np.minimum(atomic_share, molecular_share)
+            major = neutral - minor
+            atomic = np.where(atomic_share < molecular_share, minor, major)
+            h2 = np.where(atomic_share < molecular_share, major, minor)
         data = hydrogen_fields(x, nh, mh, {"HI": atomic, "HII": ionized, "H2": h2})
         data["valid"] = valid
         return data
 
 
-def _molecular_share(gas: SimSnap, p: Any, x: np.ndarray, nh: np.ndarray, neutral: np.ndarray) -> np.ndarray:
+def _neutral_shares(
+    gas: SimSnap, p: Any, x: np.ndarray, nh: np.ndarray, neutral: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
     radiation = read_value(gas, p.radiation, "1", "radiation")
     if p.dust_ratio is None:
         metals = metal_budget(gas, p.metallicity, x, {})

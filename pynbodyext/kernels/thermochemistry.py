@@ -88,9 +88,9 @@ def ideal_temperature(energy: np.ndarray, hydrogen: np.ndarray, electrons: np.nd
 
 def molecular_column(
     column: np.ndarray, dust: np.ndarray, radiation: np.ndarray, resolution: np.ndarray | None
-) -> np.ndarray:
-    """Fraction of neutral nuclei in H₂, following Diemer et al. (2018), C2–C10."""
-    result = np.zeros_like(column)
+) -> tuple[np.ndarray, np.ndarray]:
+    """Atomic and molecular shares of neutral nuclei, following Diemer et al. (2018), C2–C10."""
+    atomic, molecular = np.ones_like(column), np.zeros_like(column)
     # Dust-mediated molecules only. The empirical fits are uncertain at low dust.
     active = (dust > 0) & (column > 0)
     d, u = dust[active], radiation[active]
@@ -101,23 +101,31 @@ def molecular_column(
         g = (1 + alpha * s + s**2) / (1 + s)
         factor = np.log1p(g * d ** (3 / 7) * (u / 15) ** (4 / 7))
         critical = 20 * factor ** (4 / 7) / (d * np.sqrt(1 + u * d**2))
-        result[active] = (sigma / (sigma + critical)) ** 2
+        # Factor 1 - (1 - b)^2 to retain trace H I at high surface density.
+        b = critical / (sigma + critical)
+        atomic[active] = b * (2 - b)
+        molecular[active] = (sigma / (sigma + critical)) ** 2
     else:
+        from scipy.special import expit
+
         scale = resolution[active] / 100
         floor = 0.17 * (1 + 1 / (1 + scale**5))
         g = np.hypot(d, floor)
         root = np.sqrt(0.001 + 0.1 * u)
         critical = 50 * root / (g * (1 + 1.69 * root))
         slope = 0.5 + 1 / (1 + np.sqrt(u * d**2 / 600))
-        result[active] = 1 / (1 + (critical / sigma) ** slope)
-    return result
+        log_ratio = slope * (np.log(sigma) - np.log(critical))
+        atomic[active], molecular[active] = expit(-log_ratio), expit(log_ratio)
+    return atomic, molecular
 
 
-def molecular_density(density: np.ndarray, metallicity: np.ndarray, radiation: np.ndarray) -> np.ndarray:
-    """Dense gas fit of Polzin et al. (2024), equations 1–8, using absolute metal mass fractions."""
+def molecular_density(
+    density: np.ndarray, metallicity: np.ndarray, radiation: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """Atomic and molecular shares from Polzin et al. (2024), equations 1–8, for dense gas."""
     from scipy.special import expit
 
-    result = np.zeros_like(density)
+    atomic, molecular = np.ones_like(density), np.zeros_like(density)
     active = (metallicity > 0) & (density > 0)
     n, d, u = density[active], metallicity[active], radiation[active]
     z = d / 0.0199
@@ -128,5 +136,9 @@ def molecular_density(density: np.ndarray, metallicity: np.ndarray, radiation: n
     maximum = np.tanh(q / 2)
     x = 7.6 * z**0.25 * np.log(n / transition)
     with np.errstate(divide="ignore"):
-        result[active] = maximum * expit(x - np.log(maximum) - 7.42)
-    return result
+        log_ratio = x - np.log(maximum) - 7.42
+    # 1 - tanh(q/2) = 2 / (1 + exp(q)). Retain both atomic terms
+    # when the maximum and the sigmoid independently approach one.
+    atomic[active] = np.minimum(2 * expit(-q) + maximum * expit(-log_ratio), 1)
+    molecular[active] = maximum * expit(log_ratio)
+    return atomic, molecular

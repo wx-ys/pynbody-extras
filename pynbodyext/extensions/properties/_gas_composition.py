@@ -23,6 +23,9 @@ else:
     GasSpeciesField = ForwardRef('builtin_calculator("pynbodyext.properties.GasSpeciesField")')
 
 _SPECIFIC = "erg g^-1 s^-1"
+# Independently stored components can round in opposite directions.
+# Apply the tolerance relative to the available reservoir, even for trace amounts.
+_BUDGET_LIMIT = 1.0 + 4 * float(np.finfo(np.float32).eps)
 
 
 def _check_fraction_source(x: Any) -> None:

@@ -12,8 +12,7 @@ from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.extensions._shared.species import check_gas_input
-from pynbodyext.extensions.properties._cgm import _check_cooling_inputs
-from pynbodyext.extensions.properties._gas import resolve_shell_params
+from pynbodyext.extensions.properties._cgm import _check_cooling_inputs, resolve_cooling_params
 
 __all__ = ["HaloEquilibrium"]
 
@@ -42,6 +41,7 @@ class HaloEquilibrium(PropertyBase[dict[str, np.ndarray]]):
         Cooling times, exclusive with a loss rate.
     cooling_rate_field : str or GasSpeciesField, keyword-only, optional
         Specific energy loss rate, positive for cooling.
+        Cooling times exclude replaced EOS rows and masked table values.
 
     Returns
     -------
@@ -110,7 +110,7 @@ class HaloEquilibrium(PropertyBase[dict[str, np.ndarray]]):
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
         """Resolve halo equilibrium profile edges in the snapshot's position units."""
-        return resolve_shell_params(runtime, super().resolve_params(runtime))
+        return resolve_cooling_params(runtime, super().resolve_params(runtime), self.cooling_rate_field)
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, np.ndarray]:
         """Compare enclosed mass and baryon retention with hydrostatic mass estimates in radial intervals."""

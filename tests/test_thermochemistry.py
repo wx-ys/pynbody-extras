@@ -13,6 +13,7 @@ from pynbodyext.filters import FamilyFilter
 from pynbodyext.properties import (
     CGMProfile,
     ColumnDensity,
+    FreeFallProfile,
     GasProjection,
     GasSpecies,
     HaloEquilibrium,
@@ -302,6 +303,50 @@ def test_replay_and_composition_on_repeated_gas_rows(gas):
     np.testing.assert_allclose(out["wind"]["mass_flux"], PlanarTransport([0, 1], mass_field="oxygen")(g)["mass_flux"])
 
 
+def test_comoving_species_columns_and_transport_recover_physical_budgets(gas):
+    gas.properties.update(a=0.42, h=0.674)
+    model = metal_model()
+    edges = SimArray([0.0, 1.0, 2.0], "kpc")
+    rows = [3, 1, 0, 2, 0]
+
+    def measure():
+        kpc = units.kpc.ratio(gas["pos"].units, **gas.conversion_context())
+        sky = Bin1D("x", edges=[0, kpc, 2 * kpc]) @ Bin1D("y", edges=[-kpc, kpc])
+        plan = Pipeline(
+            {
+                "shell": SpeciesBudget(model, edges),
+                "ions": ColumnDensity(sky, model.field("nOVI")),
+                "flow": RadialTransport(edges, mass_field=model.field("mOVI")),
+                "fraction": RadialTransport(edges, metal_fraction_field=model.field("XOVI")),
+                "ray": Sightline([0, 0, 0], [2, 0, 0], model.field("nOVI"), velocity_edges=[-100, 0, 100]),
+            }
+        )
+        return CalculatorBase.from_key(plan.signature_key)(gas[rows])
+
+    physical = measure()
+    for key, unit in {
+        "pos": "Mpc a h^-1",
+        "rho": "Msol kpc^-3 a^-3 h^2",
+        "mass": "1e10 Msol h^-1",
+        "smooth": "kpc a h^-1",
+        "u": "km^2 s^-2",
+        "vel": "km s^-1 a^1/2",
+    }.items():
+        gas[key].convert_units(unit)
+    comoving = measure()
+    for group, key in (
+        ("shell", "mOVI"),
+        ("ions", "column_density"),
+        ("flow", "mass_flux"),
+        ("ray", "velocity_column"),
+    ):
+        np.testing.assert_allclose(comoving[group][key], physical[group][key], rtol=1e-12, atol=0)
+    np.testing.assert_allclose(comoving["fraction"]["metal_mass_flux"], comoving["flow"]["mass_flux"], rtol=1e-12)
+    image = comoving["ions"]
+    particles = np.sum(image["column_density"] * image["pixel_area"].in_units("cm^2"))
+    np.testing.assert_allclose(particles * (15.999 * 1.66053906660e-24), comoving["shell"]["mOVI"].in_units("g").sum())
+
+
 def test_invalid_roles_and_duplicate_corrections(gas):
     model = metal_model()
     for key in ("nHI", "nSiIV", "mH2"):
@@ -436,6 +481,82 @@ def test_boolean_eos_marker_never_divides_effective_energy_by_kinetic_loss(gas):
     np.testing.assert_array_equal(np.isnan(out["cooling_time"]), gas["flag"])
 
 
+def test_rate_consumers_preserve_eos_exclusions_and_use_their_own_energy(gas, monkeypatch):
+    gas["flag"] = np.array([False, True, False, True])
+    gas["other_energy"] = 2 * gas["u"]
+    model = IonizationEquilibrium(
+        0.7, heat_per_ionization=0, star_forming_field="flag", eos_temperature=1e4, thermal_field="u"
+    )
+    fields = {"electron_field": model.field("ne"), "hydrogen_field": model.field("nH")}
+    consumers = {
+        "freefall": lambda **kw: FreeFallProfile(**kw),
+        "cgm": lambda **kw: CGMProfile([0, 1, 2], **fields, **kw),
+        "halo": lambda **kw: HaloEquilibrium([0, 1, 2], cosmic_baryon_fraction=0.16, **kw),
+    }
+    plan = {"rate": model.field("cooling_rate")}
+    for key, calculator in consumers.items():
+        plan[key] = calculator(cooling_time_field=model.field("cooling_time"))
+        plan[key + "_rate"] = calculator(cooling_rate_field=plan["rate"], thermal_field="other_energy")
+    original = IonizationEquilibrium.calculate
+    calls = []
+
+    def recorded(self, sim, params=None):
+        calls.append(len(sim.gas))
+        return original(self, sim, params)
+
+    monkeypatch.setattr(IonizationEquilibrium, "calculate", recorded)
+    sample = gas[[1, 0, 2, 1, 3]]
+    out = CalculatorBase.from_key(Pipeline(plan).signature_key)(sample)
+    assert calls == [len(sample)]
+    assert np.all(out["rate"] > 0)
+    for key in consumers:
+        direct, via_rate = out[key], out[key + "_rate"]
+        np.testing.assert_allclose(via_rate["cooling_time"], 2 * direct["cooling_time"], equal_nan=True)
+        if key != "freefall":
+            np.testing.assert_allclose(via_rate["cooling_mass_fraction"].ravel(), [2 / 10, 1 / 9])
+
+
+def test_masked_rate_and_time_exclude_the_same_out_of_grid_rows(gas):
+    table = ionization_table(
+        {"T": [1e4, 1e5]}, {"cooling": [1e-22] * 2, "heating": [0, 0]}, source="fixture", equilibrium="CIE"
+    )
+    for policy in ("clip", "nan"):
+        model = IonizationEquilibrium(0.7, table=table, bounds=policy, thermal_field="u")
+        via_rate = FreeFallProfile(cooling_rate_field=model.field("cooling_rate"))(gas)["cooling_time"]
+        np.testing.assert_allclose(via_rate, model(gas)["cooling_time"], equal_nan=True)
+        assert np.isnan(via_rate[-1]) == (policy == "nan")
+
+
+@pytest.mark.parametrize("sign", [1, -1])
+def test_nearly_balanced_thermal_terms_retain_the_net_sign(gas, sign):
+    low = 1e-22
+    high = np.nextafter(low, np.inf)
+    cool, heat = (high, low) if sign > 0 else (low, high)
+    table = ionization_table(
+        {"T": np.asarray(gas["temp"])},
+        {"cooling": [cool] * 4, "heating": [heat] * 4},
+        source="matched terms",
+        equilibrium="PIE",
+        background="example",
+    )
+    out = IonizationEquilibrium(0.7, table=table, thermal_field="u")(gas)
+    expected = (cool - heat) * np.asarray(out["nH"]) ** 2 / np.asarray(gas["rho"])
+    np.testing.assert_allclose(out["cooling_rate"], expected, atol=0, rtol=1e-14)
+    np.testing.assert_allclose(out["heating_rate"], np.maximum(-expected, 0), atol=0, rtol=1e-14)
+    np.testing.assert_array_equal(np.isfinite(out["cooling_time"]), sign > 0)
+
+
+@pytest.mark.parametrize("z, direction", [(0.0, np.inf), (5.0, 0.0)])
+def test_background_endpoint_roundoff_in_inferred_scale_factor(gas, z, direction):
+    gas.properties["a"] = np.nextafter(1 / (1 + z), direction)
+    inferred = IonizationEquilibrium(0.7, background="HM12")(gas)
+    explicit = IonizationEquilibrium(0.7, background="HM12", redshift=z)(gas)
+    np.testing.assert_allclose(inferred["photo_rate"], explicit["photo_rate"], atol=0, rtol=1e-14)
+    gas.properties["a"] = 1 / (1 + z + (1e-7 if z else -1e-7))
+    with pytest.raises(ValueError, match="redshift"):
+        IonizationEquilibrium(0.7, background="HM12")(gas)
+
+
 def test_dense_molecular_fit_and_dust_free_limit(gas):
     gas["Z"] = np.array([0.02, 0.0, 1e-10, 0.0199])
     model = HydrogenPartition("neutral", hydrogen_fraction=0.7, molecular="polzin24", metallicity="Z", radiation=1)
@@ -451,6 +572,68 @@ def test_dense_molecular_fit_and_dust_free_limit(gas):
     assert model(gas)["fH2"][3] == pytest.approx(0.4 * out["fH2"][3])
     dark = HydrogenPartition("neutral", hydrogen_fraction=0.7, molecular="gk11", dust_ratio=1, length=100, radiation=0)
     np.testing.assert_allclose(dark(gas)["fH2"], gas["neutral"])
+
+
+@pytest.mark.parametrize("model", ["gk11", "gd14", "polzin24"])
+def test_molecular_saturation_keeps_the_trace_atomic_column(gas, model):
+    gas["rho"][:] = 2e4 * MP / 0.7
+    opts = {"molecular": model, "radiation": 1.0, "hydrogen_fraction": 0.7}
+    if model == "polzin24":
+        opts["metallicity"] = 0.0199
+        transition = -53.9 - (34.7 - 2.25) * np.log10(0.0199) + 5
+        # Here the difference between the asymptotic maximum and unity is < 10^-400.
+        trace = np.exp(7.42) * (transition / 2e4) ** 7.6
+    else:
+        opts.update(column=1e40, dust_ratio=1.0)
+        sigma = 1e40 * MP * units.pc.in_units("cm") ** 2 / units.Msol.in_units("g")
+        if model == "gd14":
+            opts["resolution"] = 100
+            u = np.sqrt(0.101)
+            critical = 50 * u / (np.hypot(1, 0.17 * 1.5) * (1 + 1.69 * u))
+            trace = (critical / sigma) ** (0.5 + 1 / (1 + np.sqrt(1 / 600)))
+        else:
+            s = 0.04 / (1 + 0.0015 * np.log1p(3**1.7))
+            critical = 20 * np.log1p((1 + s) * (1 / 15) ** (4 / 7)) ** (4 / 7) / np.sqrt(2)
+            trace = 2 * critical / sigma
+    out = HydrogenPartition("neutral", **opts)(gas)
+    conserved(out)
+    np.testing.assert_allclose(out["fHI"], trace * gas["neutral"], atol=0, rtol=2e-13)
+    np.testing.assert_allclose(out["mHI"], trace * out["mNeutral"], atol=0, rtol=2e-13)
+
+
+@pytest.mark.parametrize("model", ["gk11", "gd14", "polzin24"])
+def test_full_neutral_reservoir_stays_physical_across_the_transition(model):
+    rng = np.random.default_rng(812)
+    gas = pynbody.new(gas=1024)
+    gas["mass"].units = "Msol"
+    gas["mass"][:] = 1
+    gas["rho"] = SimArray((MP / 0.7) * 10 ** rng.uniform(-2, 8, len(gas)), "g cm^-3")
+    gas["neutral"] = np.ones(len(gas))
+    gas["Z"] = 0.0199 * 10 ** rng.uniform(-3, 0.5, len(gas))
+    gas["U"] = 10 ** rng.uniform(-3, 3, len(gas))
+    gas["column"] = SimArray(10 ** rng.uniform(12, 30, len(gas)), "cm^-2")
+    opts = {"hydrogen_fraction": 0.7, "metallicity": "Z", "radiation": "U"}
+    if model != "polzin24":
+        opts["column"] = "column"
+    if model == "gd14":
+        opts["resolution"] = 100
+    out = HydrogenPartition("neutral", molecular=model, **opts)(gas)
+    conserved(out)
+    np.testing.assert_array_equal(out["fNeutral"], 1)
+    np.testing.assert_array_equal(out["fHI"] + out["fH2"], 1)
+
+
+def test_independent_stored_rounding_tolerance_is_relative_to_neutral_hydrogen(gas):
+    gas["neutral"][:] = [0.2, 0, 1e-18, 1]
+    gas["rounded"] = np.asarray(gas["neutral"], dtype=np.float32)
+    part = HydrogenPartition("neutral", hydrogen_fraction=0.7, molecular="stored", molecular_fraction="rounded")
+    out = part(gas)
+    conserved(out)
+    np.testing.assert_allclose(out["fNeutral"], gas["neutral"], atol=0)
+    assert (out["fHI"] >= 0).all()
+    gas["rounded"][2] = 2e-18
+    with pytest.raises(ValueError, match="neutral"):
+        part(gas)
 
 
 def test_masked_partition_preserves_undefined_and_trace_atomic_states(gas):

@@ -199,6 +199,7 @@ predicted = HydrogenPartition("neutral", hydrogen_fraction=0.7,
 默认 `neutral` 含分子组分。若已有字段只含原子氢，需同时指定 `neutral_basis="atomic"` 和 `molecular="stored"`。
 已有分子氢分数始终表示 `2 nH2 / nH`。默认 `molecular="none"` 将中性氢核全部计为原子。
 含分子的联合表不能再次分配。从已有中性氢丰度出发时，不再施加电离或屏蔽修正。
+各组分分开存储时可能有舍入差异。超额相对于可用氢核数不超过四倍单精度机器精度时，分配时消除超额。超出该容差或在总中性比例为零时给出正分子比例都会报错。拟合分配时直接求较小的组分，在接近饱和时保留痕量 H I 或 H₂。
 
 | 模型 | 输入与假设 |
 | --- | --- |
@@ -235,13 +236,16 @@ replay = CalculatorBase.from_key(view.signature_key)
 measurements = replay(gas)
 ```
 
-不带单位的壳层边界使用位置单位，各壳层左闭右开。
+本例的位置使用物理 kpc。不带单位的壳层边界和显式投影分箱边界使用当前的位置单位。
+若使用共动坐标，先将像素边界换算到该单位。视线端点的无单位数值始终按物理 kpc 解释。
+依赖体积的测量使用快照中的 `mass / rho` 换算物理体积。若向模型提供其他字段，确认这些体积对应同一份气体。
+各壳层左闭右开。
 用 `mOVI` 加权可测量该物种的质量与动能通量，也可在使用总气体质量时指定 `metal_fraction_field=ions.field("XOVI")`。
 模型能提供电子和热力学结果时，可将 `model.field("ne")` 及同样方式选出的 `"nH"`、`"temperature"` 和 `"cooling_time"` 传给 `CGMProfile`。
 `GasProjection`、`SpectroscopicTemperature` 和 `XRayBands` 也能使用同一组电子密度、氢核密度和温度。
 `HaloEquilibrium` 在显式指定 `mean_molecular_weight` 时用所选温度计算气体压强，引力剖面仍计入其他粒子族。
 测量柱密度、热气体投影和物种输运时，仅选取气体。
-传入速率时下游使用自身指定的能量字段。要保留模型的 EOS 掩码，优先传入模型算出的时间。
+传入模型速率时，`CGMProfile`、`FreeFallProfile` 和 `HaloEquilibrium` 用自身指定的能量字段求冷却时间，排除替换过 EOS 温度的行及 `bounds="nan"` 屏蔽的行。显式截断到表格边界的行仍参与计算，原始速率保持不变。
 在接收结果的测量或整条流水线上应用筛选和坐标变换，以保持行对齐。参阅[柱密度与光谱](formation_and_feedback.zh-CN.md)和[热气体](gas_and_histories.zh-CN.md)。
 对有稳定身份的快照，可通过标准结果存储保存 `view.run(gas)`。
 

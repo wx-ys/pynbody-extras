@@ -74,3 +74,21 @@
   unverified original Table 6 data file.
 - Files: FEAT-0088, ADR-078 and the paired thermochemistry guides.
 - Env: isolated worktree from `cbdf58f`. No dependency or lockfile changes.
+
+## 2026-12-27 12:35 UTC — Codex, second review and completion
+
+- The maintainer requested a full review and integration of PR #172 after
+  successful testing. Retain FEAT-0088 for the usual review window.
+- The review reproduced 18 failing parameter cases before the fixes in
+  `dfd77f3`. A further comoving-coordinate case checked column, sightline,
+  mass and transport consistency. All 74 new tests passed. The separate
+  3.14 run passed 94 tests including stored gas species. Both guide versions
+  executed. A catalogue check caught a stale guide section and a source
+  line. The refreshed catalogue passed the commit hook.
+- Repeated the full grid, collisional and two-snapshot comparisons with
+  `validate.py`. All non-timing statistics matched. Replayed both 100 kpc
+  apertures with `observations.py` and checked all 18 UV background pairs
+  and the high-precision atomic and molecular controls in the outcome.
+- See [PR #172](https://github.com/wx-ys/pynbody-extras/pull/172) for the
+  final repository, installation and CI results. Preserve the limitation
+  on the original molecular table recorded above.

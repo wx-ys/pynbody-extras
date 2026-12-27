@@ -312,3 +312,32 @@ some sensitivity to sampling.
 - No third-party source, scientific files or snapshot rows are included.
   The [guide](../../thermochemistry.md) discusses time-dependent alternatives
   and why equilibrium cannot replace histories.
+
+## Outcome
+
+[PR #172](https://github.com/wx-ys/pynbody-extras/pull/172) adds
+`IonizationEquilibrium`, `HydrogenPartition` and `SpeciesBudget`.
+The [guide](../../thermochemistry.md) covers explicit model selection,
+physical units and shared fields for profiles, columns, spectra and flows.
+
+A second review reproduced 18 failures and added a cross-unit integration
+test. It corrected cosmological coordinate conversion, inferred redshift
+endpoints, rounding at unit abundance, hydrogen ratios near underflow,
+trace atoms in molecular gas, the net loss near thermal balance and
+profile cooling times on masked rows. Directly supplied rates remain
+available for energy accounting.
+
+For the self-shielding threshold we used equation 13 with the photoionization
+rates and mean cross sections in [Rahmati et al. (2013), Table 2](https://arxiv.org/abs/1210.7808).
+All 18 pairs were checked. For HM12 at z = 1, 10⁴ K and gas fraction
+0.17, the printed inputs give 3.1815 × 10⁻³ cm⁻³. The tabulated threshold
+is 3.3 × 10⁻³ cm⁻³. Using the equation consistently keeps the temperature
+dependence and treats custom spectra in the same way.
+
+Independent high-precision evaluations covered 4,662 pure-H states
+and 2,740 molecular fits. Maximum relative differences were below
+2.8 × 10⁻¹⁴ for the atomic solution and relaxation time and 6.8 × 10⁻¹⁴
+for nonzero atomic and molecular shares. These are arithmetic checks,
+including extreme values outside the calibrations. Repeating the
+published-grid and snapshot comparisons above reproduced all non-timing
+statistics. The original Table 6 file remains unverified.
