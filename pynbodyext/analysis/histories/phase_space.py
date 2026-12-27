@@ -133,7 +133,7 @@ class PhaseSpaceMixing:
     Parameters
     ----------
     source : ParticleTrajectories, StudyTable or mapping
-        Tracks with unique IDs and a mass field, a detached branch study or
+        Tracks with unique IDs, velocities and a mass field, a detached branch study or
         a snapshot mapping of ParticleSample results with None for gaps.
         Use a common ID namespace, population, frame convention and query
         order. Include IDs of future stars when following their formation.
@@ -261,6 +261,8 @@ class PhaseSpaceMixing:
         if membership not in ("common", "available"):
             raise ValueError("membership must be common or available.")
         track = self.tracks
+        if track.velocity is None:
+            raise ValueError("Phase-space mixing requires measured particle velocities.")
         rows, window = self._cohort(ids, formed, formation_field)
         present = track.present[:, rows]
         used = present.copy()

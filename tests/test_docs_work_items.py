@@ -29,6 +29,61 @@ def test_work_index_only_lists_unfinished_items() -> None:
     assert render(closed) == render([])
 
 
+@pytest.mark.parametrize("winerror", [5, 32])
+def test_index_retry_publishes_the_latest_queue(tmp_path, monkeypatch, winerror):
+    from scripts import render_index
+
+    index = tmp_path / "INDEX.md"
+    index.write_text("previous", encoding="utf-8")
+    items = []
+    monkeypatch.setattr(render_index, "INDEX", index)
+    monkeypatch.setattr(render_index, "load_items", lambda: items)
+    replace = Path.replace
+
+    def busy_once(pending, target):
+        assert target == index and index.read_text(encoding="utf-8") == "previous"
+        if not items:
+            items.append({"id": "TASK-0002", "type": "task", "status": "ready", "title_en": "New", "title_zh": "新增"})
+            error = PermissionError("temporarily busy")
+            error.winerror = winerror
+            raise error
+        assert pending.read_text(encoding="utf-8") == render_index.render(items)
+        return replace(pending, target)
+
+    monkeypatch.setattr(Path, "replace", busy_once)
+    render_index.write_index()
+    assert "TASK-0002" in index.read_text(encoding="utf-8")
+    assert list(tmp_path.iterdir()) == [index]
+
+
+@pytest.mark.parametrize("winerror", [None, 5, 32, 87])
+def test_index_retry_preserves_the_previous_file_and_propagates_failure(tmp_path, monkeypatch, winerror):
+    from scripts import render_index
+
+    index = tmp_path / "INDEX.md"
+    index.write_bytes(b"previous")
+    monkeypatch.setattr(render_index, "INDEX", index)
+    monkeypatch.setattr(render_index, "load_items", list)
+    error = PermissionError("still busy")
+    if winerror is not None:
+        error.winerror = winerror
+    attempts = 0
+
+    def busy(pending, target):
+        nonlocal attempts
+        attempts += 1
+        assert attempts <= 5
+        raise error
+
+    monkeypatch.setattr(Path, "replace", busy)
+    with pytest.raises(PermissionError) as caught:
+        render_index.write_index()
+    assert caught.value is error
+    assert attempts == (5 if winerror in (5, 32) else 1)
+    assert index.read_bytes() == b"previous"
+    assert list(tmp_path.iterdir()) == [index]
+
+
 def test_work_items_and_index_are_consistent() -> None:
     result = subprocess.run(
         [sys.executable, str(ROOT / "scripts" / "check_docs.py")], check=False, capture_output=True, text=True

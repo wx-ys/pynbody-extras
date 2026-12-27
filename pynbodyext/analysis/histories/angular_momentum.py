@@ -238,9 +238,10 @@ def angular_momentum_budget(
     Parameters
     ----------
     source : ParticleTrajectories, mapping, sequence or StudyTable
-        Supply tracks containing mass, or snapshot numbers mapped to ParticleSample
-        values with mass or TorqueResult values with id_field set. Use None for
-        gaps. A sequence uses positional numbers. All inputs share inertial axes.
+        Supply tracks or ParticleSample values with mass and measured velocity
+        (include_velocity=True), or TorqueResult values with id_field set.
+        Map samples by snapshot number. Use None for gaps. A sequence uses
+        positional numbers. All inputs share inertial axes.
     times : array-like or mapping
         Increasing physical times in Myr, one per ordered epoch including gaps.
         A mapping is keyed by snapshot number.

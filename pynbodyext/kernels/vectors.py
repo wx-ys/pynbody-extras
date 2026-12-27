@@ -79,3 +79,46 @@ def angles(momentum: np.ndarray, reference: np.ndarray) -> np.ndarray:
 def _unit_vector(vector: Any) -> np.ndarray:
     direction = _direction(vector)
     return direction / np.linalg.norm(direction)
+
+
+def direction_grid(axes: np.ndarray, *, normalize: bool = False) -> np.ndarray:
+    """Check the unit axes, optionally removing length roundoff before angular comparisons."""
+    if axes.ndim != 2 or axes.shape[1] != 3 or not len(axes) or axes.dtype.kind not in "iuf":
+        raise ValueError("directions must contain unit three-vectors.")
+    axes = axes.astype(float)
+    length = np.linalg.norm(axes, axis=1)
+    if not np.allclose(length, 1, rtol=1e-7, atol=0):
+        raise ValueError("Provide unit directions.")
+    unit = axes / length[:, None]
+    if len(np.unique(unit, axis=0)) != len(axes):
+        raise ValueError("Use distinct directions.")
+    return unit if normalize else axes
+
+
+def nearest_direction(xyz: np.ndarray, axes: np.ndarray) -> np.ndarray:
+    """Bound temporary dot-product storage and prefer the first direction at ties."""
+    nearest = np.empty(len(xyz), dtype=np.intp)
+    block = max(1, 1_000_000 // len(axes))
+    for start in range(0, len(xyz), block):
+        part = slice(start, start + block)
+        nearest[part] = np.argmax(xyz[part] @ axes.T, axis=1)
+    return nearest
+
+
+def spherical_cell_areas(axes: np.ndarray) -> np.ndarray:
+    """Return nearest-direction solid angles for unit axes surrounding the origin."""
+    from scipy.spatial import ConvexHull, QhullError, SphericalVoronoi
+
+    missing = np.full(len(axes), np.nan)
+    if len(axes) < 4:
+        return missing
+    try:
+        hull = ConvexHull(axes)
+        if np.any(hull.equations[:, -1] >= -1e-12):
+            return missing
+        area = SphericalVoronoi(axes).calculate_areas()
+    except (QhullError, ValueError):
+        return missing
+    if not np.all(area > 0) or not np.isclose(area.sum(), 4 * np.pi, rtol=1e-9):
+        return missing
+    return area
