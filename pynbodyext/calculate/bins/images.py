@@ -425,6 +425,7 @@ class ImagePlan(BoundPost["ImageData"]):
         nclip: int = 0,
         sclip: float = 3.0,
         mask: MaskLike = None,
+        threads: int = 0,
     ) -> BoundPost[IsophoteList]:
         """Plan an elliptical isophote fit to a scalar image at one or more radii.
 
@@ -473,6 +474,9 @@ class ImagePlan(BoundPost["ImageData"]):
         mask : image-like of bool, optional
             True includes a pixel. Raw masks use row y, column x order.
             The recipe copies the mask after aligning typed bin grids.
+        threads : int, default 0
+            Maximum OpenMP workers for this fit. Zero selects automatically,
+            one runs serially. A positive limit is recorded for replay.
 
         Returns
         -------
@@ -526,6 +530,7 @@ class ImagePlan(BoundPost["ImageData"]):
             nclip=nclip,
             sclip=sclip,
             mask=mask,
+            threads=threads,
         )
 
     def kinemetry(

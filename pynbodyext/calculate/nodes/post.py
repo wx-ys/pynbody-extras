@@ -71,7 +71,13 @@ def _settings(op: Any) -> dict[str, Any]:
         return {}
     if not vars(type(op))["__dataclass_params__"].frozen:
         raise TypeError("Post settings require @dataclass(frozen=True)")
-    settings = {f.name: getattr(op, f.name) for f in fields(op) if f.init}
+    # An optional scalar execution setting can retain older recipe keys
+    # when the operation explicitly declares its default safe to omit.
+    settings = {
+        f.name: getattr(op, f.name)
+        for f in fields(op)
+        if f.init and not (f.metadata.get("post_omit_default") and getattr(op, f.name) == f.default)
+    }
     _require_static(settings)
     return deepcopy(settings)
 

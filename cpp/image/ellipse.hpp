@@ -118,13 +118,14 @@ struct NormalSystem {
         }
     }
 
-    bool solve(std::array<double, N>& coeff, double weight) {
+    // With an unchanged design and weights, eliminate only the new right hand side.
+    bool solve(std::array<double, N>& coeff, double weight, bool reuse = false) {
         // Symmetric elimination. Reject singular or poorly constrained arcs.
         for (std::size_t i = 0; i < N; ++i) {
             if (matrix[i][i] < 1.e-10 * weight) return false;
             for (std::size_t j = i + 1; j < N; ++j) {
                 const double ratio = matrix[i][j] / matrix[i][i];
-                for (std::size_t k = j; k <= N; ++k) matrix[j][k] -= ratio * matrix[i][k];
+                for (std::size_t k = reuse ? N : j; k <= N; ++k) matrix[j][k] -= ratio * matrix[i][k];
             }
         }
         for (std::size_t i = N; i-- > 0;) {

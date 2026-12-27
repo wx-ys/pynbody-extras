@@ -84,3 +84,18 @@ at fixed geometry gave a k1 scatter of 1.86 km/s. Propagating shared
 stellar bins gave 1.92 km/s. Treating every pixel as independent gave
 1.57 km/s. This check excludes refitting geometry and inter-bin covariance.
 No data, local maps or external source files are distributed.
+
+## Outcome
+
+[PR #158](https://github.com/wx-ys/pynbody-extras/pull/158) integrates the velocity
+solver with the parallel isophote fitter from [PR #160](https://github.com/wx-ys/pynbody-extras/pull/160).
+Both use the same detector and harmonic system. Isophote iterations reuse the
+factorization only for an unchanged, fully retained set of angles. Weighted
+velocity fits build their own system for each trial.
+
+The combined OpenMP build passed 248 focused tests. A separate serial build
+passed all 196 isophote, Kinemetry and native projection cases. On 12 saved
+velocity maps, all 28 profile columns matched the earlier velocity fits
+byte for byte across 280 rings. Six photometric profiles matched the earlier
+measurements in all 35 columns and sampled coordinates with one thread,
+four threads and automatic scheduling.

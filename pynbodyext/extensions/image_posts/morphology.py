@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import KW_ONLY, dataclass
+from dataclasses import KW_ONLY, dataclass, field
 from typing import Any
 
 import numpy as np
@@ -18,6 +18,7 @@ from pynbodyext.calculate.bins.images import (
     _Masked,
     image_type,  # noqa: F401 - resolve ImageData on inspection
 )
+from pynbodyext.util._integers import as_integer
 from pynbodyext.util._type import UnitLike  # noqa: TC001 - public annotations
 from pynbodyext.util.arrays import array_unit_source
 
@@ -284,6 +285,9 @@ class FitIsophotes(_Masked, ImagePost[IsophoteList], name="fit_isophotes", versi
     mask : image-like of bool, optional
         True includes a pixel. Raw masks use row y, column x order.
         The recipe copies the mask after aligning typed bin grids.
+    threads : int, default 0
+        Maximum OpenMP workers for this fit. Zero selects automatically,
+        one runs serially. A positive limit is recorded for replay.
 
     Returns
     -------
@@ -348,12 +352,17 @@ class FitIsophotes(_Masked, ImagePost[IsophoteList], name="fit_isophotes", versi
     nclip: int = 0
     sclip: float = 3.0
     mask: MaskLike = None
+    threads: int = field(default=0, metadata={"post_omit_default": True})
 
     def __post_init__(self) -> None:
         if not isinstance(self.method, str) or self.method not in ("auto", "classic", "simultaneous"):
             raise ValueError("method must be 'auto', 'classic' or 'simultaneous'.")
         if not isinstance(self.sampling, str) or self.sampling not in ("polar", "eccentric"):
             raise ValueError("sampling must be 'polar' or 'eccentric'.")
+        threads = as_integer(self.threads, "threads", 0)
+        if threads > 2**31 - 1:
+            raise ValueError("threads exceeds the native integer range.")
+        object.__setattr__(self, "threads", threads)
         super().__post_init__()
         if self.sma is None:
             return
@@ -389,4 +398,5 @@ class FitIsophotes(_Masked, ImagePost[IsophoteList], name="fit_isophotes", versi
             nclip=self.nclip,
             sclip=self.sclip,
             mask=self.mask,
+            threads=self.threads,
         )

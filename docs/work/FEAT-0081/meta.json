@@ -1,15 +1,15 @@
 {
   "id": "FEAT-0081",
   "type": "feature",
-  "status": "review",
+  "status": "done",
   "title_en": "Fit radial velocity harmonics and accelerate projected kinematics",
   "title_zh": "拟合径向速度谐波并加速投影运动学测量",
   "owner": "Codex",
   "issue": 157,
   "created": "2026-12-27",
   "updated": "2026-12-27",
-  "completed": null,
-  "resolution": null,
+  "completed": "2026-12-27",
+  "resolution": "implemented",
   "pr": 158,
   "related": ["FEAT-0080", "FEAT-0044"],
   "locales": [

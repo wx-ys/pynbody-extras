@@ -27,3 +27,10 @@
 - A combined reversal, twist and localized fifth harmonic exposed competing geometric minima. At three radii on a disc with q = 0.75 the first solver returned 1.00, 0.47 and 0.40. A separate least-squares fit found smaller residuals close to the input q.
 - On complete rings, compare refinements from different starting ratios and stop retrying for a small residual relative to the measured velocity contrast. Added two regression fields and the reproducible `--stress` benchmark. Across 2,916 rings the maximum absolute q error was 0.033. All 206 related tests passed in a fresh serial build.
 - The previous full run passed 8,126 tests with 11 missing-pandas skips. Rerunning with the CI pandas overlay on the final implementation. See the PR for the final counts. Review ADR-072 before merging.
+
+## 2026-12-27 09:08 +08:00 — Codex @ Windows
+
+- Integrated main at `c6c8645` into PR #158. The old branch rejected `fit_isophotes(threads=4)` and Git reported six conflicts.
+- Combined the shared detector and weighted solver with the isophote factorization reuse and thread limit. Regenerated the work index and disclosure catalogue from both APIs.
+- Verified 248 focused tests with OpenMP and 196 tests against a separately loaded serial extension. Replayed 216 simulated and 64 observed velocity rings and six photometric profiles against saved results. All profile columns matched byte for byte.
+- Commands included `python setup.py build_ext --inplace --force`, a second build with `PYNBODYEXT_OPENMP=0`, `python scripts/refresh_disclosure.py` and the focused pytest suites. See PR #158 for the full regression and hosted checks.

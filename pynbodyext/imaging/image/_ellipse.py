@@ -11,6 +11,7 @@ from pynbody.array import SimArray
 
 from pynbodyext.imaging.registration import factor, fixed_unit
 from pynbodyext.util import deps
+from pynbodyext.util._integers import as_integer
 from pynbodyext.util.arrays import array_unit_source
 
 from .isophote_profile import IsophoteList
@@ -153,6 +154,9 @@ def fit(
     **options: Any,
 ) -> IsophoteList:
     native = native_fit("fit_isophotes")
+    options["threads"] = as_integer(options["threads"], "threads", 0)
+    if options["threads"] > 2**31 - 1:
+        raise ValueError("threads exceeds the native integer range.")
     for name, choices in (("method", ("auto", "classic", "simultaneous")), ("sampling", ("polar", "eccentric"))):
         if not isinstance(options[name], str) or options[name] not in choices:
             raise ValueError(f"{name} must be one of {choices}.")
