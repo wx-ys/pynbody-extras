@@ -27,6 +27,9 @@ and proof of chaos or trapping in a periodic orbit family.
   reload and combine components. Compare gradients, analytic profiles and direct forces.
 - [x] Offer a finite-density core as well as a central cusp. Check the two
   radial normalizations independently and test inner forces separately from the outer sample.
+- [x] Support the compact cubic spline and Plummer softening laws for direct sums
+  and cylindrical sampling. Preserve the kernel and its length convention on replay
+  and compare spatial potential differences to those stored at stellar positions.
 - [x] Integrate static and rigidly rotating fields on uniform output times. Record the
   timestep, energy, angular momentum, Jacobi integral and conservation errors.
 - [x] Check an adaptive eighth-order option on difficult pericentre passages. Preserve
@@ -40,6 +43,8 @@ and proof of chaos or trapping in a periodic orbit family.
 - [x] Distinguish a possible exchange in line rank from the reported drift. Keep
   both sets of lines for inspection and withhold family labels on a possible switch.
   Support a planar frequency plot when z is unresolved.
+- [x] Compare two maps in matched axes and tracer order. Preserve the raw frequency
+  changes and flag reciprocal exchanges between repeated measurements.
 - [x] Offer conservative box, tube and x1-related candidates separately from frequencies.
   Permit a measured bar angle relative to the fitted axes without rotating the field twice.
 - [x] Exercise calculator replay, portable storage and a local cosmological zoom-in.
@@ -67,17 +72,42 @@ disc plane and half isotropic. Also sample 32 directions at each of
 12 radii from 0.04 to 1 kpc. The table shows median and 95th percentile
 vector acceleration errors as a percentage of each direct force magnitude.
 
-| Selection | Spherical cusp, outer | Cylindrical, outer | Cylindrical, inner |
-| --- | --- | --- | --- |
-| A | 4.30 / 9.75 | 1.47 / 4.08 | 0.024 / 0.470 |
-| B | 5.16 / 17.25 | 0.39 / 1.70 | 0.011 / 0.120 |
+| Selection | Spherical cusp, outer | Spherical cusp, inner | Cylindrical, outer | Cylindrical, inner |
+| --- | --- | --- | --- | --- |
+| A | 4.30 / 9.75 | 227 / 1519 | 1.47 / 4.08 | 0.024 / 0.470 |
+| B | 5.16 / 17.25 | 196 / 1464 | 0.39 / 1.70 | 0.011 / 0.120 |
 
 The spherical fit used orders 8 and 4, the default scale and no particle
 softening. Also tested a cored basis, higher orders and separate component
 fits. Errors depended on scale and region. For the orbit tests use the
 direct-sampled cylindrical field with 73 radial and 85 height knots up to
 40 kpc, 32 azimuths and modes through 8. Its softening matches the reference.
-The comparison includes differences in smoothing conventions.
+The comparison includes differences in smoothing conventions. Small direct
+forces near the centre also magnify relative errors. Sampling the same grid
+with a tree opening angle of 0.2 gave inner P95 errors of 3.92% and 8.19%.
+Check the derivative even if the potential looks smooth.
+
+### Independent check with stellar potential values
+
+For each selection, exclude the orbit tracers and choose 2,560 other stars
+between 0.25 and 20 kpc. Estimate a single additive constant as the median
+model minus stored potential on 512 stars. On the other 2,048 stars, divide
+the absolute residuals by the P90 minus P10 span of their stored potentials.
+These percentages measure spatial variation. They are distinct from the
+acceleration errors above.
+
+| Selection | Direct Plummer | Cylindrical Plummer | Direct grouped cubic spline |
+| --- | --- | --- | --- |
+| A | 0.85 / 2.11 | 0.85 / 2.08 | 0.36 / 1.38 |
+| B | 0.13 / 3.34 | 0.13 / 3.34 | 0.085 / 0.21 |
+
+The last column uses softening classes from the snapshot parameters and
+support radii 2.8 times each class length. The stellar length is 0.295 kpc.
+This approximation ignores adaptive gas softening. Changing only the kernel
+at the original 0.25 kpc equivalent length gave P95 residuals of 2.07% and
+3.37%. Both kernel and length matter.
+
+### Orbit and frequency checks in the Plummer field
 
 Integrate 96 stellar tracers per group for 8,192 Myr. The two static samples
 start at 2 < R < 10 kpc and |z| < 1 kpc. A separate sample in B starts at
@@ -97,6 +127,18 @@ fields and the Jacobi integral under rotation. The counts require all
 three leading Cartesian lines to agree within 1%, requesting three terms
 per signal. Loosen both tolerances tenfold for the first test. For the
 second, subsample a single 1 Myr solution at 2 Myr.
+
+In the one cadence mismatch, the two leading y lines exchanged rank at
+266 and 408 km/s/kpc. Their fitted amplitudes differed by less than 0.05%.
+The raw fractional change of 34.8% is retained with a possible switch flag.
+Also compare three tracers per group over 32 Myr with a direct integration
+using the same fourth-order method and 0.125 Myr step. The largest position
+difference over these nine short checks was 10.7 pc.
+
+Varying the pattern speed by ±0.58 km/s/kpc at fixed initial conditions
+left 43 of 96 rotating orbits within 1% at both speeds. One nominal
+x1-related candidate dropped below the circulation cut at the lower
+speed, even though all three lines changed by less than 0.1%.
 
 Many orbits enter the softening scale. The cutout excludes external mass
 and rigid rotation omits evolution. These small selected samples test the

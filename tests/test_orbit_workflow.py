@@ -89,6 +89,51 @@ assert "matplotlib.pyplot" not in sys.modules
     subprocess.run([sys.executable, "-B", "-c", code], input=payload, text=True, check=True)
 
 
+@pytest.mark.parametrize("theta", [0, 0.3])
+def test_cylindrical_sampling_retains_gravity_kernel(theta, tmp_path):
+    from native_helpers import require_native
+
+    require_native()
+    from pynbodyext.properties import direct_field
+
+    sim = pynbody.new(star=1)
+    sim["pos"] = SimArray(np.zeros((1, 3)), "kpc")
+    sim["mass"] = SimArray([2e9], "Msol")
+    opts = {
+        "radii": [0, 0.4, 0.8, 2],
+        "heights": [-1, 0, 0.1, 1],
+        "softening": 0.8,
+        "theta": theta,
+        "mmax": 0,
+        "nphi": 1,
+        "threads": 1,
+    }
+    calc = CylindricalExpansion(**opts, kernel="spline")
+    assert calc.signature_key != CylindricalExpansion(**opts).signature_key
+    model = CalculatorBase.from_key(calc.signature_key)(sim)
+    path = tmp_path / "spline.npz"
+    model.save(path)
+    saved = PotentialModel.load(path)
+    assert saved.components[0]["kernel"] == "spline"
+    points = np.outer(opts["radii"], [1, 0, 0])
+    ref = direct_field(sim, softening=0.8, kernel="spline", threads=1)
+    np.testing.assert_allclose(saved.potential(points), ref(points)[0], rtol=1e-12)
+    with np.load(path, allow_pickle=False) as archive:
+        fields = dict(archive)
+    np.savez(path, **(fields | {"c0_kernel": "unknown"}))
+    with pytest.raises(ValueError, match="kernel"):
+        PotentialModel.load(path)
+
+
+def test_reject_unknown_sampling_kernel_before_gravity():
+    from pynbodyext.properties import direct_field
+
+    with pytest.raises(ValueError, match="kernel"):
+        CylindricalExpansion([0, 1, 2, 3], [-2, -1, 0, 1], 1, kernel="none")
+    with pytest.raises(ValueError, match="kernel"):
+        direct_field(snapshot(), softening=0.2, kernel="unknown")
+
+
 def test_cylindrical_configuration_errors():
     kw = {"radii": [0.0, 1.0, 2.0, 3.0], "heights": [-1.0, 0.0, 1.0, 2.0], "softening": 0.2}
     for bad in [

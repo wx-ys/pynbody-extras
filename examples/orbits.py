@@ -60,9 +60,10 @@ def run(output: Path, *, check_direct: bool = False) -> tuple[OrbitTrack, Freque
     # missing from either measurement also withholds the candidate label.
     refined = field.integrate(q, v, dt=0.5, steps=8192, stride=2, method="yoshida4")
     again = refined.frequency_map(n_terms=2, classify=True)
-    change = np.abs(np.asarray(result.omega) / np.asarray(again.omega) - 1).max(axis=1)
-    agree = change <= 0.01
-    family = np.where(agree & (result.family == again.family), result.family, "unclassified")
+    comparison = again.compare(result)
+    change = comparison["max_relative_change"]
+    agree = comparison["agree"]
+    family = comparison["family"]
     print(f"All three frequencies agree to 1% for {agree.sum()} of {len(r)} orbits at half the timestep")
     with (output / "lines.csv").open("w", newline="", encoding="utf-8") as stream:
         writer = csv.writer(stream)
@@ -77,6 +78,7 @@ def run(output: Path, *, check_direct: bool = False) -> tuple[OrbitTrack, Freque
                 "max_relative_error",
                 "max_relative_frequency_change",
                 "possible_line_switch",
+                "possible_switch_on_repeat",
                 "family_candidate",
             ]
         )
@@ -89,6 +91,7 @@ def run(output: Path, *, check_direct: bool = False) -> tuple[OrbitTrack, Freque
                     track.max_relative_error[i],
                     change[i],
                     result.possible_line_switch[i].any(),
+                    comparison["possible_line_switch"][i].any(),
                     family[i],
                 ]
             )

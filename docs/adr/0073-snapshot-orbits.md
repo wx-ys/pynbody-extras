@@ -28,6 +28,13 @@ with a possible linear slope only for order one. Differentiate the same interpol
 Reject an orbit outside this component's domain. Direct summation on independent
 points is the reference for the selected masses and chosen softening.
 
+Reuse both softening laws of the gravity solver. The cubic spline length
+is its full support radius h. The central potential of a unit mass is
+−2.8 G/h. A support radius of 2.8 times a Plummer length matches the
+central potential but leaves different forces elsewhere. Preserve the
+kernel with the coefficients. The sampling kernel and the interpolation
+of the sampled field are independent choices.
+
 Use a single inertial integration contract for static and rigidly rotating fields.
 Advance physical time during the drifts of the symmetric compositions.
 Compare the energy or Jacobi integral over the full run. A long tail of large

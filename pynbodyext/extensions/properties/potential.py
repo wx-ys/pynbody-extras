@@ -89,7 +89,9 @@ class CylindricalExpansion(PropertyBase[PotentialModel]):
         Increasing physical knots in kpc, at least four per axis. Start the
         radial grid at zero and span both sides of the midplane in height.
     softening : length
-        Positive Plummer softening in kpc.
+        Positive length in kpc. For the cubic spline use the full support radius.
+    kernel : {"plummer", "spline"}, default "plummer"
+        Particle softening law for gravity sampling.
     mmax : int, default 4
         Highest retained azimuthal order, at most 32.
     nphi : int, default 32
@@ -129,12 +131,14 @@ class CylindricalExpansion(PropertyBase[PotentialModel]):
     radii: Any
     heights: Any
     softening: Any
+    kernel: str = Param.static(default="plummer", kw_only=True)
     mmax: int = Param.static(default=4, kw_only=True)
     nphi: int = Param.static(default=32, kw_only=True)
     theta: float = Param.static(default=0.0, kw_only=True)
     threads: int = Param.static(default=0, kw_only=True)
 
     def __post_init__(self) -> None:
+        _cylindrical.check_kernel(self.kernel)
         r, z, *config = _cylindrical.settings(
             self.radii, self.heights, self.softening, self.mmax, self.nphi, self.theta, self.threads
         )
@@ -150,6 +154,7 @@ class CylindricalExpansion(PropertyBase[PotentialModel]):
             radii=self.radii,
             heights=self.heights,
             softening=self.softening,
+            kernel=self.kernel,
             mmax=self.mmax,
             nphi=self.nphi,
             theta=self.theta,

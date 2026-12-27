@@ -1,7 +1,7 @@
 {
   "id": "FEAT-0083",
   "type": "feature",
-  "status": "in-progress",
+  "status": "review",
   "title_en": "Smooth snapshot potentials, orbit integration and frequency maps",
   "title_zh": "快照平滑引力势、轨道积分与频率图",
   "owner": "Codex",
@@ -10,7 +10,7 @@
   "updated": "2026-12-27",
   "completed": null,
   "resolution": null,
-  "pr": null,
+  "pr": 164,
   "related": [],
   "locales": [
     "en",

@@ -175,6 +175,51 @@ def test_two_window_line_exchange_keeps_raw_drift_and_peaks():
     assert not unrelated.possible_line_switch.any()
 
 
+def test_repeat_comparison_retains_raw_change_and_distinguishes_line_rank():
+    t = np.arange(2049.0)
+    x, y = np.cos(0.113 * t), np.cos(0.1942 * t + 0.4)
+    first = frequency_map({"time": t, "position": np.column_stack((x + 0.8 * y, y, x))}, n_terms=3)
+    later = frequency_map({"time": t[::2], "position": np.column_stack((0.8 * x + y, y, x))[::2]}, n_terms=2)
+    later["lines"] = later.lines.in_units("Myr^-1")
+    later["sample_interval"] = later.sample_interval.in_units("Gyr")
+    result = first.compare(later)
+    assert result["possible_line_switch"].tolist() == [[True, False, False]]
+    assert result["agree"].tolist() == [False]
+    np.testing.assert_allclose(result["relative_change"], [[0.1942 / 0.113 - 1, 0, 0]], atol=1e-8)
+    assert result["max_relative_change"][0] == pytest.approx(0.1942 / 0.113 - 1)
+    assert first.compare(later, axes="yz")["agree"].all()
+    unrelated = frequency_map({"time": t, "position": np.column_stack((y, y, x))}, n_terms=2)
+    assert not first.compare(unrelated)["possible_line_switch"].any()
+
+
+def test_repeat_comparison_planar_missing_lines_and_incompatible_frames():
+    t = np.arange(1025.0)
+    q = np.stack([np.cos(0.1 * t), np.sin(0.1 * t), np.zeros_like(t)], axis=-1)
+    v = np.stack([-np.sin(0.1 * t), np.cos(0.1 * t), np.zeros_like(t)], axis=-1)
+    planar = frequency_map({"time": t, "position": q, "velocity": v}, classify=True)
+    full = planar.compare(planar)
+    assert np.isnan(full["max_relative_change"][0])
+    assert not full["agree"][0]
+    assert full["family"].tolist() == ["unclassified"]
+    pair = planar.compare(planar, axes="xy")
+    assert pair["agree"][0] and pair["family"].tolist() == ["tube"]
+    with pytest.raises(ValueError, match="axes"):
+        planar.compare(planar, axes="xx")
+    with pytest.raises(ValueError, match="tolerance"):
+        planar.compare(planar, tolerance=-0.1)
+    with pytest.raises(ValueError, match="orbit"):
+        planar.compare(frequency_map({"time": t, "position": np.stack([q, q], axis=1)}))
+    rotated = frequency_map({"time": t, "position": q, "pattern_speed": 15})
+    turn = frequency_map({"time": t, "position": q, "pattern_speed": 15}, bar_angle="360 deg")
+    assert rotated.compare(turn, axes="xy")["agree"].all()
+    with pytest.raises(ValueError, match="frame"):
+        rotated.compare(frequency_map({"time": t, "position": q, "pattern_speed": 15}, bar_angle=0.001))
+    with pytest.raises(ValueError, match="frame"):
+        planar.compare(rotated)
+    with pytest.raises(ValueError, match="frame"):
+        rotated.compare(frequency_map({"time": t, "position": q, "pattern_speed": 13}))
+
+
 def test_planar_frequency_plot_does_not_require_vertical_motion():
     from matplotlib.figure import Figure
 

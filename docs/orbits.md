@@ -44,7 +44,7 @@ available cosmological factors and leave source arrays unchanged.
 | --- | --- |
 | `fit_potential` | Global spherical expansion with real angular modes, including non-axisymmetric structure. The default `basis="hernquist"` has a central cusp. Try `basis="plummer"` for a finite-density core. |
 | `fit_cylindrical_potential` | Sample a softened potential on rings, retain azimuthal modes and interpolate them with bicubic splines. Useful for a thin disc or for the full mass in a bounded region. |
-| `direct_field` | Direct sum for small sets of independent test points or short integrations. Accepts a common or per-source Plummer length. Cost grows with the product of source and target counts. |
+| `direct_field` | Direct sum for small sets of independent test points or short integrations. Accepts a common or per-source softening length. Cost grows with the product of source and target counts. |
 
 `field.evaluate(q)` accepts (..., 3) and returns specific potential in (km/s)²
 and acceleration in (km/s)²/kpc. Use `field.potential(q)` or `field.acceleration(q)`
@@ -94,6 +94,31 @@ derivative errors. Increase `nphi` at fixed `mmax` to check angular aliasing,
 refine both knot arrays and check the boundaries. The grid includes R=0,
 spans both signs of z and requires at least four increasing knots on each axis.
 Angles are uniform and `nphi > 2*mmax`. No extrapolation is performed.
+
+### Match the softening law
+
+Use the same `kernel` and `softening` in `direct_field` and
+`fit_cylindrical_potential`. Both use `kernel="plummer"` by default.
+For `kernel="spline"`, give the **full support radius** h. The cubic
+spline becomes Newtonian at h and gives −2.8 GM/h at the centre.
+If a snapshot reports a Plummer-equivalent length ε defined by the
+central potential, use `softening=2.8 * eps`. Check the convention
+before converting. The two laws still differ in their force profiles.
+
+For example, if ε is 0.3 kpc for every source, use the following settings.
+
+```python
+law = dict(kernel="spline", softening=2.8 * 0.3)
+compact = p.fit_cylindrical_potential(sim, **(grid | law))
+direct = p.direct_field(sim, **law)
+```
+
+The cylindrical fit uses a common length for each component. For multiple
+lengths, fit disjoint source groups and add their fields. Each saved grid
+must specify the sampling law. The bicubic interpolant and the spherical
+`basis="plummer"` are independent of this choice.
+
+### Check against direct gravity
 
 Compare the same mass and physical frame at independent points. Include the
 expected pericentres and off-plane excursions. For instance, probe a short
@@ -173,8 +198,9 @@ samples and more than three samples per requested line in each half. Use many
 more for close frequencies. Check both the output cadence and total duration.
 Aliasing above Nyquist cannot be diagnosed from the stored samples alone.
 
-- `fm.omega` contains the strongest resolved Cartesian lines, shape (N, 3).
-  They can be harmonics or combinations. `fm.ratios` uses Ωx/Ωz and Ωy/Ωz.
+- `fm.omega` contains the first resolved line extracted for each axis, shape
+  (N, 3). Near a tie, the joint fit can give a later line a larger amplitude.
+  Lines can be harmonics or combinations. `fm.ratios` uses Ωx/Ωz and Ωy/Ωz.
   For planar orbits use `fm.plot(plane="xy")`. Colour shows log₁₀ of the
   fractional drift with a numerical floor. Missing frequencies remain NaN.
 - `fm.diffusion_by_axis` compares two disjoint halves, dropping the middle
@@ -198,7 +224,7 @@ Use `fm = track.frequency_map(cylindrical=True, n_terms=3)` and
 `fm.cylindrical_ratios` need only positions and times. Classification also
 includes these measurements. The colour still represents Cartesian drift.
 
-ΩR is the strongest resolved oscillation in cylindrical radius. Nearly
+ΩR is the first resolved line extracted from cylindrical radius. Nearly
 constant radius gives missing ratios. Ωφ is the signed line of x + i y
 in the selected axes. For a rigidly rotating field the automatic frame
 already follows the pattern. Subtracting the pattern speed again would
@@ -216,13 +242,20 @@ without changing the output cadence.
 ```python
 tighter = field.integrate(stars, dt=1, steps=4096, method="dop853", rtol=1e-10, atol=1e-12)
 repeat = tighter.frequency_map(n_terms=3)
-change = np.abs(np.asarray(fm.omega) / np.asarray(repeat.omega) - 1)
-agree = (change <= 0.01).all(axis=1)
+comparison = repeat.compare(fm, tolerance=0.01)
+agree = comparison["agree"]
 print(agree.sum(), len(agree))
+print(comparison["possible_line_switch"].any(axis=1))
 ```
 
-This example requires all three axes to agree to 1%. For a planar sample,
-compare only the two measured axes. A missing line cannot pass the comparison.
+Here `repeat` is the reference for each fractional change. All three axes
+must agree to 1%. Use `axes="xy"` for a planar sample. A missing line
+cannot pass. Check tracer identities and order before calling `compare`.
+The method checks the orbit count and frame. Its `possible_line_switch`
+flags reciprocal matches between the two full spectra, using the wider
+frequency bin. The raw changes are preserved. If both maps include families,
+`comparison["family"]` withholds inconsistent or ambiguous candidates.
+
 To test output sampling, analyse every second point of the **same** trajectory.
 To test the potential, refit with a different radial scale, order, knot spacing
 or number of azimuths and rerun the same tracers. Small invariant errors alone

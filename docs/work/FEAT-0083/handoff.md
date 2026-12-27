@@ -42,3 +42,13 @@
 - Evidence: 95 orbit tests and 11 guide tests passed, including independent multipole normalization by integrating field energy. In the source-only 3.14 environment, 77 orbit tests passed and 18 native-only tests skipped. The same saved fields reproduced accelerations within 5.1e-11 (km/s)²/kpc and positions within 7.2e-15 kpc on a 128-step replay.
 - Commands: uv run --no-sync python -m pytest -q tests/test_orbit_*.py tests/test_smooth_potential.py tests/test_package_guides.py. Checked lock, metadata, lint, both type checks, documentation pairs and generated catalogue. The standalone gravity tests passed.
 - Next: complete the full suite, check sensitivity to spatial sampling and request human review of ADR-073 and the native evaluator.
+
+## 2026-12-27 12:19 +08:00 — Codex @ Windows
+
+- State: review
+- Done: opened #164 for #162. Verified the initial branch on the four supported Python versions in PR checks and ran the local full suite. Added a selectable gravity sampling kernel and a full-spectrum comparison across repeated measurements.
+- Evidence: the initial full run passed 8,277 tests with 11 skips. All five automatic PR jobs passed on 6ccb233. Sampling 2,048 additional stellar potentials after a separate zero-point fit showed large changes in the central residuals when the assumed softening was varied. A cadence comparison exchanged two lines of nearly equal amplitude.
+- Failing tests: the direct and cylindrical calls rejected kernel. Two maps could not be compared. A comparison of orientations separated by 360 degrees initially rejected the rounded angle conversion.
+- Verification: 101 orbit and 11 guide cases passed. The source-only 3.14 run passed 80 and skipped the 21 native-only cases. The same full-window comparison also recovered the cadence exchange in the local rotating sample.
+- Next: check the final installations and suites, repeat the angular sampling and grouped softening tests and retain human review for ADR-073.
+- Env: Windows, managed 3.11.15 and 3.14.7 environments. No particle data or fitted models in version control.

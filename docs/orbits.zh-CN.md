@@ -41,7 +41,7 @@ points = fm.plot()
 | --- | --- |
 | `fit_potential` | 实球谐全局展开，支持非轴对称结构。默认 `basis="hernquist"` 有中心尖点。中心密度有限时可尝试 `basis="plummer"`。 |
 | `fit_cylindrical_potential` | 在柱面环上采样软化势，保留方位谐波并用双三次样条插值。适合薄盘，也可用于有界区域内的全部质量。 |
-| `direct_field` | 对少量独立测点或短时积分直接求和。Plummer 软化长度可以共用，也可以逐源指定。计算开销与源和测点数量的乘积成正比。 |
+| `direct_field` | 对少量独立测点或短时积分直接求和。软化长度可以共用，也可以逐源指定。计算开销与源和测点数量的乘积成正比。 |
 
 `field.evaluate(q)` 接受形状为 (..., 3) 的坐标，返回比势能 (km/s)² 和
 加速度 (km/s)²/kpc。单独求值可用 `field.potential(q)` 或 `field.acceleration(q)`。
@@ -84,6 +84,28 @@ combined = halo + disc
 固定 `mmax`，增大 `nphi` 检查方位混叠，加密两条节点数组并核对边界。
 网格必须包括 R=0、跨过 z=0，每个方向至少四个严格递增的节点。按方位角
 均匀采样，满足 `nphi > 2*mmax`。网格外不做外推。
+
+### 匹配软化核
+
+`direct_field` 与 `fit_cylindrical_potential` 应采用相同的 `kernel` 和
+`softening`。两者默认均为 `kernel="plummer"`。选择 `kernel="spline"` 时，
+请传入**完整支撑半径** h。三次样条软化核在 h 处恢复牛顿引力，中心势为
+−2.8 GM/h。如果快照按中心势定义等效的 Plummer 长度 ε，可传入
+`softening=2.8 * eps`。请先核实长度约定。匹配中心势后，两种核的力剖面仍有差别。
+
+例如，所有引力源的 ε 都为 0.3 kpc 时，可以这样设置。
+
+```python
+law = dict(kernel="spline", softening=2.8 * 0.3)
+compact = p.fit_cylindrical_potential(sim, **(grid | law))
+direct = p.direct_field(sim, **law)
+```
+
+柱坐标拟合的每个分量共用一个软化长度。若有多个长度，按长度划分互不重叠的
+引力源组，分别拟合后将势相加。每份已保存的网格必须包含采样时采用的核。双三次插值与球坐标
+基底 `basis="plummer"` 均独立于此选择。
+
+### 与直接引力核对
 
 用相同的质量和物理参考系，在独立测点对比。覆盖预期近心点和离盘面较远的
 位置。可以先检查一条径向线，再构建更广的验证集。
@@ -153,8 +175,9 @@ q 的形状为 (T, 3) 或 (T, N, 3)。分类时加上 `velocity`，旋转势分�
 必须大于所求谱线数的三倍。要区分邻近频率，应保留更多样本。输出间隔和
 总时长都需检查。只凭已有样本无法诊断高于奈奎斯特频率的混叠。
 
-- `fm.omega` 给出各笛卡尔轴上最强的可解析谱线，形状为 (N, 3)，其中可能
-  包含谐波或组合频率。`fm.ratios` 使用 Ωx/Ωz 和 Ωy/Ωz。平面轨道可用
+- `fm.omega` 给出各笛卡尔轴上最先提取的可解析谱线，形状为 (N, 3)。两个峰强度
+  相近时，联合拟合后提取顺序靠后的谱线可能有更大振幅。谱线可能包含谐波
+  或组合频率。`fm.ratios` 使用 Ωx/Ωz 和 Ωy/Ωz。平面轨道可用
   `fm.plot(plane="xy")`。颜色表示相对漂移的常用对数，设有数值下限。
   无法解析的频率保留为 NaN。
 - `fm.diffusion_by_axis` 比较互不重叠的前后两段，样本数为奇数时舍去中点。
@@ -175,7 +198,7 @@ q 的形状为 (T, 3) 或 (T, N, 3)。分类时加上 `velocity`，旋转势分�
 `fm.cylindrical_ratios` 仅需位置和时间，启用分类也会得到这些测量。
 图中颜色仍表示笛卡尔频率的漂移。
 
-ΩR 是柱半径的最强可解析振荡。半径近乎不变时，两个比值都记为缺失。
+ΩR 是从柱半径最先提取的可解析谱线。半径近乎不变时，两个比值都记为缺失。
 Ωφ 是所选坐标轴中 x + i y 的有符号谱线。刚性旋转势的默认分析系
 已经随模式旋转，再减去模式速度会重复扣除。此时 Ωφ/ΩR 接近 +0.5
 可用于检查顺行的二比一运动。仍需核对具体谱线和轨道形状，复信号的主峰
@@ -189,13 +212,20 @@ q 的形状为 (T, 3) 或 (T, N, 3)。分类时加上 `velocity`，旋转势分�
 ```python
 tighter = field.integrate(stars, dt=1, steps=4096, method="dop853", rtol=1e-10, atol=1e-12)
 repeat = tighter.frequency_map(n_terms=3)
-change = np.abs(np.asarray(fm.omega) / np.asarray(repeat.omega) - 1)
-agree = (change <= 0.01).all(axis=1)
+comparison = repeat.compare(fm, tolerance=0.01)
+agree = comparison["agree"]
 print(agree.sum(), len(agree))
+print(comparison["possible_line_switch"].any(axis=1))
 ```
 
-这里要求三个轴的主频都在 1% 内一致。平面样本可只比较有测量值的两个轴。
-任何参与比较的谱线一旦缺失，该条轨道就无法通过。检查输出采样时，对**同一条**
+这里以 `repeat` 为相对变化的基准，要求三个轴的主频都在 1% 内一致。
+平面样本可指定 `axes="xy"`。参与比较的谱线缺失时，该条轨道无法通过。
+调用 `compare` 前请核对示踪粒子的身份与顺序。该方法检查轨道数量和参考系，
+并按两次测量中较宽的频率格，标记两个全时段频谱中相互匹配的主次峰。
+`possible_line_switch` 标记可能的换峰，保留原始频率变化。两张图均已分类时，
+`comparison["family"]` 会暂缓给出不一致或存在歧义的候选标签。
+
+检查输出采样时，对**同一条**
 轨道隔点取样再分析。检查势模型时，分别改变径向尺度、展开阶数、网格间距或
 每圈的方位采样数，再对相同的示踪粒子积分。守恒量误差小仍可能对力场模型敏感。
 这些检查衡量多次计算间的差异，分段漂移则衡量单次计算内的变化。

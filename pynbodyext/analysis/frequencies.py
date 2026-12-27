@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 from functools import lru_cache
 from itertools import product
-from math import gcd
+from math import gcd, isclose, remainder, tau
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -125,6 +125,69 @@ class FrequencyMap(Measurement):
         omega_phi: SimArray
         cylindrical_ratios: np.ndarray
 
+    def compare(self, other: "FrequencyMap", *, axes: str = "xyz", tolerance: float = 0.01) -> dict[str, np.ndarray]:
+        """Compare full-window lines to a repeated measurement in the same frame.
+
+        Parameters
+        ----------
+        other : FrequencyMap
+            Repeat with the same tracer order and coordinate axes. Particle
+            identities are the caller's responsibility. Sampling can differ.
+        axes : str, default "xyz"
+            Distinct Cartesian axes to require. Use "xy" for planar orbits.
+        tolerance : float, default 0.01
+            Maximum allowed fractional change on every requested axis.
+
+        Returns
+        -------
+        dict
+            relative_change and possible_line_switch cover all three axes.
+            max_relative_change and agree use the requested axes. Missing
+            lines on these axes give NaN and False. If both maps have family
+            labels, family retains only matching labels with agreeing lines
+            and no suspected exchange on the selected axes.
+
+        Notes
+        -----
+        The denominator is the leading frequency in this map. A reciprocal
+        exchange uses the wider of the two bin widths and requires at least
+        two extracted lines in both measurements. It leaves the raw change
+        and numerical agreement test untouched.
+        """
+        if not isinstance(other, FrequencyMap):
+            raise TypeError("Compare with another FrequencyMap.")
+        if not isinstance(axes, str) or not axes or set(axes) - set("xyz") or len(set(axes)) != len(axes):
+            raise ValueError("Use distinct Cartesian axes from xyz.")
+        limit = scalar_in_units(tolerance, None, "tolerance")
+        if limit < 0:
+            raise ValueError("tolerance must be nonnegative.")
+        if not _same_frame(self, other):
+            raise ValueError("Compare maps measured in the same reference frame.")
+        first, last = (np.asarray(m.lines.in_units(FREQUENCY)) for m in (self, other))
+        if first.shape[0] != last.shape[0]:
+            raise ValueError("Compare the same orbits in the same order.")
+        width = max(
+            2
+            * np.pi
+            / (m.sample_count * abs(scalar_in_units(m.sample_interval, TIME, "sample_interval")) * KPC_PER_MYR)
+            for m in (self, other)
+        )
+        switched = _line_switch(first, last, width)
+        change = np.abs(last[..., 0] / first[..., 0] - 1)
+        selected = ["xyz".index(axis) for axis in axes]
+        maximum = change[:, selected].max(axis=1)
+        agree = maximum <= limit
+        result = {
+            "relative_change": change,
+            "max_relative_change": maximum,
+            "agree": agree,
+            "possible_line_switch": switched,
+        }
+        if "family" in self and "family" in other:
+            keep = agree & ~switched[:, selected].any(axis=1) & (self.family == other.family)
+            result["family"] = np.where(keep, self.family, "unclassified")
+        return result
+
     def plot(self, ax: Any = None, *, plane: str = "ratios", **options: Any) -> Any:
         """Plot a frequency map, colouring by log10 Cartesian drift unless c or color is supplied.
 
@@ -159,6 +222,29 @@ class FrequencyMap(Measurement):
             options.setdefault("plotnonfinite", True)
         ax.set(xlabel=labels[0], ylabel=labels[1])
         return ax.scatter(x, y, **options)
+
+
+def _same_frame(left: FrequencyMap, right: FrequencyMap) -> bool:
+    if left.frame != right.frame:
+        return False
+    if left.frame == "inertial":
+        return True
+    speeds = [scalar_in_units(m.pattern_speed, FREQUENCY, "pattern_speed") for m in (left, right)]
+    angles = [
+        scalar_in_units(m.phase, "rad", "phase") + scalar_in_units(m.bar_angle, "rad", "bar_angle")
+        for m in (left, right)
+    ]
+    # Conversion from degrees can round a full turn by a few nanoradians.
+    return isclose(speeds[0], speeds[1], rel_tol=1e-12) and abs(remainder(angles[1] - angles[0], tau)) <= 1e-8
+
+
+def _line_switch(left: np.ndarray, right: np.ndarray, width: float) -> np.ndarray:
+    """Require both leading peaks to recur in the other set of secondary lines."""
+    return (
+        (np.abs(left[..., 0] - right[..., 0]) > width)
+        & np.any(np.abs(left[..., 1:] - right[..., :1]) <= width, axis=-1)
+        & np.any(np.abs(right[..., 1:] - left[..., :1]) <= width, axis=-1)
+    )
 
 
 @lru_cache(maxsize=12)
@@ -242,12 +328,7 @@ def _cartesian(x: np.ndarray, dt: float, count: int, order: int, minimum: float)
     omega, first, last = peaks[..., 0]
     by_axis = np.abs(last - first) / first
     by_axis[~np.isfinite(omega)] = np.nan
-    width = factor / half
-    switched = (
-        (np.abs(first - last) > width)
-        & np.any(np.abs(peaks[1, ..., 1:] - last[..., None]) <= width, axis=-1)
-        & np.any(np.abs(peaks[2, ..., 1:] - first[..., None]) <= width, axis=-1)
-    )
+    switched = _line_switch(peaks[1], peaks[2], factor / half)
     return {
         "omega": SimArray(omega, FREQUENCY),
         "omega_first": SimArray(first, FREQUENCY),

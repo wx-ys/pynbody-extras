@@ -61,12 +61,16 @@ def _compile(c: dict[str, Any], gravity: float, backend: str) -> Field:
             raise ValueError("Expected (nmax+1, (lmax+1)^2) coefficients.")
         _scf.orders(a.shape[0] - 1, int(np.sqrt(a.shape[1])) - 1, c["symmetry"], c["basis"])
         return _scf.scf_field(a, _positive(c["scale_radius"], "scale_radius"), gravity, backend, c["basis"])
-    if c["kind"] == "cylindrical" and set(c) == common | {"radii", "heights", "nphi", "softening", "theta"}:
+    grid = common | {"radii", "heights", "nphi", "softening", "theta"}
+    if c["kind"] == "cylindrical" and grid <= c.keys():
         r = physical(c["radii"], "kpc", "radii")
         z = physical(c["heights"], "kpc", "heights")
         if r.ndim != 1 or z.ndim != 1 or a.ndim != 3 or a.shape[:2] != (len(r), len(z)) or a.shape[2] % 2 != 1:
             raise ValueError("Expected (nr, nz, 2*mmax+1) cylindrical coefficients.")
         _cylindrical.check_grid(r, z, a.shape[-1] // 2, c["nphi"], _positive(c["softening"], "softening"))
+        if set(c) != grid | {"kernel"}:
+            raise ValueError("Expected a cylindrical sampling kernel and no extra component fields.")
+        _cylindrical.check_kernel(c["kernel"])
         if not 0 <= scalar_in_units(c["theta"], None, "theta") < np.inf or np.any(a[0, :, 1:] != 0):
             raise ValueError("Invalid cylindrical sampling metadata or axial coefficients.")
         return _cylindrical.cylindrical_field(r.copy(), z.copy(), a, backend)
@@ -285,18 +289,20 @@ def fit_potential(
     return PotentialModel(gravity=GRAVITY, components=(component,))
 
 
-def _plummer(xyz: np.ndarray, mass: np.ndarray, softening: float | np.ndarray) -> Any:
+def _particle_solver(xyz: np.ndarray, mass: np.ndarray, softening: float | np.ndarray, kernel: str) -> Any:
+    _cylindrical.check_kernel(kernel)
     from pynbodyext.gravity import GRAVITY_NATIVE_AVAILABLE
 
     if not GRAVITY_NATIVE_AVAILABLE:
         raise ImportError("Sampling particle potentials requires the native gravity solver.")
     from pynbodyext.gravity import Gravity, KernelKind
 
-    return Gravity(xyz, mass, softening=softening, kernel=KernelKind.Plummer)
+    kind = KernelKind.Plummer if kernel == "plummer" else KernelKind.Spline
+    return Gravity(xyz, mass, softening=softening, kernel=kind)
 
 
 def direct_field(
-    positions: Any, masses: Any = None, *, softening: Any, threads: int = 0
+    positions: Any, masses: Any = None, *, softening: Any, kernel: str = "plummer", threads: int = 0
 ) -> Callable[[Any], tuple[SimArray, SimArray]]:
     """Build a physical reference field by summing softened sources directly.
 
@@ -307,7 +313,10 @@ def direct_field(
     masses : array-like, optional
         Nonnegative masses (N,) in Msol. Omit for a snapshot.
     softening : length or array-like
-        Positive Plummer length in kpc, shared or one per source.
+        Positive length in kpc, shared or one per source. For the cubic
+        spline this is the full support radius.
+    kernel : {"plummer", "spline"}, default "plummer"
+        Softening law. The spline has a Newtonian exterior.
     threads : int, default 0
         Number of workers. Zero uses available workers.
 
@@ -343,8 +352,8 @@ def direct_field(
     else:
         eps = physical(softening, "kpc", "softening", context)
         if eps.shape != mass.shape or (eps <= 0).any():
-            raise ValueError("Supply one positive Plummer length per source.")
-    solver = _plummer(xyz, mass, eps)
+            raise ValueError("Supply one positive softening length per source.")
+    solver = _particle_solver(xyz, mass, eps, kernel)
 
     def evaluate(points: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         phi = solver.direct_potentials(points, threads=threads)
@@ -361,6 +370,7 @@ def fit_cylindrical_potential(
     radii: Any,
     heights: Any,
     softening: Any,
+    kernel: str = "plummer",
     mmax: int = 4,
     nphi: int = 32,
     theta: float = 0.0,
@@ -380,7 +390,10 @@ def fit_cylindrical_potential(
     heights : array-like
         Increasing kpc knots spanning both sides of zero, at least four.
     softening : length
-        Positive Plummer length in kpc for the gravity samples.
+        Common positive length in kpc for the gravity samples. For the cubic
+        spline this is the full support radius.
+    kernel : {"plummer", "spline"}, default "plummer"
+        Softening law for the particles, independent of grid interpolation.
     mmax : int, default 4
         Highest retained azimuthal order, from 0 through 32.
     nphi : int, default 32
@@ -418,7 +431,7 @@ def fit_cylindrical_potential(
     r, z, eps, mmax, nphi, theta, threads = _cylindrical.settings(
         radii, heights, softening, mmax, nphi, theta, threads, context
     )
-    solver = _plummer(xyz, mass, eps)
+    solver = _particle_solver(xyz, mass, eps, kernel)
     grid = _cylindrical.grid_points(r, z, nphi)
     if theta:
         samples = solver.tree_potentials(grid, theta=theta, threads=threads)
@@ -432,6 +445,7 @@ def fit_cylindrical_potential(
         "radii": r,
         "heights": z,
         "softening": eps,
+        "kernel": kernel,
         "nphi": nphi,
         "theta": theta,
         "coefficients": table,

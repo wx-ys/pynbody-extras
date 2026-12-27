@@ -251,6 +251,48 @@ def test_empty_cylindrical_archive_is_rejected_before_axis_access(tmp_path):
         PotentialModel.load(path)
 
 
+def test_missing_sampling_kernel_cannot_silently_change_softening_law(tmp_path):
+    path = tmp_path / "ambiguous.npz"
+    np.savez(
+        path,
+        version=1,
+        gravity=G,
+        count=1,
+        c0_kind="cylindrical",
+        c0_mass=1.0,
+        c0_count=1,
+        c0_coefficients=np.ones((4, 4, 1)),
+        c0_radii=np.arange(4.0),
+        c0_heights=np.arange(-2.0, 2.0),
+        c0_nphi=4,
+        c0_softening=1.0,
+        c0_theta=0.0,
+    )
+    with pytest.raises(ValueError, match="kernel"):
+        PotentialModel.load(path)
+
+
+def test_direct_cubic_spline_uses_full_support_radius_and_newtonian_exterior():
+    from native_helpers import require_native
+
+    require_native()
+    from pynbodyext.properties import direct_field
+
+    mass = 5e8
+    support = 0.7
+    source = [[0, 0, 0]]
+    spline = direct_field(source, [mass], softening="700 pc", kernel="spline", threads=1)
+    q = np.outer([0, 0.25, 0.5, 0.8, 1, 2], [support, 0, 0])
+    phi, force = spline(q)
+    np.testing.assert_allclose(phi[[0, 4, 5]], -G * mass / support * np.array([2.8, 1, 0.5]))
+    np.testing.assert_allclose(force[[0, 4, 5], 0], -G * mass / support**2 * np.array([0, 1, 0.25]))
+    shift = np.array([1e-6, 0, 0])
+    gradient = (np.asarray(spline(q + shift)[0]) - np.asarray(spline(q - shift)[0])) / (2 * shift[0])
+    np.testing.assert_allclose(-gradient, force[:, 0], rtol=1e-8, atol=1e-6)
+    both = direct_field(source * 2, [mass, mass], softening=[support, 2 * support], kernel="spline", threads=1)
+    np.testing.assert_allclose(both(q[0])[0], -2.8 * G * mass * 1.5 / support)
+
+
 def test_direct_field_one_source_units_independence_and_orbit():
     from native_helpers import require_native
 
