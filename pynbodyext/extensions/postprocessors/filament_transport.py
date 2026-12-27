@@ -127,7 +127,7 @@ def _block_rates(block: _Section, radii: np.ndarray, origin: np.ndarray, keep_sa
     radius = radii[-1]
     arrays = {name: np.asarray(field) for name, field in samples.items()}
     disk_area = np.full((n, bins * angles), np.pi * radius**2 / (bins * angles))
-    folded = _folded(np.asarray(frame["curvature"]), radius)
+    folded = _folded(frame, radius)
     jacobian = 1.0 - radius * np.sum(np.asarray(frame["curvature_vector"])[:, None, :] * radial, axis=-1)
     side_area = (
         (2 * np.pi * radius / angles) * np.asarray(frame["ds"])[:, None] * np.where(folded[:, None], 1.0, jacobian)
@@ -233,8 +233,9 @@ def filament_transport(
     Notes
     -----
     Disk area is pi R². A strip uses R (1 - R curvature_vector dot
-    radial) ds dtheta, positive outward. Omit folded strips (R kappa
-    at least one within a square-root machine precision margin).
+    radial) ds dtheta, positive outward. Omit folded strips when R kappa
+    reaches one within the estimated coordinate roundoff and a square-root
+    machine precision margin.
     Integrate density times (v - surface_velocity) dot
     normal. Transported momentum uses v, and spin uses its moment about
     the station tangent. Inflow is negative. Disk rates at successive

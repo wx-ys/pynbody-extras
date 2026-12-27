@@ -443,3 +443,45 @@ def test_unavailable_coarse_stencil_retains_supported_fine_ridge_with_boundary_f
     assert len(g["vertices"]) == len(x)
     assert g["boundary"].all()
     np.testing.assert_allclose(g["vertices"][:, 1], 4.5)
+
+
+@pytest.mark.parametrize("spacing", [None, 0.013])
+def test_fine_circle_far_from_origin_retains_only_resolvable_inner_strips(spacing):
+    graph = _cycle(1024, 4.0, 50000.0)
+    density = SimArray(1.0, "Msol kpc^-3")
+    velocity = SimArray([1.0, 0.0, 2.0], "km s^-1")
+    q = filament_transport(graph, velocity, density, 4.0, spacing=spacing, reverse=True, radial_bins=1, azimuths=4)
+    assert q["folded"].all()
+    assert (q["side"]["owned_area"] == 0).all()
+    assert np.isnan(q["side"]["mass"]["net"]).all()
+    p = filament_profile(graph, [0.0, 3.99999, 4.0], density=density, spacing=spacing, azimuths=4)
+    np.testing.assert_allclose(p["branch_coverage"], [1.0, 1.0, 0.0])
+    assert p["folded"][:, 2].all() and not p["folded"][:, :2].any()
+    error = p["frame"]["curvature_roundoff"]
+    assert error.units == "kpc^-1"
+    assert np.all(np.abs(np.asarray(p["frame"]["curvature"]) - 0.25) <= error)
+    order = -np.arange(len(error))
+    np.testing.assert_array_equal(q["frame"]["curvature_roundoff"], error[order])
+
+
+def test_periodic_loop_moments_use_the_image_of_each_station_on_reversal():
+    t = np.arange(40) / 40
+    points = np.column_stack((10 * t, 0.25 * np.sin(2 * np.pi * t), 0.35 * np.cos(4 * np.pi * t))) + [0.7, 2, 3]
+    box = np.array([10.0, 12.0, 14.0])
+    links = np.column_stack((np.arange(40), np.roll(np.arange(40), -1)))
+    graph = filament_graph(points % box, links, boxsize=box)
+    v = SimArray([8.0, -3.0, 2.0], "km s^-1")
+    density = SimArray(1.3, "Msol kpc^-3")
+    options = {"azimuths": 9, "radial_bins": 2, "spacing": 0.18, "smoothing": 0.35}
+    f = filament_transport(graph, v, density, 0.47, **options)
+    r = filament_transport(graph, v, density, 0.47, reverse=True, **options)
+    order = -np.arange(len(f["frame"]["s"]))
+    shift = np.asarray(r["frame"]["position"])[order] - np.asarray(f["frame"]["position"])
+    np.testing.assert_array_equal(shift[0], 0.0)
+    np.testing.assert_allclose(shift[1:], np.broadcast_to([-10, 0, 0], shift[1:].shape))
+    for face, sign in (("disk", -1), ("side", 1)):
+        correction = np.cross(shift, np.asarray(f[face]["momentum"]["net"]))
+        expected = sign * (np.asarray(f[face]["angular_momentum"]["net"]) + correction)
+        np.testing.assert_allclose(
+            r[face]["angular_momentum"]["net"][order], expected, atol=1e-13 * abs(expected).max()
+        )

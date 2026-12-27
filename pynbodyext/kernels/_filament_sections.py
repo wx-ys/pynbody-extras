@@ -45,11 +45,12 @@ def _sections(
     return pos, radial, owner
 
 
-def _folded(curvature: np.ndarray, radius: Any) -> np.ndarray:
-    """Exclude singular lateral charts, including numerically marginal radii."""
-    # Norms of two differenced secants lose precision as sampling gets finer.
-    # Protect the same narrow band around R*kappa == 1 in both consumers.
-    return curvature * radius >= 1.0 - np.sqrt(np.finfo(float).eps)
+def _folded(frame: _Graph, radius: Any) -> np.ndarray:
+    """Use the same estimated curvature margin for side rates and branch profiles."""
+    upper = np.asarray(frame["curvature"]) + np.asarray(frame["curvature_roundoff"])
+    if np.ndim(radius):
+        upper = upper[:, None]
+    return upper * radius >= 1.0 - np.sqrt(np.finfo(float).eps)
 
 
 def _components(velocity: np.ndarray, tangent: np.ndarray, radial: np.ndarray) -> dict[str, np.ndarray]:

@@ -69,7 +69,10 @@ flux sums. Vary noise, sampling, grid scale, tracer and field coverage.
 
 - Protect local geometry against loss of precision from a large origin or
   cumulative arc length. At the curvature limit, exclude the singular strip
-  consistently from transport and branch-wide profile support.
+  consistently from transport and branch-wide profile support. Cover
+  closely spaced vertices far from the coordinate origin, retain
+  resolved smaller apertures and expose the roundoff estimate. Check
+  angular momentum under the image change on a winding loop.
 - Resolve oblique tubes in both directions. Reject spurious tracks whose
   apparent negative normal curvature can be explained by leading
   discretization error. Retain resolved weak and saddle-like profiles.

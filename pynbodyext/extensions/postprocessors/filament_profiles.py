@@ -174,8 +174,8 @@ def filament_profile(
     Width is twice the first downward crossing of half the contrast above
     background, requiring continuous coverage through the crossing.
     A transverse velocity basis is undefined at zero radius. The folded
-    flag marks radius times curvature at least one, allowing a margin of
-    the square root of machine precision below the singular limit.
+    flag includes radius times curvature reaching one within the estimated
+    coordinate roundoff and a square-root machine precision margin.
 
     Examples
     --------
@@ -203,12 +203,7 @@ def filament_profile(
     sources = {"density": density, "velocity": velocity, **custom}
     sections = _section_blocks(skeleton, frame, r, azimuths, overlap, sources, keys)
     out = _join_blocks([_block_profile(section, keep_samples) for section in sections])
-    out.update(
-        frame=frame,
-        radii=SimArray(r.copy(), "kpc"),
-        overlap=overlap,
-        folded=_folded(np.asarray(frame["curvature"])[:, None], r),
-    )
+    out.update(frame=frame, radii=SimArray(r.copy(), "kpc"), overlap=overlap, folded=_folded(frame, r))
     profile, coverage = out["profile"], out["coverage"]
     if density is not None:
         out["background"] = SimArray(bg, unit)

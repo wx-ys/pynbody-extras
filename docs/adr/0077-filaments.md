@@ -73,10 +73,16 @@ even at unequal vertex spacing. Keep positions on the measured polyline.
 Rotate the endpoint curvature vectors into the station's normal plane
 before interpolation. Direct Cartesian averaging shrinks the magnitude
 on a circle and can give incorrect lateral support near the focal radius.
-Exclude a strip when the product of radius and curvature reaches one
-within the square root of double precision machine epsilon. This margin
-covers arithmetic roundoff. Physical resolution and the choice of
-smoothing still limit the measurement.
+Use the local precision of the vertex coordinates as well as the
+square root of double precision machine epsilon when testing for a
+fold. The curvature magnitude at a vertex is twice the sine of the
+turn angle divided by the chord spanning its neighbours. Estimate
+uncertainty in the angle from the relative errors of the two incident
+edges and in the chord from their absolute errors. Carry this estimate
+through resampling without changing the curvature itself. A fixed
+dimensionless margin alone can miss the focal radius on a finely sampled
+translated circle. Physical resolution and smoothing still limit the
+measurement.
 
 Use local cross sections with prescribed orientation. Axial rates compare
 stations. Lateral rates use a positive outward normal and include a length

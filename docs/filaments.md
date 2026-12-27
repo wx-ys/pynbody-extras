@@ -374,9 +374,19 @@ $$
 dA = R (1-R\,\boldsymbol{\kappa}\cdot\mathbf{e})\,ds\,d\theta .
 $$
 
-At R|**κ**| ≥ 1 the side can fold. Treat values within about 1.5 × 10⁻⁸
-of this limit as folded to guard against roundoff. This is a numerical
-margin only. The nominal area is reported with zero owned area and no
+At R|**κ**| ≥ 1 the side can fold. Use
+`R * (curvature + curvature_roundoff) >= 1 - sqrt(eps)` for both
+side rates and branch profile support. The dimensionless term is about
+1.5 × 10⁻⁸. The other term is a first-order estimate in inverse kpc.
+For each vertex use machine epsilon times its distance from the origin
+as the coordinate precision. Add the two endpoint errors for each edge.
+For incident lengths a and b, edge errors u and v and spanning chord c,
+propagate the turn and chord errors as
+`(2 * (u/a + v/b) + curvature * (u + v)) / c`. Interpolate this estimate
+along the branch. It can grow quickly for finely spaced vertices far
+from the origin. Recenter before constructing the graph when possible.
+The estimate excludes measurement noise and discretization bias.
+Report the nominal area of a folded strip with zero owned area and no
 rate. Disks remain local measurements. `independent`
 uses every eligible sample. `overlap="nearest"` keeps a sample only for
 the nearest **raw branch**, even if the measuring frame was smoothed.
@@ -400,10 +410,13 @@ this advective budget. `magnetic_alignment` is the area-weighted mean
 absolute cosine to the axis. Zero field has no direction.
 
 In a periodic domain the first vertex anchors the unwrapped coordinates.
-Reversing a path across a seam can shift the lifted curve by a box vector.
-Apply the same shift to the angular momentum origin when comparing
-orientations. Changing the origin by **a** subtracts **a** × the momentum
-rate from the angular momentum rate.
+Reversing an open path across a seam can shift the whole curve by a
+box vector. On a winding loop the first station stays fixed and only the
+other stations shift by `-winding * boxsize`. Compare corresponding
+stations in the same image. For a fixed origin, translating a station
+by **a** adds **a** × its momentum rate to its angular momentum rate.
+Translating just the origin by **a** subtracts the same term. Apply
+the axial sign change separately when comparing opposite traversals.
 
 - `disk` and `side` contain one value per station. `mass["inflow"]` is
   negative, `outflow` positive and `net` their signed sum in solar masses

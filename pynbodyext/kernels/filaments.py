@@ -300,8 +300,8 @@ def _smooth(p: np.ndarray, arc: np.ndarray, closed: bool, sigma: float) -> tuple
     return trend + smooth, x
 
 
-def _directions(p: np.ndarray, lengths: np.ndarray, closed: bool) -> tuple[np.ndarray, np.ndarray]:
-    """Return unit tangents and curvature vectors on the measured vertices."""
+def _directions(p: np.ndarray, lengths: np.ndarray, closed: bool) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Return tangents, curvature vectors and a local estimate of coordinate roundoff."""
     if np.any(lengths <= 0):
         raise ValueError("Smoothing collapsed part of the path.")
     secant = np.diff(p, axis=0) / lengths[:, None]
@@ -315,10 +315,26 @@ def _directions(p: np.ndarray, lengths: np.ndarray, closed: bool) -> tuple[np.nd
     # secant by the opposite interval. Its normal acceleration gives
     # exactly the reciprocal circumradius on a resolved circular arc.
     t = previous * right[:, None] + following * left[:, None]
-    t /= np.linalg.norm(t, axis=1)[:, None]
+    span = np.linalg.norm(t, axis=1)
+    t /= span[:, None]
     curve = 2 * (following - previous) / (left + right)[:, None]
     curve -= t * np.sum(t * curve, axis=1)[:, None]
-    return t, curve
+
+    # The norm of the weighted sum equals the chord between neighbours
+    # (swapping the two lengths leaves its norm unchanged). Propagate
+    # coordinate precision through kappa = 2 sin(turn) / chord. Short
+    # edges far from the origin can amplify rounding quadratically.
+    resolution = np.finfo(float).eps * np.linalg.norm(p, axis=1)
+    if closed:
+        resolution[0] = resolution[-1] = max(resolution[0], resolution[-1])
+    edge_error = resolution[:-1] + resolution[1:]
+    a = np.r_[edge_error[-1], edge_error]
+    b = np.r_[edge_error, edge_error[0]]
+    turn_error = a / left + b / right
+    roundoff = (2 * turn_error + (a + b) * np.linalg.norm(curve, axis=1)) / span
+    if not closed:
+        roundoff[[0, -1]] = 0  # Endpoint curvature is zero by convention.
+    return t, curve, roundoff
 
 
 def _interpolate_directions(
@@ -371,8 +387,9 @@ def filament_frame(
     -------
     dict
         Position (unwrapped), arc coordinate s and station length ds in kpc,
-        tangent, normal, optional binormal, curvature in inverse kpc, nearest
-        vertex, critical label, geometric region and boundary flag per station.
+        tangent, normal, optional binormal, curvature and curvature_roundoff
+        in inverse kpc, nearest vertex, critical label, geometric region and
+        boundary flag per station.
 
     See Also
     --------
@@ -380,9 +397,13 @@ def filament_frame(
 
     Notes
     -----
-    Normalize the sum of the two unit secants. Estimate the curvature
-    vector from their difference over the mean adjacent length. Open ends
-    use a one-sided tangent and zero curvature. The 3-D normal undergoes
+    Weight each unit secant by the opposite edge length and normalize
+    their sum. Project their difference over the mean edge length into
+    the normal plane. Rotate curvature vectors into the station plane
+    before interpolation. Estimate coordinate roundoff from the vertex
+    magnitudes and the adjacent chord lengths. This first-order estimate
+    excludes measurement noise and shape bias. Open ends use a one-sided
+    tangent and zero curvature. The 3-D normal undergoes
     minimal rotation between tangents. Reversal holds the 3-D normal
     fixed at each station and flips the tangent and binormal. In two
     dimensions the left normal reverses with the tangent.
@@ -408,7 +429,7 @@ def filament_frame(
     if sigma:
         p, sampling = _smooth(p, raw_arc, closed, sigma)
         arc, intervals = _arc(p)
-    t, curve = _directions(p, intervals, closed)
+    t, curve, roundoff = _directions(p, intervals, closed)
     s = arc
     if spacing is not None:
         count = max(3 if closed else 1, int(_subdivisions(arc[-1:], _length(spacing, "spacing"))[0]))
@@ -416,6 +437,7 @@ def filament_frame(
         intervals = np.full(count, arc[-1] / count)
         p = _interp(p, arc, s)
         t, curve = _interpolate_directions(t, curve, arc, s)
+        roundoff = np.interp(s, arc, roundoff)
     # Smoothing starts from a uniform grid in the original arc coordinate.
     # Interpolate that coordinate back before assigning critical labels.
     if sigma or spacing is not None:
@@ -423,7 +445,7 @@ def filament_frame(
         ids = ids[np.searchsorted((raw_arc[1:] + raw_arc[:-1]) / 2, source_s)]
     ds = _station_lengths(intervals, closed)
     if closed:
-        s, p, t, curve, ids = (a[:-1] for a in (s, p, t, curve, ids))
+        s, p, t, curve, roundoff, ids = (a[:-1] for a in (s, p, t, curve, roundoff, ids))
     out: dict[str, Any] = {}
     # Establish the azimuth once. Transporting from the opposite end can
     # rotate a discrete ring into different cells, changing its support.
@@ -433,7 +455,7 @@ def filament_frame(
         if closed:
             order = np.roll(order, 1)
         s = np.r_[0.0, np.cumsum(intervals[::-1])][: len(order)]
-        p, ds, ids, curve = (a[order] for a in (p, ds, ids, curve))
+        p, ds, ids, curve, roundoff = (a[order] for a in (p, ds, ids, curve, roundoff))
         box = _box(skeleton)
         if box is not None:
             # Start the reverse walk in the image of its first vertex.
@@ -465,6 +487,7 @@ def filament_frame(
         "normal": n,
         "curvature_vector": SimArray(curve, "kpc^-1"),
         "curvature": SimArray(np.linalg.norm(curve, axis=1), "kpc^-1"),
+        "curvature_roundoff": SimArray(roundoff, "kpc^-1"),
         "vertex": ids,
         "critical": critical,
         "degree": degree,

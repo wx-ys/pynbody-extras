@@ -260,7 +260,16 @@ def _section_blocks(
             raise ValueError(f"Supply a constant, a spatial field or correctly sized {name} samples.")
         fields[name] = (source, key, vector, per_station, flat)
 
-    attributes = ("position", "normal", "binormal", "tangent", "curvature", "curvature_vector", "ds")
+    attributes = (
+        "position",
+        "normal",
+        "binormal",
+        "tangent",
+        "curvature",
+        "curvature_vector",
+        "curvature_roundoff",
+        "ds",
+    )
     for start in range(0, size, count):
         stop = min(start + count, size)
         section = {name: frame[name][start:stop] for name in attributes if name in frame}
