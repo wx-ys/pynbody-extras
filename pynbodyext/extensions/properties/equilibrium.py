@@ -11,8 +11,8 @@ from pynbodyext.calculate.nodes._sequences import freeze_axis
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
-from pynbodyext.extensions.properties._cgm import _check_cooling_inputs
-from pynbodyext.extensions.properties._gas import resolve_shell_params
+from pynbodyext.extensions._shared.species import check_gas_input
+from pynbodyext.extensions.properties._cgm import _check_cooling_inputs, resolve_cooling_params
 
 __all__ = ["HaloEquilibrium"]
 
@@ -31,7 +31,7 @@ class HaloEquilibrium(PropertyBase[dict[str, np.ndarray]]):
         Thermal pressure field in physical units.
     mean_molecular_weight : float, keyword-only, optional
         Mean particle mass in proton masses.
-    temperature_field : str, keyword-only, default temp
+    temperature_field : str or GasSpeciesField, keyword-only, default temp
         Gas temperature field convertible to K.
     gamma : float, keyword-only, default 1.6666666666666667
         Adiabatic index greater than one.
@@ -41,6 +41,7 @@ class HaloEquilibrium(PropertyBase[dict[str, np.ndarray]]):
         Cooling times, exclusive with a loss rate.
     cooling_rate_field : str or GasSpeciesField, keyword-only, optional
         Specific energy loss rate, positive for cooling.
+        Cooling times exclude replaced EOS rows and masked table values.
 
     Returns
     -------
@@ -95,7 +96,7 @@ class HaloEquilibrium(PropertyBase[dict[str, np.ndarray]]):
     cosmic_baryon_fraction: float = Param.static(kw_only=True)
     pressure_field: str | None = Param.static(default=None, kw_only=True)
     mean_molecular_weight: float | None = Param.static(default=None, kw_only=True)
-    temperature_field: str = Param.static(default="temp", kw_only=True)
+    temperature_field: Param[str | SimArray] = Param(default="temp", kw_only=True)
     gamma: float = Param.static(default=5.0 / 3.0, kw_only=True)
     thermal_field: str = Param.static(default="u", kw_only=True)
     cooling_time_field: Param[str | SimArray] | None = Param(default=None, kw_only=True)
@@ -103,12 +104,13 @@ class HaloEquilibrium(PropertyBase[dict[str, np.ndarray]]):
 
     def __post_init__(self) -> None:
         _check_cooling_inputs(self.cooling_time_field, self.cooling_rate_field)
+        check_gas_input(self.temperature_field, "temperature")
         freeze_axis(self, "radial_edges")
         validate_equilibrium(self)
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
         """Resolve halo equilibrium profile edges in the snapshot's position units."""
-        return resolve_shell_params(runtime, super().resolve_params(runtime))
+        return resolve_cooling_params(runtime, super().resolve_params(runtime), self.cooling_rate_field)
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, np.ndarray]:
         """Compare enclosed mass and baryon retention with hydrostatic mass estimates in radial intervals."""

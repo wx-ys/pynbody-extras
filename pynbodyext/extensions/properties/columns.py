@@ -35,11 +35,11 @@ class ColumnDensity(PropertyBase[dict[str, Any]]):
         Element mass fraction as an alternative to number_field.
     atomic_mass : mass, optional
         Mass of one atom, bare in g, required for converting mass to number.
-    ion_fraction_field : str, optional
+    ion_fraction_field : str or GasSpeciesField, optional
         Fraction of the selected element in the target ionization state.
     temperature_cuts : sequence, optional
         Increasing boundaries between thermal phases, bare in K.
-    temperature_field : str, default "temp"
+    temperature_field : str or GasSpeciesField, default "temp"
         Particle temperatures in K.
 
     Returns
@@ -54,11 +54,11 @@ class ColumnDensity(PropertyBase[dict[str, Any]]):
 
     Notes
     -----
-    Provide number_field in inverse volume (field name or GasSpecies.field),
+    Provide number_field in inverse volume (field name or a species selector),
     or element_field (mass fraction)
     and atomic_mass (mass of one atom, e.g. "16 m_p", bare values in g).
     In the latter case an optional ion_fraction_field is a number fraction
-    relative to the parent element. No ionization model is evaluated.
+    relative to the parent element. Supply the ionization model upstream.
 
     Each particle contributes to the pixel containing its centre. Apply
     depth cuts and frame changes to this property or the enclosing Pipeline.
@@ -85,11 +85,14 @@ class ColumnDensity(PropertyBase[dict[str, Any]]):
     number_field: Param[str | SimArray] | None = Param(default=None)
     element_field: str | None = Param.static(default=None, kw_only=True)
     atomic_mass: Param[Any] = Param(default=None, target_units="g", kw_only=True)
-    ion_fraction_field: str | None = Param.static(default=None, kw_only=True)
+    ion_fraction_field: Param[str | SimArray] | None = Param(default=None, kw_only=True)
     temperature_cuts: Param[Any] = Param(default=(), target_units="K", kw_only=True)
-    temperature_field: str = Param.static(default="temp", kw_only=True)
+    temperature_field: Param[str | SimArray] = Param(default="temp", kw_only=True)
 
     def __post_init__(self) -> None:
+        check_gas_input(self.temperature_field, "temperature")
+        if self.ion_fraction_field is not None:
+            check_gas_input(self.ion_fraction_field, "ion_fraction")
         if self.number_field is not None:
             check_gas_input(self.number_field, "number")
         _same_frame(self.bins, "ColumnDensity")

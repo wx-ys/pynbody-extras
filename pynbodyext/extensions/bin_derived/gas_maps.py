@@ -68,6 +68,7 @@ class GasProjectionQueries:
 
     def __post_init__(self) -> None:
         _maps.validate_projection(self)
+        _require_field(self.temperature_field)
         _require_field(self.electron_field)
         _require_field(self.hydrogen_field)
 
@@ -320,6 +321,9 @@ class _Species:
 
     def __post_init__(self) -> None:
         _maps.validate_columns(self)
+        _require_field(self.temperature_field)
+        if self.ion_fraction_field is not None:
+            _require_field(self.ion_fraction_field)
         if self.number_field is not None:
             _require_field(self.number_field)
         if self.atomic_mass is not None and self.atomic_mass <= 0:

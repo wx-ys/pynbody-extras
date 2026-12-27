@@ -45,11 +45,40 @@ def _origins(values: np.ndarray, bins: np.ndarray, weights: np.ndarray | None, n
     return origin
 
 
+def _centred_moments(
+    scaled: np.ndarray, bins: np.ndarray, weights: np.ndarray | None, nbins: int
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    origin = _origins(scaled, bins, weights, nbins)
+    residual = scaled - origin[bins]
+    offset = _mean(residual, bins, weights, nbins)
+    residual -= offset[bins]
+    return origin, offset, np.sqrt(_mean(residual * residual, bins, weights, nbins))
+
+
+def grouped_velocity_moments(
+    values: np.ndarray, bins: np.ndarray, weights: np.ndarray, nbins: int
+) -> tuple[np.ndarray, np.ndarray]:
+    """Measure line-of-sight means and dispersions without losing a small gradient."""
+    scaled, exponent = _scaled(values, bins, nbins)
+    w = _scaled(weights, bins, nbins)[0]
+    with np.errstate(invalid="ignore", divide="ignore"):
+        origin, offset, sigma = _centred_moments(scaled, bins, w, nbins)
+        # Like-signed values within a factor of two subtract exactly.
+        # Keep the direct sum if a positive-weight value falls outside it.
+        ref = origin[bins]
+        far = (w > 0) & (np.abs(scaled - ref) > np.minimum(np.abs(scaled), np.abs(ref)))
+        mean = origin + offset
+        if far.any():
+            direct = np.zeros(nbins, dtype=bool)
+            direct[bins[far]] = True
+            mean[direct] = _mean(scaled, bins, w, nbins)[direct]
+        return np.ldexp(mean, exponent), np.ldexp(sigma, exponent)
+
+
 def grouped_dispersion(values: np.ndarray, bins: np.ndarray, weights: np.ndarray | None, nbins: int) -> np.ndarray:
     """Compute per-bin population dispersions from centred residuals with optional weights."""
     scaled, exponent = _scaled(values, bins, nbins)
     w = None if weights is None else _scaled(weights, bins, nbins)[0]
     with np.errstate(invalid="ignore", divide="ignore"):
-        residual = scaled - _origins(scaled, bins, w, nbins)[bins]
-        residual -= _mean(residual, bins, w, nbins)[bins]
-        return np.ldexp(np.sqrt(_mean(residual * residual, bins, w, nbins)), exponent)
+        _, _, sigma = _centred_moments(scaled, bins, w, nbins)
+        return np.ldexp(sigma, exponent)

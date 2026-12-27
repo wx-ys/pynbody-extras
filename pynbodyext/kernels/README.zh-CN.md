@@ -30,6 +30,7 @@ np.testing.assert_allclose(epicyclic_frequency([1, 2, 4], [10, 20, 40]), [20, 20
 | 速度矩与孔径内混合 | [统计矩](moments.py)、[运动学](kinematics.py) |
 | 棒结构检测与丰度梯度 | [棒结构](bars.py)、[丰度](abundance.py)、[直线拟合](fitting.py) |
 | 气体、引力不稳定性与环带透镜效应 | [气体](gas.py)、[金斯尺度](jeans.py)、[引力透镜](lensing.py) |
+| 气体热化学 | [氢平衡与分配](thermochemistry.py)、[离子表与插值](ionization.py) |
 | 物理量列、单位与巡天距离 | [目录](catalogue.py)、[数值检查](values.py)、[观测距离](observation.py) |
 | 区间、星表分组、加权分位数 | [边界](intervals.py)、[稳定分组](catalogue_groups.py)、[分位数](weighted_quantiles.py) |
 | 光谱、位置速度与条件分布 | [通道积分](spectra.py)、[PPV](ppv.py)、[归一化](conditional.py) |

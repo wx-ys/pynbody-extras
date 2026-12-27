@@ -112,6 +112,8 @@ boundary still runs on the current input.
 | Topic | Implementation | Measurement | Public names |
 | --- | --- | --- | --- |
 | `species` | [properties/species.py](../extensions/properties/species.py) | Gas composition, electrons and cooling terms | `GasSpecies` |
+| `thermochemistry` | [properties/thermochemistry.py](../extensions/properties/thermochemistry.py) | [Equilibrium ions, hydrogen and shell masses](../../docs/thermochemistry.md) | `IonizationEquilibrium`, `HydrogenPartition`, `SpeciesBudget` |
+| `ionization` | [products/ionization.py](../products/ionization.py) | Local and inline equilibrium grids | `ionization_table`, `load_ionization_table`, `interpolate_ionization` |
 | `species` | [postprocessors/species.py](../extensions/postprocessors/species.py) | Extract one component of a species measurement | `GasSpeciesField` |
 | `cgm` | [properties/cgm.py](../extensions/properties/cgm.py) | Phase mass and volume fractions, entropy proxy, cooling time and emission | `CGMProfile` |
 | `directional` | [properties/directional.py](../extensions/properties/directional.py) | Direction-dependent circumgalactic gas profiles | `DirectionalCGM` |
