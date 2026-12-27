@@ -12,6 +12,7 @@ from pynbodyext.calculate.bins.result import BinNDResult
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.extensions._shared.parameters import _freeze_points
+from pynbodyext.extensions._shared.species import check_gas_input
 from pynbodyext.extensions.properties._axes import _same_frame
 from pynbodyext.kernels import sampling
 from pynbodyext.kernels.grids import _points
@@ -33,13 +34,14 @@ class ParticleDeposit(PropertyBase[dict[str, Any]]):
     ----------
     bins : BinND
         One to three distinct Cartesian axes in the active particle frame.
-    field : str, default "mass"
+    field : str or GasSpeciesField, default "mass"
         Extensive quantity for sums or particle values for weighted means.
+        A species calculator must supply a particle mass.
     method : {"ngp", "cic", "sph"}
         Use containing cells, cloud-in-cell (default) or normalized spline
         weights.
-    weight_field : str, optional
-        Choose weighted means by supplying a particle weight.
+    weight_field : str or GasSpeciesField, optional
+        Choose weighted means with a named particle weight or a species mass.
     field_units : str, optional
         Convert the deposited values before accumulation.
     smooth_field : str, default "smooth"
@@ -73,6 +75,8 @@ class ParticleDeposit(PropertyBase[dict[str, Any]]):
     the physical cell measure. With weight_field, values contains weighted
     means and weight gives their denominator. Empty means are NaN. Arrays
     follow bin order, followed by any particle field component dimensions.
+    Apply the gas selection to the deposit or its pipeline so that bins
+    and computed species masses share the same particles and ordering.
 
     Examples
     --------
@@ -88,9 +92,9 @@ class ParticleDeposit(PropertyBase[dict[str, Any]]):
     signature_name = "pynbodyext.properties.ParticleDeposit"
 
     bins: Param[BinNDResult]
-    field: str = "mass"
+    field: Param[str | SimArray] = Param(default="mass")
     method: str = Param.static(default="cic", kw_only=True)
-    weight_field: str | None = Param.static(default=None, kw_only=True)
+    weight_field: Param[str | SimArray] | None = Param(default=None, kw_only=True)
     field_units: str | None = Param.static(default=None, kw_only=True)
     smooth_field: str = Param.static(default="smooth", kw_only=True)
     periodic: bool = Param.static(default=False, kw_only=True)
@@ -98,6 +102,9 @@ class ParticleDeposit(PropertyBase[dict[str, Any]]):
     def __post_init__(self) -> None:
         validate_options(self.method, self.periodic)
         _same_frame(self.bins, "ParticleDeposit")
+        check_gas_input(self.field, "mass")
+        if self.weight_field is not None:
+            check_gas_input(self.weight_field, "mass")
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
         """Deposit particle fields on a Cartesian grid sharing the same particle view, with optional weights."""

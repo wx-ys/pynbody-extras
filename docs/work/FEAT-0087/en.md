@@ -80,6 +80,10 @@ flux sums. Vary noise, sampling, grid scale, tracer and field coverage.
 - Bind static cuts to their supplied conversion factors. Distinct epochs
   must survive recipe caching and replay, including conflict checks. Keep
   masks and unit owners aligned on grid, surface and filament samples.
+- Deposit aligned species masses from the same particle selection as the
+  gas. Confirm that atomic, ionized and molecular hydrogen sum to the
+  hydrogen budget on fixed sections when they share one velocity field.
+  Preserve named-field recipes and reject number densities used as masses.
 - Compare candidate counts, graph topology and measured values before and
   after optimizing mixed segment lengths, large foregrounds and grid reads.
   Include periodic and empty cases.

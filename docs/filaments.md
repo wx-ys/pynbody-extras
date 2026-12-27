@@ -109,6 +109,18 @@ Evaluate them per component before adding their rates.
 Use the ordinary result store and study workflow to retain input identities
 and parameter choices. See [saved results](database.md).
 
+With a [hydrogen partition](thermochemistry.md) named `split`, use
+`hi = split.field("mHI")`. Deposit `ParticleDeposit(bins, hi).filter(gas)`
+and `ParticleDeposit(bins, "vel", weight_field=hi).filter(gas)` on the
+same grid. Keep the selection on the deposit or its parent pipeline.
+A species field already uses its own name in the result. Give a flux
+a distinct output key such as `HI_flux` in the pipeline.
+A number density cannot replace a particle mass. A zero-weight cell has
+an undefined mean velocity. To check additivity on a common flow, use
+one velocity field and one geometry for all components. Then the H I,
+H II and H₂ budgets sum to total hydrogen on common valid samples. The
+neutral reservoir already includes the molecular share.
+
 To restrict the search, pass a boolean `mask` in the input array order.
 True includes a cell. For a calculator use `groups = GridClumps([85],
 source=mass)`, then `FilamentSkeleton(85, group=1,
@@ -486,9 +498,9 @@ excluding deposition and input. Machine load affects these timings.
 
 | Grid | Geometric | Ridge | Persistence |
 | --- | ---: | ---: | ---: |
-| 64³ | 56 / 10,142 / 0.24 | 111 / 11,870 / 0.61 | 1 / 1,431 / 0.22 |
-| 96³ | 88 / 13,022 / 0.53 | 129 / 11,935 / 1.55 | 1 / 1,454 / 0.72 |
-| 128³ | 123 / 15,600 / 1.68 | 172 / 12,768 / 4.73 | 1 / 1,452 / 2.02 |
+| 64³ | 56 / 10,142 / 0.10 | 111 / 11,870 / 0.29 | 1 / 1,431 / 0.07 |
+| 96³ | 88 / 13,022 / 0.29 | 129 / 11,935 / 0.86 | 1 / 1,454 / 0.23 |
+| 128³ | 123 / 15,600 / 0.76 | 172 / 12,768 / 2.43 | 1 / 1,452 / 0.66 |
 
 At 64³, 505 of 508 ridge vertices passed local refinement, 145 had a
 boundary flag and eight lay within complete grid faces. Flags can overlap.

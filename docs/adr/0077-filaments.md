@@ -17,6 +17,14 @@ Mesh and filament surfaces share one private crossing, advection and
 coverage implementation within the postprocessor family.
 No change to the graph engine, replay format or native interfaces is needed.
 
+Use the aligned mass field protocol of ADR-078 in ParticleDeposit for
+extensive species masses and mass-weighted velocities. The consumer
+owns the selection. Existing bin membership and kernels handle assignment
+without attaching intermediate columns to the snapshot. A fixed surface
+and one velocity field give additive advective rates across a complete
+mass partition. Interpolating independently estimated velocities can
+break this identity.
+
 ## Which filament?
 
 - A **geometric** spine thins a superlevel mask, preserving local foreground
