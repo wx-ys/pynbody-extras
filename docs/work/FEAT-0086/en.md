@@ -205,6 +205,37 @@ pericentres and 2,570 measured first apocentres. Also replay 30 pre-change
 particle, selection and pipeline recipes. Their signatures and observations
 match direct measurements with velocity sampling enabled.
 
+### Sensitivity to resolution and particle sampling
+
+Use 72 logarithmic shells spanning $0.04$ to $6 r_t$ with $r_t=150$ kpc,
+$r_s=30$ kpc, $\rho_s=10^6$ in physical density units, $\alpha=0.18$
+and $\beta=3$. At $r_t$ the power-law component with exponent $-1.4$
+is 10% of the inner density. Set the background to 1% of that power-law
+density. Integrate shell masses in linear radius and search from $0.65$
+to $3.5 r_t$. The analytic slope minimum and the noiseless nine-shell
+local estimate differ by 1.43%. With 144 and 288 shells this difference
+falls to 0.23% and 0.043%.
+
+Set the particle mass so the least populated shell has an expected 80,
+800 or 8,000 particles. Draw independent Poisson counts with seed 22737,
+96 profiles per setting, and perturb each profile 64 times. At 8,000
+the local interval includes the noiseless estimate on the same grid
+in 61 of 96 cases, and the continuous minimum in zero cases. The median
+interval half-width is 0.46% of the continuous radius. With the correct
+shape and background fixed, the truncated fit includes the continuous
+minimum in 64 cases. Report bin and window sensitivity separately even
+when counting noise is small.
+
+Check 112 time and weight configurations by accumulating the exact
+integer ratios of the input weights in sorted order. The selected
+percentiles agree. The 5,376 particle bootstrap replicates give interval
+endpoints within $3.6\times10^{-15}$ kpc of the independent calculation.
+Construct cell vertices from bisector intersections on 24 irregular grids
+of 6, 9, 15 or 25 directions. Integrating spherical triangles recovers
+the volume radii within $10^{-12}$ relative error before and after
+rotating and reordering the directions. This checks the discrete integral
+without assuming that a real boundary is resolved.
+
 ### Sparse real histories
 
 A further check uses outputs 30, 40, 50, 60, 70, 80, 90, 98 and 99 of
@@ -226,6 +257,17 @@ Inspect `event_time_offset`, `coarse_sampling` and `time_window_clipped`.
 This selected population and cadence cannot establish a present-day
 splashback radius or a relation to accretion. The separate mass-history
 interpolation agrees with direct evaluation over the same interval.
+
+As an additional sensitivity check, convert particle velocities with
+the scale factors recorded in the data. Use either the mean or the
+component-wise median of the core tracers as a proxy for centre velocity.
+Peculiar velocities with the expansion term and independently assembled
+physical velocities give identical classifications and turn brackets.
+Neither velocity choice resolves events at the 0.25 Gyr limit. At 1.7 Gyr,
+the two centre estimates give 826 and 819 events, with 811 in common.
+For each centre, one event rejected by the position-only excursion cut
+passes after velocity interpolation. The interpolant can change the measured
+excursion as well as reject inconsistent turns.
 
 ## Outcome
 

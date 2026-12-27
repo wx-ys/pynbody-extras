@@ -110,3 +110,17 @@
   the check and all nine disclosure tests resolved the mismatch.
   Use the commands in the preceding entry for the complete suite.
   Final test totals and checks for the integration revision belong in PR #170.
+
+## 2026-12-27 · Further verification in PR #170
+
+- The controlled count experiment separates a fixed-grid interval from
+  error in the continuous slope minimum. The paired specifications give
+  the settings and the effect of radial refinement.
+- Checked the velocity convention on all nine available halo outputs.
+  Centre-velocity estimates change the selected set. The relaxed time
+  step remains a sensitivity check only.
+- Independent empirical CDF and spherical triangle calculations agree
+  with the resampling and piecewise volume statistics.
+- The extended checks also exposed a pre-existing projected velocity
+  precision failure. Track the separate correction in
+  [BUG-0026](../BUG-0026/en.md). Final suite counts belong in the PR.
