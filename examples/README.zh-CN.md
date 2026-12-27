@@ -22,6 +22,12 @@ uv run --no-sync python examples/compare_galaxies.py
 三个脚本依次对应旧路径 `docs/database_quickstart.py`、`docs/branch_quickstart.py` 和
 `docs/galaxy_quickstart.py`。示例中的成员关系和红移仅用于演示。
 
+## 在周期物质场上分类
+
+运行 `uv run --no-sync python examples/cosmic_web.py`。[周期盒示例](cosmic_web.py)
+回放两个张量场共用的一次沉积，核对四类环境并比较自旋与纤维的夹角。
+[宇宙网指南](../docs/cosmic_web.zh-CN.md)介绍网格覆盖范围、物理单位和平滑尺度。
+
 ## 从单个快照测量恒星棒
 
 [stellar_bars.py](stellar_bars.py) 在四个圆环上放置 32 颗恒星，另加入一个气体粒子。

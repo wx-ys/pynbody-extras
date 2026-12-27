@@ -12,7 +12,7 @@ from pynbody.array import SimArray
 
 from pynbodyext.kernels.values import _reject_masked, _unit
 from pynbodyext.util._integers import check_integer
-from pynbodyext.util.arrays import array_unit_source, increasing_edges as _boundaries
+from pynbodyext.util.arrays import array_unit_source, increasing_edges as _boundaries, lengths_in_kpc
 
 _Path: TypeAlias = str | PathLike[str]
 _Region: TypeAlias = tuple[slice, ...]
@@ -26,7 +26,13 @@ def _edge(name: str, values: Any) -> SimArray:
     _reject_masked(values)
     array_unit_source(values)
     unit = "kpc" if name in _XYZ else "km s^-1" if name == "velocity" else _unit(values)
-    edge = _boundaries(values.in_units(unit) if units.has_unit(values) else values, name)
+    if name in _XYZ:
+        # Promote spatial coordinates before converting, so uniform float32
+        # edges stay uniform when their kpc step is not exactly representable.
+        values = lengths_in_kpc(values)
+    elif units.has_unit(values):
+        values = values.in_units(unit)
+    edge = _boundaries(values, name)
     if len(edge) < 2:
         raise ValueError("An axis needs at least two edges.")
     return SimArray(edge, unit)
