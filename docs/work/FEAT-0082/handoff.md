@@ -20,3 +20,10 @@
 - Blockers: none. The caller must establish particle completeness from metadata and the selection before supplying the parent box dimensions.
 - Files: `pynbodyext/kernels/cosmic_web.py`, `pynbodyext/extensions/postprocessors/cosmic_web.py`, `pynbodyext/products/_layout.py`, public exports and catalogue, `tests/test_cosmic_web.py`, `examples/cosmic_web.py` and paired guides.
 - Env: Windows x64, Python 3.11.15, uv 0.13.9.
+
+## 2026-12-27 10:47 +08:00 — Codex @ Windows
+
+- State: review in PR #163.
+- Done: verified all six axis permutations against explicit sums over positive and negative Fourier modes. Five small rectangular grids, two smoothing choices and both estimators gave 120 comparisons. All labels agreed and the largest tensor component error was below 3.3 × 10⁻¹⁴.
+- Checks: 42 tests passed across the new test module and the package guides. Distribution versions, lock, lint, both typing checks, documentation and catalogue validation passed. PR #163 tracks the complete regression and hosted checks.
+- Next: review the numerical conventions and full-volume checks before merging.
