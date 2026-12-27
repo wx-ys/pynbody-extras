@@ -409,6 +409,14 @@ onto **t**. Pressure, magnetic stresses and gravitational torque are outside
 this advective budget. `magnetic_alignment` is the area-weighted mean
 absolute cosine to the axis. Zero field has no direction.
 
+To compare with `angular_momentum_flux` in a translating frame of velocity
+**w**, keep the same angular origin at the measurement time. Pass **v** − **w**
+and **u** − **w** to `filament_transport`. Even a surface at rest in the input
+coordinates moves at −**w** in that frame. The crossing rate stays fixed
+while the carried angular momentum changes. The mesh result retains the
+origin in `angular_momentum["center"]`. An individual station cannot
+supply a closed control volume for a time budget.
+
 In a periodic domain the first vertex anchors the unwrapped coordinates.
 Reversing an open path across a seam can shift the whole curve by a
 box vector. On a winding loop the first station stays fixed and only the

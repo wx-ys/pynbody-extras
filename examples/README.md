@@ -46,6 +46,14 @@ to a new directory with `uv run --no-sync python examples/orbits.py --output .ca
 Add `--direct` with native gravity to check the initial forces. See the
 [orbit guide](../docs/orbits.md) for mixed components and rotating frames.
 
+## Measure torques and test the time sampling
+
+Run `uv run --no-sync python examples/torque_budget.py --output .cache/torque-demo`
+with native gravity. The [example](torque_budget.py) measures a signed gas map and
+the total torque on each ring. A second experiment compares a softened binary
+with an analytic time integral. The [guide](../docs/torque.md) explains the
+measurement units and the difference between instantaneous and recorded terms.
+
 ## Track excess mass by stellar population
 
 [phase_space.py](phase_space.py) changes the velocity scale of a fixed stellar

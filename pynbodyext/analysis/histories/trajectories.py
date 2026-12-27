@@ -7,7 +7,6 @@ from typing import Any
 import numpy as np
 from pynbody.array import SimArray
 
-from pynbodyext.analysis.histories._frames import _observations
 from pynbodyext.calculate.study.table import SavedResultRef, StudyTable
 from pynbodyext.util._integers import is_integer
 from pynbodyext.util.arrays import _id_array
@@ -235,12 +234,41 @@ class ParticleTrajectories:
         return tuple(events)
 
 
+def _timeline_values(
+    source: StudyTable | Mapping[int, dict[str, Any] | None], label: str | None, *, allow_empty: bool = False
+) -> tuple[dict[int, dict[str, Any]], dict[int, str], dict[int, SavedResultRef | None]]:
+    reasons: dict[int, str] = {}
+    refs: dict[int, SavedResultRef | None] = {}
+    frames: dict[int, dict[str, Any]] = {}
+    if isinstance(source, StudyTable):
+        axis = source.timeline
+        if axis is None or label is None:
+            raise ValueError("A StudyTable requires a branch timeline and column label.")
+        for (snap, _), cell in axis._cells_for_label(label).items():
+            if cell.has_value:
+                frames[snap] = cell.value
+                refs[snap] = cell.ref
+            else:
+                reasons[snap] = cell.reason or cell.status
+    else:
+        if label is not None or not isinstance(source, Mapping):
+            raise ValueError("Provide a snapshot mapping without a column label.")
+        for snap, frame in source.items():
+            if not is_integer(snap, 0):
+                raise ValueError("Snapshot numbers must be nonnegative integers.")
+            if frame is None:
+                reasons[int(snap)] = "missing"
+            else:
+                frames[int(snap)] = frame
+    if not frames and not allow_empty:
+        raise ValueError("At least one sample is required to construct trajectories.")
+    return frames, reasons, refs
+
+
 def _collect_frames(
     source: StudyTable | Mapping[int, dict[str, Any] | None], label: str | None
 ) -> tuple[dict[int, dict[str, Any]], dict[int, str], dict[int, SavedResultRef | None]]:
-    frames, reasons, refs = _observations(source, label)
-    if not frames:
-        raise ValueError("At least one sample is required to construct trajectories.")
+    frames, reasons, refs = _timeline_values(source, label)
     required = {"ids", "id_field", "present", "position", "velocity", "fields"}
     for snap, frame in frames.items():
         if (

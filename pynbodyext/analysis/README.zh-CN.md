@@ -18,6 +18,7 @@ assert sample.counts.tolist() == [2, 1]
 | 多个时刻的骨架图 | [分支匹配与歧义](histories/filaments.py)、[测量指南](../../docs/filaments.zh-CN.md) |
 | 已定心粒子或已保存的势场 | [引力势拟合](potential.py)、[测试粒子轨道](orbits.py)和[频率图](frequencies.py) |
 | 相空间样本 | [质量密度和超额质量](phase_space.py)、[追踪的粒子群](histories/phase_space.py) |
+| 角动量 | [带符号的力矩与空间汇总](torque.py)、[时间预算](histories/angular_momentum.py) |
 | 投影结果 | [速度矩](kinematics.py)、[等光度线](photometry.py)、[谱线轮廓](line_profiles.py)和[光锥](lightcone.py) |
 
 粒子测量和依赖上游结果的计算器见[扩展](../extensions/README.zh-CN.md)。读写测量字段见[数据产品](../products/README.zh-CN.md)。

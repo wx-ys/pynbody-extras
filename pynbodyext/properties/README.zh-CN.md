@@ -69,6 +69,9 @@ from pynbodyext.extensions.postprocessors.inertia import PrincipalAxes
 | `dynamics` | [kernels/dynamics.py](../kernels/dynamics.py) | 由旋转曲线求本轮频率 | `epicyclic_frequency` |
 | `potential` | [analysis/potential.py](../analysis/potential.py) | 拟合、比较和保存[引力势模型](../../docs/orbits.zh-CN.md) | `PotentialModel`、`fit_potential`、`fit_cylindrical_potential`、`direct_field` |
 | `potential` | [properties/potential.py](../extensions/properties/potential.py) | 球谐与柱谐展开计算器 | `PotentialExpansion`、`CylindricalExpansion` |
+| `torque` | [properties/torque.py](../extensions/properties/torque.py) | [引力矩测量](../../docs/torque.zh-CN.md)与源和目标之间的交换 | `GravitationalTorque`, `TorqueMatrix` |
+| `torque` | [analysis/torque.py](../analysis/torque.py) | 保存逐粒子受力并做空间汇总 | `TorqueResult` |
+| `torque` | [postprocessors/torque.py](../extensions/postprocessors/torque.py) | 径向剖面与有符号二维图 | `TorqueProfile`, `TorqueMap` |
 | `orbits` | [analysis/orbits.py](../analysis/orbits.py) | 静态势和刚性旋转势中的测试粒子轨道 | `OrbitTrack`、`integrate_orbit` |
 | `orbits` | [postprocessors/orbits.py](../extensions/postprocessors/orbits.py) | 对上游势模型积分和分析 | `OrbitIntegration`、`OrbitFrequencies` |
 | `frequencies` | [analysis/frequencies.py](../analysis/frequencies.py) | 频率图、频率漂移、共振与候选轨道族 | `FrequencyMap`、`frequency_map` |
@@ -168,6 +171,7 @@ print(summary.population, summary.counts)  # 各箱有 [2 2] 个对象，其中 
 | `phase_space` | [analysis/phase_space.py](../analysis/phase_space.py) | 测量源粒子、独立探针或超额质量 | `phase_space_density`、`phase_space_distribution`、`PhaseSpaceEstimate`、`PhaseSpaceCurve` |
 | `phase_space` | [analysis/histories/phase_space.py](../analysis/histories/phase_space.py) | 在共同密度阈值上比较追踪的粒子群 | `PhaseSpaceMixing`、`MixingHistory` |
 | `trajectories` | [analysis/histories/trajectories.py](../analysis/histories/trajectories.py) | 粒子轨迹、喷出和返回区间 | `particle_trajectories`、`ParticleTrajectories`、`RecyclingEvent` |
+| `angular_momentum` | [analysis/histories/angular_momentum.py](../analysis/histories/angular_momentum.py) | 固定 ID 与控制体积的角动量预算 | `AngularMomentumBudget`, `angular_momentum_budget` |
 | `filaments` | [analysis/histories/filaments.py](../analysis/histories/filaments.py) | 以指定分支为基准对比多个快照 | `filament_history` |
 | `track_environment` | [analysis/histories/track_environment.py](../analysis/histories/track_environment.py) | 轨迹环境、相驻留时间和冲压积分 | `trajectory_environment`、`phase_residence`、`TrajectoryEnvironment` |
 | `events` | [analysis/histories/events.py](../analysis/histories/events.py) | 阈值穿越与并合前后变化 | `threshold_crossings`、`merger_changes`、`EvolutionEvent` |
@@ -231,7 +235,7 @@ print(summary.population, summary.counts)  # 各箱有 [2 2] 个对象，其中 
 | `clump_catalogue` | [kernels/clump_catalogue.py](../kernels/clump_catalogue.py) | 由网格团块数组构建星表 | `grid_clump_catalogue` |
 | `surfaces` | [postprocessors/surfaces.py](../extensions/postprocessors/surfaces.py) | 在上游网格场中求团块、等值面和通量 | `GridClumps`、`IsoSurface`、`SurfaceFlux` |
 | `surfaces` | [kernels/surfaces.py](../kernels/surfaces.py) | 由数组求团块树、三角网格曲面和通量 | `clump_tree`、`ClumpTree`、`grid_clumps`、`iso_surface`、`surface_flux`、`triangular_surface` |
-| `surface_transport` | [postprocessors/surface_transport.py](../extensions/postprocessors/surface_transport.py) | 多场曲面统计、矢量积分及输运 | `SurfaceStatistics`、`SurfaceIntegral`、`SurfaceTransport`、`surface_integral`、`surface_statistics`、`surface_transport` |
+| `surface_transport` | [postprocessors/surface_transport.py](../extensions/postprocessors/surface_transport.py) | 多场曲面统计、矢量积分及输运 | `SurfaceStatistics`、`SurfaceIntegral`、`SurfaceTransport`、`surface_integral`、`surface_statistics`、`surface_transport`, `AngularMomentumFlux`, `angular_momentum_flux` |
 | `filaments` | [postprocessors/filaments.py](../extensions/postprocessors/filaments.py) | 从空间网格和图像[提取丝状结构](../../docs/filaments.zh-CN.md) | `FilamentSkeleton`、`filament_skeleton` |
 | `filaments` | [kernels/filaments.py](../kernels/filaments.py) | 分支几何、沿线标架与距离 | `filament_graph`、`filament_frame`、`filament_distance` |
 | `filament_matching` | [kernels/filament_matching.py](../kernels/filament_matching.py) | 按双向弧长覆盖率匹配示踪物 | `match_filaments` |

@@ -6,458 +6,164 @@
 #include <variant>
 
 #include "gravity/common.hpp"
+#include "gravity/direct.hpp"
 
 namespace gravity {
 namespace detail {
 
-// ---------------------------------------------------------------------------
-// Softening helper for node-level opening criterion (port of traversal.rs:56-77)
-// ---------------------------------------------------------------------------
-
-static bool node_soft_ok(size_t idx, double dist2, std::optional<double> target_h_opt,
-                         const TraversalCtx& ctx) {
-    const double* hmax = ctx.hmax;
-    if (hmax == nullptr) {
-        return true;
-    }
-
-    double h = std::max(hmax[idx], MIN_SOFTENING);
-    if (target_h_opt.has_value()) {
-        h = std::max(h, std::max(*target_h_opt, MIN_SOFTENING));
-    }
-    if (h <= 0.0) {
-        return true;
-    }
-    double c = multipole_min_separation_factor(ctx.kernel);
-    double ch = c * h;
-    return dist2 > ch * ch;
+// Squared distance to the nearest point of the node cube, a lower bound
+// for every source separation, including near an asymmetric node's corners.
+static inline double cube_distance2(Vec3 offsets, double half_size) {
+    const double x = std::max(0.0, offsets.x - half_size);
+    const double y = std::max(0.0, offsets.y - half_size);
+    const double z = std::max(0.0, offsets.z - half_size);
+    return x * x + y * y + z * z;
 }
 
-// ---------------------------------------------------------------------------
-// Leaf-level direct summation (port of traversal.rs:84-246)
-// ---------------------------------------------------------------------------
-
-void leaf_potential_sum(const LeafArgs& leaf, const TargetArgs& targ, double& out) {
-    const std::vector<Vec3>& positions = *leaf.positions;
-    const std::vector<size_t>& indices = *leaf.indices;
-    const double* masses = leaf.masses;
-    const double* softenings = leaf.softenings;
-
-    const Vec3& target = *targ.target;
-    std::optional<size_t> skip_self = targ.skip_self;
-    std::optional<double> target_h_opt = targ.target_h_opt;
-    KernelKind kernel = targ.kernel;
-
-    double tx = target.x;
-    double ty = target.y;
-    double tz = target.z;
-
-    size_t skip = skip_self.value_or(NO_INDEX);
-
-    double target_h = std::max(target_h_opt.value_or(MIN_SOFTENING), MIN_SOFTENING);
-    bool use_softening = (softenings != nullptr) || (target_h > 0.0);
-
-    if (!use_softening) {
-        if (masses != nullptr) {
-            for (size_t pi : indices) {
-                if (pi == skip) {
-                    continue;
-                }
-                const Vec3& p = positions[pi];
-                double ddx = p.x - tx;
-                double ddy = p.y - ty;
-                double ddz = p.z - tz;
-                double r2 = ddx * ddx + ddy * ddy + ddz * ddz;
-                double inv_r = inv_r_from_r2(r2);
-                double m = masses[pi];
-                out += -m * inv_r;
-            }
-        } else {
-            for (size_t pi : indices) {
-                if (pi == skip) {
-                    continue;
-                }
-                const Vec3& p = positions[pi];
-                double ddx = p.x - tx;
-                double ddy = p.y - ty;
-                double ddz = p.z - tz;
-                double r2 = ddx * ddx + ddy * ddy + ddz * ddz;
-                double inv_r = inv_r_from_r2(r2);
-                out += -inv_r;
-            }
-        }
-        return;
-    }
-
-    bool kernel_is_spline = (kernel == KernelKind::CubicSplineW2);
-
-    for (size_t pi : indices) {
-        if (pi == skip) {
-            continue;
-        }
-        const Vec3& p = positions[pi];
-        double ddx = p.x - tx;
-        double ddy = p.y - ty;
-        double ddz = p.z - tz;
-        double r2 = ddx * ddx + ddy * ddy + ddz * ddz;
-        double m = (masses != nullptr) ? masses[pi] : 1.0;
-
-        const double h = softenings ? std::max(std::max(softenings[pi], MIN_SOFTENING), target_h) : target_h;
-
-        if (h <= 0.0 || (kernel_is_spline && r2 >= h * h)) {
-            out += -m * inv_r_from_r2(r2);
-        } else {
-            double r = std::sqrt(r2 + R2_TINY);
-            out += m * kernel_potential_per_unit_mass(kernel, r, h);
-        }
-    }
-}
-
-void leaf_acceleration_sum(const LeafArgs& leaf, const TargetArgs& targ, Vec3& out) {
-    const std::vector<Vec3>& positions = *leaf.positions;
-    const std::vector<size_t>& indices = *leaf.indices;
-    const double* masses = leaf.masses;
-    const double* softenings = leaf.softenings;
-
-    const Vec3& target = *targ.target;
-    std::optional<size_t> skip_self = targ.skip_self;
-    std::optional<double> target_h_opt = targ.target_h_opt;
-    KernelKind kernel = targ.kernel;
-
-    double tx = target.x;
-    double ty = target.y;
-    double tz = target.z;
-
-    size_t skip = skip_self.value_or(NO_INDEX);
-
-    double target_h = std::max(target_h_opt.value_or(MIN_SOFTENING), MIN_SOFTENING);
-    bool use_softening = (softenings != nullptr) || (target_h > 0.0);
-
-    if (!use_softening) {
-        if (masses != nullptr) {
-            for (size_t pi : indices) {
-                if (pi == skip) {
-                    continue;
-                }
-                const Vec3& p = positions[pi];
-                double ddx = p.x - tx;
-                double ddy = p.y - ty;
-                double ddz = p.z - tz;
-                double r2 = ddx * ddx + ddy * ddy + ddz * ddz;
-                double inv_r, inv_r3;
-                inv_r_and_inv_r3_from_r2(r2, inv_r, inv_r3);
-                double m = masses[pi];
-                out += Vec3(m * ddx * inv_r3, m * ddy * inv_r3, m * ddz * inv_r3);
-            }
-        } else {
-            for (size_t pi : indices) {
-                if (pi == skip) {
-                    continue;
-                }
-                const Vec3& p = positions[pi];
-                double ddx = p.x - tx;
-                double ddy = p.y - ty;
-                double ddz = p.z - tz;
-                double r2 = ddx * ddx + ddy * ddy + ddz * ddz;
-                double inv_r, inv_r3;
-                inv_r_and_inv_r3_from_r2(r2, inv_r, inv_r3);
-                out += Vec3(ddx * inv_r3, ddy * inv_r3, ddz * inv_r3);
-            }
-        }
-        return;
-    }
-
-    bool kernel_is_spline = (kernel == KernelKind::CubicSplineW2);
-
-    for (size_t pi : indices) {
-        if (pi == skip) {
-            continue;
-        }
-        const Vec3& p = positions[pi];
-        double ddx = p.x - tx;
-        double ddy = p.y - ty;
-        double ddz = p.z - tz;
-        double r2 = ddx * ddx + ddy * ddy + ddz * ddz;
-        double m = (masses != nullptr) ? masses[pi] : 1.0;
-
-        const double h = softenings ? std::max(std::max(softenings[pi], MIN_SOFTENING), target_h) : target_h;
-
-        if (h <= 0.0 || (kernel_is_spline && r2 >= h * h)) {
-            double inv_r, inv_r3;
-            inv_r_and_inv_r3_from_r2(r2, inv_r, inv_r3);
-            out += Vec3(m * ddx * inv_r3, m * ddy * inv_r3, m * ddz * inv_r3);
-        } else {
-            double r = std::sqrt(r2 + R2_TINY);
-            double g = kernel_accel_factor(kernel, r, h);
-            out += Vec3(m * ddx * g, m * ddy * g, m * ddz * g);
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Core treewalk (no multipoles) — port of traversal.rs:387-519
-// ---------------------------------------------------------------------------
-
-static void potential_traversal_no_multipoles(const Octree& self, const Vec3& target,
-                                              std::optional<size_t> skip_self,
-                                              std::optional<double> target_h_opt,
-                                              size_t node_idx, double& out,
-                                              const TraversalCtx& ctx) {
-    double tx = target.x;
-    double ty = target.y;
-    double tz = target.z;
-    bool softening_enabled = (ctx.hmax != nullptr) || target_h_opt.has_value();
-    // Follow the same tie-breaking as subdivision to exclude self exactly.
-    size_t target_branch = skip_self ? node_idx : NO_INDEX;
-    size_t idx = node_idx;
-    while (idx != NO_INDEX) {
-        const NodeBh& node_bh = (*ctx.bh)[idx];
-        if (node_bh.mass == 0.0) {
-            idx = self.next_branch[idx];
-            continue;
-        }
-        const Node& node = self.nodes[idx];
-        if (!node.children.has_value()) {
-            LeafArgs leaf{&self.positions, &node.indices, ctx.masses, ctx.softenings};
-            TargetArgs targ{&target, skip_self, target_h_opt, ctx.kernel};
-            leaf_potential_sum(leaf, targ, out);
-            idx = self.next_branch[idx];
-            continue;
-        }
-        double dx = node_bh.com.x - tx, dy = node_bh.com.y - ty, dz = node_bh.com.z - tz;
-        double dist2 = dx * dx + dy * dy + dz * dz + ctx.multipole_eps2;
-        bool soft_ok = softening_enabled ? node_soft_ok(idx, dist2, target_h_opt, ctx) : true;
-        if (idx != target_branch && soft_ok && node.size2 < ctx.theta2 * dist2) {
-            out += -node_bh.mass * inv_r_from_r2(dist2);
-            idx = self.next_branch[idx];
-        } else {
-            if (idx == target_branch) target_branch = (*node.children)[node.octant(target)];
-            idx = self.first_subnode[idx];
-        }
-    }
-}
-
-static void acceleration_traversal_no_multipoles(const Octree& self, const Vec3& target,
-                                                 std::optional<size_t> skip_self,
-                                                 std::optional<double> target_h_opt,
-                                                 size_t node_idx, Vec3& out,
-                                                 const TraversalCtx& ctx) {
-    double tx = target.x;
-    double ty = target.y;
-    double tz = target.z;
-    bool softening_enabled = (ctx.hmax != nullptr) || target_h_opt.has_value();
-    size_t target_branch = skip_self ? node_idx : NO_INDEX;
-    size_t idx = node_idx;
-    while (idx != NO_INDEX) {
-        const NodeBh& node_bh = (*ctx.bh)[idx];
-        if (node_bh.mass == 0.0) {
-            idx = self.next_branch[idx];
-            continue;
-        }
-        const Node& node = self.nodes[idx];
-        if (!node.children.has_value()) {
-            LeafArgs leaf{&self.positions, &node.indices, ctx.masses, ctx.softenings};
-            TargetArgs targ{&target, skip_self, target_h_opt, ctx.kernel};
-            leaf_acceleration_sum(leaf, targ, out);
-            idx = self.next_branch[idx];
-            continue;
-        }
-        double dx = node_bh.com.x - tx, dy = node_bh.com.y - ty, dz = node_bh.com.z - tz;
-        double dist2 = dx * dx + dy * dy + dz * dz + ctx.multipole_eps2;
-        bool soft_ok = softening_enabled ? node_soft_ok(idx, dist2, target_h_opt, ctx) : true;
-        if (idx != target_branch && soft_ok && node.size2 < ctx.theta2 * dist2) {
-            double inv_r = inv_r_from_r2(dist2);
-            double inv_r2 = inv_r * inv_r;
-            double inv_r3 = inv_r2 * inv_r;
-            out += Vec3(node_bh.mass * dx * inv_r3, node_bh.mass * dy * inv_r3,
-                        node_bh.mass * dz * inv_r3);
-            idx = self.next_branch[idx];
-        } else {
-            if (idx == target_branch) target_branch = (*node.children)[node.octant(target)];
-            idx = self.first_subnode[idx];
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Core treewalk (with multipoles) — port of traversal.rs:523-657
-// ---------------------------------------------------------------------------
-
-template <int Order>
-void potential_traversal_with_multipoles(
-    const Octree& self, const Vec3& target, std::optional<size_t> skip_self,
-    std::optional<double> target_h_opt, size_t node_idx, double& out, const TraversalCtx& ctx,
-    const std::vector<typename MultipoleEval<Order>::Moment>& multipoles) {
-    double tx = target.x;
-    double ty = target.y;
-    double tz = target.z;
-    bool softening_enabled = (ctx.hmax != nullptr) || target_h_opt.has_value();
-    size_t target_branch = skip_self ? node_idx : NO_INDEX;
-    size_t idx = node_idx;
-    while (idx != NO_INDEX) {
-        const NodeBh& node_bh = (*ctx.bh)[idx];
-        if (node_bh.mass == 0.0) {
-            idx = self.next_branch[idx];
-            continue;
-        }
-        const Node& node = self.nodes[idx];
-        if (!node.children.has_value()) {
-            LeafArgs leaf{&self.positions, &node.indices, ctx.masses, ctx.softenings};
-            TargetArgs targ{&target, skip_self, target_h_opt, ctx.kernel};
-            leaf_potential_sum(leaf, targ, out);
-            idx = self.next_branch[idx];
-            continue;
-        }
-        double dx = node_bh.com.x - tx, dy = node_bh.com.y - ty, dz = node_bh.com.z - tz;
-        double dist2 = dx * dx + dy * dy + dz * dz + ctx.multipole_eps2;
-        bool soft_ok = softening_enabled ? node_soft_ok(idx, dist2, target_h_opt, ctx) : true;
-        if (idx != target_branch && soft_ok && node.size2 < ctx.theta2 * dist2) {
-            auto d = MultipoleEval<Order>::derivatives(dx, dy, dz, ctx.multipole_eps2);
-            out += MultipoleEval<Order>::potential(multipoles[idx], d);
-            idx = self.next_branch[idx];
-        } else {
-            if (idx == target_branch) target_branch = (*node.children)[node.octant(target)];
-            idx = self.first_subnode[idx];
-        }
-    }
-}
-
-template <int Order>
-void acceleration_traversal_with_multipoles(
-    const Octree& self, const Vec3& target, std::optional<size_t> skip_self,
-    std::optional<double> target_h_opt, size_t node_idx, Vec3& out, const TraversalCtx& ctx,
-    const std::vector<typename MultipoleEval<Order>::Moment>& multipoles) {
-    double tx = target.x;
-    double ty = target.y;
-    double tz = target.z;
-    bool softening_enabled = (ctx.hmax != nullptr) || target_h_opt.has_value();
-    size_t target_branch = skip_self ? node_idx : NO_INDEX;
-    size_t idx = node_idx;
-    while (idx != NO_INDEX) {
-        const NodeBh& node_bh = (*ctx.bh)[idx];
-        if (node_bh.mass == 0.0) {
-            idx = self.next_branch[idx];
-            continue;
-        }
-        const Node& node = self.nodes[idx];
-        if (!node.children.has_value()) {
-            LeafArgs leaf{&self.positions, &node.indices, ctx.masses, ctx.softenings};
-            TargetArgs targ{&target, skip_self, target_h_opt, ctx.kernel};
-            leaf_acceleration_sum(leaf, targ, out);
-            idx = self.next_branch[idx];
-            continue;
-        }
-        double dx = node_bh.com.x - tx, dy = node_bh.com.y - ty, dz = node_bh.com.z - tz;
-        double dist2 = dx * dx + dy * dy + dz * dz + ctx.multipole_eps2;
-        bool soft_ok = softening_enabled ? node_soft_ok(idx, dist2, target_h_opt, ctx) : true;
-        if (idx != target_branch && soft_ok && node.size2 < ctx.theta2 * dist2) {
-            auto d = MultipoleEval<Order>::derivatives(dx, dy, dz, ctx.multipole_eps2);
-            out += MultipoleEval<Order>::acceleration(multipoles[idx], d);
-            idx = self.next_branch[idx];
-        } else {
-            if (idx == target_branch) target_branch = (*node.children)[node.octant(target)];
-            idx = self.first_subnode[idx];
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Dispatch entry points (one dispatch per traversal, not per node)
-// port of traversal.rs:661-723
-// ---------------------------------------------------------------------------
-
-namespace {
-
-struct PotentialMultipoleVisitor {
-    const Octree& self;
-    const Vec3& target;
-    std::optional<size_t> skip_self;
-    std::optional<double> target_h_opt;
-    size_t node_idx;
-    double& out;
-    const TraversalCtx& ctx;
-
-    void operator()(const std::vector<Moment0>& m) const {
-        potential_traversal_with_multipoles<0>(self, target, skip_self, target_h_opt, node_idx,
-                                               out, ctx, m);
-    }
-    void operator()(const std::vector<Moment2>& m) const {
-        potential_traversal_with_multipoles<2>(self, target, skip_self, target_h_opt, node_idx,
-                                               out, ctx, m);
-    }
-    void operator()(const std::vector<Moment3>& m) const {
-        potential_traversal_with_multipoles<3>(self, target, skip_self, target_h_opt, node_idx,
-                                               out, ctx, m);
-    }
-    void operator()(const std::vector<Moment4>& m) const {
-        potential_traversal_with_multipoles<4>(self, target, skip_self, target_h_opt, node_idx,
-                                               out, ctx, m);
-    }
-    void operator()(const std::vector<Moment5>& m) const {
-        potential_traversal_with_multipoles<5>(self, target, skip_self, target_h_opt, node_idx,
-                                               out, ctx, m);
-    }
+struct Expansion {
+    double length2 = 0.0;
+    double slope = 0.0;
 };
 
-struct AccelerationMultipoleVisitor {
-    const Octree& self;
-    const Vec3& target;
-    std::optional<size_t> skip_self;
-    std::optional<double> target_h_opt;
-    size_t node_idx;
-    Vec3& out;
-    const TraversalCtx& ctx;
+// Force and potential must use the same geometric and softening criteria.
+template<bool Softened, KernelKind Law>
+static inline std::optional<Expansion> expansion(
+    const Node& node, size_t idx, const TargetArgs& target, double distance2, const TraversalCtx& ctx) {
+    if (!(node.opening_size2 < ctx.theta2 * distance2)) return std::nullopt;
+    // A distant centre of mass can hide a nearby particle (Springel 2005, eq. 19).
+    const Vec3 offset{std::abs(target.point.x - node.center.x),
+                      std::abs(target.point.y - node.center.y),
+                      std::abs(target.point.z - node.center.z)};
+    const double margin = 1.2 * node.half_size;
+    if (offset.x <= margin && offset.y <= margin && offset.z <= margin) return std::nullopt;
 
-    void operator()(const std::vector<Moment0>& m) const {
-        acceleration_traversal_with_multipoles<0>(self, target, skip_self, target_h_opt, node_idx,
-                                                  out, ctx, m);
+    if constexpr (!Softened) return Expansion{};
+    const double ht = target.h;
+    const double hi = ctx.hmax ? std::max(ht, ctx.hmax[idx]) : ht;
+    if (hi <= 0.0) return Expansion{};
+    const double b = hi * hi;
+    if constexpr (Law == KernelKind::CubicSplineW2) {
+        if (cube_distance2(offset, node.half_size) < b) return std::nullopt;
+        return Expansion{};
     }
-    void operator()(const std::vector<Moment2>& m) const {
-        acceleration_traversal_with_multipoles<2>(self, target, skip_self, target_h_opt, node_idx,
-                                                  out, ctx, m);
-    }
-    void operator()(const std::vector<Moment3>& m) const {
-        acceleration_traversal_with_multipoles<3>(self, target, skip_self, target_h_opt, node_idx,
-                                                  out, ctx, m);
-    }
-    void operator()(const std::vector<Moment4>& m) const {
-        acceleration_traversal_with_multipoles<4>(self, target, skip_self, target_h_opt, node_idx,
-                                                  out, ctx, m);
-    }
-    void operator()(const std::vector<Moment5>& m) const {
-        acceleration_traversal_with_multipoles<5>(self, target, skip_self, target_h_opt, node_idx,
-                                                  out, ctx, m);
-    }
-};
-
-} // namespace
-
-static void potential_traversal_cached(const Octree& self, const Vec3& target,
-                                       std::optional<size_t> skip_self,
-                                       std::optional<double> target_h_opt, size_t node_idx,
-                                       double& out, const TraversalCtx& ctx) {
-    if (!self.multipoles.has_value()) {
-        potential_traversal_no_multipoles(self, target, skip_self, target_h_opt, node_idx, out,
-                                          ctx);
-    } else {
-        std::visit(PotentialMultipoleVisitor{self, target, skip_self, target_h_opt, node_idx, out,
-                                             ctx},
-                   *self.multipoles);
-    }
+    // The Plummer force never becomes exactly Newtonian. Keep the existing
+    // near-field cut and use the softened derivatives outside it.
+    const double cutoff = ctx.cutoff_factor * hi;
+    if (distance2 <= cutoff * cutoff) return std::nullopt;
+    const double lo = ctx.hmin ? std::max(ht, ctx.hmin[idx]) : ht;
+    const double a = lo * lo;
+    if (a == b) return Expansion{b};
+    const double s = 0.5 * (a + b);
+    // Approximate max(z, ht^2) - s by slope * (z - s), z = source h^2.
+    // Bound both the Taylor remainder and the error at the kink (ADR-075).
+    const double inv = 0.5 / (cube_distance2(offset, node.half_size) + s);
+    const double q = (b - a) * inv;
+    const double lower = ctx.hmin[idx] * ctx.hmin[idx];
+    const double slope = a == lower ? 1.0 : (b - a) / (b - lower);
+    const double error = slope * (a - lower) * inv;
+    // Also resolve cells with a large mixed length/spatial quadrupole
+    // scale. The length bound alone does not constrain spatial truncation.
+    const double mixed = q * (node.opening_size2 / distance2);
+    if (!(q * q + error + mixed <= ctx.spread_tolerance)) return std::nullopt;
+    return Expansion{s, slope};
 }
 
-static void acceleration_traversal_cached(const Octree& self, const Vec3& target,
-                                          std::optional<size_t> skip_self,
-                                          std::optional<double> target_h_opt, size_t node_idx,
-                                          Vec3& out, const TraversalCtx& ctx) {
-    if (!self.multipoles.has_value()) {
-        acceleration_traversal_no_multipoles(self, target, skip_self, target_h_opt, node_idx, out,
-                                             ctx);
-    } else {
-        std::visit(
-            AccelerationMultipoleVisitor{self, target, skip_self, target_h_opt, node_idx, out, ctx},
-            *self.multipoles);
+template<class Result>
+static inline void correct_plummer(Result& out, double weight, Vec3 first,
+                                   Vec3 d, double inv, double slope) {
+    const double inv2 = inv * inv;
+    const double inv3 = inv2 * inv;
+    const double projected = dot3(d, first) * inv2;
+    if constexpr (std::is_same_v<Result, Vec3>)
+        out += (d * (weight - 5.0 * projected) + first) * (-1.5 * slope * inv3 * inv2);
+    else
+        out += 0.5 * slope * inv3 * (weight - 3.0 * projected);
+}
+
+// Sum from the running value to preserve the source order across leaves.
+template<bool Softened, KernelKind Law, class Result>
+static inline void leaf_sum(const Octree& tree, const Node& node, const TargetArgs& target,
+                            const TraversalCtx& ctx, Result& out) {
+    PairAccumulator<Result> acc{out};
+    for (size_t j : node.indices) {
+        if (j == target.skip) continue;
+        const double m = ctx.masses ? ctx.masses[j] : 1.0;
+        double h = 0.0;
+        if constexpr (Softened) h = ctx.softenings ? std::max(target.h, ctx.softenings[j]) : target.h;
+        const Vec3 d = tree.positions[j] - target.point;
+        acc.add(d, m, acc.factor(d, h, Law));
     }
+    out = acc.finish();
+}
+
+// A single walk for potentials and accelerations. Select the kernel and
+// payload once per target, keeping law and order dispatch out of the walk.
+template<class Result, bool Softened, KernelKind Law = KernelKind::Plummer, class Moments>
+static Result traverse(const Octree& tree, const TargetArgs& target, const TraversalCtx& ctx, Moments moments) {
+    Result out{};
+    const Vec3& point = target.point;
+    // Follow the subdivision tie-breaking to exclude just the matched row.
+    size_t target_branch = target.skip != NO_INDEX ? 0 : NO_INDEX;
+    size_t idx = 0;
+    while (idx != NO_INDEX) {
+        const NodeBh& source = (*ctx.bh)[idx];
+        if (source.mass == 0.0) {
+            idx = tree.next_branch[idx];
+            continue;
+        }
+        const Node& node = tree.nodes[idx];
+        if (!node.children) {
+            leaf_sum<Softened, Law>(tree, node, target, ctx, out);
+            idx = tree.next_branch[idx];
+            continue;
+        }
+        if (idx == target_branch) {
+            target_branch = (*node.children)[node.octant(point)];
+            idx = tree.first_subnode[idx];
+            continue;
+        }
+        const Vec3 d = source.com - point;
+        const double distance2 = norm2(d);
+        const auto cell = expansion<Softened, Law>(node, idx, target, distance2, ctx);
+        if (!cell) {
+            idx = tree.first_subnode[idx];
+            continue;
+        }
+        double inv;
+        if constexpr (std::is_same_v<Moments, std::nullptr_t>) {
+            inv = inv_r_from_r2(distance2 + cell->length2);
+            if constexpr (std::is_same_v<Result, Vec3>)
+                out += d * (source.mass * inv * inv * inv);
+            else
+                out -= source.mass * inv;
+        } else {
+            using Moment = typename std::remove_pointer_t<Moments>::value_type;
+            using Eval = MultipoleEval<Moment::max_order>;
+            const auto derivatives = Eval::derivatives(d.x, d.y, d.z, cell->length2);
+            inv = derivatives.d000;
+            if constexpr (std::is_same_v<Result, Vec3>)
+                out += Eval::acceleration((*moments)[idx], derivatives);
+            else
+                out += Eval::potential((*moments)[idx], derivatives);
+        }
+        if constexpr (Softened && Law == KernelKind::Plummer) {
+            if (cell->slope != 0.0) {
+                const auto& weighted = ctx.length_moments[idx];
+                const double weight = weighted.weight - source.mass * cell->length2;
+                Vec3 first{};
+                if constexpr (!std::is_same_v<Moments, std::nullptr_t>) {
+                    const auto& m = (*moments)[idx];
+                    if constexpr (std::decay_t<decltype(m)>::max_order >= 2) {
+                        // Subtract the same reference length from both moments.
+                        first = weighted.first - Vec3{m.m100, m.m010, m.m001} * cell->length2;
+                    }
+                }
+                correct_plummer(out, weight, first, d, inv, cell->slope);
+            }
+        }
+        idx = tree.next_branch[idx];
+    }
+    return out;
 }
 
 } // namespace detail
@@ -468,33 +174,51 @@ namespace {
 // target particle's own softening. Accumulate in a thread-local value so that
 // neither output format needs initialization or an intermediate result array.
 template <typename Result, typename Output>
-void evaluate_tree(const Octree& tree, std::optional<Vec3View> points, double theta, Output* out) {
+void evaluate_tree(const Octree& tree, std::optional<Vec3View> points, double theta, Output* out,
+                   ParticleTargets particles = {}) {
+    if (!std::isfinite(theta) || theta < 0.0)
+        throw std::invalid_argument("theta must be finite and nonnegative");
     const size_t n = points ? points->size() : tree.positions.size();
+    const double capped = std::min(theta * theta, 0.25);
+    // A common source length can be folded into the target floor once.
+    const bool varying = tree.hmax && tree.hmax->front() != tree.hmin->front();
+    const double floor = tree.hmin ? tree.hmin->front() : 0.0;
     const detail::TraversalCtx ctx{
         &tree.bh_payload(),
         tree.masses ? tree.masses->data() : nullptr,
-        tree.softenings ? tree.softenings->data() : nullptr,
-        tree.hmax ? tree.hmax->data() : nullptr,
-        theta * theta,
-        R2_TINY,
-        tree.kernel,
+        varying ? tree.softenings->data() : nullptr,
+        varying ? tree.hmin->data() : nullptr,
+        varying ? tree.hmax->data() : nullptr,
+        tree.length_moments.data(),
+        std::min(theta * theta, 1.0),
+        capped * capped / 64.0,
+        multipole_min_separation_factor(tree.kernel),
     };
 
     const auto evaluate = [&](size_t i) {
         const Vec3 target = points ? (*points)[i] : tree.positions[i];
-        std::optional<size_t> skip_self;
-        std::optional<double> target_h;
+        size_t skip_self = NO_INDEX;
+        double target_h = floor;
         if (!points) {
             skip_self = i;
-            if (ctx.softenings) target_h = ctx.softenings[i];
+            if (ctx.softenings) target_h = std::max(floor, ctx.softenings[i]);
+        } else {
+            if (particles.source_indices && particles.source_indices[i] >= 0)
+                skip_self = static_cast<size_t>(particles.source_indices[i]);
+            if (particles.softenings) target_h = std::max(floor, particles.softenings[i]);
         }
 
-        Result result{};
-        if constexpr (std::is_same_v<Result, Vec3>) {
-            detail::acceleration_traversal_cached(tree, target, skip_self, target_h, 0, result, ctx);
-        } else {
-            detail::potential_traversal_cached(tree, target, skip_self, target_h, 0, result, ctx);
-        }
+        const detail::TargetArgs query{target, skip_self, target_h};
+        const auto walk = [&](auto moments) {
+            if (!varying && target_h == 0.0)
+                return detail::traverse<Result, false>(tree, query, ctx, moments);
+            if (tree.kernel == KernelKind::CubicSplineW2)
+                return detail::traverse<Result, true, KernelKind::CubicSplineW2>(tree, query, ctx, moments);
+            return detail::traverse<Result, true>(tree, query, ctx, moments);
+        };
+        const Result result = tree.multipoles
+            ? std::visit([&](const auto& moments) { return walk(&moments); }, *tree.multipoles)
+            : walk(nullptr);
         store_result(out, i, result);
     };
     if (n < 1024) {
@@ -517,8 +241,9 @@ void compute_potentials_into(const Octree& tree, double theta, double* out) {
     evaluate_tree<double>(tree, std::nullopt, theta, out);
 }
 
-void accelerations_at_points_into(const Octree& tree, Vec3View points, double theta, double* out) {
-    evaluate_tree<Vec3>(tree, points, theta, out);
+void accelerations_at_points_into(const Octree& tree, Vec3View points, double theta, double* out,
+                                  ParticleTargets particles) {
+    evaluate_tree<Vec3>(tree, points, theta, out, particles);
 }
 
 void potentials_at_points_into(const Octree& tree, Vec3View points, double theta, double* out) {

@@ -65,6 +65,22 @@ def test_vcirc_matches_analytic_point_mass(nbins):
     np.testing.assert_allclose(np.asarray(vcirc), expected, rtol=1e-6)
 
 
+def test_vcirc_keeps_plummer_softening_for_compact_nodes():
+    """The central cluster subtends a tiny angle but still has a softened field."""
+    require_native()
+    sim = pynbody.new(dm=16)
+    points = np.zeros((len(sim), 3))
+    points[:, 2] = np.repeat([-1e-7, 1e-7], 8)
+    sim["pos"] = SimArray(points, "kpc")
+    sim["mass"] = SimArray(np.full(len(sim), 1e10 / len(sim)), "Msol")
+    sim["smooth"] = SimArray(np.full(len(sim), 1000.0), "pc")
+    bins = Bin1D("rxy", vmin="2.8 kpc", vmax="3.8 kpc", nbins=5)(sim)
+    radius = np.asarray(bins.centers)
+    gm = units.G.in_units("kpc km^2 s^-2 Msol^-1") * 1e10
+    expected = np.sqrt(gm * radius**2 / (radius**2 + 1.0 + 1e-14) ** 1.5)
+    np.testing.assert_allclose(np.asarray(bins["vcirc"]), expected, rtol=2e-12)
+
+
 def test_vcirc_without_native_extension_names_it(monkeypatch):
     """Without the extension, ``vcirc`` stays listed but raises a clear ImportError.
 

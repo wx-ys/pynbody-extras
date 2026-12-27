@@ -99,3 +99,18 @@ def test_snapshot_converts_detached_lengths_in_cosmological_context(point_mass, 
 def test_unknown_snapshot_solver_options_fail_by_name(point_mass, calculate):
     with pytest.raises(TypeError, match="thetta"):
         calculate(point_mass, thetta=0.2, threads=1)
+
+
+@pytest.mark.parametrize("method", ["direct", "tree"])
+@pytest.mark.parametrize("calculate", [calculate_potential, calculate_acceleration])
+def test_snapshot_promotes_before_scaling_nearby_float32_targets(point_mass, method, calculate):
+    # Both integers in pc are exactly representable in single precision.
+    # Scaling in that precision nearly doubles the inferred 1 pc separation.
+    point_mass["pos"][0, 0] = 10_000.0
+    x = SimArray(np.array([[10_000_001, 0, 0]], dtype=np.float32), "pc")
+    h = SimArray(np.array([0.75], dtype=np.float32), "pc")
+    options = {"method": method, "kernel": KernelKind.Plummer}
+    expected = calculate(point_mass, np.array([[10_000.001, 0, 0]]), softening=0.00075, **options)
+    actual = calculate(point_mass, x, softening=h, **options)
+    np.testing.assert_allclose(np.asarray(actual), np.asarray(expected), rtol=1e-11, atol=0)
+    assert x.dtype == h.dtype == np.float32 and x.units == h.units == units.pc

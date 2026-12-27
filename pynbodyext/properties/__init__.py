@@ -62,6 +62,10 @@ if TYPE_CHECKING:
         star_forming_sequence as star_forming_sequence,
     )
     from pynbodyext.analysis.frequencies import FrequencyMap as FrequencyMap, frequency_map as frequency_map
+    from pynbodyext.analysis.histories.angular_momentum import (
+        AngularMomentumBudget as AngularMomentumBudget,
+        angular_momentum_budget as angular_momentum_budget,
+    )
     from pynbodyext.analysis.histories.assembly import (
         AssemblyHistory as AssemblyHistory,
         FirstCrossing as FirstCrossing,
@@ -117,6 +121,7 @@ if TYPE_CHECKING:
         fit_cylindrical_potential as fit_cylindrical_potential,
         fit_potential as fit_potential,
     )
+    from pynbodyext.analysis.torque import TorqueResult as TorqueResult
     from pynbodyext.calculate.bins.conditional import conditional_distribution as conditional_distribution
     from pynbodyext.calculate.bins.gas_maps import covering_fraction as covering_fraction
     from pynbodyext.calculate.nodes.properties import PropertyBase as PropertyBase
@@ -179,9 +184,11 @@ if TYPE_CHECKING:
     from pynbodyext.extensions.postprocessors.species import GasSpeciesField as GasSpeciesField
     from pynbodyext.extensions.postprocessors.streamlines import Streamline as Streamline
     from pynbodyext.extensions.postprocessors.surface_transport import (
+        AngularMomentumFlux as AngularMomentumFlux,
         SurfaceIntegral as SurfaceIntegral,
         SurfaceStatistics as SurfaceStatistics,
         SurfaceTransport as SurfaceTransport,
+        angular_momentum_flux as angular_momentum_flux,
         surface_integral as surface_integral,
         surface_statistics as surface_statistics,
         surface_transport as surface_transport,
@@ -191,6 +198,7 @@ if TYPE_CHECKING:
         IsoSurface as IsoSurface,
         SurfaceFlux as SurfaceFlux,
     )
+    from pynbodyext.extensions.postprocessors.torque import TorqueMap as TorqueMap, TorqueProfile as TorqueProfile
     from pynbodyext.extensions.postprocessors.velocity_spectrum import (
         DensityVelocitySpectrum as DensityVelocitySpectrum,
         density_velocity_spectrum as density_velocity_spectrum,
@@ -299,6 +307,10 @@ if TYPE_CHECKING:
         HydrogenPartition as HydrogenPartition,
         IonizationEquilibrium as IonizationEquilibrium,
         SpeciesBudget as SpeciesBudget,
+    )
+    from pynbodyext.extensions.properties.torque import (
+        GravitationalTorque as GravitationalTorque,
+        TorqueMatrix as TorqueMatrix,
     )
     from pynbodyext.extensions.properties.trajectories import ParticleSample as ParticleSample
     from pynbodyext.extensions.properties.turbulence import (

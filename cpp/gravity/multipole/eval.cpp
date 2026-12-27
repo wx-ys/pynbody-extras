@@ -95,6 +95,7 @@ MultipoleMoment moment_to_full_o4(const Moment4& m) {
 // Gravitational potential from order-5 multipole.
 double gravity_potential_multipole_o5(const MultipoleMoment& m, const PotentialDerivatives& d) {
     double phi = -m.m000 * d.d000;
+    phi -= m.m100 * d.d100 + m.m010 * d.d010 + m.m001 * d.d001;
     phi -= m.m200 * d.d200 + m.m020 * d.d020 + m.m002 * d.d002;
     phi -= m.m110 * d.d110 + m.m101 * d.d101 + m.m011 * d.d011;
     phi -= m.m300 * d.d300 + m.m030 * d.d030 + m.m003 * d.d003;
@@ -223,6 +224,8 @@ void MultipoleEval<2>::add_assign(Moment& acc, const Moment& other) {
 template<int Order, class Moment, class Derivatives>
 static double potential_order(const Moment& m, const Derivatives& d) {
     double phi = -m.m000 * d.d000;
+    // The stored centre of mass can be rounded, leaving a nonzero dipole.
+    phi -= m.m100 * d.d100 + m.m010 * d.d010 + m.m001 * d.d001;
     phi -= m.m200 * d.d200 + m.m020 * d.d020 + m.m002 * d.d002;
     phi -= m.m110 * d.d110 + m.m101 * d.d101 + m.m011 * d.d011;
     if constexpr (Order >= 3) {

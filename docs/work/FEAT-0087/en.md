@@ -67,6 +67,8 @@ flux sums. Vary noise, sampling, grid scale, tracer and field coverage.
 
 ## Review criteria
 
+- Reuse the common timeline reader, preserve the angular origin on meshes
+  and compare directed disks to moving triangles in a translating frame.
 - Protect local geometry against loss of precision from a large origin or
   cumulative arc length. At the curvature limit, exclude the singular strip
   consistently from transport and branch-wide profile support. Cover

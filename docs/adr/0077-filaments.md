@@ -14,7 +14,10 @@ arrays. Keep numerical work independent of calculator and storage code
 (ADR-067). Grid layouts, image orientation, particle deposition, sampling,
 threshold group selection and oriented surface budgets keep their owners.
 Mesh and filament surfaces share one private crossing, advection and
-coverage implementation within the postprocessor family.
+coverage implementation within the postprocessor family. Distinguish
+the velocity of a boundary from the velocity of the angular reference
+frame. Retain the angular origin for mesh budget checks. Look up saved
+graphs, gaps and receipts through the same timeline reader as trajectories.
 No change to the graph engine, replay format or native interfaces is needed.
 
 Use the aligned mass field protocol of ADR-078 in ParticleDeposit for

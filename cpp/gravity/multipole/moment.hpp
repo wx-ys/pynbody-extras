@@ -9,6 +9,7 @@ namespace gravity {
 // Full Cartesian multipole moment up to order 5 (56 coefficients).
 // M_lmn stores 1/(l! m! n!) * sum m_i x_i^l y_i^m z_i^n about a chosen origin.
 struct MultipoleMoment {
+    static constexpr int max_order = 5;
     // order 0
     double m000;
     // order 1
@@ -36,11 +37,13 @@ struct MultipoleMoment {
 // Compact storage — only the fields needed for a given order.
 
 struct Moment0 {
+    static constexpr int max_order = 0;
     double m000;
     explicit Moment0(const MultipoleMoment& v) : m000(v.m000) {}
 };
 
 struct Moment2 {
+    static constexpr int max_order = 2;
     double m000, m100, m010, m001, m200, m020, m002, m110, m101, m011;
     explicit Moment2(const MultipoleMoment& v)
         : m000(v.m000), m100(v.m100), m010(v.m010), m001(v.m001),
@@ -49,6 +52,7 @@ struct Moment2 {
 };
 
 struct Moment3 {
+    static constexpr int max_order = 3;
     double m000, m100, m010, m001, m200, m020, m002, m110, m101, m011;
     double m300, m030, m003, m210, m201, m120, m102, m021, m012, m111;
     explicit Moment3(const MultipoleMoment& v)
@@ -61,6 +65,7 @@ struct Moment3 {
 };
 
 struct Moment4 {
+    static constexpr int max_order = 4;
     double m000, m100, m010, m001, m200, m020, m002, m110, m101, m011;
     double m300, m030, m003, m210, m201, m120, m102, m021, m012, m111;
     double m400, m040, m004, m310, m301, m130, m103, m031, m013;

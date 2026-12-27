@@ -3,6 +3,8 @@
 #include <cstddef>
 #include <vector>
 #include <optional>
+#include <type_traits>
+#include "gravity/common.hpp"
 #include "gravity/vec3.hpp"
 #include "gravity/kernel.hpp"
 
@@ -20,6 +22,10 @@ public:
     const double* packed_double() const { return stride_ == 1 ? doubles_ : nullptr; }
     const float* packed_float() const { return stride_ == 1 ? singles_ : nullptr; }
     explicit operator bool() const { return doubles_ || singles_; }
+    void check_lengths(std::size_t n) const {
+        if (stride_ == 0 && n > 0) n = 1;
+        for (std::size_t i = 0; i < n; ++i) check_softening((*this)[i]);
+    }
     double operator[](std::size_t i) const {
         const auto offset = static_cast<std::ptrdiff_t>(i) * stride_;
         if (doubles_) return doubles_[offset];
@@ -30,7 +36,8 @@ public:
 // Null targets select self-gravity. The disjoint output holds xyz triples
 // or scalar potentials, one per target (no elements for an empty source).
 void direct_accelerations_into(Vec3View positions, ScalarView masses, ScalarView softenings,
-                               std::optional<Vec3View> targets, std::optional<KernelKind> kernel, double* out);
+                               std::optional<Vec3View> targets, std::optional<KernelKind> kernel, double* out,
+                               ParticleTargets particles = {});
 void direct_potentials_into(Vec3View positions, ScalarView masses, ScalarView softenings,
                             std::optional<Vec3View> targets, std::optional<KernelKind> kernel, double* out);
 
@@ -53,46 +60,51 @@ constexpr int direct_target_threads(std::size_t sources, std::size_t targets, in
 // Accumulators — allow a single generic loop for both accel & potential
 // ===========================================================================
 
-/// Accumulator for gravitational acceleration [ax, ay, az].
-struct AccelAccumulator {
-    double ax = 0.0, ay = 0.0, az = 0.0;
-    using output_type = Vec3;
+// The shared radial factor is independent of mass and pair orientation.
+// A symmetric pair evaluates it once. Leaves and point queries use the
+// same function, including inside the spline support.
+template<class Result>
+struct PairAccumulator {
+    using output_type = Result;
+    Result value{};
 
-    // g = m / r^3 -> g = m * invr^3
-    void add_newton(double dx, double dy, double dz, double m, double invr) {
-        double invr2 = invr * invr;
-        double invr3 = invr2 * invr;
-        double g = m * invr3;
-        ax += dx * g;
-        ay += dy * g;
-        az += dz * g;
+    static double factor(const Vec3& d, double h, KernelKind kernel) {
+        // Fix which square is rounded first. Otherwise contraction can depend
+        // on the input strides or on whether two targets share a source read.
+#if defined(FP_FAST_FMA) || defined(__FMA__) || defined(__ARM_FEATURE_FMA)
+        double r2 = std::fma(d.z, d.z, std::fma(d.y, d.y, d.x * d.x));
+#else
+        double r2 = norm2(d);
+#endif
+        if (h > 0.0) {
+            if (kernel == KernelKind::Plummer) {
+                r2 += h * h;
+            } else if (r2 < h * h) {
+                const double r = std::sqrt(r2 + R2_TINY);
+                if constexpr (std::is_same_v<Result, Vec3>) return kernel_accel_factor(kernel, r, h);
+                else return kernel_potential_per_unit_mass(kernel, r, h);
+            }
+        } else if (r2 == 0.0) {
+            if constexpr (std::is_same_v<Result, Vec3>) return std::numeric_limits<double>::quiet_NaN();
+            else return -std::numeric_limits<double>::infinity();
+        }
+        const double inv = inv_r_from_r2(r2);
+        if constexpr (std::is_same_v<Result, Vec3>) return inv * inv * inv;
+        else return -inv;
     }
 
-    void add_softened(double dx, double dy, double dz, double m, double r, double h, KernelKind k) {
-        double g = m * kernel_accel_factor(k, r, h);
-        ax += dx * g;
-        ay += dy * g;
-        az += dz * g;
+    void add(const Vec3& d, double mass, double radial) {
+        // A coincident tracer has no field, even for a singular kernel.
+        if (mass == 0.0) return;
+        if constexpr (std::is_same_v<Result, Vec3>) value += d * (mass * radial);
+        else value += mass * radial;
     }
 
-    Vec3 finish() const { return Vec3(ax, ay, az); }
+    Result finish() const { return value; }
 };
 
-/// Accumulator for gravitational potential phi.
-struct PotAccumulator {
-    double phi = 0.0;
-    using output_type = double;
-
-    void add_newton(double /*dx*/, double /*dy*/, double /*dz*/, double m, double invr) {
-        phi += -m * invr;
-    }
-
-    void add_softened(double /*dx*/, double /*dy*/, double /*dz*/, double m, double r, double h, KernelKind k) {
-        phi += m * kernel_potential_per_unit_mass(k, r, h);
-    }
-
-    double finish() const { return phi; }
-};
+using AccelAccumulator = PairAccumulator<Vec3>;
+using PotAccumulator = PairAccumulator<double>;
 
 // ===========================================================================
 // Generic direct-sum implementations (defined in direct.cpp)

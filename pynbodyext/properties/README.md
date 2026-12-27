@@ -80,6 +80,9 @@ small kernel near the far end of a long ray is remeasured on the next run.
 | `dynamics` | [kernels/dynamics.py](../kernels/dynamics.py) | Epicyclic frequency from a rotation curve | `epicyclic_frequency` |
 | `potential` | [analysis/potential.py](../analysis/potential.py) | Fit, compare and save [potential models](../../docs/orbits.md) | `PotentialModel`, `fit_potential`, `fit_cylindrical_potential`, `direct_field` |
 | `potential` | [properties/potential.py](../extensions/properties/potential.py) | Spherical and cylindrical expansion calculators | `PotentialExpansion`, `CylindricalExpansion` |
+| `torque` | [properties/torque.py](../extensions/properties/torque.py) | [Torque measurements](../../docs/torque.md) and source–target exchange | `GravitationalTorque`, `TorqueMatrix` |
+| `torque` | [analysis/torque.py](../analysis/torque.py) | Retain particle forces and reduce them in space | `TorqueResult` |
+| `torque` | [postprocessors/torque.py](../extensions/postprocessors/torque.py) | Radial profiles and signed maps | `TorqueProfile`, `TorqueMap` |
 | `orbits` | [analysis/orbits.py](../analysis/orbits.py) | Static and rigidly rotating test-particle orbits | `OrbitTrack`, `integrate_orbit` |
 | `orbits` | [postprocessors/orbits.py](../extensions/postprocessors/orbits.py) | Integrate and analyse an upstream field | `OrbitIntegration`, `OrbitFrequencies` |
 | `frequencies` | [analysis/frequencies.py](../analysis/frequencies.py) | Frequency maps, drift, resonances and candidate families | `FrequencyMap`, `frequency_map` |
@@ -183,6 +186,7 @@ at that offset. For weighted bins and discrete inverse CDF queries, see the
 | `phase_space` | [analysis/phase_space.py](../analysis/phase_space.py) | Measure source particles, independent probes or excess mass | `phase_space_density`, `phase_space_distribution`, `PhaseSpaceEstimate`, `PhaseSpaceCurve` |
 | `phase_space` | [analysis/histories/phase_space.py](../analysis/histories/phase_space.py) | Compare tracked populations on a shared density grid | `PhaseSpaceMixing`, `MixingHistory` |
 | `trajectories` | [analysis/histories/trajectories.py](../analysis/histories/trajectories.py) | Particle tracks, ejection and return intervals | `particle_trajectories`, `ParticleTrajectories`, `RecyclingEvent` |
+| `angular_momentum` | [analysis/histories/angular_momentum.py](../analysis/histories/angular_momentum.py) | Fixed-ID and control-volume angular momentum budgets | `AngularMomentumBudget`, `angular_momentum_budget` |
 | `filaments` | [analysis/histories/filaments.py](../analysis/histories/filaments.py) | Compare a reference branch across measured epochs | `filament_history` |
 | `track_environment` | [analysis/histories/track_environment.py](../analysis/histories/track_environment.py) | Ambient fields along tracks, phase residence and integrated ram pressure | `trajectory_environment`, `phase_residence`, `TrajectoryEnvironment` |
 | `events` | [analysis/histories/events.py](../analysis/histories/events.py) | Threshold crossings and changes across mergers | `threshold_crossings`, `merger_changes`, `EvolutionEvent` |
@@ -246,7 +250,7 @@ For a selected binned image use [`.image.clumps()`](../calculate/bins/README.md)
 | `clump_catalogue` | [kernels/clump_catalogue.py](../kernels/clump_catalogue.py) | Build a catalogue from grid clump arrays | `grid_clump_catalogue` |
 | `surfaces` | [postprocessors/surfaces.py](../extensions/postprocessors/surfaces.py) | Find clumps, isosurfaces and fluxes in an upstream field | `GridClumps`, `IsoSurface`, `SurfaceFlux` |
 | `surfaces` | [kernels/surfaces.py](../kernels/surfaces.py) | Clump trees, triangulated surfaces and fluxes from arrays | `clump_tree`, `ClumpTree`, `grid_clumps`, `iso_surface`, `surface_flux`, `triangular_surface` |
-| `surface_transport` | [postprocessors/surface_transport.py](../extensions/postprocessors/surface_transport.py) | Multi-field surface statistics, vector integrals and transport | `SurfaceStatistics`, `SurfaceIntegral`, `SurfaceTransport`, `surface_integral`, `surface_statistics`, `surface_transport` |
+| `surface_transport` | [postprocessors/surface_transport.py](../extensions/postprocessors/surface_transport.py) | Multi-field surface statistics, vector integrals and transport | `SurfaceStatistics`, `SurfaceIntegral`, `SurfaceTransport`, `surface_integral`, `surface_statistics`, `surface_transport`, `AngularMomentumFlux`, `angular_momentum_flux` |
 | `filaments` | [postprocessors/filaments.py](../extensions/postprocessors/filaments.py) | [Filament extraction](../../docs/filaments.md) from spatial grids and maps | `FilamentSkeleton`, `filament_skeleton` |
 | `filaments` | [kernels/filaments.py](../kernels/filaments.py) | Branch geometry, transported frames and distances | `filament_graph`, `filament_frame`, `filament_distance` |
 | `filament_matching` | [kernels/filament_matching.py](../kernels/filament_matching.py) | Compare tracers by bidirectional arc coverage | `match_filaments` |

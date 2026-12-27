@@ -1,6 +1,6 @@
 """Area-weighted statistics and flux budgets on oriented triangular meshes."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any
 
 import numpy as np
@@ -24,12 +24,15 @@ from pynbodyext.extensions.postprocessors._surface_transport import (
     _center,
     _coverage,
 )
+from pynbodyext.kernels._orbit_units import vectors
 from pynbodyext.kernels.surfaces import _face_samples
 
 __all__ = [
     "SurfaceStatistics",
     "SurfaceIntegral",
     "SurfaceTransport",
+    "AngularMomentumFlux",
+    "angular_momentum_flux",
     "surface_statistics",
     "surface_integral",
     "surface_transport",
@@ -175,6 +178,56 @@ def surface_integral(
     return _budget(area, flux, unit, flux)
 
 
+def _face_sampler(
+    surface: _Surface, sources: Mapping[str, Any], fields: Mapping[str, str] | None
+) -> Callable[..., np.ndarray]:
+    keys = _field_keys(fields, {k: v for k, v in sources.items() if v is not None})
+
+    def sample(name: str, unit: str, vector: bool = False) -> np.ndarray:
+        field = keys.get(name, "density" if name == "density" else "values")
+        source = sources[name]
+        if not vector and isinstance(source, Mapping) and np.any(np.asanyarray(source[field]) < 0):
+            raise ValueError(f"{name} grid must be nonnegative.")
+        values = np.asarray(_face_samples(source, field, surface["centroids"], (3,) if vector else (), unit))
+        if not vector and np.any(values < 0):
+            raise ValueError(f"{name} must be nonnegative.")
+        return values
+
+    return sample
+
+
+class _Advection:
+    """Share sampled fields between material, angular momentum and energy rates."""
+
+    def __init__(
+        self,
+        surface: _Surface,
+        sample: Callable[..., np.ndarray],
+        moving: bool,
+        center: Any,
+        *,
+        frame_velocity: np.ndarray | None = None,
+        kinetic: bool = True,
+    ) -> None:
+        self.area = np.asarray(surface["face_area"].in_units("kpc^2"))
+        self.velocity = sample("velocity", _SPEED, True)
+        self.density = sample("density", _RHO)
+        origin = _center(center)
+        self.levers = np.asarray(surface["centroids"].in_units("kpc")) - origin
+        self.vn, self.volume_rate, terms = _advective_fluxes(
+            self.levers,
+            surface["normals"],
+            self.area,
+            self.velocity,
+            self.density,
+            sample("surface_velocity", _SPEED, True) if moving else None,
+            frame_velocity=frame_velocity,
+            kinetic=kinetic,
+        )
+        self.budgets = {key: _budget(self.area, np.asarray(x), x.units, self.vn) for key, x in terms.items()}
+        self.budgets["angular_momentum"]["center"] = SimArray(origin.copy(), "kpc")
+
+
 def surface_transport(
     surface: _Surface,
     velocity: Any,
@@ -217,7 +270,8 @@ def surface_transport(
     -------
     dict
         Mass (Msol/yr), kinetic (erg/s) and angular momentum transport budgets,
-        with optional enthalpy, magnetic and Poynting terms.
+        with optional enthalpy, magnetic and Poynting terms. The angular
+        momentum budget retains its center in kpc for time integration.
 
     See Also
     --------
@@ -271,34 +325,13 @@ def surface_transport(
         "magnetic_field": magnetic_field,
         "surface_velocity": surface_velocity,
     }
-    keys = _field_keys(fields, {k: v for k, v in sources.items() if v is not None})
-    centers, normals = surface["centroids"], surface["normals"]
-    area = np.asarray(surface["face_area"].in_units("kpc^2"))
-
-    def sample(name: str, unit: str, vector: bool = False) -> np.ndarray:
-        field = keys.get(name, "density" if name == "density" else "values")
-        source = sources[name]
-        if not vector and isinstance(source, Mapping) and np.any(np.asanyarray(source[field]) < 0):
-            raise ValueError(f"{name} grid must be nonnegative.")
-        values = np.asarray(_face_samples(source, field, centers, (3,) if vector else (), unit))
-        if not vector and np.any(values < 0):
-            raise ValueError(f"{name} must be nonnegative.")
-        return values
-
-    vel = sample("velocity", _SPEED, True)
-    rho = sample("density", _RHO)
-    vn, volume_rate, terms = _advective_fluxes(
-        np.asarray(centers.in_units("kpc")) - _center(center),
-        normals,
-        area,
-        vel,
-        rho,
-        None if surface_velocity is None else sample("surface_velocity", _SPEED, True),
-    )
-    result = {key: _budget(area, np.asarray(x), x.units, vn) for key, x in terms.items()}
+    sample = _face_sampler(surface, sources, fields)
+    flow = _Advection(surface, sample, surface_velocity is not None, center)
+    area, vel, vn = flow.area, flow.velocity, flow.vn
+    result = flow.budgets
     if pressure is not None:
-        enthalpy_density = rho * sample("internal_energy", _ENERGY) + sample("pressure", _RHO + " " + _ENERGY)
-        result["enthalpy"] = _budget(area, enthalpy_density * volume_rate * _POWER, "erg s^-1", vn)
+        enthalpy_density = flow.density * sample("internal_energy", _ENERGY) + sample("pressure", _RHO + " " + _ENERGY)
+        result["enthalpy"] = _budget(area, enthalpy_density * flow.volume_rate * _POWER, "erg s^-1", vn)
     if magnetic_field is not None:
         field = sample("magnetic_field", _GAUSS, True)
         result["magnetic"] = surface_integral(surface, SimArray(field, _GAUSS))
@@ -496,3 +529,193 @@ class SurfaceTransport(PostprocessorBase[dict[str, _Budget]]):
     def process(self, value: Any) -> dict[str, _Budget]:
         """Evaluate mass, angular momentum and energy budgets through the supplied oriented surface."""
         return surface_transport(**value, center=self.center, fields=self.fields, ideal_mhd=self.ideal_mhd)
+
+
+def _orientation(surface: _Surface, area: np.ndarray) -> tuple[bool, bool]:
+    """Check directed edge pairing and the sign of the summed oriented volume."""
+    faces = np.asarray(surface["faces"])
+    if not len(faces):
+        return False, False
+    edges = np.stack((faces.ravel(), np.roll(faces, -1, axis=1).ravel()), axis=1)
+    ordered = edges[np.lexsort((edges[:, 1], edges[:, 0]))]
+    reverse = edges[np.lexsort((edges[:, 0], edges[:, 1])), ::-1]
+    if not np.array_equal(ordered, reverse) or np.any(np.all(ordered[1:] == ordered[:-1], axis=1)):
+        return False, False
+    centers = np.asarray(surface["centroids"].in_units("kpc"))
+    volumes = np.einsum("ij,ij->i", centers - centers[0], surface["normals"]) * area
+    return True, bool(volumes.sum() > 0)
+
+
+def _origin_velocity(value: Any) -> np.ndarray:
+    velocity = vectors(value, _SPEED, "frame_velocity")
+    if velocity.shape != (3,):
+        raise ValueError("frame_velocity must be one xyz velocity.")
+    return velocity
+
+
+def angular_momentum_flux(
+    surface: _Surface,
+    velocity: Any,
+    density: Any,
+    *,
+    pressure: Any = None,
+    magnetic_field: Any = None,
+    center: Any = (0.0, 0.0, 0.0),
+    frame_velocity: Any = (0.0, 0.0, 0.0),
+    surface_velocity: Any = None,
+    fields: Mapping[str, str] | None = None,
+) -> _Budget:
+    """Measure outward advected angular momentum and applied surface stress torques.
+
+    Parameters
+    ----------
+    surface : mapping
+        Oriented triangular mesh with normals pointing out of the volume.
+    velocity : array-like or mapping
+        Physical xyz velocities with units. Use constants, face samples or grids.
+    density : array-like or mapping
+        Nonnegative mass density with units.
+    pressure : array-like or mapping, optional
+        Isotropic pressure in energy per volume, excluding magnetic pressure.
+    magnetic_field : array-like or mapping, optional
+        Physical magnetic vectors in Gaussian cgs units.
+    center : array-like, optional
+        Angular momentum origin in kpc, default zero.
+    frame_velocity : array-like, optional
+        Translating origin velocity in km/s, default zero.
+    surface_velocity : array-like or mapping, optional
+        Physical boundary velocities with units. Default stationary in input axes.
+    fields : mapping, optional
+        Input to grid field names. Defaults to "density" for mass density
+        and "values" elsewhere.
+
+    Returns
+    -------
+    dict
+        Mass and angular_momentum budgets with signed net rates, independent
+        coverage and face samples. Optional pressure_torque and magnetic_torque
+        include face_torque and net in Msol (km/s)². The closed and outward flags
+        test edge pairing and the sign of the summed oriented volume.
+
+    See Also
+    --------
+    surface_transport : Include energy fluxes.
+    angular_momentum_budget : Integrate the rates over a time series.
+
+    Notes
+    -----
+    Subtract surface velocity for the crossing speed and frame velocity for
+    the carried specific angular momentum. Integrate r cross traction with
+    traction -P n and (B (B dot n) - |B|² n/2)/(4 pi). With outward normals
+    subtract the advected flux and add both applied torques. Evaluate at
+    face centroids. Missing area is never rescaled. Inspect mesh orientation
+    separately for disconnected components, cavities or self-intersections.
+
+    Examples
+    --------
+    >>> from pynbody.array import SimArray
+    >>> from pynbodyext.properties import angular_momentum_flux, triangular_surface
+    >>> mesh = triangular_surface([[0, 0, 0], [2, 0, 0], [0, 1, 0]], [[0, 1, 2]])
+    >>> v = SimArray([0.0, 0.0, 1.0], "km s^-1")
+    >>> flux = angular_momentum_flux(mesh, v, SimArray(2.0, "Msol kpc^-3"), surface_velocity=v)
+    >>> assert not flux["closed"] and flux["mass"]["net"] == 0
+    """
+    sample = _face_sampler(
+        surface,
+        {
+            "velocity": velocity,
+            "density": density,
+            "pressure": pressure,
+            "magnetic_field": magnetic_field,
+            "surface_velocity": surface_velocity,
+        },
+        fields,
+    )
+    bulk = _origin_velocity(frame_velocity)
+    flow = _Advection(surface, sample, surface_velocity is not None, center, frame_velocity=bulk, kinetic=False)
+    area = flow.area
+    result: _Budget = flow.budgets
+    result["closed"], result["outward"] = _orientation(surface, area)
+    result.update(center=result["angular_momentum"]["center"], frame_velocity=SimArray(bulk.copy(), _SPEED))
+    normals = np.asarray(surface["normals"])
+    pressure_unit = _RHO + " " + _ENERGY
+
+    def stress(traction: np.ndarray) -> _Budget:
+        torque = np.cross(flow.levers, traction) * area[:, None]
+        valid = np.isfinite(torque).all(axis=1)
+        net = torque[valid].sum(axis=0) if valid.any() or not len(area) else np.full(3, np.nan)
+        return {
+            **_coverage(area, valid),
+            "face_torque": SimArray(torque, "Msol " + _ENERGY),
+            "net": SimArray(net, "Msol " + _ENERGY),
+        }
+
+    if pressure is not None:
+        result["pressure_torque"] = stress(-sample("pressure", pressure_unit)[:, None] * normals)
+    if magnetic_field is not None:
+        b = sample("magnetic_field", _GAUSS, True)
+        bn = np.einsum("ij,ij->i", b, normals)
+        b2 = np.einsum("ij,ij->i", b, b)
+        convert = units.Unit("g cm^-1 s^-2").ratio(pressure_unit)
+        result["magnetic_torque"] = stress((b * bn[:, None] - 0.5 * b2[:, None] * normals) * (convert / (4 * np.pi)))
+    return result
+
+
+@PostprocessorBase.dataclass
+class AngularMomentumFlux(PostprocessorBase[_Budget]):
+    """Measure angular momentum advection and optional surface stress torques.
+
+    Parameters
+    ----------
+    center : array-like, optional
+        Origin in kpc, default zero.
+    frame_velocity : array-like, optional
+        Reference velocity in km/s for carried momentum, default zero.
+    fields : mapping, optional
+        Input name to grid field name.
+    source : Pipeline
+        Provide surface, velocity and density, optionally pressure, magnetic_field
+        and surface_velocity. Use unit-bearing fields in a common physical frame.
+
+    Returns
+    -------
+    dict
+        calc(sim) and calc.run(sim).value return mass and angular_momentum
+        fluxes, optional stress torques, coverage and orientation checks.
+
+    See Also
+    --------
+    angular_momentum_flux : Measure on an existing mesh and fields.
+
+    Notes
+    -----
+    A positive normal crossing removes material from an outward-oriented volume.
+    The stress torques are the torques applied to that volume.
+
+    Examples
+    --------
+    Use a prepared Pipeline named inputs with a closed mesh and finite fields.
+
+    >>> from pynbodyext.properties import AngularMomentumFlux
+    >>> result = AngularMomentumFlux(source=inputs)(sim)
+    >>> assert result["angular_momentum"]["net"].shape == (3,)
+    """
+
+    signature_name = "pynbodyext.properties.AngularMomentumFlux"
+
+    center: Any = (0.0, 0.0, 0.0)
+    frame_velocity: Any = (0.0, 0.0, 0.0)
+    fields: Mapping[str, str] | None = None
+
+    def __post_init__(self) -> None:
+        self.center = tuple(_center(self.center).tolist())
+        self.frame_velocity = tuple(_origin_velocity(self.frame_velocity).tolist())
+        record_init_value(self, "center", self.center)
+        record_init_value(self, "frame_velocity", self.frame_velocity)
+        _freeze_fields(self)
+
+    def process(self, value: Any) -> _Budget:
+        """Integrate advected angular momentum and traction on the supplied mesh."""
+        return angular_momentum_flux(
+            **value, center=self.center, frame_velocity=self.frame_velocity, fields=self.fields
+        )

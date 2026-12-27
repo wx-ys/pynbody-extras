@@ -8,6 +8,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cmath>
 #include <mutex>
 #include <shared_mutex>
 #include <optional>
@@ -78,6 +79,37 @@ static ScalarView column(OptionalArray& a, const char* name, size_t n) {
     const auto step = a->strides(0) / a->itemsize();
     if (a->itemsize() == sizeof(float)) return {static_cast<const float*>(a->data()), step};
     return {static_cast<const double*>(a->data()), step};
+}
+
+template<class T>
+static const T* target_column(const OptionalArray& a, const char* name, size_t n) {
+    if (!a) return nullptr;
+    if (a->ndim() != 1 || static_cast<size_t>(a->shape(0)) != n ||
+        !py::array_t<T, py::array::c_style>::check_(*a) || !a->attr("flags").attr("aligned").cast<bool>())
+        throw py::value_error(std::string(name) + " requires a packed, aligned vector of target length");
+    return static_cast<const T*>(a->data());
+}
+
+static ParticleTargets particle_targets(Vec3View sources, Vec3View targets, const OptionalArray& rows,
+                                         const OptionalArray& lengths, double box = 0.0) {
+    ParticleTargets data{target_column<std::int64_t>(rows, "source_indices", targets.size()),
+                         target_column<double>(lengths, "target_softening", targets.size()), box};
+    if (!std::isfinite(box) || box < 0) throw py::value_error("Invalid box_size");
+    // Following the target octant excludes a source only if its coordinates match.
+    if (rows || lengths) {
+        for (size_t i = 0; i < targets.size(); ++i) {
+            if (lengths && (!std::isfinite(data.softenings[i]) || data.softenings[i] < 0))
+                throw py::value_error("target_softening must be finite and nonnegative");
+            if (!rows || data.source_indices[i] == -1) continue;
+            const auto j = static_cast<size_t>(data.source_indices[i]);
+            if (data.source_indices[i] < 0 || j >= sources.size())
+                throw py::value_error("source_indices must be -1 or valid source rows");
+            const Vec3 p = sources[j], q = targets[i];
+            if (p.x != q.x || p.y != q.y || p.z != q.z)
+                throw py::value_error("source_indices must match target positions");
+        }
+    }
+    return data;
 }
 
 // Cached trees keep an independent snapshot of the source particles.
@@ -171,11 +203,13 @@ struct PyOctree {
     }
 
     template<bool Acceleration>
-    py::array_t<double> at_points(PyArr points, double theta, size_t threads) {
+    py::array_t<double> at_points(PyArr points, double theta, size_t threads, OptionalArray rows = {},
+                                  OptionalArray lengths = {}) {
         const auto view = triples(points, "points");
+        const auto data = particle_targets(inner.positions, view, rows, lengths);
         return evaluate<Acceleration>(view.size(), threads, [&](double* out) {
             std::shared_lock lock(mutex);
-            if constexpr (Acceleration) accelerations_at_points_into(inner, view, theta, out);
+            if constexpr (Acceleration) accelerations_at_points_into(inner, view, theta, out, data);
             else potentials_at_points_into(inner, view, theta, out);
         });
     }
@@ -183,18 +217,20 @@ struct PyOctree {
 
 template<bool Acceleration>
 static py::array_t<double> direct(PyArr& positions, PyArr* targets, OptionalArray& masses,
-                                  size_t threads, OptionalArray& softenings, std::optional<uint8_t> kernel) {
+                                  size_t threads, OptionalArray& softenings, std::optional<uint8_t> kernel,
+                                  OptionalArray rows = {}, OptionalArray lengths = {}, double box = 0.0) {
     const auto pos = triples(positions, "positions");
     const auto mv = column(masses, "masses", pos.size());
     const auto sv = column(softenings, "softenings", pos.size());
     std::optional<Vec3View> tgt;
     if (targets) tgt = triples(*targets, "targets");
     const auto kind = parse_kernel_opt(kernel);
-    if (softenings && !kind)
+    if ((softenings || lengths) && !kind)
         throw py::value_error("softenings require an explicit kernel; pass kernel=0/1 (or omit softenings)");
+    const auto data = tgt ? particle_targets(pos, *tgt, rows, lengths, box) : ParticleTargets{};
     const auto n = tgt && pos.size() ? tgt->size() : pos.size();
     return evaluate<Acceleration>(n, threads, [&](double* out) {
-        if constexpr (Acceleration) direct_accelerations_into(pos, mv, sv, tgt, kind, out);
+        if constexpr (Acceleration) direct_accelerations_into(pos, mv, sv, tgt, kind, out, data);
         else direct_potentials_into(pos, mv, sv, tgt, kind, out);
     });
 }
@@ -203,12 +239,6 @@ template<bool Acceleration>
 static py::array_t<double> direct_self(PyArr positions, OptionalArray masses, size_t threads,
                                        OptionalArray softenings, std::optional<uint8_t> kernel) {
     return direct<Acceleration>(positions, nullptr, masses, threads, softenings, kernel);
-}
-
-template<bool Acceleration>
-static py::array_t<double> direct_at_points(PyArr positions, PyArr targets, OptionalArray masses,
-                                           size_t threads, OptionalArray softenings, std::optional<uint8_t> kernel) {
-    return direct<Acceleration>(positions, &targets, masses, threads, softenings, kernel);
 }
 
 PYBIND11_MODULE(_native, m) {
@@ -229,8 +259,11 @@ PYBIND11_MODULE(_native, m) {
         .def("compute_potentials", &PyOctree::compute<false>, py::arg("theta"),
              py::arg("threads") = 0)
         .def("accelerations_at_points", &PyOctree::at_points<true>, py::arg("points"),
-             py::arg("theta"), py::arg("threads") = 0)
-        .def("potentials_at_points", &PyOctree::at_points<false>, py::arg("points"),
+             py::arg("theta"), py::arg("threads") = 0, py::arg("source_indices") = py::none(),
+             py::arg("target_softening") = py::none())
+        .def("potentials_at_points", [](PyOctree& tree, PyArr p, double theta, size_t threads) {
+            return tree.at_points<false>(p, theta, threads);
+        }, py::arg("points"),
              py::arg("theta"), py::arg("threads") = 0);
 
     m.def("direct_accelerations_py", &direct_self<true>, py::arg("positions"),
@@ -239,10 +272,18 @@ PYBIND11_MODULE(_native, m) {
     m.def("direct_potentials_py", &direct_self<false>, py::arg("positions"),
           py::arg("masses") = py::none(), py::arg("threads") = 0, py::arg("softenings") = py::none(),
           py::arg("kernel") = py::none());
-    m.def("direct_accelerations_at_points_py", &direct_at_points<true>,
+    m.def("direct_accelerations_at_points_py", [](PyArr pos, PyArr targets, OptionalArray masses,
+              size_t threads, OptionalArray h, std::optional<uint8_t> kernel, OptionalArray rows,
+              OptionalArray lengths, double box) {
+              return direct<true>(pos, &targets, masses, threads, h, kernel, rows, lengths, box);
+          },
           py::arg("positions"), py::arg("targets"), py::arg("masses") = py::none(),
-          py::arg("threads") = 0, py::arg("softenings") = py::none(), py::arg("kernel") = py::none());
-    m.def("direct_potentials_at_points_py", &direct_at_points<false>, py::arg("positions"),
+          py::arg("threads") = 0, py::arg("softenings") = py::none(), py::arg("kernel") = py::none(),
+          py::arg("source_indices") = py::none(), py::arg("target_softening") = py::none(), py::arg("box_size") = 0.0);
+    m.def("direct_potentials_at_points_py", [](PyArr pos, PyArr targets, OptionalArray masses,
+              size_t threads, OptionalArray h, std::optional<uint8_t> kernel) {
+              return direct<false>(pos, &targets, masses, threads, h, kernel);
+          }, py::arg("positions"),
           py::arg("targets"), py::arg("masses") = py::none(), py::arg("threads") = 0,
           py::arg("softenings") = py::none(), py::arg("kernel") = py::none());
 

@@ -14,10 +14,13 @@ from pynbodyext.properties import (
     FilamentTransport,
     ParticleDeposit,
     PlanarTransport,
+    angular_momentum_flux,
     filament_frame,
     filament_graph,
     filament_profile,
     filament_transport,
+    surface_transport,
+    triangular_surface,
 )
 
 
@@ -73,6 +76,40 @@ def test_axial_flux_moving_boundary_reversed_orientation_and_alignment():
     np.testing.assert_allclose(d["magnetic_alignment"], 1)
     rev = filament_transport(line(), vel, rho, 1, spacing=1, surface_velocity=surf, reverse=True)
     np.testing.assert_allclose(rev["disk"]["mass"]["inflow"], -d["mass"]["net"])
+
+
+@pytest.mark.parametrize("boundary", [2.0, 7.0, 5.0])
+def test_disk_and_triangle_share_advection_in_translating_frames(boundary):
+    # Uniform flow integrates to the same result for equal area and first moment.
+    g = filament_graph([[2, -1, 0], [2, -1, 2]], [[0, 1]])
+    origin = SimArray([500.0, 1000.0, -250.0], "pc")
+    y = -1 - np.pi / 3
+    mesh = triangular_surface([[1, y, 0], [3, y, 0], [2, y + np.pi, 0]], [[0, 1, 2]])
+    v = SimArray([1, -3, 5.0], "km s^-1")
+    u = SimArray([-2, 1, boundary], "km s^-1")
+    w = SimArray([3, -4, 1.0], "km s^-1")
+    rho = SimArray(2.0, "Msol kpc^-3")
+    face = surface_transport(mesh, v, rho, center=origin, surface_velocity=u)
+    disk = filament_transport(g, v, rho, 1, center=origin, surface_velocity=u)["disk"]
+
+    def compare(face_terms, disk_terms, keys):
+        for key in keys:
+            for term in ("net", "inflow", "outflow"):
+                expected = face_terms[key][term]
+                np.testing.assert_allclose(disk_terms[key][term].in_units(expected.units)[0], expected, atol=0)
+
+    compare(face, disk, ("mass", "angular_momentum", "kinetic"))
+    np.testing.assert_allclose(face["angular_momentum"]["center"].in_units("pc"), origin)
+
+    moving = angular_momentum_flux(mesh, v, rho, center=origin, surface_velocity=u, frame_velocity=w)
+    shifted = filament_transport(g, v - w, rho, 1, center=origin, surface_velocity=u - w)["disk"]
+    compare(moving, shifted, ("mass", "angular_momentum"))
+    np.testing.assert_allclose(moving["mass"]["net"], face["mass"]["net"])
+    change = moving["angular_momentum"]["net"] - face["angular_momentum"]["net"]
+    lever = np.array([1.5, -2.0, 0.25])
+    rate = np.asarray(face["mass"]["net"].in_units("Msol yr^-1"))
+    expected = -rate * np.cross(lever, np.asarray(w))
+    np.testing.assert_allclose(change.in_units("Msol yr^-1 kpc km s^-1"), expected, atol=abs(rate) * 1e-13)
 
 
 def test_inward_flow_and_spin_advected_by_uniform_stream():
