@@ -79,3 +79,8 @@ sum to the total excess mass for k = 16, 32 and 64. A satellite selection
 tracked all 24,302 initial dark matter members, including 582 reassigned
 to the central object in the later catalogue. These independent labels
 test selection and bookkeeping. Reassignment alone cannot establish stripping.
+
+At one high threshold, reversible free drift of the initial stars shifted
+the estimated excess fraction more than the two observed outputs differed.
+The guide includes this phase-volume preserving control so readers can test
+the sensitivity of their own measurements to smoothing.

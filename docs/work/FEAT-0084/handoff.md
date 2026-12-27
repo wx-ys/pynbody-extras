@@ -61,3 +61,15 @@
   replay archive and individual particle IDs remain outside version control.
 - Next, review ADR-074, the choice of smoothing controls and the exact
   native search boundary. The change awaits human review before merge.
+
+## 2026-12-27 — Codex, reversible control
+
+- Added a free-drift check to both guides after a volume-preserving
+  deformation shifted the high-density tail of a fixed stellar cohort.
+  The drift response depends on threshold, metric and neighbour rank.
+  This is a sensitivity test, without a correction to the observed D.
+- Executed the paired snippets on the same 8,192 stars. The examples
+  agreed. The catalogue check detected the changed guide as expected.
+  Regenerated the offline catalogue and verified it, the bilingual docs
+  and 73 focused tests. No numerical code changed in this follow-up.
+- PR #167 remains open for review of ADR-074.

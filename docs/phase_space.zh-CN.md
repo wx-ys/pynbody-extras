@@ -199,6 +199,34 @@ ambient = field.distribution(grid, rows=indices)
 物理解读前先比较几种 k 和度量。[独立示例](../examples/phase_space.py) 检查已知的
 相体积缩放，也包含一批新生星。
 
+## 用可逆运动检验平滑的影响
+
+从一个快照出发，让粒子以恒定速度自由漂移一小段时间，固定成员和质量。
+变换 $x'=x+v\Delta t$、$v'=v$ 可逆且雅可比行列式为 1，连续分布的精确 D
+在所有阈值上均保持不变。重新估计时，邻居、分区和平滑椭球都可能改变。
+
+```python
+from pynbody.units import Unit
+
+x = np.asarray(stars["pos"].in_units("kpc"), dtype=float)
+v = np.asarray(stars["vel"].in_units("km s^-1"), dtype=float)
+m = stars["mass"].in_units("Msol")
+scale = Unit("km s^-1 Myr").ratio("kpc")
+fractions = {}
+for dt in (0, -5, 5):
+    trial = phase_space_density(x + (dt * scale) * v, v, m, k=32)
+    if not trial.valid.all():
+        raise ValueError("Unresolved drift control")
+    tail = trial.distribution(grid)
+    fractions[dt] = np.asarray(tail.excess_mass / tail.resolved_mass)
+print(fractions[5] - fractions[0], fractions[-5] - fractions[0])
+```
+
+正、反向漂移都从原位置开始，保留漂出初始孔径的粒子。按需要检验的位移选取
+漂移时间，单位为 Myr，并对照多组度量和 k。如果这种可逆运动也产生了相近幅度
+的偏移，仅凭测得的下降很难判断是否发生混合。这个对照只探查对特定形变的
+敏感性，不宜用它扣除偏差或估计置信区间。
+
 ## 方法文献
 
 [Ascasibar & Binney (2005)](https://arxiv.org/abs/astro-ph/0409233) 讨论二叉划分。

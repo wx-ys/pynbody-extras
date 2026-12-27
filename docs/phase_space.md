@@ -234,6 +234,39 @@ an observed curve in either direction. Compare several k values and metric
 choices before drawing a physical conclusion. The [standalone example](../examples/phase_space.py)
 checks a known dilation and includes a newly formed population.
 
+## Test for a change caused by smoothing
+
+Take one snapshot and drift its particles freely for a short time, keeping
+their velocities, membership and masses fixed. The map
+$x'=x+v\Delta t$, $v'=v$ is reversible and has unit Jacobian. It preserves
+the exact continuous D at every threshold. A fresh estimate can change
+because the neighbours, partition and smoothing ellipsoids change.
+
+```python
+from pynbody.units import Unit
+
+x = np.asarray(stars["pos"].in_units("kpc"), dtype=float)
+v = np.asarray(stars["vel"].in_units("km s^-1"), dtype=float)
+m = stars["mass"].in_units("Msol")
+scale = Unit("km s^-1 Myr").ratio("kpc")
+fractions = {}
+for dt in (0, -5, 5):
+    trial = phase_space_density(x + (dt * scale) * v, v, m, k=32)
+    if not trial.valid.all():
+        raise ValueError("Unresolved drift control")
+    tail = trial.distribution(grid)
+    fractions[dt] = np.asarray(tail.excess_mass / tail.resolved_mass)
+print(fractions[5] - fractions[0], fractions[-5] - fractions[0])
+```
+
+Both trials start at the original positions. Keep particles that drift
+outside the initial aperture. Choose the time in Myr to give a relevant
+displacement, and repeat for several metrics and k values. If even this
+reversible control gives a comparable shift, a measured decline by itself
+is weak evidence for mixing. The control probes sensitivity to a specific
+deformation. Do not subtract it as a bias correction or treat it as a
+confidence interval.
+
 ## Method references
 
 [Ascasibar & Binney (2005)](https://arxiv.org/abs/astro-ph/0409233) discuss
