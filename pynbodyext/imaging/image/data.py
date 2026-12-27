@@ -71,6 +71,7 @@ from pynbodyext.util.arrays import (
 from ._arrays import _pixels, bin_centers, edges_are_uniform, pixel_width, resolve_edges, shape_hint
 from ._units import _unit_text
 from .isophote_profile import IsophoteList  # noqa: TC001 - public annotations
+from .kinemetry_profile import KinemetryProfile  # noqa: TC001 - public annotations
 from .ops import OPERATIONS, ImageDataView, ImageOp, ImageOps, OpRegistrar, ProcessOps, register_ops
 
 if TYPE_CHECKING:
@@ -81,6 +82,7 @@ if TYPE_CHECKING:
     from pynbodyext.calculate.bins.result import BinNDResult
     from pynbodyext.util._type import UnitLike
 
+    from ._ellipse import Detector
     from ._types import MapLike, MaskLike
 
 __all__ = ["ImageData", "ImageOp", "OPERATIONS", "as_image", "register_ops"]
@@ -775,6 +777,16 @@ class ImageData:
             y_edges=coordinate(self.y_edges, self.y_units),
         )
 
+    def _ellipse_detector(self, mask: MaskLike, x0: float | None, y0: float | None) -> Detector:
+        from ._arrays import aligned_mask, typical_width, validity_mask
+        from ._ellipse import detector
+
+        pixels = self.data
+        if mask is not None:
+            pixels = np.where(validity_mask(pixels, aligned_mask(mask)), pixels, np.nan)
+        widths = typical_width(self.x_edges), typical_width(self.y_edges)
+        return detector(self, pixels, widths, x0, y0)
+
     def fit_isophotes(
         self,
         sma: float | tuple[float, ...] | list[float] | np.ndarray | None = None,
@@ -897,24 +909,17 @@ class ImageData:
         >>> assert fit.valid.all() and np.allclose(fit.eps, 0.3, atol=0.002)
         >>> assert fit.get_closest(19).sma == 20 and fit[0].intensity > fit[1].intensity
         """
-        from ._arrays import aligned_mask, typical_width, validity_mask
         from ._ellipse import fit
 
-        pixels = self.data
-        if mask is not None:
-            pixels = np.where(validity_mask(pixels, aligned_mask(mask)), pixels, np.nan)
         return fit(
             self,
-            pixels,
-            (typical_width(self.x_edges), typical_width(self.y_edges)),
+            self._ellipse_detector(mask, x0, y0),
             sma,
             sma0,
             minsma,
             maxsma,
             step,
             linear,
-            x0,
-            y0,
             eps=eps,
             pa=pa,
             fix_center=fix_center,
@@ -931,9 +936,109 @@ class ImageData:
             threads=threads,
         )
 
+    def kinemetry(
+        self,
+        sma: float | tuple[float, ...] | list[float] | np.ndarray | None = None,
+        *,
+        x0: float | None = None,
+        y0: float | None = None,
+        pa_deg: float | None = None,
+        q: float | None = None,
+        q_bounds: tuple[float, float] = (0.2, 1.0),
+        n_samples: int | None = None,
+        min_coverage: float = 0.75,
+        min_k1: float = 0.0,
+        mask: MaskLike = None,
+        error: np.typing.ArrayLike | None = None,
+        error_bins: np.typing.ArrayLike | None = None,
+    ) -> KinemetryProfile:
+        """Fit kinematic ellipses and odd velocity harmonics at a fixed centre.
+
+        Parameters
+        ----------
+        sma : scalar, sequence or SimArray, optional
+            Positive, increasing semimajor axes in x-axis units or compatible
+            physical lengths. By default sample (j + 1.1**j) pixel widths from
+            j = 1 to half the shorter detector span.
+        x0, y0 : float, optional
+            Fixed centre in common x-axis units. Defaults to the image midpoint.
+        pa_deg : float, optional
+            Fix the harmonic reference angle from +x towards +y in degrees.
+            Omit to search all orientations at each radius.
+        q : float, optional
+            Fix the minor-to-major ratio in (0, 1]. Omit to fit it per ring.
+        q_bounds : pair of float, optional
+            Inclusive limits for a free q, default (0.2, 1.0).
+        n_samples : int, optional
+            Even number of equally spaced eccentric anomalies from 12 to 65536.
+            By default use about one sample per pixel of a circle, with 32 to 4096 points.
+        min_coverage : float, optional
+            Required fraction of usable samples in (0, 1], default 0.75.
+        min_k1 : float, optional
+            Rotation floor in input velocity units, default zero. At or below
+            this amplitude suppress the receding angle and k5_over_k1.
+        mask : array-like, optional
+            True includes a pixel. Raw masks use image order, typed bin masks
+            use bin order. All four interpolation neighbours must be usable.
+        error : array-like, optional
+            One-sigma errors of the mean velocity per pixel in
+            image units or a compatible SimArray. Nonpositive or nonfinite
+            errors exclude pixels. Omit for unweighted harmonic fits.
+        error_bins : integer array, optional
+            Labels for shared velocity errors, in the same order as error.
+            Pixels in one nonnegative bin share a single error source.
+            Use -1 outside the footprint. Omit for independent pixels.
+
+        Returns
+        -------
+        KinemetryProfile
+            One row per semimajor axis, including unsuccessful fits.
+            Read pa_deg for the receding side, q for the flattening,
+            k1 for the rotation amplitude and k5_over_k1 for deviations.
+            Inspect valid, coverage and stop_code before interpreting them.
+
+        Notes
+        -----
+        The native solver minimizes the norm of A1, A3 and B3 on
+        independent rings. Fit A0 and odd sine and cosine terms through
+        order five in the frame of axis_pa_deg. A negative B1 reverses
+        the directed PA. Angular errors from refitting are excluded.
+
+        Examples
+        --------
+        >>> import numpy as np
+        >>> from pynbodyext.imaging.image import ImageData
+        >>> y, x = np.indices((101, 121)) - np.array([50, 60])[:, None, None]
+        >>> field = ImageData(120 * x / np.sqrt(9 + x*x + (y / 0.7)**2))
+        >>> rings = field.kinemetry([15, 20, 30])
+        >>> np.testing.assert_allclose(rings.q, 0.7, atol=0.003)
+        >>> assert rings.valid.all() and max(rings.k5_over_k1) < 0.001
+        """
+        from ._kinemetry import fit
+
+        uncertainty = None if error is None else as_image(error)
+        labels = None if error_bins is None else as_image(error_bins)
+        for name, auxiliary in (("error", uncertainty), ("error_bins", labels)):
+            if auxiliary is not None and auxiliary.shape != self.shape:
+                raise ValueError(shape_hint(self.shape, auxiliary.shape, name=name))
+        return fit(
+            self,
+            self._ellipse_detector(mask, x0, y0),
+            sma=sma,
+            pa_deg=pa_deg,
+            q=q,
+            q_bounds=q_bounds,
+            n_samples=n_samples,
+            min_coverage=min_coverage,
+            min_k1=min_k1,
+            error=uncertainty,
+            error_bins=labels,
+        )
+
     def _image_payload(self) -> dict[str, object]:
         return {
             "data": self.data,
+            "extent": self.extent,
             "x_edges": self.x_edges,
             "y_edges": self.y_edges,
             "x_units": unit_label_for_storage(self.x_units),

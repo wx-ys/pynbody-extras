@@ -6,9 +6,8 @@ from dataclasses import dataclass, fields
 from typing import TYPE_CHECKING, Any, Generic, TypeVar, overload
 
 import numpy as np
-from pynbody import units
 
-from pynbodyext.util.arrays import scalar_in_units
+from ._rings import closest_index, coordinates, scalar
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -233,13 +232,7 @@ class Isophote(_Measurements[float, int, bool]):
 
     def coordinates(self, n: int = 361) -> tuple[np.ndarray, np.ndarray]:
         """Return n points on the ideal ellipse in common x-axis units, including the closing point."""
-        if isinstance(n, bool) or not isinstance(n, (int, np.integer)) or n < 4:
-            raise ValueError("n must be an integer of at least four, including the closing point.")
-        t = np.linspace(0.0, 2 * np.pi, n)
-        u, v = np.cos(t), (1 - self.eps) * np.sin(t)
-        v[-1] = 0
-        c, s = np.cos(self.pa), np.sin(self.pa)
-        return self.x0 + self.sma * (c * u - s * v), self.y0 + self.sma * (s * u + c * v)
+        return coordinates(self.x0, self.y0, self.sma, 1 - self.eps, self.pa, n)
 
     def plot(self, ax: Axes, *, n: int = 361, **kwargs: Any) -> Line2D:
         """Draw the closed ellipse on supplied image axes and return the line artist.
@@ -249,13 +242,6 @@ class Isophote(_Measurements[float, int, bool]):
         """
         x, y = self.coordinates(n)
         return ax.plot(np.asarray(x), np.asarray(y) / self._y_scale, **kwargs)[0]
-
-
-def _scalar(values: np.ndarray, index: int) -> Any:
-    # Integer indexing strips SimArray units. A zero-dimensional view keeps them.
-    if units.has_unit(values):
-        return values[index : index + 1].reshape(())
-    return values[index].item()
 
 
 @dataclass(frozen=True, eq=False, repr=False)
@@ -348,7 +334,7 @@ class IsophoteList(_Measurements[np.ndarray, np.ndarray, np.ndarray]):
                 i += len(self)
             if not 0 <= i < len(self):
                 raise IndexError("Isophote index out of range.")
-            row = {name: _scalar(getattr(self, name), i) for name in _NAMES}
+            row = {name: scalar(getattr(self, name), i) for name in _NAMES}
             return Isophote(
                 **row, _samples=self._samples[i], _y_scale=self._y_scale, method=self.method, sampling=self.sampling
             )
@@ -366,15 +352,7 @@ class IsophoteList(_Measurements[np.ndarray, np.ndarray, np.ndarray]):
 
     def get_closest(self, sma: Any, *, valid_only: bool = False) -> Isophote:
         """Select the nearest radius, optionally restricting the search to usable rings."""
-        if not len(self):
-            raise ValueError("Cannot select a ring from an empty profile.")
-        radius = scalar_in_units(sma, getattr(self.sma, "units", None), "sma")
-        distance = np.abs(np.asarray(self.sma) - radius)
-        if valid_only:
-            if not self.valid.any():
-                raise ValueError("No valid isophotes in this profile.")
-            distance[~self.valid] = np.inf
-        return self[int(np.argmin(distance))]
+        return self[closest_index(self.sma, sma, self.valid if valid_only else None)]
 
     def plot(self, ax: Axes, *, n: int = 361, **kwargs: Any) -> list[Line2D]:
         """Plot valid rings on supplied image axes and return their line artists in profile order."""

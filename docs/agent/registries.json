@@ -29,7 +29,7 @@
     "hidden": 71,
     "image_views": 3,
     "listed": 93,
-    "posts": 32,
+    "posts": 33,
     "query_factories": 17,
     "statistics": 11,
     "transforms": 5
@@ -5352,6 +5352,7 @@
         "fit_isophotes": "image.fit_isophotes",
         "gini": "image.gini",
         "isophote": "image.isophote",
+        "kinemetry": "image.kinemetry",
         "m20": "image.m20",
         "noise": "image.noise",
         "psf": "image.psf",
@@ -5478,6 +5479,42 @@
       "required_parameters": [
         "threshold"
       ],
+      "variadic": [],
+      "version": 1
+    },
+    "image.kinemetry": {
+      "defaults": {
+        "error": null,
+        "error_bins": null,
+        "mask": null,
+        "min_coverage": 0.75,
+        "min_k1": 0.0,
+        "n_samples": null,
+        "pa_deg": null,
+        "q": null,
+        "q_bounds": [
+          0.2,
+          1.0
+        ],
+        "sma": null,
+        "x0": null,
+        "y0": null
+      },
+      "implementation": "pynbodyext.extensions.image_posts.kinemetry.Kinemetry",
+      "keyword_only": [
+        "x0",
+        "y0",
+        "pa_deg",
+        "q",
+        "q_bounds",
+        "n_samples",
+        "min_coverage",
+        "min_k1",
+        "mask",
+        "error",
+        "error_bins"
+      ],
+      "required_parameters": [],
       "variadic": [],
       "version": 1
     },

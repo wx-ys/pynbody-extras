@@ -74,8 +74,12 @@ class SampleAxis:
 
 def stable_rows(labels: np.ndarray, valid: np.ndarray, size: int) -> tuple[np.ndarray, np.ndarray]:
     """Return counts and original row indices in stable group order, ignoring rejected rows."""
-    if valid.all():
-        return np.bincount(labels, minlength=size), np.argsort(labels, kind="stable")
-    rows = np.flatnonzero(valid)
-    accepted = labels[rows]
-    return np.bincount(accepted, minlength=size), rows[np.argsort(accepted, kind="stable")]
+    rows = None if valid.all() else np.flatnonzero(valid)
+    accepted = labels if rows is None else labels[rows]
+    counts = np.bincount(accepted, minlength=size)
+    # bincount rejects negatives and spans the largest accepted key. Compact
+    # keys let NumPy use a stable radix sort even for a large particle table.
+    if accepted.size >= 4096 and counts.size <= 65536:
+        accepted = accepted.astype(np.uint16, copy=False)
+    order = np.argsort(accepted, kind="stable")
+    return counts, order if rows is None else rows[order]

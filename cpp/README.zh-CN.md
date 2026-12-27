@@ -12,6 +12,8 @@ Python 负责粒子选择、单位换算和配方定义，C++ 处理数值数组
 | --- | --- | --- | --- |
 | 检查扩展加载 | [bindings/module.cpp](bindings/module.cpp) | [util/deps.py](../pynbodyext/util/deps.py) | [可用性](../tests/test_native_availability.py) |
 | 拟合椭圆等光度线 | [谐波求解器](image/isophotes.cpp) | [图像坐标与单位](../pynbodyext/imaging/image/_ellipse.py) | [剖面](../tests/test_fit_isophotes.py)、[回放](../tests/test_fit_isophotes_post.py)、[并行拟合](../tests/test_isophote_parallel.py)、[基准测试](../benchmarks/compare/isophote_scaling.py) |
+| 拟合奇数阶速度谐波 | [Kinemetry](image/kinemetry.cpp)、[共用探测器与谐波方程组](image/ellipse.hpp) | [速度单位与剖面](../pynbodyext/imaging/image/_kinemetry.py) | [速度场](../tests/test_kinemetry.py)、[回放](../tests/test_kinemetry_post.py) |
+| 投影粒子速度并累积孔径统计量 | [运动学内核](measurements/kinematics.cpp) | [速度矩](../pynbodyext/calculate/bins/_measurements/_kinematics.py)、[孔径](../pynbodyext/kernels/kinematics.py) | [NumPy 对照](../tests/test_projected_kinematics_native.py) |
 | 对探测器矢量场做纹理滤波 | [经典、增强和有向 LIC](image/lic.cpp)、[Fast LIC](image/lic_fast.cpp)、[UFLIC](image/lic_unsteady.cpp) | [静态](../pynbodyext/imaging/image/lic.py)、[时序](../pynbodyext/imaging/image/uflic.py) | [直接与有向积分](../tests/test_lic_native.py)、[滑动窗口](../tests/test_lic_fast_native.py)、[有序散射](../tests/test_uflic_native.py) |
 | 求引力势或加速度 | [直接求和](gravity/direct.cpp)、[软化核](gravity/kernel.cpp)、[八叉树](gravity/octree.cpp)、[树遍历](gravity/traversal.cpp)、[多极展开](gravity/multipole/) | [快照换算](../pynbodyext/gravity/pyn_gravity.py)、[求解器](../pynbodyext/gravity/base.py) | [求解器](../tests/test_gravity.py)、[数组视图](../tests/test_gravity_views.py) |
 | 按切片生成 SPH 粒子与网格单元的配对 | [image/scatter.cpp](image/scatter.cpp) | [_sph/scatter.py](../pynbodyext/calculate/bins/_sph/scatter.py) | [支撑范围](../tests/test_scatter_support.py)、[数组视图](../tests/test_scatter_views.py) |

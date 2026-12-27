@@ -10,6 +10,7 @@ from pynbody.array import SimArray
 
 from pynbodyext.kernels.grids import _normalize_psf
 from pynbodyext.kernels.moments import grouped_dispersion, grouped_mean
+from pynbodyext.util import deps
 from pynbodyext.util.arrays import increasing_edges as _boundaries
 
 _SPEED = "km s^-1"
@@ -48,41 +49,60 @@ def _position_angles(x: np.ndarray, y: np.ndarray, weight: np.ndarray, v: np.nda
     return photometric, kinematic
 
 
-def _apertures(data: Mapping[str, Any], radii: np.ndarray) -> dict[str, np.ndarray]:
-    x, y = (np.asarray(data[key]) for key in ("x_edges", "y_edges"))
-    xx, yy = np.meshgrid((x[:-1] + x[1:]) / 2, (y[:-1] + y[1:]) / 2, indexing="ij")
-    angle = np.radians(data["pa_deg"])
-    major = xx * np.cos(angle) + yy * np.sin(angle)
-    minor = yy * np.cos(angle) - xx * np.sin(angle)
-    elliptical = np.hypot(major, minor / data["axis_ratio"])
+def _numpy_apertures(
+    x: np.ndarray, y: np.ndarray, maps: tuple[np.ndarray, ...], limits: np.ndarray, q: float, c: float, s: float
+) -> np.ndarray:
+    """Use centred SVD on full apertures, including any ill-conditioned native rows."""
+    xx, yy = np.meshgrid(x, y, indexing="ij")
+    elliptical = np.hypot(xx * c + yy * s, (yy * c - xx * s) / q)
     projected = np.hypot(xx, yy)
-    if not radii.size:
-        radii = np.array([elliptical.max()])
-    flux, velocity, dispersion, area = (np.asarray(data[k]) for k in ("weight", "velocity", "dispersion", "pixel_area"))
-    output = {
-        key: np.full(len(radii), np.nan)
-        for key in ("lambda_r", "v_over_sigma", "photometric_pa_deg", "kinematic_pa_deg")
-    }
-    covered = np.zeros(len(radii))
-    for i, radius in enumerate(radii):
-        # Include centres on the boundary after unit conversions or rotations.
-        use = (elliptical <= radius * (1 + 8 * np.finfo(float).eps)) & (flux > 0)
+    flux, velocity, dispersion, area = maps
+    values = np.full((len(limits), 5), np.nan)
+    values[:, 0] = 0
+    for row, limit in zip(values, limits, strict=True):
+        use = (elliptical <= limit) & (flux > 0)
         if not np.any(use):
             continue
-        covered[i] = area[use].sum()
-        f, v, s = flux[use], velocity[use], dispersion[use]
+        row[0] = area[use].sum()
+        f, v, sigma = flux[use], velocity[use], dispersion[use]
         fr = f * projected[use]
-        norm = fr @ np.hypot(v, s)
+        norm = fr @ np.hypot(v, sigma)
         if norm > 0:
-            output["lambda_r"][i] = (fr @ np.abs(v)) / norm
-        random = f @ (s * s)
+            row[1] = (fr @ np.abs(v)) / norm
+        random = f @ (sigma * sigma)
         if random > 0:
-            output["v_over_sigma"][i] = np.sqrt((f @ (v * v)) / random)
-        output["photometric_pa_deg"][i], output["kinematic_pa_deg"][i] = _position_angles(xx[use], yy[use], f, v)
+            row[2] = np.sqrt((f @ (v * v)) / random)
+        row[3], row[4] = _position_angles(xx[use], yy[use], f, v)
+    return values
+
+
+def _apertures(data: Mapping[str, Any], radii: np.ndarray) -> dict[str, np.ndarray]:
+    edges = (np.asarray(data[key]) for key in ("x_edges", "y_edges"))
+    x, y = ((edge[:-1] + edge[1:]) / 2 for edge in edges)
+    angle = np.radians(data["pa_deg"])
+    c, s, q = float(np.cos(angle)), float(np.sin(angle)), data["axis_ratio"]
+    if not radii.size:
+        # An elliptical norm on a rectangle attains its maximum at a corner.
+        u, t = x[[0, -1], None], y[[0, -1]]
+        radii = np.array([np.hypot(u * c + t * s, (t * c - u * s) / q).max()])
+    limits = radii * (1 + 8 * np.finfo(float).eps)
+    maps = tuple(np.asarray(data[k]) for k in ("weight", "velocity", "dispersion", "pixel_area"))
+    native = deps._native_symbol("kinematic_apertures")
+    values = None
+    if native is not None and np.isfinite(limits).all() and all(a.flags.aligned for a in maps):
+        values = native(x, y, *maps, limits, q, c, s)
+    if values is None:
+        values = _numpy_apertures(x, y, maps, limits, q, c, s)
+    else:
+        retry = values[:, 5] != 0
+        if retry.any():
+            values[retry, :5] = _numpy_apertures(x, y, maps, limits[retry], q, c, s)
+    names = ("lambda_r", "v_over_sigma", "photometric_pa_deg", "kinematic_pa_deg")
+    output = {name: values[:, i] for i, name in enumerate(names, start=1)}
     delta = np.abs(output["photometric_pa_deg"] - output["kinematic_pa_deg"])
     output["misalignment_deg"] = np.minimum(delta, 180 - delta)
     output["radius"] = SimArray(radii.copy(), "kpc")
-    output["covered_area"] = SimArray(covered, "kpc^2")
+    output["covered_area"] = SimArray(values[:, 0], "kpc^2")
     return output
 
 

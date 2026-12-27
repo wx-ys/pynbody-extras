@@ -16,6 +16,8 @@ EXPECTED_NAMES = {
     "ImageOps",
     "Isophote",
     "IsophoteList",
+    "KinemetryProfile",
+    "KinemetryRing",
     "LICCache",
     "sauron_cmap",
     "sauron_cmap_r",

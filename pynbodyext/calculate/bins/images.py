@@ -18,7 +18,7 @@ from pynbodyext.util.arrays import array_unit_source
 __catalog_system__ = "image"
 
 if TYPE_CHECKING:
-    from pynbodyext.imaging.image import ImageData, IsophoteList
+    from pynbodyext.imaging.image import ImageData, IsophoteList, KinemetryProfile
     from pynbodyext.imaging.image._types import MaskLike
 else:
     from typing import ForwardRef
@@ -26,6 +26,7 @@ else:
     # Loading the calculator must leave the drawing stack unloaded.
     ImageData = ForwardRef("image_type()")
     IsophoteList = ForwardRef("_isophote_list_type()")
+    KinemetryProfile = ForwardRef("_kinemetry_profile_type()")
     MaskLike = ForwardRef("_mask_type()")
 
 
@@ -33,6 +34,12 @@ def _isophote_list_type() -> type[IsophoteList]:
     from pynbodyext.imaging.image import IsophoteList
 
     return IsophoteList
+
+
+def _kinemetry_profile_type() -> type[KinemetryProfile]:
+    from pynbodyext.imaging.image import KinemetryProfile
+
+    return KinemetryProfile
 
 
 def _mask_type() -> Any:
@@ -133,7 +140,8 @@ class ImagePost(Post["ImageData", T], Generic[T], _host=True):
             raise TypeError("ImagePost requires an ImageData. Select a 2-D field and use .image.")
         pixels = value.data.view()
         pixels.flags.writeable = False
-        return super().apply(replace(value, data=pixels, extent=None))
+        # A reversed display axis is identified by its explicit extent.
+        return super().apply(replace(value, data=pixels))
 
 
 class ImagePlan(BoundPost["ImageData"]):
@@ -523,6 +531,96 @@ class ImagePlan(BoundPost["ImageData"]):
             sclip=sclip,
             mask=mask,
             threads=threads,
+        )
+
+    def kinemetry(
+        self,
+        sma: float | tuple[float, ...] | list[float] | np.ndarray | None = None,
+        *,
+        x0: float | None = None,
+        y0: float | None = None,
+        pa_deg: float | None = None,
+        q: float | None = None,
+        q_bounds: tuple[float, float] = (0.2, 1.0),
+        n_samples: int | None = None,
+        min_coverage: float = 0.75,
+        min_k1: float = 0.0,
+        mask: MaskLike = None,
+        error: np.typing.ArrayLike | None = None,
+        error_bins: np.typing.ArrayLike | None = None,
+    ) -> BoundPost[KinemetryProfile]:
+        """Plan a radial Kinemetry fit to a line-of-sight velocity image.
+
+        Parameters
+        ----------
+        sma : scalar, sequence or SimArray, optional
+            Positive, increasing semimajor axes in x-axis units or compatible
+            physical lengths. By default sample (j + 1.1**j) pixel widths from
+            j = 1 to half the shorter detector span.
+        x0, y0 : float, optional
+            Fixed centre in common x-axis units. Defaults to the image midpoint.
+        pa_deg : float, optional
+            Fix the harmonic reference angle from +x towards +y in degrees.
+            Omit to search all orientations at each radius.
+        q : float, optional
+            Fix the minor-to-major ratio in (0, 1]. Omit to fit it per ring.
+        q_bounds : pair of float, optional
+            Inclusive limits for a free q, default (0.2, 1.0).
+        n_samples : int, optional
+            Even number of equally spaced eccentric anomalies from 12 to 65536.
+            By default use about one sample per pixel of a circle, with 32 to 4096 points.
+        min_coverage : float, optional
+            Required fraction of usable samples in (0, 1], default 0.75.
+        min_k1 : float, optional
+            Rotation floor in input velocity units, default zero. At or below
+            this amplitude suppress the receding angle and k5_over_k1.
+        mask : array-like, optional
+            True includes a pixel. Raw masks use image order, typed bin masks
+            use bin order. All four interpolation neighbours must be usable.
+        error : array-like, optional
+            One-sigma errors of the mean velocity per pixel in
+            image units or a compatible SimArray. Nonpositive or nonfinite
+            errors exclude pixels. Omit for unweighted harmonic fits.
+        error_bins : integer array, optional
+            Labels for shared velocity errors, in the same order as error.
+            Pixels in one nonnegative bin share a single error source.
+            Use -1 outside the footprint. Omit for independent pixels.
+
+        Returns
+        -------
+        BoundPost[KinemetryProfile]
+            A recipe returning one row per requested semimajor axis.
+            Read pa_deg for the receding side, q for the flattening,
+            k1 for the rotation amplitude and k5_over_k1 for deviations.
+            Inspect valid, coverage and stop_code before interpreting them.
+
+        Notes
+        -----
+        The native solver minimizes the norm of A1, A3 and B3 on
+        independent rings. Fit A0 and odd sine and cosine terms through
+        order five in the frame of axis_pa_deg. A negative B1 reverses
+        the directed PA. Angular errors from refitting are excluded.
+
+        Examples
+        --------
+        >>> from pynbodyext.calculate import Bin1D, CalculatorBase
+        >>> sky = Bin1D("x", -8, 8, 64) @ Bin1D("y", -6, 6, 48)
+        >>> rings = sky["los_velocity"].image.kinemetry([2, 3, 4])
+        >>> assert CalculatorBase.from_key(rings.signature_key).operation == "image.kinemetry"
+        """
+        return self.post.kinemetry(
+            sma=sma,
+            x0=x0,
+            y0=y0,
+            pa_deg=pa_deg,
+            q=q,
+            q_bounds=q_bounds,
+            n_samples=n_samples,
+            min_coverage=min_coverage,
+            min_k1=min_k1,
+            mask=mask,
+            error=error,
+            error_bins=error_bins,
         )
 
     def clumps(

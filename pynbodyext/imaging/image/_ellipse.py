@@ -1,7 +1,8 @@
-"""Prepare image coordinates and restore units around one native isophote sweep."""
+"""Prepare common ellipse coordinates, detector masks and native isophote sweeps."""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -94,28 +95,65 @@ def _unit(label: Any, context: dict[str, float]) -> Any:
     return fixed_unit(parsed, context) if context else parsed
 
 
-def fit(
+@dataclass(frozen=True)
+class Detector:
+    """Increasing detector centres and lengths expressed in the x-axis unit."""
+
+    pixels: np.ndarray
+    x: np.ndarray
+    y: np.ndarray
+    pixel: float
+    xc: float
+    yc: float
+    scale: float
+    span: float
+
+
+def detector(
     image: ImageData,
     pixels: np.ndarray,
     widths: tuple[float, float],
+    x0: float | None,
+    y0: float | None,
+) -> Detector:
+    if min(image.shape) < 2 or pixels.dtype.kind not in "iuf":
+        raise ValueError("Use a real image with at least two rows and columns.")
+    scale = factor(image.y_units, image.x_units, image.conversion_context)
+    pixel = min(widths[0], widths[1] * scale)
+    x, y = image.x_centers, image.y_centers * scale
+    if x[-1] < x[0]:
+        x, pixels = x[::-1], pixels[:, ::-1]
+    if y[-1] < y[0]:
+        y, pixels = y[::-1], pixels[::-1]
+    left, right, bottom, top = image.extent or (0, image.shape[1], 0, image.shape[0])
+    xc = (left + right) / 2 if x0 is None else _number(x0, "x0")
+    yc = (bottom + top) * scale / 2 if y0 is None else _number(y0, "y0")
+    span = min(abs(right - left), abs(top - bottom) * scale)
+    return Detector(pixels, x, y, pixel, xc, yc, scale, span)
+
+
+def native_fit(name: str) -> Any:
+    native = deps._native_symbol(name)
+    if native is None:
+        reason = deps.native_unavailable_reason() if deps.native_import_error() else "Rebuild pynbodyext._native."
+        raise ImportError(f"{name} requires the C++ extension. {reason}", name=deps.NATIVE_MODULE) from (
+            deps.native_import_error()
+        )
+    return native
+
+
+def fit(
+    image: ImageData,
+    grid: Detector,
     sma: Any,
     sma0: float | None,
     minsma: float | None,
     maxsma: float | None,
     step: float,
     linear: bool,
-    x0: float | None,
-    y0: float | None,
     **options: Any,
 ) -> IsophoteList:
-    native = deps._native_symbol("fit_isophotes")
-    if native is None:
-        reason = deps.native_unavailable_reason() if deps.native_import_error() else "Rebuild pynbodyext._native."
-        raise ImportError(f"fit_isophotes requires the C++ extension. {reason}", name=deps.NATIVE_MODULE) from (
-            deps.native_import_error()
-        )
-    if min(image.shape) < 2 or pixels.dtype.kind not in "iuf":
-        raise ValueError("Use a real image with at least two rows and columns.")
+    native = native_fit("fit_isophotes")
     options["threads"] = as_integer(options["threads"], "threads", 0)
     if options["threads"] > 2**31 - 1:
         raise ValueError("threads exceeds the native integer range.")
@@ -133,19 +171,10 @@ def fit(
             raise ValueError(f"{name} must be boolean.")
 
     context = image.conversion_context
-    scale = factor(image.y_units, image.x_units, context)
-    pixel = min(widths[0], widths[1] * scale)
-    x, y = image.x_centers, image.y_centers * scale
-    if x[-1] < x[0]:
-        x, pixels = x[::-1], pixels[:, ::-1]
-    if y[-1] < y[0]:
-        y, pixels = y[::-1], pixels[::-1]
-    left, right, bottom, top = image.extent or (0, image.shape[1], 0, image.shape[0])
-    xc = (left + right) / 2 if x0 is None else _number(x0, "x0")
-    yc = (bottom + top) * scale / 2 if y0 is None else _number(y0, "y0")
-    span = min(abs(right - left), abs(top - bottom) * scale)
-    radii, seed = _radii(sma, sma0, minsma, maxsma, step, linear, pixel, span)
-    result: dict[str, np.ndarray] = native(pixels, x, y, radii, seed, pixel, xc, yc, **options)
+    radii, seed = _radii(sma, sma0, minsma, maxsma, step, linear, grid.pixel, grid.span)
+    result: dict[str, np.ndarray] = native(
+        grid.pixels, grid.x, grid.y, radii, seed, grid.pixel, grid.xc, grid.yc, **options
+    )
     if "_samples" not in result or "int_err_fit" not in result:
         raise ImportError("Rebuild pynbodyext._native for isophote fitting.", name=deps.NATIVE_MODULE)
     samples = result.pop("_samples")
@@ -170,5 +199,5 @@ def fit(
     offsets = np.concatenate(([0], np.cumsum(result["ndata"], dtype=np.intp)))
     positions = tuple(samples[start:stop] for start, stop in zip(offsets[:-1], offsets[1:], strict=True))
     return IsophoteList(
-        **result, _samples=positions, _y_scale=scale, method=options["method"], sampling=options["sampling"]
+        **result, _samples=positions, _y_scale=grid.scale, method=options["method"], sampling=options["sampling"]
     )

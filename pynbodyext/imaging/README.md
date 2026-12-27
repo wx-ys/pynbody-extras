@@ -64,6 +64,14 @@ aperture sums, masks, fixed geometry and recipe replay.
 Use `image.isophote(threshold)` for the area and moments of one brightness
 selection.
 
+## Velocity rings
+
+On a mean LOS velocity map use `fit = image.kinemetry([2, 4, 6])`.
+Check `fit.valid` and `fit.q_at_bound` before interpreting the receding
+angle `fit.pa_deg`, axis ratio `fit.q`, rotation amplitude `fit.k1` and
+`fit.k5_over_k1`. See [Kinemetry](../../docs/kinemetry.md) for an IFU
+example, detector errors, projection recipes and angular conventions.
+
 ## Missing pixels and physical scales
 
 Attach one unit to the whole array. `ImageData`, `as_image` and `viz.image` keep

@@ -24,6 +24,7 @@
 #include "image/scatter.hpp"
 #include "image/lic.hpp"
 #include "image/isophotes.hpp"
+#include "image/kinemetry.hpp"
 #include "measurements/kernels.hpp"
 
 namespace {
@@ -247,6 +248,7 @@ PYBIND11_MODULE(_native, m) {
 
     image::register_scatter(m);
     image::register_isophotes(m);
+    image::register_kinemetry(m);
     lic::bind_steady(m);
     lic::bind_fast(m);
     lic::bind_unsteady(m);
@@ -271,4 +273,5 @@ PYBIND11_MODULE(_native, m) {
     measurements::register_deposition(m);
     measurements::register_clumps(m);
     measurements::register_chunk_moments(m);
+    measurements::register_kinematics(m);
 }
