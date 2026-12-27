@@ -14,6 +14,7 @@ from pynbodyext.calculate.params.fields import Param, record_init_value
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.extensions.properties._directional import _cell_groups
 from pynbodyext.extensions.properties._gas import resolve_shell_params
+from pynbodyext.kernels.vectors import direction_grid
 from pynbodyext.util._particle_fields import _ratio, check_field_names as _check_names, gas_scalar
 from pynbodyext.util.arrays import increasing_edges as _boundaries, scalar_in_units as _scalar
 
@@ -29,14 +30,7 @@ def _angular_grid(directions: Any, solid_angles: Any) -> tuple[np.ndarray, np.nd
         solid_angles = solid_angles.in_units("sr")
     axes = np.asarray(directions)
     omega = np.asarray(solid_angles)
-    if axes.ndim != 2 or axes.shape[1] != 3 or not len(axes) or axes.dtype.kind not in "iuf":
-        raise ValueError("directions must contain unit three-vectors.")
-    axes = axes.astype(float)
-    length = np.linalg.norm(axes, axis=1)
-    if not np.allclose(length, 1, rtol=1e-7, atol=0):
-        raise ValueError("Provide unit directions.")
-    if len(np.unique(axes / length[:, None], axis=0)) != len(axes):
-        raise ValueError("Use distinct directions.")
+    axes = direction_grid(axes)
     if omega.shape != (len(axes),) or omega.dtype.kind not in "iuf" or not np.all(np.isfinite(omega) & (omega > 0)):
         raise ValueError("Supply a positive solid angle for each direction.")
     return axes, omega.astype(float)

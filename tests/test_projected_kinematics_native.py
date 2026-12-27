@@ -146,3 +146,66 @@ def test_dense_sort_keys_preserve_full_width_csr_order(monkeypatch, largest, rej
     assert rows.dtype == np.intp
     if largest == 65535:
         assert widths == [2]
+
+
+@pytest.mark.parametrize("native", [False, True])
+@pytest.mark.parametrize("gradient", [0.0, 1.0 / 32])
+def test_cold_pixels_preserve_a_known_velocity_plane(monkeypatch, native, gradient):
+    if native:
+        require_native()
+    else:
+        original = deps._native_symbol
+        monkeypatch.setattr(
+            deps,
+            "_native_symbol",
+            lambda name, default=None: None
+            if name in ("projected_moments", "kinematic_apertures")
+            else original(name, default),
+        )
+
+    x, y = np.indices((5, 5)) - 2
+    expected = 1.0e12 + gradient * (x + 2 * y)
+    samples = 11
+    n = x.size * samples
+    stars = pynbody.new(star=n)
+    stars["pos"] = SimArray(np.repeat(np.c_[x.ravel(), y.ravel(), np.zeros(x.size)], samples, axis=0), "kpc")
+    stars["mass"] = SimArray(np.random.default_rng(251).lognormal(size=n), "Msol")
+    stars["vel"] = SimArray(np.zeros((n, 3)), "km s^-1")
+    stars["vz"][:] = np.repeat(expected.ravel(), samples)
+    # One tracer in every pixel carries no weight and must not set the origin.
+    stars["mass"][::samples] = 0
+    stars["vz"][::samples] = -1.0e12
+    grid = Bin1D("x", -2.5, 2.5, 5) @ Bin1D("y", -2.5, 2.5, 5)
+    projected = ProjectedKinematics(grid, apertures=[1.5, 2, 3])(stars)
+    np.testing.assert_array_equal(projected["velocity"], expected)
+    np.testing.assert_array_equal(projected["dispersion"], 0)
+    angles = projected["apertures"]["kinematic_pa_deg"]
+    if gradient:
+        np.testing.assert_allclose(angles, np.degrees(np.arctan2(2, 1)), rtol=0, atol=1e-10)
+    else:
+        assert np.isnan(angles).all()
+
+
+def test_opposed_streams_preserve_a_small_mean():
+    require_native()
+    from pynbodyext import _native
+
+    rows = np.arange(3, dtype=np.intp)
+    offsets = np.array([0, 3], dtype=np.intp)
+    speeds = np.array([-1.0e16, 1.0e16, 1.0])
+    _, velocity, _ = _native.projected_moments(rows, offsets, np.ones(3), speeds, 0.0)
+    assert velocity[0] == 1 / 3
+
+
+def test_a_heavy_central_tracer_does_not_shift_two_fast_opposed_streams():
+    require_native()
+    from pynbodyext import _native
+    from pynbodyext.kernels.moments import grouped_velocity_moments
+
+    rows = np.arange(3, dtype=np.intp)
+    offsets = np.array([0, 3], dtype=np.intp)
+    speeds = np.array([-1e12, 1e12, 0.45])
+    weights = np.array([1.0, 1.0, 4.0])
+    _, velocity, _ = _native.projected_moments(rows, offsets, weights, speeds, 0.0)
+    other, _ = grouped_velocity_moments(speeds, np.zeros(3, dtype=np.intp), weights, 1)
+    np.testing.assert_allclose([velocity[0], other[0]], 0.3, rtol=1e-15, atol=0)

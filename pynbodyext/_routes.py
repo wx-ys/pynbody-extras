@@ -159,6 +159,7 @@ RECORDS = {
     "pynbodyext.calculate.bins.profiles.ProfileData": "pynbodyext.calculate.bins.profiles",
     "pynbodyext.calculate.bins.volumes.VolumeData": "pynbodyext.calculate.bins.volumes",
     "pynbodyext.calculate.bins.voronoi.VoronoiData": "pynbodyext.calculate.bins.voronoi",
+    "pynbodyext.extensions.profile_posts.steepening.DensityMinimum": "pynbodyext.extensions.profile_posts.steepening",
     "pynbodyext.extensions.properties._dehnen_result.DehnenResult": "pynbodyext.extensions.properties._dehnen_result",
 }
 
@@ -297,6 +298,8 @@ PROPERTIES = {
     "SpinChange": "pynbodyext.analysis.histories.evolution",
     "SpinParam": "pynbodyext.extensions.properties.generic",
     "SpinProfile": "pynbodyext.extensions.properties.spin",
+    "SplashbackEvents": "pynbodyext.analysis.histories.splashback",
+    "SplashbackRadius": "pynbodyext.analysis.histories.halo_boundary",
     "StarFormationHistory": "pynbodyext.extensions.properties.star_formation",
     "StarFormationLaw": "pynbodyext.extensions.properties.star_formation",
     "StarFormationRate": "pynbodyext.extensions.properties.star_formation",
@@ -415,6 +418,8 @@ PROPERTIES = {
     "sky_coordinates": "pynbodyext.products.field_products",
     "spin_angle_deg": "pynbodyext.kernels.vectors",
     "spin_flips": "pynbodyext.analysis.histories.evolution",
+    "splashback_events": "pynbodyext.analysis.histories.splashback",
+    "splashback_radius": "pynbodyext.analysis.histories.halo_boundary",
     "stack_events": "pynbodyext.analysis.histories.windows",
     "stack_profiles": "pynbodyext.analysis.catalogues.population",
     "stack_results": "pynbodyext.analysis.catalogues.alignment",

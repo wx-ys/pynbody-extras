@@ -15,6 +15,7 @@ assert sample.counts.tolist() == [2, 1]
 | --- | --- |
 | 星表列 | [匹配](catalogues/matching.py)、[样本统计](catalogues/population.py)和[聚类](catalogues/clustering.py) |
 | 快照或研究表 | [粒子轨迹](histories/trajectories.py)、[质量组装](histories/assembly.py)和[事件窗口](histories/windows.py) |
+| 暗晕边界 | [首次轨道转向](histories/splashback.py)、[事件统计](histories/halo_boundary.py)和[密度测量](../../docs/splashback.zh-CN.md) |
 | 已定心粒子或已保存的势场 | [引力势拟合](potential.py)、[测试粒子轨道](orbits.py)和[频率图](frequencies.py) |
 | 相空间样本 | [质量密度和超额质量](phase_space.py)、[追踪的粒子群](histories/phase_space.py) |
 | 角动量 | [带符号的力矩与空间汇总](torque.py)、[时间预算](histories/angular_momentum.py) |

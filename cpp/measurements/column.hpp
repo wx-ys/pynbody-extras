@@ -4,6 +4,12 @@
 
 namespace measurements {
 
+// Match a separate binary64 multiply and sum, even with FMA contraction.
+inline double rounded_product(double a, double b) {
+    const volatile double result = a * b;
+    return result;
+}
+
 inline bool readable(const pybind11::array& a) {
     return a.attr("flags").attr("aligned").cast<bool>() && a.dtype().attr("isnative").cast<bool>();
 }

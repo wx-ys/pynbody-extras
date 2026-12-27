@@ -151,8 +151,19 @@ class Samples:
                 self.tracks = particle_trajectories(source, label)
         if self.tracks is not None:
             t = self.tracks
-            if "mass" not in t.fields:
-                raise ValueError("Include a mass field in ParticleSample.")
+            if t.velocity is None:
+                raise ValueError(
+                    "Angular momentum budgets require measured velocity. Use ParticleSample(..., include_velocity=True)."
+                )
+            shape = (len(t.snapshots), len(t.ids))
+            mass = t.fields.get("mass") if t.fields else None
+            if mass is None or np.shape(mass) != shape:
+                raise ValueError("Include a mass field in ParticleSample aligned with trajectory snapshots and IDs.")
+            if np.shape(t.present) != shape or np.asarray(t.present).dtype != np.bool_:
+                raise ValueError("Supply a boolean presence mask aligned with trajectory snapshots and IDs.")
+            if np.shape(t.position) != (*shape, 3) or np.shape(t.velocity) != (*shape, 3):
+                raise ValueError("Align position and velocity vectors with trajectory snapshots and IDs.")
+            self._track_velocity = t.velocity
             self.snapshots = t.snapshots
             self.reasons = t.reasons
             self.receipts = tuple(ref.as_dict() if ref is not None else None for ref in t.refs)
@@ -238,7 +249,7 @@ class Samples:
             ids = self.cohort[mask]
             mass = physical(t.fields["mass"][i, mask], "Msol", "mass")
             r = minimum_image(physical(t.position[i, mask], "kpc", "position") - center, period)
-            v = physical(t.velocity[i, mask], SPEED, "velocity")
+            v = physical(self._track_velocity[i, mask], SPEED, "velocity")
             gravity = np.empty((0, len(ids), 3))
         else:
             value = self.frames[self.snapshots[i]]

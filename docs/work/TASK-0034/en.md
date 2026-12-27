@@ -1,0 +1,59 @@
+# TASK-0034 · Verify shared particle histories across halo, torque and gas measurements
+
+[简体中文](zh-CN.md) · [Halo measurements](../FEAT-0086/en.md) ·
+[Torque budgets](../FEAT-0085/en.md) · [Gas thermochemistry](../FEAT-0088/en.md)
+
+## Context
+
+Position-only samples are sufficient to reconstruct orbital turns.
+An angular momentum budget requires masses, positions and velocities.
+Both interfaces share `ParticleSample` and `particle_trajectories`.
+Preserve the meaning of an omitted velocity across their common timeline.
+
+## Acceptance criteria
+
+- [x] Exercise two populated frames with the same stable ID and measured mass.
+  Reject an omitted velocity with a descriptive `ValueError` on both direct
+  trajectories and a sample mapping. Preserve a measured zero velocity.
+- [x] Validate the required fields when preparing a trajectory budget.
+  Keep missing frames, gravitational torque samples and position-only
+  halo measurements on their existing paths.
+- [x] Retain all public names and registrations. Rebuild generated
+  routes, inventory, audit reports, registries, query types and discovery
+  from the integrated source.
+- [ ] Test the combined tree with rebuilt native code, including
+  the complete regression suite and platform checks.
+
+## Test plan
+
+Run `uv run --no-sync python -m pytest tests/test_particle_history_integration.py tests/test_angular_momentum_budget.py`.
+Exercise the three domains in one process, rebuild the native extension
+and run `make check` and `make test-all` on the combined tree.
+
+## Numerical controls
+
+Replaying the six new cases with the original torque reader gave three
+failures and three passes. Both missing-velocity calls indexed `None`.
+A truncated mass column also reached invalid indexing. The integrated
+reader validates all required arrays before reading the first epoch.
+In the two-output control, a particle of 2 Msol at 3 kpc changes its
+transverse speed from zero to 4 km/s. Both entry points recover a change
+of 24 Msol kpc km/s in the z component of angular momentum.
+
+A separate eleven-output pipeline checks a 12 kpc first apocentre at
+7.25 Gyr, the sign of the gravitational torque, hydrogen conservation and
+agreement between samples and torque results for the measured angular
+momenta. It replays both velocity settings under the same family filter.
+
+For a local check on halo 274 at outputs 98 and 99, intersect the first
+131,072 high-resolution dark matter IDs in the first file of each output.
+Draw 256 common particles and independently permute their row order.
+Choose 512 non-star-forming gas cells from the same part of each output.
+Use physical minimum-image displacements from the catalogue centre,
+the cohort median peculiar velocity and a fixed softening of 0.15 kpc.
+The relative norm errors were below `2e-12` for angular momentum against
+an independent sum, `6e-12` for gas torques against explicit pairs and
+`1e-15` for hydrogen conservation. Both position-only inputs raised
+`ValueError`. All 256 orbits were left-censored. This limited selection
+checks field alignment and units. It cannot establish the full force
+budget or resolve a first orbit.

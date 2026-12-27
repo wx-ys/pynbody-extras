@@ -21,7 +21,7 @@ class ParticleSample(PropertyBase[dict[str, Any]]):
     """Sample particles in query order in the current frame.
 
     Apply centering, wrapping and rest-frame corrections before measurement.
-    Supply pos, vel, the identifier and any extra fields in memory or on disk.
+    Supply pos, the identifier, any extra fields and, by default, vel.
     To follow particles leaving an aperture, use the full gas family or a
     selection wide enough to cover their subsequent paths.
 
@@ -34,6 +34,9 @@ class ParticleSample(PropertyBase[dict[str, Any]]):
     fields : mapping of str to str, optional
         Additional scalar fields mapped to physical units, for example
         {"mass": "Msol", "temp": "K"}.
+    include_velocity : bool, default True
+        Set False for position-only trajectories. Skip reading the velocity
+        field and record its omission as None.
 
     Returns
     -------
@@ -41,6 +44,7 @@ class ParticleSample(PropertyBase[dict[str, Any]]):
         Both calc(sim) and calc.run(sim).value give ids, id_field, a present
         mask per query, position in kpc and velocity in km/s of shape (N, 3),
         plus extra fields of length N. Missing rows have NaN values.
+        The velocity entry is None if omitted.
 
     See Also
     --------
@@ -69,6 +73,7 @@ class ParticleSample(PropertyBase[dict[str, Any]]):
     ids: ArrayLike
     id_field: str = Param.static(default="iord", kw_only=True)
     fields: Mapping[str, str] | None = Param.static(default=None, kw_only=True)
+    include_velocity: bool = Param.static(default=True, kw_only=True)
 
     def __post_init__(self) -> None:
         # Freeze exact Python integers. A mixed signed/unsigned NumPy array
@@ -77,6 +82,8 @@ class ParticleSample(PropertyBase[dict[str, Any]]):
         record_init_value(self, "ids", self.ids)
         if not isinstance(self.id_field, str) or not self.id_field:
             raise ValueError("id_field must name an integer field.")
+        if not isinstance(self.include_velocity, bool):
+            raise ValueError("include_velocity must be a boolean.")
         if self.fields is not None:
             if not isinstance(self.fields, Mapping) or not all(
                 isinstance(k, str) and k and k != self.id_field and isinstance(v, str) and v
@@ -114,6 +121,6 @@ class ParticleSample(PropertyBase[dict[str, Any]]):
             "id_field": params.id_field,
             "present": present,
             "position": sample("pos", "kpc", (3,)),
-            "velocity": sample("vel", "km s^-1", (3,)),
+            "velocity": sample("vel", "km s^-1", (3,)) if params.include_velocity else None,
             "fields": {key: sample(key, unit) for key, unit in (params.fields or {}).items()},
         }

@@ -170,7 +170,8 @@ def orbit_environment(
 
     Notes
     -----
-    Each observed position and velocity feeds SatelliteEnvironment. Its density uses occupied
+    This measurement requires target velocities. Each observed position and
+    velocity feeds SatelliteEnvironment. Its density uses occupied
     volume, and ram pressure uses the squared target speed relative to mass-weighted gas motion.
 
     Supply a snapshot mapping or a loader returning a gas view or None.
@@ -190,6 +191,8 @@ def orbit_environment(
     >>> result = orbit_environment(particle_trajectories({1: frame}), {1: gas}, 2)
     >>> assert result["count"][0] == 2 and result["reasons"][0] is None
     """
+    if tracks.velocity is None:
+        raise ValueError("Measuring the orbital environment requires particle velocities.")
     check_integer(query_index, "query_index", minimum=0)
     if query_index >= len(tracks.ids):
         raise IndexError("query_index is outside the set of tracked IDs.")

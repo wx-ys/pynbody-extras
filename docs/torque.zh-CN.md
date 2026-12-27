@@ -197,7 +197,9 @@ print(budget.valid, budget.coverage, budget.gravity_samples)
 `receipts`、`surface_reasons` 和 `surface_receipts` 了解缺测原因与来源。
 
 也可使用已有的 `ParticleSample(..., fields={"mass": "Msol"})` 结果和
-`particle_trajectories`。这些输入提供位置、速度和质量。受力项需另行提供。
+`particle_trajectories`。请保留默认的 `include_velocity=True`。仅含位置的[暗晕轨迹](splashback.zh-CN.md)
+缺少计算角动量所需的速度。直接输入轨迹和传入样本映射时都会因此抛出 `ValueError`。
+实测零速度仍然有效。受力项需另行提供。
 基于轨迹的区域只覆盖原始查询的 ID。请保证查询集完整，或在每个时刻测量整个区域。
 
 ### 决定统计哪些物质
