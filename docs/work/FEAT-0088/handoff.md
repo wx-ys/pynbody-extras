@@ -92,3 +92,18 @@
 - See [PR #172](https://github.com/wx-ys/pynbody-extras/pull/172) for the
   final repository, installation and CI results. Preserve the limitation
   on the original molecular table recorded above.
+
+## 2026-12-27 12:55 UTC — Codex, cross-platform verification
+
+- P0, P1 and P3 passed at `3c868c0`. On 64-bit Arm two existing P2
+  comparisons failed for a large common velocity offset. An isolated
+  build of the original kernel using a fused multiply-add in the weighted
+  numerator reproduced both errors in 54 and 60 of 63 apertures.
+- Seven of eight additional controls from BUG-0026 failed before the fix.
+  Applied only the six implementation and three test files from
+  `519b50516c2a0048481f1445004e06b26294c893`. All nine match that revision.
+  The rebuilt projection kernel passed 69 tests with unchanged tolerances
+  across both projected suites, numerical kernels and package layers.
+- Rebuild the native module before running the full suite. The PR records
+  the final installation and hosted results. No change to thermal models,
+  particle membership, recipe identities or the aperture fit.
