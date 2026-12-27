@@ -166,8 +166,8 @@ in common axes. Recompute each term independently with an integer intersection.
 
 | Selection | Shared | Entered | Exited | Normalized residual |
 | --- | ---: | ---: | ---: | ---: |
-| Fixed inner B0 stars, draw 4,096 within 10 kpc, seed 42 | 4,096 | 0 | 0 | 0.585299 |
-| All stars in a 2 kpc sphere at each output | 243,307 | 12,531 | 12,410 | 0.461442 |
+| Fixed inner B0 stars, draw 4,096 within 10 kpc, seed 42 | 4,096 | 0 | 0 | 0.585320 |
+| All stars in a 2 kpc sphere at each output | 243,307 | 12,531 | 12,410 | 0.461429 |
 
 For the second row, 255,717 and 255,838 stars contributed to the endpoint
 stocks. Check the count, mass and torque sums in 160 × 160 pixels and 40 equal
@@ -177,6 +177,12 @@ the magnitudes of all applied terms. Truncated sources, approximate gas
 softening, endpoint sampling and unavailable force histories limit the
 interpretation. These measurements demonstrate non-closure and do not
 identify its cause.
+
+Repeat each of the four selections on 512 target rows sampled without
+replacement (seed 314 per selection), using the same sources. All target IDs
+and all components of the six source torques matched the corresponding
+full-batch values exactly in this build. This checks independence from the
+target selection. Only the separate direct comparison tests tree accuracy.
 
 ### Independent gas surface check
 

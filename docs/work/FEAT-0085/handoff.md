@@ -57,3 +57,29 @@
 - Next, finish remeasuring both time endpoints, the independent stress
   budget and all regression checks on the final binary. Leave ADR-075 and
   the proposed changes for human review.
+
+## 2026-12-27 19:15 +08:00 — Codex @ Windows
+
+- Rebuilt the extension in the managed 3.11.15 environment. All 165 new
+  cases passed with numerical runtime warnings promoted to errors. The
+  complete P3 test command passed 8,517 cases with no skips. The default
+  fast command passed 8,435, skipped 11 optional table cases and excluded
+  71 data or slow cases. Cross-checked the two reports by test identity.
+  Every fast omission passed in the full run.
+- Ran the Makefile checks through the managed interpreter. Metadata, lock,
+  lint, both type checks, the documentation index, all 11 guide tests and
+  catalogue consistency passed. Ran all eight code blocks in each guide
+  and checked the 18 paired references. Verified both distributions and
+  their source inputs. Isolated core and full installations both reproduced
+  the compact pair, sky map, radial bins and high-integer ID budget.
+- Remeasured both endpoints with the revised tree. The fixed and spatial
+  stellar residuals are 0.585320 and 0.461429. Independent ID intersections
+  and 2,048 repeated target comparisons passed. The gas surface residual
+  is 0.262508. Changing the walk left the direct matrix, endpoint stocks
+  and measured non-gravitational terms unchanged. No residual is assigned.
+- A local replay archive contains scripts, aggregate results and figures.
+  Reproduced all 51 numerical records from its three snapshot-free checks
+  and the stellar summary figure from the aggregates. No particle records,
+  machine paths or build products are included in version control.
+- Next, submit the branch for human review of ADR-075. Check that the
+  required pull request jobs pass on the published commit.
