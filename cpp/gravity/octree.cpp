@@ -118,11 +118,9 @@ Octree Octree::from_owned(std::vector<Vec3> positions,
 }
 
 Node Octree::make_node(Vec3 center, double half_size, std::vector<size_t> indices) {
-    double s = half_size * 2.0;
     Node node;
     node.center = center;
     node.half_size = half_size;
-    node.size2 = s * s;
     node.children = std::nullopt;
     node.indices = std::move(indices);
     return node;
@@ -221,12 +219,12 @@ void Octree::set_softenings(std::optional<std::vector<double>> softenings) {
     }
     // Prepare the opening bounds before publishing either change. Allocation
     // failure leaves the previous lengths and their matching bounds intact.
-    auto bounds = build_hmax_payload(softenings);
+    build_softening_payload(softenings, kernel);
     this->softenings = std::move(softenings);
-    hmax = std::move(bounds);
 }
 
 void Octree::set_kernel(KernelKind kernel) {
+    if (kernel != this->kernel) build_softening_payload(softenings, kernel);
     this->kernel = kernel;
 }
 
@@ -299,42 +297,103 @@ std::vector<NodeBh> Octree::build_bh_payload() const {
     return bh;
 }
 
-std::optional<std::vector<double>> Octree::build_hmax_payload(
-    const std::optional<std::vector<double>>& lengths) const {
+void Octree::build_opening_sizes() {
+    const auto& payload = bh_payload();
+    // Dehnen (2000), eqs. 2–3. A width alone underestimates the spatial
+    // extent of a strongly off-centre cell. Bound actual sources first,
+    // keeping the width floor out of the recursion over child spheres.
+    std::vector<double> radius(nodes.size());
+    for (size_t i = nodes.size(); i-- > 0;) {
+        Node& node = nodes[i];
+        const Vec3 centre = payload[i].com;
+        const double h = node.half_size;
+        if (!node.children) {
+            double r2 = 0.0;
+            for (size_t j : node.indices)
+                r2 = std::max(r2, norm2(positions[j] - centre));
+            radius[i] = std::sqrt(r2);
+        } else {
+            double enclosing = 0.0;
+            for (size_t c : *node.children) {
+                if (c == NO_INDEX || payload[c].mass == 0.0) continue;
+                enclosing = std::max(enclosing, radius[c] + std::sqrt(norm2(payload[c].com - centre)));
+            }
+            const Vec3 d = centre - node.center;
+            const Vec3 corner{std::abs(d.x) + h, std::abs(d.y) + h, std::abs(d.z) + h};
+            radius[i] = std::min(enclosing, std::sqrt(norm2(corner)));
+        }
+        const double size = std::max(2.0 * h, radius[i]);
+        node.opening_size2 = size * size;
+    }
+}
+
+void Octree::build_softening_payload(const std::optional<std::vector<double>>& lengths, KernelKind law) {
     if (!lengths.has_value()) {
-        return std::nullopt;
+        hmin.reset();
+        hmax.reset();
+        length_moments = {};
+        return;
     }
     const std::vector<double>& hs = *lengths;
-    std::vector<double> hmax(nodes.size(), 0.0);
-
-    for (std::ptrdiff_t idx = static_cast<std::ptrdiff_t>(nodes.size()) - 1; idx >= 0; --idx) {
-        const Node& node = nodes[static_cast<size_t>(idx)];
+    std::vector<double> lower(nodes.size()), upper(nodes.size());
+    for (size_t idx = nodes.size(); idx-- > 0;) {
+        const Node& node = nodes[idx];
+        double lo = std::numeric_limits<double>::infinity();
+        double hi = MIN_SOFTENING;
         if (!node.children.has_value()) {
-            double m = 0.0;
             for (size_t pi : node.indices) {
-                m = std::max(m, std::max(hs[pi], MIN_SOFTENING));
+                check_softening(hs[pi]);
+                lo = std::min(lo, hs[pi]);
+                hi = std::max(hi, hs[pi]);
             }
-            hmax[static_cast<size_t>(idx)] = m;
         } else {
-            double m = 0.0;
             for (size_t c : *node.children) {
-                if (c == NO_INDEX) {
-                    continue;
-                }
-                m = std::max(m, hmax[c]);
+                if (c == NO_INDEX) continue;
+                lo = std::min(lo, lower[c]);
+                hi = std::max(hi, upper[c]);
             }
-            hmax[static_cast<size_t>(idx)] = m;
+        }
+        lower[idx] = std::clamp(lo, MIN_SOFTENING, hi);
+        upper[idx] = hi;
+    }
+    std::vector<SofteningMoment> moments;
+    if (law == KernelKind::Plummer && bh && lower.front() < upper.front()) {
+        const auto& payload = bh_payload();
+        moments.resize(nodes.size());
+        for (size_t i = nodes.size(); i-- > 0;) {
+            const auto& node = nodes[i];
+            const Vec3 centre = payload[i].com;
+            auto& moment = moments[i];
+            // Even a uniform child can have a roundoff dipole about its
+            // stored centre. Translate it into the mixed parent as well.
+            if (!node.children) {
+                for (size_t j : node.indices) {
+                    const double h = hs[j];
+                    const double w = (masses ? (*masses)[j] : 1.0) * h * h;
+                    moment.weight += w;
+                    moment.first += (positions[j] - centre) * w;
+                }
+            } else {
+                for (size_t c : *node.children) {
+                    if (c == NO_INDEX) continue;
+                    const auto& child = moments[c];
+                    moment.weight += child.weight;
+                    moment.first += child.first + (payload[c].com - centre) * child.weight;
+                }
+            }
         }
     }
-
-    return hmax;
+    length_moments = std::move(moments);
+    hmin = std::move(lower);
+    hmax = std::move(upper);
 }
 
 void Octree::build_mass_payload() {
     std::vector<NodeBh> payload = build_bh_payload();
     bh = std::move(payload);
 
-    hmax = build_hmax_payload(softenings);
+    build_opening_sizes();
+    build_softening_payload(softenings, kernel);
 
     if (multipole_order > 0) {
         MultipoleMoments payload = build_multipole_payload();

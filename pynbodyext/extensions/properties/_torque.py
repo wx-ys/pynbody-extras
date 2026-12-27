@@ -1,0 +1,316 @@
+"""Resolve one active selection into a common chart and reusable source solves."""
+
+from collections.abc import Mapping
+from typing import Any
+
+import numpy as np
+from pynbody import units
+from pynbody.array import SimArray
+from pynbody.family import get_family
+from pynbody.filt import FamilyFilter
+from pynbody.snapshot import SimSnap
+
+from pynbodyext.analysis.potential import PotentialModel, _particle_solver
+from pynbodyext.analysis.torque import TORQUE, _errors
+from pynbodyext.calculate.store.measurements import Measurement
+from pynbodyext.kernels._orbit_units import ACCELERATION, GRAVITY, SPEED, physical, vectors
+from pynbodyext.kernels.neighbourhood import minimum_image
+from pynbodyext.util.arrays import _box_length, _id_array, scalar_in_units
+from pynbodyext.util.camera import _unit_vector
+
+_Source = np.ndarray | PotentialModel
+
+
+def named_groups(groups: Any) -> tuple[tuple[str, Any], ...] | None:
+    """Keep order in the recipe, including when the caller used a mapping."""
+    if groups is None:
+        return None
+    if isinstance(groups, str):
+        groups = (groups,)
+    if isinstance(groups, Mapping):
+        groups = tuple(groups.items())
+    if not isinstance(groups, (tuple, list)) or not groups:
+        raise ValueError("Supply a nonempty mapping of group names or a sequence of families.")
+    result: dict[str, Any] = {}
+    for item in groups:
+        if isinstance(item, str):
+            name, value = item, item
+        elif isinstance(item, (list, tuple)) and len(item) == 2:
+            name, value = item
+        else:
+            raise ValueError("Supply a group name with each selector.")
+        if not isinstance(name, str) or not name.strip() or name in result:
+            raise ValueError("Group labels must be unique nonempty strings.")
+        result[name] = value
+    return tuple(result.items())
+
+
+def _rows(sim: SimSnap, value: Any) -> np.ndarray:
+    if isinstance(value, str):
+        if value == "all":
+            return np.arange(len(sim))
+        value = FamilyFilter(get_family(value, False))(sim)
+    mask = np.asarray(value)
+    if mask.shape != (len(sim),) or mask.dtype.kind != "b" or np.ma.is_masked(value):
+        raise ValueError("Each particle selector must give one unmasked Boolean per active particle.")
+    return np.flatnonzero(mask)
+
+
+def _source(sim: SimSnap, value: Any) -> _Source:
+    if isinstance(value, PotentialModel):
+        return value
+    # A literal model is represented by its two standard fields on recipe replay.
+    if isinstance(value, dict) and set(value) == {"components", "gravity"}:
+        return PotentialModel(value)
+    return _rows(sim, value)
+
+
+def _length_array(value: Any, name: str, context: dict[str, float]) -> np.ndarray:
+    if isinstance(value, (list, tuple)) and any(
+        isinstance(x, str) or units.is_unit(x) or units.has_unit(x) for x in value
+    ):
+        return np.array([scalar_in_units(x, "kpc", name, **context) for x in value])
+    return physical(value, "kpc", name, context)
+
+
+def _lengths(sim: SimSnap, length: Any) -> np.ndarray:
+    context = sim.conversion_context()
+    if isinstance(length, Mapping):
+        lengths = np.full(len(sim), np.nan)
+        for name, value in length.items():
+            if not isinstance(name, str) or name == "all":
+                raise ValueError("Use a family name for each softening length.")
+            rows = _rows(sim, name)
+            if np.isfinite(lengths[rows]).any():
+                raise ValueError("Provide one length per family.")
+            lengths[rows] = scalar_in_units(value, "kpc", "softening", **context)
+        if np.isnan(lengths).any():
+            raise ValueError("Specify a softening length for every family in the active view.")
+        length = lengths
+    if isinstance(length, str) and (length in sim.keys() or length in sim.loadable_keys()):
+        with sim.lazy_derive_off:
+            length = sim[length]
+        if not units.has_unit(length):
+            raise ValueError("Snapshot softening lengths require units.")
+    if np.ndim(length) == 0:
+        h = np.broadcast_to(scalar_in_units(length, "kpc", "softening", **context), len(sim))
+    else:
+        h = _length_array(length, "softening", context)
+    if h.shape != (len(sim),) or (h < 0).any():
+        raise ValueError("Use nonnegative softening, scalar or one per active particle.")
+    return h
+
+
+def _membership(groups: Mapping[str, _Source], size: int, allow_overlap: bool) -> np.ndarray:
+    counts = np.zeros(size, dtype=np.intp)
+    for group in groups.values():
+        if isinstance(group, np.ndarray):
+            counts[group] += 1
+    if not allow_overlap and np.any(counts > 1):
+        raise ValueError("Groups overlap within a catalogue. Set allow_overlap=True to report them separately.")
+    return counts
+
+
+def _target_ids(sim: SimSnap, rows: np.ndarray, field: str) -> np.ndarray:
+    """Read a global column or the family-specific column on the selected rows."""
+    if not len(rows):
+        return np.empty(0, dtype=np.int64)
+    if field in sim.keys() or field in sim.loadable_keys():
+        return _id_array(sim[field], field)[rows]
+    selected = sim[rows]
+    parts = []
+    for family in selected.families():
+        view = selected[family]
+        if field not in view.keys() and field not in view.loadable_keys():
+            raise ValueError(f"Target family {family.name} is missing ID field {field!r}.")
+        parts.append((view.get_index_list(selected), _id_array(view[field], field)))
+    dtype = np.result_type(*(part.dtype for _, part in parts))
+    if dtype.kind not in "iu":
+        if any(np.any(part < 0) for _, part in parts):
+            raise ValueError("Use one integer namespace for all target IDs.")
+        dtype = np.dtype(np.uint64)
+    ids = np.empty(len(rows), dtype=dtype)
+    for indices, values in parts:
+        ids[indices] = values
+    return ids
+
+
+def tracking(sim: SimSnap, rows: np.ndarray, field: str) -> tuple[np.ndarray, SimArray]:
+    """Store exact IDs and detached physical velocities only when requested."""
+    with sim.lazy_derive_off:
+        ids = _target_ids(sim, rows, field)
+        vel = sim["vel"]
+    if len(np.unique(ids)) != len(ids):
+        raise ValueError("Tracking requires unique target IDs.")
+    if not units.has_unit(vel) or vel.shape != (len(sim), 3):
+        raise ValueError("Tracking requires velocities with physical units.")
+    return ids, SimArray(vectors(vel[rows], SPEED, "vel", sim.conversion_context()), SPEED)
+
+
+class Selection:
+    """One force chart per invocation. All internal arrays are numeric physical values."""
+
+    def __init__(self, sim: SimSnap, params: Any, *, matrix: bool) -> None:
+        self.options = params
+        self.sources = (
+            {name: _source(sim, value) for name, value in params.sources}
+            if params.sources is not None
+            else {fam.name: _rows(sim, fam.name) for fam in sim.families()} or {"all": np.arange(len(sim))}
+        )
+        smooth = tuple(isinstance(value, PotentialModel) for value in self.sources.values())
+        self.targets: dict[str, np.ndarray]
+        if not matrix:
+            self.targets = {"target": _rows(sim, params.target)}
+        elif params.targets is not None:
+            self.targets = {name: _rows(sim, value) for name, value in params.targets}
+        elif any(smooth):
+            raise ValueError("Specify particle targets for a matrix with a smooth source.")
+        else:
+            self.targets = {key: v for key, v in self.sources.items() if isinstance(v, np.ndarray)}
+        counts = _membership(self.sources, len(sim), params.allow_overlap)
+        target_counts = _membership(self.targets, len(sim), params.allow_overlap)
+        self.rows = np.flatnonzero(target_counts)
+        used = np.flatnonzero((counts > 0) | (target_counts > 0))
+        if sim is not sim.ancestor:
+            parent = sim.get_index_list(sim.ancestor)[used]
+            if len(np.unique(parent)) != len(used):
+                raise ValueError("Repeated particle rows cannot define a unique interaction.")
+        period, compact = self._coordinates(sim, used, any(smooth))
+        self.period = None if compact else period
+        self.r = self.levers[self.rows]
+        self.m = self.mass[self.rows]
+        self.groups = [np.searchsorted(self.rows, rows) for rows in self.targets.values()]
+        self.sample = np.sort(
+            np.random.default_rng(0).choice(len(self.rows), min(len(self.rows), params.check), replace=False)
+        )
+        self.complete = not any(smooth) and bool(np.all(counts == 1) and np.all(target_counts == 1))
+        self.info = {
+            "sources": tuple(self.sources),
+            "smooth": smooth,
+            "source_count": np.array([len(g) if isinstance(g, np.ndarray) else -1 for g in self.sources.values()]),
+            "source_mass": SimArray(
+                [
+                    self.mass[g].sum() if isinstance(g, np.ndarray) else sum(c["mass"] for c in g.components)
+                    for g in self.sources.values()
+                ],
+                "Msol",
+            ),
+            "source_overlap": int((counts > 1).sum()),
+            "target_overlap": int((target_counts > 1).sum()),
+            "uncovered_sources": None if any(smooth) else int((counts == 0).sum()),
+            "uncovered_targets": int((target_counts == 0).sum()),
+            "center": SimArray(self.center.copy(), "kpc"),
+            "axis": self.axis,
+            "compact": compact,
+            "box_size": SimArray(period, "kpc") if period is not None else None,
+            "method": params.method,
+            "theta": params.theta,
+            "kernel": params.kernel,
+            "leaf_capacity": params.leaf_capacity,
+            "multipole_order": params.multipole_order,
+            "softening_range": SimArray([self.h[used].min(), self.h[used].max()], "kpc") if len(used) else None,
+            "check_indices": self.rows[self.sample],
+            "errors": {},
+        }
+
+    def _coordinates(self, sim: SimSnap, used: np.ndarray, smooth: bool) -> tuple[float | None, bool]:
+        ctx = sim.conversion_context()
+        if not units.has_unit(sim["pos"]) or not units.has_unit(sim["mass"]):
+            raise ValueError("Snapshot pos and mass require convertible physical units.")
+        self.center = _length_array(self.options.center, "center", ctx)
+        if self.center.shape != (3,):
+            raise ValueError("center must be one xyz position.")
+        self.axis = _unit_vector(self.options.axis)
+        self.mass = physical(sim["mass"], "Msol", "mass", ctx)
+        if self.mass.shape != (len(sim),) or (self.mass < 0).any() or not np.isfinite(self.mass.sum()):
+            raise ValueError("Supply a finite nonnegative mass per particle.")
+        self.xyz = vectors(sim["pos"], "kpc", "pos", ctx)
+        if self.xyz.shape != (len(sim), 3):
+            raise ValueError("Supply a position per particle.")
+        self.levers = self.xyz - self.center
+        self.h = _lengths(sim, self.options.softening)
+        if self.options.box_size is None:
+            return None, True
+        if smooth:
+            raise ValueError("Unwrap before fitting and evaluating smooth fields. Omit box_size.")
+        period = _box_length(scalar_in_units(self.options.box_size, "kpc", "box_size", **ctx))
+        self.levers = minimum_image(self.levers, period)
+        compact = not len(used) or bool(np.all(np.ptp(self.levers[used], axis=0) < period / 2))
+        if not compact and self.options.method == "tree":
+            raise ValueError("Tree gravity needs a compact common chart. Use direct for minimum images.")
+        return period, compact
+
+    def reciprocal_rows(self) -> np.ndarray | None:
+        """Match each source to a distinct target by membership, allowing row permutations."""
+        if len(self.sources) != len(self.targets):
+            return None
+        rows = []
+        targets = tuple(self.targets.items())
+        unused = set(range(len(targets)))
+        for name, source in self.sources.items():
+            if not isinstance(source, np.ndarray):
+                return None
+            # Prefer the same label when there are several identical or empty sets.
+            found = next((i for i in unused if targets[i][0] == name and np.array_equal(targets[i][1], source)), None)
+            if found is None:
+                found = next((i for i in sorted(unused) if np.array_equal(targets[i][1], source)), None)
+            if found is None:
+                return None
+            rows.append(found)
+            unused.remove(found)
+        return np.array(rows)
+
+    def acceleration(self, name: str) -> tuple[np.ndarray, np.ndarray]:
+        """Evaluate this source once on the target union and optionally check a direct subsample."""
+        group = self.sources[name]
+        if isinstance(group, PotentialModel):
+            return np.asarray(group.acceleration(self.xyz[self.rows])), np.full(len(self.groups), -1)
+        lookup = np.full(len(self.mass), -1, dtype=np.intp)
+        lookup[group] = np.arange(len(group))
+        overlap = np.array([np.count_nonzero(lookup[t] >= 0) for t in self.targets.values()])
+        positive = group[self.mass[group] > 0]
+        if not len(positive) or not len(self.rows):
+            empty = np.zeros_like(self.r)
+            if self.options.check:
+                self._check(name, empty[self.sample], empty[self.sample])
+            return empty, overlap
+        if len(positive) != len(group):
+            lookup[group] = -1
+            lookup[positive] = np.arange(len(positive))
+        skip = lookup[self.rows]
+        solver = _particle_solver(self.levers[positive], self.mass[positive], self.h[positive], self.options.kernel)
+        args = {"threads": self.options.threads, "source_indices": skip, "target_softening": self.h[self.rows]}
+        if self.options.method == "tree":
+            a = solver.tree_accelerations(
+                self.r,
+                theta=self.options.theta,
+                leaf_capacity=self.options.leaf_capacity,
+                multipole_order=self.options.multipole_order,
+                **args,
+            )
+        else:
+            a = solver.direct_accelerations(self.r, box_size=self.period, **args)
+        a *= GRAVITY
+        if not np.isfinite(a).all():
+            raise ValueError("Non-finite force. Distinct coincident particles require positive pair softening.")
+        if len(self.sample):
+            i = self.sample
+            sample = a[i]
+            reference = sample
+            if self.options.method == "tree":
+                reference = GRAVITY * solver.direct_accelerations(
+                    self.r[i],
+                    box_size=self.period,
+                    threads=self.options.threads,
+                    source_indices=skip[i],
+                    target_softening=self.h[self.rows[i]],
+                )
+            self._check(name, sample, reference)
+        return a, overlap
+
+    def _check(self, name: str, sample: np.ndarray, reference: np.ndarray) -> None:
+        arm = self.m[self.sample, None] * self.r[self.sample]
+        self.info["errors"][name] = Measurement(
+            acceleration=_errors(sample, reference, ACCELERATION),
+            torque=_errors(np.cross(arm, sample), np.cross(arm, reference), TORQUE),
+        )

@@ -1,8 +1,17 @@
 #pragma once
 #include <cstddef>
+#include <cstdint>
 #include <vector>
 
 namespace gravity {
+// Optional borrowed columns for particle targets. A row of -1 denotes
+// an external target. A positive period requests direct minimum images.
+struct ParticleTargets {
+    const std::int64_t* source_indices = nullptr;
+    const double* softenings = nullptr;
+    double box_size = 0.0;
+};
+
 struct Vec3 {
     double x = 0.0, y = 0.0, z = 0.0;
     Vec3() = default;

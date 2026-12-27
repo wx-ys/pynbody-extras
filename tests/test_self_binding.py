@@ -56,6 +56,24 @@ def test_two_body_energy_counts_each_pair_once_and_is_boost_invariant(pair, meth
     assert calc(pair)["is_bound"] is False
 
 
+@pytest.mark.parametrize("method", ["tree", "direct"])
+def test_self_binding_retains_softened_interaction_between_compact_clusters(method):
+    require_native()
+    # The two clusters are just outside the Plummer near-field cut.
+    sim = pynbody.new(dm=32)
+    p = np.zeros((len(sim), 3))
+    p[:, 0] = np.repeat([-1.405, 1.405], 16) + np.tile(np.linspace(-1e-6, 1e-6, 16), 2)
+    mass = 1e7 * np.arange(1.0, len(sim) + 1)
+    sim["pos"] = SimArray(p, "kpc")
+    sim["vel"] = SimArray(np.zeros_like(p), "km s^-1")
+    sim["mass"] = SimArray(mass, "Msol")
+    i, j = np.triu_indices(len(sim), k=1)
+    expected = -G * np.sum(mass[i] * mass[j] / np.sqrt((p[i, 0] - p[j, 0]) ** 2 + 1))
+    # 0.55 accepts the opposite cell and respects the binding calculator's cap.
+    result = SelfBinding(method=method, kernel="plummer", softening="1 kpc", theta=0.55)(sim)
+    assert float(result["potential"]) == pytest.approx(expected, rel=2e-13)
+
+
 def test_single_particle_has_no_self_interaction_or_bulk_kinetic_energy(pair):
     require_native()
     result = SelfBinding(softening="1 kpc", thermal_field="u")(pair[:1])
