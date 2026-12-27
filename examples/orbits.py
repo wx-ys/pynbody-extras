@@ -1,6 +1,7 @@
 """Fit a triaxial test galaxy, save its potential and measure a small library of orbits."""
 
 import argparse
+import csv
 import tempfile
 from pathlib import Path
 
@@ -54,13 +55,43 @@ def run(output: Path, *, check_direct: bool = False) -> tuple[OrbitTrack, Freque
     result = track.frequency_map(n_terms=2, classify=True)
     print(f"Maximum relative energy error {np.max(track.max_relative_error):.3g}")
     print(f"Resolved all three axes for {np.isfinite(result.ratios).all(axis=1).sum()} of {len(r)} orbits")
-    np.savetxt(
-        output / "lines.csv",
-        np.column_stack((result.omega, result.ratios, result.diffusion, track.max_relative_error)),
-        header="omega_x,omega_y,omega_z,x_over_z,y_over_z,diffusion,max_relative_error",
-        delimiter=",",
-        comments="",
-    )
+
+    # Keep the same sampling times when testing integration error. A line
+    # missing from either measurement also withholds the candidate label.
+    refined = field.integrate(q, v, dt=0.5, steps=8192, stride=2, method="yoshida4")
+    again = refined.frequency_map(n_terms=2, classify=True)
+    change = np.abs(np.asarray(result.omega) / np.asarray(again.omega) - 1).max(axis=1)
+    agree = change <= 0.01
+    family = np.where(agree & (result.family == again.family), result.family, "unclassified")
+    print(f"All three frequencies agree to 1% for {agree.sum()} of {len(r)} orbits at half the timestep")
+    with (output / "lines.csv").open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(
+            [
+                "omega_x",
+                "omega_y",
+                "omega_z",
+                "x_over_z",
+                "y_over_z",
+                "diffusion",
+                "max_relative_error",
+                "max_relative_frequency_change",
+                "possible_line_switch",
+                "family_candidate",
+            ]
+        )
+        for i in range(len(r)):
+            writer.writerow(
+                [
+                    *np.asarray(result.omega[i]),
+                    *result.ratios[i],
+                    result.diffusion[i],
+                    track.max_relative_error[i],
+                    change[i],
+                    result.possible_line_switch[i].any(),
+                    family[i],
+                ]
+            )
     figure = Figure(figsize=(6.4, 4.6), layout="constrained")
     ax = figure.subplots()
     points = result.plot(ax, cmap="viridis", s=34)

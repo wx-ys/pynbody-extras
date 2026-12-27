@@ -66,9 +66,9 @@ def _compile(c: dict[str, Any], gravity: float, backend: str) -> Field:
         z = physical(c["heights"], "kpc", "heights")
         if r.ndim != 1 or z.ndim != 1 or a.ndim != 3 or a.shape[:2] != (len(r), len(z)) or a.shape[2] % 2 != 1:
             raise ValueError("Expected (nr, nz, 2*mmax+1) cylindrical coefficients.")
+        _cylindrical.check_grid(r, z, a.shape[-1] // 2, c["nphi"], _positive(c["softening"], "softening"))
         if not 0 <= scalar_in_units(c["theta"], None, "theta") < np.inf or np.any(a[0, :, 1:] != 0):
             raise ValueError("Invalid cylindrical sampling metadata or axial coefficients.")
-        _cylindrical.check_grid(r, z, a.shape[-1] // 2, c["nphi"], _positive(c["softening"], "softening"))
         return _cylindrical.cylindrical_field(r.copy(), z.copy(), a, backend)
     raise ValueError("Unknown potential kind or unexpected component fields.")
 

@@ -186,3 +186,44 @@ def test_planar_frequency_plot_does_not_require_vertical_motion():
     assert ax.get_xlabel() and ax.get_ylabel()
     with pytest.raises(ValueError, match="plane"):
         data.plot(ax, plane="unknown")
+
+
+def test_cylindrical_map_uses_signed_field_frame_lines_without_classification():
+    from matplotlib.figure import Figure
+
+    t = np.arange(2048.0)
+    phase = t * (2 * np.pi / len(t))
+    speed = 5 * phase[1] / FACTOR
+    radius = 2 + 0.25 * np.cos(40 * phase)
+    z = 0.3 * np.sin(50 * phase)
+    xy = radius[:, None] * np.exp(1j * phase[:, None] * [25, -15])
+    q = np.stack((xy.real, xy.imag, np.broadcast_to(z[:, None], xy.shape)), axis=-1)
+    data = {"time": t, "position": q, "pattern_speed": speed}
+    result = frequency_map(data, cylindrical=True)
+    assert "family" not in result
+    np.testing.assert_allclose(result.omega_R, [8 * speed, 8 * speed], rtol=1e-8)
+    np.testing.assert_allclose(result.omega_phi, [4 * speed, -4 * speed], rtol=1e-8)
+    expected = [[0.5, 1.25], [-0.5, 1.25]]
+    np.testing.assert_allclose(result.cylindrical_ratios, expected, rtol=1e-8)
+    ax = Figure().subplots()
+    np.testing.assert_allclose(result.plot(ax, plane="cylindrical").get_offsets(), expected, rtol=1e-8)
+    inertial = frequency_map(data, cylindrical=True, frame="inertial")
+    np.testing.assert_allclose(inertial.omega_phi, [5 * speed, -3 * speed], rtol=1e-8)
+    rev = dict(data, time=t[::-1], position=q[::-1])
+    np.testing.assert_allclose(frequency_map(rev, cylindrical=True).cylindrical_ratios, expected, rtol=1e-8)
+    with pytest.raises(ValueError, match="cylindrical"):
+        frequency_map(data).plot(ax, plane="cylindrical")
+    with pytest.raises(ValueError, match="cylindrical"):
+        frequency_map(data, cylindrical=1)
+
+
+def test_circular_orbit_has_no_radial_denominator_and_cylindrical_options_replay():
+    t = np.arange(2048.0)
+    data = {"time": t, "position": np.column_stack([np.cos(0.14 * t), np.sin(0.14 * t), t * 0])}
+    source = OrbitIntegration([1, 0, 0], [0, 60, 0], dt=1, steps=2047, source=PotentialExpansion())
+    reader = OrbitFrequencies(source=source, cylindrical=True)
+    copy = CalculatorBase.from_key(reader.signature_key)
+    assert copy.cylindrical
+    result = copy.process(data)
+    assert np.isnan(result.omega_R).all() and np.isnan(result.cylindrical_ratios).all()
+    assert float(result.omega_phi[0]) == pytest.approx(0.14 / FACTOR)

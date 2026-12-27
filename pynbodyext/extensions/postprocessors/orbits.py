@@ -136,6 +136,8 @@ class OrbitFrequencies(PostprocessorBase[FrequencyMap]):
         Maximum sum of absolute integers in a resonance.
     tolerance : float, default 0.005
         Maximum normalized detuning for candidate relations.
+    cylindrical : bool, default False
+        Add the radial and signed azimuthal lines. Implied by classify.
     classify : bool, default False
         Add kinematic family candidates. Align the rotating x axis with the bar.
     max_drift : float, default 0.001
@@ -178,6 +180,7 @@ class OrbitFrequencies(PostprocessorBase[FrequencyMap]):
     min_cycles: float = 3.0
     max_order: int = 6
     tolerance: float = 0.005
+    cylindrical: bool = False
     classify: bool = False
     max_drift: float = 0.001
 
@@ -196,6 +199,7 @@ class OrbitFrequencies(PostprocessorBase[FrequencyMap]):
             min_cycles=self.min_cycles,
             max_order=self.max_order,
             tolerance=self.tolerance,
+            cylindrical=self.cylindrical,
             classify=self.classify,
             max_drift=self.max_drift,
         )

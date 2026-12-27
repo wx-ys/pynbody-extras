@@ -43,6 +43,13 @@ the field axes reflect [Valluri et al. (2016), Appendix B](https://arxiv.org/abs
 They are conservative operational cuts, without any claim of exact dynamical
 family membership or universal thresholds.
 
+[Langford et al. (2026), §2](https://arxiv.org/abs/2605.12424) examine
+relative azimuthal and vertical frequencies in units of the radial frequency
+to select orbits in a barred galaxy. Expose this plane separately from the
+classifier. Our diagnostic uses the dominant signed line in the selected
+frame. Identifying the underlying fundamental frequencies and selecting
+a population for a bar length measurement require additional checks.
+
 ## Implementation decisions
 
 Keep the graph and store protocols unchanged. Use the established property and

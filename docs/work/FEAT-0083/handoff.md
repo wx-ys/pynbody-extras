@@ -33,3 +33,12 @@
 - Evidence: the new tests reproduced missing cylindrical calculator and direct reference support, unit conversion on rotating views, lost very small signals, malformed archives, missing core basis and absent bar-axis control. Corrected the angle fixture to test the unit conversion separately from an exact quarter-turn. Checked 50 example statements and all five identical guide blocks.
 - Finding: on an independent sample the global expansion's central force differed substantially from direct softened gravity. Comparing the same ring grid computed by tree and direct sampling showed sensitivity to numerical differentiation near the axis. Test that region separately.
 - Next: refresh against the latest main branch, rebuild the extension with both spherical bases and verify the full suite and local orbit ensembles.
+
+## 2026-12-27 11:44 +08:00 — Codex @ Windows
+
+- State: in-progress
+- Done: rebuilt the native extension, added radial and signed azimuthal lines independent of family classification and checked two zoom-in selections. Compared three 96-tracer ensembles under different tolerances and output cadences. Recorded results in both specifications.
+- Failing tests: an empty radial axis raised IndexError before validation. A reciprocal peak exchange retained a family label. The example omitted the frequency change after timestep refinement. Both array and calculator entry points rejected the cylindrical option.
+- Evidence: 95 orbit tests and 11 guide tests passed, including independent multipole normalization by integrating field energy. In the source-only 3.14 environment, 77 orbit tests passed and 18 native-only tests skipped. The same saved fields reproduced accelerations within 5.1e-11 (km/s)²/kpc and positions within 7.2e-15 kpc on a 128-step replay.
+- Commands: uv run --no-sync python -m pytest -q tests/test_orbit_*.py tests/test_smooth_potential.py tests/test_package_guides.py. Checked lock, metadata, lint, both type checks, documentation pairs and generated catalogue. The standalone gravity tests passed.
+- Next: complete the full suite, check sensitivity to spatial sampling and request human review of ADR-073 and the native evaluator.

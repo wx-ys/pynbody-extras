@@ -6,7 +6,8 @@ For a complete run without simulation data, execute
 `uv run --no-sync python examples/orbits.py --output .cache/orbits-demo`.
 The [example](../examples/orbits.py) builds a triaxial galaxy, writes `model.npz`,
 then reloads it and writes `lines.csv` and `map.png`. Choose a fresh directory.
-With native gravity available, add `--direct` to check the initial accelerations.
+The table includes a second measurement at half the timestep. With native
+gravity available, add `--direct` to check the initial accelerations.
 
 ## Start with a centred snapshot
 
@@ -190,15 +191,54 @@ Aliasing above Nyquist cannot be diagnosed from the stored samples alone.
   axis must have coefficient zero. Check stability across windows and
   integration settings before interpreting a small mismatch.
 
+### Inspect a bar in cylindrical coordinates
+
+Use `fm = track.frequency_map(cylindrical=True, n_terms=3)` and
+`fm.plot(plane="cylindrical")` to inspect Ωφ/ΩR and Ωz/ΩR. The corresponding
+`fm.cylindrical_ratios` need only positions and times. Classification also
+includes these measurements. The colour still represents Cartesian drift.
+
+ΩR is the strongest resolved oscillation in cylindrical radius. Nearly
+constant radius gives missing ratios. Ωφ is the signed line of x + i y
+in the selected axes. For a rigidly rotating field the automatic frame
+already follows the pattern. Subtracting the pattern speed again would
+shift the line twice. Ratios near +0.5 can be useful for inspecting prograde
+two-to-one motion in this frame. Check the actual line identities and
+the orbit shape. A peak in the complex signal can differ from the mean
+azimuthal rate, and a ratio alone cannot establish trapping.
+
+### Check one source of uncertainty at a time
+
+Keep the tracer order, initial conditions, duration, axes and frequency
+options identical. For the first static example, test the error tolerance
+without changing the output cadence.
+
+```python
+tighter = field.integrate(stars, dt=1, steps=4096, method="dop853", rtol=1e-10, atol=1e-12)
+repeat = tighter.frequency_map(n_terms=3)
+change = np.abs(np.asarray(fm.omega) / np.asarray(repeat.omega) - 1)
+agree = (change <= 0.01).all(axis=1)
+print(agree.sum(), len(agree))
+```
+
+This example requires all three axes to agree to 1%. For a planar sample,
+compare only the two measured axes. A missing line cannot pass the comparison.
+To test output sampling, analyse every second point of the **same** trajectory.
+To test the potential, refit with a different radial scale, order, knot spacing
+or number of azimuths and rerun the same tracers. Small invariant errors alone
+cannot rule out sensitivity to the force model. These checks measure differences
+between runs. The split-window drift measures changes within one run.
+
 ### Optional family candidates
 
 Use `classify=True` for kinematic candidates. An orbit needs at least two
 extended directions and at most 5% split-window drift on every varying axis.
+Possible line switches withhold the label. Request multiple lines for that check.
 For integrated orbits, a nonfinite relative invariant error or one above
 `max_drift=0.001` withholds the label. External series without this diagnostic
 receive only kinematic checks.
 
-- A `box` has |ΣL/Σ|L|| ≤ 0.3 on each axis.
+- A `box` has absolute circulation |ΣL| / Σ|L| ≤ 0.3 on each axis.
 - A `tube` requires at least 0.95 in absolute circulation on its principal
   circulation axis and agreement of the two perpendicular frequencies to 2%.
 - An `x1-related` candidate is a prograde z tube in the rotating axes.

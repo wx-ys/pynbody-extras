@@ -13,7 +13,7 @@ from pynbodyext.calculate.store.measurements import Measurement
 from pynbodyext.kernels._orbit_families import candidates
 from pynbodyext.kernels._orbit_units import FREQUENCY, KPC_PER_MYR, SPEED, TIME, physical, vectors
 from pynbodyext.kernels._orbits import rotate, rotating_frame
-from pynbodyext.kernels.frequencies import _lines, _options
+from pynbodyext.kernels.frequencies import _cylindrical_lines, _lines, _options
 from pynbodyext.util._integers import as_integer
 from pynbodyext.util.arrays import scalar_in_units
 
@@ -58,6 +58,9 @@ class FrequencyMap(Measurement):
         Candidate family and tube axis per orbit. Empty axis for other families.
     omega_R, omega_phi : SimArray, optional
         Leading lines of cylindrical radius and complex x + i y in km/s/kpc.
+    cylindrical_ratios : ndarray, optional
+        Map coordinates (Omega_phi/Omega_R, Omega_z/Omega_R) in the analysis
+        frame, shape (N, 2). Missing radial lines yield two NaNs.
     circulation, axis_ratio, major_axis_angle : array, optional
         Signed angular momentum fraction per axis, projected minor-to-major
         RMS ratio and major axis orientation from x in radians.
@@ -120,11 +123,14 @@ class FrequencyMap(Measurement):
         major_axis_angle: SimArray
         omega_R: SimArray
         omega_phi: SimArray
+        cylindrical_ratios: np.ndarray
 
     def plot(self, ax: Any = None, *, plane: str = "ratios", **options: Any) -> Any:
-        """Plot x/z and y/z ratios, colouring by log10 drift unless c or color is supplied.
+        """Plot a frequency map, colouring by log10 Cartesian drift unless c or color is supplied.
 
-        Use plane="xy", "xz" or "yz" to show two angular frequencies in
+        The default shows x/z and y/z. Use plane="cylindrical" for signed
+        azimuthal and vertical lines relative to the radial line. Use
+        plane="xy", "xz" or "yz" to show two angular frequencies in
         km/s/kpc even when the third axis is unresolved. Pass an existing
         axes or omit ax to create one. Other options go to scatter. Return
         its collection for a colour bar or further styling.
@@ -132,12 +138,17 @@ class FrequencyMap(Measurement):
         if plane == "ratios":
             x, y = np.asarray(self["ratios"]).T
             labels = (r"$\Omega_x/\Omega_z$", r"$\Omega_y/\Omega_z$")
+        elif plane == "cylindrical":
+            if "cylindrical_ratios" not in self:
+                raise ValueError("Measure the map with cylindrical=True or classify=True first.")
+            x, y = np.asarray(self["cylindrical_ratios"]).T
+            labels = (r"$\Omega_\phi/\Omega_R$", r"$\Omega_z/\Omega_R$")
         elif plane in ("xy", "xz", "yz"):
             omega = self["omega"].in_units(FREQUENCY)
             x, y = (np.asarray(omega)[:, "xyz".index(axis)] for axis in plane)
             labels = (rf"$\Omega_{plane[0]}$ (km/s/kpc)", rf"$\Omega_{plane[1]}$ (km/s/kpc)")
         else:
-            raise ValueError("plane must be ratios, xy, xz or yz.")
+            raise ValueError("plane must be ratios, cylindrical, xy, xz or yz.")
         if ax is None:
             from matplotlib import pyplot as plt
 
@@ -201,10 +212,11 @@ def _samples(
         if v.shape != x.shape:
             raise ValueError("velocity and position must have matching shapes.")
     if frame == "rotating":
+        orientation = phase + bar_angle
         if v is None:
-            x = rotate(x, -(omega * KPC_PER_MYR * t[:, None] + phase + bar_angle))
+            x = rotate(x, -(omega * KPC_PER_MYR * t[:, None] + orientation))
         else:
-            q, relative = rotating_frame(x, v, t, omega, phase + bar_angle)
+            q, relative = rotating_frame(x, v, t, omega, orientation)
             x, v = np.asarray(q), np.asarray(relative)
     elif frame != "inertial":
         raise ValueError("frame must be auto, rotating or inertial.")
@@ -264,6 +276,7 @@ def frequency_map(
     min_cycles: float = 3.0,
     max_order: int = 6,
     tolerance: float = 0.005,
+    cylindrical: bool = False,
     classify: bool = False,
     max_drift: float = 0.001,
 ) -> FrequencyMap:
@@ -290,6 +303,9 @@ def frequency_map(
         Maximum sum of absolute integer coefficients, from 2 to 12.
     tolerance : float, default 0.005
         Maximum normalized detuning, in [0, 1).
+    cylindrical : bool, default False
+        Measure the positive radial line and the signed line of x + i y
+        in the chosen frame. Requires only positions. Implied by classify.
     classify : bool, default False
         Also use inertial velocity in km/s for box, tube or x1-related
         candidates. For the last label the rotating x axis must follow the bar.
@@ -314,7 +330,9 @@ def frequency_map(
     using only resolved axes. Compare disjoint equal windows, dropping the
     middle sample for odd T. Diffusion is the largest absolute change relative
     to the first frequency among axes resolved in all three windows. Peaks
-    can exchange rank. A small detuning alone does not establish trapping.
+    can exchange rank. With n_terms > 1 a possible reciprocal exchange
+    withholds the family label without modifying the drift. A small
+    detuning alone does not establish trapping.
 
     Examples
     --------
@@ -329,8 +347,8 @@ def frequency_map(
     tolerance = scalar_in_units(tolerance, None, "tolerance")
     if limit > 12 or not 0 <= tolerance < 1:
         raise ValueError("Use max_order <= 12 and 0 <= tolerance < 1.")
-    if not isinstance(classify, bool):
-        raise ValueError("classify must be boolean.")
+    if not isinstance(classify, bool) or not isinstance(cylindrical, bool):
+        raise ValueError("classify and cylindrical must be boolean.")
     max_drift = scalar_in_units(max_drift, None, "max_drift")
     if max_drift < 0:
         raise ValueError("max_drift must be nonnegative.")
@@ -340,27 +358,37 @@ def frequency_map(
         raise ValueError("Require more than three samples per line in each half.")
     dt = (t[-1] - t[0]) / (len(t) - 1)
     result = _cartesian(x, dt, *options)
-    if velocity is not None:
+    if cylindrical or velocity is not None:
+        radial, azimuthal = _cylindrical_lines(x, dt, options)
+        vertical = np.asarray(result["omega"])[:, 2]
         result.update(
-            candidates(
-                x,
-                velocity,
-                dt,
-                speed if frame == "rotating" else 0.0,
-                options,
-                np.asarray(result["omega"]),
-                result["diffusion_by_axis"],
-            )
+            omega_R=SimArray(radial, FREQUENCY),
+            omega_phi=SimArray(azimuthal, FREQUENCY),
+            cylindrical_ratios=np.column_stack((azimuthal, vertical)) / radial[:, None],
         )
+        if velocity is not None:
+            result.update(
+                candidates(
+                    x,
+                    velocity,
+                    speed if frame == "rotating" else 0.0,
+                    radial,
+                    azimuthal,
+                    np.asarray(result["omega"]),
+                    result["diffusion_by_axis"],
+                )
+            )
+    ambiguous = result["possible_line_switch"].any(axis=1)
     if "max_relative_error" in track:
         drift = np.asarray(track["max_relative_error"])
         if drift.shape != (x.shape[1],) or drift.dtype.kind not in "iuf" or np.any(drift < 0):
             raise ValueError("Supply one nonnegative max_relative_error or NaN per orbit.")
         good = np.isfinite(drift) & (drift <= max_drift)
         result.update(max_relative_error=drift.copy(), conservation_ok=good)
-        if classify:
-            result["family"][~good] = "unclassified"
-            result["circulation_axis"][~good] = ""
+        ambiguous |= ~good
+    if classify:
+        result["family"][ambiguous] = "unclassified"
+        result["circulation_axis"][ambiguous] = ""
     matches = [_resonances(row, limit, tolerance) for row in np.asarray(result["omega"])]
     resonances, detuning = zip(*matches, strict=True)
     return FrequencyMap(

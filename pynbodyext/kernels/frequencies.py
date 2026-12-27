@@ -138,6 +138,19 @@ def _lines(data: np.ndarray, count: int, order: int, minimum: float) -> tuple[np
     return freq, coeff * scale, offset * scale + origin, rms * scale
 
 
+def _cylindrical_lines(x: np.ndarray, dt: float, options: tuple[int, int, float]) -> tuple[np.ndarray, np.ndarray]:
+    """Measure a positive radial line and a signed azimuthal line in the supplied axes."""
+    radial, azimuthal = np.full((2, x.shape[1]), np.nan)
+    factor = 2 * np.pi / (dt * KPC_PER_MYR)
+    for i, orbit in enumerate(x.transpose(1, 0, 2)):
+        signal = orbit[:, 0] + 1j * orbit[:, 1]
+        radius = np.abs(signal)
+        if np.ptp(radius) > 1e-12 * np.max(radius):
+            radial[i] = _lines(radius, *options)[0][0] * abs(factor)
+        azimuthal[i] = _lines(signal, *options)[0][0] * factor
+    return radial, azimuthal
+
+
 def naff(
     signal: Any, dt: Any = 1.0, *, n_terms: int = 1, window_order: int = 2, min_cycles: float = 2.0
 ) -> dict[str, Any]:

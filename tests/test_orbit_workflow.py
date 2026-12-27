@@ -1,5 +1,6 @@
 """Round-trip the complete calculator graph and its portable detached products."""
 
+import csv
 import json
 import subprocess
 import sys
@@ -124,5 +125,14 @@ def test_standalone_example_saves_a_reusable_model_and_frequency_map(tmp_path):
     assert (folder / "map.png").read_bytes().startswith(b"\x89PNG")
     rows = np.genfromtxt(folder / "lines.csv", names=True, delimiter=",")
     np.testing.assert_allclose(rows["omega_x"], result.omega[:, 0])
+    with (folder / "lines.csv").open(encoding="utf-8") as file:
+        records = list(csv.DictReader(file))
+    assert len(records) == 24
+    assert np.median(rows["max_relative_frequency_change"]) < 1e-4
+    for i, record in enumerate(records):
+        assert record["family_candidate"] in ("unclassified", result.family[i])
+        if record["family_candidate"] != "unclassified":
+            assert float(record["max_relative_frequency_change"]) <= 0.01
+        assert record["possible_line_switch"] == str(result.possible_line_switch[i].any())
     with pytest.raises(FileExistsError):
         run(folder)

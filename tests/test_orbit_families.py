@@ -121,3 +121,21 @@ def test_large_conservation_errors_suppress_labels_without_losing_usable_lines()
     assert result.conservation_ok[:4].tolist() == [False, True, True, False]
     assert np.isfinite(result.omega[0, 1])
     assert frequency_map(track, classify=True, max_drift=0.2).family[0] == "tube"
+
+
+def test_reciprocal_line_exchange_with_small_fractional_drift_withholds_family():
+    t = np.arange(8192)
+    a, b = 2 * np.pi * np.array([128, 132]) / 4096
+    first = np.where(t < 4096, 1.0, 0.35) * np.exp(1j * a * t)
+    second = np.where(t < 4096, 0.35, 1.0) * np.exp(1j * b * t)
+
+    def xy(z):
+        return np.column_stack((z.real, z.imag, np.zeros_like(t)))
+
+    track = {"time": t, "position": xy(first + second), "velocity": xy(1j * (a * first + b * second) / RATE)}
+    result = frequency_map(track, classify=True, n_terms=2)
+    assert result.possible_line_switch.tolist() == [[True, True, False]]
+    assert result.diffusion[0] == pytest.approx(4 / 128)
+    assert result.circulation[0, 2] > 0.95
+    assert result.family.tolist() == ["unclassified"]
+    assert result.circulation_axis.tolist() == [""]

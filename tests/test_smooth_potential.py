@@ -63,6 +63,37 @@ def test_dipole_amplitude_and_signed_real_harmonics():
     np.testing.assert_allclose(model.acceleration([0, 0, 0]), [0, G * 1e9 * 35 / 32, 0], atol=1e-10)
 
 
+@pytest.mark.parametrize("basis", ["hernquist", "plummer"])
+def test_multipole_normalization_from_field_energy_and_addition_theorem(basis):
+    from scipy.special import eval_legendre, gegenbauer
+
+    # Integrate |grad Phi|² over space to normalize each angular degree.
+    # The addition theorem eliminates all real harmonics and their phases.
+    source = np.array([0.22, -1.03, 0.41])
+    samples = np.array([[0.0, 0.0, 0.25], [0.43, 1.27, -0.56], [-1.8, -2.6, 1.5]])
+    length = np.linalg.norm(samples, axis=1)
+    d = np.linalg.norm(source)
+    mu = (samples @ source) / (length * d)
+    x, w = np.polynomial.legendre.leggauss(96)
+    r, weights = (1 + x) / (1 - x), 2 * w / (1 - x) ** 2
+    expected = np.zeros_like(length)
+    power = 1 if basis == "hernquist" else 2
+    for degree in range(5):
+        angular = (2 * degree + 1) * eval_legendre(degree, mu)
+        for order in range(5):
+            polynomial = gegenbauer(order, (2 * degree + 1) / power + 0.5)
+
+            def radial(s, degree=degree, polynomial=polynomial):
+                a = 1 + s**power
+                return s**degree * polynomial(1 - 2 / a) / a ** ((2 * degree + 1) / power)
+
+            gradient = radial(r + 1e-20j).imag / 1e-20
+            norm = weights @ ((r * gradient) ** 2 + degree * (degree + 1) * radial(r) ** 2)
+            expected += angular * radial(d) * radial(length) / norm
+    model = fit_potential(source[None], [1.0e9], scale_radius=1, nmax=4, lmax=4, basis=basis)
+    np.testing.assert_allclose(model.potential(samples), -G * 1.0e9 * expected, rtol=2e-12)
+
+
 def test_plummer_core_projection_and_linear_central_force(tmp_path):
     from scipy.special import roots_jacobi
 
@@ -196,6 +227,27 @@ def test_malformed_model_files_are_rejected(tmp_path):
     with path.open("wb") as stream:
         np.save(stream, np.arange(10))
     with pytest.raises(ValueError, match="archive"):
+        PotentialModel.load(path)
+
+
+def test_empty_cylindrical_archive_is_rejected_before_axis_access(tmp_path):
+    path = tmp_path / "empty.npz"
+    np.savez(
+        path,
+        version=1,
+        gravity=G,
+        count=1,
+        c0_kind="cylindrical",
+        c0_mass=1.0,
+        c0_count=1,
+        c0_coefficients=np.zeros((0, 4, 3)),
+        c0_radii=np.zeros(0),
+        c0_heights=np.arange(-2.0, 2.0),
+        c0_nphi=4,
+        c0_softening=1.0,
+        c0_theta=0.0,
+    )
+    with pytest.raises(ValueError, match="radii|knots|edges"):
         PotentialModel.load(path)
 
 

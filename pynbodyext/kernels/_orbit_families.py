@@ -5,9 +5,6 @@ from typing import Any
 import numpy as np
 from pynbody.array import SimArray
 
-from pynbodyext.kernels._orbit_units import FREQUENCY, KPC_PER_MYR
-from pynbodyext.kernels.frequencies import _lines
-
 
 def _geometry(x: np.ndarray, v: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     momentum = np.cross(x, v)
@@ -29,30 +26,17 @@ def _geometry(x: np.ndarray, v: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.
     return circulation, extended, ratio, angle
 
 
-def _cylindrical_lines(x: np.ndarray, dt: float, options: tuple[int, int, float]) -> tuple[np.ndarray, np.ndarray]:
-    radial, azimuthal = np.full((2, x.shape[1]), np.nan)
-    factor = 2 * np.pi / (dt * KPC_PER_MYR)
-    for i, orbit in enumerate(x.transpose(1, 0, 2)):
-        signal = orbit[:, 0] + 1j * orbit[:, 1]
-        radius = np.abs(signal)
-        if np.ptp(radius) > 1e-12 * np.max(radius):
-            radial[i] = _lines(radius, *options)[0][0] * abs(factor)
-        azimuthal[i] = _lines(signal, *options)[0][0] * factor
-    return radial, azimuthal
-
-
 def candidates(
     x: np.ndarray,
     v: np.ndarray,
-    dt: float,
     speed: float,
-    options: tuple[int, int, float],
+    radial: np.ndarray,
+    azimuthal: np.ndarray,
     omega: np.ndarray,
     changes: np.ndarray,
 ) -> dict[str, Any]:
     """Return diagnostics even when the criteria do not support a family."""
     circulation, extended, ratio, angle = _geometry(x, v)
-    radial, azimuthal = _cylindrical_lines(x, dt, options)
     families = np.full(x.shape[1], "unclassified", dtype="U12")
     axes = np.full(x.shape[1], "", dtype="U1")
     active = np.ptp(x, axis=0) > 1e-10 * np.max(np.abs(x), axis=(0, 2))[:, None]
@@ -83,6 +67,4 @@ def candidates(
         "circulation_axis": axes,
         "axis_ratio": ratio,
         "major_axis_angle": SimArray(angle, "rad"),
-        "omega_R": SimArray(radial, FREQUENCY),
-        "omega_phi": SimArray(azimuthal, FREQUENCY),
     }
