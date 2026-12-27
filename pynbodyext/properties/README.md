@@ -181,6 +181,7 @@ at that offset. For weighted bins and discrete inverse CDF queries, see the
 | `phase_space` | [analysis/phase_space.py](../analysis/phase_space.py) | Measure source particles, independent probes or excess mass | `phase_space_density`, `phase_space_distribution`, `PhaseSpaceEstimate`, `PhaseSpaceCurve` |
 | `phase_space` | [analysis/histories/phase_space.py](../analysis/histories/phase_space.py) | Compare tracked populations on a shared density grid | `PhaseSpaceMixing`, `MixingHistory` |
 | `trajectories` | [analysis/histories/trajectories.py](../analysis/histories/trajectories.py) | Particle tracks, ejection and return intervals | `particle_trajectories`, `ParticleTrajectories`, `RecyclingEvent` |
+| `filaments` | [analysis/histories/filaments.py](../analysis/histories/filaments.py) | Compare a reference branch across measured epochs | `filament_history` |
 | `track_environment` | [analysis/histories/track_environment.py](../analysis/histories/track_environment.py) | Ambient fields along tracks, phase residence and integrated ram pressure | `trajectory_environment`, `phase_residence`, `TrajectoryEnvironment` |
 | `events` | [analysis/histories/events.py](../analysis/histories/events.py) | Threshold crossings and changes across mergers | `threshold_crossings`, `merger_changes`, `EvolutionEvent` |
 | `windows` | [analysis/histories/windows.py](../analysis/histories/windows.py) | Event windows, stacking, quenching and rejuvenation | `event_windows`, `stack_events`, `quenching_events`, `EventStack`, `EventWindow` |
@@ -244,6 +245,11 @@ For a selected binned image use [`.image.clumps()`](../calculate/bins/README.md)
 | `surfaces` | [postprocessors/surfaces.py](../extensions/postprocessors/surfaces.py) | Find clumps, isosurfaces and fluxes in an upstream field | `GridClumps`, `IsoSurface`, `SurfaceFlux` |
 | `surfaces` | [kernels/surfaces.py](../kernels/surfaces.py) | Clump trees, triangulated surfaces and fluxes from arrays | `clump_tree`, `ClumpTree`, `grid_clumps`, `iso_surface`, `surface_flux`, `triangular_surface` |
 | `surface_transport` | [postprocessors/surface_transport.py](../extensions/postprocessors/surface_transport.py) | Multi-field surface statistics, vector integrals and transport | `SurfaceStatistics`, `SurfaceIntegral`, `SurfaceTransport`, `surface_integral`, `surface_statistics`, `surface_transport` |
+| `filaments` | [postprocessors/filaments.py](../extensions/postprocessors/filaments.py) | [Filament extraction](../../docs/filaments.md) from spatial grids and maps | `FilamentSkeleton`, `filament_skeleton` |
+| `filaments` | [kernels/filaments.py](../kernels/filaments.py) | Branch geometry, transported frames and distances | `filament_graph`, `filament_frame`, `filament_distance` |
+| `filament_matching` | [kernels/filament_matching.py](../kernels/filament_matching.py) | Compare tracers by bidirectional arc coverage | `match_filaments` |
+| `filament_profiles` | [postprocessors/filament_profiles.py](../extensions/postprocessors/filament_profiles.py) | Line mass, width and field profiles along a branch | `FilamentProfile`, `filament_profile` |
+| `filament_transport` | [postprocessors/filament_transport.py](../extensions/postprocessors/filament_transport.py) | Oriented disk and lateral fluxes | `FilamentTransport`, `filament_transport` |
 | `velocity_spectrum` | [postprocessors/velocity_spectrum.py](../extensions/postprocessors/velocity_spectrum.py) | Compressive, solenoidal and density-weighted spectra on periodic grids | `velocity_spectrum`, `DensityVelocitySpectrum`, `density_velocity_spectrum` |
 
 ## Statistics and data products

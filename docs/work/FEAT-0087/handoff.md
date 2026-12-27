@@ -1,0 +1,73 @@
+## 2026-12-27 — (agent / device)
+
+- State: draft
+- Done: created the work item
+- Next: fill in the acceptance criteria
+- Commands:
+- Failing test: none
+- Blockers: none
+- Files:
+- Env:
+
+## 2026-12-27 17:13 +08:00 — Codex
+
+- State: in-progress
+- Done: linked issue #168 and recorded both specifications on cbdf58f.
+  Reserved the identifiers already in use in sibling worktrees when allocating this item.
+- Next: run red analytic contracts and record estimator choices.
+- Commands: git fetch origin main, uv sync --frozen --all-extras --all-packages
+- Env: Python 3.11.15, isolated editable workspace
+
+## 2026-12-27 19:24 +08:00 — Codex
+
+- State: in-progress
+- Done: implemented three distinct graph estimators, section profiles, transport,
+  directed comparisons and reference histories. Reused grid geometry, existing
+  depositions, group masks and the crossing law for oriented surfaces. Recorded
+  ADR-077. Added an example, paired guides and five test modules.
+- Failing test: the initial skeleton and measurement modules could not collect
+  because their public entry points were absent. Nine face and twin-tube checks
+  then exposed overshoot from a single local step. Additional checks exposed
+  unsupported derivatives, lost matches at full coverage and different choices
+  at equidistant segment corners. Seven reversal tests exposed rotated samples
+  and inconsistent labels on the same branch.
+- Done: bounded refinement in the normal subspace, required derivative support,
+  counted complete probe sets, shared the projection tie rule and fixed sampling
+  locations for reversed traversal. All 111 filament tests passed. The wider set
+  including surface transport, histories, guides, layers and providers passed
+  217 tests. The disclosure audit found no issues for 383 entries.
+- Commands: `python -m pytest -q tests/test_filament_*.py`,
+  `python scripts/refresh_disclosure.py --check`,
+  `python scripts/build_disclosure.py --audit-docs`.
+- Next: finish the repository checks and independent numerical review.
+- Blockers: none.
+- Files: `docs/filaments.md`, `examples/filaments.py`, graph and sampling kernels,
+  postprocessors, history adapters and public routes.
+- Env: isolated Python 3.11.15, local simulation inputs kept outside the change.
+
+## 2026-12-27 20:22 +08:00 — Codex
+
+- State: review
+- Failing test: two unit checks lost the field's `a` and `h` factors
+  when converting a threshold or profile background. The packaged catalogue
+  also needed a refresh after the final source changes.
+- Done: resolved the scalar context at the field, rejected conflicting
+  factors, verified masked images and checked both flow directions against
+  paired particle slabs. Rebuilt the catalogue and found no audit issues
+  across 383 entries. The module set passed 116 tests per supported minor.
+  The wider check passed 222 tests. Fast suite 8,386 passed, 11 skipped, 71 deselected. Full suite 8,457 passed, 11 skipped.
+- Done: checked both installed distributions, repeated the analytical example
+  and compared ten local zoom outputs. Verified all 348 station rows and
+  192 slab rows on an independent replay. Calibrated angular sampling against
+  closed-surface divergence integrals and compared 288 two-peak controls.
+- Commands: `python -m pytest -q tests/test_filament_*.py`, the individual
+  `make check` commands, `python -m pytest -q --tb=short`,
+  `python examples/filaments.py --convergence`, `python scripts/render_index.py`,
+  `python scripts/check_docs.py`, `python scripts/refresh_disclosure.py --check`.
+- Env: isolated Python 3.11.15, 3.12.16, 3.13.18 and 3.14.10 environments.
+  The full local suite ran on 3.11.15.
+- Next: human review of ADR-077, especially peak prominence, the support
+  denominator and the direction and reference frame of transport.
+- Blockers: none.
+- Files: `docs/filaments.md` and its translation, ADR-077, the example,
+  analysis and numerical kernels, public properties and five test modules.

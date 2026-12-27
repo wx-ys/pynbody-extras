@@ -535,12 +535,20 @@ def _sample(data: Any, key: str, centers: SimArray, unit: str, tail: tuple[int, 
 
 
 def _signed_flux(flux: np.ndarray, unit: Any, direction: np.ndarray, valid: np.ndarray) -> dict[str, SimArray]:
-    """Group scalar or vector contributions by the sign of a scalar normal flow."""
+    """Group scalar or vector contributions by crossing sign, optionally in rows of faces."""
 
     def total(use: np.ndarray) -> SimArray:
-        if len(valid) and not valid.any():
-            return SimArray(np.full(flux.shape[1:], np.nan), unit)
-        return SimArray(flux[valid & use].sum(axis=0), unit)
+        include = valid & use
+        if valid.ndim == 1:
+            if len(valid) and not valid.any():
+                return SimArray(np.full(flux.shape[1:], np.nan), unit)
+            return SimArray(flux[include].sum(axis=0), unit)
+        if flux.ndim > valid.ndim:
+            include = include[..., None]
+        summed = np.where(include, flux, 0.0).sum(axis=1)
+        if valid.shape[1]:
+            summed[~valid.any(axis=1)] = np.nan
+        return SimArray(summed, unit)
 
     return {
         "face_flux": SimArray(flux, unit),

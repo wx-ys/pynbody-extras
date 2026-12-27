@@ -1,0 +1,96 @@
+# FEAT-0087: Filament skeletons, profiles and transport
+
+## Context
+
+Issue #168 asks which filaments different tracers recover and how much
+material crosses their sections. A binary mask, a density ridge and a
+persistent connection have different definitions. A branch point alone
+does not establish a density saddle.
+
+## Goal
+
+Extract spatial networks in two or three dimensions and use their measured
+geometry for reproducible, oriented profiles and transport budgets.
+
+## Expected behavior
+
+Expose detached measurements and postprocessors on existing grid and image
+values. Use physical distances, retain periodic paths and missing support,
+and provide a route from selected particles through deposition. A user can
+also supply measured vertices and links. Distances and tracer comparisons
+operate on segments. Each snapshot has its own geometry and velocity frame.
+
+## Non-goals
+
+Inferring depth or physical flux from a velocity coordinate, inferring
+boundary motion from a match, or equating a component merge tree with
+a complete Morse complex. No automatic selection of a universal width.
+
+## Acceptance criteria
+
+- [x] Separate the station half-contrast width from the branch background
+  radius. Allow a further correspondence cut on two peaks and a saddle.
+- [x] Recover paths, loops, ends and junctions on regular grids and images.
+  Distinguish geometric, multiscale ridge and persistence measurements.
+  Check scales, masks, branch pruning, critical labels and periodic seams.
+  Recover face-centred tubes without duplicate tracks, distinguish two
+  resolved transverse peaks and expose local refinement status.
+- [x] Measure physical length, curvature, transverse and longitudinal profiles,
+  widths and line mass. Preserve arbitrary field units and finite support.
+  Use the measured field's epoch for unit-bearing cuts and backgrounds on
+  images and grids. Reject conflicting conversion factors.
+- [x] Query closest segments and compare different tracers and epochs with
+  explicit direction, offsets, coverage, ties and unmatched branches.
+- [x] Integrate directed disk and lateral mass, momentum and angular momentum
+  fluxes. State areas, overlap, moving frame, magnetic alignment and signs.
+  Preserve station labels and the set of physical samples when reversing a
+  curved branch, including closed paths and periodic crossings. Reject PPV
+  and projected transport.
+- [x] Exercise recipe sharing, selections, portable replay, analytic fields,
+  convergence, local snapshots and the complete repository checks.
+- [x] Provide paired guidance, an executable example, method comparisons,
+  numerical evidence and limitations.
+
+## Design notes
+
+Use the existing postprocessor and Pipeline contracts for graph inputs.
+The numerical kernels operate on measured arrays. Reuse the existing
+grid geometry, interpolation, surface budgets and typed unit conversions.
+Record the estimator choices in ADR-077.
+
+## Test plan
+
+Start with a thin cross, a winding periodic line, a subcell Gaussian tube,
+two merging peaks, a circular arc and a uniform translating and rotating flow.
+Compare with exact segment projections, annular integrals and independent
+flux sums. Vary noise, sampling, grid scale, tracer and field coverage.
+
+## Verification
+
+- The first import failed before registration. A face-centred tube then
+  exposed an overshoot in the local fit. Further controls covered missing
+  neighbours, exact coverage, corner ties, reverse traversal and the epoch
+  of scalar cuts. All 116 feature tests passed on Python 3.11 through 3.14.
+  The larger set on 3.11 passed 222 tests including adjacent contracts.
+- The fast suite passed 8,386 tests, with 11 skipped and 71 deselected.
+  The full suite passed 8,457 tests, with 11 skipped.
+  Distribution, typing, catalogue and guide checks passed. Both installed
+  distributions replayed the same nine-station recipe outside the source tree.
+- Two lines of particles crossed at right angles in projection. Placing them
+  at the same depth or 8 kpc apart produced identical PPV cubes. Both
+  configurations had one branch per channel and a junction in the summed
+  column density. The 3-D fields had one and two components respectively.
+- A two-peak tube provided 288 comparisons across dimensions, resolutions,
+  orientations, noise levels and estimators. With axial s and radial d in
+  kpc, the signal was `exp[−0.65((s/5)²−1)² − 0.5(d/0.7)²]`. The interior
+  was `|s| ≤ 4 kpc`. At 64³ with independent noise of standard deviation 0.08,
+  median recovered length divided by the true interior length was 1.071 for
+  thinning, 1.000 for multiscale ridges and 1.035 for persistence. A good
+  axial distance alone cannot diagnose staircasing or extra branches.
+- On a closed tube in an affine flow, 240 comparisons of mass, momentum,
+  angular momentum and kinetic advection agreed with independent divergence
+  integrals after accounting for polygon length. Four angular samples could
+  reproduce mass while missing kinetic power by 2.7% in the same field.
+- See the [measurement guide](../../filaments.md) for local zoom tests,
+  resolution and orientation controls, deposition choices and limits. The
+  original data and local validation outputs are excluded from the change.
