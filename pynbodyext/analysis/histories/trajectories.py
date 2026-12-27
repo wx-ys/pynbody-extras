@@ -234,8 +234,8 @@ class ParticleTrajectories:
         return tuple(events)
 
 
-def _collect_frames(
-    source: StudyTable | Mapping[int, dict[str, Any] | None], label: str | None
+def _timeline_values(
+    source: StudyTable | Mapping[int, dict[str, Any] | None], label: str | None, *, allow_empty: bool = False
 ) -> tuple[dict[int, dict[str, Any]], dict[int, str], dict[int, SavedResultRef | None]]:
     reasons: dict[int, str] = {}
     refs: dict[int, SavedResultRef | None] = {}
@@ -260,8 +260,15 @@ def _collect_frames(
                 reasons[int(snap)] = "missing"
             else:
                 frames[int(snap)] = frame
-    if not frames:
+    if not frames and not allow_empty:
         raise ValueError("At least one sample is required to construct trajectories.")
+    return frames, reasons, refs
+
+
+def _collect_frames(
+    source: StudyTable | Mapping[int, dict[str, Any] | None], label: str | None
+) -> tuple[dict[int, dict[str, Any]], dict[int, str], dict[int, SavedResultRef | None]]:
+    frames, reasons, refs = _timeline_values(source, label)
     required = {"ids", "id_field", "present", "position", "velocity", "fields"}
     for snap, frame in frames.items():
         if (

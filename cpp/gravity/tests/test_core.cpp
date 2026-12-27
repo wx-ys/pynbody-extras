@@ -234,7 +234,8 @@ static void test_octree() {
     }
     CHECK(tree.nodes.size() >= 1);
     CHECK(tree.bh.has_value());
-    CHECK(!tree.hmax.has_value());      // build_hmax_payload returns None when no softenings
+    CHECK(!tree.hmax.has_value());
+    CHECK(!tree.hmin.has_value());
     CHECK(tree.multipoles.has_value()); // order 2
     CHECK_NEAR((*tree.bh)[0].mass, 20.0, 1e-12); // root mass = sum
 }
@@ -269,20 +270,25 @@ static void test_softening_updates() {
     const std::vector<double> first = {120, 0.25, 0.125};
     tree.set_softenings(first);
     CHECK(tree.hmax && tree.hmax->front() == 120);
+    CHECK(tree.hmin && tree.hmin->front() == 0.125);
     const auto previous = tree.hmax;
+    const auto previous_min = tree.hmin;
     try {
         tree.set_softenings(std::vector<double>{0.1});
         CHECK(false);
     } catch (const std::invalid_argument&) {
         CHECK(tree.softenings == first && tree.hmax == previous);
+        CHECK(tree.hmin == previous_min);
     }
     const std::vector<double> second = {0.125, 0.25, 3};
     tree.set_softenings(second);
     Octree fresh = Octree::from_owned(pos, std::nullopt, second, 1, 3, KernelKind::Plummer);
     fresh.build_mass_payload();
     CHECK(tree.hmax == fresh.hmax);
+    CHECK(tree.hmin == fresh.hmin);
     tree.set_softenings(std::nullopt);
     CHECK(!tree.softenings && !tree.hmax);
+    CHECK(!tree.hmin);
     CHECK(tree.bh_payload().data() == mass_payload);
 }
 
@@ -432,7 +438,57 @@ static void test_single_node_far_field() {
     }
 }
 
+static void test_particle_targets() {
+    using namespace gravity;
+    const std::vector<Vec3> sources = {{0, 0, 0}, {1, 1, 1}};
+    const std::vector<double> mass = {0.5, 6.0}, h = {0.1, 0.2};
+    Octree tree = Octree::from_owned(sources, mass, h, 1, 3, KernelKind::Plummer);
+    tree.build_mass_payload();
+    const std::vector<Vec3> points = {{0, 0, 0}, {2, 2, 2}};
+    const std::int64_t rows[] = {0, -1};
+    const double lengths[] = {0.1, 2.0};
+    double direct[6], approx[6];
+    const ParticleTargets data{rows, lengths};
+    direct_accelerations_into(sources, mass.data(), h.data(), Vec3View(points),
+                              KernelKind::Plummer, direct, data);
+    accelerations_at_points_into(tree, points, 0.7, approx, data);
+    for (int i = 0; i < 6; ++i) {
+        const double expected = i < 3 ? 6 / std::pow(3.04, 1.5) : -1.0 / 64 - 6 / std::pow(7.0, 1.5);
+        CHECK_NEAR(direct[i], expected, 1e-14);
+        CHECK_NEAR(approx[i], expected, 1e-14);
+    }
+    // The near source is not the target. Its term survives even if the
+    // centre of mass alone would have allowed the root to be accepted.
+    const std::vector<Vec3> near = {{0.01, 0, 0}, {-0.01, 0, 0}};
+    const std::int64_t outside_rows[] = {-1, -1};
+    const ParticleTargets external{outside_rows, nullptr};
+    direct_accelerations_into(sources, mass.data(), h.data(), Vec3View(near),
+                              KernelKind::Plummer, direct, external);
+    accelerations_at_points_into(tree, near, 0.7, approx, external);
+    for (int i = 0; i < 6; ++i) CHECK_NEAR(approx[i], direct[i], 1e-13);
+}
+
+static void test_softened_node_queries() {
+    using namespace gravity;
+    const std::vector<Vec3> points{{0, 2.81, 0}};
+    const std::vector<Vec3> sources{{0, 0, -1e-7}, {0, 0, 1e-7}};
+    for (unsigned char order : {0, 3, 5}) {
+        auto tree = Octree::build(sources, nullptr, 1, order);
+        for (double h : {1.0, 0.2, 0.0}) {
+            tree.set_softenings(std::vector<double>{h, h});
+            std::vector<Vec3> g(1);
+            std::vector<double> phi(1);
+            tree.accelerations_at_points(points, 0.5, g);
+            tree.potentials_at_points(points, 0.5, phi);
+            const double r2 = 2.81 * 2.81 + h * h + 1e-14;
+            CHECK_NEAR(g[0].y, -2 * 2.81 / std::pow(r2, 1.5), 1e-14);
+            CHECK_NEAR(phi[0], -2 / std::sqrt(r2), 1e-14);
+        }
+    }
+}
+
 int main() {
+    test_softened_node_queries();
     test_vec3();
     test_common();
     test_kernel();
@@ -447,6 +503,7 @@ int main() {
     test_softening_updates();
     test_traversal();
     test_traversal_buffers();
+    test_particle_targets();
     test_translate_vs_direct();
     test_single_node_far_field();
     if (failures) { std::printf("%d FAILURE(S)\n", failures); return 1; }

@@ -35,6 +35,13 @@ uv run --no-sync python examples/compare_galaxies.py
 将系数、频率表和频率图写入新目录。已构建原生引力模块时，可加 `--direct`
 检查初始加速度。混合分量和旋转参考系的用法见[轨道指南](../docs/orbits.zh-CN.md)。
 
+## 测量引力矩并检查时间采样
+
+构建原生引力扩展后运行 `uv run --no-sync python examples/torque_budget.py --output .cache/torque-demo`。
+[示例](torque_budget.py)测量气体所受力矩的有符号二维分布和每个圆环的总力矩。
+第二个实验与软化双体系统的解析时间积分对照。[指南](../docs/torque.zh-CN.md)
+介绍测量单位和瞬时率与已记录累计量的区别。
+
 ## 分恒星群追踪超额质量
 
 [phase_space.py](phase_space.py) 改变固定恒星样本的速度尺度，并加入一个冷成分。

@@ -30,7 +30,8 @@ public:
 // Null targets select self-gravity. The disjoint output holds xyz triples
 // or scalar potentials, one per target (no elements for an empty source).
 void direct_accelerations_into(Vec3View positions, ScalarView masses, ScalarView softenings,
-                               std::optional<Vec3View> targets, std::optional<KernelKind> kernel, double* out);
+                               std::optional<Vec3View> targets, std::optional<KernelKind> kernel, double* out,
+                               ParticleTargets particles = {});
 void direct_potentials_into(Vec3View positions, ScalarView masses, ScalarView softenings,
                             std::optional<Vec3View> targets, std::optional<KernelKind> kernel, double* out);
 

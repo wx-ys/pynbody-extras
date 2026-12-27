@@ -30,5 +30,18 @@ acc = calculate_acceleration(sim, method="tree", theta=0.7)
 在调用结束前，请勿从其他线程修改或重新分配这些数组。
 有关精度、步长及缓存边界，见 [ADR-038](../../docs/adr/0038-native-array-ownership.md)。
 
+粒子组有重叠时，参见[引力矩指南](../../docs/torque.zh-CN.md)。在底层，
+`Gravity.direct_accelerations` 和 `Gravity.tree_accelerations` 接收显式目标位置及
+可选的 `source_indices`、`target_softening` 数组。索引 −1 表示外部测点。
+若指定匹配行，其坐标必须与目标完全相同，且只跳过该行。同时提供目标和源的
+软化长度就会对每对粒子取较大值。直接求和还可用 `box_size` 计算最小镜像间距。
+此处所有长度须使用同一数值单位，底层求解器的结果尚未乘以引力常数。
+
+计算加速度和势时，若目标在每个轴上距节点几何中心均不超过节点边长的
+0.6 倍，就展开该节点，防止较远的质心掩盖近邻。样条核要求节点的最近侧也在
+支撑半径之外。Plummer 核的导数保留软化长度，另有判据限制混合配对长度的
+离散范围。已有的大开角和软化计算结果可能改变，包括外部测点查询。
+受影响的结果应从原始输入重算。参见 [ADR-075](../../docs/adr/0075-angular-momentum.zh-CN.md)。
+
 若导入时收到 `NativeExtensionWarning`，先检查 `GRAVITY_NATIVE_AVAILABLE`
 和[原生扩展构建说明](../../README.zh-CN.md#安装)。
