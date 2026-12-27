@@ -53,13 +53,12 @@ def _advective_fluxes(
     kinetic: bool = True,
 ) -> tuple[np.ndarray, np.ndarray, dict[str, SimArray]]:
     """Use surface motion for crossing and frame motion for carried angular momentum only."""
-    crossing = velocity if surface_velocity is None else velocity - surface_velocity
-    vn = np.einsum("ij,ij->i", crossing, normals)
+    vn = np.einsum("ij,ij->i", velocity if surface_velocity is None else velocity - surface_velocity, normals)
     volume_rate = vn * units.Unit(_SPEED).ratio("kpc yr^-1") * area
     rate = density * volume_rate
-    carried = velocity if frame_velocity is None else velocity - frame_velocity
+    angular = np.cross(moment_arm, velocity if frame_velocity is None else velocity - frame_velocity)
     fluxes = {"mass": SimArray(rate, _RATE)}
     if kinetic:
         fluxes["kinetic"] = SimArray(0.5 * rate * np.sum(velocity**2, axis=1) * _POWER, "erg s^-1")
-    fluxes["angular_momentum"] = SimArray(rate[:, None] * np.cross(moment_arm, carried), _RATE + " kpc " + _SPEED)
+    fluxes["angular_momentum"] = SimArray(rate[:, None] * angular, _RATE + " kpc " + _SPEED)
     return vn, volume_rate, fluxes

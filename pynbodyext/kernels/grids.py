@@ -20,13 +20,12 @@ _Pairs = Iterator[tuple[np.ndarray, np.ndarray, np.ndarray]]
 _BATCH = 131072
 
 
-def _stencil(
+def _corners(
     points: np.ndarray, edges: tuple[np.ndarray, ...], method: str, periodic: bool, *, batch: int = _BATCH
-) -> _Pairs:
+) -> Iterator[tuple[np.ndarray, tuple[np.ndarray, ...], np.ndarray]]:
     """Adjoint weights for deposition and sampling, coordinates already in bounds."""
     if method not in ("ngp", "cic"):
         raise ValueError("Grid method must be 'ngp' or 'cic'.")
-    strides = tuple(len(edge) - 1 for edge in edges)
     for start in range(0, len(points), batch):
         rows = np.arange(start, min(start + batch, len(points)))
         choices: list[tuple[tuple[np.ndarray, np.ndarray], ...]] = []
@@ -46,10 +45,23 @@ def _stencil(
             choices.append((((i - 1) % size, 1 - frac), (i % size, frac)))
         for corner in product(*choices):
             vertices, coefficients = zip(*corner, strict=True)
-            weights = np.prod(coefficients, axis=0)
+            weights = coefficients[0]
+            for coefficient in coefficients[1:]:
+                weights = weights * coefficient
             use = weights > 0
-            if use.any():
-                yield rows[use], np.asarray(np.ravel_multi_index(vertices, strides))[use], weights[use]
+            if use.all():
+                yield rows, vertices, weights
+            elif use.any():
+                yield rows[use], tuple(axis[use] for axis in vertices), weights[use]
+
+
+def _stencil(
+    points: np.ndarray, edges: tuple[np.ndarray, ...], method: str, periodic: bool, *, batch: int = _BATCH
+) -> _Pairs:
+    """Flatten only for depositors accumulating into one-dimensional buffers."""
+    shape = tuple(len(edge) - 1 for edge in edges)
+    for rows, vertices, weights in _corners(points, edges, method, periodic, batch=batch):
+        yield rows, np.asarray(np.ravel_multi_index(vertices, shape)), weights
 
 
 def kernel_weights(distance: np.ndarray, smoothing: np.ndarray, kernel: Any) -> np.ndarray:
@@ -224,17 +236,18 @@ def sample_grid(result: Mapping[str, Any], points: Any, field: str = "values", *
     tail = raw.shape[dim:]
     # A strided image or masked volume may be much larger than the
     # query. Gather the positive-weight corners before applying masks.
-    flat = raw.reshape(-1, *tail) if raw.flags.c_contiguous and mask is np.ma.nomask else None
     out = np.zeros((len(q), *tail))
-    out[~inside] = np.nan
-    selected = np.flatnonzero(inside)
-    for row, cell, fraction in _stencil(q[inside], edges, method, periodic, batch=_BATCH):
-        if flat is not None:
-            values = flat[cell]
-        else:
-            corners = np.unravel_index(cell, raw.shape[:dim])
-            values = raw[corners]
-            if mask is not np.ma.nomask:
-                values = np.where(mask[corners], np.nan, values)
-        out[selected[row]] += _scale(values, fraction)
+    selected = None if inside.all() else np.flatnonzero(inside)
+    if selected is not None:
+        out[~inside] = np.nan
+        q = q[selected]
+    for local, corners, fraction in _corners(q, edges, method, periodic, batch=_BATCH):
+        values = raw[corners]
+        if mask is not np.ma.nomask:
+            values = np.where(mask[corners], np.nan, values)
+        row = local if selected is None else selected[local]
+        # Rows are strictly increasing. A contiguous run can update a
+        # view without copying the full batch for indexed assignment.
+        dest = slice(row[0], row[-1] + 1) if row[-1] - row[0] + 1 == len(row) else row
+        out[dest] += _scale(values, fraction)
     return SimArray(out.reshape(xyz.shape[:-1] + tail), source.units if units.has_unit(source) else "1")

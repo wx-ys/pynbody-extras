@@ -243,6 +243,49 @@ def test_shape_and_units_errors(gas):
         sample_grid({"x_edges": [0, 1, 2], "values": [1]}, [1])
 
 
+@pytest.mark.parametrize("method", ["ngp", "cic"])
+@pytest.mark.parametrize("periodic", [False, True])
+def test_strided_channel_samples_keep_spatial_indices_and_adjoint_weights(monkeypatch, method, periodic):
+    from pynbodyext.kernels import grids
+
+    rng = np.random.default_rng(489)
+    shape = (5, 7, 9)
+    edges = tuple(np.r_[0.0, np.cumsum(rng.uniform(0.5, 1.5, n))] for n in shape)
+    box = np.array([edge[-1] for edge in edges])
+    coordinates = rng.uniform(-0.2, 1.2, (47, 3)) * box
+    coordinates[:7] = 0.4 * box
+    coordinates[7] = 0.0
+    coordinates[8] = [0.5 * edge[1] for edge in edges]
+    values = SimArray(rng.normal(size=(*shape[::-1], 2)).transpose(2, 1, 0, 3), "K")
+    assert not values.flags.c_contiguous
+    grid = {"values": values, "periodic": periodic, "edges": edges}
+    active = (
+        np.ones(len(coordinates), dtype=bool) if periodic else np.all((coordinates >= 0) & (coordinates < box), axis=1)
+    )
+    points = coordinates[active] % box
+    weights = rng.normal(size=len(points))
+    pairs = grids._stencil(points, edges, method, periodic, batch=5)
+    deposit, _ = grids._accumulate(weights, pairs, int(np.prod(shape)), None)
+    expected = np.sum(deposit.reshape(*shape, 1) * np.asarray(values), axis=(0, 1, 2))
+
+    # Counting reconstructed indices avoids dependence on machine speed.
+    restored = []
+    unravel = np.unravel_index
+
+    def record(indices, *args, **kwargs):
+        restored.append(np.size(indices))
+        return unravel(indices, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(grids, "_BATCH", 7)
+        patch.setattr(np, "unravel_index", record)
+        samples = sample_grid(grid, coordinates, method=method)
+
+    assert np.isnan(samples[~active]).all()
+    np.testing.assert_allclose(weights @ np.asarray(samples.in_units("K"))[active], expected, atol=1e-13)
+    assert sum(restored) == 0
+
+
 def test_real_gas_cube_conserves_mass_and_temperature_weight(subfind):
     gas = subfind.halos()[0].gas
     bins = Bin1D("x", nbins=7) @ Bin1D("y", nbins=5) @ Bin1D("z", nbins=9)
