@@ -2,7 +2,7 @@
 
 [简体中文](0078-thermochemistry.zh-CN.md) · [FEAT-0088](../work/FEAT-0088/en.md)
 
-Proposed for review. Keep the boundaries of [ADR-067](0067-framework-boundaries.md)
+Implemented in PR #172. Keep the boundaries of [ADR-067](0067-framework-boundaries.md)
 and use the existing particle, field and result protocols.
 
 ## Physical contract

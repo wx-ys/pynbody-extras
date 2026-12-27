@@ -2,7 +2,7 @@
 
 [English](0078-thermochemistry.md) · [FEAT-0088](../work/FEAT-0088/zh-CN.md)
 
-提请审查。沿用 [ADR-067](0067-framework-boundaries.zh-CN.md) 的分层，复用已有的粒子、字段和结果协议。
+已在 PR #172 中实现。沿用 [ADR-067](0067-framework-boundaries.zh-CN.md) 的分层，复用已有的粒子、字段和结果协议。
 
 ## 物理约定
 
