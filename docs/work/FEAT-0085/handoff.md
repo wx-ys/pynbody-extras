@@ -83,3 +83,12 @@
   machine paths or build products are included in version control.
 - Next, submit the branch for human review of ADR-075. Check that the
   required pull request jobs pass on the published commit.
+
+## 2026-12-27 19:16 +08:00 — Codex @ Windows
+
+- Opened [PR #171](https://github.com/wx-ys/pynbody-extras/pull/171) from
+  `codex/torque-budget` against `main` at cbdf58f. The submitted code and
+  verification notes are at 259b9a2. Linked the review in the work metadata.
+- Pending human review of ADR-075, especially the opening criteria for
+  softened cells and the separation of surface rates and recorded impulses.
+  Retain the review state until a maintainer decides on integration.
