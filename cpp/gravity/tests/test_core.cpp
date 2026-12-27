@@ -432,6 +432,27 @@ static void test_single_node_far_field() {
     }
 }
 
+static void test_particle_targets() {
+    using namespace gravity;
+    const std::vector<Vec3> sources = {{0, 0, 0}, {1, 1, 1}};
+    const std::vector<double> mass = {0.5, 6.0}, h = {0.1, 0.2};
+    Octree tree = Octree::from_owned(sources, mass, h, 1, 3, KernelKind::Plummer);
+    tree.build_mass_payload();
+    const std::vector<Vec3> points = {{0, 0, 0}, {2, 2, 2}};
+    const std::int64_t rows[] = {0, -1};
+    const double lengths[] = {0.1, 2.0};
+    double direct[6], approx[6];
+    const ParticleTargets data{rows, lengths};
+    direct_accelerations_into(sources, mass.data(), h.data(), Vec3View(points),
+                              KernelKind::Plummer, direct, data);
+    accelerations_at_points_into(tree, points, 0.7, approx, data);
+    for (int i = 0; i < 6; ++i) {
+        const double expected = i < 3 ? 6 / std::pow(3.04, 1.5) : -1.0 / 64 - 6 / std::pow(7.0, 1.5);
+        CHECK_NEAR(direct[i], expected, 1e-14);
+        CHECK_NEAR(approx[i], expected, 1e-14);
+    }
+}
+
 int main() {
     test_vec3();
     test_common();
@@ -447,6 +468,7 @@ int main() {
     test_softening_updates();
     test_traversal();
     test_traversal_buffers();
+    test_particle_targets();
     test_translate_vs_direct();
     test_single_node_far_field();
     if (failures) { std::printf("%d FAILURE(S)\n", failures); return 1; }

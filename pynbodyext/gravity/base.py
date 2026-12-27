@@ -42,7 +42,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -63,7 +63,7 @@ except ImportError as exc:  # pragma: no cover
 from pynbodyext.log import logger
 
 if TYPE_CHECKING:
-    from numpy.typing import NDArray
+    from numpy.typing import ArrayLike, NDArray
 
 __all__ = ["Gravity"]
 
@@ -125,6 +125,47 @@ def _build_tree(
 ) -> _Octree:
     """Construct an owning tree for the current sources and kernel."""
     return _Octree(positions, masses, options.leaf_capacity, options.multipole_order, softening, options.kernel.value)
+
+
+def _particle_targets(
+    positions: ArrayLike | None,
+    kernel: KernelKind,
+    source_indices: ArrayLike | None,
+    target_softening: ArrayLike | None,
+    box_size: float | None = None,
+) -> dict[str, Any]:
+    """Normalize optional point metadata. The native call verifies each matched position."""
+    options: dict[str, Any] = {}
+    if source_indices is not None:
+        if isinstance(source_indices, (tuple, list)) and any(
+            isinstance(x, (bool, np.bool_, np.timedelta64)) or not isinstance(x, (int, np.integer))
+            for x in source_indices
+        ):
+            raise ValueError("source_indices must contain integer source rows or -1.")
+        rows = np.asarray(source_indices)
+        if (
+            np.ma.is_masked(source_indices)
+            or rows.dtype.kind not in "iu"
+            or (rows.dtype.kind == "u" and np.any(rows > np.iinfo(np.int64).max))
+        ):
+            raise ValueError("source_indices must contain integer source rows or -1.")
+        options["source_indices"] = np.require(rows, dtype=np.int64, requirements=["C", "A"])
+    if target_softening is not None:
+        if isinstance(target_softening, (tuple, list)) and any(
+            isinstance(x, (bool, np.bool_)) or np.ma.is_masked(x) for x in target_softening
+        ):
+            raise ValueError("target_softening requires real lengths.")
+        lengths = np.asarray(target_softening)
+        if kernel == KernelKind.No or np.ma.is_masked(target_softening) or lengths.dtype.kind not in "iuf":
+            raise ValueError("target_softening requires real lengths and a softening kernel.")
+        options["target_softening"] = np.require(lengths, dtype=float, requirements=["C", "A"])
+    if box_size is not None:
+        from pynbodyext.util.arrays import _box_length
+
+        options["box_size"] = _box_length(box_size)
+    if options and positions is None:
+        raise ValueError("Supply explicit positions for particle target options.")
+    return options
 
 
 class Gravity:
@@ -305,7 +346,14 @@ class Gravity:
         return _direct_potentials_at_points_py(self.pos, pos, self.mass, threads, self.softening, k.value)
 
     def direct_accelerations(
-        self, positions: NDArray[np.float64] | None = None, threads: int = 0, kernel: KernelKind | None = None
+        self,
+        positions: NDArray[np.float64] | None = None,
+        threads: int = 0,
+        kernel: KernelKind | None = None,
+        *,
+        source_indices: ArrayLike | None = None,
+        target_softening: ArrayLike | None = None,
+        box_size: float | None = None,
     ) -> NDArray[np.float64]:
         """Compute gravitational accelerations using direct summation.
 
@@ -317,6 +365,15 @@ class Gravity:
             Number of threads (0 uses all available).
         kernel : KernelKind or None, optional
             Override kernel for this call. If None, uses the instance default.
+        source_indices : integer array (M,), optional
+            Exclude this source row per explicit target, or -1 for an external
+            point. Matched positions must agree exactly.
+        target_softening : array (M,), optional
+            Nonnegative lengths for explicit targets. Use the larger length of
+            each pair. Omit to use source lengths alone.
+        box_size : float, optional
+            Positive period for nearest-image displacement of explicit targets.
+            No long-range lattice sum is included.
 
         Returns
         -------
@@ -346,11 +403,11 @@ class Gravity:
         >>> acc_spline = g.direct_accelerations(kernel=KernelKind.Spline)
         """
         k = self.tree_options.kernel if kernel is None else KernelKind(kernel)
+        options = _particle_targets(positions, k, source_indices, target_softening, box_size)
         if positions is None:
             return _direct_accelerations_py(self.pos, self.mass, threads, self.softening, k.value)
         pos = np.asarray(positions)
-        assert pos.ndim == 2 and pos.shape[1] == 3, "positions must be of shape (N, 3)"
-        return _direct_accelerations_at_points_py(self.pos, pos, self.mass, threads, self.softening, k.value)
+        return _direct_accelerations_at_points_py(self.pos, pos, self.mass, threads, self.softening, k.value, **options)
 
     def tree_potentials(
         self,
@@ -425,6 +482,9 @@ class Gravity:
         leaf_capacity: int | None = None,
         multipole_order: int | None = None,
         kernel: KernelKind | None = None,
+        *,
+        source_indices: ArrayLike | None = None,
+        target_softening: ArrayLike | None = None,
     ) -> NDArray[np.float64]:
         """Compute accelerations using the TreeBH (Barnes–Hut) solver.
 
@@ -442,6 +502,12 @@ class Gravity:
             Override the multipole order. None uses the instance default.
         kernel : KernelKind or None, optional
             Override the kernel. None uses the instance default.
+        source_indices : integer array (M,), optional
+            Matched source rows to exclude, or -1 for external targets. Open
+            the matching branch. Coordinates must agree exactly.
+        target_softening : array (M,), optional
+            Nonnegative lengths for explicit targets. Apply the maximum pair
+            length in leaves and include the target length in the opening test.
 
         Returns
         -------
@@ -475,9 +541,10 @@ class Gravity:
 
         >>> acc_spline = g.tree_accelerations(kernel=KernelKind.Spline)
         """
+        k = self.tree_options.kernel if kernel is None else KernelKind(kernel)
+        options = _particle_targets(positions, k, source_indices, target_softening)
         tree = self.get_tree(leaf_capacity=leaf_capacity, multipole_order=multipole_order, kernel=kernel)
         if positions is None:
             return tree.compute_accelerations(theta, threads)
         pos = np.asarray(positions)
-        assert pos.ndim == 2 and pos.shape[1] == 3, "positions must be of shape (N, 3)"
-        return tree.accelerations_at_points(pos, theta, threads)
+        return tree.accelerations_at_points(pos, theta, threads, **options)

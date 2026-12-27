@@ -34,5 +34,15 @@ arrays, so avoid modifying or reallocating them from another thread until
 the call returns. See [ADR-038](../../docs/adr/0038-native-array-ownership.md)
 for precision, strides and caching.
 
+For overlapping particle groups use the [torque guide](../../docs/torque.md).
+At the lower level, both `Gravity.direct_accelerations` and
+`Gravity.tree_accelerations` accept explicit target positions with optional
+`source_indices` and `target_softening` arrays. An index of −1 denotes an
+external point. A matched row must have identical coordinates. Only that
+row is skipped. Supply target lengths as well as the source lengths to
+apply their pairwise maximum. The direct solver also accepts `box_size` for
+nearest-image separations. All lengths here use the same numerical units.
+These low-level routines omit the gravitational constant.
+
 On `NativeExtensionWarning`, check `GRAVITY_NATIVE_AVAILABLE` and the
 [build instructions](../../README.md#installation).

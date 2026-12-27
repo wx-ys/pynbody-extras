@@ -15,8 +15,7 @@ namespace gravity {
 // ===========================================================================
 
 template<class A>
-inline void add_source(A& acc, const Vec3& source, const Vec3& target, double mass, double h, KernelKind kernel) {
-    const Vec3 d = source - target;
+inline void add_displacement(A& acc, const Vec3& d, double mass, double h, KernelKind kernel) {
     const double r2 = norm2(d);
     if (h <= 0.0 || (kernel == KernelKind::CubicSplineW2 && r2 >= h * h)) {
         acc.add_newton(d.x, d.y, d.z, mass, inv_r_from_r2(r2));
@@ -91,7 +90,7 @@ static void sum_self(const Positions& positions, Masses masses, ScalarView softe
                     continue;
                 }
                 const double h = has_softening ? std::max(hi, softenings[j]) : 0.0;
-                add_source(acc, positions[j], pi, masses[j], h, kernel_kind);
+                add_displacement(acc, positions[j] - pi, masses[j], h, kernel_kind);
             }
 
             store_result(out, static_cast<std::size_t>(i), acc.finish());
@@ -108,7 +107,8 @@ inline void add_newtonian(A& sum, const Vec3& source, const Vec3& target, double
 // Evaluate gravity from source particles at arbitrary target positions.
 template <typename A, typename Positions, typename Masses, typename Output>
 static void sum_targets(const Positions& positions, Masses masses, ScalarView softenings,
-                        Vec3View targets, std::optional<KernelKind> kernel, Output* out) {
+                        Vec3View targets, std::optional<KernelKind> kernel, Output* out,
+                        ParticleTargets particles = {}) {
     const std::size_t n_src = positions.size();
     const std::size_t n_tgt = targets.size();
     if (!n_src || !n_tgt) return;
@@ -122,7 +122,7 @@ static void sum_targets(const Positions& positions, Masses masses, ScalarView so
     if constexpr (std::is_same_v<Masses, const float*>) {
         // Share each promotion to double across adjacent Newtonian queries.
         // The inputs remain packed singles, and each sum visits sources in order.
-        if (!has_softening && n_tgt >= 2) {
+        if (!has_softening && n_tgt >= 2 && !particles.source_indices && !particles.softenings && !particles.box_size) {
 #pragma omp parallel for if(threads > 1) num_threads(threads) schedule(static)
             for (std::ptrdiff_t t = 0; t < static_cast<std::ptrdiff_t>(n_tgt / 2); ++t) {
                 const auto i = 2 * static_cast<std::size_t>(t);
@@ -152,11 +152,19 @@ static void sum_targets(const Positions& positions, Masses masses, ScalarView so
 #endif
     for (std::ptrdiff_t t = 0; t < static_cast<std::ptrdiff_t>(n_tgt); ++t) {
         A acc;
-        const Vec3& tgt = targets[static_cast<std::size_t>(t)];
-
+        const auto i = static_cast<std::size_t>(t);
+        const Vec3 tgt = targets[i];
+        const auto skip = particles.source_indices ? static_cast<size_t>(particles.source_indices[i]) : NO_INDEX;
+        const double ht = particles.softenings ? particles.softenings[i] : 0.0;
+        const double box = particles.box_size;
         for (std::size_t j = 0; j < n_src; ++j) {
-            const double h = has_softening ? std::max(softenings[j], 0.0) : 0.0;
-            add_source(acc, positions[j], tgt, masses[j], h, kernel_kind);
+            if (j == skip) continue;
+            Vec3 d = positions[j] - tgt;
+            if (box > 0.0) {
+                for (int k = 0; k < 3; ++k) d[k] -= box * std::round(d[k] / box);
+            }
+            const double h = has_softening ? std::max(softenings[j], ht) : ht;
+            add_displacement(acc, d, masses[j], h, kernel_kind);
         }
 
         store_result(out, static_cast<std::size_t>(t), acc.finish());
@@ -177,9 +185,10 @@ struct PackedPositions {
 
 template<class A>
 static void direct_into(Vec3View positions, ScalarView masses, ScalarView softenings,
-                        std::optional<Vec3View> targets, std::optional<KernelKind> kernel, double* out) {
+                        std::optional<Vec3View> targets, std::optional<KernelKind> kernel, double* out,
+                        ParticleTargets particles = {}) {
     auto run = [&](auto xyz, auto weights) {
-        if (targets) sum_targets<A>(xyz, weights, softenings, *targets, kernel, out);
+        if (targets) sum_targets<A>(xyz, weights, softenings, *targets, kernel, out, particles);
         else sum_self<A>(xyz, weights, softenings, kernel, out);
     };
     if (positions.packed_double() && masses.packed_double())
@@ -191,8 +200,9 @@ static void direct_into(Vec3View positions, ScalarView masses, ScalarView soften
 }
 
 void direct_accelerations_into(Vec3View positions, ScalarView masses, ScalarView softenings,
-                               std::optional<Vec3View> targets, std::optional<KernelKind> kernel, double* out) {
-    direct_into<AccelAccumulator>(positions, masses, softenings, targets, kernel, out);
+                               std::optional<Vec3View> targets, std::optional<KernelKind> kernel, double* out,
+                               ParticleTargets particles) {
+    direct_into<AccelAccumulator>(positions, masses, softenings, targets, kernel, out, particles);
 }
 
 void direct_potentials_into(Vec3View positions, ScalarView masses, ScalarView softenings,

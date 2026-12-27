@@ -1,0 +1,19 @@
+{
+  "id": "FEAT-0085",
+  "type": "feature",
+  "status": "in-progress",
+  "title_en": "Gravitational torques and angular momentum budgets",
+  "title_zh": "引力矩分解与角动量输运预算",
+  "owner": "Codex",
+  "issue": null,
+  "created": "2026-12-27",
+  "updated": "2026-12-27",
+  "completed": null,
+  "resolution": null,
+  "pr": null,
+  "related": [],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

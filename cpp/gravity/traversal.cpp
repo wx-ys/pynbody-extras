@@ -17,11 +17,7 @@ namespace detail {
 static bool node_soft_ok(size_t idx, double dist2, std::optional<double> target_h_opt,
                          const TraversalCtx& ctx) {
     const double* hmax = ctx.hmax;
-    if (hmax == nullptr) {
-        return true;
-    }
-
-    double h = std::max(hmax[idx], MIN_SOFTENING);
+    double h = hmax ? std::max(hmax[idx], MIN_SOFTENING) : MIN_SOFTENING;
     if (target_h_opt.has_value()) {
         h = std::max(h, std::max(*target_h_opt, MIN_SOFTENING));
     }
@@ -468,7 +464,8 @@ namespace {
 // target particle's own softening. Accumulate in a thread-local value so that
 // neither output format needs initialization or an intermediate result array.
 template <typename Result, typename Output>
-void evaluate_tree(const Octree& tree, std::optional<Vec3View> points, double theta, Output* out) {
+void evaluate_tree(const Octree& tree, std::optional<Vec3View> points, double theta, Output* out,
+                   ParticleTargets particles = {}) {
     const size_t n = points ? points->size() : tree.positions.size();
     const detail::TraversalCtx ctx{
         &tree.bh_payload(),
@@ -487,6 +484,10 @@ void evaluate_tree(const Octree& tree, std::optional<Vec3View> points, double th
         if (!points) {
             skip_self = i;
             if (ctx.softenings) target_h = ctx.softenings[i];
+        } else {
+            if (particles.source_indices && particles.source_indices[i] >= 0)
+                skip_self = static_cast<size_t>(particles.source_indices[i]);
+            if (particles.softenings) target_h = particles.softenings[i];
         }
 
         Result result{};
@@ -517,8 +518,9 @@ void compute_potentials_into(const Octree& tree, double theta, double* out) {
     evaluate_tree<double>(tree, std::nullopt, theta, out);
 }
 
-void accelerations_at_points_into(const Octree& tree, Vec3View points, double theta, double* out) {
-    evaluate_tree<Vec3>(tree, points, theta, out);
+void accelerations_at_points_into(const Octree& tree, Vec3View points, double theta, double* out,
+                                  ParticleTargets particles) {
+    evaluate_tree<Vec3>(tree, points, theta, out, particles);
 }
 
 void potentials_at_points_into(const Octree& tree, Vec3View points, double theta, double* out) {
