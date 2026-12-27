@@ -117,8 +117,13 @@ static void sum_targets(const Positions& positions, Masses masses, ScalarView so
                     for (std::size_t j = 0; j < n_src; ++j) {
                         const Vec3 source = positions[j];
                         const double mass = masses[j], h = softenings[j];
-                        add_displacement(a, source - first, mass, h, kernel_kind);
-                        add_displacement(b, source - second, mass, h, kernel_kind);
+                        // Evaluate both softened factors before updating either
+                        // sum. Each target still receives sources in row order.
+                        const Vec3 d1 = source - first, d2 = source - second;
+                        const double f1 = A::factor(d1, h, kernel_kind);
+                        const double f2 = A::factor(d2, h, kernel_kind);
+                        a.add(d1, mass, f1);
+                        b.add(d2, mass, f2);
                     }
                 } else {
                     for (std::size_t j = 0; j < n_src; ++j) {

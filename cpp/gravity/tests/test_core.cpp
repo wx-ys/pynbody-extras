@@ -215,30 +215,33 @@ static void test_direct_buffers() {
     check(sources, {}, {}, empty, std::nullopt, {}, {});
 }
 
+template<class T>
 static void test_point_query_layouts() {
     using namespace gravity;
     // Pairing targets in the packed loop must give the same rounded sums as
     // the strided path. An odd batch also exercises the trailing scalar sum.
     constexpr size_t n = 257, count = 65;
-    std::vector<double> pos(3*n), strided(6*n), mass(n), h(n), points(3*count);
+    std::vector<T> pos(3*n), strided(6*n), mass(n);
+    std::vector<double> h(n), points(3*count);
     unsigned seed = 456;
     const auto draw = [&]() {
         seed = seed * 1664525u + 1013904223u;
         return seed / 4294967296.0;
     };
-    for (size_t i = 0; i < pos.size(); ++i) pos[i] = strided[2*i] = draw() - 0.5;
+    for (size_t i = 0; i < pos.size(); ++i) pos[i] = strided[2*i] = static_cast<T>(draw() - 0.5);
     for (auto& v : points) v = draw() - 0.5;
-    for (auto& m : mass) m = draw();
+    for (auto& m : mass) m = static_cast<T>(draw());
     for (auto& v : h) v = 0.25 * draw();
-    const Vec3View packed(pos.data(), n), view(strided.data(), n, 6, 2), targets(points.data(), count);
+    const Vec3View packed(pos.data(), n, 3, 1), view(strided.data(), n, 6, 2), targets(points.data(), count);
+    const ScalarView weights(mass.data(), 1);
     for (auto kernel : {std::optional<KernelKind>{}, std::optional{KernelKind::Plummer},
                         std::optional{KernelKind::CubicSplineW2}}) {
         const ScalarView lengths(kernel ? h.data() : nullptr);
         std::vector<double> a(3*count), b(3*count), p(count), q(count);
-        direct_accelerations_into(packed, mass.data(), lengths, targets, kernel, a.data());
-        direct_accelerations_into(view, mass.data(), lengths, targets, kernel, b.data());
-        direct_potentials_into(packed, mass.data(), lengths, targets, kernel, p.data());
-        direct_potentials_into(view, mass.data(), lengths, targets, kernel, q.data());
+        direct_accelerations_into(packed, weights, lengths, targets, kernel, a.data());
+        direct_accelerations_into(view, weights, lengths, targets, kernel, b.data());
+        direct_potentials_into(packed, weights, lengths, targets, kernel, p.data());
+        direct_potentials_into(view, weights, lengths, targets, kernel, q.data());
         CHECK(a == b);
         CHECK(p == q);
     }
@@ -567,7 +570,8 @@ int main() {
     test_direct();
     test_direct_target_threads();
     test_direct_buffers();
-    test_point_query_layouts();
+    test_point_query_layouts<float>();
+    test_point_query_layouts<double>();
     test_octree();
     test_octree_limits();
     test_softening_updates();
