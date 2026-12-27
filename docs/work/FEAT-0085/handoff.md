@@ -92,3 +92,48 @@
 - Pending human review of ADR-075, especially the opening criteria for
   softened cells and the separation of surface rates and recorded impulses.
   Retain the review state until a maintainer decides on integration.
+
+## 2026-12-27 22:50 +08:00 — Codex @ Windows
+
+- Reviewed [PR #171](https://github.com/wx-ys/pynbody-extras/pull/171)
+  after the maintainer requested integration once the checks pass. The
+  numerical changes end at 6770b93. Integrated b2a92df at fe831a4 and
+  regenerated the catalogue. Compared the imports, routes, inventory and
+  catalogue keys with both parents and their common ancestor. No entries
+  were lost in the merge. See ADR-075 for the opening test,
+  mixed lengths, derivative order and which historical results to recompute.
+- A lopsided node reversed the force outside the geometric exclusion zone.
+  Independent pair sums, translated cells and softened series exposed errors
+  in the radius test, mixed lengths and rounding of the mass centre.
+  The first revision also lost precision converting close points and could
+  move an impulse across a sampling edge. Added regressions before fixing
+  the respective paths.
+- Three layout comparisons failed on the first revision of this review.
+  Reproduced the failures locally with fused operations enabled. Use the
+  same squared displacement for both layouts. The original cases and new
+  native comparisons passed, including serial and parallel builds.
+- Checked the circular speed and binding measurements, independent
+  force derivatives and several input layouts. Compared the old main
+  cbdf58f, submission 170b382 and reviewed kernels on identical inputs.
+  Mixed Plummer lengths still cost more than on the old main. The torque
+  of a weak perturbation can have order-unity error even when the total
+  acceleration is accurate to 0.02%. Use direct sums and vary the angle.
+- Passed 653 related checks on 3.11 and 3.14 and again from the
+  extracted wheel. Both distributions passed isolated installation
+  probes. Replayed the public measurements after integration, including
+  the gas surface and 2,048 selected stellar targets.
+- Passed the native suite, metadata, lockfile, lint, both type checks,
+  discovery and guide checks. Before integration two independent full
+  runs passed all 8,624 tests. After integration the default fast run
+  passed 8,624 tests with 11 optional skips and 71 marker exclusions.
+  The full run with snapshots and optional tables passed 8,706 with
+  no skips. The [integration checks](https://github.com/wx-ys/pynbody-extras/actions/runs/52122726298)
+  passed. The PR records the final cross-platform and packaging checks.
+- Replayed the overlapping selections as one batch per output. All six
+  source torque vectors agreed exactly by ID for 257,788 and 257,932 targets.
+  The updated stellar residuals are 0.585403 and 0.461611. The gas surface
+  residual is 0.262511. Retain the measured terms and unassigned residuals.
+- Replayed both local archives in isolation. The simulation archive
+  contains only scripts and aggregates. The separate performance archive
+  records the three commit IDs and raw timings. Keep raw simulation
+  data, native libraries and generated figures out of version control.
