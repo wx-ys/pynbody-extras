@@ -800,6 +800,7 @@ class ImageData:
         nclip: int = 0,
         sclip: float = 3.0,
         mask: MaskLike = None,
+        threads: int = 0,
     ) -> IsophoteList:
         """Fit elliptical isophotes and measure a radial light profile on a linear image.
 
@@ -850,6 +851,9 @@ class ImageData:
             Clipping distance in sample standard deviations.
         mask : image-like of bool, optional
             True includes a pixel. Plain masks use (y, x) image order.
+        threads : int, default 0
+            Maximum OpenMP workers for this fit. Zero selects automatically,
+            one runs serially. Builds without OpenMP always run serially.
 
         Returns
         -------
@@ -924,6 +928,7 @@ class ImageData:
             fflag=fflag,
             nclip=nclip,
             sclip=sclip,
+            threads=threads,
         )
 
     def _image_payload(self) -> dict[str, object]:

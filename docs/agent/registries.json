@@ -5425,6 +5425,7 @@
         "sma": null,
         "sma0": null,
         "step": 0.1,
+        "threads": 0,
         "x0": null,
         "y0": null
       },
@@ -5450,7 +5451,8 @@
         "fflag",
         "nclip",
         "sclip",
-        "mask"
+        "mask",
+        "threads"
       ],
       "required_parameters": [],
       "variadic": [],

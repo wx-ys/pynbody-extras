@@ -63,3 +63,26 @@ pivoting. Apply the same sparse pixel projection used for other errors.
 Report this as int_err_fit alongside the conditional int_err. An undefined
 linearization gives NaN. Older measurements lack the new error, and
 loading them never runs a fit.
+
+## Execution policy for version 4
+
+[TASK-0033](../work/TASK-0033/en.md) retains the model and stopping
+conditions. Reuse a factorization only for unchanged, fully retained
+angular samples. Defer residuals and scatter until clipping, a gradient
+retry or convergence needs them. Check analytic aperture boundaries
+against the original normalized pixel-centre test and add finite pixels
+in detector order.
+
+Use the existing optional OpenMP build. Keep the seed and successful
+neighbours in order within each sweep. Divide balanced sweeps between
+workers, or sample the inner and gradient ellipses concurrently for
+unbalanced sweeps. Keep the two strategies mutually exclusive. Fixed
+geometry and final measurements have independent rows. Prefix sums of
+retained counts assign disjoint coordinate slices. Worker scratch space
+is local to one call. Join before rethrowing exceptions or returning to
+Python. Leave the process-wide thread configuration unchanged.
+
+Keep the Post at version 4. A new scalar field may explicitly opt into
+`post_omit_default` metadata to preserve existing recipe keys when its
+default can be reconstructed. Only the automatic thread limit opts in
+here. Record a positive limit verbatim so replay respects it.

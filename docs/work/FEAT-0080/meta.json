@@ -1,15 +1,15 @@
 {
   "id": "FEAT-0080",
   "type": "feature",
-  "status": "review",
+  "status": "done",
   "title_en": "Fit elliptical isophotes on measured and planned images in C++",
   "title_zh": "用 C++ 拟合已测图像与图像计划的椭圆等光度线",
   "owner": "Codex",
   "issue": 154,
   "created": "2026-12-27",
   "updated": "2026-12-27",
-  "completed": null,
-  "resolution": null,
+  "completed": "2026-12-27",
+  "resolution": "implemented",
   "pr": 156,
   "related": [],
   "locales": [

@@ -65,6 +65,13 @@ Exercise analytic images, contaminated and missing samples, gradient failures,
 input validation, recipe reconstruction, native loading and portable results.
 Run repository checks and all tests. Review the numerical boundary before merging.
 
+## Outcome
+
+[PR #156](https://github.com/wx-ys/pynbody-extras/pull/156) merged at
+`26bbb9c`. The full local run passed 8068 tests with 11 skips. All five
+hosted jobs passed. The rebuilt main checkout passed 129 focused tests.
+[TASK-0033](../TASK-0033/en.md) tracks subsequent performance work.
+
 ## Evidence for review
 
 ### Post version 4

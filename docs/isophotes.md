@@ -31,6 +31,38 @@ uses both alternatives. The requested `method` and `sampling` stay on rows,
 slices and stored profiles. Compare harmonic coefficients in the same basis.
 All methods use the same stopping criterion and respect the iteration limit.
 
+## Choosing the number of threads
+
+```python
+fit = image.fit_isophotes()           # Choose automatically
+serial = image.fit_isophotes(threads=1)
+limited = image.fit_isophotes(threads=4)
+```
+
+Use the default `threads=0` for a single image. It keeps short profiles
+serial. Free fits use up to two workers for typical profiles or four
+for dense ones. Fixed geometry doubles these limits. A positive integer
+sets an upper bound for this call. For
+many images running concurrently, start with one worker per image.
+OpenMP runtime limits such as `OMP_NUM_THREADS`, the number of rings and
+the memory needed for very large rings can reduce the worker count.
+Builds without OpenMP run the same fit serially.
+
+A free fit passes the last converged geometry to the next radius on
+each side of the starting ring. Two workers can process the two sides
+or sample the trial ellipse and its gradient ring together. Independent
+apertures, error estimates and higher harmonics can use more workers.
+Fixing the geometry makes all radii independent. Choose that option
+only when the measurement calls for the same ellipse shape and centre.
+All thread limits retain the same samples, stopping test and pixel sums.
+
+`ImagePlan.fit_isophotes` and `FitIsophotes` accept the same keyword.
+Positive limits are saved for replay. The automatic default preserves
+existing version 4 recipe keys. To compare timings on your machine run
+`uv run --no-sync python benchmarks/compare/isophote_scaling.py` in a
+checkout with the native extension built. The [benchmark](../benchmarks/compare/isophote_scaling.py)
+checks all columns and sample positions against a serial fit.
+
 ## Recover a rotated exponential disc
 
 ```python

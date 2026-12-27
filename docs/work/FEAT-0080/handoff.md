@@ -62,3 +62,11 @@
 - Exposed separate geometry and sampling choices, a damped fallback for slow fits, valid-only nearest selection and fitted mean errors. Reuse angular terms and sparse pixel slots. Keep the harmonic basis on detached results.
 - All 113 focused tests passed, including dense noise projections, partial locks, masked arcs, known shapes and plan replay. Both mypy runs, Ruff, metadata, lock, documentation, catalogue and scientific docstring checks passed after regenerating the catalogue. Repeated the analytic comparison against Photutils 3.2.0 and all local map comparisons, with identical inputs for each solver.
 - The previous full run passed 8034 tests with 11 skips, with the final gradient retry tested separately. The version 4 full run is in progress. One additional noisy-disc test was run separately after collection. Check PR #156 for final counts. Await human review before merging.
+
+## 2026-12-27 — Codex / Windows
+
+- State: done
+- Merged PR #156 at `26bbb9c` after review. The full run passed 8068 tests with 11 skips and the five hosted jobs passed.
+- Rebuilt the local main checkout and passed 129 focused tests. Verified the saved comparison columns and the default profile.
+- Next: track the CPU and threading follow-up in TASK-0033. Keep this item through retention.
+- Blockers: none.
