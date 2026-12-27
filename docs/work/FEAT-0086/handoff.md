@@ -39,3 +39,45 @@
 - Next, synchronize concurrent changes on main, repeat repository checks
   and request review. The design and the scientific selection criteria
   require human review before merge.
+
+## 2026-12-27 18:27 +08:00 — Scientific and integration review
+
+- State is `review` for issue #166, with ADR-076 proposed for human review.
+  The branch includes the updates through `cbdf58f`. The input checkout
+  remains separate. Changes cover the profile Post, detached histories,
+  shared kernels and position-only particle queries.
+- Reproduced an attempted velocity read in six-dimensional mixing. Added
+  a guard and checked the other consumers of particle velocities. A saved
+  eleven-output branch recovers both first apocentres, the query order and
+  the original receipt after closing the database.
+- New failing controls showed that a clipped slope search removed the
+  truncation interval, a wide time kernel bridged an interrupted branch
+  and unequal length roundoff reversed an angular tie. Estimate truncation
+  support independently, stop smoothing at a break and use the same unit
+  axes for event assignment and solid angles. The regression tests pass.
+- A 4,100-ID tuple allocated 4,101 encoding objects. Reducing this to one
+  preserves the payload, validation of changed fields, mixed scalar types
+  and registered node references. All 30 pre-change query, filter and
+  pipeline signatures matched after the change, including full hashes and
+  reconstruction flags. The 32,768-particle joint control also reproduces
+  the original results including bootstrap intervals.
+- Verification covers 108 smooth models, 66 measured profile settings,
+  162 shape and fit-range choices and a separate selection experiment.
+  See the paired verification sections for the findings and the limits
+  of the local data. No raw simulation or private identifiers are tracked.
+- Commands used the managed environment and the individual `make check`
+  steps. Run `uv run --no-sync python -m pytest -m "not data and not slow"`
+  for quick checks and `uv run --no-sync python -m pytest` for all markers.
+  For the additional table conversions use the temporary dependency from
+  the full-suite workflow. Two source-package setup errors in an empty
+  offline build cache disappeared with the regular build cache. No test
+  was removed or changed to bypass a failure.
+- Results include 8,349 fast passes, 11 optional skips and 71
+  deselections. The complete run with table conversions passed 8,431 tests
+  with no skips. The type checks, lock, formatting of new files, paired
+  documentation, catalogue and installation checks passed. Both isolated
+  installations ran the example. All 519 packaged source and resource files
+  matched the reviewed tree, allowing for text line endings.
+- Next, review the orbital selection, the density model assumptions and
+  the shared encoding change before merge. Keep the work item open for
+  review. The local trajectories span only two adjacent outputs at most.
