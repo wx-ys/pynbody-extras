@@ -21,6 +21,9 @@ Preserve the meaning of an omitted velocity across their common timeline.
 - [x] Retain all public names and registrations. Rebuild generated
   routes, inventory, audit reports, registries, query types and discovery
   from the integrated source.
+- [x] Reject unknown presence flags, misordered or duplicate snapshots and
+  truncated frame metadata. Direct trajectories must meet the same
+  timeline and array requirements as assembled samples.
 - [ ] Test the combined tree with rebuilt native code, including
   the complete regression suite and platform checks.
 

@@ -70,9 +70,34 @@ def test_budget_checks_all_required_trajectory_fields_before_reading_epochs():
         ("presence mask", {"present": tracks.present.astype(int)}),
         ("position", {"position": None}),
         ("velocity", {"velocity": tracks.velocity[:1]}),
+        ("velocity", {"velocity": tracks.velocity.tolist()}),
+        ("position", {"position": tracks.position.tolist()}),
+        ("mass", {"fields": {"mass": tracks.fields["mass"].tolist()}}),
     ):
         with pytest.raises(ValueError, match=name):
             angular_momentum_budget(replace(tracks, **changes), [0, 2], ids=[PARTICLE_ID])
+
+
+@pytest.mark.parametrize("as_tracks", [True, False], ids=["trajectories", "sample-mapping"])
+def test_budget_rejects_unknown_presence_instead_of_counting_the_particle(as_tracks):
+    frames = _two_samples(True)
+    if as_tracks:
+        tracks = particle_trajectories(frames)
+        source = replace(tracks, present=np.ma.array(tracks.present, mask=[[False], [True]]))
+    else:
+        frames[8]["present"] = np.ma.array(frames[8]["present"], mask=True)
+        source = frames
+    with pytest.raises(ValueError, match="presence mask"):
+        angular_momentum_budget(source, [0, 2], ids=[PARTICLE_ID])
+
+
+@pytest.mark.parametrize(
+    "changes", [{"snapshots": (8, 7)}, {"snapshots": (7, 7)}, {"reasons": (None,)}, {"refs": (None,)}]
+)
+def test_budget_requires_ordered_epochs_with_matching_status_and_references(changes):
+    tracks = particle_trajectories(_two_samples(True))
+    with pytest.raises(ValueError, match="snapshot"):
+        angular_momentum_budget(replace(tracks, **changes), [0, 2], ids=[PARTICLE_ID])
 
 
 def test_replayed_mixed_pipeline_keeps_position_only_and_kinematic_samples_distinct():

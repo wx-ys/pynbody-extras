@@ -240,6 +240,10 @@ Existing `ParticleSample(..., fields={"mass": "Msol"})` results and
 Position-only [halo histories](splashback.md) lack the velocity required
 for angular momentum. Both sample mappings and assembled tracks raise
 `ValueError` for this omission. A measured zero velocity is valid.
+For manually assembled tracks, keep snapshot numbers strictly increasing
+and include a status and reference per output (use `None` if appropriate).
+Use a boolean presence mask without masked entries. Set absent rows to
+`False` and keep gaps on the time axis.
 Supply independent force terms as needed. The membership of a
 track-based region is limited to the original query IDs. Use a complete
 query universe or measure the whole region at each epoch.

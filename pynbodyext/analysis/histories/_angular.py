@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from itertools import pairwise
 from typing import Any
 
 import numpy as np
@@ -104,6 +105,33 @@ class Frame:
         return self.mass @ self.position, self.mass @ self.velocity
 
 
+def _validate_tracks(t: ParticleTrajectories) -> np.ndarray:
+    """Check common particle and time axes once and return the measured velocity array."""
+    if t.velocity is None:
+        raise ValueError(
+            "Angular momentum budgets require measured velocity. Use ParticleSample(..., include_velocity=True)."
+        )
+    shape = (len(t.snapshots), len(t.ids))
+    if any(a >= b for a, b in pairwise(t.snapshots)):
+        raise ValueError("Trajectory snapshot numbers must be strictly increasing.")
+    if any(items is None or len(items) != shape[0] for items in (t.reasons, t.refs)):
+        raise ValueError("Supply one frame status and reference per trajectory snapshot.")
+    mass = t.fields.get("mass") if t.fields else None
+    if not isinstance(mass, np.ndarray) or mass.shape != shape:
+        raise ValueError("Include a mass field in ParticleSample aligned with trajectory snapshots and IDs.")
+    if (
+        not isinstance(t.present, np.ndarray)
+        or t.present.shape != shape
+        or t.present.dtype.kind != "b"
+        or np.ma.is_masked(t.present)
+    ):
+        raise ValueError("Supply a boolean presence mask without missing values aligned with snapshots and IDs.")
+    for name, vectors in (("position", t.position), ("velocity", t.velocity)):
+        if not isinstance(vectors, np.ndarray) or vectors.shape != (*shape, 3):
+            raise ValueError(f"Align {name} vectors with trajectory snapshots and IDs.")
+    return t.velocity
+
+
 class Samples:
     """Read one epoch at a time and retain timeline gaps and pinned receipts."""
 
@@ -151,19 +179,7 @@ class Samples:
                 self.tracks = particle_trajectories(source, label)
         if self.tracks is not None:
             t = self.tracks
-            if t.velocity is None:
-                raise ValueError(
-                    "Angular momentum budgets require measured velocity. Use ParticleSample(..., include_velocity=True)."
-                )
-            shape = (len(t.snapshots), len(t.ids))
-            mass = t.fields.get("mass") if t.fields else None
-            if mass is None or np.shape(mass) != shape:
-                raise ValueError("Include a mass field in ParticleSample aligned with trajectory snapshots and IDs.")
-            if np.shape(t.present) != shape or np.asarray(t.present).dtype != np.bool_:
-                raise ValueError("Supply a boolean presence mask aligned with trajectory snapshots and IDs.")
-            if np.shape(t.position) != (*shape, 3) or np.shape(t.velocity) != (*shape, 3):
-                raise ValueError("Align position and velocity vectors with trajectory snapshots and IDs.")
-            self._track_velocity = t.velocity
+            self._track_velocity = _validate_tracks(t)
             self.snapshots = t.snapshots
             self.reasons = t.reasons
             self.receipts = tuple(ref.as_dict() if ref is not None else None for ref in t.refs)

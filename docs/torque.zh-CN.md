@@ -201,7 +201,9 @@ print(budget.valid, budget.coverage, budget.gravity_samples)
 也可使用已有的 `ParticleSample(..., fields={"mass": "Msol"})` 结果和
 `particle_trajectories`。请保留默认的 `include_velocity=True`。仅含位置的[暗晕轨迹](splashback.zh-CN.md)
 缺少计算角动量所需的速度。直接输入轨迹和传入样本映射时都会因此抛出 `ValueError`。
-实测零速度仍然有效。受力项需另行提供。
+实测零速度仍然有效。手动组装轨迹时，快照号须严格递增，每帧保留一个状态和一个引用
+（适用时可填 `None`）。粒子存在标记必须是无缺失值的布尔数组。粒子未出现时标为
+`False`，缺帧仍保留在时间轴上。受力项需另行提供。
 基于轨迹的区域只覆盖原始查询的 ID。请保证查询集完整，或在每个时刻测量整个区域。
 
 ### 决定统计哪些物质

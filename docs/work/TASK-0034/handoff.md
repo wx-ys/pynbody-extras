@@ -36,3 +36,12 @@
 - Use the same ordered sum of squares for the softening and three coordinates. Retain hardware fusion and the unmodified force law. All four added controls and the native suite passed with contraction enabled. No tolerance changed.
 - Files: `cpp/gravity/direct.hpp`, `tests/test_gravity_views.py` and the paired task notes.
 - Next: merge the common projection fix from #172, rebuild discovery and verify the complete integrated release.
+
+## 2026-12-27 — Direct trajectory validation
+
+- State: review
+- On `6f465ab` the sample mapping rejected an unknown presence flag, but an equivalent direct trajectory silently contributed 24 Msol kpc km/s. Reversed or duplicate snapshots and shortened references also yielded apparently valid results. Shortened status tuples and nested lists raised indexing errors. The expanded integration file reproduced six failures and six passes.
+- Validate the measured velocity, mass, position, unmasked boolean presence and snapshot metadata once before reading epochs. The two input forms still share one budget path. A missing epoch remains a gap. The twelve integration cases and 72 related history and budget cases now pass.
+- For the previous combined tree at `6f465ab`, rebuilt the release, checked all 533 shared package files in the source archive and installed wheel, and replayed the two-frame check in isolated core and full installations. Both preserved measured zero and rejected missing velocities.
+- Commands: `uv run --no-sync python -m pytest tests/test_particle_history_integration.py tests/test_angular_momentum_budget.py tests/test_angular_momentum_flux.py tests/test_splashback_sampling.py`, `uv run --no-sync python scripts/refresh_disclosure.py`.
+- Next: check any new functional commits and run the complete local and platform suites on the release candidate.
