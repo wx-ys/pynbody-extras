@@ -37,3 +37,27 @@
   `uv run --no-sync python examples/phase_space.py`. Use the full environment
   for the saved study test.
 - Next, finish package checks and the full suite, then request human review.
+
+## 2026-12-27 — Codex, verification and review
+
+- Opened PR #167 for issue #165 and moved the issue to human review.
+  Commit `c06dd26` contains the implementation and proposed ADR-074.
+- Ran the Windows equivalents of `make check` from the worktree root.
+  Distribution metadata, the lock, lint, both typing commands, documentation
+  and catalogue checks passed. Fast tests passed 8,270 cases, skipped 11
+  optional table cases and deselected 71 data or slow cases.
+- Ran the equivalent of `make test-all` with the optional table library.
+  All 8,352 cases passed, including the data, slow and optional table tests.
+  The 13 warnings concern existing database, empty-selection and unit checks.
+  Verified both distribution artifacts and isolated core and full installs,
+  including the installed native search, density and distribution calculators.
+- Replayed 4,096 real stellar tracers on a two-node study with shuffled rows.
+  The original references survived a saved-table reload after closing the
+  database. Refitting the same 229 IDs reproduced both direct curves.
+  Verified additive contributions in a common stellar field and tracked
+  all 24,302 initial members of a satellite through a catalogue change.
+- Checked 71 pairs of local curves across 242 thresholds. Only aggregate
+  findings appear in the specification. Raw inputs, figures, the local
+  replay archive and individual particle IDs remain outside version control.
+- Next, review ADR-074, the choice of smoothing controls and the exact
+  native search boundary. The change awaits human review before merge.

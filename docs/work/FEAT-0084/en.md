@@ -70,3 +70,12 @@ thresholds to within 4 × 10⁻¹⁵. These are measurement controls. The two
 outputs do not establish disk destruction or irreversible mixing. A single
 low-density star represented 45.7% of the later estimated volume at zero
 threshold. The curve and history now expose this sensitivity directly.
+
+An additional two-node Study used 4,096 simulated stars in independently
+shuffled row orders. After saving the study and closing the database, the
+same 229 orbit candidates reproduced the direct cohort fit at every threshold.
+In the common stellar field, the contributions from three disjoint groups
+sum to the total excess mass for k = 16, 32 and 64. A satellite selection
+tracked all 24,302 initial dark matter members, including 582 reassigned
+to the central object in the later catalogue. These independent labels
+test selection and bookkeeping. Reassignment alone cannot establish stripping.

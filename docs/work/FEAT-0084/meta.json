@@ -1,7 +1,7 @@
 {
   "id": "FEAT-0084",
   "type": "feature",
-  "status": "in-progress",
+  "status": "review",
   "title_en": "Six-dimensional phase-space density and mixing histories",
   "title_zh": "六维相空间密度与混合历程",
   "owner": "Codex",
@@ -10,7 +10,7 @@
   "updated": "2026-12-27",
   "completed": null,
   "resolution": null,
-  "pr": null,
+  "pr": 167,
   "related": [],
   "locales": [
     "en",
