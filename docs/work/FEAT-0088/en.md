@@ -341,3 +341,15 @@ for nonzero atomic and molecular shares. These are arithmetic checks,
 including extreme values outside the calibrations. Repeating the
 published-grid and snapshot comparisons above reproduced all non-timing
 statistics. The original Table 6 file remains unverified.
+
+For 1,024 gas states, compare the same losses specified per mass, per
+volume, per nH² and per ne nH. Converting comoving SI densities and
+specific energies in km² s⁻² gave the same net signs and positive-loss
+times as the physical reference in cgs. Relative errors were below
+1.4 × 10⁻¹⁵.
+
+The [cross-platform run](https://github.com/wx-ys/pynbody-extras/actions/runs/52109683670/job/161129535320)
+also exposed [BUG-0026](https://github.com/wx-ys/pynbody-extras/blob/519b50516c2a0048481f1445004e06b26294c893/docs/work/BUG-0026/en.md)
+in projected velocities. Reusing the existing correction preserves weak
+velocity gradients under a large common offset. Recompute affected
+projections from particle data. A saved map cannot restore lost precision.

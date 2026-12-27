@@ -251,3 +251,20 @@ def test_gadget_indexed_stars_recover_direct_second_moment(subfind):
     vy = np.asarray(view["vy"].in_units("km s^-1"), dtype=float)
     expected = np.average(vy**2, weights=np.asarray(view["mass"], dtype=float))
     assert measured == pytest.approx(expected, rel=1e-6)
+
+
+def test_pooling_constant_velocity_pixels_cannot_introduce_a_gradient():
+    x, y = np.indices((6, 6)) - 2.5
+    sim = pynbody.new(star=x.size)
+    sim["pos"] = SimArray(np.c_[x.ravel(), y.ravel(), np.zeros(x.size)], "kpc")
+    sim["mass"] = SimArray(np.random.default_rng(91).lognormal(size=x.size), "Msol")
+    sim["vel"] = SimArray(np.zeros((x.size, 3)), "km s^-1")
+    sim["vz"][:] = 1e12
+    xy = Bin1D("x", -3, 3, 6) @ Bin1D("y", -3, 3, 6)
+    data = ProjectedKinematics(xy)(sim)
+    # Start from the exact field so this also exercises detached pooling in isolation.
+    data["velocity"][:] = 1e12
+    labels = np.repeat(np.arange(9).reshape(3, 3), 2, axis=0).repeat(2, axis=1)
+    mixed = combine_kinematics(data, bin_num=labels)
+    np.testing.assert_array_equal(mixed["velocity"], 1e12)
+    assert np.isnan(mixed["apertures"]["kinematic_pa_deg"]).all()
