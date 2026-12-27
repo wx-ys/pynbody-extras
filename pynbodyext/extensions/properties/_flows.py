@@ -27,7 +27,8 @@ def _crossings(sim: SimSnap, params: Any, rmin: float, rmax: float, *, planar: b
     if not 0 <= vmin < np.inf:
         raise ValueError("vmin must be finite and nonnegative.")
 
-    pos, vel, mass = sim["pos"], sim["vel"], sim[params.mass_field]
+    pos, vel = sim["pos"], sim["vel"]
+    mass = sim[params.mass_field] if isinstance(params.mass_field, str) else params.mass_field
     if mass.shape != (len(sim),):
         raise ValueError("mass_field must contain one mass per particle.")
     xyz, velocity, weights = np.asarray(pos), np.asarray(vel), np.asarray(mass)

@@ -11,6 +11,7 @@ from pynbodyext.calculate.nodes._sequences import freeze_axis
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
+from pynbodyext.extensions._shared.species import check_gas_input
 from pynbodyext.extensions.properties._flows import _check_direction, _crossings
 from pynbodyext.extensions.properties._gas import resolve_shell_params, shell_axis
 from pynbodyext.filters.filt import ValueLike
@@ -32,7 +33,7 @@ class RadialMassFlux(PropertyBase[SimArray]):
         Inflow is negative, outflow positive. Net flow sums both contributions.
     vmin : float, unit-like or calculator, default 0
         Minimum absolute radial velocity, inclusive. Numbers use velocity units.
-    mass_field : str, default "mass"
+    mass_field : str or GasSpeciesField, default "mass"
         Nonnegative scalar mass per particle, e.g. a metal mass in place of total mass.
 
     Returns
@@ -68,10 +69,11 @@ class RadialMassFlux(PropertyBase[SimArray]):
     rmax: Param[ValueLike] = Param(field_name="pos")
     direction: Literal["net", "inflow", "outflow"] = "net"
     vmin: Param[ValueLike] = Param(default=0.0, field_name="vel")
-    mass_field: str = "mass"
+    mass_field: Param[str | SimArray] = Param(default="mass")
 
     def __post_init__(self) -> None:
         _check_direction(self.direction)
+        check_gas_input(self.mass_field, "mass")
 
     def calculate(self, sim: SimSnap, params: Any = None) -> SimArray:
         """Divide summed mass times signed radial speed by shell width to obtain the selected flux in Msol/yr."""
@@ -81,6 +83,20 @@ class RadialMassFlux(PropertyBase[SimArray]):
         flow = _crossings(sim, params, rmin, rmax)
         rate = np.sum(flow.mass * flow.normal_speed) / (rmax - rmin)
         return SimArray(rate, flow.rate_units, sim=sim.ancestor).in_units("Msol yr^-1")
+
+
+def _check_transport(model: Any) -> None:
+    _check_direction(model.direction)
+    check_gas_input(model.mass_field, "mass")
+    check_gas_input(model.temperature_field, "temperature")
+    if model.metal_mass_field is not None and model.metal_fraction_field is not None:
+        raise ValueError("Specify only one of metal_mass_field and metal_fraction_field.")
+    if model.metal_mass_field is not None:
+        check_gas_input(model.metal_mass_field, "mass")
+    if model.metal_fraction_field is not None:
+        if not isinstance(model.mass_field, str):
+            raise ValueError("A gas mass fraction requires the total gas mass, not a species mass.")
+        check_gas_input(model.metal_fraction_field, "gas_fraction")
 
 
 @PropertyBase.dataclass
@@ -96,16 +112,16 @@ class RadialTransport(PropertyBase[dict[str, SimArray]]):
     temperature_cuts : sequence, optional
         Increasing positive temperatures in K or with explicit units. A particle
         on a cut belongs to the hotter phase. Omit cuts for one phase.
-    temperature_field : str, default "temp"
+    temperature_field : str or GasSpeciesField, default "temp"
         Gas temperature. Only read when cuts are supplied.
-    metal_fraction_field, metal_mass_field : str, optional
+    metal_fraction_field, metal_mass_field : str or GasSpeciesField, optional
         Specify one field for metal transport, either a mass fraction in [0, 1]
         or a mass per particle. Omit both to skip the metal measurement.
     direction : {"net", "inflow", "outflow"}, default "net"
         Inflow is negative and outflow positive.
     vmin : float, unit-like or calculator, default 0
         Minimum absolute radial speed, inclusive. Numbers use velocity units.
-    mass_field : str, default "mass"
+    mass_field : str or GasSpeciesField, default "mass"
         Nonnegative particle masses.
 
     Returns
@@ -124,8 +140,8 @@ class RadialTransport(PropertyBase[dict[str, SimArray]]):
     Each particle transports its mass, metal mass or full kinetic energy
     (m |v|² / 2) times the signed radial velocity divided by the shell width.
     Select the family, center, rest frame and periodic wrapping explicitly.
-    Temperature and metal fields must be in memory or loadable from the
-    snapshot. Materialize model-dependent fields before calling this calculator.
+    A gas model can provide the mass, temperature or gas-normalized metal
+    fraction in the same selection. The chosen mass also weights kinetic energy.
 
     Examples
     --------
@@ -141,19 +157,17 @@ class RadialTransport(PropertyBase[dict[str, SimArray]]):
 
     radial_edges: Param[Any] = Param(field_name="pos")
     temperature_cuts: Param[Any] = Param(default=(), target_units="K", kw_only=True)
-    temperature_field: str = Param.static(default="temp", kw_only=True)
-    metal_fraction_field: str | None = Param.static(default=None, kw_only=True)
-    metal_mass_field: str | None = Param.static(default=None, kw_only=True)
+    temperature_field: Param[str | SimArray] = Param(default="temp", kw_only=True)
+    metal_fraction_field: Param[str | SimArray] | None = Param(default=None, kw_only=True)
+    metal_mass_field: Param[str | SimArray] | None = Param(default=None, kw_only=True)
     direction: Literal["net", "inflow", "outflow"] = Param.static(default="net", kw_only=True)
     vmin: Param[ValueLike] = Param(default=0.0, field_name="vel", kw_only=True)
-    mass_field: str = Param.static(default="mass", kw_only=True)
+    mass_field: Param[str | SimArray] = Param(default="mass", kw_only=True)
 
     def __post_init__(self) -> None:
         freeze_axis(self, "radial_edges", preserve_inline=True)
         freeze_axis(self, "temperature_cuts", preserve_inline=True)
-        _check_direction(self.direction)
-        if self.metal_mass_field is not None and self.metal_fraction_field is not None:
-            raise ValueError("Specify only one of metal_mass_field and metal_fraction_field.")
+        _check_transport(self)
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
         """Resolve the radial transport shell edges in position units and temperature cuts in kelvin."""
@@ -174,17 +188,17 @@ class PlanarTransport(PropertyBase[dict[str, SimArray]]):
         Increasing nonnegative absolute heights in position units or with units.
     temperature_cuts : sequence, keyword-only, default ()
         Increasing cuts in K. Ties go to the hotter phase.
-    temperature_field : str, keyword-only, default temp
+    temperature_field : str or GasSpeciesField, keyword-only, default temp
         Gas temperature field convertible to K.
-    metal_fraction_field : str, keyword-only, optional
+    metal_fraction_field : str or GasSpeciesField, keyword-only, optional
         Metal mass fraction field, exclusive with metal_mass_field.
-    metal_mass_field : str, keyword-only, optional
+    metal_mass_field : str or GasSpeciesField, keyword-only, optional
         Metal mass per particle.
     direction : {"net", "outflow", "inflow"}, keyword-only, default net
         Choose both signs, positive or negative normal motion.
     vmin : speed or calculator, keyword-only, default 0.0
         Inclusive absolute normal speed cut in velocity units.
-    mass_field : str, keyword-only, default mass
+    mass_field : str or GasSpeciesField, keyword-only, default mass
         Particle mass field in physical mass units.
 
     Returns
@@ -224,19 +238,17 @@ class PlanarTransport(PropertyBase[dict[str, SimArray]]):
 
     height_edges: Param[Any] = Param(field_name="pos")
     temperature_cuts: Param[Any] = Param(default=(), target_units="K", kw_only=True)
-    temperature_field: str = Param.static(default="temp", kw_only=True)
-    metal_fraction_field: str | None = Param.static(default=None, kw_only=True)
-    metal_mass_field: str | None = Param.static(default=None, kw_only=True)
+    temperature_field: Param[str | SimArray] = Param(default="temp", kw_only=True)
+    metal_fraction_field: Param[str | SimArray] | None = Param(default=None, kw_only=True)
+    metal_mass_field: Param[str | SimArray] | None = Param(default=None, kw_only=True)
     direction: Literal["net", "inflow", "outflow"] = Param.static(default="net", kw_only=True)
     vmin: Param[ValueLike] = Param(default=0.0, field_name="vel", kw_only=True)
-    mass_field: str = Param.static(default="mass", kw_only=True)
+    mass_field: Param[str | SimArray] = Param(default="mass", kw_only=True)
 
     def __post_init__(self) -> None:
         freeze_axis(self, "height_edges", preserve_inline=True)
         freeze_axis(self, "temperature_cuts", preserve_inline=True)
-        _check_direction(self.direction)
-        if self.metal_mass_field is not None and self.metal_fraction_field is not None:
-            raise ValueError("Specify only one of metal_mass_field and metal_fraction_field.")
+        _check_transport(self)
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
         """Resolve slab heights in position units and thermal phase boundaries in kelvin."""
@@ -285,6 +297,7 @@ def _transport(sim: SimSnap, params: Any, *, planar: bool) -> dict[str, SimArray
             raise ValueError("metal_fraction_field values must be between zero and one.")
         rate("metal_mass_flux", flow.mass * fractions[flow.rows], flow.rate_units, "Msol yr^-1")
     elif params.metal_mass_field is not None:
-        metals = gas_scalar(sim, params.metal_mass_field, sim[params.mass_field].units, role="metal_mass_field")
+        mass = sim[params.mass_field] if isinstance(params.mass_field, str) else params.mass_field
+        metals = gas_scalar(sim, params.metal_mass_field, mass.units, role="metal_mass_field")
         rate("metal_mass_flux", metals[flow.rows], flow.rate_units, "Msol yr^-1")
     return data

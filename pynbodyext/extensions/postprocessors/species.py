@@ -2,33 +2,34 @@
 
 from typing import Any
 
+import numpy as np
 from pynbody.array import SimArray
 
 from pynbodyext.calculate.nodes.base import CalculatorBase  # noqa: F401 - inherited source annotation
 from pynbodyext.calculate.nodes.postprocessors import PostprocessorBase
 from pynbodyext.calculate.params.fields import Param  # noqa: F401 - inherited source annotation
-from pynbodyext.extensions._shared.contracts import is_measurement
 from pynbodyext.extensions._shared.species import _check_name, provides
 
 __all__ = ["GasSpeciesField"]
 
 
 @PostprocessorBase.dataclass
-class GasSpeciesField(PostprocessorBase[SimArray]):
-    """Select one physical quantity from a GasSpecies result.
+class GasSpeciesField(PostprocessorBase[SimArray | np.ndarray]):
+    """Select one physical quantity from a gas composition or equilibrium result.
 
     Parameters
     ----------
     name : str
         Requested output key, e.g. nH or ne.
-    source : GasSpecies, keyword-only
+    source : GasSpecies, IonizationEquilibrium or HydrogenPartition, keyword-only
         Calculator configured to provide that output.
 
     Returns
     -------
-    SimArray
+    SimArray or ndarray
         ``.run(sim).value`` returns one value per gas element in the unit of the
-        chosen species or cooling output.
+        chosen species or cooling output. The valid and eos_replaced masks
+        are boolean arrays.
 
     See Also
     --------
@@ -58,9 +59,9 @@ class GasSpeciesField(PostprocessorBase[SimArray]):
 
     def __post_init__(self) -> None:
         _check_name(self.name)
-        if not is_measurement(self.source, "GasSpecies") or not provides(self.source, self.name):
-            raise ValueError(f"GasSpecies does not provide {self.name!r}.")
+        if not provides(self.source, self.name):
+            raise ValueError(f"The gas model does not provide {self.name!r}.")
 
-    def process(self, value: Any) -> SimArray:
+    def process(self, value: Any) -> SimArray | np.ndarray:
         """Extract the named physical field from a gas species measurement."""
         return value[self.name]

@@ -295,6 +295,11 @@ if TYPE_CHECKING:
     )
     from pynbodyext.extensions.properties.streamlines import SPHStreamline as SPHStreamline
     from pynbodyext.extensions.properties.sums import ParamSum as ParamSum
+    from pynbodyext.extensions.properties.thermochemistry import (
+        HydrogenPartition as HydrogenPartition,
+        IonizationEquilibrium as IonizationEquilibrium,
+        SpeciesBudget as SpeciesBudget,
+    )
     from pynbodyext.extensions.properties.trajectories import ParticleSample as ParticleSample
     from pynbodyext.extensions.properties.turbulence import (
         FieldGradients as FieldGradients,
@@ -365,6 +370,11 @@ if TYPE_CHECKING:
         reduce_product as reduce_product,
         write_fits as write_fits,
         write_product as write_product,
+    )
+    from pynbodyext.products.ionization import (
+        interpolate_ionization as interpolate_ionization,
+        ionization_table as ionization_table,
+        load_ionization_table as load_ionization_table,
     )
     from pynbodyext.products.particle_chunks import iter_hdf5_particles as iter_hdf5_particles
     from pynbodyext.products.ppv import write_ppv as write_ppv

@@ -6,11 +6,19 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from pynbodyext.util._particle_fields import gas_scalar, gas_volume
+from pynbodyext.util._particle_fields import check_field_names, gas_scalar, gas_volume
 from pynbodyext.util.arrays import scalar_in_units as _scalar
 
 if TYPE_CHECKING:
+    from pynbody.array import SimArray
     from pynbody.snapshot import SimSnap
+
+
+def check_band_fields(coefficient: str | None, emissivity: str | None) -> None:
+    """Choose one source of band power, or none for non-emission observables."""
+    if coefficient is not None and emissivity is not None:
+        raise ValueError("Specify only one of xray_coefficient_field and emissivity_field.")
+    check_field_names(*(key for key in (coefficient, emissivity) if key is not None))
 
 
 def _band_power(
@@ -32,18 +40,19 @@ def _band_power(
 def _nuclei(
     sim: SimSnap,
     *,
-    number_field: str | None,
+    number_field: str | SimArray | None,
     element_field: str | None,
     atomic_mass: Any,
-    ion_fraction_field: str | None,
+    ion_fraction_field: str | SimArray | None,
 ) -> np.ndarray:
     if number_field is not None:
         return gas_scalar(sim, number_field, "cm^-3") * gas_volume(sim)
 
-    def fraction(field: str) -> np.ndarray:
+    def fraction(field: str | SimArray) -> np.ndarray:
         values = gas_scalar(sim, field, "1")
         if np.any(values > 1):
-            raise ValueError(f"{field} must be a fraction in [0, 1].")
+            name = field if isinstance(field, str) else "ion_fraction_field"
+            raise ValueError(f"{name} must be a fraction in [0, 1].")
         return values
 
     mass = _scalar(atomic_mass, "g", "atomic_mass")

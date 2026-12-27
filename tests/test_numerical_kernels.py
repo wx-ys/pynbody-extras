@@ -103,3 +103,14 @@ def test_species_field_uses_shared_capability_validation():
     assert provides(source, "nH")
     assert not provides(source, "ne")
     assert source.field("nH").name == "nH"
+
+
+def test_grouped_velocity_moments_keep_both_large_offsets_and_small_means():
+    from pynbodyext.kernels.moments import grouped_velocity_moments
+
+    bins = np.array([0, 0, 0, 1, 1, 1, 3, 4, 4])
+    velocities = np.array([-1e16, 1e16, 1, 1e12 - 1, 1e12 + 1, -1e14, 1, 1e150, 1e150])
+    weights = np.array([1, 1, 1, 0.3, 0.3, 0, 0, 1e200, 1e200])
+    speeds, sigma = grouped_velocity_moments(velocities, bins, weights, 5)
+    np.testing.assert_array_equal(speeds, [1 / 3, 1e12, np.nan, np.nan, 1e150])
+    np.testing.assert_allclose(sigma, [np.sqrt(2 / 3) * 1e16, 1, np.nan, np.nan, 0])

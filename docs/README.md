@@ -14,6 +14,7 @@
 | Test-particle dynamics | [Fit a potential, integrate orbits and read a frequency map](orbits.md) |
 | Phase-space mixing | [Measure six-dimensional density and follow excess mass by particle ID](phase_space.md) |
 | Star formation and gas | [Star formation and feedback](formation_and_feedback.md) · [Hot gas and particle histories](gas_and_histories.md) · [Cloud stability and surface transport](gas_dynamics.md) |
+| Gas chemistry | [Ionization, self-shielding, molecules and cooling](thermochemistry.md) |
 | Observations | [Environments and spectra](environments_and_spectra.md) · [Projected signals, flows and conditional statistics](observations_and_flows.md) |
 | Large-scale structure | [Cosmic web classification, tidal anisotropy and spin alignment](cosmic_web.md) |
 | Filaments | [Extract skeletons, match tracers and measure profiles and transport](filaments.md) |

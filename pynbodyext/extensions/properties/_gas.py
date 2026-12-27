@@ -25,6 +25,6 @@ def shell_axis(params: Any, spatial_key: str = "radial_edges") -> tuple[BinAxis,
     edges = _boundaries(getattr(params, spatial_key), spatial_key)
     if edges.size < 2 or edges[0] < 0:
         raise ValueError(f"{spatial_key} must contain at least two nonnegative radii.")
-    cuts = temperature_cuts(params.temperature_cuts)
+    cuts = temperature_cuts(getattr(params, "temperature_cuts", ()))
     axis = BinAxis("r", "r", edges[:-1], edges[1:], include_rightmost=False)
     return axis, edges, cuts
