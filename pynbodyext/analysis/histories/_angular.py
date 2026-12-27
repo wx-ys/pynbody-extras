@@ -10,9 +10,10 @@ from pynbody import units
 
 from pynbodyext.analysis.histories.trajectories import ParticleTrajectories, _timeline_values, particle_trajectories
 from pynbodyext.analysis.torque import TORQUE, TorqueResult, _sum_xyz
-from pynbodyext.calculate.study.table import StudyTable
+from pynbodyext.calculate.study.table import SavedResultRef, StudyTable
 from pynbodyext.kernels._orbit_units import SPEED, physical
 from pynbodyext.kernels.neighbourhood import minimum_image
+from pynbodyext.util._integers import is_integer
 from pynbodyext.util.arrays import _id_array, match_ids, scalar_in_units
 
 MOMENTUM = "Msol kpc km s^-1"
@@ -105,18 +106,29 @@ class Frame:
         return self.mass @ self.position, self.mass @ self.velocity
 
 
-def _validate_tracks(t: ParticleTrajectories) -> np.ndarray:
-    """Check common particle and time axes once and return the measured velocity array."""
+def _validate_tracks(t: ParticleTrajectories) -> tuple[np.ndarray, np.ndarray]:
+    """Check both axes before indexing and return unique IDs and measured velocities."""
     if t.velocity is None:
         raise ValueError(
             "Angular momentum budgets require measured velocity. Use ParticleSample(..., include_velocity=True)."
         )
-    shape = (len(t.snapshots), len(t.ids))
-    if any(a >= b for a, b in pairwise(t.snapshots)):
-        raise ValueError("Trajectory snapshot numbers must be strictly increasing.")
-    if any(items is None or len(items) != shape[0] for items in (t.reasons, t.refs)):
+    if not isinstance(t.id_field, str) or not t.id_field:
+        raise ValueError("Supply the trajectory id_field.")
+    ids = unique_ids(t.ids)
+    if (
+        not isinstance(t.snapshots, (tuple, list))
+        or any(not is_integer(s, 0) for s in t.snapshots)
+        or any(int(a) >= int(b) for a, b in pairwise(t.snapshots))
+    ):
+        raise ValueError("Trajectory snapshot numbers must be strictly increasing nonnegative integers.")
+    shape = (len(t.snapshots), len(ids))
+    if (
+        any(not isinstance(items, (tuple, list)) or len(items) != shape[0] for items in (t.reasons, t.refs))
+        or any(reason is not None and not isinstance(reason, str) for reason in t.reasons)
+        or any(ref is not None and not isinstance(ref, SavedResultRef) for ref in t.refs)
+    ):
         raise ValueError("Supply one frame status and reference per trajectory snapshot.")
-    mass = t.fields.get("mass") if t.fields else None
+    mass = t.fields.get("mass") if isinstance(t.fields, Mapping) else None
     if not isinstance(mass, np.ndarray) or mass.shape != shape:
         raise ValueError("Include a mass field in ParticleSample aligned with trajectory snapshots and IDs.")
     if (
@@ -129,7 +141,7 @@ def _validate_tracks(t: ParticleTrajectories) -> np.ndarray:
     for name, vectors in (("position", t.position), ("velocity", t.velocity)):
         if not isinstance(vectors, np.ndarray) or vectors.shape != (*shape, 3):
             raise ValueError(f"Align {name} vectors with trajectory snapshots and IDs.")
-    return t.velocity
+    return ids, t.velocity
 
 
 class Samples:
@@ -179,12 +191,11 @@ class Samples:
                 self.tracks = particle_trajectories(source, label)
         if self.tracks is not None:
             t = self.tracks
-            self._track_velocity = _validate_tracks(t)
+            self.cohort, self._track_velocity = _validate_tracks(t)
             self.snapshots = t.snapshots
             self.reasons = t.reasons
             self.receipts = tuple(ref.as_dict() if ref is not None else None for ref in t.refs)
             self.id_field = t.id_field
-            self.cohort = unique_ids(t.ids)
         self.periods = self._periods(box_size)
 
     def _periods(self, box_size: Any) -> np.ndarray | None:

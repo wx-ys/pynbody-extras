@@ -54,3 +54,11 @@
 - Rechecked the new pair loop in `6770b93` with the integrated softening correction. In two builds, all 506,160 output components matched across layouts. Three standalone native builds passed. The 515 focused tests passed with the rebuilt extension. The saved eleven-output study and the two-output local cohort confirmed both accepted and rejected input paths.
 - Commands: `uv run --no-sync python scripts/refresh_disclosure.py`, `uv run --no-sync python scripts/build_disclosure.py --audit-docs` and the platform equivalents of `make cpp-test`, `make check` and `make test-all`.
 - Final results and the exact candidate commit are tracked in [PR #174](https://github.com/wx-ys/pynbody-extras/pull/174). Retain the distinction between a missing measurement, an absent particle and a missing output.
+
+## 2026-12-27 — Final trajectory input review
+
+- State: done
+- Integrated the final measurement notes from `1b3e54f`. Regenerated the shared catalogue and verified all public names and registrations against the three feature heads.
+- At `5af939f`, ten new cases failed. Direct inputs accepted negative, floating-point and boolean snapshot numbers, a missing ID field name and a numeric frame status. Missing IDs or snapshots, malformed field containers, scalar status metadata and invalid receipts led to low-level exceptions.
+- Validate the ID column with the existing unique-ID check before inferring its length. Check the ID field name, nonnegative integer snapshot numbers, status and receipt types, and the mass mapping in the same preparation step. Keep rejecting an omitted velocity before accessing the arrays.
+- The 22 integrated cases and 72 related checks passed with `uv run --no-sync python -m pytest tests/test_particle_history_integration.py tests/test_angular_momentum_budget.py tests/test_angular_momentum_flux.py tests/test_splashback_sampling.py`. The combined verification and both sets of platform checks are tracked in [PR #174](https://github.com/wx-ys/pynbody-extras/pull/174).

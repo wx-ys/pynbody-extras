@@ -23,7 +23,9 @@ Preserve the meaning of an omitted velocity across their common timeline.
   from the integrated source.
 - [x] Reject unknown presence flags, misordered or duplicate snapshots and
   truncated frame metadata. Direct trajectories must meet the same
-  timeline and array requirements as assembled samples.
+  timeline and array requirements as assembled samples. Require nonnegative
+  integer snapshot numbers, integer particle IDs and an ID field name.
+  Reject malformed frame statuses and references before reading any epoch.
 - [x] Test the combined tree with rebuilt native code, including
   the complete regression suite and platform checks.
 

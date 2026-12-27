@@ -100,6 +100,33 @@ def test_budget_requires_ordered_epochs_with_matching_status_and_references(chan
         angular_momentum_budget(replace(tracks, **changes), [0, 2], ids=[PARTICLE_ID])
 
 
+@pytest.mark.parametrize("snapshot", [-1, 7.0, False])
+def test_budget_requires_nonnegative_integer_snapshot_numbers_for_both_inputs(snapshot):
+    frames = _two_samples(True)
+    tracks = particle_trajectories(frames)
+    for source in (replace(tracks, snapshots=(snapshot, 8)), {snapshot: frames[7], 8: frames[8]}):
+        with pytest.raises(ValueError, match="(?i)snapshot"):
+            angular_momentum_budget(source, [0, 2])
+
+
+@pytest.mark.parametrize(
+    "name, changes",
+    [
+        ("snapshot", {"snapshots": None}),
+        ("ids", {"ids": None}),
+        ("id_field", {"id_field": None}),
+        ("mass", {"fields": ["mass"]}),
+        ("status", {"reasons": 17}),
+        ("status", {"reasons": (None, 1)}),
+        ("reference", {"refs": ("missing", None)}),
+    ],
+)
+def test_budget_rejects_malformed_trajectory_metadata_before_indexing(name, changes):
+    tracks = particle_trajectories(_two_samples(True))
+    with pytest.raises(ValueError, match=name):
+        angular_momentum_budget(replace(tracks, **changes), [0, 2])
+
+
 def test_replayed_mixed_pipeline_keeps_position_only_and_kinematic_samples_distinct():
     require_native()
     particle_id = 2**63 + 1
