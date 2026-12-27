@@ -1,5 +1,6 @@
-"""Preserve array-valued calculator parameters for recipe replay."""
+"""Check shared field keys and preserve calculator parameters for recipe replay."""
 
+from collections.abc import Mapping
 from typing import Any
 
 import numpy as np
@@ -9,6 +10,16 @@ from pynbody.array import SimArray
 from pynbodyext.calculate.params.fields import record_init_value
 from pynbodyext.kernels.values import _unit_text
 from pynbodyext.util.arrays import lengths_in_kpc as _lengths
+
+
+def _field_keys(fields: Mapping[str, str] | None, sources: Mapping[str, Any]) -> Mapping[str, str]:
+    if fields is None:
+        return {}
+    if not isinstance(fields, Mapping) or any(
+        k not in sources or not isinstance(v, str) or not v.strip() for k, v in fields.items()
+    ):
+        raise ValueError("Map each supplied input name to a nonempty field name.")
+    return fields
 
 
 def _freeze(node: Any, **params: Any) -> None:

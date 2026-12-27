@@ -14,9 +14,18 @@ from pynbodyext.calculate.params.fields import (
     record_init_value,
 )
 from pynbodyext.extensions._shared.magnetism import _GAUSS
+from pynbodyext.extensions._shared.parameters import _field_keys
+from pynbodyext.extensions.postprocessors._surface_transport import (
+    _POWER,
+    _RHO,
+    _SPEED,
+    _advective_fluxes,
+    _budget,
+    _center,
+    _coverage,
+)
 from pynbodyext.kernels._orbit_units import vectors
-from pynbodyext.kernels.surfaces import _face_samples, _signed_flux
-from pynbodyext.util.arrays import lengths_in_kpc as _lengths
+from pynbodyext.kernels.surfaces import _face_samples
 
 __all__ = [
     "SurfaceStatistics",
@@ -31,28 +40,7 @@ __all__ = [
 
 _Surface = Mapping[str, Any]
 _Budget = dict[str, Any]
-_SPEED = "km s^-1"
-_RHO = "Msol kpc^-3"
 _ENERGY = "km^2 s^-2"
-
-
-def _coverage(area: np.ndarray, valid: np.ndarray) -> _Budget:
-    covered = area[valid].sum()
-    return {
-        "valid": valid,
-        "valid_area": SimArray(covered, "kpc^2"),
-        "coverage": float(covered / area.sum()) if len(area) else np.nan,
-    }
-
-
-def _keys(fields: Mapping[str, str] | None, sources: Mapping[str, Any]) -> Mapping[str, str]:
-    if fields is None:
-        return {}
-    if not isinstance(fields, Mapping) or any(
-        k not in sources or not isinstance(v, str) or not v.strip() for k, v in fields.items()
-    ):
-        raise ValueError("Map each supplied input name to a nonempty field name.")
-    return fields
 
 
 def surface_statistics(
@@ -102,7 +90,7 @@ def surface_statistics(
     """
     if not data:
         raise ValueError("Supply at least one scalar field.")
-    keys = _keys(fields, data)
+    keys = _field_keys(fields, data)
     area = np.asarray(surface["face_area"].in_units("kpc^2"))
     result = {}
     for name, source in data.items():
@@ -128,13 +116,6 @@ def surface_statistics(
             "integral": SimArray(integral, values.units * units.kpc**2),
         }
     return result
-
-
-def _budget(area: np.ndarray, flux: np.ndarray, unit: Any, direction: np.ndarray) -> _Budget:
-    valid = np.isfinite(flux)
-    if valid.ndim == 2:
-        valid = valid.all(axis=1)
-    return {**_coverage(area, valid), **_signed_flux(flux, unit, direction, valid)}
 
 
 def surface_integral(
@@ -197,17 +178,10 @@ def surface_integral(
     return _budget(area, flux, unit, flux)
 
 
-def _center(center: Any) -> np.ndarray:
-    value = _lengths(center)
-    if value.shape != (3,):
-        raise ValueError("Supply the angular momentum origin as a three-vector.")
-    return value
-
-
 def _face_sampler(
     surface: _Surface, sources: Mapping[str, Any], fields: Mapping[str, str] | None
 ) -> Callable[..., np.ndarray]:
-    keys = _keys(fields, {k: v for k, v in sources.items() if v is not None})
+    keys = _field_keys(fields, {k: v for k, v in sources.items() if v is not None})
 
     def sample(name: str, unit: str, vector: bool = False) -> np.ndarray:
         field = keys.get(name, "density" if name == "density" else "values")
@@ -226,21 +200,32 @@ class _Advection:
     """Share sampled fields between material, angular momentum and energy rates."""
 
     def __init__(
-        self, surface: _Surface, sample: Callable[..., np.ndarray], moving: bool, center: Any, frame_velocity: Any
+        self,
+        surface: _Surface,
+        sample: Callable[..., np.ndarray],
+        moving: bool,
+        center: Any,
+        *,
+        frame_velocity: np.ndarray | None = None,
+        kinetic: bool = True,
     ) -> None:
         self.area = np.asarray(surface["face_area"].in_units("kpc^2"))
         self.velocity = sample("velocity", _SPEED, True)
         self.density = sample("density", _RHO)
-        crossing = self.velocity - sample("surface_velocity", _SPEED, True) if moving else self.velocity
-        self.vn = np.einsum("ij,ij->i", crossing, surface["normals"])
-        self.volume_rate = self.vn * units.Unit(_SPEED).ratio("kpc yr^-1") * self.area
-        self.rate = self.density * self.volume_rate
         origin = _center(center)
         self.levers = np.asarray(surface["centroids"].in_units("kpc")) - origin
-        angular = np.cross(self.levers, self.velocity - frame_velocity)
-        self.mass = _budget(self.area, self.rate, "Msol yr^-1", self.vn)
-        self.angular = _budget(self.area, self.rate[:, None] * angular, "Msol yr^-1 kpc km s^-1", self.vn)
-        self.angular["center"] = SimArray(origin.copy(), "kpc")
+        self.vn, self.volume_rate, terms = _advective_fluxes(
+            self.levers,
+            surface["normals"],
+            self.area,
+            self.velocity,
+            self.density,
+            sample("surface_velocity", _SPEED, True) if moving else None,
+            frame_velocity=frame_velocity,
+            kinetic=kinetic,
+        )
+        self.budgets = {key: _budget(self.area, np.asarray(x), x.units, self.vn) for key, x in terms.items()}
+        self.budgets["angular_momentum"]["center"] = SimArray(origin.copy(), "kpc")
 
 
 def surface_transport(
@@ -341,17 +326,12 @@ def surface_transport(
         "surface_velocity": surface_velocity,
     }
     sample = _face_sampler(surface, sources, fields)
-    flow = _Advection(surface, sample, surface_velocity is not None, center, 0.0)
+    flow = _Advection(surface, sample, surface_velocity is not None, center)
     area, vel, vn = flow.area, flow.velocity, flow.vn
-    conversion = units.Unit("Msol yr^-1 km^2 s^-2").ratio("erg s^-1")
-    result = {
-        "mass": flow.mass,
-        "kinetic": _budget(area, 0.5 * flow.rate * np.sum(vel**2, axis=1) * conversion, "erg s^-1", vn),
-        "angular_momentum": flow.angular,
-    }
+    result = flow.budgets
     if pressure is not None:
         enthalpy_density = flow.density * sample("internal_energy", _ENERGY) + sample("pressure", _RHO + " " + _ENERGY)
-        result["enthalpy"] = _budget(area, enthalpy_density * flow.volume_rate * conversion, "erg s^-1", vn)
+        result["enthalpy"] = _budget(area, enthalpy_density * flow.volume_rate * _POWER, "erg s^-1", vn)
     if magnetic_field is not None:
         field = sample("magnetic_field", _GAUSS, True)
         result["magnetic"] = surface_integral(surface, SimArray(field, _GAUSS))
@@ -652,11 +632,11 @@ def angular_momentum_flux(
         fields,
     )
     bulk = _origin_velocity(frame_velocity)
-    flow = _Advection(surface, sample, surface_velocity is not None, center, bulk)
+    flow = _Advection(surface, sample, surface_velocity is not None, center, frame_velocity=bulk, kinetic=False)
     area = flow.area
-    result: _Budget = {"mass": flow.mass, "angular_momentum": flow.angular}
+    result: _Budget = flow.budgets
     result["closed"], result["outward"] = _orientation(surface, area)
-    result.update(center=flow.angular["center"], frame_velocity=SimArray(bulk.copy(), _SPEED))
+    result.update(center=result["angular_momentum"]["center"], frame_velocity=SimArray(bulk.copy(), _SPEED))
     normals = np.asarray(surface["normals"])
     pressure_unit = _RHO + " " + _ENERGY
 

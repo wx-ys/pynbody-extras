@@ -7,7 +7,7 @@ import numpy as np
 from pynbody import units
 from pynbody.array import SimArray
 
-from pynbodyext.kernels.grids import _accumulate, _kernel_pairs, _mean, _points, _scale, _stencil
+from pynbodyext.kernels.grids import _accumulate, _corners, _kernel_pairs, _mean, _points, _scale
 from pynbodyext.kernels.values import _unit
 from pynbodyext.util.arrays import (
     array_unit_source,
@@ -194,13 +194,13 @@ def _pairs(tree: _Grid, xyz: np.ndarray, smooth: Any) -> Iterator[tuple[np.ndarr
         inside = inside[~resolved]
         if len(inside) and np.ptp(tree["level"]) == 0:
             # The regular SPH deposit uses CIC when no cell center is
-            # resolved. Translate its C-order cell indices to octree order.
+            # resolved. Locate the same weighted corners in octree order.
             lo, hi = np.asarray(tree["lower"]), np.asarray(tree["upper"])
             n = 2 ** int(tree["level"][0])
             edges = tuple(np.linspace(a, b, n + 1) for a, b in zip(lo, hi, strict=True))
             points = _wrapped(xyz[inside], lo, hi) if tree["periodic"] else xyz[inside]
-            for rows, flat, fractions in _stencil(points, edges, "cic", tree["periodic"]):
-                centers = lo + (np.column_stack(np.unravel_index(flat, (n,) * 3)) + 0.5) * ((hi - lo) / n)
+            for rows, corners, fractions in _corners(points, edges, "cic", tree["periodic"]):
+                centers = lo + (np.column_stack(corners) + 0.5) * ((hi - lo) / n)
                 yield inside[rows], _locate(tree, centers), fractions
             return
     yield inside, cells[inside], np.ones(len(inside))

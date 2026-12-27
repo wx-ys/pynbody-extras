@@ -174,6 +174,7 @@ print(summary.population, summary.counts)  # 各箱有 [2 2] 个对象，其中 
 | `phase_space` | [analysis/histories/phase_space.py](../analysis/histories/phase_space.py) | 在共同密度阈值上比较追踪的粒子群 | `PhaseSpaceMixing`、`MixingHistory` |
 | `trajectories` | [analysis/histories/trajectories.py](../analysis/histories/trajectories.py) | 粒子轨迹、喷出和返回区间 | `particle_trajectories`、`ParticleTrajectories`、`RecyclingEvent` |
 | `angular_momentum` | [analysis/histories/angular_momentum.py](../analysis/histories/angular_momentum.py) | 固定 ID 与控制体积的角动量预算 | `AngularMomentumBudget`, `angular_momentum_budget` |
+| `filaments` | [analysis/histories/filaments.py](../analysis/histories/filaments.py) | 以指定分支为基准对比多个快照 | `filament_history` |
 | `track_environment` | [analysis/histories/track_environment.py](../analysis/histories/track_environment.py) | 轨迹环境、相驻留时间和冲压积分 | `trajectory_environment`、`phase_residence`、`TrajectoryEnvironment` |
 | `events` | [analysis/histories/events.py](../analysis/histories/events.py) | 阈值穿越与并合前后变化 | `threshold_crossings`、`merger_changes`、`EvolutionEvent` |
 | `windows` | [analysis/histories/windows.py](../analysis/histories/windows.py) | 事件时间窗口、样本叠加、淬火与复燃 | `event_windows`、`stack_events`、`quenching_events`、`EventStack`、`EventWindow` |
@@ -237,6 +238,11 @@ print(summary.population, summary.counts)  # 各箱有 [2 2] 个对象，其中 
 | `surfaces` | [postprocessors/surfaces.py](../extensions/postprocessors/surfaces.py) | 在上游网格场中求团块、等值面和通量 | `GridClumps`、`IsoSurface`、`SurfaceFlux` |
 | `surfaces` | [kernels/surfaces.py](../kernels/surfaces.py) | 由数组求团块树、三角网格曲面和通量 | `clump_tree`、`ClumpTree`、`grid_clumps`、`iso_surface`、`surface_flux`、`triangular_surface` |
 | `surface_transport` | [postprocessors/surface_transport.py](../extensions/postprocessors/surface_transport.py) | 多场曲面统计、矢量积分及输运 | `SurfaceStatistics`、`SurfaceIntegral`、`SurfaceTransport`、`surface_integral`、`surface_statistics`、`surface_transport`, `AngularMomentumFlux`, `angular_momentum_flux` |
+| `filaments` | [postprocessors/filaments.py](../extensions/postprocessors/filaments.py) | 从空间网格和图像[提取丝状结构](../../docs/filaments.zh-CN.md) | `FilamentSkeleton`、`filament_skeleton` |
+| `filaments` | [kernels/filaments.py](../kernels/filaments.py) | 分支几何、沿线标架与距离 | `filament_graph`、`filament_frame`、`filament_distance` |
+| `filament_matching` | [kernels/filament_matching.py](../kernels/filament_matching.py) | 按双向弧长覆盖率匹配示踪物 | `match_filaments` |
+| `filament_profiles` | [postprocessors/filament_profiles.py](../extensions/postprocessors/filament_profiles.py) | 沿分支测量线质量、宽度和各场剖面 | `FilamentProfile`、`filament_profile` |
+| `filament_transport` | [postprocessors/filament_transport.py](../extensions/postprocessors/filament_transport.py) | 定向圆盘与侧面通量 | `FilamentTransport`、`filament_transport` |
 | `velocity_spectrum` | [postprocessors/velocity_spectrum.py](../extensions/postprocessors/velocity_spectrum.py) | 周期网格上的压缩、旋转及密度加权速度谱 | `velocity_spectrum`、`DensityVelocitySpectrum`、`density_velocity_spectrum` |
 
 ## 统计与数据产品

@@ -24,6 +24,7 @@ np.testing.assert_allclose(epicyclic_frequency([1, 2, 4], [10, 20, 40]), [20, 20
 | 暗晕边界 | [局部斜率](_steepening.py)、[球壳积分拟合](_truncated.py)、[轨道转向](_passages.py) |
 | 网格分配、插值与投影覆盖率 | [网格](grids.py)、[覆盖率](coverage.py) |
 | 周期引力势海森矩阵、速度剪切与潮汐不变量 | [宇宙网](cosmic_web.py) |
+| 丝状结构 | [骨架提取](_filament_detection.py)、[几何与距离](filaments.py)、[匹配](filament_matching.py)、[截面积分](_filament_sections.py) |
 | 射线、体数据采样与积分曲线 | [直角网格射线](grid_rays.py)、[叶网格](leaf_grid.py)、[流线](streamlines.py) |
 | 连通区域、边界表面与粒子几何 | [团块目录](clump_catalogue.py)、[表面](surfaces.py)、[邻域](neighbourhood.py) |
 | 局部密度估计与粒子支撑域 | [邻域密度](environment.py)、[SPH 采样](sampling.py) |

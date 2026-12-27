@@ -1,0 +1,19 @@
+{
+  "id": "FEAT-0087",
+  "type": "feature",
+  "status": "done",
+  "title_en": "Filament skeletons, profiles and transport",
+  "title_zh": "丝状结构骨架、剖面与物质输运",
+  "owner": "Codex",
+  "issue": 168,
+  "created": "2026-12-27",
+  "updated": "2026-12-27",
+  "completed": "2026-12-27",
+  "resolution": "implemented",
+  "pr": 173,
+  "related": [],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

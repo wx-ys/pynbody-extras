@@ -79,6 +79,7 @@ if TYPE_CHECKING:
         threshold_crossings as threshold_crossings,
     )
     from pynbodyext.analysis.histories.evolution import SpinChange as SpinChange, spin_flips as spin_flips
+    from pynbodyext.analysis.histories.filaments import filament_history as filament_history
     from pynbodyext.analysis.histories.halo_boundary import (
         SplashbackRadius as SplashbackRadius,
         splashback_radius as splashback_radius,
@@ -153,6 +154,18 @@ if TYPE_CHECKING:
         v_web as v_web,
     )
     from pynbodyext.extensions.postprocessors.fields import GridSample as GridSample
+    from pynbodyext.extensions.postprocessors.filament_profiles import (
+        FilamentProfile as FilamentProfile,
+        filament_profile as filament_profile,
+    )
+    from pynbodyext.extensions.postprocessors.filament_transport import (
+        FilamentTransport as FilamentTransport,
+        filament_transport as filament_transport,
+    )
+    from pynbodyext.extensions.postprocessors.filaments import (
+        FilamentSkeleton as FilamentSkeleton,
+        filament_skeleton as filament_skeleton,
+    )
     from pynbodyext.extensions.postprocessors.flows import MassLoading as MassLoading
     from pynbodyext.extensions.postprocessors.grid_rays import (
         GridRay as GridRay,
@@ -325,6 +338,12 @@ if TYPE_CHECKING:
     from pynbodyext.kernels.bars import bar_structure as bar_structure
     from pynbodyext.kernels.clump_catalogue import grid_clump_catalogue as grid_clump_catalogue
     from pynbodyext.kernels.dynamics import epicyclic_frequency as epicyclic_frequency
+    from pynbodyext.kernels.filament_matching import match_filaments as match_filaments
+    from pynbodyext.kernels.filaments import (
+        filament_distance as filament_distance,
+        filament_frame as filament_frame,
+        filament_graph as filament_graph,
+    )
     from pynbodyext.kernels.frequencies import naff as naff
     from pynbodyext.kernels.grid_rays import (
         grid_ray as grid_ray,

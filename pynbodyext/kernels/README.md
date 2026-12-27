@@ -26,6 +26,7 @@ missing-value conventions.
 | Halo boundaries | [Local slopes](_steepening.py), [shell-integrated fits](_truncated.py), [turns](_passages.py) |
 | Grid assignment, interpolation and projected coverage | [Grids](grids.py), [coverage](coverage.py) |
 | Periodic potential Hessian, velocity shear and tidal invariants | [Cosmic web](cosmic_web.py) |
+| Filaments | [Extraction](_filament_detection.py), [geometry and distance](filaments.py), [matching](filament_matching.py), [sections](_filament_sections.py) |
 | Rays, volume sampling and integral curves | [Cartesian rays](grid_rays.py), [leaf grids](leaf_grid.py), [streamlines](streamlines.py) |
 | Connected regions, boundary surfaces and particle geometry | [Clump catalogues](clump_catalogue.py), [surfaces](surfaces.py), [neighbourhoods](neighbourhood.py) |
 | Local density estimates and particle support | [Neighbour densities](environment.py), [SPH sampling](sampling.py) |

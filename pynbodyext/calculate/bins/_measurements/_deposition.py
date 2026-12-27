@@ -134,9 +134,9 @@ def validate_options(method: str, periodic: bool) -> None:
 def deposit_fields(
     bins: ParticleInputs,
     *,
-    field: str,
+    field: str | SimArray,
     method: str,
-    weight_field: str | None,
+    weight_field: str | SimArray | None,
     field_units: str | None,
     smooth_field: str,
     periodic: bool,
@@ -155,12 +155,20 @@ def deposit_fields(
     if not np.isfinite(measure).all() or np.any(measure <= 0):
         raise ValueError("Cell measures must be positive and finite.")
     borrow_single = method == "sph" and _native_symbol("sph_deposit_float32", False)
-    values, unit = _read(sim, field, field_units, readonly=True, borrow_single=borrow_single)
+
+    def column(source: str | SimArray, target: str | None) -> tuple[np.ndarray, Any]:
+        if isinstance(source, str):
+            return _read(sim, source, target, readonly=True, borrow_single=borrow_single)
+        unit = units.Unit("Msol" if target is None else target)
+        values = gas_scalar(sim, source, unit, role="Species mass", readonly=True, borrow_single=borrow_single)
+        return values, unit
+
+    values, unit = column(field, field_units)
     if scalar_only and values.ndim != 1:
         raise ValueError("Deposit queries require a scalar field. Use ParticleDeposit for vectors.")
     weights = None
     if weight_field is not None:
-        weights, wunit = _read(sim, weight_field, None, readonly=True, borrow_single=borrow_single)
+        weights, wunit = column(weight_field, None)
         if weights.ndim != 1 or np.any(weights < 0):
             raise ValueError("A weight field must consist of nonnegative scalars.")
     group = bins.model.particle_bin

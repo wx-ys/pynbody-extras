@@ -12,6 +12,7 @@
 | --- | --- | --- |
 | 导入、模块归属与延迟循环 | [包级约定](../../pynbodyext/AGENTS.zh-CN.md)、[分层测试](../../tests/test_package_layers_contract.py) | [模块归属](../adr/0029-implementation-ownership.md)、[框架边界](../adr/0067-framework-boundaries.zh-CN.md) |
 | 随包工具目录 | [读取指南](../agent/disclosure.zh-CN.md)、[API 审计](../agent/audit.zh-CN.md)、[目录测试](../../tests/test_flat_discovery.py) | [ADR-069](../adr/0069-flat-disclosure.zh-CN.md) 定义了 `disclose()` 返回的扁平映射 |
+| 丝状结构与输运 | [指南](../filaments.zh-CN.md)、[数值检验](../../tests/test_filament_numerics.py)和[截面检验](../../tests/test_filament_measurements.py) | [ADR-077](../adr/0077-filaments.zh-CN.md) 区分几何骨架、密度脊线与连通分支持久性 |
 | 科学扩展与独立计算器 | [编写指南](../../pynbodyext/extensions/README.zh-CN.md)、[宿主测试](../../tests/test_host_lifecycle.py) | [显式导入](../adr/0066-explicit-calculators.zh-CN.md)、[输入和注册规则](../adr/0068-scientific-inputs.zh-CN.md) |
 | 计算、回放与结果检索 | [计算器](../../pynbodyext/calculate/AGENTS.zh-CN.md)、[身份测试](../../tests/test_logical_snapshot_identity.py) | [输入身份](../adr/0062-scientific-consistency.zh-CN.md)、[查找与复用](../adr/0063-scientific-lookups.zh-CN.md)、[配方快照](../adr/0064-recipe-snapshots.zh-CN.md) |
 | 带类型的分箱测量与后处理 | [分箱扩展](../../pynbodyext/calculate/bins/AGENTS.zh-CN.md)、[迁移测试](../../tests/test_bin_property_migration.py) | [测量类型](../adr/0033-bin-measurements-and-posts.md)、[加权查询](../adr/0054-weighted-query-contract.md) |

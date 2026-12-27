@@ -24,6 +24,13 @@ These replace `docs/database_quickstart.py`, `docs/branch_quickstart.py` and
 `docs/galaxy_quickstart.py` in the same order. The assigned memberships and redshifts
 are illustrative.
 
+## Measure filament profiles and flow rates
+
+Run `uv run --no-sync python examples/filaments.py`. The [synthetic cylinder](filaments.py)
+example extracts a ridge, matches a second tracer and checks axial transport
+and lateral accretion. See the [guide](../docs/filaments.md) for geometry
+errors, areas and sign conventions.
+
 ## Classify a periodic matter field
 
 Run `uv run --no-sync python examples/cosmic_web.py`. The [periodic example](cosmic_web.py)

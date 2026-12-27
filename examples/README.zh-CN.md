@@ -22,6 +22,12 @@ uv run --no-sync python examples/compare_galaxies.py
 三个脚本依次对应旧路径 `docs/database_quickstart.py`、`docs/branch_quickstart.py` 和
 `docs/galaxy_quickstart.py`。示例中的成员关系和红移仅用于演示。
 
+## 测量丝状结构的剖面与流率
+
+运行 `uv run --no-sync python examples/filaments.py`。[合成圆柱](filaments.py)示例
+从密度场提取脊线，匹配另一种示踪物，再核对纵向输运和侧向吸积。
+[测量指南](../docs/filaments.zh-CN.md)说明几何误差、面积和方向约定。
+
 ## 在周期物质场上分类
 
 运行 `uv run --no-sync python examples/cosmic_web.py`。[周期盒示例](cosmic_web.py)
